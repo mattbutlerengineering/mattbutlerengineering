@@ -272,6 +272,9 @@ describe("MCP tool conformance (ADR-052)", () => {
       expect((await call("https://ok.example")).status).toBe(200);
       // The SDK matches the hostname only, so a port does not matter.
       expect((await call("https://ok.example:8443")).status).toBe(200);
+      // Hostname-only, so scheme and case do not matter (ADR-052 X2 records this trade-off).
+      expect((await call("http://ok.example")).status).toBe(200);
+      expect((await call("HTTPS://OK.EXAMPLE")).status).toBe(200);
       expect((await call("https://ok.example.evil.test")).status).toBe(403);
     } finally {
       await listed.close();

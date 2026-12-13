@@ -59,9 +59,9 @@ Running a second authorization server would duplicate tenant configuration, user
 ### 6. Client registration
 
 - Use Client ID Metadata Documents (CIMD, spec revision 2026-07-28), not Dynamic Client Registration (DCR), which that revision deprecates.
-- **Dependency:** CIMD is a 2026-07-28 mechanism. ADR-052 pins this server to spec revision 2025-11-25 because that is the newest revision `@modelcontextprotocol/sdk` 1.32.2 speaks; moving to 2026-07-28 is the SDK v2 migration tracked separately (#11865). This ADR's OAuth work cannot ship CIMD registration before that migration lands, or lands alongside it.
+- **Dependency (met):** CIMD is a 2026-07-28 mechanism. The SDK v2 migration (#11865) put this server on spec 2026-07-28 (`@modelcontextprotocol/server` 2.5.0), so the SDK no longer blocks CIMD registration. Whether the SDK's server package offers CIMD helpers, or the registration has to be built, has not been checked.
 
-**Owner decision needed:** none beyond confirming #11865 is the right place to track the dependency; this is a sequencing fact, not a choice.
+**Owner decision needed:** none. The sequencing dependency on #11865 is met.
 
 ### 7. Upstream calls (fixes A4)
 
@@ -80,7 +80,7 @@ Running a second authorization server would duplicate tenant configuration, user
 
 ## Consequences
 
-- No code changes ship with this ADR. Building against it means: a new `/.well-known/oauth-protected-resource` route, an audience check in the token-validation path, a scope check and `insufficient_scope` challenge, CIMD-based client registration (blocked on #11865), a client-credentials grant for the server's own upstream calls, and the metadata/README updates this ADR itself makes.
+- No code changes ship with this ADR. Building against it means: a new `/.well-known/oauth-protected-resource` route, an audience check in the token-validation path, a scope check and `insufficient_scope` challenge, CIMD-based client registration (no longer blocked by the SDK, see decision 6), a client-credentials grant for the server's own upstream calls, and the metadata/README updates this ADR itself makes.
 - ADR-052's A4 and A5 rows now point here instead of standing as open deviations with no plan.
 - Decisions 1, 2 and 8 above carry an Owner decision; the issue that tracked this ADR gets a `ready-for-human` label and a comment listing them once this merges.
 - This ADR does not commit to a budget, a timeline, or new Auth0 spend; decision 2 is a recommendation pending the Owner's confirmation of capacity and cost.

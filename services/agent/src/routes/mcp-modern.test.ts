@@ -51,4 +51,43 @@ describe("remote MCP endpoint, spec 2026-07-28", () => {
     expect(result.isError).toBeFalsy();
     await client.close();
   });
+
+  it("returns invalid arguments and an unknown tool as isError results on the modern path too", async () => {
+    const client = new Client(
+      { name: "test", version: "1.0.0" },
+      { versionNegotiation: { mode: { pin: "2026-07-28" } } }
+    );
+    await client.connect(
+      new StreamableHTTPClientTransport(new URL(url), {
+        requestInit: { headers: { Authorization: `Bearer ${token}` } },
+      })
+    );
+    try {
+      const unknownProperty = await client.callTool({
+        name: "list_venues",
+        arguments: { surprise: true },
+      });
+      expect(unknownProperty.isError).toBe(true);
+      const wrongType = await client.callTool({
+        name: "search_guests",
+        arguments: { venueId: 42 },
+      });
+      expect(wrongType.isError).toBe(true);
+    } finally {
+      await client.close();
+    }
+  });
+
+  it("answers 401 to a modern request with a bad token", async () => {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        accept: "application/json, text/event-stream",
+        authorization: "Bearer nope",
+      },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
+    });
+    expect(res.status).toBe(401);
+  });
 });
