@@ -27,7 +27,7 @@ describe("OverviewPage", () => {
     const card = screen.getByRole("button", { name: new RegExp(`^${section.label} `) });
     const visibleWords = [
       section.label,
-      String(section.items.length),
+      `${section.items.length} pages`,
       ...section.items.slice(0, 4).map((item) => item.label),
       `+${section.items.length - 4} more`,
     ];
@@ -36,5 +36,28 @@ describe("OverviewPage", () => {
     expect(card.textContent?.replace(/\s+/g, " ").trim()).toBe(expected);
     expect(card).toHaveAccessibleName(expected);
     expect(card).not.toHaveAttribute("aria-label");
+  });
+
+  it("labels each category count as pages, singular for one", () => {
+    render(
+      <MemoryRouter>
+        <OverviewPage />
+      </MemoryRouter>
+    );
+    for (const section of NAV_SECTIONS) {
+      const label = section.items.length === 1 ? "1 page" : `${section.items.length} pages`;
+      const card = screen.getByRole("button", { name: new RegExp(`^${section.label} `) });
+      expect(card).toHaveTextContent(label);
+    }
+  });
+
+  it("explains the totals gap in one short sentence, not a paragraph", () => {
+    render(
+      <MemoryRouter>
+        <OverviewPage />
+      </MemoryRouter>
+    );
+    expect(screen.queryByText(/count every exported component/)).toBeNull();
+    expect(screen.queryByText(/Demos section/)).toBeNull();
   });
 });

@@ -90,11 +90,8 @@ export function OverviewPage() {
           Browse by category
         </Heading>
         <Text variant="body" color="secondary">
-          Browse components by category in the sidebar, or click a category below to get started.
-          The numbers on the cards count documentation pages; the {COMPONENT_COUNT} components above
-          count every exported component, so the two totals differ. The sidebar also lists a
-          separate Demos section of full-page demos, which adds to what the sidebar shows without
-          changing the category counts above.
+          Pick a category below or in the sidebar; card counts are doc pages, not all{" "}
+          {COMPONENT_COUNT} exports.
         </Text>
 
         <div className={styles.categoryGrid}>
@@ -124,7 +121,7 @@ export function OverviewPage() {
                       {section.label}
                     </Text>{" "}
                     <Text as="span" className={styles.categoryCount}>
-                      {section.items.length}{" "}
+                      {section.items.length} {section.items.length === 1 ? "page" : "pages"}{" "}
                     </Text>
                   </div>
                   <ul className={styles.componentList}>

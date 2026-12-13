@@ -142,15 +142,10 @@ describe("OverviewPage — Hero, headings, and manifest-driven stats", () => {
     expect(screen.getByRole("heading", { level: 2, name: /getting started/i })).toBeInTheDocument();
   });
 
-  it("explains that category numbers count documentation pages, not the component total", () => {
+  it("explains in one sentence that card counts are doc pages, not the component total", () => {
     renderOverview();
-    const note = screen.getByText(/numbers on the cards count documentation pages/i);
+    const note = screen.getByText(/card counts are doc pages/i);
     expect(note.textContent).toContain(String(__RIALTO_COMPONENT_COUNT__));
-  });
-
-  it("explains that the sidebar's Demos section is additional to these category counts (#8988)", () => {
-    renderOverview();
-    expect(screen.getByText(/sidebar also lists a separate Demos section/i)).toBeInTheDocument();
   });
 
   it("renders a primary conversion CTA", () => {
