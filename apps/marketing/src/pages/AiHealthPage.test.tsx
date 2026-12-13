@@ -472,6 +472,32 @@ describe("AiHealthPage", () => {
       expect(screen.getByText(/no PR cost data matched this window/i)).toBeInTheDocument();
     });
 
+    it("agent cost row and Cost / Issue card agree when coverage is 0 (#12037)", async () => {
+      mockFetch.mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          ...MOCK_REPORT,
+          sensors: {
+            ...MOCK_REPORT.sensors,
+            queueEfficiency: {
+              ...MOCK_REPORT.sensors.queueEfficiency,
+              sub_metrics: {
+                ...MOCK_REPORT.sensors.queueEfficiency.sub_metrics,
+                cost_per_issue_usd: null,
+                cost_coverage_n: 0,
+              },
+            },
+          },
+        }),
+      });
+      renderPage();
+      expect(await screen.findByText("Not instrumented yet (#5627)")).toBeInTheDocument();
+      const row = screen.getByText("Agent cost").closest(".sensorRow");
+      expect(row).not.toBeNull();
+      expect(row).toHaveTextContent("No spend rows matched yet (#5627).");
+      expect(row).not.toHaveTextContent("Available");
+    });
+
     // #9016: the live site audit still flagged this card even after #8632 —
     // the bare "—" placeholder was still the rendered *value*, with the
     // explanation only in a note underneath. The value slot itself must
