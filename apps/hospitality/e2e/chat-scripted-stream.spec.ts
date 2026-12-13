@@ -44,7 +44,7 @@ test.describe("Chat scripted stream", () => {
     await routeChatStream(page, [loadRecording("tool-error")]);
     await ask(page);
     await expect(page.getByText("That did not go through.")).toBeVisible();
-    await expect(page.getByRole("log", { name: "Chat" }).getByRole("alert")).toHaveCount(0);
+    await expect(page.getByRole("group", { name: "Chat" }).getByRole("alert")).toHaveCount(0);
   });
 
   test("shows Try again when the network drops", async ({ mockedPage: page }) => {
