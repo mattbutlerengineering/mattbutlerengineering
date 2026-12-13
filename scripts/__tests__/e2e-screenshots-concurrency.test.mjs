@@ -2,9 +2,7 @@
 // 40-45 minutes on every push to main that touches apps/hospitality. With no
 // concurrency group, a merge burst ran five of them at once (2026-11-28
 // 06:44Z: 5 of 13 in-progress runs) while 174 runs waited for a runner.
-// One group per ref caps it at one running and one pending run: GitHub keeps
-// only the newest pending run of a group, and only the newest commit's
-// screenshots are worth having.
+// One group per ref caps it at one running run; a newer push cancels it (#11808).
 import { readFileSync } from "node:fs";
 import { load } from "js-yaml";
 import { describe, expect, it } from "vitest";
@@ -20,9 +18,10 @@ describe("e2e-screenshots.yml concurrency (#10132)", () => {
     expect(group).not.toMatch(/github\.(sha|run_id|run_number)/);
   });
 
-  it("never cancels a run that is already executing", () => {
-    // `true` would let a merge burst supersede every run mid-flight, so no
-    // run would ever finish and main would get no screenshots result at all.
-    expect(workflow.concurrency["cancel-in-progress"]).toBe(false);
+  it("cancels a superseded run, so coverage is per burst, not per commit (#11808)", () => {
+    // Nothing consumes the artifact and PRs run the same specs through e2e.yml,
+    // so a run superseded mid-flight is dropped. The last run of a burst still
+    // finishes. `false` carried 12 superseded runs to completion (82 min/day).
+    expect(workflow.concurrency["cancel-in-progress"]).toBe(true);
   });
 });
