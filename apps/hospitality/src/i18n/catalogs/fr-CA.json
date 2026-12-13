@@ -1784,6 +1784,7 @@
       "cardDetails": "Renseignements de la carte",
       "processing": "Traitement...",
       "authorize": "Autoriser {{amount}}",
+      "errorTitle": "Le paiement n’a pas abouti",
       "sessionExpired": "Votre session de réservation a expiré. Veuillez recommencer votre réservation.",
       "failed": "Le paiement a échoué"
     },

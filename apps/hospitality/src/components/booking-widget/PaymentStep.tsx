@@ -128,7 +128,11 @@ function CardForm({
         </div>
       )}
 
-      {error && <Alert variant="error">{error}</Alert>}
+      {error && (
+        <Alert variant="error" title={t("bookingWidget.payment.errorTitle")}>
+          {error}
+        </Alert>
+      )}
 
       <div className={styles.cardElementWrapper}>
         <Text variant="label" as="label" id="card-details-label">

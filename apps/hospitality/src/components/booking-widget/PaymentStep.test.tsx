@@ -43,8 +43,17 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
       {children}
     </button>
   ),
-  Alert: ({ children, variant }: { children: React.ReactNode; variant?: string }) => (
+  Alert: ({
+    children,
+    variant,
+    title,
+  }: {
+    children: React.ReactNode;
+    variant?: string;
+    title?: string;
+  }) => (
     <div data-testid="alert" data-variant={variant}>
+      {title && <strong data-testid="alert-title">{title}</strong>}
       {children}
     </div>
   ),
@@ -207,6 +216,7 @@ describe("PaymentStep", () => {
       expect(screen.getByTestId("alert")).toBeDefined();
       expect(screen.getAllByText(/card declined/i).length).toBeGreaterThan(0);
     });
+    expect(screen.getByTestId("alert-title").textContent).toBe("Payment didn't go through");
   });
 
   it("shows the house error sentence, not the raw request line, when the deposit-intent request fails", async () => {
