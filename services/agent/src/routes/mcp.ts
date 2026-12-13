@@ -151,8 +151,15 @@ function createMcpServer(
           const result = await (
             tool?.execute as ((i: unknown, o: unknown) => Promise<unknown>) | undefined
           )?.(input, { toolCallId: `mcp-${name}`, messages: [], context: undefined });
+          // A tool answers a failure as `{ error }`; `refused: true` marks the API's own refusal, so an
+          // error without it is an outage and must not be logged as a refusal.
+          const failed = typeof result === "object" && result !== null && "error" in result;
           call.end(
-            typeof result === "object" && result !== null && "error" in result ? "refused" : "ok"
+            failed
+              ? (result as { refused?: unknown }).refused === true
+                ? "refused"
+                : "error"
+              : "ok"
           );
           return text(result);
         } catch (err) {

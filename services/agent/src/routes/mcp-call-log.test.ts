@@ -99,6 +99,23 @@ describe("MCP call log (ADR-052 O1)", () => {
     expect(mcpTokenId(TOKEN)).toMatch(/^[0-9a-f]{8}$/);
   });
 
+  it("logs an outage as error and the API's own refusal as refused", async () => {
+    api.reservations.list.mockRejectedValueOnce(new Error("upstream is down"));
+    api.reservations.list.mockRejectedValueOnce(refusal());
+    const client = new Client({ name: "test", version: "1.0.0" });
+    await client.connect(
+      new StreamableHTTPClientTransport(new URL(url), {
+        requestInit: { headers: { Authorization: `Bearer ${TOKEN}` } },
+      })
+    );
+    await client.callTool({ name: "list_today_reservations", arguments: { venueId: "v1" } });
+    await client.callTool({ name: "list_today_reservations", arguments: { venueId: "v1" } });
+    const lines = callLines();
+    expect(lines.map((l) => l["outcome"])).toEqual(["error", "refused"]);
+    // The call-log line holds no error text. (The chat tool's own error logger, which predates this, does.)
+    expect(JSON.stringify(lines)).not.toContain("upstream is down");
+  });
+
   it("never logs the token or guest data", async () => {
     await callTools();
     expect(raw).not.toContain(TOKEN);
