@@ -31,8 +31,10 @@ In parallel, from the repo root:
 | 4    | `pnpm build --filter @mbe/cli... && pnpm --filter @mbe/cli start check-adr && pnpm --filter @mbe/cli start check-deps` | `static-checks` (Arch. Audit)        |
 | 5    | dep-graph regen + `git diff --exit-code` (see Drift lane)                                                              | `build` / `integrity` drift          |
 | 6    | `pnpm turbo run size:check --filter='...[origin/main]'` (affected packages only; see Size lane)                        | `build` bundle size budgets          |
+| 7    | `pnpm repo-audit` (~23 s)                                                                                              | `build` (Run Full Repository Audit)  |
+| 8    | Opt-in `--include-tests`: `pnpm --dir scripts test` plus affected packages' tests (see Test lane)                      | `test` (all legs)                    |
 
-Steps 2–6 run in parallel after step 1 completes. `scripts/__tests__/local-ci-precheck-mirror.test.mjs` fails when a `pnpm` command in CI's `static-checks` job is missing from this file. Total time on a warm cache: ~30s (vs ~5 min for a CI round-trip); the size lane measured 18.5 s for a branch touching `apps/hospitality`, build included.
+Steps 2–8 run in parallel after step 1 completes. `scripts/__tests__/local-ci-precheck-mirror.test.mjs` fails when a `pnpm` command in CI's `static-checks` job is missing from this file. Total time on a warm cache: ~30s (vs ~5 min for a CI round-trip); the size lane measured 18.5 s for a branch touching `apps/hospitality`, build included.
 
 ## Invocation
 
@@ -57,6 +59,9 @@ Steps 2–6 run in parallel after step 1 completes. `scripts/__tests__/local-ci-
 
 # Skip the knip lane (memory-heavy locally; a chained run was killed with exit 137 on 2026-10-25)
 /local-ci-precheck --skip-knip
+
+# Also run the tests CI runs (repo-wide pin tests + affected packages; ~5 min)
+/local-ci-precheck --include-tests
 ```
 
 Implementation pattern (Bash):
@@ -110,7 +115,24 @@ fail=0
     size_pid=$!
   fi
 
+  # repo-audit is CI's Build-job audit step; ~23 s, so always on.
+  pnpm repo-audit 2>&1 | sed 's/^/[repo-audit] /' &
+  audit_pid=$!
+
+  # Opt-in (~5 min). The scripts suite always runs: its pin tests read the whole
+  # repo, so turbo's affected filter cannot see them. The rest mirrors CI's
+  # `pnpm turbo test:coverage --concurrency=2`, narrowed to affected packages.
+  tests_pid=""
+  if [[ " $* " == *" --include-tests "* ]]; then
+    ( pnpm --dir scripts test ; s1=$? ;
+      pnpm turbo test:coverage --concurrency=2 --filter='...[origin/main]' --filter='!@mbe/scripts' ; s2=$? ;
+      exit $(( s1 || s2 )) ) 2>&1 | sed 's/^/[tests] /' &
+    tests_pid=$!
+  fi
+
   wait $static_pid || fail=1
+  wait $audit_pid || fail=1
+  [[ -z "$tests_pid" ]] || wait $tests_pid || fail=1
   [[ -z "$knip_pid" ]] || wait $knip_pid || fail=1
   wait $arch_pid || fail=1
   wait $drift_pid || fail=1
@@ -132,7 +154,7 @@ echo "✓ /local-ci-precheck: all CI-blocking checks pass."
 
 - Exits **0** when CI would pass — push with confidence.
 - Exits **1** when CI would block — fix before pushing.
-- Each line is prefixed with `[lint+typecheck]`, `[knip]`, `[arch-audit]`, `[drift]`, or `[size]` so parallel output is readable.
+- Each line is prefixed with `[lint+typecheck]`, `[knip]`, `[arch-audit]`, `[drift]`, `[size]`, `[repo-audit]`, or `[tests]` so parallel output is readable.
 
 ## Drift lane
 
@@ -155,6 +177,12 @@ CI's Build job regenerates `infrastructure/worker/dep-graph.json`; it fails the 
 
 `--filter='...[origin/main]'` limits it to packages changed since `origin/main` plus their dependents, so a rialto change also checks the apps that consume it. Fix a chunk-coverage failure by adding a `size-limit` entry in the app's `package.json` (preferred) or an allowlist entry with a reason.
 
+## Test lane
+
+Opt-in, because the scripts suite alone takes ~5 min locally. Use it when a change could break a test that pins repo state elsewhere. A 12-08..12-12 audit of 25 failed `ci.yml` runs found 5 such failures (`resource-audit`, `ui-quality-routes`, `prisma-enum-drift`, `phantom-tokens`, hospitality `public-venue-config*-mock`). The scripts suite runs every time under `--include-tests`; affected packages run through turbo.
+
+Local noise: on a clean worktree 3 scripts test files failed locally (`check-dep-sync`, `check-destructive-migrations`, `guard-direct-push-to-main`) while CI passes them. Treat a failure that names a file you did not touch as environment noise until a CI run says otherwise.
+
 ## Why this isn't just "run pnpm lint && pnpm typecheck"
 
 - Parallelism — three checks at once, not three sequential waits.
@@ -171,6 +199,5 @@ CI's Build job regenerates `infrastructure/worker/dep-graph.json`; it fails the 
 
 ## Future enhancements
 
-- **Test job too** — currently skipped because tests can be slow; add `--include-tests` flag.
 - **Smart filtering** — only run the workspaces affected by HEAD vs. origin/main.
 - **Coverage delta** — flag PR-level coverage drops once a coverage gate workflow exists.

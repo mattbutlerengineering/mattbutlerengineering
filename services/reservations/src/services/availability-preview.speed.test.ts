@@ -111,20 +111,26 @@ const input: PreviewInput = {
 };
 
 describe("planPreview speed", () => {
-  it("returns a 30-day draft with its stranded list inside its budget", () => {
-    const times = Array.from({ length: RUNS }, () => {
-      const start = performance.now();
-      const plan = planPreview(input);
-      const elapsed = performance.now() - start;
-      expect(plan.kind).toBe("ok");
-      if (plan.kind === "ok") expect(plan.result.stranded.total).toBeGreaterThan(50);
-      return elapsed;
-    }).sort((a, b) => a - b);
+  // retry: one CI run took 29 s here under runner contention (12-12, #11821's
+  // branch); a retry reruns the timing, a real regression fails all three tries.
+  it(
+    "returns a 30-day draft with its stranded list inside its budget",
+    { retry: 2, timeout: 30_000 },
+    () => {
+      const times = Array.from({ length: RUNS }, () => {
+        const start = performance.now();
+        const plan = planPreview(input);
+        const elapsed = performance.now() - start;
+        expect(plan.kind).toBe("ok");
+        if (plan.kind === "ok") expect(plan.result.stranded.total).toBeGreaterThan(50);
+        return elapsed;
+      }).sort((a, b) => a - b);
 
-    // The suite runs this beside ~170 other files, so a noisy neighbour can
-    // push the tail past the budget; the median is the load-tolerant guard
-    // (about 200 ms alone, five times under the budget).
-    const median = times[Math.floor(RUNS / 2)]!;
-    expect(median).toBeLessThan(BUDGET_MS);
-  }, 30_000);
+      // The suite runs this beside ~170 other files, so a noisy neighbour can
+      // push the tail past the budget; the median is the load-tolerant guard
+      // (about 200 ms alone, five times under the budget).
+      const median = times[Math.floor(RUNS / 2)]!;
+      expect(median).toBeLessThan(BUDGET_MS);
+    }
+  );
 });
