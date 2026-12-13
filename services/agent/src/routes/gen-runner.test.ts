@@ -212,6 +212,58 @@ describe("createGenRunner", () => {
       );
     });
 
+    it("emits suggestions, question and plan events from conversation tool results, before the tool status (#12048)", async () => {
+      vi.mocked(streamText).mockReturnValueOnce({
+        fullStream: mockAsyncIterable([
+          { type: "text-delta", text: "Done." },
+          {
+            type: "tool-result",
+            toolCallId: "c1",
+            toolName: "suggest_followups",
+            output: { event: { type: "suggestions", items: ["Seat a walk-in"] } },
+          },
+          {
+            type: "tool-result",
+            toolCallId: "c2",
+            toolName: "ask_choice",
+            output: {
+              event: {
+                type: "question",
+                id: "q-1",
+                prompt: "Which?",
+                options: [
+                  { id: "a", label: "A" },
+                  { id: "b", label: "B" },
+                ],
+              },
+            },
+          },
+          {
+            type: "tool-result",
+            toolCallId: "c3",
+            toolName: "propose_plan",
+            output: { error: "Plan not shown: too few" },
+          },
+        ]),
+        usage: Promise.resolve({ inputTokens: 5, outputTokens: 3 }),
+        providerMetadata: Promise.resolve({}),
+      } as never);
+
+      const events: GenStreamEvent[] = [];
+      await runner.run([{ role: "user", content: "hi" }], {}, async (event) => {
+        events.push(event);
+      });
+
+      const types = events.map((e) => e.type);
+      expect(events.filter((e) => e.type === "suggestions")).toEqual([
+        { type: "suggestions", items: ["Seat a walk-in"] },
+      ]);
+      expect(events.filter((e) => e.type === "question")).toHaveLength(1);
+      expect(types).not.toContain("plan");
+      expect(types.indexOf("text")).toBeLessThan(types.indexOf("suggestions"));
+      expect(types.indexOf("suggestions")).toBeLessThan(types.indexOf("tool_status"));
+    });
+
     it("shows one resource_card when a tool returns the same card twice in a turn (#11183)", async () => {
       const output = { changes: [{ change: "pacing", covers: 8 }], undoable: null };
       vi.mocked(streamText).mockReturnValueOnce({

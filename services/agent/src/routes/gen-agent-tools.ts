@@ -3,6 +3,7 @@ import type { ToolSet } from "ai";
 import { z } from "zod";
 import type { FastifyBaseLogger } from "fastify";
 import { estimateDuration } from "@mbe/availability";
+import { createConversationTools } from "./gen-agent-conversation-tools.js";
 import { GEN_READ_TOOL_NAMES, GEN_WRITE_TOOL_NAMES } from "./gen-runner.js";
 
 const GEN_WRITE_TOOLS: ReadonlySet<string> = new Set(GEN_WRITE_TOOL_NAMES);
@@ -661,6 +662,8 @@ export function createAgentTools(
       }),
       execute: async () => ({ rendered: true }),
     }),
+
+    ...createConversationTools(),
 
     // ── Write tools (require confirmation) ─────────────────
     create_reservation: tool({

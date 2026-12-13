@@ -212,6 +212,9 @@ function isVisibleGenEvent(event: GenStreamEvent): boolean {
       return event.content.length > 0;
     case "element":
     case "resource_card":
+    case "suggestions":
+    case "question":
+    case "plan":
     case "action_request":
     case "onboarding_patch":
     case "form_patch":
