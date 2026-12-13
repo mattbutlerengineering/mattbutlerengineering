@@ -8,9 +8,8 @@ import { describe, expect, it } from "vitest";
 const BASELINE: Record<string, number> = {
   "components/availability/AvailabilityAgenda.tsx": 1,
   "components/availability/AvailabilityCalendar.tsx": 1,
-  "components/crm/GuestCard.tsx": 2,
   "components/timeline/TimelineSkeleton.tsx": 2,
-  "pages/AdminPage.tsx": 4,
+  "pages/AdminPage.tsx": 1,
   "pages/AvailabilityClosuresPage.tsx": 1,
   "pages/AvailabilityExplainPage.tsx": 2,
   "pages/AvailabilityHoursPage.tsx": 1,
@@ -20,15 +19,8 @@ const BASELINE: Record<string, number> = {
   "pages/AvailabilitySeasonalListPage.tsx": 1,
   "pages/AvailabilitySpecialDatesPage.tsx": 1,
   "pages/AvailabilityWalkPage.tsx": 1,
-  "pages/BookingWidgetDemoPage.tsx": 2,
-  "pages/BriefingPage.tsx": 2,
   "pages/FloorPlanEditorPage.tsx": 2,
-  "pages/GuestsPage.tsx": 1,
-  "pages/NightSummaryPage.tsx": 2,
-  "pages/ProfilePage.tsx": 2,
   "pages/ReservationsPage.tsx": 1,
-  "pages/SettingsPage.tsx": 4,
-  "pages/WaitlistPage.tsx": 1,
 };
 
 function tsxFiles(dir: string): string[] {
@@ -40,9 +32,13 @@ function tsxFiles(dir: string): string[] {
 }
 
 function bareSkeletons(src: string): number {
-  const skeletons = (src.match(/<Skeleton\b/g) ?? []).length;
-  const groups = (src.match(/<SkeletonGroup\b/g) ?? []).length;
-  return Math.max(0, skeletons - groups);
+  let depth = 0;
+  let bare = 0;
+  for (const m of src.matchAll(/<(\/?)(SkeletonGroup|Skeleton)\b/g)) {
+    if (m[2] === "SkeletonGroup") depth += m[1] ? -1 : 1;
+    else if (!m[1] && depth <= 0) bare += 1;
+  }
+  return bare;
 }
 
 describe("ADR-057 loading placeholders are announced (ratchet)", () => {
