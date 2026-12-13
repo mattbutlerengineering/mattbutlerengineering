@@ -24,6 +24,24 @@ describe("normalizeSensorReport — committed sensor-report.json", () => {
   });
 });
 
+describe("committed sensor-report.json vs metrics.json — ACMM criteria", () => {
+  const readPublic = <T>(name: string): T =>
+    JSON.parse(readFileSync(resolve(__dirname, "../../public", name), "utf8"));
+
+  it("/ai-health panel shows the same detected/total as /metrics", () => {
+    const acmm = readPublic<{
+      sensors: { acmm: { criteria_met: number; criteria_total: number } };
+    }>("sensor-report.json").sensors.acmm;
+    const { detected, total } = readPublic<{
+      summary: { detected: number; total: number };
+    }>("metrics.json").summary;
+    expect({ met: acmm.criteria_met, total: acmm.criteria_total }).toEqual({
+      met: detected,
+      total,
+    });
+  });
+});
+
 describe("normalizeSensorReport — builder shape only", () => {
   it("ignores field names buildReport never emits", () => {
     const metrics = normalizeSensorReport({
