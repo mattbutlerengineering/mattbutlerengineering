@@ -84,11 +84,11 @@ function LoadingSkeleton() {
   return (
     <div>
       <PageHeader title={t("admin.title")} description={t("admin.loading")} />
-      <div className={styles.statsRow}>
+      <SkeletonGroup className={styles.statsRow}>
         {Array.from({ length: 3 }, (_, i) => (
           <Skeleton key={i} variant="rect" width="100%" height={72} />
         ))}
-      </div>
+      </SkeletonGroup>
       <Card>
         <SkeletonGroup>
           <div className={styles.skeletonTable}>
