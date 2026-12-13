@@ -20,7 +20,7 @@ async function submitEventRequest(page: Page): Promise<void> {
   await expect(page.getByRole("heading", { name: "Planning something bigger?" })).toBeVisible();
 
   await page.getByLabel("Your name").fill(GUEST_NAME);
-  await page.getByLabel("Email", { exact: true }).fill(GUEST_EMAIL);
+  await page.getByLabel("Email").fill(GUEST_EMAIL);
   await page.getByLabel("Number of guests").fill(String(PARTY_SIZE));
   await page.getByRole("button", { name: "Send request" }).click();
 
