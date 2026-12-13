@@ -4,6 +4,7 @@ How an entry in `.claude/rules/gotchas.md` and its `gotchas-*.md` siblings is ad
 
 ## Add
 
+- **Mechanism first.** A repo-side trap gets a deterministic check in the same PR as its entry, and the entry is then one line ending "pinned by `<file>`". Pick the cheapest that fits: an ESLint rule (`packages/config/eslint/base.js`), a test in `scripts/__tests__` or the package, a `scripts/check-*.mjs` wired into `repo-audit`, a `.claude/hooks/pre-bash-guard.sh` rule for shell traps, or a tsconfig or typecheck setting. Prose alone is allowed only when the cause is outside the repo (GitHub, DigitalOcean, Cloudflare, Auth0, zsh, `gh`) or needs human judgment; say which in the entry, as "no check: external" or "no check: judgment". An entry with neither a pin nor that reason is not ready to land.
 - A trap earns an entry only if it recurs or costs a CI round-trip. Format: rule, reason in a clause, issue or PR link. Narratives go in the PR, `docs/fixes/<slug>/` or `.claude/reflections/`.
 - Proposals come from `.claude/memory/` corrections or `/idea-to-prod:knowledge-base` harvest (`kb.py harvest <main checkout root> --days N`). Both are proposals; a human review lands the entry.
 - Put it in the path-scoped sibling when one fits, not in always-loaded `gotchas.md`.

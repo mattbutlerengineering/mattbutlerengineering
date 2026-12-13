@@ -2,7 +2,7 @@
 
 **Still-live** traps. Cross-cutting rules only; domain rules live in path-scoped siblings.
 
-> **Format:** one entry = rule, reason in a clause, issue/PR link. Narratives (measurements, run IDs, timelines) go in the PR, `docs/fixes/<slug>/` or `.claude/reflections/`. Loads every session; size budgeted by `scripts/check-instruction-budget.mjs` (target under 8 KB). Once a test pins a trap, shrink it to "pinned by `<test>`" or drop it. Pre-compression text: `git show 0e870c555:.claude/rules/gotchas.md`.
+> **Format:** one entry = rule, reason in a clause, issue/PR link. Narratives (measurements, run IDs, timelines) go in the PR, `docs/fixes/<slug>/` or `.claude/reflections/`. Loads every session; size budgeted by `scripts/check-instruction-budget.mjs` (target under 8 KB). Once a test pins a trap, shrink it to "pinned by `<test>`" or drop it. **New entries need a deterministic check (lint rule, test, `check-*.mjs`, hook) in the same PR; prose only for external-platform or judgment traps, marked "no check: external|judgment"** (`docs/gotchas-lifecycle.md`). Pre-compression text: `git show 0e870c555:.claude/rules/gotchas.md`.
 >
 > **Path-scoped siblings** (load when a matching file is read): `gotchas-{pulumi,dependencies,releases,fastify,prisma,auth0-e2e,worker-shell,hooks,ci-authoring,ci-merge,cloud-sessions,deploy,typecheck-build,metrics,ui}.md`. Each section below names its sibling; headings are kept so `gotchas.md#<section>` links and `§` citations still resolve.
 >
