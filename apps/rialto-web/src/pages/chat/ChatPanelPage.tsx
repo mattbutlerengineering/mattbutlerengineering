@@ -1,5 +1,5 @@
 import { ChatPanel, DataList, Text } from "@mattbutlerengineering/rialto";
-import type { ActionDescription, PendingAction } from "@mattbutlerengineering/rialto";
+import type { ActionDescription, PendingAction, Starter } from "@mattbutlerengineering/rialto";
 import { ComponentPageLayout, Section } from "../components/ComponentPageLayout";
 import { DoDont } from "../components/DoDont";
 import type { DoDontItem } from "../components/DoDont";
@@ -24,7 +24,23 @@ function describeAction(action: PendingAction): ActionDescription {
   return { title: `Book ${name}`, details: [] };
 }
 
-const STARTERS = ["Book a table for 4 tonight at 7", "How many covers do we have tonight?"];
+const STARTERS: readonly Starter[] = [
+  {
+    label: "Book a table",
+    description: "Draft a booking to confirm",
+    prompt: "Book a table for 4 tonight at 7",
+  },
+  {
+    label: "Tonight's covers",
+    description: "How full the night is",
+    prompt: "How many covers do we have tonight?",
+  },
+  {
+    label: "Ask me a question",
+    description: "See a clarifying question",
+    prompt: "Ask me which service to book",
+  },
+];
 
 const STREAM_EVENTS: PropDef[] = [
   {
@@ -64,6 +80,18 @@ const STREAM_EVENTS: PropDef[] = [
     name: "permission_denied",
     type: "{ toolName, reason }",
     description: "The caller may not use a tool. Shown as an alert that says how to fix it.",
+  },
+  {
+    name: "suggestions",
+    type: "{ items: string[] }",
+    description:
+      "One to three next steps, shown as Follow Up Chips under the latest reply and cleared on the next send. An empty list is ignored.",
+  },
+  {
+    name: "question",
+    type: "{ id, prompt, options: { value, label }[], multi?, allowOther? }",
+    description:
+      "A clarifying question, shown as a Choice Card one at a time. The answer is sent as the next user turn.",
   },
   { name: "trace", type: "{ traceId }", description: "Id of the turn, used to attach feedback." },
 ];

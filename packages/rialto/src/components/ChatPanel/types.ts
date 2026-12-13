@@ -21,6 +21,17 @@ export interface ChatMessageElement {
   children?: string[];
 }
 
+/** A clarifying question the agent asks with the `question` stream event. */
+export interface ChatQuestion {
+  id: string;
+  prompt: string;
+  options: { value: string; label: string }[];
+  /** Several answers may be chosen. */
+  multi?: boolean;
+  /** Offer an Other text field. */
+  allowOther?: boolean;
+}
+
 /**
  * One turn of a `ChatPanel` conversation, from the user or the assistant.
  */
@@ -30,6 +41,10 @@ export interface ChatMessage {
   elements?: ChatMessageElement[];
   /** Read-only resource cards the server derived from read tool results. */
   cards?: ResourceCardData[];
+  /** Next steps the agent offers after this reply (the `suggestions` event). */
+  followUps?: string[];
+  /** A clarifying question the agent asks after this reply (the `question` event). */
+  question?: ChatQuestion;
   /** A local outcome shown under the message (e.g. a cancelled action). */
   note?: string;
   /** Records the reply cites. `[^1]` in `content` is the first entry, `[^2]` the second. Never sent back. */

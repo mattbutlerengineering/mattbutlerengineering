@@ -88,6 +88,9 @@ export * from "./Text";
 
 // ── Generative AI ───────────────────────────────
 export * from "./ChatPanel";
+export * from "./PromptStarters";
+export * from "./FollowUpChips";
+export * from "./ChoiceCard";
 
 // ── Media ──────────────────────────────────────
 export * from "./FileUpload";

@@ -48,6 +48,7 @@ export const mockStream: ChatStreamFn = async function* mockStream(request) {
     yield { type: "tool_status", tool: MAKE_RESERVATION, status: "running" };
     yield { type: "tool_status", tool: MAKE_RESERVATION, status: "complete" };
     yield { type: "text", content: "Booked. Avery Chen, party of 4, Friday at 7:00 PM." };
+    yield { type: "suggestions", items: ["Email Avery the details", "Hold table 12 for them"] };
     return;
   }
 
@@ -65,6 +66,21 @@ export const mockStream: ChatStreamFn = async function* mockStream(request) {
     return;
   }
 
+  if (/\b(ask me|clarify)\b/.test(text)) {
+    yield { type: "text", content: "One thing before I book." };
+    yield {
+      type: "question",
+      id: "service",
+      prompt: "Which service is this for?",
+      options: [
+        { value: "lunch", label: "Lunch" },
+        { value: "dinner", label: "Dinner" },
+      ],
+      allowOther: true,
+    };
+    return;
+  }
+
   if (/\b(who|source|sources|cite)\b/.test(text)) {
     yield {
       type: "text",
@@ -72,6 +88,11 @@ export const mockStream: ChatStreamFn = async function* mockStream(request) {
         "Avery Chen is booked for four on Friday at 7:00 PM.[^1] Avery is allergic to nuts.[^2]",
     };
     yield { type: "sources", sources: GUEST_SOURCES };
+    return;
+  }
+
+  if (/^(lunch|dinner)$/.test(text.trim())) {
+    yield { type: "text", content: `Got it, ${text.trim()}. Ask me to book when you are ready.` };
     return;
   }
 
@@ -98,6 +119,10 @@ export const mockStream: ChatStreamFn = async function* mockStream(request) {
       fields: COVERS_FIELDS,
     };
     yield { type: "text", content: "You are at 80% of capacity with six parties waiting." };
+    yield {
+      type: "suggestions",
+      items: ["Book a table for 4 tonight at 7", "Who is on the waitlist?"],
+    };
     return;
   }
 

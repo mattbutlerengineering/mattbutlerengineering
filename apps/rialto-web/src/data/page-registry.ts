@@ -259,6 +259,9 @@ const RAW_PAGE_ENTRIES: RawPageEntry[] = [
   { id: "generative-ui", label: "Generative UI", category: "Chat & Agent" },
   { id: "field-diff", label: "Field Diff", category: "Chat & Agent" },
   { id: "source-chip", label: "Source Chip", category: "Chat & Agent" },
+  { id: "prompt-starters", label: "Prompt Starters", category: "Chat & Agent" },
+  { id: "follow-up-chips", label: "Follow Up Chips", category: "Chat & Agent" },
+  { id: "choice-card", label: "Choice Card", category: "Chat & Agent" },
   // ── Overlays ────────────────────────────────────────────────────────────
   { id: "dialog", label: "Dialog", category: "Overlays" },
   { id: "confirm-dialog", label: "Confirm Dialog", category: "Overlays" },

@@ -257,6 +257,20 @@ export interface RialtoMessages {
   readonly chatQueued: string;
   /** ChatPanel accessible name for the starter-suggestion group. */
   readonly chatSuggestions: string;
+  /** PromptStarters accessible name for the group of starter cards. */
+  readonly promptStarters: string;
+  /** FollowUpChips accessible name for the group of next-step chips. */
+  readonly followUpChips: string;
+  /** ChoiceCard hint under a question that accepts several answers. */
+  readonly choiceMultiHint: string;
+  /** ChoiceCard label of the free-text option. */
+  readonly choiceOther: string;
+  /** ChoiceCard accessible name for the free-text answer input. */
+  readonly choiceOtherInput: string;
+  /** ChoiceCard button that sends the chosen answer. */
+  readonly choiceSend: string;
+  /** ChoiceCard button that declines to answer; also the text sent for it. */
+  readonly choiceSkip: string;
   /** ChatPanel accessible name for the thumbs under a reply. */
   readonly chatRateReply: string;
   /** ChatPanel thumbs up name. */
@@ -472,6 +486,13 @@ export const enUS: RialtoMessages = {
   chatHeldElsewhere: "Another chat is saving a change. Wait for it to finish.",
   chatQueued: "Sends when the reply finishes",
   chatSuggestions: "Suggested questions",
+  promptStarters: "Ways to start",
+  followUpChips: "Suggested next steps",
+  choiceMultiHint: "Choose all that apply",
+  choiceOther: "Other",
+  choiceOtherInput: "Your answer",
+  choiceSend: "Send answer",
+  choiceSkip: "Skip",
   chatRateReply: "Rate this answer",
   chatGoodReply: "Good answer",
   chatBadReply: "Bad answer",

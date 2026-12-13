@@ -62,6 +62,9 @@ import { EmptyState } from "../../components/EmptyState/EmptyState";
 import { ErrorBoundary } from "../../components/ErrorBoundary/ErrorBoundary";
 import { FlipDot } from "../../components/FlipDot/FlipDot";
 import { Footer } from "../../components/Footer/Footer";
+import { PromptStarters } from "../../components/PromptStarters/PromptStarters";
+import { FollowUpChips } from "../../components/FollowUpChips/FollowUpChips";
+import { ChoiceCard } from "../../components/ChoiceCard/ChoiceCard";
 import { Form } from "../../components/Form/Form";
 import { FormField } from "../../components/FormField/FormField";
 import { GlobalNav } from "../../components/GlobalNav/GlobalNav";
@@ -188,6 +191,9 @@ export type BarrelExportName =
   | "ErrorBoundary"
   | "FlipDot"
   | "Footer"
+  | "PromptStarters"
+  | "FollowUpChips"
+  | "ChoiceCard"
   | "Form"
   | "FormField"
   | "GlobalNav"
@@ -539,6 +545,39 @@ export const COMPONENT_FIXTURES: Record<string, ComponentFixture> = {
           [true, false, true],
           [false, true, false],
         ]}
+      />
+    ),
+  },
+
+  PromptStarters: {
+    element: (
+      <PromptStarters
+        starters={[
+          { label: "Tonight's covers", description: "Who is booked, by time" },
+          { label: "Open tables" },
+        ]}
+        onSelect={() => {}}
+      />
+    ),
+  },
+
+  FollowUpChips: {
+    element: (
+      <FollowUpChips suggestions={["Move them to 8pm", "Email the party"]} onSelect={() => {}} />
+    ),
+  },
+
+  ChoiceCard: {
+    element: (
+      <ChoiceCard
+        prompt="Which service?"
+        options={[
+          { value: "lunch", label: "Lunch" },
+          { value: "dinner", label: "Dinner" },
+        ]}
+        allowOther
+        onAnswer={() => {}}
+        onSkip={() => {}}
       />
     ),
   },

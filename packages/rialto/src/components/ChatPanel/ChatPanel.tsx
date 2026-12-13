@@ -16,6 +16,9 @@ import { ResourceCard } from "./ResourceCard.js";
 import { ReplyFeedback } from "./ReplyFeedback.js";
 import { useReplyFeedback } from "./useReplyFeedback.js";
 import { Drawer } from "../Drawer/Drawer.js";
+import { PromptStarters, type Starter } from "../PromptStarters/PromptStarters.js";
+import { FollowUpChips } from "../FollowUpChips/FollowUpChips.js";
+import { ChoiceCard } from "../ChoiceCard/ChoiceCard.js";
 import { useChatStream, type ChatStreamFn } from "./useChatStream.js";
 import type { ChatFeedback, DomainContext } from "./types.js";
 import type { ChatMessageElement, PendingAction } from "./useChatStream.js";
@@ -147,8 +150,11 @@ export interface ChatPanelProps {
   registry?: ComponentRegistry;
   /** Extra fields merged into every request body (e.g. the selected venue). */
   requestContext?: Readonly<Record<string, unknown>>;
-  /** Starter prompts offered on an empty conversation; clicking one sends it. */
-  suggestions?: readonly string[];
+  /**
+   * Starters offered on an empty conversation; choosing one sends it. A string is a
+   * bare chip; a `Starter` is a card with an icon, label and description.
+   */
+  suggestions?: readonly (string | Starter)[];
   /**
    * Presents a pending write in the confirm bar (e.g. a table's name instead of
    * its id). Defaults to the tool name and raw input.
@@ -299,6 +305,8 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
 
   const awaitingReply = isStreaming && !activeTool && messages.at(-1)?.role !== "assistant";
   const showSuggestions = messages.length === 0 && !isStreaming && (suggestions?.length ?? 0) > 0;
+  // The agent's next steps and question belong to the reply that is last, once it has finished.
+  const lastReply = !isStreaming && messages.at(-1)?.role === "assistant" ? messages.at(-1) : null;
 
   // The button that was used unmounts or is disabled, which would drop focus to the page.
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -312,6 +320,16 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
   useEffect(() => {
     if (standalone ? focusOnMount : open) focusComposer();
   }, [standalone, focusOnMount, open, focusComposer]);
+
+  // A starter, chip or answer is the next user turn.
+  const sendGuided = useCallback(
+    (text: string) => {
+      followingRef.current = true;
+      focusComposer();
+      void send(text);
+    },
+    [send, focusComposer]
+  );
 
   const handleSubmit = useCallback(() => {
     const trimmed = inputValue.trim();
@@ -373,24 +391,27 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
         onScroll={handleScroll}
         onWheel={handleWheel}
       >
-        {showSuggestions && (
-          <div className={styles.suggestions} role="group" aria-label={t.chatSuggestions}>
-            {suggestions!.map((suggestion) => (
-              <button
-                key={suggestion}
-                type="button"
-                className={styles.suggestion}
-                onClick={() => {
-                  followingRef.current = true;
-                  focusComposer();
-                  void send(suggestion);
-                }}
-              >
-                {suggestion}
-              </button>
-            ))}
-          </div>
-        )}
+        {showSuggestions &&
+          (suggestions!.some((entry) => typeof entry !== "string") ? (
+            <PromptStarters
+              className={styles.starters}
+              starters={suggestions!}
+              onSelect={sendGuided}
+            />
+          ) : (
+            <div className={styles.suggestions} role="group" aria-label={t.chatSuggestions}>
+              {(suggestions as readonly string[]).map((suggestion) => (
+                <button
+                  key={suggestion}
+                  type="button"
+                  className={styles.suggestion}
+                  onClick={() => sendGuided(suggestion)}
+                >
+                  {suggestion}
+                </button>
+              ))}
+            </div>
+          ))}
         {messages.map((msg, i) => (
           <Fragment key={i}>
             <div className={msg.role === "user" ? styles.userMessage : styles.assistantMessage}>
@@ -483,6 +504,26 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
             />
           </div>
         ))}
+        {lastReply?.question && (
+          <div className={styles.card}>
+            <ChoiceCard
+              key={lastReply.question.id}
+              prompt={lastReply.question.prompt}
+              options={lastReply.question.options}
+              multi={lastReply.question.multi}
+              allowOther={lastReply.question.allowOther}
+              onAnswer={(answer) => sendGuided(answer.text)}
+              onSkip={() => sendGuided(t.choiceSkip)}
+            />
+          </div>
+        )}
+        {lastReply?.followUps && !lastReply.question && (
+          <FollowUpChips
+            className={styles.followUps}
+            suggestions={lastReply.followUps}
+            onSelect={sendGuided}
+          />
+        )}
         {queued !== null && (
           <div className={styles.queuedMessage}>
             <span className={styles.messageText}>{queued}</span>

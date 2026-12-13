@@ -1,0 +1,66 @@
+.starters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: var(--rialto-space-sm);
+}
+
+/* Fades in only when the component renders it (not under reduced motion). */
+.enter {
+  animation: startersIn var(--rialto-duration-standard) var(--rialto-ease-smooth) both;
+}
+
+@keyframes startersIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--rialto-space-2xs);
+  min-block-size: 44px;
+  padding: var(--rialto-space-sm) var(--rialto-space-md);
+  font-family: var(--rialto-font-sans);
+  color: var(--rialto-text-primary);
+  background: var(--rialto-surface-elevated);
+  border: 1px solid var(--rialto-border);
+  border-radius: var(--rialto-radius-soft);
+  text-align: start;
+  cursor: pointer;
+  transition:
+    border-color var(--rialto-duration-fast) var(--rialto-ease-precision),
+    box-shadow var(--rialto-duration-fast) var(--rialto-ease-precision);
+}
+
+.card:hover {
+  border-color: var(--rialto-border-strong);
+  box-shadow: var(--rialto-shadow-xs);
+}
+
+.card:focus-visible {
+  outline: var(--rialto-focus-ring-width) solid transparent;
+  box-shadow: var(--rialto-shadow-focus);
+}
+
+.icon {
+  display: inline-flex;
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  color: var(--rialto-text-secondary);
+}
+
+.label {
+  font-size: var(--rialto-text-sm);
+  font-weight: var(--rialto-weight-medium);
+}
+
+.description {
+  font-size: var(--rialto-text-xs);
+  color: var(--rialto-text-secondary);
+  line-height: var(--rialto-leading-relaxed);
+}
