@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router";
-import { Skeleton, Stack, Text } from "@mattbutlerengineering/rialto";
+import { Skeleton, SkeletonGroup, Stack, Text } from "@mattbutlerengineering/rialto";
 import { resolveDay } from "@mbe/availability";
 import { useVenue } from "../contexts/VenueContext.js";
 import { useAvailabilityConfig, useAvailabilityDays } from "../hooks/useAvailability.js";
@@ -403,7 +403,9 @@ function AvailabilityContent({ rootRef }: { readonly rootRef: RefObject<HTMLDivE
         ) : teamRead.error ? (
           loadFailureBanner
         ) : (
-          <Skeleton variant="text" lines={3} />
+          <SkeletonGroup>
+            <Skeleton variant="text" lines={3} />
+          </SkeletonGroup>
         )}
       </Stack>
     );
@@ -673,7 +675,14 @@ function AvailabilityContent({ rootRef }: { readonly rootRef: RefObject<HTMLDivE
     </Stack>
   );
 
-  const layer = tab === "pending" ? <Skeleton variant="text" lines={6} /> : calendarLayer;
+  const layer =
+    tab === "pending" ? (
+      <SkeletonGroup>
+        <Skeleton variant="text" lines={6} />
+      </SkeletonGroup>
+    ) : (
+      calendarLayer
+    );
 
   const weekChanges = config.data && tab !== "pending" && (
     <WeekChanges

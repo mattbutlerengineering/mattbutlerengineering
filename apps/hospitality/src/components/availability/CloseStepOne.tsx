@@ -11,6 +11,7 @@ import {
   RadioGroup,
   Select,
   Skeleton,
+  SkeletonGroup,
   Stack,
   Tag,
   Text,
@@ -597,7 +598,11 @@ export function CloseStepOne(props: CloseStepOneProps) {
             {t("availability.close.window.reset")}
           </Text>
         )}
-        {impactLoading && <Skeleton variant="text" width="60%" />}
+        {impactLoading && (
+          <SkeletonGroup>
+            <Skeleton variant="text" width="60%" />
+          </SkeletonGroup>
+        )}
         {impactFailed && (
           <Stack gap="xs">
             <Text variant="body" color="secondary">

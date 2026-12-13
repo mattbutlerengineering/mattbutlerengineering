@@ -1218,7 +1218,9 @@ describe("AvailabilityPage", () => {
       fireEvent.click(screen.getByRole("button", { name: "Remove Dinner" }));
       fireEvent.click(screen.getByRole("button", { name: /Wednesday, October 28/ }));
       fireEvent.click(screen.getByRole("button", { name: "Keep editing" }));
-      expect(screen.getByRole("status")).toHaveTextContent("2 dates selected");
+      expect(
+        screen.getAllByRole("status").some((el) => el.textContent?.includes("2 dates selected"))
+      ).toBe(true);
     });
 
     it("clears the selection once a plain click is allowed to open the day", () => {

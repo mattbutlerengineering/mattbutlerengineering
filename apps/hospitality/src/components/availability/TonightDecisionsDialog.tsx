@@ -1,5 +1,12 @@
 import { useTranslation } from "react-i18next";
-import { Alert, Button, Dialog, Skeleton, Text } from "@mattbutlerengineering/rialto";
+import {
+  Alert,
+  Button,
+  Dialog,
+  Skeleton,
+  SkeletonGroup,
+  Text,
+} from "@mattbutlerengineering/rialto";
 import type { ClosureDecision, DateRule } from "@mbe/types";
 import { useClosureImpact } from "../../hooks/useClosures.js";
 import { useRefreshAvailability } from "../../hooks/useRefreshAvailability.js";
@@ -164,7 +171,11 @@ export function TonightDecisionsDialog(props: TonightDecisionsDialogProps) {
             </Button>
           </>
         )}
-        {impactQuery.isLoading && <Skeleton variant="text" width="60%" />}
+        {impactQuery.isLoading && (
+          <SkeletonGroup>
+            <Skeleton variant="text" width="60%" />
+          </SkeletonGroup>
+        )}
         {impact && (
           <CloseStepTwo
             venueId={venueId}

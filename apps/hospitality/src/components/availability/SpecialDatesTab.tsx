@@ -7,6 +7,7 @@ import {
   EmptyState,
   Select,
   Skeleton,
+  SkeletonGroup,
   Stack,
   Text,
 } from "@mattbutlerengineering/rialto";
@@ -360,7 +361,9 @@ export function SpecialDatesTab(props: SpecialDatesTabProps) {
       {rowSave.failure.length > 0 && <StrandedBookings reservations={rowSave.stranded} />}
       {summaries.error && <Alert variant="error">{describeApiError(summaries.error).detail}</Alert>}
       {summaries.isLoading ? (
-        <Skeleton variant="text" lines={3} />
+        <SkeletonGroup>
+          <Skeleton variant="text" lines={3} />
+        </SkeletonGroup>
       ) : rows.length === 0 && orphans.length === 0 ? (
         <EmptyState
           size="sm"

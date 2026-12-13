@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Alert, Skeleton, Text } from "@mattbutlerengineering/rialto";
+import { Alert, Skeleton, SkeletonGroup, Text } from "@mattbutlerengineering/rialto";
 import type { AvailabilityConfigState } from "@mbe/types";
 import type { AvailabilityScope } from "../../hooks/useAvailabilityScope.js";
 import { useClosureSummaries } from "../../hooks/useClosures.js";
@@ -111,7 +111,11 @@ export function ClosuresPanel({ venueId, state, scope }: PanelProps) {
       {/* Outside the alert, which would read every row aloud. */}
       {rowSave.failure.length > 0 && <StrandedBookings reservations={rowSave.stranded} />}
       {summaries.error && <Alert variant="error">{describeApiError(summaries.error).detail}</Alert>}
-      {summaries.isLoading && <Skeleton variant="text" lines={3} />}
+      {summaries.isLoading && (
+        <SkeletonGroup>
+          <Skeleton variant="text" lines={3} />
+        </SkeletonGroup>
+      )}
       {empty && !summaries.isLoading ? (
         <Text variant="body" color="secondary">
           {t("availabilityHub.closuresPage.empty")}
