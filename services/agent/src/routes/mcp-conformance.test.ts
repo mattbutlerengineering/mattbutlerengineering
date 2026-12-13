@@ -309,14 +309,15 @@ describe("MCP tool conformance (ADR-052)", () => {
 
   /**
    * ADR-052 R3: result size at the page cap. Measured on 2026-12-12 with
-   * full-field mock rows: 87,121 and 43,691 characters. The target is about
-   * 40,000 (Claude Code warns above 10,000 tokens and spills text over 50,000
-   * characters to a file). These ceilings are the measured size plus 10%; they
-   * only go down, and a lower one needs no reason.
+   * full-field mock rows: 87,121 and 43,691 characters before the MCP projection
+   * (#11866), 22,971 each after. The target is about 40,000 (Claude Code warns
+   * above 10,000 tokens and spills text over 50,000 characters to a file). These
+   * ceilings are the measured size plus 10%; they only go down, and a lower one
+   * needs no reason.
    */
   it.each([
-    ["lookup_reservation", 95_900],
-    ["list_today_reservations", 48_100],
+    ["lookup_reservation", 25_300],
+    ["list_today_reservations", 25_300],
   ] as const)("%s stays under its size ceiling at the page cap", async (name, ceiling) => {
     const client = new Client({ name: "conformance", version: "1.0.0" });
     await client.connect(
