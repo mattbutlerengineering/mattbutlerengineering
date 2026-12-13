@@ -201,6 +201,7 @@ vi.mock("../components/floor-plan/index.js", () => ({
 
 vi.mock("@mattbutlerengineering/rialto", () => ({
   Skeleton: () => <div data-testid="skeleton" />,
+  SkeletonGroup: ({ children }: { children?: React.ReactNode }) => <>{children}</>,
   Badge: ({ children }: { children?: React.ReactNode }) => <span>{children}</span>,
   // ResourceChip resolves its glyph through getIcon; no glyph is fine here.
   getIcon: () => undefined,

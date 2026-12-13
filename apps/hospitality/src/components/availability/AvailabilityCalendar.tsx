@@ -1,15 +1,5 @@
-import {
-  createContext,
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type KeyboardEvent,
-  type ReactNode,
-} from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Skeleton, SkeletonGroup } from "@mattbutlerengineering/rialto";
 import { addDays } from "@mbe/availability";
 import type { AvailabilityDaySummary } from "@mbe/types";
 import { useVenueFormat, type VenueFormat } from "../../hooks/useVenueFormat.js";
@@ -26,9 +16,10 @@ import {
   type MonthLegend,
 } from "./day-summary.js";
 import { filterDaySummary, type ServiceFilter } from "./service-filter.js";
+import { LoadingScope } from "./LoadingScope.js";
 import { useHolidayNames } from "./use-holidays.js";
 import { periodLabel } from "./period.js";
-import { AvailabilityAgenda, hasPendingDays } from "./AvailabilityAgenda.js";
+import { AvailabilityAgenda } from "./AvailabilityAgenda.js";
 import styles from "./AvailabilityCalendar.module.css";
 
 export interface AvailabilityCalendarProps {
@@ -75,6 +66,8 @@ interface CellProps {
   readonly isDraft: boolean;
   readonly isPicked: boolean;
   readonly isTabStop: boolean;
+  /** What a day without its summary shows: a Skeleton inside the grid's one loading group. */
+  readonly placeholder: ReactNode;
   readonly isMuted: boolean;
   /** Month view's one chip: how this date differs from the regular week; `null` when it does not. */
   readonly difference: DayDifference | null;
@@ -87,14 +80,10 @@ interface CellProps {
   readonly onKeyDown: (event: KeyboardEvent<HTMLButtonElement>, date: string) => void;
 }
 
-/** What a day still on its way shows; set only while the grid is loading, inside its SkeletonGroup. */
-const PlaceholderContext = createContext<ReactNode>(null);
-
 function Cell(props: CellProps) {
   const { date, summary, isLoading, detailed, isToday, isSelected, isPicked, isTabStop } = props;
-  const { isMuted, handlers, isDraft, holiday, difference } = props;
+  const { isMuted, handlers, isDraft, holiday, difference, placeholder } = props;
   const { t } = useTranslation();
-  const placeholder = useContext(PlaceholderContext);
   const { format, serviceFilter, sectionNames } = props;
 
   const view = presentDay(date, summary, detailed, t, format, serviceFilter, sectionNames);
@@ -379,7 +368,7 @@ export function AvailabilityCalendar(props: AvailabilityCalendarProps) {
     );
   }
 
-  const gridBody = (
+  const gridWith = (placeholder: ReactNode) => (
     <div ref={gridRef} className={styles.calendar} aria-label={gridLabel} role="grid">
       <div role="row" className={styles.row}>
         {(weeks[0] ?? []).map((date, column) => (
@@ -416,6 +405,7 @@ export function AvailabilityCalendar(props: AvailabilityCalendarProps) {
               isDraft={draftDates?.includes(date) ?? false}
               isPicked={picked.has(date)}
               isTabStop={date === tabStop}
+              placeholder={placeholder}
               isMuted={view === "month" && !date.startsWith(anchorMonth)}
               difference={toDifference(differences.get(date) ?? [])}
               holiday={holidays.get(date) ?? null}
@@ -430,16 +420,7 @@ export function AvailabilityCalendar(props: AvailabilityCalendarProps) {
       ))}
     </div>
   );
-  // One status region for the whole loading grid, not one per cell.
-  const grid = hasPendingDays(byDate, isLoading, loadFailed) ? (
-    <SkeletonGroup>
-      <PlaceholderContext value={<Skeleton variant="text" width="100%" height={16} />}>
-        {gridBody}
-      </PlaceholderContext>
-    </SkeletonGroup>
-  ) : (
-    gridBody
-  );
+  const grid = <LoadingScope pending={isLoading && !loadFailed}>{gridWith}</LoadingScope>;
   if (legend === null) return grid;
   return (
     <div className={styles.monthWithLegend}>
