@@ -301,7 +301,7 @@ for (const { label, viewport, dialog: surfaceName } of SURFACES) {
     }) => {
       await openDetailsDrawer(mockedPage, "res_e2e_002", surfaceName);
       await surface(mockedPage).getByRole("button", { name: "Seat Guest" }).click();
-      await expect(mockedPage.getByRole("status")).toContainText("Seated");
+      await expect(mockedPage.getByRole("status").first()).toContainText("Seated");
       // The refetch removes Seat Guest, so focus must not have settled on it.
       await expect(surface(mockedPage).getByRole("button", { name: "Seat Guest" })).toHaveCount(0);
       await expect(focused(mockedPage)).toHaveCount(1);
@@ -605,7 +605,7 @@ test.describe("A Seat Guest response that arrives late (#8029)", () => {
       await block(mockedPage, "res_e2e_003").click();
       await expect(block(mockedPage, "res_e2e_003")).toBeFocused();
       seat.release("ok");
-      await expect(mockedPage.getByRole("status")).toContainText("Seated");
+      await expect(mockedPage.getByRole("status").first()).toContainText("Seated");
       await mockedPage.waitForTimeout(300);
 
       await expect(block(mockedPage, "res_e2e_003")).toBeFocused();
@@ -983,8 +983,11 @@ test.describe("A resize during a seat (#8031)", () => {
         await expect.poll(() => seat.held.length).toBe(1);
 
         await mockedPage.setViewportSize(to);
-        await mockedPage.waitForTimeout(500);
-        await expect(mockedPage.getByRole("button", { name: /Seat Guest|Seating/ })).toBeDisabled();
+        // The exiting surface and its replacement both render the button while the
+        // old Drawer animates out: wait until exactly one is left, then assert.
+        const seatButton = mockedPage.getByRole("button", { name: /Seat Guest|Seating/ });
+        await expect(seatButton).toHaveCount(1);
+        await expect(seatButton).toBeDisabled();
         seat.release("ok");
 
         await expect(mockedPage.getByRole("status").first()).toContainText("Seated");
