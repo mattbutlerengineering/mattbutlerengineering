@@ -85,6 +85,7 @@ export function MenuItemRow({
           <PriceInput
             label={t("menus.editor.price", { currency: currencyCode })}
             valueCents={item.priceCents}
+            currency={currencyCode}
             onChange={setPriceCents}
           />
           <div className={styles.actions}>

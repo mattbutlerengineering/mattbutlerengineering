@@ -6,23 +6,26 @@ import { formatCentsForInput, parsePriceToCents } from "./price.js";
 interface PriceInputProps {
   /** Visible label, already localized. */
   label: string;
-  /** The saved price, in integer cents. */
+  /** The saved price, in the venue currency's integer minor units. */
   valueCents: number | null;
-  /** Called with integer cents when the text is a valid amount, null while it is not. */
+  /** The venue's currency code (ISO 4217); decides the minor-unit scale. */
+  currency: string;
+  /** Called with integer minor units when the text is a valid amount, null while it is not. */
   onChange: (cents: number | null) => void;
 }
 
 /**
- * A price field that edits in major units ("12.50") and reports integer cents.
- * It owns the text so a half-typed "12." is never rewritten under the cursor.
+ * A price field that edits in major units ("12.50", or "1200" for a
+ * zero-decimal currency like JPY) and reports integer minor units. It owns
+ * the text so a half-typed "12." is never rewritten under the cursor.
  */
-export function PriceInput({ label, valueCents, onChange }: PriceInputProps) {
+export function PriceInput({ label, valueCents, currency, onChange }: PriceInputProps) {
   const { t } = useTranslation();
   const [text, setText] = useState(() =>
-    valueCents === null ? "" : formatCentsForInput(valueCents)
+    valueCents === null ? "" : formatCentsForInput(valueCents, currency)
   );
   const [touched, setTouched] = useState(false);
-  const invalid = touched && parsePriceToCents(text) === null;
+  const invalid = touched && parsePriceToCents(text, currency) === null;
 
   return (
     <Input
@@ -34,7 +37,7 @@ export function PriceInput({ label, valueCents, onChange }: PriceInputProps) {
       onChange={(event) => {
         setText(event.target.value);
         setTouched(true);
-        onChange(parsePriceToCents(event.target.value));
+        onChange(parsePriceToCents(event.target.value, currency));
       }}
     />
   );
