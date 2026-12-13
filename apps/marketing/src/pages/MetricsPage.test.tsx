@@ -212,6 +212,14 @@ describe("MetricsPage", () => {
     });
   });
 
+  it("renders gate names in title case with acronyms upper-cased", async () => {
+    mockFetch.mockResolvedValue({ ok: true, json: async () => MOCK_METRICS });
+    const { container } = renderPage();
+    await screen.findAllByText("Pass");
+    const names = Array.from(container.querySelectorAll(".gateName")).map((n) => n.textContent);
+    expect(names).toEqual(["CI Flake Rate", "Agent PR Acceptance", "Eval Pass Rate"]);
+  });
+
   it("renders agent performance stats with formatted percentages", async () => {
     mockFetch.mockResolvedValue({
       ok: true,
@@ -306,9 +314,9 @@ describe("MetricsPage", () => {
     renderPage();
     await waitFor(() => {
       expect(screen.getByText("PR Acceptance")).toBeInTheDocument();
-      expect(screen.getByText("PR Revert Rate")).toBeInTheDocument();
-      expect(screen.getByText("CI Flake Rate")).toBeInTheDocument();
-      expect(screen.getByText("Eval Pass Rate")).toBeInTheDocument();
+      expect(screen.getAllByText("PR Revert Rate").length).toBeGreaterThan(0);
+      expect(screen.getAllByText("CI Flake Rate").length).toBeGreaterThan(0);
+      expect(screen.getAllByText("Eval Pass Rate").length).toBeGreaterThan(0);
     });
   });
 
@@ -441,7 +449,7 @@ describe("MetricsPage", () => {
     renderPage();
 
     await waitFor(() => {
-      expect(screen.getByText("Eval Pass Rate")).toBeInTheDocument();
+      expect(screen.getAllByText("Eval Pass Rate").length).toBeGreaterThan(0);
     });
     expect(screen.getByText(/Stale — last measured May 10, 2026/)).toBeInTheDocument();
     expect(screen.queryByText("90.0%")).not.toBeInTheDocument();
@@ -465,7 +473,7 @@ describe("MetricsPage", () => {
     renderPage();
 
     await waitFor(() => {
-      expect(screen.getByText("Eval Pass Rate")).toBeInTheDocument();
+      expect(screen.getAllByText("Eval Pass Rate").length).toBeGreaterThan(0);
     });
     expect(screen.getByText("No judged runs yet")).toBeInTheDocument();
   });
@@ -486,7 +494,7 @@ describe("MetricsPage", () => {
     renderPage();
 
     await waitFor(() => {
-      expect(screen.getByText("Eval Pass Rate")).toBeInTheDocument();
+      expect(screen.getAllByText("Eval Pass Rate").length).toBeGreaterThan(0);
     });
     expect(screen.getByText(/Stale — last measured May 10, 2026/)).toBeInTheDocument();
     expect(screen.queryByText("90.0%")).not.toBeInTheDocument();
@@ -563,7 +571,7 @@ describe("MetricsPage", () => {
     renderPage();
 
     await waitFor(() => {
-      expect(screen.getByText("PR Revert Rate")).toBeInTheDocument();
+      expect(screen.getAllByText("PR Revert Rate").length).toBeGreaterThan(0);
     });
     expect(screen.getByText("Unverifiable")).toBeInTheDocument();
     expect(screen.queryByText("0.0%")).not.toBeInTheDocument();
