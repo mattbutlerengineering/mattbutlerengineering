@@ -32,14 +32,19 @@ test.describe("Chat scripted stream", () => {
   test("shows an approval request", async ({ mockedPage: page }) => {
     await routeChatStream(page, [loadRecording("approval-request")]);
     await ask(page);
-    await expect(page.getByRole("button", { name: "Confirm action" })).toBeVisible();
+    // The confirm bar is the one alert that holds the button: scoped so a route announcer
+    // or toast region cannot satisfy or break it (#11934).
+    const bar = page
+      .getByRole("alert")
+      .filter({ has: page.getByRole("button", { name: "Confirm action" }) });
+    await expect(bar.getByRole("button", { name: "Confirm action" })).toBeVisible();
   });
 
   test("keeps the reply after a tool error", async ({ mockedPage: page }) => {
     await routeChatStream(page, [loadRecording("tool-error")]);
     await ask(page);
     await expect(page.getByText("That did not go through.")).toBeVisible();
-    await expect(page.getByRole("alert")).toHaveCount(0);
+    await expect(page.getByRole("log", { name: "Chat" }).getByRole("alert")).toHaveCount(0);
   });
 
   test("shows Try again when the network drops", async ({ mockedPage: page }) => {
