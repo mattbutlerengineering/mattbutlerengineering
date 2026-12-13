@@ -1,6 +1,6 @@
 import { useMemo, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
-import { Card, Checkbox, Skeleton, Text } from "@mattbutlerengineering/rialto";
+import { Card, Checkbox, Skeleton, SkeletonGroup, Text } from "@mattbutlerengineering/rialto";
 import type { LostDemand } from "@mbe/types";
 import { formatCalendarDate, formatWallHour } from "../../utils/format.js";
 import styles from "./TurnedAwayHeatmap.module.css";
@@ -80,7 +80,9 @@ export function TurnedAwayHeatmap({ demand }: TurnedAwayHeatmapProps) {
   if (demand === undefined) {
     return (
       <Card title={t("home.turnedAway.title")}>
-        <Skeleton variant="rect" height={120} width="100%" />
+        <SkeletonGroup>
+          <Skeleton variant="rect" height={120} width="100%" />
+        </SkeletonGroup>
       </Card>
     );
   }

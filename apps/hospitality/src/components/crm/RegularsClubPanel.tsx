@@ -9,6 +9,7 @@ import {
   Heading,
   Input,
   Skeleton,
+  SkeletonGroup,
   Stack,
   Text,
 } from "@mattbutlerengineering/rialto";
@@ -136,7 +137,9 @@ export function RegularsClubPanel() {
         {error && !failure && <Alert variant="error">{describeApiError(error).detail}</Alert>}
 
         {isLoading ? (
-          <Skeleton variant="card" width="100%" height={80} />
+          <SkeletonGroup>
+            <Skeleton variant="card" width="100%" height={80} />
+          </SkeletonGroup>
         ) : members.length === 0 ? (
           <Text color="secondary">{t("guests.regulars.empty")}</Text>
         ) : (

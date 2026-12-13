@@ -10,6 +10,7 @@ import {
   Input,
   Select,
   Skeleton,
+  SkeletonGroup,
   Text,
 } from "@mattbutlerengineering/rialto";
 import { ErrorRetryBanner } from "../ErrorRetryBanner";
@@ -104,7 +105,11 @@ export function MenuEditor({
   }
 
   if (isLoading) {
-    return <Skeleton variant="card" width="100%" height={240} />;
+    return (
+      <SkeletonGroup>
+        <Skeleton variant="card" width="100%" height={240} />
+      </SkeletonGroup>
+    );
   }
   if (error) {
     const description = describeApiError(error);

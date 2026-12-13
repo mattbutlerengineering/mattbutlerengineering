@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router";
-import { Button, Card, Skeleton, Text } from "@mattbutlerengineering/rialto";
+import { Button, Card, Skeleton, SkeletonGroup, Text } from "@mattbutlerengineering/rialto";
 import type { EventRequestSummary } from "@mbe/types/schemas";
 import { ProposalBuilder } from "../components/events/ProposalBuilder.js";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner.js";
@@ -102,7 +102,9 @@ export function EventRequestDetailPage() {
     return (
       <div className={styles.page}>
         {back}
-        <Skeleton variant="card" width="100%" height={160} />
+        <SkeletonGroup>
+          <Skeleton variant="card" width="100%" height={160} />
+        </SkeletonGroup>
       </div>
     );
   }
