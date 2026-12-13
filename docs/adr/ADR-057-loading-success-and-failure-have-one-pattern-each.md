@@ -28,7 +28,7 @@ Loading:
 | Auth and session exchange  | `Handshake` (`role="img"`, needs `aria-label`)    | Sign-in, callback, sign-out, session expiry. Not data loading.                        |
 | Known length               | `Progress`                                        | You can say how far along it is. Not an indeterminate spinner.                        |
 | Small inline pending       | `Spinner` with a `label`                          | A control-sized wait beside kept text (LocalePicker). Not a page.                     |
-| Delay                      | Target: show nothing under 200 ms                 | Fast loads. Not yet built: see rules, #11995.                                         |
+| Delay                      | Target: show nothing under 200 ms                 | Fast loads. Not yet built: see rules, #11992.                                         |
 
 `SkeletonGroup` carries the Skeleton announcement (`role="status"`, `aria-busy`); a bare Skeleton is silent. `PaperLoader` and `Handshake` are announced by their `aria-label`, so the label names the wait ("Finding tables"), not the widget.
 
@@ -77,7 +77,7 @@ Rules:
 5. **Copy never shows a server reason or an internal tool name.** Say what happened and what to do, in the voice and limits of `packages/rialto/docs/content/`.
 6. **A save is confirmed by a Toast, not an inline success Alert.** Enforced by `loading-state-ratchet.test.ts`.
 7. **A Toast is never the only copy of an error** (message-templates). Not mechanically enforced; #11994 reviews today's error toasts.
-8. **200 ms is a target, not a rule.** Nothing implements a delay or minimum yet; `useDelayedLoading` is #11995. Until it ships, show the placeholder at once.
+8. **200 ms is a target, not a rule.** Nothing implements a delay or minimum yet; `useDelayedLoading` is #11992. Until it ships, show the placeholder at once.
 
 Open decision, empty announcement: `EmptyState` has no live region. A `role="alert"` attempt was reverted from #11975 because an assertive announcement on every empty list is noisy and broke `TimelineEmptyNight`. Any answer must be polite or caller-owned; this ADR does not mandate `role="alert"`.
 
@@ -93,7 +93,7 @@ Counted with `git grep` on `apps/hospitality/src`, non-test, on 2026-12-13.
 | Inline success Alert for a save            | 6 files                | #11993    |
 | Error toast, to review for a mirrored copy | 10 files               | #11994    |
 | Spinner or other non-Skeleton loader       | 3 files, all justified | none      |
-| No 200 ms delay anywhere                   | n/a                    | #11995    |
+| No 200 ms delay anywhere                   | n/a                    | #11992    |
 
 Appendix, files per pattern:
 
