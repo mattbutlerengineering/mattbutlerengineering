@@ -1249,15 +1249,20 @@ describe("@mbe/service-bootstrap test/test:coverage hashes ignore its own docs",
  * mutating files, since the claim is "no `.md` path is ever hashed here", not
  * "this one file doesn't move the hash".
  *
- * `@mbe/cli`, `@mbe/api-client`, `@mbe/hospitality`, `@mbe/infrastructure`,
+ * `@mbe/cli`, `@mbe/hospitality`, `@mbe/infrastructure`,
  * `@mbe/reservations-service`, `@mbe/gen` and `@mbe/scripts` are NOT in this
  * list: each has at least one test that reads a `.md` file (e.g. `@mbe/gen`'s
  * `TemplateGallery.coverage.test.tsx` reads `docs/template-coverage-audit.md`
  * by path), so narrowing their inputs needs a per-file negation, not a
  * blanket one — left for a future fire.
+ *
+ * `@mbe/api-client` was wrongly left out of that list in the same PR: its one
+ * `.md` grep hit (`guests-query.test.ts`) is a comment citing "review.md", not
+ * a `readFileSync`/`readFile` call, so the blanket negation applies to it too.
  */
 const MD_INPUT_PACKAGES = [
   "@mbe/acmm",
+  "@mbe/api-client",
   "@mbe/auth",
   "@mbe/availability",
   "@mbe/cancellation-policy",
