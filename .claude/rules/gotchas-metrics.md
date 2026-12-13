@@ -8,8 +8,8 @@ paths:
 
 > Moved verbatim from `gotchas.md` to load only when matching files are read. Same entry format.
 
-- **A failure-streak detector cannot see a workflow that never ran** — recency is a separate axis: `classifyRunRecency()` (`fresh`/`overdue`/`never-ran`/`undeterminable`, fails closed) in `scheduled-workflow-health.mjs` (#5815). GitHub drops scheduled runs under load and starts them 5–7 h late; `DEFAULT_OVERDUE_TOLERANCE_HOURS = 12`.
-- **A unit-tested, scheduled collector can still have never produced a row** — a graceful skip looks identical to success (#5527-#5531). When a script depends on ambient capability (egress, a CLI binary, a credential), assert it exists where the script runs and freshness-check its output: `scripts/metrics-freshness.mjs`, whose `freshnessExitCode()` fails an empty set.
+- **A failure-streak detector cannot see a workflow that never ran** (#5815): recency is a separate axis, pinned by `scheduled-workflow-health.test.mjs`. GitHub drops scheduled runs under load and starts them 5–7 h late (`DEFAULT_OVERDUE_TOLERANCE_HOURS = 12`).
+- **A unit-tested, scheduled collector can still have never produced a row** (#5527-#5531): a graceful skip looks like success. When a script depends on ambient capability (egress, a CLI binary, a credential), assert it exists where the script runs; output freshness is pinned by `metrics-freshness.test.mjs`.
 
 ## Moved from gotchas.md
 

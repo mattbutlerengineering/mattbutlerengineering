@@ -22,4 +22,4 @@ Path-scoped sibling of [gotchas.md](./gotchas.md#dependencies). See also the `de
   - Budget: re-measure first (`pnpm build --filter @mbe/hospitality && pnpm --dir apps/hospitality size:check`). Stale baseline → re-baseline in its own PR (#5480). Real jump → reject the bump.
   - The same run touches `pnpm-lock.yaml`, so expect an unrelated cold-cache timeout too (see gotchas.md § CI).
 - **`ERR_PNPM_OUTDATED_LOCKFILE` on a single Dependabot bump is a different class** (#5385): its commit didn't fully resolve the lockfile.
-- **Every Dockerfile that runs `pnpm install` must `COPY patches ./patches`** — root `pnpm.patchedDependencies` is hashed at install (#5677). Pinned per install by `scripts/__tests__/dockerfile-pnpm-patches.test.mjs`.
+- **Every Dockerfile that runs `pnpm install` must `COPY patches ./patches`** (#5677): pinned by `scripts/__tests__/dockerfile-pnpm-patches.test.mjs`.
