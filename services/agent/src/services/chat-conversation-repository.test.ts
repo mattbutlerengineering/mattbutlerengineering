@@ -1,0 +1,96 @@
+import { describe, it, expect, vi, beforeEach } from "vitest";
+
+const { tx, fakePrisma } = vi.hoisted(() => {
+  const tx = {
+    chatConversation: { findFirst: vi.fn(), update: vi.fn() },
+    chatConversationMessage: {
+      findUnique: vi.fn(),
+      findFirst: vi.fn(),
+      create: vi.fn(),
+      update: vi.fn(),
+    },
+  };
+  const fakePrisma = {
+    $transaction: vi.fn(async (fn: (t: typeof tx) => unknown) => fn(tx)),
+    chatConversation: {
+      findFirst: vi.fn(),
+      deleteMany: vi.fn(),
+      findMany: vi.fn(),
+      create: vi.fn(),
+    },
+    chatConversationMessage: { findUnique: vi.fn(), updateMany: vi.fn(), findMany: vi.fn() },
+  };
+  return { tx, fakePrisma };
+});
+vi.mock("./database.js", () => ({ prisma: fakePrisma }));
+
+import {
+  prismaChatConversationRepository as repo,
+  canMoveProposal,
+} from "./chat-conversation-repository.js";
+
+const scope = { id: "c1", userId: "u1", venueId: "v1" };
+
+beforeEach(() => vi.clearAllMocks());
+
+describe("prismaChatConversationRepository", () => {
+  it("scopes every lookup by id, user and venue", async () => {
+    fakePrisma.chatConversation.deleteMany.mockResolvedValue({ count: 0 });
+    await repo.remove(scope);
+    expect(fakePrisma.chatConversation.deleteMany).toHaveBeenCalledWith({
+      where: { id: "c1", userId: "u1", venueId: "v1" },
+    });
+    fakePrisma.chatConversation.findMany.mockResolvedValue([]);
+    await repo.list("u1", "v1", { limit: 5 });
+    expect(fakePrisma.chatConversation.findMany.mock.calls[0]![0].where).toMatchObject({
+      userId: "u1",
+      venueId: "v1",
+    });
+  });
+
+  it("appends at the next position and sets the title from the first user message", async () => {
+    tx.chatConversation.findFirst.mockResolvedValue({ title: "" });
+    tx.chatConversationMessage.findUnique.mockResolvedValue(null);
+    tx.chatConversationMessage.findFirst.mockResolvedValue({ position: 4 });
+    const result = await repo.append(scope, "k", { role: "user", content: " hello " });
+    expect(result).toBe("ok");
+    expect(tx.chatConversationMessage.create.mock.calls[0]![0].data.position).toBe(5);
+    expect(tx.chatConversation.update.mock.calls[0]![0].data.title).toBe("hello");
+  });
+
+  it("retries when a concurrent append took the position", async () => {
+    tx.chatConversation.findFirst.mockResolvedValue({ title: "t" });
+    tx.chatConversationMessage.findUnique.mockResolvedValue(null);
+    tx.chatConversationMessage.findFirst.mockResolvedValue(null);
+    tx.chatConversationMessage.create
+      .mockRejectedValueOnce({ code: "P2002" })
+      .mockResolvedValue({ id: "m1" });
+    expect(await repo.append(scope, "k", { role: "user", content: "x" })).toBe("ok");
+    expect(tx.chatConversationMessage.create).toHaveBeenCalledTimes(2);
+  });
+
+  it("stops at 1000 messages", async () => {
+    tx.chatConversation.findFirst.mockResolvedValue({ title: "t" });
+    tx.chatConversationMessage.findUnique.mockResolvedValue(null);
+    tx.chatConversationMessage.findFirst.mockResolvedValue({ position: 999 });
+    expect(await repo.append(scope, "k", { role: "user", content: "x" })).toBe("full");
+  });
+
+  it("answers conflict when the proposal already moved", async () => {
+    fakePrisma.chatConversation.findFirst.mockResolvedValue({ id: "c1" });
+    fakePrisma.chatConversationMessage.findUnique.mockResolvedValue({
+      id: "m",
+      proposalState: "unconfirmed",
+    });
+    fakePrisma.chatConversationMessage.updateMany.mockResolvedValue({ count: 0 });
+    expect(await repo.setProposal(scope, "k", "confirmed")).toBe("conflict");
+  });
+});
+
+describe("canMoveProposal", () => {
+  it("moves only from pending, never back", () => {
+    expect(canMoveProposal("pending", "confirmed")).toBe(true);
+    expect(canMoveProposal("unconfirmed", "confirmed")).toBe(false);
+    expect(canMoveProposal(null, "cancelled")).toBe(false);
+  });
+});

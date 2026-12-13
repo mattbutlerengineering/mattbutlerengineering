@@ -13,6 +13,7 @@ import { genOnboardingRoutes } from "./routes/gen-onboarding.js";
 import { genFormFillRoutes } from "./routes/gen-form-fill.js";
 import { floorPlanImportRoutes } from "./routes/floor-plan-import-route.js";
 import { feedbackRoutes } from "./routes/feedback.js";
+import { chatConversationRoutes } from "./routes/chat-conversations.js";
 import { MCP_PATH, mcpRoutes } from "./routes/mcp.js";
 import { db } from "./services/database.js";
 
@@ -54,6 +55,7 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
   await fastify.register(genFormFillRoutes);
   await fastify.register(floorPlanImportRoutes);
   await fastify.register(feedbackRoutes);
+  await fastify.register(chatConversationRoutes);
   await fastify.register(mcpRoutes);
 
   return fastify;
