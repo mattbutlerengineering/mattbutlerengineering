@@ -34,6 +34,8 @@ import {
   ChalkboardItem,
 } from "../../components/Chalkboard/Chalkboard";
 import { ChatPanel } from "../../components/ChatPanel/ChatPanel";
+import { AgentActivity } from "../../components/AgentActivity/AgentActivity";
+import { PlanPreview } from "../../components/PlanPreview/PlanPreview";
 import { Checkbox } from "../../components/Checkbox/Checkbox";
 import { Collapsible } from "../../components/Collapsible/Collapsible";
 import { Combobox } from "../../components/Combobox/Combobox";
@@ -149,6 +151,8 @@ export interface ComponentFixture {
  */
 export type BarrelExportName =
   | "Accordion"
+  | "AgentActivity"
+  | "PlanPreview"
   | "Alert"
   | "AppBar"
   | "AspectRatio"
@@ -375,6 +379,32 @@ export const COMPONENT_FIXTURES: Record<string, ComponentFixture> = {
 
   Card: {
     element: <Card title="Title">Card content</Card>,
+  },
+
+  AgentActivity: {
+    element: (
+      <AgentActivity
+        steps={[
+          { id: "1", label: "Looked up the bookings", status: "done" },
+          { id: "2", label: "Checking tables", status: "running" },
+          { id: "3", label: "Moving the booking", status: "failed", detail: "Table taken." },
+        ]}
+      />
+    ),
+  },
+
+  PlanPreview: {
+    element: (
+      <PlanPreview
+        steps={[
+          { id: "a", label: "Find the 7pm bookings" },
+          { id: "b", label: "Move them to 8pm" },
+        ]}
+        onProceed={() => {}}
+        onEdit={() => {}}
+        onCancel={() => {}}
+      />
+    ),
   },
 
   ChatPanel: {

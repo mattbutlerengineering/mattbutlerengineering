@@ -38,6 +38,10 @@
       "types": "./dist/lib/components/Accordion/index.d.ts",
       "import": "./dist/lib/components/Accordion/index.js"
     },
+    "./AgentActivity": {
+      "types": "./dist/lib/components/AgentActivity/index.d.ts",
+      "import": "./dist/lib/components/AgentActivity/index.js"
+    },
     "./Alert": {
       "types": "./dist/lib/components/Alert/index.d.ts",
       "import": "./dist/lib/components/Alert/index.js"
@@ -346,6 +350,10 @@
       "types": "./dist/lib/components/PinInput/index.d.ts",
       "import": "./dist/lib/components/PinInput/index.js"
     },
+    "./PlanPreview": {
+      "types": "./dist/lib/components/PlanPreview/index.d.ts",
+      "import": "./dist/lib/components/PlanPreview/index.js"
+    },
     "./Popover": {
       "types": "./dist/lib/components/Popover/index.d.ts",
       "import": "./dist/lib/components/Popover/index.js"
@@ -603,12 +611,12 @@
     {
       "name": "Locale es-MX (subpath)",
       "path": "dist/lib/i18n/locales/es-MX.js",
-      "limit": "2.79 kB"
+      "limit": "2.85 kB"
     },
     {
       "name": "Locale fr-CA (subpath)",
       "path": "dist/lib/i18n/locales/fr-CA.js",
-      "limit": "2.97 kB"
+      "limit": "3.03 kB"
     },
     {
       "name": "Button (subpath)",

@@ -91,6 +91,8 @@ export * from "./ChatPanel";
 export * from "./PromptStarters";
 export * from "./FollowUpChips";
 export * from "./ChoiceCard";
+export * from "./AgentActivity";
+export * from "./PlanPreview";
 
 // ── Media ──────────────────────────────────────
 export * from "./FileUpload";

@@ -502,6 +502,16 @@
           "need": "A clarifying question with listed answers",
           "use": ["ChoiceCard"],
           "notThis": "Free text the agent has to parse."
+        },
+        {
+          "need": "Show what an agent is doing, step by step",
+          "use": ["AgentActivity"],
+          "notThis": "A single spinner line, which hides what is happening."
+        },
+        {
+          "need": "Show an agent's steps for approval before they run",
+          "use": ["PlanPreview"],
+          "notThis": "AgentActivity: it reports work already under way."
         }
       ]
     },

@@ -3,6 +3,7 @@
 export const RIALTO_ROUTES = [
   "/",
   "/components/accordion",
+  "/components/agent-activity",
   "/components/agent-design-guide",
   "/components/alert",
   "/components/aspect-ratio",
@@ -75,6 +76,7 @@ export const RIALTO_ROUTES = [
   "/components/paper-tear",
   "/components/paper-ticket",
   "/components/pin-input",
+  "/components/plan-preview",
   "/components/popover",
   "/components/progress",
   "/components/prompt-starters",

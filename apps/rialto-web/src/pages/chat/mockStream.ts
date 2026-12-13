@@ -41,6 +41,14 @@ const GUEST_SOURCES = [
   { id: "note-7", label: "Guest note from Avery Chen" },
 ] as const;
 
+const PLAN_TOOLS = ["find_bookings", "move_bookings", "notify_guests"] as const;
+
+const PLAN_STEPS = [
+  { id: "find", label: "Find tonight's 7:00 PM bookings" },
+  { id: "move", label: "Move them to 8:00 PM" },
+  { id: "notify", label: "Tell the three guests by text" },
+] as const;
+
 export const mockStream: ChatStreamFn = async function* mockStream(request) {
   const body = (request.body ?? {}) as Record<string, unknown>;
 
@@ -54,7 +62,27 @@ export const mockStream: ChatStreamFn = async function* mockStream(request) {
 
   const text = lastUserText(body).toLowerCase();
 
-  if (/\b(change|update|move)\b/.test(text)) {
+  if (/go ahead with the plan/.test(text)) {
+    for (const tool of PLAN_TOOLS) {
+      yield { type: "tool_status", tool, status: "running" };
+      yield { type: "tool_status", tool, status: "complete" };
+    }
+    yield { type: "text", content: "Done. Three bookings moved to 8:00 PM and the guests told." };
+    return;
+  }
+
+  if (/cancel the plan/.test(text)) {
+    yield { type: "text", content: "Plan cancelled. Nothing was changed." };
+    return;
+  }
+
+  if (/\bmove\b/.test(text)) {
+    yield { type: "text", content: "Here is what I would do. Check the steps, then proceed." };
+    yield { type: "plan", planId: "demo-plan", steps: PLAN_STEPS };
+    return;
+  }
+
+  if (/\b(change|update)\b/.test(text)) {
     yield { type: "text", content: "I drafted the change. The old values are struck through." };
     yield {
       type: "action_request",

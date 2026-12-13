@@ -8,6 +8,7 @@ import type {
   PendingAction,
 } from "./types.js";
 import type { PendingEntry, SavedAction } from "./pendingActions.js";
+import type { ActivityStep, PlanState } from "./agentSteps.js";
 
 /**
  * The text the server sees for a message. A note rides along with its message
@@ -37,8 +38,13 @@ export interface NDJSONLine {
     | "trace"
     | "sources"
     | "suggestions"
-    | "question";
+    | "question"
+    | "plan";
   traceId?: string;
+  /** With `plan`: the plan staff answer by id. */
+  planId?: string;
+  /** With `plan`: what the agent will do, in order. */
+  steps?: Array<{ id: string; label: string }>;
   cardId?: string;
   title?: string;
   reason?: string;
@@ -205,6 +211,12 @@ export interface UseChatStreamReturn {
   queued: string | null;
   /** Name of the tool the server reports as currently running, if any. */
   activeTool: string | null;
+  /** The tool calls of the latest reply, oldest first. They stay once it ends. */
+  activity: ActivityStep[];
+  /** The plan the agent proposed and has not been dropped, if any. */
+  plan: PlanState | null;
+  /** Answers the plan: Proceed runs it, Cancel drops it. Either is sent as the next user turn. */
+  answerPlan: (planId: string, answer: "proceed" | "cancel") => Promise<void>;
   /** Tool calls the server refused during the current request. */
   permissionDenials: PermissionDenial[];
   send: (content: string) => Promise<void>;

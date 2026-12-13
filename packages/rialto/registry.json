@@ -82,6 +82,39 @@
       "slots": []
     },
     {
+      "name": "AgentActivity",
+      "description": "What the agent is doing, one row per step. Open while a step runs or one failed,\nand folded to a one-line summary once every step is done. It is not a live\nregion: the host announces progress once, itself.",
+      "importPath": "@mattbutlerengineering/rialto",
+      "props": [
+        {
+          "name": "steps",
+          "type": "readonly AgentActivityStep[]",
+          "required": true
+        }
+      ],
+      "slots": [],
+      "keyboard": [
+        {
+          "press": "Enter / Space",
+          "action": "Shows or hides the steps, or one step's detail"
+        }
+      ]
+    },
+    {
+      "name": "AgentActivityStatus",
+      "description": "Where one agent step stands: in progress, finished, or did not work.",
+      "importPath": "@mattbutlerengineering/rialto",
+      "props": [],
+      "slots": []
+    },
+    {
+      "name": "AgentActivityStep",
+      "description": "One thing the agent did or is doing, worded for staff (e.g. \"Checking reservations\").",
+      "importPath": "@mattbutlerengineering/rialto",
+      "props": [],
+      "slots": []
+    },
+    {
       "name": "Alert",
       "description": "Props for the Alert component, an inline feedback message used to communicate\ncontextual information, success confirmations, warnings, or errors within a page flow.\n\nDismissible alerts animate out and call `onDismiss` after the exit transition completes.\n\nNot for: a page-wide notice (use Banner) or a passing confirmation (use ToastProvider).",
       "importPath": "@mattbutlerengineering/rialto",
@@ -5324,6 +5357,71 @@
           "action": "Clears the cell, or the one before when already empty"
         }
       ]
+    },
+    {
+      "name": "PlanPreview",
+      "description": "The steps of a multi-step action, shown before it starts, with Proceed, Edit and\nCancel. Once `progress` is set it shows how far the plan has got instead. It is\nnot a live region: the host announces progress once, itself.",
+      "importPath": "@mattbutlerengineering/rialto",
+      "props": [
+        {
+          "name": "steps",
+          "type": "readonly PlanStep[]",
+          "required": true
+        },
+        {
+          "name": "progress",
+          "type": "number | undefined",
+          "required": false,
+          "description": "Leave unset until staff proceed. Then the number of steps done: that step is\nin progress, the ones after it are next, and `steps.length` means all done."
+        },
+        {
+          "name": "onProceed",
+          "type": "() => void",
+          "required": true
+        },
+        {
+          "name": "onCancel",
+          "type": "() => void",
+          "required": true
+        },
+        {
+          "name": "onEdit",
+          "type": "(() => void) | undefined",
+          "required": false,
+          "description": "Lets staff change the plan before it starts. Without it the Edit button is left out."
+        },
+        {
+          "name": "heldReason",
+          "type": "string | undefined",
+          "required": false,
+          "description": "Why the buttons cannot be pressed right now. Disables them, with this text beside them."
+        },
+        {
+          "name": "headingLevel",
+          "type": "2 | 3 | undefined",
+          "required": false,
+          "description": "The heading's level, to follow the page's outline. Default 3.",
+          "default": "3",
+          "values": [
+            2,
+            3
+          ]
+        }
+      ],
+      "slots": [],
+      "keyboard": [
+        {
+          "press": "Enter / Space",
+          "action": "Presses the focused button"
+        }
+      ]
+    },
+    {
+      "name": "PlanStep",
+      "description": "One step of a multi-step plan the agent proposes, worded for staff.",
+      "importPath": "@mattbutlerengineering/rialto",
+      "props": [],
+      "slots": []
     },
     {
       "name": "Popover",
