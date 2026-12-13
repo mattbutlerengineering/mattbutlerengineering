@@ -16,6 +16,7 @@
   composes: focusRing from "../../styles/surfaces.module.css";
 
   width: 100%;
+  min-block-size: var(--rialto-input-md-height);
   padding: var(--rialto-space-xs) var(--rialto-space-sm);
   border-radius: var(--rialto-radius-default);
   font-family: var(--rialto-font-sans);
@@ -148,5 +149,12 @@
 @media (forced-colors: active) {
   .input {
     border: 1px solid CanvasText;
+  }
+}
+
+/* Touch devices: 44px target floor, level with Button (ADR-054). */
+@media (pointer: coarse) {
+  .input {
+    min-block-size: 44px;
   }
 }

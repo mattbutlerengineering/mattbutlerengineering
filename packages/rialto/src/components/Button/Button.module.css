@@ -5,6 +5,7 @@
   align-items: center;
   justify-content: center;
   gap: var(--rialto-space-xs);
+  min-block-size: var(--rialto-button-md-height);
   padding: var(--rialto-space-xs) var(--rialto-space-md);
   border-radius: var(--rialto-radius-default);
   font-family: var(--rialto-font-sans);
@@ -167,18 +168,22 @@
 
 /* ── Sizes ───────────────────────────────────── */
 .sm {
+  min-block-size: var(--rialto-button-sm-height);
   padding: var(--rialto-space-2xs) var(--rialto-space-sm);
   font-size: var(--rialto-text-xs);
 }
 
 .lg {
+  min-block-size: var(--rialto-button-lg-height);
   padding: var(--rialto-space-sm) var(--rialto-space-lg);
   font-size: var(--rialto-text-base);
 }
 
 /* Coarse-pointer (touch) devices need a 44px WCAG 2.5.8 target-size floor on
-   the compact .sm variant; mouse/trackpad density is untouched. */
+   every size, so a row of controls stays level; mouse/trackpad density is
+   untouched. */
 @media (pointer: coarse) {
+  .button,
   .sm {
     min-block-size: 44px;
   }

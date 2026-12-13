@@ -71,3 +71,10 @@
   box-shadow: inset 2px 0 0 var(--rialto-accent);
   font-weight: var(--rialto-weight-medium);
 }
+
+/* Touch devices: each rail link is a 44px target (WCAG 2.5.8, ADR-054). */
+@media (pointer: coarse) {
+  .link {
+    min-block-size: 44px;
+  }
+}
