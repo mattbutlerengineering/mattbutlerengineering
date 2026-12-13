@@ -567,7 +567,7 @@ describe("ChatPanel", () => {
     };
     render(<ChatPanel {...defaultProps} />);
 
-    expect(screen.getByLabelText("Loading")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Generating reply");
   });
 
   it("replaces Send with Stop while a reply is streaming", async () => {

@@ -115,11 +115,11 @@ test.describe("Chat theme and accessibility", () => {
 
         const card = page.getByRole("region", { name: PROPOSAL_TITLE });
         await expect(card.getByRole("button", { name: "Confirm action" })).toBeEnabled();
-        await expect(page.getByRole("log")).toContainText("Saturday evening");
+        await expect(page.getByRole("group", { name: "Chat" })).toContainText("Saturday evening");
         expect(await seriousViolations(page)).toEqual([]);
 
         await card.getByRole("button", { name: "Confirm action" }).click();
-        await expect(page.getByRole("log")).toContainText("Booked.");
+        await expect(page.getByRole("group", { name: "Chat" })).toContainText("Booked.");
         await expect(card.getByRole("textbox")).toHaveCount(0);
         expect(await seriousViolations(page)).toEqual([]);
       });

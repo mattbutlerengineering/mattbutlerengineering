@@ -50,7 +50,7 @@ for (const form of FORMS) {
 
       await chatToggle(page).click();
       await expect(chatRegion(page)).toBeVisible();
-      await expect(chatRegion(page).getByRole("log")).toBeVisible();
+      await expect(chatRegion(page).getByRole("group", { name: "Chat" })).toBeVisible();
 
       const chat = (await chatRegion(page).boundingBox())!;
       const field = (await form.firstField(surface).boundingBox())!;
@@ -76,10 +76,10 @@ for (const form of FORMS) {
       await page.setViewportSize(PHONE);
       const surface = await form.open(page);
       await chatToggle(page).click();
-      await expect(chatRegion(page).getByRole("log")).toBeVisible();
+      await expect(chatRegion(page).getByRole("group", { name: "Chat" })).toBeVisible();
 
       const chat = (await chatRegion(page).boundingBox())!;
-      const log = (await chatRegion(page).getByRole("log").boundingBox())!;
+      const log = (await chatRegion(page).getByRole("group", { name: "Chat" }).boundingBox())!;
       const field = (await form.firstField(surface).boundingBox())!;
       expect(chat.y).toBeLessThan(field.y);
       expect(log.height).toBeLessThanOrEqual(CHAT_MAX_PX);
