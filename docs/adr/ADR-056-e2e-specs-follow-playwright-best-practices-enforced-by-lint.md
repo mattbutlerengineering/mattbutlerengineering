@@ -1,11 +1,11 @@
 ---
-id: ADR-054
+id: ADR-056
 title: E2E Specs Follow Playwright Best Practices, Enforced by Lint
 status: active
 date: 2026-12-13
 ---
 
-# ADR-054: E2E Specs Follow Playwright Best Practices, Enforced by Lint
+# ADR-056: E2E Specs Follow Playwright Best Practices, Enforced by Lint
 
 ## Context
 

@@ -1,0 +1,13 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "extends": ["//"],
+  "//": "Package Configuration for @mbe/api-client. Root tasks.test(:coverage).inputs is $TURBO_DEFAULT$ (every tracked file in the package), so an edit to CLAUDE.md, README.md or docs/reference.md busted the cache and replayed the full 32-file suite with no code change (measured: dry-run hash moved from bd942d4005d6b11b to bdd813b4f2fc5969 from a one-line append to CLAUDE.md). A prior pass (#11922) left this package out: `grep -rl '\\.md' --include='*.test.ts' src` hits guests-query.test.ts, but that line is a comment citing 'review.md' (a reviewer finding), not a file read — no test here calls readFileSync/readFile, so excluding markdown cannot hide a real dependency. Same defect and fix shape as packages/types/turbo.json.",
+  "tasks": {
+    "test": {
+      "inputs": ["$TURBO_EXTENDS$", "!**/*.md"]
+    },
+    "test:coverage": {
+      "inputs": ["$TURBO_EXTENDS$", "!**/*.md"]
+    }
+  }
+}

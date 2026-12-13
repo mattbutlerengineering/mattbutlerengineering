@@ -175,6 +175,11 @@ export const REPO_AUDIT_CHECKS = [
     command: "node",
     args: ["scripts/check-boundaries-coverage.mjs"],
   },
+  {
+    name: "check-route-tools-test-coverage",
+    command: "node",
+    args: ["scripts/check-route-tools-test-coverage.mjs"],
+  },
 ];
 
 /**

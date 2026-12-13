@@ -150,3 +150,10 @@
     border: 1px solid CanvasText;
   }
 }
+
+/* Touch devices: 44px target floor, level with Button (ADR-054). */
+@media (pointer: coarse) {
+  .input {
+    min-block-size: 44px;
+  }
+}

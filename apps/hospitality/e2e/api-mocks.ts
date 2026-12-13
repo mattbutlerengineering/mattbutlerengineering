@@ -449,6 +449,26 @@ export async function mockPublicInvite(page: Page): Promise<void> {
   );
 }
 
+/** Serve a sent Big Table proposal for the guest proposal route (`/p/:token`); call after `mockApi`. */
+export async function mockPublicProposal(page: Page): Promise<void> {
+  await page.route(/\/public\/v1\/proposals\/[^/?]+(\?.*)?$/, (route) =>
+    jsonOk(route, {
+      venue: { name: "E2E Test Bistro", slug: "e2e-test-bistro", currencyCode: "USD" },
+      date: localDay(14),
+      status: "SENT",
+      seatCount: 8,
+      pricePerHeadCents: 9500,
+      minimumSpendCents: null,
+      depositCents: 20000,
+      arrangement: { tableIds: ["table_e2e_1"] },
+      floorPlan: null,
+      tables: [
+        { id: "table_e2e_1", name: "T1", capacity: 8, floorPlanId: null, shapeMetadata: null },
+      ],
+    })
+  );
+}
+
 /**
  * Stateful menus store (#7073). Operator mutations (`/api/v1/menus/...`) write the same in-memory
  * list the guest routes (`/public/v1/venues/:slug/menus/...`) read, so a status change or a

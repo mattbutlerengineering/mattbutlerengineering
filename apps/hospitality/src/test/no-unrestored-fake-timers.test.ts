@@ -39,6 +39,7 @@ const TEST_FILE_GLOBS = [
   "e2e/journeys/**/*.test.ts",
   "e2e/workflow-coverage.test.ts",
   "e2e/ui-quality-invite-mock.test.ts",
+  "e2e/ui-quality-proposal-mock.test.ts",
   "e2e/launch-demo/**/*.test.ts",
 ];
 

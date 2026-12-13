@@ -32,7 +32,12 @@
 }
 
 .heading .time {
+  /* Its own line above the name: side by side on a phone they ran together as one sentence. */
+  display: block;
+  font-size: var(--rialto-text-sm);
+  font-weight: var(--rialto-weight-regular);
   font-variant-numeric: tabular-nums;
+  color: var(--rialto-text-secondary);
   white-space: nowrap;
 }
 

@@ -56,7 +56,7 @@ export default [
     rules: { "mbe-local/no-literal-ui-strings": "error" },
   },
   {
-    // Playwright spec rules (#11913, ADR-054). Existing violations are
+    // Playwright spec rules (#11913, ADR-056). Existing violations are
     // recorded in eslint-suppressions.json (per-file, per-rule counts that
     // can only shrink: `eslint --prune-suppressions` after fixing some); a new
     // one fails lint. Pinned by playwright-rules.test.ts.

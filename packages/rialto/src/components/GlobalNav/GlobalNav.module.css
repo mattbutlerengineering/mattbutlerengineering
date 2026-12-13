@@ -144,8 +144,9 @@
   display: none;
   align-items: center;
   justify-content: center;
-  inline-size: var(--rialto-space-2xl);
-  block-size: var(--rialto-space-2xl);
+  /* 44px: the touch floor, level with Button and the dashboard sidebar toggle (ADR-054). */
+  inline-size: 44px;
+  block-size: 44px;
   padding: 0;
   border: none;
   background: transparent;
@@ -285,5 +286,15 @@
   .hamburgerBar::before,
   .hamburgerBar::after {
     transition: none;
+  }
+}
+
+/* Touch devices: nav links and the brand are 44px tall targets (WCAG 2.5.8, ADR-054). */
+@media (pointer: coarse) {
+  .link,
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 44px;
   }
 }
