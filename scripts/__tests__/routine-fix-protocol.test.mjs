@@ -256,3 +256,17 @@ describe("routine prompts apply the prevention step", () => {
     expect(prompt).toMatch(/cannot touch guardrail paths/);
   });
 });
+
+describe("section 4b closes its loopholes", () => {
+  const protocol = read(PROTOCOL);
+
+  it("proves a backlog mechanism against the parent of the already-merged fix", () => {
+    expect(protocol).toMatch(/already\s+merged \(the mechanism-backlog case\)/);
+    expect(protocol).toMatch(/parent of the fix\s+commit/);
+  });
+
+  it("rejects a bare 'none added' and demands the rows considered", () => {
+    expect(protocol).toMatch(/Mechanism: none\. Considered <row>/);
+    expect(protocol).toMatch(/A bare "none added"/);
+  });
+});
