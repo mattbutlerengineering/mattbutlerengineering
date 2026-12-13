@@ -53,9 +53,14 @@ export function depositTransitionHandler(
         return { data: depositToWire(await transition(request.params.id)) };
       } catch (err) {
         if (err instanceof DepositTransitionError) {
-          // A repeat refund is a conflict with the deposit's current state, not
-          // an unprocessable request: it made no second Stripe call (#11899).
-          if (err.from === "refunded" && err.to === "refunded") {
+          // A repeat capture/refund/forfeit on a deposit already in that
+          // terminal state is a conflict with its current state, not an
+          // unprocessable request: it made no second Stripe call (#11899).
+          // Every terminal state here has no outgoing transitions, so
+          // `from === to` can only mean "already there" — never a genuinely
+          // invalid cross-state transition, which keeps the generic 422
+          // below for everything else.
+          if (err.from === err.to) {
             return reply.code(409).send(createProblemDetails(409, "Conflict", err.message));
           }
           return reply
