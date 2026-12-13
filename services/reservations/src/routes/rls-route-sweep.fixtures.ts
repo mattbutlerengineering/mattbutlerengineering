@@ -1991,6 +1991,7 @@ const guestFixtures: Record<string, RouteFixture> = {
   "POST /api/v1/guests": okCreateByBody("/api/v1/guests", (venueId) => ({
     venueId,
     name: `RLS Sweep Guest ${randomUUID()}`,
+    email: `${randomUUID()}@example.com`,
   })),
   "POST /api/v1/guests/find-or-create": okCreateByBody(
     "/api/v1/guests/find-or-create",
