@@ -1,0 +1,192 @@
+/* ── Paper street: the showcase hero's backdrop ──
+   Every shape names a tone; every tone is a Rialto token, so the page's
+   theme paints the paper (day surfaces, night charcoal). Lights are accent
+   used as light (ADR-033); the window sign is the neon token. */
+
+/* A band under the hero copy, never behind it: text stays on the page surface. */
+.paperStreet {
+  position: relative;
+  block-size: clamp(260px, 42vh, 480px);
+  margin-block-start: calc(-1 * var(--rialto-space-2xl));
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.layer {
+  /* Stagger index, set inline per layer; declared so it resolves (phantom-tokens). */
+  --i: 0;
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  overflow: visible;
+  /* A cut edge catches the light; the sheet behind takes its shadow. */
+  filter: drop-shadow(0 -1px 0 color-mix(in srgb, var(--rialto-surface-elevated) 45%, transparent))
+    drop-shadow(0 5px 7px color-mix(in srgb, var(--rialto-text-on-accent) 22%, transparent));
+  animation: rise var(--rialto-duration-cinematic) var(--rialto-ease-smooth) both;
+  animation-delay: calc(var(--i) * var(--rialto-duration-scene) / 6);
+}
+
+.paperStreet :is(rect, path, circle, ellipse) {
+  fill: var(--paper);
+}
+
+.stroke,
+.paperStreet .stroke {
+  fill: none;
+  stroke: var(--paper);
+}
+
+/* ── Tones ── */
+.far {
+  --paper: var(--rialto-surface-recessed);
+}
+.mid {
+  --paper: var(--rialto-surface-matte);
+}
+.neighbour {
+  --paper: var(--rialto-surface-tinted);
+}
+.neighbourTrim {
+  --paper: var(--rialto-surface-matte);
+}
+.facade {
+  --paper: var(--rialto-surface-elevated);
+}
+.trim {
+  --paper: var(--rialto-surface-matte);
+}
+.velvet {
+  --paper: var(--rialto-surface-velvet);
+}
+.awningAlt {
+  --paper: var(--rialto-surface-elevated);
+}
+.ink {
+  --paper: var(--rialto-text-primary);
+}
+/* Silhouettes sit on lit glass in both themes, so they stay dark. */
+.silhouette {
+  --paper: var(--rialto-text-on-accent);
+}
+.pavement {
+  --paper: var(--rialto-surface-recessed);
+}
+.road {
+  --paper: var(--rialto-surface-deep);
+}
+.leaf {
+  --paper: var(--rialto-surface-deep);
+}
+.leafAlt {
+  --paper: var(--rialto-surface-matte);
+}
+.cloud {
+  --paper: var(--rialto-surface-elevated);
+}
+.glass {
+  --paper: var(--rialto-surface-deep);
+}
+/* Lamplight: the accent warmed toward the brightest text of the theme. */
+.light {
+  --paper: color-mix(in srgb, var(--rialto-accent) 72%, var(--rialto-text-primary));
+}
+.glow {
+  --paper: var(--rialto-accent-glow);
+  filter: blur(8px);
+}
+.neon {
+  --paper: var(--rialto-neon-pink);
+  opacity: 0.4;
+  transition: opacity var(--rialto-duration-scene) var(--rialto-ease-smooth);
+}
+
+/* ── Lights: off in the afternoon, on once the sky is dark ── */
+.paperStreet [data-motion="light"] {
+  opacity: 0;
+  transition: opacity var(--rialto-duration-cinematic) var(--rialto-ease-smooth);
+}
+
+.paperStreet[data-lit] [data-motion="light"],
+.paperStreet[data-lit] .neon {
+  opacity: 1;
+}
+
+.paperStreet[data-lit] .neon {
+  filter: drop-shadow(0 0 4px var(--rialto-neon-pink));
+}
+
+/* ── Ambient motion: token-timed, and every loop ends by itself within five seconds
+   (ADR-058, WCAG 2.2.2), so it needs no pause control. The reduced-motion
+   adapter zeroes the duration tokens, which stills all of it. ── */
+.paperStreet [data-motion] {
+  /* Loop phase 0 to 1, set inline per shape; declared so it resolves (phantom-tokens). */
+  --phase: 0;
+  animation-delay: calc(var(--phase) * var(--rialto-duration-cinematic) * -1);
+}
+
+.paperStreet [data-motion="sway"] {
+  transform-box: view-box;
+  animation: sway calc(var(--rialto-duration-cinematic) * 2) var(--rialto-ease-smooth) 2 both;
+}
+
+.paperStreet [data-motion="bob"] {
+  animation: bob calc(var(--rialto-duration-cinematic) * 2) var(--rialto-ease-smooth) 2 both;
+}
+
+.paperStreet [data-motion="fly"] {
+  animation: fly calc(var(--rialto-duration-cinematic) * 4) linear 1 both;
+}
+
+.paperStreet [data-motion="flap"] {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: flap var(--rialto-duration-scene) var(--rialto-ease-smooth) 8 both;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(48px);
+  }
+}
+
+@keyframes sway {
+  25% {
+    transform: rotate(-1.6deg);
+  }
+  75% {
+    transform: rotate(1.6deg);
+  }
+}
+
+@keyframes bob {
+  25% {
+    transform: translateY(-5px);
+  }
+  75% {
+    transform: translateY(7px);
+  }
+}
+
+/* One pass across the sky, fading in and out so the birds never park. */
+@keyframes fly {
+  from {
+    opacity: 0;
+    transform: translate(-300px, 30px);
+  }
+  15%,
+  85% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translate(1500px, -60px);
+  }
+}
+
+@keyframes flap {
+  50% {
+    transform: scaleY(0.25);
+  }
+}
