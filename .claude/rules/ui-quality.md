@@ -10,20 +10,7 @@ Before writing or changing UI, read [the rubric prose](../../docs/ui-quality/rub
 (`docs/ui-quality/rubric.md`). The `mbe-ui-quality` routine judges every page
 against it and files each tell below as an issue — avoid them at the source.
 The fix is almost always a rialto token: see `packages/rialto/CLAUDE.md`
-§ Token Usage Rules.
-
-Before picking a component, consult the
-[component decision tree](../../packages/rialto/docs/decision-tree/index.md)
-(machine-readable: `packages/rialto/docs/decision-tree/decision-tree.json`).
-
-Before writing UI text, read the
-[content design guide](../../packages/rialto/docs/content/index.md): one
-canonical term per concept, message templates, component text limits.
-
-Before composing a screen, follow the
-[design patterns](../../packages/rialto/docs/patterns/index.md) (forms,
-destructive confirmation, data tables, feedback) and their
-[best practices](../../packages/rialto/docs/patterns/best-practices.md).
+§ Token Usage Rules. Also: pick components with the [decision tree](../../packages/rialto/docs/decision-tree/index.md), write text per the [content guide](../../packages/rialto/docs/content/index.md), compose screens per the [patterns](../../packages/rialto/docs/patterns/index.md).
 
 ## Agent-built tells — what a generated page looks like
 
