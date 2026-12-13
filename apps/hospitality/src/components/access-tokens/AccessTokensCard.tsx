@@ -10,6 +10,7 @@ import {
   Input,
   Select,
   Skeleton,
+  SkeletonGroup,
   Stack,
   Text,
 } from "@mattbutlerengineering/rialto";
@@ -199,7 +200,11 @@ export function AccessTokensCard() {
 
   let list;
   if (isLoading) {
-    list = <Skeleton variant="text" width="100%" height={64} />;
+    list = (
+      <SkeletonGroup>
+        <Skeleton variant="text" width="100%" height={64} />
+      </SkeletonGroup>
+    );
   } else if (error || !tokens) {
     const failure = describeApiError(error);
     list = (

@@ -16,6 +16,9 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
     <span {...props}>{children}</span>
   ),
   Skeleton: () => <div data-testid="skeleton" />,
+  SkeletonGroup: ({ children }: { children?: React.ReactNode }) => (
+    <div role="status">{children}</div>
+  ),
   Checkbox: ({
     label,
     checked,

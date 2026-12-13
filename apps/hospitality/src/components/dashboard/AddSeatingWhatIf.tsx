@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
-import { Card, Select, Skeleton, Text } from "@mattbutlerengineering/rialto";
+import { Card, Select, Skeleton, SkeletonGroup, Text } from "@mattbutlerengineering/rialto";
 import {
   busiestTurnedAwaySlot,
   type CandidateSeating,
@@ -123,7 +123,9 @@ function AddSeatingCard({
             onRetry={refetch}
           />
         ) : isLoading || !data ? (
-          <Skeleton variant="rect" height={48} width="100%" />
+          <SkeletonGroup>
+            <Skeleton variant="rect" height={48} width="100%" />
+          </SkeletonGroup>
         ) : (
           <Result result={data} locale={locale} t={t} />
         )}

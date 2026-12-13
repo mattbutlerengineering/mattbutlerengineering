@@ -7,6 +7,7 @@ import {
   Divider,
   Select,
   Skeleton,
+  SkeletonGroup,
   Stack,
   Text,
   Toggle,
@@ -173,7 +174,11 @@ export function TeamRolesCard() {
       </Text>
     );
   } else if (isLoading) {
-    body = <Skeleton variant="text" width="100%" height={96} />;
+    body = (
+      <SkeletonGroup>
+        <Skeleton variant="text" width="100%" height={96} />
+      </SkeletonGroup>
+    );
   } else if (error || !team) {
     const failure = describeApiError(error);
     body = (

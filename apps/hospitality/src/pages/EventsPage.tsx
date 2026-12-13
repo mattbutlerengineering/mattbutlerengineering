@@ -8,6 +8,7 @@ import {
   EmptyState,
   Select,
   Skeleton,
+  SkeletonGroup,
   Text,
 } from "@mattbutlerengineering/rialto";
 import { EVENT_REQUEST_STATUSES } from "@mbe/types/schemas";
@@ -126,7 +127,9 @@ export function EventsPage() {
           onRetry={() => void refetch()}
         />
       ) : isLoading && !data ? (
-        <Skeleton variant="card" width="100%" height={88} />
+        <SkeletonGroup>
+          <Skeleton variant="card" width="100%" height={88} />
+        </SkeletonGroup>
       ) : data && data.data.length === 0 ? (
         <EmptyState
           heading={t("events.empty.heading")}
