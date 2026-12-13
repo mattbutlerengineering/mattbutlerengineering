@@ -1,5 +1,5 @@
 import type { FastifyBaseLogger } from "fastify";
-import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { createAgentTools } from "./gen-agent-tools.js";
 import {

@@ -246,13 +246,13 @@ describe("MCP tool conformance (ADR-052)", () => {
     expect(res.status).toBe(403);
   });
 
-  it("lets an Origin through only when it is listed exactly", async () => {
+  it("lets an Origin through only when its hostname is listed", async () => {
     const listed = Fastify({ logger: false });
     await listed.register(rateLimit, { global: false });
     await listed.register(mcpRoutes, {
       createApi: (() => mockApi(false)) as unknown as McpApiFactory,
       rateLimit: { max: 1000, timeWindow: "1 minute" },
-      allowedOrigins: ["https://ok.example"],
+      allowedOrigins: ["ok.example"],
     });
     await listed.listen({ port: 0, host: "127.0.0.1" });
     const address = listed.server.address();
@@ -270,7 +270,11 @@ describe("MCP tool conformance (ADR-052)", () => {
       });
     try {
       expect((await call("https://ok.example")).status).toBe(200);
-      expect((await call("https://OK.example")).status).toBe(403);
+      // The SDK matches the hostname only, so a port does not matter.
+      expect((await call("https://ok.example:8443")).status).toBe(200);
+      // Hostname-only, so scheme and case do not matter (ADR-052 X2 records this trade-off).
+      expect((await call("http://ok.example")).status).toBe(200);
+      expect((await call("HTTPS://OK.EXAMPLE")).status).toBe(200);
       expect((await call("https://ok.example.evil.test")).status).toBe(403);
     } finally {
       await listed.close();

@@ -1,8 +1,8 @@
 /// <reference types="@fastify/rate-limit" />
 import { createHash } from "node:crypto";
 import type { FastifyBaseLogger, FastifyPluginAsync, FastifyReply } from "fastify";
-import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
+import { McpServer, createMcpHandler, validateOriginHeader } from "@modelcontextprotocol/server";
+import { toNodeHandler } from "@modelcontextprotocol/node";
 // eslint-disable-next-line no-restricted-imports -- MCP tools call the reservations API on behalf of the token's user
 import { createApiClient } from "@mbe/api-client";
 import { createProblemDetails } from "@mbe/types";
@@ -53,9 +53,10 @@ export interface McpRoutesOptions {
   readonly createApi?: McpApiFactory;
   readonly rateLimit?: { readonly max: number; readonly timeWindow: string };
   /**
-   * Browser origins allowed to call the endpoint. None by default: a request that
-   * carries an `Origin` header and is not listed here gets 403 (DNS-rebinding
-   * guard the transport spec requires). Clients without an `Origin` are unaffected.
+   * Hostnames (no scheme, no port) of browser origins allowed to call the endpoint.
+   * None by default: a request that carries an `Origin` header whose hostname is not
+   * listed here gets 403 (DNS-rebinding guard the transport spec requires), as does
+   * `Origin: null`. Clients without an `Origin` are unaffected.
    */
   readonly allowedOrigins?: readonly string[];
 }
@@ -228,11 +229,10 @@ export const mcpRoutes: FastifyPluginAsync<McpRoutesOptions> = async (fastify, o
         )
       );
 
-  const allowedOrigins = new Set(options.allowedOrigins ?? []);
+  const allowedOrigins = [...(options.allowedOrigins ?? [])];
 
   fastify.post(MCP_PATH, async (request, reply) => {
-    const origin = request.headers.origin;
-    if (origin !== undefined && !allowedOrigins.has(origin)) {
+    if (!validateOriginHeader(request.headers.origin, allowedOrigins).ok) {
       return reply
         .code(403)
         .send(createProblemDetails(403, "Forbidden", "This origin is not allowed."));
@@ -271,20 +271,17 @@ export const mcpRoutes: FastifyPluginAsync<McpRoutesOptions> = async (fastify, o
 
     await refund();
 
-    // Stateless: a fresh server and transport per request, answered as plain JSON.
+    // Stateless: a fresh server per request (2026-07-28 per-request envelope; 2025 clients
+    // are served by the SDK's stateless legacy fallback), answered as plain JSON.
     const write = (await isWriteScoped(api)) ? { token, createApi } : undefined;
-    const server = createMcpServer(api, request.log, mcpTokenId(token), write);
-    const transport = new StreamableHTTPServerTransport({
-      sessionIdGenerator: undefined,
-      enableJsonResponse: true,
-    });
+    const handler = createMcpHandler(() =>
+      createMcpServer(api, request.log, mcpTokenId(token), write)
+    );
     reply.hijack();
     reply.raw.on("close", () => {
-      void transport.close();
-      void server.close();
+      void handler.close();
     });
-    await server.connect(transport);
-    await transport.handleRequest(request.raw, reply.raw, request.body);
+    await toNodeHandler(handler)(request.raw, reply.raw, request.body);
   });
 
   // Stateless server: no standalone SSE stream and no session to delete.

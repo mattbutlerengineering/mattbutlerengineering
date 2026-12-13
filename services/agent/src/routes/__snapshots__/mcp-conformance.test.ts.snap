@@ -11,7 +11,7 @@ exports[`MCP tool conformance (ADR-052) > read-only token > the tool definitions
     },
     "description": "List the venues you belong to. Use a venue's id as venueId in the other tools.",
     "inputSchema": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false,
       "properties": {},
       "type": "object",
@@ -28,7 +28,7 @@ exports[`MCP tool conformance (ADR-052) > read-only token > the tool definitions
     },
     "description": "List the time slots open to ONLINE guests on a date. This is the online booking widget's view only: a service that takes phone bookings only shows no slots here. Before telling staff a time can or cannot be booked, confirm it with check_booking_time, the same check create_reservation is judged by. To say why the list is short or empty, call explain_availability. check_booking_time is not available over MCP: say a specific time can't be confirmed here, and that staff can check it in the dashboard. Takes the venueId from list_venues.",
     "inputSchema": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false,
       "properties": {
         "date": {
@@ -64,7 +64,7 @@ exports[`MCP tool conformance (ADR-052) > read-only token > the tool definitions
     },
     "description": "Explain a date's online booking times for a party: every candidate time, whether it is open, and for each closed one the first rule that removed it (closure, paused booking, too soon or too far ahead, no table that seats the party, tables taken, or pacing), plus the day's schedule, closure and Tonight layers. Use it to say WHY check_availability shows few or no slots. How times are decided: a booking holds its table for the venue's stay length, longer for bigger parties; one table must seat the whole party and tables are never combined; pacing caps how many covers may start in a time window; online guests also face the booking window (how soon and how far ahead) and a party-size limit, and staff phone bookings do not. Read-only, and the online view only: confirm a specific time for staff with check_booking_time. check_booking_time is not available over MCP: say a specific time can't be confirmed here, and that staff can check it in the dashboard. Takes the venueId from list_venues.",
     "inputSchema": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false,
       "properties": {
         "date": {
@@ -100,7 +100,7 @@ exports[`MCP tool conformance (ADR-052) > read-only token > the tool definitions
     },
     "description": "Find reservations by guest name and/or date Takes the venueId from list_venues.",
     "inputSchema": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false,
       "properties": {
         "date": {
@@ -134,7 +134,7 @@ exports[`MCP tool conformance (ADR-052) > read-only token > the tool definitions
     },
     "description": "Search guest directory by name, email, or phone Takes the venueId from list_venues.",
     "inputSchema": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false,
       "properties": {
         "query": {
@@ -165,7 +165,7 @@ exports[`MCP tool conformance (ADR-052) > read-only token > the tool definitions
     },
     "description": "List all reservations for today or a specified date Takes the venueId from list_venues.",
     "inputSchema": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false,
       "properties": {
         "date": {
@@ -211,7 +211,7 @@ exports[`MCP tool conformance (ADR-052) > write-scoped token > the tool definiti
     },
     "description": "List the venues you belong to. Use a venue's id as venueId in the other tools.",
     "inputSchema": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false,
       "properties": {},
       "type": "object",
@@ -228,7 +228,7 @@ exports[`MCP tool conformance (ADR-052) > write-scoped token > the tool definiti
     },
     "description": "List the time slots open to ONLINE guests on a date. This is the online booking widget's view only: a service that takes phone bookings only shows no slots here. Before telling staff a time can or cannot be booked, confirm it with check_booking_time, the same check create_reservation is judged by. To say why the list is short or empty, call explain_availability. check_booking_time is not available over MCP: say a specific time can't be confirmed here, and that staff can check it in the dashboard. Takes the venueId from list_venues.",
     "inputSchema": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false,
       "properties": {
         "date": {
@@ -264,7 +264,7 @@ exports[`MCP tool conformance (ADR-052) > write-scoped token > the tool definiti
     },
     "description": "Explain a date's online booking times for a party: every candidate time, whether it is open, and for each closed one the first rule that removed it (closure, paused booking, too soon or too far ahead, no table that seats the party, tables taken, or pacing), plus the day's schedule, closure and Tonight layers. Use it to say WHY check_availability shows few or no slots. How times are decided: a booking holds its table for the venue's stay length, longer for bigger parties; one table must seat the whole party and tables are never combined; pacing caps how many covers may start in a time window; online guests also face the booking window (how soon and how far ahead) and a party-size limit, and staff phone bookings do not. Read-only, and the online view only: confirm a specific time for staff with check_booking_time. check_booking_time is not available over MCP: say a specific time can't be confirmed here, and that staff can check it in the dashboard. Takes the venueId from list_venues.",
     "inputSchema": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false,
       "properties": {
         "date": {
@@ -300,7 +300,7 @@ exports[`MCP tool conformance (ADR-052) > write-scoped token > the tool definiti
     },
     "description": "Find reservations by guest name and/or date Takes the venueId from list_venues.",
     "inputSchema": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false,
       "properties": {
         "date": {
@@ -334,7 +334,7 @@ exports[`MCP tool conformance (ADR-052) > write-scoped token > the tool definiti
     },
     "description": "Search guest directory by name, email, or phone Takes the venueId from list_venues.",
     "inputSchema": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false,
       "properties": {
         "query": {
@@ -365,7 +365,7 @@ exports[`MCP tool conformance (ADR-052) > write-scoped token > the tool definiti
     },
     "description": "List all reservations for today or a specified date Takes the venueId from list_venues.",
     "inputSchema": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false,
       "properties": {
         "date": {
@@ -406,7 +406,7 @@ exports[`MCP tool conformance (ADR-052) > write-scoped token > the tool definiti
     },
     "description": "Move an existing booking: its date, start or end time, table or party size (nothing else can be changed). Two steps: the first call changes nothing and returns a preview and a confirmToken. Show the user the preview and ask whether to go ahead. Only after they say yes, call this tool again with the same arguments plus the confirmToken. Never confirm on your own. Takes the venueId from list_venues.",
     "inputSchema": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false,
       "properties": {
         "confirmToken": {
@@ -465,7 +465,7 @@ exports[`MCP tool conformance (ADR-052) > write-scoped token > the tool definiti
     },
     "description": "Take tables out of booking from today until a date or until resumed (a table pause). It refuses when a booking sits on those tables. Two steps: the first call changes nothing and returns a preview with the bookings affected and a confirmToken. Show the user the preview and ask whether to go ahead. Only after they say yes, call this tool again with the same arguments plus the confirmToken. Never confirm on your own. Takes the venueId from list_venues.",
     "inputSchema": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false,
       "properties": {
         "confirmToken": {
@@ -511,7 +511,7 @@ exports[`MCP tool conformance (ADR-052) > write-scoped token > the tool definiti
     },
     "description": "Put paused tables back into booking: ends the table pause that holds exactly these tables, telling no guest. This undoes pause_tables. Two steps: the first call changes nothing and returns a preview and a confirmToken. Show the user the preview and ask whether to go ahead. Only after they say yes, call this tool again with the same arguments plus the confirmToken. Never confirm on your own. Takes the venueId from list_venues.",
     "inputSchema": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false,
       "properties": {
         "confirmToken": {
