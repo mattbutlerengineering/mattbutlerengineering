@@ -275,7 +275,10 @@ first row that fits:
 Rules:
 
 - The mechanism must fail on the original defect. Revert your fix locally and
-  confirm the new rule or test goes red, then restore the fix.
+  confirm the new rule or test goes red, then restore the fix. When the fix
+  already merged (the mechanism-backlog case), check out the parent of the fix
+  commit in a scratch worktree instead and confirm the rule goes red there and
+  green on current `main`.
 - Run the new rule over the whole repo. If it fires on existing code you did
   not touch, scope it to the paths you fixed or add the hits to the rule's
   baseline. Do not widen the PR to fix them.
@@ -285,8 +288,13 @@ Rules:
   see.
 - A routine barred from guardrail paths (`.github/**`, `.claude/**`, `docs/adr/**`
   and the like) picks a row that needs none, or files the rest as an issue.
-- If no mechanism fits, say so in the PR body in one line. That is a valid
-  outcome.
+- If no mechanism fits, that is a valid outcome, but the PR body must say it
+  in this form: `Mechanism: none. Considered <row>: <why it cannot catch this>`
+  for every row of the table that could plausibly apply, with what you ran or
+  searched to decide. A bare "none added", or a reason that would hold for any
+  defect ("it is semantic"), is not an answer. A test that cannot fail or a
+  test that asserts nothing is a lint-rule candidate: check for an existing
+  rule in the repo's lint config before you decide none fits.
 
 ## 5. Report
 
