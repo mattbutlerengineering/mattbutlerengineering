@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { Button, Skeleton, Stack, Text } from "@mattbutlerengineering/rialto";
+import { Button, Skeleton, SkeletonGroup, Stack, Text } from "@mattbutlerengineering/rialto";
 import type {
   ClosureImpactGroup,
   ClosureImpactReservation,
@@ -63,7 +63,12 @@ function Rendered(props: {
       </Stack>
     );
   }
-  if (!query.data) return <Skeleton variant="text" width="60%" />;
+  if (!query.data)
+    return (
+      <SkeletonGroup>
+        <Skeleton variant="text" width="60%" />
+      </SkeletonGroup>
+    );
 
   const { email, sms } = query.data;
   return (

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, type Ref } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
-import { Button, Skeleton, Text } from "@mattbutlerengineering/rialto";
+import { Button, Skeleton, SkeletonGroup, Text } from "@mattbutlerengineering/rialto";
 import { availabilityPath } from "../components/availability/availability-address.js";
 import {
   SpecialDatesTab,
@@ -84,7 +84,9 @@ function SpecialDatesBody({
   if (load === "loading") {
     return (
       <div role="status" aria-label={t("availabilityHub.routes.specialDates")}>
-        <Skeleton variant="text" lines={4} />
+        <SkeletonGroup>
+          <Skeleton variant="text" lines={4} />
+        </SkeletonGroup>
       </div>
     );
   }

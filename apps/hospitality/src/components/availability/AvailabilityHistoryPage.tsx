@@ -7,6 +7,7 @@ import {
   EmptyState,
   Select,
   Skeleton,
+  SkeletonGroup,
   Stack,
   Tag,
   Text,
@@ -168,7 +169,11 @@ export function AvailabilityHistoryPage(props: AvailabilityHistoryPageProps) {
       </Alert>
     );
   } else if (history.isLoading || !history.data) {
-    body = <Skeleton variant="text" lines={4} />;
+    body = (
+      <SkeletonGroup>
+        <Skeleton variant="text" lines={4} />
+      </SkeletonGroup>
+    );
   } else if (items.length === 0) {
     body = (
       <EmptyState

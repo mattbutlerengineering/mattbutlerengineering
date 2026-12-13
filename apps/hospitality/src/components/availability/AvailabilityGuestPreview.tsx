@@ -7,6 +7,7 @@ import {
   SegmentedControl,
   Select,
   Skeleton,
+  SkeletonGroup,
   Stack,
   Tag,
   Text,
@@ -442,7 +443,11 @@ export function AvailabilityGuestPreview(props: AvailabilityGuestPreviewProps) {
             </Stack>
           </div>
         ) : (
-          !error && <Skeleton variant="text" lines={3} />
+          !error && (
+            <SkeletonGroup>
+              <Skeleton variant="text" lines={3} />
+            </SkeletonGroup>
+          )
         )}
       </Stack>
     </Card>

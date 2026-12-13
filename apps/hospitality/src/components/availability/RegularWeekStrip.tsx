@@ -1,6 +1,15 @@
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, Heading, Select, Skeleton, Stack, Tag, Text } from "@mattbutlerengineering/rialto";
+import {
+  Button,
+  Heading,
+  Select,
+  Skeleton,
+  SkeletonGroup,
+  Stack,
+  Tag,
+  Text,
+} from "@mattbutlerengineering/rialto";
 import {
   addDays,
   applyChanges,
@@ -218,7 +227,9 @@ export function RegularWeekStrip({ draft, local = false, labelledBy }: RegularWe
             <Text variant="caption" color="secondary">
               {t("availability.quickSetup.strip.checking")}
             </Text>
-            <Skeleton variant="text" lines={1} />
+            <SkeletonGroup>
+              <Skeleton variant="text" lines={1} />
+            </SkeletonGroup>
           </>
         )}
         {tablesFailed && (

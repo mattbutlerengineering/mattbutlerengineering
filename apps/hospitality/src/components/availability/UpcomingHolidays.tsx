@@ -7,6 +7,7 @@ import {
   ConfirmDialog,
   Heading,
   Skeleton,
+  SkeletonGroup,
   Text,
 } from "@mattbutlerengineering/rialto";
 import { addDays } from "@mbe/availability";
@@ -167,7 +168,9 @@ export function UpcomingHolidays(props: UpcomingHolidaysProps) {
         className={styles.holidays}
         aria-label={t("availabilitySpecial.holidays.heading")}
       >
-        <Skeleton variant="text" lines={1} />
+        <SkeletonGroup>
+          <Skeleton variant="text" lines={1} />
+        </SkeletonGroup>
       </section>
     );
   }

@@ -7,6 +7,7 @@ import {
   Drawer,
   Heading,
   Skeleton,
+  SkeletonGroup,
   Stack,
   Text,
 } from "@mattbutlerengineering/rialto";
@@ -289,7 +290,11 @@ export function AvailabilityDayDrawer(props: AvailabilityDayDrawerProps) {
       </Alert>
     );
   } else if (isLoading || !day) {
-    body = <Skeleton variant="text" width="100%" height={96} />;
+    body = (
+      <SkeletonGroup>
+        <Skeleton variant="text" width="100%" height={96} />
+      </SkeletonGroup>
+    );
   } else {
     body = (
       <>
