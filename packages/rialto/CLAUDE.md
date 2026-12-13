@@ -141,6 +141,8 @@ ai-usage.md covers consuming the library in an application.
 
 Before choosing a component, consult the [component decision tree](./docs/decision-tree/index.md) (source: `docs/decision-tree/decision-tree.json`; `scripts/decision-tree.test.ts` fails when a component is missing from it).
 
+Before writing any UI text (labels, buttons, errors, empty states), read the [content design guide](./docs/content/index.md); its vocabulary is `docs/content/vocabulary.json`.
+
 Before writing any page UI, read `.claude/rules/ui-quality.md` — the tells the daily ui-quality loop files, each answered by a token rule above.
 
 ## Commands

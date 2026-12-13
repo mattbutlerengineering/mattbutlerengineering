@@ -107,6 +107,11 @@ Hierarchical and complex data.
 - [Feedback Routing](quick-reference/feedback-routing.md) — P1–P6 feedback priority routing
 - [Form Validation](quick-reference/form-validation.md) — Validation patterns and error display
 
+### Writing and Patterns
+
+- [Content Design Guide](content/index.md) — Voice, style, vocabulary, message templates, component text
+- [Patterns](patterns/index.md) — How components combine: forms, destructive confirmation, data tables, feedback
+
 ### Choosing Form Components
 
 | Need                     | Use                            |

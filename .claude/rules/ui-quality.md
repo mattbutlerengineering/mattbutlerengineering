@@ -16,6 +16,10 @@ Before picking a component, consult the
 [component decision tree](../../packages/rialto/docs/decision-tree/index.md)
 (machine-readable: `packages/rialto/docs/decision-tree/decision-tree.json`).
 
+Before writing UI text, read the
+[content design guide](../../packages/rialto/docs/content/index.md): one
+canonical term per concept, message templates, component text limits.
+
 ## Agent-built tells — what a generated page looks like
 
 - [ ] `agent-built/unrequested-dark-theme` — no accidental dark canvas; a
