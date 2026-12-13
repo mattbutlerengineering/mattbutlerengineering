@@ -22,6 +22,7 @@
     "check:dep-versions": "node scripts/check-dep-versions.js",
     "check:service-bindings": "node scripts/check-service-bindings.js",
     "check:analytics-bindings": "node scripts/check-analytics-bindings.mjs",
+    "check:gotcha-staleness": "node scripts/check-gotcha-staleness.mjs",
     "check:destructive-migrations": "node scripts/check-destructive-migrations.js",
     "check:dockerfiles": "node scripts/check-dockerfile-deps.js",
     "check:env-sync": "node scripts/check-env-sync.js",
