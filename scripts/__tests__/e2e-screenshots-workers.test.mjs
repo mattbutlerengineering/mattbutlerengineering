@@ -73,3 +73,56 @@ describe("hospitality E2E worker count by workflow (#10009)", () => {
     for (const cmd of hospitality) expect(cmd).not.toMatch(/--workers\b/);
   });
 });
+
+// Raising the worker count only pays off on files Playwright can SPLIT. With
+// `fullyParallel: false` in playwright.config.ts, parallelism is at FILE
+// level, so one long spec pins one worker for its whole duration while the
+// other drains the queue, and the job cannot finish before it does. Run
+// 49060569561 (2 workers, 916 passed in 32.9m) ended with Playwright's own
+// advice in the log: `Slow test file: [chromium] > e2e/timeline-phone-dialogs
+// .spec.ts (8.3m) / Consider running tests from slow files in parallel`. At
+// one worker the suite took 47.8m, so two perfectly balanced workers would be
+// ~25m; the 8m gap to 32.9m is that tail.
+//
+// `test.describe.configure({ mode: "parallel" })` at MODULE scope is what
+// lets the file's tests spread across workers. It is safe for these two and
+// only because of the screenshots variant's isolation, which the cases above
+// describe: no backend, `page.route`-mocked, test-scoped `mockedPage`
+// (e2e/fixtures.ts), no module-level mutable state and no screenshot written
+// by either file. Under e2e.yml's real backend the declaration is inert,
+// because one worker cannot run two tests at once.
+//
+// The guard is on the declaration, not the duration: nothing here can time a
+// suite, and a silent revert would hand the minutes straight back.
+const PARALLEL_SPECS = [
+  // 8.3m of a 32.9m run, 59 tests, 36 describes (#10009).
+  "timeline-phone-dialogs.spec.ts",
+  // 9.7m at one worker, where the declaration it already carries was inert.
+  "locale-sweep.spec.ts",
+];
+
+describe("slow hospitality specs split across workers (#10009)", () => {
+  for (const spec of PARALLEL_SPECS) {
+    const source = read(`../../apps/hospitality/e2e/${spec}`);
+
+    it(`${spec} declares parallel mode at module scope`, () => {
+      // Anchored at column 0, so an indented copy inside one `test.describe`
+      // (which would leave the rest of the file serial) and a commented-out
+      // line both fail. Asserted before the first suite, because
+      // `configure` applies to the scope it is called in.
+      const lines = source.split("\n");
+      const declared = lines.findIndex(
+        (l) => l === 'test.describe.configure({ mode: "parallel" });'
+      );
+      expect(declared).toBeGreaterThan(-1);
+      const firstSuite = lines.findIndex((l) => l.startsWith("test.describe("));
+      if (firstSuite > -1) expect(declared).toBeLessThan(firstSuite);
+    });
+
+    it(`${spec} pins no suite back to serial`, () => {
+      // `mode: "serial"` anywhere in the file would re-serialise that suite
+      // and quietly restore the tail.
+      expect(source).not.toContain('mode: "serial"');
+    });
+  }
+});
