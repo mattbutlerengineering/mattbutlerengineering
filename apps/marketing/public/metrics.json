@@ -1,6 +1,6 @@
 {
   "schema": "acmm-metrics/v1",
-  "generatedAt": "2026-12-12T19:23:56.509Z",
+  "generatedAt": "2026-12-13T18:57:13.088Z",
   "level": 5,
   "levelName": "Semi-Automated",
   "role": "Operator",
@@ -14,9 +14,9 @@
     "total": 8
   },
   "behavioral": {
-    "ciFlakeRate": 0.02902902902902903,
-    "agentPrAcceptanceRate": 0.9627039627039627,
-    "agentPrRevertRate": 0,
+    "ciFlakeRate": 0.03,
+    "agentPrAcceptanceRate": 0.9691358024691358,
+    "agentPrRevertRate": 0.0021231422505307855,
     "evalPassRate": 0.8,
     "evalsStale": false,
     "evalsLastRun": "2026-11-28T05:41:11.853Z",
@@ -838,128 +838,134 @@
       "level": 5,
       "detected": 74,
       "total": 83
+    },
+    {
+      "date": "2026-12-13",
+      "level": 5,
+      "detected": 74,
+      "total": 83
     }
   ],
   "recentAgentChanges": [
     {
-      "number": 11837,
-      "title": "feat(hospitality): wear the venue theme on the public booking widget (mbe-daily-issue #11823)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11837",
-      "mergedAt": "2026-12-12T16:31:48Z"
+      "number": 11988,
+      "title": "fix(hospitality): announce the explain page rules loading state (mbe-feature-drain #11946)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11988",
+      "mergedAt": "2026-12-13T18:12:52Z"
     },
     {
-      "number": 11838,
-      "title": "fix(hospitality): tell a guest when their invite RSVP silently fails (mbe-hourly-fix)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11838",
-      "mergedAt": "2026-12-12T16:31:43Z"
+      "number": 11980,
+      "title": "fix(reservations,hospitality): editing a guest can no longer erase their only contact method (mbe-hourly-fix)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11980",
+      "mergedAt": "2026-12-13T17:55:48Z"
     },
     {
-      "number": 11836,
-      "title": "test(gen): cover createSelectableRegistry and stampNodeKeys (mbe-hourly-fix)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11836",
-      "mergedAt": "2026-12-12T14:41:54Z"
+      "number": 11975,
+      "title": "fix(rialto): close accessibility and consistency gaps found while documenting components (mbe-daily-issue #11945)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11975",
+      "mergedAt": "2026-12-13T17:54:07Z"
     },
     {
-      "number": 11835,
-      "title": "feat(reservations,types,api-client): extract brand candidates from a venue's website (mbe-feature-drain #11825)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11835",
-      "mergedAt": "2026-12-12T14:03:52Z"
+      "number": 11982,
+      "title": "fix(reservations): POST /guests rejects a guest with no email or phone (mbe-feature-drain #11981)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11982",
+      "mergedAt": "2026-12-13T17:28:46Z"
     },
     {
-      "number": 11832,
-      "title": "fix(hospitality): localize the remaining hardcoded phone placeholders (mbe-hourly-fix)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11832",
-      "mergedAt": "2026-12-12T12:59:44Z"
+      "number": 11979,
+      "title": "fix(hospitality): announce loading placeholders to screen readers (mbe-feature-drain #11946)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11979",
+      "mergedAt": "2026-12-13T16:51:06Z"
     },
     {
-      "number": 11830,
-      "title": "feat(reservations): SSRF-guarded page fetcher (mbe-feature-drain #11824)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11830",
-      "mergedAt": "2026-12-12T12:25:53Z"
+      "number": 11976,
+      "title": "fix(hospitality): title the guest card load failure alert (mbe-feature-drain #11946)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11976",
+      "mergedAt": "2026-12-13T16:18:54Z"
     },
     {
-      "number": 11829,
-      "title": "feat(types): expose the venue theme on the public venue payload (mbe-feature-drain #11821)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11829",
-      "mergedAt": "2026-12-12T12:07:01Z"
+      "number": 11968,
+      "title": "fix(hospitality): keep the status-word separator in the block's accessible text",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11968",
+      "mergedAt": "2026-12-13T15:56:03Z"
     },
     {
-      "number": 11819,
-      "title": "feat(hospitality): oversized parties request an event instead of calling (mbe-feature-drain #11810)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11819",
-      "mergedAt": "2026-12-12T11:55:21Z"
+      "number": 11974,
+      "title": "fix(hospitality): guest menu tab title no longer reads \"Menu not found\" while loading (mbe-hourly-fix)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11974",
+      "mergedAt": "2026-12-13T15:54:14Z"
     },
     {
-      "number": 11817,
-      "title": "feat(reservations): add EventRequest and EventProposal models (mbe-feature-drain #11809)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11817",
-      "mergedAt": "2026-12-12T10:59:27Z"
+      "number": 11973,
+      "title": "fix(hospitality): title the invalid member link alert (mbe-feature-drain #11946)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11973",
+      "mergedAt": "2026-12-13T15:49:16Z"
     },
     {
-      "number": 11818,
-      "title": "perf(scripts): run repo-audit's checks concurrently (mbe-hourly-fix)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11818",
-      "mergedAt": "2026-12-12T10:51:29Z"
+      "number": 11972,
+      "title": "fix(hospitality): title the party invite failure alert (mbe-feature-drain #11946)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11972",
+      "mergedAt": "2026-12-13T15:22:04Z"
     },
     {
-      "number": 11807,
-      "title": "feat(hospitality): opening section shows the papercraft tour stills (mbe-feature-drain #11797)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11807",
-      "mergedAt": "2026-12-12T10:36:49Z"
+      "number": 11971,
+      "title": "fix(reservations): generalize deposit-transition 409 to every terminal self-transition (mbe-hourly-fix)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11971",
+      "mergedAt": "2026-12-13T14:45:18Z"
     },
     {
-      "number": 11796,
-      "title": "fix(hospitality): move tour knee pin to the leg pivot (mbe-feature-drain #11795)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11796",
-      "mergedAt": "2026-12-11T21:15:53Z"
+      "number": 11970,
+      "title": "fix(hospitality): title the deposit payment error alert (mbe-feature-drain #11946)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11970",
+      "mergedAt": "2026-12-13T14:19:52Z"
     },
     {
-      "number": 11794,
-      "title": "fix(ci): run ai-attribution from the base commit so older PR branches find its module",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11794",
-      "mergedAt": "2026-12-11T20:59:19Z"
+      "number": 11964,
+      "title": "test(hospitality): visual and output baselines for the scripted chat turns",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11964",
+      "mergedAt": "2026-12-13T13:59:38Z"
     },
     {
-      "number": 11791,
-      "title": "docs: evaluate ICM and icm-architect, verdict skip",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11791",
-      "mergedAt": "2026-12-11T20:40:05Z"
+      "number": 11963,
+      "title": "docs(rialto): component guidance for 15 form-field components",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11963",
+      "mergedAt": "2026-12-13T13:57:40Z"
     },
     {
-      "number": 11790,
-      "title": "fix(ci): ai-attribution detects this repo's agent PRs, decides once per PR",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11790",
-      "mergedAt": "2026-12-11T20:40:01Z"
+      "number": 11969,
+      "title": "perf(agent): shrink mcp.test.ts round-trip delay (mbe-hourly-fix)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11969",
+      "mergedAt": "2026-12-13T13:51:21Z"
     },
     {
-      "number": 11788,
-      "title": "fix(probe): name the transport error in HTTP 0 chat-probe failures (mbe-feature-drain #11768)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11788",
-      "mergedAt": "2026-12-11T20:14:29Z"
+      "number": 11965,
+      "title": "fix(hospitality): announce availability loading states via SkeletonGroup (mbe-feature-drain #11946)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11965",
+      "mergedAt": "2026-12-13T13:45:46Z"
     },
     {
-      "number": 11785,
-      "title": "fix(agent): retire the production agent session path (mbe-feature-drain #11757)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11785",
-      "mergedAt": "2026-12-11T18:53:13Z"
+      "number": 11962,
+      "title": "feat(scripts): gotchas lifecycle doc and report-only staleness checker",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11962",
+      "mergedAt": "2026-12-13T13:34:02Z"
     },
     {
-      "number": 11784,
-      "title": "feat(hospitality): papercraft tour script and captions (mbe-feature-drain #11781)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11784",
-      "mergedAt": "2026-12-11T18:20:19Z"
+      "number": 11940,
+      "title": "chore(ui-quality): ledger 2026-12-13",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11940",
+      "mergedAt": "2026-12-13T12:57:11Z"
     },
     {
-      "number": 11775,
-      "title": "fix(scripts): weekly improve 2026-12-11 — suppress a scheduled streak a dispatch re-run already cleared",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11775",
-      "mergedAt": "2026-12-11T16:13:12Z"
+      "number": 11961,
+      "title": "test(scripts): close the markdown-input drift test's coverage gap (mbe-hourly-fix)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11961",
+      "mergedAt": "2026-12-13T12:56:36Z"
     },
     {
-      "number": 11766,
-      "title": "test(agent): malicious skill file cannot make the agent send repo contents out (mbe-feature-drain #11674)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11766",
-      "mergedAt": "2026-12-11T07:09:39Z"
+      "number": 11960,
+      "title": "fix(rialto): drop Wizard from the guidance baseline now that it has a page",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11960",
+      "mergedAt": "2026-12-13T12:35:27Z"
     }
   ],
   "detectedByLevel": {
@@ -974,35 +980,35 @@
       "level": 3,
       "name": "ci-flake-rate",
       "passed": true,
-      "value": 0.02902902902902903,
+      "value": 0.03,
       "threshold": 0.2
     },
     {
       "level": 4,
       "name": "agent-pr-acceptance",
       "passed": true,
-      "value": 0.9627039627039627,
+      "value": 0.9691358024691358,
       "threshold": 0.5
     },
     {
       "level": 5,
       "name": "auto-qa-tuning-history",
       "passed": true,
-      "value": 74,
+      "value": 75,
       "threshold": 1
     },
     {
       "level": 6,
       "name": "agent-pr-revert-rate",
       "passed": true,
-      "value": 0,
+      "value": 0.0021231422505307855,
       "threshold": 0.1
     },
     {
       "level": 6,
       "name": "human-touch-ratio",
       "passed": true,
-      "value": 0.004842615012106538,
+      "value": 0.004246284501061571,
       "threshold": 0.5
     }
   ]
