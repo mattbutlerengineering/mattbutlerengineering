@@ -7,6 +7,9 @@ export interface NoVenueStateProps {
 
 /** The one "no venue chosen" state every dashboard page shows (ADR-049). */
 export function NoVenueState({ message }: NoVenueStateProps) {
-  // EmptyState carries role="status" itself, so no wrapper live region.
-  return <EmptyState description={message} />;
+  return (
+    <div role="status" aria-live="polite">
+      <EmptyState description={message} />
+    </div>
+  );
 }
