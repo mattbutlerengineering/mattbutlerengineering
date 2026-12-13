@@ -8,7 +8,7 @@ import type {
   PendingAction,
 } from "./types.js";
 import type { PendingEntry, SavedAction } from "./pendingActions.js";
-import type { ActivityStep, PlanState } from "./agentSteps.js";
+import type { ActivityStep, PlanState } from "./types.js";
 
 /**
  * The text the server sees for a message. A note rides along with its message

@@ -31,7 +31,7 @@ import type { ChatFeedback, DomainContext } from "./types.js";
 import type { ChatMessageElement, PendingAction } from "./useChatStream.js";
 import { sanitizeElementProps } from "./sanitize.js";
 import { noteText } from "./noteText.js";
-import type { ActivityStep, PlanState } from "./agentSteps.js";
+import type { ActivityStep, PlanState } from "./types.js";
 import styles from "./ChatPanel.module.css";
 import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
 import { useMotionPreset } from "../../providers/useMotionPreset";

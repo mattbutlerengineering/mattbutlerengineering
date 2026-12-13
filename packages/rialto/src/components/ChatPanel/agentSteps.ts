@@ -1,21 +1,7 @@
 import { useCallback, useMemo, useState, type Dispatch, type SetStateAction } from "react";
 import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
 import type { NDJSONLine } from "./chatStreamWire.js";
-
-/** One tool call of the reply in flight, as `tool_status` lines report it. */
-export interface ActivityStep {
-  id: string;
-  tool: string;
-  status: "running" | "done" | "failed";
-}
-
-/** A multi-step plan the agent proposed, and where staff left it. */
-export interface PlanState {
-  planId: string;
-  steps: ReadonlyArray<{ id: string; label: string }>;
-  /** `proposed` waits for Proceed or Cancel; `running` follows the reply; `done` has finished. */
-  status: "proposed" | "running" | "done";
-}
+import type { ActivityStep, PlanState } from "./types.js";
 
 /** Folds one `tool_status` line into the steps so far. Returns a new list. */
 function applyToolStatus(

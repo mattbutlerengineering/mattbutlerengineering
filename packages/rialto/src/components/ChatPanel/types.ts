@@ -114,3 +114,18 @@ export interface ResourceCardData {
   title: string;
   fields: FieldDescriptor[];
 }
+
+/** One tool call of the reply in flight, as `tool_status` lines report it. */
+export interface ActivityStep {
+  id: string;
+  tool: string;
+  status: "running" | "done" | "failed";
+}
+
+/** A multi-step plan the agent proposed, and where staff left it. */
+export interface PlanState {
+  planId: string;
+  steps: ReadonlyArray<{ id: string; label: string }>;
+  /** `proposed` waits for Proceed or Cancel; `running` follows the reply; `done` has finished. */
+  status: "proposed" | "running" | "done";
+}
