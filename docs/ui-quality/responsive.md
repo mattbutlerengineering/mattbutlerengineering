@@ -20,3 +20,5 @@ the 150-row stress data, before opening the PR.
 - [ ] Run `pnpm --dir apps/hospitality responsive:check` before a UI PR. A
       count above `e2e/responsive-budget.json` fails; lower the budget when a
       fix drops a count (`node scripts/responsive-check.mjs --write`).
+
+Feedback states (loading, success, failure): [ADR-057](../adr/ADR-057-loading-success-and-failure-have-one-pattern-each.md).

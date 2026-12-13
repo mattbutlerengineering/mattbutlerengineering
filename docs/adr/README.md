@@ -62,6 +62,7 @@ This directory contains Architecture Decision Records (ADRs) documenting signifi
 | [ADR-054](ADR-054-controls-in-a-row-share-a-height-from-the-size-tokens.md)             | Controls in a Row Use One Size Token and Meet a Touch Floor                                      | active                        | 2026-12-12 |
 | [ADR-055](ADR-055-ui-polish-is-measured-at-four-widths-and-ratcheted.md)                | UI Polish Is Measured at Four Widths and Ratcheted                                               | active                        | 2026-12-12 |
 | [ADR-056](ADR-056-e2e-specs-follow-playwright-best-practices-enforced-by-lint.md)       | E2E Specs Follow Playwright Best Practices, Enforced by Lint                                     | active                        | 2026-12-13 |
+| [ADR-057](ADR-057-loading-success-and-failure-have-one-pattern-each.md)                 | Loading, Success and Failure Have One Pattern Each                                               | active                        | 2026-12-13 |
 
 ## Format
 

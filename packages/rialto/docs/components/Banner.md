@@ -34,3 +34,5 @@ Same dismiss behaviour as Alert. Variant set differs: `accent` instead of `succe
 ## Gaps
 
 - "One per page" is still guidance only. A dev-only `console.warn` fires when more than one Banner is mounted; nothing enforces it in production.
+
+Decision: [ADR-057](../../../../docs/adr/ADR-057-loading-success-and-failure-have-one-pattern-each.md) sets how loading, success and failure show.
