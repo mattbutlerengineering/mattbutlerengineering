@@ -7,6 +7,9 @@ import type { ChatStreamFn } from "@mattbutlerengineering/rialto";
 
 const MAKE_RESERVATION = "make_reservation";
 
+/** How long the demo server says a save can be undone. */
+const UNDO_WINDOW_MS = 5 * 60_000;
+
 function lastUserText(body: Record<string, unknown>): string {
   const messages = Array.isArray(body.messages) ? body.messages : [];
   for (let i = messages.length - 1; i >= 0; i -= 1) {
@@ -54,7 +57,12 @@ export const mockStream: ChatStreamFn = async function* mockStream(request) {
 
   if (body.actionConfirm) {
     yield { type: "tool_status", tool: MAKE_RESERVATION, status: "running" };
-    yield { type: "tool_status", tool: MAKE_RESERVATION, status: "complete" };
+    yield {
+      type: "tool_status",
+      tool: MAKE_RESERVATION,
+      status: "complete",
+      undoableUntil: new Date(Date.now() + UNDO_WINDOW_MS).toISOString(),
+    };
     yield { type: "text", content: "Booked. Avery Chen, party of 4, Friday at 7:00 PM." };
     yield { type: "suggestions", items: ["Email Avery the details", "Hold table 12 for them"] };
     return;
@@ -121,6 +129,17 @@ export const mockStream: ChatStreamFn = async function* mockStream(request) {
 
   if (/^(lunch|dinner)$/.test(text.trim())) {
     yield { type: "text", content: `Got it, ${text.trim()}. Ask me to book when you are ready.` };
+    return;
+  }
+
+  if (/\b(screen|this|open)\b/.test(text)) {
+    yield {
+      type: "text",
+      content:
+        typeof body.reservationId === "string"
+          ? `I can see Reservation #${body.reservationId}, Friday at 7:00 PM.`
+          : "I cannot see your screen. Tell me which reservation you mean.",
+    };
     return;
   }
 

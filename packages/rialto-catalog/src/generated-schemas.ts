@@ -88,6 +88,7 @@ export const generatedSchemas = {
     focusOnMount: z.boolean().optional(),
     open: z.boolean().optional(),
     storageKey: z.string().optional(),
+    contextLabel: z.string().optional(),
   }),
   Checkbox: z.object({
     label: z.string().max(80).optional(),

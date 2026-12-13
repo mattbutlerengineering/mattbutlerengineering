@@ -33,6 +33,22 @@ describe("mockStream", () => {
     expect(lines.some((l) => l.type === "text")).toBe(true);
   });
 
+  it("marks the save undoable for five minutes", async () => {
+    const before = Date.now();
+    const lines = await collect({ ...say("Book a table"), actionConfirm: { actionId: "demo-1" } });
+    const report = lines.find((l) => l.type === "tool_status" && l.status === "complete");
+    const until = Date.parse(String(report?.undoableUntil));
+    expect(until - before).toBeGreaterThanOrEqual(5 * 60_000 - 1000);
+    expect(until - before).toBeLessThanOrEqual(5 * 60_000 + 5000);
+  });
+
+  it("says which screen it can see, and that it cannot see one once removed", async () => {
+    const withScreen = await collect({ ...say("What is on my screen?"), reservationId: "123" });
+    expect(withScreen[0]?.content).toMatch(/reservation #123/i);
+    const without = await collect(say("What is on my screen?"));
+    expect(without[0]?.content).toMatch(/cannot see/i);
+  });
+
   it("falls back to a plain text reply that names what the agent can do", async () => {
     const lines = await collect(say("hello"));
     expect(lines).toHaveLength(1);

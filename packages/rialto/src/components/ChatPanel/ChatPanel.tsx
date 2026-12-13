@@ -6,6 +6,7 @@ import {
   useEffect,
   useRef,
   useId,
+  useMemo,
   type KeyboardEvent,
   type WheelEvent,
   type ReactNode,
@@ -15,6 +16,8 @@ import { ProposalCard } from "./ProposalCard.js";
 import { AgentActivity } from "../AgentActivity/AgentActivity.js";
 import { PlanPreview } from "../PlanPreview/PlanPreview.js";
 import { ResourceCard } from "./ResourceCard.js";
+import { UndoToast } from "../UndoToast/UndoToast.js";
+import { ContextChip } from "../ContextChip/ContextChip.js";
 import { ReplyFeedback } from "./ReplyFeedback.js";
 import { useReplyFeedback } from "./useReplyFeedback.js";
 import { Drawer } from "../Drawer/Drawer.js";
@@ -189,6 +192,24 @@ export interface ChatPanelProps {
    * carries a trace id gets a rating control. Reject to say it was not saved.
    */
   onFeedback?: (feedback: ChatFeedback) => Promise<void>;
+  /**
+   * Names the record open on the host's screen (e.g. "Reservation #123 · Fri 7pm"). Given this,
+   * the composer shows a chip with a button to stop using the screen.
+   */
+  contextLabel?: string;
+  /**
+   * What the agent is told about that screen, merged into each request body while the chip is
+   * on. Left out once staff remove the chip, so the venue in `requestContext` is still sent.
+   */
+  screenContext?: Readonly<Record<string, unknown>>;
+  /**
+   * Reverses a saved write by its action id. Rialto cannot undo anything itself: Undo shows
+   * only when this is given and the save report says the write is undoable (`undoableUntil`).
+   * Reject to say it failed.
+   */
+  onUndo?: (actionId: string) => Promise<void>;
+  /** Called when staff stop sharing the screen with the agent. */
+  onContextRemove?: () => void;
 }
 
 export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function ChatPanel(
@@ -209,11 +230,22 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
     describeTool = describeRawTool,
     storageKey,
     onFeedback,
+    contextLabel,
+    screenContext,
+    onContextRemove,
+    onUndo,
   },
   ref
 ) {
   const { messages: t, locale } = useRialtoLocale();
   const [inputValue, setInputValue] = useState("");
+  // Keyed by label: moving to another record shares that screen afresh.
+  const [removedLabel, setRemovedLabel] = useState<string | null>(null);
+  const contextOn = contextLabel !== undefined && removedLabel !== contextLabel;
+  const sentContext = useMemo(
+    () => (contextOn && screenContext ? { ...requestContext, ...screenContext } : requestContext),
+    [contextOn, screenContext, requestContext]
+  );
   // A queued message that was not sent goes back above anything typed since.
   const handleQueueReturned = useCallback((content: string) => {
     setInputValue((current) => (current.trim() ? `${content}\n${current}` : content));
@@ -244,7 +276,7 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
     stream,
     domainContext,
     getAccessToken,
-    requestContext,
+    requestContext: sentContext,
     onQueueReturned: handleQueueReturned,
     storageKey,
   });
@@ -254,6 +286,8 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
     Readonly<Record<string, Readonly<Record<string, unknown>>>>
   >({});
   const feedback = useReplyFeedback(onFeedback);
+  // A finished undo toast leaves the log; the saved card it follows stays.
+  const [dismissedUndo, setDismissedUndo] = useState<ReadonlySet<string>>(new Set());
   const messagesRef = useRef<HTMLDivElement>(null);
   const savingId = useId();
   const elsewhereId = useId();
@@ -463,7 +497,7 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
             ))}
             {saved
               .filter(({ after }) => after === i + 1)
-              .map(({ action }) => (
+              .map(({ action, undoableUntil }) => (
                 <div key={action.actionId} className={styles.card}>
                   <ResourceCard
                     headingLevel={cardHeadingLevel}
@@ -471,6 +505,16 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
                     fields={action.fields}
                     icon={resourceIcon?.(action)}
                   />
+                  {onUndo && undoableUntil && !dismissedUndo.has(action.actionId) && (
+                    <UndoToast
+                      what={describeAction(action).title}
+                      undoableUntil={undoableUntil}
+                      onUndo={() => onUndo(action.actionId)}
+                      onDismiss={() =>
+                        setDismissedUndo((current) => new Set(current).add(action.actionId))
+                      }
+                    />
+                  )}
                 </div>
               ))}
             {/* The reply still being written is not rated yet. */}
@@ -673,6 +717,18 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
       {isConfirmingElsewhere && (
         <div id={elsewhereId} className={styles.composerNote}>
           {t.chatSavingElsewhere}
+        </div>
+      )}
+      {contextLabel !== undefined && (
+        <div className={styles.contextRow}>
+          <ContextChip
+            label={contextLabel}
+            active={contextOn}
+            onActiveChange={(active) => {
+              setRemovedLabel(active ? null : contextLabel);
+              if (!active) onContextRemove?.();
+            }}
+          />
         </div>
       )}
       <div className={styles.inputBar}>

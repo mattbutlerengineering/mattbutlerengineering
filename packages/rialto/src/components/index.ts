@@ -93,6 +93,9 @@ export * from "./FollowUpChips";
 export * from "./ChoiceCard";
 export * from "./AgentActivity";
 export * from "./PlanPreview";
+export * from "./AgentLabel";
+export * from "./ContextChip";
+export * from "./UndoToast";
 
 // ── Media ──────────────────────────────────────
 export * from "./FileUpload";

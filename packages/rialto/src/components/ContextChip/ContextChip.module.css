@@ -1,0 +1,81 @@
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--rialto-space-xs);
+  max-inline-size: 100%;
+  padding-block: 2px;
+  padding-inline: var(--rialto-space-sm) var(--rialto-space-2xs);
+  border-radius: var(--rialto-radius-round);
+  border: 1px solid color-mix(in srgb, var(--rialto-accent) 30%, var(--rialto-surface-elevated));
+  background: var(--rialto-accent-muted);
+  color: var(--rialto-text-primary);
+  font-family: var(--rialto-font-sans);
+  font-size: var(--rialto-text-xs);
+  line-height: var(--rialto-leading-tight);
+}
+
+.off {
+  background: var(--rialto-surface-recessed);
+  border-color: var(--rialto-border);
+  color: var(--rialto-text-secondary);
+}
+
+.label {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.off .label {
+  text-decoration: line-through;
+}
+
+.note {
+  white-space: nowrap;
+}
+
+.toggle {
+  composes: focusRing from "../../styles/surfaces.module.css";
+
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  min-inline-size: 20px;
+  min-block-size: 20px;
+  padding: 0 var(--rialto-space-2xs);
+  border: none;
+  border-radius: var(--rialto-radius-round);
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: var(--rialto-weight-medium);
+  cursor: pointer;
+  transition: background var(--rialto-duration-fast) var(--rialto-ease-precision);
+}
+
+.toggle:hover {
+  background: var(--rialto-surface-recessed);
+}
+
+.resume {
+  color: var(--rialto-text-primary);
+  text-decoration: underline;
+}
+
+/* The chip stays small; the hit area reaches the 44px touch floor. */
+.toggle::after {
+  content: "";
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 50%;
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  transform: translate(-50%, -50%);
+}
+
+[dir="rtl"] .toggle::after {
+  transform: translate(50%, -50%);
+}

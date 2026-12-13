@@ -115,6 +115,47 @@
       "slots": []
     },
     {
+      "name": "AgentLabel",
+      "description": "A small \"AI\" badge for a record or card the agent wrote. With something to\nexplain it is a button that opens a popover: what the agent did, which data it\nused and a reminder to verify. With nothing to explain it is plain text, never\na button that opens an empty panel.\n\nNot for: a status that changes (use Badge), or a hint with no detail (use Tooltip).",
+      "importPath": "@mattbutlerengineering/rialto",
+      "props": [
+        {
+          "name": "did",
+          "type": "ReactNode",
+          "required": false,
+          "description": "What the agent did, in a sentence."
+        },
+        {
+          "name": "dataUsed",
+          "type": "readonly string[] | undefined",
+          "required": false,
+          "description": "The data the agent used, one entry each (e.g. \"Tonight's covers\")."
+        },
+        {
+          "name": "label",
+          "type": "string | undefined",
+          "required": false,
+          "description": "Badge text. Defaults to the locale's \"AI\"."
+        },
+        {
+          "name": "className",
+          "type": "string | undefined",
+          "required": false
+        }
+      ],
+      "slots": [],
+      "keyboard": [
+        {
+          "press": "Enter / Space",
+          "action": "Opens or closes the explanation"
+        },
+        {
+          "press": "Escape",
+          "action": "Closes it and returns focus to the badge"
+        }
+      ]
+    },
+    {
       "name": "Alert",
       "description": "Props for the Alert component, an inline feedback message used to communicate\ncontextual information, success confirmations, warnings, or errors within a page flow.\n\nDismissible alerts animate out and call `onDismiss` after the exit transition completes.\n\nNot for: a page-wide notice (use Banner) or a passing confirmation (use ToastProvider).",
       "importPath": "@mattbutlerengineering/rialto",
@@ -1198,6 +1239,30 @@
           "type": "((feedback: ChatFeedback) => Promise<void>) | undefined",
           "required": false,
           "description": "Saves a thumbs up or down on a reply. Given this, each settled reply that\ncarries a trace id gets a rating control. Reject to say it was not saved."
+        },
+        {
+          "name": "contextLabel",
+          "type": "string | undefined",
+          "required": false,
+          "description": "Names the record open on the host's screen (e.g. \"Reservation #123 · Fri 7pm\"). Given this,\nthe composer shows a chip with a button to stop using the screen."
+        },
+        {
+          "name": "screenContext",
+          "type": "Readonly<Record<string, unknown>> | undefined",
+          "required": false,
+          "description": "What the agent is told about that screen, merged into each request body while the chip is\non. Left out once staff remove the chip, so the venue in `requestContext` is still sent."
+        },
+        {
+          "name": "onUndo",
+          "type": "((actionId: string) => Promise<void>) | undefined",
+          "required": false,
+          "description": "Reverses a saved write by its action id. Rialto cannot undo anything itself: Undo shows\nonly when this is given and the save report says the write is undoable (`undoableUntil`).\nReject to say it failed."
+        },
+        {
+          "name": "onContextRemove",
+          "type": "(() => void) | undefined",
+          "required": false,
+          "description": "Called when staff stop sharing the screen with the agent."
         }
       ],
       "slots": [],
@@ -1854,6 +1919,43 @@
         }
       ],
       "slots": []
+    },
+    {
+      "name": "ContextChip",
+      "description": "A chip that names the screen the agent can see (e.g. \"Reservation #123 · Fri 7pm\")\nwith a button to stop sharing it. Controlled: the parent owns `active` and must\nomit the screen from the next request when it is off. Rialto sends nothing itself.\n\nNot for: a removable filter or tag (use Tag).",
+      "importPath": "@mattbutlerengineering/rialto",
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "required": true,
+          "description": "The open record, as staff would name it."
+        },
+        {
+          "name": "active",
+          "type": "boolean",
+          "required": true,
+          "description": "Whether the agent can see this screen."
+        },
+        {
+          "name": "onActiveChange",
+          "type": "(active: boolean) => void",
+          "required": true,
+          "description": "Called with the requested next state."
+        },
+        {
+          "name": "className",
+          "type": "string | undefined",
+          "required": false
+        }
+      ],
+      "slots": [],
+      "keyboard": [
+        {
+          "press": "Enter / Space",
+          "action": "Stops or resumes sharing the screen"
+        }
+      ]
     },
     {
       "name": "ContextMenu",
@@ -8221,6 +8323,57 @@
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
       "slots": []
+    },
+    {
+      "name": "UndoToast",
+      "description": "\"Agent saved X\" with an Undo button and a stated window (\"Undo until 3:42 PM\").\nRialto cannot undo anything: Undo shows only when the host gives `onUndo` and a\n`undoableUntil` still in the future. Without both it is a plain notice with no\nbutton and no promise of one.\n\nHosts place it inside a live region (ChatPanel's log) so its text is announced once;\nit adds none of its own and shows the window as a clock time, which never ticks.\nThe window itself follows the clock and does not pause; only dismissal pauses, on\nhover and while focus is inside.\n\nNot for: a notice the host raises from anywhere (use ToastProvider); that Toast has\nno Undo window and cannot hold itself open while it is focused.",
+      "importPath": "@mattbutlerengineering/rialto",
+      "props": [
+        {
+          "name": "what",
+          "type": "string",
+          "required": true,
+          "description": "What was saved, in staff words (\"Table 4\"); shown as \"Agent saved Table 4\"."
+        },
+        {
+          "name": "undoableUntil",
+          "type": "string | undefined",
+          "required": false,
+          "description": "ISO time after which Undo no longer works. Read once, when the toast mounts."
+        },
+        {
+          "name": "onUndo",
+          "type": "(() => Promise<void>) | undefined",
+          "required": false,
+          "description": "Reverses the save. Reject to say it failed; Undo then stays on offer inside the window."
+        },
+        {
+          "name": "onDismiss",
+          "type": "(() => void) | undefined",
+          "required": false,
+          "description": "Called once the toast has done its job and nobody is hovering or focused on it."
+        },
+        {
+          "name": "duration",
+          "type": "number | undefined",
+          "required": false,
+          "description": "Milliseconds a finished toast stays before `onDismiss`. Default 6000.",
+          "default": "DEFAULT_LINGER_MS"
+        },
+        {
+          "name": "className",
+          "type": "string | undefined",
+          "required": false
+        }
+      ],
+      "slots": [],
+      "keyboard": [
+        {
+          "press": "Enter / Space",
+          "action": "Undoes the save"
+        }
+      ],
+      "focus": "While focus is inside, the toast is never dismissed"
     },
     {
       "name": "UseChatStreamReturn",

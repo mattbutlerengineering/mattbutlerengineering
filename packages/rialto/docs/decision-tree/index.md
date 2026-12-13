@@ -268,25 +268,28 @@ flowchart TD
   B -- screen reader only text --> L[VisuallyHidden]
 ```
 
-| I need to...                                       | Use              | Not this, because...                                   |
-| -------------------------------------------------- | ---------------- | ------------------------------------------------------ |
-| Space children in a row or column                  | `Stack`          | Margins on each child.                                 |
-| A heading with the right level                     | `Heading`        | A hand-rolled h1 to h6.                                |
-| Body, caption or label text                        | `Text`           | A bare span.                                           |
-| Separate two regions                               | `Divider`        | A border on one child.                                 |
-| Keep media at a ratio                              | `AspectRatio`    | Fixed heights.                                         |
-| A landing or marketing hero                        | `Hero`           | A staff screen: staff screens start with the task.     |
-| A row of related actions                           | `Toolbar`        | Loose buttons.                                         |
-| A text action                                      | `Button`         | A link styled as a button when it navigates.           |
-| An icon-only action                                | `IconButton`     | Button: IconButton requires an accessible name.        |
-| Text for assistive tech only                       | `VisuallyHidden` | display: none, which hides it from them too.           |
-| Switch theme                                       | `ThemeToggle`    | A custom toggle.                                       |
-| A chat surface                                     | `ChatPanel`      | A custom message list.                                 |
-| Starter cards on an empty chat                     | `PromptStarters` | A fixed list of prompts that ignores the venue's data. |
-| One to three next steps after a reply              | `FollowUpChips`  | A row of generic questions.                            |
-| A clarifying question with listed answers          | `ChoiceCard`     | Free text the agent has to parse.                      |
-| Show what an agent is doing, step by step          | `AgentActivity`  | A single spinner line, which hides what is happening.  |
-| Show an agent's steps for approval before they run | `PlanPreview`    | AgentActivity: it reports work already under way.      |
+| I need to...                                                           | Use              | Not this, because...                                                     |
+| ---------------------------------------------------------------------- | ---------------- | ------------------------------------------------------------------------ |
+| Space children in a row or column                                      | `Stack`          | Margins on each child.                                                   |
+| A heading with the right level                                         | `Heading`        | A hand-rolled h1 to h6.                                                  |
+| Body, caption or label text                                            | `Text`           | A bare span.                                                             |
+| Separate two regions                                                   | `Divider`        | A border on one child.                                                   |
+| Keep media at a ratio                                                  | `AspectRatio`    | Fixed heights.                                                           |
+| A landing or marketing hero                                            | `Hero`           | A staff screen: staff screens start with the task.                       |
+| A row of related actions                                               | `Toolbar`        | Loose buttons.                                                           |
+| A text action                                                          | `Button`         | A link styled as a button when it navigates.                             |
+| An icon-only action                                                    | `IconButton`     | Button: IconButton requires an accessible name.                          |
+| Text for assistive tech only                                           | `VisuallyHidden` | display: none, which hides it from them too.                             |
+| Switch theme                                                           | `ThemeToggle`    | A custom toggle.                                                         |
+| A chat surface                                                         | `ChatPanel`      | A custom message list.                                                   |
+| Starter cards on an empty chat                                         | `PromptStarters` | A fixed list of prompts that ignores the venue's data.                   |
+| One to three next steps after a reply                                  | `FollowUpChips`  | A row of generic questions.                                              |
+| A clarifying question with listed answers                              | `ChoiceCard`     | Free text the agent has to parse.                                        |
+| Show what an agent is doing, step by step                              | `AgentActivity`  | A single spinner line, which hides what is happening.                    |
+| Show an agent's steps for approval before they run                     | `PlanPreview`    | AgentActivity: it reports work already under way.                        |
+| Mark a record or card the agent wrote and explain what it did          | `AgentLabel`     | Badge: it cannot say what the agent did or which data it used.           |
+| Show which screen the agent can see, with a way to stop sharing it     | `ContextChip`    | Tag: it removes a value, not what the agent is allowed to read.          |
+| Tell staff the agent saved something, with an Undo and a stated window | `UndoToast`      | ToastProvider: its toast has no Undo window and dismisses while focused. |
 
 ## Decoration and ambient effects
 

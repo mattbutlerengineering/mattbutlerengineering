@@ -42,6 +42,10 @@
       "types": "./dist/lib/components/AgentActivity/index.d.ts",
       "import": "./dist/lib/components/AgentActivity/index.js"
     },
+    "./AgentLabel": {
+      "types": "./dist/lib/components/AgentLabel/index.d.ts",
+      "import": "./dist/lib/components/AgentLabel/index.js"
+    },
     "./Alert": {
       "types": "./dist/lib/components/Alert/index.d.ts",
       "import": "./dist/lib/components/Alert/index.js"
@@ -129,6 +133,10 @@
     "./Constellation": {
       "types": "./dist/lib/components/Constellation/index.d.ts",
       "import": "./dist/lib/components/Constellation/index.js"
+    },
+    "./ContextChip": {
+      "types": "./dist/lib/components/ContextChip/index.d.ts",
+      "import": "./dist/lib/components/ContextChip/index.js"
     },
     "./ContextMenu": {
       "types": "./dist/lib/components/ContextMenu/index.d.ts",
@@ -498,6 +506,10 @@
       "types": "./dist/lib/components/Tree/index.d.ts",
       "import": "./dist/lib/components/Tree/index.js"
     },
+    "./UndoToast": {
+      "types": "./dist/lib/components/UndoToast/index.d.ts",
+      "import": "./dist/lib/components/UndoToast/index.js"
+    },
     "./VisuallyHidden": {
       "types": "./dist/lib/components/VisuallyHidden/index.d.ts",
       "import": "./dist/lib/components/VisuallyHidden/index.js"
@@ -611,12 +623,12 @@
     {
       "name": "Locale es-MX (subpath)",
       "path": "dist/lib/i18n/locales/es-MX.js",
-      "limit": "2.85 kB"
+      "limit": "2.95 kB"
     },
     {
       "name": "Locale fr-CA (subpath)",
       "path": "dist/lib/i18n/locales/fr-CA.js",
-      "limit": "3.03 kB"
+      "limit": "3.1 kB"
     },
     {
       "name": "Button (subpath)",

@@ -36,6 +36,9 @@ import {
 import { ChatPanel } from "../../components/ChatPanel/ChatPanel";
 import { AgentActivity } from "../../components/AgentActivity/AgentActivity";
 import { PlanPreview } from "../../components/PlanPreview/PlanPreview";
+import { ContextChip } from "../../components/ContextChip/ContextChip";
+import { UndoToast } from "../../components/UndoToast/UndoToast";
+import { AgentLabel } from "../../components/AgentLabel/AgentLabel";
 import { Checkbox } from "../../components/Checkbox/Checkbox";
 import { Collapsible } from "../../components/Collapsible/Collapsible";
 import { Combobox } from "../../components/Combobox/Combobox";
@@ -167,6 +170,9 @@ export type BarrelExportName =
   | "Card"
   | "Chalkboard"
   | "ChatPanel"
+  | "AgentLabel"
+  | "ContextChip"
+  | "UndoToast"
   | "Checkbox"
   | "Collapsible"
   | "Combobox"
@@ -419,6 +425,24 @@ export const COMPONENT_FIXTURES: Record<string, ComponentFixture> = {
         domainContext={{ schemas: [] }}
       />
     ),
+  },
+
+  UndoToast: {
+    element: (
+      <UndoToast
+        what="Table 4"
+        undoableUntil={new Date(Date.now() + 3_600_000).toISOString()}
+        onUndo={async () => {}}
+      />
+    ),
+  },
+
+  ContextChip: {
+    element: <ContextChip label="Reservation #123 · Fri 7pm" active onActiveChange={() => {}} />,
+  },
+
+  AgentLabel: {
+    element: <AgentLabel did="Moved the party to table 4" dataUsed={["Floor plan"]} />,
   },
 
   Chalkboard: {
