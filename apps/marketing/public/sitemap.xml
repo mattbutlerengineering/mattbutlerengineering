@@ -37,6 +37,10 @@
     <priority>0.6</priority>
   </url>
   <url>
+    <loc>https://mattbutlerengineering.com/rialto/components/agent-design-guide</loc>
+    <priority>0.6</priority>
+  </url>
+  <url>
     <loc>https://mattbutlerengineering.com/rialto/components/alert</loc>
     <priority>0.6</priority>
   </url>
@@ -78,6 +82,10 @@
   </url>
   <url>
     <loc>https://mattbutlerengineering.com/rialto/components/champagne</loc>
+    <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://mattbutlerengineering.com/rialto/components/chat-panel</loc>
     <priority>0.6</priority>
   </url>
   <url>
@@ -186,6 +194,10 @@
   </url>
   <url>
     <loc>https://mattbutlerengineering.com/rialto/components/form</loc>
+    <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://mattbutlerengineering.com/rialto/components/generative-ui</loc>
     <priority>0.6</priority>
   </url>
   <url>
@@ -309,7 +321,15 @@
     <priority>0.6</priority>
   </url>
   <url>
+    <loc>https://mattbutlerengineering.com/rialto/components/proposal-card</loc>
+    <priority>0.6</priority>
+  </url>
+  <url>
     <loc>https://mattbutlerengineering.com/rialto/components/radius</loc>
+    <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://mattbutlerengineering.com/rialto/components/resource-card</loc>
     <priority>0.6</priority>
   </url>
   <url>
