@@ -109,7 +109,9 @@ export function GuestCard({ guestId, onEditProfile }: GuestCardProps) {
     return (
       <Card data-testid="guest-card-error">
         <Stack gap="md">
-          <Alert variant="error">{t("crm.card.loadFailed")}</Alert>
+          <Alert variant="error" title={t("crm.card.loadFailedTitle")}>
+            {t("crm.card.loadFailed")}
+          </Alert>
           <Button variant="secondary" onClick={() => refetch()}>
             {t("crm.card.retry")}
           </Button>
