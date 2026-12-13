@@ -313,6 +313,67 @@ describe("AdminPage", () => {
     });
   });
 
+  describe("pagination while filtering", () => {
+    const pageOneUsers = Array.from({ length: 10 }, (_, i) => ({
+      id: `page1-${i}`,
+      name: `Page One User ${i}`,
+      email: `page1-${i}@example.com`,
+      emailVerified: true,
+      createdAt: "2026-01-01T00:00:00Z",
+      updatedAt: "2026-01-01T00:00:00Z",
+      preferences: {},
+    }));
+
+    const allUsers = [
+      ...pageOneUsers,
+      {
+        id: "hidden",
+        name: "Hidden User",
+        email: "hidden@example.com",
+        emailVerified: true,
+        createdAt: "2026-01-01T00:00:00Z",
+        updatedAt: "2026-01-01T00:00:00Z",
+        preferences: {},
+      },
+    ];
+
+    beforeEach(() => {
+      mockApiClient.users.list.mockImplementation((page: number, limit: number) => {
+        if (limit === 10) {
+          return Promise.resolve({
+            data: pageOneUsers,
+            pagination: { total: 150, totalPages: 15, page, limit, hasNext: true },
+          });
+        }
+        // The widened fetch used while filtering (limit 100) still reports
+        // more pages than it fetched when the venue has over 100 users —
+        // paging through filtered results isn't supported at all.
+        return Promise.resolve({
+          data: allUsers,
+          pagination: { total: 150, totalPages: 2, page: 1, limit, hasNext: true },
+        });
+      });
+    });
+
+    it("hides the pagination control once a filter widens the fetch", async () => {
+      renderPage();
+      await waitFor(() => {
+        expect(screen.getByTestId("pagination")).toBeDefined();
+      });
+
+      fireEvent.change(await screen.findByTestId("search-input"), {
+        target: { value: "Hidden" },
+      });
+
+      // Confirms the widened, filtered data has actually rendered before
+      // checking for the control — not just that the fetch was called.
+      await waitFor(() => {
+        expect(screen.getAllByText("Hidden User").length).toBeGreaterThan(0);
+      });
+      expect(screen.queryByTestId("pagination")).toBeNull();
+    });
+  });
+
   describe("row semantics and expand/collapse", () => {
     it("preserves native row role on table rows (header + one per user)", async () => {
       renderPage();

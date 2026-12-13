@@ -364,7 +364,10 @@ export function AdminPage() {
           </div>
         )}
 
-        {pagination && pagination.totalPages > 1 && (
+        {/* Paging through filtered results isn't supported — searching only
+            widens the fetch to the first 100 rows, so the control has
+            nothing to page through while a filter is active. */}
+        {!isFiltering && pagination && pagination.totalPages > 1 && (
           <div className={styles.paginationRow}>
             <Pagination
               page={currentPage}
