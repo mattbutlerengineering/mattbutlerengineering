@@ -1,32 +1,546 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
 exports[`MCP tool conformance (ADR-052) > read-only token > the tool definitions match the reviewed snapshot (rug-pull guard) 1`] = `
-{
-  "sha256": "f2bb951f2e5f87f86ae7ad8ff1329e41255e91f0d7838482c41ded750da32372",
-  "tools": [
-    "list_venues",
-    "check_availability",
-    "explain_availability",
-    "lookup_reservation",
-    "search_guests",
-    "list_today_reservations",
-  ],
-}
+[
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true,
+    },
+    "description": "List the venues you belong to. Use a venue's id as venueId in the other tools.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {},
+      "type": "object",
+    },
+    "name": "list_venues",
+    "title": "List venues",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true,
+    },
+    "description": "List the time slots open to ONLINE guests on a date. This is the online booking widget's view only: a service that takes phone bookings only shows no slots here. Before telling staff a time can or cannot be booked, confirm it with check_booking_time, the same check create_reservation is judged by. To say why the list is short or empty, call explain_availability. check_booking_time is not available over MCP: say a specific time can't be confirmed here, and that staff can check it in the dashboard. Takes the venueId from list_venues.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {
+        "date": {
+          "description": "Date in YYYY-MM-DD format",
+          "type": "string",
+        },
+        "partySize": {
+          "description": "Number of guests",
+          "type": "number",
+        },
+        "venueId": {
+          "maxLength": 64,
+          "minLength": 1,
+          "type": "string",
+        },
+      },
+      "required": [
+        "venueId",
+        "date",
+        "partySize",
+      ],
+      "type": "object",
+    },
+    "name": "check_availability",
+    "title": "Check availability",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true,
+    },
+    "description": "Explain a date's online booking times for a party: every candidate time, whether it is open, and for each closed one the first rule that removed it (closure, paused booking, too soon or too far ahead, no table that seats the party, tables taken, or pacing), plus the day's schedule, closure and Tonight layers. Use it to say WHY check_availability shows few or no slots. How times are decided: a booking holds its table for the venue's stay length, longer for bigger parties; one table must seat the whole party and tables are never combined; pacing caps how many covers may start in a time window; online guests also face the booking window (how soon and how far ahead) and a party-size limit, and staff phone bookings do not. Read-only, and the online view only: confirm a specific time for staff with check_booking_time. check_booking_time is not available over MCP: say a specific time can't be confirmed here, and that staff can check it in the dashboard. Takes the venueId from list_venues.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {
+        "date": {
+          "description": "Date in YYYY-MM-DD format",
+          "type": "string",
+        },
+        "partySize": {
+          "description": "Number of guests, 1 to 20",
+          "type": "number",
+        },
+        "venueId": {
+          "maxLength": 64,
+          "minLength": 1,
+          "type": "string",
+        },
+      },
+      "required": [
+        "venueId",
+        "date",
+        "partySize",
+      ],
+      "type": "object",
+    },
+    "name": "explain_availability",
+    "title": "Explain availability",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true,
+    },
+    "description": "Find reservations by guest name and/or date Takes the venueId from list_venues.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {
+        "date": {
+          "description": "Date in YYYY-MM-DD format",
+          "type": "string",
+        },
+        "guestName": {
+          "description": "Guest name (or part of it) to search",
+          "type": "string",
+        },
+        "venueId": {
+          "maxLength": 64,
+          "minLength": 1,
+          "type": "string",
+        },
+      },
+      "required": [
+        "venueId",
+      ],
+      "type": "object",
+    },
+    "name": "lookup_reservation",
+    "title": "Lookup reservation",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true,
+    },
+    "description": "Search guest directory by name, email, or phone Takes the venueId from list_venues.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {
+        "query": {
+          "description": "Search term (name, email, or phone)",
+          "type": "string",
+        },
+        "venueId": {
+          "maxLength": 64,
+          "minLength": 1,
+          "type": "string",
+        },
+      },
+      "required": [
+        "venueId",
+        "query",
+      ],
+      "type": "object",
+    },
+    "name": "search_guests",
+    "title": "Search guests",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true,
+    },
+    "description": "List all reservations for today or a specified date Takes the venueId from list_venues.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {
+        "date": {
+          "description": "Date in YYYY-MM-DD format, defaults to today",
+          "type": "string",
+        },
+        "status": {
+          "description": "Filter by reservation status",
+          "enum": [
+            "PENDING",
+            "CONFIRMED",
+            "CANCELLED",
+            "COMPLETED",
+            "NO_SHOW",
+          ],
+          "type": "string",
+        },
+        "venueId": {
+          "maxLength": 64,
+          "minLength": 1,
+          "type": "string",
+        },
+      },
+      "required": [
+        "venueId",
+      ],
+      "type": "object",
+    },
+    "name": "list_today_reservations",
+    "title": "List today reservations",
+  },
+]
 `;
 
 exports[`MCP tool conformance (ADR-052) > write-scoped token > the tool definitions match the reviewed snapshot (rug-pull guard) 1`] = `
-{
-  "sha256": "14d566b028faa429960f6da809e60e4ad1deb4750d8d959912eabe9d1e4eeb26",
-  "tools": [
-    "list_venues",
-    "check_availability",
-    "explain_availability",
-    "lookup_reservation",
-    "search_guests",
-    "list_today_reservations",
-    "modify_reservation",
-    "pause_tables",
-    "resume_tables",
-  ],
-}
+[
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true,
+    },
+    "description": "List the venues you belong to. Use a venue's id as venueId in the other tools.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {},
+      "type": "object",
+    },
+    "name": "list_venues",
+    "title": "List venues",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true,
+    },
+    "description": "List the time slots open to ONLINE guests on a date. This is the online booking widget's view only: a service that takes phone bookings only shows no slots here. Before telling staff a time can or cannot be booked, confirm it with check_booking_time, the same check create_reservation is judged by. To say why the list is short or empty, call explain_availability. check_booking_time is not available over MCP: say a specific time can't be confirmed here, and that staff can check it in the dashboard. Takes the venueId from list_venues.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {
+        "date": {
+          "description": "Date in YYYY-MM-DD format",
+          "type": "string",
+        },
+        "partySize": {
+          "description": "Number of guests",
+          "type": "number",
+        },
+        "venueId": {
+          "maxLength": 64,
+          "minLength": 1,
+          "type": "string",
+        },
+      },
+      "required": [
+        "venueId",
+        "date",
+        "partySize",
+      ],
+      "type": "object",
+    },
+    "name": "check_availability",
+    "title": "Check availability",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true,
+    },
+    "description": "Explain a date's online booking times for a party: every candidate time, whether it is open, and for each closed one the first rule that removed it (closure, paused booking, too soon or too far ahead, no table that seats the party, tables taken, or pacing), plus the day's schedule, closure and Tonight layers. Use it to say WHY check_availability shows few or no slots. How times are decided: a booking holds its table for the venue's stay length, longer for bigger parties; one table must seat the whole party and tables are never combined; pacing caps how many covers may start in a time window; online guests also face the booking window (how soon and how far ahead) and a party-size limit, and staff phone bookings do not. Read-only, and the online view only: confirm a specific time for staff with check_booking_time. check_booking_time is not available over MCP: say a specific time can't be confirmed here, and that staff can check it in the dashboard. Takes the venueId from list_venues.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {
+        "date": {
+          "description": "Date in YYYY-MM-DD format",
+          "type": "string",
+        },
+        "partySize": {
+          "description": "Number of guests, 1 to 20",
+          "type": "number",
+        },
+        "venueId": {
+          "maxLength": 64,
+          "minLength": 1,
+          "type": "string",
+        },
+      },
+      "required": [
+        "venueId",
+        "date",
+        "partySize",
+      ],
+      "type": "object",
+    },
+    "name": "explain_availability",
+    "title": "Explain availability",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true,
+    },
+    "description": "Find reservations by guest name and/or date Takes the venueId from list_venues.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {
+        "date": {
+          "description": "Date in YYYY-MM-DD format",
+          "type": "string",
+        },
+        "guestName": {
+          "description": "Guest name (or part of it) to search",
+          "type": "string",
+        },
+        "venueId": {
+          "maxLength": 64,
+          "minLength": 1,
+          "type": "string",
+        },
+      },
+      "required": [
+        "venueId",
+      ],
+      "type": "object",
+    },
+    "name": "lookup_reservation",
+    "title": "Lookup reservation",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true,
+    },
+    "description": "Search guest directory by name, email, or phone Takes the venueId from list_venues.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {
+        "query": {
+          "description": "Search term (name, email, or phone)",
+          "type": "string",
+        },
+        "venueId": {
+          "maxLength": 64,
+          "minLength": 1,
+          "type": "string",
+        },
+      },
+      "required": [
+        "venueId",
+        "query",
+      ],
+      "type": "object",
+    },
+    "name": "search_guests",
+    "title": "Search guests",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true,
+    },
+    "description": "List all reservations for today or a specified date Takes the venueId from list_venues.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {
+        "date": {
+          "description": "Date in YYYY-MM-DD format, defaults to today",
+          "type": "string",
+        },
+        "status": {
+          "description": "Filter by reservation status",
+          "enum": [
+            "PENDING",
+            "CONFIRMED",
+            "CANCELLED",
+            "COMPLETED",
+            "NO_SHOW",
+          ],
+          "type": "string",
+        },
+        "venueId": {
+          "maxLength": 64,
+          "minLength": 1,
+          "type": "string",
+        },
+      },
+      "required": [
+        "venueId",
+      ],
+      "type": "object",
+    },
+    "name": "list_today_reservations",
+    "title": "List today reservations",
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+    },
+    "description": "Move an existing booking: its date, start or end time, table or party size (nothing else can be changed). Two steps: the first call changes nothing and returns a preview and a confirmToken. Show the user the preview and ask whether to go ahead. Only after they say yes, call this tool again with the same arguments plus the confirmToken. Never confirm on your own. Takes the venueId from list_venues.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {
+        "confirmToken": {
+          "maxLength": 4096,
+          "type": "string",
+        },
+        "date": {
+          "description": "New date in YYYY-MM-DD format",
+          "type": "string",
+        },
+        "endTime": {
+          "description": "New end time in HH:MM format",
+          "type": "string",
+        },
+        "partySize": {
+          "description": "New party size",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
+          "type": "integer",
+        },
+        "reservationId": {
+          "description": "The reservation to move",
+          "maxLength": 64,
+          "minLength": 1,
+          "type": "string",
+        },
+        "startTime": {
+          "description": "New start time in HH:MM format",
+          "type": "string",
+        },
+        "tableId": {
+          "description": "New table ID",
+          "type": "string",
+        },
+        "venueId": {
+          "maxLength": 64,
+          "minLength": 1,
+          "type": "string",
+        },
+      },
+      "required": [
+        "venueId",
+        "reservationId",
+      ],
+      "type": "object",
+    },
+    "name": "modify_reservation",
+    "title": "Modify reservation",
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+    },
+    "description": "Take tables out of booking from today until a date or until resumed (a table pause). It refuses when a booking sits on those tables. Two steps: the first call changes nothing and returns a preview with the bookings affected and a confirmToken. Show the user the preview and ask whether to go ahead. Only after they say yes, call this tool again with the same arguments plus the confirmToken. Never confirm on your own. Takes the venueId from list_venues.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {
+        "confirmToken": {
+          "maxLength": 4096,
+          "type": "string",
+        },
+        "tables": {
+          "description": "The tables' names or numbers, as staff call them",
+          "items": {
+            "minLength": 1,
+            "type": "string",
+          },
+          "minItems": 1,
+          "type": "array",
+        },
+        "until": {
+          "description": "The last date paused as YYYY-MM-DD (today or later), or "until reopened" for no end",
+          "minLength": 1,
+          "type": "string",
+        },
+        "venueId": {
+          "maxLength": 64,
+          "minLength": 1,
+          "type": "string",
+        },
+      },
+      "required": [
+        "venueId",
+        "tables",
+        "until",
+      ],
+      "type": "object",
+    },
+    "name": "pause_tables",
+    "title": "Pause tables",
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+    },
+    "description": "Put paused tables back into booking: ends the table pause that holds exactly these tables, telling no guest. This undoes pause_tables. Two steps: the first call changes nothing and returns a preview and a confirmToken. Show the user the preview and ask whether to go ahead. Only after they say yes, call this tool again with the same arguments plus the confirmToken. Never confirm on your own. Takes the venueId from list_venues.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {
+        "confirmToken": {
+          "maxLength": 4096,
+          "type": "string",
+        },
+        "tables": {
+          "description": "The tables' names or numbers, as staff call them",
+          "items": {
+            "minLength": 1,
+            "type": "string",
+          },
+          "minItems": 1,
+          "type": "array",
+        },
+        "venueId": {
+          "maxLength": 64,
+          "minLength": 1,
+          "type": "string",
+        },
+      },
+      "required": [
+        "venueId",
+        "tables",
+      ],
+      "type": "object",
+    },
+    "name": "resume_tables",
+    "title": "Resume tables",
+  },
+]
 `;

@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { describe, it, expect, vi, beforeAll, afterAll } from "vitest";
 import Fastify, { type FastifyInstance } from "fastify";
 import rateLimit from "@fastify/rate-limit";
@@ -146,16 +145,25 @@ describe("MCP tool conformance (ADR-052)", () => {
       expect(hasWrite).toBe(writes);
     });
 
-    it("every tool declares all four hints, because the defaults assume a destructive open-world write", async () => {
+    it("every tool declares all four hints with the values ADR-052 gives its kind", async () => {
       for (const tool of await listTools(token)) {
         const a = tool.annotations;
-        for (const hint of [
-          "readOnlyHint",
-          "destructiveHint",
-          "idempotentHint",
-          "openWorldHint",
-        ] as const) {
-          expect(typeof a?.[hint], `${tool.name} ${hint}`).toBe("boolean");
+        const expected =
+          a?.readOnlyHint === false
+            ? {
+                readOnlyHint: false,
+                destructiveHint: true,
+                idempotentHint: false,
+                openWorldHint: false,
+              }
+            : {
+                readOnlyHint: true,
+                destructiveHint: false,
+                idempotentHint: true,
+                openWorldHint: false,
+              };
+        for (const [hint, value] of Object.entries(expected)) {
+          expect(a?.[hint as keyof typeof expected], `${tool.name} ${hint}`).toBe(value);
         }
       }
     });
@@ -169,10 +177,8 @@ describe("MCP tool conformance (ADR-052)", () => {
         inputSchema,
         annotations,
       }));
-      expect({
-        sha256: createHash("sha256").update(JSON.stringify(pinned)).digest("hex"),
-        tools: pinned.map((t) => t.name),
-      }).toMatchSnapshot();
+      // The whole definition, not a hash, so a reviewer sees what changed in the .snap diff.
+      expect(pinned).toMatchSnapshot();
     });
   });
 
@@ -218,6 +224,50 @@ describe("MCP tool conformance (ADR-052)", () => {
     const res = await fetch(url, { method, headers: { authorization: `Bearer ${pat("reader")}` } });
     expect(res.status).toBe(405);
     expect(res.headers.get("allow")).toBe("POST");
+  });
+
+  it("refuses a disallowed Origin before looking at the token", async () => {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        accept: "application/json, text/event-stream",
+        origin: "https://evil.example",
+      },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
+    });
+    expect(res.status).toBe(403);
+  });
+
+  it("lets an Origin through only when it is listed exactly", async () => {
+    const listed = Fastify({ logger: false });
+    await listed.register(rateLimit, { global: false });
+    await listed.register(mcpRoutes, {
+      createApi: (() => mockApi(false)) as unknown as McpApiFactory,
+      rateLimit: { max: 1000, timeWindow: "1 minute" },
+      allowedOrigins: ["https://ok.example"],
+    });
+    await listed.listen({ port: 0, host: "127.0.0.1" });
+    const address = listed.server.address();
+    const listedUrl = `http://127.0.0.1:${typeof address === "object" && address ? address.port : 0}/api/gen/mcp`;
+    const call = (origin: string) =>
+      fetch(listedUrl, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          accept: "application/json, text/event-stream",
+          authorization: `Bearer ${pat("reader")}`,
+          origin,
+        },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
+      });
+    try {
+      expect((await call("https://ok.example")).status).toBe(200);
+      expect((await call("https://OK.example")).status).toBe(403);
+      expect((await call("https://ok.example.evil.test")).status).toBe(403);
+    } finally {
+      await listed.close();
+    }
   });
 
   it("refuses the opaque Origin: null", async () => {
