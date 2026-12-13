@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { ToastProvider } from "@mattbutlerengineering/rialto";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ApiClientError } from "@mbe/api-client";
@@ -47,7 +48,7 @@ describe("RegularsClubPanel", () => {
       isLoading: false,
       error: null,
     });
-    render(<RegularsClubPanel />);
+    render(<RegularsClubPanel />, { wrapper: ToastProvider });
 
     expect(screen.getByText("Alice")).toBeInTheDocument();
     expect(screen.getByText("Active")).toBeInTheDocument();
@@ -59,7 +60,7 @@ describe("RegularsClubPanel", () => {
   it("invites by email and confirms", async () => {
     mockInvite.mockResolvedValue(member());
     const user = userEvent.setup();
-    render(<RegularsClubPanel />);
+    render(<RegularsClubPanel />, { wrapper: ToastProvider });
 
     await user.type(screen.getByLabelText("Name"), "Cara");
     await user.type(screen.getByLabelText("Email"), "cara@example.com");
@@ -72,14 +73,12 @@ describe("RegularsClubPanel", () => {
         name: "Cara",
       })
     );
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Invitation sent to cara@example.com"
-    );
+    expect(await screen.findByText("Invitation sent to cara@example.com")).toBeInTheDocument();
   });
 
   it("rejects a malformed email before calling the API", async () => {
     const user = userEvent.setup();
-    render(<RegularsClubPanel />);
+    render(<RegularsClubPanel />, { wrapper: ToastProvider });
 
     await user.type(screen.getByLabelText("Name"), "Cara");
     await user.type(screen.getByLabelText("Email"), "not-an-email");
@@ -103,7 +102,7 @@ describe("RegularsClubPanel", () => {
       )
     );
     const user = userEvent.setup();
-    render(<RegularsClubPanel />);
+    render(<RegularsClubPanel />, { wrapper: ToastProvider });
 
     await user.type(screen.getByLabelText("Name"), "Cara");
     await user.type(screen.getByLabelText("Email"), "cara@example.com");
@@ -117,7 +116,7 @@ describe("RegularsClubPanel", () => {
   it("revokes a member", async () => {
     mockRevoke.mockResolvedValue({ revoked: true });
     const user = userEvent.setup();
-    render(<RegularsClubPanel />);
+    render(<RegularsClubPanel />, { wrapper: ToastProvider });
 
     await user.click(screen.getByRole("button", { name: "Revoke Alice" }));
 
@@ -126,7 +125,7 @@ describe("RegularsClubPanel", () => {
 
   it("says so when there are no members yet", () => {
     mockUseMembers.mockReturnValue({ data: [], isLoading: false, error: null });
-    render(<RegularsClubPanel />);
+    render(<RegularsClubPanel />, { wrapper: ToastProvider });
     expect(screen.getByText(/No members yet/)).toBeInTheDocument();
   });
 });

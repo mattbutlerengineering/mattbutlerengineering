@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect, useRef } from "react";
+import { useState, useCallback } from "react";
 import { useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
@@ -14,6 +14,7 @@ import {
   Stack,
   Text,
   Toggle,
+  useToast,
 } from "@mattbutlerengineering/rialto";
 import type { UserPreferences } from "@mbe/types";
 import { useCurrentUser, useUpdatePreferences } from "../hooks/useUsers.js";
@@ -107,6 +108,7 @@ function SettingsLoadingSkeleton() {
 export function SettingsPage() {
   const navigate = useNavigate();
   const { t } = useTranslation();
+  const { toast } = useToast();
   const { isLoading: isAuthLoading, signOut } = useAuth();
   const { theme: localTheme, setTheme: setLocalTheme } = useTheme();
 
@@ -115,16 +117,6 @@ export function SettingsPage() {
 
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
-  const successMessageTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(() => {
-    return () => {
-      if (successMessageTimeoutRef.current !== null) {
-        clearTimeout(successMessageTimeoutRef.current);
-      }
-    };
-  }, []);
 
   // Venue defaults (localStorage-backed)
   const [defaultDuration, setDefaultDuration] = useState(() =>
@@ -142,24 +134,16 @@ export function SettingsPage() {
       try {
         setIsSaving(true);
         setError(null);
-        setSuccessMessage(null);
 
         await updatePreferencesMutation.mutateAsync({ [key]: value });
-        setSuccessMessage(t("settings.saved"));
-        if (successMessageTimeoutRef.current !== null) {
-          clearTimeout(successMessageTimeoutRef.current);
-        }
-        successMessageTimeoutRef.current = setTimeout(() => {
-          successMessageTimeoutRef.current = null;
-          setSuccessMessage(null);
-        }, 3000);
+        toast({ title: t("settings.saved"), variant: "success" });
       } catch (err) {
         setError(describeApiError(err).detail);
       } finally {
         setIsSaving(false);
       }
     },
-    [updatePreferencesMutation, t]
+    [updatePreferencesMutation, t, toast]
   );
 
   // Show skeleton while auth is loading or data is being fetched
@@ -204,15 +188,7 @@ export function SettingsPage() {
     <div>
       <PageHeader title={t("settings.title")} description={t("settings.description")} />
 
-      <Stack gap="md">
-        {error && <Alert variant="error">{error}</Alert>}
-
-        {successMessage && (
-          <Alert variant="success" dismissible onDismiss={() => setSuccessMessage(null)}>
-            {successMessage}
-          </Alert>
-        )}
-      </Stack>
+      <Stack gap="md">{error && <Alert variant="error">{error}</Alert>}</Stack>
 
       <div className={styles.layout} data-testid="primary-content">
         {/* ── Main column ─────────────────────── */}
