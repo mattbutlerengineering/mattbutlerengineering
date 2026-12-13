@@ -52,3 +52,30 @@ describe("local-ci-precheck mirrors CI's blocking jobs (#8882)", () => {
     expect(SKILL).toContain('*" --skip-knip "*');
   });
 });
+
+/**
+ * 12-08..12-12 audit: 5 of 25 failed ci.yml runs were repo-wide pin tests
+ * (`scripts/__tests__/*`) and 4 older Build failures were `pnpm repo-audit`;
+ * the skill ran neither. repo-audit is a default lane (~23 s); the test lane
+ * is opt-in (`--include-tests`, ~5 min for the scripts suite).
+ */
+describe("local-ci-precheck covers repo-audit and tests", () => {
+  it("build job still runs `pnpm repo-audit`, and the skill runs it as a lane", () => {
+    expect(pnpmCommands("build")).toContain("pnpm repo-audit");
+    expect(SKILL).toContain("pnpm repo-audit");
+    expect(SKILL).toMatch(/audit_pid=\$!/);
+    expect(SKILL).toMatch(/wait \$audit_pid \|\| fail=1/);
+  });
+
+  it("test job still runs turbo test:coverage, and the skill mirrors its command", () => {
+    expect(pnpmCommands("test").join("\n")).toContain("pnpm turbo test:coverage");
+    expect(SKILL).toContain("pnpm turbo test:coverage --concurrency=2");
+  });
+
+  it("always runs the scripts suite under --include-tests (turbo's affected filter cannot see repo-wide pins)", () => {
+    expect(SKILL).toContain("pnpm --dir scripts test");
+    expect(SKILL).toContain('*" --include-tests "*');
+    expect(SKILL).toMatch(/tests_pid=\$!/);
+    expect(SKILL).toMatch(/wait \$tests_pid \|\| fail=1/);
+  });
+});
