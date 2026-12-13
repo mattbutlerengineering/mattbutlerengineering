@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
-import { Skeleton, SkeletonGroup, Text } from "@mattbutlerengineering/rialto";
+import { Skeleton, Text } from "@mattbutlerengineering/rialto";
 import { availabilityPath } from "../components/availability/availability-address.js";
 import { CompareServices } from "../components/availability/CompareServices.js";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner.js";
@@ -42,9 +42,7 @@ export function AvailabilitySeasonalComparePage() {
   } else if (load === "loading") {
     body = (
       <div role="status" aria-label={t("availabilityHub.seasonalEditor.loading")}>
-        <SkeletonGroup>
-          <Skeleton variant="text" lines={4} />
-        </SkeletonGroup>
+        <Skeleton variant="text" lines={4} />
       </div>
     );
   } else {

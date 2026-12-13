@@ -9,7 +9,6 @@ import {
   SegmentedControl,
   Select,
   Skeleton,
-  SkeletonGroup,
   Stack,
   Steps,
   Text,
@@ -161,9 +160,7 @@ function WalkBody(props: {
   if (!walk.data) {
     return (
       <div role="status" aria-label={t("availabilityWalk.loading")}>
-        <SkeletonGroup>
-          <Skeleton variant="text" lines={6} />
-        </SkeletonGroup>
+        <Skeleton variant="text" lines={6} />
       </div>
     );
   }

@@ -16,7 +16,12 @@ const files = [
     !f.includes(".test.") &&
     // Per-day-cell placeholders: one status region per cell would flood the
     // reader and collide with the selection-count status.
-    !/AvailabilityCalendar|AvailabilityAgenda/.test(f)
+    !/AvailabilityCalendar|AvailabilityAgenda/.test(f) &&
+    // Loading states already wrapped in a labelled <div role="status">:
+    // a SkeletonGroup inside would nest two live regions.
+    !/pages\/Availability(Closures|Explain|Hours|Hub|SeasonalCompare|SeasonalEditor|SeasonalList|SpecialDates|Walk)Page/.test(
+      f
+    )
 );
 
 describe("availability loading states", () => {

@@ -1,14 +1,7 @@
 import { useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation, useNavigate } from "react-router";
-import {
-  Button,
-  Card,
-  ConfirmDialog,
-  Skeleton,
-  SkeletonGroup,
-  Text,
-} from "@mattbutlerengineering/rialto";
+import { Button, Card, ConfirmDialog, Skeleton, Text } from "@mattbutlerengineering/rialto";
 import type { AvailabilityConfigState, Schedule } from "@mbe/types";
 import {
   availabilityPath,
@@ -95,9 +88,7 @@ function SeasonalBody({ scope, address }: BodyProps) {
   if (load === "loading") {
     return (
       <div role="status" aria-label={t("availabilityHub.seasonal.loading")}>
-        <SkeletonGroup>
-          <Skeleton variant="text" lines={4} />
-        </SkeletonGroup>
+        <Skeleton variant="text" lines={4} />
       </div>
     );
   }

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate } from "react-router";
-import { Skeleton, SkeletonGroup, Text } from "@mattbutlerengineering/rialto";
+import { Skeleton, Text } from "@mattbutlerengineering/rialto";
 import {
   availabilityPath,
   readAvailabilityAddress,
@@ -99,9 +99,7 @@ function HoursBody({ scope, service, onSaved }: HoursBodyProps) {
   if (load === "loading") {
     return (
       <div role="status" aria-label={t("availabilityHub.hours.loading")}>
-        <SkeletonGroup>
-          <Skeleton variant="text" lines={4} />
-        </SkeletonGroup>
+        <Skeleton variant="text" lines={4} />
       </div>
     );
   }

@@ -7,7 +7,6 @@ import {
   Heading,
   Select,
   Skeleton,
-  SkeletonGroup,
   Stack,
   Text,
 } from "@mattbutlerengineering/rialto";
@@ -127,9 +126,7 @@ function TraceBody(props: {
   if (!trace.data) {
     return (
       <div role="status" aria-label={t("availabilityExplain.loading")}>
-        <SkeletonGroup>
-          <Skeleton variant="text" lines={6} />
-        </SkeletonGroup>
+        <Skeleton variant="text" lines={6} />
       </div>
     );
   }
@@ -204,9 +201,7 @@ function TraceResult(props: {
             alwaysShowStack
           />
         ) : (
-          <SkeletonGroup>
-            <Skeleton variant="text" lines={3} />
-          </SkeletonGroup>
+          <Skeleton variant="text" lines={3} />
         )}
       </section>
       <section aria-labelledby="explain-times">
