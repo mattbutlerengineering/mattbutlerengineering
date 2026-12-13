@@ -471,7 +471,11 @@ async function createDisposableGuest(ctx: SweepContext, venueId: string): Promis
   const res = await asAdmin(ctx, {
     method: "POST",
     url: "/api/v1/guests",
-    payload: { venueId, name: `RLS Sweep Item-2 Guest ${randomUUID()}` },
+    payload: {
+      venueId,
+      name: `RLS Sweep Item-2 Guest ${randomUUID()}`,
+      email: `item2-${randomUUID()}@example.invalid`,
+    },
   });
   return extractId(res);
 }
