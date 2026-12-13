@@ -1,6 +1,104 @@
 {
-  "generatedAt": "2026-12-10T17:43:23.000Z",
+  "generatedAt": "2026-12-12T23:53:10.000Z",
   "features": [
+    {
+      "slug": "brand-match-11828",
+      "title": "Brand Match",
+      "trackingIssue": 11828,
+      "proposalIssue": null,
+      "proposalEvidence": null,
+      "proposedAt": null,
+      "firstMergedAt": "2026-12-12T12:07:01.000Z",
+      "lastMergedAt": "2026-12-12T23:53:10.000Z",
+      "wallClockHours": 12.3,
+      "liveUrl": "/hospitality/booking-widget",
+      "children": [
+        {
+          "issue": 11821,
+          "title": "[Feature] Brand Match [1/7]: Expose the saved theme on the public venue payload",
+          "prs": [
+            {
+              "number": 11829,
+              "title": "feat(types): expose the venue theme on the public venue payload (mbe-feature-drain #11821)",
+              "mergedAt": "2026-12-12T12:07:01.000Z",
+              "mergeCommit": "f458656d0398fe990999235e2d2f866f1308075b",
+              "reviewVerdict": null,
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 11822,
+          "title": "[Feature] Brand Match [2/7]: Venue theme gains optional font and logo",
+          "prs": [
+            {
+              "number": 11834,
+              "title": "feat(types,hospitality): venue theme gains optional font and logo (mbe-feature-drain #11822)",
+              "mergedAt": "2026-12-12T22:11:51.000Z",
+              "mergeCommit": "7fcf076ae5532ba809ed14a4980bb5523495ef59",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 11823,
+          "title": "[Feature] Brand Match [3/7]: The public booking widget wears the venue theme",
+          "prs": [
+            {
+              "number": 11837,
+              "title": "feat(hospitality): wear the venue theme on the public booking widget (mbe-daily-issue #11823)",
+              "mergedAt": "2026-12-12T16:31:48.000Z",
+              "mergeCommit": "b7cc96eed88a79832f28196fe06fd68ee0ed2d6e",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 11824,
+          "title": "[Feature] Brand Match [4/7]: SSRF-guarded URL fetcher",
+          "prs": [
+            {
+              "number": 11830,
+              "title": "feat(reservations): SSRF-guarded page fetcher (mbe-feature-drain #11824)",
+              "mergedAt": "2026-12-12T12:25:53.000Z",
+              "mergeCommit": "3c7ce1dc395c3fb140324264d3d5efa2d177ed76",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 11825,
+          "title": "[Feature] Brand Match [5/7]: extractBrand and theme extract endpoint",
+          "prs": [
+            {
+              "number": 11835,
+              "title": "feat(reservations,types,api-client): extract brand candidates from a venue's website (mbe-feature-drain #11825)",
+              "mergedAt": "2026-12-12T14:03:52.000Z",
+              "mergeCommit": "2e924912c627a57613a23b76e9595e52ab01ebe7",
+              "reviewVerdict": null,
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 11827,
+          "title": "[Feature] Brand Match [7/7]: E2E: extract, pick, save, branded public page",
+          "prs": [
+            {
+              "number": 11855,
+              "title": "test(hospitality): e2e for Brand Match extract, pick, save and branded public page",
+              "mergedAt": "2026-12-12T23:53:10.000Z",
+              "mergeCommit": "5b175a970a47bacfa865037260e6e5870d5c1fc8",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        }
+      ]
+    },
     {
       "slug": "langfuse-chat-quality-loop-11653",
       "title": "Langfuse chat quality loop",
