@@ -110,6 +110,19 @@ describe("PublicMenusPage", () => {
     expect(await screen.findByText("Loading menu...")).toBeTruthy();
     expect(screen.queryByRole("link", { name: /Dinner/ })).toBeNull();
     expect(screen.queryByText("Evening plates")).toBeNull();
+    expect(document.title).toBe("Loading menu...");
+  });
+
+  it("sets the not-found tab title only once the fetch actually fails", async () => {
+    mockListPublic.mockResolvedValue([
+      { id: "m1", name: "Dinner", slug: "dinner", description: "Evening plates", displayOrder: 0 },
+    ]);
+    mockGetPublic.mockRejectedValue(
+      new Error("GET /public/v1/venues/grand/menus/dinner failed: 404")
+    );
+    renderPage();
+    await waitFor(() => expect(screen.getByText("Menu not found")).toBeTruthy());
+    expect(document.title).toBe("Menu not found");
   });
 
   it("shows not-found, not the summary card, when the only menu's detail fails", async () => {

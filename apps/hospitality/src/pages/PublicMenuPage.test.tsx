@@ -138,6 +138,20 @@ describe("PublicMenuPage", () => {
     expect(screen.queryByText(/public\/v1/)).toBeNull();
   });
 
+  it("keeps a neutral tab title while the menu is still loading, not the not-found title", async () => {
+    mockGetPublic.mockReturnValue(new Promise(() => {}));
+    renderPage();
+    await screen.findByText("Loading menu...");
+    expect(document.title).toBe("Loading menu...");
+  });
+
+  it("sets the not-found tab title only once the fetch actually fails", async () => {
+    mockGetPublic.mockRejectedValue(new Error("GET /public/v1/venues/grand/menus/x failed: 404"));
+    renderPage("/menu/grand/x");
+    await waitFor(() => expect(screen.getByText("Menu not found")).toBeTruthy());
+    expect(document.title).toBe("Menu not found");
+  });
+
   it("gives the not-found state an h1 so the page always has a top-level heading", async () => {
     mockGetPublic.mockRejectedValue(new Error("404"));
     renderPage("/menu/grand/x");
