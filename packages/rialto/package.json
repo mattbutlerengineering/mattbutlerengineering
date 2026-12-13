@@ -102,6 +102,10 @@
       "types": "./dist/lib/components/Champagne/index.d.ts",
       "import": "./dist/lib/components/Champagne/index.js"
     },
+    "./ChatHistory": {
+      "types": "./dist/lib/components/ChatHistory/index.d.ts",
+      "import": "./dist/lib/components/ChatHistory/index.js"
+    },
     "./ChatPanel": {
       "types": "./dist/lib/components/ChatPanel/index.d.ts",
       "import": "./dist/lib/components/ChatPanel/index.js"
@@ -623,12 +627,12 @@
     {
       "name": "Locale es-MX (subpath)",
       "path": "dist/lib/i18n/locales/es-MX.js",
-      "limit": "3.25 kB"
+      "limit": "3.4 kB"
     },
     {
       "name": "Locale fr-CA (subpath)",
       "path": "dist/lib/i18n/locales/fr-CA.js",
-      "limit": "3.45 kB"
+      "limit": "3.6 kB"
     },
     {
       "name": "Button (subpath)",

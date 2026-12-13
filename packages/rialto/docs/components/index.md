@@ -46,6 +46,7 @@ New component: copy [TEMPLATE.md](TEMPLATE.md) to `<Name>.md`. `scripts/componen
 | [PromptStarters](PromptStarters.md)     | Starter cards on an empty chat     |
 | [FollowUpChips](FollowUpChips.md)       | Next steps after a reply           |
 | [ChoiceCard](ChoiceCard.md)             | Clarifying question with answers   |
+| [ChatHistory](ChatHistory.md)           | Find and resume past chats         |
 | [AgentLabel](AgentLabel.md)             | Mark agent-written work            |
 | [ContextChip](ContextChip.md)           | Show what the agent can see        |
 | [UndoToast](UndoToast.md)               | Say the agent saved, with Undo     |

@@ -269,6 +269,34 @@ export interface RialtoMessages {
   readonly promptStarters: string;
   /** FollowUpChips accessible name for the group of next-step chips. */
   readonly followUpChips: string;
+  /** ChatHistory accessible name for the whole list of past chats. */
+  readonly chatHistory: string;
+  /** ChatHistory accessible name and label of the search box. */
+  readonly chatHistorySearch: string;
+  /** ChatHistory button that starts a fresh chat. */
+  readonly chatHistoryNew: string;
+  /** ChatHistory polite announcement of how many chats match the search. */
+  readonly chatHistoryCount: (count: number) => string;
+  /** ChatHistory empty state when there are no past chats. */
+  readonly chatHistoryEmpty: string;
+  /** ChatHistory state when the search matches no chat. */
+  readonly chatHistoryNoResults: string;
+  /** ChatHistory error text when the list did not load. */
+  readonly chatHistoryError: string;
+  /** ChatHistory button that loads the list again. */
+  readonly chatHistoryRetry: string;
+  /** ChatHistory marker on a chat that waits for the person's answer. */
+  readonly chatHistoryPending: string;
+  /** ChatHistory title shown for a chat with no title. */
+  readonly chatHistoryUntitled: string;
+  /** ChatHistory accessible name of a row's delete button. */
+  readonly chatHistoryDeleteChat: (title: string) => string;
+  /** ChatHistory inline question before a chat is deleted. */
+  readonly chatHistoryDeleteAsk: string;
+  /** ChatHistory button that confirms the delete. */
+  readonly chatHistoryDeleteConfirm: string;
+  /** ChatHistory button that keeps the chat instead of deleting it. */
+  readonly chatHistoryKeep: string;
   /** ChoiceCard hint under a question that accepts several answers. */
   readonly choiceMultiHint: string;
   /** ChoiceCard label of the free-text option. */
@@ -560,6 +588,20 @@ export const enUS: RialtoMessages = {
   chatSuggestions: "Suggested questions",
   promptStarters: "Ways to start",
   followUpChips: "Suggested next steps",
+  chatHistory: "Chat history",
+  chatHistorySearch: "Search chats",
+  chatHistoryNew: "New chat",
+  chatHistoryCount: (count) => `${count} chat${count === 1 ? "" : "s"} found`,
+  chatHistoryEmpty: "No past chats yet",
+  chatHistoryNoResults: "No chats match your search",
+  chatHistoryError: "Couldn't load your chats",
+  chatHistoryRetry: "Try again",
+  chatHistoryPending: "Waiting for your answer",
+  chatHistoryUntitled: "Untitled chat",
+  chatHistoryDeleteChat: (title) => `Delete chat: ${title}`,
+  chatHistoryDeleteAsk: "Delete this chat?",
+  chatHistoryDeleteConfirm: "Delete",
+  chatHistoryKeep: "Keep",
   choiceMultiHint: "Choose all that apply",
   choiceOther: "Other",
   choiceOtherInput: "Your answer",

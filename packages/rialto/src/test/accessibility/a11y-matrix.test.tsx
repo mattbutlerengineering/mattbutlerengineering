@@ -77,6 +77,7 @@ const BARREL_COMPONENT_NAMES: readonly BarrelExportName[] = [
   "PromptStarters",
   "FollowUpChips",
   "ChoiceCard",
+  "ChatHistory",
   "Form",
   "FormField",
   "GlobalNav",
