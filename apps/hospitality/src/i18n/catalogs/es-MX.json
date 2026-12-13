@@ -1784,6 +1784,7 @@
       "cardDetails": "Datos de la tarjeta",
       "processing": "Procesando...",
       "authorize": "Autorizar {{amount}}",
+      "errorTitle": "No se pudo procesar el pago",
       "sessionExpired": "Tu sesión de reserva expiró. Vuelve a iniciar tu reserva.",
       "failed": "El pago no se pudo procesar"
     },

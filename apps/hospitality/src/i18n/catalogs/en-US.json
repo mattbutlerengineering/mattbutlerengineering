@@ -1740,6 +1740,7 @@
       "cardDetails": "Card Details",
       "processing": "Processing...",
       "authorize": "Authorize {{amount}}",
+      "errorTitle": "Payment didn't go through",
       "sessionExpired": "Your booking session has expired. Please start your booking again.",
       "failed": "Payment failed"
     },
