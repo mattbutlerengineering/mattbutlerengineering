@@ -227,7 +227,7 @@ describe("GuestDrawer", () => {
     });
   });
 
-  it("sends null for email and phone the user emptied, and omits untouched fields", async () => {
+  it("sends null for an emptied field, keeps the other contact, and omits untouched fields", async () => {
     const onSave = vi.fn().mockResolvedValue(undefined);
     render(
       <GuestDrawer
@@ -242,13 +242,35 @@ describe("GuestDrawer", () => {
     fireEvent.click(screen.getByText("Edit Guest"));
     await waitFor(() => expect(screen.getByText("Save")).toBeDefined());
     fireEvent.change(screen.getByLabelText("Email"), { target: { value: "" } });
-    fireEvent.change(screen.getByLabelText("Phone"), { target: { value: "" } });
     fireEvent.click(screen.getByText("Save"));
     await waitFor(() => expect(onSave).toHaveBeenCalled());
     const body = onSave.mock.calls[0]![1];
     expect(body.email).toBeNull();
-    expect(body.phone).toBeNull();
+    expect(body.phone).toBeUndefined();
     expect(body.notes).toBeUndefined();
+  });
+
+  it("blocks Save and shows a message instead of clearing both email and phone", async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    render(
+      <GuestDrawer
+        guest={makeGuest()}
+        open={true}
+        onClose={vi.fn()}
+        onSave={onSave}
+        guestReservations={[]}
+        isLoadingHistory={false}
+      />
+    );
+    fireEvent.click(screen.getByText("Edit Guest"));
+    await waitFor(() => expect(screen.getByText("Save")).toBeDefined());
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "" } });
+    fireEvent.change(screen.getByLabelText("Phone"), { target: { value: "" } });
+    fireEvent.click(screen.getByText("Save"));
+    await waitFor(() =>
+      expect(screen.getByText(enUS.crm.drawer.contactRequired)).toBeInTheDocument()
+    );
+    expect(onSave).not.toHaveBeenCalled();
   });
 
   it("sends null for notes the user emptied", async () => {

@@ -1478,6 +1478,7 @@
       "nameRequired": "El nombre es obligatorio",
       "invalidEmail": "Ingresa un correo electrónico válido",
       "invalidPhone": "Ingresa un número de teléfono válido",
+      "contactRequired": "Ingresa un correo electrónico o número de teléfono",
       "updated": "Cliente actualizado",
       "editTitle": "Editar a {{name}}",
       "cancel": "Cancelar",

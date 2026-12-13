@@ -1439,6 +1439,7 @@
       "nameRequired": "Name is required",
       "invalidEmail": "Please enter a valid email address",
       "invalidPhone": "Please enter a valid phone number",
+      "contactRequired": "Please enter an email or phone number",
       "updated": "Guest updated",
       "editTitle": "Edit {{name}}",
       "cancel": "Cancel",

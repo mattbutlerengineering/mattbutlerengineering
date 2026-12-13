@@ -9,10 +9,12 @@ describe("createGuestFormSchema", () => {
     expect(createGuestFormSchema(t).safeParse(valid).success).toBe(true);
   });
 
-  it("accepts an empty email and phone", () => {
-    expect(createGuestFormSchema(t).safeParse({ ...valid, email: "", phone: "" }).success).toBe(
-      true
-    );
+  it("accepts an empty email when the phone is given", () => {
+    expect(createGuestFormSchema(t).safeParse({ ...valid, email: "" }).success).toBe(true);
+  });
+
+  it("accepts an empty phone when the email is given", () => {
+    expect(createGuestFormSchema(t).safeParse({ ...valid, phone: "" }).success).toBe(true);
   });
 
   it("rejects an invalid email with the drawer's message", () => {
@@ -29,6 +31,14 @@ describe("createGuestFormSchema", () => {
   it("rejects a punctuation-heavy phone with only one digit", () => {
     const result = createGuestFormSchema(t).safeParse({ ...valid, phone: "-------1" });
     expect(result.success).toBe(false);
+  });
+
+  it("rejects clearing both email and phone, same as AddGuestFormSchema", () => {
+    const result = createGuestFormSchema(t).safeParse({ ...valid, email: "", phone: "" });
+    expect(result.success).toBe(false);
+    // No field path: the drawer only shows an issue with no path, as its top banner.
+    expect(result.error?.issues[0]?.path).toEqual([]);
+    expect(result.error?.issues[0]?.message).toBe("crm.drawer.contactRequired");
   });
 });
 

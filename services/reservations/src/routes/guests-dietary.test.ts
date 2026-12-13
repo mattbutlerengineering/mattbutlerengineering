@@ -15,6 +15,7 @@ vi.mock("../services/guest.js", () => ({
     findOrCreate: vi.fn(),
     create: vi.fn(),
     update: vi.fn(),
+    updateContactGuarded: vi.fn(),
     delete: vi.fn(),
     recordVisit: vi.fn(),
     search: vi.fn(),
@@ -180,7 +181,10 @@ describe("Guest Routes — dietary restrictions", () => {
   describe("PATCH /api/v1/guests/:id — update dietary restrictions", () => {
     it("accepts and returns updated dietaryRestrictions", async () => {
       const updated = { ...mockGuestWithDietary, dietaryRestrictions: ["kosher"] };
-      vi.mocked(guestService.update).mockResolvedValueOnce(updated);
+      vi.mocked(guestService.updateContactGuarded).mockResolvedValueOnce({
+        kind: "ok",
+        guest: updated,
+      });
 
       const response = await app.inject({
         method: "PATCH",
@@ -192,7 +196,7 @@ describe("Guest Routes — dietary restrictions", () => {
       expect(response.statusCode).toBe(200);
       const body = JSON.parse(response.body);
       expect(body.data.dietaryRestrictions).toEqual(["kosher"]);
-      expect(guestService.update).toHaveBeenCalledWith(
+      expect(guestService.updateContactGuarded).toHaveBeenCalledWith(
         "guest-123",
         expect.objectContaining({ dietaryRestrictions: ["kosher"] })
       );
@@ -200,7 +204,10 @@ describe("Guest Routes — dietary restrictions", () => {
 
     it("clears dietaryRestrictions when sent as null", async () => {
       const updated = { ...mockGuestWithDietary, dietaryRestrictions: null };
-      vi.mocked(guestService.update).mockResolvedValueOnce(updated);
+      vi.mocked(guestService.updateContactGuarded).mockResolvedValueOnce({
+        kind: "ok",
+        guest: updated,
+      });
 
       const response = await app.inject({
         method: "PATCH",

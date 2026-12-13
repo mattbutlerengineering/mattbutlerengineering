@@ -243,11 +243,16 @@ export const guestRoutes: FastifyPluginAsync = async (fastify) => {
         venue: { entity: "guest", key: (request) => request.params.id, notFound: GUEST_NOT_FOUND },
       },
       async (request, reply) => {
-        const guest = await guestService.update(request.params.id, request.body);
-        if (!guest) {
+        const result = await guestService.updateContactGuarded(request.params.id, request.body);
+        if (result.kind === "no_contact") {
+          return reply
+            .code(400)
+            .send(createProblemDetails(400, "Bad Request", GUEST_CONTACT_REQUIRED_MESSAGE));
+        }
+        if (!result.guest) {
           return reply.code(404).send(createProblemDetails(404, "Not Found", GUEST_NOT_FOUND));
         }
-        return { data: guest };
+        return { data: result.guest };
       }
     ),
   });
