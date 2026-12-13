@@ -12,6 +12,9 @@ import { inVenueTransaction } from "./in-venue-transaction.js";
 /** A sent proposal's link stops working this long after it goes out. */
 const LINK_TTL_MS = 14 * 24 * 60 * 60 * 1000;
 
+/** A request the guest or the clock already closed: nothing more may be sent for it. */
+const CLOSED_REQUEST_STATUSES: ReadonlySet<string> = new Set(["DECLINED", "EXPIRED"]);
+
 export type SaveProposalResult =
   | { ok: true; proposal: EventProposalSummary }
   | {
@@ -21,7 +24,10 @@ export type SaveProposalResult =
 
 export type SendProposalResult =
   | ({ ok: true } & EventProposalSent)
-  | { ok: false; reason: "proposal_not_found" | "already_accepted" };
+  | {
+      ok: false;
+      reason: "proposal_not_found" | "already_accepted" | "already_sent" | "request_closed";
+    };
 
 /** The one place a public token is hashed; only this digest is ever stored. */
 const hashToken = (token: string): string => createHash("sha256").update(token).digest("hex");
@@ -64,6 +70,10 @@ export const eventProposalService = {
     return inVenueTransaction(prisma, venueId, async (tx) => {
       const request = await tx.eventRequest.findFirst({ where: { id: requestId, venueId } });
       if (!request) return { ok: false, reason: "request_not_found" };
+
+      // Serialise saves per request: without it two concurrent first saves both see no
+      // proposal and each create one (no unique constraint on requestId).
+      await tx.$queryRaw`SELECT id FROM event_requests WHERE id = ${requestId} FOR UPDATE`;
 
       const tables = await tx.table.findMany({
         where: { id: { in: body.tableIds }, venueId, isActive: true },
@@ -109,15 +119,25 @@ export const eventProposalService = {
       if (!found) return { ok: false, reason: "proposal_not_found" };
       if (found.status === "ACCEPTED") return { ok: false, reason: "already_accepted" };
 
+      const eventRequest = await tx.eventRequest.findFirst({ where: { id: requestId, venueId } });
+      if (!eventRequest) return { ok: false, reason: "proposal_not_found" };
+      if (CLOSED_REQUEST_STATUSES.has(eventRequest.status)) {
+        return { ok: false, reason: "request_closed" };
+      }
+
       const token = randomBytes(32).toString("base64url");
-      const row = await tx.eventProposal.update({
-        where: { id: found.id },
+      // Claim the draft atomically: a replayed or concurrent send matches no row, so only one
+      // link is ever minted per revision. Re-sending needs a revision, which resets to DRAFT.
+      const claimed = await tx.eventProposal.updateMany({
+        where: { id: found.id, venueId, status: "DRAFT" },
         data: {
           status: "SENT",
           tokenHash: hashToken(token),
           expiresAt: new Date(Date.now() + LINK_TTL_MS),
         },
       });
+      if (claimed.count === 0) return { ok: false, reason: "already_sent" };
+      const row = await tx.eventProposal.findUniqueOrThrow({ where: { id: found.id } });
       await tx.eventRequest.update({ where: { id: requestId }, data: { status: "PROPOSED" } });
       const link = `${resolveManageBaseUrl(process.env)}/p/${token}`;
       return { ok: true, proposal: toWire(row), link };

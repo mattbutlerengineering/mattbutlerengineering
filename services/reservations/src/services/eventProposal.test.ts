@@ -3,8 +3,15 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const tx = {
   $executeRaw: vi.fn(),
+  $queryRaw: vi.fn(),
   eventRequest: { findFirst: vi.fn(), update: vi.fn() },
-  eventProposal: { findFirst: vi.fn(), create: vi.fn(), update: vi.fn() },
+  eventProposal: {
+    findFirst: vi.fn(),
+    findUniqueOrThrow: vi.fn(),
+    create: vi.fn(),
+    update: vi.fn(),
+    updateMany: vi.fn(),
+  },
   table: { findMany: vi.fn() },
 };
 
@@ -69,6 +76,14 @@ describe("eventProposalService.save", () => {
       expect.objectContaining({
         where: { id: { in: body.tableIds }, venueId: "v1", isActive: true },
       })
+    );
+  });
+
+  it("locks the request row so two first saves cannot both create a draft", async () => {
+    await eventProposalService.save("v1", "evr-1", body);
+    expect(tx.$queryRaw).toHaveBeenCalledTimes(1);
+    expect(tx.$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(
+      tx.eventProposal.findFirst.mock.invocationCallOrder[0] ?? Infinity
     );
   });
 
@@ -139,8 +154,10 @@ describe("eventProposalService.save", () => {
 describe("eventProposalService.send", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    tx.eventRequest.findFirst.mockResolvedValue(request);
     tx.eventProposal.findFirst.mockResolvedValue(row());
-    tx.eventProposal.update.mockResolvedValue(row({ status: "SENT" }));
+    tx.eventProposal.updateMany.mockResolvedValue({ count: 1 });
+    tx.eventProposal.findUniqueOrThrow.mockResolvedValue(row({ status: "SENT" }));
   });
 
   it("returns the link once and persists only its hash", async () => {
@@ -150,11 +167,39 @@ describe("eventProposalService.send", () => {
     if (!result.ok) throw new Error("unreachable");
     const token = result.link.split("/p/")[1] ?? "";
     expect(token.length).toBeGreaterThanOrEqual(32);
-    const data = tx.eventProposal.update.mock.calls[0]?.[0].data;
+    const data = tx.eventProposal.updateMany.mock.calls[0]?.[0].data;
     expect(data.tokenHash).toBe(createHash("sha256").update(token).digest("hex"));
     expect(JSON.stringify(data)).not.toContain(token);
     expect(data.status).toBe("SENT");
     expect(data.expiresAt).toBeInstanceOf(Date);
+  });
+
+  it("only claims a draft, so a replay cannot mint a second link", async () => {
+    await eventProposalService.send("v1", "evr-1", "evp-1");
+    expect(tx.eventProposal.updateMany.mock.calls[0]?.[0].where).toEqual({
+      id: "evp-1",
+      venueId: "v1",
+      status: "DRAFT",
+    });
+  });
+
+  it("is a conflict when another send already claimed the draft", async () => {
+    tx.eventProposal.updateMany.mockResolvedValue({ count: 0 });
+    expect(await eventProposalService.send("v1", "evr-1", "evp-1")).toEqual({
+      ok: false,
+      reason: "already_sent",
+    });
+    expect(tx.eventRequest.update).not.toHaveBeenCalled();
+  });
+
+  it.each(["DECLINED", "EXPIRED"])("refuses to send for a %s request", async (status) => {
+    tx.eventRequest.findFirst.mockResolvedValue({ ...request, status });
+    expect(await eventProposalService.send("v1", "evr-1", "evp-1")).toEqual({
+      ok: false,
+      reason: "request_closed",
+    });
+    expect(tx.eventProposal.updateMany).not.toHaveBeenCalled();
+    expect(tx.eventRequest.update).not.toHaveBeenCalled();
   });
 
   it("moves the request to PROPOSED", async () => {
@@ -168,6 +213,14 @@ describe("eventProposalService.send", () => {
   it("is not_found for an unknown proposal", async () => {
     tx.eventProposal.findFirst.mockResolvedValue(null);
     expect(await eventProposalService.send("v1", "evr-1", "x")).toEqual({
+      ok: false,
+      reason: "proposal_not_found",
+    });
+  });
+
+  it("is not_found when the request is another venue's", async () => {
+    tx.eventRequest.findFirst.mockResolvedValue(null);
+    expect(await eventProposalService.send("v1", "evr-1", "evp-1")).toEqual({
       ok: false,
       reason: "proposal_not_found",
     });

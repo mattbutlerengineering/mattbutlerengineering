@@ -48,6 +48,16 @@ const SAVE_FAILURES = {
 const SEND_FAILURES = {
   proposal_not_found: { code: 404, title: "Not Found", detail: "Proposal not found" },
   already_accepted: SAVE_FAILURES.already_accepted,
+  already_sent: {
+    code: 409,
+    title: "Conflict",
+    detail: "A link was already sent for these terms; revise the proposal to send a new one",
+  },
+  request_closed: {
+    code: 409,
+    title: "Conflict",
+    detail: "This request was declined or has expired",
+  },
 } as const;
 
 /** The inbox is the owner's: Manager access (owner or manager membership; Hosts get 403). */
