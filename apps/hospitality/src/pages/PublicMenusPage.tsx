@@ -57,15 +57,19 @@ function PublicMenusPageContent() {
 
   const venue = venueQuery.data;
   const menu = sole ? detailQuery.data : undefined;
+  const isNotFound =
+    !venueSlug || venueQuery.error || menusQuery.error || (sole && detailQuery.error);
   useDocumentTitle(
     venue && menu
       ? t("publicMenu.menuDocumentTitle", { menu: menu.name, venue: venue.name })
-      : venue
-        ? t("publicMenu.menusDocumentTitle", { venue: venue.name })
-        : t("publicMenu.notFoundHeading")
+      : isNotFound
+        ? t("publicMenu.notFoundHeading")
+        : venue
+          ? t("publicMenu.menusDocumentTitle", { venue: venue.name })
+          : t("publicMenu.loading")
   );
 
-  if (!venueSlug || venueQuery.error || menusQuery.error || (sole && detailQuery.error)) {
+  if (isNotFound) {
     // Generic on purpose: the raw transport error carries the internal endpoint path.
     return (
       <main className={styles.page}>
