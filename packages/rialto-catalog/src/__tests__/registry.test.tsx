@@ -154,6 +154,24 @@ describe("registry rendering", () => {
     expect(container.querySelector("[data-rialto-seam-fallback]")).toBeNull();
   });
 
+  it("renders a SourceChip as a link for a safe href and a plain chip for an unsafe one", () => {
+    const spec = (href: string) => ({
+      root: "src1",
+      elements: {
+        src1: { type: "SourceChip", props: { n: 1, label: "Reservation for Avery Chen", href } },
+      },
+    });
+
+    const safe = renderSpec(spec("/reservations/42"));
+    expect(screen.getByRole("link", { name: /Reservation for Avery Chen/ })).toBeDefined();
+    expect(safe.container.querySelector("[data-rialto-seam-fallback]")).toBeNull();
+    safe.unmount();
+
+    renderSpec(spec("javascript:alert(1)"));
+    expect(screen.queryByRole("link")).toBeNull();
+    expect(screen.getByText("1")).toBeDefined();
+  });
+
   it("renders a Stack layout container with a Text child", () => {
     const spec = {
       root: "stack1",

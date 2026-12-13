@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, fn, userEvent, within } from "storybook/test";
+import { expect, fn, userEvent, waitFor, within } from "storybook/test";
 import { ChoiceCard } from "./ChoiceCard";
 
 const meta: Meta<typeof ChoiceCard> = {
@@ -36,6 +36,7 @@ export const WithOther: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole("radio", { name: "Other" }));
-    await expect(canvas.getByRole("textbox", { name: "Your answer" })).toBeVisible();
+    // The card fades in, so wait for it to be fully opaque instead of asserting on frame one.
+    await waitFor(() => expect(canvas.getByRole("textbox", { name: "Your answer" })).toBeVisible());
   },
 };
