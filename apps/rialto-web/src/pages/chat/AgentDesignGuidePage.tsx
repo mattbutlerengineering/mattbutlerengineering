@@ -176,7 +176,8 @@ const ACCESSIBILITY_RULES = [
   },
   {
     label: "Announce completion",
-    value: "Announce once when the reply is complete. Batch long outputs in 2 to 3 second steps.",
+    value:
+      'Announce once when the reply is complete, with a fixed phrase such as "Reply ready" and not the reply text: a second copy of the text collides with screen-reader and test queries. Batch long outputs in 2 to 3 second steps.',
   },
   {
     label: "Summaries for dense output",

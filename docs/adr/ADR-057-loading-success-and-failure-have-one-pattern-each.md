@@ -59,14 +59,14 @@ Banner, Toast or Alert: a `Banner` is page-wide state, one per page, at the top 
 
 Empty and chat:
 
-| Scope                | Pattern                                          | Use X when, not Y                                                                                      |
-| -------------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
-| Empty                | `EmptyState`                                     | Nothing exists yet. It is not an error. It does not announce today (open decision).                    |
-| Chat, awaiting reply | Three dots, `role="status"` with a loading label | The model has not started. Not a Skeleton.                                                             |
-| Chat, tool running   | Tool status line, `role="status"`                | A tool is in flight. The label is a friendly name, never the internal tool name.                       |
-| Chat, tool failure   | A plain sentence in the assistant reply          | A tool call failed. Say what did not go through ("That did not go through."), never the server reason. |
-| Chat, refusal        | Blocked-action sentence, `role="alert"`          | The server denied a tool. Name the action in words, not the tool id or policy reason.                  |
-| Chat, network drop   | Error bubble with "Try again"                    | The stream died. Retry is held while another confirmation is pending.                                  |
+| Scope                | Pattern                                                                                                | Use X when, not Y                                                                                      |
+| -------------------- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
+| Empty                | `EmptyState`                                                                                           | Nothing exists yet. It is not an error. It does not announce today (open decision).                    |
+| Chat, awaiting reply | Three dots, hidden from assistive tech; the panel's one `role="status"` region says "Generating reply" | The model has not started. Not a Skeleton.                                                             |
+| Chat, tool running   | Tool status line; the same panel status region says the friendly tool step                             | A tool is in flight. The label is a friendly name, never the internal tool name.                       |
+| Chat, tool failure   | A plain sentence in the assistant reply                                                                | A tool call failed. Say what did not go through ("That did not go through."), never the server reason. |
+| Chat, refusal        | Blocked-action sentence, `role="alert"`                                                                | The server denied a tool. Name the action in words, not the tool id or policy reason.                  |
+| Chat, network drop   | Error bubble with "Try again"                                                                          | The stream died. Retry is held while another confirmation is pending.                                  |
 
 Rules:
 
