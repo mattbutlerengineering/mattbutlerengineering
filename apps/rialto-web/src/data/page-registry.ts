@@ -251,6 +251,12 @@ const RAW_PAGE_ENTRIES: RawPageEntry[] = [
   { id: "spinner", label: "Spinner", category: "Feedback" },
   { id: "skeleton", label: "Skeleton", category: "Feedback" },
   { id: "empty-state", label: "Empty State", category: "Feedback" },
+  // ── Chat & Agent ────────────────────────────────────────────────────────
+  { id: "agent-design-guide", label: "Agent Design Guide", category: "Chat & Agent" },
+  { id: "chat-panel", label: "Chat Panel", category: "Chat & Agent" },
+  { id: "proposal-card", label: "Proposal Card", category: "Chat & Agent" },
+  { id: "resource-card", label: "Resource Card", category: "Chat & Agent" },
+  { id: "generative-ui", label: "Generative UI", category: "Chat & Agent" },
   // ── Overlays ────────────────────────────────────────────────────────────
   { id: "dialog", label: "Dialog", category: "Overlays" },
   { id: "confirm-dialog", label: "Confirm Dialog", category: "Overlays" },
