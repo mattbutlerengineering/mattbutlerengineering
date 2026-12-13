@@ -4,7 +4,7 @@ Collect data from a guest or staff member, validate it, and say clearly what hap
 
 ## When to use
 
-Any screen that takes more than one value and submits it. For a single value that applies immediately (a toggle), no form is needed. For long multi-step flows, use `Steps` and keep each step a form.
+Any screen that takes more than one value and submits it. For a single value that applies immediately (a toggle), no form is needed. For long multi-step flows, use [`Wizard`](../wizard.md): it draws `Steps` from the live step list and owns the form state, validation and navigation.
 
 ## Components
 

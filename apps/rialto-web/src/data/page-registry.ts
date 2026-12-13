@@ -236,6 +236,7 @@ const RAW_PAGE_ENTRIES: RawPageEntry[] = [
   { id: "tabs", label: "Tabs", category: "Navigation" },
   { id: "breadcrumb", label: "Breadcrumb", category: "Navigation" },
   { id: "steps", label: "Steps", category: "Navigation" },
+  { id: "wizard", label: "Wizard", category: "Navigation" },
   { id: "pagination", label: "Pagination", category: "Navigation" },
   { id: "navigation-menu", label: "Navigation Menu", category: "Navigation" },
   { id: "tree", label: "Tree", category: "Navigation" },

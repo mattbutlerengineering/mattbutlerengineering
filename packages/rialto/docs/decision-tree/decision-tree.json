@@ -293,6 +293,11 @@
           "notThis": "Tabs: steps imply sequence."
         },
         {
+          "need": "A multi-step form where later steps depend on earlier answers",
+          "use": ["Wizard"],
+          "notThis": "Steps alone: it only draws progress and holds no form state."
+        },
+        {
           "need": "Show the path to the current page",
           "use": ["Breadcrumb"],
           "notThis": "Sidebar: the path is not the structure."
