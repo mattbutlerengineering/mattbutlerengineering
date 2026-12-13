@@ -165,6 +165,48 @@ const inviteDataSchema: z.ZodSchema<InviteData> = z.object({
   status: z.string(),
 });
 
+/** Guest-safe Big Table proposal view (#11813). No requester identity, notes or ids. */
+export interface ProposalData {
+  venue: { name: string; slug: string; currencyCode: string };
+  /** Requested event date, YYYY-MM-DD. */
+  date: string;
+  status: "SENT" | "ACCEPTED" | "DECLINED" | "EXPIRED";
+  seatCount: number;
+  pricePerHeadCents: number | null;
+  minimumSpendCents: number | null;
+  depositCents: number;
+  arrangement: { tableIds: string[] };
+  floorPlan: { id: string; name: string; layoutJson: unknown } | null;
+  tables: Array<{
+    id: string;
+    name: string;
+    capacity: number;
+    floorPlanId: string | null;
+    shapeMetadata: unknown;
+  }>;
+}
+
+const proposalDataSchema: z.ZodSchema<ProposalData> = z.object({
+  venue: z.object({ name: z.string(), slug: z.string(), currencyCode: z.string() }),
+  date: z.string(),
+  status: z.enum(["SENT", "ACCEPTED", "DECLINED", "EXPIRED"]),
+  seatCount: z.number(),
+  pricePerHeadCents: z.number().nullable(),
+  minimumSpendCents: z.number().nullable(),
+  depositCents: z.number(),
+  arrangement: z.object({ tableIds: z.array(z.string()) }),
+  floorPlan: z.object({ id: z.string(), name: z.string(), layoutJson: z.unknown() }).nullable(),
+  tables: z.array(
+    z.object({
+      id: z.string(),
+      name: z.string(),
+      capacity: z.number(),
+      floorPlanId: z.string().nullable(),
+      shapeMetadata: z.unknown(),
+    })
+  ),
+});
+
 /** The booker's view of their party invite: RSVP counts only, no names. */
 export interface ManagedInviteSummary {
   invited: boolean;
@@ -399,6 +441,15 @@ export class ReservationsClient {
       `/public/v1/invites/${encodeURIComponent(token)}`,
       undefined,
       inviteDataSchema
+    );
+  }
+
+  /** Read a Big Table proposal by its link token (public, unauthenticated). 404 unknown or malformed. */
+  async getProposal(token: string): Promise<ProposalData> {
+    return this.client.getOne<ProposalData>(
+      `/public/v1/proposals/${encodeURIComponent(token)}`,
+      undefined,
+      proposalDataSchema
     );
   }
 

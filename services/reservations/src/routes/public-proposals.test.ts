@@ -1,0 +1,103 @@
+import { describe, it, expect, vi, beforeAll, beforeEach, afterAll } from "vitest";
+import { buildApp } from "../app.js";
+import type { FastifyInstance } from "fastify";
+import type { NotificationDispatcher } from "../notifications/index.js";
+import type { JobsPort } from "../transitions/ports.js";
+
+vi.mock("jose", () => ({
+  jwtVerify: vi.fn(),
+  createRemoteJWKSet: vi.fn(() => vi.fn()),
+}));
+
+vi.mock("../services/public-proposal.js", () => ({
+  getProposalPublicView: vi.fn(),
+}));
+
+import { getProposalPublicView } from "../services/public-proposal.js";
+
+function stubNotifications(): never {
+  return {
+    sendBookingConfirmation: vi.fn().mockResolvedValue(undefined),
+    sendBookingReminder: vi.fn().mockResolvedValue(undefined),
+    sendBookingModified: vi.fn().mockResolvedValue(undefined),
+    sendBookingCancelled: vi.fn().mockResolvedValue(undefined),
+    sendWinBack: vi.fn().mockResolvedValue(undefined),
+  } as unknown as NotificationDispatcher as never;
+}
+
+function stubJobs(): JobsPort {
+  return { schedule: vi.fn().mockResolvedValue("job"), cancel: vi.fn().mockResolvedValue(false) };
+}
+
+const TOKEN = "A".repeat(43);
+
+const VIEW = {
+  venue: { name: "The Oak Table", slug: "the-oak-table", currencyCode: "USD" },
+  date: "2027-01-15",
+  status: "SENT" as const,
+  seatCount: 16,
+  pricePerHeadCents: 9000,
+  minimumSpendCents: null,
+  depositCents: 50_000,
+  arrangement: { tableIds: ["t1"] },
+  floorPlan: { id: "fp1", name: "Main", layoutJson: { width: 800, height: 600 } },
+  tables: [{ id: "t1", name: "T1", capacity: 8, floorPlanId: "fp1", shapeMetadata: null }],
+};
+
+describe("GET /public/v1/proposals/:token", () => {
+  let app: FastifyInstance;
+
+  beforeAll(async () => {
+    process.env.AUTH_BYPASS_IN_TESTS = "true";
+    app = await buildApp({
+      logger: false,
+      notificationPort: stubNotifications(),
+      jobs: stubJobs(),
+    });
+    await app.ready();
+  });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  afterAll(async () => {
+    await app.close();
+    delete process.env.AUTH_BYPASS_IN_TESTS;
+  });
+
+  const get = (token: string, remoteAddress?: string) =>
+    app.inject({ method: "GET", url: `/public/v1/proposals/${token}`, remoteAddress });
+
+  it("returns only the allow-listed fields, without an Authorization header", async () => {
+    vi.mocked(getProposalPublicView).mockResolvedValue({
+      kind: "ok",
+      view: {
+        ...VIEW,
+        // Fields a leaky service could hand over; the route must drop them.
+        ...({ guestEmail: "jane@example.com", notes: "internal", venueId: "v1" } as object),
+      },
+    });
+    const res = await get(TOKEN);
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ data: VIEW });
+    expect(res.body).not.toMatch(/jane|internal|venueId/i);
+    expect(getProposalPublicView).toHaveBeenCalledWith(TOKEN);
+  });
+
+  it("answers 404 for an unknown or malformed token", async () => {
+    vi.mocked(getProposalPublicView).mockResolvedValue({ kind: "missing" });
+    const res = await get("nope");
+    expect(res.statusCode).toBe(404);
+    expect(res.json()).toMatchObject({ status: 404 });
+  });
+
+  it("rate limits repeated token guessing with 429", async () => {
+    vi.mocked(getProposalPublicView).mockResolvedValue({ kind: "missing" });
+    let last = 0;
+    for (let i = 0; i < 31; i += 1) {
+      last = (await get(TOKEN, "10.0.0.41")).statusCode;
+    }
+    expect(last).toBe(429);
+  });
+});
