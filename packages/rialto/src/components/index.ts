@@ -87,6 +87,7 @@ export * from "./Text";
 
 // ── Generative AI ───────────────────────────────
 export * from "./ChatPanel";
+export * from "./AgentLabel";
 
 // ── Media ──────────────────────────────────────
 export * from "./FileUpload";

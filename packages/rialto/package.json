@@ -38,6 +38,10 @@
       "types": "./dist/lib/components/Accordion/index.d.ts",
       "import": "./dist/lib/components/Accordion/index.js"
     },
+    "./AgentLabel": {
+      "types": "./dist/lib/components/AgentLabel/index.d.ts",
+      "import": "./dist/lib/components/AgentLabel/index.js"
+    },
     "./Alert": {
       "types": "./dist/lib/components/Alert/index.d.ts",
       "import": "./dist/lib/components/Alert/index.js"

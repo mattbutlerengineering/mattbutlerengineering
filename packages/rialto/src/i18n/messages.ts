@@ -271,6 +271,38 @@ export interface RialtoMessages {
   readonly chatFeedbackSent: string;
   /** ChatPanel: a rating or comment did not save. */
   readonly chatFeedbackFailed: string;
+  /** AgentLabel badge text. */
+  readonly agentLabel: string;
+  /** AgentLabel button name, given the badge text. */
+  readonly agentLabelButton: (label: string) => string;
+  /** AgentLabel popover title. */
+  readonly agentLabelTitle: string;
+  /** AgentLabel heading above the list of data the agent used. */
+  readonly agentLabelDataUsed: string;
+  /** AgentLabel closing line: the agent can be wrong. */
+  readonly agentLabelVerify: string;
+  /** UndoToast text: what the agent saved (`what` is the record's name). */
+  readonly agentSaved: (what: string) => string;
+  /** UndoToast button that reverses the save. */
+  readonly undo: string;
+  /** UndoToast: the last moment Undo works, as a clock time. */
+  readonly undoUntil: (time: string) => string;
+  /** UndoToast while the undo request is in flight. */
+  readonly undoing: string;
+  /** UndoToast after a successful undo. */
+  readonly undone: string;
+  /** UndoToast when the undo request failed. */
+  readonly undoFailed: string;
+  /** UndoToast once the window has closed. */
+  readonly undoExpired: string;
+  /** ContextChip group name: the screen the agent can see. */
+  readonly contextChipGroup: string;
+  /** ContextChip button that stops sharing the open screen. */
+  readonly contextStop: string;
+  /** ContextChip button that shares the open screen again. */
+  readonly contextResume: string;
+  /** ContextChip text while the screen is not shared. */
+  readonly contextOff: string;
   /** ChatPanel note under a reply whose proposed action the user cancelled. */
   readonly actionCancelled: string;
   /** ChatPanel form error when a confirmed write was not reported as saved. */
@@ -469,6 +501,22 @@ export const enUS: RialtoMessages = {
   chatFeedbackSend: "Send comment",
   chatFeedbackSent: "Comment sent",
   chatFeedbackFailed: "Your rating was not saved. Try again.",
+  agentLabel: "AI",
+  agentLabelButton: (label) => `${label}: what the agent did`,
+  agentLabelTitle: "What the agent did",
+  agentLabelDataUsed: "Data it used",
+  agentLabelVerify: "Check these results before you rely on them.",
+  agentSaved: (what) => `Agent saved ${what}`,
+  undo: "Undo",
+  undoUntil: (time) => `Undo until ${time}`,
+  undoing: "Undoing...",
+  undone: "Undone",
+  undoFailed: "Could not undo. Try again.",
+  undoExpired: "Undo window ended",
+  contextChipGroup: "What the agent can see",
+  contextStop: "Stop using this screen",
+  contextResume: "Use this screen",
+  contextOff: "Not shared with the agent",
   actionCancelled: "Cancelled. Nothing was changed.",
   actionNotSaved: "Couldn’t confirm the save. Check before trying again.",
   actionWontResend: "This card won’t send it again. To retry, ask for the change again.",

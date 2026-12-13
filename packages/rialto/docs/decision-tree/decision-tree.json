@@ -482,7 +482,12 @@
           "notThis": "display: none, which hides it from them too."
         },
         { "need": "Switch theme", "use": ["ThemeToggle"], "notThis": "A custom toggle." },
-        { "need": "A chat surface", "use": ["ChatPanel"], "notThis": "A custom message list." }
+        { "need": "A chat surface", "use": ["ChatPanel"], "notThis": "A custom message list." },
+        {
+          "need": "Mark a record or card the agent wrote and explain what it did",
+          "use": ["AgentLabel"],
+          "notThis": "Badge: it cannot say what the agent did or which data it used."
+        }
       ]
     },
     {

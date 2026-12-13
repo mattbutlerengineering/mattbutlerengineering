@@ -34,6 +34,7 @@ import {
   ChalkboardItem,
 } from "../../components/Chalkboard/Chalkboard";
 import { ChatPanel } from "../../components/ChatPanel/ChatPanel";
+import { AgentLabel } from "../../components/AgentLabel/AgentLabel";
 import { Checkbox } from "../../components/Checkbox/Checkbox";
 import { Collapsible } from "../../components/Collapsible/Collapsible";
 import { Combobox } from "../../components/Combobox/Combobox";
@@ -159,6 +160,7 @@ export type BarrelExportName =
   | "Card"
   | "Chalkboard"
   | "ChatPanel"
+  | "AgentLabel"
   | "Checkbox"
   | "Collapsible"
   | "Combobox"
@@ -381,6 +383,10 @@ export const COMPONENT_FIXTURES: Record<string, ComponentFixture> = {
         domainContext={{ schemas: [] }}
       />
     ),
+  },
+
+  AgentLabel: {
+    element: <AgentLabel did="Moved the party to table 4" dataUsed={["Floor plan"]} />,
   },
 
   Chalkboard: {

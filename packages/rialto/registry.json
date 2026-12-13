@@ -82,6 +82,47 @@
       "slots": []
     },
     {
+      "name": "AgentLabel",
+      "description": "A small \"AI\" badge for a record or card the agent wrote. With something to\nexplain it is a button that opens a popover: what the agent did, which data it\nused and a reminder to verify. With nothing to explain it is plain text, never\na button that opens an empty panel.\n\nNot for: a status that changes (use Badge), or a hint with no detail (use Tooltip).",
+      "importPath": "@mattbutlerengineering/rialto",
+      "props": [
+        {
+          "name": "did",
+          "type": "ReactNode",
+          "required": false,
+          "description": "What the agent did, in a sentence."
+        },
+        {
+          "name": "dataUsed",
+          "type": "readonly string[] | undefined",
+          "required": false,
+          "description": "The data the agent used, one entry each (e.g. \"Tonight's covers\")."
+        },
+        {
+          "name": "label",
+          "type": "string | undefined",
+          "required": false,
+          "description": "Badge text. Defaults to the locale's \"AI\"."
+        },
+        {
+          "name": "className",
+          "type": "string | undefined",
+          "required": false
+        }
+      ],
+      "slots": [],
+      "keyboard": [
+        {
+          "press": "Enter / Space",
+          "action": "Opens or closes the explanation"
+        },
+        {
+          "press": "Escape",
+          "action": "Closes it and returns focus to the badge"
+        }
+      ]
+    },
+    {
       "name": "Alert",
       "description": "Props for the Alert component, an inline feedback message used to communicate\ncontextual information, success confirmations, warnings, or errors within a page flow.\n\nDismissible alerts animate out and call `onDismiss` after the exit transition completes.\n\nNot for: a page-wide notice (use Banner) or a passing confirmation (use ToastProvider).",
       "importPath": "@mattbutlerengineering/rialto",

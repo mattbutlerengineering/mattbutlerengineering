@@ -41,6 +41,7 @@ const BARREL_COMPONENT_NAMES: readonly BarrelExportName[] = [
   "Card",
   "Chalkboard",
   "ChatPanel",
+  "AgentLabel",
   "Checkbox",
   "Collapsible",
   "Combobox",
