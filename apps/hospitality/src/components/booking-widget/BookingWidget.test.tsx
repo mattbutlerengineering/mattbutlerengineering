@@ -106,7 +106,12 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
   Badge: ({ children }: { children: React.ReactNode }) => <span>{children}</span>,
   Skeleton: () => <div data-testid="skeleton" />,
   SkeletonGroup: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-  Alert: ({ children }: { children: React.ReactNode }) => <div data-testid="alert">{children}</div>,
+  Alert: ({ children, title }: { children: React.ReactNode; title?: string }) => (
+    <div data-testid="alert">
+      {title ? <strong>{title}</strong> : null}
+      {children}
+    </div>
+  ),
   EmptyState: ({
     heading,
     description,
@@ -455,6 +460,7 @@ describe("BookingWidget", () => {
           "This member link isn't active. Showing the dates open to everyone."
         )
       ).toBeDefined();
+      expect(screen.getByText("Member link not active")).toBeDefined();
       const expectedMax = addDays(venueDate(new Date(), "America/New_York"), 14);
       expect((screen.getByLabelText("Date") as HTMLInputElement).max).toBe(expectedMax);
     });

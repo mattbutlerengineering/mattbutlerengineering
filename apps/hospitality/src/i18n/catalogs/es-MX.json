@@ -1676,6 +1676,7 @@
     "member_banner_one": "Los miembros reservan {{count}} día antes",
     "member_banner_many": "Los miembros reservan {{count}} de días antes",
     "member_banner_other": "Los miembros reservan {{count}} días antes",
+    "member_invalid_title": "Enlace de miembro no activo",
     "member_invalid": "Este enlace de miembro no está activo. Mostramos las fechas abiertas para todos.",
     "estimatedWait": "Espera estimada: ~{{minutes}} min",
     "dateParty": {
