@@ -114,6 +114,10 @@ it("streams events as they occur", async () => {
 
 `evals/mcp/` holds a labelled eval of whether a client model picks the right MCP tool, passes the right arguments and stops at the write confirmation step (ADR-052 E3). `cases.json` is for tuning; `cases.holdout.json` is never used to tune tool descriptions. `pnpm test` runs the pure scorer and a stub-model run of every case with no model calls. `pnpm eval:mcp [--holdout] [--model <id>]` runs the cases against a live model (needs `ANTHROPIC_API_KEY`, costs money, not in CI) and prints one JSON score per case plus a summary of passes, tool calls, tool errors and tokens.
 
+## Chat golden-transcript eval
+
+`evals/chat/` scores the chat's tool choices and answers against fixed, synthetic cases (#11914): `cases.json` (user message, context, expected tool calls with key arguments, answer properties such as mentions the date or no invented table), `score.ts`, `gate.ts` (default 90% pass rate, at most 5 points under `baseline.json`) and `recorded/synthetic-outputs.json` (recorded model outputs the tests score offline). `pnpm eval:chat:check` runs the offline tests; `pnpm eval:chat --live` runs the cases against the live model with the real system prompt and tool definitions (Owner-run: needs a key and costs money); `--recorded <file>` scores a recorded run. Every case must be `synthetic: true`: never commit chat text, guest or venue data from a real trace. `.github/workflows/chat-eval.yml` runs on the files in `evals/chat/trigger-paths.json` and requires a `chat-eval:` line in the PR body.
+
 ## Commands
 
 ```bash

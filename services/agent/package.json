@@ -22,7 +22,9 @@
     "db:migrate": "prisma migrate dev",
     "db:migrate:deploy": "prisma migrate deploy",
     "db:migrate:status": "prisma migrate status",
-    "db:studio": "prisma studio"
+    "db:studio": "prisma studio",
+    "eval:chat": "tsx --env-file=.env evals/chat/run.ts",
+    "eval:chat:check": "vitest run evals/chat"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.114",
