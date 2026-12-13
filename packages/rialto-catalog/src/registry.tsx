@@ -84,6 +84,7 @@ import {
   Select,
   Sidebar,
   Skeleton,
+  SourceChip,
   Slider,
   SplitScreenExit,
   Stack,
@@ -675,6 +676,10 @@ export const { registry, handlers, executeAction } = defineRegistry(catalog, {
           {slotOr(children, props.children)}
         </Badge>
       ),
+
+      SourceChip: typed<ComponentProps<typeof SourceChip>>(({ props }) => (
+        <SourceChip n={props.n} label={props.label} href={props.href} />
+      )),
 
       Avatar: ({ props }: any) => (
         <Avatar

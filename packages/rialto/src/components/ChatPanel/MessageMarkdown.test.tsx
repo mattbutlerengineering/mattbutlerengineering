@@ -74,4 +74,52 @@ describe("MessageMarkdown", () => {
     const starts = [...container.querySelectorAll("ol")].map((list) => list.start);
     expect(starts).toEqual([1, 2, 3]);
   });
+
+  describe("citations", () => {
+    const sources = [
+      { id: "r1", label: "Reservation for Avery Chen", href: "/reservations/r1" },
+      { id: "g1", label: "Guest note" },
+    ];
+
+    it("turns [^1] into a numbered chip that opens the record", () => {
+      render(<MessageMarkdown text="Avery booked for four.[^1]" sources={sources} />);
+      expect(
+        screen.getByRole("link", { name: "Source 1: Reservation for Avery Chen" })
+      ).toHaveAttribute("href", "/reservations/r1");
+      expect(screen.queryByText(/\[\^1\]/)).not.toBeInTheDocument();
+    });
+
+    it("renders a source with no href as a non-link chip", () => {
+      render(<MessageMarkdown text="Allergic to nuts [^2]" sources={sources} />);
+      expect(screen.queryByRole("link")).not.toBeInTheDocument();
+      expect(screen.getByText("Source 2: Guest note")).toBeInTheDocument();
+    });
+
+    it("leaves a citation with no matching source as typed", () => {
+      render(<MessageMarkdown text="Unknown [^3] and [^1]" sources={sources.slice(0, 1)} />);
+      expect(screen.getByText(/\[\^3\]/)).toBeInTheDocument();
+      expect(screen.getAllByRole("link")).toHaveLength(1);
+    });
+
+    it("leaves [^1] as typed when the message has no sources", () => {
+      render(<MessageMarkdown text="Plain [^1]" />);
+      expect(screen.getByText(/\[\^1\]/)).toBeInTheDocument();
+    });
+
+    it("never renders an unsafe href as a link, and keeps HTML as text", () => {
+      render(
+        <MessageMarkdown
+          text="<b>x</b>[^1]"
+          sources={[{ id: "x", label: "Bad", href: "javascript:alert(1)" }]}
+        />
+      );
+      expect(screen.queryByRole("link")).not.toBeInTheDocument();
+      expect(screen.getByText(/<b>x<\/b>/)).toBeInTheDocument();
+    });
+
+    it("works inside list items", () => {
+      render(<MessageMarkdown text={"- Booked [^1]"} sources={sources} />);
+      expect(screen.getByRole("listitem")).toContainElement(screen.getByRole("link"));
+    });
+  });
 });

@@ -1,6 +1,7 @@
 import { ChatPanel, DataList, Text } from "@mattbutlerengineering/rialto";
-import type { ActionDescription, PendingAction } from "@mattbutlerengineering/rialto";
+import type { ActionDescription, PendingAction, Starter } from "@mattbutlerengineering/rialto";
 import { ComponentPageLayout, Section } from "../components/ComponentPageLayout";
+import { CodeBlock } from "../components/CodeBlock";
 import { DoDont } from "../components/DoDont";
 import type { DoDontItem } from "../components/DoDont";
 import { PropsTable } from "../components/PropsTable";
@@ -24,7 +25,41 @@ function describeAction(action: PendingAction): ActionDescription {
   return { title: `Book ${name}`, details: [] };
 }
 
-const STARTERS = ["Book a table for 4 tonight at 7", "How many covers do we have tonight?"];
+const STARTERS: readonly Starter[] = [
+  {
+    label: "Book a table",
+    description: "Draft a booking to confirm",
+    prompt: "Book a table for 4 tonight at 7",
+  },
+  {
+    label: "Tonight's covers",
+    description: "How full the night is",
+    prompt: "How many covers do we have tonight?",
+  },
+  {
+    label: "Move bookings",
+    description: "See a plan before it runs",
+    prompt: "Move tonight's 7pm bookings to 8pm",
+  },
+  {
+    label: "Ask me a question",
+    description: "See a clarifying question",
+    prompt: "Ask me which service to book",
+  },
+];
+
+const TOOL_WORDS: Readonly<Record<string, string>> = {
+  get_covers: "Checking covers",
+  make_reservation: "Booking the table",
+  find_bookings: "Finding the 7:00 PM bookings",
+  move_bookings: "Moving them to 8:00 PM",
+  notify_guests: "Telling the guests",
+};
+
+/** The host's words for a running tool: what staff read in Agent Activity. */
+function describeTool(tool: string): string {
+  return TOOL_WORDS[tool] ?? tool.replace(/_/g, " ");
+}
 
 const STREAM_EVENTS: PropDef[] = [
   {
@@ -36,7 +71,13 @@ const STREAM_EVENTS: PropDef[] = [
     name: "tool_status",
     type: "{ tool, status, failed?, pending?, ... }",
     description:
-      "A tool started (running) or finished (complete). Drives the activity line and the saved state.",
+      "A tool started (running) or finished (complete). Drives Agent Activity and the saved state.",
+  },
+  {
+    name: "plan",
+    type: "{ planId, steps: [{ id, label }] }",
+    description:
+      "The steps of a multi-step action, shown as a Plan Preview. Proceed and Cancel go back as the next user turn.",
   },
   {
     name: "element",
@@ -55,9 +96,27 @@ const STREAM_EVENTS: PropDef[] = [
     description: "A read result shown as a Resource Card.",
   },
   {
+    name: "sources",
+    type: "{ sources: [{ id, label, href? }] }",
+    description:
+      "Records the reply cites. [^1] in the text is the first one; see Source Chip. A sources field on a text line works too.",
+  },
+  {
     name: "permission_denied",
     type: "{ toolName, reason }",
     description: "The caller may not use a tool. Shown as an alert that says how to fix it.",
+  },
+  {
+    name: "suggestions",
+    type: "{ items: string[] }",
+    description:
+      "One to three next steps, shown as Follow Up Chips under the latest reply and cleared on the next send. An empty list is ignored.",
+  },
+  {
+    name: "question",
+    type: "{ id, prompt, options: { value, label }[], multi?, allowOther? }",
+    description:
+      "A clarifying question, shown as a Choice Card one at a time. The answer is sent as the next user turn.",
   },
   { name: "trace", type: "{ traceId }", description: "Id of the turn, used to attach feedback." },
 ];
@@ -133,6 +192,7 @@ export function ChatPanelPage() {
             getAccessToken={() => "demo"}
             suggestions={STARTERS}
             describeAction={describeAction}
+            describeTool={describeTool}
           />
         </div>
       </Section>
@@ -142,7 +202,7 @@ export function ChatPanelPage() {
           The host supplies a stream function. It performs the request and yields each decoded
           NDJSON line. Rialto never makes the request itself.
         </Text>
-        <pre className={styles.code}>
+        <CodeBlock>
           {`<ChatPanel
   api={agentEndpoint}
   stream={streamNdjson}
@@ -153,7 +213,7 @@ export function ChatPanelPage() {
   onFeedback={sendFeedback}
   onClose={close}
 />`}
-        </pre>
+        </CodeBlock>
       </Section>
 
       <Section title="Stream events">
@@ -187,7 +247,7 @@ export function ChatPanelPage() {
             {
               label: "Announcements",
               value:
-                "The message list is a polite log region today. The Agent Design Guide sets the target: one status region (#11999).",
+                'The message list is a labelled group with no live region. One visually hidden status region says "Generating reply" (or the running tool step) while the agent works, and "Reply ready" once when it ends. Each message is an article named "You said" or "Agent said".',
             },
             { label: "Motion", value: "Streaming effects follow prefers-reduced-motion." },
           ]}

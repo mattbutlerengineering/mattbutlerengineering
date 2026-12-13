@@ -1,0 +1,57 @@
+.chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 1.5rem;
+  min-block-size: 1.5rem;
+  margin-inline: var(--rialto-space-2xs);
+  padding-inline: var(--rialto-space-xs);
+  border-radius: var(--rialto-radius-round);
+  background: var(--rialto-surface-recessed);
+  color: var(--rialto-text-primary);
+  font-size: var(--rialto-text-sm);
+  line-height: 1;
+  text-decoration: none;
+  vertical-align: baseline;
+  transition:
+    background-color var(--rialto-duration-fast) var(--rialto-ease-precision),
+    color var(--rialto-duration-fast) var(--rialto-ease-precision);
+}
+
+/* The chip reads small inside a sentence; the touch target is still 44px. */
+.link::before {
+  content: "";
+  position: absolute;
+  inset-block: calc((1.5rem - 44px) / 2);
+  inset-inline: calc((1.5rem - 44px) / 2);
+}
+
+.link:hover {
+  background: var(--rialto-surface-elevated);
+  color: var(--rialto-text-primary);
+}
+
+.link:focus-visible {
+  outline: 2px solid transparent;
+  box-shadow: var(--rialto-shadow-focus);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chip {
+    transition: none;
+  }
+}
+
+/* Visually hidden, still announced: the full "Source N: record" name. */
+.srOnly {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}

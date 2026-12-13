@@ -1,8 +1,8 @@
 import { DataList, Text } from "@mattbutlerengineering/rialto";
 import { ComponentPageLayout, Section } from "../components/ComponentPageLayout";
+import { CodeBlock } from "../components/CodeBlock";
 import { DoDont } from "../components/DoDont";
 import type { DoDontItem } from "../components/DoDont";
-import styles from "./chat-pages.module.css";
 
 const HOW_IT_WORKS = [
   {
@@ -88,12 +88,12 @@ export function GenerativeUIPage() {
     >
       <Section title="How it works">
         <DataList items={HOW_IT_WORKS} />
-        <pre className={styles.code}>
+        <CodeBlock>
           {`<ChatPanel
   registry={registry}   // maps element types to Rialto components
   ...
 />`}
-        </pre>
+        </CodeBlock>
       </Section>
 
       <Section title="When to use it">

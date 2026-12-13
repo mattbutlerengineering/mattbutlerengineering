@@ -9,10 +9,13 @@ import {
 import type {
   ChatMessage,
   ChatMessageElement,
+  ChatSource,
+  ChatQuestion,
   FieldDescriptor,
   PendingAction,
   ResourceCardData,
 } from "./types.js";
+import { useAgentProgress, usePlanAnswer } from "./agentSteps.js";
 import {
   abandonNote,
   addPending,
@@ -41,13 +44,16 @@ import {
 } from "./conversationStore.js";
 import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
 
-export type { ChatMessage, ChatMessageElement, FieldDescriptor, PendingAction };
+export type { ChatMessage, ChatMessageElement, ChatSource, FieldDescriptor, PendingAction };
 
 import {
   toPendingAction,
   toWireMessage,
+  toFollowUps,
+  toQuestion,
   isFieldDescriptor,
   isSaveReport,
+  mergeSources,
   type NDJSONLine,
   type StreamWatcher,
   type PermissionDenial,
@@ -91,6 +97,8 @@ export function useChatStream({
   const [saved, setSaved] = useState<SavedAction[]>([]);
   const pendingEntry = entries.find((e) => !e.action.fields) ?? entries.at(-1);
   const [activeTool, setActiveTool] = useState<string | null>(null);
+  const { activity, plan, setPlan, clearAgent, beginAgent, observeAgent, endAgent } =
+    useAgentProgress();
   const [permissionDenials, setPermissionDenials] = useState<PermissionDenial[]>([]);
   const [queued, setQueued] = useState<string | null>(null);
   // Read by send() and the end of a reply, both of which run outside a render.
@@ -257,9 +265,10 @@ export function useChatStream({
     setSaved([]);
     setError(null);
     setActiveTool(null);
+    clearAgent();
     setPermissionDenials([]);
     setConversationId(crypto.randomUUID());
-  }, [setMessages, setEntries]);
+  }, [setMessages, setEntries, clearAgent]);
 
   // Another chat with the same key finished a turn or started over: show what it shows.
   useEffect(() => {
@@ -383,17 +392,24 @@ export function useChatStream({
       setIsStreaming(true);
       setError(null);
       setActiveTool(null);
+      beginAgent();
       setPermissionDenials([]);
 
       let assistantContent = "";
       const elements: ChatMessageElement[] = [];
       const cards: ResourceCardData[] = [];
       let traceId: string | undefined;
+      let sources: ChatSource[] = [];
+      let followUps: string[] = [];
+      let question: ChatQuestion | undefined;
       const withExtras = (msg: ChatMessage): ChatMessage => ({
         ...msg,
         ...(traceId ? { traceId } : {}),
+        ...(sources.length > 0 ? { sources: [...sources] } : {}),
         ...(elements.length > 0 ? { elements: [...elements] } : {}),
         ...(cards.length > 0 ? { cards: [...cards] } : {}),
+        ...(followUps.length > 0 ? { followUps } : {}),
+        ...(question ? { question } : {}),
       });
       const currentMessages = baseMessages;
       let proposedHere = false;
@@ -430,6 +446,7 @@ export function useChatStream({
             }
             continue;
           }
+          if (Array.isArray(line.sources)) sources = mergeSources(sources, line.sources);
           const proposed = toPendingAction(line);
           if (proposed) {
             proposedHere = true;
@@ -466,10 +483,28 @@ export function useChatStream({
               ...currentMessages,
               withExtras({ role: "assistant", content: assistantContent }),
             ]);
+          } else if (line.type === "sources") {
+            setMessages([
+              ...currentMessages,
+              withExtras({ role: "assistant", content: assistantContent }),
+            ]);
+          } else if (line.type === "suggestions" || line.type === "question") {
+            // Empty or malformed lines change nothing; a later question replaces an earlier one.
+            if (line.type === "suggestions") followUps = toFollowUps(line);
+            else question = toQuestion(line) ?? question;
+            if (followUps.length > 0 || question) {
+              setMessages([
+                ...currentMessages,
+                withExtras({ role: "assistant", content: assistantContent }),
+              ]);
+            }
           } else if (line.type === "trace" && line.traceId) {
             traceId = line.traceId;
           } else if (line.type === "tool_status" && line.tool) {
             setActiveTool(line.status === "running" ? line.tool : null);
+            observeAgent(line);
+          } else if (line.type === "plan") {
+            observeAgent(line);
           } else if (line.type === "permission_denied" && line.toolName) {
             const denial: PermissionDenial = {
               toolName: line.toolName,
@@ -481,7 +516,12 @@ export function useChatStream({
 
         if (abortControllerRef.current === null) return;
 
-        const replied = assistantContent !== "" || elements.length > 0 || cards.length > 0;
+        const replied =
+          assistantContent !== "" ||
+          elements.length > 0 ||
+          cards.length > 0 ||
+          followUps.length > 0 ||
+          !!question;
         const finalMessages = replied
           ? [...currentMessages, withExtras({ role: "assistant", content: assistantContent })]
           : currentMessages;
@@ -489,6 +529,7 @@ export function useChatStream({
         keepProposingTurn();
 
         setActiveTool(null);
+        endAgent(true);
         // A queued message follows a reply only when nothing waits on the user: sending
         // past a proposed write would abandon a card they have not seen yet.
         const next = takeQueued();
@@ -513,6 +554,7 @@ export function useChatStream({
         // A stopped reply can end after the next one began: that one owns the state now.
         if (abortControllerRef.current !== controller) return;
         setActiveTool(null);
+        endAgent(false);
         streamingRef.current = false;
         setIsStreaming(false);
         returnQueued();
@@ -545,6 +587,9 @@ export function useChatStream({
       persistGone,
       setMessages,
       setEntries,
+      beginAgent,
+      observeAgent,
+      endAgent,
     ]
   );
 
@@ -584,6 +629,8 @@ export function useChatStream({
     [streamRequest, t, setMessages, setEntries, confirmKey, storeSource]
   );
 
+  const answerPlan = usePlanAnswer(plan, setPlan, send);
+
   /** Follows a confirmed proposal until the server says whether it was written. */
   const watchSave = useCallback(
     (entry: PendingEntry, confirmed: PendingAction, after: number): StreamWatcher => {
@@ -622,7 +669,12 @@ export function useChatStream({
             settled = true;
             const action = { ...confirmed, fields: confirmed.fields };
             savedAfterRef.current = new Set([...savedAfterRef.current, after]);
-            setSaved((prev) => [...prev, { action, after }]);
+            const undoableUntil =
+              typeof line.undoableUntil === "string" ? line.undoableUntil : undefined;
+            setSaved((prev) => [
+              ...prev,
+              { action, after, ...(undoableUntil ? { undoableUntil } : {}) },
+            ]);
             setEntries((prev) => removePending(prev, actionId));
           }
           return false;
@@ -762,6 +814,9 @@ export function useChatStream({
     saved,
     queued,
     activeTool,
+    activity,
+    plan,
+    answerPlan,
     permissionDenials,
     send,
     stop,

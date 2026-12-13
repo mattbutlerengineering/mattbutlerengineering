@@ -10,9 +10,9 @@ are in `git log`; none of their numbers carry over.
 ## Result
 
 `apps/gen/src/components/TemplateGallery.tsx` ships **44** templates. They reach
-**71 of 77** catalog components.
+**71 of 78** catalog components.
 
-Unreached (6): ErrorBoundary, GlobalNav, GuestCards, Navbar, ReservationList, SplitScreenExit.
+Unreached (7): ErrorBoundary, GlobalNav, GuestCards, Navbar, ReservationList, SourceChip, SplitScreenExit.
 
 Before #9655 the gallery had 38 templates reaching 54 of 77. The 15 components it gained
 are CommandPalette, ContextMenu, FileUpload, HoverCard, ImageUpload, Meter, Progress,
@@ -63,10 +63,10 @@ Counted from source for this pass:
 
 - `packages/rialto/src/components/` has **103** component directories (`_ambient` is a
   shared utility directory, not a component).
-- **85** of them have a co-located `*.catalog.ts`.
+- **86** of them have a co-located `*.catalog.ts`.
 - **8** of those are marked `include: false` and are kept out of the catalog: Calendar,
   ChatPanel, DatePicker, DateRange, Form, FormField, TimePicker, Toast.
-- That leaves **77** components on offer.
+- That leaves **78** components on offer.
 
 The 18 directories with no catalog metadata are Chalkboard, Champagne, Constellation,
 Contour, DustMotes, Ember, FeedbackDialog, Fireflies, FlipDot, Letterboard, NeonSign,
@@ -83,7 +83,7 @@ The usage column is one signal: occurrences of `\b<ComponentName>\b` across
 this pass. It shows which components are proven in shipping product surfaces, and it is
 what ranks the unreached list.
 
-## Coverage table (all 77 catalog components)
+## Coverage table (all 78 catalog components)
 
 | Component        | Reached?    | Template and the phrase the claim rests on                                                                                     | Usage |
 | ---------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------ | ----- |
@@ -147,6 +147,7 @@ what ranks the unreached list.
 | Sidebar          | Yes (#9655) | manager-back-office ("a sidebar")                                                                                              | 12    |
 | Skeleton         | Yes         | loading-empty-states ("Skeleton loading placeholders")                                                                         | 186   |
 | Slider           | Yes (#9655) | survey-form ("sliders for rating")                                                                                             | 26    |
+| SourceChip       | No          |                                                                                                                                | 4     |
 | SplitScreenExit  | No          |                                                                                                                                | 5     |
 | Stack            | Implied     | layout primitive, no prompt names it                                                                                           | 1482  |
 | Stat             | Yes         | analytics-dashboard, sales-dashboard, metrics-ticker (each names "Stat"), manager-back-office ("headline numbers")             | 85    |
@@ -165,9 +166,9 @@ what ranks the unreached list.
 | Tooltip          | Yes         | help-center-page ("help Tooltips")                                                                                             | 54    |
 | Tree             | Yes (#9655) | floor-plan-browser ("as a tree")                                                                                               | 12    |
 
-Reached: 68 by a claim, plus 3 implied primitives, makes 71. Unreached: 6.
+Reached: 68 by a claim, plus 3 implied primitives, makes 71. Unreached: 7.
 
-## The unreached six, ranked by usage
+## The unreached seven, ranked by usage
 
 | Rank | Component       | Usage | Why no template asks for it                                                                                                     |
 | ---- | --------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------- |
@@ -176,10 +177,11 @@ Reached: 68 by a claim, plus 3 implied primitives, makes 71. Unreached: 6.
 | 3    | ErrorBoundary   | 10    | A safety wrapper with no text of its own. Nobody asks for one by describing a screen.                                           |
 | 4    | Navbar          | 10    | A side navigation panel, the same job as Sidebar. A prompt that says "a sidebar" names Sidebar, so Navbar is not credited.      |
 | 5    | SplitScreenExit | 5     | A closing transition for a finished flow, not something a still screen shows.                                                   |
-| 6    | GuestCards      | 2     | A chat-reply element like ReservationList: cards are filled from a guest lookup tool's result.                                  |
+| 6    | SourceChip      | 4     | A numbered citation that cites a record the chat reply already holds. A still gallery screen has no claim to cite.              |
+| 7    | GuestCards      | 2     | A chat-reply element like ReservationList: cards are filled from a guest lookup tool's result.                                  |
 
 Listbox and DateRangePicker were the two gaps worth a template; both now have one
-(host-stand-sections, covers-report). The six above are unreached for a reason that a
+(host-stand-sections, covers-report). The seven above are unreached for a reason that a
 prompt should not paper over.
 
 ## Templates changed by #9655

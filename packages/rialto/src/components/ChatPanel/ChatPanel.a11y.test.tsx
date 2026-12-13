@@ -149,6 +149,38 @@ describe("ChatPanel streaming announcements (#11999)", () => {
     expect(screen.getByRole("article", { name: "You said" })).toHaveTextContent("Hi");
   });
 
+  it.each([
+    [
+      "a question",
+      {
+        type: "question",
+        id: "q1",
+        prompt: "Lunch or dinner?",
+        options: [
+          { value: "l", label: "Lunch" },
+          { value: "d", label: "Dinner" },
+        ],
+      },
+    ],
+    [
+      "a resource card",
+      {
+        type: "resource_card",
+        cardId: "c1",
+        toolName: "get_covers",
+        title: "Covers",
+        fields: [{ field: "covers", kind: "number", label: "Covers", value: 4 }],
+      },
+    ],
+  ])("announces that the reply is ready when it is only %s, with no text", async (_name, line) => {
+    const user = userEvent.setup();
+    renderPanel(async function* () {
+      yield line;
+    });
+    await user.type(screen.getByRole("textbox", { name: /chat input/i }), "Hi{Enter}");
+    expect(await within(screen.getByRole("status")).findByText("Reply ready")).toBeInTheDocument();
+  });
+
   it("says nothing stale when a turn is stopped before any reply", async () => {
     const user = userEvent.setup();
     renderPanel(async function* () {

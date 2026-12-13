@@ -1,0 +1,124 @@
+.root {
+  align-self: flex-start;
+  display: flex;
+  flex-direction: column;
+  gap: var(--rialto-space-2xs);
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  padding: var(--rialto-space-xs) var(--rialto-space-sm);
+  border-radius: var(--rialto-radius-soft);
+  background: var(--rialto-surface-recessed);
+  color: var(--rialto-text-secondary);
+  font-family: var(--rialto-font-sans);
+  font-size: var(--rialto-text-sm);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rialto-space-2xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  min-inline-size: 0;
+}
+
+.row,
+.summary {
+  display: flex;
+  align-items: center;
+  gap: var(--rialto-space-sm);
+  min-block-size: 44px;
+  min-inline-size: 0;
+  inline-size: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+}
+
+.rowButton,
+.summary {
+  cursor: pointer;
+  border-radius: var(--rialto-radius-default);
+}
+
+.rowButton:hover,
+.summary:hover {
+  color: var(--rialto-text-primary);
+}
+
+.rowButton:focus-visible,
+.summary:focus-visible {
+  outline: var(--rialto-focus-ring-width) solid transparent;
+  box-shadow: var(--rialto-shadow-focus);
+}
+
+.label {
+  flex: 1;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  color: var(--rialto-text-primary);
+}
+
+.status {
+  flex-shrink: 0;
+  font-size: var(--rialto-text-sm);
+  color: var(--rialto-text-secondary);
+}
+
+.icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  inline-size: 16px;
+  block-size: 16px;
+  border-radius: var(--rialto-radius-round);
+}
+
+.running {
+  border: 2px solid var(--rialto-border-strong);
+  border-block-start-color: var(--rialto-text-secondary);
+  animation: spin var(--rialto-duration-cinematic) linear infinite;
+}
+
+.done {
+  color: var(--rialto-success);
+}
+
+.failed {
+  color: var(--rialto-error);
+}
+
+.detail {
+  margin: 0;
+  padding-inline-start: calc(16px + var(--rialto-space-sm));
+  padding-block-end: var(--rialto-space-xs);
+  font-size: var(--rialto-text-sm);
+  color: var(--rialto-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Under reduced motion the ring sits still; the status word carries the state. */
+.root[data-reduced-motion="true"] .running {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .running {
+    animation: none;
+  }
+}
