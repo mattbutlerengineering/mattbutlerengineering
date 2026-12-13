@@ -1,0 +1,135 @@
+import { describe, expect, it, vi } from "vitest";
+import { GEN_WRITE_TOOL_NAMES } from "./gen-runner.js";
+import {
+  GUESTS_TOLD_REASON,
+  UNDO_WINDOW_MS,
+  UNDOABLE_WRITE_TOOLS,
+  undoWindowOpen,
+  withUndoReport,
+} from "./gen-undo-window.js";
+
+const V1_UNDOABLE = [
+  "change_tonight_availability",
+  "end_tonight_change",
+  "close_dates",
+  "set_special_hours",
+  "reopen_closure",
+  "close_repeating_days",
+  "set_regular_hours",
+  "pause_online_booking",
+  "resume_online_booking",
+  "pause_tables",
+  "resume_tables",
+];
+
+const NOW = Date.parse("2026-12-14T20:00:00.000Z");
+
+function source(items: object[] | Error) {
+  const listChanges = vi.fn(async () => {
+    if (items instanceof Error) throw items;
+    return { total: items.length, offset: 0, items };
+  });
+  return { api: { availability: { listChanges } } as never, venueId: "v1", listChanges };
+}
+
+const saved = { applied: true, outcome: "saved" as const };
+const change = (over: object = {}) => ({
+  id: "chg_1",
+  at: new Date(NOW).toISOString(),
+  notifiedGuests: false,
+  ...over,
+});
+
+describe("undo classification", () => {
+  it("covers exactly the v1 availability writes and nothing else", () => {
+    expect([...UNDOABLE_WRITE_TOOLS].sort()).toEqual([...V1_UNDOABLE].sort());
+  });
+
+  it("every undoable tool is a declared write tool", () => {
+    for (const name of UNDOABLE_WRITE_TOOLS) {
+      expect(GEN_WRITE_TOOL_NAMES as readonly string[]).toContain(name);
+    }
+  });
+
+  it("every other declared write tool's saved result says it is not undoable, with a reason", async () => {
+    const others = GEN_WRITE_TOOL_NAMES.filter((name) => !UNDOABLE_WRITE_TOOLS.has(name));
+    expect(others.length).toBeGreaterThan(0);
+    for (const name of others) {
+      const result = await withUndoReport(name, saved, source([]), NOW);
+      expect(result).toMatchObject({
+        undo: { undoable: false, reason: expect.stringMatching(/\S/) },
+      });
+    }
+  });
+
+  it("an unclassified tool name fails closed to not undoable", async () => {
+    const result = await withUndoReport("brand_new_write_tool", saved, source([change()]), NOW);
+    expect(result).toMatchObject({ undo: { undoable: false } });
+  });
+
+  it("send_win_back says guests were contacted", async () => {
+    const result = (await withUndoReport("send_win_back", saved, source([]), NOW)) as {
+      undo: { reason: string };
+    };
+    expect(result.undo.reason).toBe(GUESTS_TOLD_REASON);
+  });
+});
+
+describe("withUndoReport for an undoable tool", () => {
+  it("adds changeId and an expiresAt one window after the change", async () => {
+    const result = await withUndoReport("close_dates", saved, source([change()]), NOW);
+    expect(result).toEqual({
+      ...saved,
+      undo: { changeId: "chg_1", expiresAt: new Date(NOW + UNDO_WINDOW_MS).toISOString() },
+    });
+  });
+
+  it("the window is ten minutes", () => {
+    expect(UNDO_WINDOW_MS).toBe(10 * 60 * 1000);
+  });
+
+  it("is not undoable when the change told guests", async () => {
+    const result = await withUndoReport(
+      "close_dates",
+      saved,
+      source([change({ notifiedGuests: true })]),
+      NOW
+    );
+    expect(result).toMatchObject({ undo: { undoable: false, reason: GUESTS_TOLD_REASON } });
+  });
+
+  it("is not undoable when the newest change predates this write (nothing was recorded)", async () => {
+    const old = change({ at: new Date(NOW - 60 * 60 * 1000).toISOString() });
+    const result = await withUndoReport("pause_tables", saved, source([old]), NOW);
+    expect(result).toMatchObject({ undo: { undoable: false } });
+  });
+
+  it("is not undoable when the history lookup fails, and the save result stands", async () => {
+    const result = await withUndoReport("close_dates", saved, source(new Error("boom")), NOW);
+    expect(result).toMatchObject({ ...saved, undo: { undoable: false } });
+  });
+
+  it("leaves a result that did not save untouched, and does not look anything up", async () => {
+    const src = source([change()]);
+    for (const result of [
+      { error: "no", outcome: "refused" },
+      { pendingConfirmation: true },
+      { outcome: "not-executed" },
+    ]) {
+      expect(await withUndoReport("close_dates", result, src, NOW)).toBe(result);
+    }
+    expect(src.listChanges).not.toHaveBeenCalled();
+  });
+});
+
+describe("undoWindowOpen", () => {
+  it("is open before and closed at or after expiry", () => {
+    const at = new Date(NOW).toISOString();
+    expect(undoWindowOpen(at, NOW + UNDO_WINDOW_MS - 1)).toBe(true);
+    expect(undoWindowOpen(at, NOW + UNDO_WINDOW_MS)).toBe(false);
+  });
+
+  it("an unreadable timestamp is closed", () => {
+    expect(undoWindowOpen("nope", NOW)).toBe(false);
+  });
+});

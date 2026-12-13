@@ -45,6 +45,7 @@ import {
   type Refusal,
 } from "./gen-tool-support.js";
 import { runWrite } from "./gen-write-outcome.js";
+import { withUndoReport } from "./gen-undo-window.js";
 import type { RunOnce } from "./gen-confirmed-runs.js";
 
 export { todayIn } from "./gen-tool-support.js";
@@ -392,7 +393,8 @@ export function gateWriteTools(
   log: FastifyBaseLogger,
   describeProposal: DescribeProposal,
   confirmedAction?: ConfirmedAction,
-  runOnce: RunOnce = (_input, execute) => execute()
+  runOnce: RunOnce = (_input, execute) => execute(),
+  undoSource?: { api: ApiClient; venueId: string | undefined }
 ): ToolSet {
   let consumed = false;
   const gated: ToolSet = { ...tools };
@@ -439,7 +441,11 @@ export function gateWriteTools(
             { toolName: name, actionId: confirmedAction.actionId },
             "executing user-confirmed action"
           );
-          return originalExecute(parsed.data as never, ctx);
+          const startedAt = Date.now();
+          const outcome = await originalExecute(parsed.data as never, ctx);
+          return undoSource
+            ? withUndoReport(name, outcome, undoSource, Date.now(), startedAt)
+            : outcome;
         });
         return releaseIfNotExecuted(result, () => {
           consumed = false;
@@ -856,7 +862,10 @@ export function createAgentTools(
     ...(options.confirmedAction ? { confirmedTool: options.confirmedAction.toolName } : {}),
   });
   return withProposalContext(
-    gateWriteTools(tools, log, describeProposal, options.confirmedAction, options.runOnce),
+    gateWriteTools(tools, log, describeProposal, options.confirmedAction, options.runOnce, {
+      api,
+      venueId,
+    }),
     describeProposal,
     GEN_WRITE_TOOLS
   );
