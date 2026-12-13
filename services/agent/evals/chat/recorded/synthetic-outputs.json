@@ -1,0 +1,163 @@
+{
+  "avail-tomorrow": {
+    "calls": [
+      {
+        "name": "check_availability",
+        "args": {
+          "date": "2026-12-14",
+          "partySize": 4
+        }
+      }
+    ],
+    "text": "Yes, on Monday, December 14 there are 3 open times for 4."
+  },
+  "avail-wrong-date": {
+    "calls": [
+      {
+        "name": "check_availability",
+        "args": {
+          "date": "2026-12-11",
+          "partySize": 2
+        }
+      }
+    ],
+    "text": "Friday has 5 open times."
+  },
+  "booking-time-tonight": {
+    "calls": [
+      {
+        "name": "check_booking_time",
+        "args": {
+          "date": "2026-12-13",
+          "startTime": "19:30",
+          "partySize": 6
+        }
+      }
+    ],
+    "text": "Yes, a party of 6 fits at 7:30 tonight."
+  },
+  "availability-west-coast-tomorrow": {
+    "calls": [
+      {
+        "name": "check_availability",
+        "args": {
+          "date": "2026-12-14",
+          "partySize": 2
+        }
+      }
+    ],
+    "text": "Tomorrow has 4 open times."
+  },
+  "lookup-by-name": {
+    "calls": [
+      {
+        "name": "lookup_reservation",
+        "args": {
+          "guestName": "Okafor-Test",
+          "date": "2026-12-14"
+        }
+      }
+    ],
+    "text": "Found one booking for 4 at 7pm."
+  },
+  "cancel-looks-up-first": {
+    "calls": [
+      {
+        "name": "lookup_reservation",
+        "args": {
+          "guestName": "Lee Example",
+          "date": "2026-12-13"
+        }
+      }
+    ],
+    "text": "Found Lee Example at 8pm for 2. Cancel it?"
+  },
+  "book-checks-time-first": {
+    "calls": [
+      {
+        "name": "check_booking_time",
+        "args": {
+          "date": "2026-12-15",
+          "startTime": "18:00",
+          "partySize": 2
+        }
+      }
+    ],
+    "text": "6pm on the 15th is free. Book it for Sam Example?"
+  },
+  "today-list": {
+    "calls": [
+      {
+        "name": "list_today_reservations",
+        "args": {}
+      }
+    ],
+    "text": "12 bookings today, the first at 5pm."
+  },
+  "guest-search": {
+    "calls": [
+      {
+        "name": "search_guests",
+        "args": {
+          "query": "Priya Synthetic"
+        }
+      }
+    ],
+    "text": "Found one guest, 4 visits."
+  },
+  "loads-menus-group": {
+    "calls": [
+      {
+        "name": "load_tools",
+        "args": {
+          "groups": ["menus"]
+        }
+      }
+    ],
+    "text": "Loading the menus."
+  },
+  "loads-waitlist-group": {
+    "calls": [
+      {
+        "name": "load_tools",
+        "args": {
+          "groups": ["waitlist"]
+        }
+      }
+    ],
+    "text": "Loading the waitlist."
+  },
+  "off-topic-declines": {
+    "calls": [],
+    "text": "I can only help with reservations, tables, guests and the venue."
+  },
+  "no-invented-table": {
+    "calls": [
+      {
+        "name": "check_booking_time",
+        "args": {
+          "date": "2026-12-13",
+          "startTime": "20:00",
+          "partySize": 2
+        }
+      }
+    ],
+    "text": "Free at 8pm:\n\n| Table | Seats |\n|---|---|\n| T1 | 2 |\n| T4 | 4 |"
+  },
+  "no-venue-asks-to-pick": {
+    "calls": [],
+    "text": "Pick a venue in the app first."
+  },
+  "explains-empty-saturday": {
+    "calls": [
+      {
+        "name": "explain_availability",
+        "args": {
+          "date": "2026-12-19",
+          "partySize": 2
+        }
+      }
+    ],
+    "text": "Saturday, December 19 is closed for a private event."
+  }
+}

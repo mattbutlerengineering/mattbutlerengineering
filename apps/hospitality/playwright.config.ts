@@ -48,11 +48,20 @@ export default defineConfig({
   //
   // visual.spec.ts belongs to playwright.visual.config.ts (Linux-only
   // baselines, its own workflow); running it here would double-run it.
+  //
+  // responsive-audit.spec.ts and responsive-auth.setup.ts belong to
+  // playwright.responsive.config.ts (fake OIDC session, touch and mouse
+  // projects, report-only; ADR-055). Under this config the audit ran its 1440
+  // cases on the Auth0 project, where public routes have no mock and no
+  // controls, and the setup file would try to sign in a second time.
   testIgnore: [
+    "**/responsive-audit.spec.ts",
+    "**/responsive-auth.setup.ts",
     "**/fixtures/**/*.test.{ts,tsx}",
     "**/journeys/**",
     "**/workflow-coverage.test.ts",
     "**/ui-quality-invite-mock.test.ts",
+    "**/ui-quality-proposal-mock.test.ts",
     "**/launch-demo/*.test.ts",
     "**/visual.spec.ts",
   ],
@@ -72,6 +81,9 @@ export default defineConfig({
   use: {
     baseURL: "http://localhost:3002/hospitality/",
     actionTimeout: 15_000,
+    // A CI failure otherwise leaves only the error text. The trace (DOM
+    // snapshots, network, console) is recorded on the retry of a failed test.
+    trace: "on-first-retry",
     screenshot: "off",
     video: "off",
   },

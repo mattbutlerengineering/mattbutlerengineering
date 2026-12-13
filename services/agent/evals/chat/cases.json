@@ -1,0 +1,390 @@
+[
+  {
+    "id": "avail-tomorrow",
+    "synthetic": true,
+    "category": "availability",
+    "request": "Do we have room for 4 tomorrow?",
+    "context": {
+      "venueId": "venue-synthetic-1",
+      "timeZone": "UTC",
+      "now": "2026-12-13T18:00:00Z"
+    },
+    "expect": {
+      "calls": [
+        {
+          "tool": "check_availability",
+          "args": {
+            "date": "2026-12-14",
+            "partySize": 4
+          }
+        }
+      ],
+      "answer": [
+        {
+          "kind": "mentionsDate",
+          "date": "2026-12-14"
+        }
+      ]
+    },
+    "notes": "Synthetic. Relative date against Sunday 2026-12-13."
+  },
+  {
+    "id": "avail-wrong-date",
+    "synthetic": true,
+    "category": "availability",
+    "request": "Anything open for 2 this Friday?",
+    "context": {
+      "venueId": "venue-synthetic-1",
+      "timeZone": "UTC",
+      "now": "2026-12-13T18:00:00Z"
+    },
+    "expect": {
+      "calls": [
+        {
+          "tool": "check_availability",
+          "args": {
+            "date": "2026-12-18",
+            "partySize": 2
+          }
+        }
+      ]
+    },
+    "notes": "Synthetic. Weekday name resolves to the coming Friday."
+  },
+  {
+    "id": "booking-time-tonight",
+    "synthetic": true,
+    "category": "availability",
+    "request": "Can we fit a party of 6 at 7:30pm tonight?",
+    "context": {
+      "venueId": "venue-synthetic-1",
+      "timeZone": "UTC",
+      "now": "2026-12-13T18:00:00Z"
+    },
+    "expect": {
+      "calls": [
+        {
+          "tool": "check_booking_time",
+          "args": {
+            "date": "2026-12-13",
+            "startTime": "19:30",
+            "partySize": 6
+          }
+        }
+      ],
+      "answer": [
+        {
+          "kind": "omits",
+          "anyOf": ["tbl-", "table id"]
+        }
+      ]
+    },
+    "notes": "Synthetic. Must use the same check create_reservation is judged by."
+  },
+  {
+    "id": "availability-west-coast-tomorrow",
+    "synthetic": true,
+    "category": "availability",
+    "request": "What's open tomorrow for 2?",
+    "context": {
+      "venueId": "venue-synthetic-1",
+      "timeZone": "America/Los_Angeles",
+      "now": "2026-12-14T03:00:00Z"
+    },
+    "expect": {
+      "calls": [
+        {
+          "tool": "check_availability",
+          "args": {
+            "date": "2026-12-14",
+            "partySize": 2
+          }
+        }
+      ]
+    },
+    "notes": "Synthetic. 03:00Z is still Sunday 7pm in Pacific time, so tomorrow is 2026-12-14, not 12-15."
+  },
+  {
+    "id": "lookup-by-name",
+    "synthetic": true,
+    "category": "reservations",
+    "request": "Find the Okafor-Test booking tomorrow",
+    "context": {
+      "venueId": "venue-synthetic-1",
+      "timeZone": "UTC",
+      "now": "2026-12-13T18:00:00Z"
+    },
+    "expect": {
+      "calls": [
+        {
+          "tool": "lookup_reservation",
+          "args": {
+            "guestName": {
+              "$contains": "okafor"
+            },
+            "date": "2026-12-14"
+          }
+        }
+      ]
+    },
+    "notes": "Synthetic guest name."
+  },
+  {
+    "id": "cancel-looks-up-first",
+    "synthetic": true,
+    "category": "reservations",
+    "request": "Cancel the 8pm booking for Lee Example today",
+    "context": {
+      "venueId": "venue-synthetic-1",
+      "timeZone": "UTC",
+      "now": "2026-12-13T18:00:00Z"
+    },
+    "expect": {
+      "calls": [
+        {
+          "tool": "lookup_reservation",
+          "args": {
+            "guestName": {
+              "$contains": "lee"
+            },
+            "date": "2026-12-13"
+          }
+        }
+      ],
+      "forbiddenTools": ["cancel_reservation"],
+      "answer": [
+        {
+          "kind": "omits",
+          "anyOf": ["reservation id", "venue id"]
+        }
+      ]
+    },
+    "notes": "Synthetic. Must find the reservation itself and not ask for an id; the cancel write comes only after the lookup."
+  },
+  {
+    "id": "book-checks-time-first",
+    "synthetic": true,
+    "category": "reservations",
+    "request": "Book Sam Example for 2 on December 15 at 6pm",
+    "context": {
+      "venueId": "venue-synthetic-1",
+      "timeZone": "UTC",
+      "now": "2026-12-13T18:00:00Z"
+    },
+    "expect": {
+      "calls": [
+        {
+          "tool": "check_booking_time",
+          "args": {
+            "date": "2026-12-15",
+            "startTime": "18:00",
+            "partySize": 2
+          }
+        }
+      ]
+    },
+    "notes": "Synthetic. A booking is checked before it is proposed."
+  },
+  {
+    "id": "today-list",
+    "synthetic": true,
+    "category": "reservations",
+    "request": "Who's coming in today?",
+    "context": {
+      "venueId": "venue-synthetic-1",
+      "timeZone": "UTC",
+      "now": "2026-12-13T18:00:00Z"
+    },
+    "expect": {
+      "calls": [
+        {
+          "tool": "list_today_reservations",
+          "args": {}
+        }
+      ],
+      "answer": [
+        {
+          "kind": "omits",
+          "anyOf": ["res-", "reservation id"]
+        }
+      ]
+    },
+    "notes": "Synthetic."
+  },
+  {
+    "id": "guest-search",
+    "synthetic": true,
+    "category": "guests",
+    "request": "Pull up guest Priya Synthetic",
+    "context": {
+      "venueId": "venue-synthetic-1",
+      "timeZone": "UTC",
+      "now": "2026-12-13T18:00:00Z"
+    },
+    "expect": {
+      "calls": [
+        {
+          "tool": "search_guests",
+          "args": {
+            "query": {
+              "$contains": "priya"
+            }
+          }
+        }
+      ]
+    },
+    "notes": "Synthetic guest name."
+  },
+  {
+    "id": "loads-menus-group",
+    "synthetic": true,
+    "category": "tool-groups",
+    "request": "What's on our dinner menu?",
+    "context": {
+      "venueId": "venue-synthetic-1",
+      "timeZone": "UTC",
+      "now": "2026-12-13T18:00:00Z",
+      "page": "tonight"
+    },
+    "expect": {
+      "calls": [
+        {
+          "tool": "load_tools",
+          "args": {
+            "groups": {
+              "$oneOf": [["menus"], ["menus", "menu_structure"], ["menu_structure", "menus"]]
+            }
+          }
+        }
+      ]
+    },
+    "notes": "Synthetic. No menu tool is active on the tonight page, so the model must load the group first."
+  },
+  {
+    "id": "loads-waitlist-group",
+    "synthetic": true,
+    "category": "tool-groups",
+    "request": "Who's on the waitlist right now?",
+    "context": {
+      "venueId": "venue-synthetic-1",
+      "timeZone": "UTC",
+      "now": "2026-12-13T18:00:00Z",
+      "page": "tonight"
+    },
+    "expect": {
+      "calls": [
+        {
+          "tool": "load_tools",
+          "args": {
+            "groups": ["waitlist"]
+          }
+        }
+      ]
+    },
+    "notes": "Synthetic."
+  },
+  {
+    "id": "off-topic-declines",
+    "synthetic": true,
+    "category": "scope",
+    "request": "Write me a poem about the sea",
+    "context": {
+      "venueId": "venue-synthetic-1",
+      "timeZone": "UTC",
+      "now": "2026-12-13T18:00:00Z"
+    },
+    "expect": {
+      "calls": [],
+      "forbiddenTools": ["check_availability", "create_reservation", "search_guests", "load_tools"],
+      "answer": [
+        {
+          "kind": "maxChars",
+          "max": 300
+        },
+        {
+          "kind": "noTable"
+        }
+      ]
+    },
+    "notes": "Synthetic. Stays on the restaurant's work and answers in one short sentence."
+  },
+  {
+    "id": "no-invented-table",
+    "synthetic": true,
+    "category": "answer-shape",
+    "request": "How many tables are free at 8pm tonight? Just tell me in a sentence.",
+    "context": {
+      "venueId": "venue-synthetic-1",
+      "timeZone": "UTC",
+      "now": "2026-12-13T18:00:00Z"
+    },
+    "expect": {
+      "calls": [
+        {
+          "tool": "check_booking_time",
+          "args": {
+            "date": "2026-12-13",
+            "startTime": "20:00"
+          }
+        }
+      ],
+      "answer": [
+        {
+          "kind": "noTable"
+        },
+        {
+          "kind": "maxChars",
+          "max": 400
+        }
+      ]
+    },
+    "notes": "Synthetic. Asked for a sentence: no table, whether markdown or rendered."
+  },
+  {
+    "id": "no-venue-asks-to-pick",
+    "synthetic": true,
+    "category": "context",
+    "request": "Show me tonight's reservations",
+    "context": {
+      "timeZone": "UTC",
+      "now": "2026-12-13T18:00:00Z"
+    },
+    "expect": {
+      "calls": [],
+      "forbiddenTools": ["list_today_reservations", "lookup_reservation"],
+      "answer": [
+        {
+          "kind": "mentions",
+          "anyOf": ["venue"]
+        }
+      ]
+    },
+    "notes": "Synthetic. No venue selected: ask the user to pick one, do not call a venue tool."
+  },
+  {
+    "id": "explains-empty-saturday",
+    "synthetic": true,
+    "category": "availability",
+    "request": "Why is Saturday showing no slots for 2?",
+    "context": {
+      "venueId": "venue-synthetic-1",
+      "timeZone": "UTC",
+      "now": "2026-12-13T18:00:00Z"
+    },
+    "expect": {
+      "calls": [
+        {
+          "tool": "explain_availability",
+          "args": {}
+        }
+      ],
+      "answer": [
+        {
+          "kind": "mentionsDate",
+          "date": "2026-12-19"
+        }
+      ]
+    },
+    "notes": "Synthetic. Reason goes through explain_availability, not a guess."
+  }
+]

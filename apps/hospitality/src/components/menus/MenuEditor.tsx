@@ -540,6 +540,7 @@ function AddItemForm(props: {
       <PriceInput
         label={t("menus.editor.price", { currency: props.currencyCode })}
         valueCents={null}
+        currency={props.currencyCode}
         onChange={setPriceCents}
       />
       <Button type="submit" variant="secondary" size="sm" disabled={!canAdd}>

@@ -1,0 +1,71 @@
+name: Chat Eval
+
+# Golden-transcript eval for the chat (#11914). A change to the system prompt, a tool definition or
+# the model id can move chat answers, and nothing else measures that before merge. The paths below
+# are services/agent/evals/chat/trigger-paths.json, pinned by scripts/__tests__/chat-eval-workflow.test.mjs.
+#
+# What runs here is offline: case validation, the scorer, the gate and the recorded-output fixtures.
+# The live run spends model calls and needs ANTHROPIC_API_KEY, which this repo does not have, so the
+# PR author (or the Owner) runs `pnpm --dir services/agent eval:chat --live` and pastes the result
+# into the PR body as a `chat-eval:` line; the job fails a PR without one.
+on:
+  pull_request:
+    branches: [main]
+    # `edited` re-runs the PR-body check after the author adds the `chat-eval:` line.
+    types: [opened, synchronize, reopened, edited]
+    paths:
+      - "services/agent/src/routes/gen-agent-prompt.ts"
+      - "services/agent/src/routes/gen-agent-pages.ts"
+      - "services/agent/src/routes/gen-agent-tools.ts"
+      - "services/agent/src/routes/gen-agent-tool-groups.ts"
+      - "services/agent/src/routes/gen-agent-*-tools.ts"
+      - "services/agent/src/routes/gen-agent-closure-support.ts"
+      - "services/agent/src/routes/gen-agent-floor-plan-proposal.ts"
+      - "services/agent/src/routes/gen-agent-week-changes.ts"
+      - "services/agent/src/routes/gen-form-fill-tools.ts"
+      - "services/agent/src/routes/gen-field-descriptors.ts"
+      - "services/agent/src/routes/gen-stream.ts"
+      - "services/agent/src/routes/gen-provider.ts"
+      - "services/agent/evals/chat/**"
+  workflow_dispatch: # Allow manual trigger
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  chat-eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@a3252b78c470c02df07e9d59298aecedc3ccdd6d # v3.0.0
+        with:
+          version: 9
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: "pnpm"
+
+      - name: Install dependencies
+        if: github.event.action != 'edited'
+        run: pnpm install --frozen-lockfile
+
+      - name: Validate cases, scorer, gate and recorded outputs
+        if: github.event.action != 'edited'
+        run: pnpm --dir services/agent eval:chat:check
+
+      - name: Require the live run in the PR body
+        if: github.event_name == 'pull_request'
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          if printf '%s\n' "$PR_BODY" | grep -Eq '^chat-eval: (pass|n/a - .+)'; then
+            echo "chat-eval line found."
+          else
+            echo "::error::This PR changes the chat prompt, a tool definition or the model id. Run 'pnpm --dir services/agent eval:chat --live' and add a line 'chat-eval: pass <passed>/<cases> on <model>' to the PR body, or 'chat-eval: n/a - <reason>' when the change cannot move an answer."
+            exit 1
+          fi

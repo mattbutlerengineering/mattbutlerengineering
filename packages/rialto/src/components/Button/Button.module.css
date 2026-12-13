@@ -177,8 +177,10 @@
 }
 
 /* Coarse-pointer (touch) devices need a 44px WCAG 2.5.8 target-size floor on
-   the compact .sm variant; mouse/trackpad density is untouched. */
+   every size, so a row of controls stays level; mouse/trackpad density is
+   untouched. */
 @media (pointer: coarse) {
+  .button,
   .sm {
     min-block-size: 44px;
   }

@@ -33,3 +33,18 @@
     transition: none;
   }
 }
+
+/* Touch devices: every IconButton size is at least a 44px square (WCAG 2.5.8, ADR-054). */
+@media (pointer: coarse) {
+  .iconButton,
+  .sm,
+  .lg {
+    inline-size: 44px;
+    block-size: 44px;
+  }
+}
+
+/* Decorative wrapper: hidden from assistive tech, invisible to layout. */
+.icon {
+  display: contents;
+}

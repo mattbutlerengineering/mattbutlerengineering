@@ -1,0 +1,27 @@
+# Component guidance
+
+One page per component: when to use it, copy, states, accessibility, consistency, do and don't. Pages state what the source and tests show, so a statement here that the code contradicts is a bug in the page. They link to, and do not restate, the [decision tree](../decision-tree/index.md), the [content guide](../content/index.md), the [patterns](../patterns/index.md), the [token rules](../../CLAUDE.md) and the [responsive checklist](../../../../docs/ui-quality/responsive.md).
+
+New component: copy [TEMPLATE.md](TEMPLATE.md) to `<Name>.md`. `scripts/component-guidance.test.ts` fails a component that has no page and is not in `docs/components/guidance-baseline.json`. That baseline is a ratchet: it only shrinks. Writing a page for a listed component means deleting its entry; the test fails until you do.
+
+## Written
+
+| Component                         | Job                              |
+| --------------------------------- | -------------------------------- |
+| [Button](Button.md)               | Run an action                    |
+| [IconButton](IconButton.md)       | Run an action with an icon only  |
+| [Input](Input.md)                 | One line of text                 |
+| [TextArea](TextArea.md)           | Several lines of text            |
+| [Select](Select.md)               | Pick one value from a fixed list |
+| [Checkbox](Checkbox.md)           | Toggle a yes or no choice        |
+| [Dialog](Dialog.md)               | Modal task or detail             |
+| [ConfirmDialog](ConfirmDialog.md) | Ask a yes or no question         |
+| [Alert](Alert.md)                 | Inline message about one area    |
+| [Banner](Banner.md)               | Page-level message               |
+| [EmptyState](EmptyState.md)       | Nothing to show yet              |
+| [Skeleton](Skeleton.md)           | Loading placeholder              |
+| [DropdownMenu](DropdownMenu.md)   | List of actions from a trigger   |
+| [Tag](Tag.md)                     | Removable or selectable label    |
+| [Badge](Badge.md)                 | Status or count label            |
+
+Every other component is listed in `guidance-baseline.json` and still needs a page, in batches by docs category (form-fields, feedback, layout, data-display, navigation, overlays). Tracking issue: #11925.
