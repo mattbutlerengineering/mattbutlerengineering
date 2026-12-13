@@ -1,6 +1,6 @@
-import type { KeyboardEvent } from "react";
+import type { KeyboardEvent, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Skeleton } from "@mattbutlerengineering/rialto";
+import { Skeleton, SkeletonGroup } from "@mattbutlerengineering/rialto";
 import type { AvailabilityDaySummary } from "@mbe/types";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { presentDay } from "./day-summary.js";
@@ -49,6 +49,18 @@ function spaceHandlers(onSpace: () => void) {
 }
 
 /**
+ * Whether the grid is still waiting on its read: loading, or nothing read yet. Once some days
+ * are in, a date the read left out stays blank rather than turning the list back into a status.
+ */
+export function hasPendingDays(
+  byDate: ReadonlyMap<string, AvailabilityDaySummary>,
+  isLoading: boolean,
+  loadFailed: boolean | undefined
+): boolean {
+  return !loadFailed && (isLoading || byDate.size === 0);
+}
+
+/**
  * Phone and tablet fallback for the calendar grid (ux.md S2): one row per day, each opening
  * the day drawer, with the weekday and date always visible. A plain list of buttons, so
  * Tab walks the days in order and no grid roles are promised on a stacked layout.
@@ -58,7 +70,8 @@ export function AvailabilityAgenda(props: AvailabilityAgendaProps) {
   const { t } = useTranslation();
   const format = useVenueFormat();
 
-  return (
+  // `placeholder` is what a day still on its way shows; only a loading list is given one.
+  const renderList = (placeholder: ReactNode) => (
     <ul className={styles.agenda} aria-label={props.label}>
       {dates.map((date) => {
         const summary = byDate.get(date);
@@ -112,7 +125,7 @@ export function AvailabilityAgenda(props: AvailabilityAgendaProps) {
                 {holiday && <span className={styles.holiday}> {holiday}</span>}
               </span>{" "}
               {isLoading || !summary ? (
-                !props.loadFailed && <Skeleton variant="text" width="100%" height={16} />
+                !props.loadFailed && placeholder
               ) : (
                 <span className={styles.details} aria-hidden="true">
                   <span className={styles.label}>{view.label} </span>
@@ -134,5 +147,13 @@ export function AvailabilityAgenda(props: AvailabilityAgendaProps) {
         );
       })}
     </ul>
+  );
+  // One status region for the whole loading list, not one per row.
+  return hasPendingDays(byDate, isLoading, props.loadFailed) ? (
+    <SkeletonGroup>
+      {renderList(<Skeleton variant="text" width="100%" height={16} />)}
+    </SkeletonGroup>
+  ) : (
+    renderList(null)
   );
 }

@@ -1,6 +1,15 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
 import { useTranslation } from "react-i18next";
-import { Skeleton } from "@mattbutlerengineering/rialto";
+import { Skeleton, SkeletonGroup } from "@mattbutlerengineering/rialto";
 import { addDays } from "@mbe/availability";
 import type { AvailabilityDaySummary } from "@mbe/types";
 import { useVenueFormat, type VenueFormat } from "../../hooks/useVenueFormat.js";
@@ -19,7 +28,7 @@ import {
 import { filterDaySummary, type ServiceFilter } from "./service-filter.js";
 import { useHolidayNames } from "./use-holidays.js";
 import { periodLabel } from "./period.js";
-import { AvailabilityAgenda } from "./AvailabilityAgenda.js";
+import { AvailabilityAgenda, hasPendingDays } from "./AvailabilityAgenda.js";
 import styles from "./AvailabilityCalendar.module.css";
 
 export interface AvailabilityCalendarProps {
@@ -78,10 +87,14 @@ interface CellProps {
   readonly onKeyDown: (event: KeyboardEvent<HTMLButtonElement>, date: string) => void;
 }
 
+/** What a day still on its way shows; set only while the grid is loading, inside its SkeletonGroup. */
+const PlaceholderContext = createContext<ReactNode>(null);
+
 function Cell(props: CellProps) {
   const { date, summary, isLoading, detailed, isToday, isSelected, isPicked, isTabStop } = props;
   const { isMuted, handlers, isDraft, holiday, difference } = props;
   const { t } = useTranslation();
+  const placeholder = useContext(PlaceholderContext);
   const { format, serviceFilter, sectionNames } = props;
 
   const view = presentDay(date, summary, detailed, t, format, serviceFilter, sectionNames);
@@ -152,7 +165,7 @@ function Cell(props: CellProps) {
           {holiday && <span className={styles.holiday}> {holiday}</span>}
         </span>{" "}
         {isLoading || !summary ? (
-          !props.loadFailed && <Skeleton variant="text" width="100%" height={16} />
+          !props.loadFailed && placeholder
         ) : (
           <span className={styles.details} aria-hidden="true">
             {detailed ? (
@@ -366,7 +379,7 @@ export function AvailabilityCalendar(props: AvailabilityCalendarProps) {
     );
   }
 
-  const grid = (
+  const gridBody = (
     <div ref={gridRef} className={styles.calendar} aria-label={gridLabel} role="grid">
       <div role="row" className={styles.row}>
         {(weeks[0] ?? []).map((date, column) => (
@@ -416,6 +429,16 @@ export function AvailabilityCalendar(props: AvailabilityCalendarProps) {
         </div>
       ))}
     </div>
+  );
+  // One status region for the whole loading grid, not one per cell.
+  const grid = hasPendingDays(byDate, isLoading, loadFailed) ? (
+    <SkeletonGroup>
+      <PlaceholderContext value={<Skeleton variant="text" width="100%" height={16} />}>
+        {gridBody}
+      </PlaceholderContext>
+    </SkeletonGroup>
+  ) : (
+    gridBody
   );
   if (legend === null) return grid;
   return (
