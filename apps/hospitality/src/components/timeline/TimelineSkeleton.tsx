@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { Skeleton, Text } from "@mattbutlerengineering/rialto";
+import { Skeleton, SkeletonGroup, Text } from "@mattbutlerengineering/rialto";
 import styles from "./TimelineSkeleton.module.css";
 
 // Tracks HEADER_HEIGHT in TimelineGrid.tsx (hour band + now strip), so loading does not shift rows.
@@ -19,10 +19,12 @@ export function TimelineSkeleton() {
       <Text as="span" className={styles.visuallyHidden}>
         {t("timeline.skeleton.loading")}
       </Text>
-      <Skeleton variant="rect" height={HEADER_HEIGHT} />
-      {Array.from({ length: ROW_COUNT }, (_, row) => (
-        <Skeleton key={row} variant="rect" height={ROW_HEIGHT} />
-      ))}
+      <SkeletonGroup>
+        <Skeleton variant="rect" height={HEADER_HEIGHT} />
+        {Array.from({ length: ROW_COUNT }, (_, row) => (
+          <Skeleton key={row} variant="rect" height={ROW_HEIGHT} />
+        ))}
+      </SkeletonGroup>
     </div>
   );
 }
