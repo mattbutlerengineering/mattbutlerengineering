@@ -801,5 +801,14 @@
     "first_seen": "2026-12-09",
     "last_seen": "2026-12-09",
     "escalated_at": null
+  },
+  "hospitality|p/:token|r3|bugs/failed-request": {
+    "issue": 11939,
+    "carrier": "issue",
+    "state": "open",
+    "severity": "P2",
+    "first_seen": "2026-12-13",
+    "last_seen": "2026-12-13",
+    "escalated_at": null
   }
 }
