@@ -1,6 +1,9 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { AgentDesignGuidePage } from "./AgentDesignGuidePage";
+import { AgentLabelPage } from "./AgentLabelPage";
+import { ContextChipPage } from "./ContextChipPage";
+import { UndoToastPage } from "./UndoToastPage";
 import { ChatPanelPage } from "./ChatPanelPage";
 import { GenerativeUIPage } from "./GenerativeUIPage";
 import { ProposalCardPage } from "./ProposalCardPage";
@@ -16,6 +19,9 @@ const PAGES = [
   { name: "Proposal Card", Page: ProposalCardPage },
   { name: "Resource Card", Page: ResourceCardPage },
   { name: "Generative UI", Page: GenerativeUIPage },
+  { name: "Agent Label", Page: AgentLabelPage },
+  { name: "Undo Toast", Page: UndoToastPage },
+  { name: "Context Chip", Page: ContextChipPage },
 ] as const;
 
 describe.each(PAGES)("$name page", ({ name, Page }) => {
