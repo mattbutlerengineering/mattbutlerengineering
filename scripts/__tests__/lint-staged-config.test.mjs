@@ -51,9 +51,9 @@ describe("lint-staged formats every staged file it claims to handle", () => {
     // package-relative glob like `src/**` matched nothing, the rule was off,
     // and `eslint --fix` deleted its disable comments as unused (PR #6724).
     const file = "apps/hospitality/src/i18n/runtime.tsx";
-    const eslintCmd = commandsFor(TS_GLOB, [file]).find((c) => c.startsWith("eslint"));
+    const eslintCmd = commandsFor(TS_GLOB, [file]).find((c) => c.includes("eslint"));
     const args = eslintCmd
-      .replace(/^eslint --fix\s*/, "")
+      .replace(/^pnpm --dir \S+ exec eslint --fix\s*/, "")
       .replace(/"[^"]*\.tsx?"/g, "")
       .trim()
       .split(/\s+/)
@@ -66,6 +66,23 @@ describe("lint-staged formats every staged file it claims to handle", () => {
     );
     const rule = JSON.parse(printed).rules["mbe-local/no-literal-ui-strings"];
     expect(rule?.[0] ?? rule).toBe(2);
+  }, 30_000);
+
+  it("respects a package's own eslint-suppressions.json baseline at commit time", () => {
+    // Regression: lint-staged always runs from the repo root, but ESLint 10's
+    // suppressions feature resolves `eslint-suppressions.json` relative to
+    // its OWN cwd, with no override for reading (only `--suppressions-location`
+    // for where `--suppress-all`/`--prune-suppressions` would write). Running
+    // `eslint --fix <absolute path>` with the repo root as cwd therefore never
+    // finds apps/hospitality's suppressions file, so its ~59 already-accepted
+    // playwright/* violations surface as fresh errors on every commit that
+    // touches the file — even one that never goes near those lines, exactly
+    // as CI's own `pnpm turbo run lint` (cwd = the package dir) does not.
+    const file = "apps/hospitality/e2e/timeline-phone-dialogs.spec.ts";
+    const eslintCmd = commandsFor(TS_GLOB, [file]).find((c) => c.includes("eslint"));
+    expect(() =>
+      execFileSync("bash", ["-c", eslintCmd], { cwd: ROOT, stdio: "pipe" })
+    ).not.toThrow();
   }, 30_000);
 
   it("covers the non-ts file types ESLint never sees", () => {
