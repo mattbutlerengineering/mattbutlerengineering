@@ -186,6 +186,8 @@ export function ReopenClosureDialog(props: ReopenClosureDialogProps) {
   const reachable = props.notifiable ?? cancelled ?? 0;
   const [tell, setTell] = useState(true);
   const [failure, setFailure] = useState<Failure | null>(null);
+  // The closure changed under this dialog: its copy is stale, so it cannot be reopened from here.
+  const [stale, setStale] = useState(false);
   const format = useVenueFormat();
   // One date of a range, or "" for all of it. Only a bounded range can give a date back.
   const [date, setDate] = useState("");
@@ -252,10 +254,11 @@ export function ReopenClosureDialog(props: ReopenClosureDialogProps) {
       const gone = (error as { statusCode?: number } | null)?.statusCode === 404;
       if (gone || conflictOf(error)?.code === "version-conflict") {
         // The closure changed under this dialog, whose copy of it is now stale: bring the page to
-        // what is saved and close, so the next Reopen is built from the new one.
+        // what is saved. The dialog stays, with the sentence, until it is closed (ADR-057: a toast
+        // is never the only copy), so the next Reopen is built from the new one.
         refresh();
-        toast({ title: t("availabilitySpecial.reopen.changed"), variant: "error" });
-        onClose();
+        setStale(true);
+        setFailure({ text: t("availabilitySpecial.reopen.changed"), listed: [], unlisted: 0 });
         return;
       }
       setFailure(failureOf(error, t));
@@ -297,7 +300,7 @@ export function ReopenClosureDialog(props: ReopenClosureDialogProps) {
             variant="primary"
             onClick={() => void reopen()}
             isLoading={isPending}
-            disabled={cancelled === null}
+            disabled={cancelled === null || stale}
           >
             {words?.confirm ??
               t(

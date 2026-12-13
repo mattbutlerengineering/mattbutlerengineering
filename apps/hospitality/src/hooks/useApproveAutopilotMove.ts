@@ -44,6 +44,8 @@ export function useApproveAutopilotMove(
   const api = useApiClient();
   const queryClient = useQueryClient();
   const [pendingMoveId, setPendingMoveId] = useState<string | null>(null);
+  // A refused approval is shown by the page, in its region (ADR-057); the next approval clears it.
+  const [failure, setFailure] = useState<{ title: string; detail: string } | null>(null);
 
   const refresh = useCallback(() => {
     for (const key of [
@@ -144,6 +146,7 @@ export function useApproveAutopilotMove(
       const party =
         move.partyLabel ?? t("timeline.autopilot.partyFallback", { size: move.partySize });
       setPendingMoveId(move.id);
+      setFailure(null);
       try {
         const fresh = await api.reservations.getAutopilotProposals({ venueId, date });
         if (!fresh.moves.some((m) => m.id === move.id)) {
@@ -155,11 +158,9 @@ export function useApproveAutopilotMove(
         refresh();
         return result === "applied" ? "applied" : "stale";
       } catch (error) {
-        toast({
+        setFailure({
           title: t("timeline.autopilot.applyFailed"),
-          description: describeApiError(error).detail,
-          variant: "error",
-          duration: 8000,
+          detail: describeApiError(error).detail,
         });
         return "failed";
       } finally {
@@ -169,5 +170,5 @@ export function useApproveAutopilotMove(
     [api, apply, date, refresh, t, toast, venueId]
   );
 
-  return { approve, pendingMoveId };
+  return { approve, pendingMoveId, failure };
 }

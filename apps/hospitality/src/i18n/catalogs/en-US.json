@@ -3550,6 +3550,8 @@
         "description": "These dates go back to following their seasonal hours. You can undo this right after.",
         "confirm": "Clear changes",
         "keep": "Keep changes",
+        "failedTitle": "Couldn't clear changes",
+        "failedClose": "Close",
         "saved_one": "Cleared changes on {{count}} date",
         "saved_other": "Cleared changes on {{count}} dates",
         "saved_many": "Cleared changes on {{count}} dates"
