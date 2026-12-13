@@ -7,6 +7,7 @@ import {
   Heading,
   Select,
   Skeleton,
+  SkeletonGroup,
   Stack,
   Text,
 } from "@mattbutlerengineering/rialto";
@@ -201,7 +202,9 @@ function TraceResult(props: {
             alwaysShowStack
           />
         ) : (
-          <Skeleton variant="text" lines={3} />
+          <SkeletonGroup>
+            <Skeleton variant="text" lines={3} />
+          </SkeletonGroup>
         )}
       </section>
       <section aria-labelledby="explain-times">
