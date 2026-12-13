@@ -16,8 +16,16 @@ test.use({ viewport: { width: 375, height: 812 } });
 // test-scoped `mockedPage` (e2e/fixtures.ts) that re-mocks the API and
 // re-navigates, and this file holds no module-level mutable state and writes
 // no screenshot, so its tests do not depend on each other or on their order.
-// Inert under e2e.yml, whose shards run one worker each against a real
-// backend. Pinned by scripts/__tests__/e2e-screenshots-workers.test.mjs.
+// Under e2e.yml the CONCURRENCY is inert: its shards run one worker each
+// against a real backend, and one worker cannot run two tests at once. The
+// SHARD SPLIT is not inert, though — with no `beforeAll` in the file, parallel
+// mode makes each test its own shard group, so `--shard=N/3` can now bisect
+// this file where it used to place the whole of it in one shard. That is what
+// scripts/__tests__/e2e-hospitality-shards.test.mjs guards: it shells out to
+// `playwright test --list --shard` with the real PWTEST_SHARD_WEIGHTS and
+// asserts every test lands in exactly one shard and the longest shard stays
+// within 1.5x of the shortest. It passes on this branch.
+// Pinned by scripts/__tests__/e2e-screenshots-workers.test.mjs.
 test.describe.configure({ mode: "parallel" });
 
 // Bob Smith (res_e2e_002) is PENDING, which offers Cancel; Carol Davis (res_e2e_003) is CONFIRMED,

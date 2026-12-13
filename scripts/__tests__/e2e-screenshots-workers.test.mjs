@@ -95,7 +95,8 @@ describe("hospitality E2E worker count by workflow (#10009)", () => {
 // The guard is on the declaration, not the duration: nothing here can time a
 // suite, and a silent revert would hand the minutes straight back.
 const PARALLEL_SPECS = [
-  // 8.3m of a 32.9m run, 59 tests, 36 describes (#10009).
+  // 8.3m of a 32.9m run; 111 collected tests from 59 `test()` calls across 36
+  // describes, because its parameterised `for` loops expand (#10009).
   "timeline-phone-dialogs.spec.ts",
   // 9.7m at one worker, where the declaration it already carries was inert.
   "locale-sweep.spec.ts",
