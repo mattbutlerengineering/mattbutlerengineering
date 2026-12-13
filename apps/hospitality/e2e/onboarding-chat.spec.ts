@@ -45,7 +45,7 @@ async function startOnboarding(page: Page) {
   await page.goto("onboarding");
   await page.getByLabel("Venue Name").fill("Bistro Lisboa");
   await page.getByRole("button", { name: "Next" }).click();
-  await expect(page.getByRole("log")).toBeVisible();
+  await expect(page.getByRole("group", { name: "Chat" })).toBeVisible();
 }
 
 async function tellTheChat(page: Page, text: string) {
@@ -70,19 +70,22 @@ test.describe("Onboarding chat", () => {
     // Exact: the live region's "Time zone and currency filled from chat" would match a substring.
     await expect(page.getByText("Filled from chat", { exact: true })).toHaveCount(2);
     await expect(page.getByText("Time zone: Lisbon · Currency: EUR")).toBeVisible();
-    await expect(page.getByRole("status")).toHaveText("Time zone and currency filled from chat");
+    // The chat panel keeps its own status region ("Reply ready"), so pick the page's sentence.
+    await expect(
+      page.getByRole("status").filter({ hasText: "Time zone and currency filled from chat" })
+    ).toHaveText("Time zone and currency filled from chat");
     expect(requests[0]?.step).toBe("locationTime");
     expect(requests[0]?.messages).toEqual([{ role: "user", content: SENTENCE }]);
 
     await page.getByRole("button", { name: "Next" }).click();
     // Hours have their own chat now; exact names keep the presets apart from
     // the starter prompt "Dinner Tuesday to Saturday, 5 to 10:30".
-    await expect(page.getByRole("log")).toBeVisible();
+    await expect(page.getByRole("group", { name: "Chat" })).toBeVisible();
     await page.getByRole("button", { name: "Dinner", exact: true }).click();
     await page.getByRole("button", { name: "Weekdays", exact: true }).click();
     await page.getByRole("button", { name: "Next" }).click();
 
-    await expect(page.getByRole("log")).toBeVisible();
+    await expect(page.getByRole("group", { name: "Chat" })).toBeVisible();
     await tellTheChat(page, SENTENCE);
     await expect(page.getByRole("spinbutton", { name: /^Largest party/ })).toHaveValue("12");
     await expect(
@@ -122,7 +125,7 @@ test.describe("Onboarding chat", () => {
     await tellTheChat(page, SENTENCE);
 
     await expect(page.getByText("Let's finish this step with the form.").first()).toBeVisible();
-    await expect(page.getByRole("log")).toHaveCount(0);
+    await expect(page.getByRole("group", { name: "Chat" })).toHaveCount(0);
     await page.getByLabel("Timezone").fill("Europe/Lisbon");
     await page.getByRole("option", { name: "Western European (Europe/Lisbon)" }).click();
     await page.getByRole("button", { name: "Next" }).click();
@@ -136,7 +139,7 @@ test.describe("Onboarding chat", () => {
     await page.setViewportSize({ width: 375, height: 812 });
     await startOnboarding(page);
 
-    const chat = await page.getByRole("log").boundingBox();
+    const chat = await page.getByRole("group", { name: "Chat" }).boundingBox();
     const form = await page.getByLabel("Timezone").boundingBox();
     expect(chat).not.toBeNull();
     expect(form).not.toBeNull();
