@@ -29,10 +29,10 @@ PATs suit a developer who already has an account and a token. They do not suit a
 
 ### 2. Which authorization server?
 
-**Recommendation: the existing Auth0 tenant** (see `.claude/rules/gotchas-auth0-e2e.md`), not a new one. We already operate it, already have its credentials and E2E setup, and Auth0's current product supports both prerequisites this ADR needs:
+**Recommendation: the existing Auth0 tenant** (see `.claude/rules/gotchas-auth0-e2e.md`), not a new one. We already operate it, already have its credentials and E2E setup, and it must meet two prerequisites, which **nobody has checked against Auth0's current documentation yet** (confirm both before building):
 
-- RFC 8414 (OAuth 2.0 Authorization Server Metadata) discovery — Auth0 serves this at `/.well-known/openid-configuration` per tenant.
-- Resource-scoped access tokens via the `audience` parameter, which is how this ADR's RFC 8707 audience binding (decision 4) would be implemented in practice; Auth0 does not use the literal `resource` parameter name, so the implementation maps RFC 8707's resource indicator to Auth0's `audience`.
+- RFC 8414 (OAuth 2.0 Authorization Server Metadata) discovery. Auth0 publishes OIDC discovery at `/.well-known/openid-configuration`, which is a different document from the RFC 8414 path (`/.well-known/oauth-authorization-server`). Confirm which one MCP clients need and whether the tenant serves it.
+- Resource-scoped access tokens for this ADR's RFC 8707 audience binding (decision 4). Auth0 scopes tokens with its `audience` parameter. Whether it accepts the RFC 8707 `resource` parameter, or needs `audience` mapped from it, must be confirmed.
 
 Running a second authorization server would duplicate tenant configuration, user/client records and the E2E setup we already have for Auth0, for no benefit this ADR can name.
 
@@ -46,7 +46,7 @@ Running a second authorization server would duplicate tenant configuration, user
 
 ### 4. Token validation
 
-- Validate the access token's audience against this server's own canonical URI (the RFC 8707 resource indicator, implemented as Auth0's `audience`, per decision 2). A token minted for a different resource is refused the same way a missing token is (ADR-052 A1): 401, no leaked detail.
+- Validate the access token's audience against this server's own canonical URI (the RFC 8707 resource indicator; how the chosen authorization server carries it is open, see decision 2). A token minted for a different resource is refused the same way a missing token is (ADR-052 A1): 401, no leaked detail.
 - The token travels only in the `Authorization` header, never a query string (ADR-052 A2 already states this rule for PATs; OAuth tokens follow the same rule, with no exception).
 
 ### 5. Scopes
@@ -65,13 +65,14 @@ Running a second authorization server would duplicate tenant configuration, user
 
 ### 7. Upstream calls (fixes A4)
 
-- The MCP server stops forwarding the caller's token to the reservations API. Instead it authenticates to that API as itself, with its own machine-to-machine credential (an Auth0 client-credentials grant, scoped to exactly the calls the MCP server makes), and separately carries the caller's identity (venue id, user id) as a parameter the reservations API already authorizes against (ADR-052 Z1: the downstream API is the authority).
+- The MCP server stops forwarding the caller's token to the reservations API. Instead it authenticates to that API as itself, with its own machine-to-machine credential (an Auth0 client-credentials grant, scoped to exactly the calls the MCP server makes), and the caller's identity (venue id, user id) must still reach it, because the downstream API stays the authority (ADR-052 Z1). **How the reservations API would accept caller identity from a trusted service credential does not exist today and has to be designed** (an identity header it trusts only from that credential, or a token exchange). That design is an open question for the implementation ADR, not a decision made here.
 - This closes the "confused deputy" shape ADR-052's Antipatterns table names for token forwarding: the reservations API now trusts a token minted for the MCP server, not a token minted for someone else that merely passed through.
 - Needs a service account / client-credentials registration in the reservations API's auth setup, scoped no wider than the MCP server's own calls.
 
 ### 8. Migration
 
 - PATs keep working for existing developer/internal callers through and after this change; OAuth is additive, not a replacement for every caller.
+- **Open:** whether PAT callers also move to the service-credential path of decision 7, or keep the forwarded-PAT path (leaving A4 open for them). Choose when the implementation ADR is written; until then A4 stays a recorded deviation for PAT callers.
 - A new public (non-developer) client is required to use OAuth from day one; it is never issued a PAT.
 - PAT support is not sunset by this ADR. Revisit sunsetting once a public OAuth client has shipped and the known-user PAT population is understood (likely small, internal).
 
