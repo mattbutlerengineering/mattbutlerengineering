@@ -81,7 +81,7 @@ describe("content design guide (#11927)", () => {
   it("links the guide from rialto CLAUDE.md, ui-quality.md and the PR template", () => {
     const claude = readFileSync(join(root, "CLAUDE.md"), "utf8");
     const quality = readFileSync(join(repo, ".claude", "rules", "ui-quality.md"), "utf8");
-    const template = readFileSync(join(repo, ".github", "pull_request_template.md"), "utf8");
+    const template = readFileSync(join(repo, ".github", "PULL_REQUEST_TEMPLATE.md"), "utf8");
     expect(claude).toContain("docs/content/index.md");
     expect(quality).toContain("docs/content/index.md");
     expect(template).toContain("content/index.md");
