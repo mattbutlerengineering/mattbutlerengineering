@@ -126,6 +126,10 @@
       "types": "./dist/lib/components/Constellation/index.d.ts",
       "import": "./dist/lib/components/Constellation/index.js"
     },
+    "./ContextChip": {
+      "types": "./dist/lib/components/ContextChip/index.d.ts",
+      "import": "./dist/lib/components/ContextChip/index.js"
+    },
     "./ContextMenu": {
       "types": "./dist/lib/components/ContextMenu/index.d.ts",
       "import": "./dist/lib/components/ContextMenu/index.js"

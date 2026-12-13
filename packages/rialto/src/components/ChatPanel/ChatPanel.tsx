@@ -6,6 +6,7 @@ import {
   useEffect,
   useRef,
   useId,
+  useMemo,
   type KeyboardEvent,
   type WheelEvent,
   type ReactNode,
@@ -13,6 +14,7 @@ import {
 import { MessageMarkdown } from "./MessageMarkdown.js";
 import { ProposalCard } from "./ProposalCard.js";
 import { ResourceCard } from "./ResourceCard.js";
+import { ContextChip } from "../ContextChip/ContextChip.js";
 import { ReplyFeedback } from "./ReplyFeedback.js";
 import { useReplyFeedback } from "./useReplyFeedback.js";
 import { Drawer } from "../Drawer/Drawer.js";
@@ -172,6 +174,18 @@ export interface ChatPanelProps {
    * carries a trace id gets a rating control. Reject to say it was not saved.
    */
   onFeedback?: (feedback: ChatFeedback) => Promise<void>;
+  /**
+   * Names the record open on the host's screen (e.g. "Reservation #123 · Fri 7pm"). Given this,
+   * the composer shows a chip with a button to stop using the screen.
+   */
+  contextLabel?: string;
+  /**
+   * What the agent is told about that screen, merged into each request body while the chip is
+   * on. Left out once staff remove the chip, so the venue in `requestContext` is still sent.
+   */
+  screenContext?: Readonly<Record<string, unknown>>;
+  /** Called when staff stop sharing the screen with the agent. */
+  onContextRemove?: () => void;
 }
 
 export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function ChatPanel(
@@ -192,11 +206,21 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
     describeTool = describeRawTool,
     storageKey,
     onFeedback,
+    contextLabel,
+    screenContext,
+    onContextRemove,
   },
   ref
 ) {
   const { messages: t, locale } = useRialtoLocale();
   const [inputValue, setInputValue] = useState("");
+  // Keyed by label: moving to another record shares that screen afresh.
+  const [removedLabel, setRemovedLabel] = useState<string | null>(null);
+  const contextOn = contextLabel !== undefined && removedLabel !== contextLabel;
+  const sentContext = useMemo(
+    () => (contextOn && screenContext ? { ...requestContext, ...screenContext } : requestContext),
+    [contextOn, screenContext, requestContext]
+  );
   // A queued message that was not sent goes back above anything typed since.
   const handleQueueReturned = useCallback((content: string) => {
     setInputValue((current) => (current.trim() ? `${content}\n${current}` : content));
@@ -224,7 +248,7 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
     stream,
     domainContext,
     getAccessToken,
-    requestContext,
+    requestContext: sentContext,
     onQueueReturned: handleQueueReturned,
     storageKey,
   });
@@ -588,6 +612,18 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
       {isConfirmingElsewhere && (
         <div id={elsewhereId} className={styles.composerNote}>
           {t.chatSavingElsewhere}
+        </div>
+      )}
+      {contextLabel !== undefined && (
+        <div className={styles.contextRow}>
+          <ContextChip
+            label={contextLabel}
+            active={contextOn}
+            onActiveChange={(active) => {
+              setRemovedLabel(active ? null : contextLabel);
+              if (!active) onContextRemove?.();
+            }}
+          />
         </div>
       )}
       <div className={styles.inputBar}>

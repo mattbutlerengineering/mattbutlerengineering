@@ -272,6 +272,13 @@
   cursor: pointer;
 }
 
+/* The chip sits on the line above the composer and inset like it. */
+.contextRow {
+  display: flex;
+  padding: var(--rialto-space-xs) var(--rialto-space-md) 0;
+  min-inline-size: 0;
+}
+
 .inputBar {
   display: flex;
   align-items: flex-end;

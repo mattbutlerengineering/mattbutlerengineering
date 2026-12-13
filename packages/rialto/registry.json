@@ -1206,6 +1206,24 @@
           "type": "((feedback: ChatFeedback) => Promise<void>) | undefined",
           "required": false,
           "description": "Saves a thumbs up or down on a reply. Given this, each settled reply that\ncarries a trace id gets a rating control. Reject to say it was not saved."
+        },
+        {
+          "name": "contextLabel",
+          "type": "string | undefined",
+          "required": false,
+          "description": "Names the record open on the host's screen (e.g. \"Reservation #123 · Fri 7pm\"). Given this,\nthe composer shows a chip with a button to stop using the screen."
+        },
+        {
+          "name": "screenContext",
+          "type": "Readonly<Record<string, unknown>> | undefined",
+          "required": false,
+          "description": "What the agent is told about that screen, merged into each request body while the chip is\non. Left out once staff remove the chip, so the venue in `requestContext` is still sent."
+        },
+        {
+          "name": "onContextRemove",
+          "type": "(() => void) | undefined",
+          "required": false,
+          "description": "Called when staff stop sharing the screen with the agent."
         }
       ],
       "slots": [],
@@ -1774,6 +1792,43 @@
         }
       ],
       "slots": []
+    },
+    {
+      "name": "ContextChip",
+      "description": "A chip that names the screen the agent can see (e.g. \"Reservation #123 · Fri 7pm\")\nwith a button to stop sharing it. Controlled: the parent owns `active` and must\nomit the screen from the next request when it is off. Rialto sends nothing itself.\n\nNot for: a removable filter or tag (use Tag).",
+      "importPath": "@mattbutlerengineering/rialto",
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "required": true,
+          "description": "The open record, as staff would name it."
+        },
+        {
+          "name": "active",
+          "type": "boolean",
+          "required": true,
+          "description": "Whether the agent can see this screen."
+        },
+        {
+          "name": "onActiveChange",
+          "type": "(active: boolean) => void",
+          "required": true,
+          "description": "Called with the requested next state."
+        },
+        {
+          "name": "className",
+          "type": "string | undefined",
+          "required": false
+        }
+      ],
+      "slots": [],
+      "keyboard": [
+        {
+          "press": "Enter / Space",
+          "action": "Stops or resumes sharing the screen"
+        }
+      ]
     },
     {
       "name": "ContextMenu",

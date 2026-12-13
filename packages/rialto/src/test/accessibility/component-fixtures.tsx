@@ -34,6 +34,7 @@ import {
   ChalkboardItem,
 } from "../../components/Chalkboard/Chalkboard";
 import { ChatPanel } from "../../components/ChatPanel/ChatPanel";
+import { ContextChip } from "../../components/ContextChip/ContextChip";
 import { AgentLabel } from "../../components/AgentLabel/AgentLabel";
 import { Checkbox } from "../../components/Checkbox/Checkbox";
 import { Collapsible } from "../../components/Collapsible/Collapsible";
@@ -161,6 +162,7 @@ export type BarrelExportName =
   | "Chalkboard"
   | "ChatPanel"
   | "AgentLabel"
+  | "ContextChip"
   | "Checkbox"
   | "Collapsible"
   | "Combobox"
@@ -383,6 +385,10 @@ export const COMPONENT_FIXTURES: Record<string, ComponentFixture> = {
         domainContext={{ schemas: [] }}
       />
     ),
+  },
+
+  ContextChip: {
+    element: <ContextChip label="Reservation #123 · Fri 7pm" active onActiveChange={() => {}} />,
   },
 
   AgentLabel: {

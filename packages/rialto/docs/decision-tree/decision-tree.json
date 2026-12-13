@@ -487,6 +487,11 @@
           "need": "Mark a record or card the agent wrote and explain what it did",
           "use": ["AgentLabel"],
           "notThis": "Badge: it cannot say what the agent did or which data it used."
+        },
+        {
+          "need": "Show which screen the agent can see, with a way to stop sharing it",
+          "use": ["ContextChip"],
+          "notThis": "Tag: it removes a value, not what the agent is allowed to read."
         }
       ]
     },
