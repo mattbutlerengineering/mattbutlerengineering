@@ -390,10 +390,25 @@ function normalizeQueueEfficiency(sensors: Record<string, unknown>): QueueEffici
     costPerIssue: readNumber(subMetrics.cost_per_issue_usd),
     costCoverage: readNumber(subMetrics.cost_coverage_n),
     medianTimeToMergeHours: readNumber(subMetrics.median_time_to_merge_hours),
-    distribution: Object.entries(distribution).map(
-      ([tier, stats]) => [tier, readNumber(asRecord(stats).count) ?? 0] as const
+    distribution: sortSizeTiers(
+      Object.entries(distribution).map(
+        ([tier, stats]) => [tier, readNumber(asRecord(stats).count) ?? 0] as const
+      )
     ),
   };
+}
+
+const SIZE_TIER_ORDER = ["xs", "s", "m", "l", "xl"];
+
+/** Orders size tiers xs..xl; unknown tiers keep their input order after the known ones. */
+function sortSizeTiers(
+  entries: ReadonlyArray<readonly [string, number]>
+): ReadonlyArray<readonly [string, number]> {
+  const rank = (tier: string) => {
+    const i = SIZE_TIER_ORDER.indexOf(tier.replace(/^size:/, ""));
+    return i === -1 ? SIZE_TIER_ORDER.length : i;
+  };
+  return [...entries].sort((a, b) => rank(a[0]) - rank(b[0]));
 }
 
 /** Extracts the safe view model for the reviewBurden panel from the raw sensor entry. */
