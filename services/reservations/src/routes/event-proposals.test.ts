@@ -144,6 +144,7 @@ describe("Owner event proposal routes", () => {
     ["already_accepted", 409],
     ["already_sent", 409],
     ["request_closed", 409],
+    ["invalid_tables", 422],
   ])("send maps %s to %i", async (reason, code) => {
     signInAs("owner");
     svc.send.mockResolvedValueOnce({ ok: false, reason });
