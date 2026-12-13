@@ -40,6 +40,36 @@ describe("buildPaperStreet", () => {
     expect(css).not.toMatch(/(?<![\w-])(?:rgba?|hsla?)\(/i);
   });
 
+  it("times every motion from duration tokens, so reduced motion zeroes it (ADR-058)", () => {
+    const css = readFileSync(join(HERE, "paper-street.module.css"), "utf8");
+    // A literal time (0.6s, 300ms) would survive the reduced-motion adapter.
+    expect(css).not.toMatch(/(?<![\w.-])\d*\.?\d+m?s\b/);
+    expect(css).not.toMatch(/prefers-reduced-motion/);
+  });
+
+  it("ends every loop on its own within 5s, so it needs no pause control (WCAG 2.2.2)", () => {
+    const css = readFileSync(join(HERE, "paper-street.module.css"), "utf8");
+    const tokens = readFileSync(
+      join(HERE, "../../../../../packages/rialto/src/tokens/shadows.css"),
+      "utf8"
+    );
+    const seconds = (name: string) =>
+      Number(new RegExp(`--rialto-duration-${name}:\\s*([\\d.]+)s`).exec(tokens)?.[1]);
+    const lines = css.split("\n").filter((line) => /^\s*animation:\s*[a-z]/.test(line));
+    expect(lines.length).toBeGreaterThan(0);
+    for (const line of lines) {
+      if (/animation:\s*none/.test(line)) continue;
+      expect(line).not.toMatch(/infinite/);
+      const token = /var\(--rialto-duration-([\w-]+)\)/.exec(line)?.[1];
+      expect(token, line).toBeDefined();
+      const factor = Number(/\*\s*([\d.]+)\)/.exec(line)?.[1] ?? 1);
+      const iterations = Number(
+        /\s(\d+)(?:\s+alternate)?\s+(?:both|forwards)/.exec(line)?.[1] ?? 1
+      );
+      expect(seconds(token ?? "") * factor * iterations, line).toBeLessThanOrEqual(5);
+    }
+  });
+
   it("draws the same street every time, so server and client agree", () => {
     expect(buildPaperStreet()).toEqual(layers);
   });

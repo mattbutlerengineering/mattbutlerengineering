@@ -21,8 +21,8 @@
   /* A cut edge catches the light; the sheet behind takes its shadow. */
   filter: drop-shadow(0 -1px 0 color-mix(in srgb, var(--rialto-surface-elevated) 45%, transparent))
     drop-shadow(0 5px 7px color-mix(in srgb, var(--rialto-text-on-accent) 22%, transparent));
-  animation: rise 1.4s var(--rialto-ease-smooth) both;
-  animation-delay: calc(var(--i) * 110ms);
+  animation: rise var(--rialto-duration-cinematic) var(--rialto-ease-smooth) both;
+  animation-delay: calc(var(--i) * var(--rialto-duration-scene) / 6);
 }
 
 .paperStreet :is(rect, path, circle, ellipse) {
@@ -96,13 +96,13 @@
 .neon {
   --paper: var(--rialto-neon-pink);
   opacity: 0.4;
-  transition: opacity 0.6s var(--rialto-ease-smooth);
+  transition: opacity var(--rialto-duration-scene) var(--rialto-ease-smooth);
 }
 
 /* ── Lights: off in the afternoon, on once the sky is dark ── */
 .paperStreet [data-motion="light"] {
   opacity: 0;
-  transition: opacity 1.2s var(--rialto-ease-smooth);
+  transition: opacity var(--rialto-duration-cinematic) var(--rialto-ease-smooth);
 }
 
 .paperStreet[data-lit] [data-motion="light"],
@@ -114,28 +114,30 @@
   filter: drop-shadow(0 0 4px var(--rialto-neon-pink));
 }
 
-/* ── Ambient loops: slow, low-amplitude, paused off screen ── */
+/* ── Ambient motion: token-timed, and every loop ends by itself within five seconds
+   (ADR-058, WCAG 2.2.2), so it needs no pause control. The reduced-motion
+   adapter zeroes the duration tokens, which stills all of it. ── */
+.paperStreet [data-motion] {
+  animation-delay: calc(var(--phase, 0) * var(--rialto-duration-cinematic) * -1);
+}
+
 .paperStreet [data-motion="sway"] {
   transform-box: view-box;
-  animation: sway 6s var(--rialto-ease-smooth) infinite alternate;
+  animation: sway calc(var(--rialto-duration-cinematic) * 2) var(--rialto-ease-smooth) 2 both;
 }
 
 .paperStreet [data-motion="bob"] {
-  animation: bob 7s var(--rialto-ease-smooth) infinite alternate;
+  animation: bob calc(var(--rialto-duration-cinematic) * 2) var(--rialto-ease-smooth) 2 both;
 }
 
 .paperStreet [data-motion="fly"] {
-  animation: fly 28s linear infinite;
+  animation: fly calc(var(--rialto-duration-cinematic) * 4) linear 1 both;
 }
 
 .paperStreet [data-motion="flap"] {
   transform-box: fill-box;
   transform-origin: center;
-  animation: flap 0.8s var(--rialto-ease-smooth) infinite;
-}
-
-.paperStreet[data-paused] * {
-  animation-play-state: paused;
+  animation: flap var(--rialto-duration-scene) var(--rialto-ease-smooth) 8 both;
 }
 
 @keyframes rise {
@@ -146,46 +148,41 @@
 }
 
 @keyframes sway {
-  from {
+  25% {
     transform: rotate(-1.6deg);
   }
-  to {
+  75% {
     transform: rotate(1.6deg);
   }
 }
 
 @keyframes bob {
-  from {
+  25% {
     transform: translateY(-5px);
   }
-  to {
+  75% {
     transform: translateY(7px);
   }
 }
 
+/* One pass across the sky, fading in and out so the birds never park. */
 @keyframes fly {
   from {
-    transform: translate(-900px, 30px);
+    opacity: 0;
+    transform: translate(-300px, 30px);
+  }
+  15%,
+  85% {
+    opacity: 1;
   }
   to {
-    transform: translate(2700px, -60px);
+    opacity: 0;
+    transform: translate(1500px, -60px);
   }
 }
 
 @keyframes flap {
   50% {
     transform: scaleY(0.25);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .layer,
-  .paperStreet [data-motion] {
-    animation: none;
-    transition: none;
-  }
-
-  .paperStreet [data-motion="fly"] {
-    display: none;
   }
 }

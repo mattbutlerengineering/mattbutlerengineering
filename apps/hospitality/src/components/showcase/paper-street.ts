@@ -44,8 +44,8 @@ export interface PaperShape {
   readonly motion?: Motion;
   /** Sway pivot in view-box units. */
   readonly origin?: readonly [number, number];
-  /** Seconds; spreads the loops so nothing moves in step. */
-  readonly delay?: number;
+  /** 0 to 1: how far into its first cycle a loop starts, so nothing moves in step. */
+  readonly phase?: number;
   readonly children?: readonly PaperShape[];
 }
 
@@ -135,7 +135,7 @@ export function buildPaperStreet(seed = 23): PaperLayer[] {
     return group(parts, {
       motion: "sway",
       origin: [r1(x), r1(y)],
-      delay: r1(-between(0, 6)),
+      phase: r1(between(0, 1)),
     });
   }
 
@@ -174,7 +174,7 @@ export function buildPaperStreet(seed = 23): PaperLayer[] {
   }
 
   /* ── sky: clouds on strings, a few birds ── */
-  const cloud = (cx: number, cy: number, sc: number, delay: number) =>
+  const cloud = (cx: number, cy: number, sc: number, phase: number) =>
     group(
       [
         shape("line", { x1: cx, y1: 0, x2: cx, y2: r1(cy - 28 * sc), strokeWidth: 1 }, "trim", {
@@ -198,7 +198,7 @@ export function buildPaperStreet(seed = 23): PaperLayer[] {
           },
         }),
       ],
-      { motion: "bob", delay }
+      { motion: "bob", phase }
     );
   const bird = (x: number, y: number, s: number, i: number) =>
     group(
@@ -206,7 +206,7 @@ export function buildPaperStreet(seed = 23): PaperLayer[] {
         path("M0,0 Q9,-10 18,0 Q27,-10 36,0", "ink", {
           stroked: true,
           motion: "flap",
-          delay: r1(-i * 0.23),
+          phase: r1(i * 0.3),
           attrs: { d: "M0,0 Q9,-10 18,0 Q27,-10 36,0", strokeWidth: 3, strokeLinecap: "round" },
         }),
       ],
@@ -214,9 +214,9 @@ export function buildPaperStreet(seed = 23): PaperLayer[] {
     );
   const sky: PaperShape[] = [
     cloud(200, 250, 0.9, 0),
-    cloud(1010, 230, 0.8, -3),
-    cloud(-330, 280, 0.7, -5),
-    cloud(1560, 260, 0.75, -2),
+    cloud(1010, 230, 0.8, 0.5),
+    cloud(-330, 280, 0.7, 0.25),
+    cloud(1560, 260, 0.75, 0.75),
     group([bird(0, 300, 1, 0), bird(44, 286, 0.8, 1), bird(88, 306, 0.9, 2)], { motion: "fly" }),
   ];
 

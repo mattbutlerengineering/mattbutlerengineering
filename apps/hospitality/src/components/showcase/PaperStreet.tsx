@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useMemo, type CSSProperties } from "react";
 import { buildPaperStreet, VIEW_BOX, type PaperShape } from "./paper-street.js";
 import styles from "./paper-street.module.css";
 
@@ -8,14 +8,14 @@ interface PaperStreetProps {
 }
 
 function Shape({ shape }: { shape: PaperShape }) {
-  const { tag: Tag, attrs, tone, stroked, motion, origin, delay, children } = shape;
+  const { tag: Tag, attrs, tone, stroked, motion, origin, phase, children } = shape;
   const className = [tone ? styles[tone] : "", stroked ? styles.stroke : ""]
     .filter(Boolean)
     .join(" ");
-  const style: CSSProperties = {
+  const style = {
     ...(origin ? { transformOrigin: `${origin[0]}px ${origin[1]}px` } : {}),
-    ...(delay !== undefined ? { animationDelay: `${delay}s` } : {}),
-  };
+    ...(phase !== undefined ? { "--phase": phase } : {}),
+  } as CSSProperties;
   return (
     <Tag {...attrs} className={className || undefined} data-motion={motion} style={style}>
       {children?.map((child, i) => (
@@ -28,32 +28,16 @@ function Shape({ shape }: { shape: PaperShape }) {
 /**
  * The showcase hero's backdrop: a restaurant street cut from paper. Pure
  * decoration, so it is hidden from assistive tech and carries no text. Its
- * ambient loops pause while it is off screen; reduced motion stills them.
+ * motion is token-timed and ends by itself within 5s (ADR-058).
  */
 export function PaperStreet({ lit }: PaperStreetProps) {
   const layers = useMemo(() => buildPaperStreet(), []);
-  const ref = useRef<HTMLDivElement>(null);
-  const [onScreen, setOnScreen] = useState(true);
-
-  useEffect(() => {
-    const node = ref.current;
-    if (!node || typeof IntersectionObserver === "undefined") return undefined;
-    const observer = new IntersectionObserver((entries) => {
-      const entry = entries.find((e) => e.target === node);
-      if (entry) setOnScreen(entry.isIntersecting);
-    });
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, []);
-
   return (
     <div
-      ref={ref}
       className={styles.paperStreet}
       aria-hidden="true"
       data-testid="paper-street"
       data-lit={lit ? "" : undefined}
-      data-paused={onScreen ? undefined : ""}
     >
       {layers.map((layer, i) => (
         <svg
