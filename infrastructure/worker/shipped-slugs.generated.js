@@ -14,6 +14,7 @@ export const SHIPPED_SLUGS = [
   "availability-configuration-ux-audit-2026-11-11-tracking-8696",
   "availability-root-cause-for-any-day-guide-slot-trace-explain-this-day-tracking-10045",
   "booking-funnel-telemetry-feeding-the-sensor-loop-3670",
+  "brand-match-11828",
   "chat-reservation-replies-close-the-three-open-i18n-and-accuracy-gaps-10983",
   "chat-resources-as-generative-ui-11022",
   "dashboard-widget-load-failures-7180",
