@@ -94,7 +94,11 @@ export function PartyInviteCard({ token }: PartyInviteCardProps) {
         <Button variant="secondary" onClick={() => void share()} disabled={pending}>
           {t("partyInvite.share")}
         </Button>
-        {failed && <Alert variant="error">{t("partyInvite.failed")}</Alert>}
+        {failed && (
+          <Alert variant="error" title={t("partyInvite.failedTitle")}>
+            {t("partyInvite.failed")}
+          </Alert>
+        )}
         <div role="status">{copied ? t("partyInvite.copied") : null}</div>
       </Stack>
     </Card>

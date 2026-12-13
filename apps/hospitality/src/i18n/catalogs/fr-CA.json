@@ -1988,6 +1988,7 @@
     "share": "Invitez votre groupe",
     "shareTitle": "Vous êtes invité à souper",
     "copied": "Lien copié",
+    "failedTitle": "Lien d’invitation non créé",
     "failed": "Nous n'avons pas pu créer votre lien d'invitation. Veuillez réessayer.",
     "summary": "{{confirmed}} sur {{total}} confirmés"
   },

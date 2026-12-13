@@ -1941,6 +1941,7 @@
     "share": "Invite your party",
     "shareTitle": "You're invited to dinner",
     "copied": "Link copied",
+    "failedTitle": "Invitation link not created",
     "failed": "We couldn't create your invitation link. Please try again.",
     "summary": "{{confirmed}} of {{total}} confirmed"
   },

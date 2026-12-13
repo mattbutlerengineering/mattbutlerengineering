@@ -1988,6 +1988,7 @@
     "share": "Invita a tu grupo",
     "shareTitle": "Estás invitado a cenar",
     "copied": "Enlace copiado",
+    "failedTitle": "Enlace de invitación no creado",
     "failed": "No pudimos crear tu enlace de invitación. Inténtalo de nuevo.",
     "summary": "{{confirmed}} de {{total}} confirmados"
   },

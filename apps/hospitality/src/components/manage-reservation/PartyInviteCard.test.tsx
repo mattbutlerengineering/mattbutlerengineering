@@ -87,7 +87,9 @@ describe("PartyInviteCard", () => {
     );
     render(<PartyInviteCard token="tok-abc" />);
     fireEvent.click(shareButton());
-    expect((await screen.findByRole("alert")).textContent).toMatch(/couldn.t create/i);
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toMatch(/couldn.t create/i);
+    expect(alert.textContent).toContain("Invitation link not created");
   });
 
   it("shows the live RSVP count once the party has been invited", async () => {
