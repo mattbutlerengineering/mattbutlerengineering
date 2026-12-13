@@ -48,7 +48,15 @@ export default defineConfig({
   //
   // visual.spec.ts belongs to playwright.visual.config.ts (Linux-only
   // baselines, its own workflow); running it here would double-run it.
+  //
+  // responsive-audit.spec.ts and responsive-auth.setup.ts belong to
+  // playwright.responsive.config.ts (fake OIDC session, touch and mouse
+  // projects, report-only; ADR-055). Under this config the audit ran its 1440
+  // cases on the Auth0 project, where public routes have no mock and no
+  // controls, and the setup file would try to sign in a second time.
   testIgnore: [
+    "**/responsive-audit.spec.ts",
+    "**/responsive-auth.setup.ts",
     "**/fixtures/**/*.test.{ts,tsx}",
     "**/journeys/**",
     "**/workflow-coverage.test.ts",
