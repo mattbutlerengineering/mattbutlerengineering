@@ -25,6 +25,46 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+describe("UndoToast announcements (#11999: the chat list is no longer a live log)", () => {
+  it("announces what the agent saved through a status region of its own", () => {
+    render(<UndoToast what="Table 4" undoableUntil={until(180)} onUndo={async () => {}} />);
+    const saved = screen.getByText("Agent saved Table 4");
+    expect(saved.closest('[role="status"]')).not.toBeNull();
+  });
+
+  it("announces a save with no Undo too", () => {
+    render(<UndoToast what="Table 4" />);
+    const saved = screen.getByText("Agent saved Table 4");
+    expect(saved.closest('[role="status"]')).not.toBeNull();
+  });
+
+  it("announces the window, and each change of state, in a status region", async () => {
+    let finish: () => void = () => {};
+    const deadline = until(180);
+    render(
+      <UndoToast
+        what="Table 4"
+        undoableUntil={deadline}
+        onUndo={() => new Promise<void>((resolve) => (finish = resolve))}
+      />
+    );
+    expect(
+      screen.getByText(`Undo until ${clock(deadline)}`).closest('[role="status"]')
+    ).not.toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(screen.getByText("Undoing...").closest('[role="status"]')).not.toBeNull();
+    finish();
+    await flush();
+    expect(screen.getByText("Undone").closest('[role="status"]')).not.toBeNull();
+  });
+
+  it("puts the Undo button outside the live regions, so it is not read out as status text", () => {
+    render(<UndoToast what="Table 4" undoableUntil={until(180)} onUndo={async () => {}} />);
+    const undo = screen.getByRole("button", { name: "Undo" });
+    expect(undo.closest('[role="status"]')).toBeNull();
+  });
+});
+
 describe("UndoToast", () => {
   it("says what the agent saved and when Undo ends", () => {
     const deadline = until(180);

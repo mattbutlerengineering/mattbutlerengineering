@@ -8326,7 +8326,7 @@
     },
     {
       "name": "UndoToast",
-      "description": "\"Agent saved X\" with an Undo button and a stated window (\"Undo until 3:42 PM\").\nRialto cannot undo anything: Undo shows only when the host gives `onUndo` and a\n`undoableUntil` still in the future. Without both it is a plain notice with no\nbutton and no promise of one.\n\nHosts place it inside a live region (ChatPanel's log) so its text is announced once;\nit adds none of its own and shows the window as a clock time, which never ticks.\nThe window itself follows the clock and does not pause; only dismissal pauses, on\nhover and while focus is inside.\n\nNot for: a notice the host raises from anywhere (use ToastProvider); that Toast has\nno Undo window and cannot hold itself open while it is focused.",
+      "description": "\"Agent saved X\" with an Undo button and a stated window (\"Undo until 3:42 PM\").\nRialto cannot undo anything: Undo shows only when the host gives `onUndo` and a\n`undoableUntil` still in the future. Without both it is a plain notice with no\nbutton and no promise of one.\n\nIt speaks for itself: its title and its status line are status regions, so a save and each\nchange of state are announced. It shows the window as a clock time, which never ticks, so\nnothing re-announces.\nThe window itself follows the clock and does not pause; only dismissal pauses, on\nhover and while focus is inside.\n\nNot for: a notice the host raises from anywhere (use ToastProvider); that Toast has\nno Undo window and cannot hold itself open while it is focused.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [
         {

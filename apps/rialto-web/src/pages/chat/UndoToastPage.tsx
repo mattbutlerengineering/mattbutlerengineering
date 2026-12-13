@@ -135,7 +135,7 @@ export function UndoToastPage() {
             {
               label: "Announcements",
               value:
-                "No live region of its own: inside the panel it is announced once by the log. The clock time never ticks, so nothing is re-announced.",
+                "The title and the status line are status regions, so the save and each change of state are announced. The Undo button is outside them. The clock time never ticks, so nothing is re-announced.",
             },
             {
               label: "Keyboard",

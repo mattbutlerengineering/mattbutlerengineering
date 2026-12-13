@@ -42,6 +42,9 @@ const commentBox = () => screen.queryByRole("textbox", { name: /what went wrong/
 
 afterEach(() => sessionStorage.clear());
 
+/** The "Comment sent" notice: a status region, but not the panel's own announcement region. */
+const sentNotice = () => screen.queryByText("Comment sent")?.closest('[role="status"]') ?? null;
+
 describe("ChatPanel reply rating (#11650)", () => {
   it("rates a settled reply by its trace id and shows the choice", async () => {
     const { onFeedback } = renderPanel();
@@ -90,7 +93,7 @@ describe("ChatPanel reply rating (#11650)", () => {
       })
     );
     expect(commentBox()).not.toBeInTheDocument();
-    expect(screen.getByRole("status")).toHaveTextContent("Comment sent");
+    expect(sentNotice()).toHaveTextContent("Comment sent");
     expect(screen.getByRole("textbox", { name: /chat input/i })).toHaveFocus();
   });
 
@@ -165,7 +168,7 @@ describe("ChatPanel reply rating (#11650)", () => {
     await waitFor(() => expect(onFeedback).toHaveBeenCalledTimes(2));
     land();
 
-    expect(await screen.findByRole("status")).toHaveTextContent("Comment sent");
+    await waitFor(() => expect(sentNotice()).toHaveTextContent("Comment sent"));
     expect(commentBox()).not.toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
@@ -187,7 +190,7 @@ describe("ChatPanel reply rating (#11650)", () => {
     land();
 
     await waitFor(() => expect(onFeedback).toHaveBeenCalledTimes(3));
-    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(sentNotice()).not.toBeInTheDocument();
   });
 
   it("shows no control while the reply is still streaming", async () => {
@@ -236,7 +239,9 @@ describe("ChatPanel reply rating (#11650)", () => {
     await user.click(good());
 
     rerender(<ChatPanel {...props} open={false} />);
-    await waitFor(() => expect(screen.queryByRole("log")).not.toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.queryByRole("group", { name: "Chat" })).not.toBeInTheDocument()
+    );
     rerender(<ChatPanel {...props} open />);
 
     expect(good()).toHaveAttribute("aria-pressed", "true");

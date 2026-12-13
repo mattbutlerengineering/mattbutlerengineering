@@ -20,6 +20,8 @@ import { UndoToast } from "../UndoToast/UndoToast.js";
 import { ContextChip } from "../ContextChip/ContextChip.js";
 import { ReplyFeedback } from "./ReplyFeedback.js";
 import { useReplyFeedback } from "./useReplyFeedback.js";
+import { useReplyAnnouncement } from "./useReplyAnnouncement.js";
+import { VisuallyHidden } from "../VisuallyHidden/VisuallyHidden.js";
 import { Drawer } from "../Drawer/Drawer.js";
 import { PromptStarters, type Starter } from "../PromptStarters/PromptStarters.js";
 import { FollowUpChips } from "../FollowUpChips/FollowUpChips.js";
@@ -354,6 +356,12 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
   const cardHeadingLevel = standalone ? 2 : 3;
 
   const awaitingReply = isStreaming && !activeTool && messages.at(-1)?.role !== "assistant";
+  const lastMessage = messages.at(-1);
+  const announcement = useReplyAnnouncement({
+    busy: isStreaming,
+    progress: activeTool ? `${describeTool(activeTool)}...` : t.chatGenerating,
+    done: lastMessage?.role === "assistant" && lastMessage.content ? t.chatReplyReady : "",
+  });
   const showSuggestions = messages.length === 0 && !isStreaming && (suggestions?.length ?? 0) > 0;
   // The agent's next steps and question belong to the reply that is last, once it has finished.
   const lastReply = !isStreaming && messages.at(-1)?.role === "assistant" ? messages.at(-1) : null;
@@ -429,11 +437,12 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
           </button>
         </div>
       )}
+      {/* The only live region: streamed text is never announced chunk by chunk. */}
+      <VisuallyHidden role="status">{announcement}</VisuallyHidden>
       <div
         ref={messagesRef}
         className={styles.messages}
-        role="log"
-        aria-live="polite"
+        role="group"
         aria-label={t.chat}
         // A long reply must be scrollable from the keyboard (axe scrollable-region-focusable).
         // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
@@ -464,7 +473,10 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
           ))}
         {messages.map((msg, i) => (
           <Fragment key={i}>
-            <div className={msg.role === "user" ? styles.userMessage : styles.assistantMessage}>
+            <article
+              className={msg.role === "user" ? styles.userMessage : styles.assistantMessage}
+              aria-label={msg.role === "user" ? t.chatYouSaid : t.chatAgentSaid}
+            >
               {msg.content &&
                 (msg.role === "assistant" ? (
                   <div className={styles.messageText}>
@@ -479,7 +491,7 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
                   {renderElements(msg.elements, registry)}
                 </div>
               )}
-            </div>
+            </article>
             {msg.cards?.map((card) => (
               <div key={card.cardId} className={styles.card}>
                 <ResourceCard
@@ -591,16 +603,10 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
           </div>
         )}
         {awaitingReply && (
-          <div className={styles.loading} role="status" aria-label={t.loading}>
+          <div className={styles.loading} aria-hidden>
             <span className={styles.dot} aria-hidden />
             <span className={styles.dot} aria-hidden />
             <span className={styles.dot} aria-hidden />
-          </div>
-        )}
-        {/* The one live region for tool progress; AgentActivity below is the sight of it. */}
-        {activeTool && (
-          <div className={styles.toolStatus} role="status">
-            {describeTool(activeTool)}...
           </div>
         )}
         {activity.length > 0 && (

@@ -1270,6 +1270,18 @@ describe("@mbe/service-bootstrap test/test:coverage hashes ignore its own docs",
  * `reviewer-read-only-clause.test.ts` and `agent-references.test.ts` do read
  * `.claude/agents/*.md`, but from `REPO_ROOT`, outside this package, so the
  * package-relative `!**\/*.md` glob here never touches those files.
+ *
+ * mbe-hourly-fix follow-up (same day): the "NOT in this list" paragraph above
+ * wrongly grouped `@mbe/infrastructure` with the packages that have a real
+ * `.md` read. `grep -rn '\.md' infrastructure/pulumi --include='*.ts'` has
+ * exactly one hit, `index.test.ts:634`, and it is a comment citing
+ * `docs/fixes/rialto-web-usage-instrumentation/defect.md`, not a
+ * `readFileSync`/`readFile` call — the same false-positive shape as
+ * `@mbe/api-client`'s "review.md" comment above. Measured: with no
+ * `infrastructure/pulumi/turbo.json`, `@mbe/infrastructure#test`'s dry-run
+ * hash moved from `b16fdec36fe86e65` to `004d6ddcdffed746` from a one-line
+ * append to `infrastructure/pulumi/README.md`. `infrastructure/pulumi/turbo.json`
+ * now carries the same blanket fix, so it belongs in this list too.
  */
 const MD_INPUT_PACKAGES = [
   "@mattbutlerengineering/rialto",
@@ -1283,6 +1295,7 @@ const MD_INPUT_PACKAGES = [
   "@mbe/config",
   "@mbe/database",
   "@mbe/gh-client",
+  "@mbe/infrastructure",
   "@mbe/marketing",
   "@mbe/rialto-catalog",
   "@mbe/rialto-web",

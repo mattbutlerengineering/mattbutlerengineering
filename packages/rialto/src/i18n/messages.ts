@@ -255,6 +255,14 @@ export interface RialtoMessages {
   readonly chatHeldElsewhere: string;
   /** ChatPanel note under a message that waits for the reply in flight to finish. */
   readonly chatQueued: string;
+  /** Status region text while the agent works on a reply. */
+  readonly chatGenerating: string;
+  /** Status region text when a reply has finished. */
+  readonly chatReplyReady: string;
+  /** Accessible name of the user's message. */
+  readonly chatYouSaid: string;
+  /** Accessible name of the agent's message. */
+  readonly chatAgentSaid: string;
   /** ChatPanel accessible name for the starter-suggestion group. */
   readonly chatSuggestions: string;
   /** PromptStarters accessible name for the group of starter cards. */
@@ -545,6 +553,10 @@ export const enUS: RialtoMessages = {
   chatSavingElsewhere: "Another chat is saving a change. Send once it finishes.",
   chatHeldElsewhere: "Another chat is saving a change. Wait for it to finish.",
   chatQueued: "Sends when the reply finishes",
+  chatGenerating: "Generating reply",
+  chatReplyReady: "Reply ready",
+  chatYouSaid: "You said",
+  chatAgentSaid: "Agent said",
   chatSuggestions: "Suggested questions",
   promptStarters: "Ways to start",
   followUpChips: "Suggested next steps",

@@ -1,0 +1,13 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "extends": ["//"],
+  "//": "Package Configuration for @mbe/infrastructure. Root tasks.test(:coverage).inputs is $TURBO_DEFAULT$ (every tracked file in the package), so an edit to README.md busted the cache and replayed the whole suite with no code change (measured: dry-run hash moved from b16fdec36fe86e65 to 004d6ddcdffed746 from a one-line append to README.md). grep -rn '\\.md' infrastructure/pulumi --include='*.ts' has one hit (index.test.ts:634), a comment citing 'defect.md', not a readFileSync/readFile call, so excluding markdown cannot hide a real dependency. Same defect and fix shape as packages/types/turbo.json. Pinned by scripts/__tests__/turbo-task-inputs.test.mjs.",
+  "tasks": {
+    "test": {
+      "inputs": ["$TURBO_EXTENDS$", "!**/*.md"]
+    },
+    "test:coverage": {
+      "inputs": ["$TURBO_EXTENDS$", "!**/*.md"]
+    }
+  }
+}

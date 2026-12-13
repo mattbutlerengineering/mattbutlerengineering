@@ -53,7 +53,7 @@ async function startReply() {
       getAccessToken={() => "token"}
     />
   );
-  const layout = fakeLayout(screen.getByRole("log"));
+  const layout = fakeLayout(screen.getByRole("group", { name: "Chat" }));
   const input = screen.getByRole("textbox", { name: /chat input/i });
   await user.type(input, "Who is in tonight?{Enter}");
   await text("Tonight: ");
@@ -80,7 +80,7 @@ describe("ChatPanel log scrolling (#11440)", () => {
   // in between and pull the log back before it has moved.
   it("stops following as soon as the wheel turns up, before the log has moved", async () => {
     const { box, text } = await startReply();
-    fireEvent.wheel(screen.getByRole("log"), { deltaY: -100 });
+    fireEvent.wheel(screen.getByRole("group", { name: "Chat" }), { deltaY: -100 });
     box.scrollHeight = 1400;
     await text("Ines at 7. ");
     expect(box.scrollTop).toBe(800);
@@ -91,7 +91,7 @@ describe("ChatPanel log scrolling (#11440)", () => {
   it("follows again as soon as the wheel asks to go past the end", async () => {
     const { box, text, userScrollsTo } = await startReply();
     userScrollsTo(0);
-    fireEvent.wheel(screen.getByRole("log"), { deltaY: 5000 });
+    fireEvent.wheel(screen.getByRole("group", { name: "Chat" }), { deltaY: 5000 });
     box.scrollHeight = 1400;
     await text("Ines at 7. ");
     expect(box.scrollTop).toBe(1200);
@@ -176,7 +176,7 @@ describe("ChatPanel log scrolling follow-ups (#11468)", () => {
         getAccessToken={() => "token"}
       />
     );
-    const { box, userScrollsTo } = fakeLayout(screen.getByRole("log"));
+    const { box, userScrollsTo } = fakeLayout(screen.getByRole("group", { name: "Chat" }));
     await user.type(screen.getByRole("textbox", { name: /chat input/i }), "seat them{Enter}");
     userScrollsTo(0);
     box.scrollHeight = 1400;

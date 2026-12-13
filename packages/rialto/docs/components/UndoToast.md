@@ -16,7 +16,7 @@ Open (Undo on offer), undoing (a request in flight), undone, expired (Undo is `a
 
 ## Accessibility
 
-- A `role="group"` named by its own text. It has no live region: it sits inside ChatPanel's log, so its first text is announced once. The clock time never ticks, so nothing re-announces.
+- A `role="group"` named by its own text. Its title and its status line are `role="status"` regions, filled one render after mount so a save and each change of state ("Undoing...", "Undone", a failure) are announced. The Undo button sits outside them. The clock time never ticks, so nothing re-announces.
 - Undo is a real button, 44px high. Once undone or expired it stays in place with `aria-disabled`, so focus is never dropped.
 - Dismissal pauses on hover and while focus is inside; a focused toast is never dismissed. The window itself follows the clock and does not pause.
 - The progress bar is `aria-hidden` and omitted under reduced motion; the words state the window.

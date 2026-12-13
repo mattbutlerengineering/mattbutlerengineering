@@ -16,8 +16,9 @@ type Phase = "plain" | "open" | "undoing" | "undone" | "expired";
  * `undoableUntil` still in the future. Without both it is a plain notice with no
  * button and no promise of one.
  *
- * Hosts place it inside a live region (ChatPanel's log) so its text is announced once;
- * it adds none of its own and shows the window as a clock time, which never ticks.
+ * It speaks for itself: its title and its status line are status regions, so a save and each
+ * change of state are announced. It shows the window as a clock time, which never ticks, so
+ * nothing re-announces.
  * The window itself follows the clock and does not pause; only dismissal pauses, on
  * hover and while focus is inside.
  *
@@ -40,6 +41,19 @@ export interface UndoToastProps {
   /** Milliseconds a finished toast stays before `onDismiss`. Default 6000. */
   duration?: number;
   className?: string;
+}
+
+/**
+ * The text for a live region, one render late. A region that already exists when its text
+ * changes is announced; one inserted with its text is not reliably. So it mounts empty and
+ * is filled after mount, and every later change is announced too.
+ */
+function useSpoken(text: string | null): string {
+  const [spoken, setSpoken] = useState("");
+  useEffect(() => {
+    setSpoken(text ?? "");
+  }, [text]);
+  return spoken;
 }
 
 function startPhase(until: string | undefined, onUndo: UndoToastProps["onUndo"]): Phase {
@@ -116,6 +130,9 @@ export const UndoToast = forwardRef<HTMLDivElement, UndoToastProps>(function Und
   else if (phase === "undone") status = t.undone;
   else if (phase === "expired") status = t.undoExpired;
 
+  const spokenTitle = useSpoken(t.agentSaved(what));
+  const spokenStatus = useSpoken(status);
+
   return (
     <div
       ref={ref}
@@ -127,10 +144,14 @@ export const UndoToast = forwardRef<HTMLDivElement, UndoToastProps>(function Und
       onFocus={() => setFocused(true)}
       onBlur={handleBlur}
     >
-      <p className={styles.title}>{t.agentSaved(what)}</p>
+      <p className={styles.title} role="status">
+        {spokenTitle}
+      </p>
       {hasUndo && (
         <div className={styles.row}>
-          <p className={styles.status}>{status}</p>
+          <p className={styles.status} role="status">
+            {spokenStatus}
+          </p>
           <button
             type="button"
             className={styles.undo}

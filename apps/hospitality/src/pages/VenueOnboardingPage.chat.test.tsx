@@ -146,6 +146,15 @@ async function say(text: string) {
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
 }
 
+/** The page's own `LiveStatus` (it sets aria-live), not the chat panel's reply region. */
+function pageStatus(): HTMLElement {
+  const region = screen
+    .getAllByRole("status")
+    .find((node) => node.getAttribute("aria-live") === "polite");
+  if (!region) throw new Error("no page live status region");
+  return region;
+}
+
 /** Every live region's text: the hours card and floor plan have regions of their own. */
 function liveStatus(): string {
   return screen
@@ -178,14 +187,14 @@ describe("onboarding chat beside the form", () => {
   it("leads the location, hours, settings and floor plan steps with a chat; the name and Launch show the form only", () => {
     renderPage();
     // The venue's name is the owner's own: no chat, no model call.
-    expect(screen.queryByRole("log")).toBeNull();
+    expect(screen.queryByRole("group", { name: "Chat" })).toBeNull();
 
     goToLocationStep();
-    expect(screen.getByRole("log")).toBeTruthy();
+    expect(screen.getByRole("group", { name: "Chat" })).toBeTruthy();
     expect(screen.getByLabelText("Timezone")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
-    expect(screen.getByRole("log")).toBeTruthy();
+    expect(screen.getByRole("group", { name: "Chat" })).toBeTruthy();
     expect(
       screen.getByRole("button", { name: "Dinner Tuesday to Saturday, 5 to 10:30" })
     ).toBeTruthy();
@@ -193,7 +202,7 @@ describe("onboarding chat beside the form", () => {
     fireEvent.click(screen.getByRole("button", { name: "Dinner" }));
     fireEvent.click(screen.getByRole("button", { name: "Weekdays" }));
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
-    expect(screen.getByRole("log")).toBeTruthy();
+    expect(screen.getByRole("group", { name: "Chat" })).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
     expect(
@@ -229,7 +238,7 @@ describe("onboarding chat beside the form", () => {
     await waitFor(() => expect(selectValue("Timezone")).toBe("Europe/Lisbon"));
     expect(selectValue("Currency")).toBe("EUR");
     expect(screen.getAllByText("Filled from chat")).toHaveLength(2);
-    const status = screen.getByRole("status");
+    const status = pageStatus();
     expect(status.textContent).toBe("Time zone and currency filled from chat");
   });
 
@@ -240,7 +249,7 @@ describe("onboarding chat beside the form", () => {
 
     await say("no time zone please");
 
-    const log = screen.getByRole("log");
+    const log = screen.getByRole("group", { name: "Chat" });
     await waitFor(() => expect(within(log).getByText(/I left your form as it was/)).toBeTruthy());
     expect(selectValue("Timezone")).toBe("America/New_York");
     expect(screen.queryByText("Filled from chat")).toBeNull();
@@ -319,7 +328,7 @@ describe("onboarding chat beside the form", () => {
     expect(
       screen.getByRole("spinbutton", { name: /^Default Reservation Duration/ })
     ).toHaveProperty("value", "120");
-    expect(screen.getByRole("status").textContent).toBe(
+    expect(pageStatus().textContent).toBe(
       "Reservation length, largest party, and days ahead filled from chat"
     );
     // The summary says what each number means.
@@ -368,7 +377,7 @@ describe("onboarding chat beside the form", () => {
 
     await say("open at 5pm");
 
-    const log = screen.getByRole("log");
+    const log = screen.getByRole("group", { name: "Chat" });
     await waitFor(() =>
       expect(within(log).getByText(/"5pm" isn't a 24-hour time like 17:30/)).toBeTruthy()
     );
@@ -387,7 +396,7 @@ describe("onboarding chat beside the form", () => {
     expect(within(chat).getByText("Room: Café · Size: Standard")).toBeTruthy();
     // The step's gate is satisfied: Next reaches Launch, where there is no chat.
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
-    expect(screen.queryByRole("log")).toBeNull();
+    expect(screen.queryByRole("group", { name: "Chat" })).toBeNull();
   });
 
   it("sends the step's values as flat strings for hours and floor plan", async () => {
@@ -419,8 +428,8 @@ describe("onboarding chat beside the form", () => {
     await waitFor(() =>
       expect(screen.getAllByText("Let's finish this step with the form.")).toHaveLength(2)
     );
-    expect(screen.getByRole("status").textContent).toBe("Let's finish this step with the form.");
-    expect(screen.queryByRole("log")).toBeNull();
+    expect(pageStatus().textContent).toBe("Let's finish this step with the form.");
+    expect(screen.queryByRole("group", { name: "Chat" })).toBeNull();
     expect(screen.queryByRole("alert")).toBeNull();
     // The ceiling is final: no way back to the chat.
     expect(screen.queryByRole("button", { name: "Try chat again" })).toBeNull();
@@ -442,11 +451,11 @@ describe("onboarding chat beside the form", () => {
     await waitFor(() =>
       expect(screen.getAllByText("Let's finish this step with the form.")).toHaveLength(2)
     );
-    expect(screen.queryByRole("log")).toBeNull();
+    expect(screen.queryByRole("group", { name: "Chat" })).toBeNull();
 
     replyWith();
     fireEvent.click(screen.getByRole("button", { name: "Try chat again" }));
-    expect(screen.getByRole("log")).toBeTruthy();
+    expect(screen.getByRole("group", { name: "Chat" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Try chat again" })).toBeNull();
   });
 
@@ -457,7 +466,7 @@ describe("onboarding chat beside the form", () => {
 
     await say("Detroit");
 
-    const log = screen.getByRole("log");
+    const log = screen.getByRole("group", { name: "Chat" });
     await waitFor(() =>
       expect(within(log).getByText(/time zone "America\/Detroit" isn't in the list/)).toBeTruthy()
     );
