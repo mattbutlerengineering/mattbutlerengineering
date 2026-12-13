@@ -1413,6 +1413,7 @@
       "reasonPlaceholder": "p. ej., cliente frecuente, la cocina estuvo de acuerdo",
       "bookWithOverride": "Reservar con excepción",
       "openTimes": "Horarios disponibles",
+      "closestOpenTimes": "Horarios disponibles más cercanos",
       "openTimesNone_one": "No hay horarios disponibles para {{count}} persona en esta fecha.",
       "openTimesNone_many": "No hay horarios disponibles para {{count}} de personas en esta fecha.",
       "openTimesNone_other": "No hay horarios disponibles para {{count}} personas en esta fecha."

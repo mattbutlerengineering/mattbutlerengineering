@@ -1378,6 +1378,7 @@
       "reasonPlaceholder": "e.g. Regular, kitchen agreed",
       "bookWithOverride": "Book with override",
       "openTimes": "Open times",
+      "closestOpenTimes": "Closest open times",
       "openTimesNone_one": "No open times for {{count}} guest on this date.",
       "openTimesNone_other": "No open times for {{count}} guests on this date."
     }
