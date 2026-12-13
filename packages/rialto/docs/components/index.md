@@ -6,23 +6,38 @@ New component: copy [TEMPLATE.md](TEMPLATE.md) to `<Name>.md`. `scripts/componen
 
 ## Written
 
-| Component                         | Job                              |
-| --------------------------------- | -------------------------------- |
-| [Button](Button.md)               | Run an action                    |
-| [IconButton](IconButton.md)       | Run an action with an icon only  |
-| [Input](Input.md)                 | One line of text                 |
-| [TextArea](TextArea.md)           | Several lines of text            |
-| [Select](Select.md)               | Pick one value from a fixed list |
-| [Checkbox](Checkbox.md)           | Toggle a yes or no choice        |
-| [Dialog](Dialog.md)               | Modal task or detail             |
-| [ConfirmDialog](ConfirmDialog.md) | Ask a yes or no question         |
-| [Alert](Alert.md)                 | Inline message about one area    |
-| [Banner](Banner.md)               | Page-level message               |
-| [EmptyState](EmptyState.md)       | Nothing to show yet              |
-| [Skeleton](Skeleton.md)           | Loading placeholder              |
-| [DropdownMenu](DropdownMenu.md)   | List of actions from a trigger   |
-| [Tag](Tag.md)                     | Removable or selectable label    |
-| [Badge](Badge.md)                 | Status or count label            |
-| [Wizard](Wizard.md)               | Multi-step form                  |
+| Component                               | Job                                |
+| --------------------------------------- | ---------------------------------- |
+| [Button](Button.md)                     | Run an action                      |
+| [IconButton](IconButton.md)             | Run an action with an icon only    |
+| [Input](Input.md)                       | One line of text                   |
+| [TextArea](TextArea.md)                 | Several lines of text              |
+| [Select](Select.md)                     | Pick one value from a fixed list   |
+| [Checkbox](Checkbox.md)                 | Toggle a yes or no choice          |
+| [Dialog](Dialog.md)                     | Modal task or detail               |
+| [ConfirmDialog](ConfirmDialog.md)       | Ask a yes or no question           |
+| [Alert](Alert.md)                       | Inline message about one area      |
+| [Banner](Banner.md)                     | Page-level message                 |
+| [EmptyState](EmptyState.md)             | Nothing to show yet                |
+| [Skeleton](Skeleton.md)                 | Loading placeholder                |
+| [DropdownMenu](DropdownMenu.md)         | List of actions from a trigger     |
+| [Tag](Tag.md)                           | Removable or selectable label      |
+| [Badge](Badge.md)                       | Status or count label              |
+| [Wizard](Wizard.md)                     | Multi-step form                    |
+| [Toggle](Toggle.md)                     | Switch a setting on or off         |
+| [InputGroup](InputGroup.md)             | Join a field and its button        |
+| [Form](Form.md)                         | Validate fields on submit          |
+| [FormField](FormField.md)               | Connect a field to Form validation |
+| [Slider](Slider.md)                     | Pick a number by position          |
+| [SegmentedControl](SegmentedControl.md) | Switch between a few options       |
+| [PinInput](PinInput.md)                 | Fixed-length code entry            |
+| [NumberInput](NumberInput.md)           | Number with steppers               |
+| [TagsInput](TagsInput.md)               | Free-text tags as chips            |
+| [Listbox](Listbox.md)                   | Always-visible option list         |
+| [FileUpload](FileUpload.md)             | Pick or drop files                 |
+| [ImageUpload](ImageUpload.md)           | Pick or drop one image             |
+| [Combobox](Combobox.md)                 | Search and pick from a list        |
+| [Autocomplete](Autocomplete.md)         | Text with suggestions              |
+| [DatePicker](DatePicker.md)             | Pick one date                      |
 
 Every other component is listed in `guidance-baseline.json` and still needs a page, in batches by docs category (form-fields, feedback, layout, data-display, navigation, overlays). Tracking issue: #11925.

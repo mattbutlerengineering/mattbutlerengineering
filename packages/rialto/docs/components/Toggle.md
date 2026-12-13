@@ -1,0 +1,42 @@
+# Toggle
+
+An on or off setting that takes effect immediately.
+
+## When to use
+
+A setting that applies as soon as it flips (notifications on, table open). A choice submitted with a form, or an agreement: [Checkbox](Checkbox.md). Two or three exclusive views: SegmentedControl. See the [decision tree](../decision-tree/index.md).
+
+## Content
+
+Label names the setting, not the action: `Online booking`, not `Turn on online booking`. On means the thing named is active. See [component text](../content/component-text.md).
+
+## States
+
+Default, hover (unchecked track only), focus, on, off, disabled (`disabledReason` shows a lock and a tooltip). No loading or error state; the caller disables it while saving.
+
+## Accessibility
+
+- A native checkbox with `role="switch"`; the visual track is `aria-hidden`.
+- `label` is the accessible name. Without `label` the switch has no name unless you pass `aria-label` (it is forwarded to the input).
+- Keyboard (from JSDoc): Space turns it on or off.
+- When controlled, `aria-checked` mirrors `checked`.
+- The knob moves toward the end edge, and flips in right-to-left layouts.
+- Reduced motion: the knob follows the motion preset spring.
+- Announcements: none beyond the native switch state change.
+
+## Consistency
+
+Track is 44px by 24px. Keep the label to the right. Use `onCheckedChange` for the boolean; the forwarded input props are for attributes such as `name` and `aria-*`.
+
+## Do and don't
+
+| Do                                                                     | Don't                                  |
+| ---------------------------------------------------------------------- | -------------------------------------- |
+| `<Toggle label="Online booking" checked={on} onCheckedChange={set} />` | A toggle inside a form that needs Save |
+| `<Toggle label="Waitlist" disabled disabledReason="Needs Pro plan" />` | A disabled toggle with no reason       |
+
+## Gaps
+
+- The track is 24px tall and its CSS has no 44px touch floor (ADR-054 covers Button, Input, IconButton); the label is part of the click target, which softens this.
+- No error or `aria-invalid` styling; a failed save must be shown by the caller with an [Alert](Alert.md).
+- No `aria-describedby` or hint slot.

@@ -1,0 +1,41 @@
+# Slider
+
+Pick one number from a continuous or stepped range by dragging or keying.
+
+## When to use
+
+A rough value in a range where the exact number matters less than the position (volume, a spend cap). An exact number someone types: [NumberInput](NumberInput.md). A few named options: SegmentedControl. See the [decision tree](../decision-tree/index.md).
+
+## Content
+
+Short noun label; `showValue` shows the current value beside it, and `formatValue` adds units (`60%`, `$25`). See [component text](../content/component-text.md).
+
+## States
+
+Default, hover, focus, dragging (knob `data-dragging`), disabled (`disabledReason` shows a lock and tooltip). Controlled (`value` and `onChange`) or uncontrolled (`defaultValue`). No error or loading state.
+
+## Accessibility
+
+- A visually hidden `<input type="range">` carries the semantics, with `aria-valuemin`, `aria-valuemax`, `aria-valuenow` and `aria-valuetext` (from `formatValue`).
+- Name: `label`, else `aria-label`. With neither the slider has no name.
+- Keyboard (from JSDoc): arrow keys change the value by one step; Home and End jump to min and max; PageUp and PageDown change it by a larger step.
+- The knob and track are pointer-only; drag uses pointer capture.
+- Reduced motion: the knob spring follows the motion preset; while dragging it has no transition.
+- Announcements: none beyond the native range value change.
+
+## Consistency
+
+Defaults come from the props `min`, `max`, `step`. Pair with `showValue` so the number is visible, not only a position. Disabled elements have no motion.
+
+## Do and don't
+
+| Do                                                                  | Don't                                   |
+| ------------------------------------------------------------------- | --------------------------------------- |
+| `<Slider label="Volume" value={v} onChange={setV} showValue />`     | A slider for a value that must be exact |
+| `formatValue={(v) => `${v}%`}` so `aria-valuetext` carries the unit | A slider with no label or `aria-label`  |
+
+## Gaps
+
+- The pointer area is 32px tall and the knob 24px; no 44px touch floor in its CSS (ADR-054 covers Button, Input, IconButton).
+- No error, hint or required slot, so it cannot join a [Form](Form.md) validation.
+- No two-thumb range mode.
