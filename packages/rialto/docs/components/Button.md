@@ -37,5 +37,4 @@ Sizes `sm`, `md`, `lg`; variants `primary`, `secondary`, `ghost`. There is no de
 
 ## Gaps
 
-- Loading is announced only by `aria-busy`; no live region says "Saving" when it starts or finishes.
 - A focused Button that becomes `isLoading` is natively disabled, which can drop keyboard focus (browser dependent).

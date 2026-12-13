@@ -1,7 +1,12 @@
-import { forwardRef, type CSSProperties } from "react";
+import { createContext, forwardRef, useContext, useEffect, type CSSProperties } from "react";
 import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
 import { cn } from "../../utils/class-composer";
 import styles from "./Skeleton.module.css";
+
+/** Bundlers replace `process.env.NODE_ENV`; declared locally because rialto does not load Node types. */
+declare const process: { env: { NODE_ENV?: string } } | undefined;
+
+const SkeletonGroupContext = createContext(false);
 
 /* ── Types ───────────────────────────────────── */
 type SkeletonVariant = "text" | "heading" | "circle" | "rect" | "card";
@@ -35,6 +40,16 @@ export interface SkeletonProps {
 /* ── Component ──────────────────────────────── */
 export const Skeleton = forwardRef<HTMLDivElement, SkeletonProps>(
   ({ variant = "rect", width, height, lines = 1, gap = 8, className = "" }, ref) => {
+    const insideGroup = useContext(SkeletonGroupContext);
+
+    useEffect(() => {
+      if (!insideGroup && typeof process !== "undefined" && process.env.NODE_ENV !== "production") {
+        console.warn(
+          "Skeleton: a bare Skeleton is silent to screen readers. Wrap it in a SkeletonGroup so loading is announced."
+        );
+      }
+    }, [insideGroup]);
+
     const style: CSSProperties = {
       width: typeof width === "number" ? `${width}px` : width,
       height: typeof height === "number" ? `${height}px` : height,
@@ -113,7 +128,7 @@ export const SkeletonGroup = forwardRef<HTMLDivElement, SkeletonGroupProps>(
         aria-label={messages.loadingContent}
         aria-busy="true"
       >
-        {children}
+        <SkeletonGroupContext.Provider value={true}>{children}</SkeletonGroupContext.Provider>
       </div>
     );
   }

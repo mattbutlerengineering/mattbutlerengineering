@@ -1,4 +1,11 @@
-import { forwardRef, useState, type HTMLAttributes, type MouseEvent, type ReactNode } from "react";
+import {
+  forwardRef,
+  useEffect,
+  useState,
+  type HTMLAttributes,
+  type MouseEvent,
+  type ReactNode,
+} from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useMotionPreset } from "../../providers/useMotionPreset";
 import { cn } from "../../utils/class-composer";
@@ -23,7 +30,7 @@ import styles from "./Banner.module.css";
  */
 export interface BannerProps extends HTMLAttributes<HTMLDivElement> {
   /** Visual and semantic variant */
-  variant?: "info" | "warning" | "error" | "accent";
+  variant?: "info" | "warning" | "error" | "accent" | "success";
   /** Allow the user to dismiss */
   dismissible?: boolean;
   /** Callback when dismissed */
@@ -99,7 +106,31 @@ const variantIcons: Record<string, ReactNode> = {
       <path d="M8 1.5l2 4.5 5 .5-3.5 3.5 1 5L8 12.5 3.5 15l1-5L1 6.5l5-.5 2-4.5z" />
     </svg>
   ),
+  success: (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <circle cx="8" cy="8" r="6.5" />
+      <path d="M5.5 8.5l1.75 1.75L10.5 6" />
+    </svg>
+  ),
 };
+
+/** Bundlers replace `process.env.NODE_ENV`; declared locally because rialto does not load Node types. */
+declare const process: { env: { NODE_ENV?: string } } | undefined;
+
+/* "One per page" is guidance, not something a single component instance can
+   see on its own — count how many are mounted at once and warn in dev when
+   more than one is, instead of silently rendering every one requested. */
+const mountState = { count: 0 };
 
 export const Banner = forwardRef<HTMLDivElement, BannerProps>(
   (
@@ -109,6 +140,20 @@ export const Banner = forwardRef<HTMLDivElement, BannerProps>(
     const { messages } = useRialtoLocale();
     const [visible, setVisible] = useState(true);
     const { precision, reduced: shouldReduceMotion } = useMotionPreset();
+
+    useEffect(() => {
+      mountState.count += 1;
+      if (
+        mountState.count > 1 &&
+        typeof process !== "undefined" &&
+        process.env.NODE_ENV !== "production"
+      ) {
+        console.warn("Banner is meant to be one-per-page, but more than one is mounted at once.");
+      }
+      return () => {
+        mountState.count -= 1;
+      };
+    }, []);
 
     const handleDismiss = (event: MouseEvent<HTMLButtonElement>) => {
       const root = event.currentTarget.closest<HTMLElement>('[role="alert"], [role="status"]');

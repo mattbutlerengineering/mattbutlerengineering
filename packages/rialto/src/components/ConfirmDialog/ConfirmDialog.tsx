@@ -1,4 +1,5 @@
 import { useRef, useEffect, forwardRef } from "react";
+import { Loader2 } from "lucide-react";
 import { Dialog } from "../Dialog/Dialog";
 import { cn } from "../../utils/class-composer";
 import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
@@ -71,6 +72,8 @@ export interface ConfirmDialogProps {
   cancelLabel?: string;
   /** "destructive" renders a red confirm button and focuses cancel by default */
   variant?: "default" | "destructive";
+  /** Shows a loading cue on confirm and disables both actions — guards against a double-click while the confirmed action is in flight. */
+  isPending?: boolean;
   className?: string;
 }
 
@@ -84,6 +87,7 @@ export const ConfirmDialog = forwardRef<HTMLDivElement, ConfirmDialogProps>(func
     confirmLabel,
     cancelLabel,
     variant = "default",
+    isPending = false,
     className,
   },
   ref
@@ -127,10 +131,19 @@ export const ConfirmDialog = forwardRef<HTMLDivElement, ConfirmDialogProps>(func
             ref={cancelRef}
             className={cn(styles.button, styles.cancel)}
             onClick={onCancel}
+            disabled={isPending}
           >
             {cancelLabel ?? messages.cancel}
           </button>
-          <button type="button" ref={confirmRef} className={confirmClass} onClick={onConfirm}>
+          <button
+            type="button"
+            ref={confirmRef}
+            className={confirmClass}
+            onClick={onConfirm}
+            disabled={isPending}
+            aria-busy={isPending || undefined}
+          >
+            {isPending && <Loader2 className={styles.spinner} size={14} aria-hidden />}
             {confirmLabel ?? messages.confirm}
           </button>
         </>

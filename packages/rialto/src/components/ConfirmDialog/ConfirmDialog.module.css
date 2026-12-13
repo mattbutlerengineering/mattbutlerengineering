@@ -44,3 +44,23 @@
 .confirm.destructive:hover {
   filter: brightness(1.1);
 }
+
+.spinner {
+  animation: spin 1s linear infinite;
+  margin-inline-end: var(--rialto-space-xs);
+}
+
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation: none;
+  }
+}

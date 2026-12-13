@@ -34,4 +34,4 @@ Use the variant that matches the meaning (`success` for confirmed, `error` for c
 
 ## Gaps
 
-- A status change on screen is not announced; if it matters, the caller must add a live region.
+None found.

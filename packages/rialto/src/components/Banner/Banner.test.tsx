@@ -29,6 +29,16 @@ describe("Banner", () => {
       expect(screen.getByRole("status")).toBeInTheDocument();
     });
 
+    it("uses role=status for success variant", () => {
+      render(<Banner variant="success">Saved</Banner>);
+      expect(screen.getByRole("status")).toBeInTheDocument();
+    });
+
+    it("applies the success variant class", () => {
+      const { container } = render(<Banner variant="success">Saved</Banner>);
+      expect(container.firstElementChild?.className).toMatch(/success/);
+    });
+
     it("applies variant class", () => {
       const { container } = render(<Banner variant="warning">Warn</Banner>);
       expect(container.firstElementChild?.className).toMatch(/warning/);
@@ -88,7 +98,7 @@ describe("Banner", () => {
 
   describe("icon rendering", () => {
     it("renders an icon for each variant", () => {
-      const variants = ["info", "warning", "error", "accent"] as const;
+      const variants = ["info", "warning", "error", "accent", "success"] as const;
       for (const variant of variants) {
         const { container, unmount } = render(<Banner variant={variant}>Text</Banner>);
         expect(container.querySelector('[class*="icon"]')).toBeInTheDocument();
@@ -174,6 +184,31 @@ describe("Banner", () => {
         expect(screen.queryByText("Stays focused elsewhere")).not.toBeInTheDocument()
       );
       expect(elsewhere).toHaveFocus();
+    });
+  });
+
+  describe("one-per-page", () => {
+    it("does not warn when only one Banner is mounted", () => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      const { unmount } = render(<Banner>Only strip</Banner>);
+      expect(warn).not.toHaveBeenCalled();
+      unmount();
+      warn.mockRestore();
+    });
+
+    it("warns in dev when a second Banner is mounted at the same time", () => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      const { unmount } = render(
+        <>
+          <Banner>First strip</Banner>
+          <Banner>Second strip</Banner>
+        </>
+      );
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining("Banner is meant to be one-per-page")
+      );
+      unmount();
+      warn.mockRestore();
     });
   });
 });

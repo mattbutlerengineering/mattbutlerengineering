@@ -85,7 +85,11 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         {isLoading && (
           <Loader2 className={styles.spinner} size={size === "sm" ? 14 : 18} aria-hidden />
         )}
-        <span className={isLoading ? styles.contentHidden : undefined}>
+        <span
+          className={isLoading ? styles.contentHidden : undefined}
+          aria-live="polite"
+          aria-atomic="true"
+        >
           {isLoading && loadingText ? loadingText : children}
         </span>
       </motion.button>

@@ -542,7 +542,7 @@
       "props": [
         {
           "name": "variant",
-          "type": "\"info\" | \"warning\" | \"error\" | \"accent\" | undefined",
+          "type": "\"info\" | \"success\" | \"warning\" | \"error\" | \"accent\" | undefined",
           "required": false,
           "description": "Visual and semantic variant",
           "default": "\"info\"",
@@ -550,6 +550,7 @@
             "accent",
             "error",
             "info",
+            "success",
             "warning"
           ]
         },
@@ -1251,6 +1252,12 @@
           "description": "Secondary text rendered below the label"
         },
         {
+          "name": "error",
+          "type": "string | undefined",
+          "required": false,
+          "description": "Validation error text, rendered below the label and wired to aria-invalid/aria-describedby."
+        },
+        {
           "name": "className",
           "type": "string | undefined",
           "required": false,
@@ -1656,6 +1663,13 @@
             "default",
             "destructive"
           ]
+        },
+        {
+          "name": "isPending",
+          "type": "boolean | undefined",
+          "required": false,
+          "description": "Shows a loading cue on confirm and disables both actions — guards against a double-click while the confirmed action is in flight.",
+          "default": "false"
         },
         {
           "name": "className",
@@ -3716,6 +3730,12 @@
           "type": "string",
           "required": true,
           "description": "Accessible label announced by screen readers. REQUIRED — an icon-only\ncontrol has no text content, so omitting this is a compile error."
+        },
+        {
+          "name": "tooltip",
+          "type": "ReactNode",
+          "required": false,
+          "description": "Shows a hover/focus tooltip so sighted mouse users get a visible name too.\n`true` reuses `aria-label`; a node gives different tooltip content."
         },
         {
           "name": "className",

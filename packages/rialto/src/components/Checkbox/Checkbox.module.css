@@ -218,6 +218,24 @@
   margin-block-end: var(--rialto-space-xs);
 }
 
+.checkboxError {
+  display: flex;
+  align-items: center;
+  gap: var(--rialto-space-2xs);
+  padding-inline-start: var(--rialto-space-sm);
+  font-size: var(--rialto-text-xs);
+  color: var(--rialto-error);
+}
+
+/* Coarse-pointer (touch) devices need a 44px WCAG 2.5.8 target-size floor;
+   mouse/trackpad users keep the compact row height. */
+@media (pointer: coarse) {
+  .checkboxItem,
+  .radioItem {
+    min-block-size: 44px;
+  }
+}
+
 .radioGroupLabel {
   font-size: var(--rialto-text-xs);
   font-weight: var(--rialto-weight-medium);

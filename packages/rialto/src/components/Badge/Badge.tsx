@@ -27,7 +27,7 @@ export const Badge = forwardRef<HTMLSpanElement, BadgeProps>(
     const classes = cn(styles.badge, styles[variant], variantClass(styles, size, "md"), className);
 
     return (
-      <span ref={ref} className={classes} {...props}>
+      <span ref={ref} className={classes} aria-live="polite" aria-atomic="true" {...props}>
         {dot && <span className={styles.dot} />}
         {children}
       </span>

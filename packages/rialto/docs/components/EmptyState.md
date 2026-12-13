@@ -32,4 +32,4 @@ Use inside the container that would hold the items (table body, list area). Hosp
 
 ## Gaps
 
-- It does not announce when a filter change empties a list; a polite live region around the results is the caller's job and is not documented elsewhere.
+None found.

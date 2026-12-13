@@ -32,4 +32,4 @@ Compose a group that mirrors the loaded layout and swap it for the content in pl
 
 ## Gaps
 
-- Bare Skeletons give assistive tech no loading cue; most hospitality uses are bare.
+None found.

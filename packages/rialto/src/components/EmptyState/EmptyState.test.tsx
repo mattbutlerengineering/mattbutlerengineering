@@ -92,6 +92,19 @@ describe("EmptyState", () => {
     });
   });
 
+  describe("announcing on appearance", () => {
+    it("has role=status so appearing is announced to screen readers", () => {
+      render(<EmptyState heading="No results" />);
+      expect(screen.getByRole("status")).toHaveTextContent("No results");
+    });
+
+    it("lets a consumer override the role", () => {
+      render(<EmptyState heading="No results" role="region" aria-label="Results" />);
+      expect(screen.queryByRole("status")).not.toBeInTheDocument();
+      expect(screen.getByRole("region", { name: "Results" })).toBeInTheDocument();
+    });
+  });
+
   describe("additional coverage", () => {
     it("forwards HTML attributes like data-testid", () => {
       render(<EmptyState data-testid="empty-state" heading="Test" />);

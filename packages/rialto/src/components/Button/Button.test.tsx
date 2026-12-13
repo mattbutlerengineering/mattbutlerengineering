@@ -164,6 +164,28 @@ describe("Button", () => {
       const { container } = render(<Button isLoading>Save</Button>);
       expect(container.querySelector("button")?.className).toMatch(/isLoading/);
     });
+
+    it("announces loadingText in a polite live region", () => {
+      render(
+        <Button isLoading loadingText="Saving...">
+          Save
+        </Button>
+      );
+      const live = screen.getByText("Saving...");
+      expect(live).toHaveAttribute("aria-live", "polite");
+      expect(live).toHaveAttribute("aria-atomic", "true");
+    });
+
+    it("announces the restored label in the same live region once loading finishes", () => {
+      const { rerender } = render(
+        <Button isLoading loadingText="Saving...">
+          Save
+        </Button>
+      );
+      rerender(<Button>Save</Button>);
+      const live = screen.getByText("Save");
+      expect(live).toHaveAttribute("aria-live", "polite");
+    });
   });
 
   describe("type attribute", () => {

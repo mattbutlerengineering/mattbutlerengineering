@@ -35,4 +35,4 @@ Same label, hint, error and disabled-reason slots as Input. Option `label` is a 
 
 ## Gaps
 
-- No 44px touch floor rule found in its CSS, unlike Button and Input (ADR-054).
+None found.

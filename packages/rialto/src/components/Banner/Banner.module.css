@@ -52,6 +52,15 @@
   );
 }
 
+.success {
+  border-inline-start-color: var(--rialto-success);
+  background: linear-gradient(
+    90deg,
+    var(--rialto-success-muted) 0%,
+    var(--rialto-surface-elevated) 40%
+  );
+}
+
 /* ── Icon ───────────────────────────────────── */
 
 .icon {
@@ -74,6 +83,9 @@
 }
 .accent .icon {
   color: var(--rialto-accent);
+}
+.success .icon {
+  color: var(--rialto-success);
 }
 
 /* ── Body + Action ──────────────────────────── */

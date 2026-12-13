@@ -84,6 +84,18 @@ describe("Badge", () => {
       render(<Badge aria-label="status badge">Active</Badge>);
       expect(screen.getByLabelText("status badge")).toBeInTheDocument();
     });
+
+    it("announces its label in a polite live region so a status change is heard", () => {
+      render(<Badge>Connected</Badge>);
+      const badge = screen.getByText("Connected");
+      expect(badge).toHaveAttribute("aria-live", "polite");
+      expect(badge).toHaveAttribute("aria-atomic", "true");
+    });
+
+    it("lets a consumer override aria-live", () => {
+      render(<Badge aria-live="off">Static</Badge>);
+      expect(screen.getByText("Static")).toHaveAttribute("aria-live", "off");
+    });
   });
 
   describe("props contract", () => {

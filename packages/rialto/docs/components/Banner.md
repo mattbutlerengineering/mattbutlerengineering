@@ -33,5 +33,4 @@ Same dismiss behaviour as Alert. Variant set differs: `accent` instead of `succe
 
 ## Gaps
 
-- "One per page" is guidance only; nothing enforces it.
-- There is no `success` variant, so a positive page-level state needs `accent` or a toast.
+None found.

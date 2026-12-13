@@ -173,4 +173,37 @@ describe("ConfirmDialog", () => {
       ).toHaveNoViolations();
     });
   });
+
+  describe("pending state", () => {
+    it("disables confirm and cancel while isPending", () => {
+      render(
+        <ConfirmDialog open isPending onConfirm={vi.fn()} onCancel={vi.fn()} title="Delete?" />
+      );
+      expect(screen.getByRole("button", { name: "Confirm" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
+    });
+
+    it("marks the confirm button aria-busy while isPending", () => {
+      render(
+        <ConfirmDialog open isPending onConfirm={vi.fn()} onCancel={vi.fn()} title="Delete?" />
+      );
+      expect(screen.getByRole("button", { name: "Confirm" })).toHaveAttribute("aria-busy", "true");
+    });
+
+    it("does not disable the buttons when isPending is omitted", () => {
+      render(<ConfirmDialog open onConfirm={vi.fn()} onCancel={vi.fn()} title="Delete?" />);
+      expect(screen.getByRole("button", { name: "Confirm" })).not.toBeDisabled();
+      expect(screen.getByRole("button", { name: "Cancel" })).not.toBeDisabled();
+    });
+
+    it("does not call onConfirm again on a second click while isPending", async () => {
+      const user = userEvent.setup();
+      const onConfirm = vi.fn();
+      render(
+        <ConfirmDialog open isPending onConfirm={onConfirm} onCancel={vi.fn()} title="Delete?" />
+      );
+      await user.click(screen.getByRole("button", { name: "Confirm" }));
+      expect(onConfirm).not.toHaveBeenCalled();
+    });
+  });
 });
