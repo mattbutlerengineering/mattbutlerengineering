@@ -10,6 +10,8 @@ import {
   listForReservation,
   RESERVATION_EVENT_KINDS,
   SYSTEM_ACTOR,
+  actedViaFrom,
+  staffActor,
   recordReservationEvent,
   toEventState,
 } from "./reservation-events.js";
@@ -109,6 +111,32 @@ describe("reservation-events", () => {
       expect(create.mock.calls[0]?.[0].data).toMatchObject({ actorType: "guest", actorId: null });
     });
 
+    it("stores acted_via 'agent' with the staff user as actor", async () => {
+      const { tx, create } = mockTx();
+      await recordReservationEvent(tx, {
+        reservationId: "r1",
+        venueId: "v1",
+        kind: "cancelled",
+        actor: staffActor("u1", "agent"),
+      });
+      expect(create.mock.calls[0]?.[0].data).toMatchObject({
+        actorType: "staff",
+        actorId: "u1",
+        actedVia: "agent",
+      });
+    });
+
+    it("leaves acted_via unset for a hand-made change", async () => {
+      const { tx, create } = mockTx();
+      await recordReservationEvent(tx, {
+        reservationId: "r1",
+        venueId: "v1",
+        kind: "cancelled",
+        actor: staffActor("u1"),
+      });
+      expect(create.mock.calls[0]?.[0].data.actedVia ?? null).toBeNull();
+    });
+
     it("writes nothing and returns null when venueId is null", async () => {
       const { tx, create } = mockTx();
       const result = await recordReservationEvent(tx, {
@@ -120,6 +148,15 @@ describe("reservation-events", () => {
       expect(create).not.toHaveBeenCalled();
       expect(result).toBeNull();
     });
+  });
+});
+
+describe("actedViaFrom", () => {
+  it("accepts only the exact value 'agent'", () => {
+    expect(actedViaFrom("agent")).toBe("agent");
+    for (const bad of ["Agent", "agent ", "human", "", undefined, ["agent"]]) {
+      expect(actedViaFrom(bad)).toBeNull();
+    }
   });
 });
 
@@ -163,6 +200,7 @@ describe("listForReservation", () => {
           kind: "created",
           actorType: "staff",
           actorId: "user_1",
+          actedVia: null,
           fromState: null,
           toState: { status: "CONFIRMED" },
           createdAt: "2026-10-20T10:00:00.000Z",

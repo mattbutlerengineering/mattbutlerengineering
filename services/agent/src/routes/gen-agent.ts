@@ -34,6 +34,19 @@ export function agentApiOrigin(apiBaseUrl: string | undefined): string {
   }
 }
 
+/**
+ * The api-client the chat tools write through: the caller's own token, plus
+ * `x-acted-via: agent` so the reservations service stamps each change as the
+ * agent acting on behalf of that staff member (#12050).
+ */
+export function createAgentApiClient(token: string | null) {
+  return createApiClient({
+    baseUrl: agentApiOrigin(process.env.API_BASE_URL),
+    getAccessToken: () => token,
+    defaultHeaders: { "x-acted-via": "agent" },
+  });
+}
+
 function isTimeZone(value: string): boolean {
   try {
     new Intl.DateTimeFormat("en-US", { timeZone: value });
@@ -169,10 +182,7 @@ export const genAgentRoutes = createGenRoute({
   getTools: async (request, parsed) => {
     const authHeader = request.headers.authorization;
     const token = authHeader?.startsWith("Bearer ") ? authHeader.slice(7) : null;
-    const api = createApiClient({
-      baseUrl: agentApiOrigin(process.env.API_BASE_URL),
-      getAccessToken: () => token,
-    });
+    const api = createAgentApiClient(token);
     const confirmed = parsed.actionConfirm;
     const tools = createAgentTools(request.log, api, {
       confirmedAction: confirmed,

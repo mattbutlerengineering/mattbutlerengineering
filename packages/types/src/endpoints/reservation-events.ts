@@ -16,6 +16,8 @@ export const ReservationEventSchema = z.object({
   kind: z.string(),
   actorType: z.string(),
   actorId: z.string().nullable(),
+  /** `"agent"` when the agent made the change on behalf of the staff actor; null otherwise (#12050). */
+  actedVia: z.literal("agent").nullable(),
   /** A non-PII scheduling snapshot, or null. */
   fromState: z.unknown(),
   toState: z.unknown(),
