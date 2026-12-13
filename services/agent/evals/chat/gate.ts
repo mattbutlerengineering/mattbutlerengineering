@@ -35,3 +35,12 @@ export function evaluateGate(
   }
   return { pass: reasons.length === 0, reasons };
 }
+
+/** `--threshold` is a percent, 0 to 100; anything else is an error, never a silent NaN gate. */
+export function parseThreshold(raw: string): number {
+  const value = Number(raw);
+  if (raw.trim() === "" || !Number.isFinite(value) || value < 0 || value > 100) {
+    throw new Error(`--threshold must be a number from 0 to 100, got "${raw}"`);
+  }
+  return value / 100;
+}

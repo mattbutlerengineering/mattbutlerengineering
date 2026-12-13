@@ -11,6 +11,8 @@ name: Chat Eval
 on:
   pull_request:
     branches: [main]
+    # `edited` re-runs the PR-body check after the author adds the `chat-eval:` line.
+    types: [opened, synchronize, reopened, edited]
     paths:
       - "services/agent/src/routes/gen-agent-prompt.ts"
       - "services/agent/src/routes/gen-agent-pages.ts"
@@ -45,13 +47,15 @@ jobs:
           version: 9
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 20
+          node-version: 22
           cache: "pnpm"
 
       - name: Install dependencies
+        if: github.event.action != 'edited'
         run: pnpm install --frozen-lockfile
 
       - name: Validate cases, scorer, gate and recorded outputs
+        if: github.event.action != 'edited'
         run: pnpm --dir services/agent eval:chat:check
 
       - name: Require the live run in the PR body

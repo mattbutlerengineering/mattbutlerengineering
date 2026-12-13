@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { evaluateGate, DEFAULT_GATE } from "./gate.js";
+import { evaluateGate, parseThreshold, DEFAULT_GATE } from "./gate.js";
 
 const s = (passRate: number, cases = 20) => ({
   cases,
@@ -29,5 +29,17 @@ describe("evaluateGate", () => {
     expect(evaluateGate({ cases: 0, passed: 0, passRate: 0 }, null, { minPassRate: 0 }).pass).toBe(
       false
     );
+  });
+});
+
+describe("parseThreshold", () => {
+  it("turns a percent into a fraction", () => {
+    expect(parseThreshold("85")).toBe(0.85);
+    expect(parseThreshold("0")).toBe(0);
+  });
+  it("rejects non-numeric, empty and out-of-range values", () => {
+    for (const bad of ["abc", "", " ", "-1", "101", "NaN"]) {
+      expect(() => parseThreshold(bad), bad).toThrow(/--threshold/);
+    }
   });
 });

@@ -15,18 +15,28 @@ const TRIGGERS = JSON.parse(
   readFileSync(resolve(ROOT, "services/agent/evals/chat/trigger-paths.json"), "utf8")
 ).paths;
 
-/** The `paths:` entries of the pull_request trigger. */
-function workflowPaths() {
-  const block = WORKFLOW.split("\n");
-  const start = block.findIndex((l) => l.trim() === "paths:");
+/** The `paths:` entries of a workflow's trigger; comment and blank lines inside the block are skipped. */
+function parsePaths(text) {
+  const lines = text.split("\n");
+  const start = lines.findIndex((l) => l.trim() === "paths:");
   const out = [];
-  for (const line of block.slice(start + 1)) {
+  for (const line of lines.slice(start + 1)) {
+    if (line.trim() === "" || line.trim().startsWith("#")) continue;
     const m = line.match(/^\s+-\s+"(.+)"\s*$/);
     if (!m) break;
     out.push(m[1]);
   }
   return out;
 }
+
+const workflowPaths = () => parsePaths(WORKFLOW);
+
+describe("parsePaths", () => {
+  it("skips comment and blank lines inside the block and stops at the next key", () => {
+    const text = 'paths:\n  - "a"\n  # note\n\n  - "b"\nworkflow_dispatch:\n  - "c"\n';
+    expect(parsePaths(text)).toEqual(["a", "b"]);
+  });
+});
 
 describe("chat-eval.yml wiring", () => {
   it("its paths equal trigger-paths.json", () => {

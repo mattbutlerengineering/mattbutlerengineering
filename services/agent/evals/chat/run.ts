@@ -17,7 +17,7 @@ import { generateText, stepCountIs, type ToolSet } from "ai";
 import { catalog } from "@mbe/rialto-catalog/catalog";
 import { loadBaseline, loadCases } from "./load.js";
 import { scoreRecorded } from "./recorded.js";
-import { evaluateGate } from "./gate.js";
+import { evaluateGate, parseThreshold } from "./gate.js";
 import { scoreCase, summarize } from "./score.js";
 import type { CaseScore, ChatEvalCase, ToolCall } from "./types.js";
 import { GEN_MODEL_ID } from "../../src/routes/gen-stream.js";
@@ -106,7 +106,7 @@ async function main(): Promise<void> {
   const gate = evaluateGate(
     summary,
     baseline,
-    threshold ? { minPassRate: Number(threshold) / 100 } : {}
+    threshold === undefined ? {} : { minPassRate: parseThreshold(threshold) }
   );
   console.info(JSON.stringify({ summary, gate }));
   if (live && process.argv.includes("--record-baseline")) {
