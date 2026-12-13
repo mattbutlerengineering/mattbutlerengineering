@@ -2,6 +2,7 @@ import { useState } from "react";
 import { DataList, PromptStarters, Text } from "@mattbutlerengineering/rialto";
 import type { Starter } from "@mattbutlerengineering/rialto";
 import { ComponentPageLayout, Section } from "../components/ComponentPageLayout";
+import { CodeBlock } from "../components/CodeBlock";
 import { DoDont } from "../components/DoDont";
 import type { DoDontItem } from "../components/DoDont";
 import { PropsTable } from "../components/PropsTable";
@@ -74,14 +75,14 @@ export function PromptStartersPage() {
           Pass a Starter object in the ChatPanel <code>suggestions</code> prop. A plain string keeps
           its bare chip.
         </Text>
-        <pre className={styles.code}>
+        <CodeBlock>
           {`<ChatPanel
   suggestions={[
     { label: "Tonight's covers", description: "112 of 140 booked" },
     "Seat a walk-in",
   ]}
 />`}
-        </pre>
+        </CodeBlock>
       </Section>
 
       <Section title="Props">

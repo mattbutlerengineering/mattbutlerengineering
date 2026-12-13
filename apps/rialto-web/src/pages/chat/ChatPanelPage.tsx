@@ -1,6 +1,7 @@
 import { ChatPanel, DataList, Text } from "@mattbutlerengineering/rialto";
 import type { ActionDescription, PendingAction, Starter } from "@mattbutlerengineering/rialto";
 import { ComponentPageLayout, Section } from "../components/ComponentPageLayout";
+import { CodeBlock } from "../components/CodeBlock";
 import { DoDont } from "../components/DoDont";
 import type { DoDontItem } from "../components/DoDont";
 import { PropsTable } from "../components/PropsTable";
@@ -201,7 +202,7 @@ export function ChatPanelPage() {
           The host supplies a stream function. It performs the request and yields each decoded
           NDJSON line. Rialto never makes the request itself.
         </Text>
-        <pre className={styles.code}>
+        <CodeBlock>
           {`<ChatPanel
   api={agentEndpoint}
   stream={streamNdjson}
@@ -212,7 +213,7 @@ export function ChatPanelPage() {
   onFeedback={sendFeedback}
   onClose={close}
 />`}
-        </pre>
+        </CodeBlock>
       </Section>
 
       <Section title="Stream events">

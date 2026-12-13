@@ -2,6 +2,7 @@ import { useState } from "react";
 import { ChoiceCard, DataList, Text } from "@mattbutlerengineering/rialto";
 import type { ChoiceOption } from "@mattbutlerengineering/rialto";
 import { ComponentPageLayout, Section } from "../components/ComponentPageLayout";
+import { CodeBlock } from "../components/CodeBlock";
 import { DoDont } from "../components/DoDont";
 import type { DoDontItem } from "../components/DoDont";
 import { PropsTable } from "../components/PropsTable";
@@ -93,10 +94,10 @@ export function ChoiceCardPage() {
           The agent sends a <code>question</code> line. ChatPanel shows one card at a time, sends
           the answer text (or Skip) as the next user turn, and ignores a question with no options.
         </Text>
-        <pre className={styles.code}>
+        <CodeBlock>
           {`{ "type": "question", "id": "service", "prompt": "Which service?",
   "options": [{ "value": "lunch", "label": "Lunch" }], "allowOther": true }`}
-        </pre>
+        </CodeBlock>
       </Section>
 
       <Section title="Props">

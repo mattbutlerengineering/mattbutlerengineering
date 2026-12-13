@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { DataList, FollowUpChips, Text } from "@mattbutlerengineering/rialto";
 import { ComponentPageLayout, Section } from "../components/ComponentPageLayout";
+import { CodeBlock } from "../components/CodeBlock";
 import { DoDont } from "../components/DoDont";
 import type { DoDontItem } from "../components/DoDont";
 import { PropsTable } from "../components/PropsTable";
@@ -65,9 +66,9 @@ export function FollowUpChipsPage() {
           The agent sends a <code>suggestions</code> line. ChatPanel shows it under the latest
           reply, clears it on the next send, and ignores an empty or malformed one.
         </Text>
-        <pre className={styles.code}>
+        <CodeBlock>
           {`{ "type": "suggestions", "items": ["Email Avery the details", "Hold table 12"] }`}
-        </pre>
+        </CodeBlock>
       </Section>
 
       <Section title="Props">

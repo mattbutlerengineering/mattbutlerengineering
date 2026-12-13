@@ -2,6 +2,7 @@ import { useState } from "react";
 import { ChatPanel, ContextChip, DataList, Text } from "@mattbutlerengineering/rialto";
 import type { ActionDescription, PendingAction } from "@mattbutlerengineering/rialto";
 import { ComponentPageLayout, Section } from "../components/ComponentPageLayout";
+import { CodeBlock } from "../components/CodeBlock";
 import { DoDont } from "../components/DoDont";
 import type { DoDontItem } from "../components/DoDont";
 import { PropsTable } from "../components/PropsTable";
@@ -94,14 +95,14 @@ export function ContextChipPage() {
             screenContext={SCREEN_CONTEXT}
           />
         </div>
-        <pre className={styles.code}>
+        <CodeBlock>
           {`<ChatPanel
   requestContext={{ venueId }}
   contextLabel="Reservation #123 · Fri 7pm"
   screenContext={{ reservationId: "123" }}
   onContextRemove={() => track("agent_context_removed")}
 />`}
-        </pre>
+        </CodeBlock>
       </Section>
 
       <Section title="Props">

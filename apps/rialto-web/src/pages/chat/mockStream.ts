@@ -63,12 +63,24 @@ export const mockStream: ChatStreamFn = async function* mockStream(request) {
       status: "complete",
       undoableUntil: new Date(Date.now() + UNDO_WINDOW_MS).toISOString(),
     };
-    yield { type: "text", content: "Booked. Avery Chen, party of 4, Friday at 7:00 PM." };
+    const confirmed = body.actionConfirm as { actionId?: unknown };
+    yield {
+      type: "text",
+      content:
+        confirmed.actionId === "demo-2"
+          ? "Changed. Avery Chen, party of 6, Friday at 8:00 PM."
+          : "Booked. Avery Chen, party of 4, Friday at 7:00 PM.",
+    };
     yield { type: "suggestions", items: ["Email Avery the details", "Hold table 12 for them"] };
     return;
   }
 
   const text = lastUserText(body).toLowerCase();
+
+  if (/\bwaitlist\b/.test(text)) {
+    yield { type: "text", content: "Six parties are waiting. The longest has waited 25 minutes." };
+    return;
+  }
 
   if (/go ahead with the plan/.test(text)) {
     for (const tool of PLAN_TOOLS) {
@@ -117,7 +129,7 @@ export const mockStream: ChatStreamFn = async function* mockStream(request) {
     return;
   }
 
-  if (/\b(who|source|sources|cite)\b/.test(text)) {
+  if (/\b(who is avery|sources?|cite)\b/.test(text)) {
     yield {
       type: "text",
       content:
@@ -132,18 +144,7 @@ export const mockStream: ChatStreamFn = async function* mockStream(request) {
     return;
   }
 
-  if (/\b(screen|this|open)\b/.test(text)) {
-    yield {
-      type: "text",
-      content:
-        typeof body.reservationId === "string"
-          ? `I can see Reservation #${body.reservationId}, Friday at 7:00 PM.`
-          : "I cannot see your screen. Tell me which reservation you mean.",
-    };
-    return;
-  }
-
-  if (/\b(book|reserve|table)\b/.test(text)) {
+  if (/\b(book|reserve)\b/.test(text)) {
     yield { type: "text", content: "I drafted this booking. Check it, then confirm." };
     yield {
       type: "action_request",
@@ -151,6 +152,17 @@ export const mockStream: ChatStreamFn = async function* mockStream(request) {
       toolName: MAKE_RESERVATION,
       toolInput: { guestName: "Avery Chen", partySize: 4, date: "2026-12-18", time: "19:00" },
       fields: BOOKING_FIELDS,
+    };
+    return;
+  }
+
+  if (/\bscreen\b/.test(text)) {
+    yield {
+      type: "text",
+      content:
+        typeof body.reservationId === "string"
+          ? `I can see Reservation #${body.reservationId}, Friday at 7:00 PM.`
+          : "I cannot see your screen. Tell me which reservation you mean.",
     };
     return;
   }

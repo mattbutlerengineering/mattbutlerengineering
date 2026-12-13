@@ -14,19 +14,6 @@
   min-width: 0;
 }
 
-.code {
-  margin: 0;
-  padding: var(--rialto-space-md);
-  background: var(--rialto-surface-recessed);
-  border: 1px solid var(--rialto-border);
-  font-family: var(--rialto-font-mono);
-  font-size: var(--rialto-text-sm);
-  color: var(--rialto-text-primary);
-  overflow-x: auto;
-  white-space: pre;
-  max-width: 100%;
-}
-
 .labelRow {
   display: flex;
   align-items: center;

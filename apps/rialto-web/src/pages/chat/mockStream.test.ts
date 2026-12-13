@@ -135,4 +135,30 @@ describe("mockStream", () => {
     expect(lines.some((l) => l.type === "tool_status")).toBe(false);
     expect(lines.some((l) => l.type === "text")).toBe(true);
   });
+
+  it("answers the waitlist chip with the waitlist, not the guest citations", async () => {
+    const lines = await collect(say("Who is on the waitlist?"));
+    expect(lines.some((l) => l.type === "sources")).toBe(false);
+    expect(lines.find((l) => l.type === "text")?.content).toMatch(/waiting|waitlist/i);
+  });
+
+  it("does not draft a booking for the 'Hold table' chip", async () => {
+    const lines = await collect(say("Hold table 12 for them"));
+    expect(lines.some((l) => l.type === "action_request")).toBe(false);
+  });
+
+  it("drafts a booking for 'this Friday' instead of answering about the screen", async () => {
+    const lines = await collect(say("Book a table for this Friday"));
+    expect(lines.some((l) => l.type === "action_request")).toBe(true);
+  });
+
+  it("reports the changed booking when the change card is confirmed", async () => {
+    const lines = await collect({ ...say("Change it"), actionConfirm: { actionId: "demo-2" } });
+    expect(lines.find((l) => l.type === "text")?.content).toMatch(/party of 6.*8:00 PM/);
+  });
+
+  it("still reports the original booking when the first card is confirmed", async () => {
+    const lines = await collect({ ...say("Book"), actionConfirm: { actionId: "demo-1" } });
+    expect(lines.find((l) => l.type === "text")?.content).toMatch(/party of 4.*7:00 PM/);
+  });
 });

@@ -89,7 +89,7 @@ export function ProposalCardPage() {
         </Text>
         <div className={styles.cardFrame}>
           <ProposalCard
-            title="Book Avery Chen"
+            title="Book Avery Chen: 7:00 PM is full"
             fields={FIELDS}
             errors={{ time: "No tables free at 7:00 PM." }}
             onConfirm={() => {}}
@@ -101,7 +101,7 @@ export function ProposalCardPage() {
       <Section title="Pending and held">
         <div className={styles.cardFrame}>
           <ProposalCard
-            title="Book Avery Chen"
+            title="Book Avery Chen: saving"
             fields={FIELDS}
             pending
             onConfirm={() => {}}
@@ -110,7 +110,7 @@ export function ProposalCardPage() {
         </div>
         <div className={styles.cardFrame}>
           <ProposalCard
-            title="Book Avery Chen"
+            title="Book Avery Chen: held for another chat"
             fields={FIELDS}
             heldReason="Another chat is confirming a booking. Finish there first."
             onConfirm={() => {}}
