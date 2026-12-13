@@ -52,8 +52,7 @@
       "entry": ["playwright*.config.ts", "e2e/**/*.{ts,tsx}", "src/**/*.typecheck.ts"],
       // @json-render/react: named in vite.manualChunks.ts to split its chunk.
       // axe-core: peer of @axe-core/playwright (E2E a11y).
-      // eslint-plugin-playwright: loaded from eslint.config.js (ignored above).
-      "ignoreDependencies": ["@json-render/react", "axe-core", "eslint-plugin-playwright"],
+      "ignoreDependencies": ["@json-render/react", "axe-core"],
     },
     "apps/rialto-web": {
       "entry": [
