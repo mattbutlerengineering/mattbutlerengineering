@@ -164,7 +164,6 @@ function LiveTimelinePage() {
   const [showNoShowDialog, setShowNoShowDialog] = useState(false);
   const [showEditDrawer, setShowEditDrawer] = useState(false);
   const [showWalkInDialog, setShowWalkInDialog] = useState(false);
-  const [dismissedLoadError, setDismissedLoadError] = useState<Error | null>(null);
   const [pendingTableId, setPendingTableId] = useState<string | null>(null);
   const [tableStatusFailure, setTableStatusFailure] = useState<TableStatusFailure | null>(null);
   const walkInButtonRef = useRef<HTMLButtonElement>(null);
@@ -541,8 +540,7 @@ function LiveTimelinePage() {
 
   const loadFailure = fetchError ? describeApiError(fetchError) : null;
   const nothingLoaded = fetchError !== null && tables.length === 0;
-  const showLoadBanner =
-    loadFailure !== null && !nothingLoaded && fetchError !== dismissedLoadError;
+  const showLoadBanner = loadFailure !== null && !nothingLoaded;
   // "—" until the numbers are real (ux.md Screen 2): never 0 before data, never 0 after a failure.
   const statsReady = !isLoading && fetchError === null;
   const kpi = (value: number): number | null => (statsReady ? value : null);
@@ -736,7 +734,6 @@ function LiveTimelinePage() {
               error={loadFailure.detail}
               details={loadFailure.raw}
               onRetry={handleRetry}
-              onDismiss={() => setDismissedLoadError(fetchError)}
             />
           )}
           {tableStatusFailure && (
@@ -747,7 +744,6 @@ function LiveTimelinePage() {
               onRetry={() =>
                 void handleTableStatusChange(tableStatusFailure.tableId, tableStatusFailure.next)
               }
-              onDismiss={() => setTableStatusFailure(null)}
             />
           )}
           <AutopilotPanel

@@ -165,9 +165,18 @@ describe("Button", () => {
       expect(container.querySelector("button")?.className).toMatch(/isLoading/);
     });
 
-    it("announces loadingText in a polite live region", () => {
+    it("does not mark the label as a live region by default", () => {
       render(
         <Button isLoading loadingText="Saving...">
+          Save
+        </Button>
+      );
+      expect(screen.getByText("Saving...")).not.toHaveAttribute("aria-live");
+    });
+
+    it("announces loadingText in a polite live region when announce is set", () => {
+      render(
+        <Button announce isLoading loadingText="Saving...">
           Save
         </Button>
       );
@@ -178,11 +187,11 @@ describe("Button", () => {
 
     it("announces the restored label in the same live region once loading finishes", () => {
       const { rerender } = render(
-        <Button isLoading loadingText="Saving...">
+        <Button announce isLoading loadingText="Saving...">
           Save
         </Button>
       );
-      rerender(<Button>Save</Button>);
+      rerender(<Button announce>Save</Button>);
       const live = screen.getByText("Save");
       expect(live).toHaveAttribute("aria-live", "polite");
     });

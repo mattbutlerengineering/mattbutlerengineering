@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { axe } from "vitest-axe";
 import { ConfirmDialog } from "./ConfirmDialog";
@@ -175,12 +175,62 @@ describe("ConfirmDialog", () => {
   });
 
   describe("pending state", () => {
-    it("disables confirm and cancel while isPending", () => {
+    it("marks confirm and cancel aria-disabled while isPending", () => {
       render(
         <ConfirmDialog open isPending onConfirm={vi.fn()} onCancel={vi.fn()} title="Delete?" />
       );
-      expect(screen.getByRole("button", { name: "Confirm" })).toBeDisabled();
-      expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Confirm" })).toHaveAttribute(
+        "aria-disabled",
+        "true"
+      );
+      expect(screen.getByRole("button", { name: "Cancel" })).toHaveAttribute(
+        "aria-disabled",
+        "true"
+      );
+    });
+
+    it("does not call onCancel on Escape while isPending", async () => {
+      const user = userEvent.setup();
+      const onCancel = vi.fn();
+      render(
+        <ConfirmDialog open isPending onConfirm={vi.fn()} onCancel={onCancel} title="Delete?" />
+      );
+      await user.keyboard("{Escape}");
+      expect(onCancel).not.toHaveBeenCalled();
+    });
+
+    it("does not call onCancel on backdrop click or Cancel click while isPending", async () => {
+      const user = userEvent.setup();
+      const onCancel = vi.fn();
+      render(
+        <ConfirmDialog open isPending onConfirm={vi.fn()} onCancel={onCancel} title="Delete?" />
+      );
+      await user.click(screen.getByRole("button", { name: "Cancel" }));
+      const backdrop = screen.getByRole("dialog").parentElement as HTMLElement;
+      await user.click(backdrop);
+      expect(onCancel).not.toHaveBeenCalled();
+    });
+
+    it("calls onCancel on Escape when not pending", async () => {
+      const user = userEvent.setup();
+      const onCancel = vi.fn();
+      render(<ConfirmDialog open onConfirm={vi.fn()} onCancel={onCancel} title="Delete?" />);
+      await user.keyboard("{Escape}");
+      expect(onCancel).toHaveBeenCalled();
+    });
+
+    it("keeps focus inside the dialog when the confirm button becomes pending", async () => {
+      const onConfirm = vi.fn();
+      const { rerender } = render(
+        <ConfirmDialog open onConfirm={onConfirm} onCancel={vi.fn()} title="Delete?" />
+      );
+      const confirm = screen.getByRole("button", { name: "Confirm" });
+      await waitFor(() => expect(confirm).toHaveFocus());
+      rerender(
+        <ConfirmDialog open isPending onConfirm={onConfirm} onCancel={vi.fn()} title="Delete?" />
+      );
+      expect(screen.getByRole("dialog")).toContainElement(document.activeElement as HTMLElement);
+      expect(document.activeElement).not.toBe(document.body);
     });
 
     it("marks the confirm button aria-busy while isPending", () => {

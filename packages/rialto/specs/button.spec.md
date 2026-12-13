@@ -73,6 +73,7 @@ Uses Framer Motion for tactile press feedback (scale + translateY on press). Res
 | `style`       | `CSSProperties`                       | —             | No       | Inline styles on the button                                            |
 | `isLoading`   | `boolean`                             | `false`       | No       | Shows a spinner and disables the button                                |
 | `loadingText` | `string`                              | —             | No       | Text shown while loading; children otherwise                           |
+| `announce`    | `boolean`                             | —             | No       | Announce the loading label in a polite live region                     |
 
 ## Accessibility
 

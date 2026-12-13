@@ -34,4 +34,4 @@ Use the variant that matches the meaning (`success` for confirmed, `error` for c
 
 ## Gaps
 
-None found.
+- A status change on screen is not announced unless the caller opts in with `announce` (a polite live region). It is off by default so a Badge in a table row or a count that re-renders stays silent; no hospitality surface sets it yet.

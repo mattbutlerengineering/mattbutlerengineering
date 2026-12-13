@@ -37,4 +37,5 @@ Sizes `sm`, `md`, `lg`; variants `primary`, `secondary`, `ghost`. There is no de
 
 ## Gaps
 
+- Loading is announced only by `aria-busy` unless the caller opts in with `announce`, which puts the label in a polite live region ("Saving", then the restored label). Off by default so every button is not a live region; no hospitality surface sets it yet.
 - A focused Button that becomes `isLoading` is natively disabled, which can drop keyboard focus (browser dependent).

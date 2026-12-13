@@ -14,14 +14,13 @@ describe("ErrorRetryBanner (real rialto render)", () => {
   const detail = "The reservations service hit a snag. Try again in a moment.";
   const rawLine = "POST /api/v1/reservations/walk-in failed: 500 Internal Server Error";
 
-  it("is one alert announcing title then detail, with Retry, Show details and Dismiss as named buttons", () => {
+  it("is one alert announcing title then detail, with Retry and Show details as named buttons and no Dismiss (an error Alert is not dismissible)", () => {
     render(
       <ErrorRetryBanner
         title="Walk-in not seated."
         error={detail}
         details={rawLine}
         onRetry={() => {}}
-        onDismiss={() => {}}
       />
     );
 
@@ -33,7 +32,7 @@ describe("ErrorRetryBanner (real rialto render)", () => {
       "aria-expanded",
       "false"
     );
-    expect(screen.getByRole("button", { name: "Dismiss" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Dismiss" })).toBeNull();
     // The raw request line is behind the collapsible, not in the initial announcement.
     expect(screen.queryByText(rawLine)).toBeNull();
   });
@@ -51,7 +50,7 @@ describe("ErrorRetryBanner (real rialto render)", () => {
     expect(screen.getByRole("region", { name: "Show details" })).toHaveTextContent(rawLine);
   });
 
-  it("renders only the alert when Retry, details and dismiss are all absent", () => {
+  it("renders only the alert when Retry and details are absent", () => {
     render(<ErrorRetryBanner error={detail} />);
 
     expect(screen.getByRole("alert")).toHaveTextContent(detail);

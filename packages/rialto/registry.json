@@ -522,6 +522,12 @@
           "type": "boolean | undefined",
           "required": false,
           "description": "Show a status dot before the label"
+        },
+        {
+          "name": "announce",
+          "type": "boolean | undefined",
+          "required": false,
+          "description": "Announce the label to screen readers when it changes (a status badge). Off by default so badges in table rows and counts stay silent."
         }
       ],
       "slots": [
@@ -723,6 +729,12 @@
           "type": "string | undefined",
           "required": false,
           "description": "Optional text to show while loading. If omitted, original children are shown."
+        },
+        {
+          "name": "announce",
+          "type": "boolean | undefined",
+          "required": false,
+          "description": "Announce the loading label (and the restored label) in a polite live region. Off by default: a live region on every button would be noisy."
         }
       ],
       "slots": [
@@ -1668,7 +1680,7 @@
           "name": "isPending",
           "type": "boolean | undefined",
           "required": false,
-          "description": "Shows a loading cue on confirm and disables both actions — guards against a double-click while the confirmed action is in flight.",
+          "description": "Shows a loading cue on confirm and blocks both actions and dismissal — guards against a double-click while the confirmed action is in flight.",
           "default": "false"
         },
         {
@@ -3769,6 +3781,12 @@
             "primary",
             "secondary"
           ]
+        },
+        {
+          "name": "announce",
+          "type": "boolean | undefined",
+          "required": false,
+          "description": "Announce the loading label (and the restored label) in a polite live region. Off by default: a live region on every button would be noisy."
         }
       ],
       "slots": [],

@@ -1638,15 +1638,17 @@ describe("TimelinePage", () => {
       expect(screen.getByRole("status")).toHaveTextContent("Table 1 is now occupied.");
     });
 
-    it("the failure banner is dismissible (item 16)", async () => {
+    it("the failure banner clears on retry, not by dismissal (item 16)", async () => {
       const updateTableStatus = vi.fn().mockRejectedValue(new Error("nope"));
       vi.mocked(useTimelineData).mockReturnValue(makeTimelineData({ updateTableStatus }));
 
       renderPage();
       fireEvent.click(await waitFor(() => screen.getByTestId("table-status-t1")));
       const alert = await waitFor(() => screen.getByRole("alert"));
-      fireEvent.click(within(alert).getByRole("button", { name: "Dismiss" }));
-      expect(screen.queryByRole("alert")).toBeNull();
+      expect(within(alert).queryByRole("button", { name: "Dismiss" })).toBeNull();
+      updateTableStatus.mockResolvedValue(undefined);
+      fireEvent.click(within(alert).getByRole("button", { name: "Retry" }));
+      await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
       expect(screen.getByTestId("timeline-grid")).toBeDefined();
     });
   });

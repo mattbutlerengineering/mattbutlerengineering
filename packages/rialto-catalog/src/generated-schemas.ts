@@ -43,6 +43,7 @@ export const generatedSchemas = {
     variant: z.enum(["accent", "error", "neutral", "success", "warning"]).optional(),
     size: z.enum(["md", "sm"]).optional(),
     dot: z.boolean().optional(),
+    announce: z.boolean().optional(),
     children: z.string(),
   }),
   Banner: z.object({
@@ -64,6 +65,7 @@ export const generatedSchemas = {
     size: z.enum(["lg", "md", "sm"]).optional(),
     isLoading: z.boolean().optional(),
     loadingText: z.string().optional(),
+    announce: z.boolean().optional(),
   }),
   Calendar: z.object({
     min: z.string().optional(),
@@ -304,6 +306,7 @@ export const generatedSchemas = {
     tooltip: z.string().optional(),
     size: z.enum(["lg", "md", "sm"]).optional(),
     variant: z.enum(["ghost", "primary", "secondary"]).optional(),
+    announce: z.boolean().optional(),
   }),
   ImageUpload: z.object({
     value: z.string().optional(),
