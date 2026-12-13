@@ -1,0 +1,6 @@
+.card {
+  border: 1px solid var(--rialto-border);
+  border-radius: var(--rialto-radius-default);
+  padding: var(--rialto-space-sm) var(--rialto-space-md);
+  background: var(--rialto-surface);
+}

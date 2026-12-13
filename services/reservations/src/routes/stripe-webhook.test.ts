@@ -35,6 +35,8 @@ vi.mock("../services/database.js", async () => {
         update: vi.fn(),
       },
       reservationEvent: { create: vi.fn() },
+      // Ordinary deposits belong to no Big Table event (#11814): no eventId, nothing to finalize.
+      reservation: { findUnique: vi.fn().mockResolvedValue({ venueId: "venue-1", eventId: null }) },
       closureOutcome: { updateMany: mockOutcomeUpdateMany, findFirst: mockOutcomeFindFirst },
     },
   });
@@ -319,6 +321,27 @@ describe("POST /api/v1/stripe/webhook", () => {
       }),
       expect.stringMatching(/did not resolve to exactly one venue/)
     );
+  });
+
+  it("ignores payment_intent.payment_failed: a declined card leaves the intent retryable, so nothing is released (#11814)", async () => {
+    const mockEvent = {
+      type: "payment_intent.payment_failed",
+      data: { object: { id: "pi_declined" } },
+    };
+
+    const response = await app.inject({
+      method: "POST",
+      url: "/api/v1/stripe/webhook",
+      payload: Buffer.from(JSON.stringify(mockEvent)),
+      headers: {
+        "content-type": "application/json",
+        "stripe-signature": signFor(JSON.stringify(mockEvent)),
+      },
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(mockDepositFindFirst).not.toHaveBeenCalled();
+    expect(mockDepositUpdateMany).not.toHaveBeenCalled();
   });
 
   it("calls depositService.hold for payment_intent.amount_capturable_updated when deposit is pending", async () => {

@@ -371,7 +371,10 @@ model Reservation {
   overrideLimits     String[]           @map("override_limits")
   /// Booked in the Regulars Club early window (#9628); counts toward the member's weekly cap.
   memberWindow       Boolean            @default(false) @map("member_window")
-  closureOutcomes        ClosureOutcome[] @relation("ClosureOutcomeReservation")
+  /// Big Table (#11814): the accepted-proposal attempt this reservation belongs to. Every table of
+  /// one event shares it. NULL for every ordinary reservation.
+  eventId            String?            @map("event_id")
+  closureOutcomes       ClosureOutcome[] @relation("ClosureOutcomeReservation")
   rebookedFromOutcomes   ClosureOutcome[] @relation("ClosureOutcomeRebooked")
   createdAt         DateTime           @default(now()) @map("created_at")
   updatedAt          DateTime           @updatedAt @map("updated_at")
@@ -381,6 +384,7 @@ model Reservation {
   @@index([userId])
   @@index([venueId, date])
   @@index([guestId])
+  @@index([eventId])
   @@map("reservations")
 }
 

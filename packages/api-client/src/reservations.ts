@@ -207,6 +207,21 @@ const proposalDataSchema: z.ZodSchema<ProposalData> = z.object({
   ),
 });
 
+/** Result of accepting a proposal (#11814). */
+export type ProposalAcceptResult =
+  | { status: "ACCEPTED" }
+  | { status: "PAYMENT_REQUIRED"; clientSecret: string; amountCents: number; currency: string };
+
+const proposalAcceptSchema: z.ZodSchema<ProposalAcceptResult> = z.union([
+  z.object({ status: z.literal("ACCEPTED") }),
+  z.object({
+    status: z.literal("PAYMENT_REQUIRED"),
+    clientSecret: z.string(),
+    amountCents: z.number(),
+    currency: z.string(),
+  }),
+]);
+
 /** The booker's view of their party invite: RSVP counts only, no names. */
 export interface ManagedInviteSummary {
   invited: boolean;
@@ -450,6 +465,20 @@ export class ReservationsClient {
       `/public/v1/proposals/${encodeURIComponent(token)}`,
       undefined,
       proposalDataSchema
+    );
+  }
+
+  /**
+   * Accept a Big Table proposal (#11814). Holds the tables and starts the deposit: the answer is
+   * either `ACCEPTED` (nothing to pay) or `PAYMENT_REQUIRED` with the Stripe client secret. The
+   * proposal is only accepted once the deposit is held. 404 unknown, 409 a table was taken,
+   * 410 expired, 502 payment provider unavailable.
+   */
+  async acceptProposal(token: string): Promise<ProposalAcceptResult> {
+    return this.client.postOne<ProposalAcceptResult>(
+      `/public/v1/proposals/${encodeURIComponent(token)}/accept`,
+      {},
+      proposalAcceptSchema
     );
   }
 

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ProposalPage } from "./ProposalPage.js";
 
@@ -86,12 +86,53 @@ describe("ProposalPage", () => {
     expect(canvas.textContent).toBe("T1,T2");
   });
 
-  it("shows the accept button as a disabled placeholder until acceptance lands", async () => {
-    mockFetch.mockResolvedValueOnce(json(200, { data: proposal }));
+  it("accepts with a POST to the accept route and reloads the proposal", async () => {
+    mockFetch
+      .mockResolvedValueOnce(json(200, { data: proposal }))
+      .mockResolvedValueOnce(json(200, { data: { status: "ACCEPTED" } }))
+      .mockResolvedValueOnce(json(200, { data: { ...proposal, status: "ACCEPTED" } }));
     renderPage();
 
-    const button = await screen.findByRole("button", { name: /accept & pay deposit/i });
-    expect((button as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(await screen.findByRole("button", { name: /accept & pay deposit/i }));
+
+    await screen.findByText(/this proposal has been accepted/i);
+    const [url, init] = mockFetch.mock.calls[1]! as [string, RequestInit];
+    expect(new URL(url, "http://localhost").pathname).toBe(
+      `/public/v1/proposals/${"A".repeat(43)}/accept`
+    );
+    expect(init.method).toBe("POST");
+  });
+
+  it("shows the house sentence with Retry and the raw text only behind details on a server error", async () => {
+    mockFetch
+      .mockResolvedValueOnce(json(200, { data: proposal }))
+      .mockResolvedValueOnce(
+        json(500, { type: "about:blank", title: "Boom", status: 500, detail: "pg pool exhausted" })
+      )
+      .mockResolvedValueOnce(json(200, { data: { status: "ACCEPTED" } }))
+      .mockResolvedValueOnce(json(200, { data: { ...proposal, status: "ACCEPTED" } }));
+    renderPage();
+
+    fireEvent.click(await screen.findByRole("button", { name: /accept & pay deposit/i }));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).not.toMatch(/500|POST \//);
+    fireEvent.click(screen.getByRole("button", { name: /retry/i }));
+    await screen.findByText(/this proposal has been accepted/i);
+  });
+
+  it("tells the guest when a table was taken (409) and leaves the button usable", async () => {
+    mockFetch
+      .mockResolvedValueOnce(json(200, { data: proposal }))
+      .mockResolvedValueOnce(
+        json(409, { type: "about:blank", title: "Conflict", status: 409, detail: "taken" })
+      );
+    renderPage();
+
+    fireEvent.click(await screen.findByRole("button", { name: /accept & pay deposit/i }));
+
+    await screen.findByText(/no longer available/i);
+    expect(screen.getByRole("button", { name: /accept & pay deposit/i })).toBeDefined();
   });
 
   it("shows confirmation and no accept button once accepted", async () => {

@@ -4,7 +4,7 @@ import { assumeAppRole } from "./assume-app-role.js";
 import { inVenueTransaction } from "./in-venue-transaction.js";
 
 /** A link token is 32 random bytes, base64url-encoded: 43 characters. */
-const TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
+export const TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 
 export type PublicProposalStatus = "SENT" | "ACCEPTED" | "DECLINED" | "EXPIRED";
 
@@ -31,7 +31,8 @@ export interface PublicProposalView {
 export type PublicProposalLookup = { kind: "ok"; view: PublicProposalView } | { kind: "missing" };
 
 /** Mirrors `eventProposal.ts`: only this digest of the link token is ever stored. */
-const hashToken = (token: string): string => createHash("sha256").update(token).digest("hex");
+export const hashProposalToken = (token: string): string =>
+  createHash("sha256").update(token).digest("hex");
 
 function sameHash(stored: string | null, presented: string): boolean {
   if (!stored || stored.length !== presented.length) return false;
@@ -39,7 +40,7 @@ function sameHash(stored: string | null, presented: string): boolean {
 }
 
 /** Which venue owns this token hash; `null` when none does. Runs before any venue context exists. */
-async function resolveProposalVenueId(tokenHash: string): Promise<string | null> {
+export async function resolveProposalVenueId(tokenHash: string): Promise<string | null> {
   const rows = await prisma.$transaction(async (tx) => {
     await assumeAppRole(tx);
     return tx.$queryRaw<Array<{ app_resolve_proposal_venue_id: string | null }>>`
@@ -64,7 +65,7 @@ export async function getProposalPublicView(
   now: Date = new Date()
 ): Promise<PublicProposalLookup> {
   if (!TOKEN_PATTERN.test(token)) return { kind: "missing" };
-  const tokenHash = hashToken(token);
+  const tokenHash = hashProposalToken(token);
   const venueId = await resolveProposalVenueId(tokenHash);
   if (!venueId) return { kind: "missing" };
 

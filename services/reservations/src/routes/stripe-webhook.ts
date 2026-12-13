@@ -9,6 +9,7 @@ import { WebhookEventRouter } from "./webhook-event-router.js";
 import { resolveVenueId } from "../services/resolve-venue.js";
 import { markDoneRefundFailed } from "../services/closure-refund-store.js";
 import { runWithVenueContext } from "../services/venue-context-store.js";
+import { onEventDepositFailed, onEventDepositHeld } from "../services/eventAccept.js";
 
 /**
  * Narrow logger shape `onChargeRefunded` needs — satisfied by
@@ -99,6 +100,12 @@ async function holdIfPending(
     if (deposit.status === "pending") {
       await deps.deposits.hold(deposit.id, paymentIntentId);
     }
+    // A Big Table event's deposit (#11814): the proposal is accepted only once it is held. Runs on
+    // every delivery (finalize is idempotent), so a webhook that landed before the redirect and
+    // one that lands after reach the same state.
+    if (deposit.status === "pending" || deposit.status === "held") {
+      await onEventDepositHeld(deposit, deps.deposits);
+    }
   });
 }
 
@@ -131,6 +138,9 @@ async function onPaymentIntentCanceled(event: Stripe.Event, deps: WebhookDeps): 
     if (!deposit) return;
 
     // If pending, can't directly transition (no transition pending → uncollectable/refunded).
+    // A cancelled intent can never be paid: free a Big Table event's tables (#11814). A declined
+    // card (`payment_failed`) is NOT handled: the same intent stays retryable.
+    if (deposit.status === "pending") await onEventDepositFailed(deposit);
     if (deposit.status !== "held") return;
 
     // Stripe's `cancellation_reason` is the only reliable signal for WHY this
