@@ -64,7 +64,7 @@ export default [
     files: ["e2e/**/*.{ts,tsx}"],
     ignores: ["e2e/fixtures/**", "e2e/**/*.test.{ts,tsx}"],
     languageOptions: {
-      parserOptions: { project: "./tsconfig.e2e.json" },
+      parserOptions: { project: "./tsconfig.e2e.json", tsconfigRootDir: import.meta.dirname },
     },
     rules: {
       "playwright/missing-playwright-await": "error",

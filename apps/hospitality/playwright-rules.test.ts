@@ -6,32 +6,23 @@
 // bulk suppressions: per-file, per-rule counts that may only shrink), which a
 // fixture at a fresh path never matches, so any NEW violation still errors.
 import { ESLint } from "eslint";
-import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import config from "./playwright.config.js";
 
-// Type-aware rules need the file inside the tsconfig.e2e.json program, so the
-// fixture is written to disk (a name Playwright does not collect) and removed.
-// Each call uses a NEW path: typescript-eslint caches its program per process,
-// and rewriting one path with different text left the cached program stale, so
-// the type checker crashed in CI (#11938).
-let fixtureCount = 0;
+// Type-aware rules need the path inside the tsconfig.e2e.json program, and
+// typescript-eslint caches that file list, so files created at test time are
+// not found in CI. The committed placeholder gives a real path; each test
+// supplies its own text for it in memory.
+const FIXTURE_PATH = join(import.meta.dirname, "e2e/__rule-fixture__.ts");
 
 async function ruleIds(source: string): Promise<string[]> {
-  fixtureCount += 1;
-  const fixturePath = join(import.meta.dirname, `e2e/__rule-fixture-${fixtureCount}__.ts`);
-  writeFileSync(fixturePath, source);
-  try {
-    const eslint = new ESLint({ cwd: import.meta.dirname });
-    const [result] = await eslint.lintText(source, { filePath: fixturePath });
-    return (result?.messages ?? [])
-      .map((m) => m.ruleId ?? `parse-error: ${m.message}`)
-      .filter((id) => id !== "@typescript-eslint/no-unused-vars");
-  } finally {
-    rmSync(fixturePath, { force: true });
-  }
+  const eslint = new ESLint({ cwd: import.meta.dirname });
+  const [result] = await eslint.lintText(source, { filePath: FIXTURE_PATH });
+  return (result?.messages ?? [])
+    .map((m) => m.ruleId ?? `parse-error: ${m.message}`)
+    .filter((id) => id !== "@typescript-eslint/no-unused-vars");
 }
 
 const HEADER = `import { test, expect } from "@playwright/test";\n`;
