@@ -187,7 +187,7 @@ export function ChatPanelPage() {
             {
               label: "Announcements",
               value:
-                "The message list is a polite log region today. The Agent Design Guide sets the target: one status region (#11999).",
+                'The message list is a labelled group with no live region. One visually hidden status region says "Generating reply" (or the running tool step) while the agent works, and "Reply ready" once when it ends. Each message is an article named "You said" or "Agent said".',
             },
             { label: "Motion", value: "Streaming effects follow prefers-reduced-motion." },
           ]}
