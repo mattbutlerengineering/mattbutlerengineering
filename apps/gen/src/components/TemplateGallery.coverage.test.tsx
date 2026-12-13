@@ -159,6 +159,7 @@ const UNREACHED = [
   "GuestCards",
   "Navbar",
   "ReservationList",
+  "SourceChip",
   "SplitScreenExit",
 ] as const;
 
@@ -211,7 +212,7 @@ describe("TEMPLATES coverage of the offered catalog", () => {
       templates: TEMPLATES.length,
       covered: Object.keys(REACHED).length + IMPLIED.length,
       unreached: UNREACHED.length,
-    }).toEqual({ catalog: 77, templates: 44, covered: 71, unreached: 6 });
+    }).toEqual({ catalog: 78, templates: 44, covered: 71, unreached: 7 });
   });
 
   it("keeps the audit doc on the same numbers and the same unreached list", () => {
