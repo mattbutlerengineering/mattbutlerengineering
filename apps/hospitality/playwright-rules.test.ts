@@ -18,7 +18,16 @@ import config from "./playwright.config.js";
 const FIXTURE_PATH = join(import.meta.dirname, "e2e/__rule-fixture__.ts");
 
 async function ruleIds(source: string): Promise<string[]> {
-  const eslint = new ESLint({ cwd: import.meta.dirname });
+  // With CI=true typescript-estree infers a "single run": it builds the program
+  // from the file on disk (the empty placeholder) once and caches it, so the
+  // in-memory text no longer matches the program and the type checker crashes
+  // or reports nothing. Opt out so the supplied text is what gets checked.
+  const eslint = new ESLint({
+    cwd: import.meta.dirname,
+    overrideConfig: {
+      languageOptions: { parserOptions: { disallowAutomaticSingleRunInference: true } },
+    },
+  });
   const [result] = await eslint.lintText(source, { filePath: FIXTURE_PATH });
   return (result?.messages ?? [])
     .map((m) => m.ruleId ?? `parse-error: ${m.message}`)
