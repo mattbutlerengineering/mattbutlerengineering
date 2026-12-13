@@ -397,7 +397,7 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
               {msg.content &&
                 (msg.role === "assistant" ? (
                   <div className={styles.messageText}>
-                    <MessageMarkdown text={msg.content} />
+                    <MessageMarkdown text={msg.content} sources={msg.sources} />
                   </div>
                 ) : (
                   <span className={styles.messageText}>{msg.content}</span>

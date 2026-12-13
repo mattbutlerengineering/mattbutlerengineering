@@ -85,6 +85,7 @@ import { ImageUpload } from "../../components/ImageUpload/ImageUpload";
 import { Input } from "../../components/Input/Input";
 import { InputGroup } from "../../components/InputGroup/InputGroup";
 import { Kbd } from "../../components/Kbd/Kbd";
+import { SourceChip } from "../../components/SourceChip/SourceChip";
 import { Letterboard } from "../../components/Letterboard/Letterboard";
 import { MasterOverride } from "../../components/MasterOverride/MasterOverride";
 import { Meter } from "../../components/Meter/Meter";
@@ -210,6 +211,7 @@ export type BarrelExportName =
   | "Input"
   | "InputGroup"
   | "Kbd"
+  | "SourceChip"
   | "Letterboard"
   | "MasterOverride"
   | "Meter"
@@ -696,6 +698,15 @@ export const COMPONENT_FIXTURES: Record<string, ComponentFixture> = {
 
   Kbd: {
     element: <Kbd>Cmd</Kbd>,
+  },
+
+  SourceChip: {
+    element: (
+      <p>
+        Avery booked for four
+        <SourceChip n={1} label="Reservation for Avery Chen" href="/reservations/42" />
+      </p>
+    ),
   },
 
   Letterboard: {

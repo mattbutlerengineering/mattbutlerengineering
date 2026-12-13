@@ -112,6 +112,7 @@ const BARREL_COMPONENT_NAMES: readonly BarrelExportName[] = [
   "SilkFlow",
   "Skeleton",
   "Slider",
+  "SourceChip",
   "Spinner",
   "SplitFlap",
   "SplitScreenExit",

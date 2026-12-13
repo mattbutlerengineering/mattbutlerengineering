@@ -31,6 +31,7 @@ export * from "./ReservationList";
 export * from "./Select";
 export * from "./Skeleton";
 export * from "./Slider";
+export * from "./SourceChip";
 export * from "./Steps";
 export * from "./Table";
 export * from "./Tabs";

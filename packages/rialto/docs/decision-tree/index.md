@@ -134,20 +134,21 @@ flowchart TD
   B -- one number --> J[Stat]
 ```
 
-| I need to...                                 | Use               | Not this, because...                                              |
-| -------------------------------------------- | ----------------- | ----------------------------------------------------------------- |
-| Many rows with sorting, filtering or editing | `DataTable`       | Table: it has no sort or filter behaviour.                        |
-| A small static grid of rows and columns      | `Table`           | DataTable: it is more than the task needs.                        |
-| Label and value pairs about one thing        | `DataList`        | Table: there is no column structure.                              |
-| A hierarchy the user expands                 | `Tree`            | Accordion: it does not nest deeply.                               |
-| Events in time order                         | `Timeline`        | Table: order is the point.                                        |
-| Compare quantities                           | `BarChart`        | Table: shape is lost.                                             |
-| A self-contained group of content            | `Card`            | A bordered div.                                                   |
-| A person's picture or initials               | `Avatar`          | Image: no fallback.                                               |
-| Today's reservations in a list               | `ReservationList` | Table: ReservationList carries status, party size and vocabulary. |
-| The floor plan across rooms and time         | `TapeChart`       | Timeline: it has no room axis.                                    |
-| Guest profiles with risk and visits          | `GuestCards`      | Card: GuestCards uses the shared guest vocabulary.                |
-| Arrivals and departures on a board           | `DepartureBoard`  | Table: the board is read at a distance.                           |
+| I need to...                                                             | Use               | Not this, because...                                              |
+| ------------------------------------------------------------------------ | ----------------- | ----------------------------------------------------------------- |
+| Many rows with sorting, filtering or editing                             | `DataTable`       | Table: it has no sort or filter behaviour.                        |
+| A numbered citation that opens the record behind a claim in a chat reply | `SourceChip`      | Badge: it is a read-only label, not a link.                       |
+| A small static grid of rows and columns                                  | `Table`           | DataTable: it is more than the task needs.                        |
+| Label and value pairs about one thing                                    | `DataList`        | Table: there is no column structure.                              |
+| A hierarchy the user expands                                             | `Tree`            | Accordion: it does not nest deeply.                               |
+| Events in time order                                                     | `Timeline`        | Table: order is the point.                                        |
+| Compare quantities                                                       | `BarChart`        | Table: shape is lost.                                             |
+| A self-contained group of content                                        | `Card`            | A bordered div.                                                   |
+| A person's picture or initials                                           | `Avatar`          | Image: no fallback.                                               |
+| Today's reservations in a list                                           | `ReservationList` | Table: ReservationList carries status, party size and vocabulary. |
+| The floor plan across rooms and time                                     | `TapeChart`       | Timeline: it has no room axis.                                    |
+| Guest profiles with risk and visits                                      | `GuestCards`      | Card: GuestCards uses the shared guest vocabulary.                |
+| Arrivals and departures on a board                                       | `DepartureBoard`  | Table: the board is read at a distance.                           |
 
 ## Navigate
 

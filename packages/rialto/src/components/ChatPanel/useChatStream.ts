@@ -9,6 +9,7 @@ import {
 import type {
   ChatMessage,
   ChatMessageElement,
+  ChatSource,
   FieldDescriptor,
   PendingAction,
   ResourceCardData,
@@ -41,13 +42,14 @@ import {
 } from "./conversationStore.js";
 import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
 
-export type { ChatMessage, ChatMessageElement, FieldDescriptor, PendingAction };
+export type { ChatMessage, ChatMessageElement, ChatSource, FieldDescriptor, PendingAction };
 
 import {
   toPendingAction,
   toWireMessage,
   isFieldDescriptor,
   isSaveReport,
+  mergeSources,
   type NDJSONLine,
   type StreamWatcher,
   type PermissionDenial,
@@ -389,9 +391,11 @@ export function useChatStream({
       const elements: ChatMessageElement[] = [];
       const cards: ResourceCardData[] = [];
       let traceId: string | undefined;
+      let sources: ChatSource[] = [];
       const withExtras = (msg: ChatMessage): ChatMessage => ({
         ...msg,
         ...(traceId ? { traceId } : {}),
+        ...(sources.length > 0 ? { sources: [...sources] } : {}),
         ...(elements.length > 0 ? { elements: [...elements] } : {}),
         ...(cards.length > 0 ? { cards: [...cards] } : {}),
       });
@@ -430,6 +434,7 @@ export function useChatStream({
             }
             continue;
           }
+          if (Array.isArray(line.sources)) sources = mergeSources(sources, line.sources);
           const proposed = toPendingAction(line);
           if (proposed) {
             proposedHere = true;
@@ -462,6 +467,11 @@ export function useChatStream({
               title: line.title,
               fields: line.fields,
             });
+            setMessages([
+              ...currentMessages,
+              withExtras({ role: "assistant", content: assistantContent }),
+            ]);
+          } else if (line.type === "sources") {
             setMessages([
               ...currentMessages,
               withExtras({ role: "assistant", content: assistantContent }),
