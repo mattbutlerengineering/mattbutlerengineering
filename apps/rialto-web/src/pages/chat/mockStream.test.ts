@@ -38,4 +38,31 @@ describe("mockStream", () => {
     expect(lines).toHaveLength(1);
     expect(lines[0]?.type).toBe("text");
   });
+
+  it("offers follow-up suggestions after a lookup", async () => {
+    const lines = await collect(say("How many covers do we have tonight?"));
+    const event = lines.find((l) => l.type === "suggestions");
+    expect(Array.isArray(event?.items)).toBe(true);
+    expect((event?.items as string[]).length).toBeGreaterThanOrEqual(1);
+    expect((event?.items as string[]).length).toBeLessThanOrEqual(3);
+  });
+
+  it("offers follow-up suggestions after a confirmed booking", async () => {
+    const lines = await collect({ ...say("Book a table"), actionConfirm: { actionId: "demo-1" } });
+    expect(lines.some((l) => l.type === "suggestions")).toBe(true);
+  });
+
+  it("asks a clarifying question with options when asked to", async () => {
+    const lines = await collect(say("Ask me which service to book"));
+    const question = lines.find((l) => l.type === "question");
+    expect(question?.prompt).toEqual(expect.any(String));
+    expect((question?.options as Array<{ value: string }>).length).toBeGreaterThanOrEqual(2);
+    expect(question?.allowOther).toBe(true);
+  });
+
+  it("acknowledges the answer to the question", async () => {
+    const lines = await collect(say("Dinner"));
+    expect(lines.some((l) => l.type === "question")).toBe(false);
+    expect(lines.find((l) => l.type === "text")?.content).toMatch(/dinner/i);
+  });
 });

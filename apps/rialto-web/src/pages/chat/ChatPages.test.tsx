@@ -2,6 +2,9 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { AgentDesignGuidePage } from "./AgentDesignGuidePage";
 import { ChatPanelPage } from "./ChatPanelPage";
+import { ChoiceCardPage } from "./ChoiceCardPage";
+import { FollowUpChipsPage } from "./FollowUpChipsPage";
+import { PromptStartersPage } from "./PromptStartersPage";
 import { GenerativeUIPage } from "./GenerativeUIPage";
 import { ProposalCardPage } from "./ProposalCardPage";
 import { ResourceCardPage } from "./ResourceCardPage";
@@ -16,6 +19,9 @@ const PAGES = [
   { name: "Proposal Card", Page: ProposalCardPage },
   { name: "Resource Card", Page: ResourceCardPage },
   { name: "Generative UI", Page: GenerativeUIPage },
+  { name: "Prompt Starters", Page: PromptStartersPage },
+  { name: "Follow Up Chips", Page: FollowUpChipsPage },
+  { name: "Choice Card", Page: ChoiceCardPage },
 ] as const;
 
 describe.each(PAGES)("$name page", ({ name, Page }) => {
@@ -48,5 +54,18 @@ describe("Agent Design Guide page", () => {
     render(<AgentDesignGuidePage />);
     expect(screen.getByText("Sources")).toBeInTheDocument();
     expect(screen.getAllByRole("link").length).toBeGreaterThanOrEqual(5);
+  });
+});
+
+describe("Chat Panel page stream events", () => {
+  it("documents the suggestions and question events", () => {
+    render(<ChatPanelPage />);
+    expect(screen.getAllByText("suggestions").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("question").length).toBeGreaterThan(0);
+  });
+
+  it("offers starter cards in the demo", () => {
+    render(<ChatPanelPage />);
+    expect(screen.getByRole("group", { name: "Ways to start" })).toBeInTheDocument();
   });
 });

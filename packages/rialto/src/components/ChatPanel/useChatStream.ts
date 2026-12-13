@@ -9,6 +9,7 @@ import {
 import type {
   ChatMessage,
   ChatMessageElement,
+  ChatQuestion,
   FieldDescriptor,
   PendingAction,
   ResourceCardData,
@@ -46,6 +47,8 @@ export type { ChatMessage, ChatMessageElement, FieldDescriptor, PendingAction };
 import {
   toPendingAction,
   toWireMessage,
+  toFollowUps,
+  toQuestion,
   isFieldDescriptor,
   isSaveReport,
   type NDJSONLine,
@@ -389,11 +392,15 @@ export function useChatStream({
       const elements: ChatMessageElement[] = [];
       const cards: ResourceCardData[] = [];
       let traceId: string | undefined;
+      let followUps: string[] = [];
+      let question: ChatQuestion | undefined;
       const withExtras = (msg: ChatMessage): ChatMessage => ({
         ...msg,
         ...(traceId ? { traceId } : {}),
         ...(elements.length > 0 ? { elements: [...elements] } : {}),
         ...(cards.length > 0 ? { cards: [...cards] } : {}),
+        ...(followUps.length > 0 ? { followUps } : {}),
+        ...(question ? { question } : {}),
       });
       const currentMessages = baseMessages;
       let proposedHere = false;
@@ -466,6 +473,16 @@ export function useChatStream({
               ...currentMessages,
               withExtras({ role: "assistant", content: assistantContent }),
             ]);
+          } else if (line.type === "suggestions" || line.type === "question") {
+            // Empty or malformed lines change nothing; a later question replaces an earlier one.
+            if (line.type === "suggestions") followUps = toFollowUps(line);
+            else question = toQuestion(line) ?? question;
+            if (followUps.length > 0 || question) {
+              setMessages([
+                ...currentMessages,
+                withExtras({ role: "assistant", content: assistantContent }),
+              ]);
+            }
           } else if (line.type === "trace" && line.traceId) {
             traceId = line.traceId;
           } else if (line.type === "tool_status" && line.tool) {
@@ -481,7 +498,12 @@ export function useChatStream({
 
         if (abortControllerRef.current === null) return;
 
-        const replied = assistantContent !== "" || elements.length > 0 || cards.length > 0;
+        const replied =
+          assistantContent !== "" ||
+          elements.length > 0 ||
+          cards.length > 0 ||
+          followUps.length > 0 ||
+          !!question;
         const finalMessages = replied
           ? [...currentMessages, withExtras({ role: "assistant", content: assistantContent })]
           : currentMessages;

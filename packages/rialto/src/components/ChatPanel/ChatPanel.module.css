@@ -115,6 +115,14 @@
   margin-block-start: auto;
 }
 
+.starters {
+  margin-block-start: auto;
+}
+
+.followUps {
+  align-self: flex-start;
+}
+
 .suggestion {
   font-family: var(--rialto-font-sans);
   font-size: var(--rialto-text-sm);

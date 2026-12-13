@@ -1,5 +1,6 @@
 import type {
   ChatMessage,
+  ChatQuestion,
   ChatMessageElement,
   DomainContext,
   FieldDescriptor,
@@ -30,7 +31,9 @@ export interface NDJSONLine {
     | "action_request"
     | "resource_card"
     | "permission_denied"
-    | "trace";
+    | "trace"
+    | "suggestions"
+    | "question";
   traceId?: string;
   cardId?: string;
   title?: string;
@@ -47,6 +50,42 @@ export interface NDJSONLine {
   wontResend?: boolean;
   /** The call was held for confirmation: nothing ran. */
   pending?: boolean;
+  /** `suggestions` event: the next steps offered. Wire data is untyped; see `toFollowUps`. */
+  items?: unknown;
+  /** `question` event: see `toQuestion`. */
+  id?: string;
+  prompt?: string;
+  options?: unknown;
+  multi?: boolean;
+  allowOther?: boolean;
+}
+
+/** The text of a `suggestions` event: the non-empty strings, or none if malformed. */
+export function toFollowUps(line: NDJSONLine): string[] {
+  if (line.type !== "suggestions" || !Array.isArray(line.items)) return [];
+  return line.items.filter((i): i is string => typeof i === "string" && i.trim() !== "");
+}
+
+/** A `question` event with a prompt and at least one well-formed option, else null. */
+export function toQuestion(line: NDJSONLine): ChatQuestion | null {
+  if (line.type !== "question" || !line.id || !line.prompt || !Array.isArray(line.options)) {
+    return null;
+  }
+  const options = line.options.filter(
+    (o): o is { value: string; label: string } =>
+      typeof o === "object" &&
+      o !== null &&
+      typeof (o as Record<string, unknown>).value === "string" &&
+      typeof (o as Record<string, unknown>).label === "string"
+  );
+  if (options.length === 0) return null;
+  return {
+    id: line.id,
+    prompt: line.prompt,
+    options,
+    ...(line.multi ? { multi: true } : {}),
+    ...(line.allowOther ? { allowOther: true } : {}),
+  };
 }
 
 /** Wire data is untyped: a card field must carry the keys ResourceCard reads. */
