@@ -3068,7 +3068,6 @@
       "empty": "Aucune modification pour l’instant.",
       "noMatch": "Aucune modification ne correspond à ces filtres.",
       "loadError": "Impossible de charger l’historique",
-      "retry": "Réessayer",
       "showMore": "Afficher plus",
       "typeLabel": "Type",
       "typeAll": "Toutes les modifications",

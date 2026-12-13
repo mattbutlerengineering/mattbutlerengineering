@@ -3068,7 +3068,6 @@
       "empty": "Aún no hay cambios.",
       "noMatch": "Ningún cambio coincide con estos filtros.",
       "loadError": "No se pudo cargar el historial",
-      "retry": "Reintentar",
       "showMore": "Mostrar más",
       "typeLabel": "Tipo",
       "typeAll": "Todos los cambios",

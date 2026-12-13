@@ -92,3 +92,26 @@ ruleTester.run("require-error-alert-title", requireErrorAlertTitle, {
     },
   ],
 });
+
+const noBareErrorAlert = localRules.rules["no-bare-error-alert"];
+if (!noBareErrorAlert) throw new Error("no-bare-error-alert rule not found");
+
+ruleTester.run("no-bare-error-alert", noBareErrorAlert, {
+  valid: [
+    // Non-error variants are unaffected — only "error" must route through ErrorRetryBanner.
+    { code: '<Alert variant="warning">{msg}</Alert>;\n' },
+    { code: "<Alert>{msg}</Alert>;\n" },
+    // A dynamic (non-literal) variant can't be checked statically — skip it, as in the title rule.
+    { code: "<Alert variant={variant}>{msg}</Alert>;\n" },
+  ],
+  invalid: [
+    {
+      code: '<Alert variant="error" title="Couldn\'t load">{msg}</Alert>;\n',
+      errors: 1,
+    },
+    {
+      code: '<Alert variant={"error"}>{msg}</Alert>;\n',
+      errors: 1,
+    },
+  ],
+});
