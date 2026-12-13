@@ -105,7 +105,6 @@ export const RIALTO_ROUTES = [
   "/components/tree",
   "/components/typography",
   "/components/visually-hidden",
-  "/components/wizard",
   "/demos",
   "/demos/auth-flow",
   "/demos/dashboard",

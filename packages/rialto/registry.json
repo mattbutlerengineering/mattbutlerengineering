@@ -7891,13 +7891,6 @@
       "slots": []
     },
     {
-      "name": "UseWizardOptions",
-      "description": "Options for `useWizard` and the `Wizard` component: steps, seed values, submit handler and persistence.",
-      "importPath": "@mattbutlerengineering/rialto",
-      "props": [],
-      "slots": []
-    },
-    {
       "name": "VibeName",
       "description": "Rialto Vibe System\n\nVibes are CSS custom property override sets that shift the design\nlanguage to match user intent. They work via the CSS cascade — the\nsame proven pattern as `.darkSurface` in surfaces.module.css.\n\n- `default` — no overrides, standard Rialto tokens\n- `transacting` — tighter spacing, sharper radii, bolder weight for urgency\n- `presenting` — more whitespace, larger type, softer radii for presentation\n- `game` — instrument density: tight spacing, near-square corners, bolder\n  labels, and feedback durations (`fast`, `standard`) inside a 100ms budget",
       "importPath": "@mattbutlerengineering/rialto",
@@ -7975,94 +7968,6 @@
       "slots": [
         "children"
       ]
-    },
-    {
-      "name": "Wizard",
-      "description": "Multi-step form whose steps can be conditional or depend on earlier answers.\nEach step declares its `fields`, an optional `when(values)` predicate and an\noptional schema. The step list recomputes as values change, answers owned by\nsteps that are no longer reachable are discarded, Next waits for the current\nstep to validate, and `onSubmit` receives only reachable values.\n\nFocus moves to the new step's heading, each change is announced through a\npolite live region, and Enter advances. Back, Next and Submit text comes from\nthe locale; step titles belong to the consumer.",
-      "importPath": "@mattbutlerengineering/rialto",
-      "props": [
-        {
-          "name": "submitLabel",
-          "type": "string | undefined",
-          "required": false,
-          "description": "Replaces the locale's Submit label on the last step."
-        },
-        {
-          "name": "className",
-          "type": "string | undefined",
-          "required": false
-        },
-        {
-          "name": "steps",
-          "type": "readonly WizardStep[]",
-          "required": true
-        },
-        {
-          "name": "initialValues",
-          "type": "WizardValues | undefined",
-          "required": false
-        },
-        {
-          "name": "onSubmit",
-          "type": "(values: WizardValues) => void | Promise<void>",
-          "required": true,
-          "description": "Receives only the values of reachable steps (plus values no step owns)."
-        },
-        {
-          "name": "persistKey",
-          "type": "string | undefined",
-          "required": false,
-          "description": "Persist in-progress answers under this key so a refresh keeps them."
-        },
-        {
-          "name": "storage",
-          "type": "WizardStorage | undefined",
-          "required": false,
-          "description": "Defaults to `sessionStorage`."
-        }
-      ],
-      "slots": [],
-      "keyboard": [
-        {
-          "press": "Enter",
-          "action": "Validates and goes to the next step, or submits on the last"
-        }
-      ]
-    },
-    {
-      "name": "WizardErrors",
-      "description": "Field name to error message for the step being validated.",
-      "importPath": "@mattbutlerengineering/rialto",
-      "props": [],
-      "slots": []
-    },
-    {
-      "name": "WizardSchema",
-      "description": "Structural subset of a Zod (or any Standard-Schema-like) object schema.",
-      "importPath": "@mattbutlerengineering/rialto",
-      "props": [],
-      "slots": []
-    },
-    {
-      "name": "WizardStep",
-      "description": "One declarative step of a Wizard: an id, a title, the fields it owns, the\ncomponent that renders it, and optional `when`, `schema` or `validate` hooks.",
-      "importPath": "@mattbutlerengineering/rialto",
-      "props": [],
-      "slots": []
-    },
-    {
-      "name": "WizardStorage",
-      "description": "The slice of `Storage` the wizard needs to persist in-progress answers.",
-      "importPath": "@mattbutlerengineering/rialto",
-      "props": [],
-      "slots": []
-    },
-    {
-      "name": "WizardValues",
-      "description": "Answers keyed by field name, shared by every step of a Wizard.",
-      "importPath": "@mattbutlerengineering/rialto",
-      "props": [],
-      "slots": []
     }
   ]
 }

@@ -127,16 +127,6 @@ export interface RialtoMessages {
   readonly breadcrumb: string;
   /** Accessible name of the Steps list. */
   readonly progressSteps: string;
-  /** Wizard Back button. */
-  readonly wizardBack: string;
-  /** Wizard Next button. */
-  readonly wizardNext: string;
-  /** Wizard submit button on the last step. */
-  readonly wizardSubmit: string;
-  /** Wizard polite live-region announcement after a step change. */
-  readonly wizardStepAnnouncement: (current: number, total: number, title: string) => string;
-  /** Wizard alert when the submit handler rejects. */
-  readonly wizardSubmitFailed: string;
   /** Accessible name of the Timeline list. */
   readonly timeline: string;
   /** Accessible name of the Sidebar nav. */
@@ -396,11 +386,6 @@ export const enUS: RialtoMessages = {
   optional: "(optional)",
   breadcrumb: "Breadcrumb",
   progressSteps: "Progress steps",
-  wizardBack: "Back",
-  wizardNext: "Next",
-  wizardSubmit: "Submit",
-  wizardStepAnnouncement: (current, total, title) => `Step ${current} of ${total}: ${title}`,
-  wizardSubmitFailed: "We could not submit this. Try again.",
   timeline: "Timeline",
   sidebarNavigation: "Sidebar navigation",
   expandSidebar: "Expand sidebar",

@@ -138,7 +138,6 @@ const BARREL_COMPONENT_NAMES: readonly BarrelExportName[] = [
   "Tree",
   "VisuallyHidden",
   "WatchLoader",
-  "Wizard",
 ] as const;
 
 describe("A11y matrix — fixture coverage guard", () => {
