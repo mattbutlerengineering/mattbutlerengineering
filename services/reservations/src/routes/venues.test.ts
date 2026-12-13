@@ -2192,26 +2192,45 @@ describe("Venue Routes — venue authorization pins (ADR-020)", () => {
     async (sub, venueId) =>
       (await lookup(sub, venueId)) ? role : null;
 
-  async function buildAs(
-    permissions: string[],
-    lookup: VenueMembershipLookup,
-    role: VenueRole = "manager"
-  ) {
+  // Every test here only varies the caller's permissions and the
+  // membership/role lookup, so the app is built once in beforeAll and each
+  // test reassigns this indirection instead of paying a cold buildApp() per
+  // test (same technique as #11353/#11358).
+  let currentMembershipLookup: VenueMembershipLookup = () => Promise.resolve(false);
+  let currentRoleLookup: VenueRoleLookup = () => Promise.resolve(null);
+
+  beforeAll(async () => {
+    // AUTH_AUTHORITY/AUTH_AUDIENCE are read once, at plugin registration, so
+    // they must be set before this one buildApp() call, not per test.
     process.env = {
       ...originalEnv,
       AUTH_AUTHORITY: "https://test.auth0.com",
       AUTH_AUDIENCE: "https://api.example.com",
     };
+    app = await buildApp({
+      logger: false,
+      venueMembershipLookup: (sub, venueId) => currentMembershipLookup(sub, venueId),
+      venueRoleLookup: (sub, venueId) => currentRoleLookup(sub, venueId),
+    });
+    await app.ready();
+    process.env = originalEnv;
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  async function buildAs(
+    permissions: string[],
+    lookup: VenueMembershipLookup,
+    role: VenueRole = "manager"
+  ) {
     vi.mocked(jwtVerify).mockResolvedValue({
       payload: { ...mockJWTPayload, sub: "auth0|operator", permissions },
       protectedHeader: { alg: "RS256" },
     } as never);
-    app = await buildApp({
-      logger: false,
-      venueMembershipLookup: lookup,
-      venueRoleLookup: roleWhereMember(lookup, role),
-    });
-    await app.ready();
+    currentMembershipLookup = lookup;
+    currentRoleLookup = roleWhereMember(lookup, role);
   }
 
   const memberOf = (venue: string) =>
@@ -2283,11 +2302,11 @@ describe("Venue Routes — venue authorization pins (ADR-020)", () => {
     vi.mocked(resolveVenueId).mockReset();
   });
 
-  afterEach(async () => {
-    await app?.close();
+  afterEach(() => {
     vi.clearAllMocks();
     vi.mocked(resolveVenueId).mockResolvedValue("venue-123");
-    process.env = originalEnv;
+    currentMembershipLookup = () => Promise.resolve(false);
+    currentRoleLookup = () => Promise.resolve(null);
   });
 
   const MEMBER_ROUTES = [

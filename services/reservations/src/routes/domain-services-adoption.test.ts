@@ -23,6 +23,7 @@ const SEAM_MEMBERS = new Set([
   "depositService",
   "waitlistService",
   "briefingService",
+  "eventRequestService",
 ]);
 
 const routesDir = dirname(fileURLToPath(import.meta.url));

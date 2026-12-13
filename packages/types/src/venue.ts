@@ -82,6 +82,8 @@ export interface VenueSettings {
   maxPartySize?: number;
   /** Contact phone number shown to guests whose party exceeds maxPartySize (#4979). */
   phone?: string;
+  /** Where the owner is emailed when a guest requests an event (#11811); no email is sent when unset. */
+  ownerNotificationEmail?: string;
   minAdvanceBooking?: number; // hours
   maxAdvanceBooking?: number; // days
   /** Regulars Club members may book this many days past `maxAdvanceBooking` (#9625). */
@@ -204,6 +206,8 @@ export interface PublicVenueConfig {
    * serializer drops anything the contract does not declare.
    */
   profile?: VenueProfile;
+  /** Allow-listed projection of `settings.theme` via `toPublicVenueTheme`; absent means stock rialto. */
+  theme?: VenueTheme;
 }
 
 /** Request body for `POST /public/v1/venues/:slug/deposits/payment-intent`. */

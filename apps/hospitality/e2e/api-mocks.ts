@@ -17,6 +17,7 @@ import {
   TableSchema,
   VenueTeamSchema,
   toPublicVenueProfile,
+  toPublicVenueTheme,
 } from "@mbe/types/schemas";
 import { localDay, onLocalDay } from "./local-day.js";
 import { createProblemDetails } from "@mbe/types";
@@ -188,6 +189,7 @@ export function buildPublicVenueConfigFixture(): PublicVenueConfig {
     // config carries it as a top-level, allow-listed field (#7250), exactly
     // as `venueService.getPublicConfigBySlug` projects it.
     profile: toPublicVenueProfile(venues.data[0].settings?.profile),
+    theme: toPublicVenueTheme(venues.data[0].settings?.theme),
     deposit: {
       enabled: false,
       depositType: null,
@@ -214,6 +216,7 @@ export function buildDepositEnabledPublicVenueConfigFixture(): PublicVenueConfig
   return PublicVenueConfigSchema.parse({
     ...venues.data[0],
     profile: toPublicVenueProfile(venues.data[0].settings?.profile),
+    theme: toPublicVenueTheme(venues.data[0].settings?.theme),
     deposit: {
       enabled: true,
       depositType: "flat",
@@ -1206,6 +1209,33 @@ export async function mockApi(page: Page): Promise<SseMock> {
     );
   }
 
+  // Owner event-request inbox (#11811): the Events page, its detail view and the nav badge.
+  const mockEventRequest = {
+    id: "evr_e2e_1",
+    guestName: "Ada Lovelace",
+    guestEmail: "ada@example.com",
+    guestPhone: null,
+    partySize: 24,
+    requestedDate: "2026-06-20",
+    occasion: "Quarterly offsite",
+    budgetBand: "1k_to_2_5k",
+    notes: null,
+    status: "NEW",
+    createdAt: "2026-05-01T12:00:00.000Z",
+  };
+  await page.route("**/api/v1/event-requests/*", (route) => jsonOk(route, mockEventRequest));
+  await page.route("**/api/v1/event-requests?*", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        data: [mockEventRequest],
+        meta: { page: 1, pageSize: 25, total: 1 },
+      }),
+    })
+  );
+  await page.route("**/api/v1/event-requests/new-count*", (route) => jsonOk(route, { count: 1 }));
+
   await page.route("**/api/v1/waitlist?*", (route) => jsonOk(route, waitingEntries()));
   await page.route("**/api/v1/waitlist", (route) => {
     let body: Record<string, unknown> = {};
@@ -1841,4 +1871,72 @@ export async function mockNightOfManage(
       return posted;
     },
   };
+}
+
+export interface BrandMatchMock {
+  /** The `settings.theme` the venue PATCH last stored, or null before any save. */
+  readonly savedTheme: () => unknown;
+}
+
+/**
+ * Brand Match (#11827). Layer after `mockApi`: the extract endpoint answers with
+ * `colors` (or a 422 when `colors` is null), and a venue PATCH is stored so the
+ * staff venue GET and the public `PublicVenueConfig.theme` both serve the saved theme.
+ */
+export async function mockBrandMatch(
+  page: Page,
+  extract: { readonly colors: readonly string[] | null }
+): Promise<BrandMatchMock> {
+  let settings: Record<string, unknown> | null = null;
+  const baseVenue = () => loadStaffVenues().data[0] as Record<string, unknown>;
+  const withSettings = () => {
+    const venue = baseVenue();
+    return settings ? { ...venue, settings } : venue;
+  };
+
+  await page.route("**/api/v1/venues/*/theme/extract", (route) => {
+    if (extract.colors === null) {
+      return route.fulfill({
+        status: 422,
+        contentType: "application/problem+json",
+        body: JSON.stringify(
+          createProblemDetails(422, "Unprocessable Entity", "That site could not be read")
+        ),
+      });
+    }
+    return jsonOk(route, {
+      colors: extract.colors.map((hex) => ({ hex, source: "css-variable" })),
+      fonts: [],
+      logos: [],
+    });
+  });
+
+  await page.route(/\/api\/v1\/venues\/[^/?]+$/, (route) => {
+    const method = route.request().method();
+    if (method === "PATCH") {
+      const body = postBody(route);
+      settings = (body.settings ?? null) as Record<string, unknown> | null;
+    } else if (method !== "GET") {
+      return route.fallback();
+    }
+    return jsonOk(route, withSettings());
+  });
+
+  await page.route("**/api/v1/venues?*", (route) => {
+    const venues = loadStaffVenues();
+    return route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ ...venues, data: [withSettings(), ...venues.data.slice(1)] }),
+    });
+  });
+
+  await page.route("**/public/v1/venues/*", (route) =>
+    jsonOk(route, {
+      ...buildPublicVenueConfigFixture(),
+      theme: toPublicVenueTheme(settings?.["theme"]),
+    })
+  );
+
+  return { savedTheme: () => settings?.["theme"] ?? null };
 }

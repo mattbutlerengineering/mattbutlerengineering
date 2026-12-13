@@ -87,6 +87,7 @@ export interface RawWorkflowRun {
   name?: string;
   head_branch?: string;
   head_sha?: string;
+  event?: string;
 }
 
 function mapLabelEntry(label: RawLabel | string): {
@@ -235,5 +236,11 @@ export function mapWorkflowRun(raw: RawWorkflowRun): Record<string, unknown> {
     name: raw.name,
     headBranch: raw.head_branch,
     headSha: raw.head_sha,
+    // `gh run list --json event` reports which trigger produced a run, and a
+    // caller that must tell a scheduled run from a `pull_request` one cannot
+    // recover it from any other field. Left unmapped, `run.event` read
+    // `undefined` on this transport only, so such a caller silently behaved
+    // differently here than under `gh` (scripts/scheduled-workflow-health.mjs).
+    event: raw.event,
   };
 }

@@ -10,8 +10,8 @@ import styles from "./Hero.module.css";
  * Marketing splash section with centered content, atmospheric
  * decorative touches, and a staggered entrance. The title and subtitle
  * (Hero's LCP candidates) settle into place without fading — they stay
- * opaque and only their position animates, as do the actions; eyebrow and
- * divider still fade up.
+ * opaque and only their position animates, as do the eyebrow and actions;
+ * only the decorative divider still fades up.
  *
  * Wrap text in `<span className="accent">` inside `title`
  * to apply the gold accent color.
@@ -52,6 +52,7 @@ const fadeUp = {
 // (#4847). They stay fully opaque and only settle into place. The actions
 // slot does too (#9972): the CTAs are the page's primary interaction, and a
 // stalled or throttled animation clock must never leave them at opacity 0.
+// Same for the eyebrow (#11875): audits caught it mid-fade, pale and illegible.
 const settleUp = {
   hidden: { opacity: 1, y: 24 },
   visible: { opacity: 1, y: 0 },
@@ -97,7 +98,7 @@ export const Hero = forwardRef<HTMLElement, HeroProps>(
       >
         <div className={styles.content}>
           {eyebrow && (
-            <motion.p className={styles.eyebrow} variants={fadeUp} transition={transition}>
+            <motion.p className={styles.eyebrow} variants={settleUp} transition={transition}>
               {eyebrow}
             </motion.p>
           )}

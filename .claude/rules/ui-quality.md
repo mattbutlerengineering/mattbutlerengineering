@@ -10,7 +10,7 @@ Before writing or changing UI, read [the rubric prose](../../docs/ui-quality/rub
 (`docs/ui-quality/rubric.md`). The `mbe-ui-quality` routine judges every page
 against it and files each tell below as an issue — avoid them at the source.
 The fix is almost always a rialto token: see `packages/rialto/CLAUDE.md`
-§ Token Usage Rules.
+§ Token Usage Rules. Also: pick components with the [decision tree](../../packages/rialto/docs/decision-tree/index.md), write text per the [content guide](../../packages/rialto/docs/content/index.md), compose screens per the [patterns](../../packages/rialto/docs/patterns/index.md).
 
 ## Agent-built tells — what a generated page looks like
 

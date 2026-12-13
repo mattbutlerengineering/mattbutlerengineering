@@ -12,7 +12,7 @@ import type {
   UpdateVenueGroupRequest,
   PaginatedResponse,
 } from "@mbe/types";
-import { toPublicVenueProfile } from "@mbe/types";
+import { toPublicVenueProfile, toPublicVenueTheme } from "@mbe/types";
 import {
   paginate,
   toPaginationMeta,
@@ -540,6 +540,9 @@ export const venueService = {
       // (#7250) — never a spread. `toPublicVenueProfile` fails closed on an
       // absent, non-object or no-longer-valid stored value.
       profile: toPublicVenueProfile(settings?.profile),
+      // Same allow-list rule: `toPublicVenueTheme` drops undeclared keys and
+      // an invalid stored theme, so the widget falls back to stock rialto.
+      theme: toPublicVenueTheme(settings?.theme),
     };
   },
 

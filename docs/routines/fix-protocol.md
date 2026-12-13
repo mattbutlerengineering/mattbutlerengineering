@@ -256,8 +256,51 @@ criteria and include the evidence and any partial root cause you found, so the
 next agent does not start from zero. Label an unfixed issue `ready` when an
 agent can fix it, or `ready-for-human` when only the Owner can act.
 
+## 4b. Close the class, not just the instance
+
+A fix that only repairs this one instance lets the same defect return. After
+each root-caused fix, ask what would have stopped it, and add the cheapest
+mechanism that does, in the same PR (a separate commit is fine). Pick the
+first row that fits:
+
+| The defect was...                                       | Add                                                                                        |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| A code pattern a regex or AST can spot                  | An ESLint rule (`eslint.config.js`) or an ADR `prohibited_patterns` entry for `check-adr`  |
+| An import crossing a module boundary                    | A `.dependency-cruiser.cjs` rule                                                           |
+| A doc, table or config that drifted from its source     | A `scripts/__tests__/*.test.mjs` test that reads both and compares them                    |
+| A design choice with a reason future agents will reopen | An ADR in `docs/adr/` (status `active`), with a `prohibited_patterns` entry when checkable |
+| A trap with no mechanical check                         | A one-line `.claude/rules/gotchas*.md` entry, only if no test or lint rule can pin it      |
+| A slow or flaky step                                    | A budget or guard in the existing metric script, not a new script                          |
+
+Rules:
+
+- The mechanism must fail on the original defect. Revert your fix locally and
+  confirm the new rule or test goes red, then restore the fix. When the fix
+  already merged (the mechanism-backlog case), check out the parent of the fix
+  commit in a scratch worktree instead and confirm the rule goes red there and
+  green on current `main`.
+- Run the new rule over the whole repo. If it fires on existing code you did
+  not touch, scope it to the paths you fixed or add the hits to the rule's
+  baseline. Do not widen the PR to fix them.
+- Prefer a test or lint rule over prose. Prose in an instruction file loads
+  into every session and has a size budget (`scripts/check-instruction-budget.mjs`).
+- One mechanism per root cause. No speculative rules for defects you did not
+  see.
+- A routine barred from guardrail paths (`.github/**`, `.claude/**`, `docs/adr/**`
+  and the like) picks a row that needs none, or files the rest as an issue.
+- If no mechanism fits, that is a valid outcome, but the PR body must say it
+  in this form: `Mechanism: none. Considered <row>: <why it cannot catch this>`
+  for every row of the table that could plausibly apply, with what you ran or
+  searched to decide. A bare "none added", or a reason that would hold for any
+  defect ("it is semantic"), is not an answer. A test that cannot fail or a
+  test that asserts nothing is a lint-rule candidate: check for an existing
+  rule in the repo's lint config before you decide none fits.
+
 ## 5. Report
 
 The routine's log entry, report or heartbeat note names each PR opened and
 each issue filed, and says which findings were fixed and which were ticketed
 and why.
+
+Each fixed finding also names the mechanism added under section 4b (rule,
+test, ADR or gotcha, with its path) or the one-line reason none fit.

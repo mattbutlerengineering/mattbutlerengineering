@@ -38,6 +38,11 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
       - name: Tick or untick the child's checkbox
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -46,3 +51,45 @@ jobs:
           node scripts/tick-tracking-checkbox.mjs \
             --issue "${{ github.event.issue.number }}" \
             ${{ github.event.action == 'closed' && '--closed' || '' }}
+
+      # Second bookkeeping sweep of the SAME close, on the runner this job has
+      # already paid a full minute for (#10009). It used to be
+      # `promote-unblocked-issues.yml`'s own `issues: [closed]` arm: every one
+      # of its 125 `issues` runs over 2026-12-09T05:12Z..2026-12-12T16:31Z
+      # paired within 60 s with a run of THIS workflow for the same close, and
+      # both jobs bill a full minute for 9-10 s of work (max 24-26 s over their
+      # 300 newest runs, none past 60 s) — 36.0 billed min/day of pure per-job
+      # rounding.
+      #
+      # `promote-unblocked-issues.mjs` reads nothing from the event payload: it
+      # sweeps every open issue whose `Depends on: #N` blockers have all
+      # closed, so which close woke it never mattered. Its `pull_request:
+      # [closed]` arm stays in its own workflow, where no run of this one
+      # exists to share.
+      #
+      # `!cancelled()` so a failing tick step cannot SKIP the promotion the way
+      # a separate workflow could never be skipped; no `continue-on-error`, so
+      # the job still goes red on exactly the inputs that reddened either
+      # workflow before.
+      #
+      # The sweep now inherits this job's per-issue `concurrency` group, and
+      # that is NOT a pure queue. `cancel-in-progress: false` lets a run in
+      # progress finish, but GitHub keeps at most one PENDING run per group and
+      # cancels the one already pending when a newer run queues. So three
+      # events on the SAME issue inside one ~20 s run — reopen (executing),
+      # close (pending), reopen (pending, cancelling the close) — drop that
+      # close's sweep, where the separate workflow, which had no `concurrency`
+      # block, would have run it. The tick half of that loss is pre-existing:
+      # this group already guarded it.
+      #
+      # Tolerable because the sweep is global and stateless — it reads no event
+      # payload and re-examines every open issue — so the next close of ANY
+      # issue (~36/day) promotes whatever that run would have, and
+      # `scheduled-issue-completion.yml`'s 12 h promote mode is the backstop
+      # the event arm was built to pre-empt (#6635), not to replace.
+      - name: Promote issues whose blockers are closed
+        if: ${{ !cancelled() && github.event.action == 'closed' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: node scripts/promote-unblocked-issues.mjs

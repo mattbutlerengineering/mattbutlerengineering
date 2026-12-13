@@ -252,3 +252,28 @@ describe("PublicVenueClient.memberStatus", () => {
     );
   });
 });
+
+describe("PublicVenueClient.requestEvent", () => {
+  beforeEach(() => {
+    mockFetch.mockReset();
+  });
+
+  const payload = {
+    guestName: "Ada",
+    guestEmail: "ada@example.com",
+    partySize: 24,
+    requestedDate: "2027-03-14",
+  };
+
+  it("POSTs to the slug's event-requests route and unwraps the result", async () => {
+    mockFetch.mockResolvedValueOnce(jsonResponse({ data: { id: "evr-1", status: "NEW" } }, 201));
+
+    const result = await makeClient().requestEvent("the-oak-table", payload);
+
+    const [url, options] = mockFetch.mock.calls[0]!;
+    expect(url).toBe("https://api.test.com/public/v1/venues/the-oak-table/event-requests");
+    expect(options?.method).toBe("POST");
+    expect(JSON.parse(options?.body as string)).toEqual(payload);
+    expect(result).toEqual({ id: "evr-1", status: "NEW" });
+  });
+});

@@ -6,6 +6,7 @@ import { EmptyState, Button, Text } from "@mattbutlerengineering/rialto";
 import {
   BookingWidget,
   WidgetLocaleScope,
+  VenueThemeScope,
   hasOperatingHours,
 } from "../components/booking-widget/index.js";
 import { usePublicApiClient } from "../hooks/usePublicApiClient.js";
@@ -73,6 +74,16 @@ function PublicBookingPageContent() {
   const { data: menus } = useQuery({
     queryKey: ["publicMenus", venueSlug],
     queryFn: () => publicApiClient.menus.listPublic(venueSlug as string),
+    enabled: !!venueSlug,
+    retry: false,
+  });
+
+  // Optional extra: a failed/pending config request just means stock rialto — never a broken
+  // booking page. Brand Match (#11823): the venue's theme, if any, lives on this payload (not
+  // the by-slug projection above), the same one BookingWidget fetches internally for deposits.
+  const { data: venueConfig } = useQuery({
+    queryKey: ["publicVenueConfig", venueSlug],
+    queryFn: () => publicApiClient.venues.getPublicConfig(venueSlug as string),
     enabled: !!venueSlug,
     retry: false,
   });
@@ -180,19 +191,21 @@ function PublicBookingPageContent() {
       </header>
 
       <div className={styles.widgetWrapper}>
-        <BookingWidget
-          venueId={venue.id}
-          venueSlug={venue.slug}
-          apiBaseUrl={BASE_URL}
-          hasOperatingHours={hasOperatingHours(venue.operatingHours)}
-          maxPartySize={venue.settings?.maxPartySize}
-          phone={venue.phone}
-          venueTimezone={venue.ianaTimezone}
-          memberToken={memberToken}
-          onHoldChange={(info) => {
-            activeHoldRef.current = info;
-          }}
-        />
+        <VenueThemeScope theme={venueConfig?.theme}>
+          <BookingWidget
+            venueId={venue.id}
+            venueSlug={venue.slug}
+            apiBaseUrl={BASE_URL}
+            hasOperatingHours={hasOperatingHours(venue.operatingHours)}
+            maxPartySize={venue.settings?.maxPartySize}
+            phone={venue.phone}
+            venueTimezone={venue.ianaTimezone}
+            memberToken={memberToken}
+            onHoldChange={(info) => {
+              activeHoldRef.current = info;
+            }}
+          />
+        </VenueThemeScope>
       </div>
 
       <footer className={styles.footer}>

@@ -7,6 +7,7 @@ import { ERROR_COPY } from "../../lib/describe-api-error.js";
 import type { Guest, Table } from "@mbe/types";
 import type { UseGuestLookupParams, UseGuestLookupResult } from "../../hooks/useGuestLookup.js";
 import { pickAnnouncement } from "../crm/guest-lookup-rows.js";
+import enUS from "../../i18n/catalogs/en-US.json";
 
 // These suites test the form itself; the Fill with chat toggle is for signed-in staff, so they
 // render signed out (the chat has its own suite, NewReservationDialog.chat.test.tsx).
@@ -250,6 +251,13 @@ describe("NewReservationDialog", () => {
       expect(screen.getByRole("alert")).toHaveTextContent(/valid guest email/i);
     });
     expect(defaultProps.onConfirm).not.toHaveBeenCalled();
+  });
+
+  it("takes the phone placeholder from the locale catalog, not a hardcoded US example", () => {
+    render(<NewReservationDialog {...defaultProps} />);
+    expect(screen.getByLabelText(/guest phone/i).getAttribute("placeholder")).toBe(
+      enUS.newReservation.phonePlaceholder
+    );
   });
 
   it("should reject a malformed guest phone number before submitting", async () => {

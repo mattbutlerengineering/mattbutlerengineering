@@ -1,10 +1,24 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Alert, Button, Card, ImageUpload, Stack, Text } from "@mattbutlerengineering/rialto";
+import {
+  Alert,
+  Button,
+  Card,
+  ImageUpload,
+  Input,
+  Stack,
+  Text,
+} from "@mattbutlerengineering/rialto";
 import { VenueThemeSchema, type VenueTheme } from "@mbe/types/schemas";
 import { useOptionalVenue } from "../../contexts/venue-context-object.js";
 import { useUpdateVenue } from "../../hooks/useVenues.js";
-import { checkThemeContrast, paletteToTheme } from "../../lib/venue-theme.js";
+import { useApiClient } from "../../hooks/useApiClient.js";
+import {
+  checkThemeContrast,
+  deriveAccentHover,
+  nearestReadableAccent,
+  paletteToTheme,
+} from "../../lib/venue-theme.js";
 import {
   ACCEPTED_LOGO_TYPES,
   MAX_LOGO_BYTES,
@@ -14,6 +28,7 @@ import {
 import { describeApiError } from "../../lib/describe-api-error.js";
 import { ColorSwatch } from "./ColorSwatch.js";
 import { ThemePreview } from "./ThemePreview.js";
+import styles from "./venue-theme.module.css";
 
 const LOGO_FAILURE_KEYS = {
   "unsupported-type": "venueTheme.logoUnsupportedType",
@@ -33,6 +48,13 @@ export function VenueThemeCard() {
   );
   const [logoError, setLogoError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const api = useApiClient();
+  const [siteUrl, setSiteUrl] = useState("");
+  const [candidates, setCandidates] = useState<string[]>([]);
+  const [siteError, setSiteError] = useState<string | null>(null);
+  const [finding, setFinding] = useState(false);
+  const requestId = useRef(0);
+  const saving = useRef(false);
 
   if (!venue) return null;
 
@@ -73,8 +95,53 @@ export function VenueThemeCard() {
     setSource(extracted.source);
   };
 
+  /** Editing the URL orphans any request in flight: its answer is for a different site. */
+  const editSiteUrl = (value: string) => {
+    requestId.current += 1;
+    setFinding(false);
+    setCandidates([]);
+    setSiteError(null);
+    setSiteUrl(value);
+  };
+
+  const findBrand = async () => {
+    const id = ++requestId.current;
+    setSiteError(null);
+    setCandidates([]);
+    setFinding(true);
+    try {
+      const result = await api.venues.extractTheme(venue.id, siteUrl.trim());
+      if (id !== requestId.current) return;
+      setCandidates(result.colors.map((c) => c.hex));
+      if (result.colors.length === 0) setSiteError(t("venueTheme.siteNoColours"));
+    } catch (err) {
+      if (id !== requestId.current) return;
+      setSiteError(
+        describeApiError(err).category === "rateLimited"
+          ? t("venueTheme.siteRateLimited")
+          : t("venueTheme.siteFailed")
+      );
+    } finally {
+      if (id === requestId.current) setFinding(false);
+    }
+  };
+
+  const pickCandidate = (hex: string) => {
+    setAccent(hex);
+    setAccentHover(deriveAccentHover(hex));
+    setSource("extracted");
+  };
+
+  const readable = theme && unreadable ? nearestReadableAccent(theme) : null;
+  const useReadable = () => {
+    if (!readable) return;
+    setAccent(readable.accent);
+    setAccentHover(readable.accentHover);
+  };
+
   const save = async () => {
-    if (!theme || unreadable) return;
+    if (!theme || unreadable || saving.current) return;
+    saving.current = true;
     setError(null);
     try {
       await update.mutateAsync({
@@ -83,6 +150,8 @@ export function VenueThemeCard() {
       });
     } catch (err) {
       setError(describeApiError(err).detail);
+    } finally {
+      saving.current = false;
     }
   };
 
@@ -92,6 +161,39 @@ export function VenueThemeCard() {
         <Text variant="caption" color="secondary">
           {t("venueTheme.description")}
         </Text>
+        <Input
+          label={t("venueTheme.siteLabel")}
+          type="url"
+          value={siteUrl}
+          onChange={(e) => editSiteUrl(e.target.value)}
+        />
+        <Button
+          variant="secondary"
+          onClick={() => void findBrand()}
+          disabled={finding || siteUrl.trim() === ""}
+        >
+          {t("venueTheme.siteFind")}
+        </Button>
+        {siteError && <Alert variant="warning">{siteError}</Alert>}
+        {candidates.length > 0 && (
+          <div
+            role="group"
+            aria-label={t("venueTheme.siteCandidates")}
+            className={styles.candidates}
+          >
+            {candidates.map((hex) => (
+              <Button
+                key={hex}
+                type="button"
+                className={styles.candidate}
+                style={{ background: hex }}
+                aria-label={t("venueTheme.siteUse", { hex })}
+                aria-pressed={accent === hex}
+                onClick={() => pickCandidate(hex)}
+              />
+            ))}
+          </div>
+        )}
         <ImageUpload
           size="sm"
           label={t("venueTheme.logoLabel")}
@@ -118,6 +220,11 @@ export function VenueThemeCard() {
         />
         <ThemePreview theme={theme} />
         {unreadable && <Alert variant="error">{t("venueTheme.contrastFailed")}</Alert>}
+        {readable && (
+          <Button variant="secondary" onClick={useReadable}>
+            {t("venueTheme.useReadable", { hex: readable.accent })}
+          </Button>
+        )}
         {error && <Alert variant="error">{error}</Alert>}
         <Button variant="primary" onClick={save} disabled={!theme || unreadable}>
           {t("venueTheme.save")}

@@ -82,6 +82,9 @@ jobs:
             ${{ runner.os }}-turbo-${{ hashFiles('pnpm-lock.yaml') }}-
             ${{ runner.os }}-turbo-
 
+      - name: Install agent sandbox dependencies
+        uses: ./.github/actions/install-agent-sandbox
+
       - name: Lint, typecheck, test
         id: build
         continue-on-error: true

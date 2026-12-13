@@ -1,5 +1,5 @@
 import type { FastifyBaseLogger } from "fastify";
-import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { createAgentTools } from "./gen-agent-tools.js";
 import {
@@ -17,8 +17,9 @@ import {
   spanText,
 } from "./gen-agent-closure-support.js";
 import { refusalOf, todayIn, type ApiClient } from "./gen-tool-support.js";
+import { startMcpCall, withoutErrorObjects } from "./mcp-call-log.js";
 import { captureMcpToolError } from "./mcp-sentry.js";
-import { mcpResult } from "./mcp-result.js";
+import { mcpResult, mcpToolTitle } from "./mcp-result.js";
 import { signConfirm, verifyConfirm } from "./mcp-confirm.js";
 
 /**
@@ -42,7 +43,10 @@ interface Ctx {
 }
 
 type Input = Record<string, unknown>;
-type Preview = { readonly preview: Record<string, unknown> } | { readonly error: string };
+/** `refused: true` marks an answer on purpose (bad input, a 4xx); any other `error` is an outage. */
+type Preview =
+  | { readonly preview: Record<string, unknown> }
+  | { readonly error: string; readonly refused?: boolean };
 
 interface WriteTool {
   readonly description: string;
@@ -67,9 +71,11 @@ const MOVE_FIELDS = {
 
 const MOVE_KEYS = ["date", "startTime", "endTime", "partySize", "tableId"] as const;
 
-const failure = (err: unknown, what: string): { error: string } => {
+const failure = (err: unknown, what: string): { error: string; refused?: true } => {
   const refusal = refusalOf(err);
-  return { error: refusal?.detail ?? `Couldn't ${what} right now. Nothing was changed.` };
+  return refusal
+    ? { refused: true, error: refusal.detail }
+    : { error: `Couldn't ${what} right now. Nothing was changed.` };
 };
 
 async function previewModify({ api, venueId }: Ctx, input: Input): Promise<Preview> {
@@ -77,12 +83,18 @@ async function previewModify({ api, venueId }: Ctx, input: Input): Promise<Previ
     MOVE_KEYS.filter((k) => input[k] !== undefined).map((k) => [k, input[k]])
   );
   if (Object.keys(changes).length === 0) {
-    return { error: "Say what to change: date, startTime, endTime, tableId or partySize." };
+    return {
+      refused: true,
+      error: "Say what to change: date, startTime, endTime, tableId or partySize.",
+    };
   }
   try {
     const r = await api.reservations.get(String(input["reservationId"]));
     if (r.venueId !== venueId) {
-      return { error: "That reservation does not belong to this venue. Nothing was changed." };
+      return {
+        refused: true,
+        error: "That reservation does not belong to this venue. Nothing was changed.",
+      };
     }
     return {
       preview: {
@@ -107,10 +119,10 @@ async function previewModify({ api, venueId }: Ctx, input: Input): Promise<Previ
 async function previewPause({ api, venueId, timeZone }: Ctx, input: Input): Promise<Preview> {
   const today = todayIn(timeZone);
   const end = checkUntil(String(input["until"]), today);
-  if ("error" in end) return end;
+  if ("error" in end) return { ...end, refused: true };
   try {
     const named = await namedTableIds(api, venueId, input["tables"] as string[]);
-    if ("error" in named) return named;
+    if ("error" in named) return { ...named, refused: true };
     const impact = await api.availability.getClosureImpact(
       venueId,
       tablePauseRule(named.ids, today, end.endsOn)
@@ -138,7 +150,7 @@ async function previewPause({ api, venueId, timeZone }: Ctx, input: Input): Prom
 async function previewResume({ api, venueId, timeZone }: Ctx, input: Input): Promise<Preview> {
   try {
     const found = await findTablePause(api, venueId, input["tables"] as string[], timeZone);
-    if ("error" in found) return found;
+    if ("error" in found) return { ...found, refused: true };
     return {
       preview: {
         action: "Resume tables",
@@ -203,6 +215,8 @@ export interface WriteToolDeps {
   /** The same client the read tools use, to check venue membership. */
   readonly api: ApiClient;
   readonly log: FastifyBaseLogger;
+  /** Non-secret token id for the call log (`mcpTokenId`). */
+  readonly tokenId: string;
 }
 
 async function execute(
@@ -216,7 +230,7 @@ async function execute(
   const writer = deps.createApi({ "Mbe-Tool": name, "Mbe-Confirm-Nonce": nonce });
   const api = TOOLS[name].writeApi(toolApi, writer);
   // The chat's gate runs a write only for the confirmed action, with exactly that input.
-  const run = createAgentTools(deps.log, api, {
+  const run = createAgentTools(withoutErrorObjects(deps.log), api, {
     venueId: ctx.venueId,
     timeZone: ctx.timeZone,
     confirmedAction: { actionId: nonce, toolName: name, toolInput: input },
@@ -226,8 +240,13 @@ async function execute(
     messages: [],
     context: undefined,
   });
-  if (!result) return json({ error: "That tool isn't available." }, true);
-  return json(result, "error" in result);
+  if (!result)
+    return {
+      response: json({ error: "That tool isn't available." }, true),
+      outcome: "error" as const,
+    };
+  const outcome = !("error" in result) ? "ok" : result["refused"] === true ? "refused" : "error";
+  return { response: json(result, "error" in result), outcome } as const;
 }
 
 async function handle(name: WriteToolName, deps: WriteToolDeps, args: Record<string, unknown>) {
@@ -235,23 +254,42 @@ async function handle(name: WriteToolName, deps: WriteToolDeps, args: Record<str
     venueId: string;
     confirmToken?: string;
   } & Input;
+  const call = startMcpCall(deps.log, { tool: name, tokenId: deps.tokenId, venueId });
   let timeZone: string;
   try {
     timeZone = (await deps.api.venues.get(venueId)).ianaTimezone;
   } catch (err) {
     captureMcpToolError(err, name, venueId);
+    call.end(refusalOf(err) ? "refused" : "error");
     return json(failure(err, "reach the venue"), true);
   }
   const ctx: Ctx = { api: deps.createApi({ "Mbe-Tool": name }), venueId, timeZone };
 
   if (confirmToken !== undefined) {
     const verdict = verifyConfirm(deps.accessToken, confirmToken, name, venueId);
-    if (!verdict.ok) return json({ error: REFUSED[verdict.reason] }, true);
-    return execute(name, deps, ctx, verdict.input, verdict.nonce);
+    if (!verdict.ok) {
+      call.end("refused");
+      return json({ error: REFUSED[verdict.reason] }, true);
+    }
+    try {
+      const done = await execute(name, deps, ctx, verdict.input, verdict.nonce);
+      call.end(done.outcome);
+      return done.response;
+    } catch (err) {
+      call.end("error");
+      throw err;
+    }
   }
 
   const input = Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined));
-  const result = await TOOLS[name].preview(ctx, input);
+  let result: Preview;
+  try {
+    result = await TOOLS[name].preview(ctx, input);
+  } catch (err) {
+    call.end("error");
+    throw err;
+  }
+  call.end(!("error" in result) ? "ok" : result.refused === true ? "refused" : "error");
   if ("error" in result) return json({ ...result, nothingChanged: true }, true);
   const { confirmToken: token, expiresAt } = signConfirm(deps.accessToken, {
     tool: name,
@@ -274,6 +312,7 @@ export function registerWriteTools(server: McpServer, deps: WriteToolDeps): void
     server.registerTool(
       name,
       {
+        title: mcpToolTitle(name),
         description: `${tool.description} Takes the venueId from list_venues.`,
         inputSchema: z
           .object({
@@ -282,7 +321,12 @@ export function registerWriteTools(server: McpServer, deps: WriteToolDeps): void
             confirmToken: z.string().max(4096).optional(),
           })
           .strict(),
-        annotations: { readOnlyHint: false, destructiveHint: true },
+        annotations: {
+          readOnlyHint: false,
+          destructiveHint: true,
+          idempotentHint: false,
+          openWorldHint: false,
+        },
       },
       async (args: Record<string, unknown>) => handle(name, deps, args)
     );

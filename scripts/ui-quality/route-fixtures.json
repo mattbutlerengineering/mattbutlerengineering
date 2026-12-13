@@ -5,9 +5,11 @@
     "floor-plans/:id": "/floor-plans/fp_e2e_001",
     "availability/floor-plans/:id": "/availability/floor-plans/fp_e2e_001",
     "i/:token": "/i/ui-quality-invite",
+    "p/:token": "/p/ui-quality-proposal",
     "menu/:venueSlug": "/menu/e2e-test-bistro",
     "menu/:venueSlug/:menuSlug": "/menu/e2e-test-bistro/dinner",
-    "menus/:menuId": "/menus/menu_e2e_1"
+    "menus/:menuId": "/menus/menu_e2e_1",
+    "events/:id": "/events/evr_e2e_1"
   },
   "marketing": {
     "*": "/ui-quality-not-found",

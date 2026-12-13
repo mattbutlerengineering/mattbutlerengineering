@@ -32,8 +32,9 @@ permissions:
 # and a run the job `if:` skips still counts. So a run that will do nothing, and
 # an arm that is not interchangeable with the sweep, never shares the sweep's
 # group:
-#   - other labels, and CI completions that are not `success`: unique group
-#     (the job below skips them; they must not displace a queued merge run);
+#   - other labels, CI completions that are not `success`, and CI completions
+#     that followed a push to `main`: unique group (the job below skips them;
+#     they must not displace a queued merge run);
 #   - a `reviewed` label: one group per PR (it decides only that PR);
 #   - the cron: its own group, so CI completions cannot starve it;
 #   - the remaining CI completions and manual dispatches: one latest-wins sweep,
@@ -42,12 +43,29 @@ permissions:
 # Never `cancel-in-progress: true`: that would kill a run mid-merge.
 # Pinned by scripts/__tests__/reviewed-merge-concurrency.test.mjs.
 concurrency:
-  group: ${{ (github.event_name == 'pull_request_target' && github.event.label.name != 'reviewed' && format('reviewed-merge-noop-{0}', github.run_id)) || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion != 'success' && format('reviewed-merge-noop-{0}', github.run_id)) || (github.event_name == 'pull_request_target' && format('reviewed-merge-pr-{0}', github.event.pull_request.number)) || (github.event_name == 'schedule' && 'reviewed-merge-schedule') || 'reviewed-merge' }}
+  group: ${{ (github.event_name == 'pull_request_target' && github.event.label.name != 'reviewed' && format('reviewed-merge-noop-{0}', github.run_id)) || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion != 'success' && format('reviewed-merge-noop-{0}', github.run_id)) || (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'push' && format('reviewed-merge-noop-{0}', github.run_id)) || (github.event_name == 'pull_request_target' && format('reviewed-merge-pr-{0}', github.event.pull_request.number)) || (github.event_name == 'schedule' && 'reviewed-merge-schedule') || 'reviewed-merge' }}
   cancel-in-progress: false
 
 jobs:
   merge:
-    if: (github.event_name != 'pull_request_target' || github.event.label.name == 'reviewed') && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
+    # The `workflow_run` arm exists to give the sweep a per-PR cadence, so it
+    # wants the PR's OWN CI completion. A completion that followed a push to
+    # `main` changes no input `decideReviewedMerge()` reads (PR state, draft,
+    # labels, files, the owner's verdict comments, `CI Gate` on the PR's head),
+    # so it can only repeat a decision another arm already triggered. 55 of 131
+    # executed sweeps in the 0.889 d to 2026-12-11T03:59Z came from a push, and
+    # 50 of those found no `reviewed` PR at all.
+    #
+    # What backstops the dropped runs is the REMAINING non-push `CI`
+    # completions: measured gaps p50 6.9 min, p90 33.0 min, max 3.3 h over the
+    # 52 h to 2026-12-11T04:21Z. NOT the `schedule` arm below — GitHub drops
+    # scheduled runs (gotchas-metrics.md), and `15,45 * * * *` actually delivers
+    # 1-4 runs/day with measured gaps of 13-18 h, so it is best-effort only and
+    # bounds nothing. `estimateCronPeriodDays()` cannot read that minute list
+    # either, so scheduled-workflow-health.mjs reports this workflow
+    # `undeterminable` and can never call it overdue.
+    # automation-pr-rescue.yml filters the same event (#10180).
+    if: (github.event_name != 'pull_request_target' || github.event.label.name == 'reviewed') && (github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event != 'push'))
     runs-on: ubuntu-latest
     steps:
       - name: Checkout base

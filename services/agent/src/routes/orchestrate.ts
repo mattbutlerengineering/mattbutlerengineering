@@ -1,11 +1,8 @@
-import { randomUUID } from "node:crypto";
 import type { FastifyPluginAsync } from "fastify";
-import { type ApiResponse, type ProblemDetails, createProblemDetails } from "@mbe/types";
+import type { ApiResponse, ProblemDetails } from "@mbe/types";
 import type { OrchestratorResult } from "@mbe/agent-core";
 import { requireAuth } from "@mbe/auth/fastify";
-import { runOrchestrator, DEFAULT_ORCHESTRATOR_CONFIG } from "@mbe/agent-core";
-import { sessionService } from "../services/session.js";
-import { defaultConcurrency } from "../services/session-concurrency.js";
+import { sessionsNotRunProblem } from "../lib/sessions-not-run.js";
 
 interface OrchestrateBody {
   taskDescription: string;
@@ -102,128 +99,14 @@ export const orchestrateRoutes: FastifyPluginAsync = async (fastify) => {
           },
           400: { $ref: "AgentProblemDetails#" },
           429: { $ref: "AgentProblemDetails#" },
+          503: { $ref: "AgentProblemDetails#" },
         },
       },
     },
-    async (request, reply) => {
-      const { taskDescription, ...overrides } = request.body;
-
-      // Admit through the same gate POST /v1/sessions uses (#5148). The
-      // orchestrator's parent IS an agent session — it holds a request thread
-      // for the whole blocking call and runs its own `query` loop — so it has
-      // to consume a slot, not merely check for one. A `canStart()`-only check
-      // would be decorative here: parents would never enter the active set, so
-      // it could never go false however many orchestrations were in flight.
-      //
-      // The slot is keyed on a provisional id, not the parent session id,
-      // because nothing else manages this session's lifecycle — it never goes
-      // through executeSession, so the liveness monitor could otherwise
-      // release the slot out from under a still-running orchestration.
-      const slotId = `orchestrate:${randomUUID()}`;
-      if (!defaultConcurrency.acquire(slotId)) {
-        return reply
-          .code(429)
-          .send(
-            createProblemDetails(
-              429,
-              "Too Many Requests",
-              `Maximum concurrent sessions (${defaultConcurrency.limit}) reached. Try again later.`
-            )
-          );
-      }
-
-      try {
-        // Resolve the API base URL — the orchestrator calls back into this service
-        const port = process.env.PORT ?? "3003";
-        const apiBaseUrl = process.env.AGENT_API_URL ?? `http://localhost:${port}`;
-
-        // Create a parent session to track the orchestration. Stamp the
-        // authenticated caller's id — sourced exclusively from the verified
-        // auth context (requireAuth preHandler, mandatory on this route) —
-        // the same pattern POST /v1/sessions uses, so the caller who starts
-        // the orchestration can read/cancel/delete it afterward instead of
-        // getting a 404 from requireSessionAccess's null-owner deny.
-        const parentSession = await sessionService.create({
-          taskDescription: `[Orchestrator] ${taskDescription}`,
-          model: overrides.model ?? DEFAULT_ORCHESTRATOR_CONFIG.model,
-          maxTurns: 200,
-          maxBudgetUsd:
-            (overrides.maxBudgetPerSession ?? DEFAULT_ORCHESTRATOR_CONFIG.maxBudgetPerSession) *
-            (overrides.maxConcurrentSessions ?? DEFAULT_ORCHESTRATOR_CONFIG.maxConcurrentSessions) *
-            2,
-          userId: request.user?.id,
-        });
-
-        await sessionService.updateStatus(parentSession.id, "RUNNING");
-        await sessionService.addEvent(parentSession.id, "orchestrator:start", {
-          message: `Decomposing: ${taskDescription}`,
-        });
-
-        // Run orchestrator (blocking — this is a long-running request)
-        const result = await runOrchestrator(
-          {
-            taskDescription,
-            apiBaseUrl,
-            // Sub-session calls hit this service's own requireAuth routes —
-            // forward the caller's verified bearer token or every call 401s.
-            getAccessToken: () => bearerToken(request.headers.authorization),
-            parentSessionId: parentSession.id,
-            model: overrides.model ?? DEFAULT_ORCHESTRATOR_CONFIG.model,
-            sessionModel: overrides.sessionModel ?? DEFAULT_ORCHESTRATOR_CONFIG.sessionModel,
-            maxBudgetPerSession:
-              overrides.maxBudgetPerSession ?? DEFAULT_ORCHESTRATOR_CONFIG.maxBudgetPerSession,
-            maxTurnsPerSession:
-              overrides.maxTurnsPerSession ?? DEFAULT_ORCHESTRATOR_CONFIG.maxTurnsPerSession,
-            baseBranch: overrides.baseBranch ?? DEFAULT_ORCHESTRATOR_CONFIG.baseBranch,
-            maxConcurrentSessions:
-              overrides.maxConcurrentSessions ?? DEFAULT_ORCHESTRATOR_CONFIG.maxConcurrentSessions,
-          },
-          async (event) => {
-            await sessionService.addEvent(parentSession.id, event.type, {
-              message: event.message,
-            });
-          }
-        );
-
-        // Update parent session with final status. "in_progress" means children are still
-        // running/pending — leave the parent RUNNING rather than falsely marking it FAILED.
-        const finalStatus =
-          result.status === "succeeded"
-            ? "SUCCEEDED"
-            : result.status === "in_progress"
-              ? "RUNNING"
-              : "FAILED";
-        await sessionService.updateStatus(parentSession.id, finalStatus, {
-          resultText: result.summary,
-          costUsd: result.totalCostUsd,
-          durationMs: result.durationMs,
-        });
-
-        await sessionService.addEvent(parentSession.id, "orchestrator:complete", {
-          status: result.status,
-          childSessionIds: result.childSessionIds,
-          totalCostUsd: result.totalCostUsd,
-        });
-
-        return reply.code(200).send({
-          data: {
-            parentSessionId: parentSession.id,
-            status: result.status,
-            childSessionIds: result.childSessionIds,
-            summary: result.summary,
-            totalCostUsd: result.totalCostUsd,
-            durationMs: result.durationMs,
-          },
-        });
-      } finally {
-        // Releasing in `finally` matters more than the acquire: a leaked
-        // slot is permanent, shrinking capacity for the process lifetime.
-        defaultConcurrency.release(slotId);
-      }
+    async (_request, reply) => {
+      // Agent sessions are not run by this service (#11757): runs happen
+      // locally and in Actions. Refuse before any row or slot is created.
+      return reply.code(503).send(sessionsNotRunProblem());
     }
   );
 };
-
-function bearerToken(header: string | undefined): string | null {
-  return header?.startsWith("Bearer ") ? header.slice(7) : null;
-}

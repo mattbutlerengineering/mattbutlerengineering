@@ -8,6 +8,26 @@ import { localDay } from "./local-day.js";
 // must leave focus inside the drawer rather than on the grid block behind it.
 test.use({ viewport: { width: 375, height: 812 } });
 
+// This file was the tail of the unsharded screenshots run: 8.3m of its 32.9m,
+// which Playwright itself flagged (`Slow test file ... Consider running tests
+// from slow files in parallel`, run 49060569561). With `fullyParallel: false`
+// in playwright.config.ts, parallelism is at FILE level, so one worker sat
+// here while the other had drained the queue. Every test below takes a
+// test-scoped `mockedPage` (e2e/fixtures.ts) that re-mocks the API and
+// re-navigates, and this file holds no module-level mutable state and writes
+// no screenshot, so its tests do not depend on each other or on their order.
+// Under e2e.yml the CONCURRENCY is inert: its shards run one worker each
+// against a real backend, and one worker cannot run two tests at once. The
+// SHARD SPLIT is not inert, though — with no `beforeAll` in the file, parallel
+// mode makes each test its own shard group, so `--shard=N/3` can now bisect
+// this file where it used to place the whole of it in one shard. That is what
+// scripts/__tests__/e2e-hospitality-shards.test.mjs guards: it shells out to
+// `playwright test --list --shard` with the real PWTEST_SHARD_WEIGHTS and
+// asserts every test lands in exactly one shard and the longest shard stays
+// within 1.5x of the shortest. It passes on this branch.
+// Pinned by scripts/__tests__/e2e-screenshots-workers.test.mjs.
+test.describe.configure({ mode: "parallel" });
+
 // Bob Smith (res_e2e_002) is PENDING, which offers Cancel; Carol Davis (res_e2e_003) is CONFIRMED,
 // the only status that offers Mark No-Show.
 async function openDetailsDrawer(page: Page, reservationId: string, drawerName: string) {
@@ -281,7 +301,7 @@ for (const { label, viewport, dialog: surfaceName } of SURFACES) {
     }) => {
       await openDetailsDrawer(mockedPage, "res_e2e_002", surfaceName);
       await surface(mockedPage).getByRole("button", { name: "Seat Guest" }).click();
-      await expect(mockedPage.getByRole("status")).toContainText("Seated");
+      await expect(mockedPage.getByRole("status").first()).toContainText("Seated");
       // The refetch removes Seat Guest, so focus must not have settled on it.
       await expect(surface(mockedPage).getByRole("button", { name: "Seat Guest" })).toHaveCount(0);
       await expect(focused(mockedPage)).toHaveCount(1);
@@ -585,7 +605,7 @@ test.describe("A Seat Guest response that arrives late (#8029)", () => {
       await block(mockedPage, "res_e2e_003").click();
       await expect(block(mockedPage, "res_e2e_003")).toBeFocused();
       seat.release("ok");
-      await expect(mockedPage.getByRole("status")).toContainText("Seated");
+      await expect(mockedPage.getByRole("status").first()).toContainText("Seated");
       await mockedPage.waitForTimeout(300);
 
       await expect(block(mockedPage, "res_e2e_003")).toBeFocused();
@@ -963,8 +983,11 @@ test.describe("A resize during a seat (#8031)", () => {
         await expect.poll(() => seat.held.length).toBe(1);
 
         await mockedPage.setViewportSize(to);
-        await mockedPage.waitForTimeout(500);
-        await expect(mockedPage.getByRole("button", { name: /Seat Guest|Seating/ })).toBeDisabled();
+        // The exiting surface and its replacement both render the button while the
+        // old Drawer animates out: wait until exactly one is left, then assert.
+        const seatButton = mockedPage.getByRole("button", { name: /Seat Guest|Seating/ });
+        await expect(seatButton).toHaveCount(1);
+        await expect(seatButton).toBeDisabled();
         seat.release("ok");
 
         await expect(mockedPage.getByRole("status").first()).toContainText("Seated");

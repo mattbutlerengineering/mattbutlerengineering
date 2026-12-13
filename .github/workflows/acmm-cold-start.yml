@@ -69,6 +69,9 @@ jobs:
           echo "install_seconds=$install_seconds" >> "$GITHUB_OUTPUT"
           echo "install_status=$install_status" >> "$GITHUB_OUTPUT"
 
+      - name: Install agent sandbox dependencies
+        uses: ./.github/actions/install-agent-sandbox
+
       - name: Time pnpm test
         id: test
         if: steps.install.outputs.install_status == '0'

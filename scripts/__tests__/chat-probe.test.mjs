@@ -104,6 +104,11 @@ describe("classifyReply", () => {
     expect(bad.failures.map((f) => f.code)).toEqual(["http-500"]);
   });
 
+  it("names the transport error when the request never got a response (HTTP 0)", () => {
+    const result = classifyReply(prompt(), { status: 0, events: [], error: "fetch failed" });
+    expect(result.failures).toEqual([{ code: "http-0", detail: "HTTP 0: fetch failed" }]);
+  });
+
   it("flags an empty reply", () => {
     const result = classifyReply(prompt(), { status: 200, events: [] });
     expect(result.failures.map((f) => f.code)).toContain("empty-reply");

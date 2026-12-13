@@ -1,0 +1,77 @@
+/**
+ * MCP tool-selection eval runner (ADR-052 E3, #11868).
+ *
+ * NOT wired into CI: it sends every case to a live model, which costs money and
+ * needs ANTHROPIC_API_KEY (or GEMINI_API_KEY with GEN_PROVIDER=google). Run by
+ * hand with `pnpm --dir services/agent eval:mcp [--holdout] [--model <id>]`.
+ * The default runs `cases.json`; `--holdout` runs `cases.holdout.json`, which
+ * must never be used to tune tool descriptions.
+ *
+ * The unit tests (`score.test.ts`, `harness.test.ts`) use stub models and need
+ * no network access.
+ */
+import { readFile } from "node:fs/promises";
+import { generateText, jsonSchema, stepCountIs, tool, type ToolSet } from "ai";
+import { genLanguageModel, resolveGenProvider } from "../../src/routes/gen-provider.js";
+import { runCases, startHarness, type ModelDriver } from "./harness.js";
+import { summarize } from "./score.js";
+import type { EvalCase } from "./types.js";
+
+const DEFAULT_MODEL = "claude-haiku-4-5";
+const MAX_STEPS = 6;
+const SYSTEM =
+  "You help restaurant staff through the tools provided. Use a venue's id from list_venues, not its name.";
+
+function argValue(flag: string): string | undefined {
+  const index = process.argv.indexOf(flag);
+  return index >= 0 ? process.argv[index + 1] : undefined;
+}
+
+async function loadCases(file: string): Promise<readonly EvalCase[]> {
+  const raw = await readFile(new URL(file, import.meta.url), "utf8");
+  return JSON.parse(raw) as EvalCase[];
+}
+
+function modelDriver(modelId: string): ModelDriver {
+  const model = genLanguageModel(resolveGenProvider(process.env.GEN_PROVIDER), modelId);
+  return async ({ request, session }) => {
+    const tools: ToolSet = Object.fromEntries(
+      session.tools.map((t) => [
+        t.name,
+        tool({
+          description: t.description ?? t.name,
+          inputSchema: jsonSchema(t.inputSchema as Parameters<typeof jsonSchema>[0]),
+          execute: async (args: unknown) =>
+            (await session.callTool(t.name, args as Record<string, unknown>)).text,
+        }),
+      ])
+    );
+    const result = await generateText({
+      model,
+      system: SYSTEM,
+      prompt: request,
+      tools,
+      stopWhen: stepCountIs(MAX_STEPS),
+    });
+    return { tokens: result.totalUsage.totalTokens ?? 0 };
+  };
+}
+
+async function main(): Promise<void> {
+  const holdout = process.argv.includes("--holdout");
+  const cases = await loadCases(holdout ? "./cases.holdout.json" : "./cases.json");
+  const harness = await startHarness();
+  try {
+    const scores = await runCases(
+      harness,
+      modelDriver(argValue("--model") ?? DEFAULT_MODEL),
+      cases
+    );
+    for (const s of scores) console.info(JSON.stringify(s));
+    console.info(JSON.stringify({ summary: summarize(scores) }));
+  } finally {
+    await harness.close();
+  }
+}
+
+await main();

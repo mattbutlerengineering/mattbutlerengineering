@@ -284,6 +284,10 @@
       "intro": "Vos services et les jours où ils ont lieu. Modifiez-les en tout temps dans Disponibilité → Heures habituelles.",
       "atLeastOne": "Au moins un jour doit être ouvert"
     },
+    "theme": {
+      "heading": "Couleur de marque (facultatif)",
+      "intro": "Choisissez une couleur d'accent pour les boutons et les liens, ou passez cette étape et réglez-la plus tard dans Paramètres. La recherche à partir de votre site Web sera offerte une fois l'établissement créé."
+    },
     "settings": {
       "heading": "Paramètres de l’établissement",
       "intro": "Personnalisez le fonctionnement des réservations, ou utilisez nos valeurs par défaut recommandées.",
@@ -523,7 +527,8 @@
       "signOut": "Se déconnecter",
       "chat": "Clavardage",
       "menus": "Menus",
-      "availability": "Disponibilité"
+      "availability": "Disponibilité",
+      "events": "Événements"
     }
   },
   "layout": {
@@ -1372,6 +1377,7 @@
     "emailPlaceholder": "client@exemple.com",
     "emailInvalid": "Entrez un courriel de client valide.",
     "phone": "Téléphone du client",
+    "phonePlaceholder": "514 123-4567",
     "phoneInvalid": "Entrez un numéro de téléphone valide d'au moins 7 chiffres.",
     "date": "Date",
     "dateRequired": "La date est obligatoire.",
@@ -1407,6 +1413,7 @@
       "reasonPlaceholder": "p. ex., client régulier, la cuisine est d’accord",
       "bookWithOverride": "Réserver avec dérogation",
       "openTimes": "Heures disponibles",
+      "closestOpenTimes": "Heures disponibles les plus proches",
       "openTimesNone_one": "Aucune heure disponible pour {{count}} personne à cette date.",
       "openTimesNone_many": "Aucune heure disponible pour {{count}} de personnes à cette date.",
       "openTimesNone_other": "Aucune heure disponible pour {{count}} personnes à cette date."
@@ -1482,6 +1489,7 @@
       "email": "Courriel",
       "emailPlaceholder": "client@exemple.com",
       "phone": "Téléphone",
+      "phonePlaceholder": "514 123-4567",
       "notes": "Notes",
       "notesPlaceholder": "Préférences, allergies, etc.",
       "tags": "Étiquettes",
@@ -1573,6 +1581,7 @@
       "email": "Courriel",
       "emailPlaceholder": "client@exemple.com",
       "phone": "Téléphone",
+      "phonePlaceholder": "514 123-4567",
       "notes": "Notes",
       "notesPlaceholder": "Préférences, allergies, etc."
     }
@@ -1603,6 +1612,7 @@
       "namePlaceholder": "p. ex. Tremblay",
       "nameRequired": "Le nom du client est obligatoire.",
       "guestPhone": "Téléphone du client",
+      "phonePlaceholder": "514 123-4567",
       "phoneRequired": "Le téléphone du client est obligatoire.",
       "phoneInvalid": "Saisissez un numéro de téléphone valide.",
       "partySize": "Convives",
@@ -1678,6 +1688,39 @@
       "dateClosedLabel": "{{date}}, fermé. {{message}}",
       "findTimes": "Voir les heures disponibles",
       "dateHint": "Choisissez une date à partir d’aujourd’hui pour voir les heures disponibles."
+    },
+    "eventRequest": {
+      "heading": "Un grand événement en vue?",
+      "intro": "Un groupe de plus de {{max}} personnes demande une table sur mesure. Décrivez-nous votre projet et l’établissement vous répondra avec une proposition.",
+      "name": "Votre nom",
+      "email": "Courriel",
+      "phone": "Téléphone (facultatif)",
+      "date": "Date",
+      "occasion": "Occasion (facultatif)",
+      "occasionPlaceholder": "Anniversaire, souper de répétition…",
+      "budget": "Budget (facultatif)",
+      "budgetPlaceholder": "Choisir une fourchette",
+      "budgetBands": {
+        "under_1k": "Moins de 1 000",
+        "1k_to_2_5k": "1 000 à 2 500",
+        "2_5k_to_5k": "2 500 à 5 000",
+        "over_5k": "Plus de 5 000"
+      },
+      "notes": "Autre chose? (facultatif)",
+      "partySize": "Nombre de personnes",
+      "partySizeInvalid": "Entrez un nombre entier de personnes entre {{min}} et {{max}}.",
+      "phoneInvalid": "Vérifiez le numéro de téléphone et réessayez.",
+      "notesInvalid": "Ces notes sont trop longues. Raccourcissez-les et réessayez.",
+      "submit": "Envoyer la demande",
+      "submitting": "Envoi en cours…",
+      "nameRequired": "Entrez votre nom pour que l’établissement sache à qui répondre.",
+      "emailRequired": "Entrez votre courriel pour que l’établissement puisse vous répondre.",
+      "emailInvalid": "Entrez une adresse courriel complète, comme nom@exemple.com.",
+      "dateRequired": "Choisissez la date que vous avez en tête.",
+      "rateLimited": "Trop de demandes en ce moment. Patientez une minute, puis renvoyez-la.",
+      "failed": "Votre demande n’a pas été envoyée. Vérifiez les renseignements et réessayez.",
+      "successHeading": "Demande envoyée",
+      "successBody": "L’établissement répondra à {{email}} avec une proposition."
     },
     "timeSlot": {
       "loading": "Un instant",
@@ -1785,6 +1828,7 @@
       "name": "Nom",
       "namePlaceholder": "Votre nom",
       "phone": "Téléphone",
+      "phonePlaceholder": "514 123-4567",
       "phoneHint": "Requis pour vous aviser par texto quand votre table est prête.",
       "invalidPhone": "Veuillez entrer un numéro de téléphone valide.",
       "nameRequired": "Entrez votre nom pour que le restaurant sache qui attendre.",
@@ -1946,6 +1990,36 @@
     "failed": "Nous n'avons pas pu créer votre lien d'invitation. Veuillez réessayer.",
     "summary": "{{confirmed}} sur {{total}} confirmés"
   },
+  "proposalPage": {
+    "documentTitle": "Votre proposition d'événement — Hospitality",
+    "venueDocumentTitle": "Votre proposition d'événement de {{venue}}",
+    "loading": "Chargement de votre proposition...",
+    "heading": "Votre proposition d'événement",
+    "cardLabel": "Proposition de {{venue}}",
+    "seats_one": "{{count}} place",
+    "seats_many": "{{count}} de places",
+    "seats_other": "{{count}} places",
+    "arrangementLabel": "Disposition des tables",
+    "termsTitle": "Conditions",
+    "pricePerHead": "Prix par convive",
+    "minimumSpend": "Dépense minimale",
+    "deposit": "Dépôt exigible à l'acceptation",
+    "accept": "Accepter et payer le dépôt",
+    "accepting": "Réservation de vos tables...",
+    "acceptConflict": "L'une de ces tables n'est plus disponible. Demandez à l'établissement de vous envoyer une nouvelle proposition.",
+    "confirmingDeposit": "Confirmation de votre dépôt. Cette page se met à jour automatiquement.",
+    "acceptedHeading": "Proposition acceptée",
+    "acceptedDescription": "Cette proposition a été acceptée. L'établissement a inscrit votre événement à son calendrier.",
+    "expiredHeading": "Cette proposition a expiré",
+    "expiredDescription": "Cette proposition a expiré. Demandez à l'établissement de vous en envoyer une nouvelle.",
+    "declinedHeading": "Proposition refusée",
+    "declinedDescription": "Cette proposition a été refusée. Communiquez avec l'établissement si vous souhaitez en discuter.",
+    "notFoundHeading": "Proposition introuvable",
+    "notFoundDescription": "Nous n'avons pas trouvé cette proposition. Vérifiez le lien reçu ou demandez à l'établissement de le renvoyer.",
+    "errorHeading": "Une erreur s'est produite",
+    "errorDescription": "Nous n'avons pas pu charger cette proposition. Vérifiez votre connexion et réessayez.",
+    "retry": "Réessayer"
+  },
   "invite": {
     "documentTitle": "Vous êtes invité — Hospitality",
     "venueDocumentTitle": "Vous êtes invité à {{venue}}",
@@ -1963,6 +2037,7 @@
     "cantMakeIt": "Je ne peux pas venir",
     "replied": "Merci, {{name}}. Votre réponse figure sur la liste.",
     "full": "Il ne reste plus de places pour cette invitation.",
+    "gone": "Cette invitation n'est plus disponible. Actualisez la page pour en savoir plus.",
     "error": "Une erreur s'est produite. Veuillez réessayer.",
     "endedHeading": "Cette invitation est terminée",
     "endedDescription": "La réservation a été annulée ou est déjà passée. Demandez les détails à la personne qui vous a invité.",
@@ -4911,7 +4986,15 @@
     "previewTitle": "Aperçu",
     "previewButton": "Réserver",
     "contrastFailed": "Ces couleurs n'offrent pas assez de contraste pour un texte lisible. Choisissez un accent plus foncé ou plus clair.",
-    "save": "Enregistrer le thème"
+    "save": "Enregistrer le thème",
+    "siteLabel": "Votre site Web",
+    "siteFind": "Trouver les couleurs de la marque",
+    "siteCandidates": "Couleurs de votre site Web",
+    "siteUse": "Utiliser {{hex}}",
+    "siteNoColours": "Aucune couleur de marque trouvée sur ce site. Saisissez une couleur ou utilisez un logo.",
+    "siteFailed": "Impossible de lire ce site Web. Vérifiez l'adresse, ou saisissez une couleur ou utilisez un logo.",
+    "siteRateLimited": "Trop d'essais. Réessayez dans une minute, ou choisissez vos couleurs autrement.",
+    "useReadable": "Utiliser une teinte lisible ({{hex}})"
   },
   "rehearsal": {
     "entry": {
@@ -4945,6 +5028,19 @@
     "hero": {
       "eyebrow": "Pour les restaurants et les salles",
       "start": "Commencer la soirée"
+    },
+    "tour": {
+      "pause": "Pause",
+      "play": "Lecture",
+      "replay": "Rejouer",
+      "position": "{{current}} sur {{total}}",
+      "stages": {
+        "setup": "Configurez votre salle et votre dépôt",
+        "hours": "Ouvrez vos heures",
+        "booking": "Un client réserve et sa carte garantit votre dépôt",
+        "visit": "Ils sont assis",
+        "receipt": "Ils se sont présentés : la retenue n'est pas débitée"
+      }
     },
     "scenes": {
       "hero": {
@@ -5315,5 +5411,72 @@
         }
       }
     }
+  },
+  "events": {
+    "title": "Événements",
+    "description": "Demandes de groupes plus grands que votre maximum de réservation",
+    "loadFailed": "Impossible de charger les demandes d'événement.",
+    "filter": {
+      "label": "Statut",
+      "all": "Toutes"
+    },
+    "status": {
+      "NEW": "Nouvelle",
+      "PROPOSED": "Proposée",
+      "ACCEPTED": "Acceptée",
+      "DECLINED": "Refusée",
+      "EXPIRED": "Expirée"
+    },
+    "row": {
+      "partySize_one": "Groupe de {{count}}",
+      "partySize_many": "Groupe de {{count}}",
+      "partySize_other": "Groupe de {{count}}"
+    },
+    "empty": {
+      "heading": "Aucune demande d'événement",
+      "description": "Une demande d'événement vient d'un client qui souhaite une table pour un groupe plus grand que votre maximum de réservation. Quand elle arrive, elle apparaît ici et vous êtes avisé."
+    },
+    "pager": {
+      "label": "Pages",
+      "previous": "Page précédente",
+      "next": "Page suivante",
+      "position": "Page {{page}} de {{total}}"
+    },
+    "nav": {
+      "new_one": "{{count}} nouvelle",
+      "new_many": "{{count}} nouvelles",
+      "new_other": "{{count}} nouvelles"
+    },
+    "detail": {
+      "back": "Toutes les demandes d'événement",
+      "loadFailed": "Impossible de charger cette demande d'événement.",
+      "notFound": "Cette demande d'événement est introuvable.",
+      "guest": "Client",
+      "email": "Courriel",
+      "phone": "Téléphone",
+      "partySize": "Taille du groupe",
+      "date": "Date demandée",
+      "occasion": "Occasion",
+      "budget": "Budget",
+      "notes": "Notes",
+      "received": "Reçue",
+      "none": "Non précisé"
+    },
+    "proposal": {
+      "title": "Créer une proposition",
+      "tables": "Tables de l’arrangement",
+      "tableOption": "{{name}} · {{seats}} places",
+      "seats": "{{seats}} places pour un groupe de {{party}}",
+      "short": "Cet arrangement compte moins de places que le groupe. Vous pouvez quand même l’envoyer.",
+      "price": "Prix par invité",
+      "minimum": "Dépense minimale",
+      "deposit": "Dépôt",
+      "saveDraft": "Enregistrer le brouillon",
+      "send": "Envoyer la proposition",
+      "saved": "Brouillon enregistré.",
+      "link": "Lien de la proposition",
+      "linkNote": "Copiez ce lien maintenant. Il s’affiche une seule fois et ne peut pas être récupéré plus tard."
+    },
+    "buildProposal": "Créer une proposition"
   }
 }

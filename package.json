@@ -25,6 +25,7 @@
     "check:destructive-migrations": "node scripts/check-destructive-migrations.js",
     "check:dockerfiles": "node scripts/check-dockerfile-deps.js",
     "check:env-sync": "node scripts/check-env-sync.js",
+    "check:mcp-servers": "node scripts/check-mcp-servers.mjs",
     "check:ci-dispatch": "node scripts/check-ci-dispatch.mjs",
     "check:issue-filing-seam": "node scripts/check-issue-filing-seam.mjs",
     "check:workflow-deps": "node scripts/check-workflow-deps.mjs",

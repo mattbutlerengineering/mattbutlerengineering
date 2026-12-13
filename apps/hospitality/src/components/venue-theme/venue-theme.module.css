@@ -21,3 +21,27 @@
   border-radius: var(--rialto-radius-default);
   background: var(--rialto-surface);
 }
+
+.candidates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--rialto-space-sm);
+}
+
+.candidate {
+  width: var(--rialto-space-xl);
+  height: var(--rialto-space-xl);
+  border-radius: var(--rialto-radius-default);
+  border: 1px solid var(--rialto-border);
+  cursor: pointer;
+}
+
+.candidate[aria-pressed="true"] {
+  outline: 2px solid var(--rialto-accent);
+  outline-offset: 2px;
+}
+
+.candidate:focus-visible {
+  outline: 2px solid var(--rialto-focus-ring, var(--rialto-accent));
+  outline-offset: 2px;
+}

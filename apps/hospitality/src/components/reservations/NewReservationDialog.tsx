@@ -452,7 +452,7 @@ export function NewReservationDialog({
                   <Input
                     label={t("newReservation.phone")}
                     type="tel"
-                    placeholder="(555) 123-4567"
+                    placeholder={t("newReservation.phonePlaceholder")}
                     disabled={isLoading}
                     {...register("guestPhone")}
                   />

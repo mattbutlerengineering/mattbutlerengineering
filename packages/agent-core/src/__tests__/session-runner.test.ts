@@ -546,8 +546,11 @@ describe("runSession", () => {
 
     await runSession(BASE_CONFIG, undefined, deps);
 
-    expect(withRetry).toHaveBeenCalled();
-    expect(vi.mocked(withRetry).mock.calls.length).toBeGreaterThanOrEqual(1);
+    const retryCalls = vi.mocked(withRetry).mock.calls;
+    const worktreeRetryCall = retryCalls.find(
+      (call) => call[1] && (call[1] as { maxRetries?: number }).maxRetries === 2
+    );
+    expect(worktreeRetryCall).toBeDefined();
   });
 
   it("uses withRetry for pushBranch with 3 retries", async () => {

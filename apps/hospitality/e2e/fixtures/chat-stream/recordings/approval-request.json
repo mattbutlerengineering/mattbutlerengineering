@@ -1,0 +1,13 @@
+{
+  "description": "A write is held for approval: a confirm bar, nothing ran.",
+  "ending": "complete",
+  "lines": [
+    { "type": "text", "content": "I can close the patio." },
+    {
+      "type": "action_request",
+      "actionId": "act-close-1",
+      "toolName": "close_section",
+      "toolInput": { "section": "patio" }
+    }
+  ]
+}

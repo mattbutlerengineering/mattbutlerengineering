@@ -14,7 +14,7 @@ const group = (github) => evaluateTemplate(wf.concurrency.group, github);
 
 const sweep = {
   event_name: "workflow_run",
-  event: { workflow_run: { conclusion: "success" } },
+  event: { workflow_run: { conclusion: "success", event: "pull_request" } },
   run_id: 1,
 };
 const labeled = (label, n, run_id) => ({
@@ -33,16 +33,20 @@ describe("reviewed-merge.yml concurrency (#10192)", () => {
   });
 
   it("a cancelled CI completion cannot displace a queued sweep", () => {
-    const cancelled = { ...sweep, run_id: 2, event: { workflow_run: { conclusion: "cancelled" } } };
+    const cancelled = {
+      ...sweep,
+      run_id: 2,
+      event: { workflow_run: { conclusion: "cancelled", event: "pull_request" } },
+    };
     expect(group(cancelled)).not.toBe(group(sweep));
     expect(group(cancelled)).toContain("2");
   });
 
   describe("jobs.merge.if", () => {
     const runs = (github) => evaluateTemplate(`\${{ ${wf.jobs.merge.if} }}`, github) === "true";
-    const ciDone = (conclusion) => ({
+    const ciDone = (conclusion, event = "pull_request") => ({
       event_name: "workflow_run",
-      event: { workflow_run: { conclusion } },
+      event: { workflow_run: { conclusion, event } },
     });
     const label = (name) => ({
       event_name: "pull_request_target",
@@ -56,6 +60,27 @@ describe("reviewed-merge.yml concurrency (#10192)", () => {
     it("is skipped for failed and cancelled CI completions", () => {
       expect(runs(ciDone("failure"))).toBe(false);
       expect(runs(ciDone("cancelled"))).toBe(false);
+    });
+
+    // A push to `main` changes no input decideReviewedMerge() reads (PR state,
+    // draft, labels, files, the owner's verdict comments, `CI Gate` on the PR's
+    // head), so such a sweep can only repeat a decision another arm already
+    // triggered. Mirrors automation-pr-rescue.yml, which filters the same event.
+    it("is skipped when the CI run it followed was a push to main", () => {
+      expect(runs(ciDone("success", "push"))).toBe(false);
+    });
+
+    it("still runs for a pull_request or dispatched CI completion", () => {
+      expect(runs(ciDone("success", "pull_request"))).toBe(true);
+      expect(runs(ciDone("success", "workflow_dispatch"))).toBe(true);
+    });
+
+    // The sweeps this diff drops are backstopped by the remaining non-push CI
+    // completions, with the cron a best-effort extra (GitHub delivers `15,45`
+    // 1-4 times a day, not 48). Both arms must stay unconditional all the same.
+    it("runs for the cron and for a manual dispatch", () => {
+      expect(runs({ event_name: "schedule", event: {} })).toBe(true);
+      expect(runs({ event_name: "workflow_dispatch", event: {} })).toBe(true);
     });
 
     it("runs for the reviewed label and not for another label", () => {
@@ -79,6 +104,16 @@ describe("reviewed-merge.yml concurrency (#10192)", () => {
     const cron = { event_name: "schedule", event: {}, run_id: 6 };
     expect(group(cron)).not.toBe(group(sweep));
     expect(group(cron)).toBe(group({ ...cron, run_id: 9 }));
+  });
+
+  it("a push-to-main CI completion cannot displace a queued sweep", () => {
+    const push = {
+      ...sweep,
+      run_id: 8,
+      event: { workflow_run: { conclusion: "success", event: "push" } },
+    };
+    expect(group(push)).not.toBe(group(sweep));
+    expect(group(push)).toContain("8");
   });
 
   it("successful CI completions still share one latest-wins sweep group", () => {

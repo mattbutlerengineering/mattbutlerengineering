@@ -149,7 +149,7 @@ export function WaitlistJoinView({
           autoComplete="tel"
           value={phone}
           onChange={(e: React.ChangeEvent<HTMLInputElement>) => setPhone(e.target.value)}
-          placeholder="+1 (555) 123-4567"
+          placeholder={t("bookingWidget.waitlist.phonePlaceholder")}
           error={Boolean(phoneError)}
           hint={phoneError ?? t("bookingWidget.waitlist.phoneHint")}
         />

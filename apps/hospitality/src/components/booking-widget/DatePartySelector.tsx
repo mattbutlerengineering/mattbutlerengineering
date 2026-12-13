@@ -5,6 +5,8 @@ import type { OperatingHours } from "@mbe/types";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { addDays, venueDate } from "../../utils/service-day.js";
 import { isWeeklyClosedDay } from "./hasOperatingHours.js";
+import { EventRequestForm } from "./EventRequestForm.js";
+import type { BookingWidgetApiClient } from "./PaymentStep.js";
 import styles from "./DatePartySelector.module.css";
 
 export interface DatePartySelectorProps {
@@ -61,6 +63,13 @@ export interface DatePartySelectorProps {
    * e.g. the one a reservation being changed already holds (#11643).
    */
   keepSelectableDate?: string;
+  /**
+   * With `venueSlug`, a party above `maxPartySize` gets the event request form
+   * (The Big Table, #11562) in place of the call-the-venue note. Omit for
+   * staff and change-booking flows, which keep the note.
+   */
+  api?: BookingWidgetApiClient;
+  venueSlug?: string;
 }
 
 /** Upper bound on how many numbered buttons the grid ever renders (#4979) — a
@@ -87,6 +96,8 @@ export function DatePartySelector({
   fallbackOperatingHours,
   closedDatesCoverageEnd = null,
   keepSelectableDate,
+  api,
+  venueSlug,
 }: DatePartySelectorProps) {
   const { t } = useTranslation();
   const format = useVenueFormat({ ianaTimezone: venueTimezone ?? "", currencyCode: "USD" });
@@ -223,7 +234,16 @@ export function DatePartySelector({
             {overflowLabel}+
           </Button>
         </div>
-        {isOverflowSelected && (
+        {isOverflowSelected && api && venueSlug && (
+          <EventRequestForm
+            api={api}
+            venueSlug={venueSlug}
+            partySize={partySize}
+            maxPartySize={overflowLabel}
+            date={selectedDate}
+          />
+        )}
+        {isOverflowSelected && !(api && venueSlug) && (
           <p className={styles.partySizeNote}>
             {phone ? (
               <Trans

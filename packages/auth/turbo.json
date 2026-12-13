@@ -1,0 +1,13 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "extends": ["//"],
+  "//": "Package Configuration for @mbe/auth. Root tasks.test(:coverage).inputs is $TURBO_DEFAULT$ (every tracked file in the package), so an edit to CLAUDE.md, README.md or docs/reference.md busted the cache and replayed the whole suite with no code change. No vitest file under src/ reads a .md file (grep -rl '\\.md' --include='*.test.ts' src: no hits), so excluding it cannot hide a real dependency. Same defect and fix shape as packages/types/turbo.json.",
+  "tasks": {
+    "test": {
+      "inputs": ["$TURBO_EXTENDS$", "!**/*.md"]
+    },
+    "test:coverage": {
+      "inputs": ["$TURBO_EXTENDS$", "!**/*.md"]
+    }
+  }
+}

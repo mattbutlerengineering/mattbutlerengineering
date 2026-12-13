@@ -710,6 +710,62 @@ export function hasNeedsReviewLabel(pr) {
   return (pr?.labels ?? []).some((label) => label?.name === "needs-review");
 }
 
+/**
+ * Pure: whether a green main CI run stranded a deploy that must be re-asked
+ * for.
+ *
+ * `deploy-services.yml`'s `Wait for CI` job exits as soon as the `Build` check
+ * run concludes outside `success,skipped`. When `confirm-red` above then
+ * re-runs the failed jobs and attempt 2 is green, that deploy is already
+ * failed and nothing re-triggers it, so the commit sits on `main` undeployed
+ * (2 of 167 deploy runs in the 7 days to 2026-12-13, both at `Wait for CI`,
+ * both on commits whose CI went green on attempt 2).
+ *
+ * Narrow on purpose. `runAttempt > 1` is what distinguishes a stranded deploy
+ * from a first-attempt green, and the `mainHeadSha` equality keeps a newer
+ * head's own push-triggered deploy from being pre-empted by an older ref.
+ * Asking for the run is additive: the dispatched run re-reads the circuit
+ * breaker and waits on `Build` itself, so a commit whose CI is really red
+ * still deploys nothing.
+ */
+export function decideStrandedDeployRedispatch({
+  ciConclusion,
+  ciRunAttempt,
+  headSha,
+  mainHeadSha,
+  deployRuns = [],
+}) {
+  if (ciConclusion !== "success") {
+    return { dispatch: false, reason: `CI concluded ${ciConclusion ?? "nothing"}, not success` };
+  }
+  if (!(Number(ciRunAttempt) > 1)) {
+    return { dispatch: false, reason: "CI went green on attempt 1, so no deploy read a failure" };
+  }
+  if (!headSha || !mainHeadSha) {
+    return { dispatch: false, reason: "a sha was unreadable" };
+  }
+  if (headSha !== mainHeadSha) {
+    return {
+      dispatch: false,
+      reason: `main has moved past ${headSha}; its new head owns its own deploy`,
+    };
+  }
+  const runs = deployRuns ?? [];
+  if (runs.some((run) => run?.status !== "completed")) {
+    return { dispatch: false, reason: `a deploy for ${headSha} is still running` };
+  }
+  if (runs.some((run) => run?.conclusion === "success")) {
+    return { dispatch: false, reason: `${headSha} already deployed` };
+  }
+  if (!runs.some((run) => run?.conclusion === "failure")) {
+    return { dispatch: false, reason: `no deploy for ${headSha} failed` };
+  }
+  return {
+    dispatch: true,
+    reason: `the deploy for ${headSha} failed before CI's re-run went green`,
+  };
+}
+
 /** Pure: comment posted when auto-closing a revert PR main fixed forward. */
 export function buildRevertClosedComment(greenSha) {
   return `Main was fixed forward — commit ${greenSha} passed CI, and the breakage issue this revert was opened for is now closed. Auto-closing; no revert needed.`;
@@ -1175,6 +1231,60 @@ async function reopenCulpritIssues(args) {
   );
 }
 
+/**
+ * Asks for one more `deploy-services.yml` run when CI's re-run went green
+ * after the deploy had already read the failed attempt. REST only.
+ */
+function redispatchStrandedDeploy(args) {
+  const headSha = readFlag(args, "--sha");
+  const api = (path) =>
+    JSON.parse(
+      execFileSync("gh", ["api", path], { encoding: "utf-8", stdio: ["ignore", "pipe", "inherit"] })
+    );
+
+  let mainHeadSha = null;
+  let deployRuns = [];
+  try {
+    mainHeadSha = api("repos/{owner}/{repo}/git/ref/heads/main")?.object?.sha ?? null;
+    deployRuns = (
+      api(
+        `repos/{owner}/{repo}/actions/workflows/deploy-services.yml/runs?head_sha=${headSha}&per_page=30`
+      )?.workflow_runs ?? []
+    ).map((run) => ({ status: run.status, conclusion: run.conclusion }));
+  } catch (err) {
+    // An unreadable sha or run list leaves the decision fail-closed below,
+    // which asks for nothing rather than guessing a deploy is needed.
+    console.error(`[revert-watchdog] could not read deploy state: ${err.message}`);
+  }
+
+  const decision = decideStrandedDeployRedispatch({
+    ciConclusion: readFlag(args, "--conclusion"),
+    ciRunAttempt: readFlag(args, "--run-attempt"),
+    headSha,
+    mainHeadSha,
+    deployRuns,
+  });
+
+  if (!decision.dispatch) {
+    process.stdout.write(`[revert-watchdog] no stranded deploy: ${decision.reason}\n`);
+    return;
+  }
+
+  execFileSync(
+    "gh",
+    [
+      "api",
+      "-X",
+      "POST",
+      "repos/{owner}/{repo}/actions/workflows/deploy-services.yml/dispatches",
+      "-f",
+      "ref=main",
+    ],
+    { stdio: "inherit" }
+  );
+  process.stdout.write(`[revert-watchdog] re-dispatched Deploy Services: ${decision.reason}\n`);
+}
+
 /** Prints `{action, reason}` for a finished revert attempt. */
 function classifyRevert(args) {
   const exitCode = Number(readFlag(args, "--exit-code"));
@@ -1202,9 +1312,11 @@ async function main() {
     classifyRevert(rest);
   } else if (subcommand === "reopen-culprit-issues") {
     await reopenCulpritIssues(rest);
+  } else if (subcommand === "redispatch-stranded-deploy") {
+    redispatchStrandedDeploy(rest);
   } else {
     console.error(
-      "Usage: revert-watchdog.mjs <create-issue|close-recovered|check-baseline|revert-pr-body|close-stale-reverts|revert-target|classify-revert|reopen-culprit-issues> [...args]"
+      "Usage: revert-watchdog.mjs <create-issue|close-recovered|check-baseline|revert-pr-body|close-stale-reverts|revert-target|classify-revert|reopen-culprit-issues|redispatch-stranded-deploy> [...args]"
     );
     process.exit(1);
   }

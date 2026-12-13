@@ -1,11 +1,7 @@
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import { type ProblemDetails, createProblemDetails } from "@mbe/types";
-import { triggerSession } from "../services/session-trigger.js";
-import {
-  checkCircuitBreaker,
-  recordRemediationOutcome,
-} from "../services/remediation-circuit-breaker.js";
+import { sessionsNotRunProblem } from "../lib/sessions-not-run.js";
 import { createRawBodyCaptureHook, createVerifiedBodyPreHandler } from "../lib/verified-webhook.js";
 
 // ── Alert payload schema ─────────────────────────────────────────────
@@ -87,61 +83,9 @@ export const remediationRoutes: FastifyPluginAsync = async (fastify) => {
         return reply.code(200).send({ sessionId: "" });
       }
 
-      // 4. Check circuit breaker
-      const circuitCheck = checkCircuitBreaker();
-      if (!circuitCheck.allowed) {
-        fastify.log.warn(
-          { alertName: payload.alertName, reason: circuitCheck.reason },
-          "Remediation circuit breaker is open"
-        );
-        return reply
-          .code(503)
-          .send(
-            createProblemDetails(
-              503,
-              "Service Unavailable",
-              circuitCheck.reason ?? "Circuit breaker open"
-            )
-          );
-      }
-
-      // 5. Build investigation task
-      const taskDescription =
-        `[PRODUCTION ALERT — ${payload.severity.toUpperCase()}] ${payload.alertName}\n\n` +
-        `Alert summary: ${payload.summary}\n\n` +
-        `Source: ${payload.source}\n` +
-        (payload.generatorURL ? `Dashboard: ${payload.generatorURL}\n` : "") +
-        (payload.labels ? `Labels: ${JSON.stringify(payload.labels)}\n` : "") +
-        `\nInvestigate the production issue described above. ` +
-        `Check recent deployments (git log --oneline -10), error logs, and the affected code paths. ` +
-        `If the root cause is identifiable from the codebase, create a fix PR. ` +
-        `If it requires infrastructure or environment changes outside the codebase, ` +
-        `create a draft PR documenting the investigation findings and recommended action.`;
-
-      fastify.log.info(
-        { alertName: payload.alertName, severity: payload.severity, source: payload.source },
-        "Creating remediation session"
-      );
-
-      const result = await triggerSession({
-        taskDescription,
-        baseBranch: "main",
-        onSettled: recordRemediationOutcome,
-      });
-
-      if (!result.accepted) {
-        return reply
-          .code(503)
-          .send(
-            createProblemDetails(
-              503,
-              "Service Unavailable",
-              "Maximum concurrent sessions reached. Try again later."
-            )
-          );
-      }
-
-      return { sessionId: result.session!.id };
+      // Agent sessions are not run by this service (#11757): refuse before
+      // any row is created.
+      return reply.code(503).send(sessionsNotRunProblem());
     }
   );
 };

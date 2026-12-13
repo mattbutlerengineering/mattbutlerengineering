@@ -23,10 +23,6 @@ vi.mock("../services/session.js", async (importOriginal) => {
   };
 });
 
-vi.mock("../services/session-trigger.js", () => ({
-  triggerSession: vi.fn(),
-}));
-
 vi.mock("../services/session-executor.js", () => ({
   executeSession: vi.fn().mockResolvedValue(undefined),
   cancelSession: vi.fn(),

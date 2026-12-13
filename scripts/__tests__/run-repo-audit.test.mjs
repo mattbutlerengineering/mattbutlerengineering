@@ -12,7 +12,13 @@ import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { REPO_AUDIT_CHECKS, runAllChecks, formatSummary, exitCodeFor } from "../run-repo-audit.mjs";
+import {
+  REPO_AUDIT_CHECKS,
+  runAllChecks,
+  runAllChecksParallel,
+  formatSummary,
+  exitCodeFor,
+} from "../run-repo-audit.mjs";
 import { BLOCKED_EXIT_CODES } from "../check-rialto-changeset.mjs";
 import { UNVERIFIED_EXIT_CODES } from "../check-ready-label-exclusive.mjs";
 
@@ -54,6 +60,94 @@ describe("runAllChecks", () => {
     const results = runAllChecks([CHECKS[0]], () => ({ ok: false, detail: "exit 2" }));
 
     expect(results).toEqual([{ name: "alpha", ok: false, detail: "exit 2" }]);
+  });
+});
+
+// #11356/#11354-style cold-start cost, but for the audit's own 36+ one-process-
+// per-check calls: run sequentially, it paid ~55s wall time for ~2m30s of CPU
+// work on a 4-core runner (measured 2026-12-12). The checks are independent
+// (see run-repo-audit.mjs's top comment), so nothing but the runner forced
+// them onto one core at a time.
+describe("runAllChecksParallel", () => {
+  it("classifies results the same way runAllChecks does", async () => {
+    const results = await runAllChecksParallel(CHECKS, async (check) => ({
+      ok: check.name === "beta",
+    }));
+
+    expect(results).toEqual([
+      { name: "alpha", ok: false, detail: "" },
+      { name: "beta", ok: true, detail: "" },
+      { name: "gamma", ok: false, detail: "" },
+    ]);
+  });
+
+  it("reports a rejected check as a failure without aborting the remaining checks", async () => {
+    const results = await runAllChecksParallel(CHECKS, async (check) => {
+      if (check.name === "alpha") throw new Error("ENOENT: no such file");
+      return { ok: true };
+    });
+
+    expect(results[0]).toEqual({ name: "alpha", ok: false, detail: "ENOENT: no such file" });
+    expect(results.slice(1).every((r) => r.ok)).toBe(true);
+  });
+
+  it("keeps result order matching check order regardless of finish order", async () => {
+    const LATE_FINISH_MS = 20;
+    const results = await runAllChecksParallel(
+      CHECKS,
+      async (check) => {
+        // alpha finishes last despite starting first, beta and gamma are instant.
+        if (check.name === "alpha")
+          await new Promise((resolve) => setTimeout(resolve, LATE_FINISH_MS));
+        return { ok: true };
+      },
+      CHECKS.length
+    );
+
+    expect(results.map((r) => r.name)).toEqual(["alpha", "beta", "gamma"]);
+  });
+
+  it("runs checks concurrently instead of one at a time", async () => {
+    const DELAY_MS = 40;
+    const concurrentChecks = Array.from({ length: 3 }, (_, i) => ({
+      name: `c${i}`,
+      command: "x",
+      args: [],
+    }));
+
+    const start = Date.now();
+    await runAllChecksParallel(
+      concurrentChecks,
+      () => new Promise((resolve) => setTimeout(() => resolve({ ok: true }), DELAY_MS)),
+      concurrentChecks.length
+    );
+    const elapsedMs = Date.now() - start;
+
+    // Sequential would take at least 3 * DELAY_MS (120ms). Concurrent execution
+    // finishes close to one DELAY_MS; the generous bound absorbs CI jitter
+    // while still failing if the checks ran one at a time.
+    expect(elapsedMs).toBeLessThan(DELAY_MS * 2);
+  });
+
+  it("never runs more checks at once than the given concurrency", async () => {
+    const SLOT_HOLD_MS = 10;
+    let active = 0;
+    let maxActive = 0;
+    const checks = Array.from({ length: 6 }, (_, i) => ({ name: `c${i}`, command: "x", args: [] }));
+
+    await runAllChecksParallel(
+      checks,
+      async () => {
+        active++;
+        maxActive = Math.max(maxActive, active);
+        await new Promise((resolve) => setTimeout(resolve, SLOT_HOLD_MS));
+        active--;
+        return { ok: true };
+      },
+      2
+    );
+
+    expect(maxActive).toBeLessThanOrEqual(2);
   });
 });
 

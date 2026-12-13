@@ -14,15 +14,17 @@ vi.mock("react-router", () => ({
 // Hoisted mock for the seam hook — the public booking page resolves the venue
 // through the unauthenticated by-slug read (getBySlug -> /api/v1/venues/by-slug/:slug),
 // the endpoint dedicated to public booking URLs.
-const { mockGetBySlug, mockListPublicMenus } = vi.hoisted(() => ({
+const { mockGetBySlug, mockListPublicMenus, mockGetPublicConfig } = vi.hoisted(() => ({
   mockGetBySlug: vi.fn(),
   mockListPublicMenus: vi.fn(),
+  mockGetPublicConfig: vi.fn(),
 }));
 
 vi.mock("../hooks/usePublicApiClient.js", () => ({
   usePublicApiClient: vi.fn(() => ({
     venues: {
       getBySlug: mockGetBySlug,
+      getPublicConfig: mockGetPublicConfig,
     },
     menus: { listPublic: mockListPublicMenus },
   })),
@@ -37,8 +39,10 @@ vi.mock("../hooks/usePublicApiClient.js", () => ({
 vi.mock("../components/booking-widget/index.js", async () => {
   const { hasOperatingHours } = await import("../components/booking-widget/hasOperatingHours.js");
   const { WidgetLocaleScope } = await import("../components/booking-widget/WidgetLocaleScope.js");
+  const { VenueThemeScope } = await import("../components/booking-widget/VenueThemeScope.js");
   return {
     WidgetLocaleScope,
+    VenueThemeScope,
     BookingWidget: ({
       venueId,
       hasOperatingHours: hasHours,
@@ -148,6 +152,24 @@ const mockVenue: Venue = {
 // carries the internal endpoint path, which must NEVER reach the guest.
 const LEAKY_404_MESSAGE = "GET /api/v1/venues/by-slug/the-grand-table failed: 404 Not Found";
 
+// Minimal PublicVenueConfig — the payload VenueThemeScope's theme comes from (#11823).
+const mockVenueConfig = {
+  name: "The Grand Table",
+  slug: "the-grand-table",
+  ianaTimezone: "America/New_York",
+  currencyCode: "USD",
+  operatingHours: null,
+  settings: {},
+  deposit: {
+    enabled: false,
+    depositType: null,
+    amountCents: null,
+    freeCancellationHours: null,
+    lateCancellationFeePercent: null,
+    noShowFeePercent: null,
+  },
+};
+
 function createWrapper() {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -170,6 +192,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mockUseParams.mockReturnValue({ venueSlug: "the-grand-table" });
   mockListPublicMenus.mockResolvedValue([]);
+  mockGetPublicConfig.mockResolvedValue(mockVenueConfig);
 });
 
 describe("PublicBookingPage", () => {
@@ -464,6 +487,34 @@ describe("PublicBookingPage", () => {
         const widget = screen.getByTestId("booking-widget");
         expect(widget.getAttribute("data-max-party-size")).toBe("");
       });
+    });
+  });
+
+  describe("venue theme (#11823)", () => {
+    it("applies the venue's theme vars around the booking widget", async () => {
+      mockGetBySlug.mockResolvedValue(mockVenue);
+      mockGetPublicConfig.mockResolvedValue({
+        ...mockVenueConfig,
+        theme: { accent: "#7a1f3d", accentHover: "#8c2a4a", source: "manual" },
+      });
+      renderPage();
+
+      const widget = await screen.findByTestId("booking-widget");
+      await waitFor(() => {
+        expect(
+          (widget.parentElement as HTMLElement).style.getPropertyValue("--rialto-accent")
+        ).toBe("#7a1f3d");
+      });
+    });
+
+    it("leaves stock rialto around the widget when the venue has no theme", async () => {
+      mockGetBySlug.mockResolvedValue(mockVenue);
+      renderPage();
+
+      const widget = await screen.findByTestId("booking-widget");
+      expect((widget.parentElement as HTMLElement).style.getPropertyValue("--rialto-accent")).toBe(
+        ""
+      );
     });
   });
 

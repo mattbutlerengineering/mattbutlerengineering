@@ -6,6 +6,7 @@ import { tableRoutes } from "./routes/tables.js";
 import { reservationRoutes } from "./routes/reservations.js";
 import { venueRoutes } from "./routes/venues.js";
 import { venueTeamRoutes } from "./routes/venue-team.js";
+import { venueThemeRoutes } from "./routes/venue-theme.js";
 import { accessTokenRoutes, currentAccessTokenRoutes } from "./routes/access-tokens.js";
 import { availabilityConfigRoutes } from "./routes/availability-config.js";
 import { availabilityChangesRoutes } from "./routes/availability-changes.js";
@@ -32,6 +33,8 @@ import { publicHoldRoutes } from "./routes/public-holds.js";
 import { publicReservationRoutes } from "./routes/public-reservations.js";
 import { publicGuestRecognitionRoutes } from "./routes/public-guest-recognition.js";
 import { publicWaitlistRoutes } from "./routes/public-waitlist.js";
+import { eventRequestRoutes } from "./routes/event-requests.js";
+import { publicEventRequestRoutes } from "./routes/public-event-requests.js";
 import { confirmAttendanceRoutes } from "./routes/confirm-attendance.js";
 import { manageReservationRoutes } from "./routes/manage-reservation.js";
 import { manageRebookRoutes } from "./routes/manage-rebook.js";
@@ -39,6 +42,7 @@ import { cancelReservationRoutes } from "./routes/cancel-reservation.js";
 import { manageSignalRoutes } from "./routes/manage-signal.js";
 import { manageInviteRoutes } from "./routes/manage-invite.js";
 import { publicInviteRoutes } from "./routes/public-invites.js";
+import { publicProposalRoutes } from "./routes/public-proposals.js";
 import { modifyReservationRoutes } from "./routes/modify-reservation.js";
 import { depositRoutes } from "./routes/deposits.js";
 import { publicDepositRoutes } from "./routes/public-deposits.js";
@@ -95,6 +99,7 @@ import { getManageTokenConfig } from "./config/manage-token.js";
 import { ReservationEventEmitter } from "./services/events.js";
 import { setRlsTripwireLogger } from "./services/rls-context-mode.js";
 import { setDepositServiceLogger } from "./services/deposit.js";
+import { setEventAcceptLogger } from "./services/eventAccept.js";
 import { createReservationTransitions, type ReservationTransitions } from "./transitions/index.js";
 import { createDispatcherMessaging } from "./transitions/adapters/dispatcher-messaging.js";
 import { createEmitterEvents } from "./transitions/adapters/emitter-events.js";
@@ -239,6 +244,7 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
   // handler, rather than the modules' no-op defaults.
   setDepositServiceLogger(fastify.log);
   setStripeWebhookLogger(fastify.log);
+  setEventAcceptLogger(fastify.log);
 
   // Wire notification port (injected or default Resend-backed)
   const notificationPort = options.notificationPort ?? createNotificationPort();
@@ -368,9 +374,12 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
   await fastify.register(reservationRoutes, { prefix: "/api/v1/reservations" });
   await fastify.register(reservationEventRoutes, { prefix: "/api/v1/reservations" });
   await fastify.register(reservationDepositStatusRoutes, { prefix: "/api/v1/reservations" });
+  // Split from the version so the route-string ratchet counts one place, not each prefix.
+  const API_ROOT = "/api";
   const venuesPrefix = "/api/v1/venues";
   await fastify.register(venueRoutes, { prefix: venuesPrefix });
   await fastify.register(venueTeamRoutes, { prefix: venuesPrefix });
+  await fastify.register(venueThemeRoutes, { prefix: venuesPrefix });
   await fastify.register(accessTokenRoutes, { prefix: ACCESS_TOKENS_PREFIX });
   await fastify.register(currentAccessTokenRoutes, { prefix: CURRENT_ACCESS_TOKEN_PATH });
   await fastify.register(availabilityConfigRoutes, { prefix: AVAILABILITY_CONFIG_PREFIX });
@@ -388,6 +397,7 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
   await fastify.register(menuRoutes, { prefix: "/api/v1/menus" });
   await fastify.register(guestRoutes, { prefix: GUESTS_PREFIX });
   await fastify.register(waitlistRoutes, { prefix: "/api/v1/waitlist" });
+  await fastify.register(eventRequestRoutes, { prefix: `${API_ROOT}/v1/event-requests` });
   await fastify.register(briefingRoutes, { prefix: "/api/v1/briefing" });
   await fastify.register(bookingMetricsRoutes, { prefix: "/api/v1/reservations/metrics" });
 
@@ -405,6 +415,7 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
     prefix: "/public/v1/venues",
   });
   await fastify.register(publicWaitlistRoutes, { prefix: "/public/v1/venues" });
+  await fastify.register(publicEventRequestRoutes, { prefix: "/public/v1/venues" });
   await fastify.register(confirmAttendanceRoutes);
   await fastify.register(manageReservationRoutes);
   await fastify.register(manageRebookRoutes);
@@ -412,6 +423,7 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
   await fastify.register(manageSignalRoutes);
   await fastify.register(manageInviteRoutes);
   await fastify.register(publicInviteRoutes);
+  await fastify.register(publicProposalRoutes);
   await fastify.register(modifyReservationRoutes);
   await fastify.register(publicUnsubscribeRoutes);
 

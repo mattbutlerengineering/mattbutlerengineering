@@ -9,6 +9,12 @@
         "$TURBO_ROOT$/packages/rialto/scripts/component-metadata.ts",
         "$TURBO_ROOT$/packages/rialto/src/components/catalog-meta.ts"
       ]
+    },
+    "test": {
+      "inputs": ["$TURBO_EXTENDS$", "!**/*.md"]
+    },
+    "test:coverage": {
+      "inputs": ["$TURBO_EXTENDS$", "!**/*.md"]
     }
   }
 }

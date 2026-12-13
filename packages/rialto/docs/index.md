@@ -99,11 +99,18 @@ Hierarchical and complex data.
 
 ### Decision Guides
 
+- [Component Decision Tree](decision-tree/index.md) — Start from the job (tell, confirm, choose, enter, show, navigate...); flowcharts and lookup tables per group
+
 - [Master Decision Tree](quick-reference/master-decision-tree.md) — Unified guide for choosing any component
 - [Selection Components](quick-reference/selection-components.md) — Form input selection logic
 - [Navigation Components](quick-reference/navigation-components.md) — Navigation pattern selection
 - [Feedback Routing](quick-reference/feedback-routing.md) — P1–P6 feedback priority routing
 - [Form Validation](quick-reference/form-validation.md) — Validation patterns and error display
+
+### Writing and Patterns
+
+- [Content Design Guide](content/index.md) — Voice, style, vocabulary, message templates, component text
+- [Patterns](patterns/index.md) — How components combine: forms, destructive confirmation, data tables, feedback
 
 ### Choosing Form Components
 

@@ -139,6 +139,12 @@ see `packages/rialto/docs/ai-usage.md` and `packages/rialto/registry.json`.
 This file (CLAUDE.md) covers authoring and contributing to Rialto;
 ai-usage.md covers consuming the library in an application.
 
+Before choosing a component, consult the [component decision tree](./docs/decision-tree/index.md) (source: `docs/decision-tree/decision-tree.json`; `scripts/decision-tree.test.ts` fails when a component is missing from it).
+
+Before writing any UI text (labels, buttons, errors, empty states), read the [content design guide](./docs/content/index.md); its vocabulary is `docs/content/vocabulary.json`.
+
+Before composing components into a screen (forms, confirmations, data tables, feedback), follow the [design patterns](./docs/patterns/index.md) and its [best practices](./docs/patterns/best-practices.md); a new pattern copies `docs/patterns/TEMPLATE.md`, and `scripts/patterns-structure.test.ts` checks its sections.
+
 Before writing any page UI, read `.claude/rules/ui-quality.md` — the tells the daily ui-quality loop files, each answered by a token rule above.
 
 ## Commands

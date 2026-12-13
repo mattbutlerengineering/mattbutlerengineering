@@ -16,10 +16,6 @@ vi.mock("../services/session.js", async (importOriginal) => {
   };
 });
 
-vi.mock("../services/session-trigger.js", () => ({
-  triggerSession: vi.fn(),
-}));
-
 vi.mock("../services/session-executor.js", () => ({
   executeSession: vi.fn().mockResolvedValue(undefined),
   cancelSession: vi.fn(),
@@ -36,9 +32,6 @@ vi.mock("jose", () => ({
   createRemoteJWKSet: vi.fn(() => "mock-jwks"),
   jwtVerify: mockJwtVerify,
 }));
-
-import { getActiveSessionCount } from "../services/session-executor.js";
-import { triggerSession } from "../services/session-trigger.js";
 
 describe("Agent Service API Contract", () => {
   let app: FastifyInstance;
@@ -61,13 +54,7 @@ describe("Agent Service API Contract", () => {
     process.env = originalEnv;
   });
 
-  it("POST /v1/sessions returns 429 when max concurrent reached", async () => {
-    vi.mocked(getActiveSessionCount).mockReturnValueOnce(5);
-    vi.mocked(triggerSession).mockResolvedValueOnce({
-      session: null,
-      accepted: false,
-    });
-
+  it("POST /v1/sessions returns 503 because sessions are not run here (#11757)", async () => {
     const response = await app.inject({
       method: "POST",
       url: "/v1/sessions",
@@ -77,6 +64,6 @@ describe("Agent Service API Contract", () => {
       payload: { taskDescription: "Another task" },
     });
 
-    expect(response.statusCode).toBe(429);
+    expect(response.statusCode).toBe(503);
   });
 });

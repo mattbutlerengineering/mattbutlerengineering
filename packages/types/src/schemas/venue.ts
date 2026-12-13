@@ -100,6 +100,23 @@ export function toPublicVenueProfile(stored: unknown): VenueProfile {
 }
 const HexColorSchema = z.string().regex(/^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/);
 
+/** Google Fonts a venue theme may name. Matched exactly, case-sensitive: "inter" is not "Inter". */
+export const VENUE_THEME_FONTS = [
+  "Playfair Display",
+  "Cormorant Garamond",
+  "Lora",
+  "Merriweather",
+  "Libre Baskerville",
+  "Inter",
+  "Montserrat",
+  "Poppins",
+  "Work Sans",
+  "Raleway",
+] as const;
+
+/** https only — same `pattern`-not-`z.url()` reasoning as HTTP_URL_PATTERN above. */
+const HTTPS_URL_PATTERN = /^https:\/\/[^\s/?#]+(?:[/?#][^\s]*)?$/;
+
 /** Per-venue palette stored at `Venue.settings.theme` — applied over rialto's colour tokens. */
 export const VenueThemeSchema = z.object({
   accent: HexColorSchema,
@@ -107,10 +124,23 @@ export const VenueThemeSchema = z.object({
   surface: HexColorSchema.optional(),
   surfaceElevated: HexColorSchema.optional(),
   textPrimary: HexColorSchema.optional(),
+  fontFamily: z.enum(VENUE_THEME_FONTS).optional(),
+  logoUrl: z.string().max(500).regex(HTTPS_URL_PATTERN, "Must be an https URL").optional(),
   source: z.enum(["extracted", "manual"]),
 });
 
 export type VenueTheme = z.infer<typeof VenueThemeSchema>;
+
+/**
+ * Projects a stored `settings.theme` onto what an unauthenticated caller may
+ * see. `VenueThemeSchema` is the allow-list (undeclared keys are stripped) and
+ * the projection fails closed: an absent, non-object or invalid stored theme
+ * yields `undefined`, so the guest page renders stock instead of erroring.
+ */
+export function toPublicVenueTheme(stored: unknown): VenueTheme | undefined {
+  const parsed = VenueThemeSchema.safeParse(stored);
+  return parsed.success ? parsed.data : undefined;
+}
 
 export const VenueGroupSchema = z.object({
   id: z.string(),
@@ -196,6 +226,8 @@ export const PublicVenueConfigSchema = z.object({
    * service that predates it — the service always sends it, possibly `{}`.
    */
   profile: VenueProfileSchema.optional(),
+  /** Venue palette from `settings.theme`, through `toPublicVenueTheme`. Absent means stock rialto. */
+  theme: VenueThemeSchema.optional(),
 });
 
 export const DepositPaymentIntentSchema = z.object({
@@ -204,3 +236,22 @@ export const DepositPaymentIntentSchema = z.object({
   amountCents: z.number(),
   currency: z.string(),
 });
+
+/** Body of `POST /api/v1/venues/:id/theme/extract`: the venue's own website. */
+export const ExtractThemeRequestSchema = z.object({ url: z.string().url().max(2048) });
+export type ExtractThemeRequest = z.infer<typeof ExtractThemeRequestSchema>;
+
+/** Ranked brand candidates read off a venue's site. Nothing here is stored. */
+export const ExtractThemeResponseSchema = z.object({
+  data: z.object({
+    colors: z.array(
+      z.object({
+        hex: HexColorSchema,
+        source: z.enum(["css-variable", "theme-color", "frequent"]),
+      })
+    ),
+    fonts: z.array(z.string()),
+    logos: z.array(z.string()),
+  }),
+});
+export type ExtractThemeResponse = z.infer<typeof ExtractThemeResponseSchema>;

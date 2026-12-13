@@ -284,6 +284,10 @@
       "intro": "Tus servicios y los días en que funcionan. Cámbialo cuando quieras en Disponibilidad → Horario habitual.",
       "atLeastOne": "Al menos un día debe estar abierto"
     },
+    "theme": {
+      "heading": "Color de marca (opcional)",
+      "intro": "Elige un color de acento para botones y enlaces, u omite este paso y defínelo después en Configuración. La búsqueda desde tu sitio web estará disponible cuando se cree el local."
+    },
     "settings": {
       "heading": "Ajustes del local",
       "intro": "Personaliza cómo funcionan las reservas, o usa nuestros valores recomendados.",
@@ -523,7 +527,8 @@
       "signOut": "Cerrar sesión",
       "chat": "Chat",
       "menus": "Menús",
-      "availability": "Disponibilidad"
+      "availability": "Disponibilidad",
+      "events": "Eventos"
     }
   },
   "layout": {
@@ -1372,6 +1377,7 @@
     "emailPlaceholder": "cliente@ejemplo.com",
     "emailInvalid": "Ingresa un correo del cliente válido.",
     "phone": "Teléfono del cliente",
+    "phonePlaceholder": "55 1234 5678",
     "phoneInvalid": "Ingresa un teléfono válido con al menos 7 dígitos.",
     "date": "Fecha",
     "dateRequired": "La fecha es obligatoria.",
@@ -1407,6 +1413,7 @@
       "reasonPlaceholder": "p. ej., cliente frecuente, la cocina estuvo de acuerdo",
       "bookWithOverride": "Reservar con excepción",
       "openTimes": "Horarios disponibles",
+      "closestOpenTimes": "Horarios disponibles más cercanos",
       "openTimesNone_one": "No hay horarios disponibles para {{count}} persona en esta fecha.",
       "openTimesNone_many": "No hay horarios disponibles para {{count}} de personas en esta fecha.",
       "openTimesNone_other": "No hay horarios disponibles para {{count}} personas en esta fecha."
@@ -1482,6 +1489,7 @@
       "email": "Correo electrónico",
       "emailPlaceholder": "cliente@ejemplo.com",
       "phone": "Teléfono",
+      "phonePlaceholder": "55 1234 5678",
       "notes": "Notas",
       "notesPlaceholder": "Preferencias, alergias, etc.",
       "tags": "Etiquetas",
@@ -1573,6 +1581,7 @@
       "email": "Correo electrónico",
       "emailPlaceholder": "cliente@ejemplo.com",
       "phone": "Teléfono",
+      "phonePlaceholder": "55 1234 5678",
       "notes": "Notas",
       "notesPlaceholder": "Preferencias, alergias, etc."
     }
@@ -1603,6 +1612,7 @@
       "namePlaceholder": "p. ej., Pérez",
       "nameRequired": "El nombre del cliente es obligatorio.",
       "guestPhone": "Teléfono del cliente",
+      "phonePlaceholder": "55 1234 5678",
       "phoneRequired": "El teléfono del cliente es obligatorio.",
       "phoneInvalid": "Ingresa un número de teléfono válido.",
       "partySize": "Comensales",
@@ -1678,6 +1688,39 @@
       "dateClosedLabel": "{{date}}, cerrado. {{message}}",
       "findTimes": "Buscar horarios disponibles",
       "dateHint": "Elige una fecha a partir de hoy para ver los horarios disponibles."
+    },
+    "eventRequest": {
+      "heading": "¿Planeas algo más grande?",
+      "intro": "Un grupo de más de {{max}} personas necesita una mesa a la medida. Cuéntanos y el restaurante te responderá con una propuesta.",
+      "name": "Tu nombre",
+      "email": "Correo electrónico",
+      "phone": "Teléfono (opcional)",
+      "date": "Fecha",
+      "occasion": "Ocasión (opcional)",
+      "occasionPlaceholder": "Cumpleaños, cena de ensayo…",
+      "budget": "Presupuesto (opcional)",
+      "budgetPlaceholder": "Elige un rango",
+      "budgetBands": {
+        "under_1k": "Menos de 1,000",
+        "1k_to_2_5k": "De 1,000 a 2,500",
+        "2_5k_to_5k": "De 2,500 a 5,000",
+        "over_5k": "Más de 5,000"
+      },
+      "notes": "¿Algo más? (opcional)",
+      "partySize": "Número de personas",
+      "partySizeInvalid": "Escribe un número entero de personas entre {{min}} y {{max}}.",
+      "phoneInvalid": "Revisa el número de teléfono e inténtalo de nuevo.",
+      "notesInvalid": "Las notas son demasiado largas. Acórtalas e inténtalo de nuevo.",
+      "submit": "Enviar solicitud",
+      "submitting": "Enviando…",
+      "nameRequired": "Escribe tu nombre para que el restaurante sepa a quién responder.",
+      "emailRequired": "Escribe tu correo para que el restaurante pueda responderte.",
+      "emailInvalid": "Escribe una dirección de correo completa, como nombre@ejemplo.com.",
+      "dateRequired": "Elige la fecha que tienes en mente.",
+      "rateLimited": "Demasiadas solicitudes en este momento. Espera un minuto y vuelve a enviarla.",
+      "failed": "No se envió tu solicitud. Revisa los datos e inténtalo de nuevo.",
+      "successHeading": "Solicitud enviada",
+      "successBody": "El restaurante responderá a {{email}} con una propuesta."
     },
     "timeSlot": {
       "loading": "Un momento",
@@ -1785,6 +1828,7 @@
       "name": "Nombre",
       "namePlaceholder": "Tu nombre",
       "phone": "Teléfono",
+      "phonePlaceholder": "55 1234 5678",
       "phoneHint": "Necesario para avisarte por SMS cuando tu mesa esté lista.",
       "invalidPhone": "Ingresa un número de teléfono válido.",
       "nameRequired": "Escribe tu nombre para que el restaurante sepa a quién esperar.",
@@ -1946,6 +1990,36 @@
     "failed": "No pudimos crear tu enlace de invitación. Inténtalo de nuevo.",
     "summary": "{{confirmed}} de {{total}} confirmados"
   },
+  "proposalPage": {
+    "documentTitle": "Tu propuesta de evento — Hospitality",
+    "venueDocumentTitle": "Tu propuesta de evento de {{venue}}",
+    "loading": "Cargando tu propuesta...",
+    "heading": "Tu propuesta de evento",
+    "cardLabel": "Propuesta de {{venue}}",
+    "seats_one": "{{count}} lugar",
+    "seats_many": "{{count}} de lugares",
+    "seats_other": "{{count}} lugares",
+    "arrangementLabel": "Distribución de las mesas",
+    "termsTitle": "Condiciones",
+    "pricePerHead": "Precio por persona",
+    "minimumSpend": "Consumo mínimo",
+    "deposit": "Depósito al aceptar",
+    "accept": "Aceptar y pagar el depósito",
+    "accepting": "Reservando tus mesas...",
+    "acceptConflict": "Una de estas mesas ya no está disponible. Pide al establecimiento que te envíe una nueva propuesta.",
+    "confirmingDeposit": "Confirmando tu depósito. Esta página se actualiza sola.",
+    "acceptedHeading": "Propuesta aceptada",
+    "acceptedDescription": "Esta propuesta fue aceptada. El establecimiento ya tiene tu evento en su agenda.",
+    "expiredHeading": "Esta propuesta venció",
+    "expiredDescription": "Esta propuesta venció. Pide al establecimiento que te envíe una nueva.",
+    "declinedHeading": "Propuesta rechazada",
+    "declinedDescription": "Esta propuesta fue rechazada. Comunícate con el establecimiento si quieres hablarlo.",
+    "notFoundHeading": "Propuesta no encontrada",
+    "notFoundDescription": "No encontramos esta propuesta. Revisa el enlace que recibiste o pide al establecimiento que lo envíe de nuevo.",
+    "errorHeading": "Algo salió mal",
+    "errorDescription": "No pudimos cargar esta propuesta. Revisa tu conexión e inténtalo de nuevo.",
+    "retry": "Reintentar"
+  },
   "invite": {
     "documentTitle": "Estás invitado — Hospitality",
     "venueDocumentTitle": "Estás invitado a {{venue}}",
@@ -1963,6 +2037,7 @@
     "cantMakeIt": "No puedo ir",
     "replied": "Gracias, {{name}}. Tu respuesta ya está en la lista.",
     "full": "Esta invitación ya no tiene lugares disponibles.",
+    "gone": "Esta invitación ya no está disponible. Actualiza la página para ver los detalles.",
     "error": "Algo salió mal. Inténtalo de nuevo.",
     "endedHeading": "Esta invitación ha terminado",
     "endedDescription": "La reservación fue cancelada o ya pasó. Pregunta a la persona que te invitó para más detalles.",
@@ -4911,7 +4986,15 @@
     "previewTitle": "Vista previa",
     "previewButton": "Reservar",
     "contrastFailed": "Estos colores no tienen suficiente contraste para leer el texto. Elige un acento más oscuro o más claro.",
-    "save": "Guardar tema"
+    "save": "Guardar tema",
+    "siteLabel": "Tu sitio web",
+    "siteFind": "Buscar colores de marca",
+    "siteCandidates": "Colores de tu sitio web",
+    "siteUse": "Usar {{hex}}",
+    "siteNoColours": "No encontramos colores de marca en ese sitio. Escribe un color o usa un logotipo.",
+    "siteFailed": "No pudimos leer ese sitio web. Revisa la dirección, o escribe un color o usa un logotipo.",
+    "siteRateLimited": "Demasiados intentos. Vuelve a intentarlo en un minuto, o elige tus colores de otra forma.",
+    "useReadable": "Usar un tono legible ({{hex}})"
   },
   "rehearsal": {
     "entry": {
@@ -4945,6 +5028,19 @@
     "hero": {
       "eyebrow": "Para restaurantes y locales",
       "start": "Empezar la noche"
+    },
+    "tour": {
+      "pause": "Pausar",
+      "play": "Reproducir",
+      "replay": "Repetir",
+      "position": "{{current}} de {{total}}",
+      "stages": {
+        "setup": "Configura tu local y tu depósito",
+        "hours": "Abre tus horarios",
+        "booking": "Un huésped reserva y su tarjeta retiene tu depósito",
+        "visit": "Ya están sentados",
+        "receipt": "Llegaron, así que no se cobra la retención"
+      }
     },
     "scenes": {
       "hero": {
@@ -5315,5 +5411,72 @@
         }
       }
     }
+  },
+  "events": {
+    "title": "Eventos",
+    "description": "Solicitudes de grupos más grandes que su máximo de reservación",
+    "loadFailed": "No se pudieron cargar las solicitudes de evento.",
+    "filter": {
+      "label": "Estado",
+      "all": "Todas"
+    },
+    "status": {
+      "NEW": "Nueva",
+      "PROPOSED": "Propuesta",
+      "ACCEPTED": "Aceptada",
+      "DECLINED": "Rechazada",
+      "EXPIRED": "Vencida"
+    },
+    "row": {
+      "partySize_one": "Grupo de {{count}}",
+      "partySize_many": "Grupo de {{count}}",
+      "partySize_other": "Grupo de {{count}}"
+    },
+    "empty": {
+      "heading": "Aún no hay solicitudes de evento",
+      "description": "Una solicitud de evento es un cliente que pide una mesa para un grupo más grande que su máximo de reservación. Cuando llegue una, aparecerá aquí y se le avisará."
+    },
+    "pager": {
+      "label": "Páginas",
+      "previous": "Página anterior",
+      "next": "Página siguiente",
+      "position": "Página {{page}} de {{total}}"
+    },
+    "nav": {
+      "new_one": "{{count}} nueva",
+      "new_many": "{{count}} nuevas",
+      "new_other": "{{count}} nuevas"
+    },
+    "detail": {
+      "back": "Todas las solicitudes de evento",
+      "loadFailed": "No se pudo cargar esta solicitud de evento.",
+      "notFound": "No se encontró esta solicitud de evento.",
+      "guest": "Cliente",
+      "email": "Correo",
+      "phone": "Teléfono",
+      "partySize": "Tamaño del grupo",
+      "date": "Fecha solicitada",
+      "occasion": "Ocasión",
+      "budget": "Presupuesto",
+      "notes": "Notas",
+      "received": "Recibida",
+      "none": "No indicado"
+    },
+    "proposal": {
+      "title": "Crear propuesta",
+      "tables": "Mesas de la distribución",
+      "tableOption": "{{name}} · {{seats}} lugares",
+      "seats": "{{seats}} lugares para un grupo de {{party}}",
+      "short": "Esta distribución tiene menos lugares que el grupo. Aun así puedes enviarla.",
+      "price": "Precio por invitado",
+      "minimum": "Consumo mínimo",
+      "deposit": "Depósito",
+      "saveDraft": "Guardar borrador",
+      "send": "Enviar propuesta",
+      "saved": "Borrador guardado.",
+      "link": "Enlace de la propuesta",
+      "linkNote": "Copia este enlace ahora. Se muestra una sola vez y no se puede recuperar después."
+    },
+    "buildProposal": "Crear propuesta"
   }
 }

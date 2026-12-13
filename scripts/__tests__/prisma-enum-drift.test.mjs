@@ -157,9 +157,13 @@ describe("real sources", () => {
     // IN/OUT with an inline JSON-schema enum and no client schema consumes it yet.
     // MembershipTier/MembershipStatus (#9623) stay server-internal until the member
     // routes (#9625, #9626) define a client contract; pair them then.
+    // EventRequestStatus/EventProposalStatus (#11809) stay server-internal until the
+    // public event-request and proposal routes (#11810, #11813) define a client contract.
     const { unpaired } = findEnumDrift(realPrismaEnums(), realZodEnums(), CROSS_NAME_PAIRS);
     expect(unpaired.sort()).toEqual([
       "EmailStatus",
+      "EventProposalStatus",
+      "EventRequestStatus",
       "MembershipStatus",
       "MembershipTier",
       "RsvpStatus",

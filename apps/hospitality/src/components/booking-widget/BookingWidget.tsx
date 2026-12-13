@@ -241,6 +241,8 @@ export function BookingWidget({
           findTimesRef={findTimesRef}
           maxPartySize={maxPartySize}
           phone={phone}
+          api={api}
+          venueSlug={venueSlug}
           enableDateRange={enableDateRange}
           minDate={minDate}
           maxDate={bookableThrough}

@@ -1,0 +1,260 @@
+import { createHash } from "node:crypto";
+import { describe, it, expect, vi, beforeEach } from "vitest";
+
+const tx = {
+  $executeRaw: vi.fn(),
+  $queryRaw: vi.fn(),
+  eventRequest: { findFirst: vi.fn(), update: vi.fn() },
+  eventProposal: {
+    findFirst: vi.fn(),
+    findUniqueOrThrow: vi.fn(),
+    create: vi.fn(),
+    update: vi.fn(),
+    updateMany: vi.fn(),
+  },
+  table: { findMany: vi.fn() },
+};
+
+vi.mock("./database.js", () => ({
+  prisma: { $transaction: vi.fn(async (work: (t: typeof tx) => unknown) => work(tx)) },
+}));
+vi.mock("../middleware/venue-context.js", () => ({ setVenueContext: vi.fn() }));
+
+import { eventProposalService } from "./eventProposal.js";
+
+const request = { id: "evr-1", venueId: "v1", partySize: 24, status: "NEW" };
+const body = { tableIds: ["t1", "t2", "t3"], pricePerHeadCents: 9000, depositCents: 50_000 };
+const tables = [
+  { id: "t1", capacity: 8 },
+  { id: "t2", capacity: 8 },
+  { id: "t3", capacity: 6 },
+];
+
+function row(over: Record<string, unknown> = {}) {
+  return {
+    id: "evp-1",
+    requestId: "evr-1",
+    arrangement: { tableIds: ["t1", "t2", "t3"] },
+    seatCount: 22,
+    pricePerHeadCents: 9000,
+    minimumSpendCents: null,
+    depositCents: 50_000,
+    status: "DRAFT",
+    createdAt: new Date("2026-12-12T10:00:00Z"),
+    ...over,
+  };
+}
+
+describe("eventProposalService.save", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    tx.eventRequest.findFirst.mockResolvedValue(request);
+    tx.table.findMany.mockResolvedValue(tables);
+    tx.eventProposal.findFirst.mockResolvedValue(null);
+    tx.eventProposal.create.mockResolvedValue(row());
+  });
+
+  it("stores the arrangement with a live seat count summed from the tables", async () => {
+    const result = await eventProposalService.save("v1", "evr-1", body);
+
+    expect(result).toEqual({ ok: true, proposal: expect.objectContaining({ seatCount: 22 }) });
+    expect(tx.eventProposal.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          venueId: "v1",
+          requestId: "evr-1",
+          seatCount: 22,
+          arrangement: { tableIds: ["t1", "t2", "t3"] },
+        }),
+      })
+    );
+  });
+
+  it("looks tables up by this venue and active only", async () => {
+    await eventProposalService.save("v1", "evr-1", body);
+    expect(tx.table.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: { in: body.tableIds }, venueId: "v1", isActive: true },
+      })
+    );
+  });
+
+  it("locks the request row so two first saves cannot both create a draft", async () => {
+    await eventProposalService.save("v1", "evr-1", body);
+    expect(tx.$queryRaw).toHaveBeenCalledTimes(1);
+    expect(tx.$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(
+      tx.eventProposal.findFirst.mock.invocationCallOrder[0] ?? Infinity
+    );
+  });
+
+  it("is a not_found when the request is another venue's or unknown", async () => {
+    tx.eventRequest.findFirst.mockResolvedValue(null);
+    expect(await eventProposalService.save("v1", "nope", body)).toEqual({
+      ok: false,
+      reason: "request_not_found",
+    });
+  });
+
+  it("refuses a table from another venue or an inactive/deleted one", async () => {
+    tx.table.findMany.mockResolvedValue(tables.slice(0, 2));
+    expect(await eventProposalService.save("v1", "evr-1", body)).toEqual({
+      ok: false,
+      reason: "invalid_tables",
+    });
+    expect(tx.eventProposal.create).not.toHaveBeenCalled();
+  });
+
+  it("refuses a deposit above the total price", async () => {
+    // 24 guests x $90 = $2,160 total.
+    expect(
+      await eventProposalService.save("v1", "evr-1", { ...body, depositCents: 216_001 })
+    ).toEqual({ ok: false, reason: "deposit_exceeds_total" });
+  });
+
+  it("refuses any deposit when no price or minimum spend is set", async () => {
+    tx.table.findMany.mockResolvedValue([tables[0]]);
+    expect(
+      await eventProposalService.save("v1", "evr-1", { tableIds: ["t1"], depositCents: 100 })
+    ).toEqual({ ok: false, reason: "deposit_exceeds_total" });
+  });
+
+  it("allows a seat count below the party size (the builder warns)", async () => {
+    tx.table.findMany.mockResolvedValue([tables[0]]);
+    tx.eventProposal.create.mockResolvedValue(row({ seatCount: 8 }));
+    const result = await eventProposalService.save("v1", "evr-1", { ...body, tableIds: ["t1"] });
+    expect(result.ok).toBe(true);
+  });
+
+  it("revises the open proposal in place and drops a sent link", async () => {
+    tx.eventProposal.findFirst.mockResolvedValue(row({ status: "SENT" }));
+    tx.eventProposal.update.mockResolvedValue(row());
+
+    const result = await eventProposalService.save("v1", "evr-1", body);
+
+    expect(result.ok).toBe(true);
+    expect(tx.eventProposal.create).not.toHaveBeenCalled();
+    expect(tx.eventProposal.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: "evp-1" },
+        data: expect.objectContaining({ status: "DRAFT", tokenHash: null }),
+      })
+    );
+  });
+
+  it("is a conflict to revise after the guest accepted", async () => {
+    tx.eventProposal.findFirst.mockResolvedValue(row({ status: "ACCEPTED" }));
+    expect(await eventProposalService.save("v1", "evr-1", body)).toEqual({
+      ok: false,
+      reason: "already_accepted",
+    });
+    expect(tx.eventProposal.update).not.toHaveBeenCalled();
+  });
+});
+
+describe("eventProposalService.send", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    tx.eventRequest.findFirst.mockResolvedValue(request);
+    tx.eventProposal.findFirst.mockResolvedValue(row());
+    tx.eventProposal.updateMany.mockResolvedValue({ count: 1 });
+    tx.eventProposal.findUniqueOrThrow.mockResolvedValue(row({ status: "SENT" }));
+    tx.table.findMany.mockResolvedValue(tables);
+  });
+
+  it("refuses to send when a table was deactivated since the save", async () => {
+    tx.table.findMany.mockResolvedValue(tables.slice(0, 2));
+    expect(await eventProposalService.send("v1", "evr-1", "evp-1")).toEqual({
+      ok: false,
+      reason: "invalid_tables",
+    });
+    expect(tx.table.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: { in: ["t1", "t2", "t3"] }, venueId: "v1", isActive: true },
+      })
+    );
+    expect(tx.eventProposal.updateMany).not.toHaveBeenCalled();
+    expect(tx.eventRequest.update).not.toHaveBeenCalled();
+  });
+
+  it("refuses to send for a request that is neither NEW nor PROPOSED", async () => {
+    tx.eventRequest.findFirst.mockResolvedValue({ ...request, status: "ACCEPTED" });
+    expect(await eventProposalService.send("v1", "evr-1", "evp-1")).toEqual({
+      ok: false,
+      reason: "request_closed",
+    });
+  });
+
+  it("returns the link once and persists only its hash", async () => {
+    const result = await eventProposalService.send("v1", "evr-1", "evp-1");
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) throw new Error("unreachable");
+    const token = result.link.split("/p/")[1] ?? "";
+    expect(token.length).toBeGreaterThanOrEqual(32);
+    const data = tx.eventProposal.updateMany.mock.calls[0]?.[0].data;
+    expect(data.tokenHash).toBe(createHash("sha256").update(token).digest("hex"));
+    expect(JSON.stringify(data)).not.toContain(token);
+    expect(data.status).toBe("SENT");
+    expect(data.expiresAt).toBeInstanceOf(Date);
+  });
+
+  it("only claims a draft, so a replay cannot mint a second link", async () => {
+    await eventProposalService.send("v1", "evr-1", "evp-1");
+    expect(tx.eventProposal.updateMany.mock.calls[0]?.[0].where).toEqual({
+      id: "evp-1",
+      venueId: "v1",
+      status: "DRAFT",
+    });
+  });
+
+  it("is a conflict when another send already claimed the draft", async () => {
+    tx.eventProposal.updateMany.mockResolvedValue({ count: 0 });
+    expect(await eventProposalService.send("v1", "evr-1", "evp-1")).toEqual({
+      ok: false,
+      reason: "already_sent",
+    });
+    expect(tx.eventRequest.update).not.toHaveBeenCalled();
+  });
+
+  it.each(["DECLINED", "EXPIRED"])("refuses to send for a %s request", async (status) => {
+    tx.eventRequest.findFirst.mockResolvedValue({ ...request, status });
+    expect(await eventProposalService.send("v1", "evr-1", "evp-1")).toEqual({
+      ok: false,
+      reason: "request_closed",
+    });
+    expect(tx.eventProposal.updateMany).not.toHaveBeenCalled();
+    expect(tx.eventRequest.update).not.toHaveBeenCalled();
+  });
+
+  it("moves the request to PROPOSED", async () => {
+    await eventProposalService.send("v1", "evr-1", "evp-1");
+    expect(tx.eventRequest.update).toHaveBeenCalledWith({
+      where: { id: "evr-1" },
+      data: { status: "PROPOSED" },
+    });
+  });
+
+  it("is not_found for an unknown proposal", async () => {
+    tx.eventProposal.findFirst.mockResolvedValue(null);
+    expect(await eventProposalService.send("v1", "evr-1", "x")).toEqual({
+      ok: false,
+      reason: "proposal_not_found",
+    });
+  });
+
+  it("is not_found when the request is another venue's", async () => {
+    tx.eventRequest.findFirst.mockResolvedValue(null);
+    expect(await eventProposalService.send("v1", "evr-1", "evp-1")).toEqual({
+      ok: false,
+      reason: "proposal_not_found",
+    });
+  });
+
+  it("is a conflict after the guest accepted", async () => {
+    tx.eventProposal.findFirst.mockResolvedValue(row({ status: "ACCEPTED" }));
+    expect(await eventProposalService.send("v1", "evr-1", "evp-1")).toEqual({
+      ok: false,
+      reason: "already_accepted",
+    });
+  });
+});

@@ -57,6 +57,7 @@ import {
   ReorderMenuRequestSchema,
 } from "./menu.js";
 import { WaitlistJoinResultSchema, WaitlistEstimateSchema } from "./waitlist.js";
+import { EventRequestBodySchema, EventRequestResultSchema } from "./event-request.js";
 import { ProblemDetailsSchema } from "./api.js";
 import { PaginationSchema } from "./common.js";
 import {
@@ -406,6 +407,13 @@ export const waitlistEstimateJsonSchema = toFastifyJsonSchema(
   "WaitlistEstimate",
   WaitlistEstimateSchema
 );
+
+// ── Event request schemas ─────────────────────────────────────
+export const eventRequestResultJsonSchema = toFastifyJsonSchema(
+  "EventRequestResult",
+  EventRequestResultSchema
+);
+export const eventRequestBodyJsonSchema = toRequestJsonSchema(EventRequestBodySchema);
 
 // ── Floor plan schemas ────────────────────────────────────────
 export const floorPlanLayoutJsonSchema = toFastifyJsonSchema(

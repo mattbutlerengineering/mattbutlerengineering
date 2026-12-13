@@ -12,6 +12,7 @@ import { LocationTimeStep } from "../components/venue-onboarding/LocationTimeSte
 import { QuickSetupHoursStep } from "../components/availability/QuickSetupHoursStep.js";
 import { SettingsStep } from "../components/venue-onboarding/SettingsStep";
 import { FloorPlanStep } from "../components/venue-onboarding/FloorPlanStep";
+import { ThemeOptionalSection } from "../components/venue-onboarding/ThemeOptionalSection.js";
 import { LaunchStep } from "../components/venue-onboarding/LaunchStep";
 import { layoutCounts } from "../components/venue-onboarding/floor-plan-copy.js";
 import {
@@ -325,6 +326,10 @@ export function VenueOnboardingPage() {
                     onValidate={actions.validateStep}
                     onAdvance={actions.next}
                     filled={chat.filledFields}
+                  />
+                  <ThemeOptionalSection
+                    theme={data.theme}
+                    onChange={(theme) => actions.setStepData("theme", theme)}
                   />
                 </>
               )}

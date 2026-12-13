@@ -66,6 +66,12 @@ const GuestsPage = lazy(() =>
 const WaitlistPage = lazy(() =>
   import("./pages/WaitlistPage.js").then((m) => ({ default: m.WaitlistPage }))
 );
+const EventsPage = lazy(() =>
+  import("./pages/EventsPage.js").then((m) => ({ default: m.EventsPage }))
+);
+const EventRequestDetailPage = lazy(() =>
+  import("./pages/EventRequestDetailPage.js").then((m) => ({ default: m.EventRequestDetailPage }))
+);
 const FloorPlansPage = lazy(() =>
   import("./pages/FloorPlansPage.js").then((m) => ({
     default: m.FloorPlansPage,
@@ -179,6 +185,9 @@ const ManageReservationPage = lazy(() =>
     default: m.ManageReservationPage,
   }))
 );
+const ProposalPage = lazy(() =>
+  import("./pages/ProposalPage.js").then((m) => ({ default: m.ProposalPage }))
+);
 const InvitePage = lazy(() =>
   import("./pages/InvitePage.js").then((m) => ({ default: m.InvitePage }))
 );
@@ -284,6 +293,16 @@ const router = createBrowserRouter(
       ),
     },
     {
+      path: "p/:token",
+      element: (
+        <GuestSurface>
+          <Suspense fallback={<LoadingPage />}>
+            <ProposalPage />
+          </Suspense>
+        </GuestSurface>
+      ),
+    },
+    {
       element: <App />,
       children: [
         { path: "callback", element: <CallbackRedirect /> },
@@ -359,6 +378,22 @@ const router = createBrowserRouter(
               element: (
                 <Suspense fallback={<LoadingPage />}>
                   <WaitlistPage />
+                </Suspense>
+              ),
+            },
+            {
+              path: "events",
+              element: (
+                <Suspense fallback={<LoadingPage />}>
+                  <EventsPage />
+                </Suspense>
+              ),
+            },
+            {
+              path: "events/:id",
+              element: (
+                <Suspense fallback={<LoadingPage />}>
+                  <EventRequestDetailPage />
                 </Suspense>
               ),
             },

@@ -52,6 +52,12 @@ const RLS_TABLES = [
   "waitlist_entries",
 ] as const;
 
+/**
+ * Tables outside ADR-026 §1 that also carry a `<table>_cross_venue_read` policy,
+ * so a public token link can resolve its venue (event_proposals, #11813).
+ */
+const EXTRA_CROSS_VENUE_READ_TABLES = ["event_proposals"] as const;
+
 /** Derived from the migrations, not hardcoded. The seven venue tables are forced. */
 const declaredForce = parseRlsDeclarations(
   readdirSync(MIGRATIONS_DIR, { withFileTypes: true })
@@ -540,14 +546,16 @@ describe.skipIf(!DATABASE_URL)("RLS venue-resolution functions (#5369 PR 3)", ()
       }
     });
 
-    it("has an admitting cross_venue_read policy on all seven RLS tables", async () => {
+    it("has an admitting cross_venue_read policy on all seven RLS tables and the token-link tables", async () => {
       const { rows } = await owner.query<{ relname: string }>(
         `SELECT c.relname FROM pg_policy p
            JOIN pg_class c ON c.oid = p.polrelid
           WHERE p.polname LIKE '%cross_venue_read'
           ORDER BY c.relname`
       );
-      expect(rows.map((row) => row.relname)).toEqual([...RLS_TABLES].sort());
+      expect(rows.map((row) => row.relname)).toEqual(
+        [...RLS_TABLES, ...EXTRA_CROSS_VENUE_READ_TABLES].sort()
+      );
     });
   });
 });

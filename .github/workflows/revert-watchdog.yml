@@ -350,6 +350,33 @@ jobs:
           SHA: ${{ github.event.workflow_run.head_sha }}
         run: node scripts/revert-watchdog.mjs close-recovered --sha "$SHA"
 
+      # #10009: `confirm-red` above re-runs a first-attempt main failure, but
+      # `deploy-services.yml`'s `Wait for CI` job has by then already read
+      # `Build: completed (failure)` and exited — so a re-run that goes green
+      # leaves the commit on `main`, undeployed, with nothing to re-trigger
+      # the deploy (2 of 167 deploy runs in the 7 days to 2026-12-13: commits
+      # 480261ee and cad14c5f, both failed at `Wait for CI`, both green on
+      # attempt 2). This job already fires on exactly that event and already
+      # pays its own setup, so the sweep is a few REST calls, not a new runner.
+      #
+      # Additive and fail-closed: it only asks for one more `deploy-services`
+      # run, and that run re-reads the circuit breaker and waits on `Build`
+      # itself, so a commit whose CI is really red still deploys nothing.
+      # Gated off `workflow_dispatch` for the same reason the recovery sweep
+      # above is. Pinned by
+      # scripts/__tests__/revert-watchdog-stranded-deploy.test.mjs.
+      - name: Re-dispatch a stranded deploy
+        if: ${{ !cancelled() && github.event_name == 'workflow_run' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+        run: |
+          set -o pipefail
+          node scripts/revert-watchdog.mjs redispatch-stranded-deploy \
+            --sha "$SHA" --conclusion "$CONCLUSION" --run-attempt "$RUN_ATTEMPT"
+
       # `!cancelled()` keeps the two sweeps independent, as the two jobs were:
       # a failed recovery sweep must not suppress this one. It is not
       # `continue-on-error` — either sweep failing still fails the job.

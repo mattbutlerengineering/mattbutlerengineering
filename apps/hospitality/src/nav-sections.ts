@@ -117,7 +117,26 @@ function buildSetupSections(
 
 /* ── Operational nav sections ───────────────── */
 
-function buildOperationalSections(isAdmin: boolean, t: TFunction): readonly NavSection[] {
+export interface NavSectionsOptions {
+  /** Present only for a caller who may read event requests (Manager); `newCount` drives the badge. */
+  events?: { newCount: number };
+}
+
+/** The Big Table owner inbox entry; its badge is the number of requests awaiting a response. */
+function eventsItem(newCount: number, t: TFunction): NavItem {
+  return {
+    id: "events",
+    label: t("nav.items.events"),
+    action: { type: "route", path: "/events" },
+    ...(newCount > 0 && { badge: t("events.nav.new", { count: newCount }) }),
+  };
+}
+
+function buildOperationalSections(
+  isAdmin: boolean,
+  t: TFunction,
+  options: NavSectionsOptions
+): readonly NavSection[] {
   const route = (id: string, label: string, path: string): NavItem => ({
     id,
     label,
@@ -155,6 +174,7 @@ function buildOperationalSections(isAdmin: boolean, t: TFunction): readonly NavS
       route(AVAILABILITY_ITEM_ID, t("nav.items.availability"), AVAILABILITY_PATH),
       route("menus", t("nav.items.menus"), "/menus"),
       route("booking-widget", t("nav.items.bookingWidget"), "/booking-widget"),
+      ...(options.events ? [eventsItem(options.events.newCount, t)] : []),
     ],
   };
 
@@ -180,11 +200,12 @@ function withResources(sections: readonly NavSection[]): readonly NavSection[] {
 export function buildNavSections(
   readiness: VenueReadiness,
   isAdmin: boolean,
-  t: TFunction = defaultT
+  t: TFunction = defaultT,
+  options: NavSectionsOptions = {}
 ): readonly NavSection[] {
   return withResources(
     readiness.status !== "operational"
       ? buildSetupSections(readiness, isAdmin, t)
-      : buildOperationalSections(isAdmin, t)
+      : buildOperationalSections(isAdmin, t, options)
   );
 }

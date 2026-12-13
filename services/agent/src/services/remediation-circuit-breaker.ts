@@ -79,20 +79,3 @@ export function createCircuitBreaker(opts?: {
     },
   };
 }
-
-/**
- * Default production instance + back-compat free functions.
- *
- * Existing callers (`routes/remediation.ts`) use these. They delegate to a
- * single shared breaker, preserving the original behaviour. Once those callers
- * inject a `CircuitBreaker` instance, this default and the two shims can go.
- */
-const defaultBreaker = createCircuitBreaker();
-
-export function checkCircuitBreaker(): CircuitCheckResult {
-  return defaultBreaker.check();
-}
-
-export function recordRemediationOutcome(succeeded: boolean): void {
-  defaultBreaker.recordOutcome(succeeded);
-}

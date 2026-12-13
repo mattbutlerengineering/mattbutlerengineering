@@ -19,10 +19,6 @@ vi.mock("../services/session.js", async (importOriginal) => {
   };
 });
 
-vi.mock("../services/session-trigger.js", () => ({
-  triggerSession: vi.fn().mockResolvedValue({ session: { id: "test-session" }, accepted: true }),
-}));
-
 vi.mock("../services/session-executor.js", () => ({
   executeSession: vi.fn().mockResolvedValue(undefined),
   cancelSession: vi.fn(),
@@ -33,11 +29,6 @@ vi.mock("../services/database.js", async () => {
   const { createMockDatabaseService } = await import("@mbe/database/testing");
   return createMockDatabaseService();
 });
-
-vi.mock("../services/remediation-circuit-breaker.js", () => ({
-  checkCircuitBreaker: vi.fn().mockReturnValue({ allowed: true }),
-  recordRemediationOutcome: vi.fn(),
-}));
 
 vi.stubGlobal("fetch", vi.fn());
 
@@ -121,7 +112,7 @@ describe("verifiedWebhook plugin", () => {
       const payload = {
         source: "grafana",
         alertName: "test",
-        severity: "critical",
+        severity: "info",
         summary: "test",
       };
       const payloadStr = JSON.stringify(payload);

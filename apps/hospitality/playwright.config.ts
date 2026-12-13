@@ -42,10 +42,14 @@ export default defineConfig({
   // filename — NOT a blanket "**/*.test.ts" — because a11y.test.ts is a real
   // Playwright spec that also uses .test.ts naming and must stay collected.
   //
+  // Vitest files under fixtures/ (including nested ones such as
+  // fixtures/chat-stream/*.test.tsx) mirror vitest.config.ts's
+  // `e2e/fixtures/**/*.test.{ts,tsx}` include and must stay out of Playwright.
+  //
   // visual.spec.ts belongs to playwright.visual.config.ts (Linux-only
   // baselines, its own workflow); running it here would double-run it.
   testIgnore: [
-    "**/fixtures/*.test.ts",
+    "**/fixtures/**/*.test.{ts,tsx}",
     "**/journeys/**",
     "**/workflow-coverage.test.ts",
     "**/ui-quality-invite-mock.test.ts",

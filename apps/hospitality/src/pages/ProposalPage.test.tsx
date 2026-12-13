@@ -1,0 +1,183 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { ProposalPage } from "./ProposalPage.js";
+
+const mockParams: { token?: string } = {};
+vi.mock("react-router", () => ({ useParams: () => mockParams }));
+
+vi.mock("../components/floor-plan/index.js", () => ({
+  FloorPlanCanvas: ({
+    tables,
+    readOnly,
+  }: {
+    tables: Array<{ id: string; name: string }>;
+    readOnly?: boolean;
+  }) => (
+    <div data-testid="canvas" data-readonly={String(readOnly)}>
+      {tables.map((t) => t.name).join(",")}
+    </div>
+  ),
+}));
+
+const mockFetch = vi.fn();
+vi.stubGlobal("fetch", mockFetch);
+
+function json(status: number, body: unknown) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+const proposal = {
+  venue: { name: "The Oak Table", slug: "the-oak-table", currencyCode: "USD" },
+  date: "2027-01-15",
+  status: "SENT",
+  seatCount: 16,
+  pricePerHeadCents: 9000,
+  minimumSpendCents: 150000,
+  depositCents: 50000,
+  arrangement: { tableIds: ["t1", "t2"] },
+  floorPlan: { id: "fp1", name: "Main", layoutJson: { width: 800, height: 600 } },
+  tables: [
+    { id: "t1", name: "T1", capacity: 8, floorPlanId: "fp1", shapeMetadata: null },
+    { id: "t2", name: "T2", capacity: 8, floorPlanId: "fp1", shapeMetadata: null },
+  ],
+};
+
+function renderPage() {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <ProposalPage />
+    </QueryClientProvider>
+  );
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  mockFetch.mockReset();
+  mockParams.token = "A".repeat(43);
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.stubGlobal("fetch", mockFetch);
+});
+
+describe("ProposalPage", () => {
+  it("renders the venue, date, seats, terms and a read-only canvas of the arrangement", async () => {
+    mockFetch.mockResolvedValueOnce(json(200, { data: proposal }));
+    renderPage();
+
+    await waitFor(() => expect(screen.getByText("The Oak Table")).toBeDefined());
+    const calledUrl = mockFetch.mock.calls[0]![0] as string;
+    expect(new URL(calledUrl, "http://localhost").pathname).toBe(
+      `/public/v1/proposals/${"A".repeat(43)}`
+    );
+    expect(screen.getByText(/Friday, January 15, 2027/)).toBeDefined();
+    expect(screen.getByText(/16 seats/)).toBeDefined();
+    expect(screen.getByText(/\$90\.00/)).toBeDefined();
+    expect(screen.getByText(/\$1,500\.00/)).toBeDefined();
+    expect(screen.getByText(/\$500\.00/)).toBeDefined();
+    const canvas = screen.getByTestId("canvas");
+    expect(canvas.getAttribute("data-readonly")).toBe("true");
+    expect(canvas.textContent).toBe("T1,T2");
+  });
+
+  it("accepts with a POST to the accept route and reloads the proposal", async () => {
+    mockFetch
+      .mockResolvedValueOnce(json(200, { data: proposal }))
+      .mockResolvedValueOnce(json(200, { data: { status: "ACCEPTED" } }))
+      .mockResolvedValueOnce(json(200, { data: { ...proposal, status: "ACCEPTED" } }));
+    renderPage();
+
+    fireEvent.click(await screen.findByRole("button", { name: /accept & pay deposit/i }));
+
+    await screen.findByText(/this proposal has been accepted/i);
+    const [url, init] = mockFetch.mock.calls[1]! as [string, RequestInit];
+    expect(new URL(url, "http://localhost").pathname).toBe(
+      `/public/v1/proposals/${"A".repeat(43)}/accept`
+    );
+    expect(init.method).toBe("POST");
+  });
+
+  it("shows the house sentence with Retry and the raw text only behind details on a server error", async () => {
+    mockFetch
+      .mockResolvedValueOnce(json(200, { data: proposal }))
+      .mockResolvedValueOnce(
+        json(500, { type: "about:blank", title: "Boom", status: 500, detail: "pg pool exhausted" })
+      )
+      .mockResolvedValueOnce(json(200, { data: { status: "ACCEPTED" } }))
+      .mockResolvedValueOnce(json(200, { data: { ...proposal, status: "ACCEPTED" } }));
+    renderPage();
+
+    fireEvent.click(await screen.findByRole("button", { name: /accept & pay deposit/i }));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).not.toMatch(/500|POST \//);
+    fireEvent.click(screen.getByRole("button", { name: /retry/i }));
+    await screen.findByText(/this proposal has been accepted/i);
+  });
+
+  it("tells the guest when a table was taken (409) and leaves the button usable", async () => {
+    mockFetch
+      .mockResolvedValueOnce(json(200, { data: proposal }))
+      .mockResolvedValueOnce(
+        json(409, { type: "about:blank", title: "Conflict", status: 409, detail: "taken" })
+      );
+    renderPage();
+
+    fireEvent.click(await screen.findByRole("button", { name: /accept & pay deposit/i }));
+
+    await screen.findByText(/no longer available/i);
+    expect(screen.getByRole("button", { name: /accept & pay deposit/i })).toBeDefined();
+  });
+
+  it("shows confirmation and no accept button once accepted", async () => {
+    mockFetch.mockResolvedValueOnce(json(200, { data: { ...proposal, status: "ACCEPTED" } }));
+    renderPage();
+
+    await screen.findByText(/this proposal has been accepted/i);
+    expect(screen.queryByRole("button", { name: /accept/i })).toBeNull();
+  });
+
+  it("shows the expired copy and no accept button for an expired proposal", async () => {
+    mockFetch.mockResolvedValueOnce(
+      json(200, { data: { ...proposal, status: "EXPIRED", floorPlan: null, tables: [] } })
+    );
+    renderPage();
+
+    await screen.findByText(/this proposal has expired/i);
+    expect(screen.queryByRole("button", { name: /accept/i })).toBeNull();
+    expect(screen.queryByTestId("canvas")).toBeNull();
+  });
+
+  it("shows the declined copy and no accept button for a declined proposal", async () => {
+    mockFetch.mockResolvedValueOnce(
+      json(200, { data: { ...proposal, status: "DECLINED", floorPlan: null, tables: [] } })
+    );
+    renderPage();
+
+    await screen.findByText(/this proposal was declined/i);
+    expect(screen.queryByRole("button", { name: /accept/i })).toBeNull();
+  });
+
+  it("shows a friendly not-found page for an unknown token", async () => {
+    mockFetch.mockResolvedValueOnce(
+      json(404, { type: "about:blank", title: "Not Found", status: 404, detail: "nope" })
+    );
+    renderPage();
+
+    await screen.findByText(/we couldn.t find this proposal/i);
+    expect(screen.queryByRole("button", { name: /accept/i })).toBeNull();
+  });
+
+  it("offers a retry on a server error", async () => {
+    mockFetch.mockResolvedValueOnce(json(500, { title: "x", status: 500 }));
+    renderPage();
+
+    expect(await screen.findByRole("button", { name: /try again/i })).toBeDefined();
+  });
+});

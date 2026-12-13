@@ -206,6 +206,7 @@ describe("GET /public/v1/venues/:slug", () => {
       const data = await fetchWith({
         ...mockPublicConfig,
         profile: PROFILE,
+        theme: { accent: "#7a1f3d", accentHover: "#8c2a4a", source: "manual" },
         // Everything below is an unlisted key a leak would surface.
         depositEnabled: true,
         id: "venue-1",
@@ -214,6 +215,13 @@ describe("GET /public/v1/venues/:slug", () => {
       });
 
       expect(Object.keys(data).sort()).toEqual(Object.keys(PublicVenueConfigSchema.shape).sort());
+    });
+
+    it("serves the venue theme and drops undeclared keys inside it", async () => {
+      const theme = { accent: "#7a1f3d", accentHover: "#8c2a4a", source: "manual" };
+      const data = await fetchWith({ ...mockPublicConfig, theme: { ...theme, internalNote: "x" } });
+
+      expect(data.theme).toEqual(theme);
     });
 
     it("drops operational settings smuggled inside the profile object", async () => {

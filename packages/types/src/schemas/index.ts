@@ -14,6 +14,8 @@ export * from "./agent.js";
 export * from "./venue.js";
 export * from "./guest.js";
 export * from "./waitlist.js";
+export * from "./event-proposal.js";
+export * from "./event-request.js";
 export * from "./guest-form.js";
 export * from "./reservation-requests.js";
 export * from "./common.js";

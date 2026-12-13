@@ -165,6 +165,63 @@ const inviteDataSchema: z.ZodSchema<InviteData> = z.object({
   status: z.string(),
 });
 
+/** Guest-safe Big Table proposal view (#11813). No requester identity, notes or ids. */
+export interface ProposalData {
+  venue: { name: string; slug: string; currencyCode: string };
+  /** Requested event date, YYYY-MM-DD. */
+  date: string;
+  status: "SENT" | "ACCEPTED" | "DECLINED" | "EXPIRED";
+  seatCount: number;
+  pricePerHeadCents: number | null;
+  minimumSpendCents: number | null;
+  depositCents: number;
+  arrangement: { tableIds: string[] };
+  floorPlan: { id: string; name: string; layoutJson: unknown } | null;
+  tables: Array<{
+    id: string;
+    name: string;
+    capacity: number;
+    floorPlanId: string | null;
+    shapeMetadata: unknown;
+  }>;
+}
+
+const proposalDataSchema: z.ZodSchema<ProposalData> = z.object({
+  venue: z.object({ name: z.string(), slug: z.string(), currencyCode: z.string() }),
+  date: z.string(),
+  status: z.enum(["SENT", "ACCEPTED", "DECLINED", "EXPIRED"]),
+  seatCount: z.number(),
+  pricePerHeadCents: z.number().nullable(),
+  minimumSpendCents: z.number().nullable(),
+  depositCents: z.number(),
+  arrangement: z.object({ tableIds: z.array(z.string()) }),
+  floorPlan: z.object({ id: z.string(), name: z.string(), layoutJson: z.unknown() }).nullable(),
+  tables: z.array(
+    z.object({
+      id: z.string(),
+      name: z.string(),
+      capacity: z.number(),
+      floorPlanId: z.string().nullable(),
+      shapeMetadata: z.unknown(),
+    })
+  ),
+});
+
+/** Result of accepting a proposal (#11814). */
+export type ProposalAcceptResult =
+  | { status: "ACCEPTED" }
+  | { status: "PAYMENT_REQUIRED"; clientSecret: string; amountCents: number; currency: string };
+
+const proposalAcceptSchema: z.ZodSchema<ProposalAcceptResult> = z.union([
+  z.object({ status: z.literal("ACCEPTED") }),
+  z.object({
+    status: z.literal("PAYMENT_REQUIRED"),
+    clientSecret: z.string(),
+    amountCents: z.number(),
+    currency: z.string(),
+  }),
+]);
+
 /** The booker's view of their party invite: RSVP counts only, no names. */
 export interface ManagedInviteSummary {
   invited: boolean;
@@ -399,6 +456,29 @@ export class ReservationsClient {
       `/public/v1/invites/${encodeURIComponent(token)}`,
       undefined,
       inviteDataSchema
+    );
+  }
+
+  /** Read a Big Table proposal by its link token (public, unauthenticated). 404 unknown or malformed. */
+  async getProposal(token: string): Promise<ProposalData> {
+    return this.client.getOne<ProposalData>(
+      `/public/v1/proposals/${encodeURIComponent(token)}`,
+      undefined,
+      proposalDataSchema
+    );
+  }
+
+  /**
+   * Accept a Big Table proposal (#11814). Holds the tables and starts the deposit: the answer is
+   * either `ACCEPTED` (nothing to pay) or `PAYMENT_REQUIRED` with the Stripe client secret. The
+   * proposal is only accepted once the deposit is held. 404 unknown, 409 a table was taken,
+   * 410 expired, 502 payment provider unavailable.
+   */
+  async acceptProposal(token: string): Promise<ProposalAcceptResult> {
+    return this.client.postOne<ProposalAcceptResult>(
+      `/public/v1/proposals/${encodeURIComponent(token)}/accept`,
+      {},
+      proposalAcceptSchema
     );
   }
 

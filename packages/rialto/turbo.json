@@ -1,10 +1,16 @@
 {
   "$schema": "https://turbo.build/schema.json",
   "extends": ["//"],
-  "//": "build: root inputs (inherited via $TURBO_EXTENDS$) plus scripts/, because `build` runs `tsx scripts/generate-all.ts` after vite and the root list hashes only src/** and config. Without it a generator-only edit replays a cached build with stale generated artifacts. Pinned by scripts/__tests__/turbo-task-inputs.test.mjs.",
+  "//": "build: root inputs (inherited via $TURBO_EXTENDS$) plus scripts/, because `build` runs `tsx scripts/generate-all.ts` after vite and the root list hashes only src/** and config. Without it a generator-only edit replays a cached build with stale generated artifacts. test/test:coverage: root inputs minus markdown — no vitest file in this package reads a .md from disk (CLAUDE.md, README.md, CHANGELOG.md, docs/** and the unread specs/*.spec.md files were all hashed in and busting cache on every docs-only edit). Pinned by scripts/__tests__/turbo-task-inputs.test.mjs.",
   "tasks": {
     "build": {
       "inputs": ["$TURBO_EXTENDS$", "scripts/**", "!scripts/**/*.test.ts"]
+    },
+    "test": {
+      "inputs": ["$TURBO_EXTENDS$", "!**/*.md"]
+    },
+    "test:coverage": {
+      "inputs": ["$TURBO_EXTENDS$", "!**/*.md"]
     }
   }
 }

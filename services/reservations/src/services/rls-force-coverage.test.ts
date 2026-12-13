@@ -112,6 +112,8 @@ describe("committed reservations migrations (ADR-026 / #5369)", () => {
       "date_rule_tables",
       "date_rules",
       "deposits",
+      "event_proposals",
+      "event_requests",
       "floor_plan_sections",
       "floor_plans",
       "guest_memberships",

@@ -2,6 +2,8 @@
 
 Fastify + Prisma service for AI agent session management. Port **3003**.
 
+**Sessions are not run here (#11757).** Agent runs happen locally and in Actions. `POST /v1/sessions`, `POST /v1/orchestrate` and `POST /v1/webhooks/remediation` answer 503 ("Agent sessions are not run by this service") and create no row; `POST /v1/webhooks/github` verifies the signature and acknowledges 200 without acting. Session read, list, cancel, delete and event routes still serve rows that already exist.
+
 ## Reference
 
 Domain model (session, event and stored-spec entities), source layout, API routes, session lifecycle examples, `@mbe/agent-core` usage and error codes: [docs/reference.md](./docs/reference.md). Read it before changing routes, entities or error codes.
@@ -107,6 +109,10 @@ it("streams events as they occur", async () => {
   expect(events.some((e) => e.includes("turn:start"))).toBe(true);
 });
 ```
+
+## MCP tool eval
+
+`evals/mcp/` holds a labelled eval of whether a client model picks the right MCP tool, passes the right arguments and stops at the write confirmation step (ADR-052 E3). `cases.json` is for tuning; `cases.holdout.json` is never used to tune tool descriptions. `pnpm test` runs the pure scorer and a stub-model run of every case with no model calls. `pnpm eval:mcp [--holdout] [--model <id>]` runs the cases against a live model (needs `ANTHROPIC_API_KEY`, costs money, not in CI) and prints one JSON score per case plus a summary of passes, tool calls, tool errors and tokens.
 
 ## Commands
 

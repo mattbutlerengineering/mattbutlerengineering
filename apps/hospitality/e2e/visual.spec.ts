@@ -279,6 +279,30 @@ const VISUAL_ROUTES: ReadonlyArray<readonly [RegExp, unknown]> = [
       status: "CONFIRMED",
     },
   ],
+  // `/p/:token` (#11813): a sent Big Table proposal for one table, no floor plan canvas.
+  [
+    /\/public\/v1\/proposals\/[^/?]+$/,
+    {
+      venue: { name: VENUE.name, slug: VENUE.slug, currencyCode: "USD" },
+      date: DAY,
+      status: "SENT",
+      seatCount: 8,
+      pricePerHeadCents: 9500,
+      minimumSpendCents: null,
+      depositCents: 20000,
+      arrangement: { tableIds: ["tbl_vr_proposal"] },
+      floorPlan: null,
+      tables: [
+        {
+          id: "tbl_vr_proposal",
+          name: "Table 12",
+          capacity: 8,
+          floorPlanId: null,
+          shapeMetadata: null,
+        },
+      ],
+    },
+  ],
 ];
 
 /**

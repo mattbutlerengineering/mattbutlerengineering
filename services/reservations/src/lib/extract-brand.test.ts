@@ -1,0 +1,50 @@
+import { readFileSync } from "node:fs";
+import { describe, it, expect } from "vitest";
+import { extractBrand } from "./extract-brand.js";
+
+const fx = (name: string) =>
+  readFileSync(new URL(`./__fixtures__/brand/${name}`, import.meta.url), "utf8");
+
+describe("extractBrand", () => {
+  it("ranks brand-named custom properties first and normalises rgb() to hex", () => {
+    const out = extractBrand(fx("custom-props.html"), [fx("custom-props.css")]);
+    const hexes = out.colors.map((c) => c.hex);
+    expect(hexes[0]).toBe("#b3261e");
+    expect(hexes[1]).toBe("#145aa0");
+    expect(out.colors[0]?.source).toBe("css-variable");
+  });
+
+  it("reads theme-color, allow-listed Google Fonts and https logos", () => {
+    const out = extractBrand(fx("theme-meta.html"), []);
+    expect(out.colors[0]).toEqual({ hex: "#0a7f5a", source: "theme-color" });
+    expect(out.fonts).toEqual(["Playfair Display", "Lato"]);
+    expect(out.logos).toEqual([
+      "https://cdn.example.com/touch.png",
+      "https://cdn.example.com/og.jpg",
+    ]);
+  });
+
+  it("ranks frequent saturated colours above near-white and near-grey ones", () => {
+    const out = extractBrand(fx("frequent-colors.html"), []);
+    const hexes = out.colors.map((c) => c.hex);
+    expect(hexes[0]).toBe("#e07a1f");
+    expect(hexes).toContain("#1466b8");
+    expect(hexes.indexOf("#ffffff")).toBeGreaterThan(hexes.indexOf("#1466b8"));
+    expect(hexes.indexOf("#888888")).toBeGreaterThan(hexes.indexOf("#1466b8"));
+  });
+
+  it("omits fonts off the allow-list and http logos", () => {
+    const out = extractBrand(fx("unsafe-assets.html"), []);
+    expect(out.fonts).toEqual(["Inter"]);
+    expect(out.logos).toEqual([]);
+  });
+
+  it("expands 3-digit hex", () => {
+    const out = extractBrand("<html></html>", [":root{--primary:#c30}"]);
+    expect(out.colors[0]?.hex).toBe("#cc3300");
+  });
+
+  it("returns empty candidates, not an error, for a JS-rendered shell", () => {
+    expect(extractBrand(fx("js-shell.html"), [])).toEqual({ colors: [], fonts: [], logos: [] });
+  });
+});

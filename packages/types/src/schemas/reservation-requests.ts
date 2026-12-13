@@ -21,7 +21,7 @@ import { z } from "zod";
 import { OccasionSchema, SeatingPreferenceSchema, ReservationStatusSchema } from "./reservation.js";
 import { TableStatusSchema, TableShapeMetadataSchema } from "./floor-plan.js";
 import { FloorMaterialSchema } from "./floor-plan-section.js";
-import { VenueProfileSchema } from "./venue.js";
+import { VenueProfileSchema, VenueThemeSchema } from "./venue.js";
 import { ServiceDateSchema } from "./availability-config.js";
 
 /** Arbitrary JSON object payload (derives to a bare `{ type: "object" }`). */
@@ -39,6 +39,7 @@ export const TONIGHT_NOTE_MAX_LENGTH = 200;
 
 const VenueSettingsBodySchema = z.looseObject({
   profile: VenueProfileSchema.optional(),
+  theme: VenueThemeSchema.optional(),
   tonightNote: z
     .string()
     .max(

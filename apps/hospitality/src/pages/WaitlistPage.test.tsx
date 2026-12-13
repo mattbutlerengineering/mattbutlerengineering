@@ -29,6 +29,7 @@ import type { UseGuestLookupParams, UseGuestLookupResult } from "../hooks/useGue
 import { pickAnnouncement } from "../components/crm/guest-lookup-rows.js";
 import React from "react";
 import type * as RialtoModule from "@mattbutlerengineering/rialto";
+import enUS from "../i18n/catalogs/en-US.json";
 
 const mockUseGuestLookup = vi.fn<(params: UseGuestLookupParams) => UseGuestLookupResult>();
 
@@ -584,6 +585,20 @@ describe("WaitlistPage", () => {
 
       expect(screen.queryByTestId("waitlist-closed")).not.toBeInTheDocument();
       expect(screen.getByLabelText("Guest Name")).toBeInTheDocument();
+    });
+
+    it("takes the add-to-waitlist phone placeholder from the locale catalog, not a hardcoded US example", () => {
+      vi.mocked(useWaitlist).mockReturnValue({
+        data: [],
+        isLoading: false,
+        error: null,
+        refetch: vi.fn(),
+      });
+      renderPage();
+
+      expect(screen.getByLabelText(/guest phone/i).getAttribute("placeholder")).toBe(
+        enUS.waitlist.form.phonePlaceholder
+      );
     });
   });
 

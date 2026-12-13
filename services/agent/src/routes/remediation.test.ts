@@ -13,21 +13,7 @@ vi.mock("../services/session.js", async (importOriginal) => {
   };
 });
 
-vi.mock("../services/session-trigger.js", () => ({
-  triggerSession: vi.fn(),
-}));
-
-vi.mock("../services/session-executor.js", () => ({
-  executeSession: vi.fn().mockResolvedValue(undefined),
-}));
-
-vi.mock("../services/remediation-circuit-breaker.js", () => ({
-  checkCircuitBreaker: vi.fn().mockReturnValue({ allowed: true }),
-  recordRemediationOutcome: vi.fn(),
-}));
-
-import { triggerSession } from "../services/session-trigger.js";
-import { checkCircuitBreaker } from "../services/remediation-circuit-breaker.js";
+import { sessionService } from "../services/session.js";
 import { buildApp } from "../app.js";
 
 describe("Remediation Webhook Routes", () => {
@@ -137,15 +123,10 @@ describe("Remediation Webhook Routes", () => {
 
     expect(response.statusCode).toBe(200);
     expect(response.json().sessionId).toBe("");
-    expect(triggerSession).not.toHaveBeenCalled();
+    expect(sessionService.create).not.toHaveBeenCalled();
   });
 
-  it("returns 503 if circuit breaker is open", async () => {
-    vi.mocked(checkCircuitBreaker).mockReturnValueOnce({
-      allowed: false,
-      reason: "Too many recent failures",
-    });
-
+  it("refuses to start a session with a 503 problem+json and creates no row (#11757)", async () => {
     const payloadStr = JSON.stringify(validPayload);
     const signature = createHmac("sha256", secret).update(payloadStr).digest("hex");
 
@@ -160,61 +141,9 @@ describe("Remediation Webhook Routes", () => {
     });
 
     expect(response.statusCode).toBe(503);
-    const body = response.json() as { detail: string };
-    expect(body.detail).toBe("Too many recent failures");
-  });
-
-  it("creates and executes a session for critical/warning alerts", async () => {
-    const mockSession = { id: "remed-session-123" };
-    vi.mocked(triggerSession).mockResolvedValueOnce({
-      session: mockSession as never,
-      accepted: true,
-    });
-
-    const payloadStr = JSON.stringify(validPayload);
-    const signature = createHmac("sha256", secret).update(payloadStr).digest("hex");
-
-    const response = await inject({
-      method: "POST",
-      url: "/v1/webhooks/remediation",
-      headers: {
-        "x-remediation-signature": signature,
-        "content-type": "application/json",
-      },
-      payload: payloadStr,
-    });
-
-    expect(response.statusCode).toBe(200);
-    expect(response.json().sessionId).toBe("remed-session-123");
-
-    expect(triggerSession).toHaveBeenCalledWith(
-      expect.objectContaining({
-        baseBranch: "main",
-        onSettled: expect.any(Function),
-      })
-    );
-  });
-
-  it("returns 503 when concurrency cap is reached", async () => {
-    vi.mocked(triggerSession).mockResolvedValueOnce({
-      session: null,
-      accepted: false,
-    });
-
-    const payloadStr = JSON.stringify(validPayload);
-    const signature = createHmac("sha256", secret).update(payloadStr).digest("hex");
-
-    const response = await inject({
-      method: "POST",
-      url: "/v1/webhooks/remediation",
-      headers: {
-        "x-remediation-signature": signature,
-        "content-type": "application/json",
-      },
-      payload: payloadStr,
-    });
-
-    expect(response.statusCode).toBe(503);
+    const body = response.json() as { status: number; detail: string };
+    expect(body.status).toBe(503);
+    expect(body.detail).toBe("Agent sessions are not run by this service");
   });
 
   it("caps repeated remediation webhook calls with a 429 (max: 5/minute)", async () => {
