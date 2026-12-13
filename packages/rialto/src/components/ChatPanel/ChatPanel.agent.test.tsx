@@ -142,7 +142,7 @@ describe("ChatPanel plan", () => {
       activity: [{ id: "0", tool: "list_bookings", status: "done" }],
     };
     render(<ChatPanel {...props} />);
-    const rows = within(screen.getByRole("region", { name: "Plan: 2 steps" })).getAllByRole(
+    const rows = within(screen.getByRole("group", { name: "Plan: 2 steps" })).getAllByRole(
       "listitem"
     );
     expect(rows[0]).toHaveTextContent("Done");
