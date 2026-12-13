@@ -17,7 +17,7 @@ import {
   spanText,
 } from "./gen-agent-closure-support.js";
 import { refusalOf, todayIn, type ApiClient } from "./gen-tool-support.js";
-import { startMcpCall } from "./mcp-call-log.js";
+import { startMcpCall, withoutErrorObjects } from "./mcp-call-log.js";
 import { captureMcpToolError } from "./mcp-sentry.js";
 import { mcpResult, mcpToolTitle } from "./mcp-result.js";
 import { signConfirm, verifyConfirm } from "./mcp-confirm.js";
@@ -230,7 +230,7 @@ async function execute(
   const writer = deps.createApi({ "Mbe-Tool": name, "Mbe-Confirm-Nonce": nonce });
   const api = TOOLS[name].writeApi(toolApi, writer);
   // The chat's gate runs a write only for the confirmed action, with exactly that input.
-  const run = createAgentTools(deps.log, api, {
+  const run = createAgentTools(withoutErrorObjects(deps.log), api, {
     venueId: ctx.venueId,
     timeZone: ctx.timeZone,
     confirmedAction: { actionId: nonce, toolName: name, toolInput: input },

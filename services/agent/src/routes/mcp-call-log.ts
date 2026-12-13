@@ -40,3 +40,22 @@ export function startMcpCall(
       ),
   };
 }
+
+/**
+ * The chat tools log `{ err }` on failure, and an upstream error can echo request data (a guest
+ * search term, a name). On MCP calls that line is a log leak, so the tools get a logger that drops
+ * the error object and keeps every other field (ADR-052 O1, #11909).
+ */
+export function withoutErrorObjects(log: FastifyBaseLogger): FastifyBaseLogger {
+  const emit: (...a: unknown[]) => void = Reflect.get(log, "error");
+  return Object.assign(Object.create(log), {
+    error: (...args: unknown[]) => {
+      const [first, ...rest] = args;
+      if (typeof first === "object" && first !== null && "err" in first) {
+        const { err: _err, ...fields } = first as Record<string, unknown>;
+        return emit.call(log, fields, ...rest);
+      }
+      return emit.call(log, ...args);
+    },
+  });
+}

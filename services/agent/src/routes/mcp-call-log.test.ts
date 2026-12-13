@@ -122,4 +122,19 @@ describe("MCP call log (ADR-052 O1)", () => {
     expect(raw).not.toContain(TOKEN.slice(8));
     expect(raw).not.toContain(GUEST);
   });
+
+  it("never writes upstream error text from a failing tool (#11909)", async () => {
+    api.reservations.list.mockRejectedValueOnce(
+      new Error("upstream echoed guest Zed Quillfeather")
+    );
+    const client = new Client({ name: "test", version: "1.0.0" });
+    await client.connect(
+      new StreamableHTTPClientTransport(new URL(url), {
+        requestInit: { headers: { Authorization: `Bearer ${TOKEN}` } },
+      })
+    );
+    await client.callTool({ name: "list_today_reservations", arguments: { venueId: "v1" } });
+    expect(raw).toContain("list_today_reservations failed");
+    expect(raw).not.toContain("Quillfeather");
+  });
 });
