@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Alert, Button, Card, Stack, TextArea } from "@mattbutlerengineering/rialto";
+import { Alert, Button, Card, Stack, TextArea, useToast } from "@mattbutlerengineering/rialto";
 import type { VenueSettings } from "@mbe/types";
 import { TONIGHT_NOTE_MAX_LENGTH } from "@mbe/types/schemas";
 import { useVenue } from "../../contexts/VenueContext.js";
@@ -8,7 +8,7 @@ import { useUpdateVenue } from "../../hooks/useVenues.js";
 import { useVenueTeam } from "../../hooks/useVenueTeam.js";
 import { describeApiError } from "../../lib/describe-api-error.js";
 
-type SavePhase = "idle" | "saving" | "saved" | "failed";
+type SavePhase = "idle" | "saving" | "failed";
 
 /** Rebuilds `settings` with the note; an empty note drops the key. */
 function withTonightNote(settings: VenueSettings | null, note: string): VenueSettings {
@@ -22,6 +22,7 @@ function withTonightNote(settings: VenueSettings | null, note: string): VenueSet
  */
 export function TonightNoteCard() {
   const { t } = useTranslation();
+  const { toast } = useToast();
   const { selectedVenue, selectedVenueId } = useVenue();
   const updateVenueMutation = useUpdateVenue();
   const team = useVenueTeam({ venueId: selectedVenueId });
@@ -49,7 +50,8 @@ export function TonightNoteCard() {
         venueId: selectedVenueId,
         data: { settings: withTonightNote(selectedVenue?.settings ?? null, note.trim()) },
       });
-      setPhase("saved");
+      setPhase("idle");
+      toast({ title: t("settings.tonightNote.saved"), variant: "success" });
     } catch (err) {
       setSaveError(describeApiError(err).detail);
       setPhase("failed");
@@ -61,7 +63,6 @@ export function TonightNoteCard() {
   return (
     <Card title={t("settings.tonightNote.title")}>
       <Stack gap="md">
-        {phase === "saved" && <Alert variant="success">{t("settings.tonightNote.saved")}</Alert>}
         {phase === "failed" && saveError && <Alert variant="error">{saveError}</Alert>}
         <TextArea
           label={t("settings.tonightNote.label")}

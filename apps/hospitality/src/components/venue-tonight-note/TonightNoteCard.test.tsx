@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { ToastProvider } from "@mattbutlerengineering/rialto";
 import { render, screen, waitFor, fireEvent } from "@testing-library/react";
 import type { Venue, VenueSettings } from "@mbe/types";
 
@@ -34,17 +35,17 @@ describe("TonightNoteCard", () => {
 
   it("renders nothing for a viewer who is not an owner", () => {
     setTeam(false);
-    const { container } = render(<TonightNoteCard />);
-    expect(container).toBeEmptyDOMElement();
+    render(<TonightNoteCard />, { wrapper: ToastProvider });
+    expect(screen.queryByLabelText("Tonight note")).toBeNull();
   });
 
   it("seeds the field from the stored note", () => {
-    render(<TonightNoteCard />);
+    render(<TonightNoteCard />, { wrapper: ToastProvider });
     expect(screen.getByLabelText("Tonight note")).toHaveValue("Park on Elm St");
   });
 
   it("saves the note and keeps other settings", async () => {
-    render(<TonightNoteCard />);
+    render(<TonightNoteCard />, { wrapper: ToastProvider });
     fireEvent.change(screen.getByLabelText("Tonight note"), {
       target: { value: "Walk-ins at the bar" },
     });
@@ -59,7 +60,7 @@ describe("TonightNoteCard", () => {
   });
 
   it("clearing the field drops the key", async () => {
-    render(<TonightNoteCard />);
+    render(<TonightNoteCard />, { wrapper: ToastProvider });
     fireEvent.change(screen.getByLabelText("Tonight note"), { target: { value: "" } });
     fireEvent.click(screen.getByRole("button", { name: "Save note" }));
     await waitFor(() =>
@@ -72,7 +73,7 @@ describe("TonightNoteCard", () => {
 
   it("shows the server error when saving fails", async () => {
     mutateAsync.mockRejectedValueOnce(new Error("boom"));
-    render(<TonightNoteCard />);
+    render(<TonightNoteCard />, { wrapper: ToastProvider });
     fireEvent.click(screen.getByRole("button", { name: "Save note" }));
     expect(await screen.findByRole("alert")).toBeInTheDocument();
   });

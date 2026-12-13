@@ -28,12 +28,7 @@ const BARE_SKELETON_BASELINE: Record<string, number> = {
 // Rule 2: a save, create or send is confirmed by a Toast, not an inline success
 // Alert that stays on the page.
 const SUCCESS_ALERT_BASELINE: Record<string, number> = {
-  "components/crm/RegularsClubPanel.tsx": 1,
-  "components/venue-profile/VenueProfileCard.tsx": 1,
-  "components/venue-tonight-note/TonightNoteCard.tsx": 1,
-  "pages/ProfilePage.tsx": 1,
   "pages/ProposalPage.tsx": 1,
-  "pages/SettingsPage.tsx": 1,
 };
 
 function tsxFiles(dir: string): string[] {

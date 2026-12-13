@@ -13,7 +13,12 @@ test.describe("Regulars Club (#9626)", () => {
     await panel.getByLabel("Email").fill("cara@example.com");
     await panel.getByRole("button", { name: "Send invitation" }).click();
 
-    await expect(panel.getByRole("status")).toContainText("Invitation sent to cara@example.com");
+    // The confirmation is a Toast (ADR-057), in rialto's Notifications region.
+    await expect(
+      mockedPage
+        .getByRole("region", { name: "Notifications" })
+        .getByText("Invitation sent to cara@example.com")
+    ).toBeVisible();
     await expect(panel.getByText("Cara Nguyen")).toBeVisible();
 
     await panel.getByRole("button", { name: "Revoke Cara Nguyen" }).click();
