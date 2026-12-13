@@ -58,7 +58,9 @@ function createMockApi() {
 /** A token of the shape the reservations API mints: the prefix and 43 base64url characters. */
 const pat = (name: string) => `mbe_pat_${name.padEnd(43, "x")}`;
 
-const ROUND_TRIP_MS = 20;
+// Only needs to be non-zero for requests sent together to overlap (see the
+// "failed tokens" describe below) — not a real round trip, so kept tiny.
+const ROUND_TRIP_MS = 2;
 
 describe("remote MCP endpoint", () => {
   let app: FastifyInstance;
