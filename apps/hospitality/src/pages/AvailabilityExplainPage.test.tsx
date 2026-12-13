@@ -229,6 +229,11 @@ describe("AvailabilityExplainPage", () => {
     expect(refresh).toHaveBeenCalled();
   });
 
+  it("announces the rules still loading as a status region", () => {
+    renderPage(undefined, scopeOf({ state: null, load: "loading" }));
+    expect(screen.getByRole("status", { name: "Loading content" })).toBeInTheDocument();
+  });
+
   it("says when the venue is closed all day", () => {
     trace.value = { ...trace.value, data: { ...RESULT, times: [] } };
     renderPage();
