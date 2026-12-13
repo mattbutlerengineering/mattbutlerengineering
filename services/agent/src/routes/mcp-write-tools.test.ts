@@ -165,7 +165,12 @@ describe("mcp write call log (ADR-052 O1, #11900)", () => {
       venueId: "venue-1",
       confirmToken: preview["confirmToken"],
     });
-    return callLines(handlers.log)[1];
+    const line = callLines(handlers.log)[1];
+    const raw = JSON.stringify(vi.mocked(handlers.log.info).mock.calls);
+    // The confirm token and the guest name never reach the call-log line, whatever the outcome.
+    expect(raw).not.toContain(String(preview["confirmToken"]));
+    expect(raw).not.toContain("Ann Guestwell");
+    return line;
   }
 
   it("logs error when a confirmed write hits an outage", async () => {
@@ -173,7 +178,11 @@ describe("mcp write call log (ADR-052 O1, #11900)", () => {
   });
 
   it("logs refused when a confirmed write is refused by the server", async () => {
-    expect(await confirmWith(refusal403())).toMatchObject({ outcome: "refused" });
+    expect(await confirmWith(refusal403())).toMatchObject({
+      tool: "modify_reservation",
+      tokenId: "deadbeef",
+      outcome: "refused",
+    });
   });
 });
 
