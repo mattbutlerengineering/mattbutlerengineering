@@ -1,0 +1,9 @@
+{
+  "description": "A tool fails; the model explains it.",
+  "ending": "complete",
+  "lines": [
+    { "type": "tool_status", "tool": "close_section", "status": "running" },
+    { "type": "tool_status", "tool": "close_section", "status": "complete", "failed": true },
+    { "type": "text", "content": "That did not go through." }
+  ]
+}

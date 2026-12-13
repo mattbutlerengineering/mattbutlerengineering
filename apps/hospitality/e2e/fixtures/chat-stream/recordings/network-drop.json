@@ -1,0 +1,5 @@
+{
+  "description": "The connection drops after the first words.",
+  "ending": "drop",
+  "lines": [{ "type": "text", "content": "Tonight you" }]
+}
