@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import type { TimeSlot } from "@mbe/types";
 import { OpenTimesStrip, nearestOpenSlots } from "./OpenTimesStrip.js";
 
@@ -26,6 +27,23 @@ describe("nearestOpenSlots", () => {
   it("returns an empty list for a day with no open times", () => {
     expect(nearestOpenSlots([], "19:00", undefined, 6)).toEqual([]);
   });
+
+  it("measures distance across midnight on a service day that crosses it", () => {
+    const night = [
+      slot("22:00"),
+      slot("22:30"),
+      slot("23:00"),
+      slot("23:30"),
+      ...["00:00", "00:30", "01:00", "01:30", "02:00"].map((t) => ({
+        time: new Date(`2026-04-11T${t}:00`).toISOString(),
+        available: true,
+      })),
+    ];
+    const out = nearestOpenSlots(night, "01:30", undefined, 6);
+    expect(out.map((s) => s.time)).toEqual(
+      [night[3], night[4], night[5], night[6], night[7], night[8]].map((s) => s?.time)
+    );
+  });
 });
 
 describe("OpenTimesStrip", () => {
@@ -42,6 +60,16 @@ describe("OpenTimesStrip", () => {
   it("keeps the plain label when the requested time is open", () => {
     render(<OpenTimesStrip {...base} slots={EVENING.map(slot)} selectedTime="19:15" />);
     expect(screen.getByRole("group", { name: /^open times$/i })).toBeInTheDocument();
+  });
+
+  it("fills only the time when a time is tapped", async () => {
+    const onPick = vi.fn();
+    render(
+      <OpenTimesStrip {...base} onPick={onPick} slots={EVENING.map(slot)} selectedTime="19:00" />
+    );
+    await userEvent.click(screen.getByRole("button", { name: /7:15/ }));
+    expect(onPick).toHaveBeenCalledTimes(1);
+    expect(onPick).toHaveBeenCalledWith("19:15");
   });
 
   it("says so on a day with no availability", () => {

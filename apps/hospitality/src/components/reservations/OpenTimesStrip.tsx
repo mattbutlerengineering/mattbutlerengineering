@@ -7,6 +7,7 @@ import styles from "./NewReservationDialog.module.css";
 
 /** How many open times the strip offers once the host has typed a time. */
 const NEAREST_LIMIT = 6;
+const MINUTES_PER_DAY = 24 * 60;
 
 function minutesOf(hhmm: string): number {
   const [h, m] = hhmm.split(":").map(Number);
@@ -23,8 +24,11 @@ export function nearestOpenSlots(
   const byClock = [...slots].sort((a, b) => Date.parse(a.time) - Date.parse(b.time));
   if (!/^\d{2}:\d{2}$/.test(requested)) return byClock;
   const target = minutesOf(requested);
-  const distance = (s: TimeSlot) =>
-    Math.abs(minutesOf(wallTimeInputValue(s.time, timeZone)) - target);
+  // Wall-clock distance wraps at midnight: a service day can run 22:00 to 02:00.
+  const distance = (s: TimeSlot) => {
+    const gap = Math.abs(minutesOf(wallTimeInputValue(s.time, timeZone)) - target);
+    return Math.min(gap, MINUTES_PER_DAY - gap);
+  };
   return byClock
     .map((slot, index) => ({ slot, index, d: distance(slot) }))
     .sort((a, b) => a.d - b.d || a.index - b.index)
