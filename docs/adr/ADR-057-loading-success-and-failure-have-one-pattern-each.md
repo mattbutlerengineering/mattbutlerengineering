@@ -13,7 +13,7 @@ Decides #11978. Builds on [ADR-049](ADR-049-hospitality-pages-share-one-body-sta
 
 Feedback is built screen by screen, so one job gets different treatment: a skeleton here, a spinner there; a toast or an inline Alert for the same save. Venues feel an unpredictable product, and screen-reader users hear it inconsistently.
 
-Baseline, counted on 2026-12-13 as non-test `apps/hospitality/src/**/*.tsx` files using each pattern: `isLoading` 87, `<Skeleton` 47, `SkeletonGroup` 33, `PaperLoader` 1, `Handshake` 7, `useToast` 13, `ErrorRetryBanner` 42, `variant="error"` 47, `<Banner` 4, `role="alert"` 15, `role="status"` 59, `<EmptyState` 25. Skeleton is the dominant loading pattern, but 15 files hold Skeletons outside any `SkeletonGroup`, so they are silent to screen readers.
+Baseline, counted on 2026-12-13 as non-test `apps/hospitality/src/**/*.tsx` files using each pattern: `isLoading` 87, `<Skeleton` 47, `SkeletonGroup` 33, `PaperLoader` 1, `Handshake` 7, `useToast` 13, `ErrorRetryBanner` 42, `variant="error"` 47, `<Banner` 4, `role="alert"` 15, `role="status"` 59, `<EmptyState` 25. Skeleton is the dominant loading pattern, but 14 files hold Skeletons outside any `SkeletonGroup`, so they are silent to screen readers.
 
 ## Decision
 
