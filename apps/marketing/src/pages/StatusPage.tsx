@@ -102,6 +102,11 @@ function latencyLabel({ latency }: ServiceStatus): string {
   return latency === undefined ? "Latency: checking…" : `Latency: ${latency}ms`;
 }
 
+// A 40-char git SHA shows as 7 chars; the full value stays on the tooltip.
+function shortVersion(version: string): string {
+  return /^[0-9a-f]{40}$/i.test(version) ? version.slice(0, 7) : version;
+}
+
 export function StatusPage() {
   const [services, setServices] = useState<ServiceStatus[]>(
     SERVICES.map((s) => ({ ...s, status: "loading" as const }))
@@ -151,7 +156,7 @@ export function StatusPage() {
         {/* Always rendered so the line's height is reserved before the first probe round. */}
         <Text className={styles.lastChecked}>
           {lastRefresh
-            ? `Last checked: ${new Date(lastRefresh).toLocaleTimeString()} · Refreshes every 30s`
+            ? `Last checked: ${new Date(lastRefresh).toLocaleTimeString(undefined, { timeZoneName: "short" })} · Refreshes every 30s`
             : "Checking services…"}
         </Text>
       </header>
@@ -178,7 +183,7 @@ export function StatusPage() {
                   <>
                     {" · "}
                     <code className={styles.version} title={`v${service.version}`}>
-                      {`v${service.version}`}
+                      {`v${shortVersion(service.version)}`}
                     </code>
                   </>
                 )}
