@@ -37,7 +37,7 @@ The first diorama is `PaperStreet` in `apps/hospitality/src/components/showcase/
 **Colour rules.**
 
 4. **Shapes name tones, never colours.** A shape carries a `tone` from the module's `TONES` list. It holds no `fill`, `stroke`, `color` or `style` value other than `none`.
-5. **One stylesheet maps every tone to a token.** Each tone class sets `--paper: var(--rialto-*)`, and shapes paint with `var(--paper)`. No hex or colour function appears in the stylesheet.
+5. **One stylesheet maps every tone to a token.** Each tone class sets `--paper: var(--rialto-*)`, and shapes paint with `var(--paper)`. No hex or colour function appears in the stylesheet. Any custom property the component sets inline (a stagger index, a phase) is also declared with a default in that stylesheet, or `phantom-tokens.test.mjs` fails it as unresolved.
 6. **The palette:**
 
    | Role                              | Token                                                                   |

@@ -13,6 +13,8 @@
 }
 
 .layer {
+  /* Stagger index, set inline per layer; declared so it resolves (phantom-tokens). */
+  --i: 0;
   position: absolute;
   inset: 0;
   inline-size: 100%;
@@ -118,7 +120,9 @@
    (ADR-058, WCAG 2.2.2), so it needs no pause control. The reduced-motion
    adapter zeroes the duration tokens, which stills all of it. ── */
 .paperStreet [data-motion] {
-  animation-delay: calc(var(--phase, 0) * var(--rialto-duration-cinematic) * -1);
+  /* Loop phase 0 to 1, set inline per shape; declared so it resolves (phantom-tokens). */
+  --phase: 0;
+  animation-delay: calc(var(--phase) * var(--rialto-duration-cinematic) * -1);
 }
 
 .paperStreet [data-motion="sway"] {
