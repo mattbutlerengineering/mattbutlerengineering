@@ -8,6 +8,7 @@ export type {
   FieldDescriptor,
   ChatMessage,
   ChatMessageElement,
+  ChatSource,
   ChatStreamFn,
   ChatStreamRequest,
   PendingAction,

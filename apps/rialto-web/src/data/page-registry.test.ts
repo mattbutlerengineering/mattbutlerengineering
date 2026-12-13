@@ -284,6 +284,39 @@ describe("PageRegistry — structure", () => {
 // Error-page examples (#3283)
 // ---------------------------------------------------------------------------
 
+describe("PageRegistry — Chat & Agent section (#11998)", () => {
+  const CHAT_PAGES = [
+    { id: "agent-design-guide", label: "Agent Design Guide" },
+    { id: "chat-panel", label: "Chat Panel" },
+    { id: "proposal-card", label: "Proposal Card" },
+    { id: "resource-card", label: "Resource Card" },
+    { id: "generative-ui", label: "Generative UI" },
+    { id: "field-diff", label: "Field Diff" },
+    { id: "source-chip", label: "Source Chip" },
+    { id: "prompt-starters", label: "Prompt Starters" },
+    { id: "follow-up-chips", label: "Follow Up Chips" },
+    { id: "choice-card", label: "Choice Card" },
+    { id: "agent-activity", label: "Agent Activity" },
+    { id: "plan-preview", label: "Plan Preview" },
+    { id: "agent-label", label: "Agent Label" },
+    { id: "undo-toast", label: "Undo Toast" },
+    { id: "context-chip", label: "Context Chip" },
+  ] as const;
+
+  it.each(CHAT_PAGES)("registers $id in the Chat & Agent category", (page) => {
+    const entry = PAGE_REGISTRY.find((e) => e.id === page.id);
+    expect(entry, `${page.id} missing from PAGE_REGISTRY`).toBeDefined();
+    expect(entry?.label).toBe(page.label);
+    expect(entry?.category).toBe("Chat & Agent");
+    expect(entry?.path).toBe(`/components/${page.id}`);
+  });
+
+  it("leads the section with the design guide", () => {
+    const section = REGISTRY_NAV_SECTIONS.find((s) => s.label === "Chat & Agent");
+    expect(section?.items[0]?.id).toBe("agent-design-guide");
+  });
+});
+
 describe("PageRegistry — error-page examples", () => {
   const ERROR_PAGES = [
     { id: "example-error-403", label: "Error 403", path: "/examples/error-403" },

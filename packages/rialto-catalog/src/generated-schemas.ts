@@ -88,6 +88,7 @@ export const generatedSchemas = {
     focusOnMount: z.boolean().optional(),
     open: z.boolean().optional(),
     storageKey: z.string().optional(),
+    contextLabel: z.string().optional(),
   }),
   Checkbox: z.object({
     label: z.string().max(80).optional(),
@@ -234,6 +235,7 @@ export const generatedSchemas = {
     action: z.string().optional(),
     variant: z.enum(["elevated", "flat"]).optional(),
     size: z.enum(["md", "sm"]).optional(),
+    announce: z.boolean().optional(),
   }),
   ErrorBoundary: z.object({
     fallback: z.string().optional(),
@@ -471,6 +473,11 @@ export const generatedSchemas = {
     disabled: z.boolean().optional(),
     disabledReason: z.string().max(120).optional(),
     "aria-label": z.string().optional(),
+  }),
+  SourceChip: z.object({
+    n: z.number().int().min(1),
+    label: z.string().max(120),
+    href: z.string().optional(),
   }),
   SplitScreenExit: z.object({
     active: z.boolean(),

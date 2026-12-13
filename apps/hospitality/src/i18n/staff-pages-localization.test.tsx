@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, afterAll } from "vitest";
+import { ToastProvider } from "@mattbutlerengineering/rialto";
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { localeRuntime } from "./runtime.js";
@@ -129,7 +130,7 @@ const CASES: readonly Expected[] = [
 describe.each(CASES)("staff pages in $tag", (c) => {
   it("translates the profile page", async () => {
     await useLocale(c.tag, c.catalog);
-    render(<ProfilePage />);
+    render(<ProfilePage />, { wrapper: ToastProvider });
     expect(screen.getByRole("button", { name: c.profileEdit })).toBeInTheDocument();
     expect(screen.getAllByText(c.profileAgo).length).toBeGreaterThan(0);
   });
@@ -137,9 +138,11 @@ describe.each(CASES)("staff pages in $tag", (c) => {
   it("translates the settings page", async () => {
     await useLocale(c.tag, c.catalog);
     render(
-      <MemoryRouter>
-        <SettingsPage />
-      </MemoryRouter>
+      <ToastProvider>
+        <MemoryRouter>
+          <SettingsPage />
+        </MemoryRouter>
+      </ToastProvider>
     );
     expect(screen.getByRole("heading", { name: c.settingsTitle })).toBeInTheDocument();
     expect(screen.getByText(c.settingsAppearance)).toBeInTheDocument();

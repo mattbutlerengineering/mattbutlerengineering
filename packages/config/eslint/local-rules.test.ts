@@ -64,3 +64,31 @@ ruleTester.run("prefer-rialto-components", rule, {
     },
   ],
 });
+
+const requireErrorAlertTitle = localRules.rules["require-error-alert-title"];
+if (!requireErrorAlertTitle) throw new Error("require-error-alert-title rule not found");
+
+ruleTester.run("require-error-alert-title", requireErrorAlertTitle, {
+  valid: [
+    // Error Alert with a title — the case this rule exists to require.
+    { code: '<Alert variant="error" title="Couldn\'t save">{msg}</Alert>;\n' },
+    // Non-error variants need no title.
+    { code: '<Alert variant="warning">{msg}</Alert>;\n' },
+    { code: '<Alert variant="success">{msg}</Alert>;\n' },
+    { code: "<Alert>{msg}</Alert>;\n" },
+    // A dynamic (non-literal) variant can't be checked statically — skip it.
+    { code: "<Alert variant={variant}>{msg}</Alert>;\n" },
+    // Some other component named Alert-ish but not exactly `Alert` is out of scope.
+    { code: '<MyAlert variant="error">{msg}</MyAlert>;\n' },
+  ],
+  invalid: [
+    {
+      code: '<Alert variant="error">{msg}</Alert>;\n',
+      errors: 1,
+    },
+    {
+      code: '<Alert variant={"error"}>{msg}</Alert>;\n',
+      errors: 1,
+    },
+  ],
+});

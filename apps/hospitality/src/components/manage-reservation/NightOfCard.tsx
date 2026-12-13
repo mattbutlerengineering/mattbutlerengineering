@@ -242,7 +242,7 @@ export function NightOfCard({
             {statusText !== null && <Text variant="body">{statusText}</Text>}
           </div>
           {error !== null && (
-            <Alert variant="error">
+            <Alert variant="error" title={t("manageReservation.nightOf.errorTitle")}>
               {t(`manageReservation.nightOf.errors.${error}`, { venue: venueName })}
             </Alert>
           )}

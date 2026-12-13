@@ -58,8 +58,8 @@ describe("ShowcaseLanding", () => {
       activeNavigator: undefined,
     } as unknown as ReturnType<typeof useAuth>);
     observers = stubObservers();
-    // src/test/setup.ts stubs a text-measuring 2D context for axe. The hero's
-    // SilkFlow would try to paint on it, so it gets what real jsdom gives: none.
+    // src/test/setup.ts stubs a text-measuring 2D context for axe. Nothing on
+    // the landing should paint on it, so it gets what real jsdom gives: none.
     noCanvas = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
   });
 
@@ -171,6 +171,18 @@ describe("ShowcaseLanding", () => {
     unmount();
     expect(onSkyChange).toHaveBeenLastCalledWith(null);
     expect(observers.disconnect).toHaveBeenCalled();
+  });
+
+  it("opens on the paper street, its lights off in the afternoon", () => {
+    render(<ShowcaseLanding />);
+    const street = screen.getByTestId("paper-street");
+    expect(street.closest('[data-scene="hero"]')).not.toBeNull();
+    expect(street).not.toHaveAttribute("data-lit");
+  });
+
+  it("lights the paper street when the visitor has chosen dark mode", () => {
+    render(<ShowcaseLanding preferredTheme="dark" />);
+    expect(screen.getByTestId("paper-street")).toHaveAttribute("data-lit", "");
   });
 
   it("keeps the whole page dark when the visitor has chosen dark mode", () => {

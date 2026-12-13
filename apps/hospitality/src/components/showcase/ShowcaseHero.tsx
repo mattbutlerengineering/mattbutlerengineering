@@ -1,11 +1,14 @@
 import { useTranslation } from "react-i18next";
-import { Button, Hero, SilkFlow, Stack } from "@mattbutlerengineering/rialto";
+import { Button, Hero, Stack } from "@mattbutlerengineering/rialto";
+import { PaperStreet } from "./PaperStreet.js";
 import styles from "./showcase.module.css";
 
 interface ShowcaseHeroProps {
   onSignIn: () => void;
   /** True once the sign-in redirect has started. */
   signingIn: boolean;
+  /** True when the page's sky is dark: the paper street's lights come on. */
+  lit: boolean;
 }
 
 /**
@@ -13,16 +16,15 @@ interface ShowcaseHeroProps {
  * contract (auth.spec.ts) needs exactly one button with that name on the
  * signed-out root, so the closing scene words its own differently.
  */
-export function ShowcaseHero({ onSignIn, signingIn }: ShowcaseHeroProps) {
+export function ShowcaseHero({ onSignIn, signingIn, lit }: ShowcaseHeroProps) {
   const { t } = useTranslation();
   return (
     <div id="hero" data-scene="hero" className={styles.heroWrapper}>
-      <SilkFlow className={styles.silkFlow} />
       <Hero
         eyebrow={t("showcase.hero.eyebrow")}
         title={t("showcase.scenes.hero.heading")}
         subtitle={t("showcase.scenes.hero.body")}
-        minHeight="90vh"
+        minHeight="auto"
         actions={
           <Stack direction="row" gap="md" wrap align="center">
             <Button
@@ -40,6 +42,7 @@ export function ShowcaseHero({ onSignIn, signingIn }: ShowcaseHeroProps) {
           </Stack>
         }
       />
+      <PaperStreet lit={lit} />
     </div>
   );
 }

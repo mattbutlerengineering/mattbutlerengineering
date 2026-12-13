@@ -1,0 +1,21 @@
+.block {
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  overflow-x: auto;
+  background: var(--rialto-surface-recessed);
+  border: 1px solid var(--rialto-border);
+}
+
+.block:focus-visible {
+  outline: none;
+  box-shadow: var(--rialto-shadow-focus);
+}
+
+.code {
+  margin: 0;
+  padding: var(--rialto-space-md);
+  font-family: var(--rialto-font-mono);
+  font-size: var(--rialto-text-sm);
+  color: var(--rialto-text-primary);
+  white-space: pre;
+}

@@ -34,6 +34,11 @@ import {
   ChalkboardItem,
 } from "../../components/Chalkboard/Chalkboard";
 import { ChatPanel } from "../../components/ChatPanel/ChatPanel";
+import { AgentActivity } from "../../components/AgentActivity/AgentActivity";
+import { PlanPreview } from "../../components/PlanPreview/PlanPreview";
+import { ContextChip } from "../../components/ContextChip/ContextChip";
+import { UndoToast } from "../../components/UndoToast/UndoToast";
+import { AgentLabel } from "../../components/AgentLabel/AgentLabel";
 import { Checkbox } from "../../components/Checkbox/Checkbox";
 import { Collapsible } from "../../components/Collapsible/Collapsible";
 import { Combobox } from "../../components/Combobox/Combobox";
@@ -62,6 +67,9 @@ import { EmptyState } from "../../components/EmptyState/EmptyState";
 import { ErrorBoundary } from "../../components/ErrorBoundary/ErrorBoundary";
 import { FlipDot } from "../../components/FlipDot/FlipDot";
 import { Footer } from "../../components/Footer/Footer";
+import { PromptStarters } from "../../components/PromptStarters/PromptStarters";
+import { FollowUpChips } from "../../components/FollowUpChips/FollowUpChips";
+import { ChoiceCard } from "../../components/ChoiceCard/ChoiceCard";
 import { Form } from "../../components/Form/Form";
 import { FormField } from "../../components/FormField/FormField";
 import { GlobalNav } from "../../components/GlobalNav/GlobalNav";
@@ -85,6 +93,7 @@ import { ImageUpload } from "../../components/ImageUpload/ImageUpload";
 import { Input } from "../../components/Input/Input";
 import { InputGroup } from "../../components/InputGroup/InputGroup";
 import { Kbd } from "../../components/Kbd/Kbd";
+import { SourceChip } from "../../components/SourceChip/SourceChip";
 import { Letterboard } from "../../components/Letterboard/Letterboard";
 import { MasterOverride } from "../../components/MasterOverride/MasterOverride";
 import { Meter } from "../../components/Meter/Meter";
@@ -145,6 +154,8 @@ export interface ComponentFixture {
  */
 export type BarrelExportName =
   | "Accordion"
+  | "AgentActivity"
+  | "PlanPreview"
   | "Alert"
   | "AppBar"
   | "AspectRatio"
@@ -159,6 +170,9 @@ export type BarrelExportName =
   | "Card"
   | "Chalkboard"
   | "ChatPanel"
+  | "AgentLabel"
+  | "ContextChip"
+  | "UndoToast"
   | "Checkbox"
   | "Collapsible"
   | "Combobox"
@@ -187,6 +201,9 @@ export type BarrelExportName =
   | "ErrorBoundary"
   | "FlipDot"
   | "Footer"
+  | "PromptStarters"
+  | "FollowUpChips"
+  | "ChoiceCard"
   | "Form"
   | "FormField"
   | "GlobalNav"
@@ -210,6 +227,7 @@ export type BarrelExportName =
   | "Input"
   | "InputGroup"
   | "Kbd"
+  | "SourceChip"
   | "Letterboard"
   | "MasterOverride"
   | "Meter"
@@ -369,6 +387,32 @@ export const COMPONENT_FIXTURES: Record<string, ComponentFixture> = {
     element: <Card title="Title">Card content</Card>,
   },
 
+  AgentActivity: {
+    element: (
+      <AgentActivity
+        steps={[
+          { id: "1", label: "Looked up the bookings", status: "done" },
+          { id: "2", label: "Checking tables", status: "running" },
+          { id: "3", label: "Moving the booking", status: "failed", detail: "Table taken." },
+        ]}
+      />
+    ),
+  },
+
+  PlanPreview: {
+    element: (
+      <PlanPreview
+        steps={[
+          { id: "a", label: "Find the 7pm bookings" },
+          { id: "b", label: "Move them to 8pm" },
+        ]}
+        onProceed={() => {}}
+        onEdit={() => {}}
+        onCancel={() => {}}
+      />
+    ),
+  },
+
   ChatPanel: {
     // In-memory stream adapter: renders with no transport (nothing sends in axe).
     element: (
@@ -381,6 +425,24 @@ export const COMPONENT_FIXTURES: Record<string, ComponentFixture> = {
         domainContext={{ schemas: [] }}
       />
     ),
+  },
+
+  UndoToast: {
+    element: (
+      <UndoToast
+        what="Table 4"
+        undoableUntil={new Date(Date.now() + 3_600_000).toISOString()}
+        onUndo={async () => {}}
+      />
+    ),
+  },
+
+  ContextChip: {
+    element: <ContextChip label="Reservation #123 · Fri 7pm" active onActiveChange={() => {}} />,
+  },
+
+  AgentLabel: {
+    element: <AgentLabel did="Moved the party to table 4" dataUsed={["Floor plan"]} />,
   },
 
   Chalkboard: {
@@ -541,6 +603,39 @@ export const COMPONENT_FIXTURES: Record<string, ComponentFixture> = {
     ),
   },
 
+  PromptStarters: {
+    element: (
+      <PromptStarters
+        starters={[
+          { label: "Tonight's covers", description: "Who is booked, by time" },
+          { label: "Open tables" },
+        ]}
+        onSelect={() => {}}
+      />
+    ),
+  },
+
+  FollowUpChips: {
+    element: (
+      <FollowUpChips suggestions={["Move them to 8pm", "Email the party"]} onSelect={() => {}} />
+    ),
+  },
+
+  ChoiceCard: {
+    element: (
+      <ChoiceCard
+        prompt="Which service?"
+        options={[
+          { value: "lunch", label: "Lunch" },
+          { value: "dinner", label: "Dinner" },
+        ]}
+        allowOther
+        onAnswer={() => {}}
+        onSkip={() => {}}
+      />
+    ),
+  },
+
   Footer: {
     element: <Footer copyright="© 2024 Rialto" />,
   },
@@ -696,6 +791,15 @@ export const COMPONENT_FIXTURES: Record<string, ComponentFixture> = {
 
   Kbd: {
     element: <Kbd>Cmd</Kbd>,
+  },
+
+  SourceChip: {
+    element: (
+      <p>
+        Avery booked for four
+        <SourceChip n={1} label="Reservation for Avery Chen" href="/reservations/42" />
+      </p>
+    ),
   },
 
   Letterboard: {

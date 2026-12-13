@@ -99,7 +99,7 @@ One folder per component under `src/components/ComponentName/` (`.tsx`, `.module
 
 - Add `export * from "./ComponentName";` to `src/components/index.ts` (the root barrel — components invisible to consumers otherwise)
 - Add an axe-core entry in the relevant `src/test/accessibility/*.accessibility.test.tsx` file to guarantee WCAG compliance
-- For the showcase app, three touch points: `apps/rialto-web/src/pages/<category>/ComponentNamePage.tsx`, a `lazy()` import + route in `apps/rialto-web/src/routes.tsx`, and a nav entry in `apps/rialto-web/src/data/nav-sections.ts`
+- For the showcase app, two touch points: `apps/rialto-web/src/pages/<category>/<PascalCase label>Page.tsx` and one entry in `apps/rialto-web/src/data/page-registry.ts`. Routes and nav derive from the registry. A new `category` string becomes a new sidebar section. Add a `page-registry.test.ts` case for a new section.
 - Rebuild the package (`pnpm build`) before typechecking `apps/rialto-web` — consumer sees new exports only via regenerated `.d.ts` files
 
 ### Props API conventions

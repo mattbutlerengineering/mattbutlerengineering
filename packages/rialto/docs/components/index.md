@@ -18,11 +18,15 @@ New component: copy [TEMPLATE.md](TEMPLATE.md) to `<Name>.md`. `scripts/componen
 | [ConfirmDialog](ConfirmDialog.md)       | Ask a yes or no question           |
 | [Alert](Alert.md)                       | Inline message about one area      |
 | [Banner](Banner.md)                     | Page-level message                 |
+| [Toast](Toast.md)                       | Brief result message               |
+| [AgentActivity](AgentActivity.md)       | What the agent is doing, by step   |
+| [PlanPreview](PlanPreview.md)           | Steps to approve before they run   |
 | [EmptyState](EmptyState.md)             | Nothing to show yet                |
 | [Skeleton](Skeleton.md)                 | Loading placeholder                |
 | [DropdownMenu](DropdownMenu.md)         | List of actions from a trigger     |
 | [Tag](Tag.md)                           | Removable or selectable label      |
 | [Badge](Badge.md)                       | Status or count label              |
+| [SourceChip](SourceChip.md)             | Cite the record behind a claim     |
 | [Wizard](Wizard.md)                     | Multi-step form                    |
 | [Toggle](Toggle.md)                     | Switch a setting on or off         |
 | [InputGroup](InputGroup.md)             | Join a field and its button        |
@@ -39,5 +43,11 @@ New component: copy [TEMPLATE.md](TEMPLATE.md) to `<Name>.md`. `scripts/componen
 | [Combobox](Combobox.md)                 | Search and pick from a list        |
 | [Autocomplete](Autocomplete.md)         | Text with suggestions              |
 | [DatePicker](DatePicker.md)             | Pick one date                      |
+| [PromptStarters](PromptStarters.md)     | Starter cards on an empty chat     |
+| [FollowUpChips](FollowUpChips.md)       | Next steps after a reply           |
+| [ChoiceCard](ChoiceCard.md)             | Clarifying question with answers   |
+| [AgentLabel](AgentLabel.md)             | Mark agent-written work            |
+| [ContextChip](ContextChip.md)           | Show what the agent can see        |
+| [UndoToast](UndoToast.md)               | Say the agent saved, with Undo     |
 
 Every other component is listed in `guidance-baseline.json` and still needs a page, in batches by docs category (form-fields, feedback, layout, data-display, navigation, overlays). Tracking issue: #11925.

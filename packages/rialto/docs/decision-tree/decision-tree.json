@@ -215,6 +215,11 @@
           "notThis": "Table: it has no sort or filter behaviour."
         },
         {
+          "need": "A numbered citation that opens the record behind a claim in a chat reply",
+          "use": ["SourceChip"],
+          "notThis": "Badge: it is a read-only label, not a link."
+        },
+        {
           "need": "A small static grid of rows and columns",
           "use": ["Table"],
           "notThis": "DataTable: it is more than the task needs."
@@ -482,7 +487,47 @@
           "notThis": "display: none, which hides it from them too."
         },
         { "need": "Switch theme", "use": ["ThemeToggle"], "notThis": "A custom toggle." },
-        { "need": "A chat surface", "use": ["ChatPanel"], "notThis": "A custom message list." }
+        { "need": "A chat surface", "use": ["ChatPanel"], "notThis": "A custom message list." },
+        {
+          "need": "Starter cards on an empty chat",
+          "use": ["PromptStarters"],
+          "notThis": "A fixed list of prompts that ignores the venue's data."
+        },
+        {
+          "need": "One to three next steps after a reply",
+          "use": ["FollowUpChips"],
+          "notThis": "A row of generic questions."
+        },
+        {
+          "need": "A clarifying question with listed answers",
+          "use": ["ChoiceCard"],
+          "notThis": "Free text the agent has to parse."
+        },
+        {
+          "need": "Show what an agent is doing, step by step",
+          "use": ["AgentActivity"],
+          "notThis": "A single spinner line, which hides what is happening."
+        },
+        {
+          "need": "Show an agent's steps for approval before they run",
+          "use": ["PlanPreview"],
+          "notThis": "AgentActivity: it reports work already under way."
+        },
+        {
+          "need": "Mark a record or card the agent wrote and explain what it did",
+          "use": ["AgentLabel"],
+          "notThis": "Badge: it cannot say what the agent did or which data it used."
+        },
+        {
+          "need": "Show which screen the agent can see, with a way to stop sharing it",
+          "use": ["ContextChip"],
+          "notThis": "Tag: it removes a value, not what the agent is allowed to read."
+        },
+        {
+          "need": "Tell staff the agent saved something, with an Undo and a stated window",
+          "use": ["UndoToast"],
+          "notThis": "ToastProvider: its toast has no Undo window and dismisses while focused."
+        }
       ]
     },
     {

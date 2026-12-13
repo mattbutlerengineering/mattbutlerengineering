@@ -56,7 +56,7 @@ test.describe("Chat page viewport fit", () => {
     const input = page.getByRole("textbox", { name: "Chat input" });
     await input.fill("Tell me everything");
     await input.press("Enter");
-    await expect(page.getByRole("log")).toContainText("One more line.");
+    await expect(page.getByRole("group", { name: "Chat" })).toContainText("One more line.");
 
     await expect.poll(() => fit(input)).toEqual(FITS);
   });

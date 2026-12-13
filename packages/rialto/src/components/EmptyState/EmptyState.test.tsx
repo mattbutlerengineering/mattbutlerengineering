@@ -2,6 +2,25 @@ import { render, screen } from "@testing-library/react";
 import { EmptyState } from "./EmptyState";
 
 describe("EmptyState", () => {
+  describe("announcement (#11945)", () => {
+    it("is silent by default so an empty list at page load is not announced", () => {
+      const { container } = render(<EmptyState heading="No results" />);
+      expect(container.firstElementChild).not.toHaveAttribute("aria-live");
+      expect(container.firstElementChild).not.toHaveAttribute("role");
+    });
+
+    it("announces politely when announce is set", () => {
+      const { container } = render(<EmptyState announce heading="No results" />);
+      expect(container.firstElementChild).toHaveAttribute("aria-live", "polite");
+      expect(container.firstElementChild).toHaveAttribute("aria-atomic", "true");
+    });
+
+    it("lets a consumer override aria-live", () => {
+      const { container } = render(<EmptyState announce aria-live="assertive" heading="x" />);
+      expect(container.firstElementChild).toHaveAttribute("aria-live", "assertive");
+    });
+  });
+
   describe("rendering", () => {
     it("renders heading when provided", () => {
       render(<EmptyState heading="No results" />);

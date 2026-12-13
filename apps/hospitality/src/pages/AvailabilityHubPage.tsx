@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from "rea
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { Link, Navigate, useLocation } from "react-router";
-import { Heading, Skeleton, Text } from "@mattbutlerengineering/rialto";
+import { Heading, Skeleton, SkeletonGroup, Text } from "@mattbutlerengineering/rialto";
 import {
   availabilityPath,
   legacyRedirect,
@@ -129,7 +129,9 @@ function HubBody({ scope }: { readonly scope: AvailabilityScope }) {
   if (hub === null || rolePending) {
     return (
       <div role="status" aria-label={t("availabilityHub.hub.loading")}>
-        <Skeleton variant="text" lines={5} />
+        <SkeletonGroup>
+          <Skeleton variant="text" lines={5} />
+        </SkeletonGroup>
       </div>
     );
   }

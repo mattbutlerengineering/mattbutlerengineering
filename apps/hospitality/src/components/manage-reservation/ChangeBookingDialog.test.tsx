@@ -369,4 +369,13 @@ describe("ChangeBookingDialog", () => {
     const alert = await screen.findByRole("alert");
     expect(within(alert).queryByRole("link")).toBeNull();
   });
+
+  it("titles the error alert so a screen reader hears a short summary before the detail", async () => {
+    mockModifyManaged.mockRejectedValueOnce(problem(409, "SLOT_UNAVAILABLE"));
+    setup();
+    await pickSlot();
+    fireEvent.click(await screen.findByRole("button", { name: /confirm change/i }));
+    const alert = await screen.findByRole("alert");
+    expect(within(alert).getByText("Couldn't change your booking")).toBeDefined();
+  });
 });

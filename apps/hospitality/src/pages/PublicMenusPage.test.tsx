@@ -113,6 +113,15 @@ describe("PublicMenusPage", () => {
     expect(document.title).toBe("Loading menu...");
   });
 
+  it("gives the loading state an h1 too, so the page never goes without a top-level heading", async () => {
+    mockListPublic.mockResolvedValue([
+      { id: "m1", name: "Dinner", slug: "dinner", description: "Evening plates", displayOrder: 0 },
+    ]);
+    mockGetPublic.mockReturnValue(new Promise(() => {}));
+    renderPage();
+    expect(await screen.findByRole("heading", { level: 1, name: "Loading menu..." })).toBeTruthy();
+  });
+
   it("sets the not-found tab title only once the fetch actually fails", async () => {
     mockListPublic.mockResolvedValue([
       { id: "m1", name: "Dinner", slug: "dinner", description: "Evening plates", displayOrder: 0 },

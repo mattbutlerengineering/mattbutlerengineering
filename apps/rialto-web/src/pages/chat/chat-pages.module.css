@@ -1,0 +1,22 @@
+.panelFrame {
+  display: flex;
+  flex-direction: column;
+  height: 32rem;
+  max-height: 80dvh;
+  border: 1px solid var(--rialto-border);
+  background: var(--rialto-surface);
+  min-width: 0;
+  overflow: hidden;
+}
+
+.cardFrame {
+  max-width: 28rem;
+  min-width: 0;
+}
+
+.labelRow {
+  display: flex;
+  align-items: center;
+  gap: var(--rialto-space-sm);
+  flex-wrap: wrap;
+}

@@ -1874,6 +1874,7 @@
       "confirming": "Changing…",
       "slotsFailed": "We couldn't load available times. Please try again.",
       "callVenue": "Call {{phone}}",
+      "errorTitle": "Couldn't change your booking",
       "errors": {
         "SLOT_UNAVAILABLE": "That time was just taken. Your original booking is unchanged — please pick another time.",
         "HOLD_EXPIRED": "Your hold expired. Your original booking is unchanged — please pick a time again.",
@@ -1906,6 +1907,7 @@
       "outsideWindowAfterMidnight": "Updates open at midnight, but no earlier than 3 hours before your reservation, and close 45 minutes after it starts.",
       "lateCapped": "You've sent the most late updates allowed ({{max}}). Call {{venue}} if you need more time.",
       "arrivedDone": "You've already let {{venue}} know you're here.",
+      "errorTitle": "Couldn't send your update",
       "errors": {
         "link": "We couldn't verify this link. Please reopen it from your confirmation email.",
         "expired": "This link has expired. Please call {{venue}}.",

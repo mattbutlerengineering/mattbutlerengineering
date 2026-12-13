@@ -82,16 +82,27 @@ describe("StatusPage", () => {
     expect(screen.getByText("Hospitality")).toBeInTheDocument();
   });
 
+  it("labels the last-checked time with a time zone", async () => {
+    mockFetch.mockResolvedValue({
+      ok: true,
+      json: async () => ({ status: "ok", version: "1.0.0" }),
+    });
+    render(<StatusPage />);
+    const line = await screen.findByText(/Last checked:/);
+    expect(line.textContent).toMatch(
+      /\d{1,2}:\d{2}:\d{2}(\s?[AP]M)?\s(UTC|GMT[+-]?\d*|[A-Z]{3,5})\b/
+    );
+  });
+
   it("keeps a long version hash in a truncating monospace element", async () => {
-    const version = "77f84aca5c5c2c53b92df10b9a3390abcdef12";
+    const version = "77f84aca5c5c2c53b92df10b9a3390abcdef1234";
     mockFetch.mockResolvedValue({
       ok: true,
       json: async () => ({ status: "ok", version }),
     });
     render(<StatusPage />);
-    const versions = await screen.findAllByText(`v${version}`, { selector: "code" });
-    // Full hash stays in the accessibility tree and on the tooltip, even when
-    // the visible line ellipsizes inside the card.
+    const versions = await screen.findAllByText(`v${version.slice(0, 7)}`, { selector: "code" });
+    // Visible text is the 7-char short hash; the full hash stays on the tooltip.
     expect(versions[0]).toHaveAttribute("title", `v${version}`);
     expect(versions[0]?.tagName).toBe("CODE");
     expect(versions[0]?.parentElement?.tagName).toBe("P");

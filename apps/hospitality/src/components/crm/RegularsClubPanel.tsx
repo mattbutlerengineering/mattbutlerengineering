@@ -12,6 +12,7 @@ import {
   SkeletonGroup,
   Stack,
   Text,
+  useToast,
 } from "@mattbutlerengineering/rialto";
 import { useVenue } from "../../contexts/VenueContext.js";
 import { describeApiError } from "../../lib/describe-api-error.js";
@@ -51,6 +52,7 @@ function failureMessage(error: unknown): string {
  */
 export function RegularsClubPanel() {
   const { t } = useTranslation();
+  const { toast } = useToast();
   const { selectedVenueId } = useVenue();
   const fmt = useVenueFormat();
   const { data: members = [], isLoading, error } = useMembers({ venueId: selectedVenueId });
@@ -58,7 +60,6 @@ export function RegularsClubPanel() {
   const revoke = useRevokeMember();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
-  const [sentTo, setSentTo] = useState<string | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [submitAttempted, setSubmitAttempted] = useState(false);
 
@@ -69,7 +70,6 @@ export function RegularsClubPanel() {
   const handleInvite = async (event: FormEvent) => {
     event.preventDefault();
     if (!selectedVenueId) return;
-    setSentTo(null);
     setFailure(null);
     setSubmitAttempted(true);
     if (emailInvalid) return;
@@ -79,7 +79,7 @@ export function RegularsClubPanel() {
         email: trimmedEmail,
         name: name.trim(),
       });
-      setSentTo(trimmedEmail);
+      toast({ title: t("guests.regulars.sent", { email: trimmedEmail }), variant: "success" });
       setName("");
       setEmail("");
       setSubmitAttempted(false);
@@ -89,7 +89,6 @@ export function RegularsClubPanel() {
   };
 
   const handleRevoke = async (guestId: string) => {
-    setSentTo(null);
     setFailure(null);
     try {
       await revoke.mutateAsync(guestId);
@@ -132,7 +131,6 @@ export function RegularsClubPanel() {
           </Button>
         </form>
 
-        {sentTo && <Alert variant="success">{t("guests.regulars.sent", { email: sentTo })}</Alert>}
         {failure && <Alert variant="error">{failure}</Alert>}
         {error && !failure && <Alert variant="error">{describeApiError(error).detail}</Alert>}
 

@@ -342,6 +342,14 @@ export const FIELD_WIDGETS: Record<FieldKind, Widget> = {
   select: selectWidget,
 };
 
+/** The read-only text of a field's value, formatted by kind ("Not set" when empty). Shared with the diff row. */
+export function FieldReadValue({ descriptor }: { descriptor: FieldDescriptor }) {
+  const i18n = useRialtoLocale();
+  return isEmpty(descriptor.value)
+    ? i18n.messages.notSet
+    : FIELD_WIDGETS[descriptor.kind].read(descriptor, i18n);
+}
+
 /** Renders one proposal or resource field: an editable control, or a labelled read-only value. */
 export function FieldWidget({
   descriptor,

@@ -4,7 +4,7 @@ Tell the user what is happening, what happened, and what to do next, through the
 
 ## When to use
 
-After any action with a result, and while anything loads. Routing by priority is in [feedback routing](../quick-reference/feedback-routing.md); this page is how the surfaces combine on a screen.
+After any action with a result, and while anything loads. Routing by priority is in [feedback routing](../quick-reference/feedback-routing.md); this page is how the surfaces combine on a screen. The product-wide decision is [ADR-057](../../../../docs/adr/ADR-057-loading-success-and-failure-have-one-pattern-each.md).
 
 ## Components
 

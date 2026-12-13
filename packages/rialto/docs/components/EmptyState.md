@@ -17,7 +17,7 @@ Variants `flat` (default) and `elevated`; sizes `sm` and `md`. Default open-box 
 ## Accessibility
 
 - The `heading` renders through Heading; set `headingLevel` (default 2) so it fits the page outline.
-- The default illustration is `aria-hidden`. No live region: it appears with the page or after a filter change, and does not announce itself.
+- The default illustration is `aria-hidden`. Silent by default: it appears with the page and should not announce itself. Set `announce` where it replaces results after a user action (a filter that empties a list); that adds a polite live region.
 - Keyboard and focus: the `action` Button only.
 
 ## Consistency
@@ -32,4 +32,6 @@ Use inside the container that would hold the items (table body, list area). Hosp
 
 ## Gaps
 
-- It does not announce when a filter change empties a list; a polite live region around the results is the caller's job and is not documented elsewhere.
+None found.
+
+Decision: [ADR-057](../../../../docs/adr/ADR-057-loading-success-and-failure-have-one-pattern-each.md) sets how loading, success and failure show.

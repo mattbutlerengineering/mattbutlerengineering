@@ -128,6 +128,35 @@ describe("normalizeSensorReport — queueEfficiency", () => {
     ]);
   });
 
+  it("orders size tiers xs, s, m, l, xl with unknown tiers last in input order", () => {
+    const tier = (count: number) => ({ count });
+    const metrics = normalizeSensorReport({
+      sensors: {
+        queueEfficiency: {
+          available: true,
+          distribution: {
+            "size:xl": tier(1),
+            "size:weird": tier(7),
+            "size:m": tier(2),
+            "size:xs": tier(3),
+            "size:l": tier(4),
+            "size:s": tier(5),
+            other: tier(8),
+          },
+        },
+      },
+    });
+    expect(metrics.queueEfficiency.distribution.map(([name]) => name)).toEqual([
+      "size:xs",
+      "size:s",
+      "size:m",
+      "size:l",
+      "size:xl",
+      "size:weird",
+      "other",
+    ]);
+  });
+
   it("degrades to unavailable without throwing when the sensor is missing", () => {
     const metrics = normalizeSensorReport({ sensors: {} });
     expect(metrics.queueEfficiency.available).toBe(false);

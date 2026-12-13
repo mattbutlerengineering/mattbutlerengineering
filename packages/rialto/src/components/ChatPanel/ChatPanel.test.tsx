@@ -24,6 +24,9 @@ let mockHookReturn: UseChatStreamReturn = {
   saved: [],
   queued: null,
   activeTool: null,
+  activity: [],
+  plan: null,
+  answerPlan: vi.fn(),
   permissionDenials: [],
   send: mockSend,
   stop: mockStop,
@@ -69,6 +72,9 @@ describe("ChatPanel", () => {
       saved: [],
       queued: null,
       activeTool: null,
+      activity: [],
+      plan: null,
+      answerPlan: vi.fn(),
       permissionDenials: [],
       send: mockSend,
       stop: mockStop,
@@ -567,7 +573,7 @@ describe("ChatPanel", () => {
     };
     render(<ChatPanel {...defaultProps} />);
 
-    expect(screen.getByLabelText("Loading")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Generating reply");
   });
 
   it("replaces Send with Stop while a reply is streaming", async () => {
@@ -657,8 +663,8 @@ describe("ChatPanel", () => {
   });
 
   it("keeps the host's capitals in the running tool line", () => {
-    const css = readFileSync(join(__dirname, "ChatPanel.module.css"), "utf8");
-    const rule = /\.toolStatus\s*\{[^}]*\}/.exec(css)?.[0] ?? "";
+    const css = readFileSync(join(__dirname, "../AgentActivity/AgentActivity.module.css"), "utf8");
+    const rule = /\.label\s*\{[^}]*\}/.exec(css)?.[0] ?? "";
     expect(rule).not.toBe("");
     expect(rule).not.toContain("text-transform");
   });

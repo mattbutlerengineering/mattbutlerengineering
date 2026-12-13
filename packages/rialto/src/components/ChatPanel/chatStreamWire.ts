@@ -1,11 +1,14 @@
 import type {
   ChatMessage,
+  ChatQuestion,
   ChatMessageElement,
   DomainContext,
+  ChatSource,
   FieldDescriptor,
   PendingAction,
 } from "./types.js";
 import type { PendingEntry, SavedAction } from "./pendingActions.js";
+import type { ActivityStep, PlanState } from "./types.js";
 
 /**
  * The text the server sees for a message. A note rides along with its message
@@ -23,6 +26,8 @@ export interface PermissionDenial {
 
 export interface NDJSONLine {
   fields?: FieldDescriptor[];
+  /** Records a reply cites: on a `sources` event, or riding along on a `text` line. */
+  sources?: unknown[];
   type:
     | "text"
     | "tool_status"
@@ -30,8 +35,16 @@ export interface NDJSONLine {
     | "action_request"
     | "resource_card"
     | "permission_denied"
-    | "trace";
+    | "trace"
+    | "sources"
+    | "suggestions"
+    | "question"
+    | "plan";
   traceId?: string;
+  /** With `plan`: the plan staff answer by id. */
+  planId?: string;
+  /** With `plan`: what the agent will do, in order. */
+  steps?: Array<{ id: string; label: string }>;
   cardId?: string;
   title?: string;
   reason?: string;
@@ -47,6 +60,44 @@ export interface NDJSONLine {
   wontResend?: boolean;
   /** The call was held for confirmation: nothing ran. */
   pending?: boolean;
+  /** On a save report: ISO time until which the server can undo the write. Absent: it cannot. */
+  undoableUntil?: string;
+  /** `suggestions` event: the next steps offered. Wire data is untyped; see `toFollowUps`. */
+  items?: unknown;
+  /** `question` event: see `toQuestion`. */
+  id?: string;
+  prompt?: string;
+  options?: unknown;
+  multi?: boolean;
+  allowOther?: boolean;
+}
+
+/** The text of a `suggestions` event: the non-empty strings, or none if malformed. */
+export function toFollowUps(line: NDJSONLine): string[] {
+  if (line.type !== "suggestions" || !Array.isArray(line.items)) return [];
+  return line.items.filter((i): i is string => typeof i === "string" && i.trim() !== "");
+}
+
+/** A `question` event with a prompt and at least one well-formed option, else null. */
+export function toQuestion(line: NDJSONLine): ChatQuestion | null {
+  if (line.type !== "question" || !line.id || !line.prompt || !Array.isArray(line.options)) {
+    return null;
+  }
+  const options = line.options.filter(
+    (o): o is { value: string; label: string } =>
+      typeof o === "object" &&
+      o !== null &&
+      typeof (o as Record<string, unknown>).value === "string" &&
+      typeof (o as Record<string, unknown>).label === "string"
+  );
+  if (options.length === 0) return null;
+  return {
+    id: line.id,
+    prompt: line.prompt,
+    options,
+    ...(line.multi ? { multi: true } : {}),
+    ...(line.allowOther ? { allowOther: true } : {}),
+  };
 }
 
 /** Wire data is untyped: a card field must carry the keys ResourceCard reads. */
@@ -54,6 +105,27 @@ export function isFieldDescriptor(f: unknown): f is FieldDescriptor {
   if (typeof f !== "object" || f === null) return false;
   const { field, kind, label } = f as Record<string, unknown>;
   return typeof field === "string" && typeof kind === "string" && typeof label === "string";
+}
+
+/** Wire data is untyped: a source needs an id and a label. */
+function isChatSource(s: unknown): s is ChatSource {
+  if (typeof s !== "object" || s === null) return false;
+  const { id, label, href } = s as Record<string, unknown>;
+  return (
+    typeof id === "string" &&
+    typeof label === "string" &&
+    (href === undefined || typeof href === "string")
+  );
+}
+
+/** Adds the valid, not-yet-seen (by id) sources after those already kept. */
+export function mergeSources(kept: readonly ChatSource[], incoming: unknown[]): ChatSource[] {
+  return incoming
+    .filter(isChatSource)
+    .reduce<ChatSource[]>(
+      (all, source) => (all.some((s) => s.id === source.id) ? all : [...all, source]),
+      [...kept]
+    );
 }
 
 /** Lets a confirm watch its own reply for the outcome of the write. */
@@ -141,6 +213,12 @@ export interface UseChatStreamReturn {
   queued: string | null;
   /** Name of the tool the server reports as currently running, if any. */
   activeTool: string | null;
+  /** The tool calls of the latest reply, oldest first. They stay once it ends. */
+  activity: ActivityStep[];
+  /** The plan the agent proposed and has not been dropped, if any. */
+  plan: PlanState | null;
+  /** Answers the plan: Proceed runs it, Cancel drops it. Either is sent as the next user turn. */
+  answerPlan: (planId: string, answer: "proceed" | "cancel") => Promise<void>;
   /** Tool calls the server refused during the current request. */
   permissionDenials: PermissionDenial[];
   send: (content: string) => Promise<void>;

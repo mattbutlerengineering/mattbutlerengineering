@@ -316,13 +316,14 @@ export const reservationRoutes: FastifyPluginAsync = async (fastify) => {
     docs: {
       summary: "Update a reservation",
       operationId: "updateReservation",
-      description: "Update an existing reservation. Only provided fields will be updated.",
+      description:
+        "Update an existing reservation. Only provided fields will be updated. Venue staff and admins may change any field; the reservation's guest may only cancel it (status CANCELLED), and any other change by a guest answers 403.",
       tags: ["Reservations"],
     },
     preHandler: requireAuth,
     handler: venueScoped(
       ownerScope,
-      async (request, reply, { entity: reservation, isStaff: isAdmin }) => {
+      async (request, reply, { entity: reservation, isStaff: isAdmin, venueId }) => {
         if (request.body.status === "CANCELLED") {
           try {
             const result = await cancelReservationForRequest(
@@ -352,12 +353,32 @@ export const reservationRoutes: FastifyPluginAsync = async (fastify) => {
           }
         }
 
+        // The scope also admits the reservation's owner (guest email match).
+        // An owner may cancel (above); every other change belongs to staff, as
+        // guest-side edits go through the manage-token routes' own rules.
+        // The scope treats a caller whose email matches the booking as its owner
+        // before it reads membership, so a venue member who also holds the
+        // booking is checked here.
+        const isVenueMember =
+          isAdmin || (await request.server.venueMembershipLookup(request.user!.id, venueId));
+        if (!isVenueMember) {
+          return reply
+            .code(403)
+            .send(
+              createProblemDetails(
+                403,
+                "Forbidden",
+                "Only venue staff can change a reservation; guests can cancel their own."
+              )
+            );
+        }
+
         if (request.body.status === "NO_SHOW") {
           try {
             const result = await fastify.transitions.noShow(
               reservation,
               request.log,
-              isAdmin ? requestActor(request) : undefined
+              isVenueMember ? requestActor(request) : undefined
             );
 
             if (!result.success) {
@@ -412,7 +433,7 @@ export const reservationRoutes: FastifyPluginAsync = async (fastify) => {
           const result = await fastify.transitions.updateByStaff(
             reservation,
             request.body,
-            isAdmin ? requestActor(request) : undefined
+            isVenueMember ? requestActor(request) : undefined
           );
 
           if (!result.success) return sendBookingRefusal(reply, result.refusal);

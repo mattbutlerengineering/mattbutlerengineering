@@ -94,9 +94,7 @@ function PublicMenusPageContent() {
     return (
       <main className={styles.page}>
         <div className={styles.center}>
-          <Text variant="body" color="secondary">
-            {t("publicMenu.loading")}
-          </Text>
+          <PageHeader title={t("publicMenu.loading")} />
         </div>
       </main>
     );

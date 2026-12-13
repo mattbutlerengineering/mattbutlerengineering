@@ -181,6 +181,7 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
     </div>
   ),
   Skeleton: () => <div data-testid="skeleton" />,
+  SkeletonGroup: ({ children }: { children?: React.ReactNode }) => <>{children}</>,
   // Mirrors the real Stat: role="group" named by `label`, but an explicit aria-label prop wins.
   Stat: ({
     label,

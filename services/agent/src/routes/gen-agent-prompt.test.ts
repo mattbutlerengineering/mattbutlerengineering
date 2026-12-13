@@ -15,6 +15,19 @@ const buildAgentSystemPrompt = (ctx: Parameters<typeof buildScopedPrompt>[0]) =>
   buildScopedPrompt({ groups: TOOL_GROUP_IDS, ...ctx });
 
 describe("buildAgentSystemPrompt", () => {
+  it("guides the conversation tools in at most 6 lines (#12048)", () => {
+    const prompt = buildScopedPrompt({ venueId: "v", now: NOW, catalogPrompt: "CATALOG" });
+    const lines = prompt
+      .split("\n")
+      .filter((l) => /^(ask_choice|propose_plan|suggest_followups):/.test(l));
+    expect(lines.map((l) => l.split(":")[0]).sort()).toEqual([
+      "ask_choice",
+      "propose_plan",
+      "suggest_followups",
+    ]);
+    expect(lines.length).toBeLessThanOrEqual(6);
+  });
+
   it("anchors relative dates to the venue's today, not UTC's", () => {
     const prompt = buildAgentSystemPrompt({
       venueId: "venue-1",

@@ -145,6 +145,12 @@ describe("PublicMenuPage", () => {
     expect(document.title).toBe("Loading menu...");
   });
 
+  it("gives the loading state an h1 too, so the page never goes without a top-level heading", async () => {
+    mockGetPublic.mockReturnValue(new Promise(() => {}));
+    renderPage();
+    expect(await screen.findByRole("heading", { level: 1, name: "Loading menu..." })).toBeTruthy();
+  });
+
   it("sets the not-found tab title only once the fetch actually fails", async () => {
     mockGetPublic.mockRejectedValue(new Error("GET /public/v1/venues/grand/menus/x failed: 404"));
     renderPage("/menu/grand/x");

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor, fireEvent } from "@testing-library/react";
+import { render, screen, waitFor, fireEvent, within } from "@testing-library/react";
 import { axe } from "vitest-axe";
 import { ApiClientError } from "@mbe/api-client";
 import { NightOfCard, type NightOfCardProps } from "./NightOfCard.js";
@@ -186,6 +186,15 @@ describe("NightOfCard", () => {
     renderCard();
     fireEvent.click(hereButton());
     expect((await screen.findByRole("alert")).textContent).toMatch(/couldn't send that/);
+  });
+
+  it("titles the error alert so a screen reader hears a short summary before the detail", async () => {
+    signalManaged.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    renderCard();
+    fireEvent.click(hereButton());
+    expect(
+      within(await screen.findByRole("alert")).getByText("Couldn't send your update")
+    ).toBeDefined();
   });
 
   it("re-reads the server's counts after a 429 or 409 so the cap disables the button", async () => {

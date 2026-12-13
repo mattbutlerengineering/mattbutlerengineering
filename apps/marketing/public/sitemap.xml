@@ -37,6 +37,18 @@
     <priority>0.6</priority>
   </url>
   <url>
+    <loc>https://mattbutlerengineering.com/rialto/components/agent-activity</loc>
+    <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://mattbutlerengineering.com/rialto/components/agent-design-guide</loc>
+    <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://mattbutlerengineering.com/rialto/components/agent-label</loc>
+    <priority>0.6</priority>
+  </url>
+  <url>
     <loc>https://mattbutlerengineering.com/rialto/components/alert</loc>
     <priority>0.6</priority>
   </url>
@@ -81,7 +93,15 @@
     <priority>0.6</priority>
   </url>
   <url>
+    <loc>https://mattbutlerengineering.com/rialto/components/chat-panel</loc>
+    <priority>0.6</priority>
+  </url>
+  <url>
     <loc>https://mattbutlerengineering.com/rialto/components/checkbox-radio</loc>
+    <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://mattbutlerengineering.com/rialto/components/choice-card</loc>
     <priority>0.6</priority>
   </url>
   <url>
@@ -106,6 +126,10 @@
   </url>
   <url>
     <loc>https://mattbutlerengineering.com/rialto/components/constellation</loc>
+    <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://mattbutlerengineering.com/rialto/components/context-chip</loc>
     <priority>0.6</priority>
   </url>
   <url>
@@ -169,6 +193,10 @@
     <priority>0.6</priority>
   </url>
   <url>
+    <loc>https://mattbutlerengineering.com/rialto/components/field-diff</loc>
+    <priority>0.6</priority>
+  </url>
+  <url>
     <loc>https://mattbutlerengineering.com/rialto/components/file-upload</loc>
     <priority>0.6</priority>
   </url>
@@ -181,11 +209,19 @@
     <priority>0.6</priority>
   </url>
   <url>
+    <loc>https://mattbutlerengineering.com/rialto/components/follow-up-chips</loc>
+    <priority>0.6</priority>
+  </url>
+  <url>
     <loc>https://mattbutlerengineering.com/rialto/components/footer</loc>
     <priority>0.6</priority>
   </url>
   <url>
     <loc>https://mattbutlerengineering.com/rialto/components/form</loc>
+    <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://mattbutlerengineering.com/rialto/components/generative-ui</loc>
     <priority>0.6</priority>
   </url>
   <url>
@@ -301,6 +337,10 @@
     <priority>0.6</priority>
   </url>
   <url>
+    <loc>https://mattbutlerengineering.com/rialto/components/plan-preview</loc>
+    <priority>0.6</priority>
+  </url>
+  <url>
     <loc>https://mattbutlerengineering.com/rialto/components/popover</loc>
     <priority>0.6</priority>
   </url>
@@ -309,7 +349,19 @@
     <priority>0.6</priority>
   </url>
   <url>
+    <loc>https://mattbutlerengineering.com/rialto/components/prompt-starters</loc>
+    <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://mattbutlerengineering.com/rialto/components/proposal-card</loc>
+    <priority>0.6</priority>
+  </url>
+  <url>
     <loc>https://mattbutlerengineering.com/rialto/components/radius</loc>
+    <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://mattbutlerengineering.com/rialto/components/resource-card</loc>
     <priority>0.6</priority>
   </url>
   <url>
@@ -342,6 +394,10 @@
   </url>
   <url>
     <loc>https://mattbutlerengineering.com/rialto/components/slider</loc>
+    <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://mattbutlerengineering.com/rialto/components/source-chip</loc>
     <priority>0.6</priority>
   </url>
   <url>
@@ -438,6 +494,10 @@
   </url>
   <url>
     <loc>https://mattbutlerengineering.com/rialto/components/typography</loc>
+    <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://mattbutlerengineering.com/rialto/components/undo-toast</loc>
     <priority>0.6</priority>
   </url>
   <url>

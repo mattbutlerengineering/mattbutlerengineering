@@ -27,6 +27,7 @@ describe("page headers", () => {
     "ManageReservationPage.tsx",
     "InvitePage.tsx",
     "PublicMenuDocument.tsx",
+    "PublicMenuPage.tsx",
     "PublicMenusPage.tsx",
     "PublicBookingPage.tsx",
     "AuthFailurePage.tsx",

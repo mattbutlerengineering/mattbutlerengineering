@@ -4,7 +4,7 @@
 
 Start from the job, not the component name. Each group has a flowchart and a lookup table. The machine-readable source is [decision-tree.json](./decision-tree.json); agents read that file.
 
-Related: [patterns](../patterns/index.md) (how components combine), [content design](../content/index.md) (the words), and the older [master decision tree](../quick-reference/master-decision-tree.md) (form-level detail).
+Related: [patterns](../patterns/index.md) (how components combine), [content design](../content/index.md) (the words), and the older [master decision tree](../quick-reference/master-decision-tree.md) (form-level detail). How loading, success and failure show is decided in [ADR-057](../../../../docs/adr/ADR-057-loading-success-and-failure-have-one-pattern-each.md).
 
 Groups: [Tell the user something](#tell-the-user-something), [Ask the user to confirm or decide](#ask-the-user-to-confirm-or-decide), [Choose from options](#choose-from-options), [Enter data](#enter-data), [Show data](#show-data), [Navigate](#navigate), [Show progress and loading](#show-progress-and-loading), [Reveal more detail](#reveal-more-detail), [Show status and counts](#show-status-and-counts), [Lay out and structure](#lay-out-and-structure), [Decoration and ambient effects](#decoration-and-ambient-effects).
 
@@ -134,20 +134,21 @@ flowchart TD
   B -- one number --> J[Stat]
 ```
 
-| I need to...                                 | Use               | Not this, because...                                              |
-| -------------------------------------------- | ----------------- | ----------------------------------------------------------------- |
-| Many rows with sorting, filtering or editing | `DataTable`       | Table: it has no sort or filter behaviour.                        |
-| A small static grid of rows and columns      | `Table`           | DataTable: it is more than the task needs.                        |
-| Label and value pairs about one thing        | `DataList`        | Table: there is no column structure.                              |
-| A hierarchy the user expands                 | `Tree`            | Accordion: it does not nest deeply.                               |
-| Events in time order                         | `Timeline`        | Table: order is the point.                                        |
-| Compare quantities                           | `BarChart`        | Table: shape is lost.                                             |
-| A self-contained group of content            | `Card`            | A bordered div.                                                   |
-| A person's picture or initials               | `Avatar`          | Image: no fallback.                                               |
-| Today's reservations in a list               | `ReservationList` | Table: ReservationList carries status, party size and vocabulary. |
-| The floor plan across rooms and time         | `TapeChart`       | Timeline: it has no room axis.                                    |
-| Guest profiles with risk and visits          | `GuestCards`      | Card: GuestCards uses the shared guest vocabulary.                |
-| Arrivals and departures on a board           | `DepartureBoard`  | Table: the board is read at a distance.                           |
+| I need to...                                                             | Use               | Not this, because...                                              |
+| ------------------------------------------------------------------------ | ----------------- | ----------------------------------------------------------------- |
+| Many rows with sorting, filtering or editing                             | `DataTable`       | Table: it has no sort or filter behaviour.                        |
+| A numbered citation that opens the record behind a claim in a chat reply | `SourceChip`      | Badge: it is a read-only label, not a link.                       |
+| A small static grid of rows and columns                                  | `Table`           | DataTable: it is more than the task needs.                        |
+| Label and value pairs about one thing                                    | `DataList`        | Table: there is no column structure.                              |
+| A hierarchy the user expands                                             | `Tree`            | Accordion: it does not nest deeply.                               |
+| Events in time order                                                     | `Timeline`        | Table: order is the point.                                        |
+| Compare quantities                                                       | `BarChart`        | Table: shape is lost.                                             |
+| A self-contained group of content                                        | `Card`            | A bordered div.                                                   |
+| A person's picture or initials                                           | `Avatar`          | Image: no fallback.                                               |
+| Today's reservations in a list                                           | `ReservationList` | Table: ReservationList carries status, party size and vocabulary. |
+| The floor plan across rooms and time                                     | `TapeChart`       | Timeline: it has no room axis.                                    |
+| Guest profiles with risk and visits                                      | `GuestCards`      | Card: GuestCards uses the shared guest vocabulary.                |
+| Arrivals and departures on a board                                       | `DepartureBoard`  | Table: the board is read at a distance.                           |
 
 ## Navigate
 
@@ -267,20 +268,28 @@ flowchart TD
   B -- screen reader only text --> L[VisuallyHidden]
 ```
 
-| I need to...                      | Use              | Not this, because...                               |
-| --------------------------------- | ---------------- | -------------------------------------------------- |
-| Space children in a row or column | `Stack`          | Margins on each child.                             |
-| A heading with the right level    | `Heading`        | A hand-rolled h1 to h6.                            |
-| Body, caption or label text       | `Text`           | A bare span.                                       |
-| Separate two regions              | `Divider`        | A border on one child.                             |
-| Keep media at a ratio             | `AspectRatio`    | Fixed heights.                                     |
-| A landing or marketing hero       | `Hero`           | A staff screen: staff screens start with the task. |
-| A row of related actions          | `Toolbar`        | Loose buttons.                                     |
-| A text action                     | `Button`         | A link styled as a button when it navigates.       |
-| An icon-only action               | `IconButton`     | Button: IconButton requires an accessible name.    |
-| Text for assistive tech only      | `VisuallyHidden` | display: none, which hides it from them too.       |
-| Switch theme                      | `ThemeToggle`    | A custom toggle.                                   |
-| A chat surface                    | `ChatPanel`      | A custom message list.                             |
+| I need to...                                                           | Use              | Not this, because...                                                     |
+| ---------------------------------------------------------------------- | ---------------- | ------------------------------------------------------------------------ |
+| Space children in a row or column                                      | `Stack`          | Margins on each child.                                                   |
+| A heading with the right level                                         | `Heading`        | A hand-rolled h1 to h6.                                                  |
+| Body, caption or label text                                            | `Text`           | A bare span.                                                             |
+| Separate two regions                                                   | `Divider`        | A border on one child.                                                   |
+| Keep media at a ratio                                                  | `AspectRatio`    | Fixed heights.                                                           |
+| A landing or marketing hero                                            | `Hero`           | A staff screen: staff screens start with the task.                       |
+| A row of related actions                                               | `Toolbar`        | Loose buttons.                                                           |
+| A text action                                                          | `Button`         | A link styled as a button when it navigates.                             |
+| An icon-only action                                                    | `IconButton`     | Button: IconButton requires an accessible name.                          |
+| Text for assistive tech only                                           | `VisuallyHidden` | display: none, which hides it from them too.                             |
+| Switch theme                                                           | `ThemeToggle`    | A custom toggle.                                                         |
+| A chat surface                                                         | `ChatPanel`      | A custom message list.                                                   |
+| Starter cards on an empty chat                                         | `PromptStarters` | A fixed list of prompts that ignores the venue's data.                   |
+| One to three next steps after a reply                                  | `FollowUpChips`  | A row of generic questions.                                              |
+| A clarifying question with listed answers                              | `ChoiceCard`     | Free text the agent has to parse.                                        |
+| Show what an agent is doing, step by step                              | `AgentActivity`  | A single spinner line, which hides what is happening.                    |
+| Show an agent's steps for approval before they run                     | `PlanPreview`    | AgentActivity: it reports work already under way.                        |
+| Mark a record or card the agent wrote and explain what it did          | `AgentLabel`     | Badge: it cannot say what the agent did or which data it used.           |
+| Show which screen the agent can see, with a way to stop sharing it     | `ContextChip`    | Tag: it removes a value, not what the agent is allowed to read.          |
+| Tell staff the agent saved something, with an Undo and a stated window | `UndoToast`      | ToastProvider: its toast has no Undo window and dismisses while focused. |
 
 ## Decoration and ambient effects
 

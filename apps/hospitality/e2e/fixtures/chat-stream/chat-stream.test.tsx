@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, it, expect } from "vitest";
 import { ChatPanel } from "@mattbutlerengineering/rialto";
@@ -46,7 +46,8 @@ describe("chat scripted stream", () => {
   it("keeps the reply after a failed tool and shows no stuck tool status", async () => {
     await ask("tool-error");
     expect(await screen.findByText("That did not go through.")).toBeInTheDocument();
-    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    // The panel keeps one status region; after a reply it says so, never a running tool.
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Reply ready"));
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
