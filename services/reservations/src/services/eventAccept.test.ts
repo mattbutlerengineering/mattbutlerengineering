@@ -101,8 +101,10 @@ import {
   finalizeEventAccept,
   onEventDepositHeld,
   releaseEventHold,
+  setEventAcceptLogger,
   type AcceptDeps,
 } from "./eventAccept.js";
+import { StripeOperationError } from "./stripe.js";
 
 const TOKEN_A = "A".repeat(43);
 const TOKEN_B = "B".repeat(43);
@@ -162,7 +164,11 @@ function makeDeps(): AcceptDeps & {
     }),
     refund: vi.fn(),
   };
-  const deps = { payments: { createPaymentIntent }, deposits } as unknown as AcceptDeps;
+  const deps = {
+    payments: { createPaymentIntent },
+    deposits,
+    retryDelayMs: 0,
+  } as unknown as AcceptDeps;
   return { ...deps, createPaymentIntent, deps, depositRows };
 }
 
@@ -323,5 +329,98 @@ describe("finalizeEventAccept / releaseEventHold", () => {
     };
     await onEventDepositHeld({ id: "dep1", reservationId: anchor.id }, m.deposits);
     expect(m.deposits.refund).toHaveBeenCalledWith("dep1");
+  });
+
+  it("a declined card changes nothing: the same intent succeeding later still ACCEPTS, no refund", async () => {
+    const m = makeDeps();
+    await acceptProposal(TOKEN_A, m.deps, NOW);
+    const anchor = state.reservations[0]!;
+    // payment_intent.payment_failed is not handled (the hold stays); the guest retries the card.
+    expect(state.reservations.every((r) => r.status === "PENDING")).toBe(true);
+
+    const prisma = (await import("./database.js")).prisma as Row;
+    prisma.reservation = {
+      findUnique: async () => ({ venueId: "venue-1", eventId: anchor.eventId }),
+    };
+    await onEventDepositHeld({ id: "dep1", reservationId: anchor.id }, m.deposits);
+
+    expect(state.proposals[0]!.status).toBe("ACCEPTED");
+    expect(state.reservations.every((r) => r.status === "CONFIRMED")).toBe(true);
+    expect(m.deposits.refund).not.toHaveBeenCalled();
+  });
+});
+
+describe("startDeposit failure handling", () => {
+  const retriable = () => new StripeOperationError(new Error("net"), "StripeConnectionError", true);
+  const permanent = () =>
+    new StripeOperationError(new Error("bad"), "StripeInvalidRequestError", false);
+  const logger = { error: vi.fn(), warn: vi.fn() };
+
+  beforeEach(() => {
+    logger.error.mockReset();
+    logger.warn.mockReset();
+    setEventAcceptLogger(logger);
+  });
+
+  it("retries a transient Stripe error (same idempotency key) and keeps the hold", async () => {
+    const m = makeDeps();
+    m.createPaymentIntent.mockRejectedValueOnce(retriable()).mockRejectedValueOnce(retriable());
+
+    expect((await acceptProposal(TOKEN_A, m.deps, NOW)).kind).toBe("payment_required");
+    expect(m.createPaymentIntent).toHaveBeenCalledTimes(3);
+    expect(new Set(m.createPaymentIntent.mock.calls.map((c) => c[0].idempotencyKey)).size).toBe(1);
+    expect(state.reservations.every((r) => r.status === "PENDING")).toBe(true);
+  });
+
+  it("releases after retries are exhausted, and logs with context but no secrets", async () => {
+    const m = makeDeps();
+    m.createPaymentIntent.mockRejectedValue(retriable());
+
+    expect((await acceptProposal(TOKEN_A, m.deps, NOW)).kind).toBe("payment_unavailable");
+    expect(m.createPaymentIntent).toHaveBeenCalledTimes(3);
+    expect(state.reservations.every((r) => r.status === "CANCELLED")).toBe(true);
+    expect(logger.error).toHaveBeenCalledWith(
+      expect.objectContaining({ eventId: expect.any(String), stripeType: "StripeConnectionError" }),
+      expect.any(String)
+    );
+    expect(JSON.stringify(logger.error.mock.calls)).not.toMatch(/secret_/);
+  });
+
+  it("does not retry a permanent error, and releases at once", async () => {
+    const m = makeDeps();
+    m.createPaymentIntent.mockRejectedValue(permanent());
+
+    expect((await acceptProposal(TOKEN_A, m.deps, NOW)).kind).toBe("payment_unavailable");
+    expect(m.createPaymentIntent).toHaveBeenCalledTimes(1);
+    expect(state.reservations.every((r) => r.status === "CANCELLED")).toBe(true);
+  });
+
+  it("a replay that fails does not release the live hold of the earlier attempt", async () => {
+    const m = makeDeps();
+    await acceptProposal(TOKEN_A, m.deps, NOW);
+    m.createPaymentIntent.mockRejectedValue(permanent());
+
+    expect((await acceptProposal(TOKEN_A, m.deps, NOW)).kind).toBe("payment_unavailable");
+    expect(state.reservations.every((r) => r.status === "PENDING")).toBe(true);
+    expect(state.proposals[0]!.eventId).not.toBeNull();
+  });
+
+  it("a release that itself fails still answers payment_unavailable and is logged", async () => {
+    const m = makeDeps();
+    m.createPaymentIntent.mockRejectedValue(permanent());
+    const original = tx.eventProposal.updateMany;
+    tx.eventProposal.updateMany = async () => {
+      throw new Error("db down");
+    };
+
+    try {
+      expect((await acceptProposal(TOKEN_A, m.deps, NOW)).kind).toBe("payment_unavailable");
+    } finally {
+      tx.eventProposal.updateMany = original;
+    }
+    expect(logger.error).toHaveBeenCalledWith(
+      expect.objectContaining({ phase: "release" }),
+      expect.any(String)
+    );
   });
 });

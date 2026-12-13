@@ -323,6 +323,27 @@ describe("POST /api/v1/stripe/webhook", () => {
     );
   });
 
+  it("ignores payment_intent.payment_failed: a declined card leaves the intent retryable, so nothing is released (#11814)", async () => {
+    const mockEvent = {
+      type: "payment_intent.payment_failed",
+      data: { object: { id: "pi_declined" } },
+    };
+
+    const response = await app.inject({
+      method: "POST",
+      url: "/api/v1/stripe/webhook",
+      payload: Buffer.from(JSON.stringify(mockEvent)),
+      headers: {
+        "content-type": "application/json",
+        "stripe-signature": signFor(JSON.stringify(mockEvent)),
+      },
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(mockDepositFindFirst).not.toHaveBeenCalled();
+    expect(mockDepositUpdateMany).not.toHaveBeenCalled();
+  });
+
   it("calls depositService.hold for payment_intent.amount_capturable_updated when deposit is pending", async () => {
     // Manual-capture PaymentIntents (capture_method: "manual") fire
     // amount_capturable_updated on authorization, NOT payment_intent.succeeded

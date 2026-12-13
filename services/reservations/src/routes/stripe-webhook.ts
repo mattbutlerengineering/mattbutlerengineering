@@ -109,15 +109,6 @@ async function holdIfPending(
   });
 }
 
-/** A declined card or cancelled intent frees an event's held tables (#11814). */
-async function onPaymentIntentFailed(event: Stripe.Event, deps: WebhookDeps): Promise<void> {
-  const paymentIntent = event.data.object as Stripe.PaymentIntent;
-  await withDepositVenueContext(paymentIntent.id, event.type, async () => {
-    const deposit = await deps.deposits.getByPaymentIntentId(paymentIntent.id);
-    if (deposit?.status === "pending") await onEventDepositFailed(deposit);
-  });
-}
-
 async function onPaymentIntentSucceeded(event: Stripe.Event, deps: WebhookDeps): Promise<void> {
   const paymentIntent = event.data.object as Stripe.PaymentIntent;
   await holdIfPending(paymentIntent.id, event.type, deps);
@@ -147,6 +138,8 @@ async function onPaymentIntentCanceled(event: Stripe.Event, deps: WebhookDeps): 
     if (!deposit) return;
 
     // If pending, can't directly transition (no transition pending → uncollectable/refunded).
+    // A cancelled intent can never be paid: free a Big Table event's tables (#11814). A declined
+    // card (`payment_failed`) is NOT handled: the same intent stays retryable.
     if (deposit.status === "pending") await onEventDepositFailed(deposit);
     if (deposit.status !== "held") return;
 
@@ -289,7 +282,6 @@ function createWebhookRouter(deps: WebhookDeps): WebhookEventRouter {
       onPaymentIntentAmountCapturableUpdated(event, deps)
     )
     .register("payment_intent.canceled", (event) => onPaymentIntentCanceled(event, deps))
-    .register("payment_intent.payment_failed", (event) => onPaymentIntentFailed(event, deps))
     .register("charge.refunded", (event) => onChargeRefunded(event, deps))
     .register("charge.refund.updated", (event) => onChargeRefundUpdated(event, deps));
 }

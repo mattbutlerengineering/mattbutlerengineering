@@ -17,6 +17,7 @@ vi.mock("../services/eventAccept.js", () => ({
   acceptProposal: vi.fn(),
   onEventDepositHeld: vi.fn(),
   onEventDepositFailed: vi.fn(),
+  setEventAcceptLogger: vi.fn(),
 }));
 
 import { getProposalPublicView } from "../services/public-proposal.js";

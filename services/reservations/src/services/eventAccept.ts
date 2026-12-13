@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { Prisma } from "../generated/prisma/index.js";
 import type { PaymentsPort } from "../transitions/ports.js";
 import type { DepositService } from "./deposit.js";
+import { StripeOperationError } from "./stripe.js";
 import { prisma } from "./database.js";
 import { inVenueTransaction } from "./in-venue-transaction.js";
 import { resolveProposalVenueId, hashProposalToken, TOKEN_PATTERN } from "./public-proposal.js";
@@ -46,7 +47,24 @@ export type AcceptOutcome =
 export interface AcceptDeps {
   payments: PaymentsPort;
   deposits: DepositService;
+  /** Pause between retries of a transient Stripe failure; tests pass 0. */
+  retryDelayMs?: number;
 }
+
+/** Narrow logger shape; `app.ts` wires the real one at bootstrap (like the deposit service). */
+export interface EventAcceptLogger {
+  error(details: object, msg: string): void;
+  warn(details: object, msg: string): void;
+}
+
+let logger: EventAcceptLogger = { error: () => undefined, warn: () => undefined };
+
+export function setEventAcceptLogger(next: EventAcceptLogger): void {
+  logger = next;
+}
+
+const STRIPE_ATTEMPTS = 3;
+const STRIPE_RETRY_DELAY_MS = 250;
 
 type HoldOutcome =
   | Exclude<AcceptOutcome, { kind: "payment_unavailable" | "payment_required" }>
@@ -57,6 +75,8 @@ type HoldOutcome =
       anchorReservationId: string;
       depositCents: number;
       currency: string;
+      /** True when this call made the hold; a replay of a live earlier attempt is shared, not ours to release. */
+      created: boolean;
     };
 
 /** Guests spread over the arrangement, filling each table to capacity in turn (never below 1). */
@@ -189,7 +209,14 @@ async function holdTables(token: string, now: Date): Promise<HoldOutcome> {
       });
       const anchor = live[0];
       if (anchor && live.length === tableIds.length) {
-        return holdResult(venueId, proposal.eventId, anchor.id, proposal.depositCents, currency);
+        return holdResult(
+          venueId,
+          proposal.eventId,
+          anchor.id,
+          proposal.depositCents,
+          currency,
+          false
+        );
       }
       await cancelPendingEvents(tx, venueId, { eventId: proposal.eventId }, "event_hold_expired");
     }
@@ -218,7 +245,6 @@ async function holdTables(token: string, now: Date): Promise<HoldOutcome> {
     );
     const eventId = `evt_${randomUUID()}`;
     const { startTime, endTime } = eventWindow(proposal.request.requestedDate);
-    const ids: string[] = [];
     for (const [i, table] of ordered.entries()) {
       const created = await tx.reservation.create({
         data: {
@@ -244,11 +270,15 @@ async function holdTables(token: string, now: Date): Promise<HoldOutcome> {
         from: null,
         to: toEventState(created),
       });
-      ids.push(created.id);
     }
     await tx.eventProposal.update({ where: { id: proposal.id }, data: { eventId } });
-    const anchorId = [...ids].sort()[0]!;
-    return holdResult(venueId, eventId, anchorId, proposal.depositCents, currency);
+    // The anchor is the lowest id by the database's own ordering, the same query a replay uses.
+    const anchor = await tx.reservation.findMany({
+      where: { venueId, eventId },
+      orderBy: { id: "asc" },
+      take: 1,
+    });
+    return holdResult(venueId, eventId, anchor[0]!.id, proposal.depositCents, currency, true);
   });
 }
 
@@ -257,9 +287,10 @@ function holdResult(
   eventId: string,
   anchorReservationId: string,
   depositCents: number,
-  currency: string
+  currency: string,
+  created: boolean
 ): HoldOutcome {
-  return { kind: "held", venueId, eventId, anchorReservationId, depositCents, currency };
+  return { kind: "held", venueId, eventId, anchorReservationId, depositCents, currency, created };
 }
 
 /** Frees every unpaid hold of one event and leaves its proposal open to accept again. */
@@ -314,6 +345,45 @@ export async function finalizeEventAccept(
   });
 }
 
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+const isTransient = (error: unknown): boolean =>
+  error instanceof StripeOperationError && error.isRetriable;
+
+/** Creates the intent, retrying transient Stripe errors; the idempotency key makes a retry safe. */
+async function createIntentWithRetry(
+  held: Extract<HoldOutcome, { kind: "held" }>,
+  deps: AcceptDeps
+) {
+  const { eventId, anchorReservationId, depositCents, currency } = held;
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await deps.payments.createPaymentIntent({
+        amountCents: depositCents,
+        currency,
+        reservationId: anchorReservationId,
+        // Same intent on every replay (key = event + amount): a double click never charges twice.
+        idempotencyKey: `${eventId}:paymentIntent:${depositCents}`,
+      });
+    } catch (error) {
+      if (!isTransient(error) || attempt >= STRIPE_ATTEMPTS) throw error;
+      logger.warn(
+        { eventId, attempt, ...errorFields(error) },
+        "Event deposit intent failed; retrying"
+      );
+      await sleep((deps.retryDelayMs ?? STRIPE_RETRY_DELAY_MS) * attempt);
+    }
+  }
+}
+
+/** Loggable facts about an error: never the message body of a Stripe error (it can echo request data). */
+function errorFields(error: unknown): { stripeType?: string; code?: string; name?: string } {
+  if (error instanceof StripeOperationError) {
+    return { stripeType: error.stripeType, code: error.code };
+  }
+  return { name: error instanceof Error ? error.name : typeof error };
+}
+
 /** Starts (or replays) the manual-capture deposit for the held event and returns what the page needs. */
 async function startDeposit(
   held: Extract<HoldOutcome, { kind: "held" }>,
@@ -321,13 +391,7 @@ async function startDeposit(
 ): Promise<AcceptOutcome> {
   const { eventId, anchorReservationId, depositCents, currency, venueId } = held;
   try {
-    // Same intent on every replay (key = event + amount): a double click never charges twice.
-    const intent = await deps.payments.createPaymentIntent({
-      amountCents: depositCents,
-      currency,
-      reservationId: anchorReservationId,
-      idempotencyKey: `${eventId}:paymentIntent:${depositCents}`,
-    });
+    const intent = await createIntentWithRetry(held, deps);
     const deposit =
       (await deps.deposits.getByReservationId(anchorReservationId)) ??
       (await deps.deposits
@@ -350,8 +414,23 @@ async function startDeposit(
       amountCents: depositCents,
       currency,
     };
-  } catch {
-    await releaseEventHold(venueId, eventId);
+  } catch (error) {
+    logger.error(
+      { eventId, venueId, created: held.created, phase: "deposit", ...errorFields(error) },
+      "Event deposit could not be started"
+    );
+    // Only a hold this call made is ours to free; a live hold from an earlier attempt is shared.
+    if (held.created) {
+      try {
+        await releaseEventHold(venueId, eventId);
+      } catch (releaseError) {
+        // The 15-minute expiry still frees the tables; never turn a 502 into a 500.
+        logger.error(
+          { eventId, venueId, phase: "release", ...errorFields(releaseError) },
+          "Releasing the event hold failed; it will lapse on its own"
+        );
+      }
+    }
     return { kind: "payment_unavailable" };
   }
 }
