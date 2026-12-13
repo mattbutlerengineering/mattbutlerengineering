@@ -234,6 +234,7 @@ export const generatedSchemas = {
     action: z.string().optional(),
     variant: z.enum(["elevated", "flat"]).optional(),
     size: z.enum(["md", "sm"]).optional(),
+    announce: z.boolean().optional(),
   }),
   ErrorBoundary: z.object({
     fallback: z.string().optional(),
