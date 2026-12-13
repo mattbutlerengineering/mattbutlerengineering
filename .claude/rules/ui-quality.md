@@ -20,6 +20,11 @@ Before writing UI text, read the
 [content design guide](../../packages/rialto/docs/content/index.md): one
 canonical term per concept, message templates, component text limits.
 
+Before composing a screen, follow the
+[design patterns](../../packages/rialto/docs/patterns/index.md) (forms,
+destructive confirmation, data tables, feedback) and their
+[best practices](../../packages/rialto/docs/patterns/best-practices.md).
+
 ## Agent-built tells — what a generated page looks like
 
 - [ ] `agent-built/unrequested-dark-theme` — no accidental dark canvas; a

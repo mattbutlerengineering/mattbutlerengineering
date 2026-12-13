@@ -143,6 +143,8 @@ Before choosing a component, consult the [component decision tree](./docs/decisi
 
 Before writing any UI text (labels, buttons, errors, empty states), read the [content design guide](./docs/content/index.md); its vocabulary is `docs/content/vocabulary.json`.
 
+Before composing components into a screen (forms, confirmations, data tables, feedback), follow the [design patterns](./docs/patterns/index.md) and its [best practices](./docs/patterns/best-practices.md); a new pattern copies `docs/patterns/TEMPLATE.md`, and `scripts/patterns-structure.test.ts` checks its sections.
+
 Before writing any page UI, read `.claude/rules/ui-quality.md` — the tells the daily ui-quality loop files, each answered by a token rule above.
 
 ## Commands
