@@ -143,10 +143,10 @@ function ReservationBlockComponent({
                 <span className={styles.statusWord} data-testid="reservation-block-status-word">
                   {statusWord}
                 </span>
-                {/* The margin draws the gap; this space is only for the text. Without it the
-                    visible text reads "Pending4", which the accessible name does not contain
-                    (WCAG 2.5.3). Out of flow, so it adds no width. */}
-                <span className={styles.statusGap}> </span>
+                {/* A text node of the details line, not an element of its own: axe drops the text of
+                    an element it judges clipped, and a one-space span past the edge of a narrow
+                    block read "Cancelled3" as one word (WCAG 2.5.3, #11967). The space is also
+                    the visible gap, so the status word carries no margin. */}{" "}
               </>
             )}
             {reservation.partySize} · {startTime}
