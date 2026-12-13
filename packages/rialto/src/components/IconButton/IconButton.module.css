@@ -43,3 +43,8 @@
     block-size: 44px;
   }
 }
+
+/* Decorative wrapper: hidden from assistive tech, invisible to layout. */
+.icon {
+  display: contents;
+}
