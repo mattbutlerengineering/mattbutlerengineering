@@ -12,23 +12,17 @@ export interface ErrorRetryBannerProps {
   /** The raw request line (`describeApiError(err).raw`), kept behind "Show details". */
   details?: string;
   onRetry?: () => void;
-  onDismiss?: () => void;
 }
 
 /* ── Component ───────────────────────────────── */
 
 /**
  * The only rendering of an error to a person. `Alert variant="error"` carries `role="alert"`, so
- * the title and detail are announced once, together; Retry, "Show details" and dismiss appear only
- * when the surface supplies them.
+ * the title and detail are announced once, together; Retry and "Show details" appear only when the
+ * surface supplies them. An error is never dismissible (rialto Alert); the surface clears it on
+ * retry or on the next action.
  */
-export function ErrorRetryBanner({
-  title,
-  error,
-  details,
-  onRetry,
-  onDismiss,
-}: ErrorRetryBannerProps) {
+export function ErrorRetryBanner({ title, error, details, onRetry }: ErrorRetryBannerProps) {
   const { t } = useTranslation();
   const hasDetails = details !== undefined && details.trim() !== "";
 
@@ -37,8 +31,6 @@ export function ErrorRetryBanner({
       <Alert
         variant="error"
         title={title}
-        dismissible={!!onDismiss}
-        onDismiss={onDismiss}
         actions={
           onRetry ? (
             <Button variant="secondary" size="md" onClick={onRetry} className={styles.retry}>

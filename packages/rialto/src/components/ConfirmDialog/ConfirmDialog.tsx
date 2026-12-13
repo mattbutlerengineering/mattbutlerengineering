@@ -1,4 +1,5 @@
 import { useRef, useEffect, forwardRef } from "react";
+import { Loader2 } from "lucide-react";
 import { Dialog } from "../Dialog/Dialog";
 import { cn } from "../../utils/class-composer";
 import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
@@ -71,8 +72,14 @@ export interface ConfirmDialogProps {
   cancelLabel?: string;
   /** "destructive" renders a red confirm button and focuses cancel by default */
   variant?: "default" | "destructive";
+  /** Shows a loading cue on confirm and blocks both actions and dismissal — guards against a double-click while the confirmed action is in flight. */
+  isPending?: boolean;
   className?: string;
 }
+
+// While a confirmed action is in flight Escape, the backdrop and the close button must not dismiss
+// the dialog. The buttons use aria-disabled (not disabled) so the focused one keeps focus.
+const ignore = () => {};
 
 export const ConfirmDialog = forwardRef<HTMLDivElement, ConfirmDialogProps>(function ConfirmDialog(
   {
@@ -84,6 +91,7 @@ export const ConfirmDialog = forwardRef<HTMLDivElement, ConfirmDialogProps>(func
     confirmLabel,
     cancelLabel,
     variant = "default",
+    isPending = false,
     className,
   },
   ref
@@ -116,7 +124,7 @@ export const ConfirmDialog = forwardRef<HTMLDivElement, ConfirmDialogProps>(func
       ref={ref}
       className={className}
       open={open}
-      onClose={onCancel}
+      onClose={isPending ? ignore : onCancel}
       role={variant === "destructive" ? "alertdialog" : "dialog"}
       title={title}
       description={description}
@@ -126,11 +134,20 @@ export const ConfirmDialog = forwardRef<HTMLDivElement, ConfirmDialogProps>(func
             type="button"
             ref={cancelRef}
             className={cn(styles.button, styles.cancel)}
-            onClick={onCancel}
+            onClick={isPending ? undefined : onCancel}
+            aria-disabled={isPending || undefined}
           >
             {cancelLabel ?? messages.cancel}
           </button>
-          <button type="button" ref={confirmRef} className={confirmClass} onClick={onConfirm}>
+          <button
+            type="button"
+            ref={confirmRef}
+            className={confirmClass}
+            onClick={isPending ? undefined : onConfirm}
+            aria-disabled={isPending || undefined}
+            aria-busy={isPending || undefined}
+          >
+            {isPending && <Loader2 className={styles.spinner} size={14} aria-hidden />}
             {confirmLabel ?? messages.confirm}
           </button>
         </>

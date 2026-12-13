@@ -35,5 +35,4 @@ Use `variant` for meaning, `selected` for state. Do not make a status out of a T
 
 ## Gaps
 
-- No 44px touch floor rule found in its CSS.
 - The remove label uses `String(children)`, so a non-string child yields a poor name.

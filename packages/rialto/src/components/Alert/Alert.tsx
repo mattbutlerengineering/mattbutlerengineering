@@ -109,6 +109,9 @@ export const Alert = forwardRef<HTMLDivElement, AlertProps>(
     const { messages } = useRialtoLocale();
     const [visible, setVisible] = useState(true);
     const { precision, reduced: shouldReduceMotion } = useMotionPreset();
+    // An error demands the reader's acknowledgement or a fix — letting it be
+    // dismissed away loses that signal, so the variant wins over the prop.
+    const canDismiss = dismissible && variant !== "error";
 
     function handleDismiss(event: MouseEvent<HTMLButtonElement>) {
       const root = event.currentTarget.closest<HTMLElement>('[role="alert"], [role="status"]');
@@ -139,7 +142,7 @@ export const Alert = forwardRef<HTMLDivElement, AlertProps>(
               {actions && <div className={styles.actions}>{actions}</div>}
             </div>
 
-            {dismissible && (
+            {canDismiss && (
               <button
                 type="button"
                 className={styles.close}

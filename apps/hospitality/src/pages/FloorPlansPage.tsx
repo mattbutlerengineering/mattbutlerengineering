@@ -191,7 +191,6 @@ export function FloorPlansPage() {
             error={loadFailure.detail}
             details={loadFailure.raw}
             onRetry={refetch}
-            onDismiss={() => {}}
           />
         )}
 
@@ -200,7 +199,6 @@ export function FloorPlansPage() {
             title={actionFailure.title}
             error={actionFailure.detail}
             details={actionFailure.raw}
-            onDismiss={() => setActionFailure(null)}
           />
         )}
 

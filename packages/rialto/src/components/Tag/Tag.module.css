@@ -137,3 +137,14 @@
   flex-wrap: wrap;
   gap: var(--rialto-space-2xs);
 }
+
+/* Coarse-pointer (touch) devices need a 44px WCAG 2.5.8 target-size floor on
+   every clickable surface the Tag renders; the static display chip is
+   unaffected since it has no interactive target. */
+@media (pointer: coarse) {
+  .interactive,
+  .labelButton,
+  .dismiss {
+    min-block-size: 44px;
+  }
+}

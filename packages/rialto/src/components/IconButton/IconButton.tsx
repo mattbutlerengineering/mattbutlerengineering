@@ -1,5 +1,6 @@
 import { forwardRef, type ReactNode } from "react";
 import { Button, type ButtonProps } from "../Button/Button";
+import { Tooltip } from "../Tooltip/Tooltip";
 import { cn, variantClass } from "../../utils/class-composer";
 import styles from "./IconButton.module.css";
 
@@ -26,21 +27,30 @@ export interface IconButtonProps extends Omit<
    * control has no text content, so omitting this is a compile error.
    */
   "aria-label": string;
+  /**
+   * Shows a hover/focus tooltip so sighted mouse users get a visible name too.
+   * `true` reuses `aria-label`; a node gives different tooltip content.
+   */
+  tooltip?: ReactNode | true;
 }
 
 export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(function IconButton(
-  { icon, variant = "ghost", size = "md", type = "button", className, ...props },
+  { icon, variant = "ghost", size = "md", type = "button", className, tooltip, ...props },
   ref
 ) {
   const classes = cn(styles.iconButton, variantClass(styles, size, "md"), className);
 
-  return (
+  const button = (
     <Button ref={ref} variant={variant} type={type} className={classes} {...props}>
       <span className={styles.icon} aria-hidden="true">
         {icon}
       </span>
     </Button>
   );
+
+  if (!tooltip) return button;
+
+  return <Tooltip content={tooltip === true ? props["aria-label"] : tooltip}>{button}</Tooltip>;
 });
 
 IconButton.displayName = "IconButton";

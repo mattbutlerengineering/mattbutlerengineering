@@ -63,12 +63,13 @@ Badge (span)
 
 > See `registry.json` for authoritative prop types.
 
-| Prop       | Type                                                         | Default     | Required | Description                        |
-| ---------- | ------------------------------------------------------------ | ----------- | -------- | ---------------------------------- |
-| `children` | `ReactNode`                                                  | —           | Yes      | Label text                         |
-| `variant`  | `"neutral" \| "accent" \| "success" \| "warning" \| "error"` | `"neutral"` | No       | Color variant — no "info" variant  |
-| `size`     | `"sm" \| "md"`                                               | `"md"`      | No       | Compact or default size            |
-| `dot`      | `boolean`                                                    | `undefined` | No       | Show a status dot before the label |
+| Prop       | Type                                                         | Default     | Required | Description                                    |
+| ---------- | ------------------------------------------------------------ | ----------- | -------- | ---------------------------------------------- |
+| `children` | `ReactNode`                                                  | —           | Yes      | Label text                                     |
+| `variant`  | `"neutral" \| "accent" \| "success" \| "warning" \| "error"` | `"neutral"` | No       | Color variant — no "info" variant              |
+| `size`     | `"sm" \| "md"`                                               | `"md"`      | No       | Compact or default size                        |
+| `dot`      | `boolean`                                                    | `undefined` | No       | Show a status dot before the label             |
+| `announce` | `boolean`                                                    | `undefined` | No       | Announce label changes in a polite live region |
 
 ## Accessibility
 

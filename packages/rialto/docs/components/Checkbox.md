@@ -36,5 +36,4 @@ Default, hover, focus, checked, unchecked, indeterminate (`indeterminate`, for a
 
 ## Gaps
 
-- No 44px touch floor rule found in its CSS (ADR-054 covers Button, Input, IconButton).
-- No built-in error text slot; callers must wire `aria-describedby` themselves.
+None found.

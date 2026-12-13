@@ -102,6 +102,15 @@ describe("Alert", () => {
       await user.click(screen.getByRole("button", { name: /dismiss/i }));
       expect(onDismiss).toHaveBeenCalledTimes(1);
     });
+
+    it("never renders a dismiss button on an error Alert, even when dismissible is true", () => {
+      render(
+        <Alert variant="error" dismissible>
+          Something failed
+        </Alert>
+      );
+      expect(screen.queryByRole("button", { name: /dismiss/i })).not.toBeInTheDocument();
+    });
   });
 
   describe("icon rendering", () => {

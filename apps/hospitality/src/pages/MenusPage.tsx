@@ -89,12 +89,7 @@ export function MenusPage() {
 
       <div data-testid="primary-content">
         {failure && (
-          <ErrorRetryBanner
-            title={failure.title}
-            error={failure.detail}
-            details={failure.raw}
-            onDismiss={() => setFailure(null)}
-          />
+          <ErrorRetryBanner title={failure.title} error={failure.detail} details={failure.raw} />
         )}
 
         {menuId && selectedVenueId && (

@@ -279,7 +279,6 @@ export function GuestsPage({ _useGuestDirectory }: GuestsPageProps = {}) {
             error={loadFailure.detail}
             details={loadFailure.raw}
             onRetry={refetch}
-            onDismiss={() => {}}
           />
         )}
 

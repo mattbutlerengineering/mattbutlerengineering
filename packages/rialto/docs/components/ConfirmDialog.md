@@ -33,4 +33,4 @@ Hospitality has 13 files using it; keep it the only confirmation component. Use 
 
 ## Gaps
 
-- No pending state: a confirm that calls an API gives no loading cue or double-click guard in the component.
+None found.

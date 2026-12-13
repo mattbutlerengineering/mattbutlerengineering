@@ -157,6 +157,30 @@ describe("Checkbox", () => {
       expect(screen.getByRole("checkbox")).not.toHaveAttribute("aria-required");
     });
   });
+
+  describe("error", () => {
+    it("renders the error text and marks the input invalid", () => {
+      render(<Checkbox label="Accept terms" error="You must accept the terms" />);
+      const input = screen.getByRole("checkbox");
+      expect(screen.getByText("You must accept the terms")).toBeInTheDocument();
+      expect(input).toHaveAttribute("aria-invalid", "true");
+    });
+
+    it("describes the input with the error text", () => {
+      render(<Checkbox label="Accept terms" error="You must accept the terms" />);
+      const input = screen.getByRole("checkbox");
+      const describedBy = input.getAttribute("aria-describedby");
+      expect(describedBy).not.toBeNull();
+      expect(document.getElementById(describedBy as string)).toHaveTextContent(
+        "You must accept the terms"
+      );
+    });
+
+    it("renders no error text when error is omitted", () => {
+      render(<Checkbox label="Accept terms" />);
+      expect(screen.queryByRole("checkbox")).not.toHaveAttribute("aria-invalid", "true");
+    });
+  });
 });
 
 describe("Radio", () => {

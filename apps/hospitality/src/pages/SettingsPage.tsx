@@ -205,11 +205,7 @@ export function SettingsPage() {
       <PageHeader title={t("settings.title")} description={t("settings.description")} />
 
       <Stack gap="md">
-        {error && (
-          <Alert variant="error" dismissible onDismiss={() => setError(null)}>
-            {error}
-          </Alert>
-        )}
+        {error && <Alert variant="error">{error}</Alert>}
 
         {successMessage && (
           <Alert variant="success" dismissible onDismiss={() => setSuccessMessage(null)}>

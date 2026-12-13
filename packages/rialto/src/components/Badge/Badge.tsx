@@ -19,15 +19,23 @@ export interface BadgeProps extends Omit<HTMLAttributes<HTMLSpanElement>, "color
   size?: "sm" | "md";
   /** Show a status dot before the label */
   dot?: boolean;
+  /** Announce the label to screen readers when it changes (a status badge). Off by default so badges in table rows and counts stay silent. */
+  announce?: boolean;
   children: ReactNode;
 }
 
 export const Badge = forwardRef<HTMLSpanElement, BadgeProps>(
-  ({ variant = "neutral", size = "md", dot, className, children, ...props }, ref) => {
+  ({ variant = "neutral", size = "md", dot, announce, className, children, ...props }, ref) => {
     const classes = cn(styles.badge, styles[variant], variantClass(styles, size, "md"), className);
 
     return (
-      <span ref={ref} className={classes} {...props}>
+      <span
+        ref={ref}
+        className={classes}
+        aria-live={announce ? "polite" : undefined}
+        aria-atomic={announce ? true : undefined}
+        {...props}
+      >
         {dot && <span className={styles.dot} />}
         {children}
       </span>

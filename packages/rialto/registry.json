@@ -522,6 +522,12 @@
           "type": "boolean | undefined",
           "required": false,
           "description": "Show a status dot before the label"
+        },
+        {
+          "name": "announce",
+          "type": "boolean | undefined",
+          "required": false,
+          "description": "Announce the label to screen readers when it changes (a status badge). Off by default so badges in table rows and counts stay silent."
         }
       ],
       "slots": [
@@ -542,7 +548,7 @@
       "props": [
         {
           "name": "variant",
-          "type": "\"info\" | \"warning\" | \"error\" | \"accent\" | undefined",
+          "type": "\"info\" | \"success\" | \"warning\" | \"error\" | \"accent\" | undefined",
           "required": false,
           "description": "Visual and semantic variant",
           "default": "\"info\"",
@@ -550,6 +556,7 @@
             "accent",
             "error",
             "info",
+            "success",
             "warning"
           ]
         },
@@ -722,6 +729,12 @@
           "type": "string | undefined",
           "required": false,
           "description": "Optional text to show while loading. If omitted, original children are shown."
+        },
+        {
+          "name": "announce",
+          "type": "boolean | undefined",
+          "required": false,
+          "description": "Announce the loading label (and the restored label) in a polite live region. Off by default: a live region on every button would be noisy."
         }
       ],
       "slots": [
@@ -1251,6 +1264,12 @@
           "description": "Secondary text rendered below the label"
         },
         {
+          "name": "error",
+          "type": "string | undefined",
+          "required": false,
+          "description": "Validation error text, rendered below the label and wired to aria-invalid/aria-describedby."
+        },
+        {
           "name": "className",
           "type": "string | undefined",
           "required": false,
@@ -1656,6 +1675,13 @@
             "default",
             "destructive"
           ]
+        },
+        {
+          "name": "isPending",
+          "type": "boolean | undefined",
+          "required": false,
+          "description": "Shows a loading cue on confirm and blocks both actions and dismissal — guards against a double-click while the confirmed action is in flight.",
+          "default": "false"
         },
         {
           "name": "className",
@@ -3718,6 +3744,12 @@
           "description": "Accessible label announced by screen readers. REQUIRED — an icon-only\ncontrol has no text content, so omitting this is a compile error."
         },
         {
+          "name": "tooltip",
+          "type": "ReactNode",
+          "required": false,
+          "description": "Shows a hover/focus tooltip so sighted mouse users get a visible name too.\n`true` reuses `aria-label`; a node gives different tooltip content."
+        },
+        {
           "name": "className",
           "type": "string | undefined",
           "required": false
@@ -3749,6 +3781,12 @@
             "primary",
             "secondary"
           ]
+        },
+        {
+          "name": "announce",
+          "type": "boolean | undefined",
+          "required": false,
+          "description": "Announce the loading label (and the restored label) in a polite live region. Off by default: a live region on every button would be noisy."
         }
       ],
       "slots": [],

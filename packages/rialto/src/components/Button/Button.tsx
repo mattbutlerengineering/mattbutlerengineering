@@ -32,6 +32,8 @@ export interface ButtonProps extends Omit<
   isLoading?: boolean;
   /** Optional text to show while loading. If omitted, original children are shown. */
   loadingText?: string;
+  /** Announce the loading label (and the restored label) in a polite live region. Off by default: a live region on every button would be noisy. */
+  announce?: boolean;
 }
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
@@ -44,6 +46,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
       disabled,
       isLoading,
       loadingText,
+      announce,
       onClick,
       type = "button",
       ...props
@@ -85,7 +88,11 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         {isLoading && (
           <Loader2 className={styles.spinner} size={size === "sm" ? 14 : 18} aria-hidden />
         )}
-        <span className={isLoading ? styles.contentHidden : undefined}>
+        <span
+          className={isLoading ? styles.contentHidden : undefined}
+          aria-live={announce ? "polite" : undefined}
+          aria-atomic={announce ? true : undefined}
+        >
           {isLoading && loadingText ? loadingText : children}
         </span>
       </motion.button>

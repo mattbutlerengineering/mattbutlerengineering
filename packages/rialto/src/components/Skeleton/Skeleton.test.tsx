@@ -110,6 +110,26 @@ describe("Skeleton", () => {
       expect(ref.current).toBeInstanceOf(HTMLDivElement);
     });
   });
+
+  describe("outside a SkeletonGroup", () => {
+    it("warns in dev that a bare Skeleton is silent to screen readers", () => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      render(<Skeleton />);
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining("SkeletonGroup"));
+      warn.mockRestore();
+    });
+
+    it("does not warn when rendered inside a SkeletonGroup", () => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      render(
+        <SkeletonGroup>
+          <Skeleton />
+        </SkeletonGroup>
+      );
+      expect(warn).not.toHaveBeenCalled();
+      warn.mockRestore();
+    });
+  });
 });
 
 describe("SkeletonGroup", () => {

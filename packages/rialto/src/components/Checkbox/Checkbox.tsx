@@ -37,6 +37,8 @@ export interface CheckboxProps {
   disabledReason?: string;
   /** Secondary text rendered below the label */
   description?: string;
+  /** Validation error text, rendered below the label and wired to aria-invalid/aria-describedby. */
+  error?: string;
   className?: string;
 }
 
@@ -52,6 +54,7 @@ export const Checkbox = forwardRef<HTMLDivElement, CheckboxProps>(
       disabled = false,
       disabledReason,
       description,
+      error,
       className = "",
       "aria-describedby": ariaDescribedBy,
       "aria-invalid": ariaInvalid,
@@ -60,7 +63,10 @@ export const Checkbox = forwardRef<HTMLDivElement, CheckboxProps>(
   ) => {
     const id = useId();
     const descId = useId();
-    const describedBy = [description ? descId : null, ariaDescribedBy].filter(Boolean).join(" ");
+    const errorId = useId();
+    const describedBy = [description ? descId : null, error ? errorId : null, ariaDescribedBy]
+      .filter(Boolean)
+      .join(" ");
     const motionPreset = useMotionPreset();
     const [uncontrolledChecked, setUncontrolledChecked] = useState(defaultChecked);
     const isControlled = checkedProp !== undefined;
@@ -84,7 +90,7 @@ export const Checkbox = forwardRef<HTMLDivElement, CheckboxProps>(
               disabled={disabled}
               data-indeterminate={indeterminate || undefined}
               aria-describedby={describedBy || undefined}
-              aria-invalid={ariaInvalid}
+              aria-invalid={ariaInvalid ?? (error ? true : undefined)}
               ref={(el) => {
                 if (el) el.indeterminate = indeterminate;
               }}
@@ -144,6 +150,12 @@ export const Checkbox = forwardRef<HTMLDivElement, CheckboxProps>(
               <Lock size={12} aria-hidden className={styles.lockIcon} />
             )}
           </label>
+          {error && (
+            <span id={errorId} className={styles.checkboxError}>
+              <CircleAlert size={14} aria-hidden />
+              {error}
+            </span>
+          )}
         </div>
       </DisabledTooltip>
     );

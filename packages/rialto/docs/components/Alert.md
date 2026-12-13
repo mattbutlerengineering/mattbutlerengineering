@@ -34,4 +34,4 @@ Use the variant that matches severity, not the colour you want. `onDismiss` with
 
 ## Gaps
 
-- Nothing prevents an `error` Alert from being `dismissible`.
+None found.

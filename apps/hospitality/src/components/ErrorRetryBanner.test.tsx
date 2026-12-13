@@ -9,26 +9,17 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
     children,
     variant,
     title,
-    dismissible,
-    onDismiss,
     actions,
   }: {
     children: ReactNode;
     variant?: string;
     title?: string;
-    dismissible?: boolean;
-    onDismiss?: () => void;
     actions?: ReactNode;
   }) => (
     <div data-testid="alert" data-variant={variant}>
       {title && <p data-testid="alert-title">{title}</p>}
       <div data-testid="alert-content">{children}</div>
       {actions && <div data-testid="alert-actions">{actions}</div>}
-      {dismissible && (
-        <button data-testid="dismiss-button" onClick={onDismiss}>
-          Dismiss
-        </button>
-      )}
     </div>
   ),
   Button: ({
@@ -88,22 +79,6 @@ describe("ErrorRetryBanner", () => {
     const retryButton = screen.getByTestId("retry-button");
     expect(retryButton.getAttribute("data-variant")).toBe("secondary");
     expect(retryButton.getAttribute("data-size")).toBe("md");
-  });
-
-  it("should show dismiss button when onDismiss is provided", () => {
-    const onDismiss = vi.fn();
-
-    render(<ErrorRetryBanner error="Error" onRetry={() => {}} onDismiss={onDismiss} />);
-
-    const dismissButton = screen.getByTestId("dismiss-button");
-    fireEvent.click(dismissButton);
-    expect(onDismiss).toHaveBeenCalledTimes(1);
-  });
-
-  it("should not show dismiss button when onDismiss is not provided", () => {
-    render(<ErrorRetryBanner error="Error" onRetry={() => {}} />);
-
-    expect(screen.queryByTestId("dismiss-button")).toBeNull();
   });
 
   it("renders the surface title above the detail sentence", () => {

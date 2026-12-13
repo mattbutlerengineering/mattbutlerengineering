@@ -32,4 +32,4 @@ Compose a group that mirrors the loaded layout and swap it for the content in pl
 
 ## Gaps
 
-- Bare Skeletons give assistive tech no loading cue; most hospitality uses are bare.
+- A bare Skeleton still gives assistive tech no loading cue. A dev-only `console.warn` fires when one is not inside a `SkeletonGroup`; production behaviour is unchanged and most hospitality uses are still bare.

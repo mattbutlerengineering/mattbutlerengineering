@@ -242,3 +242,11 @@
     border: 1px solid CanvasText;
   }
 }
+
+/* Coarse-pointer (touch) devices need a 44px WCAG 2.5.8 target-size floor;
+   mouse/trackpad users keep the compact row height. */
+@media (pointer: coarse) {
+  .trigger {
+    min-block-size: 44px;
+  }
+}

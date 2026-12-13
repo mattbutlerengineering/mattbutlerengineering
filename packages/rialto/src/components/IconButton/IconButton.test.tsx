@@ -37,6 +37,27 @@ describe("IconButton", () => {
     });
   });
 
+  describe("tooltip", () => {
+    it("renders no tooltip bubble by default", () => {
+      render(<IconButton icon={<StarIcon />} aria-label="Favourite" />);
+      expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+    });
+
+    it("shows a tooltip using the aria-label when tooltip is true", async () => {
+      const user = userEvent.setup();
+      render(<IconButton icon={<StarIcon />} aria-label="Favourite" tooltip />);
+      await user.hover(screen.getByRole("button"));
+      expect(await screen.findByRole("tooltip")).toHaveTextContent("Favourite");
+    });
+
+    it("shows custom tooltip content when given a node", async () => {
+      const user = userEvent.setup();
+      render(<IconButton icon={<StarIcon />} aria-label="Favourite" tooltip="Add to favourites" />);
+      await user.hover(screen.getByRole("button"));
+      expect(await screen.findByRole("tooltip")).toHaveTextContent("Add to favourites");
+    });
+  });
+
   describe("composes Button", () => {
     it("renders Button's base class rather than a bespoke button", () => {
       render(<IconButton icon={<StarIcon />} aria-label="Favourite" />);

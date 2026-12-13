@@ -34,5 +34,4 @@ Default variant is `ghost` (Button's is `secondary`). Same sizes as Button. Use 
 
 ## Gaps
 
-- No `aria-hidden` is applied to the icon for you.
-- No tooltip is built in, so sighted mouse users get no name on hover. Wrap it in a Tooltip if the icon is not obvious.
+None found.

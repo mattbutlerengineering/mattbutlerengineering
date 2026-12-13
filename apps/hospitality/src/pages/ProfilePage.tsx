@@ -295,12 +295,7 @@ export function ProfilePage() {
         )}
 
         {saveError && (
-          <Alert
-            variant="error"
-            title={t("profile.saveError")}
-            dismissible
-            onDismiss={() => setSaveError(null)}
-          >
+          <Alert variant="error" title={t("profile.saveError")}>
             {saveError}
           </Alert>
         )}

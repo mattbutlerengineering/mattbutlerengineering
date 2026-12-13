@@ -164,12 +164,7 @@ export function MenuEditor({
       </div>
 
       {failure && (
-        <ErrorRetryBanner
-          title={failure.title}
-          error={failure.detail}
-          details={failure.raw}
-          onDismiss={() => setFailure(null)}
-        />
+        <ErrorRetryBanner title={failure.title} error={failure.detail} details={failure.raw} />
       )}
 
       <MenuDetailsForm

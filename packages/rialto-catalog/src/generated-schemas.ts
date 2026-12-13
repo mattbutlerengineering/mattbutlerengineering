@@ -43,10 +43,11 @@ export const generatedSchemas = {
     variant: z.enum(["accent", "error", "neutral", "success", "warning"]).optional(),
     size: z.enum(["md", "sm"]).optional(),
     dot: z.boolean().optional(),
+    announce: z.boolean().optional(),
     children: z.string(),
   }),
   Banner: z.object({
-    variant: z.enum(["accent", "error", "info", "warning"]).optional(),
+    variant: z.enum(["accent", "error", "info", "success", "warning"]).optional(),
     dismissible: z.boolean().optional(),
     action: z.string().optional(),
   }),
@@ -64,6 +65,7 @@ export const generatedSchemas = {
     size: z.enum(["lg", "md", "sm"]).optional(),
     isLoading: z.boolean().optional(),
     loadingText: z.string().optional(),
+    announce: z.boolean().optional(),
   }),
   Calendar: z.object({
     min: z.string().optional(),
@@ -98,6 +100,7 @@ export const generatedSchemas = {
     disabled: z.boolean().optional(),
     disabledReason: z.string().optional(),
     description: z.string().max(80).optional(),
+    error: z.string().optional(),
   }),
   Collapsible: z.object({
     open: z.boolean().optional(),
@@ -135,6 +138,7 @@ export const generatedSchemas = {
     confirmLabel: z.string().max(24).optional(),
     cancelLabel: z.string().max(24).optional(),
     variant: z.enum(["default", "destructive"]).optional(),
+    isPending: z.boolean().optional(),
   }),
   ContextMenu: z.object({
     items: z.array(z.object({ type: z.enum(["item", "divider", "label"]).optional(), id: z.string().optional(), label: z.string().max(40).optional(), shortcut: z.string().max(12).optional(), disabled: z.boolean().optional(), destructive: z.boolean().optional() })),
@@ -299,8 +303,10 @@ export const generatedSchemas = {
   IconButton: z.object({
     icon: z.string().optional(),
     "aria-label": z.string(),
+    tooltip: z.string().optional(),
     size: z.enum(["lg", "md", "sm"]).optional(),
     variant: z.enum(["ghost", "primary", "secondary"]).optional(),
+    announce: z.boolean().optional(),
   }),
   ImageUpload: z.object({
     value: z.string().optional(),
