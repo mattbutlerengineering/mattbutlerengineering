@@ -1418,6 +1418,7 @@
     },
     "card": {
       "specialOccasion": "Special Occasion",
+      "loadFailedTitle": "Guest profile unavailable",
       "loadFailed": "Failed to load guest profile.",
       "retry": "Retry",
       "allergyAlert": "Allergy Alert",

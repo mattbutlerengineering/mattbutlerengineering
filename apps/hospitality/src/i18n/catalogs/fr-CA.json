@@ -1457,6 +1457,7 @@
     },
     "card": {
       "specialOccasion": "Occasion spéciale",
+      "loadFailedTitle": "Profil du client indisponible",
       "loadFailed": "Impossible de charger le profil du client.",
       "retry": "Réessayer",
       "allergyAlert": "Alerte allergie",

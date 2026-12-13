@@ -126,6 +126,18 @@ describe("GuestCard", () => {
       expect(screen.getByTestId("guest-card-error")).toBeDefined();
     });
 
+    it("titles the load-failure alert", () => {
+      mockUseGuest.mockReturnValue({
+        data: undefined,
+        isLoading: false,
+        error: new Error("Not found"),
+        refetch: vi.fn(),
+      });
+      render(<GuestCard guestId="guest-1" />);
+      expect(screen.getByText("Guest profile unavailable")).toBeDefined();
+      expect(screen.getByText("Failed to load guest profile.")).toBeDefined();
+    });
+
     it("renders retry button in error state", () => {
       const refetch = vi.fn();
       mockUseGuest.mockReturnValue({
