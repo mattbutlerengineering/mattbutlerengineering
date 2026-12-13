@@ -150,6 +150,28 @@ jobs:
           # three shards each drive a real postgres. Pinned by
           # scripts/__tests__/e2e-screenshots-workers.test.mjs. Refs #10009.
           HOSPITALITY_E2E_WORKERS: "2"
+          # Serve the production bundle, not the dev server (#10009). Every
+          # test gets a fresh browser context, so every `goto` re-fetches the
+          # module graph with a cold cache: 267 requests of on-demand-
+          # transformed modules under `vite dev` against 26 bundled ones under
+          # `vite preview`, measured at 1898 ms vs 1252 ms per cold navigation
+          # on the repo's own checkout (12 each, identical rendered page, zero
+          # console errors under both). Over ~925 navigations that is the
+          # largest remaining lever on this job.
+          #
+          # Safe HERE and only here, for the same reason the worker count is:
+          # this variant serves a bundle it just built, from a `dist/` that
+          # `Build hospitality and dependencies` above guarantees. `e2e.yml`
+          # builds `@mbe/hospitality^...` (dependencies, NOT the app), so it
+          # has no bundle to serve and must keep the dev server. Unmocked
+          # `/api/v1/*` calls are unchanged: vite resolves `preview.proxy`
+          # from `server.proxy` and both answer the dead upstream 502.
+          #
+          # The VITE_* values below are baked at BUILD time under preview, so
+          # the build runs inside the webServer command, where it inherits
+          # this step's env. Pinned by
+          # scripts/__tests__/e2e-screenshots-preview.test.mjs. Refs #10009.
+          HOSPITALITY_E2E_PREVIEW: "1"
           VITE_AUTH_AUTHORITY: https://${{ secrets.E2E_AUTH0_DOMAIN }}
           VITE_AUTH_CLIENT_ID: ${{ secrets.E2E_AUTH0_CLIENT_ID }}
           VITE_AUTH_AUDIENCE: ${{ secrets.E2E_AUTH0_AUDIENCE }}
