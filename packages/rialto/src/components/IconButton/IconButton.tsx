@@ -36,7 +36,9 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(functio
 
   return (
     <Button ref={ref} variant={variant} type={type} className={classes} {...props}>
-      {icon}
+      <span className={styles.icon} aria-hidden="true">
+        {icon}
+      </span>
     </Button>
   );
 });

@@ -20,6 +20,11 @@ describe("IconButton", () => {
       expect(screen.getByRole("button", { name: "Favourite" })).toBeInTheDocument();
     });
 
+    it("hides a bare icon from assistive tech so only the label is announced", () => {
+      render(<IconButton icon={<svg data-testid="bare" />} aria-label="Favourite" />);
+      expect(screen.getByTestId("bare").closest('[aria-hidden="true"]')).not.toBeNull();
+    });
+
     it("renders the provided icon inside the button", () => {
       render(<IconButton icon={<StarIcon />} aria-label="Favourite" />);
       const button = screen.getByRole("button");
