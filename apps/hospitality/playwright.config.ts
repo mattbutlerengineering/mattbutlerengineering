@@ -46,7 +46,7 @@ export default defineConfig({
   // fixtures/chat-stream/*.test.tsx) mirror vitest.config.ts's
   // `e2e/fixtures/**/*.test.{ts,tsx}` include and must stay out of Playwright.
   //
-  // visual.spec.ts belongs to playwright.visual.config.ts (Linux-only
+  // visual.spec.ts and chat-visual.spec.ts belong to playwright.visual.config.ts (Linux-only
   // baselines, its own workflow); running it here would double-run it.
   //
   // responsive-audit.spec.ts and responsive-auth.setup.ts belong to
@@ -64,6 +64,7 @@ export default defineConfig({
     "**/ui-quality-proposal-mock.test.ts",
     "**/launch-demo/*.test.ts",
     "**/visual.spec.ts",
+    "**/chat-visual.spec.ts",
   ],
   outputDir: "./e2e/test-results",
   fullyParallel: false,

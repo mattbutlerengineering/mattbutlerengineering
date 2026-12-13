@@ -1,0 +1,11 @@
+{
+  "description": "The server refuses a tool call; the panel words the refusal for staff.",
+  "ending": "complete",
+  "lines": [
+    {
+      "type": "permission_denied",
+      "toolName": "cancel_reservation",
+      "reason": "internal policy detail: cancel_reservation is not allowed in gen sessions"
+    }
+  ]
+}
