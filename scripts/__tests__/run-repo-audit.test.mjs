@@ -359,6 +359,7 @@ describe("REPO_AUDIT_CHECKS is the audit's source of truth", () => {
       "boundaries",
       "check-boundaries-coverage",
       "check-route-tools-test-coverage",
+      "check-coverage-ratchet",
     ]);
   });
 

@@ -13,6 +13,6 @@
       "statements": 80
     }
   },
-  "note": "Coverage thresholds enforced by CI workflow. Global threshold applies to the monorepo overall. Package-specific overrides apply to individual packages.",
+  "note": "Coverage thresholds enforced by CI workflow. Global threshold applies to the monorepo overall. Package-specific overrides apply to individual packages. Floors only rise: see docs/adr/ADR-061-coverage-floors-only-rise.md.",
   "enforcement": "The CI Gate job in `.github/workflows/ci.yml` (test job, 'Enforce repo-wide coverage threshold' step) aggregates coverage reports from all packages and fails the PR if coverage falls below these thresholds."
 }
