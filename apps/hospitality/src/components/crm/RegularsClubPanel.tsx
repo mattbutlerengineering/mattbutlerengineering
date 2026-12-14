@@ -16,6 +16,7 @@ import {
 } from "@mattbutlerengineering/rialto";
 import { useVenue } from "../../contexts/VenueContext.js";
 import { describeApiError } from "../../lib/describe-api-error.js";
+import { useDelayedLoading } from "../../hooks/useDelayedLoading.js";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { useInviteMember, useMembers, useRevokeMember } from "../../hooks/useRegularsClub.js";
 import styles from "./RegularsClubPanel.module.css";
@@ -56,6 +57,7 @@ export function RegularsClubPanel() {
   const { selectedVenueId } = useVenue();
   const fmt = useVenueFormat();
   const { data: members = [], isLoading, error } = useMembers({ venueId: selectedVenueId });
+  const showLoading = useDelayedLoading(isLoading);
   const invite = useInviteMember();
   const revoke = useRevokeMember();
   const [name, setName] = useState("");
@@ -135,9 +137,11 @@ export function RegularsClubPanel() {
         {error && !failure && <Alert variant="error">{describeApiError(error).detail}</Alert>}
 
         {isLoading ? (
-          <SkeletonGroup>
-            <Skeleton variant="card" width="100%" height={80} />
-          </SkeletonGroup>
+          showLoading ? (
+            <SkeletonGroup>
+              <Skeleton variant="card" width="100%" height={80} />
+            </SkeletonGroup>
+          ) : null
         ) : members.length === 0 ? (
           <Text color="secondary">{t("guests.regulars.empty")}</Text>
         ) : (

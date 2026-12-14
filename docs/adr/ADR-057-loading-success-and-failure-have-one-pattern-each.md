@@ -78,7 +78,7 @@ Rules:
 5. **Copy never shows a server reason or an internal tool name.** Say what happened and what to do, in the voice and limits of `packages/rialto/docs/content/`.
 6. **A save is confirmed by a Toast, not an inline success Alert.** Enforced by `loading-state-ratchet.test.ts`. Exception: a status the page itself reads on every visit (a guest's accepted proposal link, `ProposalPage`) is page state: it renders as a `role="status"` Card, not a Toast and not an Alert.
 7. **A Toast is never the only copy of an error** (message-templates). Not mechanically enforced; #11994 reviews today's error toasts.
-8. **200 ms is a target, not a rule.** `useDelayedLoading` (`apps/hospitality/src/hooks/`) implements the delay and is wired into `TeamRolesCard` and `AccessTokensCard`; elsewhere the placeholder still shows at once (#11992).
+8. **200 ms is a target, not a rule.** `useDelayedLoading` (`apps/hospitality/src/hooks/`) implements the delay and is wired into `TeamRolesCard`, `AccessTokensCard`, `ReservationList` and `RegularsClubPanel`; elsewhere the placeholder still shows at once (#11992).
 
 Open decision, empty announcement: `EmptyState` has no live region. A `role="alert"` attempt was reverted from #11975 because an assertive announcement on every empty list is noisy and broke `TimelineEmptyNight`. Any answer must be polite or caller-owned; this ADR does not mandate `role="alert"`.
 
