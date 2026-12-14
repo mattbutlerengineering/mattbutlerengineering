@@ -160,6 +160,8 @@ describe("Change regular hours previews before saving (F-UW.2)", () => {
     );
   const fill = () => {
     fireEvent.click(screen.getByRole("button", { name: "Remove service 1" }));
+    const removeServiceDialog1 = screen.getByRole("alertdialog", { name: "Remove service 1?" });
+    fireEvent.click(within(removeServiceDialog1).getByRole("button", { name: "Remove service 1" }));
     fireEvent.change(screen.getByLabelText("Starting"), { target: { value: "2026-11-02" } });
   };
 
@@ -216,6 +218,8 @@ describe("the schedule editor previews before saving (F3.2)", () => {
       )
     );
     fireEvent.click(screen.getByRole("button", { name: "Remove service 1" }));
+    const removeServiceDialog1 = screen.getByRole("alertdialog", { name: "Remove service 1?" });
+    fireEvent.click(within(removeServiceDialog1).getByRole("button", { name: "Remove service 1" }));
     expect(
       await screen.findByText("1 booking would fall outside these hours", {}, WAIT)
     ).toBeInTheDocument();
@@ -321,6 +325,8 @@ describe("dates that reach a schedule through a use_schedule rule (#7982 review)
   it("checks bookings from today on for a schedule edit, as the save does, and starts the strip on the rule's date", async () => {
     editor("regular");
     fireEvent.click(screen.getByRole("button", { name: "Remove service 1" }));
+    const removeServiceDialog1 = screen.getByRole("alertdialog", { name: "Remove service 1?" });
+    fireEvent.click(within(removeServiceDialog1).getByRole("button", { name: "Remove service 1" }));
     expect(
       await screen.findByText("1 booking would fall outside these hours", {}, WAIT)
     ).toBeInTheDocument();

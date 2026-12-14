@@ -112,6 +112,9 @@ function conflict(code: string, extra: Record<string, unknown> = {}) {
   } as never);
 }
 
+const INVALID_COPY =
+  "Those availability settings don’t add up. Check the hours and dates, then try again.";
+
 describe("AvailabilityDayEditor", () => {
   beforeAll(() => {
     window.HTMLElement.prototype.scrollIntoView = vi.fn();
@@ -621,7 +624,8 @@ describe("AvailabilityDayEditor", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save for this date" }));
 
     const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent("Lunch overlaps Dinner.");
+    expect(alert).toHaveTextContent(INVALID_COPY);
+    expect(alert).not.toHaveTextContent("Lunch overlaps Dinner.");
     expect(onFinished).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "Save for this date" })).toBeInTheDocument();
   });
@@ -929,7 +933,7 @@ describe("AvailabilityDayEditor", () => {
         })
       );
       fireEvent.click(within(dialog).getByRole("button", { name: "Overwrite" }));
-      expect(await within(dialog).findByRole("alert")).toHaveTextContent("Lunch overlaps Dinner.");
+      expect(await within(dialog).findByRole("alert")).toHaveTextContent(INVALID_COPY);
       expect(onFinished).not.toHaveBeenCalled();
     });
 

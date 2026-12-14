@@ -641,6 +641,7 @@ function AvailabilityContent({ rootRef }: { readonly rootRef: RefObject<HTMLDivE
         day={resolved}
         isLoading={config.isLoading}
         error={drawerFailure}
+        onRetry={() => void config.refetch()}
         viewerRole={team?.viewerRole}
         dateRules={config.data?.config.dateRules}
         sectionNames={sectionNames}

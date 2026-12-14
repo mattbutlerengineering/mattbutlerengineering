@@ -311,7 +311,7 @@ describe("AvailabilityHistoryPage", () => {
     expect(screen.getByText("No changes yet.")).toBeInTheDocument();
   });
 
-  it("shows a skeleton while loading and a retry when the read fails", () => {
+  it("shows a skeleton while loading, and a retry with technical details when the read fails", () => {
     changes.mockReturnValue({ data: null, isLoading: true, error: null, refetch: vi.fn() });
     const { unmount } = renderPage();
     expect(screen.queryByRole("listitem")).not.toBeInTheDocument();
@@ -321,6 +321,8 @@ describe("AvailabilityHistoryPage", () => {
     renderPage();
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     expect(refetch).toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Show details" }));
+    expect(screen.getByText("x")).toBeInTheDocument();
   });
 
   it("asks for only the viewer's own changes when filtered to Me", () => {

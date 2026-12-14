@@ -1,8 +1,19 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type { ComponentPropsWithRef } from "react";
 import { VenueSwitcher } from "./VenueSwitcher.js";
 import type { Venue } from "@mbe/types";
+
+/* ── Mock rialto Button (hospitality rule: rialto components only, #11946) ── */
+
+vi.mock("@mattbutlerengineering/rialto", () => ({
+  Button: ({ children, ...props }: ComponentPropsWithRef<"button">) => (
+    <button data-testid="rialto-button" {...props}>
+      {children}
+    </button>
+  ),
+}));
 
 /* ── Mock VenueContext ──────────────────────────────────────── */
 
@@ -137,6 +148,17 @@ describe("VenueSwitcher", () => {
       // Venue Alpha appears in both trigger and dropdown option
       expect(screen.getAllByText("Venue Alpha").length).toBeGreaterThan(0);
       expect(screen.getByText("Venue Beta")).toBeDefined();
+    });
+
+    it("renders the trigger, options and Add Venue through the rialto Button component (#11946)", async () => {
+      render(<VenueSwitcher onNavigate={onNavigate} />);
+      const trigger = screen.getByRole("button", { name: /Current venue/ });
+      expect(trigger.getAttribute("data-testid")).toBe("rialto-button");
+      await userEvent.click(trigger);
+      const options = screen.getAllByRole("option");
+      options.forEach((option) => expect(option.getAttribute("data-testid")).toBe("rialto-button"));
+      const addVenue = screen.getByText("Add Venue").closest("button");
+      expect(addVenue?.getAttribute("data-testid")).toBe("rialto-button");
     });
 
     it("calls setVenueId when selecting a venue", async () => {

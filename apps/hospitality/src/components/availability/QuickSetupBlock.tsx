@@ -1,5 +1,6 @@
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, Checkbox, Stack, Text } from "@mattbutlerengineering/rialto";
+import { Button, Checkbox, ConfirmDialog, Stack, Text } from "@mattbutlerengineering/rialto";
 import {
   WEEK_DISPLAY_ORDER,
   type HoursBlock,
@@ -59,6 +60,7 @@ export function HoursBlockFieldset({
   const rowScope = useQuickSetupRowScope();
   const { t } = useTranslation();
   const dayName = useWeekdayName();
+  const [removeConfirmOpen, setRemoveConfirmOpen] = useState(false);
   const matchesBase =
     block.days.length > 0 &&
     block.opens === service.opens &&
@@ -112,11 +114,23 @@ export function HoursBlockFieldset({
           />
         )}
         <div>
-          <Button variant="secondary" size="sm" onClick={onRemove}>
+          <Button variant="secondary" size="sm" onClick={() => setRemoveConfirmOpen(true)}>
             {t("availability.quickSetup.removeBlock")}
           </Button>
         </div>
       </Stack>
+      <ConfirmDialog
+        open={removeConfirmOpen}
+        title={t("availability.quickSetup.removeBlockTitle")}
+        confirmLabel={t("availability.quickSetup.removeBlock")}
+        cancelLabel={t("availability.quickSetup.removeBlockCancel")}
+        variant="destructive"
+        onConfirm={() => {
+          setRemoveConfirmOpen(false);
+          onRemove();
+        }}
+        onCancel={() => setRemoveConfirmOpen(false)}
+      />
     </fieldset>
   );
 }

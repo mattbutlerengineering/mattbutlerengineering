@@ -12,6 +12,14 @@ const ALERT_TITLE_FILES = [
   "src/components/manage-reservation/NightOfCard.tsx",
 ];
 
+// Files whose failed-read error state is ErrorRetryBanner, not a bare Alert (ADR-057: one
+// pattern per surface state, with Retry). Each file moves here as it's converted; the rule
+// becomes src/**/*.tsx (minus ErrorRetryBanner.tsx's own internals) once the sweep is done.
+const NO_BARE_ERROR_ALERT_FILES = [
+  "src/components/availability/AvailabilityDayDrawer.tsx",
+  "src/components/availability/AvailabilityHistoryPage.tsx",
+];
+
 export default [
   ...reactConfig,
   {
@@ -70,6 +78,11 @@ export default [
     // and body). See ALERT_TITLE_FILES above.
     files: ALERT_TITLE_FILES,
     rules: { "mbe-local/require-error-alert-title": "error" },
+  },
+  {
+    // A failed read needs Retry, not just a title (ADR-057). See NO_BARE_ERROR_ALERT_FILES above.
+    files: NO_BARE_ERROR_ALERT_FILES,
+    rules: { "mbe-local/no-bare-error-alert": "error" },
   },
   {
     // Playwright spec rules (#11913, ADR-056). Existing violations are
