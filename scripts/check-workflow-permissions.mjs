@@ -10,8 +10,9 @@
  *   - permissions-missing: a top-level `permissions:` block is declared, so the
  *     token never silently inherits the repo default.
  *   - pr-target-head-checkout: a `pull_request_target` workflow never checks
- *     out the PR head (`github.event.pull_request.head.*`), which would run
- *     untrusted code with a privileged token.
+ *     out the PR head (`github.event.pull_request.head.*`, `refs/pull/...`, or
+ *     `gh pr checkout`), which would run untrusted code with a privileged token.
+ *   - permissions-write-all: no workflow or job sets `permissions: write-all`.
  *
  * Existing gaps live in `scripts/workflow-permissions-allowlist.json` (rule,
  * then file). A gap not in it fails; an entry matching no real gap also fails
@@ -33,7 +34,10 @@ export { applyAllowlist };
 const DEFAULT_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const ALLOWLIST_PATH = "scripts/workflow-permissions-allowlist.json";
 const WORKFLOWS_PATH = join(".github", "workflows");
-const PR_HEAD_REF = /github\.(?:event\.pull_request|head_ref)|pull_request\.head/;
+const PR_HEAD_REF = /github\.(?:event\.pull_request|head_ref)|pull_request\.head|refs\/pull\//;
+/** `gh pr checkout` fetches and checks out the PR head; `git fetch refs/pull/N/head` (data only) is fine. */
+const GH_PR_CHECKOUT = /\bgh\s+pr\s+checkout\b/;
+const WRITE_ALL = "write-all";
 
 /** True when a step checks out something that resolves to the PR head. */
 function checksOutPrHead(step) {
@@ -41,6 +45,11 @@ function checksOutPrHead(step) {
   return [step.with.ref, step.with.repository].some((value) =>
     PR_HEAD_REF.test(String(value ?? ""))
   );
+}
+
+/** True when a step runs `gh pr checkout`, which checks out the PR head. */
+function runsPrCheckout(step) {
+  return GH_PR_CHECKOUT.test(String(step.run ?? ""));
 }
 
 /** Pure check for one workflow's text — returns findings, never logs or exits. */
@@ -53,9 +62,18 @@ export function checkWorkflow(file, text) {
     add("permissions-missing", "no top-level `permissions:` block");
   }
 
+  if (
+    workflow.permissions === WRITE_ALL ||
+    Object.values(workflow.jobs).some((job) => job.permissions === WRITE_ALL)
+  ) {
+    add("permissions-write-all", "`permissions: write-all` grants every scope");
+  }
+
   const headCheckout =
     "pull_request_target" in workflow.on &&
-    Object.values(workflow.jobs).some((job) => job.steps.some(checksOutPrHead));
+    Object.values(workflow.jobs).some((job) =>
+      job.steps.some((step) => checksOutPrHead(step) || runsPrCheckout(step))
+    );
   if (headCheckout) {
     add("pr-target-head-checkout", "`pull_request_target` workflow checks out the PR head");
   }
