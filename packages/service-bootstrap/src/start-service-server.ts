@@ -82,6 +82,8 @@ export async function startServiceServer(options: StartServiceServerOptions): Pr
     process.on("SIGTERM", () => handleShutdownSignal("SIGTERM"));
     process.on("SIGINT", () => handleShutdownSignal("SIGINT"));
   } catch (err) {
+    // No logger exists here: buildApp() failed, so there is no Fastify instance.
+    // eslint-disable-next-line no-console -- pre-logger startup failure (ADR-062)
     console.error(err);
     process.exit(1);
   }

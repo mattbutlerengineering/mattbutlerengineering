@@ -15,16 +15,16 @@ import { join, resolve } from "node:path";
  * and would break the hash; Workers static assets serve the bytes unchanged.
  */
 
-const TAG_RE = /<(script|link)\b([^>]*)>/gi;
+export const TAG_RE = /<(script|link)\b([^>]*)>/gi;
 
-const hashOf = (data) => `sha384-${createHash("sha384").update(data).digest("base64")}`;
+export const hashOf = (data) => `sha384-${createHash("sha384").update(data).digest("base64")}`;
 
-const attr = (attrs, name) => {
+export const attr = (attrs, name) => {
   const m = new RegExp(`(?:^|\\s)${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, "i").exec(attrs);
   return m ? (m[1] ?? m[2]) : undefined;
 };
 
-const eligible = (tag, attrs) => {
+export const eligible = (tag, attrs) => {
   if (tag === "script") return true;
   const rel = (attr(attrs, "rel") ?? "").toLowerCase().split(/\s+/);
   return rel.includes("stylesheet") || rel.includes("modulepreload");
@@ -44,7 +44,7 @@ export function addIntegrity(html, lookup, base = "/") {
   });
 }
 
-const htmlFiles = (dir) =>
+export const htmlFiles = (dir) =>
   readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
     e.isDirectory()
       ? htmlFiles(join(dir, e.name))

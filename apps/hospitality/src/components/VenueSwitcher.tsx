@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { useTranslation } from "react-i18next";
+import { Button } from "@mattbutlerengineering/rialto";
 import { useVenue } from "../contexts/VenueContext.js";
 import styles from "./VenueSwitcher.module.css";
 
@@ -116,9 +117,10 @@ export function VenueSwitcher({ onNavigate }: VenueSwitcherProps) {
 
   return (
     <div ref={containerRef} className={styles.root}>
-      <button
+      <Button
         ref={triggerRef}
         type="button"
+        variant="ghost"
         className={`${styles.trigger} ${styles.triggerInteractive}`}
         onClick={handleToggle}
         aria-haspopup="listbox"
@@ -140,7 +142,7 @@ export function VenueSwitcher({ onNavigate }: VenueSwitcherProps) {
         >
           <polyline points="6 9 12 15 18 9" />
         </svg>
-      </button>
+      </Button>
 
       {isOpen && (
         <div
@@ -151,6 +153,7 @@ export function VenueSwitcher({ onNavigate }: VenueSwitcherProps) {
           onKeyDown={handleListKeyDown}
         >
           {venues.map((venue, index) => (
+            /* eslint-disable mbe-local/prefer-rialto-components -- listbox option rows must stay native: rialto Button adds a press scale and aluminum chrome that don't belong on role=option rows (visual-regression, #11946) */
             <button
               key={venue.id}
               ref={(el) => {
@@ -181,9 +184,15 @@ export function VenueSwitcher({ onNavigate }: VenueSwitcherProps) {
                 </svg>
               )}
             </button>
+            /* eslint-enable mbe-local/prefer-rialto-components */
           ))}
           <div className={styles.divider} aria-hidden="true" />
-          <button type="button" className={styles.addVenue} onClick={handleAddVenue}>
+          <Button
+            type="button"
+            variant="ghost"
+            className={styles.addVenue}
+            onClick={handleAddVenue}
+          >
             <svg
               width="12"
               height="12"
@@ -199,7 +208,7 @@ export function VenueSwitcher({ onNavigate }: VenueSwitcherProps) {
               <line x1="5" y1="12" x2="19" y2="12" />
             </svg>
             {t("venueSwitcher.addVenue")}
-          </button>
+          </Button>
         </div>
       )}
     </div>

@@ -1,3 +1,5 @@
+import { serviceLog } from "../services/service-log.js";
+
 export interface StripeConfig {
   secretKey: string;
   webhookSecret: string;
@@ -33,10 +35,10 @@ export function getStripeConfig(input: StripeConfigInput): StripeConfig {
     : "Set this for local Stripe CLI testing.";
 
   if (!secretKey) {
-    console.warn(`${prefix} STRIPE_SECRET_KEY is not set. ${consequence}`);
+    serviceLog().warn(`${prefix} STRIPE_SECRET_KEY is not set. ${consequence}`);
   }
   if (!webhookSecret) {
-    console.warn(
+    serviceLog().warn(
       `${prefix} STRIPE_WEBHOOK_SECRET is not set. Webhook signature verification will reject all events. ${consequence}`
     );
   }

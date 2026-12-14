@@ -1,13 +1,13 @@
 ---
-id: ADR-060
+id: ADR-063
 title: Dockerfile Hygiene Is a Ratcheted repo-audit Check
 status: active
 date: 2026-12-14
 ---
 
-# ADR-060: Dockerfile Hygiene Is a Ratcheted repo-audit Check
+# ADR-063: Dockerfile Hygiene Is a Ratcheted repo-audit Check
 
-Split of #12033's enforce/record steps for Dockerfiles (#12085), part 9/10b of tracker #12009. The issue reserved this as "ADR-067"; renumbered to the next gap-free id at commit time, per the precedent in `docs/features/zone-batch-nonstrict-main/architecture.md` (`check-adr` rejects a non-sequential id). Open PR #12149 also claims ADR-060 (for #12087); whichever of the two merges second needs renumbering at merge. #12090 and #12091, which extend this ADR, reference it as ADR-067 and need updating to whatever number this ADR lands as.
+Split of #12033's enforce/record steps for Dockerfiles (#12085), part 9/10b of tracker #12009. The issue reserved this as "ADR-067"; renumbered to the next gap-free id at commit time, per the precedent in `docs/features/zone-batch-nonstrict-main/architecture.md` (`check-adr` rejects a non-sequential id). Renumbered again to ADR-063 after ADR-060 to ADR-062 landed on main. #12090 and #12091, which extend this ADR, reference it as ADR-067 and need updating to whatever number this ADR lands as.
 
 ## Context
 

@@ -208,6 +208,10 @@ describe("ChangeRegularWeekDrawer: seating and booking values", () => {
       renderPanelWith(storedWeek());
       openService("Lunch");
       fireEvent.click(screen.getByRole("button", { name: "Remove service 1" }));
+      const removeServiceDialog1 = screen.getByRole("alertdialog", { name: "Remove service 1?" });
+      fireEvent.click(
+        within(removeServiceDialog1).getByRole("button", { name: "Remove service 1" })
+      );
       fireEvent.click(screen.getByRole("button", { name: "Add another service" }));
       fireEvent.click(
         within(screen.getByRole("group", { name: "Service names" })).getByText("Lunch")

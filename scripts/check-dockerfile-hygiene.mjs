@@ -3,7 +3,7 @@
 /**
  * Architecture fitness test: every tracked Dockerfile (`git ls-files
  * '*Dockerfile*'`) follows three container-hardening rules. Decision and
- * rejected alternatives: docs/adr/ADR-060-dockerfile-hygiene-is-a-ratcheted-repo-audit-check.md.
+ * rejected alternatives: docs/adr/ADR-063-dockerfile-hygiene-is-a-ratcheted-repo-audit-check.md.
  *
  * Rules:
  *   - from-digest: a `FROM` of a real image (not a reference to an earlier

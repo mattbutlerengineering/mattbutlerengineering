@@ -2,7 +2,7 @@
  * Guard for #12085: every tracked Dockerfile pins its real `FROM` images to
  * a sha256 digest, runs its final stage as non-root by the time its last
  * CMD/ENTRYPOINT executes, and never `ADD`s a remote URL. Existing gaps are
- * tolerated only via the ratchet allowlist (ADR-060).
+ * tolerated only via the ratchet allowlist (ADR-063).
  */
 
 import { describe, it, expect } from "vitest";

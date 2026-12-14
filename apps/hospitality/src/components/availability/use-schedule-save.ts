@@ -56,7 +56,8 @@ export function useScheduleSave(
         setFailure([t("availabilitySchedules.conflict")]);
         return;
       case "invalid":
-        setFailure(refusal.issues.map((i) => i.message));
+        // The house sentence: issue messages are the server's words, never shown (ADR-057 rule 5).
+        setFailure([t("apiError.validationError")]);
         return;
       case "stranded":
         setFailure([t(strandedKey, { count: refusal.reservations.length })]);

@@ -77,6 +77,7 @@ export const SHIPPED_SLUGS = [
   "shipped-features-freshness-8205",
   "shipped-stories-6918",
   "template-gallery-listbox-and-daterangepicker-10955",
+  "the-big-table-11816",
   "the-invitation-8670",
   "timeline-keyboard-accessibility-4390",
   "tracking-auth-handshake-flows-handshake-on-every-remaining-auth-transition-4731",

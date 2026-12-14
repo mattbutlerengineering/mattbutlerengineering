@@ -1,5 +1,25 @@
 const tailwindPatterns = /\b(flex|grid|mt-|p-|text-|bg-|w-|h-|absolute|relative|z-|rounded)\b/;
 
+/** Shared by the error-Alert rules below: is this `variant` attribute statically `"error"`? */
+function isErrorVariant(attr) {
+  const value = attr.value;
+  if (!value) return false;
+  if (value.type === "Literal") return value.value === "error";
+  if (value.type === "JSXExpressionContainer" && value.expression.type === "Literal") {
+    return value.expression.value === "error";
+  }
+  return false;
+}
+
+/** Shared by the error-Alert rules below: the error-variant `Alert`'s attributes, or `null`. */
+function errorAlertAttrs(node) {
+  if (node.name.type !== "JSXIdentifier" || node.name.name !== "Alert") return null;
+  const attrs = node.attributes.filter((a) => a.type === "JSXAttribute");
+  const variant = attrs.find((a) => a.name.name === "variant");
+  if (!variant || !isErrorVariant(variant)) return null;
+  return attrs;
+}
+
 export default {
   rules: {
     "no-tailwind-classes": {
@@ -310,22 +330,10 @@ export default {
         schema: [],
       },
       create(context) {
-        const isErrorVariant = (attr) => {
-          const value = attr.value;
-          if (!value) return false;
-          if (value.type === "Literal") return value.value === "error";
-          if (value.type === "JSXExpressionContainer" && value.expression.type === "Literal") {
-            return value.expression.value === "error";
-          }
-          return false;
-        };
-
         return {
           JSXOpeningElement(node) {
-            if (node.name.type !== "JSXIdentifier" || node.name.name !== "Alert") return;
-            const attrs = node.attributes.filter((a) => a.type === "JSXAttribute");
-            const variant = attrs.find((a) => a.name.name === "variant");
-            if (!variant || !isErrorVariant(variant)) return;
+            const attrs = errorAlertAttrs(node);
+            if (!attrs) return;
             const hasTitle = attrs.some((a) => a.name.name === "title");
             if (!hasTitle) {
               context.report({
@@ -334,6 +342,28 @@ export default {
                   "An error Alert needs a title (states the situation in six words or fewer); the body text alone is thin. See packages/rialto/docs/components/Alert.md.",
               });
             }
+          },
+        };
+      },
+    },
+    "no-bare-error-alert": {
+      meta: {
+        type: "problem",
+        docs: {
+          description:
+            "Forbid a bare error-variant rialto Alert; use ErrorRetryBanner so a failed read offers Retry (ADR-057: one pattern per surface state)",
+        },
+        schema: [],
+      },
+      create(context) {
+        return {
+          JSXOpeningElement(node) {
+            if (!errorAlertAttrs(node)) return;
+            context.report({
+              node,
+              message:
+                "Use ErrorRetryBanner, not a bare error Alert, so a failed read offers Retry (ADR-057).",
+            });
           },
         };
       },

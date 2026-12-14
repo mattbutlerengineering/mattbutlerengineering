@@ -139,6 +139,37 @@ describe("VenueSwitcher", () => {
       expect(screen.getByText("Venue Beta")).toBeDefined();
     });
 
+    // Runs through the real rialto Button (no mock): Tab to the trigger, open and
+    // pick with the keyboard only, and focus lands back on the trigger.
+    it("opens, navigates and selects by keyboard through the real Button, returning focus to the trigger (#11946)", async () => {
+      const user = userEvent.setup();
+      render(<VenueSwitcher onNavigate={onNavigate} />);
+      const trigger = screen.getByRole("button", { name: /Current venue/ });
+      await user.tab();
+      expect(document.activeElement).toBe(trigger);
+      await user.keyboard("{Enter}");
+      expect(screen.getByRole("listbox")).toBeDefined();
+      expect(document.activeElement).toBe(screen.getByRole("option", { name: /Venue Alpha/ }));
+      await user.keyboard("{ArrowDown}");
+      expect(document.activeElement).toBe(screen.getByRole("option", { name: /Venue Beta/ }));
+      await user.keyboard("{Enter}");
+      expect(mockSetVenueId).toHaveBeenCalledWith("venue-b");
+      expect(screen.queryByRole("listbox")).toBeNull();
+      expect(document.activeElement).toBe(trigger);
+    });
+
+    it("closes on Escape and returns focus to the trigger after opening with Space (#11946)", async () => {
+      const user = userEvent.setup();
+      render(<VenueSwitcher onNavigate={onNavigate} />);
+      const trigger = screen.getByRole("button", { name: /Current venue/ });
+      await user.tab();
+      await user.keyboard(" ");
+      expect(screen.getByRole("listbox")).toBeDefined();
+      await user.keyboard("{Escape}");
+      expect(screen.queryByRole("listbox")).toBeNull();
+      expect(document.activeElement).toBe(trigger);
+    });
+
     it("calls setVenueId when selecting a venue", async () => {
       render(<VenueSwitcher onNavigate={onNavigate} />);
       await userEvent.click(screen.getByRole("button", { name: /Current venue/ }));
