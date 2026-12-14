@@ -26,11 +26,7 @@ import {
   type PrCategoryBreakdownStats,
 } from "../data/ai-health.js";
 import { describeSensor, sensorLabel } from "../data/sensor-labels.js";
-import {
-  formatComposite,
-  normalizeHealthTrends,
-  type SnapshotReading,
-} from "../data/ai-health-trends.js";
+import { alignLatestWithSnapshot, normalizeHealthTrends } from "../data/ai-health-trends.js";
 import { TrendChart } from "../components/TrendChart.js";
 import styles from "./AiHealthPage.module.css";
 import { DashboardPurpose } from "../components/DashboardPurpose";
@@ -48,6 +44,7 @@ const PERCENT_MIN = 0;
 const PERCENT_MAX = 100;
 
 const formatLevel = (value: number) => String(value);
+const formatComposite = (value: number) => value.toFixed(2);
 
 function formatCount(value: number | null): string {
   return value == null ? PLACEHOLDER : String(value);
@@ -83,9 +80,7 @@ function QueueEfficiencyPanel({ queueEfficiency }: { queueEfficiency: QueueEffic
         <Card className={styles.statCard}>
           <Text className={styles.statLabel}>Composite Score</Text>
           <Text className={styles.statValue}>
-            {queueEfficiency.composite == null
-              ? PLACEHOLDER
-              : formatComposite(queueEfficiency.composite)}
+            {queueEfficiency.composite == null ? PLACEHOLDER : queueEfficiency.composite.toFixed(2)}
           </Text>
         </Card>
         <Card className={styles.statCard}>
@@ -487,17 +482,6 @@ function TrendSlot({
   return <>{children}</>;
 }
 
-/** The card's composite as a dated chart reading, or undefined when the card shows none. */
-function snapshotReading(
-  timestamp: string | null,
-  queueEfficiency: QueueEfficiencyMetrics
-): SnapshotReading | undefined {
-  if (!queueEfficiency.available || queueEfficiency.composite == null || timestamp === null) {
-    return undefined;
-  }
-  return { date: timestamp.slice(0, 10), value: queueEfficiency.composite };
-}
-
 export function AiHealthPage() {
   const {
     data: report,
@@ -534,9 +518,7 @@ export function AiHealthPage() {
   }
 
   const metrics = normalizeSensorReport(report);
-  const trends = normalizeHealthTrends(trendsPayload, {
-    queueEfficiency: snapshotReading(metrics.timestamp, metrics.queueEfficiency),
-  });
+  const trends = normalizeHealthTrends(trendsPayload);
   const trendPhase = trendsError ? "error" : trendsPayload === undefined ? "loading" : "ready";
 
   return (
@@ -607,7 +589,11 @@ export function AiHealthPage() {
         <QueueEfficiencyPanel queueEfficiency={metrics.queueEfficiency} />
         <TrendSlot phase={trendPhase}>
           <TrendChart
-            series={trends.queueEfficiency}
+            series={alignLatestWithSnapshot(
+              trends.queueEfficiency,
+              metrics.timestamp,
+              metrics.queueEfficiency.composite ?? null
+            )}
             min={COMPOSITE_MIN}
             max={COMPOSITE_MAX}
             formatValue={formatComposite}

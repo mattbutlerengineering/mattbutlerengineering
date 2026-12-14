@@ -59,6 +59,8 @@ export function useClosureActions({ venueId, state, today, onDone }: ClosureActi
   const { t } = useTranslation();
   const format = useVenueFormat();
   const { toast } = useToast();
+  // A refused refund retry joins the row failures the hosts show above their list (ADR-057).
+  const [retryFailure, setRetryFailure] = useState<readonly string[]>([]);
   const timezone = useVenue().selectedVenue?.ianaTimezone ?? "";
   const isManager = useIsManager();
   const sectionNames = useSectionNames(venueId);
@@ -85,15 +87,12 @@ export function useClosureActions({ venueId, state, today, onDone }: ClosureActi
 
   const retryRefunds = async (ruleId: string) => {
     setRetryingId(ruleId);
+    setRetryFailure([]);
     try {
       const { enqueued } = await retry.mutateAsync({ venueId, ruleId });
       toast({ title: t("availabilitySpecial.retried", { count: enqueued }), variant: "success" });
     } catch (error) {
-      toast({
-        title: t("availabilitySpecial.retryError"),
-        description: describeApiError(error).detail,
-        variant: "error",
-      });
+      setRetryFailure([t("availabilitySpecial.retryError"), describeApiError(error).detail]);
     } finally {
       setRetryingId(null);
     }
@@ -165,6 +164,13 @@ export function useClosureActions({ venueId, state, today, onDone }: ClosureActi
     retryRefunds,
     retryingId,
     restoreSkip,
-    rowSave,
+    rowSave: {
+      ...rowSave,
+      failure: [...retryFailure, ...rowSave.failure],
+      clearFailure: () => {
+        setRetryFailure([]);
+        rowSave.clearFailure();
+      },
+    },
   };
 }

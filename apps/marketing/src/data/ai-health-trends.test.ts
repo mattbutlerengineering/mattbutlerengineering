@@ -1,8 +1,8 @@
 import { describe, it, expect } from "vitest";
 import {
-  formatComposite,
   normalizeHealthTrends,
   describeTrendSeries,
+  alignLatestWithSnapshot,
   type HealthTrendsPayload,
 } from "./ai-health-trends.js";
 
@@ -264,48 +264,53 @@ describe("describeTrendSeries", () => {
   });
 });
 
-describe("snapshot reading override (#12043)", () => {
-  const payload: HealthTrendsPayload = {
-    queueEfficiency: {
-      points: [
-        { date: "2026-12-12", value: 0.891, note: null },
-        { date: "2026-12-13", value: 0.906, note: null },
-      ],
-    },
-  };
+describe("alignLatestWithSnapshot (#12043)", () => {
+  const series = () =>
+    normalizeHealthTrends({
+      queueEfficiency: {
+        label: "Queue efficiency composite",
+        points: [
+          { date: "2026-12-11", value: 0.89, note: null },
+          { date: "2026-12-12", value: 0.891, note: null },
+          { date: "2026-12-13", value: 0.906, note: null },
+        ],
+      },
+    }).queueEfficiency;
 
-  it("replaces the trend point on the snapshot's day so card and chart agree", () => {
-    const { queueEfficiency } = normalizeHealthTrends(payload, {
-      queueEfficiency: { date: "2026-12-13", value: 0.893 },
-    });
-    expect(queueEfficiency.latest).toEqual({ date: "2026-12-13", value: 0.893 });
-    expect(queueEfficiency.points).toHaveLength(2);
+  it("replaces the point dated the snapshot day with the snapshot value", () => {
+    const aligned = alignLatestWithSnapshot(series(), "2026-12-13T19:05:27.236Z", 0.893);
+
+    expect(aligned.points[2]).toEqual({ date: "2026-12-13", value: 0.893, note: null });
+    expect(aligned.latest).toEqual({ date: "2026-12-13", value: 0.893 });
+    expect(aligned.points[0]).toEqual(series().points[0]);
   });
 
-  it("appends the snapshot when the trend file is a day behind, marking the gap", () => {
-    const { queueEfficiency } = normalizeHealthTrends(payload, {
-      queueEfficiency: { date: "2026-12-15", value: 0.893 },
-    });
-    expect(queueEfficiency.latest).toEqual({ date: "2026-12-15", value: 0.893 });
-    expect(queueEfficiency.points.map((p) => p.date)).toEqual([
-      "2026-12-12",
-      "2026-12-13",
-      "2026-12-14",
-      "2026-12-15",
-    ]);
+  it("matches the card at the rounding boundary (0.895)", () => {
+    const aligned = alignLatestWithSnapshot(series(), "2026-12-13T01:00:00.000Z", 0.895);
+
+    expect(aligned.latest?.value.toFixed(2)).toBe((0.895).toFixed(2));
   });
 
-  it("leaves the series alone when the snapshot is older than the trend's last point", () => {
-    const { queueEfficiency } = normalizeHealthTrends(payload, {
-      queueEfficiency: { date: "2026-12-01", value: 0.5 },
-    });
-    expect(queueEfficiency.latest).toEqual({ date: "2026-12-13", value: 0.906 });
+  it("fills a previously unmeasured snapshot day and counts it as reported", () => {
+    const hole = normalizeHealthTrends({
+      queueEfficiency: {
+        points: [
+          { date: "2026-12-12", value: 0.9, note: null },
+          { date: "2026-12-13", value: null, note: "query_error" },
+        ],
+      },
+    }).queueEfficiency;
+    const aligned = alignLatestWithSnapshot(hole, "2026-12-13T10:00:00.000Z", 0.88);
+
+    expect(aligned.reported).toBe(2);
+    expect(aligned.missing).toBe(0);
+    expect(aligned.latest?.value).toBe(0.88);
   });
 
-  it("formats the rounding boundary identically for card and chart (0.895)", () => {
-    const { queueEfficiency } = normalizeHealthTrends(payload, {
-      queueEfficiency: { date: "2026-12-13", value: 0.895 },
-    });
-    expect(formatComposite(queueEfficiency.latest?.value ?? 0)).toBe(formatComposite(0.895));
+  it("leaves the series alone when the snapshot day is not in it or there is no value", () => {
+    const original = series();
+    expect(alignLatestWithSnapshot(original, "2026-12-20T00:00:00.000Z", 0.5)).toBe(original);
+    expect(alignLatestWithSnapshot(original, "2026-12-13T00:00:00.000Z", null)).toBe(original);
+    expect(alignLatestWithSnapshot(original, null, 0.5)).toBe(original);
   });
 });

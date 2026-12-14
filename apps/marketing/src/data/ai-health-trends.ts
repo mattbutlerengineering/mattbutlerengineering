@@ -165,57 +165,14 @@ function normalizePoint(raw: unknown): TrendPoint | null {
   return { date, value: readNumber(point.value), note: readString(point.note) };
 }
 
-/**
- * The snapshot's own reading for one series, so the chart's last point can
- * match the card beside it (#12043).
- */
-export interface SnapshotReading {
-  readonly date: string;
-  readonly value: number;
-}
-
-/** Card and chart both render the 0-1 composite through this one formatter. */
-export const formatComposite = (value: number): string => value.toFixed(2);
-
-/**
- * The trend file is generated on its own schedule, so its newest point can
- * disagree with (or trail) the snapshot shown next to it. The snapshot wins
- * for its own day; an older snapshot never overrides a newer trend point.
- */
-function applySnapshot(
-  points: readonly TrendPoint[],
-  snapshot: SnapshotReading | undefined
-): readonly TrendPoint[] {
-  // No published history means no chart: a lone snapshot point would pass for history.
-  if (snapshot === undefined || points.length === 0 || !isRealIsoDay(snapshot.date)) {
-    return points;
-  }
-  const newest = points.reduce((max, point) => (point.date > max ? point.date : max), "");
-  if (snapshot.date < newest) return points;
-  const reading: TrendPoint = { date: snapshot.date, value: snapshot.value, note: null };
-  return [...points.filter((point) => point.date !== snapshot.date), reading];
-}
-
-function normalizeSeries(
-  raw: unknown,
-  defaultLabel: string,
-  snapshot?: SnapshotReading
-): TrendSeries {
-  const series = asRecord(raw);
-  const rawPoints = Array.isArray(series.points) ? series.points : [];
-  const points = fillCalendarSpan(
-    applySnapshot(
-      rawPoints.map(normalizePoint).filter((point): point is TrendPoint => point !== null),
-      snapshot
-    )
-  );
+function summarizeSeries(label: string, points: readonly TrendPoint[]): TrendSeries {
   const measured = points.filter((point) => point.value !== null);
 
   const toReading = (point: TrendPoint | undefined): TrendReading | null =>
     point === undefined || point.value === null ? null : { date: point.date, value: point.value };
 
   return {
-    label: readString(series.label) ?? defaultLabel,
+    label,
     points,
     reported: measured.length,
     missing: points.length - measured.length,
@@ -224,21 +181,46 @@ function normalizeSeries(
   };
 }
 
+function normalizeSeries(raw: unknown, defaultLabel: string): TrendSeries {
+  const series = asRecord(raw);
+  const rawPoints = Array.isArray(series.points) ? series.points : [];
+  const points = fillCalendarSpan(
+    rawPoints.map(normalizePoint).filter((point): point is TrendPoint => point !== null)
+  );
+  return summarizeSeries(readString(series.label) ?? defaultLabel, points);
+}
+
+/**
+ * The snapshot card and the trend chart come from two files written in the
+ * same run but from different collections of the same day (#12043): the card
+ * read 0.89 while the chart's last point read 0.91. The card is the live
+ * reading, so the point dated the snapshot's UTC day takes its value. A
+ * snapshot with no value, no parseable day, or a day outside the series
+ * leaves the series untouched: nothing is invented.
+ */
+export function alignLatestWithSnapshot(
+  series: TrendSeries,
+  snapshotTimestamp: string | null,
+  snapshotValue: number | null
+): TrendSeries {
+  if (snapshotTimestamp === null || snapshotValue === null) return series;
+  const day = snapshotTimestamp.slice(0, 10);
+  if (!series.points.some((point) => point.date === day)) return series;
+
+  const points = series.points.map((point) =>
+    point.date === day ? { date: day, value: snapshotValue, note: null } : point
+  );
+  return summarizeSeries(series.label, points);
+}
+
 /** Normalizes a fetched trends payload (any shape) into safe display values. */
-export function normalizeHealthTrends(
-  payload: unknown,
-  snapshots: { readonly queueEfficiency?: SnapshotReading } = {}
-): HealthTrends {
+export function normalizeHealthTrends(payload: unknown): HealthTrends {
   const raw = asRecord(payload);
   return {
     generatedAt: readString(raw.generated_at),
     windowDays: readNumber(raw.window_days),
     acmmLevel: normalizeSeries(raw.acmmLevel, DEFAULT_LABELS.acmmLevel),
-    queueEfficiency: normalizeSeries(
-      raw.queueEfficiency,
-      DEFAULT_LABELS.queueEfficiency,
-      snapshots.queueEfficiency
-    ),
+    queueEfficiency: normalizeSeries(raw.queueEfficiency, DEFAULT_LABELS.queueEfficiency),
     mutationScore: normalizeSeries(raw.mutationScore, DEFAULT_LABELS.mutationScore),
   };
 }

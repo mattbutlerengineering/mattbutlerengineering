@@ -515,11 +515,11 @@ function LiveTimelinePage() {
   const formattedDate = formatLongDateWithYear(selectedDate, fmt.locale);
   const isToday = selectedDate === todayStr;
   const autopilot = useTonightAutopilot(selectedVenueId, selectedDate, isToday);
-  const { approve: approveAutopilotMove, pendingMoveId: approvingMoveId } = useApproveAutopilotMove(
-    selectedVenueId,
-    selectedDate,
-    autopilot.holdWaitlistEntry
-  );
+  const {
+    approve: approveAutopilotMove,
+    pendingMoveId: approvingMoveId,
+    failure: approveFailure,
+  } = useApproveAutopilotMove(selectedVenueId, selectedDate, autopilot.holdWaitlistEntry);
   // The panel unmounts when dismissed for the night, so focus moves to the grid it sat above.
   function handleDismissAutopilotMove(moveId: string) {
     autopilot.dismissMove(moveId);
@@ -745,6 +745,9 @@ function LiveTimelinePage() {
                 void handleTableStatusChange(tableStatusFailure.tableId, tableStatusFailure.next)
               }
             />
+          )}
+          {approveFailure && (
+            <ErrorRetryBanner title={approveFailure.title} error={approveFailure.detail} />
           )}
           <AutopilotPanel
             moves={autopilot.moves}
