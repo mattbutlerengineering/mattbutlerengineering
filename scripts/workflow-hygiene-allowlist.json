@@ -5,16 +5,6 @@
     "revert-watchdog.yml": ["workflow"]
   },
   "job-timeout": {
-    "adr-check.yml": ["check-adr"],
-    "audit-scout.yml": ["scout"],
-    "audit-sweep.yml": ["sweep"],
-    "auto-merge.yml": ["evaluate"],
-    "auto-qa-tune.yml": ["tune"],
-    "auto-rollback.yml": ["check-and-rollback", "rollback-drill"],
-    "branch-cleanup.yml": ["cleanup-branches"],
-    "changelog.yml": ["changelog"],
-    "chaos-agent.yml": ["seed-bug"],
-    "ci.yml": ["a11y-attribution", "ci-gate", "prepare", "report-health", "test"],
     "post-merge.yml": ["regenerate"],
     "pr-metrics.yml": ["track"],
     "preview-deploy.yml": ["cleanup", "comment-preview", "deploy-preview", "detect-changes"],
