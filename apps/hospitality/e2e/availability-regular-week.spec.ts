@@ -23,6 +23,8 @@ import { MID_MONTH_DAY, pinMidMonth } from "./mid-month-clock.js";
  */
 
 const TUE_SAT = [2, 3, 4, 5, 6];
+/** A date picker's month grid is named for its month and year ("December 2026", "décembre 2026"). */
+const MONTH_GRID = /^\p{L}+ \d{4}$/u;
 const DINNER = { opensAt: 1020, lastSeatingAt: 1260, closesAt: 1380 };
 
 function datesBetween(from: string, to: string): string[] {
@@ -376,7 +378,7 @@ test.describe("navigation and day-drawer controls (#7981)", () => {
       await dialog.getByLabel(c.date).click();
       await mockedPage.locator(`[role="gridcell"][data-date="${target}"]`).click();
       // The popover's own cells are the only gridcells that carry a date; none is left once it shuts.
-      await expect(mockedPage.locator('[role="gridcell"][data-date]')).toHaveCount(0);
+      await expect(mockedPage.getByRole("grid", { name: MONTH_GRID })).toHaveCount(0);
       await dialog.evaluate((el) => el.setAttribute("data-axe-scope", ""));
       const results = await new AxeBuilder({ page: mockedPage })
         .include("[data-axe-scope]")
@@ -459,7 +461,7 @@ test.describe("navigation and day-drawer controls (#7981)", () => {
       }
       await dialog.getByLabel(c.from).click();
       await mockedPage.locator(`[role="gridcell"][data-date="${dayOfThisMonth(source)}"]`).click();
-      await expect(mockedPage.locator('[role="gridcell"][data-date]')).toHaveCount(0);
+      await expect(mockedPage.getByRole("grid", { name: MONTH_GRID })).toHaveCount(0);
       await dialog.evaluate((el) => el.setAttribute("data-axe-scope", ""));
       const results = await new AxeBuilder({ page: mockedPage })
         .include("[data-axe-scope]")
@@ -622,7 +624,7 @@ test.describe("Why this day: Remove and Edit special hours (#7981)", () => {
         // Edit opens the editor on its rows (#8752): the read view's "Edit Dinner" button is gone,
         // and focus is in the first field of the service's row.
         await expect(drawer.getByRole("button", { name: c.service })).toHaveCount(0);
-        const editor = drawer.locator("fieldset input").first();
+        const editor = drawer.getByTestId("service-row").first().getByRole("textbox").first();
         await expect(editor).toBeFocused();
         // Not `ratio: 1`: with the brand fonts loaded, rows sit on fractional pixels and the
         // field can land 1/32 px past the drawer's edge (measured 0.99929 on phone, fr-CA).
@@ -662,8 +664,7 @@ test.describe("Seasonal hours: name suggestion (#7981)", () => {
         );
         await mockedPage.getByLabel(fr ? /^Début/ : "Starting").press("ArrowDown");
         // The open calendar popover is part of what axe reads.
-        // By its gridcells, not its name: the popover's label is "Popover" only in English.
-        const grid = mockedPage.locator('[role="grid"]:has([role="gridcell"][data-date])');
+        const grid = mockedPage.getByRole("grid", { name: MONTH_GRID });
         await expect(grid).toBeVisible();
         await mockedPage.waitForFunction(() =>
           document.getAnimations().every((a) => a.playState !== "running")
