@@ -2541,6 +2541,7 @@
     "deleted": "{{name}} deleted",
     "saveError": "Couldn’t save",
     "conflict": "Someone changed availability first. The latest version is loading. Check it, then try again.",
+    "invalid": "Those availability settings don’t add up. Check the hours and dates, then try again.",
     "impact_one": "Applies to {{count}} future date",
     "impact_other": "Applies to {{count}} future dates",
     "alsoApply": {
@@ -3002,7 +3003,6 @@
       "empty": "No changes yet.",
       "noMatch": "No changes match these filters.",
       "loadError": "Couldn’t load the history",
-      "retry": "Retry",
       "showMore": "Show more",
       "typeLabel": "Type",
       "typeAll": "All changes",

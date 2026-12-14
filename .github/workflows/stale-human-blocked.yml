@@ -14,10 +14,18 @@ name: Stale Human-Blocked Issue Detector
 
 on:
   schedule:
-    # Weekly, Sunday 15:23 UTC (off-minute to avoid fleet congestion) — ahead
-    # of mbe-weekly-retro (Sun 23:00 UTC), so a qualifying issue is already
-    # labeled `ready-for-human` by the time the retro's own label query runs.
-    - cron: "23 15 * * 0"
+    # Weekly, Saturday 15:23 UTC (off-minute to avoid fleet congestion) —
+    # ahead of mbe-weekly-retro (Sun 23:00 UTC in PDT, Mon 00:00 UTC in PST),
+    # so a qualifying issue is already labeled `ready-for-human` by the time
+    # the retro's own label query runs.
+    #
+    # Saturday, not Sunday: GitHub starts scheduled runs 5-7 h late under load
+    # and drops them outright. A Sunday 15:23 UTC slot left only 7.6 h of
+    # margin, and on 2026-12-13 it never fired before the retro, which then
+    # read a batch from 2026-11-15 and reported every human-blocked issue as
+    # age `unknown`. The margin is pinned by
+    # `scripts/__tests__/stale-detector-retro-margin.test.mjs`.
+    - cron: "23 15 * * 6"
   workflow_dispatch:
     inputs:
       dry_run:

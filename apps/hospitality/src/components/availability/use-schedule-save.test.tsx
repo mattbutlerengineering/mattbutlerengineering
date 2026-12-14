@@ -88,4 +88,18 @@ describe("useScheduleSave", () => {
     const { result } = renderHook(() => useScheduleSave(), { wrapper });
     expect("overwrite" in result.current).toBe(false);
   });
+
+  it("never shows a server issue message on an invalid-config refusal (ADR-057 rule 5)", async () => {
+    const hook = renderHook(() => useScheduleSave(), { wrapper });
+    saveConfig.mockRejectedValueOnce(
+      problem("invalid-config", {
+        issues: [{ path: "a.b", code: "overlap", message: "Overlaps lunch (server)" }],
+      })
+    );
+    await act(async () => {
+      expect(await hook.result.current.save("venue-1", STATE, CHANGES, "keep")).toBeNull();
+    });
+    expect(hook.result.current.failure).toHaveLength(1);
+    expect(hook.result.current.failure.join(" ")).not.toContain("Overlaps lunch");
+  });
 });

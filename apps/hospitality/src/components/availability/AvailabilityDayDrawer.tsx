@@ -2,7 +2,6 @@ import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import {
-  Alert,
   Button,
   Drawer,
   Heading,
@@ -82,6 +81,8 @@ export interface AvailabilityDayDrawerProps {
   readonly sectionNames?: ReadonlyMap<string, string>;
   /** "Explain this day": open the date's per-time explanation. Hidden when not given. */
   readonly onExplain?: (date: string) => void;
+  /** Retries the initial day read after it fails with no cached day to fall back to. */
+  readonly onRetry?: () => void;
   readonly onClose: () => void;
 }
 
@@ -220,7 +221,7 @@ export function DayBody({
  */
 export function AvailabilityDayDrawer(props: AvailabilityDayDrawerProps) {
   const viewport = useViewport();
-  const { date, day, isLoading, error, viewerRole, editing, dateRules, onClose } = props;
+  const { date, day, isLoading, error, viewerRole, editing, dateRules, onRetry, onClose } = props;
   const { t } = useTranslation();
   const format = useVenueFormat();
 
@@ -285,9 +286,11 @@ export function AvailabilityDayDrawer(props: AvailabilityDayDrawerProps) {
     body = null;
   } else if (error && !day) {
     body = (
-      <Alert variant="error" title={t("availability.drawer.loadError")}>
-        {error}
-      </Alert>
+      <ErrorRetryBanner
+        title={t("availability.drawer.loadError")}
+        error={error}
+        onRetry={onRetry}
+      />
     );
   } else if (isLoading || !day) {
     body = (

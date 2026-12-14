@@ -169,9 +169,10 @@ describe("AvailabilityDayDrawer", () => {
     expect(screen.queryByText(/Only managers change hours/)).not.toBeInTheDocument();
   });
 
-  it("shows a skeleton while loading and an alert on error", () => {
+  it("shows a skeleton while loading and a retry on error", () => {
     const { rerender, onClose } = renderDrawer({ day: undefined, isLoading: true });
     expect(screen.queryByText("Why this day")).not.toBeInTheDocument();
+    const onRetry = vi.fn();
     rerender(
       <main>
         <AvailabilityDayDrawer
@@ -181,6 +182,7 @@ describe("AvailabilityDayDrawer", () => {
           error="Network down"
           viewerRole="host"
           onClose={onClose}
+          onRetry={onRetry}
         />
       </main>
     );
@@ -188,6 +190,8 @@ describe("AvailabilityDayDrawer", () => {
       "Couldn't load why this day looks this way"
     );
     expect(screen.getByRole("alert")).toHaveTextContent("Network down");
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(onRetry).toHaveBeenCalled();
   });
 
   it("renders nothing when no day is open", () => {

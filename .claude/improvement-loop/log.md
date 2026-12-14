@@ -1,23 +1,3 @@
-## 2026-11-26 — mbe-ui-quality
-
-**State:** `source: branch` (`ui-quality/ledger` @ 2e49377, merged `origin/main` 0f9a5df; `state.mjs` resolved `metrics/ui-quality-ledger.jsonl` by rule).
-
-**Routes:** 40 due / 40 captured / 40 audited (rialto-web 37, hospitality 3, marketing 0 due). 27 rows `unreachable:auth`, 0 `unreachable:build` — all three app builds were green.
-
-**Judging:** rubric v1. 0 unjudged, 0 dropped tells. Every captured route judged clean against the judged tells; the only finding this fire is mechanical.
-
-**Calibration:** stamp `stale`. `calibration-status` returned exit 3, and the one permitted calibration attempt failed at `rate.mjs pairs --calibration` with exit 2 — `docs/ui-quality/calibration.json` still has no labelled pairs (Owner-only, Verify-stage task), so the key cannot clear. Not retried. Agent-built findings stay suppressed by the plan, as intended. Ratings still ran: 12 pairs over 2 apps recorded (hospitality 0, rialto-web 3.75).
-
-**Filing:** 1 issue created — #9794 `ui-quality: rialto-web demos/dashboard — accessibility/axe-moderate (rubric v1)` (heading-order, 1 node). Labels verified on the created issue: `ui-quality`, `ui-quality:p2`, `ready`. 0 reopened, 0 commented, 0 adopted, 0 seeds appended to `docs/backlog.md`. No rubric migration (every ledger key is already `r1`). Issue drift: 0 open-with-closed-issue, 0 unknown-state.
-
-**Fix PR:** none — the plan carried no `fix_pr_candidate`.
-
-**P1 SLA:** 0 open `ui-quality:p1` issues; 0 breaches, 0 escalated.
-
-**Coverage before this fire:** 96.5% (141/146), `coverage.mjs` exit 1 — a breach on five never-audited rialto-web component routes (`file-upload`, `listbox`, `tags-input`, `toolbar`, `visually-hidden`). All five were captured and judged this fire; coverage after is 100% (146/146).
-
-**Blockers / pipeline bugs:** none. Browser resolved (`chrome-headless-shell`), all three capture runs passed first try.
-
 ## 2026-11-26 — mbe-learning-loop
 
 **Sensors:** 19/19 available — ✅ Healthy (acmm L5 73/83, ciHealth 100% (22/22), mutationScore 98.21% PASS, 0 flaky, metricsFreshness 0 unhealthy).
@@ -1301,3 +1281,38 @@ None open (`agent-skip`: 0).
 **AI issue feedback:** 8 categories collected, 0 over the 40%-rejected threshold (audit highest at 31%); all budgets stay at default 3.
 **Skill proposals:** 0 — today is Sunday, not the Friday extraction day.
 **Threshold notes:** in-run auto-tuner (`verify-fixes.mjs`'s threshold-tuner) reported "No threshold adjustments needed." No loosening or tightening indicated.
+
+## 2026-12-14 — mbe-evening
+
+### Metrics
+
+| Metric                                                     | Value                                                                                              | Status                   |
+| ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------- | ------------------------ |
+| Created (7d, audit+ci-fix)                                 | 36                                                                                                 | -                        |
+| Closed (7d, audit+ci-fix)                                  | 35                                                                                                 | -                        |
+| Closure Rate                                               | 97.2% (35/36)                                                                                      | Green (>80%)             |
+| Time-to-Close (mean)                                       | 12.0h                                                                                              | Green (<24h)             |
+| Agent Success (has-pr/(has-pr+failed), open)               | 100% (5/5)                                                                                         | Green (>70%)             |
+| CI Pass (main, last 23 non-skipped/cancelled/pending runs) | 100% (23/23)                                                                                       | Green (>95%)             |
+| Queue (ready)                                              | 7                                                                                                  | Yellow (5-10)            |
+| Stale (ready>7d)                                           | 0                                                                                                  | Green                    |
+| Blocked (agent-failed)                                     | 0                                                                                                  | Green                    |
+| Skipped (agent-skip)                                       | 0                                                                                                  | Green                    |
+| Daily Spend (attributed)                                   | $0 today, 8 `mbe agent run` sessions (7d)                                                          | Green (<$10), incomplete |
+| 7d Spend (attributed)                                      | $1.11 (recordSpend) + 14 queue-worker sessions, 1,948,699 tokens, cost unknown (173 rows no usage) | Green (<$50), incomplete |
+| Cost/Issue (7d spend / 7d closed, attributed)              | ≈$0.032 (known-attributed only)                                                                    | Green, but see Patterns  |
+
+### Patterns
+
+- **Cost attribution is structurally incomplete, not actually near-zero** (recurring note): `agentCost` shows 14 queue-worker sessions in the 7d window totalling 1,948,699 tokens with cost unknown — `.metrics-data/queue-telemetry.jsonl`'s `cost_usd` is null by design (#5885). The Green $1.11/$0.032 cells above measure only the `mbe agent run`/`eval` sink, not the queue workers this routine itself dispatched tonight.
+- **Queue depth (7 ready) sits in Yellow, all under 1 day old (0 stale)** — a snapshot effect, not an aging backlog. Includes one issue this same `mbe-evening` fire filed (#12163, deferred Alert-title work from #11946's review) plus others filed independently today (#12151, #12167, #12083, #12057, #11996, #11925).
+- **This fire's own `/idea-to-prod:implement-queue` iteration (Phase 0-4) claimed 3 issues (#11946, #11917, #12085) and gated 8 PRs total (those 3 plus 5 pre-existing open ones)** — every PR that passed review (7 of 8; the 8th, #12142, was a failed duplicate of #12124/#12139 flagged `needs-review`) is sitting **reviewed, green, parked for a human merge**: `gh pr merge` was denied by this session's auto-mode classifier on every attempt (session-wide, not PR-specific — matches the known `[Merge Without Review]` #6125 pattern). None of tonight's work is reflected in Closed(7d) yet, and `has-pr` (5 open) will keep growing each fire until a human merges the backlog. Also surfaced: PRs #12149, #12145 and #12158 each independently added a `docs/adr/ADR-060-*.md` — a 3-way ADR-number collision flagged on all three PRs for whichever human merges them in sequence.
+
+### Recommendations
+
+- No new `meta-improvement` issue filed this fire — every metric is Green or a known/explained Yellow; nothing meets the "3+ days consistent" bar.
+- Flagging for the Owner (not a meta-improvement issue, since this is a one-session capability fact, not a repo pattern): the growing pile of reviewed-green-parked PRs is a `gh pr merge` policy question, not a code problem. A periodic human merge pass on `has-pr` PRs with a `<!-- merge-denied: ... -->` marker would keep this from silently accumulating.
+
+### Skipped Issues
+
+None open (`agent-skip`: 0).
