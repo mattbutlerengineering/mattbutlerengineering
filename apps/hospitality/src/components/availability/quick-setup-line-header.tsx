@@ -38,6 +38,7 @@ export function ServiceLineHeader({
     <button
       type="button"
       id={lineId(service.id, "header")}
+      data-testid="service-line-header"
       className={styles.header}
       aria-expanded={open}
       aria-controls={lineId(service.id, "fields")}

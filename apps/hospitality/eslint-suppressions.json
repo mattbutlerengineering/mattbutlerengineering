@@ -62,11 +62,6 @@
       "count": 2
     }
   },
-  "e2e/availability-phone-tonight.spec.ts": {
-    "playwright/no-raw-locators": {
-      "count": 1
-    }
-  },
   "e2e/availability-quick-setup.spec.ts": {
     "playwright/no-raw-locators": {
       "count": 1
@@ -80,11 +75,6 @@
   "e2e/availability-scenarios.spec.ts": {
     "playwright/no-raw-locators": {
       "count": 5
-    }
-  },
-  "e2e/availability-setup-hierarchy.spec.ts": {
-    "playwright/no-raw-locators": {
-      "count": 1
     }
   },
   "e2e/availability-step-two-refusals.spec.ts": {
