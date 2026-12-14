@@ -191,6 +191,11 @@ export const REPO_AUDIT_CHECKS = [
     command: "node",
     args: ["scripts/check-coverage-ratchet.mjs"],
   },
+  {
+    name: "check-chat-eval-paths",
+    command: "node",
+    args: ["scripts/check-chat-eval-paths.mjs"],
+  },
 ];
 
 /**

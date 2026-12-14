@@ -33,6 +33,7 @@
     "check:workflow-paths-coverage": "node scripts/check-workflow-paths-coverage.mjs",
     "check:hook-wiring": "node scripts/check-hook-wiring.mjs",
     "check:deploy-secret-provisioning": "node scripts/check-deploy-secret-provisioning.mjs",
+    "check:chat-eval-paths": "node scripts/check-chat-eval-paths.mjs",
     "check:orphaned-tests": "node scripts/check-orphaned-tests.mjs",
     "check:orphaned-collectors": "node scripts/check-orphaned-collectors.mjs",
     "check:orphaned-cli-commands": "node scripts/check-orphaned-cli-commands.mjs",
