@@ -11,8 +11,6 @@
     "Constellation",
     "ContextMenu",
     "Contour",
-    "DataList",
-    "DataTable",
     "DateRange",
     "DateRangePicker",
     "DepartureBoard",
@@ -41,13 +39,10 @@
     "SplitScreenExit",
     "Steam",
     "StickerPeel",
-    "Table",
     "TapeChart",
     "ThemeToggle",
     "TimePicker",
     "TimeSlots",
-    "Timeline",
-    "Tree",
     "VisuallyHidden",
     "WatchLoader"
   ]
