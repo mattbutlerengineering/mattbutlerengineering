@@ -401,6 +401,8 @@ model ReservationEvent {
   kind          String
   actorType     String      @map("actor_type")
   actorId       String?     @map("actor_id")
+  /// 'agent' when the chat agent acted with the staff member's own token; null otherwise.
+  actedVia      String?     @map("acted_via")
   fromState     Json?       @map("from_state")
   toState       Json?       @map("to_state")
   createdAt     DateTime    @default(now()) @map("created_at")

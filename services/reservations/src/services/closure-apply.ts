@@ -3,6 +3,8 @@ import type { Prisma, PrismaClient } from "../generated/prisma/index.js";
 import {
   recordReservationEvent,
   staffActor,
+  type ActedVia,
+  type ReservationEventActor,
   toEventState,
   type EventState,
 } from "./reservation-events.js";
@@ -79,7 +81,7 @@ function collectInto(sink: EventSink) {
 async function cancelInTx(
   tx: Tx,
   venueId: string,
-  actorId: string,
+  actor: ReservationEventActor,
   r: Existing,
   expectedStartTime: Date,
   events: EventSink
@@ -107,7 +109,7 @@ async function cancelInTx(
     reservationId: r.id,
     venueId,
     kind: "cancelled",
-    actor: staffActor(actorId),
+    actor,
     from: stateOf(r),
     to: stateOf(r, { status: "CANCELLED" }),
   });
@@ -156,7 +158,7 @@ async function targetTaken(
 async function moveInTx(
   tx: Tx,
   venueId: string,
-  actorId: string,
+  actor: ReservationEventActor,
   r: Existing,
   startTime: Date,
   expectedStartTime: Date,
@@ -173,7 +175,7 @@ async function moveInTx(
     reservationId: r.id,
     venueId,
     kind: "moved",
-    actor: staffActor(actorId),
+    actor,
     from: stateOf(r),
     to: stateOf(r, { startTime, endTime }),
   });
@@ -185,8 +187,10 @@ export async function applyTransitions(
   tx: Tx,
   venueId: string,
   actorId: string,
-  planned: readonly PlannedTransition[]
+  planned: readonly PlannedTransition[],
+  via?: ActedVia | null
 ): Promise<ApplyResult> {
+  const actor = staffActor(actorId, via);
   const work = planned.filter((p) => p.action === "cancel" || p.action === "move");
   if (work.length === 0) return { kind: "ok" };
   const rows = await tx.reservation.findMany({
@@ -211,10 +215,10 @@ export async function applyTransitions(
     const r = byId.get(p.reservationId);
     if (!r) continue;
     if (p.action === "cancel") {
-      const result = await cancelInTx(tx, venueId, actorId, r, p.expectedStartTime, events);
+      const result = await cancelInTx(tx, venueId, actor, r, p.expectedStartTime, events);
       if (result.kind !== "ok") return result;
     } else if (
-      !(await moveInTx(tx, venueId, actorId, r, p.movedTo as Date, p.expectedStartTime, events))
+      !(await moveInTx(tx, venueId, actor, r, p.movedTo as Date, p.expectedStartTime, events))
     ) {
       conflicts.push(r.id);
     }

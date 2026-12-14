@@ -18,7 +18,7 @@ import { resolveVenueId } from "../services/resolve-venue.js";
 
 /** The authenticated user as the reservation event log's staff actor. */
 const requestActor = (request: FastifyRequest): ReservationEventActor =>
-  staffActor(request.user?.id);
+  staffActor(request.user?.id, request.actedVia);
 
 /**
  * The venue a staff reservations-list request is scoped to (#4865, #8256).

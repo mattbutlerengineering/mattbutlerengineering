@@ -877,7 +877,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "9a830cea574ccdcb1b08001292bd7c25f5a435f00a85be412f4baf073a6db328",
-    "responseSha256": "2bd5929cfac796a167147b83db284014c94fc6326004777efd5f55a0d25f67b9"
+    "responseSha256": "e3a1ec49f7f3158121110d3e227206c2c3fc18795965ca0c092863ba17982023"
   },
   "floorPlanEndpoints.list": {
     "method": "GET",

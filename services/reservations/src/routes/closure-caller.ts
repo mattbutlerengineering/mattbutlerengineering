@@ -20,6 +20,7 @@ export async function closureCaller(
     isManager: isAdmin || hasVenueRole(role, "manager"),
     actorId: request.user?.id ?? "unknown",
     actorName: actorNameOf(request.user),
+    actedVia: request.actedVia,
   };
 }
 

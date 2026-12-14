@@ -209,7 +209,7 @@ export const holdRoutes: FastifyPluginAsync = async (fastify) => {
             sessionId,
             guestDetails: request.body,
             venueId,
-            actor: staffActor(request.user?.id),
+            actor: staffActor(request.user?.id, request.actedVia),
           },
           { door: "staff-hold" }
         );
