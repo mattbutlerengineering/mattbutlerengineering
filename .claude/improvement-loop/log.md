@@ -1,59 +1,3 @@
-## 2026-11-26 — mbe-learning-loop
-
-**Sensors:** 19/19 available — ✅ Healthy (acmm L5 73/83, ciHealth 100% (22/22), mutationScore 98.21% PASS, 0 flaky, metricsFreshness 0 unhealthy).
-**Regressions:** 0 detected, 0 issues created.
-**Sentry triage:** skipped — MCP token expired (`whoami` returned Authorization Expired).
-**Verifications:** 5 checked, 1 verified (#9810 ci-fix, CI back to 100%), 0 failed/reopened, 4 skipped (3 `audit` issues need a fresh Lighthouse/site-audit inventory; 1 `meta-improvement` issue needs a manual `cors-audit.mjs` re-run — no automated verifier).
-**AI issue feedback:** budgets refreshed, all categories default budget=3 except `agent-failed` (halved to 1; 100% rejected on n=1).
-**Skill proposals:** 0 (not Friday).
-**Threshold notes:** false positive rate (rejected+wontfix)/total over all-time feedback = 32.5% (51 wontfix + 14 rejected / 200) — over the 30% loosen-threshold line; driven by `audit` (20% rejected) and `wontfix` volume generally, not a single runaway category. Fix effectiveness (last 30d, non-skip verifications) = 80% (12/15) — healthy, no action. `verify-fixes.mjs`'s own auto-tuner applied 2 headroom adjustments this run: `acmm` 1.918→1.945, `ci-fix` 1.258→1.288.
-
-## 2026-11-27 — mbe-evening (implement-queue + progress-tracker)
-
-### Implement-queue iteration
-
-Phase 0: main green (`CI Gate` success on `8011e7c`), every hook present, 0 open PRs of this queue (or any other) at pre-flight, base fresh (0 commits behind `origin/main`), main strictness `strict: true`. Backlog leaks: 0 stateless-unmerged, 0 has-pr-merged, 0 has-pr-no-PR; 1 stateless issue (`#8781`, "Apps Visual Regression flapping 51.5%") verified against the last 30 non-cancelled/skipped `apps-visual.yml` runs on main — 0 failures, already resolved — closed with an evidence comment rather than promoted.
-
-Phase 1: 2 `ready` issues existed; both skipped on judgment, not mechanically: `#9488` carries both `ready` and `ready-for-human` (a docs/demo/flip-the-flag deliverable, not TDD-able) and `#9315` explicitly says in its own body "the interface is not designed yet — do not start implementation from this issue alone" (also carries `rollback` from a prior reverted attempt). 0 issues claimed.
-
-Phase 2/3: no-ops — no workers dispatched, no PRs opened, no reviewer dispatch, no merge train. Circuit breaker: not triggered (0 consecutive failures; nothing attempted).
-
-Phase 4: no worktrees to reap. Telemetry push (`node scripts/metrics-data.mjs push -m "chore(metrics): queue telemetry 2026-11-27"`) → "Nothing to push" (correct — no worker ran, no row to append). Stopped after this one iteration per the routine's instruction. Issues claimed: 0. PRs opened: 0. Failures: 0.
-
-**Needs Owner attention:** `#9488`'s conflicting `ready`/`ready-for-human` labels should be resolved one way or the other; `#9315` should probably have `ready` removed until its design questions are settled — as written it isn't mechanically implementable. With both set aside, the `ready` backlog is effectively empty.
-
-### Metrics (7d; `audit`+`ci-fix` labels unless noted)
-
-| Metric                 | Value                                                                                                                                                                                                                                                              | Status                                                                                                                                                  |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Created (7d)           | 20 (7 audit + 13 ci-fix)                                                                                                                                                                                                                                           | -                                                                                                                                                       |
-| Closed (7d)            | 28 (10 audit + 18 ci-fix)                                                                                                                                                                                                                                          | -                                                                                                                                                       |
-| Closure Rate           | 28/20 = 140%                                                                                                                                                                                                                                                       | 🟢 Green (clearing backlog faster than it grows)                                                                                                        |
-| Time-to-Close          | mean 140.7h (~5.9d)                                                                                                                                                                                                                                                | 🔴 Red (>72h) — consistent with prior entries' note: backlog-clearing noise from older long-open items closing this window, not a flow-speed regression |
-| Agent Success          | has-pr/(has-pr+agent-failed), open snapshot = 0/(0+0) — undefined, no open has-pr or agent-failed issues this cycle                                                                                                                                                | n/a — empty snapshot, not a failure signal                                                                                                              |
-| CI Pass                | 14/14 = 100% (last 20 main runs, 6 skipped excluded)                                                                                                                                                                                                               | 🟢 Green                                                                                                                                                |
-| Queue (ready)          | 2 open (#9488, #9315) — both set aside this cycle, see above                                                                                                                                                                                                       | 🟢 Green (<5)                                                                                                                                           |
-| Stale (ready>7d)       | 0 (oldest is `#9315`, 6 days old)                                                                                                                                                                                                                                  | 🟢 Green                                                                                                                                                |
-| Blocked (agent-failed) | 0                                                                                                                                                                                                                                                                  | 🟢 Green                                                                                                                                                |
-| Skipped (agent-skip)   | 0                                                                                                                                                                                                                                                                  | 🟢 Green                                                                                                                                                |
-| Reverts (7d)           | 0                                                                                                                                                                                                                                                                  | 🟢 Green (<3/week)                                                                                                                                      |
-| Daily/7d Spend         | agentCost sensor: $2.00 (7d, 5 `mbe agent run` sessions) + 6 queue-worker sessions / 832,949 tokens, 119 rows without usage — queue-worker cost portion is **unknown**, not $0; $0 attributed today (no agent-core or queue-worker sessions ran before this entry) | n/a — see Patterns                                                                                                                                      |
-
-### Patterns
-
-- **Ready backlog is now effectively empty and both remaining items are non-actionable by this skill** — `#9488` (label conflict) and `#9315` (undesigned) aren't failures of the queue; they're backlog-hygiene gaps upstream of it. Not a new pattern of agent failure, but worth flagging since "Queue 0 for 3d → reduce audit or expand" is the documented trigger if this persists.
-- Queue-worker cost attribution remains a known, accepted gap (#5885) — 119/119 telemetry rows this window carry no usable `cost_usd`. Not re-filing.
-
-### Recommendations
-
-- No circuit-breaker action needed — nothing was attempted, nothing failed.
-- Owner: resolve `#9488`'s `ready`/`ready-for-human` conflict and reconsider `#9315`'s `ready` label (needs a design pass first). Until then the queue has 0 mechanically-claimable issues.
-- If the backlog stays empty for 3 more days, treat per "Queue Adjust": expand sourcing (audit/decompose) rather than leaving the loop idle.
-
-### Skipped Issues
-
-0 (`agent-skip` label: empty).
-
 ## 2026-11-27
 
 **queueEfficiency:** composite 0.889 (baseline n/a) — healthy
@@ -1324,5 +1268,15 @@ None open (`agent-skip`: 0).
 **Issues filed:** 0
 
 **context:** median 103k tokens/worker, n=1 (prior 127k, -19%) · prompt 126 KB
+
+## 2026-12-14 — mbe-learning-loop
+
+**Sensors:** 19/20 available — ✅ Healthy (acmm L5 74/83, ciHealth 100% (19/19), mutationScore 98.21% PASS, 1 flaky, metricsFreshness 0 unhealthy). `queueEfficiency` unavailable this run (`query_error`: `spawnSync /opt/node22/bin/node ETIMEDOUT`) — a sensor timeout, not a threshold breach, so no regression/issue from it.
+**Regressions:** 0 detected, 0 issues created. No fix-protocol work triggered this fire.
+**Sentry triage:** skipped — MCP token expired (`whoami` returned "Authorization Expired").
+**Verifications:** 5 checked, 2 verified (#12186 bug, #12109 bug — both CI back to 100% on main after merge), 0 failed/reopened, 3 skipped (all `security` issues needing a manual `cors-audit.mjs` re-run — no automated verifier).
+**AI issue feedback:** budgets refreshed, all categories default budget=3 (none over the 40% rejection halving line): feature 8%, ci-fix 4%, agent-failed 0% (n=1), audit 36%, meta-improvement 15%, dependencies 0%, acmm 0%, sentry 0%.
+**Skill proposals:** 0 (not Friday).
+**Threshold notes:** false positive rate over learning-loop-relevant categories (ci-fix+acmm+audit+sentry, 30d feedback) = 7/75 = 9.3% — well under the 30% loosen line. Fix effectiveness (last 30d, non-skip verifications) = 49/60 = 81.7% — healthy, no action. `verify-fixes.mjs`'s own auto-tuner: no adjustments needed this run.
 
 **tooling:** nothing new
