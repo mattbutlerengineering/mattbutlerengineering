@@ -222,6 +222,10 @@
   font-size: inherit;
 }
 
+.historyToggle {
+  margin-top: var(--rialto-space-md);
+}
+
 /* Level breakdown */
 .levelBreakdown {
   display: flex;
