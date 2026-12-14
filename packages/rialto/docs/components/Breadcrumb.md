@@ -21,7 +21,7 @@ Default, hover and focus on links; the last item shows as current and is not int
 - Items with `href` render links; items with only `onClick` render buttons.
 - Keyboard: Enter follows the focused crumb. Tab moves through crumbs in order.
 - The separator and the ellipsis are `aria-hidden`, so a screen reader hears only the labels.
-- Focus ring from `--rialto-shadow-focus`. Touch target and announcements: none beyond native link behaviour. Reduced motion: no motion.
+- Focus ring from `--rialto-shadow-focus`. Touch: links are at least 44 px tall under `(pointer: coarse)`. Announcements: none beyond native link behaviour. Reduced motion: no motion.
 
 ## Consistency
 

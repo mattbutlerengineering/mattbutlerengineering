@@ -40,4 +40,4 @@ Complete (check mark), current (accent), upcoming, and not complete (a number, s
 ## Gaps
 
 - No live announcement when `currentStep` changes.
-- The step node is below the 44 px touch floor when `compact`.
+- The step node is 28 px (24 px when `compact`) and there is no `(pointer: coarse)` rule, so it is below the 44 px touch floor.
