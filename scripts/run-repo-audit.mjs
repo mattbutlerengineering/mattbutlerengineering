@@ -222,6 +222,11 @@ export const REPO_AUDIT_CHECKS = [
     command: "node",
     args: ["scripts/check-security-headers.mjs"],
   },
+  {
+    name: "check-workflow-permissions",
+    command: "node",
+    args: ["scripts/check-workflow-permissions.mjs"],
+  },
 ];
 
 /**

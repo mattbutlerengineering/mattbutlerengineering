@@ -4915,6 +4915,9 @@
     }
   },
   "showcase": {
+    "night": {
+      "navLabel": "Moments of the night"
+    },
     "status": {
       "shipped": "Live today",
       "concept": "Concept"

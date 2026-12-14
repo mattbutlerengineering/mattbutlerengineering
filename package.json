@@ -43,6 +43,7 @@
     "check:coverage-ratchet": "node scripts/check-coverage-ratchet.mjs",
     "check:test-hygiene": "node scripts/check-test-hygiene.mjs",
     "check:security-headers": "node scripts/check-security-headers.mjs",
+    "check:workflow-permissions": "node scripts/check-workflow-permissions.mjs",
     "check:rialto-changeset": "node scripts/check-rialto-changeset.mjs",
     "check:changeset-tree": "node scripts/check-changeset-tree.mjs",
     "check:claude-md-table-drift": "node scripts/check-claude-md-table-drift.mjs",
