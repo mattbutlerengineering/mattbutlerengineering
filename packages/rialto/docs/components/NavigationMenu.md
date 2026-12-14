@@ -8,7 +8,7 @@ Top-level site navigation with a few groups, such as Docs with Getting Started a
 
 ## Content
 
-Each `NavItem` has a `label` and either an `href` or `children`. When `children` is set the `href` is ignored, and that item becomes a trigger, not a link. Labels are nouns, one or two words, and unique across the bar because the label is the item key ([component text](../content/component-text.md)). Keep each dropdown to a short list; nest one level only.
+Each `NavItem` has a `label` and either an `href` or `children`. When `children` has at least one entry the `href` is ignored, and that item becomes a trigger, not a link. Labels are nouns, one or two words, and unique across the bar because the label is the item key ([component text](../content/component-text.md)). Keep each dropdown to a short list; nest one level only.
 
 ## States
 
@@ -39,7 +39,7 @@ Each `NavItem` has a `label` and either an `href` or `children`. When `children`
 
 | Do                                | Don't                                     |
 | --------------------------------- | ----------------------------------------- |
-| Give each item a unique label     | Repeat a label in two groups              |
+| Give each item a unique label     | Repeat a top-level label                  |
 | Keep the top level to a handful   | Hang a dozen items off the bar            |
 | Use leaf links for the main pages | Hide the main pages inside a dropdown     |
 | Use DropdownMenu for actions      | Put Delete or Export in a navigation menu |

@@ -28,7 +28,8 @@ The four app links are built in: Home, Hospitality, Design System and Gen Playgr
 - Controlled `mobileMenuOpen` lets a page close the menu when another overlay opens.
 - The menu also closes on `pagehide` and on a restored page, so Back never shows it open.
 - Links meet the target-size check in `GlobalNav.target-size.test.ts`.
-- Reduced motion, announcements: none beyond the state attributes.
+- The dropdown trigger sets `aria-current="true"` when any item is current. The dropdown closes on an outside click or when focus leaves it.
+- Reduced motion: the hamburger bar transition is turned off. Announcements: none beyond the state attributes.
 
 ## Consistency
 
