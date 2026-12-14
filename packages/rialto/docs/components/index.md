@@ -56,5 +56,9 @@ New component: copy [TEMPLATE.md](TEMPLATE.md) to `<Name>.md`. `scripts/componen
 | [ErrorBoundary](ErrorBoundary.md)       | Fallback for a render error        |
 | [Tooltip](Tooltip.md)                   | Short hint on hover or focus       |
 | [DisabledTooltip](DisabledTooltip.md)   | Say why a control is disabled      |
+| [Popover](Popover.md)                   | Click-opened panel by a control    |
+| [HoverCard](HoverCard.md)               | Rich preview on hover or focus     |
+| [Drawer](Drawer.md)                     | Edge panel for secondary content   |
+| [FeedbackDialog](FeedbackDialog.md)     | Report a bug or idea               |
 
 Every other component is listed in `guidance-baseline.json` and still needs a page, in batches by docs category (form-fields, feedback, layout, data-display, navigation, overlays). Tracking issue: #11925.
