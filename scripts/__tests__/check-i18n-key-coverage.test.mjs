@@ -89,6 +89,16 @@ describe("findKeyCoverageGaps", () => {
     expect(findKeyCoverageGaps(root).gaps).toEqual([]);
   });
 
+  it("treats a key as present when only ordinal plural forms exist", () => {
+    seedCatalogs({
+      enUS: { v: { back_ordinal_one: "1st", back_ordinal_other: "nth" } },
+      esMX: { v: { back_ordinal_other: "n" } },
+      frCA: { v: { back_ordinal_one: "1er", back_ordinal_other: "n" } },
+    });
+    write("apps/hospitality/src/Page.tsx", 't("v.back", { ordinal: true, count });');
+    expect(findKeyCoverageGaps(root).gaps).toEqual([]);
+  });
+
   it("ignores test files", () => {
     seedCatalogs({ enUS: { a: "x" }, esMX: { a: "x" }, frCA: { a: "x" } });
     write("apps/hospitality/src/Page.test.tsx", 't("nope.nothing");');

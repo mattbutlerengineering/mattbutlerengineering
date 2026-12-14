@@ -35,7 +35,7 @@ const SRC_DIR = "apps/hospitality/src";
 const CATALOG_DIR = `${SRC_DIR}/i18n/catalogs`;
 const BASE_TAG = "en-US";
 const REQUIRED_TAGS = ["es-MX", "fr-CA"];
-const PLURAL_SUFFIX_RE = /_(zero|one|two|few|many|other)$/;
+const PLURAL_SUFFIX_RE = /(_ordinal)?_(zero|one|two|few|many|other)$/;
 const SOURCE_FILE_RE = /\.(ts|tsx)$/;
 const SKIP_FILE_RE = /\.(test|spec|typecheck|stories)\.(ts|tsx)$|\.d\.ts$/;
 
