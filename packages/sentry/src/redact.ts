@@ -23,7 +23,7 @@ export const REDACTED = "[redacted]";
  * header rule and a session id is not secret-shaped, so without this entry the
  * parsed copy would ship while the header it came from was redacted.
  */
-const CREDENTIAL_KEYS: ReadonlySet<string> = new Set([
+export const CREDENTIAL_KEYS: ReadonlySet<string> = new Set([
   "authorization",
   "proxy-authorization",
   "cookie",
