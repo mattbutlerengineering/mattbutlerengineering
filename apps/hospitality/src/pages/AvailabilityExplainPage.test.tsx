@@ -150,7 +150,7 @@ describe("AvailabilityExplainPage", () => {
         "1 time bookable for a party of 2. The most common reason times are missing is pacing."
       )
     ).toBeInTheDocument();
-    const rows = screen.getAllByRole("listitem").filter((el) => el.hasAttribute("data-outcome"));
+    const rows = screen.getAllByTestId("explain-time");
     expect(rows).toHaveLength(3);
     expect(within(rows[0]!).getByText("Bookable")).toBeInTheDocument();
     expect(
