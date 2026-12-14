@@ -1,0 +1,10 @@
+{
+  "name": "mbe-big-ideas",
+  "triggerId": "trig_01RVGXH8ASk6fm26MvkpMMPS",
+  "periodDays": 7,
+  "signature": {
+    "type": "pr-title",
+    "pattern": "docs\\(ideas\\): weekly big-ideas \\d{4}-\\d{2}-\\d{2}",
+    "searchTerm": "weekly big-ideas"
+  }
+}
