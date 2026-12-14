@@ -4,7 +4,7 @@
   // (its `k6/http` import is not an npm package); scanner fixtures are test data;
   // docs/reference holds vendored source that is read, never built;
   // derive-path.d.mts is the type declaration TypeScript pairs with the imported
-  // derive-path.mjs (apps/rialto-web), never imported by name;
+  // derive-path.mjs (apps/rialto-web), never imported by name (likewise vite-plugin-sri.d.mts);
   // generate-og-images.mjs is a manual one-time generator (#4857) for the
   // committed per-app OG share cards, run by hand when a card is redrawn.
   "ignore": [
@@ -12,6 +12,7 @@
     ".github/workflows/load-test.js",
     "docs/reference/**",
     "scripts/ui-quality/derive-path.d.mts",
+    "scripts/vite-plugin-sri.d.mts",
     "scripts/generate-og-images.mjs",
   ],
   // Only types and interfaces may be exported solely for use inside their own
