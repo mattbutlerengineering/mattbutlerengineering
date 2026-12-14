@@ -19,17 +19,35 @@ name: Promote Unblocked Issues
 # (.claude/rules/gotchas.md § CI) only bites workflows that create a PR or
 # push a commit.
 
+# This workflow has no event arm of its own any more; both were folded into a
+# runner some other workflow already pays for, because the sweep reads NOTHING
+# from the event payload — it enumerates every open issue carrying
+# `Depends on: #N`, so which close triggered it never mattered.
+#
 # The `issues: [closed]` arm lived here until #10009. Every one of its 125
 # `issues` runs over 2026-12-09T05:12Z..2026-12-12T16:31Z paired, within 60 s,
 # with a `tracking-checkbox.yml` run for the SAME close, and both jobs bill a
 # full minute for 9-10 s of work — 36.0 billed min/day of per-job rounding for
 # one webhook. `tracking-checkbox.yml` now runs this script as a second step of
-# the close it already pays a runner for; nothing about the sweep changed,
-# because it reads no event payload. A PR close starts no run of that workflow,
-# so this arm stays here.
+# the close it already pays a runner for.
+#
+# The `pull_request: [closed]` arm lived here until #10009's sibling fix: 140
+# runs/day measured over 2026-12-13T14:02Z..2026-12-14T07:08Z, 100 of 100
+# reaching a runner with none skipped at job level, each billing the one-minute
+# minimum for a run whose whole lifetime has a p50 of 16 s (93-140 billed
+# min/day over the 7-day and newest-page rates). 99 of the 101 PRs closed in
+# that window merged and all 101 targeted `main`, against 98 commits landing on
+# `main`, so `post-merge.yml` — which already pays a runner for every push to
+# `main` — covers the same population for free and now runs the sweep as its
+# last step. What that gives up: the ~2% of closes that do not merge, and any
+# PR merged into a base other than `main`, fall back to
+# `scheduled-issue-completion.yml`'s 12 h "promote" tick.
+#
+# `workflow_dispatch` stays as the manual escape hatch, mirroring
+# `drift-fix.yml`: the sweep is payload-free, so a human or agent can run it on
+# demand without waiting for the next push to `main`.
 on:
-  pull_request:
-    types: [closed]
+  workflow_dispatch:
 
 permissions:
   issues: write

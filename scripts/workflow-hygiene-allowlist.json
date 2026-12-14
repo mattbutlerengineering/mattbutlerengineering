@@ -1,7 +1,6 @@
 {
   "_comment": "Ratchet allowlist for scripts/check-workflow-hygiene.mjs (ADR-064). Entries only shrink: fix the gap, delete the entry.",
   "concurrency-missing": {
-    "promote-unblocked-issues.yml": ["workflow"],
     "revert-watchdog.yml": ["workflow"]
   },
   "job-timeout": {
