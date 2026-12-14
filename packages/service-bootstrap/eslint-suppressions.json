@@ -1,0 +1,17 @@
+{
+  "src/create-service-app.ts": {
+    "no-console": {
+      "count": 2
+    }
+  },
+  "src/observability/sdk.ts": {
+    "no-console": {
+      "count": 1
+    }
+  },
+  "src/start-service-server.ts": {
+    "no-console": {
+      "count": 1
+    }
+  }
+}

@@ -9,6 +9,7 @@
     "./eslint/base": "./eslint/base.js",
     "./eslint/react": "./eslint/react.js",
     "./eslint/node": "./eslint/node.js",
+    "./eslint/service": "./eslint/service.js",
     "./prettier": "./prettier/index.js",
     "./vitest/node": "./vitest/node.js",
     "./vitest/react": "./vitest/react.js"

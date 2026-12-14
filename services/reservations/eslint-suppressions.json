@@ -1,0 +1,52 @@
+{
+  "src/config/manage-token.ts": {
+    "no-console": {
+      "count": 1
+    }
+  },
+  "src/config/public-api-base-url.ts": {
+    "no-console": {
+      "count": 1
+    }
+  },
+  "src/config/stripe.ts": {
+    "no-console": {
+      "count": 2
+    }
+  },
+  "src/config/unsubscribe-token.ts": {
+    "no-console": {
+      "count": 1
+    }
+  },
+  "src/services/assert-bookable.ts": {
+    "no-console": {
+      "count": 1
+    }
+  },
+  "src/services/availability-config-timing.ts": {
+    "no-console": {
+      "count": 1
+    }
+  },
+  "src/services/availability-trace.ts": {
+    "no-console": {
+      "count": 1
+    }
+  },
+  "src/services/availability.ts": {
+    "no-console": {
+      "count": 1
+    }
+  },
+  "src/services/notifier-runtime.ts": {
+    "no-console": {
+      "count": 1
+    }
+  },
+  "src/services/shadow-summary.ts": {
+    "no-console": {
+      "count": 1
+    }
+  }
+}
