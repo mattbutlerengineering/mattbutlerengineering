@@ -11,6 +11,352 @@ no retro.
 
 ---
 
+## 2026-12-14
+
+Window: **2026-12-07 → 2026-12-13** (artifacts through `2026-12-14T00:20Z`).
+Sources, all queried live this run: `node scripts/collect-sdlc-speed.mjs --days 7
+--regressions`, `node scripts/stale-human-blocked-latest.mjs --open …`,
+`RemoteTrigger list_triggers` (16 `mbe-*` triggers), GitHub REST via `gh api`
+(`search/issues`, `pulls`, `issues`, `issues/*/events`, `issues/*/comments`,
+`actions/runs`, `actions/runs/*/jobs`, `actions/jobs/*/logs`,
+`actions/workflows/*/runs`), `.metrics-data/routine-liveness.jsonl` (batch
+`2026-12-13T23:44:24Z`), `.metrics-data/stale-human-blocked.jsonl`,
+`.metrics-data/process-metrics.jsonl`, `.claude/improvement-loop/log.md`, and
+`origin/main` at `c82d628`.
+
+**The week's story is that the retro's own instrument was dark.** Pass 2 — the
+human-blocked backlog, the factory's throughput ceiling — produced no
+measurement at all, because the collector it reads never ran before this fire.
+Everything else was broadly healthy: 479 PRs merged, no week-over-week speed
+regression, `main` green at the close. The one flow blocker that is still open
+is `mbe-evening`, which has been firing, reporting success, and draining
+nothing.
+
+### Routine liveness
+
+All **16** live `mbe-*` triggers are `enabled: true` with empty `ended_reason`
+and `suspension_reason`. At the trigger level every `last_run` reads
+`ROUTINE_RUN_STATUS_SUCCEEDED` except two benign in-flight `PENDING` runs
+(`mbe-feature-drain-a`, and `mbe-weekly-retro` — this run), and
+`mbe-test-prune`, which has never fired because its first fire is
+`2026-12-15T17:05:35Z` (monthly on the 15th; correct, classified `pending`).
+**No trigger carries a usage-limit state.**
+
+Trigger success is not artifact success, and that is where the week's findings
+are:
+
+- **`mbe-evening` — DARK, and the week's real flow blocker.** The trigger fires
+  daily and reports success: `2026-12-13T01:11:34Z → 01:14:39Z`, **3 minutes**.
+  But its signature artifact is PR
+  [#11750](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11750)
+  `chore(metrics): optimize-implement-queue 2026-12-11`
+  (`2026-12-11T01:32:56Z`) — **70.2 h** before the liveness batch, so at least
+  two consecutive fires produced nothing. This was not a quiet queue: **23 open
+  `ready` issues** are waiting, only 13 PRs are open (no `pr-budget`
+  saturation), and `mbe-evening` has no open PR of its own, so rule 9 of the
+  fix protocol did not stop it either. Tracked by
+  [#12125](https://github.com/mattbutlerengineering/mattbutlerengineering/issues/12125).
+- **`mbe-daily-issue` — BLOCKED** on a fresh error heartbeat (6.9 h old at the
+  batch). Tracked by
+  [#12126](https://github.com/mattbutlerengineering/mattbutlerengineering/issues/12126).
+- **`mbe-doc-rot` — its 2026-12-11 fire produced nothing.** The trigger ran Fri
+  `16:04:43Z → 16:09:21Z` and succeeded, but its signature PR (`docs: weekly rot
+sweep <date>`) last appeared as
+  [#11486](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11486)
+  on **2026-12-08**. It still reads `alive` at 122.9 h, which is correct
+  behaviour, not a blind spot: #11149 already flags a weekly routine at period +
+  12 h, so this is due to file ~2026-12-16. Watch it; do not pre-empt it.
+- **`mbe-big-ideas` — alive but ungoverned.** It has shipped `docs(ideas):
+weekly big-ideas <date>` every Monday for 10 weeks, including
+  [#11263](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11263)
+  on 12-07. It has **no** `docs/routines/` prompt file, **no**
+  `scripts/routines/` fragment, **zero** occurrences in
+  `docs/scheduled-tasks.md`, and **zero** in `scripts/routine-manifest.mjs` — so
+  the liveness sensor classified 15 routines against 16 live triggers and would
+  never notice if this one died. Filed as
+  [#12137](https://github.com/mattbutlerengineering/mattbutlerengineering/issues/12137).
+
+Verified alive by artifact, not just by trigger: `mbe-morning`, `mbe-auditor`,
+`mbe-ui-quality`, `mbe-learning-loop`, `mbe-hourly-fix`, `mbe-dev-speed`,
+`mbe-feature-drain` (94 PRs this week), `mbe-monthly-meta-audit` (12-01),
+`mbe-weekly-improve`, `mbe-weekly-retro`. Two single-day artifact gaps worth
+noting but not escalating: no `chore(acmm): daily audit` dated **2026-12-11**
+(#11789 was created 12-11 but titled 12-12), and no `chore(ui-quality): ledger`
+dated **2026-12-12**.
+
+**`mbe-weekly-improve` cross-check — PASSES.** PR
+[#11775](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11775)
+`fix(scripts): weekly improve 2026-12-11 — suppress a scheduled streak a
+dispatch re-run already cleared` carries the required signature, and
+`.claude/improvement-loop/log.md`'s 2026-12-11 entry names it explicitly
+("**PR opened (step 2):** #11775 … closing #11774"). Not dark, credited.
+
+**Dark-issue churn, now explained.** `mbe-weekly-improve` was filed dark **four
+times in five days** (#11314 12-07, #11477 12-08, #11617 12-09, #11749 12-11)
+and `mbe-doc-rot` twice (#11315, #11478). Each was closed and a fresh one filed
+13–20 minutes later by the next daily run. #11617's own comments record the
+cause: the **2026-12-04** fire failed with
+`ROUTINE_RUN_FAILURE_REASON_USAGE_LIMIT_REACHED`, and the Owner closed it 12-10
+as a usage-limit miss. That cause is historical — no trigger carries a
+usage-limit state now — but the refile pattern is a standing attention tax worth
+watching if it recurs.
+
+**GitHub Actions half:**
+
+| Workflow                  | Scheduled runs in window       | Verdict                                                                                                                                   |
+| ------------------------- | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `drift-fix.yml`           | 8 (12-05…12-13), all `success` | **no run on 12-07** (12-06T21:16 → 12-08T02:58); fire times span 21:16–06:35 UTC against a `17 13 * * *` cron — 8–17 h of scheduler drift |
+| `audit-sweep.yml`         | 1 (12-08), `success`           | correct (weekly, Mon)                                                                                                                     |
+| `metrics-collectors.yml`  | 6 scheduled + 4 dispatched     | 1 dispatched failure (run 48645130054, 12-10)                                                                                             |
+| `docs-audit.yml`          | 1 (12-08), `success`           | correct                                                                                                                                   |
+| `stale-human-blocked.yml` | **0 in window**                | **broken — see Blockers**                                                                                                                 |
+
+### Blockers
+
+**Pass 2 produced no measurement this week.** The label query (membership —
+unchanged, and not what broke) returns **38 open issues**: 19 `ready-for-human`,
+19 `blocked`; `needs-review`, `agent-failed` and `stealable` are all empty.
+
+`node scripts/stale-human-blocked-latest.mjs --open <38 numbers>` returned:
+
+```
+verdict: "stale", usable: false, detectedAt: "2026-11-15T20:26:41.219Z", ordered: []
+```
+
+All 38 issues land in `unknown`. Per this pass's own rule, `stale` means there
+is **no usable ordering data and the collector may be dead**, so nothing is
+escalated on staleness and **every issue below is reported with age
+`unknown`**. No `updatedAt` fallback was used.
+
+Root cause, and it is the week's headline: `stale-human-blocked.yml` was
+scheduled `23 15 * * 0` — Sunday 15:23 UTC — against a retro that fires Sun
+23:00 UTC (PDT) or **Mon 00:00 UTC (PST)**. That is **7.6 h of margin at best**,
+and GitHub starts scheduled runs 5–7 h late under load and drops them outright
+(this repo's own `DEFAULT_OVERDUE_TOLERANCE_HOURS` is 12). The detector's last
+run was `2026-12-06T22:24:33Z` — **itself 7 h late** off its slot — and its
+2026-12-13 slot never fired at all. Its data file has had exactly **one commit
+since the metrics-data branch was bootstrapped on 2026-11-24**, so the batch
+this retro read is **29 days old**. Fixed in
+[#12136](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12136).
+
+Open human-blocked issues, **all age `unknown`** (see Escalations for the asks
+on the `ready-for-human` set):
+
+- `ready-for-human` (19): #12126, #12056, #12055, #12054, #12053, #12052,
+  #12040, #11967, #11914, #11913, #11907, #11892, #11777, #11776, #11369,
+  #10950, #10775, #10620, #10476.
+- `blocked` (19): #12095, #12093, #12092, #12091, #12090, #12089, #12088,
+  #12081, #12080, #12078, #12077, #12075, #12074, #12072, #12071, #12070,
+  #12067, #11321, #7715. Seventeen of these are one `[Best practices N/10x]`
+  chain filed 2026-12-13, blocked on their predecessors rather than on a human,
+  so they are **not** escalated here.
+
+### Friction
+
+From `node scripts/collect-sdlc-speed.mjs --days 7 --regressions`, run fresh
+this fire. **479 PRs merged.** Open-to-merge minutes, **per author class** — a
+blended figure would be dominated by the `github-actions` tail and hide
+everything else:
+
+| Class          | n   | p50  | p90        | max    | 3 slowest              |
+| -------------- | --- | ---- | ---------- | ------ | ---------------------- |
+| human          | 156 | 21.2 | 336.8      | 830.9  | #11761, #11767, #11762 |
+| agent          | 307 | 19.7 | 122.5      | 1405.4 | #11803, #11381, #11660 |
+| dependabot     | 7   | 54.7 | 224        | 224    | #11293, #11294, #11319 |
+| github-actions | 9   | 55.6 | **1856.7** | 1856.7 | #11773, #11872, #11752 |
+
+`ci.yml` `pull_request` wall-clock: **770 runs, p50 6.1 min, p90 11.8 min**.
+Slowest job by median duration: **`Test (Node 22, hospitality)`, 6.1 min**.
+`lockfileShare: 0` — no sampled run touched `pnpm-lock.yaml`, so no cold-turbo
+tax this week.
+
+**`mainStrict` could not be measured this run.** The sensor reports `mainStrict:
+null` with `mainStrictSource: "unavailable"`; the underlying `gh` call returned
+`Resource not accessible by integration (HTTP 403)` because this session's token
+lacks `Administration:read`. **No value is filled in.** The last recorded
+measurement (`gotchas-ci-merge.md`, 2026-11-28) was _not_ strict, and on that
+prior reading a `BEHIND` PR merges without an update, so `update-branch` churn
+is **not** reported as a cost — but that is a 16-day-old reading, not this
+run's. Re-measure with an admin token (Escalations).
+
+**`proposals: []` — no week-over-week regression, so nothing was filed.** Worth
+recording: the three `sdlcSpeed` rows of 12-06, 12-10 and 12-11 each carried a
+"human PR p90 open-to-merge regressed" proposal with the identical `92.4 → …`
+baseline and identical slowest PRs. Those windows overlap one another and are
+not valid baselines; the fresh non-overlapping run clears the proposal.
+
+Hand-measured, since the sensor does not cover it:
+
+- **135 distinct PR branches went red at least once before merging** (243
+  failure runs on PR branches) — roughly **28%** of the 479 merged PRs.
+- **Reverts / 48 h follow-ups: 5.** #11847 is a deliberate product revert
+  (merged). Four are `revert: #N (fixes broken main)`: #11858 **merged**, and
+  #11350, #11956, #11959 all **closed unmerged** — main was fixed forward
+  instead. Three auto-opened emergency reverts that nobody merged is CI spend
+  and review attention for nothing; if it recurs, that is next week's finding.
+- **Slowest PR: [#11773](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11773)**
+  `chore: version packages`, `github-actions[bot]`, `changeset-release/main` →
+  `main`, `2026-12-11T15:16:20Z → 2026-12-12T22:13:01Z` ≈ **30.9 h**. Why: the
+  release branch is the documented zero-job failure class — every push there
+  spawns ~8 bot-origin `pull_request` runs that conclude `failure` with
+  `jobs.total_count == 0`, so the PR never shows a clean rollup and waits on a
+  human. **65 of this week's 348 failure runs** are exactly that. #10950 tracks
+  the sibling case.
+
+### Recurring causes
+
+**348 failure-conclusion runs** in the window. Grouped by cause, not by count:
+
+**Noise, excluded from every rate above (65 runs).** `changeset-release/main`
+zero-job runs: Secret Scan 9, CodeQL 9, CI 9, Auto Review 9, ai-attribution 8,
+Rialto Visual Regression 7, PR Preview Deploy 7, Deploy Storybook 7. Documented
+in `gotchas-ci-merge.md`; these cost signal fidelity, not runner minutes.
+
+**`main`: 40 failures, and the trend is the wrong way** — 3 (12-07), 2, 4, 4, 7,
+8, **12 (12-13)**. These are **five distinct causes, not one**:
+
+1. **`scripts/component-guidance.test.ts`** (12-13, ≥3 runs) — `AssertionError:
+Delete from guidance-baseline.json: Wizard: expected [ 'Wizard' ] to deeply
+equal []`. A **real defect**, and a concurrency one: two PRs raced the same
+   ratchet baseline hours apart — #11952 `add Wizard to the guidance baseline`
+   (`c1a80b1`) against #11960 `drop Wizard from the guidance baseline now that
+it has a page` (`4ee3f3b`). Auto-revert #11959 was opened, then closed
+   unmerged and fixed forward. Resolved on `origin/main` (`c82d628`: `Wizard`
+   absent from the baseline, `Wizard.md` present). The hazard is already
+   governed by fix-protocol §2 step 7 — both PRs skipped it.
+2. **`packages/agent-core/src/__tests__/tool-enforcement.integration.test.ts`**
+   (12-11, ≥5 runs, 3 subtests each) — `Sandbox required but unavailable:
+sandbox is enabled but dependencies are missing: socat not installed`. A
+   **real defect**, an unasserted ambient dependency, exactly the class
+   `gotchas-metrics.md` documents (#5527–#5531: "assert it exists where the
+   script runs"). **Already fixed in-window** by #11760, #11762 and #11783 (all
+   12-11); `main`'s last 7 completed `ci.yml` runs are green.
+3. `scripts/__tests__/resource-audit.test.mjs` (12-12).
+4. `src/routes/gen-agent-prompt.test.ts` (12-07, 12-08).
+5. `src/components/availability/WeekChanges.test.tsx` (12-07).
+
+`E2E Screenshots` on `main` failed **10 times**, clustered 12-09…12-13 (job
+`Capture E2E Screenshots`). Not root-caused this fire — first candidate for next
+week.
+
+**Gotchas cross-check.** Both causes that bit twice or more are covered _in
+class_ by existing entries: cause 2 by `gotchas-metrics.md`'s ambient-capability
+rule, cause 1 by fix-protocol §2 step 7. `socat` appears nowhere in
+`.claude/rules/`, `.github/workflows/`, `scripts/` or `docs/`, but CI now
+installs it, and per `fix-protocol.md` §4b a mechanical check beats prose — so
+**no new gotchas entry was opened this week**, deliberately, not by omission.
+
+### Throughput
+
+| Window             | Filed   | Closed  | Net     |
+| ------------------ | ------- | ------- | ------- |
+| 2026-12-07 → 12-13 | **446** | **370** | **+76** |
+| 2026-11-30 → 12-06 | 181     | 172     | +9      |
+
+Open issues now: **115**. PRs: 540 created, 479 merged in-window.
+
+Direction is **growing**, and that much is real. The magnitude is not: 17 of the
+19 open `blocked` issues are a single `[Best practices N/10x]` chain filed on
+2026-12-13, so this week's 446 is inflated by one batch-filing event. **Two
+points, one of them with a known artefact, is not a trend** — the honest reading
+is "backlog grew this week", not "backlog is accelerating".
+
+### Top 3 changes
+
+1. **Run the stale-human-blocked collector far enough ahead of this retro to
+   survive GitHub's scheduler drift.** The highest-leverage change available:
+   one cron field, and it restores the factory's throughput-ceiling measurement
+   for every future retro. Cron moves Sunday → **Saturday 15:23 UTC** (31.6 h of
+   margin), both stale schedule comments are corrected, and
+   `scripts/__tests__/stale-detector-retro-margin.test.mjs` reads both crons from
+   source and fails if either moves back inside the drift window — verified red
+   at 7.6 h, green at 31.6 h. →
+   [#12136](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12136)
+   (held `needs-review`: `.github/**` and `docs/routines/**`).
+2. **Give `mbe-evening` an unconditional heartbeat.** Root cause of the
+   _detection_ half is now established: `docs/routines/mbe-evening.md` step 3
+   opens the `chore(metrics): optimize-implement-queue <date>` PR **"only when a
+   main-located file such as `.claude/improvement-loop/log.md` changed"** — so a
+   no-op fire and a healthy quiet fire are byte-identical to the liveness
+   sensor. That is the same defect #11148 fixed for the stale detector with a
+   clean-pass marker row, recurring in a second collector. **Not fixed this
+   fire**: it needs a `docs/routines/**` prompt change plus a live-trigger
+   update, and it does not explain _why_ a 3-minute fire drains nothing with 23
+   `ready` issues queued — that needs the routine session transcript, which this
+   cloud session cannot read. →
+   [#12125](https://github.com/mattbutlerengineering/mattbutlerengineering/issues/12125)
+   (already open; transcript ask in Escalations).
+3. **Bring `mbe-big-ideas` into the governed set so it can be watched.** A live,
+   productive, weekly routine is invisible to every liveness check because it has
+   no prompt file, fragment, catalog entry or manifest entry — the 2026-07-10
+   silent-death failure mode, pre-staged. Acceptance criteria include a test that
+   fails when a fragment and a prompt file do not come in pairs, so the next
+   ungoverned routine cannot be added silently. →
+   [#12137](https://github.com/mattbutlerengineering/mattbutlerengineering/issues/12137)
+   (`ready`).
+
+### Escalations
+
+Owner-only; deliberately **not** filed as `ready` issues.
+
+1. **Apply #12136's prompt change to the live trigger.**
+   `docs/routines/mbe-weekly-retro.md` is the authoritative copy of
+   `trig_01VczFFpZUHi1vTdrfTauMkh`'s prompt. Once #12136 merges, change
+   "Sunday 15:23 UTC" to "Saturday 15:23 UTC" on the live trigger and confirm
+   with `get_trigger`.
+2. **Open the `mbe-evening` session transcripts for 2026-12-12 and 2026-12-13**
+   (https://claude.ai/code/routines) and say why a 3-minute fire drained nothing
+   while 23 `ready` issues queued. Only the Owner can read them; without that,
+   #12125 cannot be root-caused.
+3. **Re-measure `main`'s branch-protection `strict` flag with an admin token**,
+   or run `node scripts/main-strictness.mjs` locally. The sensor's token lacks
+   `Administration:read` and returns HTTP 403, so `mainStrict` has been
+   unmeasured in every Actions row.
+4. **Clear the `mbe-daily-issue` error heartbeat** (#12126) — it has been
+   `blocked`, not dark, since 12-13.
+5. **The remaining 18 `ready-for-human` issues** (#12126 is item 4 above), each
+   with the specific thing a human must do:
+   - **#11892** — supply a model API key so the MCP eval can run against the live
+     model, then record the baseline in ADR-052.
+   - **#10775** — supply a model key _and_ a signed-in prod session so the
+     chat-fills-forms kill test can run.
+   - **#10950** — change the repo setting that makes `pull_request_target` runs
+     fail at startup; it is a GitHub repo setting, not a workflow file.
+   - **#12052, #12053, #12054, #12055, #12056** — five feature proposals
+     (voice input, teammate handoff card, pre-service nudges, chat memory
+     controls, per-task autonomy) awaiting a single product go/no-go.
+   - **#12040** — decide whether the theme toggle moves onto the warm palette;
+     it is a visual-design call.
+   - **#11907** — approve a gotchas lifecycle policy (how aggressively to prune
+     instruction context); the mechanics exist, the policy does not.
+   - **#11913** — approve the Playwright best-practices rule set before it is
+     made enforceable.
+   - **#11914** — approve the golden-transcript eval suite's scope and its
+     recurring model spend.
+   - **#11967** — decide whether the intermittent
+     `label-content-name-mismatch` axe failure blocks `Hospitality E2E` or is
+     waived.
+   - **#11369** — accept or reject the 2332 ms p95 on
+     `GET /api/v1/venues/:id/availability/config` as a performance budget.
+   - **#11776, #11777** — decide whether the `claude-cli` eval checkpoint and
+     the `eval-dep-bump-js-yaml` task keep running; both have failed 3+
+     consecutive runs.
+   - **#10620** — approve scope for editing floor plans through AI chat,
+     including the uploaded-image path.
+   - **#10476** — approve deleting the legacy availability orderings once
+     callers move to the pipeline.
+6. **Two `blocked` issues are human-gated too**, despite not carrying
+   `ready-for-human`, and will not move without the Owner:
+   - **#11321** — provide Google Search Console API access for the metrics
+     work.
+   - **#7715** — approve the OpenTelemetry 3.0 upgrade window.
+
+**Not re-filed, owned elsewhere:** generated-artifact drift (`drift-fix.yml`),
+documentation rot (`mbe-doc-rot`), code quality (`mbe-weekly-improve`), Claude
+Code config (`mbe-monthly-meta-audit`).
+
+---
+
 ## 2026-12-07
 
 Window: **2026-11-30 → 2026-12-06** (artifacts through `2026-12-07T00:15Z`).
