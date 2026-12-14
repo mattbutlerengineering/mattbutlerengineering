@@ -27,7 +27,7 @@ vi.mock("./services/database.js", async () => {
 
 vi.mock("jose", () => ({ createRemoteJWKSet: vi.fn(() => "mock-jwks"), jwtVerify: vi.fn() }));
 
-import { assertRouteContract } from "@mbe/service-bootstrap";
+import { assertProblemResponses, assertRouteContract } from "@mbe/service-bootstrap";
 import { buildApp } from "./app.js";
 
 describe("users route contract (ADR-068)", () => {
@@ -47,8 +47,18 @@ describe("users route contract (ADR-068)", () => {
 
   it("every route declares schema, auth and a rate limit, or is allowlisted", () => {
     assertRouteContract(
-      holder.collector ?? { routes: [] },
+      holder.collector ?? { routes: [], errorResponses: [] },
       new URL("./route-contract-allowlist.json", import.meta.url)
     );
+  });
+
+  it("error responses are problem-details bodies (404 and 401 probes)", async () => {
+    await app.inject({ method: "GET", url: "/no-such-route" });
+    await app.inject({ method: "GET", url: "/api/v1/users" });
+    // The 404 body mirrors Fastify's default on purpose (create-service-app.ts);
+    // this entry only shrinks.
+    assertProblemResponses(holder.collector ?? { routes: [], errorResponses: [] }, [
+      "GET (unmatched)",
+    ]);
   });
 });

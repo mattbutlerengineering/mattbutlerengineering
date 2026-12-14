@@ -1,8 +1,10 @@
 import { describe, it, expect } from "vitest";
-import Fastify, { type FastifyInstance, type RouteOptions } from "fastify";
+import Fastify, { type FastifyInstance, type FastifyReply, type RouteOptions } from "fastify";
 import rateLimit from "@fastify/rate-limit";
 import { requireAuth } from "@mbe/auth/fastify";
 import {
+  assertProblemResponses,
+  evaluateProblemResponses,
   evaluateRouteContract,
   installRouteCollector,
   type RouteContractOptions,
@@ -166,6 +168,92 @@ describe("route contract helper", () => {
     expect(evaluateRouteContract(found.routes, [])).toEqual([
       "no routes were enumerated: the collector was installed too late or the app has none",
     ]);
+  });
+
+  describe("problem-details responses (ADR-068)", () => {
+    const PROBLEM = { type: "about:blank", title: "Bad", status: 400 };
+    const PROBLEM_TYPE = "application/problem+json; charset=utf-8";
+
+    async function probe(handler: (reply: FastifyReply) => unknown, url = "/things") {
+      const app = Fastify({ logger: false });
+      const found = installRouteCollector(app);
+      app.get("/things", async (_req, reply) => handler(reply));
+      await app.ready();
+      await app.inject({ method: "GET", url });
+      return found;
+    }
+
+    it("records non-2xx responses and ignores 2xx", async () => {
+      const found = await probe((reply) => reply.send({ ok: true }));
+      expect(found.errorResponses).toEqual([]);
+    });
+
+    it("passes a problem body with type, title and status and the problem media type", async () => {
+      const found = await probe((reply) =>
+        reply.status(400).header("content-type", PROBLEM_TYPE).send(JSON.stringify(PROBLEM))
+      );
+      expect(found.errorResponses).toHaveLength(1);
+      expect(evaluateProblemResponses(found.errorResponses)).toEqual([]);
+    });
+
+    it("fails a non-2xx body missing a required member", async () => {
+      const found = await probe((reply) =>
+        reply
+          .status(400)
+          .header("content-type", PROBLEM_TYPE)
+          .send(JSON.stringify({ title: "Bad", status: 400 }))
+      );
+      expect(evaluateProblemResponses(found.errorResponses)).toEqual([
+        "GET /things -> 400: body is missing type",
+      ]);
+    });
+
+    it("fails a body whose status member disagrees with the HTTP status", async () => {
+      const found = await probe((reply) =>
+        reply.status(404).header("content-type", PROBLEM_TYPE).send(JSON.stringify(PROBLEM))
+      );
+      expect(evaluateProblemResponses(found.errorResponses)).toEqual([
+        "GET /things -> 404: body status 400 does not match the HTTP status",
+      ]);
+    });
+
+    it("fails a body that is not a JSON object", async () => {
+      const found = await probe((reply) => reply.status(500).send("boom"));
+      expect(evaluateProblemResponses(found.errorResponses)).toContain(
+        "GET /things -> 500: body is not a JSON object"
+      );
+    });
+
+    it("does not assert the media type: a problem body sent as application/json passes", async () => {
+      const found = await probe((reply) => reply.status(400).send(PROBLEM));
+      expect(evaluateProblemResponses(found.errorResponses)).toEqual([]);
+    });
+
+    it("keys an unmatched request as unmatched", async () => {
+      const found = await probe((reply) => reply.send({}), "/nope");
+      expect(found.errorResponses.map((r) => r.key)).toEqual(["GET (unmatched)"]);
+    });
+
+    it("tolerates an allowlisted key, and fails an entry that now conforms or never occurred", async () => {
+      const found = await probe((reply) => reply.status(400).send("x"));
+      expect(() => assertProblemResponses(found, ["GET /things"])).not.toThrow();
+      const clean = await probe((reply) =>
+        reply.status(400).header("content-type", PROBLEM_TYPE).send(JSON.stringify(PROBLEM))
+      );
+      expect(() => assertProblemResponses(clean, ["GET /things"])).toThrow(
+        /GET \/things: allowlisted but every observed response conforms; remove it/
+      );
+      expect(() => assertProblemResponses(found, ["GET /things", "POST /gone"])).toThrow(
+        /POST \/gone: allowlisted but no such response was observed; remove it/
+      );
+    });
+
+    it("assertProblemResponses throws with the count and fails when nothing was probed", async () => {
+      const found = await probe((reply) => reply.status(400).send("x"));
+      expect(() => assertProblemResponses(found)).toThrow(/Problem-details contract violated/);
+      const empty = await probe((reply) => reply.send({}));
+      expect(() => assertProblemResponses(empty)).toThrow(/no error responses were observed/);
+    });
   });
 
   it("skips HEAD routes and strips a trailing slash from the key", async () => {

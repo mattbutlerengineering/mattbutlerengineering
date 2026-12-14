@@ -24,6 +24,16 @@ Nothing asserted, per route, that a service route validates its input, authentic
 - The test fails when zero routes are enumerated.
 - **Out of scope:** fixing allowlisted routes (burn-down per service), OpenAPI generation, changing route behaviour.
 
+## Addendum: error responses are problem-details bodies (#12078)
+
+Part 3/10c of #12009. Of the two remaining audit gaps, this one was picked first: it covers every service's error path (the wire contract of ADR-008), where the other (a lint rule on unvalidated request input) mostly flags reads that the audit already found validated by a handler-level Zod parse, so it would start almost entirely suppressed. The other candidate is filed as a follow-up. The issue called the base ADR "ADR-061"; it is this ADR.
+
+- The same collector also records every response with status 400 or above (an `onSend` hook on the app), keyed `METHOD /route-pattern`, or `METHOD (unmatched)` when no route matched.
+- `assertProblemResponses(collector, allowlist)` fails any such response whose body is not a JSON object with `type`, `title` and `status`, or whose `status` member differs from the HTTP status. It also fails when no error response was observed, so a service test must send probes that provoke a 404 and a 401.
+- Each service's `src/route-contract.test.ts` sends those two probes. Responses that predate the check sit in an inline allowlist of response keys that only shrinks (an entry whose responses now conform, or that never occurred, fails). Today each service lists `GET (unmatched)`: the not-found body deliberately mirrors Fastify's default (see `create-service-app.ts`).
+- Not asserted: the media type. Error bodies are sent as `application/json`, not `application/problem+json` as RFC 9457 names it (the audit left this unverified; the probe confirmed it). Changing that alters live responses, so it is a separate change.
+- The check proves the shape for the responses a probe provokes, not for every handler.
+
 ## Consequences
 
 A new route without schema, auth or limit fails the service's ordinary `test` job with its key and the missing property. The checks are structural: a limiter or authentication done inside a handler, or Zod `safeParse` in place of a Fastify schema, is invisible, so such a route is allowlisted or marked, not proven unsafe. The rate-limit check shows a limiter is configured, not that its number is right.
