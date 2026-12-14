@@ -9,6 +9,9 @@ import type { SessionLifecycleLogger } from "@mbe/agent-core";
  * at boot, via `setServiceLogger`, before the server accepts any requests.
  */
 let activeLogger: SessionLifecycleLogger = {
+  // The only console call left in the service: the fallback until src/index.ts
+  // binds the pino logger, so an executor failure before boot is still seen (ADR-062).
+  // eslint-disable-next-line no-console -- pre-bind fallback, replaced by setServiceLogger
   error: (meta, message) => console.error(meta, message),
 };
 

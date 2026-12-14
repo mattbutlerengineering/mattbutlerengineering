@@ -1,11 +1,11 @@
 ---
-id: ADR-061
+id: ADR-062
 title: Services Log Through the Shared Logger, Never console
 status: active
 date: 2026-12-13
 ---
 
-# ADR-061: Services Log Through the Shared Logger, Never console
+# ADR-062: Services Log Through the Shared Logger, Never console
 
 ## Context
 
@@ -18,20 +18,21 @@ The shared logger redacts sensitive keys, so guest fields (names, emails, phone 
 - The rule lives in `packages/config/eslint/service.js` (`@mbe/config/eslint/service`). The three services use its default export (node tier plus the rule). `packages/service-bootstrap` uses `serviceBaseConfig`, the base tier plus the rule, because it linted with base rules only before and moving it to the type-aware node tier is a separate change.
 - The `allow` list is explicit (`["__none__"]`, not a console method): ESLint keeps a rule's options when only the severity is overridden, and the rule schema rejects an empty array.
 - Pinned by `scripts/__tests__/service-no-console.test.mjs`, which resolves each package's real config and fails if the rule is downgraded, gains an allowance, or its globs stop covering nested source files.
-- Calls that already existed are recorded as ESLint bulk suppressions in each package's `eslint-suppressions.json` (per-file, per-rule counts), as in [ADR-056](ADR-056-e2e-specs-follow-playwright-best-practices-enforced-by-lint.md). A new call fails `pnpm lint`. After replacing some with the logger, run `pnpm exec eslint src/ --prune-suppressions` so the counts only shrink; never `--suppress-all` to make a new call pass.
+- Every call that existed when the rule landed was moved onto the logger, so there are no bulk suppressions. A new call fails `pnpm lint`; never `--suppress-all` to make one pass.
+- Code with no logger yet takes one inline `// eslint-disable-next-line no-console -- <reason>` that names why. The sites are: `packages/service-bootstrap` `observability/sdk.ts` (the telemetry mode line runs before Fastify exists) and `start-service-server.ts` (the catch for a failed `buildApp()`, so no instance); `services/agent` `services/logger.ts` (the fallback until `setServiceLogger` binds pino); `services/reservations` `services/service-log.ts` (the fallback before `setServiceLogger` binds pino, used by config checks that run ahead of the Fastify instance).
+- The CORS helpers in service-bootstrap take an optional logger; `createServiceApp` passes `fastify.log`, and a caller with none logs nothing.
 
 Out of scope: changing the logger library, redacting more keys, and the `packages/sentry` `redact.ts` policy.
 
 ## Consequences
 
 - A new `console.*` call in service code fails lint instead of reaching review.
-- The suppression files are a visible list of calls still to move onto the logger.
-- Startup code that runs before the logger exists must use the logger's bootstrap path or take a suppression with a reason.
+- The few inline disables are a greppable list of pre-logger code (`grep -rn "eslint-disable-next-line no-console" services packages/service-bootstrap`).
 
 ## Alternatives Considered
 
 - Allow `warn` and `error` (the base setting): rejected, those are the calls most likely to carry an error object that holds guest data.
-- Fix every existing call in this change: rejected, each call site needs its own logger context and tests; the suppression list tracks them.
+- Suppress the existing calls in bulk and migrate later: rejected, it leaves the redaction gap open and the lint rule unproven; the calls were moved in the same change.
 - A custom local rule that flags guest-looking arguments: rejected, high false-positive and false-negative rate; banning the channel is simpler and checkable.
 - Put the rule in `node.js`: rejected, that tier is shared with tools, `agent-core` and smoke tests, where console output is the product.
 

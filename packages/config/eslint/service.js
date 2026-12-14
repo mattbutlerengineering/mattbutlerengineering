@@ -2,12 +2,11 @@ import baseConfig from "./base.js";
 import nodeConfig from "./node.js";
 
 // Service logging goes through the shared logger only (#12087;
-// docs/adr/ADR-061-services-log-through-the-shared-logger-never-console.md).
+// docs/adr/ADR-062-services-log-through-the-shared-logger-never-console.md).
 // base.js allows console.warn/error/info; services get no allowance, so a
 // stray console call can never carry a guest field past the logger's
-// redaction. Test files keep the base setting. Existing debt is recorded in
-// the package's eslint-suppressions.json (per-file counts that only shrink,
-// as in ADR-056). Pinned by scripts/__tests__/service-no-console.test.mjs.
+// redaction. Test files keep the base setting. Code with no logger yet
+// takes one inline disable naming why (see the ADR). Pinned by scripts/__tests__/service-no-console.test.mjs.
 //
 // The explicit `allow` replaces base.js's list: ESLint carries rule options
 // over when only the severity changes, and the rule's schema rejects an empty

@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { dirname, join, resolve } from "node:path";
 import { execFileSync } from "node:child_process";
+import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 /**
- * Service logging goes through the shared logger only (ADR-061, #12087).
+ * Service logging goes through the shared logger only (ADR-062, #12087).
  * `no-console` must stay `error`, with no `allow` list, for every non-test
  * source file of the three services and `packages/service-bootstrap`.
  *
@@ -33,7 +34,7 @@ async function noConsoleFor(pkg, relativeFile) {
   return JSON.parse(out).rules["no-console"];
 }
 
-describe("service no-console pin (ADR-061)", () => {
+describe("service no-console pin (ADR-062)", () => {
   for (const pkg of PACKAGES) {
     it(`${pkg}: no-console is a bare error for nested source files`, async () => {
       for (const file of ["src/pin-fixture.ts", "src/routes/nested/pin-fixture.ts"]) {
@@ -41,6 +42,10 @@ describe("service no-console pin (ADR-061)", () => {
         // Severity error and no real console method allowed.
         expect(rule, `${pkg}/${file}`).toEqual([2, { allow: ["__none__"] }]);
       }
+    });
+
+    it(`${pkg}: carries no bulk suppressions (every call moved to the logger)`, () => {
+      expect(existsSync(join(ROOT, pkg, "eslint-suppressions.json")), pkg).toBe(false);
     });
 
     it(`${pkg}: test files may still use console`, async () => {

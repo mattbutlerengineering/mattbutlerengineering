@@ -1,3 +1,5 @@
+import { serviceLog } from "../services/service-log.js";
+
 export interface ManageTokenConfig {
   secret: string;
 }
@@ -25,7 +27,7 @@ export function getManageTokenConfig(input: ManageTokenConfigInput): ManageToken
     }
   } else {
     if (!secret) {
-      console.warn(
+      serviceLog().warn(
         "[WARN] MANAGE_TOKEN_SECRET is not set. Manage tokens will use an empty secret — do not deploy this to production."
       );
     }

@@ -1,3 +1,5 @@
+import { serviceLog } from "./service-log.js";
+
 import { JobScheduler } from "../jobs/index.js";
 import type { JobType, JobPayloadMap } from "../jobs/index.js";
 import { TwilioSmsAdapter } from "../notifications/index.js";
@@ -71,7 +73,7 @@ export function createNotifierRuntime(): NotifierRuntime {
     // This requirement lives here rather than in the issue tracker because
     // #3763 (which raised it) is only answerable at provisioning time, and
     // this is the line a provisioner reads.
-    console.error(
+    serviceLog().error(
       "[ERROR] REDIS_URL is not set in production. Refusing to fall back to redis://localhost:6379 — " +
         "notification job scheduling (booking reminders, waitlist expiry, post-visit notifications) is disabled until REDIS_URL is configured (see #3763)."
     );

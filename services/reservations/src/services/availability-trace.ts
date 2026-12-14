@@ -1,3 +1,5 @@
+import { serviceLog } from "./service-log.js";
+
 import { shadowTally } from "./shadow-summary.js";
 import { localDateTimeOf, shadowTraceDay } from "@mbe/availability";
 import type { DayTraceResult } from "@mbe/types";
@@ -9,7 +11,7 @@ import {
 } from "./availability-snapshot.js";
 
 const CONSOLE_LOGGER: SnapshotLogger = {
-  warn: (obj, msg) => console.warn(JSON.stringify({ level: "warn", msg, ...obj })),
+  warn: (obj, msg) => serviceLog().warn(obj, msg),
 };
 
 /**

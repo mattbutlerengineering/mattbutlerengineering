@@ -66,7 +66,8 @@ This directory contains Architecture Decision Records (ADRs) documenting signifi
 | [ADR-058](ADR-058-illustrated-scenes-are-paper-dioramas-cut-from-tokens.md)             | Illustrated Scenes Are Paper Dioramas Cut From Tokens                                            | active                        | 2026-12-13 |
 | [ADR-059](ADR-059-chat-conversations-are-author-only-and-kept-30-days.md)               | Chat Conversations Are Author-Only, Kept 30 Days and Never Logged                                | active                        | 2026-12-13 |
 | [ADR-060](ADR-060-react-hooks-and-a11y-lint-rules-are-errors-with-suppressed-debt.md)   | React Hooks and Accessibility Lint Rules Are Errors, With Existing Debt Suppressed               | active                        | 2026-12-13 |
-| [ADR-061](ADR-061-services-log-through-the-shared-logger-never-console.md)              | Services Log Through the Shared Logger, Never console                                            | active                        | 2026-12-13 |
+| [ADR-061](ADR-061-coverage-floors-only-rise.md)                                         | Coverage Floors Only Rise                                                                        | active                        | 2026-12-13 |
+| [ADR-062](ADR-062-services-log-through-the-shared-logger-never-console.md)              | Services Log Through the Shared Logger, Never console                                            | active                        | 2026-12-13 |
 
 ## Format
 

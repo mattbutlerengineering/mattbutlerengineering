@@ -48,7 +48,7 @@ const { buildApp } = await import("./app.js");
 describe("buildApp() in production with REDIS_URL unset (#4172)", () => {
   const ORIGINAL_ENV = process.env;
   let app: FastifyInstance;
-  let bootErrorCalls: unknown[][];
+  let bootErrorLines: string[];
   let bootJobSchedulerCalls: unknown[][];
   let bootJobWorkerCalls: unknown[][];
 
@@ -67,18 +67,18 @@ describe("buildApp() in production with REDIS_URL unset (#4172)", () => {
     process.env.MANAGE_TOKEN_SECRET = "test-manage-token-secret";
     process.env.SENTRY_DSN = "https://key@o1.ingest.sentry.io/2";
     delete process.env.REDIS_URL;
-    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    // The boot error now goes through the app's pino logger (ADR-062): capture its lines.
+    bootErrorLines = [];
+    const stream = { write: (line: string) => void bootErrorLines.push(line) };
 
     vi.mocked(prisma.$queryRaw).mockResolvedValue([{ "?column?": 1 }]);
     mockFetch.mockResolvedValue({ ok: true, status: 200 });
 
-    app = await buildApp({ logger: false });
+    app = await buildApp({ logger: { level: "error", stream } });
     await app.ready();
 
-    bootErrorCalls = [...errorSpy.mock.calls];
     bootJobSchedulerCalls = [...jobSchedulerCtor.mock.calls];
     bootJobWorkerCalls = [...jobWorkerCtor.mock.calls];
-    errorSpy.mockRestore();
   });
 
   afterAll(async () => {
@@ -93,7 +93,7 @@ describe("buildApp() in production with REDIS_URL unset (#4172)", () => {
   });
 
   it("logs an error-level message naming REDIS_URL at startup", () => {
-    expect(bootErrorCalls).toContainEqual([expect.stringContaining("REDIS_URL")]);
+    expect(bootErrorLines.some((line) => line.includes("REDIS_URL"))).toBe(true);
   });
 
   it("never starts the job worker (no connection against a bogus URL)", () => {

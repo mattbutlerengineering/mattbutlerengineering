@@ -10,7 +10,7 @@ Shared configuration presets for the workspace. Centralizes ESLint, TypeScript, 
 │   ├── base.js         # Shared linting rules
 │   ├── local-rules.js  # Custom architectural lint rules (import restrictions, etc.)
 │   ├── node.js         # Node-specific rules
-│   ├── service.js      # Node rules + no-console for services (ADR-061)
+│   ├── service.js      # Node rules + no-console for services (ADR-062)
 │   └── react.js        # React-specific rules
 ├── prettier/
 │   └── index.js   # Shared formatting rules
