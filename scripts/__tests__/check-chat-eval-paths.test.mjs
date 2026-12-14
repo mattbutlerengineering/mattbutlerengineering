@@ -1,7 +1,8 @@
 import { describe, it, expect } from "vitest";
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 import {
   findChatEvalPathGaps,
@@ -87,6 +88,21 @@ describe("listChatEvalFiles", () => {
       ]);
     } finally {
       rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("chat-eval-paths allowlist", () => {
+  it("records a reason beside every allowlisted file (#12178)", () => {
+    const { files, reasons } = JSON.parse(
+      readFileSync(
+        join(dirname(fileURLToPath(import.meta.url)), "../chat-eval-paths-allowlist.json"),
+        "utf8"
+      )
+    );
+    for (const f of files) {
+      expect(typeof reasons?.[f], `${f} has no reason`).toBe("string");
+      expect(reasons[f].trim().length, `${f} reason is empty`).toBeGreaterThan(20);
     }
   });
 });
