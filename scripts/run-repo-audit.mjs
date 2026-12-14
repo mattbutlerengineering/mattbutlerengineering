@@ -30,6 +30,7 @@ import { fileURLToPath } from "node:url";
 
 import { BLOCKED_EXIT_CODES } from "./check-rialto-changeset.mjs";
 import { BLOCKED_EXIT_CODES as DESTRUCTIVE_BLOCKED } from "./check-destructive-migrations.js";
+import { BLOCKED_EXIT_CODES as MIGRATION_SAFETY_BLOCKED } from "./check-migration-safety.mjs";
 import { UNVERIFIED_EXIT_CODES } from "./check-ready-label-exclusive.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -71,6 +72,15 @@ export const REPO_AUDIT_CHECKS = [
     args: ["scripts/check-destructive-migrations.js"],
     blocked: {
       [DESTRUCTIVE_BLOCKED["base-unresolvable"]]:
+        "base unresolvable — shallow clone or origin/main missing",
+    },
+  },
+  {
+    name: "check-migration-safety",
+    command: "node",
+    args: ["scripts/check-migration-safety.mjs"],
+    blocked: {
+      [MIGRATION_SAFETY_BLOCKED["base-unresolvable"]]:
         "base unresolvable — shallow clone or origin/main missing",
     },
   },
@@ -211,6 +221,11 @@ export const REPO_AUDIT_CHECKS = [
     name: "check-security-headers",
     command: "node",
     args: ["scripts/check-security-headers.mjs"],
+  },
+  {
+    name: "check-workflow-permissions",
+    command: "node",
+    args: ["scripts/check-workflow-permissions.mjs"],
   },
 ];
 
