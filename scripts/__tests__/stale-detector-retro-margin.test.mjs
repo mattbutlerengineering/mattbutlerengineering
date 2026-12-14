@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { WEEKLY_OVERDUE_TOLERANCE_HOURS } from "../routine-liveness.mjs";
+import { DEFAULT_TOLERANCE_DAYS } from "../stale-human-blocked-latest.mjs";
 
 /**
  * `mbe-weekly-retro`'s Pass 2 reads the batch that
@@ -20,13 +21,20 @@ const repoRoot = join(import.meta.dirname, "..", "..");
 const MINUTES_PER_WEEK = 7 * 24 * 60;
 
 /**
- * A weekly detector must land before the retro, not after it. Without an upper
- * bound the modular wrap below reads a detector placed just *after* the retro
- * as nearly a full week of margin, so every retro would read a ~7-day-old
- * batch — past the 9-day bound in `stale-human-blocked-latest.mjs` — and still
- * pass. 72 h leaves room to move the detector earlier without tripping this.
+ * The margin also has a ceiling, derived rather than chosen.
+ *
+ * `classifyLatestBatch` accepts a batch up to
+ * `DETECTOR_PERIOD_DAYS + DEFAULT_TOLERANCE_DAYS` (9 d) old. GitHub drops
+ * scheduled runs, so the retro must still read a usable batch when one weekly
+ * run is lost — which leaves the newest batch `margin + DETECTOR_PERIOD_DAYS`
+ * old. Usability therefore caps the margin at `DEFAULT_TOLERANCE_DAYS`: at
+ * Saturday's 31.6 h a dropped run yields an 8.3-day batch (usable), while
+ * Friday's 55.6 h yields 9.3 days (not usable).
+ *
+ * The same ceiling catches a detector placed *after* the retro, which the
+ * modular wrap below would otherwise read as nearly a full week of margin.
  */
-const MAX_MARGIN_HOURS = 72;
+const MAX_MARGIN_HOURS = DEFAULT_TOLERANCE_DAYS * 24;
 
 /** Pure: one numeric cron field, or a clear error naming the field this test cannot read. */
 function cronField(value, max, label, cron) {
@@ -40,9 +48,15 @@ function cronField(value, max, label, cron) {
   return parsed;
 }
 
-/** Pure: the day-of-week field, unparsed. `"*"` means the cron runs every day. */
-function dayOfWeekField(cron) {
-  return cron.trim().split(/\s+/)[4];
+/**
+ * Pure: true only when day-of-month, month AND day-of-week are all `*`, i.e. the
+ * cron really does fire every day. Checking day-of-week alone would wave through
+ * `23 15 1 * *` (monthly) and `23 15 * 1 *` (January only), each of which
+ * reproduces the very staleness this test pins.
+ */
+function isDailyCron(cron) {
+  const [, , dayOfMonth, month, dayOfWeek] = cron.trim().split(/\s+/);
+  return dayOfMonth === "*" && month === "*" && dayOfWeek === "*";
 }
 
 /** Pure: a 5-field cron's weekly slot as minutes after Sunday 00:00, in its own clock. */
@@ -86,13 +100,19 @@ describe("stale-human-blocked runs far enough ahead of mbe-weekly-retro", () => 
   it("clears the scheduler-drift allowance the retro's Pass 2 depends on", () => {
     const detector = detectorCron();
 
-    // A detector that runs every day is always fresh for the retro whatever
-    // hour it fires, so the weekly-slot arithmetic below does not apply to it.
-    if (dayOfWeekField(detector) === "*") {
-      expect(cronField(dayOfWeekField(retroCron()), 7, "day-of-week", retroCron())).toBeTypeOf(
-        "number"
+    // A detector that genuinely runs every day is always fresh for the retro
+    // whatever hour it fires, so the weekly-slot arithmetic does not apply.
+    // Any other shape — weekly, monthly, month-restricted — falls through and
+    // is either measured below or rejected by `cronField`.
+    if (isDailyCron(detector)) return;
+
+    // `*` day-of-week that is not daily means day-of-month or month restricts
+    // the schedule — a monthly or seasonal detector. Say so, rather than let
+    // `cronField` blame the day-of-week field it was handed.
+    if (detector.trim().split(/\s+/)[4] === "*") {
+      throw new Error(
+        `cron "${detector}" fires every day-of-week but is restricted by its day-of-month or month field, so it runs less often than weekly. Pass 2 cannot read a usable batch from such a schedule.`
       );
-      return;
     }
 
     const detectorSlot = weeklySlotMinutes(detector);
@@ -115,7 +135,9 @@ describe("stale-human-blocked runs far enough ahead of mbe-weekly-retro", () => 
       marginHours,
       `stale-human-blocked.yml fires ${marginHours.toFixed(
         1
-      )} h before mbe-weekly-retro's earliest UTC slot — it has leapfrogged past the retro, so every retro would read a batch nearly a week old. Move the detector back to the day before the retro.`
+      )} h before mbe-weekly-retro's earliest UTC slot, over the ${MAX_MARGIN_HOURS} h ceiling — either it has leapfrogged past the retro (the modular wrap reads that as almost a week of margin), or it is early enough that one dropped weekly run leaves Pass 2 with a batch past the ${
+        7 + DEFAULT_TOLERANCE_DAYS
+      }-day usability bound. Move the detector nearer the retro, on the day before it.`
     ).toBeLessThan(MAX_MARGIN_HOURS);
   });
 });
