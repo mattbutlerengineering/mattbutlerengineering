@@ -2996,7 +2996,6 @@
       "empty": "No changes yet.",
       "noMatch": "No changes match these filters.",
       "loadError": "Couldn’t load the history",
-      "retry": "Retry",
       "showMore": "Show more",
       "typeLabel": "Type",
       "typeAll": "All changes",
