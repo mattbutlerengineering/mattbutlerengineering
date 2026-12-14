@@ -36,3 +36,4 @@ A new static site, or a regression in an existing `_headers`, fails `pnpm repo-a
 - Enforcing check: `scripts/check-security-headers.mjs` (test: `scripts/__tests__/check-security-headers.test.mjs`)
 - Ratchet allowlist: `scripts/security-headers-allowlist.json`
 - Pattern followed: ADR-063, ADR-064
+- Enforcement (workflow permissions, #12071): `scripts/check-workflow-permissions.mjs` (test: `scripts/__tests__/check-workflow-permissions.test.mjs`, also `pnpm check:workflow-permissions`) requires every `.github/workflows/*.yml` to declare a top-level `permissions:` block and none to pair `pull_request_target` with a PR-head checkout. Same ratchet shape, allowlist `scripts/workflow-permissions-allowlist.json` (per rule and file; entries only shrink).
