@@ -19,7 +19,7 @@ Default, hover, focus and selected are shown. Sorted columns show an arrow. Empt
 - Root is a native `table` with `role="grid"`; headers are `columnheader`, cells `gridcell`, the `rowHeader` column `rowheader`.
 - Pass `label`: it becomes the grid's accessible name and the name of the scroll region.
 - Sorting cycles ascending, descending, none, announced through `aria-sort` on the active header. A sortable header is a button.
-- Selection renders a checkbox per row and an indeterminate select-all, and sets `aria-selected` and `aria-multiselectable`.
+- Selection renders a checkbox per row and an indeterminate select-all, and sets `aria-selected`, plus `aria-multiselectable` in multiple mode.
 - Keyboard: Enter or Space sorts the focused header; Space toggles the focused row checkbox; arrow keys scroll when the grid overflows.
 - Only an overflowing grid becomes a tab stop, as a labelled `group`. A grid that fits adds none.
 - Selection is shown by checkbox and `aria-selected`, not by row colour alone.
@@ -33,12 +33,12 @@ Default, hover, focus and selected are shown. Sorted columns show an arrow. Empt
 
 ## Do and don't
 
-| Do                                     | Don't                                 |
-| -------------------------------------- | ------------------------------------- |
-| Set `label` and a `rowHeader` column   | Leave the grid unnamed                |
-| Supply `selectionLabel` with the guest | Rely on the default "Select this row" |
-| Show a skeleton while rows load        | Pass `data={[]}` while loading        |
-| Keep one `density` across a screen     | Mix densities in adjacent grids       |
+| Do                                     | Don't                            |
+| -------------------------------------- | -------------------------------- |
+| Set `label` and a `rowHeader` column   | Leave the grid unnamed           |
+| Supply `selectionLabel` with the guest | Rely on the default "Select row" |
+| Show a skeleton while rows load        | Pass `data={[]}` while loading   |
+| Keep one `density` across a screen     | Mix densities in adjacent grids  |
 
 ## Gaps
 
