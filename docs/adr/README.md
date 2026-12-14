@@ -69,6 +69,7 @@ This directory contains Architecture Decision Records (ADRs) documenting signifi
 | [ADR-061](ADR-061-coverage-floors-only-rise.md)                                         | Coverage Floors Only Rise                                                                        | active                        | 2026-12-13 |
 | [ADR-062](ADR-062-services-log-through-the-shared-logger-never-console.md)              | Services Log Through the Shared Logger, Never console                                            | active                        | 2026-12-13 |
 | [ADR-063](ADR-063-dockerfile-hygiene-is-a-ratcheted-repo-audit-check.md)                | Dockerfile Hygiene Is a Ratcheted repo-audit Check                                               | active                        | 2026-12-14 |
+| [ADR-064](ADR-064-workflow-hygiene-is-a-ratcheted-repo-audit-check.md)                  | Workflow Hygiene Is a Ratcheted repo-audit Check                                                 | active                        | 2026-12-14 |
 
 ## Format
 

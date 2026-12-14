@@ -90,6 +90,11 @@ export const REPO_AUDIT_CHECKS = [
   },
   { name: "check-action-pins", command: "node", args: ["scripts/check-action-pins.mjs"] },
   {
+    name: "check-workflow-hygiene",
+    command: "node",
+    args: ["scripts/check-workflow-hygiene.mjs"],
+  },
+  {
     name: "check-pulumi-version-assertion",
     command: "node",
     args: ["scripts/check-pulumi-version-assertion.mjs"],

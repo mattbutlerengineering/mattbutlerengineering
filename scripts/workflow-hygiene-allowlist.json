@@ -1,0 +1,56 @@
+{
+  "_comment": "Ratchet allowlist for scripts/check-workflow-hygiene.mjs (ADR-064). Entries only shrink: fix the gap, delete the entry.",
+  "concurrency-missing": {
+    "promote-unblocked-issues.yml": ["workflow"],
+    "revert-watchdog.yml": ["workflow"]
+  },
+  "job-timeout": {
+    "adr-check.yml": ["check-adr"],
+    "audit-scout.yml": ["scout"],
+    "audit-sweep.yml": ["sweep"],
+    "auto-merge.yml": ["evaluate"],
+    "auto-qa-tune.yml": ["tune"],
+    "auto-rollback.yml": ["check-and-rollback", "rollback-drill"],
+    "branch-cleanup.yml": ["cleanup-branches"],
+    "changelog.yml": ["changelog"],
+    "chaos-agent.yml": ["seed-bug"],
+    "ci.yml": ["a11y-attribution", "ci-gate", "prepare", "report-health", "test"],
+    "circuit-breaker.yml": ["block-deploy", "circuit-breaker"],
+    "dependabot-auto-merge.yml": ["auto-merge"],
+    "dependency-freshness.yml": ["check-outdated"],
+    "deploy-services.yml": ["blocked", "ci-gate", "deploy", "report-health", "verify"],
+    "deploy-static.yml": [
+      "blocked",
+      "deploy-hospitality",
+      "deploy-marketing",
+      "deploy-rialto-web",
+      "detect-changes",
+      "report-health",
+      "rollback",
+      "verify"
+    ],
+    "drift-fix.yml": ["fix-drift"],
+    "e2e-screenshots.yml": ["screenshots"],
+    "instruction-regression.yml": ["instruction-evals"],
+    "load-test.yml": ["load-test"],
+    "merge-queue.yml": ["auto-merge"],
+    "post-merge.yml": ["regenerate"],
+    "pr-metrics.yml": ["track"],
+    "preview-deploy.yml": ["cleanup", "comment-preview", "deploy-preview", "detect-changes"],
+    "pulumi-up.yml": ["report-health"],
+    "release.yml": ["release"],
+    "revert-watchdog.yml": ["confirm-red", "on-failure", "on-success", "reopen-culprit-issues"],
+    "reviewed-merge.yml": ["merge"],
+    "rialto-visual.yml": ["visual"],
+    "rialto-web-e2e.yml": [
+      "functional",
+      "publish-visual-baseline",
+      "publish-visual-diffs",
+      "visual"
+    ],
+    "secret-rotation-reminder.yml": ["check-rotation"],
+    "secret-scan.yml": ["gitleaks"],
+    "storybook.yml": ["build", "deploy"],
+    "visual-diff-ref-sweep.yml": ["sweep"]
+  }
+}

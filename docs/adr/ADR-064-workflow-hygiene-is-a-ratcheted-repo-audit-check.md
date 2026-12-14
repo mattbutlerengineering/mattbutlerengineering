@@ -1,0 +1,42 @@
+---
+id: ADR-064
+title: Workflow Hygiene Is a Ratcheted repo-audit Check
+status: active
+date: 2026-12-14
+---
+
+# ADR-064: Workflow Hygiene Is a Ratcheted repo-audit Check
+
+Split of #12032's workflow steps (#12083), part 8/10b of tracker #12009. The issue reserved this as "ADR-066"; renumbered to the next gap-free id at commit time because `check-adr` rejects a non-sequential id (same precedent as ADR-063). Siblings that reference it by another number need updating once it lands.
+
+## Context
+
+`.github/workflows/` holds 91 workflow files. `check-action-pins.mjs` already enforces SHA-pinned `uses:`, but three cheap, static authoring practices are unenforced, and each closes a real cost or risk:
+
+- **A job without `timeout-minutes`.** GitHub's default is 360 minutes. A hung step bills six hours of paid runner time (Actions is paid here, #10188) and holds a concurrency slot.
+- **A missing top-level `permissions:`, or `permissions: write-all`.** Without a block the `GITHUB_TOKEN` inherits the repository default, which can be broader than the workflow needs; `write-all` grants every scope to every step, including third-party actions.
+- **A `pull_request`/`push` workflow with no `concurrency:` group.** Superseded pushes keep running to completion, spending minutes on a SHA nobody will merge.
+
+## Decision
+
+- **`scripts/check-workflow-hygiene.mjs`**, wired into `pnpm repo-audit` the same way `check-action-pins.mjs` is (`REPO_AUDIT_CHECKS` in `scripts/run-repo-audit.mjs`, shared `runCheck()` reporter), parses every workflow with the repo's existing `js-yaml` through `scripts/lib/workflow.mjs` and checks four rules: `job-timeout`, `permissions-missing`, `permissions-write-all` (workflow or job level), `concurrency-missing` (only for workflows triggered by `pull_request` or `push`; schedule-only and dispatch-only workflows are exempt). Reusable-workflow call jobs (`uses:`) are exempt from `job-timeout` because GitHub does not allow `timeout-minutes` on them.
+- **Existing gaps are a ratchet allowlist**, `scripts/workflow-hygiene-allowlist.json`, keyed rule, then file, then identifier (the job id, or `workflow`). Same shape and semantics as `infrastructure/dockerfile-hygiene-allowlist.json` (ADR-063): a gap not in the list fails, and an entry matching no real gap also fails, so the list only shrinks. The allowlist is per rule and identifier, not per file, so a new gap in an already-listed file still fails.
+- **`--write-allowlist`** regenerates the file from the current tree, used once to seed it.
+- **Out of scope:** fixing any workflow (burn-down issues, one per 10 workflows, `tier:critical`), actionlint, and new dependencies.
+
+## Consequences
+
+A new workflow, or a new job in an existing one, that regresses any rule fails `pnpm repo-audit` immediately, naming file, job and rule. Burn-down of the seeded gaps is tracked separately and is not blocked here. The check reads `permissions` and `concurrency` at the workflow level only; a workflow that sets them solely per job is reported and must be allowlisted or moved up.
+
+## Alternatives
+
+- **actionlint:** rejected for this check. It validates syntax, expressions and shell, and has no rule for missing timeouts, missing `permissions:` or missing concurrency. It remains a possible complement.
+- **A GitHub org/repo default timeout or permissions setting:** rejected. Repo defaults are not reviewed in a PR, do not cover timeouts at all, and cannot express a per-file ratchet.
+- **A new YAML dependency (`yaml`):** rejected. `js-yaml` already parses workflows for `scripts/lib/workflow.mjs` and dozens of workflow tests; a second parser buys nothing.
+- **Enforce with no allowlist (fix all gaps first):** rejected. It would block the check on editing dozens of workflows in one risky PR; the ratchet stops regressions now and burns the debt down incrementally.
+
+## Links
+
+- Enforcing check: `scripts/check-workflow-hygiene.mjs` (test: `scripts/__tests__/check-workflow-hygiene.test.mjs`)
+- Ratchet allowlist: `scripts/workflow-hygiene-allowlist.json`
+- Pattern followed: ADR-063, `scripts/check-action-pins.mjs`

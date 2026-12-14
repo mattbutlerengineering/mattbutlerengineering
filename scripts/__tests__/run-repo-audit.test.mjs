@@ -334,6 +334,7 @@ describe("REPO_AUDIT_CHECKS is the audit's source of truth", () => {
       "check-sri-built",
       "check-pipe-to-shell-pipefail",
       "check-action-pins",
+      "check-workflow-hygiene",
       "check-pulumi-version-assertion",
       "check-issue-filing-seam",
       "check-workflow-deps",
