@@ -149,15 +149,15 @@ describe("pre-push-typecheck.sh target tree (#12008)", () => {
   });
 
   it.each([
-    ["a subshell", (dir, worktree) => `(cd ${dir} && ls); git push origin HEAD`],
-    ["a brace group", (dir, worktree) => `{ cd ${dir}; ls; }; git push origin HEAD`],
-    ["a plain cd", (dir, worktree) => `cd ${dir} && git push origin HEAD`],
+    ["a subshell", (dir) => `(cd ${dir} && ls); git push origin HEAD`],
+    ["a brace group", (dir) => `{ cd ${dir}; ls; }; git push origin HEAD`],
+    ["a plain cd", (dir) => `cd ${dir} && git push origin HEAD`],
   ])(
     "falls back to payload cwd when the cd target exists but is not a git repo (%s)",
     (_name, build) => {
       fixture = makeFixture();
       // fixture.bin is a real directory outside every repo: resolving into it must not skip the check.
-      const result = runHook(fixture, build(fixture.bin, fixture.worktree), {
+      const result = runHook(fixture, build(fixture.bin), {
         cwd: fixture.worktree,
       });
       expect(result.status).toBe(0);
