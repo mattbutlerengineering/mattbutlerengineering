@@ -64,6 +64,7 @@ This directory contains Architecture Decision Records (ADRs) documenting signifi
 | [ADR-056](ADR-056-e2e-specs-follow-playwright-best-practices-enforced-by-lint.md)       | E2E Specs Follow Playwright Best Practices, Enforced by Lint                                     | active                        | 2026-12-13 |
 | [ADR-057](ADR-057-loading-success-and-failure-have-one-pattern-each.md)                 | Loading, Success and Failure Have One Pattern Each                                               | active                        | 2026-12-13 |
 | [ADR-058](ADR-058-illustrated-scenes-are-paper-dioramas-cut-from-tokens.md)             | Illustrated Scenes Are Paper Dioramas Cut From Tokens                                            | active                        | 2026-12-13 |
+| [ADR-059](ADR-059-react-hooks-and-a11y-lint-rules-are-errors-with-suppressed-debt.md)   | React Hooks and Accessibility Lint Rules Are Errors, With Existing Debt Suppressed               | active                        | 2026-12-13 |
 
 ## Format
 

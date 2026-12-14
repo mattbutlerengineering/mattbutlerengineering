@@ -1,0 +1,7 @@
+{
+  "src/react/hooks.ts": {
+    "react-hooks/purity": {
+      "count": 1
+    }
+  }
+}

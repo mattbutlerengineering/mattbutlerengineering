@@ -25,9 +25,12 @@ export default [
       ...reactPlugin.configs.flat["jsx-runtime"].rules,
       ...reactHooksPlugin.configs.flat.recommended.rules,
       ...jsxA11y.flatConfigs.recommended.rules,
-      "react-hooks/set-state-in-effect": "warn",
-      "react-hooks/purity": "warn",
-      "react-hooks/component-hook-factories": "warn",
+      // Errors, with existing violations in each app's eslint-suppressions.json
+      // (counts only shrink). See docs/adr/ADR-059-react-hooks-and-a11y-lint-rules-are-errors-with-suppressed-debt.md
+      // and scripts/__tests__/react-lint-rules.test.mjs.
+      "react-hooks/set-state-in-effect": "error",
+      "react-hooks/purity": "error",
+      "react-hooks/component-hook-factories": "error",
       "react/prop-types": "off",
       "react-refresh/only-export-components": ["warn", { allowConstantExport: true }],
       // no-console (error, allow warn/error/info) and no-explicit-any (error)
