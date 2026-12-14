@@ -226,14 +226,14 @@ Sources, each fetched 2026-12-13:
 
 ## Re-run check
 
-Every command in the Audit section was run twice, the second time at the end of this change, and compared with the first:
+The six scripts in the Appendix were extracted from this document into an empty temp directory (the fenced block under each `###` heading, written to a file of that name) and run from there against `origin/main` at `94a6f10fa`. Results against the tables above:
 
-- `count-ts-escapes.mjs`: identical output (`diff` empty).
-- `count-tsc-flags.mjs`: identical rows for all 29 packages.
-- `run-lint-all.mjs`: identical rows for all 24 packages.
-- `list-floating.mjs apps/hospitality | wc -l`: 111; with `noattr`: 38 (28 floating plus 10 misused).
-- `time-lint.mjs apps/hospitality`: 25.4 s then 25.7 s as-is; 83.8 s then 71.6 s typed. Timings are the only numbers that moved.
-- The `grep` rows of the version table were re-run and match.
+- `count-ts-escapes.mjs`: output identical to the table, including 32 production `any` of which 29 are in `packages/rialto-catalog`.
+- `count-tsc-flags.mjs`: all 29 rows identical, including `services/agent` `noImplicitReturns` 0 production / 4 test and totals 0/4, 1,459/116, 4,668/1,932.
+- `run-lint-all.mjs` (with `count-lint-rules.mjs` beside it, summed with `sum.py`): all 24 rows identical, including `no-floating-promises` 41 production / 36 test and `apps/hospitality` 28 production.
+- `list-floating.mjs apps/hospitality | wc -l`: 111; with `noattr`: 38, of which 28 are `no-floating-promises` (so 83 to 10 misused).
+- `time-lint.mjs apps/hospitality`: 25.1 s as-is and 67.2 s typed in this run, against 25.4 s / 83.8 s and 25.7 s / 71.6 s before. Timings are the only numbers that moved, and they vary by run.
+- The `grep` and `ls` commands of the version and preset tables were run directly from the repo and match.
 
 ## Appendix: counting scripts
 
@@ -242,61 +242,386 @@ Save each file under the name in its heading, in one scratch directory outside t
 ### count-ts-escapes.mjs
 
 ```js
-{
-  {
-    S1;
+// Usage: node count-ts-escapes.mjs <repo-root>
+// Per workspace package: counts AST-accurate `any`, `as` casts (excl. `as const`),
+// non-null assertions, @ts-ignore and @ts-expect-error comments in src/ and e2e/.
+import { createRequire } from "node:module";
+import { readdirSync, readFileSync, existsSync, statSync } from "node:fs";
+import { join, relative } from "node:path";
+
+const root = process.argv[2];
+const ts = createRequire(join(root, "tools/cli/package.json"))("typescript");
+const groups = ["apps", "services", "packages", "tools", "tests"];
+const extra = ["infrastructure/pulumi", "infrastructure/worker", "plugins/acmm", "scripts"];
+const pkgs = [
+  ...groups.flatMap((g) =>
+    existsSync(join(root, g))
+      ? readdirSync(join(root, g))
+          .map((d) => join(g, d))
+          .filter((p) => existsSync(join(root, p, "package.json")))
+      : []
+  ),
+  ...extra.filter((p) => existsSync(join(root, p, "package.json"))),
+];
+
+function walk(dir, out) {
+  for (const e of readdirSync(dir, { withFileTypes: true })) {
+    if (["node_modules", "dist", "generated", ".turbo"].includes(e.name)) continue;
+    const p = join(dir, e.name);
+    if (e.isDirectory()) walk(p, out);
+    else if (/\.(ts|tsx)$/.test(e.name) && !e.name.endsWith(".d.ts")) out.push(p);
   }
 }
+const isTest = (f) => /\.(test|spec)\.(ts|tsx)$/.test(f) || /__tests__|\/e2e\//.test(f);
+
+const rows = [];
+for (const pkg of pkgs) {
+  const files = [];
+  for (const sub of ["src", "e2e", "."]) {
+    const d = sub === "." ? join(root, pkg) : join(root, pkg, sub);
+    if (!existsSync(d) || !statSync(d).isDirectory()) continue;
+    if (sub === ".") {
+      for (const e of readdirSync(d, { withFileTypes: true }))
+        if (e.isFile() && /\.(ts|tsx)$/.test(e.name) && !e.name.endsWith(".d.ts"))
+          files.push(join(d, e.name));
+    } else walk(d, files);
+  }
+  const c = {
+    prodAny: 0,
+    prodAs: 0,
+    prodNonNull: 0,
+    testAny: 0,
+    testAs: 0,
+    testNonNull: 0,
+    ignore: 0,
+    expectError: 0,
+    files: 0,
+  };
+  for (const f of new Set(files)) {
+    const text = readFileSync(f, "utf8");
+    const sf = ts.createSourceFile(f, text, ts.ScriptTarget.Latest, true);
+    const t = isTest(relative(root, f)) ? "test" : "prod";
+    const k = (n) => (t === "prod" ? "prod" + n : "test" + n);
+    c.files++;
+    const visit = (n) => {
+      if (n.kind === ts.SyntaxKind.AnyKeyword) c[k("Any")]++;
+      else if (ts.isAsExpression(n) || ts.isTypeAssertionExpression(n)) {
+        const ty = n.type;
+        const isConst = ts.isTypeReferenceNode(ty) && ty.typeName.getText() === "const";
+        if (!isConst) c[k("As")]++;
+      } else if (n.kind === ts.SyntaxKind.NonNullExpression) c[k("NonNull")]++;
+      ts.forEachChild(n, visit);
+    };
+    visit(sf);
+    c.ignore += (text.match(/@ts-ignore/g) ?? []).length;
+    c.expectError += (text.match(/@ts-expect-error/g) ?? []).length;
+  }
+  if (c.files > 0) rows.push({ pkg, ...c });
+}
+console.log(
+  "| package | files | any prod | any test | as prod | as test | ! prod | ! test | ts-ignore | ts-expect-error |"
+);
+console.log("| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |");
+const tot = {};
+for (const r of rows) {
+  console.log(
+    `| ${r.pkg} | ${r.files} | ${r.prodAny} | ${r.testAny} | ${r.prodAs} | ${r.testAs} | ${r.prodNonNull} | ${r.testNonNull} | ${r.ignore} | ${r.expectError} |`
+  );
+  for (const [k, v] of Object.entries(r)) if (k !== "pkg") tot[k] = (tot[k] ?? 0) + v;
+}
+console.log(
+  `| **total** | ${tot.files} | ${tot.prodAny} | ${tot.testAny} | ${tot.prodAs} | ${tot.testAs} | ${tot.prodNonNull} | ${tot.testNonNull} | ${tot.ignore} | ${tot.expectError} |`
+);
 ```
 
 ### count-tsc-flags.mjs
 
 ```js
-{
-  {
-    S2;
+// Usage: node count-tsc-flags.mjs <repo-root> [pkg-filter]
+// For each workspace package, runs `tsc --noEmit -p <tsconfig.test.json|tsconfig.json>` with one
+// candidate flag turned on and counts `error TS` lines, split prod/test by file path.
+import { execFileSync } from "node:child_process";
+import { existsSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+
+const root = process.argv[2];
+const filter = process.argv[3];
+const flags = [
+  "noImplicitReturns",
+  "exactOptionalPropertyTypes",
+  "noPropertyAccessFromIndexSignature",
+];
+const groups = ["apps", "services", "packages", "tools", "tests"];
+const pkgs = [
+  ...groups.flatMap((g) =>
+    existsSync(join(root, g)) ? readdirSync(join(root, g)).map((d) => join(g, d)) : []
+  ),
+  "infrastructure/pulumi",
+]
+  .filter(
+    (p) => existsSync(join(root, p, "tsconfig.json")) && existsSync(join(root, p, "package.json"))
+  )
+  .filter((p) => !filter || p.includes(filter));
+
+const isTest = (f) => /\.(test|spec)\.(ts|tsx)\b|__tests__|\/e2e\//.test(f);
+const tscBin = join(root, "tools/cli/node_modules/.bin/tsc");
+
+function run(pkg, cfg, flag) {
+  const args = ["-p", cfg, "--noEmit", "--pretty", "false"];
+  if (flag) args.push(`--${flag}`);
+  let out = "";
+  try {
+    out = execFileSync(tscBin, args, {
+      cwd: join(root, pkg),
+      encoding: "utf8",
+      maxBuffer: 1 << 28,
+    });
+  } catch (e) {
+    out = (e.stdout ?? "").toString();
   }
+  const lines = out.split("\n").filter((l) => /error TS\d+/.test(l));
+  return {
+    prod: lines.filter((l) => !isTest(l.split("(")[0])).length,
+    test: lines.filter((l) => isTest(l.split("(")[0])).length,
+  };
+}
+
+console.log(
+  "| package | config | baseline (prod/test) | " +
+    flags.map((f) => f + " (prod/test)").join(" | ") +
+    " |"
+);
+for (const pkg of pkgs) {
+  const cfg = existsSync(join(root, pkg, "tsconfig.test.json"))
+    ? "tsconfig.test.json"
+    : "tsconfig.json";
+  const base = run(pkg, cfg, null);
+  const cells = flags.map((f) => {
+    const r = run(pkg, cfg, f);
+    return `${Math.max(0, r.prod - base.prod)}/${Math.max(0, r.test - base.test)}`;
+  });
+  console.log(`| ${pkg} | ${cfg} | ${base.prod}/${base.test} | ${cells.join(" | ")} |`);
 }
 ```
 
 ### count-lint-rules.mjs
 
 ```js
-{
-  {
-    S3;
+// Usage: node count-lint-rules.mjs <repo-root> [pkg-filter]
+// For each package with an eslint.config.js, lints src/ (+ e2e/ where the package lint script does)
+// with the package's own config plus candidate type-aware rules, and counts violations per rule,
+// split prod/test. Nothing is written to disk.
+import { createRequire } from "node:module";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+
+const root = process.argv[2];
+const filter = process.argv[3];
+const rules = [
+  "no-floating-promises",
+  "no-misused-promises",
+  "no-unsafe-assignment",
+  "no-unsafe-argument",
+  "no-unsafe-call",
+  "no-unsafe-member-access",
+  "no-unsafe-return",
+  "no-non-null-assertion",
+  "no-unnecessary-type-assertion",
+  "await-thenable",
+];
+const groups = ["apps", "services", "packages", "tools", "tests"];
+const pkgs = groups
+  .flatMap((g) =>
+    existsSync(join(root, g)) ? readdirSync(join(root, g)).map((d) => join(g, d)) : []
+  )
+  .filter((p) => existsSync(join(root, p, "package.json")))
+  .filter(
+    (p) => !filter || (filter.endsWith("$") ? p === filter.slice(0, -1) : p.includes(filter))
+  );
+const isTest = (f) => /\.(test|spec)\.(ts|tsx)$|__tests__|\/e2e\//.test(f);
+
+console.log("| package | " + rules.join(" | ") + " | other messages |");
+for (const pkg of pkgs) {
+  const cwd = join(root, pkg);
+  const req = createRequire(join(cwd, "package.json"));
+  const { ESLint } = req("eslint");
+  const lintScript =
+    JSON.parse(readFileSync(join(cwd, "package.json"), "utf8")).scripts?.lint ?? "";
+  const targets = [];
+  if (/\bsrc\/|eslint \.$/.test(lintScript)) targets.push("src/");
+  if (/\be2e\//.test(lintScript)) targets.push("e2e/");
+  if (targets.length === 0) continue;
+  const project = existsSync(join(cwd, "tsconfig.test.json"))
+    ? "./tsconfig.test.json"
+    : "./tsconfig.json";
+  const overrideConfig = [
+    {
+      files: ["**/*.ts", "**/*.tsx"],
+      languageOptions: {
+        parserOptions: {
+          projectService: false,
+          project: [
+            "tsconfig.json",
+            "tsconfig.test.json",
+            "tsconfig.e2e.json",
+            "tsconfig.showcase.json",
+          ]
+            .filter((f) => existsSync(join(cwd, f)))
+            .map((f) => "./" + f),
+          tsconfigRootDir: cwd,
+        },
+      },
+      rules: Object.fromEntries(rules.map((r) => [`@typescript-eslint/${r}`, "error"])),
+    },
+  ];
+  // A package with no eslint.config.js lints against the root config (nearest-config lookup).
+  const own = existsSync(join(cwd, "eslint.config.js"));
+  const eslint = new ESLint({
+    cwd,
+    overrideConfig,
+    ignore: true,
+    ...(own ? {} : { overrideConfigFile: join(root, "eslint.config.js") }),
+  });
+  const results = await eslint.lintFiles(targets).catch(() => []);
+  if (results.length === 0) continue;
+  const c = Object.fromEntries(rules.map((r) => [r, { prod: 0, test: 0 }]));
+  let other = 0;
+  for (const res of results) {
+    const k = isTest(res.filePath) ? "test" : "prod";
+    for (const m of res.messages) {
+      const id = (m.ruleId ?? "").replace("@typescript-eslint/", "");
+      if (c[id]) c[id][k]++;
+      else if (m.fatal) {
+        other++;
+        if (other === 1) console.error(pkg, res.filePath, m.message.slice(0, 200));
+      }
+    }
   }
+  console.log(
+    `| ${pkg}${own ? "" : " (root cfg)"} | ` +
+      rules.map((r) => `${c[r].prod}/${c[r].test}`).join(" | ") +
+      ` | ${other} fatal |`
+  );
 }
 ```
 
 ### run-lint-all.mjs
 
 ```js
-{
-  {
-    S4;
+// Usage: node run-lint-all.mjs <repo-root>
+// Runs count-lint-rules.mjs once per package in its own process (type-aware lint of the larger
+// packages exceeds the default 4 GB heap when run in one process).
+import { execFileSync } from "node:child_process";
+import { existsSync, readdirSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = process.argv[2];
+const here = dirname(fileURLToPath(import.meta.url));
+const groups = ["apps", "services", "packages", "tools", "tests"];
+const pkgs = groups
+  .flatMap((g) =>
+    existsSync(join(root, g)) ? readdirSync(join(root, g)).map((d) => join(g, d)) : []
+  )
+  .filter((p) => existsSync(join(root, p, "package.json")));
+let first = true;
+for (const pkg of pkgs) {
+  let out = "";
+  try {
+    out = execFileSync(
+      "node",
+      ["--max-old-space-size=12288", join(here, "count-lint-rules.mjs"), root, pkg + "$"],
+      {
+        encoding: "utf8",
+        maxBuffer: 1 << 28,
+        stdio: ["ignore", "pipe", "pipe"],
+      }
+    );
+  } catch (e) {
+    out = `| ${pkg} | FAILED (${e.status}) |\n`;
   }
+  const lines = out.trim().split("\n");
+  console.log(first ? lines.join("\n") : lines.slice(1).join("\n"));
+  first = false;
 }
 ```
 
 ### list-floating.mjs
 
 ```js
-{
-  {
-    S5;
-  }
+// Usage: node list-floating.mjs <pkg-dir>
+// Lists production-file locations of no-floating-promises / no-misused-promises hits (file:line, rule).
+import { createRequire } from "node:module";
+import { join, relative } from "node:path";
+
+const cwd = process.argv[2];
+const { ESLint } = createRequire(join(cwd, "package.json"))("eslint");
+const eslint = new ESLint({
+  cwd,
+  overrideConfig: [
+    {
+      files: ["**/*.ts", "**/*.tsx"],
+      languageOptions: {
+        parserOptions: {
+          projectService: false,
+          project: ["./tsconfig.test.json"],
+          tsconfigRootDir: cwd,
+        },
+      },
+      rules: {
+        "@typescript-eslint/no-floating-promises": "error",
+        "@typescript-eslint/no-misused-promises":
+          process.argv[3] === "noattr"
+            ? ["error", { checksVoidReturn: { attributes: false } }]
+            : "error",
+      },
+    },
+  ],
+});
+for (const r of await eslint.lintFiles(["src/"])) {
+  if (/\.(test|spec)\.|__tests__/.test(r.filePath)) continue;
+  for (const m of r.messages)
+    if (m.ruleId?.includes("promises"))
+      console.log(`${relative(cwd, r.filePath)}:${m.line} ${m.ruleId.split("/")[1]}`);
 }
 ```
 
 ### time-lint.mjs
 
 ```js
-{
-  {
-    S6;
-  }
-}
+// Usage: node time-lint.mjs <pkg-dir> <mode: base|typed>
+// Wall time of ESLint over src/ with the package config (base) or plus three typed rules (typed).
+import { createRequire } from "node:module";
+import { join } from "node:path";
+
+const cwd = process.argv[2];
+const mode = process.argv[3];
+const { ESLint } = createRequire(join(cwd, "package.json"))("eslint");
+const overrideConfig =
+  mode === "typed"
+    ? [
+        {
+          files: ["**/*.ts", "**/*.tsx"],
+          languageOptions: {
+            parserOptions: {
+              projectService: false,
+              project: ["./tsconfig.test.json"],
+              tsconfigRootDir: cwd,
+            },
+          },
+          rules: {
+            "@typescript-eslint/no-floating-promises": "error",
+            "@typescript-eslint/no-misused-promises": "error",
+            "@typescript-eslint/no-unsafe-assignment": "error",
+          },
+        },
+      ]
+    : undefined;
+const start = performance.now();
+const results = await new ESLint({ cwd, overrideConfig }).lintFiles(["src/"]);
+const secs = ((performance.now() - start) / 1000).toFixed(1);
+console.log(`${cwd.split("/").slice(-2).join("/")} ${mode}: ${secs}s over ${results.length} files`);
 ```
 
 ### sum.py
