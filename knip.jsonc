@@ -186,6 +186,7 @@
         "optimize-implement-queue.mjs",
         "persist-metrics.mjs",
         "pr-budget.mjs",
+        "precheck.mjs",
         "queue-telemetry-store.mjs",
         "reap-worktrees.mjs",
         "reconcile-issue-states.mjs",
