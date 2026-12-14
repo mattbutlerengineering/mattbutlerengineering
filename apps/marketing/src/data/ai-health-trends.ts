@@ -165,25 +165,52 @@ function normalizePoint(raw: unknown): TrendPoint | null {
   return { date, value: readNumber(point.value), note: readString(point.note) };
 }
 
-function normalizeSeries(raw: unknown, defaultLabel: string): TrendSeries {
-  const series = asRecord(raw);
-  const rawPoints = Array.isArray(series.points) ? series.points : [];
-  const points = fillCalendarSpan(
-    rawPoints.map(normalizePoint).filter((point): point is TrendPoint => point !== null)
-  );
+function summarizeSeries(label: string, points: readonly TrendPoint[]): TrendSeries {
   const measured = points.filter((point) => point.value !== null);
 
   const toReading = (point: TrendPoint | undefined): TrendReading | null =>
     point === undefined || point.value === null ? null : { date: point.date, value: point.value };
 
   return {
-    label: readString(series.label) ?? defaultLabel,
+    label,
     points,
     reported: measured.length,
     missing: points.length - measured.length,
     first: toReading(measured[0]),
     latest: toReading(measured[measured.length - 1]),
   };
+}
+
+function normalizeSeries(raw: unknown, defaultLabel: string): TrendSeries {
+  const series = asRecord(raw);
+  const rawPoints = Array.isArray(series.points) ? series.points : [];
+  const points = fillCalendarSpan(
+    rawPoints.map(normalizePoint).filter((point): point is TrendPoint => point !== null)
+  );
+  return summarizeSeries(readString(series.label) ?? defaultLabel, points);
+}
+
+/**
+ * The snapshot card and the trend chart come from two files written in the
+ * same run but from different collections of the same day (#12043): the card
+ * read 0.89 while the chart's last point read 0.91. The card is the live
+ * reading, so the point dated the snapshot's UTC day takes its value. A
+ * snapshot with no value, no parseable day, or a day outside the series
+ * leaves the series untouched: nothing is invented.
+ */
+export function alignLatestWithSnapshot(
+  series: TrendSeries,
+  snapshotTimestamp: string | null,
+  snapshotValue: number | null
+): TrendSeries {
+  if (snapshotTimestamp === null || snapshotValue === null) return series;
+  const day = snapshotTimestamp.slice(0, 10);
+  if (!series.points.some((point) => point.date === day)) return series;
+
+  const points = series.points.map((point) =>
+    point.date === day ? { date: day, value: snapshotValue, note: null } : point
+  );
+  return summarizeSeries(series.label, points);
 }
 
 /** Normalizes a fetched trends payload (any shape) into safe display values. */

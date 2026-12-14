@@ -169,6 +169,11 @@ export const REPO_AUDIT_CHECKS = [
     args: ["scripts/check-skill-references.mjs"],
   },
   { name: "check-i18n-catalogs", command: "node", args: ["scripts/check-i18n-catalogs.mjs"] },
+  {
+    name: "check-i18n-key-coverage",
+    command: "node",
+    args: ["scripts/check-i18n-key-coverage.mjs"],
+  },
   { name: "boundaries", command: "pnpm", args: ["check:boundaries"] },
   {
     name: "check-boundaries-coverage",

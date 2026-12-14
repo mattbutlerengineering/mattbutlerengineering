@@ -3654,6 +3654,8 @@
         "description": "Ces dates reprennent leurs heures saisonnières. Vous pouvez annuler tout de suite après.",
         "confirm": "Effacer les modifications",
         "keep": "Conserver les modifications",
+        "failedTitle": "Impossible d'effacer les modifications",
+        "failedClose": "Fermer",
         "saved_one": "Modifications effacées pour {{count}} date",
         "saved_other": "Modifications effacées pour {{count}} dates",
         "saved_many": "Modifications effacées pour {{count}} dates"

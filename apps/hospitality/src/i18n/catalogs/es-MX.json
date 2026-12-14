@@ -3654,6 +3654,8 @@
         "description": "Estas fechas vuelven a seguir sus horarios de temporada. Puedes deshacerlo de inmediato.",
         "confirm": "Borrar cambios",
         "keep": "Conservar cambios",
+        "failedTitle": "No se pudieron borrar los cambios",
+        "failedClose": "Cerrar",
         "saved_one": "Se borraron los cambios de {{count}} fecha",
         "saved_other": "Se borraron los cambios de {{count}} fechas",
         "saved_many": "Se borraron los cambios de {{count}} fechas"
