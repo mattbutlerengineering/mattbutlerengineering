@@ -136,3 +136,37 @@ model GenConfirmedRun {
   @@index([createdAt])
   @@map("gen_confirmed_runs")
 }
+
+/// A saved chat thread (#12061). No RLS, like gen_confirmed_runs: the agent service has no tenant context, so isolation is the repository `where { id, userId, venueId }`; no query runs without both.
+model ChatConversation {
+  id        String   @id @default(cuid())
+  userId    String   @map("user_id")
+  venueId   String   @map("venue_id")
+  title     String   @default("")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @default(now()) @map("updated_at")
+
+  messages ChatConversationMessage[]
+
+  @@index([userId, venueId, updatedAt])
+  @@index([updatedAt])
+  @@map("chat_conversations")
+}
+
+model ChatConversationMessage {
+  id             String   @id @default(cuid())
+  conversationId String   @map("conversation_id")
+  position       Int
+  idempotencyKey String   @map("idempotency_key")
+  role           String
+  content        String   @db.Text
+  toolState      Json?    @map("tool_state")
+  proposalState  String?  @map("proposal_state")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  conversation ChatConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@unique([conversationId, idempotencyKey])
+  @@unique([conversationId, position])
+  @@map("chat_conversation_messages")
+}
