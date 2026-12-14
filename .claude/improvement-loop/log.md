@@ -1,13 +1,3 @@
-## 2026-11-26 — mbe-learning-loop
-
-**Sensors:** 19/19 available — ✅ Healthy (acmm L5 73/83, ciHealth 100% (22/22), mutationScore 98.21% PASS, 0 flaky, metricsFreshness 0 unhealthy).
-**Regressions:** 0 detected, 0 issues created.
-**Sentry triage:** skipped — MCP token expired (`whoami` returned Authorization Expired).
-**Verifications:** 5 checked, 1 verified (#9810 ci-fix, CI back to 100%), 0 failed/reopened, 4 skipped (3 `audit` issues need a fresh Lighthouse/site-audit inventory; 1 `meta-improvement` issue needs a manual `cors-audit.mjs` re-run — no automated verifier).
-**AI issue feedback:** budgets refreshed, all categories default budget=3 except `agent-failed` (halved to 1; 100% rejected on n=1).
-**Skill proposals:** 0 (not Friday).
-**Threshold notes:** false positive rate (rejected+wontfix)/total over all-time feedback = 32.5% (51 wontfix + 14 rejected / 200) — over the 30% loosen-threshold line; driven by `audit` (20% rejected) and `wontfix` volume generally, not a single runaway category. Fix effectiveness (last 30d, non-skip verifications) = 80% (12/15) — healthy, no action. `verify-fixes.mjs`'s own auto-tuner applied 2 headroom adjustments this run: `acmm` 1.918→1.945, `ci-fix` 1.258→1.288.
-
 ## 2026-11-27 — mbe-evening (implement-queue + progress-tracker)
 
 ### Implement-queue iteration
@@ -1316,3 +1306,13 @@ None open (`agent-skip`: 0).
 ### Skipped Issues
 
 None open (`agent-skip`: 0).
+
+## 2026-12-14
+
+**queueEfficiency:** composite 0.884 (baseline n/a) — healthy
+**Difficulty distribution:** size:m:67, size:xs:85, size:s:108, size:l:27, size:xl:24
+**Issues filed:** 0
+
+**context:** median 103k tokens/worker, n=1 (prior 127k, -19%) · prompt 126 KB
+
+**tooling:** nothing new
