@@ -1,5 +1,13 @@
 # @mattbutlerengineering/rialto
 
+## 3.6.1
+
+### Patch Changes
+
+- [#12201](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12201) [`669eab2`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/669eab222745f3ba55a0809d4dc580224ba9cd7d) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - `useReplyAnnouncement` (ChatPanel) and `Combobox`'s controlled-value sync no longer derive state inside a `useEffect`; both now update during render, so a value change lands in the same commit instead of a render behind it. No prop or behavior change for consumers.
+
+- [#12224](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12224) [`da19194`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/da191947ff578d62033012ef9e200aed26f269e1) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - `ThemeToggle` now uses the borderless ghost `IconButton` variant, so it matches the menu icon in every app instead of showing a bordered, accent-coloured box ([#12040](https://github.com/mattbutlerengineering/mattbutlerengineering/issues/12040)).
+
 ## 3.6.0
 
 ### Minor Changes
