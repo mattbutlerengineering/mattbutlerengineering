@@ -14,11 +14,6 @@
       "count": 1
     }
   },
-  "e2e/availability-close.spec.ts": {
-    "playwright/no-raw-locators": {
-      "count": 6
-    }
-  },
   "e2e/availability-draft.spec.ts": {
     "playwright/no-raw-locators": {
       "count": 1
