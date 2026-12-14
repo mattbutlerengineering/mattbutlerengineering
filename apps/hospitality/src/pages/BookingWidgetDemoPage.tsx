@@ -190,7 +190,9 @@ export function BookingWidgetDemoPage() {
                     />
                   </WidgetLocaleScope>
                 ) : (
-                  <Alert variant="info">{t("widgetDemo.noVenues")}</Alert>
+                  <Alert variant="info" title={t("alertTitle.noVenues")}>
+                    {t("widgetDemo.noVenues")}
+                  </Alert>
                 )}
               </div>
               <Text variant="caption" color="tertiary" className={styles.frameSizeLabel}>
@@ -220,7 +222,9 @@ export function BookingWidgetDemoPage() {
 
           <Card variant="flat" className={styles.codeCard} data-testid="embed-coming-soon">
             <Stack gap="md">
-              <Alert variant="info">{t("widgetDemo.embed.alert")}</Alert>
+              <Alert variant="info" title={t("alertTitle.comingSoon")}>
+                {t("widgetDemo.embed.alert")}
+              </Alert>
               <div className={styles.codeHeader}>
                 <Text variant="caption" color="tertiary">
                   {t("widgetDemo.embed.example")}

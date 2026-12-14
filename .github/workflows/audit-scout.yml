@@ -10,6 +10,7 @@ permissions:
 jobs:
   scout:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     env:
       AUDIT_TOKEN: ${{ secrets.AUDIT_TOKEN }}
     steps:

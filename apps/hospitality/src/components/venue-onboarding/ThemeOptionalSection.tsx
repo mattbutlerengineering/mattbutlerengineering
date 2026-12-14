@@ -66,7 +66,11 @@ export function ThemeOptionalSection({ theme, onChange }: ThemeOptionalSectionPr
         error={accent !== "" && draft === null}
       />
       <ThemePreview theme={draft && !unreadable ? draft : null} />
-      {unreadable && <Alert variant="error">{t("venueTheme.contrastFailed")}</Alert>}
+      {unreadable && (
+        <Alert variant="error" title={t("alertTitle.contrastLow")}>
+          {t("venueTheme.contrastFailed")}
+        </Alert>
+      )}
       {readable && (
         <Button variant="secondary" onClick={useReadable}>
           {t("venueTheme.useReadable", { hex: readable.accent })}

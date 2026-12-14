@@ -2,7 +2,7 @@
 
 /**
  * Fails when a file that can change a chat prompt or tool definition is not
- * covered by the chat-eval gate (ADR-063, docs/adr/ADR-063-chat-prompt-and-tool-changes-are-always-eval-gated.md).
+ * covered by the chat-eval gate (ADR-065, docs/adr/ADR-065-chat-prompt-and-tool-changes-are-always-eval-gated.md).
  *
  * In scope: non-test `services/agent/src/routes/gen-agent-*.ts`, plus
  * `gen-form-fill-tools.ts`, `gen-field-descriptors.ts`, `gen-stream.ts` and
@@ -96,7 +96,7 @@ if (isMain) {
       formatFinding: (line) => line,
       passMessage: "PASS: Every chat prompt and tool file is covered by the chat-eval gate.",
       failMessage:
-        "FAIL: chat-eval gate coverage (ADR-063, see scripts/check-chat-eval-paths.mjs):",
+        "FAIL: chat-eval gate coverage (ADR-065, see scripts/check-chat-eval-paths.mjs):",
     })
   );
 }

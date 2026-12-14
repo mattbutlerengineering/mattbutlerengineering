@@ -252,6 +252,7 @@ function makeDisplayResult(
     isLoading: false,
     error: null,
     refetch: vi.fn().mockResolvedValue({ error: null }),
+    lastSyncedAt: undefined,
     ...overrides,
   };
 }
@@ -310,6 +311,7 @@ function mockDisplayHook(overrides: Partial<UseReservationDisplayResult> = {}) {
       data: defaultReservations,
       stats: defaultStats,
       filteredData: defaultReservations,
+      lastSyncedAt: Date.now(),
       ...overrides,
     })
   );

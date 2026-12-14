@@ -52,13 +52,16 @@ const longDate = (iso: string) =>
     timeZone: "UTC",
   });
 
-const cell = (page: Page, iso: string) => page.locator(`[data-date="${iso}"]`);
+const cell = (page: Page, iso: string) => page.getByTestId(`availability-day-${iso}`);
+const anyDay = (page: Page) => page.getByTestId(/^availability-day-/);
+const listedDates = async (page: Page) =>
+  await anyDay(page).evaluateAll((els) => els.map((e) => e.getAttribute("data-date") as string));
 const status = (page: Page) => page.locator('[role="status"][aria-live="polite"]').first();
 
 async function open(page: Page) {
   await page.clock.setFixedTime(new Date(`${localDay()}T12:00:00`));
   await page.goto("availability?tab=calendar");
-  await expect(page.locator("[data-date]").first()).toBeVisible();
+  await expect(anyDay(page).first()).toBeVisible();
 }
 
 async function openNextMonthDay(page: Page, iso: string): Promise<Locator> {
@@ -480,18 +483,12 @@ for (const size of SIZES) {
       await open(mockedPage);
       const today = localDay();
       // Three consecutive days from today on, as the page lists them; a phone lists no past days.
-      let ahead = (
-        await mockedPage
-          .locator("[data-date]")
-          .evaluateAll((els) => els.map((e) => e.getAttribute("data-date") as string))
-      ).filter((d) => d >= today);
+      let ahead = (await listedDates(mockedPage)).filter((d) => d >= today);
       if (ahead.length < 3) {
         await mockedPage.getByRole("button", { name: "Next", exact: true }).click();
-        ahead = (
-          await mockedPage
-            .locator("[data-date]")
-            .evaluateAll((els) => els.map((e) => e.getAttribute("data-date") as string))
-        ).filter((d) => d.startsWith(plusDays(today, 28).slice(0, 7)));
+        ahead = (await listedDates(mockedPage)).filter((d) =>
+          d.startsWith(plusDays(today, 28).slice(0, 7))
+        );
       }
       const [first, second, third] = ahead as [string, string, string];
       const past = cell(mockedPage, plusDays(today, -1));
@@ -660,7 +657,7 @@ for (const size of SIZES) {
       await expect(drawer).toContainText(`The rows below are from ${longDate(friday)}.`);
       await expect(drawer).not.toContainText("Saving replaces");
       await removeDinner(drawer);
-      await expect(mockedPage.locator("[data-draft-dot]")).toHaveCount(2);
+      await expect(mockedPage.getByTestId("availability-draft-dot")).toHaveCount(2);
 
       await drawer.getByRole("button", { name: "Cancel" }).click();
       await expect(

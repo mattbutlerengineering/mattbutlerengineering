@@ -133,8 +133,16 @@ export function RegularsClubPanel() {
           </Button>
         </form>
 
-        {failure && <Alert variant="error">{failure}</Alert>}
-        {error && !failure && <Alert variant="error">{describeApiError(error).detail}</Alert>}
+        {failure && (
+          <Alert variant="error" title={t("alertTitle.regularsUpdateFailed")}>
+            {failure}
+          </Alert>
+        )}
+        {error && !failure && (
+          <Alert variant="error" title={t("alertTitle.regularsLoadFailed")}>
+            {describeApiError(error).detail}
+          </Alert>
+        )}
 
         {isLoading ? (
           showLoading ? (

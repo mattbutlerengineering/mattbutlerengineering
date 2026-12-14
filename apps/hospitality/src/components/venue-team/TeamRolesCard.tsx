@@ -106,7 +106,11 @@ function TeamBody({ venueId, team }: TeamBodyProps) {
 
   return (
     <Stack gap="md">
-      {saveError && <Alert variant="error">{saveError}</Alert>}
+      {saveError && (
+        <Alert variant="error" title={t("alertTitle.saveFailed")}>
+          {saveError}
+        </Alert>
+      )}
       {team.members.length === 0 ? (
         <Text variant="body" color="secondary">
           {t("settings.team.empty")}

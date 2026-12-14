@@ -59,7 +59,9 @@ export function SpecialHoursScopeDialog(props: SpecialHoursScopeDialogProps) {
             />
           )}
           {invalid && (
-            <Alert variant="warning">{t("availabilitySpecial.series.invalidDate")}</Alert>
+            <Alert variant="warning" title={t("alertTitle.dateNotInSeries")}>
+              {t("availabilitySpecial.series.invalidDate")}
+            </Alert>
           )}
         </>
       )}

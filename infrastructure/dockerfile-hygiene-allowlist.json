@@ -1,0 +1,6 @@
+{
+  "_comment": "Ratchet allowlist for scripts/check-dockerfile-hygiene.mjs (ADR-063). Keyed by rule, then file, then the exact identifier of the known gap. Entries only shrink: fix the gap and delete the entry, never add one without a matching real violation — a stale entry fails the check.",
+  "from-digest": {
+    "infrastructure/docker/node.Dockerfile": ["node:22-alpine"]
+  }
+}

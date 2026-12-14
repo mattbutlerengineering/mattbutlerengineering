@@ -312,7 +312,11 @@ export function ReopenClosureDialog(props: ReopenClosureDialogProps) {
         </>
       }
     >
-      {failure && <Alert variant="error">{failure.text}</Alert>}
+      {failure && (
+        <Alert variant="error" title={t("alertTitle.reopenFailed")}>
+          {failure.text}
+        </Alert>
+      )}
       {failure && <StrandedBookings reservations={failure.listed} />}
       {failure && failure.listed.length > 0 && failure.unlisted > 0 && (
         <Text>{t("availabilitySpecial.reopen.strandedMore", { count: failure.unlisted })}</Text>
@@ -329,7 +333,7 @@ export function ReopenClosureDialog(props: ReopenClosureDialogProps) {
         />
       )}
       {stays.by.length > 0 && (
-        <Alert variant="warning">
+        <Alert variant="warning" title={t("alertTitle.reopenStays")}>
           {staysLines(stays).map((line) => (
             <Text key={line}>{line}</Text>
           ))}
@@ -339,7 +343,7 @@ export function ReopenClosureDialog(props: ReopenClosureDialogProps) {
         <Text>{words?.countLoading ?? t("availabilitySpecial.reopen.countLoading")}</Text>
       )}
       {cancelled === null && props.countFailed && (
-        <Alert variant="error">
+        <Alert variant="error" title={t("alertTitle.reopenCountFailed")}>
           <Text>{words?.countUnknown ?? t("availabilitySpecial.reopen.countUnknown")}</Text>
           <Button variant="secondary" onClick={props.onRetryCount}>
             {t("availabilitySpecial.reopen.retryCount")}

@@ -35,6 +35,7 @@ jobs:
   evaluate:
     name: Evaluate Auto-Merge Eligibility
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     # A PR event without the `auto-merge` label always ends "Skipping" below, so
     # skip the job (no runner) instead (#10011). A `workflow_run` payload
     # carries no labels, so that path checks inside the job. A push to main has

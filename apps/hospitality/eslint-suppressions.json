@@ -26,7 +26,7 @@
   },
   "e2e/availability-draft.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 5
+      "count": 1
     },
     "playwright/no-wait-for-timeout": {
       "count": 2
@@ -35,11 +35,6 @@
   "e2e/availability-everyday.spec.ts": {
     "playwright/no-raw-locators": {
       "count": 7
-    }
-  },
-  "e2e/availability-explain-day.spec.ts": {
-    "playwright/no-raw-locators": {
-      "count": 4
     }
   },
   "e2e/availability-holidays-copy.spec.ts": {
@@ -67,24 +62,6 @@
       "count": 2
     }
   },
-  "e2e/availability-phone-tonight.spec.ts": {
-    "playwright/no-raw-locators": {
-      "count": 1
-    }
-  },
-  "e2e/availability-phone.spec.ts": {
-    "playwright/no-raw-locators": {
-      "count": 21
-    },
-    "playwright/no-wait-for-timeout": {
-      "count": 1
-    }
-  },
-  "e2e/availability-quick-setup.spec.ts": {
-    "playwright/no-raw-locators": {
-      "count": 1
-    }
-  },
   "e2e/availability-regular-week.spec.ts": {
     "playwright/no-raw-locators": {
       "count": 4
@@ -93,11 +70,6 @@
   "e2e/availability-scenarios.spec.ts": {
     "playwright/no-raw-locators": {
       "count": 5
-    }
-  },
-  "e2e/availability-setup-hierarchy.spec.ts": {
-    "playwright/no-raw-locators": {
-      "count": 1
     }
   },
   "e2e/availability-step-two-refusals.spec.ts": {
@@ -268,46 +240,6 @@
   "e2e/walkin.spec.ts": {
     "playwright/no-useless-not": {
       "count": 2
-    }
-  },
-  "src/components/VenueSwitcher.tsx": {
-    "react-hooks/set-state-in-effect": {
-      "count": 1
-    }
-  },
-  "src/components/availability/AvailabilityDayEditor.tsx": {
-    "react-hooks/set-state-in-effect": {
-      "count": 1
-    }
-  },
-  "src/components/availability/CloseDialog.tsx": {
-    "react-hooks/set-state-in-effect": {
-      "count": 1
-    }
-  },
-  "src/components/availability/TimelineTonight.tsx": {
-    "react-hooks/set-state-in-effect": {
-      "count": 1
-    }
-  },
-  "src/components/booking-widget/TimeSlotPicker.tsx": {
-    "react-hooks/purity": {
-      "count": 1
-    }
-  },
-  "src/components/rehearsal/RehearsalTimeline.tsx": {
-    "react-hooks/purity": {
-      "count": 1
-    }
-  },
-  "src/hooks/useReservations.ts": {
-    "react-hooks/set-state-in-effect": {
-      "count": 1
-    }
-  },
-  "src/pages/ReservationsPage.tsx": {
-    "react-hooks/set-state-in-effect": {
-      "count": 1
     }
   }
 }

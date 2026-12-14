@@ -9,6 +9,7 @@ import {
 } from "@mattbutlerengineering/rialto";
 import { useTranslation } from "react-i18next";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
+import { useNow } from "../../hooks/useNow.js";
 import { addDays, venueDate } from "../../utils/service-day.js";
 import { TimeSlotListbox } from "./TimeSlotListbox.js";
 import type { ClosedMidBooking } from "./useBookingFlow.js";
@@ -125,7 +126,8 @@ export function TimeSlotPicker({
 
   // The server owns the booking window; this only guards a slot that went
   // stale while the picker sat open (or a cached response) from being offered.
-  const nowMs = Date.now();
+  const now = useNow();
+  const nowMs = now.getTime();
   const slots = allSlots.filter((slot) => new Date(slot.time).getTime() >= nowMs);
 
   // #4979: a wait estimate ("~30 min") only means anything for a walk-in
@@ -133,7 +135,7 @@ export function TimeSlotPicker({
   // relationship to reality. `date` is a future date (not just "not today")
   // so a stale/past `date` prop (never selectable via the real UI) keeps the
   // pre-existing behavior rather than being newly suppressed.
-  const isFutureDate = date > venueDate(new Date(), venueTimezone);
+  const isFutureDate = date > venueDate(now, venueTimezone);
 
   // A slot on the venue's next calendar day is after midnight; it gets its own
   // list inside its service, named for that day (ux.md F9.6).
@@ -157,6 +159,7 @@ export function TimeSlotPicker({
       <div className={styles.errorContainer}>
         <Alert
           variant="error"
+          title={t("alertTitle.timesLoadFailed")}
           actions={
             <Button variant="ghost" size="sm" onClick={onBack} type="button">
               {t("bookingWidget.timeSlot.changeSearch")}
@@ -256,8 +259,8 @@ export function TimeSlotPicker({
     const alternatives = nearestSlots(slots, notice.lostTime, MAX_ALTERNATIVES);
     return (
       <div className={styles.periods}>
-        <Alert variant="warning">
-          <strong>{t("bookingWidget.timeSlot.justClosed")}</strong> {notice.message}
+        <Alert variant="warning" title={t("bookingWidget.timeSlot.justClosed")}>
+          {notice.message}
         </Alert>
         {alternatives.length > 0 && (
           <div>

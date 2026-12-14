@@ -352,7 +352,7 @@ export function SpecialDatesTab(props: SpecialDatesTabProps) {
         </div>
       </div>
       {rowSave.failure.length > 0 && (
-        <Alert variant="error">
+        <Alert variant="error" title={t("alertTitle.saveFailed")}>
           {rowSave.failure.map((message) => (
             <div key={message}>{message}</div>
           ))}

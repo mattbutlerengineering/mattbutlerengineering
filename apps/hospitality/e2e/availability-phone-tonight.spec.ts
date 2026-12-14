@@ -344,7 +344,7 @@ test.describe("Availability on a desktop", () => {
     await page.setViewportSize(DESKTOP);
     await firstPaint(page);
     const panel = weekPanel(page);
-    await expect(panel.locator('button[id$="-line-header"]')).toHaveCount(2);
+    await expect(panel.getByTestId("service-line-header")).toHaveCount(2);
     // The first service's line is the open one on arrival; the other is closed.
     await expect(line(page, "Lunch")).toHaveAttribute("aria-expanded", "true");
     await expect(line(page, "Dinner")).toHaveAttribute("aria-expanded", "false");

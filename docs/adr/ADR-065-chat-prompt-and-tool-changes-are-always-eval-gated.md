@@ -1,11 +1,11 @@
 ---
-id: ADR-063
+id: ADR-065
 title: Chat Prompt and Tool Changes Are Always Eval-Gated
 status: active
 date: 2026-12-13
 ---
 
-# ADR-063: Chat Prompt and Tool Changes Are Always Eval-Gated
+# ADR-065: Chat Prompt and Tool Changes Are Always Eval-Gated
 
 Refs #12029, #12065. Tracker #12009. Builds on the chat golden-transcript eval (#11914) and [ADR-051](ADR-051-chat-tools-load-by-group-and-request-size-is-budgeted.md).
 

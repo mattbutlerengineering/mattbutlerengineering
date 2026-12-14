@@ -105,7 +105,7 @@ Appendix, files per pattern:
 
 ## Enforcement
 
-Enforced by `loading-state-ratchet.test.ts`, each with a shrinking per-file baseline: rule 1 (bare Skeleton) and rule 6 (inline success Alert). Not enforced: rules 2 to 5, 7 and 8, and the failure table. Rule 3 is held by the Alert component itself. Rules 2, 4 and 5 live in component behaviour and tests, rule 7 in review.
+Enforced by `loading-state-ratchet.test.ts`, each with a shrinking per-file baseline: rule 1 (bare Skeleton), rule 6 (inline success Alert) and a spinner guard (`Spinner`, `PaperLoader` and `Progress` only in the three files the table justifies). Not enforced: rules 2 to 5, 7 and 8, and the failure table. Rule 3 is held by the Alert component itself. Rules 2, 4 and 5 live in component behaviour and tests, rule 7 in review.
 
 ## Consequences
 

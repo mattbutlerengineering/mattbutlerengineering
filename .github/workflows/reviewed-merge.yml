@@ -67,6 +67,7 @@ jobs:
     # automation-pr-rescue.yml filters the same event (#10180).
     if: (github.event_name != 'pull_request_target' || github.event.label.name == 'reviewed') && (github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event != 'push'))
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout base
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5

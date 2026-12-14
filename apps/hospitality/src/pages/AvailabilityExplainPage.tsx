@@ -264,7 +264,7 @@ function TimeRow(props: {
   const linked = destination !== null && (isManager || !isManagerOnly(destination));
   const linkText = destination ? t(`availabilityExplain.link.${destination}`) : "";
   return (
-    <li className={styles.time} data-outcome={time.outcome}>
+    <li className={styles.time} data-outcome={time.outcome} data-testid="explain-time">
       <Text as="span" variant="label" color="primary">
         {label}
       </Text>

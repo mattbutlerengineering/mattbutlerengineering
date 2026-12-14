@@ -213,16 +213,14 @@ export function AvailabilityDayEditor(props: AvailabilityDayEditorProps) {
   const servicesRef = useRef<HTMLDivElement>(null);
   const confirmRef = useRef<HTMLDivElement>(null);
 
-  const begin = (addService = false, row = 0) => {
-    if (held) return;
+  const firstEdit = (addService: boolean): EditState => {
     const first: EditScope = fixedDates
       ? { kind: "dates", dates: fixedDates }
       : ruleScope
         ? { kind: "rule", ...ruleScope, from: date }
         : { kind: "date", date };
     const seed = seedServices(config, day, first);
-    focusRowRef.current = addService ? "new" : row;
-    update({
+    return {
       scope: first,
       // "+ Add service" adds one: the Manager asked for a row, not for the editor around it.
       services: addService ? [...seed, nextServiceRow(seed, config)] : seed,
@@ -231,17 +229,27 @@ export function AvailabilityDayEditor(props: AvailabilityDayEditorProps) {
       unsaved: [],
       overridden: [],
       mode: "keep",
-    });
+    };
+  };
+
+  const begin = (addService = false, row = 0) => {
+    if (held) return;
+    focusRowRef.current = addService ? "new" : row;
+    update(firstEdit(addService));
   };
 
   // A layer's "Edit hours for <date>" opens the editor itself rather than pointing at a button.
-  // Each request is acted on once, however many times the editor renders.
-  const handledRequestRef = useRef(0);
-  useEffect(() => {
-    if (openRequest === handledRequestRef.current) return;
-    handledRequestRef.current = openRequest;
-    if (openRequest > 0 && !readOnly && !edit) begin();
-  });
+  // Each request is acted on once, however many times the editor renders. Adjusted during render
+  // (like the drawer's own `opening`), not in an effect: a fresh editor holds no edits to report,
+  // and the drawer moves focus to the first row after it opens.
+  const [handledRequest, setHandledRequest] = useState(0);
+  if (openRequest !== handledRequest) {
+    setHandledRequest(openRequest);
+    if (openRequest > 0 && !readOnly && !edit && !held) {
+      setEdit(firstEdit(false));
+      setConfirming(false);
+    }
+  }
 
   // The button that opened the editor is gone, so focus goes to the row it was about.
   useEffect(() => {

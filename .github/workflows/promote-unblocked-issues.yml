@@ -31,6 +31,10 @@ on:
   pull_request:
     types: [closed]
 
+concurrency:
+  group: promote-unblocked-issues-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
 permissions:
   issues: write
 

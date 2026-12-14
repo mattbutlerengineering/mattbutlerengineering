@@ -120,7 +120,11 @@ function MintedSecret({ minted, onDone }: MintedSecretProps) {
       <Text variant="caption" color="secondary">
         {t("settings.accessTokens.shownOnce")}
       </Text>
-      {copyFailed && <Alert variant="error">{t("settings.accessTokens.copyFailed")}</Alert>}
+      {copyFailed && (
+        <Alert variant="error" title={t("alertTitle.tokenCopyFailed")}>
+          {t("settings.accessTokens.copyFailed")}
+        </Alert>
+      )}
       <Stack gap="sm">
         <Button variant="secondary" onClick={() => void copy()}>
           {t("settings.accessTokens.copy")}
@@ -239,7 +243,11 @@ export function AccessTokensCard() {
         <Text variant="caption" color="secondary">
           {t("settings.accessTokens.description")}
         </Text>
-        {actionError && <Alert variant="error">{actionError}</Alert>}
+        {actionError && (
+          <Alert variant="error" title={t("alertTitle.tokenUpdateFailed")}>
+            {actionError}
+          </Alert>
+        )}
         {minted ? (
           <MintedSecret minted={minted} onDone={() => setMinted(null)} />
         ) : (

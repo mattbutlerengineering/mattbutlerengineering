@@ -125,6 +125,7 @@ function Cell(props: CellProps) {
         type="button"
         className={className}
         data-date={date}
+        data-testid={`availability-day-${date}`}
         tabIndex={isTabStop ? 0 : -1}
         aria-current={isToday ? "date" : undefined}
         aria-label={[
@@ -146,7 +147,14 @@ function Cell(props: CellProps) {
           if (event.key === " ") event.preventDefault();
         }}
       >
-        {isDraft && <span className={styles.draftDot} data-draft-dot aria-hidden="true" />}
+        {isDraft && (
+          <span
+            className={styles.draftDot}
+            data-draft-dot
+            data-testid="availability-draft-dot"
+            aria-hidden="true"
+          />
+        )}
         <span className={styles.dayNumber} aria-hidden="true">
           <span className={styles.number}>
             {format.formatCalendarDate(date, { day: "numeric" })}

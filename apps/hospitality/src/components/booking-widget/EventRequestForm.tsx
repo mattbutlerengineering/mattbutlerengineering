@@ -204,7 +204,11 @@ export function EventRequestForm({
             {t("bookingWidget.eventRequest.intro", { max: maxPartySize })}
           </Text>
 
-          {submitError && <Alert variant="error">{submitError}</Alert>}
+          {submitError && (
+            <Alert variant="error" title={t("alertTitle.eventRequestFailed")}>
+              {submitError}
+            </Alert>
+          )}
 
           <form noValidate onSubmit={handleSubmit} className={styles.form}>
             <Input

@@ -238,7 +238,11 @@ export function GuestDetailsForm({
         </div>
       </div>
 
-      {error && <Alert variant="error">{error}</Alert>}
+      {error && (
+        <Alert variant="error" title={t("alertTitle.bookingConfirmFailed")}>
+          {error}
+        </Alert>
+      )}
 
       {recognition && (
         <Banner variant="accent">

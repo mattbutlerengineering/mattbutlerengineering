@@ -248,7 +248,16 @@ function InvitePageContent() {
               onChange={(e) => setFirstName(e.target.value)}
             />
             {message && (
-              <Alert variant={message.kind === "error" ? "error" : "success"}>{message.text}</Alert>
+              <Alert
+                variant={message.kind === "error" ? "error" : "success"}
+                title={t(
+                  message.kind === "error"
+                    ? "alertTitle.inviteNotReplied"
+                    : "alertTitle.inviteReplied"
+                )}
+              >
+                {message.text}
+              </Alert>
             )}
             <div className={styles.actions}>
               <Button onClick={() => submit("IN")} disabled={rsvp.isPending}>

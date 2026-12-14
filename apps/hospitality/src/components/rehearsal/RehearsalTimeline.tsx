@@ -44,10 +44,10 @@ function toVenueWallClock(reservation: Reservation, timeZone: string | undefined
  * no click or status handlers.
  */
 export function RehearsalTimeline({ tables, date }: RehearsalTimelineProps) {
-  const [run, setRun] = useState<{ seed: number; profile: RehearsalProfile }>({
+  const [run, setRun] = useState<{ seed: number; profile: RehearsalProfile }>(() => ({
     seed: Math.floor(Math.random() * 2 ** 31),
     profile: "friday",
-  });
+  }));
   // A fresh seed per start; keyed so a new seed or profile restarts the clock from the first event.
   return (
     <RehearsalNight

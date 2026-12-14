@@ -151,7 +151,7 @@ export function UpcomingHolidays(props: UpcomingHolidaysProps) {
         className={styles.holidays}
         aria-label={t("availabilitySpecial.holidays.heading")}
       >
-        <Alert variant="error">
+        <Alert variant="error" title={t("alertTitle.holidaysLoadFailed")}>
           <Text>{t("availabilitySpecial.holidays.loadError")}</Text>
           <Button variant="secondary" size="sm" onClick={() => void decisions.refetch()}>
             {t("availabilitySpecial.holidays.retry")}

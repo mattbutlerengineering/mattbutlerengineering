@@ -69,12 +69,21 @@ export function useReservations(
 
   useEffect(() => {
     if (query.data === undefined || venueId === undefined || date === undefined) return;
+    let cancelled = false;
     const key = fallbackKey(venueId, date);
     const cachedAt = Date.now();
-    setLastWrite({ key, reservations: query.data, cachedAt });
+    const reservations = query.data;
     // Best-effort write — a cache failure (e.g. IndexedDB unavailable) must
-    // never block rendering the freshly-fetched data.
-    void setCachedReservations(venueId, date, query.data).catch(() => undefined);
+    // never block rendering the freshly-fetched data. `lastWrite` is recorded
+    // once the write settles, either way: the data is synced with the server.
+    void setCachedReservations(venueId, date, reservations)
+      .catch(() => undefined)
+      .then(() => {
+        if (!cancelled) setLastWrite({ key, reservations, cachedAt });
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [query.data, venueId, date]);
 
   useEffect(() => {

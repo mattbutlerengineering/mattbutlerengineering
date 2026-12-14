@@ -174,7 +174,11 @@ export function VenueThemeCard() {
         >
           {t("venueTheme.siteFind")}
         </Button>
-        {siteError && <Alert variant="warning">{siteError}</Alert>}
+        {siteError && (
+          <Alert variant="warning" title={t("alertTitle.siteReadFailed")}>
+            {siteError}
+          </Alert>
+        )}
         {candidates.length > 0 && (
           <div
             role="group"
@@ -203,7 +207,11 @@ export function VenueThemeCard() {
           onChange={(file) => void extractFromLogo(file)}
           onValidationError={setLogoError}
         />
-        {logoError && <Alert variant="error">{logoError}</Alert>}
+        {logoError && (
+          <Alert variant="error" title={t("alertTitle.logoRejected")}>
+            {logoError}
+          </Alert>
+        )}
         <ColorSwatch
           label={t("venueTheme.accent")}
           value={accent}
@@ -219,13 +227,21 @@ export function VenueThemeCard() {
           }
         />
         <ThemePreview theme={theme} />
-        {unreadable && <Alert variant="error">{t("venueTheme.contrastFailed")}</Alert>}
+        {unreadable && (
+          <Alert variant="error" title={t("alertTitle.contrastLow")}>
+            {t("venueTheme.contrastFailed")}
+          </Alert>
+        )}
         {readable && (
           <Button variant="secondary" onClick={useReadable}>
             {t("venueTheme.useReadable", { hex: readable.accent })}
           </Button>
         )}
-        {error && <Alert variant="error">{error}</Alert>}
+        {error && (
+          <Alert variant="error" title={t("alertTitle.saveFailed")}>
+            {error}
+          </Alert>
+        )}
         <Button variant="primary" onClick={save} disabled={!theme || unreadable}>
           {t("venueTheme.save")}
         </Button>

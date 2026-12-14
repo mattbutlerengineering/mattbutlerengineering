@@ -33,22 +33,24 @@ export function resolveE2eWorkers(): number {
 /**
  * How this suite's app is SERVED, read from the workflow.
  *
- * The same two workflows that cannot share a worker count cannot share a
- * server either:
+ * Every test gets a fresh context, so every `goto` re-fetches the module graph
+ * cold: **267 requests** under `vite dev` against **26** over the production
+ * bundle, measured at **1898 ms vs 1252 ms** per cold navigation on this
+ * repo's checkout (12 each, same rendered page). Both CI workflows therefore
+ * opt in, and a local `pnpm test:e2e` keeps the dev server it already has.
  *
- * - `e2e.yml` builds `@mbe/hospitality^...` — the CARET form, the app's
- *   dependencies and NOT the app — so it has no `dist/` and must keep the dev
- *   server. A local `pnpm test:e2e` wants the dev server it already has.
- * - `e2e-screenshots.yml` builds the app itself and runs the whole suite on
- *   one runner, where 96% of the job is the test step (33.9m of 35.3m, run
- *   49150875603). Every test gets a fresh context, so every `goto` re-fetches
- *   the module graph cold: **267 requests** under `vite dev` against **26**
- *   over the production bundle, measured at **1898 ms vs 1252 ms** per cold
- *   navigation on this repo's checkout (12 each, same rendered page).
+ * Preview needs no `dist/` from an earlier step: the command below runs
+ * `vite build` itself. `e2e.yml` builds `@mbe/hospitality^...` — the CARET
+ * form, the app's dependencies and NOT the app — and that is exactly the
+ * workspace closure this build resolves against (#7042); measured on this
+ * checkout with `dist/` deleted, `vite build` from the caret closure alone
+ * succeeded in 1.53 s. The shards' API calls keep working because vite
+ * resolves `preview.proxy` from `server.proxy` (`proxy: preview?.proxy ??
+ * server.proxy`, vite 8.4.1), so the real backend is proxied as before.
  *
- * So preview is opt-in, and anything but an explicit `"1"` keeps the dev
- * server — an unexpanded `${{ }}` must never flip a real-backend shard onto a
- * bundle that does not exist there.
+ * Preview stays opt-in all the same: anything but an explicit `"1"` keeps the
+ * dev server, so an unexpanded `${{ }}` degrades to the slower server rather
+ * than to a silently misconfigured one.
  *
  * Unmocked API calls are unaffected: vite resolves `preview.proxy` from
  * `server.proxy`, so both servers answer the dead upstream with

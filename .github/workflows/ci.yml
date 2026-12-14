@@ -62,6 +62,7 @@ jobs:
     # merge, and `ready_for_review` runs everything on the head SHA.
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
       # The filter step reads the before-SHA's Storybook suite check run.
@@ -1222,6 +1223,7 @@ jobs:
   a11y-attribution:
     name: Accessibility AI Attribution
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     if: needs.prepare.outputs.has_code == 'true' && github.event_name == 'pull_request' && (startsWith(github.head_ref, 'agent-') || startsWith(github.head_ref, 'worktree-agent-'))
     needs: [prepare]
     steps:
@@ -1303,6 +1305,7 @@ jobs:
     # wall-setter, well inside ADR-036's 15 min gate.
     name: Test (Node ${{ matrix.node-version }}, ${{ matrix.leg }})
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     # Not `typecheck` (#6665): the turbo `^build` cache it reuses is produced
     # by Prepare, so Test runs in parallel with Typecheck; CI Gate still
     # requires typecheck. Not `lint` or `architecture-audit` either: neither
@@ -1430,6 +1433,7 @@ jobs:
     # code run that preceded it. Only report health for runs that tested code.
     if: always() && github.ref == 'refs/heads/main' && needs.prepare.outputs.has_code == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
 
     steps:
       - name: Write CI status to KV
@@ -1575,6 +1579,7 @@ jobs:
         storybook-tests,
       ]
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
       # Needed to publish the commit status below (#4025) — the job-level
