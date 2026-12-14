@@ -46,6 +46,7 @@ import {
   type Refusal,
 } from "./gen-tool-support.js";
 import { runWrite } from "./gen-write-outcome.js";
+import { withUndoReport, type UndoSource } from "./gen-undo-window.js";
 import type { RunOnce } from "./gen-confirmed-runs.js";
 
 export { todayIn } from "./gen-tool-support.js";
@@ -64,6 +65,8 @@ export interface CreateAgentToolsOptions {
   readonly runOnce?: RunOnce | undefined;
   /** The venue the user has selected in the app; every venue-scoped tool is pinned to it. */
   readonly venueId?: string | undefined;
+  /** The signed-in staff user; an undo offer is made only for a change they made. */
+  readonly userId?: string | undefined;
   /** The venue's IANA time zone, so "today" means the venue's today rather than UTC's. */
   readonly timeZone?: string | undefined;
   /** The dashboard's BCP 47 locale, for the date and time the model quotes; en-US when absent. */
@@ -393,7 +396,8 @@ export function gateWriteTools(
   log: FastifyBaseLogger,
   describeProposal: DescribeProposal,
   confirmedAction?: ConfirmedAction,
-  runOnce: RunOnce = (_input, execute) => execute()
+  runOnce: RunOnce = (_input, execute) => execute(),
+  undoSource?: UndoSource
 ): ToolSet {
   let consumed = false;
   const gated: ToolSet = { ...tools };
@@ -440,7 +444,11 @@ export function gateWriteTools(
             { toolName: name, actionId: confirmedAction.actionId },
             "executing user-confirmed action"
           );
-          return originalExecute(parsed.data as never, ctx);
+          const startedAt = Date.now();
+          const outcome = await originalExecute(parsed.data as never, ctx);
+          return undoSource
+            ? withUndoReport(name, outcome, undoSource, Date.now(), startedAt)
+            : outcome;
         });
         return releaseIfNotExecuted(result, () => {
           consumed = false;
@@ -859,7 +867,11 @@ export function createAgentTools(
     ...(options.confirmedAction ? { confirmedTool: options.confirmedAction.toolName } : {}),
   });
   return withProposalContext(
-    gateWriteTools(tools, log, describeProposal, options.confirmedAction, options.runOnce),
+    gateWriteTools(tools, log, describeProposal, options.confirmedAction, options.runOnce, {
+      api,
+      venueId,
+      userId: options.userId,
+    }),
     describeProposal,
     GEN_WRITE_TOOLS
   );

@@ -1,17 +1,11 @@
 import { useEffect } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
-import {
-  Alert,
-  Button,
-  Dialog,
-  Skeleton,
-  SkeletonGroup,
-  Text,
-} from "@mattbutlerengineering/rialto";
+import { Button, Dialog, Skeleton, SkeletonGroup, Text } from "@mattbutlerengineering/rialto";
 import type { ClosureCallListEntry } from "@mbe/types";
 import { useClosureCallList } from "../../hooks/useClosures.js";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
+import { ErrorRetryBanner } from "../ErrorRetryBanner.js";
 import { describeApiError } from "../../lib/describe-api-error.js";
 import styles from "./SpecialDatesTab.module.css";
 
@@ -111,7 +105,12 @@ export function CallListDialog({ venueId, ruleId, onClose }: CallListDialogProps
         }
       >
         {list.error ? (
-          <Alert variant="error">{describeApiError(list.error).detail}</Alert>
+          <ErrorRetryBanner
+            title={t("availabilitySpecial.callList.loadError")}
+            error={describeApiError(list.error).detail}
+            details={describeApiError(list.error).raw}
+            onRetry={() => void list.refetch()}
+          />
         ) : list.isLoading ? (
           <SkeletonGroup>
             <Skeleton variant="text" lines={3} />

@@ -141,7 +141,9 @@ describe("ClearChangesDialog", () => {
     save.mockRejectedValue(new Error("boom"));
     const { onFinished, onClose } = renderClear();
     fireEvent.click(screen.getByRole("button", { name: "Clear changes" }));
-    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+    // ADR-057: the refusal stays in the dialog, where it can be re-read.
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
     expect(onFinished).not.toHaveBeenCalled();
   });
 
@@ -156,8 +158,10 @@ describe("ClearChangesDialog", () => {
     save.mockRejectedValue(refusal(409, "version-conflict", "Version conflict"));
     const { onFinished, onClose } = renderClear();
     fireEvent.click(screen.getByRole("button", { name: "Clear changes" }));
-    expect(await screen.findByText(/Someone changed availability first/)).toBeInTheDocument();
-    expect(onClose).toHaveBeenCalledOnce();
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      /Someone changed availability first/
+    );
+    expect(onClose).not.toHaveBeenCalled();
     expect(onFinished).not.toHaveBeenCalled();
     expect(refresh).toHaveBeenCalledTimes(1);
   });
@@ -166,7 +170,8 @@ describe("ClearChangesDialog", () => {
     save.mockRejectedValue(refusal(422, "invalid-config", "Hours overlap."));
     const { onClose } = renderClear();
     fireEvent.click(screen.getByRole("button", { name: "Clear changes" }));
-    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+    expect(await screen.findByRole("alert")).toHaveTextContent("Hours overlap.");
+    expect(onClose).not.toHaveBeenCalled();
     expect(refresh).not.toHaveBeenCalled();
   });
 });

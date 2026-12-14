@@ -32,6 +32,7 @@ import { commitSave } from "./availability-commit.js";
 import { closureDetail, reopenedDetail } from "./availability-change-detail.js";
 import { civilDateIn } from "./availability-migration.js";
 import { applyTransitions } from "./closure-apply.js";
+import type { ActedVia } from "./reservation-events.js";
 import {
   checkDecisions,
   countActions,
@@ -88,6 +89,8 @@ export interface ClosureCaller {
   actorId: string;
   /** Display name snapshotted on the audit row; absent or `null` when the token has none. */
   actorName?: string | null;
+  /** `"agent"` when the agent made the call with the staff member's token (#12050). */
+  actedVia?: ActedVia | null;
 }
 
 /**
@@ -575,7 +578,13 @@ async function closureAudit(
 }
 
 /** Writes the outcome rows, then the cancels and moves they decide. */
-async function applyOutcomes(tx: Db, venueId: string, actorId: string, plan: Plan): Promise<void> {
+async function applyOutcomes(
+  tx: Db,
+  venueId: string,
+  actorId: string,
+  plan: Plan,
+  via?: ActedVia | null
+): Promise<void> {
   if (plan.rows.length > 0) await tx.closureOutcome.createMany({ data: plan.rows });
   const applied = await applyTransitions(
     tx,
@@ -586,7 +595,8 @@ async function applyOutcomes(tx: Db, venueId: string, actorId: string, plan: Pla
       action: r.action,
       movedTo: r.movedTo as Date | null,
       expectedStartTime: plan.starts.get(r.reservationId) as Date,
-    }))
+    })),
+    via
   );
   if (applied.kind === "move_conflict") {
     throw new Refused({ kind: "move_unavailable", reservationIds: applied.reservationIds });
@@ -641,7 +651,7 @@ async function commit(tx: Db, input: CommitInput): Promise<Saved> {
             notifiedGuests: audited.notifiedGuests,
           };
         },
-        afterChange: () => applyOutcomes(tx, venueId, caller.actorId, plan),
+        afterChange: () => applyOutcomes(tx, venueId, caller.actorId, plan, caller.actedVia),
       };
     }
   );

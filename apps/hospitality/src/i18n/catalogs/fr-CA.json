@@ -1459,7 +1459,6 @@
       "specialOccasion": "Occasion spéciale",
       "loadFailedTitle": "Profil du client indisponible",
       "loadFailed": "Impossible de charger le profil du client.",
-      "retry": "Réessayer",
       "allergyAlert": "Alerte allergie",
       "dietary": "Restrictions alimentaires",
       "contact": "Coordonnées",
@@ -2284,6 +2283,7 @@
     "retryError": "Impossible de mettre les remboursements en file",
     "callListOpen": "Liste d'appels",
     "callListFor": "Liste d'appels pour {{date}}",
+    "summariesLoadError": "Impossible de charger les totaux des fermetures",
     "remove": "Retirer",
     "removeClosureFor": "Retirer la fermeture pour {{date}}",
     "editClosure": "Modifier",
@@ -2408,6 +2408,7 @@
       "time": "Heure",
       "phone": "Téléphone",
       "unnamed": "Client sans nom",
+      "loadError": "Impossible de charger la liste d'appels",
       "print": "Imprimer",
       "close": "Fermer",
       "date": "Date"
@@ -3654,6 +3655,8 @@
         "description": "Ces dates reprennent leurs heures saisonnières. Vous pouvez annuler tout de suite après.",
         "confirm": "Effacer les modifications",
         "keep": "Conserver les modifications",
+        "failedTitle": "Impossible d'effacer les modifications",
+        "failedClose": "Fermer",
         "saved_one": "Modifications effacées pour {{count}} date",
         "saved_other": "Modifications effacées pour {{count}} dates",
         "saved_many": "Modifications effacées pour {{count}} dates"

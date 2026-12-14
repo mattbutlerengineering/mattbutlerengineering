@@ -50,7 +50,7 @@ let outcome: ApproveOutcome | null = null;
 const onSplit = vi.fn();
 
 function Approve({ move }: { readonly move: AutopilotMove }) {
-  const { approve, pendingMoveId } = useApproveAutopilotMove("v1", "2026-06-19", onSplit);
+  const { approve, pendingMoveId, failure } = useApproveAutopilotMove("v1", "2026-06-19", onSplit);
   return (
     <>
       <button
@@ -64,6 +64,7 @@ function Approve({ move }: { readonly move: AutopilotMove }) {
         approve
       </button>
       <output>{pendingMoveId ?? "idle"}</output>
+      {failure && <p data-testid="apply-failure">{`${failure.title}|${failure.detail}`}</p>}
     </>
   );
 }
@@ -183,9 +184,11 @@ describe("useApproveAutopilotMove", () => {
     api.reservations.walkIn.mockRejectedValue(new Error("boom"));
     renderApprove(offer);
 
-    expect(
-      await screen.findByText("Couldn't make that move. Nothing was changed.")
-    ).toBeInTheDocument();
+    // ADR-057: the failure is handed to the page's region, not raised as an error toast.
+    expect(await screen.findByTestId("apply-failure")).toHaveTextContent(
+      "Couldn't make that move. Nothing was changed."
+    );
+    expect(screen.queryByRole("alert")).toBeNull();
     expect(api.waitlist.seat).not.toHaveBeenCalled();
     expect(outcome).toBe("failed");
   });
@@ -208,9 +211,18 @@ describe("useApproveAutopilotMove", () => {
     api.reservations.update.mockRejectedValue(new Error("boom"));
     renderApprove(reseat);
 
-    expect(
-      await screen.findByText("Couldn't make that move. Nothing was changed.")
-    ).toBeInTheDocument();
+    expect(await screen.findByTestId("apply-failure")).toHaveTextContent(
+      "Couldn't make that move. Nothing was changed."
+    );
     expect(outcome).toBe("failed");
+  });
+
+  it("clears the failure when the next approval starts", async () => {
+    api.reservations.update.mockRejectedValueOnce(new Error("boom"));
+    renderApprove(reseat);
+    await screen.findByTestId("apply-failure");
+    api.reservations.update.mockResolvedValue({ id: "r1" });
+    fireEvent.click(screen.getByRole("button", { name: "approve" }));
+    await waitFor(() => expect(screen.queryByTestId("apply-failure")).toBeNull());
   });
 });

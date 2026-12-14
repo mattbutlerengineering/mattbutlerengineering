@@ -9,10 +9,12 @@ import { webhookRoutes } from "./routes/webhooks.js";
 import { genUiRoutes } from "./routes/gen-ui.js";
 import { genSpecsRoutes } from "./routes/gen-specs.js";
 import { genAgentRoutes } from "./routes/gen-agent.js";
+import { genAgentUndoRoutes } from "./routes/gen-agent-undo.js";
 import { genOnboardingRoutes } from "./routes/gen-onboarding.js";
 import { genFormFillRoutes } from "./routes/gen-form-fill.js";
 import { floorPlanImportRoutes } from "./routes/floor-plan-import-route.js";
 import { feedbackRoutes } from "./routes/feedback.js";
+import { chatConversationRoutes } from "./routes/chat-conversations.js";
 import { MCP_PATH, mcpRoutes } from "./routes/mcp.js";
 import { db } from "./services/database.js";
 
@@ -50,10 +52,12 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
   await fastify.register(genUiRoutes);
   await fastify.register(genSpecsRoutes);
   await fastify.register(genAgentRoutes);
+  await fastify.register(genAgentUndoRoutes);
   await fastify.register(genOnboardingRoutes);
   await fastify.register(genFormFillRoutes);
   await fastify.register(floorPlanImportRoutes);
   await fastify.register(feedbackRoutes);
+  await fastify.register(chatConversationRoutes);
   await fastify.register(mcpRoutes);
 
   return fastify;

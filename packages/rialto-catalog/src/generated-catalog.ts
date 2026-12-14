@@ -84,6 +84,12 @@ export const catalogMeta: Record<string, CatalogMeta> = {
     slots: ["default"],
     charLimits: { title: 60, subtitle: 80 },
   },
+  ChatHistory: {
+    name: "ChatHistory",
+    include: false,
+    description:
+      "Searchable list of past chat threads with resume, New chat and an inline delete confirm. App-wired through callbacks, so it is not offered to generated screens.",
+  },
   ChatPanel: {
     name: "ChatPanel",
     include: false,

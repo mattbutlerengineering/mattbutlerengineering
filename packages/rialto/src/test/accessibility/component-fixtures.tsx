@@ -70,6 +70,7 @@ import { Footer } from "../../components/Footer/Footer";
 import { PromptStarters } from "../../components/PromptStarters/PromptStarters";
 import { FollowUpChips } from "../../components/FollowUpChips/FollowUpChips";
 import { ChoiceCard } from "../../components/ChoiceCard/ChoiceCard";
+import { ChatHistory } from "../../components/ChatHistory/ChatHistory";
 import { Form } from "../../components/Form/Form";
 import { FormField } from "../../components/FormField/FormField";
 import { GlobalNav } from "../../components/GlobalNav/GlobalNav";
@@ -204,6 +205,7 @@ export type BarrelExportName =
   | "PromptStarters"
   | "FollowUpChips"
   | "ChoiceCard"
+  | "ChatHistory"
   | "Form"
   | "FormField"
   | "GlobalNav"
@@ -632,6 +634,22 @@ export const COMPONENT_FIXTURES: Record<string, ComponentFixture> = {
         allowOther
         onAnswer={() => {}}
         onSkip={() => {}}
+      />
+    ),
+  },
+
+  ChatHistory: {
+    element: (
+      <ChatHistory
+        conversations={[
+          { id: "a", title: "Move the Chen party", updatedAt: 1_700_000_000_000 },
+          { id: "b", title: "Pastry order", updatedAt: 1_700_000_100_000, pending: true },
+        ]}
+        activeId="a"
+        now={1_700_000_200_000}
+        onOpen={() => {}}
+        onNew={() => {}}
+        onDelete={() => {}}
       />
     ),
   },

@@ -364,14 +364,15 @@ describe("one conflict dialog for the weekly form and the date editor", () => {
       expect(onStale).toHaveBeenCalledTimes(1);
     });
 
-    it("says a failed reload inside the dialog, with the reason and Reload hours", async () => {
+    it("says a failed reload inside the dialog, with the reason and Retry", async () => {
       const { dialog, onStale } = await refuseUnloaded("Network down");
       const alert = within(dialog).getByRole("alert");
       expect(alert).toHaveTextContent("Couldn't load availability");
       expect(alert).toHaveTextContent("Network down");
       expect(within(dialog).queryByText("Loading the latest version…")).toBeNull();
       expect(within(dialog).getByRole("button", { name: "Reapply my changes" })).toBeDisabled();
-      fireEvent.click(within(dialog).getByRole("button", { name: "Reload hours" }));
+      expect(within(dialog).queryByRole("button", { name: "Reload hours" })).toBeNull();
+      fireEvent.click(within(dialog).getByRole("button", { name: "Retry" }));
       expect(refresh).toHaveBeenCalledTimes(1);
       expect(onStale).toHaveBeenCalledTimes(1);
     });

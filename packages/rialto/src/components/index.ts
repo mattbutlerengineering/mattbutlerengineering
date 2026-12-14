@@ -91,6 +91,7 @@ export * from "./ChatPanel";
 export * from "./PromptStarters";
 export * from "./FollowUpChips";
 export * from "./ChoiceCard";
+export * from "./ChatHistory";
 export * from "./AgentActivity";
 export * from "./PlanPreview";
 export * from "./AgentLabel";

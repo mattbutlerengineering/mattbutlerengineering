@@ -1,5 +1,6 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import { sriPlugin } from "../../scripts/vite-plugin-sri.mjs";
 import { sentryVitePlugin } from "@sentry/vite-plugin";
 import { routeHtmlPlugin } from "./route-html";
 import { resolveRialtoTokenCount } from "./token-count.config";
@@ -13,6 +14,7 @@ export default defineConfig({
   },
   plugins: [
     react(),
+    sriPlugin(),
     routeHtmlPlugin(),
     sentryVitePlugin({
       org: process.env.SENTRY_ORG,

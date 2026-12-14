@@ -1,4 +1,5 @@
 import { Output, streamText, stepCountIs } from "ai";
+import type { UndoReport } from "./gen-undo-window.js";
 import { createDeadEndConfirmGuard, NOTHING_PROPOSED_NOTICE } from "./gen-dead-end-confirm.js";
 import type { ActionRequestEvent, FloorPlanProposalEvent, ResourceCardEvent } from "@mbe/types";
 import { genLanguageModel, genProviderOptions, type GenProviderId } from "./gen-provider.js";
@@ -91,6 +92,12 @@ function resultReportsUnchanged(output: unknown): boolean {
   return (output as { unchanged?: unknown } | null)?.unchanged === true;
 }
 
+/** The undo report a saved write carries (#12049), passed through to the client untouched. */
+function undoOfResult(output: unknown): UndoReport | undefined {
+  const { undo } = (output ?? {}) as { undo?: unknown };
+  return typeof undo === "object" && undo !== null ? (undo as UndoReport) : undefined;
+}
+
 /** What an earlier step of the same write already saved, when the result reports failure. */
 export function savedOfResult(output: unknown): string | undefined {
   if (!resultReportsFailure(output)) return undefined;
@@ -140,6 +147,8 @@ export type GenStreamEvent =
       readonly pending?: true;
       /** Set on `complete` when a write ran but found nothing to change. */
       readonly unchanged?: true;
+      /** Set on `complete` when a write saved: the change to undo and when that closes, or why it can't be undone. */
+      readonly undo?: UndoReport;
     }
   | {
       /** A validated, client-applied onboarding patch (no server write); `patch` is `{ step, data }`. */
@@ -492,6 +501,7 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
             ...(savedSteps ? { savedSteps } : {}),
             ...(resultAwaitsConfirmation(event.output) ? { pending: true as const } : {}),
             ...(resultReportsUnchanged(event.output) ? { unchanged: true as const } : {}),
+            ...(undoOfResult(event.output) ? { undo: undoOfResult(event.output) } : {}),
           });
         } else if (
           (event.type === "finish-step" || event.type === "finish") &&

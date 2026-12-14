@@ -8,6 +8,7 @@ import type {
 } from "@mbe/types";
 import type { TFunction } from "i18next";
 import { useAuth } from "@mbe/auth/react";
+import { ErrorRetryBanner } from "../ErrorRetryBanner.js";
 import { useVenueFormat, type VenueFormat } from "../../hooks/useVenueFormat.js";
 import { changeSummaryText } from "./change-summary-text.js";
 import { clockHourOfInstant } from "../../utils/clock-hour.js";
@@ -98,16 +99,18 @@ function Answers(props: { readonly answers: ConflictAnswers; readonly isSaving: 
   return (
     <Stack gap="sm">
       {failed ? (
-        <Alert variant="error" title={t("availability.loadError")}>
-          {reloadError}
-        </Alert>
+        <ErrorRetryBanner
+          title={t("availability.loadError")}
+          error={reloadError ?? ""}
+          onRetry={onReload}
+        />
       ) : (
         <Text variant="caption" color="secondary" role="status">
           {note}
         </Text>
       )}
       <div className={styles.answers}>
-        {!loaded && onReload && (
+        {!loaded && !failed && onReload && (
           <Button variant="secondary" size="sm" onClick={onReload}>
             {t("availability.drawer.reloadHours")}
           </Button>

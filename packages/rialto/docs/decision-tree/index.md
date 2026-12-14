@@ -285,6 +285,7 @@ flowchart TD
 | Starter cards on an empty chat                                         | `PromptStarters` | A fixed list of prompts that ignores the venue's data.                   |
 | One to three next steps after a reply                                  | `FollowUpChips`  | A row of generic questions.                                              |
 | A clarifying question with listed answers                              | `ChoiceCard`     | Free text the agent has to parse.                                        |
+| Find and resume a past chat                                            | `ChatHistory`    | Listbox: it has no search, delete or resume.                             |
 | Show what an agent is doing, step by step                              | `AgentActivity`  | A single spinner line, which hides what is happening.                    |
 | Show an agent's steps for approval before they run                     | `PlanPreview`    | AgentActivity: it reports work already under way.                        |
 | Mark a record or card the agent wrote and explain what it did          | `AgentLabel`     | Badge: it cannot say what the agent did or which data it used.           |

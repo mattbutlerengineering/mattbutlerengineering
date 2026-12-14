@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { ApiClientError } from "@mbe/api-client";
 import type { AvailabilityConfigState, DateRule } from "@mbe/types";
 
@@ -92,6 +92,28 @@ describe("OnlinePausedBanner Resume (#7978)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Resume" }));
     expect(await screen.findByText(/Can't reach/)).toBeTruthy();
     expect(invalidate).not.toHaveBeenCalledWith(CONFIG_QUERY);
+  });
+
+  it("keeps a failed resume beside the banner, not only in a toast (ADR-057)", async () => {
+    fakeApi.availability.saveConfig.mockRejectedValue(new TypeError("Failed to fetch"));
+    renderBanner(pause(["online", "phone"]));
+    fireEvent.click(screen.getByRole("button", { name: "Resume" }));
+    const region = await screen.findByTestId("online-paused");
+    const alert = await within(region).findByText("Couldn't resume online booking");
+    expect(alert).toBeTruthy();
+    expect(within(region).getByText(/Can't reach/)).toBeTruthy();
+  });
+
+  it("clears the failure when a retry starts", async () => {
+    fakeApi.availability.saveConfig.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    renderBanner(pause(["online", "phone"]));
+    fireEvent.click(screen.getByRole("button", { name: "Resume" }));
+    const region = await screen.findByTestId("online-paused");
+    await within(region).findByText("Couldn't resume online booking");
+    fireEvent.click(screen.getByRole("button", { name: "Resume" }));
+    await waitFor(() =>
+      expect(within(region).queryByText("Couldn't resume online booking")).toBeNull()
+    );
   });
 });
 

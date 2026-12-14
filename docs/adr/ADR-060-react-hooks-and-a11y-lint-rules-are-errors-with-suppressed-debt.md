@@ -1,11 +1,11 @@
 ---
-id: ADR-059
+id: ADR-060
 title: React Hooks and Accessibility Lint Rules Are Errors, With Existing Debt Suppressed
 status: active
 date: 2026-12-13
 ---
 
-# ADR-059: React Hooks and Accessibility Lint Rules Are Errors, With Existing Debt Suppressed
+# ADR-060: React Hooks and Accessibility Lint Rules Are Errors, With Existing Debt Suppressed
 
 ## Context
 

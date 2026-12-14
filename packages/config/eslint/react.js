@@ -26,7 +26,7 @@ export default [
       ...reactHooksPlugin.configs.flat.recommended.rules,
       ...jsxA11y.flatConfigs.recommended.rules,
       // Errors, with existing violations in each app's eslint-suppressions.json
-      // (counts only shrink). See docs/adr/ADR-059-react-hooks-and-a11y-lint-rules-are-errors-with-suppressed-debt.md
+      // (counts only shrink). See docs/adr/ADR-060-react-hooks-and-a11y-lint-rules-are-errors-with-suppressed-debt.md
       // and scripts/__tests__/react-lint-rules.test.mjs.
       "react-hooks/set-state-in-effect": "error",
       "react-hooks/purity": "error",

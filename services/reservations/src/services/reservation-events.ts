@@ -16,9 +16,16 @@ export const RESERVATION_EVENT_KINDS = [
 
 export type ReservationEventKind = (typeof RESERVATION_EVENT_KINDS)[number];
 
+/** Set when the agent acted with the staff member's own token; `actorId` stays that staff member. */
+export type ActedVia = "agent";
+
+/** The `x-acted-via` header value, allowlisted: anything but exactly `agent` is ignored. */
+export const actedViaFrom = (value: unknown): ActedVia | null =>
+  value === "agent" ? "agent" : null;
+
 /** Guest `id` is the reservation's `guestId` — never a manage token or other capability secret. */
 export type ReservationEventActor =
-  | { type: "staff"; id: string }
+  | { type: "staff"; id: string; via?: ActedVia }
   | { type: "guest"; id: string | null }
   | { type: "system"; id: string };
 
@@ -32,8 +39,11 @@ export const guestActor = (guestId: string | null | undefined): ReservationEvent
 });
 
 /** The authenticated user as a staff actor; the system actor when there is no user. */
-export const staffActor = (userId: string | null | undefined): ReservationEventActor =>
-  userId ? { type: "staff", id: userId } : SYSTEM_ACTOR;
+export const staffActor = (
+  userId: string | null | undefined,
+  via?: ActedVia | null
+): ReservationEventActor =>
+  userId ? { type: "staff", id: userId, ...(via ? { via } : {}) } : SYSTEM_ACTOR;
 
 /**
  * Scheduling snapshot stored in `from_state` / `to_state`. No guest PII; the one
@@ -103,6 +113,7 @@ export async function recordReservationEvent(
       kind: input.kind,
       actorType: input.actor.type,
       actorId: input.actor.id,
+      actedVia: input.actor.type === "staff" ? input.actor.via : undefined,
       fromState: input.from ?? undefined,
       toState: input.to ?? undefined,
     },
@@ -118,6 +129,8 @@ export interface ReservationEventDto {
   kind: string;
   actorType: string;
   actorId: string | null;
+  /** `"agent"` when the agent made the change on behalf of the staff actor, else null. */
+  actedVia: ActedVia | null;
   fromState: unknown;
   toState: unknown;
   createdAt: string;
@@ -175,6 +188,7 @@ export async function listForReservation(
       kind: row.kind,
       actorType: row.actorType,
       actorId: row.actorId,
+      actedVia: actedViaFrom(row.actedVia),
       fromState: row.fromState,
       toState: row.toState,
       createdAt: row.createdAt.toISOString(),

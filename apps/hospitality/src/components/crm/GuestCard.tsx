@@ -27,6 +27,7 @@ import {
   getRiskVariant,
   dietaryRestrictionText,
 } from "./guest-signals.js";
+import { ErrorRetryBanner } from "../ErrorRetryBanner.js";
 import styles from "./GuestCard.module.css";
 
 /* ── Constants ───────────────────────────────────────── */
@@ -108,14 +109,11 @@ export function GuestCard({ guestId, onEditProfile }: GuestCardProps) {
   if (error || !guest) {
     return (
       <Card data-testid="guest-card-error">
-        <Stack gap="md">
-          <Alert variant="error" title={t("crm.card.loadFailedTitle")}>
-            {t("crm.card.loadFailed")}
-          </Alert>
-          <Button variant="secondary" onClick={() => refetch()}>
-            {t("crm.card.retry")}
-          </Button>
-        </Stack>
+        <ErrorRetryBanner
+          title={t("crm.card.loadFailedTitle")}
+          error={t("crm.card.loadFailed")}
+          onRetry={() => refetch()}
+        />
       </Card>
     );
   }

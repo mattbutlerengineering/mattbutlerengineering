@@ -16,6 +16,7 @@ import { useAvailabilityUndo } from "../../hooks/useAvailabilityUndo.js";
 import { useClosureSummaries } from "../../hooks/useClosures.js";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { formatCurrencyFromCents } from "../../utils/format.js";
+import { ErrorRetryBanner } from "../ErrorRetryBanner.js";
 import { describeApiError } from "../../lib/describe-api-error.js";
 import { AddSpecialDatesSheet, type PlannedDate } from "./AddSpecialDatesSheet.js";
 import { CallListDialog } from "./CallListDialog.js";
@@ -359,7 +360,14 @@ export function SpecialDatesTab(props: SpecialDatesTabProps) {
       )}
       {/* Outside the alert, which would read every row aloud. */}
       {rowSave.failure.length > 0 && <StrandedBookings reservations={rowSave.stranded} />}
-      {summaries.error && <Alert variant="error">{describeApiError(summaries.error).detail}</Alert>}
+      {summaries.error && (
+        <ErrorRetryBanner
+          title={t("availabilitySpecial.summariesLoadError")}
+          error={describeApiError(summaries.error).detail}
+          details={describeApiError(summaries.error).raw}
+          onRetry={() => void summaries.refetch()}
+        />
+      )}
       {summaries.isLoading ? (
         <SkeletonGroup>
           <Skeleton variant="text" lines={3} />

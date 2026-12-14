@@ -1,4 +1,4 @@
-// #12058 / ADR-059: React hooks and jsx-a11y rules are errors, not warnings.
+// #12058 / ADR-060: React hooks and jsx-a11y rules are errors, not warnings.
 // Existing violations live in per-app eslint-suppressions.json (bulk
 // suppressions, counts only shrink); a new violation fails lint.
 import { describe, expect, it } from "vitest";
@@ -25,26 +25,31 @@ const HOOK_RULES = [
   "react-hooks/component-hook-factories",
 ];
 
-describe("react lint rule levels (ADR-059)", () => {
+describe("react lint rule levels (ADR-060)", () => {
   it.each(HOOK_RULES)("%s is an error", (rule) => {
     expect(severity(effectiveRules[rule])).toBe("error");
   });
 
-  it("no jsx-a11y rule is downgraded to a warning", () => {
-    const a11y = Object.entries(effectiveRules).filter(([rule]) => rule.startsWith("jsx-a11y/"));
-    expect(a11y.length).toBeGreaterThan(0);
-    for (const [rule, value] of a11y) {
-      expect(severity(value), rule).not.toBe("warn");
+  it("every jsx-a11y recommended rule that is on stays an error (not warn, off or removed)", () => {
+    // The plugin is a dependency of @mbe/config, not of the repo root.
+    const configDir = join(import.meta.dirname, "../../packages/config");
+    const jsxA11y = createRequire(join(configDir, "package.json"))("eslint-plugin-jsx-a11y");
+    const recommended = Object.entries(jsxA11y.flatConfigs.recommended.rules).filter(
+      ([, v]) => severity(v) === "error"
+    );
+    expect(recommended.length).toBeGreaterThan(0);
+    for (const [rule] of recommended) {
+      expect(severity(effectiveRules[rule]), rule).toBe("error");
     }
   });
 
-  it("ADR-059 exists and the config links to it", async () => {
+  it("ADR-060 exists and the config links to it", async () => {
     const { readFileSync } = await import("node:fs");
     const src = readFileSync(
       join(import.meta.dirname, "../../packages/config/eslint/react.js"),
       "utf8"
     );
-    expect(src).toContain("ADR-059");
+    expect(src).toContain("ADR-060");
   });
 });
 
