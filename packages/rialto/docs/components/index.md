@@ -79,5 +79,8 @@ New component: copy [TEMPLATE.md](TEMPLATE.md) to `<Name>.md`. `scripts/componen
 | [Footer](Footer.md)                     | Page footer, utility or rich           |
 | [Toolbar](Toolbar.md)                   | Related controls as one tab stop       |
 | [PageHeader](PageHeader.md)             | Page title band with path and actions  |
+| [AppBar](AppBar.md)                     | Slim top bar with brand and actions    |
+| [GlobalNav](GlobalNav.md)               | Cross-app bar for this site            |
+| [NavigationMenu](NavigationMenu.md)     | Top links with dropdown groups         |
 
 Every other component is listed in `guidance-baseline.json` and still needs a page, in batches by docs category (form-fields, feedback, layout, data-display, navigation, overlays). Tracking issue: #11925.

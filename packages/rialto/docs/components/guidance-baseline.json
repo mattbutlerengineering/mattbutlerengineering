@@ -1,7 +1,6 @@
 {
   "_comment": "Ratchet: components still without docs/components/<Name>.md. Only shrink this list. Tracking: #11925",
   "missing": [
-    "AppBar",
     "AspectRatio",
     "BarChart",
     "Calendar",
@@ -21,14 +20,12 @@
     "Ember",
     "Fireflies",
     "FlipDot",
-    "GlobalNav",
     "GuestCards",
     "Handshake",
     "Hero",
     "KitchenTimerLoader",
     "Letterboard",
     "MasterOverride",
-    "NavigationMenu",
     "NeonSign",
     "PaperEnvelope",
     "PaperFold",
