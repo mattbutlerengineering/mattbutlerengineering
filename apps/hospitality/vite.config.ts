@@ -1,5 +1,6 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import { sriPlugin } from "../../scripts/vite-plugin-sri.mjs";
 import { sentryVitePlugin } from "@sentry/vite-plugin";
 import { resolve } from "path";
 import { codeSplitting } from "./vite.manualChunks.js";
@@ -7,6 +8,7 @@ import { codeSplitting } from "./vite.manualChunks.js";
 export default defineConfig({
   plugins: [
     react(),
+    sriPlugin(),
     sentryVitePlugin({
       org: process.env.SENTRY_ORG,
       project: process.env.SENTRY_PROJECT,

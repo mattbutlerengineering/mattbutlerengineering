@@ -267,6 +267,7 @@ const RAW_PAGE_ENTRIES: RawPageEntry[] = [
   { id: "agent-label", label: "Agent Label", category: "Chat & Agent" },
   { id: "undo-toast", label: "Undo Toast", category: "Chat & Agent" },
   { id: "context-chip", label: "Context Chip", category: "Chat & Agent" },
+  { id: "chat-history", label: "Chat History", category: "Chat & Agent" },
   // ── Overlays ────────────────────────────────────────────────────────────
   { id: "dialog", label: "Dialog", category: "Overlays" },
   { id: "confirm-dialog", label: "Confirm Dialog", category: "Overlays" },

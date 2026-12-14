@@ -1,0 +1,144 @@
+/// <reference types="@fastify/rate-limit" />
+import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
+import { z } from "zod";
+import { requireAuth } from "@mbe/auth/fastify";
+import { createProblemDetails } from "@mbe/types";
+import { createAgentApiClient } from "./gen-agent.js";
+import type { ApiClient } from "./gen-tool-support.js";
+import { GUESTS_TOLD_REASON, undoWindowOpen } from "./gen-undo-window.js";
+
+/** Same prefix as the chat route, so the ingress already sends it to agent-api. */
+const API_PREFIX = "/api";
+const UNDO_PATH = `${API_PREFIX}/gen/agent/undo`;
+/** Undo is one click and cheap to retry, but it is a write: cap it per user. */
+export const UNDO_RATE_LIMIT = { max: 20, timeWindow: "1 minute" } as const;
+/** The API's page-size ceiling; the undoable change is always among the newest. */
+const HISTORY_LIMIT = 100;
+
+const UndoBodySchema = z.object({
+  venueId: z.string().min(1).max(128),
+  changeId: z.string().min(1).max(128),
+});
+
+export interface GenAgentUndoOptions {
+  /** Test seam: the api-client for the caller's token. */
+  readonly createApi?: (token: string) => ApiClient;
+  /** Test seam: the clock. */
+  readonly now?: () => number;
+}
+
+const conflict = (reply: FastifyReply, slug: string, title: string, detail: string) =>
+  reply.code(409).send(createProblemDetails(409, title, detail, `/errors/${slug}`));
+
+const notFound = (reply: FastifyReply) =>
+  reply
+    .code(404)
+    .send(
+      createProblemDetails(404, "Not Found", "That change was not found.", "/errors/not-found")
+    );
+
+const problemOf = (err: unknown): { status?: number; code?: string } =>
+  (err as { problemDetails?: { status?: number; code?: string } } | null)?.problemDetails ?? {};
+
+/** The API's own refusals of a revert, in the route's vocabulary. */
+function refuseRevert(reply: FastifyReply, err: unknown) {
+  const { status, code } = problemOf(err);
+  if (status === 403 || status === 404) return notFound(reply);
+  if (code === "already-reverted") return alreadyUndone(reply);
+  if (code === "guests-notified") return notUndoable(reply, GUESTS_TOLD_REASON);
+  if (code === "superseded" || code === "not-revertable") return supersededReply(reply);
+  if (status === 409) {
+    return conflict(
+      reply,
+      "undo-conflict",
+      "Conflict",
+      "The schedule changed while undoing. Check it and try again."
+    );
+  }
+  return reply
+    .code(502)
+    .send(createProblemDetails(502, "Bad Gateway", "We couldn't undo that. Nothing was changed."));
+}
+
+const alreadyUndone = (reply: FastifyReply) =>
+  conflict(reply, "already-undone", "Already Undone", "That change was already undone.");
+const notUndoable = (reply: FastifyReply, detail: string) =>
+  conflict(reply, "not-undoable", "Not Undoable", detail);
+const supersededReply = (reply: FastifyReply) =>
+  notUndoable(reply, "A newer change was made, so this one can't be undone.");
+
+export const genAgentUndoRoutes: FastifyPluginAsync<GenAgentUndoOptions> = async (
+  fastify,
+  options
+) => {
+  const createApi = options.createApi ?? createAgentApiClient;
+  const now = options.now ?? Date.now;
+
+  // Per-user cap by hand after requireAuth: a route-level config.rateLimit would
+  // run before request.user exists and key on the IP (gotchas-fastify.md).
+  const limiter = fastify.createRateLimit({
+    ...UNDO_RATE_LIMIT,
+    keyGenerator: (request: FastifyRequest) => request.user?.id ?? request.ip,
+  });
+
+  fastify.post(
+    UNDO_PATH,
+    {
+      preHandler: [
+        requireAuth,
+        async (request, reply) => {
+          const limit = await limiter(request);
+          if (limit.isAllowed || !limit.isExceeded) return;
+          reply.header("Retry-After", limit.ttlInSeconds);
+          return reply
+            .code(429)
+            .send(createProblemDetails(429, "Too Many Requests", "Too many undos. Wait a moment."));
+        },
+      ],
+    },
+    async (request, reply) => {
+      const parsed = UndoBodySchema.safeParse(request.body);
+      if (!parsed.success) {
+        return reply
+          .code(400)
+          .send(createProblemDetails(400, "Bad Request", "venueId and changeId are required."));
+      }
+      const authHeader = request.headers.authorization;
+      const token = authHeader?.startsWith("Bearer ") ? authHeader.slice(7) : null;
+      if (!token) {
+        return reply
+          .code(401)
+          .send(createProblemDetails(401, "Unauthorized", "Authentication required."));
+      }
+      const { venueId, changeId } = parsed.data;
+      // Venue isolation is the caller's own token on every call: the API answers
+      // 403/404 for a venue they cannot see, and that is all this route reveals.
+      const api = createApi(token);
+      let version: number;
+      try {
+        const history = await api.availability.listChanges(venueId, { limit: HISTORY_LIMIT });
+        const change = history.items.find((item) => item.id === changeId);
+        if (!change) return notFound(reply);
+        if (change.revertedById) return alreadyUndone(reply);
+        if (change.notifiedGuests) return notUndoable(reply, GUESTS_TOLD_REASON);
+        if (!undoWindowOpen(change.at, now())) {
+          return conflict(
+            reply,
+            "undo-window-closed",
+            "Undo Window Closed",
+            "The time to undo this change has passed."
+          );
+        }
+        if (!change.revertible) return supersededReply(reply);
+        version = (await api.availability.getConfig(venueId)).version;
+        const result = await api.availability.revertChange(venueId, changeId, version);
+        request.log.info({ venueId, changeId, newChangeId: result.changeId }, "agent undo");
+        return { data: result };
+      } catch (err) {
+        // Ids and status only: never the change text or the caller's token.
+        request.log.warn({ venueId, changeId, status: problemOf(err).status }, "agent undo failed");
+        return refuseRevert(reply, err);
+      }
+    }
+  );
+};

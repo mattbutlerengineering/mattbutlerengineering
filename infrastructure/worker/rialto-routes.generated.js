@@ -17,6 +17,7 @@ export const RIALTO_ROUTES = [
   "/components/card",
   "/components/chalkboard",
   "/components/champagne",
+  "/components/chat-history",
   "/components/chat-panel",
   "/components/checkbox-radio",
   "/components/choice-card",

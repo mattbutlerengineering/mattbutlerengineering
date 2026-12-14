@@ -1420,7 +1420,6 @@
       "specialOccasion": "Special Occasion",
       "loadFailedTitle": "Guest profile unavailable",
       "loadFailed": "Failed to load guest profile.",
-      "retry": "Retry",
       "allergyAlert": "Allergy Alert",
       "dietary": "Dietary Restrictions",
       "contact": "Contact",
@@ -2235,6 +2234,7 @@
     "retryError": "Couldn't queue the refunds",
     "callListOpen": "Call list",
     "callListFor": "Call list for {{date}}",
+    "summariesLoadError": "Couldn't load the closure counts",
     "remove": "Remove",
     "removeClosureFor": "Remove closure for {{date}}",
     "editClosure": "Edit",
@@ -2355,6 +2355,7 @@
       "time": "Time",
       "phone": "Phone",
       "unnamed": "Unnamed guest",
+      "loadError": "Couldn't load the call list",
       "print": "Print",
       "close": "Close",
       "date": "Date"

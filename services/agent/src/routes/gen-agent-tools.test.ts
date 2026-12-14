@@ -3,6 +3,9 @@ import type { FastifyBaseLogger } from "fastify";
 import { CreateReservationBodySchema } from "@mbe/types";
 import { createAgentTools, localToInstant } from "./gen-agent-tools.js";
 
+/** Every write outside the v1 availability set reports that it cannot be undone (#12049). */
+const NOT_UNDOABLE = { undoable: false, reason: expect.any(String) };
+
 function createMockLogger(): FastifyBaseLogger {
   return {
     info: vi.fn(),
@@ -854,7 +857,11 @@ describe("createAgentTools", () => {
         tableId: "t1",
         venueId: "v1",
       });
-      expect(result).toEqual({ outcome: "saved", reservation: mockReservation });
+      expect(result).toEqual({
+        outcome: "saved",
+        reservation: mockReservation,
+        undo: NOT_UNDOABLE,
+      });
     });
 
     it("ends the booking by the venue's duration rules when no end time is given", async () => {
@@ -1110,7 +1117,7 @@ describe("createAgentTools", () => {
         endTime: "2026-12-06T05:30:00.000Z",
         partySize: 6,
       });
-      expect(result).toEqual({ outcome: "saved", reservation: mockUpdated });
+      expect(result).toEqual({ outcome: "saved", reservation: mockUpdated, undo: NOT_UNDOABLE });
     });
 
     it("does not resend the values the proposal prefilled unchanged", async () => {
@@ -1202,7 +1209,7 @@ describe("createAgentTools", () => {
       const result = await cancelReservationTool.execute!({ reservationId: "r1" }, toolCtx);
 
       expect(api.reservations.cancel).toHaveBeenCalledWith("r1", { maxRetries: 0 });
-      expect(result).toEqual({ reservation: mockCancelled, outcome: "saved" });
+      expect(result).toEqual({ reservation: mockCancelled, outcome: "saved", undo: NOT_UNDOABLE });
     });
 
     it("returns error on failure", async () => {
@@ -1246,7 +1253,7 @@ describe("createAgentTools", () => {
         tableId: "t2",
         guestName: "Jones",
       });
-      expect(result).toEqual({ outcome: "saved", reservation: mockWalkIn });
+      expect(result).toEqual({ outcome: "saved", reservation: mockWalkIn, undo: NOT_UNDOABLE });
     });
 
     it("returns error when no tableId provided", async () => {
@@ -1332,7 +1339,7 @@ describe("createAgentTools", () => {
 
       expect(api.reservations.cancel).toHaveBeenCalledTimes(1);
       expect(api.reservations.cancel).toHaveBeenCalledWith("r1", { maxRetries: 0 });
-      expect(result).toEqual({ reservation: mockCancelled, outcome: "saved" });
+      expect(result).toEqual({ reservation: mockCancelled, outcome: "saved", undo: NOT_UNDOABLE });
     });
 
     it("executes a confirmed action at most once per request", async () => {
@@ -1565,7 +1572,7 @@ describe("createAgentTools", () => {
 
       expect(api.tables.list).toHaveBeenCalledWith({ venueId: "v1", limit: 100 });
       expect(api.tables.updateStatus).toHaveBeenCalledWith("t1", "DIRTY");
-      expect(result).toEqual({ outcome: "saved", table: mockTable });
+      expect(result).toEqual({ outcome: "saved", table: mockTable, undo: NOT_UNDOABLE });
     });
 
     it("finds a table by its name when it has no number", async () => {
@@ -1586,7 +1593,11 @@ describe("createAgentTools", () => {
       );
 
       expect(api.tables.updateStatus).toHaveBeenCalledWith("t-patio", "READY");
-      expect(result).toEqual({ outcome: "saved", table: { id: "t-patio", status: "READY" } });
+      expect(result).toEqual({
+        outcome: "saved",
+        table: { id: "t-patio", status: "READY" },
+        undo: NOT_UNDOABLE,
+      });
     });
 
     it("prefers a table's number, and refuses an ambiguous name instead of guessing", async () => {

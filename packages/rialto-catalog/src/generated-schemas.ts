@@ -82,6 +82,10 @@ export const generatedSchemas = {
     subtitle: z.string().max(80).optional(),
     identity: z.enum(["guest-1", "guest-2", "guest-3", "hours-1", "hours-2", "hours-3", "none", "offering-1", "offering-2", "offering-3", "place-1", "place-2", "place-3", "queue-1", "queue-2", "queue-3", "rules-1", "rules-2", "rules-3", "seating-1", "seating-2", "seating-3"]).optional(),
   }),
+  ChatHistory: z.object({
+    activeId: z.string().optional(),
+    state: z.enum(["error", "loading", "ready"]).optional(),
+  }),
   ChatPanel: z.object({
     api: z.string(),
     standalone: z.boolean().optional(),

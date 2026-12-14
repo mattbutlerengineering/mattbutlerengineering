@@ -26,7 +26,7 @@ import {
   type PrCategoryBreakdownStats,
 } from "../data/ai-health.js";
 import { describeSensor, sensorLabel } from "../data/sensor-labels.js";
-import { normalizeHealthTrends } from "../data/ai-health-trends.js";
+import { alignLatestWithSnapshot, normalizeHealthTrends } from "../data/ai-health-trends.js";
 import { TrendChart } from "../components/TrendChart.js";
 import styles from "./AiHealthPage.module.css";
 import { DashboardPurpose } from "../components/DashboardPurpose";
@@ -589,7 +589,11 @@ export function AiHealthPage() {
         <QueueEfficiencyPanel queueEfficiency={metrics.queueEfficiency} />
         <TrendSlot phase={trendPhase}>
           <TrendChart
-            series={trends.queueEfficiency}
+            series={alignLatestWithSnapshot(
+              trends.queueEfficiency,
+              metrics.timestamp,
+              metrics.queueEfficiency.composite ?? null
+            )}
             min={COMPOSITE_MIN}
             max={COMPOSITE_MAX}
             formatValue={formatComposite}

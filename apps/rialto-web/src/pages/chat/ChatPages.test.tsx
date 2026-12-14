@@ -4,6 +4,7 @@ import { AgentActivityPage } from "./AgentActivityPage";
 import { AgentDesignGuidePage } from "./AgentDesignGuidePage";
 import { AgentLabelPage } from "./AgentLabelPage";
 import { ContextChipPage } from "./ContextChipPage";
+import { ChatHistoryPage } from "./ChatHistoryPage";
 import { UndoToastPage } from "./UndoToastPage";
 import { ChatPanelPage } from "./ChatPanelPage";
 import { FieldDiffPage } from "./FieldDiffPage";
@@ -36,6 +37,7 @@ const PAGES = [
   { name: "Agent Label", Page: AgentLabelPage },
   { name: "Undo Toast", Page: UndoToastPage },
   { name: "Context Chip", Page: ContextChipPage },
+  { name: "Chat History", Page: ChatHistoryPage },
 ] as const;
 
 describe.each(PAGES)("$name page", ({ name, Page }) => {
