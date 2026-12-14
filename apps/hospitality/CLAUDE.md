@@ -95,3 +95,7 @@ pnpm lint         # ESLint
 pnpm typecheck    # TypeScript
 pnpm test:e2e     # Playwright E2E tests (needs E2E_AUTH* env vars)
 ```
+
+## Subresource Integrity (#12105)
+
+`scripts/vite-plugin-sri.mjs` (shared by hospitality, marketing, rialto-web and gen) writes `integrity="sha384-…"` + `crossorigin` on every same-origin built `<script>`, stylesheet and modulepreload tag, after all other plugins finish. Exclusions: Google Fonts stylesheet (dynamic CSS per user agent, no SRI possible), dynamic `import()` chunks (fetched by JS, not HTML; known gap), `apps/shell` (no built HTML). Cloudflare minify / Rocket Loader would change bytes and break hashes; Workers static assets serve them unchanged.
