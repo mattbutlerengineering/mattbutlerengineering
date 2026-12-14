@@ -53,3 +53,52 @@ export function decideLangfuseDedup(traceId, existingIssues) {
     matchedIssue: match.number,
   };
 }
+
+/** EU cloud default (#11221's same default for the agent-api Langfuse SDK). */
+const DEFAULT_LANGFUSE_BASE_URL = "https://cloud.langfuse.com";
+
+/**
+ * The Langfuse UI route for a trace, under the configured (or default) base
+ * url (#11917). Used only in an issue body, never logged or printed with
+ * chat text alongside it.
+ *
+ * @param {string} traceId
+ * @param {string} [baseUrl] LANGFUSE_BASE_URL, or "" for the EU cloud default
+ * @returns {string}
+ */
+export function buildLangfuseTraceUrl(traceId, baseUrl) {
+  const base = (baseUrl || DEFAULT_LANGFUSE_BASE_URL).replace(/\/+$/, "");
+  return `${base}/trace/${traceId}`;
+}
+
+/**
+ * Builds the `bug,langfuse` issue for one bad turn (#11917's per-release
+ * gate, same shape the langfuse-triage skill's own SKILL.md step 4
+ * documents): trace id, reasons, route, score timestamp and the Langfuse UI
+ * link. Never prompt text, response text or feedback comments — those never
+ * reach this function in the first place, only ids and reason codes.
+ *
+ * @param {{ traceId: string, reasons: string[] }} badTurn
+ * @param {{ route: string, scoreTimestamp: string, langfuseBaseUrl: string }} context
+ * @returns {{ title: string, body: string }}
+ */
+export function buildBadTurnIssue(badTurn, { route, scoreTimestamp, langfuseBaseUrl }) {
+  const traceUrl = buildLangfuseTraceUrl(badTurn.traceId, langfuseBaseUrl);
+  return {
+    title: `Langfuse bad chat turn: ${badTurn.reasons.join(", ")} [${badTurn.traceId.slice(0, 8)}]`,
+    body: [
+      `**Langfuse trace:** ${badTurn.traceId}`,
+      "",
+      `**Reasons:** ${badTurn.reasons.join(", ")}`,
+      "",
+      `**Route:** ${route}`,
+      "",
+      `**Score timestamp:** ${scoreTimestamp}`,
+      "",
+      `**Trace link:** ${traceUrl}`,
+      "",
+      "Found by the per-release Langfuse quality gate (#11917). Open the trace",
+      "in Langfuse to read the turn; this issue carries no chat text.",
+    ].join("\n"),
+  };
+}

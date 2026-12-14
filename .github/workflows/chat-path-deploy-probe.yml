@@ -1,0 +1,153 @@
+name: Chat Path Deploy Probe
+
+# Per-deploy regression gate for the chat path, scoped to cost (#11917).
+#
+# chat-probe.yml already runs 9 scripted prompts daily against production and
+# is pinned "never per deploy" (chat-probe-workflow.test.mjs) — a probe on
+# every "Deploy Services" run would pass most of the shared $0.50/day
+# GEN_DAILY_CEILING_USD on deploys that never touch chat at all (Deploy
+# Services also redeploys on services/users, services/reservations and shared
+# package changes). This workflow is the Owner's narrower "option 2"
+# (#11917, 2026-12-13): probe only the deploys whose diff touches
+# `services/agent/evals/chat/trigger-paths.json` — the same list
+# `chat-eval.yml` gates on at PR time (#11947) — with a small 3-prompt set
+# (DEPLOY_PROMPTS, scripts/lib/chat-probe.mjs) under its own
+# DEPLOY_COST_CEILING_USD, well under the daily probe's own ceiling. Most
+# Deploy Services runs touch no chat-path file, so most runs of this workflow
+# spend nothing past the gate step.
+on:
+  workflow_run:
+    workflows: ["Deploy Services"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: chat-path-deploy-probe
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  probe:
+    name: Probe the chat path after a deploy that touches it
+    runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          # 2 commits: enough to diff the deploy commit against its parent.
+          # Every merge to main here is a single squash commit (gotchas-ci-merge.md
+          # "Merging"), so this is exactly the deploy's own change set.
+          fetch-depth: 2
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
+      - name: Decide whether this deploy touched the chat path
+        id: gate
+        env:
+          DEPLOY_SHA: ${{ github.event.workflow_run.head_sha }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          set -o pipefail
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            echo "should_run=true" >> "$GITHUB_OUTPUT"
+            echo "Manual dispatch: running the chat-path probe regardless of diff."
+          else
+            RESULT=$(node scripts/lib/chat-path-deploy-gate.mjs "$DEPLOY_SHA")
+            echo "Deploy $DEPLOY_SHA touches the chat path: $RESULT"
+            echo "should_run=$RESULT" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Check probe secrets
+        id: secrets
+        if: steps.gate.outputs.should_run == 'true'
+        env:
+          E2E_AUTH0_DOMAIN: ${{ secrets.E2E_AUTH0_DOMAIN }}
+          E2E_AUTH0_CLIENT_ID: ${{ secrets.E2E_AUTH0_CLIENT_ID }}
+          E2E_AUTH_EMAIL: ${{ secrets.E2E_AUTH_EMAIL }}
+        run: |
+          set -o pipefail
+          # CHAT_PROBE_VENUE_ID is optional (#9470): the probe resolves a
+          # fallback venue through the reservations API when it is unset.
+          if [ -z "$E2E_AUTH0_DOMAIN" ] || [ -z "$E2E_AUTH0_CLIENT_ID" ] || [ -z "$E2E_AUTH_EMAIL" ]; then
+            echo "::notice::Chat path deploy probe skipped: set E2E_AUTH0_* / E2E_AUTH_* (docs/SECRETS.md)."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Mint E2E access token (ROPC)
+        if: steps.gate.outputs.should_run == 'true' && steps.secrets.outputs.ready == 'true'
+        env:
+          E2E_AUTH0_DOMAIN: ${{ secrets.E2E_AUTH0_DOMAIN }}
+          E2E_AUTH0_CLIENT_ID: ${{ secrets.E2E_AUTH0_CLIENT_ID }}
+          E2E_AUTH0_AUDIENCE: ${{ secrets.E2E_AUTH0_AUDIENCE }}
+          E2E_AUTH_EMAIL: ${{ secrets.E2E_AUTH_EMAIL }}
+          E2E_AUTH_PASSWORD: ${{ secrets.E2E_AUTH_PASSWORD }}
+        run: |
+          set -euo pipefail
+          # Same grant and client as chat-probe.yml, gen-live-smoke.yml and the
+          # hospitality E2E suite.
+          payload=$(jq -n \
+            --arg u "$E2E_AUTH_EMAIL" --arg p "$E2E_AUTH_PASSWORD" \
+            --arg a "$E2E_AUTH0_AUDIENCE" --arg c "$E2E_AUTH0_CLIENT_ID" \
+            '{grant_type:"http://auth0.com/oauth/grant-type/password-realm", realm:"Username-Password-Authentication", username:$u, password:$p, audience:$a, client_id:$c, scope:"openid profile email"}')
+          token=$(curl -sf --request POST "https://${E2E_AUTH0_DOMAIN}/oauth/token" \
+            --header 'content-type: application/json' \
+            --data "$payload" | jq -r .access_token)
+          if [ -z "$token" ] || [ "$token" = "null" ]; then
+            echo "::error::Auth0 ROPC login returned no access token"
+            exit 1
+          fi
+          echo "::add-mask::$token"
+          echo "CHAT_PROBE_TOKEN=$token" >> "$GITHUB_ENV"
+
+      # continue-on-error so the filing step below always runs; the job is
+      # failed explicitly at the end (#11917: "fail the deploy check on a bad
+      # probe result").
+      - name: Run chat path probe
+        id: probe
+        if: steps.gate.outputs.should_run == 'true' && steps.secrets.outputs.ready == 'true'
+        continue-on-error: true
+        env:
+          CHAT_PROBE_VENUE_ID: ${{ secrets.CHAT_PROBE_VENUE_ID }}
+          CHAT_PROBE_URL: https://api.mattbutlerengineering.com/api/gen/agent
+          CHAT_PROBE_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          CHAT_PROBE_SET: deploy
+        run: |
+          set -o pipefail
+          node scripts/chat-probe.mjs "$RUNNER_TEMP/chat-path-probe" | tee "$RUNNER_TEMP/chat-path-probe-summary.txt"
+
+      - name: File deduplicated issue
+        if: steps.probe.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          # A probe that could not run (exit 2) leaves no issue file: fail the
+          # job below without filing a product-regression issue.
+          if [ ! -f "$RUNNER_TEMP/chat-path-probe/issue.json" ]; then
+            echo "::warning::No issue file: the probe could not run, so nothing is filed."
+            exit 0
+          fi
+          title=$(jq -r .title "$RUNNER_TEMP/chat-path-probe/issue.json")
+          node scripts/lib/file-issue-cli.mjs \
+            --title "$title" \
+            --body-file "$RUNNER_TEMP/chat-path-probe/issue-body.md" \
+            --dedupe-key "$title" \
+            --label audit \
+            --search-label audit \
+            --contains "$title"
+
+      - name: Fail deploy check on a bad probe result
+        if: steps.probe.outcome == 'failure'
+        run: |
+          echo "::error::Chat path deploy probe found failing replies — see the filed issue and the run log."
+          exit 1
