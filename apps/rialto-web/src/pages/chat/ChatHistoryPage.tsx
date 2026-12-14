@@ -65,6 +65,7 @@ export function ChatHistoryPage() {
       <Section title="Default">
         <div className={styles.cardFrame}>
           <ChatHistory
+            aria-label="Chat history, default"
             conversations={threads}
             activeId={activeId}
             now={NOW}
@@ -95,6 +96,7 @@ export function ChatHistoryPage() {
             onNew={() => {}}
             onDelete={() => {}}
             state="loading"
+            aria-label="Chat history, loading"
           />
         </div>
         <div className={styles.cardFrame}>
@@ -104,11 +106,18 @@ export function ChatHistoryPage() {
             onNew={() => {}}
             onDelete={() => {}}
             state="error"
+            aria-label="Chat history, error"
             onRetry={() => {}}
           />
         </div>
         <div className={styles.cardFrame}>
-          <ChatHistory conversations={[]} onOpen={() => {}} onNew={() => {}} onDelete={() => {}} />
+          <ChatHistory
+            aria-label="Chat history, empty"
+            conversations={[]}
+            onOpen={() => {}}
+            onNew={() => {}}
+            onDelete={() => {}}
+          />
         </div>
       </Section>
 
