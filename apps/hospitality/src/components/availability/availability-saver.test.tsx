@@ -14,7 +14,10 @@ vi.mock("../../hooks/useRefreshAvailability.js", () => ({ useRefreshAvailability
 
 import { fixtureConfig } from "./resolved-day-fixtures.js";
 import { useReloadHold } from "./use-reload-hold.js";
+import enUS from "../../i18n/catalogs/en-US.json";
+import { defaultT } from "../../i18n/default-t.js";
 import {
+  refusalSentence,
   saveRefusalOf,
   useAvailabilitySaver,
   usePinnedBase,
@@ -210,6 +213,20 @@ describe("saveRefusalOf", () => {
     expect(saveRefusalOf(problem(422, "invalid-config", { issues: [] }))).toMatchObject({
       kind: "failed",
     });
+  });
+});
+
+describe("refusalSentence", () => {
+  it("words an invalid refusal in the house voice, never the server's issue messages", () => {
+    const sentence = refusalSentence(
+      {
+        kind: "invalid",
+        issues: [{ path: "a.b", code: "too_small", message: "Server says: seats must be > 0" }],
+      },
+      defaultT
+    );
+    expect(sentence).toBe(enUS.apiError.validationError);
+    expect(sentence).not.toContain("Server says");
   });
 });
 
