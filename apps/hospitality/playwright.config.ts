@@ -30,6 +30,60 @@ export function resolveE2eWorkers(): number {
   return Math.min(Math.max(Number(raw), 1), MAX_WORKERS);
 }
 
+/**
+ * How this suite's app is SERVED, read from the workflow.
+ *
+ * Every test gets a fresh context, so every `goto` re-fetches the module graph
+ * cold: **267 requests** under `vite dev` against **26** over the production
+ * bundle, measured at **1898 ms vs 1252 ms** per cold navigation on this
+ * repo's checkout (12 each, same rendered page). Both CI workflows therefore
+ * opt in, and a local `pnpm test:e2e` keeps the dev server it already has.
+ *
+ * Preview needs no `dist/` from an earlier step: the command below runs
+ * `vite build` itself. `e2e.yml` builds `@mbe/hospitality^...` — the CARET
+ * form, the app's dependencies and NOT the app — and that is exactly the
+ * workspace closure this build resolves against (#7042); measured on this
+ * checkout with `dist/` deleted, `vite build` from the caret closure alone
+ * succeeded in 1.53 s. The shards' API calls keep working because vite
+ * resolves `preview.proxy` from `server.proxy` (`proxy: preview?.proxy ??
+ * server.proxy`, vite 8.4.1), so the real backend is proxied as before.
+ *
+ * Preview stays opt-in all the same: anything but an explicit `"1"` keeps the
+ * dev server, so an unexpanded `${{ }}` degrades to the slower server rather
+ * than to a silently misconfigured one.
+ *
+ * Unmocked API calls are unaffected: vite resolves `preview.proxy` from
+ * `server.proxy`, so both servers answer the dead upstream with
+ * `502 text/plain`.
+ *
+ * Pinned by `playwright-webserver.test.ts`. Refs #10009.
+ */
+export function resolveE2eWebServer() {
+  const url = "http://localhost:3002/hospitality/";
+  if (process.env.HOSPITALITY_E2E_PREVIEW !== "1") {
+    return {
+      command: "pnpm --filter @mbe/hospitality dev -- --port 3002 --strictPort",
+      url,
+      reuseExistingServer: true,
+      timeout: 60_000,
+    };
+  }
+  return {
+    // The build bakes in the VITE_* env this process holds, so it has to run
+    // HERE and not as an earlier workflow step. `pnpm exec vite preview`,
+    // never `pnpm preview -- --port`: pnpm forwards the `--` literally and
+    // vite then ignores the flags (the playwright.visual.config.ts lesson).
+    command: "pnpm exec vite build && pnpm exec vite preview --port 3002 --strictPort",
+    url,
+    // Reusing a dev server already on :3002 would skip the build and test a
+    // stale or dev-served bundle while reporting preview timings.
+    reuseExistingServer: false,
+    // Startup now includes that build, so it gets the same budget as the
+    // identical build+preview command in playwright.visual.config.ts.
+    timeout: 180_000,
+  };
+}
+
 export default defineConfig({
   testDir: "./e2e",
   // journeys/ runs against the LIVE site and writes production data — it is
@@ -106,10 +160,5 @@ export default defineConfig({
     },
   ],
 
-  webServer: {
-    command: "pnpm --filter @mbe/hospitality dev -- --port 3002 --strictPort",
-    url: "http://localhost:3002/hospitality/",
-    reuseExistingServer: true,
-    timeout: 60_000,
-  },
+  webServer: resolveE2eWebServer(),
 });

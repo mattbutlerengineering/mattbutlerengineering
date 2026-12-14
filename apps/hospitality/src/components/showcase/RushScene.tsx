@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
-import { Badge, StatusLED, Text, useScrollReveal } from "@mattbutlerengineering/rialto";
+import { Badge, StatusLED, Text } from "@mattbutlerengineering/rialto";
+import { useSceneReveal } from "./useSceneReveal.js";
 import { RUSH_HOURS, RUSH_SLOT_COUNT, RUSH_TABLES, type BookingState } from "./service-night.js";
 import { SceneShell } from "./SceneShell.js";
 import styles from "./showcase.module.css";
@@ -27,7 +28,7 @@ function slotTime(slot: number): string {
 
 export function RushScene() {
   const { t } = useTranslation();
-  const { ref, revealed } = useScrollReveal();
+  const { ref, revealed } = useSceneReveal();
   const chartStyle = {
     "--slot-count": RUSH_SLOT_COUNT,
     "--now-slot": NOW_SLOT,

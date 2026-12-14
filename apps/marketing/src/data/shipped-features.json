@@ -1,6 +1,118 @@
 {
-  "generatedAt": "2026-12-12T23:53:10.000Z",
+  "generatedAt": "2026-12-13T04:35:50.000Z",
   "features": [
+    {
+      "slug": "the-big-table-11816",
+      "title": "The Big Table",
+      "trackingIssue": 11816,
+      "proposalIssue": 11562,
+      "proposalEvidence": "A guest who picks a party larger than the venue's max hits a dead end in the booking widget: it offers a `{{max}}+` option and then says \"For parties larger than {{max}}, call us\" (`apps/hospitality/src/components/booking-widget/DatePartySelector.tsx`, i18n keys `bookingWidget.dateParty.largePartyCall` / `largePartyContact`). Group dinners and private events are among the highest-value bookings an independent restaurant takes, and today they run on phone tag and emailed PDFs instead of the product. This exact feature is already scoped and marked ready to file: `docs/plans/2026-10-18-big-table.md` (\"Status: future plan — unblocked, not yet filed... Nothing here is filed as an issue; run `/decompose` on this file to start it\", verified against `main` at `482ed0bc6`). Its prerequisites — drag-capable floor canvas (`FloorPlanCanvas.tsx`), Stripe deposits (`PaymentStep.tsx`, `public-deposits.ts`), and table-pinned holds (`holdService.create`) — are all confirmed present in-repo.",
+      "proposedAt": "2026-12-09T17:07:56.000Z",
+      "firstMergedAt": "2026-12-12T10:59:27.000Z",
+      "lastMergedAt": "2026-12-13T04:35:50.000Z",
+      "wallClockHours": 83.5,
+      "liveUrl": "/hospitality/booking-widget",
+      "children": [
+        {
+          "issue": 11809,
+          "title": "[Feature] The Big Table [1/7]: Additive migration for EventRequest and EventProposal",
+          "prs": [
+            {
+              "number": 11817,
+              "title": "feat(reservations): add EventRequest and EventProposal models (mbe-feature-drain #11809)",
+              "mergedAt": "2026-12-12T10:59:27.000Z",
+              "mergeCommit": "00f003a8cc6b8785d3bfc3d3f286420e5a96eafb",
+              "reviewVerdict": null,
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 11810,
+          "title": "[Feature] The Big Table [2/7]: Public create-request route and widget request form",
+          "prs": [
+            {
+              "number": 11819,
+              "title": "feat(hospitality): oversized parties request an event instead of calling (mbe-feature-drain #11810)",
+              "mergedAt": "2026-12-12T11:55:21.000Z",
+              "mergeCommit": "8f960cd467d00980091dd467567f9d97ffc0370e",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 11811,
+          "title": "[Feature] The Big Table [3/7]: Owner Events inbox and request detail",
+          "prs": [
+            {
+              "number": 11833,
+              "title": "feat(reservations,hospitality): owner inbox for event requests (mbe-feature-drain #11811)",
+              "mergedAt": "2026-12-12T22:12:24.000Z",
+              "mergeCommit": "b6a014a333897aa416082bf79df1e4ce2a3dcfdf",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 11812,
+          "title": "[Feature] The Big Table [4/7]: Owner proposal builder on a floor-plan copy",
+          "prs": [
+            {
+              "number": 11853,
+              "title": "feat(hospitality): owner proposal builder for event requests (mbe-feature-drain #11812)",
+              "mergedAt": "2026-12-13T00:19:10.000Z",
+              "mergeCommit": "cad14c5f35241547a1c65a69ac0bcc4a74fb4a8d",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 11813,
+          "title": "[Feature] The Big Table [5/7]: Public token-gated proposal page",
+          "prs": [
+            {
+              "number": 11881,
+              "title": "feat(hospitality): public token-gated proposal page (mbe-feature-drain #11813)",
+              "mergedAt": "2026-12-13T01:21:48.000Z",
+              "mergeCommit": "4f9fa6ce9857002c991792b45867196adace72f0",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 11814,
+          "title": "[Feature] The Big Table [6/7]: Accept flow: deposit and linked-reservations hold with no-double-booking property test",
+          "prs": [
+            {
+              "number": 11897,
+              "title": "feat(reservations): Big Table accept flow with deposit and linked-reservations hold",
+              "mergedAt": "2026-12-13T03:15:18.000Z",
+              "mergeCommit": "697952869f41a4292f03202bc0ae50402ea252ac",
+              "reviewVerdict": "flag",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 11815,
+          "title": "[Feature] The Big Table [7/7]: E2E: oversized party to request, proposal, accept, tables blocked",
+          "prs": [
+            {
+              "number": 11906,
+              "title": "test(hospitality): Big Table E2E, request to proposal to accept to tables blocked",
+              "mergedAt": "2026-12-13T04:35:50.000Z",
+              "mergeCommit": "a914753222ea665dc5b9fe7b22de6e0df4872886",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        }
+      ]
+    },
     {
       "slug": "brand-match-11828",
       "title": "Brand Match",

@@ -28,6 +28,16 @@ export const F36_COST_CEILING_USD = 0.1;
 export const ESTIMATED_COST_PER_REQUEST_USD = 0.005;
 
 /**
+ * Cost ceiling for the per-deploy chat-path probe (#11917), a separate
+ * `workflow_run` workflow (`chat-path-deploy-probe.yml`) that only fires on a
+ * "Deploy Services" run whose diff touches
+ * `services/agent/evals/chat/trigger-paths.json`. Sized to DEPLOY_PROMPTS'
+ * own count — never COST_CEILING_USD, which stays reserved for the daily
+ * 9-prompt run (pinned "never per deploy" by chat-probe-workflow.test.mjs).
+ */
+export const DEPLOY_COST_CEILING_USD = 3 * ESTIMATED_COST_PER_REQUEST_USD;
+
+/**
  * Gap between sent prompts (#11118): the production `GEMINI_API_KEY` is on
  * Google's free tier, whose per-minute limit the unpaced probe trips midway
  * through its 9 prompts (run 47438527740: the first two passed, the rest
@@ -147,6 +157,23 @@ export const F36_PROMPTS = Object.freeze([
   { id: "reservations-tomorrow", prompt: "Show me the reservations for tomorrow.", expect: "any" },
   { id: "open-tables", prompt: "Which tables are open right now?", expect: "any" },
   { id: "guest-search-alice", prompt: "Search guests named Alice.", expect: "any" },
+]);
+
+/**
+ * The small prompt set for the per-deploy chat-path probe (#11917, Owner's
+ * "option 2": "a small probe", not the issue's literal "at least five"). Three
+ * prompts, one per `expect` shape the daily set covers (free text, a rendered
+ * element, a tool-using lookup) — deliberately never the write prompt, which
+ * only PROBE_PROMPTS needs since it alone proves the confirm step holds.
+ */
+export const DEPLOY_PROMPTS = Object.freeze([
+  { id: "deploy-tonight", prompt: "How does tonight look?", expect: "any" },
+  {
+    id: "deploy-table-status",
+    prompt: "Show me the status of every table at a glance.",
+    expect: "element",
+  },
+  { id: "deploy-reservations", prompt: "Show me the reservations for tomorrow.", expect: "any" },
 ]);
 
 /**

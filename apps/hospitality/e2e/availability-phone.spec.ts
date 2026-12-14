@@ -67,10 +67,20 @@ async function mockTwoSchedules(page: Page) {
   );
 }
 
+/** Every agenda row and calendar cell, each carrying `availability-day-<date>`. */
+const days = (page: Page) => page.getByTestId(/^availability-day-/);
+
+/** Two animation frames: whatever a close or menu restore queues for the next frame has run. */
+const nextFrames = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())))
+  );
+
 async function open(page: Page, viewport = PHONE) {
   await page.setViewportSize(viewport);
   await page.goto("availability?tab=calendar");
-  await page.locator("[data-date]").first().waitFor();
+  await days(page).first().waitFor();
 }
 
 /** Special dates, a page of its own (#9944 S2c) where it was a layer of the calendar. */
@@ -88,14 +98,13 @@ async function openSpecialDates(page: Page, viewport = PHONE) {
 async function openNextMonth(page: Page, viewport = PHONE, next = "Next") {
   await pinMidMonth(page);
   await open(page, viewport);
-  const period = page.locator("[aria-live='polite']").filter({ hasText: /\d{4}/ });
-  const before = await period.textContent();
+  const before = await days(page).first().getAttribute("data-testid");
   await page.getByRole("button", { name: next, exact: true }).click();
-  await expect(period).not.toHaveText(before ?? "");
+  await expect(days(page).first()).not.toHaveAttribute("data-testid", before ?? "");
 }
 
 async function expectNoSideScroll(page: Page) {
-  const { scroll, client } = await page.locator("main").evaluate((main) => ({
+  const { scroll, client } = await page.getByRole("main").evaluate((main) => ({
     scroll: main.scrollWidth,
     client: main.clientWidth,
   }));
@@ -139,9 +148,9 @@ test.describe("the first screen", () => {
     await mockAvailability(page);
     // A month ahead lists every day: this month's list starts at today, and can be one row long.
     await openNextMonth(page);
-    const bottoms = await page
-      .locator("[data-date]")
-      .evaluateAll((rows) => rows.map((row) => row.getBoundingClientRect().bottom));
+    const bottoms = await days(page).evaluateAll((rows) =>
+      rows.map((row) => row.getBoundingClientRect().bottom)
+    );
     // The old toolbar left room for three. Counted in rows: text wraps differently by platform.
     expect(bottoms.filter((bottom) => bottom <= PHONE.height).length).toBeGreaterThanOrEqual(5);
     await expect(page.getByRole("button", { name: "Today" })).toBeVisible();
@@ -184,7 +193,7 @@ test.describe("the first screen", () => {
   }) => {
     await mockAvailability(page);
     await open(page, DESKTOP);
-    const first = await page.locator("[data-date]").first().boundingBox();
+    const first = await days(page).first().boundingBox();
     // The toolbar used to push the first day to 472. The regular-week line (ux.md S2) is one row
     // more than the 430 this allowed before it, and the month legend (availability-scenario-ux
     // F5) one more, so the guard sits just under 500.
@@ -245,9 +254,9 @@ test.describe("the first screen, with everything that adds a line", () => {
     await setLocale(page, "fr-CA");
     await openNextMonth(page, PHONE, "Suivant");
     await expect(page.getByText(/Heure de l'établissement/)).toBeVisible();
-    const bottoms = await page
-      .locator("[data-date]")
-      .evaluateAll((rows) => rows.map((row) => row.getBoundingClientRect().bottom));
+    const bottoms = await days(page).evaluateAll((rows) =>
+      rows.map((row) => row.getBoundingClientRect().bottom)
+    );
     expect(bottoms.filter((bottom) => bottom <= PHONE.height).length).toBeGreaterThanOrEqual(4);
   });
 });
@@ -323,8 +332,7 @@ test.describe("375 px: nothing scrolls sideways", () => {
     await pinMidMonth(page);
     await mockAvailability(page);
     await open(page);
-    await page
-      .locator("[data-date]")
+    await days(page)
       .nth(1)
       .click({ modifiers: ["ControlOrMeta"] });
     const bar = page.getByRole("group", { name: "Selected dates" });
@@ -426,7 +434,7 @@ test.describe("tap targets", () => {
   }) => {
     await mockAvailability(page);
     await open(page);
-    expect(await smallTargets(page.locator("main"))).toEqual([]);
+    expect(await smallTargets(page.getByRole("main"))).toEqual([]);
   });
 
   test("every control on Special dates is at least 44 px on a phone", async ({
@@ -435,7 +443,7 @@ test.describe("tap targets", () => {
     await mockAvailability(page);
     await openSpecialDates(page);
     await page.getByRole("combobox", { name: "Filter special dates" }).waitFor();
-    expect(await smallTargets(page.locator("main"))).toEqual([]);
+    expect(await smallTargets(page.getByRole("main"))).toEqual([]);
   });
 
   test("a dialog's close, Cancel and primary action are at least 44 px on a phone", async ({
@@ -457,7 +465,7 @@ test.describe("tap targets", () => {
   test("a drawer's close and Save are at least 44 px on a phone", async ({ mockedPage: page }) => {
     await mockAvailability(page);
     await openNextMonth(page);
-    await page.locator("[data-date]").nth(2).click();
+    await days(page).nth(2).click();
     const drawer = page.getByRole("dialog").first();
     await drawer.getByRole("button", { name: "Edit Dinner" }).click();
     await drawer.getByRole("button", { name: "Remove Dinner" }).waitFor();
@@ -496,7 +504,7 @@ test.describe("keyboard and focus", () => {
   test("Space picks an agenda row, and Enter still opens it", async ({ mockedPage: page }) => {
     await mockAvailability(page);
     await openNextMonth(page);
-    const row = page.locator("[data-date]").nth(1);
+    const row = days(page).nth(1);
     await row.focus();
     await page.keyboard.press("Space");
     await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -513,22 +521,22 @@ test.describe("keyboard and focus", () => {
     await page.getByRole("button", { name: "Select…" }).click();
     await page.getByRole("menuitem", { name: "Select days" }).click();
     await expect(page.getByText("Tap the days you want")).toBeVisible();
-    await page.locator("[data-date]").nth(1).click();
-    await page.locator("[data-date]").nth(2).click();
+    await days(page).nth(1).click();
+    await days(page).nth(2).click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(page.getByText("2 dates selected")).toBeVisible();
     await page.getByRole("button", { name: "Clear selection" }).click();
-    await page.locator("[data-date]").nth(1).click();
+    await days(page).nth(1).click();
     await expect(page.getByRole("dialog").first()).toBeVisible();
   });
 
   test("Edit moves focus to the row it opened", async ({ mockedPage: page }) => {
     await mockAvailability(page);
     await openNextMonth(page);
-    await page.locator("[data-date]").nth(2).click();
+    await days(page).nth(2).click();
     const drawer = page.getByRole("dialog").first();
     await drawer.getByRole("button", { name: "Edit Dinner" }).click();
-    await expect(drawer.locator("fieldset input").first()).toBeFocused();
+    await expect(drawer.getByRole("combobox", { name: "Opens" }).first()).toBeFocused();
   });
 
   // History left ⋯ for the hub (availability-hub C2.6); Go to date is the menu's other overlay.
@@ -544,7 +552,7 @@ test.describe("keyboard and focus", () => {
     await expect
       .poll(() => drawer.evaluate((panel) => panel.contains(document.activeElement)))
       .toBe(true);
-    await page.waitForTimeout(100);
+    await nextFrames(page);
     expect(await drawer.evaluate((panel) => panel.contains(document.activeElement))).toBe(true);
     await page.keyboard.press("Escape");
     await expect(drawer).toHaveCount(0);
@@ -556,9 +564,9 @@ test.describe("keyboard and focus", () => {
   }) => {
     const mock = await mockAvailability(page);
     await openNextMonth(page, DESKTOP);
-    const days = page.locator("[data-date]");
-    await days.nth(10).click({ modifiers: ["ControlOrMeta"] });
-    await days.nth(11).click({ modifiers: ["ControlOrMeta"] });
+    const dayRows = days(page);
+    await dayRows.nth(10).click({ modifiers: ["ControlOrMeta"] });
+    await dayRows.nth(11).click({ modifiers: ["ControlOrMeta"] });
     await page.getByRole("button", { name: "Edit hours" }).click();
     const drawer = page.getByRole("dialog").first();
     await drawer.getByRole("button", { name: "Edit Dinner" }).click();
@@ -567,7 +575,7 @@ test.describe("keyboard and focus", () => {
     await expect(drawer).toHaveCount(0);
     expect(mock.puts.at(-1)?.status).toBe(200);
     await expect(page.getByRole("group", { name: "Selected dates" })).toHaveCount(0);
-    await expect(days.nth(10)).toBeFocused();
+    await expect(dayRows.nth(10)).toBeFocused();
   });
 
   test("the first quick setup save on the calendar route hands focus to a day", async ({
@@ -617,7 +625,9 @@ test.describe("keyboard and focus", () => {
     // day, not to the page body. (Saved from Regular hours the page returns to the hub instead,
     // with focus on its first row: availability-hub.spec.ts.)
     await expect(page.getByRole("grid")).toBeVisible();
-    await expect(page.locator("[data-date]:focus")).toHaveCount(1);
+    await expect
+      .poll(() => page.evaluate(() => document.activeElement?.hasAttribute("data-date")))
+      .toBe(true);
   });
 });
 
@@ -676,7 +686,7 @@ test.describe("axe and small print", () => {
     await mockAvailability(page);
     await open(page);
     const toggle = await page.getByRole("button", { name: /sidebar/i }).boundingBox();
-    const rows = await page.locator("[data-date]").evaluateAll((all) =>
+    const rows = await days(page).evaluateAll((all) =>
       all.map((row) => {
         const { x, y, width, height } = row.getBoundingClientRect();
         return { x, y, width, height };
@@ -699,7 +709,7 @@ test.describe("axe and small print", () => {
     await mockAvailability(page, { weekdays: [1, 2, 3, 4, 5, 6] });
     await setLocale(page, "fr-CA");
     await open(page);
-    const main = page.locator("main");
+    const main = page.getByRole("main");
     await expect(main).not.toContainText("Regular week");
     await expect(main).not.toContainText("Regular hours");
     await expect(main).not.toContainText("Closed");
@@ -762,7 +772,7 @@ test.describe("375 px: Use schedule's preview fits", () => {
       );
       await setLocale(page, locale);
       await openNextMonth(page, PHONE, next);
-      const cells = page.locator("[data-date]");
+      const cells = days(page);
       await cells.nth(3).click({ modifiers: ["ControlOrMeta"] });
       await cells.nth(4).click({ modifiers: ["ControlOrMeta"] });
       await page.getByRole("button", { name: use }).click();

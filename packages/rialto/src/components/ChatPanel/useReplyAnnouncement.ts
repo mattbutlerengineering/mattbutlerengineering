@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 
 interface ReplyAnnouncementInput {
   /** True from send until the reply ends, however it ends. */
@@ -19,19 +19,15 @@ interface ReplyAnnouncementInput {
  */
 export function useReplyAnnouncement({ busy, progress, done }: ReplyAnnouncementInput): string {
   const [finished, setFinished] = useState("");
-  const wasBusy = useRef(false);
+  const [prevBusy, setPrevBusy] = useState(busy);
 
-  useEffect(() => {
-    if (busy) {
-      wasBusy.current = true;
-      setFinished("");
-      return;
-    }
-    if (wasBusy.current) {
-      wasBusy.current = false;
-      setFinished(done);
-    }
-  }, [busy, done]);
+  // Derived during render, not an effect: the busy -> !busy transition must
+  // land in the same commit as the prop change, so the announcement doesn't
+  // lag a render behind (react-hooks/set-state-in-effect).
+  if (busy !== prevBusy) {
+    setPrevBusy(busy);
+    setFinished(busy ? "" : done);
+  }
 
   return busy ? progress : finished;
 }

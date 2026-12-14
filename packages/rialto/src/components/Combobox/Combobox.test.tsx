@@ -1,6 +1,7 @@
 /**
  * Unit tests for the Combobox component.
  */
+import { Profiler } from "react";
 import { describe, it, expect, vi, beforeAll } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -149,6 +150,20 @@ describe("Combobox — single select", () => {
   it("controlled value renders the selected label in the input", () => {
     render(<Combobox label="Fruit" options={options} value="apple" />);
     expect(screen.getByRole("combobox")).toHaveValue("Apple");
+  });
+
+  it("syncs the input to a controlled value change in the same commit, with no extra render", () => {
+    let commits = 0;
+    const profiled = (value: string) => (
+      <Profiler id="combobox" onRender={() => commits++}>
+        <Combobox label="Fruit" options={options} value={value} />
+      </Profiler>
+    );
+    const { rerender } = render(profiled("apple"));
+    commits = 0;
+    rerender(profiled("banana"));
+    expect(screen.getByRole("combobox")).toHaveValue("Banana");
+    expect(commits).toBe(1);
   });
 
   it("keyboard: ArrowDown then Enter selects the focused option", async () => {

@@ -4,7 +4,13 @@
  * fails closed when the issue search could not run.
  */
 import { describe, it, expect } from "vitest";
-import { extractTraceId, selectBadTurns, decideLangfuseDedup } from "../langfuse-triage.mjs";
+import {
+  extractTraceId,
+  selectBadTurns,
+  decideLangfuseDedup,
+  buildLangfuseTraceUrl,
+  buildBadTurnIssue,
+} from "../langfuse-triage.mjs";
 
 const T1 = "a".repeat(32);
 const T2 = "b".repeat(32);
@@ -67,5 +73,50 @@ describe("decideLangfuseDedup", () => {
       action: "skip",
       reason: "unparseable-candidate-id",
     });
+  });
+});
+
+describe("buildLangfuseTraceUrl (#11917)", () => {
+  it("builds the self-hosted/cloud trace route under the given base url", () => {
+    expect(buildLangfuseTraceUrl(T1, "https://cloud.langfuse.com")).toBe(
+      `https://cloud.langfuse.com/trace/${T1}`
+    );
+  });
+
+  it("strips a trailing slash from the base url", () => {
+    expect(buildLangfuseTraceUrl(T1, "https://cloud.langfuse.com/")).toBe(
+      `https://cloud.langfuse.com/trace/${T1}`
+    );
+  });
+
+  it("falls back to the EU cloud default when no base url is configured", () => {
+    expect(buildLangfuseTraceUrl(T1, "")).toBe(`https://cloud.langfuse.com/trace/${T1}`);
+  });
+});
+
+describe("buildBadTurnIssue (#11917)", () => {
+  it("carries the trace id, reasons, route, timestamp and trace link, and no chat text", () => {
+    const issue = buildBadTurnIssue(
+      { traceId: T1, reasons: ["tool-error", "thumbs-down"] },
+      { route: "/api/gen/agent", scoreTimestamp: "2026-12-14T00:00:00.000Z", langfuseBaseUrl: "" }
+    );
+    expect(issue.title).not.toMatch(/\n/);
+    expect(issue.body).toContain(`**Langfuse trace:** ${T1}`);
+    expect(issue.body).toContain("tool-error, thumbs-down");
+    expect(issue.body).toContain("/api/gen/agent");
+    expect(issue.body).toContain("2026-12-14T00:00:00.000Z");
+    expect(issue.body).toContain(`https://cloud.langfuse.com/trace/${T1}`);
+    // No prompt text, response text or feedback comments ever appear — the
+    // bad turn carries only reasons/ids, so there is nothing chat-shaped to
+    // leak in the first place.
+    expect(issue.body).not.toMatch(/user said|assistant replied|prompt:/i);
+  });
+
+  it("round-trips through extractTraceId so the next run's dedup can find it", () => {
+    const issue = buildBadTurnIssue(
+      { traceId: T2, reasons: ["tool-error"] },
+      { route: "/api/gen/agent", scoreTimestamp: "2026-12-14T00:00:00.000Z", langfuseBaseUrl: "" }
+    );
+    expect(extractTraceId(issue.body)).toBe(T2);
   });
 });

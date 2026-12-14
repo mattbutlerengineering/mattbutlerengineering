@@ -121,6 +121,22 @@ describe("TimelineTonight", () => {
       expect(screen.getByTestId("search")).toHaveTextContent("?tonight=1");
     });
 
+    it("keeps the request while the reads load, then opens the panel and spends it", () => {
+      const ui = () => (
+        <MemoryRouter initialEntries={["/timeline?tonight=open"]}>
+          <TimelineTonight />
+          <SearchProbe />
+        </MemoryRouter>
+      );
+      hooks.config = query({ isLoading: true });
+      const { rerender } = rtlRender(ui());
+      expect(screen.getByTestId("search")).toHaveTextContent("?tonight=open");
+      hooks.config = query({ data: LOADED });
+      rerender(ui());
+      expect(screen.getByText("Tonight panel (open)")).toBeInTheDocument();
+      expect(screen.getByTestId("search")).toBeEmptyDOMElement();
+    });
+
     it("asks once: a remount of the control (reads dropped, then back) does not reopen it", () => {
       // A fresh element each time: re-rendering the very same one is bailed out by React.
       const ui = () => (

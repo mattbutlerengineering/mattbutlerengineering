@@ -26,7 +26,7 @@
   },
   "e2e/availability-draft.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 5
+      "count": 1
     },
     "playwright/no-wait-for-timeout": {
       "count": 2
@@ -69,14 +69,6 @@
   },
   "e2e/availability-phone-tonight.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 1
-    }
-  },
-  "e2e/availability-phone.spec.ts": {
-    "playwright/no-raw-locators": {
-      "count": 21
-    },
-    "playwright/no-wait-for-timeout": {
       "count": 1
     }
   },

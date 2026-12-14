@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { ToastProvider } from "@mattbutlerengineering/rialto";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ApiClientError } from "@mbe/api-client";
 import type { GuestMember } from "@mbe/types";
@@ -121,6 +121,24 @@ describe("RegularsClubPanel", () => {
     await user.click(screen.getByRole("button", { name: "Revoke Alice" }));
 
     await waitFor(() => expect(mockRevoke).toHaveBeenCalledWith("g1"));
+  });
+
+  it("shows no placeholder or empty text for a load under 200 ms, then a skeleton (ADR-057)", () => {
+    vi.useFakeTimers();
+    try {
+      mockUseMembers.mockReturnValue({ data: [], isLoading: true, error: null });
+      const { container } = render(<RegularsClubPanel />, { wrapper: ToastProvider });
+      expect(screen.queryByText(/No members yet/)).toBeNull();
+      expect(
+        container.querySelector('[aria-busy="true"], [role="status"] [class*="keleton"]')
+      ).toBeNull();
+      act(() => {
+        vi.advanceTimersByTime(200);
+      });
+      expect(container.querySelector('[class*="keleton"]')).not.toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("says so when there are no members yet", () => {

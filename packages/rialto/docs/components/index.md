@@ -50,5 +50,11 @@ New component: copy [TEMPLATE.md](TEMPLATE.md) to `<Name>.md`. `scripts/componen
 | [AgentLabel](AgentLabel.md)             | Mark agent-written work            |
 | [ContextChip](ContextChip.md)           | Show what the agent can see        |
 | [UndoToast](UndoToast.md)               | Say the agent saved, with Undo     |
+| [Progress](Progress.md)                 | Show task completion or a wait     |
+| [Meter](Meter.md)                       | Show a level inside a range        |
+| [StatusLED](StatusLED.md)               | Show a state as a dot              |
+| [ErrorBoundary](ErrorBoundary.md)       | Fallback for a render error        |
+| [Tooltip](Tooltip.md)                   | Short hint on hover or focus       |
+| [DisabledTooltip](DisabledTooltip.md)   | Say why a control is disabled      |
 
 Every other component is listed in `guidance-baseline.json` and still needs a page, in batches by docs category (form-fields, feedback, layout, data-display, navigation, overlays). Tracking issue: #11925.

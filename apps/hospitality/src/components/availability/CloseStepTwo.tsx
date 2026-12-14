@@ -156,7 +156,11 @@ export function CloseStepTwo(props: CloseStepTwoProps) {
 
   return (
     <Stack gap="md">
-      {urgent && <Alert variant="warning">{t("availability.close.step2.urgent")}</Alert>}
+      {urgent && (
+        <Alert variant="warning" title={t("alertTitle.closureShortNotice")}>
+          {t("availability.close.step2.urgent")}
+        </Alert>
+      )}
       <Text variant="body" color="primary">
         {t("availability.close.step2.header", {
           count: impact.reservations,

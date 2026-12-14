@@ -16,8 +16,9 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
     return <Tag className={className}>{children}</Tag>;
   },
   Text: ({ children, className }: any) => <span className={className}>{children}</span>,
-  Alert: ({ children, variant, actions }: any) => (
+  Alert: ({ children, variant, actions, title }: any) => (
     <div data-testid="alert" data-variant={variant}>
+      {title && <p>{title}</p>}
       {children}
       {actions}
     </div>

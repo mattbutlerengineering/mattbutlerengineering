@@ -1,0 +1,7 @@
+{
+  "src/components/UndoToast/UndoToast.tsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  }
+}

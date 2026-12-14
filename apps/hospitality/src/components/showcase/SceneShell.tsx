@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Heading, Text, useScrollReveal } from "@mattbutlerengineering/rialto";
+import { Heading, Text } from "@mattbutlerengineering/rialto";
+import { useSceneReveal } from "./useSceneReveal.js";
 import { sceneById, type Claim, type SceneId } from "./service-night.js";
 import { ClaimList } from "./ClaimList.js";
 import styles from "./showcase.module.css";
@@ -21,7 +22,7 @@ interface SceneShellProps {
 export function SceneShell({ sceneId, children, claims }: SceneShellProps) {
   const { t } = useTranslation();
   const scene = sceneById(sceneId);
-  const { ref, revealed } = useScrollReveal();
+  const { ref, revealed } = useSceneReveal();
   const headingId = `${scene.id}-heading`;
 
   return (

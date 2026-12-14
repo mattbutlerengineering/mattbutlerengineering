@@ -96,6 +96,7 @@ export function AvailabilityAgenda(props: AvailabilityAgendaProps) {
                 .filter(Boolean)
                 .join(" ")}
               data-date={date}
+              data-testid={`availability-day-${date}`}
               aria-current={date === today ? "date" : undefined}
               aria-label={
                 (picked.has(date) ? t("availability.selection.selectedName", { name }) : name) +
@@ -105,7 +106,12 @@ export function AvailabilityAgenda(props: AvailabilityAgendaProps) {
               {...spaceHandlers(() => props.onToggle(date))}
             >
               {draftDates?.includes(date) && (
-                <span className={styles.draftDot} data-draft-dot aria-hidden="true" />
+                <span
+                  className={styles.draftDot}
+                  data-draft-dot
+                  data-testid="availability-draft-dot"
+                  aria-hidden="true"
+                />
               )}
               <span className={styles.date} aria-hidden="true">
                 {shownDate}

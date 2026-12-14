@@ -120,7 +120,7 @@ export function VenueCancelledCard({
         )}
 
         {shownNotice !== null && (
-          <Alert variant="warning">
+          <Alert variant="warning" title={t("alertTitle.rebookFailed")}>
             {t(`manageReservation.venueCancelled.notice.${shownNotice}`)}
           </Alert>
         )}

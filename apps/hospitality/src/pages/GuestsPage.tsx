@@ -120,7 +120,11 @@ function AddGuestDialog({ open, onClose, onSubmit }: AddGuestDialogProps) {
       }
     >
       <Stack gap="md">
-        {error && <Alert variant="error">{error}</Alert>}
+        {error && (
+          <Alert variant="error" title={t("alertTitle.guestAddFailed")}>
+            {error}
+          </Alert>
+        )}
         <Input
           label={t("guests.addDialog.name")}
           type="text"

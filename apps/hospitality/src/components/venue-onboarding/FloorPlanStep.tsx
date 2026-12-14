@@ -72,6 +72,7 @@ export function FloorPlanStep({
   const [selectedTableId, setSelectedTableId] = useState<string | null>(null);
   const [addDialogOpen, setAddDialogOpen] = useState(false);
   const [pendingSelection, setPendingSelection] = useState<TemplateSelection | null>(null);
+  const [removeConfirmOpen, setRemoveConfirmOpen] = useState(false);
   const [announcement, setAnnouncement] = useState("");
 
   const applySelection = useCallback(
@@ -141,6 +142,7 @@ export function FloorPlanStep({
 
   const handleRemoveSelected = useCallback(() => {
     if (!selectedTable) return;
+    setRemoveConfirmOpen(false);
     onRemoveTable(selectedTable.localId);
     setAnnouncement(t("onboarding.floorPlan.tableRemoved", { name: selectedTable.name }));
   }, [selectedTable, onRemoveTable, t]);
@@ -239,7 +241,7 @@ export function FloorPlanStep({
                   })}
                 </Text>
                 {!readOnly && (
-                  <Button variant="secondary" onClick={handleRemoveSelected}>
+                  <Button variant="secondary" onClick={() => setRemoveConfirmOpen(true)}>
                     {t("onboarding.floorPlan.removeTable")}
                   </Button>
                 )}
@@ -288,6 +290,16 @@ export function FloorPlanStep({
         variant="destructive"
         onConfirm={handleConfirmReplace}
         onCancel={() => setPendingSelection(null)}
+      />
+
+      <ConfirmDialog
+        open={removeConfirmOpen}
+        title={t("onboarding.floorPlan.removeTableTitle")}
+        confirmLabel={t("onboarding.floorPlan.removeTable")}
+        cancelLabel={t("onboarding.floorPlan.removeTableCancel")}
+        variant="destructive"
+        onConfirm={handleRemoveSelected}
+        onCancel={() => setRemoveConfirmOpen(false)}
       />
 
       <div role="status" aria-live="polite" aria-atomic="true" className={styles.srOnly}>

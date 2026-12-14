@@ -1,3 +1,5 @@
+import { serviceLog } from "./service-log.js";
+
 import { shadowTally } from "./shadow-summary.js";
 import type { SeatingRefusal } from "./lost-demand.js";
 import type {
@@ -154,7 +156,7 @@ function dayView(snapshot: BookingSnapshot, date: string): BookingSnapshot {
 }
 
 const CONSOLE_LOGGER: SnapshotLogger = {
-  warn: (obj, msg) => console.warn(JSON.stringify({ level: "warn", msg, ...obj })),
+  warn: (obj, msg) => serviceLog().warn(obj, msg),
 };
 
 /** Every online seating of the date, and those a guest may book now (inside the booking window). */

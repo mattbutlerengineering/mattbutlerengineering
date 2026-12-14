@@ -149,6 +149,8 @@ describe("QuickSetupForm collapsible lines", () => {
     render(<Harness initial={week()} collapsible />);
     fireEvent.click(header(LUNCH));
     fireEvent.click(screen.getByRole("button", { name: "Remove service 1" }));
+    const removeServiceDialog1 = screen.getByRole("alertdialog", { name: "Remove service 1?" });
+    fireEvent.click(within(removeServiceDialog1).getByRole("button", { name: "Remove service 1" }));
     expect(screen.queryAllByLabelText("Service name")).toHaveLength(0);
     expect(document.activeElement).toBe(header("Dinner, 5:00 PM–10:00 PM · Every day"));
   });
@@ -157,6 +159,8 @@ describe("QuickSetupForm collapsible lines", () => {
     render(<Harness initial={week()} collapsible />);
     fireEvent.click(header(DINNER));
     fireEvent.click(screen.getByRole("button", { name: "Remove service 2" }));
+    const removeServiceDialog2 = screen.getByRole("alertdialog", { name: "Remove service 2?" });
+    fireEvent.click(within(removeServiceDialog2).getByRole("button", { name: "Remove service 2" }));
     expect(document.activeElement).toBe(header(LUNCH));
   });
 

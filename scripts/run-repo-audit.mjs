@@ -75,14 +75,25 @@ export const REPO_AUDIT_CHECKS = [
     },
   },
   { name: "check-dockerfile-deps", command: "node", args: ["scripts/check-dockerfile-deps.js"] },
+  {
+    name: "check-dockerfile-hygiene",
+    command: "node",
+    args: ["scripts/check-dockerfile-hygiene.mjs"],
+  },
   { name: "check-schema-compat", command: "node", args: ["scripts/check-schema-compat.js"] },
   { name: "check-ci-dispatch", command: "node", args: ["scripts/check-ci-dispatch.mjs"] },
+  { name: "check-sri-built", command: "node", args: ["scripts/check-sri-built.mjs"] },
   {
     name: "check-pipe-to-shell-pipefail",
     command: "node",
     args: ["scripts/check-pipe-to-shell-pipefail.mjs"],
   },
   { name: "check-action-pins", command: "node", args: ["scripts/check-action-pins.mjs"] },
+  {
+    name: "check-workflow-hygiene",
+    command: "node",
+    args: ["scripts/check-workflow-hygiene.mjs"],
+  },
   {
     name: "check-pulumi-version-assertion",
     command: "node",
@@ -184,6 +195,11 @@ export const REPO_AUDIT_CHECKS = [
     name: "check-route-tools-test-coverage",
     command: "node",
     args: ["scripts/check-route-tools-test-coverage.mjs"],
+  },
+  {
+    name: "check-coverage-ratchet",
+    command: "node",
+    args: ["scripts/check-coverage-ratchet.mjs"],
   },
 ];
 

@@ -234,7 +234,9 @@ function ProposalPageContent() {
           onSettled={settle}
         />
         {awaiting && data.status === "SENT" ? (
-          <Alert variant="info">{t("proposalPage.confirmingDeposit")}</Alert>
+          <Alert variant="info" title={t("alertTitle.depositConfirming")}>
+            {t("proposalPage.confirmingDeposit")}
+          </Alert>
         ) : null}
       </Stack>
     </main>

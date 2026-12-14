@@ -584,7 +584,7 @@ export function CloseStepOne(props: CloseStepOneProps) {
       </Collapsible>
 
       {props.replacedDate && (
-        <Alert variant="warning">
+        <Alert variant="warning" title={t("alertTitle.closureReplaces")}>
           {t("availability.close.replaces", { date: fullDate(props.replacedDate) })}
         </Alert>
       )}

@@ -85,6 +85,29 @@ describe("useReservationDisplay", () => {
       expect(result.current).toHaveProperty("error");
     });
 
+    it("exposes when the data was last synced, for the page's Updated line", () => {
+      mockUseReservations.mockReturnValue({
+        data: [],
+        isLoading: false,
+        error: null,
+        refetch: vi.fn(),
+        lastSyncedAt: 1_700_000_000_000,
+      });
+
+      const { result } = renderHook(
+        () =>
+          useReservationDisplay({
+            date: "2026-01-15",
+            venueId: "v1",
+            statusFilter: "all",
+            searchQuery: "",
+          }),
+        { wrapper: createWrapper() }
+      );
+
+      expect(result.current.lastSyncedAt).toBe(1_700_000_000_000);
+    });
+
     it("exposes the underlying hook's refetch so the page can Retry (item 8)", () => {
       const refetch = vi.fn().mockResolvedValue({ error: null });
       mockUseReservations.mockReturnValue({

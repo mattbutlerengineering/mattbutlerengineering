@@ -1,0 +1,64 @@
+name: Langfuse Release Gate
+
+# Per-release Langfuse quality signal (#11917, Owner's "option 3",
+# 2026-12-13): after each successful "Deploy Services" release, computes the
+# tool-error and thumbs-down rate over the trailing 24h of Langfuse scores
+# (scripts/lib/langfuse-release-rate.mjs) and, only on a breach, files one
+# issue per bad turn through the existing langfuse-triage dedup/issue-filing
+# mechanics (scripts/langfuse-triage.mjs, scripts/lib/file-issue-cli.mjs) —
+# the same trace-id dedup and no-chat-text body the /langfuse-triage skill
+# already uses, reused rather than duplicated.
+#
+# No model call and no `/api/gen/*` request: this reads Langfuse's own scores
+# API and GitHub's issue API, so it spends nothing against the shared
+# $0.50/day GEN_DAILY_CEILING_USD.
+on:
+  workflow_run:
+    workflows: ["Deploy Services"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: langfuse-release-gate
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  signal:
+    name: Compute the per-release Langfuse quality signal
+    runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
+      - name: Compute rate and file issues on a breach
+        id: gate
+        env:
+          LANGFUSE_PUBLIC_KEY: ${{ secrets.LANGFUSE_PUBLIC_KEY }}
+          LANGFUSE_SECRET_KEY: ${{ secrets.LANGFUSE_SECRET_KEY }}
+          LANGFUSE_BASE_URL: ${{ secrets.LANGFUSE_BASE_URL }}
+          LANGFUSE_RELEASE_ROUTE: /api/gen/agent
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -o pipefail
+          node scripts/langfuse-release-gate.mjs | tee "$RUNNER_TEMP/langfuse-release-gate.log"
+
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "### Langfuse Release Gate — $(date -u +%Y-%m-%dT%H:%MZ)"
+            echo
+            echo '```'
+            cat "$RUNNER_TEMP/langfuse-release-gate.log" 2>/dev/null || echo "no output"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

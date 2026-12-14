@@ -1,3 +1,5 @@
+import { serviceLog } from "./service-log.js";
+
 /**
  * Shadow-mode comparison counts (ADR-037, #10608). The mismatch log alone cannot
  * tell "never ran" from "ran and agreed", so each caller also reports how many
@@ -18,14 +20,9 @@ const counts = new Map<ShadowCaller, Counts>();
 function flush(caller: ShadowCaller, c: Counts) {
   c.timer = null;
   if (c.compared === 0) return;
-  console.info(
-    JSON.stringify({
-      level: "info",
-      msg: "availability_pipeline_shadow_summary",
-      caller,
-      compared: c.compared,
-      mismatched: c.mismatched,
-    })
+  serviceLog().info(
+    { caller, compared: c.compared, mismatched: c.mismatched },
+    "availability_pipeline_shadow_summary"
   );
   c.compared = 0;
   c.mismatched = 0;

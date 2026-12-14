@@ -1,3 +1,5 @@
+import { serviceLog } from "../services/service-log.js";
+
 export interface UnsubscribeTokenConfig {
   secret: string;
 }
@@ -27,7 +29,7 @@ export function getUnsubscribeTokenConfig(
     }
   } else {
     if (!secret) {
-      console.warn(
+      serviceLog().warn(
         "[WARN] UNSUBSCRIBE_TOKEN_SECRET is not set. Unsubscribe tokens will use an empty secret — do not deploy this to production."
       );
     }

@@ -161,3 +161,63 @@
     min-block-size: 44px;
   }
 }
+
+/* ── rialto Button overrides ─────────────────────
+   Button wraps its children in a <span> and brings its own padding, letter
+   spacing, line height and ghost hover/active chrome. Flatten the span into
+   the flex row and restate the original look so the swap is pixel-neutral. */
+
+.root .trigger,
+.root .addVenue {
+  display: flex;
+  gap: 0;
+  border-radius: var(--rialto-radius-default);
+  font-size: var(--rialto-text-sm);
+  letter-spacing: normal;
+  line-height: inherit;
+  white-space: normal;
+  user-select: auto;
+  box-shadow: none;
+}
+
+.root .trigger > span,
+.root .addVenue > span {
+  display: contents;
+}
+
+.root .trigger {
+  background: var(--rialto-surface-recessed);
+  border: 1px solid var(--rialto-border);
+  color: var(--rialto-text-primary);
+}
+
+.root .trigger:hover {
+  background: var(--rialto-surface-matte);
+  color: var(--rialto-text-primary);
+  border-color: var(--rialto-border);
+}
+
+.root .trigger:active {
+  background: var(--rialto-surface-matte);
+}
+
+.root .trigger:focus-visible,
+.root .addVenue:focus-visible {
+  box-shadow: var(--rialto-shadow-focus);
+}
+
+.root .addVenue {
+  gap: var(--rialto-space-xs);
+  border: none;
+  color: var(--rialto-text-tertiary);
+}
+
+.root .addVenue:hover {
+  background: var(--rialto-surface-recessed);
+  color: var(--rialto-text-primary);
+  border: none;
+}
+
+.root .addVenue:active {
+  background: var(--rialto-surface-recessed);
+}
