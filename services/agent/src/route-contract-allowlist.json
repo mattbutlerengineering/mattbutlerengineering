@@ -1,0 +1,102 @@
+[
+  {
+    "key": "DELETE /api/gen/conversations/:id",
+    "gaps": ["schema"]
+  },
+  {
+    "key": "DELETE /api/gen/mcp",
+    "gaps": ["schema", "auth"]
+  },
+  {
+    "key": "DELETE /api/gen/specs/:id",
+    "gaps": ["schema"]
+  },
+  {
+    "key": "GET /api/gen/conversations",
+    "gaps": ["schema"]
+  },
+  {
+    "key": "GET /api/gen/conversations/:id",
+    "gaps": ["schema"]
+  },
+  {
+    "key": "GET /api/gen/feedback/status",
+    "gaps": ["schema"]
+  },
+  {
+    "key": "GET /api/gen/mcp",
+    "gaps": ["schema", "auth"]
+  },
+  {
+    "key": "GET /api/gen/specs",
+    "gaps": ["schema"]
+  },
+  {
+    "key": "GET /api/gen/specs/:id",
+    "gaps": ["schema", "auth"]
+  },
+  {
+    "key": "PATCH /api/gen/conversations/:id/messages/:key/proposal",
+    "gaps": ["schema"]
+  },
+  {
+    "key": "PATCH /api/gen/specs/:id/favorite",
+    "gaps": ["schema"]
+  },
+  {
+    "key": "POST /api/gen/agent",
+    "gaps": ["schema"]
+  },
+  {
+    "key": "POST /api/gen/agent/undo",
+    "gaps": ["schema"]
+  },
+  {
+    "key": "POST /api/gen/conversations",
+    "gaps": ["schema"]
+  },
+  {
+    "key": "POST /api/gen/feedback",
+    "gaps": ["schema"]
+  },
+  {
+    "key": "POST /api/gen/floor-plan-import",
+    "gaps": ["schema"]
+  },
+  {
+    "key": "POST /api/gen/form-fill",
+    "gaps": ["schema"]
+  },
+  {
+    "key": "POST /api/gen/mcp",
+    "gaps": ["schema", "auth"]
+  },
+  {
+    "key": "POST /api/gen/onboarding",
+    "gaps": ["schema"]
+  },
+  {
+    "key": "POST /api/gen/specs",
+    "gaps": ["schema"]
+  },
+  {
+    "key": "POST /api/gen/ui",
+    "gaps": ["schema"]
+  },
+  {
+    "key": "POST /v1/sessions/:id/cancel",
+    "gaps": ["schema"]
+  },
+  {
+    "key": "POST /v1/webhooks/github",
+    "gaps": ["schema", "auth"]
+  },
+  {
+    "key": "POST /v1/webhooks/remediation",
+    "gaps": ["schema", "auth"]
+  },
+  {
+    "key": "PUT /api/gen/conversations/:id/messages/:key",
+    "gaps": ["schema"]
+  }
+]
