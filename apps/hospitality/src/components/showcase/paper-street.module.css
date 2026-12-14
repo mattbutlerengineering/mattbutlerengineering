@@ -129,7 +129,6 @@
 .paperStreet [data-motion] {
   /* Loop phase 0 to 1, set inline per shape; declared so it resolves (phantom-tokens). */
   --phase: 0;
-  animation-delay: calc(var(--phase) * var(--rialto-duration-cinematic) * -1);
 }
 
 .paperStreet[data-playing] [data-motion="sway"] {
@@ -149,6 +148,11 @@
   transform-box: fill-box;
   transform-origin: center;
   animation: flap var(--rialto-duration-scene) var(--rialto-ease-smooth) 8 both;
+}
+
+/* After the shorthands above: each resets animation-delay, so the phase offset must follow them. */
+.paperStreet[data-playing] [data-motion] {
+  animation-delay: calc(var(--phase) * var(--rialto-duration-cinematic) * -1);
 }
 
 @keyframes rise {

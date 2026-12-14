@@ -25,4 +25,21 @@ describe("paper street playback", () => {
     expect(animated.length).toBeGreaterThan(0);
     expect(animated.filter(([selector]) => !selector.includes("[data-playing]"))).toEqual([]);
   });
+
+  it("applies the per-shape --phase delay after the animation shorthands, so it is not reset", () => {
+    const all = rules(css);
+    const lastShorthand = Math.max(
+      ...all.map(([selector, body], i) =>
+        /data-motion=/.test(selector) && /(^|\s)animation:/.test(body) ? i : -1
+      )
+    );
+    const phaseDelay = all.findIndex(
+      ([selector, body]) =>
+        selector.includes("[data-playing]") &&
+        /\[data-motion\]/.test(selector) &&
+        /animation-delay:[^;]*--phase/.test(body)
+    );
+    expect(lastShorthand).toBeGreaterThan(-1);
+    expect(phaseDelay).toBeGreaterThan(lastShorthand);
+  });
 });

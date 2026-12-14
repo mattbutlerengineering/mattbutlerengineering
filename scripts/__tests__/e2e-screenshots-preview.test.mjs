@@ -1,16 +1,24 @@
-// #10009: `apps/hospitality/playwright.config.ts` is shared by two workflows
-// with opposite build guarantees, so HOW the app is served is per-workflow.
+// #10009: `apps/hospitality/playwright.config.ts` is shared by two workflows,
+// so HOW the app is served is per-workflow. BOTH now serve the production
+// bundle; these cases pin that, and pin the two things that make it work.
 //
-// `e2e-screenshots.yml` builds `@mbe/hospitality...` (the DOTTED form, which
-// includes the app) and runs the whole suite on one runner. Serving the
-// production bundle instead of the dev server cuts a cold navigation from
-// 1898 ms to 1252 ms and its request count from 267 to 26 (12 navigations
-// each, measured on the repo's checkout), and the job is ~925 navigations.
+// Serving the production bundle instead of the dev server cuts a cold
+// navigation from 1898 ms to 1252 ms and its request count from 267 to 26
+// (12 navigations each, measured on the repo's checkout). Every Playwright
+// test gets a fresh context, so every `goto` pays that cost cold.
 //
-// `e2e.yml` builds `@mbe/hospitality^...` — the CARET form: the app's
-// dependencies and NOT the app. There is no `dist/` on those runners, so
-// flipping them to preview would serve nothing and fail the REQUIRED
-// `Hospitality E2E` status. These cases pin that asymmetry.
+// This file first pinned the OPPOSITE for `e2e.yml`, on the premise that its
+// runners build `@mbe/hospitality^...` — the CARET form, the app's
+// dependencies and NOT the app — so "there is no `dist/` on those runners and
+// preview would serve nothing". That premise was wrong: preview does not read
+// a `dist/` someone else built, it runs `vite build` itself inside the
+// webServer command, and the caret form supplies exactly the workspace
+// closure that build resolves against (#7042). Measured on this checkout with
+// only `pnpm build --filter '@mbe/hospitality^...'` done and `dist/` deleted,
+// `pnpm exec vite build` succeeded in 1.53 s and wrote a complete `dist/`.
+// So the caret form is sufficient, and the cases below pin it as REQUIRED for
+// the opposite reason: e2e.yml must not build the app itself, because the
+// webServer command has to be the thing that bakes in its VITE_* env.
 import { readFileSync } from "node:fs";
 
 import { load } from "js-yaml";
@@ -47,10 +55,34 @@ describe("hospitality E2E web server by workflow (#10009)", () => {
     expect(valuesFor(screenshots)).toEqual(["1"]);
   });
 
-  it("leaves e2e.yml's real-backend shards on the dev server", () => {
-    // Not "sets it to 0" — it must set nothing, so the config's default is
-    // what those shards get and there is one place to change.
-    expect(valuesFor(e2e)).toEqual([]);
+  it("opts e2e.yml's real-backend shards into the production bundle", () => {
+    // One value, from the single hospitality shard step. Exactly `"1"` for the
+    // same reason as above: every other value silently keeps the dev server.
+    expect(valuesFor(e2e)).toEqual(["1"]);
+  });
+
+  it("keeps the shards' API proxy working under preview", () => {
+    // The shards run a REAL backend and the app calls it same-origin
+    // (VITE_API_URL is the vite server itself), so the proxy is load-bearing
+    // here in a way it is not for the no-backend screenshots job. vite
+    // resolves `preview.proxy` from `server.proxy`
+    // (`proxy: preview?.proxy ?? server.proxy`, vite 8.4.1), so defining it
+    // under `server` alone covers both — but only while no `preview.proxy`
+    // exists to shadow it.
+    const vite = read("../../apps/hospitality/vite.config.ts");
+    expect(vite).toMatch(/server:\s*\{[\s\S]*?proxy:/);
+    expect(vite).not.toMatch(/preview:\s*\{[\s\S]*?proxy:/);
+  });
+
+  it("sets e2e.yml's opt-in on the same step that holds the VITE_* build env", () => {
+    // Same requirement as the screenshots job: under preview the VITE_* values
+    // are baked at BUILD time, and that build runs inside the webServer
+    // command, so it only sees the env of the step that starts Playwright.
+    const owner = steps(e2e).find((s) => ENV_KEY in (s.env ?? {}));
+    expect(owner).toBeDefined();
+    for (const key of ["VITE_AUTH_AUTHORITY", "VITE_AUTH_CLIENT_ID", "VITE_API_URL"]) {
+      expect(Object.keys(owner.env), `missing ${key}`).toContain(key);
+    }
   });
 
   it("names the variable the config actually reads", () => {
@@ -60,9 +92,10 @@ describe("hospitality E2E web server by workflow (#10009)", () => {
   });
 
   it("keeps e2e.yml building the app's dependencies and not the app", () => {
-    // The premise of the asymmetry. If a later edit made e2e.yml build the app
-    // itself, this case should be revisited deliberately rather than silently
-    // leaving those shards slower than they need to be.
+    // The caret form is what preview's own `vite build` resolves against, and
+    // building the app HERE instead would bake the workflow-level env into a
+    // bundle the webServer command then serves without rebuilding — the VITE_*
+    // values live on the test step, so that bundle would have no auth config.
     const builds = steps(e2e)
       .map((s) => String(s.run ?? ""))
       .filter((r) => r.includes("@mbe/hospitality"));

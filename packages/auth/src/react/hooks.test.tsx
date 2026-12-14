@@ -14,7 +14,7 @@ vi.mock("react-oidc-context", () => ({
   useAuth: () => mockUseAuth(),
 }));
 
-import { useAuth, useAccessToken, useRequireAuth } from "./hooks.js";
+import { useAuth, useAccessToken, useRequireAuth, useStaleSession } from "./hooks.js";
 
 const makeOIDCAuth = (overrides: Record<string, unknown> = {}) => ({
   isLoading: false,
@@ -476,5 +476,29 @@ describe("useAccessToken — context-sourced refresh errors", () => {
     const { result } = renderHook(() => useAccessToken());
 
     expect(result.current.refreshError).toBeNull();
+  });
+});
+
+describe("useStaleSession", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("reports how long an expired token has been expired", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-13T12:00:00Z"));
+    const expiresAt = Math.floor(Date.now() / 1000) - 3600;
+    mockUseAuth.mockReturnValue(makeOIDCAuth({ user: { expires_at: expiresAt, expired: true } }));
+    const { result } = renderHook(() => useStaleSession());
+    expect(result.current.expiredForMs).toBe(3600 * 1000);
+  });
+
+  it("reports nothing while the token is valid or absent", () => {
+    mockUseAuth.mockReturnValue(
+      makeOIDCAuth({ user: { expires_at: Math.floor(Date.now() / 1000) + 60, expired: false } })
+    );
+    expect(renderHook(() => useStaleSession()).result.current.expiredForMs).toBeUndefined();
+    mockUseAuth.mockReturnValue(makeOIDCAuth());
+    expect(renderHook(() => useStaleSession()).result.current.expiredForMs).toBeUndefined();
   });
 });

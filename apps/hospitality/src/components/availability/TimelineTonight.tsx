@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router";
 import { Button, Stack, Text } from "@mattbutlerengineering/rialto";
@@ -25,18 +25,15 @@ export function TimelineTonight({ selectedDate }: { readonly selectedDate?: stri
   const team = useVenueTeam({ venueId: selectedVenueId });
   const tables = useTables({ venueId: selectedVenueId ?? undefined, activeOnly: true });
   const sections = useVenueFloorPlanSections({ venueId: selectedVenueId });
-  // The Today line's link (`?tonight=open`) asks for the panel once, as the page mounts; the
-  // param is then removed so a reload or Back does not reopen it. The request is kept until the
-  // control (which waits for its reads) has mounted, then spent: a later remount (a venue
-  // switch, a Retry) must not pop the panel open again.
+  // The Today line's link (`?tonight=open`) asks for the panel once. The param is the request: it
+  // is read as it stands while the control mounts, then removed once the control (which waits for
+  // its reads) is up, so a reload, Back, or a later remount (a venue switch, a Retry) does not
+  // pop the panel open again.
   const [params, setParams] = useSearchParams();
-  const [openRequested, setOpenRequested] = useState(() => params.get(OPEN_PARAM) === "open");
+  const openRequested = params.get(OPEN_PARAM) === "open";
   const controlMounted = !!config.data && !!team.data;
   useEffect(() => {
-    if (controlMounted) setOpenRequested(false);
-  }, [controlMounted]);
-  useEffect(() => {
-    if (params.get(OPEN_PARAM) !== "open") return;
+    if (!controlMounted || !openRequested) return;
     setParams(
       (current) => {
         const next = new URLSearchParams(current);
@@ -45,7 +42,7 @@ export function TimelineTonight({ selectedDate }: { readonly selectedDate?: stri
       },
       { replace: true }
     );
-  }, [params, setParams]);
+  }, [controlMounted, openRequested, setParams]);
   if (!selectedVenueId || !selectedVenue) return null;
   const failed = [config, team].filter((read) => !read.data && read.error);
   if (failed.length > 0) {

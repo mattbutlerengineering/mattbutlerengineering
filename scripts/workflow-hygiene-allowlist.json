@@ -5,25 +5,6 @@
     "revert-watchdog.yml": ["workflow"]
   },
   "job-timeout": {
-    "circuit-breaker.yml": ["block-deploy", "circuit-breaker"],
-    "dependabot-auto-merge.yml": ["auto-merge"],
-    "dependency-freshness.yml": ["check-outdated"],
-    "deploy-services.yml": ["blocked", "ci-gate", "deploy", "report-health", "verify"],
-    "deploy-static.yml": [
-      "blocked",
-      "deploy-hospitality",
-      "deploy-marketing",
-      "deploy-rialto-web",
-      "detect-changes",
-      "report-health",
-      "rollback",
-      "verify"
-    ],
-    "drift-fix.yml": ["fix-drift"],
-    "e2e-screenshots.yml": ["screenshots"],
-    "instruction-regression.yml": ["instruction-evals"],
-    "load-test.yml": ["load-test"],
-    "merge-queue.yml": ["auto-merge"],
     "post-merge.yml": ["regenerate"],
     "pr-metrics.yml": ["track"],
     "preview-deploy.yml": ["cleanup", "comment-preview", "deploy-preview", "detect-changes"],
