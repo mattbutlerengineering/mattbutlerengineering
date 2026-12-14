@@ -1280,3 +1280,17 @@ None open (`agent-skip`: 0).
 **Threshold notes:** false positive rate over learning-loop-relevant categories (ci-fix+acmm+audit+sentry, 30d feedback) = 7/75 = 9.3% — well under the 30% loosen line. Fix effectiveness (last 30d, non-skip verifications) = 49/60 = 81.7% — healthy, no action. `verify-fixes.mjs`'s own auto-tuner: no adjustments needed this run.
 
 **tooling:** nothing new
+
+## 2026-12-14 — mbe-ui-quality
+
+- **State:** `state.mjs checkout` source `main` (ledger branch created fresh from `origin/main`, no merge needed, nothing resolved).
+- **Builds:** cli, rialto, marketing, rialto-web, hospitality all built (exit 0). Browser resolved (`chrome-headless-shell` 1243).
+- **Routes:** 40 due (+36 `unreachable:auth` hospitality, 1 `unreachable:build` rialto-web `*` no-fixture) / 39 captured / 39 audited. Marketing and hospitality had no routes planned; all 39 captures were rialto-web components.
+- **Unjudged:** 0. **Dropped tells:** 0. Judged findings: 0 (all 39 routes judged clean).
+- **Calibration stamp:** `failed` (claude-opus-5-5, rubric v3: agreement 0.4, 3 inversions vs pass mark 0.8/0). Rating pairs/record skipped; calibration not re-run.
+- **Rubric migration:** keys at r1/r2 present; `migrate --from 1|2 --to 3` rekeyed 0, retired 0.
+- **Issues:** created 1 (#12209 — rialto-web components/chat-history axe-moderate `landmark-unique`), reopened 0, commented 0; 1 seed `close` (hospitality p/:token failed-request, #11939 already closed). Seeds: 0.
+- **Fix PRs:** none — plan had no `fix_pr_candidate`.
+- **P1 breaches escalated:** 0 (0 open P1).
+- **Coverage before this fire:** 90.1% (156/173; exit 1 breach — 17 rialto-web agent components uncovered). After: 100% (173/173).
+- Blockers / stopped filing / pipeline bugs: none.

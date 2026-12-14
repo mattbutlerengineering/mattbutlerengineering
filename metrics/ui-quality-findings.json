@@ -805,10 +805,21 @@
   "hospitality|p/:token|r3|bugs/failed-request": {
     "issue": 11939,
     "carrier": "issue",
-    "state": "open",
+    "state": "closed",
+    "closed_at": "2026-12-14",
+    "state_reason": "issue_closed",
     "severity": "P2",
     "first_seen": "2026-12-13",
     "last_seen": "2026-12-13",
+    "escalated_at": null
+  },
+  "rialto-web|components/chat-history|r3|accessibility/axe-moderate": {
+    "issue": 12209,
+    "carrier": "issue",
+    "state": "open",
+    "severity": "P2",
+    "first_seen": "2026-12-14",
+    "last_seen": "2026-12-14",
     "escalated_at": null
   }
 }

@@ -692,7 +692,7 @@ export function useBookingFlow({
       }
     };
 
-    fetchDepositConfig();
+    void fetchDepositConfig();
   }, [venueSlug, stripePublishableKey, api]);
 
   // Closed dates for the booking window, fetched once so the calendar can
@@ -728,7 +728,7 @@ export function useBookingFlow({
   const goToTimeSlot = useCallback(() => {
     const holdId = flowState.data.hold?.id;
     if (holdId) {
-      releaseHold(holdId);
+      void releaseHold(holdId);
     }
     dispatch({ type: "GO_TO_TIME_SLOT" });
     if (!venueSlug) {
@@ -745,7 +745,7 @@ export function useBookingFlow({
   const goToDateParty = useCallback(() => {
     const holdId = flowState.data.hold?.id;
     if (holdId) {
-      releaseHold(holdId);
+      void releaseHold(holdId);
     }
     dispatch({ type: "GO_TO_DATE_PARTY" });
   }, [flowState.data.hold, releaseHold]);
