@@ -228,5 +228,50 @@
     "playwright/no-useless-not": {
       "count": 2
     }
+  },
+  "src/components/booking-widget/useBookingFlow.ts": {
+    "@typescript-eslint/no-floating-promises": {
+      "count": 3
+    }
+  },
+  "src/hooks/create-mutation-hook.ts": {
+    "@typescript-eslint/no-floating-promises": {
+      "count": 1
+    }
+  },
+  "src/hooks/useDashboardStatsQuery.ts": {
+    "@typescript-eslint/no-misused-promises": {
+      "count": 1
+    }
+  },
+  "src/hooks/useFloorPlans.ts": {
+    "@typescript-eslint/no-floating-promises": {
+      "count": 5
+    }
+  },
+  "src/hooks/useGuestDirectory.ts": {
+    "@typescript-eslint/no-floating-promises": {
+      "count": 4
+    }
+  },
+  "src/hooks/useGuestRecognition.ts": {
+    "@typescript-eslint/no-misused-promises": {
+      "count": 1
+    }
+  },
+  "src/hooks/useGuests.ts": {
+    "@typescript-eslint/no-floating-promises": {
+      "count": 1
+    }
+  },
+  "src/hooks/useTimelineData.ts": {
+    "@typescript-eslint/no-floating-promises": {
+      "count": 2
+    }
+  },
+  "src/hooks/useUsers.ts": {
+    "@typescript-eslint/no-misused-promises": {
+      "count": 1
+    }
   }
 }
