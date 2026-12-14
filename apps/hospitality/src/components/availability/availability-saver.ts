@@ -74,7 +74,7 @@ export function refusalSentence(refusal: SaveRefusal, t: TFunction): string {
       return t("availabilitySchedules.conflict");
     case "invalid":
       // ADR-057 rule 5: error copy never shows a server reason, so the issues stay out of the UI.
-      return describeApiError({ category: "validationError", problemDetails: {} }, t).detail;
+      return t("availabilitySchedules.invalid");
     case "stranded":
       return t("availabilitySchedules.stranded", { count: refusal.reservations.length });
     case "failed":

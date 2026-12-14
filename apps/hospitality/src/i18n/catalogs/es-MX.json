@@ -2592,6 +2592,7 @@
     "deleted": "{{name}} eliminado",
     "saveError": "No se pudo guardar",
     "conflict": "Alguien cambió la disponibilidad antes. Se está cargando la última versión. Revísala y vuelve a intentarlo.",
+    "invalid": "Esos ajustes de disponibilidad no cuadran. Revisa los horarios y las fechas, y vuelve a intentarlo.",
     "impact_one": "Se aplica a {{count}} fecha futura",
     "impact_other": "Se aplica a {{count}} fechas futuras",
     "impact_many": "Se aplica a {{count}} de fechas futuras",

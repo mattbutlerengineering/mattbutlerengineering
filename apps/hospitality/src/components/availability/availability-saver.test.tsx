@@ -15,7 +15,8 @@ vi.mock("../../hooks/useRefreshAvailability.js", () => ({ useRefreshAvailability
 import { fixtureConfig } from "./resolved-day-fixtures.js";
 import { useReloadHold } from "./use-reload-hold.js";
 import { defaultT } from "../../i18n/default-t.js";
-import { ERROR_COPY } from "../../lib/describe-api-error.js";
+import esMX from "../../i18n/catalogs/es-MX.json";
+import frCA from "../../i18n/catalogs/fr-CA.json";
 import {
   refusalSentence,
   saveRefusalOf,
@@ -225,8 +226,16 @@ describe("refusalSentence", () => {
       },
       defaultT
     );
-    expect(sentence).toBe(ERROR_COPY.validationError.detail);
+    expect(sentence).toBe(
+      "Those availability settings don’t add up. Check the hours and dates, then try again."
+    );
     expect(sentence).not.toContain("services[0]");
+    expect(sentence).not.toMatch(/party size/i);
+  });
+
+  it("carries the invalid-config sentence in es-MX and fr-CA", () => {
+    expect(esMX.availabilitySchedules.invalid).toBeTruthy();
+    expect(frCA.availabilitySchedules.invalid).toBeTruthy();
   });
 });
 
