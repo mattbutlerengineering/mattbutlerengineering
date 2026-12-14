@@ -1,13 +1,13 @@
 ---
-id: ADR-067
+id: ADR-068
 title: Every Route Declares a Schema, Auth and a Rate Limit
 status: active
 date: 2026-12-14
 ---
 
-# ADR-067: Every Route Declares a Schema, Auth and a Rate Limit
+# ADR-068: Every Route Declares a Schema, Auth and a Rate Limit
 
-Route-contract test (#12077), part 3/10b of tracker #12009, following the audit in `docs/evaluations/2026-12-13-fastify-api-practices.md` (#12076). The issue reserved this as "ADR-061"; ADR-061 to ADR-066 were taken by the time work started, so this is the next free id.
+Route-contract test (#12077), part 3/10b of tracker #12009, following the audit in `docs/evaluations/2026-12-13-fastify-api-practices.md` (#12076). The issue reserved this as "ADR-061"; ADR-061 to ADR-067 were taken by the time work started, so this is the next free id.
 
 ## Context
 

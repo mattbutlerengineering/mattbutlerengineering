@@ -4,7 +4,7 @@ import type * as Bootstrap from "@mbe/service-bootstrap";
 import type { RouteCollector } from "@mbe/service-bootstrap";
 import { venueScopeOf } from "./routes/venue-scope.js";
 
-// Route contract (ADR-067): schema, auth and rate limit on every route. The
+// Route contract (ADR-068): schema, auth and rate limit on every route. The
 // collector is installed on the app createServiceApp returns, before the
 // service registers its routes. A `venueScoped` handler counts as authenticated:
 // it runs the ADR-020 access decision itself.
@@ -34,7 +34,7 @@ vi.mock("jose", () => ({ createRemoteJWKSet: vi.fn(() => "mock-jwks"), jwtVerify
 import { assertRouteContract } from "@mbe/service-bootstrap";
 import { buildApp } from "./app.js";
 
-describe("reservations route contract (ADR-067)", () => {
+describe("reservations route contract (ADR-068)", () => {
   let app: FastifyInstance;
 
   beforeAll(async () => {

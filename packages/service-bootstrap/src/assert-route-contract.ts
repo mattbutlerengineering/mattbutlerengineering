@@ -1,5 +1,5 @@
 /**
- * Route-contract helper (ADR-067, docs/adr/ADR-067-*.md): every route a
+ * Route-contract helper (ADR-068, docs/adr/ADR-068-*.md): every route a
  * service registers declares a schema, authentication (a `require*` hook or an
  * explicit `config: { public: true }` marker) and a rate limit (the global
  * limiter inherited, or its own `config.rateLimit`; `rateLimit: false` opts

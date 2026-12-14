@@ -3,7 +3,7 @@ import type { FastifyInstance } from "fastify";
 import type * as Bootstrap from "@mbe/service-bootstrap";
 import type { RouteCollector } from "@mbe/service-bootstrap";
 
-// Route contract (ADR-067): schema, auth and rate limit on every route. The
+// Route contract (ADR-068): schema, auth and rate limit on every route. The
 // collector is installed on the app createServiceApp returns, before the
 // service registers its routes.
 const holder = vi.hoisted(() => ({ collector: undefined as RouteCollector | undefined }));
@@ -30,7 +30,7 @@ vi.mock("jose", () => ({ createRemoteJWKSet: vi.fn(() => "mock-jwks"), jwtVerify
 import { assertRouteContract } from "@mbe/service-bootstrap";
 import { buildApp } from "./app.js";
 
-describe("agent route contract (ADR-067)", () => {
+describe("agent route contract (ADR-068)", () => {
   let app: FastifyInstance;
 
   beforeAll(async () => {
