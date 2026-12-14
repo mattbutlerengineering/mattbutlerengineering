@@ -30,6 +30,7 @@ jobs:
       contains(github.event.pull_request.labels.*.name, 'has-pr') ||
       contains(github.event.pull_request.labels.*.name, 'needs-review')
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5

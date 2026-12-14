@@ -48,6 +48,7 @@ jobs:
   ci-gate:
     name: Wait for CI
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     outputs:
       blocked: ${{ steps.circuit.outputs.blocked }}
     permissions:
@@ -213,6 +214,7 @@ jobs:
     if: needs.ci-gate.outputs.blocked == 'true'
     name: Deploy Blocked
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Notify blocked
         run: |
@@ -227,6 +229,7 @@ jobs:
     # arm, a successful gate that read the breaker as open.
     if: needs.ci-gate.outputs.blocked != 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     env:
       FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
@@ -396,6 +399,7 @@ jobs:
   verify:
     name: Post-Deploy Verification
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     needs: deploy
     steps:
       - name: Verify users API health
@@ -421,6 +425,7 @@ jobs:
     needs: [deploy, verify]
     if: always()
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
       - uses: ./.github/actions/report-deploy-health
