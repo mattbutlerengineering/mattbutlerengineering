@@ -72,14 +72,6 @@
       "count": 1
     }
   },
-  "e2e/availability-phone.spec.ts": {
-    "playwright/no-raw-locators": {
-      "count": 21
-    },
-    "playwright/no-wait-for-timeout": {
-      "count": 1
-    }
-  },
   "e2e/availability-quick-setup.spec.ts": {
     "playwright/no-raw-locators": {
       "count": 1
