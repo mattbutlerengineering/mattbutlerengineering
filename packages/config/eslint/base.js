@@ -29,6 +29,28 @@ export default tseslint.config(
       "no-console": ["error", { allow: ["warn", "error", "info"] }],
     },
   },
+  // Type-checked promise safety for production TypeScript source
+  // (docs/adr/ADR-067-type-aware-promise-lint-rules-are-errors-with-suppressed-debt.md).
+  // A floating or misused promise fails silently at runtime. Existing
+  // violations sit in each package's eslint-suppressions.json (counts only
+  // shrink); a new one fails lint. The node preset repeats these rules for
+  // test files.
+  {
+    files: ["**/src/**/*.ts"],
+    // Tests stay out: several packages' tsconfig excludes them, and the project
+    // service cannot parse a file no tsconfig includes. The node preset covers
+    // node-tier tests itself.
+    ignores: ["**/generated/**", "**/*.test.ts", "**/*.spec.ts"],
+    languageOptions: {
+      parserOptions: {
+        projectService: true,
+      },
+    },
+    rules: {
+      "@typescript-eslint/no-floating-promises": "error",
+      "@typescript-eslint/no-misused-promises": "error",
+    },
+  },
   {
     ignores: ["**/dist/**", "**/node_modules/**", "**/.turbo/**"],
   }
