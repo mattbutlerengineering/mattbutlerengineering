@@ -14,6 +14,16 @@ const BARE_SKELETON_BASELINE: Record<string, number> = {};
 // Alert that stays on the page.
 const SUCCESS_ALERT_BASELINE: Record<string, number> = {};
 
+// Rule 3: a first load shows a Skeleton, not a spinner (which hides the layout).
+// Spinner, PaperLoader and Progress stay only where the ADR table justifies them:
+// LocalePicker (inline pending), TimeSlotPicker (branded guest wait),
+// LaunchStagePanel (known length).
+const NON_SKELETON_LOADER_BASELINE: Record<string, number> = {
+  "components/LocalePicker/LocalePicker.tsx": 1,
+  "components/booking-widget/TimeSlotPicker.tsx": 1,
+  "components/venue-onboarding/LaunchStagePanel.tsx": 1,
+};
+
 function tsxFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
     const path = join(dir, name);
@@ -37,6 +47,11 @@ function bareSkeletons(src: string): number {
 /** Alerts whose opening tag carries variant="success". */
 function successAlerts(src: string): number {
   return (src.match(/<Alert\b[^<]{0,200}?variant="success"/g) ?? []).length;
+}
+
+/** Non-Skeleton loaders: Spinner, PaperLoader, Progress. */
+function nonSkeletonLoaders(src: string): number {
+  return (src.match(/<(?:Spinner|PaperLoader|Progress)\b/g) ?? []).length;
 }
 
 const files = tsxFiles(__dirname).map(
@@ -80,4 +95,11 @@ ratchet(
   successAlerts,
   SUCCESS_ALERT_BASELINE,
   "confirm a save, create or send with useToast; see ADR-057"
+);
+
+ratchet(
+  "ADR-057 first loads use a Skeleton, not a spinner (ratchet)",
+  nonSkeletonLoaders,
+  NON_SKELETON_LOADER_BASELINE,
+  "use Skeleton inside SkeletonGroup for a first load; see ADR-057"
 );
