@@ -15,6 +15,7 @@ import { minuteText } from "./closure-band.js";
 import { conflictOf } from "./conflict-problem.js";
 import { onlineSeatingLeft } from "./online-seatings.js";
 import { refusalSentence, useAvailabilitySaver } from "./availability-saver.js";
+import { ErrorRetryBanner } from "../ErrorRetryBanner.js";
 
 export interface OnlinePausedBannerProps {
   readonly venueId: string;
@@ -36,6 +37,8 @@ export function OnlinePausedBanner({ venueId, state, rule, canResume }: OnlinePa
   const saver = useAvailabilitySaver(venueId);
   const refresh = useRefreshAvailability();
   const [resuming, setResuming] = useState(false);
+  // A refusal stays beside the banner, where it can be re-read (ADR-057); a retry clears it.
+  const [failure, setFailure] = useState<{ title: string; text: string } | null>(null);
   const format = useVenueFormat();
   const now = useNow();
   const { timeZone } = format;
@@ -50,14 +53,14 @@ export function OnlinePausedBanner({ venueId, state, rule, canResume }: OnlinePa
   const others = (rule.bookingTypes ?? []).filter((channel) => channel !== "online");
 
   const refused = (description: string) =>
-    toast({
+    setFailure({
       title: t(waiting ? "availability.paused.removeError" : "availability.paused.resumeError"),
-      description,
-      variant: "error",
+      text: description,
     });
 
   const resume = async () => {
     setResuming(true);
+    setFailure(null);
     try {
       if (others.length === 0) {
         // What this banner read of the pause: a channel a teammate added since would go with it.
@@ -94,37 +97,40 @@ export function OnlinePausedBanner({ venueId, state, rule, canResume }: OnlinePa
   };
 
   return (
-    <Banner
-      variant="warning"
-      action={
-        canResume ? (
-          <Button variant="secondary" onClick={() => void resume()} isLoading={resuming}>
-            {t(waiting ? "availability.paused.remove" : "availability.paused.resume")}
-          </Button>
-        ) : undefined
-      }
-    >
-      {waiting ? (
-        t(
-          // A closed day or a day with no online service has no earlier seatings to promise.
-          onlineSeatingLeft(state.config, timeZone, today, minute)
-            ? "availability.paused.waiting"
-            : "availability.paused.waitingNoneToday",
-          { time: minuteText(waitingFrom, t, format), count: clockHour(waitingFrom) }
-        )
-      ) : (
-        <>
-          <Text as="span" variant="body">
-            {t("availability.paused.banner")}
-          </Text>{" "}
-          {/* Only an open-ended pause or one the Pause dialog marked is shown, so it can say its end. */}
-          <Text as="span" variant="caption" color="secondary">
-            {end.kind === "open"
-              ? t("availability.paused.noEnd")
-              : t("availability.paused.bannerEnds", { end: pauseEndText(end, t, format) })}
-          </Text>
-        </>
-      )}
-    </Banner>
+    <div data-testid="online-paused">
+      <Banner
+        variant="warning"
+        action={
+          canResume ? (
+            <Button variant="secondary" onClick={() => void resume()} isLoading={resuming}>
+              {t(waiting ? "availability.paused.remove" : "availability.paused.resume")}
+            </Button>
+          ) : undefined
+        }
+      >
+        {waiting ? (
+          t(
+            // A closed day or a day with no online service has no earlier seatings to promise.
+            onlineSeatingLeft(state.config, timeZone, today, minute)
+              ? "availability.paused.waiting"
+              : "availability.paused.waitingNoneToday",
+            { time: minuteText(waitingFrom, t, format), count: clockHour(waitingFrom) }
+          )
+        ) : (
+          <>
+            <Text as="span" variant="body">
+              {t("availability.paused.banner")}
+            </Text>{" "}
+            {/* Only an open-ended pause or one the Pause dialog marked is shown, so it can say its end. */}
+            <Text as="span" variant="caption" color="secondary">
+              {end.kind === "open"
+                ? t("availability.paused.noEnd")
+                : t("availability.paused.bannerEnds", { end: pauseEndText(end, t, format) })}
+            </Text>
+          </>
+        )}
+      </Banner>
+      {failure && <ErrorRetryBanner title={failure.title} error={failure.text} />}
+    </div>
   );
 }

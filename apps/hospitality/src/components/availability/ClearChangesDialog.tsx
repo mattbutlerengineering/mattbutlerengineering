@@ -1,5 +1,6 @@
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ConfirmDialog, useToast } from "@mattbutlerengineering/rialto";
+import { Alert, Button, ConfirmDialog, Dialog } from "@mattbutlerengineering/rialto";
 import type { AvailabilityConfigState } from "@mbe/types";
 import { useAvailabilityUndo } from "../../hooks/useAvailabilityUndo.js";
 import { refusalSentence, useAvailabilitySaver } from "./availability-saver.js";
@@ -17,13 +18,13 @@ export interface ClearChangesDialogProps {
 
 /**
  * Clear changes (ux.md F-MS): the selected dates drop their own hours changes and follow their
- * schedule again. Asks first, then offers Undo. A refusal is a toast, since the confirmation is
- * a modal and would hide an inline alert.
+ * schedule again. Asks first, then offers Undo. A refusal replaces the question with an error
+ * Alert in a dialog of its own, so it can be re-read until closed (ADR-057), not a toast.
  */
 export function ClearChangesDialog(props: ClearChangesDialogProps) {
   const { open, venueId, state, dates, onClose, onFinished } = props;
   const { t } = useTranslation();
-  const { toast } = useToast();
+  const [refusal, setRefusal] = useState<string | null>(null);
   const offerUndo = useAvailabilityUndo();
   const saver = useAvailabilitySaver(venueId, {
     offerUndo: (title, saved) => offerUndo({ venueId, saved, title }),
@@ -43,9 +44,30 @@ export function ClearChangesDialog(props: ClearChangesDialogProps) {
       onFinished();
       return;
     }
-    toast({ variant: "error", title: refusalSentence(result, t), duration: 8000 });
+    setRefusal(refusalSentence(result, t));
+  };
+
+  const closeRefusal = () => {
+    setRefusal(null);
     onClose();
   };
+
+  if (refusal !== null) {
+    return (
+      <Dialog
+        open={open}
+        onClose={closeRefusal}
+        title={t("availability.selection.clearDialog.failedTitle")}
+        footer={
+          <Button variant="secondary" onClick={closeRefusal}>
+            {t("availability.selection.clearDialog.failedClose")}
+          </Button>
+        }
+      >
+        <Alert variant="error">{refusal}</Alert>
+      </Dialog>
+    );
+  }
 
   return (
     <ConfirmDialog
