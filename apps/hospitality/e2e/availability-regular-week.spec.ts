@@ -624,7 +624,7 @@ test.describe("Why this day: Remove and Edit special hours (#7981)", () => {
         // Edit opens the editor on its rows (#8752): the read view's "Edit Dinner" button is gone,
         // and focus is in the first field of the service's row.
         await expect(drawer.getByRole("button", { name: c.service })).toHaveCount(0);
-        const editor = drawer.getByTestId("service-row").first().getByRole("textbox").first();
+        const editor = drawer.getByTestId("service-row").first().getByRole("combobox").first();
         await expect(editor).toBeFocused();
         // Not `ratio: 1`: with the brand fonts loaded, rows sit on fractional pixels and the
         // field can land 1/32 px past the drawer's edge (measured 0.99929 on phone, fr-CA).
