@@ -32,6 +32,8 @@ export interface UseReservationDisplayResult {
   error: Error | null;
   /** Re-runs the list query; resolves with `error: null` on success so Retry can speak. */
   refetch: () => Promise<{ error: Error | null }>;
+  /** Epoch ms the data was last confirmed synced; undefined until a fetch or cache read lands. */
+  lastSyncedAt: number | undefined;
 }
 
 /* ── Hook ────────────────────────────────────────────── */
@@ -48,7 +50,7 @@ export function useReservationDisplay({
   searchQuery,
   limit = 50,
 }: UseReservationDisplayParams): UseReservationDisplayResult {
-  const { data, isLoading, error, refetch } = useReservations({
+  const { data, isLoading, error, refetch, lastSyncedAt } = useReservations({
     date,
     venueId,
     limit,
@@ -83,5 +85,5 @@ export function useReservationDisplay({
     return result;
   }, [allReservations, statusFilter, searchQuery]);
 
-  return { data, stats, filteredData, isLoading, error, refetch };
+  return { data, stats, filteredData, isLoading, error, refetch, lastSyncedAt };
 }

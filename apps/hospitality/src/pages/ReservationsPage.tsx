@@ -146,7 +146,6 @@ export function ReservationsPage() {
   const selectedDate = params.date;
   const statusFilter = params.status;
   const [searchQuery, setSearchQuery] = useState("");
-  const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const [showNewReservationDialog, setShowNewReservationDialog] = useState(false);
   // ⌘K "New Reservation" lands here as `?new=true` (architecture § Amendment 2026-09-04): the
   // intent is derived on render — no state, no effect — and stripped when the dialog closes.
@@ -169,6 +168,7 @@ export function ReservationsPage() {
     isLoading,
     error: queryError,
     refetch,
+    lastSyncedAt,
   } = useReservationDisplay({
     date: selectedDate,
     venueId: selectedVenueId ?? undefined,
@@ -229,10 +229,10 @@ export function ReservationsPage() {
     }
   };
 
-  useEffect(() => {
-    if (!data) return;
-    setLastUpdated(new Date());
-  }, [data]);
+  const lastUpdated = useMemo(
+    () => (lastSyncedAt === undefined ? null : new Date(lastSyncedAt)),
+    [lastSyncedAt]
+  );
 
   const showLoading = isLoading && (data === undefined || data.length === 0);
   const loaded = !isLoading && !errorDescription;
