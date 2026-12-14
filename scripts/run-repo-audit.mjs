@@ -75,6 +75,11 @@ export const REPO_AUDIT_CHECKS = [
     },
   },
   { name: "check-dockerfile-deps", command: "node", args: ["scripts/check-dockerfile-deps.js"] },
+  {
+    name: "check-dockerfile-hygiene",
+    command: "node",
+    args: ["scripts/check-dockerfile-hygiene.mjs"],
+  },
   { name: "check-schema-compat", command: "node", args: ["scripts/check-schema-compat.js"] },
   { name: "check-ci-dispatch", command: "node", args: ["scripts/check-ci-dispatch.mjs"] },
   {

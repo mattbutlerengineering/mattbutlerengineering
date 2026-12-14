@@ -65,6 +65,7 @@ This directory contains Architecture Decision Records (ADRs) documenting signifi
 | [ADR-057](ADR-057-loading-success-and-failure-have-one-pattern-each.md)                 | Loading, Success and Failure Have One Pattern Each                                               | active                        | 2026-12-13 |
 | [ADR-058](ADR-058-illustrated-scenes-are-paper-dioramas-cut-from-tokens.md)             | Illustrated Scenes Are Paper Dioramas Cut From Tokens                                            | active                        | 2026-12-13 |
 | [ADR-059](ADR-059-chat-conversations-are-author-only-and-kept-30-days.md)               | Chat Conversations Are Author-Only, Kept 30 Days and Never Logged                                | active                        | 2026-12-13 |
+| [ADR-060](ADR-060-dockerfile-hygiene-is-a-ratcheted-repo-audit-check.md)                | Dockerfile Hygiene Is a Ratcheted repo-audit Check                                               | active                        | 2026-12-14 |
 
 ## Format
 
