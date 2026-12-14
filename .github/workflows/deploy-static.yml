@@ -31,6 +31,7 @@ jobs:
   detect-changes:
     name: Detect Changes
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     outputs:
       blocked: ${{ steps.circuit.outputs.blocked }}
       marketing: ${{ steps.result.outputs.marketing }}
@@ -138,6 +139,7 @@ jobs:
     if: needs.detect-changes.outputs.blocked == 'true'
     name: Deploy Blocked
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Notify blocked
         run: |
@@ -148,6 +150,7 @@ jobs:
     needs: detect-changes
     if: needs.detect-changes.outputs.blocked != 'true' && needs.detect-changes.outputs.marketing == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     # `Collect repo stats` searches the issues/PR API for `is:pr is:merged`, so
     # the job token needs read on both. A token missing pull-request access is
     # not refused — the search answers 200 with `total_count: 0`, because results
@@ -268,6 +271,7 @@ jobs:
     needs: detect-changes
     if: needs.detect-changes.outputs.blocked != 'true' && needs.detect-changes.outputs.hospitality == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
 
@@ -362,6 +366,7 @@ jobs:
     needs: detect-changes
     if: needs.detect-changes.outputs.blocked != 'true' && needs.detect-changes.outputs.rialto-web == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
 
@@ -440,6 +445,7 @@ jobs:
   verify:
     name: Post-Deploy Verification
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     needs: [detect-changes, deploy-marketing, deploy-hospitality, deploy-rialto-web]
     if: |
       always() &&
@@ -480,6 +486,7 @@ jobs:
   rollback:
     name: Rollback Failed Deploys
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     needs: [detect-changes, deploy-marketing, deploy-hospitality, deploy-rialto-web, verify]
     if: failure() && needs.verify.result == 'failure'
     steps:
@@ -535,6 +542,7 @@ jobs:
       [detect-changes, deploy-marketing, deploy-hospitality, deploy-rialto-web, verify, rollback]
     if: always()
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
 
