@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   COST_CEILING_USD,
+  DEPLOY_COST_CEILING_USD,
+  DEPLOY_PROMPTS,
   ESTIMATED_COST_PER_REQUEST_USD,
   F36_COST_CEILING_USD,
   F36_PROMPTS,
@@ -22,6 +24,29 @@ const element = (type = "StatusLED") => ({
   element: { id: "e", type, props: {}, children: [] },
 });
 const prompt = (overrides = {}) => ({ id: "p", prompt: "hi", expect: "any", ...overrides });
+
+describe("DEPLOY_PROMPTS (#11917)", () => {
+  // The Owner's option 2 scope is "a small probe", not the original issue's
+  // literal "at least five" (#11917 narrowing comment, 2026-12-13) — a few
+  // prompts, deliberately fewer than the daily PROBE_PROMPTS set.
+  it("is a small set, smaller than the daily probe, with unique ids", () => {
+    expect(DEPLOY_PROMPTS.length).toBeGreaterThanOrEqual(2);
+    expect(DEPLOY_PROMPTS.length).toBeLessThan(PROBE_PROMPTS.length);
+    expect(new Set(DEPLOY_PROMPTS.map((p) => p.id)).size).toBe(DEPLOY_PROMPTS.length);
+  });
+
+  it("never includes a write prompt the probe would have to confirm", () => {
+    expect(DEPLOY_PROMPTS.every((p) => p.expect !== "confirm")).toBe(true);
+  });
+
+  it("has its own cost ceiling sized to its own prompt count, never raising COST_CEILING_USD", () => {
+    expect(DEPLOY_COST_CEILING_USD).toBeCloseTo(
+      DEPLOY_PROMPTS.length * ESTIMATED_COST_PER_REQUEST_USD,
+      6
+    );
+    expect(DEPLOY_COST_CEILING_USD).toBeLessThan(COST_CEILING_USD);
+  });
+});
 
 describe("PROBE_PROMPTS", () => {
   it("has at least 8 prompts with unique ids", () => {

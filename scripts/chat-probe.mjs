@@ -15,6 +15,8 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
+  DEPLOY_COST_CEILING_USD,
+  DEPLOY_PROMPTS,
   F36_COST_CEILING_USD,
   F36_PROMPTS,
   buildIssue,
@@ -63,9 +65,16 @@ async function main() {
 
   // workflow_dispatch `set: f36` sends the F36 verification prompts (#9470)
   // instead of the daily set, under its own, explicitly raised, cost ceiling.
+  // `CHAT_PROBE_SET=deploy` (chat-path-deploy-probe.yml, #11917) sends the
+  // small per-deploy set instead, under its own, smaller ceiling.
   const isF36Set = process.env.CHAT_PROBE_SET === "f36";
-  const prompts = isF36Set ? F36_PROMPTS : undefined;
-  const guard = isF36Set ? createCostGuard({ ceilingUsd: F36_COST_CEILING_USD }) : undefined;
+  const isDeploySet = process.env.CHAT_PROBE_SET === "deploy";
+  const prompts = isF36Set ? F36_PROMPTS : isDeploySet ? DEPLOY_PROMPTS : undefined;
+  const guard = isF36Set
+    ? createCostGuard({ ceilingUsd: F36_COST_CEILING_USD })
+    : isDeploySet
+      ? createCostGuard({ ceilingUsd: DEPLOY_COST_CEILING_USD })
+      : undefined;
 
   const send = async (body) => {
     const response = await fetch(chatUrl, {
