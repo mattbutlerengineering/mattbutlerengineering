@@ -504,6 +504,11 @@
           "notThis": "Free text the agent has to parse."
         },
         {
+          "need": "Find and resume a past chat",
+          "use": ["ChatHistory"],
+          "notThis": "Listbox: it has no search, delete or resume."
+        },
+        {
           "need": "Show what an agent is doing, step by step",
           "use": ["AgentActivity"],
           "notThis": "A single spinner line, which hides what is happening."

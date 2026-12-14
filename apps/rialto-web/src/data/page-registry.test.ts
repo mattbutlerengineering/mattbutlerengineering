@@ -301,6 +301,7 @@ describe("PageRegistry — Chat & Agent section (#11998)", () => {
     { id: "agent-label", label: "Agent Label" },
     { id: "undo-toast", label: "Undo Toast" },
     { id: "context-chip", label: "Context Chip" },
+    { id: "chat-history", label: "Chat History" },
   ] as const;
 
   it.each(CHAT_PAGES)("registers $id in the Chat & Agent category", (page) => {

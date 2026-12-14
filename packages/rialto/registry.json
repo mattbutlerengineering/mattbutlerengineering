@@ -1129,6 +1129,107 @@
       "slots": []
     },
     {
+      "name": "ChatHistory",
+      "description": "Props for ChatHistory, a searchable list of past chat threads with resume, a New chat\naction and an inline delete confirm. Presentational: data and actions come in through\nprops, and it never reads the network or any store.",
+      "importPath": "@mattbutlerengineering/rialto",
+      "props": [
+        {
+          "name": "conversations",
+          "type": "readonly ChatHistoryConversation[]",
+          "required": true
+        },
+        {
+          "name": "activeId",
+          "type": "string | undefined",
+          "required": false,
+          "description": "The thread that is open now; it takes the list's tab stop and `aria-current`."
+        },
+        {
+          "name": "onOpen",
+          "type": "(id: string) => void",
+          "required": true
+        },
+        {
+          "name": "onNew",
+          "type": "() => void",
+          "required": true
+        },
+        {
+          "name": "onDelete",
+          "type": "(id: string) => void",
+          "required": true,
+          "description": "Called only after the person confirms the inline question."
+        },
+        {
+          "name": "state",
+          "type": "\"error\" | \"ready\" | \"loading\" | undefined",
+          "required": false,
+          "description": "`loading` shows a skeleton; `error` shows a retry alert. Default `ready`.",
+          "default": "\"ready\"",
+          "values": [
+            "error",
+            "loading",
+            "ready"
+          ]
+        },
+        {
+          "name": "onRetry",
+          "type": "(() => void) | undefined",
+          "required": false
+        },
+        {
+          "name": "now",
+          "type": "number | Date | undefined",
+          "required": false,
+          "description": "The moment relative times are measured from. Defaults to when the list mounted."
+        }
+      ],
+      "slots": [
+        "children"
+      ],
+      "keyboard": [
+        {
+          "press": "Tab",
+          "action": "One tab stop in the list, on the open or first thread"
+        },
+        {
+          "press": "ArrowUp",
+          "action": "Moves to the previous thread"
+        },
+        {
+          "press": "ArrowDown",
+          "action": "Moves to the next thread"
+        },
+        {
+          "press": "Home",
+          "action": "Moves to the first thread"
+        },
+        {
+          "press": "End",
+          "action": "Moves to the last thread"
+        },
+        {
+          "press": "Enter",
+          "action": "Opens the focused thread"
+        },
+        {
+          "press": "Delete",
+          "action": "Asks to delete the focused thread"
+        },
+        {
+          "press": "Escape",
+          "action": "Cancels the delete question"
+        }
+      ]
+    },
+    {
+      "name": "ChatHistoryConversation",
+      "description": "One past chat thread the list shows: its id, plain-text title, last update and whether it waits for an answer.",
+      "importPath": "@mattbutlerengineering/rialto",
+      "props": [],
+      "slots": []
+    },
+    {
       "name": "ChatMessage",
       "description": "One turn of a `ChatPanel` conversation, from the user or the assistant.",
       "importPath": "@mattbutlerengineering/rialto",

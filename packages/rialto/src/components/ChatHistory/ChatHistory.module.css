@@ -1,0 +1,207 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rialto-space-sm);
+  min-inline-size: 0;
+  padding: var(--rialto-space-md);
+  font-family: var(--rialto-font-sans);
+  font-size: var(--rialto-text-sm);
+  color: var(--rialto-text-primary);
+  background: var(--rialto-surface-elevated);
+  border: 1px solid var(--rialto-border);
+  border-radius: var(--rialto-radius-soft);
+}
+
+/* Fades in only when the component renders it (not under reduced motion). */
+.enter {
+  animation: historyIn var(--rialto-duration-standard) var(--rialto-ease-smooth) both;
+}
+
+@keyframes historyIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.new,
+.retry,
+.danger,
+.keep {
+  min-block-size: 44px;
+  padding: var(--rialto-space-xs) var(--rialto-space-md);
+  font-family: inherit;
+  font-size: var(--rialto-text-sm);
+  border-radius: var(--rialto-radius-default);
+  cursor: pointer;
+  transition:
+    border-color var(--rialto-duration-fast) var(--rialto-ease-precision),
+    box-shadow var(--rialto-duration-fast) var(--rialto-ease-precision);
+}
+
+.new {
+  color: var(--rialto-text-on-accent);
+  background: var(--rialto-accent);
+  border: 1px solid var(--rialto-accent);
+}
+
+.retry,
+.keep {
+  color: var(--rialto-text-primary);
+  background: transparent;
+  border: 1px solid var(--rialto-border);
+}
+
+.danger {
+  color: var(--rialto-text-primary);
+  background: var(--rialto-surface-elevated);
+  border: 1px solid var(--rialto-border-strong);
+}
+
+.retry:hover,
+.keep:hover,
+.danger:hover {
+  border-color: var(--rialto-border-strong);
+}
+
+.search {
+  min-block-size: 44px;
+  padding: var(--rialto-space-xs) var(--rialto-space-sm);
+  font-family: inherit;
+  font-size: var(--rialto-text-sm);
+  color: var(--rialto-text-primary);
+  background: var(--rialto-surface-elevated);
+  border: 1px solid var(--rialto-border);
+  border-radius: var(--rialto-radius-default);
+}
+
+.new:focus-visible,
+.retry:focus-visible,
+.danger:focus-visible,
+.keep:focus-visible,
+.search:focus-visible,
+.open:focus-visible,
+.delete:focus-visible {
+  outline: var(--rialto-focus-ring-width) solid transparent;
+  box-shadow: var(--rialto-shadow-focus);
+}
+
+.live {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.note {
+  margin: 0;
+  padding: var(--rialto-space-md);
+  color: var(--rialto-text-secondary);
+  text-align: center;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rialto-space-2xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  min-block-size: 44px;
+  border-radius: var(--rialto-radius-default);
+}
+
+.row:hover {
+  background: var(--rialto-accent-muted);
+}
+
+.active {
+  background: var(--rialto-accent-muted);
+}
+
+.open {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--rialto-space-2xs);
+  min-block-size: 44px;
+  min-inline-size: 0;
+  padding: var(--rialto-space-xs) var(--rialto-space-sm);
+  font-family: inherit;
+  font-size: var(--rialto-text-sm);
+  color: var(--rialto-text-primary);
+  text-align: start;
+  background: transparent;
+  border: 0;
+  border-radius: var(--rialto-radius-default);
+  cursor: pointer;
+}
+
+.title {
+  overflow: hidden;
+  font-weight: var(--rialto-weight-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--rialto-space-sm);
+  color: var(--rialto-text-secondary);
+}
+
+.pending {
+  color: var(--rialto-text-primary);
+  font-weight: var(--rialto-weight-medium);
+}
+
+.delete {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  inline-size: 44px;
+  block-size: 44px;
+  padding: 0;
+  color: var(--rialto-text-secondary);
+  background: transparent;
+  border: 0;
+  border-radius: var(--rialto-radius-default);
+  cursor: pointer;
+}
+
+.delete:hover {
+  color: var(--rialto-text-primary);
+}
+
+.icon {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+}
+
+.confirm {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: var(--rialto-space-sm);
+  align-items: center;
+  padding: var(--rialto-space-xs) var(--rialto-space-sm);
+}
+
+.ask {
+  flex: 1 1 auto;
+  font-weight: var(--rialto-weight-medium);
+}
