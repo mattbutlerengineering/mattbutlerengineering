@@ -323,6 +323,8 @@
       "emptyFloorBody": "Agrega mesas con el botón de arriba, o elige una distribución para partir de ella.",
       "selected": "{{name}} · {{seats}} · {{shape}}",
       "removeTable": "Eliminar mesa",
+      "removeTableTitle": "¿Eliminar esta mesa?",
+      "removeTableCancel": "Conservar mesa",
       "selectHintReadOnly": "Selecciona una mesa para ver sus detalles.",
       "selectHint": "Selecciona una mesa para moverla o eliminarla.",
       "narrowViewport": "Acomodar mesas requiere una pantalla más ancha. Tu distribución está guardada; ábrela en una computadora para moverlas.",
@@ -2968,6 +2970,8 @@
       "addService": "Agregar otro servicio",
       "serviceAdded": "Servicio {{n}} agregado",
       "removeService": "Quitar servicio {{n}}",
+      "removeServiceTitle": "¿Quitar el servicio {{n}}?",
+      "removeServiceCancel": "Conservar servicio",
       "differentDays": "Días distintos para este servicio",
       "useSharedDays": "Usar los días compartidos",
       "runsOn": "{{service}} se ofrece estos días",
@@ -2982,6 +2986,8 @@
       "differentHours": "Horarios distintos en algunos días",
       "blockLegend": "{{service}}: horarios distintos",
       "removeBlock": "Quitar estos horarios",
+      "removeBlockTitle": "¿Quitar estos horarios?",
+      "removeBlockCancel": "Conservar horarios",
       "line": {
         "otherHours": "otros horarios {{days}}",
         "nextDay": "(día siguiente)"

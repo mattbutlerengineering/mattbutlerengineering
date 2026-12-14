@@ -319,6 +319,8 @@
       "emptyFloorBody": "Add tables with the button above, or pick a layout to start from one.",
       "selected": "{{name}} · {{seats}} · {{shape}}",
       "removeTable": "Remove table",
+      "removeTableTitle": "Remove this table?",
+      "removeTableCancel": "Keep table",
       "selectHintReadOnly": "Select a table to see its details.",
       "selectHint": "Select a table to move or remove it.",
       "narrowViewport": "Arranging tables needs a wider screen. Your layout is saved — open it on a desktop to move things around.",
@@ -2895,6 +2897,8 @@
       "addService": "Add another service",
       "serviceAdded": "Service {{n}} added",
       "removeService": "Remove service {{n}}",
+      "removeServiceTitle": "Remove service {{n}}?",
+      "removeServiceCancel": "Keep service",
       "differentDays": "Different days for this service",
       "useSharedDays": "Use the shared days",
       "runsOn": "{{service}} runs on",
@@ -2909,6 +2913,8 @@
       "differentHours": "Different hours on some days",
       "blockLegend": "{{service}}: different hours",
       "removeBlock": "Remove these hours",
+      "removeBlockTitle": "Remove these hours?",
+      "removeBlockCancel": "Keep hours",
       "line": {
         "otherHours": "other hours {{days}}",
         "nextDay": "(next day)"
