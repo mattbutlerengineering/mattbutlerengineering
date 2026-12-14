@@ -18,12 +18,17 @@ software (10x moves, not polish) and land them as one docs-only PR under
 `docs/ideas/`. It is not `/ideate`: those are small, charter-bound proposals.
 These are for the Owner to read and promote by hand.
 
-**Cadence.** Mondays at 07:13 PT. It has shipped a PR every Monday since
+**Cadence.** Mondays at 07:13 PT. It has shipped a PR weekly since
 2026-10-11.
 
 **Liveness.** The routine posts no heartbeat. `scripts/routine-liveness.mjs`
 reads its weekly PR through `scripts/routines/mbe-big-ideas.json` (a `pr-title`
 signature matching `docs(ideas): weekly big-ideas YYYY-MM-DD`, `periodDays: 7`).
+
+**Comment marker (#9428).** This routine posts no issue or PR comments (it only
+opens its docs PR), so the live prompt carries no `<!-- mbe-automation -->`
+instruction; the marker is named here so `automation-marker-coverage.test.mjs`
+sees the exemption is deliberate. Add it to the prompt if the routine ever comments.
 
 ## Prompt
 
