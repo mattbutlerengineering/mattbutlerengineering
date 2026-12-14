@@ -62,11 +62,6 @@
       "count": 2
     }
   },
-  "e2e/availability-quick-setup.spec.ts": {
-    "playwright/no-raw-locators": {
-      "count": 1
-    }
-  },
   "e2e/availability-regular-week.spec.ts": {
     "playwright/no-raw-locators": {
       "count": 4

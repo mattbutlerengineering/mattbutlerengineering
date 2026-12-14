@@ -56,7 +56,7 @@ test.describe("Availability quick setup (F1)", () => {
     await mockedPage.getByRole("button", { name: "Save and open bookings" }).click();
 
     // Saved from the calendar route, the card gives way to the calendar (#9944 S6a).
-    await expect(mockedPage.locator("button[data-date]").first()).toBeVisible();
+    await expect(mockedPage.getByRole("gridcell").first().getByRole("button")).toBeVisible();
     expect(state.savedBody()).toMatchObject({ expectedVersion: 3 });
   });
 
