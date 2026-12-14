@@ -69,7 +69,7 @@
   },
   "e2e/availability-scenarios.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 5
+      "count": 3
     }
   },
   "e2e/availability-step-two-refusals.spec.ts": {

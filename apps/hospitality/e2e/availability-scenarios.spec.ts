@@ -82,7 +82,7 @@ test.describe("Availability scenarios (PRD 18)", () => {
 
     // The services are lines (#8690): each says its name, hours and days. The first is open on
     // arrival and shows its fields; opening another shows that one's.
-    await expect(weekPanel(page).locator('button[id$="-line-header"]')).toHaveCount(2);
+    await expect(weekPanel(page).getByTestId("service-line-header")).toHaveCount(2);
     await expect(
       weekPanel(page).getByRole("button", { name: /^Lunch ?, 11:30 AM.*Mon–Fri/, expanded: true })
     ).toBeVisible();
@@ -109,7 +109,7 @@ test.describe("Availability scenarios (PRD 18)", () => {
     await railLink(page, "Calendar").click();
     await expect(page.getByRole("grid")).toBeVisible();
     await railLink(page, "Regular hours").click();
-    await expect(weekPanel(page).locator('button[id$="-line-header"]')).toHaveCount(2);
+    await expect(weekPanel(page).getByTestId("service-line-header")).toHaveCount(2);
   });
 
   test("S1 / W11: dinner Tue–Sat, closing 10:00 PM, on an existing week (budget 6)", async ({
