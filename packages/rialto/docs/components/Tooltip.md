@@ -16,7 +16,7 @@ Hidden by default; shown after `delay` (default 400 ms) on hover, and on focus w
 
 ## Accessibility
 
-- The bubble is `role="tooltip"`. The trigger gets `aria-describedby` pointing at it, merged with any id you already set.
+- The bubble is `role="tooltip"`. While the bubble is open the trigger gets `aria-describedby` pointing at it, merged with any id you already set.
 - Keyboard: Tab to the trigger shows it, Escape hides it, and focus stays on the trigger.
 - A tooltip is a description, not a name: an icon-only control still needs its own `aria-label`.
 - Touch has no hover: do not hide required information here. Show on focus does not help touch users.

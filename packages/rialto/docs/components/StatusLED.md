@@ -18,7 +18,7 @@ A state that has a few named values (live, warning, off). With a `label` it is a
 
 - With `label`: `role="img"` and `aria-label`. Without: `role="presentation"` and `aria-hidden`.
 - Colour is the only visual cue. Always pair it with text or a `label`; never let red versus green carry the meaning alone.
-- `pulse` is decorative motion; keep it off for anything that must not distract.
+- `pulse` is decorative motion and is off under `prefers-reduced-motion`; keep it off for anything that must not distract.
 - Keyboard, focus and touch target: none, not interactive. Put it inside a control, not as one.
 
 ## Consistency

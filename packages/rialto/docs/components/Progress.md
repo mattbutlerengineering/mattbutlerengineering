@@ -19,7 +19,7 @@ Determinate (`value` 0-100, clamped) and indeterminate (no `value`). Sizes `sm`,
 - Progress renders `role="progressbar"` with `aria-valuemin` 0, `aria-valuemax` 100 and `aria-valuenow` only when determinate. Its name is `aria-label` or `label`.
 - Spinner renders `role="status"` with `aria-live="polite"` and `aria-label`; the ring is `aria-hidden`.
 - Progress does not announce value changes; a screen reader reads the value only when the bar is focused or browsed. Announce completion yourself (a status message or toast).
-- Reduced motion: the fill and the looping animation follow the motion preset.
+- Reduced motion: the determinate fill follows the motion preset; the indeterminate bar and the Spinner trace stop through a `prefers-reduced-motion` CSS rule.
 - Keyboard and touch target: none, neither is interactive.
 
 ## Consistency
