@@ -5037,6 +5037,9 @@
     }
   },
   "showcase": {
+    "night": {
+      "navLabel": "Moments de la soirée"
+    },
     "status": {
       "shipped": "Offert aujourd'hui",
       "concept": "Concept"
