@@ -128,6 +128,7 @@ jobs:
   visual:
     name: Visual Regression (rialto-web)
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
       - uses: pnpm/action-setup@a8198c4bff370c8506180b035930dea56dbd5288 # v5
@@ -220,6 +221,7 @@ jobs:
     # visual-baselines/rialto-web/<sha>; never overwrites, never --force.
     if: github.event_name == 'push' && needs.visual.result == 'success'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: write
     steps:
@@ -244,6 +246,7 @@ jobs:
     # has no pull request to comment on, so the job never starts at all.
     if: always() && github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     # Additive over the workflow-level `contents: read`, at job level only —
     # the same shape ci.yml's `ci-gate` uses to add `statuses: write`. The
     # `visual` and `functional` jobs keep the read-only token they have today.
@@ -320,6 +323,7 @@ jobs:
   functional:
     name: Functional (rialto-web)
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
       - uses: pnpm/action-setup@a8198c4bff370c8506180b035930dea56dbd5288 # v5

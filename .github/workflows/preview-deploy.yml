@@ -48,6 +48,7 @@ jobs:
     if: github.event.action != 'closed'
     name: Detect Changed Apps
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     outputs:
       marketing: ${{ steps.filter.outputs.marketing }}
       hospitality: ${{ steps.filter.outputs.hospitality }}
@@ -112,6 +113,7 @@ jobs:
     if: needs.detect-changes.outputs.any_changed == 'true' && github.actor != 'dependabot[bot]'
     name: Deploy Preview
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -219,6 +221,7 @@ jobs:
     if: needs.detect-changes.outputs.any_changed == 'true'
     name: Comment Preview URL
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       pull-requests: write
     steps:
@@ -286,6 +289,7 @@ jobs:
     if: github.event.action == 'closed'
     name: Cleanup Preview
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
