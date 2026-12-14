@@ -20,6 +20,8 @@ export interface SavedAction {
   action: PendingAction & { fields: FieldDescriptor[] };
   /** The number of messages the card follows. */
   after: number;
+  /** ISO time until which the server says this save can be undone. Absent: not undoable. */
+  undoableUntil?: string;
 }
 
 /**

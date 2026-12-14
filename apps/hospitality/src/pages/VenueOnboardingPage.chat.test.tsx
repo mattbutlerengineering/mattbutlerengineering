@@ -381,7 +381,8 @@ describe("onboarding chat beside the form", () => {
     await waitFor(() =>
       expect(within(log).getByText(/"5pm" isn't a 24-hour time like 17:30/)).toBeTruthy()
     );
-    expect(liveStatus()).toBe("");
+    // The page announces nothing was applied. The panel's own region may already say "Reply ready".
+    expect(pageStatus().textContent).toBe("");
   });
 
   it("picks the floor plan room from a floor plan patch, as the picker would", async () => {

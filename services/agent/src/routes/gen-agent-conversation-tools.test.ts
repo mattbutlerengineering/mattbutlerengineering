@@ -1,0 +1,104 @@
+/** Chat UI tools whose results the runner turns into suggestions, question and plan events (#12048). */
+import { describe, expect, it } from "vitest";
+import {
+  conversationEventOfResult,
+  createConversationTools,
+} from "./gen-agent-conversation-tools.js";
+
+type Exec = (input: unknown) => Promise<unknown>;
+const tools = createConversationTools();
+const run = (name: keyof typeof tools, input: unknown) =>
+  (tools[name]!.execute as unknown as Exec)(input);
+
+describe("suggest_followups", () => {
+  it("trims and de-duplicates items into a suggestions event", async () => {
+    const out = await run("suggest_followups", {
+      items: ["  Show tonight ", "Show tonight", "Seat a walk-in"],
+    });
+    expect(conversationEventOfResult("suggest_followups", out)).toEqual({
+      type: "suggestions",
+      items: ["Show tonight", "Seat a walk-in"],
+    });
+  });
+
+  it.each([[[]], [["a", "b", "c", "d"]], [["x".repeat(61)]]])(
+    "rejects %j with no event",
+    async (items) => {
+      const out = await run("suggest_followups", { items });
+      expect(out).toHaveProperty("error");
+      expect(conversationEventOfResult("suggest_followups", out)).toBeUndefined();
+    }
+  );
+});
+
+describe("ask_choice", () => {
+  const valid = {
+    prompt: "Which table?",
+    options: [
+      { id: "t1", label: "Table 1" },
+      { id: "t2", label: "Table 2" },
+    ],
+    multi: false,
+    allowOther: true,
+  };
+
+  it("yields a question event with the documented shape", async () => {
+    const event = conversationEventOfResult("ask_choice", await run("ask_choice", valid));
+    expect(event).toMatchObject({
+      type: "question",
+      prompt: "Which table?",
+      multi: false,
+      allowOther: true,
+    });
+    expect(event).toHaveProperty("id");
+    expect((event as unknown as { options: unknown[] }).options).toHaveLength(2);
+  });
+
+  it("rejects one option and 7 options", async () => {
+    const one = await run("ask_choice", { ...valid, options: [valid.options[0]] });
+    const seven = await run("ask_choice", {
+      ...valid,
+      options: Array.from({ length: 7 }, (_, i) => ({ id: `o${i}`, label: `Option ${i}` })),
+    });
+    expect(one).toHaveProperty("error");
+    expect(seven).toHaveProperty("error");
+    expect(conversationEventOfResult("ask_choice", one)).toBeUndefined();
+  });
+
+  it("rejects a prompt over 140 characters", async () => {
+    expect(await run("ask_choice", { ...valid, prompt: "p".repeat(141) })).toHaveProperty("error");
+  });
+});
+
+describe("propose_plan", () => {
+  it("yields a plan event", async () => {
+    const out = await run("propose_plan", {
+      steps: [
+        { id: "s1", label: "Close the patio" },
+        { id: "s2", label: "Move the 7pm party indoors" },
+      ],
+    });
+    expect(conversationEventOfResult("propose_plan", out)).toEqual({
+      type: "plan",
+      steps: [
+        { id: "s1", label: "Close the patio" },
+        { id: "s2", label: "Move the 7pm party indoors" },
+      ],
+    });
+  });
+
+  it("rejects 1 step and 9 steps", async () => {
+    const step = (i: number) => ({ id: `s${i}`, label: `Step ${i}` });
+    expect(await run("propose_plan", { steps: [step(1)] })).toHaveProperty("error");
+    expect(
+      await run("propose_plan", { steps: Array.from({ length: 9 }, (_, i) => step(i)) })
+    ).toHaveProperty("error");
+  });
+});
+
+describe("conversationEventOfResult", () => {
+  it("ignores other tools and error results", () => {
+    expect(conversationEventOfResult("check_availability", { event: {} })).toBeUndefined();
+    expect(conversationEventOfResult("propose_plan", { error: "x" })).toBeUndefined();
+  });
+});

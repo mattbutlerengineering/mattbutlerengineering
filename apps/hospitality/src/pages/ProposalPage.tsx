@@ -268,9 +268,16 @@ function ProposalOutcome({
   const { t } = useTranslation();
   if (status === "ACCEPTED") {
     return (
-      <Alert variant="success" title={t("proposalPage.acceptedHeading")}>
-        {t("proposalPage.acceptedDescription")}
-      </Alert>
+      // A page state, not a save confirmation: the link reads ACCEPTED on every return visit, so a
+      // Toast would vanish with the answer (ADR-057 rule 6 exception).
+      <Card>
+        <Stack gap="xs" role="status">
+          <Text variant="label" color="success">
+            {t("proposalPage.acceptedHeading")}
+          </Text>
+          <Text variant="body">{t("proposalPage.acceptedDescription")}</Text>
+        </Stack>
+      </Card>
     );
   }
   if (status === "EXPIRED") {

@@ -38,6 +38,14 @@
       "types": "./dist/lib/components/Accordion/index.d.ts",
       "import": "./dist/lib/components/Accordion/index.js"
     },
+    "./AgentActivity": {
+      "types": "./dist/lib/components/AgentActivity/index.d.ts",
+      "import": "./dist/lib/components/AgentActivity/index.js"
+    },
+    "./AgentLabel": {
+      "types": "./dist/lib/components/AgentLabel/index.d.ts",
+      "import": "./dist/lib/components/AgentLabel/index.js"
+    },
     "./Alert": {
       "types": "./dist/lib/components/Alert/index.d.ts",
       "import": "./dist/lib/components/Alert/index.js"
@@ -94,6 +102,10 @@
       "types": "./dist/lib/components/Champagne/index.d.ts",
       "import": "./dist/lib/components/Champagne/index.js"
     },
+    "./ChatHistory": {
+      "types": "./dist/lib/components/ChatHistory/index.d.ts",
+      "import": "./dist/lib/components/ChatHistory/index.js"
+    },
     "./ChatPanel": {
       "types": "./dist/lib/components/ChatPanel/index.d.ts",
       "import": "./dist/lib/components/ChatPanel/index.js"
@@ -101,6 +113,10 @@
     "./Checkbox": {
       "types": "./dist/lib/components/Checkbox/index.d.ts",
       "import": "./dist/lib/components/Checkbox/index.js"
+    },
+    "./ChoiceCard": {
+      "types": "./dist/lib/components/ChoiceCard/index.d.ts",
+      "import": "./dist/lib/components/ChoiceCard/index.js"
     },
     "./Collapsible": {
       "types": "./dist/lib/components/Collapsible/index.d.ts",
@@ -121,6 +137,10 @@
     "./Constellation": {
       "types": "./dist/lib/components/Constellation/index.d.ts",
       "import": "./dist/lib/components/Constellation/index.js"
+    },
+    "./ContextChip": {
+      "types": "./dist/lib/components/ContextChip/index.d.ts",
+      "import": "./dist/lib/components/ContextChip/index.js"
     },
     "./ContextMenu": {
       "types": "./dist/lib/components/ContextMenu/index.d.ts",
@@ -205,6 +225,10 @@
     "./FlipDot": {
       "types": "./dist/lib/components/FlipDot/index.d.ts",
       "import": "./dist/lib/components/FlipDot/index.js"
+    },
+    "./FollowUpChips": {
+      "types": "./dist/lib/components/FollowUpChips/index.d.ts",
+      "import": "./dist/lib/components/FollowUpChips/index.js"
     },
     "./Footer": {
       "types": "./dist/lib/components/Footer/index.d.ts",
@@ -338,6 +362,10 @@
       "types": "./dist/lib/components/PinInput/index.d.ts",
       "import": "./dist/lib/components/PinInput/index.js"
     },
+    "./PlanPreview": {
+      "types": "./dist/lib/components/PlanPreview/index.d.ts",
+      "import": "./dist/lib/components/PlanPreview/index.js"
+    },
     "./Popover": {
       "types": "./dist/lib/components/Popover/index.d.ts",
       "import": "./dist/lib/components/Popover/index.js"
@@ -345,6 +373,10 @@
     "./Progress": {
       "types": "./dist/lib/components/Progress/index.d.ts",
       "import": "./dist/lib/components/Progress/index.js"
+    },
+    "./PromptStarters": {
+      "types": "./dist/lib/components/PromptStarters/index.d.ts",
+      "import": "./dist/lib/components/PromptStarters/index.js"
     },
     "./ReservationList": {
       "types": "./dist/lib/components/ReservationList/index.d.ts",
@@ -377,6 +409,10 @@
     "./Slider": {
       "types": "./dist/lib/components/Slider/index.d.ts",
       "import": "./dist/lib/components/Slider/index.js"
+    },
+    "./SourceChip": {
+      "types": "./dist/lib/components/SourceChip/index.d.ts",
+      "import": "./dist/lib/components/SourceChip/index.js"
     },
     "./SplitFlap": {
       "types": "./dist/lib/components/SplitFlap/index.d.ts",
@@ -473,6 +509,10 @@
     "./Tree": {
       "types": "./dist/lib/components/Tree/index.d.ts",
       "import": "./dist/lib/components/Tree/index.js"
+    },
+    "./UndoToast": {
+      "types": "./dist/lib/components/UndoToast/index.d.ts",
+      "import": "./dist/lib/components/UndoToast/index.js"
     },
     "./VisuallyHidden": {
       "types": "./dist/lib/components/VisuallyHidden/index.d.ts",
@@ -587,12 +627,12 @@
     {
       "name": "Locale es-MX (subpath)",
       "path": "dist/lib/i18n/locales/es-MX.js",
-      "limit": "2.8 kB"
+      "limit": "3.41 kB"
     },
     {
       "name": "Locale fr-CA (subpath)",
       "path": "dist/lib/i18n/locales/fr-CA.js",
-      "limit": "3 kB"
+      "limit": "3.63 kB"
     },
     {
       "name": "Button (subpath)",

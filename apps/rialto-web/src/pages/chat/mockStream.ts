@@ -7,6 +7,9 @@ import type { ChatStreamFn } from "@mattbutlerengineering/rialto";
 
 const MAKE_RESERVATION = "make_reservation";
 
+/** How long the demo server says a save can be undone. */
+const UNDO_WINDOW_MS = 5 * 60_000;
+
 function lastUserText(body: Record<string, unknown>): string {
   const messages = Array.isArray(body.messages) ? body.messages : [];
   for (let i = messages.length - 1; i >= 0; i -= 1) {
@@ -29,19 +32,119 @@ const COVERS_FIELDS = [
   { field: "waitlist", kind: "number", label: "On waitlist", value: 6 },
 ] as const;
 
+const CHANGE_FIELDS = [
+  { field: "guestName", kind: "text", label: "Guest", value: "Avery Chen" },
+  { field: "partySize", kind: "partySize", label: "Party size", value: 6, previous: 4 },
+  { field: "date", kind: "date", label: "Date", value: "2026-12-18" },
+  { field: "time", kind: "time", label: "Time", value: "20:00", previous: "19:00" },
+] as const;
+
+const GUEST_SOURCES = [
+  { id: "res-42", label: "Reservation for Avery Chen", href: "/reservations/42" },
+  { id: "note-7", label: "Guest note from Avery Chen" },
+] as const;
+
+const PLAN_TOOLS = ["find_bookings", "move_bookings", "notify_guests"] as const;
+
+const PLAN_STEPS = [
+  { id: "find", label: "Find tonight's 7:00 PM bookings" },
+  { id: "move", label: "Move them to 8:00 PM" },
+  { id: "notify", label: "Tell the three guests by text" },
+] as const;
+
 export const mockStream: ChatStreamFn = async function* mockStream(request) {
   const body = (request.body ?? {}) as Record<string, unknown>;
 
   if (body.actionConfirm) {
     yield { type: "tool_status", tool: MAKE_RESERVATION, status: "running" };
-    yield { type: "tool_status", tool: MAKE_RESERVATION, status: "complete" };
-    yield { type: "text", content: "Booked. Avery Chen, party of 4, Friday at 7:00 PM." };
+    yield {
+      type: "tool_status",
+      tool: MAKE_RESERVATION,
+      status: "complete",
+      undoableUntil: new Date(Date.now() + UNDO_WINDOW_MS).toISOString(),
+    };
+    const confirmed = body.actionConfirm as { actionId?: unknown };
+    yield {
+      type: "text",
+      content:
+        confirmed.actionId === "demo-2"
+          ? "Changed. Avery Chen, party of 6, Friday at 8:00 PM."
+          : "Booked. Avery Chen, party of 4, Friday at 7:00 PM.",
+    };
+    yield { type: "suggestions", items: ["Email Avery the details", "Hold table 12 for them"] };
     return;
   }
 
   const text = lastUserText(body).toLowerCase();
 
-  if (/\b(book|reserve|table)\b/.test(text)) {
+  if (/\bwaitlist\b/.test(text)) {
+    yield { type: "text", content: "Six parties are waiting. The longest has waited 25 minutes." };
+    return;
+  }
+
+  if (/go ahead with the plan/.test(text)) {
+    for (const tool of PLAN_TOOLS) {
+      yield { type: "tool_status", tool, status: "running" };
+      yield { type: "tool_status", tool, status: "complete" };
+    }
+    yield { type: "text", content: "Done. Three bookings moved to 8:00 PM and the guests told." };
+    return;
+  }
+
+  if (/cancel the plan/.test(text)) {
+    yield { type: "text", content: "Plan cancelled. Nothing was changed." };
+    return;
+  }
+
+  if (/\bmove\b/.test(text)) {
+    yield { type: "text", content: "Here is what I would do. Check the steps, then proceed." };
+    yield { type: "plan", planId: "demo-plan", steps: PLAN_STEPS };
+    return;
+  }
+
+  if (/\b(change|update)\b/.test(text)) {
+    yield { type: "text", content: "I drafted the change. The old values are struck through." };
+    yield {
+      type: "action_request",
+      actionId: "demo-2",
+      toolName: MAKE_RESERVATION,
+      toolInput: { guestName: "Avery Chen", partySize: 6, date: "2026-12-18", time: "20:00" },
+      fields: CHANGE_FIELDS,
+    };
+    return;
+  }
+
+  if (/\b(ask me|clarify)\b/.test(text)) {
+    yield { type: "text", content: "One thing before I book." };
+    yield {
+      type: "question",
+      id: "service",
+      prompt: "Which service is this for?",
+      options: [
+        { value: "lunch", label: "Lunch" },
+        { value: "dinner", label: "Dinner" },
+      ],
+      allowOther: true,
+    };
+    return;
+  }
+
+  if (/\b(who is avery|sources?|cite)\b/.test(text)) {
+    yield {
+      type: "text",
+      content:
+        "Avery Chen is booked for four on Friday at 7:00 PM.[^1] Avery is allergic to nuts.[^2]",
+    };
+    yield { type: "sources", sources: GUEST_SOURCES };
+    return;
+  }
+
+  if (/^(lunch|dinner)$/.test(text.trim())) {
+    yield { type: "text", content: `Got it, ${text.trim()}. Ask me to book when you are ready.` };
+    return;
+  }
+
+  if (/\b(book|reserve)\b/.test(text)) {
     yield { type: "text", content: "I drafted this booking. Check it, then confirm." };
     yield {
       type: "action_request",
@@ -49,6 +152,17 @@ export const mockStream: ChatStreamFn = async function* mockStream(request) {
       toolName: MAKE_RESERVATION,
       toolInput: { guestName: "Avery Chen", partySize: 4, date: "2026-12-18", time: "19:00" },
       fields: BOOKING_FIELDS,
+    };
+    return;
+  }
+
+  if (/\bscreen\b/.test(text)) {
+    yield {
+      type: "text",
+      content:
+        typeof body.reservationId === "string"
+          ? `I can see Reservation #${body.reservationId}, Friday at 7:00 PM.`
+          : "I cannot see your screen. Tell me which reservation you mean.",
     };
     return;
   }
@@ -64,6 +178,10 @@ export const mockStream: ChatStreamFn = async function* mockStream(request) {
       fields: COVERS_FIELDS,
     };
     yield { type: "text", content: "You are at 80% of capacity with six parties waiting." };
+    yield {
+      type: "suggestions",
+      items: ["Book a table for 4 tonight at 7", "Who is on the waitlist?"],
+    };
     return;
   }
 

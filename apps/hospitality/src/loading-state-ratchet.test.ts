@@ -8,33 +8,11 @@ import { describe, expect, it } from "vitest";
 
 // Rule 1: a loading placeholder is announced, so every <Skeleton> sits inside a
 // <SkeletonGroup> (role="status").
-const BARE_SKELETON_BASELINE: Record<string, number> = {
-  "components/availability/AvailabilityAgenda.tsx": 1,
-  "components/availability/AvailabilityCalendar.tsx": 1,
-  "components/timeline/TimelineSkeleton.tsx": 2,
-  "pages/AvailabilityClosuresPage.tsx": 1,
-  "pages/AvailabilityExplainPage.tsx": 1,
-  "pages/AvailabilityHoursPage.tsx": 1,
-  "pages/AvailabilityHubPage.tsx": 1,
-  "pages/AvailabilitySeasonalComparePage.tsx": 1,
-  "pages/AvailabilitySeasonalEditorPage.tsx": 1,
-  "pages/AvailabilitySeasonalListPage.tsx": 1,
-  "pages/AvailabilitySpecialDatesPage.tsx": 1,
-  "pages/AvailabilityWalkPage.tsx": 1,
-  "pages/FloorPlanEditorPage.tsx": 2,
-  "pages/ReservationsPage.tsx": 1,
-};
+const BARE_SKELETON_BASELINE: Record<string, number> = {};
 
 // Rule 2: a save, create or send is confirmed by a Toast, not an inline success
 // Alert that stays on the page.
-const SUCCESS_ALERT_BASELINE: Record<string, number> = {
-  "components/crm/RegularsClubPanel.tsx": 1,
-  "components/venue-profile/VenueProfileCard.tsx": 1,
-  "components/venue-tonight-note/TonightNoteCard.tsx": 1,
-  "pages/ProfilePage.tsx": 1,
-  "pages/ProposalPage.tsx": 1,
-  "pages/SettingsPage.tsx": 1,
-};
+const SUCCESS_ALERT_BASELINE: Record<string, number> = {};
 
 function tsxFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {

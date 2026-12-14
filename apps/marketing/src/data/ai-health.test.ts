@@ -707,3 +707,29 @@ describe("normalizeSensorReport — sentryErrors (#11515)", () => {
     });
   });
 });
+
+describe("agentCost sensor agrees with Cost / Issue card (#12037)", () => {
+  const report = (coverage: number, cost: number | null) => ({
+    sensors: {
+      agentCost: { available: true, sessions: 5 },
+      queueEfficiency: {
+        available: true,
+        sub_metrics: { cost_coverage_n: coverage, cost_per_issue_usd: cost },
+      },
+    },
+  });
+  const agentCost = (metrics: ReturnType<typeof normalizeSensorReport>) =>
+    metrics.sensorEntries.find(([key]) => key === "agentCost")?.[1] ?? {};
+
+  it("is not plain Available and carries a gap note when coverage is 0", () => {
+    const sensor = agentCost(normalizeSensorReport(report(0, null)));
+    expect(sensor.available).toBe(false);
+    expect(describeSensorGap(sensor)).toBe("No spend rows matched yet (#5627).");
+  });
+
+  it("stays Available with no gap note when coverage is above 0", () => {
+    const sensor = agentCost(normalizeSensorReport(report(4, 1.2)));
+    expect(sensor.available).toBe(true);
+    expect(describeSensorGap(sensor)).toBeNull();
+  });
+});

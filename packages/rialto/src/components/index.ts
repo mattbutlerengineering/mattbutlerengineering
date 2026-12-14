@@ -31,6 +31,7 @@ export * from "./ReservationList";
 export * from "./Select";
 export * from "./Skeleton";
 export * from "./Slider";
+export * from "./SourceChip";
 export * from "./Steps";
 export * from "./Table";
 export * from "./Tabs";
@@ -87,6 +88,15 @@ export * from "./Text";
 
 // ── Generative AI ───────────────────────────────
 export * from "./ChatPanel";
+export * from "./PromptStarters";
+export * from "./FollowUpChips";
+export * from "./ChoiceCard";
+export * from "./ChatHistory";
+export * from "./AgentActivity";
+export * from "./PlanPreview";
+export * from "./AgentLabel";
+export * from "./ContextChip";
+export * from "./UndoToast";
 
 // ── Media ──────────────────────────────────────
 export * from "./FileUpload";

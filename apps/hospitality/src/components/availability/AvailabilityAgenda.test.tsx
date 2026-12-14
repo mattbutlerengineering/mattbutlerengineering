@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { axe } from "vitest-axe";
 import type { AvailabilityDaySummary } from "@mbe/types";
 import { AvailabilityAgenda, type AvailabilityAgendaProps } from "./AvailabilityAgenda.js";
@@ -67,5 +67,24 @@ describe("AvailabilityAgenda holiday rows (WCAG 2.5.3)", () => {
   it("leaves a plain day's name unchanged", () => {
     renderAgenda();
     expect(screen.getByRole("button", { name: /^Wed, Nov 25: / })).toBeInTheDocument();
+  });
+});
+
+describe("AvailabilityAgenda loading", () => {
+  it("announces a loading list once: one status region around every row", () => {
+    renderAgenda({ isLoading: true, byDate: new Map() });
+    const status = screen.getByRole("status");
+    expect(status).toHaveAttribute("aria-busy", "true");
+    expect(within(status).getAllByRole("button")).toHaveLength(2);
+  });
+
+  it("has no loading status region once the days are read", () => {
+    renderAgenda();
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+
+  it("has no loading status region once the read has failed", () => {
+    renderAgenda({ isLoading: false, loadFailed: true, byDate: new Map() });
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 });

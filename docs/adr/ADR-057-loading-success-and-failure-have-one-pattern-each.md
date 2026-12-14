@@ -28,7 +28,7 @@ Loading:
 | Auth and session exchange  | `Handshake` (`role="img"`, needs `aria-label`)    | Sign-in, callback, sign-out, session expiry. Not data loading.                        |
 | Known length               | `Progress`                                        | You can say how far along it is. Not an indeterminate spinner.                        |
 | Small inline pending       | `Spinner` with a `label`                          | A control-sized wait beside kept text (LocalePicker). Not a page.                     |
-| Delay                      | Target: show nothing under 200 ms                 | Fast loads. Not yet built: see rules, #11992.                                         |
+| Delay                      | `useDelayedLoading`: show nothing under 200 ms    | Fast loads. Wired into two cards so far; other screens adopt it in follow-ups.        |
 
 `SkeletonGroup` carries the Skeleton announcement (`role="status"`, `aria-busy`); a bare Skeleton is silent. `PaperLoader` and `Handshake` are announced by their `aria-label`, so the label names the wait ("Finding tables"), not the widget.
 
@@ -59,14 +59,15 @@ Banner, Toast or Alert: a `Banner` is page-wide state, one per page, at the top 
 
 Empty and chat:
 
-| Scope                | Pattern                                          | Use X when, not Y                                                                                      |
-| -------------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
-| Empty                | `EmptyState`                                     | Nothing exists yet. It is not an error. It does not announce today (open decision).                    |
-| Chat, awaiting reply | Three dots, `role="status"` with a loading label | The model has not started. Not a Skeleton.                                                             |
-| Chat, tool running   | Tool status line, `role="status"`                | A tool is in flight. The label is a friendly name, never the internal tool name.                       |
-| Chat, tool failure   | A plain sentence in the assistant reply          | A tool call failed. Say what did not go through ("That did not go through."), never the server reason. |
-| Chat, refusal        | Blocked-action sentence, `role="alert"`          | The server denied a tool. Name the action in words, not the tool id or policy reason.                  |
-| Chat, network drop   | Error bubble with "Try again"                    | The stream died. Retry is held while another confirmation is pending.                                  |
+| Scope                      | Pattern                                                                                                | Use X when, not Y                                                                                                                                                                                    |
+| -------------------------- | ------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Empty                      | `EmptyState`                                                                                           | Nothing exists yet. It is not an error. It does not announce today (open decision).                                                                                                                  |
+| Chat, awaiting reply       | Three dots, hidden from assistive tech; the panel's one `role="status"` region says "Generating reply" | The model has not started. Not a Skeleton.                                                                                                                                                           |
+| Chat, tool running         | `AgentActivity` step rows; the panel's status region says the friendly tool step                       | A tool is in flight. The label is a friendly name, never the internal tool name.                                                                                                                     |
+| Chat, agent saved a change | `UndoToast`, not `Toast`                                                                               | The server says the write is undoable. It has a stated window, pauses dismissal while focused, and speaks through its own title and status `role="status"` regions: the chat has no `ToastProvider`. |
+| Chat, tool failure         | A plain sentence in the assistant reply                                                                | A tool call failed. Say what did not go through ("That did not go through."), never the server reason.                                                                                               |
+| Chat, refusal              | Blocked-action sentence, `role="alert"`                                                                | The server denied a tool. Name the action in words, not the tool id or policy reason.                                                                                                                |
+| Chat, network drop         | Error bubble with "Try again"                                                                          | The stream died. Retry is held while another confirmation is pending.                                                                                                                                |
 
 Rules:
 
@@ -75,9 +76,9 @@ Rules:
 3. **Error Alerts are not dismissible** (#11975). They clear when the cause clears.
 4. **A pending control stays focused and is `aria-disabled`**, with the click guarded. A pending dialog ignores Escape and backdrop.
 5. **Copy never shows a server reason or an internal tool name.** Say what happened and what to do, in the voice and limits of `packages/rialto/docs/content/`.
-6. **A save is confirmed by a Toast, not an inline success Alert.** Enforced by `loading-state-ratchet.test.ts`.
+6. **A save is confirmed by a Toast, not an inline success Alert.** Enforced by `loading-state-ratchet.test.ts`. Exception: a status the page itself reads on every visit (a guest's accepted proposal link, `ProposalPage`) is page state: it renders as a `role="status"` Card, not a Toast and not an Alert.
 7. **A Toast is never the only copy of an error** (message-templates). Not mechanically enforced; #11994 reviews today's error toasts.
-8. **200 ms is a target, not a rule.** Nothing implements a delay or minimum yet; `useDelayedLoading` is #11992. Until it ships, show the placeholder at once.
+8. **200 ms is a target, not a rule.** `useDelayedLoading` (`apps/hospitality/src/hooks/`) implements the delay and is wired into `TeamRolesCard` and `AccessTokensCard`; elsewhere the placeholder still shows at once (#11992).
 
 Open decision, empty announcement: `EmptyState` has no live region. A `role="alert"` attempt was reverted from #11975 because an assertive announcement on every empty list is noisy and broke `TimelineEmptyNight`. Any answer must be polite or caller-owned; this ADR does not mandate `role="alert"`.
 

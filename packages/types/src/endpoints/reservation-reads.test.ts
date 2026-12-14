@@ -102,12 +102,13 @@ describe("reservationEventEndpoints", () => {
     });
   });
 
-  it("allows exactly the seven event keys the service sends", () => {
+  it("allows exactly the eight event keys the service sends", () => {
     expect(Object.keys(ReservationEventSchema.shape)).toEqual([
       "id",
       "kind",
       "actorType",
       "actorId",
+      "actedVia",
       "fromState",
       "toState",
       "createdAt",

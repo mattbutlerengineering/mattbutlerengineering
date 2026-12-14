@@ -127,7 +127,9 @@ function TraceBody(props: {
   if (!trace.data) {
     return (
       <div role="status" aria-label={t("availabilityExplain.loading")}>
-        <Skeleton variant="text" lines={6} />
+        <SkeletonGroup>
+          <Skeleton variant="text" lines={6} />
+        </SkeletonGroup>
       </div>
     );
   }

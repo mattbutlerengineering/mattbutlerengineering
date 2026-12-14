@@ -7,6 +7,7 @@ import {
   Button,
   Heading,
   Skeleton,
+  SkeletonGroup,
   Text,
 } from "@mattbutlerengineering/rialto";
 import type { CreateTableRequest, FloorMaterial, WallLayout } from "@mbe/types";
@@ -298,7 +299,9 @@ function LiveFloorPlanEditorPage() {
         aria-label={t("floorPlan.editor.loading")}
         role="status"
       >
-        <Skeleton variant="rect" width="100%" height="100%" />
+        <SkeletonGroup>
+          <Skeleton variant="rect" width="100%" height="100%" />
+        </SkeletonGroup>
       </div>
     );
   }
@@ -538,7 +541,9 @@ function RehearsalFloorPlanPage() {
         aria-label={t("floorPlan.editor.loading")}
         role="status"
       >
-        <Skeleton variant="rect" width="100%" height="100%" />
+        <SkeletonGroup>
+          <Skeleton variant="rect" width="100%" height="100%" />
+        </SkeletonGroup>
       </div>
     );
   }

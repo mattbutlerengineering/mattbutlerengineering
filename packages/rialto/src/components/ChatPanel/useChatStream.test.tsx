@@ -86,6 +86,31 @@ describe("useChatStream", () => {
     expect(second).toBe(first);
   });
 
+  it("keeps sources from a sources event and from a text line, never sending them back (#12018)", async () => {
+    const one = { id: "r1", label: "Reservation for Avery Chen", href: "/reservations/r1" };
+    const two = { id: "g1", label: "Guest note" };
+    vi.mocked(streamNDJSON)
+      .mockReturnValueOnce(
+        mockStream([
+          { type: "text", content: "Avery booked.[^1]", sources: [one] },
+          { type: "sources", sources: [one, two, { nope: true }] },
+          { type: "text", content: " Nuts.[^2]" },
+        ])
+      )
+      .mockReturnValueOnce(mockStream([{ type: "text", content: "two" }]));
+    const { result } = renderHook(() => useChatStream(createMockProps()));
+    await act(async () => {
+      await result.current.send("first");
+    });
+    expect(result.current.messages[1]).toMatchObject({ sources: [one, two] });
+    await act(async () => {
+      await result.current.send("second");
+    });
+    expect(result.current.messages[3]).not.toHaveProperty("sources");
+    const sent = vi.mocked(streamNDJSON).mock.calls[1]![0].body as { messages: object[] };
+    expect(sent.messages[1]).toEqual({ role: "assistant", content: "Avery booked.[^1] Nuts.[^2]" });
+  });
+
   it("keeps the turn's trace id on the reply and never sends it back (#11649)", async () => {
     const traceId = "0af7651916cd43dd8448eb211c80319c";
     vi.mocked(streamNDJSON)

@@ -38,6 +38,7 @@ const events = [
     kind: "created",
     actorType: "guest",
     actorId: null,
+    actedVia: null,
     fromState: null,
     toState: { status: "PENDING" },
     createdAt: "2026-10-20T10:00:00.000Z",
@@ -47,6 +48,7 @@ const events = [
     kind: "status_changed",
     actorType: "staff",
     actorId: "user_1",
+    actedVia: "agent" as const,
     fromState: { status: "PENDING" },
     toState: { status: "CONFIRMED" },
     createdAt: "2026-10-20T11:00:00.000Z",
@@ -173,7 +175,7 @@ describe("GET /api/v1/reservations/:id/events", () => {
   });
 
   describe("wire contract (#9657 pins)", () => {
-    it("answers the exact JSON: the seven event keys in order, nextCursor null on the last page", async () => {
+    it("answers the exact JSON: the eight event keys in order, nextCursor null on the last page", async () => {
       const withOverride = {
         ...events[1]!,
         toState: {
@@ -198,6 +200,7 @@ describe("GET /api/v1/reservations/:id/events", () => {
         "kind",
         "actorType",
         "actorId",
+        "actedVia",
         "fromState",
         "toState",
         "createdAt",

@@ -337,6 +337,16 @@ describe("closure actions: the Closures page", () => {
     expect(await screen.findByText("Refunds queued again (2)")).toBeInTheDocument();
   });
 
+  it("keeps a failed refund retry above the list, not only in a toast (ADR-057)", async () => {
+    api.availability.listClosures.mockResolvedValue([
+      summary("r-nov-1", { total: 2, refundFailed: 2 }),
+    ]);
+    api.availability.retryClosureRefunds.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    renderPanel();
+    fireEvent.click(await screen.findByRole("button", { name: "Retry refunds" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't queue the refunds");
+  });
+
   it("restores a skipped date and offers an Undo that reverts that save", async () => {
     renderPanel();
     expect(await screen.findByRole("button", { name: /^Edit dates/ })).toBeInTheDocument();

@@ -2,6 +2,8 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { FastifyBaseLogger } from "fastify";
 import { createAgentTools } from "./gen-agent-tools.js";
 
+const NOT_UNDOABLE = { undoable: false, reason: expect.any(String) };
+
 /**
  * #8134: the gate spends a confirmed action's single use before it calls the tool,
  * and gives it back only when the tool states that nothing was written.
@@ -78,7 +80,11 @@ describe("confirmation gate: releasing the single use (#8134)", () => {
 
     expect(first).toEqual({ outcome: "not-executed", error: expect.stringContaining("not found") });
     expect(first).not.toHaveProperty("notExecuted");
-    expect(second).toEqual({ table: { id: "t1", status: "DIRTY" }, outcome: "saved" });
+    expect(second).toEqual({
+      table: { id: "t1", status: "DIRTY" },
+      outcome: "saved",
+      undo: NOT_UNDOABLE,
+    });
     expect(api.tables.updateStatus).toHaveBeenCalledTimes(1);
   });
 
@@ -163,7 +169,11 @@ describe("confirmation gate: releasing the single use (#8134)", () => {
     await run(t);
     const second = await run(t);
 
-    expect(second).toEqual({ outcome: "saved", table: { id: "t1", status: "DIRTY" } });
+    expect(second).toEqual({
+      outcome: "saved",
+      table: { id: "t1", status: "DIRTY" },
+      undo: NOT_UNDOABLE,
+    });
   });
 
   describe("two simultaneous calls in one run", () => {
@@ -200,7 +210,11 @@ describe("confirmation gate: releasing the single use (#8134)", () => {
       await vi.waitFor(() => expect(api.tables.updateStatus).toHaveBeenCalledTimes(1));
       finishWrite({ id: "t1", status: "DIRTY" });
 
-      expect(await first).toEqual({ outcome: "saved", table: { id: "t1", status: "DIRTY" } });
+      expect(await first).toEqual({
+        outcome: "saved",
+        table: { id: "t1", status: "DIRTY" },
+        undo: NOT_UNDOABLE,
+      });
       expect(await second).toEqual({
         error: ALREADY.error,
       });

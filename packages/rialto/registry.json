@@ -82,6 +82,80 @@
       "slots": []
     },
     {
+      "name": "AgentActivity",
+      "description": "What the agent is doing, one row per step. Open while a step runs or one failed,\nand folded to a one-line summary once every step is done. It is not a live\nregion: the host announces progress once, itself.",
+      "importPath": "@mattbutlerengineering/rialto",
+      "props": [
+        {
+          "name": "steps",
+          "type": "readonly AgentActivityStep[]",
+          "required": true
+        }
+      ],
+      "slots": [],
+      "keyboard": [
+        {
+          "press": "Enter / Space",
+          "action": "Shows or hides the steps, or one step's detail"
+        }
+      ]
+    },
+    {
+      "name": "AgentActivityStatus",
+      "description": "Where one agent step stands: in progress, finished, or did not work.",
+      "importPath": "@mattbutlerengineering/rialto",
+      "props": [],
+      "slots": []
+    },
+    {
+      "name": "AgentActivityStep",
+      "description": "One thing the agent did or is doing, worded for staff (e.g. \"Checking reservations\").",
+      "importPath": "@mattbutlerengineering/rialto",
+      "props": [],
+      "slots": []
+    },
+    {
+      "name": "AgentLabel",
+      "description": "A small \"AI\" badge for a record or card the agent wrote. With something to\nexplain it is a button that opens a popover: what the agent did, which data it\nused and a reminder to verify. With nothing to explain it is plain text, never\na button that opens an empty panel.\n\nNot for: a status that changes (use Badge), or a hint with no detail (use Tooltip).",
+      "importPath": "@mattbutlerengineering/rialto",
+      "props": [
+        {
+          "name": "did",
+          "type": "ReactNode",
+          "required": false,
+          "description": "What the agent did, in a sentence."
+        },
+        {
+          "name": "dataUsed",
+          "type": "readonly string[] | undefined",
+          "required": false,
+          "description": "The data the agent used, one entry each (e.g. \"Tonight's covers\")."
+        },
+        {
+          "name": "label",
+          "type": "string | undefined",
+          "required": false,
+          "description": "Badge text. Defaults to the locale's \"AI\"."
+        },
+        {
+          "name": "className",
+          "type": "string | undefined",
+          "required": false
+        }
+      ],
+      "slots": [],
+      "keyboard": [
+        {
+          "press": "Enter / Space",
+          "action": "Opens or closes the explanation"
+        },
+        {
+          "press": "Escape",
+          "action": "Closes it and returns focus to the badge"
+        }
+      ]
+    },
+    {
       "name": "Alert",
       "description": "Props for the Alert component, an inline feedback message used to communicate\ncontextual information, success confirmations, warnings, or errors within a page flow.\n\nDismissible alerts animate out and call `onDismiss` after the exit transition completes.\n\nNot for: a page-wide notice (use Banner) or a passing confirmation (use ToastProvider).",
       "importPath": "@mattbutlerengineering/rialto",
@@ -1055,6 +1129,107 @@
       "slots": []
     },
     {
+      "name": "ChatHistory",
+      "description": "Props for ChatHistory, a searchable list of past chat threads with resume, a New chat\naction and an inline delete confirm. Presentational: data and actions come in through\nprops, and it never reads the network or any store.",
+      "importPath": "@mattbutlerengineering/rialto",
+      "props": [
+        {
+          "name": "conversations",
+          "type": "readonly ChatHistoryConversation[]",
+          "required": true
+        },
+        {
+          "name": "activeId",
+          "type": "string | undefined",
+          "required": false,
+          "description": "The thread that is open now; it takes the list's tab stop and `aria-current`."
+        },
+        {
+          "name": "onOpen",
+          "type": "(id: string) => void",
+          "required": true
+        },
+        {
+          "name": "onNew",
+          "type": "() => void",
+          "required": true
+        },
+        {
+          "name": "onDelete",
+          "type": "(id: string) => void",
+          "required": true,
+          "description": "Called only after the person confirms the inline question."
+        },
+        {
+          "name": "state",
+          "type": "\"error\" | \"ready\" | \"loading\" | undefined",
+          "required": false,
+          "description": "`loading` shows a skeleton; `error` shows a retry alert. Default `ready`.",
+          "default": "\"ready\"",
+          "values": [
+            "error",
+            "loading",
+            "ready"
+          ]
+        },
+        {
+          "name": "onRetry",
+          "type": "(() => void) | undefined",
+          "required": false
+        },
+        {
+          "name": "now",
+          "type": "number | Date | undefined",
+          "required": false,
+          "description": "The moment relative times are measured from. Defaults to when the list mounted."
+        }
+      ],
+      "slots": [
+        "children"
+      ],
+      "keyboard": [
+        {
+          "press": "Tab",
+          "action": "One tab stop in the list, on the open or first thread"
+        },
+        {
+          "press": "ArrowUp",
+          "action": "Moves to the previous thread"
+        },
+        {
+          "press": "ArrowDown",
+          "action": "Moves to the next thread"
+        },
+        {
+          "press": "Home",
+          "action": "Moves to the first thread"
+        },
+        {
+          "press": "End",
+          "action": "Moves to the last thread"
+        },
+        {
+          "press": "Enter",
+          "action": "Opens the focused thread"
+        },
+        {
+          "press": "Delete",
+          "action": "Asks to delete the focused thread"
+        },
+        {
+          "press": "Escape",
+          "action": "Cancels the delete question"
+        }
+      ]
+    },
+    {
+      "name": "ChatHistoryConversation",
+      "description": "One past chat thread the list shows: its id, plain-text title, last update and whether it waits for an answer.",
+      "importPath": "@mattbutlerengineering/rialto",
+      "props": [],
+      "slots": []
+    },
+    {
       "name": "ChatMessage",
       "description": "One turn of a `ChatPanel` conversation, from the user or the assistant.",
       "importPath": "@mattbutlerengineering/rialto",
@@ -1130,9 +1305,9 @@
         },
         {
           "name": "suggestions",
-          "type": "readonly string[] | undefined",
+          "type": "readonly (string | Starter)[] | undefined",
           "required": false,
-          "description": "Starter prompts offered on an empty conversation; clicking one sends it."
+          "description": "Starters offered on an empty conversation; choosing one sends it. A string is a\nbare chip; a `Starter` is a card with an icon, label and description."
         },
         {
           "name": "describeAction",
@@ -1165,6 +1340,30 @@
           "type": "((feedback: ChatFeedback) => Promise<void>) | undefined",
           "required": false,
           "description": "Saves a thumbs up or down on a reply. Given this, each settled reply that\ncarries a trace id gets a rating control. Reject to say it was not saved."
+        },
+        {
+          "name": "contextLabel",
+          "type": "string | undefined",
+          "required": false,
+          "description": "Names the record open on the host's screen (e.g. \"Reservation #123 · Fri 7pm\"). Given this,\nthe composer shows a chip with a button to stop using the screen."
+        },
+        {
+          "name": "screenContext",
+          "type": "Readonly<Record<string, unknown>> | undefined",
+          "required": false,
+          "description": "What the agent is told about that screen, merged into each request body while the chip is\non. Left out once staff remove the chip, so the venue in `requestContext` is still sent."
+        },
+        {
+          "name": "onUndo",
+          "type": "((actionId: string) => Promise<void>) | undefined",
+          "required": false,
+          "description": "Reverses a saved write by its action id. Rialto cannot undo anything itself: Undo shows\nonly when this is given and the save report says the write is undoable (`undoableUntil`).\nReject to say it failed."
+        },
+        {
+          "name": "onContextRemove",
+          "type": "(() => void) | undefined",
+          "required": false,
+          "description": "Called when staff stop sharing the screen with the agent."
         }
       ],
       "slots": [],
@@ -1178,6 +1377,13 @@
           "action": "Adds a new line"
         }
       ]
+    },
+    {
+      "name": "ChatSource",
+      "description": "A venue record a reply cites, shown as a numbered `SourceChip`.",
+      "importPath": "@mattbutlerengineering/rialto",
+      "props": [],
+      "slots": []
     },
     {
       "name": "ChatStreamFn",
@@ -1293,6 +1499,87 @@
           "action": "Checks or unchecks"
         }
       ]
+    },
+    {
+      "name": "ChoiceAnswer",
+      "description": "What the person chose. `text` is the answer in words, ready to send as a chat turn.",
+      "importPath": "@mattbutlerengineering/rialto",
+      "props": [],
+      "slots": []
+    },
+    {
+      "name": "ChoiceCard",
+      "description": "Props for ChoiceCard, one clarifying question with listed answers, an optional Other\nfield and Skip. Ask one question at a time; the answer goes back as the next user turn.",
+      "importPath": "@mattbutlerengineering/rialto",
+      "props": [
+        {
+          "name": "prompt",
+          "type": "string",
+          "required": true,
+          "description": "The question. Names the group for assistive tech."
+        },
+        {
+          "name": "options",
+          "type": "readonly ChoiceOption[]",
+          "required": true
+        },
+        {
+          "name": "multi",
+          "type": "boolean | undefined",
+          "required": false,
+          "description": "Allow more than one answer (checkboxes instead of radios).",
+          "default": "false"
+        },
+        {
+          "name": "allowOther",
+          "type": "boolean | undefined",
+          "required": false,
+          "description": "Add an Other option with a text field.",
+          "default": "false"
+        },
+        {
+          "name": "onAnswer",
+          "type": "(answer: ChoiceAnswer) => void",
+          "required": true
+        },
+        {
+          "name": "onSkip",
+          "type": "() => void",
+          "required": true
+        }
+      ],
+      "slots": [
+        "children"
+      ],
+      "keyboard": [
+        {
+          "press": "Tab",
+          "action": "Moves to the answers, the Other field, Send answer and Skip"
+        },
+        {
+          "press": "ArrowUp",
+          "action": "Moves to the previous answer (single choice)"
+        },
+        {
+          "press": "ArrowDown",
+          "action": "Moves to the next answer (single choice)"
+        },
+        {
+          "press": "Space",
+          "action": "Toggles the focused answer (multiple choice)"
+        },
+        {
+          "press": "Enter",
+          "action": "Sends the answer from the Other field"
+        }
+      ]
+    },
+    {
+      "name": "ChoiceOption",
+      "description": "One listed answer the agent offers to a clarifying question.",
+      "importPath": "@mattbutlerengineering/rialto",
+      "props": [],
+      "slots": []
     },
     {
       "name": "Collapsible",
@@ -1733,6 +2020,43 @@
         }
       ],
       "slots": []
+    },
+    {
+      "name": "ContextChip",
+      "description": "A chip that names the screen the agent can see (e.g. \"Reservation #123 · Fri 7pm\")\nwith a button to stop sharing it. Controlled: the parent owns `active` and must\nomit the screen from the next request when it is off. Rialto sends nothing itself.\n\nNot for: a removable filter or tag (use Tag).",
+      "importPath": "@mattbutlerengineering/rialto",
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "required": true,
+          "description": "The open record, as staff would name it."
+        },
+        {
+          "name": "active",
+          "type": "boolean",
+          "required": true,
+          "description": "Whether the agent can see this screen."
+        },
+        {
+          "name": "onActiveChange",
+          "type": "(active: boolean) => void",
+          "required": true,
+          "description": "Called with the requested next state."
+        },
+        {
+          "name": "className",
+          "type": "string | undefined",
+          "required": false
+        }
+      ],
+      "slots": [],
+      "keyboard": [
+        {
+          "press": "Enter / Space",
+          "action": "Stops or resumes sharing the screen"
+        }
+      ]
     },
     {
       "name": "ContextMenu",
@@ -3204,6 +3528,42 @@
       "slots": []
     },
     {
+      "name": "FollowUpChips",
+      "description": "Props for FollowUpChips, one to three next steps offered after a reply. Each chip's text\nis sent as the next user turn.",
+      "importPath": "@mattbutlerengineering/rialto",
+      "props": [
+        {
+          "name": "suggestions",
+          "type": "readonly string[]",
+          "required": true,
+          "description": "The next steps. Blanks and repeats are dropped; only the first three show."
+        },
+        {
+          "name": "onSelect",
+          "type": "(text: string) => void",
+          "required": true,
+          "description": "Called with the text of the chosen chip."
+        }
+      ],
+      "slots": [
+        "children"
+      ],
+      "keyboard": [
+        {
+          "press": "Tab",
+          "action": "Moves between chips"
+        },
+        {
+          "press": "Enter",
+          "action": "Sends the focused chip"
+        },
+        {
+          "press": "Space",
+          "action": "Sends the focused chip"
+        }
+      ]
+    },
+    {
       "name": "Footer",
       "description": "Page footer with two layout variants.\n\n- **minimal** (default) — horizontal flex row for utility bars, kbd hints, inline links.\n- **rich** — centered column with logo, multi-column link groups, and copyright.",
       "importPath": "@mattbutlerengineering/rialto",
@@ -4178,6 +4538,13 @@
     {
       "name": "ListboxOption",
       "description": "One option in a `Listbox`: a stored value, its label and a disabled flag.",
+      "importPath": "@mattbutlerengineering/rialto",
+      "props": [],
+      "slots": []
+    },
+    {
+      "name": "MAX_FOLLOW_UPS",
+      "description": "More than this many next steps is a menu, not a nudge.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
       "slots": []
@@ -5195,6 +5562,71 @@
       ]
     },
     {
+      "name": "PlanPreview",
+      "description": "The steps of a multi-step action, shown before it starts, with Proceed, Edit and\nCancel. Once `progress` is set it shows how far the plan has got instead. It is\nnot a live region: the host announces progress once, itself.",
+      "importPath": "@mattbutlerengineering/rialto",
+      "props": [
+        {
+          "name": "steps",
+          "type": "readonly PlanStep[]",
+          "required": true
+        },
+        {
+          "name": "progress",
+          "type": "number | undefined",
+          "required": false,
+          "description": "Leave unset until staff proceed. Then the number of steps done: that step is\nin progress, the ones after it are next, and `steps.length` means all done."
+        },
+        {
+          "name": "onProceed",
+          "type": "() => void",
+          "required": true
+        },
+        {
+          "name": "onCancel",
+          "type": "() => void",
+          "required": true
+        },
+        {
+          "name": "onEdit",
+          "type": "(() => void) | undefined",
+          "required": false,
+          "description": "Lets staff change the plan before it starts. Without it the Edit button is left out."
+        },
+        {
+          "name": "heldReason",
+          "type": "string | undefined",
+          "required": false,
+          "description": "Why the buttons cannot be pressed right now. Disables them, with this text beside them."
+        },
+        {
+          "name": "headingLevel",
+          "type": "2 | 3 | undefined",
+          "required": false,
+          "description": "The heading's level, to follow the page's outline. Default 3.",
+          "default": "3",
+          "values": [
+            2,
+            3
+          ]
+        }
+      ],
+      "slots": [],
+      "keyboard": [
+        {
+          "press": "Enter / Space",
+          "action": "Presses the focused button"
+        }
+      ]
+    },
+    {
+      "name": "PlanStep",
+      "description": "One step of a multi-step plan the agent proposes, worded for staff.",
+      "importPath": "@mattbutlerengineering/rialto",
+      "props": [],
+      "slots": []
+    },
+    {
       "name": "Popover",
       "description": "A click-triggered floating panel positioned relative to its trigger element.\nUse for interactive content like forms, filters, or rich controls that need\nto stay anchored to a specific UI element. Closes on outside click or Escape.\n\nNot for: a list of actions (use DropdownMenu) or a plain text hint (use Tooltip).",
       "importPath": "@mattbutlerengineering/rialto",
@@ -5319,6 +5751,42 @@
         {
           "prop": "label",
           "max": 40
+        }
+      ]
+    },
+    {
+      "name": "PromptStarters",
+      "description": "Props for PromptStarters, the cards offered on an empty chat. Build them from what is\non record (tonight's covers, open tables), not from a fixed script.",
+      "importPath": "@mattbutlerengineering/rialto",
+      "props": [
+        {
+          "name": "starters",
+          "type": "readonly (string | Starter)[]",
+          "required": true,
+          "description": "The cards to offer. A bare string is a card with only a label."
+        },
+        {
+          "name": "onSelect",
+          "type": "(prompt: string) => void",
+          "required": true,
+          "description": "Called with the text of the chosen starter."
+        }
+      ],
+      "slots": [
+        "children"
+      ],
+      "keyboard": [
+        {
+          "press": "Tab",
+          "action": "Moves between starter cards"
+        },
+        {
+          "press": "Enter",
+          "action": "Sends the focused starter"
+        },
+        {
+          "press": "Space",
+          "action": "Sends the focused starter"
         }
       ]
     },
@@ -6224,6 +6692,43 @@
       "slots": []
     },
     {
+      "name": "SourceChip",
+      "description": "A numbered inline citation. As a link it opens the venue record behind a\nclaim, and its accessible name says which (\"Source 1: Reservation for Avery\nChen\"), not just the number.",
+      "importPath": "@mattbutlerengineering/rialto",
+      "props": [
+        {
+          "name": "n",
+          "type": "number",
+          "required": true,
+          "description": "The citation number shown on the chip (1-based)."
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "required": true,
+          "description": "Names the record the chip points to, e.g. \"Reservation for Avery Chen\"."
+        },
+        {
+          "name": "href",
+          "type": "string | undefined",
+          "required": false,
+          "description": "The record to open: a same-origin relative path or an https URL. Anything else renders a plain, non-link chip."
+        },
+        {
+          "name": "className",
+          "type": "string | undefined",
+          "required": false
+        }
+      ],
+      "slots": [],
+      "keyboard": [
+        {
+          "press": "Enter",
+          "action": "Opens the record, when the chip is a link"
+        }
+      ]
+    },
+    {
       "name": "Spinner",
       "description": "Props for the Spinner component, a circular loading indicator styled as a gold light\ntracing along a machined aluminum ring.\n\nUses a CSS-only animation so it works even when JavaScript is blocked or React is hydrating.",
       "importPath": "@mattbutlerengineering/rialto",
@@ -6434,6 +6939,13 @@
     {
       "name": "StaggerDirection",
       "description": "The order in which `FlipDot` discs flip across the board.",
+      "importPath": "@mattbutlerengineering/rialto",
+      "props": [],
+      "slots": []
+    },
+    {
+      "name": "Starter",
+      "description": "One starter card: what it is called, and what it sends.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
       "slots": []
@@ -7912,6 +8424,57 @@
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
       "slots": []
+    },
+    {
+      "name": "UndoToast",
+      "description": "\"Agent saved X\" with an Undo button and a stated window (\"Undo until 3:42 PM\").\nRialto cannot undo anything: Undo shows only when the host gives `onUndo` and a\n`undoableUntil` still in the future. Without both it is a plain notice with no\nbutton and no promise of one.\n\nIt speaks for itself: its title and its status line are status regions, so a save and each\nchange of state are announced. It shows the window as a clock time, which never ticks, so\nnothing re-announces.\nThe window itself follows the clock and does not pause; only dismissal pauses, on\nhover and while focus is inside.\n\nNot for: a notice the host raises from anywhere (use ToastProvider); that Toast has\nno Undo window and cannot hold itself open while it is focused.",
+      "importPath": "@mattbutlerengineering/rialto",
+      "props": [
+        {
+          "name": "what",
+          "type": "string",
+          "required": true,
+          "description": "What was saved, in staff words (\"Table 4\"); shown as \"Agent saved Table 4\"."
+        },
+        {
+          "name": "undoableUntil",
+          "type": "string | undefined",
+          "required": false,
+          "description": "ISO time after which Undo no longer works. Read once, when the toast mounts."
+        },
+        {
+          "name": "onUndo",
+          "type": "(() => Promise<void>) | undefined",
+          "required": false,
+          "description": "Reverses the save. Reject to say it failed; Undo then stays on offer inside the window."
+        },
+        {
+          "name": "onDismiss",
+          "type": "(() => void) | undefined",
+          "required": false,
+          "description": "Called once the toast has done its job and nobody is hovering or focused on it."
+        },
+        {
+          "name": "duration",
+          "type": "number | undefined",
+          "required": false,
+          "description": "Milliseconds a finished toast stays before `onDismiss`. Default 6000.",
+          "default": "DEFAULT_LINGER_MS"
+        },
+        {
+          "name": "className",
+          "type": "string | undefined",
+          "required": false
+        }
+      ],
+      "slots": [],
+      "keyboard": [
+        {
+          "press": "Enter / Space",
+          "action": "Undoes the save"
+        }
+      ],
+      "focus": "While focus is inside, the toast is never dismissed"
     },
     {
       "name": "UseChatStreamReturn",

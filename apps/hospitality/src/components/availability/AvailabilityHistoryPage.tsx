@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
-  Alert,
   Button,
   DateRangePicker,
   EmptyState,
@@ -24,6 +23,7 @@ import {
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { changeSummaryText } from "./change-summary-text.js";
 import { PageHeader } from "../PageHeader.js";
+import { ErrorRetryBanner } from "../ErrorRetryBanner.js";
 import { describeApiError } from "../../lib/describe-api-error.js";
 import { reportRevertFailure } from "./stranded-revert.js";
 import { useFocusAfter } from "../../hooks/useFocusAfter.js";
@@ -159,14 +159,12 @@ export function AvailabilityHistoryPage(props: AvailabilityHistoryPageProps) {
   if (history.error) {
     const failure = describeApiError(history.error);
     body = (
-      <Alert variant="error" title={t("availability.history.loadError")}>
-        <Stack gap="sm">
-          <Text variant="body">{failure.detail}</Text>
-          <Button variant="secondary" size="sm" onClick={() => void history.refetch()}>
-            {t("availability.history.retry")}
-          </Button>
-        </Stack>
-      </Alert>
+      <ErrorRetryBanner
+        title={t("availability.history.loadError")}
+        error={failure.detail}
+        details={failure.raw}
+        onRetry={() => void history.refetch()}
+      />
     );
   } else if (history.isLoading || !history.data) {
     body = (

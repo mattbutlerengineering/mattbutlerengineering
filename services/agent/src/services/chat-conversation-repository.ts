@@ -1,0 +1,297 @@
+import { randomUUID } from "node:crypto";
+import type { Prisma } from "../generated/prisma/index.js";
+import { prisma } from "./database.js";
+
+/**
+ * Saved chat threads (#12061). Every call takes `userId` and `venueId` and filters on
+ * both with the id: there is no tenant RLS here, so no query may run without them.
+ * Content and titles are guest-adjacent and are never logged.
+ */
+
+const MAX_MESSAGES_PER_CONVERSATION = 1000;
+const TITLE_MAX = 60;
+
+export type ProposalState = "pending" | "confirmed" | "cancelled" | "unconfirmed";
+
+export interface Scope {
+  readonly id: string;
+  readonly userId: string;
+  readonly venueId: string;
+}
+
+export interface MessageInput {
+  readonly role: "user" | "assistant";
+  readonly content: string;
+  readonly toolState?: unknown;
+  readonly proposalState?: ProposalState;
+}
+
+export interface StoredMessage {
+  readonly position: number;
+  readonly idempotencyKey: string;
+  readonly role: string;
+  readonly content: string;
+  readonly toolState: unknown;
+  readonly proposalState: ProposalState | null;
+  readonly createdAt: Date;
+}
+
+export interface ConversationSummary {
+  readonly id: string;
+  readonly title: string;
+  readonly updatedAt: Date;
+}
+
+export type AppendResult = "ok" | "not-found" | "full";
+export type ProposalResult = "ok" | "not-found" | "conflict";
+
+export interface ChatConversationRepository {
+  list(
+    userId: string,
+    venueId: string,
+    opts: { readonly cursor?: Date; readonly limit: number }
+  ): Promise<ConversationSummary[]>;
+  create(userId: string, venueId: string): Promise<{ readonly id: string }>;
+  get(
+    scope: Scope,
+    opts: { readonly before?: number; readonly limit: number }
+  ): Promise<{
+    readonly id: string;
+    readonly title: string;
+    readonly messages: StoredMessage[];
+  } | null>;
+  append(scope: Scope, key: string, message: MessageInput): Promise<AppendResult>;
+  setProposal(
+    scope: Scope,
+    key: string,
+    state: Exclude<ProposalState, "pending">
+  ): Promise<ProposalResult>;
+  remove(scope: Scope): Promise<boolean>;
+}
+
+function titleFrom(content: string): string {
+  return content.trim().slice(0, TITLE_MAX);
+}
+
+/** True when `from` may move to `to`: only a pending proposal moves, and never back. */
+export function canMoveProposal(from: ProposalState | null, to: ProposalState): boolean {
+  return from === "pending" && to !== "pending";
+}
+
+const UNIQUE_VIOLATION = "P2002";
+
+export const prismaChatConversationRepository: ChatConversationRepository = {
+  async list(userId, venueId, { cursor, limit }) {
+    return prisma.chatConversation.findMany({
+      where: { userId, venueId, ...(cursor ? { updatedAt: { lt: cursor } } : {}) },
+      orderBy: { updatedAt: "desc" },
+      take: limit,
+      select: { id: true, title: true, updatedAt: true },
+    });
+  },
+
+  async create(userId, venueId) {
+    return prisma.chatConversation.create({ data: { userId, venueId }, select: { id: true } });
+  },
+
+  async get({ id, userId, venueId }, { before, limit }) {
+    const conversation = await prisma.chatConversation.findFirst({
+      where: { id, userId, venueId },
+      select: { id: true, title: true },
+    });
+    if (!conversation) return null;
+    const rows = await prisma.chatConversationMessage.findMany({
+      where: { conversationId: id, ...(before === undefined ? {} : { position: { lt: before } }) },
+      orderBy: { position: "desc" },
+      take: limit,
+    });
+    const messages = rows.reverse().map((row) => ({
+      position: row.position,
+      idempotencyKey: row.idempotencyKey,
+      role: row.role,
+      content: row.content,
+      toolState: row.toolState,
+      proposalState: row.proposalState as ProposalState | null,
+      createdAt: row.createdAt,
+    }));
+    return { ...conversation, messages };
+  },
+
+  async append({ id, userId, venueId }, key, message) {
+    // Two appends can pick the same next position; the loser hits the unique index and retries.
+    for (let attempt = 0; attempt < 4; attempt++) {
+      try {
+        return await prisma.$transaction(async (tx) => {
+          const conversation = await tx.chatConversation.findFirst({
+            where: { id, userId, venueId },
+            select: { title: true },
+          });
+          if (!conversation) return "not-found" as const;
+          const toolState =
+            message.toolState === undefined
+              ? undefined
+              : (message.toolState as Prisma.InputJsonValue);
+          const existing = await tx.chatConversationMessage.findUnique({
+            where: { conversationId_idempotencyKey: { conversationId: id, idempotencyKey: key } },
+            select: { id: true },
+          });
+          if (existing) {
+            await tx.chatConversationMessage.update({
+              where: { id: existing.id },
+              data: { content: message.content, role: message.role, toolState },
+            });
+          } else {
+            const last = await tx.chatConversationMessage.findFirst({
+              where: { conversationId: id },
+              orderBy: { position: "desc" },
+              select: { position: true },
+            });
+            const position = last ? last.position + 1 : 0;
+            if (position >= MAX_MESSAGES_PER_CONVERSATION) return "full" as const;
+            await tx.chatConversationMessage.create({
+              data: {
+                conversationId: id,
+                position,
+                idempotencyKey: key,
+                role: message.role,
+                content: message.content,
+                toolState,
+                proposalState: message.proposalState,
+              },
+            });
+          }
+          const title =
+            conversation.title === "" && message.role === "user"
+              ? titleFrom(message.content)
+              : undefined;
+          await tx.chatConversation.update({
+            where: { id },
+            data: { updatedAt: new Date(), ...(title ? { title } : {}) },
+          });
+          return "ok" as const;
+        });
+      } catch (error) {
+        const code = (error as { code?: string }).code;
+        if (code !== UNIQUE_VIOLATION || attempt === 3) throw error;
+      }
+    }
+    return "not-found";
+  },
+
+  async setProposal({ id, userId, venueId }, key, state) {
+    const owned = await prisma.chatConversation.findFirst({
+      where: { id, userId, venueId },
+      select: { id: true },
+    });
+    if (!owned) return "not-found";
+    const row = await prisma.chatConversationMessage.findUnique({
+      where: { conversationId_idempotencyKey: { conversationId: id, idempotencyKey: key } },
+      select: { id: true, proposalState: true },
+    });
+    if (!row) return "not-found";
+    // The guard is in the where clause too, so a racing second move cannot win.
+    const moved = await prisma.chatConversationMessage.updateMany({
+      where: { id: row.id, proposalState: "pending" },
+      data: { proposalState: state },
+    });
+    return moved.count === 1 ? "ok" : "conflict";
+  },
+
+  async remove({ id, userId, venueId }) {
+    const gone = await prisma.chatConversation.deleteMany({ where: { id, userId, venueId } });
+    return gone.count === 1;
+  },
+};
+
+interface MemoryConversation extends ConversationSummary {
+  readonly userId: string;
+  readonly venueId: string;
+}
+
+/** In-memory repository with the same contract, for route tests. */
+export function createMemoryChatConversationRepository(): ChatConversationRepository & {
+  rowCounts(): { conversations: number; messages: number };
+} {
+  const conversations = new Map<string, MemoryConversation>();
+  const messages = new Map<string, StoredMessage[]>();
+  const owned = ({ id, userId, venueId }: Scope) => {
+    const c = conversations.get(id);
+    return c && c.userId === userId && c.venueId === venueId ? c : undefined;
+  };
+  return {
+    async list(userId, venueId, { cursor, limit }) {
+      return [...conversations.values()]
+        .filter((c) => c.userId === userId && c.venueId === venueId)
+        .filter((c) => !cursor || c.updatedAt < cursor)
+        .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())
+        .slice(0, limit)
+        .map(({ id, title, updatedAt }) => ({ id, title, updatedAt }));
+    },
+    async create(userId, venueId) {
+      const id = randomUUID();
+      conversations.set(id, { id, userId, venueId, title: "", updatedAt: new Date() });
+      messages.set(id, []);
+      return { id };
+    },
+    async get(scope, { before, limit }) {
+      const c = owned(scope);
+      if (!c) return null;
+      const rows = (messages.get(c.id) ?? []).filter(
+        (m) => before === undefined || m.position < before
+      );
+      return { id: c.id, title: c.title, messages: rows.slice(-limit) };
+    },
+    async append(scope, key, message) {
+      const c = owned(scope);
+      if (!c) return "not-found";
+      const rows = messages.get(c.id) ?? [];
+      const at = rows.findIndex((m) => m.idempotencyKey === key);
+      if (at >= 0) {
+        rows[at] = {
+          ...rows[at]!,
+          role: message.role,
+          content: message.content,
+          toolState: message.toolState ?? rows[at]!.toolState,
+        };
+      } else {
+        if (rows.length >= MAX_MESSAGES_PER_CONVERSATION) return "full";
+        rows.push({
+          position: rows.length,
+          idempotencyKey: key,
+          role: message.role,
+          content: message.content,
+          toolState: message.toolState ?? null,
+          proposalState: message.proposalState ?? null,
+          createdAt: new Date(),
+        });
+      }
+      messages.set(c.id, rows);
+      const title =
+        c.title === "" && message.role === "user" ? titleFrom(message.content) : c.title;
+      conversations.set(c.id, { ...c, title, updatedAt: new Date() });
+      return "ok";
+    },
+    async setProposal(scope, key, state) {
+      const c = owned(scope);
+      const rows = c ? messages.get(c.id) : undefined;
+      const at = rows?.findIndex((m) => m.idempotencyKey === key) ?? -1;
+      if (!rows || at < 0) return "not-found";
+      if (!canMoveProposal(rows[at]!.proposalState, state)) return "conflict";
+      rows[at] = { ...rows[at]!, proposalState: state };
+      return "ok";
+    },
+    async remove(scope) {
+      const c = owned(scope);
+      if (!c) return false;
+      conversations.delete(c.id);
+      messages.delete(c.id);
+      return true;
+    },
+    rowCounts() {
+      return {
+        conversations: conversations.size,
+        messages: [...messages.values()].reduce((n, rows) => n + rows.length, 0),
+      };
+    },
+  };
+}

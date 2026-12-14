@@ -1,4 +1,5 @@
 import { Output, streamText, stepCountIs } from "ai";
+import type { UndoReport } from "./gen-undo-window.js";
 import { createDeadEndConfirmGuard, NOTHING_PROPOSED_NOTICE } from "./gen-dead-end-confirm.js";
 import type { ActionRequestEvent, FloorPlanProposalEvent, ResourceCardEvent } from "@mbe/types";
 import { genLanguageModel, genProviderOptions, type GenProviderId } from "./gen-provider.js";
@@ -12,6 +13,11 @@ import { catalog } from "@mbe/rialto-catalog/catalog";
 import { describeFields, type ProposalContext } from "./gen-field-descriptors.js";
 import type { DescribeProposal } from "./gen-proposal-context.js";
 import { describeReadResult } from "./gen-read-cards.js";
+import {
+  CONVERSATION_TOOL_NAMES,
+  conversationEventOfResult,
+  type ConversationEvent,
+} from "./gen-agent-conversation-tools.js";
 import { genTelemetryOptions } from "./gen-telemetry.js";
 import type { SavedSteps } from "./gen-tool-support.js";
 import { outcomeOfResult } from "./gen-write-outcome.js";
@@ -86,6 +92,12 @@ function resultReportsUnchanged(output: unknown): boolean {
   return (output as { unchanged?: unknown } | null)?.unchanged === true;
 }
 
+/** The undo report a saved write carries (#12049), passed through to the client untouched. */
+function undoOfResult(output: unknown): UndoReport | undefined {
+  const { undo } = (output ?? {}) as { undo?: unknown };
+  return typeof undo === "object" && undo !== null ? (undo as UndoReport) : undefined;
+}
+
 /** What an earlier step of the same write already saved, when the result reports failure. */
 export function savedOfResult(output: unknown): string | undefined {
   if (!resultReportsFailure(output)) return undefined;
@@ -116,6 +128,7 @@ export type GenStreamEvent =
   | Readonly<ActionRequestEvent>
   | Readonly<ResourceCardEvent>
   | FloorPlanProposalEvent
+  | ConversationEvent
   | {
       readonly type: "tool_status";
       readonly tool: string;
@@ -134,6 +147,8 @@ export type GenStreamEvent =
       readonly pending?: true;
       /** Set on `complete` when a write ran but found nothing to change. */
       readonly unchanged?: true;
+      /** Set on `complete` when a write saved: the change to undo and when that closes, or why it can't be undone. */
+      readonly undo?: UndoReport;
     }
   | {
       /** A validated, client-applied onboarding patch (no server write); `patch` is `{ step, data }`. */
@@ -248,6 +263,7 @@ export const GEN_READ_TOOL_NAMES = [
   "get_table_status",
   "list_today_reservations",
   "render_component",
+  ...CONVERSATION_TOOL_NAMES,
   "list_tonight_changes",
   "list_upcoming_changes",
   "explain_availability",
@@ -469,6 +485,8 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
               ...card,
             });
           }
+          const conversationEvent = conversationEventOfResult(event.toolName, event.output);
+          if (conversationEvent) await onEvent(conversationEvent);
           if (event.toolName === "load_tools") continue;
           const saved = savedOfResult(event.output);
           const savedSteps = savedStepsOfResult(event.output);
@@ -483,6 +501,7 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
             ...(savedSteps ? { savedSteps } : {}),
             ...(resultAwaitsConfirmation(event.output) ? { pending: true as const } : {}),
             ...(resultReportsUnchanged(event.output) ? { unchanged: true as const } : {}),
+            ...(undoOfResult(event.output) ? { undo: undoOfResult(event.output) } : {}),
           });
         } else if (
           (event.type === "finish-step" || event.type === "finish") &&

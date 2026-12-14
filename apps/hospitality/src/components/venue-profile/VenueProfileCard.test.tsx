@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeAll, beforeEach } from "vitest";
+import { ToastProvider } from "@mattbutlerengineering/rialto";
 import { render, screen, waitFor, fireEvent } from "@testing-library/react";
 import { axe } from "vitest-axe";
 import type { Venue, VenueSettings } from "@mbe/types";
@@ -67,9 +68,11 @@ function setVenue(settings: VenueSettings | null, venueId: string | null = "venu
 
 function renderCard() {
   return render(
-    <main>
-      <VenueProfileCard />
-    </main>
+    <ToastProvider>
+      <main>
+        <VenueProfileCard />
+      </main>
+    </ToastProvider>
   );
 }
 

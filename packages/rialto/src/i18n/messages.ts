@@ -265,6 +265,50 @@ export interface RialtoMessages {
   readonly chatAgentSaid: string;
   /** ChatPanel accessible name for the starter-suggestion group. */
   readonly chatSuggestions: string;
+  /** PromptStarters accessible name for the group of starter cards. */
+  readonly promptStarters: string;
+  /** FollowUpChips accessible name for the group of next-step chips. */
+  readonly followUpChips: string;
+  /** ChatHistory accessible name for the whole list of past chats. */
+  readonly chatHistory: string;
+  /** ChatHistory accessible name and label of the search box. */
+  readonly chatHistorySearch: string;
+  /** ChatHistory button that starts a fresh chat. */
+  readonly chatHistoryNew: string;
+  /** ChatHistory polite announcement of how many chats match the search. */
+  readonly chatHistoryCount: (count: number) => string;
+  /** ChatHistory empty state when there are no past chats. */
+  readonly chatHistoryEmpty: string;
+  /** ChatHistory state when the search matches no chat. */
+  readonly chatHistoryNoResults: string;
+  /** ChatHistory error text when the list did not load. */
+  readonly chatHistoryError: string;
+  /** ChatHistory button that loads the list again. */
+  readonly chatHistoryRetry: string;
+  /** ChatHistory marker on a chat that waits for the person's answer. */
+  readonly chatHistoryPending: string;
+  /** ChatHistory title shown for a chat with no title. */
+  readonly chatHistoryUntitled: string;
+  /** ChatHistory accessible name of a row's delete button. */
+  readonly chatHistoryDeleteChat: (title: string) => string;
+  /** ChatHistory inline question before a chat is deleted. */
+  readonly chatHistoryDeleteAsk: string;
+  /** ChatHistory button that confirms the delete. */
+  readonly chatHistoryDeleteConfirm: string;
+  /** ChatHistory button that keeps the chat instead of deleting it. */
+  readonly chatHistoryKeep: string;
+  /** ChatHistory hidden hint that the Delete key removes the focused chat. */
+  readonly chatHistoryDeleteHint: string;
+  /** ChoiceCard hint under a question that accepts several answers. */
+  readonly choiceMultiHint: string;
+  /** ChoiceCard label of the free-text option. */
+  readonly choiceOther: string;
+  /** ChoiceCard accessible name for the free-text answer input. */
+  readonly choiceOtherInput: string;
+  /** ChoiceCard button that sends the chosen answer. */
+  readonly choiceSend: string;
+  /** ChoiceCard button that declines to answer; also the text sent for it. */
+  readonly choiceSkip: string;
   /** ChatPanel accessible name for the thumbs under a reply. */
   readonly chatRateReply: string;
   /** ChatPanel thumbs up name. */
@@ -279,6 +323,38 @@ export interface RialtoMessages {
   readonly chatFeedbackSent: string;
   /** ChatPanel: a rating or comment did not save. */
   readonly chatFeedbackFailed: string;
+  /** AgentLabel badge text. */
+  readonly agentLabel: string;
+  /** AgentLabel button name, given the badge text. */
+  readonly agentLabelButton: (label: string) => string;
+  /** AgentLabel popover title. */
+  readonly agentLabelTitle: string;
+  /** AgentLabel heading above the list of data the agent used. */
+  readonly agentLabelDataUsed: string;
+  /** AgentLabel closing line: the agent can be wrong. */
+  readonly agentLabelVerify: string;
+  /** UndoToast text: what the agent saved (`what` is the record's name). */
+  readonly agentSaved: (what: string) => string;
+  /** UndoToast button that reverses the save. */
+  readonly undo: string;
+  /** UndoToast: the last moment Undo works, as a clock time. */
+  readonly undoUntil: (time: string) => string;
+  /** UndoToast while the undo request is in flight. */
+  readonly undoing: string;
+  /** UndoToast after a successful undo. */
+  readonly undone: string;
+  /** UndoToast when the undo request failed. */
+  readonly undoFailed: string;
+  /** UndoToast once the window has closed. */
+  readonly undoExpired: string;
+  /** ContextChip group name: the screen the agent can see. */
+  readonly contextChipGroup: string;
+  /** ContextChip button that stops sharing the open screen. */
+  readonly contextStop: string;
+  /** ContextChip button that shares the open screen again. */
+  readonly contextResume: string;
+  /** ContextChip text while the screen is not shared. */
+  readonly contextOff: string;
   /** ChatPanel note under a reply whose proposed action the user cancelled. */
   readonly actionCancelled: string;
   /** ChatPanel form error when a confirmed write was not reported as saved. */
@@ -288,6 +364,16 @@ export interface RialtoMessages {
   readonly actionProposed: string;
   /** Read-only chat field with no value. */
   readonly notSet: string;
+  /** Proposal field diff: visually hidden word before the old value. */
+  readonly diffWas: string;
+  /** Proposal field diff: visually hidden word before the new value. */
+  readonly diffNow: string;
+  /** Proposal field diff: visible Revert button text. */
+  readonly diffRevert: string;
+  /** Proposal field diff: accessible name of the Revert button, naming the field. */
+  readonly diffRevertField: (label: string) => string;
+  /** SourceChip: accessible name of a numbered citation, naming the record it opens. */
+  readonly sourceLabel: (n: number, label: string) => string;
   /** Read-only chat boolean field that is on. */
   readonly yes: string;
   /** Read-only chat boolean field that is off. */
@@ -296,6 +382,34 @@ export interface RialtoMessages {
   readonly chat: string;
   /** ChatPanel tool denial: what was refused (from `describeTool`) and what to do instead. */
   readonly toolBlocked: (action: string) => string;
+  /** AgentActivity: accessible name of the list of steps the agent took. */
+  readonly agentActivity: string;
+  /** AgentActivity: status word on a step in progress. */
+  readonly agentStepRunning: string;
+  /** AgentActivity: status word on a step that finished. */
+  readonly agentStepDone: string;
+  /** AgentActivity: status word on a step that did not work. */
+  readonly agentStepFailed: string;
+  /** AgentActivity: the collapsed summary once every step is done. */
+  readonly agentActivityDone: (count: number) => string;
+  /** PlanPreview: heading above the steps the agent proposes. */
+  readonly planHeading: (count: number) => string;
+  /** PlanPreview: button that starts the plan. */
+  readonly planProceed: string;
+  /** PlanPreview: button that lets staff change the plan before it starts. */
+  readonly planEdit: string;
+  /** PlanPreview: button that drops the plan. */
+  readonly planCancel: string;
+  /** PlanPreview: status word on a step that finished. */
+  readonly planStepDone: string;
+  /** PlanPreview: status word on the step in progress. */
+  readonly planStepCurrent: string;
+  /** PlanPreview: status word on a step still to come. */
+  readonly planStepNext: string;
+  /** ChatPanel: the message sent for staff when they proceed with a plan. */
+  readonly planProceedMessage: string;
+  /** ChatPanel: the message sent for staff when they cancel a plan. */
+  readonly planCancelMessage: string;
   /** TapeChart list-row fallback name when a reservation has no guest. */
   readonly reservation: string;
   /** TapeChart list-row date span, e.g. "Mon, Jan 5 to Wed, Jan 7". */
@@ -474,6 +588,28 @@ export const enUS: RialtoMessages = {
   chatYouSaid: "You said",
   chatAgentSaid: "Agent said",
   chatSuggestions: "Suggested questions",
+  promptStarters: "Ways to start",
+  followUpChips: "Suggested next steps",
+  chatHistory: "Chat history",
+  chatHistorySearch: "Search chats",
+  chatHistoryNew: "New chat",
+  chatHistoryCount: (count) => `${count} chat${count === 1 ? "" : "s"} found`,
+  chatHistoryEmpty: "No past chats yet",
+  chatHistoryNoResults: "No chats match your search",
+  chatHistoryError: "Couldn't load your chats",
+  chatHistoryRetry: "Try again",
+  chatHistoryPending: "Waiting for your answer",
+  chatHistoryUntitled: "Untitled chat",
+  chatHistoryDeleteChat: (title) => `Delete chat: ${title}`,
+  chatHistoryDeleteAsk: "Delete this chat?",
+  chatHistoryDeleteConfirm: "Delete",
+  chatHistoryKeep: "Keep",
+  chatHistoryDeleteHint: "Press Delete to remove a chat",
+  choiceMultiHint: "Choose all that apply",
+  choiceOther: "Other",
+  choiceOtherInput: "Your answer",
+  choiceSend: "Send answer",
+  choiceSkip: "Skip",
   chatRateReply: "Rate this answer",
   chatGoodReply: "Good answer",
   chatBadReply: "Bad answer",
@@ -481,16 +617,51 @@ export const enUS: RialtoMessages = {
   chatFeedbackSend: "Send comment",
   chatFeedbackSent: "Comment sent",
   chatFeedbackFailed: "Your rating was not saved. Try again.",
+  agentLabel: "AI",
+  agentLabelButton: (label) => `${label}: what the agent did`,
+  agentLabelTitle: "What the agent did",
+  agentLabelDataUsed: "Data it used",
+  agentLabelVerify: "Check these results before you rely on them.",
+  agentSaved: (what) => `Agent saved ${what}`,
+  undo: "Undo",
+  undoUntil: (time) => `Undo until ${time}`,
+  undoing: "Undoing...",
+  undone: "Undone",
+  undoFailed: "Could not undo. Try again.",
+  undoExpired: "Undo window ended",
+  contextChipGroup: "What the agent can see",
+  contextStop: "Stop using this screen",
+  contextResume: "Use this screen",
+  contextOff: "Not shared with the agent",
   actionCancelled: "Cancelled. Nothing was changed.",
   actionNotSaved: "Couldn’t confirm the save. Check before trying again.",
   actionWontResend: "This card won’t send it again. To retry, ask for the change again.",
   actionProposed: "Proposed for your confirmation.",
   notSet: "Not set",
+  diffWas: "was",
+  diffNow: "now",
+  diffRevert: "Revert",
+  diffRevertField: (label) => `Revert ${label}`,
+  sourceLabel: (n, label) => `Source ${n}: ${label}`,
   yes: "Yes",
   no: "No",
   chat: "Chat",
   toolBlocked: (action) =>
     `${action}: chat is not allowed to do this. Do it yourself outside chat.`,
+  agentActivity: "Agent activity",
+  agentStepRunning: "Running",
+  agentStepDone: "Done",
+  agentStepFailed: "Failed",
+  agentActivityDone: (count) => (count === 1 ? "1 step done" : `${count} steps done`),
+  planHeading: (count) => (count === 1 ? "Plan: 1 step" : `Plan: ${count} steps`),
+  planProceed: "Proceed",
+  planEdit: "Edit",
+  planCancel: "Cancel",
+  planStepDone: "Done",
+  planStepCurrent: "In progress",
+  planStepNext: "Next",
+  planProceedMessage: "Go ahead with the plan.",
+  planCancelMessage: "Cancel the plan.",
   reservation: "Reservation",
   dateSpan: (start, end) => `${start} to ${end}`,
   selectPlaceholder: "Select…",

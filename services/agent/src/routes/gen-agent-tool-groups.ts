@@ -8,6 +8,7 @@ import { tool } from "ai";
 import type { ToolSet } from "ai";
 import { z } from "zod";
 import type { ChatPage } from "./gen-agent-pages.js";
+import { CONVERSATION_TOOL_NAMES } from "./gen-agent-conversation-tools.js";
 
 export const LOAD_TOOLS = "load_tools";
 
@@ -29,6 +30,7 @@ export const CORE_TOOL_NAMES: readonly string[] = [
   "search_guests",
   "get_briefing",
   "render_component",
+  ...CONVERSATION_TOOL_NAMES,
 ];
 
 export const TOOL_GROUP_IDS = [

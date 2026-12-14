@@ -1,5 +1,5 @@
 import { useVenueFormat, type VenueFormat } from "../hooks/useVenueFormat.js";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
@@ -20,6 +20,7 @@ import {
   StatusLED,
   Text,
   Toggle,
+  useToast,
 } from "@mattbutlerengineering/rialto";
 import type { DataListItem } from "@mattbutlerengineering/rialto";
 import { PageHeader } from "../components/PageHeader";
@@ -126,6 +127,7 @@ function SessionCluster({ remainingMs, phase, elapsedPercent }: SessionClusterPr
 export function ProfilePage() {
   const fmt = useVenueFormat();
   const { t } = useTranslation();
+  const { toast } = useToast();
   const arrivalChimeMuted = useArrivalChimeMuted();
   const { user: authUser } = useAuth();
   // Session timing comes from the token claims @mbe/auth/react surfaces via
@@ -146,21 +148,11 @@ export function ProfilePage() {
 
   const [isEditing, setIsEditing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
-  const [saveSuccess, setSaveSuccess] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
-  const saveSuccessTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const { handleSubmit, watch, reset, setValue } = useForm<ProfileFormData>({
     defaultValues: { name: "", picture: "" },
   });
-
-  useEffect(() => {
-    return () => {
-      if (saveSuccessTimeoutRef.current !== null) {
-        clearTimeout(saveSuccessTimeoutRef.current);
-      }
-    };
-  }, []);
 
   const watchedName = watch("name");
   const watchedPicture = watch("picture");
@@ -180,14 +172,11 @@ export function ProfilePage() {
         },
       });
       setIsEditing(false);
-      setSaveSuccess(true);
-      if (saveSuccessTimeoutRef.current !== null) {
-        clearTimeout(saveSuccessTimeoutRef.current);
-      }
-      saveSuccessTimeoutRef.current = setTimeout(() => {
-        saveSuccessTimeoutRef.current = null;
-        setSaveSuccess(false);
-      }, 3000);
+      toast({
+        title: t("profile.saved.title"),
+        description: t("profile.saved.body"),
+        variant: "success",
+      });
     } catch (err) {
       setSaveError(describeApiError(err).detail);
     } finally {
@@ -210,7 +199,6 @@ export function ProfilePage() {
       picture: user?.picture ?? "",
     });
     setIsEditing(true);
-    setSaveSuccess(false);
   }
 
   if (isLoading) {
@@ -283,17 +271,6 @@ export function ProfilePage() {
       <PageHeader title={t("profile.title")} description={t("profile.description")} />
 
       <Stack gap="lg" data-testid="primary-content">
-        {saveSuccess && (
-          <Alert
-            variant="success"
-            title={t("profile.saved.title")}
-            dismissible
-            onDismiss={() => setSaveSuccess(false)}
-          >
-            {t("profile.saved.body")}
-          </Alert>
-        )}
-
         {saveError && (
           <Alert variant="error" title={t("profile.saveError")}>
             {saveError}

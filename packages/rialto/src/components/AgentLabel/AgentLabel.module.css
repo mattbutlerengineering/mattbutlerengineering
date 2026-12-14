@@ -1,0 +1,67 @@
+.badge {
+  composes: focusRing from "../../styles/surfaces.module.css";
+
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  padding: 2px var(--rialto-space-xs);
+  border-radius: var(--rialto-radius-sharp);
+  border: 1px solid color-mix(in srgb, var(--rialto-accent) 30%, var(--rialto-surface-elevated));
+  background: var(--rialto-accent-muted);
+  color: var(--rialto-text-primary);
+  font-family: var(--rialto-font-sans);
+  font-size: var(--rialto-text-sm);
+  font-weight: var(--rialto-weight-medium);
+  letter-spacing: var(--rialto-tracking-wide);
+  line-height: var(--rialto-leading-tight);
+  white-space: nowrap;
+}
+
+.button {
+  cursor: pointer;
+  transition: background var(--rialto-duration-fast) var(--rialto-ease-precision);
+}
+
+.button:hover {
+  background: color-mix(in srgb, var(--rialto-accent) 18%, var(--rialto-surface-elevated));
+}
+
+/* The badge stays small; the hit area reaches the 44px touch floor. */
+.button::after {
+  content: "";
+  position: absolute;
+  inset-block: calc(50% - 22px);
+  inset-inline: calc(50% - 22px);
+  min-inline-size: 44px;
+  min-block-size: 44px;
+}
+
+.detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rialto-space-xs);
+  font-size: var(--rialto-text-sm);
+  color: var(--rialto-text-primary);
+}
+
+.did,
+.heading,
+.verify {
+  margin: 0;
+}
+
+.heading {
+  font-size: var(--rialto-text-sm);
+  font-weight: var(--rialto-weight-medium);
+  color: var(--rialto-text-secondary);
+}
+
+.list {
+  margin: 0;
+  padding-inline-start: var(--rialto-space-md);
+}
+
+.verify {
+  font-size: var(--rialto-text-sm);
+  color: var(--rialto-text-secondary);
+}

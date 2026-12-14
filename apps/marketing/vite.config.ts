@@ -1,6 +1,7 @@
 import { defineConfig } from "vite";
 import type { Plugin } from "vite";
 import react from "@vitejs/plugin-react";
+import { sriPlugin } from "../../scripts/vite-plugin-sri.mjs";
 import { sentryVitePlugin } from "@sentry/vite-plugin";
 import { VitePWA } from "vite-plugin-pwa";
 import { resolve } from "path";
@@ -49,6 +50,7 @@ export default defineConfig({
   plugins: [
     ...(process.env.VISUAL_FROZEN_DATA === "1" ? [frozenShippedData()] : []),
     react(),
+    sriPlugin(),
     routeHtmlPlugin(ROUTE_META),
     VitePWA({
       // Registered in src/main.tsx via registerServiceWorker, which handles a failed

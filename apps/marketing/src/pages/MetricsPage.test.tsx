@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, fireEvent } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import React from "react";
 import { MetricsPage } from "./MetricsPage.js";
@@ -11,6 +11,11 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
   Badge: ({ children, variant }: any) => <span data-variant={variant}>{children}</span>,
   Heading: ({ children }: any) => <h2>{children}</h2>,
   Text: ({ children, className }: any) => <span className={className}>{children}</span>,
+  Button: ({ children, onClick, "aria-expanded": expanded }: any) => (
+    <button type="button" onClick={onClick} aria-expanded={expanded}>
+      {children}
+    </button>
+  ),
   Spinner: ({ size }: any) => <div data-testid="spinner" data-size={size} />,
   Banner: ({ children, variant, className }: any) => (
     <div role="alert" data-variant={variant} className={className}>
@@ -51,6 +56,7 @@ vi.mock("./MetricsPage.module.css", () => ({
     historyHeader: "historyHeader",
     historyRow: "historyRow",
     historyCell: "historyCell",
+    historyToggle: "historyToggle",
     levelBreakdown: "levelBreakdown",
     levelRow: "levelRow",
     levelLabel: "levelLabel",
@@ -212,6 +218,14 @@ describe("MetricsPage", () => {
     });
   });
 
+  it("renders gate names in title case with acronyms upper-cased", async () => {
+    mockFetch.mockResolvedValue({ ok: true, json: async () => MOCK_METRICS });
+    const { container } = renderPage();
+    await screen.findAllByText("Pass");
+    const names = Array.from(container.querySelectorAll(".gateName")).map((n) => n.textContent);
+    expect(names).toEqual(["CI Flake Rate", "Agent PR Acceptance", "Eval Pass Rate"]);
+  });
+
   it("renders agent performance stats with formatted percentages", async () => {
     mockFetch.mockResolvedValue({
       ok: true,
@@ -306,9 +320,9 @@ describe("MetricsPage", () => {
     renderPage();
     await waitFor(() => {
       expect(screen.getByText("PR Acceptance")).toBeInTheDocument();
-      expect(screen.getByText("PR Revert Rate")).toBeInTheDocument();
-      expect(screen.getByText("CI Flake Rate")).toBeInTheDocument();
-      expect(screen.getByText("Eval Pass Rate")).toBeInTheDocument();
+      expect(screen.getAllByText("PR Revert Rate").length).toBeGreaterThan(0);
+      expect(screen.getAllByText("CI Flake Rate").length).toBeGreaterThan(0);
+      expect(screen.getAllByText("Eval Pass Rate").length).toBeGreaterThan(0);
     });
   });
 
@@ -441,7 +455,7 @@ describe("MetricsPage", () => {
     renderPage();
 
     await waitFor(() => {
-      expect(screen.getByText("Eval Pass Rate")).toBeInTheDocument();
+      expect(screen.getAllByText("Eval Pass Rate").length).toBeGreaterThan(0);
     });
     expect(screen.getByText(/Stale — last measured May 10, 2026/)).toBeInTheDocument();
     expect(screen.queryByText("90.0%")).not.toBeInTheDocument();
@@ -465,7 +479,7 @@ describe("MetricsPage", () => {
     renderPage();
 
     await waitFor(() => {
-      expect(screen.getByText("Eval Pass Rate")).toBeInTheDocument();
+      expect(screen.getAllByText("Eval Pass Rate").length).toBeGreaterThan(0);
     });
     expect(screen.getByText("No judged runs yet")).toBeInTheDocument();
   });
@@ -486,7 +500,7 @@ describe("MetricsPage", () => {
     renderPage();
 
     await waitFor(() => {
-      expect(screen.getByText("Eval Pass Rate")).toBeInTheDocument();
+      expect(screen.getAllByText("Eval Pass Rate").length).toBeGreaterThan(0);
     });
     expect(screen.getByText(/Stale — last measured May 10, 2026/)).toBeInTheDocument();
     expect(screen.queryByText("90.0%")).not.toBeInTheDocument();
@@ -563,7 +577,7 @@ describe("MetricsPage", () => {
     renderPage();
 
     await waitFor(() => {
-      expect(screen.getByText("PR Revert Rate")).toBeInTheDocument();
+      expect(screen.getAllByText("PR Revert Rate").length).toBeGreaterThan(0);
     });
     expect(screen.getByText("Unverifiable")).toBeInTheDocument();
     expect(screen.queryByText("0.0%")).not.toBeInTheDocument();
@@ -578,5 +592,65 @@ describe("MetricsPage", () => {
     });
     expect(screen.getByText(/No recent changes/i)).toBeInTheDocument();
     expect(screen.getByText("Integrated")).toBeInTheDocument();
+  });
+
+  describe("history collapse (#12038)", () => {
+    function historyOf(count: number) {
+      return Array.from({ length: count }, (_, i) => ({
+        date: `2026-01-${String(i + 1).padStart(2, "0")}`,
+        level: 3,
+        detected: 40,
+        total: 60,
+      }));
+    }
+
+    function historyDates(container: HTMLElement): string[] {
+      return Array.from(container.querySelectorAll(".historyRow")).map(
+        (row) => row.querySelector(".historyCell")?.textContent ?? ""
+      );
+    }
+
+    it("shows the newest 30 rows, then all after Show older", async () => {
+      mockFetch.mockResolvedValue({
+        ok: true,
+        json: async () => ({ ...MOCK_METRICS, history: historyOf(45) }),
+      });
+      const { container } = renderPage();
+
+      const button = await screen.findByRole("button", { name: "Show older (15 more)" });
+      expect(button).toHaveAttribute("aria-expanded", "false");
+      const collapsed = historyDates(container);
+      expect(collapsed).toHaveLength(30);
+      expect(collapsed[0]).toBe("2026-01-45");
+      expect(collapsed[29]).toBe("2026-01-16");
+
+      fireEvent.click(button);
+
+      expect(historyDates(container)).toHaveLength(45);
+      expect(screen.getByRole("button", { expanded: true })).toBeInTheDocument();
+    });
+
+    it("renders no button with 30 or fewer entries", async () => {
+      mockFetch.mockResolvedValue({
+        ok: true,
+        json: async () => ({ ...MOCK_METRICS, history: historyOf(10) }),
+      });
+      const { container } = renderPage();
+
+      await screen.findByText("Current Level");
+      expect(historyDates(container)).toHaveLength(10);
+      expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    });
+
+    it("renders no button at exactly 30 entries", async () => {
+      mockFetch.mockResolvedValue({
+        ok: true,
+        json: async () => ({ ...MOCK_METRICS, history: historyOf(30) }),
+      });
+      renderPage();
+
+      await screen.findByText("Current Level");
+      expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    });
   });
 });

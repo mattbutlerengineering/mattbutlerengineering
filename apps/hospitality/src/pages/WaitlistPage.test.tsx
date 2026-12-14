@@ -551,12 +551,26 @@ describe("WaitlistPage", () => {
       await waitFor(() => {
         expect(mockRefresh).toHaveBeenCalledTimes(1);
       });
-      expect(mockToast).toHaveBeenCalledWith(
-        expect.objectContaining({
-          title: expect.stringContaining("A teammate changed this closure"),
-          variant: "error",
-        })
-      );
+      // ADR-057: the failure stays in the notice, where it can be re-read; no error toast.
+      expect(await screen.findByRole("alert")).toHaveTextContent("A teammate changed this closure");
+      expect(mockToast).not.toHaveBeenCalledWith(expect.objectContaining({ variant: "error" }));
+    });
+
+    it("keeps a failed reopen in the notice, not in a toast (ADR-057)", async () => {
+      fakeApi.availability.reopenClosure.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+      vi.mocked(useStaffTonight).mockReturnValue(closedTonight);
+      vi.mocked(useWaitlist).mockReturnValue({
+        data: [],
+        isLoading: false,
+        error: null,
+        refetch: vi.fn(),
+      });
+      renderPage();
+
+      fireEvent.click(screen.getByRole("button", { name: "Reopen waitlist" }));
+
+      expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't reopen the waitlist.");
+      expect(mockToast).not.toHaveBeenCalledWith(expect.objectContaining({ variant: "error" }));
     });
 
     it("does not offer Reopen waitlist to a Host", () => {

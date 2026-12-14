@@ -77,6 +77,7 @@ export const REPO_AUDIT_CHECKS = [
   { name: "check-dockerfile-deps", command: "node", args: ["scripts/check-dockerfile-deps.js"] },
   { name: "check-schema-compat", command: "node", args: ["scripts/check-schema-compat.js"] },
   { name: "check-ci-dispatch", command: "node", args: ["scripts/check-ci-dispatch.mjs"] },
+  { name: "check-sri-built", command: "node", args: ["scripts/check-sri-built.mjs"] },
   {
     name: "check-pipe-to-shell-pipefail",
     command: "node",
@@ -169,6 +170,11 @@ export const REPO_AUDIT_CHECKS = [
     args: ["scripts/check-skill-references.mjs"],
   },
   { name: "check-i18n-catalogs", command: "node", args: ["scripts/check-i18n-catalogs.mjs"] },
+  {
+    name: "check-i18n-key-coverage",
+    command: "node",
+    args: ["scripts/check-i18n-key-coverage.mjs"],
+  },
   { name: "boundaries", command: "pnpm", args: ["check:boundaries"] },
   {
     name: "check-boundaries-coverage",
@@ -179,6 +185,11 @@ export const REPO_AUDIT_CHECKS = [
     name: "check-route-tools-test-coverage",
     command: "node",
     args: ["scripts/check-route-tools-test-coverage.mjs"],
+  },
+  {
+    name: "check-coverage-ratchet",
+    command: "node",
+    args: ["scripts/check-coverage-ratchet.mjs"],
   },
 ];
 

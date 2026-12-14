@@ -305,10 +305,14 @@ describe("repo-audit checks read git history in blob-free ways", () => {
     const blobReading = new Set(
       BLOB_READING_GIT.map(({ label }) => label.replace(/^git /, "").split(" ")[0])
     );
+    // ADR-061: check-coverage-ratchet reads exactly two threshold files from
+    // the base with `git show`, a bounded refetch of two ~200-byte blobs.
+    const BOUNDED_SHOW = "scripts/check-coverage-ratchet.mjs";
     const offenders = [];
     for (const file of repoAuditScriptFiles()) {
       for (const args of gitArgLists(readFileSync(resolve(ROOT, file), "utf-8"))) {
         const subcommand = args.find((arg) => !arg.startsWith("-"));
+        if (file === BOUNDED_SHOW && subcommand === "show") continue;
         if (subcommand && blobReading.has(subcommand)) {
           offenders.push(`${file}: git ${subcommand}`);
         }

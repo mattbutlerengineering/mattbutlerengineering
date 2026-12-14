@@ -428,7 +428,7 @@ describe("SpecialDatesTab reopening", () => {
       expect(screen.getByRole("button", { name: "Undo" })).toBeTruthy();
     });
 
-    it("closes with the refresh notice when a teammate's reopen removed the range first", async () => {
+    it("keeps the refresh notice in the dialog when a teammate's reopen removed the range first (ADR-057)", async () => {
       availability.reopenClosure.mockRejectedValueOnce({
         statusCode: 404,
         problemDetails: { type: "about:blank", title: "Not Found", status: 404, detail: "x" },
@@ -437,8 +437,12 @@ describe("SpecialDatesTab reopening", () => {
       pick(dialog, "Fri, Dec 25");
       fireEvent.click(within(dialog).getByRole("button", { name: "Reopen" }));
 
-      expect(await screen.findByText(/A teammate changed this closure/)).toBeTruthy();
-      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      const alert = await within(dialog).findByRole("alert");
+      expect(alert.textContent).toMatch(/A teammate changed this closure/);
+      // The dialog's copy of the closure is stale: it cannot be reopened from here.
+      expect(within(dialog).getByRole("button", { name: "Reopen" }).hasAttribute("disabled")).toBe(
+        true
+      );
     });
 
     it("reopens the whole range, with no date, when no date is picked", async () => {
@@ -467,7 +471,7 @@ describe("SpecialDatesTab reopening", () => {
     });
   });
 
-  it("closes the dialog with the refresh notice when the closure changed since it was read (#8121)", async () => {
+  it("keeps the refresh notice in the dialog when the closure changed since it was read (#8121, ADR-057)", async () => {
     availability.reopenClosure.mockRejectedValueOnce({
       problemDetails: {
         type: "about:blank",
@@ -483,8 +487,11 @@ describe("SpecialDatesTab reopening", () => {
 
     fireEvent.click(within(dialog).getByRole("button", { name: "Reopen" }));
 
-    expect(await screen.findByText(/A teammate changed this closure/)).toBeTruthy();
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    const alert = await within(dialog).findByRole("alert");
+    expect(alert.textContent).toMatch(/A teammate changed this closure/);
+    expect(within(dialog).getByRole("button", { name: "Reopen" }).hasAttribute("disabled")).toBe(
+      true
+    );
   });
 
   it("reopens, telling the cancelled guests by default", async () => {

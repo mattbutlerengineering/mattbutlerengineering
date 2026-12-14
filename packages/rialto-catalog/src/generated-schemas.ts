@@ -82,12 +82,17 @@ export const generatedSchemas = {
     subtitle: z.string().max(80).optional(),
     identity: z.enum(["guest-1", "guest-2", "guest-3", "hours-1", "hours-2", "hours-3", "none", "offering-1", "offering-2", "offering-3", "place-1", "place-2", "place-3", "queue-1", "queue-2", "queue-3", "rules-1", "rules-2", "rules-3", "seating-1", "seating-2", "seating-3"]).optional(),
   }),
+  ChatHistory: z.object({
+    activeId: z.string().optional(),
+    state: z.enum(["error", "loading", "ready"]).optional(),
+  }),
   ChatPanel: z.object({
     api: z.string(),
     standalone: z.boolean().optional(),
     focusOnMount: z.boolean().optional(),
     open: z.boolean().optional(),
     storageKey: z.string().optional(),
+    contextLabel: z.string().optional(),
   }),
   Checkbox: z.object({
     label: z.string().max(80).optional(),
@@ -472,6 +477,11 @@ export const generatedSchemas = {
     disabled: z.boolean().optional(),
     disabledReason: z.string().max(120).optional(),
     "aria-label": z.string().optional(),
+  }),
+  SourceChip: z.object({
+    n: z.number().int().min(1),
+    label: z.string().max(120),
+    href: z.string().optional(),
   }),
   SplitScreenExit: z.object({
     active: z.boolean(),

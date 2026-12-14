@@ -14,6 +14,7 @@ import {
   Input,
   SegmentedControl,
   Skeleton,
+  SkeletonGroup,
   Text,
 } from "@mattbutlerengineering/rialto";
 import { useVenue } from "../contexts/VenueContext.js";
@@ -71,9 +72,11 @@ function ReservationsLoadingRows() {
       <Text as="span" className={styles.srOnly}>
         {t("reservations.loading")}
       </Text>
-      {Array.from({ length: SKELETON_ROW_COUNT }, (_, index) => (
-        <Skeleton key={index} variant="text" width="100%" />
-      ))}
+      <SkeletonGroup>
+        {Array.from({ length: SKELETON_ROW_COUNT }, (_, index) => (
+          <Skeleton key={index} variant="text" width="100%" />
+        ))}
+      </SkeletonGroup>
     </div>
   );
 }

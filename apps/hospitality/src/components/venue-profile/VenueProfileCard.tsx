@@ -10,6 +10,7 @@ import {
   Stack,
   Text,
   TextArea,
+  useToast,
 } from "@mattbutlerengineering/rialto";
 import type { VenueSettings } from "@mbe/types";
 import { VENUE_DESCRIPTION_MAX_LENGTH } from "@mbe/types/schemas";
@@ -41,7 +42,7 @@ const ERROR_KEYS = {
   tooLong: "settings.profile.errorTooLong",
 } as const satisfies Record<VenueProfileFieldError, string>;
 
-type SavePhase = "idle" | "saving" | "saved" | "invalid" | "failed";
+type SavePhase = "idle" | "saving" | "invalid" | "failed";
 
 /* ── Helpers ────────────────────────────────── */
 
@@ -124,6 +125,7 @@ function AddressFields(props: FieldsProps) {
  */
 export function VenueProfileCard() {
   const { t } = useTranslation();
+  const { toast } = useToast();
   const { selectedVenue, selectedVenueId } = useVenue();
   const updateVenueMutation = useUpdateVenue();
 
@@ -170,7 +172,8 @@ export function VenueProfileCard() {
         venueId: selectedVenueId,
         data: { settings: withProfile(selectedVenue?.settings ?? null, result.profile) },
       });
-      setPhase("saved");
+      setPhase("idle");
+      toast({ title: t("settings.profile.saved"), variant: "success" });
     } catch (err) {
       setSaveError(describeApiError(err).detail);
       setPhase("failed");
@@ -197,7 +200,6 @@ export function VenueProfileCard() {
           {t("settings.profile.description")}
         </Text>
 
-        {phase === "saved" && <Alert variant="success">{t("settings.profile.saved")}</Alert>}
         {phase === "invalid" && <Alert variant="error">{t("settings.profile.fixErrors")}</Alert>}
         {phase === "failed" && saveError && <Alert variant="error">{saveError}</Alert>}
 

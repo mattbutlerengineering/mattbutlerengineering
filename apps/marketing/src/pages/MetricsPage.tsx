@@ -1,5 +1,6 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Card, Badge, Heading, Text, Spinner, Banner } from "@mattbutlerengineering/rialto";
+import { Card, Badge, Button, Heading, Text, Spinner, Banner } from "@mattbutlerengineering/rialto";
 import { formatRatio, formatDate, isStale } from "../utils/formatters.js";
 import styles from "./MetricsPage.module.css";
 import { DashboardPurpose } from "../components/DashboardPurpose";
@@ -67,6 +68,19 @@ interface AcmmMetrics {
  */
 const COUNT_GATES: ReadonlySet<string> = new Set(["auto-qa-tuning-history"]);
 
+/** History rows shown before the "Show older" disclosure (#12038). */
+const HISTORY_VISIBLE = 30;
+
+const GATE_ACRONYMS: ReadonlySet<string> = new Set(["ci", "pr", "qa", "ai", "e2e"]);
+
+// "ci-flake-rate" -> "CI Flake Rate", matching the Agent Performance card labels.
+function formatGateName(name: string): string {
+  return name
+    .split("-")
+    .map((w) => (GATE_ACRONYMS.has(w) ? w.toUpperCase() : w.charAt(0).toUpperCase() + w.slice(1)))
+    .join(" ");
+}
+
 function formatGateNumber(gate: BehavioralGate, n: number): string {
   return !COUNT_GATES.has(gate.name) && n <= 1 ? formatRatio(n) : String(n);
 }
@@ -91,6 +105,7 @@ async function fetchMetrics(signal: AbortSignal): Promise<AcmmMetrics> {
 }
 
 export function MetricsPage() {
+  const [showOlder, setShowOlder] = useState(false);
   const {
     data: metrics,
     isLoading,
@@ -122,6 +137,11 @@ export function MetricsPage() {
 
   // Older cached metrics.json predates this field — treat it as "nothing shipped yet".
   const recentChanges = metrics.recentAgentChanges ?? [];
+  const historyNewestFirst = [...metrics.history].reverse();
+  const olderCount = Math.max(0, historyNewestFirst.length - HISTORY_VISIBLE);
+  const visibleHistory = showOlder
+    ? historyNewestFirst
+    : historyNewestFirst.slice(0, HISTORY_VISIBLE);
 
   return (
     <div className={styles.container}>
@@ -180,7 +200,7 @@ export function MetricsPage() {
           {metrics.behavioralGates.map((gate) => (
             <Card key={gate.name} className={styles.gateCard}>
               <div className={styles.gateHeader}>
-                <Text className={styles.gateName}>{gate.name.replace(/-/g, " ")}</Text>
+                <Text className={styles.gateName}>{formatGateName(gate.name)}</Text>
                 <Badge variant={gate.passed ? "success" : "error"} size="sm">
                   {gate.passed ? "Pass" : "Fail"}
                 </Badge>
@@ -263,7 +283,7 @@ export function MetricsPage() {
             <Text className={styles.historyCell}>Detected</Text>
             <Text className={styles.historyCell}>Total</Text>
           </div>
-          {[...metrics.history].reverse().map((entry) => (
+          {visibleHistory.map((entry) => (
             <div key={entry.date} className={styles.historyRow}>
               <Text className={styles.historyCell}>{entry.date}</Text>
               <Text className={styles.historyCell}>{entry.level}</Text>
@@ -272,6 +292,17 @@ export function MetricsPage() {
             </div>
           ))}
         </div>
+        {olderCount > 0 && (
+          <Button
+            variant="ghost"
+            size="sm"
+            className={styles.historyToggle}
+            aria-expanded={showOlder}
+            onClick={() => setShowOlder((prev) => !prev)}
+          >
+            {showOlder ? "Hide older entries" : `Show older (${olderCount} more)`}
+          </Button>
+        )}
       </section>
 
       <section className={styles.section}>

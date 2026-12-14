@@ -1420,7 +1420,6 @@
       "specialOccasion": "Special Occasion",
       "loadFailedTitle": "Guest profile unavailable",
       "loadFailed": "Failed to load guest profile.",
-      "retry": "Retry",
       "allergyAlert": "Allergy Alert",
       "dietary": "Dietary Restrictions",
       "contact": "Contact",
@@ -2235,6 +2234,7 @@
     "retryError": "Couldn't queue the refunds",
     "callListOpen": "Call list",
     "callListFor": "Call list for {{date}}",
+    "summariesLoadError": "Couldn't load the closure counts",
     "remove": "Remove",
     "removeClosureFor": "Remove closure for {{date}}",
     "editClosure": "Edit",
@@ -2355,6 +2355,7 @@
       "time": "Time",
       "phone": "Phone",
       "unnamed": "Unnamed guest",
+      "loadError": "Couldn't load the call list",
       "print": "Print",
       "close": "Close",
       "date": "Date"
@@ -2538,6 +2539,7 @@
     "deleted": "{{name}} deleted",
     "saveError": "Couldn’t save",
     "conflict": "Someone changed availability first. The latest version is loading. Check it, then try again.",
+    "invalid": "Those availability settings don’t add up. Check the hours and dates, then try again.",
     "impact_one": "Applies to {{count}} future date",
     "impact_other": "Applies to {{count}} future dates",
     "alsoApply": {
@@ -2995,7 +2997,6 @@
       "empty": "No changes yet.",
       "noMatch": "No changes match these filters.",
       "loadError": "Couldn’t load the history",
-      "retry": "Retry",
       "showMore": "Show more",
       "typeLabel": "Type",
       "typeAll": "All changes",
@@ -3550,6 +3551,8 @@
         "description": "These dates go back to following their seasonal hours. You can undo this right after.",
         "confirm": "Clear changes",
         "keep": "Keep changes",
+        "failedTitle": "Couldn't clear changes",
+        "failedClose": "Close",
         "saved_one": "Cleared changes on {{count}} date",
         "saved_other": "Cleared changes on {{count}} dates",
         "saved_many": "Cleared changes on {{count}} dates"
