@@ -103,7 +103,8 @@ jobs:
           publish Gen "$GEN"
 
   # Shards because a runner sat at the 20-minute limit and got cancelled with its
-  # last tests unrun (#8038), and two reached it again (#8137). Each shard has its own dev server,
+  # last tests unrun (#8038), and two reached it again (#8137). Each shard has its own web server
+  # (the production bundle — see `HOSPITALITY_E2E_PREVIEW` on the test step),
   # Postgres and Redis, and still one worker. `hospitality-e2e-result` below is
   # the combined result, under the original check name. The limit is 30 minutes:
   # a shard whose tests all pass in 17 to 18 minutes was cut off at 20 during
