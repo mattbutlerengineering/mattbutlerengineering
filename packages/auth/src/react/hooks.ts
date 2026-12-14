@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth as useOIDCAuth } from "react-oidc-context";
 import type { AuthUser, JWTPayload } from "../types/index.js";
 import { deriveReturnTo } from "./return-to.js";
@@ -102,11 +102,11 @@ export function useAuth() {
 export function useStaleSession() {
   const auth = useOIDCAuth();
   const expiresAt = auth.user?.expires_at;
+  // Clock snapshot at mount: the stale threshold is hours, so a render-time read is not needed.
+  const [now] = useState(() => Date.now());
   return {
     expiredForMs:
-      expiresAt !== undefined && auth.user?.expired === true
-        ? Date.now() - expiresAt * 1000
-        : undefined,
+      expiresAt !== undefined && auth.user?.expired === true ? now - expiresAt * 1000 : undefined,
     clearSession: () => auth.removeUser(),
   };
 }
