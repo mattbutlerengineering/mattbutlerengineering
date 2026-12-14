@@ -165,11 +165,49 @@ function normalizePoint(raw: unknown): TrendPoint | null {
   return { date, value: readNumber(point.value), note: readString(point.note) };
 }
 
-function normalizeSeries(raw: unknown, defaultLabel: string): TrendSeries {
+/**
+ * The snapshot's own reading for one series, so the chart's last point can
+ * match the card beside it (#12043).
+ */
+export interface SnapshotReading {
+  readonly date: string;
+  readonly value: number;
+}
+
+/** Card and chart both render the 0-1 composite through this one formatter. */
+export const formatComposite = (value: number): string => value.toFixed(2);
+
+/**
+ * The trend file is generated on its own schedule, so its newest point can
+ * disagree with (or trail) the snapshot shown next to it. The snapshot wins
+ * for its own day; an older snapshot never overrides a newer trend point.
+ */
+function applySnapshot(
+  points: readonly TrendPoint[],
+  snapshot: SnapshotReading | undefined
+): readonly TrendPoint[] {
+  // No published history means no chart: a lone snapshot point would pass for history.
+  if (snapshot === undefined || points.length === 0 || !isRealIsoDay(snapshot.date)) {
+    return points;
+  }
+  const newest = points.reduce((max, point) => (point.date > max ? point.date : max), "");
+  if (snapshot.date < newest) return points;
+  const reading: TrendPoint = { date: snapshot.date, value: snapshot.value, note: null };
+  return [...points.filter((point) => point.date !== snapshot.date), reading];
+}
+
+function normalizeSeries(
+  raw: unknown,
+  defaultLabel: string,
+  snapshot?: SnapshotReading
+): TrendSeries {
   const series = asRecord(raw);
   const rawPoints = Array.isArray(series.points) ? series.points : [];
   const points = fillCalendarSpan(
-    rawPoints.map(normalizePoint).filter((point): point is TrendPoint => point !== null)
+    applySnapshot(
+      rawPoints.map(normalizePoint).filter((point): point is TrendPoint => point !== null),
+      snapshot
+    )
   );
   const measured = points.filter((point) => point.value !== null);
 
@@ -187,13 +225,20 @@ function normalizeSeries(raw: unknown, defaultLabel: string): TrendSeries {
 }
 
 /** Normalizes a fetched trends payload (any shape) into safe display values. */
-export function normalizeHealthTrends(payload: unknown): HealthTrends {
+export function normalizeHealthTrends(
+  payload: unknown,
+  snapshots: { readonly queueEfficiency?: SnapshotReading } = {}
+): HealthTrends {
   const raw = asRecord(payload);
   return {
     generatedAt: readString(raw.generated_at),
     windowDays: readNumber(raw.window_days),
     acmmLevel: normalizeSeries(raw.acmmLevel, DEFAULT_LABELS.acmmLevel),
-    queueEfficiency: normalizeSeries(raw.queueEfficiency, DEFAULT_LABELS.queueEfficiency),
+    queueEfficiency: normalizeSeries(
+      raw.queueEfficiency,
+      DEFAULT_LABELS.queueEfficiency,
+      snapshots.queueEfficiency
+    ),
     mutationScore: normalizeSeries(raw.mutationScore, DEFAULT_LABELS.mutationScore),
   };
 }

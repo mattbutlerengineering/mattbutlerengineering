@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
+  formatComposite,
   normalizeHealthTrends,
   describeTrendSeries,
   type HealthTrendsPayload,
@@ -260,5 +261,51 @@ describe("describeTrendSeries", () => {
       "ACMM maturity level over 3 days: 5.00 on 2026-09-10 to 6.00 on 2026-09-12. " +
         "2 days measured, 1 day with no measurement."
     );
+  });
+});
+
+describe("snapshot reading override (#12043)", () => {
+  const payload: HealthTrendsPayload = {
+    queueEfficiency: {
+      points: [
+        { date: "2026-12-12", value: 0.891, note: null },
+        { date: "2026-12-13", value: 0.906, note: null },
+      ],
+    },
+  };
+
+  it("replaces the trend point on the snapshot's day so card and chart agree", () => {
+    const { queueEfficiency } = normalizeHealthTrends(payload, {
+      queueEfficiency: { date: "2026-12-13", value: 0.893 },
+    });
+    expect(queueEfficiency.latest).toEqual({ date: "2026-12-13", value: 0.893 });
+    expect(queueEfficiency.points).toHaveLength(2);
+  });
+
+  it("appends the snapshot when the trend file is a day behind, marking the gap", () => {
+    const { queueEfficiency } = normalizeHealthTrends(payload, {
+      queueEfficiency: { date: "2026-12-15", value: 0.893 },
+    });
+    expect(queueEfficiency.latest).toEqual({ date: "2026-12-15", value: 0.893 });
+    expect(queueEfficiency.points.map((p) => p.date)).toEqual([
+      "2026-12-12",
+      "2026-12-13",
+      "2026-12-14",
+      "2026-12-15",
+    ]);
+  });
+
+  it("leaves the series alone when the snapshot is older than the trend's last point", () => {
+    const { queueEfficiency } = normalizeHealthTrends(payload, {
+      queueEfficiency: { date: "2026-12-01", value: 0.5 },
+    });
+    expect(queueEfficiency.latest).toEqual({ date: "2026-12-13", value: 0.906 });
+  });
+
+  it("formats the rounding boundary identically for card and chart (0.895)", () => {
+    const { queueEfficiency } = normalizeHealthTrends(payload, {
+      queueEfficiency: { date: "2026-12-13", value: 0.895 },
+    });
+    expect(formatComposite(queueEfficiency.latest?.value ?? 0)).toBe(formatComposite(0.895));
   });
 });
