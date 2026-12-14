@@ -2145,27 +2145,22 @@ describe("Reservation Routes", () => {
 // — the same pattern used by guests.test.ts's "staff authorization" suite.
 describe("PATCH /v1/reservations/:id — non-staff owner may only cancel", () => {
   let app: FastifyInstance;
+  // Each test below only varies the membership lookup, so the app (and its
+  // ~30 registered route plugins) is built once in beforeAll and every test
+  // swaps the lookup this indirection forwards to, instead of paying a full
+  // cold buildApp() per test — the same fix as the "guestId venue resolution"
+  // block below (#11356).
+  let currentLookup: VenueMembershipLookup = () => Promise.resolve(false);
   const originalEnv = process.env;
   const ownerEmail = "john@example.com"; // createMockReservation() default guestEmail
 
-  beforeEach(() => {
-    vi.mocked(jwtVerify).mockReset();
-  });
-
-  afterEach(async () => {
-    await app?.close();
-    vi.clearAllMocks();
-    vi.mocked(resolveVenueId).mockResolvedValue("venue-1");
-    process.env = originalEnv;
-  });
-
-  async function buildAppWithMembership(lookup: VenueMembershipLookup): Promise<FastifyInstance> {
+  beforeAll(async () => {
     process.env = {
       ...originalEnv,
       AUTH_AUTHORITY: "https://test.auth0.com",
       AUTH_AUDIENCE: "https://api.example.com",
     };
-    const built = await buildApp({
+    app = await buildApp({
       services: {
         reservationService,
         guestService,
@@ -2173,10 +2168,28 @@ describe("PATCH /v1/reservations/:id — non-staff owner may only cancel", () =>
         depositService: injectedDeposits,
       },
       logger: false,
-      venueMembershipLookup: lookup,
+      venueMembershipLookup: (sub, venueId) => currentLookup(sub, venueId),
     });
-    await built.ready();
-    return built;
+    await app.ready();
+  });
+
+  afterAll(async () => {
+    await app.close();
+    process.env = originalEnv;
+  });
+
+  beforeEach(() => {
+    vi.mocked(jwtVerify).mockReset();
+  });
+
+  afterEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(resolveVenueId).mockResolvedValue("venue-1");
+  });
+
+  function buildAppWithMembership(lookup: VenueMembershipLookup): FastifyInstance {
+    currentLookup = lookup;
+    return app;
   }
 
   function signInAs(permissions: string[], email: string): void {
@@ -2220,7 +2233,7 @@ describe("PATCH /v1/reservations/:id — non-staff owner may only cancel", () =>
   describe("as the owner without staff access", () => {
     beforeEach(async () => {
       signInAs([], ownerEmail);
-      app = await buildAppWithMembership(vi.fn<VenueMembershipLookup>().mockResolvedValue(false));
+      app = buildAppWithMembership(vi.fn<VenueMembershipLookup>().mockResolvedValue(false));
     });
 
     it("still cancels their own reservation", async () => {
@@ -2251,7 +2264,7 @@ describe("PATCH /v1/reservations/:id — non-staff owner may only cancel", () =>
       lookup.mockReset();
       lookup.mockImplementation(async (_userId, venueId) => venueId === "venue-1");
       signInAs([], ownerEmail);
-      app = await buildAppWithMembership(lookup);
+      app = buildAppWithMembership(lookup);
     });
 
     it.each([
@@ -2286,7 +2299,7 @@ describe("PATCH /v1/reservations/:id — non-staff owner may only cancel", () =>
       const lookup = vi
         .fn<VenueMembershipLookup>()
         .mockImplementation(async (_userId, venueId) => venueId === "venue-2");
-      app = await buildAppWithMembership(lookup);
+      app = buildAppWithMembership(lookup);
       vi.mocked(reservationService.getById).mockResolvedValueOnce(reservation());
 
       const response = await patch({ partySize: 3 });
@@ -2300,7 +2313,7 @@ describe("PATCH /v1/reservations/:id — non-staff owner may only cancel", () =>
   describe("as another guest", () => {
     it("is refused with 403", async () => {
       signInAs([], "stranger@example.com");
-      app = await buildAppWithMembership(vi.fn<VenueMembershipLookup>().mockResolvedValue(false));
+      app = buildAppWithMembership(vi.fn<VenueMembershipLookup>().mockResolvedValue(false));
       vi.mocked(reservationService.getById).mockResolvedValueOnce(reservation());
 
       expect((await patch({ partySize: 3 })).statusCode).toBe(403);
@@ -2311,7 +2324,7 @@ describe("PATCH /v1/reservations/:id — non-staff owner may only cancel", () =>
   describe("as a venue member", () => {
     beforeEach(async () => {
       signInAs(["staff"], "staff@venue.example");
-      app = await buildAppWithMembership(vi.fn<VenueMembershipLookup>().mockResolvedValue(true));
+      app = buildAppWithMembership(vi.fn<VenueMembershipLookup>().mockResolvedValue(true));
     });
 
     it.each([
@@ -2333,7 +2346,7 @@ describe("PATCH /v1/reservations/:id — non-staff owner may only cancel", () =>
   describe("as an admin", () => {
     it("still updates a reservation", async () => {
       signInAs(["admin"], "admin@example.com");
-      app = await buildAppWithMembership(vi.fn<VenueMembershipLookup>().mockResolvedValue(false));
+      app = buildAppWithMembership(vi.fn<VenueMembershipLookup>().mockResolvedValue(false));
       vi.mocked(reservationService.getById).mockResolvedValueOnce(reservation());
       vi.mocked(reservationService.updateWithConflictCheck).mockResolvedValueOnce({
         success: true,
