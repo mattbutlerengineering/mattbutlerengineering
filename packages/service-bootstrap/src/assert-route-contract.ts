@@ -10,7 +10,7 @@
  * service registers its routes: the bootstrap's own routes (docs, health) are
  * then outside the contract, and a hook installed late loses the events.
  */
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import type { FastifyInstance, RouteOptions } from "fastify";
 
 export type ContractGap = "schema" | "auth" | "rateLimit";
@@ -129,25 +129,13 @@ export function evaluateRouteContract(
   return problems;
 }
 
-function currentAllowlist(routes: readonly RouteFacts[]): AllowlistEntry[] {
-  return routes
-    .filter((route) => route.gaps.length > 0)
-    .map(({ key, gaps }) => ({ key, gaps }))
-    .sort((a, b) => a.key.localeCompare(b.key));
-}
-
 /**
  * Throws when the collected routes break the contract against the allowlist
- * JSON at `allowlistPath` (a missing file is an empty allowlist). Set
- * `UPDATE_ROUTE_CONTRACT_ALLOWLIST=1` to rewrite the file from the current
- * routes; do that only to shrink it, never to admit a new gap.
+ * JSON at `allowlistPath` (a missing file is an empty allowlist). The file is
+ * edited by hand and only ever shrinks: the failure message names each entry
+ * to remove.
  */
 export function assertRouteContract(collector: RouteCollector, allowlistPath: URL): void {
-  if (process.env.UPDATE_ROUTE_CONTRACT_ALLOWLIST === "1") {
-    const body = `${JSON.stringify(currentAllowlist(collector.routes), null, 2)}\n`;
-    writeFileSync(allowlistPath, body);
-    return;
-  }
   const allowlist: AllowlistEntry[] = existsSync(allowlistPath)
     ? (JSON.parse(readFileSync(allowlistPath, "utf8")) as AllowlistEntry[])
     : [];
