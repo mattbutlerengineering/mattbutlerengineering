@@ -60,5 +60,10 @@ New component: copy [TEMPLATE.md](TEMPLATE.md) to `<Name>.md`. `scripts/componen
 | [HoverCard](HoverCard.md)               | Rich preview on hover or focus     |
 | [Drawer](Drawer.md)                     | Edge panel for secondary content   |
 | [FeedbackDialog](FeedbackDialog.md)     | Report a bug or idea               |
+| [Stack](Stack.md)                       | Space children in a row or column  |
+| [Divider](Divider.md)                   | Rule between sections              |
+| [Card](Card.md)                         | Group related content in a panel   |
+| [Heading](Heading.md)                   | Page and section titles            |
+| [Text](Text.md)                         | Body, caption and label text       |
 
 Every other component is listed in `guidance-baseline.json` and still needs a page, in batches by docs category (form-fields, feedback, layout, data-display, navigation, overlays). Tracking issue: #11925.
