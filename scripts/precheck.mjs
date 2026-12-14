@@ -62,11 +62,18 @@ export function buildLanes(flags) {
   return lanes;
 }
 
+// Lanes use repo-relative paths, so always run from the repo root (the Bash
+// reference does the same with `cd "$(git rev-parse --show-toplevel)"`).
+const ROOT = fileURLToPath(new URL("..", import.meta.url));
+
 const out = (line) => process.stdout.write(`${line}\n`);
 
 function runLane({ name, cmd }) {
   return new Promise((resolve) => {
-    const child = spawn("bash", ["-c", cmd], { stdio: ["ignore", "pipe", "pipe"] });
+    const child = spawn("bash", ["-c", cmd], {
+      cwd: ROOT,
+      stdio: ["ignore", "pipe", "pipe"],
+    });
     for (const stream of [child.stdout, child.stderr])
       createInterface({ input: stream }).on("line", (l) => out(`[${name}] ${l}`));
     child.on("close", (code) => resolve({ name, ok: code === 0 }));
@@ -77,7 +84,10 @@ async function main() {
   const flags = parseArgs(process.argv.slice(2));
   const only = ["--typecheck-only", "--lint-only", "--drift-only"].some((f) => flags.has(f));
   if (!only && !flags.has("--skip-install")) {
-    const r = spawnSync("pnpm", ["install", "--frozen-lockfile"], { stdio: "inherit" });
+    const r = spawnSync("pnpm", ["install", "--frozen-lockfile"], {
+      cwd: ROOT,
+      stdio: "inherit",
+    });
     if (r.status !== 0) process.exit(1);
   }
   const results = await Promise.all(buildLanes(flags).map(runLane));
