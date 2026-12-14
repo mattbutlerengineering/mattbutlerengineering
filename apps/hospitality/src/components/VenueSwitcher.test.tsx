@@ -1,19 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { ComponentPropsWithRef } from "react";
 import { VenueSwitcher } from "./VenueSwitcher.js";
 import type { Venue } from "@mbe/types";
-
-/* ── Mock rialto Button (hospitality rule: rialto components only, #11946) ── */
-
-vi.mock("@mattbutlerengineering/rialto", () => ({
-  Button: ({ children, ...props }: ComponentPropsWithRef<"button">) => (
-    <button data-testid="rialto-button" {...props}>
-      {children}
-    </button>
-  ),
-}));
 
 /* ── Mock VenueContext ──────────────────────────────────────── */
 
@@ -150,15 +139,35 @@ describe("VenueSwitcher", () => {
       expect(screen.getByText("Venue Beta")).toBeDefined();
     });
 
-    it("renders the trigger, options and Add Venue through the rialto Button component (#11946)", async () => {
+    // Runs through the real rialto Button (no mock): Tab to the trigger, open and
+    // pick with the keyboard only, and focus lands back on the trigger.
+    it("opens, navigates and selects by keyboard through the real Button, returning focus to the trigger (#11946)", async () => {
+      const user = userEvent.setup();
       render(<VenueSwitcher onNavigate={onNavigate} />);
       const trigger = screen.getByRole("button", { name: /Current venue/ });
-      expect(trigger.getAttribute("data-testid")).toBe("rialto-button");
-      await userEvent.click(trigger);
-      const options = screen.getAllByRole("option");
-      options.forEach((option) => expect(option.getAttribute("data-testid")).toBe("rialto-button"));
-      const addVenue = screen.getByText("Add Venue").closest("button");
-      expect(addVenue?.getAttribute("data-testid")).toBe("rialto-button");
+      await user.tab();
+      expect(document.activeElement).toBe(trigger);
+      await user.keyboard("{Enter}");
+      expect(screen.getByRole("listbox")).toBeDefined();
+      expect(document.activeElement).toBe(screen.getByRole("option", { name: /Venue Alpha/ }));
+      await user.keyboard("{ArrowDown}");
+      expect(document.activeElement).toBe(screen.getByRole("option", { name: /Venue Beta/ }));
+      await user.keyboard("{Enter}");
+      expect(mockSetVenueId).toHaveBeenCalledWith("venue-b");
+      expect(screen.queryByRole("listbox")).toBeNull();
+      expect(document.activeElement).toBe(trigger);
+    });
+
+    it("closes on Escape and returns focus to the trigger after opening with Space (#11946)", async () => {
+      const user = userEvent.setup();
+      render(<VenueSwitcher onNavigate={onNavigate} />);
+      const trigger = screen.getByRole("button", { name: /Current venue/ });
+      await user.tab();
+      await user.keyboard(" ");
+      expect(screen.getByRole("listbox")).toBeDefined();
+      await user.keyboard("{Escape}");
+      expect(screen.queryByRole("listbox")).toBeNull();
+      expect(document.activeElement).toBe(trigger);
     });
 
     it("calls setVenueId when selecting a venue", async () => {

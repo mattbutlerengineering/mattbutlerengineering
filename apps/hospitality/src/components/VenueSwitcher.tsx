@@ -120,6 +120,7 @@ export function VenueSwitcher({ onNavigate }: VenueSwitcherProps) {
       <Button
         ref={triggerRef}
         type="button"
+        variant="ghost"
         className={`${styles.trigger} ${styles.triggerInteractive}`}
         onClick={handleToggle}
         aria-haspopup="listbox"
@@ -152,7 +153,8 @@ export function VenueSwitcher({ onNavigate }: VenueSwitcherProps) {
           onKeyDown={handleListKeyDown}
         >
           {venues.map((venue, index) => (
-            <Button
+            /* eslint-disable mbe-local/prefer-rialto-components -- listbox option rows must stay native: rialto Button adds a press scale and aluminum chrome that don't belong on role=option rows (visual-regression, #11946) */
+            <button
               key={venue.id}
               ref={(el) => {
                 optionRefs.current[index] = el;
@@ -181,10 +183,16 @@ export function VenueSwitcher({ onNavigate }: VenueSwitcherProps) {
                   <polyline points="20 6 9 17 4 12" />
                 </svg>
               )}
-            </Button>
+            </button>
+            /* eslint-enable mbe-local/prefer-rialto-components */
           ))}
           <div className={styles.divider} aria-hidden="true" />
-          <Button type="button" className={styles.addVenue} onClick={handleAddVenue}>
+          <Button
+            type="button"
+            variant="ghost"
+            className={styles.addVenue}
+            onClick={handleAddVenue}
+          >
             <svg
               width="12"
               height="12"
