@@ -64,6 +64,33 @@ describe("PaperStreet playback", () => {
     render(<PaperStreet lit={false} />);
     expect(screen.getByTestId("paper-street")).toHaveAttribute("data-playing", "");
   });
+
+  it("marks itself settled once the longest loop has had time to finish, not before (#12185)", () => {
+    vi.useFakeTimers();
+    const instances = stubObserver();
+    render(<PaperStreet lit={false} />);
+    const street = screen.getByTestId("paper-street");
+    report(instances, true);
+    expect(street).not.toHaveAttribute("data-settled");
+    act(() => vi.advanceTimersByTime(4999));
+    expect(street).not.toHaveAttribute("data-settled");
+    act(() => vi.advanceTimersByTime(1));
+    expect(street).toHaveAttribute("data-settled", "");
+    vi.useRealTimers();
+  });
+
+  it("un-settles the instant it leaves the screen, so a replay is not shadow-reduced for free", () => {
+    vi.useFakeTimers();
+    const instances = stubObserver();
+    render(<PaperStreet lit={false} />);
+    const street = screen.getByTestId("paper-street");
+    report(instances, true);
+    act(() => vi.advanceTimersByTime(5000));
+    expect(street).toHaveAttribute("data-settled", "");
+    report(instances, false);
+    expect(street).not.toHaveAttribute("data-settled");
+    vi.useRealTimers();
+  });
 });
 
 describe("PaperStreet", () => {

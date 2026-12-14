@@ -1,7 +1,11 @@
 import { useMemo, type CSSProperties } from "react";
 import { buildPaperStreet, VIEW_BOX, type PaperShape } from "./paper-street.js";
 import { useInViewPlayback } from "./useInViewPlayback.js";
+import { useSettledAfter } from "./useSettledAfter.js";
 import styles from "./paper-street.module.css";
+
+/** Longest ambient loop (sway/bob/fly: 2x cinematic * 2, flap: scene * 8) — all end within this. */
+const SETTLE_MS = 5000;
 
 interface PaperStreetProps {
   /** True when the page's sky is dark: windows, lamp and neon come on. */
@@ -34,10 +38,12 @@ function Shape({ shape }: { shape: PaperShape }) {
 export function PaperStreet({ lit }: PaperStreetProps) {
   const layers = useMemo(() => buildPaperStreet(), []);
   const { ref, playing } = useInViewPlayback<HTMLDivElement>();
+  const settled = useSettledAfter(playing, SETTLE_MS);
   return (
     <div
       ref={ref}
       data-playing={playing ? "" : undefined}
+      data-settled={settled ? "" : undefined}
       className={styles.paperStreet}
       aria-hidden="true"
       data-testid="paper-street"

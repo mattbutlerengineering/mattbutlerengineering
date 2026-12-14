@@ -20,7 +20,21 @@
   inline-size: 100%;
   block-size: 100%;
   overflow: visible;
-  /* A cut edge catches the light; the sheet behind takes its shadow. */
+  /* A cut edge catches the light; the sheet behind takes its shadow. Each
+     layer is a full-viewport SVG, so the browser re-rasterizes this whole
+     filter chain every time anything inside it moves — the blurred shadow
+     alone, measured in isolation, was most of that cost (issue 12185). While the
+     layer's own shapes are actively animating (rise, sway, bob, fly, flap —
+     `data-playing` set and not yet `data-settled`, set by useSettledAfter
+     once every loop has run its course), drop the blurred pass and keep only
+     the cheap zero-blur highlight; the full two-shadow look returns the
+     moment the layer settles, which is also the still frame any screenshot
+     or idle view sees. */
+  filter: drop-shadow(0 -1px 0 color-mix(in srgb, var(--rialto-surface-elevated) 45%, transparent));
+}
+
+.paperStreet:not([data-playing]) .layer,
+.paperStreet[data-settled] .layer {
   filter: drop-shadow(0 -1px 0 color-mix(in srgb, var(--rialto-surface-elevated) 45%, transparent))
     drop-shadow(0 5px 7px color-mix(in srgb, var(--rialto-text-on-accent) 22%, transparent));
 }
