@@ -73,9 +73,11 @@ describe("ShowcaseLanding", () => {
     expect(screen.getAllByRole("heading", { level: 1 }).map((h) => h.textContent)).toEqual([
       copy.scenes.hero.heading,
     ]);
-    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(
-      SCENES.slice(1).map((scene) => copy.scenes[scene.id].heading)
-    );
+    // The night showcase sits under the hero and shows its first scene's headline.
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
+      "Tonight, handled.",
+      ...SCENES.slice(1).map((scene) => copy.scenes[scene.id].heading),
+    ]);
   });
 
   it("stamps each scene with its clock time", () => {

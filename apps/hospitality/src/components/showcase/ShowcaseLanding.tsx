@@ -5,6 +5,7 @@ import { sceneById, skyThemeFor } from "./service-night.js";
 import { useActiveScene } from "./useActiveScene.js";
 import { TimeRail } from "./TimeRail.js";
 import { ShowcaseHero } from "./ShowcaseHero.js";
+import { NightShowcase } from "./night/NightShowcase.js";
 import { PrepScene } from "./PrepScene.js";
 import { DoorsScene } from "./DoorsScene.js";
 import { RushScene } from "./RushScene.js";
@@ -75,6 +76,7 @@ export function ShowcaseLanding({ onSkyChange, preferredTheme }: ShowcaseLanding
     >
       <TimeRail scene={sceneById(activeScene)} />
       <ShowcaseHero onSignIn={handleSignIn} signingIn={signingIn} lit={sky === "dark"} />
+      <NightShowcase />
       <PrepScene />
       <DoorsScene lit={sceneSky === "dark"} />
       <RushScene />
