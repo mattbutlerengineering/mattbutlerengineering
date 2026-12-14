@@ -143,6 +143,15 @@ describe("ProposalPage", () => {
     expect(screen.queryByRole("button", { name: /accept/i })).toBeNull();
   });
 
+  it("keeps accepted as a page state, announced politely and not as an alert (ADR-057 rule 6)", async () => {
+    mockFetch.mockResolvedValueOnce(json(200, { data: { ...proposal, status: "ACCEPTED" } }));
+    renderPage();
+
+    const description = await screen.findByText(/this proposal has been accepted/i);
+    expect(description.closest('[role="status"]')).toHaveTextContent("Proposal accepted");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   it("shows the expired copy and no accept button for an expired proposal", async () => {
     mockFetch.mockResolvedValueOnce(
       json(200, { data: { ...proposal, status: "EXPIRED", floorPlan: null, tables: [] } })
