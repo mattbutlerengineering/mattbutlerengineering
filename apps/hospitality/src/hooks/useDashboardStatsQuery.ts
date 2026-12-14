@@ -166,6 +166,8 @@ export function useDashboardStatsQuery(): UseDashboardStatsQueryResult {
     stats,
     isLoading: reservationsQuery.isLoading,
     error: reservationsQuery.error ?? null,
-    refetch: reservationsQuery.refetch,
+    refetch: () => {
+      void reservationsQuery.refetch();
+    },
   };
 }
