@@ -1165,4 +1165,39 @@ describe("AiHealthPage", () => {
       expect(screen.queryByTestId("acmm-level-trend")).not.toBeInTheDocument();
     });
   });
+
+  describe("card and chart agree (#12043)", () => {
+    it("shows the same composite on the card and on the chart's last point", async () => {
+      const report = {
+        ...MOCK_REPORT,
+        generated_at: "2026-12-13T19:05:27.236Z",
+        sensors: {
+          ...MOCK_REPORT.sensors,
+          queueEfficiency: { ...MOCK_REPORT.sensors.queueEfficiency, composite: 0.893 },
+        },
+      };
+      const trends = {
+        generated_at: "2026-12-13T19:05:27.236Z",
+        window_days: 60,
+        queueEfficiency: {
+          label: "Queue efficiency composite",
+          points: [
+            { date: "2026-12-12", value: 0.891, note: null },
+            { date: "2026-12-13", value: 0.906, note: null },
+          ],
+        },
+      };
+      mockFetch.mockImplementation(async (url: string) => ({
+        ok: true,
+        json: async () => (String(url).includes("ai-health-trends") ? trends : report),
+      }));
+      renderPage();
+
+      const chart = await screen.findByTestId("queue-efficiency-trend");
+      const lastRow = within(chart).getAllByRole("row").at(-1) as HTMLElement;
+      expect(within(lastRow).getByText("0.89")).toBeInTheDocument();
+      expect(within(lastRow).queryByText("0.91")).not.toBeInTheDocument();
+      expect(screen.getAllByText("0.89").length).toBeGreaterThan(1);
+    });
+  });
 });

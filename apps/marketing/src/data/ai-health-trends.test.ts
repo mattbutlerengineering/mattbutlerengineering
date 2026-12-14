@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   normalizeHealthTrends,
   describeTrendSeries,
+  alignLatestWithSnapshot,
   type HealthTrendsPayload,
 } from "./ai-health-trends.js";
 
@@ -260,5 +261,56 @@ describe("describeTrendSeries", () => {
       "ACMM maturity level over 3 days: 5.00 on 2026-09-10 to 6.00 on 2026-09-12. " +
         "2 days measured, 1 day with no measurement."
     );
+  });
+});
+
+describe("alignLatestWithSnapshot (#12043)", () => {
+  const series = () =>
+    normalizeHealthTrends({
+      queueEfficiency: {
+        label: "Queue efficiency composite",
+        points: [
+          { date: "2026-12-11", value: 0.89, note: null },
+          { date: "2026-12-12", value: 0.891, note: null },
+          { date: "2026-12-13", value: 0.906, note: null },
+        ],
+      },
+    }).queueEfficiency;
+
+  it("replaces the point dated the snapshot day with the snapshot value", () => {
+    const aligned = alignLatestWithSnapshot(series(), "2026-12-13T19:05:27.236Z", 0.893);
+
+    expect(aligned.points[2]).toEqual({ date: "2026-12-13", value: 0.893, note: null });
+    expect(aligned.latest).toEqual({ date: "2026-12-13", value: 0.893 });
+    expect(aligned.points[0]).toEqual(series().points[0]);
+  });
+
+  it("matches the card at the rounding boundary (0.895)", () => {
+    const aligned = alignLatestWithSnapshot(series(), "2026-12-13T01:00:00.000Z", 0.895);
+
+    expect(aligned.latest?.value.toFixed(2)).toBe((0.895).toFixed(2));
+  });
+
+  it("fills a previously unmeasured snapshot day and counts it as reported", () => {
+    const hole = normalizeHealthTrends({
+      queueEfficiency: {
+        points: [
+          { date: "2026-12-12", value: 0.9, note: null },
+          { date: "2026-12-13", value: null, note: "query_error" },
+        ],
+      },
+    }).queueEfficiency;
+    const aligned = alignLatestWithSnapshot(hole, "2026-12-13T10:00:00.000Z", 0.88);
+
+    expect(aligned.reported).toBe(2);
+    expect(aligned.missing).toBe(0);
+    expect(aligned.latest?.value).toBe(0.88);
+  });
+
+  it("leaves the series alone when the snapshot day is not in it or there is no value", () => {
+    const original = series();
+    expect(alignLatestWithSnapshot(original, "2026-12-20T00:00:00.000Z", 0.5)).toBe(original);
+    expect(alignLatestWithSnapshot(original, "2026-12-13T00:00:00.000Z", null)).toBe(original);
+    expect(alignLatestWithSnapshot(original, null, 0.5)).toBe(original);
   });
 });
