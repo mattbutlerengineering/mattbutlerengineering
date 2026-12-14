@@ -113,6 +113,58 @@ describe("checkWorkflow", () => {
     expect(checkWorkflow("a.yml", PRT_BASE_CHECKOUT)).toEqual([]);
   });
 
+  it("flags a pull_request_target checkout of the refs/pull merge ref", () => {
+    const text = PRT_HEAD_CHECKOUT.replace(
+      "${{ github.event.pull_request.head.sha }}",
+      "refs/pull/${{ github.event.number }}/merge"
+    );
+    expect(checkWorkflow("a.yml", text)).toEqual([
+      expect.objectContaining({ rule: "pr-target-head-checkout", identifier: "workflow" }),
+    ]);
+  });
+
+  it("flags a pull_request_target step that runs gh pr checkout", () => {
+    const text = PRT_BASE_CHECKOUT.replace(
+      / {6}- uses: actions\/checkout[^\n]*\n {8}with:\n {10}ref: main\n/,
+      "      - run: gh pr checkout ${{ github.event.number }}\n"
+    );
+    expect(text).toContain("gh pr checkout");
+    expect(checkWorkflow("a.yml", text)).toEqual([
+      expect.objectContaining({ rule: "pr-target-head-checkout", identifier: "workflow" }),
+    ]);
+  });
+
+  it("allows a pull_request_target step that fetches refs/pull/N/head as data", () => {
+    const text = PRT_BASE_CHECKOUT.concat(
+      '      - run: git fetch --no-tags origin "refs/pull/${PR_NUMBER}/head"\n'
+    );
+    expect(checkWorkflow("a.yml", text)).toEqual([]);
+  });
+
+  it("does not flag gh pr checkout on a plain pull_request trigger", () => {
+    const text = CLEAN.replace("[push]", "[pull_request]").concat(
+      "      - run: gh pr checkout 1\n"
+    );
+    expect(checkWorkflow("a.yml", text)).toEqual([]);
+  });
+
+  it("flags permissions: write-all at the top level", () => {
+    const text = CLEAN.replace("permissions:\n  contents: read\n", "permissions: write-all\n");
+    expect(checkWorkflow("a.yml", text)).toEqual([
+      expect.objectContaining({ rule: "permissions-write-all", identifier: "workflow" }),
+    ]);
+  });
+
+  it("flags permissions: write-all on a job", () => {
+    const text = CLEAN.replace(
+      "    runs-on: ubuntu-latest\n",
+      "    runs-on: ubuntu-latest\n    permissions: write-all\n"
+    );
+    expect(checkWorkflow("a.yml", text)).toEqual([
+      expect.objectContaining({ rule: "permissions-write-all", identifier: "workflow" }),
+    ]);
+  });
+
   it("does not flag a PR-head checkout on a plain pull_request trigger", () => {
     const text = PRT_HEAD_CHECKOUT.replace("pull_request_target", "pull_request");
     expect(checkWorkflow("a.yml", text)).toEqual([]);
