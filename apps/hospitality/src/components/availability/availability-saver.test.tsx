@@ -14,7 +14,10 @@ vi.mock("../../hooks/useRefreshAvailability.js", () => ({ useRefreshAvailability
 
 import { fixtureConfig } from "./resolved-day-fixtures.js";
 import { useReloadHold } from "./use-reload-hold.js";
+import { defaultT } from "../../i18n/default-t.js";
+import { ERROR_COPY } from "../../lib/describe-api-error.js";
 import {
+  refusalSentence,
   saveRefusalOf,
   useAvailabilitySaver,
   usePinnedBase,
@@ -210,6 +213,20 @@ describe("saveRefusalOf", () => {
     expect(saveRefusalOf(problem(422, "invalid-config", { issues: [] }))).toMatchObject({
       kind: "failed",
     });
+  });
+});
+
+describe("refusalSentence", () => {
+  it("words an invalid-config refusal in house copy, never the server's issue messages", () => {
+    const sentence = refusalSentence(
+      {
+        kind: "invalid",
+        issues: [{ path: "a", code: "x", message: "services[0].start must precede end" }],
+      },
+      defaultT
+    );
+    expect(sentence).toBe(ERROR_COPY.validationError.detail);
+    expect(sentence).not.toContain("services[0]");
   });
 });
 
