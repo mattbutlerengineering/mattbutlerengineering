@@ -182,7 +182,7 @@ export function DayBody({
           </Heading>
           <ol className={styles.layers}>
             {day.explanation.map((layer) => (
-              <li key={layer.id} className={styles.layer}>
+              <li key={layer.id} className={styles.layer} data-testid="day-layer">
                 <Text as="span" variant="body" color="primary" data-layer-label>
                   {layerLabelText(layer, t, format, sectionNames, isPauseLayer(layer))}
                 </Text>

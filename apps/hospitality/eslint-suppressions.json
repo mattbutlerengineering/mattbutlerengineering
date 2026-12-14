@@ -19,11 +19,6 @@
       "count": 6
     }
   },
-  "e2e/availability-dead-ends.spec.ts": {
-    "playwright/no-raw-locators": {
-      "count": 11
-    }
-  },
   "e2e/availability-draft.spec.ts": {
     "playwright/no-raw-locators": {
       "count": 1

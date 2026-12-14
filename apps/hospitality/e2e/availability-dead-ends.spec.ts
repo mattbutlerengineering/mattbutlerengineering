@@ -20,6 +20,9 @@ const failure = {
 
 const NEVER_RETRIED = 15_000;
 
+/** Every day cell of the calendar grid and the phone agenda (`availability-day-<date>`). */
+const DAY_CELL = /^availability-day-/;
+
 /**
  * A week with a closed Sunday: Copy leaves out the days that already have the copied hours, so a
  * Copy that saves needs one day that differs.
@@ -28,16 +31,16 @@ const COPYABLE = { weekdays: [1, 2, 3, 4, 5, 6] };
 
 async function openDay(page: Page, label: RegExp) {
   await page.goto("availability?tab=calendar");
-  await page.locator("[data-date]").first().waitFor();
+  await page.getByTestId(DAY_CELL).first().waitFor();
   // A date after today: the drawer offers Edit only on today or later, so a cell picked by its
   // position in the grid turns read-only once the calendar moves past it (red on main from
   // 2026-11-16, when index 20 of the November grid became yesterday).
-  const cells = page.getByRole("button", { name: label }).and(page.locator("[data-date]"));
+  const cells = page.getByRole("button", { name: label }).and(page.getByTestId(DAY_CELL));
   const dates = await cells.evaluateAll((els) => els.map((el) => el.getAttribute("data-date")));
   const tomorrow = localDay(1);
   const date = dates.find((d) => d !== null && d > tomorrow);
   if (!date) throw new Error(`No calendar cell matching ${String(label)} after ${tomorrow}`);
-  await cells.and(page.locator(`[data-date="${date}"]`)).click();
+  await cells.and(page.getByTestId(`availability-day-${date}`)).click();
   return page.getByRole("dialog");
 }
 
@@ -72,7 +75,8 @@ test.describe("a read that failed", () => {
     await expect(
       page.getByRole("alert").filter({ hasText: "Couldn't load availability" })
     ).toBeVisible({ timeout: NEVER_RETRIED });
-    await expect(page.locator('[data-date] [class*="skeleton" i]')).toHaveCount(0);
+    // The loading group wraps the grid while a read is pending; a failed read leaves none.
+    await expect(page.getByRole("status").filter({ has: page.getByRole("grid") })).toHaveCount(0);
   });
 
   test("Team: a banner with Retry", async ({ mockedPage: page }) => {
@@ -280,12 +284,23 @@ test("+ Add service on a closed day adds a row and moves focus into it", async (
   const weekday = new Date(`${today}T00:00:00Z`).getUTCDay();
   await mockAvailability(page, { weekdays: [1, 2, 3].map((ahead) => (weekday + ahead) % 7) });
   await page.goto("availability?tab=calendar");
-  await page.locator("[data-date]").first().waitFor();
-  await page.locator(`button[data-date="${today}"][aria-label*="Closed"]`).click();
+  await page.getByTestId(DAY_CELL).first().waitFor();
+  await page
+    .getByTestId(`availability-day-${today}`)
+    .and(page.getByRole("button", { name: /Closed/ }))
+    .click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("button", { name: "Add service" }).click();
-  await expect(dialog.locator("fieldset")).toHaveCount(1);
-  await expect(dialog.locator("fieldset input:focus")).toHaveCount(1);
+  const row = dialog.getByTestId("service-row");
+  await expect(row).toHaveCount(1);
+  // The first input in the new row holds focus.
+  await expect
+    .poll(() =>
+      row.evaluate(
+        (el) => document.activeElement?.tagName === "INPUT" && el.contains(document.activeElement)
+      )
+    )
+    .toBe(true);
   await expect(dialog.getByRole("button", { name: /^Save/ })).toBeEnabled();
 });
 
@@ -304,10 +319,7 @@ test("Close: a failed Next moves focus to the first problem", async ({ mockedPag
   // pointer, for click() and check() alike (as availability-everyday picks "One service").
   await dialog.getByText("Booking only", { exact: true }).click();
   await expect(dialog.getByRole("radio", { name: "Booking only" })).toBeChecked();
-  await dialog
-    .locator("label")
-    .filter({ hasText: /^Online/ })
-    .click();
+  await dialog.getByText("Online", { exact: true }).click();
   await dialog.getByTestId("close-primary").click();
   await expect(dialog.getByRole("checkbox", { name: "Online" })).toBeFocused();
 });
@@ -333,7 +345,7 @@ test("Seasonal hours offers no start date after the end date", async ({ mockedPa
   await page.goto("availability/seasonal/new");
   const drawer = page.getByTestId("seasonal-editor");
   // The picker's own day cells: no other calendar is on this page.
-  const offeredDays = page.locator('[role="gridcell"][data-date]:not([aria-disabled]):visible');
+  const offeredDays = page.getByRole("gridcell", { disabled: false });
 
   // The page's dates are typed fields: Arrow Down opens the calendar.
   await drawer.getByRole("combobox", { name: "Ending" }).press("ArrowDown");
@@ -487,9 +499,9 @@ test("the day drawer's Why this day reads in French (#8089)", async ({ mockedPag
     ],
   });
   await page.goto("availability?tab=calendar");
-  await page.locator("[data-date]").first().waitFor();
-  await page.locator("button[data-date]").nth(20).click();
-  const layers = page.getByRole("dialog").locator("ol li");
+  await page.getByTestId(DAY_CELL).first().waitFor();
+  await page.getByTestId(DAY_CELL).nth(20).click();
+  const layers = page.getByRole("dialog").getByTestId("day-layer");
   await expect(layers.nth(0)).toContainText("Heures habituelles");
   await expect(layers.nth(0)).toContainText("Dinner 17 h 00 – 23 h 00");
   await expect(layers.nth(1)).toContainText("Fermé");
