@@ -8,8 +8,8 @@ import { prisma } from "./database.js";
  * Content and titles are guest-adjacent and are never logged.
  */
 
-export const MAX_MESSAGES_PER_CONVERSATION = 1000;
-export const TITLE_MAX = 60;
+const MAX_MESSAGES_PER_CONVERSATION = 1000;
+const TITLE_MAX = 60;
 
 export type ProposalState = "pending" | "confirmed" | "cancelled" | "unconfirmed";
 
@@ -69,7 +69,7 @@ export interface ChatConversationRepository {
   remove(scope: Scope): Promise<boolean>;
 }
 
-export function titleFrom(content: string): string {
+function titleFrom(content: string): string {
   return content.trim().slice(0, TITLE_MAX);
 }
 
