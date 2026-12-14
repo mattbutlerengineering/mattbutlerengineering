@@ -65,5 +65,9 @@ New component: copy [TEMPLATE.md](TEMPLATE.md) to `<Name>.md`. `scripts/componen
 | [Card](Card.md)                         | Group related content in a panel   |
 | [Heading](Heading.md)                   | Page and section titles            |
 | [Text](Text.md)                         | Body, caption and label text       |
+| [Tabs](Tabs.md)                         | Switch between peer panels         |
+| [Breadcrumb](Breadcrumb.md)             | Show where a page sits             |
+| [Pagination](Pagination.md)             | Page through a long list           |
+| [Steps](Steps.md)                       | Progress through a flow            |
 
 Every other component is listed in `guidance-baseline.json` and still needs a page, in batches by docs category (form-fields, feedback, layout, data-display, navigation, overlays). Tracking issue: #11925.
