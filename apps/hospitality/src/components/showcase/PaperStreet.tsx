@@ -1,5 +1,6 @@
 import { useMemo, type CSSProperties } from "react";
 import { buildPaperStreet, VIEW_BOX, type PaperShape } from "./paper-street.js";
+import { useInViewPlayback } from "./useInViewPlayback.js";
 import styles from "./paper-street.module.css";
 
 interface PaperStreetProps {
@@ -32,8 +33,11 @@ function Shape({ shape }: { shape: PaperShape }) {
  */
 export function PaperStreet({ lit }: PaperStreetProps) {
   const layers = useMemo(() => buildPaperStreet(), []);
+  const { ref, playing } = useInViewPlayback<HTMLDivElement>();
   return (
     <div
+      ref={ref}
+      data-playing={playing ? "" : undefined}
       className={styles.paperStreet}
       aria-hidden="true"
       data-testid="paper-street"

@@ -23,6 +23,13 @@
   /* A cut edge catches the light; the sheet behind takes its shadow. */
   filter: drop-shadow(0 -1px 0 color-mix(in srgb, var(--rialto-surface-elevated) 45%, transparent))
     drop-shadow(0 5px 7px color-mix(in srgb, var(--rialto-text-on-accent) 22%, transparent));
+}
+
+/* Motion plays only while the street is on screen (`data-playing`, set by
+   useInViewPlayback) and replays each time it comes back. Without the
+   attribute every shape rests in its finished place, so a still frame is a
+   complete street, never a blank one. */
+.paperStreet[data-playing] .layer {
   animation: rise var(--rialto-duration-cinematic) var(--rialto-ease-smooth) both;
   animation-delay: calc(var(--i) * var(--rialto-duration-scene) / 6);
 }
@@ -125,20 +132,20 @@
   animation-delay: calc(var(--phase) * var(--rialto-duration-cinematic) * -1);
 }
 
-.paperStreet [data-motion="sway"] {
+.paperStreet[data-playing] [data-motion="sway"] {
   transform-box: view-box;
   animation: sway calc(var(--rialto-duration-cinematic) * 2) var(--rialto-ease-smooth) 2 both;
 }
 
-.paperStreet [data-motion="bob"] {
+.paperStreet[data-playing] [data-motion="bob"] {
   animation: bob calc(var(--rialto-duration-cinematic) * 2) var(--rialto-ease-smooth) 2 both;
 }
 
-.paperStreet [data-motion="fly"] {
+.paperStreet[data-playing] [data-motion="fly"] {
   animation: fly calc(var(--rialto-duration-cinematic) * 4) linear 1 both;
 }
 
-.paperStreet [data-motion="flap"] {
+.paperStreet[data-playing] [data-motion="flap"] {
   transform-box: fill-box;
   transform-origin: center;
   animation: flap var(--rialto-duration-scene) var(--rialto-ease-smooth) 8 both;
