@@ -52,6 +52,19 @@ describe("chat-path-deploy-probe.yml (#11917)", () => {
     }
   });
 
+  it("passes the Auth0 token by masked step output, never GITHUB_ENV (CodeQL)", () => {
+    expect(workflow).not.toContain("GITHUB_ENV");
+    const steps = parsed.jobs.probe.steps;
+    const mint = steps.find((s) => s.name?.startsWith("Mint E2E access token"));
+    expect(mint.id).toBe("mint");
+    const maskAt = mint.run.indexOf("::add-mask::");
+    const outAt = mint.run.indexOf('token=$token" >> "$GITHUB_OUTPUT"');
+    expect(maskAt).toBeGreaterThan(-1);
+    expect(outAt).toBeGreaterThan(maskAt);
+    const probe = steps.find((s) => s.id === "probe");
+    expect(probe.env.CHAT_PROBE_TOKEN).toBe("${{ steps.mint.outputs.token }}");
+  });
+
   it("never confirms a write (no actionConfirm path)", () => {
     expect(workflow).not.toContain("actionConfirm");
   });

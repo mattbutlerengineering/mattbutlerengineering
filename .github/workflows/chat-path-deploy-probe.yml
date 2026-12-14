@@ -84,6 +84,7 @@ jobs:
           fi
 
       - name: Mint E2E access token (ROPC)
+        id: mint
         if: steps.gate.outputs.should_run == 'true' && steps.secrets.outputs.ready == 'true'
         env:
           E2E_AUTH0_DOMAIN: ${{ secrets.E2E_AUTH0_DOMAIN }}
@@ -107,7 +108,7 @@ jobs:
             exit 1
           fi
           echo "::add-mask::$token"
-          echo "CHAT_PROBE_TOKEN=$token" >> "$GITHUB_ENV"
+          echo "token=$token" >> "$GITHUB_OUTPUT"
 
       # continue-on-error so the filing step below always runs; the job is
       # failed explicitly at the end (#11917: "fail the deploy check on a bad
@@ -117,6 +118,7 @@ jobs:
         if: steps.gate.outputs.should_run == 'true' && steps.secrets.outputs.ready == 'true'
         continue-on-error: true
         env:
+          CHAT_PROBE_TOKEN: ${{ steps.mint.outputs.token }}
           CHAT_PROBE_VENUE_ID: ${{ secrets.CHAT_PROBE_VENUE_ID }}
           CHAT_PROBE_URL: https://api.mattbutlerengineering.com/api/gen/agent
           CHAT_PROBE_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
