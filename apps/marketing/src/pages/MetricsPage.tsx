@@ -1,5 +1,6 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Card, Badge, Heading, Text, Spinner, Banner } from "@mattbutlerengineering/rialto";
+import { Card, Badge, Button, Heading, Text, Spinner, Banner } from "@mattbutlerengineering/rialto";
 import { formatRatio, formatDate, isStale } from "../utils/formatters.js";
 import styles from "./MetricsPage.module.css";
 import { DashboardPurpose } from "../components/DashboardPurpose";
@@ -65,6 +66,8 @@ interface AcmmMetrics {
  * count gate means "more than 1 entry" — formatting it as a ratio read as
  * "100.0%" next to a Pass badge (#7581). Mirrors `computeLevel.js` in plugins/acmm.
  */
+const HISTORY_PAGE_SIZE = 30;
+
 const COUNT_GATES: ReadonlySet<string> = new Set(["auto-qa-tuning-history"]);
 
 const GATE_ACRONYMS: ReadonlySet<string> = new Set(["ci", "pr", "qa", "ai", "e2e"]);
@@ -101,6 +104,7 @@ async function fetchMetrics(signal: AbortSignal): Promise<AcmmMetrics> {
 }
 
 export function MetricsPage() {
+  const [showAllHistory, setShowAllHistory] = useState(false);
   const {
     data: metrics,
     isLoading,
@@ -132,6 +136,9 @@ export function MetricsPage() {
 
   // Older cached metrics.json predates this field — treat it as "nothing shipped yet".
   const recentChanges = metrics.recentAgentChanges ?? [];
+  const history = [...metrics.history].reverse();
+  const visibleHistory = showAllHistory ? history : history.slice(0, HISTORY_PAGE_SIZE);
+  const hiddenCount = history.length - HISTORY_PAGE_SIZE;
 
   return (
     <div className={styles.container}>
@@ -273,7 +280,7 @@ export function MetricsPage() {
             <Text className={styles.historyCell}>Detected</Text>
             <Text className={styles.historyCell}>Total</Text>
           </div>
-          {[...metrics.history].reverse().map((entry) => (
+          {visibleHistory.map((entry) => (
             <div key={entry.date} className={styles.historyRow}>
               <Text className={styles.historyCell}>{entry.date}</Text>
               <Text className={styles.historyCell}>{entry.level}</Text>
@@ -282,6 +289,15 @@ export function MetricsPage() {
             </div>
           ))}
         </div>
+        {history.length > HISTORY_PAGE_SIZE ? (
+          <Button
+            variant="secondary"
+            aria-expanded={showAllHistory}
+            onClick={() => setShowAllHistory((open) => !open)}
+          >
+            {showAllHistory ? "Show fewer" : `Show older (${hiddenCount} more)`}
+          </Button>
+        ) : null}
       </section>
 
       <section className={styles.section}>

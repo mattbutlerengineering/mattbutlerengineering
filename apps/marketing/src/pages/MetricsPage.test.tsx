@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, fireEvent } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import React from "react";
 import { MetricsPage } from "./MetricsPage.js";
@@ -11,6 +11,11 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
   Badge: ({ children, variant }: any) => <span data-variant={variant}>{children}</span>,
   Heading: ({ children }: any) => <h2>{children}</h2>,
   Text: ({ children, className }: any) => <span className={className}>{children}</span>,
+  Button: ({ children, onClick, ...rest }: any) => (
+    <button type="button" onClick={onClick} {...rest}>
+      {children}
+    </button>
+  ),
   Spinner: ({ size }: any) => <div data-testid="spinner" data-size={size} />,
   Banner: ({ children, variant, className }: any) => (
     <div role="alert" data-variant={variant} className={className}>
@@ -248,6 +253,50 @@ describe("MetricsPage", () => {
       expect(dateTexts[0]?.textContent).toBe("2026-05-01");
       expect(dateTexts[1]?.textContent).toBe("2026-04-01");
     });
+  });
+
+  function historyOf(count: number) {
+    return Array.from({ length: count }, (_, i) => ({
+      date: `2026-01-${String(i + 1).padStart(2, "0")}`,
+      level: 3,
+      detected: i,
+      total: 60,
+    }));
+  }
+
+  it("collapses history to the newest 30 rows with a Show older disclosure", async () => {
+    mockFetch.mockResolvedValue({
+      ok: true,
+      json: async () => ({ ...MOCK_METRICS, history: historyOf(45) }),
+    });
+    const { container } = renderPage();
+
+    const button = await screen.findByRole("button", { name: "Show older (15 more)" });
+    expect(button).toHaveAttribute("aria-expanded", "false");
+    expect(container.querySelectorAll(".historyRow")).toHaveLength(30);
+    expect(screen.getByText("2026-01-45")).toBeInTheDocument();
+    expect(screen.queryByText("2026-01-15")).not.toBeInTheDocument();
+
+    fireEvent.click(button);
+
+    expect(container.querySelectorAll(".historyRow")).toHaveLength(45);
+    expect(screen.getByRole("button", { name: "Show fewer" })).toHaveAttribute(
+      "aria-expanded",
+      "true"
+    );
+  });
+
+  it("renders no history disclosure with 30 or fewer entries", async () => {
+    mockFetch.mockResolvedValue({
+      ok: true,
+      json: async () => ({ ...MOCK_METRICS, history: historyOf(10) }),
+    });
+    const { container } = renderPage();
+
+    await waitFor(() => {
+      expect(container.querySelectorAll(".historyRow")).toHaveLength(10);
+    });
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 
   it("renders criteria by level breakdown", async () => {
