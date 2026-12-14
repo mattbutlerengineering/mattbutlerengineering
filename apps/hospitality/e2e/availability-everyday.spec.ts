@@ -175,7 +175,7 @@ async function openDecember(page: Page): Promise<void> {
   await page.goto("availability?tab=calendar");
   await expect(page.getByRole("grid")).toBeVisible();
   await nextMonth(page).click();
-  await expect(page.locator('[data-date="2026-12-24"]').first()).toBeVisible();
+  await expect(page.getByTestId("availability-day-2026-12-24").first()).toBeVisible();
 }
 
 test.describe("Availability, the everyday edits (R1-R11)", () => {
@@ -399,7 +399,7 @@ test.describe("Availability, the everyday edits (R1-R11)", () => {
     await openDecember(page);
     const counter = countInteractions(page);
 
-    const cell = (date: string) => counter.page.locator(`[data-date="${date}"]`).first();
+    const cell = (date: string) => counter.page.getByTestId(`availability-day-${date}`).first();
     await expect(
       counter.page
         .getByRole("main")
@@ -440,7 +440,7 @@ test.describe("Availability, the everyday edits (R1-R11)", () => {
 
       // Regular hours opens with the first service's line (Lunch) open.
       await chooseTime(counter.page, panel, "Closes", 0, "2:30 PM");
-      const footer = panel.locator("[data-pinned]");
+      const footer = panel.getByTestId("editor-save-bar");
       await expect(footer).toBeVisible();
       await expect(
         page.getByText("Applies to every date these hours cover, starting today.")
@@ -524,13 +524,15 @@ test.describe("Availability, the everyday edits (R1-R11)", () => {
     await page.goto("availability/calendar");
     await expect(page.getByRole("grid")).toBeVisible();
     await nextMonth(page).click();
-    await expect(page.locator('[data-date="2026-12-24"]').first()).toBeVisible();
+    await expect(page.getByTestId("availability-day-2026-12-24").first()).toBeVisible();
 
     await expect(
       page.getByRole("main").getByRole("listitem").filter({ hasText: "Weeknights · Mon–Thu" })
     ).toBeVisible();
-    await expect(page.locator('[data-date="2026-12-24"]').first()).toContainText("Lunch closed");
-    await expect(page.locator('[data-date="2026-12-05"]').first()).not.toContainText(
+    await expect(page.getByTestId("availability-day-2026-12-24").first()).toContainText(
+      "Lunch closed"
+    );
+    await expect(page.getByTestId("availability-day-2026-12-05").first()).not.toContainText(
       /Regular|Lunch|Dinner|Weeknights/
     );
     await expect(page.getByTestId("week-panel")).toHaveCount(0);
@@ -550,7 +552,7 @@ test.describe("Availability, the everyday edits (R1-R11)", () => {
       await page.setViewportSize(viewport);
       await mockEmptyVenue(page, { derive: true, config: weeknightsConfig() });
       await page.goto("availability?tab=calendar");
-      await expect(page.locator("button[data-date]").first()).toBeVisible();
+      await expect(page.getByTestId(/^availability-day-/).first()).toBeVisible();
       await page.getByRole("main").getByRole("button", { name: "Select…" }).click();
       const menu = page.getByRole("menu");
       await expect(menu).toBeVisible();
@@ -601,11 +603,11 @@ test.describe("Availability, the everyday edits (R1-R11)", () => {
     // Still on the calendar, where Close… was pressed.
     await expect(page.getByRole("grid")).toBeVisible();
     await nextMonth(page).click();
-    const eve = page.locator('[data-date="2026-12-24"]').first();
+    const eve = page.getByTestId("availability-day-2026-12-24").first();
     await expect(eve).toContainText("Lunch closed");
     // Dates that are the regular week carry no schedule or service names.
     for (const date of ["2026-12-04", "2026-12-07", "2026-12-15", "2026-12-18"]) {
-      await expect(page.locator(`[data-date="${date}"]`).first()).not.toContainText(
+      await expect(page.getByTestId(`availability-day-${date}`).first()).not.toContainText(
         /Regular|Lunch|Dinner/
       );
     }
