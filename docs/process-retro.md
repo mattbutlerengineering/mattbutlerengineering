@@ -303,7 +303,11 @@ is "backlog grew this week", not "backlog is accelerating".
    fails when a fragment and a prompt file do not come in pairs, so the next
    ungoverned routine cannot be added silently. →
    [#12137](https://github.com/mattbutlerengineering/mattbutlerengineering/issues/12137)
-   (`ready`).
+   (filed `ready` at 00:21Z; **claimed and relabelled `in-progress` at 00:40Z**,
+   19 minutes later). That claim is its own small data point: the hourly drains
+   are picking work up promptly, which sharpens rather than softens the
+   `mbe-evening` finding — the evening drain is dark while its siblings are
+   demonstrably healthy, so the queue is not the problem.
 
 ### Escalations
 
