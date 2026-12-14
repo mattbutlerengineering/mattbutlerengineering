@@ -1,0 +1,4 @@
+{
+  "comment": "Ratchet (ADR-065): chat prompt/tool files not yet covered by services/agent/evals/chat/trigger-paths.json. Entries only shrink; an entry that becomes covered or is deleted fails scripts/check-chat-eval-paths.mjs until removed.",
+  "files": ["services/agent/src/routes/gen-agent-undo.ts"]
+}
