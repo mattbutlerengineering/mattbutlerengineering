@@ -1,24 +1,6 @@
 {
   "_comment": "Ratchet allowlist for scripts/check-workflow-hygiene.mjs (ADR-064). Entries only shrink: fix the gap, delete the entry.",
-  "concurrency-missing": {
-    "promote-unblocked-issues.yml": ["workflow"],
-    "revert-watchdog.yml": ["workflow"]
-  },
   "job-timeout": {
-    "post-merge.yml": ["regenerate"],
-    "pr-metrics.yml": ["track"],
-    "preview-deploy.yml": ["cleanup", "comment-preview", "deploy-preview", "detect-changes"],
-    "pulumi-up.yml": ["report-health"],
-    "release.yml": ["release"],
-    "revert-watchdog.yml": ["confirm-red", "on-failure", "on-success", "reopen-culprit-issues"],
-    "reviewed-merge.yml": ["merge"],
-    "rialto-visual.yml": ["visual"],
-    "rialto-web-e2e.yml": [
-      "functional",
-      "publish-visual-baseline",
-      "publish-visual-diffs",
-      "visual"
-    ],
     "secret-rotation-reminder.yml": ["check-rotation"],
     "secret-scan.yml": ["gitleaks"],
     "storybook.yml": ["build", "deploy"],
