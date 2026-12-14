@@ -2593,6 +2593,7 @@
     "deleted": "{{name}} supprimé",
     "saveError": "Enregistrement impossible",
     "conflict": "Quelqu’un a modifié les disponibilités avant vous. La dernière version se charge. Vérifiez-la, puis réessayez.",
+    "invalid": "Ces réglages de disponibilité ne concordent pas. Vérifiez les heures et les dates, puis réessayez.",
     "impact_one": "S’applique à {{count}} date à venir",
     "impact_other": "S’applique à {{count}} dates à venir",
     "impact_many": "S’applique à {{count}} de dates à venir",

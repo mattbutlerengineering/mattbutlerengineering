@@ -73,8 +73,8 @@ export function refusalSentence(refusal: SaveRefusal, t: TFunction): string {
     case "version_conflict":
       return t("availabilitySchedules.conflict");
     case "invalid":
-      // The house sentence: issue messages are the server's words, never shown (ADR-057 rule 5).
-      return t("apiError.validationError");
+      // ADR-057 rule 5: error copy never shows a server reason, so the issues stay out of the UI.
+      return t("availabilitySchedules.invalid");
     case "stranded":
       return t("availabilitySchedules.stranded", { count: refusal.reservations.length });
     case "failed":

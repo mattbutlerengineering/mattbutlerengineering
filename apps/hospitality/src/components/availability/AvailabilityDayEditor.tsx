@@ -335,7 +335,8 @@ export function AvailabilityDayEditor(props: AvailabilityDayEditorProps) {
         setAgain(overwrite);
         return;
       case "invalid":
-        setFailure({ messages: result.issues.map((i) => i.message) });
+        // ADR-057 rule 5: the server's issue text stays out of the UI.
+        setFailure({ messages: [t("availabilitySchedules.invalid")] });
         return;
       case "stranded":
         setFailure({
