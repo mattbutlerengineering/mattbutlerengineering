@@ -207,9 +207,6 @@
     }
   },
   "e2e/timeline-phone-dialogs.spec.ts": {
-    "playwright/no-raw-locators": {
-      "count": 26
-    },
     "playwright/no-wait-for-timeout": {
       "count": 33
     }
