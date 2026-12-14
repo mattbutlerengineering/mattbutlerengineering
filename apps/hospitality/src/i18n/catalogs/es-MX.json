@@ -1459,7 +1459,6 @@
       "specialOccasion": "Ocasión especial",
       "loadFailedTitle": "Perfil del cliente no disponible",
       "loadFailed": "No se pudo cargar el perfil del cliente.",
-      "retry": "Reintentar",
       "allergyAlert": "Alerta de alergia",
       "dietary": "Restricciones alimentarias",
       "contact": "Contacto",
@@ -2284,6 +2283,7 @@
     "retryError": "No se pudieron poner en cola los reembolsos",
     "callListOpen": "Lista de llamadas",
     "callListFor": "Lista de llamadas del {{date}}",
+    "summariesLoadError": "No se pudieron cargar los conteos de cierres",
     "remove": "Quitar",
     "removeClosureFor": "Quitar el cierre del {{date}}",
     "editClosure": "Editar",
@@ -2408,6 +2408,7 @@
       "time": "Hora",
       "phone": "Teléfono",
       "unnamed": "Cliente sin nombre",
+      "loadError": "No se pudo cargar la lista de llamadas",
       "print": "Imprimir",
       "close": "Cerrar",
       "date": "Fecha"

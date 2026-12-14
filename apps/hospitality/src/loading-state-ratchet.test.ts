@@ -12,9 +12,7 @@ const BARE_SKELETON_BASELINE: Record<string, number> = {};
 
 // Rule 2: a save, create or send is confirmed by a Toast, not an inline success
 // Alert that stays on the page.
-const SUCCESS_ALERT_BASELINE: Record<string, number> = {
-  "pages/ProposalPage.tsx": 1,
-};
+const SUCCESS_ALERT_BASELINE: Record<string, number> = {};
 
 function tsxFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
