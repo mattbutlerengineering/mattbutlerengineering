@@ -295,11 +295,6 @@
       "count": 1
     }
   },
-  "src/components/rehearsal/RehearsalTimeline.tsx": {
-    "react-hooks/purity": {
-      "count": 1
-    }
-  },
   "src/hooks/useReservations.ts": {
     "react-hooks/set-state-in-effect": {
       "count": 1
