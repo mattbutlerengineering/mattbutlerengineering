@@ -200,8 +200,16 @@ export function VenueProfileCard() {
           {t("settings.profile.description")}
         </Text>
 
-        {phase === "invalid" && <Alert variant="error">{t("settings.profile.fixErrors")}</Alert>}
-        {phase === "failed" && saveError && <Alert variant="error">{saveError}</Alert>}
+        {phase === "invalid" && (
+          <Alert variant="error" title={t("alertTitle.profileInvalid")}>
+            {t("settings.profile.fixErrors")}
+          </Alert>
+        )}
+        {phase === "failed" && saveError && (
+          <Alert variant="error" title={t("alertTitle.saveFailed")}>
+            {saveError}
+          </Alert>
+        )}
 
         <Select
           label={t("settings.profile.typeLabel")}

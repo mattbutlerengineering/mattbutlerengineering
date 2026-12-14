@@ -125,7 +125,11 @@ export function FloorPlanProposalPanel(props: FloorPlanProposalPanelProps) {
       </Text>
       <Rows {...props} />
       <BlockedList blocked={blocked} />
-      {staleNotice && <Alert variant="warning">{t("floorPlan.proposal.staleNotice")}</Alert>}
+      {staleNotice && (
+        <Alert variant="warning" title={t("alertTitle.tablesChanged")}>
+          {t("floorPlan.proposal.staleNotice")}
+        </Alert>
+      )}
       {error && (
         <ErrorRetryBanner title={t("floorPlan.proposal.failed")} error={error} onRetry={onApply} />
       )}

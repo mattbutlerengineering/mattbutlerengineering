@@ -224,7 +224,11 @@ export function SeriesEditDialog(props: SeriesEditDialogProps) {
     );
   }
   if (!live) {
-    return notice(<Alert variant="warning">{t("availabilitySpecial.series.gone")}</Alert>);
+    return notice(
+      <Alert variant="warning" title={t("alertTitle.seriesGone")}>
+        {t("availabilitySpecial.series.gone")}
+      </Alert>
+    );
   }
 
   if (growth) {
@@ -290,10 +294,12 @@ export function SeriesEditDialog(props: SeriesEditDialogProps) {
         }
       >
         {changedUnderneath && (
-          <Alert variant="warning">{t("availabilitySpecial.series.changed")}</Alert>
+          <Alert variant="warning" title={t("alertTitle.seriesChanged")}>
+            {t("availabilitySpecial.series.changed")}
+          </Alert>
         )}
         {(failure.length > 0 || previewFailure) && (
-          <Alert variant="error">
+          <Alert variant="error" title={t("alertTitle.saveFailed")}>
             {[...failure, ...(previewFailure ? [previewFailure] : [])].map((message) => (
               <div key={message}>{message}</div>
             ))}
@@ -311,7 +317,7 @@ export function SeriesEditDialog(props: SeriesEditDialogProps) {
           t("availabilitySpecial.series.dateLabel")
         )}
         {invalid === "skipped" && (
-          <Alert variant="warning">
+          <Alert variant="warning" title={t("alertTitle.dateAlreadySkipped")}>
             <div>{t("availabilitySpecial.series.alreadySkipped")}</div>
             <Button
               variant="secondary"
@@ -324,10 +330,14 @@ export function SeriesEditDialog(props: SeriesEditDialogProps) {
           </Alert>
         )}
         {invalid === "taken" && (
-          <Alert variant="warning">{t("availabilitySpecial.series.dateChanged")}</Alert>
+          <Alert variant="warning" title={t("alertTitle.dateAlreadyChanged")}>
+            {t("availabilitySpecial.series.dateChanged")}
+          </Alert>
         )}
         {invalid === "date" && (
-          <Alert variant="warning">{t("availabilitySpecial.series.invalidDate")}</Alert>
+          <Alert variant="warning" title={t("alertTitle.dateNotInSeries")}>
+            {t("availabilitySpecial.series.invalidDate")}
+          </Alert>
         )}
         <ScopeChoice
           name="series-scope"
@@ -357,7 +367,9 @@ export function SeriesEditDialog(props: SeriesEditDialogProps) {
               today
             )}
             {invalid === "edit" && (
-              <Alert variant="warning">{t("availabilitySpecial.series.invalid")}</Alert>
+              <Alert variant="warning" title={t("alertTitle.weekdaysCheck")}>
+                {t("availabilitySpecial.series.invalid")}
+              </Alert>
             )}
           </>
         )}

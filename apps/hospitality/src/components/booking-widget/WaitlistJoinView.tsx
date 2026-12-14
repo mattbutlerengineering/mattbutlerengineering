@@ -124,7 +124,11 @@ export function WaitlistJoinView({
         )}
       </div>
 
-      {submitError && <Alert variant="error">{submitError}</Alert>}
+      {submitError && (
+        <Alert variant="error" title={t("alertTitle.waitlistJoinFailed")}>
+          {submitError}
+        </Alert>
+      )}
 
       <form noValidate onSubmit={handleSubmit} className={styles.form}>
         <Text className={styles.formHeading}>{t("bookingWidget.waitlist.joinPrompt")}</Text>

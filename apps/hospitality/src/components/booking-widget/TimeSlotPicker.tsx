@@ -157,6 +157,7 @@ export function TimeSlotPicker({
       <div className={styles.errorContainer}>
         <Alert
           variant="error"
+          title={t("alertTitle.timesLoadFailed")}
           actions={
             <Button variant="ghost" size="sm" onClick={onBack} type="button">
               {t("bookingWidget.timeSlot.changeSearch")}
@@ -256,8 +257,8 @@ export function TimeSlotPicker({
     const alternatives = nearestSlots(slots, notice.lostTime, MAX_ALTERNATIVES);
     return (
       <div className={styles.periods}>
-        <Alert variant="warning">
-          <strong>{t("bookingWidget.timeSlot.justClosed")}</strong> {notice.message}
+        <Alert variant="warning" title={t("bookingWidget.timeSlot.justClosed")}>
+          {notice.message}
         </Alert>
         {alternatives.length > 0 && (
           <div>
