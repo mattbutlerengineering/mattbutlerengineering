@@ -71,6 +71,7 @@ This directory contains Architecture Decision Records (ADRs) documenting signifi
 | [ADR-063](ADR-063-dockerfile-hygiene-is-a-ratcheted-repo-audit-check.md)                | Dockerfile Hygiene Is a Ratcheted repo-audit Check                                               | active                        | 2026-12-14 |
 | [ADR-064](ADR-064-workflow-hygiene-is-a-ratcheted-repo-audit-check.md)                  | Workflow Hygiene Is a Ratcheted repo-audit Check                                                 | active                        | 2026-12-14 |
 | [ADR-065](ADR-065-chat-prompt-and-tool-changes-are-always-eval-gated.md)                | Chat Prompt and Tool Changes Are Always Eval-Gated                                               | active                        | 2026-12-13 |
+| [ADR-066](ADR-066-static-sites-ship-a-baseline-of-security-headers.md)                  | Static Sites Ship a Baseline of Security Headers                                                 | active                        | 2026-12-14 |
 
 ## Format
 
