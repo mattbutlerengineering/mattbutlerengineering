@@ -262,11 +262,22 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(
     }, [multiple, options, selectedValue, query, setQuery]);
 
     // Keep the single-select input in sync with a controlled value change.
-    useEffect(() => {
-      if (multiple || inputValue !== undefined) return;
+    // Derived during render, not an effect, so the new label lands in the
+    // same commit as the value change instead of a render behind it
+    // (react-hooks/set-state-in-effect). State, not a ref, tracks what was
+    // last synced: a ref can't be read during render (react-hooks/refs).
+    const [syncedValue, setSyncedValue] = useState<string | null>(null);
+    const [syncedOptions, setSyncedOptions] = useState<ComboboxOption[] | null>(null);
+    if (
+      !multiple &&
+      inputValue === undefined &&
+      (syncedValue !== selectedValue || syncedOptions !== options)
+    ) {
+      setSyncedValue(selectedValue);
+      setSyncedOptions(options);
       const opt = options.find((o) => o.value === selectedValue);
       setInternalQuery(opt ? opt.label : "");
-    }, [selectedValue, multiple, inputValue, options]);
+    }
 
     const commitValues = useCallback(
       (next: string[]) => {
