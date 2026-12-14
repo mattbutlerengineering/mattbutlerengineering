@@ -206,6 +206,7 @@ export const REPO_AUDIT_CHECKS = [
     command: "node",
     args: ["scripts/check-chat-eval-paths.mjs"],
   },
+  { name: "check-test-hygiene", command: "node", args: ["scripts/check-test-hygiene.mjs"] },
 ];
 
 /**
