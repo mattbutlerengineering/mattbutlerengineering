@@ -64,7 +64,9 @@ export function ClearChangesDialog(props: ClearChangesDialogProps) {
           </Button>
         }
       >
-        <Alert variant="error">{refusal}</Alert>
+        <Alert variant="error" title={t("alertTitle.saveFailed")}>
+          {refusal}
+        </Alert>
       </Dialog>
     );
   }

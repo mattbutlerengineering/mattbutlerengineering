@@ -125,7 +125,9 @@ export function ProposalBuilder({ request, venueId }: ProposalBuilderProps) {
           {t("events.proposal.seats", { seats: seatCount, party: request.partySize })}
         </Text>
         {!empty && seatCount < request.partySize ? (
-          <Alert variant="warning">{t("events.proposal.short")}</Alert>
+          <Alert variant="warning" title={t("alertTitle.proposalShort")}>
+            {t("events.proposal.short")}
+          </Alert>
         ) : null}
 
         <div className={styles.terms}>
@@ -149,7 +151,11 @@ export function ProposalBuilder({ request, venueId }: ProposalBuilderProps) {
           />
         </div>
 
-        {error ? <Alert variant="error">{error}</Alert> : null}
+        {error ? (
+          <Alert variant="error" title={t("alertTitle.proposalLinkFailed")}>
+            {error}
+          </Alert>
+        ) : null}
         {link ? (
           <div className={styles.link}>
             <Text variant="caption" color="secondary">

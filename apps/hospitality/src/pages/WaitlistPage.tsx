@@ -200,7 +200,11 @@ function AddToWaitlistForm({
             {t("waitlist.form.heading")}
           </Text>
 
-          {validationMessage && <Alert variant="error">{validationMessage}</Alert>}
+          {validationMessage && (
+            <Alert variant="error" title={t("alertTitle.formCheck")}>
+              {validationMessage}
+            </Alert>
+          )}
           {submitFailure && (
             <ErrorRetryBanner
               title={submitFailure.title}

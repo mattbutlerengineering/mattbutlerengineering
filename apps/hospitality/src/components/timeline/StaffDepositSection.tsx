@@ -96,7 +96,9 @@ export function StaffDepositSection({
     }
     return (
       <div className={styles.section}>
-        <Alert variant="error">{described.detail}</Alert>
+        <Alert variant="error" title={t("alertTitle.depositLoadFailed")}>
+          {described.detail}
+        </Alert>
       </div>
     );
   }
@@ -143,7 +145,11 @@ export function StaffDepositSection({
         <Text variant="label" as="h4">
           {t("timeline.deposit.collectTitle")}
         </Text>
-        {error && <Alert variant="error">{error}</Alert>}
+        {error && (
+          <Alert variant="error" title={t("alertTitle.depositCollectFailed")}>
+            {error}
+          </Alert>
+        )}
         <div className={styles.formRow}>
           <Input
             label={t("timeline.deposit.amountLabel", {

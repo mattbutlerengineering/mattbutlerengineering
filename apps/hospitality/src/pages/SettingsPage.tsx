@@ -188,7 +188,13 @@ export function SettingsPage() {
     <div>
       <PageHeader title={t("settings.title")} description={t("settings.description")} />
 
-      <Stack gap="md">{error && <Alert variant="error">{error}</Alert>}</Stack>
+      <Stack gap="md">
+        {error && (
+          <Alert variant="error" title={t("alertTitle.settingsSaveFailed")}>
+            {error}
+          </Alert>
+        )}
+      </Stack>
 
       <div className={styles.layout} data-testid="primary-content">
         {/* ── Main column ─────────────────────── */}

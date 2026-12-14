@@ -40,7 +40,7 @@ export function AvailabilityMigrationBanner({ venueId }: { readonly venueId: str
   };
 
   return (
-    <Alert variant="info" dismissible onDismiss={dismiss}>
+    <Alert variant="info" title={t("alertTitle.availabilityMoved")} dismissible onDismiss={dismiss}>
       {t("availability.migrationBanner")}
     </Alert>
   );

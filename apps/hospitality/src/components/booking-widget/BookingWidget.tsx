@@ -223,7 +223,9 @@ export function BookingWidget({
       )}
 
       {state === "date-party" && member.kind === "member" && (
-        <Alert variant="info">{t("bookingWidget.member_banner", { count: member.leadDays })}</Alert>
+        <Alert variant="info" title={t("alertTitle.memberBooking")}>
+          {t("bookingWidget.member_banner", { count: member.leadDays })}
+        </Alert>
       )}
       {state === "date-party" && member.kind === "invalid" && (
         <Alert variant="info" title={t("bookingWidget.member_invalid_title")}>

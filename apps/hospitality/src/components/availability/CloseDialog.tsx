@@ -508,7 +508,9 @@ export function CloseDialog(props: CloseDialogProps) {
           </Alert>
         )}
         {!savedEarlier && editState && (
-          <Alert variant="warning">{t(`availability.close.edit.${editState}`)}</Alert>
+          <Alert variant="warning" title={t("alertTitle.closureOutOfDate")}>
+            {t(`availability.close.edit.${editState}`)}
+          </Alert>
         )}
         {!savedEarlier && session.failure && (
           <Alert variant="error" title={t("availability.close.saveError")}>
@@ -517,7 +519,9 @@ export function CloseDialog(props: CloseDialogProps) {
           </Alert>
         )}
         {!savedEarlier && step === 1 && props.pauseOnline && form.when.kind === "until-reopen" && (
-          <Alert variant="info">{t("availability.close.pauseOnline.noEndHint")}</Alert>
+          <Alert variant="info" title={t("alertTitle.closureNoEnd")}>
+            {t("availability.close.pauseOnline.noEndHint")}
+          </Alert>
         )}
         {!savedEarlier && step === 1 && chatEnabled && (
           <>

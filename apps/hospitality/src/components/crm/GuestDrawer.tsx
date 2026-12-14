@@ -283,7 +283,11 @@ export function GuestDrawer({
         )}
         {isEditing ? (
           <Stack gap="md">
-            {error && <Alert variant="error">{error}</Alert>}
+            {error && (
+              <Alert variant="error" title={t("alertTitle.guestSaveFailed")}>
+                {error}
+              </Alert>
+            )}
             <FilledField filled={filled("name")} label={t("crm.drawer.name")}>
               <Input
                 label={t("crm.drawer.name")}

@@ -63,7 +63,11 @@ export function TonightNoteCard() {
   return (
     <Card title={t("settings.tonightNote.title")}>
       <Stack gap="md">
-        {phase === "failed" && saveError && <Alert variant="error">{saveError}</Alert>}
+        {phase === "failed" && saveError && (
+          <Alert variant="error" title={t("alertTitle.saveFailed")}>
+            {saveError}
+          </Alert>
+        )}
         <TextArea
           label={t("settings.tonightNote.label")}
           hint={t("settings.tonightNote.hint", { max: TONIGHT_NOTE_MAX_LENGTH })}
