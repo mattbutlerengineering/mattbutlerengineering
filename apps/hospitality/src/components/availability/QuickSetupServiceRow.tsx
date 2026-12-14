@@ -1,6 +1,6 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, Input, Stack, Tag } from "@mattbutlerengineering/rialto";
+import { Button, ConfirmDialog, Input, Stack, Tag } from "@mattbutlerengineering/rialto";
 import {
   SERVICE_NAME_MAX_LENGTH,
   SERVICE_PRESET_IDS,
@@ -67,6 +67,7 @@ export function ServiceRow({
   const rowScope = useQuickSetupRowScope();
   const { t } = useTranslation();
   const dayName = useWeekdayName();
+  const [removeConfirmOpen, setRemoveConfirmOpen] = useState(false);
   const nameProblems = issuesFor(issues, service.id, "name");
   const presetName = (id: (typeof SERVICE_PRESET_IDS)[number]) =>
     t(`availability.quickSetup.presets.${id}`);
@@ -276,12 +277,24 @@ export function ServiceRow({
         </ServiceFields>
         {removable && (
           <div>
-            <Button variant="secondary" size="sm" onClick={onRemove}>
+            <Button variant="secondary" size="sm" onClick={() => setRemoveConfirmOpen(true)}>
               {t("availability.quickSetup.removeService", { n: index + 1 })}
             </Button>
           </div>
         )}
       </Stack>
+      <ConfirmDialog
+        open={removeConfirmOpen}
+        title={t("availability.quickSetup.removeServiceTitle", { n: index + 1 })}
+        confirmLabel={t("availability.quickSetup.removeService", { n: index + 1 })}
+        cancelLabel={t("availability.quickSetup.removeServiceCancel")}
+        variant="destructive"
+        onConfirm={() => {
+          setRemoveConfirmOpen(false);
+          onRemove();
+        }}
+        onCancel={() => setRemoveConfirmOpen(false)}
+      />
     </fieldset>
   );
 }

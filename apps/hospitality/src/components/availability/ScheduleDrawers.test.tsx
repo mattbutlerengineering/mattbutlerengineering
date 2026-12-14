@@ -203,6 +203,10 @@ describe("schedule drawers", () => {
         </main>
       );
       fireEvent.click(screen.getByRole("button", { name: "Remove service 1" }));
+      const removeServiceDialog1 = screen.getByRole("alertdialog", { name: "Remove service 1?" });
+      fireEvent.click(
+        within(removeServiceDialog1).getByRole("button", { name: "Remove service 1" })
+      );
       fireEvent.click(screen.getByRole("button", { name: "Save" }));
       await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
 
@@ -246,6 +250,10 @@ describe("schedule drawers", () => {
         </main>
       );
       fireEvent.click(screen.getByRole("button", { name: "Remove service 1" }));
+      const removeServiceDialog1 = screen.getByRole("alertdialog", { name: "Remove service 1?" });
+      fireEvent.click(
+        within(removeServiceDialog1).getByRole("button", { name: "Remove service 1" })
+      );
       fireEvent.click(screen.getByRole("button", { name: "Save" }));
       await waitFor(() => expect(refresh).toHaveBeenCalled());
       rerender(
@@ -280,6 +288,10 @@ describe("schedule drawers", () => {
         </main>
       );
       fireEvent.click(screen.getByRole("button", { name: "Remove service 1" }));
+      const removeServiceDialog1 = screen.getByRole("alertdialog", { name: "Remove service 1?" });
+      fireEvent.click(
+        within(removeServiceDialog1).getByRole("button", { name: "Remove service 1" })
+      );
       fireEvent.click(screen.getByRole("button", { name: "Save" }));
       await waitFor(() => expect(refresh).toHaveBeenCalled());
       rerender(
@@ -524,6 +536,10 @@ describe("schedule drawers", () => {
       save.mockRejectedValueOnce(conflict());
       const { rerenderWith } = renderWeek(opened);
       fireEvent.click(screen.getByRole("button", { name: "Remove service 1" }));
+      const removeServiceDialog1 = screen.getByRole("alertdialog", { name: "Remove service 1?" });
+      fireEvent.click(
+        within(removeServiceDialog1).getByRole("button", { name: "Remove service 1" })
+      );
       fireEvent.change(screen.getByLabelText("Starting"), { target: { value: "2026-11-02" } });
       fireEvent.click(screen.getByRole("button", { name: /^Save/ }));
       await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
@@ -562,6 +578,10 @@ describe("schedule drawers", () => {
       );
       const { rerenderWith } = renderWeek(opened);
       fireEvent.click(screen.getByRole("button", { name: "Remove service 1" }));
+      const removeServiceDialog1 = screen.getByRole("alertdialog", { name: "Remove service 1?" });
+      fireEvent.click(
+        within(removeServiceDialog1).getByRole("button", { name: "Remove service 1" })
+      );
       fireEvent.change(screen.getByLabelText("Starting"), { target: { value: "2026-11-02" } });
       fireEvent.click(screen.getByRole("button", { name: /^Save/ }));
       await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
@@ -580,6 +600,10 @@ describe("schedule drawers", () => {
       save.mockRejectedValueOnce(conflict());
       const { props, rerenderWith } = renderWeek(opened);
       fireEvent.click(screen.getByRole("button", { name: "Remove service 1" }));
+      const removeServiceDialog1 = screen.getByRole("alertdialog", { name: "Remove service 1?" });
+      fireEvent.click(
+        within(removeServiceDialog1).getByRole("button", { name: "Remove service 1" })
+      );
       fireEvent.change(screen.getByLabelText("Starting"), { target: { value: "2026-11-02" } });
       fireEvent.change(screen.getByLabelText("Ending"), { target: { value: "2026-11-30" } });
       fireEvent.change(screen.getByLabelText(/Seasonal hours name/), {
@@ -722,6 +746,10 @@ describe("schedule drawers", () => {
         expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
         // Taking Brunch away leaves a Lunch-only subset: still no dateless save.
         fireEvent.click(screen.getByRole("button", { name: "Remove service 2" }));
+        const removeServiceDialog2 = screen.getByRole("alertdialog", { name: "Remove service 2?" });
+        fireEvent.click(
+          within(removeServiceDialog2).getByRole("button", { name: "Remove service 2" })
+        );
         expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
         fireEvent.click(screen.getByRole("button", { name: "Save" }));
         expect(save).not.toHaveBeenCalled();

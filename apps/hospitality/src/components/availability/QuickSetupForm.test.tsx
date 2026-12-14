@@ -133,6 +133,8 @@ describe("QuickSetupForm removing a service", () => {
     const names = screen.getAllByLabelText("Service name");
     expect(names[1]).toHaveFocus();
     fireEvent.click(screen.getByRole("button", { name: "Remove service 2" }));
+    const removeServiceDialog2 = screen.getByRole("alertdialog", { name: "Remove service 2?" });
+    fireEvent.click(within(removeServiceDialog2).getByRole("button", { name: "Remove service 2" }));
     expect(screen.getAllByLabelText("Service name")).toHaveLength(1);
     expect(screen.getByLabelText("Service name")).toHaveFocus();
   });
@@ -212,16 +214,28 @@ describe("QuickSetupForm different hours on some days", () => {
     expect(row?.dayHours.sets[0]).toMatchObject({ weekdays: [5, 6], closesAt: 1440 });
   });
 
-  it("removes a block, announces it and returns focus to the button that added it", () => {
+  it("removing a block confirms first, then announces it and returns focus to the button that added it (#11946)", () => {
     bistroWithLateBlock();
     const block = screen.getByRole("group", { name: "Dinner: different hours" });
     fireEvent.click(within(block).getByRole("checkbox", { name: "Fri" }));
     fireEvent.click(within(block).getByRole("button", { name: "Remove these hours" }));
+    expect(screen.getByRole("group", { name: "Dinner: different hours" })).toBeInTheDocument();
+    const dialog = screen.getByRole("alertdialog", { name: "Remove these hours?" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Remove these hours" }));
     expect(
       screen.queryByRole("group", { name: "Dinner: different hours" })
     ).not.toBeInTheDocument();
     expect(announced()).toContain("Hours for Fri removed");
     expect(screen.getByRole("button", { name: DIFFERENT_HOURS })).toHaveFocus();
+  });
+
+  it("cancelling the remove-hours confirm dialog keeps the block (#11946)", () => {
+    bistroWithLateBlock();
+    const block = screen.getByRole("group", { name: "Dinner: different hours" });
+    fireEvent.click(within(block).getByRole("button", { name: "Remove these hours" }));
+    const dialog = screen.getByRole("alertdialog", { name: "Remove these hours?" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Keep hours" }));
+    expect(screen.getByRole("group", { name: "Dinner: different hours" })).toBeInTheDocument();
   });
 
   it("moves a day out of the other block and drops the block it empties", () => {

@@ -373,7 +373,7 @@ describe("FloorPlanStep", () => {
       expect(screen.queryByRole("button", { name: "Remove table" })).not.toBeInTheDocument();
     });
 
-    it("selecting a table then pressing Remove table calls onRemoveTable with its localId", async () => {
+    it("selecting a table then pressing Remove table opens a confirm dialog, and confirming calls onRemoveTable with its localId (#11946)", async () => {
       const onRemoveTable = vi.fn();
       const user = userEvent.setup();
       const draft = draftFor(ROOM);
@@ -386,7 +386,25 @@ describe("FloorPlanStep", () => {
       ).toBeInTheDocument();
 
       await user.click(screen.getByRole("button", { name: "Remove table" }));
+      expect(onRemoveTable).not.toHaveBeenCalled();
+      expect(screen.getByText("Remove this table?")).toBeInTheDocument();
+      const dialog = screen.getByRole("dialog");
+      await user.click(within(dialog).getByRole("button", { name: "Remove table" }));
       expect(onRemoveTable).toHaveBeenCalledWith(firstTable.localId);
+    });
+
+    it("cancelling the remove-table confirm dialog does not call onRemoveTable (#11946)", async () => {
+      const onRemoveTable = vi.fn();
+      const user = userEvent.setup();
+      const draft = draftFor(ROOM);
+      render(<FloorPlanStep {...makeProps({ draft, onRemoveTable })} />);
+
+      const firstTable = draft.tables[0] as DraftTable;
+      await user.click(screen.getByTestId(`table-shape-${firstTable.localId}`));
+      await user.click(screen.getByRole("button", { name: "Remove table" }));
+      await user.click(screen.getByRole("button", { name: "Keep table" }));
+      expect(onRemoveTable).not.toHaveBeenCalled();
+      expect(screen.queryByText("Remove this table?")).not.toBeInTheDocument();
     });
   });
 
@@ -467,6 +485,8 @@ describe("FloorPlanStep", () => {
       const firstTable = draft.tables[0] as DraftTable;
       await user.click(screen.getByTestId(`table-shape-${firstTable.localId}`));
       await user.click(screen.getByRole("button", { name: "Remove table" }));
+      const dialog = screen.getByRole("dialog");
+      await user.click(within(dialog).getByRole("button", { name: "Remove table" }));
       expect(screen.getByRole("status")).toHaveTextContent(`${firstTable.name} removed`);
     });
 
