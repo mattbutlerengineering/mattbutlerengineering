@@ -186,6 +186,11 @@ export const REPO_AUDIT_CHECKS = [
     command: "node",
     args: ["scripts/check-route-tools-test-coverage.mjs"],
   },
+  {
+    name: "check-coverage-ratchet",
+    command: "node",
+    args: ["scripts/check-coverage-ratchet.mjs"],
+  },
 ];
 
 /**
