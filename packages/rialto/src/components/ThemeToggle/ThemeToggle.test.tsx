@@ -1,5 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { IconButton } from "../IconButton/IconButton";
 import { ThemeToggle } from "./ThemeToggle";
 
 describe("ThemeToggle", () => {
@@ -27,6 +28,20 @@ describe("ThemeToggle", () => {
     it("has type=button", () => {
       render(<ThemeToggle theme="light" onToggle={() => {}} />);
       expect(screen.getByRole("button")).toHaveAttribute("type", "button");
+    });
+  });
+
+  describe("variant", () => {
+    it("uses the borderless ghost variant, matching the menu icon", () => {
+      const { container } = render(<ThemeToggle theme="light" onToggle={() => {}} />);
+      const ghost = render(<IconButton icon={<span />} aria-label="x" />);
+      const ghostClasses = ghost.container.querySelector("button")?.className ?? "";
+      const toggleClasses = container.querySelector("button")?.className ?? "";
+      const ghostVariant = ghostClasses.split(" ").filter((c) => /ghost/i.test(c));
+      expect(ghostVariant.length).toBeGreaterThan(0);
+      for (const cls of ghostVariant) {
+        expect(toggleClasses.split(" ")).toContain(cls);
+      }
     });
   });
 
