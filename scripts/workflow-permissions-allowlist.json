@@ -1,0 +1,3 @@
+{
+  "_comment": "Ratchet allowlist for scripts/check-workflow-permissions.mjs (ADR-066). Entries only shrink: fix the gap, delete the entry."
+}
