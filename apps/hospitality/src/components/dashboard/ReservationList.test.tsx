@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import { ReservationList } from "./ReservationList.js";
 import type { Reservation } from "@mbe/types";
 
@@ -70,14 +70,32 @@ const mockReservation = (overrides: Partial<Reservation> = {}): Reservation => (
 });
 
 describe("ReservationList", () => {
-  it("should show skeleton when loading", () => {
-    const { container } = render(<ReservationList reservations={[]} isLoading={true} />);
-    expect(container.querySelector('[data-testid="skeleton"]')).toBeDefined();
+  it("shows nothing for a load under 200 ms (ADR-057)", () => {
+    vi.useFakeTimers();
+    try {
+      render(<ReservationList reservations={[]} isLoading={true} />);
+      expect(screen.queryByTestId("skeleton-group")).toBeNull();
+      expect(screen.queryByText("No reservations today")).toBeNull();
+      act(() => {
+        vi.advanceTimersByTime(199);
+      });
+      expect(screen.queryByTestId("skeleton-group")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
-  it("announces the loading state through a SkeletonGroup", () => {
-    render(<ReservationList reservations={[]} isLoading={true} />);
-    expect(screen.getByTestId("skeleton-group")).toContainElement(screen.getByTestId("skeleton"));
+  it("announces a load past 200 ms through a SkeletonGroup", () => {
+    vi.useFakeTimers();
+    try {
+      render(<ReservationList reservations={[]} isLoading={true} />);
+      act(() => {
+        vi.advanceTimersByTime(200);
+      });
+      expect(screen.getByTestId("skeleton-group")).toContainElement(screen.getByTestId("skeleton"));
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("should show 'No reservations today' when empty", () => {

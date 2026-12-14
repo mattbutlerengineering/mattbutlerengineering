@@ -1,5 +1,6 @@
 import { memo, useMemo } from "react";
 import { useTranslation } from "react-i18next";
+import { useDelayedLoading } from "../../hooks/useDelayedLoading.js";
 import { Card, Text, Badge, Skeleton, SkeletonGroup } from "@mattbutlerengineering/rialto";
 import type { Reservation } from "@mbe/types";
 import { RESERVATION_STATUS_KEYS } from "../timeline/status-keys.js";
@@ -34,6 +35,7 @@ export const ReservationList = memo(function ReservationList({
 }: ReservationListProps) {
   const fmt = useVenueFormat();
   const { t } = useTranslation();
+  const showLoading = useDelayedLoading(isLoading);
   const title = t("home.reservations.title");
   const sorted = useMemo(() => {
     const active = reservations.filter((r) => r.status !== "CANCELLED" && r.status !== "NO_SHOW");
@@ -43,9 +45,11 @@ export const ReservationList = memo(function ReservationList({
   if (isLoading) {
     return (
       <Card title={title}>
-        <SkeletonGroup>
-          <Skeleton variant="rect" height={120} width="100%" />
-        </SkeletonGroup>
+        {showLoading ? (
+          <SkeletonGroup>
+            <Skeleton variant="rect" height={120} width="100%" />
+          </SkeletonGroup>
+        ) : null}
       </Card>
     );
   }
