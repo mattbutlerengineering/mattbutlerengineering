@@ -9,8 +9,8 @@
 
 .stage {
   min-block-size: 12rem;
-  border-radius: var(--rialto-radius-lg);
-  background: var(--rialto-surface-raised, var(--rialto-surface));
+  border-radius: var(--rialto-radius-soft);
+  background: var(--rialto-surface-recessed);
 }
 
 .hour {
@@ -38,7 +38,7 @@
   min-inline-size: 2.75rem;
   padding: 0 var(--rialto-space-md);
   border: 1px solid var(--rialto-border);
-  border-radius: var(--rialto-radius-md);
+  border-radius: var(--rialto-radius-default);
   background: transparent;
   color: inherit;
   cursor: pointer;
@@ -46,5 +46,5 @@
 
 .navButton[aria-current="step"] {
   border-color: currentcolor;
-  font-weight: 600;
+  font-weight: var(--rialto-weight-demi);
 }
