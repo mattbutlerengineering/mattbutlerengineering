@@ -37,11 +37,6 @@
       "count": 7
     }
   },
-  "e2e/availability-explain-day.spec.ts": {
-    "playwright/no-raw-locators": {
-      "count": 4
-    }
-  },
   "e2e/availability-holidays-copy.spec.ts": {
     "playwright/no-raw-locators": {
       "count": 2
