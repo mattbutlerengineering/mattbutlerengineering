@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 
-// ADR-057: two rules are held by this file. Each baseline lists the files that
+// ADR-057: three rules are held by this file. Each baseline lists the files that
 // predate the rule and how many deviations each may still have. A baseline only
 // ever shrinks: fix a file, then lower or delete its entry.
 
@@ -14,11 +14,16 @@ const BARE_SKELETON_BASELINE: Record<string, number> = {};
 // Alert that stays on the page.
 const SUCCESS_ALERT_BASELINE: Record<string, number> = {};
 
-function tsxFiles(dir: string): string[] {
+// Rule 5: copy never shows a server reason (#12139/#12142 both fixed the same shape:
+// `refusal.issues.map((i) => i.message).join(" ")` put the server's validation text
+// straight into the UI instead of a house t() sentence).
+const SERVER_REASON_JOIN_BASELINE: Record<string, number> = {};
+
+function sourceFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
     const path = join(dir, name);
-    if (statSync(path).isDirectory()) return tsxFiles(path);
-    return /\.tsx$/.test(name) && !/\.test\./.test(name) ? [path] : [];
+    if (statSync(path).isDirectory()) return sourceFiles(path);
+    return /\.tsx?$/.test(name) && !/\.test\./.test(name) ? [path] : [];
   });
 }
 
@@ -39,7 +44,13 @@ function successAlerts(src: string): number {
   return (src.match(/<Alert\b[^<]{0,200}?variant="success"/g) ?? []).length;
 }
 
-const files = tsxFiles(__dirname).map(
+/** `issues.map(... .message ...).join(...)`: a server/zod issue list joined straight into copy. */
+function rawIssueJoins(src: string): number {
+  return (src.match(/\.issues\.map\([\s\S]{0,120}?\.message[\s\S]{0,120}?\)\.join\(/g) ?? [])
+    .length;
+}
+
+const files = sourceFiles(__dirname).map(
   (f) => [relative(__dirname, f), readFileSync(f, "utf8")] as const
 );
 
@@ -80,4 +91,11 @@ ratchet(
   successAlerts,
   SUCCESS_ALERT_BASELINE,
   "confirm a save, create or send with useToast; see ADR-057"
+);
+
+ratchet(
+  "ADR-057 copy never joins a server issue list into UI text (ratchet)",
+  rawIssueJoins,
+  SERVER_REASON_JOIN_BASELINE,
+  "map the refusal to a house t() sentence instead; see ADR-057 rule 5"
 );
