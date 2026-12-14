@@ -73,7 +73,8 @@ export function refusalSentence(refusal: SaveRefusal, t: TFunction): string {
     case "version_conflict":
       return t("availabilitySchedules.conflict");
     case "invalid":
-      return refusal.issues.map((i) => i.message).join(" ");
+      // The house sentence: issue messages are the server's words, never shown (ADR-057 rule 5).
+      return t("apiError.validationError");
     case "stranded":
       return t("availabilitySchedules.stranded", { count: refusal.reservations.length });
     case "failed":
