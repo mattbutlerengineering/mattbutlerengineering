@@ -38,6 +38,8 @@ Steps 2–8 run in parallel after step 1 completes. `scripts/__tests__/local-ci-
 
 ## Invocation
 
+Run it as one plain command: `node scripts/precheck.mjs [flags]` (same flags as below, lanes defined in `scripts/precheck.mjs`, lane list pinned by `scripts/__tests__/precheck.test.mjs`). The Bash pattern below is the reference it implements.
+
 ```bash
 # Full check (default)
 /local-ci-precheck
