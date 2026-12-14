@@ -273,6 +273,16 @@ is "backlog grew this week", not "backlog is accelerating".
    at 7.6 h, green at 31.6 h. →
    [#12136](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12136)
    (held `needs-review`: `.github/**` and `docs/routines/**`).
+
+   One sibling of the same inaccuracy survives and is **deliberately left**:
+   `docs/scheduled-tasks.md:484` still reads "every Sunday 4:00pm PT (`0 23 * *
+0` UTC)", which is true only under PDT — in PST, including now, 16:00 PT is
+   **Mon 00:00 UTC**. It is a one-line docs correction in a non-guardrail file,
+   but #12136 was already under review when it surfaced, and pushing to a PR
+   mid-review cancels its CI and invalidates the verdict's head SHA. Recorded
+   here so it is neither lost nor re-litigated next week; fold it into the next
+   fire that touches that file.
+
 2. **Give `mbe-evening` an unconditional heartbeat.** Root cause of the
    _detection_ half is now established: `docs/routines/mbe-evening.md` step 3
    opens the `chore(metrics): optimize-implement-queue <date>` PR **"only when a
