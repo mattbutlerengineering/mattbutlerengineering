@@ -98,12 +98,22 @@ export interface AppOptions {
 }
 
 /**
+ * The slice of the Fastify (pino) logger the CORS helpers use. Optional: a
+ * caller outside the boot path (e.g. a per-request origin check) passes none
+ * and the helpers stay silent rather than writing to console (ADR-062).
+ */
+export interface CorsLog {
+  warn(obj: object, msg: string): void;
+  warn(msg: string): void;
+}
+
+/**
  * Validates CORS origins from the CORS_ORIGINS env var against an allowlist.
  * Accepts *.mattbutlerengineering.com and the eat-sheet.com apex in all
  * environments and localhost
  * origins only in development. Returns only the origins that pass validation.
  */
-export function validateCorsOrigins(origins: string[]): string[] {
+export function validateCorsOrigins(origins: string[], log?: CorsLog): string[] {
   const validPatterns = [
     /^https:\/\/([a-z-]+\.)?mattbutlerengineering\.com$/,
     /^https:\/\/eat-sheet\.com$/,
@@ -116,7 +126,7 @@ export function validateCorsOrigins(origins: string[]): string[] {
     if (validPatterns.some((p) => p.test(trimmed))) {
       validated.push(trimmed);
     } else {
-      console.warn(`[CORS] Rejected invalid origin from CORS_ORIGINS: ${trimmed}`);
+      log?.warn({ origin: trimmed }, "[CORS] Rejected invalid origin from CORS_ORIGINS");
     }
   }
   return validated;
@@ -130,7 +140,7 @@ export function validateCorsOrigins(origins: string[]): string[] {
  * `@fastify/cors` hook — see the SSE note below) reflects the same policy
  * instead of hardcoding its own.
  */
-export function resolveCorsOrigins(): string[] {
+export function resolveCorsOrigins(log?: CorsLog): string[] {
   const defaultDevOrigins = [
     "http://localhost:3000",
     "http://localhost:3002",
@@ -152,9 +162,9 @@ export function resolveCorsOrigins(): string[] {
   ];
 
   const envOrigins = process.env.CORS_ORIGINS?.split(",");
-  const validatedEnv = envOrigins ? validateCorsOrigins(envOrigins) : null;
+  const validatedEnv = envOrigins ? validateCorsOrigins(envOrigins, log) : null;
   if (validatedEnv && validatedEnv.length === 0) {
-    console.warn("[CORS] All CORS_ORIGINS were rejected; falling back to defaults");
+    log?.warn("[CORS] All CORS_ORIGINS were rejected; falling back to defaults");
   }
   return validatedEnv && validatedEnv.length > 0 ? validatedEnv : defaultOrigins;
 }
@@ -239,7 +249,7 @@ export async function createServiceApp(
   }
 
   // --- CORS ---
-  const corsOrigins = resolveCorsOrigins();
+  const corsOrigins = resolveCorsOrigins(fastify.log);
 
   await fastify.register(cors, {
     origin: corsOrigins,

@@ -1,7 +1,7 @@
-import nodeConfig from "@mbe/config/eslint/node";
+import serviceConfig from "@mbe/config/eslint/service";
 
 export default [
-  ...nodeConfig,
+  ...serviceConfig,
   {
     ignores: ["src/generated/**"],
   },

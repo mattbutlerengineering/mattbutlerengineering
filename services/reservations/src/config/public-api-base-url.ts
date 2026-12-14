@@ -1,3 +1,5 @@
+import { serviceLog } from "../services/service-log.js";
+
 export interface PublicApiBaseUrlConfig {
   /**
    * Origin for guest-facing API links, trailing slash stripped.
@@ -34,7 +36,7 @@ export function getPublicApiBaseUrlConfig(
 
   if (raw === "") {
     if (input.emailEnabled) {
-      console.error(
+      serviceLog().error(
         "[ERROR] PUBLIC_API_BASE_URL is not set while email sending is enabled. " +
           "Refusing to build guest unsubscribe links from MANAGE_BASE_URL (that is a web " +
           "host, not the API) — post-visit emails will fail until PUBLIC_API_BASE_URL is " +

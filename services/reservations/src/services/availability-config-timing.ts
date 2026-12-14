@@ -1,3 +1,5 @@
+import { serviceLog } from "./service-log.js";
+
 /**
  * Step timing for `GET /api/v1/venues/:id/availability/config` (#11673, prep for #11369).
  * A read slower than `SLOW_CONFIG_READ_MS` logs ONE line with where the time went; a
@@ -42,8 +44,7 @@ export interface StepTraceOptions {
   thresholdMs?: number;
 }
 
-const consoleLog = (fields: SlowReadFields, msg: string): void =>
-  console.warn(JSON.stringify({ level: "warn", msg, ...fields }));
+const consoleLog = (fields: SlowReadFields, msg: string): void => serviceLog().warn(fields, msg);
 
 export function createStepTrace(venueId: string, options: StepTraceOptions = {}): StepTrace {
   const {

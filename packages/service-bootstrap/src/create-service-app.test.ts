@@ -641,6 +641,18 @@ describe("validateCorsOrigins", () => {
     const result = validateCorsOrigins([]);
     expect(result).toEqual([]);
   });
+
+  it("reports each rejected origin through the given logger, not console (ADR-062)", () => {
+    const log = { warn: vi.fn() };
+    const consoleWarn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    validateCorsOrigins(["https://evil.com"], log);
+    expect(log.warn).toHaveBeenCalledWith(
+      { origin: "https://evil.com" },
+      "[CORS] Rejected invalid origin from CORS_ORIGINS"
+    );
+    expect(consoleWarn).not.toHaveBeenCalled();
+    consoleWarn.mockRestore();
+  });
 });
 
 describe("resolveCorsOrigins", () => {
@@ -676,6 +688,24 @@ describe("resolveCorsOrigins", () => {
       "https://gen.mattbutlerengineering.com",
       "https://eat-sheet.com",
     ]);
+  });
+});
+
+describe("resolveCorsOrigins logging", () => {
+  const originalCorsOrigins = process.env.CORS_ORIGINS;
+
+  afterEach(() => {
+    if (originalCorsOrigins === undefined) delete process.env.CORS_ORIGINS;
+    else process.env.CORS_ORIGINS = originalCorsOrigins;
+  });
+
+  it("warns through the given logger when every origin is rejected (ADR-062)", () => {
+    process.env.CORS_ORIGINS = "https://evil.com";
+    const log = { warn: vi.fn() };
+    resolveCorsOrigins(log);
+    expect(log.warn).toHaveBeenLastCalledWith(
+      "[CORS] All CORS_ORIGINS were rejected; falling back to defaults"
+    );
   });
 });
 

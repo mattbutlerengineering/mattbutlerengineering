@@ -97,6 +97,7 @@ export function initTelemetry(config: OtelConfig): NodeSDK {
   // specifically because the repo eslint config allows only warn/error/info.
   // `plan.reason` names the KEY that decided the mode and never its value,
   // following validateStartupConfig's describeShape discipline.
+  // eslint-disable-next-line no-console -- runs before Fastify/pino exist (ADR-062)
   console.info(`[telemetry] mode=${plan.mode} — ${plan.reason}`);
 
   const resource = resourceFromAttributes({

@@ -1,3 +1,5 @@
+import { serviceLog } from "./service-log.js";
+
 import { shadowTally } from "./shadow-summary.js";
 import {
   createProblemDetails,
@@ -344,7 +346,7 @@ function outsideAvailability(reason: HardReason, message?: string): GateOutcome 
 }
 
 const CONSOLE_LOGGER: SnapshotLogger = {
-  warn: (obj, msg) => console.warn(JSON.stringify({ level: "warn", msg, ...obj })),
+  warn: (obj, msg) => serviceLog().warn(obj, msg),
 };
 
 /** A dated rule that stops a phone booking at this table at `minute` of `serviceDate`. */
