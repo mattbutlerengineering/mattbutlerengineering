@@ -31,8 +31,17 @@ export interface RouteContractOptions {
   readonly isAuthenticated?: (route: RouteOptions) => boolean;
 }
 
+/** One non-2xx response the collector saw on the wire (status >= 400). */
+export interface ErrorResponseFacts {
+  /** `METHOD /route-pattern`, or `METHOD (unmatched)` for a request no route matched. */
+  readonly key: string;
+  readonly status: number;
+  readonly payload: string;
+}
+
 export interface RouteCollector {
   readonly routes: readonly RouteFacts[];
+  readonly errorResponses: readonly ErrorResponseFacts[];
 }
 
 const BODY_METHODS = new Set(["POST", "PUT", "PATCH"]);
@@ -78,7 +87,18 @@ export function installRouteCollector(
   options: RouteContractOptions = {}
 ): RouteCollector {
   const routes: RouteFacts[] = [];
+  const errorResponses: ErrorResponseFacts[] = [];
   const globalLimiter = app.hasDecorator("rateLimit");
+  app.addHook("onSend", async (request, reply, payload) => {
+    if (reply.statusCode >= 400) {
+      errorResponses.push({
+        key: `${request.method} ${request.routeOptions.url ?? "(unmatched)"}`,
+        status: reply.statusCode,
+        payload: typeof payload === "string" ? payload : "",
+      });
+    }
+    return payload;
+  });
   app.addHook("onRoute", (route) => {
     const url =
       route.url.length > 1 && route.url.endsWith("/") ? route.url.slice(0, -1) : route.url;
@@ -93,7 +113,75 @@ export function installRouteCollector(
       routes.push({ key: `${method} ${url}`, gaps });
     }
   });
-  return { routes };
+  return { routes, errorResponses };
+}
+
+const PROBLEM_MEMBERS = ["type", "title", "status"] as const;
+
+// Body shape only. Every service answers errors as `application/json` today, not
+// `application/problem+json` (ADR-068); the media type is a follow-up, not asserted.
+function problemsFor(response: ErrorResponseFacts): string[] {
+  const label = `${response.key} -> ${response.status}`;
+  const found: string[] = [];
+  let body: unknown;
+  try {
+    body = JSON.parse(response.payload);
+  } catch {
+    body = undefined;
+  }
+  if (typeof body !== "object" || body === null || Array.isArray(body)) {
+    return [...found, `${label}: body is not a JSON object`];
+  }
+  const record = body as Record<string, unknown>;
+  for (const member of PROBLEM_MEMBERS.filter((m) => !(m in record))) {
+    found.push(`${label}: body is missing ${member}`);
+  }
+  if ("status" in record && record.status !== response.status) {
+    found.push(`${label}: body status ${String(record.status)} does not match the HTTP status`);
+  }
+  return found;
+}
+
+/** Pure check: every non-2xx response is an RFC 7807/9457 problem body (empty when it holds). */
+export function evaluateProblemResponses(responses: readonly ErrorResponseFacts[]): string[] {
+  return responses.flatMap(problemsFor);
+}
+
+/**
+ * Throws when any non-2xx response the collector saw is not a problem-details
+ * response, or when none were seen (the test sent no failing probe). The
+ * service's contract test must provoke a 404, a 401 and a validation 400.
+ *
+ * `allowlist` holds response keys (`METHOD /route`, `METHOD (unmatched)`)
+ * whose bodies predate the contract. It only shrinks: an entry whose observed
+ * responses all conform, or that was never observed, fails.
+ */
+export function assertProblemResponses(
+  collector: RouteCollector,
+  allowlist: readonly string[] = []
+): void {
+  if (collector.errorResponses.length === 0) {
+    throw new Error("no error responses were observed: send probes that provoke 4xx responses");
+  }
+  const tolerated = new Set(allowlist);
+  const observed = new Set(collector.errorResponses.map((r) => r.key));
+  const problems = collector.errorResponses
+    .filter((r) => !tolerated.has(r.key))
+    .flatMap(problemsFor);
+  for (const key of allowlist) {
+    if (!observed.has(key)) {
+      problems.push(`${key}: allowlisted but no such response was observed; remove it`);
+    } else if (
+      evaluateProblemResponses(collector.errorResponses.filter((r) => r.key === key)).length === 0
+    ) {
+      problems.push(`${key}: allowlisted but every observed response conforms; remove it`);
+    }
+  }
+  if (problems.length > 0) {
+    throw new Error(
+      `Problem-details contract violated (${problems.length}):\n${problems.join("\n")}`
+    );
+  }
 }
 
 /** Pure check: the problems (empty when the contract holds) for these routes and allowlist. */
