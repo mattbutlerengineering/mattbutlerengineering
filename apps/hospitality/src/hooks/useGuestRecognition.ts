@@ -55,33 +55,35 @@ export function useGuestRecognition({
 
       const requestId = ++requestIdRef.current;
 
-      timerRef.current = setTimeout(async () => {
-        setIsLoading(true);
-        setResult(null);
-        setError(null);
-
-        try {
-          const recognition = await api.publicVenue.recognizeGuest(venueSlug, email);
-          if (requestIdRef.current !== requestId) return;
-
-          if (recognition.recognized) {
-            setResult({
-              firstName: recognition.firstName,
-              visitCount: recognition.visitCount,
-              hasPreferences: recognition.hasPreferences,
-            });
-          } else {
-            setResult(null);
-          }
-        } catch (err) {
-          if (requestIdRef.current !== requestId) return;
-          setError(err instanceof Error ? err : new Error("Recognition failed"));
+      timerRef.current = setTimeout(() => {
+        void (async () => {
+          setIsLoading(true);
           setResult(null);
-        } finally {
-          if (requestIdRef.current === requestId) {
-            setIsLoading(false);
+          setError(null);
+
+          try {
+            const recognition = await api.publicVenue.recognizeGuest(venueSlug, email);
+            if (requestIdRef.current !== requestId) return;
+
+            if (recognition.recognized) {
+              setResult({
+                firstName: recognition.firstName,
+                visitCount: recognition.visitCount,
+                hasPreferences: recognition.hasPreferences,
+              });
+            } else {
+              setResult(null);
+            }
+          } catch (err) {
+            if (requestIdRef.current !== requestId) return;
+            setError(err instanceof Error ? err : new Error("Recognition failed"));
+            setResult(null);
+          } finally {
+            if (requestIdRef.current === requestId) {
+              setIsLoading(false);
+            }
           }
-        }
+        })();
       }, DEBOUNCE_MS);
     },
     [venueSlug, api]

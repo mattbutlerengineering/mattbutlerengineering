@@ -77,7 +77,7 @@ export const useActivateFloorPlan = createMutationHook<string>({
   invalidateKeys: FLOOR_PLANS_QUERY_KEY,
   mutationFn: (api, id) => api.floorPlans.setActive(id),
   onSuccess: (queryClient, _data, id) => {
-    queryClient.invalidateQueries({ queryKey: floorPlanQueryKey(id) });
+    void queryClient.invalidateQueries({ queryKey: floorPlanQueryKey(id) });
   },
 });
 
@@ -107,7 +107,7 @@ export const useBulkUpdatePositions = createMutationHook<BulkUpdatePositionsPayl
   mutationFn: (api, { floorPlanId, positions }) =>
     api.floorPlans.bulkUpdatePositions(floorPlanId, positions),
   onSuccess: (queryClient, _data, variables) => {
-    queryClient.invalidateQueries({ queryKey: floorPlanQueryKey(variables.floorPlanId) });
+    void queryClient.invalidateQueries({ queryKey: floorPlanQueryKey(variables.floorPlanId) });
   },
 });
 
@@ -120,7 +120,7 @@ const useApplyProposalMutation = createMutationHook<
   invalidateKeys: [],
   mutationFn: (api, { floorPlanId, rows }) => api.floorPlans.propose(floorPlanId, { rows }),
   onSuccess: (queryClient, _data, variables) => {
-    queryClient.invalidateQueries({ queryKey: floorPlanQueryKey(variables.floorPlanId) });
+    void queryClient.invalidateQueries({ queryKey: floorPlanQueryKey(variables.floorPlanId) });
   },
 });
 
@@ -145,7 +145,7 @@ export const useAddTable = createMutationHook<CreateTableRequest, Table>({
   invalidateKeys: [],
   mutationFn: (api, data) => api.tables.create(data),
   onSuccess: (queryClient, _data, variables) => {
-    queryClient.invalidateQueries({ queryKey: floorPlanQueryKey(variables.floorPlanId) });
+    void queryClient.invalidateQueries({ queryKey: floorPlanQueryKey(variables.floorPlanId) });
   },
 });
 
@@ -180,7 +180,7 @@ export const useUpdateFloorPlanLayout = createMutationHook<
   mutationFn: (api, { floorPlanId, layoutJson }) =>
     api.floorPlans.update(floorPlanId, { layoutJson }),
   onSuccess: (queryClient, _data, variables) => {
-    queryClient.invalidateQueries({ queryKey: floorPlanQueryKey(variables.floorPlanId) });
+    void queryClient.invalidateQueries({ queryKey: floorPlanQueryKey(variables.floorPlanId) });
   },
 });
 
