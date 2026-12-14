@@ -1,17 +1,17 @@
 ---
-id: ADR-066
+id: ADR-067
 title: Type-Aware Promise Lint Rules Are Errors in the Base Preset, With Existing Debt Suppressed
 status: active
 date: 2026-12-14
 ---
 
-# ADR-066: Type-Aware Promise Lint Rules Are Errors in the Base Preset, With Existing Debt Suppressed
+# ADR-067: Type-Aware Promise Lint Rules Are Errors in the Base Preset, With Existing Debt Suppressed
 
 ## Context
 
 `@typescript-eslint/no-floating-promises` and `no-misused-promises` were on only for the `node` preset (services and node packages) and hospitality `e2e/**`. Packages on the `base` and `react` presets had no type-aware rule, so an unawaited promise or an async function passed where a void callback is expected failed silently at runtime and passed lint. The typescript-practices evaluation (`docs/evaluations/2026-12-13-typescript-practices.md`) listed this as the first gap. Tracker #12026, split into #12074.
 
-The issue reserved ADR-060 for this decision. ADR-060 was taken on main by the React hooks and a11y lint ADR, and ADR-061 to ADR-065 are taken too, so this is the next free number, ADR-066.
+The issue reserved ADR-060 for this decision. ADR-060 was taken on main by the React hooks and a11y lint ADR, and ADR-061 to ADR-065 are taken too, so this is the next free number, ADR-067.
 
 ## Decision
 

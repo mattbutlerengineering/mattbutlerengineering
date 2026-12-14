@@ -71,6 +71,10 @@ async function openHub(page: Page, viewport = DESKTOP): Promise<void> {
   await expect(rowsHeading(page)).toBeVisible();
 }
 
+/** True when focus sits on a descendant of `region` (what `region.locator(":focus")` counted). */
+const focusInside = (region: Locator): Promise<boolean> =>
+  region.evaluate((el) => el !== document.activeElement && el.contains(document.activeElement));
+
 /**
  * How many viewports tall the hub is: the bottom of its last control over the viewport height.
  * The bottom is rounded to a whole CSS pixel, as the browser's own scroll extent is: the row chips
@@ -78,7 +82,7 @@ async function openHub(page: Page, viewport = DESKTOP): Promise<void> {
  * a sub-pixel overhang never scrolls the page or hides the control (#10773).
  */
 async function screensTall(page: Page, viewport: { height: number }): Promise<number> {
-  const main = page.locator("main#main-content");
+  const main = page.getByRole("main");
   const scrolled = await main.evaluate((el) => el.scrollTop);
   const box = await page.getByTestId("hub-history").boundingBox();
   if (!box) throw new Error("the hub's History link has no box");
@@ -230,7 +234,7 @@ test.describe("Availability hub", () => {
       const results = await new AxeBuilder({ page }).include("main").analyze();
       expect(results.violations).toEqual([]);
       const overflow = await page
-        .locator("main#main-content")
+        .getByRole("main")
         .evaluate((el) => el.scrollWidth - el.clientWidth);
       expect(overflow).toBeLessThanOrEqual(0);
     });
@@ -246,11 +250,24 @@ test.describe("Availability hub", () => {
       // so the page paints in `theme` from the start and never switches mid-check.
       await page.addInitScript((t) => localStorage.setItem("mbe-theme-preference", t), theme);
       await openHub(page, DESKTOP);
-      await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+      await expect
+        .poll(() => page.evaluate(() => document.documentElement.getAttribute("data-theme")))
+        .toBe(theme);
       const nav = page.getByRole("navigation", { name: "Dashboard navigation" });
       // The active item is what failed; without it on screen the check would pass vacuously.
       // The Availability host carries aria-current="true" and its rail item "page".
-      await expect(nav.locator("[aria-current]").first()).toBeVisible();
+      await expect
+        .poll(() =>
+          nav.evaluate((el) => {
+            const active = el.querySelector("[aria-current]");
+            if (!active) return false;
+            const box = active.getBoundingClientRect();
+            return (
+              box.width > 0 && box.height > 0 && getComputedStyle(active).visibility !== "hidden"
+            );
+          })
+        )
+        .toBe(true);
 
       const results = await new AxeBuilder({ page })
         .include('nav[aria-label="Dashboard navigation"]')
@@ -296,7 +313,7 @@ test.describe("Availability hub: Booking rules", () => {
     await counter.page.getByRole("link", { name: "Edit Booking rules" }).click();
     await expect(page).toHaveURL(/\/availability\/booking-rules$/);
     // PRD 18: focus is inside the drawer once it has opened.
-    await expect(drawer(page).locator(":focus")).toHaveCount(1);
+    await expect.poll(() => focusInside(drawer(page))).toBe(true);
     await expect(drawer(page).getByText("Changes here are not listed in History.")).toBeVisible();
     await daysAhead(counter.page).fill("60");
     await drawer(counter.page).getByRole("button", { name: "Save", exact: true }).click();
@@ -426,7 +443,7 @@ test.describe("Availability hub: Regular hours", () => {
     expect(counter.count()).toBeLessThanOrEqual(4);
 
     await expect(page).toHaveURL(/\/availability$/);
-    await expect(page.getByTestId("hub-row-1").locator(":focus")).toHaveCount(1);
+    await expect.poll(() => focusInside(page.getByTestId("hub-row-1"))).toBe(true);
     await expect(page.getByTestId("hub-row-1")).toContainText("11:30 PM");
     const notifications = page.getByRole("region", { name: "Notifications" });
     await notifications.getByRole("button", { name: "Undo" }).click();

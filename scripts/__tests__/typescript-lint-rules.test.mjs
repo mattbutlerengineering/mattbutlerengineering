@@ -1,4 +1,4 @@
-// #12074 / ADR-066: type-aware promise rules are errors in the base ESLint
+// #12074 / ADR-067: type-aware promise rules are errors in the base ESLint
 // preset. Existing violations live in per-package eslint-suppressions.json
 // (bulk suppressions, counts only shrink); a new violation fails lint.
 import { describe, expect, it } from "vitest";
@@ -22,7 +22,7 @@ const PROMISE_RULES = [
 const srcBlocks = config.filter((c) => c.files?.includes("**/src/**/*.ts"));
 const effectiveRules = srcBlocks.reduce((acc, c) => ({ ...acc, ...(c.rules ?? {}) }), {});
 
-describe("type-aware promise rule levels (ADR-066)", () => {
+describe("type-aware promise rule levels (ADR-067)", () => {
   it.each(PROMISE_RULES)("%s is an error for src files", (rule) => {
     expect(severity(effectiveRules[rule])).toBe("error");
   });
@@ -32,12 +32,12 @@ describe("type-aware promise rule levels (ADR-066)", () => {
     expect(parsed).toBe(true);
   });
 
-  it("the config links ADR-066", () => {
+  it("the config links ADR-067", () => {
     const src = readFileSync(
       join(import.meta.dirname, "../../packages/config/eslint/base.js"),
       "utf8"
     );
-    expect(src).toContain("ADR-066");
+    expect(src).toContain("ADR-067");
   });
 });
 

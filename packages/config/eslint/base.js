@@ -30,7 +30,7 @@ export default tseslint.config(
     },
   },
   // Type-checked promise safety for production TypeScript source
-  // (docs/adr/ADR-066-type-aware-promise-lint-rules-are-errors-with-suppressed-debt.md).
+  // (docs/adr/ADR-067-type-aware-promise-lint-rules-are-errors-with-suppressed-debt.md).
   // A floating or misused promise fails silently at runtime. Existing
   // violations sit in each package's eslint-suppressions.json (counts only
   // shrink); a new one fails lint. The node preset repeats these rules for
