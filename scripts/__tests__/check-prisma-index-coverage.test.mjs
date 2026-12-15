@@ -164,6 +164,20 @@ describe("evaluateCoverage", () => {
     const result = evaluateCoverage({ gaps: [], allowlist: {}, modelCount: 0 });
     expect(result.problems).toEqual([expect.stringContaining("no models")]);
   });
+
+  it("fails naming the one service that parses to zero models, even though the global total is non-zero", () => {
+    const result = evaluateCoverage({
+      gaps: [],
+      allowlist: {},
+      modelCount: 4,
+      modelCountsByService: {
+        "services/agent": 0,
+        "services/reservations": 2,
+        "services/users": 2,
+      },
+    });
+    expect(result.problems).toEqual([expect.stringContaining("services/agent")]);
+  });
 });
 
 describe("CLI", () => {
@@ -203,5 +217,21 @@ describe("CLI", () => {
     const root = mkdtempSync(join(tmpdir(), "prisma-idx-"));
     writeFileSync(join(root, "allowlist.json"), "{}");
     expect(run(root).status).toBe(1);
+  });
+
+  it("exits 1 naming the service whose schema parses to zero models, even when the other services parse cleanly", () => {
+    const root = mkdtempSync(join(tmpdir(), "prisma-idx-"));
+    for (const path of SCHEMA_PATHS) {
+      mkdirSync(dirname(join(root, path)), { recursive: true });
+      writeFileSync(join(root, path), schema(indexed));
+    }
+    // services/agent's schema parses to zero models (no `model` block), while
+    // the other two services still parse cleanly, so the global model count
+    // stays non-zero and must not mask this service's vacuous pass.
+    writeFileSync(join(root, SCHEMA_PATHS[0]), "// no models in this schema\n");
+    writeFileSync(join(root, "allowlist.json"), "{}");
+    const result = run(root);
+    expect(result.status).toBe(1);
+    expect(result.stdout + result.stderr).toContain("services/agent");
   });
 });

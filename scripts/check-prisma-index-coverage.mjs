@@ -112,13 +112,22 @@ export function findUnindexedForeignKeys(models) {
 }
 
 /**
- * @param {{ gaps: { service: string, key: string }[], allowlist: Record<string, string[]>, modelCount: number }} input
+ * @param {{ gaps: { service: string, key: string }[], allowlist: Record<string, string[]>, modelCount: number, modelCountsByService?: Record<string, number> }} input
  * @returns {{ problems: string[] }}
  */
-export function evaluateCoverage({ gaps, allowlist, modelCount }) {
+export function evaluateCoverage({ gaps, allowlist, modelCount, modelCountsByService = {} }) {
   const problems = [];
   if (modelCount === 0)
     problems.push("no models parsed from any schema.prisma (refusing to pass vacuously)");
+  // The global check above is a sum across services, so one service whose
+  // schema parses to zero models passes vacuously whenever the others are
+  // non-empty. Check each service on its own too.
+  for (const [service, count] of Object.entries(modelCountsByService)) {
+    if (count === 0)
+      problems.push(
+        `${service}: no models parsed from its schema.prisma (refusing to pass vacuously)`
+      );
+  }
   const gapIds = new Set(gaps.map((gap) => `${gap.service} ${gap.key}`));
   const allowed = new Set(
     Object.entries(allowlist).flatMap(([service, keys]) => keys.map((key) => `${service} ${key}`))
@@ -168,7 +177,10 @@ function main(argv) {
   }
   const allowlist = JSON.parse(readFileSync(allowlistPath, "utf8"));
   const modelCount = schemas.reduce((sum, { models }) => sum + models.length, 0);
-  const { problems } = evaluateCoverage({ gaps, allowlist, modelCount });
+  const modelCountsByService = Object.fromEntries(
+    schemas.map(({ service, models }) => [service, models.length])
+  );
+  const { problems } = evaluateCoverage({ gaps, allowlist, modelCount, modelCountsByService });
   if (problems.length > 0) {
     for (const problem of problems) console.error(`check-prisma-index-coverage: ${problem}`);
     return 1;
