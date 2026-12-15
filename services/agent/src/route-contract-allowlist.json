@@ -4,10 +4,6 @@
     "gaps": ["schema"]
   },
   {
-    "key": "DELETE /api/gen/conversations/:id/purge",
-    "gaps": ["schema"]
-  },
-  {
     "key": "DELETE /api/gen/mcp",
     "gaps": ["schema", "auth"]
   },

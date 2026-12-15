@@ -70,6 +70,20 @@ async function readsVenue(token: string | null, id: string): Promise<boolean> {
   }
 }
 
+/** Declared for the route contract (ADR-068); the handler still parses with zod. */
+const PURGE_SCHEMA = {
+  params: {
+    type: "object",
+    properties: { id: { type: "string", minLength: 1, maxLength: 64 } },
+    required: ["id"],
+  },
+  querystring: {
+    type: "object",
+    properties: { venueId: { type: "string", minLength: 1, maxLength: 64 } },
+    required: ["venueId"],
+  },
+} as const;
+
 /** The caller's own membership row at the venue, read with their token: true only for an `owner`. */
 async function ownsVenue(token: string | null, id: string): Promise<boolean> {
   if (!token) return false;
@@ -242,23 +256,27 @@ export const chatConversationRoutes: FastifyPluginAsync<ChatConversationRouteOpt
 
   // Venue-owner purge: crosses users inside one venue only. The role comes from the caller's own
   // token, never a request field; anyone else (the author included) gets the same bare 404.
-  fastify.delete(`${PREFIX}/:id/purge`, { preHandler }, async (request, reply) => {
-    const params = idParams.safeParse(request.params);
-    const q = venueQuery.safeParse(request.query);
-    if (!params.success || !q.success) {
-      return reply.code(400).send(bad(request, (params.success ? q : params).error!));
+  fastify.delete(
+    `${PREFIX}/:id/purge`,
+    { preHandler, schema: PURGE_SCHEMA },
+    async (request, reply) => {
+      const params = idParams.safeParse(request.params);
+      const q = venueQuery.safeParse(request.query);
+      if (!params.success || !q.success) {
+        return reply.code(400).send(bad(request, (params.success ? q : params).error!));
+      }
+      const userId = await caller(request, q.data.venueId);
+      if (!userId || !(await isVenueOwner(token(request), q.data.venueId))) {
+        return reply.code(404).send();
+      }
+      const purged = await repo.purgeAsOwner({
+        id: params.data.id,
+        venueId: q.data.venueId,
+        purgedByUserId: userId,
+      });
+      if (!purged) return reply.code(404).send();
+      request.log.info({ conversationId: params.data.id }, "chat conversation purged by owner");
+      return reply.code(204).send();
     }
-    const userId = await caller(request, q.data.venueId);
-    if (!userId || !(await isVenueOwner(token(request), q.data.venueId))) {
-      return reply.code(404).send();
-    }
-    const purged = await repo.purgeAsOwner({
-      id: params.data.id,
-      venueId: q.data.venueId,
-      purgedByUserId: userId,
-    });
-    if (!purged) return reply.code(404).send();
-    request.log.info({ conversationId: params.data.id }, "chat conversation purged by owner");
-    return reply.code(204).send();
-  });
+  );
 };
