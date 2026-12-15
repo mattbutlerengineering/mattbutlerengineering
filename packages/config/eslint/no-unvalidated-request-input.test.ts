@@ -83,6 +83,52 @@ ruleTester.run("no-unvalidated-request-input", rule, {
         );
       `,
     },
+    // Aliased/destructured binding of `request.body`, still traced to the
+    // parse call's argument.
+    {
+      code: `
+        function handler(request) {
+          const { body } = request;
+          const parsed = schema.parse(body);
+          return parsed;
+        }
+      `,
+    },
+    // A nested callback inside an already-validated handler: the outer
+    // handler's own `S.parse(request.body)` validates the whole request, so
+    // the inner arrow's own (unrelated) read of `request.body` is fine too —
+    // a validating parse in an ancestor function in the same handler chain
+    // counts, not just the innermost enclosing function.
+    {
+      code: `
+        app.post("/x", async (request) => {
+          const p = S.parse(request.body);
+          return list.map(() => request.body);
+        });
+      `,
+    },
+    // A named handler function referenced by identifier, with a sibling
+    // inline schema on the registration call.
+    {
+      code: `
+        async function h(request) {
+          return request.body;
+        }
+        app.post("/x", { schema: { body: S } }, h);
+      `,
+    },
+    // A quoted ("schema") property key on the sibling schema object.
+    {
+      code: `
+        app.post(
+          "/x",
+          { "schema": { body: S } },
+          async (request) => {
+            return request.body;
+          }
+        );
+      `,
+    },
   ],
   invalid: [
     // No schema, no parse step — the exact case the audit found zero of in
@@ -122,6 +168,29 @@ ruleTester.run("no-unvalidated-request-input", rule, {
         fastify.post("/x", (request, reply) => {
           return request.body;
         });
+      `,
+      errors: [{ message: unvalidatedMessage("body") }],
+    },
+    // A `.parse` call elsewhere in the function whose argument is unrelated
+    // to the request (`JSON.parse(someOtherValue)`) must not suppress the
+    // real, still-unvalidated `request.body` read.
+    {
+      code: `
+        function handler(request) {
+          JSON.parse(someOtherValue);
+          return request.body;
+        }
+      `,
+      errors: [{ message: unvalidatedMessage("body") }],
+    },
+    // A discarded `.parse({})` call unrelated to the request — same as
+    // above, argument tracing must reject it.
+    {
+      code: `
+        function handler(request) {
+          S.parse({});
+          return request.body;
+        }
       `,
       errors: [{ message: unvalidatedMessage("body") }],
     },
