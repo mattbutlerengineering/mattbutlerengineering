@@ -150,6 +150,38 @@ ruleTester.run("no-unvalidated-request-input", rule, {
         });
       `,
     },
+    // The request value reaches a parse through a logical operand.
+    {
+      code: "function handler(request) { const b = request.body ?? {}; return S.parse(b); }",
+    },
+    {
+      code: "function handler(request) { const b = request.body || {}; return S.parse(b); }",
+    },
+    {
+      code: "function handler(request) { const b = ok && request.body; return S.parse(b); }",
+    },
+    // ...through a ternary branch.
+    {
+      code: "function handler(request) { const b = c ? request.body : {}; return S.parse(b); }",
+    },
+    // ...through an optional chain.
+    {
+      code: "function handler(request) { return S.parse(request?.body); }",
+    },
+    // ...through await.
+    {
+      code: "async function handler(request) { return S.parse(await request.body); }",
+    },
+    // Known limit, pinned on purpose: the callee is not verified to be a
+    // schema, so any non-denylisted receiver's `.parse` counts.
+    {
+      code: "function handler(request) { return foo.parse(request.body); }",
+    },
+    // Known limit, pinned on purpose: control flow is not analysed, so a
+    // parse in a dead branch counts.
+    {
+      code: "function handler(request) { if (false) { S.parse(request.body); } return request.body; }",
+    },
     // A locally scoped handler validated by an inline schema; an unrelated
     // import of the same name is registered WITHOUT a schema. Scope, not the
     // name, decides which registrations belong to the local handler.
@@ -264,6 +296,29 @@ ruleTester.run("no-unvalidated-request-input", rule, {
         import { handler } from "./other-handler";
         app.post("/a", { schema: { body: S } }, handler);
       `,
+      errors: [{ message: unvalidatedMessage("body") }],
+    },
+    // Controls for the pass-through shapes: same shape, no parse.
+    {
+      code: "function handler(request) { const b = request.body ?? {}; return b; }",
+      errors: [{ message: unvalidatedMessage("body") }],
+    },
+    {
+      code: "function handler(request) { const b = c ? request.body : {}; return b; }",
+      errors: [{ message: unvalidatedMessage("body") }],
+    },
+    {
+      code: "function handler(request) { return request?.body; }",
+      errors: [{ message: unvalidatedMessage("body") }],
+    },
+    {
+      code: "async function handler(request) { return await request.body; }",
+      errors: [{ message: unvalidatedMessage("body") }],
+    },
+    // A ternary TEST is not the value: `S.parse(request.body ? 1 : 2)` parses
+    // a constant, not the body.
+    {
+      code: "function handler(request) { return S.parse(request.body ? 1 : 2); }",
       errors: [{ message: unvalidatedMessage("body") }],
     },
     // A nested callback inside an already-validated handler, but the outer

@@ -453,6 +453,17 @@ export default {
           if (parent.type === "CallExpression") {
             return parent.arguments[0] === node && isSchemaParseCall(parent);
           }
+          // The value passes through unchanged: `await x`, `a?.b` chains,
+          // `x ?? y` / `x || y` / `x && y` operands, and ternary branches
+          // (never the test).
+          if (
+            parent.type === "AwaitExpression" ||
+            parent.type === "ChainExpression" ||
+            parent.type === "LogicalExpression" ||
+            (parent.type === "ConditionalExpression" && parent.test !== node)
+          ) {
+            return reachesParse(parent, seen);
+          }
           if (parent.type === "SpreadElement") {
             const container = parent.parent;
             const isLiteral =
