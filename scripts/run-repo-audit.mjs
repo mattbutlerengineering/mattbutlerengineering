@@ -91,6 +91,11 @@ export const REPO_AUDIT_CHECKS = [
     args: ["scripts/check-dockerfile-hygiene.mjs"],
   },
   {
+    name: "check-resource-allowlist-ratchet",
+    command: "node",
+    args: ["scripts/check-resource-allowlist-ratchet.mjs"],
+  },
+  {
     name: "check-wrangler-config",
     command: "node",
     args: ["scripts/check-wrangler-config.mjs"],
