@@ -54,6 +54,11 @@ describe("renderFlakyTable", () => {
     expect(md).toContain("| a.spec.ts | 2 | x \\| y | chromium |");
   });
 
+  it("escapes backslashes before pipes so a trailing backslash cannot unescape the separator", () => {
+    const md = renderFlakyTable([{ file: "a.spec.ts", line: 2, title: "x\\|y", project: "p" }]);
+    expect(md).toContain("| x\\\\\\|y |");
+  });
+
   it("renders an empty-state line when nothing was flaky", () => {
     expect(renderFlakyTable([])).toMatch(/No flaky specs/);
   });

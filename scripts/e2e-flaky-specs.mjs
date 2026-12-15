@@ -37,7 +37,10 @@ export function findFlakySpecs(report) {
   return found;
 }
 
-const cell = (s) => String(s ?? "").replace(/\|/g, "\\|");
+const cell = (s) =>
+  String(s ?? "")
+    .replace(/\\/g, "\\\\")
+    .replace(/\|/g, "\\|");
 
 /** @param {ReturnType<typeof findFlakySpecs>} flaky */
 export function renderFlakyTable(flaky) {
