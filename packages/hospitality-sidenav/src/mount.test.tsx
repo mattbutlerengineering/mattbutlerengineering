@@ -241,6 +241,29 @@ describe("mobile drawer focus management", () => {
     handle.unmount();
     trigger.remove();
   });
+
+  it("pulls focus back into the panel on Tab if something outside stole it", async () => {
+    const outside = document.createElement("button");
+    outside.textContent = "Outside";
+    document.body.appendChild(outside);
+    const handle = mountSideNav(container, makeProps({ isMobileOpen: true }));
+    const nav = within(container).getByRole("navigation", { name: "Dashboard navigation" });
+    const focusable = Array.from(nav.querySelectorAll<HTMLElement>("button"));
+    const first = focusable[0] as HTMLElement;
+    const last = focusable[focusable.length - 1] as HTMLElement;
+
+    outside.focus();
+    expect(nav).not.toContainElement(document.activeElement as HTMLElement);
+    await userEvent.tab();
+    expect(document.activeElement).toBe(first);
+
+    outside.focus();
+    await userEvent.tab({ shift: true });
+    expect(document.activeElement).toBe(last);
+
+    handle.unmount();
+    outside.remove();
+  });
 });
 
 describe("render errors", () => {
@@ -257,6 +280,23 @@ describe("render errors", () => {
     expect(onRenderError).toHaveBeenCalledOnce();
     expect(onRenderError.mock.calls[0]?.[0].message).toMatch(/boom/);
     expect(container.querySelector("nav")).toBeNull();
+    consoleError.mockRestore();
+    vi.mocked(sections).mockReset();
+  });
+
+  it("wraps a non-Error throw before reporting it through onRenderError", () => {
+    const onRenderError = vi.fn<(e: Error) => void>();
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    vi.mocked(sections).mockImplementation(() => {
+      throw "boom";
+    });
+    const hostile = makeProps({ onRenderError });
+
+    expect(() => mountSideNav(container, hostile)).not.toThrow();
+    expect(onRenderError).toHaveBeenCalledOnce();
+    const reported = onRenderError.mock.calls[0]?.[0];
+    expect(reported).toBeInstanceOf(Error);
+    expect(reported?.message).toBe("boom");
     consoleError.mockRestore();
     vi.mocked(sections).mockReset();
   });
