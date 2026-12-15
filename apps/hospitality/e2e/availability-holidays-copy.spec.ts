@@ -399,11 +399,23 @@ test.describe("Special dates lists the venue's own dates first (#8692)", () => {
     const line = await holidays(page).boundingBox();
     expect(row!.y).toBeLessThan(line!.y);
 
-    const controls = page
-      .getByRole("main")
-      .locator(
-        ':is(button, a[href], input, select, [role="radio"], [role="menuitem"]):visible:enabled'
-      );
+    const main = page.getByRole("main");
+    const controlRoles = [
+      "button",
+      "link",
+      "textbox",
+      "searchbox",
+      "combobox",
+      "checkbox",
+      "radio",
+      "switch",
+      "spinbutton",
+      "slider",
+      "menuitem",
+    ] as const;
+    const controls = controlRoles
+      .map((role) => main.getByRole(role, { disabled: false }))
+      .reduce((all, next) => all.or(next));
 
     expect(await controls.count()).toBeLessThanOrEqual(15);
   });
@@ -416,7 +428,7 @@ test.describe("Copy to other days", () => {
 
   /** Tuesday, Nov 10 on the calendar: the day drawer's Copy hours… */
   async function openCopy(counter: InteractionCounter) {
-    await counter.page.locator('[data-date="2026-11-10"]').first().click();
+    await counter.page.getByTestId("availability-day-2026-11-10").first().click();
     await counter.page.getByRole("button", { name: "Copy hours…" }).click();
     return counter.page.getByRole("dialog", { name: "Copy Tuesday, Nov 10 to other days" });
   }
