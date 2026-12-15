@@ -183,8 +183,28 @@ describe("PresenceBroadcaster", () => {
     broadcaster.start();
     broadcaster.heartbeat("v1", { userId: "u1", name: "Ana" }, {});
     vi.advanceTimersByTime(PRESENCE_TTL_MS * 2);
-    expect(emit).toHaveBeenCalledTimes(2);
-    expect(emit.mock.calls[1]?.[1]).toEqual({ users: [] });
+    expect(emit).toHaveBeenCalledTimes(3);
+    expect(emit.mock.calls[1]?.[1]).toEqual({
+      users: [{ userId: "u1", name: "Ana", colorIndex: 0, focus: null, action: "viewing" }],
+    });
+    expect(emit.mock.calls[2]?.[1]).toEqual({ users: [] });
+    broadcaster.stop();
+  });
+
+  it("rebroadcasts a quiet room before the client's TTL would drop it", () => {
+    const store = new InMemoryPresenceStore();
+    const emit = vi.fn();
+    const broadcaster = new PresenceBroadcaster(store, emit);
+    broadcaster.start();
+    broadcaster.heartbeat("v1", { userId: "u1", name: "Ana" }, {});
+    vi.advanceTimersByTime(PRESENCE_DEBOUNCE_MS);
+    emit.mockClear();
+
+    // No further heartbeat (a quiet room) — a rebroadcast must still land before TTL.
+    vi.advanceTimersByTime(PRESENCE_TTL_MS - 1000);
+    expect(emit).toHaveBeenCalled();
+    const [, data] = emit.mock.calls.at(-1) as [string, { users: unknown[] }];
+    expect(data.users).toHaveLength(1);
     broadcaster.stop();
   });
 });

@@ -18,6 +18,14 @@ import type {
 export const PRESENCE_TTL_MS = 25_000;
 /** How often stale entries are swept. */
 const PRESENCE_SWEEP_INTERVAL_MS = 5_000;
+/**
+ * The server emits only on change, but the client drops a marker after
+ * `PRESENCE_TTL_MS` with no fresher snapshot (`usePresence.ts`). A room with
+ * no new heartbeats never "changes", so without a periodic rebroadcast under
+ * that window a coworker's ring vanishes after it even though they're still
+ * there (#12405).
+ */
+const PRESENCE_KEEPALIVE_MS = 20_000;
 /** A burst of changes within this window sends one snapshot per venue. */
 export const PRESENCE_DEBOUNCE_MS = 250;
 /** Colours the client cycles through; `colorIndex` is always below this. */
@@ -47,6 +55,8 @@ export interface PresenceStore {
   sweep(): string[];
   /** Current markers for a venue, in order of first appearance. */
   snapshot(venueId: string): PresenceMarker[];
+  /** Venues currently holding at least one entry. */
+  venueIds(): string[];
 }
 
 interface Entry {
@@ -128,6 +138,10 @@ export class InMemoryPresenceStore implements PresenceStore {
     return [...venue.entries.values()].map((entry) => ({ ...entry.marker }));
   }
 
+  venueIds(): string[] {
+    return [...this.venues.keys()];
+  }
+
   /** Number of venues currently holding any entry (an idle venue holds none). */
   venueCount(): number {
     return this.venues.size;
@@ -144,6 +158,7 @@ export type PresenceEmit = (venueId: string, data: PresenceChangedEventData) => 
 export class PresenceBroadcaster {
   private readonly pending = new Map<string, NodeJS.Timeout>();
   private sweepTimer: NodeJS.Timeout | null = null;
+  private keepaliveTimer: NodeJS.Timeout | null = null;
 
   constructor(
     private readonly store: PresenceStore,
@@ -158,16 +173,25 @@ export class PresenceBroadcaster {
     for (const venueId of this.store.sweep()) this.schedule(venueId);
   }
 
-  /** Begin the TTL sweep. The interval is unref'd so it never holds the process open. */
+  /** Rebroadcast every occupied venue's current snapshot, quiet room or not (#12405). */
+  keepalive(): void {
+    for (const venueId of this.store.venueIds()) this.schedule(venueId);
+  }
+
+  /** Begin the TTL sweep and keepalive. Both intervals are unref'd so neither holds the process open. */
   start(): void {
     if (this.sweepTimer) return;
     this.sweepTimer = setInterval(() => this.sweep(), PRESENCE_SWEEP_INTERVAL_MS);
     this.sweepTimer.unref();
+    this.keepaliveTimer = setInterval(() => this.keepalive(), PRESENCE_KEEPALIVE_MS);
+    this.keepaliveTimer.unref();
   }
 
   stop(): void {
     if (this.sweepTimer) clearInterval(this.sweepTimer);
     this.sweepTimer = null;
+    if (this.keepaliveTimer) clearInterval(this.keepaliveTimer);
+    this.keepaliveTimer = null;
     for (const timer of this.pending.values()) clearTimeout(timer);
     this.pending.clear();
   }
