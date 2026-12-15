@@ -8,7 +8,7 @@ const AI_SDK_SCOPES: ReadonlySet<string> = new Set(["gen_ai", "ai"]);
  * An allowlist, so an attribute a later AI SDK adds stays out until it is listed here.
  * Never list one that can quote a prompt, a response, a tool payload or a header.
  */
-const METADATA_KEYS: ReadonlySet<string> = new Set([
+export const METADATA_KEYS: ReadonlySet<string> = new Set([
   "error.type",
   "http.response.status_code",
   "server.address",
