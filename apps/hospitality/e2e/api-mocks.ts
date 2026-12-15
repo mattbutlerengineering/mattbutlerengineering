@@ -722,6 +722,46 @@ export async function mockApi(page: Page): Promise<SseMock> {
   );
   // Saved chat threads (#12340): the chat panel lists the newest one on load. None stored.
   await page.route("**/api/gen/conversations?*", (route) => jsonOk(route, []));
+  // The rest of the same API. Unmocked, the Vite proxy answers 502, so the panel's write-through
+  // (create, put message, set proposal) rejects and a confirmed proposal shows "Couldn't confirm
+  // the save" instead of the outcome. Stateful in memory so a read-back sees what was stored.
+  const storedChats = new Map<string, Array<Record<string, unknown>>>();
+  await page.route("**/api/gen/conversations", (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    const id = `conv_e2e_${storedChats.size + 1}`;
+    storedChats.set(id, []);
+    return jsonOk(route, { id });
+  });
+  await page.route("**/api/gen/conversations/**", (route) => {
+    const request = route.request();
+    const [id = "", , key = ""] = new URL(request.url()).pathname
+      .replace(/^.*\/conversations\//, "")
+      .split("/");
+    const messages = storedChats.get(id);
+    if (!messages)
+      return route.fulfill({ status: 404, contentType: "application/json", body: "{}" });
+    const body = request.method() === "GET" ? {} : postBody(route);
+    const stored = messages.find((m) => m.idempotencyKey === decodeURIComponent(key));
+    if (request.method() === "GET") {
+      return jsonOk(route, { id, title: "", messages });
+    }
+    if (request.method() === "PUT" && !stored) {
+      messages.push({
+        position: messages.length,
+        idempotencyKey: decodeURIComponent(key),
+        role: body.role,
+        content: body.content,
+        toolState: body.toolState ?? null,
+        proposalState: body.proposalState ?? null,
+        createdAt: new Date().toISOString(),
+      });
+    } else if (request.method() === "PATCH" && stored) {
+      stored.proposalState = body.state;
+    } else if (request.method() === "DELETE") {
+      storedChats.delete(id);
+    }
+    return jsonOk(route, {});
+  });
 
   await page.route("**/api/v1/users?*", (route) => {
     const fixture = JSON.parse(loadFixture("user-me"));
