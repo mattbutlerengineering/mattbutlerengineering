@@ -2,7 +2,6 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { useAuth } from "@mbe/auth/react";
 import { ShowcaseLanding } from "./ShowcaseLanding.js";
-import { NIGHT_SCENES } from "./night/night-timeline.js";
 import { ROADMAP, SCENES } from "./service-night.js";
 import enUS from "../../i18n/catalogs/en-US.json";
 
@@ -11,46 +10,22 @@ vi.mock("@mbe/auth/react", () => ({ useAuth: vi.fn() }));
 const copy = enUS.showcase;
 const signIn = vi.fn();
 
-type Callback = IntersectionObserverCallback;
-
-/**
- * jsdom has no IntersectionObserver. This one records every callback, so a
- * test can say which scene sits on the viewport's centre line.
- */
+/** jsdom has no IntersectionObserver; the scenes' reveal hooks and the hero's pause both use one. */
 function stubObservers() {
-  const callbacks: Callback[] = [];
-  const disconnect = vi.fn();
+  const callbacks: IntersectionObserverCallback[] = [];
   class CapturingObserver {
-    constructor(callback: Callback) {
+    constructor(callback: IntersectionObserverCallback) {
       callbacks.push(callback);
     }
     observe(): void {}
     unobserve(): void {}
-    disconnect = disconnect;
+    disconnect(): void {}
     takeRecords(): IntersectionObserverEntry[] {
       return [];
     }
   }
   vi.stubGlobal("IntersectionObserver", CapturingObserver);
-  return { callbacks, disconnect };
-}
-
-function centre(
-  container: HTMLElement,
-  callbacks: Callback[],
-  sceneId: string,
-  attribute: "data-scene" | "data-night-scene" = "data-scene"
-) {
-  const target = container.querySelector(`[${attribute}="${sceneId}"]`);
-  expect(target, sceneId).not.toBeNull();
-  act(() =>
-    callbacks.forEach((callback) =>
-      callback(
-        [{ isIntersecting: true, target } as IntersectionObserverEntry],
-        {} as IntersectionObserver
-      )
-    )
-  );
+  return { callbacks };
 }
 
 describe("ShowcaseLanding", () => {
@@ -79,11 +54,9 @@ describe("ShowcaseLanding", () => {
     expect(screen.getAllByRole("heading", { level: 1 }).map((h) => h.textContent)).toEqual([
       copy.scenes.hero.heading,
     ]);
-    // The night showcase sits under the hero and lists one h2 per night step.
-    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
-      ...NIGHT_SCENES.map((scene) => scene.headline),
-      ...SCENES.slice(1).map((scene) => copy.scenes[scene.id].heading),
-    ]);
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(
+      SCENES.slice(1).map((scene) => copy.scenes[scene.id].heading)
+    );
   });
 
   it("stamps each scene with its clock time", () => {
@@ -94,12 +67,12 @@ describe("ShowcaseLanding", () => {
     }
   });
 
-  it("resolves every scene anchor to its night step, and no id repeats", () => {
+  it("gives every scene after the hero its own anchor, and no id repeats", () => {
     const { container } = render(<ShowcaseLanding />);
-    for (const scene of NIGHT_SCENES) {
+    for (const scene of SCENES.slice(1)) {
       const matches = container.querySelectorAll(`[id="${scene.id}"]`);
       expect(matches, scene.id).toHaveLength(1);
-      expect(matches[0]?.getAttribute("data-testid"), scene.id).toBe("night-step");
+      expect(matches[0]?.getAttribute("data-scene"), scene.id).toBe(scene.id);
     }
     const ids = [...container.querySelectorAll("[id]")].map((el) => el.id);
     expect(ids.filter((id, i) => ids.indexOf(id) !== i)).toEqual([]);
@@ -171,59 +144,15 @@ describe("ShowcaseLanding", () => {
     expect(within(chart).getByText("Walk-in, party of 3, 18:15, finished")).toBeInTheDocument();
   });
 
-  it("turns the lights down and the sign on at doors, and reports each sky to the shell", () => {
+  it("holds the visitor's theme for the whole page and reports it to the shell", () => {
     const onSkyChange = vi.fn();
     const { container, unmount } = render(<ShowcaseLanding onSkyChange={onSkyChange} />);
-    const sky = container.querySelector("[data-sky]");
-    expect(sky).toHaveAttribute("data-theme", "light");
+    const page = container.querySelector("[data-sky]");
+    expect(page).toHaveAttribute("data-theme", "light");
     expect(onSkyChange).toHaveBeenLastCalledWith("light");
-    expect(screen.getByRole("img", { name: copy.doors.closed })).toBeInTheDocument();
-
-    centre(container, observers.callbacks, "doors");
-    expect(sky).toHaveAttribute("data-theme", "dark");
-    expect(onSkyChange).toHaveBeenLastCalledWith("dark");
-    expect(screen.getByRole("img", { name: copy.doors.open })).toBeInTheDocument();
-
-    centre(container, observers.callbacks, "morning");
-    expect(sky).toHaveAttribute("data-theme", "light");
 
     unmount();
     expect(onSkyChange).toHaveBeenLastCalledWith(null);
-    expect(observers.disconnect).toHaveBeenCalled();
-  });
-
-  it("moves the sky and the time rail with the night step on screen", () => {
-    const { container } = render(<ShowcaseLanding />);
-    const sky = container.querySelector("[data-sky]");
-    expect(sky).toHaveAttribute("data-theme", "light");
-
-    // The rail prints the active scene's time on top of the scene's own heading.
-    const doorsTime = SCENES.find((scene) => scene.id === "doors")!.time;
-    const before = screen.getAllByText(doorsTime).length;
-    centre(container, observers.callbacks, "doors", "data-night-scene");
-    expect(sky).toHaveAttribute("data-theme", "dark");
-    expect(screen.getAllByText(doorsTime)).toHaveLength(before + 1);
-
-    centre(container, observers.callbacks, "morning", "data-night-scene");
-    expect(sky).toHaveAttribute("data-theme", "light");
-  });
-
-  // The night steps draw their own streets (#12262); the hero's is the one outside them.
-  const heroStreet = () =>
-    screen
-      .getAllByTestId("paper-street")
-      .find((street) => street.closest('[data-testid="night-showcase"]') === null)!;
-
-  it("opens on the paper street, its lights off in the afternoon", () => {
-    render(<ShowcaseLanding />);
-    const street = heroStreet();
-    expect(street.closest('[data-scene="hero"]')).not.toBeNull();
-    expect(street).not.toHaveAttribute("data-lit");
-  });
-
-  it("lights the paper street when the visitor has chosen dark mode", () => {
-    render(<ShowcaseLanding preferredTheme="dark" />);
-    expect(heroStreet()).toHaveAttribute("data-lit", "");
   });
 
   it("keeps the whole page dark when the visitor has chosen dark mode", () => {
@@ -231,14 +160,61 @@ describe("ShowcaseLanding", () => {
     const { container } = render(
       <ShowcaseLanding preferredTheme="dark" onSkyChange={onSkyChange} />
     );
-    const sky = container.querySelector("[data-sky]");
-    expect(sky).toHaveAttribute("data-theme", "dark");
+    expect(container.querySelector("[data-sky]")).toHaveAttribute("data-theme", "dark");
     expect(onSkyChange).toHaveBeenLastCalledWith("dark");
+  });
 
-    // The doors still follow the scene, not the theme.
-    expect(screen.getByRole("img", { name: copy.doors.closed })).toBeInTheDocument();
+  it("does not change the theme when scenes scroll into view", () => {
+    const onSkyChange = vi.fn();
+    const { container } = render(<ShowcaseLanding onSkyChange={onSkyChange} />);
+    const callsBefore = onSkyChange.mock.calls.length;
+    const doors = container.querySelector('[data-scene="doors"]');
+    act(() =>
+      observers.callbacks.forEach((callback) =>
+        callback(
+          [{ isIntersecting: true, target: doors } as unknown as IntersectionObserverEntry],
+          {} as IntersectionObserver
+        )
+      )
+    );
+    expect(container.querySelector("[data-sky]")).toHaveAttribute("data-theme", "light");
+    expect(onSkyChange).toHaveBeenCalledTimes(callsBefore);
+  });
 
-    centre(container, observers.callbacks, "morning");
-    expect(sky).toHaveAttribute("data-theme", "dark");
+  it("keeps the doors sign open", () => {
+    render(<ShowcaseLanding />);
+    expect(screen.getByRole("img", { name: copy.doors.open })).toBeInTheDocument();
+  });
+
+  it("opens on the paper night hero", () => {
+    render(<ShowcaseLanding />);
+    const hero = screen.getByTestId("paper-night");
+    expect(within(hero).getByRole("heading", { level: 1 })).toHaveTextContent(
+      copy.scenes.hero.heading
+    );
+  });
+
+  describe("a deep link to a scene", () => {
+    afterEach(() => {
+      window.history.replaceState(null, "", "/");
+    });
+
+    it("scrolls to the scene and moves focus to it", () => {
+      const scrollIntoView = vi.fn();
+      Element.prototype.scrollIntoView = scrollIntoView;
+      window.history.replaceState(null, "", "/#doors");
+      const { container } = render(<ShowcaseLanding />);
+      const doors = container.querySelector('[data-scene="doors"]');
+      expect(scrollIntoView).toHaveBeenCalledTimes(1);
+      expect(doors).toHaveFocus();
+    });
+
+    it("ignores a hash that is not a scene", () => {
+      const scrollIntoView = vi.fn();
+      Element.prototype.scrollIntoView = scrollIntoView;
+      window.history.replaceState(null, "", "/#nothing-here");
+      render(<ShowcaseLanding />);
+      expect(scrollIntoView).not.toHaveBeenCalled();
+    });
   });
 });

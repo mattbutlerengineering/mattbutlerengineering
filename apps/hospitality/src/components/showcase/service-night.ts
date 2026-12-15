@@ -94,20 +94,6 @@ export const SCENES: readonly Scene[] = [
 /** Roadmap ideas, each from the weekly notes in `docs/ideas/`. */
 export const ROADMAP: readonly Claim[] = [concept("guestPassport")];
 
-/** Scenes from doors to after hours play with the lights down. */
-const NIGHT_SCENES: ReadonlySet<SceneId> = new Set([
-  "doors",
-  "rush",
-  "assistant",
-  "guest",
-  "close",
-  "roadmap",
-]);
-
-export function skyThemeFor(sceneId: SceneId): "light" | "dark" {
-  return NIGHT_SCENES.has(sceneId) ? "dark" : "light";
-}
-
 /** Catalog keys of the lines the prep scene's departure board cycles through. */
 export const BRIEFING_LINE_IDS = ["covers", "allergy", "regular", "rain"] as const;
 

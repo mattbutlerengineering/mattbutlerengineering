@@ -10,7 +10,6 @@ import {
   RUSH_SLOT_COUNT,
   RUSH_TABLES,
   SCENES,
-  skyThemeFor,
 } from "./service-night.js";
 
 const CATALOGS = { "en-US": enUS, "es-MX": esMX, "fr-CA": frCA } as const;
@@ -57,20 +56,6 @@ describe("service-night structure", () => {
     const assistant = SCENES.find((scene) => scene.id === "assistant");
     expect(assistant?.claims).toContainEqual({ id: "headlessVenue", status: "shipped" });
     expect(ROADMAP.map((idea) => idea.id)).not.toContain("headlessVenue");
-  });
-
-  it("turns the lights down from doors until after hours and up again for morning", () => {
-    expect(Object.fromEntries(SCENES.map((scene) => [scene.id, skyThemeFor(scene.id)]))).toEqual({
-      hero: "light",
-      prep: "light",
-      doors: "dark",
-      rush: "dark",
-      assistant: "dark",
-      guest: "dark",
-      close: "dark",
-      roadmap: "dark",
-      morning: "light",
-    });
   });
 
   it("keeps every rush booking inside the charted service window", () => {

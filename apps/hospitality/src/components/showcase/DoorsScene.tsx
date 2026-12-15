@@ -3,8 +3,8 @@ import { NeonSign } from "@mattbutlerengineering/rialto";
 import { SceneShell } from "./SceneShell.js";
 import styles from "./showcase.module.css";
 
-/** `lit` is true once the night has reached doors: the tube strikes on. */
-export function DoorsScene({ lit }: { lit: boolean }) {
+/** The doors scene: the sign is lit, because this is the moment the room opens. */
+export function DoorsScene() {
   const { t } = useTranslation();
   return (
     <SceneShell sceneId="doors">
@@ -12,8 +12,8 @@ export function DoorsScene({ lit }: { lit: boolean }) {
         size="lg"
         className={styles.sign}
         shape="swoosh"
-        state={lit ? "open" : "closed"}
-        aria-label={lit ? t("showcase.doors.open") : t("showcase.doors.closed")}
+        state="open"
+        aria-label={t("showcase.doors.open")}
       />
     </SceneShell>
   );

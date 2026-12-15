@@ -4929,7 +4929,26 @@
         "numbers": {
           "title": "The night in numbers",
           "body": "86 covers · 14 turns · 0 no-shows"
+        },
+        "briefing": {
+          "title": "84 covers booked",
+          "body": "Briefing ready for the team"
         }
+      },
+      "sceneLabel": "Paper-cut animation of a restaurant street through one night of service",
+      "pause": "Pause",
+      "play": "Play",
+      "sign": "OPEN",
+      "captions": {
+        "hero": "Follow one night of service, from the afternoon briefing to the last table.",
+        "prep": "The briefing is waiting before the first cover arrives.",
+        "doors": "Guests reserve from your own booking page while you set the room.",
+        "rush": "Every table against the clock, updated on every host screen as it happens.",
+        "assistant": "The rain starts and the terrace has to close. Tell the assistant in your own words.",
+        "guest": "One link lets a guest change the booking, bring their party in, or say they are running late.",
+        "close": "Covers, table turns and no-shows, counted the moment service ends.",
+        "roadmap": "Ideas, not features. Each one designed and waiting for the venue that wants it first.",
+        "morning": "Tell Matt how your venue runs, and see a night like this with your tables and your guests."
       }
     },
     "status": {
@@ -5092,8 +5111,7 @@
       }
     },
     "doors": {
-      "open": "Open until 11:00 PM",
-      "closed": "Closed. Doors at 5:00 PM"
+      "open": "Open until 11:00 PM"
     },
     "rush": {
       "chartLabel": "Tables from 18:00 to 22:00",

@@ -334,9 +334,9 @@
       "limit": "3.5 kB"
     },
     {
-      "name": "Showcase Landing (lazy chunk; the signed-out landing with the rialto Hero and Letterboard chunks that only it uses; 5.74 kB measured; 7.5 kB with the nine-scene night copy and engine, #12266, limit raised to 8 kB; 8.23 kB measured in CI with the rush, assistant and guest art and note cards, #12263, limit raised to 8.5 kB)",
+      "name": "Showcase Landing (lazy chunk; the signed-out landing with the rialto Hero and Letterboard chunks that only it uses; 5.74 kB measured; 7.5 kB with the nine-scene night copy and engine, #12266, limit raised to 8 kB; 8.23 kB measured in CI with the rush, assistant and guest art and note cards, #12263, limit raised to 8.5 kB; 12.48 kB measured with the self-playing paper night hero, whose engine, shapes and palette replace the paper street and the nine night steps, #12392, limit raised to 13 kB)",
       "path": "dist/assets/ShowcaseLanding-*.js",
-      "limit": "8.5 kB"
+      "limit": "13 kB"
     },
     {
       "name": "Resource Chip + stickers (shared lazy chunk)",

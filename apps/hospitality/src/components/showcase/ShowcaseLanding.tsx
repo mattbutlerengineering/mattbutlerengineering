@@ -1,11 +1,7 @@
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "@mbe/auth/react";
-import { sceneById, skyThemeFor } from "./service-night.js";
-import { useActiveScene } from "./useActiveScene.js";
-import { TimeRail } from "./TimeRail.js";
-import { ShowcaseHero } from "./ShowcaseHero.js";
-import { NightShowcase } from "./night/NightShowcase.js";
+import { PaperNightHero } from "./paper-night/PaperNightHero.js";
 import { PrepScene } from "./PrepScene.js";
 import { DoorsScene } from "./DoorsScene.js";
 import { RushScene } from "./RushScene.js";
@@ -18,23 +14,20 @@ import styles from "./showcase.module.css";
 
 export interface ShowcaseLandingProps {
   /**
-   * Called with the page's light whenever it changes, and with null on
-   * leaving, so the shell can give the nav the same light.
+   * Called with the page's light on mount, and with null on leaving, so the
+   * shell can give the nav the same light.
    */
   onSkyChange?: (sky: "light" | "dark" | null) => void;
-  /**
-   * The visitor's resolved theme. Dark holds the whole page dark; light lets
-   * the page run its day-to-night-to-day arc.
-   */
+  /** The visitor's resolved theme. The whole page holds it; scrolling never changes it. */
   preferredTheme?: "light" | "dark";
 }
 
 /**
  * "One night of service": what a signed-out visitor sees at the app's root.
- * Scrolling moves a clock from the afternoon briefing to the next morning,
- * and the whole page takes the light of the scene on screen: day until doors,
- * night until close, day again at the end. That is a nested Rialto theme, so
- * every token follows it.
+ * A paper street at the top plays the night on its own clock (see
+ * paper-night/); the scenes below it are plain sections that scroll on the
+ * visitor's own theme. Animation and scroll stay apart: scrolling never moves
+ * the clock or changes the light.
  *
  * E2E contract (auth.spec.ts / auth.setup.ts), shared with LoginGate:
  * data-testid="login-prompt" on a visible element, and exactly one button
@@ -44,15 +37,12 @@ export function ShowcaseLanding({ onSkyChange, preferredTheme }: ShowcaseLanding
   const { t } = useTranslation();
   const { signIn, activeNavigator } = useAuth();
   const signingIn = activeNavigator === "signinRedirect";
-  const nightRef = useRef<HTMLDivElement>(null);
-  const activeScene = useActiveScene(nightRef);
-  const sceneSky = skyThemeFor(activeScene);
-  const sky = preferredTheme === "dark" ? "dark" : sceneSky;
+  const theme = preferredTheme ?? "light";
 
   useEffect(() => {
-    onSkyChange?.(sky);
+    onSkyChange?.(theme);
     return () => onSkyChange?.(null);
-  }, [onSkyChange, sky]);
+  }, [onSkyChange, theme]);
 
   // The landing title replaces the dashboard's; restored on unmount, as LoginGate does.
   useEffect(() => {
@@ -62,23 +52,27 @@ export function ShowcaseLanding({ onSkyChange, preferredTheme }: ShowcaseLanding
     };
   }, [t]);
 
+  // The landing mounts after the browser's own fragment scroll has run, so a
+  // `/hospitality#prep` link finds nothing to land on until the scenes exist.
+  useEffect(() => {
+    const id = window.location.hash.slice(1);
+    if (!id) return;
+    const scene = document.getElementById(id);
+    if (!scene?.hasAttribute("data-scene")) return;
+    scene.scrollIntoView({ block: "start" });
+    // Native fragment navigation also moves the focus start point; keyboard users tab on from here.
+    scene.focus({ preventScroll: true });
+  }, []);
+
   const handleSignIn = () => {
     void signIn();
   };
 
   return (
-    <div
-      ref={nightRef}
-      className={styles.night}
-      data-testid="login-prompt"
-      data-sky={sky}
-      data-theme={sky}
-    >
-      <TimeRail scene={sceneById(activeScene)} />
-      <ShowcaseHero onSignIn={handleSignIn} signingIn={signingIn} lit={sky === "dark"} />
-      <NightShowcase />
+    <div className={styles.night} data-testid="login-prompt" data-sky={theme} data-theme={theme}>
+      <PaperNightHero onSignIn={handleSignIn} signingIn={signingIn} />
       <PrepScene />
-      <DoorsScene lit={sceneSky === "dark"} />
+      <DoorsScene />
       <RushScene />
       <AssistantScene />
       <GuestScene />

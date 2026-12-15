@@ -5,6 +5,8 @@ status: active
 date: 2026-12-13
 ---
 
+> **Amended by [ADR-070](ADR-070-the-landing-hero-may-play-its-own-night-with-safeguards.md)** for the signed-out landing hero only: it may run its own clock and captions, use an art palette, and loop with a pause control. Every other diorama follows this ADR as written.
+
 # ADR-058: Illustrated Scenes Are Paper Dioramas Cut From Tokens
 
 ## Context
