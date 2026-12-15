@@ -23,6 +23,8 @@ The shared logger redacts sensitive keys, so guest fields (names, emails, phone 
 - The telemetry allowlists behind that redaction are pinned too: `packages/service-bootstrap/src/observability/telemetry-allowlist.test.ts` (`METADATA_KEYS`, `APP_EXPORTED_SCOPES`, with a shrink-only exception ratchet) and `packages/sentry/src/redact-keys.test.ts` (credential keys), #12092.
 - The CORS helpers in service-bootstrap take an optional logger; `createServiceApp` passes `fastify.log`, and a caller with none logs nothing.
 
+- Observability coverage is enforced by `scripts/check-observability-coverage.mjs` (in `repo-audit`, #12093): every deployable under `services/*` and `apps/*` imports the shared Sentry init (`@mbe/sentry` or `@mbe/service-bootstrap`), and every service is named in the Sentry heartbeat (`.github/workflows/sentry-heartbeat.yml` and its target registry `scripts/sentry-heartbeat-targets.mjs`). Gaps live in the shrink-only `scripts/observability-coverage-allowlist.json`.
+
 Out of scope: changing the logger library, redacting more keys, and the `packages/sentry` `redact.ts` policy.
 
 ## Consequences
