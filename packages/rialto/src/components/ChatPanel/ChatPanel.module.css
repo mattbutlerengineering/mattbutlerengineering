@@ -339,6 +339,33 @@
   transition: opacity var(--rialto-duration-standard) var(--rialto-ease-precision);
 }
 
+/* Dictation: a large target for one-handed use on the floor. It has no motion of its own, so
+   reduced motion needs nothing special; pressed state is shown by colour and aria-pressed. */
+.voiceButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  min-block-size: 2.75rem;
+  min-inline-size: 2.75rem;
+  background: var(--rialto-surface-recessed);
+  color: var(--rialto-text-primary);
+  border: 1px solid var(--rialto-border);
+  border-radius: var(--rialto-radius-default);
+  cursor: pointer;
+}
+
+.voiceButton[aria-pressed="true"] {
+  background: var(--rialto-accent);
+  color: var(--rialto-text-on-accent);
+  border-color: var(--rialto-accent);
+}
+
+.voiceButton:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .sendButton:disabled {
   opacity: 0.5;
   cursor: not-allowed;
