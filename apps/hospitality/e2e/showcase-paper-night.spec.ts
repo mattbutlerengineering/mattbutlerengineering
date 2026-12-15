@@ -17,8 +17,10 @@ test.describe("Showcase night — the paper hero", () => {
       "aria-current",
       "step"
     );
+    // The caption swaps once the glide settles; a slow CI frame rate stretches the clock.
     await expect(hero.getByRole("heading", { level: 1 })).toHaveText(
-      "See the whole room on one screen."
+      "See the whole room on one screen.",
+      { timeout: 15_000 }
     );
   });
 

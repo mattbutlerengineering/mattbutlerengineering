@@ -37,7 +37,7 @@ export function PaperNightHero({ onSignIn, signingIn }: PaperNightHeroProps) {
   // Until the visitor chooses, the night plays unless motion is reduced.
   const [chosen, setChosen] = useState<boolean | null>(null);
   const playing = chosen ?? !reduced;
-  const { settled, jump } = usePaperNightClock({ sceneRef, clockRef, playing, reduced });
+  const { settled, current, jump } = usePaperNightClock({ sceneRef, clockRef, playing, reduced });
   const scene = PAPER_SCENES[settled] ?? PAPER_SCENES[0];
   const sceneId: PaperSceneId = scene?.id ?? "hero";
 
@@ -50,7 +50,7 @@ export function PaperNightHero({ onSignIn, signingIn }: PaperNightHeroProps) {
       left: current.offsetLeft - (row.clientWidth - current.offsetWidth) / 2,
       behavior: reduced ? "auto" : "smooth",
     });
-  }, [settled, reduced]);
+  }, [current, reduced]);
 
   const scrollToFeatures = (event: MouseEvent<HTMLAnchorElement>) => {
     const target = document.getElementById(FIRST_FEATURE_ID);
@@ -115,7 +115,7 @@ export function PaperNightHero({ onSignIn, signingIn }: PaperNightHeroProps) {
             type="button"
             className={styles.dot}
             aria-label={t(`showcase.scenes.${s.id}.name`)}
-            aria-current={i === settled ? "step" : undefined}
+            aria-current={i === current ? "step" : undefined}
             onClick={() => jump(i)}
           >
             {clockText(s.hour)}

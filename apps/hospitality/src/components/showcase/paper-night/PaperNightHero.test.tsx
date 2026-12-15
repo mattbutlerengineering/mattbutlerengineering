@@ -116,6 +116,13 @@ describe("PaperNightHero", () => {
     expect(hero().querySelector("b")).toHaveTextContent("19:30");
   });
 
+  it("marks the picked hour current at once, before the glide settles", () => {
+    renderHero();
+    fireEvent.click(hourButton(copy.scenes.rush.name));
+    expect(stage(copy.scenes.rush.name)).toBe("step");
+    expect(stage(copy.scenes.hero.name)).toBeNull();
+  });
+
   it("stops advancing while paused, and a pick still glides there", () => {
     renderHero();
     const pause = within(hero()).getByRole("button", { name: copy.night.pause });

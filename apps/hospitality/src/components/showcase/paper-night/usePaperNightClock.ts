@@ -20,6 +20,8 @@ interface Options {
 export interface PaperNightClock {
   /** Scene the clock last settled on, for the caption and the current hour button. */
   readonly settled: number;
+  /** Hour button to mark current: the scene a pick is gliding to, else the settled one. */
+  readonly current: number;
   readonly jump: (to: number) => void;
 }
 
@@ -58,6 +60,8 @@ export function usePaperNightClock({
   reduced,
 }: Options): PaperNightClock {
   const [settled, setSettled] = useState(0);
+  // The scene a visitor's pick is gliding to; cleared once the clock settles anywhere.
+  const [picked, setPicked] = useState<number | null>(null);
   const liveRef = useRef({ playing, reduced });
   const controlsRef = useRef<Controls>(NO_CONTROLS);
 
@@ -173,6 +177,7 @@ export function usePaperNightClock({
       if (timeline.phase === "hold" && timeline.idx !== settledIdx) {
         settledIdx = timeline.idx;
         setSettled(timeline.idx);
+        setPicked(null);
       }
       paint(frameAt(timeline.curH));
       if (liveRef.current.reduced) restParallax();
@@ -231,8 +236,10 @@ export function usePaperNightClock({
   }, [playing, reduced]);
 
   const jump = useCallback((to: number) => {
-    if (to >= 0 && to < PAPER_SCENES.length) controlsRef.current.jump(to);
+    if (to < 0 || to >= PAPER_SCENES.length) return;
+    setPicked(to);
+    controlsRef.current.jump(to);
   }, []);
 
-  return { settled, jump };
+  return { settled, current: picked ?? settled, jump };
 }
