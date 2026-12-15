@@ -19,7 +19,7 @@ interface ShowcaseHeroProps {
 export function ShowcaseHero({ onSignIn, signingIn, lit }: ShowcaseHeroProps) {
   const { t } = useTranslation();
   return (
-    <div id="hero" data-scene="hero" className={styles.heroWrapper}>
+    <div data-scene="hero" className={styles.heroWrapper}>
       <Hero
         eyebrow={t("showcase.hero.eyebrow")}
         title={t("showcase.scenes.hero.heading")}

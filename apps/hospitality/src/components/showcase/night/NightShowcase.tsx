@@ -25,7 +25,7 @@ function NightStep({
   return (
     <section
       ref={ref}
-      id={`night-${scene.id}`}
+      id={scene.id}
       className={styles.step}
       data-testid="night-step"
       data-index={index}

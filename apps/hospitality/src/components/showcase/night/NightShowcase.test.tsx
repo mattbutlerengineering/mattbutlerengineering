@@ -97,6 +97,12 @@ describe("NightShowcase", () => {
     expect(screen.getByRole("button", { name: /17:00/ }).getAttribute("aria-current")).toBe("step");
   });
 
+  it("plays every step at once where IntersectionObserver is missing", () => {
+    vi.stubGlobal("IntersectionObserver", undefined);
+    render(<NightShowcase />);
+    expect(playing().every(Boolean)).toBe(true);
+  });
+
   it("shows every step static under reduced motion", () => {
     vi.stubGlobal("matchMedia", () => ({ matches: true }));
     render(<NightShowcase />);
