@@ -5038,7 +5038,17 @@
   },
   "showcase": {
     "night": {
-      "navLabel": "Momentos de la noche"
+      "navLabel": "Momentos de la noche",
+      "notes": {
+        "terrace": {
+          "title": "Viene lluvia. Bloquea la terraza.",
+          "body": "Terraza bloqueada de 20:15 al cierre · Deshacer"
+        },
+        "late": {
+          "title": "Llegan 15 min tarde",
+          "body": "Grupo Ito · mesa para 4"
+        }
+      }
     },
     "status": {
       "shipped": "Disponible hoy",

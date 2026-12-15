@@ -1,6 +1,6 @@
 /**
  * What the paper street shows at each step of the night. A pure table, so the
- * art can be tested without a DOM. Steps 0 to 2 (before service, prep, doors)
+ * art can be tested without a DOM. Steps 0 to 5 (before service to the guest)
  * are drawn; later steps return null until their slices add them.
  */
 
@@ -12,15 +12,32 @@ export interface NightArtState {
   readonly signLit: boolean;
   /** 0 to 1: how much of the booking book is written in. */
   readonly bookFill: number;
+  /** The rain has started. */
+  readonly rain: boolean;
+  /** The terrace is closed off for the night. */
+  readonly terraceBlocked: boolean;
+  /** 0 to 1: how many of the dining room's tables are seated. */
+  readonly tableFill: number;
+  /** The note card over the street, if any. */
+  readonly note: "terrace" | "late" | null;
 }
+
+/** Tables in the dining room when it is full. */
+export const TABLE_COUNT = 4;
 
 /** Lines in the booking book when it is full. Even, so a half page is a whole number. */
 export const BOOK_ROWS = 6;
 
+const CALM = { rain: false, terraceBlocked: false, tableFill: 0, note: null } as const;
+const NIGHT = { sun: "set", signLit: true, bookFill: 1, tableFill: 1 } as const;
+
 const STATES: readonly NightArtState[] = [
-  { sun: "high", signLit: false, bookFill: 0 },
-  { sun: "high", signLit: false, bookFill: 0 },
-  { sun: "low", signLit: true, bookFill: 1 },
+  { ...CALM, sun: "high", signLit: false, bookFill: 0 },
+  { ...CALM, sun: "high", signLit: false, bookFill: 0 },
+  { ...CALM, sun: "low", signLit: true, bookFill: 1 },
+  { ...CALM, ...NIGHT },
+  { ...NIGHT, rain: true, terraceBlocked: true, note: "terrace" },
+  { ...NIGHT, rain: true, terraceBlocked: true, note: "late" },
 ];
 
 export function nightArtState(sceneIndex: number): NightArtState | null {

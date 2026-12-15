@@ -25,6 +25,7 @@ function NightStep({
   const { ref, playing } = useInViewPlayback<HTMLElement>();
   const run = playing && !prefersReducedMotion();
   const art = nightArtState(index);
+  const { t } = useTranslation();
   return (
     <section
       ref={ref}
@@ -41,6 +42,12 @@ function NightStep({
       <div className={styles.stage} data-scene-index={index} aria-hidden="true">
         {art && <PaperStreet lit={art.signLit} night={art} playing={run} />}
       </div>
+      {art?.note && (
+        <aside className={styles.note} data-testid="night-note">
+          <p className={styles.noteTitle}>{t(`showcase.night.notes.${art.note}.title`)}</p>
+          <p className={styles.noteBody}>{t(`showcase.night.notes.${art.note}.body`)}</p>
+        </aside>
+      )}
       <p className={styles.hour}>
         {scene.hour} · {scene.label}
       </p>

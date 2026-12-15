@@ -61,3 +61,24 @@
   border-color: currentcolor;
   font-weight: var(--rialto-weight-demi);
 }
+
+/* A note card from the product, laid over the street's step. */
+.note {
+  display: grid;
+  gap: var(--rialto-space-xs);
+  max-inline-size: 28ch;
+  padding: var(--rialto-space-md);
+  border-radius: var(--rialto-radius-soft);
+  background: var(--rialto-surface-elevated);
+  box-shadow: var(--rialto-shadow-md);
+}
+
+.noteTitle {
+  margin: 0;
+  font-weight: var(--rialto-weight-demi);
+}
+
+.noteBody {
+  margin: 0;
+  color: var(--rialto-text-secondary);
+}
