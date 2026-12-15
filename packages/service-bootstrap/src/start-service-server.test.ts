@@ -263,12 +263,10 @@ describe("startServiceServer", () => {
       buildApp: vi.fn().mockResolvedValue(mockFastify),
     });
 
-    await Promise.all(sigTermHandlers.map((h) => h()));
-    // Allow the shutdown promise chain's .then() to run.
-    await Promise.resolve();
-    await Promise.resolve();
-
-    expect(process.exit).toHaveBeenCalledWith(0);
+    // The SIGTERM listener is fire-and-forget (it never returns the shutdown
+    // promise to process.on), so wait for its effect instead of its return value.
+    sigTermHandlers.forEach((h) => h());
+    await vi.waitFor(() => expect(process.exit).toHaveBeenCalledWith(0));
   });
 
   it("registers a SIGINT handler and it behaves the same as SIGTERM", async () => {
@@ -294,12 +292,11 @@ describe("startServiceServer", () => {
 
     expect(sigIntHandlers.length).toBeGreaterThan(0);
 
-    await Promise.all(sigIntHandlers.map((h) => h()));
-    await Promise.resolve();
-    await Promise.resolve();
+    // The SIGINT listener is fire-and-forget, same as SIGTERM above.
+    sigIntHandlers.forEach((h) => h());
+    await vi.waitFor(() => expect(process.exit).toHaveBeenCalledWith(0));
 
     expect(callOrder).toEqual(["fastify.close", "sdk.shutdown"]);
-    expect(process.exit).toHaveBeenCalledWith(0);
   });
 
   it("a rejecting sdk.shutdown() still exits with a non-zero code instead of hanging", async () => {

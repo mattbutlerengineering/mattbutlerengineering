@@ -35,14 +35,19 @@ export function useFlipDotSound({
       ctxRef.current = new AudioContext();
     }
     if (ctxRef.current.state === "suspended") {
-      ctxRef.current.resume();
+      // Fire-and-forget: scheduling the click's oscillator/gain nodes below
+      // is safe immediately, before resume() settles — the browser queues
+      // them and plays once the context is running.
+      void ctxRef.current.resume();
     }
     return ctxRef.current;
   }, []);
 
   useEffect(() => {
     return () => {
-      ctxRef.current?.close();
+      // Fire-and-forget: the component is unmounting, so there is nothing
+      // left to await the close onto.
+      void ctxRef.current?.close();
       ctxRef.current = null;
     };
   }, []);
