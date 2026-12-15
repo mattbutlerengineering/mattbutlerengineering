@@ -33,7 +33,19 @@ A migration that would lock a hot table fails `pnpm repo-audit` with the line an
 - **Rely on migration-reviewer alone:** rejected. Judgment is inconsistent for mechanical patterns; a script is consistent and free.
 - **Scan all migrations with an allowlist:** rejected. It buys nothing over "new files only" and creates debt to maintain.
 
+## Index coverage
+
+Part 4/10c of tracker #12028 (#12081). The issue cites "ADR-062"; that is not the migration-safety ADR, so this section extends ADR-069 instead of adding an ADR.
+
+Postgres does not index the referencing side of a foreign key, so an unindexed FK turns joins, cascade deletes and parent lookups into sequential scans. `scripts/check-prisma-index-coverage.mjs`, registered in `REPO_AUDIT_CHECKS`, parses the three service `schema.prisma` files and fails when a relation FK scalar, or a `venueId` / `tenantId` column, is not the leading column of an `@@index`, `@@unique`, `@@id`, `@id` or `@unique`. A composite FK must be covered as a unit.
+
+- **Allowlist:** existing gaps are keyed by service and `Model.field` in `scripts/prisma-index-coverage-allowlist.json`. A new gap fails even inside an allowlisted model. An entry that is now covered fails until removed, so the list only shrinks. `--generate` rewrites it.
+- **Fail closed:** zero parsed models, or a missing schema file, fails.
+- **Out of scope:** adding indexes. An index is a migration, so each burn-down is its own issue per service and needs migration-reviewer.
+- **Limit:** the parser is line-based, not the Prisma DMMF; it reads `@@index`, `@@unique`, `@@id` and field attributes, not `@@fulltext` or native-type indexes.
+
 ## Links
 
 - Enforcing check: `scripts/check-migration-safety.mjs` (test: `scripts/__tests__/check-migration-safety.test.mjs`)
+- Index coverage: `scripts/check-prisma-index-coverage.mjs` (test: `scripts/__tests__/check-prisma-index-coverage.test.mjs`)
 - Pattern followed: `scripts/check-destructive-migrations.js`, ADR-063
