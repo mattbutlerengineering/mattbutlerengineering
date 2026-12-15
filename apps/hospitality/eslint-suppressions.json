@@ -22,11 +22,6 @@
       "count": 2
     }
   },
-  "e2e/availability-holidays-copy.spec.ts": {
-    "playwright/no-raw-locators": {
-      "count": 2
-    }
-  },
   "e2e/availability-interaction-baselines.spec.ts": {
     "playwright/no-raw-locators": {
       "count": 1
