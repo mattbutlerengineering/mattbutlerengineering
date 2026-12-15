@@ -816,7 +816,9 @@
   "rialto-web|components/chat-history|r3|accessibility/axe-moderate": {
     "issue": 12209,
     "carrier": "issue",
-    "state": "open",
+    "state": "closed",
+    "closed_at": "2026-12-15",
+    "state_reason": "issue_closed",
     "severity": "P2",
     "first_seen": "2026-12-14",
     "last_seen": "2026-12-14",

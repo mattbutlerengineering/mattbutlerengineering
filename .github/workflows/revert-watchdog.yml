@@ -284,18 +284,26 @@ jobs:
 
           BODY=$(node scripts/revert-watchdog.mjs revert-pr-body --pr "$PR" --issue "$ISSUE_NUMBER")
 
-          gh pr create \
+          PR_URL=$(gh pr create \
             --title "revert: #$PR (fixes broken main)" \
             --body "$BODY" \
             --label "priority:critical" \
             --base main \
-            --head "$BRANCH"
+            --head "$BRANCH")
 
           # A GITHUB_TOKEN-authored PR does not trigger the pull_request event
           # (GitHub's anti-recursion rule), so the required CI Gate check would
           # never report and this revert — the one PR that unbreaks main — would
           # sit permanently BLOCKED. workflow_dispatch is a documented exception.
           gh workflow run ci.yml --ref "$BRANCH"
+
+          # tier-classifier.yml is dispatched by hand for the same reason: a
+          # GITHUB_TOKEN/AUTOMATION_PAT-authored PR fires no `pull_request(_target)`
+          # event (#3684), so no tier:* label would land and merge-guard.mjs
+          # would fail closed forever (#4070) on the one PR the green-main
+          # policy depends on. Never pass --ref: the classifier fails closed
+          # off the default branch.
+          gh workflow run tier-classifier.yml -f "pr=$(basename "$PR_URL")"
 
           # No "Trigger RCA" step here (#3613): seconds after this PR is
           # opened, the RCA trigger script can only ever resolve to

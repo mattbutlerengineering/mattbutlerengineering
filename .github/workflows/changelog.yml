@@ -111,13 +111,20 @@ jobs:
           git add CHANGELOG.md
           git commit -m "docs: update changelog (${MONTH_LABEL})"
           git push -u origin "$BRANCH"
-          gh pr create \
+          PR_URL=$(gh pr create \
             --title "docs: update changelog ($(date +%B\ %Y))" \
             --body "Auto-generated changelog from conventional commits.
 
           Triggered: ${MONTH_LABEL}" \
-            --label "docs"
+            --label "docs")
 
           # GITHUB_TOKEN-authored PRs don't trigger the pull_request event, so
           # the required CI Gate check never reports without an explicit dispatch.
           gh workflow run ci.yml --ref "$BRANCH"
+
+          # tier-classifier.yml is dispatched by hand for the same reason: a
+          # GITHUB_TOKEN/AUTOMATION_PAT-authored PR fires no `pull_request(_target)`
+          # event (#3684), so no tier:* label would land and merge-guard.mjs
+          # would fail closed forever (#4070, mirrors drift-fix.yml). Never
+          # pass --ref: the classifier fails closed off the default branch.
+          gh workflow run tier-classifier.yml -f "pr=$(basename "$PR_URL")"
