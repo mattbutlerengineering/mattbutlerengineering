@@ -36,16 +36,19 @@ const ALLOWLIST_PATH = "scripts/observability-coverage-allowlist.json";
 const WORKFLOW_PATH = ".github/workflows/sentry-heartbeat.yml";
 const TARGETS_PATH = "scripts/sentry-heartbeat-targets.mjs";
 const ENTRY_FILES = ["src/index.ts", "src/main.tsx"];
-const SENTRY_IMPORT = /["']@mbe\/(?:sentry|service-bootstrap)(?:\/[^"']*)?["']/;
+const SENTRY_IMPORT =
+  /(?:\bimport\s+(?:[\s\S]*?\s+from\s+)?|\brequire\s*\()\s*["']@mbe\/(?:sentry|service-bootstrap)(?:\/[^"']*)?["']/;
 const GROUPS = ["services", "apps"];
 
 function readIfExists(path) {
   return existsSync(path) ? readFileSync(path, "utf-8") : "";
 }
 
-/** Drops block, `//` and `#` comments so a commented-out line never counts as a match. */
+/** Strips JS/TS comments so quoted names in comments do not count as coverage. */
 function stripComments(text) {
-  return text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|\s)(?:\/\/|#).*$/gm, "$1");
+  return text
+    .replace(/\/\*[\s\S]*?\*\//g, " ")
+    .replace(/(^|[^:\\\/])\/\/.*$/gm, "$1");
 }
 
 /** Splits `services/*` and `apps/*` into targets with a runtime entry and the rest. */
@@ -78,7 +81,8 @@ export function findObservabilityGaps(root = DEFAULT_ROOT) {
   );
   const findings = [];
   for (const target of targets) {
-    if (!SENTRY_IMPORT.test(stripComments(readFileSync(target.entryPath, "utf-8")))) {
+    const source = stripComments(readFileSync(target.entryPath, "utf-8"));
+    if (!SENTRY_IMPORT.test(source)) {
       findings.push({
         target: target.id,
         rule: "sentry-init",
@@ -101,7 +105,7 @@ export function findObservabilityGaps(root = DEFAULT_ROOT) {
 }
 
 /** Reads the ratchet allowlist (`{ rule: [target, ...] }`); absent means no known gaps. */
-function loadAllowlist(root = DEFAULT_ROOT) {
+export function loadAllowlist(root = DEFAULT_ROOT) {
   const raw = readIfExists(join(root, ALLOWLIST_PATH));
   if (!raw) return {};
   const { _comment, ...rules } = JSON.parse(raw);

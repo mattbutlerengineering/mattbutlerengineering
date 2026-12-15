@@ -84,6 +84,18 @@ describe("findObservabilityGaps", () => {
     ]);
   });
 
+  it("fails when the heartbeat name appears only in a comment (#12303)", () => {
+    const root = fixture({
+      "services/billing/src/index.ts": INIT_SERVICE,
+      [TARGETS_PATH]: '// "billing-api"\nexport const TARGETS = [{ id: "users-api" }];\n',
+      [WORKFLOW_PATH]: "name: Sentry Heartbeat\n# billing-api\n",
+    });
+    const { findings } = findObservabilityGaps(root);
+    expect(findings).toEqual([
+      expect.objectContaining({ target: "services/billing", rule: "heartbeat" }),
+    ]);
+  });
+
   it("accepts a service named in the workflow text itself", () => {
     const root = fixture({
       "services/billing/src/index.ts": INIT_SERVICE,
