@@ -216,7 +216,12 @@ test.describe("⌘K → New Reservation opens the dialog via /reservations?new=t
     await expect(dialog).toBeVisible();
     // Focus is inside the dialog (its trap took it), not left on the palette's unmounted input.
     await expect
-      .poll(() => dialog.evaluate((el) => el.contains(el.ownerDocument.activeElement)))
+      .poll(() =>
+        dialog.evaluate(
+          (el) =>
+            el !== el.ownerDocument.activeElement && el.contains(el.ownerDocument.activeElement)
+        )
+      )
       .toBe(true);
 
     await mockedPage.keyboard.press("Escape");
