@@ -56,26 +56,41 @@ function stripComments(text) {
     const next = text[i + 1];
     if (quote) {
       out += ch;
-      if (ch === "\\") { // keep escaped char with quote context
-        if (i + 1 < text.length) { out += text[i + 1]; i += 2; lineStart = false; continue; }
+      if (ch === "\\") {
+        // keep escaped char with quote context
+        if (i + 1 < text.length) {
+          out += text[i + 1];
+          i += 2;
+          lineStart = false;
+          continue;
+        }
       } else if (ch === quote) {
         quote = null;
       } else if (quote === "`" && ch === "$" && next === "{") {
         // template expression - keep as-is (best effort)
-        out += next; i += 2; lineStart = false; continue;
+        out += next;
+        i += 2;
+        lineStart = false;
+        continue;
       }
-      if (ch === "\n") lineStart = true; else lineStart = false;
-      i++; continue;
+      if (ch === "\n") lineStart = true;
+      else lineStart = false;
+      i++;
+      continue;
     }
     // not in string
     if (ch === '"' || ch === "'" || ch === "`") {
-      quote = ch; out += ch; i++; lineStart = false; continue;
+      quote = ch;
+      out += ch;
+      i++;
+      lineStart = false;
+      continue;
     }
     if (ch === "/" && next === "*") {
       // block comment
       i += 2;
       while (i < text.length && !(text[i] === "*" && text[i + 1] === "/")) {
-        if (text[i] === "\n") { out += "\n"; lineStart = true; } else { /* skip */ }
+        if (text[i] === "\n") out += "\n";
         i++;
       }
       if (i < text.length) i += 2; // consume */
@@ -94,7 +109,8 @@ function stripComments(text) {
       continue;
     }
     out += ch;
-    if (ch === "\n") lineStart = true; else if (!/\s/.test(ch)) lineStart = false;
+    if (ch === "\n") lineStart = true;
+    else if (!/\s/.test(ch)) lineStart = false;
     i++;
   }
   return out;
