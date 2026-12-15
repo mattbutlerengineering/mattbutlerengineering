@@ -95,6 +95,34 @@ describe("findObservabilityGaps", () => {
     expect(findObservabilityGaps(root).findings).toEqual([]);
   });
 
+  it("accepts a dynamic Sentry import (#12312)", () => {
+    const root = fixture({
+      "services/users/src/index.ts": 'await import("@mbe/sentry");\n',
+      [TARGETS_PATH]: HEARTBEAT,
+      [WORKFLOW_PATH]: "name: Sentry Heartbeat\n",
+    });
+    expect(findObservabilityGaps(root).findings).toEqual([]);
+  });
+
+  it("accepts a Sentry import on a line with string literals containing comment tokens (#12312)", () => {
+    const root = fixture({
+      "services/users/src/index.ts":
+        'const g = "src/*.ts"; import { initSentry } from "@mbe/sentry"; const h = "*/";\n',
+      [TARGETS_PATH]: HEARTBEAT,
+      [WORKFLOW_PATH]: "name: Sentry Heartbeat\n",
+    });
+    expect(findObservabilityGaps(root).findings).toEqual([]);
+  });
+
+  it("accepts a heartbeat name when YAML line contains a # inside quotes (#12312)", () => {
+    const root = fixture({
+      "services/billing/src/index.ts": INIT_SERVICE,
+      [TARGETS_PATH]: 'const u = "a # b"; export const TARGETS = [{ id: "billing-api" }];\n',
+      [WORKFLOW_PATH]: "name: Sentry Heartbeat\n",
+    });
+    expect(findObservabilityGaps(root).findings).toEqual([]);
+  });
+
   it("accepts a service named in the workflow text itself", () => {
     const root = fixture({
       "services/billing/src/index.ts": INIT_SERVICE,

@@ -37,16 +37,67 @@ const WORKFLOW_PATH = ".github/workflows/sentry-heartbeat.yml";
 const TARGETS_PATH = "scripts/sentry-heartbeat-targets.mjs";
 const ENTRY_FILES = ["src/index.ts", "src/main.tsx"];
 const SENTRY_IMPORT =
-  /(?:\bimport\s+(?:[\s\S]*?\s+from\s+)?|\brequire\s*\()\s*["']@mbe\/(?:sentry|service-bootstrap)(?:\/[^"']*)?["']/;
+  /(?:\bimport\s*(?:\(\s*|(?:[\s\S]*?\s+from\s+)?)|\brequire\s*\()\s*["']@mbe\/(?:sentry|service-bootstrap)(?:\/[^"']*)?["']/;
 const GROUPS = ["services", "apps"];
 
 function readIfExists(path) {
   return existsSync(path) ? readFileSync(path, "utf-8") : "";
 }
 
-/** Drops block, `//` and `#` comments so a commented-out line never counts as a match. */
+/** Drops block, `//` and `#` comments so a commented-out line never counts as a match.
+ * String-aware to avoid stripping comment-like tokens inside quoted strings. */
 function stripComments(text) {
-  return text.replace(/\/\*[\s\S]*?\*\//g, " ").replace(/(^|\s)(?:\/\/|#).*$/gm, "$1");
+  let out = "";
+  let i = 0;
+  let quote = null; // '"', "'", or '`'
+  let lineStart = true;
+  while (i < text.length) {
+    const ch = text[i];
+    const next = text[i + 1];
+    if (quote) {
+      out += ch;
+      if (ch === "\\") { // keep escaped char with quote context
+        if (i + 1 < text.length) { out += text[i + 1]; i += 2; lineStart = false; continue; }
+      } else if (ch === quote) {
+        quote = null;
+      } else if (quote === "`" && ch === "$" && next === "{") {
+        // template expression - keep as-is (best effort)
+        out += next; i += 2; lineStart = false; continue;
+      }
+      if (ch === "\n") lineStart = true; else lineStart = false;
+      i++; continue;
+    }
+    // not in string
+    if (ch === '"' || ch === "'" || ch === "`") {
+      quote = ch; out += ch; i++; lineStart = false; continue;
+    }
+    if (ch === "/" && next === "*") {
+      // block comment
+      i += 2;
+      while (i < text.length && !(text[i] === "*" && text[i + 1] === "/")) {
+        if (text[i] === "\n") { out += "\n"; lineStart = true; } else { /* skip */ }
+        i++;
+      }
+      if (i < text.length) i += 2; // consume */
+      out += " ";
+      lineStart = false;
+      continue;
+    }
+    if (ch === "/" && next === "/") {
+      // line comment
+      while (i < text.length && text[i] !== "\n") i++;
+      continue; // leave newline for next loop
+    }
+    if (ch === "#" && (lineStart || /\s/.test(text[i - 1] || ""))) {
+      // YAML/shell-style comment (only at line start or after whitespace)
+      while (i < text.length && text[i] !== "\n") i++;
+      continue;
+    }
+    out += ch;
+    if (ch === "\n") lineStart = true; else if (!/\s/.test(ch)) lineStart = false;
+    i++;
+  }
+  return out;
 }
 
 /** Splits `services/*` and `apps/*` into targets with a runtime entry and the rest. */
