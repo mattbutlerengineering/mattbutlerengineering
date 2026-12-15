@@ -1,3 +1,4 @@
+// FIXME: Chaos Agent synthetic issue. This should be detected by scout mode.
 import { useTranslation } from "react-i18next";
 import { ONBOARDING_STEPS } from "./onboarding-steps";
 import styles from "./venue-onboarding.module.css";
