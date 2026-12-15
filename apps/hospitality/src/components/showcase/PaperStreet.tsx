@@ -1,4 +1,5 @@
 import { useMemo, type CSSProperties } from "react";
+import type { NightArtState } from "./night/night-art.js";
 import { buildPaperStreet, VIEW_BOX, type PaperShape } from "./paper-street.js";
 import { useInViewPlayback } from "./useInViewPlayback.js";
 import styles from "./paper-street.module.css";
@@ -6,6 +7,10 @@ import styles from "./paper-street.module.css";
 interface PaperStreetProps {
   /** True when the page's sky is dark: windows, lamp and neon come on. */
   lit: boolean;
+  /** A night step's sun, sign and booking book. Omitted, the street is the hero's. */
+  night?: NightArtState;
+  /** Set by a page that owns playback (a night step); omitted, the street plays when on screen. */
+  playing?: boolean;
 }
 
 function Shape({ shape }: { shape: PaperShape }) {
@@ -31,9 +36,10 @@ function Shape({ shape }: { shape: PaperShape }) {
  * decoration, so it is hidden from assistive tech and carries no text. Its
  * motion is token-timed and ends by itself within 5s (ADR-058).
  */
-export function PaperStreet({ lit }: PaperStreetProps) {
-  const layers = useMemo(() => buildPaperStreet(), []);
-  const { ref, playing } = useInViewPlayback<HTMLDivElement>();
+export function PaperStreet({ lit, night, playing: owned }: PaperStreetProps) {
+  const layers = useMemo(() => buildPaperStreet(23, night), [night]);
+  const { ref, playing: inView } = useInViewPlayback<HTMLDivElement>();
+  const playing = owned ?? inView;
   return (
     <div
       ref={ref}
