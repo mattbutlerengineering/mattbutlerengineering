@@ -43,6 +43,11 @@ function readIfExists(path) {
   return existsSync(path) ? readFileSync(path, "utf-8") : "";
 }
 
+/** Drops block, `//` and `#` comments so a commented-out line never counts as a match. */
+function stripComments(text) {
+  return text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|\s)(?:\/\/|#).*$/gm, "$1");
+}
+
 /** Splits `services/*` and `apps/*` into targets with a runtime entry and the rest. */
 export function listTargets(root = DEFAULT_ROOT) {
   const targets = [];
@@ -68,11 +73,12 @@ export function listTargets(root = DEFAULT_ROOT) {
 /** Raw findings against `root`, before the allowlist is applied. */
 export function findObservabilityGaps(root = DEFAULT_ROOT) {
   const { targets, noCheck } = listTargets(root);
-  const heartbeatText =
-    readIfExists(join(root, WORKFLOW_PATH)) + "\n" + readIfExists(join(root, TARGETS_PATH));
+  const heartbeatText = stripComments(
+    readIfExists(join(root, WORKFLOW_PATH)) + "\n" + readIfExists(join(root, TARGETS_PATH))
+  );
   const findings = [];
   for (const target of targets) {
-    if (!SENTRY_IMPORT.test(readFileSync(target.entryPath, "utf-8"))) {
+    if (!SENTRY_IMPORT.test(stripComments(readFileSync(target.entryPath, "utf-8")))) {
       findings.push({
         target: target.id,
         rule: "sentry-init",
@@ -95,7 +101,7 @@ export function findObservabilityGaps(root = DEFAULT_ROOT) {
 }
 
 /** Reads the ratchet allowlist (`{ rule: [target, ...] }`); absent means no known gaps. */
-export function loadAllowlist(root = DEFAULT_ROOT) {
+function loadAllowlist(root = DEFAULT_ROOT) {
   const raw = readIfExists(join(root, ALLOWLIST_PATH));
   if (!raw) return {};
   const { _comment, ...rules } = JSON.parse(raw);

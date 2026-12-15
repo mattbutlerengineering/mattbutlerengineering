@@ -93,6 +93,29 @@ describe("findObservabilityGaps", () => {
     expect(findObservabilityGaps(root).findings).toEqual([]);
   });
 
+  it("fails an entry whose Sentry import is only in a comment", () => {
+    const root = fixture({
+      "services/users/src/index.ts":
+        '// import "@mbe/sentry";\n/* import "@mbe/service-bootstrap"; */\n',
+      [TARGETS_PATH]: HEARTBEAT,
+      [WORKFLOW_PATH]: "name: Sentry Heartbeat\n",
+    });
+    expect(findObservabilityGaps(root).findings).toEqual([
+      expect.objectContaining({ target: "services/users", rule: "sentry-init" }),
+    ]);
+  });
+
+  it("fails a service whose heartbeat name is only in a comment", () => {
+    const root = fixture({
+      "services/billing/src/index.ts": INIT_SERVICE,
+      [TARGETS_PATH]: '// { id: "billing-api" }\n' + HEARTBEAT,
+      [WORKFLOW_PATH]: '# run: probe "billing-api"\n',
+    });
+    expect(findObservabilityGaps(root).findings).toEqual([
+      expect.objectContaining({ target: "services/billing", rule: "heartbeat" }),
+    ]);
+  });
+
   it("does not require a heartbeat entry for apps", () => {
     const root = fixture({
       "apps/gen/src/main.tsx": INIT_BROWSER,
