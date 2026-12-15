@@ -5,6 +5,7 @@ import { describe, it, expect, beforeAll } from "vitest";
 import { ensureWorkspaceBuild } from "../lib/ensure-workspace-build.mjs";
 import { listAllShards, shardListKey } from "../lib/playwright-shard-list.mjs";
 import { getJob, getStep, loadWorkflow } from "../lib/workflow.mjs";
+import { resolveWorkspaceBin } from "../lib/workspace-bin.mjs";
 
 const execFileAsync = promisify(execFile);
 
@@ -89,8 +90,8 @@ describe("e2e.yml hospitality shard weights", () => {
     let stdout;
     try {
       ({ stdout } = await execFileAsync(
-        "pnpm",
-        ["exec", "playwright", "test", "--list", "--reporter=json", `--shard=${current}/${total}`],
+        resolveWorkspaceBin("playwright", HOSPITALITY),
+        ["test", "--list", "--reporter=json", `--shard=${current}/${total}`],
         { cwd: HOSPITALITY, env, encoding: "utf8", maxBuffer: 1 << 28 }
       ));
     } catch (error) {

@@ -8,6 +8,7 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import config from "../../packages/config/eslint/react.js";
+import { resolveWorkspaceBin } from "../lib/workspace-bin.mjs";
 
 const severity = (value) => {
   const level = Array.isArray(value) ? value[0] : value;
@@ -84,8 +85,8 @@ export function Fixture() {
     const suppressions = join(dir, "eslint-suppressions.json");
     const run = () =>
       spawnSync(
-        "pnpm",
-        ["exec", "eslint", rel, "--suppressions-location", suppressions, "-f", "json"],
+        resolveWorkspaceBin("eslint", cwd),
+        [rel, "--suppressions-location", suppressions, "-f", "json"],
         { cwd, encoding: "utf8" }
       );
     const errorCount = () =>

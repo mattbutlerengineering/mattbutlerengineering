@@ -7,6 +7,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import config from "../../packages/config/eslint/base.js";
+import { resolveWorkspaceBin } from "../lib/workspace-bin.mjs";
 
 const severity = (value) => {
   const level = Array.isArray(value) ? value[0] : value;
@@ -48,8 +49,8 @@ describe("a new floating promise fails lint in a real package", () => {
   const source = (count) => `export function fixture() {\n${`  ${flaggedLine}\n`.repeat(count)}}\n`;
   const run = (suppressions) =>
     spawnSync(
-      "pnpm",
-      ["exec", "eslint", rel, "--suppressions-location", suppressions, "-f", "json"],
+      resolveWorkspaceBin("eslint", cwd),
+      [rel, "--suppressions-location", suppressions, "-f", "json"],
       { cwd, encoding: "utf8" }
     );
   const errorCount = (suppressions) =>
