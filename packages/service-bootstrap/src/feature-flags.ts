@@ -18,7 +18,7 @@ export const FEATURE_FLAGS_HEADER = "x-feature-flags";
 function isEnabled(flags: FeatureFlagMap | null, flagName: string): boolean {
   if (!flags || !flags[flagName]) return false;
   const flag = flags[flagName];
-  if (!flag.enabled) return false;
+  if (flag.enabled !== true) return false;
   if (flag.percentage >= 100) return true;
   return false;
 }
@@ -26,7 +26,7 @@ function isEnabled(flags: FeatureFlagMap | null, flagName: string): boolean {
 function isEnabledForSeed(flags: FeatureFlagMap | null, flagName: string, seed: string): boolean {
   if (!flags || !flags[flagName]) return false;
   const flag = flags[flagName];
-  if (!flag.enabled) return false;
+  if (flag.enabled !== true) return false;
   if (flag.percentage >= 100) return true;
   if (!seed || flag.percentage <= 0) return false;
   const hash = hashCode(seed);
