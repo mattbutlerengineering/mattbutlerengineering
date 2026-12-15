@@ -182,7 +182,7 @@ for (const width of [375, 768]) {
       const card = entryCard(mockedPage, "Priya Shah");
       await expect(card).toBeVisible();
 
-      const main = mockedPage.locator("main#main-content");
+      const main = mockedPage.getByRole("main");
       const { scrollWidth, clientWidth } = await main.evaluate((el) => ({
         scrollWidth: el.scrollWidth,
         clientWidth: el.clientWidth,
