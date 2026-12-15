@@ -1,0 +1,2120 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`gen-agent tool definitions (#12070) > serializes every tool's name, description and input schema 1`] = `
+[
+  {
+    "description": "Make a floor plan the venue's active one, by its name. Requires confirmation. This does not edit the layout.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {
+        "floorPlan": {
+          "description": "The floor plan's name, as list_floor_plans gives it",
+          "minLength": 1,
+          "type": "string",
+        },
+      },
+      "required": [
+        "floorPlan",
+      ],
+      "type": "object",
+    },
+    "name": "activate_floor_plan",
+    "placement": [
+      "floor_plans",
+    ],
+  },
+  {
+    "description": "Add a guest to the directory. Needs a phone number or an email; an existing guest with the same email or phone is reused, not duplicated. Requires confirmation.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {
+        "dietaryRestrictions": {
+          "description": "Dietary restrictions, when the user gives them",
+          "items": {
+            "minLength": 1,
+            "type": "string",
+          },
+          "type": "array",
+        },
+        "email": {
+          "description": "The guest's email address",
+          "format": "email",
+          "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$",
+          "type": "string",
+        },
+        "name": {
+          "description": "The guest's name",
+          "minLength": 1,
+          "type": "string",
+        },
+        "phone": {
+          "description": "The guest's phone number",
+          "minLength": 1,
+          "type": "string",
+        },
+      },
+      "required": [
+        "name",
+      ],
+      "type": "object",
+    },
+    "name": "add_guest",
+    "placement": [
+      "guests",
+    ],
+  },
+  {
+    "description": "Add a staff note to a guest's profile (seen by staff only). Requires confirmation.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {
+        "contact": {
+          "description": "Only when two guests share the name: this guest's phone or email",
+          "minLength": 1,
+          "type": "string",
+        },
+        "guest": {
+          "description": "The guest's name, as on their profile",
+          "minLength": 1,
+          "type": "string",
+        },
+        "text": {
+          "description": "The note",
+          "maxLength": 1000,
+          "minLength": 1,
+          "type": "string",
+        },
+      },
+      "required": [
+        "guest",
+        "text",
+      ],
+      "type": "object",
+    },
+    "name": "add_guest_note",
+    "placement": [
+      "guests",
+    ],
+  },
+  {
+    "description": "Add a walk-in party to the waitlist. Needs their name, party size and phone number (the waitlist texts them when their table is ready). Requires confirmation.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {
+        "guestName": {
+          "description": "The party's name",
+          "minLength": 1,
+          "type": "string",
+        },
+        "guestPhone": {
+          "description": "The guest's phone number",
+          "minLength": 1,
+          "type": "string",
+        },
+        "partySize": {
+          "description": "Number of guests",
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "type": "integer",
+        },
+      },
+      "required": [
+        "guestName",
+        "partySize",
+        "guestPhone",
+      ],
+      "type": "object",
+    },
+    "name": "add_to_waitlist",
+    "placement": [
+      "waitlist",
+    ],
+  },
+  {
+    "description": "Apply one move Autopilot suggested: reseat a booked party at the proposed table, or seat a waiting party there. Takes the moveId from get_autopilot_suggestions; the move is checked again against the live night first and refused if it no longer holds. Requires confirmation.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {
+        "moveId": {
+          "description": "The moveId of a move from get_autopilot_suggestions",
+          "minLength": 1,
+          "type": "string",
+        },
+        "party": {
+          "description": "That move's party, exactly as get_autopilot_suggestions gave it",
+          "minLength": 1,
+          "type": "string",
+        },
+        "to": {
+          "description": "That move's destination table, exactly as given",
+          "minLength": 1,
+          "type": "string",
+        },
+      },
+      "required": [
+        "moveId",
+        "party",
+        "to",
+      ],
+      "type": "object",
+    },
+    "name": "approve_autopilot_move",
+    "placement": [
+      "insights",
+    ],
+  },
+  {
+    "description": "Ask one clarifying question with 2 to 6 options when a missing detail blocks a write.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {
+        "allowOther": {
+          "type": "boolean",
+        },
+        "multi": {
+          "type": "boolean",
+        },
+        "options": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+              },
+              "label": {
+                "type": "string",
+              },
+            },
+            "required": [
+              "id",
+              "label",
+            ],
+            "type": "object",
+          },
+          "type": "array",
+        },
+        "prompt": {
+          "type": "string",
+        },
+      },
+      "required": [
+        "prompt",
+        "options",
+      ],
+      "type": "object",
+    },
+    "name": "ask_choice",
+    "placement": [
+      "core",
+    ],
+  },
+  {
+    "description": "Cancel a reservation, with the reason and a note when the user gives them. Requires confirmation.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {
+        "date": {
+          "description": "Date to narrow search",
+          "type": "string",
+        },
+        "guestName": {
+          "description": "Guest name to look up and cancel",
+          "type": "string",
+        },
+        "note": {
+          "description": "A note on the cancellation",
+          "maxLength": 500,
+          "type": "string",
+        },
+        "reason": {
+          "description": "Why it is cancelled, when the user says",
+          "enum": [
+            "guest_cancelled",
+            "no_show",
+            "restaurant_cancelled",
+            "other",
+          ],
+          "type": "string",
+        },
+        "reservationId": {
+          "description": "Reservation ID to cancel",
+          "type": "string",
+        },
+      },
+      "type": "object",
+    },
+    "name": "cancel_reservation",
+    "placement": [
+      "core",
+    ],
+  },
+  {
+    "description": "Make one Tonight change for the venue's current service day; it ends on its own when the day does. Requires confirmation. For a closure, special hours or regular hours on another day, use close_dates, set_special_hours, close_repeating_days or set_regular_hours instead.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {
+        "change": {
+          "description": "pause_online stops online booking for tonight; close_early stops seating at closeAt; stop_window takes no bookings from..to; block_tables takes the tables out of booking (rest of tonight, or from..to); pacing caps covers per slot",
+          "enum": [
+            "pause_online",
+            "close_early",
+            "stop_window",
+            "block_tables",
+            "pacing",
+          ],
+          "type": "string",
+        },
+        "closeAt": {
+          "description": "close_early: last time, HH:MM venue-local",
+          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+          "type": "string",
+        },
+        "covers": {
+          "description": "pacing: covers per slot",
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "type": "integer",
+        },
+        "from": {
+          "description": "stop_window / block_tables: start, HH:MM",
+          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+          "type": "string",
+        },
+        "service": {
+          "description": "close_early: the one service to close early, by name; omit for every service",
+          "minLength": 1,
+          "type": "string",
+        },
+        "tables": {
+          "description": "block_tables: table names or numbers, as staff call them",
+          "items": {
+            "minLength": 1,
+            "type": "string",
+          },
+          "minItems": 1,
+          "type": "array",
+        },
+        "to": {
+          "description": "stop_window / block_tables: end, HH:MM",
+          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+          "type": "string",
+        },
+      },
+      "required": [
+        "change",
+      ],
+      "type": "object",
+    },
+    "name": "change_tonight_availability",
+    "placement": [
+      "tonight",
+    ],
+  },
+  {
+    "description": "List the time slots open to ONLINE guests on a date. This is the online booking widget's view only: a service that takes phone bookings only shows no slots here. Before telling staff a time can or cannot be booked, confirm it with check_booking_time, the same check create_reservation is judged by. To say why the list is short or empty, call explain_availability.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {
+        "date": {
+          "description": "Date in YYYY-MM-DD format",
+          "type": "string",
+        },
+        "partySize": {
+          "description": "Number of guests",
+          "type": "number",
+        },
+      },
+      "required": [
+        "date",
+        "partySize",
+      ],
+      "type": "object",
+    },
+    "name": "check_availability",
+    "placement": [
+      "core",
+    ],
+  },
+  {
+    "description": "Check whether staff can book a specific start time, judged on the phone channel exactly as create_reservation will judge it (closures, service hours, party-size and pacing limits, table conflicts).",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {
+        "date": {
+          "description": "Date in YYYY-MM-DD format",
+          "type": "string",
+        },
+        "endTime": {
+          "description": "End time in HH:MM format; omit it and the venue's stay length for this party size applies",
+          "type": "string",
+        },
+        "partySize": {
+          "description": "Number of guests",
+          "type": "number",
+        },
+        "startTime": {
+          "description": "Start time in HH:MM format, venue-local",
+          "type": "string",
+        },
+        "tableId": {
+          "description": "Table ID to check; omit to ask if any is free",
+          "type": "string",
+        },
+      },
+      "required": [
+        "date",
+        "startTime",
+        "partySize",
+      ],
+      "type": "object",
+    },
+    "name": "check_booking_time",
+    "placement": [
+      "core",
+    ],
+  },
+  {
+    "description": "Close the whole venue (scope whole_venue) or one service (scope service, with its name) on a date or a run of dates after tonight. Requires confirmation; only use whole_venue when the user asked to close the whole venue. It saves only when no booking is affected; otherwise it refuses and the user finishes it on the Availability page. For tonight use change_tonight_availability.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {
+        "date": {
+          "description": "First date to close, as YYYY-MM-DD; after today",
+          "minLength": 1,
+          "type": "string",
+        },
+        "endDate": {
+          "description": "Last date to close; omit for a single date",
+          "minLength": 1,
+          "type": "string",
+        },
+        "scope": {
+          "description": "whole_venue closes everything; service closes only the service named in service",
+          "enum": [
+            "whole_venue",
+            "service",
+          ],
+          "type": "string",
+        },
+        "service": {
+          "description": "The service's name, only when scope is service",
+          "minLength": 1,
+          "type": "string",
+        },
+      },
+      "required": [
+        "scope",
+        "date",
+      ],
+      "type": "object",
+    },
+    "name": "close_dates",
+    "placement": [
+      "closures",
+    ],
+  },
+  {
+    "description": "Close the whole venue (scope whole_venue) or one service (scope service, with its name) on chosen weekdays between two dates after tonight, such as every Monday from 5 Jan to 26 Jan. Requires confirmation; only use whole_venue when the user asked to close the whole venue. It saves only when no booking is affected; otherwise it refuses and the user finishes it on the Availability page. A repeating closure can't be reopened from chat. For one date or an unbroken run of dates use close_dates; for tonight use change_tonight_availability.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {
+        "from": {
+          "description": "First date of the run, YYYY-MM-DD; after today",
+          "minLength": 1,
+          "type": "string",
+        },
+        "scope": {
+          "description": "whole_venue closes everything; service closes only the service named",
+          "enum": [
+            "whole_venue",
+            "service",
+          ],
+          "type": "string",
+        },
+        "service": {
+          "description": "The service's name, only for scope service",
+          "minLength": 1,
+          "type": "string",
+        },
+        "to": {
+          "description": "Last date of the run, YYYY-MM-DD",
+          "minLength": 1,
+          "type": "string",
+        },
+        "weekdays": {
+          "description": "English weekday names to close, e.g. ["Monday"]",
+          "items": {
+            "enum": [
+              "Sunday",
+              "Monday",
+              "Tuesday",
+              "Wednesday",
+              "Thursday",
+              "Friday",
+              "Saturday",
+            ],
+            "type": "string",
+          },
+          "minItems": 1,
+          "type": "array",
+        },
+      },
+      "required": [
+        "scope",
+        "weekdays",
+        "from",
+        "to",
+      ],
+      "type": "object",
+    },
+    "name": "close_repeating_days",
+    "placement": [
+      "schedule",
+    ],
+  },
+  {
+    "description": "Create a new menu, saved as a draft so guests don't see it until it is published on the Menus page. Requires confirmation.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "description": "A short description of the menu",
+          "minLength": 1,
+          "type": "string",
+        },
+        "name": {
+          "description": "The new menu's name",
+          "minLength": 1,
+          "type": "string",
+        },
+      },
+      "required": [
+        "name",
+      ],
+      "type": "object",
+    },
+    "name": "create_menu",
+    "placement": [
+      "menu_structure",
+    ],
+  },
+  {
+    "description": "Create a new reservation. Requires confirmation before executing.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {
+        "date": {
+          "description": "Date in YYYY-MM-DD format",
+          "type": "string",
+        },
+        "endTime": {
+          "description": "End time in HH:MM format; omit it and the venue's stay length for this party size applies",
+          "type": "string",
+        },
+        "guestName": {
+          "description": "Guest name",
+          "type": "string",
+        },
+        "notes": {
+          "description": "Reservation notes",
+          "type": "string",
+        },
+        "partySize": {
+          "description": "Number of guests",
+          "type": "number",
+        },
+        "startTime": {
+          "description": "Start time in HH:MM format",
+          "type": "string",
+        },
+        "tableId": {
+          "description": "Table ID to reserve",
+          "type": "string",
+        },
+      },
+      "required": [
+        "guestName",
+        "date",
+        "startTime",
+        "partySize",
+        "tableId",
+      ],
+      "type": "object",
+    },
+    "name": "create_reservation",
+    "placement": [
+      "core",
+    ],
+  },
+  {
+    "description": "End a Tonight change early so its times or tables open again. Bookings a close-early cancelled stay cancelled. Requires confirmation.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {
+        "change": {
+          "description": "The kind of Tonight change to end",
+          "enum": [
+            "pause_online",
+            "close_early",
+            "stop_window",
+            "block_tables",
+            "pacing",
+          ],
+          "type": "string",
+        },
+        "from": {
+          "description": "When several stop windows or table blocks are in force: the start of the one to end, HH:MM",
+          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+          "type": "string",
+        },
+      },
+      "required": [
+        "change",
+      ],
+      "type": "object",
+    },
+    "name": "end_tonight_change",
+    "placement": [
+      "tonight",
+    ],
+  },
+  {
+    "description": "Estimate how many turned-away searches a new seating would have satisfied: the recorded searches in the last 28 days near that weekday and time, only for party sizes the new seating could seat (counts only). It also says when the venue is closed that day, the time is already offered, or the seating cannot be added. Use it for "what if I added a 9:30 seating on Fridays". It is an estimate, not a forecast. Read only; it adds nothing to the schedule.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {
+        "time": {
+          "description": "Start time of the candidate seating, 24-hour HH:MM",
+          "type": "string",
+        },
+        "weekday": {
+          "description": "The weekday of the candidate seating, in English",
+          "enum": [
+            "Sunday",
+            "Monday",
+            "Tuesday",
+            "Wednesday",
+            "Thursday",
+            "Friday",
+            "Saturday",
+          ],
+          "type": "string",
+        },
+      },
+      "required": [
+        "weekday",
+        "time",
+      ],
+      "type": "object",
+    },
+    "name": "estimate_added_seating",
+    "placement": [
+      "insights",
+    ],
+  },
+  {
+    "description": "Explain a date's online booking times for a party: every candidate time, whether it is open, and for each closed one the first rule that removed it (closure, paused booking, too soon or too far ahead, no table that seats the party, tables taken, or pacing), plus the day's schedule, closure and Tonight layers. Use it to say WHY check_availability shows few or no slots. How times are decided: a booking holds its table for the venue's stay length, longer for bigger parties; one table must seat the whole party and tables are never combined; pacing caps how many covers may start in a time window; online guests also face the booking window (how soon and how far ahead) and a party-size limit, and staff phone bookings do not. Read-only, and the online view only: confirm a specific time for staff with check_booking_time.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {
+        "date": {
+          "description": "Date in YYYY-MM-DD format",
+          "type": "string",
+        },
+        "partySize": {
+          "description": "Number of guests, 1 to 20",
+          "type": "number",
+        },
+      },
+      "required": [
+        "date",
+        "partySize",
+      ],
+      "type": "object",
+    },
+    "name": "explain_availability",
+    "placement": [
+      "core",
+    ],
+  },
+  {
+    "description": "Read the moves Autopilot suggests for tonight: reseating a booked party or offering a table to a waiting party, each with a plain reason (at most three). Read only: it suggests, never moves anyone. Use it for "anything I should move tonight?".",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {},
+      "type": "object",
+    },
+    "name": "get_autopilot_suggestions",
+    "placement": [
+      "insights",
+    ],
+  },
+  {
+    "description": "Read the Briefing page: the day's pending and confirmed seatings in arrival order, with each guest's visits, dietary restrictions, tags and notes. Defaults to today.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {
+        "date": {
+          "description": "Date in YYYY-MM-DD format, defaults to today",
+          "type": "string",
+        },
+      },
+      "type": "object",
+    },
+    "name": "get_briefing",
+    "placement": [
+      "core",
+    ],
+  },
+  {
+    "description": "Read a booking's deposit: its status (pending, held, applied, refunded, partial_refunded, forfeited, uncollectable), amount in cents with currency, and when it was held, captured, refunded or forfeited. Find the reservationId with lookup_reservation first. Read-only: charging, refunding or waiving a deposit can't be done here and stays in the booking's details on the Timeline page.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {
+        "reservationId": {
+          "description": "The reservation's ID, from a lookup",
+          "minLength": 1,
+          "type": "string",
+        },
+      },
+      "required": [
+        "reservationId",
+      ],
+      "type": "object",
+    },
+    "name": "get_deposit_status",
+    "placement": [
+      "deposits",
+    ],
+  },
+  {
+    "description": "Show one menu's sections and items: each item's name, price, description and status (AVAILABLE, SOLD_OUT, HIDDEN).",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {
+        "menu": {
+          "description": "The menu's name, or the id of the menu the page has open",
+          "minLength": 1,
+          "type": "string",
+        },
+      },
+      "required": [
+        "menu",
+      ],
+      "type": "object",
+    },
+    "name": "get_menu",
+    "placement": [
+      "menus",
+    ],
+  },
+  {
+    "description": "Read how the night went: covers served, table turns and no-shows for a service date (counts only). Use it for "how did tonight go" and "how was last night". Defaults to today.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {
+        "date": {
+          "description": "Service date in YYYY-MM-DD format. Omit for the service night that last opened (still last night's after midnight)",
+          "type": "string",
+        },
+      },
+      "type": "object",
+    },
+    "name": "get_night_summary",
+    "placement": [
+      "insights",
+    ],
+  },
+  {
+    "description": "Check the status of a specific table or all tables",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {
+        "tableNumber": {
+          "description": "Specific table number to check",
+          "type": "number",
+        },
+      },
+      "type": "object",
+    },
+    "name": "get_table_status",
+    "placement": [
+      "core",
+    ],
+  },
+  {
+    "description": "Read when guests are turned away: public availability searches that found no slot, counted by weekday and hour (counts only, no guests). Use it for "when are we turning people away". Defaults to the last 28 days.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {
+        "from": {
+          "description": "First date, YYYY-MM-DD. Omit for the last 28 days",
+          "type": "string",
+        },
+        "to": {
+          "description": "Last date, YYYY-MM-DD. Omit for today",
+          "type": "string",
+        },
+      },
+      "type": "object",
+    },
+    "name": "get_turned_away_demand",
+    "placement": [
+      "insights",
+    ],
+  },
+  {
+    "description": "Read the venue's name, booking settings (largest party, phone for large parties, default booking length, whether phone and email are required, confirmation and reminder emails) and public profile (type, cuisines, website, description). Call it before proposing a change. Team and roles are not available here.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {},
+      "type": "object",
+    },
+    "name": "get_venue_settings",
+    "placement": [
+      "settings",
+    ],
+  },
+  {
+    "description": "List the venue's closures and special hours from today on: their dates, what is closed, the hours, and how many guests each cancelled (cancelledGuests; countsUnavailable means the counts could not be read, so do not assume zero). Call it before reopen_closure.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {},
+      "type": "object",
+    },
+    "name": "list_closures",
+    "placement": [
+      "closures",
+    ],
+  },
+  {
+    "description": "List the venue's floor plans: name, whether it is the active one, and its table count and total seats.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {},
+      "type": "object",
+    },
+    "name": "list_floor_plans",
+    "placement": [
+      "floor_plans",
+    ],
+  },
+  {
+    "description": "List regular guests who are overdue for a visit (win-back candidates), most overdue first, with lastWinBackAt (the last win-back the email provider confirmed, null = none) and winBackAttemptedAt (an attempt never confirmed, which may not have gone out, null = none).",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {},
+      "type": "object",
+    },
+    "name": "list_lapsing_guests",
+    "placement": [
+      "guests",
+    ],
+  },
+  {
+    "description": "List the venue's menus: name, status (DRAFT, ACTIVE, INACTIVE), description.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {},
+      "type": "object",
+    },
+    "name": "list_menus",
+    "placement": [
+      "menus",
+    ],
+  },
+  {
+    "description": "List all reservations for today or a specified date",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {
+        "date": {
+          "description": "Date in YYYY-MM-DD format, defaults to today",
+          "type": "string",
+        },
+        "status": {
+          "description": "Filter by reservation status",
+          "enum": [
+            "PENDING",
+            "CONFIRMED",
+            "CANCELLED",
+            "COMPLETED",
+            "NO_SHOW",
+          ],
+          "type": "string",
+        },
+      },
+      "type": "object",
+    },
+    "name": "list_today_reservations",
+    "placement": [
+      "core",
+    ],
+  },
+  {
+    "description": "List the Tonight changes in force (paused online booking, close early, stopped windows, blocked tables, pacing), and the newest availability change that can still be undone. Call it before ending or undoing a change.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {},
+      "type": "object",
+    },
+    "name": "list_tonight_changes",
+    "placement": [
+      "tonight",
+    ],
+  },
+  {
+    "description": "List what changes at the venue in the 7 days after the current service day: closures, reopenings, special hours, and schedules that start or end. Holidays are not included: for holidays, point the user to the Availability page.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {},
+      "type": "object",
+    },
+    "name": "list_upcoming_changes",
+    "placement": [
+      "tonight",
+    ],
+  },
+  {
+    "description": "List the parties on the waitlist now, in order: name, party size, quoted wait, whether they've been told their table is ready, and when they joined.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {},
+      "type": "object",
+    },
+    "name": "list_waitlist",
+    "placement": [
+      "waitlist",
+    ],
+  },
+  {
+    "description": "Load more tools before using them. Call it as soon as a request needs something you have no tool for. Groups:
+tonight: Change tonight's availability, undo those changes, and what changes this week
+closures: Close or reopen on later dates, and special hours for one date
+schedule: Repeating weekday closures and regular opening hours; adding or removing services and the seating pattern stay on the Availability page
+pauses: Pause or resume online booking or particular tables
+settings: Read and change booking settings and the venue profile; the postal address and theme stay on the Settings page
+guests: Add or update guest profiles and notes, lapsing guests and win-back
+waitlist: Read, add to, notify, seat from and remove from the waitlist
+menus: Read menus, mark items sold out, change price, name or description; delete menus, sections or items stays on the Menus page
+menu_structure: Create a menu and reorder its sections or items
+floor_plans: List floor plans, switch the active one, and propose table changes on the open one
+insights: How a night went, Autopilot table moves, turned-away demand (the Dashboard heatmap), adding a seating
+deposits: A booking's deposit status",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {
+        "groups": {
+          "items": {
+            "enum": [
+              "tonight",
+              "closures",
+              "schedule",
+              "pauses",
+              "settings",
+              "guests",
+              "waitlist",
+              "menus",
+              "menu_structure",
+              "floor_plans",
+              "insights",
+              "deposits",
+            ],
+            "type": "string",
+          },
+          "minItems": 1,
+          "type": "array",
+        },
+      },
+      "required": [
+        "groups",
+      ],
+      "type": "object",
+    },
+    "name": "load_tools",
+    "placement": [
+      "core",
+    ],
+  },
+  {
+    "description": "Find reservations by guest name and/or date",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {
+        "date": {
+          "description": "Date in YYYY-MM-DD format",
+          "type": "string",
+        },
+        "guestName": {
+          "description": "Guest name (or part of it) to search",
+          "type": "string",
+        },
+      },
+      "type": "object",
+    },
+    "name": "lookup_reservation",
+    "placement": [
+      "core",
+    ],
+  },
+  {
+    "description": "Mark a booking as a no-show: the party never arrived. Requires confirmation.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {
+        "reservationId": {
+          "description": "The reservation's ID, from a lookup",
+          "minLength": 1,
+          "type": "string",
+        },
+      },
+      "required": [
+        "reservationId",
+      ],
+      "type": "object",
+    },
+    "name": "mark_no_show",
+    "placement": [
+      "core",
+    ],
+  },
+  {
+    "description": "Modify an existing reservation (time, table, party size, or notes). Requires confirmation.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {
+        "date": {
+          "description": "New date in YYYY-MM-DD format",
+          "type": "string",
+        },
+        "endTime": {
+          "description": "New end time in HH:MM format",
+          "type": "string",
+        },
+        "notes": {
+          "description": "Updated notes",
+          "type": "string",
+        },
+        "partySize": {
+          "description": "New party size",
+          "type": "number",
+        },
+        "reservationId": {
+          "description": "Reservation ID to modify",
+          "type": "string",
+        },
+        "startTime": {
+          "description": "New start time in HH:MM format",
+          "type": "string",
+        },
+        "tableId": {
+          "description": "New table ID",
+          "type": "string",
+        },
+      },
+      "required": [
+        "reservationId",
+      ],
+      "type": "object",
+    },
+    "name": "modify_reservation",
+    "placement": [
+      "core",
+    ],
+  },
+  {
+    "description": "Tell a waiting party their table is ready (sends them a text). Requires confirmation.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {
+        "guestName": {
+          "description": "The party's name, as it is on the waitlist",
+          "minLength": 1,
+          "type": "string",
+        },
+        "partySize": {
+          "description": "Only when two waiting parties share the name: this party's size",
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "type": "integer",
+        },
+      },
+      "required": [
+        "guestName",
+      ],
+      "type": "object",
+    },
+    "name": "notify_waitlist_party",
+    "placement": [
+      "waitlist",
+    ],
+  },
+  {
+    "description": "Pause ONLINE booking from today until a date or until it is resumed, so guests can't book on the booking widget; phone and staff bookings and existing bookings are untouched. Optionally add a message guests see. Requires confirmation. To undo, use resume_online_booking. For only the rest of tonight use change_tonight_availability.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {
+        "message": {
+          "description": "A short message guests see while booking is paused",
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string",
+        },
+        "until": {
+          "description": "The last date paused as YYYY-MM-DD (today or later), or "until reopened" for no end",
+          "minLength": 1,
+          "type": "string",
+        },
+      },
+      "required": [
+        "until",
+      ],
+      "type": "object",
+    },
+    "name": "pause_online_booking",
+    "placement": [
+      "pauses",
+    ],
+  },
+  {
+    "description": "Take tables out of booking from today until a date or until resumed (a table pause: nothing can be booked on them). It saves only when no booking sits on those tables; otherwise it refuses and the user finishes it on the Availability page. Requires confirmation. To undo, use resume_tables. For only the rest of tonight use change_tonight_availability.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {
+        "tables": {
+          "description": "The tables' names or numbers, as staff call them",
+          "items": {
+            "minLength": 1,
+            "type": "string",
+          },
+          "minItems": 1,
+          "type": "array",
+        },
+        "until": {
+          "description": "The last date paused as YYYY-MM-DD (today or later), or "until reopened" for no end",
+          "minLength": 1,
+          "type": "string",
+        },
+      },
+      "required": [
+        "tables",
+        "until",
+      ],
+      "type": "object",
+    },
+    "name": "pause_tables",
+    "placement": [
+      "pauses",
+    ],
+  },
+  {
+    "description": "Propose table changes on the floor plan the user has open: add, change (seats, name, shape) or remove tables. Saves nothing: the user reviews the proposal beside the plan and applies it there. Put every change the user wants in one call; a new call replaces the open proposal. New tables are placed for you.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {
+        "ops": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "description": "add: the name; update: the new name",
+                "maxLength": 50,
+                "minLength": 1,
+                "type": "string",
+              },
+              "op": {
+                "enum": [
+                  "add",
+                  "update",
+                  "remove",
+                ],
+                "type": "string",
+              },
+              "seats": {
+                "description": "The table's seat count",
+                "maximum": 100,
+                "minimum": 1,
+                "type": "integer",
+              },
+              "section": {
+                "description": "add: the section the new table goes in. update or remove with no table: every table in this section",
+                "minLength": 1,
+                "type": "string",
+              },
+              "shape": {
+                "enum": [
+                  "rectangle",
+                  "circle",
+                  "square",
+                ],
+                "type": "string",
+              },
+              "table": {
+                "description": "update or remove: the table's name",
+                "minLength": 1,
+                "type": "string",
+              },
+            },
+            "required": [
+              "op",
+            ],
+            "type": "object",
+          },
+          "minItems": 1,
+          "type": "array",
+        },
+      },
+      "required": [
+        "ops",
+      ],
+      "type": "object",
+    },
+    "name": "propose_floor_plan_changes",
+    "placement": [
+      "floor_plans",
+    ],
+  },
+  {
+    "description": "Show 2 to 8 steps (max 80 characters each) you will take, before a change of 3+ steps.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {
+        "steps": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+              },
+              "label": {
+                "type": "string",
+              },
+            },
+            "required": [
+              "id",
+              "label",
+            ],
+            "type": "object",
+          },
+          "type": "array",
+        },
+      },
+      "required": [
+        "steps",
+      ],
+      "type": "object",
+    },
+    "name": "propose_plan",
+    "placement": [
+      "core",
+    ],
+  },
+  {
+    "description": "Take a party off the waitlist (they left or no longer want a table). Requires confirmation.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {
+        "guestName": {
+          "description": "The party's name, as it is on the waitlist",
+          "minLength": 1,
+          "type": "string",
+        },
+        "partySize": {
+          "description": "Only when two waiting parties share the name: this party's size",
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "type": "integer",
+        },
+      },
+      "required": [
+        "guestName",
+      ],
+      "type": "object",
+    },
+    "name": "remove_from_waitlist",
+    "placement": [
+      "waitlist",
+    ],
+  },
+  {
+    "description": "Render interactive UI components in the chat. Use when visual presentation is better than text — availability cards, reservation summaries, confirmation forms. Elements use the rialto component catalog.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {
+        "elements": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "children": {
+                "items": {
+                  "type": "string",
+                },
+                "type": "array",
+              },
+              "id": {
+                "type": "string",
+              },
+              "props": {
+                "additionalProperties": {},
+                "propertyNames": {
+                  "type": "string",
+                },
+                "type": "object",
+              },
+              "type": {
+                "type": "string",
+              },
+            },
+            "required": [
+              "id",
+              "type",
+            ],
+            "type": "object",
+          },
+          "type": "array",
+        },
+      },
+      "required": [
+        "elements",
+      ],
+      "type": "object",
+    },
+    "name": "render_component",
+    "placement": [
+      "core",
+    ],
+  },
+  {
+    "description": "Reopen a closure of the whole venue or one service so its slots return, unless another closure also closes those dates: stillClosed then names it, and reopened is false when no date came back, so say so instead of saying it reopened. Pass the closure's full span exactly as list_closures gives it (to is "until reopened" for one with no end) and its scope; a different span is refused with the real one. Guests it already cancelled stay cancelled. Requires confirmation. Special hours, repeating closures and booking or table pauses are changed on the Availability page. Call list_closures first and pass the closure's readAs: the reopen goes ahead only if the closure is still as that list showed it. If it says the closure changed since it was listed, nothing was reopened: call list_closures again, tell the user what is there now, and ask before proposing again; never repeat the same call. If the closure cancelled guests, ask whether to tell them.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {
+        "from": {
+          "description": "The closure's first date, as YYYY-MM-DD",
+          "minLength": 1,
+          "type": "string",
+        },
+        "readAs": {
+          "description": "The closure's readAs exactly as list_closures gave it; never invent or reuse one from an earlier list",
+          "minLength": 1,
+          "type": "string",
+        },
+        "scope": {
+          "description": "whole_venue closes everything; service closes only the service named in service",
+          "enum": [
+            "whole_venue",
+            "service",
+          ],
+          "type": "string",
+        },
+        "service": {
+          "description": "The service's name, only when scope is service",
+          "minLength": 1,
+          "type": "string",
+        },
+        "tellCancelledGuests": {
+          "description": "Whether to tell the guests the closure cancelled that it has reopened",
+          "type": "boolean",
+        },
+        "to": {
+          "description": "The closure's last date as YYYY-MM-DD, or "until reopened" if it has no end",
+          "minLength": 1,
+          "type": "string",
+        },
+      },
+      "required": [
+        "from",
+        "to",
+        "scope",
+        "tellCancelledGuests",
+        "readAs",
+      ],
+      "type": "object",
+    },
+    "name": "reopen_closure",
+    "placement": [
+      "closures",
+    ],
+  },
+  {
+    "description": "Put one section's items in a new order, as guests see them. Name every item in the section, first to last. Requires confirmation.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {
+        "items": {
+          "description": "Every item's name, in the new order",
+          "items": {
+            "minLength": 1,
+            "type": "string",
+          },
+          "minItems": 1,
+          "type": "array",
+        },
+        "menu": {
+          "description": "The menu's name, as list_menus or get_menu gives it",
+          "minLength": 1,
+          "type": "string",
+        },
+        "section": {
+          "description": "The section's name",
+          "minLength": 1,
+          "type": "string",
+        },
+      },
+      "required": [
+        "menu",
+        "section",
+        "items",
+      ],
+      "type": "object",
+    },
+    "name": "reorder_menu_items",
+    "placement": [
+      "menu_structure",
+    ],
+  },
+  {
+    "description": "Put a menu's sections in a new order, as guests see them. Name every section, first to last. Requires confirmation.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {
+        "menu": {
+          "description": "The menu's name, as list_menus or get_menu gives it",
+          "minLength": 1,
+          "type": "string",
+        },
+        "sections": {
+          "description": "Every section's name, in the new order",
+          "items": {
+            "minLength": 1,
+            "type": "string",
+          },
+          "minItems": 1,
+          "type": "array",
+        },
+      },
+      "required": [
+        "menu",
+        "sections",
+      ],
+      "type": "object",
+    },
+    "name": "reorder_menu_sections",
+    "placement": [
+      "menu_structure",
+    ],
+  },
+  {
+    "description": "Resume online booking: remove the pause so guests can book online again. This undoes pause_online_booking and the Pause button. Requires confirmation. Pauses for only tonight are ended with end_tonight_change.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {},
+      "type": "object",
+    },
+    "name": "resume_online_booking",
+    "placement": [
+      "pauses",
+    ],
+  },
+  {
+    "description": "Put paused tables back into booking: remove the table pause that holds exactly these tables. This undoes pause_tables. Requires confirmation. Section closures and Tonight table blocks are not ended here.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {
+        "tables": {
+          "description": "The tables' names or numbers, as staff call them",
+          "items": {
+            "minLength": 1,
+            "type": "string",
+          },
+          "minItems": 1,
+          "type": "array",
+        },
+      },
+      "required": [
+        "tables",
+      ],
+      "type": "object",
+    },
+    "name": "resume_tables",
+    "placement": [
+      "pauses",
+    ],
+  },
+  {
+    "description": "Search guest directory by name, email, or phone",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {
+        "query": {
+          "description": "Search term (name, email, or phone)",
+          "type": "string",
+        },
+      },
+      "required": [
+        "query",
+      ],
+      "type": "object",
+    },
+    "name": "search_guests",
+    "placement": [
+      "core",
+    ],
+  },
+  {
+    "description": "Seat a booked party that has arrived: at its booked table, or at the table staff name. Marks the table occupied, as the timeline's Seat button does. For a walk-in with no booking, use seat_walk_in. Requires confirmation.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {
+        "reservationId": {
+          "description": "The reservation's ID, from a lookup",
+          "minLength": 1,
+          "type": "string",
+        },
+        "table": {
+          "description": "Seat at this table instead, by its name or number; omit for the booked table",
+          "minLength": 1,
+          "type": "string",
+        },
+      },
+      "required": [
+        "reservationId",
+      ],
+      "type": "object",
+    },
+    "name": "seat_reservation",
+    "placement": [
+      "core",
+    ],
+  },
+  {
+    "description": "Seat a waiting party at a table staff name: creates their walk-in at that table and takes them off the waitlist. Requires confirmation.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {
+        "guestName": {
+          "description": "The party's name, as it is on the waitlist",
+          "minLength": 1,
+          "type": "string",
+        },
+        "partySize": {
+          "description": "Only when two waiting parties share the name: this party's size",
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "type": "integer",
+        },
+        "table": {
+          "description": "The table's name or number, as staff call it",
+          "minLength": 1,
+          "type": "string",
+        },
+      },
+      "required": [
+        "guestName",
+        "table",
+      ],
+      "type": "object",
+    },
+    "name": "seat_waitlist_party",
+    "placement": [
+      "waitlist",
+    ],
+  },
+  {
+    "description": "Create a walk-in reservation and seat guests immediately. Requires confirmation.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {
+        "guestName": {
+          "description": "Guest name if provided",
+          "type": "string",
+        },
+        "partySize": {
+          "description": "Number of guests",
+          "type": "number",
+        },
+        "tableId": {
+          "description": "Specific table to seat at (auto-assigns if omitted)",
+          "type": "string",
+        },
+      },
+      "required": [
+        "partySize",
+      ],
+      "type": "object",
+    },
+    "name": "seat_walk_in",
+    "placement": [
+      "core",
+    ],
+  },
+  {
+    "description": "Send a lapsing guest the venue's win-back message, inviting them back. Only guests from list_lapsing_guests. Requires confirmation.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {
+        "guest": {
+          "description": "The lapsing guest's name, as listed",
+          "minLength": 1,
+          "type": "string",
+        },
+      },
+      "required": [
+        "guest",
+      ],
+      "type": "object",
+    },
+    "name": "send_win_back",
+    "placement": [
+      "guests",
+    ],
+  },
+  {
+    "description": "Mark a menu item sold out, or available again. Requires confirmation.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {
+        "availability": {
+          "description": "The item's new state",
+          "enum": [
+            "sold_out",
+            "available",
+          ],
+          "type": "string",
+        },
+        "item": {
+          "description": "The item's name, as it is on the menu",
+          "minLength": 1,
+          "type": "string",
+        },
+        "menu": {
+          "description": "The menu's name, as list_menus or get_menu gives it",
+          "minLength": 1,
+          "type": "string",
+        },
+        "section": {
+          "description": "Only when two items on the menu share the name: the item's section",
+          "minLength": 1,
+          "type": "string",
+        },
+      },
+      "required": [
+        "menu",
+        "item",
+        "availability",
+      ],
+      "type": "object",
+    },
+    "name": "set_menu_item_availability",
+    "placement": [
+      "menus",
+    ],
+  },
+  {
+    "description": "Change one service's regular opening hours, for every day it runs or for chosen weekdays only. Requires confirmation. It saves only when no existing booking is affected; otherwise it refuses and the user finishes it on the Availability page. A service that already has different hours on some days, adding or removing a service, and the seating pattern are changed on the Availability page. For one date use set_special_hours; for tonight use change_tonight_availability.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {
+        "closesAt": {
+          "description": "Closing time, HH:MM venue-local; after midnight is fine",
+          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+          "type": "string",
+        },
+        "lastSeating": {
+          "description": "Last seating, HH:MM venue-local",
+          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+          "type": "string",
+        },
+        "opensAt": {
+          "description": "Opening time, HH:MM venue-local",
+          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+          "type": "string",
+        },
+        "service": {
+          "description": "The service whose hours change, by name",
+          "minLength": 1,
+          "type": "string",
+        },
+        "weekdays": {
+          "description": "English weekday names the new hours apply to; omit for every day it runs",
+          "items": {
+            "enum": [
+              "Sunday",
+              "Monday",
+              "Tuesday",
+              "Wednesday",
+              "Thursday",
+              "Friday",
+              "Saturday",
+            ],
+            "type": "string",
+          },
+          "minItems": 1,
+          "type": "array",
+        },
+      },
+      "required": [
+        "service",
+        "opensAt",
+        "lastSeating",
+        "closesAt",
+      ],
+      "type": "object",
+    },
+    "name": "set_regular_hours",
+    "placement": [
+      "schedule",
+    ],
+  },
+  {
+    "description": "Set one service's hours on a single date after tonight; the day's other services keep their regular hours and each service's seating pattern stays as it is. Requires confirmation. It saves only when no booking is affected; otherwise it refuses and the user finishes it on the Availability page. A date that already has special hours, or a closure of that service, is changed on the Availability page. For tonight use change_tonight_availability.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {
+        "closesAt": {
+          "description": "Closing time, HH:MM venue-local; after midnight is fine",
+          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+          "type": "string",
+        },
+        "date": {
+          "description": "The date, as YYYY-MM-DD; after today",
+          "minLength": 1,
+          "type": "string",
+        },
+        "lastSeating": {
+          "description": "Last seating, HH:MM venue-local",
+          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+          "type": "string",
+        },
+        "opensAt": {
+          "description": "Opening time, HH:MM venue-local",
+          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+          "type": "string",
+        },
+        "service": {
+          "description": "The service whose hours change, by name",
+          "minLength": 1,
+          "type": "string",
+        },
+      },
+      "required": [
+        "date",
+        "service",
+        "opensAt",
+        "lastSeating",
+        "closesAt",
+      ],
+      "type": "object",
+    },
+    "name": "set_special_hours",
+    "placement": [
+      "closures",
+    ],
+  },
+  {
+    "description": "Offer 1 to 3 short next steps (max 60 characters each) as chips under your answer.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {
+        "items": {
+          "items": {
+            "type": "string",
+          },
+          "type": "array",
+        },
+      },
+      "required": [
+        "items",
+      ],
+      "type": "object",
+    },
+    "name": "suggest_followups",
+    "placement": [
+      "core",
+    ],
+  },
+  {
+    "description": "Undo the newest availability change, when list_tonight_changes offers it as undoable. Pass its summary exactly as listed. A change that told guests can't be undone. Requires confirmation.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {
+        "summary": {
+          "description": "The undoable change's summary, copied exactly",
+          "minLength": 1,
+          "type": "string",
+        },
+      },
+      "required": [
+        "summary",
+      ],
+      "type": "object",
+    },
+    "name": "undo_availability_change",
+    "placement": [
+      "tonight",
+    ],
+  },
+  {
+    "description": "Update a guest's profile: correct their name, phone or email, add or remove tags, or replace their dietary restrictions. Requires confirmation.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {
+        "addTags": {
+          "description": "Tags to add",
+          "items": {
+            "minLength": 1,
+            "type": "string",
+          },
+          "minItems": 1,
+          "type": "array",
+        },
+        "contact": {
+          "description": "Only when two guests share the name: this guest's phone or email",
+          "minLength": 1,
+          "type": "string",
+        },
+        "dietaryRestrictions": {
+          "description": "The guest's full list of dietary restrictions (replaces the current list)",
+          "items": {
+            "minLength": 1,
+            "type": "string",
+          },
+          "type": "array",
+        },
+        "email": {
+          "description": "A new email address",
+          "format": "email",
+          "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$",
+          "type": "string",
+        },
+        "guest": {
+          "description": "The guest's name, as on their profile",
+          "minLength": 1,
+          "type": "string",
+        },
+        "name": {
+          "description": "A corrected name",
+          "minLength": 1,
+          "type": "string",
+        },
+        "notes": {
+          "description": "New profile notes (replaces them); for a dated staff note use add_guest_note",
+          "maxLength": 1000,
+          "minLength": 1,
+          "type": "string",
+        },
+        "phone": {
+          "description": "A new phone number",
+          "minLength": 1,
+          "type": "string",
+        },
+        "removeTags": {
+          "description": "Tags to remove",
+          "items": {
+            "minLength": 1,
+            "type": "string",
+          },
+          "minItems": 1,
+          "type": "array",
+        },
+      },
+      "required": [
+        "guest",
+      ],
+      "type": "object",
+    },
+    "name": "update_guest",
+    "placement": [
+      "guests",
+    ],
+  },
+  {
+    "description": "Change a menu item's price, name or description. Requires confirmation.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "description": "The item's new description",
+          "minLength": 1,
+          "type": "string",
+        },
+        "item": {
+          "description": "The item's name, as it is on the menu",
+          "minLength": 1,
+          "type": "string",
+        },
+        "menu": {
+          "description": "The menu's name, as list_menus or get_menu gives it",
+          "minLength": 1,
+          "type": "string",
+        },
+        "name": {
+          "description": "The item's new name",
+          "minLength": 1,
+          "type": "string",
+        },
+        "price": {
+          "description": "The new price as plain digits with up to two decimals, like "16.50"",
+          "pattern": "^\\d+$|^\\d+\\.\\d\\d?$",
+          "type": "string",
+        },
+        "section": {
+          "description": "Only when two items on the menu share the name: the item's section",
+          "minLength": 1,
+          "type": "string",
+        },
+      },
+      "required": [
+        "menu",
+        "item",
+      ],
+      "type": "object",
+    },
+    "name": "update_menu_item",
+    "placement": [
+      "menus",
+    ],
+  },
+  {
+    "description": "Update a table's status (clean, dirty, occupied, available). Requires confirmation.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "description": "New table status",
+          "enum": [
+            "AVAILABLE",
+            "OCCUPIED",
+            "DIRTY",
+            "READY",
+          ],
+          "type": "string",
+        },
+        "table": {
+          "description": "The table's name or number, as staff call it",
+          "type": "string",
+        },
+      },
+      "required": [
+        "table",
+        "status",
+      ],
+      "type": "object",
+    },
+    "name": "update_table_status",
+    "placement": [
+      "core",
+    ],
+  },
+  {
+    "description": "Change the venue's name and public profile: type (fine_dining, casual, bar, cafe), cuisines, website (http or https), and description (up to 280 characters). Name only what changes; null clears a profile field. Requires confirmation. The result lists the previous values: to undo, propose this tool again with them. The postal address, team and roles can't be changed here.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {
+        "cuisines": {
+          "anyOf": [
+            {
+              "items": {
+                "maxLength": 50,
+                "minLength": 1,
+                "type": "string",
+              },
+              "maxItems": 20,
+              "type": "array",
+            },
+            {
+              "type": "null",
+            },
+          ],
+        },
+        "description": {
+          "anyOf": [
+            {
+              "maxLength": 280,
+              "type": "string",
+            },
+            {
+              "type": "null",
+            },
+          ],
+        },
+        "name": {
+          "maxLength": 100,
+          "minLength": 1,
+          "type": "string",
+        },
+        "type": {
+          "anyOf": [
+            {
+              "enum": [
+                "fine_dining",
+                "casual",
+                "bar",
+                "cafe",
+              ],
+              "type": "string",
+            },
+            {
+              "type": "null",
+            },
+          ],
+        },
+        "website": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "pattern": "^https?:\\/\\/[^\\s/?#]+(?:[/?#][^\\s]*)?$",
+              "type": "string",
+            },
+            {
+              "type": "null",
+            },
+          ],
+        },
+      },
+      "type": "object",
+    },
+    "name": "update_venue_profile",
+    "placement": [
+      "settings",
+    ],
+  },
+  {
+    "description": "Change the venue's booking settings: largest party, the phone guests call for larger parties, default booking length in minutes, whether phone and email are required, and confirmation and reminder emails. Name only what changes; null clears one. Requires confirmation. The result lists the previous values: to undo, propose this tool again with them. Team and roles can't be changed here.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {
+        "confirmationEmailEnabled": {
+          "type": [
+            "boolean",
+            "null",
+          ],
+        },
+        "defaultReservationDuration": {
+          "anyOf": [
+            {
+              "maximum": 480,
+              "minimum": 15,
+              "type": "integer",
+            },
+            {
+              "type": "null",
+            },
+          ],
+        },
+        "maxPartySize": {
+          "anyOf": [
+            {
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer",
+            },
+            {
+              "type": "null",
+            },
+          ],
+        },
+        "phone": {
+          "anyOf": [
+            {
+              "maxLength": 40,
+              "minLength": 1,
+              "type": "string",
+            },
+            {
+              "type": "null",
+            },
+          ],
+        },
+        "reminderEmailEnabled": {
+          "type": [
+            "boolean",
+            "null",
+          ],
+        },
+        "requireEmail": {
+          "type": [
+            "boolean",
+            "null",
+          ],
+        },
+        "requirePhone": {
+          "type": [
+            "boolean",
+            "null",
+          ],
+        },
+      },
+      "type": "object",
+    },
+    "name": "update_venue_settings",
+    "placement": [
+      "settings",
+    ],
+  },
+]
+`;
