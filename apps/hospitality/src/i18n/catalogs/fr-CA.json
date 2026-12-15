@@ -5559,6 +5559,10 @@
     "settingsSaveFailed": "Impossible d'enregistrer vos paramètres",
     "formCheck": "Vérifiez le formulaire"
   },
+  "presence": {
+    "fallbackName": "Un collègue",
+    "seating": "{{name}} installe un client à {{table}}"
+  },
   "hostStand": {
     "title": "Poste d'accueil",
     "description": "Plan en direct, liste d'attente et prochaines arrivées",

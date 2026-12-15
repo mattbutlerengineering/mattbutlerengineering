@@ -121,7 +121,13 @@ vi.mock("react-konva", () => {
       onDragEnd: _onDragEnd,
       onClick,
       onTap: _onTap,
+      onMouseEnter,
+      onMouseLeave,
+      onTouchStart,
     }: {
+      onMouseEnter?: () => void;
+      onMouseLeave?: () => void;
+      onTouchStart?: () => void;
       children?: React.ReactNode;
       name?: string;
       x?: number;
@@ -152,6 +158,9 @@ vi.mock("react-konva", () => {
         data-rotation={rotation}
         onClick={onClick}
         onMouseDown={onDragStart}
+        onMouseEnter={onMouseEnter}
+        onMouseLeave={onMouseLeave}
+        onTouchStart={onTouchStart}
       >
         {children}
       </div>
@@ -900,6 +909,18 @@ describe("TableShape", () => {
       render(<TableShape table={table} {...defaultProps} onSelect={onSelect} />);
       tableGroup().click();
       expect(onSelect).toHaveBeenCalledWith("table-abc");
+    });
+
+    it("reports hover and touch-down through onHover, and clears on leave", () => {
+      const onHover = vi.fn();
+      const table = makeTable({ id: "table-abc" });
+      render(<TableShape table={table} {...defaultProps} onHover={onHover} />);
+      fireEvent.mouseEnter(tableGroup());
+      expect(onHover).toHaveBeenLastCalledWith("table-abc");
+      fireEvent.mouseLeave(tableGroup());
+      expect(onHover).toHaveBeenLastCalledWith(null);
+      fireEvent.touchStart(tableGroup());
+      expect(onHover).toHaveBeenLastCalledWith("table-abc");
     });
   });
 

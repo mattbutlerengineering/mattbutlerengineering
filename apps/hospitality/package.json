@@ -89,9 +89,9 @@
       "limit": "3.4 kB"
     },
     {
-      "name": "Host stand page (read-only live floor plan, waitlist and arrivals panel, minute clock)",
+      "name": "Host stand page (read-only live floor plan, waitlist and arrivals panel, minute clock, presence rings; 2.82 kB measured in #12381)",
       "path": "dist/assets/HostStandPage-*.js",
-      "limit": "2.2 kB"
+      "limit": "3 kB"
     },
     {
       "name": "Schedule form parts (shared by the availability drawers, day editor and quick setup)",

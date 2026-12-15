@@ -448,6 +448,41 @@ describe("FloorPlanCanvas", () => {
     });
   });
 
+  describe("presence", () => {
+    const coworker = {
+      userId: "u1",
+      name: "Maya Lopez",
+      colorIndex: 0,
+      focus: { kind: "table" as const, id: "t1" },
+      action: "viewing" as const,
+    };
+
+    it("renders no presence layer without the prop", () => {
+      const { container } = render(<FloorPlanCanvas {...defaultProps} />);
+      expect(container.querySelector("[data-testid='presence-overlay']")).toBeNull();
+      expect(container.querySelector("[data-presence-ring]")).toBeNull();
+    });
+
+    it("draws a ring on the focused table only", () => {
+      const { container } = render(
+        <FloorPlanCanvas {...defaultProps} presence={new Map([["t1", [coworker]]])} />
+      );
+      const rings = container.querySelectorAll("[data-presence-ring]");
+      expect(rings).toHaveLength(1);
+      expect(screen.getByRole("img", { name: "Maya Lopez" })).toBeDefined();
+    });
+
+    it("reports table keyboard focus and blur through onTableFocus", () => {
+      const onTableFocus = vi.fn();
+      render(<FloorPlanCanvas {...defaultProps} onTableFocus={onTableFocus} />);
+      const button = document.querySelector("[data-table-id='t1']") as HTMLElement;
+      fireEvent.focus(button);
+      expect(onTableFocus).toHaveBeenLastCalledWith("t1");
+      fireEvent.blur(button);
+      expect(onTableFocus).toHaveBeenLastCalledWith(null);
+    });
+  });
+
   describe("guest signal badges", () => {
     const held = { minutes: 15, eta: "2026-11-11T19:45:00.000Z", held: true };
 
