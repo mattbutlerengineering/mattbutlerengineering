@@ -224,9 +224,11 @@ describe("route contract helper", () => {
       );
     });
 
-    it("does not assert the media type: a problem body sent as application/json passes", async () => {
+    it("fails a problem body sent as application/json instead of application/problem+json", async () => {
       const found = await probe((reply) => reply.status(400).send(PROBLEM));
-      expect(evaluateProblemResponses(found.errorResponses)).toEqual([]);
+      expect(evaluateProblemResponses(found.errorResponses)).toEqual([
+        "GET /things -> 400: content-type is application/json; expected application/problem+json",
+      ]);
     });
 
     it("keys an unmatched request as unmatched", async () => {

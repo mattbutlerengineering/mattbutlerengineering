@@ -41,16 +41,18 @@ describe("createServiceApp — not-found rate limiting", () => {
     expect(res.headers["x-ratelimit-reset"]).toBeDefined();
   });
 
-  it("keeps Fastify's default 404 body shape unchanged", async () => {
+  it("answers an unmatched path with an RFC 9457 problem body as application/problem+json", async () => {
     app = await createServiceApp(testConfig(), { logger: false });
     await app.ready();
 
     const res = await app.inject({ method: "GET", url: "/api/v1/nonexistent-path-xyz" });
 
-    expect(res.json()).toEqual({
-      message: "Route GET:/api/v1/nonexistent-path-xyz not found",
-      error: "Not Found",
-      statusCode: 404,
+    expect(res.headers["content-type"]).toContain("application/problem+json");
+    expect(res.json()).toMatchObject({
+      type: "about:blank",
+      title: "Not Found",
+      status: 404,
+      instance: "/api/v1/nonexistent-path-xyz",
     });
   });
 

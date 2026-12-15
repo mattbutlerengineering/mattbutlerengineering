@@ -37,6 +37,8 @@ export interface ErrorResponseFacts {
   readonly key: string;
   readonly status: number;
   readonly payload: string;
+  /** The response `content-type` header (empty when absent). */
+  readonly contentType: string;
 }
 
 export interface RouteCollector {
@@ -95,6 +97,7 @@ export function installRouteCollector(
         key: `${request.method} ${request.routeOptions.url ?? "(unmatched)"}`,
         status: reply.statusCode,
         payload: typeof payload === "string" ? payload : "",
+        contentType: String(reply.getHeader("content-type") ?? ""),
       });
     }
     return payload;
@@ -118,11 +121,16 @@ export function installRouteCollector(
 
 const PROBLEM_MEMBERS = ["type", "title", "status"] as const;
 
-// Body shape only. Every service answers errors as `application/json` today, not
-// `application/problem+json` (ADR-068); the media type is a follow-up, not asserted.
+// Body shape plus the `application/problem+json` media type (ADR-068, RFC 9457).
 function problemsFor(response: ErrorResponseFacts): string[] {
   const label = `${response.key} -> ${response.status}`;
   const found: string[] = [];
+  const mediaType = response.contentType.split(";")[0]?.trim().toLowerCase() ?? "";
+  if (mediaType !== "application/problem+json") {
+    found.push(
+      `${label}: content-type is ${mediaType || "missing"}; expected application/problem+json`
+    );
+  }
   let body: unknown;
   try {
     body = JSON.parse(response.payload);

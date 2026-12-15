@@ -59,10 +59,6 @@ describe("reservations route contract (ADR-068)", () => {
   it("error responses are problem-details bodies (404 and 401 probes)", async () => {
     await app.inject({ method: "GET", url: "/no-such-route" });
     await app.inject({ method: "GET", url: "/api/v1/venues" });
-    // The 404 body mirrors Fastify's default on purpose (create-service-app.ts);
-    // this entry only shrinks.
-    assertProblemResponses(holder.collector ?? { routes: [], errorResponses: [] }, [
-      "GET (unmatched)",
-    ]);
+    assertProblemResponses(holder.collector ?? { routes: [], errorResponses: [] });
   });
 });
