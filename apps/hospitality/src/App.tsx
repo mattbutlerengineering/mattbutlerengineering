@@ -138,8 +138,9 @@ export function App() {
   const notFound = useIsNotFoundRoute();
   const [navSky, setNavSky] = useState<NavSky>(null);
   // A sign-out in another tab, or a stale session, never shows the sign-out screen here.
+  // An expired session clears it too: the stored copy is the one to come back to.
   useEffect(() => {
-    if (gate.phase === "signed-out") clearChatConversations();
+    if (gate.phase === "signed-out" || gate.phase === "expired") clearChatConversations();
   }, [gate.phase]);
   // Only the public showcase landing is indexable; everything else behind App is not.
   useRobotsMeta(gate.phase !== "ready" && showsShowcaseLanding(gate, pathname));

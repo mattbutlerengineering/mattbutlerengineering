@@ -14,6 +14,8 @@ export interface StoredConversation {
   pending?: number[];
   /** The same for a write that was confirmed and not reported saved: it may have run. */
   unconfirmed?: number[];
+  /** The stored copy's id for this conversation, once the host's `remote` has created one. */
+  remoteId?: string;
 }
 
 type Listener = () => void;
@@ -40,10 +42,11 @@ export function loadConversation(key: string): StoredConversation | null {
     const { conversationId, messages } = parsed as Record<string, unknown>;
     if (typeof conversationId !== "string" || !Array.isArray(messages)) return null;
     if (!messages.every(isChatMessage)) return null;
-    const { pending, unconfirmed } = parsed as Record<string, unknown>;
+    const { pending, unconfirmed, remoteId } = parsed as Record<string, unknown>;
     return {
       conversationId,
       messages,
+      ...(typeof remoteId === "string" ? { remoteId } : {}),
       ...(isIndexList(pending) ? { pending } : {}),
       ...(isIndexList(unconfirmed) ? { unconfirmed } : {}),
     };

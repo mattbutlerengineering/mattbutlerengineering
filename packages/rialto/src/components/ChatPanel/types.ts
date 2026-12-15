@@ -38,6 +38,8 @@ export interface ChatQuestion {
 export interface ChatMessage {
   role: "user" | "assistant";
   content: string;
+  /** Idempotency key for the stored copy: sending the same key again stores one message. Never sent to the model. */
+  key?: string;
   elements?: ChatMessageElement[];
   /** Read-only resource cards the server derived from read tool results. */
   cards?: ResourceCardData[];
@@ -128,4 +130,55 @@ export interface PlanState {
   steps: ReadonlyArray<{ id: string; label: string }>;
   /** `proposed` waits for Proceed or Cancel; `running` follows the reply; `done` has finished. */
   status: "proposed" | "running" | "done";
+}
+
+/** Where a stored proposal stands. `unconfirmed` is final: the write may have run, never send it again. */
+export type RemoteProposalState = "pending" | "confirmed" | "cancelled" | "unconfirmed";
+
+/** One message of a stored conversation, as the host's server holds it. */
+export interface RemoteChatMessage {
+  /** Order in the conversation, starting at 0. */
+  position: number;
+  /** The message's idempotency key. */
+  key: string;
+  role: string;
+  content: string;
+  /** Whatever `putMessage` stored: opaque to the host. */
+  toolState?: unknown;
+  proposalState?: RemoteProposalState | null;
+}
+
+export interface RemoteChatPage {
+  conversationId: string;
+  /** Oldest first. */
+  messages: RemoteChatMessage[];
+}
+
+/**
+ * The stored copy of a conversation, supplied by the host app: rialto owns no transport.
+ * Every method may reject (offline, signed out); the chat then keeps working from the
+ * tab copy and tries again on its next save. Never log message text from an adapter.
+ */
+export interface ChatRemote {
+  /** The latest page of conversation `conversationId`, or of the newest one. Null when there is none. */
+  load: (conversationId?: string) => Promise<RemoteChatPage | null>;
+  /** The page of messages before `beforePosition`. */
+  loadEarlier: (conversationId: string, beforePosition: number) => Promise<RemoteChatPage | null>;
+  create: () => Promise<string>;
+  /** Idempotent by `key`. */
+  putMessage: (
+    conversationId: string,
+    key: string,
+    message: {
+      role: "user" | "assistant";
+      content: string;
+      toolState?: unknown;
+      proposalState?: "pending";
+    }
+  ) => Promise<void>;
+  setProposal: (
+    conversationId: string,
+    key: string,
+    state: Exclude<RemoteProposalState, "pending">
+  ) => Promise<void>;
 }

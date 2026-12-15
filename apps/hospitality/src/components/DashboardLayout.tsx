@@ -24,6 +24,7 @@ import {
   useDescribeChatAction,
 } from "../constants/copilotContext.js";
 import { useChatStorageKey } from "../hooks/useChatStorageKey.js";
+import { useChatRemote } from "../hooks/useChatRemote.js";
 import { useDescribeChatTool } from "../constants/chatToolLabel.js";
 import { useRefreshingChatStream } from "../hooks/useRefreshingChatStream.js";
 import { useChatFeedback } from "../hooks/useChatFeedback.js";
@@ -159,6 +160,7 @@ function DashboardLayoutInner() {
   const describeChatAction = useDescribeChatAction();
   const describeChatTool = useDescribeChatTool();
   const chatStorageKey = useChatStorageKey();
+  const chatRemote = useChatRemote();
   const chatStream = useRefreshingChatStream();
   const sendChatFeedback = useChatFeedback();
   useSSESync();
@@ -554,6 +556,7 @@ function DashboardLayoutInner() {
               <ChatPanel
                 key={chatStorageKey}
                 storageKey={chatStorageKey}
+                remote={chatRemote}
                 open={chatOpen}
                 onClose={() => setChatOpen(false)}
                 api="/api/gen/agent"

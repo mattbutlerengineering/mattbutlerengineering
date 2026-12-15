@@ -30,6 +30,9 @@ function baseReturn(): UseChatStreamReturn {
     reset: vi.fn(),
     confirmAction: vi.fn(),
     cancelAction: vi.fn(),
+    hasEarlier: false,
+    isLoadingEarlier: false,
+    loadEarlier: vi.fn(),
   };
 }
 

@@ -1336,6 +1336,12 @@
           "description": "Keeps the conversation for the life of the tab and shares it with any other\nChatPanel using the same key. Give the panel this as its React `key` too, so\na new key starts from that key's conversation."
         },
         {
+          "name": "remote",
+          "type": "ChatRemote | undefined",
+          "required": false,
+          "description": "The stored copy of the conversation, supplied by the host (needs `storageKey`). The tab\ncopy stays the fast path: a reload or another device shows what is stored, each turn is\nwritten through, and a failure never loses text. Omit to keep the tab copy only."
+        },
+        {
           "name": "onFeedback",
           "type": "((feedback: ChatFeedback) => Promise<void>) | undefined",
           "required": false,
