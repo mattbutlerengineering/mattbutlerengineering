@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, Outlet, RouterProvider } from "react-router";
@@ -266,6 +266,13 @@ describe("AvailabilityHubPage", () => {
       origin: "pause",
     });
     const paused = () => scopeOf({ state: stateOf(venue([PAUSE])) });
+
+    // The page lazy-loads the dialog. Its first import transforms the module,
+    // which under a loaded run outlasts findByRole's 1s default (#12418).
+    // Warm it here, under the hook timeout, so the test only waits on React.
+    beforeAll(async () => {
+      await import("../components/availability/hub/ResumePauseDialog.js");
+    });
 
     it("puts Resume on row 4 while online booking is paused, and asks once before it resumes", async () => {
       renderHub(paused());
