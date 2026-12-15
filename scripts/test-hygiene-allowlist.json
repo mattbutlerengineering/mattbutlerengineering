@@ -8,7 +8,6 @@
     "apps/marketing/playwright.ui-quality.config.ts": 1,
     "apps/rialto-web/playwright.config.ts": 1,
     "apps/rialto-web/playwright.ui-quality.config.ts": 1,
-    "packages/rialto/playwright.visual.config.ts": 1,
     "tests/smoke/playwright.config.ts": 1
   }
 }
