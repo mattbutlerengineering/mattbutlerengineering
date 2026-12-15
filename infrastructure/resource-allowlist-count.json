@@ -1,0 +1,6 @@
+{
+  "_comment": "Pinned entry counts for infrastructure/resource-allowlist.json (ADR-063, #12091). Raising a number needs the Owner's review; the allowlist only shrinks.",
+  "workers": 1,
+  "digitalocean_apps": 0,
+  "dns_records": 7
+}
