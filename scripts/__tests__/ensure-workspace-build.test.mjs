@@ -59,11 +59,16 @@ describe("ensureWorkspaceBuild", () => {
       new URL("./e2e-hospitality-shards.test.mjs", import.meta.url),
       "utf8"
     );
-    expect(source).toMatch(/beforeAll\(\(\) => \{\s*ensureWorkspaceBuild\(/);
+    // `async` is allowed because the shards test awaits its shard listings in the same
+    // hook; `ensureWorkspaceBuild(` must still be its FIRST statement, so no listing can
+    // run against an unbuilt tree.
+    expect(source).toMatch(/beforeAll\((?:async )?\(\) => \{\s*ensureWorkspaceBuild\(/);
     // The listing must still assert no load errors, so it can never pass silently.
     expect(source).toContain("expect(json.errors).toEqual([]);");
-    // A failed spawn must report its stderr, not a JSON.parse error on empty stdout (#10815).
-    expect(source).toMatch(/result\.status[\s\S]*result\.stderr/);
+    // A failed listing must report its exit code and stderr, not a JSON.parse error on
+    // empty stdout (#10815). `execFile` rejects on a non-zero exit, so the catch below
+    // is the only path to the parse, and it must still name both.
+    expect(source).toMatch(/exited \$\{error\.code\}[\s\S]*error\.stderr/);
   });
 
   // vitest sets NODE_ENV=test; a child build inheriting it bundles react's dev
