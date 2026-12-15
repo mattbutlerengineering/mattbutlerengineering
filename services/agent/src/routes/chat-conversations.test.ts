@@ -16,7 +16,10 @@ import { createMemoryChatConversationRepository } from "../services/chat-convers
 const BASE = "/api/gen/conversations";
 const AUTH = { authorization: "Bearer tok" };
 
-async function build(canAccessVenue = async (_t: string | null, v: string) => v === "venue-1") {
+async function build(
+  canAccessVenue = async (_t: string | null, v: string) => v === "venue-1",
+  isVenueOwner: (token: string | null, venueId: string) => Promise<boolean> = async () => false
+) {
   const repo = createMemoryChatConversationRepository();
   const logs: unknown[] = [];
   const app = Fastify({
@@ -26,7 +29,7 @@ async function build(canAccessVenue = async (_t: string | null, v: string) => v 
     },
   });
   await app.register(rateLimit, { global: true, max: 1000, timeWindow: "1 minute" });
-  await app.register(chatConversationRoutes, { repository: repo, canAccessVenue });
+  await app.register(chatConversationRoutes, { repository: repo, canAccessVenue, isVenueOwner });
   await app.ready();
   return { app, repo, logs };
 }
@@ -221,3 +224,73 @@ describe("chat conversation routes", () => {
 function logs(ctx: { logs: unknown[] }): string {
   return ctx.logs.join("\n");
 }
+
+describe("owner purge", () => {
+  const purge = (app: FastifyInstance, id: string, venueId = "venue-1") =>
+    app.inject({
+      method: "DELETE",
+      url: `${BASE}/${id}/purge?venueId=${venueId}`,
+      headers: AUTH,
+    });
+
+  it("lets a venue owner delete another staff member's conversation and writes one audit row", async () => {
+    const { app, repo } = await build(undefined, async () => true);
+    currentUserId = "author-1";
+    const id = await create(app);
+    await put(app, id, "k1", { role: "user", content: "secret text" });
+    currentUserId = "owner-1";
+
+    const res = await purge(app, id);
+
+    expect(res.statusCode).toBe(204);
+    expect(repo.rowCounts()).toEqual({ conversations: 0, messages: 0 });
+    expect(repo.audits()).toEqual([
+      expect.objectContaining({
+        venueId: "venue-1",
+        conversationId: id,
+        purgedByUserId: "owner-1",
+      }),
+    ]);
+    expect(JSON.stringify(repo.audits())).not.toContain("secret text");
+    await app.close();
+  });
+
+  it("answers 404 for a caller who is not the venue owner, even the author", async () => {
+    const { app, repo } = await build(undefined, async () => false);
+    const id = await create(app);
+
+    const res = await purge(app, id);
+
+    expect(res.statusCode).toBe(404);
+    expect(repo.rowCounts().conversations).toBe(1);
+    expect(repo.audits()).toEqual([]);
+    await app.close();
+  });
+
+  it("answers 404 for a conversation in another venue", async () => {
+    const { app, repo } = await build(
+      async () => true,
+      async () => true
+    );
+    const id = await create(app, "venue-1");
+
+    const res = await purge(app, id, "venue-2");
+
+    expect(res.statusCode).toBe(404);
+    expect(repo.rowCounts().conversations).toBe(1);
+    expect(repo.audits()).toEqual([]);
+    await app.close();
+  });
+
+  it("lets the author still delete their own with the normal DELETE", async () => {
+    const { app } = await build(undefined, async () => false);
+    const id = await create(app);
+    const res = await app.inject({
+      method: "DELETE",
+      url: `${BASE}/${id}?venueId=venue-1`,
+      headers: AUTH,
+    });
+    expect(res.statusCode).toBe(204);
+    await app.close();
+  });
+});
