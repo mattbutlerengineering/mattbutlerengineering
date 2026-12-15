@@ -5039,6 +5039,7 @@
   },
   "showcase": {
     "night": {
+      "hourLabel": "{{time}}, {{scene}}",
       "navLabel": "Momentos de la noche",
       "notes": {
         "terrace": {

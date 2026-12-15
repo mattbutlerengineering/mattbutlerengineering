@@ -342,11 +342,12 @@
 /* Captions: painted on the art, so they take the art's cream and ink. */
 .copy {
   position: absolute;
-  inset: 5.5% 0 auto;
+  inset: 0;
   z-index: var(--rialto-z-local);
-  display: grid;
-  justify-items: center;
-  padding: 0 var(--rialto-space-lg);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 5.5% var(--rialto-space-lg) 0;
   text-align: center;
   pointer-events: none;
   animation: fade calc(var(--rialto-duration-cinematic) * 1.2) var(--rialto-ease-smooth)
@@ -416,19 +417,16 @@
   text-shadow: 0 2px 14px color-mix(in srgb, var(--pn-shadow) 75%, transparent);
 }
 
-/* Fixed above the hour buttons, so the buttons never move when the caption swaps. */
+/* Under the caption on narrower screens; in the top-right corner of clear sky on wide ones.
+   Either way they stay off the storefront, and never move when the caption changes. */
 .actions {
-  position: absolute;
-  inset: auto 0 calc(2.75rem + var(--rialto-space-lg) + var(--rialto-space-sm));
-  z-index: var(--rialto-z-local);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
   gap: var(--rialto-space-md);
-  padding: 0 var(--rialto-space-lg);
-  animation: fade calc(var(--rialto-duration-cinematic) * 1.2) var(--rialto-ease-smooth)
-    calc(var(--rialto-duration-cinematic) * 1.2) both;
+  margin-top: var(--rialto-space-md);
+  pointer-events: auto;
 }
 
 .seeLink {
@@ -523,15 +521,31 @@
   }
 }
 
+@media (max-width: 1024px) {
+  /* Reserve two lines each, so the buttons below hold still as captions change. */
+  .copy .headline {
+    min-height: 2lh;
+  }
+  .copy .sub {
+    min-height: 2lh;
+  }
+}
+
 @media (min-width: 1025px) {
   .copy .headline {
     font-size: var(--rialto-text-3xl);
+  }
+  .actions {
+    position: absolute;
+    inset-block-start: var(--rialto-space-md);
+    inset-inline-end: var(--rialto-space-lg);
+    margin-top: 0;
   }
 }
 
 @media (max-width: 639px) {
   .copy {
-    inset-block-start: 3%;
+    padding-block-start: 3%;
   }
   .copy .sub {
     font-size: var(--rialto-text-sm);

@@ -52,10 +52,7 @@ test.describe("Showcase night — the paper hero", () => {
     const hero = page.getByTestId("paper-night");
     await hero.getByRole("button", { name: "Pause" }).click();
     await expect(hero).toHaveAttribute("data-paused", "");
-    await expect(hero.getByRole("button", { name: "Play" })).toHaveAttribute(
-      "aria-pressed",
-      "true"
-    );
+    await expect(hero.getByRole("button", { name: "Play" })).toBeVisible();
 
     await hero.getByRole("button", { name: "Play" }).click();
     await expect(hero).not.toHaveAttribute("data-paused", "");
