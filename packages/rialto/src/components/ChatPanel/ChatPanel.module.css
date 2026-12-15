@@ -397,3 +397,20 @@
   outline: var(--rialto-focus-ring-width) solid transparent;
   box-shadow: var(--rialto-shadow-focus);
 }
+
+.earlier {
+  composes: cancelButton;
+  align-self: center;
+  flex-shrink: 0;
+  padding: var(--rialto-space-2xs) var(--rialto-space-sm);
+}
+
+.earlier:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.earlier:focus-visible {
+  outline: var(--rialto-focus-ring-width) solid transparent;
+  box-shadow: var(--rialto-shadow-focus);
+}

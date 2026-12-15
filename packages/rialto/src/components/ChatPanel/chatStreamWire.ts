@@ -1,4 +1,5 @@
 import type {
+  ChatRemote,
   ChatMessage,
   ChatQuestion,
   ChatMessageElement,
@@ -194,6 +195,13 @@ export interface UseChatStreamOptions {
    * `key`) when this changes. Omit to keep nothing.
    */
   storageKey?: string;
+  /**
+   * The stored copy of the conversation (needs `storageKey`). The tab copy stays the fast
+   * path; this one is read on a tab with no conversation, written through after each turn,
+   * and is what another device or a reload after sign-in shows. Remount when `storageKey`
+   * changes; a new adapter object (refreshed token) is picked up without remounting.
+   */
+  remote?: ChatRemote;
 }
 
 /**
@@ -239,4 +247,9 @@ export interface UseChatStreamReturn {
    */
   confirmAction: (actionId?: string, values?: Record<string, unknown>) => Promise<void>;
   cancelAction: (actionId?: string) => void;
+  /** True while the stored copy holds messages before the first one shown. */
+  hasEarlier: boolean;
+  isLoadingEarlier: boolean;
+  /** Loads the page of stored messages before the first one shown. */
+  loadEarlier: () => Promise<void>;
 }

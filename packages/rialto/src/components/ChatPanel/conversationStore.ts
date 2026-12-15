@@ -14,6 +14,10 @@ export interface StoredConversation {
   pending?: number[];
   /** The same for a write that was confirmed and not reported saved: it may have run. */
   unconfirmed?: number[];
+  /** The stored copy's id for this conversation, once the host's `remote` has created one. */
+  remoteId?: string;
+  /** Key of the last message known to be in the stored copy; later ones may exist only here. */
+  syncedThrough?: string;
 }
 
 type Listener = () => void;
@@ -40,10 +44,12 @@ export function loadConversation(key: string): StoredConversation | null {
     const { conversationId, messages } = parsed as Record<string, unknown>;
     if (typeof conversationId !== "string" || !Array.isArray(messages)) return null;
     if (!messages.every(isChatMessage)) return null;
-    const { pending, unconfirmed } = parsed as Record<string, unknown>;
+    const { pending, unconfirmed, remoteId, syncedThrough } = parsed as Record<string, unknown>;
     return {
       conversationId,
       messages,
+      ...(typeof remoteId === "string" ? { remoteId } : {}),
+      ...(typeof syncedThrough === "string" ? { syncedThrough } : {}),
       ...(isIndexList(pending) ? { pending } : {}),
       ...(isIndexList(unconfirmed) ? { unconfirmed } : {}),
     };

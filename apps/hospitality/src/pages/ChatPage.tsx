@@ -11,6 +11,7 @@ import {
   useDescribeChatAction,
 } from "../constants/copilotContext.js";
 import { useChatStorageKey } from "../hooks/useChatStorageKey.js";
+import { useChatRemote } from "../hooks/useChatRemote.js";
 import { useDescribeChatTool } from "../constants/chatToolLabel.js";
 import { useRefreshingChatStream } from "../hooks/useRefreshingChatStream.js";
 import { useChatFeedback } from "../hooks/useChatFeedback.js";
@@ -31,6 +32,7 @@ export function ChatPage() {
   const describeAction = useDescribeChatAction();
   const describeTool = useDescribeChatTool();
   const storageKey = useChatStorageKey();
+  const remote = useChatRemote();
   const chatStream = useRefreshingChatStream();
   const sendFeedback = useChatFeedback();
 
@@ -44,6 +46,7 @@ export function ChatPage() {
         <ChatPanel
           key={storageKey}
           storageKey={storageKey}
+          remote={remote}
           standalone
           focusOnMount
           onClose={NOOP}
