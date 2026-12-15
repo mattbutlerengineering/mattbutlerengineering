@@ -37,7 +37,7 @@ export default defineConfig({
   ...baseConfig,
   testIgnore: [],
   testMatch: /ui-quality\.capture\.ts$/,
-  // One worker, no retries: a capture is idempotent and the next fire is tomorrow.
+  // One worker and no retries (below): a capture is idempotent and the next fire is tomorrow.
   workers: 1,
   retries: 0,
   timeout: 120_000,
