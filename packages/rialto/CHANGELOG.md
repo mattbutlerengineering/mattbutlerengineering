@@ -1,5 +1,17 @@
 # @mattbutlerengineering/rialto
 
+## 3.6.2
+
+### Patch Changes
+
+- [#12285](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12285) [`9f83ab2`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/9f83ab2052a2ad8388254ffd6dfb4f324522c3a6) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Fixed floating-promise lint violations in FlipDot's sound hook and useScrollReveal by marking the already fire-and-forget AudioContext and animation-control calls with `void` ([#12255](https://github.com/mattbutlerengineering/mattbutlerengineering/issues/12255)). No behavior change.
+
+- [#12356](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12356) [`3dab0d8`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/3dab0d876ca59d48491255dc803a46f039a88d1c) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Added a handoff to ChatPanel ([#12053](https://github.com/mattbutlerengineering/mattbutlerengineering/issues/12053)): with `onHandoff` and `handoffDraft`, staff can hand a conversation to a manager. A confirm step shows the reason, summary and suggested next step first; once sent, the composer stops and the panel shows who it waits for. A failed handoff keeps the composer on and shows an error. New `HandoffCard` export, with en-US, es-MX and fr-CA strings.
+
+- [#12368](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12368) [`d7ab7b4`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/d7ab7b4eeba1444052a4738ad82c7ccdfb66107c) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Fixed `ChatPanel`: starting a new chat after a teammate handoff ([#12053](https://github.com/mattbutlerengineering/mattbutlerengineering/issues/12053)) left the composer disabled and the handoff card showing forever, with no way back short of a page reload. `handleNewChat` now also clears `handoffPhase`.
+
+- [#12340](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12340) [`1147da7`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/1147da70f52a6053aef40bfab31e0f276e74e1a8) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - ChatPanel takes an optional `remote` adapter that keeps the conversation in a stored copy: a reload or another device shows the same chat, a pending proposal resumes pending, an unconfirmed write resumes as unconfirmed and is never sent again, and earlier messages load on request ([#12063](https://github.com/mattbutlerengineering/mattbutlerengineering/issues/12063)). Adds the `earlierMessages` message key, so the es-MX locale budget rises from 3.41 kB to 3.43 kB and the fr-CA budget from 3.63 kB to 3.64 kB.
+
 ## 3.6.1
 
 ### Patch Changes
