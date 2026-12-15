@@ -8,7 +8,7 @@
  * day, charcoal by night) and the lights come on through `data-lit`.
  */
 
-import { BOOK_ROWS, TABLE_COUNT, type NightArtState } from "./night/night-art.js";
+import { BOOK_ROWS, STAR_COUNT, TABLE_COUNT, type NightArtState } from "./night/night-art.js";
 
 export const TONES = [
   "far",
@@ -31,6 +31,7 @@ export const TONES = [
   "glow",
   "neon",
   "sun",
+  "moon",
 ] as const;
 
 export type Tone = (typeof TONES)[number];
@@ -95,11 +96,32 @@ const lit = (children: PaperShape[]) => group(children, { motion: "light" });
 /** The sun is a paper disc in the sky layer; it sits lower as the evening comes on. */
 function sunShapes(sun: NightArtState["sun"]): PaperShape[] {
   if (sun === "set") return [];
-  const cy = sun === "high" ? 250 : 430;
+  const cy = sun === "high" ? 250 : sun === "low" ? 430 : 520;
   return [
     circle(560, cy, 70, "glow"),
     circle(560, cy, 40, "sun", { attrs: { cx: 560, cy, r: 40, "data-part": "sun" } }),
   ];
+}
+
+/** A paper moon with its glow, high over the street after hours. */
+function moonShapes(): PaperShape[] {
+  return [
+    circle(900, 230, 64, "glow"),
+    circle(900, 230, 30, "moon", { attrs: { cx: 900, cy: 230, r: 30, "data-part": "moon" } }),
+  ];
+}
+
+/** Stars twinkle out of step: each fades in on its own phase. */
+function starShapes(): PaperShape[] {
+  return Array.from({ length: STAR_COUNT }, (_, i) => {
+    const cx = 140 + i * 128 + (i % 2) * 40;
+    const cy = 120 + ((i * 53) % 150);
+    return circle(cx, cy, 2.2, "moon", {
+      attrs: { cx, cy, r: 2.2, "data-part": "star" },
+      motion: "fill",
+      phase: r1((i % 5) / 5),
+    });
+  });
 }
 
 /**
@@ -288,6 +310,8 @@ export function buildPaperStreet(seed = 23, night?: NightArtState): PaperLayer[]
     );
   const sky: PaperShape[] = [
     ...(night ? sunShapes(night.sun) : []),
+    ...(night?.stars ? starShapes() : []),
+    ...(night?.moon ? moonShapes() : []),
     cloud(200, 250, 0.9, 0),
     cloud(1010, 230, 0.8, 0.5),
     cloud(-330, 280, 0.7, 0.25),
