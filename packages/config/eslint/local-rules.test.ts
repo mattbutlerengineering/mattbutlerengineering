@@ -115,3 +115,49 @@ ruleTester.run("no-bare-error-alert", noBareErrorAlert, {
     },
   ],
 });
+
+const scrollToAnchorMovesFocus = localRules.rules["scroll-to-anchor-moves-focus"];
+if (!scrollToAnchorMovesFocus) throw new Error("scroll-to-anchor-moves-focus rule not found");
+
+ruleTester.run("scroll-to-anchor-moves-focus", scrollToAnchorMovesFocus, {
+  valid: [
+    // A .focus() call in the same function satisfies the rule, whichever order the calls run in
+    // and even chained straight off the same lookup, with no intermediate variable.
+    {
+      code: 'function go() { document.getElementById("x")?.focus({ preventScroll: true }); document.getElementById("x")?.scrollIntoView(); }',
+    },
+    {
+      code: 'const go = () => { document.getElementById("x")?.scrollIntoView(); document.getElementById("x")?.focus(); };',
+    },
+    // The fixed NightShowcase.tsx shape (#12327): the lookup is held in a variable before
+    // scrollIntoView() is called on it. The rule only follows the direct-chain shape below
+    // (checking the object expression text), so it does not re-check a variable's origin —
+    // deliberately: tracing arbitrary assignments back to their source risks false positives
+    // this rule isn't built to rule out. A real case like this still needs its own focus()
+    // call to read as correct to a reviewer, which it has here.
+    {
+      code: 'function go() { const el = ref.current?.querySelector<HTMLElement>(`[id="${id}"]`); el?.scrollIntoView(); el?.focus(); }',
+    },
+    // Scrolling an already-tracked active item (ref/Map/array index, not an id lookup) is a
+    // different, already-focus-managed pattern this rule does not describe.
+    {
+      code: 'function go() { activeItemRef.current?.scrollIntoView({ block: "nearest" }); }',
+    },
+    {
+      code: "function go() { itemRefs.current.get(id)?.scrollIntoView(); }",
+    },
+  ],
+  invalid: [
+    // The exact shape fixed in OverviewPage.tsx (#12313): no focus() anywhere in the handler.
+    {
+      code: 'const go = () => { document.getElementById("get-started")?.scrollIntoView({ behavior: "smooth" }); };',
+      errors: 1,
+    },
+    // The exact shape fixed in NightShowcase.tsx (#12327) before that fix: querySelector by id,
+    // chained straight into scrollIntoView, no focus() call anywhere in the effect.
+    {
+      code: 'function go() { containerRef.current?.querySelector(`[id="${id}"]`)?.scrollIntoView({ block: "start" }); }',
+      errors: 1,
+    },
+  ],
+});
