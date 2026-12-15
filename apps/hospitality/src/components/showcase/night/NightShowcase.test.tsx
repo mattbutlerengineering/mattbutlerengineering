@@ -98,6 +98,23 @@ describe("NightShowcase", () => {
     expect(screen.getAllByTestId("night-step")[1]!.scrollIntoView).toHaveBeenCalled();
   });
 
+  it("moves focus to the step after a hash landing, without a second scroll", () => {
+    window.location.hash = "#prep";
+    render(<NightShowcase />);
+    window.location.hash = "";
+    const step = screen.getAllByTestId("night-step")[1]!;
+    expect(document.activeElement).toBe(step);
+    expect(step.getAttribute("tabindex")).toBe("-1");
+    expect(Element.prototype.scrollIntoView).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves focus alone for a hash that is not a night step", () => {
+    window.location.hash = "#nope";
+    render(<NightShowcase />);
+    window.location.hash = "";
+    expect(document.activeElement).toBe(document.body);
+  });
+
   it("does not scroll for a hash that is not a night step", () => {
     window.location.hash = "#nope";
     render(<NightShowcase />);
