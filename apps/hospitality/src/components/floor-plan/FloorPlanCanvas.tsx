@@ -4,7 +4,7 @@ import { Stage, Layer } from "react-konva";
 import { useTranslation } from "react-i18next";
 import { Text } from "@mattbutlerengineering/rialto";
 import type { KonvaEventObject } from "konva/lib/Node";
-import type { Table, FloorPlan, WallLayout } from "@mbe/types";
+import type { Table, FloorPlan, PresenceMarker, WallLayout } from "@mbe/types";
 import { TableShape } from "./TableShape";
 import { WallShape } from "./WallShape.js";
 import { PlanFloor } from "./PlanFloor.js";
@@ -12,6 +12,7 @@ import { SectionZone, type SectionZoneData } from "./SectionZone.js";
 import { useSectionLabelTheme } from "./section-label-theme.js";
 import { useFloorTextures } from "../../hooks/useFloorTextures.js";
 import { TableSelectionOverlay } from "./TableSelectionOverlay.js";
+import { PresenceOverlay } from "./PresenceOverlay.js";
 import {
   CANVAS_WIDTH,
   CANVAS_HEIGHT,
@@ -92,6 +93,16 @@ export interface FloorPlanCanvasProps {
    */
   guestSignalBadges?: ReadonlyMap<string, GuestSignalBadge>;
   /**
+   * Coworker presence by table id (Host Stand): a coloured ring plus initials chips on each
+   * table. Omitted = nothing renders, matching the `tableStatuses` no-regression contract.
+   */
+  presence?: ReadonlyMap<string, readonly PresenceMarker[]>;
+  /**
+   * Hover, touch-down or keyboard focus on a table reports its id; leaving reports null.
+   * Omitted = nothing is reported and no handlers are attached.
+   */
+  onTableFocus?: (tableId: string | null) => void;
+  /**
    * Called when Delete/Backspace is pressed while focus is inside the
    * canvas with a table selected. Omitted = the canvas does not handle
    * delete. Keyboard handling is focus-scoped (not a window listener), so
@@ -122,6 +133,8 @@ export function FloorPlanCanvas({
   tableStatuses,
   isStale = false,
   guestSignalBadges,
+  presence,
+  onTableFocus,
   onDeleteRequest,
   onAnnounce,
   sections = [],
@@ -215,6 +228,15 @@ export function FloorPlanCanvas({
     },
     [onTableSelect]
   );
+
+  // Stable identity (read through a ref) so TableShape's memo holds when the caller re-renders.
+  const onTableFocusRef = useRef(onTableFocus);
+  useEffect(() => {
+    onTableFocusRef.current = onTableFocus;
+  }, [onTableFocus]);
+  const handleHover = useCallback((tableId: string | null) => {
+    onTableFocusRef.current?.(tableId);
+  }, []);
 
   // Stable identity so WallShape's memo holds across canvas re-renders.
   const handleWallSelect = useCallback((id: string) => onWallSelect?.(id), [onWallSelect]);
@@ -373,6 +395,7 @@ export function FloorPlanCanvas({
                 onSelect={handleSelect}
                 onDragStart={handleDragStart}
                 onDragEnd={handleDragEnd}
+                onHover={onTableFocus ? handleHover : undefined}
                 status={displayStatuses?.get(table.id)}
                 stageScale={scale}
               />
@@ -403,7 +426,10 @@ export function FloorPlanCanvas({
           onSelect={handleSelect}
           tableStatuses={displayStatuses}
           guestSignalBadges={guestSignalBadges}
+          onTableFocus={onTableFocus}
         />
+
+        {presence && <PresenceOverlay tables={tables} scale={scale} presence={presence} />}
 
         {/* Empty state */}
         {tables.length === 0 && (

@@ -5559,6 +5559,10 @@
     "settingsSaveFailed": "No se pudieron guardar tus ajustes",
     "formCheck": "Revisa el formulario"
   },
+  "presence": {
+    "fallbackName": "Un compañero",
+    "seating": "{{name}} está sentando a un cliente en {{table}}"
+  },
   "hostStand": {
     "title": "Puesto de anfitrión",
     "description": "Plano en vivo, lista de espera y próximas llegadas",

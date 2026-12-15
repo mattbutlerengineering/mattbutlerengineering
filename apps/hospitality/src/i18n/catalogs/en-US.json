@@ -5435,6 +5435,10 @@
     "settingsSaveFailed": "Couldn't save your settings",
     "formCheck": "Check the form"
   },
+  "presence": {
+    "fallbackName": "A coworker",
+    "seating": "{{name}} is seating {{table}}"
+  },
   "hostStand": {
     "title": "Host stand",
     "description": "Live floor plan, waitlist and next arrivals",

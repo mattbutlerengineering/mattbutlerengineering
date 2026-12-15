@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import type { FloorPlan, Table } from "@mbe/types";
 import { HostStandPage } from "./HostStandPage.js";
@@ -11,6 +11,21 @@ const h = vi.hoisted(() => ({
   reservations: vi.fn(),
   statuses: vi.fn(),
   sse: vi.fn(),
+  presence: vi.fn(),
+  setFocus: vi.fn(),
+  toast: vi.fn(),
+  onSeating: { current: null as null | ((m: unknown, tableId: string) => void) },
+}));
+
+vi.mock("@mattbutlerengineering/rialto", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  useToast: () => ({ toast: h.toast }),
+}));
+vi.mock("../hooks/usePresence.js", () => ({
+  usePresence: (options: { onSeating?: (m: unknown, tableId: string) => void }) => {
+    h.onSeating.current = options.onSeating ?? null;
+    return h.presence();
+  },
 }));
 
 vi.mock("../contexts/VenueContext.js", () => ({
@@ -32,8 +47,30 @@ vi.mock("../hooks/useVenueFormat.js", () => ({
   }),
 }));
 vi.mock("../components/floor-plan", () => ({
-  FloorPlanCanvas: ({ isStale, readOnly }: { isStale?: boolean; readOnly?: boolean }) => (
-    <div data-testid="canvas" data-stale={String(!!isStale)} data-readonly={String(!!readOnly)} />
+  FloorPlanCanvas: ({
+    isStale,
+    readOnly,
+    presence,
+    onTableFocus,
+  }: {
+    isStale?: boolean;
+    readOnly?: boolean;
+    presence?: ReadonlyMap<string, unknown>;
+    onTableFocus?: (id: string | null) => void;
+  }) => (
+    <div
+      data-testid="canvas"
+      data-stale={String(!!isStale)}
+      data-readonly={String(!!readOnly)}
+      data-presence={presence ? String(presence.size) : "none"}
+    >
+      <button type="button" onClick={() => onTableFocus?.("t1")}>
+        focus-t1
+      </button>
+      <button type="button" onClick={() => onTableFocus?.(null)}>
+        blur
+      </button>
+    </div>
   ),
 }));
 
@@ -44,7 +81,7 @@ const plan = {
   isActive: true,
   layoutJson: { walls: [] },
 } as unknown as FloorPlan;
-const table = { id: "t1", floorPlanId: "fp1", isActive: true } as Table;
+const table = { id: "t1", floorPlanId: "fp1", isActive: true, tableNumber: "T12" } as Table;
 
 const ok = <T,>(data: T) => ({ data, isLoading: false, error: null, refetch: vi.fn() });
 
@@ -55,6 +92,9 @@ beforeEach(() => {
   h.reservations.mockReturnValue({ ...ok([]), isFromCache: false, lastSyncedAt: undefined });
   h.statuses.mockReturnValue({ statuses: new Map(), isStale: false });
   h.sse.mockReturnValue({ isConnected: true, error: null });
+  h.presence.mockReturnValue({ presence: new Map(), setFocus: h.setFocus });
+  h.setFocus.mockReset();
+  h.toast.mockReset();
 });
 
 const renderPage = () =>
@@ -121,5 +161,65 @@ describe("HostStandPage", () => {
     renderPage();
     expect(screen.queryByTestId("canvas")).toBeNull();
     expect(screen.getByTestId("host-stand-loading")).toBeTruthy();
+  });
+
+  it("passes the presence map to the canvas", () => {
+    h.presence.mockReturnValue({
+      presence: new Map([["t1", []]]),
+      setFocus: h.setFocus,
+    });
+    renderPage();
+    expect(screen.getByTestId("canvas").dataset.presence).toBe("1");
+  });
+
+  it("sets table focus on hover or focus and clears it on leave", () => {
+    renderPage();
+    act(() => screen.getByRole("button", { name: "focus-t1" }).click());
+    expect(h.setFocus).toHaveBeenLastCalledWith({ kind: "table", id: "t1" }, "viewing");
+    act(() => screen.getByRole("button", { name: "blur" }).click());
+    expect(h.setFocus).toHaveBeenLastCalledWith(null, "viewing");
+  });
+
+  describe("seating notices", () => {
+    const maya = { userId: "u1", name: "Maya", colorIndex: 0, focus: null, action: "seating" };
+
+    it("announces once through the live region and shows a toast", () => {
+      renderPage();
+      act(() => h.onSeating.current?.(maya, "t1"));
+      expect(screen.getByRole("status").textContent).toBe("Maya is seating T12");
+      expect(h.toast).toHaveBeenCalledTimes(1);
+    });
+
+    it("uses the translated fallback when the coworker has no name", () => {
+      renderPage();
+      act(() => h.onSeating.current?.({ ...maya, name: null }, "t1"));
+      expect(screen.getByRole("status").textContent).toBe("A coworker is seating T12");
+    });
+
+    it("toasts at most once per person per table per 10 s but still announces", () => {
+      vi.useFakeTimers();
+      try {
+        renderPage();
+        act(() => h.onSeating.current?.(maya, "t1"));
+        act(() => {
+          vi.advanceTimersByTime(5_000);
+        });
+        act(() => h.onSeating.current?.(maya, "t1"));
+        expect(h.toast).toHaveBeenCalledTimes(1);
+        act(() => {
+          vi.advanceTimersByTime(6_000);
+        });
+        act(() => h.onSeating.current?.(maya, "t1"));
+        expect(h.toast).toHaveBeenCalledTimes(2);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("ignores a table id that is not on the plan", () => {
+      renderPage();
+      act(() => h.onSeating.current?.(maya, "gone"));
+      expect(h.toast).not.toHaveBeenCalled();
+    });
   });
 });

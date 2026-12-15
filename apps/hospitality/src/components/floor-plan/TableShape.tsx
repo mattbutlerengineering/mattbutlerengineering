@@ -83,6 +83,8 @@ export interface TableShapeProps {
   onSelect: (tableId: string) => void;
   onDragStart: (tableId: string) => void;
   onDragEnd: (tableId: string, x: number, y: number) => void;
+  /** Hover or touch-down reports the table id, leave reports null. Omitted = not reported. */
+  onHover?: (tableId: string | null) => void;
   /**
    * Live status derived from reservation/hold data (see `table-status.ts`).
    * Omitted in editor-only usage (no SSE status data available), which
@@ -100,6 +102,7 @@ function TableShapeComponent({
   onSelect,
   onDragStart,
   onDragEnd,
+  onHover,
   status,
   stageScale = 1,
 }: TableShapeProps) {
@@ -201,6 +204,9 @@ function TableShapeComponent({
       onDragEnd={handleDragEnd}
       onClick={handleClick}
       onTap={handleClick}
+      onMouseEnter={onHover && (() => onHover(table.id))}
+      onMouseLeave={onHover && (() => onHover(null))}
+      onTouchStart={onHover && (() => onHover(table.id))}
     >
       <Rect
         ref={dragShadowRef as React.Ref<Konva.Rect>}

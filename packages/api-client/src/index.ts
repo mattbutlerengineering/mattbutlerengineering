@@ -24,6 +24,7 @@ export type { MenuWithSections } from "./menus.js";
 export { DepositsClient, type CreateDepositRequest, type DepositTransition } from "./deposits.js";
 export { PublicVenueClient } from "./public-venue.js";
 export { WaitlistClient } from "./waitlist.js";
+export { EventsClient, type PresenceHeartbeat } from "./events.js";
 export { EventRequestsClient } from "./event-requests.js";
 export type { ListEventRequestsParams } from "./event-requests.js";
 export {
@@ -97,6 +98,7 @@ import { FloorPlanSectionsClient } from "./floor-plan-sections.js";
 import { MenusClient } from "./menus.js";
 import { PublicVenueClient } from "./public-venue.js";
 import { WaitlistClient } from "./waitlist.js";
+import { EventsClient } from "./events.js";
 import { EventRequestsClient } from "./event-requests.js";
 import { AvailabilityClient, HoldsClient } from "./availability.js";
 import { BriefingClient } from "./briefing.js";
@@ -141,6 +143,7 @@ export function createApiClient(config: {
     menus: new MenusClient(client),
     publicVenue: new PublicVenueClient(client),
     waitlist: new WaitlistClient(client),
+    events: new EventsClient(client),
     eventRequests: new EventRequestsClient(client),
     availability: new AvailabilityClient(client),
     holds: new HoldsClient(client),
