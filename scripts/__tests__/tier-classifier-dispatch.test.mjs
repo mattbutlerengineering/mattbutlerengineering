@@ -41,9 +41,16 @@ describe("tier-classifier.yml workflow_dispatch", () => {
   });
 });
 
-const PRODUCERS = ["acmm-regression", "docs-audit", "drift-fix", "shipped-features-snapshot"].map(
-  (name) => ({ file: `.github/workflows/${name}.yml` })
-);
+const PRODUCERS = [
+  "acmm-regression",
+  "docs-audit",
+  "drift-fix",
+  "shipped-features-snapshot",
+  "auto-qa-tune",
+  "auto-rollback",
+  "changelog",
+  "revert-watchdog",
+].map((name) => ({ file: `.github/workflows/${name}.yml` }));
 
 /**
  * A dispatch runs the workflow file as it exists at the dispatched ref, so a
@@ -65,7 +72,7 @@ describe("every workflow dispatches tier-classifier from the default branch", ()
     expect(offenders).toEqual([]);
   });
 
-  it("each of the four producers still contains a dispatch (cannot pass by finding nothing)", () => {
+  it("each producer still contains a dispatch (cannot pass by finding nothing)", () => {
     const missing = PRODUCERS.filter(
       ({ file }) => dispatchLines(readFileSync(resolve(ROOT, file), "utf8")).length === 0
     ).map(({ file }) => file);

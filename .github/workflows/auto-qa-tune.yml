@@ -110,6 +110,18 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: gh workflow run ci.yml --ref automation/auto-qa-tuning
 
+      - name: Dispatch tier-classifier on the automation branch
+        # tier-classifier.yml is dispatched by hand because a GITHUB_TOKEN/AUTOMATION_PAT-authored
+        # PR fires no `pull_request(_target)` event (the anti-recursion gap ci.yml has, #3684),
+        # so no tier:* label would land and merge-guard.mjs would fail closed (#4070). The
+        # dispatch runs from the default branch: never pass `--ref` (the classifier fails
+        # closed off the default branch and treats the PR head as data).
+        if: steps.create-pr.outputs.pull-request-number
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ steps.create-pr.outputs.pull-request-number }}
+        run: gh workflow run tier-classifier.yml -f pr="$PR_NUMBER"
+
       - name: Report outcome
         run: |
           if [ -n "${{ steps.create-pr.outputs.pull-request-number }}" ]; then
