@@ -113,7 +113,7 @@ test.describe("Dress Rehearsal: a simulated Friday night, entirely client-side",
     await expect(mockedPage.getByTestId("curtain-call")).toHaveCount(0);
 
     const curtainCall = mockedPage.getByTestId("curtain-call");
-    const blocks = mockedPage.locator('[data-testid^="reservation-block-"]');
+    const blocks = mockedPage.getByTestId(/^reservation-block-/);
     let blockChecked = false;
     await stepUntil(
       banner.getByRole("button", { name: "Next event", exact: true }),
