@@ -720,6 +720,9 @@ export async function mockApi(page: Page): Promise<SseMock> {
       body: JSON.stringify({ success: true, data: { accepted: true }, error: null }),
     })
   );
+  // Saved chat threads (#12340): the chat panel lists the newest one on load. None stored.
+  await page.route("**/api/gen/conversations?*", (route) => jsonOk(route, []));
+
   await page.route("**/api/v1/users?*", (route) => {
     const fixture = JSON.parse(loadFixture("user-me"));
     return route.fulfill({
