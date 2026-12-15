@@ -234,6 +234,7 @@ The vocabulary is owned by `SSE_EVENT_CATALOG` in `packages/types/src/sse-events
 | `guest:lapsing`            | `LapsingGuest[]`       | Refetch the lapsing-guests widget                      |
 | `table-status:changed`     | `TableStatusDelta[]`   | Merge deltas into live table statuses (no refetch)     |
 | `reservation:guest-signal` | `GuestSignalEventData` | Refetch reservations and tables (timeline, floor plan) |
+| `presence:changed`         | `PresenceSnapshot`     | No refetch; staff presence snapshot (Host Stand)       |
 
 ---
 

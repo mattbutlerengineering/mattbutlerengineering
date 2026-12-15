@@ -58,6 +58,9 @@ const UNSCOPED_ROUTES: Readonly<Record<string, UnscopedReason>> = {
   // all-venue stream (#4016), which venueScoped cannot express. The route keeps
   // its own requireVenueAccess guard.
   "GET /api/v1/events/stream": "cross-venue fan-out (admin)",
+  // In-memory staff presence: no Prisma read or write, so no RLS context to
+  // enter. Keeps its own requireVenueAccess guard (ADR-020).
+  "POST /api/v1/events/presence": "infra (no venue data)",
   // Matt ruling 2026-10-10 (same as the stream): venueId is optional on both,
   // and an admin who names no venue gets an unfiltered all-venue list / creates
   // a venue-less table, which venueScoped cannot express. Both keep their own

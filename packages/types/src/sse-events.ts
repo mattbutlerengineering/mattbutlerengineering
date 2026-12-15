@@ -28,6 +28,31 @@ export interface GuestSignalEventData {
   eta?: string;
 }
 
+/** What a staff member is looking at (Host Stand presence). */
+export interface PresenceFocus {
+  kind: "table" | "waitlist-entry" | "reservation";
+  id: string;
+}
+
+export type PresenceAction = "viewing" | "seating";
+
+/**
+ * One staff member's live presence in a venue. `name` is the display name or
+ * null; never an email. `colorIndex` is stable per user per venue.
+ */
+export interface PresenceMarker {
+  userId: string;
+  name: string | null;
+  colorIndex: number;
+  focus: PresenceFocus | null;
+  action: PresenceAction;
+}
+
+/** Full presence snapshot for one venue (a snapshot, not a delta). */
+export interface PresenceSnapshot {
+  users: PresenceMarker[];
+}
+
 /** Payload carried in `data` for each SSE event name. */
 export interface SsePayloadMap {
   "reservation:created": Reservation;
@@ -41,6 +66,7 @@ export interface SsePayloadMap {
   "guest:lapsing": LapsingGuest[];
   "table-status:changed": TableStatusDelta[];
   "reservation:guest-signal": GuestSignalEventData;
+  "presence:changed": PresenceSnapshot;
 }
 
 /** Every SSE event name the server can emit. */
@@ -72,6 +98,7 @@ export const SSE_EVENT_CATALOG = {
   "table-status:changed": { invalidates: [] },
   // Timeline bars read reservations; the floor plan reads tables + reservations.
   "reservation:guest-signal": { invalidates: ["reservations", "tables"] },
+  "presence:changed": { invalidates: [] },
 } as const satisfies { readonly [K in SseEventName]: SseEventDefinition };
 
 /** Every catalog event name, in catalog order — the client's subscription list. */

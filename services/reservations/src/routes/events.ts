@@ -1,15 +1,31 @@
-import type { FastifyInstance, FastifyRequest, FastifyReply } from "fastify";
+import type {
+  FastifyInstance,
+  FastifyRequest,
+  FastifyReply,
+  preHandlerAsyncHookHandler,
+} from "fastify";
 import {
   createProblemDetails,
   eventsStreamQueryJsonSchema,
+  presenceBodyJsonSchema,
   deriveTableDisplayStatus,
+  type PresenceAction,
+  type PresenceFocus,
   type Reservation,
   type TableStatusDelta,
 } from "@mbe/types";
 import { requireAuth, requireVenueAccess } from "@mbe/auth/fastify";
 import type { ReservationEvent } from "../services/events.js";
 import { SseConnectionManager } from "../services/sse-connection-manager.js";
-import { queryVenueId } from "./named-venue.js";
+import {
+  createInMemoryPresenceStore,
+  createPresenceBroadcaster,
+  type PresenceStore,
+} from "../services/presence-store.js";
+import { bodyVenueId, queryVenueId } from "./named-venue.js";
+
+/** Heartbeats arrive about every 10 s, so 30 a minute leaves headroom for retries. */
+const PRESENCE_RATE_LIMIT = { max: 30, timeWindow: "1 minute" } as const;
 
 /** Shared connection manager — one per process. */
 const connectionManager = new SseConnectionManager();
@@ -52,6 +68,36 @@ export function deriveTableStatusDelta(event: ReservationEvent): TableStatusDelt
 }
 
 export async function eventRoutes(fastify: FastifyInstance): Promise<void> {
+  // The route depends on the PresenceStore interface only; a shared backend
+  // can replace the in-memory one when reservations-api scales past one instance.
+  const presenceStore: PresenceStore = createInMemoryPresenceStore();
+  const presence = createPresenceBroadcaster({
+    store: presenceStore,
+    emit: (event) => fastify.reservationEvents.emitChange(event),
+  });
+  presence.start();
+  fastify.addHook("onClose", async () => presence.stop());
+
+  // Per-user cap enforced by hand: a route-level config.rateLimit would replace
+  // the global limiter and answer after validation/auth (gotchas-fastify.md).
+  const presenceLimiter = fastify.createRateLimit({
+    ...PRESENCE_RATE_LIMIT,
+    keyGenerator: (request: FastifyRequest) => request.user?.raw.sub ?? request.ip,
+  });
+  const enforcePresenceLimit: preHandlerAsyncHookHandler = async (request, reply) => {
+    const limit = await presenceLimiter(request);
+    if (limit.isAllowed || !limit.isExceeded) return;
+
+    reply.header("Retry-After", limit.ttlInSeconds);
+    return reply.status(429).send({
+      type: "https://httpproblems.com/http-status/429",
+      title: "Too Many Requests",
+      status: 429,
+      detail: `Rate limit exceeded. Retry after ${limit.ttlInSeconds} seconds.`,
+      retryAfter: limit.ttlInSeconds,
+    });
+  };
+
   // Re-derive per-table display-status deltas from reservation/hold
   // transitions and re-emit as `table-status:changed` — changed tables
   // only, never a full floor-plan resync (payload-growth risk, proposal
@@ -150,6 +196,45 @@ export async function eventRoutes(fastify: FastifyInstance): Promise<void> {
           }
         }, TEST_CLOSE_TIMEOUT_MS);
       }
+    }
+  );
+
+  // POST /events/presence - staff presence heartbeat (Host Stand)
+  fastify.post<{
+    Body: { venueId: string; focus?: PresenceFocus | null; action?: PresenceAction };
+  }>(
+    "/presence",
+    {
+      preHandler: [
+        requireAuth,
+        enforcePresenceLimit,
+        requireVenueAccess(fastify.venueMembershipLookup, bodyVenueId),
+      ],
+      schema: {
+        summary: "Report staff presence in a venue",
+        operationId: "postPresence",
+        description:
+          "Heartbeat (about every 10 s) naming what the caller is looking at or seating. " +
+          "The venue's presence snapshot is broadcast as `presence:changed` on the event stream " +
+          "only when it changes. Presence is in memory and expires after about 25 s.",
+        tags: ["Events"],
+        body: presenceBodyJsonSchema,
+        response: { 204: { description: "Presence recorded", type: "null" } },
+      },
+    },
+    async (request, reply) => {
+      const user = request.user;
+      if (!user) {
+        return reply.code(401).send(createProblemDetails(401, "Unauthorized", "Missing identity"));
+      }
+      const { venueId, focus, action } = request.body;
+      presence.heartbeat(venueId, {
+        userId: user.id,
+        name: user.name?.trim() || null,
+        focus: focus ?? null,
+        action: action ?? "viewing",
+      });
+      return reply.code(204).send();
     }
   );
 }

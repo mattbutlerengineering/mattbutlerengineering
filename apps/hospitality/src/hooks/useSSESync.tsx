@@ -299,6 +299,7 @@ export function useSSESync(): { reconnect: () => void } {
         case "guest:lapsing":
         case "table-status:changed":
         case "reservation:guest-signal":
+        case "presence:changed":
           break;
         default: {
           // A catalog name with no case above is a type error here.
@@ -411,6 +412,9 @@ export function useSSEEventFeed(options: UseSSEEventFeedOptions = {}): readonly 
 
   useEffect(() => {
     const listener = (event: ReservationEvent) => {
+      // Presence snapshots arrive on every heartbeat change; they are live
+      // state for the Host Stand, not activity worth a feed row.
+      if (event.type === "presence:changed") return;
       setEvents((prev) => [event, ...prev].slice(0, maxItems));
     };
     feedListeners.add(listener);

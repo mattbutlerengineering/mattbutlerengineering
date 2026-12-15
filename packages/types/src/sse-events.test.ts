@@ -17,6 +17,7 @@ const SERVER_DECLARED_NAMES = [
   "guest:lapsing",
   "table-status:changed",
   "reservation:guest-signal",
+  "presence:changed",
 ];
 
 describe("SSE event catalog", () => {
@@ -73,6 +74,10 @@ describe("SseEvent type", () => {
       "reservations",
       "tables",
     ]);
+  });
+
+  it("presence:changed invalidates no query (client holds it as live state)", () => {
+    expect(SSE_EVENT_CATALOG["presence:changed"].invalidates).toEqual([]);
   });
 
   it("floor-plan:created invalidates only the list query", () => {

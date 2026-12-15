@@ -10,6 +10,7 @@ import {
   useSSESync,
   useSSEStatus,
   useSSEEventFeed,
+  useSSEEventListener,
   useTableStatuses,
   useGuestSignals,
 } from "./useSSESync.js";
@@ -966,8 +967,34 @@ describe("useSSESync — every catalog event is subscribed and handled", () => {
       });
     }
 
+    // presence:changed is live state, not activity: the rolling feed skips it.
     const received = result.current.map((event) => event.type).sort();
-    expect(received).toEqual([...SSE_EVENT_NAMES].sort());
+    expect(received).toEqual(SSE_EVENT_NAMES.filter((n) => n !== "presence:changed").sort());
+  });
+
+  it("still forwards presence:changed to event listeners", () => {
+    const seen: string[] = [];
+    renderHook(
+      () => {
+        useSSESync();
+        useSSEEventListener((event) => seen.push(event.type));
+      },
+      { wrapper: makeWrapper() }
+    );
+
+    act(() => {
+      void simulateOpen();
+    });
+    act(() => {
+      simulateEvent("presence:changed", {
+        type: "presence:changed",
+        venueId: "v1",
+        timestamp: "2026-01-01T00:00:00Z",
+        data: { users: [] },
+      });
+    });
+
+    expect(seen).toEqual(["presence:changed"]);
   });
 });
 

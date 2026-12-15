@@ -170,6 +170,18 @@ export const EventsStreamQuerySchema = z.object({
   venueId: z.string().describe("Filter events to a specific venue").optional(),
 });
 
+export const PresenceBodySchema = z.object({
+  venueId: z.string().min(1).max(64),
+  focus: z
+    .object({
+      kind: z.enum(["table", "waitlist-entry", "reservation"]),
+      id: z.string().min(1).max(64),
+    })
+    .nullable()
+    .optional(),
+  action: z.enum(["viewing", "seating"]).optional(),
+});
+
 export const TestEventBodySchema = z.object({
   type: z.string(),
   venueId: z.string(),

@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import type { FastifyInstance } from "fastify";
 import type { Reservation } from "@mbe/types";
+import type { ReservationEvent } from "../services/events.js";
 import type { VenueMembershipLookup } from "@mbe/auth/fastify";
 
 /**
@@ -383,5 +384,132 @@ describe("SSE stream venue authorization (issue #4016)", () => {
 
     expect(response.statusCode).toBe(200);
     expect(lookup).not.toHaveBeenCalled();
+  });
+});
+
+describe("Staff presence over SSE (Host Stand)", () => {
+  let app: FastifyInstance;
+  const PRESENCE_URL = "/api/v1/events/presence";
+
+  const staffPayload = (sub: string, extra: Record<string, unknown> = {}) => ({
+    sub,
+    email: `${sub}@example.com`,
+    permissions: ["staff"],
+    exp: Math.floor(Date.now() / 1000) + 3600,
+    iat: Math.floor(Date.now() / 1000),
+    ...extra,
+  });
+
+  const payloads: Record<string, ReturnType<typeof staffPayload>> = {
+    "token-alice": staffPayload("auth0|alice", { name: "Alice" }),
+    "token-bob": staffPayload("auth0|bob"),
+    "token-outsider": staffPayload("auth0|outsider"),
+  };
+
+  const post = (token: string | null, body: Record<string, unknown>) =>
+    app.inject({
+      method: "POST",
+      url: PRESENCE_URL,
+      headers: token ? { authorization: `Bearer ${token}` } : {},
+      payload: body,
+    });
+
+  beforeEach(async () => {
+    process.env.AUTH_AUTHORITY = "https://test.auth0.com";
+    process.env.AUTH_AUDIENCE = "https://api.test.com";
+    vi.mocked(jwtVerify).mockReset();
+    vi.mocked(jwtVerify).mockImplementation((async (token: string) => ({
+      payload: payloads[token],
+      protectedHeader: { alg: "RS256" },
+    })) as never);
+    const lookup = vi
+      .fn<VenueMembershipLookup>()
+      .mockImplementation(
+        async (sub, venueId) => sub !== "auth0|outsider" && venueId === "venue-1"
+      );
+    app = await buildApp({ logger: false, venueMembershipLookup: lookup });
+    await app.ready();
+  });
+
+  afterEach(async () => {
+    await app.close();
+  });
+
+  it("replies 204 and emits one snapshot listing both users, with names and no email", async () => {
+    const seen: ReservationEvent[] = [];
+    app.reservationEvents.onChange((event) => seen.push(event));
+
+    const first = await post("token-alice", {
+      venueId: "venue-1",
+      focus: { kind: "table", id: "t-1" },
+    });
+    const second = await post("token-bob", { venueId: "venue-1", action: "seating" });
+
+    expect(first.statusCode).toBe(204);
+    expect(second.statusCode).toBe(204);
+    await vi.waitFor(() => expect(seen).toHaveLength(1));
+
+    const [event] = seen;
+    expect(event?.type).toBe("presence:changed");
+    expect(event?.venueId).toBe("venue-1");
+    expect(event?.data).toEqual({
+      users: [
+        {
+          userId: "auth0|alice",
+          name: "Alice",
+          colorIndex: 0,
+          focus: { kind: "table", id: "t-1" },
+          action: "viewing",
+        },
+        { userId: "auth0|bob", name: null, colorIndex: 1, focus: null, action: "seating" },
+      ],
+    });
+    expect(JSON.stringify(event)).not.toContain("@example.com");
+  });
+
+  it("returns 403 and leaves the store untouched for a user who is not a member of the venue", async () => {
+    const seen: ReservationEvent[] = [];
+    app.reservationEvents.onChange((event) => seen.push(event));
+
+    const denied = await post("token-outsider", { venueId: "venue-1" });
+    // A member's heartbeat flushes the next snapshot: it must not list the outsider.
+    await post("token-alice", { venueId: "venue-1" });
+    await vi.waitFor(() => expect(seen).toHaveLength(1));
+
+    expect(denied.statusCode).toBe(403);
+    expect(JSON.stringify(seen[0]?.data)).not.toContain("auth0|outsider");
+  });
+
+  it("returns 401 when unauthenticated", async () => {
+    const response = await post(null, { venueId: "venue-1" });
+
+    expect(response.statusCode).toBe(401);
+  });
+
+  it("returns 400 for an unknown focus kind and for an id over 64 characters", async () => {
+    const badKind = await post("token-alice", {
+      venueId: "venue-1",
+      focus: { kind: "booth", id: "x" },
+    });
+    const longId = await post("token-alice", {
+      venueId: "venue-1",
+      focus: { kind: "table", id: "x".repeat(65) },
+    });
+
+    expect(badKind.statusCode).toBe(400);
+    expect(longId.statusCode).toBe(400);
+  });
+
+  it("returns 429 with Retry-After on the 31st request in a minute, leaving other users unaffected", async () => {
+    for (let i = 0; i < 30; i += 1) {
+      const ok = await post("token-alice", { venueId: "venue-1" });
+      expect(ok.statusCode).toBe(204);
+    }
+    const limited = await post("token-alice", { venueId: "venue-1" });
+    const other = await post("token-bob", { venueId: "venue-1" });
+
+    expect(limited.statusCode).toBe(429);
+    expect(limited.headers["retry-after"]).toBeDefined();
+    expect(other.statusCode).toBe(204);
   });
 });

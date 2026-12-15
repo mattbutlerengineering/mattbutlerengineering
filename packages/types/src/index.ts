@@ -162,6 +162,10 @@ export type {
 export type {
   SsePayloadMap,
   GuestSignalEventData,
+  PresenceFocus,
+  PresenceAction,
+  PresenceMarker,
+  PresenceSnapshot,
   SseEventName,
   SseQueryKey,
   SseEventDefinition,

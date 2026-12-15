@@ -72,6 +72,7 @@ import {
   UpdateReservationBodySchema,
   BriefingQuerySchema,
   EventsStreamQuerySchema,
+  PresenceBodySchema,
   TestEventBodySchema,
   ListFloorPlansQuerySchema,
   CreateFloorPlanBodySchema,
@@ -450,6 +451,7 @@ export const updateReservationBodyJsonSchema = toRequestJsonSchema(UpdateReserva
 export const briefingQueryJsonSchema = toRequestJsonSchema(BriefingQuerySchema);
 
 export const eventsStreamQueryJsonSchema = toRequestJsonSchema(EventsStreamQuerySchema);
+export const presenceBodyJsonSchema = toRequestJsonSchema(PresenceBodySchema);
 export const testEventBodyJsonSchema = toRequestJsonSchema(TestEventBodySchema);
 
 export const listFloorPlansQueryJsonSchema = toRequestJsonSchema(ListFloorPlansQuerySchema);
