@@ -330,6 +330,7 @@ describe("REPO_AUDIT_CHECKS is the audit's source of truth", () => {
       "check-migration-safety",
       "check-dockerfile-deps",
       "check-dockerfile-hygiene",
+      "check-wrangler-config",
       "check-schema-compat",
       "check-ci-dispatch",
       "check-sri-built",
