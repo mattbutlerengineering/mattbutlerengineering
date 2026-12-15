@@ -19,6 +19,7 @@ import { pickAnnouncement } from "../crm/guest-lookup-rows.js";
 import { applyClear, applyPick, type PrefillSnapshot } from "../crm/guest-prefill.js";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { serviceDayCalendarDate, serviceDayStartInstant } from "../../utils/service-day-start.js";
+import { isOtherPartySizeInvalid } from "../../utils/party-size.js";
 import { useStaffBookingCheck } from "../../hooks/useStaffBookingCheck.js";
 import { useOpenTimes } from "../../hooks/useOpenTimes.js";
 import { useStaffTonight } from "../../hooks/useStaffTonight.js";
@@ -351,6 +352,7 @@ export function NewReservationDialog({
 
   const validationError =
     errors.guestName?.message ?? errors.date?.message ?? errors.startTime?.message ?? error;
+  const otherSizeInvalid = isOtherPartySizeInvalid(otherPartySize);
 
   const cancelButton = (
     <Button variant="secondary" type="button" onClick={dismiss} disabled={isLoading}>
@@ -367,6 +369,7 @@ export function NewReservationDialog({
         availableTables.length === 0 ||
         isHardBlocked ||
         isTableBlocked ||
+        otherSizeInvalid ||
         (needsOverride && !trimmedReason)
       }
       loadingText={t("newReservation.creating")}

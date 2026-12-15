@@ -36,4 +36,13 @@
 # ── Agent/audit loop ──────────────────────────
 /.claude/skills/                     @mattbutlerengineering
 /.claude/agents/                     @mattbutlerengineering
+
+# ── Agent and editor config (a SessionStart hook, task or rule here runs on open; #12376) ──
+/.claude/settings.json               @mattbutlerengineering
+/.claude/hooks/                      @mattbutlerengineering
+/.gemini/                            @mattbutlerengineering
+/.cursor/                            @mattbutlerengineering
+/.vscode/                            @mattbutlerengineering
+/.mcp.json                           @mattbutlerengineering
+/.github/workflows/                  @mattbutlerengineering
 /scripts/acmm/                       @mattbutlerengineering

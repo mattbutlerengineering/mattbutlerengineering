@@ -137,8 +137,9 @@ export default defineConfig({
     baseURL: "http://localhost:3002/hospitality/",
     actionTimeout: 15_000,
     // A CI failure otherwise leaves only the error text. The trace (DOM
-    // snapshots, network, console) is recorded on the retry of a failed test.
-    trace: "on-first-retry",
+    // snapshots, network, console) is kept for a failed test. Not `on-first-retry`: retries are 0,
+    // so that mode never records (#12341).
+    trace: "retain-on-failure",
     screenshot: "off",
     video: "off",
   },

@@ -342,6 +342,7 @@ describe("REPO_AUDIT_CHECKS is the audit's source of truth", () => {
       "check-workflow-deps",
       "check-workflow-paths-coverage",
       "check-hook-wiring",
+      "check-agent-config",
       "check-hooks-active",
       "check-cursorrules-drift",
       "check-deploy-secret-provisioning",

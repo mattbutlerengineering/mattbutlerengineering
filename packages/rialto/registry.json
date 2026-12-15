@@ -1,5 +1,5 @@
 {
-  "version": "3.6.1",
+  "version": "3.6.2",
   "components": [
     {
       "name": "Accordion",
@@ -1382,6 +1382,13 @@
           "type": "HandoffDraft | undefined",
           "required": false,
           "description": "What the manager would receive (reason, summary, next step) and who they are. Needs `onHandoff`."
+        },
+        {
+          "name": "voiceInput",
+          "type": "boolean | undefined",
+          "required": false,
+          "description": "Adds a microphone button to the composer for dictation. It appears only where the browser\ncan listen. What is heard lands in the composer for staff to review; nothing is sent.",
+          "default": "false"
         }
       ],
       "slots": [],

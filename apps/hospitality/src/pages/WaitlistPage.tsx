@@ -32,6 +32,7 @@ import { useStaffTonight } from "../hooks/useStaffTonight.js";
 import { useIsManager } from "../hooks/useIsManager.js";
 import { WaitlistClosedNotice } from "../components/waitlist/WaitlistClosedNotice.js";
 import { isTonightOnlyWaitlistClosure, waitlistClosingRule } from "../utils/tonight-blocks.js";
+import { isOtherPartySizeInvalid } from "../utils/party-size.js";
 import { PageHeader } from "../components/PageHeader";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner";
 import { LiveStatus } from "../components/LiveStatus.js";
@@ -187,9 +188,7 @@ function AddToWaitlistForm({
     }
   };
 
-  const otherSizeInvalid =
-    otherPartySize !== "" &&
-    !(Number.isInteger(Number(otherPartySize)) && Number(otherPartySize) >= 1);
+  const otherSizeInvalid = isOtherPartySizeInvalid(otherPartySize);
   const validationMessage = errors.guestName?.message ?? errors.guestPhone?.message;
 
   return (

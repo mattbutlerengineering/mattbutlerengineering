@@ -38,8 +38,9 @@ const HEADER = `import { test, expect } from "@playwright/test";\n`;
 const wrap = (body: string) => `${HEADER}test("x", async ({ page }) => {\n${body}\n});\n`;
 
 describe("playwright config", () => {
-  it("records a trace on the first retry", () => {
-    expect(config.use?.trace).toBe("on-first-retry");
+  // Retries are 0, so `on-first-retry` would never record (#12341).
+  it("keeps a trace for a failed test", () => {
+    expect(config.use?.trace).toBe("retain-on-failure");
   });
 });
 

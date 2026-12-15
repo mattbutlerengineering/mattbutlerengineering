@@ -211,6 +211,25 @@ describe("WalkInDialog", () => {
     }
   });
 
+  it("disables Seat now when Other party size is invalid, instead of silently keeping the stale size", () => {
+    render(<WalkInDialog {...defaultProps} />);
+
+    fireEvent.change(screen.getByLabelText(/other party size/i), { target: { value: "0" } });
+
+    expect(screen.getByRole("button", { name: "Seat now" })).toBeDisabled();
+  });
+
+  it("re-enables Seat now once Other is corrected to a valid size", () => {
+    render(<WalkInDialog {...defaultProps} />);
+
+    const otherField = screen.getByLabelText(/other party size/i);
+    fireEvent.change(otherField, { target: { value: "0" } });
+    expect(screen.getByRole("button", { name: "Seat now" })).toBeDisabled();
+
+    fireEvent.change(otherField, { target: { value: "5" } });
+    expect(screen.getByRole("button", { name: "Seat now" })).toBeEnabled();
+  });
+
   it("should update table selection when party size changes", () => {
     render(<WalkInDialog {...defaultProps} />);
 
