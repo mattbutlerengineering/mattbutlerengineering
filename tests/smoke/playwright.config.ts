@@ -4,7 +4,7 @@ export default defineConfig({
   testDir: ".",
   timeout: 30_000,
   globalTimeout: 120_000, // 2 minute total budget
-  retries: 1,
+  retries: 0,
   use: {
     baseURL: process.env.SMOKE_BASE_URL ?? "https://mattbutlerengineering.com",
     screenshot: "only-on-failure",

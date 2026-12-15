@@ -1274,3 +1274,37 @@ None open (`agent-skip`: 0).
 **context:** median 174k tokens/worker, n=3 (prior 127k, +36%) · prompt 126 KB
 
 **tooling:** nothing new
+## 2026-12-15 — mbe-evening
+
+### Metrics
+
+| Metric                                                      | Value                                                                                      | Target | Status  |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------ | ------ | ------- |
+| Created (7d, audit+ci-fix)                                  | 25                                                                                         | -      | -       |
+| Closed (7d, audit+ci-fix)                                   | 27                                                                                         | -      | -       |
+| Closure Rate                                                | 108%                                                                                       | >80%   | green   |
+| Time-to-Close                                               | 12.1h                                                                                      | <24h   | green   |
+| Agent Success (has-pr/(has-pr+failed))                      | 1/1 = 100%                                                                                 | >70%   | green   |
+| CI Pass (sampled main runs)                                 | 4/4 success, 0 failure (12 skipped, 4 in-progress excluded)                                | >95%   | green   |
+| Queue (ready, open)                                         | 15                                                                                         | <5     | **red** |
+| Stale (ready >7d)                                           | 0                                                                                          | 0      | green   |
+| Blocked (agent-failed)                                      | 0                                                                                          | 0      | green   |
+| Skipped (agent-skip)                                        | 0                                                                                          | 0      | green   |
+| 7d Spend (attributed, `.claude/agent-spend/sessions.jsonl`) | $0.76                                                                                      | <$50   | green   |
+| Cost/Issue                                                  | unknown — queue-telemetry `cost_usd` null for this run's rows (never estimated, per #5885) | <$2    | unknown |
+
+### Patterns
+
+- **Implement-queue batch** (Phase 0 pre-flight through Phase 4, one iteration): found 3 unfinished PRs from a prior session (#12277/#12278/#12279, issues #12092/#12081/#12075) still `in-progress` with green CI but ungated. Reviewed all three; #12277 passed (8/10) and went to `has-pr`. #12278 and #12279 flagged (6/10 each); one retry round each, #12278 passed on retry (9/10, `has-pr`), #12279 flagged a second time and was labeled `needs-review` per the 2-retry cap rather than retried again.
+- **Owner merged ahead of review completing, twice today.** Claimed issue #12272's worker PR (#12286) was flagged 6/10 by the universal reviewer; the repo owner merged it directly at the flagged head before the retry fix landed. The retry's follow-up PR (#12293) was flagged again (4/10) for new regressions the first retry introduced, and the owner merged that one too, at its flagged head, again before a second retry landed. A third review round (PR #12307) flagged a third time (4/10, one real latent regression). This session stopped the retry loop after three rounds rather than dispatching a fourth, filed tracking issue #12316, and left #12307 open for a human decision — the reviewer's own recommendation was a scope-aware rewrite of the rule rather than continued incremental patching. One observation only (single day); not filing a meta-improvement issue yet, but worth watching if the owner keeps merging ahead of the review gate on other PRs.
+- **Queue is backed up** at 15 `ready` issues (red, target <5) despite 0 being stale — the backlog is fresh, not neglected, so this reads as throughput (3/iteration cap) lagging intake rather than a stuck queue.
+- One new review-flagged risk judgment (not a bug): PR #12322 (issue #12246, Playwright retries burn-down for `tests/smoke`) dropped retries 1→0 on a suite that runs against the live production site and feeds the auto-rollback interlock. No actual flake was found (95/95 clean under `--repeat-each=5`), so the "done when" criteria were met literally, but removing all retry margin on a live-site check carries its own risk the issue didn't anticipate. Flagged (6/10), left for a human call rather than retried — this isn't a defect to fix with more code.
+
+### Recommendations
+
+- Consider raising `max_workers`/batch size or running a second iteration sooner, given queue=15 and 0% stale — capacity, not available work, looks like the bottleneck right now.
+- If the owner-merges-ahead-of-review pattern recurs on a third occasion, file a `meta-improvement` issue proposing either a stricter hold (block merge until a `reviewer-verdict: pass` comment exists, enforced via branch protection rather than convention) or an explicit acknowledgment step when overriding a flag.
+
+### Skipped Issues
+
+0 `agent-skip` issues open.

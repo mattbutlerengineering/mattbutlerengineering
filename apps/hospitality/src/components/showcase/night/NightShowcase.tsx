@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { PaperStreet } from "../PaperStreet.js";
 import { useInViewPlayback } from "../useInViewPlayback.js";
+import { nightArtState } from "./night-art.js";
 import { NIGHT_SCENES, type NightScene } from "./night-timeline.js";
 import styles from "./night.module.css";
 
@@ -22,6 +24,7 @@ function NightStep({
 }) {
   const { ref, playing } = useInViewPlayback<HTMLElement>();
   const run = playing && !prefersReducedMotion();
+  const art = nightArtState(index);
   return (
     <section
       ref={ref}
@@ -34,7 +37,9 @@ function NightStep({
       data-current={current ? "" : undefined}
       aria-labelledby={`night-headline-${scene.id}`}
     >
-      <div className={styles.stage} data-scene-index={index} aria-hidden="true" />
+      <div className={styles.stage} data-scene-index={index} aria-hidden="true">
+        {art && <PaperStreet lit={art.signLit} night={art} playing={run} />}
+      </div>
       <p className={styles.hour}>
         {scene.hour} · {scene.label}
       </p>
