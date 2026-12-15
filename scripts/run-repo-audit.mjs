@@ -242,6 +242,11 @@ export const REPO_AUDIT_CHECKS = [
     command: "node",
     args: ["scripts/check-prisma-index-coverage.mjs"],
   },
+  {
+    name: "check-observability-coverage",
+    command: "node",
+    args: ["scripts/check-observability-coverage.mjs"],
+  },
   { name: "check-adr-index", command: "node", args: ["scripts/check-adr-index.mjs"] },
 ];
 
