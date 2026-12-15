@@ -23,6 +23,15 @@ describe("createFeatureContext", () => {
       const ctx = createFeatureContext("not-json");
       expect(ctx.check("any-flag")).toBe(false);
     });
+
+    it("should treat a string 'false' for enabled as disabled, not truthy", () => {
+      // Valid JSON, wrong runtime shape: enabled is a string, not a boolean.
+      // `!flag.enabled` only catches "", so a non-empty string like "false"
+      // must still read as disabled.
+      const ctx = createFeatureContext('{"test-flag":{"enabled":"false","percentage":100}}');
+      expect(ctx.check("test-flag")).toBe(false);
+      expect(ctx.checkForUser("test-flag", "user-123")).toBe(false);
+    });
   });
 
   describe("check", () => {

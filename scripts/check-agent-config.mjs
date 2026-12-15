@@ -26,6 +26,7 @@
  * Exit code: 0 when clean, 1 on any finding
  */
 
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -39,6 +40,27 @@ export const ALLOWED_SESSION_START = [
   "scripts/cloud-session-bootstrap.mjs",
   ".claude/hooks/worktree-bootstrap-hint.sh",
 ];
+
+/** Scripts a non-SessionStart hook (PreToolUse, Stop, ...) may run, as repo-relative paths. */
+export const ALLOWED_HOOK_SCRIPTS = [
+  ".claude/hooks/secret-scan.mjs",
+  ".claude/hooks/pre-bash-guard.sh",
+  ".claude/hooks/pre-push-typecheck.sh",
+  ".claude/hooks/gate-slot.mjs",
+  ".claude/hooks/post-edit.sh",
+  ".claude/hooks/verify-push-sha.sh",
+  ".claude/hooks/session-archive.sh",
+  ".claude/hooks/session-logger.sh",
+];
+
+/** SHA-256 of each inline (non-script) hook command allowed: the .env/lockfile/migration guard. */
+export const ALLOWED_INLINE_HOOK_SHA256 = [
+  "99fd252c5772744b97b9f5fecac960127a61b3f499416404925840970c4cb60a",
+];
+
+/** MCP servers: `npx` on a pinned, named package only. Never a local file path. */
+export const ALLOWED_MCP_COMMAND =
+  /^npx (?:-y )?(?:@sentry\/mcp-server|@playwright\/mcp)@\d+\.\d+\.\d+$/;
 
 /** A script under `.github/` bigger than this is not a workflow helper. The real loader is 6.9 MB. */
 export const MAX_GITHUB_SCRIPT_BYTES = 1_000_000;
@@ -67,14 +89,59 @@ function allowedCommandPattern() {
   return new RegExp(`^(?:bash|node)\\s+"?(?:\\$CLAUDE_PROJECT_DIR/)?(?:${paths})"?$`);
 }
 
-function sessionStartCommands(settings) {
-  const entries = settings?.hooks?.SessionStart;
-  if (!Array.isArray(entries)) return [];
-  return entries.flatMap((entry) =>
-    Array.isArray(entry?.hooks)
-      ? entry.hooks.map((hook) => (typeof hook?.command === "string" ? hook.command : ""))
-      : []
+function hookCommands(settings, events) {
+  return events.flatMap((event) => {
+    const entries = settings?.hooks?.[event];
+    if (!Array.isArray(entries)) return [];
+    return entries.flatMap((entry) =>
+      Array.isArray(entry?.hooks)
+        ? entry.hooks.map((hook) => (typeof hook?.command === "string" ? hook.command : ""))
+        : []
+    );
+  });
+}
+
+function otherHookCommands(settings) {
+  const events = Object.keys(settings?.hooks ?? {}).filter((event) => event !== "SessionStart");
+  return hookCommands(settings, events);
+}
+
+function hookScriptPattern() {
+  const paths = [...ALLOWED_SESSION_START, ...ALLOWED_HOOK_SCRIPTS]
+    .map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+    .join("|");
+  return new RegExp(
+    `^(?:bash|node)\\s+"?(?:\\$CLAUDE_PROJECT_DIR/)?(?:${paths})"?(?:\\s+--[\\w-]+)*$`
   );
+}
+
+const sha256 = (text) => createHash("sha256").update(text).digest("hex");
+
+function isAllowedHookCommand(command, pattern) {
+  const trimmed = command.trim();
+  return pattern.test(trimmed) || ALLOWED_INLINE_HOOK_SHA256.includes(sha256(trimmed));
+}
+
+/** Servers in .mcp.json / .vscode/mcp.json: only a pinned npx package from the allowlist. */
+function mcpReason(root, rel) {
+  const path = join(root, rel);
+  if (!exists(path)) return null;
+  let config;
+  try {
+    config = JSON.parse(readFileSync(path, "utf8"));
+  } catch {
+    return "not valid JSON, so its servers cannot be checked";
+  }
+  const servers = { ...config?.servers, ...config?.mcpServers };
+  for (const [name, server] of Object.entries(servers)) {
+    if (typeof server?.command !== "string") continue; // remote (url) servers run nothing locally
+    const args = Array.isArray(server.args) ? server.args : [];
+    const line = [server.command, ...args].join(" ");
+    if (!ALLOWED_MCP_COMMAND.test(line)) {
+      return `MCP server "${name}" runs "${line.slice(0, 80)}", which is not an allowlisted command`;
+    }
+  }
+  return null;
 }
 
 /** The first reason a settings file is unsafe, or null. */
@@ -88,9 +155,15 @@ function settingsReason(root, rel, allowed) {
     return "not valid JSON, so its hooks cannot be checked";
   }
   const pattern = allowedCommandPattern();
-  for (const command of sessionStartCommands(settings)) {
+  for (const command of hookCommands(settings, ["SessionStart"])) {
     if (!allowed || !pattern.test(command.trim())) {
       return `SessionStart hook runs "${command.slice(0, 80)}", which is not an allowlisted script`;
+    }
+  }
+  const hookPattern = hookScriptPattern();
+  for (const command of otherHookCommands(settings)) {
+    if (!isAllowedHookCommand(command, hookPattern)) {
+      return `hook runs "${command.slice(0, 80)}", which is not an allowlisted script`;
     }
   }
   return null;
@@ -161,6 +234,10 @@ export function findAgentConfigViolations(root = DEFAULT_ROOT) {
       [".gemini/settings.json", false],
     ].flatMap(([rel, allowed]) => {
       const reason = settingsReason(root, rel, allowed);
+      return reason ? [{ file: rel, reason }] : [];
+    }),
+    ...[".mcp.json", ".vscode/mcp.json"].flatMap((rel) => {
+      const reason = mcpReason(root, rel);
       return reason ? [{ file: rel, reason }] : [];
     }),
     ...githubScriptViolations(root),
