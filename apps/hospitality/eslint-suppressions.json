@@ -138,11 +138,6 @@
       "count": 1
     }
   },
-  "e2e/rehearsal.spec.ts": {
-    "playwright/no-raw-locators": {
-      "count": 1
-    }
-  },
   "e2e/responsive-audit.spec.ts": {
     "playwright/no-networkidle": {
       "count": 1
