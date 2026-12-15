@@ -8,6 +8,34 @@ function mockTx() {
 }
 
 describe("table-events", () => {
+  it("stamps acted_via 'agent' on a table event made through the agent, actor stays the staff user", async () => {
+    const { tx, create } = mockTx();
+    await recordTableEvent(tx, {
+      tableId: "t1",
+      venueId: "v1",
+      fromStatus: "AVAILABLE",
+      toStatus: "OCCUPIED",
+      actor: staffTableActor("u1", "agent"),
+    });
+    expect(create.mock.calls[0]?.[0].data).toMatchObject({
+      actorType: "staff",
+      actorId: "u1",
+      actedVia: "agent",
+    });
+  });
+
+  it("leaves acted_via unset for a hand-made table change", async () => {
+    const { tx, create } = mockTx();
+    await recordTableEvent(tx, {
+      tableId: "t1",
+      venueId: "v1",
+      fromStatus: "AVAILABLE",
+      toStatus: "OCCUPIED",
+      actor: staffTableActor("u1"),
+    });
+    expect(create.mock.calls[0]?.[0].data.actedVia ?? null).toBeNull();
+  });
+
   it("staffTableActor is the staff user, or the system actor with no user", () => {
     expect(staffTableActor("u1")).toEqual({ type: "staff", id: "u1" });
     expect(staffTableActor(undefined)).toBe(SYSTEM_TABLE_ACTOR);

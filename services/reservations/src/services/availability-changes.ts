@@ -16,6 +16,7 @@ import { revertedDetail } from "./availability-change-detail.js";
 import { returnCarriedOutcomes } from "./closure-carry-outcomes.js";
 import { CONFIG_TABLES, type ConfigInverse } from "./availability-config-plan.js";
 import { prisma } from "./database.js";
+import { actedViaFrom, type ActedVia } from "./reservation-events.js";
 import { SECTION_CLOSURE_MATERIALISED_KIND } from "./section-closure-materialise.js";
 
 /**
@@ -135,6 +136,7 @@ export async function listAvailabilityChanges(
     const items: AvailabilityChangeEntry[] = rows.map((r) => ({
       ...toSummary(r),
       actorName: r.actorName ?? null,
+      actedVia: actedViaFrom(r.actedVia),
       affectedFrom: toDay(r.affectedFrom),
       affectedTo: toDay(r.affectedTo),
       notifiedGuests: r.notifiedGuests,
@@ -193,16 +195,17 @@ export async function revertAvailabilityChange(
     changeId: string;
     actorId: string;
     actorName?: string | null;
+    actedVia?: ActedVia | null;
     expectedVersion: number;
     now: Date;
   },
   client: StoreClient = prisma
 ): Promise<RevertOutcome> {
-  const { venueId, changeId, actorId, actorName, expectedVersion, now } = input;
+  const { venueId, changeId, actorId, actorName, actedVia, expectedVersion, now } = input;
   return inAvailabilityTransaction<SaveOutcome, RevertOutcome>(client, venueId, (tx) =>
     commitSave(
       tx,
-      { venueId, actorId, actorName, version: { expected: expectedVersion }, now },
+      { venueId, actorId, actorName, actedVia, version: { expected: expectedVersion }, now },
       async (state) => {
         const change = await tx.availabilityChange.findFirst({ where: { id: changeId, venueId } });
         if (!change) return refuse({ kind: "change_not_found" });

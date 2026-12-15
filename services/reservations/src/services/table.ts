@@ -13,6 +13,7 @@ import { bookableTableWhere } from "./bookable-tables.js";
 import { inVenueTransaction } from "./in-venue-transaction.js";
 import { getCurrentVenueId } from "./venue-context-store.js";
 import { recordTableEvent, staffTableActor } from "./table-events.js";
+import type { ActedVia } from "./reservation-events.js";
 import { toTable } from "./serializers.js";
 import { transitionTable, TableTransitionError } from "./table-state-machine.js";
 
@@ -203,7 +204,12 @@ export const tableService = {
     }
   },
 
-  async updateStatus(id: string, status: string, userId?: string): Promise<Table | null> {
+  async updateStatus(
+    id: string,
+    status: string,
+    userId?: string,
+    actedVia?: ActedVia | null
+  ): Promise<Table | null> {
     if (!VALID_TABLE_STATUSES.includes(status as TableStatus)) {
       return null;
     }
@@ -224,7 +230,7 @@ export const tableService = {
         venueId: current.venueId,
         fromStatus: current.status,
         toStatus: status as TableStatus,
-        actor: staffTableActor(userId),
+        actor: staffTableActor(userId, actedVia),
       });
       const table = await tx.table.findUnique({ where: { id } });
       return table ? toTable(table) : null;

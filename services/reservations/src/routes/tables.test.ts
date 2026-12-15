@@ -384,9 +384,35 @@ describe("Table Routes", () => {
       expect(tableService.updateStatus).toHaveBeenCalledWith(
         "table-123",
         "OCCUPIED",
-        expect.anything()
+        expect.anything(),
+        null
       );
       expect(stubEvents.emitTableUpdated).toHaveBeenCalledWith(occupiedTable);
+    });
+
+    it("passes acted-via 'agent' to the service when the agent header is set", async () => {
+      vi.mocked(jwtVerify).mockResolvedValueOnce({
+        payload: mockJWTPayload,
+        protectedHeader: { alg: "RS256" },
+      } as never);
+      vi.mocked(tableService.updateStatus).mockResolvedValueOnce({
+        ...mockTable,
+        status: "OCCUPIED" as const,
+      });
+
+      await app.inject({
+        method: "PATCH",
+        url: "/api/v1/tables/table-123/status",
+        headers: { "x-auth-bypass": "true", "x-acted-via": "agent" },
+        payload: { status: "OCCUPIED" },
+      });
+
+      expect(tableService.updateStatus).toHaveBeenCalledWith(
+        "table-123",
+        "OCCUPIED",
+        expect.anything(),
+        "agent"
+      );
     });
 
     it("returns 404 when table not found", async () => {

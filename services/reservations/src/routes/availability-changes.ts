@@ -75,6 +75,7 @@ export const availabilityChangesRoutes: FastifyPluginAsync = async (fastify) => 
           changeId: request.params.changeId,
           actorId: request.user?.id ?? "unknown",
           actorName: actorNameOf(request.user),
+          actedVia: request.actedVia,
           expectedVersion: request.body.expectedVersion,
           now: new Date(),
         });

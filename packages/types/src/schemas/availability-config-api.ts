@@ -211,6 +211,12 @@ export const AvailabilityChangeEntrySchema = AvailabilityChangeSummarySchema.ext
    * works (History then says "a teammate").
    */
   actorName: z.string().nullish(),
+  /**
+   * `"agent"` when the chat agent made the change with the staff member's own token (the actor is
+   * still that staff member); `null` for a change made by hand. Optional so a client talking to an
+   * older API still works.
+   */
+  actedVia: z.literal("agent").nullish(),
 });
 
 /** Most entries one `GET …/availability/changes` page returns. */
