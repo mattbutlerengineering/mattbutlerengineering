@@ -44,9 +44,10 @@ const run = (seconds: number) =>
   });
 
 const hero = () => screen.getByTestId("paper-night");
-const hourButton = (name: string) => within(hero()).getByRole("button", { name });
-const stage = (name: string) =>
-  within(hero()).getByRole("button", { name }).getAttribute("aria-current");
+// An hour button is named "<time>, <scene>" so its visible time is in its name (WCAG 2.5.3).
+const hourButton = (name: string) =>
+  within(hero()).getByRole("button", { name: new RegExp(`, ${name}$`) });
+const stage = (name: string) => hourButton(name).getAttribute("aria-current");
 
 describe("PaperNightHero", () => {
   let setOnScreen: ReturnType<typeof stubObserver>;
@@ -128,7 +129,6 @@ describe("PaperNightHero", () => {
     const pause = within(hero()).getByRole("button", { name: copy.night.pause });
     fireEvent.click(pause);
     expect(pause).toHaveTextContent(copy.night.play);
-    expect(pause).toHaveAttribute("aria-pressed", "true");
     run(20);
     expect(stage(copy.scenes.hero.name)).toBe("step");
 
@@ -208,10 +208,7 @@ describe("PaperNightHero", () => {
       expect(hero()).toHaveAttribute("data-reduced");
       run(30);
       expect(stage(copy.scenes.hero.name)).toBe("step");
-      expect(within(hero()).getByRole("button", { name: copy.night.play })).toHaveAttribute(
-        "aria-pressed",
-        "true"
-      );
+      expect(within(hero()).getByRole("button", { name: copy.night.play })).toBeVisible();
     });
 
     it("still jumps to an hour, at once", () => {

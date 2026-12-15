@@ -85,28 +85,23 @@ export function PaperNightHero({ onSignIn, signingIn }: PaperNightHeroProps) {
         <Text className={`${styles.sub} ${styles.swap}`}>
           {t(`showcase.night.captions.${sceneId}`)}
         </Text>
-      </div>
-      <div className={styles.actions}>
-        <Button
-          variant="primary"
-          size="lg"
-          onClick={onSignIn}
-          isLoading={signingIn}
-          loadingText={t("auth.login.busy")}
-        >
-          {t("auth.login.signIn")}
-        </Button>
-        <a href={`#${FIRST_FEATURE_ID}`} className={styles.seeLink} onClick={scrollToFeatures}>
-          {t("showcase.hero.start")}
-        </a>
+        <div className={styles.actions}>
+          <Button
+            variant="primary"
+            size="lg"
+            onClick={onSignIn}
+            isLoading={signingIn}
+            loadingText={t("auth.login.busy")}
+          >
+            {t("auth.login.signIn")}
+          </Button>
+          <a href={`#${FIRST_FEATURE_ID}`} className={styles.seeLink} onClick={scrollToFeatures}>
+            {t("showcase.hero.start")}
+          </a>
+        </div>
       </div>
       <nav ref={dotsRef} className={styles.dots} aria-label={t("showcase.night.navLabel")}>
-        <Button
-          type="button"
-          className={styles.pause}
-          aria-pressed={!playing}
-          onClick={() => setChosen(!playing)}
-        >
+        <Button type="button" className={styles.pause} onClick={() => setChosen(!playing)}>
           {playing ? t("showcase.night.pause") : t("showcase.night.play")}
         </Button>
         {PAPER_SCENES.map((s, i) => (
@@ -114,7 +109,7 @@ export function PaperNightHero({ onSignIn, signingIn }: PaperNightHeroProps) {
             key={s.id}
             type="button"
             className={styles.dot}
-            aria-label={t(`showcase.scenes.${s.id}.name`)}
+            aria-label={`${clockText(s.hour)}, ${t(`showcase.scenes.${s.id}.name`)}`}
             aria-current={i === current ? "step" : undefined}
             onClick={() => jump(i)}
           >
