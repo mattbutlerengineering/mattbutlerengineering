@@ -28,3 +28,7 @@ Known gaps sit in `scripts/chat-eval-paths-allowlist.json`, a ratchet: an entry 
 ## Consequences
 
 The check lives in `scripts/check-chat-eval-paths.mjs`. It checks coverage of paths, not that the eval scores well; the scorer and baseline are unchanged.
+
+## Enforcement
+
+[`services/agent/src/routes/gen-agent-tools.snapshot.test.ts`](../../services/agent/src/routes/gen-agent-tools.snapshot.test.ts) snapshots the name, description and input schema of every chat tool, and fails if a tool sits in no group or in two. A tool change shows in the snapshot diff for reviewers, next to the tool source edit that already trips the chat-eval path gate (#12070). It supplements the path check and does not replace it: the "Tool-schema snapshot" option above was rejected as the only guard, since it misses prompt, provider and stream changes.

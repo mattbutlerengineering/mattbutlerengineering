@@ -1,0 +1,75 @@
+# actionlint config (ADR-064, #12089). Every `ignore:` entry is an existing
+# shellcheck finding, burned down under tracker #12032. Entries may only
+# shrink: scripts/__tests__/workflow-lint-pin.test.mjs fails if the count
+# exceeds MAX_IGNORE_ENTRIES. Do not add an entry; fix the finding instead.
+paths:
+  .github/workflows/ai-audit.yml:
+    ignore:
+      # burn-down: #12032
+      - "SC2129"
+  .github/workflows/apps-visual.yml:
+    ignore:
+      # burn-down: #12032
+      - "SC2086"
+  .github/workflows/auto-review.yml:
+    ignore:
+      # burn-down: #12032
+      - "SC2129"
+  .github/workflows/auto-rollback.yml:
+    ignore:
+      # burn-down: #12032
+      - "SC2129"
+  .github/workflows/ci.yml:
+    ignore:
+      # burn-down: #12032
+      - "SC2129"
+      # burn-down: #12032
+      - "SC2015"
+  .github/workflows/claude-md-sync.yml:
+    ignore:
+      # burn-down: #12032
+      - "SC2129"
+  .github/workflows/deploy-static.yml:
+    ignore:
+      # burn-down: #12032
+      - "SC2129"
+  .github/workflows/e2e.yml:
+    ignore:
+      # burn-down: #12032
+      - "SC2034"
+  .github/workflows/nightly-compliance.yml:
+    ignore:
+      # burn-down: #12032
+      - "SC2094"
+  .github/workflows/post-deploy-check.yml:
+    ignore:
+      # burn-down: #12032
+      - "SC2129"
+      # burn-down: #12032
+      - "SC2016"
+  .github/workflows/preview-deploy.yml:
+    ignore:
+      # burn-down: #12032
+      - "SC2059"
+  .github/workflows/production-feedback.yml:
+    ignore:
+      # burn-down: #12032
+      - "SC2001"
+      # burn-down: #12032
+      - "SC2129"
+  .github/workflows/reflection-review.yml:
+    ignore:
+      # burn-down: #12032
+      - "SC2129"
+  .github/workflows/rialto-visual.yml:
+    ignore:
+      # burn-down: #12032
+      - "SC2086"
+  .github/workflows/rialto-web-e2e.yml:
+    ignore:
+      # burn-down: #12032
+      - "SC2086"
+  .github/workflows/synthetic-monitoring.yml:
+    ignore:
+      # burn-down: #12032
+      - "SC2129"

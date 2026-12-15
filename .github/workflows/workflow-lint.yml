@@ -1,0 +1,47 @@
+name: Workflow lint
+
+# actionlint over .github/workflows/**, pinned to an exact version and checked
+# against a committed sha256 (ADR-064, #12089). Path-filtered so it bills
+# minutes only on PRs that touch a workflow. Existing findings live in the
+# ratcheted ignore list `.github/actionlint.yaml`; a new finding fails here.
+# Deliberately NOT a `CI Gate` need until the ignore list is burned down.
+# No untrusted input is used anywhere in this workflow.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/**"
+      - ".github/actionlint.yaml"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  ACTIONLINT_VERSION: "1.7.12"
+  ACTIONLINT_SHA256: "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8"
+
+jobs:
+  actionlint:
+    name: actionlint
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
+        with:
+          persist-credentials: false
+
+      - name: Install pinned actionlint
+        run: |
+          set -o pipefail
+          archive="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          curl -fsSL -o "$RUNNER_TEMP/$archive" "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/${archive}"
+          echo "${ACTIONLINT_SHA256}  $RUNNER_TEMP/$archive" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP" actionlint
+          "$RUNNER_TEMP/actionlint" -version | head -n 1 | grep -Fx "$ACTIONLINT_VERSION"
+
+      - name: Lint workflows
+        run: '"$RUNNER_TEMP/actionlint" -no-color -config-file .github/actionlint.yaml'

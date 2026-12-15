@@ -4,6 +4,8 @@ import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { resolveWorkspaceBin } from "../lib/workspace-bin.mjs";
+
 /**
  * The ui-quality capture configs (docs/features/ui-quality-loop/architecture.md
  * § Components "Capture"): each extends its app's base Playwright config,
@@ -33,18 +35,10 @@ const read = (app, file) => readFileSync(join(REPO, "apps", app, file), "utf8");
  * also loads its vitest `*.test.ts` files and throws — unrelated to this).
  */
 function listed(app, config) {
-  const args = [
-    "exec",
-    "playwright",
-    "test",
-    "--config",
-    config,
-    "--list",
-    "--pass-with-no-tests",
-    "ui-quality.capture",
-  ];
-  const out = execFileSync("pnpm", args, {
-    cwd: join(REPO, "apps", app),
+  const args = ["test", "--config", config, "--list", "--pass-with-no-tests", "ui-quality.capture"];
+  const cwd = join(REPO, "apps", app);
+  const out = execFileSync(resolveWorkspaceBin("playwright", cwd), args, {
+    cwd,
     encoding: "utf8",
     // Placeholders: hospitality's base config always loads its `setup`
     // project's auth.setup.ts, which throws at import without these.

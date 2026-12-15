@@ -40,4 +40,5 @@ A new workflow, or a new job in an existing one, that regresses any rule fails `
 - Enforcing check: `scripts/check-workflow-hygiene.mjs` (test: `scripts/__tests__/check-workflow-hygiene.test.mjs`)
 - Ratchet allowlist: `scripts/workflow-hygiene-allowlist.json`
 - Pattern followed: ADR-063, `scripts/check-action-pins.mjs`
+- Also enforced by: actionlint 1.7.12 (#12089), pinned by version and sha256 in `.github/workflows/workflow-lint.yml`, path-filtered to `.github/workflows/**`; ratcheted ignore list `.github/actionlint.yaml` (test: `scripts/__tests__/workflow-lint-pin.test.mjs`, fails if the list grows)
 - Also enforced by: `scripts/check-adr-index.mjs` (test: `scripts/__tests__/check-adr-index.test.mjs`), the same ratchet applied to `docs/adr/README.md` against the ADR files; allowlist `scripts/adr-index-allowlist.json`
