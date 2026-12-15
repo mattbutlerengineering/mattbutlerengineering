@@ -161,6 +161,11 @@
   animation: fill var(--rialto-duration-scene) var(--rialto-ease-smooth) both;
 }
 
+/* Rain falls once through the step, then rests as streaks. */
+.paperStreet[data-playing] [data-motion="rain"] {
+  animation: rain var(--rialto-duration-cinematic) linear 2 both;
+}
+
 /* After the shorthands above: each resets animation-delay, so the phase offset must follow them. */
 .paperStreet[data-playing] [data-motion] {
   animation-delay: calc(var(--phase) * var(--rialto-duration-cinematic) * -1);
@@ -211,6 +216,17 @@
   to {
     opacity: 0;
     transform: translate(1500px, -60px);
+  }
+}
+
+@keyframes rain {
+  from {
+    opacity: 0;
+    transform: translateY(-40px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
   }
 }
 

@@ -1,10 +1,12 @@
 import { describe, it, expect } from "vitest";
 import { buildPaperStreet, type PaperShape } from "../paper-street.js";
-import { BOOK_ROWS, nightArtState } from "./night-art.js";
+import { BOOK_ROWS, TABLE_COUNT, nightArtState } from "./night-art.js";
 
 function flatten(shapes: readonly PaperShape[]): PaperShape[] {
   return shapes.flatMap((shape) => [shape, ...flatten(shape.children ?? [])]);
 }
+
+const CALM = { rain: false, terraceBlocked: false, tableFill: 0, note: null } as const;
 
 const part = (state: ReturnType<typeof nightArtState>, name: string) =>
   buildPaperStreet(23, state ?? undefined)
@@ -13,10 +15,10 @@ const part = (state: ReturnType<typeof nightArtState>, name: string) =>
 
 describe("nightArtState", () => {
   it("sets the afternoon, prep and doors steps, and leaves later steps to later slices", () => {
-    expect(nightArtState(0)).toEqual({ sun: "high", signLit: false, bookFill: 0 });
-    expect(nightArtState(1)).toEqual({ sun: "high", signLit: false, bookFill: 0 });
-    expect(nightArtState(2)).toEqual({ sun: "low", signLit: true, bookFill: 1 });
-    expect(nightArtState(3)).toBeNull();
+    expect(nightArtState(0)).toEqual({ ...CALM, sun: "high", signLit: false, bookFill: 0 });
+    expect(nightArtState(1)).toEqual({ ...CALM, sun: "high", signLit: false, bookFill: 0 });
+    expect(nightArtState(2)).toEqual({ ...CALM, sun: "low", signLit: true, bookFill: 1 });
+    expect(nightArtState(6)).toBeNull();
   });
 
   it("lights the sign only at the doors, and fills the book only from there", () => {
@@ -38,7 +40,7 @@ describe("buildPaperStreet with a night state", () => {
     expect(high).toBeDefined();
     expect(low).toBeDefined();
     expect(Number(low?.attrs["cy"])).toBeGreaterThan(Number(high?.attrs["cy"]));
-    expect(part({ sun: "set", signLit: true, bookFill: 1 }, "sun")).toHaveLength(0);
+    expect(part({ ...CALM, sun: "set", signLit: true, bookFill: 1 }, "sun")).toHaveLength(0);
   });
 
   it("fills the booking book row by row, the rows staggered for the scroll-in", () => {
@@ -47,7 +49,7 @@ describe("buildPaperStreet with a night state", () => {
     expect(rows).toHaveLength(BOOK_ROWS);
     expect(rows.every((row) => row.motion === "fill")).toBe(true);
     expect(new Set(rows.map((row) => row.phase)).size).toBe(BOOK_ROWS);
-    expect(part({ sun: "low", signLit: true, bookFill: 0.5 }, "book-row")).toHaveLength(
+    expect(part({ ...CALM, sun: "low", signLit: true, bookFill: 0.5 }, "book-row")).toHaveLength(
       BOOK_ROWS / 2
     );
   });
@@ -61,6 +63,48 @@ describe("buildPaperStreet with a night state", () => {
     expect(added.length).toBeGreaterThan(0);
     for (const shape of added) {
       expect(shape.tone ?? shape.children?.[0]?.tone).toBeDefined();
+      for (const key of ["fill", "stroke", "color", "style"])
+        expect(shape.attrs[key] ?? "none").toBe("none");
+    }
+  });
+});
+
+describe("the rush, the assistant and the guest steps", () => {
+  it("sets the evening: tables fill, then rain and a blocked terrace, then the late note", () => {
+    const [rush, assistant, guest] = [3, 4, 5].map((i) => nightArtState(i));
+    expect(rush).toMatchObject({
+      sun: "set",
+      signLit: true,
+      rain: false,
+      tableFill: 1,
+      note: null,
+    });
+    expect(assistant).toMatchObject({ rain: true, terraceBlocked: true, note: "terrace" });
+    expect(guest).toMatchObject({ rain: true, terraceBlocked: true, note: "late" });
+  });
+
+  it("seats the tables against the clock, staggered for the scroll-in", () => {
+    expect(part(nightArtState(2), "table")).toHaveLength(0);
+    const tables = part(nightArtState(3), "table");
+    expect(tables).toHaveLength(TABLE_COUNT);
+    expect(tables.every((t) => t.motion === "fill")).toBe(true);
+    expect(new Set(tables.map((t) => t.phase)).size).toBe(TABLE_COUNT);
+  });
+
+  it("starts the rain and closes the terrace only when the state says so", () => {
+    expect(part(nightArtState(3), "rain-drop")).toHaveLength(0);
+    expect(part(nightArtState(4), "rain-drop").length).toBeGreaterThan(0);
+    expect(part(nightArtState(3), "terrace-block")).toHaveLength(0);
+    expect(part(nightArtState(4), "terrace-block")).toHaveLength(1);
+  });
+
+  it("names a tone for every new shape and never a colour", () => {
+    const added = ["table", "rain-drop", "terrace-block"].flatMap((n) =>
+      part(nightArtState(4), n).concat(part(nightArtState(3), n))
+    );
+    expect(added.length).toBeGreaterThan(0);
+    for (const shape of added) {
+      expect(shape.tone).toBeDefined();
       for (const key of ["fill", "stroke", "color", "style"])
         expect(shape.attrs[key] ?? "none").toBe("none");
     }
