@@ -1,8 +1,8 @@
 {
-  "generated_at": "2026-12-14T19:05:25.563Z",
+  "generated_at": "2026-12-15T04:58:38.258Z",
   "period": {
-    "start": "2026-12-07",
-    "end": "2026-12-14"
+    "start": "2026-12-08",
+    "end": "2026-12-15"
   },
   "sensors": {
     "acmm": {
@@ -18,6 +18,14 @@
     "prMetrics": {
       "available": true,
       "latest": {
+        "date": "2026-12-15",
+        "window_days": 30,
+        "total_ai_prs": 965,
+        "merged": 943,
+        "rejected": 22,
+        "acceptance_rate": 0.98
+      },
+      "previous": {
         "date": "2026-12-07",
         "window_days": 30,
         "total_ai_prs": 665,
@@ -25,15 +33,7 @@
         "rejected": 17,
         "acceptance_rate": 0.97
       },
-      "previous": {
-        "date": "2026-11-30",
-        "window_days": 30,
-        "total_ai_prs": 610,
-        "merged": 602,
-        "rejected": 8,
-        "acceptance_rate": 0.99
-      },
-      "entry_count": 21
+      "entry_count": 22
     },
     "metricsFreshness": {
       "available": true,
@@ -42,84 +42,84 @@
         {
           "metric": "review-burden",
           "state": "fresh",
-          "age_days": 0.69,
+          "age_days": 1.1,
           "latest": "2026-12-14T02:33:46.267Z",
           "max_age_days": 3
         },
         {
           "metric": "queue-telemetry",
           "state": "fresh",
-          "age_days": 0.72,
-          "latest": "2026-12-14T01:51:20.000Z",
+          "age_days": 0.02,
+          "latest": "2026-12-15T04:34:17.000Z",
           "max_age_days": 3
         },
         {
           "metric": "queueEfficiency",
           "state": "fresh",
-          "age_days": 0.8,
+          "age_days": 1.21,
           "latest": "2026-12-14T00:00:00.000Z",
           "max_age_days": 5
         },
         {
           "metric": "sdlcSpeed",
           "state": "fresh",
-          "age_days": 0.8,
+          "age_days": 1.21,
           "latest": "2026-12-14T00:00:00.000Z",
           "max_age_days": 14
         },
         {
           "metric": "lighthouse",
           "state": "fresh",
-          "age_days": 7.8,
-          "latest": "2026-12-07T00:00:00.000Z",
+          "age_days": 0.21,
+          "latest": "2026-12-15T00:00:00.000Z",
           "max_age_days": 21
         },
         {
           "metric": "sentry-errors",
           "state": "fresh",
-          "age_days": 0.8,
+          "age_days": 1.21,
           "latest": "2026-12-14T00:00:00.000Z",
           "max_age_days": 5
         },
         {
           "metric": "audit-coverage",
           "state": "fresh",
-          "age_days": 6.8,
+          "age_days": 7.21,
           "latest": "2026-12-08T00:00:00.000Z",
           "max_age_days": 21
         },
         {
           "metric": "mutation-score",
           "state": "fresh",
-          "age_days": 7.8,
+          "age_days": 8.21,
           "latest": "2026-12-07T00:00:00.000Z",
           "max_age_days": 21
         },
         {
           "metric": "ai-issue-feedback",
           "state": "fresh",
-          "age_days": 0.69,
-          "latest": "2026-12-14T02:37:55.613Z",
+          "age_days": 0.41,
+          "latest": "2026-12-14T19:14:30.814Z",
           "max_age_days": 5
         },
         {
           "metric": "shipped-features",
           "state": "fresh",
-          "age_days": 1.6,
+          "age_days": 2.02,
           "latest": "2026-12-13T04:35:50.000Z",
           "max_age_days": 14
         },
         {
           "metric": "marketing-metrics",
           "state": "fresh",
-          "age_days": 1.01,
+          "age_days": 1.42,
           "latest": "2026-12-13T18:57:13.088Z",
           "max_age_days": 3
         },
         {
           "metric": "search-console",
           "state": "fresh",
-          "age_days": 0.69,
+          "age_days": 1.1,
           "latest": "2026-12-14T02:37:55.662Z",
           "max_age_days": 5
         }
@@ -140,62 +140,62 @@
     },
     "productionHealth": {
       "available": true,
-      "collected_at": "2026-12-14T03:16:14Z",
+      "collected_at": "2026-12-15T00:34:26Z",
       "endpoints": [
         {
           "name": "users-health",
           "status": "healthy",
           "http_code": 200,
-          "latency_ms": 224
+          "latency_ms": 328
         },
         {
           "name": "marketing-site",
           "status": "healthy",
           "http_code": 200,
-          "latency_ms": 227
+          "latency_ms": 277
         },
         {
           "name": "hospitality-site",
           "status": "healthy",
           "http_code": 200,
-          "latency_ms": 619
+          "latency_ms": 123
         },
         {
           "name": "rialto-storybook",
           "status": "healthy",
           "http_code": 200,
-          "latency_ms": 149
+          "latency_ms": 174
         }
       ]
     },
     "prCategoryMetrics": {
       "available": true,
-      "total_prs": 94,
-      "total_merged": 92,
-      "total_closed_without_merge": 2,
+      "total_prs": 90,
+      "total_merged": 85,
+      "total_closed_without_merge": 5,
       "by_category": {
-        "tier:standard": {
-          "merged": 49,
-          "closed_without_merge": 2,
-          "acceptance_rate": 0.96
+        "tier:sensitive": {
+          "merged": 23,
+          "closed_without_merge": 0,
+          "acceptance_rate": 1
         },
-        "dependencies": {
+        "tier:standard": {
+          "merged": 51,
+          "closed_without_merge": 5,
+          "acceptance_rate": 0.91
+        },
+        "tier:critical": {
           "merged": 3,
           "closed_without_merge": 0,
           "acceptance_rate": 1
         },
-        "tier:sensitive": {
-          "merged": 21,
-          "closed_without_merge": 0,
-          "acceptance_rate": 1
-        },
         "tier:trivial": {
-          "merged": 15,
+          "merged": 5,
           "closed_without_merge": 0,
           "acceptance_rate": 1
         },
-        "tier:critical": {
-          "merged": 4,
+        "dependencies": {
+          "merged": 3,
           "closed_without_merge": 0,
           "acceptance_rate": 1
         }
@@ -205,16 +205,16 @@
       "available": true,
       "attribution_only": true,
       "spend_today_usd": 0,
-      "spend_7d_usd": 1.11,
-      "sessions_7d": 8,
-      "avg_cost_per_session": 0.14,
-      "total_input_tokens_7d": 44,
-      "total_output_tokens_7d": 5152,
-      "avg_turns_per_session": 2.75,
+      "spend_7d_usd": 0.76,
+      "sessions_7d": 7,
+      "avg_cost_per_session": 0.11,
+      "total_input_tokens_7d": 32,
+      "total_output_tokens_7d": 3951,
+      "avg_turns_per_session": 2.2857142857142856,
       "queue": {
-        "sessions_7d": 4,
-        "sessions_without_usage_7d": 199,
-        "tokens_7d": 585184,
+        "sessions_7d": 3,
+        "sessions_without_usage_7d": 245,
+        "tokens_7d": 462213,
         "cost_7d_usd": null,
         "cost_known_sessions_7d": 0
       }
@@ -224,37 +224,44 @@
       "spend_today_usd": 0,
       "spend_7d_usd": 0,
       "spend_30d_usd": 0,
-      "cache_read_tokens": 262905,
-      "output_tokens": 418,
-      "cache_creation_tokens": 38200,
-      "cache_hit_rate": 0.8731,
+      "cache_read_tokens": 163720314,
+      "output_tokens": 644327,
+      "cache_creation_tokens": 2145374,
+      "cache_hit_rate": 0.9871,
       "by_model": {
         "claude-sonnet-5": {
           "cost": 0,
-          "input_tokens": 6,
-          "output_tokens": 418,
-          "cache_read_tokens": 262905,
-          "cache_creation_tokens": 38200
+          "input_tokens": 1882,
+          "output_tokens": 466811,
+          "cache_read_tokens": 158308155,
+          "cache_creation_tokens": 1576690
+        },
+        "claude-haiku-5-5": {
+          "cost": 0,
+          "input_tokens": 284,
+          "output_tokens": 177516,
+          "cache_read_tokens": 5412159,
+          "cache_creation_tokens": 568684
         }
       }
     },
     "ciHealth": {
       "available": true,
       "total_runs": 30,
-      "completed": 30,
-      "passed": 19,
+      "completed": 24,
+      "passed": 17,
       "failed": 0,
       "phantom": 0,
       "pass_rate_pct": 100,
       "most_recent": {
-        "databaseId": 49365260196,
+        "databaseId": 49467261066,
         "status": "completed",
         "conclusion": "skipped",
-        "createdAt": "2026-12-14T18:51:14Z",
-        "name": "Auto-Rollback on Agent Regression",
+        "createdAt": "2026-12-15T04:58:39Z",
+        "name": "Claude",
         "headBranch": "main",
-        "headSha": "06a73e93d1ef5ef67ae51fcdeea3f3829a6052f1",
-        "event": "workflow_run"
+        "headSha": "622f77a05fff39813dd166bc482f18d74a02e5ad",
+        "event": "issue_comment"
       }
     },
     "lighthouse": {
@@ -265,42 +272,42 @@
         {
           "url": "/acmm.html",
           "scores": {
+            "performance": 0.99,
+            "a11y": 1,
+            "best-practices": 1,
+            "seo": 1
+          },
+          "last_audit": "2026-12-15"
+        },
+        {
+          "url": "/rialto/index.html",
+          "scores": {
             "performance": 1,
             "a11y": 1,
             "best-practices": 1,
             "seo": 1
           },
-          "last_audit": "2026-12-07"
-        },
-        {
-          "url": "/rialto/index.html",
-          "scores": {
-            "performance": 0.99,
-            "a11y": 0.96,
-            "best-practices": 1,
-            "seo": 0.63
-          },
-          "last_audit": "2026-12-07"
+          "last_audit": "2026-12-15"
         },
         {
           "url": "/ai-health.html",
           "scores": {
-            "performance": 0.92,
+            "performance": 0.98,
             "a11y": 1,
             "best-practices": 1,
             "seo": 1
           },
-          "last_audit": "2026-12-07"
+          "last_audit": "2026-12-15"
         },
         {
           "url": "/rialto/privacy.html",
           "scores": {
-            "performance": 0.99,
-            "a11y": 0.96,
+            "performance": 1,
+            "a11y": 1,
             "best-practices": 1,
-            "seo": 0.63
+            "seo": 1
           },
-          "last_audit": "2026-12-07"
+          "last_audit": "2026-12-15"
         },
         {
           "url": "/index.html",
@@ -310,84 +317,75 @@
             "best-practices": 1,
             "seo": 1
           },
-          "last_audit": "2026-12-07"
+          "last_audit": "2026-12-15"
         },
         {
           "url": "/rialto/visual-test.html",
           "scores": {
-            "performance": 0.99,
-            "a11y": 0.96,
+            "performance": 0.98,
+            "a11y": 1,
             "best-practices": 1,
             "seo": 0.63
           },
-          "last_audit": "2026-12-07"
+          "last_audit": "2026-12-15"
         },
         {
           "url": "/metrics.html",
+          "scores": {
+            "performance": 0.99,
+            "a11y": 1,
+            "best-practices": 1,
+            "seo": 1
+          },
+          "last_audit": "2026-12-15"
+        },
+        {
+          "url": "/rialto/components/accordion.html",
+          "scores": {
+            "performance": 0.99,
+            "a11y": 1,
+            "best-practices": 1,
+            "seo": 1
+          },
+          "last_audit": "2026-12-15"
+        },
+        {
+          "url": "/observability.html",
           "scores": {
             "performance": 1,
             "a11y": 1,
             "best-practices": 1,
             "seo": 1
           },
-          "last_audit": "2026-12-07"
+          "last_audit": "2026-12-15"
         },
         {
-          "url": "/shipped.html",
+          "url": "/rialto/components/agent-activity.html",
           "scores": {
             "performance": 0.99,
             "a11y": 1,
             "best-practices": 1,
             "seo": 1
           },
-          "last_audit": "2026-12-07"
-        },
-        {
-          "url": "/rialto/components/accordion.html",
-          "scores": {
-            "performance": 0.99,
-            "a11y": 0.96,
-            "best-practices": 1,
-            "seo": 0.63
-          },
-          "last_audit": "2026-12-07"
-        },
-        {
-          "url": "/rialto/components/alert.html",
-          "scores": {
-            "performance": 0.99,
-            "a11y": 0.96,
-            "best-practices": 1,
-            "seo": 0.63
-          },
-          "last_audit": "2026-12-07"
+          "last_audit": "2026-12-15"
         }
       ],
       "previous": {
-        "collected_on": "2026-11-30",
+        "collected_on": "2026-12-07",
         "surfaces": [
           {
             "url": "/acmm.html",
             "scores": {
-              "performance": 0.99,
+              "performance": 1,
               "a11y": 1,
               "best-practices": 1,
-              "seo": 0.63
+              "seo": 1
             }
           },
           {
             "url": "/rialto/index.html",
             "scores": {
-              "performance": 1,
-              "a11y": 0.96,
-              "best-practices": 1,
-              "seo": 0.63
-            }
-          },
-          {
-            "url": "/rialto/privacy.html",
-            "scores": {
-              "performance": 1,
+              "performance": 0.99,
               "a11y": 0.96,
               "best-practices": 1,
               "seo": 0.63
@@ -396,16 +394,16 @@
           {
             "url": "/ai-health.html",
             "scores": {
-              "performance": 0.99,
+              "performance": 0.92,
               "a11y": 1,
               "best-practices": 1,
-              "seo": 0.63
+              "seo": 1
             }
           },
           {
-            "url": "/rialto/visual-test.html",
+            "url": "/rialto/privacy.html",
             "scores": {
-              "performance": 1,
+              "performance": 0.99,
               "a11y": 0.96,
               "best-practices": 1,
               "seo": 0.63
@@ -421,9 +419,9 @@
             }
           },
           {
-            "url": "/rialto/components/accordion.html",
+            "url": "/rialto/visual-test.html",
             "scores": {
-              "performance": 1,
+              "performance": 0.99,
               "a11y": 0.96,
               "best-practices": 1,
               "seo": 0.63
@@ -432,19 +430,10 @@
           {
             "url": "/metrics.html",
             "scores": {
-              "performance": 0.99,
+              "performance": 1,
               "a11y": 1,
               "best-practices": 1,
-              "seo": 0.63
-            }
-          },
-          {
-            "url": "/rialto/components/alert.html",
-            "scores": {
-              "performance": 1,
-              "a11y": 0.96,
-              "best-practices": 1,
-              "seo": 0.63
+              "seo": 1
             }
           },
           {
@@ -452,6 +441,24 @@
             "scores": {
               "performance": 0.99,
               "a11y": 1,
+              "best-practices": 1,
+              "seo": 1
+            }
+          },
+          {
+            "url": "/rialto/components/accordion.html",
+            "scores": {
+              "performance": 0.99,
+              "a11y": 0.96,
+              "best-practices": 1,
+              "seo": 0.63
+            }
+          },
+          {
+            "url": "/rialto/components/alert.html",
+            "scores": {
+              "performance": 0.99,
+              "a11y": 0.96,
               "best-practices": 1,
               "seo": 0.63
             }
@@ -461,16 +468,16 @@
     },
     "issues": {
       "available": true,
-      "open": 74,
+      "open": 75,
       "created_7d": 200,
       "closed_7d": 200,
       "closure_rate": 100,
-      "queue_depth": 1,
+      "queue_depth": 14,
       "agent_failed": 0
     },
     "issueFeedback": {
       "available": true,
-      "collected_at": "2026-12-14T02:37:55.613Z",
+      "collected_at": "2026-12-14T19:14:30.814Z",
       "category_count": 8,
       "unhealthy_categories": [],
       "categories": {
@@ -482,18 +489,11 @@
           "rejection_rate": 0.08256880733944955
         },
         "ci-fix": {
-          "total": 59,
-          "accepted": 38,
-          "rejected": 1,
-          "wontfix": 20,
-          "rejection_rate": 0.01694915254237288
-        },
-        "audit": {
-          "total": 13,
-          "accepted": 4,
-          "rejected": 4,
-          "wontfix": 5,
-          "rejection_rate": 0.3076923076923077
+          "total": 56,
+          "accepted": 35,
+          "rejected": 2,
+          "wontfix": 19,
+          "rejection_rate": 0.03571428571428571
         },
         "agent-failed": {
           "total": 1,
@@ -502,12 +502,19 @@
           "wontfix": 0,
           "rejection_rate": 0
         },
+        "audit": {
+          "total": 14,
+          "accepted": 5,
+          "rejected": 5,
+          "wontfix": 4,
+          "rejection_rate": 0.35714285714285715
+        },
         "meta-improvement": {
-          "total": 11,
-          "accepted": 6,
+          "total": 13,
+          "accepted": 7,
           "rejected": 2,
-          "wontfix": 3,
-          "rejection_rate": 0.18181818181818182
+          "wontfix": 4,
+          "rejection_rate": 0.15384615384615385
         },
         "dependencies": {
           "total": 2,
@@ -544,17 +551,17 @@
     },
     "sessionLogs": {
       "available": true,
-      "total_logs": 0,
-      "logs_7d": 0,
-      "total_commits_7d": 0,
+      "total_logs": 79,
+      "logs_7d": 79,
+      "total_commits_7d": 1580,
       "unique_branches_7d": 0,
       "branches_7d": []
     },
     "codeChurn": {
       "available": true,
       "churn_rate": 0.001,
-      "total_lines_added_7d": 1343447,
-      "lines_churned_7d": 842,
+      "total_lines_added_7d": 1346619,
+      "lines_churned_7d": 1020,
       "window_days": 7,
       "churn_threshold": 0.3
     },
@@ -664,29 +671,89 @@
     },
     "flakyTests": {
       "available": true,
-      "flaky_count": 1,
+      "flaky_count": 2,
       "flaky_tests": [
         {
-          "testName": "scripts/__tests__/turbo-task-inputs.test.mjs > @mbe/hospitality test/test:coverage hashes ignore unread docs > a markdown-only edit to an unread doc leaves the hash unchanged (docs/reference.md)",
-          "sha": "9984c8d118765bc762f5de5a024040323bd98d24",
+          "testName": "scripts/__tests__/turbo-task-inputs.test.mjs > app typecheck hashes see e2e/, root-level tests, and allowJs imports > @mbe/hospitality#typecheck responds to apps/hospitality/e2e/auth.spec.ts",
+          "sha": "9f83ab2052a2ad8388254ffd6dfb4f324522c3a6",
+          "passCount": 1,
+          "failCount": 1
+        },
+        {
+          "testName": "src/services/availability-migration.golden.test.ts > legacy -> availability rows: slots are identical before and after > seed: The Grand Bistro in America/Los_Angeles from 2026-10-26",
+          "sha": "5f7385979e8b04d3abbcc76f5817a73a6a72e630",
           "passCount": 1,
           "failCount": 1
         }
       ],
-      "total_runs": 1287049,
-      "window_shas": 91
+      "total_runs": 1519537,
+      "window_shas": 79
     },
     "e2eStability": {
       "available": true,
       "consecutive_failures": 0,
       "total_runs": 30,
-      "total_non_frontend_runs": 3,
-      "summary": "E2E stable: no consecutive failures on non-frontend runs (3 runs checked)"
+      "total_non_frontend_runs": 4,
+      "summary": "E2E stable: no consecutive failures on non-frontend runs (4 runs checked)"
     },
     "queueEfficiency": {
-      "available": false,
-      "reason": "query_error",
-      "error": "spawnSync /opt/node22/bin/node ETIMEDOUT"
+      "available": true,
+      "composite": 0.902,
+      "sub_metrics": {
+        "issues_merged": 353,
+        "first_pass_success_rate": 0.853,
+        "median_time_to_merge_hours": 0.4,
+        "median_rework_cycles": 0,
+        "cost_per_issue_usd": null,
+        "cost_coverage_n": 0,
+        "review_coverage": 0.792,
+        "review_coverage_n": 231,
+        "review_coverage_unmeasured_n": 46,
+        "review_coverage_unmeasured_share": 0.199,
+        "review_coverage_trail": [
+          {
+            "value": 0.79,
+            "n": 214
+          },
+          {
+            "value": 0.794,
+            "n": 223
+          },
+          {
+            "value": 0.792,
+            "n": 231
+          }
+        ]
+      },
+      "distribution": {
+        "size:s": {
+          "count": 114,
+          "avg_commits": 1.5,
+          "avg_ttm_hours": 1.1
+        },
+        "size:m": {
+          "count": 92,
+          "avg_commits": 2.2,
+          "avg_ttm_hours": 1.7
+        },
+        "size:xs": {
+          "count": 100,
+          "avg_commits": 1.1,
+          "avg_ttm_hours": 0.5
+        },
+        "size:l": {
+          "count": 24,
+          "avg_commits": 3,
+          "avg_ttm_hours": 1.2
+        },
+        "size:xl": {
+          "count": 23,
+          "avg_commits": 5.2,
+          "avg_ttm_hours": 1.7
+        }
+      },
+      "baseline": null,
+      "regressions": []
     }
   },
   "thresholds": {
@@ -702,7 +769,7 @@
   },
   "regressions": [],
   "summary": {
-    "sensors_available": 19,
+    "sensors_available": 20,
     "sensors_total": 20,
     "regressions_detected": 0,
     "status": "healthy"

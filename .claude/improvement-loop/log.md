@@ -1265,6 +1265,16 @@ None open (`agent-skip`: 0).
 - **Coverage before this fire:** 90.1% (156/173; exit 1 breach — 17 rialto-web agent components uncovered). After: 100% (173/173).
 - Blockers / stopped filing / pipeline bugs: none.
 
+## 2026-12-15
+
+**queueEfficiency:** composite 0.902 (baseline n/a) — healthy
+**Difficulty distribution:** size:s:114, size:m:92, size:xs:100, size:l:24, size:xl:23
+**Issues filed:** 0
+
+**context:** median 174k tokens/worker, n=3 (prior 127k, +36%) · prompt 126 KB
+
+**tooling:** nothing new
+
 ## 2026-12-15 — mbe-evening
 
 ### Metrics
