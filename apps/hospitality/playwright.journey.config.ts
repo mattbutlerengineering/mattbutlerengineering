@@ -8,7 +8,7 @@ import { defineConfig, devices } from "@playwright/test";
  *   - no `webServer` — nothing is built or served, we hit production;
  *   - no `setup` project — the journey does its own ROPC sign-in because it
  *     also needs the raw access token for API sweep/cleanup;
- *   - `retries: 0` — a retry would re-run venue creation against prod.
+ *   - zero retries (set below) — a retry would re-run venue creation against prod.
  * The PR-time suite excludes ./e2e/journeys via its own `testIgnore`.
  */
 export default defineConfig({

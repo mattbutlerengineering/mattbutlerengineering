@@ -1,9 +1,3 @@
 {
-  "_comment": "Ratchet allowlist for scripts/check-workflow-hygiene.mjs (ADR-064). Entries only shrink: fix the gap, delete the entry.",
-  "job-timeout": {
-    "secret-rotation-reminder.yml": ["check-rotation"],
-    "secret-scan.yml": ["gitleaks"],
-    "storybook.yml": ["build", "deploy"],
-    "visual-diff-ref-sweep.yml": ["sweep"]
-  }
+  "_comment": "Ratchet allowlist for scripts/check-workflow-hygiene.mjs (ADR-064). Entries only shrink: fix the gap, delete the entry."
 }

@@ -649,6 +649,19 @@ new weekday schedule slot** (see Plan budget below).
   needs a guardrail path, a security fix or a product decision become issues.
 - **Guardrails:** at most one of its PRs open at once; never weakens a gate.
 
+## `mbe-big-ideas`
+
+> **Prompt:** [`routines/mbe-big-ideas.md`](./routines/mbe-big-ideas.md).
+> This section describes intent; the file is the prompt. Manifest:
+> `scripts/routines/mbe-big-ideas.json` (pr-title signature, `periodDays: 7`).
+
+- **When:** Mondays 07:13 PT (`CRON_TZ=America/Los_Angeles 13 7 * * 1`). Model: opus.
+- **What it does:** brainstorms six bold hospitality-software ideas (five plus a
+  wildcard) and opens one docs-only PR, `docs(ideas): weekly big-ideas <date>`,
+  under `docs/ideas/` (#12137).
+- **Guardrails:** never merges, files issues or applies `ready`; the Owner
+  promotes an idea by hand.
+
 ## Plan budget (Max 20x)
 
 The Max 20x plan has far more scheduled-run headroom than Max 5x, shared with

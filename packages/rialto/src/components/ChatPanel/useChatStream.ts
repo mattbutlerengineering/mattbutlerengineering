@@ -13,6 +13,7 @@ import type {
   ChatQuestion,
   FieldDescriptor,
   PendingAction,
+  RemoteChatPage,
   ResourceCardData,
 } from "./types.js";
 import { useAgentProgress, usePlanAnswer } from "./agentSteps.js";
@@ -42,6 +43,8 @@ import {
   subscribeToConfirms,
   subscribeToConversation,
 } from "./conversationStore.js";
+import { fromRemote, mergeUnsynced, sentStates } from "./remoteConversation.js";
+import { createRemoteSync, type RemoteSync } from "./remoteSync.js";
 import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
 
 export type { ChatMessage, ChatMessageElement, ChatSource, FieldDescriptor, PendingAction };
@@ -64,6 +67,9 @@ import {
 } from "./chatStreamWire.js";
 export type { ChatStreamRequest, ChatStreamFn, UseChatStreamOptions, UseChatStreamReturn };
 
+/** How often a chat looks for turns another tab or device stored. */
+const REFRESH_MS = 15_000;
+
 export function useChatStream({
   api,
   stream,
@@ -71,6 +77,7 @@ export function useChatStream({
   requestContext,
   onQueueReturned,
   storageKey,
+  remote,
 }: UseChatStreamOptions): UseChatStreamReturn {
   const { messages: t } = useRialtoLocale();
   const [stored] = useState(() => (storageKey ? loadConversation(storageKey) : null));
@@ -112,6 +119,37 @@ export function useChatStream({
   );
   // Identifies this chat to the store, which does not echo a save back to its saver.
   const [storeSource] = useState(() => ({}));
+  // The host's stored copy, read through a ref so a new adapter object (a refreshed token) is used.
+  const remoteRef = useRef(remote);
+  const conversationIdRef = useRef(conversationId);
+  const tRef = useRef(t);
+  // Replies whose confirmed write was reported saved: the stored copy records it.
+  const confirmedAtRef = useRef(new Set<number>());
+  const earliestRef = useRef(0);
+  const loadingEarlierRef = useRef(false);
+  const [hasEarlier, setHasEarlier] = useState(false);
+  const [isLoadingEarlier, setIsLoadingEarlier] = useState(false);
+  const [sync] = useState<RemoteSync | null>(() =>
+    remote && storageKey
+      ? createRemoteSync(
+          remote,
+          stored?.remoteId,
+          (id) => {
+            const kept = loadConversation(storageKey);
+            if (kept) saveConversation(storageKey, { ...kept, remoteId: id }, {}, false);
+          },
+          {
+            syncedThrough: stored?.syncedThrough,
+            onSynced: (key) => {
+              const kept = loadConversation(storageKey);
+              if (kept) saveConversation(storageKey, { ...kept, syncedThrough: key }, {}, false);
+            },
+          }
+        )
+      : null
+  );
+  // What this chat showed when it mounted: a stored copy that arrives later only replaces that.
+  const initialMessagesRef = useRef(messages);
   // The messages last read from the store: saving them again would only echo.
   // Null after a reload that added notes, so the effect below keeps them.
   const syncedRef = useRef<ChatMessage[] | null>(reloadedNotes ? null : (stored?.messages ?? null));
@@ -161,6 +199,16 @@ export function useChatStream({
   }, [getAccessToken]);
 
   useEffect(() => {
+    remoteRef.current = remote;
+    if (remote) sync?.use(remote);
+  }, [remote, sync]);
+
+  useEffect(() => {
+    conversationIdRef.current = conversationId;
+    tRef.current = t;
+  }, [conversationId, t]);
+
+  useEffect(() => {
     streamRef.current = stream;
   }, [stream]);
 
@@ -208,6 +256,12 @@ export function useChatStream({
       const all = messagesRef.current;
       const settled = all.slice(0, all.map((m) => m.role).lastIndexOf("assistant") + 1);
       if (settled.length === 0) return;
+      void sync?.push({
+        messages: settled,
+        marks: pendingMarks(entriesRef.current, settled.length),
+        entries: entriesRef.current,
+        saved: confirmedAtRef.current,
+      });
       // A chat with no proposal keeps marks it did not write itself while another chat
       // holds the key or has a confirmed write in flight; its own old marks are cleared.
       const othersMarks =
@@ -236,12 +290,18 @@ export function useChatStream({
       knownRef.current = settled.length;
       saveConversation(
         storageKey,
-        { conversationId: id, messages: settled, ...marks },
+        {
+          conversationId: id,
+          messages: settled,
+          ...marks,
+          ...(sync?.remoteId() ? { remoteId: sync.remoteId() } : {}),
+          ...(sync?.syncedThrough() ? { syncedThrough: sync.syncedThrough() } : {}),
+        },
         storeSource,
         messagesChanged
       );
     },
-    [storageKey, storeSource, takeIn]
+    [storageKey, storeSource, takeIn, sync]
   );
 
   useEffect(() => {
@@ -258,6 +318,10 @@ export function useChatStream({
     syncedRef.current = null;
     knownRef.current = 0;
     ownMarksRef.current = JSON.stringify({ pending: [], unconfirmed: [] });
+    sync?.reset();
+    confirmedAtRef.current = new Set();
+    earliestRef.current = 0;
+    setHasEarlier(false);
     setQueued(null);
     setIsStreaming(false);
     setMessages([]);
@@ -268,7 +332,7 @@ export function useChatStream({
     clearAgent();
     setPermissionDenials([]);
     setConversationId(crypto.randomUUID());
-  }, [setMessages, setEntries, clearAgent]);
+  }, [setMessages, setEntries, clearAgent, sync]);
 
   // Another chat with the same key finished a turn or started over: show what it shows.
   useEffect(() => {
@@ -291,11 +355,151 @@ export function useChatStream({
         )
       );
       setConversationId(latest.conversationId);
+      if (latest.remoteId !== sync?.remoteId()) sync?.reset(latest.remoteId);
       setEntries([]);
       setSaved([]);
       setError(null);
     });
-  }, [storageKey, storeSource, dropConversation, t, setMessages, setEntries]);
+  }, [storageKey, storeSource, dropConversation, t, setMessages, setEntries, sync]);
+
+  /** Shows a page of the stored copy: the tab copy is replaced by it, plus any message only it has. */
+  const applyStoredPage = useCallback(
+    (page: RemoteChatPage) => {
+      // Something happened here since mounting: this chat's own state wins, and syncs itself.
+      if (!storageKey || streamingRef.current || messagesRef.current !== initialMessagesRef.current)
+        return;
+      const { messages: shown, entries: resumed } = fromRemote(page.messages, tRef.current);
+      const merged = mergeUnsynced(shown, stored?.messages ?? [], stored?.syncedThrough);
+      const marks = pendingMarks(resumed, merged.length);
+      sync?.reset(page.conversationId);
+      sync?.seed(sentStates(page.messages));
+      sync?.markSynced(page.messages.at(-1)?.key);
+      earliestRef.current = page.messages[0]?.position ?? 0;
+      setHasEarlier(earliestRef.current > 0);
+      syncedRef.current = merged;
+      knownRef.current = merged.length;
+      ownMarksRef.current = JSON.stringify(marks);
+      ownsPendingRef.current = resumed.length > 0;
+      setMessages(merged);
+      setEntries(resumed);
+      saveConversation(
+        storageKey,
+        {
+          conversationId: conversationIdRef.current,
+          remoteId: page.conversationId,
+          ...(page.messages.at(-1) ? { syncedThrough: page.messages.at(-1)!.key } : {}),
+          messages: merged,
+          ...marks,
+        },
+        storeSource
+      );
+    },
+    [storageKey, stored, storeSource, sync, setMessages, setEntries]
+  );
+
+  // A tab with no conversation of its own, or one the stored copy already knows, reads it.
+  // A tab holding text the stored copy never saw keeps it, and writes it through.
+  const hasRemote = sync !== null;
+  useEffect(() => {
+    if (!hasRemote || (stored && stored.messages.length > 0 && !stored.remoteId)) return undefined;
+    let current = true;
+    remoteRef.current?.load(stored?.remoteId).then(
+      (page) => {
+        if (current && page) applyStoredPage(page);
+      },
+      () => {
+        // Offline or signed out: the tab copy stands.
+      }
+    );
+    return () => {
+      current = false;
+    };
+  }, [hasRemote, stored, applyStoredPage]);
+
+  /** Shows turns another tab or device stored since this chat last looked. */
+  const refreshFromRemote = useCallback(async (): Promise<void> => {
+    const id = sync?.remoteId();
+    const busy = () =>
+      streamingRef.current || entriesRef.current.length > 0 || isConfirmInFlight(confirmKey);
+    if (!id || !storageKey || document.visibilityState !== "visible" || busy()) return;
+    let page: RemoteChatPage | null | undefined;
+    try {
+      page = await remoteRef.current?.load(id);
+    } catch {
+      return;
+    }
+    // Something began meanwhile: this chat's own turn wins, and the next look follows it.
+    if (!page || busy() || sync?.remoteId() !== id) return;
+    const local = messagesRef.current;
+    const { messages: shown } = fromRemote(page.messages, tRef.current);
+    const merged = mergeUnsynced(shown, local, sync.syncedThrough());
+    // Only turns added after this chat's last one: anything else would move what is on screen.
+    const appends = local.every((m, i) => m.key !== undefined && m.key === merged[i]?.key);
+    if (!appends || merged.length === local.length) return;
+    const next = [...local, ...merged.slice(local.length)];
+    // A proposal another tab holds stays with that tab: no card here, and nothing to change.
+    sync.seed(
+      sentStates(page.messages).map((s) =>
+        s.proposal === "pending" ? { ...s, proposal: null } : s
+      )
+    );
+    sync.markSynced(page.messages.at(-1)?.key);
+    syncedRef.current = next;
+    knownRef.current = next.length;
+    setMessages(next);
+    const kept = loadConversation(storageKey);
+    if (kept) {
+      saveConversation(
+        storageKey,
+        {
+          ...kept,
+          messages: next,
+          ...(page.messages.at(-1) ? { syncedThrough: page.messages.at(-1)!.key } : {}),
+        },
+        storeSource
+      );
+    }
+  }, [sync, storageKey, storeSource, confirmKey, setMessages]);
+
+  useEffect(() => {
+    if (!hasRemote) return undefined;
+    const timer = setInterval(() => void refreshFromRemote(), REFRESH_MS);
+    return () => clearInterval(timer);
+  }, [hasRemote, refreshFromRemote]);
+
+  const loadEarlier = useCallback(async (): Promise<void> => {
+    const id = sync?.remoteId();
+    if (!id || earliestRef.current <= 0 || loadingEarlierRef.current) return;
+    loadingEarlierRef.current = true;
+    setIsLoadingEarlier(true);
+    try {
+      const page = await remoteRef.current?.loadEarlier(id, earliestRef.current);
+      // Started over or switched while it loaded: these belong to another conversation.
+      if (!page || sync?.remoteId() !== id) return;
+      const known = new Set(messagesRef.current.map((m) => m.key));
+      const { messages: older, entries: resumed } = fromRemote(
+        page.messages.filter((m) => !known.has(m.key)),
+        tRef.current
+      );
+      const by = older.length;
+      const shift = (index: number) => index + by;
+      sync?.seed(sentStates(page.messages));
+      earliestRef.current = page.messages[0]?.position ?? 0;
+      setHasEarlier(earliestRef.current > 0);
+      knownRef.current += by;
+      savedAfterRef.current = new Set([...savedAfterRef.current].map(shift));
+      confirmedAtRef.current = new Set([...confirmedAtRef.current].map(shift));
+      setMessages((prev) => [...older, ...prev]);
+      setEntries((prev) => [...resumed, ...prev.map((e) => ({ ...e, at: shift(e.at) }))]);
+      setSaved((prev) => prev.map((s) => ({ ...s, after: shift(s.after) })));
+    } catch {
+      // The earlier messages stay on the server: asking again retries.
+      return;
+    } finally {
+      loadingEarlierRef.current = false;
+      setIsLoadingEarlier(false);
+    }
+  }, [sync, setMessages, setEntries]);
 
   // A chat that is gone sends nothing more. The reply in flight is left to finish:
   // aborting it could cancel a confirmed write. It saves itself when it ends.
@@ -333,6 +537,15 @@ export function useChatStream({
     const content = takeQueued();
     if (content !== null) onQueueReturnedRef.current?.(content);
   }, [takeQueued]);
+
+  const newUserMessage = useCallback(
+    (content: string): ChatMessage => ({
+      role: "user",
+      content,
+      ...(remoteRef.current ? { key: crypto.randomUUID() } : {}),
+    }),
+    []
+  );
 
   const streamRequestRef = useRef<
     | ((
@@ -402,8 +615,11 @@ export function useChatStream({
       let sources: ChatSource[] = [];
       let followUps: string[] = [];
       let question: ChatQuestion | undefined;
+      // With a stored copy, each message carries the key it is stored under.
+      const replyKey = remoteRef.current ? crypto.randomUUID() : undefined;
       const withExtras = (msg: ChatMessage): ChatMessage => ({
         ...msg,
+        ...(replyKey ? { key: replyKey } : {}),
         ...(traceId ? { traceId } : {}),
         ...(sources.length > 0 ? { sources: [...sources] } : {}),
         ...(elements.length > 0 ? { elements: [...elements] } : {}),
@@ -542,7 +758,7 @@ export function useChatStream({
         if (next !== null && !blocked) {
           // Streaming never pauses between the two turns, so keep the finished one now.
           persist(turnId);
-          queuedTurn = [...messagesRef.current, { role: "user", content: next }];
+          queuedTurn = [...messagesRef.current, newUserMessage(next)];
         } else {
           streamingRef.current = false;
           setIsStreaming(false);
@@ -585,6 +801,7 @@ export function useChatStream({
       confirmKey,
       persist,
       persistGone,
+      newUserMessage,
       setMessages,
       setEntries,
       beginAgent,
@@ -611,7 +828,7 @@ export function useChatStream({
         onQueueReturnedRef.current?.(content);
         return;
       }
-      const userMessage: ChatMessage = { role: "user", content };
+      const userMessage = newUserMessage(content);
       // Typing past a pending write abandons it: record that on the reply that
       // proposed it, so the card never outlives its turn and the model hears the
       // outcome.
@@ -626,7 +843,7 @@ export function useChatStream({
 
       await streamRequest({ messages: updatedMessages.map(toWireMessage) }, updatedMessages);
     },
-    [streamRequest, t, setMessages, setEntries, confirmKey, storeSource]
+    [streamRequest, t, newUserMessage, setMessages, setEntries, confirmKey, storeSource]
   );
 
   const answerPlan = usePlanAnswer(plan, setPlan, send);
@@ -669,6 +886,7 @@ export function useChatStream({
             settled = true;
             const action = { ...confirmed, fields: confirmed.fields };
             savedAfterRef.current = new Set([...savedAfterRef.current, after]);
+            confirmedAtRef.current = new Set([...confirmedAtRef.current, entry.at]);
             const undoableUntil =
               typeof line.undoableUntil === "string" ? line.undoableUntil : undefined;
             setSaved((prev) => [
@@ -697,6 +915,7 @@ export function useChatStream({
           return false;
         },
         onEnd: () => {
+          if (saved) confirmedAtRef.current = new Set([...confirmedAtRef.current, entry.at]);
           // Back on the list, for persistGone to note on the reply that proposed it.
           if (!saved && goneRef.current) {
             setEntries((prev) => [...prev, { ...entry, attempted: confirmed }]);
@@ -732,6 +951,7 @@ export function useChatStream({
       );
 
       const currentMsgs = messagesRef.current;
+      let held: Promise<boolean> | undefined;
       // The write may run from here on: a reload mid-reply must not read it as cancelled.
       const kept = storageKey ? loadConversation(storageKey) : null;
       if (storageKey && kept) {
@@ -742,10 +962,27 @@ export function useChatStream({
         );
         saveConversation(storageKey, { ...kept, ...marks }, storeSource, false);
         ownMarksRef.current = JSON.stringify(marks);
+        // The stored copy must hold "unconfirmed" before the write can run (below).
+        held = sync?.push({
+          messages: kept.messages,
+          marks,
+          entries: [...others, { ...entry, attempted: confirmed }],
+          saved: confirmedAtRef.current,
+        });
       }
       const endConfirm = beginConfirm(confirmKey, storeSource);
       ownConfirmRef.current = true;
       try {
+        // A reload or another device must never offer this write again once it may have run.
+        // If the stored copy cannot be told, it is not sent: the card says so, and Confirm stays.
+        if (held && !(await held)) {
+          setEntries((prev) =>
+            confirmed.fields
+              ? withFormError(prev, confirmed.actionId, t.actionNotSaved)
+              : addPending(prev, { ...entry, attempted: confirmed, formError: t.actionNotSaved })
+          );
+          return;
+        }
         await streamRequest(
           {
             ...entry.context,
@@ -766,7 +1003,17 @@ export function useChatStream({
         ownConfirmRef.current = false;
       }
     },
-    [streamRequest, watchSave, watchBarSave, confirmKey, storageKey, storeSource, setEntries]
+    [
+      streamRequest,
+      watchSave,
+      watchBarSave,
+      confirmKey,
+      storageKey,
+      storeSource,
+      setEntries,
+      sync,
+      t,
+    ]
   );
 
   const cancelAction = useCallback(
@@ -826,5 +1073,8 @@ export function useChatStream({
     reset,
     confirmAction,
     cancelAction,
+    hasEarlier,
+    isLoadingEarlier,
+    loadEarlier,
   };
 }

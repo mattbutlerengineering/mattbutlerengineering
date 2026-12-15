@@ -154,7 +154,9 @@ export function useRequireAuth() {
   }, [auth.signIn]);
 
   const stableSignIn = useCallback(() => {
-    signInRef.current();
+    // Fire-and-forget: signIn() redirects the page away, so there is nothing
+    // meaningful to await here.
+    void signInRef.current();
   }, []);
 
   useEffect(() => {

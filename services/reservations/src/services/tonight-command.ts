@@ -33,6 +33,7 @@ import {
 } from "./closure-command.js";
 import { inAvailabilityTransaction, refuse, Refused } from "./availability-refusal.js";
 import { prisma } from "./database.js";
+import type { ActedVia } from "./reservation-events.js";
 
 /**
  * The Tonight API (docs/features/venue-availability/architecture.md
@@ -255,15 +256,16 @@ async function writeChange(
     venueId: string;
     actorId: string;
     actorName: string | null;
+    actedVia?: ActedVia | null;
     now: Date;
     body: SetTonightBody;
   },
   rule: Extract<DateRule, { kind: "tonight" }>
 ): Promise<TonightResult> {
-  const { venueId, actorId, actorName, now, body } = input;
+  const { venueId, actorId, actorName, actedVia, now, body } = input;
   const saved = await commitSave(
     tx,
-    { venueId, actorId, actorName, version: { expected: body.expectedVersion }, now },
+    { venueId, actorId, actorName, actedVia, version: { expected: body.expectedVersion }, now },
     async (state, { committedVersion }) => ({
       next: withRule(state, rule),
       kind: "tonight",
@@ -336,7 +338,14 @@ export async function setTonight(
       }
       const result = await writeChange(
         tx,
-        { venueId, actorId: caller.actorId, actorName: caller.actorName ?? null, now, body },
+        {
+          venueId,
+          actorId: caller.actorId,
+          actorName: caller.actorName ?? null,
+          actedVia: caller.actedVia ?? null,
+          now,
+          body,
+        },
         rule
       );
       return { kind: "saved", result };
@@ -376,7 +385,7 @@ export async function endTonight(
   input: {
     venueId: string;
     ruleId: string;
-    caller: Pick<ClosureCaller, "actorId" | "actorName">;
+    caller: Pick<ClosureCaller, "actorId" | "actorName" | "actedVia">;
     now: Date;
   },
   client: StoreClient = prisma
@@ -392,6 +401,7 @@ export async function endTonight(
           venueId,
           actorId: caller.actorId,
           actorName: caller.actorName ?? null,
+          actedVia: caller.actedVia ?? null,
           version: { current: true },
           now,
         },

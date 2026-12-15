@@ -52,19 +52,9 @@ test.describe("CF-2: Dashboard morning load", () => {
 
     await expect(mockedPage.getByRole("heading", { name: "Deposit Exposure" })).toBeVisible();
 
-    // The widget's value/label pairs are sibling Text nodes within the same
-    // row (see DepositExposureWidget.tsx) with no other distinguishing
-    // selector, so the label anchors the lookup and the value is its
-    // preceding sibling.
-    const atRiskValue = mockedPage
-      .getByText("Deposits at risk")
-      .locator("xpath=preceding-sibling::*[1]");
-    await expect(atRiskValue).toHaveText("2");
-
-    const exposureValue = mockedPage
-      .getByText("No-show exposure")
-      .locator("xpath=preceding-sibling::*[1]");
-    await expect(exposureValue).toHaveText("$75.00");
+    // Each value Text in DepositExposureWidget.tsx carries its own test id.
+    await expect(mockedPage.getByTestId("deposit-at-risk-value")).toHaveText("2");
+    await expect(mockedPage.getByTestId("deposit-no-show-exposure-value")).toHaveText("$75.00");
 
     await mockedPage.screenshot({
       path: "e2e/screenshots/dashboard-deposit-exposure.png",

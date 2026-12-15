@@ -8,6 +8,8 @@
  * day, charcoal by night) and the lights come on through `data-lit`.
  */
 
+import { BOOK_ROWS, STAR_COUNT, TABLE_COUNT, type NightArtState } from "./night/night-art.js";
+
 export const TONES = [
   "far",
   "mid",
@@ -28,12 +30,14 @@ export const TONES = [
   "light",
   "glow",
   "neon",
+  "sun",
+  "moon",
 ] as const;
 
 export type Tone = (typeof TONES)[number];
 
 /** `light` shapes show only when the street is lit; the rest loop gently. */
-export type Motion = "light" | "sway" | "bob" | "fly" | "flap";
+export type Motion = "light" | "sway" | "bob" | "fly" | "flap" | "fill" | "rain";
 
 export interface PaperShape {
   readonly tag: "g" | "rect" | "path" | "circle" | "ellipse" | "line";
@@ -89,7 +93,99 @@ const group = (children: PaperShape[], extra: Partial<PaperShape> = {}) =>
   shape("g", {}, undefined, { children, ...extra });
 const lit = (children: PaperShape[]) => group(children, { motion: "light" });
 
-export function buildPaperStreet(seed = 23): PaperLayer[] {
+/** The sun is a paper disc in the sky layer; it sits lower as the evening comes on. */
+function sunShapes(sun: NightArtState["sun"]): PaperShape[] {
+  if (sun === "set") return [];
+  const cy = sun === "high" ? 250 : sun === "low" ? 430 : 520;
+  return [
+    circle(560, cy, 70, "glow"),
+    circle(560, cy, 40, "sun", { attrs: { cx: 560, cy, r: 40, "data-part": "sun" } }),
+  ];
+}
+
+/** A paper moon with its glow, high over the street after hours. */
+function moonShapes(): PaperShape[] {
+  return [
+    circle(900, 230, 64, "glow"),
+    circle(900, 230, 30, "moon", { attrs: { cx: 900, cy: 230, r: 30, "data-part": "moon" } }),
+  ];
+}
+
+/** Stars twinkle out of step: each fades in on its own phase. */
+function starShapes(): PaperShape[] {
+  return Array.from({ length: STAR_COUNT }, (_, i) => {
+    const cx = 140 + i * 128 + (i % 2) * 40;
+    const cy = 120 + ((i * 53) % 150);
+    return circle(cx, cy, 2.2, "moon", {
+      attrs: { cx, cy, r: 2.2, "data-part": "star" },
+      motion: "fill",
+      phase: r1((i % 5) / 5),
+    });
+  });
+}
+
+/**
+ * The reservation book on the host stand: a cover with ruled lines. Rows write
+ * in one after another, staggered by `phase`. Without playback every row rests
+ * written in, so a still frame shows the finished book.
+ */
+function bookShapes(fill: number): PaperShape[] {
+  const rows = Math.round(Math.min(Math.max(fill, 0), 1) * BOOK_ROWS);
+  const written = Array.from({ length: rows }, (_, i) => {
+    const width = 38 - (i % 3) * 7;
+    return rect(645, 598 + i * 2.4, width, 1.4, "ink", {
+      attrs: { x: 645, y: r1(598 + i * 2.4), width, height: 1.4, "data-part": "book-row" },
+      motion: "fill",
+      phase: r1(i / BOOK_ROWS),
+    });
+  });
+  return [
+    rect(640, 594, 50, 18, "cloud", {
+      attrs: { x: 640, y: 594, width: 50, height: 18, "data-part": "book" },
+    }),
+    ...written,
+  ];
+}
+
+/** Tables seat one after another against the clock; unplayed they rest seated. */
+function tableShapes(fill: number): PaperShape[] {
+  const seated = Math.round(Math.min(Math.max(fill, 0), 1) * TABLE_COUNT);
+  return Array.from({ length: seated }, (_, i) => {
+    const cx = 430 + i * 62;
+    return circle(cx, 628, 11, "velvet", {
+      attrs: { cx, cy: 628, r: 11, "data-part": "table" },
+      motion: "fill",
+      phase: r1(i / TABLE_COUNT),
+    });
+  });
+}
+
+/** Rain: thin slanted lines across the sky, falling on a loop while the step plays. */
+function rainShapes(): PaperShape[] {
+  const drops = Array.from({ length: 24 }, (_, i) => {
+    const x = -560 + i * 100;
+    const y = 240 + (i % 5) * 70;
+    const d = `M${x},${y} l-8,26`;
+    return path(d, "ink", {
+      stroked: true,
+      motion: "rain",
+      phase: r1((i % 6) / 6),
+      attrs: { d, strokeWidth: 1.6, strokeLinecap: "round", "data-part": "rain-drop" },
+    });
+  });
+  return [group(drops)];
+}
+
+/** A barrier across the terrace tables once the assistant has closed it. */
+function terraceBlockShapes(): PaperShape[] {
+  return [
+    rect(830, 600, 240, 10, "velvet", {
+      attrs: { x: 830, y: 600, width: 240, height: 10, "data-part": "terrace-block" },
+    }),
+  ];
+}
+
+export function buildPaperStreet(seed = 23, night?: NightArtState): PaperLayer[] {
   const rand = rng(seed);
   const between = (a: number, b: number) => a + rand() * (b - a);
 
@@ -213,6 +309,9 @@ export function buildPaperStreet(seed = 23): PaperLayer[] {
       { attrs: { transform: `translate(${x},${y}) scale(${s})` } }
     );
   const sky: PaperShape[] = [
+    ...(night ? sunShapes(night.sun) : []),
+    ...(night?.stars ? starShapes() : []),
+    ...(night?.moon ? moonShapes() : []),
     cloud(200, 250, 0.9, 0),
     cloud(1010, 230, 0.8, 0.5),
     cloud(-330, 280, 0.7, 0.25),
@@ -328,6 +427,7 @@ export function buildPaperStreet(seed = 23): PaperLayer[] {
   let scallop = "M378,505";
   for (let i = 0; i < 12; i++) scallop += ` Q${378 + i * 38 + 19},520 ${378 + (i + 1) * 38},505`;
   street.push(rect(386, 462, 440, 8, "silhouette"), path(`${scallop}Z`, "velvet"));
+  if (night) street.push(...bookShapes(night.bookFill), ...tableShapes(night.tableFill));
   street.push(lit(lights));
 
   /* ── pavement: lamp, terrace, planters ── */
@@ -383,6 +483,9 @@ export function buildPaperStreet(seed = 23): PaperLayer[] {
         sprig(x + between(-8, 8), 630, between(-125, -55), between(36, 56), "leaf", 13)
       );
   }
+
+  if (night?.terraceBlocked) pavement.push(...terraceBlockShapes());
+  if (night?.rain) sky.push(...rainShapes());
 
   /* ── road and the foliage that frames the street ── */
   const road: PaperShape[] = [rect(-640, 708, 2480, 120, "road")];

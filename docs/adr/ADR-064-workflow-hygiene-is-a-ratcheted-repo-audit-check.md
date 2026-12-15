@@ -40,3 +40,4 @@ A new workflow, or a new job in an existing one, that regresses any rule fails `
 - Enforcing check: `scripts/check-workflow-hygiene.mjs` (test: `scripts/__tests__/check-workflow-hygiene.test.mjs`)
 - Ratchet allowlist: `scripts/workflow-hygiene-allowlist.json`
 - Pattern followed: ADR-063, `scripts/check-action-pins.mjs`
+- Also enforced by: `scripts/check-adr-index.mjs` (test: `scripts/__tests__/check-adr-index.test.mjs`), the same ratchet applied to `docs/adr/README.md` against the ADR files; allowlist `scripts/adr-index-allowlist.json`

@@ -7,8 +7,10 @@ function isSceneId(value: string | null | undefined): value is SceneId {
   return typeof value === "string" && SCENE_IDS.has(value);
 }
 
+const SCENE_SELECTOR = "[data-scene], [data-night-scene]";
+
 /**
- * Reports which `[data-scene]` section currently crosses the middle of the
+ * Reports which `[data-scene]` (or night step, `[data-night-scene]`) section currently crosses the middle of the
  * viewport. The observer's root margin collapses the viewport to its centre
  * line, so exactly one scene intersects at a time. Starts on the hero, which
  * is also what a visitor without IntersectionObserver keeps.
@@ -23,12 +25,14 @@ export function useActiveScene(containerRef: RefObject<HTMLElement | null>): Sce
     const observer = new IntersectionObserver(
       (entries) => {
         const centred = entries.find((entry) => entry.isIntersecting);
-        const id = centred?.target.getAttribute("data-scene");
+        const id =
+          centred?.target.getAttribute("data-scene") ??
+          centred?.target.getAttribute("data-night-scene");
         if (isSceneId(id)) setActive(id);
       },
       { rootMargin: "-50% 0px -50% 0px" }
     );
-    container.querySelectorAll("[data-scene]").forEach((section) => observer.observe(section));
+    container.querySelectorAll(SCENE_SELECTOR).forEach((section) => observer.observe(section));
     return () => observer.disconnect();
   }, [containerRef]);
 

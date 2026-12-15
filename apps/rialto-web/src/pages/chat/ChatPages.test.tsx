@@ -85,3 +85,15 @@ describe("Chat Panel page stream events", () => {
     expect(screen.getByRole("group", { name: "Ways to start" })).toBeInTheDocument();
   });
 });
+
+describe("Chat History page landmarks", () => {
+  it("gives every demo region a unique name", () => {
+    render(<ChatHistoryPage />);
+    const names = screen
+      .getAllByRole("region")
+      .map((el) => el.getAttribute("aria-label"))
+      .filter((n): n is string => n !== null && n.startsWith("Chat history"));
+    expect(names.length).toBeGreaterThan(1);
+    expect(new Set(names).size).toBe(names.length);
+  });
+});

@@ -55,6 +55,15 @@ export {
   type SubmittedFeedback,
   type ChatReplyRating,
 } from "./feedback.js";
+export {
+  ChatConversationsClient,
+  type ChatProposalState,
+  type ChatConversationSummary,
+  type StoredChatMessage,
+  type StoredChatConversation,
+  type PutChatMessageRequest,
+  type SetChatProposalRequest,
+} from "./chat-conversations.js";
 export type { SystemHealth, ServiceHealth } from "./health.js";
 export { HealthClient } from "./health.js";
 export type {
@@ -94,6 +103,7 @@ import { BriefingClient } from "./briefing.js";
 import { DepositsClient } from "./deposits.js";
 import { HealthClient } from "./health.js";
 import { FeedbackClient } from "./feedback.js";
+import { ChatConversationsClient } from "./chat-conversations.js";
 /**
  * Create a configured API client for the MBE platform
  */
@@ -138,5 +148,6 @@ export function createApiClient(config: {
     deposits: new DepositsClient(client),
     health: new HealthClient(client),
     feedback: new FeedbackClient(client),
+    chatConversations: new ChatConversationsClient(client),
   };
 }

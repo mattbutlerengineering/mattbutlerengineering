@@ -39,4 +39,5 @@ A new Dockerfile, or a new `FROM`/`USER`/`ADD` in an existing one, that regresse
 
 - Enforcing check: `scripts/check-dockerfile-hygiene.mjs` (test: `scripts/__tests__/check-dockerfile-hygiene.test.mjs`)
 - Ratchet allowlist: `infrastructure/dockerfile-hygiene-allowlist.json`
+- Enforced by (wrangler config, #12090): `scripts/check-wrangler-config.mjs` applies the same ratchet to `wrangler*.toml` (compatibility date age, canary parity, literal `[vars]` secrets); allowlist `infrastructure/wrangler-config-allowlist.json`
 - Pattern followed: `scripts/check-action-pins.mjs` (#9222), `apps/hospitality/src/design-consistency-allowlist.json`

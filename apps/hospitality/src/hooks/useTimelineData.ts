@@ -133,8 +133,8 @@ export function useTimelineData({ venueId, date }: UseTimelineDataParams): UseTi
   };
 
   const invalidateAll = () => {
-    queryClient.invalidateQueries({ queryKey: [RESERVATIONS_QUERY_KEY] });
-    queryClient.invalidateQueries({ queryKey: [TABLES_QUERY_KEY] });
+    void queryClient.invalidateQueries({ queryKey: [RESERVATIONS_QUERY_KEY] });
+    void queryClient.invalidateQueries({ queryKey: [TABLES_QUERY_KEY] });
   };
 
   const seatGuest = async (reservation: Reservation): Promise<Reservation> => {

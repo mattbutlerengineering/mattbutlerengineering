@@ -1,0 +1,126 @@
+[
+  {
+    "key": "DELETE /public/v1/venues/:slug/holds/:holdId",
+    "gaps": ["schema"]
+  },
+  {
+    "key": "GET /api/v1/event-requests",
+    "gaps": ["schema"]
+  },
+  {
+    "key": "GET /api/v1/event-requests/:id",
+    "gaps": ["schema"]
+  },
+  {
+    "key": "GET /api/v1/event-requests/new-count",
+    "gaps": ["schema"]
+  },
+  {
+    "key": "GET /public/v1/guests/unsubscribe",
+    "gaps": ["auth"]
+  },
+  {
+    "key": "GET /public/v1/invites/:token",
+    "gaps": ["schema", "auth"]
+  },
+  {
+    "key": "GET /public/v1/proposals/:token",
+    "gaps": ["schema", "auth"]
+  },
+  {
+    "key": "GET /public/v1/reservations/manage",
+    "gaps": ["schema"]
+  },
+  {
+    "key": "GET /public/v1/reservations/manage/invite",
+    "gaps": ["schema"]
+  },
+  {
+    "key": "GET /public/v1/venues/:slug/holds/:holdId",
+    "gaps": ["schema"]
+  },
+  {
+    "key": "PATCH /public/v1/reservations/confirm",
+    "gaps": ["schema"]
+  },
+  {
+    "key": "POST /api/v1/deposits/:id/capture",
+    "gaps": ["schema"]
+  },
+  {
+    "key": "POST /api/v1/deposits/:id/forfeit",
+    "gaps": ["schema"]
+  },
+  {
+    "key": "POST /api/v1/deposits/:id/refund",
+    "gaps": ["schema"]
+  },
+  {
+    "key": "POST /api/v1/event-requests/:id/proposals",
+    "gaps": ["schema"]
+  },
+  {
+    "key": "POST /api/v1/event-requests/:id/proposals/:proposalId/send",
+    "gaps": ["schema"]
+  },
+  {
+    "key": "POST /api/v1/floor-plans/:id/activate",
+    "gaps": ["schema"]
+  },
+  {
+    "key": "POST /api/v1/floor-plans/:id/clone",
+    "gaps": ["schema"]
+  },
+  {
+    "key": "POST /api/v1/floor-plans/tables/:tableId/remove",
+    "gaps": ["schema"]
+  },
+  {
+    "key": "POST /api/v1/guests/:id/revoke-membership",
+    "gaps": ["schema"]
+  },
+  {
+    "key": "POST /api/v1/guests/:id/win-back",
+    "gaps": ["schema"]
+  },
+  {
+    "key": "POST /api/v1/stripe/webhook",
+    "gaps": ["schema", "auth"]
+  },
+  {
+    "key": "POST /api/v1/venues/:id/closures/:ruleId/refunds/retry",
+    "gaps": ["schema"]
+  },
+  {
+    "key": "POST /public/v1/invites/:token/rsvp",
+    "gaps": ["schema", "auth"]
+  },
+  {
+    "key": "POST /public/v1/proposals/:token/accept",
+    "gaps": ["schema", "auth"]
+  },
+  {
+    "key": "POST /public/v1/reservations/manage/invite",
+    "gaps": ["schema"]
+  },
+  {
+    "key": "POST /public/v1/venues/:slug/event-requests",
+    "gaps": ["schema"]
+  },
+  {
+    "key": "PUT /api/v1/waitlist/:id/cancel",
+    "gaps": ["schema"]
+  },
+  {
+    "key": "PUT /api/v1/waitlist/:id/expire",
+    "gaps": ["schema"]
+  },
+  {
+    "key": "PUT /api/v1/waitlist/:id/notify",
+    "gaps": ["schema"]
+  },
+  {
+    "key": "PUT /api/v1/waitlist/:id/seat",
+    "gaps": ["schema"]
+  }
+]

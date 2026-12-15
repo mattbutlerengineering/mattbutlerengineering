@@ -36,3 +36,7 @@ Reading two threshold files from the base fetches two small blobs. `blobless-che
 - Lowering a floor is a visible, ticketed decision.
 - The ratchet does not raise any floor; raising stays a separate, deliberate change.
 - Link: [`scripts/check-coverage-ratchet.mjs`](../../scripts/check-coverage-ratchet.mjs).
+
+## Enforcement
+
+Test hygiene follows the same ratchet shape (#12072): [`scripts/check-test-hygiene.mjs`](../../scripts/check-test-hygiene.mjs), run by `pnpm repo-audit` and `pnpm check:test-hygiene`, fails a committed `.only(`, a `.skip(`/`.todo(` with no `#<issue>` on the same or previous line, and nonzero `retries` in a Playwright or vitest config. Existing hits are counted per rule and file in [`scripts/test-hygiene-allowlist.json`](../../scripts/test-hygiene-allowlist.json); a count above the record fails, and a stale (now lower) count fails until lowered, so the list only shrinks.

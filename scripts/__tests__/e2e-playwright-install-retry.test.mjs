@@ -32,13 +32,15 @@ const SCRIPT_CODE = SCRIPT.split("\n")
  * 19 -> 20 s.
  *
  * So the browser, which the tests cannot run without, is downloaded on its own,
- * bounded, and still retried before the script fails; the libraries keep
- * #10091's refreshed-index retry but the whole apt phase is time-boxed and
- * best-effort. Nothing is skipped: a library that really is missing fails the
- * test run, where it is diagnosable, instead of this step waiting out a dead
- * mirror.
+ * bounded, and still retried before the script fails. The apt phase is not run
+ * at all: `install-deps` installs nine font packages plus libraries the
+ * ubuntu-latest image already ships, and all three suites this script serves
+ * compare no pixels (#11423's rule, premise pinned per app by
+ * playwright-install-font-scope.test.mjs). Nothing is skipped: a library that
+ * really is missing fails the test run, where it is diagnosable, instead of
+ * this step waiting out a dead mirror.
  */
-describe("e2e.yml Playwright installs retry with a fresh apt index (#10091)", () => {
+describe("e2e.yml Playwright installs go through the bounded retry script (#10091)", () => {
   it("has no bare `playwright install --with-deps` step", () => {
     expect(WORKFLOW).not.toMatch(/run:\s*npx playwright install --with-deps/);
   });
@@ -48,8 +50,9 @@ describe("e2e.yml Playwright installs retry with a fresh apt index (#10091)", ()
     expect(calls.length).toBeGreaterThanOrEqual(3);
   });
 
-  it("refreshes the apt index before retrying the OS libraries", () => {
-    expect(SCRIPT_CODE).toMatch(/apt-get update/);
+  it("runs no apt phase, because none of the three suites compares a pixel", () => {
+    expect(SCRIPT_CODE).not.toMatch(/install-deps/);
+    expect(SCRIPT_CODE).not.toMatch(/apt-get/);
   });
 });
 
@@ -81,35 +84,23 @@ describe("the Playwright install script does not wait out a dead apt mirror", ()
     expect(SCRIPT_CODE).toMatch(/exit 1/);
   });
 
-  it("time-boxes the WHOLE apt phase, retry included, and warns instead of failing", () => {
-    // One bound covering both attempts and the index refresh — two separately
-    // bounded attempts would still add up past the tail this fixes.
-    const depsBound = SCRIPT_CODE.match(/timeout -k \d+ (\d+) [^\n]*install-deps/);
-    expect(depsBound).not.toBeNull();
-    expect(Number(depsBound[1])).toBeLessThanOrEqual(120);
-    expect(SCRIPT_CODE).toMatch(/::warning::/);
-    // install-deps must be reached through exactly one timeout, i.e. the retry
-    // lives inside that bound rather than beside it.
-    const depsTimeouts = SCRIPT_CODE.match(/timeout -k \d+ \d+ [^\n]*install-deps/g) ?? [];
-    expect(depsTimeouts).toHaveLength(1);
-    const depsCalls = SCRIPT_CODE.match(/playwright install-deps chromium/g) ?? [];
-    expect(depsCalls.length).toBeGreaterThanOrEqual(2);
-  });
-
-  it("still exits 0 when only the OS libraries were skipped", () => {
+  it("exits 0 once the browser is there, and never on `set -e`", () => {
+    // `set -e` would make any future best-effort line fatal by default, which is
+    // how the coupled step used to take the job down with it.
     expect(SCRIPT_CODE).toMatch(/exit 0/);
     expect(SCRIPT_CODE).not.toMatch(/set -e/);
   });
 });
 
 /**
- * The guards above are a text grep, and a grep cannot see behaviour: three
- * mutations that destroy it leave every assertion above green — `||` -> `&&` in
- * the apt payload, which deletes #10091's refreshed-index retry outright;
- * adding `exit 1` after the warning, which makes a missing library fatal; and
- * raising the download box. So the contract is exercised for real, with stub
- * `npx`/`sudo` on PATH and both boxes scaled to 2s. No network, no apt and no
- * browser download: the stubs record their calls and return each case's codes.
+ * The guards above are a text grep, and a grep cannot see behaviour: mutations
+ * that destroy it leave every assertion above green — dropping the retry so a
+ * single flaky download fails the job, and raising the download box so a stalled
+ * CDN eats the job budget again. So the contract is exercised for real, with a
+ * stub `npx` on PATH and the box scaled to 2s. No network and no browser
+ * download: the stub records its calls and returns each case's codes. The stub
+ * still answers `install-deps`, so a re-added apt phase shows up as a non-zero
+ * `depsCalls` rather than as a silently unexercised branch.
  */
 // macOS ships no GNU `timeout`, so the script exits 127 on its first command
 // there (#11280). It only runs on Linux runners, so skip on a Mac without
@@ -121,10 +112,7 @@ const describeBehaviour = describe.skipIf(NO_TIMEOUT_ON_MAC);
 
 describeBehaviour("the Playwright install script's behaviour, exercised with stubs", () => {
   const scale = (src) =>
-    src
-      .replace(/timeout -k 10 300/g, "timeout -k 2 2")
-      .replace(/timeout -k 10 120/g, "timeout -k 2 2")
-      .replace(/^ {2}sleep 10$/m, "  sleep 0");
+    src.replace(/timeout -k 10 300/g, "timeout -k 2 2").replace(/^ {2}sleep 10$/m, "  sleep 0");
 
   const run = (env) => {
     const dir = mkdtempSync(join(tmpdir(), "pw-install-"));
@@ -173,43 +161,25 @@ describeBehaviour("the Playwright install script's behaviour, exercised with stu
     };
   };
 
-  it("installs once and annotates nothing when both phases succeed", () => {
+  it("installs the browser once, touches no apt, and annotates nothing", () => {
     const r = run({});
     expect(r.status).toBe(0);
     expect(r.browserCalls).toBe(1);
-    expect(r.depsCalls).toBe(1);
+    expect(r.depsCalls).toBe(0);
     expect(r.aptUpdates).toBe(0);
     expect(r.out).not.toMatch(/::(warning|error)::/);
   });
 
-  it("refreshes the apt index and retries when the libraries fail fast (#10091), then continues", () => {
-    // apt exit 100, "unable to locate package" — #10091's own signature, and the
-    // case that `||` -> `&&` in the payload silently deletes.
-    const r = run({ DEPS_EXIT: "100" });
-    expect(r.status).toBe(0);
-    expect(r.depsCalls).toBe(2);
-    expect(r.aptUpdates).toBe(1);
-    expect(r.out).toMatch(/::warning::/);
-    // The annotation must name the real cause, not a timeout that did not happen.
-    expect(r.out).toMatch(/failed \(exit 100\)/);
-    expect(r.out).not.toMatch(/did not finish inside/);
+  it("retries a flaky download and still succeeds without apt", () => {
+    const r = run({ BROWSER_HANG: "1" });
+    // Both attempts hit the 2s box, so the script fails — but it fails on the
+    // browser, the only thing it now installs, and never on a library.
+    expect(r.status).toBe(1);
+    expect(r.browserCalls).toBe(2);
+    expect(r.depsCalls).toBe(0);
   }, 30_000);
 
-  it("returns inside the box when apt hangs, and still exits 0", () => {
-    const r = run({ DEPS_HANG: "1" });
-    expect(r.status).toBe(0);
-    expect(r.elapsedMs).toBeLessThan(15_000);
-    expect(r.out).toMatch(/did not finish inside/);
-  }, 30_000);
-
-  it("bounds the index refresh too, because it sits inside the same box", () => {
-    const r = run({ DEPS_EXIT: "100", APT_HANG: "1" });
-    expect(r.status).toBe(0);
-    expect(r.elapsedMs).toBeLessThan(15_000);
-    expect(r.out).toMatch(/::warning::/);
-  }, 30_000);
-
-  it("fails the script when the browser download fails twice, before any apt work", () => {
+  it("fails the script when the browser download fails twice", () => {
     const r = run({ BROWSER_EXIT: "1" });
     expect(r.status).toBe(1);
     expect(r.browserCalls).toBe(2);

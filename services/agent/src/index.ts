@@ -13,6 +13,7 @@ await startServiceServer({
     const { createLivenessMonitor } = await import("./services/liveness-monitor.js");
     const { sessionService } = await import("./services/session.js");
     const { cancelSession } = await import("./services/session-executor.js");
+    const { startChatRetention } = await import("./services/chat-retention.js");
     const { setServiceLogger } = await import("./services/logger.js");
     const { DEFAULT_HEARTBEAT_CONFIG } = await import("@mbe/agent-core");
     const { registerGenTelemetry } = await import("./routes/gen-telemetry.js");
@@ -28,11 +29,14 @@ await startServiceServer({
       sessionService,
       cancelSession,
     });
+    let retention: { stop(): void } | null = null;
     fastify.addHook("onReady", () => {
       monitor.start(fastify.log);
+      retention = startChatRetention(fastify.log);
     });
     fastify.addHook("onClose", () => {
       monitor.stop();
+      retention?.stop();
     });
     return fastify;
   },

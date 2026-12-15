@@ -247,6 +247,8 @@ export interface RialtoMessages {
   readonly stop: string;
   /** ChatPanel button that ends the conversation and starts an empty one. */
   readonly newChat: string;
+  /** ChatPanel button above the first message when older stored messages can be loaded. */
+  readonly earlierMessages: string;
   /** ChatPanel: why New chat is disabled while a confirmed write is in flight. */
   readonly chatSaving: string;
   /** ChatPanel: why Send is disabled while another chat's confirmed write is in flight. */
@@ -578,6 +580,7 @@ export const enUS: RialtoMessages = {
   send: "Send",
   stop: "Stop",
   newChat: "New chat",
+  earlierMessages: "Show earlier messages",
   chatSaving:
     "Saving a change. Start a new chat once it finishes. If it does not, reload and check that it saved.",
   chatSavingElsewhere: "Another chat is saving a change. Send once it finishes.",

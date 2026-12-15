@@ -1,3 +1,4 @@
+import type { Locator } from "@playwright/test";
 import { test, expect } from "./fixtures.js";
 
 // The Walk-in intent (architecture § Decisions, ux.md Flow 1): three ways in — the URL itself,
@@ -5,6 +6,15 @@ import { test, expect } from "./fixtures.js";
 // dialog open, focus inside it, and `walkin=true` gone from the URL once the dialog closes.
 
 const WALK_IN_DIALOG = "Seat walk-in";
+
+// Focus sits on an element strictly inside the dialog (not the dialog itself, not behind it).
+const expectFocusInside = async (dialog: Locator) => {
+  await expect
+    .poll(() =>
+      dialog.evaluate((el) => el !== document.activeElement && el.contains(document.activeElement))
+    )
+    .toBe(true);
+};
 
 test.describe("Timeline URL intent: ?walkin=true opens the Seat walk-in dialog", () => {
   test("/timeline?walkin=true opens the dialog with focus inside; Escape closes it, focuses Walk-in and strips the param", async ({
@@ -15,7 +25,7 @@ test.describe("Timeline URL intent: ?walkin=true opens the Seat walk-in dialog",
     const dialog = mockedPage.getByRole("dialog", { name: WALK_IN_DIALOG, exact: true });
     await expect(dialog).toBeVisible();
     // The dialog's trap took focus; nothing is left on the page behind it.
-    await expect(dialog.locator(":focus")).toHaveCount(1);
+    await expectFocusInside(dialog);
 
     await mockedPage.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
@@ -49,7 +59,7 @@ test.describe("Timeline URL intent: ?walkin=true opens the Seat walk-in dialog",
     await expect(mockedPage).toHaveURL(/\/hospitality\/timeline\?(?:[^#]*&)?walkin=true(?:&|$)/);
     const dialog = mockedPage.getByRole("dialog", { name: WALK_IN_DIALOG, exact: true });
     await expect(dialog).toBeVisible();
-    await expect(dialog.locator(":focus")).toHaveCount(1);
+    await expectFocusInside(dialog);
   });
 
   test("Dashboard → Walk-in reaches the open dialog in one activation, focus inside", async ({
@@ -61,6 +71,6 @@ test.describe("Timeline URL intent: ?walkin=true opens the Seat walk-in dialog",
     await expect(mockedPage).toHaveURL(/\/hospitality\/timeline\?(?:[^#]*&)?walkin=true(?:&|$)/);
     const dialog = mockedPage.getByRole("dialog", { name: WALK_IN_DIALOG, exact: true });
     await expect(dialog).toBeVisible();
-    await expect(dialog.locator(":focus")).toHaveCount(1);
+    await expectFocusInside(dialog);
   });
 });

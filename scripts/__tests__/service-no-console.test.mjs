@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { dirname, join, resolve } from "node:path";
 import { execFileSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 /**
@@ -44,8 +44,15 @@ describe("service no-console pin (ADR-062)", () => {
       }
     });
 
-    it(`${pkg}: carries no bulk suppressions (every call moved to the logger)`, () => {
-      expect(existsSync(join(ROOT, pkg, "eslint-suppressions.json")), pkg).toBe(false);
+    it(`${pkg}: carries no no-console suppressions (every call moved to the logger)`, () => {
+      const file = join(ROOT, pkg, "eslint-suppressions.json");
+      // Other rules (e.g. ADR-068 promise debt) may be suppressed; no-console may not.
+      if (!existsSync(file)) return;
+      const entries = Object.values(JSON.parse(readFileSync(file, "utf8")));
+      expect(
+        entries.filter((rules) => "no-console" in rules),
+        pkg
+      ).toEqual([]);
     });
 
     it(`${pkg}: test files may still use console`, async () => {

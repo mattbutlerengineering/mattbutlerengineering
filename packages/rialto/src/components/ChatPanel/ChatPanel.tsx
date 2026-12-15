@@ -27,7 +27,7 @@ import { PromptStarters, type Starter } from "../PromptStarters/PromptStarters.j
 import { FollowUpChips } from "../FollowUpChips/FollowUpChips.js";
 import { ChoiceCard } from "../ChoiceCard/ChoiceCard.js";
 import { useChatStream, type ChatStreamFn } from "./useChatStream.js";
-import type { ChatFeedback, DomainContext } from "./types.js";
+import type { ChatFeedback, ChatRemote, DomainContext } from "./types.js";
 import type { ChatMessageElement, PendingAction } from "./useChatStream.js";
 import { sanitizeElementProps } from "./sanitize.js";
 import { noteText } from "./noteText.js";
@@ -190,6 +190,12 @@ export interface ChatPanelProps {
    */
   storageKey?: string;
   /**
+   * The stored copy of the conversation, supplied by the host (needs `storageKey`). The tab
+   * copy stays the fast path: a reload or another device shows what is stored, each turn is
+   * written through, and a failure never loses text. Omit to keep the tab copy only.
+   */
+  remote?: ChatRemote;
+  /**
    * Saves a thumbs up or down on a reply. Given this, each settled reply that
    * carries a trace id gets a rating control. Reject to say it was not saved.
    */
@@ -231,6 +237,7 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
     resourceIcon,
     describeTool = describeRawTool,
     storageKey,
+    remote,
     onFeedback,
     contextLabel,
     screenContext,
@@ -273,6 +280,9 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
     reset,
     confirmAction,
     cancelAction,
+    hasEarlier,
+    isLoadingEarlier,
+    loadEarlier,
   } = useChatStream({
     api,
     stream,
@@ -281,6 +291,7 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
     requestContext: sentContext,
     onQueueReturned: handleQueueReturned,
     storageKey,
+    remote,
   });
 
   // Held here because a closed drawer unmounts the proposal cards.
@@ -310,7 +321,9 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
     if (log.scrollTop < lastScrollTopRef.current) followingRef.current = toEnd < 1;
     else if (toEnd < FOLLOW_SLACK_PX) followingRef.current = true;
     lastScrollTopRef.current = log.scrollTop;
-  }, []);
+    // At the top: the older part of a long conversation is the next page.
+    if (log.scrollTop <= 0 && hasEarlier && !isLoadingEarlier) void loadEarlier();
+  }, [hasEarlier, isLoadingEarlier, loadEarlier]);
   // The wheel arrives before the scroll it causes, and a streaming reply moves the end in
   // between: go by where the wheel is heading.
   const handleWheel = useCallback((e: WheelEvent<HTMLDivElement>) => {
@@ -459,6 +472,16 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
         onScroll={handleScroll}
         onWheel={handleWheel}
       >
+        {hasEarlier && (
+          <button
+            type="button"
+            className={styles.earlier}
+            onClick={() => void loadEarlier()}
+            disabled={isLoadingEarlier}
+          >
+            {t.earlierMessages}
+          </button>
+        )}
         {showSuggestions &&
           (suggestions!.some((entry) => typeof entry !== "string") ? (
             <PromptStarters

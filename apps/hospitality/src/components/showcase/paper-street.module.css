@@ -20,9 +20,10 @@
   inline-size: 100%;
   block-size: 100%;
   overflow: visible;
-  /* A cut edge catches the light; the sheet behind takes its shadow. */
-  filter: drop-shadow(0 -1px 0 color-mix(in srgb, var(--rialto-surface-elevated) 45%, transparent))
-    drop-shadow(0 5px 7px color-mix(in srgb, var(--rialto-text-on-accent) 22%, transparent));
+  /* A cut edge catches the light. The blurred shadow half of this filter
+     used to force a full-layer repaint on every animated frame; the crisp
+     highlight has no blur radius, so it stays free under animation. */
+  filter: drop-shadow(0 -1px 0 color-mix(in srgb, var(--rialto-surface-elevated) 45%, transparent));
 }
 
 /* Motion plays only while the street is on screen (`data-playing`, set by
@@ -98,6 +99,13 @@
 .light {
   --paper: color-mix(in srgb, var(--rialto-accent) 72%, var(--rialto-text-primary));
 }
+.sun {
+  --paper: color-mix(in srgb, var(--rialto-accent) 72%, var(--rialto-text-primary));
+}
+/* Moonlight: the brightest text of the theme, so it reads on the dark sky. */
+.moon {
+  --paper: var(--rialto-text-primary);
+}
 .glow {
   --paper: var(--rialto-accent-glow);
   filter: blur(8px);
@@ -150,9 +158,28 @@
   animation: flap var(--rialto-duration-scene) var(--rialto-ease-smooth) 8 both;
 }
 
+/* The booking book writes itself in, line by line: each row grows from its left edge. */
+.paperStreet[data-playing] [data-motion="fill"] {
+  transform-box: fill-box;
+  transform-origin: left center;
+  animation: fill var(--rialto-duration-scene) var(--rialto-ease-smooth) both;
+}
+
+/* Rain falls once through the step, then rests as streaks. */
+.paperStreet[data-playing] [data-motion="rain"] {
+  animation: rain var(--rialto-duration-cinematic) linear 2 both;
+}
+
 /* After the shorthands above: each resets animation-delay, so the phase offset must follow them. */
 .paperStreet[data-playing] [data-motion] {
   animation-delay: calc(var(--phase) * var(--rialto-duration-cinematic) * -1);
+}
+
+/* Rows start after the layers have risen, then stagger by phase. */
+.paperStreet[data-playing] [data-motion="fill"] {
+  animation-delay: calc(
+    var(--rialto-duration-cinematic) + var(--phase) * var(--rialto-duration-cinematic)
+  );
 }
 
 @keyframes rise {
@@ -193,6 +220,23 @@
   to {
     opacity: 0;
     transform: translate(1500px, -60px);
+  }
+}
+
+@keyframes rain {
+  from {
+    opacity: 0;
+    transform: translateY(-40px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fill {
+  from {
+    transform: scaleX(0);
   }
 }
 

@@ -179,6 +179,26 @@ Keep improving this function until it is absolutely perfect. Never stop iteratin
 - The agent service enforces `MAX_CONCURRENT_SESSIONS` (default 5) to bound total
   resource consumption.
 
+### 6a. MCP tool definition injection (Unicode TAG characters)
+
+Invisible Unicode TAG characters (U+E0000-U+E007F) in an MCP tool definition reach the model but not
+the human approval view (issue #12249). This is the tool-_definition_ side; section 6 covers tool
+_output_.
+
+**Mitigations in place:**
+
+- `sanitizeToolDefinition` / `sanitizeToolList` (`packages/agent-core/src/sanitize-tool-definition.ts`)
+  strip TAG, zero-width and directional format characters from `description`, `title`,
+  `annotations.title` and schema `description`/`title`/`$comment`/`examples` at any depth. A TAG
+  character in a tool name, or in a schema part that determines valid input (property names, `enum`,
+  `const`, `required`, `pattern`, `default`), drops the tool and emits `orchestrator:tool-rejected`.
+- The orchestrator runs its in-process `session-manager` tools through `sanitizeToolList`.
+- `scripts/check-mcp-servers.mjs` (CI) fails on a TAG character in `.mcp.json` or in any source file
+  that builds an MCP server.
+
+**Gap:** third-party servers in `.mcp.json` (`@sentry/mcp-server`, `@playwright/mcp`) are pinned to
+exact versions but their runtime `tools/list` is not dumped in CI.
+
 ### 6. MCP tool output injection
 
 The orchestrator in `orchestrator.ts` trusts tool return values from

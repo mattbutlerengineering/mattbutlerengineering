@@ -356,6 +356,12 @@ describe("App", () => {
     expect(footer.textContent).toContain(`${new Date().getFullYear()} Matt Butler Engineering`);
   });
 
+  it("drops the tab copy of the chat when the session has expired, so no stale text shows after sign-in", () => {
+    sessionStorage.setItem("mbe-hospitality-chat:auth0|u1:v1", "{}");
+    renderAt({ phase: "expired" });
+    expect(sessionStorage.getItem("mbe-hospitality-chat:auth0|u1:v1")).toBeNull();
+  });
+
   it("renders the session-expired gate for the expired phase", () => {
     renderAt({ phase: "expired" });
     expect(screen.getByTestId("session-expired")).toBeDefined();

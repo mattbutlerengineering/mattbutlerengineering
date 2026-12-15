@@ -16,6 +16,15 @@ const DEFAULT_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SERVER_RE = /new\s+McpServer\s*\(/;
 const EXACT_VERSION_RE = /@\d+\.\d+\.\d+(?:[-+][\w.]+)?$/;
 
+/** Invisible TAG characters can hide instructions from a human reviewer (issue #12249). */
+function hasTagChar(text) {
+  for (const ch of text) {
+    const cp = ch.codePointAt(0);
+    if (cp >= 0xe0000 && cp <= 0xe007f) return true;
+  }
+  return false;
+}
+
 /** @returns {string[]} messages, one per violation */
 export function findMcpServerViolations(root = DEFAULT_ROOT) {
   const findings = [];
@@ -24,7 +33,11 @@ export function findMcpServerViolations(root = DEFAULT_ROOT) {
     match: (name) => /\.(ts|mjs|js)$/.test(name) && !/\.(test|spec)\./.test(name),
   });
   for (const file of sources) {
-    if (!SERVER_RE.test(readFileSync(file, "utf8"))) continue;
+    const text = readFileSync(file, "utf8");
+    if (!SERVER_RE.test(text)) continue;
+    if (hasTagChar(text)) {
+      findings.push(`${relative(root, file)} contains a Unicode TAG character (U+E0000-U+E007F)`);
+    }
     const dir = dirname(file);
     const hasConformance = readdirSync(dir).some((n) => /conformance.*\.test\.[mc]?[tj]s$/.test(n));
     if (!hasConformance) {
@@ -36,7 +49,11 @@ export function findMcpServerViolations(root = DEFAULT_ROOT) {
 
   const configPath = join(root, ".mcp.json");
   if (existsSync(configPath)) {
-    const servers = JSON.parse(readFileSync(configPath, "utf8")).mcpServers ?? {};
+    const raw = readFileSync(configPath, "utf8");
+    if (hasTagChar(raw)) {
+      findings.push(`.mcp.json contains a Unicode TAG character (U+E0000-U+E007F)`);
+    }
+    const servers = JSON.parse(raw).mcpServers ?? {};
     for (const [name, def] of Object.entries(servers)) {
       if (def.command !== "npx") continue;
       const pkg = (def.args ?? []).find((a) => !a.startsWith("-"));

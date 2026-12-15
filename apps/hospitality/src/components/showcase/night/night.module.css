@@ -1,0 +1,84 @@
+.night {
+  display: grid;
+  gap: var(--rialto-space-md);
+  inline-size: 100%;
+  padding: var(--rialto-space-xl) var(--rialto-space-lg);
+  background: var(--rialto-surface);
+  color: var(--rialto-text-primary);
+}
+
+.step {
+  display: grid;
+  gap: var(--rialto-space-md);
+  min-block-size: 100svh;
+  align-content: center;
+  scroll-margin-block-start: 4rem;
+}
+
+.stage {
+  min-block-size: 12rem;
+  border-radius: var(--rialto-radius-soft);
+  background: var(--rialto-surface-recessed);
+}
+
+.hour {
+  margin: 0;
+  color: var(--rialto-text-secondary);
+}
+
+.headline {
+  margin: 0;
+}
+
+.sub {
+  margin: 0;
+  max-inline-size: 60ch;
+}
+
+.nav {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: var(--rialto-z-local);
+  padding-block: var(--rialto-space-sm);
+  background: var(--rialto-surface);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--rialto-space-sm);
+}
+
+.navButton {
+  min-block-size: 2.75rem;
+  min-inline-size: 2.75rem;
+  padding: 0 var(--rialto-space-md);
+  border: 1px solid var(--rialto-border);
+  border-radius: var(--rialto-radius-default);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.navButton[aria-current="step"] {
+  border-color: currentcolor;
+  font-weight: var(--rialto-weight-demi);
+}
+
+/* A note card from the product, laid over the street's step. */
+.note {
+  display: grid;
+  gap: var(--rialto-space-xs);
+  max-inline-size: 28ch;
+  padding: var(--rialto-space-md);
+  border-radius: var(--rialto-radius-soft);
+  background: var(--rialto-surface-elevated);
+  box-shadow: var(--rialto-shadow-md);
+}
+
+.noteTitle {
+  margin: 0;
+  font-weight: var(--rialto-weight-demi);
+}
+
+.noteBody {
+  margin: 0;
+  color: var(--rialto-text-secondary);
+}

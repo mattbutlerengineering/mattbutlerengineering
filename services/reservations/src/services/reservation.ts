@@ -25,7 +25,7 @@ import { bookSlot, type SlotConflict } from "./book-slot.js";
 import { toReservation, toTable } from "./serializers.js";
 import { transitionReservation, ReservationTransitionError } from "./reservation-state-machine.js";
 import { guestService } from "./guest.js";
-import { recordTableEvent, SYSTEM_TABLE_ACTOR } from "./table-events.js";
+import { recordTableEvent, staffTableActor, SYSTEM_TABLE_ACTOR } from "./table-events.js";
 import {
   recordReservationEvent,
   toEventState,
@@ -890,7 +890,7 @@ export const reservationService = {
           venueId: seatedFrom.venueId,
           fromStatus: seatedFrom.status,
           toStatus: "OCCUPIED",
-          actor: actor.type === "staff" ? { type: "staff", id: actor.id } : SYSTEM_TABLE_ACTOR,
+          actor: actor.type === "staff" ? staffTableActor(actor.id, actor.via) : SYSTEM_TABLE_ACTOR,
           reservationId: createdReservation.id,
         });
 

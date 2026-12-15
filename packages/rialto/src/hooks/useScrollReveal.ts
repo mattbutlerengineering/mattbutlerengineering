@@ -54,7 +54,9 @@ export function useScrollReveal({
     }
     if (inView) {
       hasRevealedRef.current = true;
-      controls.start("visible");
+      // Fire-and-forget: callers read `revealed` (derived at render time) for
+      // gating, not this animation's completion.
+      void controls.start("visible");
     }
   }, [inView, controls, shouldReduceMotion]);
 
@@ -67,7 +69,8 @@ export function useScrollReveal({
       setFallbackElapsed(true);
       if (!hasRevealedRef.current) {
         hasRevealedRef.current = true;
-        controls.start("visible");
+        // Fire-and-forget, same as the inView branch above.
+        void controls.start("visible");
       }
     }, fallbackTimeout);
 

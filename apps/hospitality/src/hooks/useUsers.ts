@@ -95,6 +95,8 @@ export function useUsers(params: UseUsersParams = {}): UseUsersResult {
     pagination: result.data?.pagination,
     isLoading: result.isLoading,
     error: result.error,
-    refetch: result.refetch,
+    refetch: () => {
+      void result.refetch();
+    },
   };
 }

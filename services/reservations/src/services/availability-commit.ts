@@ -16,6 +16,7 @@ import { ConfigRowConflict, writeConfigDiff } from "./availability-config-rows.j
 import { civilDateIn } from "./availability-migration.js";
 import { validateConfig } from "@mbe/availability";
 import { prisma } from "./database.js";
+import type { ActedVia } from "./reservation-events.js";
 import { loadDateRuleIds } from "./date-rule-ids.js";
 import { loadSectionIndex } from "./section-index.js";
 import {
@@ -198,12 +199,14 @@ export async function commitSave(
     venueId: string;
     actorId: string;
     actorName?: string | null;
+    /** 'agent' when the chat agent acted with the staff member's own token. */
+    actedVia?: ActedVia | null;
     version: SaveVersion;
     now: Date;
   },
   resolve: (state: ConfigState, committed: { committedVersion: number }) => Promise<SaveRequest>
 ): Promise<SavedChange> {
-  const { venueId, actorId, actorName = null, now } = input;
+  const { venueId, actorId, actorName = null, actedVia = null, now } = input;
   const version = await bumpVersion(tx, venueId, input.version);
 
   const state = await loadConfigState(tx, venueId, now);
@@ -227,6 +230,7 @@ export async function commitSave(
       venueId,
       actorId,
       actorName,
+      ...(actedVia ? { actedVia } : {}),
       at: now,
       kind: request.kind,
       summary: prepared.summary ?? request.summary ?? plan.summary,
@@ -252,16 +256,17 @@ export async function saveAvailabilityConfig(
     venueId: string;
     actorId: string;
     actorName?: string | null;
+    actedVia?: ActedVia | null;
     body: PutAvailabilityConfigBody;
     now: Date;
   },
   client: StoreClient = prisma
 ): Promise<SaveOutcome> {
-  const { venueId, actorId, actorName, body, now } = input;
+  const { venueId, actorId, actorName, actedVia, body, now } = input;
   return inAvailabilityTransaction<SavedChange, SaveOutcome>(client, venueId, (tx) =>
     commitSave(
       tx,
-      { venueId, actorId, actorName, version: { expected: body.expectedVersion }, now },
+      { venueId, actorId, actorName, actedVia, version: { expected: body.expectedVersion }, now },
       async () => ({
         changes: body.changes,
         scopeConflicts: body.scopeConflicts,

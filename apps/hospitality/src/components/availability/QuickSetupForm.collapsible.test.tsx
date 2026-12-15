@@ -79,6 +79,11 @@ describe("QuickSetupForm collapsible lines", () => {
     expect(screen.queryAllByLabelText("Opens")).toHaveLength(0);
   });
 
+  it("marks each service line header with a test id, one per service", () => {
+    render(<Harness initial={week()} collapsible />);
+    expect(screen.getAllByTestId("service-line-header")).toHaveLength(2);
+  });
+
   it("names a line by its service, hours and days", () => {
     render(<Harness initial={week()} collapsible />);
     expect(header(LUNCH)).toBeTruthy();

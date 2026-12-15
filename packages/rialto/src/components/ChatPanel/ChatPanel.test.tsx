@@ -34,6 +34,9 @@ let mockHookReturn: UseChatStreamReturn = {
   reset: mockReset,
   confirmAction: mockConfirmAction,
   cancelAction: mockCancelAction,
+  hasEarlier: false,
+  isLoadingEarlier: false,
+  loadEarlier: vi.fn(),
 };
 
 let lastHookOptions: UseChatStreamOptions | null = null;
@@ -82,6 +85,9 @@ describe("ChatPanel", () => {
       reset: mockReset,
       confirmAction: mockConfirmAction,
       cancelAction: mockCancelAction,
+      hasEarlier: false,
+      isLoadingEarlier: false,
+      loadEarlier: vi.fn(),
     };
     vi.clearAllMocks();
   });

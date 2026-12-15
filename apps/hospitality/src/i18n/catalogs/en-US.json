@@ -4915,6 +4915,23 @@
     }
   },
   "showcase": {
+    "night": {
+      "navLabel": "Moments of the night",
+      "notes": {
+        "terrace": {
+          "title": "Rain's coming. Block the terrace.",
+          "body": "Terrace blocked 20:15 to close · Undo"
+        },
+        "late": {
+          "title": "Running 15 min late",
+          "body": "Ito party · table for 4"
+        },
+        "numbers": {
+          "title": "The night in numbers",
+          "body": "86 covers · 14 turns · 0 no-shows"
+        }
+      }
+    },
     "status": {
       "shipped": "Live today",
       "concept": "Concept"

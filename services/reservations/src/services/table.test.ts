@@ -494,6 +494,22 @@ describe("tableService", () => {
       });
     });
 
+    it("stamps acted_via 'agent' on the table event when the agent made the change", async () => {
+      vi.mocked(prisma.table.findUnique).mockResolvedValueOnce(
+        makePrismaTable({ status: "AVAILABLE" }) as never
+      );
+      vi.mocked(prisma.table.updateMany).mockResolvedValueOnce({ count: 1 } as never);
+      vi.mocked(prisma.table.findUnique).mockResolvedValueOnce(
+        makePrismaTable({ status: "OCCUPIED" }) as never
+      );
+
+      await tableService.updateStatus("table-1", "OCCUPIED", "user-9", "agent");
+
+      expect(prisma.tableEvent.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ actorId: "user-9", actedVia: "agent" }),
+      });
+    });
+
     it("records a system actor when no user is threaded", async () => {
       vi.mocked(prisma.table.findUnique).mockResolvedValueOnce(
         makePrismaTable({ status: "OCCUPIED" }) as never

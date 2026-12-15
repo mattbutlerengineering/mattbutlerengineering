@@ -1,0 +1,22 @@
+{
+  "src/routes/feedback.ts": {
+    "mbe-local/no-unvalidated-request-input": {
+      "count": 1
+    }
+  },
+  "src/routes/floor-plan-import-route.ts": {
+    "mbe-local/no-unvalidated-request-input": {
+      "count": 1
+    }
+  },
+  "src/routes/gen-form-fill.ts": {
+    "mbe-local/no-unvalidated-request-input": {
+      "count": 1
+    }
+  },
+  "src/routes/mcp.ts": {
+    "mbe-local/no-unvalidated-request-input": {
+      "count": 1
+    }
+  }
+}

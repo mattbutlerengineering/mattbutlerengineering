@@ -149,8 +149,21 @@ model ChatConversation {
   messages ChatConversationMessage[]
 
   @@index([userId, venueId, updatedAt])
+  @@index([venueId])
   @@index([updatedAt])
   @@map("chat_conversations")
+}
+
+/// One row per venue-owner purge of a stored conversation (#12062). Ids and a time only: no title, no content.
+model ChatPurgeAudit {
+  id             String   @id @default(cuid())
+  venueId        String   @map("venue_id")
+  conversationId String   @map("conversation_id")
+  purgedByUserId String   @map("purged_by_user_id")
+  purgedAt       DateTime @default(now()) @map("purged_at")
+
+  @@index([venueId, purgedAt])
+  @@map("chat_purge_audits")
 }
 
 model ChatConversationMessage {

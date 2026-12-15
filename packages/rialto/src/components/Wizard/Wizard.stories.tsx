@@ -50,6 +50,20 @@ const steps: WizardStep[] = [
     when: (values) => Number(values.partySize) >= 8,
   },
   {
+    id: "date",
+    title: "Date and time",
+    fields: ["date"],
+    component: field("date", "Date"),
+    validate: required("date", "Pick a date"),
+  },
+  {
+    id: "dietary",
+    title: "Dietary needs",
+    description: "Optional. Tell the kitchen about allergies.",
+    fields: ["dietary"],
+    component: field("dietary", "Allergies or requirements"),
+  },
+  {
     id: "contact",
     title: "Contact",
     fields: ["email"],

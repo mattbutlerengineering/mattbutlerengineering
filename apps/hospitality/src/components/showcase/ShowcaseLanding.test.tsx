@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { useAuth } from "@mbe/auth/react";
 import { ShowcaseLanding } from "./ShowcaseLanding.js";
+import { NIGHT_SCENES } from "./night/night-timeline.js";
 import { ROADMAP, SCENES } from "./service-night.js";
 import enUS from "../../i18n/catalogs/en-US.json";
 
@@ -34,8 +35,13 @@ function stubObservers() {
   return { callbacks, disconnect };
 }
 
-function centre(container: HTMLElement, callbacks: Callback[], sceneId: string) {
-  const target = container.querySelector(`[data-scene="${sceneId}"]`);
+function centre(
+  container: HTMLElement,
+  callbacks: Callback[],
+  sceneId: string,
+  attribute: "data-scene" | "data-night-scene" = "data-scene"
+) {
+  const target = container.querySelector(`[${attribute}="${sceneId}"]`);
   expect(target, sceneId).not.toBeNull();
   act(() =>
     callbacks.forEach((callback) =>
@@ -73,9 +79,11 @@ describe("ShowcaseLanding", () => {
     expect(screen.getAllByRole("heading", { level: 1 }).map((h) => h.textContent)).toEqual([
       copy.scenes.hero.heading,
     ]);
-    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(
-      SCENES.slice(1).map((scene) => copy.scenes[scene.id].heading)
-    );
+    // The night showcase sits under the hero and lists one h2 per night step.
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
+      ...NIGHT_SCENES.map((scene) => scene.headline),
+      ...SCENES.slice(1).map((scene) => copy.scenes[scene.id].heading),
+    ]);
   });
 
   it("stamps each scene with its clock time", () => {
@@ -84,6 +92,17 @@ describe("ShowcaseLanding", () => {
       const section = container.querySelector(`[data-scene="${scene.id}"]`);
       expect(section?.querySelector("time")?.textContent, scene.id).toBe(scene.time);
     }
+  });
+
+  it("resolves every scene anchor to its night step, and no id repeats", () => {
+    const { container } = render(<ShowcaseLanding />);
+    for (const scene of NIGHT_SCENES) {
+      const matches = container.querySelectorAll(`[id="${scene.id}"]`);
+      expect(matches, scene.id).toHaveLength(1);
+      expect(matches[0]?.getAttribute("data-testid"), scene.id).toBe("night-step");
+    }
+    const ids = [...container.querySelectorAll("[id]")].map((el) => el.id);
+    expect(ids.filter((id, i) => ids.indexOf(id) !== i)).toEqual([]);
   });
 
   it("marks every concept as a concept and every shipped claim as live", () => {
@@ -173,16 +192,38 @@ describe("ShowcaseLanding", () => {
     expect(observers.disconnect).toHaveBeenCalled();
   });
 
+  it("moves the sky and the time rail with the night step on screen", () => {
+    const { container } = render(<ShowcaseLanding />);
+    const sky = container.querySelector("[data-sky]");
+    expect(sky).toHaveAttribute("data-theme", "light");
+
+    // The rail prints the active scene's time on top of the scene's own heading.
+    const doorsTime = SCENES.find((scene) => scene.id === "doors")!.time;
+    const before = screen.getAllByText(doorsTime).length;
+    centre(container, observers.callbacks, "doors", "data-night-scene");
+    expect(sky).toHaveAttribute("data-theme", "dark");
+    expect(screen.getAllByText(doorsTime)).toHaveLength(before + 1);
+
+    centre(container, observers.callbacks, "morning", "data-night-scene");
+    expect(sky).toHaveAttribute("data-theme", "light");
+  });
+
+  // The night steps draw their own streets (#12262); the hero's is the one outside them.
+  const heroStreet = () =>
+    screen
+      .getAllByTestId("paper-street")
+      .find((street) => street.closest('[data-testid="night-showcase"]') === null)!;
+
   it("opens on the paper street, its lights off in the afternoon", () => {
     render(<ShowcaseLanding />);
-    const street = screen.getByTestId("paper-street");
+    const street = heroStreet();
     expect(street.closest('[data-scene="hero"]')).not.toBeNull();
     expect(street).not.toHaveAttribute("data-lit");
   });
 
   it("lights the paper street when the visitor has chosen dark mode", () => {
     render(<ShowcaseLanding preferredTheme="dark" />);
-    expect(screen.getByTestId("paper-street")).toHaveAttribute("data-lit", "");
+    expect(heroStreet()).toHaveAttribute("data-lit", "");
   });
 
   it("keeps the whole page dark when the visitor has chosen dark mode", () => {

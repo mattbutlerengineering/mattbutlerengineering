@@ -237,6 +237,17 @@ describe("ChangeBookingDialog", () => {
     expect(screen.getByRole("button", { name: "6" })).toBeDefined();
   });
 
+  // The server's checkGuestModificationPolicy bounds partyDelta on both sides
+  // (Math.abs(changes.partySize - reservation.partySize) > guestMaxPartySizeChange), so a
+  // decrease that is too large is refused exactly like an increase that is too large. The
+  // dialog must block the low end too, or a guest picks an unreachable size, holds a slot,
+  // and only learns it was invalid after confirming (#11643-adjacent gap).
+  it("disables party-size options below maxPartySizeChange's floor", () => {
+    setup();
+    expect(screen.getByRole("button", { name: "1" })).toHaveProperty("disabled", true);
+    expect(screen.getByRole("button", { name: "2" })).toHaveProperty("disabled", false);
+  });
+
   // The server treats an unset maxPartySizeChange as "no limit" on the change
   // (slot-rules.ts checkGuestModificationPolicy). The dialog must not invent a
   // cap of its own for a reservation already above the fresh-booking default of 8.

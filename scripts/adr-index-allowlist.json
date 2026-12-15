@@ -1,0 +1,3 @@
+{
+  "_comment": "Ratchet allowlist for scripts/check-adr-index.mjs (ADR-064). Entries only shrink: fix the gap, delete the entry."
+}

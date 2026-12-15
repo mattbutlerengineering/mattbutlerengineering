@@ -327,8 +327,10 @@ describe("REPO_AUDIT_CHECKS is the audit's source of truth", () => {
       "check-analytics-bindings",
       "check-rate-limit-bindings",
       "check-destructive-migrations",
+      "check-migration-safety",
       "check-dockerfile-deps",
       "check-dockerfile-hygiene",
+      "check-wrangler-config",
       "check-schema-compat",
       "check-ci-dispatch",
       "check-sri-built",
@@ -362,6 +364,14 @@ describe("REPO_AUDIT_CHECKS is the audit's source of truth", () => {
       "check-boundaries-coverage",
       "check-route-tools-test-coverage",
       "check-coverage-ratchet",
+      "check-chat-eval-paths",
+      "check-test-hygiene",
+      "check-security-headers",
+      "check-workflow-permissions",
+      "check-ts-escape-hatches",
+      "check-prisma-index-coverage",
+      "check-observability-coverage",
+      "check-adr-index",
     ]);
   });
 

@@ -70,6 +70,11 @@ This directory contains Architecture Decision Records (ADRs) documenting signifi
 | [ADR-062](ADR-062-services-log-through-the-shared-logger-never-console.md)              | Services Log Through the Shared Logger, Never console                                            | active                        | 2026-12-13 |
 | [ADR-063](ADR-063-dockerfile-hygiene-is-a-ratcheted-repo-audit-check.md)                | Dockerfile Hygiene Is a Ratcheted repo-audit Check                                               | active                        | 2026-12-14 |
 | [ADR-064](ADR-064-workflow-hygiene-is-a-ratcheted-repo-audit-check.md)                  | Workflow Hygiene Is a Ratcheted repo-audit Check                                                 | active                        | 2026-12-14 |
+| [ADR-065](ADR-065-chat-prompt-and-tool-changes-are-always-eval-gated.md)                | Chat Prompt and Tool Changes Are Always Eval-Gated                                               | active                        | 2026-12-13 |
+| [ADR-066](ADR-066-static-sites-ship-a-baseline-of-security-headers.md)                  | Static Sites Ship a Baseline of Security Headers                                                 | active                        | 2026-12-14 |
+| [ADR-067](ADR-067-type-aware-promise-lint-rules-are-errors-with-suppressed-debt.md)     | Type-Aware Promise Lint Rules Are Errors in the Base Preset, With Existing Debt Suppressed       | active                        | 2026-12-14 |
+| [ADR-068](ADR-068-every-route-declares-schema-auth-and-a-rate-limit.md)                 | Every Route Declares a Schema, Auth and a Rate Limit                                             | active                        | 2026-12-14 |
+| [ADR-069](ADR-069-new-migrations-are-scanned-for-locking-hazards-in-repo-audit.md)      | New Migrations Are Scanned for Locking Hazards in repo-audit                                     | active                        | 2026-12-14 |
 
 ## Format
 
@@ -82,11 +87,16 @@ Each ADR follows this structure:
 
 ## Statuses
 
-| Status       | Meaning                 |
-| ------------ | ----------------------- |
-| `active`     | Currently in effect     |
-| `superseded` | Replaced by a newer ADR |
-| `deprecated` | No longer relevant      |
+| Status        | Meaning                                 |
+| ------------- | --------------------------------------- |
+| `active`      | Currently in effect                     |
+| `superseded`  | Replaced by a newer ADR                 |
+| `deprecated`  | No longer relevant                      |
+| `proposed`    | Not yet accepted                        |
+| `provisional` | In effect, pending validation           |
+| `amended`     | Still in effect, changed by a later ADR |
+
+`scripts/check-adr-index.mjs` (in `pnpm repo-audit`) enforces this index: a row per ADR file, a file per row, unique numbers, one of these statuses, and existing `(by ADR-NNN)` targets.
 
 ## Adding a New ADR
 

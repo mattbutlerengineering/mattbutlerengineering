@@ -35,6 +35,20 @@ describe("conversationStore", () => {
     expect(loadConversation(KEY)).toEqual(conversation);
   });
 
+  it("keeps the id of the stored copy, and ignores one that is not text", () => {
+    saveConversation(KEY, { conversationId: "c1", remoteId: "r1", messages: [] }, {});
+    expect(loadConversation(KEY)?.remoteId).toBe("r1");
+
+    saveConversation(KEY, { conversationId: "c1", syncedThrough: "k9", messages: [] }, {});
+    expect(loadConversation(KEY)?.syncedThrough).toBe("k9");
+
+    sessionStorage.setItem(
+      KEY,
+      JSON.stringify({ conversationId: "c1", remoteId: 4, messages: [] })
+    );
+    expect(loadConversation(KEY)).toEqual({ conversationId: "c1", messages: [] });
+  });
+
   it.each([
     ["not JSON", "{oops"],
     ["no messages array", JSON.stringify({ conversationId: "c1", messages: "x" })],

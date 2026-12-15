@@ -236,6 +236,34 @@ describe("listAvailabilityChanges", () => {
     expect(page?.items.map((i) => i.actorName)).toEqual(["Ana Ruiz", null]);
   });
 
+  it("returns actedVia 'agent' for an agent-made change and null otherwise", async () => {
+    const client = storeClientOf({
+      venue: { findUnique: vi.fn(async () => ({ id: "venue-1", ianaTimezone: TZ })) },
+      availabilityChange: {
+        findMany: vi.fn(async () => [row({ id: "bot", actedVia: "agent" }), row({ id: "hand" })]),
+        count: vi.fn(async () => 2),
+        findFirst: vi.fn(async () => null),
+      },
+    });
+
+    const page = await listAvailabilityChanges("venue-1", query, client);
+
+    expect(page?.items.map((i) => i.actedVia)).toEqual(["agent", null]);
+  });
+
+  it("stamps the revert row with acted_via when the undo came through the agent", async () => {
+    const tx = revertingTx({});
+
+    await revertAvailabilityChange(
+      { ...request, actedVia: "agent", expectedVersion: 5 },
+      storeClientOf(tx)
+    );
+
+    expect(tx.availabilityChange.create).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ actedVia: "agent" }) })
+    );
+  });
+
   it("filters by made-on dates as the venue's local days, person and type", async () => {
     const findMany = vi.fn(async () => []);
     const client = storeClientOf({

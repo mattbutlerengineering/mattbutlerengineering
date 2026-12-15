@@ -8,6 +8,7 @@
  */
 
 import { query, tool, createSdkMcpServer } from "@anthropic-ai/claude-agent-sdk";
+import { sanitizeToolList } from "./sanitize-tool-definition.js";
 import type { SDKResultMessage } from "@anthropic-ai/claude-agent-sdk";
 import { z } from "zod";
 import { AgentSessionStatusSchema } from "@mbe/types";
@@ -245,7 +246,9 @@ export async function runOrchestrator(
   const sessionClient = resolveSessionClient(config);
 
   // Create MCP server with session management tools
-  const tools = createSessionTools(config);
+  const tools = sanitizeToolList(createSessionTools(config), (name, reason) =>
+    emit("orchestrator:tool-rejected", `Dropped MCP tool ${name}: ${reason}`)
+  );
   const mcpServer = createSdkMcpServer({
     name: "session-manager",
     version: "1.0.0",

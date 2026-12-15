@@ -5037,6 +5037,23 @@
     }
   },
   "showcase": {
+    "night": {
+      "navLabel": "Moments de la soirée",
+      "notes": {
+        "terrace": {
+          "title": "La pluie s'en vient. Bloquez la terrasse.",
+          "body": "Terrasse bloquée de 20 h 15 à la fermeture · Annuler"
+        },
+        "late": {
+          "title": "En retard de 15 min",
+          "body": "Groupe Ito · table pour 4"
+        },
+        "numbers": {
+          "title": "La soirée en chiffres",
+          "body": "86 couverts · 14 rotations · 0 absence"
+        }
+      }
+    },
     "status": {
       "shipped": "Offert aujourd'hui",
       "concept": "Concept"

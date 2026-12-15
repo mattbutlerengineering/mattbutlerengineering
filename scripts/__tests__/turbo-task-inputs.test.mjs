@@ -178,6 +178,18 @@ function appendProbe(target, fn) {
 }
 
 /**
+ * Read the baseline and the probed hash back to back under ONE lock. A
+ * baseline taken at describe time and compared with a later hash races any
+ * worker that edits a hashed input in between (#12229, release PR #12196).
+ */
+function probeAgainstBaseline(target, fn) {
+  return withTurboProbeLock(() => ({
+    baseline: fn(),
+    mutated: appendProbe(target, fn),
+  }));
+}
+
+/**
  * The one runtime-written input set this guard does NOT yet forbid: each Prisma
  * service's own `src/generated/prisma` tree, hashed into its `build`, `lint`
  * and `typecheck` because root `turbo.json` gives all three a bare `src/**`
@@ -547,11 +559,9 @@ function usersTestHashes() {
 }
 
 describe("@mbe/users-service test/test:coverage hashes ignore its own docs", () => {
-  const baseline = withTurboProbeLock(usersTestHashes);
-
   it("a markdown-only edit leaves the hash unchanged", { timeout: 120_000 }, () => {
     const target = join(ROOT, "services/users/docs/reference.md");
-    const mutated = withAppendedProbe(target, usersTestHashes);
+    const { baseline, mutated } = probeAgainstBaseline(target, usersTestHashes);
     expect(mutated).toEqual(baseline);
   });
 
@@ -560,7 +570,7 @@ describe("@mbe/users-service test/test:coverage hashes ignore its own docs", () 
     { timeout: 120_000 },
     () => {
       const target = join(ROOT, "services/users/src/app.ts");
-      const mutated = withAppendedProbe(target, usersTestHashes);
+      const { baseline, mutated } = probeAgainstBaseline(target, usersTestHashes);
       expect(mutated.test).not.toBe(baseline.test);
       expect(mutated.coverage).not.toBe(baseline.coverage);
     }
@@ -601,11 +611,9 @@ function databaseTestHashes() {
 }
 
 describe("@mbe/database test/test:coverage hashes ignore its own docs", () => {
-  const baseline = withTurboProbeLock(databaseTestHashes);
-
   it("a markdown-only edit leaves the hash unchanged", { timeout: 120_000 }, () => {
     const target = join(ROOT, "packages/database/CLAUDE.md");
-    const mutated = withAppendedProbe(target, databaseTestHashes);
+    const { baseline, mutated } = probeAgainstBaseline(target, databaseTestHashes);
     expect(mutated).toEqual(baseline);
   });
 
@@ -614,7 +622,7 @@ describe("@mbe/database test/test:coverage hashes ignore its own docs", () => {
     { timeout: 120_000 },
     () => {
       const target = join(ROOT, "packages/database/src/index.ts");
-      const mutated = withAppendedProbe(target, databaseTestHashes);
+      const { baseline, mutated } = probeAgainstBaseline(target, databaseTestHashes);
       expect(mutated.test).not.toBe(baseline.test);
       expect(mutated.coverage).not.toBe(baseline.coverage);
     }
@@ -659,17 +667,15 @@ function agentCoreTestHashes() {
 }
 
 describe("@mbe/agent-core test/test:coverage hashes ignore its own docs", () => {
-  const baseline = withTurboProbeLock(agentCoreTestHashes);
-
   it("a markdown-only edit leaves the hash unchanged (CLAUDE.md)", { timeout: 120_000 }, () => {
     const target = join(ROOT, "packages/agent-core/CLAUDE.md");
-    const mutated = withAppendedProbe(target, agentCoreTestHashes);
+    const { baseline, mutated } = probeAgainstBaseline(target, agentCoreTestHashes);
     expect(mutated).toEqual(baseline);
   });
 
   it("a markdown-only edit leaves the hash unchanged (README.md)", { timeout: 120_000 }, () => {
     const target = join(ROOT, "packages/agent-core/README.md");
-    const mutated = withAppendedProbe(target, agentCoreTestHashes);
+    const { baseline, mutated } = probeAgainstBaseline(target, agentCoreTestHashes);
     expect(mutated).toEqual(baseline);
   });
 
@@ -678,7 +684,7 @@ describe("@mbe/agent-core test/test:coverage hashes ignore its own docs", () => 
     { timeout: 120_000 },
     () => {
       const target = join(ROOT, "packages/agent-core/src/index.ts");
-      const mutated = withAppendedProbe(target, agentCoreTestHashes);
+      const { baseline, mutated } = probeAgainstBaseline(target, agentCoreTestHashes);
       expect(mutated.test).not.toBe(baseline.test);
       expect(mutated.coverage).not.toBe(baseline.coverage);
     }
@@ -723,17 +729,15 @@ function agentServiceTestHashes() {
 }
 
 describe("@mbe/agent-service test/test:coverage hashes ignore its own docs", () => {
-  const baseline = withTurboProbeLock(agentServiceTestHashes);
-
   it("a markdown-only edit leaves the hash unchanged (CLAUDE.md)", { timeout: 120_000 }, () => {
     const target = join(ROOT, "services/agent/CLAUDE.md");
-    const mutated = withAppendedProbe(target, agentServiceTestHashes);
+    const { baseline, mutated } = probeAgainstBaseline(target, agentServiceTestHashes);
     expect(mutated).toEqual(baseline);
   });
 
   it("a markdown-only edit leaves the hash unchanged (README.md)", { timeout: 120_000 }, () => {
     const target = join(ROOT, "services/agent/README.md");
-    const mutated = withAppendedProbe(target, agentServiceTestHashes);
+    const { baseline, mutated } = probeAgainstBaseline(target, agentServiceTestHashes);
     expect(mutated).toEqual(baseline);
   });
 
@@ -742,7 +746,7 @@ describe("@mbe/agent-service test/test:coverage hashes ignore its own docs", () 
     { timeout: 120_000 },
     () => {
       const target = join(ROOT, "services/agent/src/index.ts");
-      const mutated = withAppendedProbe(target, agentServiceTestHashes);
+      const { baseline, mutated } = probeAgainstBaseline(target, agentServiceTestHashes);
       expect(mutated.test).not.toBe(baseline.test);
       expect(mutated.coverage).not.toBe(baseline.coverage);
     }
@@ -788,14 +792,12 @@ function reservationsTestHashes() {
 }
 
 describe("@mbe/reservations-service test/test:coverage hashes ignore unread docs", () => {
-  const baseline = withTurboProbeLock(reservationsTestHashes);
-
   it(
     "a markdown-only edit to an unread doc leaves the hash unchanged (README.md)",
     { timeout: 120_000 },
     () => {
       const target = join(ROOT, "services/reservations/README.md");
-      const mutated = withAppendedProbe(target, reservationsTestHashes);
+      const { baseline, mutated } = probeAgainstBaseline(target, reservationsTestHashes);
       expect(mutated).toEqual(baseline);
     }
   );
@@ -805,7 +807,7 @@ describe("@mbe/reservations-service test/test:coverage hashes ignore unread docs
     { timeout: 120_000 },
     () => {
       const target = join(ROOT, "services/reservations/docs/reference.md");
-      const mutated = withAppendedProbe(target, reservationsTestHashes);
+      const { baseline, mutated } = probeAgainstBaseline(target, reservationsTestHashes);
       expect(mutated).toEqual(baseline);
     }
   );
@@ -815,7 +817,7 @@ describe("@mbe/reservations-service test/test:coverage hashes ignore unread docs
     { timeout: 120_000 },
     () => {
       const target = join(ROOT, "services/reservations/CLAUDE.md");
-      const mutated = withAppendedProbe(target, reservationsTestHashes);
+      const { baseline, mutated } = probeAgainstBaseline(target, reservationsTestHashes);
       expect(mutated.test).not.toBe(baseline.test);
       expect(mutated.coverage).not.toBe(baseline.coverage);
     }
@@ -826,7 +828,7 @@ describe("@mbe/reservations-service test/test:coverage hashes ignore unread docs
     { timeout: 120_000 },
     () => {
       const target = join(ROOT, "services/reservations/src/index.ts");
-      const mutated = withAppendedProbe(target, reservationsTestHashes);
+      const { baseline, mutated } = probeAgainstBaseline(target, reservationsTestHashes);
       expect(mutated.test).not.toBe(baseline.test);
       expect(mutated.coverage).not.toBe(baseline.coverage);
     }
@@ -868,11 +870,9 @@ function marketingTestHashes() {
 }
 
 describe("@mbe/marketing test/test:coverage hashes ignore its own docs", () => {
-  const baseline = withTurboProbeLock(marketingTestHashes);
-
   it("a markdown-only edit leaves the hash unchanged (CLAUDE.md)", { timeout: 120_000 }, () => {
     const target = join(ROOT, "apps/marketing/CLAUDE.md");
-    const mutated = withAppendedProbe(target, marketingTestHashes);
+    const { baseline, mutated } = probeAgainstBaseline(target, marketingTestHashes);
     expect(mutated).toEqual(baseline);
   });
 
@@ -881,7 +881,7 @@ describe("@mbe/marketing test/test:coverage hashes ignore its own docs", () => {
     { timeout: 120_000 },
     () => {
       const target = join(ROOT, "apps/marketing/docs/reference.md");
-      const mutated = withAppendedProbe(target, marketingTestHashes);
+      const { baseline, mutated } = probeAgainstBaseline(target, marketingTestHashes);
       expect(mutated).toEqual(baseline);
     }
   );
@@ -891,7 +891,7 @@ describe("@mbe/marketing test/test:coverage hashes ignore its own docs", () => {
     { timeout: 120_000 },
     () => {
       const target = join(ROOT, "apps/marketing/src/App.tsx");
-      const mutated = withAppendedProbe(target, marketingTestHashes);
+      const { baseline, mutated } = probeAgainstBaseline(target, marketingTestHashes);
       expect(mutated.test).not.toBe(baseline.test);
       expect(mutated.coverage).not.toBe(baseline.coverage);
     }
@@ -937,14 +937,12 @@ function hospitalityTestHashes() {
 }
 
 describe("@mbe/hospitality test/test:coverage hashes ignore unread docs", () => {
-  const baseline = withTurboProbeLock(hospitalityTestHashes);
-
   it(
     "a markdown-only edit to an unread doc leaves the hash unchanged (README.md)",
     { timeout: 120_000 },
     () => {
       const target = join(ROOT, "apps/hospitality/README.md");
-      const mutated = withAppendedProbe(target, hospitalityTestHashes);
+      const { baseline, mutated } = probeAgainstBaseline(target, hospitalityTestHashes);
       expect(mutated).toEqual(baseline);
     }
   );
@@ -954,7 +952,7 @@ describe("@mbe/hospitality test/test:coverage hashes ignore unread docs", () => 
     { timeout: 120_000 },
     () => {
       const target = join(ROOT, "apps/hospitality/docs/reference.md");
-      const mutated = withAppendedProbe(target, hospitalityTestHashes);
+      const { baseline, mutated } = probeAgainstBaseline(target, hospitalityTestHashes);
       expect(mutated).toEqual(baseline);
     }
   );
@@ -964,7 +962,7 @@ describe("@mbe/hospitality test/test:coverage hashes ignore unread docs", () => 
     { timeout: 120_000 },
     () => {
       const target = join(ROOT, "apps/hospitality/docs/ARCHITECTURE.md");
-      const mutated = withAppendedProbe(target, hospitalityTestHashes);
+      const { baseline, mutated } = probeAgainstBaseline(target, hospitalityTestHashes);
       expect(mutated.test).not.toBe(baseline.test);
       expect(mutated.coverage).not.toBe(baseline.coverage);
     }
@@ -975,7 +973,7 @@ describe("@mbe/hospitality test/test:coverage hashes ignore unread docs", () => 
     { timeout: 120_000 },
     () => {
       const target = join(ROOT, "apps/hospitality/src/sse-events-docs.test.ts");
-      const mutated = withAppendedProbe(target, hospitalityTestHashes);
+      const { baseline, mutated } = probeAgainstBaseline(target, hospitalityTestHashes);
       expect(mutated.test).not.toBe(baseline.test);
       expect(mutated.coverage).not.toBe(baseline.coverage);
     }
@@ -1015,17 +1013,15 @@ function rialtoWebTestHashes() {
 }
 
 describe("@mbe/rialto-web test/test:coverage hashes ignore its own docs", () => {
-  const baseline = withTurboProbeLock(rialtoWebTestHashes);
-
   it("a markdown-only edit leaves the hash unchanged (CLAUDE.md)", { timeout: 120_000 }, () => {
     const target = join(ROOT, "apps/rialto-web/CLAUDE.md");
-    const mutated = withAppendedProbe(target, rialtoWebTestHashes);
+    const { baseline, mutated } = probeAgainstBaseline(target, rialtoWebTestHashes);
     expect(mutated).toEqual(baseline);
   });
 
   it("a markdown-only edit leaves the hash unchanged (README.md)", { timeout: 120_000 }, () => {
     const target = join(ROOT, "apps/rialto-web/README.md");
-    const mutated = withAppendedProbe(target, rialtoWebTestHashes);
+    const { baseline, mutated } = probeAgainstBaseline(target, rialtoWebTestHashes);
     expect(mutated).toEqual(baseline);
   });
 
@@ -1034,7 +1030,89 @@ describe("@mbe/rialto-web test/test:coverage hashes ignore its own docs", () => 
     { timeout: 120_000 },
     () => {
       const target = join(ROOT, "apps/rialto-web/src/ThemeContext.tsx");
-      const mutated = withAppendedProbe(target, rialtoWebTestHashes);
+      const { baseline, mutated } = probeAgainstBaseline(target, rialtoWebTestHashes);
+      expect(mutated.test).not.toBe(baseline.test);
+      expect(mutated.coverage).not.toBe(baseline.coverage);
+    }
+  );
+});
+
+/**
+ * `@mbe/gen` is NOT a blanket case: unlike `@mbe/rialto-web` above,
+ * `src/components/TemplateGallery.coverage.test.tsx` genuinely `readFileSync`s
+ * this package's own `docs/template-coverage-audit.md` to assert every
+ * claim's phrase is still present in the template prompt it names, so a
+ * `template-coverage-audit.md` edit must keep busting the cache. But `grep -rn
+ * readFileSync apps/gen/src | grep -i '\.md'` shows that is the only `.md`
+ * file any test reads — `README.md` and `CLAUDE.md` are never read. Root
+ * `tasks.test(:coverage).inputs` is bare `$TURBO_DEFAULT$`, so a docs-only
+ * edit to either of those still replayed the full suite with no code change
+ * (measured: dry-run hash moved from a one-line append to `README.md`,
+ * mbe-hourly-fix 2026-12-15). Fix: `apps/gen/turbo.json` narrows both tasks'
+ * inputs with package-relative negations naming only the two files no test
+ * reads, leaving `docs/template-coverage-audit.md` un-negated so its own
+ * coverage test keeps working. Same shape as `@mbe/reservations-service` and
+ * `@mbe/hospitality` above.
+ */
+function genTestHashes() {
+  const env = { ...process.env, TURBO_TELEMETRY_DISABLED: "1" };
+  delete env.TURBO_TOKEN;
+  delete env.TURBO_TEAM;
+  const stdout = execFileSync(
+    TURBO_BIN,
+    ["run", "test", "test:coverage", "--filter=@mbe/gen", "--dry-run=json"],
+    { cwd: ROOT, encoding: "utf8", env, maxBuffer: 64 * 1024 * 1024 }
+  );
+  const { tasks } = JSON.parse(stdout);
+  const hashOf = (taskId) => {
+    const task = tasks.find((t) => t.taskId === taskId);
+    if (!task) throw new Error(`dry-run has no task ${taskId}`);
+    return task.hash;
+  };
+  return {
+    test: hashOf("@mbe/gen#test"),
+    coverage: hashOf("@mbe/gen#test:coverage"),
+  };
+}
+
+describe("@mbe/gen test/test:coverage hashes ignore unread docs", () => {
+  it(
+    "a markdown-only edit to an unread doc leaves the hash unchanged (README.md)",
+    { timeout: 120_000 },
+    () => {
+      const target = join(ROOT, "apps/gen/README.md");
+      const { baseline, mutated } = probeAgainstBaseline(target, genTestHashes);
+      expect(mutated).toEqual(baseline);
+    }
+  );
+
+  it(
+    "a markdown-only edit to an unread doc leaves the hash unchanged (CLAUDE.md)",
+    { timeout: 120_000 },
+    () => {
+      const target = join(ROOT, "apps/gen/CLAUDE.md");
+      const { baseline, mutated } = probeAgainstBaseline(target, genTestHashes);
+      expect(mutated).toEqual(baseline);
+    }
+  );
+
+  it(
+    "an edit to docs/template-coverage-audit.md still moves the hash (TemplateGallery.coverage.test.tsx reads it)",
+    { timeout: 120_000 },
+    () => {
+      const target = join(ROOT, "apps/gen/docs/template-coverage-audit.md");
+      const { baseline, mutated } = probeAgainstBaseline(target, genTestHashes);
+      expect(mutated.test).not.toBe(baseline.test);
+      expect(mutated.coverage).not.toBe(baseline.coverage);
+    }
+  );
+
+  it(
+    "a real source change still moves the hash (the exclusion is not a blanket one)",
+    { timeout: 120_000 },
+    () => {
+      const target = join(ROOT, "apps/gen/src/App.tsx");
+      const { baseline, mutated } = probeAgainstBaseline(target, genTestHashes);
       expect(mutated.test).not.toBe(baseline.test);
       expect(mutated.coverage).not.toBe(baseline.coverage);
     }
@@ -1079,11 +1157,9 @@ function rialtoTestHashes() {
 }
 
 describe("@mattbutlerengineering/rialto test/test:coverage hashes ignore its own docs", () => {
-  const baseline = withTurboProbeLock(rialtoTestHashes);
-
   it("a markdown-only edit leaves the hash unchanged (CLAUDE.md)", { timeout: 120_000 }, () => {
     const target = join(ROOT, "packages/rialto/CLAUDE.md");
-    const mutated = withAppendedProbe(target, rialtoTestHashes);
+    const { baseline, mutated } = probeAgainstBaseline(target, rialtoTestHashes);
     expect(mutated).toEqual(baseline);
   });
 
@@ -1092,7 +1168,7 @@ describe("@mattbutlerengineering/rialto test/test:coverage hashes ignore its own
     { timeout: 120_000 },
     () => {
       const target = join(ROOT, "packages/rialto/specs/badge.spec.md");
-      const mutated = withAppendedProbe(target, rialtoTestHashes);
+      const { baseline, mutated } = probeAgainstBaseline(target, rialtoTestHashes);
       expect(mutated).toEqual(baseline);
     }
   );
@@ -1102,7 +1178,7 @@ describe("@mattbutlerengineering/rialto test/test:coverage hashes ignore its own
     { timeout: 120_000 },
     () => {
       const target = join(ROOT, "packages/rialto/src/components/index.ts");
-      const mutated = withAppendedProbe(target, rialtoTestHashes);
+      const { baseline, mutated } = probeAgainstBaseline(target, rialtoTestHashes);
       expect(mutated.test).not.toBe(baseline.test);
       expect(mutated.coverage).not.toBe(baseline.coverage);
     }
@@ -1144,17 +1220,15 @@ function typesTestHashes() {
 }
 
 describe("@mbe/types test/test:coverage hashes ignore its own docs", () => {
-  const baseline = withTurboProbeLock(typesTestHashes);
-
   it("a markdown-only edit leaves the hash unchanged (CLAUDE.md)", { timeout: 120_000 }, () => {
     const target = join(ROOT, "packages/types/CLAUDE.md");
-    const mutated = withAppendedProbe(target, typesTestHashes);
+    const { baseline, mutated } = probeAgainstBaseline(target, typesTestHashes);
     expect(mutated).toEqual(baseline);
   });
 
   it("a markdown-only edit leaves the hash unchanged (README.md)", { timeout: 120_000 }, () => {
     const target = join(ROOT, "packages/types/README.md");
-    const mutated = withAppendedProbe(target, typesTestHashes);
+    const { baseline, mutated } = probeAgainstBaseline(target, typesTestHashes);
     expect(mutated).toEqual(baseline);
   });
 
@@ -1163,7 +1237,7 @@ describe("@mbe/types test/test:coverage hashes ignore its own docs", () => {
     { timeout: 120_000 },
     () => {
       const target = join(ROOT, "packages/types/src/index.ts");
-      const mutated = withAppendedProbe(target, typesTestHashes);
+      const { baseline, mutated } = probeAgainstBaseline(target, typesTestHashes);
       expect(mutated.test).not.toBe(baseline.test);
       expect(mutated.coverage).not.toBe(baseline.coverage);
     }
@@ -1207,11 +1281,9 @@ function serviceBootstrapTestHashes() {
 }
 
 describe("@mbe/service-bootstrap test/test:coverage hashes ignore its own docs", () => {
-  const baseline = withTurboProbeLock(serviceBootstrapTestHashes);
-
   it("a markdown-only edit leaves the hash unchanged (CLAUDE.md)", { timeout: 120_000 }, () => {
     const target = join(ROOT, "packages/service-bootstrap/CLAUDE.md");
-    const mutated = withAppendedProbe(target, serviceBootstrapTestHashes);
+    const { baseline, mutated } = probeAgainstBaseline(target, serviceBootstrapTestHashes);
     expect(mutated).toEqual(baseline);
   });
 
@@ -1220,7 +1292,7 @@ describe("@mbe/service-bootstrap test/test:coverage hashes ignore its own docs",
     { timeout: 120_000 },
     () => {
       const target = join(ROOT, "packages/service-bootstrap/docs/reference.md");
-      const mutated = withAppendedProbe(target, serviceBootstrapTestHashes);
+      const { baseline, mutated } = probeAgainstBaseline(target, serviceBootstrapTestHashes);
       expect(mutated).toEqual(baseline);
     }
   );
@@ -1230,7 +1302,7 @@ describe("@mbe/service-bootstrap test/test:coverage hashes ignore its own docs",
     { timeout: 120_000 },
     () => {
       const target = join(ROOT, "packages/service-bootstrap/src/index.ts");
-      const mutated = withAppendedProbe(target, serviceBootstrapTestHashes);
+      const { baseline, mutated } = probeAgainstBaseline(target, serviceBootstrapTestHashes);
       expect(mutated.test).not.toBe(baseline.test);
       expect(mutated.coverage).not.toBe(baseline.coverage);
     }
@@ -1282,6 +1354,26 @@ describe("@mbe/service-bootstrap test/test:coverage hashes ignore its own docs",
  * hash moved from `b16fdec36fe86e65` to `004d6ddcdffed746` from a one-line
  * append to `infrastructure/pulumi/README.md`. `infrastructure/pulumi/turbo.json`
  * now carries the same blanket fix, so it belongs in this list too.
+ *
+ * mbe-hourly-fix follow-up (2026-12-15): the "NOT in this list" paragraph
+ * above also wrongly grouped `@mbe/cli` with the packages that have a real
+ * `.md` read inside the package. `check-adr.test.ts` does `readFileSync` a
+ * real ADR file, but via `new URL("../../../../docs/adr/ADR-001-rialto-over-
+ * tailwind.md", import.meta.url)` — four levels up from `tools/cli/src/
+ * __tests__/`, i.e. the repo-root `docs/adr/`, outside this package. A
+ * package-relative `!**\/*.md` glob never touches a path outside the package,
+ * and that path was never part of `tools/cli`'s hash in the first place
+ * (root `tasks.test.inputs` is bare `$TURBO_DEFAULT$`, which only walks the
+ * package's own tree) — same false-positive shape as `@mbe/api-client` and
+ * `@mbe/infrastructure` above. `grep -rn readFileSync tools/cli/src` has no
+ * other `.md` hit, so none of this package's own three `.md` files
+ * (`README.md`, `CLAUDE.md`, `docs/reference.md`) is ever read. Measured:
+ * with no `tools/cli/turbo.json`, `@mbe/cli#test`'s dry-run hash moved from a
+ * one-line append to `README.md`. `tools/cli/turbo.json` now carries the same
+ * blanket fix, so it belongs in this list too. `@mbe/gen` stays out: its
+ * `docs/template-coverage-audit.md` read is genuinely inside the package (see
+ * the dedicated `@mbe/gen` describe block above), so it keeps the per-file
+ * negation shape instead.
  */
 const MD_INPUT_PACKAGES = [
   "@mattbutlerengineering/rialto",
@@ -1292,6 +1384,7 @@ const MD_INPUT_PACKAGES = [
   "@mbe/auth",
   "@mbe/availability",
   "@mbe/cancellation-policy",
+  "@mbe/cli",
   "@mbe/config",
   "@mbe/database",
   "@mbe/gh-client",

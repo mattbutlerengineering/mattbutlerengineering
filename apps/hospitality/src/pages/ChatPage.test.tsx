@@ -19,6 +19,11 @@ vi.mock("../hooks/useChatStorageKey.js", () => ({
   useChatStorageKey: () => storageKey,
 }));
 
+const remote = { load: vi.fn() };
+vi.mock("../hooks/useChatRemote.js", () => ({
+  useChatRemote: () => remote,
+}));
+
 vi.mock("../hooks/useRefreshingChatStream.js", () => ({
   useRefreshingChatStream: () => vi.fn(),
 }));
@@ -32,6 +37,7 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
     suggestions,
     resourceIcon,
     storageKey,
+    remote: storedCopy,
     describeTool,
   }: {
     standalone?: boolean;
@@ -40,6 +46,7 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
     suggestions?: readonly string[];
     resourceIcon?: (action: { toolName: string }) => React.ReactNode;
     storageKey?: string;
+    remote?: unknown;
     describeTool?: (toolName: string) => string;
   }) => (
     <div
@@ -49,6 +56,7 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
       data-request-context={JSON.stringify(requestContext)}
       data-suggestions={JSON.stringify(suggestions)}
       data-storage-key={storageKey}
+      data-has-remote={String(storedCopy === remote)}
       data-tool-label={describeTool?.("list_today_reservations")}
     >
       Chat Panel
@@ -153,6 +161,16 @@ describe("ChatPage", () => {
       "data-storage-key",
       "mbe-hospitality-chat:auth0|u1:venue-1"
     );
+  });
+
+  it("keeps the conversation in its stored copy as well, so a reload or another device shows it", () => {
+    render(
+      <MemoryRouter>
+        <ChatPage />
+      </MemoryRouter>
+    );
+
+    expect(screen.getByTestId("chat-panel")).toHaveAttribute("data-has-remote", "true");
   });
 
   it("offers no input until it knows where the conversation is kept, so none is discarded", () => {
