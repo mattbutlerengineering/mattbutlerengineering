@@ -611,7 +611,7 @@ test.describe("The demo runs as written (PRD 23)", () => {
     expect(down.count()).toBe(1);
     await expect(page.getByRole("heading", { level: 1, name: "Special dates" })).toBeVisible();
     await rail(page).getByRole("link", { name: "Regular hours" }).click();
-    await expect(panel.locator('button[id$="-line-header"]')).toHaveCount(2);
+    await expect(panel.getByTestId("service-line-header")).toHaveCount(2);
 
     // Seasonal hours: one interaction to its page, whose Add opens the editor; then back to the
     // same form.

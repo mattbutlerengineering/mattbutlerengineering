@@ -43,7 +43,7 @@ function ServiceRow(props: {
   const name = service.name.trim() || t("availability.editor.newServiceName");
 
   return (
-    <fieldset className={styles.row} {...identityProps("service")}>
+    <fieldset className={styles.row} data-testid="service-row" {...identityProps("service")}>
       <legend className={styles.legend}>
         <ChipBeside resource="service">{name}</ChipBeside>
       </legend>

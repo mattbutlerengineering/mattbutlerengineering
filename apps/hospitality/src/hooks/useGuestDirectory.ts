@@ -122,8 +122,8 @@ export function useGuestDirectory({ venueId }: UseGuestDirectoryParams): UseGues
   const addGuestMutation = useMutation({
     mutationFn: (data: FindOrCreateGuestRequest) => api.guests.findOrCreate(data),
     onSuccess: (_data, variables) => {
-      queryClient.invalidateQueries({ queryKey: [GUESTS_QUERY_KEY] });
-      queryClient.invalidateQueries({ queryKey: guestSegmentsQueryKey(variables.venueId) });
+      void queryClient.invalidateQueries({ queryKey: [GUESTS_QUERY_KEY] });
+      void queryClient.invalidateQueries({ queryKey: guestSegmentsQueryKey(variables.venueId) });
     },
   });
 
@@ -131,8 +131,8 @@ export function useGuestDirectory({ venueId }: UseGuestDirectoryParams): UseGues
     mutationFn: ({ guestId, data }: { guestId: string; data: UpdateGuestRequest }) =>
       api.guests.update(guestId, data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: [GUESTS_QUERY_KEY] });
-      queryClient.invalidateQueries({ queryKey: guestSegmentsQueryKey(venueId) });
+      void queryClient.invalidateQueries({ queryKey: [GUESTS_QUERY_KEY] });
+      void queryClient.invalidateQueries({ queryKey: guestSegmentsQueryKey(venueId) });
     },
   });
 

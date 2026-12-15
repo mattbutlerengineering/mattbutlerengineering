@@ -28,7 +28,7 @@ export const ThemeToggle = React.forwardRef<HTMLButtonElement, ThemeToggleProps>
     return (
       <IconButton
         ref={ref}
-        variant="secondary"
+        variant="ghost"
         onClick={onToggle}
         aria-label={isDark ? messages.switchToLightMode : messages.switchToDarkMode}
         icon={

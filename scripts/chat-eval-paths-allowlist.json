@@ -1,0 +1,7 @@
+{
+  "comment": "Ratchet (ADR-065): chat prompt/tool files not yet covered by services/agent/evals/chat/trigger-paths.json. Entries only shrink; an entry that becomes covered or is deleted fails scripts/check-chat-eval-paths.mjs until removed. Every entry carries a reason in `reasons`.",
+  "files": ["services/agent/src/routes/gen-agent-undo.ts"],
+  "reasons": {
+    "services/agent/src/routes/gen-agent-undo.ts": "POST /api/gen/agent/undo is a one-click HTTP write the client calls after a chat turn has finished. It builds no prompt, defines no tool and never reaches the model, so it cannot change a chat answer (#12178)"
+  }
+}

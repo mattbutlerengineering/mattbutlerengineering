@@ -42,6 +42,7 @@ jobs:
   sweep:
     name: Sweep visual diff refs
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       # Shallow is fine: the sweep reads the remote through `git ls-remote` and
       # dates commits through the GitHub git-database API. It never needs the

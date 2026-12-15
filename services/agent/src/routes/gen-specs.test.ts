@@ -313,7 +313,7 @@ describe("Gen Specs Routes", () => {
     it("returns 401 without auth", async () => {
       const { requireAuth } = await import("@mbe/auth/fastify");
       vi.mocked(requireAuth).mockImplementationOnce(async (_req, reply) => {
-        reply.code(401).send({
+        return reply.code(401).send({
           type: "https://mattbutlerengineering.com/errors/unauthorized",
           title: "Unauthorized",
           status: 401,
@@ -354,7 +354,7 @@ describe("Gen Specs Routes", () => {
     it("returns 401 without auth", async () => {
       const { requireAuth } = await import("@mbe/auth/fastify");
       vi.mocked(requireAuth).mockImplementationOnce(async (_req, reply) => {
-        reply.code(401).send({
+        return reply.code(401).send({
           type: "https://mattbutlerengineering.com/errors/unauthorized",
           title: "Unauthorized",
           status: 401,

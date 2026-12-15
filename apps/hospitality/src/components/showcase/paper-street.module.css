@@ -20,9 +20,10 @@
   inline-size: 100%;
   block-size: 100%;
   overflow: visible;
-  /* A cut edge catches the light; the sheet behind takes its shadow. */
-  filter: drop-shadow(0 -1px 0 color-mix(in srgb, var(--rialto-surface-elevated) 45%, transparent))
-    drop-shadow(0 5px 7px color-mix(in srgb, var(--rialto-text-on-accent) 22%, transparent));
+  /* A cut edge catches the light. The blurred shadow half of this filter
+     used to force a full-layer repaint on every animated frame; the crisp
+     highlight has no blur radius, so it stays free under animation. */
+  filter: drop-shadow(0 -1px 0 color-mix(in srgb, var(--rialto-surface-elevated) 45%, transparent));
 }
 
 /* Motion plays only while the street is on screen (`data-playing`, set by

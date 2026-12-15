@@ -183,7 +183,7 @@ export const useAddGuest = createMutationHook<FindOrCreateGuestRequest>({
   invalidateKeys: GUESTS_QUERY_KEY,
   mutationFn: (api, data) => api.guests.findOrCreate(data),
   onSuccess: (queryClient, _data, variables) => {
-    queryClient.invalidateQueries({ queryKey: guestSegmentsQueryKey(variables.venueId) });
+    void queryClient.invalidateQueries({ queryKey: guestSegmentsQueryKey(variables.venueId) });
   },
 });
 

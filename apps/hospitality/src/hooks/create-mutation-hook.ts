@@ -48,7 +48,7 @@ export function createMutationHook<TVariables, TData = unknown>(
       onSuccess: (data, variables) => {
         const keys = Array.isArray(invalidateKeys) ? invalidateKeys : [invalidateKeys];
         for (const key of keys) {
-          queryClient.invalidateQueries({ queryKey: [key] });
+          void queryClient.invalidateQueries({ queryKey: [key] });
         }
         onSuccess?.(queryClient, data, variables);
       },

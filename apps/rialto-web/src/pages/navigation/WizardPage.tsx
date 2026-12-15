@@ -27,7 +27,7 @@ const required =
   (values: Record<string, unknown>): Record<string, string> =>
     values[name] ? {} : { [name]: message };
 
-const STEPS: WizardStep[] = [
+export const STEPS: WizardStep[] = [
   {
     id: "party",
     title: "Party size",
@@ -42,6 +42,20 @@ const STEPS: WizardStep[] = [
     fields: ["room"],
     component: field("room", "Room name"),
     when: (values) => Number(values.partySize) >= 8,
+  },
+  {
+    id: "date",
+    title: "Date and time",
+    fields: ["date"],
+    component: field("date", "Date"),
+    validate: required("date", "Pick a date"),
+  },
+  {
+    id: "dietary",
+    title: "Dietary needs",
+    description: "Optional. Tell the kitchen about allergies.",
+    fields: ["dietary"],
+    component: field("dietary", "Allergies or requirements"),
   },
   {
     id: "contact",

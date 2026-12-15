@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { test, expect } from "./fixtures.js";
 import { mockClosures } from "./helpers/close-mock.js";
 import { countInteractions } from "./helpers/interaction-counter.js";
@@ -12,6 +12,9 @@ import { localDay } from "./local-day.js";
  * The config, days, impact and closure endpoints are stateful: the days answer with the band
  * once the closure POST lands.
  */
+
+/** Every day cell of the calendar grid and the phone agenda (`availability-day-<date>`). */
+const DAY_CELL = /^availability-day-/;
 
 const BOOKINGS = 14;
 const GUESTS = 52;
@@ -32,14 +35,19 @@ function midNextMonth(): string {
   return next.toISOString().slice(0, 10);
 }
 
+/** The radio's styled circle overlays the native input, so the click is forced onto it. */
+async function chooseCancel(dialog: Locator) {
+  await dialog.getByRole("radio", { name: /Cancel, notify & refund/ }).click({ force: true });
+}
+
 /** Opens the Close dialog for `closeDate` and advances to step 2 (the 14-booking impact list). */
 async function openCloseStepTwo(page: Page, closeDate: string, theme: "light" | "dark" = "light") {
   await page.goto("availability?tab=calendar");
   // Desktop renders a grid, phones an agenda; both carry `data-date` on a day's cell or row.
-  await expect(page.locator("[data-date]").first()).toBeVisible();
+  await expect(page.getByTestId(DAY_CELL).first()).toBeVisible();
   await page.evaluate((t) => document.documentElement.setAttribute("data-theme", t), theme);
   await page.getByRole("button", { name: "Next", exact: true }).click();
-  await page.locator(`[data-date="${closeDate}"]`).click();
+  await page.getByTestId(`availability-day-${closeDate}`).click();
   // The toolbar has a "Close…" too; the drawer's carries the date.
   const drawer = page.getByRole("dialog");
   await drawer.getByRole("button", { name: "Close…", exact: true }).click();
@@ -150,9 +158,7 @@ test.describe("Availability close dialog (F5)", () => {
     const primary = dialog.getByTestId("close-primary");
     await expect(primary).toBeDisabled();
     // The radio's styled circle overlays the native input, so pick it by its label, as a user does.
-    const cancelRadio = mockedPage.getByRole("radio", { name: /Cancel, notify & refund/ });
-    const cancel = dialog.locator("label").filter({ has: cancelRadio });
-    await cancel.click();
+    await chooseCancel(dialog);
     await expect(dialog.getByRole("radio", { name: /Cancel, notify & refund/ })).toBeChecked();
     await expect(primary).toHaveText(`Close and cancel ${BOOKINGS}`);
     await primary.click();
@@ -168,7 +174,7 @@ test.describe("Availability close dialog (F5)", () => {
     });
     // The cell is quiet: a "Closed" chip (+1 for the paused booking); the accessible name keeps
     // the full description.
-    const cell = calendar.locator(`[data-date="${CLOSE_DATE}"]`);
+    const cell = calendar.getByTestId(`availability-day-${CLOSE_DATE}`);
     await expect(cell).toContainText("Closed");
     await expect(cell).toHaveAttribute("aria-label", /closed all day/);
   });
@@ -180,8 +186,7 @@ test.describe("Availability close dialog (F5)", () => {
     await mockedPage.clock.setFixedTime(pinnedNoon());
     const state = await mockClosures(mockedPage, { closeDate: CLOSE_DATE, bookings: BOOKINGS });
     const { dialog } = await openCloseStepTwo(mockedPage, CLOSE_DATE);
-    const cancelRadio = mockedPage.getByRole("radio", { name: /Cancel, notify & refund/ });
-    await dialog.locator("label").filter({ has: cancelRadio }).click();
+    await chooseCancel(dialog);
     await expect(state.notices()).toHaveLength(0);
 
     await dialog.getByRole("button", { name: "Preview message" }).click();
@@ -207,15 +212,14 @@ test.describe("Availability close dialog (F5)", () => {
     await mockedPage.clock.setFixedTime(pinnedNoon());
     await mockClosures(mockedPage, { closeDate: CLOSE_DATE, bookings: BOOKINGS });
     const { dialog } = await openCloseStepTwo(mockedPage, CLOSE_DATE);
-    const cancelRadio = mockedPage.getByRole("radio", { name: /Cancel, notify & refund/ });
-    await dialog.locator("label").filter({ has: cancelRadio }).click();
+    await chooseCancel(dialog);
     await dialog.getByTestId("close-primary").click();
     await expect(dialog).toBeHidden();
 
     const notifications = mockedPage.getByRole("region", { name: "Notifications" });
     await expect(notifications.getByText(/bookings cancelled and notified/)).toBeVisible();
     // Its drawer offers no Close… on a day already closed; the toolbar's reaches it by date.
-    await mockedPage.locator(`[data-date="${CLOSE_DATE}"]`).click();
+    await mockedPage.getByTestId(`availability-day-${CLOSE_DATE}`).click();
     const drawer = mockedPage.getByRole("dialog");
     await expect(drawer.getByText("Why this day")).toBeVisible();
     await expect(drawer.getByRole("button", { name: "Close…", exact: true })).toHaveCount(0);
@@ -226,10 +230,7 @@ test.describe("Availability close dialog (F5)", () => {
     await again.getByRole("combobox", { name: "Date", exact: true }).press("ArrowDown");
     await mockedPage.getByRole("button", { name: "Next month" }).click();
     // The picker's grid is named for its month; the page's is "Availability calendar".
-    await mockedPage
-      .getByRole("grid", { name: /^\p{L}+ \d{4}$/u })
-      .locator(`[data-date="${CLOSE_DATE}"]`)
-      .click();
+    await pickerDay(mockedPage, CLOSE_DATE).click();
 
     await expect(again.getByRole("alert")).toContainText(/Already closed on .*: Whole venue\./);
     await expect(again.getByTestId("close-primary")).toBeEnabled();
@@ -240,7 +241,7 @@ test.describe("Availability close dialog (F5)", () => {
       await page.clock.setFixedTime(pinnedNoon());
       const state = await mockClosures(page, { closeDate, bookings });
       await page.goto("availability?tab=calendar");
-      await expect(page.locator("[data-date]").first()).toBeVisible();
+      await expect(page.getByTestId(DAY_CELL).first()).toBeVisible();
       return state;
     };
 
@@ -348,7 +349,7 @@ test.describe("Availability close dialog (F5)", () => {
       const state = await openClose(mockedPage, CLOSE_DATE);
       // Open from the day drawer: its Close… is gone once the dialog saves and the drawer closes.
       await mockedPage.getByRole("button", { name: "Next", exact: true }).click();
-      await mockedPage.locator(`[data-date="${CLOSE_DATE}"]`).click();
+      await mockedPage.getByTestId(`availability-day-${CLOSE_DATE}`).click();
       await mockedPage
         .getByRole("dialog")
         .getByRole("button", { name: "Close…", exact: true })
@@ -411,14 +412,13 @@ test.describe("Availability close dialog (F5)", () => {
     const calendar = mockedPage.getByRole("grid", { name: "Availability calendar" });
     await expect(calendar).toBeVisible();
     await mockedPage.getByRole("button", { name: "Next", exact: true }).click();
-    await calendar.locator(`[data-date="${CLOSE_DATE}"]`).click();
+    await calendar.getByTestId(`availability-day-${CLOSE_DATE}`).click();
     const drawer = mockedPage.getByRole("dialog");
     await drawer.getByRole("button", { name: "Close…", exact: true }).click();
 
     const dialog = mockedPage.getByRole("dialog", { name: /^Close / });
     await dialog.getByRole("button", { name: "Next", exact: true }).click();
-    const cancelRadio = mockedPage.getByRole("radio", { name: /Cancel, notify & refund/ });
-    await dialog.locator("label").filter({ has: cancelRadio }).click();
+    await chooseCancel(dialog);
     const primary = dialog.getByTestId("close-primary");
     await primary.click();
 

@@ -1,0 +1,11 @@
+{
+  "_comment": "Per-file ratchet for scripts/check-ts-escape-hatches.mjs (ADR-067). Counts only shrink: fix the escape hatch, then run `node scripts/check-ts-escape-hatches.mjs --update`.",
+  "files": {
+    "packages/rialto-catalog/src/registry.tsx": {
+      "any-annotation": 27
+    },
+    "packages/ui-quality-capture/src/ui-quality-capture.ts": {
+      "any-annotation": 2
+    }
+  }
+}

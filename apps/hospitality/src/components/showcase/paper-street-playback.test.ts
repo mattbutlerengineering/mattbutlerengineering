@@ -43,3 +43,16 @@ describe("paper street playback", () => {
     expect(phaseDelay).toBeGreaterThan(lastShorthand);
   });
 });
+
+describe("paper street hero perf (#12185)", () => {
+  it("keeps the .layer edge highlight but drops the blurred drop-shadow, which repaints every animated frame across the whole layer", () => {
+    const layerBody = rules(css).find(([selector]) => selector === ".layer")?.[1] ?? "";
+    const dropShadowBlurRadii = [
+      ...layerBody.matchAll(/drop-shadow\(\s*\S+\s+\S+\s+(\S+?)[\s)]/g),
+    ].map((m) => m[1]);
+    expect(dropShadowBlurRadii.length).toBeGreaterThan(0);
+    for (const radius of dropShadowBlurRadii) {
+      expect(["0", "0px"]).toContain(radius);
+    }
+  });
+});

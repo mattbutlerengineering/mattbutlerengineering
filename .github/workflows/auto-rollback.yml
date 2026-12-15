@@ -23,6 +23,7 @@ jobs:
     name: Rollback Drill (dry-run)
     if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.drill == true)
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       contents: write
     steps:
@@ -139,6 +140,7 @@ jobs:
 
   check-and-rollback:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     if: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'failure' }}
     permissions:
       contents: write

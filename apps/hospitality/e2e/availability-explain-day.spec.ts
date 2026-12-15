@@ -119,7 +119,7 @@ test.describe("Explain this day", () => {
       )
     ).toBeVisible();
 
-    const rows = mockedPage.locator("li[data-outcome]");
+    const rows = mockedPage.getByTestId("explain-time");
     await expect(rows).toHaveCount(3);
     await expect(rows.nth(0)).toContainText("Bookable");
     await expect(rows.nth(1)).toContainText(
@@ -138,11 +138,11 @@ test.describe("Explain this day", () => {
   test("a shared address carries the party size", async ({ mockedPage }) => {
     const urls = await serveTrace(mockedPage);
     await mockedPage.goto(`availability/explain?date=${DATE}&partySize=6`);
-    await expect(mockedPage.locator("li[data-outcome]")).toHaveCount(3);
+    await expect(mockedPage.getByTestId("explain-time")).toHaveCount(3);
     expect(urls.some((url) => url.includes("partySize=6"))).toBe(true);
     // The answer and the reason both speak for the party the address names.
     await expect(mockedPage.getByText(/^1 time bookable for a party of 6\./)).toBeVisible();
-    await expect(mockedPage.locator("li[data-outcome]").nth(1)).toContainText(
+    await expect(mockedPage.getByTestId("explain-time").nth(1)).toContainText(
       "so a party of 6 would go over"
     );
   });
@@ -160,7 +160,7 @@ test.describe("Explain this day", () => {
     for (const width of [1280, 375]) {
       await mockedPage.setViewportSize({ width, height: 900 });
       await mockedPage.goto(`availability/explain?date=${DATE}`);
-      await expect(mockedPage.locator("li[data-outcome]")).toHaveCount(3);
+      await expect(mockedPage.getByTestId("explain-time")).toHaveCount(3);
       const results = await new AxeBuilder({ page: mockedPage })
         .withTags(WCAG_A_AA_TAGS)
         .include("main")
