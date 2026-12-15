@@ -53,8 +53,10 @@ test.describe("CF-6: Reservations page with filtering", () => {
     const searchInput = mockedPage.getByPlaceholder("Search by guest name...");
     await searchInput.fill("Test");
 
+    // ReservationsPage's sr-only result count: role="status" reading "N reservation(s) shown".
     const resultCount = mockedPage
-      .locator('[aria-live="polite"]', { hasText: /reservation/ })
+      .getByRole("status")
+      .filter({ hasText: /reservation/ })
       .last();
     await expect(resultCount).toBeVisible();
   });
@@ -168,7 +170,7 @@ test.describe("Reservations on a phone (375px)", () => {
     expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
 
     const { scroll, client } = await mockedPage
-      .locator("main#main-content")
+      .getByRole("main")
       .evaluate((main) => ({ scroll: main.scrollWidth, client: main.clientWidth }));
     expect(scroll, "horizontal scroll inside <main>").toBeLessThanOrEqual(client);
     await mockedPage.screenshot({
@@ -213,7 +215,14 @@ test.describe("⌘K → New Reservation opens the dialog via /reservations?new=t
     const dialog = mockedPage.getByRole("dialog", { name: "New Reservation", exact: true });
     await expect(dialog).toBeVisible();
     // Focus is inside the dialog (its trap took it), not left on the palette's unmounted input.
-    await expect(dialog.locator(":focus")).toHaveCount(1);
+    await expect
+      .poll(() =>
+        dialog.evaluate(
+          (el) =>
+            el !== el.ownerDocument.activeElement && el.contains(el.ownerDocument.activeElement)
+        )
+      )
+      .toBe(true);
 
     await mockedPage.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);

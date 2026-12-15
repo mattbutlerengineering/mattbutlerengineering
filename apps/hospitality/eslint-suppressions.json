@@ -153,11 +153,6 @@
       "count": 1
     }
   },
-  "e2e/reservations.spec.ts": {
-    "playwright/no-raw-locators": {
-      "count": 3
-    }
-  },
   "e2e/responsive-audit.spec.ts": {
     "playwright/no-networkidle": {
       "count": 1
