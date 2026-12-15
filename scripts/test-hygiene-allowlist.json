@@ -2,8 +2,6 @@
   "_comment": "Ratchet allowlist for scripts/check-test-hygiene.mjs (ADR-061). rule -> file -> count. Entries only shrink: fix the hit, lower or delete the entry.",
   "retries": {
     "apps/gen/playwright.config.ts": 1,
-    "apps/hospitality/playwright.config.ts": 1,
-    "apps/hospitality/playwright.responsive.config.ts": 2,
     "apps/marketing/playwright.config.ts": 1,
     "apps/marketing/playwright.ui-quality.config.ts": 1,
     "apps/rialto-web/playwright.config.ts": 1,
