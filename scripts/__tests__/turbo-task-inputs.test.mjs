@@ -1038,6 +1038,88 @@ describe("@mbe/rialto-web test/test:coverage hashes ignore its own docs", () => 
 });
 
 /**
+ * `@mbe/gen` is NOT a blanket case: unlike `@mbe/rialto-web` above,
+ * `src/components/TemplateGallery.coverage.test.tsx` genuinely `readFileSync`s
+ * this package's own `docs/template-coverage-audit.md` to assert every
+ * claim's phrase is still present in the template prompt it names, so a
+ * `template-coverage-audit.md` edit must keep busting the cache. But `grep -rn
+ * readFileSync apps/gen/src | grep -i '\.md'` shows that is the only `.md`
+ * file any test reads — `README.md` and `CLAUDE.md` are never read. Root
+ * `tasks.test(:coverage).inputs` is bare `$TURBO_DEFAULT$`, so a docs-only
+ * edit to either of those still replayed the full suite with no code change
+ * (measured: dry-run hash moved from a one-line append to `README.md`,
+ * mbe-hourly-fix 2026-12-15). Fix: `apps/gen/turbo.json` narrows both tasks'
+ * inputs with package-relative negations naming only the two files no test
+ * reads, leaving `docs/template-coverage-audit.md` un-negated so its own
+ * coverage test keeps working. Same shape as `@mbe/reservations-service` and
+ * `@mbe/hospitality` above.
+ */
+function genTestHashes() {
+  const env = { ...process.env, TURBO_TELEMETRY_DISABLED: "1" };
+  delete env.TURBO_TOKEN;
+  delete env.TURBO_TEAM;
+  const stdout = execFileSync(
+    TURBO_BIN,
+    ["run", "test", "test:coverage", "--filter=@mbe/gen", "--dry-run=json"],
+    { cwd: ROOT, encoding: "utf8", env, maxBuffer: 64 * 1024 * 1024 }
+  );
+  const { tasks } = JSON.parse(stdout);
+  const hashOf = (taskId) => {
+    const task = tasks.find((t) => t.taskId === taskId);
+    if (!task) throw new Error(`dry-run has no task ${taskId}`);
+    return task.hash;
+  };
+  return {
+    test: hashOf("@mbe/gen#test"),
+    coverage: hashOf("@mbe/gen#test:coverage"),
+  };
+}
+
+describe("@mbe/gen test/test:coverage hashes ignore unread docs", () => {
+  it(
+    "a markdown-only edit to an unread doc leaves the hash unchanged (README.md)",
+    { timeout: 120_000 },
+    () => {
+      const target = join(ROOT, "apps/gen/README.md");
+      const { baseline, mutated } = probeAgainstBaseline(target, genTestHashes);
+      expect(mutated).toEqual(baseline);
+    }
+  );
+
+  it(
+    "a markdown-only edit to an unread doc leaves the hash unchanged (CLAUDE.md)",
+    { timeout: 120_000 },
+    () => {
+      const target = join(ROOT, "apps/gen/CLAUDE.md");
+      const { baseline, mutated } = probeAgainstBaseline(target, genTestHashes);
+      expect(mutated).toEqual(baseline);
+    }
+  );
+
+  it(
+    "an edit to docs/template-coverage-audit.md still moves the hash (TemplateGallery.coverage.test.tsx reads it)",
+    { timeout: 120_000 },
+    () => {
+      const target = join(ROOT, "apps/gen/docs/template-coverage-audit.md");
+      const { baseline, mutated } = probeAgainstBaseline(target, genTestHashes);
+      expect(mutated.test).not.toBe(baseline.test);
+      expect(mutated.coverage).not.toBe(baseline.coverage);
+    }
+  );
+
+  it(
+    "a real source change still moves the hash (the exclusion is not a blanket one)",
+    { timeout: 120_000 },
+    () => {
+      const target = join(ROOT, "apps/gen/src/App.tsx");
+      const { baseline, mutated } = probeAgainstBaseline(target, genTestHashes);
+      expect(mutated.test).not.toBe(baseline.test);
+      expect(mutated.coverage).not.toBe(baseline.coverage);
+    }
+  );
+});
+
+/**
  * `@mattbutlerengineering/rialto` has no vitest file that reads a `.md` file
  * from disk (verified: every `readFileSync`/`readFile(` call under
  * `packages/rialto/src` whose line also mentions `.md` reads a `.css` or
@@ -1272,6 +1354,26 @@ describe("@mbe/service-bootstrap test/test:coverage hashes ignore its own docs",
  * hash moved from `b16fdec36fe86e65` to `004d6ddcdffed746` from a one-line
  * append to `infrastructure/pulumi/README.md`. `infrastructure/pulumi/turbo.json`
  * now carries the same blanket fix, so it belongs in this list too.
+ *
+ * mbe-hourly-fix follow-up (2026-12-15): the "NOT in this list" paragraph
+ * above also wrongly grouped `@mbe/cli` with the packages that have a real
+ * `.md` read inside the package. `check-adr.test.ts` does `readFileSync` a
+ * real ADR file, but via `new URL("../../../../docs/adr/ADR-001-rialto-over-
+ * tailwind.md", import.meta.url)` — four levels up from `tools/cli/src/
+ * __tests__/`, i.e. the repo-root `docs/adr/`, outside this package. A
+ * package-relative `!**\/*.md` glob never touches a path outside the package,
+ * and that path was never part of `tools/cli`'s hash in the first place
+ * (root `tasks.test.inputs` is bare `$TURBO_DEFAULT$`, which only walks the
+ * package's own tree) — same false-positive shape as `@mbe/api-client` and
+ * `@mbe/infrastructure` above. `grep -rn readFileSync tools/cli/src` has no
+ * other `.md` hit, so none of this package's own three `.md` files
+ * (`README.md`, `CLAUDE.md`, `docs/reference.md`) is ever read. Measured:
+ * with no `tools/cli/turbo.json`, `@mbe/cli#test`'s dry-run hash moved from a
+ * one-line append to `README.md`. `tools/cli/turbo.json` now carries the same
+ * blanket fix, so it belongs in this list too. `@mbe/gen` stays out: its
+ * `docs/template-coverage-audit.md` read is genuinely inside the package (see
+ * the dedicated `@mbe/gen` describe block above), so it keeps the per-file
+ * negation shape instead.
  */
 const MD_INPUT_PACKAGES = [
   "@mattbutlerengineering/rialto",
@@ -1282,6 +1384,7 @@ const MD_INPUT_PACKAGES = [
   "@mbe/auth",
   "@mbe/availability",
   "@mbe/cancellation-policy",
+  "@mbe/cli",
   "@mbe/config",
   "@mbe/database",
   "@mbe/gh-client",

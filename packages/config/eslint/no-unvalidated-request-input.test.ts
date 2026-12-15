@@ -1,4 +1,5 @@
 import { RuleTester } from "eslint";
+import tseslint from "typescript-eslint";
 import localRules from "./local-rules.js";
 
 const rule = localRules.rules["no-unvalidated-request-input"];
@@ -8,6 +9,16 @@ const ruleTester = new RuleTester({
   languageOptions: {
     ecmaVersion: 2022,
     sourceType: "module",
+  },
+});
+
+// A TS-syntax-aware parser, needed only for cases exercising a type cast
+// (`as Foo`) on a `request.body`/`request.query` expression.
+const tsRuleTester = new RuleTester({
+  languageOptions: {
+    ecmaVersion: 2022,
+    sourceType: "module",
+    parser: tseslint.parser,
   },
 });
 
@@ -129,6 +140,16 @@ ruleTester.run("no-unvalidated-request-input", rule, {
         );
       `,
     },
+    // A two-levels-deep nested callback (a `.map()` inside a `.map()`)
+    // reading the SAME property the outer handler already parsed.
+    {
+      code: `
+        app.post("/x", async (request) => {
+          const p = S.parse(request.body);
+          return list.map(() => other.map(() => request.body));
+        });
+      `,
+    },
   ],
   invalid: [
     // No schema, no parse step — the exact case the audit found zero of in
@@ -194,5 +215,97 @@ ruleTester.run("no-unvalidated-request-input", rule, {
       `,
       errors: [{ message: unvalidatedMessage("body") }],
     },
+    // The same named handler registered twice — once with no schema at all,
+    // once with an inline schema declared AFTER it. A registration anywhere
+    // without a schema still leaves the read unvalidated for that call site;
+    // the no-schema registration coming first (not last) rules out a
+    // "last match wins" lookup getting this right by accident of order.
+    {
+      code: `
+        async function h(request) {
+          return request.body;
+        }
+        app.post("/b", h);
+        app.post("/a", { schema: { body: S } }, h);
+      `,
+      errors: [{ message: unvalidatedMessage("body") }],
+    },
+    // A local, genuinely unvalidated handler function whose name is shadowed
+    // by an unrelated (e.g. imported) identifier of the same name that IS
+    // registered with a schema elsewhere in the file. The local handler's
+    // own (no-schema) registration comes FIRST and the unrelated schema'd
+    // one LAST, so the local handler must still be flagged — it must not be
+    // suppressed by a "last match wins" lookup picking the later,
+    // differently-scoped registration.
+    {
+      code: `
+        function makeRoutes() {
+          function handler(request) {
+            return request.body;
+          }
+          app.post("/b", handler);
+        }
+
+        import { handler } from "./other-handler";
+        app.post("/a", { schema: { body: S } }, handler);
+      `,
+      errors: [{ message: unvalidatedMessage("body") }],
+    },
+    // A nested callback inside an already-validated handler, but the outer
+    // handler only parsed `request.body` — the nested callback reads the
+    // OTHER property (`request.query`), which was never validated.
+    {
+      code: `
+        app.get("/x", async (request) => {
+          S.parse(request.body);
+          return list.map(() => request.query.id);
+        });
+      `,
+      errors: [{ message: unvalidatedMessage("query") }],
+    },
+    // A two-levels-deep nested callback reading a property the outer
+    // handler never validated at all.
+    {
+      code: `
+        app.post("/x", async (request) => {
+          const p = S.parse(request.body);
+          return list.map(() => other.map(() => request.query));
+        });
+      `,
+      errors: [{ message: unvalidatedMessage("query") }],
+    },
   ],
+});
+
+tsRuleTester.run("no-unvalidated-request-input", rule, {
+  valid: [
+    // A parse argument wrapped in a type cast (`as Foo`) still references
+    // `request.body` directly.
+    {
+      code: `
+        function handler(request) {
+          return S.parse(request.body as Foo);
+        }
+      `,
+    },
+    // A cast applied on the right-hand side of an intermediate binding —
+    // the alias is still traced back to `request.body`.
+    {
+      code: `
+        function handler(request) {
+          const d = request.body as Foo;
+          S.parse(d);
+        }
+      `,
+    },
+    // A spread of `request.body` inside an object-literal parse argument.
+    {
+      code: `
+        function handler(request) {
+          return S.parse({ ...request.body });
+        }
+      `,
+    },
+  ],
+  invalid: [],
 });

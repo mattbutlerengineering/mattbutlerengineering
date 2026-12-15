@@ -208,16 +208,22 @@ describe("ShowcaseLanding", () => {
     expect(sky).toHaveAttribute("data-theme", "light");
   });
 
+  // The night steps draw their own streets (#12262); the hero's is the one outside them.
+  const heroStreet = () =>
+    screen
+      .getAllByTestId("paper-street")
+      .find((street) => street.closest('[data-testid="night-showcase"]') === null)!;
+
   it("opens on the paper street, its lights off in the afternoon", () => {
     render(<ShowcaseLanding />);
-    const street = screen.getByTestId("paper-street");
+    const street = heroStreet();
     expect(street.closest('[data-scene="hero"]')).not.toBeNull();
     expect(street).not.toHaveAttribute("data-lit");
   });
 
   it("lights the paper street when the visitor has chosen dark mode", () => {
     render(<ShowcaseLanding preferredTheme="dark" />);
-    expect(screen.getByTestId("paper-street")).toHaveAttribute("data-lit", "");
+    expect(heroStreet()).toHaveAttribute("data-lit", "");
   });
 
   it("keeps the whole page dark when the visitor has chosen dark mode", () => {
