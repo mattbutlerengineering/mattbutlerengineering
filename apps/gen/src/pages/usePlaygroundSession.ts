@@ -610,7 +610,10 @@ export function usePlaygroundSession(options?: UsePlaygroundSessionOptions): Pla
     replay,
     retry,
     selectHistory,
-    toggleFavorite,
+    // Fire-and-forget: toggleFavorite is an optimistic update that already
+    // logs its own failure internally (see useSpecsApi), so the caller has
+    // nothing further to await.
+    toggleFavorite: (id: string) => void toggleFavorite(id),
     deleteSpec: handleDeleteSpec,
     undo,
     redo,

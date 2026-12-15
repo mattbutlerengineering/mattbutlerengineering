@@ -1,17 +1,7 @@
 {
-  "src/components/FlipDot/use-flip-dot-sound.ts": {
-    "@typescript-eslint/no-floating-promises": {
-      "count": 2
-    }
-  },
   "src/components/UndoToast/UndoToast.tsx": {
     "react-hooks/set-state-in-effect": {
       "count": 1
-    }
-  },
-  "src/hooks/useScrollReveal.ts": {
-    "@typescript-eslint/no-floating-promises": {
-      "count": 2
     }
   }
 }

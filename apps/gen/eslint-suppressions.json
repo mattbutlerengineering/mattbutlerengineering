@@ -1,7 +1,1 @@
-{
-  "src/pages/usePlaygroundSession.ts": {
-    "@typescript-eslint/no-misused-promises": {
-      "count": 1
-    }
-  }
-}
+{}

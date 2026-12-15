@@ -1,7 +1,1 @@
-{
-  "src/start-service-server.ts": {
-    "@typescript-eslint/no-misused-promises": {
-      "count": 2
-    }
-  }
-}
+{}
