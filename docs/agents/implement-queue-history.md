@@ -107,3 +107,16 @@ Agent-tool workers never enter `@mbe/agent-core`, so `recordSpend` never sees
 them. The `agentCost` sensor reads the telemetry row instead (#5885,
 `queue-spend-attribution.test.mjs`). `review_coverage` counts only `pass` and
 `flag`, so an `error` logged as `pass` hides a dead merge gate.
+
+## feature-capacity reservation (#12305)
+
+Why: queue priority and the drain ladder let `ci-fix` and audit chores starve
+guest- and venue-facing features even on a green main. The rule is in the
+profile's Priority section and in `docs/routines/mbe-feature-drain.md`.
+
+Lead time ready(feature) to merged(feature) uses existing data only, no new
+tooling: the `ready` label event on the issue (`gh api
+repos/<owner>/<repo>/issues/<N>/events`) to the PR's `merged_at`. For issues the
+queue claimed, `claimed_at` and `merged_at` in `.metrics-data/queue-telemetry.jsonl`
+(`labels` includes `feature`) give the claim-to-merge part. Compare the median
+over the 14 days before the rule landed with the 14 days after.

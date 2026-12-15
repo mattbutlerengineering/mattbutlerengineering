@@ -20,6 +20,12 @@ clone the skills repo and follow `skills/implement-queue/SKILL.md` by path.
 `area:hospitality`, `ux`, `accessibility`, or `apps/hospitality/**`) sorts
 before rialto, gen, marketing, metrics ([PRODUCT.md](../PRODUCT.md)).
 
+**Reservation (#12305):** main green and a user-facing `ready` feature or
+feature PR exists (`area:hospitality`, `ux`, `accessibility`, guest/staff
+routes): at least one batch MUST target it, displacing audit, then non-critical
+`ci-fix`. Only red main, critical security preempt. Lead time:
+[history](../docs/agents/implement-queue-history.md).
+
 ## preflight
 
 ```bash
@@ -86,7 +92,7 @@ Honors `model:` in the issue's ```yaml agent block, else `model-router.ts`.
 
 **Dispatch one worker per zone batch** (#10188): each group of up to 3 issues from the same zone goes to ONE worker, which opens ONE PR closing all. Claim all of `workerBatches`; never bundle across zones, or a `security`/`tier:sensitive` issue with anything. Batch tier = highest among its issues. Send all workers **in a single message**; `model:` takes the tier (`opus`/`sonnet`/`haiku`), not a model ID; omit it if `check-model` fails (`sonnet` default).
 
-`mbe agent run` sub-tasks: `haiku`/`sonnet` use `--adapter auto` (rate-limit failover), `opus` pins `--adapter claude`.
+`mbe agent run`: `haiku`/`sonnet` use `--adapter auto`, `opus` pins `--adapter claude`.
 
 ## worker
 
@@ -121,7 +127,7 @@ node scripts/ci-gate-status.mjs check --pr <N>   # → {state, reason}
 - `failed` → fix (or `agent-failed` if unfixable now); do not enqueue.
 - `pending` → keep polling; do not enqueue.
 - `gate-missing` → **never enqueue**; no CI ran. `gh workflow run ci.yml --ref <branch>`, then re-poll from the top.
-- `gate-unattributed` → **never enqueue, do NOT re-dispatch**: `CI Gate` ran but is outside `statusCheckRollup`, as a re-dispatch would be (#4023). Read head-SHA commit statuses (#4025), then escalate to a human.
+- `gate-unattributed` → **never enqueue, do NOT re-dispatch**: `CI Gate` ran outside `statusCheckRollup` (#4023). Read head-SHA commit statuses (#4025), then escalate.
 - `unknown` → **never enqueue, do NOT re-dispatch**: check-runs fetch failed (#6290). Re-poll; escalate if it persists.
 
 ## fast-path
@@ -234,7 +240,7 @@ node scripts/merge-train-lock.mjs release --zone "$ZONE" --owner "$OWNER"
 ## reap
 
 - **Release every lock you acquired** before looping or stopping.
-- After Phase 3: `DRY_RUN=false node scripts/reap-worktrees.mjs`. Sweep unmerged ones by hand.
+- After Phase 3: `DRY_RUN=false node scripts/reap-worktrees.mjs`.
 - `ready` issues and budget left → Phase 0.
 - **Circuit breaker:** 3 consecutive failures (agents or merge-train CI) → release locks, stop, report.
 - **Persist telemetry** (`metrics-data` branch at `.metrics-data/`): `node scripts/metrics-data.mjs pull` before the first append if missing; `node scripts/metrics-data.mjs push -m "chore(metrics): queue telemetry <YYYY-MM-DD>"` before stopping (direct push, no PR).
@@ -268,11 +274,10 @@ appendTelemetryRow({
 ```
 
 - Schema fields only (unknown keys throw). Idempotent per `(issue_number, pr_number)`.
-- `reviewer_verdict`: `skipped` = fast path, `error` = could not run. **Never record a fail-open as `pass`** (`scripts/collect-queue-efficiency.mjs`).
-- Null fields are filled by `scripts/reconcile-queue-telemetry.mjs` (`/optimize-implement-queue` Step 0).
-- **This row is the worker's spend record (#5885):** always pass `<usage>` tokens, never also call `recordSpend`, never estimate `cost_usd` (leave `null`).
+- `reviewer_verdict`: `skipped` = fast path, `error` = could not run. **Never record a fail-open as `pass`.**
+- `reconcile-queue-telemetry.mjs` fills nulls.
+- **This row is the spend record (#5885):** pass `<usage>` tokens, never call `recordSpend`, leave `cost_usd` `null` if unknown.
 
 ## Labels
 
-`stealable` is applied raw. `/ci-monitor`, `/site-audit`, `/sentry-triage` and
-`/decompose` file the `ci-fix`, `audit` and `feature` issues.
+`stealable` is applied raw.
