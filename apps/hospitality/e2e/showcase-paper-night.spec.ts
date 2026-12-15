@@ -12,8 +12,8 @@ test.describe("Showcase night — the paper hero", () => {
     await expect(hero.getByRole("heading", { level: 1 })).toHaveText("Tonight, handled.");
     await expect(hero.getByText("15:00", { exact: true }).first()).toBeVisible();
 
-    await hero.getByRole("button", { name: "The rush" }).click();
-    await expect(hero.getByRole("button", { name: "The rush" })).toHaveAttribute(
+    await hero.getByRole("button", { name: "19:30, The rush" }).click();
+    await expect(hero.getByRole("button", { name: "19:30, The rush" })).toHaveAttribute(
       "aria-current",
       "step"
     );
@@ -52,10 +52,9 @@ test.describe("Showcase night — the paper hero", () => {
     const hero = page.getByTestId("paper-night");
     await hero.getByRole("button", { name: "Pause" }).click();
     await expect(hero).toHaveAttribute("data-paused", "");
-    await expect(hero.getByRole("button", { name: "Play" })).toHaveAttribute(
-      "aria-pressed",
-      "true"
-    );
+    const play = hero.getByRole("button", { name: "Play" });
+    await expect(play).toBeVisible();
+    await expect(play).not.toHaveAttribute("aria-pressed");
 
     await hero.getByRole("button", { name: "Play" }).click();
     await expect(hero).not.toHaveAttribute("data-paused", "");

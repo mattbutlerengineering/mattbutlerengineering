@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { PaperNightHero } from "./PaperNightHero.js";
 import { PAPER_SCENES } from "./night-script.js";
+import { clockText } from "./night-frame.js";
 import enUS from "../../../i18n/catalogs/en-US.json";
 
 const copy = enUS.showcase;
@@ -44,9 +45,16 @@ const run = (seconds: number) =>
   });
 
 const hero = () => screen.getByTestId("paper-night");
-const hourButton = (name: string) => within(hero()).getByRole("button", { name });
-const stage = (name: string) =>
-  within(hero()).getByRole("button", { name }).getAttribute("aria-current");
+// An hour button's accessible name carries its visible time (WCAG 2.5.3), then the scene.
+const hourName = (sceneName: string) => {
+  const scene = PAPER_SCENES.find(
+    (s) => copy.scenes[s.id as keyof typeof copy.scenes].name === sceneName
+  );
+  return `${clockText(scene?.hour ?? 0)}, ${sceneName}`;
+};
+const hourButton = (sceneName: string) =>
+  within(hero()).getByRole("button", { name: hourName(sceneName) });
+const stage = (sceneName: string) => hourButton(sceneName).getAttribute("aria-current");
 
 describe("PaperNightHero", () => {
   let setOnScreen: ReturnType<typeof stubObserver>;
@@ -74,12 +82,15 @@ describe("PaperNightHero", () => {
     expect(stage(copy.scenes.hero.name)).toBe("step");
   });
 
-  it("has one hour button per scene, named for the scene", () => {
+  it("has one hour button per scene, named with its visible time then the scene", () => {
     renderHero();
     for (const scene of PAPER_SCENES) {
       const name = copy.scenes[scene.id as keyof typeof copy.scenes].name;
-      expect(hourButton(name), scene.id).toBeInTheDocument();
+      const button = hourButton(name);
+      expect(button, scene.id).toBeInTheDocument();
+      expect(button.getAttribute("aria-label"), scene.id).toContain(button.textContent);
     }
+    expect(hourButton(copy.scenes.rush.name)).toHaveAccessibleName("19:30, The rush");
   });
 
   it("carries the one Sign In button and a link on to the scenes", () => {
@@ -128,7 +139,7 @@ describe("PaperNightHero", () => {
     const pause = within(hero()).getByRole("button", { name: copy.night.pause });
     fireEvent.click(pause);
     expect(pause).toHaveTextContent(copy.night.play);
-    expect(pause).toHaveAttribute("aria-pressed", "true");
+    expect(pause).not.toHaveAttribute("aria-pressed");
     run(20);
     expect(stage(copy.scenes.hero.name)).toBe("step");
 
@@ -208,9 +219,8 @@ describe("PaperNightHero", () => {
       expect(hero()).toHaveAttribute("data-reduced");
       run(30);
       expect(stage(copy.scenes.hero.name)).toBe("step");
-      expect(within(hero()).getByRole("button", { name: copy.night.play })).toHaveAttribute(
-        "aria-pressed",
-        "true"
+      expect(within(hero()).getByRole("button", { name: copy.night.play })).not.toHaveAttribute(
+        "aria-pressed"
       );
     });
 

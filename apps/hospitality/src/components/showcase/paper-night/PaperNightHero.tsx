@@ -101,12 +101,7 @@ export function PaperNightHero({ onSignIn, signingIn }: PaperNightHeroProps) {
         </a>
       </div>
       <nav ref={dotsRef} className={styles.dots} aria-label={t("showcase.night.navLabel")}>
-        <Button
-          type="button"
-          className={styles.pause}
-          aria-pressed={!playing}
-          onClick={() => setChosen(!playing)}
-        >
+        <Button type="button" className={styles.pause} onClick={() => setChosen(!playing)}>
           {playing ? t("showcase.night.pause") : t("showcase.night.play")}
         </Button>
         {PAPER_SCENES.map((s, i) => (
@@ -114,7 +109,10 @@ export function PaperNightHero({ onSignIn, signingIn }: PaperNightHeroProps) {
             key={s.id}
             type="button"
             className={styles.dot}
-            aria-label={t(`showcase.scenes.${s.id}.name`)}
+            aria-label={t("showcase.night.hourLabel", {
+              time: clockText(s.hour),
+              scene: t(`showcase.scenes.${s.id}.name`),
+            })}
             aria-current={i === current ? "step" : undefined}
             onClick={() => jump(i)}
           >
