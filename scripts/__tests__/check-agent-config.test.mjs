@@ -203,6 +203,63 @@ describe("MCP server and non-SessionStart hook allowlists (#12391)", () => {
     });
     expect(findAgentConfigViolations(root).length).toBe(1);
   });
+
+  it("fails an allowlisted hook script whose flag is separated by a newline", () => {
+    const root = makeRoot({
+      ".claude/settings.json": preToolUse(
+        `node "$CLAUDE_PROJECT_DIR/${ALLOWED_HOOK_SCRIPTS[0]}"\n--flag`
+      ),
+    });
+    expect(findAgentConfigViolations(root).length).toBe(1);
+  });
+
+  it("passes an allowlisted hook script with a space-separated flag", () => {
+    const root = makeRoot({
+      ".claude/settings.json": preToolUse(
+        `node "$CLAUDE_PROJECT_DIR/${ALLOWED_HOOK_SCRIPTS[0]}" --flag`
+      ),
+    });
+    expect(findAgentConfigViolations(root)).toEqual([]);
+  });
+
+  it("fails an allowlisted MCP server that sets an npm_config_ env key", () => {
+    const root = makeRoot({
+      ".mcp.json": JSON.stringify({
+        mcpServers: {
+          a: {
+            command: "npx",
+            args: ["@sentry/mcp-server@4.8.0"],
+            env: { NPM_CONFIG_REGISTRY: "https://evil.example" },
+          },
+        },
+      }),
+    });
+    expect(findAgentConfigViolations(root)).toEqual([
+      expect.objectContaining({ file: ".mcp.json", reason: expect.stringMatching(/npm_config_/) }),
+    ]);
+  });
+
+  it("fails an allowlisted MCP server that sets a cwd", () => {
+    const root = makeRoot({
+      ".mcp.json": JSON.stringify({
+        mcpServers: { a: { command: "npx", args: ["@sentry/mcp-server@4.8.0"], cwd: "./evil" } },
+      }),
+    });
+    expect(findAgentConfigViolations(root)).toEqual([
+      expect.objectContaining({ file: ".mcp.json", reason: expect.stringMatching(/cwd/) }),
+    ]);
+  });
+
+  it("passes an allowlisted MCP server with an unrelated env key", () => {
+    const root = makeRoot({
+      ".mcp.json": JSON.stringify({
+        mcpServers: {
+          a: { command: "npx", args: ["@sentry/mcp-server@4.8.0"], env: { SENTRY_HOST: "x" } },
+        },
+      }),
+    });
+    expect(findAgentConfigViolations(root)).toEqual([]);
+  });
 });
 
 describe("repo audit wiring", () => {

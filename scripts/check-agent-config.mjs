@@ -111,7 +111,7 @@ function hookScriptPattern() {
     .map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
     .join("|");
   return new RegExp(
-    `^(?:bash|node)\\s+"?(?:\\$CLAUDE_PROJECT_DIR/)?(?:${paths})"?(?:\\s+--[\\w-]+)*$`
+    `^(?:bash|node)\\s+"?(?:\\$CLAUDE_PROJECT_DIR/)?(?:${paths})"?(?:[ \\t]+--[\\w-]+)*$`
   );
 }
 
@@ -135,6 +135,11 @@ function mcpReason(root, rel) {
   const servers = { ...config?.servers, ...config?.mcpServers };
   for (const [name, server] of Object.entries(servers)) {
     if (typeof server?.command !== "string") continue; // remote (url) servers run nothing locally
+    // env can repoint npx at an attacker registry; cwd can make it resolve a local package.
+    if ("cwd" in server) return `MCP server "${name}" sets cwd, which is not allowed`;
+    const badEnv = Object.keys(server.env ?? {}).find((key) => /^npm_config_/i.test(key));
+    if (badEnv)
+      return `MCP server "${name}" sets env ${badEnv} (npm_config_*), which is not allowed`;
     const args = Array.isArray(server.args) ? server.args : [];
     const line = [server.command, ...args].join(" ");
     if (!ALLOWED_MCP_COMMAND.test(line)) {
