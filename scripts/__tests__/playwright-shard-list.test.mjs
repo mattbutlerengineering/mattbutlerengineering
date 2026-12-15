@@ -10,8 +10,9 @@ import { listAllShards, shardListKey } from "../lib/playwright-shard-list.mjs";
  * on `apps/hospitality` 2026-12-15). `e2e-hospitality-shards.test.mjs` needs six of
  * them — three shards, weighted and unweighted — and ran them one at a time, which
  * was the whole of that file's 54.6s in CI's `Test (Node 22, rest)` leg. The calls
- * read the spec tree and write nothing, so nothing orders them; this helper starts
- * them together and the first test below is what keeps them that way.
+ * read the spec tree, so this helper runs the first one alone to warm Playwright's
+ * transpile cache and starts the rest together; the first two tests below keep that
+ * order (#12337).
  */
 describe("listAllShards", () => {
   const requests = [
@@ -66,6 +67,14 @@ describe("listAllShards", () => {
 
     expect(started).toEqual(rest.map((request) => request.shard));
     expect(startedWhenFirstSettled).toBe(rest.length);
+  });
+
+  it("returns no listings for no requests", async () => {
+    const lists = await listAllShards([], async () => {
+      throw new Error("no listing should run");
+    });
+
+    expect(lists.size).toBe(0);
   });
 
   it("keys each listing by its shard and weights", async () => {

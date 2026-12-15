@@ -9,10 +9,11 @@
  * shards, and running them one after another was the whole of that file's 54.6s in
  * CI's `Test (Node 22, rest)` leg.
  *
- * A listing starts no server and writes no file of its own, but it does write
- * Playwright's transpile cache, and cold listings racing on it disagreed on line
- * numbers (#12337). So the first listing runs alone to warm the cache and the rest
- * start together, which keeps most of the wall-time saving. The order is pinned by
+ * A listing starts no server and writes no file of its own, but Playwright keeps a
+ * transpile cache, and six cold listings started together returned different line
+ * numbers for one spec in CI (#12337). A race on that cache is the likely cause; it
+ * was not reproduced locally. So the first listing runs alone to warm the cache and
+ * the rest start together, which keeps most of the wall-time saving. The order is pinned by
  * `scripts/__tests__/playwright-shard-list.test.mjs`, so a later edit that awaits
  * them in a loop fails there instead of quietly costing the minutes back.
  *
@@ -41,8 +42,8 @@ export function shardListKey({ shard, weights }) {
  */
 export async function listAllShards(requests, listOne) {
   // The first listing runs alone so it fills Playwright's transpile cache. Six cold
-  // listings started together raced on that cache and reported different line numbers
-  // for the same spec (#12337), which broke the shard test on main.
+  // listings started together reported different line numbers for the same spec in CI
+  // (#12337); a cache race is the likely cause, not proven.
   const [first, ...rest] = requests;
   if (!first) return new Map();
   const firstList = await listOne(first);
