@@ -149,6 +149,7 @@ model ChatConversation {
   messages ChatConversationMessage[]
 
   @@index([userId, venueId, updatedAt])
+  @@index([venueId])
   @@index([updatedAt])
   @@map("chat_conversations")
 }

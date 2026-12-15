@@ -1,5 +1,5 @@
 {
-  "services/agent": ["ChatConversation.venueId"],
+  "services/agent": [],
   "services/reservations": [
     "AccessTokenWriteAudit.venueId",
     "ReservationInvite.venueId",
