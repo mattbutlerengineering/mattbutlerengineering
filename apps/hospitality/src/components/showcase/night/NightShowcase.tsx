@@ -26,6 +26,7 @@ function NightStep({
     <section
       ref={ref}
       id={scene.id}
+      tabIndex={-1}
       className={styles.step}
       data-testid="night-step"
       data-index={index}
@@ -62,7 +63,10 @@ export function NightShowcase() {
   useEffect(() => {
     const id = window.location.hash.slice(1);
     if (!NIGHT_SCENES.some((scene) => scene.id === id)) return;
-    containerRef.current?.querySelector(`[id="${id}"]`)?.scrollIntoView({ block: "start" });
+    const step = containerRef.current?.querySelector<HTMLElement>(`[id="${id}"]`);
+    step?.scrollIntoView({ block: "start" });
+    // Native fragment navigation also moves the focus start point; keyboard users tab on from here.
+    step?.focus({ preventScroll: true });
   }, []);
 
   useEffect(() => {
