@@ -1,5 +1,4 @@
 {
   "_comment": "Ratchet allowlist for scripts/check-test-hygiene.mjs (ADR-061). rule -> file -> count. Entries only shrink: fix the hit, lower or delete the entry.",
-  "retries": {
-  }
+  "retries": {}
 }
