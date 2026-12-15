@@ -1,10 +1,26 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { OverviewPage } from "./OverviewPage.js";
 import { NAV_SECTIONS } from "../data/nav-sections.js";
 
 describe("OverviewPage", () => {
+  it("moves focus to the Getting started section when Get started is clicked", async () => {
+    Element.prototype.scrollIntoView = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter>
+        <OverviewPage />
+      </MemoryRouter>
+    );
+    await user.click(screen.getByRole("button", { name: "Get started" }));
+    const section = screen.getByText("Getting started").closest("section");
+    expect(section).toHaveAttribute("id", "get-started");
+    expect(document.activeElement).toBe(section);
+    expect(section).toHaveAttribute("tabindex", "-1");
+  });
+
   it("makes the scrolling install snippet keyboard-reachable (axe scrollable-region-focusable)", () => {
     render(
       <MemoryRouter>

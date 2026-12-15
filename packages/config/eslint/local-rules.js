@@ -627,6 +627,61 @@ export default {
         };
       },
     },
+    "scroll-to-anchor-moves-focus": {
+      meta: {
+        type: "problem",
+        docs: {
+          description:
+            "Require a .focus() call alongside scrollIntoView() on an element looked up by id, so a keyboard or screen-reader user landing on a named section tabs on from there instead of from wherever focus already was (#12313, #12327)",
+        },
+        schema: [],
+      },
+      create(context) {
+        const sourceCode = context.sourceCode ?? context.getSourceCode();
+        // Matches document.getElementById(...) and querySelector[All](...) calls
+        // whose argument selects by id (`#x` or `[id=...]`), with or without a
+        // generic type argument (querySelector<HTMLElement>(...)). Scoped to
+        // id-lookup specifically: a widget scrolling an already-tracked active
+        // item into view (a ref, a Map lookup, an array index) is a different,
+        // already-focus-managed pattern this rule does not describe.
+        const ANCHOR_LOOKUP = /querySelector(All)?(<[^>]*>)?\(\s*[`'"](#|\[id=)|getElementById\(/;
+
+        const enclosingFunction = (node) => {
+          let current = node.parent;
+          while (current) {
+            if (
+              current.type === "FunctionDeclaration" ||
+              current.type === "FunctionExpression" ||
+              current.type === "ArrowFunctionExpression"
+            ) {
+              return current;
+            }
+            current = current.parent;
+          }
+          return null;
+        };
+
+        return {
+          CallExpression(node) {
+            const callee = node.callee;
+            if (callee.type !== "MemberExpression" || callee.property.name !== "scrollIntoView") {
+              return;
+            }
+            if (!ANCHOR_LOOKUP.test(sourceCode.getText(callee.object))) return;
+
+            const fn = enclosingFunction(node);
+            if (!fn) return;
+            if (/\.focus\(/.test(sourceCode.getText(fn))) return;
+
+            context.report({
+              node,
+              message:
+                "scrollIntoView() on an element selected by id moves the viewport but not focus. Call .focus({ preventScroll: true }) on the same target so keyboard and screen-reader users land there too.",
+            });
+          },
+        };
+      },
+    },
     "no-bare-error-alert": {
       meta: {
         type: "problem",

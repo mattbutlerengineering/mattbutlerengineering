@@ -67,6 +67,7 @@ export default [
       ],
       "mbe-local/prefer-rialto-components": "warn",
       "mbe-local/require-accessible-field-label": "error",
+      "mbe-local/scroll-to-anchor-moves-focus": "error",
       "react/jsx-no-undef": "off",
       // Warn on hardcoded hex colors in JSX — prefer Rialto CSS tokens (var(--rialto-*))
       "no-restricted-syntax": [
