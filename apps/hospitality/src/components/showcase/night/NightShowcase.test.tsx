@@ -1,20 +1,28 @@
 import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { NightShowcase } from "./NightShowcase.js";
-import { NIGHT_SCENES, HOLD_MS, MOVE_MS } from "./night-timeline.js";
+import { NIGHT_SCENES } from "./night-timeline.js";
 
-let observers: { callback: IntersectionObserverCallback }[] = [];
+interface Obs {
+  callback: IntersectionObserverCallback;
+  options: IntersectionObserverInit | undefined;
+  targets: Element[];
+}
+let observers: Obs[] = [];
 
 beforeEach(() => {
-  vi.useFakeTimers();
   observers = [];
   vi.stubGlobal(
     "IntersectionObserver",
     class {
-      constructor(callback: IntersectionObserverCallback) {
-        observers.push({ callback });
+      o: Obs;
+      constructor(callback: IntersectionObserverCallback, options?: IntersectionObserverInit) {
+        this.o = { callback, options, targets: [] };
+        observers.push(this.o);
       }
-      observe() {}
+      observe(el: Element) {
+        this.o.targets.push(el);
+      }
       disconnect() {}
       unobserve() {}
       takeRecords() {
@@ -22,69 +30,78 @@ beforeEach(() => {
       }
     }
   );
-  let now = 0;
-  vi.spyOn(performance, "now").mockImplementation(() => now);
-  vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback) =>
-    setTimeout(() => {
-      now += 16;
-      cb(now);
-    }, 16)
-  );
-  vi.stubGlobal("cancelAnimationFrame", (id: number) => clearTimeout(id));
+  Element.prototype.scrollIntoView = vi.fn();
 });
 
 afterEach(() => {
   cleanup();
-  vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
-function setOnScreen(on: boolean) {
+function setIntersecting(index: number, on: boolean) {
+  const target = screen.getAllByTestId("night-step")[index]!;
   act(() => {
     for (const o of observers) {
-      o.callback([{ isIntersecting: on } as IntersectionObserverEntry], {} as IntersectionObserver);
+      if (!o.targets.includes(target)) continue;
+      o.callback(
+        [{ isIntersecting: on, target } as unknown as IntersectionObserverEntry],
+        {} as IntersectionObserver
+      );
     }
   });
 }
 
+const playing = () =>
+  screen.getAllByTestId("night-step").map((s) => s.hasAttribute("data-playing"));
+
 describe("NightShowcase", () => {
-  it("renders a nav of nine buttons, one per hour", () => {
+  it("lays out nine steps, each with its copy", () => {
     render(<NightShowcase />);
-    const nav = screen.getByRole("navigation");
-    expect(nav.querySelectorAll("button")).toHaveLength(9);
+    expect(screen.getAllByTestId("night-step")).toHaveLength(9);
     for (const s of NIGHT_SCENES) {
-      expect(screen.getByRole("button", { name: new RegExp(s.hour) })).toBeTruthy();
+      expect(screen.getByRole("heading", { name: s.headline })).toBeTruthy();
+      expect(screen.getByText(s.sub)).toBeTruthy();
     }
   });
 
-  it("shows the first scene's copy, and the nav jumps to any scene", () => {
+  it("plays a step only while it intersects; the others stay still", () => {
     render(<NightShowcase />);
-    expect(screen.getByRole("heading", { name: NIGHT_SCENES[0]!.headline })).toBeTruthy();
+    expect(playing().every((p) => !p)).toBe(true);
+    setIntersecting(4, true);
+    expect(playing()).toEqual([false, false, false, false, true, false, false, false, false]);
+    setIntersecting(4, false);
+    expect(playing().every((p) => !p)).toBe(true);
+    setIntersecting(4, true);
+    expect(playing()[4]).toBe(true);
+  });
+
+  it("starts each step at a quarter on screen", () => {
+    render(<NightShowcase />);
+    const thresholds = observers.map((o) => o.options?.threshold);
+    expect(thresholds).toContain(0.25);
+  });
+
+  it("nav buttons scroll to their step and do not start any timer", () => {
+    const spy = vi.spyOn(globalThis, "setInterval");
+    render(<NightShowcase />);
     fireEvent.click(screen.getByRole("button", { name: /20:10/ }));
-    expect(screen.getByRole("heading", { name: NIGHT_SCENES[4]!.headline })).toBeTruthy();
-    expect(screen.getByText(NIGHT_SCENES[4]!.sub)).toBeTruthy();
+    const target = screen.getAllByTestId("night-step")[4]!;
+    expect(target.scrollIntoView).toHaveBeenCalled();
+    expect(spy).not.toHaveBeenCalled();
   });
 
-  it("plays the scenes in order while on screen", () => {
+  it("marks the step in view as current in the nav", () => {
     render(<NightShowcase />);
-    setOnScreen(true);
-    act(() => {
-      vi.advanceTimersByTime(HOLD_MS + MOVE_MS + 100);
-    });
-    expect(screen.getByRole("heading", { name: NIGHT_SCENES[1]!.headline })).toBeTruthy();
+    setIntersecting(2, true);
+    expect(screen.getByRole("button", { name: /17:00/ }).getAttribute("aria-current")).toBe("step");
   });
 
-  it("stops moving while off screen", () => {
+  it("shows every step static under reduced motion", () => {
+    vi.stubGlobal("matchMedia", () => ({ matches: true }));
     render(<NightShowcase />);
-    setOnScreen(true);
-    act(() => {
-      vi.advanceTimersByTime(500);
-    });
-    setOnScreen(false);
-    act(() => {
-      vi.advanceTimersByTime(HOLD_MS * 3);
-    });
-    expect(screen.getByRole("heading", { name: NIGHT_SCENES[0]!.headline })).toBeTruthy();
+    setIntersecting(1, true);
+    expect(playing().every((p) => !p)).toBe(true);
+    expect(screen.getAllByTestId("night-step")).toHaveLength(9);
   });
 });
