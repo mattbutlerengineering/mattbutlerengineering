@@ -87,11 +87,16 @@ Each ADR follows this structure:
 
 ## Statuses
 
-| Status       | Meaning                 |
-| ------------ | ----------------------- |
-| `active`     | Currently in effect     |
-| `superseded` | Replaced by a newer ADR |
-| `deprecated` | No longer relevant      |
+| Status        | Meaning                                 |
+| ------------- | --------------------------------------- |
+| `active`      | Currently in effect                     |
+| `superseded`  | Replaced by a newer ADR                 |
+| `deprecated`  | No longer relevant                      |
+| `proposed`    | Not yet accepted                        |
+| `provisional` | In effect, pending validation           |
+| `amended`     | Still in effect, changed by a later ADR |
+
+`scripts/check-adr-index.mjs` (in `pnpm repo-audit`) enforces this index: a row per ADR file, a file per row, unique numbers, one of these statuses, and existing `(by ADR-NNN)` targets.
 
 ## Adding a New ADR
 
