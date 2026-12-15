@@ -184,11 +184,6 @@
       "count": 1
     }
   },
-  "e2e/waitlist.spec.ts": {
-    "playwright/no-raw-locators": {
-      "count": 1
-    }
-  },
   "e2e/walkin.spec.ts": {
     "playwright/no-useless-not": {
       "count": 2
