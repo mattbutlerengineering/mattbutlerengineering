@@ -90,7 +90,9 @@ describe.each(APPS)("apps-visual.yml — %s", (app) => {
     expect(block).toContain(
       "UPDATE_FLAG: ${{ github.event_name == 'push' && '--update-snapshots=all' || '' }}"
     );
-    expect(block).toMatch(/playwright test --reporter=github,json \$UPDATE_FLAG --config/);
+    expect(block).toMatch(
+      /playwright test --reporter=github,json \$\{UPDATE_FLAG:\+"\$UPDATE_FLAG"\} --config/
+    );
   });
 
   it("uploads the captured baseline on push after the visual step", () => {

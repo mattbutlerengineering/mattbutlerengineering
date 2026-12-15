@@ -56,7 +56,7 @@ describe("rialto-visual.yml — baselines", () => {
     expect(run).toContain(
       "PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ github.workspace }}/visual-report/report.json"
     );
-    expect(run).toMatch(/test:visual --reporter=github,json \$UPDATE_FLAG/);
+    expect(run).toMatch(/test:visual --reporter=github,json \$\{UPDATE_FLAG:\+"\$UPDATE_FLAG"\}/);
   });
 
   it("uploads the captured baseline on push after the visual step", () => {
