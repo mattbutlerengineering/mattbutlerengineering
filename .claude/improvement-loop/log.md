@@ -1309,3 +1309,18 @@ None open (`agent-skip`: 0).
 ### Skipped Issues
 
 0 `agent-skip` issues open.
+
+## 2026-12-15 — mbe-ui-quality
+
+- **State:** `state.mjs checkout` source `branch` (merged `origin/main` c87ed46 into `ui-quality/ledger`, nothing resolved).
+- **Builds:** cli, rialto, marketing, rialto-web, hospitality all built (exit 0). Browser resolved (`chrome-headless-shell` 1243).
+- **Routes:** 40 due (+36 `unreachable:auth` hospitality, 1 `unreachable:build` rialto-web `*` no-fixture) / 39 captured / 39 audited (marketing 1, rialto-web 36, hospitality 2).
+- **Unjudged:** 0. **Dropped tells:** 0. Mechanical findings: 0. Judged findings: 0 (all 39 routes judged clean).
+- **Calibration stamp:** `failed` (claude-opus-5-5, rubric v3: agreement 0.4, 3 inversions vs pass mark 0.8/0). Rating pairs/record skipped; calibration not re-run.
+- **Rubric migration:** keys at r1/r2 present; `migrate --from 1|2 --to 3` rekeyed 0, retired 0.
+- **Issues:** created 0, reopened 0, commented 0; 1 `close` (rialto-web components/chat-history axe-moderate, #12209 already closed). Seeds: 0.
+- **Fix PRs:** none — plan had no `fix_pr_candidate`.
+- **P1 breaches escalated:** 0 (0 open P1).
+- **Coverage before this fire:** 100% (173/173).
+- Judge side-notes (not rubric tells, not filed): split-flap and textarea pages paint nothing below part of the fold at 375px; table/steps clip at 375px. Mechanical detectors found nothing there.
+- Blockers / stopped filing / pipeline bugs: none.
