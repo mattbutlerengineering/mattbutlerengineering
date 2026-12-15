@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { FastifyInstance } from "fastify";
 import type * as Bootstrap from "@mbe/service-bootstrap";
 import type { RouteCollector } from "@mbe/service-bootstrap";
@@ -54,7 +54,9 @@ describe("agent route contract (ADR-068)", () => {
 
   it("error responses are problem-details bodies (404 and 401 probes)", async () => {
     await app.inject({ method: "GET", url: "/no-such-route" });
-    await app.inject({ method: "GET", url: "/v1/sessions" });
+    const probe = await app.inject({ method: "GET", url: "/v1/sessions" });
+    // A renamed probe route would fall to an absorbed 404 and leave the 401 path unchecked.
+    expect(probe.statusCode).toBe(401);
     assertProblemResponses(holder.collector ?? { routes: [], errorResponses: [] });
   });
 });
