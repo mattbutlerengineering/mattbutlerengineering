@@ -2,7 +2,8 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const { tx, fakePrisma } = vi.hoisted(() => {
   const tx = {
-    chatConversation: { findFirst: vi.fn(), update: vi.fn() },
+    chatConversation: { findFirst: vi.fn(), update: vi.fn(), deleteMany: vi.fn() },
+    chatPurgeAudit: { create: vi.fn() },
     chatConversationMessage: {
       findUnique: vi.fn(),
       findFirst: vi.fn(),
@@ -92,5 +93,57 @@ describe("canMoveProposal", () => {
     expect(canMoveProposal("pending", "confirmed")).toBe(true);
     expect(canMoveProposal("unconfirmed", "confirmed")).toBe(false);
     expect(canMoveProposal(null, "cancelled")).toBe(false);
+  });
+});
+
+describe("retention and owner purge", () => {
+  it("deletes expired conversations in a bounded batch and returns the count", async () => {
+    const cutoff = new Date("2026-11-15T00:00:00Z");
+    fakePrisma.chatConversation.findMany.mockResolvedValue([{ id: "a" }, { id: "b" }]);
+    fakePrisma.chatConversation.deleteMany.mockResolvedValue({ count: 2 });
+
+    const n = await repo.purgeExpired(cutoff, 500);
+
+    expect(n).toBe(2);
+    expect(fakePrisma.chatConversation.findMany).toHaveBeenCalledWith({
+      where: { updatedAt: { lt: cutoff } },
+      select: { id: true },
+      take: 500,
+    });
+    expect(fakePrisma.chatConversation.deleteMany).toHaveBeenCalledWith({
+      where: { id: { in: ["a", "b"] }, updatedAt: { lt: cutoff } },
+    });
+  });
+
+  it("deletes nothing when nothing has expired", async () => {
+    fakePrisma.chatConversation.findMany.mockResolvedValue([]);
+    expect(await repo.purgeExpired(new Date(), 500)).toBe(0);
+    expect(fakePrisma.chatConversation.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it("owner purge deletes any author's conversation in the venue and writes an id-only audit row", async () => {
+    tx.chatConversation.findFirst.mockResolvedValue({ id: "c1" });
+    tx.chatConversation.deleteMany.mockResolvedValue({ count: 1 });
+
+    const done = await repo.purgeAsOwner({ id: "c1", venueId: "v1", purgedByUserId: "owner-1" });
+
+    expect(done).toBe(true);
+    expect(tx.chatConversation.findFirst).toHaveBeenCalledWith({
+      where: { id: "c1", venueId: "v1" },
+      select: { id: true },
+    });
+    expect(tx.chatPurgeAudit.create).toHaveBeenCalledWith({
+      data: { venueId: "v1", conversationId: "c1", purgedByUserId: "owner-1" },
+    });
+  });
+
+  it("owner purge of a conversation in another venue deletes nothing and audits nothing", async () => {
+    tx.chatConversation.findFirst.mockResolvedValue(null);
+
+    const done = await repo.purgeAsOwner({ id: "c1", venueId: "other", purgedByUserId: "owner-1" });
+
+    expect(done).toBe(false);
+    expect(tx.chatConversation.deleteMany).not.toHaveBeenCalled();
+    expect(tx.chatPurgeAudit.create).not.toHaveBeenCalled();
   });
 });
