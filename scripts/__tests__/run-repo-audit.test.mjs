@@ -367,6 +367,7 @@ describe("REPO_AUDIT_CHECKS is the audit's source of truth", () => {
       "check-test-hygiene",
       "check-security-headers",
       "check-workflow-permissions",
+      "check-prisma-index-coverage",
     ]);
   });
 

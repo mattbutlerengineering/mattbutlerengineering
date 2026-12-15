@@ -227,6 +227,11 @@ export const REPO_AUDIT_CHECKS = [
     command: "node",
     args: ["scripts/check-workflow-permissions.mjs"],
   },
+  {
+    name: "check-prisma-index-coverage",
+    command: "node",
+    args: ["scripts/check-prisma-index-coverage.mjs"],
+  },
 ];
 
 /**
