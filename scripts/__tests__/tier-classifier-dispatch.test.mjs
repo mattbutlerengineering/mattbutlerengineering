@@ -49,6 +49,7 @@ const PRODUCERS = [
   "auto-qa-tune",
   "auto-rollback",
   "changelog",
+  "revert-watchdog",
 ].map((name) => ({ file: `.github/workflows/${name}.yml` }));
 
 /**
