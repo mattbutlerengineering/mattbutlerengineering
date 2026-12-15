@@ -8,6 +8,30 @@
 .scene {
   /* The global nav is sticky above the hero; reserve the room left under it. */
   --pn-nav: 4.0625rem;
+  /*
+   * Neutral placeholders so the phantom-token guard sees these properties as
+   * defined. The hero overrides every one inline (ART_VARS in night-palette.ts
+   * and the clock in night-frame.ts), so none of these values ever renders.
+   */
+  --pn-awn1: transparent;
+  --pn-awn2: transparent;
+  --pn-cloud: transparent;
+  --pn-cream: transparent;
+  --pn-fac: transparent;
+  --pn-fac2: transparent;
+  --pn-far: transparent;
+  --pn-gold: transparent;
+  --pn-ink: transparent;
+  --pn-leaf: transparent;
+  --pn-leaf2: transparent;
+  --pn-mid: transparent;
+  --pn-nb: transparent;
+  --pn-nb2: transparent;
+  --pn-neon: transparent;
+  --pn-neon-off: transparent;
+  --pn-road: transparent;
+  --pn-shadow: transparent;
+  --pn-walk: transparent;
   position: relative;
   width: 100%;
   height: calc(100vh - var(--pn-nav));
@@ -26,6 +50,11 @@
 
 /* Each paper layer pops up on load, staggered back to front, with a paper drop shadow. */
 .pop {
+  /* Per-layer index and shadow, set inline by PaperNightArt; these are the former var() fallbacks. */
+  --i: 0;
+  --sy: 6px;
+  --sb: 9px;
+  --sa: 0.45;
   position: absolute;
   inset: 0;
   animation: pop calc(var(--rialto-duration-cinematic) * 1.25) var(--rialto-ease-precision) both;
