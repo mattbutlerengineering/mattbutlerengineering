@@ -241,6 +241,29 @@ describe("mobile drawer focus management", () => {
     handle.unmount();
     trigger.remove();
   });
+
+  it("pulls focus back into the panel on Tab if something outside stole it", async () => {
+    const outside = document.createElement("button");
+    outside.textContent = "Outside";
+    document.body.appendChild(outside);
+    const handle = mountSideNav(container, makeProps({ isMobileOpen: true }));
+    const nav = within(container).getByRole("navigation", { name: "Dashboard navigation" });
+    const focusable = Array.from(nav.querySelectorAll<HTMLElement>("button"));
+    const first = focusable[0] as HTMLElement;
+    const last = focusable[focusable.length - 1] as HTMLElement;
+
+    outside.focus();
+    expect(nav).not.toContainElement(document.activeElement as HTMLElement);
+    await userEvent.tab();
+    expect(document.activeElement).toBe(first);
+
+    outside.focus();
+    await userEvent.tab({ shift: true });
+    expect(document.activeElement).toBe(last);
+
+    handle.unmount();
+    outside.remove();
+  });
 });
 
 describe("render errors", () => {
