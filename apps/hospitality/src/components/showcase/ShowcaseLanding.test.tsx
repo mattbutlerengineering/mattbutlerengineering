@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { useAuth } from "@mbe/auth/react";
 import { ShowcaseLanding } from "./ShowcaseLanding.js";
+import { NIGHT_SCENES } from "./night/night-timeline.js";
 import { ROADMAP, SCENES } from "./service-night.js";
 import enUS from "../../i18n/catalogs/en-US.json";
 
@@ -73,9 +74,9 @@ describe("ShowcaseLanding", () => {
     expect(screen.getAllByRole("heading", { level: 1 }).map((h) => h.textContent)).toEqual([
       copy.scenes.hero.heading,
     ]);
-    // The night showcase sits under the hero and shows its first scene's headline.
+    // The night showcase sits under the hero and lists one h2 per night step.
     expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
-      "Tonight, handled.",
+      ...NIGHT_SCENES.map((scene) => scene.headline),
       ...SCENES.slice(1).map((scene) => copy.scenes[scene.id].heading),
     ]);
   });

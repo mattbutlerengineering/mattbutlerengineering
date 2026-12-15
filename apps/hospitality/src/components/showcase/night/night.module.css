@@ -7,6 +7,14 @@
   color: var(--rialto-text-primary);
 }
 
+.step {
+  display: grid;
+  gap: var(--rialto-space-md);
+  min-block-size: 100svh;
+  align-content: center;
+  scroll-margin-block-start: 4rem;
+}
+
 .stage {
   min-block-size: 12rem;
   border-radius: var(--rialto-radius-soft);
@@ -28,6 +36,11 @@
 }
 
 .nav {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: var(--rialto-z-local);
+  padding-block: var(--rialto-space-sm);
+  background: var(--rialto-surface);
   display: flex;
   flex-wrap: wrap;
   gap: var(--rialto-space-sm);
