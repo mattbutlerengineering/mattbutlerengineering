@@ -26,7 +26,13 @@ export function SceneShell({ sceneId, children, claims }: SceneShellProps) {
   const headingId = `${scene.id}-heading`;
 
   return (
-    <section data-scene={scene.id} className={styles.scene} aria-labelledby={headingId}>
+    <section
+      id={scene.id}
+      data-scene={scene.id}
+      tabIndex={-1}
+      className={styles.scene}
+      aria-labelledby={headingId}
+    >
       <div className={styles.sceneInner}>
         {/* The copy enters once the scene is on screen: `data-revealed` flips and
             the stylesheet staggers the children on rialto duration tokens, which

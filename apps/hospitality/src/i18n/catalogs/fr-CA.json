@@ -5052,7 +5052,26 @@
         "numbers": {
           "title": "La soirée en chiffres",
           "body": "86 couverts · 14 rotations · 0 absence"
+        },
+        "briefing": {
+          "title": "84 couverts réservés",
+          "body": "Breffage prêt pour l’équipe"
         }
+      },
+      "sceneLabel": "Animation en papier découpé d’une rue avec restaurant pendant une soirée de service",
+      "pause": "Pause",
+      "play": "Lecture",
+      "sign": "OPEN",
+      "captions": {
+        "hero": "Suivez une soirée de service, du breffage de l’après-midi à la dernière table.",
+        "prep": "Le breffage vous attend avant le premier couvert.",
+        "doors": "Les clients réservent depuis votre propre page pendant que vous préparez la salle.",
+        "rush": "Chaque table face à l’horloge, mise à jour à l’instant sur tous les écrans d’accueil.",
+        "assistant": "La pluie commence et la terrasse doit fermer. Dites-le à l’assistant avec vos propres mots.",
+        "guest": "Un seul lien permet au client de modifier sa réservation, d’ajouter son groupe ou de signaler son retard.",
+        "close": "Couverts, rotations et absences, comptés dès la fin du service.",
+        "roadmap": "Des idées, pas des fonctions. Chacune est conçue et attend le premier établissement qui la veut.",
+        "morning": "Racontez à Matt comment fonctionne votre établissement et voyez une soirée comme celle-ci avec vos tables et vos clients."
       }
     },
     "status": {
@@ -5215,8 +5234,7 @@
       }
     },
     "doors": {
-      "open": "Ouvert jusqu'à 23 h",
-      "closed": "Fermé. Ouverture à 17 h"
+      "open": "Ouvert jusqu'à 23 h"
     },
     "rush": {
       "chartLabel": "Tables de 18 h à 22 h",
