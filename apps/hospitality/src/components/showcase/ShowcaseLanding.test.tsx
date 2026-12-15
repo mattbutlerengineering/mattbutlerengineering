@@ -48,6 +48,19 @@ function centre(container: HTMLElement, callbacks: Callback[], sceneId: string) 
   );
 }
 
+function centreNightStep(container: HTMLElement, callbacks: Callback[], sceneId: string) {
+  const target = container.querySelector(`[data-testid="night-step"][data-scene="${sceneId}"]`);
+  expect(target, sceneId).not.toBeNull();
+  act(() =>
+    callbacks.forEach((callback) =>
+      callback(
+        [{ isIntersecting: true, target } as IntersectionObserverEntry],
+        {} as IntersectionObserver
+      )
+    )
+  );
+}
+
 describe("ShowcaseLanding", () => {
   let observers: ReturnType<typeof stubObservers>;
   let noCanvas: { mockRestore: () => void };
@@ -84,7 +97,11 @@ describe("ShowcaseLanding", () => {
   it("stamps each scene with its clock time", () => {
     const { container } = render(<ShowcaseLanding />);
     for (const scene of SCENES.slice(1)) {
-      const section = container.querySelector(`[data-scene="${scene.id}"]`);
+      // The night step and the older scene section both carry data-scene while
+      // the art slices land (#12296 follow-up); the clock lives on the section.
+      const section = container.querySelector(
+        `[data-scene="${scene.id}"]:not([data-testid="night-step"])`
+      );
       expect(section?.querySelector("time")?.textContent, scene.id).toBe(scene.time);
     }
   });
@@ -185,6 +202,29 @@ describe("ShowcaseLanding", () => {
     unmount();
     expect(onSkyChange).toHaveBeenLastCalledWith(null);
     expect(observers.disconnect).toHaveBeenCalled();
+  });
+
+  it("moves the time rail and sky with the night step in view (#12296)", () => {
+    const onSkyChange = vi.fn();
+    const { container } = render(<ShowcaseLanding onSkyChange={onSkyChange} />);
+    const sky = container.querySelector("[data-sky]");
+    // The time rail shows time + scene name (aria-hidden decorative readout).
+    const railTime = () => container.querySelector('[class*="railTime"]')?.textContent;
+
+    expect(railTime()).toBe("15:00");
+    expect(sky).toHaveAttribute("data-theme", "light");
+
+    // Doors night step is after the hero; intersecting it should move rail+sky.
+    centreNightStep(container, observers.callbacks, "doors");
+    expect(railTime()).toBe("17:00");
+    expect(sky).toHaveAttribute("data-theme", "dark");
+    expect(onSkyChange).toHaveBeenLastCalledWith("dark");
+
+    // Morning is the last step and is back to day.
+    centreNightStep(container, observers.callbacks, "morning");
+    expect(railTime()).toBe("07:00");
+    expect(sky).toHaveAttribute("data-theme", "light");
+    expect(onSkyChange).toHaveBeenLastCalledWith("light");
   });
 
   it("opens on the paper street, its lights off in the afternoon", () => {

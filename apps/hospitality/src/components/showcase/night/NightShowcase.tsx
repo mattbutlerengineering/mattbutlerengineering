@@ -28,6 +28,7 @@ function NightStep({
       id={scene.id}
       className={styles.step}
       data-testid="night-step"
+      data-scene={scene.id === "hero" ? undefined : scene.id}
       data-index={index}
       data-playing={run ? "" : undefined}
       data-current={current ? "" : undefined}
