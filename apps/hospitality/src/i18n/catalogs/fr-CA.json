@@ -523,6 +523,7 @@
       "timeline": "Chronologie",
       "reservations": "Réservations",
       "waitlist": "Liste d'attente",
+      "hostStand": "Poste d'accueil",
       "guests": "Clients",
       "dashboard": "Tableau de bord",
       "bookingWidget": "Widget de réservation",
@@ -5557,5 +5558,26 @@
     "depositConfirming": "Dépôt en cours",
     "settingsSaveFailed": "Impossible d'enregistrer vos paramètres",
     "formCheck": "Vérifiez le formulaire"
+  },
+  "hostStand": {
+    "title": "Poste d'accueil",
+    "description": "Plan en direct, liste d'attente et prochaines arrivées",
+    "loadFailed": "Le poste d'accueil ne s'est pas chargé complètement.",
+    "noPlan": {
+      "heading": "Aucun plan à afficher",
+      "description": "Activez un plan avec des tables pour voir la salle en direct.",
+      "action": "Aller aux plans de salle"
+    },
+    "panel": {
+      "label": "Liste d'attente et arrivées",
+      "waitlistHeading": "Liste d'attente",
+      "arrivalsHeading": "Arrivées prochaines",
+      "waitlistEmpty": "Personne en attente",
+      "arrivalsEmpty": "Aucune arrivée dans les 90 prochaines minutes",
+      "unnamed": "Client",
+      "party_one": "{{count}} personne",
+      "party_many": "{{count}} de personnes",
+      "party_other": "{{count}} personnes"
+    }
   }
 }

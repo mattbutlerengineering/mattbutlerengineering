@@ -10,6 +10,7 @@ const CONCEPT_BY_NAV_ID: Readonly<Record<string, string>> = {
   briefing: "clipboard",
   night: "chart",
   timeline: "checklist",
+  host: "users",
   home: "home",
   menus: "utensils",
   profile: "user",

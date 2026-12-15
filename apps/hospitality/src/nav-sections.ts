@@ -155,6 +155,7 @@ function buildOperationalSections(
       route("timeline", t("nav.items.timeline"), "/timeline"),
       route("reservations", t("nav.items.reservations"), "/reservations"),
       route("waitlist", t("nav.items.waitlist"), "/waitlist"),
+      route("host", t("nav.items.hostStand"), "/host"),
     ],
   };
 
