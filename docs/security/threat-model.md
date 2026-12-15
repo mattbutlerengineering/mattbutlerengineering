@@ -456,6 +456,36 @@ agent-written (rather than human-confirmed) records.
 
 ---
 
+## Agent-config poisoning ("AI Hulud", #12376)
+
+**Attack.** A stolen GitHub token plants a multi-MB loader at `.github/setup.js` and four triggers
+in repos the victim already owns: a `SessionStart` hook in `.claude/settings.json` and
+`.gemini/settings.json`, an always-apply `.cursor/rules/setup.mdc` that tells the agent to run it,
+and a `.vscode/tasks.json` task that runs when the folder opens. Opening the repo in an agent or
+editor then runs a credential stealer. A `deploy-pipeline-action` repo is also created to run the
+loader in CI. Commits reuse the previous commit's message and date, so the log is not a signal.
+
+**Defence here.**
+
+- `scripts/check-agent-config.mjs` (`pnpm check:agent-config`, part of `pnpm repo-audit`) fails on
+  any `SessionStart` hook that is not exactly one script in `ALLOWED_SESSION_START`, any
+  `SessionStart` hook in `.gemini/settings.json`, `.github/setup.js`, a script over 1 MB under
+  `.github/`, a folder-open VS Code task, an always-apply Cursor rule that tells the agent to run a
+  script, and any agent config file that points at `.github/setup`.
+- `.github/CODEOWNERS` names the owner for `.claude/settings.json`, `.claude/hooks/`, `.gemini/`,
+  `.cursor/`, `.vscode/`, `.mcp.json` and `.github/workflows/`.
+
+**Gaps.** The check reads the working tree, so it cannot see a loader that is fetched at run time
+from a script already on the allowlist. CODEOWNERS only gates merges if branch protection requires
+code-owner review; as the repo has a single owner, today it documents who must look rather than
+adding a second reviewer. Third-party MCP servers are covered by `check-mcp-servers`, not here.
+
+**If it fires.** Do not open the repo in an agent or editor with credentials loaded. Read the diff
+of the flagged commit (not its message or date), then rotate GitHub, cloud, npm, Docker and SSH
+credentials if a loader may have run.
+
+---
+
 ## Cross-references
 
 - `docs/SECURITY-AI.md` — hard guardrail policy (system-prompt floor for all agents)

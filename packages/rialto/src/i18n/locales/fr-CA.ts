@@ -93,6 +93,12 @@ export const frCA: RialtoMessages = {
   chatPlaceholder: "Posez une question sur les disponibilités, les réservations...",
   send: "Envoyer",
   stop: "Arrêter",
+  voiceStart: "Démarrer la saisie vocale",
+  voiceStop: "Arrêter la saisie vocale",
+  voiceListening: "À l’écoute…",
+  voiceBlocked:
+    "Le microphone est bloqué. Autorisez-le dans les paramètres du navigateur pour dicter.",
+  voiceFailed: "La saisie vocale s’est arrêtée. Réessayez.",
   newChat: "Nouvelle conversation",
   earlierMessages: "Afficher les messages précédents",
   chatSaving:

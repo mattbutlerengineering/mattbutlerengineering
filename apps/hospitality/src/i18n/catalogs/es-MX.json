@@ -523,6 +523,7 @@
       "timeline": "Cronología",
       "reservations": "Reservas",
       "waitlist": "Lista de espera",
+      "hostStand": "Puesto de anfitrión",
       "guests": "Clientes",
       "dashboard": "Panel",
       "bookingWidget": "Widget de reservas",
@@ -5575,5 +5576,26 @@
     "depositConfirming": "Depósito en curso",
     "settingsSaveFailed": "No se pudieron guardar tus ajustes",
     "formCheck": "Revisa el formulario"
+  },
+  "hostStand": {
+    "title": "Puesto de anfitrión",
+    "description": "Plano en vivo, lista de espera y próximas llegadas",
+    "loadFailed": "El puesto de anfitrión no cargó por completo.",
+    "noPlan": {
+      "heading": "No hay plano que mostrar",
+      "description": "Activa un plano con mesas para ver el salón en vivo.",
+      "action": "Ir a los planos"
+    },
+    "panel": {
+      "label": "Lista de espera y llegadas",
+      "waitlistHeading": "Lista de espera",
+      "arrivalsHeading": "Llegan pronto",
+      "waitlistEmpty": "Nadie esperando",
+      "arrivalsEmpty": "Sin llegadas en los próximos 90 minutos",
+      "unnamed": "Invitado",
+      "party_one": "{{count}} persona",
+      "party_many": "{{count}} de personas",
+      "party_other": "{{count}} personas"
+    }
   }
 }

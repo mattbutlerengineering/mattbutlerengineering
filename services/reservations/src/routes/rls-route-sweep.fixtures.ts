@@ -101,6 +101,8 @@ export const INFRA_ROUTES: ReadonlySet<string> = new Set([
   // SSE: no RLS-scoped Prisma read at all (broadcasts an in-memory emitter),
   // and `.inject()` cannot exercise a long-lived stream meaningfully.
   "GET /api/v1/events/stream",
+  // Host Stand presence heartbeat: in-memory store only, no Prisma read.
+  "POST /api/v1/events/presence",
 ]);
 
 export type FixtureKind = "not-rls" | "ok" | "broken";

@@ -54,6 +54,7 @@ const ROUTES: readonly (readonly [string, Resolver])[] = [
  */
 export const NEUTRAL_ROUTES: readonly string[] = [
   "/briefing",
+  "/host",
   "/events",
   "/night",
   "/timeline",

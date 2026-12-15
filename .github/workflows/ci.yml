@@ -29,6 +29,13 @@ on:
   # dry-run steps are pull_request-only at the step level, so a dispatch run
   # still completes and reports CI Gate on the dispatched ref's head SHA.
   workflow_dispatch:
+  # Weekly Trivy/hadolint rescan of the Dockerfiles (#12393). Container Checks
+  # runs on a push only when a container input changed, and Trivy's CVE
+  # database moves without the tree moving, so a quiet week would leave newly
+  # published CVEs unscanned. `prepare` scopes this event to Container Checks
+  # alone: no test, deploy or migration job starts.
+  schedule:
+    - cron: "17 5 * * 1"
 
 # Each push to `main` gets its own group (keyed on the SHA). A shared `main`
 # group made every merge discard the previous merge's PENDING run, even with
@@ -140,10 +147,75 @@ jobs:
             .npmrc
             .github/workflows/ci.yml
           )
+          # The files `Container Checks` reads (#10010): the Dockerfiles the
+          # hadolint and Trivy scans lint, what the images copy at the root
+          # (lockfile, workspace manifests, patches), the ignore and hadolint
+          # configs, and this workflow, which defines the scan steps. Declared
+          # once because the push scope and the pull_request scope below must
+          # diff the SAME list — two copies drift, and a path missing from one
+          # arm is a scan gap on that arm. Do not read this as the rialto list:
+          # that one deliberately omits `pnpm-workspace.yaml` and `patches/`,
+          # which the images do copy.
+          #
+          # scripts/__tests__/ci-push-container-scope.test.mjs pins the single
+          # declaration, every path in it, and the fail-open behaviour below.
+          CONTAINER_PATHS=(
+            ':(glob)**/Dockerfile*'
+            ':(glob)**/.dockerignore'
+            pnpm-lock.yaml
+            pnpm-workspace.yaml
+            package.json
+            patches/
+            .hadolint.yaml
+            .github/workflows/ci.yml
+          )
+          # Weekly rescan (#12393): only Container Checks runs, whatever
+          # changed. Every other scope is false so no test, deploy or
+          # migration job starts on the scheduled run.
+          if [ "$EVENT_NAME" = "schedule" ]; then
+            echo "has_code=false" >> "$GITHUB_OUTPUT"
+            echo "has_backend=false" >> "$GITHUB_OUTPUT"
+            echo "has_rialto=false" >> "$GITHUB_OUTPUT"
+            echo "has_container_changes=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           if [ "$EVENT_NAME" != "pull_request" ]; then
             echo "has_code=true" >> "$GITHUB_OUTPUT"
-            echo "has_container_changes=true" >> "$GITHUB_OUTPUT"
             echo "has_backend=true" >> "$GITHUB_OUTPUT"
+            # `Container Checks` ran on EVERY push to main while the
+            # pull_request arm has always scoped it. Measured 2026-12-15 over
+            # the 700 newest main commits (8.85 d, 79.1 commits/day): only 37,
+            # i.e. 5.3%, touch any path the scan reads, and the job executed in
+            # 11 of 11 sampled main-push runs at 1.45 billed min each
+            # = ~113 billed min/day, ~107 of it re-scanning unchanged files.
+            #
+            # The scan is a pure function of the tree plus Trivy's CVE database:
+            # it uploads SARIF, writes no baseline and feeds no cache, so a push
+            # changing none of CONTAINER_PATHS cannot change its verdict on the
+            # tree. The database is the one input that moves on its own, which
+            # makes this job the repo's rescan for newly published CVEs against
+            # unchanged Dockerfiles — there is no scheduled container scan. That
+            # cadence survives the narrowing and is why none is added: over the
+            # same 700 commits the gap between container-scope commits is median
+            # 3.3 h, p90 12.6 h, max 29.4 h, with 1 of 36 gaps over 24 h, so the
+            # scope still fires 4.18x/day, inside the database's daily refresh.
+            #
+            # Fails OPEN, never closed: an unusable before-SHA (a new branch's
+            # all-zeros, a force-push whose old tip is gone) or a failing diff
+            # runs the scan. Only `push` carries a pushed range, so merge_group
+            # and workflow_dispatch keep the old unconditional behaviour.
+            HAS_CONTAINERS=true
+            if [ "$EVENT_NAME" = "push" ] &&
+              [ -n "${PUSH_BEFORE:-}" ] &&
+              [ "$PUSH_BEFORE" != "0000000000000000000000000000000000000000" ] &&
+              git rev-parse --verify --quiet "${PUSH_BEFORE}^{commit}" >/dev/null; then
+              if CONTAINER_PUSHED=$(git diff --name-only --no-renames "$PUSH_BEFORE" HEAD -- "${CONTAINER_PATHS[@]}"); then
+                if [ -z "$CONTAINER_PUSHED" ]; then
+                  HAS_CONTAINERS=false
+                fi
+              fi
+            fi
+            echo "has_container_changes=$HAS_CONTAINERS" >> "$GITHUB_OUTPUT"
             # `Storybook browser tests (rialto)` ran on EVERY push to main,
             # and 84.6% of pushes (126 of the 149 newest readable) touch
             # nothing it reads, at 2.02 billed min each: a replay of those
@@ -224,8 +296,9 @@ jobs:
           # Container Checks job (#10010): the Trivy and hadolint scans read
           # only the Dockerfiles. Also run when what the images copy at the
           # root (lockfile, workspace manifests, patches), .dockerignore, the
-          # hadolint config or this workflow changed.
-          CONTAINER_CHANGES=$(git diff --name-only --no-renames "origin/$BASE_REF"...HEAD -- ':(glob)**/Dockerfile*' ':(glob)**/.dockerignore' pnpm-lock.yaml pnpm-workspace.yaml package.json patches/ .hadolint.yaml .github/workflows/ci.yml | wc -l | tr -d ' ')
+          # hadolint config or this workflow changed. CONTAINER_PATHS above is
+          # that list, shared with the push arm so the two cannot drift.
+          CONTAINER_CHANGES=$(git diff --name-only --no-renames "origin/$BASE_REF"...HEAD -- "${CONTAINER_PATHS[@]}" | wc -l | tr -d ' ')
           if [ "$CONTAINER_CHANGES" -gt 0 ]; then
             echo "has_container_changes=true" >> "$GITHUB_OUTPUT"
           else

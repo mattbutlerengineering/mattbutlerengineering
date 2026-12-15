@@ -299,6 +299,7 @@ export function useSSESync(): { reconnect: () => void } {
         case "guest:lapsing":
         case "table-status:changed":
         case "reservation:guest-signal":
+        case "presence:changed":
           break;
         default: {
           // A catalog name with no case above is a type error here.
@@ -401,23 +402,28 @@ export function useSSEStatus(): SSEStatus {
 
 export interface UseSSEEventFeedOptions {
   maxItems?: number;
+  /** Event types a rolling list should skip (e.g. high-frequency presence snapshots). */
+  ignore?: readonly ReservationEventType[];
 }
 
 /** Subscribe to the live SSE event feed from context. */
 export function useSSEEventFeed(options: UseSSEEventFeedOptions = {}): readonly ReservationEvent[] {
-  const { maxItems = 5 } = options;
+  const { maxItems = 5, ignore } = options;
+  const ignoreKey = ignore?.join(",") ?? "";
   const { feedListeners } = useSSESyncContext();
   const [events, setEvents] = useState<readonly ReservationEvent[]>([]);
 
   useEffect(() => {
+    const ignored = new Set(ignoreKey === "" ? [] : ignoreKey.split(","));
     const listener = (event: ReservationEvent) => {
+      if (ignored.has(event.type)) return;
       setEvents((prev) => [event, ...prev].slice(0, maxItems));
     };
     feedListeners.add(listener);
     return () => {
       feedListeners.delete(listener);
     };
-  }, [feedListeners, maxItems]);
+  }, [feedListeners, maxItems, ignoreKey]);
 
   return events;
 }

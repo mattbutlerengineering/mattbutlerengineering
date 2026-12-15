@@ -514,6 +514,7 @@
       "timeline": "Timeline",
       "reservations": "Reservations",
       "waitlist": "Waitlist",
+      "hostStand": "Host stand",
       "guests": "Guests",
       "dashboard": "Dashboard",
       "bookingWidget": "Booking Widget",
@@ -5451,5 +5452,25 @@
     "depositConfirming": "Deposit in progress",
     "settingsSaveFailed": "Couldn't save your settings",
     "formCheck": "Check the form"
+  },
+  "hostStand": {
+    "title": "Host stand",
+    "description": "Live floor plan, waitlist and next arrivals",
+    "loadFailed": "Host stand not fully loaded.",
+    "noPlan": {
+      "heading": "No floor plan to show",
+      "description": "Activate a floor plan with tables to see the room live.",
+      "action": "Go to floor plans"
+    },
+    "panel": {
+      "label": "Waitlist and arrivals",
+      "waitlistHeading": "Waitlist",
+      "arrivalsHeading": "Arriving soon",
+      "waitlistEmpty": "Nobody waiting",
+      "arrivalsEmpty": "No arrivals in the next 90 minutes",
+      "unnamed": "Guest",
+      "party_one": "{{count}} in party",
+      "party_other": "{{count}} in party"
+    }
   }
 }
