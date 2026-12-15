@@ -29,6 +29,9 @@ import styles from "./HomePage.module.css";
 import { availabilityPath } from "../components/availability/availability-address.js";
 
 /** Statuses where the server's own `detail` says exactly what happened: the cooldown (409) and a send it refused or could not make (424). */
+/** Presence snapshots arrive every few seconds; they are not activity and must not evict real rows. */
+const HOME_FEED_IGNORED_EVENTS = ["presence:changed"] as const;
+
 const WIN_BACK_REASON_STATUSES: ReadonlySet<number> = new Set([409, 424]);
 
 /** 4xx answers that do NOT prove the server finished with the request (a timeout, a rate limit). */
@@ -82,7 +85,7 @@ export function HomePage() {
   // A failed refetch keeps the last good reservations: show them beside the banner; hide only when there is nothing real to show.
   const showData = !loadFailure || reservations.length > 0;
   const { isConnected } = useSSEStatus();
-  const feedEvents = useSSEEventFeed({ maxItems: 5 });
+  const feedEvents = useSSEEventFeed({ maxItems: 5, ignore: HOME_FEED_IGNORED_EVENTS });
   const { selectedVenue, selectedVenueId } = useVenue();
   const fmt = useVenueFormat();
   const {
