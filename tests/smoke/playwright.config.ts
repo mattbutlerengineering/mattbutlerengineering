@@ -8,7 +8,7 @@ export default defineConfig({
   use: {
     baseURL: process.env.SMOKE_BASE_URL ?? "https://mattbutlerengineering.com",
     screenshot: "only-on-failure",
-    trace: "on-first-retry",
+    trace: "retain-on-failure",
   },
   reporter: [["list"], ["html", { open: "never" }]],
   projects: [
