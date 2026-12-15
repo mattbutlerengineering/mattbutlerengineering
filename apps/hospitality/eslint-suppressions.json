@@ -176,11 +176,6 @@
       "count": 1
     }
   },
-  "e2e/timeline-intent.spec.ts": {
-    "playwright/no-raw-locators": {
-      "count": 3
-    }
-  },
   "e2e/timeline-phone-dialogs.spec.ts": {
     "playwright/no-wait-for-timeout": {
       "count": 33
