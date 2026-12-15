@@ -12,6 +12,7 @@ import { UNLESS_COVERED, useFocusAfter } from "../../hooks/useFocusAfter.js";
 import { useStatusMessage } from "../../hooks/useStatusMessage.js";
 import { describeApiError, type ApiErrorDescription } from "../../lib/describe-api-error.js";
 import { tablesThatFit } from "../../utils/seating.js";
+import { isOtherPartySizeInvalid } from "../../utils/party-size.js";
 import { OccasionSeatingFields } from "../reservations/OccasionSeatingFields.js";
 import { useApiClient } from "../../hooks/useApiClient.js";
 import { FilledField } from "../form-chat/FilledField.js";
@@ -102,6 +103,7 @@ export function WalkInDialog({ tables, venueId, onConfirm, onClose }: WalkInDial
 
   const availableTables = tablesThatFit(tables, partySize);
   const noTableFits = availableTables.length === 0;
+  const otherSizeInvalid = isOtherPartySizeInvalid(otherPartySize);
 
   const tableOptions = availableTables.map((table) => ({
     value: table.id,
@@ -192,7 +194,7 @@ export function WalkInDialog({ tables, venueId, onConfirm, onClose }: WalkInDial
             type="submit"
             form={formId}
             isLoading={isLoading}
-            disabled={noTableFits}
+            disabled={noTableFits || otherSizeInvalid}
             aria-describedby={noTableFits ? noTableCaptionId : undefined}
             loadingText={t("timeline.walkInDialog.seating")}
           >

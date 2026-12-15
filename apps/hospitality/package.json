@@ -84,6 +84,11 @@
       "limit": "2.6 kB"
     },
     {
+      "name": "Other party size guard (shared by new-reservation and walk-in's Other party-size field; rollup names the chunk for party-size once both forms import the shared isOtherPartySizeInvalid check; 2.6 kB brotlied measured)",
+      "path": "dist/assets/party-size-*.js",
+      "limit": "3.4 kB"
+    },
+    {
       "name": "Schedule form parts (shared by the availability drawers, day editor and quick setup)",
       "path": "dist/assets/ScheduleFormParts-*.js",
       "limit": "3 kB"
