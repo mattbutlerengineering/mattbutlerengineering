@@ -373,6 +373,12 @@ jobs:
           E2E_AUTH_EMAIL: ${{ secrets.E2E_AUTH_EMAIL }}
           E2E_AUTH_PASSWORD: ${{ secrets.E2E_AUTH_PASSWORD }}
 
+      # List specs that passed only on retry (#12372). Informational: never fails the job.
+      - name: Summarize flaky specs
+        if: always()
+        continue-on-error: true
+        run: node scripts/e2e-flaky-specs.mjs apps/hospitality/playwright-results.json >> "$GITHUB_STEP_SUMMARY"
+
       # On any E2E failure, write a structured summary to $GITHUB_STEP_SUMMARY so
       # one glance classifies the failure mode: backend boot failure, auth/seed
       # drift, or test regression.
