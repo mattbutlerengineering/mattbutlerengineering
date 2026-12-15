@@ -25,7 +25,7 @@ function NightStep({
   return (
     <section
       ref={ref}
-      id={`night-${scene.id}`}
+      id={scene.id}
       className={styles.step}
       data-testid="night-step"
       data-index={index}
@@ -56,6 +56,14 @@ export function NightShowcase() {
   const { t } = useTranslation();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [current, setCurrent] = useState(0);
+
+  // The landing mounts after the browser's own fragment scroll has run, so a
+  // `/hospitality#prep` link finds nothing to land on until the steps exist.
+  useEffect(() => {
+    const id = window.location.hash.slice(1);
+    if (!NIGHT_SCENES.some((scene) => scene.id === id)) return;
+    containerRef.current?.querySelector(`[id="${id}"]`)?.scrollIntoView({ block: "start" });
+  }, []);
 
   useEffect(() => {
     const container = containerRef.current;

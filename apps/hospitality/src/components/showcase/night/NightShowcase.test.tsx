@@ -91,10 +91,30 @@ describe("NightShowcase", () => {
     expect(spy).not.toHaveBeenCalled();
   });
 
+  it("scrolls to the step named by the URL hash on mount, since the browser's own scroll ran before it existed", () => {
+    window.location.hash = "#prep";
+    render(<NightShowcase />);
+    window.location.hash = "";
+    expect(screen.getAllByTestId("night-step")[1]!.scrollIntoView).toHaveBeenCalled();
+  });
+
+  it("does not scroll for a hash that is not a night step", () => {
+    window.location.hash = "#nope";
+    render(<NightShowcase />);
+    window.location.hash = "";
+    expect(Element.prototype.scrollIntoView).not.toHaveBeenCalled();
+  });
+
   it("marks the step in view as current in the nav", () => {
     render(<NightShowcase />);
     setIntersecting(2, true);
     expect(screen.getByRole("button", { name: /17:00/ }).getAttribute("aria-current")).toBe("step");
+  });
+
+  it("plays every step at once where IntersectionObserver is missing", () => {
+    vi.stubGlobal("IntersectionObserver", undefined);
+    render(<NightShowcase />);
+    expect(playing().every(Boolean)).toBe(true);
   });
 
   it("shows every step static under reduced motion", () => {
