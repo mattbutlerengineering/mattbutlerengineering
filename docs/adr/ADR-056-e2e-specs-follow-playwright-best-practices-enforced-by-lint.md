@@ -19,7 +19,7 @@ Spec rules are lint rules, pinned by `apps/hospitality/playwright-rules.test.ts`
 - User-facing locators (`getByRole`, `getByLabel`, `getByText`, `getByTestId`) over CSS/XPath (`playwright/no-raw-locators`).
 - No `networkidle`, no `not.toBeVisible()` where `toBeHidden()` fits, no `page.pause()`, no focused or skipped tests, valid `expect` calls.
 - Every Playwright promise is awaited (`playwright/missing-playwright-await`, `@typescript-eslint/no-floating-promises`).
-- `trace: "on-first-retry"` in `playwright.config.ts`. CI retries once, so a failing test leaves a trace in `e2e/test-results/`, which `.github/workflows/e2e.yml` uploads on failure (`Upload failure artifacts`).
+- `trace: "retain-on-failure"` in `playwright.config.ts`. Retries are 0, so `on-first-retry` would record nothing; a failing test leaves a trace in `e2e/test-results/`, which `.github/workflows/e2e.yml` uploads on failure (`Upload failure artifacts`).
 - Page objects (Owner decision, 2026-12-13): one class per page or flow under `apps/hospitality/e2e/pages/` holds the locators and actions (sign in, submit the event request). Specs call them and keep their own assertions. Add or extend one when a spec's `waitForTimeout` or CSS locators are burned down, and move the per-spec copies of a flow into it.
 
 Existing violations are recorded as ESLint bulk suppressions in `apps/hospitality/eslint-suppressions.json`: per-file, per-rule counts. A new violation, or one more in a file, fails `pnpm lint`. After fixing some, run `pnpm exec eslint e2e/ --prune-suppressions` so the count only shrinks; never regenerate with `--suppress-all` to make a new violation pass.
