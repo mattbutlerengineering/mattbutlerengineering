@@ -13,10 +13,15 @@
  * merged, and independent items couldn't fan out across `/implement-queue`
  * workers promptly.
  *
- * This script is the event-driven complement: `.github/workflows/
- * promote-unblocked-issues.yml` runs it on every `issues: closed` and
- * `pull_request: closed` event, so a dependent issue is promoted within
- * seconds of its last blocker closing, instead of on the next 12 h tick.
+ * This script is the event-driven complement, so a dependent issue is promoted
+ * within seconds of its last blocker closing instead of on the next 12 h tick.
+ * It reads NOTHING from the event payload — it sweeps every open issue
+ * carrying `Depends on: #N` — so it runs as a step of a runner some other
+ * workflow already pays for rather than on a trigger of its own:
+ * `tracking-checkbox.yml` on `issues: closed` (#10009) and `post-merge.yml` on
+ * every push to `main`, which is the same population as a merged PR close.
+ * `.github/workflows/promote-unblocked-issues.yml` keeps a
+ * `workflow_dispatch`-only arm as the manual escape hatch.
  *
  * GitHub's Issues REST API (`GET /repos/{owner}/{repo}/issues/{number}`)
  * answers for pull requests too — a PR's `state` is `"closed"` whether it

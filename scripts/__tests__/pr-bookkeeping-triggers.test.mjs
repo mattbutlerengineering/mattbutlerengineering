@@ -199,9 +199,75 @@ describe("issues: closed costs ONE runner, not two", () => {
     expect(String(wf.concurrency["cancel-in-progress"])).toBe("false");
   });
 
-  it("leaves promote-unblocked-issues.yml's pull_request arm alone", () => {
+  it("leaves promote-unblocked-issues.yml no event arm of its own", () => {
     const on = loadWorkflow("promote-unblocked-issues.yml").on;
-    expect(on.pull_request.types).toEqual(["closed"]);
     expect(on.issues).toBeFalsy();
+    expect(on.pull_request).toBeFalsy();
+    // Kept as a manual escape hatch, mirroring drift-fix.yml: the sweep reads
+    // no event payload, so a human or agent can run it on demand.
+    expect(on).toHaveProperty("workflow_dispatch");
+  });
+});
+
+// #10009's sibling arm, same root cause and same fix. `pull_request: closed`
+// started a runner of its own for every PR close: measured 100 runs over
+// 2026-12-13T14:02:45Z..2026-12-14T07:08:58Z (0.71 d) = 140 runs/day, 100 of
+// 100 `success` with ZERO skipped at job level, each billing GitHub's
+// one-minute minimum for a run whose whole lifetime has a p50 of 16 s. Over
+// the 7 days to 2026-12-14T07:00Z the same workflow listed 682 runs = 93/day,
+// so the arm costs 93-140 billed min/day.
+//
+// 99 of the 101 PRs closed in that window merged, and all 101 targeted `main`
+// (`search/issues`, `is:pr is:closed closed:>=2026-12-13T14:00:00Z`), so a
+// merged close and a push to `main` are the same population here: 98 commits
+// landed on `main` over the same window. `post-merge.yml` already pays a
+// runner for every one of those pushes, so the sweep rides it for free.
+//
+// What the move gives up, stated rather than hidden: the 2% of closes that do
+// not merge, and any PR merged into a base other than `main`, lose their
+// event-driven promotion and fall back to scheduled-issue-completion.yml's
+// 12 h "promote" tick. `post-merge.yml` also carries
+// `cancel-in-progress: true`, so a merge burst collapses into one run — which
+// loses nothing, because the sweep enumerates every open issue carrying
+// `Depends on: #N` rather than the one the event named.
+describe("pull_request: closed costs NO runner of its own", () => {
+  const prClosedWorkflows = () =>
+    listWorkflowFiles().filter((file) => {
+      const pr = loadWorkflow(file).on.pull_request;
+      return Boolean(pr) && (pr.types ?? []).includes("closed");
+    });
+
+  it("leaves no bookkeeping workflow whose only reason to exist is a PR close", () => {
+    // Guards the predicate: a trigger rename that empties this list would make
+    // the assertion vacuous. The two survivors each do work of their own on a
+    // close, and both already skip cheaply at job level.
+    expect(prClosedWorkflows().sort()).toEqual(["preview-deploy.yml", "revert-watchdog.yml"]);
+    expect(prClosedWorkflows()).not.toContain("promote-unblocked-issues.yml");
+  });
+
+  it("runs the sweep as a step of the push that already pays for a runner", () => {
+    const job = getJob(loadWorkflow("post-merge.yml"), "regenerate");
+    expect(jobRunText(job)).toContain("scripts/promote-unblocked-issues.mjs");
+  });
+
+  it("grants that job the issues scope the sweep's label call needs", () => {
+    const wf = loadWorkflow("post-merge.yml");
+    const scopes = { ...(wf.permissions ?? {}), ...(getJob(wf, "regenerate").permissions ?? {}) };
+    expect(scopes.issues).toBe("write");
+  });
+
+  it("does not let a failing regen step skip the sweep, and silences neither", () => {
+    const job = getJob(loadWorkflow("post-merge.yml"), "regenerate");
+    const promote = job.steps.find((s) => (s.run ?? "").includes("promote-unblocked-issues.mjs"));
+    expect(promote).toBeTruthy();
+    // The regen steps above push to `main` and can fail on their own; a
+    // standalone workflow could not be skipped by them, so this step must not
+    // be either.
+    expect(String(promote.if)).toMatch(/!cancelled\(\)|always\(\)/);
+    // And no step may swallow its own failure: the job must still go red on
+    // exactly the inputs that reddened the standalone workflow before.
+    for (const step of job.steps) {
+      expect(step["continue-on-error"]).toBeFalsy();
+    }
   });
 });

@@ -10,6 +10,13 @@ concurrency:
 
 permissions:
   contents: write
+  # For the blocker sweep at the end of the job below, which adds the `ready`
+  # label and nothing else. `issues: write` implies read, and the sweep reads
+  # blockers through `repos/{owner}/{repo}/issues/{number}` — which answers for
+  # pull requests too — so no `pull-requests` scope is needed (see
+  # scripts/promote-unblocked-issues.mjs's own note and
+  # scripts/check-workflow-pr-scope.mjs).
+  issues: write
 
 jobs:
   regenerate:
@@ -65,3 +72,26 @@ jobs:
           git add -- "${paths[@]}"
           git commit -m "chore: regenerate generated files [skip ci]"
           git push
+
+      # #10009's sibling arm. `promote-unblocked-issues.yml` used to start a
+      # runner of its own on `pull_request: closed` — 140 runs/day measured over
+      # 2026-12-13T14:02Z..2026-12-14T07:08Z, 100 of 100 reaching a runner with
+      # none skipped at job level, each billing the one-minute minimum for a run
+      # whose whole lifetime has a p50 of 16 s (93-140 billed min/day).
+      #
+      # The sweep reads nothing from the event payload — it enumerates every
+      # open issue carrying `Depends on: #N` — so which close triggered it never
+      # mattered. 99 of the 101 PRs closed in that window merged and all 101
+      # targeted `main`, against 98 commits landing on `main`, so this push
+      # event covers the same population and already pays for a runner.
+      #
+      # `always()`, because the regen steps above push to `main` and can fail on
+      # their own; a standalone workflow could not be skipped by them. NOT
+      # `continue-on-error`: the job must still go red on exactly the inputs that
+      # reddened the standalone workflow. Pinned by
+      # scripts/__tests__/pr-bookkeeping-triggers.test.mjs.
+      - name: Promote issues whose blockers are closed
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/promote-unblocked-issues.mjs
