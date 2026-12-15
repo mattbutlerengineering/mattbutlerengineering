@@ -44,11 +44,9 @@ function readIfExists(path) {
   return existsSync(path) ? readFileSync(path, "utf-8") : "";
 }
 
-/** Strips JS/TS comments so quoted names in comments do not count as coverage. */
+/** Drops block, `//` and `#` comments so a commented-out line never counts as a match. */
 function stripComments(text) {
-  return text
-    .replace(/\/\*[\s\S]*?\*\//g, " ")
-    .replace(/(^|[^:\\\/])\/\/.*$/gm, "$1");
+  return text.replace(/\/\*[\s\S]*?\*\//g, " ").replace(/(^|\s)(?:\/\/|#).*$/gm, "$1");
 }
 
 /** Splits `services/*` and `apps/*` into targets with a runtime entry and the rest. */
@@ -105,7 +103,7 @@ export function findObservabilityGaps(root = DEFAULT_ROOT) {
 }
 
 /** Reads the ratchet allowlist (`{ rule: [target, ...] }`); absent means no known gaps. */
-export function loadAllowlist(root = DEFAULT_ROOT) {
+function loadAllowlist(root = DEFAULT_ROOT) {
   const raw = readIfExists(join(root, ALLOWLIST_PATH));
   if (!raw) return {};
   const { _comment, ...rules } = JSON.parse(raw);
