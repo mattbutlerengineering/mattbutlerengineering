@@ -194,6 +194,23 @@ describe("commitSave", () => {
       });
     });
 
+    it("stamps acted_via 'agent' on the audit row, and leaves it unset for a hand-made change", async () => {
+      const run = async (actedVia?: "agent") => {
+        const { tx, create } = availabilityStore(store());
+        await commitSave(
+          tx as never,
+          { ...WHO, ...(actedVia ? { actedVia } : {}), version: { expected: 9 } },
+          async (state) => ({
+            next: withRule(state.effective, rule("r1", { from: 0, to: 60 })),
+            kind: "tonight",
+          })
+        );
+        return create.mock.calls[0]![0].data;
+      };
+      expect(await run("agent")).toMatchObject({ actorId: "mgr-1", actedVia: "agent" });
+      expect((await run()).actedVia ?? null).toBeNull();
+    });
+
     it("runs prepare after the rows are written,and lets it set notifiedGuests and the range", async () => {
       const s = store();
       const { tx, create } = availabilityStore(s);
