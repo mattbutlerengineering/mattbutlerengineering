@@ -1,11 +1,11 @@
-import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { getJob, getStep, loadWorkflow } from "../lib/workflow.mjs";
+import { getJob } from "../lib/workflow.mjs";
+import { CI, FILTER_STEP, runFilter as runCiFilter } from "./fixtures/ci-filter-step.mjs";
 import {
   PREPARE_CHECK_NAME,
   PROVEN_GATES,
@@ -13,12 +13,12 @@ import {
   SUITE_CHECK_NAME,
   UNANCHORED_SKIPS,
   UNPROVEN_GATES,
-  stubGate,
 } from "./fixtures/gh-gate-stub.mjs";
 
-const CI = loadWorkflow("ci.yml");
 const REPO_ROOT = resolve(import.meta.dirname, "../..");
-const FILTER_STEP = getStep(getJob(CI, "prepare"), "Check for code changes");
+
+/** Run the real filter step under bash in a throwaway git repo. */
+const runFilter = (options) => runCiFilter({ prefix: "ci-push-rialto-", ...options });
 
 /**
  * `prepare`'s filter set `has_rialto=true` for every non-`pull_request` event,
@@ -43,63 +43,6 @@ const FILTER_STEP = getStep(getJob(CI, "prepare"), "Check for code changes");
  *     branch's all-zeros, a force-push whose old tip is gone) or a failing
  *     `git diff` must run the suite, never skip it.
  */
-
-/** Run the real filter step under bash in a throwaway git repo. */
-function runFilter({ files, event = "push", before = "HEAD~1", baseRef = "", ...gate }) {
-  const sandbox = mkdtempSync(join(tmpdir(), "ci-push-rialto-"));
-  const git = (...args) => execFileSync("git", args, { cwd: sandbox, encoding: "utf8" });
-  git("init", "--quiet", "--initial-branch=main");
-  git("config", "user.email", "test@example.com");
-  git("config", "user.name", "test");
-  // A base commit holding every path the push will touch, so the diff below is
-  // a modification and never an add of an untracked tree.
-  const seed = ["README.md", ...files];
-  for (const file of seed) {
-    mkdirSync(join(sandbox, dirname(file)), { recursive: true });
-    writeFileSync(join(sandbox, file), "base\n");
-  }
-  git("add", "-A");
-  git("commit", "--quiet", "-m", "base");
-  const baseSha = git("rev-parse", "HEAD").trim();
-  // The pull_request path diffs `origin/$BASE_REF`...HEAD, so give it one.
-  if (baseRef) git("update-ref", `refs/remotes/origin/${baseRef}`, baseSha);
-  for (const file of files) writeFileSync(join(sandbox, file), "changed\n");
-  git("add", "-A");
-  git("commit", "--quiet", "--allow-empty", "-m", "push");
-
-  const outputPath = join(sandbox, "github-output");
-  writeFileSync(outputPath, "");
-  const stepPath = join(sandbox, "step.sh");
-  writeFileSync(stepPath, FILTER_STEP.run);
-  const resolvedBefore = before === "HEAD~1" ? baseSha : before;
-  const gh = stubGate(sandbox, gate);
-  const result = spawnSync("bash", ["-e", stepPath], {
-    cwd: sandbox,
-    encoding: "utf8",
-    env: {
-      ...process.env,
-      ...gh.env,
-      EVENT_NAME: event,
-      BASE_REF: baseRef,
-      PUSH_BEFORE: resolvedBefore,
-      GITHUB_OUTPUT: outputPath,
-    },
-  });
-  const outputs = Object.fromEntries(
-    readFileSync(outputPath, "utf8")
-      .split("\n")
-      .filter(Boolean)
-      .map((line) => line.split("=", 2))
-  );
-  return {
-    outputs,
-    status: result.status,
-    stderr: result.stderr,
-    stdout: result.stdout,
-    baseSha,
-    ghCalls: gh.calls(),
-  };
-}
 
 describe("ci.yml scopes the rialto Storybook suite on a push to main", () => {
   it("skips it for a push touching nothing the suite reads", () => {
@@ -136,12 +79,13 @@ describe("ci.yml scopes the rialto Storybook suite on a push to main", () => {
     }
   });
 
-  it("leaves has_code, has_container_changes and has_backend true on a push", () => {
-    // Only the rialto scope narrows. Every other output keeps the behaviour
-    // the deploy chain and the Postgres block depend on.
+  it("leaves has_code and has_backend true on a push", () => {
+    // `has_code` stays hardcoded true (main's backstop for tests that read
+    // markdown and docs/, #11743) and `has_backend` is what the Postgres
+    // service block and the deploy chain read. `has_container_changes` is now
+    // scoped too — see ci-push-container-scope.test.mjs.
     const { outputs } = runFilter({ files: ["apps/hospitality/src/page.tsx"] });
     expect(outputs.has_code).toBe("true");
-    expect(outputs.has_container_changes).toBe("true");
     expect(outputs.has_backend).toBe("true");
   });
 });
@@ -385,8 +329,8 @@ describe("the rialto path list covers the suite's inputs", () => {
     // against the container line is only that root `package.json` is still
     // treated as an install input there, so the two cannot diverge on that
     // point in silence.
-    const container = FILTER_STEP.run.match(/^\s*CONTAINER_CHANGES=.*$/m)?.[0];
-    expect(container, "could not find the CONTAINER_CHANGES line").toBeTruthy();
+    const container = FILTER_STEP.run.match(/^\s*CONTAINER_PATHS=\(\n([\s\S]*?)^\s*\)$/m)?.[1];
+    expect(container, "could not find the CONTAINER_PATHS list").toBeTruthy();
     const installInputs = ["pnpm-lock.yaml", "package.json", ".npmrc"].filter(
       (file) => file === ".npmrc" || container.includes(file)
     );

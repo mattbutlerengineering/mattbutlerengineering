@@ -1,0 +1,140 @@
+import { describe, expect, it } from "vitest";
+
+import { getJob, getStep } from "../lib/workflow.mjs";
+import { CI, runFilter as runCiFilter } from "./fixtures/ci-filter-step.mjs";
+
+const FILTER_STEP = getStep(getJob(CI, "prepare"), "Check for code changes");
+const runFilter = (options) => runCiFilter({ prefix: "ci-push-container-", ...options });
+
+/**
+ * `prepare`'s filter set `has_container_changes=true` for every
+ * non-`pull_request` event, so `Container Checks` (hadolint + Trivy over the
+ * Dockerfiles) ran on EVERY push to `main` while the `pull_request` arm has
+ * always scoped it to the container inputs.
+ *
+ * Measured 2026-12-15 over the 700 newest `main` commits (8.85 d, 79.1
+ * commits/day): only **37, i.e. 5.3%**, touch any path the scan reads. The job
+ * executed in 11 of 11 sampled `main`-push runs at **1.45 billed min each**
+ * = ~113 billed min/day, of which ~107 is spent re-scanning files that did not
+ * change.
+ *
+ * Two things make narrowing it safe, and both are pinned here:
+ *
+ *   - the push arm and the `pull_request` arm must diff the SAME path list,
+ *     declared once. The rialto scope above carries the same rule for the same
+ *     reason: two copies drift, and a path missing from one arm is a gap;
+ *   - the push computation must fail OPEN. An unusable before-SHA (a new
+ *     branch's all-zeros, a force-push whose old tip is gone) or a failing
+ *     `git diff` must run the scan, never skip it.
+ *
+ * Trivy's vulnerability DB is the one input that moves without the tree moving,
+ * so the scan also serves as the repo's rescan for newly published CVEs against
+ * unchanged Dockerfiles. That cadence survives the narrowing: over the same 700
+ * commits the gap between container-scope commits is **median 3.3 h, p90 12.6 h,
+ * max 29.4 h, with 1 of 36 gaps over 24 h** — at or inside the DB's own daily
+ * refresh. No `schedule` arm is added, because a scope that fires 4.18x/day
+ * already rescans more often than a nightly one would.
+ */
+describe("ci.yml scopes Container Checks on a push to main", () => {
+  it("skips it for a push touching no container input", () => {
+    const { outputs, status } = runFilter({ files: ["apps/hospitality/src/page.tsx"] });
+    expect(status).toBe(0);
+    expect(outputs.has_container_changes).toBe("false");
+  });
+
+  it("skips it for a docs-only push", () => {
+    const { outputs, status } = runFilter({ files: ["docs/guide.md"] });
+    expect(status).toBe(0);
+    expect(outputs.has_container_changes).toBe("false");
+  });
+
+  it("runs it for a push touching any path the scan reads", () => {
+    // The same list the pull_request arm diffs: the Dockerfiles themselves,
+    // what the images copy at the root, the ignore and hadolint configs, and
+    // this workflow (which defines the scan steps).
+    for (const file of [
+      "services/users/Dockerfile",
+      "services/agent/Dockerfile.migrate",
+      "services/users/.dockerignore",
+      "pnpm-lock.yaml",
+      "pnpm-workspace.yaml",
+      "package.json",
+      "patches/some-dep.patch",
+      ".hadolint.yaml",
+      ".github/workflows/ci.yml",
+    ]) {
+      const { outputs, status } = runFilter({ files: [file] });
+      expect(status, file).toBe(0);
+      expect(outputs.has_container_changes, file).toBe("true");
+    }
+  });
+
+  it("leaves has_code and has_backend true on a push", () => {
+    // Only the container scope narrows here. `has_code` stays hardcoded true
+    // because main's backstop for tests that read markdown and docs/ depends
+    // on it (#11743, closed on the Owner's decision), and `has_backend` is
+    // what the Postgres service block and the deploy chain read.
+    const { outputs } = runFilter({ files: ["apps/hospitality/src/page.tsx"] });
+    expect(outputs.has_code).toBe("true");
+    expect(outputs.has_backend).toBe("true");
+  });
+
+  it("declares the container path list exactly once", () => {
+    // Two copies of the list drift: a path added to one arm and not the other
+    // is a scan gap on that arm. The rialto scope is declared once for the
+    // same reason.
+    const declarations = FILTER_STEP.run.match(/^\s*CONTAINER_PATHS=\(/gm) ?? [];
+    expect(declarations).toHaveLength(1);
+    const uses = FILTER_STEP.run.match(/"\$\{CONTAINER_PATHS\[@\]\}"/g) ?? [];
+    expect(uses.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("gates Container Checks on the output this scope computes", () => {
+    // A rename of the output would leave the job ungated and silently restore
+    // the 113 billed min/day.
+    expect(getJob(CI, "containers").if).toContain(
+      "needs.prepare.outputs.has_container_changes == 'true'"
+    );
+  });
+});
+
+describe("the container push scope fails open", () => {
+  it("runs the scan when the before-SHA is all zeros", () => {
+    const { outputs, status } = runFilter({
+      files: ["apps/hospitality/src/page.tsx"],
+      before: "0000000000000000000000000000000000000000",
+    });
+    expect(status).toBe(0);
+    expect(outputs.has_container_changes).toBe("true");
+  });
+
+  it("runs the scan when the before-SHA is not a commit in this repo", () => {
+    const { outputs, status } = runFilter({
+      files: ["apps/hospitality/src/page.tsx"],
+      before: "dead00dead00dead00dead00dead00dead00dead",
+    });
+    expect(status).toBe(0);
+    expect(outputs.has_container_changes).toBe("true");
+  });
+
+  it("runs the scan when the before-SHA is empty", () => {
+    const { outputs, status } = runFilter({
+      files: ["apps/hospitality/src/page.tsx"],
+      before: "",
+    });
+    expect(status).toBe(0);
+    expect(outputs.has_container_changes).toBe("true");
+  });
+
+  it("runs the scan on merge_group and workflow_dispatch, which carry no range", () => {
+    for (const event of ["merge_group", "workflow_dispatch"]) {
+      const { outputs, status } = runFilter({
+        files: ["apps/hospitality/src/page.tsx"],
+        event,
+        before: "",
+      });
+      expect(status, event).toBe(0);
+      expect(outputs.has_container_changes, event).toBe("true");
+    }
+  });
+});
