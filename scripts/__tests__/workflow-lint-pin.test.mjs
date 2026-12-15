@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+import { countIgnoreEntries } from "../lib/actionlint-ignore.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, "../..");
@@ -40,16 +41,30 @@ describe("workflow-lint.yml actionlint pin (ADR-064, #12089)", () => {
 });
 
 describe("actionlint ignore-list ratchet", () => {
-  const entries = CONFIG.split("\n").filter((l) => /^\s+- "/.test(l));
+  it("counts single-quoted, unquoted and double-quoted entries, ignoring comments", () => {
+    const yaml = [
+      "paths:",
+      "  a.yml:",
+      "    ignore:",
+      "      # burn-down: #1",
+      '      - "SC2086"',
+      "      - 'SC2129'",
+      "      - SC2015",
+      "  b.yml:",
+      "    ignore:",
+      '      - "SC1000"',
+    ].join("\n");
+    expect(countIgnoreEntries(yaml)).toBe(4);
+  });
 
   it("does not grow past the committed count", () => {
-    expect(entries.length).toBeLessThanOrEqual(MAX_IGNORE_ENTRIES);
+    expect(countIgnoreEntries(CONFIG)).toBeLessThanOrEqual(MAX_IGNORE_ENTRIES);
   });
 
   it("gives every entry a burn-down comment", () => {
     const lines = CONFIG.split("\n");
     lines.forEach((line, i) => {
-      if (/^\s+- "/.test(line)) {
+      if (/^\s+- \S/.test(line)) {
         expect(lines[i - 1]).toMatch(/^\s+# burn-down: #\d+$/);
       }
     });
