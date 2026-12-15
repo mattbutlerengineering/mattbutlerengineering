@@ -25,7 +25,7 @@ export default defineConfig({
   outputDir: "./src/test/visual/__screenshots__/test-results",
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
-  retries: process.env.CI ? 1 : 0,
+  retries: 0,
   workers: 1,
   reporter: process.env.CI ? [["github"], ["html", { open: "never" }]] : "list",
 

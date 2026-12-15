@@ -123,7 +123,7 @@ export default defineConfig({
   outputDir: "./e2e/test-results",
   fullyParallel: false,
   forbidOnly: !!process.env.CI,
-  retries: process.env.CI ? 1 : 0,
+  retries: 0,
   // Parallelism stays at FILE level: `fullyParallel` is false above, so tests
   // inside one spec still run serially in declaration order whatever this is.
   workers: resolveE2eWorkers(),

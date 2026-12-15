@@ -15,8 +15,8 @@ export default defineConfig({
   testIgnore: [],
   testMatch: /responsive-audit\.spec\.ts$/,
   workers: 1,
-  // One retry: the chat route's stream sometimes never goes idle under load.
-  retries: 1,
+  // Zero retries (below): a flaky audit should fail, not self-heal.
+  retries: 0,
   reporter: [["list"]],
   use: { ...baseConfig.use, baseURL: BASE_URL, timezoneId: "UTC" },
   projects: [
