@@ -1,6 +1,5 @@
-import type { ChatMessage, PendingAction, RemoteChatMessage } from "./types.js";
+import type { ChatMessage, PendingAction, RemoteChatMessage, SentState } from "./types.js";
 import { withNoteOnReply, type PendingEntry } from "./pendingActions.js";
-import type { SentState } from "./remoteSync.js";
 
 /** A proposal as stored with the reply that made it: what a resumed card needs to confirm. */
 export interface StoredProposal {
@@ -90,12 +89,20 @@ export function fromRemote(
  * The stored page, with any local messages around it: earlier ones this tab already
  * loaded stay ahead of it, and ones the server has not seen (written offline) follow it.
  */
-export function mergeUnsynced(remote: ChatMessage[], local: ChatMessage[]): ChatMessage[] {
+export function mergeUnsynced(
+  remote: ChatMessage[],
+  local: ChatMessage[],
+  syncedThrough?: string
+): ChatMessage[] {
   const known = new Set(remote.map((m) => m.key));
   const matched = local.flatMap((m, i) => (m.key && known.has(m.key) ? [i] : []));
   const first = matched[0];
   const last = matched.at(-1);
-  if (first === undefined || last === undefined) return [...remote, ...local];
+  if (first === undefined || last === undefined) {
+    // No overlap: what this tab knows the server holds is older than the page, the rest is newer.
+    const stored = syncedThrough ? local.findIndex((m) => m.key === syncedThrough) : -1;
+    return [...local.slice(0, stored + 1), ...remote, ...local.slice(stored + 1)];
+  }
   return [...local.slice(0, first), ...remote, ...local.slice(last + 1)];
 }
 

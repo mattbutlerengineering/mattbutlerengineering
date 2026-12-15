@@ -1,5 +1,5 @@
 import { renderHook, act, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { loadConversation, saveConversation } from "./conversationStore";
 import type { ChatRemote, RemoteChatMessage } from "./types";
 import { useChatStream, type ChatStreamFn } from "./useChatStream.js";
@@ -222,5 +222,169 @@ describe("useChatStream with a remote", () => {
       "fourth",
     ]);
     expect(result.current.hasEarlier).toBe(false);
+  });
+
+  describe("confirming", () => {
+    const FIELDS = [{ field: "day", kind: "text" as const, label: "Day", value: "mon" }];
+    const PAGE_WITH_CARD = {
+      conversationId: "r1",
+      messages: [
+        stored(0, "user", "close mondays"),
+        stored(1, "assistant", "Close Mondays?", {
+          proposalState: "pending" as const,
+          toolState: { proposals: [{ action: { ...ACTION, fields: FIELDS } }] },
+        }),
+      ],
+    };
+
+    it("waits for the stored copy to hold unconfirmed before the confirm request goes out", async () => {
+      stream.mockReturnValue(lines([{ type: "text", content: "Done." }]));
+      let release: () => void = () => {};
+      const setProposal = vi.fn(
+        () =>
+          new Promise<void>((resolve) => {
+            release = resolve;
+          })
+      );
+      const remote = remoteWith({ load: vi.fn(async () => PAGE_WITH_CARD), setProposal });
+      const { result } = renderHook(() => useChatStream(options(remote)));
+      await waitFor(() => expect(result.current.proposals).toHaveLength(1));
+
+      let confirming: Promise<void> = Promise.resolve();
+      act(() => {
+        confirming = result.current.confirmAction();
+      });
+      await waitFor(() => expect(setProposal).toHaveBeenCalledWith("r1", "k1", "unconfirmed"));
+      expect(stream).not.toHaveBeenCalled();
+
+      release();
+      await act(() => confirming);
+
+      expect(stream).toHaveBeenCalledTimes(1);
+    });
+
+    it("does not send the confirm when the stored copy cannot be told, and never offers it as pending again", async () => {
+      const setProposal = vi.fn(async () => Promise.reject(new Error("offline")));
+      const remote = remoteWith({ load: vi.fn(async () => PAGE_WITH_CARD), setProposal });
+      const { result } = renderHook(() => useChatStream(options(remote)));
+      await waitFor(() => expect(result.current.proposals).toHaveLength(1));
+
+      await act(() => result.current.confirmAction());
+
+      expect(stream).not.toHaveBeenCalled();
+      expect(result.current.proposals[0]?.formError).toMatch(/confirm the save/i);
+      expect(result.current.isConfirming).toBe(false);
+      expect(loadConversation(KEY)?.unconfirmed).toEqual([1]);
+      expect(loadConversation(KEY)?.pending ?? []).toEqual([]);
+    });
+  });
+
+  describe("staying in step with another tab", () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    function latestWith(count: number) {
+      return {
+        conversationId: "r1",
+        messages: Array.from({ length: count }, (_, i) =>
+          stored(i, i % 2 === 0 ? "user" : "assistant", `m${i}`)
+        ),
+      };
+    }
+
+    it("picks up turns another tab stored, once every 15 seconds, without duplicates", async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      const load = vi
+        .fn<ChatRemote["load"]>()
+        .mockResolvedValueOnce(latestWith(2))
+        .mockResolvedValue(latestWith(4));
+      const { result } = renderHook(() => useChatStream(options(remoteWith({ load }))));
+      await waitFor(() => expect(result.current.messages).toHaveLength(2));
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(15_000);
+      });
+      expect(result.current.messages.map((m) => m.key)).toEqual(["k0", "k1", "k2", "k3"]);
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(15_000);
+      });
+      expect(result.current.messages).toHaveLength(4);
+      expect(load).toHaveBeenCalledTimes(3);
+    });
+
+    it("does not look while the page is hidden or a reply is streaming", async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      const load = vi.fn<ChatRemote["load"]>().mockResolvedValue(latestWith(2));
+      const { result } = renderHook(() => useChatStream(options(remoteWith({ load }))));
+      await waitFor(() => expect(result.current.messages).toHaveLength(2));
+      load.mockClear();
+
+      const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(15_000);
+      });
+      expect(load).not.toHaveBeenCalled();
+      visibility.mockRestore();
+
+      stream.mockReturnValue(
+        (async function* () {
+          await new Promise(() => {});
+          yield { type: "text", content: "never" };
+        })()
+      );
+      act(() => {
+        void result.current.send("hi");
+      });
+      await waitFor(() => expect(result.current.isStreaming).toBe(true));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(15_000);
+      });
+      expect(load).not.toHaveBeenCalled();
+    });
+
+    it("stops looking when the chat goes away", async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      const load = vi.fn<ChatRemote["load"]>().mockResolvedValue(latestWith(2));
+      const { result, unmount } = renderHook(() => useChatStream(options(remoteWith({ load }))));
+      await waitFor(() => expect(result.current.messages).toHaveLength(2));
+      load.mockClear();
+
+      unmount();
+      await vi.advanceTimersByTimeAsync(45_000);
+
+      expect(load).not.toHaveBeenCalled();
+    });
+
+    it("leaves a proposal another tab holds with that tab: no card here, no change to it", async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      const withProposal = {
+        conversationId: "r1",
+        messages: [
+          ...latestWith(2).messages,
+          stored(2, "user", "m2"),
+          stored(3, "assistant", "m3", {
+            proposalState: "pending" as const,
+            toolState: { proposals: [{ action: ACTION }] },
+          }),
+        ],
+      };
+      const load = vi
+        .fn<ChatRemote["load"]>()
+        .mockResolvedValueOnce(latestWith(2))
+        .mockResolvedValue(withProposal);
+      const remote = remoteWith({ load });
+      const { result } = renderHook(() => useChatStream(options(remote)));
+      await waitFor(() => expect(result.current.messages).toHaveLength(2));
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(15_000);
+      });
+
+      expect(result.current.messages).toHaveLength(4);
+      expect(result.current.pendingAction).toBeNull();
+      expect(remote.setProposal).not.toHaveBeenCalled();
+    });
   });
 });

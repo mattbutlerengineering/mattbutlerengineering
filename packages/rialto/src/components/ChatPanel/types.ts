@@ -182,3 +182,10 @@ export interface ChatRemote {
     state: Exclude<RemoteProposalState, "pending">
   ) => Promise<void>;
 }
+
+/** What the stored copy holds for one message. */
+export interface SentState {
+  key: string;
+  proposal: "pending" | "unconfirmed" | null;
+  saved: boolean;
+}

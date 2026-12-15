@@ -130,6 +130,28 @@ describe("mergeUnsynced", () => {
   });
 });
 
+describe("mergeUnsynced with no shared key", () => {
+  const msg = (n: number): ChatMessage => ({ role: "user", content: `m${n}`, key: `k${n}` });
+
+  it("orders synced older messages, then the stored page, then unsynced ones", () => {
+    const local = [...Array.from({ length: 10 }, (_, i) => msg(i)), msg(100)];
+    const remote = Array.from({ length: 60 }, (_, i) => msg(i + 10));
+
+    const merged = mergeUnsynced(remote, local, "k9");
+
+    expect(merged.map((m) => m.key)).toEqual([
+      ...Array.from({ length: 10 }, (_, i) => `k${i}`),
+      ...Array.from({ length: 60 }, (_, i) => `k${i + 10}`),
+      "k100",
+    ]);
+  });
+
+  it("puts every local message after the page when it is not known to be stored", () => {
+    const merged = mergeUnsynced([msg(10)], [msg(1), msg(2)]);
+    expect(merged.map((m) => m.key)).toEqual(["k10", "k1", "k2"]);
+  });
+});
+
 describe("sentStates", () => {
   it("says what the server holds for each stored message", () => {
     expect(

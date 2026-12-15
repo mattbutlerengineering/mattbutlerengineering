@@ -160,4 +160,26 @@ describe("createRemoteSync", () => {
 
     expect(vi.mocked(remote.putMessage).mock.calls.map((c) => c[1])).toEqual(["k2"]);
   });
+
+  it("says whether everything reached the stored copy", async () => {
+    const putMessage = vi
+      .fn<ChatRemote["putMessage"]>()
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValue(undefined);
+    const sync = createRemoteSync(fakeRemote({ putMessage }), "r1", vi.fn());
+    const input = { messages: [user], marks: NO_MARKS, entries: [], saved: new Set<number>() };
+
+    expect(await sync.push(input)).toBe(false);
+    expect(await sync.push(input)).toBe(true);
+  });
+
+  it("remembers the last message the stored copy holds, and tells the tab", async () => {
+    const onSynced = vi.fn();
+    const sync = createRemoteSync(fakeRemote(), "r1", vi.fn(), { onSynced });
+
+    await sync.push({ messages: [user, reply], marks: NO_MARKS, entries: [], saved: new Set() });
+
+    expect(sync.syncedThrough()).toBe("k2");
+    expect(onSynced).toHaveBeenCalledWith("k2");
+  });
 });

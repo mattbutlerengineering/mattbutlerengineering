@@ -39,6 +39,9 @@ describe("conversationStore", () => {
     saveConversation(KEY, { conversationId: "c1", remoteId: "r1", messages: [] }, {});
     expect(loadConversation(KEY)?.remoteId).toBe("r1");
 
+    saveConversation(KEY, { conversationId: "c1", syncedThrough: "k9", messages: [] }, {});
+    expect(loadConversation(KEY)?.syncedThrough).toBe("k9");
+
     sessionStorage.setItem(
       KEY,
       JSON.stringify({ conversationId: "c1", remoteId: 4, messages: [] })

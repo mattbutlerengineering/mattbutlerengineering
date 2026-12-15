@@ -1,15 +1,8 @@
-import type { ChatMessage, ChatRemote } from "./types.js";
+import type { ChatMessage, ChatRemote, SentState } from "./types.js";
 import type { PendingEntry } from "./pendingActions.js";
 import { toToolState } from "./remoteConversation.js";
 
-type Proposal = "pending" | "unconfirmed" | null;
-
-/** What the stored copy holds for one message. */
-export interface SentState {
-  key: string;
-  proposal: Proposal;
-  saved: boolean;
-}
+type Proposal = SentState["proposal"];
 
 export interface SyncInput {
   /** The settled messages of the tab copy, oldest first. */
@@ -21,8 +14,15 @@ export interface SyncInput {
 }
 
 export interface RemoteSync {
-  /** Queues what the stored copy lacks; resolves when done. Never rejects: a failure is retried by the next push. */
-  push: (input: SyncInput) => Promise<void>;
+  /**
+   * Queues what the stored copy lacks. Never rejects: resolves true when the stored copy
+   * holds everything in `input`, false when something failed (the next push retries).
+   */
+  push: (input: SyncInput) => Promise<boolean>;
+  /** The key of the last message known to be stored: later ones may exist only in this tab. */
+  syncedThrough: () => string | undefined;
+  /** Records that the stored copy holds everything up to and including `key` (after loading it). */
+  markSynced: (key: string | undefined) => void;
   /** Records what the stored copy already holds (after loading it). */
   seed: (states: readonly SentState[]) => void;
   /** The stored conversation this follows, once there is one. */
@@ -46,8 +46,10 @@ function wantedProposal(input: SyncInput, at: number): Proposal {
 export function createRemoteSync(
   initialRemote: ChatRemote,
   initialRemoteId: string | undefined,
-  onRemoteId: (id: string) => void
+  onRemoteId: (id: string) => void,
+  options: { syncedThrough?: string; onSynced?: (key: string) => void } = {}
 ): RemoteSync {
+  let through = options.syncedThrough;
   let remote = initialRemote;
   let remoteId = initialRemoteId;
   let sent = new Map<string, SentState>();
@@ -105,24 +107,35 @@ export function createRemoteSync(
     }
   }
 
-  async function run(input: SyncInput, mine: number): Promise<void> {
+  async function run(input: SyncInput, mine: number): Promise<boolean> {
     try {
       const id = await ensureRemoteId();
       for (let at = 0; at < input.messages.length; at++) {
-        if (mine !== epoch) return;
+        if (mine !== epoch) return false;
         await syncMessage(id, input, at);
       }
+      const last = [...input.messages].reverse().find((m) => m.key)?.key;
+      if (last && last !== through) {
+        through = last;
+        options.onSynced?.(last);
+      }
+      return true;
     } catch {
       // Offline, signed out or refused: the tab copy keeps the text, the next push retries.
-      return;
+      return false;
     }
   }
 
   return {
     push(input) {
       const mine = epoch;
-      chain = chain.then(() => (mine === epoch ? run(input, mine) : undefined));
-      return chain;
+      const done = chain.then(() => (mine === epoch ? run(input, mine) : false));
+      chain = done.then(() => undefined);
+      return done;
+    },
+    syncedThrough: () => through,
+    markSynced(key) {
+      through = key;
     },
     remoteId: () => remoteId,
     use(next) {
@@ -134,6 +147,7 @@ export function createRemoteSync(
     reset(next) {
       epoch += 1;
       remoteId = next;
+      through = undefined;
       sent = new Map();
     },
   };
