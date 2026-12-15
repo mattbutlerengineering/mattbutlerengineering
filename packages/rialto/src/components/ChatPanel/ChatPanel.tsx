@@ -442,18 +442,28 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
     void send(trimmed);
   }, [inputValue, send, focusComposer, isConfirmingElsewhere, handedOff]);
 
+  // Bumped by handleNewChat so a handoff promise that resolves after the
+  // user has already moved on can't resurrect handoffPhase (#12368).
+  const handoffGenerationRef = useRef(0);
+
   const handleHandoffConfirm = useCallback(() => {
     if (!onHandoff || !handoffDraft) return;
     const { reason, summary, suggestedNextStep } = handoffDraft;
+    const generation = handoffGenerationRef.current;
     setHandoffPhase("sending");
     onHandoff({ reason, summary, suggestedNextStep }).then(
-      () => setHandoffPhase("waiting"),
-      () => setHandoffPhase("failed")
+      () => {
+        if (handoffGenerationRef.current === generation) setHandoffPhase("waiting");
+      },
+      () => {
+        if (handoffGenerationRef.current === generation) setHandoffPhase("failed");
+      }
     );
   }, [onHandoff, handoffDraft]);
 
   const handleNewChat = useCallback(() => {
     setProposalEdits({});
+    handoffGenerationRef.current += 1;
     setHandoffPhase(null);
     reset();
     focusComposer();
