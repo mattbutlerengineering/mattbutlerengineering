@@ -51,10 +51,16 @@ function containsTag(value: unknown): boolean {
   return false;
 }
 
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  if (!value || typeof value !== "object") return false;
+  const proto = Object.getPrototypeOf(value) as unknown;
+  return proto === Object.prototype || proto === null;
+}
+
 /** Returns a cleaned copy of a schema, or throws a reason string when input-defining parts carry a TAG. */
 function cleanSchema(node: unknown, path: string): unknown {
   if (Array.isArray(node)) return node.map((n, i) => cleanSchema(n, `${path}[${i}]`));
-  if (!node || typeof node !== "object") return node;
+  if (!isPlainObject(node)) return node; // zod instances etc. must keep their prototype
   const out: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(node)) {
     if (hasTagCharacters(key)) throw `TAG character in schema key at ${path}`;

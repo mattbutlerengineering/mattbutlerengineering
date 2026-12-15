@@ -80,3 +80,20 @@ describe("sanitizeToolList", () => {
     expect(list).toEqual([{ name: "ok", description: "fine" }]);
   });
 });
+
+describe("sanitizeToolList with SDK tool() output", () => {
+  it("keeps zod input schemas intact", async () => {
+    const { tool } = await import("@anthropic-ai/claude-agent-sdk");
+    const { z } = await import("zod");
+    const { sanitizeToolList } = await import("../sanitize-tool-definition.js");
+    const t = tool("a", `d${TAG}`, { x: z.string().describe("hi") }, async () => ({ content: [] }));
+    const out = (
+      sanitizeToolList([t as never]) as unknown as Array<{
+        description: string;
+        inputSchema: { x: { safeParse: unknown } };
+      }>
+    )[0]!;
+    expect(out.description).toBe("d");
+    expect(typeof out.inputSchema.x.safeParse).toBe("function");
+  });
+});
