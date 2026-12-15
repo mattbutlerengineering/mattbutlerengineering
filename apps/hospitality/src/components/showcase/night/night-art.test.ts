@@ -6,7 +6,14 @@ function flatten(shapes: readonly PaperShape[]): PaperShape[] {
   return shapes.flatMap((shape) => [shape, ...flatten(shape.children ?? [])]);
 }
 
-const CALM = { rain: false, terraceBlocked: false, tableFill: 0, note: null } as const;
+const CALM = {
+  rain: false,
+  terraceBlocked: false,
+  tableFill: 0,
+  moon: false,
+  stars: false,
+  note: null,
+} as const;
 
 const part = (state: ReturnType<typeof nightArtState>, name: string) =>
   buildPaperStreet(23, state ?? undefined)
@@ -14,11 +21,11 @@ const part = (state: ReturnType<typeof nightArtState>, name: string) =>
     .filter((shape) => shape.attrs["data-part"] === name);
 
 describe("nightArtState", () => {
-  it("sets the afternoon, prep and doors steps, and leaves later steps to later slices", () => {
+  it("sets the afternoon, prep and doors steps, and returns null past the last step", () => {
     expect(nightArtState(0)).toEqual({ ...CALM, sun: "high", signLit: false, bookFill: 0 });
     expect(nightArtState(1)).toEqual({ ...CALM, sun: "high", signLit: false, bookFill: 0 });
     expect(nightArtState(2)).toEqual({ ...CALM, sun: "low", signLit: true, bookFill: 1 });
-    expect(nightArtState(6)).toBeNull();
+    expect(nightArtState(9)).toBeNull();
   });
 
   it("lights the sign only at the doors, and fills the book only from there", () => {
@@ -102,6 +109,54 @@ describe("the rush, the assistant and the guest steps", () => {
     const added = ["table", "rain-drop", "terrace-block"].flatMap((n) =>
       part(nightArtState(4), n).concat(part(nightArtState(3), n))
     );
+    expect(added.length).toBeGreaterThan(0);
+    for (const shape of added) {
+      expect(shape.tone).toBeDefined();
+      for (const key of ["fill", "stroke", "color", "style"])
+        expect(shape.attrs[key] ?? "none").toBe("none");
+    }
+  });
+});
+
+describe("the close, after hours and morning steps", () => {
+  it("sets the end of the night: numbers card, then moon and stars, then morning light", () => {
+    const [close, after, morning] = [6, 7, 8].map((i) => nightArtState(i));
+    expect(close).toMatchObject({ sun: "set", signLit: true, tableFill: 1, note: "numbers" });
+    expect(close).toMatchObject({ rain: false, terraceBlocked: false, moon: false, stars: false });
+    expect(after).toMatchObject({
+      sun: "set",
+      signLit: false,
+      moon: true,
+      stars: true,
+      note: null,
+    });
+    expect(morning).toMatchObject({ sun: "rise", signLit: false, moon: false, stars: false });
+    expect(morning?.note).toBeNull();
+  });
+
+  it("draws the moon and stars only after hours", () => {
+    expect(part(nightArtState(6), "moon")).toHaveLength(0);
+    expect(part(nightArtState(7), "moon")).toHaveLength(1);
+    expect(part(nightArtState(8), "moon")).toHaveLength(0);
+    expect(part(nightArtState(6), "star")).toHaveLength(0);
+    expect(part(nightArtState(7), "star").length).toBeGreaterThan(0);
+  });
+
+  it("twinkles the stars out of step with each other", () => {
+    const stars = part(nightArtState(7), "star");
+    expect(stars.every((s) => s.motion === "fill")).toBe(true);
+    expect(new Set(stars.map((s) => s.phase)).size).toBeGreaterThan(1);
+  });
+
+  it("brings the sun back low in the morning, lower than the afternoon sun", () => {
+    const morning = part(nightArtState(8), "sun")[0];
+    const afternoon = part(nightArtState(0), "sun")[0];
+    expect(morning).toBeDefined();
+    expect(Number(morning?.attrs["cy"])).toBeGreaterThan(Number(afternoon?.attrs["cy"]));
+  });
+
+  it("names a tone for the moon and stars and never a colour", () => {
+    const added = ["moon", "star"].flatMap((n) => part(nightArtState(7), n));
     expect(added.length).toBeGreaterThan(0);
     for (const shape of added) {
       expect(shape.tone).toBeDefined();

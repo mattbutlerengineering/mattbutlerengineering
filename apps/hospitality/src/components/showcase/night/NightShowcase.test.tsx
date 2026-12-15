@@ -142,15 +142,15 @@ describe("NightShowcase", () => {
     expect(screen.getAllByTestId("night-step")).toHaveLength(9);
   });
 
-  it("draws the paper street in the first six steps and leaves the rest for later slices", () => {
+  it("draws the paper street in every step", () => {
     render(<NightShowcase />);
     const hasStreet = screen
       .getAllByTestId("night-step")
       .map((step) => step.querySelector("[data-testid='paper-street']") !== null);
-    expect(hasStreet).toEqual([true, true, true, true, true, true, false, false, false]);
+    expect(hasStreet).toEqual(Array(9).fill(true));
   });
 
-  it("shows the terrace and running-late note cards on the assistant and guest steps only", () => {
+  it("shows the terrace, running-late and night-numbers note cards on their steps only", () => {
     render(<NightShowcase />);
     const steps = screen.getAllByTestId("night-step");
     const notes = steps.map((step) => step.querySelector("[data-testid='night-note']"));
@@ -161,7 +161,7 @@ describe("NightShowcase", () => {
       false,
       true,
       true,
-      false,
+      true,
       false,
       false,
     ]);
@@ -169,6 +169,7 @@ describe("NightShowcase", () => {
     expect(notes[4]?.textContent).toContain("Terrace blocked 20:15 to close · Undo");
     expect(notes[5]?.textContent).toContain("Running 15 min late");
     expect(notes[5]?.textContent).toContain("Ito party · table for 4");
+    expect(notes[6]?.textContent).toContain("The night in numbers");
   });
 
   it("lights the sign and fills the book only at the doors", () => {

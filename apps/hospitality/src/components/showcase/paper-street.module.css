@@ -102,6 +102,10 @@
 .sun {
   --paper: color-mix(in srgb, var(--rialto-accent) 72%, var(--rialto-text-primary));
 }
+/* Moonlight: the brightest text of the theme, so it reads on the dark sky. */
+.moon {
+  --paper: var(--rialto-text-primary);
+}
 .glow {
   --paper: var(--rialto-accent-glow);
   filter: blur(8px);
