@@ -47,3 +47,19 @@ export const Standalone: Story = {
     layout: "padded",
   },
 };
+
+export const HandoffToManager: Story = {
+  args: {
+    standalone: true,
+    onHandoff: async () => {},
+    handoffDraft: {
+      reason: "Guest wants a deposit refunded",
+      summary: "Avery asked to cancel Friday's table for six and get the deposit back.",
+      suggestedNextStep: "Call Avery and offer a credit for a later date.",
+      manager: "Sam",
+    },
+  },
+  parameters: {
+    layout: "padded",
+  },
+};
