@@ -44,6 +44,10 @@ A new route without schema, auth or limit fails the service's ordinary `test` jo
 - **Spectral over OpenAPI:** rejected. It sees the schema but not auth hooks or limiter config, and needs a generated spec.
 - **Extend the reservations fixture sweep:** rejected. It is hand-written, reservations only, and records expected behaviour, not what the route declares.
 
+## Addendum: a lint rule for unvalidated request input (#12272)
+
+The other remaining audit gap (#12078's addendum named it as the follow-up). `mbe-local/no-unvalidated-request-input` (`packages/config/eslint/local-rules.js`), an `error` in the base preset for `**/src/**/*.ts`, flags a handler reading `request.body` or `request.query` with no Fastify schema or Zod `safeParse`/`parse` step visible in that same function. It allows a Fastify schema declared inline as a sibling argument to the handler in the same `.get`/`.post`/`.put`/`.patch`/`.delete(...)` call (the shape the audit measured directly), and a handler-level Zod `safeParse`/`parse` call anywhere in the function (the shape most `services/agent` routes actually use, per the audit). Neither sees a contract-derived schema built by a shared route factory (`registerEndpoint`, `createGenRoute`) — same blind spot the base ADR's alternatives section gives for a lint rule on schema/auth/limit generally — so those routes' existing reads are debt, not proof of a bug. Existing violations (163 in `services/reservations`, 3 in `services/agent`, 9 in `apps/hospitality`'s mock chat stream, 1 in `apps/rialto-web`'s) sit in each package's `eslint-suppressions.json`; counts only shrink.
+
 ## Links
 
 - Helper: `packages/service-bootstrap/src/assert-route-contract.ts`

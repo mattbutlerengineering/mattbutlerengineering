@@ -346,6 +346,113 @@ export default {
         };
       },
     },
+    "no-unvalidated-request-input": {
+      meta: {
+        type: "problem",
+        docs: {
+          description:
+            "Flag a handler reading request.body or request.query with no Fastify schema or Zod parse step in the same handler (ADR-068 addendum)",
+        },
+        schema: [],
+      },
+      create(context) {
+        // `request.body` needs a `body` Fastify schema key; `request.query`
+        // needs `querystring` (Fastify's own schema property name for it).
+        const SCHEMA_KEY_FOR_PROPERTY = { body: "body", query: "querystring" };
+
+        const isRequestIdentifier = (node) =>
+          node.type === "Identifier" && (node.name === "request" || node.name === "req");
+
+        const enclosingFunction = (node) => {
+          for (let n = node.parent; n; n = n.parent) {
+            if (
+              n.type === "FunctionDeclaration" ||
+              n.type === "FunctionExpression" ||
+              n.type === "ArrowFunctionExpression"
+            ) {
+              return n;
+            }
+          }
+          return null;
+        };
+
+        // A `.safeParse(...)` or `.parse(...)` call anywhere inside the
+        // handler — the handler-level Zod validation this repo's routes use
+        // instead of a Fastify schema (the audit at
+        // docs/evaluations/2026-12-13-fastify-api-practices.md found most
+        // `request.body` reads already validated this way). Matched by call
+        // shape only, not by tracing the argument back to `request.<prop>`:
+        // real handlers parse the whole body/query object in one call, so
+        // requiring an exact argument match would reintroduce the false
+        // positives the audit warned about.
+        const hasParseStep = (fn) => {
+          let found = false;
+          const visit = (node) => {
+            if (found || !node || typeof node.type !== "string") return;
+            if (
+              node.type === "CallExpression" &&
+              node.callee.type === "MemberExpression" &&
+              !node.callee.computed &&
+              (node.callee.property.name === "safeParse" || node.callee.property.name === "parse")
+            ) {
+              found = true;
+              return;
+            }
+            for (const key in node) {
+              if (key === "parent") continue;
+              const value = node[key];
+              if (Array.isArray(value)) {
+                for (const item of value) visit(item);
+              } else if (value && typeof value.type === "string") {
+                visit(value);
+              }
+            }
+          };
+          visit(fn.body);
+          return found;
+        };
+
+        // A Fastify schema object literal declared as a sibling argument to
+        // the handler in the same `.get/.post/.put/.patch/.delete(...)` call
+        // (ADR-068's `routeOptions.schema`), visible here only when written
+        // inline rather than composed by a shared route factory.
+        const hasInlineSchemaKey = (fn, schemaKey) => {
+          const call = fn.parent;
+          if (!call || call.type !== "CallExpression" || !call.arguments.includes(fn)) {
+            return false;
+          }
+          return call.arguments.some((arg) => {
+            if (arg.type !== "ObjectExpression") return false;
+            const schemaProp = arg.properties.find(
+              (p) => p.type === "Property" && !p.computed && p.key.name === "schema"
+            );
+            if (!schemaProp || schemaProp.value.type !== "ObjectExpression") return false;
+            return schemaProp.value.properties.some(
+              (p) => p.type === "Property" && !p.computed && p.key.name === schemaKey
+            );
+          });
+        };
+
+        return {
+          MemberExpression(node) {
+            if (node.computed) return;
+            if (!isRequestIdentifier(node.object)) return;
+            const property = node.property.name;
+            const schemaKey = SCHEMA_KEY_FOR_PROPERTY[property];
+            if (!schemaKey) return;
+
+            const fn = enclosingFunction(node);
+            if (!fn) return;
+            if (hasParseStep(fn) || hasInlineSchemaKey(fn, schemaKey)) return;
+
+            context.report({
+              node,
+              message: `request.${property} is read with no Fastify schema or Zod parse step in this handler. Validate it before use (ADR-068).`,
+            });
+          },
+        };
+      },
+    },
     "no-bare-error-alert": {
       meta: {
         type: "problem",
