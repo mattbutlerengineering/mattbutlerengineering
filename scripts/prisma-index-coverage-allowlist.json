@@ -1,0 +1,10 @@
+{
+  "services/agent": ["ChatConversation.venueId"],
+  "services/reservations": [
+    "AccessTokenWriteAudit.venueId",
+    "ReservationInvite.venueId",
+    "ReservationRsvp.venueId",
+    "GuestMembership.guestId"
+  ],
+  "services/users": []
+}
