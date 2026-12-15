@@ -339,6 +339,47 @@
   transition: opacity var(--rialto-duration-standard) var(--rialto-ease-precision);
 }
 
+.micButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  background: transparent;
+  color: var(--rialto-text-secondary);
+  border: 1px solid var(--rialto-border);
+  border-radius: var(--rialto-radius-default);
+  cursor: pointer;
+  transition: opacity var(--rialto-duration-fast) var(--rialto-ease-precision);
+}
+
+.micButton:focus-visible {
+  outline: var(--rialto-focus-ring-width) solid transparent;
+  box-shadow: var(--rialto-shadow-focus);
+}
+
+/* Listening: accent border plus a slow opacity pulse; under reduced motion it holds still. */
+.micButton[data-listening] {
+  border-color: var(--rialto-accent);
+  color: var(--rialto-text-primary);
+  animation: micPulse var(--rialto-duration-slow) var(--rialto-ease-smooth) infinite alternate;
+}
+
+@keyframes micPulse {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.6;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .micButton[data-listening] {
+    animation: none;
+  }
+}
+
 .sendButton:disabled {
   opacity: 0.5;
   cursor: not-allowed;

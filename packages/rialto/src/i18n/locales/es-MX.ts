@@ -101,6 +101,14 @@ export const esMX: RialtoMessages = {
   chatSaving:
     "Guardando un cambio. Inicia otra conversación al terminar. Si no termina, recarga y revisa que se guardó.",
   chatSavingElsewhere: "Otra conversación está guardando un cambio. Envía al terminar.",
+  chatDictateStart: "Iniciar dictado",
+  chatDictateStop: "Detener dictado",
+  chatDictateListening: "Escuchando",
+  chatDictateStopped: "Detenido",
+  chatDictateNotice: "Tu navegador procesa el audio. No nos envía nada.",
+  chatDictateDenied:
+    "Micrófono bloqueado. Permítelo en la configuración del navegador e inténtalo de nuevo.",
+  chatDictateNoSpeech: "No se escuchó nada. Inténtalo de nuevo, más cerca del micrófono.",
   chatHeldElsewhere: "Otra conversación está guardando un cambio. Espera a que termine.",
   chatQueued: "Se envía cuando termine la respuesta",
   chatGenerating: "Generando respuesta",

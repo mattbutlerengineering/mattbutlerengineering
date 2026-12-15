@@ -253,6 +253,20 @@ export interface RialtoMessages {
   readonly chatSaving: string;
   /** ChatPanel: why Send is disabled while another chat's confirmed write is in flight. */
   readonly chatSavingElsewhere: string;
+  /** ChatPanel mic button label while dictation is off. */
+  readonly chatDictateStart: string;
+  /** ChatPanel mic button label while dictation is on. */
+  readonly chatDictateStop: string;
+  /** ChatPanel live region text when dictation starts. */
+  readonly chatDictateListening: string;
+  /** ChatPanel live region text when dictation ends. */
+  readonly chatDictateStopped: string;
+  /** ChatPanel one-line notice: dictation audio is handled by the browser vendor, not us. */
+  readonly chatDictateNotice: string;
+  /** ChatPanel message when the browser or the person blocks the microphone. */
+  readonly chatDictateDenied: string;
+  /** ChatPanel message when dictation heard nothing. */
+  readonly chatDictateNoSpeech: string;
   /** ChatPanel: why Confirm and Retry are disabled during another chat's confirmed write. */
   readonly chatHeldElsewhere: string;
   /** ChatPanel note under a message that waits for the reply in flight to finish. */
@@ -584,6 +598,13 @@ export const enUS: RialtoMessages = {
   chatSaving:
     "Saving a change. Start a new chat once it finishes. If it does not, reload and check that it saved.",
   chatSavingElsewhere: "Another chat is saving a change. Send once it finishes.",
+  chatDictateStart: "Start dictation",
+  chatDictateStop: "Stop dictation",
+  chatDictateListening: "Listening",
+  chatDictateStopped: "Stopped",
+  chatDictateNotice: "Your browser processes the audio. Nothing is sent to us.",
+  chatDictateDenied: "Microphone blocked. Allow it in your browser settings, then try again.",
+  chatDictateNoSpeech: "Heard nothing. Try again, closer to the microphone.",
   chatHeldElsewhere: "Another chat is saving a change. Wait for it to finish.",
   chatQueued: "Sends when the reply finishes",
   chatGenerating: "Generating reply",

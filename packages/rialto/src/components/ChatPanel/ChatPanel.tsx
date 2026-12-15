@@ -21,6 +21,7 @@ import { ContextChip } from "../ContextChip/ContextChip.js";
 import { ReplyFeedback } from "./ReplyFeedback.js";
 import { useReplyFeedback } from "./useReplyFeedback.js";
 import { useReplyAnnouncement } from "./useReplyAnnouncement.js";
+import { useSpeechInput } from "./useSpeechInput.js";
 import { VisuallyHidden } from "../VisuallyHidden/VisuallyHidden.js";
 import { Drawer } from "../Drawer/Drawer.js";
 import { PromptStarters, type Starter } from "../PromptStarters/PromptStarters.js";
@@ -256,6 +257,10 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
     [contextOn, screenContext, requestContext]
   );
   // A queued message that was not sent goes back above anything typed since.
+  const dictation = useSpeechInput(
+    (text) => setInputValue((current) => (current.trim() ? `${current} ${text}` : text)),
+    locale ?? "en-US"
+  );
   const handleQueueReturned = useCallback((content: string) => {
     setInputValue((current) => (current.trim() ? `${content}\n${current}` : content));
   }, []);
@@ -769,6 +774,23 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
           />
         </div>
       )}
+      {dictation.error && (
+        <div role="alert" className={styles.composerNote}>
+          {dictation.error === "denied" ? t.chatDictateDenied : t.chatDictateNoSpeech}
+        </div>
+      )}
+      {dictation.listening && <div className={styles.composerNote}>{t.chatDictateNotice}</div>}
+      {dictation.supported && (
+        <VisuallyHidden>
+          <span role="status">
+            {dictation.listening
+              ? t.chatDictateListening
+              : dictation.stoppedOnce
+                ? t.chatDictateStopped
+                : ""}
+          </span>
+        </VisuallyHidden>
+      )}
       <div className={styles.inputBar}>
         <div className={styles.composer} data-sizer={inputValue || t.chatPlaceholder}>
           <textarea
@@ -782,6 +804,30 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
             rows={1}
           />
         </div>
+        {dictation.supported && (
+          <button
+            type="button"
+            className={styles.micButton}
+            data-listening={dictation.listening || undefined}
+            aria-pressed={dictation.listening}
+            aria-label={dictation.listening ? t.chatDictateStop : t.chatDictateStart}
+            onClick={() => (dictation.listening ? dictation.stop() : dictation.start())}
+          >
+            <svg
+              viewBox="0 0 24 24"
+              width="20"
+              height="20"
+              aria-hidden="true"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+            >
+              <rect x="9" y="3" width="6" height="11" rx="3" />
+              <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+            </svg>
+          </button>
+        )}
         {isStreaming ? (
           <button
             className={styles.sendButton}

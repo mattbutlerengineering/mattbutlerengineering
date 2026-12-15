@@ -98,6 +98,14 @@ export const frCA: RialtoMessages = {
   chatSaving:
     "Enregistrement en cours. Attendez la fin pour recommencer. Sinon, rechargez et vérifiez l’enregistrement.",
   chatSavingElsewhere: "Un autre clavardage enregistre un changement. Envoyez ensuite.",
+  chatDictateStart: "Démarrer la dictée",
+  chatDictateStop: "Arrêter la dictée",
+  chatDictateListening: "Écoute en cours",
+  chatDictateStopped: "Arrêtée",
+  chatDictateNotice: "Votre navigateur traite l’audio. Rien ne nous est envoyé.",
+  chatDictateDenied:
+    "Microphone bloqué. Autorisez-le dans les paramètres du navigateur, puis réessayez.",
+  chatDictateNoSpeech: "Rien entendu. Réessayez, plus près du microphone.",
   chatHeldElsewhere: "Un autre clavardage enregistre un changement. Attendez la fin.",
   chatQueued: "Sera envoyé à la fin de la réponse",
   chatGenerating: "Réponse en cours",
