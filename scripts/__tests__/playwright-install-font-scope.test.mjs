@@ -41,6 +41,15 @@ const FONT_FREE = [
 ];
 
 /**
+ * `e2e.yml`'s three installs go through `scripts/playwright-install-with-retry.sh`
+ * rather than a literal `playwright install` line, so they cannot be read as a
+ * workflow step the way the lists above are. They are font-free for the same
+ * reason, and the premise is pinned by app below: each of the three suites
+ * `testIgnore`s every spec of its own that compares a pixel.
+ */
+const E2E_FONT_FREE_APPS = ["hospitality", "marketing", "gen"];
+
+/**
  * Sites that compare pixels, or capture the pixels others are compared against:
  * stripping the fonts here would move baselines.
  */
@@ -97,6 +106,41 @@ describe("the font-free premise holds in the suites themselves", () => {
       "Run functional e2e tests"
     ).run;
     expect(run).toMatch(/visual\.spec\.ts/);
+  });
+
+  /**
+   * The carve-out for `e2e.yml` is only sound while its three suites compare no
+   * pixels, and each of the three keeps its own pixel specs out through
+   * `testIgnore` (hospitality: `visual.spec.ts` + `chat-visual.spec.ts`;
+   * marketing: `visual.spec.ts`; gen: has none). So the guard is per app: every
+   * spec that asserts a pixel must be named in that app's `testIgnore`. Add a
+   * pixel assertion to a spec the suite still collects and this fails, which is
+   * the signal to put the fonts back rather than to widen the ignore list.
+   */
+  it.each(E2E_FONT_FREE_APPS)(
+    "apps/%s keeps every pixel-comparing spec out of the suite e2e.yml runs",
+    (app) => {
+      const config = readFileSync(resolve(ROOT, `apps/${app}/playwright.config.ts`), "utf8");
+      const specs = globSync(`apps/${app}/e2e/**/*.{spec,test}.{ts,tsx}`, { cwd: ROOT });
+      expect(specs.length).toBeGreaterThan(0);
+      const withPixels = specs
+        .filter((f) => PIXEL_ASSERTION.test(readFileSync(resolve(ROOT, f), "utf8")))
+        .map((f) => f.split("/").pop());
+      for (const spec of withPixels) {
+        expect(config).toMatch(new RegExp(`testIgnore[\\s\\S]*"\\*\\*/${spec}"`));
+      }
+    }
+  );
+
+  it("the e2e.yml install script downloads the browser without the apt fonts", () => {
+    const script = readFileSync(resolve(ROOT, "scripts/playwright-install-with-retry.sh"), "utf8");
+    const code = script
+      .split("\n")
+      .filter((line) => !/^\s*#/.test(line))
+      .join("\n");
+    expect(code).toMatch(/playwright install chromium/);
+    expect(code).not.toMatch(/install-deps/);
+    expect(code).not.toMatch(/--with-deps/);
   });
 
   it("the post-deploy smoke suite compares no pixels at all", () => {
