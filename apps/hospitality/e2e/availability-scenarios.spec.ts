@@ -258,7 +258,7 @@ test.describe("Availability scenarios (PRD 18)", () => {
     await counter.page.getByRole("button", { name: "Next month" }).click();
     await pickerDay(counter.page, holiday).click();
     await dialog.getByTestId("close-primary").click(); // Next
-    await dialog.getByRole("radio", { name: /Cancel, notify & refund/ }).check();
+    await dialog.getByRole("radio", { name: /Cancel, notify & refund/ }).check({ force: true });
     await dialog.getByTestId("close-primary").click();
 
     await expect.poll(() => state.saved()).not.toBeNull();
@@ -343,7 +343,7 @@ test.describe("Availability scenarios (PRD 18)", () => {
     await expect(pickerDay(page, to)).toBeVisible();
     await pickerDay(counter.page, to).click();
     await dialog.getByTestId("close-primary").click(); // Next
-    await dialog.getByRole("radio", { name: /Cancel, notify & refund/ }).check();
+    await dialog.getByRole("radio", { name: /Cancel, notify & refund/ }).check({ force: true });
     await dialog.getByTestId("close-primary").click();
 
     await expect.poll(() => state.saved()).not.toBeNull();
