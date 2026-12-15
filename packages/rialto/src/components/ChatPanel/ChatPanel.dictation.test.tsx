@@ -78,4 +78,12 @@ describe("ChatPanel dictation (#12052)", () => {
     act(() => FakeRecognition.last?.onerror?.({ error: "not-allowed" }));
     expect(screen.getByRole("alert")).toHaveTextContent(/microphone/i);
   });
+
+  it("shows a message for any other recognition error, so it never fails silently", async () => {
+    vi.stubGlobal("SpeechRecognition", FakeRecognition);
+    const { user } = renderPanel();
+    await user.click(screen.getByRole("button", { name: /start dictation/i }));
+    act(() => FakeRecognition.last?.onerror?.({ error: "audio-capture" }));
+    expect(screen.getByRole("alert")).toHaveTextContent(/dictation failed/i);
+  });
 });

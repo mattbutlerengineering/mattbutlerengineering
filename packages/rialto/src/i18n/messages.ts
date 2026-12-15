@@ -267,6 +267,8 @@ export interface RialtoMessages {
   readonly chatDictateDenied: string;
   /** ChatPanel message when dictation heard nothing. */
   readonly chatDictateNoSpeech: string;
+  /** ChatPanel message when dictation fails for any other reason (no microphone, network). */
+  readonly chatDictateFailed: string;
   /** ChatPanel: why Confirm and Retry are disabled during another chat's confirmed write. */
   readonly chatHeldElsewhere: string;
   /** ChatPanel note under a message that waits for the reply in flight to finish. */
@@ -605,6 +607,7 @@ export const enUS: RialtoMessages = {
   chatDictateNotice: "Your browser processes the audio. Nothing is sent to us.",
   chatDictateDenied: "Microphone blocked. Allow it in your browser settings, then try again.",
   chatDictateNoSpeech: "Heard nothing. Try again, closer to the microphone.",
+  chatDictateFailed: "Dictation failed. Check your microphone and connection, then try again.",
   chatHeldElsewhere: "Another chat is saving a change. Wait for it to finish.",
   chatQueued: "Sends when the reply finishes",
   chatGenerating: "Generating reply",

@@ -109,6 +109,7 @@ export const esMX: RialtoMessages = {
   chatDictateDenied:
     "Micrófono bloqueado. Permítelo en la configuración del navegador e inténtalo de nuevo.",
   chatDictateNoSpeech: "No se escuchó nada. Inténtalo de nuevo, más cerca del micrófono.",
+  chatDictateFailed: "Falló el dictado. Revisa el micrófono y la conexión e inténtalo de nuevo.",
   chatHeldElsewhere: "Otra conversación está guardando un cambio. Espera a que termine.",
   chatQueued: "Se envía cuando termine la respuesta",
   chatGenerating: "Generando respuesta",

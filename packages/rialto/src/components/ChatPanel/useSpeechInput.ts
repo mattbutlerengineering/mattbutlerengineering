@@ -26,7 +26,7 @@ function findCtor(): RecognitionCtor | undefined {
   return w.SpeechRecognition ?? w.webkitSpeechRecognition;
 }
 
-export type SpeechError = "denied" | "no-speech" | null;
+export type SpeechError = "denied" | "no-speech" | "failed" | null;
 
 /**
  * Browser dictation. Audio never leaves the browser's own API; final transcripts go to
@@ -63,6 +63,7 @@ export function useSpeechInput(onTranscript: (text: string) => void, lang: strin
     rec.onerror = (e) => {
       if (e.error === "not-allowed" || e.error === "service-not-allowed") setError("denied");
       else if (e.error === "no-speech") setError("no-speech");
+      else if (e.error !== "aborted") setError("failed");
     };
     rec.onend = () => {
       ref.current = null;

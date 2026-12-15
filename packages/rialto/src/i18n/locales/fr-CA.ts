@@ -106,6 +106,7 @@ export const frCA: RialtoMessages = {
   chatDictateDenied:
     "Microphone bloqué. Autorisez-le dans les paramètres du navigateur, puis réessayez.",
   chatDictateNoSpeech: "Rien entendu. Réessayez, plus près du microphone.",
+  chatDictateFailed: "La dictée a échoué. Vérifiez le microphone et la connexion, puis réessayez.",
   chatHeldElsewhere: "Un autre clavardage enregistre un changement. Attendez la fin.",
   chatQueued: "Sera envoyé à la fin de la réponse",
   chatGenerating: "Réponse en cours",

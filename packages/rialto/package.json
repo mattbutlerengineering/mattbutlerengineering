@@ -632,7 +632,7 @@
     {
       "name": "Locale fr-CA (subpath)",
       "path": "dist/lib/i18n/locales/fr-CA.js",
-      "limit": "3.8 kB"
+      "limit": "3.85 kB"
     },
     {
       "name": "Button (subpath)",

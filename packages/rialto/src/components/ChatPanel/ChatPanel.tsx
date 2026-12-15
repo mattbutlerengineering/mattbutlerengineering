@@ -256,11 +256,11 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
     () => (contextOn && screenContext ? { ...requestContext, ...screenContext } : requestContext),
     [contextOn, screenContext, requestContext]
   );
-  // A queued message that was not sent goes back above anything typed since.
   const dictation = useSpeechInput(
     (text) => setInputValue((current) => (current.trim() ? `${current} ${text}` : text)),
     locale ?? "en-US"
   );
+  // A queued message that was not sent goes back above anything typed since.
   const handleQueueReturned = useCallback((content: string) => {
     setInputValue((current) => (current.trim() ? `${content}\n${current}` : content));
   }, []);
@@ -776,7 +776,11 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
       )}
       {dictation.error && (
         <div role="alert" className={styles.composerNote}>
-          {dictation.error === "denied" ? t.chatDictateDenied : t.chatDictateNoSpeech}
+          {dictation.error === "denied"
+            ? t.chatDictateDenied
+            : dictation.error === "no-speech"
+              ? t.chatDictateNoSpeech
+              : t.chatDictateFailed}
         </div>
       )}
       {dictation.listening && <div className={styles.composerNote}>{t.chatDictateNotice}</div>}
