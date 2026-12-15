@@ -255,6 +255,26 @@ export interface RialtoMessages {
   readonly chatSavingElsewhere: string;
   /** ChatPanel: why Confirm and Retry are disabled during another chat's confirmed write. */
   readonly chatHeldElsewhere: string;
+  /** ChatPanel button that starts handing the conversation to a manager. */
+  readonly handoffAction: string;
+  /** ChatPanel handoff card title, asking staff to confirm. */
+  readonly handoffTitle: string;
+  /** ChatPanel handoff card label for why the conversation is handed off. */
+  readonly handoffReason: string;
+  /** ChatPanel handoff card label for the AI summary. */
+  readonly handoffSummary: string;
+  /** ChatPanel handoff card label for the suggested next step. */
+  readonly handoffNextStep: string;
+  /** ChatPanel handoff card confirm button. */
+  readonly handoffConfirm: string;
+  /** ChatPanel handoff card confirm button while the handoff is sent. */
+  readonly handoffSending: string;
+  /** ChatPanel handoff waiting state; `manager` is who the host named, if anyone. */
+  readonly handoffWaiting: (manager?: string) => string;
+  /** ChatPanel link to the conversation transcript on the handoff card. */
+  readonly handoffTranscript: string;
+  /** ChatPanel error when the handoff was not sent; the composer stays on. */
+  readonly handoffFailed: string;
   /** ChatPanel note under a message that waits for the reply in flight to finish. */
   readonly chatQueued: string;
   /** Status region text while the agent works on a reply. */
@@ -585,6 +605,16 @@ export const enUS: RialtoMessages = {
     "Saving a change. Start a new chat once it finishes. If it does not, reload and check that it saved.",
   chatSavingElsewhere: "Another chat is saving a change. Send once it finishes.",
   chatHeldElsewhere: "Another chat is saving a change. Wait for it to finish.",
+  handoffAction: "Hand off to manager",
+  handoffTitle: "Hand off to a manager?",
+  handoffReason: "Reason",
+  handoffSummary: "Summary",
+  handoffNextStep: "Suggested next step",
+  handoffConfirm: "Hand off",
+  handoffSending: "Handing off",
+  handoffWaiting: (manager) => (manager ? `Waiting for ${manager}` : "Waiting for a manager"),
+  handoffTranscript: "View transcript",
+  handoffFailed: "The handoff did not go through. Nothing was sent. Try again.",
   chatQueued: "Sends when the reply finishes",
   chatGenerating: "Generating reply",
   chatReplyReady: "Reply ready",

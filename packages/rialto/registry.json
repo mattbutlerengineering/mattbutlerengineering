@@ -1370,6 +1370,18 @@
           "type": "(() => void) | undefined",
           "required": false,
           "description": "Called when staff stop sharing the screen with the agent."
+        },
+        {
+          "name": "onHandoff",
+          "type": "((request: HandoffRequest) => Promise<void>) | undefined",
+          "required": false,
+          "description": "Hands the conversation to a manager. Called once, after staff confirm what the manager will\nreceive. Resolve and the panel stops sending messages and shows who it waits for; reject and\nthe composer stays on with an error. Rialto delivers nothing itself. Needs `handoffDraft`."
+        },
+        {
+          "name": "handoffDraft",
+          "type": "HandoffDraft | undefined",
+          "required": false,
+          "description": "What the manager would receive (reason, summary, next step) and who they are. Needs `onHandoff`."
         }
       ],
       "slots": [],
@@ -3804,6 +3816,61 @@
       "slots": [
         "children"
       ]
+    },
+    {
+      "name": "HandoffCard",
+      "description": "Shows exactly what a manager will receive, then the wait once it is sent.",
+      "importPath": "@mattbutlerengineering/rialto",
+      "props": [
+        {
+          "name": "draft",
+          "type": "HandoffDraft",
+          "required": true
+        },
+        {
+          "name": "phase",
+          "type": "HandoffPhase",
+          "required": true,
+          "values": [
+            "confirm",
+            "failed",
+            "sending",
+            "waiting"
+          ]
+        },
+        {
+          "name": "onConfirm",
+          "type": "() => void",
+          "required": true
+        },
+        {
+          "name": "onCancel",
+          "type": "() => void",
+          "required": true
+        }
+      ],
+      "slots": []
+    },
+    {
+      "name": "HandoffDraft",
+      "description": "The handoff the host offers: what the manager gets, plus how to name and reach them.",
+      "importPath": "@mattbutlerengineering/rialto",
+      "props": [],
+      "slots": []
+    },
+    {
+      "name": "HandoffPhase",
+      "description": "`confirm` waits for staff, `sending` is in flight, `waiting` is done, `failed` kept the composer on.",
+      "importPath": "@mattbutlerengineering/rialto",
+      "props": [],
+      "slots": []
+    },
+    {
+      "name": "HandoffRequest",
+      "description": "What a manager receives when staff hand a conversation off. Never holds transcript text.",
+      "importPath": "@mattbutlerengineering/rialto",
+      "props": [],
+      "slots": []
     },
     {
       "name": "Handshake",
