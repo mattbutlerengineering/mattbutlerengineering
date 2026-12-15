@@ -68,6 +68,15 @@ describe("readsPullRequests", () => {
   it("does not count a mention inside a comment as a read", () => {
     expect(readsPullRequests("# gh pr list is what this would use\nexit 0\n")).toBe(false);
   });
+
+  it("does not let a # inside a quoted string hide a real PR read after it (#12337-class)", () => {
+    // The old stripComments stripped from any # preceded by whitespace to end of line
+    // with no regard for quotes. A step that logs a ticket number before its real PR
+    // read, on the same line, had that read stripped away along with the fake comment
+    // and was reported as safe.
+    const line = 'run: echo "Checking #42" && gh pr view 42 --json body';
+    expect(readsPullRequests(line)).toBe(true);
+  });
 });
 
 describe("evaluateWorkflowPrScope", () => {

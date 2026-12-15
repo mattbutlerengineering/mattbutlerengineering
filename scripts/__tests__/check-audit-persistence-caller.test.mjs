@@ -49,6 +49,14 @@ describe("callsFunction", () => {
     expect(callsFunction(jsdoc, "updateSurfaceScore")).toBe(false);
     expect(callsFunction(jsdoc, "saveInventory")).toBe(false);
   });
+
+  it("does not let a // inside a URL hide a real call on the same line (#12337-class)", () => {
+    // The old stripComments stripped from any // to end of line with no regard for
+    // quotes. A line building a URL before its real call had the call stripped away
+    // along with the fake comment and was reported as never called.
+    const line = 'const apiUrl = "https://x.io/audit"; saveInventory(repoRoot, next);';
+    expect(callsFunction(line, "saveInventory")).toBe(true);
+  });
 });
 
 describe("isTestPath", () => {
