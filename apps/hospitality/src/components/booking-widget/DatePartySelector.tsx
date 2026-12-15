@@ -27,6 +27,12 @@ export interface DatePartySelectorProps {
    * omitting the prop, `null` never falls back to the default of 8.
    */
   maxPartySize?: number | null;
+  /**
+   * Lower bound on selectable party size, e.g. change-booking's floor on how far a guest may
+   * shrink a party (the server's `checkGuestModificationPolicy` bounds the delta both ways, not
+   * just up). Omit for no floor — buttons below 1 don't exist anyway.
+   */
+  minPartySize?: number | null;
   enableDateRange?: boolean;
   /** Venue contact phone, shown as a tel: link for parties above maxPartySize (#4979). */
   phone?: string;
@@ -89,6 +95,7 @@ export function DatePartySelector({
   minDate,
   maxDate,
   maxPartySize = 8,
+  minPartySize = null,
   enableDateRange = false,
   phone,
   venueTimezone,
@@ -123,6 +130,8 @@ export function DatePartySelector({
   // null means "no cap" (see the prop doc), so it can never be the genuine-overflow case.
   const isOverflowSelected = maxPartySize !== null && partySize > maxPartySize;
   const isOverflowButtonActive = partySize > renderedMaxPartySize;
+  // Genuinely under the venue's real floor — mirrors isOverflowSelected on the other side.
+  const isUnderflowSelected = minPartySize !== null && partySize < minPartySize;
   // Null has no real number to show on the overflow button or in the "call the venue" copy —
   // fall back to the render cap, which is the first value the button can't already reach.
   const overflowLabel = maxPartySize ?? renderedMaxPartySize;
@@ -132,7 +141,11 @@ export function DatePartySelector({
   // reject it explicitly rather than trusting the browser.
   const isDateBeforeMin = selectedDate !== null && selectedDate < effectiveMinDate;
   const canProceed =
-    selectedDate !== null && !isDateBeforeMin && partySize > 0 && !isOverflowSelected;
+    selectedDate !== null &&
+    !isDateBeforeMin &&
+    partySize > 0 &&
+    !isOverflowSelected &&
+    !isUnderflowSelected;
 
   return (
     <div className={styles.container}>
@@ -213,6 +226,7 @@ export function DatePartySelector({
               key={size}
               type="button"
               aria-pressed={partySize === size}
+              disabled={minPartySize !== null && size < minPartySize}
               onClick={() => onPartySizeChange(size)}
               className={[
                 styles.partyButton,

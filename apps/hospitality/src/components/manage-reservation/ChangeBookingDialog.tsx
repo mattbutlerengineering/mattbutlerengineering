@@ -74,6 +74,12 @@ export function ChangeBookingDialog({
   // undefined, which it would otherwise read as "unknown" and cap at its fresh-booking default.
   const maxPartySize =
     venue.maxPartySizeChange != null ? reservation.partySize + venue.maxPartySizeChange : null;
+  // checkGuestModificationPolicy bounds the delta on both sides (Math.abs(...) > maxChange), so
+  // shrinking too far is refused exactly like growing too far — the floor mirrors maxPartySize.
+  const minPartySize =
+    venue.maxPartySizeChange != null
+      ? Math.max(1, reservation.partySize - venue.maxPartySizeChange)
+      : null;
 
   const close = () => {
     void abandon();
@@ -140,6 +146,7 @@ export function ChangeBookingDialog({
             onPartySizeChange={actions.setPartySize}
             onNext={findTimes}
             maxPartySize={maxPartySize}
+            minPartySize={minPartySize}
             venueTimezone={venue.ianaTimezone}
             phone={venue.phone}
             maxDate={bookableThrough}
