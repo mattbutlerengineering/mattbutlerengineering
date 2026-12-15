@@ -201,4 +201,27 @@ describe("ChatPanel voice input (#12052)", () => {
     expect(recognition().stop).toHaveBeenCalled();
     expect(mic()).toHaveAttribute("aria-pressed", "false");
   });
+
+  it("goes quietly back to idle after a silence, with no alert", async () => {
+    const { user } = renderPanel({ voiceInput: true });
+    await user.click(mic()!);
+    act(() => recognition().onerror?.({ error: "no-speech" }));
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(mic()).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("does not report its own abort as a failure", async () => {
+    const { user } = renderPanel({ voiceInput: true });
+    await user.click(mic()!);
+    act(() => recognition().onerror?.({ error: "aborted" }));
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(mic()).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("still reports a real failure", async () => {
+    const { user } = renderPanel({ voiceInput: true });
+    await user.click(mic()!);
+    act(() => recognition().onerror?.({ error: "network" }));
+    expect(screen.getByRole("alert")).toHaveTextContent(/voice input stopped/i);
+  });
 });

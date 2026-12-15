@@ -41,6 +41,9 @@ function recognitionCtor(): RecognitionCtor | undefined {
 /** Errors that mean the person has not allowed (or cannot allow) the microphone. */
 const BLOCKED = new Set(["not-allowed", "service-not-allowed"]);
 
+/** Not failures: a silence in continuous mode, and our own stop. Listening ends without an alert. */
+const QUIET = new Set(["no-speech", "aborted"]);
+
 /**
  * Dictation for the composer. Each settled phrase goes to `onPhrase`; phrases still being
  * recognised are ignored, so nothing half-heard lands in the box. Nothing is sent: the person
@@ -97,7 +100,7 @@ export function useSpeechInput(
       }
     };
     recognition.onerror = (event) => {
-      setError(BLOCKED.has(event.error) ? "blocked" : "failed");
+      if (!QUIET.has(event.error)) setError(BLOCKED.has(event.error) ? "blocked" : "failed");
       setListening(false);
       activeRef.current = null;
     };
