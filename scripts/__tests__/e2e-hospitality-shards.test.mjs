@@ -1,12 +1,8 @@
-import { execFile } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { promisify } from "node:util";
 import { describe, it, expect, beforeAll } from "vitest";
 import { ensureWorkspaceBuild } from "../lib/ensure-workspace-build.mjs";
-import { listAllShards, shardListKey } from "../lib/playwright-shard-list.mjs";
 import { getJob, getStep, loadWorkflow } from "../lib/workflow.mjs";
-
-const execFileAsync = promisify(execFile);
 
 const WORKFLOW = loadWorkflow("e2e.yml");
 const REPO_ROOT = new URL("../..", import.meta.url).pathname;
@@ -66,15 +62,20 @@ describe("e2e.yml hospitality shard weights", () => {
   const weights = getStep(getJob(WORKFLOW, "hospitality-e2e"), "Run E2E tests").env
     .PWTEST_SHARD_WEIGHTS;
 
-  const shardNumbers = Array.from({ length: total }, (_, i) => i + 1);
-  // Every listing both tests below read: each shard weighted, and each shard unweighted
-  // for the per-test baseline cost. One priming pass covers both.
-  const listings = shardNumbers.flatMap((shard) => [
-    { shard, weights },
-    { shard, weights: undefined },
-  ]);
+  // The specs import rialto's dist/, absent in a fresh cloud session (#10179).
+  // Builds only when missing or dev-mode, so CI (which builds first) pays nothing; throws,
+  // never skips, if the artifact is still absent.
+  beforeAll(() => {
+    ensureWorkspaceBuild({ root: REPO_ROOT });
+  }, 300_000);
 
-  const listOne = async ({ shard: current, weights: shardWeights }) => {
+  const memo = new Map();
+  const listShard = (current, shardWeights) => {
+    const key = `${current}|${shardWeights}`;
+    if (!memo.has(key)) memo.set(key, listShardUncached(current, shardWeights));
+    return memo.get(key);
+  };
+  const listShardUncached = (current, shardWeights) => {
     const env = {
       ...process.env,
       // auth.setup.ts throws on load without these, which drops the setup test.
@@ -86,21 +87,18 @@ describe("e2e.yml hospitality shard weights", () => {
     };
     if (shardWeights) env.PWTEST_SHARD_WEIGHTS = shardWeights;
     else delete env.PWTEST_SHARD_WEIGHTS;
-    let stdout;
-    try {
-      ({ stdout } = await execFileAsync(
-        "pnpm",
-        ["exec", "playwright", "test", "--list", "--reporter=json", `--shard=${current}/${total}`],
-        { cwd: HOSPITALITY, env, encoding: "utf8", maxBuffer: 1 << 28 }
-      ));
-    } catch (error) {
+    const result = spawnSync(
+      "pnpm",
+      ["exec", "playwright", "test", "--list", "--reporter=json", `--shard=${current}/${total}`],
+      { cwd: HOSPITALITY, env, encoding: "utf8", maxBuffer: 1 << 28 }
+    );
+    if (result.status !== 0) {
       throw new Error(
-        `playwright --list --shard=${current}/${total} exited ${error.code}: ` +
-          `${error.message}\n${error.stderr ?? ""}`,
-        { cause: error }
+        `playwright --list --shard=${current}/${total} exited ${result.status}: ` +
+          `${result.error ?? ""}\n${result.stderr ?? ""}`
       );
     }
-    const json = JSON.parse(stdout.slice(stdout.indexOf("{")));
+    const json = JSON.parse(result.stdout.slice(result.stdout.indexOf("{")));
     expect(json.errors).toEqual([]);
     const ids = [];
     const walk = (suite) => {
@@ -113,29 +111,7 @@ describe("e2e.yml hospitality shard weights", () => {
     json.suites.forEach(walk);
     return ids;
   };
-
-  /** @type {Map<string, string[]>} */
-  let lists = new Map();
-
-  // The specs import rialto's dist/, absent in a fresh cloud session (#10179).
-  // Builds only when missing or dev-mode, so CI (which builds first) pays nothing; throws,
-  // never skips, if the artifact is still absent.
-  //
-  // The six listings then run together rather than one per test: each one transpiles the
-  // whole spec tree (2.1s warm, 4.6s cold), they share no state and write nothing, and
-  // run serially they were this file's whole 54.6s in CI's `Test (Node 22, rest)` leg.
-  beforeAll(async () => {
-    ensureWorkspaceBuild({ root: REPO_ROOT });
-    lists = await listAllShards(listings, listOne);
-  }, 300_000);
-
-  const listShard = (current, shardWeights) => {
-    const list = lists.get(shardListKey({ shard: current, weights: shardWeights }));
-    // A listing the priming pass did not cover would otherwise read as an empty shard,
-    // which both assertions below would happily accept.
-    if (!list) throw new Error(`no listing primed for shard ${current}/${total} (${shardWeights})`);
-    return list;
-  };
+  const shardNumbers = Array.from({ length: total }, (_, i) => i + 1);
 
   it("gives one integer weight per shard", () => {
     const parts = weights.split(":");
