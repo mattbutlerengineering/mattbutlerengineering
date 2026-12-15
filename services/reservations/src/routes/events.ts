@@ -24,6 +24,14 @@ import { bodyVenueId, queryVenueId } from "./named-venue.js";
 /** Shared connection manager — one per process. */
 const connectionManager = new SseConnectionManager();
 
+/**
+ * The JWT `name` claim is often the user's email (Auth0 database users). Presence
+ * is broadcast to the whole venue, so anything containing "@" is treated as absent.
+ */
+function displayNameOrNull(name: string | undefined): string | null {
+  return name && !name.includes("@") ? name : null;
+}
+
 /** Heartbeat is about every 10 s (6 per minute); 30 leaves room for bursts of focus changes. */
 const PRESENCE_RATE_LIMIT = { max: 30, timeWindow: "1 minute" } as const;
 
@@ -147,7 +155,7 @@ export async function eventRoutes(fastify: FastifyInstance): Promise<void> {
       }
       presence.heartbeat(
         venueId,
-        { userId: user.raw.sub ?? user.id, name: user.name ?? null },
+        { userId: user.raw.sub ?? user.id, name: displayNameOrNull(user.name) },
         { focus, action }
       );
       return reply.code(204).send();

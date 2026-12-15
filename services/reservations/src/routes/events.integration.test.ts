@@ -474,6 +474,19 @@ describe("POST /api/v1/events/presence (Host Stand presence)", () => {
     expect(JSON.stringify(seen)).not.toContain("secret.example.com");
   });
 
+  it.each([["ana@secret.example.com"], ["Ana at ana@home"]])(
+    "reports name null when the name claim contains an @ (%s)",
+    async (claim) => {
+      await startApp(memberOf("venue-1"));
+      const seen = collectPresence();
+      asUser("auth0|ana", { name: claim });
+      await post({ venueId: "venue-1" });
+      await vi.waitFor(() => expect(seen).toHaveLength(1));
+      expect(seen[0]?.data.users[0]?.name).toBeNull();
+      expect(JSON.stringify(seen)).not.toContain("@");
+    }
+  );
+
   it("emits one snapshot for the same heartbeat delivered twice", async () => {
     await startApp(memberOf("venue-1"));
     const seen = collectPresence();
