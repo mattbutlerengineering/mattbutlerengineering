@@ -1274,6 +1274,7 @@ None open (`agent-skip`: 0).
 **context:** median 174k tokens/worker, n=3 (prior 127k, +36%) · prompt 126 KB
 
 **tooling:** nothing new
+
 ## 2026-12-15 — mbe-evening
 
 ### Metrics
