@@ -35,8 +35,13 @@ function stubObservers() {
   return { callbacks, disconnect };
 }
 
-function centre(container: HTMLElement, callbacks: Callback[], sceneId: string) {
-  const target = container.querySelector(`[data-scene="${sceneId}"]`);
+function centre(
+  container: HTMLElement,
+  callbacks: Callback[],
+  sceneId: string,
+  attribute: "data-scene" | "data-night-scene" = "data-scene"
+) {
+  const target = container.querySelector(`[${attribute}="${sceneId}"]`);
   expect(target, sceneId).not.toBeNull();
   act(() =>
     callbacks.forEach((callback) =>
@@ -185,6 +190,22 @@ describe("ShowcaseLanding", () => {
     unmount();
     expect(onSkyChange).toHaveBeenLastCalledWith(null);
     expect(observers.disconnect).toHaveBeenCalled();
+  });
+
+  it("moves the sky and the time rail with the night step on screen", () => {
+    const { container } = render(<ShowcaseLanding />);
+    const sky = container.querySelector("[data-sky]");
+    expect(sky).toHaveAttribute("data-theme", "light");
+
+    // The rail prints the active scene's time on top of the scene's own heading.
+    const doorsTime = SCENES.find((scene) => scene.id === "doors")!.time;
+    const before = screen.getAllByText(doorsTime).length;
+    centre(container, observers.callbacks, "doors", "data-night-scene");
+    expect(sky).toHaveAttribute("data-theme", "dark");
+    expect(screen.getAllByText(doorsTime)).toHaveLength(before + 1);
+
+    centre(container, observers.callbacks, "morning", "data-night-scene");
+    expect(sky).toHaveAttribute("data-theme", "light");
   });
 
   it("opens on the paper street, its lights off in the afternoon", () => {

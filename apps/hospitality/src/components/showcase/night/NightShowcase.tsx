@@ -26,6 +26,7 @@ function NightStep({
     <section
       ref={ref}
       id={scene.id}
+      data-night-scene={scene.id}
       tabIndex={-1}
       className={styles.step}
       data-testid="night-step"
