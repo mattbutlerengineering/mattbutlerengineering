@@ -18,11 +18,13 @@ export function DepositExposureWidget({
   return (
     <Card title={t("home.deposit.title")}>
       <div className={styles.row}>
-        <Text className={styles.value}>{depositAtRiskCount}</Text>
+        <Text className={styles.value} data-testid="deposit-at-risk-value">
+          {depositAtRiskCount}
+        </Text>
         <Text className={styles.label}>{t("home.deposit.atRisk")}</Text>
       </div>
       <div className={styles.row}>
-        <Text className={styles.value}>
+        <Text className={styles.value} data-testid="deposit-no-show-exposure-value">
           {formatCurrencyFromCents(noShowExposureCents, currency, i18n.language)}
         </Text>
         <Text className={styles.label}>{t("home.deposit.noShowExposure")}</Text>

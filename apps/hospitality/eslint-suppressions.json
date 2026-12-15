@@ -77,11 +77,6 @@
       "count": 3
     }
   },
-  "e2e/dashboard.spec.ts": {
-    "playwright/no-raw-locators": {
-      "count": 2
-    }
-  },
   "e2e/deposit-enabled-config.spec.ts": {
     "playwright/no-raw-locators": {
       "count": 2
