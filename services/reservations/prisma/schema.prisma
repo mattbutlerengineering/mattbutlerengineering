@@ -583,6 +583,7 @@ model AccessTokenWriteAudit {
 
   @@index([tokenId])
   @@index([createdAt])
+  @@index([venueId])
   @@map("access_token_write_audit")
 }
 
@@ -859,6 +860,7 @@ model ReservationInvite {
   rsvps         ReservationRsvp[]
 
   @@index([reservationId])
+  @@index([venueId])
   @@map("reservation_invites")
 }
 
@@ -879,6 +881,7 @@ model ReservationRsvp {
   createdAt DateTime          @default(now()) @map("created_at")
 
   @@index([inviteId])
+  @@index([venueId])
   @@map("reservation_rsvps")
 }
 
@@ -981,6 +984,7 @@ model GuestMembership {
   revokedAt DateTime?        @map("revoked_at")
 
   @@unique([venueId, guestId])
+  @@index([guestId])
   @@map("guest_memberships")
 }
 

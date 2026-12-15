@@ -1,10 +1,5 @@
 {
   "services/agent": [],
-  "services/reservations": [
-    "AccessTokenWriteAudit.venueId",
-    "ReservationInvite.venueId",
-    "ReservationRsvp.venueId",
-    "GuestMembership.guestId"
-  ],
+  "services/reservations": [],
   "services/users": []
 }
