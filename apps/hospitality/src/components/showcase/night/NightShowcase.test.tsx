@@ -124,4 +124,34 @@ describe("NightShowcase", () => {
     expect(playing().every((p) => !p)).toBe(true);
     expect(screen.getAllByTestId("night-step")).toHaveLength(9);
   });
+
+  it("draws the paper street in the first three steps and leaves the rest for later slices", () => {
+    render(<NightShowcase />);
+    const hasStreet = screen
+      .getAllByTestId("night-step")
+      .map((step) => step.querySelector("[data-testid='paper-street']") !== null);
+    expect(hasStreet).toEqual([true, true, true, false, false, false, false, false, false]);
+  });
+
+  it("lights the sign and fills the book only at the doors", () => {
+    render(<NightShowcase />);
+    const steps = screen.getAllByTestId("night-step");
+    const lit = [0, 1, 2].map((i) =>
+      steps[i]!.querySelector("[data-testid='paper-street']")!.hasAttribute("data-lit")
+    );
+    const rows = [0, 1, 2].map((i) => steps[i]!.querySelectorAll("[data-part='book-row']").length);
+    expect(lit).toEqual([false, false, true]);
+    expect(rows).toEqual([0, 0, 6]);
+  });
+
+  it("lets the step decide when its street plays", () => {
+    render(<NightShowcase />);
+    const street = (i: number) =>
+      screen.getAllByTestId("night-step")[i]!.querySelector("[data-testid='paper-street']")!;
+    setIntersecting(2, true);
+    expect(street(2).hasAttribute("data-playing")).toBe(true);
+    expect(street(1).hasAttribute("data-playing")).toBe(false);
+    setIntersecting(2, false);
+    expect(street(2).hasAttribute("data-playing")).toBe(false);
+  });
 });
