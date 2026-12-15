@@ -4,8 +4,6 @@
     "apps/gen/playwright.config.ts": 1,
     "apps/hospitality/playwright.config.ts": 1,
     "apps/hospitality/playwright.responsive.config.ts": 2,
-    "apps/marketing/playwright.config.ts": 1,
-    "apps/marketing/playwright.ui-quality.config.ts": 1,
     "apps/rialto-web/playwright.config.ts": 1,
     "apps/rialto-web/playwright.ui-quality.config.ts": 1,
     "packages/rialto/playwright.visual.config.ts": 1,
