@@ -8,6 +8,8 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import config from "../../packages/config/eslint/react.js";
+import { withTurboProbeLock } from "../lib/turbo-probe-lock.mjs";
+import { resolveWorkspaceBin } from "../lib/workspace-bin.mjs";
 
 const severity = (value) => {
   const level = Array.isArray(value) ? value[0] : value;
@@ -76,6 +78,10 @@ export function Fixture() {
     expect(await errorsFor("src/__react-rule-fixture__.tsx", source(effect(1)))).toHaveLength(1);
   }, 60000);
 
+  // Under the turbo probe lock for the whole window the fixture exists: `rel`
+  // lives in `apps/hospitality/src`, which `scripts/turbo.json` hashes through
+  // `$TURBO_ROOT$/apps/**` and which turbo also folds into `@mbe/hospitality#test`.
+  // See the sibling note in `typescript-lint-rules.test.mjs` (#12229).
   it("flags a violation beyond the recorded count in a suppressed file", () => {
     // The Node API does not apply bulk suppressions; the CLI does, from a real file.
     const dir = mkdtempSync(join(tmpdir(), "react-rule-"));
@@ -84,25 +90,27 @@ export function Fixture() {
     const suppressions = join(dir, "eslint-suppressions.json");
     const run = () =>
       spawnSync(
-        "pnpm",
-        ["exec", "eslint", rel, "--suppressions-location", suppressions, "-f", "json"],
+        resolveWorkspaceBin("eslint", cwd),
+        [rel, "--suppressions-location", suppressions, "-f", "json"],
         { cwd, encoding: "utf8" }
       );
     const errorCount = () =>
       JSON.parse(run().stdout)[0].messages.filter((m) => m.severity === 2).length;
-    try {
-      writeFileSync(file, source(effect(1)));
-      writeFileSync(
-        suppressions,
-        JSON.stringify({ [rel]: { "react-hooks/set-state-in-effect": { count: 1 } } })
-      );
-      expect(errorCount()).toBe(0);
-      writeFileSync(file, source(effect(1) + effect(2)));
-      // ESLint reports every violation of the rule once the count is exceeded.
-      expect(errorCount()).toBeGreaterThan(0);
-    } finally {
-      rmSync(file, { force: true });
-      rmSync(dir, { recursive: true, force: true });
-    }
+    withTurboProbeLock(() => {
+      try {
+        writeFileSync(file, source(effect(1)));
+        writeFileSync(
+          suppressions,
+          JSON.stringify({ [rel]: { "react-hooks/set-state-in-effect": { count: 1 } } })
+        );
+        expect(errorCount()).toBe(0);
+        writeFileSync(file, source(effect(1) + effect(2)));
+        // ESLint reports every violation of the rule once the count is exceeded.
+        expect(errorCount()).toBeGreaterThan(0);
+      } finally {
+        rmSync(file, { force: true });
+        rmSync(dir, { recursive: true, force: true });
+      }
+    });
   }, 120000);
 });
