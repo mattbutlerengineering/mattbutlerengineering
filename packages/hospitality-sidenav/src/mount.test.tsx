@@ -283,4 +283,21 @@ describe("render errors", () => {
     consoleError.mockRestore();
     vi.mocked(sections).mockReset();
   });
+
+  it("wraps a non-Error throw before reporting it through onRenderError", () => {
+    const onRenderError = vi.fn<(e: Error) => void>();
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    vi.mocked(sections).mockImplementation(() => {
+      throw "boom";
+    });
+    const hostile = makeProps({ onRenderError });
+
+    expect(() => mountSideNav(container, hostile)).not.toThrow();
+    expect(onRenderError).toHaveBeenCalledOnce();
+    const reported = onRenderError.mock.calls[0]?.[0];
+    expect(reported).toBeInstanceOf(Error);
+    expect(reported?.message).toBe("boom");
+    consoleError.mockRestore();
+    vi.mocked(sections).mockReset();
+  });
 });
