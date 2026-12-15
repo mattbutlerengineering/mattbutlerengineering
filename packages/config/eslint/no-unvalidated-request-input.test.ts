@@ -150,6 +150,21 @@ ruleTester.run("no-unvalidated-request-input", rule, {
         });
       `,
     },
+    // A locally scoped handler validated by an inline schema; an unrelated
+    // import of the same name is registered WITHOUT a schema. Scope, not the
+    // name, decides which registrations belong to the local handler.
+    {
+      code: `
+        import { handler } from "./other-handler";
+        app.post("/a", handler);
+        function makeRoutes() {
+          async function handler(request) {
+            return request.body;
+          }
+          app.post("/b", { schema: { body: S } }, handler);
+        }
+      `,
+    },
   ],
   invalid: [
     // No schema, no parse step — the exact case the audit found zero of in
@@ -306,6 +321,54 @@ tsRuleTester.run("no-unvalidated-request-input", rule, {
         }
       `,
     },
+    // Cast on the object-destructuring init (`request as any`): the bound
+    // `body` still reaches the schema parse.
+    {
+      code: `
+        function handler(request) {
+          const { body } = request as any;
+          S.parse(body);
+        }
+      `,
+    },
+    // Alias chain: body -> a -> b -> parse.
+    {
+      code: `
+        function handler(request) {
+          const a = request.body as Foo;
+          const b = a;
+          return S.parse(b);
+        }
+      `,
+    },
   ],
-  invalid: [],
+  invalid: [
+    // JSON.parse is not a schema parse, cast or not.
+    {
+      code: `
+        function handler(request) {
+          return JSON.parse(request.body as string);
+        }
+      `,
+      errors: [{ message: unvalidatedMessage("body") }],
+    },
+    {
+      code: `
+        function handler(request) {
+          return JSON.parse(request.body);
+        }
+      `,
+      errors: [{ message: unvalidatedMessage("body") }],
+    },
+    // A destructured body that is only used, never parsed.
+    {
+      code: `
+        function handler(request) {
+          const { body } = request as any;
+          return body;
+        }
+      `,
+      errors: [{ message: unvalidatedMessage("body") }],
+    },
+  ],
 });
