@@ -95,6 +95,38 @@ describe("ChatPanel handoff (#12053)", () => {
     expect(onHandoff).not.toHaveBeenCalled();
   });
 
+  it("New chat after a handoff re-enables the composer and clears the handoff card", async () => {
+    const onHandoff = vi.fn().mockResolvedValue(undefined);
+    const stream = async function* () {
+      yield { type: "text", content: "ok" };
+    };
+    render(
+      <ChatPanel
+        standalone
+        onClose={() => {}}
+        api="/api/gen/agent"
+        stream={stream as never}
+        domainContext={{ schemas: [] }}
+        getAccessToken={() => "token"}
+        onHandoff={onHandoff}
+        handoffDraft={DRAFT}
+        storageKey="chat-1"
+      />
+    );
+    await userEvent.type(composer(), "hi{Enter}");
+    await screen.findByText("ok");
+    await userEvent.click(screen.getByRole("button", { name: "Hand off to manager" }));
+    await userEvent.click(screen.getByRole("button", { name: "Hand off" }));
+    expect(await screen.findByText("Waiting for Sam")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "New chat" }));
+
+    expect(screen.queryByText("Waiting for Sam")).not.toBeInTheDocument();
+    expect(composer()).toBeEnabled();
+    await userEvent.type(composer(), "hello again");
+    expect(screen.getByRole("button", { name: "Send" })).toBeEnabled();
+  });
+
   it("offers no handoff action without onHandoff and a draft", () => {
     render(
       <ChatPanel

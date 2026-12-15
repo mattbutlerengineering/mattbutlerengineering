@@ -454,6 +454,7 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
 
   const handleNewChat = useCallback(() => {
     setProposalEdits({});
+    setHandoffPhase(null);
     reset();
     focusComposer();
   }, [reset, focusComposer]);
