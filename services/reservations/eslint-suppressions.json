@@ -1,0 +1,187 @@
+{
+  "src/middleware/pat-audit.ts": {
+    "mbe-local/no-unvalidated-request-input": {
+      "count": 4
+    }
+  },
+  "src/middleware/pat-auth.ts": {
+    "mbe-local/no-unvalidated-request-input": {
+      "count": 1
+    }
+  },
+  "src/routes/access-tokens.ts": {
+    "mbe-local/no-unvalidated-request-input": {
+      "count": 1
+    }
+  },
+  "src/routes/availability-changes.ts": {
+    "mbe-local/no-unvalidated-request-input": {
+      "count": 2
+    }
+  },
+  "src/routes/availability-config.ts": {
+    "mbe-local/no-unvalidated-request-input": {
+      "count": 11
+    }
+  },
+  "src/routes/availability.ts": {
+    "mbe-local/no-unvalidated-request-input": {
+      "count": 2
+    }
+  },
+  "src/routes/booking-metrics.ts": {
+    "mbe-local/no-unvalidated-request-input": {
+      "count": 7
+    }
+  },
+  "src/routes/briefing.ts": {
+    "mbe-local/no-unvalidated-request-input": {
+      "count": 1
+    }
+  },
+  "src/routes/cancel-reservation.ts": {
+    "mbe-local/no-unvalidated-request-input": {
+      "count": 4
+    }
+  },
+  "src/routes/closures.ts": {
+    "mbe-local/no-unvalidated-request-input": {
+      "count": 7
+    }
+  },
+  "src/routes/deposits.ts": {
+    "mbe-local/no-unvalidated-request-input": {
+      "count": 7
+    }
+  },
+  "src/routes/event-requests.ts": {
+    "mbe-local/no-unvalidated-request-input": {
+      "count": 1
+    }
+  },
+  "src/routes/floor-plan-sections.ts": {
+    "mbe-local/no-unvalidated-request-input": {
+      "count": 5
+    }
+  },
+  "src/routes/floor-plans.ts": {
+    "mbe-local/no-unvalidated-request-input": {
+      "count": 10
+    }
+  },
+  "src/routes/guests.ts": {
+    "mbe-local/no-unvalidated-request-input": {
+      "count": 8
+    }
+  },
+  "src/routes/holds.ts": {
+    "mbe-local/no-unvalidated-request-input": {
+      "count": 6
+    }
+  },
+  "src/routes/holiday-decisions.ts": {
+    "mbe-local/no-unvalidated-request-input": {
+      "count": 3
+    }
+  },
+  "src/routes/manage-rebook.ts": {
+    "mbe-local/no-unvalidated-request-input": {
+      "count": 1
+    }
+  },
+  "src/routes/manage-signal.ts": {
+    "mbe-local/no-unvalidated-request-input": {
+      "count": 1
+    }
+  },
+  "src/routes/manage-token-scope.ts": {
+    "mbe-local/no-unvalidated-request-input": {
+      "count": 1
+    }
+  },
+  "src/routes/menus.ts": {
+    "mbe-local/no-unvalidated-request-input": {
+      "count": 8
+    }
+  },
+  "src/routes/modify-reservation.ts": {
+    "mbe-local/no-unvalidated-request-input": {
+      "count": 3
+    }
+  },
+  "src/routes/named-venue.ts": {
+    "mbe-local/no-unvalidated-request-input": {
+      "count": 2
+    }
+  },
+  "src/routes/public-availability.ts": {
+    "mbe-local/no-unvalidated-request-input": {
+      "count": 2
+    }
+  },
+  "src/routes/public-deposits.ts": {
+    "mbe-local/no-unvalidated-request-input": {
+      "count": 1
+    }
+  },
+  "src/routes/public-guest-recognition.ts": {
+    "mbe-local/no-unvalidated-request-input": {
+      "count": 1
+    }
+  },
+  "src/routes/public-holds.ts": {
+    "mbe-local/no-unvalidated-request-input": {
+      "count": 2
+    }
+  },
+  "src/routes/public-reservations.ts": {
+    "mbe-local/no-unvalidated-request-input": {
+      "count": 1
+    }
+  },
+  "src/routes/public-waitlist.ts": {
+    "mbe-local/no-unvalidated-request-input": {
+      "count": 2
+    }
+  },
+  "src/routes/reservation-events.ts": {
+    "mbe-local/no-unvalidated-request-input": {
+      "count": 2
+    }
+  },
+  "src/routes/reservations.ts": {
+    "mbe-local/no-unvalidated-request-input": {
+      "count": 32
+    }
+  },
+  "src/routes/tables.ts": {
+    "mbe-local/no-unvalidated-request-input": {
+      "count": 10
+    }
+  },
+  "src/routes/tonight.ts": {
+    "mbe-local/no-unvalidated-request-input": {
+      "count": 1
+    }
+  },
+  "src/routes/venue-team.ts": {
+    "mbe-local/no-unvalidated-request-input": {
+      "count": 2
+    }
+  },
+  "src/routes/venue-theme.ts": {
+    "mbe-local/no-unvalidated-request-input": {
+      "count": 1
+    }
+  },
+  "src/routes/venues.ts": {
+    "mbe-local/no-unvalidated-request-input": {
+      "count": 8
+    }
+  },
+  "src/routes/waitlist.ts": {
+    "mbe-local/no-unvalidated-request-input": {
+      "count": 2
+    }
+  }
+}
