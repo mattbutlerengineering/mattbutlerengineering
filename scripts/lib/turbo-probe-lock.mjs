@@ -46,8 +46,14 @@ export const TURBO_PROBE_LOCK_PATH = join(
 /**
  * How long to wait for another holder before failing.
  *
- * A probe holds the lock for one `turbo --dry-run=json` pair (~150ms measured,
- * seconds on a cold runner). Vitest's own `testTimeout` for this suite is 60s,
+ * A turbo-hash probe holds the lock for one `turbo --dry-run=json` pair
+ * (~150ms measured, seconds on a cold runner). The eslint-fixture writers in
+ * `typescript-lint-rules.test.mjs` and `react-lint-rules.test.mjs` hold it far
+ * longer — 2922ms and 3606ms measured 2026-12-15 — because they keep it for the
+ * whole window their fixture is on disk, eslint runs included. That ~3.6s is
+ * the figure this deadline has to clear, not the 150ms: a waiter's budget
+ * starts at its own arrival, so the two writers can extend any single wait by
+ * at most their own holds. Vitest's own `testTimeout` for this suite is 60s,
  * so a wait longer than that would surface as a timeout with no explanation
  * instead of the error below.
  */

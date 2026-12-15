@@ -32,11 +32,35 @@ const ROOT = resolve(TESTS_DIR, "..", "..");
  * asserts on a mocked `run("pnpm", …)` that never spawns. Neither is a real
  * `pnpm exec`, and neither matches this.
  */
-const PNPM_EXEC_SPAWN =
-  /(?:execFileSync|execFileAsync|execSync|spawnSync|spawn|execFile)\(\s*"pnpm"\s*,/;
+const PNPM_EXEC_SPAWN = [
+  // argv form: a spawn whose command is pnpm, in any quote style.
+  /(?:execFileSync|execFileAsync|execSync|spawnSync|spawn|execFile)\(\s*["'`]pnpm["'`]\s*,/,
+  // shell-string form: the whole command in one string, so there is no argv.
+  /(?:execFileSync|execFileAsync|execSync|spawnSync|spawn|execFile)\(\s*["'`]pnpm\s+exec\s/,
+];
 
+/**
+ * Known-positive samples, so the patterns above cannot go quietly vacuous.
+ *
+ * Without these the only assertion is "no file matches", which an edited or
+ * broken pattern satisfies trivially. Each sample is a form that was found to
+ * ESCAPE the first version of this guard.
+ */
+const MUST_MATCH = [
+  'spawnSync("pnpm", ["exec", "eslint", rel], { cwd })',
+  "spawnSync(`pnpm`, [`exec`, `eslint`], { cwd })",
+  "execFileSync('pnpm', ['exec', 'playwright'], { cwd })",
+  'execSync("pnpm exec eslint src/x.ts", { cwd })',
+];
+
+const matchesPnpmExec = (text) => PNPM_EXEC_SPAWN.some((pattern) => pattern.test(text));
+
+const SELF = "workspace-bin-spawns.test.mjs";
+
+// This file is excluded from the sweep because `MUST_MATCH` holds deliberate
+// positives. It spawns nothing itself, so nothing is lost by skipping it.
 const testFiles = readdirSync(TESTS_DIR)
-  .filter((name) => name.endsWith(".test.mjs"))
+  .filter((name) => name.endsWith(".test.mjs") && name !== SELF)
   .map((name) => ({ name, source: readFileSync(join(TESTS_DIR, name), "utf8") }));
 
 describe("workspace CLI probes skip the pnpm exec wrapper", () => {
@@ -44,9 +68,23 @@ describe("workspace CLI probes skip the pnpm exec wrapper", () => {
     expect(testFiles.length).toBeGreaterThan(100);
   });
 
+  it("recognises every spawn form it is meant to catch (the probe itself works)", () => {
+    expect(MUST_MATCH.filter((sample) => !matchesPnpmExec(sample))).toEqual([]);
+  });
+
+  it("leaves the pnpm stubs and mocks alone, which are not real spawns", () => {
+    // `release-version.test.mjs` writes a sandbox `pnpm` stub and
+    // `ensure-workspace-build.test.mjs` asserts on a mocked `run("pnpm", …)`.
+    expect(
+      ['writeStub("pnpm", `exit 0`)', 'expect(run).toHaveBeenCalledWith("pnpm", ARGS)'].filter(
+        matchesPnpmExec
+      )
+    ).toEqual([]);
+  });
+
   it("no test spawns a workspace CLI through `pnpm exec`", () => {
     const offenders = testFiles
-      .filter(({ source }) => PNPM_EXEC_SPAWN.test(source))
+      .filter(({ source }) => matchesPnpmExec(source))
       .map(({ name }) => name);
     expect(offenders).toEqual([]);
   });
