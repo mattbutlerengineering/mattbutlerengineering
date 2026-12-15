@@ -37,10 +37,31 @@ const TS_IGNORE = /(?:\/\/|\/\*)\s*@ts-ignore\b/;
 const TS_EXPECT_ERROR = /(?:\/\/|\/\*)\s*@ts-expect-error\b(.*)$/;
 const AS_ANY = /\bas\s+any\b/;
 const ANY_ANNOTATION = /:\s*any\b/;
-const COMMENT_LINE = /^\s*(?:\/\/|\/\*|\*)/;
+// Single/double-quoted strings can't legally contain a literal newline, so
+// exclude `\n` from their body: an unterminated or mismatched quote
+// elsewhere in the file (an apostrophe in prose, say) must not swallow
+// unrelated lines of real code into one "string" match. Template literals
+// may legitimately span lines, so backtick strings keep that span.
+const STRING_LITERAL = /"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`/g;
+const BLOCK_COMMENT = /\/\*[^]*?\*\//g;
+// A continuation line of a multi-line block comment opened on an earlier
+// line (e.g. JSDoc's leading ` * `) — never a line whose own `/* ... */`
+// opens and closes on this line, nor one closing with `*/`.
+const COMMENT_CONTINUATION_LINE = /^\s*\*(?!\/)/;
+
+/** Blanks out a regex's matches in `text`, preserving length (and newlines). */
+function blank(text, pattern) {
+  return text.replace(pattern, (match) => match.replace(/[^\n]/g, " "));
+}
 
 /** Pure scan of one file's text — returns `{ line, kind }` per escape hatch. */
 export function findEscapeHatches(text) {
+  // Strip string/template-literal contents first, so a `//` or `as any` /
+  // `: any` text inside a string never feeds the comment or escape-hatch
+  // regexes below. Length and line breaks are preserved for line:col
+  // reporting.
+  const strippedLines = blank(text, STRING_LITERAL).split("\n");
+
   return text.split("\n").flatMap((raw, index) => {
     const line = index + 1;
     const found = [];
@@ -49,8 +70,11 @@ export function findEscapeHatches(text) {
     if (expectError && expectError[1].replace(/\*\/\s*$/, "").trim() === "") {
       found.push({ line, kind: "ts-expect-error-undescribed" });
     }
-    if (COMMENT_LINE.test(raw)) return found;
-    const code = raw.replace(/\/\/.*$/, "");
+    if (COMMENT_CONTINUATION_LINE.test(raw)) return found;
+    // Strip any `/* ... */` span(s) that open and close on this line, then
+    // the remaining `//` line comment — never early-return on a leading
+    // `/*`, so code after it still gets scanned.
+    const code = blank(strippedLines[index], BLOCK_COMMENT).replace(/\/\/.*$/, "");
     if (AS_ANY.test(code)) found.push({ line, kind: "as-any" });
     if (ANY_ANNOTATION.test(code)) found.push({ line, kind: "any-annotation" });
     return found;

@@ -61,6 +61,21 @@ describe("findEscapeHatches", () => {
   it("ignores any in plain comments and identifiers like company", () => {
     expect(findEscapeHatches("// cast as any is bad\nconst company: string = 'x';")).toEqual([]);
   });
+
+  it("still finds a real escape hatch after a `//` inside an earlier string literal", () => {
+    const line = 'const u = "https://a.b"; const v = x as any;';
+    expect(findEscapeHatches(line)).toEqual([{ line: 1, kind: "as-any" }]);
+  });
+
+  it("scans the code after a leading block comment on the same line", () => {
+    const line = "/* note */ const v = x as any;";
+    expect(findEscapeHatches(line)).toEqual([{ line: 1, kind: "as-any" }]);
+  });
+
+  it("ignores as-any and any-annotation text inside string literals", () => {
+    const line = 'const s = "do not use as any"; const t: string = "no : any here";';
+    expect(findEscapeHatches(line)).toEqual([]);
+  });
 });
 
 describe("compareToAllowlist", () => {
