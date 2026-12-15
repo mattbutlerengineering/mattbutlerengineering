@@ -186,6 +186,42 @@ describe("secret detection survives TOML shapes a line regex would skip (#12306 
     expect(run(content).map((f) => f.rule)).toEqual(["unparsable-vars"]);
   });
 
+  it("scans a secret inside an array value of an inline table (top level)", () => {
+    expectSecretOn(run(toml([DATE, `vars = { A = ["x", "${FAKE_AWS_KEY}"] }`])), "A");
+  });
+
+  it("scans a secret inside an array value of an inline table under [env.*]", () => {
+    const content = toml([DATE, "[env.staging]", `vars = { A = ["${FAKE_AWS_KEY}", "x"] }`]);
+    expectSecretOn(run(content), "A");
+  });
+
+  it("scans a secret in the last element after numbers and booleans", () => {
+    expectSecretOn(run(toml([DATE, `vars = { A = [1, true, "${FAKE_AWS_KEY}"] }`])), "A");
+  });
+
+  it("scans a secret inside a nested table", () => {
+    expectSecretOn(run(toml([DATE, `vars = { A = { B = "${FAKE_AWS_KEY}" } }`])), "A");
+  });
+
+  it("scans a secret after a numeric and a boolean entry", () => {
+    const content = toml([DATE, `vars = { N = 5, T = true, S = "${FAKE_AWS_KEY}" }`]);
+    expectSecretOn(run(content), "S");
+  });
+
+  it("accepts number, boolean and string-array values without findings", () => {
+    expect(run(toml([DATE, 'vars = { N = 5, T = false, L = ["a", 2, true] }']))).toEqual([]);
+  });
+
+  it("reports an inline-table entry with an unrecognised value", () => {
+    const findings = run(toml([DATE, "vars = { A = not_a_value }"]));
+    expect(findings.map((f) => f.rule)).toEqual(["unparsable-vars"]);
+  });
+
+  it("reports an array element it cannot classify", () => {
+    const findings = run(toml([DATE, `vars = { A = ["x", oops, "${FAKE_AWS_KEY}"] }`]));
+    expect(findings.map((f) => f.rule)).toContain("unparsable-vars");
+  });
+
   it("reads CRLF line endings", () => {
     const content = `${DATE}\r\n[vars]\r\nK = "${FAKE_AWS_KEY}"\r\n`;
     expectSecretOn(run(content), "K");

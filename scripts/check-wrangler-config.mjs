@@ -51,7 +51,6 @@ const VARS_SECTION = /(^|\.)vars$/;
 const VARS_ASSIGNMENT = /^\s*vars\s*=\s*([\s\S]*)$/;
 const VARS_DOTTED = /^\s*vars\.([A-Za-z0-9_-]+|"[^"]*"|'[^']*')\s*=\s*([\s\S]*)$/;
 const KEY_VALUE = /^\s*([A-Za-z0-9_-]+|"[^"]*"|'[^']*')\s*=\s*([\s\S]*)$/;
-const INLINE_ENTRY = /([A-Za-z0-9_-]+|"[^"]*"|'[^']*')\s*=\s*(?=["'])/g;
 
 /**
  * Drops `#` comments outside quoted strings. Returns the stripped text and the
@@ -89,19 +88,68 @@ function varsFromValue(key, rhs) {
   return stringsIn(rhs).map((value) => ({ key, value }));
 }
 
+/** Splits `text` on commas that sit outside quotes, arrays and tables. */
+function splitTopLevel(text) {
+  const parts = [];
+  let depth = 0;
+  let quote = null;
+  let start = 0;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (quote) {
+      if (ch === "\\" && quote === '"') i++;
+      else if (text.startsWith(quote, i)) {
+        i += quote.length - 1;
+        quote = null;
+      }
+    } else if (TRIPLE_QUOTES.some((t) => text.startsWith(t, i))) {
+      quote = text.slice(i, i + 3);
+      i += 2;
+    } else if (ch === '"' || ch === "'") quote = ch;
+    else if (ch === "[" || ch === "{") depth++;
+    else if (ch === "]" || ch === "}") depth--;
+    else if (ch === "," && depth === 0) {
+      parts.push(text.slice(start, i));
+      start = i + 1;
+    }
+  }
+  parts.push(text.slice(start));
+  return parts.map((part) => part.trim()).filter((part) => part !== "");
+}
+
+// Booleans, inf/nan, and numbers or dates (anything starting with a digit).
+const BARE_SCALAR = /^(?:true|false|[+-]?(?:inf|nan)|[+-]?\d[\w.:+-]*)$/;
+const WHOLE_STRING = new RegExp(`^(?:${STRING_LITERAL.source})$`);
+
+/** True when `value` is a string, number/boolean/date, array or inline table of the same. */
+function isKnownValue(value) {
+  if (WHOLE_STRING.test(value) || BARE_SCALAR.test(value)) return true;
+  const array = /^\[([\s\S]*)\]$/.exec(value);
+  if (array) return splitTopLevel(array[1]).every(isKnownValue);
+  const table = /^\{([\s\S]*)\}$/.exec(value);
+  return table ? splitTopLevel(table[1]).every(isKnownEntry) : false;
+}
+
+function isKnownEntry(entry) {
+  const match = KEY_VALUE.exec(entry);
+  return match !== null && isKnownValue(match[2].trim());
+}
+
 /**
- * Reads an inline table (`{ A = "x", B = "y" }`). Returns null when `rhs` is
- * not a closed single-line inline table, so the caller reports it.
+ * Reads an inline table (`{ A = "x", B = ["y"] }`). Every quoted string in an
+ * entry, including those in arrays and nested tables, is attributed to that
+ * entry's key. `ok` is false when the text is not a closed single-line table
+ * or an entry has a value shape we do not recognise, so the caller reports it.
  */
 function inlineTableVars(rhs) {
   const body = /^\s*\{([\s\S]*)\}\s*$/.exec(rhs)?.[1];
-  if (body === undefined) return null;
-  const entries = [...body.matchAll(INLINE_ENTRY)];
-  return entries.flatMap((entry, i) => {
-    const end = i + 1 < entries.length ? entries[i + 1].index : body.length;
-    const rest = body.slice(entry.index + entry[0].length, end);
-    return varsFromValue(unquoteKey(entry[1]), rest.split(/,\s*$/)[0]);
+  if (body === undefined) return { vars: [], ok: false };
+  const entries = splitTopLevel(body);
+  const vars = entries.flatMap((entry) => {
+    const match = KEY_VALUE.exec(entry);
+    return match ? varsFromValue(unquoteKey(match[1]), match[2]) : [];
   });
+  return { vars, ok: entries.every(isKnownEntry) };
 }
 
 /** Joins physical lines so a multi-line string is one logical line; comments stripped. */
@@ -135,8 +183,8 @@ function readVarsLine(line, section, vars, unparsable) {
   const assignment = VARS_ASSIGNMENT.exec(line);
   if (!assignment) return;
   const inline = inlineTableVars(assignment[1]);
-  if (inline === null) unparsable.push(`vars assignment in ${section ?? "top level"}`);
-  else vars.push(...inline);
+  vars.push(...inline.vars);
+  if (!inline.ok) unparsable.push(`vars assignment in ${section ?? "top level"}`);
 }
 
 /**
