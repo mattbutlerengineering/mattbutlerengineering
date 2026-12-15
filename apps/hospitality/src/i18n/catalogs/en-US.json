@@ -4917,6 +4917,7 @@
   },
   "showcase": {
     "night": {
+      "hourLabel": "{{time}}, {{scene}}",
       "navLabel": "Moments of the night",
       "notes": {
         "terrace": {

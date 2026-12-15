@@ -109,7 +109,10 @@ export function PaperNightHero({ onSignIn, signingIn }: PaperNightHeroProps) {
             key={s.id}
             type="button"
             className={styles.dot}
-            aria-label={`${clockText(s.hour)}, ${t(`showcase.scenes.${s.id}.name`)}`}
+            aria-label={t("showcase.night.hourLabel", {
+              time: clockText(s.hour),
+              scene: t(`showcase.scenes.${s.id}.name`),
+            })}
             aria-current={i === current ? "step" : undefined}
             onClick={() => jump(i)}
           >
