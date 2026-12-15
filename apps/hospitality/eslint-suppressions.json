@@ -39,17 +39,12 @@
   },
   "e2e/availability-scenarios.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 3
+      "count": 1
     }
   },
   "e2e/availability-step-two-refusals.spec.ts": {
     "playwright/no-raw-locators": {
       "count": 2
-    }
-  },
-  "e2e/availability-tonight-decisions.spec.ts": {
-    "playwright/no-raw-locators": {
-      "count": 3
     }
   },
   "e2e/booking-widget.spec.ts": {
