@@ -1,5 +1,6 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { validateLocationTime, LocationTimeStep } from "./LocationTimeStep.js";
 
 describe("validateLocationTime", () => {
@@ -55,5 +56,31 @@ describe("LocationTimeStep", () => {
     );
 
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  // #11967-adjacent: Autocomplete is a free-text field (packages/rialto/src/components/Autocomplete/Autocomplete.tsx
+  // doc comment: "also accepts free text"). It only commits a new `ianaTimezone` on `onSelect`, so typed
+  // text that never resolves to a suggestion is left showing in the box while the committed value (here,
+  // the venue's real timezone) is untouched — the operator sees no error and has no sign their edit didn't
+  // take, yet every booking time shown afterward uses the stale zone.
+  it("reverts the box to the saved zone on blur when the typed text was never selected", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(
+      <LocationTimeStep
+        data={{ ianaTimezone: "America/New_York", currencyCode: "USD" }}
+        errors={{}}
+        onChange={onChange}
+      />
+    );
+
+    const timezoneInput = screen.getByLabelText(/timezone/i);
+    expect(timezoneInput).toHaveValue("Eastern Time (America/New_York)");
+
+    await user.clear(timezoneInput);
+    await user.type(timezoneInput, "NYC");
+    await user.tab();
+
+    expect(timezoneInput).toHaveValue("Eastern Time (America/New_York)");
   });
 });
