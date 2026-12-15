@@ -32,8 +32,10 @@ const runFilter = (options) => runCiFilter({ prefix: "ci-push-container-", ...op
  * unchanged Dockerfiles. That cadence survives the narrowing: over the same 700
  * commits the gap between container-scope commits is **median 3.3 h, p90 12.6 h,
  * max 29.4 h, with 1 of 36 gaps over 24 h** — at or inside the DB's own daily
- * refresh. No `schedule` arm is added, because a scope that fires 4.18x/day
- * already rescans more often than a nightly one would.
+ * refresh. A quiet week can still leave a gap, though, so a weekly `schedule`
+ * arm rescans regardless of path filters (#12393); it runs ONLY the container
+ * scan: every other scope output is false there, so no test, deploy or
+ * migration job starts.
  */
 describe("ci.yml scopes Container Checks on a push to main", () => {
   it("skips it for a push touching no container input", () => {
@@ -136,5 +138,32 @@ describe("the container push scope fails open", () => {
       expect(status, event).toBe(0);
       expect(outputs.has_container_changes, event).toBe("true");
     }
+  });
+});
+
+describe("the weekly schedule arm rescans containers only (#12393)", () => {
+  it("declares a schedule trigger with a cron", () => {
+    expect(CI.on.schedule?.[0]?.cron).toMatch(/^\S+ \S+ \S+ \S+ \S+$/);
+  });
+
+  it("runs Container Checks on a schedule event whatever changed", () => {
+    const { outputs, status } = runFilter({
+      files: ["apps/hospitality/src/page.tsx"],
+      event: "schedule",
+      before: "",
+    });
+    expect(status).toBe(0);
+    expect(outputs.has_container_changes).toBe("true");
+  });
+
+  it("starts no other scoped job on a schedule event", () => {
+    const { outputs } = runFilter({
+      files: ["apps/hospitality/src/page.tsx"],
+      event: "schedule",
+      before: "",
+    });
+    expect(outputs.has_code).toBe("false");
+    expect(outputs.has_backend).toBe("false");
+    expect(outputs.has_rialto).toBe("false");
   });
 });

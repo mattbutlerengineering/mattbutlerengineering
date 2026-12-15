@@ -29,6 +29,13 @@ on:
   # dry-run steps are pull_request-only at the step level, so a dispatch run
   # still completes and reports CI Gate on the dispatched ref's head SHA.
   workflow_dispatch:
+  # Weekly Trivy/hadolint rescan of the Dockerfiles (#12393). Container Checks
+  # runs on a push only when a container input changed, and Trivy's CVE
+  # database moves without the tree moving, so a quiet week would leave newly
+  # published CVEs unscanned. `prepare` scopes this event to Container Checks
+  # alone: no test, deploy or migration job starts.
+  schedule:
+    - cron: "17 5 * * 1"
 
 # Each push to `main` gets its own group (keyed on the SHA). A shared `main`
 # group made every merge discard the previous merge's PENDING run, even with
@@ -162,6 +169,16 @@ jobs:
             .hadolint.yaml
             .github/workflows/ci.yml
           )
+          # Weekly rescan (#12393): only Container Checks runs, whatever
+          # changed. Every other scope is false so no test, deploy or
+          # migration job starts on the scheduled run.
+          if [ "$EVENT_NAME" = "schedule" ]; then
+            echo "has_code=false" >> "$GITHUB_OUTPUT"
+            echo "has_backend=false" >> "$GITHUB_OUTPUT"
+            echo "has_rialto=false" >> "$GITHUB_OUTPUT"
+            echo "has_container_changes=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           if [ "$EVENT_NAME" != "pull_request" ]; then
             echo "has_code=true" >> "$GITHUB_OUTPUT"
             echo "has_backend=true" >> "$GITHUB_OUTPUT"
