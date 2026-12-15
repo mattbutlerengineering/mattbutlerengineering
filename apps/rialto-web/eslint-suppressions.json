@@ -1,7 +1,1 @@
-{
-  "src/pages/chat/mockStream.ts": {
-    "mbe-local/no-unvalidated-request-input": {
-      "count": 1
-    }
-  }
-}
+{}

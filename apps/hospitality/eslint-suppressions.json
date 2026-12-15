@@ -213,20 +213,5 @@
     "playwright/no-useless-not": {
       "count": 2
     }
-  },
-  "src/components/form-chat/form-chat-stream.ts": {
-    "mbe-local/no-unvalidated-request-input": {
-      "count": 4
-    }
-  },
-  "src/hooks/plain-chat-errors.ts": {
-    "mbe-local/no-unvalidated-request-input": {
-      "count": 3
-    }
-  },
-  "src/hooks/useRefreshingChatStream.ts": {
-    "mbe-local/no-unvalidated-request-input": {
-      "count": 2
-    }
   }
 }

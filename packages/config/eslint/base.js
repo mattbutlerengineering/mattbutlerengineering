@@ -51,21 +51,6 @@ export default tseslint.config(
       "@typescript-eslint/no-misused-promises": "error",
     },
   },
-  // ADR-068 addendum (#12272): a handler reading request.body/request.query
-  // with no Fastify schema or Zod parse step in the same handler. Scoped to
-  // TypeScript source under src/ (like the promise rules above) so it never
-  // sees infrastructure/worker's plain-.js Cloudflare Worker code, whose
-  // `Request.body` is the unrelated Fetch API ReadableStream, not a Fastify
-  // request body. Existing hits (mostly contract-derived schemas this
-  // per-file rule can't see) sit in each package's eslint-suppressions.json;
-  // counts only shrink.
-  {
-    files: ["**/src/**/*.ts"],
-    ignores: ["**/generated/**", "**/*.test.ts", "**/*.spec.ts"],
-    rules: {
-      "mbe-local/no-unvalidated-request-input": "error",
-    },
-  },
   {
     ignores: ["**/dist/**", "**/node_modules/**", "**/.turbo/**"],
   }

@@ -19,9 +19,31 @@ export const serviceNoConsole = {
   },
 };
 
+// ADR-068 addendum (#12272): a handler reading request.body/request.query
+// with no Fastify schema or Zod parse step in the same handler. Lives here,
+// not in base.js, because flat-config `files` globs resolve relative to each
+// CONSUMING package's own directory (CLAUDE.md), so a path glob inside the
+// shared base preset can never tell "a service's src/" apart from "an app's
+// src/" — only which preset a package imports can. `service.js` is imported
+// by the three Fastify services (and, via `serviceBaseConfig`, by
+// `packages/service-bootstrap`, the one non-service package with Fastify
+// plugin code); apps import `react.js` instead, which never reaches this
+// rule, so apps/hospitality's and apps/rialto-web's client-side chat-stream
+// code (reading an unrelated `ChatStreamRequest.body` shape, never a Fastify
+// request) is correctly out of scope. Existing hits (mostly contract-derived
+// schemas this per-file rule can't see) sit in each service's
+// eslint-suppressions.json; counts only shrink.
+const noUnvalidatedRequestInput = {
+  files: ["**/src/**/*.ts"],
+  ignores: ["**/generated/**", "**/*.test.ts", "**/*.spec.ts"],
+  rules: {
+    "mbe-local/no-unvalidated-request-input": "error",
+  },
+};
+
 // Node tier + the no-console rule: the three services.
-export default [...nodeConfig, serviceNoConsole];
+export default [...nodeConfig, serviceNoConsole, noUnvalidatedRequestInput];
 
 // Base tier + the no-console rule: packages/service-bootstrap, which lints
 // with the base rules only (no type-aware node tier).
-export const serviceBaseConfig = [...baseConfig, serviceNoConsole];
+export const serviceBaseConfig = [...baseConfig, serviceNoConsole, noUnvalidatedRequestInput];
