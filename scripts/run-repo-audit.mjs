@@ -228,6 +228,11 @@ export const REPO_AUDIT_CHECKS = [
     args: ["scripts/check-workflow-permissions.mjs"],
   },
   {
+    name: "check-ts-escape-hatches",
+    command: "node",
+    args: ["scripts/check-ts-escape-hatches.mjs"],
+  },
+  {
     name: "check-prisma-index-coverage",
     command: "node",
     args: ["scripts/check-prisma-index-coverage.mjs"],

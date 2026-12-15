@@ -20,6 +20,16 @@ The issue reserved ADR-060 for this decision. ADR-060 was taken on main by the R
 - `scripts/__tests__/typescript-lint-rules.test.mjs` pins the levels (fails if a rule is downgraded or removed, or the project service is dropped), and lints a fixture in a real package: a fresh floating promise fails, and so does one beyond the recorded count in a suppressed file.
 - Burn-down is one issue per package with remaining suppressions. Fixing violations is out of scope here.
 
+## Escape hatches
+
+`scripts/check-ts-escape-hatches.mjs` (#12075, in `pnpm repo-audit`) is a per-file ratchet on `@ts-ignore`, `@ts-expect-error` with no description, `as any` and `: any` in production code under `services/*/src`, `packages/*/src` and `apps/*/src` (tests and `.d.ts` excluded). The issue also reserved ADR-060 for this; it extends this ADR instead, as one type-safety decision.
+
+- Recorded debt lives in `scripts/ts-escape-hatches-allowlist.json` (per file, per kind, count). A new escape hatch in a clean file, or one beyond the recorded count, fails with file, line and kind.
+- Counts only shrink. The check also fails when a count fell below its record; `node scripts/check-ts-escape-hatches.mjs --update` rewrites the list and prints the delta, and refuses to grow an existing list.
+- A scan of zero files fails, so a moved directory cannot pass vacuously.
+- It runs next to, not instead of, the global `anyType` count in `metrics/ai-antipattern-baselines.json`.
+- Burn-down of existing entries is out of scope; a described `@ts-expect-error` stays allowed.
+
 ## Consequences
 
 - New floating and misused promises fail at lint, not in review or production.
