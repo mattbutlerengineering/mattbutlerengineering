@@ -2041,6 +2041,34 @@ describe("DepositService", () => {
       expect(result).toBe("concurrent");
     });
 
+    it("reports concurrent (not rolled-back-to-held) when the rollback CAS write itself throws, not just matches zero rows (mutation-testing survivor: the `.catch(() => 0)` around `_rollbackToHeld` was only ever exercised via a zero-row resolve, never a rejection)", async () => {
+      // Distinguishes the `.catch(() => 0)` fallback from the CAS's own
+      // `count === 0` path above: a thrown error must be folded into the
+      // same "concurrent" outcome, not allowed to fall through to the
+      // unconditional `"rolled-back-to-held"` return after the `if`.
+      mockDepositDb.findUnique.mockResolvedValueOnce(
+        makeDeposit({
+          status: "forfeited",
+          stripePaymentIntentId: "pi_test_123",
+          forfeitedAt: BEYOND_ROLLBACK_SAFETY_WINDOW,
+        })
+      );
+      mockStripe.retrievePaymentIntent.mockResolvedValueOnce({
+        id: "pi_test_123",
+        status: "requires_capture",
+      });
+      mockDepositDb.updateMany.mockRejectedValueOnce(new Error("connection reset"));
+
+      const result = await depositService.verifyCaptureCompleted(
+        "dep-123",
+        "forfeited",
+        "forfeitedAt",
+        false
+      );
+
+      expect(result).toBe("concurrent");
+    });
+
     it("reports failed (not uncollectable) when the write-off CAS write matches zero rows — a concurrent transition already moved the row (#5744 LOW-C)", async () => {
       mockDepositDb.findUnique.mockResolvedValueOnce(
         makeDeposit({ status: "forfeited", stripePaymentIntentId: "pi_test_123" })
