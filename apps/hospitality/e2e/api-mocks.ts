@@ -1703,6 +1703,12 @@ export async function mockApi(page: Page): Promise<SseMock> {
     });
   });
 
+  // Host Stand presence heartbeat (usePresence.ts posts one immediately on mount, then every
+  // 10s): answer 204 like the real API so it never falls through to trackUnmocked's catch-all.
+  await page.route("**/api/v1/events/presence", (route) =>
+    route.fulfill({ status: 204, body: "" })
+  );
+
   // Public endpoints
   await page.route("**/public/v1/venues/*", (route) =>
     jsonOk(route, buildPublicVenueConfigFixture())
