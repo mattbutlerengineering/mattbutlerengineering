@@ -20,12 +20,6 @@ clone the skills repo and follow `skills/implement-queue/SKILL.md` by path.
 `area:hospitality`, `ux`, `accessibility`, or `apps/hospitality/**`) sorts
 before rialto, gen, marketing, metrics ([PRODUCT.md](../PRODUCT.md)).
 
-**Reservation (#12305):** main green and a user-facing `ready` feature or
-feature PR exists (`area:hospitality`, `ux`, `accessibility`, guest/staff
-routes): at least one batch MUST target it, displacing audit, then non-critical
-`ci-fix`. Only red main and the Security tier above (incl. Dependabot `ci-fix`) preempt. Lead time:
-[history](../docs/agents/implement-queue-history.md).
-
 ## preflight
 
 ```bash
@@ -92,7 +86,7 @@ Honors `model:` in the issue's ```yaml agent block, else `model-router.ts`.
 
 **Dispatch one worker per zone batch** (#10188): each group of up to 3 issues from the same zone goes to ONE worker, which opens ONE PR closing all. Claim all of `workerBatches`; never bundle across zones, or a `security`/`tier:sensitive` issue with anything. Batch tier = highest among its issues. Send all workers **in a single message**; `model:` takes the tier (`opus`/`sonnet`/`haiku`), not a model ID; omit it if `check-model` fails (`sonnet` default).
 
-`mbe agent run`: `haiku`/`sonnet` use `--adapter auto`, `opus` pins `--adapter claude`.
+`mbe agent run` sub-tasks: `haiku`/`sonnet` use `--adapter auto` (rate-limit failover), `opus` pins `--adapter claude`.
 
 ## worker
 
@@ -126,8 +120,8 @@ node scripts/ci-gate-status.mjs check --pr <N>   # → {state, reason}
 - `green` → `fast-path`.
 - `failed` → fix (or `agent-failed` if unfixable now); do not enqueue.
 - `pending` → keep polling; do not enqueue.
-- `gate-missing` → **never enqueue**: `gh workflow run ci.yml --ref <branch>`, re-poll.
-- `gate-unattributed` → **never enqueue, do NOT re-dispatch**: `CI Gate` ran outside `statusCheckRollup` (#4023). Read head-SHA commit statuses (#4025), then escalate.
+- `gate-missing` → **never enqueue**; no CI ran. `gh workflow run ci.yml --ref <branch>`, then re-poll from the top.
+- `gate-unattributed` → **never enqueue, do NOT re-dispatch**: `CI Gate` ran but is outside `statusCheckRollup`, as a re-dispatch would be (#4023). Read head-SHA commit statuses (#4025), then escalate to a human.
 - `unknown` → **never enqueue, do NOT re-dispatch**: check-runs fetch failed (#6290). Re-poll; escalate if it persists.
 
 ## fast-path
@@ -139,7 +133,7 @@ node scripts/fast-path-decision.mjs check --pr <N>
 # → {fastPath, reviewers, holdForHuman, reason}
 ```
 
-Exit 2 = usage; 1 = PR fetch failed, **not** a decision (retry or hold). Branch on the JSON once per PR; never re-derive it (#4063). It checks dist freshness itself.
+Exit 2 = usage error; 1 = PR fetch failed, **not** a decision (retry or hold). Branch on the JSON once per PR; never re-derive it by hand (#4063). It checks dist freshness itself (`scripts/agent-core-build-freshness.mjs`).
 
 - `fastPath: true` → skip review; enqueue pinned to the head decided on (`gh pr view <N> --json headRefOid`). Guard as its own Bash call; on exit 1 do not merge:
 
@@ -201,7 +195,8 @@ gh pr merge <N> --auto --squash --delete-branch --match-head-commit <headRefOid>
 
 `<headRefOid>` is the SHA the review passed (read before dispatching reviewers). If GitHub refuses a moved head, re-review; never drop the flag.
 
-The merge line is the whole Bash call (no `cd`, `&&`, `;`, `|`, subshell, assignment), or the classifier may deny it. Cloud routines (403 on `gh pr merge`) use the REST form in `docs/routines/mbe-feature-drain.md`.
+The merge line is the whole Bash call (no `cd`, `&&`, `;`, `|`, subshell, assignment), or the classifier may deny it. Cloud routines (403 on `gh pr merge`) use the REST form in `docs/routines/mbe-feature-drain.md`. Don't wait; next PR.
+
 **If the plain call is still denied** (`[Merge Without Review]`, #6125; check it matched exactly): no retry by any tool this session. Comment the verdict, record "reviewed, green, awaiting human merge", keep reviewing the rest ([gotchas](rules/gotchas.md#claude-code-remote--cloud-sessions)).
 
 **On `"flag"` verdict or specialist `block`:** one retry (new worker, same branch, `--no-pr`); if it flags again, label every linked issue `needs-review` and **do not enqueue**.
@@ -222,14 +217,14 @@ The merge line is the whole Bash call (no `cd`, `&&`, `;`, `|`, subshell, assign
 
 **At most one update-branch per zone across all sessions** (Phase 3).
 
-Owner: `$CLAUDE_CODE_SESSION_ID`, else ONE `SESSION_ID=$(uuidgen)` reused. Zone: `zoneForPaths(<changed files>)`; `null` takes the global lock (omit `--zone`).
+Owner token: `$CLAUDE_CODE_SESSION_ID`, else ONE `SESSION_ID=$(uuidgen)` reused for every call. Zone: `zoneForPaths(<changed files>)` (`scripts/zone-vocabulary.mjs`); `null` takes the global lock (omit `--zone`).
 
 ```bash
 OWNER="${CLAUDE_CODE_SESSION_ID:-$SESSION_ID}"   # one id per session, never per call
 node scripts/merge-train-lock.mjs acquire --zone "$ZONE" --owner "$OWNER"
 ```
 
-Exit: `0` ok, `1` refused, `2` usage. On `1`, no `update-branch` in that zone (monitor only). On `0`, `heartbeat` at the **start of each PR iteration**, `release` when the train ends (completion, circuit-break, abort); same arguments:
+Exit codes: `0` ok, `1` refused, `2` usage. On `1`, no `update-branch` in that zone (monitor only). On `0`, `heartbeat` at the **start of each PR iteration**, and `release` when the train ends (completion, circuit-break, abort); same arguments as `acquire`:
 
 ```bash
 node scripts/merge-train-lock.mjs heartbeat --zone "$ZONE" --owner "$OWNER"
@@ -273,10 +268,11 @@ appendTelemetryRow({
 ```
 
 - Schema fields only (unknown keys throw). Idempotent per `(issue_number, pr_number)`.
-- `reviewer_verdict`: `skipped` = fast path, `error` = could not run. **Never record a fail-open as `pass`.**
-- `reconcile-queue-telemetry.mjs` fills nulls.
+- `reviewer_verdict`: `skipped` = fast path, `error` = could not run. **Never record a fail-open as `pass`** (`scripts/collect-queue-efficiency.mjs`).
+- Null fields are filled by `scripts/reconcile-queue-telemetry.mjs` (`/optimize-implement-queue` Step 0).
 - **This row is the worker's spend record (#5885):** always pass `<usage>` tokens, never also call `recordSpend`, never estimate `cost_usd` (leave `null`).
 
 ## Labels
 
-`stealable` is applied raw. `/ci-monitor`, `/site-audit`, `/sentry-triage`, `/decompose` file `ci-fix`, `audit`, `feature` issues.
+`stealable` is applied raw. `/ci-monitor`, `/site-audit`, `/sentry-triage` and
+`/decompose` file the `ci-fix`, `audit` and `feature` issues.

@@ -111,8 +111,9 @@ them. The `agentCost` sensor reads the telemetry row instead (#5885,
 ## feature-capacity reservation (#12305)
 
 Why: queue priority and the drain ladder let `ci-fix` and audit chores starve
-guest- and venue-facing features even on a green main. The rule is in the
-profile's Priority section and in `docs/routines/mbe-feature-drain.md`.
+guest- and venue-facing features even on a green main. The rule lives only in
+`docs/routines/mbe-feature-drain.md`; the queue profile's Priority line is
+unchanged (its byte budget has no room, and no rule may be cut to fit).
 
 Lead time ready(feature) to merged(feature) uses existing data only, no new
 tooling: the `ready` label event on the issue (`gh api
