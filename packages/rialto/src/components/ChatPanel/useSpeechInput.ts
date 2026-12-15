@@ -46,7 +46,11 @@ const BLOCKED = new Set(["not-allowed", "service-not-allowed"]);
  * recognised are ignored, so nothing half-heard lands in the box. Nothing is sent: the person
  * reviews what was heard. Listening stops when the panel unmounts.
  */
-export function useSpeechInput(enabled: boolean, onPhrase: (phrase: string) => void): SpeechInput {
+export function useSpeechInput(
+  enabled: boolean,
+  onPhrase: (phrase: string) => void,
+  suspended = false
+): SpeechInput {
   const Ctor = enabled ? recognitionCtor() : undefined;
   const [listening, setListening] = useState(false);
   const [error, setError] = useState<SpeechInputError | null>(null);
@@ -58,11 +62,22 @@ export function useSpeechInput(enabled: boolean, onPhrase: (phrase: string) => v
 
   useEffect(
     () => () => {
-      activeRef.current?.abort();
+      const recognition = activeRef.current;
+      if (!recognition) return;
+      // The browser still fires result, error and end after abort; none of them may touch state.
+      recognition.onresult = null;
+      recognition.onerror = null;
+      recognition.onend = null;
+      recognition.abort();
       activeRef.current = null;
     },
     []
   );
+
+  // Dictation cannot go on once the conversation moves to a person.
+  useEffect(() => {
+    if (suspended) activeRef.current?.stop();
+  }, [suspended]);
 
   const toggle = useCallback(() => {
     if (!Ctor) return;

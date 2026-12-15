@@ -163,4 +163,42 @@ describe("ChatPanel voice input (#12052)", () => {
       expect(block).not.toMatch(/animation|@keyframes/);
     }
   });
+
+  it("lets go of its handlers on unmount, so the browser's last events touch nothing", async () => {
+    const { user, unmount } = renderPanel({ voiceInput: true });
+    await user.click(mic()!);
+    const heardBy = recognition();
+    unmount();
+    expect(heardBy.onresult).toBeNull();
+    expect(heardBy.onerror).toBeNull();
+    expect(heardBy.onend).toBeNull();
+  });
+
+  it("stops listening when the conversation is handed to a manager", async () => {
+    const user = userEvent.setup();
+    render(
+      <ChatPanel
+        standalone
+        voiceInput
+        onClose={() => {}}
+        api="/api/gen/agent"
+        stream={async function* () {}}
+        domainContext={{ schemas: [] }}
+        getAccessToken={() => "token"}
+        onHandoff={() => Promise.resolve()}
+        handoffDraft={{
+          reason: "Guest wants a refund",
+          summary: "Avery asked to cancel Friday.",
+          suggestedNextStep: "Call Avery.",
+          manager: "Sam",
+          transcriptHref: "/chats/c1",
+        }}
+      />
+    );
+    await user.click(mic()!);
+    await user.click(screen.getByRole("button", { name: "Hand off to manager" }));
+    await user.click(screen.getByRole("button", { name: "Hand off" }));
+    expect(recognition().stop).toHaveBeenCalled();
+    expect(mic()).toHaveAttribute("aria-pressed", "false");
+  });
 });

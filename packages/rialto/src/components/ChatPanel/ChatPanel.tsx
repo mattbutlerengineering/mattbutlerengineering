@@ -272,12 +272,15 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
 ) {
   const { messages: t, locale } = useRialtoLocale();
   const [inputValue, setInputValue] = useState("");
-  const voice = useSpeechInput(voiceInput, (phrase) =>
-    setInputValue((current) => (current.trim() ? `${current.trimEnd()} ${phrase}` : phrase))
-  );
   // null: no handoff started. A finished handoff stays `waiting` for the life of the panel.
   const [handoffPhase, setHandoffPhase] = useState<HandoffPhase | null>(null);
   const handedOff = handoffPhase === "sending" || handoffPhase === "waiting";
+  const voice = useSpeechInput(
+    voiceInput,
+    (phrase) =>
+      setInputValue((current) => (current.trim() ? `${current.trimEnd()} ${phrase}` : phrase)),
+    handedOff
+  );
   // Keyed by label: moving to another record shares that screen afresh.
   const [removedLabel, setRemovedLabel] = useState<string | null>(null);
   const contextOn = contextLabel !== undefined && removedLabel !== contextLabel;
@@ -860,7 +863,7 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
             aria-pressed={voice.listening}
             aria-label={voice.listening ? t.voiceStop : t.voiceStart}
             onClick={voice.toggle}
-            disabled={handedOff}
+            disabled={handedOff && !voice.listening}
           >
             <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
               <rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor" />
