@@ -45,54 +45,126 @@ const MAX_AGE_MONTHS = 12;
 
 const CANARY_FILE = /(^|\/)wrangler\.canary\.toml$/;
 const SECTION_HEADER = /^\s*\[\[?\s*([^\]]+?)\s*\]\]?\s*$/;
-const STRING_LITERAL = /"((?:[^"\\]|\\.)*)"|'([^']*)'/g;
+const STRING_LITERAL = /"""([\s\S]*?)"""|'''([\s\S]*?)'''|"((?:[^"\\\n]|\\.)*)"|'([^'\n]*)'/g;
+const TRIPLE_QUOTES = ['"""', "'''"];
+const VARS_SECTION = /(^|\.)vars$/;
+const VARS_ASSIGNMENT = /^\s*vars\s*=\s*([\s\S]*)$/;
+const VARS_DOTTED = /^\s*vars\.([A-Za-z0-9_-]+|"[^"]*"|'[^']*')\s*=\s*([\s\S]*)$/;
+const KEY_VALUE = /^\s*([A-Za-z0-9_-]+|"[^"]*"|'[^']*')\s*=\s*([\s\S]*)$/;
+const INLINE_ENTRY = /([A-Za-z0-9_-]+|"[^"]*"|'[^']*')\s*=\s*(?=["'])/g;
 
-/** Drops full-line and trailing `#` comments that sit outside a quoted string. */
-function stripComment(line) {
+/**
+ * Drops `#` comments outside quoted strings. Returns the stripped text and the
+ * quote still open at its end (non-null only for an unterminated multi-line
+ * string, so the caller can keep joining physical lines).
+ */
+function scanLine(text) {
   let quote = null;
-  for (let i = 0; i < line.length; i++) {
-    const ch = line[i];
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
     if (quote) {
       if (ch === "\\" && quote === '"') i++;
-      else if (ch === quote) quote = null;
+      else if (text.startsWith(quote, i)) {
+        i += quote.length - 1;
+        quote = null;
+      }
+    } else if (TRIPLE_QUOTES.some((t) => text.startsWith(t, i))) {
+      quote = text.slice(i, i + 3);
+      i += 2;
     } else if (ch === '"' || ch === "'") quote = ch;
-    else if (ch === "#") return line.slice(0, i);
+    else if (ch === "#") return { stripped: text.slice(0, i), open: null };
   }
-  return line;
+  return { stripped: text, open: quote && quote.length === 3 ? quote : null };
 }
 
 /** Every quoted string in `text`, in order. */
 function stringsIn(text) {
-  return [...text.matchAll(STRING_LITERAL)].map((m) => m[1] ?? m[2]);
+  return [...text.matchAll(STRING_LITERAL)].map((m) => m[1] ?? m[2] ?? m[3] ?? m[4]);
+}
+
+const unquoteKey = (key) => key.replace(/^["']|["']$/g, "");
+
+/** Vars carried by the right-hand side of one `vars`-related assignment. */
+function varsFromValue(key, rhs) {
+  return stringsIn(rhs).map((value) => ({ key, value }));
 }
 
 /**
- * Reads the three keys this check cares about. `compatibilityFlags` is sorted
- * so order differences never read as drift.
+ * Reads an inline table (`{ A = "x", B = "y" }`). Returns null when `rhs` is
+ * not a closed single-line inline table, so the caller reports it.
+ */
+function inlineTableVars(rhs) {
+  const body = /^\s*\{([\s\S]*)\}\s*$/.exec(rhs)?.[1];
+  if (body === undefined) return null;
+  const entries = [...body.matchAll(INLINE_ENTRY)];
+  return entries.flatMap((entry, i) => {
+    const end = i + 1 < entries.length ? entries[i + 1].index : body.length;
+    const rest = body.slice(entry.index + entry[0].length, end);
+    return varsFromValue(unquoteKey(entry[1]), rest.split(/,\s*$/)[0]);
+  });
+}
+
+/** Joins physical lines so a multi-line string is one logical line; comments stripped. */
+function logicalLines(content) {
+  const lines = [];
+  let pending = null;
+  for (const raw of content.split(/\r?\n/)) {
+    const text = pending === null ? raw : `${pending}\n${raw}`;
+    const { stripped, open } = scanLine(text);
+    if (open) pending = text;
+    else {
+      pending = null;
+      lines.push(stripped);
+    }
+  }
+  return { lines, unterminated: pending !== null };
+}
+
+/** Handles one line inside a `[vars]`-like section or a `vars` key anywhere. */
+function readVarsLine(line, section, vars, unparsable) {
+  if (section !== null && VARS_SECTION.test(section)) {
+    const entry = KEY_VALUE.exec(line);
+    if (entry) vars.push(...varsFromValue(unquoteKey(entry[1]), entry[2]));
+    return;
+  }
+  const dotted = VARS_DOTTED.exec(line);
+  if (dotted) {
+    vars.push(...varsFromValue(unquoteKey(dotted[1]), dotted[2]));
+    return;
+  }
+  const assignment = VARS_ASSIGNMENT.exec(line);
+  if (!assignment) return;
+  const inline = inlineTableVars(assignment[1]);
+  if (inline === null) unparsable.push(`vars assignment in ${section ?? "top level"}`);
+  else vars.push(...inline);
+}
+
+/**
+ * Reads the keys this check cares about. `compatibilityFlags` is sorted so
+ * order differences never read as drift. `unparsable` lists constructs that
+ * could hide a secret and were not understood, so the check fails closed.
  */
 export function parseWranglerConfig(content) {
   const topLevel = [];
   const vars = [];
+  const unparsable = [];
+  const { lines, unterminated } = logicalLines(content);
+  if (unterminated) unparsable.push("unterminated multi-line string");
   let section = null;
-  for (const raw of content.split("\n")) {
-    const line = stripComment(raw);
+  for (const line of lines) {
     const header = SECTION_HEADER.exec(line);
     if (header) {
       section = header[1];
       continue;
     }
     if (section === null) topLevel.push(line);
-    else if (/(^|\.)vars$/.test(section)) {
-      const entry = /^\s*([A-Za-z0-9_"'-]+)\s*=\s*(.*)$/.exec(line);
-      const [value] = entry ? stringsIn(entry[2]) : [];
-      if (entry && value !== undefined) vars.push({ key: entry[1].replace(/["']/g, ""), value });
-    }
+    readVarsLine(line, section, vars, unparsable);
   }
   const top = topLevel.join("\n");
   const compatibilityDate = /^\s*compatibility_date\s*=\s*"([^"]*)"/m.exec(top)?.[1] ?? null;
   const flagsMatch = /^\s*compatibility_flags\s*=\s*\[([^\]]*)\]/m.exec(top);
   const compatibilityFlags = flagsMatch ? stringsIn(flagsMatch[1]).sort() : [];
-  return { compatibilityDate, compatibilityFlags, vars };
+  return { compatibilityDate, compatibilityFlags, vars, unparsable };
 }
 
 /** ISO date `MAX_AGE_MONTHS` before `now`; a date earlier than this is stale. */
@@ -158,18 +230,26 @@ function checkCanaryParity(file, parsed, parsedByFile) {
 }
 
 function checkLiteralSecrets(file, parsed) {
-  return parsed.vars.flatMap(({ key, value }) => {
-    const { matched, type } = scanForSecrets(value);
-    if (!matched) return [];
-    return [
-      {
-        rule: "literal-secret",
-        file,
-        identifier: key,
-        message: `${file}: [vars] ${key} holds a literal ${type}; use \`wrangler secret put\``,
-      },
-    ];
-  });
+  const unparsable = parsed.unparsable.map((what) => ({
+    rule: "unparsable-vars",
+    file,
+    identifier: what,
+    message: `${file}: cannot parse ${what}; vars were not scanned for secrets`,
+  }));
+  return unparsable.concat(
+    parsed.vars.flatMap(({ key, value }) => {
+      const { matched, type } = scanForSecrets(value);
+      if (!matched) return [];
+      return [
+        {
+          rule: "literal-secret",
+          file,
+          identifier: key,
+          message: `${file}: [vars] ${key} holds a literal ${type}; use \`wrangler secret put\``,
+        },
+      ];
+    })
+  );
 }
 
 /** Pure check over `{ file, content }` pairs — returns findings, never logs or exits. */

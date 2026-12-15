@@ -142,6 +142,62 @@ describe("checkWranglerConfigs", () => {
   });
 });
 
+describe("secret detection survives TOML shapes a line regex would skip (#12306 review)", () => {
+  const DATE = 'compatibility_date = "2026-03-25"';
+  const run = (content) =>
+    checkWranglerConfigs([{ file: "apps/a/wrangler.toml", content }], NOW).filter(
+      (f) => f.rule !== "compat-date-stale"
+    );
+  const expectSecretOn = (findings, key) => {
+    expect(findings).toHaveLength(1);
+    expect(findings[0]).toMatchObject({ rule: "literal-secret", identifier: key });
+    expect(findings[0].message).not.toContain(FAKE_AWS_KEY);
+  };
+
+  it("reads a top-level inline-table vars", () => {
+    expectSecretOn(
+      run(toml([DATE, `vars = { API_KEY = "${FAKE_AWS_KEY}", B = "ok" }`])),
+      "API_KEY"
+    );
+  });
+
+  it("reads an inline-table vars under [env.production]", () => {
+    const content = toml([DATE, "[env.production]", `vars = { API_KEY = "${FAKE_AWS_KEY}" }`]);
+    expectSecretOn(run(content), "API_KEY");
+  });
+
+  it("reads dotted vars.KEY keys", () => {
+    expectSecretOn(run(toml([DATE, `vars.TOKEN = "${FAKE_AWS_KEY}"`])), "TOKEN");
+  });
+
+  it("reports a vars assignment it cannot parse instead of skipping it", () => {
+    const findings = run(toml([DATE, "vars = something_else"]));
+    expect(findings.map((f) => f.rule)).toEqual(["unparsable-vars"]);
+  });
+
+  it("reads a multi-line string value in [vars]", () => {
+    const q = '"""';
+    const content = toml([DATE, "[vars]", `K = ${q}`, FAKE_AWS_KEY, q, 'B = "ok"']);
+    expectSecretOn(run(content), "K");
+  });
+
+  it("reports an unterminated multi-line string instead of skipping it", () => {
+    const content = toml([DATE, "[vars]", 'K = """', FAKE_AWS_KEY]);
+    expect(run(content).map((f) => f.rule)).toEqual(["unparsable-vars"]);
+  });
+
+  it("reads CRLF line endings", () => {
+    const content = `${DATE}\r\n[vars]\r\nK = "${FAKE_AWS_KEY}"\r\n`;
+    expectSecretOn(run(content), "K");
+  });
+
+  it("still parses the date and flags under CRLF", () => {
+    const parsed = parseWranglerConfig(`${DATE}\r\ncompatibility_flags = ["b", "a"]\r\n`);
+    expect(parsed.compatibilityDate).toBe("2026-03-25");
+    expect(parsed.compatibilityFlags).toEqual(["a", "b"]);
+  });
+});
+
 describe("applyAllowlist", () => {
   const finding = { rule: "compat-date-stale", file: "f.toml", identifier: "compatibility_date" };
 
