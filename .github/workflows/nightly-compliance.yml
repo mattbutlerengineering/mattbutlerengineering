@@ -236,16 +236,21 @@ jobs:
             echo "drift=false" >> "$GITHUB_OUTPUT"
             echo "No drift detected."
           fi
+          # No `|| echo 0` fallback: `grep -c` always prints a valid count
+          # (0 or more) to stdout even when it exits 1 on zero matches — the
+          # common case for a clean run. The `|| echo 0` used to fire on
+          # every zero-match count, printing a second "0" on its own line
+          # and splitting this summary across two lines ("Drift: 0" then
+          # "0 failures, N passes" on the next).
+          # Counted before the append so the report is never read and written
+          # in the same pipeline (SC2094).
+          # `|| true` only masks grep's exit 1 under bash -e; it prints nothing.
+          FAILS=$(grep -c '✗' /tmp/report.md || true)
+          PASSES=$(grep -c '✓' /tmp/report.md || true)
           {
             echo '## Summary'
             echo
-            # No `|| echo 0` fallback: `grep -c` always prints a valid count
-            # (0 or more) to stdout even when it exits 1 on zero matches — the
-            # common case for a clean run. The `|| echo 0` used to fire on
-            # every zero-match count, printing a second "0" on its own line
-            # and splitting this summary across two lines ("Drift: 0" then
-            # "0 failures, N passes" on the next).
-            echo "Drift: $(grep -c '✗' /tmp/report.md) failures, $(grep -c '✓' /tmp/report.md) passes"
+            echo "Drift: ${FAILS} failures, ${PASSES} passes"
           } >> /tmp/report.md
 
       - name: Upload report artifact

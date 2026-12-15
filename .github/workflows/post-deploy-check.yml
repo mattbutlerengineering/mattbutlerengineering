@@ -132,12 +132,14 @@ jobs:
           smoke_check "Users Health API" "https://api.mattbutlerengineering.com/api/v1/users/health" "status"
           smoke_check "Users Liveness" "https://api.mattbutlerengineering.com/health" "ok"
 
-          echo "timestamp=$TIMESTAMP" >> "$GITHUB_OUTPUT"
-          echo "pass_count=$PASS_COUNT" >> "$GITHUB_OUTPUT"
-          echo "fail_count=$FAIL_COUNT" >> "$GITHUB_OUTPUT"
-          echo "report<<REPORT_EOF" >> "$GITHUB_OUTPUT"
-          echo -e "$REPORT" >> "$GITHUB_OUTPUT"
-          echo "REPORT_EOF" >> "$GITHUB_OUTPUT"
+          {
+            echo "timestamp=$TIMESTAMP"
+            echo "pass_count=$PASS_COUNT"
+            echo "fail_count=$FAIL_COUNT"
+            echo "report<<REPORT_EOF"
+            echo -e "$REPORT"
+            echo "REPORT_EOF"
+          } >> "$GITHUB_OUTPUT"
 
           # Write step summary
           {
@@ -347,8 +349,8 @@ jobs:
           # same failure recurring on a new commit -- comment with the new
           # occurrence instead of filing a duplicate.
           if [ "$ACTION" = "skip" ]; then
-            printf 'Recurred on a new commit.\n\n**Commit:** `%s`\n**Run:** %s\n' \
-              "${SHORT_SHA:-unknown}" "$RUN_URL" > /tmp/api-surface-comment.md
+            printf 'Recurred on a new commit.\n\n**Commit:** %s\n**Run:** %s\n' \
+              "\`${SHORT_SHA:-unknown}\`" "$RUN_URL" > /tmp/api-surface-comment.md
             gh issue comment "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" --body-file /tmp/api-surface-comment.md
           fi
 
@@ -686,8 +688,8 @@ jobs:
           ISSUE_NUMBER=$(echo "$RESULT" | jq -r '.issueNumber')
 
           if [ "$ACTION" = "skip" ]; then
-            printf 'Recurred on a new commit.\n\n**Commit:** `%s`\n**Run:** %s\n' \
-              "${SHORT_SHA:-unknown}" "$RUN_URL" > /tmp/unverified-comment.md
+            printf 'Recurred on a new commit.\n\n**Commit:** %s\n**Run:** %s\n' \
+              "\`${SHORT_SHA:-unknown}\`" "$RUN_URL" > /tmp/unverified-comment.md
             gh issue comment "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" --body-file /tmp/unverified-comment.md
           fi
 

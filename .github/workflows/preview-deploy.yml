@@ -265,7 +265,7 @@ jobs:
             URLS="${URLS}- **Rialto**: $(cat preview-urls/preview-url-rialto-web/preview-url.txt)\n"
           fi
 
-          BODY=$(printf "## Preview Deployed\n\n${URLS}\n*Auto-deployed. Cleaned up on merge/close.*")
+          BODY=$(printf "## Preview Deployed\n\n%b\n*Auto-deployed. Cleaned up on merge/close.*" "$URLS")
 
           # jq does projection only; the decision — including the
           # github-actions[bot] author check — is scripts/preview-comment.mjs,

@@ -125,13 +125,17 @@ jobs:
         id: result
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            echo "marketing=true" >> "$GITHUB_OUTPUT"
-            echo "hospitality=true" >> "$GITHUB_OUTPUT"
-            echo "rialto-web=true" >> "$GITHUB_OUTPUT"
+            {
+              echo "marketing=true"
+              echo "hospitality=true"
+              echo "rialto-web=true"
+            } >> "$GITHUB_OUTPUT"
           else
-            echo "marketing=${{ steps.filter.outputs.marketing }}" >> "$GITHUB_OUTPUT"
-            echo "hospitality=${{ steps.filter.outputs.hospitality }}" >> "$GITHUB_OUTPUT"
-            echo "rialto-web=${{ steps.filter.outputs.rialto-web }}" >> "$GITHUB_OUTPUT"
+            {
+              echo "marketing=${{ steps.filter.outputs.marketing }}"
+              echo "hospitality=${{ steps.filter.outputs.hospitality }}"
+              echo "rialto-web=${{ steps.filter.outputs.rialto-web }}"
+            } >> "$GITHUB_OUTPUT"
           fi
 
   blocked:

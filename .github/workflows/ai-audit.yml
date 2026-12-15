@@ -83,9 +83,11 @@ jobs:
           ALL_PRS=$(jq 'length' /tmp/merged-prs.json)
           echo "all_count=$ALL_PRS" >> "$GITHUB_OUTPUT"
 
-          echo "ai_prs<<PRS_EOF" >> "$GITHUB_OUTPUT"
-          echo "$AI_PRS" >> "$GITHUB_OUTPUT"
-          echo "PRS_EOF" >> "$GITHUB_OUTPUT"
+          {
+            echo "ai_prs<<PRS_EOF"
+            echo "$AI_PRS"
+            echo "PRS_EOF"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Query AI-created issues
         id: issues
@@ -121,17 +123,17 @@ jobs:
           ACMM_COUNT=$(echo "$ACMM_ISSUES" | jq 'length')
           FAILED_COUNT=$(echo "$AGENT_FAILED" | jq 'length')
 
-          echo "audit_count=$AUDIT_COUNT" >> "$GITHUB_OUTPUT"
-          echo "acmm_count=$ACMM_COUNT" >> "$GITHUB_OUTPUT"
-          echo "failed_count=$FAILED_COUNT" >> "$GITHUB_OUTPUT"
-
-          echo "audit_issues<<AUDIT_EOF" >> "$GITHUB_OUTPUT"
-          echo "$AUDIT_ISSUES" >> "$GITHUB_OUTPUT"
-          echo "AUDIT_EOF" >> "$GITHUB_OUTPUT"
-
-          echo "agent_failed<<FAILED_EOF" >> "$GITHUB_OUTPUT"
-          echo "$AGENT_FAILED" >> "$GITHUB_OUTPUT"
-          echo "FAILED_EOF" >> "$GITHUB_OUTPUT"
+          {
+            echo "audit_count=$AUDIT_COUNT"
+            echo "acmm_count=$ACMM_COUNT"
+            echo "failed_count=$FAILED_COUNT"
+            echo "audit_issues<<AUDIT_EOF"
+            echo "$AUDIT_ISSUES"
+            echo "AUDIT_EOF"
+            echo "agent_failed<<FAILED_EOF"
+            echo "$AGENT_FAILED"
+            echo "FAILED_EOF"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Generate audit summary
         id: summary

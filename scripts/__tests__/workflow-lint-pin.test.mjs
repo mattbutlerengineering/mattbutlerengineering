@@ -12,7 +12,7 @@ const PINNED_VERSION = "1.7.12";
 // linux_amd64 tarball, from actionlint_1.7.12_checksums.txt on the release.
 const PINNED_SHA256 = "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8";
 /** Ratchet: the ignore list may only shrink. Lower this as findings are fixed. */
-const MAX_IGNORE_ENTRIES = 19;
+const MAX_IGNORE_ENTRIES = 0;
 
 describe("workflow-lint.yml actionlint pin (ADR-064, #12089)", () => {
   it("pins an exact version and the tarball checksum", () => {

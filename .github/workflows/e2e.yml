@@ -287,7 +287,7 @@ jobs:
       # fast with a one-line cause instead of a 49% test-failure smear.
       - name: Wait for Redis
         run: |
-          for i in $(seq 1 30); do
+          for _ in $(seq 1 30); do
             reply=$(docker exec ${{ job.services.redis.id }} redis-cli ping 2>/dev/null || true)
             if [ "$reply" = "PONG" ]; then
               echo "redis healthy (PING -> PONG)"
@@ -306,7 +306,7 @@ jobs:
           wait_for_health() {
             name="$1"
             url="$2"
-            for i in $(seq 1 60); do
+            for _ in $(seq 1 60); do
               # `|| true` keeps the loop alive under `set -e` when curl exits
               # non-zero (e.g. connection refused while the service is booting).
               http_code=$(curl -s -o /dev/null -w "%{http_code}" "$url" || true)

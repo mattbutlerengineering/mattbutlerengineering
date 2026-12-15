@@ -173,10 +173,12 @@ jobs:
           # changed. Every other scope is false so no test, deploy or
           # migration job starts on the scheduled run.
           if [ "$EVENT_NAME" = "schedule" ]; then
-            echo "has_code=false" >> "$GITHUB_OUTPUT"
-            echo "has_backend=false" >> "$GITHUB_OUTPUT"
-            echo "has_rialto=false" >> "$GITHUB_OUTPUT"
-            echo "has_container_changes=true" >> "$GITHUB_OUTPUT"
+            {
+              echo "has_code=false"
+              echo "has_backend=false"
+              echo "has_rialto=false"
+              echo "has_container_changes=true"
+            } >> "$GITHUB_OUTPUT"
             exit 0
           fi
           if [ "$EVENT_NAME" != "pull_request" ]; then
@@ -1106,7 +1108,11 @@ jobs:
         if: ${{ !cancelled() && steps.dry-run-changes.outputs.has_migrations == 'true' }}
         run: |
           for i in 1 2 3; do
-            docker pull postgres:16-alpine && break || (echo "Pull attempt $i failed, retrying in 10s..." && sleep 10)
+            if docker pull postgres:16-alpine; then
+              break
+            fi
+            echo "Pull attempt $i failed, retrying in 10s..."
+            sleep 10
           done
           docker run -d --name dryrun-postgres \
             -p 5433:5432 \
@@ -1115,7 +1121,10 @@ jobs:
             -e POSTGRES_DB=dryrun \
             postgres:16-alpine
           for i in $(seq 1 20); do
-            docker exec dryrun-postgres pg_isready -U dryrun && break || sleep 3
+            if docker exec dryrun-postgres pg_isready -U dryrun; then
+              break
+            fi
+            sleep 3
           done
 
       - name: Dry-run - install Prisma CLI
