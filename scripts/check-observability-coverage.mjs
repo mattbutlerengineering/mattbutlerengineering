@@ -37,16 +37,49 @@ const WORKFLOW_PATH = ".github/workflows/sentry-heartbeat.yml";
 const TARGETS_PATH = "scripts/sentry-heartbeat-targets.mjs";
 const ENTRY_FILES = ["src/index.ts", "src/main.tsx"];
 const SENTRY_IMPORT =
-  /(?:\bimport\s+(?:[\s\S]*?\s+from\s+)?|\brequire\s*\()\s*["']@mbe\/(?:sentry|service-bootstrap)(?:\/[^"']*)?["']/;
+  /(?:\bimport\s+(?:[\s\S]*?\s+from\s+)?|\b(?:import|require)\s*\()\s*["']@mbe\/(?:sentry|service-bootstrap)(?:\/[^"']*)?["']/;
 const GROUPS = ["services", "apps"];
 
 function readIfExists(path) {
   return existsSync(path) ? readFileSync(path, "utf-8") : "";
 }
 
-/** Drops block, `//` and `#` comments so a commented-out line never counts as a match. */
+/**
+ * Drops block, `//` and `#` comments so a commented-out line never counts as a match.
+ * Quoted strings pass through untouched, so `"src/*.ts"` or `"a # b"` never opens a
+ * comment. `//` and `#` only open a comment at a line start or after whitespace, which
+ * keeps URLs intact. `'` and `"` strings end at a newline, so a stray apostrophe in
+ * YAML prose cannot swallow the rest of the file.
+ */
 function stripComments(text) {
-  return text.replace(/\/\*[\s\S]*?\*\//g, " ").replace(/(^|\s)(?:\/\/|#).*$/gm, "$1");
+  let out = "";
+  let i = 0;
+  while (i < text.length) {
+    const ch = text[i];
+    const prev = i === 0 ? "\n" : text[i - 1];
+    if (ch === '"' || ch === "'" || ch === "`") {
+      let j = i + 1;
+      while (j < text.length && text[j] !== ch && !(ch !== "`" && text[j] === "\n")) {
+        j += text[j] === "\\" ? 2 : 1;
+      }
+      out += text.slice(i, j + 1);
+      i = j + 1;
+    } else if (ch === "/" && text[i + 1] === "*") {
+      const end = text.indexOf("*/", i + 2);
+      out += " ";
+      i = end === -1 ? text.length : end + 2;
+    } else if (
+      (i === 0 || /\s/.test(prev)) &&
+      (ch === "#" || (ch === "/" && text[i + 1] === "/"))
+    ) {
+      const end = text.indexOf("\n", i);
+      i = end === -1 ? text.length : end;
+    } else {
+      out += ch;
+      i += 1;
+    }
+  }
+  return out;
 }
 
 /** Splits `services/*` and `apps/*` into targets with a runtime entry and the rest. */
