@@ -9,9 +9,10 @@
  * shards, and running them one after another was the whole of that file's 54.6s in
  * CI's `Test (Node 22, rest)` leg.
  *
- * A listing only reads the spec tree: it starts no server, writes no file and shares
- * no state with the others, so nothing orders them. Starting them together trades
- * wall time for runner cores the test already has. Concurrency is pinned by
+ * A listing starts no server and writes no file of its own, but it does write
+ * Playwright's transpile cache, and cold listings racing on it disagreed on line
+ * numbers (#12337). So the first listing runs alone to warm the cache and the rest
+ * start together, which keeps most of the wall-time saving. The order is pinned by
  * `scripts/__tests__/playwright-shard-list.test.mjs`, so a later edit that awaits
  * them in a loop fails there instead of quietly costing the minutes back.
  *
@@ -39,8 +40,15 @@ export function shardListKey({ shard, weights }) {
  * @returns {Promise<Map<string, T>>}
  */
 export async function listAllShards(requests, listOne) {
-  // `map` starts every call before the first `await`, which is what makes these
-  // concurrent; awaiting inside a loop would serialize them again.
-  const lists = await Promise.all(requests.map((request) => listOne(request)));
+  // The first listing runs alone so it fills Playwright's transpile cache. Six cold
+  // listings started together raced on that cache and reported different line numbers
+  // for the same spec (#12337), which broke the shard test on main.
+  const [first, ...rest] = requests;
+  if (!first) return new Map();
+  const firstList = await listOne(first);
+  // `map` starts every remaining call before the first `await`, which is what makes
+  // these concurrent; awaiting inside a loop would serialize them again.
+  const restLists = await Promise.all(rest.map((request) => listOne(request)));
+  const lists = [firstList, ...restLists];
   return new Map(requests.map((request, index) => [shardListKey(request), lists[index]]));
 }
