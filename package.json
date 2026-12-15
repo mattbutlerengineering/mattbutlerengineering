@@ -13,7 +13,7 @@
     "bootstrap:worktree": "node scripts/bootstrap-worktree.mjs",
     "env:init": "pnpm --filter './services/*' exec sh -c '[ -f .env ] || cp .env.example .env'",
     "db:push": "pnpm --filter './services/*' exec prisma db push",
-    "db:generate": "pnpm --filter './services/*' exec prisma generate",
+    "db:generate": "turbo run db:generate",
     "repo-audit": "node scripts/run-repo-audit.mjs",
     "check:prettier": "node scripts/check-prettier.mjs",
     "check:boundaries": "depcruise apps services packages tools infrastructure/worker plugins scripts infrastructure/pulumi tests --config .dependency-cruiser.cjs",
