@@ -63,6 +63,9 @@ const ReservationsPage = lazy(() =>
 const GuestsPage = lazy(() =>
   import("./pages/GuestsPage.js").then((m) => ({ default: m.GuestsPage }))
 );
+const HostStandPage = lazy(() =>
+  import("./pages/HostStandPage.js").then((m) => ({ default: m.HostStandPage }))
+);
 const WaitlistPage = lazy(() =>
   import("./pages/WaitlistPage.js").then((m) => ({ default: m.WaitlistPage }))
 );
@@ -370,6 +373,14 @@ const router = createBrowserRouter(
               element: (
                 <Suspense fallback={<LoadingPage />}>
                   <GuestsPage />
+                </Suspense>
+              ),
+            },
+            {
+              path: "host",
+              element: (
+                <Suspense fallback={<LoadingPage />}>
+                  <HostStandPage />
                 </Suspense>
               ),
             },
