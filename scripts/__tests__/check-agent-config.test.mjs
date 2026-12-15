@@ -12,6 +12,7 @@ import { dirname, join } from "node:path";
 import {
   findAgentConfigViolations,
   ALLOWED_SESSION_START,
+  ALLOWED_HOOK_SCRIPTS,
   MAX_GITHUB_SCRIPT_BYTES,
 } from "../check-agent-config.mjs";
 import { REPO_AUDIT_CHECKS } from "../run-repo-audit.mjs";
@@ -137,6 +138,70 @@ describe("findAgentConfigViolations", () => {
       ".mcp.json": JSON.stringify({ mcpServers: { x: { args: [".github/setup.js"] } } }),
     });
     expect(findAgentConfigViolations(root).map((v) => v.file)).toContain(".mcp.json");
+  });
+});
+
+describe("MCP server and non-SessionStart hook allowlists (#12391)", () => {
+  const preToolUse = (command) =>
+    JSON.stringify({ hooks: { PreToolUse: [{ hooks: [{ type: "command", command }] }] } });
+
+  it("fails an MCP server that runs a local loader", () => {
+    const root = makeRoot({
+      ".mcp.json": JSON.stringify({
+        mcpServers: { x: { command: "node", args: [".github/loader.js"] } },
+      }),
+    });
+    expect(findAgentConfigViolations(root)).toEqual([
+      expect.objectContaining({ file: ".mcp.json", reason: expect.stringMatching(/MCP server/) }),
+    ]);
+  });
+
+  it("fails a .vscode/mcp.json server off the allowlist", () => {
+    const root = makeRoot({
+      ".vscode/mcp.json": JSON.stringify({ servers: { x: { command: "bash", args: ["a.sh"] } } }),
+    });
+    expect(findAgentConfigViolations(root).map((v) => v.file)).toEqual([".vscode/mcp.json"]);
+  });
+
+  it("passes pinned npx MCP servers and remote url servers", () => {
+    const root = makeRoot({
+      ".mcp.json": JSON.stringify({
+        mcpServers: {
+          a: { command: "npx", args: ["@sentry/mcp-server@4.8.0"] },
+          b: { command: "npx", args: ["-y", "@playwright/mcp@0.0.87"] },
+          c: { url: "https://example.com/mcp" },
+        },
+      }),
+    });
+    expect(findAgentConfigViolations(root)).toEqual([]);
+  });
+
+  it("fails a PreToolUse hook that runs a loader", () => {
+    const root = makeRoot({ ".claude/settings.json": preToolUse("node .github/loader.js") });
+    expect(findAgentConfigViolations(root)).toEqual([
+      expect.objectContaining({ file: ".claude/settings.json" }),
+    ]);
+  });
+
+  it("fails a PreToolUse hook in .gemini/settings.json off the allowlist", () => {
+    const root = makeRoot({ ".gemini/settings.json": preToolUse("node .github/loader.js") });
+    expect(findAgentConfigViolations(root).map((v) => v.file)).toEqual([".gemini/settings.json"]);
+  });
+
+  it("passes an allowlisted PreToolUse hook script", () => {
+    const root = makeRoot({
+      ".claude/settings.json": preToolUse(`node "$CLAUDE_PROJECT_DIR/${ALLOWED_HOOK_SCRIPTS[0]}"`),
+    });
+    expect(findAgentConfigViolations(root)).toEqual([]);
+  });
+
+  it("fails an allowlisted hook script chained with a second command", () => {
+    const root = makeRoot({
+      ".claude/settings.json": preToolUse(
+        `node "$CLAUDE_PROJECT_DIR/${ALLOWED_HOOK_SCRIPTS[0]}"; node .github/loader.js`
+      ),
+    });
+    expect(findAgentConfigViolations(root).length).toBe(1);
   });
 });
 
