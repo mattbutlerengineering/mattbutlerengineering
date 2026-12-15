@@ -227,6 +227,11 @@ export const REPO_AUDIT_CHECKS = [
     command: "node",
     args: ["scripts/check-workflow-permissions.mjs"],
   },
+  {
+    name: "check-ts-escape-hatches",
+    command: "node",
+    args: ["scripts/check-ts-escape-hatches.mjs"],
+  },
 ];
 
 /**
