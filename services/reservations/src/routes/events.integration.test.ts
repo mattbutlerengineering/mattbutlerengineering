@@ -385,3 +385,151 @@ describe("SSE stream venue authorization (issue #4016)", () => {
     expect(lookup).not.toHaveBeenCalled();
   });
 });
+
+const PAST_DEBOUNCE_MS = 400;
+
+describe("POST /api/v1/events/presence (Host Stand presence)", () => {
+  let app: FastifyInstance;
+
+  const staffPayload = (sub: string, extra: Record<string, unknown> = {}) => ({
+    sub,
+    email: `${sub}@secret.example.com`,
+    permissions: ["staff"],
+    exp: Math.floor(Date.now() / 1000) + 3600,
+    iat: Math.floor(Date.now() / 1000),
+    ...extra,
+  });
+
+  const asUser = (sub: string, extra: Record<string, unknown> = {}) => {
+    vi.mocked(jwtVerify).mockResolvedValue({
+      payload: staffPayload(sub, extra),
+      protectedHeader: { alg: "RS256" },
+    } as never);
+  };
+
+  /** Real time longer than the 250 ms broadcast debounce, to prove nothing more is emitted. */
+  const pastDebounce = () => new Promise((resolve) => setTimeout(resolve, PAST_DEBOUNCE_MS));
+
+  const post = (body: unknown, token = "tok") =>
+    app.inject({
+      method: "POST",
+      url: "/api/v1/events/presence",
+      headers: { authorization: `Bearer ${token}` },
+      payload: body as object,
+    });
+
+  /** Collects every presence:changed event the emitter fires. */
+  const collectPresence = () => {
+    const seen: Array<{ venueId: string; data: { users: Array<Record<string, unknown>> } }> = [];
+    app.reservationEvents.on("change", (event: { type: string; venueId: string; data: never }) => {
+      if (event.type === "presence:changed")
+        seen.push({ venueId: event.venueId, data: event.data });
+    });
+    return seen;
+  };
+
+  const memberOf = (...venues: string[]) =>
+    vi
+      .fn<VenueMembershipLookup>()
+      .mockImplementation(async (_sub, venueId) => venues.includes(venueId));
+
+  const startApp = async (lookup: VenueMembershipLookup) => {
+    app = await buildApp({ logger: false, venueMembershipLookup: lookup });
+    await app.ready();
+  };
+
+  beforeEach(() => {
+    process.env.AUTH_AUTHORITY = "https://test.auth0.com";
+    process.env.AUTH_AUDIENCE = "https://api.test.com";
+    vi.mocked(jwtVerify).mockReset();
+  });
+
+  afterEach(async () => {
+    await app?.close();
+  });
+
+  it("replies 204 and emits one snapshot listing both users, never an email", async () => {
+    await startApp(memberOf("venue-1"));
+    const seen = collectPresence();
+
+    asUser("auth0|ana", { name: "Ana" });
+    expect(
+      (await post({ venueId: "venue-1", focus: { kind: "table", id: "t1" } })).statusCode
+    ).toBe(204);
+    asUser("auth0|bo");
+    expect((await post({ venueId: "venue-1" })).statusCode).toBe(204);
+
+    await vi.waitFor(() => expect(seen).toHaveLength(1));
+    const users = seen[0]?.data.users ?? [];
+    expect(users).toEqual([
+      {
+        userId: "auth0|ana",
+        name: "Ana",
+        colorIndex: 0,
+        focus: { kind: "table", id: "t1" },
+        action: "viewing",
+      },
+      { userId: "auth0|bo", name: null, colorIndex: 1, focus: null, action: "viewing" },
+    ]);
+    expect(JSON.stringify(seen)).not.toContain("secret.example.com");
+  });
+
+  it("emits one snapshot for the same heartbeat delivered twice", async () => {
+    await startApp(memberOf("venue-1"));
+    const seen = collectPresence();
+    asUser("auth0|ana");
+    await post({ venueId: "venue-1" });
+    await post({ venueId: "venue-1" });
+    await vi.waitFor(() => expect(seen).toHaveLength(1));
+    await pastDebounce();
+    expect(seen).toHaveLength(1);
+  });
+
+  it("returns 403 for a non-member, touching nothing and emitting nothing", async () => {
+    await startApp(memberOf("venue-1"));
+    const seen = collectPresence();
+    asUser("auth0|outsider");
+    const response = await post({ venueId: "venue-B" });
+    expect(response.statusCode).toBe(403);
+    await pastDebounce();
+    expect(seen).toEqual([]);
+  });
+
+  it("returns 401 when unauthenticated", async () => {
+    await startApp(memberOf("venue-1"));
+    const response = await app.inject({
+      method: "POST",
+      url: "/api/v1/events/presence",
+      payload: { venueId: "venue-1" },
+    });
+    expect(response.statusCode).toBe(401);
+  });
+
+  it("returns 400 for an unknown focus kind or an id over 64 characters", async () => {
+    await startApp(memberOf("venue-1"));
+    asUser("auth0|ana");
+    const badKind = await post({ venueId: "venue-1", focus: { kind: "chair", id: "x" } });
+    const longId = await post({ venueId: "venue-1", focus: { kind: "table", id: "x".repeat(65) } });
+    expect(badKind.statusCode).toBe(400);
+    expect(longId.statusCode).toBe(400);
+  });
+
+  // The two-stream venue-boundary test lives in events.presence-stream.integration.test.ts:
+  // the module-level SSE per-IP cap (10) is already used up by this file's streams.
+  it("returns 429 with Retry-After on the 31st request in a minute, other users unaffected", async () => {
+    await startApp(memberOf("venue-1"));
+    asUser("auth0|ana");
+    const codes: number[] = [];
+    let last: Awaited<ReturnType<typeof post>> | undefined;
+    for (let i = 0; i < 31; i += 1) {
+      last = await post({ venueId: "venue-1" });
+      codes.push(last.statusCode);
+    }
+    expect(codes.slice(0, 30).every((code) => code === 204)).toBe(true);
+    expect(codes[30]).toBe(429);
+    expect(last?.headers["retry-after"]).toBeDefined();
+
+    asUser("auth0|bo");
+    expect((await post({ venueId: "venue-1" })).statusCode).toBe(204);
+  });
+});

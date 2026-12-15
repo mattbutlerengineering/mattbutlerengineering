@@ -58,6 +58,9 @@ const UNSCOPED_ROUTES: Readonly<Record<string, UnscopedReason>> = {
   // all-venue stream (#4016), which venueScoped cannot express. The route keeps
   // its own requireVenueAccess guard.
   "GET /api/v1/events/stream": "cross-venue fan-out (admin)",
+  // Host Stand presence: keeps its own requireVenueAccess guard (ADR-020), but
+  // touches only an in-memory store, never a venue table, so there is no RLS context to enter.
+  "POST /api/v1/events/presence": "infra (no venue data)",
   // Matt ruling 2026-10-10 (same as the stream): venueId is optional on both,
   // and an admin who names no venue gets an unfiltered all-venue list / creates
   // a venue-less table, which venueScoped cannot express. Both keep their own

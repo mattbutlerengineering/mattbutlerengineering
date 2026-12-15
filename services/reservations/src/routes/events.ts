@@ -1,18 +1,31 @@
-import type { FastifyInstance, FastifyRequest, FastifyReply } from "fastify";
+import type {
+  FastifyInstance,
+  FastifyRequest,
+  FastifyReply,
+  preHandlerAsyncHookHandler,
+} from "fastify";
 import {
   createProblemDetails,
   eventsStreamQueryJsonSchema,
+  presenceHeartbeatBodyJsonSchema,
   deriveTableDisplayStatus,
+  type PresenceAction,
+  type PresenceChangedEventData,
+  type PresenceFocus,
   type Reservation,
   type TableStatusDelta,
 } from "@mbe/types";
 import { requireAuth, requireVenueAccess } from "@mbe/auth/fastify";
 import type { ReservationEvent } from "../services/events.js";
+import { InMemoryPresenceStore, PresenceBroadcaster } from "../services/presence-store.js";
 import { SseConnectionManager } from "../services/sse-connection-manager.js";
-import { queryVenueId } from "./named-venue.js";
+import { bodyVenueId, queryVenueId } from "./named-venue.js";
 
 /** Shared connection manager — one per process. */
 const connectionManager = new SseConnectionManager();
+
+/** Heartbeat is about every 10 s (6 per minute); 30 leaves room for bursts of focus changes. */
+const PRESENCE_RATE_LIMIT = { max: 30, timeWindow: "1 minute" } as const;
 
 /**
  * Domain event types whose `data` is a `Reservation` representing a
@@ -63,6 +76,83 @@ export async function eventRoutes(fastify: FastifyInstance): Promise<void> {
     const changes = deriveTableStatusDelta(event);
     fastify.reservationEvents.emitTableStatusChanged(event.venueId, changes);
   });
+
+  // Host Stand presence. The route sees only the PresenceStore interface (via
+  // the broadcaster); swap the implementation here if a shared backend is needed.
+  const presence = new PresenceBroadcaster(
+    new InMemoryPresenceStore(),
+    (venueId: string, data: PresenceChangedEventData) =>
+      fastify.reservationEvents.emitChange({
+        type: "presence:changed",
+        venueId,
+        timestamp: new Date().toISOString(),
+        data,
+      })
+  );
+  presence.start();
+  fastify.addHook("onClose", async () => presence.stop());
+
+  // Enforced by hand: a route-level `config.rateLimit` would replace the global
+  // limiter, and `@fastify/rate-limit` runs only one limiter per request
+  // (.claude/rules/gotchas-fastify.md). Keyed by user so a colleague is unaffected.
+  const presenceLimiter = fastify.createRateLimit({
+    ...PRESENCE_RATE_LIMIT,
+    keyGenerator: (request: FastifyRequest) => request.user?.raw.sub ?? request.ip,
+  });
+
+  const enforcePresenceLimit: preHandlerAsyncHookHandler = async (request, reply) => {
+    const limit = await presenceLimiter(request);
+    if (limit.isAllowed || !limit.isExceeded) return;
+
+    reply.header("Retry-After", limit.ttlInSeconds);
+    return reply.status(429).send({
+      type: "https://httpproblems.com/http-status/429",
+      title: "Too Many Requests",
+      status: 429,
+      detail: `Rate limit exceeded. Retry after ${limit.ttlInSeconds} seconds.`,
+      retryAfter: limit.ttlInSeconds,
+    });
+  };
+
+  // POST /events/presence - staff heartbeat (who is looking at / seating what)
+  fastify.post<{
+    Body: { venueId: string; focus?: PresenceFocus | null; action?: PresenceAction };
+  }>(
+    "/presence",
+    {
+      preHandler: [
+        requireAuth,
+        requireVenueAccess(fastify.venueMembershipLookup, bodyVenueId),
+        enforcePresenceLimit,
+      ],
+      schema: {
+        summary: "Send a staff presence heartbeat",
+        operationId: "postPresence",
+        description:
+          "Host Stand heartbeat (about every 10 s). The caller must be a member of venueId. " +
+          "Changes are broadcast to that venue's SSE streams as `presence:changed` snapshots.",
+        tags: ["Events"],
+        body: presenceHeartbeatBodyJsonSchema,
+        response: {
+          204: { description: "Heartbeat recorded", type: "null" },
+        },
+      },
+    },
+    async (request, reply) => {
+      const { venueId, focus, action } = request.body;
+      const user = request.user;
+      // requireAuth guarantees a user; fail closed if that ever stops being true.
+      if (!user) {
+        return reply.code(401).send(createProblemDetails(401, "Unauthorized", "Sign in required"));
+      }
+      presence.heartbeat(
+        venueId,
+        { userId: user.raw.sub ?? user.id, name: user.name ?? null },
+        { focus, action }
+      );
+      return reply.code(204).send();
+    }
+  );
 
   // GET /events/stream - Server-Sent Events stream
   fastify.get<{
