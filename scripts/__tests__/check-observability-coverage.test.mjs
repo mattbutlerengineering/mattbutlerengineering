@@ -114,6 +114,16 @@ describe("findObservabilityGaps", () => {
     expect(findObservabilityGaps(root).findings).toEqual([]);
   });
 
+  it("keeps an unquoted URL and a mid-word # so a later service name still counts", () => {
+    const root = fixture({
+      "services/billing/src/index.ts": INIT_SERVICE,
+      "services/ledger/src/index.ts": INIT_SERVICE,
+      [TARGETS_PATH]: HEARTBEAT,
+      [WORKFLOW_PATH]: 'url: https://x.io/probe "billing-api"\nfoo: a#b "ledger-api"\n',
+    });
+    expect(findObservabilityGaps(root).findings).toEqual([]);
+  });
+
   it("does not treat a # inside a string as a comment", () => {
     const root = fixture({
       "services/billing/src/index.ts":

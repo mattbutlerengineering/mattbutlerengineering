@@ -68,7 +68,10 @@ function stripComments(text) {
       const end = text.indexOf("*/", i + 2);
       out += " ";
       i = end === -1 ? text.length : end + 2;
-    } else if (/\s|^/.test(prev) && (ch === "#" || (ch === "/" && text[i + 1] === "/"))) {
+    } else if (
+      (i === 0 || /\s/.test(prev)) &&
+      (ch === "#" || (ch === "/" && text[i + 1] === "/"))
+    ) {
       const end = text.indexOf("\n", i);
       i = end === -1 ? text.length : end;
     } else {
