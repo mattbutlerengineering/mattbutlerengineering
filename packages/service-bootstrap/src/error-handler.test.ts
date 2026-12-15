@@ -62,6 +62,33 @@ describe("errorHandlerPlugin", () => {
     });
   });
 
+  it("sends problem bodies as application/problem+json", async () => {
+    const res = await app.inject({ method: "GET", url: "/error" });
+    expect(res.headers["content-type"]).toContain("application/problem+json");
+  });
+
+  it("re-types a problem body a route sent directly as application/json", async () => {
+    const direct = Fastify({ logger: false });
+    await direct.register(errorHandlerPlugin);
+    direct.get("/direct-401", async (_req, reply) =>
+      reply.code(401).send({ type: "about:blank", title: "Unauthorized", status: 401, detail: "x" })
+    );
+    direct.get("/plain-400", async (_req, reply) =>
+      // eslint-disable-next-line mbe-local/require-rfc-7807-errors -- deliberately not a problem body
+      reply.code(400).send({ error: "nope" })
+    );
+    direct.get("/ok", async () => ({ type: "x", title: "y", status: 200 }));
+    const res = await direct.inject({ method: "GET", url: "/direct-401" });
+    expect(res.headers["content-type"]).toContain("application/problem+json");
+    expect(
+      (await direct.inject({ method: "GET", url: "/plain-400" })).headers["content-type"]
+    ).toContain("application/json");
+    expect((await direct.inject({ method: "GET", url: "/ok" })).headers["content-type"]).toContain(
+      "application/json"
+    );
+    await direct.close();
+  });
+
   it("handles AJV validation errors", async () => {
     const app = Fastify({ logger: false });
     await app.register(errorHandlerPlugin);

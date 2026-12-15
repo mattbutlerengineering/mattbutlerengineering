@@ -31,7 +31,7 @@ Part 3/10c of #12009. Of the two remaining audit gaps, this one was picked first
 - The same collector also records every response with status 400 or above (an `onSend` hook on the app), keyed `METHOD /route-pattern`, or `METHOD (unmatched)` when no route matched.
 - `assertProblemResponses(collector, allowlist)` fails any such response whose body is not a JSON object with `type`, `title` and `status`, or whose `status` member differs from the HTTP status. It also fails when no error response was observed, so a service test must send probes that provoke a 404 and a 401.
 - Each service's `src/route-contract.test.ts` sends those two probes. Responses that predate the check sit in an inline allowlist of response keys that only shrinks (an entry whose responses now conform, or that never occurred, fails). Today each service lists `GET (unmatched)`: the not-found body deliberately mirrors Fastify's default (see `create-service-app.ts`).
-- Not asserted: the media type. Error bodies are sent as `application/json`, not `application/problem+json` as RFC 9457 names it (the audit left this unverified; the probe confirmed it). Changing that alters live responses, so it is a separate change.
+- Asserted: the media type. Error bodies are sent as `application/problem+json` (RFC 9457): the shared error handler and not-found handler set it, and an `onSend` hook in `errorHandlerPlugin` re-types problem bodies that routes or auth hooks send directly (#12273). `assertProblemResponses` fails any other content type, and the `GET (unmatched)` allowlist entries are gone.
 - The check proves the shape for the responses a probe provokes, not for every handler.
 
 ## Consequences
