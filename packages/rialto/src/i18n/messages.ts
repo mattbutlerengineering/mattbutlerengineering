@@ -245,6 +245,16 @@ export interface RialtoMessages {
   readonly send: string;
   /** ChatPanel button that stops a streaming reply. */
   readonly stop: string;
+  /** ChatPanel microphone button that starts dictation. */
+  readonly voiceStart: string;
+  /** ChatPanel microphone button that stops dictation. */
+  readonly voiceStop: string;
+  /** ChatPanel status shown while the microphone is listening. */
+  readonly voiceListening: string;
+  /** ChatPanel message when the browser blocks the microphone. */
+  readonly voiceBlocked: string;
+  /** ChatPanel message when dictation stops for any other reason. */
+  readonly voiceFailed: string;
   /** ChatPanel button that ends the conversation and starts an empty one. */
   readonly newChat: string;
   /** ChatPanel button above the first message when older stored messages can be loaded. */
@@ -599,6 +609,11 @@ export const enUS: RialtoMessages = {
   chatPlaceholder: "Ask about availability, reservations...",
   send: "Send",
   stop: "Stop",
+  voiceStart: "Start voice input",
+  voiceStop: "Stop voice input",
+  voiceListening: "Listening…",
+  voiceBlocked: "The microphone is blocked. Allow it in your browser settings to dictate.",
+  voiceFailed: "Voice input stopped. Try again.",
   newChat: "New chat",
   earlierMessages: "Show earlier messages",
   chatSaving:

@@ -22,6 +22,7 @@ import { HandoffCard, type HandoffPhase } from "./HandoffCard.js";
 import { ReplyFeedback } from "./ReplyFeedback.js";
 import { useReplyFeedback } from "./useReplyFeedback.js";
 import { useReplyAnnouncement } from "./useReplyAnnouncement.js";
+import { useSpeechInput } from "./useSpeechInput.js";
 import { VisuallyHidden } from "../VisuallyHidden/VisuallyHidden.js";
 import { Drawer } from "../Drawer/Drawer.js";
 import { PromptStarters, type Starter } from "../PromptStarters/PromptStarters.js";
@@ -233,6 +234,11 @@ export interface ChatPanelProps {
   onHandoff?: (request: HandoffRequest) => Promise<void>;
   /** What the manager would receive (reason, summary, next step) and who they are. Needs `onHandoff`. */
   handoffDraft?: HandoffDraft;
+  /**
+   * Adds a microphone button to the composer for dictation. It appears only where the browser
+   * can listen. What is heard lands in the composer for staff to review; nothing is sent.
+   */
+  voiceInput?: boolean;
 }
 
 export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function ChatPanel(
@@ -260,11 +266,15 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
     onUndo,
     onHandoff,
     handoffDraft,
+    voiceInput = false,
   },
   ref
 ) {
   const { messages: t, locale } = useRialtoLocale();
   const [inputValue, setInputValue] = useState("");
+  const voice = useSpeechInput(voiceInput, (phrase) =>
+    setInputValue((current) => (current.trim() ? `${current.trimEnd()} ${phrase}` : phrase))
+  );
   // null: no handoff started. A finished handoff stays `waiting` for the life of the panel.
   const [handoffPhase, setHandoffPhase] = useState<HandoffPhase | null>(null);
   const handedOff = handoffPhase === "sending" || handoffPhase === "waiting";
@@ -819,6 +829,16 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
           />
         </div>
       )}
+      {voice.supported && (voice.listening || voice.error) && (
+        // Not a status region: the panel has one already, and the pressed button says "listening".
+        <div className={styles.composerNote} role={voice.error ? "alert" : undefined}>
+          {voice.error === "blocked"
+            ? t.voiceBlocked
+            : voice.error === "failed"
+              ? t.voiceFailed
+              : t.voiceListening}
+        </div>
+      )}
       <div className={styles.inputBar}>
         <div className={styles.composer} data-sizer={inputValue || t.chatPlaceholder}>
           <textarea
@@ -833,6 +853,27 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
             rows={1}
           />
         </div>
+        {voice.supported && (
+          <button
+            type="button"
+            className={styles.voiceButton}
+            aria-pressed={voice.listening}
+            aria-label={voice.listening ? t.voiceStop : t.voiceStart}
+            onClick={voice.toggle}
+            disabled={handedOff}
+          >
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
+              <rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor" />
+              <path
+                d="M6 11a6 6 0 0 0 12 0M12 17v4"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+              />
+            </svg>
+          </button>
+        )}
         {isStreaming ? (
           <button
             className={styles.sendButton}

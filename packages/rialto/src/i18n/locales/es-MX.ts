@@ -96,6 +96,12 @@ export const esMX: RialtoMessages = {
   chatPlaceholder: "Pregunta sobre disponibilidad, reservaciones...",
   send: "Enviar",
   stop: "Detener",
+  voiceStart: "Iniciar entrada de voz",
+  voiceStop: "Detener entrada de voz",
+  voiceListening: "Escuchando…",
+  voiceBlocked:
+    "El micrófono está bloqueado. Permítelo en la configuración del navegador para dictar.",
+  voiceFailed: "La entrada de voz se detuvo. Inténtalo de nuevo.",
   newChat: "Nueva conversación",
   earlierMessages: "Mostrar mensajes anteriores",
   chatSaving:
