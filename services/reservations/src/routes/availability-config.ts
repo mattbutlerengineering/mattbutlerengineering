@@ -76,6 +76,7 @@ export const availabilityConfigRoutes: FastifyPluginAsync = async (fastify) => {
           venueId,
           actorId: request.user?.id ?? "unknown",
           actorName: actorNameOf(request.user),
+          actedVia: request.actedVia,
           body: request.body,
           now: new Date(),
         });

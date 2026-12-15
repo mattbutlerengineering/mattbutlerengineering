@@ -91,10 +91,47 @@ describe("NightShowcase", () => {
     expect(spy).not.toHaveBeenCalled();
   });
 
+  it("scrolls to the step named by the URL hash on mount, since the browser's own scroll ran before it existed", () => {
+    window.location.hash = "#prep";
+    render(<NightShowcase />);
+    window.location.hash = "";
+    expect(screen.getAllByTestId("night-step")[1]!.scrollIntoView).toHaveBeenCalled();
+  });
+
+  it("moves focus to the step after a hash landing, without a second scroll", () => {
+    window.location.hash = "#prep";
+    render(<NightShowcase />);
+    window.location.hash = "";
+    const step = screen.getAllByTestId("night-step")[1]!;
+    expect(document.activeElement).toBe(step);
+    expect(step.getAttribute("tabindex")).toBe("-1");
+    expect(Element.prototype.scrollIntoView).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves focus alone for a hash that is not a night step", () => {
+    window.location.hash = "#nope";
+    render(<NightShowcase />);
+    window.location.hash = "";
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it("does not scroll for a hash that is not a night step", () => {
+    window.location.hash = "#nope";
+    render(<NightShowcase />);
+    window.location.hash = "";
+    expect(Element.prototype.scrollIntoView).not.toHaveBeenCalled();
+  });
+
   it("marks the step in view as current in the nav", () => {
     render(<NightShowcase />);
     setIntersecting(2, true);
     expect(screen.getByRole("button", { name: /17:00/ }).getAttribute("aria-current")).toBe("step");
+  });
+
+  it("plays every step at once where IntersectionObserver is missing", () => {
+    vi.stubGlobal("IntersectionObserver", undefined);
+    render(<NightShowcase />);
+    expect(playing().every(Boolean)).toBe(true);
   });
 
   it("shows every step static under reduced motion", () => {
@@ -103,5 +140,35 @@ describe("NightShowcase", () => {
     setIntersecting(1, true);
     expect(playing().every((p) => !p)).toBe(true);
     expect(screen.getAllByTestId("night-step")).toHaveLength(9);
+  });
+
+  it("draws the paper street in the first three steps and leaves the rest for later slices", () => {
+    render(<NightShowcase />);
+    const hasStreet = screen
+      .getAllByTestId("night-step")
+      .map((step) => step.querySelector("[data-testid='paper-street']") !== null);
+    expect(hasStreet).toEqual([true, true, true, false, false, false, false, false, false]);
+  });
+
+  it("lights the sign and fills the book only at the doors", () => {
+    render(<NightShowcase />);
+    const steps = screen.getAllByTestId("night-step");
+    const lit = [0, 1, 2].map((i) =>
+      steps[i]!.querySelector("[data-testid='paper-street']")!.hasAttribute("data-lit")
+    );
+    const rows = [0, 1, 2].map((i) => steps[i]!.querySelectorAll("[data-part='book-row']").length);
+    expect(lit).toEqual([false, false, true]);
+    expect(rows).toEqual([0, 0, 6]);
+  });
+
+  it("lets the step decide when its street plays", () => {
+    render(<NightShowcase />);
+    const street = (i: number) =>
+      screen.getAllByTestId("night-step")[i]!.querySelector("[data-testid='paper-street']")!;
+    setIntersecting(2, true);
+    expect(street(2).hasAttribute("data-playing")).toBe(true);
+    expect(street(1).hasAttribute("data-playing")).toBe(false);
+    setIntersecting(2, false);
+    expect(street(2).hasAttribute("data-playing")).toBe(false);
   });
 });

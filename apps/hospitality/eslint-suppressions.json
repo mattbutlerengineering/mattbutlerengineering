@@ -22,11 +22,6 @@
       "count": 2
     }
   },
-  "e2e/availability-holidays-copy.spec.ts": {
-    "playwright/no-raw-locators": {
-      "count": 2
-    }
-  },
   "e2e/availability-interaction-baselines.spec.ts": {
     "playwright/no-raw-locators": {
       "count": 1
@@ -75,11 +70,6 @@
   "e2e/create-reservation.spec.ts": {
     "playwright/no-useless-not": {
       "count": 3
-    }
-  },
-  "e2e/dashboard.spec.ts": {
-    "playwright/no-raw-locators": {
-      "count": 2
     }
   },
   "e2e/deposit-enabled-config.spec.ts": {
@@ -191,11 +181,6 @@
   },
   "e2e/visual.spec.ts": {
     "playwright/no-networkidle": {
-      "count": 1
-    }
-  },
-  "e2e/waitlist.spec.ts": {
-    "playwright/no-raw-locators": {
       "count": 1
     }
   },

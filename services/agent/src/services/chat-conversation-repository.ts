@@ -67,6 +67,14 @@ export interface ChatConversationRepository {
     state: Exclude<ProposalState, "pending">
   ): Promise<ProposalResult>;
   remove(scope: Scope): Promise<boolean>;
+  /** Hard-deletes up to `limit` conversations last updated before `cutoff`; returns how many went. */
+  purgeExpired(cutoff: Date, limit: number): Promise<number>;
+  /** Venue-owner purge of any author's conversation in the venue, with one audit row, atomically. */
+  purgeAsOwner(input: {
+    readonly id: string;
+    readonly venueId: string;
+    readonly purgedByUserId: string;
+  }): Promise<boolean>;
 }
 
 function titleFrom(content: string): string {
@@ -201,6 +209,34 @@ export const prismaChatConversationRepository: ChatConversationRepository = {
     const gone = await prisma.chatConversation.deleteMany({ where: { id, userId, venueId } });
     return gone.count === 1;
   },
+
+  async purgeExpired(cutoff, limit) {
+    const expired = await prisma.chatConversation.findMany({
+      where: { updatedAt: { lt: cutoff } },
+      select: { id: true },
+      take: limit,
+    });
+    if (expired.length === 0) return 0;
+    // Messages go with their conversation (ON DELETE CASCADE). The cutoff is repeated so a
+    // thread that was written to after the read is kept.
+    const gone = await prisma.chatConversation.deleteMany({
+      where: { id: { in: expired.map((c) => c.id) }, updatedAt: { lt: cutoff } },
+    });
+    return gone.count;
+  },
+
+  async purgeAsOwner({ id, venueId, purgedByUserId }) {
+    return prisma.$transaction(async (tx) => {
+      const found = await tx.chatConversation.findFirst({
+        where: { id, venueId },
+        select: { id: true },
+      });
+      if (!found) return false;
+      await tx.chatConversation.deleteMany({ where: { id, venueId } });
+      await tx.chatPurgeAudit.create({ data: { venueId, conversationId: id, purgedByUserId } });
+      return true;
+    });
+  },
 };
 
 interface MemoryConversation extends ConversationSummary {
@@ -211,7 +247,14 @@ interface MemoryConversation extends ConversationSummary {
 /** In-memory repository with the same contract, for route tests. */
 export function createMemoryChatConversationRepository(): ChatConversationRepository & {
   rowCounts(): { conversations: number; messages: number };
+  audits(): { venueId: string; conversationId: string; purgedByUserId: string; purgedAt: Date }[];
 } {
+  const auditRows: {
+    venueId: string;
+    conversationId: string;
+    purgedByUserId: string;
+    purgedAt: Date;
+  }[] = [];
   const conversations = new Map<string, MemoryConversation>();
   const messages = new Map<string, StoredMessage[]>();
   const owned = ({ id, userId, venueId }: Scope) => {
@@ -286,6 +329,27 @@ export function createMemoryChatConversationRepository(): ChatConversationReposi
       conversations.delete(c.id);
       messages.delete(c.id);
       return true;
+    },
+    async purgeExpired(cutoff, limit) {
+      const expired = [...conversations.values()]
+        .filter((c) => c.updatedAt < cutoff)
+        .slice(0, limit);
+      for (const c of expired) {
+        conversations.delete(c.id);
+        messages.delete(c.id);
+      }
+      return expired.length;
+    },
+    async purgeAsOwner({ id, venueId, purgedByUserId }) {
+      const c = conversations.get(id);
+      if (!c || c.venueId !== venueId) return false;
+      conversations.delete(id);
+      messages.delete(id);
+      auditRows.push({ venueId, conversationId: id, purgedByUserId, purgedAt: new Date() });
+      return true;
+    },
+    audits() {
+      return auditRows;
     },
     rowCounts() {
       return {

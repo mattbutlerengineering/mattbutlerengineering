@@ -215,7 +215,8 @@ export const tableRoutes: FastifyPluginAsync = async (fastify) => {
         const table = await tableService.updateStatus(
           request.params.id,
           request.body.status,
-          request.user?.id
+          request.user?.id,
+          request.actedVia
         );
         if (!table) throw tableNotFound();
         fastify.reservationEvents.emitTableUpdated(table);

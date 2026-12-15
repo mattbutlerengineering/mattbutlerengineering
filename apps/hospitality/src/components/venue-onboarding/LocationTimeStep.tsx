@@ -209,6 +209,10 @@ export function LocationTimeStep({
               onChange({ ...data, ianaTimezone: option.value });
               onValidate?.();
             }}
+            // Autocomplete also accepts free text; leaving without picking a suggestion must not
+            // leave the box showing something other than the saved zone (every booking time for
+            // this venue reads off `data.ianaTimezone`, not the box's text).
+            onBlur={() => setTzSearch(selectedTzLabel)}
             emptyText={t("onboarding.locationTime.timezoneEmpty")}
             error={errors.ianaTimezone !== undefined}
             hint={errors.ianaTimezone ?? t("onboarding.locationTime.timezoneHint")}

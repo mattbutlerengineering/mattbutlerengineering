@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { PaperStreet } from "../PaperStreet.js";
 import { useInViewPlayback } from "../useInViewPlayback.js";
+import { nightArtState } from "./night-art.js";
 import { NIGHT_SCENES, type NightScene } from "./night-timeline.js";
 import styles from "./night.module.css";
 
@@ -22,10 +24,12 @@ function NightStep({
 }) {
   const { ref, playing } = useInViewPlayback<HTMLElement>();
   const run = playing && !prefersReducedMotion();
+  const art = nightArtState(index);
   return (
     <section
       ref={ref}
-      id={`night-${scene.id}`}
+      id={scene.id}
+      tabIndex={-1}
       className={styles.step}
       data-testid="night-step"
       data-index={index}
@@ -33,7 +37,9 @@ function NightStep({
       data-current={current ? "" : undefined}
       aria-labelledby={`night-headline-${scene.id}`}
     >
-      <div className={styles.stage} data-scene-index={index} aria-hidden="true" />
+      <div className={styles.stage} data-scene-index={index} aria-hidden="true">
+        {art && <PaperStreet lit={art.signLit} night={art} playing={run} />}
+      </div>
       <p className={styles.hour}>
         {scene.hour} · {scene.label}
       </p>
@@ -56,6 +62,17 @@ export function NightShowcase() {
   const { t } = useTranslation();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [current, setCurrent] = useState(0);
+
+  // The landing mounts after the browser's own fragment scroll has run, so a
+  // `/hospitality#prep` link finds nothing to land on until the steps exist.
+  useEffect(() => {
+    const id = window.location.hash.slice(1);
+    if (!NIGHT_SCENES.some((scene) => scene.id === id)) return;
+    const step = containerRef.current?.querySelector<HTMLElement>(`[id="${id}"]`);
+    step?.scrollIntoView({ block: "start" });
+    // Native fragment navigation also moves the focus start point; keyboard users tab on from here.
+    step?.focus({ preventScroll: true });
+  }, []);
 
   useEffect(() => {
     const container = containerRef.current;

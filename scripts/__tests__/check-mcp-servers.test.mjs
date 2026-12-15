@@ -44,4 +44,17 @@ describe("check-mcp-servers", () => {
     });
     expect(findMcpServerViolations(root)).toHaveLength(2);
   });
+
+  it("flags a Unicode TAG character in an MCP server source or .mcp.json", () => {
+    const tag = String.fromCodePoint(0xe0041);
+    const root = repo({
+      "svc/mcp.ts": `new McpServer({}); const d = "list${tag}";`,
+      "svc/mcp-conformance.test.ts": "",
+      ".mcp.json": JSON.stringify({
+        mcpServers: { a: { command: "npx", args: [`@x/mcp@1.2.3${tag}`] } },
+      }),
+    });
+    const found = findMcpServerViolations(root).filter((f) => f.includes("TAG"));
+    expect(found).toHaveLength(2);
+  });
 });

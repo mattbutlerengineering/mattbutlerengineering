@@ -374,6 +374,11 @@ export type { QaTuningThresholds, QaTuningConfig } from "./qa-tuning-loader.js";
 
 // Output sanitization (XSS prevention for AI-generated content)
 export { escapeHtml, sanitizeStreamChunk, createSanitizedStream } from "./sanitize-output.js";
+export {
+  sanitizeToolDefinition,
+  sanitizeToolList,
+  hasTagCharacters,
+} from "./sanitize-tool-definition.js";
 
 // Bundle size tracking
 export {

@@ -1,0 +1,5 @@
+{
+  "_comment": "Known gaps for scripts/check-observability-coverage.mjs, per rule then target (ADR-062). Entries only shrink; empty on 2026-12-14 (0 gaps).",
+  "sentry-init": [],
+  "heartbeat": []
+}

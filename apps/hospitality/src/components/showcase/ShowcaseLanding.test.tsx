@@ -89,6 +89,17 @@ describe("ShowcaseLanding", () => {
     }
   });
 
+  it("resolves every scene anchor to its night step, and no id repeats", () => {
+    const { container } = render(<ShowcaseLanding />);
+    for (const scene of NIGHT_SCENES) {
+      const matches = container.querySelectorAll(`[id="${scene.id}"]`);
+      expect(matches, scene.id).toHaveLength(1);
+      expect(matches[0]?.getAttribute("data-testid"), scene.id).toBe("night-step");
+    }
+    const ids = [...container.querySelectorAll("[id]")].map((el) => el.id);
+    expect(ids.filter((id, i) => ids.indexOf(id) !== i)).toEqual([]);
+  });
+
   it("marks every concept as a concept and every shipped claim as live", () => {
     render(<ShowcaseLanding />);
     for (const claim of [...SCENES.flatMap((scene) => scene.claims), ...ROADMAP]) {
@@ -176,16 +187,22 @@ describe("ShowcaseLanding", () => {
     expect(observers.disconnect).toHaveBeenCalled();
   });
 
+  // The night steps draw their own streets (#12262); the hero's is the one outside them.
+  const heroStreet = () =>
+    screen
+      .getAllByTestId("paper-street")
+      .find((street) => street.closest('[data-testid="night-showcase"]') === null)!;
+
   it("opens on the paper street, its lights off in the afternoon", () => {
     render(<ShowcaseLanding />);
-    const street = screen.getByTestId("paper-street");
+    const street = heroStreet();
     expect(street.closest('[data-scene="hero"]')).not.toBeNull();
     expect(street).not.toHaveAttribute("data-lit");
   });
 
   it("lights the paper street when the visitor has chosen dark mode", () => {
     render(<ShowcaseLanding preferredTheme="dark" />);
-    expect(screen.getByTestId("paper-street")).toHaveAttribute("data-lit", "");
+    expect(heroStreet()).toHaveAttribute("data-lit", "");
   });
 
   it("keeps the whole page dark when the visitor has chosen dark mode", () => {

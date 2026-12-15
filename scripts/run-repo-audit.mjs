@@ -90,6 +90,11 @@ export const REPO_AUDIT_CHECKS = [
     command: "node",
     args: ["scripts/check-dockerfile-hygiene.mjs"],
   },
+  {
+    name: "check-wrangler-config",
+    command: "node",
+    args: ["scripts/check-wrangler-config.mjs"],
+  },
   { name: "check-schema-compat", command: "node", args: ["scripts/check-schema-compat.js"] },
   { name: "check-ci-dispatch", command: "node", args: ["scripts/check-ci-dispatch.mjs"] },
   { name: "check-sri-built", command: "node", args: ["scripts/check-sri-built.mjs"] },
@@ -236,6 +241,11 @@ export const REPO_AUDIT_CHECKS = [
     name: "check-prisma-index-coverage",
     command: "node",
     args: ["scripts/check-prisma-index-coverage.mjs"],
+  },
+  {
+    name: "check-observability-coverage",
+    command: "node",
+    args: ["scripts/check-observability-coverage.mjs"],
   },
   { name: "check-adr-index", command: "node", args: ["scripts/check-adr-index.mjs"] },
 ];

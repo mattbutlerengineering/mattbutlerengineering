@@ -330,6 +330,7 @@ describe("REPO_AUDIT_CHECKS is the audit's source of truth", () => {
       "check-migration-safety",
       "check-dockerfile-deps",
       "check-dockerfile-hygiene",
+      "check-wrangler-config",
       "check-schema-compat",
       "check-ci-dispatch",
       "check-sri-built",
@@ -369,6 +370,7 @@ describe("REPO_AUDIT_CHECKS is the audit's source of truth", () => {
       "check-workflow-permissions",
       "check-ts-escape-hatches",
       "check-prisma-index-coverage",
+      "check-observability-coverage",
       "check-adr-index",
     ]);
   });
