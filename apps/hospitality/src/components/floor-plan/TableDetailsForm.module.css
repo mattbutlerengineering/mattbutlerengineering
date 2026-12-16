@@ -85,5 +85,5 @@
 .features {
   display: flex;
   flex-direction: column;
-  gap: var(--rialto-space-2);
+  gap: var(--rialto-space-sm);
 }
