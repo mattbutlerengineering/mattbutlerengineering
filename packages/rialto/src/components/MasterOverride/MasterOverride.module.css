@@ -73,6 +73,8 @@
   width: var(--mo-bezel-width);
   height: var(--mo-bezel-height);
   padding: var(--mo-cover-inset);
+  /* Headroom for the open cover, which stands up out of the bezel */
+  margin-block-start: calc(var(--mo-bezel-height) * 0.5);
 
   background: linear-gradient(
     145deg,
@@ -85,7 +87,7 @@
     var(--rialto-shadow-md),
     inset 0 1px 0 var(--rialto-surface-elevated);
 
-  perspective: 800px;
+  perspective: 1200px;
 }
 
 /* ── Cover — a lid with depth, hinged at the top ──
@@ -146,7 +148,7 @@
 .coverUnder {
   inset: 0;
   border: 1px solid var(--rialto-border-strong);
-  border-radius: var(--mo-cover-radius);
+  border-radius: var(--rialto-radius-sharp);
   -webkit-backface-visibility: hidden;
   backface-visibility: hidden;
 }
@@ -155,6 +157,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  /* Narrower than the base, leaving room for the splayed side walls */
+  inset-inline: var(--mo-cover-depth);
   transform: translateZ(var(--mo-cover-depth));
   background:
     linear-gradient(
@@ -185,43 +189,59 @@
     inset 0 0 var(--mo-cover-depth) calc(var(--mo-cover-depth) * 0.75) var(--rialto-overlay);
 }
 
-.coverSide,
-.coverTop,
-.coverLip {
-  background: var(--mo-shade), var(--mo-stripe);
-}
-
+/* Walls splay out from the face to the base, so their thickness is in view
+   throughout the swing. Lit from the start side. */
 .coverSide {
-  inset-block: calc(var(--mo-cover-radius) * 0.5);
-  width: var(--mo-cover-depth);
+  inset-block: 0;
+  /* The diagonal of a square of side depth */
+  width: calc(var(--mo-cover-depth) * 1.4142);
+  border: 1px solid var(--rialto-border-strong);
 }
 
 .coverSide[data-edge="start"] {
   left: 0;
+  background: var(--mo-stripe);
   transform-origin: left center;
-  transform: rotateY(-90deg);
+  transform: rotateY(-45deg);
 }
 
 .coverSide[data-edge="end"] {
   right: 0;
+  background: var(--mo-shade), var(--mo-stripe);
   transform-origin: right center;
-  transform: rotateY(90deg);
+  transform: rotateY(45deg);
 }
 
 .coverTop,
 .coverLip {
-  inset-inline: calc(var(--mo-cover-radius) * 0.5);
+  inset-inline: 0;
   height: var(--mo-cover-depth);
+  background: var(--mo-shade), var(--mo-stripe);
 }
 
 .coverTop {
   top: 0;
+  clip-path: polygon(
+    0 0,
+    100% 0,
+    calc(100% - var(--mo-cover-depth)) 100%,
+    var(--mo-cover-depth) 100%
+  );
   transform-origin: center top;
   transform: rotateX(90deg);
 }
 
+/* The free edge: what faces the viewer as the lid comes up */
 .coverLip {
   bottom: 0;
+  clip-path: polygon(
+    var(--mo-cover-depth) 0,
+    calc(100% - var(--mo-cover-depth)) 0,
+    100% 100%,
+    0 100%
+  );
+  border-block-end: 2px solid
+    color-mix(in srgb, var(--rialto-surface-elevated) 70%, var(--mo-stripe));
   transform-origin: center bottom;
   transform: rotateX(-90deg);
 }
@@ -237,7 +257,7 @@
 }
 
 .coverText {
-  padding: var(--rialto-space-xs) var(--rialto-space-sm);
+  padding: var(--rialto-space-xs);
   background: var(--rialto-surface-recessed);
   border-radius: var(--rialto-radius-sharp);
   color: var(--rialto-text-primary);
@@ -436,7 +456,7 @@
   --sf-fit-font-size: min(
     1.25rem,
     calc(
-      (var(--mo-bezel-width) - 1.75rem - (var(--mo-flap-length) - 1) * 3px) /
+      (var(--mo-bezel-width) - 2rem - (var(--mo-flap-length) - 1) * 3px) /
         (var(--mo-flap-length) * 1.2)
     )
   );
@@ -446,7 +466,7 @@
   --sf-fit-font-size: min(
     1.75rem,
     calc(
-      (var(--mo-bezel-width) - 1.75rem - (var(--mo-flap-length) - 1) * 3px) /
+      (var(--mo-bezel-width) - 2rem - (var(--mo-flap-length) - 1) * 3px) /
         (var(--mo-flap-length) * 1.4)
     )
   );

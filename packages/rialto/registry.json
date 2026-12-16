@@ -4655,7 +4655,7 @@
           "name": "label",
           "type": "string",
           "required": true,
-          "description": "Accessible name for the switch (also shown above the bezel)"
+          "description": "Accessible name for the switch (also shown below the bezel)"
         },
         {
           "name": "description",

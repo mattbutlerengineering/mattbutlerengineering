@@ -31,7 +31,7 @@ export interface MasterOverrideProps {
   /** Current switch position — true = engaged */
   on: boolean;
   onChange: (on: boolean) => void;
-  /** Accessible name for the switch (also shown above the bezel) */
+  /** Accessible name for the switch (also shown below the bezel) */
   label: string;
   /** Optional supporting context shown beneath the bezel */
   description?: ReactNode;
@@ -303,10 +303,6 @@ export const MasterOverride = forwardRef<HTMLDivElement, MasterOverrideProps>(
 
     return (
       <div ref={setRefs} className={wrapperClasses} aria-disabled={disabled || undefined}>
-        <span id={labelId} className={styles.header}>
-          {label}
-        </span>
-
         <div className={styles.bezel} aria-labelledby={labelId}>
           {/* LED Telltale */}
           <StatusLED
@@ -321,7 +317,7 @@ export const MasterOverride = forwardRef<HTMLDivElement, MasterOverrideProps>(
           <motion.div
             className={styles.coverLid}
             initial={false}
-            animate={{ rotateX: armed ? -125 : 0 }}
+            animate={{ rotateX: armed ? 105 : 0 }}
             transition={motionPreset.springGentle}
             style={{ transformOrigin: "top center" }}
           >
@@ -409,6 +405,11 @@ export const MasterOverride = forwardRef<HTMLDivElement, MasterOverrideProps>(
             )}
           </button>
         </div>
+
+        {/* Below the bezel: the open cover rises into the space above it */}
+        <span id={labelId} className={styles.header}>
+          {label}
+        </span>
 
         {description && (
           <p id={descriptionId} className={styles.description}>

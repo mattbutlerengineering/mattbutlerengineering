@@ -579,6 +579,20 @@ describe("MasterOverride", () => {
       }
     });
 
+    it("keeps the label below the bezel, with headroom above for the open cover", () => {
+      render(<Harness />);
+      const label = screen.getByText("Kill switch");
+      const cover = screen.getByRole("button", { name: /lift safety cover/i });
+      expect(cover.compareDocumentPosition(label)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+      expect(rule(".bezel")).toContain("margin-block-start: calc(var(--mo-bezel-height) *");
+    });
+
+    // A square-cut wall is edge-on from the front; a splayed one can be seen.
+    it("splays the side walls toward the viewer", () => {
+      expect(css).toContain("rotateY(-45deg)");
+      expect(css).toContain("rotateY(45deg)");
+    });
+
     it("renders a hinge and a shadow cast by the cover, both decorative", () => {
       const { container } = render(<Harness />);
       for (const part of ["hinge", "coverShadow"]) {
