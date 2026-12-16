@@ -69,3 +69,10 @@
 .back {
   min-height: 44px;
 }
+
+.map {
+  width: 100%;
+  max-width: 100%;
+  overflow: hidden;
+  border-radius: var(--rialto-radius-default);
+}

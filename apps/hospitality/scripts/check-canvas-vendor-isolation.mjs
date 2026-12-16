@@ -5,7 +5,7 @@
 // would put it back on every page (the guest booking page included) while the
 // manualChunks config test still passed. This reads the BUILT output:
 //   1. dist/index.html must not modulepreload or script-load canvas-vendor;
-//   2. only floor-plan-*.js may statically import canvas-vendor (dynamic
+//   2. only floor-plan-*.js and FloorPlanCanvas-*.js may statically import canvas-vendor (dynamic
 //      `import()` is the lazy route and is fine).
 
 import { readFileSync, readdirSync } from "node:fs";
@@ -17,7 +17,8 @@ const DIST_DIR = path.join(APP_DIR, "dist");
 const ASSETS_DIR = path.join(DIST_DIR, "assets");
 
 const CANVAS_VENDOR = /^canvas-vendor-.*\.js$/;
-const FLOOR_PLAN = /^floor-plan-.*\.js$/;
+// FloorPlanCanvas-* is the lazy chunk the booking widget's table map loads on demand (#12527).
+const FLOOR_PLAN = /^(?:floor-plan|FloorPlanCanvas)-.*\.js$/;
 
 // `import "./canvas-vendor-x.js"`, `import{a}from"./canvas-vendor-x.js"`,
 // `export*from"./canvas-vendor-x.js"`. A dynamic `import("...")` has a paren
@@ -42,7 +43,9 @@ export function findCanvasVendorLeaks({ indexHtml, chunks }) {
   for (const [file, source] of Object.entries(chunks)) {
     if (CANVAS_VENDOR.test(file) || FLOOR_PLAN.test(file)) continue;
     if (STATIC_IMPORT.test(source)) {
-      leaks.push(`${file} statically imports canvas-vendor (only floor-plan-*.js may)`);
+      leaks.push(
+        `${file} statically imports canvas-vendor (only floor-plan-*.js and FloorPlanCanvas-*.js may)`
+      );
     }
   }
 

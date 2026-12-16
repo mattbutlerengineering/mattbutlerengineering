@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@mattbutlerengineering/rialto";
 import type { PublicTableMapTable } from "@mbe/api-client";
+import { TableMap } from "./TableMap";
 import styles from "./TableChoiceStep.module.css";
 
 export interface TableChoiceStepProps {
@@ -32,7 +33,11 @@ export function TableChoiceStep({
   onBack,
 }: TableChoiceStepProps) {
   const { t } = useTranslation();
-  const choices = tables.filter((table) => table.available && table.capacity >= partySize);
+  const fits = useCallback(
+    (table: PublicTableMapTable) => table.available && table.capacity >= partySize,
+    [partySize]
+  );
+  const choices = tables.filter(fits);
   const itemRefs = useRef<Map<number, HTMLButtonElement>>(new Map());
   const pendingFocusRef = useRef(false);
   const [activeIndex, setActiveIndex] = useState(0);
@@ -88,6 +93,7 @@ export function TableChoiceStep({
       <Button className={styles.anyTable} disabled={busy} onClick={() => onChoose(null)}>
         {t("bookingWidget.tableChoice.anyTable")}
       </Button>
+      <TableMap tables={tables} fits={fits} onChoose={busy ? () => {} : onChoose} />
       {choices.length > 0 && (
         <div
           className={styles.list}
