@@ -258,11 +258,29 @@ test.describe("Host Stand: two devices on one venue", () => {
       "#12451: useSSESync stamps the active venue on every frame, so the guard is dead"
     );
     const { a } = await devices();
+    const noor = (focus: string, action: Coworker["action"]): Coworker => ({
+      userId: "usr_noor",
+      name: "Noor",
+      colorIndex: 2,
+      focus: { kind: "table", id: focus },
+      action,
+    });
+    // Positive control: a coworker on THIS venue is heard and ringed, so the stream is live.
+    await a.presence([noor("tbl_e2e_001", "seating")]);
+    await expect.poll(() => spoken(a.page)).toEqual(["Noor is seating 1"]);
+
+    // The frame under test: a seating coworker on someone else's venue.
     await a.presence([MAYA], "ven_someone_elses");
-    // Prove the stream is live before asserting an absence: a frame for this venue still lands.
-    await a.presence([{ ...MAYA, userId: "usr_noor", name: "Noor", focus: null }]);
-    await expect.poll(() => spoken(a.page)).toEqual([]);
-    await expectNoRing(a.page);
+
+    // A later frame for this venue proves the stream delivered the one before it, in order.
+    await a.presence([noor("tbl_e2e_004", "viewing")]);
+    await expect(
+      a.page.getByTestId("presence-overlay").getByRole("img", { name: "Noor" })
+    ).toBeVisible();
+    await expect.poll(() => ringedTables(a.page)).toEqual(["tbl_e2e_004"]);
+
+    // The spoken log is cumulative: had the other venue's frame been drawn, Maya was announced.
+    expect(await spoken(a.page)).toEqual(["Noor is seating 1"]);
   });
 
   test("2. drag-to-seat: A seats a party, and B's floor and list follow without a reload", async ({
@@ -310,14 +328,32 @@ test.describe("Host Stand: two devices on one venue", () => {
     const event = [{ tableId: TABLE_3, status: "seated" }];
     await b.push("table-status:changed", event);
     await b.push("table-status:changed", event);
-    await expect(tableButton(b.page, "3")).toHaveAccessibleName("Table 3, Seated", {
+    // A later event on another table: the stream is ordered, so both replays are in by now.
+    await b.push("table-status:changed", [{ tableId: "tbl_e2e_004", status: "seated" }]);
+    await expect(tableButton(b.page, "4")).toHaveAccessibleName("Table 4, Seated", {
       timeout: LIVE_MS,
     });
+    await expect(tableButton(b.page, "3")).toHaveAccessibleName("Table 3, Seated");
     await expect(b.page.getByRole("button", { name: /^Table 3, Seated$/ })).toHaveCount(1);
+    // A status delta raises nothing to read or toast, however many times it arrives.
+    await expect(b.page.getByRole("region", { name: /notifications/i })).toHaveText("");
+    expect(await spoken(b.page)).toEqual([]);
 
+    // The same confirm tapped twice while the first write is still in flight sends one write.
+    const release = server.hold("walk-in");
     await dragPartyToTable(a.page, BEN, "1");
     const dialog = seatDialog(a.page, "en-US", BEN, "1");
-    await dialog.getByRole("button", { name: copy("en-US", "hostStand.seat.confirm") }).dblclick();
+    const confirm = dialog.getByRole("button", {
+      name: new RegExp(
+        `^(${copy("en-US", "hostStand.seat.confirm")}|${copy("en-US", "hostStand.seat.seating")})$`
+      ),
+    });
+    await confirm.click({ noWaitAfter: true });
+    await expect.poll(() => server.walkIns().length).toBe(1);
+    // Forced: the button is already disabled and reads "Seating…", and the tap must still do nothing.
+    await confirm.click({ force: true, noWaitAfter: true });
+    await expect(dialog).toBeVisible();
+    release();
     await expect(dialog).toBeHidden();
     expect(server.walkIns()).toHaveLength(1);
   });
@@ -444,7 +480,18 @@ test.describe("Host Stand: two devices on one venue", () => {
     await expect(
       dialog.getByText(copy("en-US", "hostStand.text.confirm", { name: "Ada Park" }))
     ).toBeVisible();
-    await dialog.getByRole("button", { name: copy("en-US", "hostStand.text.send") }).dblclick();
+    const release = server.hold("notify");
+    const send = dialog.getByRole("button", {
+      name: new RegExp(
+        `^(${copy("en-US", "hostStand.text.send")}|${copy("en-US", "hostStand.text.sending")})$`
+      ),
+    });
+    await send.click({ noWaitAfter: true });
+    await expect.poll(() => server.notifies().length).toBe(1);
+    // Forced: the button is already disabled and reads "Texting…", and the tap must still do nothing.
+    await send.click({ force: true, noWaitAfter: true });
+    await expect(dialog).toBeVisible();
+    release();
 
     await expect(dialog).toBeHidden();
     await expect(waitlistRow(page, ADA)).toContainText(copy("en-US", "hostStand.text.texted"));
@@ -482,6 +529,8 @@ test.describe("Host Stand: two devices on one venue", () => {
   test("9. the connection drops: the plan and the page say so, rings clear, and all of it lifts on return", async ({
     devices,
   }) => {
+    // The client backs off before it reconnects (1s, doubling, capped at 30s): outlast it.
+    test.setTimeout(RECONNECT_MS * 3);
     const both = await devices();
     const { page } = both.b;
     await both.b.presence([MAYA]);

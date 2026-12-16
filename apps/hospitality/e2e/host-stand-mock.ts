@@ -142,6 +142,11 @@ export interface HostStandServer {
   setPartyStatus: (partyId: string, status: PartyStatus) => void;
   /** Another device took this table, and no event has reached the caller yet. */
   setTableStatus: (tableId: string, status: TableStatus) => void;
+  /**
+   * Holds the next answers to `write` after they are recorded, until the returned function
+   * releases them: a way to prove a second tap is ignored while the first is still in flight.
+   */
+  hold: (write: "walk-in" | "notify") => () => void;
   /** Bodies of every `POST /reservations/walk-in` the server received. */
   walkIns: () => readonly Record<string, unknown>[];
   /** Ids of every party a text was requested for. */
@@ -200,6 +205,7 @@ export function createHostStandServer(options: HostStandServerOptions): HostStan
   );
   const walkIns: Record<string, unknown>[] = [];
   const notifies: string[] = [];
+  let gates: Readonly<Record<string, Promise<void>>> = {};
   const reservations: Record<string, unknown>[] = [];
   const devices = new Set<HostDevice>();
 
@@ -248,6 +254,11 @@ export function createHostStandServer(options: HostStandServerOptions): HostStan
     setTableStatus: (tableId, status) => {
       tableStatuses = new Map(tableStatuses).set(tableId, status);
     },
+    hold: (write) => {
+      let release = () => {};
+      gates = { ...gates, [write]: new Promise<void>((resolve) => (release = resolve)) };
+      return release;
+    },
     walkIns: () => walkIns,
     notifies: () => notifies,
     parties: () => parties,
@@ -259,6 +270,7 @@ export function createHostStandServer(options: HostStandServerOptions): HostStan
         parties: () => parties,
         walkIns,
         notifies,
+        gate: (write) => gates[write] ?? Promise.resolve(),
         reservations: () => reservations,
         tableStatuses: () => tableStatuses,
         seat,
@@ -310,6 +322,7 @@ interface RouteState {
   parties: () => readonly Party[];
   walkIns: Record<string, unknown>[];
   notifies: string[];
+  gate: (write: "walk-in" | "notify") => Promise<void>;
   reservations: () => readonly Record<string, unknown>[];
   tableStatuses: () => ReadonlyMap<string, TableStatus>;
   seat: (
@@ -348,9 +361,10 @@ async function routeHostStand(page: Page, state: RouteState): Promise<void> {
       )
     )
   );
-  await page.route(/\/api\/v1\/waitlist\/[^/?]+\/notify$/, (route) => {
+  await page.route(/\/api\/v1\/waitlist\/[^/?]+\/notify$/, async (route) => {
     const id = route.request().url().replace(/\?.*$/, "").split("/").slice(-2)[0] ?? "";
     state.notifies.push(id);
+    await state.gate("notify");
     const current = state.parties().find((entry) => entry.id === id);
     if (!current || current.status !== "waiting") {
       return route.fulfill(json(current ? toRow(current) : null));
@@ -374,9 +388,10 @@ async function routeHostStand(page: Page, state: RouteState): Promise<void> {
       }),
     })
   );
-  await page.route("**/api/v1/reservations/walk-in", (route) => {
+  await page.route("**/api/v1/reservations/walk-in", async (route) => {
     const body = bodyOf(route.request());
     state.walkIns.push(body);
+    await state.gate("walk-in");
     const entryId = typeof body.waitlistEntryId === "string" ? body.waitlistEntryId : null;
     const tableId = typeof body.tableId === "string" ? body.tableId : "";
     const entry = state.parties().find((candidate) => candidate.id === entryId);
