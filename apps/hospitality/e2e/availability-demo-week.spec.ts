@@ -3,7 +3,7 @@ import { test, expect } from "./fixtures.js";
 import { mockEmptyVenue } from "./helpers/empty-venue-mock.js";
 import { localDay } from "./local-day.js";
 import { WEEKDAYS, nextMonday, plusDays, serviceLines } from "./helpers/week-dates.js";
-import { chooseRadioInput, setCheckbox } from "./helpers/choose-radio.js";
+import { setCheckbox } from "./helpers/choose-radio.js";
 
 /**
  * The PRD's demo, step by step, on an empty venue and through quick setup only (no visit to the
@@ -178,7 +178,7 @@ test.describe("The demo week (PRD: the demo runs as written)", () => {
 
     // The calendar: each weekday of next week lists the same services, in the service time rule.
     const monday = nextMonday(localDay());
-    await chooseRadioInput(page.getByRole("radio", { name: "Week" }));
+    await page.getByRole("radio", { name: "Week" }).click();
     await page.getByRole("button", { name: "Next", exact: true }).click();
     for (const [offset, day] of WEEKDAYS.entries()) {
       const cell = page.locator(`[data-date="${plusDays(monday, offset)}"]`);

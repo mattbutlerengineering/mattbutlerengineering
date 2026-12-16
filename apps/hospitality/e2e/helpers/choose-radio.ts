@@ -16,7 +16,11 @@ export async function chooseRadio(scope: Locator, radio: Locator, labelText: str
 
 /** Clicks the `<label>` around an input (what a tap on its text does); the input itself ignores pointers. */
 async function clickWrappingLabel(input: Locator) {
-  await input.evaluate((el) => (el as HTMLInputElement).closest("label")?.click());
+  await input.evaluate((el) => {
+    const label = el.closest("label");
+    if (!label) throw new Error("input has no wrapping <label> to click");
+    label.click();
+  });
 }
 
 /**
