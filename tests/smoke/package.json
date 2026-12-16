@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "lint": "eslint .",
+    "lint": "eslint . --cache",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
