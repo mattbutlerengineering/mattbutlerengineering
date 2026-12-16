@@ -67,4 +67,19 @@ describe("useMainContentFocus", () => {
     rerender(<Probe pathname="/" />);
     expect(main()).toHaveFocus();
   });
+
+  it("leaves focus to a page that claims it with data-page-focus", () => {
+    function Claimed({ pathname }: { pathname: string }) {
+      useMainContentFocus(pathname, "");
+      return (
+        <main id="main-content" tabIndex={-1}>
+          <h1 data-page-focus="">Page not found</h1>
+        </main>
+      );
+    }
+    const { rerender } = render(<Claimed pathname="/" />);
+    fireEvent.click(document.body);
+    rerender(<Claimed pathname="/nope" />);
+    expect(main()).not.toHaveFocus();
+  });
 });
