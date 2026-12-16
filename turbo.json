@@ -54,6 +54,7 @@
       "inputs": [
         "src/**",
         "e2e/**",
+        "!e2e/test-results/**",
         "package.json",
         "eslint.config.js",
         "$TURBO_ROOT$/eslint.config.js",
@@ -67,6 +68,7 @@
         "src/**",
         "scripts/**",
         "e2e/**",
+        "!e2e/test-results/**",
         "*.ts",
         "package.json",
         "tsconfig*.json",
