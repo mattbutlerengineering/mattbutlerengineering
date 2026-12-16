@@ -107,6 +107,12 @@ describe("reconcileTelemetryRow — unknown with reason", () => {
     });
   });
 
+  it("records fast-path-merge, not no-verdict-comment, for a fast-path merge (#12602)", () => {
+    const pr = { state: "MERGED", mergedAt: "2026-10-17T09:00:00.000Z", fastPath: true };
+    const out = reconcileTelemetryRow(makeRow(), { pr, cost: COST });
+    expect(out.unknown_reasons.reviewer_verdict).toBe("fast-path-merge");
+  });
+
   it("records no-ledger-row when there is no cost source", () => {
     const out = reconcileTelemetryRow(makeRow(), { pr: MERGED_PR, cost: null });
     expect(out.unknown_reasons).toMatchObject({

@@ -844,6 +844,23 @@ describe("collectQueueEfficiency — known-row cost and coverage (#6941)", () =>
     expect(result.sub_metrics.issues_merged).toBe(2);
   });
 
+  // #12602: a PR merged on the low-risk fast path is merged with no review by
+  // design (mbe-feature-drain REVIEW GATE), so its row is stamped
+  // `fast-path-merge` and it leaves the denominator, as no-closing-issue does.
+  it("excludes a fast-path merge from review_coverage's denominator (#12602)", () => {
+    const result = run(prsN(2), [
+      { pr_number: 10, reviewer_verdict: "pass", ...IN_SESSION },
+      {
+        pr_number: 11,
+        reviewer_verdict: null,
+        unknown_reasons: { reviewer_verdict: "fast-path-merge" },
+      },
+    ]);
+    expect(result.sub_metrics.review_coverage).toBe(1);
+    expect(result.sub_metrics.review_coverage_n).toBe(1);
+    expect(result.sub_metrics.issues_merged).toBe(2);
+  });
+
   // #11231: a batch PR closing several issues writes one telemetry row per
   // issue. Counting rows made 3 reviewed rows on 1 PR read as 3 reviewed PRs.
   it("counts a batch PR with several reviewed rows once (#11231)", () => {
