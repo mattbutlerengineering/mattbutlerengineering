@@ -1148,6 +1148,10 @@ for (const locale of LOCALES) {
         sweepTest(
           `${route} @ ${viewport.width}x${viewport.height}`,
           async ({ mockedPage: page, unmocked }) => {
+            // The desktop search-field scan resizes the page about 60 times and refines near
+            // clips at 1px, which on a shared runner outlasts the 30s default (fr-CA guests
+            // @ 1280x720 timed out inside `evaluate` on three main runs, #12459).
+            if (hasSearchField(route) && viewport.width === DESKTOP.width) sweepTest.slow();
             await openGatedRoute(page, unmocked, locale, route, viewport);
             if (route === "waitlist") {
               await expect(page.getByTestId("waitlist-empty")).toHaveCount(0);
