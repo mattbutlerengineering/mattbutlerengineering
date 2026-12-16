@@ -99,3 +99,13 @@ describe("TableStatusLegend items never break mid-word", () => {
     expect(LEGEND_CSS).not.toMatch(/overflow-wrap:\s*anywhere/);
   });
 });
+
+describe("plan floor picker width (#12563)", () => {
+  it("sits in a flex-column block like the section pickers so the Select stretches to the same width", () => {
+    const wrapper =
+      /<div([^>]*)>\s*<Text className=\{styles\.detailLabel\}>\{t\("floorPlan\.planFloor\.label"\)\}/.exec(
+        PAGE_TSX
+      );
+    expect(wrapper?.[1]).toContain("styles.sidebarBlock");
+  });
+});
