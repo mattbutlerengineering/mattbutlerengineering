@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { countIgnoreEntries } from "../lib/actionlint-ignore.mjs";
+import { countZizmorIgnoreEntries } from "../lib/zizmor-ignore.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, "../..");
@@ -73,16 +74,33 @@ describe("workflow-lint.yml zizmor pin (ADR-064, #12412)", () => {
 });
 
 describe("zizmor allowlist ratchet", () => {
-  const entries = ZIZMOR_CONFIG.split("\n").filter((l) => /^\s+- \S+\.yml$/.test(l));
+  it("counts quoted, unquoted, line-qualified and new-rule entries, ignoring comments", () => {
+    const yaml = [
+      "rules:",
+      "  artipacked:",
+      "    ignore:",
+      "      # burn-down: #1",
+      '      - "ci.yml"',
+      "      - 'e2e.yml'",
+      "      - ci.yml:12:3",
+      "      - plain.yml",
+      "  new-rule:",
+      "    ignore:",
+      "      - other.yml",
+      "  no-ignore:",
+      "    disable: false",
+    ].join("\n");
+    expect(countZizmorIgnoreEntries(yaml)).toBe(5);
+  });
 
   it("does not grow past the committed count", () => {
-    expect(entries.length).toBeLessThanOrEqual(MAX_ZIZMOR_IGNORE_ENTRIES);
+    expect(countZizmorIgnoreEntries(ZIZMOR_CONFIG)).toBeLessThanOrEqual(MAX_ZIZMOR_IGNORE_ENTRIES);
   });
 
   it("gives every entry a burn-down comment", () => {
     const lines = ZIZMOR_CONFIG.split("\n");
     lines.forEach((line, i) => {
-      if (/^\s+- \S+\.yml$/.test(line)) {
+      if (/^\s+- \S/.test(line)) {
         expect(lines[i - 1]).toMatch(/^\s+# burn-down: #\d+$/);
       }
     });
