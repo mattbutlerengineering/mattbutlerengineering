@@ -1628,6 +1628,14 @@
     "previewLabel": "Preview"
   },
   "bookingWidget": {
+    "tableChoice": {
+      "back": "Back to times",
+      "title": "Choose your table",
+      "anyTable": "Any table",
+      "listLabel": "Available tables",
+      "seats": "Seats {{count}}",
+      "lostRace": "Someone just grabbed that one. Pick another table or any table."
+    },
     "title": "Make a Reservation",
     "subtitle": {
       "dateParty": "Select your date and party size",

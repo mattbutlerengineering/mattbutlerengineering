@@ -1669,6 +1669,14 @@
     "previewLabel": "Vista previa"
   },
   "bookingWidget": {
+    "tableChoice": {
+      "back": "Volver a los horarios",
+      "title": "Elige tu mesa",
+      "anyTable": "Cualquier mesa",
+      "listLabel": "Mesas disponibles",
+      "seats": "Para {{count}}",
+      "lostRace": "Alguien acaba de tomar esa mesa. Elige otra o cualquier mesa."
+    },
     "title": "Haz una reserva",
     "subtitle": {
       "dateParty": "Elige la fecha y el número de personas",
