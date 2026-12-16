@@ -505,12 +505,6 @@ export const PublicAvailabilityDatesQuerySchema = z.object({
   to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
 });
 
-export const PublicDepositBodySchema = z.object({
-  reservationId: z.string().min(1),
-  guestEmail: z.email().optional(),
-  guestName: z.string().optional(),
-});
-
 export const PublicGuestRecognitionQuerySchema = z.object({
   email: z.email(),
 });
@@ -558,6 +552,12 @@ export const GUEST_PHONE_MAX_LENGTH = 32;
  * widget's shared notes field keeps one limit across both public endpoints.
  */
 export const GUEST_NOTES_MAX_LENGTH = 500;
+
+export const PublicDepositBodySchema = z.object({
+  reservationId: z.string().min(1),
+  guestEmail: z.email().max(GUEST_EMAIL_MAX_LENGTH).optional(),
+  guestName: z.string().max(GUEST_NAME_MAX_LENGTH).optional(),
+});
 
 /**
  * Body for the public hold-confirm route (`POST
@@ -621,6 +621,6 @@ export const PublicUnsubscribeQuerySchema = z.object({
 export const PublicWaitlistBodySchema = z.object({
   venueId: z.string(),
   partySize: z.number().int().min(1),
-  guestName: z.string().regex(/\S/),
-  guestPhone: z.string(),
+  guestName: z.string().regex(/\S/).max(GUEST_NAME_MAX_LENGTH),
+  guestPhone: z.string().max(GUEST_PHONE_MAX_LENGTH),
 });

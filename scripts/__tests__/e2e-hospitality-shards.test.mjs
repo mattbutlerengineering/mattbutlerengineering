@@ -179,9 +179,12 @@ describe("e2e.yml hospitality shards", () => {
   });
 
   it("takes the shard total from the matrix, so no shard can be left out", () => {
-    expect(getStep(shard, "Run E2E tests").run).toBe(
-      "pnpm --dir apps/hospitality test:e2e --shard=${{ matrix.shard }}/${{ strategy.job-total }}"
-    );
+    const run = getStep(shard, "Run E2E tests");
+    expect(run.run).toBe('pnpm --dir apps/hospitality test:e2e --shard="${SHARD}/${SHARD_TOTAL}"');
+    expect(run.env).toMatchObject({
+      SHARD: "${{ matrix.shard }}",
+      SHARD_TOTAL: "${{ strategy.job-total }}",
+    });
   });
 
   // Sharding keeps a file whole unless the file opts out, and this one is the

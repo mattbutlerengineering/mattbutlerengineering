@@ -91,8 +91,14 @@ describe("hospitality e2e workflow coverage", () => {
             `auto-discovery) — a narrowed invocation silently drops every spec not explicitly listed, ` +
             `including offline-shell.spec.ts and any future spec. Line: "${line.trim()}"`
         ).toMatch(
-          /^run:\s*pnpm --dir apps\/hospitality test:e2e(\s+--shard=\$\{\{ matrix\.shard \}\}\/\$\{\{ strategy\.job-total \}\})?\s*$/
+          /^run:\s*pnpm --dir apps\/hospitality test:e2e(\s+--shard="\$\{SHARD\}\/\$\{SHARD_TOTAL\}")?\s*$/
         );
+      }
+
+      // The env vars must come from the matrix, or the shards stop adding up to the suite.
+      if (invocationLines.some((line) => line.includes("--shard"))) {
+        expect(workflow).toMatch(/SHARD: \$\{\{ matrix\.shard \}\}/);
+        expect(workflow).toMatch(/SHARD_TOTAL: \$\{\{ strategy\.job-total \}\}/);
       }
     }
   });

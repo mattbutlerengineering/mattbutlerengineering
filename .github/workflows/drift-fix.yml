@@ -222,9 +222,11 @@ jobs:
           gh pr merge "$PR_NUMBER" --auto --squash --delete-branch
 
       - name: Report outcome
+        env:
+          PR_NUMBER: ${{ steps.create-pr.outputs.pull-request-number }}
         run: |
-          if [ -n "${{ steps.create-pr.outputs.pull-request-number }}" ]; then
-            echo "::notice::Drift found — opened PR #${{ steps.create-pr.outputs.pull-request-number }}"
+          if [ -n "${PR_NUMBER}" ]; then
+            echo "::notice::Drift found — opened PR #${PR_NUMBER}"
           else
             echo "::notice::No drift — all generated artifacts already in sync."
           fi

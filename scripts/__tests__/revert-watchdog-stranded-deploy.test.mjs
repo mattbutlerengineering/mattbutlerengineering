@@ -129,6 +129,6 @@ describe("revert-watchdog.yml runs the sweep on green main (#10009)", () => {
   });
 
   it("the workflow can dispatch a workflow, which the sweep needs", () => {
-    expect(watchdog.permissions.actions).toBe("write");
+    expect(getJob(watchdog, "on-success").permissions.actions).toBe("write");
   });
 });
