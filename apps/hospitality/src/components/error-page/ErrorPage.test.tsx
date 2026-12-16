@@ -59,7 +59,10 @@ describe("RouteErrorPage", () => {
     ).toBeInTheDocument();
     expect(screen.getByRole("main")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Reload" })).toBeInTheDocument();
-    expect(handleErrorBoundary).toHaveBeenCalledWith(failure, expect.anything());
+    // Reported from an effect, which can run after the heading is already on screen.
+    await waitFor(() =>
+      expect(handleErrorBoundary).toHaveBeenCalledWith(failure, expect.anything())
+    );
     await waitFor(() => expect(screen.getByRole("heading", { level: 1 })).toHaveFocus());
     expect(screen.getByRole("link", { name: "Check system status" })).toHaveAttribute(
       "href",
