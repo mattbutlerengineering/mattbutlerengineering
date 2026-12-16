@@ -42,3 +42,13 @@
   gap: var(--rialto-space-2xs);
   color: var(--rialto-error);
 }
+
+.trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--rialto-space-xs);
+}
+
+.triggerIcon {
+  display: inline-flex;
+}

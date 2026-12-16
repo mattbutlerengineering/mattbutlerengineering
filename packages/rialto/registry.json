@@ -3214,6 +3214,12 @@
           "description": "Visible name of the trigger, e.g. \"Send feedback\"."
         },
         {
+          "name": "icon",
+          "type": "ReactNode",
+          "required": false,
+          "description": "Decorative glyph drawn before the label; hidden from assistive technology."
+        },
+        {
           "name": "variant",
           "type": "\"primary\" | \"secondary\" | \"ghost\" | undefined",
           "required": false,

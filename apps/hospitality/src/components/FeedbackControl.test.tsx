@@ -51,6 +51,14 @@ describe("FeedbackControl", () => {
     expect(screen.queryByRole("button", { name: "Send feedback" })).not.toBeInTheDocument();
   });
 
+  it("gives the trigger the feedback control glyph, never a sticker (ADR-072)", async () => {
+    renderControl();
+
+    const trigger = await screen.findByRole("button", { name: "Send feedback" });
+    expect(trigger.querySelector('svg[data-utility-icon="feedback"]')).not.toBeNull();
+    expect(trigger.querySelector("svg[data-resource]")).toBeNull();
+  });
+
   it("shows what will be attached and submits with that context", async () => {
     submit.mockResolvedValue({ accepted: true });
     const user = userEvent.setup();
