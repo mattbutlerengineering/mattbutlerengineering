@@ -10,7 +10,10 @@ import { fileURLToPath } from "node:url";
  * (`features`, then `sectionId`) was left out of that copy, silently
  * dropping data on every cloned plan. This re-derives the `Table` model's
  * own scalar columns from the Prisma schema and fails if clone()'s
- * createMany row is missing any of them.
+ * createMany row is missing any of them. It does the same for
+ * `FloorPlanSection`'s own `floorPlanSection.create` row (#12524 also
+ * dropped sections themselves, before #12528 added that copy), so a future
+ * column on either model gets the same guard this one already proved on.
  */
 
 const serviceDir = dirname(fileURLToPath(import.meta.url));
@@ -53,6 +56,17 @@ function cloneRowKeys(source: string): string[] {
   return [...match[1]!.matchAll(/^\s*(\w+)\s*:/gm)].map((m) => m[1]!);
 }
 
+/** Keys of the row literal `clone()` builds inside `tx.floorPlanSection.create({ data: ... })`. */
+function cloneSectionRowKeys(source: string): string[] {
+  const match = /floorPlanSection\.create\(\{\s*data:\s*\{([\s\S]*?)\},?\s*\}\s*\)/.exec(source);
+  if (!match) {
+    throw new Error(
+      "clone()'s floorPlanSection.create row literal not found — did its shape change?"
+    );
+  }
+  return [...match[1]!.matchAll(/^\s*(\w+)\s*:/gm)].map((m) => m[1]!);
+}
+
 describe("floor plan clone copies every Table column", () => {
   it("includes every non-managed scalar Table column in the createMany row", () => {
     const schema = readFileSync(schemaPath, "utf8");
@@ -63,6 +77,22 @@ describe("floor plan clone copies every Table column", () => {
 
     const source = readFileSync(floorPlanPath, "utf8");
     const actual = new Set(cloneRowKeys(source));
+
+    const missing = expected.filter((field) => !actual.has(field));
+    expect(missing).toEqual([]);
+  });
+});
+
+describe("floor plan clone copies every FloorPlanSection column", () => {
+  it("includes every non-managed scalar FloorPlanSection column in the create row", () => {
+    const schema = readFileSync(schemaPath, "utf8");
+    const models = modelNames(schema);
+    const expected = scalarFieldsOf(schema, "FloorPlanSection", models).filter(
+      (field) => !MANAGED_COLUMNS.has(field)
+    );
+
+    const source = readFileSync(floorPlanPath, "utf8");
+    const actual = new Set(cloneSectionRowKeys(source));
 
     const missing = expected.filter((field) => !actual.has(field));
     expect(missing).toEqual([]);
