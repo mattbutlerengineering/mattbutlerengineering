@@ -26,29 +26,13 @@ rules:
       # burn-down: #12032
       - acmm-regression.yml
       # burn-down: #12032
-      - adr-check.yml
-      # burn-down: #12032
-      - ai-attribution.yml
-      # burn-down: #12032
-      - ai-audit.yml
-      # burn-down: #12032
-      - api-failures.yml
-      # burn-down: #12032
       - apps-visual.yml
       # burn-down: #12032
-      - audit-scout.yml
-      # burn-down: #12032
-      - audit-sweep.yml
-      # burn-down: #12032
       - auto-qa-tune.yml
-      # burn-down: #12032
-      - auto-review.yml
       # burn-down: #12032
       - auto-rollback.yml
       # burn-down: #12032
       - automation-pr-rescue.yml
-      # burn-down: #12032
-      - backup-verify.yml
       # burn-down: #12032
       - branch-cleanup.yml
       # burn-down: #12032
@@ -56,83 +40,27 @@ rules:
       # burn-down: #12032
       - chaos-agent.yml
       # burn-down: #12032
-      - chat-eval.yml
-      # burn-down: #12032
-      - chat-path-deploy-probe.yml
-      # burn-down: #12032
-      - chat-probe.yml
-      # burn-down: #12032
-      - ci.yml
-      # burn-down: #12032
       - circuit-breaker.yml
       # burn-down: #12032
       - claude-md-sync.yml
       # burn-down: #12032
       - claude.yml
       # burn-down: #12032
-      - codeql.yml
-      # burn-down: #12032
-      - cors-audit.yml
-      # burn-down: #12032
-      - dependency-freshness.yml
-      # burn-down: #12032
-      - deploy-services.yml
-      # burn-down: #12032
-      - deploy-static.yml
-      # burn-down: #12032
       - docs-audit.yml
       # burn-down: #12032
       - drift-fix.yml
       # burn-down: #12032
-      - e2e-cross-branch-red.yml
-      # burn-down: #12032
-      - e2e-screenshots.yml
-      # burn-down: #12032
-      - e2e.yml
-      # burn-down: #12032
-      - instruction-regression.yml
-      # burn-down: #12032
-      - langfuse-release-gate.yml
-      # burn-down: #12032
-      - lighthouse.yml
-      # burn-down: #12032
-      - load-test.yml
-      # burn-down: #12032
-      - mcp-two-venue-demo.yml
-      # burn-down: #12032
       - metrics-collectors.yml
-      # burn-down: #12032
-      - mutation-testing.yml
-      # burn-down: #12032
-      - nightly-compliance.yml
-      # burn-down: #12032
-      - post-deploy-check.yml
       # burn-down: #12032
       - pr-metrics.yml
       # burn-down: #12032
-      - preview-deploy.yml
-      # burn-down: #12032
       - production-feedback.yml
-      # burn-down: #12032
-      - promote-unblocked-issues.yml
-      # burn-down: #12032
-      - pulumi-preview.yml
-      # burn-down: #12032
-      - pulumi-r2-checksum-validation.yml
-      # burn-down: #12032
-      - pulumi-up.yml
       # burn-down: #12032
       - record-summary-rows.yml
       # burn-down: #12032
-      - reflection-review.yml
-      # burn-down: #12032
       - release.yml
       # burn-down: #12032
-      - resource-audit.yml
-      # burn-down: #12032
       - revert-watchdog.yml
-      # burn-down: #12032
-      - rialto-visual-noise-floor.yml
       # burn-down: #12032
       - rialto-visual.yml
       # burn-down: #12032
@@ -142,39 +70,13 @@ rules:
       # burn-down: #12032
       - scheduled-issue-completion.yml
       # burn-down: #12032
-      - scheduled-workflow-health.yml
-      # burn-down: #12032
-      - secret-rotation-reminder.yml
-      # burn-down: #12032
-      - secret-scan.yml
-      # burn-down: #12032
-      - security-txt-expiry.yml
-      # burn-down: #12032
       - sentry-error-counts.yml
-      # burn-down: #12032
-      - sentry-heartbeat.yml
-      # burn-down: #12032
-      - sentry-triage.yml
-      # burn-down: #12032
-      - shell-conformance.yml
       # burn-down: #12032
       - shipped-features-snapshot.yml
       # burn-down: #12032
       - stale-human-blocked.yml
       # burn-down: #12032
-      - stale-in-progress.yml
-      # burn-down: #12032
-      - storybook.yml
-      # burn-down: #12032
-      - synthetic-monitoring.yml
-      # burn-down: #12032
-      - tracking-checkbox.yml
-      # burn-down: #12032
-      - venue-journey.yml
-      # burn-down: #12032
       - visual-diff-ref-sweep.yml
-      # burn-down: #12032
-      - visual-noise-floor.yml
   bot-conditions:
     ignore:
       # burn-down: #12032
@@ -292,8 +194,6 @@ rules:
       # burn-down: #12032
       - auto-qa-tune.yml
       # burn-down: #12032
-      - chaos-agent.yml
-      # burn-down: #12032
       - deploy-static.yml
       # burn-down: #12032
       - drift-fix.yml
@@ -301,7 +201,5 @@ rules:
       - e2e.yml
       # burn-down: #12032
       - nightly-compliance.yml
-      # burn-down: #12032
-      - revert-watchdog.yml
       # burn-down: #12032
       - visual-noise-floor.yml

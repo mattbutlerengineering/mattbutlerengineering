@@ -83,6 +83,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
         with:
+          persist-credentials: false
           fetch-depth: 0
           # Full commit and tree history, without the blobs of every past
           # revision: this job's only use of history is the `--name-only
@@ -452,6 +453,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
+        with:
+          persist-credentials: false
 
       - uses: ./.github/actions/setup-workspace
 
@@ -522,6 +525,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
         with:
+          persist-credentials: false
           # Full history, carried over from the old repo-checks job.
           fetch-depth: 0
           # ...but not, up front, the blobs of every past revision. Measured on
@@ -728,6 +732,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
+        with:
+          persist-credentials: false
 
       - name: Lint services/users/Dockerfile
         uses: hadolint/hadolint-action@06be81baf89a55ffd0e24b8f04a4185738dd3387 # v3.5.0
@@ -937,6 +943,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
         with:
+          persist-credentials: false
           # Full history: repo-audit's check-rialto-changeset diffs against
           # `git merge-base HEAD origin/main`, which a depth-1 clone cannot
           # resolve (same requirement as migration-dry-run). The check fails
@@ -1310,6 +1317,8 @@ jobs:
     needs: [prepare]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
+        with:
+          persist-credentials: false
 
       - uses: ./.github/actions/setup-workspace
 
@@ -1412,6 +1421,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
+        with:
+          persist-credentials: false
 
       - uses: ./.github/actions/setup-workspace
         with:
@@ -1606,6 +1617,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
+        with:
+          persist-credentials: false
       - uses: pnpm/action-setup@a8198c4bff370c8506180b035930dea56dbd5288 # v5
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -1677,6 +1690,8 @@ jobs:
       # "Publish CI Gate commit status" step below invokes the pure mapping
       # in scripts/ci-gate-commit-status.mjs (#4025).
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
+        with:
+          persist-credentials: false
       - name: Determine target SHA for commit status
         # #4025: on `pull_request`, github.sha is the ephemeral merge commit
         # (refs/pull/N/merge), not the PR's head SHA that branch protection

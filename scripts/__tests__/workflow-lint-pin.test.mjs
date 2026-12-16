@@ -46,7 +46,7 @@ const ZIZMOR_VERSION = "1.33.1";
 // zizmor-x86_64-unknown-linux-gnu.tar.gz, matching the release asset digest.
 const ZIZMOR_SHA256 = "3e6a301c7a820a2501915f5a9de8c0486da82bdec7965f068477538a98743d43";
 /** Ratchet: the zizmor allowlist (rule plus workflow file) may only shrink. */
-const MAX_ZIZMOR_IGNORE_ENTRIES = 141;
+const MAX_ZIZMOR_IGNORE_ENTRIES = 90;
 
 describe("workflow-lint.yml zizmor pin (ADR-064, #12412)", () => {
   it("pins an exact version and the tarball checksum", () => {

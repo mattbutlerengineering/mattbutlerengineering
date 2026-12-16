@@ -46,8 +46,9 @@ jobs:
       - name: Seed Bug
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          INPUT_TYPE: ${{ github.event.inputs.type }}
         run: |
-          TYPE="${{ github.event.inputs.type || 'random' }}"
+          TYPE="${INPUT_TYPE:-random}"
           if [ "$TYPE" = "random" ]; then
             node scripts/chaos-agent.mjs --random --push
           else
