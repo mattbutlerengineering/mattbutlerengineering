@@ -48,6 +48,8 @@ jobs:
       # dates commits through the GitHub git-database API. It never needs the
       # diff images themselves, which is the whole point of not fetching them.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
+        with:
+          persist-credentials: false
 
       - name: Sweep
         env:

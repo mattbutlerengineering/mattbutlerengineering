@@ -28,6 +28,33 @@ Split of #12032's workflow steps (#12083), part 8/10b of tracker #12009. The iss
 
 A new workflow, or a new job in an existing one, that regresses any rule fails `pnpm repo-audit` immediately, naming file, job and rule. Burn-down of the seeded gaps is tracked separately and is not blocked here. The check reads `permissions` and `concurrency` at the workflow level only; a workflow that sets them solely per job is reported and must be allowlisted or moved up.
 
+## zizmor as a `CI Gate` need (decision, #12421)
+
+Revisited at the first burn-down pass (#12421): is zizmor still advisory, or
+does it become a `CI Gate` need now that the allowlist is shorter?
+
+**Not yet.** #12421 fixed every `artipacked` finding where the checkout's job
+does not later push with the persisted credential (18 of 46 raw findings,
+11 workflow files fully cleared), lowering `MAX_ZIZMOR_IGNORE_ENTRIES` from
+90 to 79. That is real progress, but the allowlist still carries 79 entries
+across all nine rules (`self-repository` 24, `dangerous-triggers` 17,
+`artipacked` 17, `excessive-permissions` 7, `template-injection` 7,
+`adhoc-packages` 4, `bot-conditions` 1, `archived-uses` 1, `github-env` 1) —
+not the "short" list this ADR's `actionlint` precedent (burned to zero,
+#12411) reached before it could be considered for gating. Promoting zizmor
+to `CI Gate` now would block every PR on findings nobody has reviewed yet,
+each burn-down PR would need to touch `.github/zizmor.yml` and the pin test
+in the same commit as its fix (true already, but currently without gate
+pressure), and several remaining `artipacked` findings are deliberately
+risk-accepted (a job's only post-checkout git operation is a bare `git push`
+using the credential `actions/checkout` persisted — see
+`rialto-web-e2e.yml`'s `publish-visual-diffs` job) rather than bugs to fix,
+so a naive "allowlist must hit zero" gate would never close.
+
+Re-evaluate once `artipacked`, `dangerous-triggers` and `self-repository` —
+the three largest rules — are each burned down to only their risk-accepted
+residual, and record the next decision here rather than opening a new ADR.
+
 ## Alternatives
 
 - **actionlint:** rejected for this check. It validates syntax, expressions and shell, and has no rule for missing timeouts, missing `permissions:` or missing concurrency. It remains a possible complement.
