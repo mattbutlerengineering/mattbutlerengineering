@@ -14,6 +14,7 @@ import type {
 import {
   ReservationSchema,
   ReservationStatusSchema,
+  ManageReservationLookupSchema,
   autopilotProposalsEndpoints,
   endOfServiceEndpoints,
   lostDemandEndpoints,
@@ -64,8 +65,12 @@ export interface ManagedReservationVenue {
   maxPartySizeChange?: number | null;
   /** Public postal address from the venue profile; absent when the venue has not set one. */
   address?: ManagedVenueAddress;
-  /** The venue's short note for tonight (≤200 chars); absent when none. Render as text only. */
-  tonightNote?: string;
+  /**
+   * The venue's short note for tonight (≤200 chars). `null` when the venue has
+   * none (the manage route always sends the key); absent from an older API.
+   * Render as text only.
+   */
+  tonightNote?: string | null;
 }
 
 /** Postal address as the venue profile stores it (`VenueAddressSchema`). */
@@ -237,42 +242,7 @@ const managedInviteSummarySchema: z.ZodSchema<ManagedInviteSummary> = z.object({
   partySize: z.number(),
 });
 
-const manageReservationDataSchema: z.ZodSchema<ManageReservationData> = z.object({
-  reservation: managedReservationSchema,
-  venue: z
-    .object({
-      id: z.string(),
-      name: z.string(),
-      slug: z.string(),
-      ianaTimezone: z.string(),
-      phone: z.string().optional(),
-      modificationCutoffHours: z.number().nullable().optional(),
-      maxPartySizeChange: z.number().nullable().optional(),
-      address: z
-        .object({
-          line1: z.string(),
-          line2: z.string().optional(),
-          city: z.string(),
-          region: z.string(),
-          postalCode: z.string(),
-          country: z.string(),
-        })
-        .optional(),
-      tonightNote: z.string().optional(),
-    })
-    .nullable(),
-  guestSignals: z.object({ late: z.number(), arrived: z.number() }).optional(),
-  venueCancellation: z
-    .object({
-      refundStatus: z.enum(["none", "pending", "done", "failed"]),
-      closureDate: z.string().nullable().default(null),
-      closureMessage: z.string().nullable().default(null),
-      offers: z.array(z.object({ id: z.string(), date: z.string(), startTime: z.string() })),
-      rebooked: z.object({ startTime: z.string(), manageToken: z.string() }).nullable(),
-    })
-    .nullable()
-    .optional(),
-});
+const manageReservationDataSchema: z.ZodType<ManageReservationData> = ManageReservationLookupSchema;
 
 const RESERVATION_BASE_PATH = "/api/v1/reservations";
 

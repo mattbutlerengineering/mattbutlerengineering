@@ -3,6 +3,7 @@ import { buildApp } from "../app.js";
 import type { DomainServices } from "../services/domain-services.js";
 import type { FastifyInstance } from "fastify";
 import { generateManageToken, verifyManageToken } from "./public-reservations.js";
+import { ManageReservationLookupSchema } from "@mbe/types";
 
 vi.mock("../notifications/index.js", () => {
   class MockResendNotificationAdapter {
@@ -153,6 +154,22 @@ describe("GET /public/v1/reservations/manage", () => {
     expect(body.data.reservation.partySize).toBe(4);
     expect(body.data.venue.name).toBe("The Oak Table");
     expect(body.data.venue.phone).toBe("+15035551234");
+
+    // The bytes this handler sends, parsed by the same schema the guest page uses.
+    // A hand-written client fixture that omits tonightNote hides a null the route sends.
+    const parsed = ManageReservationLookupSchema.safeParse(body.data);
+    expect(parsed.success ? parsed.data.venue?.tonightNote : parsed.error.issues).toBeNull();
+    if (!parsed.success) return;
+    expect(parsed.data.venueCancellation).toBeNull();
+    expect(parsed.data.guestSignals).toEqual({ late: 0, arrived: 0 });
+    expect(parsed.data.venue?.modificationCutoffHours).toBeNull();
+    expect(parsed.data.venue?.maxPartySizeChange).toBeNull();
+    expect(parsed.data.reservation).toMatchObject({
+      id: "res_1",
+      guestName: "Jane Doe",
+      partySize: 4,
+      status: "PENDING",
+    });
   });
 
   it("omits venue.phone when the venue has no contact phone configured", async () => {

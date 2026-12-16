@@ -32,6 +32,52 @@ export const ManagedReservationViewSchema = z.object({
 });
 
 /**
+ * GET `/public/v1/reservations/manage` success `data`. The guest page parses
+ * every 200 through this schema and shows "we couldn't load your reservation"
+ * on any miss, so the route's JSON has to satisfy it.
+ *
+ * `venue.tonightNote` is `null` when the venue has no note — the route always
+ * sends the key (`nightOfVenueFields(...).tonightNote ?? null`). A missing key
+ * is also accepted, for an older API that omitted it.
+ */
+export const ManageReservationLookupSchema = z.object({
+  reservation: ManagedReservationViewSchema,
+  venue: z
+    .object({
+      id: z.string(),
+      name: z.string(),
+      slug: z.string(),
+      ianaTimezone: z.string(),
+      phone: z.string().optional(),
+      modificationCutoffHours: z.number().nullable().optional(),
+      maxPartySizeChange: z.number().nullable().optional(),
+      address: z
+        .object({
+          line1: z.string(),
+          line2: z.string().optional(),
+          city: z.string(),
+          region: z.string(),
+          postalCode: z.string(),
+          country: z.string(),
+        })
+        .optional(),
+      tonightNote: z.string().nullish(),
+    })
+    .nullable(),
+  guestSignals: z.object({ late: z.number(), arrived: z.number() }).optional(),
+  venueCancellation: z
+    .object({
+      refundStatus: z.enum(["none", "pending", "done", "failed"]),
+      closureDate: z.string().nullable().default(null),
+      closureMessage: z.string().nullable().default(null),
+      offers: z.array(z.object({ id: z.string(), date: z.string(), startTime: z.string() })),
+      rebooked: z.object({ startTime: z.string(), manageToken: z.string() }).nullable(),
+    })
+    .nullable()
+    .optional(),
+});
+
+/**
  * A problem body that keeps its machine-readable `code` (e.g.
  * `RESERVATION_ALREADY_CANCELLED`, `HOLD_EXPIRED`), which the manage page
  * reads. A plain `problem()` would serialize through `Error#` and strip it.
