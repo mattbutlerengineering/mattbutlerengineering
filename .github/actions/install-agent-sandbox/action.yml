@@ -9,8 +9,23 @@ runs:
     - name: Install bubblewrap and socat, allow user namespaces
       shell: bash
       run: |
-        sudo apt-get update -qq
-        sudo apt-get install -y -qq bubblewrap socat
+        # The runner image already carries populated apt indices, and usually
+        # bubblewrap itself: on job 153052310965 only `socat` was unpacked,
+        # while the unconditional `apt-get update -qq` ahead of it cost 11.9 s
+        # of the step's 19.9 s. Try the install against the cached index first
+        # and refresh only when that cannot resolve the packages.
+        if ! command -v bwrap >/dev/null 2>&1 || ! command -v socat >/dev/null 2>&1; then
+          sudo apt-get install -y -qq bubblewrap socat \
+            || {
+              sudo apt-get update -qq
+              sudo apt-get install -y -qq bubblewrap socat
+            }
+        fi
+        # `shell: bash` runs with `-e -o pipefail`, so these fail the step when
+        # either tool is missing rather than letting the SDK session start
+        # without a sandbox.
+        command -v bwrap
+        command -v socat
         sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
         # Ubuntu's bwrap profile also denies the nested namespace the SDK's
         # seccomp step creates.
