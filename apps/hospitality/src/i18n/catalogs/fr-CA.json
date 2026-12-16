@@ -5616,6 +5616,21 @@
       "alreadySeated": "{{name}} a déjà été assis sur un autre appareil.",
       "failed": "{{name}} n'a pas été assis. Réessayez.",
       "drag": "Glisser {{name}} sur une table"
+    },
+    "seatAt": {
+      "placeholder": "Asseoir à…",
+      "aria": "Asseoir {{name}}, groupe de {{size}}, à une table",
+      "option": "{{table}}, {{capacity}} places"
+    },
+    "pick": {
+      "up": "{{name}}, groupe de {{size}}, saisi. Choisissez une table avec les flèches, Entrée pour asseoir, Échap pour annuler.",
+      "table": "{{table}}, {{capacity}} places, disponible",
+      "cancelled": "{{name}} est remis sur la liste d'attente."
+    },
+    "arrival": {
+      "seat": "Asseoir",
+      "seatAria": "Asseoir {{name}} à {{table}}",
+      "notSeatable": "{{name}} ne peut pas être assis : la réservation n'est plus active."
     }
   }
 }

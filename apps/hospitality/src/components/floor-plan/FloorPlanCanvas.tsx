@@ -128,7 +128,25 @@ export interface FloorPlanCanvasProps {
   dragCandidateTableIds?: ReadonlySet<string>;
   /** Pointer released during a seat drag: the table under it, or null over empty floor. */
   onTableDrop?: (tableId: string | null) => void;
+  /** Keyboard pick-up: the table being offered takes keyboard focus whenever this changes. */
+  pickFocusTableId?: string | null;
+  /**
+   * Keyboard pick-up is active: arrows step, Enter chooses, Escape cancels (focus-scoped, so Tab
+   * is never trapped). Omitted = those keys are left alone.
+   */
+  onPickKey?: (action: PickKeyAction) => void;
 }
+
+type PickKeyAction = "next" | "prev" | "choose" | "cancel";
+
+const PICK_KEY_ACTIONS: Readonly<Record<string, PickKeyAction>> = {
+  ArrowRight: "next",
+  ArrowDown: "next",
+  ArrowLeft: "prev",
+  ArrowUp: "prev",
+  Enter: "choose",
+  Escape: "cancel",
+};
 
 export function FloorPlanCanvas({
   floorPlan,
@@ -152,6 +170,8 @@ export function FloorPlanCanvas({
   ghosts = [],
   dragCandidateTableIds,
   onTableDrop,
+  pickFocusTableId,
+  onPickKey,
 }: FloorPlanCanvasProps) {
   const { t } = useTranslation();
   const instructionsId = useId();
@@ -189,6 +209,18 @@ export function FloorPlanCanvas({
     window.addEventListener("pointerup", onUp);
     return () => window.removeEventListener("pointerup", onUp);
   }, [dragActive]);
+
+  // Keyboard pick-up: the offered table's overlay button takes focus.
+  useEffect(() => {
+    if (!pickFocusTableId) return;
+    const buttons = containerRef.current?.querySelectorAll<HTMLElement>("[data-table-id]") ?? [];
+    for (const button of buttons) {
+      if (button.dataset.tableId === pickFocusTableId) {
+        button.focus();
+        return;
+      }
+    }
+  }, [pickFocusTableId]);
 
   // Floor textures are loaded once for the whole canvas, not per zone, so two
   // sections sharing a material share one image and one request.
@@ -292,6 +324,12 @@ export function FloorPlanCanvas({
 
   const handleKeyDown = useCallback(
     (e: ReactKeyboardEvent<HTMLDivElement>) => {
+      const pickAction = onPickKey ? PICK_KEY_ACTIONS[e.key] : undefined;
+      if (pickAction && !e.defaultPrevented) {
+        e.preventDefault();
+        onPickKey?.(pickAction);
+        return;
+      }
       // Cheap guards first: read-only canvases and unselected state never act,
       // and a handler further down the tree that already consumed the key wins.
       if (readOnly || !selectedTableId || e.defaultPrevented) return;
@@ -335,6 +373,7 @@ export function FloorPlanCanvas({
       readOnly,
       selectedTableId,
       tables,
+      onPickKey,
       onDeleteRequest,
       onTableMove,
       onAnnounce,

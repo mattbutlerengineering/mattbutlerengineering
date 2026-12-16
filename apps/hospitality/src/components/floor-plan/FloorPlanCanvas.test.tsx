@@ -1134,3 +1134,51 @@ describe("FloorPlanCanvas seat drag", () => {
     expect(onTableDrop).not.toHaveBeenCalled();
   });
 });
+
+describe("FloorPlanCanvas keyboard pick-up", () => {
+  it("moves focus to the table being offered", () => {
+    const { container, rerender } = render(
+      <FloorPlanCanvas {...defaultProps} pickFocusTableId="t1" onPickKey={vi.fn()} />
+    );
+    expect(container.querySelector('[data-table-id="t1"]')).toHaveFocus();
+    rerender(<FloorPlanCanvas {...defaultProps} pickFocusTableId="t2" onPickKey={vi.fn()} />);
+    expect(container.querySelector('[data-table-id="t2"]')).toHaveFocus();
+  });
+
+  it.each([
+    ["ArrowRight", "next"],
+    ["ArrowDown", "next"],
+    ["ArrowLeft", "prev"],
+    ["ArrowUp", "prev"],
+    ["Enter", "choose"],
+    ["Escape", "cancel"],
+  ] as const)("reports %s as %s while a party is picked up", (key, action) => {
+    const onPickKey = vi.fn();
+    const { container } = render(
+      <FloorPlanCanvas {...defaultProps} pickFocusTableId="t1" onPickKey={onPickKey} />
+    );
+    fireEvent.keyDown(container.querySelector('[data-table-id="t1"]')!, { key });
+    expect(onPickKey).toHaveBeenCalledTimes(1);
+    expect(onPickKey).toHaveBeenCalledWith(action);
+  });
+
+  it("never traps Tab", () => {
+    const onPickKey = vi.fn();
+    const { container } = render(
+      <FloorPlanCanvas {...defaultProps} pickFocusTableId="t1" onPickKey={onPickKey} />
+    );
+    const notPrevented = fireEvent.keyDown(container.querySelector('[data-table-id="t1"]')!, {
+      key: "Tab",
+    });
+    expect(onPickKey).not.toHaveBeenCalled();
+    expect(notPrevented).toBe(true);
+  });
+
+  it("ignores arrows when nothing is picked up", () => {
+    const { container } = render(<FloorPlanCanvas {...defaultProps} />);
+    const notPrevented = fireEvent.keyDown(container.querySelector('[data-table-id="t1"]')!, {
+      key: "ArrowRight",
+    });
+    expect(notPrevented).toBe(true);
+  });
+});

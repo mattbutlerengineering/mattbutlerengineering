@@ -47,3 +47,21 @@
   touch-action: none;
   user-select: none;
 }
+
+/* Row actions keep a 44px target and a visible focus ring from rialto's own controls. */
+.control {
+  min-height: 2.75rem;
+  min-width: 2.75rem;
+  flex-shrink: 0;
+}
+
+/* The row itself is the pick-up target: a visible ring and, once picked up, a static outline (no motion). */
+.row:focus-visible,
+.held {
+  outline: var(--rialto-focus-ring-width) solid var(--rialto-accent);
+  outline-offset: var(--rialto-focus-ring-offset);
+}
+
+.held {
+  background: var(--rialto-accent-glow);
+}

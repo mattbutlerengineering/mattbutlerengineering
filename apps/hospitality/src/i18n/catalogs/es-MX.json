@@ -5616,6 +5616,21 @@
       "alreadySeated": "{{name}} ya fue sentado en otro dispositivo.",
       "failed": "No se sentó a {{name}}. Inténtalo de nuevo.",
       "drag": "Arrastra a {{name}} a una mesa"
+    },
+    "seatAt": {
+      "placeholder": "Sentar en…",
+      "aria": "Sentar a {{name}}, grupo de {{size}}, en una mesa",
+      "option": "{{table}}, para {{capacity}}"
+    },
+    "pick": {
+      "up": "{{name}}, grupo de {{size}}, recogido. Elige una mesa con las flechas, Enter para sentar, Escape para cancelar.",
+      "table": "{{table}}, para {{capacity}}, disponible",
+      "cancelled": "{{name}} volvió a la lista de espera."
+    },
+    "arrival": {
+      "seat": "Sentar",
+      "seatAria": "Sentar a {{name}} en {{table}}",
+      "notSeatable": "No se puede sentar a {{name}}: la reservación ya no está activa."
     }
   }
 }

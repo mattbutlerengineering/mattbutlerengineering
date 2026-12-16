@@ -3,7 +3,8 @@ import { Button, Dialog, Text } from "@mattbutlerengineering/rialto";
 import type { Table, WaitlistEntry } from "@mbe/types";
 
 export interface SeatDialogProps {
-  entry: WaitlistEntry;
+  /** The party being seated: a waiting entry or an arriving booking. */
+  entry: Pick<WaitlistEntry, "guestName" | "partySize">;
   table: Table;
   isSeating: boolean;
   /** The live feed is down: the plan the host dropped on may be out of date. */
@@ -12,7 +13,7 @@ export interface SeatDialogProps {
   onClose: () => void;
 }
 
-/** Confirm step after dropping a waiting party on a table that fits it. */
+/** Confirm step before seating a party: after a drop, a keyboard placement, "Seat at…" or an arrival's Seat. */
 export function SeatDialog({
   entry,
   table,

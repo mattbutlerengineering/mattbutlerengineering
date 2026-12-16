@@ -54,9 +54,9 @@
       "limit": "8.4 kB"
     },
     {
-      "name": "Floor Plan Shared (floor-plan-* incl. any geometry split, lazy chunks; 9.2 kB before the On My Way badge: +0.13 kB for the held-through-ETA status and the badge on the table overlay, 9.33 kB measured)",
+      "name": "Floor Plan Shared (floor-plan-* incl. any geometry split, lazy chunks; 9.2 kB before the On My Way badge: +0.13 kB for the held-through-ETA status and the badge on the table overlay, 9.33 kB measured; 10.83 kB with the keyboard pick-up key handling and focus, #12383)",
       "path": "dist/assets/floor-plan-*.js",
-      "limit": "10.8 kB"
+      "limit": "10.9 kB"
     },
     {
       "name": "Dress Rehearsal (shared by the timeline and floor plan pages; rollup names it for utils/seated, which the floor plan's On My Way badges now share with the timeline, instead of use-rehearsal-playback)",
@@ -89,9 +89,9 @@
       "limit": "3.4 kB"
     },
     {
-      "name": "Host stand page (read-only live floor plan, waitlist and arrivals panel, minute clock, presence rings; 2.82 kB measured in #12381; 3.97 kB once the seat drag, confirm dialog and optimistic rollback joined it, #12382)",
+      "name": "Host stand page (read-only live floor plan, waitlist and arrivals panel, minute clock, presence rings; 2.82 kB measured in #12381; 3.97 kB once the seat drag, confirm dialog and optimistic rollback joined it, #12382; 5.68 kB with Seat at, keyboard pick-up and Seat for arrivals, #12383)",
       "path": "dist/assets/HostStandPage-*.js",
-      "limit": "4.1 kB"
+      "limit": "5.7 kB"
     },
     {
       "name": "Schedule form parts (shared by the availability drawers, day editor and quick setup)",

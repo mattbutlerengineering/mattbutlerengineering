@@ -5491,6 +5491,21 @@
       "alreadySeated": "{{name}} was already seated on another device.",
       "failed": "{{name}} was not seated. Try again.",
       "drag": "Drag {{name}} onto a table"
+    },
+    "seatAt": {
+      "placeholder": "Seat at…",
+      "aria": "Seat {{name}}, party of {{size}}, at a table",
+      "option": "{{table}}, seats {{capacity}}"
+    },
+    "pick": {
+      "up": "{{name}}, party of {{size}}, picked up. Choose a table with the arrow keys, Enter to seat, Escape to cancel.",
+      "table": "{{table}}, seats {{capacity}}, available",
+      "cancelled": "{{name}} put back on the waitlist."
+    },
+    "arrival": {
+      "seat": "Seat",
+      "seatAria": "Seat {{name}} at {{table}}",
+      "notSeatable": "{{name}} can't be seated: the booking is no longer active."
     }
   }
 }

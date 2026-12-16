@@ -1,6 +1,7 @@
-import { describe, it, expect, vi } from "vitest";
+import { beforeAll, describe, it, expect, vi } from "vitest";
 import { render, screen, within, fireEvent } from "@testing-library/react";
-import type { Reservation, WaitlistEntry } from "@mbe/types";
+import userEvent from "@testing-library/user-event";
+import type { Reservation, Table, WaitlistEntry } from "@mbe/types";
 import { HostStandPanel } from "./HostStandPanel.js";
 
 vi.mock("../../hooks/useVenueFormat.js", () => ({
@@ -44,6 +45,11 @@ function res(over: Partial<Reservation>): Reservation {
 }
 
 describe("HostStandPanel", () => {
+  beforeAll(() => {
+    // jsdom has no layout; the Select scrolls its active option into view.
+    Element.prototype.scrollIntoView = vi.fn();
+  });
+
   it("lists waiting and notified entries, drops terminal ones", () => {
     render(
       <HostStandPanel
@@ -136,5 +142,80 @@ describe("HostStandPanel", () => {
   it("rows are not draggable when no drag handler is given", () => {
     render(<HostStandPanel now={NOW} waitlist={[entry({ id: "a" })]} reservations={[]} />);
     expect(screen.getByTestId("host-stand-waitlist").querySelector("[data-seat-drag]")).toBeNull();
+  });
+  describe("keyboard and arrival seating", () => {
+    const t4 = {
+      id: "t4",
+      name: "Table 4",
+      tableNumber: "T4",
+      capacity: 4,
+      minCovers: null,
+      maxCovers: null,
+      status: "AVAILABLE",
+      isActive: true,
+    } as unknown as Table;
+    const busy = { ...t4, id: "t9", tableNumber: "T9", status: "OCCUPIED" } as Table;
+
+    it("gives each waiting row a Seat at control, and none without a waitlist", () => {
+      const { rerender } = render(
+        <HostStandPanel
+          now={NOW}
+          waitlist={[entry({ id: "a", partySize: 4 })]}
+          reservations={[]}
+          seatTables={[t4]}
+          onSeatAt={vi.fn()}
+        />
+      );
+      expect(screen.getByRole("combobox", { name: /Seat Ada, party of 4/ })).toBeTruthy();
+      rerender(
+        <HostStandPanel
+          now={NOW}
+          waitlist={[]}
+          reservations={[]}
+          seatTables={[t4]}
+          onSeatAt={vi.fn()}
+        />
+      );
+      expect(screen.queryByRole("combobox")).toBeNull();
+    });
+
+    it("picks a party up with Space on the focused row, not from the control inside it", () => {
+      const onPickUp = vi.fn();
+      render(
+        <HostStandPanel
+          now={NOW}
+          waitlist={[entry({ id: "a" })]}
+          reservations={[]}
+          seatTables={[t4]}
+          onSeatAt={vi.fn()}
+          onPickUp={onPickUp}
+        />
+      );
+      const row = screen.getByTestId("host-stand-waitlist-row-a");
+      fireEvent.keyDown(screen.getByRole("combobox"), { key: " " });
+      expect(onPickUp).not.toHaveBeenCalled();
+      fireEvent.keyDown(row, { key: " " });
+      expect(onPickUp).toHaveBeenCalledTimes(1);
+      expect(onPickUp.mock.calls[0]![0]).toMatchObject({ id: "a" });
+    });
+
+    it("shows Seat on an arrival only when its table can take the party", async () => {
+      const onSeatArrival = vi.fn();
+      render(
+        <HostStandPanel
+          now={NOW}
+          waitlist={[]}
+          reservations={[
+            res({ id: "ok", guestName: "Grace", tableId: "t4" }),
+            res({ id: "no", guestName: "Hopper", tableId: "t9" }),
+          ]}
+          venueTables={[t4, busy]}
+          onSeatArrival={onSeatArrival}
+        />
+      );
+      expect(screen.queryByRole("button", { name: "Seat Hopper at T9" })).toBeNull();
+      await userEvent.click(screen.getByRole("button", { name: "Seat Grace at T4" }));
+      expect(onSeatArrival).toHaveBeenCalledWith(expect.objectContaining({ id: "ok" }), t4);
+    });
   });
 });
