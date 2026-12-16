@@ -241,6 +241,19 @@ describe("LaunchStep", () => {
     expect(onCelebrationDone).toHaveBeenCalledOnce();
   });
 
+  it("percent-encodes an unusual slug in the reveal URL", async () => {
+    vi.useFakeTimers();
+    renderLaunchStep({ basicInfo: { ...basicInfo, slug: "café" } });
+
+    fireEvent.click(screen.getByText("Launch Venue"));
+    await flushMicrotasks();
+    await act(async () => {
+      vi.advanceTimersByTime(1500);
+    });
+
+    expect(screen.getByText(/\/v\/caf%C3%A9$/)).toBeTruthy();
+  });
+
   it("does not celebrate when onLaunch rejects", async () => {
     const onLaunch = vi.fn().mockRejectedValue(new Error("Slug already taken"));
     const { onCelebrationDone } = renderLaunchStep({ onLaunch });

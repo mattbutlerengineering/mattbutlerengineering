@@ -119,6 +119,8 @@ test("venue onboarding journey against the live site", async ({ page }) => {
     await expect(
       page.getByRole("status").getByText("Your venue is live — add tables next")
     ).toBeVisible();
+    // The celebration gives way to the "site live" reveal; Continue hands off.
+    await page.getByRole("button", { name: /continue/i }).click();
   });
 
   await journey.step("Handoff renders the new venue's floor plan editor", async () => {

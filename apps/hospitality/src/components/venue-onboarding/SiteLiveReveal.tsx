@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, Stack, Text } from "@mattbutlerengineering/rialto";
 import styles from "./SiteLiveReveal.module.css";
@@ -18,6 +18,12 @@ export function SiteLiveReveal({ url, onContinue }: SiteLiveRevealProps) {
   const { t } = useTranslation();
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
   const continuedRef = useRef(false);
+  const headingRef = useRef<HTMLElement>(null);
+
+  // The celebration view unmounts into this one; move focus so keyboard and screen-reader users land here.
+  useEffect(() => {
+    headingRef.current?.focus();
+  }, []);
 
   const copy = async () => {
     try {
@@ -36,7 +42,7 @@ export function SiteLiveReveal({ url, onContinue }: SiteLiveRevealProps) {
 
   return (
     <Stack gap="md" className={styles.reveal}>
-      <Text as="h2" variant="label">
+      <Text as="h2" variant="label" ref={headingRef} tabIndex={-1}>
         {t("onboarding.launch.siteLive.heading")}
       </Text>
       <Text variant="body" className={styles.url}>

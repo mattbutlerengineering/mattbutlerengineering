@@ -374,7 +374,7 @@
       "siteLive": {
         "heading": "Votre page de réservation est en ligne",
         "copy": "Copier le lien",
-        "open": "Ouvrir la page",
+        "open": "Ouvrir la page dans un nouvel onglet",
         "copied": "Lien copié",
         "copyFailed": "Copie impossible — sélectionnez le lien ci-dessus et copiez-le",
         "continue": "Continuer"
