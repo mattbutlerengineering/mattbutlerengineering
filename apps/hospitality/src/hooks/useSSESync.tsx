@@ -63,8 +63,16 @@ import {
 /** Event names come from the shared catalog in @mbe/types (SSE_EVENT_CATALOG). */
 export type ReservationEventType = SseEventName;
 
-/** Wire envelope from the shared catalog in @mbe/types. */
-export type ReservationEvent = SseEvent;
+/**
+ * Wire envelope from the shared catalog in @mbe/types, as delivered to feed listeners.
+ * `venueId`/`timestamp` are stamped client-side (active venue, receipt time); the server
+ * frame's own values are carried as `frameVenueId`/`frameTimestamp` for consumers that must
+ * judge the frame itself (usePresence).
+ */
+export type ReservationEvent = SseEvent & {
+  frameVenueId?: string;
+  frameTimestamp?: string;
+};
 
 interface SSEConnectionState {
   isConnected: boolean;
@@ -235,14 +243,21 @@ export function useSSESync(): { reconnect: () => void } {
   });
 
   const makeEvent = useCallback(
-    <K extends SseEventName>(type: K, data: SsePayloadMap[K]): SseEvent<K> =>
+    <K extends SseEventName>(
+      type: K,
+      data: SsePayloadMap[K],
+      frame: { venueId?: string; timestamp?: string }
+    ): ReservationEvent =>
       // TS cannot prove a generic K's object literal is the K-th union member.
       ({
         type,
         venueId: selectedVenueIdRef.current ?? "",
         timestamp: new Date().toISOString(),
+        // The server's own values; venueId/timestamp above keep their existing meaning.
+        frameVenueId: frame.venueId,
+        frameTimestamp: frame.timestamp,
         data,
-      }) as SseEvent<K>,
+      }) as ReservationEvent,
     []
   );
 
@@ -256,7 +271,7 @@ export function useSSESync(): { reconnect: () => void } {
         queryClientRef.current.invalidateQueries({ queryKey: [key] });
       }
       for (const listener of feedListeners) {
-        listener(makeEvent(eventType, event.data));
+        listener(makeEvent(eventType, event.data, event));
       }
 
       switch (eventType) {

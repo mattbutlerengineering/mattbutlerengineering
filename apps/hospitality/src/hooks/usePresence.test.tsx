@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { renderHook, act } from "@testing-library/react";
-import type { PresenceMarker, SseEvent } from "@mbe/types";
+import type { PresenceMarker } from "@mbe/types";
 import { usePresence, PRESENCE_HEARTBEAT_MS, PRESENCE_TTL_MS } from "./usePresence.js";
 
 const h = vi.hoisted(() => ({
@@ -39,12 +39,21 @@ const snapshot = (
   users: PresenceMarker[],
   timestamp = "2026-12-15T18:00:00.000Z",
   venueId = "v1"
-): SseEvent<"presence:changed"> => ({
+) => ({
   type: "presence:changed",
   venueId,
   timestamp,
+  frameVenueId: venueId,
+  frameTimestamp: timestamp,
   data: { users },
 });
+
+// What useSSESync really delivers: venueId/timestamp are stamped by the client (the active
+// venue, receipt time); the server frame's own values ride along as frame* fields.
+const stamped = (
+  event: ReturnType<typeof snapshot>,
+  receipt: { venueId: string; timestamp: string }
+) => ({ ...event, ...receipt });
 
 const deliver = (event: unknown) => act(() => h.listener.current?.(event));
 const setVisibility = (hidden: boolean) => {
@@ -83,6 +92,37 @@ describe("usePresence reading snapshots", () => {
   it("ignores a snapshot for another venue", () => {
     const { result } = renderHook(() => usePresence({ venueId: "v1" }));
     deliver(snapshot([marker("a", "t12")], undefined, "other"));
+    expect(result.current.presence.size).toBe(0);
+  });
+
+  it("ignores a frame tagged with another venue even though useSSESync stamps the active venue", () => {
+    const { result } = renderHook(() => usePresence({ venueId: "v1" }));
+    deliver(
+      stamped(snapshot([marker("a", "t12")], undefined, "other"), {
+        venueId: "v1",
+        timestamp: "2026-12-15T18:00:00.000Z",
+      })
+    );
+    expect(result.current.presence.size).toBe(0);
+  });
+
+  it("orders two snapshots stamped in the same millisecond by the server timestamp", () => {
+    const { result } = renderHook(() => usePresence({ venueId: "v1" }));
+    const receipt = { venueId: "v1", timestamp: "2026-12-15T18:00:09.000Z" };
+    deliver(stamped(snapshot([marker("a", "t3")], "2026-12-15T18:00:01.000Z"), receipt));
+    deliver(stamped(snapshot([marker("a", "t12")], "2026-12-15T18:00:02.000Z"), receipt));
+    expect(result.current.presence.has("t12")).toBe(true);
+    expect(result.current.presence.has("t3")).toBe(false);
+  });
+
+  it("ignores a snapshot with no frame venueId or timestamp (fail closed)", () => {
+    const { result } = renderHook(() => usePresence({ venueId: "v1" }));
+    deliver({
+      type: "presence:changed",
+      venueId: "v1",
+      timestamp: "2026-12-15T18:00:00.000Z",
+      data: { users: [marker("a", "t12")] },
+    });
     expect(result.current.presence.size).toBe(0);
   });
 
