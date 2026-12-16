@@ -502,6 +502,13 @@ export const PublicAvailabilityQuerySchema = z.object({
     .optional(),
 });
 
+/** Guest table map (#12503): `time` is the slot's ISO start, exactly as the availability route lists it. */
+export const PublicTableMapQuerySchema = z.object({
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  time: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})?$/),
+  partySize: z.string(),
+});
+
 export const PublicAvailabilityDatesQuerySchema = z.object({
   from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),

@@ -198,6 +198,26 @@ const publicFunnelFixtures: Record<string, RouteFixture> = {
       );
     },
   },
+  "GET /public/v1/venues/:slug/table-map": {
+    kind: "ok",
+    run: async (ctx) => {
+      expectOk(
+        await asAdmin(ctx, {
+          method: "GET",
+          url: `/public/v1/venues/${ctx.venueA.slug}/table-map?date=2026-10-01&time=2026-10-01T19:00:00.000Z&partySize=2`,
+        }),
+        "get the table map under the slug-resolved venue"
+      );
+
+      expectDenied(
+        await asAdmin(ctx, {
+          method: "GET",
+          url: `/public/v1/venues/${UNKNOWN_SLUG}/table-map?date=2026-10-01&time=2026-10-01T19:00:00.000Z&partySize=2`,
+        }),
+        "unknown slug"
+      );
+    },
+  },
   "GET /public/v1/venues/:slug/availability/dates": {
     kind: "ok",
     run: async (ctx) => {
