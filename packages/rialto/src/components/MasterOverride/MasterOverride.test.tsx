@@ -609,6 +609,18 @@ describe("MasterOverride", () => {
     });
 
     // jsdom has no layout: a circular mask on a non-square box hid the ring's sides.
+    // The pressed cap's skirt reaches into the ring's band, so the ring has to sit on top.
+    it("paints the hold ring above the button cap", () => {
+      expect(rule(".progressRing")).toContain("z-index: 1");
+    });
+
+    // Motion already sinks the cap while holding or engaged; :active must not add to it.
+    it("does not sink the cap twice when a pointer holds it", () => {
+      expect(css).toMatch(
+        /\.holding \.switchBody:active \.buttonCap,\s*\.engaged \.switchBody:active \.buttonCap \{\s*translate: none;/
+      );
+    });
+
     it("keeps the ring circle inside a square well so no part is masked away", () => {
       expect(rule(".buttonWell")).toContain("width: var(--mo-button-size)");
       expect(rule(".buttonWell")).toContain("height: var(--mo-button-size)");

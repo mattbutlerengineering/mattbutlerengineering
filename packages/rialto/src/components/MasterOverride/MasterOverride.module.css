@@ -392,6 +392,12 @@
   translate: 0 6%;
 }
 
+/* Motion already sinks the cap here; a held pointer must not sink it again */
+.holding .switchBody:active .buttonCap,
+.engaged .switchBody:active .buttonCap {
+  translate: none;
+}
+
 .engaged .buttonCap {
   background: radial-gradient(
     circle at 35% 25%,
@@ -427,6 +433,8 @@
 .progressRing {
   position: absolute;
   inset: 0;
+  /* Above the cap, whose skirt reaches into the ring when pressed */
+  z-index: 1;
   border-radius: var(--rialto-radius-round);
   pointer-events: none;
   opacity: 0;
