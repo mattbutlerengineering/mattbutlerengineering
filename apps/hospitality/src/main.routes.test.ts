@@ -84,3 +84,16 @@ describe("hospitality router basename (#7709)", () => {
     expect(rewrite).toBeLessThan(router);
   });
 });
+
+describe("the /v/:venueSlug share alias (#12537)", () => {
+  it("mounts v/:venueSlug as a public guest route rendering the booking page", () => {
+    const alias = mainTsxSource.match(/path:\s*"v\/:venueSlug",[\s\S]{0,300}/);
+    expect(alias).not.toBeNull();
+    expect(alias?.[0]).toContain("GuestSurface");
+    expect(alias?.[0]).toContain("PublicBookingPage");
+  });
+
+  it("keeps book/:venueSlug working", () => {
+    expect(mainTsxSource).toMatch(/path:\s*"book\/:venueSlug"/);
+  });
+});
