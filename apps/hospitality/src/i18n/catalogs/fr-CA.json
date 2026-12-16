@@ -5615,7 +5615,24 @@
       "taken": "{{table}} vient d'être prise.",
       "alreadySeated": "{{name}} a déjà été assis sur un autre appareil.",
       "failed": "{{name}} n'a pas été assis. Réessayez.",
-      "drag": "Glisser {{name}} sur une table"
+      "drag": "Glisser {{name}} sur une table",
+      "textFirst": "Envoyer un texto d'abord",
+      "textFirstNoPhone": "Aucun numéro de téléphone au dossier; impossible d'envoyer un texto.",
+      "textConfirm": "Envoyer un texto à {{name}} pour dire que sa table est prête? Le client a 5 minutes pour la réclamer.",
+      "textSend": "Envoyer le texto",
+      "texting": "Envoi…",
+      "textBack": "Retour",
+      "texted": "Texto envoyé à {{name}}. Le client a 5 minutes pour réclamer la table.",
+      "textFailed": "{{name}} n'a pas reçu de texto. Réessayez.",
+      "alreadyTexted": "{{name}} a déjà reçu un texto.",
+      "noLongerWaiting": "{{name}} n'est plus en attente."
+    },
+    "notified": {
+      "texted": "Texto envoyé {{time}}",
+      "left": "{{time}} restantes",
+      "srLeft_one": "Environ {{count}} minute pour réclamer",
+      "srLeft_many": "Environ {{count}} de minutes pour réclamer",
+      "srLeft_other": "Environ {{count}} minutes pour réclamer"
     }
   }
 }

@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import { Text } from "@mattbutlerengineering/rialto";
 import type { Reservation, WaitlistEntry } from "@mbe/types";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
+import { NotifiedBadge } from "./NotifiedBadge.js";
 import styles from "./HostStandPanel.module.css";
 
 /** How far ahead the arrivals list looks. */
@@ -70,11 +71,15 @@ export function HostStandPanel({
               <Text color="secondary">
                 {t("hostStand.panel.party", { count: entry.partySize })}
               </Text>
-              <Text color="secondary">
-                {entry.estimatedWaitMinutes === null
-                  ? t("waitlist.row.waitUnavailable")
-                  : t("waitlist.row.wait", { minutes: entry.estimatedWaitMinutes })}
-              </Text>
+              {entry.status === "notified" && entry.notifiedAt ? (
+                <NotifiedBadge notifiedAt={entry.notifiedAt} expiresAt={entry.expiresAt} />
+              ) : (
+                <Text color="secondary">
+                  {entry.estimatedWaitMinutes === null
+                    ? t("waitlist.row.waitUnavailable")
+                    : t("waitlist.row.wait", { minutes: entry.estimatedWaitMinutes })}
+                </Text>
+              )}
             </li>
           ))}
         </ul>

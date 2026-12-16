@@ -6,7 +6,7 @@ import { EmptyState, Skeleton, SkeletonGroup, Text, useToast } from "@mattbutler
 import { useVenue } from "../contexts/VenueContext.js";
 import { useFloorPlans } from "../hooks/useFloorPlans.js";
 import { useTables } from "../hooks/useTables.js";
-import { useWaitlist } from "../hooks/useWaitlist.js";
+import { useNotifyWaitlistEntry, useWaitlist } from "../hooks/useWaitlist.js";
 import { useReservations } from "../hooks/useReservations.js";
 import { useSSEStatus, useTableStatuses } from "../hooks/useSSESync.js";
 import { usePresence } from "../hooks/usePresence.js";
@@ -32,6 +32,8 @@ const MINUTE_MS = 60_000;
 const SEATING_TOAST_WINDOW_MS = 10_000;
 /** A seated table keeps its optimistic look this long, by which time the live feed has caught up. */
 const OPTIMISTIC_HOLD_MS = 5_000;
+/** A "notified" answer stamped earlier than this before our request means someone else texted first. */
+const ALREADY_TEXTED_SKEW_MS = 5_000;
 
 /** Wall clock that re-renders once a minute. */
 function useMinuteClock(): Date {
@@ -178,6 +180,54 @@ export function HostStandPage() {
     void Promise.all([tables.refetch(), waitlist.refetch()]);
   };
 
+  // ── Text them first ("table is ready") ─────────────────────────────────────
+  // The text costs money, so it only ever runs from the dialog's confirm step, once per press.
+  const { mutateAsync: notify } = useNotifyWaitlistEntry();
+  const [isNotifying, setIsNotifying] = useState(false);
+  const [notifyError, setNotifyError] = useState<string | null>(null);
+  const notifyInFlightRef = useRef(false);
+
+  const handleNotify = async () => {
+    if (!pending || notifyInFlightRef.current) return;
+    const { entry } = pending;
+    notifyInFlightRef.current = true;
+    setIsNotifying(true);
+    setNotifyError(null);
+    const requestedAt = Date.now();
+    try {
+      const result = await notify(entry.id);
+      if (result.status !== "notified" || !result.notifiedAt) {
+        // Seated, cancelled or expired meanwhile: the server sent nothing.
+        setNotifyError(t("hostStand.seat.noLongerWaiting", { name: entry.guestName }));
+        announce(t("hostStand.seat.noLongerWaiting", { name: entry.guestName }));
+        void waitlist.refetch();
+      } else if (Date.parse(result.notifiedAt) < requestedAt - ALREADY_TEXTED_SKEW_MS) {
+        // A colleague's text won the race; ours was a no-op, so there was no second SMS.
+        setNotifyError(t("hostStand.seat.alreadyTexted", { name: entry.guestName }));
+        announce(t("hostStand.seat.alreadyTexted", { name: entry.guestName }));
+        void waitlist.refetch();
+      } else {
+        setPending(null);
+        tell(t("hostStand.seat.texted", { name: entry.guestName }));
+      }
+    } catch (err) {
+      const text = t("hostStand.seat.textFailed", { name: entry.guestName });
+      setNotifyError(`${text} ${describeApiError(err).detail}`);
+      announce(text);
+    } finally {
+      notifyInFlightRef.current = false;
+      setIsNotifying(false);
+    }
+  };
+
+  // The dialog shows the live row, so a colleague's text or a seating closes off "Text them first".
+  const pendingEntry = useMemo(() => {
+    if (!pending) return null;
+    if (!waitlist.data) return pending.entry;
+    const fresh = waitlist.data.find((candidate) => candidate.id === pending.entry.id);
+    return fresh ?? { ...pending.entry, status: "cancelled" as const };
+  }, [pending, waitlist.data]);
+
   const displayStatuses = useMemo(() => {
     if (optimistic.size === 0) return statuses;
     const next = new Map<string, TableDisplayStatus>(statuses);
@@ -282,14 +332,20 @@ export function HostStandPage() {
           <Text color="primary">{seatDrag.drag.entry.guestName}</Text>
         </div>
       )}
-      {pending && (
+      {pending && pendingEntry && (
         <SeatDialog
-          entry={pending.entry}
+          entry={pendingEntry}
           table={pending.table}
           isSeating={isSeating}
           isStale={isStale}
           onConfirm={() => void handleConfirmSeat()}
-          onClose={() => setPending(null)}
+          onClose={() => {
+            setPending(null);
+            setNotifyError(null);
+          }}
+          onNotify={() => void handleNotify()}
+          isNotifying={isNotifying}
+          notifyError={notifyError}
         />
       )}
     </>

@@ -5615,7 +5615,24 @@
       "taken": "{{table}} acaba de ocuparse.",
       "alreadySeated": "{{name}} ya fue sentado en otro dispositivo.",
       "failed": "No se sentó a {{name}}. Inténtalo de nuevo.",
-      "drag": "Arrastra a {{name}} a una mesa"
+      "drag": "Arrastra a {{name}} a una mesa",
+      "textFirst": "Enviar aviso primero",
+      "textFirstNoPhone": "No hay teléfono registrado, así que no se puede enviar un mensaje.",
+      "textConfirm": "¿Avisar a {{name}} por mensaje que su mesa está lista? Tiene 5 minutos para reclamarla.",
+      "textSend": "Enviar mensaje",
+      "texting": "Enviando…",
+      "textBack": "Atrás",
+      "texted": "Se avisó a {{name}}. Tiene 5 minutos para reclamar la mesa.",
+      "textFailed": "No se avisó a {{name}}. Inténtalo de nuevo.",
+      "alreadyTexted": "{{name}} ya recibió el aviso.",
+      "noLongerWaiting": "{{name}} ya no está en espera."
+    },
+    "notified": {
+      "texted": "Aviso enviado {{time}}",
+      "left": "Quedan {{time}}",
+      "srLeft_one": "Queda aprox. {{count}} minuto para reclamar",
+      "srLeft_many": "Quedan aprox. {{count}} de minutos para reclamar",
+      "srLeft_other": "Quedan aprox. {{count}} minutos para reclamar"
     }
   }
 }

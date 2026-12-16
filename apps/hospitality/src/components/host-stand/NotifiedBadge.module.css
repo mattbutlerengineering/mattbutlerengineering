@@ -1,0 +1,7 @@
+.badge {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--rialto-space-xs);
+  min-width: 0;
+}

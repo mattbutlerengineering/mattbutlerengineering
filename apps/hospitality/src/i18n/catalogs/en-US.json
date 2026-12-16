@@ -5490,7 +5490,23 @@
       "taken": "{{table}} was just taken.",
       "alreadySeated": "{{name}} was already seated on another device.",
       "failed": "{{name}} was not seated. Try again.",
-      "drag": "Drag {{name}} onto a table"
+      "drag": "Drag {{name}} onto a table",
+      "textFirst": "Text them first",
+      "textFirstNoPhone": "No phone number on file, so a text can't be sent.",
+      "textConfirm": "Text {{name}} that a table is ready? They have 5 minutes to claim it.",
+      "textSend": "Send text",
+      "texting": "Texting…",
+      "textBack": "Back",
+      "texted": "Texted {{name}}. They have 5 minutes to claim the table.",
+      "textFailed": "{{name}} was not texted. Try again.",
+      "alreadyTexted": "{{name}} was already texted.",
+      "noLongerWaiting": "{{name}} is no longer waiting."
+    },
+    "notified": {
+      "texted": "Texted {{time}}",
+      "left": "{{time}} left",
+      "srLeft_one": "About {{count}} minute left to claim",
+      "srLeft_other": "About {{count}} minutes left to claim"
     }
   }
 }

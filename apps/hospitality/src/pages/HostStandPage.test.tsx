@@ -16,6 +16,7 @@ const h = vi.hoisted(() => ({
   setFocus: vi.fn(),
   toast: vi.fn(),
   seat: vi.fn(),
+  notify: vi.fn(),
   onSeating: { current: null as null | ((m: unknown, tableId: string) => void) },
 }));
 
@@ -38,7 +39,10 @@ vi.mock("../hooks/useSeatWaitlistEntry.js", () => ({
 }));
 vi.mock("../hooks/useFloorPlans.js", () => ({ useFloorPlans: h.floorPlans }));
 vi.mock("../hooks/useTables.js", () => ({ useTables: h.tables }));
-vi.mock("../hooks/useWaitlist.js", () => ({ useWaitlist: h.waitlist }));
+vi.mock("../hooks/useWaitlist.js", () => ({
+  useWaitlist: h.waitlist,
+  useNotifyWaitlistEntry: () => ({ mutateAsync: h.notify }),
+}));
 vi.mock("../hooks/useReservations.js", () => ({ useReservations: h.reservations }));
 vi.mock("../hooks/useSSESync.js", () => ({
   useTableStatuses: h.statuses,
@@ -115,6 +119,7 @@ const maya = {
   guestName: "Maya",
   partySize: 4,
   position: 1,
+  guestPhone: "+15555550100",
   status: "waiting",
   estimatedWaitMinutes: 5,
 };
@@ -131,6 +136,8 @@ beforeEach(() => {
   h.presence.mockReturnValue({ presence: new Map(), setFocus: h.setFocus });
   h.setFocus.mockReset();
   h.toast.mockReset();
+  h.notify.mockReset();
+  h.seat.mockReset();
 });
 
 const renderPage = () =>
@@ -342,6 +349,72 @@ describe("HostStandPage", () => {
       startDrag();
       fireEvent.click(screen.getByText("drop-t1"));
       expect(screen.getByText(/may be out of date/)).toBeTruthy();
+    });
+
+    describe("text them first", () => {
+      const NOW_ISO = new Date().toISOString();
+      const texted = { ...maya, status: "notified", notifiedAt: NOW_ISO, expiresAt: NOW_ISO };
+      async function openConfirm() {
+        startDrag();
+        fireEvent.click(screen.getByText("drop-t1"));
+        await userEvent.click(screen.getByRole("button", { name: "Text them first" }));
+      }
+
+      it("texts exactly once on confirm, closes the dialog and announces it", async () => {
+        h.notify.mockResolvedValue(texted);
+        await openConfirm();
+        expect(h.notify).not.toHaveBeenCalled();
+        await userEvent.click(screen.getByRole("button", { name: "Send text" }));
+        await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+        expect(h.notify).toHaveBeenCalledTimes(1);
+        expect(h.notify).toHaveBeenCalledWith("w1");
+        expect(h.seat).not.toHaveBeenCalled();
+        expect(screen.getAllByText(/Texted Maya/).length).toBeGreaterThan(0);
+      });
+
+      it("sends one request when the confirm button is activated twice", async () => {
+        let release: (value: unknown) => void = () => {};
+        h.notify.mockReturnValue(new Promise((resolve) => (release = resolve)));
+        await openConfirm();
+        const send = screen.getByRole("button", { name: "Send text" });
+        fireEvent.click(send);
+        fireEvent.click(send);
+        expect(h.notify).toHaveBeenCalledTimes(1);
+        await act(async () => release(texted));
+      });
+
+      it("keeps the dialog open and the party waiting when the text fails", async () => {
+        h.notify.mockRejectedValue(new TypeError("Failed to fetch"));
+        await openConfirm();
+        await userEvent.click(screen.getByRole("button", { name: "Send text" }));
+        await waitFor(() =>
+          expect(screen.getAllByText(/Maya was not texted/).length).toBeGreaterThan(0)
+        );
+        expect(screen.getByRole("dialog")).toBeTruthy();
+        expect(screen.getByRole("button", { name: "Send text" })).toBeEnabled();
+      });
+
+      it("says the party is no longer waiting when the server did not text them", async () => {
+        h.notify.mockResolvedValue({ ...maya, status: "seated" });
+        await openConfirm();
+        await userEvent.click(screen.getByRole("button", { name: "Send text" }));
+        await waitFor(() =>
+          expect(screen.getAllByText("Maya is no longer waiting.").length).toBeGreaterThan(0)
+        );
+        expect(screen.getByRole("dialog")).toBeTruthy();
+      });
+
+      it("says the party was already texted when a colleague got there first", async () => {
+        h.notify.mockResolvedValue({
+          ...texted,
+          notifiedAt: new Date(Date.now() - 60_000).toISOString(),
+        });
+        await openConfirm();
+        await userEvent.click(screen.getByRole("button", { name: "Send text" }));
+        await waitFor(() =>
+          expect(screen.getAllByText("Maya was already texted.").length).toBeGreaterThan(0)
+        );
+      });
     });
   });
 });

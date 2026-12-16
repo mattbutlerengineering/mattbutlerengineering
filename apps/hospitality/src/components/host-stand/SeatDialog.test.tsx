@@ -58,4 +58,81 @@ describe("SeatDialog", () => {
     setup();
     expect(screen.queryByText(/may be out of date/i)).toBeNull();
   });
+
+  describe("text them first", () => {
+    const waiting = {
+      id: "w1",
+      guestName: "Maya",
+      partySize: 4,
+      guestPhone: "+15555550100",
+      status: "waiting",
+    } as WaitlistEntry;
+
+    it("offers no text action when the host cannot notify", () => {
+      setup({ entry: waiting });
+      expect(screen.queryByRole("button", { name: "Text them first" })).toBeNull();
+    });
+
+    it("asks for confirmation before anything is sent", async () => {
+      const onNotify = vi.fn();
+      setup({ entry: waiting, onNotify });
+      await userEvent.click(screen.getByRole("button", { name: "Text them first" }));
+      expect(onNotify).not.toHaveBeenCalled();
+      expect(
+        screen.getByText("Text Maya that a table is ready? They have 5 minutes to claim it.")
+      ).toBeInTheDocument();
+    });
+
+    it("sends once on Send text", async () => {
+      const onNotify = vi.fn();
+      setup({ entry: waiting, onNotify });
+      await userEvent.click(screen.getByRole("button", { name: "Text them first" }));
+      await userEvent.click(screen.getByRole("button", { name: "Send text" }));
+      expect(onNotify).toHaveBeenCalledTimes(1);
+    });
+
+    it("backs out of the confirm step without sending", async () => {
+      const onNotify = vi.fn();
+      setup({ entry: waiting, onNotify });
+      await userEvent.click(screen.getByRole("button", { name: "Text them first" }));
+      await userEvent.click(screen.getByRole("button", { name: "Back" }));
+      expect(onNotify).not.toHaveBeenCalled();
+      expect(screen.getByRole("button", { name: "Seat now" })).toBeInTheDocument();
+    });
+
+    it("never texts when Seat now is chosen", async () => {
+      const onNotify = vi.fn();
+      const { onConfirm } = setup({ entry: waiting, onNotify });
+      await userEvent.click(screen.getByRole("button", { name: "Seat now" }));
+      expect(onConfirm).toHaveBeenCalledTimes(1);
+      expect(onNotify).not.toHaveBeenCalled();
+    });
+
+    it("disables Send text while a request is in flight", async () => {
+      setup({ entry: waiting, onNotify: vi.fn(), isNotifying: true });
+      await userEvent.click(screen.getByRole("button", { name: "Text them first" }));
+      expect(screen.getByRole("button", { name: "Texting…" })).toBeDisabled();
+    });
+
+    it("offers only Seat now for an already texted party", () => {
+      setup({ entry: { ...waiting, status: "notified" } as WaitlistEntry, onNotify: vi.fn() });
+      expect(screen.queryByRole("button", { name: "Text them first" })).toBeNull();
+      expect(screen.getByRole("button", { name: "Seat now" })).toBeInTheDocument();
+    });
+
+    it("disables the text action with a reason when there is no phone number", () => {
+      setup({ entry: { ...waiting, guestPhone: "  " } as WaitlistEntry, onNotify: vi.fn() });
+      const button = screen.getByRole("button", { name: "Text them first" });
+      expect(button).toBeDisabled();
+      expect(button).toHaveAccessibleDescription(/No phone number on file/);
+      expect(screen.getByRole("button", { name: "Seat now" })).toBeEnabled();
+    });
+
+    it("shows the failure and keeps the dialog open for a retry", async () => {
+      setup({ entry: waiting, onNotify: vi.fn(), notifyError: "Maya was not texted. Try again." });
+      expect(screen.getByText("Maya was not texted. Try again.")).toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: "Text them first" }));
+      expect(screen.getByRole("button", { name: "Send text" })).toBeEnabled();
+    });
+  });
 });
