@@ -282,6 +282,10 @@ async function trackUnmocked(page: Page, unmocked: string[]): Promise<void> {
 
 /** Answers what the steps act on; installed after mockApi so it wins over its defaults. */
 async function mockPublicRoutes(page: Page): Promise<void> {
+  // The venue's table map (#12527). Off, so the walk keeps the date, time, details flow.
+  await page.route("**/public/v1/venues/*/table-map*", (route) =>
+    route.fulfill(ok({ enabled: false, tables: [] }))
+  );
   await page.route("**/public/v1/venues/*/guests/recognize*", (route) =>
     route.fulfill(ok({ recognized: false, firstName: null, visitCount: 0, hasPreferences: false }))
   );
