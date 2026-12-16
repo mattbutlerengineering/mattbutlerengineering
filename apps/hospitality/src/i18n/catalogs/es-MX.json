@@ -2096,7 +2096,8 @@
     "broken": {
       "title": "A la cocina se le cayó un plato.",
       "message": "Algo se rompió de nuestro lado. Recarga para servirte uno nuevo.",
-      "action": "Recargar"
+      "action": "Recargar",
+      "status": "Ver el estado del sistema"
     }
   },
   "notFound": {

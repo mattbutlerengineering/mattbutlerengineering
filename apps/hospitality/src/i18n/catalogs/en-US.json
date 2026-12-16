@@ -2048,7 +2048,8 @@
     "broken": {
       "title": "The kitchen dropped a plate.",
       "message": "Something broke on our side. Reload for a fresh one.",
-      "action": "Reload"
+      "action": "Reload",
+      "status": "Check system status"
     }
   },
   "notFound": {

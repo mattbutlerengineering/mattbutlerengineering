@@ -1,7 +1,8 @@
-import type { JSX, ReactNode } from "react";
+import { useEffect, type JSX, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { PaperTear, Text } from "@mattbutlerengineering/rialto";
 import { PageHeader } from "../PageHeader.js";
+import { useFocusAfter } from "../../hooks/useFocusAfter.js";
 import { ErrorArt, type ErrorArtKind } from "./ErrorArt.js";
 import styles from "./ErrorPage.module.css";
 
@@ -12,8 +13,14 @@ interface ErrorSheetProps {
   readonly action?: ReactNode;
 }
 
-/** The torn sheet every error page is printed on: art and title above, the way out below. */
+/**
+ * The torn sheet every error page is printed on: art and title above, the way out below.
+ * Focus lands on the title, so a screen reader hears what replaced the page.
+ */
 export function ErrorSheet({ kind, title, message, action }: ErrorSheetProps): JSX.Element {
+  const { focusAfter } = useFocusAfter();
+  useEffect(() => focusAfter({ kind: "pageHeading" }), [focusAfter]);
+
   return (
     <div className={styles.container}>
       <PaperTear

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { handleErrorBoundary } from "@mbe/sentry/react";
 import { ErrorPage } from "./ErrorPage.js";
@@ -21,6 +21,11 @@ describe("ErrorPage", () => {
   ] as const)("titles the %s page", (kind, title) => {
     render(<ErrorPage kind={kind} />);
     expect(screen.getByRole("heading", { level: 1, name: title })).toBeInTheDocument();
+  });
+
+  it.each(["forbidden", "busy", "broken"] as const)("focuses the %s heading", (kind) => {
+    render(<ErrorPage kind={kind} />);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
   });
 
   it("keeps the art decorative and still", () => {
@@ -55,6 +60,13 @@ describe("RouteErrorPage", () => {
     expect(screen.getByRole("main")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Reload" })).toBeInTheDocument();
     expect(handleErrorBoundary).toHaveBeenCalledWith(failure, expect.anything());
+    await waitFor(() => expect(screen.getByRole("heading", { level: 1 })).toHaveFocus());
+    expect(screen.getByRole("link", { name: "Check system status" })).toHaveAttribute(
+      "href",
+      "/status"
+    );
+    // The crashed route's own wrapper is gone: the page must still let the document scroll.
+    expect(screen.getByRole("main").closest("[data-guest-surface]")).not.toBeNull();
   });
 });
 

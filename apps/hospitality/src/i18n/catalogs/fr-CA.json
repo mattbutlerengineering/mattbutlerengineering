@@ -2096,7 +2096,8 @@
     "broken": {
       "title": "La cuisine a échappé une assiette.",
       "message": "Quelque chose a brisé de notre côté. Rechargez pour en avoir une neuve.",
-      "action": "Recharger"
+      "action": "Recharger",
+      "status": "Vérifier l’état du système"
     }
   },
   "notFound": {
