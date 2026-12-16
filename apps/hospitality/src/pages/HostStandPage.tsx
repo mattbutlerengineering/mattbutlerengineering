@@ -25,6 +25,7 @@ import { FloorPlanCanvas } from "../components/floor-plan";
 import { HostStandPanel } from "../components/host-stand/HostStandPanel.js";
 import { SeatDialog } from "../components/host-stand/SeatDialog.js";
 import { useSeatDrag, type SeatDragCancelReason } from "../components/host-stand/useSeatDrag.js";
+import { useTextGuest, type NotifyOutcome } from "../components/host-stand/useTextGuest.js";
 import styles from "./HostStandPage.module.css";
 
 const MINUTE_MS = 60_000;
@@ -109,6 +110,7 @@ export function HostStandPage() {
     [tables.data, plan?.id]
   );
   const { seat } = useSeatWaitlistEntry();
+  const { text } = useTextGuest();
   const [pending, setPending] = useState<{ entry: WaitlistEntry; table: Table } | null>(null);
   const [isSeating, setIsSeating] = useState(false);
   const [optimistic, setOptimistic] = useState<ReadonlySet<string>>(new Set());
@@ -176,6 +178,26 @@ export function HostStandPage() {
       tell(t("hostStand.seat.alreadySeated", { name: entry.guestName }));
     else tell(t("hostStand.seat.failed", { name: entry.guestName }));
     void Promise.all([tables.refetch(), waitlist.refetch()]);
+  };
+
+  // The dialog texts the live row, not the snapshot taken at drop time: another host may have
+  // texted, seated or cancelled this party since.
+  const pendingId = pending?.entry.id;
+  const liveEntry = pending
+    ? (waitlist.data?.find((candidate) => candidate.id === pendingId) ?? pending.entry)
+    : null;
+
+  const handleTextFirst = async (): Promise<NotifyOutcome> => {
+    if (!liveEntry) return { kind: "gone" };
+    const name = liveEntry.guestName;
+    const outcome = await text(liveEntry);
+    if (outcome.kind === "sent") tell(t("hostStand.text.announce.sent", { name }));
+    else if (outcome.kind === "already-texted")
+      tell(t("hostStand.text.announce.alreadyTexted", { name }));
+    else if (outcome.kind === "gone") tell(t("hostStand.text.announce.gone", { name }));
+    else if (outcome.kind === "failed") tell(t("hostStand.text.announce.failed", { name }));
+    if (outcome.kind === "already-texted" || outcome.kind === "gone") void waitlist.refetch();
+    return outcome;
   };
 
   const displayStatuses = useMemo(() => {
@@ -284,11 +306,12 @@ export function HostStandPage() {
       )}
       {pending && (
         <SeatDialog
-          entry={pending.entry}
+          entry={liveEntry ?? pending.entry}
           table={pending.table}
           isSeating={isSeating}
           isStale={isStale}
           onConfirm={() => void handleConfirmSeat()}
+          onTextFirst={handleTextFirst}
           onClose={() => setPending(null)}
         />
       )}

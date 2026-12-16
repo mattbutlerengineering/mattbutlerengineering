@@ -5491,6 +5491,28 @@
       "alreadySeated": "{{name}} was already seated on another device.",
       "failed": "{{name}} was not seated. Try again.",
       "drag": "Drag {{name}} onto a table"
+    },
+    "text": {
+      "action": "Text them first",
+      "confirm": "Text {{name}} that a table is ready? They have 5 minutes to claim it.",
+      "send": "Send text",
+      "sending": "Texting…",
+      "back": "Back",
+      "noPhone": "{{name}} has no phone number to text.",
+      "alreadyTexted": "Already texted",
+      "gone": "{{name}} is no longer waiting.",
+      "failed": "{{name}} was not texted. {{detail}}",
+      "texted": "Texted",
+      "textedAt": "Texted at {{time}}",
+      "countdown": "{{time}} left to claim",
+      "minutesLeft_one": "{{count}} minute left to claim",
+      "minutesLeft_other": "{{count}} minutes left to claim",
+      "announce": {
+        "sent": "Texted {{name}} that a table is ready.",
+        "alreadyTexted": "{{name}} was already texted.",
+        "gone": "{{name}} is no longer waiting.",
+        "failed": "{{name}} was not texted. Try again."
+      }
     }
   }
 }

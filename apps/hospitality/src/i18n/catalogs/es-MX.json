@@ -5616,6 +5616,29 @@
       "alreadySeated": "{{name}} ya fue sentado en otro dispositivo.",
       "failed": "No se sentó a {{name}}. Inténtalo de nuevo.",
       "drag": "Arrastra a {{name}} a una mesa"
+    },
+    "text": {
+      "action": "Avisar por mensaje primero",
+      "confirm": "¿Avisar a {{name}} por mensaje que su mesa está lista? Tiene 5 minutos para reclamarla.",
+      "send": "Enviar mensaje",
+      "sending": "Enviando…",
+      "back": "Atrás",
+      "noPhone": "{{name}} no tiene número de teléfono para enviar un mensaje.",
+      "alreadyTexted": "Ya se envió el mensaje",
+      "gone": "{{name}} ya no está en espera.",
+      "failed": "No se envió el mensaje a {{name}}. {{detail}}",
+      "texted": "Mensaje enviado",
+      "textedAt": "Mensaje enviado a las {{time}}",
+      "countdown": "Quedan {{time}} para reclamar",
+      "minutesLeft_one": "Queda {{count}} minuto para reclamar",
+      "minutesLeft_many": "Quedan {{count}} de minutos para reclamar",
+      "minutesLeft_other": "Quedan {{count}} minutos para reclamar",
+      "announce": {
+        "sent": "Se avisó a {{name}} por mensaje que su mesa está lista.",
+        "alreadyTexted": "Ya se envió el mensaje a {{name}}.",
+        "gone": "{{name}} ya no está en espera.",
+        "failed": "No se envió el mensaje a {{name}}. Inténtalo de nuevo."
+      }
     }
   }
 }

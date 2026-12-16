@@ -137,4 +137,26 @@ describe("HostStandPanel", () => {
     render(<HostStandPanel now={NOW} waitlist={[entry({ id: "a" })]} reservations={[]} />);
     expect(screen.getByTestId("host-stand-waitlist").querySelector("[data-seat-drag]")).toBeNull();
   });
+
+  it("shows the Texted state with the claim countdown on a notified row only", () => {
+    render(
+      <HostStandPanel
+        now={NOW}
+        waitlist={[
+          entry({ id: "a", guestName: "Ada" }),
+          entry({
+            id: "b",
+            guestName: "Bo",
+            status: "notified",
+            position: 2,
+            notifiedAt: "2026-12-15T17:59:00Z",
+            expiresAt: "2999-01-01T00:00:00Z",
+          }),
+        ]}
+        reservations={[]}
+      />
+    );
+    expect(screen.getAllByText("Texted")).toHaveLength(1);
+    expect(screen.getByTestId("claim-countdown")).toBeInTheDocument();
+  });
 });
