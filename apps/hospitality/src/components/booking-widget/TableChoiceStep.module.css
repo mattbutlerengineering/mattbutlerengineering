@@ -1,0 +1,71 @@
+.container {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rialto-space-md);
+}
+
+.title {
+  font-weight: var(--rialto-weight-medium);
+  color: var(--rialto-text-primary);
+}
+
+.notice {
+  padding: var(--rialto-space-sm);
+  border-radius: var(--rialto-radius-default);
+  background: var(--rialto-surface-recessed);
+  color: var(--rialto-text-primary);
+}
+
+.anyTable {
+  min-height: 44px;
+}
+
+.list {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--rialto-space-xs);
+}
+
+@media (min-width: 640px) {
+  .list {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+.option {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-height: 44px;
+  padding: var(--rialto-space-sm);
+  border: none;
+  border-radius: var(--rialto-radius-default);
+  background: var(--rialto-surface-recessed);
+  color: var(--rialto-text-primary);
+  text-align: start;
+  cursor: pointer;
+  /* Long fr-CA feature names wrap instead of clipping at 375px. */
+  overflow-wrap: anywhere;
+}
+
+.option:hover {
+  background: var(--rialto-surface-elevated);
+}
+
+.option:focus-visible {
+  outline: none;
+  box-shadow: var(--rialto-shadow-focus);
+}
+
+.name {
+  font-weight: var(--rialto-weight-medium);
+}
+
+.meta {
+  font-size: var(--rialto-text-sm);
+  color: var(--rialto-text-secondary);
+}
+
+.back {
+  min-height: 44px;
+}

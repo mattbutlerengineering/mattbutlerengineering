@@ -114,6 +114,8 @@ function makeFakeApi() {
       getPublicAvailability: vi.fn().mockResolvedValue({ data: [] }),
       // Public closed-dates listing — what the calendar disables on first visit.
       getClosedDates: vi.fn().mockResolvedValue([]),
+      // Choose Your Table: off by default so the flow holds straight away.
+      getPublicTableMap: vi.fn().mockResolvedValue({ enabled: false, tables: [] }),
     },
     holds: {
       // Staff surface (/api/v1/holds) — present so tests can assert the widget
@@ -395,6 +397,153 @@ describe("useBookingFlow", () => {
       expect(result.current.data.holdError).not.toBeNull();
       expect(result.current.data.hold).toBeNull();
       expect(result.current.data.holdLoading).toBe(false);
+    });
+  });
+
+  describe("Choose Your Table step (#12506)", () => {
+    const freeTable = {
+      id: "t9",
+      name: "Window 9",
+      shapeMetadata: null,
+      capacity: 4,
+      features: ["window"],
+      available: true,
+    };
+
+    function conflict(): ApiClientError {
+      return new ApiClientError(
+        { type: "about:blank", title: "Conflict", status: 409, detail: "Table is not available" },
+        "POST",
+        "/public/v1/venues/the-oak-table/holds"
+      );
+    }
+
+    it("pauses on the table choice when the venue enables it and a table is free", async () => {
+      const fakeApi = makeFakeApi();
+      fakeApi.availability.getPublicTableMap.mockResolvedValue({
+        enabled: true,
+        tables: [freeTable],
+      });
+      const { result } = renderBookingFlow(fakeApi);
+      act(() => result.current.actions.setSelectedDate("2026-05-20"));
+      await act(async () => result.current.actions.goToTimeSlot());
+      await act(async () => {
+        await result.current.actions.selectSlotAndHold(mockSlot);
+      });
+
+      expect(fakeApi.availability.getPublicTableMap).toHaveBeenCalledWith(DEFAULT_SLUG, {
+        date: "2026-05-20",
+        time: mockSlot.time,
+        partySize: 2,
+      });
+      expect(fakeApi.holds.createForVenue).not.toHaveBeenCalled();
+      expect(result.current.data.tableChoice?.tables).toEqual([freeTable]);
+      expect(result.current.state).toBe("time-slot");
+    });
+
+    it("skips the step when the toggle is off, with no hold delay", async () => {
+      const fakeApi = makeFakeApi();
+      const { result } = renderBookingFlow(fakeApi);
+      act(() => result.current.actions.setSelectedDate("2026-05-20"));
+      await act(async () => {
+        await result.current.actions.selectSlotAndHold(mockSlot);
+      });
+      expect(result.current.data.tableChoice).toBeNull();
+      expect(result.current.state).toBe("guest-details");
+    });
+
+    it("skips the step when no free table fits the party", async () => {
+      const fakeApi = makeFakeApi();
+      fakeApi.availability.getPublicTableMap.mockResolvedValue({
+        enabled: true,
+        tables: [{ ...freeTable, available: false }],
+      });
+      const { result } = renderBookingFlow(fakeApi);
+      act(() => result.current.actions.setSelectedDate("2026-05-20"));
+      await act(async () => {
+        await result.current.actions.selectSlotAndHold(mockSlot);
+      });
+      expect(result.current.state).toBe("guest-details");
+    });
+
+    it("falls back to any table when the map request fails", async () => {
+      const fakeApi = makeFakeApi();
+      fakeApi.availability.getPublicTableMap.mockRejectedValue(new Error("boom"));
+      const { result } = renderBookingFlow(fakeApi);
+      act(() => result.current.actions.setSelectedDate("2026-05-20"));
+      await act(async () => {
+        await result.current.actions.selectSlotAndHold(mockSlot);
+      });
+      expect(fakeApi.holds.createForVenue).toHaveBeenCalledTimes(1);
+      expect(result.current.state).toBe("guest-details");
+    });
+
+    async function toChoice(fakeApi: FakeApi) {
+      fakeApi.availability.getPublicTableMap.mockResolvedValue({
+        enabled: true,
+        tables: [freeTable],
+      });
+      const hook = renderBookingFlow(fakeApi);
+      act(() => hook.result.current.actions.setSelectedDate("2026-05-20"));
+      await act(async () => hook.result.current.actions.goToTimeSlot());
+      await act(async () => {
+        await hook.result.current.actions.selectSlotAndHold(mockSlot);
+      });
+      return hook;
+    }
+
+    it("choosing a table sends its tableId on the hold", async () => {
+      const fakeApi = makeFakeApi();
+      const { result } = await toChoice(fakeApi);
+      await act(async () => {
+        await result.current.actions.chooseTable("t9");
+      });
+      expect(fakeApi.holds.createForVenue).toHaveBeenCalledWith(DEFAULT_SLUG, {
+        date: "2026-05-20",
+        startTime: mockSlot.time,
+        partySize: 2,
+        tableId: "t9",
+      });
+      expect(result.current.state).toBe("guest-details");
+      expect(result.current.data.tableChoice).toBeNull();
+    });
+
+    it("Any table sends no tableId", async () => {
+      const fakeApi = makeFakeApi();
+      const { result } = await toChoice(fakeApi);
+      await act(async () => {
+        await result.current.actions.chooseTable(null);
+      });
+      expect(fakeApi.holds.createForVenue).toHaveBeenCalledWith(DEFAULT_SLUG, {
+        date: "2026-05-20",
+        startTime: mockSlot.time,
+        partySize: 2,
+      });
+    });
+
+    it("a lost race refreshes the map, keeps the step open and sets the notice", async () => {
+      const fakeApi = makeFakeApi();
+      const { result } = await toChoice(fakeApi);
+      fakeApi.holds.createForVenue.mockRejectedValueOnce(conflict());
+      fakeApi.availability.getPublicTableMap.mockResolvedValue({
+        enabled: true,
+        tables: [{ ...freeTable, available: false }],
+      });
+      await act(async () => {
+        await result.current.actions.chooseTable("t9");
+      });
+      expect(fakeApi.availability.getPublicTableMap).toHaveBeenCalledTimes(2);
+      expect(result.current.state).toBe("time-slot");
+      expect(result.current.data.tableChoice?.lostRace).toBe(true);
+      expect(result.current.data.tableChoice?.tables[0]?.available).toBe(false);
+      expect(result.current.data.holdLoading).toBe(false);
+    });
+
+    it("changing the party size clears a pending table choice", async () => {
+      const fakeApi = makeFakeApi();
+      const { result } = await toChoice(fakeApi);
+      act(() => result.current.actions.setPartySize(3));
+      expect(result.current.data.tableChoice).toBeNull();
     });
   });
 

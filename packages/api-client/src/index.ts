@@ -39,6 +39,8 @@ export {
   type GetTimeSlotsParams,
   type GetVenueTimeSlotsParams,
   type GetDatesParams,
+  type PublicTableMap,
+  type PublicTableMapTable,
 } from "./availability.js";
 export { streamNDJSON, StreamRequestError, type StreamConfig } from "./streaming.js";
 export {

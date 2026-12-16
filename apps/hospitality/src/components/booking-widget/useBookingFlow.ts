@@ -9,6 +9,7 @@ import type {
   PublicVenueConfig,
   BookingPaused,
 } from "@mbe/types";
+import { ApiClientError, type PublicTableMapTable } from "@mbe/api-client";
 import type { BookingWidgetApiClient } from "./PaymentStep.js";
 import type { GuestDetails } from "./GuestDetailsForm.js";
 import { provisionalDepositRequired, effectiveDepositPolicy } from "./effectiveDepositPolicy.js";
@@ -76,6 +77,11 @@ export interface BookingFlowData {
   /** Online booking is paused venue-wide; from the latest listing. */
   bookingPaused: BookingPaused | null;
   closedMidBooking: ClosedMidBooking | null;
+  /**
+   * Choose Your Table: set while the guest is picking a table for `slot`, before any hold exists.
+   * `lostRace` is true when the last pick was taken first and the map was refreshed.
+   */
+  tableChoice: { slot: TimeSlot; tables: PublicTableMapTable[]; lostRace: boolean } | null;
   hold: ReservationHold | null;
   holdLoading: boolean;
   holdError: string | null;
@@ -135,6 +141,7 @@ type BookingFlowAction =
   | { type: "SET_CLOSED_DATES"; closures: Record<string, string>; through: string }
   | { type: "SET_SLOTS_ERROR"; error: string }
   | { type: "HOLD_START"; slot: TimeSlot }
+  | { type: "TABLE_CHOICE_OPEN"; slot: TimeSlot; tables: PublicTableMapTable[]; lostRace: boolean }
   | { type: "HOLD_SUCCESS"; hold: ReservationHold; slot: TimeSlot }
   | { type: "HOLD_ERROR"; error: string }
   | { type: "CONFIRM_START" }
@@ -164,6 +171,7 @@ const INITIAL_DATA: BookingFlowData = {
   closedDatesCoverageEnd: null,
   bookingPaused: null,
   closedMidBooking: null,
+  tableChoice: null,
   hold: null,
   holdLoading: false,
   holdError: null,
@@ -254,7 +262,7 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
       return { ...state, data: { ...state.data, selectedEndDate: action.date } };
 
     case "SET_PARTY_SIZE":
-      return { ...state, data: { ...state.data, partySize: action.size } };
+      return { ...state, data: { ...state.data, partySize: action.size, tableChoice: null } };
 
     case "GO_TO_TIME_SLOT":
       return {
@@ -267,6 +275,7 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
           slotsError: null,
           holdError: null,
           closedMidBooking: null,
+          tableChoice: null,
         },
       };
 
@@ -279,6 +288,7 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
           slots: [],
           hold: null,
           closedMidBooking: null,
+          tableChoice: null,
         },
       };
 
@@ -360,6 +370,18 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
           selectedSlot: action.slot,
           holdLoading: false,
           holdError: null,
+          tableChoice: null,
+        },
+      };
+
+    case "TABLE_CHOICE_OPEN":
+      return {
+        ...state,
+        data: {
+          ...state.data,
+          holdLoading: false,
+          holdError: null,
+          tableChoice: { slot: action.slot, tables: action.tables, lostRace: action.lostRace },
         },
       };
 
@@ -507,6 +529,8 @@ export interface BookingFlowActions {
   goToTimeSlot: () => void;
   goToDateParty: () => void;
   selectSlotAndHold: (slot: TimeSlot) => Promise<void>;
+  /** Hold the table picked on the Choose Your Table step; `null` is "Any table". */
+  chooseTable: (tableId: string | null) => Promise<void>;
   confirmReservation: (details: GuestDetails) => Promise<void>;
   handleDepositSuccess: (paymentIntentId: string) => void;
   resetFlow: () => void;
@@ -750,8 +774,27 @@ export function useBookingFlow({
     dispatch({ type: "GO_TO_DATE_PARTY" });
   }, [flowState.data.hold, releaseHold]);
 
-  const selectSlotAndHold = useCallback(
-    async (slot: TimeSlot): Promise<void> => {
+  /** The venue's free tables that fit the party for `slot`; null when the step should be skipped. */
+  const fetchTableChoices = useCallback(
+    async (slot: TimeSlot): Promise<PublicTableMapTable[] | null> => {
+      if (!venueSlug || !flowState.data.selectedDate) return null;
+      try {
+        const map = await api.availability.getPublicTableMap(venueSlug, {
+          date: flowState.data.selectedDate,
+          time: slot.time,
+          partySize: flowState.data.partySize,
+        });
+        return map.enabled ? map.tables : null;
+      } catch {
+        // A failed map request never blocks booking: fall back to any table.
+        return null;
+      }
+    },
+    [api, venueSlug, flowState.data.selectedDate, flowState.data.partySize]
+  );
+
+  const holdSlot = useCallback(
+    async (slot: TimeSlot, tableId?: string): Promise<void> => {
       if (!flowState.data.selectedDate) return;
       dispatch({ type: "HOLD_START", slot });
       if (!venueSlug) {
@@ -766,13 +809,46 @@ export function useBookingFlow({
           date: flowState.data.selectedDate,
           startTime: slot.time,
           partySize: flowState.data.partySize,
+          ...(tableId ? { tableId } : {}),
         });
         dispatch({ type: "HOLD_SUCCESS", hold, slot });
       } catch (err) {
+        if (tableId && err instanceof ApiClientError && err.statusCode === 409) {
+          // Someone took that table first: refresh the map and let the guest pick again.
+          const tables = await fetchTableChoices(slot);
+          if (tables) {
+            dispatch({ type: "TABLE_CHOICE_OPEN", slot, tables, lostRace: true });
+            return;
+          }
+        }
         dispatch({ type: "HOLD_ERROR", error: describeApiError(err, i18n.t).detail });
       }
     },
-    [api, venueSlug, flowState.data.selectedDate, flowState.data.partySize, i18n]
+    [api, venueSlug, flowState.data.selectedDate, flowState.data.partySize, i18n, fetchTableChoices]
+  );
+
+  const selectSlotAndHold = useCallback(
+    async (slot: TimeSlot): Promise<void> => {
+      if (!flowState.data.selectedDate) return;
+      dispatch({ type: "HOLD_START", slot });
+      const tables = await fetchTableChoices(slot);
+      const partySize = flowState.data.partySize;
+      if (tables?.some((table) => table.available && table.capacity >= partySize)) {
+        dispatch({ type: "TABLE_CHOICE_OPEN", slot, tables, lostRace: false });
+        return;
+      }
+      await holdSlot(slot);
+    },
+    [flowState.data.selectedDate, flowState.data.partySize, fetchTableChoices, holdSlot]
+  );
+
+  const chooseTable = useCallback(
+    async (tableId: string | null): Promise<void> => {
+      const choice = flowState.data.tableChoice;
+      if (!choice) return;
+      await holdSlot(choice.slot, tableId ?? undefined);
+    },
+    [flowState.data.tableChoice, holdSlot]
   );
 
   const confirmReservation = useCallback(
@@ -934,6 +1010,7 @@ export function useBookingFlow({
       goToTimeSlot,
       goToDateParty,
       selectSlotAndHold,
+      chooseTable,
       confirmReservation,
       handleDepositSuccess,
       resetFlow,
