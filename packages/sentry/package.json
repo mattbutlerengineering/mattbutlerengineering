@@ -22,7 +22,7 @@
   },
   "scripts": {
     "build": "tsc",
-    "lint": "eslint src/ --cache",
+    "lint": "eslint src/ --cache --cache-strategy content",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "typecheck": "tsc --noEmit"

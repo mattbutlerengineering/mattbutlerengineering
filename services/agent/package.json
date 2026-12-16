@@ -13,7 +13,7 @@
     "test:contract": "vitest run src/routes/contract.test.ts",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
-    "lint": "eslint src/ evals/ --cache",
+    "lint": "eslint src/ evals/ --cache --cache-strategy content",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.eval.json",
     "eval:mcp": "tsx --env-file=.env evals/mcp/run.ts",
     "postinstall": "prisma generate",
