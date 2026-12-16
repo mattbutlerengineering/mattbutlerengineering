@@ -247,6 +247,7 @@ export const floorPlanService = {
             status: "AVAILABLE",
             venueId: t.venueId,
             floorPlanId: newFloorPlan.id,
+            features: t.features,
             shapeMetadata: t.shapeMetadata as Prisma.InputJsonValue,
           })),
         });
