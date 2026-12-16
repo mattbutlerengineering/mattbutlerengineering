@@ -1,39 +1,3 @@
-## 2026-11-28 — mbe-learning-loop
-
-**Sensors:** 19/19 available — ✅ Healthy (acmm L5 73/83, ciHealth 100% (1/1), mutationScore 98.21% PASS, 1 flaky (585213 runs), metricsFreshness 0 unhealthy, queueEfficiency composite 0.887).
-**Regressions:** 0 detected by sensor-report.mjs (`metrics/sensor-report.json` regressions array empty).
-**Sentry triage:** skipped — MCP token still expired (`find_organizations` → Authorization Expired), same as 2026-11-27.
-**Verifications:** 5 checked (48h window). 0 verified, 3 reopened, 2 skipped (#10088 no success/failure CI runs to verify against; #10098 Lighthouse inventory unavailable). All 3 reopens (#10093, #10071, #10058) were **false positives** traced to a real bug, not real regressions — see Fix PR below. Reclosed all three with an evidence comment after root-causing, each confirmed closed by an already-merged fix PR (#10095, #10100, #10068 respectively).
-
-### Fix PR (fix-protocol, not ticketed)
-
-`verifyBug()` in `scripts/verify-fixes.mjs` (the fallback verifier for plain `bug`-labeled issues) picked the first `completed` CI-workflow run regardless of `conclusion`, so a `cancelled` run — superseded by a later automation push under the `CI` workflow's own concurrency group (#3538) — read as a definite failure. Confirmed live: the last 10 push-triggered `CI` runs on `main` were all `cancelled` at the time (rapid successive automation merges), so this would have false-positived on every `bug`-labeled issue checked this fire, not just the three it hit. `verifyCiFix` already excludes `cancelled`/`skipped` for this exact reason (#6659); `verifyBug` never got the sibling fix.
-
-- **PR:** [#10146](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10146) `fix(scripts): verifyBug must not treat a cancelled CI run as a failure (mbe-learning-loop)`
-- TDD: 2 new tests added (abstain-on-cancelled-only, skip-past-leading-cancelled), both RED before the fix, GREEN after. Full suite 41/41 passing; lint clean; repo-wide lint+typecheck exit 0 (pre-existing warnings only).
-- Reviewed: `reviewer-verdict: pass (score 9, threshold 7)`, posted `reviewed-merge: 55401b6… PASS 9/10`, labeled `reviewed`. Diff touches only `scripts/verify-fixes.mjs` + its test — no guardrail-path files, so `reviewed` (not `needs-review`) per `docs/routines/fix-protocol.md`.
-- **Could not dispatch CI on the branch** — `gh api .../actions/workflows/ci.yml/dispatches` returned `403 Resource not accessible by integration` (no `actions: write` from this session, per `gotchas.md`'s CCR table). PR is currently `gate-missing`; left for `automation-pr-rescue.yml` / the next CI-health sweep to dispatch, per existing repo machinery — did not retry or work around it. Scheduled a 50-minute self-check-in to confirm it clears.
-- Did not merge or enable auto-merge (cloud auto-mode denies routine merges, #6125) — left to `reviewed-merge.yml` once `CI Gate` reads green, per protocol.
-- Fix PRs this fire: 1/2 (per-fire cap).
-
-**AI issue feedback:** budgets refreshed (90d window, 200 total across categories). `agent-failed` halved to budget 1 (50% rejection, n=2); all other categories default budget=3.
-**Skill proposals:** 0 — not the configured skill-extraction day (Friday; today is Saturday).
-**Threshold notes:** false positive rate (wontfix+rejected)/total over all-time feedback = 27.5% (43 wontfix + 12 rejected / 200) — healthy, under the 30% loosen-threshold line (down from 29.0% last run). Fix effectiveness (last 30d, non-skip verifications) = 66.7% (12/18) — below last run's 80% (12/15), but 3 of this window's non-skip entries are today's confirmed false positives from the `verifyBug` bug just fixed; excluding them gives 80% (12/15), flat with last run and above the 50% review-trigger line either way. No threshold-tuning action needed. `verify-fixes.mjs`'s own auto-tuner applied 2 headroom adjustments: `acmm` 1.974→1.999, `ci-fix` 1.315→1.321.
-
-## 2026-11-28 — mbe-learning-loop (11am PT fire)
-
-**Sensors:** 19/19 available — ✅ Healthy (acmm L5 73/83 criteria, ciHealth 100% (3/3), mutationScore 98.21% PASS (110/393 killed), 2 flaky (1,057,154 runs, 56 SHAs), metricsFreshness 0 unhealthy, queueEfficiency composite 0.897).
-**Regressions:** 0 detected by `sensor-report.mjs` (`metrics/sensor-report.json` regressions array empty) — no fix-protocol work triggered this fire.
-**Sentry triage:** skipped — `whoami` returned Authorization Expired, same as every prior fire this week.
-**Verifications:** 5 checked (48h window). 1 verified (#10371, `ci-fix: E2E Screenshots is flapping at 54.2% failures` — CI pass rate on main back to 100%, 3/3), 0 failed/reopened, 4 skipped (#10390, #10381 no matching verifier for their labels; #10379, #10377 no completed CI runs to verify against yet).
-**AI issue feedback:** budgets refreshed (90d window, 200-row sample). `sentry` halved to budget 1 (100% rejected, n=1 — a single data point, not a trend). All other categories (`audit`, `ci-fix`, `meta-improvement`, `feature`, `agent-failed`, `acmm`, `dependencies`) default budget=3.
-**Skill proposals:** 0 — not the configured skill-extraction day (Friday; today is Saturday).
-**Threshold notes:** false positive rate (wontfix+rejected)/total over all-time feedback = 41.5% (77 wontfix + 6 rejected / 200) — over the 30% loosen-threshold line, and a sharper jump than the 27.5%→29.0%→32.5% range the last three fires logged. Overwhelmingly concentrated in one category: `ci-fix` alone is 57/68 wontfix (83.8%), while its own `rejected`-only rate stays healthy at 4.4% — the budget-halving mechanism in `collect-ai-issue-feedback.mjs` keys on `rejected`, not `wontfix`, so `ci-fix`'s budget correctly stayed at 3 and nothing needs halving by that rule. This reads as the same "fix-forward" signal-uninformative pattern `prCategoryMetrics` already flags for `ci-fix`-adjacent categories (repeatedly-regenerated flap/health issues that get superseded and closed `wontfix` rather than genuinely rejected), not a new quality drop — and the 200-row sample is a fixed-size recent window, not a true 90-day population, so a single day's heavy `ci-fix` churn (issues: 200 created/200 closed in the last 7d per this fire's sensor report) can swing the ratio on its own. Not escalated to a threshold change this fire; flagging to watch whether it holds above 30% on the next fire once today's churn ages out of the window. Fix effectiveness (last 30d, non-skip verifications) = 68.4% (13/19) — healthy, above the 50% floor, no action. `verify-fixes.mjs`'s own auto-tuner applied 2 headroom adjustments: `acmm` 1.999→2, `ci-fix` 1.321→1.322.
-
-**Note:** this is the second `mbe-learning-loop` fire today — the first ran ~04:47Z (off-schedule; see that entry above and its "two concurrent instances" section) and already merged PR #10146 fixing `verifyBug`'s cancelled-CI-run bug. This fire is the regular ~19:11Z (11am PT) scheduled run; reported to the Owner as a possible duplicate-dispatch signal rather than acted on here, since the cause is in the RemoteTrigger configuration, not the repo.
-
-**Process finding, filed not fixed:** this fire's own metrics PR ([#10414](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10414)) was classified `tier:sensitive` by `tier-classifier.yml` — `scripts/tier-escalation.mjs`'s `isAgentInstructionPath()` sweeps every `.claude/**` path into T3 except the single carve-out `.claude/acmm/state.json`, so `.claude/improvement-loop/log.md` always lands T3, and `scripts/merge-queue-eligibility.mjs`'s `BLOCKED_TIER_LABELS` then blocks auto-merge regardless of the `has-pr` label. That contradicts this skill's own Step 6 ("metrics-only diffs auto-merge via the low-risk fast path") and `CLAUDE.md`'s routine instruction, which only makes sense if some path actually auto-merges this PR. Every daily `mbe-learning-loop`/`mbe-weekly-improve` metrics PR going forward needs the Owner's personal review until this is fixed. Not fixed in this fire — the fix is a tier-classification guardrail edit (`scripts/tier-escalation.mjs`, `docs/change-tiers.md`), which `docs/routines/fix-protocol.md` §3's hold list reserves for the Owner, and the exemption decision itself is a policy call (precedent: #5878 did the same for `.claude/acmm/state.json`). Filed [#10416](https://github.com/mattbutlerengineering/mattbutlerengineering/issues/10416) `ready-for-human`.
-
 ## 2026-11-28 — mbe-weekly-improve
 
 **PR opened (step 2):** [#10169](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10169) — `fix(scripts): weekly improve 2026-11-28 — resolve a workflow's last-change date in a shallow clone`. Reviewed twice (pass 8 → defects fixed → pass 9, no issues). **Merged into `main` at 05:32:41Z as `4ecfc72`** by the `mattbutlerengineering` account; #10130 closed `completed` at 05:32:42Z. The squash carried both commits, and `scripts/scheduled-workflow-health.mjs` and its test on `main` are byte-identical to the reviewed head `6669e44` — so the full reviewed change landed and nothing was orphaned. **This session merged nothing** (it is instructed not to, and the auto-mode classifier denies it anyway, #6125).
@@ -1274,3 +1238,22 @@ No fix-protocol work this fire: the regression array was empty, so there was not
 - **Coverage before this fire:** 100% (173/173).
 - **Observed outside the rubric (no tell id, not filed):** rialto-web `components/paper-fold` at 375px wraps the menu-card column titles one or two letters per line; `components/toolbar` at 375px overflows its horizontal toolbar ("Cancel" clipped).
 - Blockers / stopped filing / pipeline bugs: none. No-op fire.
+
+## 2026-12-16 — mbe-learning-loop
+
+**Sensors:** 20/20 available
+**Regressions:** 2 detected (ciHealth.pass_rate_pct 100 -> 88 [high]; queueEfficiency.review_coverage_trend 0.794 -> 0.676 [medium]), 1 issue created, 1 fixed-in-fire per `docs/routines/fix-protocol.md`
+**Verifications:** 5 checked, 5 verified, 0 failed (reopened)
+**Skill proposals:** 0 (Wednesday, not the Friday extraction day)
+**Threshold notes:** `threshold-tuner` found no adjustments needed; false-positive and fix-effectiveness rates within range (verify-fixes 5/5 this run).
+
+**ciHealth regression — root-caused and fixed, two root causes, one PR (#12601):**
+
+1. `.changeset/feedback-button-icon-slot.md` named both `@mattbutlerengineering/rialto` (public) and `@mbe/hospitality` (private) — `changeset version` throws "mixed changeset" on any such file, breaking `release.yml`'s "Version Packages" step on every scheduled run. Fixed by splitting into one file per package. Mechanism: `findMixedSkipChangesets()` added to `scripts/check-changeset-tree.mjs` (repo-audit), TDD-confirmed red against the actual bad changeset before the split.
+2. `Routine Liveness` failed `spawnSync gh ETIMEDOUT` observing mbe-auditor/mbe-daily-issue/mbe-morning: the shared heartbeat issue (#6211) has grown past 2,000 comments (was 1,400 at #11114), and the REST-paginated read now sometimes exceeds `createGhClient()`'s 15s default. Fixed by raising the timeout to 45s for routine-liveness's own client only. Mechanism: `GH_CLIENT_TIMEOUT_MS` pinned by a test against the 15s default.
+
+**queueEfficiency regression — filed, not fixed (fire's 2-fix budget already spent on the above):** #12602. Evidence gathered: 44/262 gatable PRs unmeasured in the latest window; sampled 10 `no-verdict-comment` telemetry rows, all `mbe-feature-drain`-authored PRs with no `reviewer-verdict:`/`reviewed-merge:` comment. Likely cause: fast-path (`qualifiesForLowRiskFastPath`) PRs merge with no review comment by design, but `reviewCoverage()`'s denominator doesn't exclude them — though at least one sampled PR (#11648, `tier:sensitive`) doesn't obviously read as fast-path, so a REVIEW GATE compliance gap isn't ruled out either. This is the metric's 4th flagged drop (after #10536/#9308/#8817); noted in the issue that a structural denominator fix may be due instead of another one-off patch.
+
+**Gates run before push:** `pnpm --dir scripts test` (524 files / 9332 tests), `pnpm --dir scripts lint`, `pnpm turbo run lint typecheck --continue` (78/78 tasks), architecture audit (`check-adr`, `check-deps`), `pnpm repo-audit` (56/56, including the new `check-changeset-tree` case) — all green.
+
+PR #12601 is open, CI dispatched, this session is watching it for review + hand-off to `reviewed-merge.yml` per fix-protocol section 3.
