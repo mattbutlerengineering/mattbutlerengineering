@@ -52,7 +52,7 @@ Run `node scripts/detect-instruction-rot.mjs` and `node scripts/check-doc-freshn
 
 File `ready` issues, with self-contained acceptance criteria, only for rot you found but could NOT safely fix (needs a decision, or the correct behaviour is genuinely unclear).
 
-If nothing is rotten: report that and end. Zero changes is a successful run — never pad the PR with cosmetic rewording to look productive.
+If nothing is rotten: report that and go to step 5. Zero changes is a successful run — never pad the PR with cosmetic rewording to look productive.
 
 ## 5. FINAL STEP — heartbeat, on every fire without exception
 
