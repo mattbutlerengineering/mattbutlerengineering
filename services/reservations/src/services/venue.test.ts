@@ -1247,6 +1247,19 @@ describe("venueService", () => {
       expect(result!.name).toBe("New Name");
     });
 
+    it("persists guestTableChoice and returns it", async () => {
+      vi.mocked(prisma.venue.update).mockResolvedValueOnce(
+        makePrismaVenue({ guestTableChoice: true }) as never
+      );
+
+      const result = await venueService.update("venue-1", { guestTableChoice: true });
+
+      expect(prisma.venue.update).toHaveBeenCalledWith(
+        expect.objectContaining({ data: expect.objectContaining({ guestTableChoice: true }) })
+      );
+      expect(result!.guestTableChoice).toBe(true);
+    });
+
     it("disconnects venueGroup when set to null", async () => {
       vi.mocked(prisma.venue.update).mockResolvedValueOnce(
         makePrismaVenue({ venueGroupId: null, venueGroup: null }) as never

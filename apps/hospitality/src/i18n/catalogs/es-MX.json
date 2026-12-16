@@ -4753,6 +4753,12 @@
       "emergencyCloseOn": "Los anfitriones pueden cerrar todo el establecimiento esta noche en una emergencia.",
       "emergencyCloseOff": "Solo los gerentes pueden cerrar el establecimiento."
     },
+    "tableChoice": {
+      "title": "Elección de mesa del invitado",
+      "label": "Permitir que los invitados elijan su mesa",
+      "hint": "Desactivado por defecto. Si lo activas, los invitados que reservan en línea pueden elegir una mesa en tu plano, o dejarlo en tus manos. Etiqueta las mesas con sus características en el editor del plano.",
+      "saved": "Elección de mesa guardada."
+    },
     "tonightNote": {
       "title": "Nota de esta noche",
       "label": "Nota de esta noche",

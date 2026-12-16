@@ -170,6 +170,8 @@ export const VenueSchema = z.object({
     })
     .nullable(),
   settings: z.record(z.string(), z.unknown()).nullable(),
+  /** Guests may pick a specific table while booking. Absent means off. */
+  guestTableChoice: z.boolean().optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
 });

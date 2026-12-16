@@ -4632,6 +4632,12 @@
       "emergencyCloseOn": "Hosts can close the whole venue for tonight in an emergency.",
       "emergencyCloseOff": "Only managers can close the venue."
     },
+    "tableChoice": {
+      "title": "Guest table choice",
+      "label": "Let guests choose their table",
+      "hint": "Off by default. When on, guests booking online can pick a table on your floor plan, or leave it to you. Tag tables with seat features in the floor plan editor.",
+      "saved": "Guest table choice saved."
+    },
     "tonightNote": {
       "title": "Tonight Note",
       "label": "Tonight note",

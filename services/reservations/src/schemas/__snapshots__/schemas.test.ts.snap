@@ -1287,6 +1287,9 @@ exports[`Reservation service schemas > VenueSchema matches snapshot 1`] = `
     "currencyCode": {
       "type": "string",
     },
+    "guestTableChoice": {
+      "type": "boolean",
+    },
     "ianaTimezone": {
       "type": "string",
     },
