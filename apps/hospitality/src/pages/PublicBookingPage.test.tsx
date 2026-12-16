@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, waitFor, fireEvent } from "@testing-library/react";
+import { act, render, screen, waitFor, fireEvent } from "@testing-library/react";
 import React, { type ReactNode } from "react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, onlineManager } from "@tanstack/react-query";
 import type { Venue } from "@mbe/types";
 
 // Mock react-router
@@ -671,5 +671,59 @@ describe("PublicBookingPage", () => {
 
       expect(fetchMock).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe("PublicBookingPage venue details layout (#12584)", () => {
+  it("holds the loading state until the public config resolves, so the hero cannot push the widget down", async () => {
+    mockUseParams.mockReturnValue({ venueSlug: "the-grand-table" });
+    mockGetBySlug.mockResolvedValue(mockVenue);
+    mockListPublicMenus.mockResolvedValue([]);
+    let resolveConfig: (value: unknown) => void = () => {};
+    mockGetPublicConfig.mockReturnValue(
+      new Promise((resolve) => {
+        resolveConfig = resolve;
+      })
+    );
+
+    renderPage();
+    // The document title names the venue once its own query has resolved.
+    await waitFor(() => expect(document.title).toContain("The Grand Table"));
+    expect(screen.queryByTestId("booking-widget")).not.toBeInTheDocument();
+
+    resolveConfig({ ...mockVenueConfig, profile: { description: "Handmade pasta." } });
+    expect(await screen.findByTestId("booking-widget")).toBeInTheDocument();
+    expect(screen.getByTestId("venue-hero")).toHaveTextContent("Handmade pasta.");
+  });
+
+  it("still shows the booking widget when the public config request fails", async () => {
+    mockUseParams.mockReturnValue({ venueSlug: "the-grand-table" });
+    mockGetBySlug.mockResolvedValue(mockVenue);
+    mockListPublicMenus.mockResolvedValue([]);
+    mockGetPublicConfig.mockRejectedValue(new Error("boom"));
+
+    renderPage();
+    expect(await screen.findByTestId("booking-widget")).toBeInTheDocument();
+  });
+
+  it("keeps the booking widget mounted when a failed config refetches on reconnect", async () => {
+    mockUseParams.mockReturnValue({ venueSlug: "the-grand-table" });
+    mockGetBySlug.mockResolvedValue(mockVenue);
+    mockListPublicMenus.mockResolvedValue([]);
+    mockGetPublicConfig.mockReset();
+    mockGetPublicConfig
+      .mockRejectedValueOnce(new Error("boom"))
+      .mockReturnValue(new Promise(() => {}));
+
+    renderPage();
+    const widget = await screen.findByTestId("booking-widget");
+    try {
+      act(() => onlineManager.setOnline(false));
+      act(() => onlineManager.setOnline(true));
+      await waitFor(() => expect(mockGetPublicConfig).toHaveBeenCalledTimes(2));
+      expect(screen.getByTestId("booking-widget")).toBe(widget);
+    } finally {
+      onlineManager.setOnline(true);
+    }
   });
 });
