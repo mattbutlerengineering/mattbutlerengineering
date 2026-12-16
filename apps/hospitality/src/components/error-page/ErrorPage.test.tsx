@@ -10,7 +10,7 @@ import { ApiClientError } from "@mbe/api-client";
 vi.mock("@mbe/sentry/react", () => ({ handleErrorBoundary: vi.fn() }));
 
 function apiError(status: number) {
-  return new ApiClientError({ type: "about:blank", title: "x", status });
+  return new ApiClientError({ type: "about:blank", title: "x", status, detail: "x" });
 }
 
 describe("ErrorPage", () => {

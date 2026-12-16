@@ -247,6 +247,7 @@ const router = createBrowserRouter(
     // Public booking page — no auth, accessible without login
     {
       path: "book/:venueSlug",
+      errorElement: <RouteErrorPage />,
       element: (
         <GuestSurface>
           <Suspense fallback={<LoadingPage />}>
@@ -258,6 +259,7 @@ const router = createBrowserRouter(
     // Public menus — no auth, same guest surface as the booking page
     {
       path: "menu/:venueSlug",
+      errorElement: <RouteErrorPage />,
       element: (
         <GuestSurface>
           <Suspense fallback={<LoadingPage />}>
@@ -268,6 +270,7 @@ const router = createBrowserRouter(
     },
     {
       path: "menu/:venueSlug/:menuSlug",
+      errorElement: <RouteErrorPage />,
       element: (
         <GuestSurface>
           <Suspense fallback={<LoadingPage />}>
@@ -278,6 +281,7 @@ const router = createBrowserRouter(
     },
     {
       path: "reservations/manage",
+      errorElement: <RouteErrorPage />,
       element: (
         <GuestSurface>
           <Suspense fallback={<LoadingPage />}>
@@ -288,6 +292,7 @@ const router = createBrowserRouter(
     },
     {
       path: "i/:token",
+      errorElement: <RouteErrorPage />,
       element: (
         <GuestSurface>
           <Suspense fallback={<LoadingPage />}>
@@ -298,6 +303,7 @@ const router = createBrowserRouter(
     },
     {
       path: "p/:token",
+      errorElement: <RouteErrorPage />,
       element: (
         <GuestSurface>
           <Suspense fallback={<LoadingPage />}>
@@ -308,6 +314,7 @@ const router = createBrowserRouter(
     },
     {
       element: <App />,
+      errorElement: <RouteErrorPage />,
       children: [
         { path: "callback", element: <CallbackRedirect /> },
         {
@@ -693,7 +700,7 @@ const router = createBrowserRouter(
         },
       ],
     },
-  ].map((route) => ({ ...route, errorElement: <RouteErrorPage /> })),
+  ],
   { basename: HOST.basename }
 );
 
