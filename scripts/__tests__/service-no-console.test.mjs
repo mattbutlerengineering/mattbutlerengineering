@@ -28,8 +28,10 @@ const { ESLint } = createRequire(join(ROOT, "packages/config/package.json"))("es
 // boot, and this file inspects four files per package: booting the CLI 16
 // times cost 8.9 s of every `Test (Node 22, rest)` leg, against 0.5 s for four
 // in-process resolvers (#10009). One resolver per package, because flat-config
-// discovery is keyed on `cwd`; nothing is cached across packages or files, so
-// each file is still resolved against that package's own live config.
+// discovery is keyed on `cwd`; no per-file result is memoized, so every file is
+// still resolved against that package's own config. (The config file itself is
+// read once per process either way — Node's ESM cache pinned it for the CLI
+// boots too — so this caches a resolver, not an answer.)
 const resolvers = new Map();
 function resolverFor(pkg) {
   if (!resolvers.has(pkg)) resolvers.set(pkg, new ESLint({ cwd: join(ROOT, pkg) }));
