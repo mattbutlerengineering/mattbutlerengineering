@@ -145,7 +145,7 @@ test.describe("Walk-in dialog over the details drawer (#8010)", () => {
     // choice is made from the keyboard; the palette's own layering is #7996's, not this spec's.
     await page.keyboard.press("ControlOrMeta+k");
     const palette = page.getByRole("dialog", { name: "Command palette", exact: true });
-    await palette.getByRole("combobox", { name: "Search commands", exact: true }).fill("walk");
+    await palette.getByRole("combobox", { name: "Search commands" }).fill("walk");
     await expect(palette.getByRole("option", { name: "Walk-in guest", exact: true })).toBeVisible();
     await page.keyboard.press("Enter");
     const dialog = page.getByRole("dialog", { name: "Seat walk-in" });

@@ -205,7 +205,7 @@ test.describe("⌘K → New Reservation opens the dialog via /reservations?new=t
     await mockedPage.keyboard.press("ControlOrMeta+k");
     const palette = mockedPage.getByRole("dialog", { name: "Command palette", exact: true });
     await expect(palette).toBeVisible();
-    await palette.getByRole("combobox", { name: "Search commands", exact: true }).fill("new res");
+    await palette.getByRole("combobox", { name: "Search commands" }).fill("new res");
     await expect(
       palette.getByRole("option", { name: "New Reservation", exact: true })
     ).toBeVisible();
