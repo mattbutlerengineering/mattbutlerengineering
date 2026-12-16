@@ -7,6 +7,8 @@ date: 2026-11-30
 
 # ADR-045: Resource Icons Are Hand-Drawn Stickers Painted From Tokens
 
+> **Amended by [ADR-071](ADR-071-every-concept-wears-its-own-sticker-one-icon-language-in-the-app.md)** in scope only: stickers are for every term or concept the app names, not for resources alone, and `UtilityIcon` may no longer be a concept's icon. The drawing, meaning and process rules below stay in force.
+
 ## Context
 
 The 21 resource chips shipped on 2026-11-30 (#10691) as lucide line icons, scaled to 12 of 24 units inside a tinted circle, square or hexagon. Strokes landed near 0.83px on a 20px chip. The Owner could not name the chips without their labels (#10697).
