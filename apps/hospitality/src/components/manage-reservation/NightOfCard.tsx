@@ -28,7 +28,7 @@ export interface NightOfCardProps {
     name: string;
     ianaTimezone: string;
     address?: ManagedVenueAddress;
-    tonightNote?: string;
+    tonightNote?: string | null;
   };
   /** Signals already sent, from the manage payload. */
   initialSignals: SignalCounts;

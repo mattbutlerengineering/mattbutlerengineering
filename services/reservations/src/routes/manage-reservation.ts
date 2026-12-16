@@ -58,6 +58,8 @@ export const manageReservationRoutes: FastifyPluginAsync = async (fastify) => {
                   modificationCutoffHours: venue.settings?.guestModificationCutoffHours ?? null,
                   maxPartySizeChange: venue.settings?.guestMaxPartySizeChange ?? null,
                   ...nightOfVenueFields(venue.settings),
+                  // Null when unset, not omitted. A string-only client schema rejects
+                  // that null and the manage page fails closed on an otherwise valid 200.
                   tonightNote: nightOfVenueFields(venue.settings).tonightNote ?? null,
                 }
               : null,
