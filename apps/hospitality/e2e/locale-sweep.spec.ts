@@ -38,7 +38,7 @@ import { enGB as rialtoEnGB } from "@mattbutlerengineering/rialto/locales/en-GB"
 import { esMX as rialtoEsMX } from "@mattbutlerengineering/rialto/locales/es-MX";
 import { frCA as rialtoFrCA } from "@mattbutlerengineering/rialto/locales/fr-CA";
 import { atLocal, localDay } from "./local-day.js";
-import { buildBriefingTableFixture, mockWalk } from "./api-mocks.js";
+import { buildBriefingTableFixture, mockWalk, buildPublicVenueConfigFixture } from "./api-mocks.js";
 import { test, expect } from "./fixtures.js";
 import { pickBookingDate } from "./booking-date.js";
 import { hasReadableLiteral, matcherFor } from "./fixtures/locale-sweep-readable.js";
@@ -407,6 +407,19 @@ for (const locale of LOCALES) {
         ).toBeVisible();
         await sweep(page, locale, "confirmation step");
         expect(unmocked, "requests no mock answered").toEqual([]);
+      }
+    );
+
+    sweepTest(
+      "book/:venueSlug — a 280-character unbroken venue description wraps",
+      async ({ mockedPage: page }) => {
+        const description = "a".repeat(280);
+        await page.route("**/public/v1/venues/*", (route) =>
+          route.fulfill(ok({ ...buildPublicVenueConfigFixture(), profile: { description } }))
+        );
+        await page.goto(`book/${VENUE_SLUG}`);
+        await expect(page.getByText(description)).toBeVisible();
+        expect(await overflows(page), `${locale}: long description overflow`).toEqual([]);
       }
     );
 
