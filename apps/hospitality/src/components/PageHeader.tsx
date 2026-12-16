@@ -1,6 +1,9 @@
 import { useContext, type ReactNode } from "react";
 import { Text, Stack } from "@mattbutlerengineering/rialto";
-import { PageResourceContext } from "../resource-identity/PageResourceContext.js";
+import {
+  PageConceptContext,
+  PageResourceContext,
+} from "../resource-identity/PageResourceContext.js";
 import { ResourceChip } from "../resource-identity/ResourceChip.js";
 import edge from "../resource-identity/identity-edge.module.css";
 import styles from "./PageHeader.module.css";
@@ -22,6 +25,8 @@ export function PageHeader({
   asideBesideTitle = false,
 }: PageHeaderProps) {
   const resource = useContext(PageResourceContext);
+  const concept = useContext(PageConceptContext);
+  const sticker = resource ?? concept;
   const className = (
     aside
       ? [styles.header, styles.withAside, asideBesideTitle ? styles.asideBesideTitle : ""]
@@ -34,7 +39,7 @@ export function PageHeader({
     <div className={className} data-identity-edge={resource ? "" : undefined}>
       <Stack gap="xs">
         <div className={styles.titleRow}>
-          {resource && <ResourceChip resource={resource} size={32} />}
+          {sticker && <ResourceChip resource={sticker} size={32} />}
           {/* tabIndex={-1}: useFocusAfter's pageHeading target lands here after a load or Retry. */}
           <Text as="h1" variant="display" color="primary" tabIndex={-1}>
             {title}

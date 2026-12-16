@@ -13,6 +13,29 @@ describe("PageIdentityScope", () => {
     expect(container.firstElementChild?.getAttribute("data-identity")).toBe("none");
   });
 
+  it("a concept page shows its concept sticker in the header, with no tint and no edge", () => {
+    const { container } = render(
+      <PageIdentityScope resource={null} concept="settings">
+        <PageHeader title="Settings" />
+      </PageIdentityScope>
+    );
+    const scope = container.firstElementChild as HTMLElement;
+    expect(scope.getAttribute("data-identity")).toBe("none");
+    const chip = scope.querySelector('svg[data-resource="settings"]');
+    expect(chip?.getAttribute("width")).toBe("32");
+    expect(scope.querySelector("[data-identity-edge]")).toBeNull();
+  });
+
+  it("a resource wins over a concept", () => {
+    const { container } = render(
+      <PageIdentityScope resource="guest" concept="settings">
+        <PageHeader title="Guests" />
+      </PageIdentityScope>
+    );
+    expect(container.querySelector('svg[data-resource="guest"]')).not.toBeNull();
+    expect(container.querySelector('svg[data-resource="settings"]')).toBeNull();
+  });
+
   it("multi-resource page: the Availability overview takes Availability's color, a card of another resource keeps its own", () => {
     const { container } = render(
       <PageIdentityScope resource="availability">
