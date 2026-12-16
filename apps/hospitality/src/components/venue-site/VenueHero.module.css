@@ -1,0 +1,49 @@
+.hero {
+  /* Same cap as the booking card header so both share a left edge (#10118). */
+  max-inline-size: 28rem;
+  margin-inline: auto;
+  margin-block-end: var(--rialto-space-xl);
+  display: flex;
+  flex-direction: column;
+  gap: var(--rialto-space-md);
+}
+
+.status {
+  margin: 0;
+  color: var(--rialto-text-primary);
+  font-weight: var(--rialto-weight-medium);
+}
+
+.hoursHeading {
+  margin: 0 0 var(--rialto-space-xs);
+}
+
+.hours {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--rialto-space-xs);
+}
+
+.hoursRow {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--rialto-space-md);
+  color: var(--rialto-text-secondary);
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--rialto-space-md);
+}
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 2.75rem;
+  color: var(--rialto-text-primary);
+  text-decoration: underline;
+}

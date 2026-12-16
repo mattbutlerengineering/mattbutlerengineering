@@ -564,6 +564,49 @@ describe("PublicBookingPage", () => {
     });
   });
 
+  describe("venue hero (#12536)", () => {
+    const hours = {
+      monday: { open: "17:00", close: "22:00" },
+      tuesday: { open: "17:00", close: "22:00" },
+    };
+
+    it("shows the venue's profile and hours above the booking widget", async () => {
+      mockGetBySlug.mockResolvedValue({ ...mockVenue, operatingHours: hours });
+      mockGetPublicConfig.mockResolvedValue({
+        ...mockVenueConfig,
+        profile: {
+          description: "Handmade pasta.",
+          website: "https://example.com",
+          address: {
+            line1: "1 Main St",
+            city: "Brooklyn",
+            region: "NY",
+            postalCode: "11201",
+            country: "US",
+          },
+        },
+      });
+      renderPage();
+      await waitFor(() => {
+        expect(screen.getByText("Handmade pasta.")).toBeInTheDocument();
+      });
+      expect(screen.getByRole("link", { name: /Get directions/ })).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: /Visit website/ })).toBeInTheDocument();
+      expect(screen.getByRole("list", { name: "Hours" })).toBeInTheDocument();
+      expect(screen.getByTestId("booking-widget")).toBeInTheDocument();
+    });
+
+    it("renders no hero for a venue with an empty profile and no hours", async () => {
+      mockGetBySlug.mockResolvedValue(mockVenue);
+      mockGetPublicConfig.mockResolvedValue({ ...mockVenueConfig, profile: {} });
+      renderPage();
+      await waitFor(() => {
+        expect(screen.getByTestId("booking-widget")).toBeInTheDocument();
+      });
+      expect(screen.queryByTestId("venue-hero")).not.toBeInTheDocument();
+    });
+  });
+
   describe("release-hold on tab close", () => {
     afterEach(() => {
       vi.unstubAllGlobals();
