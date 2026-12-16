@@ -26,7 +26,7 @@ vi.mock("../services/waitlist-notifier.js", () => ({
   createDefaultWaitlistNotifier: vi.fn(() => ({
     notifyAdded: vi.fn().mockResolvedValue(undefined),
     notifyPositionUpdate: vi.fn().mockResolvedValue(undefined),
-    notifyTableReady: vi.fn().mockResolvedValue(undefined),
+    notifyTableReady: vi.fn().mockResolvedValue(true),
     handleExpiry: vi.fn().mockResolvedValue(undefined),
   })),
   validatePhone: vi.fn().mockReturnValue(true),
@@ -621,6 +621,25 @@ describe("Waitlist Routes", () => {
       });
 
       expect(response.statusCode).toBe(404);
+    });
+
+    // #12443: the atomic transition can lose a race (another host's notify
+    // won, or the entry stopped waiting meanwhile). The old 200-always
+    // contract left the caller guessing from a timestamp; this answers 409
+    // with the current row instead.
+    it("returns 409 with the current row when the transition does not happen", async () => {
+      vi.mocked(waitlistService.getById).mockResolvedValue(mockEntry as never);
+      vi.mocked(app.waitlistNotifier.notifyTableReady).mockResolvedValueOnce(false);
+
+      const response = await app.inject({
+        method: "PUT",
+        url: `${WAITLIST_URL}/entry-1/notify`,
+        headers: AUTH_HEADERS,
+      });
+
+      expect(response.statusCode).toBe(409);
+      const body = JSON.parse(response.body);
+      expect(body.data.id).toBe("entry-1");
     });
   });
 

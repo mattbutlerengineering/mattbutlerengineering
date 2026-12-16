@@ -1,7 +1,18 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
 import { renderHook } from "@testing-library/react";
 import type { WaitlistEntry } from "@mbe/types";
+import { ApiClientError } from "@mbe/api-client";
 import { hasUsablePhone, useTextGuest } from "./useTextGuest.js";
+
+/** What the server answers (#12443) when the atomic transition does not happen. */
+function conflict(): ApiClientError {
+  return new ApiClientError({
+    type: "about:blank",
+    title: "Conflict",
+    status: 409,
+    detail: "Waitlist entry is no longer waiting",
+  });
+}
 
 const h = vi.hoisted(() => ({ mutateAsync: vi.fn() }));
 
@@ -21,10 +32,6 @@ function entry(over: Partial<WaitlistEntry> = {}): WaitlistEntry {
 
 beforeEach(() => {
   h.mutateAsync.mockReset();
-});
-
-afterEach(() => {
-  vi.useRealTimers();
 });
 
 describe("hasUsablePhone", () => {
@@ -57,16 +64,10 @@ describe("useTextGuest", () => {
     expect(h.mutateAsync).not.toHaveBeenCalled();
   });
 
-  it("reports gone when the server says the entry left the list meanwhile", async () => {
-    h.mutateAsync.mockResolvedValue(entry({ status: "cancelled" }));
+  it("reports already-texted when the server answers 409 (#12443)", async () => {
+    h.mutateAsync.mockRejectedValue(conflict());
     const { result } = renderHook(() => useTextGuest());
-    expect(await result.current.text(entry())).toEqual({ kind: "gone" });
-  });
-
-  it("does not claim a text went out when the entry is still waiting", async () => {
-    h.mutateAsync.mockResolvedValue(entry({ status: "waiting" }));
-    const { result } = renderHook(() => useTextGuest());
-    expect((await result.current.text(entry())).kind).toBe("failed");
+    expect(await result.current.text(entry())).toEqual({ kind: "already-texted" });
   });
 
   it("fails retryably on a network error and never echoes the phone", async () => {
@@ -92,25 +93,5 @@ describe("useTextGuest", () => {
     resolve(entry({ status: "notified" }));
     expect(await first).toEqual({ kind: "sent" });
     expect(h.mutateAsync).toHaveBeenCalledTimes(1);
-  });
-
-  it("reports already-texted when another host's send won the race", async () => {
-    vi.useFakeTimers({ now: new Date("2026-12-15T18:00:10Z") });
-    // The server answers 200 with the winner's notified row: stamped before our request began.
-    h.mutateAsync.mockResolvedValue(
-      entry({ status: "notified", notifiedAt: "2026-12-15T18:00:08Z" })
-    );
-    const { result } = renderHook(() => useTextGuest());
-    expect(await result.current.text(entry())).toEqual({ kind: "already-texted" });
-  });
-
-  it("reports sent when the notified stamp is from our own request", async () => {
-    vi.useFakeTimers({ now: new Date("2026-12-15T18:00:10Z") });
-    h.mutateAsync.mockImplementation(async () => {
-      vi.setSystemTime(new Date("2026-12-15T18:00:11Z"));
-      return entry({ status: "notified", notifiedAt: "2026-12-15T18:00:11Z" });
-    });
-    const { result } = renderHook(() => useTextGuest());
-    expect(await result.current.text(entry())).toEqual({ kind: "sent" });
   });
 });

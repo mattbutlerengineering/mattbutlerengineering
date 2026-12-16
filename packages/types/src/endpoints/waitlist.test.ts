@@ -100,6 +100,12 @@ describe("waitlistEndpoints", () => {
     expect(e.create.responses[201].body.shape.data).toBe(WaitlistEntrySchema);
   });
 
+  it("answers the current row, not a problem body, when notify loses the race (#12443)", () => {
+    const conflict = e.notify.responses[409];
+    expect(isProblemResponse(conflict as never)).toBe(false);
+    expect(conflict.body.shape.data).toBe(WaitlistEntrySchema);
+  });
+
   it("derives a response allowlist naming every field the entry carries", () => {
     const schema = toResponseJsonSchema(e.get.responses[200].body) as {
       properties: { data: { properties: Record<string, unknown> } };

@@ -66,7 +66,13 @@ export const waitlistEndpoints = {
     method: "PUT",
     path: `${ENTRY_PATH}/notify`,
     params: entryParams,
-    responses: transitionResponses("Guest notified, claim window scheduled"),
+    responses: {
+      ...transitionResponses("Guest notified, claim window scheduled"),
+      // The atomic transition can lose a race (another host's notify won, or
+      // the entry stopped waiting meanwhile): the current row, not a problem
+      // body, so the caller can read what actually happened.
+      409: { description: "Entry is no longer waiting; nothing was sent", body: entryBody },
+    },
   }),
   seat: defineEndpoint({
     method: "PUT",

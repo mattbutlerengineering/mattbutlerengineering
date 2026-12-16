@@ -1,12 +1,13 @@
 import { useCallback, useRef } from "react";
 import type { WaitlistEntry } from "@mbe/types";
+import { ApiClientError } from "@mbe/api-client";
 import { useNotifyWaitlistEntry } from "../../hooks/useWaitlist.js";
 import { describeApiError } from "../../lib/describe-api-error.js";
 
 /** What happened when the host asked to text a waiting party "your table is ready". */
 export type NotifyOutcome =
   | { readonly kind: "sent" }
-  /** Another host texted this party first: the server sends nothing a second time. */
+  /** Another host texted this party first, or lost the atomic transition some other way (#12443). */
   | { readonly kind: "already-texted" }
   /** Seated, cancelled or expired: no text goes out. */
   | { readonly kind: "gone" }
@@ -20,21 +21,12 @@ export function hasUsablePhone(phone: string): boolean {
 }
 
 /**
- * The server answers 200 with the notified row even when another host's send won the race
- * (and sends nothing a second time). A stamp from before our request began is theirs. The
- * stamp is server time, so a client clock running ahead can misread our own send as theirs;
- * the row is notified either way and only the wording differs.
- */
-function notifiedBefore(notifiedAt: string | null | undefined, startedAtMs: number): boolean {
-  if (!notifiedAt) return false;
-  const stamp = Date.parse(notifiedAt);
-  return !Number.isNaN(stamp) && stamp < startedAtMs;
-}
-
-/**
  * Texts a waiting party through the existing notify path (`PUT /waitlist/:id/notify`). The
- * entry must be `waiting` as far as this device knows; the server re-checks. One text per
- * party at a time, so a double tap sends once.
+ * entry must be `waiting` as far as this device knows; the server re-checks and answers 409
+ * when the atomic transition does not happen (#12443) — another host's send won the race, or
+ * the entry stopped waiting meanwhile — so this never has to guess from a timestamp whether
+ * its own request was the one that went out. One text per party at a time, so a double tap
+ * sends once.
  */
 export function useTextGuest() {
   const { mutateAsync } = useNotifyWaitlistEntry();
@@ -46,19 +38,13 @@ export function useTextGuest() {
       if (entry.status !== "waiting") return { kind: "gone" };
       if (inFlight.current.has(entry.id)) return { kind: "in-flight" };
       inFlight.current.add(entry.id);
-      const startedAt = Date.now();
       try {
-        const updated = await mutateAsync(entry.id);
-        if (updated.status === "notified") {
-          return notifiedBefore(updated.notifiedAt, startedAt)
-            ? { kind: "already-texted" }
-            : { kind: "sent" };
-        }
-        if (updated.status === "waiting") {
-          return { kind: "failed", detail: describeApiError(new Error("not notified")).detail };
-        }
-        return { kind: "gone" };
+        await mutateAsync(entry.id);
+        return { kind: "sent" };
       } catch (error) {
+        if (error instanceof ApiClientError && error.statusCode === 409) {
+          return { kind: "already-texted" };
+        }
         return { kind: "failed", detail: describeApiError(error).detail };
       } finally {
         inFlight.current.delete(entry.id);

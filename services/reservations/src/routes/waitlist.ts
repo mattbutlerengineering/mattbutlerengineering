@@ -123,8 +123,8 @@ export const waitlistRoutes: FastifyPluginAsync = async (fastify) => {
     preHandler: requireAuth,
     handler: venueScoped(
       { venue: { ...entryVenue, load: (id) => waitlistService.getById(id) } },
-      async (_request, _reply, { entity: entry }) => {
-        await fastify.waitlistNotifier.notifyTableReady({
+      async (_request, reply, { entity: entry }) => {
+        const notified = await fastify.waitlistNotifier.notifyTableReady({
           id: entry.id,
           guestPhone: entry.guestPhone,
           guestName: entry.guestName,
@@ -133,7 +133,14 @@ export const waitlistRoutes: FastifyPluginAsync = async (fastify) => {
 
         // Re-read so the response carries the persisted notified state.
         const current = await waitlistService.getById(entry.id);
-        return { data: toWire(current ?? entry) };
+        const wire = toWire(current ?? entry);
+        // The atomic transition lost the race (#12443): another host's
+        // notify won, or the entry stopped waiting meanwhile. Answer 409
+        // with the current row instead of 200, so the caller never has to
+        // guess from a timestamp whether its own request was the one sent.
+        // eslint-disable-next-line mbe-local/require-rfc-7807-errors -- deliberately not a problem body: the caller needs the current row (#12443)
+        if (!notified) return reply.code(409).send({ data: wire });
+        return { data: wire };
       }
     ),
   });
