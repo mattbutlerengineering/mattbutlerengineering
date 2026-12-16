@@ -4753,6 +4753,12 @@
       "emergencyCloseOn": "Les hôtes peuvent fermer tout l'établissement ce soir en cas d'urgence.",
       "emergencyCloseOff": "Seuls les gérants peuvent fermer l'établissement."
     },
+    "tableChoice": {
+      "title": "Choix de table par le client",
+      "label": "Laisser les clients choisir leur table",
+      "hint": "Désactivé par défaut. Lorsqu'activé, les clients qui réservent en ligne peuvent choisir une table sur votre plan de salle, ou vous laisser décider. Ajoutez des caractéristiques aux tables dans l'éditeur du plan de salle.",
+      "saved": "Choix de table enregistré."
+    },
     "tonightNote": {
       "title": "Note du soir",
       "label": "Note du soir",

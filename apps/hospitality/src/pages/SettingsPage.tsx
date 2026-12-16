@@ -23,6 +23,7 @@ import { PageHeader } from "../components/PageHeader";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner";
 import { LanguageRegionCard } from "../components/LanguageRegionCard.js";
 import { VenueProfileCard } from "../components/venue-profile/VenueProfileCard.js";
+import { GuestTableChoiceCard } from "../components/venue-table-choice/GuestTableChoiceCard.js";
 import { TonightNoteCard } from "../components/venue-tonight-note/TonightNoteCard.js";
 import { VenueThemeCard } from "../components/venue-theme/VenueThemeCard.js";
 import { TeamRolesCard } from "../components/venue-team/TeamRolesCard.js";
@@ -264,6 +265,8 @@ export function SettingsPage() {
 
             {/* Tonight note — owner-only line shown on the night-of manage page */}
             <TonightNoteCard />
+
+            <GuestTableChoiceCard />
 
             {/* Team — Manager / Host roles and the Host emergency-close grant */}
             <TeamRolesCard />

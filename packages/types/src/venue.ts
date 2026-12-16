@@ -46,6 +46,8 @@ export interface Venue {
   currencyCode: string;
   operatingHours: OperatingHours | null;
   settings: VenueSettings | null;
+  /** Guests may pick a specific table while booking. Absent means off. */
+  guestTableChoice?: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -166,6 +168,7 @@ export interface UpdateVenueRequest {
   currencyCode?: string;
   operatingHours?: OperatingHours | null;
   settings?: VenueSettings | null;
+  guestTableChoice?: boolean;
 }
 
 /**

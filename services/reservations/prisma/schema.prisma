@@ -151,6 +151,7 @@ model Venue {
   availabilityVersion       Int               @default(0) @map("availability_version")
   /// Host "stop all online bookings" switch.
   hostEmergencyClose        Boolean           @default(false) @map("host_emergency_close")
+  guestTableChoice          Boolean           @default(false) @map("guest_table_choice")
   createdAt                 DateTime          @default(now()) @map("created_at")
   updatedAt                 DateTime          @updatedAt @map("updated_at")
 

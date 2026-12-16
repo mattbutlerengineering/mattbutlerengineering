@@ -34,6 +34,7 @@ const mockVenue = {
   slug: "the-oak-table",
   ianaTimezone: "America/Los_Angeles",
   settings: {},
+  guestTableChoice: true,
 };
 
 const SLOT = "2026-06-15T19:00:00.000Z";
@@ -111,6 +112,7 @@ describe("GET /public/v1/venues/:slug/table-map", () => {
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({
       data: {
+        enabled: true,
         tables: [
           {
             id: "t1",
@@ -158,7 +160,28 @@ describe("GET /public/v1/venues/:slug/table-map", () => {
     vi.mocked(floorPlanService.getActiveByVenueId).mockResolvedValue(null);
     const res = await app.inject({ method: "GET", url: URL });
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({ data: { tables: [] } });
+    expect(res.json()).toEqual({ data: { enabled: true, tables: [] } });
+  });
+
+  it("returns enabled false and no tables when the venue has not turned guest table choice on", async () => {
+    vi.mocked(venueService.getBySlug).mockResolvedValue({
+      ...mockVenue,
+      guestTableChoice: false,
+    } as never);
+    const res = await app.inject({ method: "GET", url: URL });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ data: { enabled: false, tables: [] } });
+    expect(floorPlanService.getActiveByVenueId).not.toHaveBeenCalled();
+    expect(availabilityService.getDayAvailability).not.toHaveBeenCalled();
+  });
+
+  it("treats a venue with no flag stored as off", async () => {
+    vi.mocked(venueService.getBySlug).mockResolvedValue({
+      ...mockVenue,
+      guestTableChoice: undefined,
+    } as never);
+    const res = await app.inject({ method: "GET", url: URL });
+    expect(res.json()).toEqual({ data: { enabled: false, tables: [] } });
   });
 
   it("404s an unknown slug", async () => {

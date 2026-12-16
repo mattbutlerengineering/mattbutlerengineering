@@ -475,6 +475,7 @@ export const UpdateVenueBodySchema = z
       .optional(),
     operatingHours: JsonObjectSchema.nullable().optional(),
     settings: VenueSettingsBodySchema.nullable().optional(),
+    guestTableChoice: z.boolean().optional(),
   })
   .describe("Fields to update");
 

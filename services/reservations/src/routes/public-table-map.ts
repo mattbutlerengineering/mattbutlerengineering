@@ -23,6 +23,7 @@ const tableMapResponseJsonSchema = {
     data: {
       type: "object",
       properties: {
+        enabled: { type: "boolean" },
         tables: {
           type: "array",
           items: {
@@ -50,7 +51,7 @@ const tableMapResponseJsonSchema = {
           },
         },
       },
-      required: ["tables"],
+      required: ["enabled", "tables"],
     },
   },
   required: ["data"],
@@ -132,8 +133,10 @@ export const publicTableMapRoutes: FastifyPluginAsync = async (fastify) => {
             .send(createProblemDetails(400, "Invalid Time", "date or time is not a valid value."));
         }
 
+        if (!venue.guestTableChoice) return reply.send({ data: { enabled: false, tables: [] } });
+
         const plan = await floorPlanService.getActiveByVenueId(venue.id);
-        if (!plan) return reply.send({ data: { tables: [] } });
+        if (!plan) return reply.send({ data: { enabled: true, tables: [] } });
 
         const { slots } = await availabilityService.getDayAvailability(
           venue.id,
@@ -155,7 +158,7 @@ export const publicTableMapRoutes: FastifyPluginAsync = async (fastify) => {
             available: free.has(t.id),
           }));
 
-        return reply.send({ data: { tables } });
+        return reply.send({ data: { enabled: true, tables } });
       }
     )
   );
