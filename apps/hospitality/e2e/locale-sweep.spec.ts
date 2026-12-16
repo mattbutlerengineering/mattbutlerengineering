@@ -1153,6 +1153,11 @@ for (const locale of LOCALES) {
               await expect(page.getByTestId("waitlist-empty")).toHaveCount(0);
               await expect(page.getByText("Priya Shah")).toBeVisible();
             }
+            if (route === "host") {
+              // The Host Stand's rows and floor must be on screen before the sweep reads them.
+              await expect(page.getByTestId("waitlist-row-wl_sweep_1")).toBeVisible();
+              await expect(page.getByTestId("floor-plan-canvas-wrapper")).toBeVisible();
+            }
             await expect(page.locator("html")).toHaveAttribute("lang", locale);
             await sweep(page, locale, route, null, userTextFor(route));
             if (hasSearchField(route)) {
