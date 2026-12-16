@@ -67,7 +67,7 @@ async function fetchVenue(slug, env) {
 }
 
 /**
- * The title/description/canonical HTML to inject, built from the venue's
+ * The title/description/canonical and og: title/description/url HTML to inject, built from the venue's
  * own identity. An empty profile falls back to the venue name alone — never
  * an `undefined` string from a missing field.
  *
@@ -82,6 +82,9 @@ function buildVenueMeta({ venue, pageUrl }) {
     `<title>${title}</title>`,
     `<meta name="description" content="${d}">`,
     `<link rel="canonical" href="${href}">`,
+    `<meta property="og:title" content="${title}">`,
+    `<meta property="og:description" content="${d}">`,
+    `<meta property="og:url" content="${href}">`,
   ].join("");
 }
 
@@ -158,7 +161,10 @@ async function injectVenueMeta(response, ctx) {
     const inject = `${meta}<script type="application/ld+json">${jsonLd}</script>`;
     const strip = { element: (el) => el.remove() };
     return new HTMLRewriter()
-      .on("title", strip)
+      .on("head > title", strip)
+      .on('meta[property="og:title"]', strip)
+      .on('meta[property="og:description"]', strip)
+      .on('meta[property="og:url"]', strip)
       .on('meta[name="description"]', strip)
       .on('link[rel="canonical"]', strip)
       .on("head", { element: (el) => el.append(inject, { html: true }) })

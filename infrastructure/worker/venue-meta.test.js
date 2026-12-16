@@ -21,7 +21,7 @@ class MockHTMLRewriter {
       async start(controller) {
         let html = await response.text();
         for (const { selector, handler } of handlers) {
-          if (selector === "title") {
+          if (selector === "head > title") {
             html = html.replace(/<title>[^<]*<\/title>/, () => {
               handler.element({ remove() {} });
               return "";
@@ -33,6 +33,12 @@ class MockHTMLRewriter {
             });
           } else if (selector === 'link[rel="canonical"]') {
             html = html.replace(/<link rel="canonical"[^>]*>/, () => {
+              handler.element({ remove() {} });
+              return "";
+            });
+          } else if (/^meta\[property="og:(title|description|url)"\]$/.test(selector)) {
+            const prop = selector.match(/og:\w+/)[0];
+            html = html.replace(new RegExp(`<meta\\s+property="${prop}"[^>]*>`), () => {
               handler.element({ remove() {} });
               return "";
             });
@@ -60,6 +66,10 @@ import { venueSlugFrom, buildVenueMeta, buildVenueJsonLd, injectVenueMeta } from
 const SHELL_HTML =
   "<html><head><title>Hospitality — Matt Butler Engineering</title>" +
   '<meta name="description" content="Generic shell description.">' +
+  '<meta property="og:title" content="Generic og title" />' +
+  '<meta property="og:description" content="Generic og description" />' +
+  '<meta property="og:url" content="https://mattbutlerengineering.com/hospitality" />' +
+  '<meta property="og:type" content="website" />' +
   '<link rel="canonical" href="https://mattbutlerengineering.com/hospitality"></head>' +
   '<body><script src="/a.js"></script></body></html>';
 
@@ -244,6 +254,37 @@ describe("injectVenueMeta", () => {
     expect(fetchSpy.mock.calls[0][0]).toBe(
       "https://api.mattbutlerengineering.com/public/v1/venues/casa-rosa"
     );
+  });
+
+  it("replaces the generic og: title/description/url with the venue's own (#12561)", async () => {
+    mockVenue(venue());
+    const response = await injectVenueMeta(
+      new Response(SHELL_HTML, { headers: { "Content-Type": "text/html" } }),
+      {
+        slug: "casa-rosa",
+        env: env(),
+        url: new URL("https://eat-sheet.com/v/casa-rosa"),
+      }
+    );
+    const html = await response.text();
+    expect(html).not.toContain("Generic og");
+    expect(html).toContain('<meta property="og:title" content="Casa Rosa">');
+    expect(html).toContain('<meta property="og:url" content="https://eat-sheet.com/v/casa-rosa">');
+    expect(html).toMatch(/<meta property="og:description" content="[^"]+">/);
+    expect(html).toContain('<meta property="og:type" content="website" />');
+  });
+
+  it("scopes the title strip to the document head, not inline SVG titles (#12561)", async () => {
+    mockVenue(venue());
+    const onSpy = vi.spyOn(MockHTMLRewriter.prototype, "on");
+    await injectVenueMeta(new Response(SHELL_HTML, { headers: { "Content-Type": "text/html" } }), {
+      slug: "casa-rosa",
+      env: env(),
+      url: new URL("https://eat-sheet.com/v/casa-rosa"),
+    });
+    const selectors = onSpy.mock.calls.map((c) => c[0]);
+    expect(selectors).toContain("head > title");
+    expect(selectors).not.toContain("title");
   });
 
   it("fetches the public venue payload with a short edge cache", async () => {
