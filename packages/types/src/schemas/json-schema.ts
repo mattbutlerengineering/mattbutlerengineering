@@ -104,6 +104,7 @@ import {
   ListWaitlistQuerySchema,
   PublicAvailabilityQuerySchema,
   PublicAvailabilityDatesQuerySchema,
+  PublicTableMapQuerySchema,
   PublicDepositBodySchema,
   PublicGuestRecognitionQuerySchema,
   PublicHoldBodySchema,
@@ -529,6 +530,7 @@ export const createWaitlistBodyJsonSchema = toRequestJsonSchema(CreateWaitlistBo
 export const listWaitlistQueryJsonSchema = toRequestJsonSchema(ListWaitlistQuerySchema);
 
 export const publicAvailabilityQueryJsonSchema = toRequestJsonSchema(PublicAvailabilityQuerySchema);
+export const publicTableMapQueryJsonSchema = toRequestJsonSchema(PublicTableMapQuerySchema);
 export const publicAvailabilityDatesQueryJsonSchema = toRequestJsonSchema(
   PublicAvailabilityDatesQuerySchema
 );
