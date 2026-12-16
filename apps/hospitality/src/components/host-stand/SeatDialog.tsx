@@ -5,7 +5,8 @@ import type { Table, WaitlistEntry } from "@mbe/types";
 import { hasUsablePhone, type NotifyOutcome } from "./useTextGuest.js";
 
 export interface SeatDialogProps {
-  entry: WaitlistEntry;
+  entry: Pick<WaitlistEntry, "guestName" | "partySize"> &
+    Partial<Pick<WaitlistEntry, "status" | "guestPhone">>;
   table: Table;
   isSeating: boolean;
   /** The live feed is down: the plan the host dropped on may be out of date. */
@@ -59,7 +60,7 @@ export function SeatDialog({
   };
 
   const canOfferText = onTextFirst !== undefined && entry.status === "waiting";
-  const phoneOk = hasUsablePhone(entry.guestPhone);
+  const phoneOk = hasUsablePhone(entry.guestPhone ?? "");
   const noPhoneId = "seat-dialog-no-phone";
 
   const chooseFooter = (

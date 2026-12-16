@@ -1,8 +1,11 @@
 import { useTranslation } from "react-i18next";
-import { Text } from "@mattbutlerengineering/rialto";
-import type { Reservation, WaitlistEntry } from "@mbe/types";
+import type { KeyboardEvent } from "react";
+import { Button, Text } from "@mattbutlerengineering/rialto";
+import type { Reservation, Table, WaitlistEntry } from "@mbe/types";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
+import { canSeat } from "../../utils/seating.js";
 import { NotifiedBadge } from "./NotifiedBadge.js";
+import { SeatAtControl } from "./SeatAtControl.js";
 import styles from "./HostStandPanel.module.css";
 
 /** How far ahead the arrivals list looks. */
@@ -18,6 +21,16 @@ export interface HostStandPanelProps {
     entry: WaitlistEntry,
     pointer: Pick<PointerEvent, "clientX" | "clientY" | "button">
   ) => void;
+  /** The active plan's tables: what "Seat at…" lists and what an arrival's Seat checks. */
+  tables?: readonly Table[];
+  /** "Seat at…" on a waiting row chose a table. Omitted = no control. */
+  onSeatAt?: (entry: WaitlistEntry, table: Table) => void;
+  /** Space on a focused waiting row picks the party up. */
+  onPickUp?: (entry: WaitlistEntry) => void;
+  /** The party currently picked up; its row is outlined. */
+  pickedEntryId?: string;
+  /** Seat on an arrival row (shown only when its table can take a party). Omitted = no action. */
+  onSeatArrival?: (reservation: Reservation, table: Table | undefined) => void;
 }
 
 /** The docked, read-only lists beside the live floor plan: who is waiting, who is due next. */
@@ -26,6 +39,11 @@ export function HostStandPanel({
   reservations,
   now,
   onSeatDragStart,
+  tables = [],
+  onSeatAt,
+  onPickUp,
+  pickedEntryId,
+  onSeatArrival,
 }: HostStandPanelProps) {
   const { t } = useTranslation();
   const fmt = useVenueFormat();
@@ -44,6 +62,13 @@ export function HostStandPanel({
     })
     .sort((a, b) => Date.parse(a.startTime) - Date.parse(b.startTime));
 
+  const handleRowKey = (event: KeyboardEvent<HTMLElement>, entry: WaitlistEntry) => {
+    // Only the row itself: Space on the menu inside it belongs to the menu.
+    if (event.target !== event.currentTarget || event.key !== " " || !onPickUp) return;
+    event.preventDefault();
+    onPickUp(entry);
+  };
+
   return (
     <section className={styles.panel} aria-label={t("hostStand.panel.label")}>
       <div className={styles.list}>
@@ -57,9 +82,27 @@ export function HostStandPanel({
             </li>
           )}
           {waiting.map((entry) => (
+            // The row is the keyboard pick-up target (Space), so it is a focus stop with a name.
+            // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
             <li
               key={entry.id}
-              className={onSeatDragStart ? `${styles.row} ${styles.draggable}` : styles.row}
+              role={onPickUp ? "group" : undefined}
+              tabIndex={onPickUp ? 0 : undefined}
+              aria-label={
+                onPickUp
+                  ? t("hostStand.pickUp.rowLabel", { name: entry.guestName, size: entry.partySize })
+                  : undefined
+              }
+              data-testid={`waitlist-row-${entry.id}`}
+              data-picked={entry.id === pickedEntryId ? "" : undefined}
+              onKeyDown={(event) => handleRowKey(event, entry)}
+              className={[
+                styles.row,
+                onSeatDragStart ? styles.draggable : "",
+                onPickUp ? styles.focusable : "",
+              ]
+                .filter(Boolean)
+                .join(" ")}
               data-seat-drag={onSeatDragStart ? "" : undefined}
               onPointerDown={
                 onSeatDragStart ? (event) => onSeatDragStart(entry, event.nativeEvent) : undefined
@@ -80,6 +123,11 @@ export function HostStandPanel({
                     : t("waitlist.row.wait", { minutes: entry.estimatedWaitMinutes })}
                 </Text>
               )}
+              {onSeatAt && (
+                <div className={styles.action} onPointerDown={(event) => event.stopPropagation()}>
+                  <SeatAtControl entry={entry} tables={tables} onChoose={onSeatAt} />
+                </div>
+              )}
             </li>
           ))}
         </ul>
@@ -95,15 +143,31 @@ export function HostStandPanel({
               <Text color="secondary">{t("hostStand.panel.arrivalsEmpty")}</Text>
             </li>
           )}
-          {arrivals.map((r) => (
-            <li key={r.id} className={styles.row}>
-              <Text className={styles.name} data-truncate>
-                {r.guestName ?? t("hostStand.panel.unnamed")}
-              </Text>
-              <Text color="secondary">{t("hostStand.panel.party", { count: r.partySize })}</Text>
-              <Text color="secondary">{fmt.formatTime(r.startTime)}</Text>
-            </li>
-          ))}
+          {arrivals.map((r) => {
+            const table = tables.find((candidate) => candidate.id === r.tableId);
+            const name = r.guestName ?? t("hostStand.panel.unnamed");
+            return (
+              <li key={r.id} className={styles.row}>
+                <Text className={styles.name} data-truncate>
+                  {name}
+                </Text>
+                <Text color="secondary">{t("hostStand.panel.party", { count: r.partySize })}</Text>
+                <Text color="secondary">{fmt.formatTime(r.startTime)}</Text>
+                {onSeatArrival && table && canSeat(r, table) && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    className={styles.action}
+                    aria-label={t("hostStand.arrival.seatLabel", { name, size: r.partySize })}
+                    onClick={() => onSeatArrival(r, table)}
+                  >
+                    {t("hostStand.arrival.seat")}
+                  </Button>
+                )}
+              </li>
+            );
+          })}
         </ul>
       </div>
     </section>

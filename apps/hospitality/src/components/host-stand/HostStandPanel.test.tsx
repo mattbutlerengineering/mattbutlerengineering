@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, within, fireEvent } from "@testing-library/react";
-import type { Reservation, WaitlistEntry } from "@mbe/types";
+import type { Reservation, Table, WaitlistEntry } from "@mbe/types";
 import { HostStandPanel } from "./HostStandPanel.js";
 
 vi.mock("../../hooks/useVenueFormat.js", () => ({
@@ -9,6 +9,9 @@ vi.mock("../../hooks/useVenueFormat.js", () => ({
     formatTime: (iso: string) => `T${iso.slice(11, 16)}`,
   }),
 }));
+
+// jsdom does not implement scrollIntoView
+window.HTMLElement.prototype.scrollIntoView = vi.fn();
 
 const NOW = new Date("2026-12-15T18:00:00Z");
 
@@ -158,5 +161,95 @@ describe("HostStandPanel", () => {
     );
     expect(screen.getAllByText("Texted")).toHaveLength(1);
     expect(screen.getByTestId("claim-countdown")).toBeInTheDocument();
+  });
+
+  describe("keyboard seating", () => {
+    const fitting = {
+      id: "t1",
+      name: "T1",
+      tableNumber: "T1",
+      capacity: 4,
+      minCovers: 1,
+      maxCovers: 4,
+      status: "AVAILABLE",
+      isActive: true,
+    } as Table;
+    const occupied = { ...fitting, id: "t2", status: "OCCUPIED" } as Table;
+
+    it("gives each waiting row a Seat at control", () => {
+      render(
+        <HostStandPanel
+          now={NOW}
+          waitlist={[
+            entry({ id: "a", guestName: "Ada" }),
+            entry({ id: "b", guestName: "Bo", position: 2 }),
+          ]}
+          reservations={[]}
+          tables={[fitting]}
+          onSeatAt={vi.fn()}
+        />
+      );
+      expect(screen.getAllByRole("combobox")).toHaveLength(2);
+    });
+
+    it("renders no controls when nobody is waiting", () => {
+      render(
+        <HostStandPanel
+          now={NOW}
+          waitlist={[]}
+          reservations={[]}
+          tables={[fitting]}
+          onSeatAt={vi.fn()}
+        />
+      );
+      expect(screen.queryByRole("combobox")).toBeNull();
+    });
+
+    it("picks a party up with Space on the row, but not from a control inside it", () => {
+      const onPickUp = vi.fn();
+      render(
+        <HostStandPanel
+          now={NOW}
+          waitlist={[entry({ id: "a", guestName: "Ada" })]}
+          reservations={[]}
+          tables={[fitting]}
+          onSeatAt={vi.fn()}
+          onPickUp={onPickUp}
+        />
+      );
+      fireEvent.keyDown(screen.getByRole("combobox"), { key: " " });
+      expect(onPickUp).not.toHaveBeenCalled();
+      fireEvent.keyDown(screen.getByTestId("waitlist-row-a"), { key: " " });
+      expect(onPickUp).toHaveBeenCalledWith(expect.objectContaining({ id: "a" }));
+    });
+
+    it("shows Seat on an arrival whose table accepts a party, and seats it", () => {
+      const onSeatArrival = vi.fn();
+      const reservation = res({ id: "r1", tableId: "t1", guestName: "Grace" });
+      render(
+        <HostStandPanel
+          now={NOW}
+          waitlist={[]}
+          reservations={[reservation]}
+          tables={[fitting]}
+          onSeatArrival={onSeatArrival}
+        />
+      );
+      fireEvent.click(screen.getByRole("button", { name: /seat grace/i }));
+      expect(onSeatArrival).toHaveBeenCalledWith(reservation, fitting);
+    });
+
+    it("hides Seat when the arrival's table is occupied", () => {
+      render(
+        <HostStandPanel
+          now={NOW}
+          waitlist={[]}
+          reservations={[res({ id: "r1", tableId: "t2", guestName: "Grace" })]}
+          tables={[occupied]}
+          onSeatArrival={vi.fn()}
+        />
+      );
+      expect(screen.queryByRole("button", { name: /seat grace/i })).toBeNull();
+    });
   });
 });

@@ -535,7 +535,9 @@
       "timeline": "Timeline",
       "reservations": "Reservations",
       "guests": "Guests",
+      "host": "Host stand",
       "waitlist": "Waitlist",
+      "events": "Events",
       "briefing": "Tonight's Service",
       "night": "The night in numbers",
       "floorPlan": "Floor Plan",
@@ -544,6 +546,7 @@
       "profile": "Profile",
       "settings": "Settings",
       "terminology": "Terminology",
+      "help": "Help",
       "admin": "Admin",
       "dashboard": "Dashboard",
       "hours": "Availability",
@@ -5513,6 +5516,22 @@
         "gone": "{{name}} is no longer waiting.",
         "failed": "{{name}} was not texted. Try again."
       }
+    },
+    "seatAt": {
+      "label": "Seat {{name}} at a table",
+      "placeholder": "Seat at…",
+      "option": "{{name}} (seats {{capacity}})"
+    },
+    "pickUp": {
+      "rowLabel": "{{name}}, party of {{size}}. Press Space to pick up and seat.",
+      "pickedUp": "{{name}}, party of {{size}}, picked up. Choose a table with the arrow keys, Enter to seat, Escape to cancel.",
+      "candidate": "{{table}}, seats {{capacity}}, available.",
+      "cancelled": "{{name}} put down. Nobody was seated."
+    },
+    "arrival": {
+      "seat": "Seat",
+      "seatLabel": "Seat {{name}}, party of {{size}}",
+      "notSeatable": "{{name}} can't be seated: the reservation is no longer active."
     }
   }
 }

@@ -544,7 +544,9 @@
       "timeline": "Chronologie",
       "reservations": "Réservations",
       "guests": "Clients",
+      "host": "Poste d'accueil",
       "waitlist": "Liste d'attente",
+      "events": "Événements",
       "briefing": "Service de ce soir",
       "night": "La soirée en chiffres",
       "floorPlan": "Plan de salle",
@@ -553,6 +555,7 @@
       "profile": "Profil",
       "settings": "Paramètres",
       "terminology": "Terminologie",
+      "help": "Aide",
       "admin": "Administration",
       "dashboard": "Tableau de bord",
       "hours": "Disponibilité",
@@ -5639,6 +5642,22 @@
         "gone": "{{name}} n'est plus en attente.",
         "failed": "Le texto à {{name}} n'a pas été envoyé. Réessayez."
       }
+    },
+    "seatAt": {
+      "label": "Installer {{name}} à une table",
+      "placeholder": "Installer à…",
+      "option": "{{name}} ({{capacity}} places)"
+    },
+    "pickUp": {
+      "rowLabel": "{{name}}, groupe de {{size}}. Appuyez sur Espace pour prendre et installer.",
+      "pickedUp": "{{name}}, groupe de {{size}}, pris. Choisissez une table avec les flèches, Entrée pour installer, Échap pour annuler.",
+      "candidate": "{{table}}, {{capacity}} places, disponible.",
+      "cancelled": "{{name}} reposé. Personne n'a été installé."
+    },
+    "arrival": {
+      "seat": "Installer",
+      "seatLabel": "Installer {{name}}, groupe de {{size}}",
+      "notSeatable": "{{name}} ne peut pas être installé : la réservation n'est plus active."
     }
   }
 }

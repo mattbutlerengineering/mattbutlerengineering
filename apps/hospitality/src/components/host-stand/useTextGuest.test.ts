@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { renderHook } from "@testing-library/react";
 import type { WaitlistEntry } from "@mbe/types";
 import { hasUsablePhone, useTextGuest } from "./useTextGuest.js";
@@ -21,6 +21,10 @@ function entry(over: Partial<WaitlistEntry> = {}): WaitlistEntry {
 
 beforeEach(() => {
   h.mutateAsync.mockReset();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe("hasUsablePhone", () => {
@@ -88,5 +92,25 @@ describe("useTextGuest", () => {
     resolve(entry({ status: "notified" }));
     expect(await first).toEqual({ kind: "sent" });
     expect(h.mutateAsync).toHaveBeenCalledTimes(1);
+  });
+
+  it("reports already-texted when another host's send won the race", async () => {
+    vi.useFakeTimers({ now: new Date("2026-12-15T18:00:10Z") });
+    // The server answers 200 with the winner's notified row: stamped before our request began.
+    h.mutateAsync.mockResolvedValue(
+      entry({ status: "notified", notifiedAt: "2026-12-15T18:00:08Z" })
+    );
+    const { result } = renderHook(() => useTextGuest());
+    expect(await result.current.text(entry())).toEqual({ kind: "already-texted" });
+  });
+
+  it("reports sent when the notified stamp is from our own request", async () => {
+    vi.useFakeTimers({ now: new Date("2026-12-15T18:00:10Z") });
+    h.mutateAsync.mockImplementation(async () => {
+      vi.setSystemTime(new Date("2026-12-15T18:00:11Z"));
+      return entry({ status: "notified", notifiedAt: "2026-12-15T18:00:11Z" });
+    });
+    const { result } = renderHook(() => useTextGuest());
+    expect(await result.current.text(entry())).toEqual({ kind: "sent" });
   });
 });

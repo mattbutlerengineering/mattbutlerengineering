@@ -20,6 +20,18 @@ export function hasUsablePhone(phone: string): boolean {
 }
 
 /**
+ * The server answers 200 with the notified row even when another host's send won the race
+ * (and sends nothing a second time). A stamp from before our request began is theirs. The
+ * stamp is server time, so a client clock running ahead can misread our own send as theirs;
+ * the row is notified either way and only the wording differs.
+ */
+function notifiedBefore(notifiedAt: string | null | undefined, startedAtMs: number): boolean {
+  if (!notifiedAt) return false;
+  const stamp = Date.parse(notifiedAt);
+  return !Number.isNaN(stamp) && stamp < startedAtMs;
+}
+
+/**
  * Texts a waiting party through the existing notify path (`PUT /waitlist/:id/notify`). The
  * entry must be `waiting` as far as this device knows; the server re-checks. One text per
  * party at a time, so a double tap sends once.
@@ -34,9 +46,14 @@ export function useTextGuest() {
       if (entry.status !== "waiting") return { kind: "gone" };
       if (inFlight.current.has(entry.id)) return { kind: "in-flight" };
       inFlight.current.add(entry.id);
+      const startedAt = Date.now();
       try {
         const updated = await mutateAsync(entry.id);
-        if (updated.status === "notified") return { kind: "sent" };
+        if (updated.status === "notified") {
+          return notifiedBefore(updated.notifiedAt, startedAt)
+            ? { kind: "already-texted" }
+            : { kind: "sent" };
+        }
         if (updated.status === "waiting") {
           return { kind: "failed", detail: describeApiError(new Error("not notified")).detail };
         }
