@@ -10,7 +10,7 @@
     "refresh": "pulumi refresh",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
-    "lint": "eslint *.ts",
+    "lint": "eslint *.ts --cache",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

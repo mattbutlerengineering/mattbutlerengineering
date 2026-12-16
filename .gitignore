@@ -11,6 +11,9 @@ build/
 # Turbo
 .turbo/
 
+# ESLint
+.eslintcache
+
 # Environment variables
 .env
 .env.local

@@ -30,7 +30,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
-    "lint": "eslint src/",
+    "lint": "eslint src/ --cache",
     "typecheck": "tsc --noEmit -p tsconfig.test.json"
   },
   "peerDependencies": {
