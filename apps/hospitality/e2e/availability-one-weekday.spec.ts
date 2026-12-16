@@ -4,6 +4,7 @@ import { mockEmptyVenue } from "./helpers/empty-venue-mock.js";
 import { setDemoWeek } from "./helpers/quick-setup-scenarios.js";
 import { calendarWeek, nextMonday } from "./helpers/week-dates.js";
 import { localDay } from "./local-day.js";
+import { chooseRadioInput } from "./helpers/choose-radio.js";
 
 /**
  * One weekday of a regular week (PRD: Change regular week, one day). The demo week is entered in
@@ -27,8 +28,7 @@ test.describe("Change one weekday of the regular week", () => {
     const monday = nextMonday(localDay());
     const openNextWeek = async () => {
       await expect(page.getByRole("grid")).toBeVisible();
-      await page.getByRole("radio", { name: "Week" }).click({ force: true });
-      await expect(page.getByRole("radio", { name: "Week" })).toBeChecked();
+      await chooseRadioInput(page.getByRole("radio", { name: "Week" }));
       await page.getByRole("button", { name: "Next", exact: true }).click();
     };
     await openNextWeek();

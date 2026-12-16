@@ -1,4 +1,5 @@
 import { test, expect } from "./fixtures.js";
+import { setCheckbox } from "./helpers/choose-radio.js";
 // Screenshots saved to e2e/screenshots/{spec}-{state}.png on test run
 
 test.describe("CF-10: Settings page and preferences persistence", () => {
@@ -99,7 +100,7 @@ test.describe("Connect an AI assistant (#9665)", () => {
     await expect(box).not.toBeChecked();
 
     await mockedPage.getByLabel("Token name").fill("Writer");
-    await box.check({ force: true });
+    await setCheckbox(box, true);
     await mockedPage.getByRole("button", { name: "Create token" }).click();
     await mockedPage.getByRole("button", { name: "Done" }).click();
 
