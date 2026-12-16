@@ -5602,6 +5602,20 @@
       "party_one": "{{count}} personne",
       "party_many": "{{count}} de personnes",
       "party_other": "{{count}} personnes"
+    },
+    "seat": {
+      "title": "Asseoir {{name}}, groupe de {{size}}, à {{table}}",
+      "confirm": "Asseoir maintenant",
+      "seating": "Placement…",
+      "cancel": "Annuler",
+      "stale": "Les mises à jour en direct sont suspendues; le plan peut être désuet.",
+      "noTableFits": "Aucune table ne convient à un groupe de {{size}}.",
+      "notAFit": "Cette table ne peut pas accueillir {{name}}, groupe de {{size}}. Choisissez une table en surbrillance.",
+      "notATable": "Déposez {{name}} sur une table en surbrillance pour l'asseoir.",
+      "taken": "{{table}} vient d'être prise.",
+      "alreadySeated": "{{name}} a déjà été assis sur un autre appareil.",
+      "failed": "{{name}} n'a pas été assis. Réessayez.",
+      "drag": "Glisser {{name}} sur une table"
     }
   }
 }

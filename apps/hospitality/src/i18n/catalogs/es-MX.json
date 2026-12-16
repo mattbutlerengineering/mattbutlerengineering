@@ -5602,6 +5602,20 @@
       "party_one": "{{count}} persona",
       "party_many": "{{count}} de personas",
       "party_other": "{{count}} personas"
+    },
+    "seat": {
+      "title": "Sentar a {{name}}, grupo de {{size}}, en {{table}}",
+      "confirm": "Sentar ahora",
+      "seating": "Sentando…",
+      "cancel": "Cancelar",
+      "stale": "Las actualizaciones en vivo están en pausa, por lo que el plano puede estar desactualizado.",
+      "noTableFits": "Ninguna mesa admite un grupo de {{size}}.",
+      "notAFit": "Esa mesa no puede recibir a {{name}}, grupo de {{size}}. Elige una mesa resaltada.",
+      "notATable": "Suelta a {{name}} sobre una mesa resaltada para sentarle.",
+      "taken": "{{table}} acaba de ocuparse.",
+      "alreadySeated": "{{name}} ya fue sentado en otro dispositivo.",
+      "failed": "No se sentó a {{name}}. Inténtalo de nuevo.",
+      "drag": "Arrastra a {{name}} a una mesa"
     }
   }
 }

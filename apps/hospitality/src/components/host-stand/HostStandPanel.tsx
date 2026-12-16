@@ -12,10 +12,20 @@ export interface HostStandPanelProps {
   reservations: readonly Reservation[];
   /** The page's minute clock; arrivals are the 90 minutes after it. */
   now: Date;
+  /** Primary press on a waiting party arms a seat drag (it starts once the pointer moves). Omitted = rows are read-only. */
+  onSeatDragStart?: (
+    entry: WaitlistEntry,
+    pointer: Pick<PointerEvent, "clientX" | "clientY" | "button">
+  ) => void;
 }
 
 /** The docked, read-only lists beside the live floor plan: who is waiting, who is due next. */
-export function HostStandPanel({ waitlist, reservations, now }: HostStandPanelProps) {
+export function HostStandPanel({
+  waitlist,
+  reservations,
+  now,
+  onSeatDragStart,
+}: HostStandPanelProps) {
   const { t } = useTranslation();
   const fmt = useVenueFormat();
 
@@ -46,7 +56,14 @@ export function HostStandPanel({ waitlist, reservations, now }: HostStandPanelPr
             </li>
           )}
           {waiting.map((entry) => (
-            <li key={entry.id} className={styles.row}>
+            <li
+              key={entry.id}
+              className={onSeatDragStart ? `${styles.row} ${styles.draggable}` : styles.row}
+              data-seat-drag={onSeatDragStart ? "" : undefined}
+              onPointerDown={
+                onSeatDragStart ? (event) => onSeatDragStart(entry, event.nativeEvent) : undefined
+              }
+            >
               <Text className={styles.name} data-truncate>
                 {entry.guestName}
               </Text>

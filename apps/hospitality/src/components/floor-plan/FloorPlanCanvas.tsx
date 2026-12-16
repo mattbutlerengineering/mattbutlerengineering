@@ -121,6 +121,13 @@ export interface FloorPlanCanvasProps {
   onWallEndpointMove?: (wallId: string, end: WallEnd, p: Point) => void;
   /** Outlines of a chat proposal's changes, drawn over the tables; omitted = none. */
   ghosts?: readonly TableGhost[];
+  /**
+   * Host Stand seat drag: while set, a party is being dragged and every table NOT in the set dims.
+   * Omitted = nothing dims and no drop listener is attached.
+   */
+  dragCandidateTableIds?: ReadonlySet<string>;
+  /** Pointer released during a seat drag: the table under it, or null over empty floor. */
+  onTableDrop?: (tableId: string | null) => void;
 }
 
 export function FloorPlanCanvas({
@@ -143,6 +150,8 @@ export function FloorPlanCanvas({
   onWallSelect,
   onWallEndpointMove,
   ghosts = [],
+  dragCandidateTableIds,
+  onTableDrop,
 }: FloorPlanCanvasProps) {
   const { t } = useTranslation();
   const instructionsId = useId();
@@ -150,6 +159,36 @@ export function FloorPlanCanvas({
   const [dimensions, setDimensions] = useState({ width: CANVAS_WIDTH, height: CANVAS_HEIGHT });
   const [draggingTableId, setDraggingTableId] = useState<string | null>(null);
   const [scale, setScale] = useState(1);
+
+  // Seat drag drop: hit-test the keyboard overlay's per-table buttons (they coincide with the
+  // shapes and follow the canvas scale) against the pointer-up position.
+  const onTableDropRef = useRef(onTableDrop);
+  useEffect(() => {
+    onTableDropRef.current = onTableDrop;
+  }, [onTableDrop]);
+  const dragActive = dragCandidateTableIds !== undefined;
+  useEffect(() => {
+    if (!dragActive) return;
+    const onUp = (event: PointerEvent) => {
+      const buttons = containerRef.current?.querySelectorAll<HTMLElement>("[data-table-id]") ?? [];
+      let hit: string | null = null;
+      for (const button of buttons) {
+        const r = button.getBoundingClientRect();
+        if (
+          event.clientX >= r.left &&
+          event.clientX <= r.right &&
+          event.clientY >= r.top &&
+          event.clientY <= r.bottom
+        ) {
+          hit = button.dataset.tableId ?? null;
+          break;
+        }
+      }
+      onTableDropRef.current?.(hit);
+    };
+    window.addEventListener("pointerup", onUp);
+    return () => window.removeEventListener("pointerup", onUp);
+  }, [dragActive]);
 
   // Floor textures are loaded once for the whole canvas, not per zone, so two
   // sections sharing a material share one image and one request.
@@ -397,6 +436,7 @@ export function FloorPlanCanvas({
                 onDragEnd={handleDragEnd}
                 onHover={onTableFocus ? handleHover : undefined}
                 status={displayStatuses?.get(table.id)}
+                dimmed={dragCandidateTableIds ? !dragCandidateTableIds.has(table.id) : false}
                 stageScale={scale}
               />
             ))}

@@ -76,6 +76,9 @@ function resolveThemeColors(): Record<ColorKey, string> {
   return colors;
 }
 
+/** How faint a table that cannot take the dragged party is drawn. */
+const DIMMED_OPACITY = 0.35;
+
 export interface TableShapeProps {
   table: Table;
   isSelected: boolean;
@@ -93,6 +96,8 @@ export interface TableShapeProps {
   status?: TableDisplayStatus;
   /** The stage's scale; sizes the label so it stays readable when the plan is shrunk. */
   stageScale?: number;
+  /** A seat drag is under way and this table cannot take the party: drawn faint. */
+  dimmed?: boolean;
 }
 
 function TableShapeComponent({
@@ -105,6 +110,7 @@ function TableShapeComponent({
   onHover,
   status,
   stageScale = 1,
+  dimmed = false,
 }: TableShapeProps) {
   const dragShadowRef = useRef<Konva.Shape>(null);
   const furnitureRef = useRef<Konva.Group>(null);
@@ -196,6 +202,7 @@ function TableShapeComponent({
   return (
     <Group
       name="table-group"
+      opacity={dimmed ? DIMMED_OPACITY : 1}
       x={x}
       y={y}
       rotation={rotation}

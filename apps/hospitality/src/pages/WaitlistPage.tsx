@@ -23,11 +23,10 @@ import {
   useCancelWaitlistEntry,
   useCreateWaitlistEntry,
   useNotifyWaitlistEntry,
-  useRefreshWaitlist,
   useWaitlist,
 } from "../hooks/useWaitlist.js";
 import { useTables } from "../hooks/useTables.js";
-import { useApiClient } from "../hooks/useApiClient.js";
+import { useSeatWaitlistEntry } from "../hooks/useSeatWaitlistEntry.js";
 import { useStaffTonight } from "../hooks/useStaffTonight.js";
 import { useIsManager } from "../hooks/useIsManager.js";
 import { WaitlistClosedNotice } from "../components/waitlist/WaitlistClosedNotice.js";
@@ -48,14 +47,6 @@ import { tablesThatFit } from "../utils/seating.js";
 import { ChipBeside } from "../resource-identity/ChipBeside.js";
 import { identityOf } from "../resource-identity/registry.js";
 import styles from "./WaitlistPage.module.css";
-
-/** Problem `type` the walk-in route answers a 409 with when its waitlist party is already seated. */
-const WAITLIST_ENTRY_NOT_WAITING = "urn:mbe:problem:waitlist-entry-not-waiting";
-
-function isWaitlistEntryNotWaiting(error: unknown): boolean {
-  const details = (error as { problemDetails?: { type?: unknown } } | null)?.problemDetails;
-  return details?.type === WAITLIST_ENTRY_NOT_WAITING;
-}
 
 const PARTY_SIZE_OPTIONS = [1, 2, 3, 4, 5, 6, 7, 8];
 
@@ -321,8 +312,7 @@ function WaitlistRow({
   const { t } = useTranslation();
   const { mutateAsync: notify, isPending: isNotifying } = useNotifyWaitlistEntry();
   const { mutateAsync: cancelEntry, isPending: isCancelling } = useCancelWaitlistEntry();
-  const refreshWaitlist = useRefreshWaitlist();
-  const api = useApiClient();
+  const { seat: seatEntry } = useSeatWaitlistEntry();
   const [failure, setFailure] = useState<ActionFailure | null>(null);
   const [isSeating, setIsSeating] = useState(false);
 
@@ -373,28 +363,27 @@ function WaitlistRow({
     setIsSeating(true);
     const tableName =
       availableTables.find((table) => table.id === tableId)?.name ?? t("waitlist.row.theTable");
-    try {
-      // The server marks the waitlist entry seated in the walk-in's own transaction (#9606), so
-      // there is no second call that can fail and leave the party seated yet still waiting.
-      const reservation = await api.reservations.walkIn({
-        partySize: entry.partySize,
-        tableId,
-        venueId,
-        guestName: entry.guestName,
-        waitlistEntryId: entry.id,
-      });
-      refreshWaitlist();
-      onSeated(entry, reservation, tableName);
-    } catch (err) {
-      if (isWaitlistEntryNotWaiting(err)) {
-        // Another device seated this party first; nothing was written here.
-        refreshWaitlist();
-        setFailure({ detail: t("waitlist.row.alreadySeated", { name: entry.guestName }) });
-      } else {
-        setFailure(actionFailure(t("waitlist.row.notSeated"), err));
-      }
-      setIsSeating(false);
+    // The server marks the waitlist entry seated in the walk-in's own transaction (#9606), so
+    // there is no second call that can fail and leave the party seated yet still waiting.
+    const outcome = await seatEntry({
+      entryId: entry.id,
+      guestName: entry.guestName,
+      partySize: entry.partySize,
+      tableId,
+      venueId,
+    });
+    // A second click while the first request runs sends nothing: leave the button disabled.
+    if (outcome.kind === "in-flight") return;
+    if (outcome.kind === "seated") {
+      onSeated(entry, outcome.reservation, tableName);
+      return;
     }
+    if (outcome.kind === "already-seated") {
+      setFailure({ detail: t("waitlist.row.alreadySeated", { name: entry.guestName }) });
+    } else {
+      setFailure(actionFailure(t("waitlist.row.notSeated"), outcome.error));
+    }
+    setIsSeating(false);
   };
 
   return (

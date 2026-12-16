@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import type { FloorPlan, Table } from "@mbe/types";
 import { HostStandPage } from "./HostStandPage.js";
@@ -14,6 +15,7 @@ const h = vi.hoisted(() => ({
   presence: vi.fn(),
   setFocus: vi.fn(),
   toast: vi.fn(),
+  seat: vi.fn(),
   onSeating: { current: null as null | ((m: unknown, tableId: string) => void) },
 }));
 
@@ -30,6 +32,9 @@ vi.mock("../hooks/usePresence.js", () => ({
 
 vi.mock("../contexts/VenueContext.js", () => ({
   useVenue: () => ({ selectedVenueId: "v1" }),
+}));
+vi.mock("../hooks/useSeatWaitlistEntry.js", () => ({
+  useSeatWaitlistEntry: () => ({ seat: h.seat }),
 }));
 vi.mock("../hooks/useFloorPlans.js", () => ({ useFloorPlans: h.floorPlans }));
 vi.mock("../hooks/useTables.js", () => ({ useTables: h.tables }));
@@ -52,7 +57,13 @@ vi.mock("../components/floor-plan", () => ({
     readOnly,
     presence,
     onTableFocus,
+    dragCandidateTableIds,
+    onTableDrop,
+    tableStatuses,
   }: {
+    dragCandidateTableIds?: ReadonlySet<string>;
+    onTableDrop?: (id: string | null) => void;
+    tableStatuses?: ReadonlyMap<string, string>;
     isStale?: boolean;
     readOnly?: boolean;
     presence?: ReadonlyMap<string, unknown>;
@@ -63,7 +74,15 @@ vi.mock("../components/floor-plan", () => ({
       data-stale={String(!!isStale)}
       data-readonly={String(!!readOnly)}
       data-presence={presence ? String(presence.size) : "none"}
+      data-candidates={dragCandidateTableIds ? [...dragCandidateTableIds].join(",") : "none"}
+      data-t1-status={tableStatuses?.get("t1") ?? "none"}
     >
+      <button type="button" onClick={() => onTableDrop?.("t1")}>
+        drop-t1
+      </button>
+      <button type="button" onClick={() => onTableDrop?.(null)}>
+        drop-floor
+      </button>
       <button type="button" onClick={() => onTableFocus?.("t1")}>
         focus-t1
       </button>
@@ -81,7 +100,24 @@ const plan = {
   isActive: true,
   layoutJson: { walls: [] },
 } as unknown as FloorPlan;
-const table = { id: "t1", floorPlanId: "fp1", isActive: true, tableNumber: "T12" } as Table;
+const table = {
+  id: "t1",
+  floorPlanId: "fp1",
+  isActive: true,
+  tableNumber: "T12",
+  status: "AVAILABLE",
+  capacity: 4,
+  minCovers: 1,
+  maxCovers: 4,
+} as Table;
+const maya = {
+  id: "w1",
+  guestName: "Maya",
+  partySize: 4,
+  position: 1,
+  status: "waiting",
+  estimatedWaitMinutes: 5,
+};
 
 const ok = <T,>(data: T) => ({ data, isLoading: false, error: null, refetch: vi.fn() });
 
@@ -220,6 +256,92 @@ describe("HostStandPage", () => {
       renderPage();
       act(() => h.onSeating.current?.(maya, "gone"));
       expect(h.toast).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("seat by drag", () => {
+    function startDrag() {
+      h.waitlist.mockReturnValue(ok([maya]));
+      renderPage();
+      fireEvent.pointerDown(screen.getByText("Maya"), { clientX: 5, clientY: 5, button: 0 });
+      act(() => {
+        window.dispatchEvent(new MouseEvent("pointermove", { clientX: 60, clientY: 5 }));
+      });
+    }
+
+    it("a tap on a waiting row neither drags nor toasts", () => {
+      h.waitlist.mockReturnValue(ok([maya]));
+      renderPage();
+      fireEvent.pointerDown(screen.getByText("Maya"), { clientX: 5, clientY: 5, button: 0 });
+      act(() => {
+        window.dispatchEvent(new MouseEvent("pointerup", { clientX: 5, clientY: 5 }));
+      });
+      expect(screen.getByTestId("canvas").dataset.candidates).toBe("none");
+      expect(h.toast).not.toHaveBeenCalled();
+    });
+
+    it("highlights only fitting tables while dragging", () => {
+      startDrag();
+      expect(screen.getByTestId("canvas").dataset.candidates).toBe("t1");
+    });
+
+    it("opens the confirm dialog on a fitting drop and seats on Seat now", async () => {
+      h.seat.mockResolvedValue({ kind: "seated", reservation: { id: "r1" } });
+      startDrag();
+      fireEvent.click(screen.getByText("drop-t1"));
+      expect(screen.getByRole("dialog", { name: "Seat Maya, party of 4, at T12" })).toBeTruthy();
+      await userEvent.click(screen.getByRole("button", { name: "Seat now" }));
+      expect(h.seat).toHaveBeenCalledWith({
+        entryId: "w1",
+        guestName: "Maya",
+        partySize: 4,
+        tableId: "t1",
+        venueId: "v1",
+      });
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      expect(screen.getByTestId("canvas").dataset.t1Status).toBe("seated");
+    });
+
+    it("rolls back and says why when the table was just taken", async () => {
+      h.seat.mockResolvedValue({ kind: "table-unavailable", error: new Error("409") });
+      startDrag();
+      fireEvent.click(screen.getByText("drop-t1"));
+      await userEvent.click(screen.getByRole("button", { name: "Seat now" }));
+      await waitFor(() =>
+        expect(h.toast).toHaveBeenCalledWith(
+          expect.objectContaining({ title: "T12 was just taken." })
+        )
+      );
+      expect(screen.getByTestId("canvas").dataset.t1Status).toBe("none");
+      expect(screen.getAllByText("T12 was just taken.").length).toBeGreaterThan(0);
+    });
+
+    it("says the party was already seated on another device", async () => {
+      h.seat.mockResolvedValue({ kind: "already-seated", error: new Error("409") });
+      startDrag();
+      fireEvent.click(screen.getByText("drop-t1"));
+      await userEvent.click(screen.getByRole("button", { name: "Seat now" }));
+      await waitFor(() =>
+        expect(h.toast).toHaveBeenCalledWith(
+          expect.objectContaining({ title: "Maya was already seated on another device." })
+        )
+      );
+    });
+
+    it("cancels with an explanation and no dialog when dropped on empty floor", () => {
+      startDrag();
+      fireEvent.click(screen.getByText("drop-floor"));
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(h.toast).toHaveBeenCalledWith(
+        expect.objectContaining({ title: "Drop Maya on a highlighted table to seat them." })
+      );
+    });
+
+    it("warns in the dialog when live updates are paused", () => {
+      h.statuses.mockReturnValue({ statuses: new Map(), isStale: true });
+      startDrag();
+      fireEvent.click(screen.getByText("drop-t1"));
+      expect(screen.getByText(/may be out of date/)).toBeTruthy();
     });
   });
 });
