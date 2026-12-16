@@ -37,10 +37,10 @@ export async function chooseRadio(scope: Locator | Page, radio: Locator, labelTe
 export async function setCheckbox(
   scope: Locator | Page,
   checkbox: Locator,
-  labelText: string,
+  labelText: string | RegExp,
   checked: boolean
 ) {
-  await scope.getByText(startsWith(labelText)).click();
+  await scope.getByText(labelText instanceof RegExp ? labelText : startsWith(labelText)).click();
   if (checked) await expect(checkbox).toBeChecked();
   else await expect(checkbox).not.toBeChecked();
 }
