@@ -182,7 +182,12 @@ export const TagsInput = forwardRef<HTMLInputElement, TagsInputProps>(
                     exit={motionPreset.reduced ? { opacity: 0 } : { opacity: 0, scale: 0.9 }}
                     transition={motionPreset.spring}
                   >
-                    <Tag dismissible={!disabled} onDismiss={() => removeAt(i)}>
+                    <Tag
+                      className={styles.chip}
+                      title={tag}
+                      dismissible={!disabled}
+                      onDismiss={() => removeAt(i)}
+                    >
                       {tag}
                     </Tag>
                   </motion.li>

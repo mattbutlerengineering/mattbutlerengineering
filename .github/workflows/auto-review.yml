@@ -21,6 +21,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
         with:
+          persist-credentials: false
           fetch-depth: 0
 
       # check-large-files.mjs imports regen-manifest.mjs, whose import graph
@@ -56,9 +57,11 @@ jobs:
                 grep -vE '(^|/)(llms(-full)?\.txt|pnpm-lock\.yaml|dep-graph\.json|generated-schemas\.ts)$|(^|/)(generated|dist)/|\.(png|jpg|svg|snap)$' \
                   /tmp/all-changed.txt > /tmp/changed-files.txt || true
                 xargs -r -d '\n' git diff "$BASE_SHA"...HEAD -- < /tmp/changed-files.txt > /tmp/large-pr.patch
-                echo "diff_too_large=false" >> "$GITHUB_OUTPUT"
-                echo "large_fallback=true" >> "$GITHUB_OUTPUT"
-                echo "file_count=$(wc -l < /tmp/changed-files.txt | tr -d ' ')" >> "$GITHUB_OUTPUT"
+                {
+                  echo "diff_too_large=false"
+                  echo "large_fallback=true"
+                  echo "file_count=$(wc -l < /tmp/changed-files.txt | tr -d ' ')"
+                } >> "$GITHUB_OUTPUT"
                 exit 0
               fi
               echo "diff_too_large=true" >> "$GITHUB_OUTPUT"
@@ -168,10 +171,12 @@ jobs:
             FINDINGS="${FINDINGS}### Missing Test Files\nThese changed source files have no corresponding test file:\n${MISSING_TESTS}\n"
           fi
 
-          echo "severity=$SEVERITY" >> "$GITHUB_OUTPUT"
-          echo "findings<<FINDINGS_EOF" >> "$GITHUB_OUTPUT"
-          echo -e "$FINDINGS" >> "$GITHUB_OUTPUT"
-          echo "FINDINGS_EOF" >> "$GITHUB_OUTPUT"
+          {
+            echo "severity=$SEVERITY"
+            echo "findings<<FINDINGS_EOF"
+            echo -e "$FINDINGS"
+            echo "FINDINGS_EOF"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Post diff-too-large comment
         if: steps.changes.outputs.diff_too_large == 'true'

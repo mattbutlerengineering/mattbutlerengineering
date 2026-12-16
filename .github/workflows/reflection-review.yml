@@ -22,6 +22,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
+        with:
+          persist-credentials: false
 
       - name: Gather reflections
         id: gather
@@ -85,10 +87,12 @@ jobs:
             fi
           fi
 
-          echo "total_count=$TOTAL_COUNT" >> "$GITHUB_OUTPUT"
-          echo "report<<REPORT_EOF" >> "$GITHUB_OUTPUT"
-          echo -e "$REPORT" >> "$GITHUB_OUTPUT"
-          echo "REPORT_EOF" >> "$GITHUB_OUTPUT"
+          {
+            echo "total_count=$TOTAL_COUNT"
+            echo "report<<REPORT_EOF"
+            echo -e "$REPORT"
+            echo "REPORT_EOF"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Create review issue
         env:

@@ -50,7 +50,7 @@ This directory contains Architecture Decision Records (ADRs) documenting signifi
 | [ADR-042](ADR-042-a-time-based-waitlist-opens-only-when-the-venue-is-full.md)           | A Time-Based Waitlist Opens Only on no_table or pacing and Re-Runs the Check                     | provisional                   | 2026-11-28 |
 | [ADR-043](ADR-043-the-gate-walkthrough-dom-first-three-js-isolated.md)                  | The Gate Walkthrough Keeps the DOM as the Source of Truth and three.js in an Isolated Lazy Chunk | active                        | 2026-11-28 |
 | [ADR-044](ADR-044-every-user-facing-refusal-offers-a-path-to-fix-it.md)                 | Every User-Facing Refusal Offers a Path to Fix It                                                | active                        | 2026-11-29 |
-| [ADR-045](ADR-045-resource-icons-are-hand-drawn-stickers-painted-from-tokens.md)        | Resource Icons Are Hand-Drawn Stickers Painted From Tokens                                       | active                        | 2026-11-30 |
+| [ADR-045](ADR-045-resource-icons-are-hand-drawn-stickers-painted-from-tokens.md)        | Resource Icons Are Hand-Drawn Stickers Painted From Tokens                                       | amended (by ADR-071)          | 2026-11-30 |
 | [ADR-046](ADR-046-every-page-has-one-primary-button-in-its-header.md)                   | Every Page Has One Primary Button as Its Main Action, in the Page Header                         | active                        | 2026-11-30 |
 | [ADR-047](ADR-047-form-actions-sit-at-the-bottom-right-primary-last.md)                 | Form Actions Sit at the Bottom Right, Secondary Then Primary                                     | active                        | 2026-11-30 |
 | [ADR-048](ADR-048-breadcrumb-labels-match-sidebar-and-page-titles.md)                   | Breadcrumb Labels Match the Sidebar and the Page Title                                           | active                        | 2026-11-30 |
@@ -63,7 +63,7 @@ This directory contains Architecture Decision Records (ADRs) documenting signifi
 | [ADR-055](ADR-055-ui-polish-is-measured-at-four-widths-and-ratcheted.md)                | UI Polish Is Measured at Four Widths and Ratcheted                                               | active                        | 2026-12-12 |
 | [ADR-056](ADR-056-e2e-specs-follow-playwright-best-practices-enforced-by-lint.md)       | E2E Specs Follow Playwright Best Practices, Enforced by Lint                                     | active                        | 2026-12-13 |
 | [ADR-057](ADR-057-loading-success-and-failure-have-one-pattern-each.md)                 | Loading, Success and Failure Have One Pattern Each                                               | active                        | 2026-12-13 |
-| [ADR-058](ADR-058-illustrated-scenes-are-paper-dioramas-cut-from-tokens.md)             | Illustrated Scenes Are Paper Dioramas Cut From Tokens                                            | active                        | 2026-12-13 |
+| [ADR-058](ADR-058-illustrated-scenes-are-paper-dioramas-cut-from-tokens.md)             | Illustrated Scenes Are Paper Dioramas Cut From Tokens                                            | amended (by ADR-070)          | 2026-12-13 |
 | [ADR-059](ADR-059-chat-conversations-are-author-only-and-kept-30-days.md)               | Chat Conversations Are Author-Only, Kept 30 Days and Never Logged                                | active                        | 2026-12-13 |
 | [ADR-060](ADR-060-react-hooks-and-a11y-lint-rules-are-errors-with-suppressed-debt.md)   | React Hooks and Accessibility Lint Rules Are Errors, With Existing Debt Suppressed               | active                        | 2026-12-13 |
 | [ADR-061](ADR-061-coverage-floors-only-rise.md)                                         | Coverage Floors Only Rise                                                                        | active                        | 2026-12-13 |
@@ -75,6 +75,9 @@ This directory contains Architecture Decision Records (ADRs) documenting signifi
 | [ADR-067](ADR-067-type-aware-promise-lint-rules-are-errors-with-suppressed-debt.md)     | Type-Aware Promise Lint Rules Are Errors in the Base Preset, With Existing Debt Suppressed       | active                        | 2026-12-14 |
 | [ADR-068](ADR-068-every-route-declares-schema-auth-and-a-rate-limit.md)                 | Every Route Declares a Schema, Auth and a Rate Limit                                             | active                        | 2026-12-14 |
 | [ADR-069](ADR-069-new-migrations-are-scanned-for-locking-hazards-in-repo-audit.md)      | New Migrations Are Scanned for Locking Hazards in repo-audit                                     | active                        | 2026-12-14 |
+| [ADR-070](ADR-070-the-landing-hero-may-play-its-own-night-with-safeguards.md)           | The Landing Hero May Play Its Own Night, With Safeguards                                         | active                        | 2026-12-15 |
+| [ADR-071](ADR-071-every-concept-wears-its-own-sticker-one-icon-language-in-the-app.md)  | Every Concept Wears Its Own Sticker, One Icon Language in the App                                | active                        | 2026-12-15 |
+| [ADR-072](ADR-072-controls-keep-one-quiet-line-icon-style-concepts-wear-stickers.md)    | Controls Keep One Quiet Line-Icon Style; Concepts Wear Stickers                                  | active                        | 2026-12-15 |
 
 ## Format
 

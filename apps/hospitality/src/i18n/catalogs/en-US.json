@@ -514,6 +514,7 @@
       "timeline": "Timeline",
       "reservations": "Reservations",
       "waitlist": "Waitlist",
+      "hostStand": "Host stand",
       "guests": "Guests",
       "dashboard": "Dashboard",
       "bookingWidget": "Booking Widget",
@@ -534,7 +535,9 @@
       "timeline": "Timeline",
       "reservations": "Reservations",
       "guests": "Guests",
+      "host": "Host stand",
       "waitlist": "Waitlist",
+      "events": "Events",
       "briefing": "Tonight's Service",
       "night": "The night in numbers",
       "floorPlan": "Floor Plan",
@@ -543,6 +546,7 @@
       "profile": "Profile",
       "settings": "Settings",
       "terminology": "Terminology",
+      "help": "Help",
       "admin": "Admin",
       "dashboard": "Dashboard",
       "hours": "Availability",
@@ -556,10 +560,7 @@
     "openSidebar": "Open sidebar",
     "closeSidebar": "Close sidebar",
     "search": "Search",
-    "ctrlKey": "Ctrl",
-    "errorHeading": "Something went wrong",
-    "errorBody": "An unexpected error occurred in this page.",
-    "reload": "Reload"
+    "ctrlKey": "Ctrl"
   },
   "floorPlan": {
     "proposal": {
@@ -1731,6 +1732,7 @@
       "emailInvalid": "Enter a full email address, like name@example.com.",
       "phoneInvalid": "Enter a phone number with at least 7 digits.",
       "nameRequired": "Enter your name so the venue knows who to expect.",
+      "nameTooLong": "Enter a name of at most {{max}} characters so it fits on the reservation.",
       "requestsPlaceholder": "Allergies, celebrations, seating preferences...",
       "confirming": "Confirming...",
       "complete": "Complete Reservation"
@@ -2031,6 +2033,24 @@
     "currentVenue": "Current venue: {{name}}. Click to switch",
     "selectVenue": "Select venue",
     "addVenue": "Add Venue"
+  },
+  "errorPage": {
+    "forbidden": {
+      "title": "That door is staff-only.",
+      "message": "Your account doesn't have the key to this room. If it should, ask whoever runs your venue.",
+      "action": "Back to tonight's service"
+    },
+    "busy": {
+      "title": "We're slammed right now.",
+      "message": "Too many orders at once. Give it a minute, then try again.",
+      "action": "Try again"
+    },
+    "broken": {
+      "title": "The kitchen dropped a plate.",
+      "message": "Something broke on our side. Reload for a fresh one.",
+      "action": "Reload",
+      "status": "Check system status"
+    }
   },
   "notFound": {
     "message": "This table's not on tonight's floor plan. That page never made the reservation book.",
@@ -4916,6 +4936,7 @@
   },
   "showcase": {
     "night": {
+      "hourLabel": "{{time}}, {{scene}}",
       "navLabel": "Moments of the night",
       "notes": {
         "terrace": {
@@ -4929,7 +4950,26 @@
         "numbers": {
           "title": "The night in numbers",
           "body": "86 covers · 14 turns · 0 no-shows"
+        },
+        "briefing": {
+          "title": "84 covers booked",
+          "body": "Briefing ready for the team"
         }
+      },
+      "sceneLabel": "Paper-cut animation of a restaurant street through one night of service",
+      "pause": "Pause",
+      "play": "Play",
+      "sign": "OPEN",
+      "captions": {
+        "hero": "Follow one night of service, from the afternoon briefing to the last table.",
+        "prep": "The briefing is waiting before the first cover arrives.",
+        "doors": "Guests reserve from your own booking page while you set the room.",
+        "rush": "Every table against the clock, updated on every host screen as it happens.",
+        "assistant": "The rain starts and the terrace has to close. Tell the assistant in your own words.",
+        "guest": "One link lets a guest change the booking, bring their party in, or say they are running late.",
+        "close": "Covers, table turns and no-shows, counted the moment service ends.",
+        "roadmap": "Ideas, not features. Each one designed and waiting for the venue that wants it first.",
+        "morning": "Tell Matt how your venue runs, and see a night like this with your tables and your guests."
       }
     },
     "status": {
@@ -5092,8 +5132,7 @@
       }
     },
     "doors": {
-      "open": "Open until 11:00 PM",
-      "closed": "Closed. Doors at 5:00 PM"
+      "open": "Open until 11:00 PM"
     },
     "rush": {
       "chartLabel": "Tables from 18:00 to 22:00",
@@ -5433,5 +5472,81 @@
     "depositConfirming": "Deposit in progress",
     "settingsSaveFailed": "Couldn't save your settings",
     "formCheck": "Check the form"
+  },
+  "presence": {
+    "fallbackName": "A coworker",
+    "seating": "{{name}} is seating {{table}}"
+  },
+  "hostStand": {
+    "title": "Host stand",
+    "description": "Live floor plan, waitlist and next arrivals",
+    "loadFailed": "Host stand not fully loaded.",
+    "noPlan": {
+      "heading": "No floor plan to show",
+      "description": "Activate a floor plan with tables to see the room live.",
+      "action": "Go to floor plans"
+    },
+    "panel": {
+      "label": "Waitlist and arrivals",
+      "waitlistHeading": "Waitlist",
+      "arrivalsHeading": "Arriving soon",
+      "waitlistEmpty": "Nobody waiting",
+      "arrivalsEmpty": "No arrivals in the next 90 minutes",
+      "unnamed": "Guest",
+      "party_one": "{{count}} in party",
+      "party_other": "{{count}} in party"
+    },
+    "seat": {
+      "title": "Seat {{name}}, party of {{size}}, at {{table}}",
+      "confirm": "Seat now",
+      "seating": "Seating…",
+      "cancel": "Cancel",
+      "stale": "Live updates are paused, so the floor plan may be out of date.",
+      "noTableFits": "No table fits a party of {{size}}.",
+      "notAFit": "That table can't take {{name}}, party of {{size}}. Pick a highlighted table.",
+      "notATable": "Drop {{name}} on a highlighted table to seat them.",
+      "taken": "{{table}} was just taken.",
+      "alreadySeated": "{{name}} was already seated on another device.",
+      "failed": "{{name}} was not seated. Try again.",
+      "drag": "Drag {{name}} onto a table"
+    },
+    "text": {
+      "action": "Text them first",
+      "confirm": "Text {{name}} that a table is ready? They have 5 minutes to claim it.",
+      "send": "Send text",
+      "sending": "Texting…",
+      "back": "Back",
+      "noPhone": "{{name}} has no phone number to text.",
+      "alreadyTexted": "Already texted",
+      "gone": "{{name}} is no longer waiting.",
+      "failed": "{{name}} was not texted. {{detail}}",
+      "texted": "Texted",
+      "textedAt": "Texted at {{time}}",
+      "countdown": "{{time}} left to claim",
+      "minutesLeft_one": "{{count}} minute left to claim",
+      "minutesLeft_other": "{{count}} minutes left to claim",
+      "announce": {
+        "sent": "Texted {{name}} that a table is ready.",
+        "alreadyTexted": "{{name}} was already texted.",
+        "gone": "{{name}} is no longer waiting.",
+        "failed": "{{name}} was not texted. Try again."
+      }
+    },
+    "seatAt": {
+      "label": "Seat {{name}} at a table",
+      "placeholder": "Seat at…",
+      "option": "{{name}} (seats {{capacity}})"
+    },
+    "pickUp": {
+      "rowLabel": "{{name}}, party of {{size}}. Press Space to pick up and seat.",
+      "pickedUp": "{{name}}, party of {{size}}, picked up. Choose a table with the arrow keys, Enter to seat, Escape to cancel.",
+      "candidate": "{{table}}, seats {{capacity}}, available.",
+      "cancelled": "{{name}} put down. Nobody was seated."
+    },
+    "arrival": {
+      "seat": "Seat",
+      "seatLabel": "Seat {{name}}, party of {{size}}",
+      "notSeatable": "{{name}} can't be seated: the reservation is no longer active."
+    }
   }
 }

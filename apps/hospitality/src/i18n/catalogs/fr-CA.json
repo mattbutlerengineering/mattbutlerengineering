@@ -523,6 +523,7 @@
       "timeline": "Chronologie",
       "reservations": "Réservations",
       "waitlist": "Liste d'attente",
+      "hostStand": "Poste d'accueil",
       "guests": "Clients",
       "dashboard": "Tableau de bord",
       "bookingWidget": "Widget de réservation",
@@ -543,7 +544,9 @@
       "timeline": "Chronologie",
       "reservations": "Réservations",
       "guests": "Clients",
+      "host": "Poste d'accueil",
       "waitlist": "Liste d'attente",
+      "events": "Événements",
       "briefing": "Service de ce soir",
       "night": "La soirée en chiffres",
       "floorPlan": "Plan de salle",
@@ -552,6 +555,7 @@
       "profile": "Profil",
       "settings": "Paramètres",
       "terminology": "Terminologie",
+      "help": "Aide",
       "admin": "Administration",
       "dashboard": "Tableau de bord",
       "hours": "Disponibilité",
@@ -565,10 +569,7 @@
     "openSidebar": "Ouvrir la barre latérale",
     "closeSidebar": "Fermer la barre latérale",
     "search": "Rechercher",
-    "ctrlKey": "Ctrl",
-    "errorHeading": "Une erreur s'est produite",
-    "errorBody": "Une erreur inattendue s'est produite dans cette page.",
-    "reload": "Recharger"
+    "ctrlKey": "Ctrl"
   },
   "floorPlan": {
     "proposal": {
@@ -1774,6 +1775,7 @@
       "emailInvalid": "Entrez une adresse courriel complète, comme nom@exemple.com.",
       "phoneInvalid": "Entrez un numéro de téléphone d'au moins 7 chiffres.",
       "nameRequired": "Entrez votre nom pour que le restaurant sache qui attendre.",
+      "nameTooLong": "Entrez un nom d’au plus {{max}} caractères pour qu’il tienne sur la réservation.",
       "requestsPlaceholder": "Allergies, célébrations, préférences de place...",
       "confirming": "Confirmation...",
       "complete": "Confirmer la réservation"
@@ -2079,6 +2081,24 @@
     "currentVenue": "Établissement actuel : {{name}}. Cliquez pour changer",
     "selectVenue": "Choisir un établissement",
     "addVenue": "Ajouter un établissement"
+  },
+  "errorPage": {
+    "forbidden": {
+      "title": "Cette porte est réservée au personnel.",
+      "message": "Votre compte n’a pas la clé de cette pièce. S’il devrait l’avoir, demandez à la personne qui gère votre établissement.",
+      "action": "Retour au service de ce soir"
+    },
+    "busy": {
+      "title": "C’est le coup de feu.",
+      "message": "Trop de commandes à la fois. Attendez une minute, puis réessayez.",
+      "action": "Réessayer"
+    },
+    "broken": {
+      "title": "La cuisine a échappé une assiette.",
+      "message": "Quelque chose a brisé de notre côté. Rechargez pour en avoir une neuve.",
+      "action": "Recharger",
+      "status": "Vérifier l’état du système"
+    }
   },
   "notFound": {
     "message": "Cette table n'est pas sur le plan de salle de ce soir. Cette page n'a jamais été inscrite au livre des réservations.",
@@ -5038,6 +5058,7 @@
   },
   "showcase": {
     "night": {
+      "hourLabel": "{{time}}, {{scene}}",
       "navLabel": "Moments de la soirée",
       "notes": {
         "terrace": {
@@ -5051,7 +5072,26 @@
         "numbers": {
           "title": "La soirée en chiffres",
           "body": "86 couverts · 14 rotations · 0 absence"
+        },
+        "briefing": {
+          "title": "84 couverts réservés",
+          "body": "Breffage prêt pour l’équipe"
         }
+      },
+      "sceneLabel": "Animation en papier découpé d’une rue avec restaurant pendant une soirée de service",
+      "pause": "Pause",
+      "play": "Lecture",
+      "sign": "OPEN",
+      "captions": {
+        "hero": "Suivez une soirée de service, du breffage de l’après-midi à la dernière table.",
+        "prep": "Le breffage vous attend avant le premier couvert.",
+        "doors": "Les clients réservent depuis votre propre page pendant que vous préparez la salle.",
+        "rush": "Chaque table face à l’horloge, mise à jour à l’instant sur tous les écrans d’accueil.",
+        "assistant": "La pluie commence et la terrasse doit fermer. Dites-le à l’assistant avec vos propres mots.",
+        "guest": "Un seul lien permet au client de modifier sa réservation, d’ajouter son groupe ou de signaler son retard.",
+        "close": "Couverts, rotations et absences, comptés dès la fin du service.",
+        "roadmap": "Des idées, pas des fonctions. Chacune est conçue et attend le premier établissement qui la veut.",
+        "morning": "Racontez à Matt comment fonctionne votre établissement et voyez une soirée comme celle-ci avec vos tables et vos clients."
       }
     },
     "status": {
@@ -5214,8 +5254,7 @@
       }
     },
     "doors": {
-      "open": "Ouvert jusqu'à 23 h",
-      "closed": "Fermé. Ouverture à 17 h"
+      "open": "Ouvert jusqu'à 23 h"
     },
     "rush": {
       "chartLabel": "Tables de 18 h à 22 h",
@@ -5557,5 +5596,83 @@
     "depositConfirming": "Dépôt en cours",
     "settingsSaveFailed": "Impossible d'enregistrer vos paramètres",
     "formCheck": "Vérifiez le formulaire"
+  },
+  "presence": {
+    "fallbackName": "Un collègue",
+    "seating": "{{name}} installe un client à {{table}}"
+  },
+  "hostStand": {
+    "title": "Poste d'accueil",
+    "description": "Plan en direct, liste d'attente et prochaines arrivées",
+    "loadFailed": "Le poste d'accueil ne s'est pas chargé complètement.",
+    "noPlan": {
+      "heading": "Aucun plan à afficher",
+      "description": "Activez un plan avec des tables pour voir la salle en direct.",
+      "action": "Aller aux plans de salle"
+    },
+    "panel": {
+      "label": "Liste d'attente et arrivées",
+      "waitlistHeading": "Liste d'attente",
+      "arrivalsHeading": "Arrivées prochaines",
+      "waitlistEmpty": "Personne en attente",
+      "arrivalsEmpty": "Aucune arrivée dans les 90 prochaines minutes",
+      "unnamed": "Client",
+      "party_one": "{{count}} personne",
+      "party_many": "{{count}} de personnes",
+      "party_other": "{{count}} personnes"
+    },
+    "seat": {
+      "title": "Asseoir {{name}}, groupe de {{size}}, à {{table}}",
+      "confirm": "Asseoir maintenant",
+      "seating": "Placement…",
+      "cancel": "Annuler",
+      "stale": "Les mises à jour en direct sont suspendues; le plan peut être désuet.",
+      "noTableFits": "Aucune table ne convient à un groupe de {{size}}.",
+      "notAFit": "Cette table ne peut pas accueillir {{name}}, groupe de {{size}}. Choisissez une table en surbrillance.",
+      "notATable": "Déposez {{name}} sur une table en surbrillance pour l'asseoir.",
+      "taken": "{{table}} vient d'être prise.",
+      "alreadySeated": "{{name}} a déjà été assis sur un autre appareil.",
+      "failed": "{{name}} n'a pas été assis. Réessayez.",
+      "drag": "Glisser {{name}} sur une table"
+    },
+    "text": {
+      "action": "Envoyer un texto d'abord",
+      "confirm": "Envoyer un texto à {{name}} pour dire que sa table est prête? Le groupe a 5 minutes pour la réclamer.",
+      "send": "Envoyer le texto",
+      "sending": "Envoi…",
+      "back": "Retour",
+      "noPhone": "{{name}} n'a pas de numéro de téléphone pour un texto.",
+      "alreadyTexted": "Texto déjà envoyé",
+      "gone": "{{name}} n'est plus en attente.",
+      "failed": "Le texto à {{name}} n'a pas été envoyé. {{detail}}",
+      "texted": "Texto envoyé",
+      "textedAt": "Texto envoyé à {{time}}",
+      "countdown": "{{time}} pour la réclamer",
+      "minutesLeft_one": "{{count}} minute pour réclamer la table",
+      "minutesLeft_many": "{{count}} de minutes pour réclamer la table",
+      "minutesLeft_other": "{{count}} minutes pour réclamer la table",
+      "announce": {
+        "sent": "Texto envoyé à {{name}}: sa table est prête.",
+        "alreadyTexted": "{{name}} a déjà reçu un texto.",
+        "gone": "{{name}} n'est plus en attente.",
+        "failed": "Le texto à {{name}} n'a pas été envoyé. Réessayez."
+      }
+    },
+    "seatAt": {
+      "label": "Installer {{name}} à une table",
+      "placeholder": "Installer à…",
+      "option": "{{name}} ({{capacity}} places)"
+    },
+    "pickUp": {
+      "rowLabel": "{{name}}, groupe de {{size}}. Appuyez sur Espace pour prendre et installer.",
+      "pickedUp": "{{name}}, groupe de {{size}}, pris. Choisissez une table avec les flèches, Entrée pour installer, Échap pour annuler.",
+      "candidate": "{{table}}, {{capacity}} places, disponible.",
+      "cancelled": "{{name}} reposé. Personne n'a été installé."
+    },
+    "arrival": {
+      "seat": "Installer",
+      "seatLabel": "Installer {{name}}, groupe de {{size}}",
+      "notSeatable": "{{name}} ne peut pas être installé : la réservation n'est plus active."
+    }
   }
 }

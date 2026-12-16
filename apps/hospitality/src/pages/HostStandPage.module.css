@@ -1,0 +1,38 @@
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--rialto-space-lg);
+}
+
+.plan {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  color: var(--rialto-accent);
+}
+
+/* iPad landscape and wider: plan left, panel right. */
+@media (min-width: 1025px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr) 22rem;
+    align-items: start;
+  }
+}
+
+/* Follows the pointer during a seat drag; never takes the pointer itself. */
+.dragGhost {
+  position: fixed;
+  z-index: var(--rialto-z-popover);
+  transform: translate(-50%, -120%);
+  pointer-events: none;
+  padding: var(--rialto-space-sm) var(--rialto-space-md);
+  border: 1px solid var(--rialto-accent);
+  border-radius: var(--rialto-radius-default);
+  background: var(--rialto-surface);
+  box-shadow: var(--rialto-shadow-md);
+}

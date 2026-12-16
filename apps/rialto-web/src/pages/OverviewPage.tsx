@@ -29,7 +29,11 @@ export function OverviewPage() {
   const navigate = useNavigate();
 
   const scrollToGetStarted = () => {
-    document.getElementById("get-started")?.scrollIntoView({ behavior: "smooth" });
+    const section = document.getElementById("get-started");
+    section?.scrollIntoView({ behavior: "smooth" });
+    // Native fragment navigation also moves the focus start point; keyboard
+    // users tab on from here instead of from the button they just clicked.
+    section?.focus({ preventScroll: true });
   };
 
   return (
@@ -148,7 +152,7 @@ export function OverviewPage() {
       </section>
 
       {/* ── Getting started ─────────────────────── */}
-      <section id="get-started" className={styles.gettingStarted}>
+      <section id="get-started" tabIndex={-1} className={styles.gettingStarted}>
         <Card variant="flat" className={styles.gettingStartedCard}>
           <Stack gap="md">
             <Heading level={2} color="primary">

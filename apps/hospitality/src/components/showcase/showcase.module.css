@@ -23,45 +23,6 @@
   border: 0;
 }
 
-/* ── Time rail: the pinned page clock ─────────── */
-
-.railAnchor {
-  position: sticky;
-  /* Clears the sticky GlobalNav (4rem tall) with room to breathe. */
-  top: calc(4rem + var(--rialto-space-md));
-  z-index: calc(var(--rialto-z-local) + 1);
-  height: 0;
-  pointer-events: none;
-}
-
-.rail {
-  position: absolute;
-  top: 0;
-  inset-inline-end: var(--rialto-space-lg);
-  display: flex;
-  align-items: baseline;
-  gap: var(--rialto-space-sm);
-  padding-block: var(--rialto-space-xs);
-  padding-inline: var(--rialto-space-md);
-  border-radius: var(--rialto-radius-round);
-  background: var(--rialto-surface-elevated);
-  box-shadow: var(--rialto-shadow-md);
-}
-
-.railTime {
-  font-family: var(--rialto-font-mono);
-  font-size: var(--rialto-text-lg);
-  font-variant-numeric: tabular-nums;
-  color: var(--rialto-text-primary);
-}
-
-.railName {
-  font-size: var(--rialto-text-xs);
-  letter-spacing: var(--rialto-tracking-wide);
-  text-transform: uppercase;
-  color: var(--rialto-text-secondary);
-}
-
 /* ── Scene: copy on one side, stage on the other ── */
 
 .scene {
@@ -70,6 +31,13 @@
   min-height: 100svh;
   padding-block: var(--rialto-space-4xl);
   padding-inline: var(--rialto-space-lg);
+  /* An anchor jump lands below the sticky global nav, not under it. */
+  scroll-margin-block-start: 4.0625rem;
+}
+
+/* A scene takes focus only so a deep link or keyboard jump has a place to continue from. */
+.scene:focus {
+  outline: none;
 }
 
 .sceneInner {
@@ -82,8 +50,9 @@
   margin-inline: auto;
 }
 
-/* Alternate sides so the eye travels down the page instead of down one edge. */
-.scene:nth-of-type(even) .copy {
+/* Alternate sides so the eye travels down the page instead of down one edge. The hero is the
+   first <section>, so the first scene is second of its type and keeps its copy on the start side. */
+.scene:nth-of-type(odd) .copy {
   order: 2;
 }
 
@@ -363,17 +332,12 @@
     gap: var(--rialto-space-xl);
   }
 
-  .scene:nth-of-type(even) .copy {
+  .scene:nth-of-type(odd) .copy {
     order: 0;
   }
 
   .stage {
     justify-content: flex-start;
-  }
-
-  /* No room for a pinned clock beside the copy; each scene prints its own time. */
-  .railAnchor {
-    display: none;
   }
 
   .stage .sign {

@@ -615,9 +615,18 @@ test.describe("Availability hub: Close and Pause", () => {
     const to = nextMonth(26);
     await dateField(week.page).fill(from);
     await dateField(week.page).press("Enter");
+    // That commit refocuses the Date field two animation frames later (CloseStepOne's
+    // `afterCalendar`). Filling End before then gets its focus stolen, and the blur commits the
+    // range early. Wait those frames out.
+    await page.evaluate(
+      () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+    );
     await endField(week.page).fill(to);
     // Enter reads the end date, and the End field becomes the range's To on that keydown, so a
     // Locator press would retry on the detached field. Pressed on the page, counted by hand.
+    // Suspected cause of the #12433 flake (unproven): Enter landing while the End field did not
+    // hold the filled value. Check the value first.
+    await expect(endField(week.page)).toHaveValue(to);
     await page.keyboard.press("Enter");
     const typedEnter = 1;
     await expect(page.getByTestId("close-primary")).toContainText(" – ");

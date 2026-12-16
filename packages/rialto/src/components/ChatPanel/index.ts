@@ -14,4 +14,6 @@ export type {
   PendingAction,
   UseChatStreamReturn,
 } from "./useChatStream.js";
-export type { DomainContext, DomainContextSchema } from "./types.js";
+export { HandoffCard } from "./HandoffCard.js";
+export type { HandoffCardProps, HandoffPhase } from "./HandoffCard.js";
+export type { DomainContext, DomainContextSchema, HandoffDraft, HandoffRequest } from "./types.js";

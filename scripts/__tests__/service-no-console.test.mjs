@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { dirname, join, resolve } from "node:path";
-import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 
 /**
@@ -21,17 +21,26 @@ const PACKAGES = [
   "packages/service-bootstrap",
 ];
 
-// eslint is a dependency of @mbe/config, not of scripts/: run its CLI.
-const ESLINT_BIN = join(ROOT, "packages/config/node_modules/eslint/bin/eslint.js");
+// eslint is a dependency of @mbe/config, not of scripts/.
+const { ESLint } = createRequire(join(ROOT, "packages/config/package.json"))("eslint");
+
+// `--print-config <file>` is `calculateConfigForFile(<file>)` behind a CLI
+// boot, and this file inspects four files per package: booting the CLI 16
+// times cost 8.9 s of every `Test (Node 22, rest)` leg, against 0.5 s for four
+// in-process resolvers (#10009). One resolver per package, because flat-config
+// discovery is keyed on `cwd`; no per-file result is memoized, so every file is
+// still resolved against that package's own config. (The config file itself is
+// read once per process either way — Node's ESM cache pinned it for the CLI
+// boots too — so this caches a resolver, not an answer.)
+const resolvers = new Map();
+function resolverFor(pkg) {
+  if (!resolvers.has(pkg)) resolvers.set(pkg, new ESLint({ cwd: join(ROOT, pkg) }));
+  return resolvers.get(pkg);
+}
 
 async function noConsoleFor(pkg, relativeFile) {
-  const cwd = join(ROOT, pkg);
-  const out = execFileSync(process.execPath, [ESLINT_BIN, "--print-config", relativeFile], {
-    cwd,
-    encoding: "utf8",
-    maxBuffer: 64 * 1024 * 1024,
-  });
-  return JSON.parse(out).rules["no-console"];
+  const config = await resolverFor(pkg).calculateConfigForFile(relativeFile);
+  return config.rules["no-console"];
 }
 
 describe("service no-console pin (ADR-062)", () => {

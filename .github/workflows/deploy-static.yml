@@ -39,6 +39,8 @@ jobs:
       rialto-web: ${{ steps.result.outputs.rialto-web }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
+        with:
+          persist-credentials: false
 
       # The breaker read was its own job (`circuit-check`) until #10411. Its
       # work is a 3-6s read of one file, but a separate runner job pays a
@@ -59,6 +61,7 @@ jobs:
       - name: Check out the circuit-breaker state
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
         with:
+          persist-credentials: false
           sparse-checkout: |
             .github/circuit-breaker-state
           sparse-checkout-cone-mode: false
@@ -123,15 +126,23 @@ jobs:
               - 'packages/site-nav/**'
       - name: Set outputs
         id: result
+        env:
+          FILTER_MARKETING: ${{ steps.filter.outputs.marketing }}
+          FILTER_HOSPITALITY: ${{ steps.filter.outputs.hospitality }}
+          FILTER_RIALTO_WEB: ${{ steps.filter.outputs.rialto-web }}
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            echo "marketing=true" >> "$GITHUB_OUTPUT"
-            echo "hospitality=true" >> "$GITHUB_OUTPUT"
-            echo "rialto-web=true" >> "$GITHUB_OUTPUT"
+            {
+              echo "marketing=true"
+              echo "hospitality=true"
+              echo "rialto-web=true"
+            } >> "$GITHUB_OUTPUT"
           else
-            echo "marketing=${{ steps.filter.outputs.marketing }}" >> "$GITHUB_OUTPUT"
-            echo "hospitality=${{ steps.filter.outputs.hospitality }}" >> "$GITHUB_OUTPUT"
-            echo "rialto-web=${{ steps.filter.outputs.rialto-web }}" >> "$GITHUB_OUTPUT"
+            {
+              echo "marketing=${FILTER_MARKETING}"
+              echo "hospitality=${FILTER_HOSPITALITY}"
+              echo "rialto-web=${FILTER_RIALTO_WEB}"
+            } >> "$GITHUB_OUTPUT"
           fi
 
   blocked:
@@ -162,6 +173,8 @@ jobs:
       pull-requests: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
+        with:
+          persist-credentials: false
 
       # Fail closed before any install/build work. An absent or empty secret
       # interpolates as "", and packages/sentry enables itself on DSN length
@@ -274,6 +287,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
+        with:
+          persist-credentials: false
 
       # Fails fast, before any install/build work, if the secret is anything
       # other than empty (not yet provisioned) or a publishable key. Guards
@@ -369,6 +384,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
+        with:
+          persist-credentials: false
 
       # Fail closed before any install/build work. An absent or empty secret
       # interpolates as "", and packages/sentry enables itself on DSN length
@@ -545,6 +562,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
+        with:
+          persist-credentials: false
 
       # Collapse the three per-app results into a single deploy-result for
       # the shared action. If all three were skipped (no apps changed or

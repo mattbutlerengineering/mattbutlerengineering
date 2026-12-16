@@ -599,6 +599,63 @@ describe("DashboardLayout", () => {
       expect(items[1]).toHaveTextContent("Settings");
     });
 
+    it("shows Home > Events on the events route, not Page not found (#12429)", () => {
+      renderLayout("/events");
+      const items = screen.getAllByTestId(/^breadcrumb-item-/);
+      expect(items).toHaveLength(2);
+      expect(items[0]).toHaveTextContent("Home");
+      expect(items[1]).toHaveTextContent("Events");
+      expect(document.title).toContain("Events");
+    });
+
+    it("shows Events as the parent crumb on an event record route (#12429)", () => {
+      renderLayout("/events/evt-1");
+      const items = screen.getAllByTestId(/^breadcrumb-item-/);
+      expect(items).toHaveLength(3);
+      expect(items[0]).toHaveTextContent("Home");
+      expect(items[1]).toHaveTextContent("Events");
+    });
+
+    it("shows Home > Host stand on the host route, not Page not found (#12429)", () => {
+      renderLayout("/host");
+      const items = screen.getAllByTestId(/^breadcrumb-item-/);
+      expect(items).toHaveLength(2);
+      expect(items[0]).toHaveTextContent("Home");
+      expect(items[1]).toHaveTextContent("Host stand");
+      expect(document.title).toContain("Host stand");
+    });
+
+    it("shows Home > Help > Availability on the availability guide, with Help not a link (#12429)", () => {
+      renderLayout("/help/availability");
+      const items = screen.getAllByTestId(/^breadcrumb-item-/);
+      expect(items).toHaveLength(3);
+      expect(items[0]).toHaveTextContent("Home");
+      expect(items[1]).toHaveTextContent("Help");
+      // "/help" is not itself a route (only "/help/availability" is), so its crumb must not link there.
+      expect(items[1]!.querySelector("button")).toBeNull();
+      expect(items[2]).toHaveTextContent("Availability");
+    });
+
+    it("titles bare /help as not found, since only /help/availability is a route (#12429)", () => {
+      renderLayout("/help");
+      const items = screen.getAllByTestId(/^breadcrumb-item-/);
+      expect(items).toHaveLength(2);
+      expect(items[1]).toHaveTextContent("Page not found");
+      expect(document.title).toBe("Page not found · Hospitality");
+    });
+
+    it("titles /help/nope as not found, since only /help/availability is a route under help (#12429)", () => {
+      renderLayout("/help/nope");
+      const items = screen.getAllByTestId(/^breadcrumb-item-/);
+      expect(items).toHaveLength(3);
+      expect(items[0]).toHaveTextContent("Home");
+      expect(items[1]).toHaveTextContent("Help");
+      // "/help" is not itself a route, so its crumb must not link there.
+      expect(items[1]!.querySelector("button")).toBeNull();
+      expect(items[2]).toHaveTextContent("Page not found");
+      expect(document.title).toBe("Page not found · Hospitality");
+    });
+
     it("Home breadcrumb links to /timeline", async () => {
       renderLayout("/guests");
       const homeLink = screen.getByTestId("breadcrumb-item-0").querySelector("button");
@@ -850,6 +907,78 @@ describe("ROUTE_LABEL_KEYS covers the routes in main.tsx (ADR-048)", () => {
         declared.some((d) => d.replace(/:\w+/g, "*") === key) || path === key,
         `label ${key} has no route`
       ).toBe(true);
+    }
+  });
+});
+
+describe("ROUTE_LABEL_KEYS covers every static segment of every DashboardLayout route (#12429)", () => {
+  // The previous describe block only walks the nested "availability" children. "events", "host"
+  // and "help" are direct children of DashboardLayout and slipped past it entirely, so this walks
+  // every route declared between the DashboardLayout outlet's first child and its catch-all.
+  const source = readFileSync(resolve(__dirname, "../main.tsx"), "utf8");
+  const topLevelStart = source.indexOf('path: "timeline"');
+  const availabilityStart = source.indexOf('path: "availability"');
+  const availabilityChildrenStart = source.indexOf("children: [", availabilityStart);
+  const helpStart = source.indexOf('path: "help/availability"');
+  const catchAllStart = source.indexOf('path: "*"');
+  // Everything up to the availability route's own children, then everything after them, up to
+  // (not including) the catch-all "Page not found" route.
+  const topLevelBlock =
+    source.slice(topLevelStart, availabilityChildrenStart) + source.slice(helpStart, catchAllStart);
+  const declaredTopLevelPaths = [...topLevelBlock.matchAll(/path: "([^"]+)"/g)].map((m) => m[1]!);
+  // The slice the block above skips: the "availability" route's own children. AC3 ("A test walks
+  // the route table in main.tsx and fails when a static route segment has no label") is not
+  // limited to top-level routes, so this file's own drift test must cover them too, rather than
+  // relying on the separate ADR-048 describe block above to catch a gap here (#12429).
+  const availabilityChildrenBlock = source.slice(availabilityChildrenStart, helpStart);
+  const declaredAvailabilityChildPaths = [...availabilityChildrenBlock.matchAll(/path: "([^"]+)"/g)]
+    .map((m) => m[1]!)
+    .filter((p) => p !== "map"); // retired: redirects to the hub, never shows a crumb (#10032)
+
+  it("found every availability child route", () => {
+    expect(declaredAvailabilityChildPaths.length).toBeGreaterThan(8);
+    expect(declaredAvailabilityChildPaths).toContain("hours");
+    expect(declaredAvailabilityChildPaths).toContain("seasonal/new");
+  });
+
+  it("found every direct child route of DashboardLayout", () => {
+    // Guards the scrape itself: a main.tsx refactor that moves these markers should fail loudly
+    // here instead of silently checking zero routes.
+    expect(declaredTopLevelPaths.length).toBeGreaterThan(15);
+    expect(declaredTopLevelPaths).toContain("events");
+    expect(declaredTopLevelPaths).toContain("host");
+    expect(declaredTopLevelPaths).toContain("help/availability");
+  });
+
+  it('labels every static top-level route segment, so none reads "Page not found"', () => {
+    // routeLabel() falls back to "Page not found" only when a segment has no parent (the
+    // top-level case). A nested static segment instead falls back to "Details" — intended for
+    // record pages — so only the first segment of each declared route is checked here.
+    for (const routePath of declaredTopLevelPaths) {
+      const segment = routePath.split("/")[0]!;
+      if (segment.startsWith(":")) continue; // a record id, not a static segment
+      expect(segment in ROUTE_LABEL_KEYS, `no label for the top-level "${segment}" segment`).toBe(
+        true
+      );
+    }
+  });
+
+  it('labels every static segment of every availability child route, so none reads "Details"', () => {
+    // Mirrors routeLabel()'s own nested lookup: a segment's label lives under `${parent}/${segment}`
+    // first, then as a bare key. Walks each declared path's static segments in order, treating
+    // "availability" as the first parent and each prior static segment as the next one's parent —
+    // e.g. "seasonal/new" checks "seasonal" under "availability", then "new" under "seasonal".
+    for (const routePath of declaredAvailabilityChildPaths) {
+      let parent = "availability";
+      for (const segment of routePath.split("/")) {
+        if (segment.startsWith(":")) break; // a record id, not a static segment
+        const labeled = `${parent}/${segment}` in ROUTE_LABEL_KEYS || segment in ROUTE_LABEL_KEYS;
+        expect(
+          labeled,
+          `no label for the "${segment}" segment under "${parent}" (availability/${routePath})`
+        ).toBe(true);
+        parent = segment;
+      }
     }
   });
 });

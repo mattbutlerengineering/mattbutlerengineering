@@ -942,7 +942,9 @@ function catalogPayload(type: string): Record<string, unknown> {
       ? []
       : type === "reservation:guest-signal"
         ? { reservationId: "x-1", kind: "arrived" }
-        : { id: "x-1", guestName: "Test", startTime: "2026-01-01T18:00:00Z", venueId: "v1" };
+        : type === "presence:changed"
+          ? { users: [] }
+          : { id: "x-1", guestName: "Test", startTime: "2026-01-01T18:00:00Z", venueId: "v1" };
   return { type, venueId: "v1", timestamp: "2026-01-01T00:00:00Z", data };
 }
 
@@ -969,6 +971,56 @@ describe("useSSESync — every catalog event is subscribed and handled", () => {
     const received = result.current.map((event) => event.type).sort();
     expect(received).toEqual([...SSE_EVENT_NAMES].sort());
   });
+
+  it("carries the frame's own venueId and timestamp as frameVenueId and frameTimestamp", () => {
+    const { result } = renderHook(
+      () => {
+        useSSESync();
+        return useSSEEventFeed({ maxItems: 5 });
+      },
+      { wrapper: makeWrapper() }
+    );
+
+    act(() => {
+      void simulateOpen();
+    });
+    act(() => {
+      simulateEvent("presence:changed", {
+        ...catalogPayload("presence:changed"),
+        venueId: "other",
+        timestamp: "2026-01-01T00:00:07.000Z",
+      });
+    });
+
+    expect(result.current[0]).toMatchObject({
+      type: "presence:changed",
+      venueId: "v1",
+      frameVenueId: "other",
+      frameTimestamp: "2026-01-01T00:00:07.000Z",
+    });
+  });
+
+  it("skips ignored event types so presence cannot evict activity rows", () => {
+    const { result } = renderHook(
+      () => {
+        useSSESync();
+        return useSSEEventFeed({ maxItems: 5, ignore: ["presence:changed"] });
+      },
+      { wrapper: makeWrapper() }
+    );
+
+    act(() => {
+      void simulateOpen();
+    });
+    act(() => {
+      simulateEvent("presence:changed", catalogPayload("presence:changed"));
+    });
+    act(() => {
+      simulateEvent("table:updated", catalogPayload("table:updated"));
+    });
+
+    expect(result.current.map((event) => event.type)).toEqual(["table:updated"]);
+  });
 });
 
 describe("useSSESync — per-event invalidation contract", () => {
@@ -984,6 +1036,7 @@ describe("useSSESync — per-event invalidation contract", () => {
     ["guest:lapsing", ["lapsingGuests"]],
     ["table-status:changed", []],
     ["reservation:guest-signal", ["reservations", "tables"]],
+    ["presence:changed", []],
   ];
 
   it.each(EXPECTED_INVALIDATIONS)("%s invalidates exactly %j", (name, expectedKeys) => {

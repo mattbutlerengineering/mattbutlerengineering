@@ -23,7 +23,6 @@ describe("page headers", () => {
 
   it.each([
     "FloorPlanEditorPage.tsx",
-    "NotFoundPage.tsx",
     "ManageReservationPage.tsx",
     "InvitePage.tsx",
     "PublicMenuDocument.tsx",

@@ -523,6 +523,7 @@
       "timeline": "Cronología",
       "reservations": "Reservas",
       "waitlist": "Lista de espera",
+      "hostStand": "Puesto de anfitrión",
       "guests": "Clientes",
       "dashboard": "Panel",
       "bookingWidget": "Widget de reservas",
@@ -543,7 +544,9 @@
       "timeline": "Cronología",
       "reservations": "Reservas",
       "guests": "Clientes",
+      "host": "Puesto de anfitrión",
       "waitlist": "Lista de espera",
+      "events": "Eventos",
       "briefing": "Servicio de esta noche",
       "night": "La noche en números",
       "floorPlan": "Plano de sala",
@@ -552,6 +555,7 @@
       "profile": "Perfil",
       "settings": "Configuración",
       "terminology": "Terminología",
+      "help": "Ayuda",
       "admin": "Administración",
       "dashboard": "Panel",
       "hours": "Disponibilidad",
@@ -565,10 +569,7 @@
     "openSidebar": "Abrir barra lateral",
     "closeSidebar": "Cerrar barra lateral",
     "search": "Buscar",
-    "ctrlKey": "Ctrl",
-    "errorHeading": "Algo salió mal",
-    "errorBody": "Ocurrió un error inesperado en esta página.",
-    "reload": "Recargar"
+    "ctrlKey": "Ctrl"
   },
   "floorPlan": {
     "proposal": {
@@ -1774,6 +1775,7 @@
       "emailInvalid": "Escribe un correo electrónico completo, como nombre@ejemplo.com.",
       "phoneInvalid": "Escribe un número de teléfono con al menos 7 dígitos.",
       "nameRequired": "Escribe tu nombre para que el restaurante sepa a quién esperar.",
+      "nameTooLong": "Escribe un nombre de máximo {{max}} caracteres para que quepa en la reserva.",
       "requestsPlaceholder": "Alergias, celebraciones, preferencias de mesa...",
       "confirming": "Confirmando...",
       "complete": "Completar reserva"
@@ -2079,6 +2081,24 @@
     "currentVenue": "Local actual: {{name}}. Haz clic para cambiar",
     "selectVenue": "Seleccionar local",
     "addVenue": "Agregar local"
+  },
+  "errorPage": {
+    "forbidden": {
+      "title": "Esa puerta es solo para el personal.",
+      "message": "Tu cuenta no tiene la llave de este cuarto. Si debería tenerla, pídela a quien administra tu local.",
+      "action": "Volver al servicio de esta noche"
+    },
+    "busy": {
+      "title": "Estamos a reventar.",
+      "message": "Llegaron demasiados pedidos a la vez. Espera un minuto y vuelve a intentarlo.",
+      "action": "Reintentar"
+    },
+    "broken": {
+      "title": "A la cocina se le cayó un plato.",
+      "message": "Algo se rompió de nuestro lado. Recarga para servirte uno nuevo.",
+      "action": "Recargar",
+      "status": "Ver el estado del sistema"
+    }
   },
   "notFound": {
     "message": "Esta mesa no está en el plano de esta noche. Esa página nunca llegó al libro de reservas.",
@@ -5038,6 +5058,7 @@
   },
   "showcase": {
     "night": {
+      "hourLabel": "{{time}}, {{scene}}",
       "navLabel": "Momentos de la noche",
       "notes": {
         "terrace": {
@@ -5051,7 +5072,26 @@
         "numbers": {
           "title": "La noche en números",
           "body": "86 cubiertos · 14 rotaciones · 0 ausencias"
+        },
+        "briefing": {
+          "title": "84 cubiertos reservados",
+          "body": "Resumen listo para el equipo"
         }
+      },
+      "sceneLabel": "Animación en papel recortado de una calle con restaurante durante una noche de servicio",
+      "pause": "Pausar",
+      "play": "Reproducir",
+      "sign": "OPEN",
+      "captions": {
+        "hero": "Recorre una noche de servicio, desde la reunión de la tarde hasta la última mesa.",
+        "prep": "El resumen te espera antes de que llegue el primer comensal.",
+        "doors": "Los comensales reservan desde tu propia página mientras preparas la sala.",
+        "rush": "Cada mesa frente al reloj, actualizada al instante en todas las pantallas del anfitrión.",
+        "assistant": "Empieza la lluvia y hay que cerrar la terraza. Díselo al asistente con tus propias palabras.",
+        "guest": "Con un enlace, el comensal cambia la reservación, suma a su grupo o avisa que llega tarde.",
+        "close": "Cubiertos, rotaciones y ausencias, contados en cuanto termina el servicio.",
+        "roadmap": "Ideas, no funciones. Cada una está diseñada y espera al primer local que la quiera.",
+        "morning": "Cuéntale a Matt cómo funciona tu local y mira una noche como esta con tus mesas y tus comensales."
       }
     },
     "status": {
@@ -5214,8 +5254,7 @@
       }
     },
     "doors": {
-      "open": "Abierto hasta las 11:00 p. m.",
-      "closed": "Cerrado. Abrimos a las 5:00 p. m."
+      "open": "Abierto hasta las 11:00 p. m."
     },
     "rush": {
       "chartLabel": "Mesas de 18:00 a 22:00",
@@ -5557,5 +5596,83 @@
     "depositConfirming": "Depósito en curso",
     "settingsSaveFailed": "No se pudieron guardar tus ajustes",
     "formCheck": "Revisa el formulario"
+  },
+  "presence": {
+    "fallbackName": "Un compañero",
+    "seating": "{{name}} está sentando a un cliente en {{table}}"
+  },
+  "hostStand": {
+    "title": "Puesto de anfitrión",
+    "description": "Plano en vivo, lista de espera y próximas llegadas",
+    "loadFailed": "El puesto de anfitrión no cargó por completo.",
+    "noPlan": {
+      "heading": "No hay plano que mostrar",
+      "description": "Activa un plano con mesas para ver el salón en vivo.",
+      "action": "Ir a los planos"
+    },
+    "panel": {
+      "label": "Lista de espera y llegadas",
+      "waitlistHeading": "Lista de espera",
+      "arrivalsHeading": "Llegan pronto",
+      "waitlistEmpty": "Nadie esperando",
+      "arrivalsEmpty": "Sin llegadas en los próximos 90 minutos",
+      "unnamed": "Invitado",
+      "party_one": "{{count}} persona",
+      "party_many": "{{count}} de personas",
+      "party_other": "{{count}} personas"
+    },
+    "seat": {
+      "title": "Sentar a {{name}}, grupo de {{size}}, en {{table}}",
+      "confirm": "Sentar ahora",
+      "seating": "Sentando…",
+      "cancel": "Cancelar",
+      "stale": "Las actualizaciones en vivo están en pausa, por lo que el plano puede estar desactualizado.",
+      "noTableFits": "Ninguna mesa admite un grupo de {{size}}.",
+      "notAFit": "Esa mesa no puede recibir a {{name}}, grupo de {{size}}. Elige una mesa resaltada.",
+      "notATable": "Suelta a {{name}} sobre una mesa resaltada para sentarle.",
+      "taken": "{{table}} acaba de ocuparse.",
+      "alreadySeated": "{{name}} ya fue sentado en otro dispositivo.",
+      "failed": "No se sentó a {{name}}. Inténtalo de nuevo.",
+      "drag": "Arrastra a {{name}} a una mesa"
+    },
+    "text": {
+      "action": "Avisar por mensaje primero",
+      "confirm": "¿Avisar a {{name}} por mensaje que su mesa está lista? Tiene 5 minutos para reclamarla.",
+      "send": "Enviar mensaje",
+      "sending": "Enviando…",
+      "back": "Atrás",
+      "noPhone": "{{name}} no tiene número de teléfono para enviar un mensaje.",
+      "alreadyTexted": "Ya se envió el mensaje",
+      "gone": "{{name}} ya no está en espera.",
+      "failed": "No se envió el mensaje a {{name}}. {{detail}}",
+      "texted": "Mensaje enviado",
+      "textedAt": "Mensaje enviado a las {{time}}",
+      "countdown": "Quedan {{time}} para reclamar",
+      "minutesLeft_one": "Queda {{count}} minuto para reclamar",
+      "minutesLeft_many": "Quedan {{count}} de minutos para reclamar",
+      "minutesLeft_other": "Quedan {{count}} minutos para reclamar",
+      "announce": {
+        "sent": "Se avisó a {{name}} por mensaje que su mesa está lista.",
+        "alreadyTexted": "Ya se envió el mensaje a {{name}}.",
+        "gone": "{{name}} ya no está en espera.",
+        "failed": "No se envió el mensaje a {{name}}. Inténtalo de nuevo."
+      }
+    },
+    "seatAt": {
+      "label": "Sentar a {{name}} en una mesa",
+      "placeholder": "Sentar en…",
+      "option": "{{name}} (para {{capacity}})"
+    },
+    "pickUp": {
+      "rowLabel": "{{name}}, grupo de {{size}}. Pulsa Espacio para recoger y sentar.",
+      "pickedUp": "{{name}}, grupo de {{size}}, recogido. Elige una mesa con las flechas, Intro para sentar, Escape para cancelar.",
+      "candidate": "{{table}}, para {{capacity}}, disponible.",
+      "cancelled": "{{name}} soltado. No se sentó a nadie."
+    },
+    "arrival": {
+      "seat": "Sentar",
+      "seatLabel": "Sentar a {{name}}, grupo de {{size}}",
+      "notSeatable": "No se puede sentar a {{name}}: la reservación ya no está activa."
+    }
   }
 }

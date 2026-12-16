@@ -37,11 +37,8 @@ concurrency:
   group: docs-audit
   cancel-in-progress: false
 
-permissions:
-  contents: write
-  pull-requests: write
-  issues: write
-  actions: write
+# Scopes are granted per job; a new job gets none until it asks.
+permissions: {}
 
 jobs:
   # The semantic pass needs ANTHROPIC_API_KEY, which this repo does not have
@@ -82,6 +79,11 @@ jobs:
 
   mechanical:
     name: Mechanical pass (links + trees)
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      actions: write
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
@@ -89,6 +91,8 @@ jobs:
       GH_REPO: ${{ github.repository }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: pnpm/action-setup@a8198c4bff370c8506180b035930dea56dbd5288 # v5
 
@@ -227,6 +231,11 @@ jobs:
     # Skipped, not silently passed, when the credential is absent — see the
     # preflight job's comment.
     if: github.event.inputs.skip_agent != 'true' && needs.preflight.outputs.has_key == 'true'
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      actions: write
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
@@ -235,6 +244,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0
 
       - uses: pnpm/action-setup@a8198c4bff370c8506180b035930dea56dbd5288 # v5

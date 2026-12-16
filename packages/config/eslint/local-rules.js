@@ -351,28 +351,50 @@ export default {
         type: "problem",
         docs: {
           description:
-            "Flag a handler reading request.body or request.query with no Fastify schema or Zod parse step in the same handler (ADR-068 addendum)",
+            "Flag a request.body / request.query value that never reaches a schema parse call and is not covered by an inline Fastify route schema (ADR-068 addendum)",
         },
         schema: [],
       },
       create(context) {
+        const sourceCode = context.sourceCode;
         // `request.body` needs a `body` Fastify schema key; `request.query`
         // needs `querystring` (Fastify's own schema property name for it).
         const SCHEMA_KEY_FOR_PROPERTY = { body: "body", query: "querystring" };
         const ROUTE_METHODS = new Set(["get", "post", "put", "patch", "delete"]);
+        const PARSE_METHODS = new Set(["parse", "safeParse", "parseAsync", "safeParseAsync"]);
+        // `.parse` on these receivers is not a schema parse: it decodes, it
+        // does not validate. A schema's own name is unknowable statically, so
+        // the receivers known NOT to be schemas are listed instead.
+        const NON_SCHEMA_RECEIVERS = new Set([
+          "JSON",
+          "Date",
+          "Number",
+          "URL",
+          "path",
+          "url",
+          "qs",
+          "querystring",
+          "yaml",
+          "YAML",
+          "Papa",
+        ]);
+        const WRAPPER_TYPES = new Set([
+          "TSAsExpression",
+          "TSSatisfiesExpression",
+          "TSNonNullExpression",
+          "ParenthesizedExpression",
+        ]);
+        const FUNCTION_TYPES = new Set([
+          "FunctionDeclaration",
+          "FunctionExpression",
+          "ArrowFunctionExpression",
+        ]);
 
-        const isRequestIdentifier = (node) =>
-          node.type === "Identifier" && (node.name === "request" || node.name === "req");
+        const isRequestName = (name) => name === "request" || name === "req";
 
         const enclosingFunction = (node) => {
           for (let n = node.parent; n; n = n.parent) {
-            if (
-              n.type === "FunctionDeclaration" ||
-              n.type === "FunctionExpression" ||
-              n.type === "ArrowFunctionExpression"
-            ) {
-              return n;
-            }
+            if (FUNCTION_TYPES.has(n.type)) return n;
           }
           return null;
         };
@@ -385,132 +407,135 @@ export default {
           return null;
         };
 
-        const genericVisit = (node, onNode) => {
-          if (!node || typeof node.type !== "string") return;
-          if (onNode(node) === true) return;
-          for (const key in node) {
-            if (key === "parent") continue;
-            const value = node[key];
-            if (Array.isArray(value)) {
-              for (const item of value) genericVisit(item, onNode);
-            } else if (value && typeof value.type === "string") {
-              genericVisit(value, onNode);
-            }
-          }
-        };
-
-        // Unwraps a cast/non-null/paren wrapper so the real expression
-        // underneath is what gets checked for a `request.body`/`request.query`
-        // reference — `request.body as Foo`, `request.body!`, `(request.body)`
-        // and `request.body satisfies Foo` all still reference it.
-        const unwrapExpression = (node) => {
+        // The outermost cast/non-null/paren wrapper around `node`, so
+        // `request as any`, `request.body as Foo`, `request.body!` and
+        // `(request.body)` all behave like the bare expression.
+        const outerWrapped = (node) => {
           let current = node;
           while (
-            current &&
-            (current.type === "TSAsExpression" ||
-              current.type === "TSSatisfiesExpression" ||
-              current.type === "TSNonNullExpression" ||
-              current.type === "ParenthesizedExpression")
+            current.parent &&
+            WRAPPER_TYPES.has(current.parent.type) &&
+            current.parent.expression === current
           ) {
-            current = current.expression;
+            current = current.parent;
           }
           return current;
         };
 
-        // `request.<property>` (or `req.<property>`) specifically — not just
-        // any of `body`/`query` — so a parse of one property never validates
-        // a read of the other.
-        const isRequestMemberFor = (node, property) =>
-          node &&
-          node.type === "MemberExpression" &&
-          !node.computed &&
-          isRequestIdentifier(node.object) &&
-          node.property.name === property;
-
-        // Does `name` (bound inside `fn`) resolve to `request.<property>`, via
-        // `const x = request.body;` (optionally cast, e.g. `as Foo`) or a
-        // destructured/aliased `const { body } = request;` /
-        // `const { body: x } = request;`?
-        const boundToRequestInput = (name, fn, property) => {
-          let bound = false;
-          genericVisit(fn.body, (node) => {
-            if (node.type !== "VariableDeclarator") return false;
-            if (
-              node.id.type === "Identifier" &&
-              node.id.name === name &&
-              isRequestMemberFor(unwrapExpression(node.init), property)
-            ) {
-              bound = true;
-              return true;
-            }
-            if (node.id.type === "ObjectPattern" && node.init && isRequestIdentifier(node.init)) {
-              for (const prop of node.id.properties) {
-                if (prop.type !== "Property" || prop.computed) continue;
-                const propName = keyName(prop.key);
-                if (propName !== property) continue;
-                const localName = prop.value.type === "Identifier" ? prop.value.name : null;
-                if (localName === name) {
-                  bound = true;
-                  return true;
-                }
-              }
-            }
-            return false;
-          });
-          return bound;
+        // Scope resolution: the variable `name` refers to at `fromNode`.
+        const findVariable = (name, fromNode) => {
+          for (let scope = sourceCode.getScope(fromNode); scope; scope = scope.upper) {
+            const variable = scope.set.get(name);
+            if (variable) return variable;
+          }
+          return null;
         };
 
-        // Does a parse call's `argument` actually reference
-        // `request.<property>` — directly, via a cast/non-null/paren wrapper,
-        // via a bound alias, or via a spread of it inside an object/array
-        // literal argument (`{ ...request.body }`) — rather than an unrelated
-        // value (e.g. a discarded `JSON.parse(someOtherValue)` elsewhere in
-        // the same handler), or the OTHER request property?
-        const referencesRequestInput = (argument, fn, property) => {
-          const unwrapped = unwrapExpression(argument);
-          if (!unwrapped) return false;
-          if (isRequestMemberFor(unwrapped, property)) return true;
-          if (unwrapped.type === "Identifier") {
-            return boundToRequestInput(unwrapped.name, fn, property);
+        const isSchemaParseCall = (node) =>
+          node.type === "CallExpression" &&
+          node.callee.type === "MemberExpression" &&
+          !node.callee.computed &&
+          node.callee.property.type === "Identifier" &&
+          PARSE_METHODS.has(node.callee.property.name) &&
+          !(
+            node.callee.object.type === "Identifier" &&
+            NON_SCHEMA_RECEIVERS.has(node.callee.object.name)
+          );
+
+        // Does the value produced by `expr` flow into the first argument of a
+        // schema parse call: directly (through casts), inside an object/array
+        // literal via spread, or through a `const x = <expr>` alias whose
+        // variable is itself read by such a parse?
+        const reachesParse = (expr, seen) => {
+          const node = outerWrapped(expr);
+          const parent = node.parent;
+          if (!parent) return false;
+          if (parent.type === "CallExpression") {
+            return parent.arguments[0] === node && isSchemaParseCall(parent);
           }
-          if (unwrapped.type === "ObjectExpression" || unwrapped.type === "ArrayExpression") {
-            const elements =
-              unwrapped.type === "ObjectExpression" ? unwrapped.properties : unwrapped.elements;
-            return elements.some(
-              (element) =>
-                element &&
-                element.type === "SpreadElement" &&
-                isRequestMemberFor(unwrapExpression(element.argument), property)
-            );
+          // The value passes through unchanged: `await x`, `a?.b` chains,
+          // `x ?? y` / `x || y` / `x && y` operands, and ternary branches
+          // (never the test).
+          if (
+            parent.type === "AwaitExpression" ||
+            parent.type === "ChainExpression" ||
+            parent.type === "LogicalExpression" ||
+            (parent.type === "ConditionalExpression" && parent.test !== node)
+          ) {
+            return reachesParse(parent, seen);
+          }
+          if (parent.type === "SpreadElement") {
+            const container = parent.parent;
+            const isLiteral =
+              container &&
+              (container.type === "ObjectExpression" || container.type === "ArrayExpression");
+            return isLiteral ? reachesParse(container, seen) : false;
+          }
+          if (
+            parent.type === "VariableDeclarator" &&
+            parent.init === node &&
+            parent.id.type === "Identifier"
+          ) {
+            return bindingReachesParse(parent.id, seen);
           }
           return false;
         };
 
-        // A `.safeParse(...)` or `.parse(...)` call anywhere inside the
-        // handler whose argument resolves to `request.<property>` — the
-        // handler-level Zod validation this repo's routes use instead of a
-        // Fastify schema (the audit at
-        // docs/evaluations/2026-12-13-fastify-api-practices.md found most
-        // `request.body` reads already validated this way). Only a parse of
-        // THIS property counts — parsing `request.body` never validates a
-        // `request.query` read, or vice versa.
-        const hasParseStep = (fn, property) => {
-          let found = false;
-          genericVisit(fn.body, (node) => {
-            if (
-              node.type === "CallExpression" &&
-              node.callee.type === "MemberExpression" &&
-              !node.callee.computed &&
-              (node.callee.property.name === "safeParse" ||
-                node.callee.property.name === "parse") &&
-              referencesRequestInput(node.arguments[0], fn, property)
-            ) {
-              found = true;
-              return true;
-            }
-            return false;
-          });
-          return found;
+        // Does any read of the variable bound at `bindingId` reach a parse?
+        function bindingReachesParse(bindingId, seen) {
+          const variable = findVariable(bindingId.name, bindingId);
+          if (!variable || seen.has(variable)) return false;
+          seen.add(variable);
+          return variable.references.some(
+            (ref) => !ref.isWrite() && reachesParse(ref.identifier, seen)
+          );
+        }
+
+        // The `request.<property>` reads one reference to `request` produces:
+        // `request.body` / `(request as any).body` (a member read), and
+        // `const { body } = request` (a destructure, bound to a local).
+        const readsAt = (identifier) => {
+          const outer = outerWrapped(identifier);
+          const parent = outer.parent;
+          if (!parent) return [];
+          if (
+            parent.type === "MemberExpression" &&
+            parent.object === outer &&
+            !parent.computed &&
+            parent.property.type === "Identifier"
+          ) {
+            return [{ property: parent.property.name, reportNode: parent, expr: parent }];
+          }
+          if (
+            parent.type === "VariableDeclarator" &&
+            parent.init === outer &&
+            parent.id.type === "ObjectPattern"
+          ) {
+            return parent.id.properties.flatMap((prop) => {
+              if (prop.type !== "Property" || prop.computed) return [];
+              const property = keyName(prop.key);
+              if (!property) return [];
+              const target = prop.value.type === "AssignmentPattern" ? prop.value.left : prop.value;
+              const binding = target.type === "Identifier" ? target : null;
+              return [{ property, reportNode: prop, binding }];
+            });
+          }
+          return [];
+        };
+
+        const readReachesParse = (read) =>
+          read.binding
+            ? bindingReachesParse(read.binding, new Set())
+            : read.expr
+              ? reachesParse(read.expr, new Set())
+              : false;
+
+        // The function that owns the `request` variable: the registered
+        // handler, or a helper taking `request` as a parameter.
+        const owningFunction = (variable, identifier) => {
+          const def = variable?.defs[0];
+          if (def?.type === "Parameter" && FUNCTION_TYPES.has(def.node.type)) return def.node;
+          return enclosingFunction(identifier);
         };
 
         const isRouteRegistrationCall = (call) =>
@@ -519,44 +544,48 @@ export default {
           !call.callee.computed &&
           ROUTE_METHODS.has(call.callee.property.name);
 
-        // EVERY `.get/.post/.put/.patch/.delete(...)` call registering `fn`
-        // as its handler — either `fn` is a literal passed directly as an
-        // argument (exactly one call, always), or `fn` is independently named
-        // (a `function h() {}` or `const h = () => {}`) and that name is
-        // passed by reference in one or more route-registration calls
-        // elsewhere. A named handler can be registered more than once (with
-        // different schemas, or none at all), so every registration matters:
-        // checking only one — especially just the last one found — can hide
-        // a sibling registration with no schema at all.
-        const findHandlerRouteCalls = (fn, root) => {
+        // The variable a named handler is bound to, by scope (not by name
+        // lookup across the file), so a same-named import or a handler of the
+        // same name in another scope is a different variable.
+        const handlerVariable = (fn) => {
+          if (fn.type === "FunctionDeclaration" && fn.id) {
+            return sourceCode.getDeclaredVariables(fn).find((v) => v.defs[0]?.node === fn) ?? null;
+          }
+          const decl = fn.parent;
+          if (
+            decl?.type === "VariableDeclarator" &&
+            decl.init === fn &&
+            decl.id.type === "Identifier"
+          ) {
+            return (
+              sourceCode.getDeclaredVariables(decl).find((v) => v.name === decl.id.name) ?? null
+            );
+          }
+          return null;
+        };
+
+        // EVERY route-registration call registering `fn` as its handler: a
+        // literal argument (exactly one call), or the handler variable passed
+        // by reference in one or more calls. Every registration matters, so a
+        // sibling registration with no schema is never hidden.
+        const findHandlerRouteCalls = (fn) => {
           if (fn.parent && isRouteRegistrationCall(fn.parent) && fn.parent.arguments.includes(fn)) {
             return [fn.parent];
           }
-          const name =
-            fn.type === "FunctionDeclaration"
-              ? fn.id?.name
-              : fn.parent?.type === "VariableDeclarator" && fn.parent.id.type === "Identifier"
-                ? fn.parent.id.name
-                : null;
-          if (!name) return [];
-          const calls = [];
-          genericVisit(root, (node) => {
-            if (
-              isRouteRegistrationCall(node) &&
-              node.arguments.some((arg) => arg.type === "Identifier" && arg.name === name)
-            ) {
-              calls.push(node);
-            }
-            return false;
-          });
-          return calls;
+          const variable = handlerVariable(fn);
+          if (!variable) return [];
+          return variable.references
+            .map((ref) => ref.identifier)
+            .filter(
+              (id) =>
+                id.parent && isRouteRegistrationCall(id.parent) && id.parent.arguments.includes(id)
+            )
+            .map((id) => id.parent);
         };
 
         // Does one route-registration `call` carry a Fastify schema object
         // literal as a sibling argument to the handler (ADR-068's
-        // `routeOptions.schema`), with `schemaKey` present — visible here
-        // only when written inline rather than composed by a shared route
-        // factory?
+        // `routeOptions.schema`), with `schemaKey` present?
         const callHasSchemaKey = (call, schemaKey) =>
           call.arguments.some((arg) => {
             if (arg.type !== "ObjectExpression") return false;
@@ -569,59 +598,96 @@ export default {
             );
           });
 
-        // `fn` is validated by an inline schema only when EVERY registration
-        // that uses it has `schemaKey` — a registration anywhere without a
-        // schema means a read in `fn` is still unvalidated for that call site.
-        const hasInlineSchemaKey = (fn, schemaKey, root) => {
-          const calls = findHandlerRouteCalls(fn, root);
-          if (calls.length === 0) return false;
-          return calls.every((call) => callHasSchemaKey(call, schemaKey));
+        // Covered by an inline schema only when EVERY registration of `fn` has
+        // `schemaKey`.
+        const hasInlineSchemaKey = (fn, schemaKey) => {
+          if (!fn) return false;
+          const calls = findHandlerRouteCalls(fn);
+          return calls.length > 0 && calls.every((call) => callHasSchemaKey(call, schemaKey));
         };
 
-        // True when `fn` is itself a function registered as a route's
-        // handler — a literal argument to a `.get/.post/.put/.patch/.delete(...)`
-        // call, or independently named and referenced by that name in one.
-        const isRouteHandlerFn = (fn, root) => findHandlerRouteCalls(fn, root).length > 0;
-
-        // Validated at `fn`'s own level, or — when `fn` is a bare nested
-        // closure (e.g. a `.map()` callback, possibly nested inside another
-        // `.map()` callback, inside a handler's own body) rather than the
-        // registered handler itself — by walking up through enclosing
-        // functions to find the boundary: the one function, if any, that is
-        // itself the registered route handler. Intermediate ancestors along
-        // the way are skipped WITHOUT inspecting their own body — `fn` isn't
-        // one of their route handler's reads, and (critically) an
-        // intermediate ancestor can be a Fastify plugin function whose body
-        // spans every sibling route declared alongside it; checking its
-        // `hasParseStep`/`hasInlineSchemaKey` there would borrow a totally
-        // unrelated route's validation (the bug this rule already fixed
-        // once). Only once the boundary itself is found — the SAME property
-        // (`schemaKey`/`property`) it was fixed for — is its body checked.
-        const isValidated = (fn, property, root) => {
-          const schemaKey = SCHEMA_KEY_FOR_PROPERTY[property];
-          if (hasParseStep(fn, property) || hasInlineSchemaKey(fn, schemaKey, root)) return true;
-          let ancestor = enclosingFunction(fn);
-          while (ancestor && !isRouteHandlerFn(ancestor, root)) {
-            ancestor = enclosingFunction(ancestor);
-          }
-          if (!ancestor) return false;
-          return hasParseStep(ancestor, property) || hasInlineSchemaKey(ancestor, schemaKey, root);
+        // True when some read of the same property off the same `request`
+        // variable reaches a schema parse. Reads in nested closures share the
+        // variable, so they are covered; a different `request` (another route
+        // in the same plugin) is a different variable and is not.
+        const propertyIsParsed = (variable, read) => {
+          if (!variable) return readReachesParse(read);
+          return variable.references.some((ref) =>
+            readsAt(ref.identifier).some((r) => r.property === read.property && readReachesParse(r))
+          );
         };
 
         return {
-          MemberExpression(node) {
-            if (node.computed) return;
-            if (!isRequestIdentifier(node.object)) return;
-            const property = node.property.name;
-            if (!SCHEMA_KEY_FOR_PROPERTY[property]) return;
+          Identifier(node) {
+            if (!isRequestName(node.name)) return;
+            const variable = findVariable(node.name, node);
+            if (variable && !variable.references.some((ref) => ref.identifier === node)) return;
+            const fn = owningFunction(variable, node);
+            if (!fn) return;
+
+            for (const read of readsAt(node)) {
+              const schemaKey = SCHEMA_KEY_FOR_PROPERTY[read.property];
+              if (!schemaKey) continue;
+              if (hasInlineSchemaKey(fn, schemaKey) || propertyIsParsed(variable, read)) continue;
+              context.report({
+                node: read.reportNode,
+                message: `request.${read.property} is read with no Fastify schema or Zod parse step in this handler. Validate it before use (ADR-068).`,
+              });
+            }
+          },
+        };
+      },
+    },
+    "scroll-to-anchor-moves-focus": {
+      meta: {
+        type: "problem",
+        docs: {
+          description:
+            "Require a .focus() call alongside scrollIntoView() on an element looked up by id, so a keyboard or screen-reader user landing on a named section tabs on from there instead of from wherever focus already was (#12313, #12327)",
+        },
+        schema: [],
+      },
+      create(context) {
+        const sourceCode = context.sourceCode ?? context.getSourceCode();
+        // Matches document.getElementById(...) and querySelector[All](...) calls
+        // whose argument selects by id (`#x` or `[id=...]`), with or without a
+        // generic type argument (querySelector<HTMLElement>(...)). Scoped to
+        // id-lookup specifically: a widget scrolling an already-tracked active
+        // item into view (a ref, a Map lookup, an array index) is a different,
+        // already-focus-managed pattern this rule does not describe.
+        const ANCHOR_LOOKUP = /querySelector(All)?(<[^>]*>)?\(\s*[`'"](#|\[id=)|getElementById\(/;
+
+        const enclosingFunction = (node) => {
+          let current = node.parent;
+          while (current) {
+            if (
+              current.type === "FunctionDeclaration" ||
+              current.type === "FunctionExpression" ||
+              current.type === "ArrowFunctionExpression"
+            ) {
+              return current;
+            }
+            current = current.parent;
+          }
+          return null;
+        };
+
+        return {
+          CallExpression(node) {
+            const callee = node.callee;
+            if (callee.type !== "MemberExpression" || callee.property.name !== "scrollIntoView") {
+              return;
+            }
+            if (!ANCHOR_LOOKUP.test(sourceCode.getText(callee.object))) return;
 
             const fn = enclosingFunction(node);
             if (!fn) return;
-            if (isValidated(fn, property, context.sourceCode.ast)) return;
+            if (/\.focus\(/.test(sourceCode.getText(fn))) return;
 
             context.report({
               node,
-              message: `request.${property} is read with no Fastify schema or Zod parse step in this handler. Validate it before use (ADR-068).`,
+              message:
+                "scrollIntoView() on an element selected by id moves the viewport but not focus. Call .focus({ preventScroll: true }) on the same target so keyboard and screen-reader users land there too.",
             });
           },
         };

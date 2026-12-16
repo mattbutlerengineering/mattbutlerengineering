@@ -1,6 +1,13 @@
 import { useState, useEffect, useCallback, useId, useReducer, useRef } from "react";
 import { useForm } from "react-hook-form";
-import type { TimeSlot, ReservationHold } from "@mbe/types";
+import {
+  GUEST_EMAIL_MAX_LENGTH,
+  GUEST_NAME_MAX_LENGTH,
+  GUEST_NOTES_MAX_LENGTH,
+  GUEST_PHONE_MAX_LENGTH,
+  type TimeSlot,
+  type ReservationHold,
+} from "@mbe/types";
 import { Input, TextArea, Button, Alert, Text, Banner, Badge } from "@mattbutlerengineering/rialto";
 import { fieldHintId } from "@mattbutlerengineering/rialto/hooks";
 import { useTranslation } from "react-i18next";
@@ -157,7 +164,13 @@ export function GuestDetailsForm({
   const formattedTime = format.formatTime(slot.time);
 
   // Errors show only after a submit attempt, then track the fields live.
-  const nameError = submitAttempted && name.trim().length === 0;
+  // Whitespace-only stays the "name required" error. A name past the public
+  // API cap (the same `GUEST_NAME_MAX_LENGTH` on hold confirm and reservation
+  // create) is a separate error. `maxLength` stops typing past the cap; this
+  // check still rejects a restored draft that is already too long.
+  const nameMissing = name.trim().length === 0;
+  const nameTooLong = name.length > GUEST_NAME_MAX_LENGTH;
+  const nameError = submitAttempted && (nameMissing || nameTooLong);
   // The address is validated and sent trimmed: the API rejects surrounding
   // whitespace, and a whitespace-only email means no email.
   const trimmedEmail = email.trim();
@@ -180,7 +193,7 @@ export function GuestDetailsForm({
     (e: React.FormEvent) => {
       e.preventDefault();
       setSubmitAttempted(true);
-      if (name.trim().length === 0) {
+      if (name.trim().length === 0 || name.length > GUEST_NAME_MAX_LENGTH) {
         nameRef.current?.focus();
         return;
       }
@@ -265,7 +278,14 @@ export function GuestDetailsForm({
           label={t("bookingWidget.details.name")}
           required
           error={nameError}
-          hint={nameError ? t("bookingWidget.details.nameRequired") : undefined}
+          hint={
+            !nameError
+              ? undefined
+              : nameMissing
+                ? t("bookingWidget.details.nameRequired")
+                : t("bookingWidget.details.nameTooLong", { max: GUEST_NAME_MAX_LENGTH })
+          }
+          maxLength={GUEST_NAME_MAX_LENGTH}
           value={name}
           onChange={(e) => {
             setNameInput(e.target.value);
@@ -287,6 +307,7 @@ export function GuestDetailsForm({
           hint={emailHint}
           type="email"
           autoComplete="email"
+          maxLength={GUEST_EMAIL_MAX_LENGTH}
           value={email}
           onChange={(e) => {
             setEmail(e.target.value);
@@ -313,6 +334,7 @@ export function GuestDetailsForm({
           {...(contactError ? { "aria-describedby": fieldHintId(emailId) } : {})}
           type="tel"
           autoComplete="tel"
+          maxLength={GUEST_PHONE_MAX_LENGTH}
           value={phone}
           onChange={(e) => {
             setPhoneInput(e.target.value);
@@ -330,6 +352,7 @@ export function GuestDetailsForm({
             notifyDetailsChange({ notes: e.target.value });
           }}
           rows={3}
+          maxLength={GUEST_NOTES_MAX_LENGTH}
           placeholder={t("bookingWidget.details.requestsPlaceholder")}
         />
 

@@ -31,6 +31,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
+        with:
+          persist-credentials: false
 
       - name: Setup Node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -46,10 +48,7 @@ jobs:
       # filters options.scenarios itself, per k6's own documented pattern:
       # https://grafana.com/docs/k6/latest/using-k6/scenarios/advanced-examples/#run-specific-scenario-via-environment-variable
       - name: Run load tests
-        uses: grafana/k6-action@e4714b734f2b0afaabeb7b4a69142745548ab9ec # v0.3.1
-        with:
-          filename: .github/workflows/load-test.js
-          flags: --tag "scenario=${{ inputs.scenario || 'load' }}" --summary-export=summary.json
+        run: k6 run --tag "scenario=${K6_SCENARIO}" --summary-export=summary.json .github/workflows/load-test.js
         env:
           MARKETING_URL: "https://mattbutlerengineering.com"
           BASE_URL: "https://api.mattbutlerengineering.com"

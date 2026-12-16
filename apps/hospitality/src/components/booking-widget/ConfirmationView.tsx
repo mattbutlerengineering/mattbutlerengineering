@@ -88,7 +88,11 @@ export function ConfirmationView({
         }
       >
         <Stack gap="sm" align="center">
-          {venueConfig && <Text variant="label">{venueConfig.name}</Text>}
+          {venueConfig && (
+            <Text variant="label" className={styles.detailValue}>
+              {venueConfig.name}
+            </Text>
+          )}
           <PaperStamp>{t("bookingWidget.confirmation.stamp")}</PaperStamp>
         </Stack>
       </PaperTicket>
@@ -128,7 +132,7 @@ export function ConfirmationView({
               <Text variant="caption" color="secondary" as="dt">
                 {t("bookingWidget.confirmation.name")}
               </Text>
-              <Text variant="caption" as="dd">
+              <Text variant="caption" as="dd" className={styles.detailValue}>
                 {reservation.guestName}
               </Text>
             </div>
@@ -138,7 +142,7 @@ export function ConfirmationView({
               <Text variant="caption" color="secondary" as="dt">
                 {t("bookingWidget.confirmation.table")}
               </Text>
-              <Text variant="caption" as="dd">
+              <Text variant="caption" as="dd" className={styles.detailValue}>
                 {reservation.table.tableNumber || reservation.table.name}
               </Text>
             </div>
@@ -189,7 +193,7 @@ export function ConfirmationView({
           <Text variant="label" as="h3" className={styles.detailsTitle}>
             {t("bookingWidget.confirmation.cancellationPolicy")}
           </Text>
-          <Text variant="caption" color="secondary">
+          <Text variant="caption" color="secondary" className={styles.detailValue}>
             {cancellationPolicySummary}
           </Text>
         </div>

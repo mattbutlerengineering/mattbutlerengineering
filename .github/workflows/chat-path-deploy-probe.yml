@@ -39,6 +39,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
           # 2 commits: enough to diff the deploy commit against its parent.
           # Every merge to main here is a single squash commit (gotchas-ci-merge.md

@@ -70,7 +70,9 @@ vi.mock("./TableShape.js", () => ({
     onDragStart,
     onDragEnd,
     status,
+    dimmed,
   }: {
+    dimmed?: boolean;
     table: Table;
     isSelected: boolean;
     isDragging: boolean;
@@ -88,6 +90,7 @@ vi.mock("./TableShape.js", () => ({
         data-selected={isSelected}
         data-dragging={isDragging}
         data-status={status}
+        data-dimmed={String(Boolean(dimmed))}
         onClick={() => onSelect(table.id)}
         onMouseDown={() => onDragStart(table.id)}
         onMouseUp={() => onDragEnd(table.id, 120, 240)}
@@ -445,6 +448,41 @@ describe("FloorPlanCanvas", () => {
       render(<FloorPlanCanvas {...defaultProps} />);
       // Scale = 800 / 800 = 1.0 → 100%
       expect(screen.getByText("100%")).toBeDefined();
+    });
+  });
+
+  describe("presence", () => {
+    const coworker = {
+      userId: "u1",
+      name: "Maya Lopez",
+      colorIndex: 0,
+      focus: { kind: "table" as const, id: "t1" },
+      action: "viewing" as const,
+    };
+
+    it("renders no presence layer without the prop", () => {
+      const { container } = render(<FloorPlanCanvas {...defaultProps} />);
+      expect(container.querySelector("[data-testid='presence-overlay']")).toBeNull();
+      expect(container.querySelector("[data-presence-ring]")).toBeNull();
+    });
+
+    it("draws a ring on the focused table only", () => {
+      const { container } = render(
+        <FloorPlanCanvas {...defaultProps} presence={new Map([["t1", [coworker]]])} />
+      );
+      const rings = container.querySelectorAll("[data-presence-ring]");
+      expect(rings).toHaveLength(1);
+      expect(screen.getByRole("img", { name: "Maya Lopez" })).toBeDefined();
+    });
+
+    it("reports table keyboard focus and blur through onTableFocus", () => {
+      const onTableFocus = vi.fn();
+      render(<FloorPlanCanvas {...defaultProps} onTableFocus={onTableFocus} />);
+      const button = document.querySelector("[data-table-id='t1']") as HTMLElement;
+      fireEvent.focus(button);
+      expect(onTableFocus).toHaveBeenLastCalledWith("t1");
+      fireEvent.blur(button);
+      expect(onTableFocus).toHaveBeenLastCalledWith(null);
     });
   });
 
@@ -1035,5 +1073,113 @@ describe("FloorPlanCanvas proposal ghosts", () => {
 
     expect(container.querySelector('[data-ghost="add"]')).not.toBeNull();
     expect(onTableMove).not.toHaveBeenCalled();
+  });
+});
+
+describe("FloorPlanCanvas seat drag", () => {
+  function rectAround(el: Element, left: number) {
+    el.getBoundingClientRect = () =>
+      ({ left, right: left + 50, top: 0, bottom: 50, width: 50, height: 50 }) as DOMRect;
+  }
+  const up = (clientX: number, clientY: number) =>
+    act(() => {
+      window.dispatchEvent(new MouseEvent("pointerup", { clientX, clientY }));
+    });
+
+  it("dims every table that is not a drag candidate", () => {
+    render(<FloorPlanCanvas {...defaultProps} dragCandidateTableIds={new Set(["t1"])} />);
+    expect(screen.getByTestId("table-shape-t1").dataset.dimmed).toBe("false");
+    expect(screen.getByTestId("table-shape-t2").dataset.dimmed).toBe("true");
+  });
+
+  it("dims nothing when no drag is active", () => {
+    render(<FloorPlanCanvas {...defaultProps} />);
+    expect(screen.getByTestId("table-shape-t2").dataset.dimmed).toBe("false");
+  });
+
+  it("reports the table under a pointer-up", () => {
+    const onTableDrop = vi.fn();
+    const { container } = render(
+      <FloorPlanCanvas
+        {...defaultProps}
+        dragCandidateTableIds={new Set(["t1"])}
+        onTableDrop={onTableDrop}
+      />
+    );
+    rectAround(container.querySelector('[data-table-id="t1"]')!, 0);
+    rectAround(container.querySelector('[data-table-id="t2"]')!, 100);
+    up(120, 20);
+    expect(onTableDrop).toHaveBeenCalledWith("t2");
+  });
+
+  it("reports null for a pointer-up over empty floor", () => {
+    const onTableDrop = vi.fn();
+    const { container } = render(
+      <FloorPlanCanvas
+        {...defaultProps}
+        dragCandidateTableIds={new Set(["t1"])}
+        onTableDrop={onTableDrop}
+      />
+    );
+    rectAround(container.querySelector('[data-table-id="t1"]')!, 0);
+    rectAround(container.querySelector('[data-table-id="t2"]')!, 100);
+    up(500, 500);
+    expect(onTableDrop).toHaveBeenCalledWith(null);
+  });
+
+  it("ignores pointer-ups when no drag is active", () => {
+    const onTableDrop = vi.fn();
+    render(<FloorPlanCanvas {...defaultProps} onTableDrop={onTableDrop} />);
+    up(1, 1);
+    expect(onTableDrop).not.toHaveBeenCalled();
+  });
+
+  describe("keyboard pick-up and place", () => {
+    it("focuses the table button named by focusTableId", () => {
+      const { container, rerender } = render(
+        <FloorPlanCanvas {...defaultProps} focusTableId="t2" onCandidateKey={vi.fn()} />
+      );
+      expect(document.activeElement).toBe(container.querySelector('[data-table-id="t2"]'));
+      rerender(<FloorPlanCanvas {...defaultProps} focusTableId="t1" onCandidateKey={vi.fn()} />);
+      expect(document.activeElement).toBe(container.querySelector('[data-table-id="t1"]'));
+    });
+
+    it.each([
+      ["ArrowRight", "next"],
+      ["ArrowDown", "next"],
+      ["ArrowLeft", "prev"],
+      ["ArrowUp", "prev"],
+      ["Enter", "place"],
+      ["Escape", "cancel"],
+    ])("maps %s to %s and consumes the key", (key, action) => {
+      const onCandidateKey = vi.fn();
+      const { container } = render(
+        <FloorPlanCanvas {...defaultProps} focusTableId="t1" onCandidateKey={onCandidateKey} />
+      );
+      const button = container.querySelector('[data-table-id="t1"]')!;
+      const notPrevented = fireEvent.keyDown(button, { key });
+      expect(onCandidateKey).toHaveBeenCalledWith(action);
+      expect(notPrevented).toBe(false);
+    });
+
+    it("leaves Tab alone so focus never traps", () => {
+      const onCandidateKey = vi.fn();
+      const { container } = render(
+        <FloorPlanCanvas {...defaultProps} focusTableId="t1" onCandidateKey={onCandidateKey} />
+      );
+      const notPrevented = fireEvent.keyDown(container.querySelector('[data-table-id="t1"]')!, {
+        key: "Tab",
+      });
+      expect(onCandidateKey).not.toHaveBeenCalled();
+      expect(notPrevented).toBe(true);
+    });
+
+    it("does nothing with arrows when no pick-up is active", () => {
+      const { container } = render(<FloorPlanCanvas {...defaultProps} />);
+      const notPrevented = fireEvent.keyDown(container.querySelector('[data-table-id="t1"]')!, {
+        key: "Enter",
+      });
+      expect(notPrevented).toBe(true);
+    });
   });
 });

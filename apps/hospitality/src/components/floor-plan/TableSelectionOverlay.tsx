@@ -22,6 +22,8 @@ export interface TableSelectionOverlayProps {
   tableStatuses?: ReadonlyMap<string, TableDisplayStatus>;
   /** On My Way badges by table id, drawn above the table's top edge. */
   guestSignalBadges?: ReadonlyMap<string, GuestSignalBadge>;
+  /** Keyboard focus moved onto a table (its id) or off it (null). Omitted = not reported. */
+  onTableFocus?: (tableId: string | null) => void;
 }
 
 function tableAriaLabel(t: TFunction, label: string, status: StatusGlyphKey | null): string {
@@ -49,6 +51,7 @@ export function TableSelectionOverlay({
   onSelect,
   tableStatuses,
   guestSignalBadges,
+  onTableFocus,
 }: TableSelectionOverlayProps) {
   const { t } = useTranslation();
   return (
@@ -92,6 +95,8 @@ export function TableSelectionOverlay({
                 glyphKeyFor(tableStatuses?.get(table.id), table.isActive)
               )}
               onClick={() => onSelect(table.id)}
+              onFocus={onTableFocus && (() => onTableFocus(table.id))}
+              onBlur={onTableFocus && (() => onTableFocus(null))}
             />
           </Fragment>
         );

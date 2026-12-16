@@ -1,0 +1,6 @@
+# actionlint config (ADR-064, #12089). The shellcheck ignore list was burned
+# down to zero under #12411 (tracker #12032). Do not add an `ignore:` entry;
+# fix the finding instead. scripts/__tests__/workflow-lint-pin.test.mjs fails
+# if any entry returns (MAX_IGNORE_ENTRIES = 0).
+self-hosted-runner:
+  labels: []

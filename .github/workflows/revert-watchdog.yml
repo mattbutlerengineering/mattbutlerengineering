@@ -18,13 +18,8 @@ concurrency:
   group: revert-watchdog-${{ github.event.workflow_run.head_sha || github.event.pull_request.number || github.run_id }}
   cancel-in-progress: false
 
-permissions:
-  contents: write
-  pull-requests: write
-  issues: write
-  # Required for the `gh workflow run` dispatch in "Propose Revert PR" below —
-  # GITHUB_TOKEN needs actions:write to call the workflow-dispatch API.
-  actions: write
+# Scopes are granted per job; a new job gets none until it asks.
+permissions: {}
 
 jobs:
   # A first-attempt failure gets one rerun of its failed jobs before anything
@@ -45,6 +40,9 @@ jobs:
   # (seen as run 43141205557). ci.yml now groups `main` runs per SHA (#10194),
   # so a rerun only shares a group with its own commit.
   confirm-red:
+    permissions:
+      contents: read
+      actions: write
     runs-on: ubuntu-latest
     timeout-minutes: 10
     if: ${{ github.event_name == 'workflow_run' && (github.event.workflow_run.conclusion == 'failure' || (github.event.workflow_run.conclusion == 'cancelled' && github.event.workflow_run.run_attempt > 1)) }}
@@ -106,6 +104,13 @@ jobs:
   # `cancelled` on its own still fails closed.
   on-failure:
     needs: confirm-red
+    permissions:
+      # Required for the `gh workflow run` dispatch in "Propose Revert PR" below —
+      # GITHUB_TOKEN needs actions:write to call the workflow-dispatch API.
+      contents: write
+      pull-requests: write
+      issues: write
+      actions: write
     runs-on: ubuntu-latest
     timeout-minutes: 15
     if: ${{ always() && !cancelled() && github.event_name == 'workflow_run' && (github.event.workflow_run.conclusion == 'failure' || (github.event.workflow_run.conclusion == 'cancelled' && github.event.workflow_run.run_attempt > 1)) && (needs.confirm-red.result != 'success' || needs.confirm-red.outputs.confirmed == 'true') }}
@@ -151,11 +156,12 @@ jobs:
         id: culprit
         env:
           GH_TOKEN: ${{ github.token }}
+          RUN_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
-          SHA=${{ github.event.workflow_run.head_sha }}
+          SHA="$RUN_HEAD_SHA"
           echo "culprit_sha=$SHA" >> "$GITHUB_OUTPUT"
 
-          AUTHOR=$(git log -1 --format='%ae' $SHA)
+          AUTHOR=$(git log -1 --format='%ae' "$SHA")
           echo "author=$AUTHOR" >> "$GITHUB_OUTPUT"
 
           PR_NUMBER=$(gh pr list --search "$SHA" --state merged --json number -q '.[0].number')
@@ -284,18 +290,26 @@ jobs:
 
           BODY=$(node scripts/revert-watchdog.mjs revert-pr-body --pr "$PR" --issue "$ISSUE_NUMBER")
 
-          gh pr create \
+          PR_URL=$(gh pr create \
             --title "revert: #$PR (fixes broken main)" \
             --body "$BODY" \
             --label "priority:critical" \
             --base main \
-            --head "$BRANCH"
+            --head "$BRANCH")
 
           # A GITHUB_TOKEN-authored PR does not trigger the pull_request event
           # (GitHub's anti-recursion rule), so the required CI Gate check would
           # never report and this revert — the one PR that unbreaks main — would
           # sit permanently BLOCKED. workflow_dispatch is a documented exception.
           gh workflow run ci.yml --ref "$BRANCH"
+
+          # tier-classifier.yml is dispatched by hand for the same reason: a
+          # GITHUB_TOKEN/AUTOMATION_PAT-authored PR fires no `pull_request(_target)`
+          # event (#3684), so no tier:* label would land and merge-guard.mjs
+          # would fail closed forever (#4070) on the one PR the green-main
+          # policy depends on. Never pass --ref: the classifier fails closed
+          # off the default branch.
+          gh workflow run tier-classifier.yml -f "pr=$(basename "$PR_URL")"
 
           # No "Trigger RCA" step here (#3613): seconds after this PR is
           # opened, the RCA trigger script can only ever resolve to
@@ -320,6 +334,11 @@ jobs:
   # success; the recovery sweep is gated off it, because a manual dispatch
   # asserts nothing about main being green.
   on-success:
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      actions: write
     runs-on: ubuntu-latest
     timeout-minutes: 10
     if: ${{ (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') || github.event_name == 'workflow_dispatch' }}
@@ -391,8 +410,9 @@ jobs:
         if: ${{ !cancelled() }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
-          SHA="${{ github.event.workflow_run.head_sha }}"
+          SHA="$RUN_HEAD_SHA"
           if [ -z "$SHA" ]; then
             # workflow_dispatch has no workflow_run context — use the
             # checked-out ref's HEAD (main by default).
@@ -405,6 +425,10 @@ jobs:
   # for a MERGED revert-watchdog PR; a proposed revert closed unmerged
   # reopens nothing. REST only; no checkout of PR code is executed.
   reopen-culprit-issues:
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: write
     runs-on: ubuntu-latest
     timeout-minutes: 10
     if: ${{ github.event_name == 'pull_request' && github.event.pull_request.merged == true && startsWith(github.event.pull_request.title, 'revert:') }}

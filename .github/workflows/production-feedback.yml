@@ -72,15 +72,15 @@ jobs:
           check_endpoint "hospitality-site" "https://mattbutlerengineering.com/hospitality/"
           check_endpoint "rialto-storybook" "https://mattbutlerengineering.github.io/mattbutlerengineering/"
 
-          echo "results<<RESULTS_EOF" >> "$GITHUB_OUTPUT"
-          echo "$RESULTS" | jq '.' >> "$GITHUB_OUTPUT"
-          echo "RESULTS_EOF" >> "$GITHUB_OUTPUT"
-
-          echo "timestamp=$TIMESTAMP" >> "$GITHUB_OUTPUT"
-          echo "date_key=$DATE_KEY" >> "$GITHUB_OUTPUT"
-
-          DEGRADED=$(echo "$DEGRADED" | sed 's/, $//')
-          echo "degraded=$DEGRADED" >> "$GITHUB_OUTPUT"
+          DEGRADED="${DEGRADED%, }"
+          {
+            echo "results<<RESULTS_EOF"
+            echo "$RESULTS" | jq '.'
+            echo "RESULTS_EOF"
+            echo "timestamp=$TIMESTAMP"
+            echo "date_key=$DATE_KEY"
+            echo "degraded=$DEGRADED"
+          } >> "$GITHUB_OUTPUT"
 
           # Write step summary
           {

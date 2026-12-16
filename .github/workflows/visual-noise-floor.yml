@@ -84,6 +84,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
+        with:
+          persist-credentials: false
       - uses: pnpm/action-setup@a8198c4bff370c8506180b035930dea56dbd5288 # v5
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -114,6 +116,8 @@ jobs:
         # project signs in; e2e.yml passes the same five secrets); every other
         # app gets empty strings.
         env:
+          PLAYWRIGHT_CONFIG: ${{ steps.paths.outputs.config }}
+          PLAYWRIGHT_SPEC: ${{ steps.paths.outputs.spec }}
           E2E_AUTH0_DOMAIN: ${{ env.APP == 'hospitality' && secrets.E2E_AUTH0_DOMAIN || '' }}
           E2E_AUTH0_CLIENT_ID: ${{ env.APP == 'hospitality' && secrets.E2E_AUTH0_CLIENT_ID || '' }}
           E2E_AUTH0_AUDIENCE: ${{ env.APP == 'hospitality' && secrets.E2E_AUTH0_AUDIENCE || '' }}
@@ -127,8 +131,8 @@ jobs:
         run: |
           set -o pipefail
           pnpm exec playwright test \
-            --config "${{ steps.paths.outputs.config }}" \
-            "${{ steps.paths.outputs.spec }}" \
+            --config "${PLAYWRIGHT_CONFIG}" \
+            "${PLAYWRIGHT_SPEC}" \
             --update-snapshots=all
 
       - name: Record provenance
@@ -138,7 +142,7 @@ jobs:
         # difference any leg that lacks it.
         run: |
           set -o pipefail
-          node - > "${{ steps.paths.outputs.screenshots }}/provenance.json" <<'JS'
+          node - > "${SCREENSHOTS_DIR}/provenance.json" <<'JS'
           const path = require("path");
           const { createRequire } = require("module");
           const require_ = createRequire(path.join(process.cwd(), process.env.PACKAGE_JSON));
@@ -163,8 +167,9 @@ jobs:
             )}\n`
           );
           JS
-          cat "${{ steps.paths.outputs.screenshots }}/provenance.json"
+          cat "${SCREENSHOTS_DIR}/provenance.json"
         env:
+          SCREENSHOTS_DIR: ${{ steps.paths.outputs.screenshots }}
           PACKAGE_JSON: ${{ steps.paths.outputs.package_json }}
 
       - name: Upload actuals (${{ matrix.leg }})
@@ -188,6 +193,8 @@ jobs:
       # screenshots in their own workspaces, so the `drift` pairing's
       # `committed` side is fetched here, into a pristine tree.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
+        with:
+          persist-credentials: false
       - uses: pnpm/action-setup@a8198c4bff370c8506180b035930dea56dbd5288 # v5
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:

@@ -28,6 +28,29 @@ export interface GuestSignalEventData {
   eta?: string;
 }
 
+/** What a staff member is looking at or acting on in Host Stand. */
+export interface PresenceFocus {
+  kind: "table" | "waitlist-entry" | "reservation";
+  id: string;
+}
+
+export type PresenceAction = "viewing" | "seating";
+
+/** One staff member's live presence marker. Never carries an email. */
+export interface PresenceMarker {
+  userId: string;
+  /** Display name, or `null` when unknown (the client renders a translated fallback). */
+  name: string | null;
+  colorIndex: number;
+  focus: PresenceFocus | null;
+  action: PresenceAction;
+}
+
+/** Full presence snapshot for one venue (not a delta: a missed event self-heals). */
+export interface PresenceChangedEventData {
+  users: PresenceMarker[];
+}
+
 /** Payload carried in `data` for each SSE event name. */
 export interface SsePayloadMap {
   "reservation:created": Reservation;
@@ -41,6 +64,7 @@ export interface SsePayloadMap {
   "guest:lapsing": LapsingGuest[];
   "table-status:changed": TableStatusDelta[];
   "reservation:guest-signal": GuestSignalEventData;
+  "presence:changed": PresenceChangedEventData;
 }
 
 /** Every SSE event name the server can emit. */
@@ -72,6 +96,8 @@ export const SSE_EVENT_CATALOG = {
   "table-status:changed": { invalidates: [] },
   // Timeline bars read reservations; the floor plan reads tables + reservations.
   "reservation:guest-signal": { invalidates: ["reservations", "tables"] },
+  // Ephemeral staff presence: carried in the event itself, nothing to refetch.
+  "presence:changed": { invalidates: [] },
 } as const satisfies { readonly [K in SseEventName]: SseEventDefinition };
 
 /** Every catalog event name, in catalog order — the client's subscription list. */

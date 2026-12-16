@@ -722,6 +722,14 @@ export async function mockApi(page: Page): Promise<SseMock> {
   );
   // Saved chat threads (#12340): the chat panel lists the newest one on load. None stored.
   await page.route("**/api/gen/conversations?*", (route) => jsonOk(route, []));
+  // The writes a chat turn makes (#12061): start a thread, store each message, store a proposal's
+  // state. A GET falls through to the list mock above; no spec opens a stored thread by id.
+  await page.route(/\/api\/gen\/conversations(\/[^?]*)?(\?.*)?$/, (route) => {
+    const method = route.request().method();
+    if (method === "POST") return jsonOk(route, { id: "conv_e2e" });
+    if (method === "PUT" || method === "PATCH" || method === "DELETE") return jsonOk(route, {});
+    return route.fallback();
+  });
 
   await page.route("**/api/v1/users?*", (route) => {
     const fixture = JSON.parse(loadFixture("user-me"));
@@ -1694,6 +1702,12 @@ export async function mockApi(page: Page): Promise<SseMock> {
       body: frames.join(""),
     });
   });
+
+  // Host Stand presence heartbeat (usePresence.ts posts one immediately on mount, then every
+  // 10s): answer 204 like the real API so it never falls through to trackUnmocked's catch-all.
+  await page.route("**/api/v1/events/presence", (route) =>
+    route.fulfill({ status: 204, body: "" })
+  );
 
   // Public endpoints
   await page.route("**/public/v1/venues/*", (route) =>

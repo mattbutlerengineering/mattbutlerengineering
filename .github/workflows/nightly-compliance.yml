@@ -52,6 +52,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
         with:
+          persist-credentials: false
           fetch-depth: 0
 
       - name: Setup pnpm
@@ -173,6 +174,7 @@ jobs:
               "check-endpoint" # library CLI: needs <name> <url> args; no bare invocation to run nightly
               "check-dep-sync" # shells to `npx depcheck` per workspace package (30+); unpinned + network-dependent + minutes long, not nightly-budget-appropriate
               "check-deploy-sha" # needs --url/--expected-sha runtime args from a real deploy event; no bare invocation to run nightly
+              "check-sri-built" # reads apps/*/dist, which this job never builds; under CI=true it fails "dist missing" nightly (#12342). CI's Build job runs it via repo-audit after pnpm build
             )
             for script in scripts/check-*.js scripts/check-*.mjs; do
               name=$(basename "$script")
@@ -235,16 +237,21 @@ jobs:
             echo "drift=false" >> "$GITHUB_OUTPUT"
             echo "No drift detected."
           fi
+          # No `|| echo 0` fallback: `grep -c` always prints a valid count
+          # (0 or more) to stdout even when it exits 1 on zero matches — the
+          # common case for a clean run. The `|| echo 0` used to fire on
+          # every zero-match count, printing a second "0" on its own line
+          # and splitting this summary across two lines ("Drift: 0" then
+          # "0 failures, N passes" on the next).
+          # Counted before the append so the report is never read and written
+          # in the same pipeline (SC2094).
+          # `|| true` only masks grep's exit 1 under bash -e; it prints nothing.
+          FAILS=$(grep -c '✗' /tmp/report.md || true)
+          PASSES=$(grep -c '✓' /tmp/report.md || true)
           {
             echo '## Summary'
             echo
-            # No `|| echo 0` fallback: `grep -c` always prints a valid count
-            # (0 or more) to stdout even when it exits 1 on zero matches — the
-            # common case for a clean run. The `|| echo 0` used to fire on
-            # every zero-match count, printing a second "0" on its own line
-            # and splitting this summary across two lines ("Drift: 0" then
-            # "0 failures, N passes" on the next).
-            echo "Drift: $(grep -c '✗' /tmp/report.md) failures, $(grep -c '✓' /tmp/report.md) passes"
+            echo "Drift: ${FAILS} failures, ${PASSES} passes"
           } >> /tmp/report.md
 
       - name: Upload report artifact
@@ -308,11 +315,13 @@ jobs:
       # filed/matched. See scripts/lib/nightly-compliance-sweep.mjs.
       - name: Close superseded nightly-compliance issues
         if: steps.drift.outputs.drift == 'true' && (github.event_name == 'schedule' || inputs.file_issue == true) && steps.file-issue.outputs.issue-number != ''
+        env:
+          ISSUE_NUMBER: ${{ steps.file-issue.outputs.issue-number }}
         run: |
-          new_issue_url="${{ github.server_url }}/${{ github.repository }}/issues/${{ steps.file-issue.outputs.issue-number }}"
+          new_issue_url="${{ github.server_url }}/${{ github.repository }}/issues/${ISSUE_NUMBER}"
           node scripts/sweep-nightly-compliance.mjs \
             --report /tmp/report.md \
-            --exclude-issue "${{ steps.file-issue.outputs.issue-number }}" \
+            --exclude-issue "${ISSUE_NUMBER}" \
             --new-issue-url "$new_issue_url"
 
       - name: File issue on scan failure

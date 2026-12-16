@@ -1,15 +1,3 @@
 {
-  "_comment": "Ratchet allowlist for scripts/check-security-headers.mjs (ADR-066). Entries only shrink: fix the gap, delete the entry.",
-  "missing-header": {
-    "apps/marketing/public/_headers": [
-      "Content-Security-Policy",
-      "X-Content-Type-Options",
-      "Referrer-Policy"
-    ],
-    "apps/rialto-web/public/_headers": [
-      "Content-Security-Policy",
-      "X-Content-Type-Options",
-      "Referrer-Policy"
-    ]
-  }
+  "_comment": "Ratchet allowlist for scripts/check-security-headers.mjs (ADR-066). Entries only shrink: fix the gap, delete the entry."
 }

@@ -93,6 +93,7 @@ export const generatedSchemas = {
     open: z.boolean().optional(),
     storageKey: z.string().optional(),
     contextLabel: z.string().optional(),
+    voiceInput: z.boolean().optional(),
   }),
   Checkbox: z.object({
     label: z.string().max(80).optional(),
@@ -530,6 +531,7 @@ export const generatedSchemas = {
     dismissible: z.boolean().optional(),
     selected: z.boolean().optional(),
     icon: z.string().optional(),
+    title: z.string().optional(),
   }),
   TagsInput: z.object({
     label: z.string().max(40),

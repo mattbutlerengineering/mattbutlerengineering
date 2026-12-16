@@ -33,6 +33,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: main
 
       # Sources Node from .nvmrc — a Node-version mismatch is itself a drift
@@ -221,9 +222,11 @@ jobs:
           gh pr merge "$PR_NUMBER" --auto --squash --delete-branch
 
       - name: Report outcome
+        env:
+          PR_NUMBER: ${{ steps.create-pr.outputs.pull-request-number }}
         run: |
-          if [ -n "${{ steps.create-pr.outputs.pull-request-number }}" ]; then
-            echo "::notice::Drift found — opened PR #${{ steps.create-pr.outputs.pull-request-number }}"
+          if [ -n "${PR_NUMBER}" ]; then
+            echo "::notice::Drift found — opened PR #${PR_NUMBER}"
           else
             echo "::notice::No drift — all generated artifacts already in sync."
           fi

@@ -5,6 +5,7 @@ import { describe, it, expect, beforeAll } from "vitest";
 import { ensureWorkspaceBuild } from "../lib/ensure-workspace-build.mjs";
 import { listAllShards, shardListKey } from "../lib/playwright-shard-list.mjs";
 import { getJob, getStep, loadWorkflow } from "../lib/workflow.mjs";
+import { resolveWorkspaceBin } from "../lib/workspace-bin.mjs";
 
 const execFileAsync = promisify(execFile);
 
@@ -89,8 +90,8 @@ describe("e2e.yml hospitality shard weights", () => {
     let stdout;
     try {
       ({ stdout } = await execFileAsync(
-        "pnpm",
-        ["exec", "playwright", "test", "--list", "--reporter=json", `--shard=${current}/${total}`],
+        resolveWorkspaceBin("playwright", HOSPITALITY),
+        ["test", "--list", "--reporter=json", `--shard=${current}/${total}`],
         { cwd: HOSPITALITY, env, encoding: "utf8", maxBuffer: 1 << 28 }
       ));
     } catch (error) {
@@ -178,9 +179,12 @@ describe("e2e.yml hospitality shards", () => {
   });
 
   it("takes the shard total from the matrix, so no shard can be left out", () => {
-    expect(getStep(shard, "Run E2E tests").run).toBe(
-      "pnpm --dir apps/hospitality test:e2e --shard=${{ matrix.shard }}/${{ strategy.job-total }}"
-    );
+    const run = getStep(shard, "Run E2E tests");
+    expect(run.run).toBe('pnpm --dir apps/hospitality test:e2e --shard="${SHARD}/${SHARD_TOTAL}"');
+    expect(run.env).toMatchObject({
+      SHARD: "${{ matrix.shard }}",
+      SHARD_TOTAL: "${{ strategy.job-total }}",
+    });
   });
 
   // Sharding keeps a file whole unless the file opts out, and this one is the

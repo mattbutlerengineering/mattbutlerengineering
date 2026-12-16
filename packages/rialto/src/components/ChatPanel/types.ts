@@ -189,3 +189,19 @@ export interface SentState {
   proposal: "pending" | "unconfirmed" | null;
   saved: boolean;
 }
+
+/** What a manager receives when staff hand a conversation off. Never holds transcript text. */
+export interface HandoffRequest {
+  reason: string;
+  /** AI summary, written by the host. */
+  summary: string;
+  suggestedNextStep: string;
+}
+
+/** The handoff the host offers: what the manager gets, plus how to name and reach them. */
+export interface HandoffDraft extends HandoffRequest {
+  /** Who is waited on, e.g. "Sam". Defaults to "a manager". */
+  manager?: string;
+  /** Same-origin relative path or https URL to the transcript; anything else shows no link. */
+  transcriptHref?: string;
+}

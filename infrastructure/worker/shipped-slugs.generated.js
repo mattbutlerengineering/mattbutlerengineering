@@ -37,6 +37,7 @@ export const SHIPPED_SLUGS = [
   "hospitality-deposit-exposure-dashboard-5837",
   "hospitality-offline-first-shell-read-only-4190",
   "hospitality-waitlist-management-4602",
+  "host-stand-12387",
   "human-touch-classifier-close-the-real-gap-4607",
   "human-touch-classifier-heuristics-4396",
   "human-touch-reason-telemetry-3847",

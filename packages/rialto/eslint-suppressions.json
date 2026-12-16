@@ -1,4 +1,9 @@
 {
+  "src/components/Listbox/Listbox.tsx": {
+    "mbe-local/scroll-to-anchor-moves-focus": {
+      "count": 1
+    }
+  },
   "src/components/UndoToast/UndoToast.tsx": {
     "react-hooks/set-state-in-effect": {
       "count": 1

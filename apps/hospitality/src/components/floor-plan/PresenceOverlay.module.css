@@ -1,0 +1,59 @@
+.overlay {
+  position: absolute;
+  inset: 0;
+  /* Never takes the pointer: drags and taps reach the canvas beneath. */
+  pointer-events: none;
+}
+
+.ring {
+  --presence-colour: var(--rialto-accent); /* default; the overlay overrides it inline per person */
+  position: absolute;
+  transform: translate(-50%, -50%);
+  box-sizing: border-box;
+  border: 3px solid var(--presence-colour);
+  border-radius: var(--rialto-radius-default);
+  box-shadow: 0 0 0 1px var(--rialto-surface-elevated);
+}
+
+/* Below the table's bottom edge, centred, so the label in the table's middle stays clear. */
+.chips {
+  position: absolute;
+  transform: translate(-50%, var(--rialto-space-2xs));
+  display: flex;
+  align-items: center;
+  gap: var(--rialto-space-2xs);
+  white-space: nowrap;
+}
+
+.chip {
+  --presence-colour: var(--rialto-accent);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--rialto-space-xs);
+  padding: var(--rialto-space-2xs) var(--rialto-space-xs);
+  border: 2px solid var(--presence-colour);
+  border-radius: var(--rialto-radius-round);
+  background: var(--rialto-surface-elevated);
+  color: var(--rialto-text-primary);
+}
+
+.initials,
+.name,
+.more {
+  font-size: var(--rialto-text-xs);
+  line-height: 1;
+}
+
+.more {
+  padding: var(--rialto-space-2xs) var(--rialto-space-xs);
+  border-radius: var(--rialto-radius-round);
+  background: var(--rialto-surface-elevated);
+  color: var(--rialto-text-primary);
+}
+
+/* Narrow screens: initials only; the full name stays in the chip's accessible name. */
+@media (max-width: 639px) {
+  .name {
+    display: none;
+  }
+}

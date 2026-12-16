@@ -28,6 +28,48 @@ Split of #12032's workflow steps (#12083), part 8/10b of tracker #12009. The iss
 
 A new workflow, or a new job in an existing one, that regresses any rule fails `pnpm repo-audit` immediately, naming file, job and rule. Burn-down of the seeded gaps is tracked separately and is not blocked here. The check reads `permissions` and `concurrency` at the workflow level only; a workflow that sets them solely per job is reported and must be allowlisted or moved up.
 
+## zizmor as a `CI Gate` need (decision, #12421)
+
+Revisited at the first burn-down pass (#12421): is zizmor still advisory, or
+does it become a `CI Gate` need now that the allowlist is shorter?
+
+**Not yet.** #12421 fixed every `artipacked` finding where the checkout's job
+does not later push with the persisted credential (17 of 46 raw findings,
+10 workflow files fully cleared), lowering `MAX_ZIZMOR_IGNORE_ENTRIES` from
+90 to 80 (1 of those 11 entries, `visual-diff-ref-sweep.yml`, was restored on
+review: its checkout step's job does a bare, unconditional `git push
+--delete` that needs the persisted credential, #12444). That is real
+progress, but the allowlist still carries 80 entries across all nine rules
+(`self-repository` 24, `dangerous-triggers` 17,
+`artipacked` 18, `excessive-permissions` 7, `template-injection` 7,
+`adhoc-packages` 4, `bot-conditions` 1, `archived-uses` 1, `github-env` 1) —
+not the "short" list this ADR's `actionlint` precedent (burned to zero,
+#12411) reached before it could be considered for gating. Promoting zizmor
+to `CI Gate` now would block every PR on findings nobody has reviewed yet,
+each burn-down PR would need to touch `.github/zizmor.yml` and the pin test
+in the same commit as its fix (true already, but currently without gate
+pressure), and several remaining `artipacked` findings are deliberately
+risk-accepted (a job's only post-checkout git operation is a bare `git push`
+using the credential `actions/checkout` persisted — see
+`rialto-web-e2e.yml`'s `publish-visual-diffs` job) rather than bugs to fix,
+so a naive "allowlist must hit zero" gate would never close.
+
+Third pass (#12421): the allowlist went from 80 to 63 entries
+(`template-injection` and `excessive-permissions` are clear, `adhoc-packages`
+is 2, `archived-uses` is gone). What remains is blocked for a reason per rule:
+
+- `self-repository` (24): actionlint 1.7.12, itself a gate, rejects `$/` `uses:`.
+- `artipacked` (18): each job pushes with the persisted checkout credential.
+- `dangerous-triggers` (17): the privileged trigger is the workflow's design.
+- `adhoc-packages` (2): `changelog.yml` and `ci.yml` install tools that are not in the lockfile.
+- `bot-conditions` (1): `github.actor` also stops human pushes to a Dependabot PR
+  from auto-merging; zizmor's `user.login` rewrite would drop that.
+- `github-env` (1): `pulumi-up.yml` adds the pinned Pulumi CLI to `GITHUB_PATH`.
+
+Re-evaluate once `artipacked`, `dangerous-triggers` and `self-repository` —
+the three largest rules — are each burned down to only their risk-accepted
+residual, and record the next decision here rather than opening a new ADR.
+
 ## Alternatives
 
 - **actionlint:** rejected for this check. It validates syntax, expressions and shell, and has no rule for missing timeouts, missing `permissions:` or missing concurrency. It remains a possible complement.
@@ -40,4 +82,6 @@ A new workflow, or a new job in an existing one, that regresses any rule fails `
 - Enforcing check: `scripts/check-workflow-hygiene.mjs` (test: `scripts/__tests__/check-workflow-hygiene.test.mjs`)
 - Ratchet allowlist: `scripts/workflow-hygiene-allowlist.json`
 - Pattern followed: ADR-063, `scripts/check-action-pins.mjs`
+- Also enforced by: actionlint 1.7.12 (#12089), pinned by version and sha256 in `.github/workflows/workflow-lint.yml`, path-filtered to `.github/workflows/**`; ignore list `.github/actionlint.yaml` burned down to zero (#12411; test: `scripts/__tests__/workflow-lint-pin.test.mjs`, fails if any entry returns)
+- Also enforced by: zizmor 1.33.1 (#12412), pinned by version and sha256 in the `zizmor` job of `.github/workflows/workflow-lint.yml`, run `--offline` and advisory (not a `CI Gate` need); ratcheted allowlist `.github/zizmor.yml` of rule plus workflow-file entries (same test, fails if the list grows)
 - Also enforced by: `scripts/check-adr-index.mjs` (test: `scripts/__tests__/check-adr-index.test.mjs`), the same ratchet applied to `docs/adr/README.md` against the ADR files; allowlist `scripts/adr-index-allowlist.json`

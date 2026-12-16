@@ -59,10 +59,12 @@ jobs:
           AUTHOR=$(git log -1 --format='%an' "$AGENT_SHA")
           SUBJECT=$(git log -1 --format='%s' "$AGENT_SHA")
 
-          echo "agent_sha=$AGENT_SHA" >> "$GITHUB_OUTPUT"
-          echo "short_sha=$SHORT_SHA" >> "$GITHUB_OUTPUT"
-          echo "author=$AUTHOR" >> "$GITHUB_OUTPUT"
-          echo "subject=$SUBJECT" >> "$GITHUB_OUTPUT"
+          {
+            echo "agent_sha=$AGENT_SHA"
+            echo "short_sha=$SHORT_SHA"
+            echo "author=$AUTHOR"
+            echo "subject=$SUBJECT"
+          } >> "$GITHUB_OUTPUT"
 
           echo "=== DRILL: Target commit ==="
           echo "  SHA:     $AGENT_SHA"
@@ -231,10 +233,12 @@ jobs:
             fi
           fi
 
-          echo "is_agent=$IS_AGENT" >> "$GITHUB_OUTPUT"
-          echo "no_rollback=$NO_ROLLBACK" >> "$GITHUB_OUTPUT"
-          echo "commit_sha=$HEAD_SHA" >> "$GITHUB_OUTPUT"
-          echo "author=$AUTHOR" >> "$GITHUB_OUTPUT"
+          {
+            echo "is_agent=$IS_AGENT"
+            echo "no_rollback=$NO_ROLLBACK"
+            echo "commit_sha=$HEAD_SHA"
+            echo "author=$AUTHOR"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Create revert PR
         if: steps.agent-check.outputs.is_agent == 'true' && steps.agent-check.outputs.no_rollback != 'true' && steps.smoke-gate.outputs.should_auto_revert == 'true'
@@ -252,7 +256,7 @@ jobs:
           if git revert --no-edit "$COMMIT_SHA"; then
             git push origin "$REVERT_BRANCH"
 
-            gh pr create \
+            PR_URL=$(gh pr create \
               --base main \
               --title "revert: auto-rollback agent commit ${SHORT_SHA}" \
               --body "## Auto-Rollback
@@ -269,11 +273,18 @@ jobs:
           2. Merge to restore stability
           3. Investigate the original change
           4. File a new issue if the original intent was valid" \
-              --label "agent-regression"
+              --label "agent-regression")
 
             # GITHUB_TOKEN-authored PRs don't trigger the pull_request event, so
             # CI Gate would never report and this rollback could not be merged.
             gh workflow run ci.yml --ref "$REVERT_BRANCH"
+
+            # tier-classifier.yml is dispatched by hand for the same reason: a
+            # GITHUB_TOKEN/AUTOMATION_PAT-authored PR fires no `pull_request(_target)`
+            # event (#3684), so no tier:* label would land and merge-guard.mjs
+            # would fail closed forever (#4070, mirrors drift-fix.yml). Never
+            # pass --ref: the classifier fails closed off the default branch.
+            gh workflow run tier-classifier.yml -f "pr=$(basename "$PR_URL")"
 
             echo "Revert PR created for agent commit ${SHORT_SHA}"
           else

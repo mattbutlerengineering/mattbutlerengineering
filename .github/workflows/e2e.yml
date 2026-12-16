@@ -61,6 +61,7 @@ jobs:
       # `scripts/__tests__/e2e-changed-suites-blobless.test.mjs`.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0
           filter: blob:none
 
@@ -188,6 +189,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       # Fails fast, before any install/build work, if the secret is anything
       # other than empty (not yet provisioned) or a publishable key. Guards
@@ -204,7 +207,7 @@ jobs:
           esac
 
       - name: Install pnpm
-        run: npm install -g pnpm@9
+        uses: pnpm/action-setup@a8198c4bff370c8506180b035930dea56dbd5288 # v5
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -286,9 +289,11 @@ jobs:
       # of a crash (issue #3309). Bounded retry so a broken container fails
       # fast with a one-line cause instead of a 49% test-failure smear.
       - name: Wait for Redis
+        env:
+          REDIS_CONTAINER: ${{ job.services.redis.id }}
         run: |
-          for i in $(seq 1 30); do
-            reply=$(docker exec ${{ job.services.redis.id }} redis-cli ping 2>/dev/null || true)
+          for _ in $(seq 1 30); do
+            reply=$(docker exec "${REDIS_CONTAINER}" redis-cli ping 2>/dev/null || true)
             if [ "$reply" = "PONG" ]; then
               echo "redis healthy (PING -> PONG)"
               exit 0
@@ -306,7 +311,7 @@ jobs:
           wait_for_health() {
             name="$1"
             url="$2"
-            for i in $(seq 1 60); do
+            for _ in $(seq 1 60); do
               # `|| true` keeps the loop alive under `set -e` when curl exits
               # non-zero (e.g. connection refused while the service is booting).
               http_code=$(curl -s -o /dev/null -w "%{http_code}" "$url" || true)
@@ -341,8 +346,10 @@ jobs:
           E2E_AUTH_PASSWORD: ${{ secrets.E2E_AUTH_PASSWORD }}
 
       - name: Run E2E tests
-        run: pnpm --dir apps/hospitality test:e2e --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+        run: pnpm --dir apps/hospitality test:e2e --shard="${SHARD}/${SHARD_TOTAL}"
         env:
+          SHARD: ${{ matrix.shard }}
+          SHARD_TOTAL: ${{ strategy.job-total }}
           # Test-count share of each shard, in shard order (#10014). Shards are
           # contiguous slices of the file-ordered tests, and 1:1:1 gave
           # 22.4 / 11.8 / 15.2 min (run 46069938962) because the availability
@@ -372,6 +379,12 @@ jobs:
           E2E_AUTH0_AUDIENCE: ${{ secrets.E2E_AUTH0_AUDIENCE }}
           E2E_AUTH_EMAIL: ${{ secrets.E2E_AUTH_EMAIL }}
           E2E_AUTH_PASSWORD: ${{ secrets.E2E_AUTH_PASSWORD }}
+
+      # List specs that passed only on retry (#12372). Informational: never fails the job.
+      - name: Summarize flaky specs
+        if: always()
+        continue-on-error: true
+        run: node scripts/e2e-flaky-specs.mjs apps/hospitality/playwright-results.json >> "$GITHUB_STEP_SUMMARY"
 
       # On any E2E failure, write a structured summary to $GITHUB_STEP_SUMMARY so
       # one glance classifies the failure mode: backend boot failure, auth/seed
@@ -551,6 +564,8 @@ jobs:
       statuses: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Publish Hospitality E2E commit status
         if: inputs.head_sha != '' && github.sha == inputs.head_sha
@@ -601,9 +616,11 @@ jobs:
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Install pnpm
-        run: npm install -g pnpm@9
+        uses: pnpm/action-setup@a8198c4bff370c8506180b035930dea56dbd5288 # v5
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -688,9 +705,11 @@ jobs:
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Install pnpm
-        run: npm install -g pnpm@9
+        uses: pnpm/action-setup@a8198c4bff370c8506180b035930dea56dbd5288 # v5
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:

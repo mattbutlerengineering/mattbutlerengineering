@@ -4,7 +4,7 @@ import { Stage, Layer } from "react-konva";
 import { useTranslation } from "react-i18next";
 import { Text } from "@mattbutlerengineering/rialto";
 import type { KonvaEventObject } from "konva/lib/Node";
-import type { Table, FloorPlan, WallLayout } from "@mbe/types";
+import type { Table, FloorPlan, PresenceMarker, WallLayout } from "@mbe/types";
 import { TableShape } from "./TableShape";
 import { WallShape } from "./WallShape.js";
 import { PlanFloor } from "./PlanFloor.js";
@@ -12,6 +12,7 @@ import { SectionZone, type SectionZoneData } from "./SectionZone.js";
 import { useSectionLabelTheme } from "./section-label-theme.js";
 import { useFloorTextures } from "../../hooks/useFloorTextures.js";
 import { TableSelectionOverlay } from "./TableSelectionOverlay.js";
+import { PresenceOverlay } from "./PresenceOverlay.js";
 import {
   CANVAS_WIDTH,
   CANVAS_HEIGHT,
@@ -92,6 +93,16 @@ export interface FloorPlanCanvasProps {
    */
   guestSignalBadges?: ReadonlyMap<string, GuestSignalBadge>;
   /**
+   * Coworker presence by table id (Host Stand): a coloured ring plus initials chips on each
+   * table. Omitted = nothing renders, matching the `tableStatuses` no-regression contract.
+   */
+  presence?: ReadonlyMap<string, readonly PresenceMarker[]>;
+  /**
+   * Hover, touch-down or keyboard focus on a table reports its id; leaving reports null.
+   * Omitted = nothing is reported and no handlers are attached.
+   */
+  onTableFocus?: (tableId: string | null) => void;
+  /**
    * Called when Delete/Backspace is pressed while focus is inside the
    * canvas with a table selected. Omitted = the canvas does not handle
    * delete. Keyboard handling is focus-scoped (not a window listener), so
@@ -110,7 +121,35 @@ export interface FloorPlanCanvasProps {
   onWallEndpointMove?: (wallId: string, end: WallEnd, p: Point) => void;
   /** Outlines of a chat proposal's changes, drawn over the tables; omitted = none. */
   ghosts?: readonly TableGhost[];
+  /**
+   * Host Stand seat drag: while set, a party is being dragged and every table NOT in the set dims.
+   * Omitted = nothing dims and no drop listener is attached.
+   */
+  dragCandidateTableIds?: ReadonlySet<string>;
+  /** Pointer released during a seat drag: the table under it, or null over empty floor. */
+  onTableDrop?: (tableId: string | null) => void;
+  /**
+   * Host Stand keyboard pick-up: the table whose button holds focus. Set while a party is picked
+   * up; the canvas moves focus there when it changes.
+   */
+  focusTableId?: string | null;
+  /**
+   * Arrows, Enter and Escape on a table while a party is picked up. Omitted = those keys keep
+   * their usual meaning. Tab is never handled, so focus cannot get trapped.
+   */
+  onCandidateKey?: (action: CandidateKeyAction) => void;
 }
+
+export type CandidateKeyAction = "next" | "prev" | "place" | "cancel";
+
+const CANDIDATE_KEYS: Readonly<Record<string, CandidateKeyAction>> = {
+  ArrowRight: "next",
+  ArrowDown: "next",
+  ArrowLeft: "prev",
+  ArrowUp: "prev",
+  Enter: "place",
+  Escape: "cancel",
+};
 
 export function FloorPlanCanvas({
   floorPlan,
@@ -122,6 +161,8 @@ export function FloorPlanCanvas({
   tableStatuses,
   isStale = false,
   guestSignalBadges,
+  presence,
+  onTableFocus,
   onDeleteRequest,
   onAnnounce,
   sections = [],
@@ -130,6 +171,10 @@ export function FloorPlanCanvas({
   onWallSelect,
   onWallEndpointMove,
   ghosts = [],
+  dragCandidateTableIds,
+  onTableDrop,
+  focusTableId,
+  onCandidateKey,
 }: FloorPlanCanvasProps) {
   const { t } = useTranslation();
   const instructionsId = useId();
@@ -137,6 +182,48 @@ export function FloorPlanCanvas({
   const [dimensions, setDimensions] = useState({ width: CANVAS_WIDTH, height: CANVAS_HEIGHT });
   const [draggingTableId, setDraggingTableId] = useState<string | null>(null);
   const [scale, setScale] = useState(1);
+
+  // Seat drag drop: hit-test the keyboard overlay's per-table buttons (they coincide with the
+  // shapes and follow the canvas scale) against the pointer-up position.
+  const onTableDropRef = useRef(onTableDrop);
+  useEffect(() => {
+    onTableDropRef.current = onTableDrop;
+  }, [onTableDrop]);
+  const dragActive = dragCandidateTableIds !== undefined;
+  useEffect(() => {
+    if (!dragActive) return;
+    const onUp = (event: PointerEvent) => {
+      const buttons = containerRef.current?.querySelectorAll<HTMLElement>("[data-table-id]") ?? [];
+      let hit: string | null = null;
+      for (const button of buttons) {
+        const r = button.getBoundingClientRect();
+        if (
+          event.clientX >= r.left &&
+          event.clientX <= r.right &&
+          event.clientY >= r.top &&
+          event.clientY <= r.bottom
+        ) {
+          hit = button.dataset.tableId ?? null;
+          break;
+        }
+      }
+      onTableDropRef.current?.(hit);
+    };
+    window.addEventListener("pointerup", onUp);
+    return () => window.removeEventListener("pointerup", onUp);
+  }, [dragActive]);
+
+  // Keyboard pick-up: focus follows the host's chosen candidate table.
+  useEffect(() => {
+    if (!focusTableId) return;
+    const buttons = containerRef.current?.querySelectorAll<HTMLElement>("[data-table-id]") ?? [];
+    for (const button of buttons) {
+      if (button.dataset.tableId === focusTableId) {
+        button.focus();
+        return;
+      }
+    }
+  }, [focusTableId]);
 
   // Floor textures are loaded once for the whole canvas, not per zone, so two
   // sections sharing a material share one image and one request.
@@ -216,6 +303,15 @@ export function FloorPlanCanvas({
     [onTableSelect]
   );
 
+  // Stable identity (read through a ref) so TableShape's memo holds when the caller re-renders.
+  const onTableFocusRef = useRef(onTableFocus);
+  useEffect(() => {
+    onTableFocusRef.current = onTableFocus;
+  }, [onTableFocus]);
+  const handleHover = useCallback((tableId: string | null) => {
+    onTableFocusRef.current?.(tableId);
+  }, []);
+
   // Stable identity so WallShape's memo holds across canvas re-renders.
   const handleWallSelect = useCallback((id: string) => onWallSelect?.(id), [onWallSelect]);
 
@@ -231,6 +327,12 @@ export function FloorPlanCanvas({
 
   const handleKeyDown = useCallback(
     (e: ReactKeyboardEvent<HTMLDivElement>) => {
+      const candidateAction = onCandidateKey ? CANDIDATE_KEYS[e.key] : undefined;
+      if (candidateAction) {
+        e.preventDefault();
+        onCandidateKey?.(candidateAction);
+        return;
+      }
       // Cheap guards first: read-only canvases and unselected state never act,
       // and a handler further down the tree that already consumed the key wins.
       if (readOnly || !selectedTableId || e.defaultPrevented) return;
@@ -271,6 +373,7 @@ export function FloorPlanCanvas({
       onAnnounce?.(t("floorPlan.canvas.moved", { name: table.name, x, y }));
     },
     [
+      onCandidateKey,
       readOnly,
       selectedTableId,
       tables,
@@ -373,7 +476,9 @@ export function FloorPlanCanvas({
                 onSelect={handleSelect}
                 onDragStart={handleDragStart}
                 onDragEnd={handleDragEnd}
+                onHover={onTableFocus ? handleHover : undefined}
                 status={displayStatuses?.get(table.id)}
+                dimmed={dragCandidateTableIds ? !dragCandidateTableIds.has(table.id) : false}
                 stageScale={scale}
               />
             ))}
@@ -403,7 +508,10 @@ export function FloorPlanCanvas({
           onSelect={handleSelect}
           tableStatuses={displayStatuses}
           guestSignalBadges={guestSignalBadges}
+          onTableFocus={onTableFocus}
         />
+
+        {presence && <PresenceOverlay tables={tables} scale={scale} presence={presence} />}
 
         {/* Empty state */}
         {tables.length === 0 && (

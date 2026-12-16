@@ -216,6 +216,20 @@ describe("InvitePage", () => {
     expect(screen.getByText(/ask the person who invited you/i)).toBeDefined();
   });
 
+  it.each([408, 429])(
+    "says the house is busy, not that the link is bad, on a %i",
+    async (code) => {
+      mockFetch.mockImplementation(async () =>
+        json(code, { type: "about:blank", title: "x", status: code })
+      );
+      renderPage();
+
+      await screen.findByRole("heading", { name: "We're slammed right now." }, { timeout: 15_000 });
+      expect(screen.getByRole("button", { name: "Try again" })).toBeDefined();
+    },
+    20_000
+  );
+
   it("renders a retryable error state for a server error, not not-found", async () => {
     mockFetch.mockResolvedValueOnce(
       json(500, { type: "about:blank", title: "Internal Server Error", status: 500 })

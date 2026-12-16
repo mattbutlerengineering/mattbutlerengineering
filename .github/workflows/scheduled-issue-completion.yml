@@ -53,10 +53,8 @@ concurrency:
   group: scheduled-issue-completion
   cancel-in-progress: false
 
-permissions:
-  contents: write
-  issues: write
-  pull-requests: write
+# Scopes are granted per job; a new job gets none until it asks.
+permissions: {}
 
 jobs:
   # Deciding "no key" inside the agent step meant it warned, exited 0, and the
@@ -98,6 +96,10 @@ jobs:
     # Skipped, not silently passed, when the credential is absent — see the
     # preflight job's comment.
     if: needs.preflight.outputs.has_key == 'true'
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
@@ -107,6 +109,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
         with:
+          persist-credentials: false
           fetch-depth: 0
 
       - name: Setup pnpm

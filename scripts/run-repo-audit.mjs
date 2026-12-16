@@ -91,6 +91,11 @@ export const REPO_AUDIT_CHECKS = [
     args: ["scripts/check-dockerfile-hygiene.mjs"],
   },
   {
+    name: "check-resource-allowlist-ratchet",
+    command: "node",
+    args: ["scripts/check-resource-allowlist-ratchet.mjs"],
+  },
+  {
     name: "check-wrangler-config",
     command: "node",
     args: ["scripts/check-wrangler-config.mjs"],
@@ -126,6 +131,7 @@ export const REPO_AUDIT_CHECKS = [
     args: ["scripts/check-workflow-paths-coverage.mjs"],
   },
   { name: "check-hook-wiring", command: "node", args: ["scripts/check-hook-wiring.mjs"] },
+  { name: "check-agent-config", command: "node", args: ["scripts/check-agent-config.mjs"] },
   { name: "check-hooks-active", command: "node", args: ["scripts/check-hooks-active.mjs"] },
   {
     name: "check-cursorrules-drift",

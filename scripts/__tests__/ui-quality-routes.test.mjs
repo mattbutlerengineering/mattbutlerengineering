@@ -47,9 +47,9 @@ describe("hospitality adapter", () => {
   const rows = extractApp("hospitality", io);
   const byRoute = Object.fromEntries(rows.map((r) => [r.route, r]));
 
-  it("yields 48 route templates (46 leaf paths + 3 index routes, one of which shares `onboarding`)", () => {
-    expect(rows).toHaveLength(48);
-    expect(new Set(rows.map((r) => r.route)).size).toBe(48);
+  it("yields 49 route templates (47 leaf paths + 3 index routes, one of which shares `onboarding`)", () => {
+    expect(rows).toHaveLength(49);
+    expect(new Set(rows.map((r) => r.route)).size).toBe(49);
   });
 
   it("reads the closing summary at `night` (#9483)", () => {
@@ -112,15 +112,15 @@ describe("hospitality adapter", () => {
     expect(byRoute["reservations/manage"].auth).toBe("public");
     expect(byRoute["timeline"].auth).toBe("auth0");
     expect(byRoute["/"].auth).toBe("auth0");
-    expect(rows.filter((r) => r.auth === "auth0")).toHaveLength(42);
+    expect(rows.filter((r) => r.auth === "auth0")).toHaveLength(43);
   });
 
   it("classifies callback as a redirect and * as not-found", () => {
     expect(byRoute["callback"].kind).toBe("redirect");
     expect(byRoute["*"].kind).toBe("not-found");
     expect(byRoute["timeline"].kind).toBe("page");
-    // 33 since the Availability map became a redirect (#10032); 34 with Explain this day (#10047), 35 with Terminology (#10031); the floor-plan routes moved under Availability and the old two became redirects, still 35 (#9944 S3); 36 with Special dates (#9944 S2c); 37 with Compare services (#9944 S2b); 38 with the gate walkthrough (#10474). 41 with the public proposal page (#11813).
-    expect(rows.filter((r) => r.kind === "page")).toHaveLength(41);
+    // 33 since the Availability map became a redirect (#10032); 34 with Explain this day (#10047), 35 with Terminology (#10031); the floor-plan routes moved under Availability and the old two became redirects, still 35 (#9944 S3); 36 with Special dates (#9944 S2c); 37 with Compare services (#9944 S2b); 38 with the gate walkthrough (#10474). 41 with the public proposal page (#11813), 42 with Host stand (#12380).
+    expect(rows.filter((r) => r.kind === "page")).toHaveLength(42);
     // /setup/hours moved to the Availability page (#7513); the old path stays as a <Navigate>.
     expect(byRoute["setup/hours"].kind).toBe("redirect");
     // /setup moved to the Availability map (#8864), then the hub (#10032); it stays a redirect.
@@ -295,7 +295,7 @@ describe("routes.mjs all", () => {
       .trimEnd()
       .split("\n")
       .map((l) => JSON.parse(l));
-    expect(rows).toHaveLength(48 + 13 + 159);
+    expect(rows).toHaveLength(49 + 13 + 159);
     const keys = rows.map((r) => `${r.app}\u0000${r.route}`);
     expect(keys).toEqual([...keys].sort());
     expect([...new Set(rows.map((r) => r.app))]).toEqual([

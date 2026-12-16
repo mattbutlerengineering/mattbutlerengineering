@@ -181,6 +181,8 @@ export interface RialtoMessages {
   readonly dropFilesHint: string;
   /** FileUpload rejection: more files than `maxFiles` allows. */
   readonly tooManyFiles: (max: number) => string;
+  /** FileUpload rejection: name, size and lastModified match a file already listed. */
+  readonly fileAlreadyAdded: string;
   /** FileUpload per-file rejection line, e.g. "menu.png: File type not accepted". */
   readonly fileRejected: (name: string, reason: string) => string;
   /** FileUpload live announcement after files are added. */
@@ -245,6 +247,16 @@ export interface RialtoMessages {
   readonly send: string;
   /** ChatPanel button that stops a streaming reply. */
   readonly stop: string;
+  /** ChatPanel microphone button that starts dictation. */
+  readonly voiceStart: string;
+  /** ChatPanel microphone button that stops dictation. */
+  readonly voiceStop: string;
+  /** ChatPanel status shown while the microphone is listening. */
+  readonly voiceListening: string;
+  /** ChatPanel message when the browser blocks the microphone. */
+  readonly voiceBlocked: string;
+  /** ChatPanel message when dictation stops for any other reason. */
+  readonly voiceFailed: string;
   /** ChatPanel button that ends the conversation and starts an empty one. */
   readonly newChat: string;
   /** ChatPanel button above the first message when older stored messages can be loaded. */
@@ -255,6 +267,26 @@ export interface RialtoMessages {
   readonly chatSavingElsewhere: string;
   /** ChatPanel: why Confirm and Retry are disabled during another chat's confirmed write. */
   readonly chatHeldElsewhere: string;
+  /** ChatPanel button that starts handing the conversation to a manager. */
+  readonly handoffAction: string;
+  /** ChatPanel handoff card title, asking staff to confirm. */
+  readonly handoffTitle: string;
+  /** ChatPanel handoff card label for why the conversation is handed off. */
+  readonly handoffReason: string;
+  /** ChatPanel handoff card label for the AI summary. */
+  readonly handoffSummary: string;
+  /** ChatPanel handoff card label for the suggested next step. */
+  readonly handoffNextStep: string;
+  /** ChatPanel handoff card confirm button. */
+  readonly handoffConfirm: string;
+  /** ChatPanel handoff card confirm button while the handoff is sent. */
+  readonly handoffSending: string;
+  /** ChatPanel handoff waiting state; `manager` is who the host named, if anyone. */
+  readonly handoffWaiting: (manager?: string) => string;
+  /** ChatPanel link to the conversation transcript on the handoff card. */
+  readonly handoffTranscript: string;
+  /** ChatPanel error when the handoff was not sent; the composer stays on. */
+  readonly handoffFailed: string;
   /** ChatPanel note under a message that waits for the reply in flight to finish. */
   readonly chatQueued: string;
   /** Status region text while the agent works on a reply. */
@@ -547,6 +579,7 @@ export const enUS: RialtoMessages = {
   chooseFiles: "Choose files",
   dropFilesHint: "or drop files here",
   tooManyFiles: (max) => `Only ${max} ${max === 1 ? "file" : "files"} allowed`,
+  fileAlreadyAdded: "Already added",
   fileRejected: (name, reason) => `${name}: ${reason}`,
   filesAdded: (count) => `${count} ${count === 1 ? "file" : "files"} added`,
   filesRejected: (count) => `${count} ${count === 1 ? "file" : "files"} rejected`,
@@ -579,12 +612,27 @@ export const enUS: RialtoMessages = {
   chatPlaceholder: "Ask about availability, reservations...",
   send: "Send",
   stop: "Stop",
+  voiceStart: "Start voice input",
+  voiceStop: "Stop voice input",
+  voiceListening: "Listening…",
+  voiceBlocked: "The microphone is blocked. Allow it in your browser settings to dictate.",
+  voiceFailed: "Voice input stopped. Try again.",
   newChat: "New chat",
   earlierMessages: "Show earlier messages",
   chatSaving:
     "Saving a change. Start a new chat once it finishes. If it does not, reload and check that it saved.",
   chatSavingElsewhere: "Another chat is saving a change. Send once it finishes.",
   chatHeldElsewhere: "Another chat is saving a change. Wait for it to finish.",
+  handoffAction: "Hand off to manager",
+  handoffTitle: "Hand off to a manager?",
+  handoffReason: "Reason",
+  handoffSummary: "Summary",
+  handoffNextStep: "Suggested next step",
+  handoffConfirm: "Hand off",
+  handoffSending: "Handing off",
+  handoffWaiting: (manager) => (manager ? `Waiting for ${manager}` : "Waiting for a manager"),
+  handoffTranscript: "View transcript",
+  handoffFailed: "The handoff did not go through. Nothing was sent. Try again.",
   chatQueued: "Sends when the reply finishes",
   chatGenerating: "Generating reply",
   chatReplyReady: "Reply ready",

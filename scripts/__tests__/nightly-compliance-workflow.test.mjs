@@ -247,6 +247,15 @@ describe("nightly-compliance.yml Run gating scripts step", () => {
     );
   });
 
+  // The nightly job never runs `pnpm build`, so under CI=true check-sri-built
+  // reports "dist missing after build" for every app: a false drift issue
+  // each night (#12342). CI's Build job runs it via repo-audit after the build.
+  it("excludes check-sri-built, which needs built dist output the nightly never makes", () => {
+    const excludedBlock = step.match(/excluded=\(([\s\S]*?)\n\s*\)/);
+    const excludedNames = [...excludedBlock[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+    expect(excludedNames).toContain("check-sri-built");
+  });
+
   it("still captures each script's exit status via if, not a masked bare call", () => {
     expect(step).toMatch(/if node "\$script"[^\n]*; then/);
   });
@@ -349,7 +358,8 @@ describe("nightly-compliance.yml Close superseded nightly-compliance issues step
   // identical issues stayed open across 09-02 to 09-16.
   it("runs the sweep script, excluding this run's own filed/matched issue", () => {
     expect(step).toMatch(/node scripts\/sweep-nightly-compliance\.mjs/);
-    expect(step).toMatch(/--exclude-issue "\$\{\{ steps\.file-issue\.outputs\.issue-number \}\}"/);
+    expect(step).toMatch(/--exclude-issue "\$\{ISSUE_NUMBER\}"/);
+    expect(closeStep.env.ISSUE_NUMBER).toBe("${{ steps.file-issue.outputs.issue-number }}");
   });
 
   it("links the sweep to the newest issue, not a silent close", () => {

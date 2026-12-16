@@ -24,6 +24,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
         with:
+          persist-credentials: false
           fetch-depth: 0
 
       - name: Scan for new reflections and memory entries
@@ -63,9 +64,11 @@ jobs:
             echo "$ALL_FILES"
             echo "has_updates=true" >> "$GITHUB_OUTPUT"
 
-            echo "files<<FILES_EOF" >> "$GITHUB_OUTPUT"
-            echo "$ALL_FILES" >> "$GITHUB_OUTPUT"
-            echo "FILES_EOF" >> "$GITHUB_OUTPUT"
+            {
+              echo "files<<FILES_EOF"
+              echo "$ALL_FILES"
+              echo "FILES_EOF"
+            } >> "$GITHUB_OUTPUT"
           fi
 
       - name: Extract learnings summary
@@ -89,10 +92,12 @@ jobs:
           if [ -z "$SUMMARY" ]; then
             echo "has_learnings=false" >> "$GITHUB_OUTPUT"
           else
-            echo "has_learnings=true" >> "$GITHUB_OUTPUT"
-            echo "summary<<SUMMARY_EOF" >> "$GITHUB_OUTPUT"
-            echo -e "$SUMMARY" >> "$GITHUB_OUTPUT"
-            echo "SUMMARY_EOF" >> "$GITHUB_OUTPUT"
+            {
+              echo "has_learnings=true"
+              echo "summary<<SUMMARY_EOF"
+              echo -e "$SUMMARY"
+              echo "SUMMARY_EOF"
+            } >> "$GITHUB_OUTPUT"
           fi
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -118,10 +123,12 @@ jobs:
           fi
 
           if [ -n "$DRIFT_ITEMS" ]; then
-            echo "has_drift=true" >> "$GITHUB_OUTPUT"
-            echo "drift<<DRIFT_EOF" >> "$GITHUB_OUTPUT"
-            echo -e "$DRIFT_ITEMS" >> "$GITHUB_OUTPUT"
-            echo "DRIFT_EOF" >> "$GITHUB_OUTPUT"
+            {
+              echo "has_drift=true"
+              echo "drift<<DRIFT_EOF"
+              echo -e "$DRIFT_ITEMS"
+              echo "DRIFT_EOF"
+            } >> "$GITHUB_OUTPUT"
           else
             echo "has_drift=false" >> "$GITHUB_OUTPUT"
           fi

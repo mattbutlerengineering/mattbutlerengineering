@@ -35,6 +35,7 @@ import { relative, sep, posix } from "node:path";
 import { walkFiles, DEFAULT_IGNORE_DIRS } from "./lib/repo-scan.mjs";
 import { runCheck } from "./lib/fitness-check.mjs";
 import { root } from "./dep-graph-discovery.mjs";
+import { stripComments } from "./lib/strip-comments.mjs";
 
 /**
  * Functions that must have at least one real (non-test) call site under
@@ -71,17 +72,7 @@ export function isTestPath(path) {
   return path.includes("/__tests__/") || /\.test\.(js|mjs|cjs|ts|tsx)$/.test(path);
 }
 
-/**
- * Strips block and line comments so prose mentions (including this very
- * check's own JSDoc, which documents the guarded functions as
- * `updateSurfaceScore()` / `saveInventory()`) can't masquerade as call sites.
- *
- * @param {string} source
- * @returns {string}
- */
-export function stripComments(source) {
-  return source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
-}
+export { stripComments };
 
 /**
  * True when `source` contains a real call expression for `fnName` — i.e.

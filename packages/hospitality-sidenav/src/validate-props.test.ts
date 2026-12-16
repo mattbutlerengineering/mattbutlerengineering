@@ -52,6 +52,12 @@ const REJECTED: readonly (readonly [string, unknown, RegExp])[] = [
   ["a numeric pathname", { ...good(), pathname: 5 }, /pathname/],
   ["a bad direction", { ...good(), direction: "up" }, /direction/],
   ["a string isAdmin", { ...good(), flags: { isAdmin: "yes" } }, /isAdmin/],
+  ["a non-object flags", { ...good(), flags: "admin" }, /flags: expected an object/],
+  [
+    "a non-object readiness",
+    { ...good(), readiness: "operational" },
+    /readiness: expected an object/,
+  ],
   [
     "an unknown status",
     { ...good(), readiness: { status: "bogus", steps: [] } },

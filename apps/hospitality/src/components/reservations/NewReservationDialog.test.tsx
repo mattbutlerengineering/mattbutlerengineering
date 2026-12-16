@@ -169,6 +169,25 @@ describe("NewReservationDialog", () => {
     }
   });
 
+  it("disables Create Reservation when Other party size is invalid, instead of silently keeping the stale size", () => {
+    render(<NewReservationDialog {...defaultProps} />);
+
+    fireEvent.change(screen.getByLabelText(/other party size/i), { target: { value: "0" } });
+
+    expect(screen.getByRole("button", { name: "Create Reservation" })).toBeDisabled();
+  });
+
+  it("re-enables Create Reservation once Other is corrected to a valid size", () => {
+    render(<NewReservationDialog {...defaultProps} />);
+
+    const otherField = screen.getByLabelText(/other party size/i);
+    fireEvent.change(otherField, { target: { value: "0" } });
+    expect(screen.getByRole("button", { name: "Create Reservation" })).toBeDisabled();
+
+    fireEvent.change(otherField, { target: { value: "5" } });
+    expect(screen.getByRole("button", { name: "Create Reservation" })).toBeEnabled();
+  });
+
   it("should exclude inactive tables from the table select", () => {
     render(<NewReservationDialog {...defaultProps} />);
 

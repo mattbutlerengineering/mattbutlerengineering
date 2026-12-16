@@ -41,12 +41,14 @@ concurrency:
 
 permissions:
   contents: read
-  pull-requests: write
 
 jobs:
   detect-changes:
     if: github.event.action != 'closed'
     name: Detect Changed Apps
+    permissions:
+      contents: read
+      pull-requests: read
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
@@ -59,6 +61,8 @@ jobs:
       apps: ${{ steps.check.outputs.apps }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
+        with:
+          persist-credentials: false
 
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v3
         id: filter
@@ -128,6 +132,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
+        with:
+          persist-credentials: false
 
       - uses: pnpm/action-setup@a8198c4bff370c8506180b035930dea56dbd5288 # v5
 
@@ -265,7 +271,7 @@ jobs:
             URLS="${URLS}- **Rialto**: $(cat preview-urls/preview-url-rialto-web/preview-url.txt)\n"
           fi
 
-          BODY=$(printf "## Preview Deployed\n\n${URLS}\n*Auto-deployed. Cleaned up on merge/close.*")
+          BODY=$(printf "## Preview Deployed\n\n%b\n*Auto-deployed. Cleaned up on merge/close.*" "$URLS")
 
           # jq does projection only; the decision — including the
           # github-actions[bot] author check — is scripts/preview-comment.mjs,

@@ -3,7 +3,14 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, act } from "@testing-library/react";
 import { GuestDetailsForm } from "./GuestDetailsForm.js";
 import enUS from "../../i18n/catalogs/en-US.json";
-import type { TimeSlot, ReservationHold } from "@mbe/types";
+import {
+  GUEST_EMAIL_MAX_LENGTH,
+  GUEST_NAME_MAX_LENGTH,
+  GUEST_NOTES_MAX_LENGTH,
+  GUEST_PHONE_MAX_LENGTH,
+  type TimeSlot,
+  type ReservationHold,
+} from "@mbe/types";
 
 const mockSlot: TimeSlot = {
   time: "2025-01-01T18:00:00.000Z",
@@ -43,6 +50,7 @@ vi.mock("@mattbutlerengineering/rialto", async () => {
     type?: string;
     id?: string;
     autoComplete?: string;
+    maxLength?: number;
     "aria-describedby"?: string;
   };
   // Mirrors rialto's Input wiring: the control id (explicit or derived), its
@@ -62,6 +70,7 @@ vi.mock("@mattbutlerengineering/rialto", async () => {
     type,
     id,
     autoComplete,
+    maxLength,
     ...rest
   }: MockInputProps) => {
     const testId = label?.toLowerCase().replace(/\s/g, "-");
@@ -89,6 +98,7 @@ vi.mock("@mattbutlerengineering/rialto", async () => {
           onChange={onChange}
           onBlur={onBlur}
           placeholder={placeholder}
+          maxLength={maxLength}
         />
         {hint && <span id={`${inputId}-hint`}>{hint}</span>}
       </div>
@@ -102,12 +112,14 @@ vi.mock("@mattbutlerengineering/rialto", async () => {
       onChange,
       rows,
       placeholder,
+      maxLength,
     }: {
       label?: string;
       value?: string;
       onChange?: (e: any) => void;
       rows?: number;
       placeholder?: string;
+      maxLength?: number;
     }) => (
       <div data-testid="textarea-wrapper">
         {/* Mirrors rialto's TextArea, whose visible label is tied to the control. */}
@@ -119,6 +131,7 @@ vi.mock("@mattbutlerengineering/rialto", async () => {
           onChange={onChange}
           rows={rows}
           placeholder={placeholder}
+          maxLength={maxLength}
         />
       </div>
     ),
@@ -170,6 +183,10 @@ vi.mock("@mattbutlerengineering/rialto", async () => {
     ),
   };
 });
+
+function nameTooLongMessage(): string {
+  return enUS.bookingWidget.details.nameTooLong.replace("{{max}}", String(GUEST_NAME_MAX_LENGTH));
+}
 
 /** Fire email blur + advance 300ms debounce + flush async microtasks */
 async function triggerRecognition(emailInput: HTMLElement, email: string) {
@@ -302,6 +319,34 @@ describe("GuestDetailsForm", () => {
     expect(screen.getByTestId("name")).toBeRequired();
   });
 
+  it("caps Name at the public API maximum", () => {
+    render(<GuestDetailsForm {...defaultProps} />);
+    expect(screen.getByTestId("name").getAttribute("maxlength")).toBe(
+      String(GUEST_NAME_MAX_LENGTH)
+    );
+  });
+
+  it("caps Email at the public API maximum", () => {
+    render(<GuestDetailsForm {...defaultProps} />);
+    expect(screen.getByTestId("email").getAttribute("maxlength")).toBe(
+      String(GUEST_EMAIL_MAX_LENGTH)
+    );
+  });
+
+  it("caps Phone at the public API maximum", () => {
+    render(<GuestDetailsForm {...defaultProps} />);
+    expect(screen.getByTestId("phone").getAttribute("maxlength")).toBe(
+      String(GUEST_PHONE_MAX_LENGTH)
+    );
+  });
+
+  it("caps Special Requests at the public API maximum", () => {
+    render(<GuestDetailsForm {...defaultProps} />);
+    expect(screen.getByTestId("special-requests").getAttribute("maxlength")).toBe(
+      String(GUEST_NOTES_MAX_LENGTH)
+    );
+  });
+
   it("submitting empty shows a Name error, focuses Name, and does not call onSubmit", () => {
     render(<GuestDetailsForm {...defaultProps} />);
     fireEvent.click(screen.getByTestId("submit-button"));
@@ -310,6 +355,66 @@ describe("GuestDetailsForm", () => {
     expect(screen.getByText(enUS.bookingWidget.details.nameRequired)).toBeDefined();
     expect(document.activeElement).toBe(nameInput);
     expect(defaultProps.onSubmit).not.toHaveBeenCalled();
+  });
+
+  it("rejects a whitespace-only name, focuses Name, and does not submit", () => {
+    render(<GuestDetailsForm {...defaultProps} />);
+    const nameInput = screen.getByTestId("name");
+    fireEvent.change(nameInput, { target: { value: "   " } });
+    fireEvent.click(screen.getByTestId("submit-button"));
+    expect(nameInput.getAttribute("aria-invalid")).toBe("true");
+    expect(screen.getByText(enUS.bookingWidget.details.nameRequired)).toBeDefined();
+    expect(screen.queryByText(nameTooLongMessage())).toBeNull();
+    expect(document.activeElement).toBe(nameInput);
+    expect(defaultProps.onSubmit).not.toHaveBeenCalled();
+  });
+
+  it("rejects a name past the maximum, focuses Name, and does not submit", () => {
+    render(<GuestDetailsForm {...defaultProps} />);
+    const nameInput = screen.getByTestId("name");
+    fireEvent.change(nameInput, { target: { value: "A".repeat(GUEST_NAME_MAX_LENGTH + 1) } });
+    fireEvent.change(screen.getByTestId("email"), { target: { value: "test@example.com" } });
+    fireEvent.click(screen.getByTestId("submit-button"));
+    expect(nameInput.getAttribute("aria-invalid")).toBe("true");
+    const error = screen.getByText(nameTooLongMessage());
+    expect(nameInput.getAttribute("aria-describedby")).toBe(error.id);
+    expect(document.activeElement).toBe(nameInput);
+    expect(defaultProps.onSubmit).not.toHaveBeenCalled();
+  });
+
+  it("focuses Name ahead of an empty contact when the name is too long", () => {
+    render(<GuestDetailsForm {...defaultProps} />);
+    const nameInput = screen.getByTestId("name");
+    fireEvent.change(nameInput, { target: { value: "A".repeat(300) } });
+    fireEvent.click(screen.getByTestId("submit-button"));
+    expect(document.activeElement).toBe(nameInput);
+    expect(screen.getByText(nameTooLongMessage())).toBeDefined();
+    expect(screen.getByTestId("email").getAttribute("aria-invalid")).toBe("true");
+    expect(defaultProps.onSubmit).not.toHaveBeenCalled();
+  });
+
+  it("clears the length error once the name is shortened", () => {
+    render(<GuestDetailsForm {...defaultProps} />);
+    const nameInput = screen.getByTestId("name");
+    fireEvent.change(nameInput, { target: { value: "A".repeat(GUEST_NAME_MAX_LENGTH + 1) } });
+    fireEvent.click(screen.getByTestId("submit-button"));
+    fireEvent.change(nameInput, { target: { value: "A".repeat(GUEST_NAME_MAX_LENGTH) } });
+    expect(nameInput.getAttribute("aria-invalid")).toBeNull();
+    expect(screen.queryByText(nameTooLongMessage())).toBeNull();
+  });
+
+  it("submits a name at the maximum length", () => {
+    render(<GuestDetailsForm {...defaultProps} />);
+    const name = "A".repeat(GUEST_NAME_MAX_LENGTH);
+    fireEvent.change(screen.getByTestId("name"), { target: { value: name } });
+    fireEvent.change(screen.getByTestId("email"), { target: { value: "test@example.com" } });
+    fireEvent.click(screen.getByTestId("submit-button"));
+    expect(defaultProps.onSubmit).toHaveBeenCalledWith({
+      name,
+      email: "test@example.com",
+      phone: "",
+      notes: "",
+    });
   });
 
   it("name-only submit shows the contact error, focuses Email, and does not call onSubmit", () => {

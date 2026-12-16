@@ -129,7 +129,7 @@ describe("buildNavSections", () => {
       const sections = buildNavSections(OPERATIONAL_READINESS, false);
       expect(sections.map((s) => [s.label, s.items.map((i) => i.id)])).toEqual([
         [undefined, ["home"]],
-        ["Tonight", ["briefing", "timeline", "reservations", "waitlist"]],
+        ["Tonight", ["briefing", "timeline", "reservations", "waitlist", "host"]],
         ["Guests & insights", ["guests", "night"]],
         ["Manage", ["availability", "menus", "booking-widget"]],
         ["Account", ["profile", "settings", "terminology"]],

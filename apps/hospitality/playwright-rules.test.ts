@@ -6,6 +6,7 @@
 // bulk suppressions: per-file, per-rule counts that may only shrink), which a
 // fixture at a fresh path never matches, so any NEW violation still errors.
 import { ESLint } from "eslint";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -38,8 +39,26 @@ const HEADER = `import { test, expect } from "@playwright/test";\n`;
 const wrap = (body: string) => `${HEADER}test("x", async ({ page }) => {\n${body}\n});\n`;
 
 describe("playwright config", () => {
-  it("records a trace on the first retry", () => {
-    expect(config.use?.trace).toBe("on-first-retry");
+  // Retries are 0, so `on-first-retry` would never record (#12341).
+  it("keeps a trace for a failed test", () => {
+    expect(config.use?.trace).toBe("retain-on-failure");
+  });
+});
+
+// A vitest-only file under e2e/ that Playwright's default testMatch also collects crashes every
+// `playwright test --list` caller (the `rest` leg's @mbe/scripts test task loads it, vitest's
+// `describe` throws "Cannot read properties of undefined (reading 'config')") (#12452).
+describe("vitest-only e2e files stay out of Playwright", () => {
+  const vitestSource = readFileSync(join(import.meta.dirname, "vitest.config.ts"), "utf8");
+  const named = [...vitestSource.matchAll(/"e2e\/([\w-]+\.test\.ts)"/g)].map((m) => m[1]!);
+  const ignored = (config.testIgnore ?? []) as string[];
+
+  it("finds the file-level e2e entries in vitest.config.ts", () => {
+    expect(named.length).toBeGreaterThan(0);
+  });
+
+  it.each(named)("testIgnore names e2e/%s", (file) => {
+    expect(ignored).toContain(`**/${file}`);
   });
 });
 
@@ -70,5 +89,15 @@ describe("e2e lint rules reject new violations", () => {
   it("accepts a clean spec", async () => {
     const clean = wrap(`await expect(page.getByRole("button", { name: "Save" })).toBeVisible();`);
     expect(await ruleIds(clean)).toEqual([]);
+  });
+});
+
+// #12487: a DOM `label.click()` inside `evaluate` skips Playwright's actionability checks, the same
+// bypass as `force: true`. Choice helpers must click through a locator.
+describe("choose-radio helpers", () => {
+  it("click through a locator, never a synthetic DOM click", () => {
+    const source = readFileSync(join(import.meta.dirname, "e2e/helpers/choose-radio.ts"), "utf8");
+    expect(source).not.toMatch(/\.evaluate\(/);
+    expect(source).not.toMatch(/force:\s*true/);
   });
 });

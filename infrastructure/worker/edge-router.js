@@ -302,12 +302,26 @@ export default {
       response = await binding.fetch(appRequest);
     } catch (error) {
       console.error(`Static site error (${routeName}):`, error.message);
-      return brandedErrorPage(503, "Service temporarily unavailable", requestId, nonce, kvPolicy);
+      return brandedErrorPage(
+        503,
+        "Service temporarily unavailable",
+        requestId,
+        nonce,
+        kvPolicy,
+        request.headers.get("Accept-Language")
+      );
     }
 
     // If static site returns 5xx, show branded error
     if (response.status >= 500) {
-      return brandedErrorPage(response.status, "Service error", requestId, nonce, kvPolicy);
+      return brandedErrorPage(
+        response.status,
+        "Service error",
+        requestId,
+        nonce,
+        kvPolicy,
+        request.headers.get("Accept-Language")
+      );
     }
 
     // Rewrite Location headers so redirects use the public domain with prefix.

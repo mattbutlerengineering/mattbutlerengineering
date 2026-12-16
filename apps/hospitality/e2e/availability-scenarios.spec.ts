@@ -1,6 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import { test, expect } from "./fixtures.js";
 import { buildAvailabilityConfigFixture, buildVenueTeamFixture } from "./api-mocks.js";
+import { chooseRadio } from "./helpers/choose-radio.js";
 import { mockClosures } from "./helpers/close-mock.js";
 import type { AvailabilityConfigResponse } from "./helpers/close-mock.js";
 import { mockEmptyVenue } from "./helpers/empty-venue-mock.js";
@@ -258,8 +259,11 @@ test.describe("Availability scenarios (PRD 18)", () => {
     await counter.page.getByRole("button", { name: "Next month" }).click();
     await pickerDay(counter.page, holiday).click();
     await dialog.getByTestId("close-primary").click(); // Next
-    const cancel = counter.page.getByRole("radio", { name: /Cancel, notify & refund/ });
-    await dialog.locator("label").filter({ has: cancel }).click();
+    await chooseRadio(
+      dialog,
+      dialog.getByRole("radio", { name: /Cancel, notify & refund/ }),
+      "Cancel, notify & refund"
+    );
     await dialog.getByTestId("close-primary").click();
 
     await expect.poll(() => state.saved()).not.toBeNull();
@@ -344,8 +348,11 @@ test.describe("Availability scenarios (PRD 18)", () => {
     await expect(pickerDay(page, to)).toBeVisible();
     await pickerDay(counter.page, to).click();
     await dialog.getByTestId("close-primary").click(); // Next
-    const cancel = counter.page.getByRole("radio", { name: /Cancel, notify & refund/ });
-    await dialog.locator("label").filter({ has: cancel }).click();
+    await chooseRadio(
+      dialog,
+      dialog.getByRole("radio", { name: /Cancel, notify & refund/ }),
+      "Cancel, notify & refund"
+    );
     await dialog.getByTestId("close-primary").click();
 
     await expect.poll(() => state.saved()).not.toBeNull();

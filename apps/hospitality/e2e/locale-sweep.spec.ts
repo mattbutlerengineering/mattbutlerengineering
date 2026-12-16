@@ -1133,7 +1133,7 @@ async function openGatedRoute(
   await expect(page.getByText("Unexpected Application Error")).toHaveCount(0);
   // DashboardLayout's ErrorBoundary fallback is translated, so look for it in the locale.
   await expect(
-    page.getByText(label(locale, "layout.errorHeading"), { exact: true }),
+    page.getByText(label(locale, "errorPage.broken.title"), { exact: true }),
     `${route} crashed into the error boundary`
   ).toHaveCount(0);
   // A blank, skeleton-only or crashed page has no heading to find.
@@ -1148,10 +1148,19 @@ for (const locale of LOCALES) {
         sweepTest(
           `${route} @ ${viewport.width}x${viewport.height}`,
           async ({ mockedPage: page, unmocked }) => {
+            // The desktop search-field scan resizes the page about 60 times and refines near
+            // clips at 1px, which on a shared runner outlasts the 30s default (fr-CA guests
+            // @ 1280x720 timed out inside `evaluate` on three main runs, #12459).
+            if (hasSearchField(route) && viewport.width === DESKTOP.width) sweepTest.slow();
             await openGatedRoute(page, unmocked, locale, route, viewport);
             if (route === "waitlist") {
               await expect(page.getByTestId("waitlist-empty")).toHaveCount(0);
               await expect(page.getByText("Priya Shah")).toBeVisible();
+            }
+            if (route === "host") {
+              // The Host Stand's rows and floor must be on screen before the sweep reads them.
+              await expect(page.getByTestId("waitlist-row-wl_sweep_1")).toBeVisible();
+              await expect(page.getByTestId("floor-plan-canvas-wrapper")).toBeVisible();
             }
             await expect(page.locator("html")).toHaveAttribute("lang", locale);
             await sweep(page, locale, route, null, userTextFor(route));

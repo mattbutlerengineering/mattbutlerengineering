@@ -39,6 +39,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
 import { runCheck } from "./lib/fitness-check.mjs";
+import { stripComments } from "./lib/strip-comments.mjs";
 
 /** Reads of pull requests that a token without the scope silently empties. */
 const PR_READ_PATTERNS = [
@@ -53,29 +54,7 @@ const PR_READ_PATTERNS = [
 /** Either scope satisfies the read; `write` implies `read`. */
 const PR_SCOPE = /^\s*pull-requests:\s*(read|write)\s*$/m;
 
-/**
- * Strips comments before matching, in both YAML and JS.
- *
- * Without this the check is wrong in both directions at once, which
- * `visual-diff-ref-sweep.yml` demonstrated on the first run: it grants
- * `pull-requests: read # gh pr list — which PRs are still open`, and that
- * single line both defeated the scope match (the trailing comment broke the
- * end-of-line anchor) and supplied a phantom `gh pr list` for the reader
- * match. A correctly-configured workflow was reported as the bug.
- *
- * A `#` is only a comment when it opens a token, so `--search "#${number}"`
- * survives — that form appears in stale-in-progress.yml's real command and
- * must not be truncated away.
- *
- * @param {string} source
- * @returns {string} source with comment text blanked out
- */
-export function stripComments(source) {
-  return source
-    .replace(/\/\*[\s\S]*?\*\//g, "")
-    .replace(/(^|\s)\/\/[^\n]*/g, "$1")
-    .replace(/(^|\s)#[^\n]*/g, "$1");
-}
+export { stripComments };
 
 /** A workflow with no `permissions:` block keeps the repo default, which is not this bug. */
 const PERMISSIONS_BLOCK = /^permissions:/m;
