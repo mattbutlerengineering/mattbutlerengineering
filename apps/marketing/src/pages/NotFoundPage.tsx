@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { Link } from "react-router";
 import { Stack, Text, Heading } from "@mattbutlerengineering/rialto";
 import { notFoundCopy } from "./not-found-copy.js";
+import { useRouteMetaOverride } from "../utils/route-meta.js";
 import styles from "./NotFoundPage.module.css";
 
 export function NotFoundPage() {
@@ -11,6 +12,14 @@ export function NotFoundPage() {
     { to: "/rialto/", label: copy.designSystem },
     { to: "/hospitality/", label: copy.hospitality },
   ];
+
+  // The catch-all route's own metadata is English; this keeps the localized title when the app
+  // shell's effect runs after this page's.
+  useRouteMetaOverride({
+    title: copy.documentTitle,
+    description: copy.message,
+    indexable: false,
+  });
 
   useEffect(() => {
     headingRef.current?.focus({ preventScroll: true });

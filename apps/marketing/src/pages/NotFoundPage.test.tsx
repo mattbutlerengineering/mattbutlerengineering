@@ -3,6 +3,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { NotFoundPage } from "./NotFoundPage.js";
+import { notFoundCopy } from "./not-found-copy.js";
+import { useRouteMeta } from "../utils/route-meta.js";
 
 vi.mock("@mattbutlerengineering/rialto", () => ({
   Heading: ({ children, level, ...props }: any) => {
@@ -109,5 +111,27 @@ describe("NotFoundPage language and focus", () => {
     expect(document.activeElement).toBe(heading);
     expect(heading.closest("[lang]")?.getAttribute("lang")).toBe(language);
     expect(screen.getByRole("link", { name: home }).getAttribute("href")).toBe("/");
+  });
+});
+
+// An already-loaded (cached) 404 chunk mounts in the same commit as the app shell, so the parent's
+// route-meta effect runs after the page's and must not put the English shell title back.
+describe("NotFoundPage under useRouteMeta", () => {
+  function Shell() {
+    useRouteMeta();
+    return <NotFoundPage />;
+  }
+
+  it("keeps the visitor's localized title", () => {
+    vi.spyOn(window.navigator, "languages", "get").mockReturnValue(["es-MX"]);
+    document.title = "Matt Butler Engineering";
+    render(
+      <MemoryRouter initialEntries={["/nope"]}>
+        <Shell />
+      </MemoryRouter>
+    );
+    expect(document.title).toBe(notFoundCopy().documentTitle);
+    expect(document.title).not.toBe("Matt Butler Engineering");
+    vi.restoreAllMocks();
   });
 });
