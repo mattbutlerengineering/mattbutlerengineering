@@ -18,6 +18,9 @@ import { StatusLED } from "../StatusLED";
 import { playClickSound, triggerHapticFeedback } from "../../utils/feedback";
 import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
 
+/** Most split-flap cells each bezel holds with the type still about 7px or larger. */
+const MAX_FLAP_CELLS = { sm: 7, md: 10, lg: 12 } as const;
+
 /**
  * A safety-cover toggle: a hinged protective cover flips up to reveal a
  * latching push button beneath. Designed for destructive or irreversible actions
@@ -27,9 +30,6 @@ import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
  * @keyboard Enter / Space (held) - Turns the switch on when requireHold is set
  * @keyboard focus - Moves to the switch when the cover opens, back to the cover when it closes
  */
-/** Most split-flap cells each bezel holds with the type still about 7px or larger. */
-const MAX_FLAP_CELLS = { sm: 7, md: 10, lg: 14 } as const;
-
 export interface MasterOverrideProps {
   /** Current switch position — true = engaged */
   on: boolean;
@@ -64,7 +64,7 @@ export interface MasterOverrideProps {
 
   /**
    * When `labelTransition="splitflap"`, the fixed cell count for the display. More cells than
-   * the bezel can show legibly (7 at sm, 10 at md, 14 at lg) falls back to the fade label.
+   * the bezel can show legibly (7 at sm, 10 at md, 12 at lg) falls back to the fade label.
    */
   labelLength?: number;
 

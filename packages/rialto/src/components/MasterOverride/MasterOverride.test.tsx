@@ -505,7 +505,7 @@ describe("MasterOverride", () => {
     it.each([
       ["sm", 7],
       ["md", 10],
-      ["lg", 14],
+      ["lg", 12],
     ] as const)("keeps the flaps at %s up to %i cells, then fades", (size, max) => {
       const board = (cells: number) =>
         render(
