@@ -620,6 +620,14 @@ test.describe("Availability hub: Close and Pause", () => {
     // Locator press would retry on the detached field. Pressed on the page, counted by hand.
     await page.keyboard.press("Enter");
     const typedEnter = 1;
+    // The commit swaps the Date/End pair for a From/To pair (new DOM nodes) and moves focus onto
+    // the new To field two animation frames later (CloseStepOne's `afterCalendar`); that focus
+    // move is the one observable signal, outside the button's own text, that the swap has landed.
+    // Reading close-primary's text without waiting on it races the swap under real browser timing
+    // (#12433: close-primary read "Choose a date" once, right after midnight UTC, and passed on
+    // rerun — a timing race, not a date-boundary bug: CI's runner is UTC, so a local-time pin was
+    // already byte-identical to a UTC-anchored one there).
+    await expect(week.page.getByRole("combobox", { name: "To" })).toBeFocused();
     await expect(page.getByTestId("close-primary")).toContainText(" – ");
     await week.page.getByTestId("close-primary").click();
     await expect.poll(() => posted.length).toBe(2);
