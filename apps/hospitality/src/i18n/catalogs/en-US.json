@@ -363,6 +363,14 @@
       "celebrationTables_one": "Your venue is live with {{count}} table",
       "celebrationTables_other": "Your venue is live with {{count}} tables",
       "celebrationEmpty": "Your venue is live — add tables next",
+      "siteLive": {
+        "heading": "Your booking page is live",
+        "copy": "Copy link",
+        "open": "Open page",
+        "copied": "Link copied",
+        "copyFailed": "Couldn't copy — select the link above and copy it",
+        "continue": "Continue"
+      },
       "stages": {
         "venue": "Venue",
         "hours": "Hours",
