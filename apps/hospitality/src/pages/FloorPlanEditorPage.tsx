@@ -426,7 +426,7 @@ function LiveFloorPlanEditorPage() {
             )}
           </div>
 
-          <div>
+          <div className={styles.sidebarBlock}>
             <Text className={styles.detailLabel}>{t("floorPlan.planFloor.label")}</Text>
             <PlanFloorMaterialPicker
               value={floorPlan.layoutJson.floorMaterial}
