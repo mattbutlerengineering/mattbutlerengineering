@@ -1,7 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
-import type { PresenceMarker, Table, TableDisplayStatus, WaitlistEntry } from "@mbe/types";
+import type {
+  PresenceMarker,
+  Reservation,
+  Table,
+  TableDisplayStatus,
+  WaitlistEntry,
+} from "@mbe/types";
 import { EmptyState, Skeleton, SkeletonGroup, Text, useToast } from "@mattbutlerengineering/rialto";
 import { useVenue } from "../contexts/VenueContext.js";
 import { useFloorPlans } from "../hooks/useFloorPlans.js";
@@ -12,6 +18,8 @@ import { useSSEStatus, useTableStatuses } from "../hooks/useSSESync.js";
 import { usePresence } from "../hooks/usePresence.js";
 import { useStatusMessage } from "../hooks/useStatusMessage.js";
 import { useSeatWaitlistEntry, type SeatOutcome } from "../hooks/useSeatWaitlistEntry.js";
+import { useSeatReservation } from "../hooks/useSeatReservation.js";
+import { SETTLE_AFTER_RESTORE, useFocusAfter } from "../hooks/useFocusAfter.js";
 import { useVenueFormat } from "../hooks/useVenueFormat.js";
 import { describeApiError } from "../lib/describe-api-error.js";
 import { venueDate } from "../utils/service-day.js";
@@ -24,6 +32,7 @@ import { presenceName } from "../components/floor-plan/PresenceOverlay.js";
 import { FloorPlanCanvas } from "../components/floor-plan";
 import { HostStandPanel } from "../components/host-stand/HostStandPanel.js";
 import { SeatDialog } from "../components/host-stand/SeatDialog.js";
+import { usePickUpPlace, type PickUpEvent } from "../components/host-stand/usePickUpPlace.js";
 import { useSeatDrag, type SeatDragCancelReason } from "../components/host-stand/useSeatDrag.js";
 import styles from "./HostStandPage.module.css";
 
@@ -109,7 +118,13 @@ export function HostStandPage() {
     [tables.data, plan?.id]
   );
   const { seat } = useSeatWaitlistEntry();
+  const { seat: seatReservation } = useSeatReservation();
+  const { focusAfter } = useFocusAfter();
   const [pending, setPending] = useState<{ entry: WaitlistEntry; table: Table } | null>(null);
+  const [pendingArrival, setPendingArrival] = useState<{
+    reservation: Reservation;
+    table: Table;
+  } | null>(null);
   const [isSeating, setIsSeating] = useState(false);
   const [optimistic, setOptimistic] = useState<ReadonlySet<string>>(new Set());
 
@@ -149,6 +164,100 @@ export function HostStandPage() {
     onCancel: handleDragCancel,
   });
 
+  // Keyboard pick-up: every outcome goes through the page's one live region.
+  const waiting = useMemo(
+    () => (waitlist.data ?? []).filter((e) => e.status === "waiting" || e.status === "notified"),
+    [waitlist.data]
+  );
+  const focusRow = useCallback(
+    (entryId: string) =>
+      focusAfter({ kind: "testId", testId: `waitlist-row-${entryId}` }, SETTLE_AFTER_RESTORE),
+    [focusAfter]
+  );
+  const focusWaitlist = useCallback(
+    () => focusAfter({ kind: "firstIn", testId: "host-stand-waitlist" }, SETTLE_AFTER_RESTORE),
+    [focusAfter]
+  );
+  const handlePickEvent = useCallback(
+    (event: PickUpEvent) => {
+      const name = event.entry.guestName;
+      switch (event.kind) {
+        case "picked-up":
+          announce(t("hostStand.pickUp.pickedUp", { name, size: event.entry.partySize }));
+          return;
+        case "candidate":
+          announce(
+            t("hostStand.pickUp.candidate", {
+              table: tableLabel(event.table),
+              capacity: event.table.capacity,
+            })
+          );
+          return;
+        case "cancelled":
+          announce(t("hostStand.pickUp.cancelled", { name }));
+          focusRow(event.entry.id);
+          return;
+        case "no-table-fits":
+          announce(t("hostStand.seat.noTableFits", { size: event.entry.partySize }));
+          return;
+        case "entry-gone":
+          announce(t("hostStand.seat.alreadySeated", { name }));
+          focusWaitlist();
+          return;
+        case "table-taken":
+          announce(t("hostStand.seat.taken", { table: tableLabel(event.table) }));
+          focusRow(event.entry.id);
+          return;
+      }
+    },
+    [t, announce, focusRow, focusWaitlist]
+  );
+  const pick = usePickUpPlace({
+    tables: planTables,
+    entries: waiting,
+    onEvent: handlePickEvent,
+    onPlace: handleDrop,
+  });
+  const handleCandidateKey = useCallback(
+    (action: "next" | "prev" | "place" | "cancel") => {
+      if (action === "next") pick.move(1);
+      else if (action === "prev") pick.move(-1);
+      else if (action === "place") pick.place();
+      else pick.cancel();
+    },
+    [pick]
+  );
+
+  const closeSeatDialog = () => {
+    if (pending) focusRow(pending.entry.id);
+    setPending(null);
+  };
+
+  const handleConfirmArrival = async () => {
+    if (!pendingArrival || isSeating) return;
+    const { reservation, table: chosen } = pendingArrival;
+    // The table as the live list has it now, not as it was when the dialog opened.
+    const current = (tables.data ?? []).find((candidate) => candidate.id === chosen.id);
+    const label = tableLabel(chosen);
+    const name = reservation.guestName ?? t("hostStand.panel.unnamed");
+    setIsSeating(true);
+    setOptimisticSeated(chosen.id, true);
+    const outcome = await seatReservation(reservation, current ?? chosen);
+    if (outcome.kind === "in-flight") return;
+    setIsSeating(false);
+    setPendingArrival(null);
+    if (outcome.kind === "seated") {
+      tell(t("waitlist.announce.seated", { name, table: label }));
+      setTimeout(() => setOptimisticSeated(chosen.id, false), OPTIMISTIC_HOLD_MS);
+      return;
+    }
+    setOptimisticSeated(chosen.id, false);
+    if (outcome.kind === "table-unavailable") tell(t("hostStand.seat.taken", { table: label }));
+    else if (outcome.kind === "already-seated") tell(t("hostStand.seat.alreadySeated", { name }));
+    else if (outcome.kind === "not-seatable") tell(t("hostStand.arrival.notSeatable", { name }));
+    else tell(t("hostStand.seat.failed", { name }));
+  };
+
   const handleConfirmSeat = async () => {
     if (!pending || isSeating) return;
     const { entry, table } = pending;
@@ -165,6 +274,7 @@ export function HostStandPage() {
     if (outcome.kind === "in-flight") return;
     setIsSeating(false);
     setPending(null);
+    focusWaitlist();
     if (outcome.kind === "seated") {
       tell(t("waitlist.announce.seated", { name: entry.guestName, table: label }));
       setTimeout(() => setOptimisticSeated(table.id, false), OPTIMISTIC_HOLD_MS);
@@ -244,7 +354,9 @@ export function HostStandPage() {
                 selectedTableId={null}
                 readOnly
                 tableStatuses={displayStatuses}
-                dragCandidateTableIds={seatDrag.candidateIds}
+                dragCandidateTableIds={seatDrag.candidateIds ?? pick.candidateIds}
+                focusTableId={pick.focusedTableId}
+                onCandidateKey={pick.picked ? handleCandidateKey : undefined}
                 onTableDrop={seatDrag.drop}
                 presence={presence}
                 onTableFocus={handleTableFocus}
@@ -269,6 +381,13 @@ export function HostStandPage() {
             waitlist={waitlist.data ?? []}
             reservations={reservations.data ?? []}
             onSeatDragStart={(entry, pointer) => seatDrag.start(entry, pointer)}
+            tables={planTables}
+            onSeatAt={handleDrop}
+            onPickUp={pick.pickUp}
+            pickedEntryId={pick.pickedEntryId}
+            onSeatArrival={(reservation, table) =>
+              table && setPendingArrival({ reservation, table })
+            }
           />
         </div>
       </PageBody>
@@ -289,7 +408,20 @@ export function HostStandPage() {
           isSeating={isSeating}
           isStale={isStale}
           onConfirm={() => void handleConfirmSeat()}
-          onClose={() => setPending(null)}
+          onClose={closeSeatDialog}
+        />
+      )}
+      {pendingArrival && (
+        <SeatDialog
+          entry={{
+            guestName: pendingArrival.reservation.guestName ?? t("hostStand.panel.unnamed"),
+            partySize: pendingArrival.reservation.partySize,
+          }}
+          table={pendingArrival.table}
+          isSeating={isSeating}
+          isStale={isStale}
+          onConfirm={() => void handleConfirmArrival()}
+          onClose={() => setPendingArrival(null)}
         />
       )}
     </>
