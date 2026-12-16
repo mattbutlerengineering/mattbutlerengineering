@@ -320,11 +320,10 @@ describe("auto-rollback.yml skip branches are exhaustive", () => {
 
 describe("isTestOnlyChange (#12554)", () => {
   it.each([
-    ["tests/smoke/smoke.spec.ts", "tests/smoke/rialto-demo-routes.json"],
+    ["tests/smoke/smoke.spec.ts"],
     ["apps/rialto-web/src/routes.test.tsx"],
-    ["scripts/__tests__/a.test.mjs", "services/reservations/src/test/setup.ts"],
+    ["scripts/__tests__/a.test.mjs", "services/reservations/src/lib/b.spec.ts"],
     ["apps/hospitality/e2e/helpers/mock.ts"],
-    ["services/reservations/src/lib/__fixtures__/brand/a.json"],
   ])("is true when every changed file is a test file: %s", (...files) => {
     expect(isTestOnlyChange(files)).toBe(true);
   });
@@ -335,6 +334,10 @@ describe("isTestOnlyChange (#12554)", () => {
     [".github/workflows/post-deploy-check.yml"],
     ["apps/rialto-web/src/pages/test/index.tsx"],
     ["apps/rialto-web/public/openapi.spec.json"],
+    // app.ts imports this at production startup, via demo-venue.ts
+    ["services/reservations/src/test/seed-venues.ts"],
+    // a directory name alone does not prove a file is left out of the build
+    ["services/reservations/src/lib/__fixtures__/brand/a.json"],
   ])("is false when any changed file can reach production: %s", (...files) => {
     expect(isTestOnlyChange(files)).toBe(false);
   });

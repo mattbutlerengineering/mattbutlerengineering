@@ -172,13 +172,13 @@ export function shouldAutoRevert(currentJobs, previousJobs) {
   return smokeTestsRanAndFailed(currentJobs) && isRegressionTransition(currentJobs, previousJobs);
 }
 
-/** Paths that are never deployed. */
+/**
+ * Paths that are never deployed. Only unambiguous names: shipped code imports
+ * from some test-looking directories (reservations seeds from `src/test/`).
+ */
 const TEST_PATH_PATTERNS = [
   /\.(test|spec)\.[cm]?[jt]sx?$/,
-  /(^|\/)(__tests__|__mocks__|__fixtures__|__snapshots__)\//,
-  /(^|\/)src\/test\//,
   /^(apps|packages|services)\/[^/]+\/e2e\//,
-  /^tests\//,
 ];
 
 /**
