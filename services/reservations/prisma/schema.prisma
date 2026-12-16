@@ -278,6 +278,7 @@ model Table {
   sectionId     String?           @map("section_id")
   section       FloorPlanSection? @relation(fields: [sectionId], references: [id], onDelete: SetNull)
   shapeMetadata Json?             @map("shape_metadata")
+  features      String[]          @default([])
   dateRuleTables DateRuleTable[]
   createdAt     DateTime          @default(now()) @map("created_at")
   updatedAt     DateTime          @updatedAt @map("updated_at")

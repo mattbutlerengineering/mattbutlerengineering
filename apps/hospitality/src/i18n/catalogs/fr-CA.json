@@ -697,7 +697,16 @@
       "maxCoversMin": "Les couverts maximum doivent être d'au moins 1.",
       "maxCoversExceedsMin": "Les couverts maximum ne peuvent pas être inférieurs aux couverts minimum.",
       "saveTable": "Enregistrer la table",
-      "saveTableFailed": "Échec de l'enregistrement de la table."
+      "saveTableFailed": "Échec de l'enregistrement de la table.",
+      "features": "Étiquettes de place",
+      "feature": {
+        "window": "Fenêtre",
+        "booth": "Banquette",
+        "patio": "Terrasse",
+        "bar": "Bar",
+        "quiet": "Calme",
+        "view": "Vue"
+      }
     },
     "newDialog": {
       "title": "Nouveau plan de salle",

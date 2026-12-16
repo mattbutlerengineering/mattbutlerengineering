@@ -680,7 +680,16 @@
       "maxCoversMin": "Max covers must be at least 1.",
       "maxCoversExceedsMin": "Max covers cannot be less than min covers.",
       "saveTable": "Save Table",
-      "saveTableFailed": "Failed to save table."
+      "saveTableFailed": "Failed to save table.",
+      "features": "Seat tags",
+      "feature": {
+        "window": "Window",
+        "booth": "Booth",
+        "patio": "Patio",
+        "bar": "Bar",
+        "quiet": "Quiet",
+        "view": "View"
+      }
     },
     "newDialog": {
       "title": "New Floor Plan",

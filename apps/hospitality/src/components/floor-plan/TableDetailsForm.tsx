@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { Button, Checkbox, Input, Select, Text } from "@mattbutlerengineering/rialto";
-import type { Table, UpdateTableRequest } from "@mbe/types";
+import { TABLE_FEATURES, type Table, type TableFeature, type UpdateTableRequest } from "@mbe/types";
 import {
   buildTableUpdate,
   parsePositiveInt,
@@ -13,7 +13,7 @@ import { describeApiError } from "../../lib/describe-api-error.js";
 import styles from "./TableDetailsForm.module.css";
 
 /** The text fields react-hook-form owns; `isActive` and `sectionId` are Rialto controls. */
-type TextFieldValues = Omit<TableDetailsFormValues, "isActive" | "sectionId">;
+type TextFieldValues = Omit<TableDetailsFormValues, "isActive" | "sectionId" | "features">;
 
 /** Select option value for "No section"; the form value for it is the empty string. */
 const NO_SECTION_OPTION = "__none__";
@@ -63,6 +63,7 @@ export function TableDetailsForm({
   const [initial, setInitial] = useState<TableDetailsFormValues>(seeded);
   const [isActive, setIsActive] = useState(seeded.isActive);
   const [sectionId, setSectionId] = useState(seeded.sectionId);
+  const [features, setFeatures] = useState<TableFeature[]>(seeded.features);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
@@ -77,7 +78,11 @@ export function TableDetailsForm({
   // discards values it cannot parse, so a half-typed number would read as no
   // change at all and disable Save while the operator looks at their own edit
   // — with no way to reach the validation message explaining it.
-  const hasChanges = isDirty || isActive !== initial.isActive || sectionId !== initial.sectionId;
+  const hasChanges =
+    isDirty ||
+    isActive !== initial.isActive ||
+    sectionId !== initial.sectionId ||
+    features.join() !== initial.features.join();
 
   useEffect(() => {
     onDirtyChange?.(hasChanges);
@@ -87,7 +92,7 @@ export function TableDetailsForm({
   }, [hasChanges, onDirtyChange]);
 
   const onFormSubmit = async (values: TextFieldValues) => {
-    const current: TableDetailsFormValues = { ...values, isActive, sectionId };
+    const current: TableDetailsFormValues = { ...values, isActive, sectionId, features };
     const changes = buildTableUpdate(initial, current);
 
     // Whitespace-only edits are dirty to the form but mean nothing to the API.
@@ -203,6 +208,25 @@ export function TableDetailsForm({
           disabled={isSubmitting}
         />
       )}
+
+      <div role="group" aria-labelledby={`${table.id}-features-label`} className={styles.features}>
+        <Text id={`${table.id}-features-label`} className={styles.detailLabel}>
+          {t("floorPlan.editor.features")}
+        </Text>
+        {TABLE_FEATURES.map((feature) => (
+          <Checkbox
+            key={feature}
+            label={t(`floorPlan.editor.feature.${feature}`)}
+            checked={features.includes(feature)}
+            onCheckedChange={(checked) =>
+              setFeatures(
+                TABLE_FEATURES.filter((f) => (f === feature ? checked : features.includes(f)))
+              )
+            }
+            disabled={isSubmitting}
+          />
+        ))}
+      </div>
 
       <Checkbox
         label={t("floorPlan.editor.active")}

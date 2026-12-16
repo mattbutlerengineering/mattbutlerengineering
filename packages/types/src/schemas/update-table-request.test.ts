@@ -22,6 +22,7 @@ describe("UpdateTableBodySchema (#7319)", () => {
     floorPlanId: "fp-1",
     sectionId: "section-1",
     shapeMetadata: { x: 10, y: 20, width: 80, height: 60, shape: "rectangle" },
+    features: ["window"],
   };
 
   it("declares every field tableService.update persists — nothing is silently stripped", () => {

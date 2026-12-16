@@ -54,9 +54,9 @@
       "limit": "2.6 kB"
     },
     {
-      "name": "Floor Plan Editor (lazy chunk; raised from 6.8 kB for the chat proposal panel, Apply and Blocked list, #10620; 8.3 kB brotlied measured)",
+      "name": "Floor Plan Editor (lazy chunk; raised from 6.8 kB for the chat proposal panel, Apply and Blocked list, #10620; 8.3 kB brotlied measured; raised to 8.7 kB for the seat-tag picker, #12501, 8.5 kB measured)",
       "path": "dist/assets/FloorPlanEditorPage-*.js",
-      "limit": "8.4 kB"
+      "limit": "8.7 kB"
     },
     {
       "name": "Floor Plan Shared (floor-plan-* incl. any geometry split, lazy chunks; 9.2 kB before the On My Way badge: +0.13 kB for the held-through-ETA status and the badge on the table overlay, 9.33 kB measured; raised to 11 kB at #12383 for the keyboard pick-up focus target and candidate key mapping, 10.84 kB measured)",

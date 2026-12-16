@@ -31,6 +31,7 @@ describe("tableToFormValues", () => {
       location: "Window",
       sectionId: "",
       isActive: true,
+      features: [],
     });
   });
 
@@ -126,5 +127,23 @@ describe("buildTableUpdate — section", () => {
 
   it("sends null when the section is cleared", () => {
     expect(buildTableUpdate(initial, { ...initial, sectionId: "" })).toEqual({ sectionId: null });
+  });
+});
+
+describe("buildTableUpdate — features (#12501)", () => {
+  const initial = tableToFormValues({ ...TABLE, features: ["window"] });
+
+  it("sends nothing when the tags are unchanged", () => {
+    expect(buildTableUpdate(initial, { ...initial })).toEqual({});
+  });
+
+  it("sends the full new set, canonical order", () => {
+    expect(buildTableUpdate(initial, { ...initial, features: ["window", "booth"] })).toEqual({
+      features: ["window", "booth"],
+    });
+  });
+
+  it("sends an empty set when every tag is cleared", () => {
+    expect(buildTableUpdate(initial, { ...initial, features: [] })).toEqual({ features: [] });
   });
 });

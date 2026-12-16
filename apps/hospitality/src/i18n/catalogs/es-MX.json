@@ -697,7 +697,16 @@
       "maxCoversMin": "Los comensales máximos deben ser al menos 1.",
       "maxCoversExceedsMin": "Los comensales máximos no pueden ser menores que los mínimos.",
       "saveTable": "Guardar mesa",
-      "saveTableFailed": "No se pudo guardar la mesa."
+      "saveTableFailed": "No se pudo guardar la mesa.",
+      "features": "Etiquetas de asiento",
+      "feature": {
+        "window": "Ventana",
+        "booth": "Cabina",
+        "patio": "Patio",
+        "bar": "Barra",
+        "quiet": "Tranquila",
+        "view": "Vista"
+      }
     },
     "newDialog": {
       "title": "Nuevo plano de sala",
