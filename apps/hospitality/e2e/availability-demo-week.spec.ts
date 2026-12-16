@@ -3,6 +3,7 @@ import { test, expect } from "./fixtures.js";
 import { mockEmptyVenue } from "./helpers/empty-venue-mock.js";
 import { localDay } from "./local-day.js";
 import { WEEKDAYS, nextMonday, plusDays, serviceLines } from "./helpers/week-dates.js";
+import { setCheckbox } from "./helpers/choose-radio.js";
 
 /**
  * The PRD's demo, step by step, on an empty venue and through quick setup only (no visit to the
@@ -118,10 +119,10 @@ test.describe("The demo week (PRD: the demo runs as written)", () => {
     await page.getByRole("button", { name: "Dinner" }).last().click();
     await expect(stripRow(page, "Monday")).toContainText("Dinner 5:00 PM – 9:15 PM");
     await page.getByRole("button", { name: "Different days for this service" }).last().click();
-    await page
-      .getByRole("group", { name: "Dinner runs on" })
-      .getByRole("checkbox", { name: "Monday" })
-      .uncheck({ force: true });
+    await setCheckbox(
+      page.getByRole("group", { name: "Dinner runs on" }).getByRole("checkbox", { name: "Monday" }),
+      false
+    );
     // Monday has no dinner for the demo week.
     await expect(stripRow(page, "Monday")).toContainText("Lunch 11:30 AM – 1:45 PM");
     await expect(stripRow(page, "Monday")).not.toContainText(/Dinner \d/);
@@ -132,8 +133,8 @@ test.describe("The demo week (PRD: the demo runs as written)", () => {
     // 7. A later close for Friday and Saturday: a block of different hours for Dinner.
     await page.getByRole("button", { name: "Different hours on some days" }).last().click();
     const later = page.getByRole("group", { name: "Dinner: different hours" });
-    await later.getByRole("checkbox", { name: "Fri" }).check({ force: true });
-    await later.getByRole("checkbox", { name: "Sat" }).check({ force: true });
+    await setCheckbox(later.getByRole("checkbox", { name: "Fri" }), true);
+    await setCheckbox(later.getByRole("checkbox", { name: "Sat" }), true);
     // The strip has not moved yet: the block still has Dinner's own hours.
     await expect(stripRow(page, "Friday")).toContainText("Dinner 5:00 PM – 9:15 PM");
     await chooseTime(later, page, "Closes", "12:00 AM");
@@ -177,7 +178,7 @@ test.describe("The demo week (PRD: the demo runs as written)", () => {
 
     // The calendar: each weekday of next week lists the same services, in the service time rule.
     const monday = nextMonday(localDay());
-    await page.getByRole("radio", { name: "Week" }).click({ force: true });
+    await page.getByRole("radio", { name: "Week" }).click();
     await page.getByRole("button", { name: "Next", exact: true }).click();
     for (const [offset, day] of WEEKDAYS.entries()) {
       const cell = page.locator(`[data-date="${plusDays(monday, offset)}"]`);

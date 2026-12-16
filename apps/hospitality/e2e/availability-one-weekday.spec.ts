@@ -27,7 +27,7 @@ test.describe("Change one weekday of the regular week", () => {
     const monday = nextMonday(localDay());
     const openNextWeek = async () => {
       await expect(page.getByRole("grid")).toBeVisible();
-      await page.getByRole("radio", { name: "Week" }).click({ force: true });
+      await page.getByRole("radio", { name: "Week" }).click();
       await expect(page.getByRole("radio", { name: "Week" })).toBeChecked();
       await page.getByRole("button", { name: "Next", exact: true }).click();
     };
