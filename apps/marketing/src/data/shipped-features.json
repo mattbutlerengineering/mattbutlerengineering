@@ -1,6 +1,118 @@
 {
-  "generatedAt": "2026-12-13T04:35:50.000Z",
+  "generatedAt": "2026-12-16T04:00:21.000Z",
   "features": [
+    {
+      "slug": "host-stand-12387",
+      "title": "Host Stand",
+      "trackingIssue": 12387,
+      "proposalIssue": null,
+      "proposalEvidence": null,
+      "proposedAt": null,
+      "firstMergedAt": "2026-12-15T20:06:36.000Z",
+      "lastMergedAt": "2026-12-16T04:00:21.000Z",
+      "wallClockHours": 8.9,
+      "liveUrl": "/hospitality/floor-plans",
+      "children": [
+        {
+          "issue": 12379,
+          "title": "[Feature] Host Stand [1/7]: staff presence over the existing SSE stream (server)",
+          "prs": [
+            {
+              "number": 12395,
+              "title": "feat(reservations): staff presence over the SSE stream (Host Stand 1/7)",
+              "mergedAt": "2026-12-15T20:34:17.000Z",
+              "mergeCommit": "b3c4b986233ccc3197e8cd0561a325aa7a6d3a19",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 12380,
+          "title": "[Feature] Host Stand [2/7]: HostStandPage shell with live floor plan, waitlist and arrivals",
+          "prs": [
+            {
+              "number": 12394,
+              "title": "feat(hospitality): Host Stand page shell with live floor plan, waitlist and arrivals (mbe-feature-drain #12380)",
+              "mergedAt": "2026-12-15T20:06:36.000Z",
+              "mergeCommit": "4df0c8ac66ddbc50f01bbb931526ce5089bc84f6",
+              "reviewVerdict": null,
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 12381,
+          "title": "[Feature] Host Stand [3/7]: presence rings and notices on the floor plan",
+          "prs": [
+            {
+              "number": 12402,
+              "title": "feat(hospitality): presence rings and notices on the Host Stand floor plan (mbe-feature-drain #12381)",
+              "mergedAt": "2026-12-15T21:24:35.000Z",
+              "mergeCommit": "82923a0a82fbba031048fb61eb5dacc45055467c",
+              "reviewVerdict": null,
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 12382,
+          "title": "[Feature] Host Stand [4/7]: drag a waiting party onto a table to seat them",
+          "prs": [
+            {
+              "number": 12431,
+              "title": "feat(hospitality): seat a waiting party by dragging it onto a table (mbe-feature-drain #12382)",
+              "mergedAt": "2026-12-16T01:00:56.000Z",
+              "mergeCommit": "b026fa4b234789bef57bfb014ed95ce19e014c30",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 12383,
+          "title": "[Feature] Host Stand [5/7]: keyboard and screen-reader seating, and Seat for arrivals",
+          "prs": [
+            {
+              "number": 12438,
+              "title": "feat(hospitality): keyboard and screen-reader seating, and Seat for arrivals (mbe-feature-drain #12383)",
+              "mergedAt": "2026-12-16T01:39:24.000Z",
+              "mergeCommit": "f7fdb7db74e747d386819a6b214045db2447b728",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 12384,
+          "title": "[Feature] Host Stand [6/7]: text the guest \"table is ready\" from the seat dialog",
+          "prs": [
+            {
+              "number": 12439,
+              "title": "feat(hospitality): text the guest \"table is ready\" from the Host Stand seat dialog",
+              "mergedAt": "2026-12-16T02:24:31.000Z",
+              "mergeCommit": "77d5f97d9203160377556f0d57d1220b67151fdf",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 12385,
+          "title": "[Feature] Host Stand [7/7]: two-device E2E, a11y and locale sweep",
+          "prs": [
+            {
+              "number": 12455,
+              "title": "test(hospitality): Host Stand two-device E2E, a11y and locale sweep",
+              "mergedAt": "2026-12-16T04:00:21.000Z",
+              "mergeCommit": "9f872c13bf9d3cf68a4cc73b684c99f4a8d422c3",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        }
+      ]
+    },
     {
       "slug": "the-big-table-11816",
       "title": "The Big Table",
