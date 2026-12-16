@@ -83,11 +83,17 @@ describe("check:prettier covers .claude/** markdown explicitly", () => {
 describe("check:prettier skips shipped pipeline runs only (#9078)", () => {
   const SHIPPED_DIR = "docs/features/booking-guest-reuse"; // tracked, has retro.md
   const LIVE_DIR = "docs/features/__prettier_probe_live"; // no retro.md
+  // Directly in docs/features, so it is inside the scanned target but inside no
+  // run directory: `docs/features` itself has no retro.md, so no ignore glob
+  // covers it and it must still be flagged. That is a narrower claim than the
+  // former docs/-root probe made, not a weaker one — it proves the ignore is
+  // per-run-directory rather than a blanket docs/features/** skip.
+  const PLAIN = "docs/features/__probe_plain.md";
   const BAD = "# Probe\n\nTrailing whitespace.   \n";
   const probes = [
     resolve(ROOT, SHIPPED_DIR, "__probe_shipped.md"),
     resolve(ROOT, LIVE_DIR, "__probe_live.md"),
-    resolve(ROOT, "docs/__probe_plain.md"),
+    resolve(ROOT, PLAIN),
   ];
 
   afterEach(() => {
@@ -111,12 +117,20 @@ describe("check:prettier skips shipped pipeline runs only (#9078)", () => {
     mkdirSync(resolve(ROOT, LIVE_DIR), { recursive: true });
     for (const p of probes) writeFileSync(p, BAD);
 
-    // All three probes live under docs/, so scoping the wrapper's scan to
-    // that one target (instead of the whole-repo default) still covers the
+    // All three probes live under docs/features, so scoping the wrapper's scan
+    // to that one target (instead of the whole-repo default) still covers the
     // assertions below while avoiding a full-repo prettier pass per run —
     // that pass alone measured 143s in CI, over this test's own 120s budget
     // under concurrent-worker load (#10381).
-    const result = spawnSync("node", [resolve(ROOT, WRAPPER), "docs"], {
+    //
+    // `docs/features`, not `docs`: the wrapper's `--cache` is cold in the
+    // `Test (Node 22, rest)` leg, which restores no node_modules/.cache/prettier
+    // (only ci.yml's Build and docs-format jobs do), so this spawn pays a full
+    // cold pass every run — measured 12,719 ms of the file's 16,783 ms in CI
+    // (job 153704379199), not the ~250 ms a warm cache would cost. Cold, the
+    // scanned file count is the whole cost: 789 markdown files under docs/
+    // against 310 under docs/features, measured locally at 6.26s → 1.76s.
+    const result = spawnSync("node", [resolve(ROOT, WRAPPER), "docs/features"], {
       cwd: ROOT,
       encoding: "utf8",
     });
