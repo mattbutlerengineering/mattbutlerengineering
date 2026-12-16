@@ -43,6 +43,11 @@ describe("SiteLiveReveal", () => {
     expect(screen.getByRole("status").textContent).toMatch(/select/i);
   });
 
+  it("moves focus to the heading on mount", () => {
+    render(<SiteLiveReveal url={URL_} onContinue={vi.fn()} />);
+    expect(document.activeElement).toBe(screen.getByRole("heading"));
+  });
+
   it("calls onContinue once even on a double click", () => {
     const onContinue = vi.fn();
     render(<SiteLiveReveal url={URL_} onContinue={onContinue} />);

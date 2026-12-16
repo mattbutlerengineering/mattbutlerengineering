@@ -366,7 +366,7 @@
       "siteLive": {
         "heading": "Your booking page is live",
         "copy": "Copy link",
-        "open": "Open page",
+        "open": "Open page in a new tab",
         "copied": "Link copied",
         "copyFailed": "Couldn't copy — select the link above and copy it",
         "continue": "Continue"

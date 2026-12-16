@@ -374,7 +374,7 @@
       "siteLive": {
         "heading": "Tu página de reservas está en vivo",
         "copy": "Copiar enlace",
-        "open": "Abrir página",
+        "open": "Abrir página en una pestaña nueva",
         "copied": "Enlace copiado",
         "copyFailed": "No se pudo copiar: selecciona el enlace de arriba y cópialo",
         "continue": "Continuar"
