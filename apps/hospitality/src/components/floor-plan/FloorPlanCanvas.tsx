@@ -128,7 +128,28 @@ export interface FloorPlanCanvasProps {
   dragCandidateTableIds?: ReadonlySet<string>;
   /** Pointer released during a seat drag: the table under it, or null over empty floor. */
   onTableDrop?: (tableId: string | null) => void;
+  /**
+   * Host Stand keyboard pick-up: the table whose button holds focus. Set while a party is picked
+   * up; the canvas moves focus there when it changes.
+   */
+  focusTableId?: string | null;
+  /**
+   * Arrows, Enter and Escape on a table while a party is picked up. Omitted = those keys keep
+   * their usual meaning. Tab is never handled, so focus cannot get trapped.
+   */
+  onCandidateKey?: (action: CandidateKeyAction) => void;
 }
+
+export type CandidateKeyAction = "next" | "prev" | "place" | "cancel";
+
+const CANDIDATE_KEYS: Readonly<Record<string, CandidateKeyAction>> = {
+  ArrowRight: "next",
+  ArrowDown: "next",
+  ArrowLeft: "prev",
+  ArrowUp: "prev",
+  Enter: "place",
+  Escape: "cancel",
+};
 
 export function FloorPlanCanvas({
   floorPlan,
@@ -152,6 +173,8 @@ export function FloorPlanCanvas({
   ghosts = [],
   dragCandidateTableIds,
   onTableDrop,
+  focusTableId,
+  onCandidateKey,
 }: FloorPlanCanvasProps) {
   const { t } = useTranslation();
   const instructionsId = useId();
@@ -189,6 +212,18 @@ export function FloorPlanCanvas({
     window.addEventListener("pointerup", onUp);
     return () => window.removeEventListener("pointerup", onUp);
   }, [dragActive]);
+
+  // Keyboard pick-up: focus follows the host's chosen candidate table.
+  useEffect(() => {
+    if (!focusTableId) return;
+    const buttons = containerRef.current?.querySelectorAll<HTMLElement>("[data-table-id]") ?? [];
+    for (const button of buttons) {
+      if (button.dataset.tableId === focusTableId) {
+        button.focus();
+        return;
+      }
+    }
+  }, [focusTableId]);
 
   // Floor textures are loaded once for the whole canvas, not per zone, so two
   // sections sharing a material share one image and one request.
@@ -292,6 +327,12 @@ export function FloorPlanCanvas({
 
   const handleKeyDown = useCallback(
     (e: ReactKeyboardEvent<HTMLDivElement>) => {
+      const candidateAction = onCandidateKey ? CANDIDATE_KEYS[e.key] : undefined;
+      if (candidateAction) {
+        e.preventDefault();
+        onCandidateKey?.(candidateAction);
+        return;
+      }
       // Cheap guards first: read-only canvases and unselected state never act,
       // and a handler further down the tree that already consumed the key wins.
       if (readOnly || !selectedTableId || e.defaultPrevented) return;
@@ -332,6 +373,7 @@ export function FloorPlanCanvas({
       onAnnounce?.(t("floorPlan.canvas.moved", { name: table.name, x, y }));
     },
     [
+      onCandidateKey,
       readOnly,
       selectedTableId,
       tables,

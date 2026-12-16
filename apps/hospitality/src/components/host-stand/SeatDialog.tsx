@@ -3,7 +3,7 @@ import { Button, Dialog, Text } from "@mattbutlerengineering/rialto";
 import type { Table, WaitlistEntry } from "@mbe/types";
 
 export interface SeatDialogProps {
-  entry: WaitlistEntry;
+  entry: Pick<WaitlistEntry, "guestName" | "partySize">;
   table: Table;
   isSeating: boolean;
   /** The live feed is down: the plan the host dropped on may be out of date. */

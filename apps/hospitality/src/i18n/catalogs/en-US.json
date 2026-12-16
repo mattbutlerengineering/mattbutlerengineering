@@ -5491,6 +5491,22 @@
       "alreadySeated": "{{name}} was already seated on another device.",
       "failed": "{{name}} was not seated. Try again.",
       "drag": "Drag {{name}} onto a table"
+    },
+    "seatAt": {
+      "label": "Seat {{name}} at a table",
+      "placeholder": "Seat at…",
+      "option": "{{name}} (seats {{capacity}})"
+    },
+    "pickUp": {
+      "rowLabel": "{{name}}, party of {{size}}. Press Space to pick up and seat.",
+      "pickedUp": "{{name}}, party of {{size}}, picked up. Choose a table with the arrow keys, Enter to seat, Escape to cancel.",
+      "candidate": "{{table}}, seats {{capacity}}, available.",
+      "cancelled": "{{name}} put down. Nobody was seated."
+    },
+    "arrival": {
+      "seat": "Seat",
+      "seatLabel": "Seat {{name}}, party of {{size}}",
+      "notSeatable": "{{name}} can't be seated: the reservation is no longer active."
     }
   }
 }
