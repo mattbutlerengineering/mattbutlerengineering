@@ -256,6 +256,18 @@ const router = createBrowserRouter(
         </GuestSurface>
       ),
     },
+    // Short share link for the same public page (#12537); `book/:venueSlug` keeps working
+    {
+      path: "v/:venueSlug",
+      errorElement: <RouteErrorPage />,
+      element: (
+        <GuestSurface>
+          <Suspense fallback={<LoadingPage />}>
+            <PublicBookingPage />
+          </Suspense>
+        </GuestSurface>
+      ),
+    },
     // Public menus — no auth, same guest surface as the booking page
     {
       path: "menu/:venueSlug",

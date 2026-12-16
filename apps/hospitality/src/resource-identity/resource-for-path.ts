@@ -69,6 +69,7 @@ export const NEUTRAL_ROUTES: readonly string[] = [
   "/callback",
   "/onboarding",
   "/book",
+  "/v",
   "/menu",
   "/i",
   "/p",
