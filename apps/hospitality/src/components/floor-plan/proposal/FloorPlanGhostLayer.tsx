@@ -18,7 +18,12 @@ function Ghost({ ghost }: { readonly ghost: TableGhost }) {
   const left = x - width / 2;
   const top = y - height / 2;
   return (
-    <g data-ghost={kind} data-highlighted={highlighted} className={styles[kind]}>
+    <g
+      data-ghost={kind}
+      data-testid={`floor-ghost-${kind}`}
+      data-highlighted={highlighted}
+      className={styles[kind]}
+    >
       {shape === "circle" ? (
         <ellipse className={styles.outline} cx={x} cy={y} rx={width / 2} ry={height / 2} />
       ) : (

@@ -107,7 +107,9 @@ test.describe("Chat theme and accessibility", () => {
         await page.addInitScript((t) => localStorage.setItem("mbe-theme-preference", t), theme);
         await mockAgent(page);
         await open(page);
-        await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+        await expect
+          .poll(() => page.evaluate(() => document.documentElement.dataset["theme"]))
+          .toBe(theme);
 
         const input = page.getByRole("textbox", { name: "Chat input" });
         await input.fill("Book Ines for 4 on Dec 12 at 7");

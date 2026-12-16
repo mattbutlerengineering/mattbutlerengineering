@@ -15,7 +15,7 @@ date: 2026-12-13
 
 Spec rules are lint rules, pinned by `apps/hospitality/playwright-rules.test.ts`:
 
-- No `waitForTimeout`: use web-first assertions (`playwright/no-wait-for-timeout`).
+- No `waitForTimeout`: use web-first assertions (`playwright/no-wait-for-timeout`). A negative assertion ("nothing took focus") first awaits the response or visible outcome that starts the reaction, then `waitForPageIdle` (`e2e/pages/page-idle.ts`: frames with no DOM change or finite animation). A timer longer than that window runs on `page.clock`.
 - User-facing locators (`getByRole`, `getByLabel`, `getByText`, `getByTestId`) over CSS/XPath (`playwright/no-raw-locators`).
 - No `networkidle`, no `not.toBeVisible()` where `toBeHidden()` fits, no `page.pause()`, no focused or skipped tests, valid `expect` calls.
 - Every Playwright promise is awaited (`playwright/missing-playwright-await`, `@typescript-eslint/no-floating-promises`).

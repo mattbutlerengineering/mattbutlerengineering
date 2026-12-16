@@ -89,7 +89,7 @@ async function openGuestDrawerInEditMode(page: Page): Promise<Locator> {
     .getByRole("button", { name: /alice johnson/i })
     .first()
     .click();
-  const drawer = page.locator("[data-rialto-drawer]");
+  const drawer = page.getByRole("dialog");
   await expect(drawer).toBeVisible();
   await drawer.getByRole("button", { name: /edit guest/i }).click();
   return drawer;

@@ -26,6 +26,7 @@ export function ResourceChip({ resource, size = 24 }: ResourceChipProps): ReactE
       className={styles["chip"]}
       data-identity={slot}
       data-resource={resource}
+      data-testid={`resource-sticker-${resource}`}
       width={size}
       height={size}
       viewBox={`0 0 ${STICKER_GRID} ${STICKER_GRID}`}
