@@ -19,7 +19,7 @@
 import { z } from "zod";
 
 import { OccasionSchema, SeatingPreferenceSchema, ReservationStatusSchema } from "./reservation.js";
-import { TableStatusSchema, TableShapeMetadataSchema } from "./floor-plan.js";
+import { TableStatusSchema, TableShapeMetadataSchema, TableFeaturesSchema } from "./floor-plan.js";
 import { FloorMaterialSchema } from "./floor-plan-section.js";
 import { VenueProfileSchema, VenueThemeSchema } from "./venue.js";
 import { ServiceDateSchema } from "./availability-config.js";
@@ -374,6 +374,7 @@ export const CreateTableBodySchema = z
     venueId: z.string().describe("ID of the venue this table belongs to").optional(),
     floorPlanId: z.string().describe("Floor plan to place the table on").optional(),
     shapeMetadata: TableShapeMetadataSchema.describe("Canvas shape and position").optional(),
+    features: TableFeaturesSchema.describe("Seat tags (window, booth, ...)").optional(),
   })
   .describe("Table creation payload");
 
@@ -408,6 +409,7 @@ export const UpdateTableBodySchema = z
     shapeMetadata: TableShapeMetadataSchema.nullable()
       .describe("Canvas shape/position, or null to clear")
       .optional(),
+    features: TableFeaturesSchema.describe("Seat tags; replaces the current set").optional(),
   })
   .describe("Fields to update");
 

@@ -23,6 +23,8 @@ export type {
 } from "./user.js";
 
 // Reservation types
+export { TABLE_FEATURES } from "./table.js";
+export type { TableFeature } from "./table.js";
 export type {
   ReservationStatus,
   DepositStatus,

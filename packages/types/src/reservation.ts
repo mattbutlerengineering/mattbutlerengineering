@@ -1,4 +1,4 @@
-import type { Table, TableStatus, TableShapeMetadata } from "./table.js";
+import type { Table, TableStatus, TableShapeMetadata, TableFeature } from "./table.js";
 
 // Re-export for existing importers (types now owned by table.ts).
 export type { Table, TableStatus } from "./table.js";
@@ -156,6 +156,7 @@ export interface CreateTableRequest {
   venueId?: string;
   floorPlanId?: string;
   shapeMetadata?: TableShapeMetadata;
+  features?: TableFeature[];
 }
 
 export interface UpdateTableRequest {
@@ -171,4 +172,5 @@ export interface UpdateTableRequest {
   /** The floor-plan section the table belongs to; `null` removes it from its section. */
   sectionId?: string | null;
   shapeMetadata?: TableShapeMetadata | null;
+  features?: TableFeature[];
 }

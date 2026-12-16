@@ -5,6 +5,7 @@ import {
   type Table,
   type TableShapeMetadata,
   type TableStatus,
+  type TableFeature,
 } from "@mbe/types";
 
 /**
@@ -25,6 +26,7 @@ export interface PrismaTableRow {
   venueId: string | null;
   floorPlanId: string | null;
   sectionId?: string | null;
+  features?: string[];
   shapeMetadata: unknown;
   createdAt: Date;
   updatedAt: Date;
@@ -85,6 +87,7 @@ export function toTable(row: PrismaTableRow): Table {
     venueId: row.venueId,
     floorPlanId: row.floorPlanId,
     sectionId: row.sectionId ?? null,
+    features: (row.features ?? []) as TableFeature[],
     shapeMetadata: row.shapeMetadata as TableShapeMetadata | null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
