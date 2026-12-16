@@ -26,10 +26,10 @@ test.describe("Profile — save failure (B1 / R4)", () => {
     );
     await mockedPage.goto("profile");
 
-    await mockedPage.getByRole("button", { name: "Edit Profile", exact: true }).click();
+    await mockedPage.getByRole("button", { name: "Edit Profile" }).click();
     const nameField = mockedPage.getByRole("textbox", { name: "Name", exact: true });
     await nameField.fill("E2E Renamed");
-    await mockedPage.getByRole("button", { name: "Save Changes", exact: true }).click();
+    await mockedPage.getByRole("button", { name: "Save Changes" }).click();
 
     // Filtered by title: DashboardLayout's session Banner is also role=alert in CI.
     const alert = mockedPage.getByRole("alert").filter({ hasText: "Changes not saved." });
