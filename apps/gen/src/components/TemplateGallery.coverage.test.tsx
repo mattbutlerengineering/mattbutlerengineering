@@ -77,7 +77,10 @@ const REACHED: Readonly<Record<string, readonly Claim[]>> = {
   DropdownMenu: [["row-actions-menu", "opens a DropdownMenu"]],
   EmptyState: [["loading-empty-states", "a friendly EmptyState"]],
   FileUpload: [["guest-list-import", "drops in a CSV file"]],
+  ErrorBoundary: [["loading-empty-states", "wrapped in an ErrorBoundary"]],
   Footer: [["docs-wiki-page", "site footer"]],
+  GlobalNav: [["manager-back-office", "a GlobalNav above it"]],
+  GuestCards: [["guest-list-import", "GuestCards previewing"]],
   Handshake: [["integration-handshake", "a Handshake instrument"]],
   Heading: [["help-center-page", "section headings"]],
   Hero: [
@@ -96,6 +99,7 @@ const REACHED: Readonly<Record<string, readonly Claim[]>> = {
   Listbox: [["host-stand-sections", "Listbox"]],
   MasterOverride: [["feature-flags-panel", "a master override toggle"]],
   Meter: [["capacity-monitor", "as meters"]],
+  Navbar: [["app-shell", "a Navbar pinned to the bottom"]],
   NavigationMenu: [["app-shell", "NavigationMenu"]],
   NumberInput: [["inventory-editor", "stepper-based number inputs"]],
   PageHeader: [["docs-wiki-page", "a page header"]],
@@ -108,6 +112,7 @@ const REACHED: Readonly<Record<string, readonly Claim[]>> = {
   ],
   ScrollArea: [["activity-log-panel", "fixed-height ScrollArea"]],
   SegmentedControl: [["preferences-panel", "a segmented control"]],
+  ReservationList: [["restaurant-reservations-board", "a ReservationList of the next arrivals"]],
   Select: [["survey-form", "a select for"]],
   Sidebar: [["manager-back-office", "a sidebar"]],
   Skeleton: [["loading-empty-states", "Skeleton loading placeholders"]],
@@ -118,6 +123,7 @@ const REACHED: Readonly<Record<string, readonly Claim[]>> = {
     ["metrics-ticker", "Stat counters"],
     ["manager-back-office", "headline numbers"],
   ],
+  SplitScreenExit: [["secure-verification", "a SplitScreenExit transition"]],
   StatusLED: [["admin-dashboard", "system health indicators"]],
   Steps: [["registration-form", "Multi-step"]],
   Table: [
@@ -153,15 +159,7 @@ const IMPLIED = ["Divider", "Stack", "Text"] as const;
 
 // On the catalog, and no template prompt reaches for it. The audit doc gives
 // the reason for each. Moving a name out of here means adding a REACHED claim.
-const UNREACHED = [
-  "ErrorBoundary",
-  "GlobalNav",
-  "GuestCards",
-  "Navbar",
-  "ReservationList",
-  "SourceChip",
-  "SplitScreenExit",
-] as const;
+const UNREACHED = ["SourceChip"] as const;
 
 // What #9655 set out to do: the gallery now asks for each of these, where
 // before it asked for none of them.
@@ -212,7 +210,7 @@ describe("TEMPLATES coverage of the offered catalog", () => {
       templates: TEMPLATES.length,
       covered: Object.keys(REACHED).length + IMPLIED.length,
       unreached: UNREACHED.length,
-    }).toEqual({ catalog: 78, templates: 44, covered: 71, unreached: 7 });
+    }).toEqual({ catalog: 78, templates: 44, covered: 77, unreached: 1 });
   });
 
   it("keeps the audit doc on the same numbers and the same unreached list", () => {
