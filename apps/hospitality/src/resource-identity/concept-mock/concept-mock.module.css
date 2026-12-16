@@ -1,0 +1,50 @@
+/*
+ * Paint for the dev-only concept mock sheet (#12472). Colour comes from the same tone classes and
+ * tokens as the stickers; nothing here names a colour by value.
+ */
+.chip {
+  display: inline-block;
+  flex: none;
+  vertical-align: middle;
+  overflow: visible;
+
+  /* Read outside the forced dark palette, so ink and paper follow the page's theme. */
+  --sticker-ink: var(--rialto-text-primary);
+  --sticker-paper: var(--rialto-surface-elevated);
+}
+
+/* Direction B: fill only, no outline. */
+.flat {
+  stroke: none;
+}
+
+.flatShadow {
+  fill: var(--sticker-ink);
+  stroke: none;
+}
+
+.flatShadow * {
+  fill: var(--sticker-ink);
+  stroke: none;
+}
+
+.paper {
+  fill: var(--sticker-paper);
+}
+
+/* Direction C: monoline drawing over spot colour. */
+.lines {
+  fill: none;
+  stroke: var(--sticker-ink);
+  stroke-width: 1.5px;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.lines * {
+  vector-effect: non-scaling-stroke;
+}
+
+.spot {
+  stroke: none;
+}

@@ -12,5 +12,12 @@ export function identitySheetRoutes(): RouteObject[] {
         Component: (await import("./IdentitySheet.js")).IdentitySheet,
       }),
     },
+    // Three-direction mock of concept stickers (ADR-045 rule 12, #12472); same dev-only gate.
+    {
+      path: "dev/icon-sheet",
+      lazy: async () => ({
+        Component: (await import("./concept-mock/ConceptMockSheet.js")).ConceptMockSheet,
+      }),
+    },
   ];
 }
