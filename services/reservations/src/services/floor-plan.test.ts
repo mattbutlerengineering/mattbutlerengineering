@@ -242,6 +242,33 @@ describe("floorPlanService", () => {
       });
     });
 
+    it("copies each table's features onto the clone (#12516)", async () => {
+      const createMany = vi.fn().mockResolvedValue({ count: 1 });
+      const source = makePrismaFloorPlan({
+        tables: [{ ...makePrismaTable(), features: ["window", "booth"] }],
+      });
+      vi.mocked(prisma.floorPlan.findFirst).mockResolvedValueOnce(source as never);
+      vi.mocked(prisma.floorPlan.findMany).mockResolvedValueOnce([] as never);
+      vi.mocked(prisma.$transaction).mockImplementationOnce(
+        async (fn: (tx: any) => Promise<unknown>) =>
+          fn({
+            $executeRawUnsafe: vi.fn().mockResolvedValue(0),
+            $executeRaw: vi.fn().mockResolvedValue(0),
+            floorPlan: {
+              create: vi.fn().mockResolvedValue({ id: "fp-2" }),
+              count: vi.fn().mockResolvedValue(1),
+              findUnique: vi.fn().mockResolvedValue(makePrismaFloorPlan({ id: "fp-2" })),
+            },
+            table: { findMany: vi.fn().mockResolvedValue([]), createMany },
+          })
+      );
+
+      await floorPlanService.clone("fp-1");
+
+      const rows = createMany.mock.calls[0]![0].data as Array<{ features: string[] }>;
+      expect(rows[0]!.features).toEqual(["window", "booth"]);
+    });
+
     it.each([
       { activePlans: 1, expected: true, label: "keeps the source isActive flag (active plan)" },
       { activePlans: 0, expected: false, label: "creates copies inactive (no active plan, #8255)" },
