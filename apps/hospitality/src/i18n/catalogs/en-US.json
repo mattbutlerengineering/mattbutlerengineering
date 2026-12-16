@@ -1732,6 +1732,7 @@
       "emailInvalid": "Enter a full email address, like name@example.com.",
       "phoneInvalid": "Enter a phone number with at least 7 digits.",
       "nameRequired": "Enter your name so the venue knows who to expect.",
+      "nameTooLong": "Enter a name of at most {{max}} characters so it fits on the reservation.",
       "requestsPlaceholder": "Allergies, celebrations, seating preferences...",
       "confirming": "Confirming...",
       "complete": "Complete Reservation"

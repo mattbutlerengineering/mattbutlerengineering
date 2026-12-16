@@ -9,6 +9,13 @@ import enUS from "../../i18n/catalogs/en-US.json";
 
 const contactLine = (contact: string) =>
   enUS.bookingWidget.confirmation.contactLine.replace("{{contact}}", contact);
+
+function confirmationCss(): string {
+  return readFileSync(
+    resolve(process.cwd(), "src/components/booking-widget/ConfirmationView.module.css"),
+    "utf-8"
+  );
+}
 import {
   EMPTY_NOTES,
   TWO_LINE_DISPLAYED,
@@ -287,6 +294,47 @@ describe("ConfirmationView", () => {
     );
     const rule = css.match(/\.contactLine\s*\{([^}]*)\}/)?.[1] ?? "";
     expect(rule).toMatch(/overflow-wrap:\s*anywhere;/);
+    expect(rule).toMatch(/min-inline-size:\s*0;/);
+  });
+
+  it("wraps an unbroken guest name inside the details row", () => {
+    const longName = "A".repeat(300);
+    render(
+      <ConfirmationView
+        reservation={makeReservation({ guestName: longName })}
+        onNewBooking={mockOnNewBooking}
+      />
+    );
+    const name = screen.getByText(longName);
+    expect(name.tagName).toBe("DD");
+    expect(name.className).toBe("detailValue");
+    const css = confirmationCss();
+    const value = css.match(/\.detailValue\s*\{([^}]*)\}/)?.[1] ?? "";
+    const row = css.match(/\.detailRow\s*\{([^}]*)\}/)?.[1] ?? "";
+    expect(value).toMatch(/overflow-wrap:\s*anywhere;/);
+    expect(value).toMatch(/min-inline-size:\s*0;/);
+    expect(row).toMatch(/min-inline-size:\s*0;/);
+  });
+
+  it("wraps an unbroken table name and venue name the same way", () => {
+    const longTable = "T".repeat(80);
+    const longVenue = "V".repeat(80);
+    render(
+      <ConfirmationView
+        reservation={
+          {
+            ...makeReservation(),
+            table: { id: "t1", name: longTable, tableNumber: longTable },
+          } as Reservation
+        }
+        venueConfig={makeVenueConfig({ name: longVenue })}
+        cancellationPolicySummary={"C".repeat(80)}
+        onNewBooking={mockOnNewBooking}
+      />
+    );
+    expect(screen.getByText(longTable).className).toBe("detailValue");
+    expect(screen.getByText(longVenue).className).toBe("detailValue");
+    expect(screen.getByText("C".repeat(80)).className).toBe("detailValue");
   });
 
   it("calls onNewBooking when 'Make Another Reservation' is clicked", () => {

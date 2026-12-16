@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeAll, afterAll, beforeEach } from "vitest";
 import { buildApp } from "../app.js";
 import type { FastifyInstance } from "fastify";
+import { GUEST_NAME_MAX_LENGTH } from "@mbe/types";
 import type { DomainServices } from "../services/domain-services.js";
 
 // Domain services are injected via buildApp({ services }) (issue #6771), so the
@@ -615,6 +616,40 @@ describe("POST /public/v1/venues/:slug/holds/:holdId/confirm", () => {
       originHost: null,
       locale: "en-US",
     });
+  });
+
+  it("rejects a guestName past the public cap with 400", async () => {
+    const response = await app.inject({
+      method: "POST",
+      url: CONFIRM_URL,
+      headers: { "x-session-id": "sess_1" },
+      payload: {
+        guestName: "A".repeat(GUEST_NAME_MAX_LENGTH + 1),
+        guestEmail: "ada@example.com",
+      },
+    });
+
+    expect(response.statusCode).toBe(400);
+    expect(confirmHold).not.toHaveBeenCalled();
+  });
+
+  it("accepts a guestName at the public cap", async () => {
+    const guestName = "A".repeat(GUEST_NAME_MAX_LENGTH);
+    vi.mocked(venueService.getBySlug).mockResolvedValueOnce(mockVenue);
+    vi.mocked(confirmHold).mockResolvedValueOnce({
+      success: true,
+      reservation: mockReservation,
+    });
+
+    const response = await app.inject({
+      method: "POST",
+      url: CONFIRM_URL,
+      headers: { "x-session-id": "sess_1" },
+      payload: { guestName, guestEmail: "ada@example.com" },
+    });
+
+    expect(response.statusCode).toBe(201);
+    expect(vi.mocked(confirmHold).mock.calls.at(-1)?.[0].guestDetails?.guestName).toBe(guestName);
   });
 
   it.each([
