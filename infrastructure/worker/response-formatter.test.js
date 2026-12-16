@@ -294,6 +294,48 @@ describe("response-formatter", () => {
     });
   });
 
+  describe("brandedErrorPage accessibility and recovery (#12469)", () => {
+    const render = (status = 503, requestId = "req-1") =>
+      brandedErrorPage(status, "Error", requestId, "abc", null).text();
+
+    it("has a main landmark and one focused heading", async () => {
+      const body = await render();
+      expect(body).toContain("<main");
+      expect(body.match(/<h1[\s>]/g)).toHaveLength(1);
+      expect(body).toMatch(/<h1 tabindex="-1" autofocus>/);
+    });
+
+    it("follows the visitor's light or dark preference", async () => {
+      const body = await render();
+      expect(body).toContain("color-scheme: light dark");
+      expect(body).toContain("prefers-color-scheme: dark");
+    });
+
+    it("offers retry, home and status links that work without scripts", async () => {
+      const body = await render();
+      expect(body).toContain('<a href="">Try again</a>');
+      expect(body).toContain('<a href="/">Go to the homepage</a>');
+      expect(body).toContain('href="https://mattbutlerengineering.com/status"');
+    });
+
+    it("never reloads the page on its own", async () => {
+      const body = await render();
+      expect(body).not.toContain("<script");
+      expect(body).not.toContain("location.reload");
+    });
+
+    it("says a timeout is slow and other failures are ours", async () => {
+      expect(await render(504)).toContain("The kitchen is running behind.");
+      expect(await render(500)).toContain("The kitchen dropped a plate.");
+    });
+
+    it("escapes the caller-supplied request ID", async () => {
+      const body = await render(503, `"><img src=x onerror=alert(1)>&`);
+      expect(body).not.toContain("<img");
+      expect(body).toContain("&quot;&gt;&lt;img src=x onerror=alert(1)&gt;&amp;");
+    });
+  });
+
   describe("readCspPolicy", () => {
     it("returns parsed JSON from KV", async () => {
       const kv = {
