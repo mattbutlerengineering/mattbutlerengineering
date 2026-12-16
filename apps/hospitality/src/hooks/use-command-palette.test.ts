@@ -234,10 +234,10 @@ describe("useCommandPalette", () => {
       expect(section.props.resource).toBe("section");
     });
 
-    it("gives a utility page the plain utility icon", () => {
+    it("gives a concept page its concept sticker, never a utility icon (ADR-071)", () => {
       const icon = iconOf("settings");
-      expect(icon.type).toBe(UtilityIcon);
-      expect(icon.props.navId).toBe("settings");
+      expect(icon.type).toBe(ResourceChip);
+      expect(icon.props.resource).toBe("settings");
     });
 
     it("declares the resource of each resource-creating action", () => {
@@ -246,7 +246,7 @@ describe("useCommandPalette", () => {
       expect(iconOf("action-new-floor-plan").props.resource).toBe("floorPlan");
     });
 
-    it("gives the theme toggle a utility icon and leaves labels unchanged", () => {
+    it("gives the theme toggle a control glyph and leaves labels unchanged", () => {
       expect(iconOf("action-toggle-theme").type).toBe(UtilityIcon);
       const labels = itemsOf().map((i) => i.label);
       expect(labels).toEqual([

@@ -67,8 +67,65 @@ export function identityOf(id: ResourceId): ResourceIdentity {
 
 const RESOURCE_ID_SET: ReadonlySet<string> = new Set(RESOURCE_IDS);
 
-export function isResourceId(id: string): id is ResourceId {
+function isResourceId(id: string): id is ResourceId {
   return RESOURCE_ID_SET.has(id);
+}
+
+/**
+ * The concepts the app names that are not resources: nav pages and tools (ADR-071). Each wears a
+ * sticker in the neutral paint, because all 21 identity slots belong to the resources.
+ */
+export const CONCEPT_IDS = [
+  "dashboard",
+  "briefing",
+  "timeline",
+  "host",
+  "night",
+  "menus",
+  "events",
+  "chat",
+  "profile",
+  "settings",
+  "terminology",
+  "users",
+] as const;
+
+export type ConceptId = (typeof CONCEPT_IDS)[number];
+
+/** Everything that wears a sticker: the one key type of `STICKERS`. */
+export const STICKER_IDS = [...RESOURCE_IDS, ...CONCEPT_IDS] as const;
+
+export type StickerId = ResourceId | ConceptId;
+
+const STICKER_ID_SET: ReadonlySet<string> = new Set(STICKER_IDS);
+
+export function isStickerId(id: string): id is StickerId {
+  return STICKER_ID_SET.has(id);
+}
+
+/** The slot a sticker is painted from: a resource's own, or `none` (neutral) for a concept. */
+export function slotOfSticker(id: StickerId): IdentitySlot | "none" {
+  return isResourceId(id) ? identityOf(id).slot : "none";
+}
+
+/** The concept a sidebar or palette item stands for, by its nav id; resources come from the route. */
+const CONCEPT_BY_NAV_ID: Readonly<Record<string, ConceptId>> = {
+  home: "dashboard",
+  briefing: "briefing",
+  timeline: "timeline",
+  host: "host",
+  night: "night",
+  menus: "menus",
+  events: "events",
+  chat: "chat",
+  profile: "profile",
+  settings: "settings",
+  terminology: "terminology",
+  admin: "users",
+};
+
+export function conceptForNavId(navId: string): ConceptId | null {
+  return Object.hasOwn(CONCEPT_BY_NAV_ID, navId) ? (CONCEPT_BY_NAV_ID[navId] ?? null) : null;
 }
 
 /** The identity a Terminology term draws, or null for actions, relations and `pause`. */

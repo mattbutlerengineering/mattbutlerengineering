@@ -5,6 +5,7 @@ import type { NavAction } from "../nav-actions.js";
 import { useViewport } from "./useViewport.js";
 import { ResourceChip } from "../resource-identity/ResourceChip.js";
 import { UtilityIcon } from "../resource-identity/UtilityIcon.js";
+import { navMarkOf } from "../resource-identity/nav-mark.js";
 import type { ResourceId } from "../resource-identity/registry.js";
 import { availabilityPath } from "../components/availability/availability-address.js";
 
@@ -27,11 +28,13 @@ interface UseCommandPaletteResult {
 
 const ICON_SIZE = 20;
 
-/** A resource wears its chip; anything else the plain utility icon, keyed by its id. */
+/** A resource or concept wears its sticker; only a control (the theme toggle) a line glyph. */
 function iconFor(id: string, resource: ResourceId | undefined): ReactNode {
-  return resource
-    ? createElement(ResourceChip, { resource, size: ICON_SIZE })
-    : createElement(UtilityIcon, { navId: id });
+  const mark = navMarkOf(id, resource);
+  if (mark === null) return null;
+  return mark.kind === "sticker"
+    ? createElement(ResourceChip, { resource: mark.id, size: ICON_SIZE })
+    : createElement(UtilityIcon, { glyph: mark.glyph });
 }
 
 function sectionGroupName(section: NavSection): string {

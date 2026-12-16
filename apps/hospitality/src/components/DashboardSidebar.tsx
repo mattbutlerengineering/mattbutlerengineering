@@ -5,7 +5,7 @@ import type { NavSection, NavItem } from "../nav-sections.js";
 import { useSubnavSlot } from "./availability/rail/subnav-slot.js";
 import type { NavAction } from "../nav-actions.js";
 import styles from "./DashboardSidebar.module.css";
-import { ResourceChip } from "../resource-identity/ResourceChip.js";
+import { NavMark } from "../resource-identity/nav-mark.js";
 import { UtilityIcon } from "../resource-identity/UtilityIcon.js";
 
 /* ── Constants ───────────────────────────────── */
@@ -14,44 +14,6 @@ const STORAGE_KEY = "hospitality-sidebar-collapsed";
 
 const FOCUSABLE_SELECTOR =
   'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
-
-/* ── Inline SVG icon ─────────────────────────── */
-
-function ChevronIcon() {
-  return (
-    <svg
-      width="12"
-      height="12"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <polyline points="9 18 15 12 9 6" />
-    </svg>
-  );
-}
-
-function BackIcon() {
-  return (
-    <svg
-      width="12"
-      height="12"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <polyline points="15 18 9 12 15 6" />
-    </svg>
-  );
-}
 
 /**
  * The element the Availability rail portals into. Its own component, so the slot's ref callback is
@@ -63,15 +25,6 @@ function SubnavPanel() {
 }
 
 /** The short status text after a label, e.g. the pre-launch progress count. */
-/** A resource item wears its chip; a utility item a plain icon. */
-function NavMark({ item }: { item: NavItem }) {
-  return item.resource ? (
-    <ResourceChip resource={item.resource} size={20} />
-  ) : (
-    <UtilityIcon navId={item.id} />
-  );
-}
-
 function NavBadge({ badge }: { badge: string | undefined }) {
   if (badge === undefined) return null;
   return (
@@ -337,7 +290,7 @@ export function DashboardSidebar({
           data-nav-host={isHost ? "" : undefined}
           type="button"
         >
-          <NavMark item={item} />
+          <NavMark navId={item.id} resource={item.resource} />
           <span className={styles.navText}>
             {item.label}
             <NavBadge badge={item.badge} />
@@ -366,11 +319,11 @@ export function DashboardSidebar({
               data-nav-back=""
               type="button"
             >
-              <BackIcon />
+              <UtilityIcon glyph="back" context="disclosure" />
               {t("nav.backToMain")}
             </button>
             <Heading level={2} size={6} className={styles.drillTitle}>
-              <NavMark item={hostItem} />
+              <NavMark navId={hostItem.id} resource={hostItem.resource} />
               {hostItem.label}
               <NavBadge badge={hostItem.badge} />
             </Heading>
@@ -416,7 +369,7 @@ export function DashboardSidebar({
                     <span
                       className={`${styles.chevron} ${isExpanded ? styles.chevronExpanded : ""}`}
                     >
-                      <ChevronIcon />
+                      <UtilityIcon glyph="chevron" context="disclosure" />
                     </span>
                     <span className={styles.sectionLabel}>{section.label}</span>
                   </button>

@@ -68,12 +68,37 @@ describe("DashboardSidebar", () => {
       expect(button.querySelector('[data-resource="reservation"][data-identity]')).not.toBeNull();
     });
 
-    it("draws a plain utility icon, with no identity color, for a utility item", () => {
+    it("draws a concept sticker in the neutral slot, never a utility icon, for a concept item (ADR-071)", () => {
       renderSidebar({ sections: identitySections });
       const button = screen.getByRole("button", { name: "Dashboard" });
       expect(button.textContent).toBe("Dashboard");
-      expect(button.querySelector("[data-identity]")).toBeNull();
-      expect(button.querySelector("svg[data-utility-icon]")).not.toBeNull();
+      expect(
+        button.querySelector('svg[data-resource="dashboard"][data-identity="none"]')
+      ).not.toBeNull();
+      expect(button.querySelector("svg[data-utility-icon]")).toBeNull();
+    });
+
+    it("draws a line glyph, not a sticker, for a control item (ADR-072)", () => {
+      renderSidebar({
+        sections: [
+          {
+            items: [{ id: "signout", label: "Sign Out", action: { type: "signout" } }],
+          },
+        ],
+      });
+      const button = screen.getByRole("button", { name: "Sign Out" });
+      expect(button.querySelector('svg[data-utility-icon="signout"]')).not.toBeNull();
+      expect(button.querySelector("svg[data-resource]")).toBeNull();
+    });
+
+    it("draws the section chevrons as control glyphs of one style", () => {
+      renderSidebar();
+      const chevrons = document.querySelectorAll('svg[data-utility-icon="chevron"]');
+      expect(chevrons.length).toBeGreaterThan(0);
+      for (const chevron of chevrons) {
+        expect(chevron.getAttribute("stroke-width")).toBe("1.5");
+        expect(chevron.getAttribute("width")).toBe("12");
+      }
     });
   });
 

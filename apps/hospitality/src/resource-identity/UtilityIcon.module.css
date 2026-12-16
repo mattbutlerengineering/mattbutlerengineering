@@ -1,4 +1,6 @@
+/* A control glyph takes the colour of the label beside it (currentColor), never one of its own. */
 .icon {
-  flex-shrink: 0;
-  color: var(--rialto-text-tertiary);
+  display: inline-block;
+  flex: none;
+  vertical-align: middle;
 }

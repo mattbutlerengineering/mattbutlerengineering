@@ -10,16 +10,29 @@
   stroke-linecap: round;
 }
 
+/*
+ * A concept sticker sits in data-identity="none", which resets --rialto-identity-stroke, so the
+ * var() fallback is its neutral paint: rialto's blue neon, the one hue that no resource family
+ * owns as a whole (ADR-071: all 21 identity slots belong to resources).
+ */
 .own {
-  fill: color-mix(in oklab, var(--rialto-identity-stroke) 72%, var(--sticker-paper));
+  fill: color-mix(
+    in oklab,
+    var(--rialto-identity-stroke, var(--rialto-neon-blue)) 72%,
+    var(--sticker-paper)
+  );
 }
 
 .deep {
-  fill: var(--rialto-identity-stroke);
+  fill: var(--rialto-identity-stroke, var(--rialto-neon-blue));
 }
 
 .pale {
-  fill: color-mix(in oklab, var(--rialto-identity-stroke) 32%, var(--sticker-paper));
+  fill: color-mix(
+    in oklab,
+    var(--rialto-identity-stroke, var(--rialto-neon-blue)) 32%,
+    var(--sticker-paper)
+  );
 }
 
 .ink {

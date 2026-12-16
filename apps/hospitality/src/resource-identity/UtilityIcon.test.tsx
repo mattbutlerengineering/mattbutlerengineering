@@ -1,53 +1,61 @@
 import { describe, it, expect } from "vitest";
-import { createElement, type ReactElement } from "react";
 import { render } from "@testing-library/react";
-import { getIcon } from "@mattbutlerengineering/rialto";
-import { buildNavSections } from "../nav-sections.js";
-import type { VenueReadiness } from "../hooks/useVenueReadiness.js";
-import { hasUtilityIcon, UtilityIcon } from "./UtilityIcon.js";
+import {
+  CONTROL_GLYPHS,
+  CONTROL_SIZES,
+  CONTROL_STROKE,
+  UtilityIcon,
+  controlGlyphForNavId,
+} from "./UtilityIcon.js";
 
-const OPERATIONAL: VenueReadiness = {
-  status: "operational",
-  completedSteps: ["onboarding", "operating-hours", "floor-plan"],
-  nextStep: null,
-  progress: 100,
-};
-const SETUP: VenueReadiness = {
-  status: "setup",
-  completedSteps: ["onboarding"],
-  nextStep: "operating-hours",
-  progress: 33,
-};
-
-/** Items `DashboardLayout` adds around `buildNavSections` (Sign Out in Account, the Tools group). */
-const LAYOUT_ITEM_IDS = ["signout", "chat"] as const;
-
-describe("UtilityIcon", () => {
-  it("gives every nav item a mark: a resource chip, or an icon of its own (never the file fallback)", () => {
-    const items = [OPERATIONAL, SETUP].flatMap((readiness) =>
-      buildNavSections(readiness, true).flatMap((section) => section.items)
-    );
-    const bare = [
-      ...items.filter((item) => item.resource === undefined).map((i) => i.id),
-      ...LAYOUT_ITEM_IDS,
-    ];
-    expect(bare.length).toBeGreaterThan(5);
-    for (const id of bare) expect(hasUtilityIcon(id), id).toBe(true);
+describe("UtilityIcon (control glyphs, ADR-072)", () => {
+  it("draws every control in one line style: one stroke width, the label's colour, no fill", () => {
+    expect(CONTROL_GLYPHS.length).toBeGreaterThanOrEqual(7);
+    for (const glyph of CONTROL_GLYPHS) {
+      const { container, unmount } = render(<UtilityIcon glyph={glyph} />);
+      const svg = container.querySelector("svg");
+      expect(svg, glyph).not.toBeNull();
+      expect(svg?.getAttribute("data-utility-icon"), glyph).toBe(glyph);
+      expect(svg?.getAttribute("aria-hidden"), glyph).toBe("true");
+      expect(svg?.getAttribute("stroke"), glyph).toBe("currentColor");
+      expect(svg?.getAttribute("fill"), glyph).toBe("none");
+      expect(svg?.getAttribute("stroke-width"), glyph).toBe(String(CONTROL_STROKE));
+      const shapes = [...container.querySelectorAll("path")];
+      expect(shapes.length, glyph).toBeGreaterThan(0);
+      for (const shape of shapes) {
+        expect(shape.getAttribute("vector-effect")).toBe("non-scaling-stroke");
+        expect(shape.getAttribute("stroke")).toBeNull();
+        expect(shape.getAttribute("fill")).toBeNull();
+      }
+      expect(container.innerHTML, glyph).not.toMatch(/#[0-9a-f]{3,8}\b|rgb\(/i);
+      unmount();
+    }
   });
 
-  it.each([
-    ["chat", "message"],
-    ["signout", "logout"],
-    ["menus", "utensils"],
-    ["terminology", "book-open"],
-    ["admin", "shield-check"],
-    ["action-toggle-theme", "theme"],
-  ])("draws the %s item with the %s icon, not the file fallback", (navId, concept) => {
-    const paths = (ui: ReactElement) => render(ui).container.querySelector("svg")?.innerHTML;
-    const Expected = getIcon(concept);
-    expect(Expected).toBeDefined();
-    const drawn = paths(<UtilityIcon navId={navId} />);
-    expect(drawn).toBe(paths(createElement(Expected!)));
-    expect(drawn).not.toBe(paths(<UtilityIcon navId="no-such-item" />));
+  it("gives each glyph its own drawing", () => {
+    const drawn = CONTROL_GLYPHS.map((glyph) => {
+      const { container, unmount } = render(<UtilityIcon glyph={glyph} />);
+      const html = container.querySelector("svg")?.innerHTML;
+      unmount();
+      return html;
+    });
+    expect(new Set(drawn).size).toBe(CONTROL_GLYPHS.length);
+  });
+
+  it("has one size per context", () => {
+    expect(CONTROL_SIZES).toEqual({ mark: 20, inline: 16, disclosure: 12 });
+    const { container } = render(<UtilityIcon glyph="chevron" context="disclosure" />);
+    expect(container.querySelector("svg")?.getAttribute("width")).toBe("12");
+    const mark = render(<UtilityIcon glyph="menu" />).container.querySelector("svg");
+    expect(mark?.getAttribute("width")).toBe("20");
+    expect(mark?.getAttribute("height")).toBe("20");
+  });
+
+  it("names only controls by nav id: sign out and the theme toggle, never a concept", () => {
+    expect(controlGlyphForNavId("signout")).toBe("signout");
+    expect(controlGlyphForNavId("action-toggle-theme")).toBe("theme");
+    for (const concept of ["home", "briefing", "chat", "menus", "events", "admin", "settings"]) {
+      expect(controlGlyphForNavId(concept), concept).toBeNull();
+    }
   });
 });
