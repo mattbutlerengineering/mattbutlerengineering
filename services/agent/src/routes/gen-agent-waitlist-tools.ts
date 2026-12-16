@@ -7,6 +7,7 @@ import {
   failureLog,
   localTimeIn,
   readFailure,
+  refusalOf,
   resolveTable,
   type ApiClient,
 } from "./gen-tool-support.js";
@@ -150,7 +151,10 @@ export function createWaitlistTools(
             log.info({ venueId }, "notify_waitlist_party tool called");
             const found = await findParty(api, venueId, guestName, partySize);
             if ("error" in found) return found;
-            // The server notifies only a waiting party: a second notify sends nothing but still answers 200.
+            // The server notifies only a waiting party: a second notify answers
+            // 409, not a silent 200 (#12443). This check catches the common case
+            // without a round trip; the catch below covers the race it can still
+            // lose between this read and the call below.
             if (found.entry.status === "notified") {
               const at = localTimeIn(found.entry.notifiedAt, timeZone);
               return {
@@ -158,7 +162,22 @@ export function createWaitlistTools(
               };
             }
             steps.sending("list_waitlist");
-            await api.waitlist.notify(found.entry.id);
+            try {
+              await api.waitlist.notify(found.entry.id);
+            } catch (err) {
+              const code = refusalOf(err)?.code;
+              if (code === "already-notified") {
+                return {
+                  error: `${found.entry.guestName} was already told their table is ready. No new text was sent.`,
+                };
+              }
+              if (code === "not-waiting") {
+                return {
+                  error: `${found.entry.guestName} is no longer on the waitlist, so nothing was sent.`,
+                };
+              }
+              throw err;
+            }
             return { notified: true, guestName: found.entry.guestName };
           }
         ),

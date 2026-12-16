@@ -123,8 +123,8 @@ export const waitlistRoutes: FastifyPluginAsync = async (fastify) => {
     preHandler: requireAuth,
     handler: venueScoped(
       { venue: { ...entryVenue, load: (id) => waitlistService.getById(id) } },
-      async (_request, _reply, { entity: entry }) => {
-        await fastify.waitlistNotifier.notifyTableReady({
+      async (_request, reply, { entity: entry }) => {
+        const notified = await fastify.waitlistNotifier.notifyTableReady({
           id: entry.id,
           guestPhone: entry.guestPhone,
           guestName: entry.guestName,
@@ -133,7 +133,21 @@ export const waitlistRoutes: FastifyPluginAsync = async (fastify) => {
 
         // Re-read so the response carries the persisted notified state.
         const current = await waitlistService.getById(entry.id);
-        return { data: toWire(current ?? entry) };
+        if (notified) return { data: toWire(current ?? entry) };
+
+        // The atomic transition lost the race (#12443): another host's
+        // notify won, or the entry stopped waiting for some other reason.
+        // `code` tells the caller which, so it never has to guess from a
+        // timestamp whether its own request was the one that sent.
+        const code: "already-notified" | "not-waiting" =
+          current?.status === "notified" ? "already-notified" : "not-waiting";
+        return reply.code(409).send({
+          type: "about:blank",
+          title: "Conflict",
+          status: 409,
+          detail: "Entry is no longer waiting; nothing was sent",
+          code,
+        });
       }
     ),
   });

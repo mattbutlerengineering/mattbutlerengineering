@@ -30,6 +30,21 @@ const transitionResponses = (description: string) =>
     404: entryNotFound,
   }) as const;
 
+/**
+ * notify's 409: a real RFC 7807 problem (ADR-008), with `code` as the
+ * extension member (Section 3.2) distinguishing why the atomic transition
+ * didn't happen — another host's notify already won the race, or the entry
+ * stopped waiting for some other reason (#12443).
+ */
+const notifyConflictBody = z.object({
+  type: z.string(),
+  title: z.string(),
+  status: z.number().int(),
+  detail: z.string(),
+  instance: z.string().optional(),
+  code: z.enum(["already-notified", "not-waiting"]),
+});
+
 export const waitlistEndpoints = {
   create: defineEndpoint({
     method: "POST",
@@ -66,7 +81,13 @@ export const waitlistEndpoints = {
     method: "PUT",
     path: `${ENTRY_PATH}/notify`,
     params: entryParams,
-    responses: transitionResponses("Guest notified, claim window scheduled"),
+    responses: {
+      ...transitionResponses("Guest notified, claim window scheduled"),
+      409: {
+        description: "Entry is no longer waiting; nothing was sent",
+        body: notifyConflictBody,
+      },
+    },
   }),
   seat: defineEndpoint({
     method: "PUT",
