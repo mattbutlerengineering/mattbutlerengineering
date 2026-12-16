@@ -9,6 +9,11 @@ import { focusAfterTagDismiss } from "./focus-after-tag-dismiss";
 /* ── Types ───────────────────────────────────── */
 type TagVariant = "default" | "accent" | "success" | "error";
 
+/** The label is its own box so a long value can wrap without clipping the dismiss control. */
+function TagLabel({ children }: { children: string }) {
+  return <span data-rialto-tag-label="">{children}</span>;
+}
+
 /**
  * A compact label for categorization, filtering, or selection.
  * When `onClick` is provided the tag renders as an interactive button; otherwise it is a static span.
@@ -33,6 +38,8 @@ export interface TagProps {
   selected?: boolean;
   /** Icon rendered before label */
   icon?: ReactNode;
+  /** Full label when the visible text may wrap or clip, such as a long tag. */
+  title?: string;
   className?: string;
 }
 
@@ -47,6 +54,7 @@ export const Tag = forwardRef<HTMLElement, TagProps>(
       onClick,
       selected,
       icon,
+      title,
       className = "",
     },
     ref
@@ -62,6 +70,9 @@ export const Tag = forwardRef<HTMLElement, TagProps>(
       isSelected && styles.selected,
       className
     );
+    // Wrap only when a title is set, so chips that can clip get a shrinkable label
+    // and every other tag keeps its original text node.
+    const label = title === undefined ? children : <TagLabel>{children}</TagLabel>;
 
     function handleDismiss(event: MouseEvent<HTMLButtonElement>) {
       focusAfterTagDismiss(event.currentTarget);
@@ -73,7 +84,7 @@ export const Tag = forwardRef<HTMLElement, TagProps>(
     // nest a <button> inside a <button>.
     if (isInteractive && dismissible) {
       return (
-        <span className={classes} data-rialto-tag-chip="">
+        <span className={classes} data-rialto-tag-chip="" title={title}>
           <motion.button
             ref={ref as React.Ref<HTMLButtonElement>}
             className={styles.labelButton}
@@ -82,7 +93,7 @@ export const Tag = forwardRef<HTMLElement, TagProps>(
             {...pressedProps}
           >
             {icon && <span className={styles.icon}>{icon}</span>}
-            {children}
+            {label}
           </motion.button>
           <button
             className={styles.dismiss}
@@ -113,20 +124,26 @@ export const Tag = forwardRef<HTMLElement, TagProps>(
           ref={ref as React.Ref<HTMLButtonElement>}
           className={classes}
           data-rialto-tag-chip=""
+          title={title}
           onClick={onClick}
           type="button"
           {...pressedProps}
         >
           {icon && <span className={styles.icon}>{icon}</span>}
-          {children}
+          {label}
         </motion.button>
       );
     }
 
     return (
-      <span ref={ref as React.Ref<HTMLSpanElement>} className={classes} data-rialto-tag-chip="">
+      <span
+        ref={ref as React.Ref<HTMLSpanElement>}
+        className={classes}
+        data-rialto-tag-chip=""
+        title={title}
+      >
         {icon && <span className={styles.icon}>{icon}</span>}
-        {children}
+        {label}
         {dismissible && (
           <button
             className={styles.dismiss}

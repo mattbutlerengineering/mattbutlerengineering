@@ -1,5 +1,6 @@
 import {
   useCallback,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -14,7 +15,7 @@ import styles from "./Form.module.css";
 
 /**
  * @keyboard Enter - Submits from a single-line field when the form has a submit button
- * @keyboard focus - Does not move when validation fails; the error summary is announced
+ * @keyboard focus - Moves to the first invalid field when validation fails; the error summary is announced
  */
 export interface FormProps extends Omit<FormHTMLAttributes<HTMLFormElement>, "onSubmit"> {
   /** Called with the submit event once every registered field passes validation. */
@@ -49,9 +50,17 @@ export function Form({
   ...props
 }: FormProps) {
   const { messages } = useRialtoLocale();
+  const formRef = useRef<HTMLFormElement>(null);
   const [submitAttempted, setSubmitAttempted] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  // Bumped only when submit is blocked, so the effect focuses the first invalid field then and not on later renders.
+  const [invalidFocus, setInvalidFocus] = useState(0);
   const registryRef = useRef(new Map<string, (() => string | undefined) | undefined>());
+
+  useEffect(() => {
+    if (invalidFocus === 0) return;
+    formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [invalidFocus]);
 
   const registerField = useCallback(
     (name: string, validate: (() => string | undefined) | undefined) => {
@@ -75,6 +84,8 @@ export function Form({
     setSubmitAttempted(true);
     if (Object.keys(nextErrors).length === 0) {
       onValidSubmit?.(event);
+    } else {
+      setInvalidFocus((n) => n + 1);
     }
   };
 
@@ -93,7 +104,13 @@ export function Form({
 
   return (
     <FormContext.Provider value={contextValue}>
-      <form {...props} className={cn(styles.form, className)} onSubmit={handleSubmit} noValidate>
+      <form
+        {...props}
+        ref={formRef}
+        className={cn(styles.form, className)}
+        onSubmit={handleSubmit}
+        noValidate
+      >
         {showErrorSummary && (
           <div role="alert" aria-live="assertive" className={styles.errorSummary}>
             {errorEntries.length > 0 && (

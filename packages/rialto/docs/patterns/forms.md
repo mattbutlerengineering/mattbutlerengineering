@@ -29,7 +29,7 @@ Any screen that takes more than one value and submits it. For a single value tha
 ## Accessibility
 
 - Every control has a visible label; placeholders are examples only.
-- A failed submit announces the summary; focus stays where it is, and each summary item links to its field.
+- A failed submit announces the summary and moves focus to the first invalid field.
 - Required is stated in the label text, not by colour.
 - Enter submits from a single-line field.
 
