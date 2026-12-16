@@ -226,7 +226,7 @@ export const TEMPLATES: readonly Template[] = [
     description: "Full site shell with a top navigation header and an FAQ accordion",
     category: "Marketing",
     prompt:
-      "Marketing site app shell with an AppBar and NavigationMenu for primary site navigation across the top of the page, a hero section below it, and an FAQ section built from an Accordion where each question expands to reveal its answer",
+      "Marketing site app shell with an AppBar and NavigationMenu for primary site navigation across the top of the page, a hero section below it, and an FAQ section built from an Accordion where each question expands to reveal its answer, with a Navbar pinned to the bottom of the screen on phones",
   },
   {
     id: "docs-wiki-page",
@@ -288,7 +288,7 @@ export const TEMPLATES: readonly Template[] = [
     description: "Table reservations across the day and a specials board",
     category: "Data Display",
     prompt:
-      "Restaurant operations board showing a Table of reservations across the day broken out by table and time slot, alongside a Card listing today's specials",
+      "Restaurant operations board showing a Table of reservations across the day broken out by table and time slot, alongside a Card listing today's specials, and a ReservationList of the next arrivals in order",
   },
   {
     id: "metrics-ticker",
@@ -415,7 +415,7 @@ export const TEMPLATES: readonly Template[] = [
       "Guest spreadsheet upload with import progress and a table of the rows that need fixing",
     category: "Forms",
     prompt:
-      "Guest list import screen where a manager drops in a CSV file exported from their old booking system, watches a progress bar while the rows are checked, and then sees a table of the rows that could not be imported, each with a short tag naming the reason, such as missing phone number or duplicate guest",
+      "Guest list import screen where a manager drops in a CSV file exported from their old booking system, watches a progress bar while the rows are checked, and then sees a table of the rows that could not be imported, each with a short tag naming the reason, such as missing phone number or duplicate guest, plus GuestCards previewing the first few guests that did import",
   },
 
   // Dashboards (continued)
