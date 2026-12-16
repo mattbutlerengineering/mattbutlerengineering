@@ -332,6 +332,32 @@ describe("Edge Router", () => {
       expect(env.MARKETING.fetch).not.toHaveBeenCalled();
     });
 
+    it("forwards the manage-token Authorization on the party-invite call", async () => {
+      // The booking confirmation page POSTs the manage token as Bearer. The
+      // edge must deliver that header to reservations unchanged; the service
+      // authenticates it. Dropping it here is a 400, and rewriting it is a 401.
+      const originalFetch = globalThis.fetch;
+      globalThis.fetch = vi.fn(async () => new Response('{"ok":true}', { status: 200 }));
+      try {
+        const response = await edgeRouter.fetch(
+          makeRequest("/public/v1/reservations/manage/invite", {
+            method: "POST",
+            headers: { Authorization: "Bearer manage-token-from-booking" },
+          }),
+          env
+        );
+        expect(response.status).toBe(200);
+        const request = globalThis.fetch.mock.calls[0][0];
+        expect(request.method).toBe("POST");
+        expect(request.url).toBe(
+          "https://api.mattbutlerengineering.com/public/v1/reservations/manage/invite"
+        );
+        expect(request.headers.get("authorization")).toBe("Bearer manage-token-from-booking");
+      } finally {
+        globalThis.fetch = originalFetch;
+      }
+    });
+
     it("gives /public the same forwarded headers and flag stripping as /api", async () => {
       // Not asserted for its own sake: this is what proves /public takes the
       // same branch as /api, and therefore inherits the circuit breaker, the

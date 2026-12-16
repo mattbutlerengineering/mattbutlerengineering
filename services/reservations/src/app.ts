@@ -204,6 +204,13 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
           (token) => fastify.services.accessTokenService.authenticate(token),
           fallback
         ),
+      // Guest manage tokens are HMAC bearers, not Auth0 JWTs. The global auth
+      // hook rejects any Bearer it cannot verify (401 "Invalid token") before
+      // the route runs, which is what broke "Invite your party": the booking
+      // client sends the manage token as Authorization. Public routes
+      // authenticate themselves (manage token, x-member-token, or nothing).
+      // The trailing slash keeps a path like /publicity on the JWT hook.
+      authExcludePaths: ["/public/"],
       database: {
         db,
         healthRoutes: [
