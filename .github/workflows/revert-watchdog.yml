@@ -156,7 +156,7 @@ jobs:
           SHA="$RUN_HEAD_SHA"
           echo "culprit_sha=$SHA" >> "$GITHUB_OUTPUT"
 
-          AUTHOR=$(git log -1 --format='%ae' $SHA)
+          AUTHOR=$(git log -1 --format='%ae' "$SHA")
           echo "author=$AUTHOR" >> "$GITHUB_OUTPUT"
 
           PR_NUMBER=$(gh pr list --search "$SHA" --state merged --json number -q '.[0].number')
