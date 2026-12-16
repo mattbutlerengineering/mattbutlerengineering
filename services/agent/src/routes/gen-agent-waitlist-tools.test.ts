@@ -356,6 +356,29 @@ describe("waitlist chat tools", () => {
       });
     });
 
+    // The pre-check above reads the list, then calls notify: another host's
+    // own notify can win the race in between (#12443). The server answers
+    // 409 coded `already-notified` rather than the generic refusal above.
+    it("tells the party they were already notified when the race is lost, not a generic refusal", async () => {
+      api.waitlist.notify.mockRejectedValue(problem(409, { code: "already-notified" }));
+
+      const result = await run("notify_waitlist_party", { guestName: "Lopez" });
+
+      expect(result).toMatchObject({
+        error: expect.stringMatching(/already told.*no new text/i),
+      });
+    });
+
+    it("tells the party they're no longer waiting when the entry stopped waiting meanwhile", async () => {
+      api.waitlist.notify.mockRejectedValue(problem(409, { code: "not-waiting" }));
+
+      const result = await run("notify_waitlist_party", { guestName: "Lopez" });
+
+      expect(result).toMatchObject({
+        error: expect.stringMatching(/no longer on the waitlist/i),
+      });
+    });
+
     it("still says nothing changed when the read before the write fails", async () => {
       api.waitlist.list.mockRejectedValue(problem(502));
 
