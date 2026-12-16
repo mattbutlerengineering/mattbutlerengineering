@@ -372,13 +372,15 @@ function WaitlistRow({
       tableId,
       venueId,
     });
+    // A second click while the first request runs sends nothing: leave the button disabled.
+    if (outcome.kind === "in-flight") return;
     if (outcome.kind === "seated") {
       onSeated(entry, outcome.reservation, tableName);
       return;
     }
     if (outcome.kind === "already-seated") {
       setFailure({ detail: t("waitlist.row.alreadySeated", { name: entry.guestName }) });
-    } else if (outcome.kind !== "in-flight") {
+    } else {
       setFailure(actionFailure(t("waitlist.row.notSeated"), outcome.error));
     }
     setIsSeating(false);

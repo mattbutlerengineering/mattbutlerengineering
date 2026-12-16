@@ -6,7 +6,7 @@ import { useRefreshWaitlist } from "./useWaitlist.js";
 /** Problem `type` the walk-in route answers a 409 with when its waitlist party is already seated. */
 const WAITLIST_ENTRY_NOT_WAITING = "urn:mbe:problem:waitlist-entry-not-waiting";
 
-export function isWaitlistEntryNotWaiting(error: unknown): boolean {
+function isWaitlistEntryNotWaiting(error: unknown): boolean {
   const details = (error as { problemDetails?: { type?: unknown } } | null)?.problemDetails;
   return details?.type === WAITLIST_ENTRY_NOT_WAITING;
 }
