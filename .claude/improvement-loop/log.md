@@ -1259,3 +1259,18 @@ No fix-protocol work this fire: the regression array was empty, so there was not
 **context:** median 217k tokens/worker, n=6 (prior 127k, +70%, REGRESSED) · prompt 126 KB
 
 **tooling:** nothing new
+
+## 2026-12-16 — mbe-ui-quality
+
+- **State:** `state.mjs checkout` source `branch` (merged `origin/main` 569b026; resolved `metrics/ui-quality-ledger.jsonl` by rule).
+- **Builds:** cli, rialto, marketing, rialto-web, hospitality all built (exit 0). Browser resolved (`chrome-headless-shell` 1243).
+- **Routes:** 40 due (+37 `unreachable:auth` hospitality, 1 `unreachable:build` rialto-web `*` no-fixture) / 39 captured / 39 audited (35 rialto-web, 4 hospitality public; marketing had none planned).
+- **Unjudged:** 0. **Dropped tells:** 0. Mechanical findings: 0. Judged findings: 0 (all 39 routes judged clean).
+- **Calibration stamp:** `failed` (claude-opus-5-5, rubric v3: agreement 0.4, 3 inversions vs pass mark 0.8/0). Rating pairs/record skipped; calibration not re-run.
+- **Rubric migration:** `migrate --from 1|2 --to 3` rekeyed 0, retired 0.
+- **Issues:** created 0, reopened 0, commented 0 (plan had no actions). Seeds: 0.
+- **Fix PRs:** none — plan had no `fix_pr_candidate`.
+- **P1 breaches escalated:** 0 (0 open P1).
+- **Coverage before this fire:** 100% (173/173).
+- **Observed outside the rubric (no tell id, not filed):** rialto-web `components/paper-fold` at 375px wraps the menu-card column titles one or two letters per line; `components/toolbar` at 375px overflows its horizontal toolbar ("Cancel" clipped).
+- Blockers / stopped filing / pipeline bugs: none. No-op fire.
