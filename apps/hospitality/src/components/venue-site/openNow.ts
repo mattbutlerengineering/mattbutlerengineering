@@ -13,6 +13,11 @@ const DAYS: readonly DayName[] = [
   "saturday",
 ];
 
+/** Per-date exceptions to the weekly hours: `null` closes the date, hours replace its shift. */
+export type DateOverrides = Readonly<
+  Record<string, { open: string; close: string } | null | undefined>
+>;
+
 export type OpenStatus =
   | { state: "open"; closesAt: string }
   | {
@@ -45,11 +50,17 @@ function shiftFor(hours: OperatingHours, day: DayName): Shift | null {
 }
 
 /** Venue-local weekday index and minute of day for `now`, or null for an unknown zone. */
-function localClock(now: Date, timeZone: string): { dayIndex: number; minute: number } | null {
+function localClock(
+  now: Date,
+  timeZone: string
+): { dayIndex: number; minute: number; date: string } | null {
   try {
     const parts = new Intl.DateTimeFormat("en-US", {
       timeZone,
       weekday: "long",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
       hour: "2-digit",
       minute: "2-digit",
       hourCycle: "h23",
@@ -57,32 +68,57 @@ function localClock(now: Date, timeZone: string): { dayIndex: number; minute: nu
     const get = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
     const dayIndex = DAYS.indexOf(get("weekday").toLowerCase() as DayName);
     if (dayIndex < 0) return null;
-    return { dayIndex, minute: Number(get("hour")) * 60 + Number(get("minute")) };
+    return {
+      dayIndex,
+      minute: Number(get("hour")) * 60 + Number(get("minute")),
+      date: `${get("year")}-${get("month")}-${get("day")}`,
+    };
   } catch {
     return null;
   }
+}
+
+/** `date` (YYYY-MM-DD) moved by `days`; calendar arithmetic only, so no zone is involved. */
+function addDays(date: string, days: number): string {
+  const d = new Date(`${date}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
 }
 
 /**
  * Whether a venue is open at `now`, read in the venue's own timezone (never
  * the viewer's). A shift whose close is not after its open runs past midnight,
  * so yesterday's shift can still be running. Anything unreadable is "closed".
+ *
+ * `dateOverrides` carries the dates the booking widget treats differently from
+ * the weekly hours (venue-local YYYY-MM-DD, from the same availability data):
+ * `null` is a closure, hours replace that date's weekly hours. A shift belongs
+ * to the service date it opens on, so an override also governs its overnight tail.
  */
 export function getOpenStatus(
   operatingHours: OperatingHours | null | undefined,
   ianaTimezone: string,
-  now: Date
+  now: Date,
+  dateOverrides: DateOverrides = {}
 ): OpenStatus {
   if (!operatingHours) return { state: "closed" };
   const clock = localClock(now, ianaTimezone);
   if (!clock) return { state: "closed" };
 
-  const yesterday = shiftFor(operatingHours, DAYS[(clock.dayIndex + 6) % 7]!);
+  const shiftOn = (ahead: number): Shift | null => {
+    const day = DAYS[(clock.dayIndex + ahead + 7) % 7]!;
+    const date = addDays(clock.date, ahead);
+    if (!Object.hasOwn(dateOverrides, date)) return shiftFor(operatingHours, day);
+    const override = dateOverrides[date];
+    return override ? shiftFor({ [day]: override }, day) : null;
+  };
+
+  const yesterday = shiftOn(-1);
   if (yesterday && yesterday.close <= yesterday.open && clock.minute < yesterday.close) {
     return { state: "open", closesAt: yesterday.closeTime };
   }
 
-  const today = shiftFor(operatingHours, DAYS[clock.dayIndex]!);
+  const today = shiftOn(0);
   if (today && clock.minute >= today.open) {
     if (today.close <= today.open || clock.minute < today.close) {
       return { state: "open", closesAt: today.closeTime };
@@ -91,7 +127,7 @@ export function getOpenStatus(
 
   for (let ahead = 0; ahead <= 7; ahead++) {
     const day = DAYS[(clock.dayIndex + ahead) % 7]!;
-    const shift = shiftFor(operatingHours, day);
+    const shift = shiftOn(ahead);
     if (!shift) continue;
     if (ahead === 0 && shift.open <= clock.minute) continue;
     return { state: "closed", nextOpen: { day, time: shift.openTime, daysAhead: ahead } };
