@@ -71,7 +71,7 @@ const ALERT_READ_TIMEOUT_MS = 2_000;
  */
 async function capturePageError(page: Page): Promise<string | undefined> {
   try {
-    const alert = page.locator('[role="alert"]:visible').first();
+    const alert = page.getByRole("alert").filter({ visible: true }).first();
     if ((await alert.count()) === 0) return undefined;
     const text = await alert.innerText({ timeout: ALERT_READ_TIMEOUT_MS });
     return redactSecrets(text).trim() || undefined;

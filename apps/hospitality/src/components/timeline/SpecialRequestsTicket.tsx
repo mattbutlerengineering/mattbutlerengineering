@@ -32,7 +32,13 @@ export function SpecialRequestsTicket({ notes }: SpecialRequestsTicketProps) {
       <Text variant="caption" color="secondary" as="div">
         {t("bookingWidget.specialRequests.hostCaption")}
       </Text>
-      <Text variant="body" as="div" dir="auto" className={styles.notesValue}>
+      <Text
+        variant="body"
+        as="div"
+        dir="auto"
+        data-testid="special-requests-words"
+        className={styles.notesValue}
+      >
         {requests}
       </Text>
     </Stack>

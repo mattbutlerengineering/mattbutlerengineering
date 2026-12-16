@@ -360,7 +360,12 @@ function ManageReservationPageContent() {
                   <Text variant="body" color="secondary">
                     {t("bookingWidget.specialRequests.acknowledgement")}
                   </Text>
-                  <Text variant="body" dir="auto" className={styles.requestsText}>
+                  <Text
+                    variant="body"
+                    dir="auto"
+                    data-testid="special-requests-words"
+                    className={styles.requestsText}
+                  >
                     {requests}
                   </Text>
                 </Stack>

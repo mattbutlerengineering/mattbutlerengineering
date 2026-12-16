@@ -166,7 +166,13 @@ export function ConfirmationView({
             <Text variant="caption" color="secondary">
               {t("bookingWidget.specialRequests.acknowledgement")}
             </Text>
-            <Text variant="caption" color="primary" dir="auto" className={styles.requestsText}>
+            <Text
+              variant="caption"
+              color="primary"
+              dir="auto"
+              data-testid="special-requests-words"
+              className={styles.requestsText}
+            >
               {requests}
             </Text>
           </Stack>
