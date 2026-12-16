@@ -135,11 +135,26 @@ const SEARCH_KEY = "K";
  * anywhere (#12429). */
 const NON_ROUTE_CRUMB_SEGMENTS = new Set(["help"]);
 
-/** True when `segments[index]` is a `NON_ROUTE_CRUMB_SEGMENTS` entry with nothing after it — e.g.
- * bare "/help", as opposed to "/help/availability". That path matches no route (only its own
- * children do), so it must read like every other unmatched URL, not its parent label (#12429). */
+/** For each `NON_ROUTE_CRUMB_SEGMENTS` parent, the children that are real declared routes under
+ * it (see main.tsx) — currently only "/help/availability". Any other child of that parent matches
+ * no route either, so it must read "Page not found" too, not fall through to the generic
+ * record-id-style "Details" label (#12429). */
+const NON_ROUTE_CRUMB_CHILDREN: Readonly<Record<string, ReadonlySet<string>>> = {
+  help: new Set(["availability"]),
+};
+
+/** True when `segments[index]` matches no route: either it is a `NON_ROUTE_CRUMB_SEGMENTS` entry
+ * with nothing after it (bare "/help"), or it is a child of one that isn't itself a declared
+ * route under that parent (e.g. "/help/nope", as opposed to "/help/availability"). Either way the
+ * segment must read like every other unmatched URL, not its parent's label or "Details" (#12429). */
 function isUnmatchedNonRouteSegment(segments: string[], index: number): boolean {
-  return index === segments.length - 1 && NON_ROUTE_CRUMB_SEGMENTS.has(segments[index]!);
+  const segment = segments[index]!;
+  if (index === segments.length - 1 && NON_ROUTE_CRUMB_SEGMENTS.has(segment)) return true;
+  const parent = segments[index - 1];
+  if (parent !== undefined && NON_ROUTE_CRUMB_SEGMENTS.has(parent)) {
+    return !(NON_ROUTE_CRUMB_CHILDREN[parent]?.has(segment) ?? false);
+  }
+  return false;
 }
 
 /** Operational pages that should redirect to the Availability hub when not yet ready */
