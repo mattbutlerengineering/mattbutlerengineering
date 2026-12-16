@@ -644,6 +644,18 @@ describe("DashboardLayout", () => {
       expect(document.title).toBe("Page not found · Hospitality");
     });
 
+    it("titles /help/nope as not found, since only /help/availability is a route under help (#12429)", () => {
+      renderLayout("/help/nope");
+      const items = screen.getAllByTestId(/^breadcrumb-item-/);
+      expect(items).toHaveLength(3);
+      expect(items[0]).toHaveTextContent("Home");
+      expect(items[1]).toHaveTextContent("Help");
+      // "/help" is not itself a route, so its crumb must not link there.
+      expect(items[1]!.querySelector("button")).toBeNull();
+      expect(items[2]).toHaveTextContent("Page not found");
+      expect(document.title).toBe("Page not found · Hospitality");
+    });
+
     it("Home breadcrumb links to /timeline", async () => {
       renderLayout("/guests");
       const homeLink = screen.getByTestId("breadcrumb-item-0").querySelector("button");
@@ -914,6 +926,20 @@ describe("ROUTE_LABEL_KEYS covers every static segment of every DashboardLayout 
   const topLevelBlock =
     source.slice(topLevelStart, availabilityChildrenStart) + source.slice(helpStart, catchAllStart);
   const declaredTopLevelPaths = [...topLevelBlock.matchAll(/path: "([^"]+)"/g)].map((m) => m[1]!);
+  // The slice the block above skips: the "availability" route's own children. AC3 ("A test walks
+  // the route table in main.tsx and fails when a static route segment has no label") is not
+  // limited to top-level routes, so this file's own drift test must cover them too, rather than
+  // relying on the separate ADR-048 describe block above to catch a gap here (#12429).
+  const availabilityChildrenBlock = source.slice(availabilityChildrenStart, helpStart);
+  const declaredAvailabilityChildPaths = [...availabilityChildrenBlock.matchAll(/path: "([^"]+)"/g)]
+    .map((m) => m[1]!)
+    .filter((p) => p !== "map"); // retired: redirects to the hub, never shows a crumb (#10032)
+
+  it("found every availability child route", () => {
+    expect(declaredAvailabilityChildPaths.length).toBeGreaterThan(8);
+    expect(declaredAvailabilityChildPaths).toContain("hours");
+    expect(declaredAvailabilityChildPaths).toContain("seasonal/new");
+  });
 
   it("found every direct child route of DashboardLayout", () => {
     // Guards the scrape itself: a main.tsx refactor that moves these markers should fail loudly
@@ -934,6 +960,25 @@ describe("ROUTE_LABEL_KEYS covers every static segment of every DashboardLayout 
       expect(segment in ROUTE_LABEL_KEYS, `no label for the top-level "${segment}" segment`).toBe(
         true
       );
+    }
+  });
+
+  it('labels every static segment of every availability child route, so none reads "Details"', () => {
+    // Mirrors routeLabel()'s own nested lookup: a segment's label lives under `${parent}/${segment}`
+    // first, then as a bare key. Walks each declared path's static segments in order, treating
+    // "availability" as the first parent and each prior static segment as the next one's parent —
+    // e.g. "seasonal/new" checks "seasonal" under "availability", then "new" under "seasonal".
+    for (const routePath of declaredAvailabilityChildPaths) {
+      let parent = "availability";
+      for (const segment of routePath.split("/")) {
+        if (segment.startsWith(":")) break; // a record id, not a static segment
+        const labeled = `${parent}/${segment}` in ROUTE_LABEL_KEYS || segment in ROUTE_LABEL_KEYS;
+        expect(
+          labeled,
+          `no label for the "${segment}" segment under "${parent}" (availability/${routePath})`
+        ).toBe(true);
+        parent = segment;
+      }
     }
   });
 });
