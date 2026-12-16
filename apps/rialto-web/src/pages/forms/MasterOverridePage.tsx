@@ -271,7 +271,7 @@ export function MasterOverridePage() {
             },
             {
               label: "Reduced motion",
-              value: "Cover flip and lever glide collapse to instant transitions",
+              value: "Cover lift and button press collapse to instant transitions",
             },
           ]}
         />

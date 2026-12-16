@@ -4637,7 +4637,7 @@
     },
     {
       "name": "MasterOverride",
-      "description": "A safety-cover toggle: a hinged protective cover flips up to reveal a\ntwo-position switch beneath. Designed for destructive or irreversible actions\nthat warrant a deliberate, tactile commitment — the digital equivalent of a\nmissile-silo arming switch.",
+      "description": "A safety-cover toggle: a hinged protective cover flips up to reveal a\nlatching push button beneath. Designed for destructive or irreversible actions\nthat warrant a deliberate, tactile commitment — the digital equivalent of a\nmissile-silo arming switch.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [
         {
