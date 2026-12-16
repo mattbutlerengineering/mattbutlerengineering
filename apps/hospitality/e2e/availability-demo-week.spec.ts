@@ -119,10 +119,8 @@ test.describe("The demo week (PRD: the demo runs as written)", () => {
     await page.getByRole("button", { name: "Dinner" }).last().click();
     await expect(stripRow(page, "Monday")).toContainText("Dinner 5:00 PM – 9:15 PM");
     await page.getByRole("button", { name: "Different days for this service" }).last().click();
-    await setCheckbox(
-      page.getByRole("group", { name: "Dinner runs on" }).getByRole("checkbox", { name: "Monday" }),
-      false
-    );
+    const runsOn = page.getByRole("group", { name: "Dinner runs on" });
+    await setCheckbox(runsOn, runsOn.getByRole("checkbox", { name: "Monday" }), /^Monday$/, false);
     // Monday has no dinner for the demo week.
     await expect(stripRow(page, "Monday")).toContainText("Lunch 11:30 AM – 1:45 PM");
     await expect(stripRow(page, "Monday")).not.toContainText(/Dinner \d/);
@@ -133,8 +131,8 @@ test.describe("The demo week (PRD: the demo runs as written)", () => {
     // 7. A later close for Friday and Saturday: a block of different hours for Dinner.
     await page.getByRole("button", { name: "Different hours on some days" }).last().click();
     const later = page.getByRole("group", { name: "Dinner: different hours" });
-    await setCheckbox(later.getByRole("checkbox", { name: "Fri" }), true);
-    await setCheckbox(later.getByRole("checkbox", { name: "Sat" }), true);
+    await setCheckbox(later, later.getByRole("checkbox", { name: "Fri" }), /^Fri$/, true);
+    await setCheckbox(later, later.getByRole("checkbox", { name: "Sat" }), /^Sat$/, true);
     // The strip has not moved yet: the block still has Dinner's own hours.
     await expect(stripRow(page, "Friday")).toContainText("Dinner 5:00 PM – 9:15 PM");
     await chooseTime(later, page, "Closes", "12:00 AM");
