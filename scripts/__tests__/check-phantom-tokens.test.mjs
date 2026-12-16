@@ -81,6 +81,19 @@ describe("findPhantomTokens", () => {
     }
   });
 
+  test("fails closed when no app CSS is in scope, rather than passing an empty scan", () => {
+    const root = mkdtempSync(join(tmpdir(), "phantom-tokens-empty-"));
+    mkdirSync(join(root, "apps/hospitality/src"), { recursive: true });
+    mkdirSync(join(root, "packages/rialto/src/tokens"), { recursive: true });
+    try {
+      const findings = findPhantomTokens(root);
+      expect(findings).toHaveLength(1);
+      expect(findings[0].reason).toMatch(/a scan that matches nothing is not a pass/);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   test("the real repository has no phantom tokens", () => {
     expect(findPhantomTokens()).toEqual([]);
   });

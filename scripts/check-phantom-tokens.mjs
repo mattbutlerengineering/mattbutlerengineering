@@ -33,7 +33,7 @@ const DEFAULT_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 /** The canonical rialto token layer, imported by every app via `…/rialto/styles`. */
 const RIALTO_TOKEN_DIRS = ["packages/rialto/src/tokens", "packages/rialto/src/styles"];
 
-/** Apps that ship CSS under `src/`, newest-first discovery so a new app is guarded too. */
+/** Apps that ship CSS under `src/`, in name order, so a newly added app is guarded too. */
 function appsWithCss(root) {
   const appsDir = join(root, "apps");
   return readdirSync(appsDir, { withFileTypes: true })
@@ -46,15 +46,33 @@ function appsWithCss(root) {
 /**
  * Pure scan: every unresolved custom property, per app.
  *
+ * Fails closed on an empty scan: a tree where no `apps/*&#47;src` holds CSS (a
+ * rename, a move under an ignored directory) would otherwise report green
+ * having checked nothing, the shape of #5527-#5531. The sentinel keeps that
+ * guard in one place, so the vitest caller fails on it too.
+ *
  * @param {string} [root] repo root to scan; defaults to this repo
- * @returns {{ app: string, token: string, files: string[] }[]} sorted by app then token
+ * @returns {{ app: string, token: string, files: string[], reason?: string }[]}
+ *   sorted by app then token; a lone `reason` entry means nothing was scanned
  */
 export function findPhantomTokens(root = DEFAULT_ROOT) {
+  const apps = appsWithCss(root);
+  if (apps.length === 0) {
+    return [
+      {
+        app: "(none)",
+        token: "(nothing scanned)",
+        files: [],
+        reason: "found no app CSS under apps/*/src — a scan that matches nothing is not a pass",
+      },
+    ];
+  }
+
   const rialtoDefined = collectDefinedFromFiles(
     RIALTO_TOKEN_DIRS.flatMap((dir) => cssFilesIn(join(root, dir)))
   );
 
-  return appsWithCss(root).flatMap((app) => {
+  return apps.flatMap((app) => {
     const files = cssFilesIn(join(root, "apps", app, "src"));
     const references = collectReferencesFromFiles(files);
     const defined = new Set([...rialtoDefined, ...collectDefinedFromFiles(files)]);
@@ -76,27 +94,20 @@ function rootFromArgs(argv) {
 
 if (process.argv[1] && process.argv[1].endsWith("check-phantom-tokens.mjs")) {
   const root = rootFromArgs(process.argv);
-  const apps = appsWithCss(root);
 
   process.exit(
-    apps.length === 0
-      ? runCheck({
-          name: "phantom CSS tokens",
-          findings: [
-            { text: "found no app CSS to scan — a scan that matches nothing is not a pass" },
-          ],
-          formatFinding: (f) => f.text,
-        })
-      : runCheck({
-          name: "phantom CSS tokens",
-          findings: findPhantomTokens(root).map((finding) => ({
-            text: `${finding.app}: ${finding.token} referenced in ${finding.files.join(", ")}`,
-          })),
-          formatFinding: (f) => f.text,
-          passMessage: `PASS: every var(--…) in ${apps.join(", ")} resolves to a rialto or app-local token.`,
-          failMessage:
-            "FAIL: phantom CSS custom properties. Each renders its literal fallback, ignoring the\n" +
-            "design system and dark mode. Define the token, or correct the reference to one that exists:",
-        })
+    runCheck({
+      name: "phantom CSS tokens",
+      findings: findPhantomTokens(root).map((finding) => ({
+        text:
+          finding.reason ??
+          `${finding.app}: ${finding.token} referenced in ${finding.files.join(", ")}`,
+      })),
+      formatFinding: (f) => f.text,
+      passMessage: `PASS: every var(--…) in ${appsWithCss(root).join(", ")} resolves to a rialto or app-local token.`,
+      failMessage:
+        "FAIL: phantom CSS custom properties. Each renders its literal fallback, ignoring the\n" +
+        "design system and dark mode. Define the token, or correct the reference to one that exists:",
+    })
   );
 }
