@@ -42,6 +42,12 @@ class MockHTMLRewriter {
               handler.element({ remove() {} });
               return "";
             });
+          } else if (/^meta\[name="twitter:(title|description)"\]$/.test(selector)) {
+            const name = selector.match(/twitter:\w+/)[0];
+            html = html.replace(new RegExp(`<meta\\s+name="${name}"[^>]*>`), () => {
+              handler.element({ remove() {} });
+              return "";
+            });
           } else if (selector === "head") {
             handler.element({
               append: (content) => (html = html.replace("</head>", `${content}</head>`)),
@@ -70,6 +76,10 @@ const SHELL_HTML =
   '<meta property="og:description" content="Generic og description" />' +
   '<meta property="og:url" content="https://mattbutlerengineering.com/hospitality" />' +
   '<meta property="og:type" content="website" />' +
+  '<meta property="og:image:alt" content="Generic image alt" />' +
+  '<meta name="twitter:title" content="Generic twitter title" />' +
+  '<meta name="twitter:description" content="Generic twitter description" />' +
+  '<meta name="twitter:image:alt" content="Generic twitter alt" />' +
   '<link rel="canonical" href="https://mattbutlerengineering.com/hospitality"></head>' +
   '<body><script src="/a.js"></script></body></html>';
 
@@ -272,6 +282,40 @@ describe("injectVenueMeta", () => {
     expect(html).toContain('<meta property="og:url" content="https://eat-sheet.com/v/casa-rosa">');
     expect(html).toMatch(/<meta property="og:description" content="[^"]+">/);
     expect(html).toContain('<meta property="og:type" content="website" />');
+  });
+
+  it("replaces twitter:title/description so each appears once with venue copy (#12585)", async () => {
+    mockVenue(venue());
+    const response = await injectVenueMeta(
+      new Response(SHELL_HTML, { headers: { "Content-Type": "text/html" } }),
+      { slug: "casa-rosa", env: env(), url: new URL("https://eat-sheet.com/v/casa-rosa") }
+    );
+    const html = await response.text();
+    expect(html).not.toContain("Generic twitter title");
+    expect(html).not.toContain("Generic twitter description");
+    expect(html.match(/name="twitter:title"/g)).toHaveLength(1);
+    expect(html.match(/name="twitter:description"/g)).toHaveLength(1);
+    expect(html.match(/property="og:title"/g)).toHaveLength(1);
+    expect(html).toContain('<meta name="twitter:title" content="Casa Rosa">');
+    expect(html).toContain("Family-owned Mexican tapas in the Arts District.");
+    expect(html).toContain('<meta property="og:image:alt" content="Generic image alt" />');
+    expect(html).toContain('<meta name="twitter:image:alt" content="Generic twitter alt" />');
+  });
+
+  it("escapes hostile name and a 300-char description in og: and twitter: attributes (#12585)", () => {
+    const html = buildVenueMeta({
+      venue: venue({
+        name: `A" onload="x"></script><b>`,
+        profile: { description: `q"'</script>${"z".repeat(300)}` },
+      }),
+      pageUrl: "https://eat-sheet.com/v/casa-rosa",
+    });
+    expect(html).not.toContain("</script>");
+    expect(html).not.toContain('" onload="x"');
+    expect(html).toContain(
+      '<meta name="twitter:title" content="A&quot; onload=&quot;x&quot;&gt;&lt;/script&gt;&lt;b&gt;">'
+    );
+    expect(html).toContain("q&quot;&#39;&lt;/script&gt;" + "z".repeat(300));
   });
 
   it("scopes the title strip to the document head, not inline SVG titles (#12561)", async () => {
