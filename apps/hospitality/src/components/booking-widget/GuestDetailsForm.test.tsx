@@ -3,7 +3,14 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, act } from "@testing-library/react";
 import { GuestDetailsForm } from "./GuestDetailsForm.js";
 import enUS from "../../i18n/catalogs/en-US.json";
-import { GUEST_NAME_MAX_LENGTH, type TimeSlot, type ReservationHold } from "@mbe/types";
+import {
+  GUEST_EMAIL_MAX_LENGTH,
+  GUEST_NAME_MAX_LENGTH,
+  GUEST_NOTES_MAX_LENGTH,
+  GUEST_PHONE_MAX_LENGTH,
+  type TimeSlot,
+  type ReservationHold,
+} from "@mbe/types";
 
 const mockSlot: TimeSlot = {
   time: "2025-01-01T18:00:00.000Z",
@@ -105,12 +112,14 @@ vi.mock("@mattbutlerengineering/rialto", async () => {
       onChange,
       rows,
       placeholder,
+      maxLength,
     }: {
       label?: string;
       value?: string;
       onChange?: (e: any) => void;
       rows?: number;
       placeholder?: string;
+      maxLength?: number;
     }) => (
       <div data-testid="textarea-wrapper">
         {/* Mirrors rialto's TextArea, whose visible label is tied to the control. */}
@@ -122,6 +131,7 @@ vi.mock("@mattbutlerengineering/rialto", async () => {
           onChange={onChange}
           rows={rows}
           placeholder={placeholder}
+          maxLength={maxLength}
         />
       </div>
     ),
@@ -313,6 +323,27 @@ describe("GuestDetailsForm", () => {
     render(<GuestDetailsForm {...defaultProps} />);
     expect(screen.getByTestId("name").getAttribute("maxlength")).toBe(
       String(GUEST_NAME_MAX_LENGTH)
+    );
+  });
+
+  it("caps Email at the public API maximum", () => {
+    render(<GuestDetailsForm {...defaultProps} />);
+    expect(screen.getByTestId("email").getAttribute("maxlength")).toBe(
+      String(GUEST_EMAIL_MAX_LENGTH)
+    );
+  });
+
+  it("caps Phone at the public API maximum", () => {
+    render(<GuestDetailsForm {...defaultProps} />);
+    expect(screen.getByTestId("phone").getAttribute("maxlength")).toBe(
+      String(GUEST_PHONE_MAX_LENGTH)
+    );
+  });
+
+  it("caps Special Requests at the public API maximum", () => {
+    render(<GuestDetailsForm {...defaultProps} />);
+    expect(screen.getByTestId("special-requests").getAttribute("maxlength")).toBe(
+      String(GUEST_NOTES_MAX_LENGTH)
     );
   });
 
