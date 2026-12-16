@@ -20,62 +20,51 @@ rules:
       # burn-down: #12032
       - load-test.yml
   artipacked:
+    # Remaining entries below are checkout steps whose job later does a bare
+    # `git push` using the credential actions/checkout persisted
+    # (metrics-data.mjs push, or a direct push/delete of a branch or ref) --
+    # persist-credentials: false would break that push. apps-visual.yml,
+    # rialto-visual.yml and rialto-web-e2e.yml are partial: their
+    # changes/capture-job checkout steps were fixed in #12421; only the
+    # publish-visual-baseline/publish-visual-diffs jobs' bare pushes remain,
+    # same reason, same pattern documented at rialto-web-e2e.yml's
+    # publish-visual-diffs job.
     ignore:
-      # burn-down: #12032
+      # burn-down: #12421
       - acmm-cold-start.yml
-      # burn-down: #12032
-      - acmm-regression.yml
-      # burn-down: #12032
+      # burn-down: #12421
       - apps-visual.yml
-      # burn-down: #12032
-      - auto-qa-tune.yml
-      # burn-down: #12032
+      # burn-down: #12421
       - auto-rollback.yml
-      # burn-down: #12032
-      - automation-pr-rescue.yml
-      # burn-down: #12032
+      # burn-down: #12421
       - branch-cleanup.yml
-      # burn-down: #12032
+      # burn-down: #12421
       - changelog.yml
-      # burn-down: #12032
+      # burn-down: #12421
       - chaos-agent.yml
-      # burn-down: #12032
+      # burn-down: #12421
       - circuit-breaker.yml
-      # burn-down: #12032
-      - claude-md-sync.yml
-      # burn-down: #12032
-      - claude.yml
-      # burn-down: #12032
-      - docs-audit.yml
-      # burn-down: #12032
-      - drift-fix.yml
-      # burn-down: #12032
+      # burn-down: #12421
       - metrics-collectors.yml
-      # burn-down: #12032
+      # burn-down: #12421
       - pr-metrics.yml
-      # burn-down: #12032
+      # burn-down: #12421
       - production-feedback.yml
-      # burn-down: #12032
+      # burn-down: #12421
       - record-summary-rows.yml
-      # burn-down: #12032
-      - release.yml
-      # burn-down: #12032
+      # burn-down: #12421
       - revert-watchdog.yml
-      # burn-down: #12032
+      # burn-down: #12421
       - rialto-visual.yml
-      # burn-down: #12032
+      # burn-down: #12421
       - rialto-web-e2e.yml
-      # burn-down: #12032
+      # burn-down: #12421
       - routine-liveness.yml
-      # burn-down: #12032
-      - scheduled-issue-completion.yml
-      # burn-down: #12032
+      # burn-down: #12421
       - sentry-error-counts.yml
-      # burn-down: #12032
-      - shipped-features-snapshot.yml
-      # burn-down: #12032
+      # burn-down: #12421
       - stale-human-blocked.yml
-      # burn-down: #12032
+      # burn-down: #12421
       - visual-diff-ref-sweep.yml
   bot-conditions:
     ignore:

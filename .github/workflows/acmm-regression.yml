@@ -55,6 +55,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
         with:
+          persist-credentials: false
           # Full history, not the default shallow clone. audit.js's
           # pr-outcomes.js runs `git log --since=... --grep='^Revert '`
           # locally to measure the revert rate -- a fetch-depth: 1 checkout
