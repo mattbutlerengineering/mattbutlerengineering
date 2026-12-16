@@ -56,6 +56,67 @@ describe("FileUpload", () => {
     expect(screen.getByText(/photo\.png/)).toHaveTextContent("Only 1 file");
   });
 
+  it("rejects a file already listed with the same name, size and lastModified", async () => {
+    const user = setup();
+    const onFilesChange = vi.fn();
+    const menu = new File([new ArrayBuffer(2048)], "menu.pdf", {
+      type: "application/pdf",
+      lastModified: 1_700_000_000_000,
+    });
+    render(<FileUpload label="Menus" accept=".pdf" multiple onFilesChange={onFilesChange} />);
+    const input = screen.getByLabelText("Menus");
+    await user.upload(input, menu);
+    await user.upload(input, menu);
+    expect(onFilesChange).toHaveBeenCalledTimes(1);
+    expect(names(onFilesChange, 0)).toEqual(["menu.pdf"]);
+    expect(screen.getAllByRole("listitem")).toHaveLength(1);
+    expect(screen.getByText("menu.pdf: Already added")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("1 file rejected");
+    expect(screen.getByRole("status")).not.toHaveTextContent("file added");
+  });
+
+  it("keeps one copy when the same file is chosen twice in one selection", async () => {
+    const user = setup();
+    const onFilesChange = vi.fn();
+    const menu = new File([new ArrayBuffer(2048)], "menu.pdf", {
+      type: "application/pdf",
+      lastModified: 1_700_000_000_000,
+    });
+    const copy = new File([new ArrayBuffer(2048)], "menu.pdf", {
+      type: "application/pdf",
+      lastModified: 1_700_000_000_000,
+    });
+    render(<FileUpload label="Menus" multiple onFilesChange={onFilesChange} />);
+    await user.upload(screen.getByLabelText("Menus"), [menu, copy]);
+    expect(names(onFilesChange, 0)).toEqual(["menu.pdf"]);
+    expect(screen.getAllByRole("listitem")).toHaveLength(1);
+    expect(screen.getByText("menu.pdf: Already added")).toBeInTheDocument();
+  });
+
+  it("keeps a file that shares a name but differs in size or lastModified", async () => {
+    const user = setup();
+    const onFilesChange = vi.fn();
+    const menu = new File([new ArrayBuffer(2048)], "menu.pdf", {
+      type: "application/pdf",
+      lastModified: 1_700_000_000_000,
+    });
+    const bigger = new File([new ArrayBuffer(4096)], "menu.pdf", {
+      type: "application/pdf",
+      lastModified: 1_700_000_000_000,
+    });
+    const newer = new File([new ArrayBuffer(2048)], "menu.pdf", {
+      type: "application/pdf",
+      lastModified: 1_700_000_000_001,
+    });
+    render(<FileUpload label="Menus" multiple onFilesChange={onFilesChange} />);
+    const input = screen.getByLabelText("Menus");
+    await user.upload(input, menu);
+    await user.upload(input, bigger);
+    await user.upload(input, newer);
+    expect(names(onFilesChange, 2)).toEqual(["menu.pdf", "menu.pdf", "menu.pdf"]);
+    expect(screen.queryByText(/Already added/)).not.toBeInTheDocument();
+  });
+
   it("appends in multiple mode and replaces without it", async () => {
     const user = setup();
     const multi = vi.fn();

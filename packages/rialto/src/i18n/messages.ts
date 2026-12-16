@@ -181,6 +181,8 @@ export interface RialtoMessages {
   readonly dropFilesHint: string;
   /** FileUpload rejection: more files than `maxFiles` allows. */
   readonly tooManyFiles: (max: number) => string;
+  /** FileUpload rejection: name, size and lastModified match a file already listed. */
+  readonly fileAlreadyAdded: string;
   /** FileUpload per-file rejection line, e.g. "menu.png: File type not accepted". */
   readonly fileRejected: (name: string, reason: string) => string;
   /** FileUpload live announcement after files are added. */
@@ -577,6 +579,7 @@ export const enUS: RialtoMessages = {
   chooseFiles: "Choose files",
   dropFilesHint: "or drop files here",
   tooManyFiles: (max) => `Only ${max} ${max === 1 ? "file" : "files"} allowed`,
+  fileAlreadyAdded: "Already added",
   fileRejected: (name, reason) => `${name}: ${reason}`,
   filesAdded: (count) => `${count} ${count === 1 ? "file" : "files"} added`,
   filesRejected: (count) => `${count} ${count === 1 ? "file" : "files"} rejected`,
