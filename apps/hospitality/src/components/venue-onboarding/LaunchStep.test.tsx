@@ -174,6 +174,9 @@ describe("LaunchStep", () => {
       vi.advanceTimersByTime(1500);
     });
 
+    expect(onCelebrationDone).not.toHaveBeenCalled();
+    expect(screen.getByText(/\/v\/the-grand-cafe$/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     expect(onCelebrationDone).toHaveBeenCalledOnce();
   });
 
@@ -234,6 +237,7 @@ describe("LaunchStep", () => {
       vi.advanceTimersByTime(500);
     });
 
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     expect(onCelebrationDone).toHaveBeenCalledOnce();
   });
 
@@ -430,6 +434,7 @@ describe("LaunchStep", () => {
     await act(async () => {
       vi.advanceTimersByTime(1500);
     });
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     expect(onCelebrationDone).toHaveBeenCalledOnce();
   });
 });

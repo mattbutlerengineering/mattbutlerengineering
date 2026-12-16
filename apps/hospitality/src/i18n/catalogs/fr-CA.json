@@ -371,6 +371,14 @@
       "celebrationTables_many": "Votre établissement est en ligne avec {{count}} de tables",
       "celebrationTables_other": "Votre établissement est en ligne avec {{count}} tables",
       "celebrationEmpty": "Votre établissement est en ligne — ajoutez des tables ensuite",
+      "siteLive": {
+        "heading": "Votre page de réservation est en ligne",
+        "copy": "Copier le lien",
+        "open": "Ouvrir la page",
+        "copied": "Lien copié",
+        "copyFailed": "Copie impossible — sélectionnez le lien ci-dessus et copiez-le",
+        "continue": "Continuer"
+      },
       "stages": {
         "venue": "Établissement",
         "hours": "Heures",

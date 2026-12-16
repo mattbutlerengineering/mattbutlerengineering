@@ -371,6 +371,14 @@
       "celebrationTables_many": "Tu local está en vivo con {{count}} de mesas",
       "celebrationTables_other": "Tu local está en vivo con {{count}} mesas",
       "celebrationEmpty": "Tu local está en vivo: agrega mesas a continuación",
+      "siteLive": {
+        "heading": "Tu página de reservas está en vivo",
+        "copy": "Copiar enlace",
+        "open": "Abrir página",
+        "copied": "Enlace copiado",
+        "copyFailed": "No se pudo copiar: selecciona el enlace de arriba y cópialo",
+        "continue": "Continuar"
+      },
       "stages": {
         "venue": "Local",
         "hours": "Horario",
