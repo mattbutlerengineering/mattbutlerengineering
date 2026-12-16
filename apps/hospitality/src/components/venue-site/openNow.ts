@@ -13,6 +13,11 @@ const DAYS: readonly DayName[] = [
   "saturday",
 ];
 
+/** Per-date exceptions to the weekly hours: `null` closes the date, hours replace its shift. */
+export type DateOverrides = Readonly<
+  Record<string, { open: string; close: string } | null | undefined>
+>;
+
 export type OpenStatus =
   | { state: "open"; closesAt: string }
   | {
@@ -85,26 +90,28 @@ function addDays(date: string, days: number): string {
  * the viewer's). A shift whose close is not after its open runs past midnight,
  * so yesterday's shift can still be running. Anything unreadable is "closed".
  *
- * `closedDates` is the booking widget's own closed-dates feed (venue-local
- * YYYY-MM-DD, the public availability `dates` route), so a date exception or
- * closure that stops the widget offering slots also stops this saying "open".
- * A shift belongs to the service date it opens on; a closed date drops its shift.
+ * `dateOverrides` carries the dates the booking widget treats differently from
+ * the weekly hours (venue-local YYYY-MM-DD, from the same availability data):
+ * `null` is a closure, hours replace that date's weekly hours. A shift belongs
+ * to the service date it opens on, so an override also governs its overnight tail.
  */
 export function getOpenStatus(
   operatingHours: OperatingHours | null | undefined,
   ianaTimezone: string,
   now: Date,
-  closedDates: readonly string[] = []
+  dateOverrides: DateOverrides = {}
 ): OpenStatus {
   if (!operatingHours) return { state: "closed" };
   const clock = localClock(now, ianaTimezone);
   if (!clock) return { state: "closed" };
 
-  const closed = new Set(closedDates);
-  const shiftOn = (ahead: number): Shift | null =>
-    closed.has(addDays(clock.date, ahead))
-      ? null
-      : shiftFor(operatingHours, DAYS[(clock.dayIndex + ahead + 7) % 7]!);
+  const shiftOn = (ahead: number): Shift | null => {
+    const day = DAYS[(clock.dayIndex + ahead + 7) % 7]!;
+    const date = addDays(clock.date, ahead);
+    if (!Object.hasOwn(dateOverrides, date)) return shiftFor(operatingHours, day);
+    const override = dateOverrides[date];
+    return override ? shiftFor({ [day]: override }, day) : null;
+  };
 
   const yesterday = shiftOn(-1);
   if (yesterday && yesterday.close <= yesterday.open && clock.minute < yesterday.close) {
