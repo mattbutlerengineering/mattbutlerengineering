@@ -136,6 +136,49 @@ describe("POST /public/v1/venues/:slug/holds", () => {
     expect(response.json().data.id).toBe("hold_1");
   });
 
+  it("forwards a chosen tableId to the hold service", async () => {
+    vi.mocked(venueService.getBySlug).mockResolvedValueOnce(mockVenue);
+    vi.mocked(holdService.create).mockResolvedValueOnce({ success: true, hold: mockHold });
+
+    const response = await app.inject({
+      method: "POST",
+      url: "/public/v1/venues/the-oak-table/holds",
+      payload: { date: "2026-06-15", startTime: "19:00", partySize: 4, tableId: "table-7" },
+    });
+
+    expect(response.statusCode).toBe(201);
+    expect(holdService.create).toHaveBeenLastCalledWith(
+      expect.objectContaining({ tableId: "table-7" }),
+      expect.any(String),
+      expect.anything()
+    );
+  });
+
+  it("leaves tableId out of the hold request when the guest names none", async () => {
+    vi.mocked(venueService.getBySlug).mockResolvedValueOnce(mockVenue);
+    vi.mocked(holdService.create).mockResolvedValueOnce({ success: true, hold: mockHold });
+
+    await app.inject({
+      method: "POST",
+      url: "/public/v1/venues/the-oak-table/holds",
+      payload: { date: "2026-06-15", startTime: "19:00", partySize: 4 },
+    });
+
+    const request = vi.mocked(holdService.create).mock.lastCall?.[0];
+    expect(request).not.toHaveProperty("tableId");
+  });
+
+  it('rejects an empty tableId ("") with 400', async () => {
+    const response = await app.inject({
+      method: "POST",
+      url: "/public/v1/venues/the-oak-table/holds",
+      payload: { date: "2026-06-15", startTime: "19:00", partySize: 4, tableId: "" },
+    });
+
+    expect(response.statusCode).toBe(400);
+    expect(holdService.create).not.toHaveBeenCalled();
+  });
+
   it("returns 409 when slot is unavailable", async () => {
     vi.mocked(venueService.getBySlug).mockResolvedValueOnce(mockVenue);
     vi.mocked(holdService.create).mockResolvedValueOnce({
