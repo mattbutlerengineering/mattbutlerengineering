@@ -526,6 +526,8 @@ export const PublicHoldBodySchema = z.object({
   // (#4979 left the two disagreeing: any venue configured above 20 could
   // select a size the widget treats as bookable but this route still 400s).
   partySize: z.number().int().min(1).max(100),
+  // A guest-chosen table (Choose Your Table). Omitted, the hold auto-picks as before.
+  tableId: z.string().min(1).optional(),
 });
 
 /**
