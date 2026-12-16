@@ -1,5 +1,15 @@
 # @mattbutlerengineering/rialto
 
+## 3.7.0
+
+### Minor Changes
+
+- [#12369](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12369) [`8d1478b`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/8d1478b25e084675da3bf7eb5639e1663859a4dc) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - ChatPanel gains an opt-in `voiceInput` prop ([#12052](https://github.com/mattbutlerengineering/mattbutlerengineering/issues/12052)): a microphone button in the composer for dictation. It appears only where the browser can listen, uses a 44px target, has no motion of its own, and is operable from the keyboard. What is heard lands in the composer for staff to review; nothing is sent. Adds `voiceStart`, `voiceStop`, `voiceListening`, `voiceBlocked` and `voiceFailed` messages (en-US, es-MX, fr-CA).
+
+### Patch Changes
+
+- [#12430](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12430) [`eef52f9`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/eef52f9b17a09a75e88c3f41872939da269508bc) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Long tags wrap inside the field, with the full value on the chip. Choosing a file that is already listed (same name, size and modified time) is rejected and announced. A failed form submit moves focus to the first invalid field.
+
 ## 3.6.2
 
 ### Patch Changes
