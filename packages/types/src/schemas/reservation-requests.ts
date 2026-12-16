@@ -540,6 +540,26 @@ export const PublicHoldBodySchema = z.object({
 export const GUEST_NAME_MAX_LENGTH = 200;
 
 /**
+ * Longest guest email address the public booking surfaces accept (RFC 5321's
+ * 254-character limit). Caps `guestEmail` on every unauthenticated
+ * hold-confirm / reservation-create endpoint.
+ */
+export const GUEST_EMAIL_MAX_LENGTH = 254;
+
+/**
+ * Longest guest phone number the public booking surfaces accept — generous
+ * for international formatting (country code, spaces, parens, extension).
+ */
+export const GUEST_PHONE_MAX_LENGTH = 32;
+
+/**
+ * Longest free-text note the public hold-confirm route accepts. Matches the
+ * `specialRequests` cap on `PublicReservationBodySchema` so the booking
+ * widget's shared notes field keeps one limit across both public endpoints.
+ */
+export const GUEST_NOTES_MAX_LENGTH = 500;
+
+/**
  * Body for the public hold-confirm route (`POST
  * /public/v1/venues/:slug/holds/:holdId/confirm`). Deliberately
  * `ConfirmHoldBodySchema` minus `guestId`: the authenticated staff route may
@@ -548,9 +568,9 @@ export const GUEST_NAME_MAX_LENGTH = 200;
  */
 export const PublicHoldConfirmBodySchema = z.object({
   guestName: z.string().max(GUEST_NAME_MAX_LENGTH).describe("Guest name").optional(),
-  guestEmail: z.email().describe("Guest email").optional(),
-  guestPhone: z.string().describe("Guest phone number").optional(),
-  notes: z.string().describe("Special requests or notes").optional(),
+  guestEmail: z.email().max(GUEST_EMAIL_MAX_LENGTH).describe("Guest email").optional(),
+  guestPhone: z.string().max(GUEST_PHONE_MAX_LENGTH).describe("Guest phone number").optional(),
+  notes: z.string().max(GUEST_NOTES_MAX_LENGTH).describe("Special requests or notes").optional(),
   occasion: OccasionSchema.describe("Occasion for the reservation").optional(),
   seatingPreference: SeatingPreferenceSchema.describe("Guest seating preference").optional(),
   /** The booking widget's locale tag; stored as the language of the guest's later notices. Unsupported tags read as en-US. */
@@ -560,8 +580,8 @@ export const PublicHoldConfirmBodySchema = z.object({
 export const PublicReservationBodySchema = z.object({
   holdId: z.string().min(1),
   guestName: z.string().min(1).max(GUEST_NAME_MAX_LENGTH),
-  guestEmail: z.email(),
-  guestPhone: z.string().optional(),
+  guestEmail: z.email().max(GUEST_EMAIL_MAX_LENGTH),
+  guestPhone: z.string().max(GUEST_PHONE_MAX_LENGTH).optional(),
   specialRequests: z.string().max(500).optional(),
   /** The booking widget's locale tag; stored as the language of the guest's later notices. Unsupported tags read as en-US. */
   locale: z.string().max(35).optional(),
