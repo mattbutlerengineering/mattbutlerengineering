@@ -187,7 +187,7 @@ export const TEMPLATES: readonly Template[] = [
       "Content placeholders that transition into a friendly empty state when there's nothing to show",
     category: "Feedback",
     prompt:
-      "Content area showing Skeleton loading placeholders while data loads, then a friendly EmptyState with an icon and message when no results are found",
+      "Content area showing Skeleton loading placeholders while data loads, then a friendly EmptyState with an icon and message when no results are found, all wrapped in an ErrorBoundary so a failed load shows a recovery message instead of a blank page",
   },
 
   // Feedback (continued)
@@ -278,7 +278,7 @@ export const TEMPLATES: readonly Template[] = [
     description: "Two-factor sign-in step with a 6-digit PIN entry and a resend code link",
     category: "Forms",
     prompt:
-      "Two-factor authentication verification screen with a 6-digit PinInput for entering the one-time passcode sent by SMS, plus a resend code Button and a Text countdown before it can be clicked again",
+      "Two-factor authentication verification screen with a 6-digit PinInput for entering the one-time passcode sent by SMS, plus a resend code Button and a Text countdown before it can be clicked again, ending with a SplitScreenExit transition once the code is accepted",
   },
 
   // Data Display (continued)
@@ -425,7 +425,7 @@ export const TEMPLATES: readonly Template[] = [
     description: "Staff app home with a sidebar, a theme toggle, and tonight's headline numbers",
     category: "Dashboards",
     prompt:
-      "Back-office home screen for a restaurant manager with a sidebar linking to Reservations, Floor plan, Guests, and Reports, a light and dark theme toggle in the top bar, and tonight's covers, open tables, and no-shows as headline numbers",
+      "Back-office home screen for a restaurant manager with a sidebar linking to Reservations, Floor plan, Guests, and Reports, a light and dark theme toggle in the top bar, and tonight's covers, open tables, and no-shows as headline numbers, with a GlobalNav above it for moving between the staff apps",
   },
 ] as const;
 
