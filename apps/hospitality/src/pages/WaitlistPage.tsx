@@ -300,6 +300,7 @@ function WaitlistRow({
   tables,
   venueId,
   onNotified,
+  onAlreadyNotified,
   onGone,
   onCancelled,
   onSeated,
@@ -308,6 +309,7 @@ function WaitlistRow({
   tables: Table[];
   venueId: string;
   onNotified: (entry: WaitlistEntry) => void;
+  onAlreadyNotified: (entry: WaitlistEntry) => void;
   onGone: (entry: WaitlistEntry) => void;
   onCancelled: (entry: WaitlistEntry) => void;
   onSeated: (entry: WaitlistEntry, reservation: Reservation, tableName: string) => void;
@@ -347,7 +349,7 @@ function WaitlistRow({
       // cancelled or expired, so no text went out. Otherwise another host's notify won the race.
       if (err instanceof ApiClientError && err.statusCode === 409) {
         if (err.problemDetails.code === "not-waiting") onGone(entry);
-        else onNotified(entry);
+        else onAlreadyNotified(entry);
         return;
       }
       setFailure(actionFailure(t("waitlist.row.notNotified"), err));
@@ -553,6 +555,12 @@ export function WaitlistPage() {
     focusAfterRemoval(entry);
   };
 
+  const handleAlreadyNotified = (entry: WaitlistEntry) => {
+    // A failed mutation invalidates nothing, so ask for the list that no longer has this row.
+    void refetch();
+    handleNotified(entry);
+  };
+
   const handleGone = (entry: WaitlistEntry) => {
     const sentence = t("hostStand.text.announce.gone", { name: entry.guestName });
     announce(sentence);
@@ -652,6 +660,7 @@ export function WaitlistPage() {
                 tables={tables ?? []}
                 venueId={selectedVenueId ?? ""}
                 onNotified={handleNotified}
+                onAlreadyNotified={handleAlreadyNotified}
                 onGone={handleGone}
                 onCancelled={handleCancelled}
                 onSeated={handleSeated}

@@ -1172,11 +1172,12 @@ describe("WaitlistPage", () => {
         )
       );
       mockMutationHooks({ notify: { mutateAsync: notifyMutateAsync } });
+      const refetch = vi.fn();
       vi.mocked(useWaitlist).mockReturnValue({
         data: [makeEntry({ id: "wl-1", guestName: "Jordan Lee" })],
         isLoading: false,
         error: null,
-        refetch: vi.fn(),
+        refetch,
       });
 
       renderPage();
@@ -1186,6 +1187,7 @@ describe("WaitlistPage", () => {
         expect(pageStatus()).toHaveTextContent(/^Notified Jordan Lee\.$/);
       });
       expect(screen.queryByRole("alert")).toBeNull();
+      expect(refetch).toHaveBeenCalled();
     });
 
     it("a 409 not-waiting on notify says the party is gone, never that they were notified", async () => {
