@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, act } from "@testing-library/react";
+import { cleanup, render, screen, fireEvent, act } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { MasterOverride, OverridePanel } from "./MasterOverride";
@@ -499,6 +499,29 @@ describe("MasterOverride", () => {
       // SplitFlap renders a hidden srOnly mirror reflecting the target value.
       const srMirror = container.querySelector('[class*="srOnly"]');
       expect(srMirror?.textContent).toMatch(/ENGAGED/);
+    });
+
+    // Below about 7px the flap cells cannot be read, so the plain label takes over (#12610).
+    it.each([
+      ["sm", 7],
+      ["md", 10],
+      ["lg", 12],
+    ] as const)("keeps the flaps at %s up to %i cells, then fades", (size, max) => {
+      const board = (cells: number) =>
+        render(
+          <MasterOverride
+            size={size}
+            label="Kill"
+            on={false}
+            onChange={() => {}}
+            labelTransition="splitflap"
+            labelLength={cells}
+          />
+        ).container.querySelector('[class*="splitFlapLabel"]');
+      expect(board(max)).toBeInTheDocument();
+      cleanup();
+      expect(board(max + 1)).not.toBeInTheDocument();
+      expect(screen.getByText("STANDBY")).toBeInTheDocument();
     });
 
     it("uses labelLength when provided", () => {

@@ -18,6 +18,9 @@ import { StatusLED } from "../StatusLED";
 import { playClickSound, triggerHapticFeedback } from "../../utils/feedback";
 import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
 
+/** Most split-flap cells each bezel holds with the type still about 7px or larger. */
+const MAX_FLAP_CELLS = { sm: 7, md: 10, lg: 12 } as const;
+
 /**
  * A safety-cover toggle: a hinged protective cover flips up to reveal a
  * latching push button beneath. Designed for destructive or irreversible actions
@@ -60,7 +63,8 @@ export interface MasterOverrideProps {
   labelTransition?: "fade" | "splitflap";
 
   /**
-   * When `labelTransition="splitflap"`, the fixed cell count for the display.
+   * When `labelTransition="splitflap"`, the fixed cell count for the display. More cells than
+   * the bezel can show legibly (7 at sm, 10 at md, 12 at lg) falls back to the fade label.
    */
   labelLength?: number;
 
@@ -128,8 +132,10 @@ export const MasterOverride = forwardRef<HTMLDivElement, MasterOverrideProps>(
         : typeof requireHold === "number"
           ? Math.max(250, Math.min(5000, requireHold))
           : 0;
-    const useSplitFlap = labelTransition === "splitflap";
+
     const resolvedLabelLength = labelLength ?? Math.max(idleLabel.length, activeLabel.length);
+    const useSplitFlap =
+      labelTransition === "splitflap" && resolvedLabelLength <= MAX_FLAP_CELLS[size];
     const splitFlapSize: "sm" | "md" = size === "lg" ? "md" : "sm";
     const holdProgress = useMotionValue(0);
     const holdTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);

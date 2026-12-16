@@ -4743,7 +4743,7 @@
           "name": "labelLength",
           "type": "number | undefined",
           "required": false,
-          "description": "When `labelTransition=\"splitflap\"`, the fixed cell count for the display."
+          "description": "When `labelTransition=\"splitflap\"`, the fixed cell count for the display. More cells than\nthe bezel can show legibly (7 at sm, 10 at md, 12 at lg) falls back to the fade label."
         },
         {
           "name": "feedback",
