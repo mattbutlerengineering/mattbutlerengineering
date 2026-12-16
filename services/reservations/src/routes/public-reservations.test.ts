@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeAll, afterAll, beforeEach } from "vitest";
 import { buildApp } from "../app.js";
 import type { FastifyInstance } from "fastify";
-import type { Guest, Reservation } from "@mbe/types";
+import { GUEST_NAME_MAX_LENGTH, type Guest, type Reservation } from "@mbe/types";
 import { ReservationEventEmitter, type ReservationEvent } from "../services/events.js";
 import { generateManageToken, verifyManageToken, secureCompareHex } from "./public-reservations.js";
 
@@ -363,6 +363,42 @@ describe("POST /public/v1/venues/:slug/reservations", () => {
     });
 
     expect(response.statusCode).toBe(400);
+  });
+
+  it("rejects a guestName past the public cap with 400", async () => {
+    vi.mocked(confirmHold).mockClear();
+    const response = await app.inject({
+      method: "POST",
+      url: "/public/v1/venues/the-oak-table/reservations",
+      headers: SESSION_HEADERS,
+      payload: {
+        holdId: "hold_1",
+        guestName: "A".repeat(GUEST_NAME_MAX_LENGTH + 1),
+        guestEmail: "jane@example.com",
+      },
+    });
+
+    expect(response.statusCode).toBe(400);
+    expect(confirmHold).not.toHaveBeenCalled();
+  });
+
+  it("accepts a guestName at the public cap", async () => {
+    const guestName = "A".repeat(GUEST_NAME_MAX_LENGTH);
+    vi.mocked(venueService.getBySlug).mockResolvedValueOnce(mockVenue);
+    vi.mocked(confirmHold).mockResolvedValueOnce({
+      success: true,
+      reservation: mockReservation,
+    });
+
+    const response = await app.inject({
+      method: "POST",
+      url: "/public/v1/venues/the-oak-table/reservations",
+      headers: SESSION_HEADERS,
+      payload: { holdId: "hold_1", guestName, guestEmail: "jane@example.com" },
+    });
+
+    expect(response.statusCode).toBe(201);
+    expect(vi.mocked(confirmHold).mock.calls.at(-1)?.[0].guestDetails.guestName).toBe(guestName);
   });
 });
 

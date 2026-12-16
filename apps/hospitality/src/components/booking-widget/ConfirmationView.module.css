@@ -16,6 +16,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--rialto-space-lg);
+  min-inline-size: 0;
   animation: fadeSlideUp 0.5s var(--rialto-ease-smooth) both;
 }
 
@@ -31,6 +32,7 @@
   padding: var(--rialto-space-lg);
   border-radius: var(--rialto-radius-soft);
   text-align: start;
+  min-inline-size: 0;
 }
 
 .detailsTitle {
@@ -48,6 +50,19 @@
 .detailRow {
   display: flex;
   justify-content: space-between;
+  gap: var(--rialto-space-sm);
+  min-inline-size: 0;
+}
+
+/* Guest-supplied values (name, table, venue, policy) must wrap inside the card.
+   Row values stay end-aligned so a short name still sits opposite its label. */
+.detailValue {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.detailRow .detailValue {
+  text-align: end;
 }
 
 /* The guest's Special Requests: one text node, their line breaks kept */
@@ -58,6 +73,7 @@
 
 /* The contact line: an overlong email or phone must not scroll sideways */
 .contactLine {
+  min-inline-size: 0;
   overflow-wrap: anywhere;
 }
 

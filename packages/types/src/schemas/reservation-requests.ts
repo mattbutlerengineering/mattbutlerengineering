@@ -533,6 +533,13 @@ export const PublicHoldBodySchema = z.object({
 });
 
 /**
+ * Longest guest name the public booking surfaces accept. A longer unbroken
+ * name overflows the confirmation card. The event-request form uses the same
+ * length (`EventRequestBodySchema`).
+ */
+export const GUEST_NAME_MAX_LENGTH = 200;
+
+/**
  * Body for the public hold-confirm route (`POST
  * /public/v1/venues/:slug/holds/:holdId/confirm`). Deliberately
  * `ConfirmHoldBodySchema` minus `guestId`: the authenticated staff route may
@@ -540,7 +547,7 @@ export const PublicHoldBodySchema = z.object({
  * be able to name one.
  */
 export const PublicHoldConfirmBodySchema = z.object({
-  guestName: z.string().describe("Guest name").optional(),
+  guestName: z.string().max(GUEST_NAME_MAX_LENGTH).describe("Guest name").optional(),
   guestEmail: z.email().describe("Guest email").optional(),
   guestPhone: z.string().describe("Guest phone number").optional(),
   notes: z.string().describe("Special requests or notes").optional(),
@@ -552,7 +559,7 @@ export const PublicHoldConfirmBodySchema = z.object({
 
 export const PublicReservationBodySchema = z.object({
   holdId: z.string().min(1),
-  guestName: z.string().min(1),
+  guestName: z.string().min(1).max(GUEST_NAME_MAX_LENGTH),
   guestEmail: z.email(),
   guestPhone: z.string().optional(),
   specialRequests: z.string().max(500).optional(),
