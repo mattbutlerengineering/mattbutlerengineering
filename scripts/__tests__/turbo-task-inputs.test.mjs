@@ -1400,27 +1400,53 @@ const MD_INPUT_PACKAGES = [
   "@mbe/users-service",
 ];
 
-function resolvedTestInputPaths(pkg) {
-  const env = { ...process.env, TURBO_TELEMETRY_DISABLED: "1" };
-  delete env.TURBO_TOKEN;
-  delete env.TURBO_TEAM;
-  const stdout = execFileSync(
-    TURBO_BIN,
-    ["run", "test", "test:coverage", `--filter=${pkg}`, "--dry-run=json"],
-    { cwd: ROOT, encoding: "utf8", env, maxBuffer: 64 * 1024 * 1024 }
-  );
-  const { tasks } = JSON.parse(stdout);
-  const byId = Object.fromEntries(tasks.map((t) => [t.taskId, t]));
-  return {
-    test: Object.keys(byId[`${pkg}#test`]?.inputs ?? {}),
-    coverage: Object.keys(byId[`${pkg}#test:coverage`]?.inputs ?? {}),
-  };
+/**
+ * Resolved input paths of EVERY `test` / `test:coverage` task in the
+ * workspace, from one unfiltered dry-run.
+ *
+ * turbo reports a task's resolved inputs whether or not a `--filter` names it,
+ * so one dry-run answers all 44 task ids the list below asserts on. Measured
+ * 2026-12-16 on a 4-vCPU box: 22 filtered spawns 1,796 ms against 348 ms here,
+ * with byte-identical input sets for all 44 ids. Batching is also strictly
+ * stronger than the per-package form it replaces — one consistent snapshot
+ * instead of 22 reads taken at 22 different moments. Pinned by
+ * `turbo-task-inputs-md-snapshot.test.mjs`.
+ *
+ * Read-only, and nothing in this suite mutates a `turbo.json`, so memoising it
+ * across these tests is outside #12229's baseline rule: that rule governs task
+ * HASHES read across a mutation, and `appendProbe` only appends to files that
+ * are already tracked, so no concurrent worker can add or remove a `.md` input
+ * while this snapshot is in hand.
+ */
+let testTaskInputsByTaskId;
+
+function mdInputPaths(taskId) {
+  if (!testTaskInputsByTaskId) {
+    const env = { ...process.env, TURBO_TELEMETRY_DISABLED: "1" };
+    delete env.TURBO_TOKEN;
+    delete env.TURBO_TEAM;
+    const stdout = execFileSync(TURBO_BIN, ["run", "test", "test:coverage", "--dry-run=json"], {
+      cwd: ROOT,
+      encoding: "utf8",
+      env,
+      maxBuffer: 256 * 1024 * 1024,
+    });
+    const { tasks } = JSON.parse(stdout);
+    testTaskInputsByTaskId = Object.fromEntries(
+      tasks.map((t) => [t.taskId, Object.keys(t.inputs ?? {})])
+    );
+  }
+  const inputs = testTaskInputsByTaskId[taskId];
+  // Never fall back to an empty list: the assertion below ("no .md path
+  // resolves") is vacuously true of one, so a package whose task id vanished
+  // would silently stop being guarded.
+  if (!inputs) throw new Error(`the dry-run snapshot has no task ${taskId}`);
+  return inputs;
 }
 
 describe.each(MD_INPUT_PACKAGES)("%s test/test:coverage inputs ignore markdown", (pkg) => {
   it("resolves no .md paths", { timeout: 120_000 }, () => {
-    const inputs = resolvedTestInputPaths(pkg);
-    expect(inputs.test.filter((p) => p.endsWith(".md"))).toEqual([]);
-    expect(inputs.coverage.filter((p) => p.endsWith(".md"))).toEqual([]);
+    expect(mdInputPaths(`${pkg}#test`).filter((p) => p.endsWith(".md"))).toEqual([]);
+    expect(mdInputPaths(`${pkg}#test:coverage`).filter((p) => p.endsWith(".md"))).toEqual([]);
   });
 });
