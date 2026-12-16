@@ -1,6 +1,5 @@
 ---
 "@mattbutlerengineering/rialto": minor
-"@mbe/hospitality": patch
 ---
 
-`FeedbackButton` takes an `icon`, and hospitality's "Send feedback" now carries a control line glyph (#12558).
+`FeedbackButton` takes an `icon`, for a control line glyph next to the label (#12558).
