@@ -352,6 +352,7 @@ describe("REPO_AUDIT_CHECKS is the audit's source of truth", () => {
       "check-orphaned-cli-commands",
       "check-audit-persistence-caller",
       "check-story-coverage",
+      "check-phantom-tokens",
       "check-rialto-changeset",
       "check-changeset-tree",
       "check-claude-md-table-drift",
