@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, within, fireEvent } from "@testing-library/react";
 import type { Reservation, WaitlistEntry } from "@mbe/types";
 import { HostStandPanel } from "./HostStandPanel.js";
 
@@ -114,5 +114,27 @@ describe("HostStandPanel", () => {
     );
     expect(screen.getByText("1 in party")).toBeTruthy();
     expect(screen.getByText("5 in party")).toBeTruthy();
+  });
+
+  it("starts a seat drag from a waitlist row, not from an arrival", () => {
+    const onSeatDragStart = vi.fn();
+    render(
+      <HostStandPanel
+        now={NOW}
+        waitlist={[entry({ id: "a", guestName: "Ada" })]}
+        reservations={[res({ id: "r1", guestName: "Grace" })]}
+        onSeatDragStart={onSeatDragStart}
+      />
+    );
+    fireEvent.pointerDown(screen.getByText("Grace"));
+    expect(onSeatDragStart).not.toHaveBeenCalled();
+    fireEvent.pointerDown(screen.getByText("Ada"));
+    expect(onSeatDragStart).toHaveBeenCalledTimes(1);
+    expect(onSeatDragStart.mock.calls[0]![0]).toMatchObject({ id: "a" });
+  });
+
+  it("rows are not draggable when no drag handler is given", () => {
+    render(<HostStandPanel now={NOW} waitlist={[entry({ id: "a" })]} reservations={[]} />);
+    expect(screen.getByTestId("host-stand-waitlist").querySelector("[data-seat-drag]")).toBeNull();
   });
 });

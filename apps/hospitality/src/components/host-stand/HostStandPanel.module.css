@@ -40,3 +40,10 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* A waiting party can be dragged onto a table: touch-action none hands the gesture to the page. */
+.draggable {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}

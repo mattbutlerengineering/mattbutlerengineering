@@ -5476,6 +5476,20 @@
       "unnamed": "Guest",
       "party_one": "{{count}} in party",
       "party_other": "{{count}} in party"
+    },
+    "seat": {
+      "title": "Seat {{name}}, party of {{size}}, at {{table}}",
+      "confirm": "Seat now",
+      "seating": "Seating…",
+      "cancel": "Cancel",
+      "stale": "Live updates are paused, so the floor plan may be out of date.",
+      "noTableFits": "No table fits a party of {{size}}.",
+      "notAFit": "That table can't take {{name}}, party of {{size}}. Pick a highlighted table.",
+      "notATable": "Drop {{name}} on a highlighted table to seat them.",
+      "taken": "{{table}} was just taken.",
+      "alreadySeated": "{{name}} was already seated on another device.",
+      "failed": "{{name}} was not seated. Try again.",
+      "drag": "Drag {{name}} onto a table"
     }
   }
 }

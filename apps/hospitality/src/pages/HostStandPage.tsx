@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
-import type { PresenceMarker, Table } from "@mbe/types";
+import type { PresenceMarker, Table, TableDisplayStatus, WaitlistEntry } from "@mbe/types";
 import { EmptyState, Skeleton, SkeletonGroup, Text, useToast } from "@mattbutlerengineering/rialto";
 import { useVenue } from "../contexts/VenueContext.js";
 import { useFloorPlans } from "../hooks/useFloorPlans.js";
@@ -11,6 +11,7 @@ import { useReservations } from "../hooks/useReservations.js";
 import { useSSEStatus, useTableStatuses } from "../hooks/useSSESync.js";
 import { usePresence } from "../hooks/usePresence.js";
 import { useStatusMessage } from "../hooks/useStatusMessage.js";
+import { useSeatWaitlistEntry, type SeatOutcome } from "../hooks/useSeatWaitlistEntry.js";
 import { useVenueFormat } from "../hooks/useVenueFormat.js";
 import { describeApiError } from "../lib/describe-api-error.js";
 import { venueDate } from "../utils/service-day.js";
@@ -22,11 +23,15 @@ import { LiveStatus } from "../components/LiveStatus.js";
 import { presenceName } from "../components/floor-plan/PresenceOverlay.js";
 import { FloorPlanCanvas } from "../components/floor-plan";
 import { HostStandPanel } from "../components/host-stand/HostStandPanel.js";
+import { SeatDialog } from "../components/host-stand/SeatDialog.js";
+import { useSeatDrag, type SeatDragCancelReason } from "../components/host-stand/useSeatDrag.js";
 import styles from "./HostStandPage.module.css";
 
 const MINUTE_MS = 60_000;
 /** The same person seating at the same table shows a toast at most this often. */
 const SEATING_TOAST_WINDOW_MS = 10_000;
+/** A seated table keeps its optimistic look this long, by which time the live feed has caught up. */
+const OPTIMISTIC_HOLD_MS = 5_000;
 
 /** Wall clock that re-renders once a minute. */
 function useMinuteClock(): Date {
@@ -97,6 +102,89 @@ export function HostStandPage() {
     [setFocus]
   );
 
+  // ── Seat by drag ───────────────────────────────────────────────────────────
+  const plan = plans.data?.find((p) => p.isActive);
+  const planTables = useMemo(
+    () => (tables.data ?? []).filter((table) => table.floorPlanId === plan?.id),
+    [tables.data, plan?.id]
+  );
+  const { seat } = useSeatWaitlistEntry();
+  const [pending, setPending] = useState<{ entry: WaitlistEntry; table: Table } | null>(null);
+  const [isSeating, setIsSeating] = useState(false);
+  const [optimistic, setOptimistic] = useState<ReadonlySet<string>>(new Set());
+
+  const setOptimisticSeated = useCallback((tableId: string, seated: boolean) => {
+    setOptimistic((current) => {
+      const next = new Set(current);
+      if (seated) next.add(tableId);
+      else next.delete(tableId);
+      return next;
+    });
+  }, []);
+
+  const tell = useCallback(
+    (text: string) => {
+      announce(text);
+      toast({ title: text });
+    },
+    [announce, toast]
+  );
+
+  const handleDragCancel = useCallback(
+    (reason: SeatDragCancelReason, entry: WaitlistEntry) => {
+      const size = entry.partySize;
+      const name = entry.guestName;
+      if (reason === "no-table-fits") tell(t("hostStand.seat.noTableFits", { size }));
+      else if (reason === "not-a-table") tell(t("hostStand.seat.notATable", { name }));
+      else tell(t("hostStand.seat.notAFit", { name, size }));
+    },
+    [t, tell]
+  );
+  const handleDrop = useCallback((entry: WaitlistEntry, table: Table) => {
+    setPending({ entry, table });
+  }, []);
+  const seatDrag = useSeatDrag({
+    tables: planTables,
+    onDrop: handleDrop,
+    onCancel: handleDragCancel,
+  });
+
+  const handleConfirmSeat = async () => {
+    if (!pending || isSeating) return;
+    const { entry, table } = pending;
+    const label = tableLabel(table);
+    setIsSeating(true);
+    setOptimisticSeated(table.id, true);
+    const outcome: SeatOutcome = await seat({
+      entryId: entry.id,
+      guestName: entry.guestName,
+      partySize: entry.partySize,
+      tableId: table.id,
+      venueId,
+    });
+    if (outcome.kind === "in-flight") return;
+    setIsSeating(false);
+    setPending(null);
+    if (outcome.kind === "seated") {
+      tell(t("waitlist.announce.seated", { name: entry.guestName, table: label }));
+      setTimeout(() => setOptimisticSeated(table.id, false), OPTIMISTIC_HOLD_MS);
+      return;
+    }
+    setOptimisticSeated(table.id, false);
+    if (outcome.kind === "table-unavailable") tell(t("hostStand.seat.taken", { table: label }));
+    else if (outcome.kind === "already-seated")
+      tell(t("hostStand.seat.alreadySeated", { name: entry.guestName }));
+    else tell(t("hostStand.seat.failed", { name: entry.guestName }));
+    void Promise.all([tables.refetch(), waitlist.refetch()]);
+  };
+
+  const displayStatuses = useMemo(() => {
+    if (optimistic.size === 0) return statuses;
+    const next = new Map<string, TableDisplayStatus>(statuses);
+    for (const id of optimistic) next.set(id, "seated");
+    return next;
+  }, [statuses, optimistic]);
+
   const queries = [plans, tables, waitlist, reservations];
   const failed = queries.find((q) => q.error);
   const loading = queries.some((q) => q.isLoading && q.data === undefined);
@@ -129,9 +217,6 @@ export function HostStandPage() {
     );
   }
 
-  const plan = plans.data?.find((p) => p.isActive);
-  const planTables = (tables.data ?? []).filter((table) => table.floorPlanId === plan?.id);
-
   return (
     <>
       {header}
@@ -158,7 +243,9 @@ export function HostStandPage() {
                 onTableSelect={noop}
                 selectedTableId={null}
                 readOnly
-                tableStatuses={statuses}
+                tableStatuses={displayStatuses}
+                dragCandidateTableIds={seatDrag.candidateIds}
+                onTableDrop={seatDrag.drop}
                 presence={presence}
                 onTableFocus={handleTableFocus}
                 isStale={isStale}
@@ -181,9 +268,30 @@ export function HostStandPage() {
             now={now}
             waitlist={waitlist.data ?? []}
             reservations={reservations.data ?? []}
+            onSeatDragStart={(entry, pointer) => seatDrag.start(entry, pointer)}
           />
         </div>
       </PageBody>
+      {seatDrag.drag && (
+        <div
+          className={styles.dragGhost}
+          style={{ left: seatDrag.drag.x, top: seatDrag.drag.y }}
+          aria-hidden="true"
+          data-testid="seat-drag-ghost"
+        >
+          <Text color="primary">{seatDrag.drag.entry.guestName}</Text>
+        </div>
+      )}
+      {pending && (
+        <SeatDialog
+          entry={pending.entry}
+          table={pending.table}
+          isSeating={isSeating}
+          isStale={isStale}
+          onConfirm={() => void handleConfirmSeat()}
+          onClose={() => setPending(null)}
+        />
+      )}
     </>
   );
 }

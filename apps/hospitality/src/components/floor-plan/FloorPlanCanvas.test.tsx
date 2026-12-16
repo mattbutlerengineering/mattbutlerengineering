@@ -70,7 +70,9 @@ vi.mock("./TableShape.js", () => ({
     onDragStart,
     onDragEnd,
     status,
+    dimmed,
   }: {
+    dimmed?: boolean;
     table: Table;
     isSelected: boolean;
     isDragging: boolean;
@@ -88,6 +90,7 @@ vi.mock("./TableShape.js", () => ({
         data-selected={isSelected}
         data-dragging={isDragging}
         data-status={status}
+        data-dimmed={String(Boolean(dimmed))}
         onClick={() => onSelect(table.id)}
         onMouseDown={() => onDragStart(table.id)}
         onMouseUp={() => onDragEnd(table.id, 120, 240)}
@@ -1070,5 +1073,64 @@ describe("FloorPlanCanvas proposal ghosts", () => {
 
     expect(container.querySelector('[data-ghost="add"]')).not.toBeNull();
     expect(onTableMove).not.toHaveBeenCalled();
+  });
+});
+
+describe("FloorPlanCanvas seat drag", () => {
+  function rectAround(el: Element, left: number) {
+    el.getBoundingClientRect = () =>
+      ({ left, right: left + 50, top: 0, bottom: 50, width: 50, height: 50 }) as DOMRect;
+  }
+  const up = (clientX: number, clientY: number) =>
+    act(() => {
+      window.dispatchEvent(new MouseEvent("pointerup", { clientX, clientY }));
+    });
+
+  it("dims every table that is not a drag candidate", () => {
+    render(<FloorPlanCanvas {...defaultProps} dragCandidateTableIds={new Set(["t1"])} />);
+    expect(screen.getByTestId("table-shape-t1").dataset.dimmed).toBe("false");
+    expect(screen.getByTestId("table-shape-t2").dataset.dimmed).toBe("true");
+  });
+
+  it("dims nothing when no drag is active", () => {
+    render(<FloorPlanCanvas {...defaultProps} />);
+    expect(screen.getByTestId("table-shape-t2").dataset.dimmed).toBe("false");
+  });
+
+  it("reports the table under a pointer-up", () => {
+    const onTableDrop = vi.fn();
+    const { container } = render(
+      <FloorPlanCanvas
+        {...defaultProps}
+        dragCandidateTableIds={new Set(["t1"])}
+        onTableDrop={onTableDrop}
+      />
+    );
+    rectAround(container.querySelector('[data-table-id="t1"]')!, 0);
+    rectAround(container.querySelector('[data-table-id="t2"]')!, 100);
+    up(120, 20);
+    expect(onTableDrop).toHaveBeenCalledWith("t2");
+  });
+
+  it("reports null for a pointer-up over empty floor", () => {
+    const onTableDrop = vi.fn();
+    const { container } = render(
+      <FloorPlanCanvas
+        {...defaultProps}
+        dragCandidateTableIds={new Set(["t1"])}
+        onTableDrop={onTableDrop}
+      />
+    );
+    rectAround(container.querySelector('[data-table-id="t1"]')!, 0);
+    rectAround(container.querySelector('[data-table-id="t2"]')!, 100);
+    up(500, 500);
+    expect(onTableDrop).toHaveBeenCalledWith(null);
+  });
+
+  it("ignores pointer-ups when no drag is active", () => {
+    const onTableDrop = vi.fn();
+    render(<FloorPlanCanvas {...defaultProps} onTableDrop={onTableDrop} />);
+    up(1, 1);
+    expect(onTableDrop).not.toHaveBeenCalled();
   });
 });
