@@ -95,3 +95,47 @@ describe("getOpenStatus weekly wrap", () => {
     ).toEqual({ state: "closed", nextOpen: { day: "monday", time: "11:00", daysAhead: 7 } });
   });
 });
+
+describe("getOpenStatus closed dates (the booking widget's closed-dates feed)", () => {
+  // Monday 2026-12-14, 14:00 in New York: normally open 11:00-22:00.
+  const monday = new Date("2026-12-14T19:00:00Z");
+
+  it("is closed on a closed date even during normal weekly hours, opening the next trading day", () => {
+    expect(getOpenStatus(hours, "America/New_York", monday, ["2026-12-14"])).toEqual({
+      state: "closed",
+      nextOpen: { day: "tuesday", time: "11:00", daysAhead: 1 },
+    });
+  });
+
+  it("skips closed dates when finding the next opening", () => {
+    // Tuesday and Wednesday (already weekly-closed) are closed: next is Thursday.
+    expect(getOpenStatus(hours, "America/New_York", monday, ["2026-12-14", "2026-12-15"])).toEqual({
+      state: "closed",
+      nextOpen: { day: "thursday", time: "11:00", daysAhead: 3 },
+    });
+  });
+
+  it("ends an overnight shift that began on a closed date", () => {
+    // Saturday 2026-12-19 00:30 NY = Friday 12-18 17:00-01:00 shift still running.
+    const afterMidnight = new Date("2026-12-19T05:30:00Z");
+    expect(getOpenStatus(hours, "America/New_York", afterMidnight, [])).toEqual({
+      state: "open",
+      closesAt: "01:00",
+    });
+    expect(getOpenStatus(hours, "America/New_York", afterMidnight, ["2026-12-18"])).toEqual({
+      state: "closed",
+      nextOpen: { day: "saturday", time: "17:00", daysAhead: 0 },
+    });
+  });
+
+  it("reads closed dates as venue-local dates, not the viewer's", () => {
+    // 2026-12-14T19:00Z is still the 14th in New York, already the 15th in Tokyo.
+    expect(getOpenStatus(hours, "America/New_York", monday, ["2026-12-15"]).state).toBe("open");
+  });
+
+  it("is unchanged by an empty or omitted closed-dates list", () => {
+    const open = { state: "open", closesAt: "22:00" };
+    expect(getOpenStatus(hours, "America/New_York", monday)).toEqual(open);
+    expect(getOpenStatus(hours, "America/New_York", monday, [])).toEqual(open);
+  });
+});
