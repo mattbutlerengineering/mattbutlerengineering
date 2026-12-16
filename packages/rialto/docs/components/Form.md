@@ -18,7 +18,7 @@ Before submit: no errors shown. After a failed submit: an error summary plus an 
 
 - Renders a `<form noValidate>`; native browser validation bubbles are off, so every check must be a `validate` function.
 - The error summary is `role="alert"` with `aria-live="assertive"`, rendered above the fields, so a failed submit is announced.
-- Keyboard (from JSDoc): Enter submits from a single-line field when the form has a submit button; focus moves to the first invalid field when validation fails.
+- Keyboard (from JSDoc): Enter submits from a single-line field when the form has a submit button; focus does not move when validation fails.
 - A field error the summary carries stays visible and linked with `aria-describedby` but is not announced twice. With `showErrorSummary={false}` each field announces its own error.
 - Touch target, reduced motion: none of its own.
 
@@ -35,5 +35,6 @@ Before submit: no errors shown. After a failed submit: an error summary plus an 
 
 ## Gaps
 
+- Focus stays where it is after a failed submit; it does not move to the summary or the first invalid field.
 - Validation runs only on submit; there is no per-field blur validation.
 - No built-in submitting or disabled state for the form as a whole.

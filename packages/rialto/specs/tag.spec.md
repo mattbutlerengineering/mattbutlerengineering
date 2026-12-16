@@ -74,7 +74,6 @@ Tag renders as a `button` when `onClick` is provided, otherwise as a `span`. The
 | `onClick`     | `() => void`                                    | `undefined` | No       | Makes tag an interactive button       |
 | `selected`    | `boolean`                                       | `false`     | No       | Gold fill treatment                   |
 | `icon`        | `ReactNode`                                     | `undefined` | No       | Icon rendered before label            |
-| `title`       | `string`                                        | `undefined` | No       | Full label when the text may wrap     |
 | `className`   | `string`                                        | —           | No       | Extra class on the root element       |
 
 ## Props — AnimatedTag

@@ -531,7 +531,6 @@ export const generatedSchemas = {
     dismissible: z.boolean().optional(),
     selected: z.boolean().optional(),
     icon: z.string().optional(),
-    title: z.string().optional(),
   }),
   TagsInput: z.object({
     label: z.string().max(40),

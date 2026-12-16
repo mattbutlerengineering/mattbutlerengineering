@@ -286,12 +286,6 @@
           "description": "Icon rendered before label"
         },
         {
-          "name": "title",
-          "type": "string | undefined",
-          "required": false,
-          "description": "Full label when the visible text may wrap or clip, such as a long tag."
-        },
-        {
           "name": "className",
           "type": "string | undefined",
           "required": false
@@ -3692,7 +3686,7 @@
           "action": "Submits from a single-line field when the form has a submit button"
         }
       ],
-      "focus": "Moves to the first invalid field when validation fails; the error summary is announced"
+      "focus": "Does not move when validation fails; the error summary is announced"
     },
     {
       "name": "FormContextValue",
@@ -7441,12 +7435,6 @@
           "type": "ReactNode",
           "required": false,
           "description": "Icon rendered before label"
-        },
-        {
-          "name": "title",
-          "type": "string | undefined",
-          "required": false,
-          "description": "Full label when the visible text may wrap or clip, such as a long tag."
         },
         {
           "name": "className",

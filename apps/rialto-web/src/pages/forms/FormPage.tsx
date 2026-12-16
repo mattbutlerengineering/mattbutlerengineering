@@ -122,10 +122,6 @@ export function FormPage() {
               label: "Field state",
               value: "aria-invalid and aria-describedby wired through the field's own useField",
             },
-            {
-              label: "Focus",
-              value: "A failed submit moves focus to the first invalid field",
-            },
           ]}
         />
       </Section>

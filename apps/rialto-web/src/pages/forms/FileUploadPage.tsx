@@ -61,11 +61,6 @@ export function FileUploadPage() {
               value: "Additions, rejections and removals in a polite live region",
             },
             {
-              label: "Duplicates",
-              value:
-                "A file already listed, with the same name, size and modified time, is skipped and announced",
-            },
-            {
               label: "Removal",
               value: "Each file has a named remove button; focus returns to Choose files",
             },

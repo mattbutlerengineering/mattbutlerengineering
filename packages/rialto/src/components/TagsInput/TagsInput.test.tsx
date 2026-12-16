@@ -1,11 +1,8 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { useState } from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { TagsInput } from "./TagsInput";
-import styles from "./TagsInput.module.css";
 
 describe("TagsInput", () => {
   it("commits typed text as a tag on Enter and clears the input", async () => {
@@ -125,26 +122,6 @@ describe("TagsInput", () => {
     const c = screen.getByText("c").closest("li");
     await user.click(screen.getByRole("button", { name: "Remove a" }));
     expect(screen.getByText("c").closest("li")).toBe(c);
-  });
-
-  it("keeps a long unbroken tag inside the field and exposes the full value", () => {
-    const long = "a".repeat(200);
-    render(<TagsInput label="Dietary notes" defaultValue={[long]} />);
-    const chip = screen.getByTitle(long);
-    const chipClass = styles.chip;
-    if (!chipClass) throw new Error("TagsInput chip class is missing");
-    expect(chip).toHaveAttribute("data-rialto-tag-chip", "");
-    expect(chip).toHaveClass(chipClass);
-    expect(chip.querySelector("[data-rialto-tag-label]")).toHaveTextContent(long);
-    const css = readFileSync(join(import.meta.dirname, "TagsInput.module.css"), "utf8");
-    const chipRule = css.slice(css.indexOf(".chip {"));
-    expect(chipRule).toContain("max-inline-size: 100%");
-    expect(chipRule).toContain("min-inline-size: 0");
-    expect(chipRule).toContain("overflow-wrap: anywhere");
-    expect(chipRule).toContain("white-space: normal");
-    const itemRule = css.slice(css.indexOf(".item {"), css.indexOf(".chip {"));
-    expect(itemRule).toContain("max-inline-size: 100%");
-    expect(itemRule).toContain("min-inline-size: 0");
   });
 
   it("does not commit a half-composed tag when Enter confirms an IME candidate (#11584)", async () => {

@@ -2,9 +2,6 @@
   display: flex;
   flex-direction: column;
   gap: var(--rialto-space-2xs);
-  /* A long unbroken tag must not stretch this field past its card. */
-  min-inline-size: 0;
-  max-inline-size: 100%;
 }
 
 .label {
@@ -21,8 +18,6 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--rialto-space-2xs);
-  min-inline-size: 0;
-  max-inline-size: 100%;
   padding: var(--rialto-space-2xs) var(--rialto-space-sm);
   border-radius: var(--rialto-radius-default);
   transition:
@@ -54,28 +49,6 @@
 
 .item {
   display: inline-flex;
-  flex-shrink: 0;
-  max-inline-size: 100%;
-  min-inline-size: 0;
-}
-
-/* Overrides Tag's nowrap 26px chip so a space-free value wraps inside the field. */
-.chip {
-  max-inline-size: 100%;
-  min-inline-size: 0;
-  height: auto;
-  min-block-size: 26px;
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-
-.chip :global([data-rialto-tag-label]) {
-  min-inline-size: 0;
-  overflow-wrap: anywhere;
-}
-
-.chip :global([data-rialto-tag-dismiss]) {
-  flex-shrink: 0;
 }
 
 .input {
