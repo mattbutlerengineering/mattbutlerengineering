@@ -1892,7 +1892,36 @@
     "homeLink": "Retour à {{brand}}",
     "loading": "Chargement de l’établissement...",
     "tagline": "Réservez votre table en ligne",
-    "poweredBy": "Propulsé par {{brand}}"
+    "poweredBy": "Propulsé par {{brand}}",
+    "venue": {
+      "hours": "Horaires",
+      "closed": "Fermé",
+      "directions": "Obtenir l'itinéraire",
+      "directionsLabel": "Obtenir l'itinéraire vers {{venue}}",
+      "website": "Visiter le site Web",
+      "status": {
+        "open": "Ouvert maintenant · Ferme à {{time}}",
+        "closed": "Fermé",
+        "opensToday": "Fermé · Ouvre aujourd'hui à {{time}}",
+        "opensTomorrow": "Fermé · Ouvre demain à {{time}}",
+        "opensOn": "Fermé · Ouvre {{weekday}} à {{time}}"
+      },
+      "types": {
+        "fine_dining": "Fine cuisine",
+        "casual": "Décontracté",
+        "bar": "Bar",
+        "cafe": "Café"
+      },
+      "weekdays": {
+        "monday": "lundi",
+        "tuesday": "mardi",
+        "wednesday": "mercredi",
+        "thursday": "jeudi",
+        "friday": "vendredi",
+        "saturday": "samedi",
+        "sunday": "dimanche"
+      }
+    }
   },
   "publicMenu": {
     "menuLabel": "Menu",

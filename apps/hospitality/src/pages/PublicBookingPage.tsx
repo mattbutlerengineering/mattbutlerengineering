@@ -14,6 +14,7 @@ import { useDocumentTitle } from "../hooks/useDocumentTitle.js";
 import styles from "./PublicBookingPage.module.css";
 import { homeUrl } from "../lib/host-brand.js";
 import { PageHeader } from "../components/PageHeader.js";
+import { VenueHero } from "../components/venue-site/VenueHero.js";
 
 const BASE_URL = import.meta.env.VITE_API_URL ?? "";
 
@@ -189,6 +190,13 @@ function PublicBookingPageContent() {
           }
         />
       </header>
+
+      <VenueHero
+        name={venue.name}
+        profile={venueConfig?.profile}
+        operatingHours={venue.operatingHours}
+        ianaTimezone={venue.ianaTimezone}
+      />
 
       <div className={styles.widgetWrapper}>
         <VenueThemeScope theme={venueConfig?.theme}>

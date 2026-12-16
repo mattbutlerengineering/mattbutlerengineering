@@ -1846,7 +1846,36 @@
     "homeLink": "Back to {{brand}}",
     "loading": "Loading venue...",
     "tagline": "Reserve your table online",
-    "poweredBy": "Powered by {{brand}}"
+    "poweredBy": "Powered by {{brand}}",
+    "venue": {
+      "hours": "Hours",
+      "closed": "Closed",
+      "directions": "Get directions",
+      "directionsLabel": "Get directions to {{venue}}",
+      "website": "Visit website",
+      "status": {
+        "open": "Open now · Closes at {{time}}",
+        "closed": "Closed",
+        "opensToday": "Closed · Opens today at {{time}}",
+        "opensTomorrow": "Closed · Opens tomorrow at {{time}}",
+        "opensOn": "Closed · Opens {{weekday}} at {{time}}"
+      },
+      "types": {
+        "fine_dining": "Fine dining",
+        "casual": "Casual",
+        "bar": "Bar",
+        "cafe": "Café"
+      },
+      "weekdays": {
+        "monday": "Monday",
+        "tuesday": "Tuesday",
+        "wednesday": "Wednesday",
+        "thursday": "Thursday",
+        "friday": "Friday",
+        "saturday": "Saturday",
+        "sunday": "Sunday"
+      }
+    }
   },
   "publicMenu": {
     "menuLabel": "Menu",
