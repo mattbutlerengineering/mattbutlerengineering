@@ -37,11 +37,8 @@ concurrency:
   group: docs-audit
   cancel-in-progress: false
 
-permissions:
-  contents: write
-  pull-requests: write
-  issues: write
-  actions: write
+# Scopes are granted per job; a new job gets none until it asks.
+permissions: {}
 
 jobs:
   # The semantic pass needs ANTHROPIC_API_KEY, which this repo does not have
@@ -82,6 +79,11 @@ jobs:
 
   mechanical:
     name: Mechanical pass (links + trees)
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      actions: write
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
@@ -229,6 +231,11 @@ jobs:
     # Skipped, not silently passed, when the credential is absent — see the
     # preflight job's comment.
     if: github.event.inputs.skip_agent != 'true' && needs.preflight.outputs.has_key == 'true'
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      actions: write
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:

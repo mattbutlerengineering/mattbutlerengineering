@@ -358,7 +358,8 @@ describe("nightly-compliance.yml Close superseded nightly-compliance issues step
   // identical issues stayed open across 09-02 to 09-16.
   it("runs the sweep script, excluding this run's own filed/matched issue", () => {
     expect(step).toMatch(/node scripts\/sweep-nightly-compliance\.mjs/);
-    expect(step).toMatch(/--exclude-issue "\$\{\{ steps\.file-issue\.outputs\.issue-number \}\}"/);
+    expect(step).toMatch(/--exclude-issue "\$\{ISSUE_NUMBER\}"/);
+    expect(closeStep.env.ISSUE_NUMBER).toBe("${{ steps.file-issue.outputs.issue-number }}");
   });
 
   it("links the sweep to the newest issue, not a silent close", () => {

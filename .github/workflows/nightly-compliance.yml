@@ -315,11 +315,13 @@ jobs:
       # filed/matched. See scripts/lib/nightly-compliance-sweep.mjs.
       - name: Close superseded nightly-compliance issues
         if: steps.drift.outputs.drift == 'true' && (github.event_name == 'schedule' || inputs.file_issue == true) && steps.file-issue.outputs.issue-number != ''
+        env:
+          ISSUE_NUMBER: ${{ steps.file-issue.outputs.issue-number }}
         run: |
-          new_issue_url="${{ github.server_url }}/${{ github.repository }}/issues/${{ steps.file-issue.outputs.issue-number }}"
+          new_issue_url="${{ github.server_url }}/${{ github.repository }}/issues/${ISSUE_NUMBER}"
           node scripts/sweep-nightly-compliance.mjs \
             --report /tmp/report.md \
-            --exclude-issue "${{ steps.file-issue.outputs.issue-number }}" \
+            --exclude-issue "${ISSUE_NUMBER}" \
             --new-issue-url "$new_issue_url"
 
       - name: File issue on scan failure

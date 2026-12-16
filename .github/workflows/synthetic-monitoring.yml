@@ -12,11 +12,13 @@ concurrency:
 
 permissions:
   contents: read
-  issues: write
 
 jobs:
   health-check:
     name: System Health Check
+    permissions:
+      contents: read
+      issues: write
     runs-on: ubuntu-latest
     timeout-minutes: 3
 

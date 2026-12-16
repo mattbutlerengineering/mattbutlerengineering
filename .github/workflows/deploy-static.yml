@@ -126,6 +126,10 @@ jobs:
               - 'packages/site-nav/**'
       - name: Set outputs
         id: result
+        env:
+          FILTER_MARKETING: ${{ steps.filter.outputs.marketing }}
+          FILTER_HOSPITALITY: ${{ steps.filter.outputs.hospitality }}
+          FILTER_RIALTO_WEB: ${{ steps.filter.outputs.rialto-web }}
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             {
@@ -135,9 +139,9 @@ jobs:
             } >> "$GITHUB_OUTPUT"
           else
             {
-              echo "marketing=${{ steps.filter.outputs.marketing }}"
-              echo "hospitality=${{ steps.filter.outputs.hospitality }}"
-              echo "rialto-web=${{ steps.filter.outputs.rialto-web }}"
+              echo "marketing=${FILTER_MARKETING}"
+              echo "hospitality=${FILTER_HOSPITALITY}"
+              echo "rialto-web=${FILTER_RIALTO_WEB}"
             } >> "$GITHUB_OUTPUT"
           fi
 

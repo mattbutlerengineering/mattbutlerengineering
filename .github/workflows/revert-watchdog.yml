@@ -18,13 +18,8 @@ concurrency:
   group: revert-watchdog-${{ github.event.workflow_run.head_sha || github.event.pull_request.number || github.run_id }}
   cancel-in-progress: false
 
-permissions:
-  contents: write
-  pull-requests: write
-  issues: write
-  # Required for the `gh workflow run` dispatch in "Propose Revert PR" below —
-  # GITHUB_TOKEN needs actions:write to call the workflow-dispatch API.
-  actions: write
+# Scopes are granted per job; a new job gets none until it asks.
+permissions: {}
 
 jobs:
   # A first-attempt failure gets one rerun of its failed jobs before anything
@@ -45,6 +40,9 @@ jobs:
   # (seen as run 43141205557). ci.yml now groups `main` runs per SHA (#10194),
   # so a rerun only shares a group with its own commit.
   confirm-red:
+    permissions:
+      contents: read
+      actions: write
     runs-on: ubuntu-latest
     timeout-minutes: 10
     if: ${{ github.event_name == 'workflow_run' && (github.event.workflow_run.conclusion == 'failure' || (github.event.workflow_run.conclusion == 'cancelled' && github.event.workflow_run.run_attempt > 1)) }}
@@ -106,6 +104,13 @@ jobs:
   # `cancelled` on its own still fails closed.
   on-failure:
     needs: confirm-red
+    permissions:
+      # Required for the `gh workflow run` dispatch in "Propose Revert PR" below —
+      # GITHUB_TOKEN needs actions:write to call the workflow-dispatch API.
+      contents: write
+      pull-requests: write
+      issues: write
+      actions: write
     runs-on: ubuntu-latest
     timeout-minutes: 15
     if: ${{ always() && !cancelled() && github.event_name == 'workflow_run' && (github.event.workflow_run.conclusion == 'failure' || (github.event.workflow_run.conclusion == 'cancelled' && github.event.workflow_run.run_attempt > 1)) && (needs.confirm-red.result != 'success' || needs.confirm-red.outputs.confirmed == 'true') }}
@@ -329,6 +334,11 @@ jobs:
   # success; the recovery sweep is gated off it, because a manual dispatch
   # asserts nothing about main being green.
   on-success:
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      actions: write
     runs-on: ubuntu-latest
     timeout-minutes: 10
     if: ${{ (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') || github.event_name == 'workflow_dispatch' }}
@@ -415,6 +425,10 @@ jobs:
   # for a MERGED revert-watchdog PR; a proposed revert closed unmerged
   # reopens nothing. REST only; no checkout of PR code is executed.
   reopen-culprit-issues:
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: write
     runs-on: ubuntu-latest
     timeout-minutes: 10
     if: ${{ github.event_name == 'pull_request' && github.event.pull_request.merged == true && startsWith(github.event.pull_request.title, 'revert:') }}
