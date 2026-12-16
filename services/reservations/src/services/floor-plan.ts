@@ -242,7 +242,6 @@ export const floorPlanService = {
             minCovers: t.minCovers,
             maxCovers: t.maxCovers,
             location: t.location,
-            features: t.features,
             isActive: venueHasActivePlan && t.isActive,
             priority: t.priority,
             status: "AVAILABLE",
