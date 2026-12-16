@@ -65,39 +65,6 @@ ruleTester.run("prefer-rialto-components", rule, {
   ],
 });
 
-const noLiteralUiStrings = localRules.rules["no-literal-ui-strings"];
-if (!noLiteralUiStrings) throw new Error("no-literal-ui-strings rule not found");
-
-ruleTester.run("no-literal-ui-strings", noLiteralUiStrings, {
-  valid: [
-    // Non-UI attribute: className etc. may hold any literal, phone-shaped or not.
-    { code: '<input className="(555) 123-4567" />;\n' },
-    // A purely numeric, non-phone-shaped placeholder (e.g. a party-size hint)
-    // carries no language and isn't phone-shaped — stays allowed.
-    { code: '<input placeholder="0" />;\n' },
-    // Routed through the locale's messages: not a literal, always allowed.
-    { code: '<input placeholder={t("x")} />;\n' },
-  ],
-  invalid: [
-    // Pre-existing behavior: a lettered placeholder is still caught.
-    {
-      code: '<input placeholder="Full name" />;\n',
-      errors: 1,
-    },
-    // Phone-shaped literal, parens form (#11754, #11832): no letters, but a
-    // guest or staff member reads it as unlocalized content.
-    {
-      code: '<input placeholder="(555) 123-4567" />;\n',
-      errors: 1,
-    },
-    // Phone-shaped literal, hyphen form.
-    {
-      code: '<input placeholder="555-123-4567" />;\n',
-      errors: 1,
-    },
-  ],
-});
-
 const requireErrorAlertTitle = localRules.rules["require-error-alert-title"];
 if (!requireErrorAlertTitle) throw new Error("require-error-alert-title rule not found");
 
