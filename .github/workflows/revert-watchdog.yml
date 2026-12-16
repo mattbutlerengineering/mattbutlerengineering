@@ -151,8 +151,9 @@ jobs:
         id: culprit
         env:
           GH_TOKEN: ${{ github.token }}
+          RUN_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
-          SHA=${{ github.event.workflow_run.head_sha }}
+          SHA="$RUN_HEAD_SHA"
           echo "culprit_sha=$SHA" >> "$GITHUB_OUTPUT"
 
           AUTHOR=$(git log -1 --format='%ae' $SHA)
@@ -399,8 +400,9 @@ jobs:
         if: ${{ !cancelled() }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
-          SHA="${{ github.event.workflow_run.head_sha }}"
+          SHA="$RUN_HEAD_SHA"
           if [ -z "$SHA" ]; then
             # workflow_dispatch has no workflow_run context — use the
             # checked-out ref's HEAD (main by default).

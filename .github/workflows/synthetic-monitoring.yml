@@ -313,6 +313,7 @@ jobs:
         if: steps.health.outputs.status != 'healthy' && steps.existing.outputs.count == '0'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
         with:
+          persist-credentials: false
           sparse-checkout: |
             docs/runbooks/**
             scripts/lib/file-issue-cli.mjs
@@ -421,6 +422,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
         with:
+          persist-credentials: false
           sparse-checkout: |
             scripts/check-guest-booking-path.mjs
             scripts/guest-path-issue.mjs

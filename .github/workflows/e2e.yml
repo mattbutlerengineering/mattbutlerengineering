@@ -61,6 +61,7 @@ jobs:
       # `scripts/__tests__/e2e-changed-suites-blobless.test.mjs`.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0
           filter: blob:none
 
@@ -188,6 +189,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       # Fails fast, before any install/build work, if the secret is anything
       # other than empty (not yet provisioned) or a publishable key. Guards
@@ -557,6 +560,8 @@ jobs:
       statuses: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Publish Hospitality E2E commit status
         if: inputs.head_sha != '' && github.sha == inputs.head_sha
@@ -607,6 +612,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Install pnpm
         run: npm install -g pnpm@9
@@ -694,6 +701,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Install pnpm
         run: npm install -g pnpm@9
