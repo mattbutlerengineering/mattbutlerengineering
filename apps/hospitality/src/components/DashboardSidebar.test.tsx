@@ -2,7 +2,8 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { BrowserRouter } from "react-router";
 import { DashboardSidebar } from "./DashboardSidebar.js";
-import type { NavSection } from "../nav-sections.js";
+import { buildNavSections, type NavItem, type NavSection } from "../nav-sections.js";
+import { CONCEPT_IDS } from "../resource-identity/registry.js";
 import { SubnavSlotContext } from "./availability/rail/subnav-slot.js";
 
 describe("DashboardSidebar", () => {
@@ -76,6 +77,31 @@ describe("DashboardSidebar", () => {
         button.querySelector('svg[data-resource="dashboard"][data-identity="none"]')
       ).not.toBeNull();
       expect(button.querySelector("svg[data-utility-icon]")).toBeNull();
+    });
+
+    it("draws the sticker, never a utility icon, for every concept nav item (#12558)", () => {
+      const readiness = (status: "operational" | "setup") => ({
+        status,
+        completedSteps: ["onboarding" as const],
+        nextStep: null,
+        progress: 100,
+      });
+      const built: readonly NavItem[] = [readiness("operational"), readiness("setup")]
+        .flatMap((venue) => buildNavSections(venue, true, undefined, { events: { newCount: 1 } }))
+        .flatMap((section) => section.items)
+        .concat({ id: "chat", label: "Chat", action: { type: "chat" } });
+      const items = [...new Map(built.map((item) => [item.id, item])).values()].filter(
+        (item) => !item.resource
+      );
+      renderSidebar({ sections: [{ items }] });
+
+      const buttons = screen.getAllByRole("button");
+      expect(buttons).toHaveLength(items.length);
+      const drawn = buttons.map((button) => {
+        expect(button.querySelector("svg[data-utility-icon]"), button.textContent).toBeNull();
+        return button.querySelector("svg[data-resource]")?.getAttribute("data-resource");
+      });
+      expect([...drawn].sort()).toEqual([...CONCEPT_IDS].sort());
     });
 
     it("draws a line glyph, not a sticker, for a control item (ADR-072)", () => {

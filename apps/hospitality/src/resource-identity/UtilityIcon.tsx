@@ -3,8 +3,7 @@ import styles from "./UtilityIcon.module.css";
 
 /**
  * The line glyph of a control (ADR-072): sign out, the theme toggle, the language switcher, the
- * palette trigger, chevrons, back and the hamburger ("Send feedback" is a rialto button with no
- * icon slot, so it stays text only). A control does something; a
+ * palette trigger, chevrons, back, the hamburger and "Send feedback". A control does something; a
  * concept names a thing and wears a sticker (`ResourceChip`), never this.
  *
  * One source, one style: every glyph is drawn here on a 24 grid, stroked in `currentColor` (the
@@ -19,6 +18,7 @@ const GLYPHS = {
   chevron: "m9 18 6-6-6-6",
   back: "m15 18-6-6 6-6",
   menu: "M4 6h16M4 12h16M4 18h16",
+  feedback: "M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z",
 } as const;
 
 export type ControlGlyph = keyof typeof GLYPHS;

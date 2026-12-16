@@ -371,6 +371,14 @@
       "celebrationTables_many": "Tu local está en vivo con {{count}} de mesas",
       "celebrationTables_other": "Tu local está en vivo con {{count}} mesas",
       "celebrationEmpty": "Tu local está en vivo: agrega mesas a continuación",
+      "siteLive": {
+        "heading": "Tu página de reservas está en vivo",
+        "copy": "Copiar enlace",
+        "open": "Abrir página en una pestaña nueva",
+        "copied": "Enlace copiado",
+        "copyFailed": "No se pudo copiar: selecciona el enlace de arriba y cópialo",
+        "continue": "Continuar"
+      },
       "stages": {
         "venue": "Local",
         "hours": "Horario",
@@ -1897,7 +1905,36 @@
     "floorPlanLabel": "Distribución del salón",
     "floorPlanSummary_one": "{{count}} mesa en el salón",
     "floorPlanSummary_many": "{{count}} mesas en el salón",
-    "floorPlanSummary_other": "{{count}} mesas en el salón"
+    "floorPlanSummary_other": "{{count}} mesas en el salón",
+    "venue": {
+      "hours": "Horario",
+      "closed": "Cerrado",
+      "directions": "Cómo llegar",
+      "directionsLabel": "Cómo llegar a {{venue}}",
+      "website": "Visitar el sitio web",
+      "status": {
+        "open": "Abierto ahora · Cierra a las {{time}}",
+        "closed": "Cerrado",
+        "opensToday": "Cerrado · Abre hoy a las {{time}}",
+        "opensTomorrow": "Cerrado · Abre mañana a las {{time}}",
+        "opensOn": "Cerrado · Abre el {{weekday}} a las {{time}}"
+      },
+      "types": {
+        "fine_dining": "Alta cocina",
+        "casual": "Casual",
+        "bar": "Bar",
+        "cafe": "Café"
+      },
+      "weekdays": {
+        "monday": "lunes",
+        "tuesday": "martes",
+        "wednesday": "miércoles",
+        "thursday": "jueves",
+        "friday": "viernes",
+        "saturday": "sábado",
+        "sunday": "domingo"
+      }
+    }
   },
   "publicMenu": {
     "menuLabel": "Menú",

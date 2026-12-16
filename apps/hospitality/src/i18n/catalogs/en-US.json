@@ -363,6 +363,14 @@
       "celebrationTables_one": "Your venue is live with {{count}} table",
       "celebrationTables_other": "Your venue is live with {{count}} tables",
       "celebrationEmpty": "Your venue is live — add tables next",
+      "siteLive": {
+        "heading": "Your booking page is live",
+        "copy": "Copy link",
+        "open": "Open page in a new tab",
+        "copied": "Link copied",
+        "copyFailed": "Couldn't copy — select the link above and copy it",
+        "continue": "Continue"
+      },
       "stages": {
         "venue": "Venue",
         "hours": "Hours",
@@ -1850,7 +1858,36 @@
     "floorPlanHeading": "Floor plan",
     "floorPlanLabel": "The room layout",
     "floorPlanSummary_one": "{{count}} table in the room",
-    "floorPlanSummary_other": "{{count}} tables in the room"
+    "floorPlanSummary_other": "{{count}} tables in the room",
+    "venue": {
+      "hours": "Hours",
+      "closed": "Closed",
+      "directions": "Get directions",
+      "directionsLabel": "Get directions to {{venue}}",
+      "website": "Visit website",
+      "status": {
+        "open": "Open now · Closes at {{time}}",
+        "closed": "Closed",
+        "opensToday": "Closed · Opens today at {{time}}",
+        "opensTomorrow": "Closed · Opens tomorrow at {{time}}",
+        "opensOn": "Closed · Opens {{weekday}} at {{time}}"
+      },
+      "types": {
+        "fine_dining": "Fine dining",
+        "casual": "Casual",
+        "bar": "Bar",
+        "cafe": "Café"
+      },
+      "weekdays": {
+        "monday": "Monday",
+        "tuesday": "Tuesday",
+        "wednesday": "Wednesday",
+        "thursday": "Thursday",
+        "friday": "Friday",
+        "saturday": "Saturday",
+        "sunday": "Sunday"
+      }
+    }
   },
   "publicMenu": {
     "menuLabel": "Menu",

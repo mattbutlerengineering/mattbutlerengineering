@@ -152,6 +152,23 @@ describe("FeedbackDialog", () => {
 });
 
 describe("FeedbackButton", () => {
+  it("draws a decorative icon before the label without changing the accessible name", () => {
+    render(
+      <FeedbackButton
+        label="Send feedback"
+        icon={<svg data-testid="trigger-icon" />}
+        onSubmit={vi.fn()}
+        labels={LABELS}
+        contextItems={CONTEXT}
+      />
+    );
+    const trigger = screen.getByRole("button", { name: "Send feedback" });
+    const icon = screen.getByTestId("trigger-icon");
+    expect(trigger).toContainElement(icon);
+    expect(icon.parentElement).toHaveAttribute("aria-hidden", "true");
+    expect(trigger.textContent).toBe("Send feedback");
+  });
+
   it("opens the dialog and returns focus to the button on close", async () => {
     const user = userEvent.setup();
     render(

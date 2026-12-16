@@ -88,13 +88,42 @@
   padding: var(--rialto-space-md);
   overflow: auto;
   flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--rialto-space-lg);
+}
+
+/* A heading and the content it titles */
+.sidebarBlock {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rialto-space-sm);
+}
+
+.sectionList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rialto-space-md);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.sectionRow {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rialto-space-2xs);
+}
+
+/* The row's gap spaces the name; its own margin would push it off the icon's centre */
+.sectionRow .detailLabel {
+  margin-block-end: 0;
 }
 
 .sidebarTitle {
   font-size: var(--rialto-text-base);
   font-weight: var(--rialto-weight-medium);
   color: var(--rialto-text-primary);
-  margin-block-end: var(--rialto-space-md);
 }
 
 .detailsStack {
@@ -140,17 +169,6 @@
 }
 
 /* Table list */
-.tableListSection {
-  margin-block-start: var(--rialto-space-xl);
-}
-
-.tableListTitle {
-  font-size: var(--rialto-text-base);
-  font-weight: var(--rialto-weight-medium);
-  color: var(--rialto-text-primary);
-  margin-block-end: var(--rialto-space-xs);
-}
-
 .tableListStack {
   display: flex;
   flex-direction: column;

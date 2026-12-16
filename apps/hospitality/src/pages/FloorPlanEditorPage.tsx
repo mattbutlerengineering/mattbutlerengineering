@@ -407,25 +407,26 @@ function LiveFloorPlanEditorPage() {
         {/* Sidebar - Table details */}
         <div className={styles.sidebar}>
           {chatProposal.panel}
-          <Heading className={styles.sidebarTitle}>{t("floorPlan.editor.detailsTitle")}</Heading>
+          <div className={styles.sidebarBlock}>
+            <Heading className={styles.sidebarTitle}>{t("floorPlan.editor.detailsTitle")}</Heading>
+            {selectedTable ? (
+              <TableDetailsForm
+                key={selectedTable.id}
+                table={selectedTable}
+                sections={isManager ? sectionRows : undefined}
+                onSave={async (tableId, changes) => {
+                  await updateTableMutation.mutateAsync({ tableId, changes });
+                  setTableFormDirty(false);
+                }}
+                onDelete={requestDeleteTable}
+                onDirtyChange={setTableFormDirty}
+              />
+            ) : (
+              <div className={styles.noSelection}>{t("floorPlan.editor.noSelection")}</div>
+            )}
+          </div>
 
-          {selectedTable ? (
-            <TableDetailsForm
-              key={selectedTable.id}
-              table={selectedTable}
-              sections={isManager ? sectionRows : undefined}
-              onSave={async (tableId, changes) => {
-                await updateTableMutation.mutateAsync({ tableId, changes });
-                setTableFormDirty(false);
-              }}
-              onDelete={requestDeleteTable}
-              onDirtyChange={setTableFormDirty}
-            />
-          ) : (
-            <div className={styles.noSelection}>{t("floorPlan.editor.noSelection")}</div>
-          )}
-
-          <div>
+          <div className={styles.sidebarBlock}>
             <Text className={styles.detailLabel}>{t("floorPlan.planFloor.label")}</Text>
             <PlanFloorMaterialPicker
               value={floorPlan.layoutJson.floorMaterial}
@@ -435,16 +436,18 @@ function LiveFloorPlanEditorPage() {
           </div>
 
           {sectionRows && sectionRows.length > 0 && (
-            <section aria-labelledby="floor-plan-sections-title">
+            <section className={styles.sidebarBlock} aria-labelledby="floor-plan-sections-title">
               <Heading id="floor-plan-sections-title" className={styles.sidebarTitle}>
                 {t("floorPlan.sections.title")}
               </Heading>
-              <ul>
+              {/* Safari drops list semantics under `list-style: none` without the explicit role. */}
+              {/* eslint-disable-next-line jsx-a11y/no-redundant-roles */}
+              <ul className={styles.sectionList} role="list">
                 {sectionRows.map((row) => (
-                  <li key={row.id} {...identityProps("section")}>
+                  <li key={row.id} className={styles.sectionRow} {...identityProps("section")}>
                     <ChipBeside resource="section">
                       <Text className={styles.detailLabel}>{row.name}</Text>
-                    </ChipBeside>{" "}
+                    </ChipBeside>
                     <Text className={styles.detailValue}>
                       {t("floorPlan.sections.tableCount", {
                         count: tables.filter((table) => table.sectionId === row.id).length,
@@ -471,8 +474,8 @@ function LiveFloorPlanEditorPage() {
           />
 
           {/* Table list */}
-          <div className={styles.tableListSection}>
-            <Heading className={styles.tableListTitle}>
+          <div className={styles.sidebarBlock}>
+            <Heading className={styles.sidebarTitle}>
               {t("floorPlan.editor.allTables", { n: tables.length })}
             </Heading>
             <div className={styles.tableListStack} data-testid="floor-plan-table-list">

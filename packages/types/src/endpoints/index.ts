@@ -44,6 +44,7 @@ export {
   manageReservationEndpoints,
   MANAGE_RESERVATION_PATH,
   ManagedReservationViewSchema,
+  ManageReservationLookupSchema,
 } from "./manage-reservation.js";
 export { confirmAttendanceEndpoint, CONFIRM_ATTENDANCE_PATH } from "./confirm-attendance.js";
 export { reservationsEndpoints, RESERVATIONS_PREFIX } from "./reservations.js";

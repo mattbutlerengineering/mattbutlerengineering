@@ -14,6 +14,7 @@ import { useDocumentTitle } from "../hooks/useDocumentTitle.js";
 import styles from "./PublicBookingPage.module.css";
 import { homeUrl } from "../lib/host-brand.js";
 import { PageHeader } from "../components/PageHeader.js";
+import { VenueHero } from "../components/venue-site/VenueHero.js";
 import { FloorPlanPeek } from "../components/floor-plan/FloorPlanPeek.js";
 
 const BASE_URL = import.meta.env.VITE_API_URL ?? "";
@@ -79,10 +80,14 @@ function PublicBookingPageContent() {
     retry: false,
   });
 
-  // Optional extra: a failed/pending config request just means stock rialto — never a broken
-  // booking page. Brand Match (#11823): the venue's theme, if any, lives on this payload (not
+  // Optional extra: a failed config request just means stock rialto — never a broken booking
+  // page. The page waits for it to settle so VenueHero cannot push the widget down (#12584). Brand Match (#11823): the venue's theme, if any, lives on this payload (not
   // the by-slug projection above), the same one BookingWidget fetches internally for deposits.
-  const { data: venueConfig } = useQuery({
+  const {
+    data: venueConfig,
+    isLoading: isConfigLoading,
+    isFetched: isConfigFetched,
+  } = useQuery({
     queryKey: ["publicVenueConfig", venueSlug],
     queryFn: () => publicApiClient.venues.getPublicConfig(venueSlug as string),
     enabled: !!venueSlug,
@@ -166,7 +171,9 @@ function PublicBookingPageContent() {
 
   if (!venueSlug) return renderNotFound();
 
-  if (isLoading) {
+  // Only the first config request holds the page: a failed one goes back to loading when it
+  // refetches on reconnect, and that must not unmount a half-filled booking widget.
+  if (isLoading || (isConfigLoading && !isConfigFetched)) {
     return (
       <main className={styles.page}>
         <header className={styles.header}>
@@ -199,6 +206,13 @@ function PublicBookingPageContent() {
           }
         />
       </header>
+
+      <VenueHero
+        name={venue.name}
+        profile={venueConfig?.profile}
+        operatingHours={venue.operatingHours}
+        ianaTimezone={venue.ianaTimezone}
+      />
 
       <div className={styles.widgetWrapper}>
         <VenueThemeScope theme={venueConfig?.theme}>

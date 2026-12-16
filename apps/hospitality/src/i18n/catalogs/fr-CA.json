@@ -371,6 +371,14 @@
       "celebrationTables_many": "Votre établissement est en ligne avec {{count}} de tables",
       "celebrationTables_other": "Votre établissement est en ligne avec {{count}} tables",
       "celebrationEmpty": "Votre établissement est en ligne — ajoutez des tables ensuite",
+      "siteLive": {
+        "heading": "Votre page de réservation est en ligne",
+        "copy": "Copier le lien",
+        "open": "Ouvrir la page dans un nouvel onglet",
+        "copied": "Lien copié",
+        "copyFailed": "Copie impossible — sélectionnez le lien ci-dessus et copiez-le",
+        "continue": "Continuer"
+      },
       "stages": {
         "venue": "Établissement",
         "hours": "Heures",
@@ -1897,7 +1905,36 @@
     "floorPlanLabel": "Disposition de la salle",
     "floorPlanSummary_one": "{{count}} table dans la salle",
     "floorPlanSummary_many": "{{count}} tables dans la salle",
-    "floorPlanSummary_other": "{{count}} tables dans la salle"
+    "floorPlanSummary_other": "{{count}} tables dans la salle",
+    "venue": {
+      "hours": "Horaires",
+      "closed": "Fermé",
+      "directions": "Obtenir l'itinéraire",
+      "directionsLabel": "Obtenir l'itinéraire vers {{venue}}",
+      "website": "Visiter le site Web",
+      "status": {
+        "open": "Ouvert maintenant · Ferme à {{time}}",
+        "closed": "Fermé",
+        "opensToday": "Fermé · Ouvre aujourd'hui à {{time}}",
+        "opensTomorrow": "Fermé · Ouvre demain à {{time}}",
+        "opensOn": "Fermé · Ouvre {{weekday}} à {{time}}"
+      },
+      "types": {
+        "fine_dining": "Fine cuisine",
+        "casual": "Décontracté",
+        "bar": "Bar",
+        "cafe": "Café"
+      },
+      "weekdays": {
+        "monday": "lundi",
+        "tuesday": "mardi",
+        "wednesday": "mercredi",
+        "thursday": "jeudi",
+        "friday": "vendredi",
+        "saturday": "samedi",
+        "sunday": "dimanche"
+      }
+    }
   },
   "publicMenu": {
     "menuLabel": "Menu",

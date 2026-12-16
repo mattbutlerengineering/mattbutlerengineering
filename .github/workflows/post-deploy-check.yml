@@ -362,11 +362,11 @@ jobs:
     name: Playwright Smoke Tests
     runs-on: ubuntu-latest
     if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
-    # 18 min covers setup (~1 min) + the poll budget below (12 min, worst case
+    # 22 min covers setup (~1 min) + the poll budget below (12 min, worst case
     # only for a "Deploy Static Sites" trigger -- see "Poll for deploy to
-    # land"'s TRIGGER_NAME/MAX_ATTEMPTS comments) + room for the smoke tests
-    # themselves once confirmed.
-    timeout-minutes: 18
+    # land"'s TRIGGER_NAME/MAX_ATTEMPTS comments) + two runs of the smoke suite
+    # (2 min globalTimeout each) and the 60 s wait between them (#12554).
+    timeout-minutes: 22
     permissions:
       actions: read
       contents: read
@@ -502,7 +502,17 @@ jobs:
         # would only reproduce the bug this fixes: a pass proves nothing
         # (could be the *old* build), and a fail is not attributable to this
         # deploy either.
-        run: npx playwright test --config tests/smoke/playwright.config.ts
+        # #12554: a newer static deploy can roll over while this suite loads
+        # lazy chunks, so one failure is not evidence. Wait, then rerun the
+        # WHOLE suite (`--last-failed` would skip tests the global timeout
+        # never reached). A persistent failure fails both runs.
+        run: |
+          if npx playwright test --config tests/smoke/playwright.config.ts; then
+            exit 0
+          fi
+          echo "::warning::Smoke tests failed once; retrying in 60s in case a deploy was still rolling over."
+          sleep 60
+          npx playwright test --config tests/smoke/playwright.config.ts
 
       - name: Upload failure artifacts
         if: failure() && steps.run-tests.outcome == 'failure'

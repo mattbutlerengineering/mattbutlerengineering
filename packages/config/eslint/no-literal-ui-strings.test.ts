@@ -28,6 +28,9 @@ ruleTester.run("no-literal-ui-strings", rule, {
     // Non-UI attributes may hold literals.
     { code: 'const x = () => <div className="row" data-testid="row" id="main" />;\n' },
     { code: 'const x = () => <Button variant="primary" size="sm" type="submit" />;\n' },
+    // A purely numeric, non-phone-shaped placeholder (e.g. a party-size hint)
+    // carries no language and isn't phone-shaped.
+    { code: 'const x = () => <Input placeholder="0" />;\n' },
     // Identifiers and non-string expressions are out of scope.
     { code: "const x = () => <Input label={field.label} placeholder={hint} />;\n" },
     { code: "const x = () => <span>{count}</span>;\n" },
@@ -91,6 +94,16 @@ ruleTester.run("no-literal-ui-strings", rule, {
     {
       code: "const x = () => <Tag title={a ? b : `Remove ${label}`} />;\n",
       errors: [attrError("title")],
+    },
+    // Phone-shaped literal, no letters, but still unlocalized content a guest
+    // or staff member reads (#11754, #11832 each hardcoded one past this rule).
+    {
+      code: 'const x = () => <Input placeholder="(555) 123-4567" />;\n',
+      errors: [attrError("placeholder")],
+    },
+    {
+      code: 'const x = () => <Input placeholder="555-123-4567" />;\n',
+      errors: [attrError("placeholder")],
     },
   ],
 });

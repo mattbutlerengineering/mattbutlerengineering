@@ -1,7 +1,27 @@
 import type { ReactElement } from "react";
 import { ResourceChip, type ResourceChipSize } from "./ResourceChip.js";
-import { conceptForNavId, type ResourceId, type StickerId } from "./registry.js";
+import type { ConceptId, ResourceId, StickerId } from "./registry.js";
 import { controlGlyphForNavId, UtilityIcon, type ControlGlyph } from "./UtilityIcon.js";
+
+/** The concept a sidebar or palette item stands for, by its nav id; resources come from the route. */
+const CONCEPT_BY_NAV_ID: Readonly<Record<string, ConceptId>> = {
+  home: "dashboard",
+  briefing: "briefing",
+  timeline: "timeline",
+  host: "host",
+  night: "night",
+  menus: "menus",
+  events: "events",
+  chat: "chat",
+  profile: "profile",
+  settings: "settings",
+  terminology: "terminology",
+  admin: "users",
+};
+
+function conceptForNavId(navId: string): ConceptId | null {
+  return Object.hasOwn(CONCEPT_BY_NAV_ID, navId) ? (CONCEPT_BY_NAV_ID[navId] ?? null) : null;
+}
 
 export type NavMarkSpec =
   | { readonly kind: "sticker"; readonly id: StickerId }

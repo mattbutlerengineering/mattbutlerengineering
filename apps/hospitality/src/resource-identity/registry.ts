@@ -108,26 +108,6 @@ export function slotOfSticker(id: StickerId): IdentitySlot | "none" {
   return isResourceId(id) ? identityOf(id).slot : "none";
 }
 
-/** The concept a sidebar or palette item stands for, by its nav id; resources come from the route. */
-const CONCEPT_BY_NAV_ID: Readonly<Record<string, ConceptId>> = {
-  home: "dashboard",
-  briefing: "briefing",
-  timeline: "timeline",
-  host: "host",
-  night: "night",
-  menus: "menus",
-  events: "events",
-  chat: "chat",
-  profile: "profile",
-  settings: "settings",
-  terminology: "terminology",
-  admin: "users",
-};
-
-export function conceptForNavId(navId: string): ConceptId | null {
-  return Object.hasOwn(CONCEPT_BY_NAV_ID, navId) ? (CONCEPT_BY_NAV_ID[navId] ?? null) : null;
-}
-
 /** The identity a Terminology term draws, or null for actions, relations and `pause`. */
 export function identityForTerm(termId: string): ResourceIdentity | null {
   return isResourceId(termId) ? identityOf(termId) : null;

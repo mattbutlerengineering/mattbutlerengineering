@@ -1,5 +1,4 @@
 import { describe, test, expect } from "vitest";
-import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -7,9 +6,9 @@ import {
   collectReferencedProperties,
   findUnresolvedReferences,
   collectDefinedFromFiles,
-  collectReferencesFromFiles,
   cssFilesIn,
 } from "../lib/css-tokens.mjs";
+import { findPhantomTokens } from "../check-phantom-tokens.mjs";
 
 /**
  * Monorepo-wide phantom-token guard. Every custom property an app references
@@ -28,8 +27,6 @@ const RIALTO_TOKEN_DIRS = [
   path.join(REPO_ROOT, "packages/rialto/src/tokens"),
   path.join(REPO_ROOT, "packages/rialto/src/styles"),
 ];
-
-const APPS_DIR = path.join(REPO_ROOT, "apps");
 
 describe("css-tokens resolver", () => {
   test("collectDefinedProperties captures declarations, not var() references", () => {
@@ -66,36 +63,17 @@ describe("css-tokens resolver", () => {
 
 const rialtoDefined = collectDefinedFromFiles(RIALTO_TOKEN_DIRS.flatMap((dir) => cssFilesIn(dir)));
 
-const appNames = fs
-  .readdirSync(APPS_DIR, { withFileTypes: true })
-  .filter((entry) => entry.isDirectory())
-  .map((entry) => entry.name)
-  .filter((name) => cssFilesIn(path.join(APPS_DIR, name, "src")).length > 0)
-  .sort();
-
 describe("monorepo CSS custom-property resolution", () => {
   test("the rialto token sheet defines a non-trivial set of tokens", () => {
     expect(rialtoDefined.size).toBeGreaterThan(50);
   });
 
-  test("discovers apps to guard", () => {
-    expect(appNames.length).toBeGreaterThan(0);
+  // The repo-wide assertion lives in `scripts/check-phantom-tokens.mjs` so
+  // `pnpm repo-audit` (and `/local-ci-precheck`'s audit lane) gate on it too,
+  // instead of this vitest suite alone; `check-phantom-tokens.test.mjs` pins
+  // its findings. Kept here so the CI `test` leg still fails on a phantom
+  // token even if the audit leg is skipped.
+  test("no app references a custom property that nothing defines", () => {
+    expect(findPhantomTokens()).toEqual([]);
   });
-
-  test.each(appNames)(
-    "%s references only custom properties defined in rialto or the app itself",
-    (appName) => {
-      const files = cssFilesIn(path.join(APPS_DIR, appName, "src"));
-      const references = collectReferencesFromFiles(files);
-      const defined = new Set([...rialtoDefined, ...collectDefinedFromFiles(files)]);
-      const unresolved = findUnresolvedReferences(references.keys(), defined);
-      const detail = unresolved
-        .map((name) => {
-          const where = references.get(name).map((file) => path.relative(REPO_ROOT, file));
-          return `  ${name} referenced in:\n    ${where.join("\n    ")}`;
-        })
-        .join("\n");
-      expect(unresolved, `phantom tokens in ${appName}:\n${detail}`).toEqual([]);
-    }
-  );
 });
