@@ -100,7 +100,7 @@ test.describe("Connect an AI assistant (#9665)", () => {
     await expect(box).not.toBeChecked();
 
     await mockedPage.getByLabel("Token name").fill("Writer");
-    await setCheckbox(box, true);
+    await setCheckbox(mockedPage, box, "Allow this token to make changes", true);
     await mockedPage.getByRole("button", { name: "Create token" }).click();
     await mockedPage.getByRole("button", { name: "Done" }).click();
 

@@ -5,7 +5,7 @@ import { countInteractions } from "./helpers/interaction-counter.js";
 import { pickerDay } from "./helpers/scenario-fixtures.js";
 import type { CloseConnection } from "./helpers/close-mock.js";
 import { localDay } from "./local-day.js";
-import { chooseRadioInput } from "./helpers/choose-radio.js";
+import { chooseRadio } from "./helpers/choose-radio.js";
 
 /**
  * F5 (docs/features/venue-availability/ux.md), the PRD demo: a Manager closes a date with
@@ -38,7 +38,11 @@ function midNextMonth(): string {
 
 /** Clicks the radio's label, as a person does; the native input itself is not clickable. */
 async function chooseCancel(dialog: Locator) {
-  await chooseRadioInput(dialog.getByRole("radio", { name: /Cancel, notify & refund/ }));
+  await chooseRadio(
+    dialog,
+    dialog.getByRole("radio", { name: /Cancel, notify & refund/ }),
+    "Cancel, notify & refund"
+  );
 }
 
 /** Opens the Close dialog for `closeDate` and advances to step 2 (the 14-booking impact list). */
