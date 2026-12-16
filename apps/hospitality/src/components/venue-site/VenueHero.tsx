@@ -37,8 +37,17 @@ export function VenueHero({ profile, name, operatingHours, ianaTimezone, now }: 
   // A pinned `now` (tests) stays fixed; otherwise keep the open-now chip honest on a long-lived tab.
   useEffect(() => {
     if (now) return;
-    const id = setInterval(() => setTick(new Date()), 60_000);
-    return () => clearInterval(id);
+    const refresh = () => setTick(new Date());
+    // Background tabs throttle timers, so also refresh the moment the guest comes back.
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") refresh();
+    };
+    const id = setInterval(refresh, 60_000);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
   }, [now]);
   const clock = now ?? tick;
   const format = useVenueFormat({ ianaTimezone, currencyCode: "USD" });

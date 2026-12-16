@@ -80,10 +80,10 @@ function PublicBookingPageContent() {
     retry: false,
   });
 
-  // Optional extra: a failed/pending config request just means stock rialto — never a broken
-  // booking page. Brand Match (#11823): the venue's theme, if any, lives on this payload (not
+  // Optional extra: a failed config request just means stock rialto — never a broken booking
+  // page. The page waits for it to settle so VenueHero cannot push the widget down (#12584). Brand Match (#11823): the venue's theme, if any, lives on this payload (not
   // the by-slug projection above), the same one BookingWidget fetches internally for deposits.
-  const { data: venueConfig } = useQuery({
+  const { data: venueConfig, isLoading: isConfigLoading } = useQuery({
     queryKey: ["publicVenueConfig", venueSlug],
     queryFn: () => publicApiClient.venues.getPublicConfig(venueSlug as string),
     enabled: !!venueSlug,
@@ -167,7 +167,7 @@ function PublicBookingPageContent() {
 
   if (!venueSlug) return renderNotFound();
 
-  if (isLoading) {
+  if (isLoading || isConfigLoading) {
     return (
       <main className={styles.page}>
         <header className={styles.header}>

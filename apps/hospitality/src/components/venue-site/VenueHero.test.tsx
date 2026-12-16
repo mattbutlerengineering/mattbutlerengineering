@@ -127,4 +127,59 @@ describe("VenueHero overflow and clock (#12559)", () => {
       vi.useRealTimers();
     }
   });
+
+  it("refreshes immediately when a hidden tab becomes visible again (#12584)", () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date("2026-12-17T02:59:00Z"));
+      render(
+        <VenueHero
+          name="The Grand Table"
+          profile={profile}
+          operatingHours={hours}
+          ianaTimezone="America/New_York"
+        />
+      );
+      // Past closing without the interval firing, as on a throttled background tab.
+      vi.setSystemTime(new Date("2026-12-17T03:30:00Z"));
+      act(() => {
+        document.dispatchEvent(new Event("visibilitychange"));
+      });
+      expect(screen.queryByText(/Open now/)).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("clears the interval and visibility listener on unmount (#12584)", () => {
+    const clearSpy = vi.spyOn(globalThis, "clearInterval");
+    const removeSpy = vi.spyOn(document, "removeEventListener");
+    const { unmount } = render(
+      <VenueHero
+        name="The Grand Table"
+        profile={profile}
+        operatingHours={hours}
+        ianaTimezone="America/New_York"
+      />
+    );
+    unmount();
+    expect(clearSpy).toHaveBeenCalled();
+    expect(removeSpy).toHaveBeenCalledWith("visibilitychange", expect.any(Function));
+    clearSpy.mockRestore();
+    removeSpy.mockRestore();
+  });
+
+  it("starts no interval when the clock is pinned (#12584)", () => {
+    const setSpy = vi.spyOn(globalThis, "setInterval");
+    renderHero(profile, hours);
+    expect(setSpy).not.toHaveBeenCalled();
+    setSpy.mockRestore();
+  });
+
+  it("renders a 280-character unbroken description and every hours row (#12584)", () => {
+    const description = "a".repeat(280);
+    renderHero({ description }, hours);
+    expect(screen.getByText(description)).toBeInTheDocument();
+    expect(screen.getAllByRole("listitem")).toHaveLength(7);
+  });
 });

@@ -673,3 +673,36 @@ describe("PublicBookingPage", () => {
     });
   });
 });
+
+describe("PublicBookingPage venue details layout (#12584)", () => {
+  it("holds the loading state until the public config resolves, so the hero cannot push the widget down", async () => {
+    mockUseParams.mockReturnValue({ venueSlug: "the-grand-table" });
+    mockGetBySlug.mockResolvedValue(mockVenue);
+    mockListPublicMenus.mockResolvedValue([]);
+    let resolveConfig: (value: unknown) => void = () => {};
+    mockGetPublicConfig.mockReturnValue(
+      new Promise((resolve) => {
+        resolveConfig = resolve;
+      })
+    );
+
+    renderPage();
+    // The document title names the venue once its own query has resolved.
+    await waitFor(() => expect(document.title).toContain("The Grand Table"));
+    expect(screen.queryByTestId("booking-widget")).not.toBeInTheDocument();
+
+    resolveConfig({ ...mockVenueConfig, profile: { description: "Handmade pasta." } });
+    expect(await screen.findByTestId("booking-widget")).toBeInTheDocument();
+    expect(screen.getByTestId("venue-hero")).toHaveTextContent("Handmade pasta.");
+  });
+
+  it("still shows the booking widget when the public config request fails", async () => {
+    mockUseParams.mockReturnValue({ venueSlug: "the-grand-table" });
+    mockGetBySlug.mockResolvedValue(mockVenue);
+    mockListPublicMenus.mockResolvedValue([]);
+    mockGetPublicConfig.mockRejectedValue(new Error("boom"));
+
+    renderPage();
+    expect(await screen.findByTestId("booking-widget")).toBeInTheDocument();
+  });
+});
