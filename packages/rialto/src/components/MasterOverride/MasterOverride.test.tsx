@@ -3,6 +3,8 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { MasterOverride, OverridePanel } from "./MasterOverride";
 import * as feedbackUtils from "../../utils/feedback";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 
 vi.mock("../../utils/feedback", () => ({
   playClickSound: vi.fn(),
@@ -556,6 +558,82 @@ describe("MasterOverride", () => {
       rerender(<MasterOverride label="Kill" on={true} onChange={() => {}} />);
       expect(getLed()?.className).toMatch(/danger/);
       expect(getLed()?.className).not.toMatch(/pulse/);
+    });
+  });
+
+  describe("cover and button construction", () => {
+    const css = readFileSync(resolve(__dirname, "MasterOverride.module.css"), "utf8");
+    const rule = (selector: string) =>
+      css.match(new RegExp(`(?:^|\\n)\\${selector} \\{([^}]*)\\}`))?.[1] ?? "";
+
+    // WebKit flattens a button's children, so the 3D box cannot live inside it.
+    it("builds the cover as a solid lid around the button, not inside it", () => {
+      const { container } = render(<Harness />);
+      const cover = screen.getByRole("button", { name: /lift safety cover/i });
+      const lid = container.querySelector('[class*="coverLid"]');
+      expect(lid).toContainElement(cover);
+      expect(cover).toBeEmptyDOMElement();
+      for (const part of ["coverFace", "coverUnder", "coverLip", "coverSide"]) {
+        const el = lid?.querySelector(`[class*="${part}"]`);
+        expect(el, part).toHaveAttribute("aria-hidden", "true");
+      }
+    });
+
+    it("keeps the label below the bezel, with headroom above for the open cover", () => {
+      render(<Harness />);
+      const label = screen.getByText("Kill switch");
+      const cover = screen.getByRole("button", { name: /lift safety cover/i });
+      expect(cover.compareDocumentPosition(label)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+      expect(rule(".bezel")).toContain("margin-block-start: calc(var(--mo-bezel-height) *");
+    });
+
+    // A square-cut wall is edge-on from the front; a splayed one can be seen.
+    it("splays the side walls toward the viewer", () => {
+      expect(css).toContain("rotateY(-45deg)");
+      expect(css).toContain("rotateY(45deg)");
+    });
+
+    it("renders a hinge and a shadow cast by the cover, both decorative", () => {
+      const { container } = render(<Harness />);
+      for (const part of ["hinge", "coverShadow"]) {
+        const el = container.querySelector(`[class*="${part}"]`);
+        expect(el, part).toHaveAttribute("aria-hidden", "true");
+      }
+    });
+
+    it("puts the hold ring and the button cap in the same well", () => {
+      const { container } = render(<Harness />);
+      const well = container.querySelector('[class*="buttonWell"]');
+      expect(well?.querySelector('[class*="progressRing"]')).toBeInTheDocument();
+      expect(well?.querySelector('[class*="buttonCap"]')).toBeInTheDocument();
+    });
+
+    // jsdom has no layout: a circular mask on a non-square box hid the ring's sides.
+    // The pressed cap's skirt reaches into the ring's band, so the ring has to sit on top.
+    it("paints the hold ring above the button cap", () => {
+      expect(rule(".progressRing")).toContain("z-index: 1");
+    });
+
+    // Motion already sinks the cap while holding or engaged; :active must not add to it.
+    it("does not sink the cap twice when a pointer holds it", () => {
+      expect(css).toMatch(
+        /\.holding \.switchBody:active \.buttonCap,\s*\.engaged \.switchBody:active \.buttonCap \{\s*translate: none;/
+      );
+    });
+
+    it("keeps the ring circle inside a square well so no part is masked away", () => {
+      expect(rule(".buttonWell")).toContain("width: var(--mo-button-size)");
+      expect(rule(".buttonWell")).toContain("height: var(--mo-button-size)");
+      expect(rule(".progressRing")).toContain("inset: 0;");
+      expect(rule(".progressRing")).toContain("mask: radial-gradient(\n    circle closest-side");
+    });
+
+    it("tells the split-flap label how many cells must fit the bezel", () => {
+      const { container } = render(
+        <MasterOverride label="Kill" on={false} onChange={() => {}} labelTransition="splitflap" />
+      );
+      const label = container.querySelector<HTMLElement>('[class*="splitFlapLabel"]');
+      expect(label?.style.getPropertyValue("--mo-flap-length")).toBe("7");
     });
   });
 
