@@ -83,6 +83,8 @@ export const VenueProfileSchema = z.object({
   address: VenueAddressSchema.optional(),
   website: z.string().max(200).regex(HTTP_URL_PATTERN, "Must be an http(s) URL").optional(),
   description: z.string().max(VENUE_DESCRIPTION_MAX_LENGTH).optional(),
+  /** Owner opt-in: show a read-only floor-plan peek on the public venue page (#12538). Absent = off. */
+  showFloorPlan: z.boolean().optional(),
 });
 
 export type VenueProfile = z.infer<typeof VenueProfileSchema>;

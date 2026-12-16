@@ -57,6 +57,8 @@ import { SubnavSlotContext, type SubnavSlot } from "./availability/rail/subnav-s
 import { VenueSwitcher } from "./VenueSwitcher.js";
 import { PageIdentityScope } from "../resource-identity/PageIdentityScope.js";
 import { resourceForPath } from "../resource-identity/resource-for-path.js";
+import { conceptForPath } from "../resource-identity/concept-for-path.js";
+import { UtilityIcon } from "../resource-identity/UtilityIcon.js";
 import { chatResourceIcon } from "../resource-identity/chat-resource-icon.js";
 import styles from "./DashboardLayout.module.css";
 
@@ -371,6 +373,7 @@ function DashboardLayoutInner() {
   } = useCommandPalette({ sections, runAction, toggleTheme });
 
   const activePath = location.pathname;
+  const pageResource = resourceForPath(location.pathname, location.search);
 
   // Build breadcrumb items from current route
   const breadcrumbs = useMemo((): BreadcrumbItem[] => {
@@ -501,6 +504,7 @@ function DashboardLayoutInner() {
                 {/* No aria-label: the name is the visible "<modifier> K Search" (WCAG 2.5.3). The
                 trailing spaces keep the words apart in the name; a trailing space in an
                 inline-flex keycap collapses, so nothing shifts visually. */}
+                <UtilityIcon glyph="search" context="inline" />
                 <Kbd>
                   {navigator.platform?.includes("Mac") ? "\u2318 " : `${t("layout.ctrlKey")} `}
                 </Kbd>
@@ -541,25 +545,14 @@ function DashboardLayoutInner() {
                   aria-expanded={isMobileMenuOpen}
                   type="button"
                 >
-                  <svg
-                    width="20"
-                    height="20"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden="true"
-                  >
-                    <line x1="3" y1="6" x2="21" y2="6" />
-                    <line x1="3" y1="12" x2="21" y2="12" />
-                    <line x1="3" y1="18" x2="21" y2="18" />
-                  </svg>
+                  <UtilityIcon glyph="menu" />
                 </Button>
               </div>
               <ErrorBoundary fallback={<BrokenPage />}>
-                <PageIdentityScope resource={resourceForPath(location.pathname, location.search)}>
+                <PageIdentityScope
+                  resource={pageResource}
+                  concept={pageResource ? null : conceptForPath(location.pathname)}
+                >
                   <Outlet />
                 </PageIdentityScope>
               </ErrorBoundary>

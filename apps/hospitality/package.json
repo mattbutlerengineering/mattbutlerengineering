@@ -59,6 +59,11 @@
       "limit": "8.2 kB"
     },
     {
+      "name": "Public booking page (lazy chunk: the page plus the opt-in floor-plan peek; crossed the 5 kB coverage floor with the peek, #12538; 6.2 kB raw, 2.58 kB gzip measured in CI)",
+      "path": "dist/assets/PublicBookingPage-*.js",
+      "limit": "3 kB"
+    },
+    {
       "name": "Floor Plan Editor (lazy chunk; raised from 6.8 kB for the chat proposal panel, Apply and Blocked list, #10620; 8.3 kB brotlied measured; raised to 8.7 kB for the seat-tag picker, #12501, 8.5 kB measured)",
       "path": "dist/assets/FloorPlanEditorPage-*.js",
       "limit": "8.7 kB"
@@ -319,9 +324,9 @@
       "limit": "8 kB"
     },
     {
-      "name": "Copilot context + catalog registry (shared by dashboard drawer and chat page; 17.5 kB since #9521 added MasterOverride, ImageUpload and Tree adapters (over 16.5 kB by 204 B in CI), 16.5 kB since #9519 widened it by 5 more, 15.5 kB since #9518 widened it by 4 more, 14.5 kB since #9516 widened the catalog by 5 more components, 13.5 kB after #8455 widened it by 8, 11.24 kB before)",
+      "name": "Copilot context + catalog registry (shared by dashboard drawer and chat page; 19.9 kB at #12472, 19.81 kB measured, 6 B over the old 19.8 kB limit after chunk import names moved, no code added; 17.5 kB since #9521 added MasterOverride, ImageUpload and Tree adapters (over 16.5 kB by 204 B in CI), 16.5 kB since #9519 widened it by 5 more, 15.5 kB since #9518 widened it by 4 more, 14.5 kB since #9516 widened the catalog by 5 more components, 13.5 kB after #8455 widened it by 8, 11.24 kB before)",
       "path": "dist/assets/chat-resource-icon-*.js",
-      "limit": "19.8 kB"
+      "limit": "19.9 kB"
     },
     {
       "name": "Regular week line + superseded schedules (shared by the availability page and the Availability map, hoisted; the bundler names the chunk after superseded-schedules since #8864)",
@@ -349,9 +354,9 @@
       "limit": "13 kB"
     },
     {
-      "name": "Resource Chip + stickers (shared lazy chunk)",
+      "name": "Resource Chip + stickers (shared lazy chunk; raised from 2.7 kB to 3.7 kB at #12472 for the 12 concept stickers and the concept ids, 3.62 kB measured)",
       "path": "dist/assets/ResourceChip-*.js",
-      "limit": "2.7 kB"
+      "limit": "3.7 kB"
     }
   ],
   "dependencies": {

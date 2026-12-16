@@ -1893,6 +1893,11 @@
     "loading": "Cargando restaurante...",
     "tagline": "Reserva tu mesa en línea",
     "poweredBy": "Con tecnología de {{brand}}",
+    "floorPlanHeading": "Plano del salón",
+    "floorPlanLabel": "Distribución del salón",
+    "floorPlanSummary_one": "{{count}} mesa en el salón",
+    "floorPlanSummary_many": "{{count}} mesas en el salón",
+    "floorPlanSummary_other": "{{count}} mesas en el salón",
     "venue": {
       "hours": "Horario",
       "closed": "Cerrado",
@@ -4835,7 +4840,9 @@
       "fixErrors": "Revisa los campos marcados e inténtalo de nuevo.",
       "errorRequired": "Obligatorio",
       "errorInvalid": "Valor no válido",
-      "errorTooLong": "Demasiado largo"
+      "errorTooLong": "Demasiado largo",
+      "showFloorPlan": "Mostrar mi plano en mi página de reservas",
+      "showFloorPlanHint": "Los invitados ven un mapa de solo lectura de tu sala antes de reservar. Nunca se muestran nombres de mesas ni datos de invitados."
     },
     "account": {
       "title": "Cuenta",

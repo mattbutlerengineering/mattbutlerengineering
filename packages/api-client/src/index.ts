@@ -41,6 +41,8 @@ export {
   type GetDatesParams,
   type PublicTableMap,
   type PublicTableMapTable,
+  type PublicFloorPlanPeek,
+  type PublicFloorPlanPeekTable,
 } from "./availability.js";
 export { streamNDJSON, StreamRequestError, type StreamConfig } from "./streaming.js";
 export {

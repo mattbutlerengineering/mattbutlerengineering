@@ -224,6 +224,24 @@ describe("AvailabilityClient", () => {
     });
   });
 
+  describe("getPublicFloorPlanPeek (public, slug-scoped)", () => {
+    it("requests the layout-only peek and unwraps data", async () => {
+      const data = {
+        enabled: true,
+        tables: [{ shape: "square", x: 1, y: 2, width: 3, height: 4, rotation: 0 }],
+      };
+      mockFetch.mockResolvedValueOnce(jsonResponse({ data }));
+
+      const result = await new AvailabilityClient(makeApiClient()).getPublicFloorPlanPeek(
+        "joes-bistro"
+      );
+
+      const [url] = mockFetch.mock.calls[0]!;
+      expect(new URL(url as string).pathname).toBe("/public/v1/venues/joes-bistro/floor-plan-peek");
+      expect(result).toEqual(data);
+    });
+  });
+
   describe("getVenueAvailability (signed-in, venue-scoped, full envelope)", () => {
     it("returns the slots plus closure and bookingPaused from the staff route", async () => {
       const body = {
