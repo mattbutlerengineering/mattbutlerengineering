@@ -4,6 +4,10 @@ import { defineConfig, devices } from "@playwright/test";
 // in the same container, so nothing above this is reachable.
 const MAX_WORKERS = 4;
 
+// The browser runs in UTC (`use.timezoneId` below), so Node must too: specs build fixture times
+// with local `Date` math (e2e/local-day.ts). Every worker loads this file, so each gets the zone.
+process.env.TZ = "UTC";
+
 /**
  * How many Playwright workers this config may use, read from the workflow.
  *
