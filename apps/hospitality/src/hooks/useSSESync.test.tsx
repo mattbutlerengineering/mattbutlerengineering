@@ -972,6 +972,34 @@ describe("useSSESync — every catalog event is subscribed and handled", () => {
     expect(received).toEqual([...SSE_EVENT_NAMES].sort());
   });
 
+  it("carries the frame's own venueId and timestamp as frameVenueId and frameTimestamp", () => {
+    const { result } = renderHook(
+      () => {
+        useSSESync();
+        return useSSEEventFeed({ maxItems: 5 });
+      },
+      { wrapper: makeWrapper() }
+    );
+
+    act(() => {
+      void simulateOpen();
+    });
+    act(() => {
+      simulateEvent("presence:changed", {
+        ...catalogPayload("presence:changed"),
+        venueId: "other",
+        timestamp: "2026-01-01T00:00:07.000Z",
+      });
+    });
+
+    expect(result.current[0]).toMatchObject({
+      type: "presence:changed",
+      venueId: "v1",
+      frameVenueId: "other",
+      frameTimestamp: "2026-01-01T00:00:07.000Z",
+    });
+  });
+
   it("skips ignored event types so presence cannot evict activity rows", () => {
     const { result } = renderHook(
       () => {

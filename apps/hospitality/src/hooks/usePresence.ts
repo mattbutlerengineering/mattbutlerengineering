@@ -130,13 +130,17 @@ export function usePresence({ venueId, onSeating }: UsePresenceOptions): UsePres
   );
 
   useSSEEventListener((event) => {
-    if (event.type !== "presence:changed" || event.venueId !== venueIdRef.current) return;
-    const timestamp = Date.parse(event.timestamp);
+    // Judge the server frame itself: useSSESync stamps `venueId`/`timestamp` with the active
+    // venue and receipt time, so only the `frame*` fields can reject or order a snapshot.
+    if (event.type !== "presence:changed" || event.frameVenueId !== venueIdRef.current) return;
+    const timestamp = Date.parse(event.frameTimestamp ?? "");
     if (Number.isNaN(timestamp)) return;
     const previous = latestRef.current;
-    if (previous && previous.venueId === event.venueId && timestamp <= previous.timestamp) return;
+    if (previous && previous.venueId === event.frameVenueId && timestamp <= previous.timestamp) {
+      return;
+    }
 
-    const next: Snapshot = { venueId: event.venueId, timestamp, users: event.data.users };
+    const next: Snapshot = { venueId: event.frameVenueId, timestamp, users: event.data.users };
     const own = ownUserIdRef.current;
     const wasSeating = seatingKeys(previous?.users ?? [], own);
     for (const marker of next.users) {

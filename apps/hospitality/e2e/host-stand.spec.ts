@@ -253,10 +253,6 @@ test.describe("Host Stand: two devices on one venue", () => {
   });
 
   test("1b. presence: a snapshot for another venue draws no ring", async ({ devices }) => {
-    test.fail(
-      true,
-      "#12451: useSSESync stamps the active venue on every frame, so the guard is dead"
-    );
     const { a } = await devices();
     const noor = (focus: string, action: Coworker["action"]): Coworker => ({
       userId: "usr_noor",
