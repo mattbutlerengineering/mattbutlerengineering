@@ -182,13 +182,17 @@ export default {
         ]);
         // Any letter in any script — punctuation, digits and whitespace carry no language.
         const HAS_LETTER = /\p{L}/u;
+        // A phone number has no letters but is still user-visible content, not
+        // formatting (#11754, #11832 each hardcoded one of these past this rule).
+        const HAS_PHONE_SHAPE = /\(\d{3}\)[\s-]?\d{3}[\s.-]?\d{4}|\b\d{3}[\s.-]\d{3}[\s.-]\d{4}\b/;
+        const isUserVisible = (value) => HAS_LETTER.test(value) || HAS_PHONE_SHAPE.test(value);
 
         const isTextual = (node) => {
           if (!node) return false;
           if (node.type === "Literal")
-            return typeof node.value === "string" && HAS_LETTER.test(node.value);
+            return typeof node.value === "string" && isUserVisible(node.value);
           if (node.type === "TemplateLiteral") {
-            return node.quasis.some((q) => HAS_LETTER.test(q.value.cooked ?? q.value.raw));
+            return node.quasis.some((q) => isUserVisible(q.value.cooked ?? q.value.raw));
           }
           // A literal that reaches the output through a branch is still a
           // literal: `a ? "Open" : "Closed"`, `a && "Saved"`, `b ?? "Untitled"`.
