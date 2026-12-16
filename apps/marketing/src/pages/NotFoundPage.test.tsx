@@ -5,9 +5,9 @@ import { MemoryRouter } from "react-router";
 import { NotFoundPage } from "./NotFoundPage.js";
 
 vi.mock("@mattbutlerengineering/rialto", () => ({
-  Heading: ({ children, level }: any) => {
+  Heading: ({ children, level, ...props }: any) => {
     const Tag = `h${level}` as any;
-    return <Tag>{children}</Tag>;
+    return <Tag {...props}>{children}</Tag>;
   },
   Text: ({ children }: any) => <p>{children}</p>,
   Stack: ({ children }: any) => <div>{children}</div>,
@@ -90,5 +90,24 @@ describe("NotFoundPage", () => {
     renderNotFoundPage();
     const hospLink = screen.getByText("Hospitality").closest("a");
     expect(hospLink).toHaveAttribute("href", "/hospitality/");
+  });
+});
+
+describe("NotFoundPage language and focus", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it.each([
+    ["en-GB", "Back to home"],
+    ["es-MX", "Volver al inicio"],
+    ["fr-CA", "Retour à l'accueil"],
+  ])("speaks %s and focuses the heading", (language, home) => {
+    vi.spyOn(navigator, "languages", "get").mockReturnValue([language]);
+    renderNotFoundPage();
+    const heading = screen.getByRole("heading", { level: 1 });
+    expect(document.activeElement).toBe(heading);
+    expect(heading.closest("[lang]")?.getAttribute("lang")).toBe(language);
+    expect(screen.getByRole("link", { name: home }).getAttribute("href")).toBe("/");
   });
 });

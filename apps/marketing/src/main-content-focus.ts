@@ -8,6 +8,7 @@ import { useEffect, useRef } from "react";
 export const routeFallbackProps = { "data-route-fallback": "" } as const;
 
 const ROUTE_FALLBACK_SELECTOR = "[data-route-fallback]";
+const PAGE_FOCUS_SELECTOR = "[data-page-focus]";
 
 /**
  * Focus `#main-content` once its route fallback is gone. Returns a cleanup
@@ -18,6 +19,8 @@ function focusMainWhenReady(main: HTMLElement): () => void {
     if (!main.isConnected) return true;
     if (window.location.hash) return true;
     if (main.querySelector(ROUTE_FALLBACK_SELECTOR)) return false;
+    // The page focuses its own heading (the 404); do not take it back.
+    if (main.querySelector(PAGE_FOCUS_SELECTOR)) return true;
     main.focus({ preventScroll: true });
     return true;
   };

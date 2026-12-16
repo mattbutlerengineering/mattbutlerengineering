@@ -163,3 +163,20 @@ describe("useMainContentFocus", () => {
     expect(main()).not.toHaveFocus();
   });
 });
+
+describe("useMainContentFocus with a page that claims focus", () => {
+  it("leaves focus to the element marked data-page-focus", () => {
+    function Claimed({ pathname }: { pathname: string }) {
+      useMainContentFocus(pathname, "");
+      return (
+        <main id="main-content" tabIndex={-1}>
+          <h1 data-page-focus="">Page not found</h1>
+        </main>
+      );
+    }
+    const { rerender } = render(<Claimed pathname="/" />);
+    fireEvent.click(document.body);
+    rerender(<Claimed pathname="/nope" />);
+    expect(main()).not.toHaveFocus();
+  });
+});

@@ -70,15 +70,12 @@ test("a sidebar navigation focuses main, including a swap into the demo shell", 
   await expect(page.locator("#main-content")).toBeFocused();
 });
 
-test("a fresh 404 keeps the skip link first, and leaving it focuses main", async ({ page }) => {
+test("a fresh 404 focuses its heading, and leaving it focuses main", async ({ page }) => {
   await page.goto("no-such-page");
-  await expect(page.getByRole("heading", { level: 1, name: "Page not found" })).toBeVisible();
-  await expect(page.locator("#main-content")).not.toBeFocused();
+  await expect(page.getByRole("heading", { level: 1, name: "Page not found" })).toBeFocused();
 
   await page.keyboard.press("Tab");
-  await expect(page.getByRole("link", { name: "Skip to main content" })).toBeFocused();
-  await page.keyboard.press("Enter");
-  await expect(page.locator("#main-content")).toBeFocused();
+  await expect(page.getByRole("link", { name: "Rialto home" })).toBeFocused();
 
   await page
     .getByRole("navigation", { name: "Component navigation" })
