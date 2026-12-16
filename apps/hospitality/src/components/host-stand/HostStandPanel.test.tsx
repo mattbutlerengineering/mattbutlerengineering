@@ -223,6 +223,29 @@ describe("HostStandPanel", () => {
       expect(onPickUp).toHaveBeenCalledWith(expect.objectContaining({ id: "a" }));
     });
 
+    it("keeps every waitlist li a plain list item and puts the named pick-up group inside it", () => {
+      render(
+        <HostStandPanel
+          now={NOW}
+          waitlist={[entry({ id: "a", guestName: "Ada", partySize: 2 })]}
+          reservations={[]}
+          tables={[fitting]}
+          onSeatAt={vi.fn()}
+          onPickUp={vi.fn()}
+        />
+      );
+      const list = screen.getByTestId("host-stand-waitlist");
+      const items = Array.from(list.children);
+      expect(items).toHaveLength(1);
+      expect(items[0]?.tagName).toBe("LI");
+      expect(items[0]?.hasAttribute("role")).toBe(false);
+      expect(items[0]?.hasAttribute("tabindex")).toBe(false);
+      const group = within(list).getByRole("group", { name: /ada/i });
+      expect(group.parentElement).toBe(items[0]);
+      expect(group.getAttribute("tabindex")).toBe("0");
+      expect(group).toBe(screen.getByTestId("waitlist-row-a"));
+    });
+
     it("shows Seat on an arrival whose table accepts a party, and seats it", () => {
       const onSeatArrival = vi.fn();
       const reservation = res({ id: "r1", tableId: "t1", guestName: "Grace" });

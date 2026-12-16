@@ -558,9 +558,6 @@ const violationsOf = (results: AxeResults): string[] =>
       `${violation.id}: ${violation.help} -> ${violation.nodes.map((node) => node.target.join(" ")).join(" | ")}`
   );
 
-/** Rules with a filed product bug; the test below them fails until it is fixed (#12450). */
-const KNOWN_AXE_RULES = ["list"];
-
 test.describe("Host Stand: layout, accessibility and motion", () => {
   const SIZES = [
     ["iPad landscape", IPAD_LANDSCAPE],
@@ -583,18 +580,16 @@ test.describe("Host Stand: layout, accessibility and motion", () => {
 
       const results = await new AxeBuilder({ page: both.a.page })
         .withTags(WCAG_A_AA_TAGS)
-        .disableRules(KNOWN_AXE_RULES)
         .analyze();
       expect(violationsOf(results)).toEqual([]);
     });
   }
 
   test("6a. the waitlist is a valid list for assistive technology", async ({ devices }) => {
-    test.fail(true, "#12450: the waitlist <ul> holds <li role=group>");
     const { a } = await devices();
     const results = await new AxeBuilder({ page: a.page })
       .withTags(WCAG_A_AA_TAGS)
-      .withRules(KNOWN_AXE_RULES)
+      .withRules(["list"])
       .analyze();
     expect(violationsOf(results)).toEqual([]);
   });

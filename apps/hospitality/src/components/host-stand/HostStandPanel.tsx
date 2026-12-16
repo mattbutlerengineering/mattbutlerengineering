@@ -82,52 +82,56 @@ export function HostStandPanel({
             </li>
           )}
           {waiting.map((entry) => (
-            // The row is the keyboard pick-up target (Space), so it is a focus stop with a name.
-            // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
-            <li
-              key={entry.id}
-              role={onPickUp ? "group" : undefined}
-              tabIndex={onPickUp ? 0 : undefined}
-              aria-label={
-                onPickUp
-                  ? t("hostStand.pickUp.rowLabel", { name: entry.guestName, size: entry.partySize })
-                  : undefined
-              }
-              data-testid={`waitlist-row-${entry.id}`}
-              data-picked={entry.id === pickedEntryId ? "" : undefined}
-              onKeyDown={(event) => handleRowKey(event, entry)}
-              className={[
-                styles.row,
-                onSeatDragStart ? styles.draggable : "",
-                onPickUp ? styles.focusable : "",
-              ]
-                .filter(Boolean)
-                .join(" ")}
-              data-seat-drag={onSeatDragStart ? "" : undefined}
-              onPointerDown={
-                onSeatDragStart ? (event) => onSeatDragStart(entry, event.nativeEvent) : undefined
-              }
-            >
-              <Text className={styles.name} data-truncate>
-                {entry.guestName}
-              </Text>
-              <Text color="secondary">
-                {t("hostStand.panel.party", { count: entry.partySize })}
-              </Text>
-              {entry.status === "notified" ? (
-                <NotifiedBadge entry={entry} />
-              ) : (
-                <Text color="secondary">
-                  {entry.estimatedWaitMinutes === null
-                    ? t("waitlist.row.waitUnavailable")
-                    : t("waitlist.row.wait", { minutes: entry.estimatedWaitMinutes })}
+            // The li stays a plain list item (a ul may only hold implicit listitems, #12450); the
+            // row inside is the keyboard pick-up target (Space), so it is a focus stop with a name.
+            <li key={entry.id}>
+              <div
+                role={onPickUp ? "group" : undefined}
+                tabIndex={onPickUp ? 0 : undefined}
+                aria-label={
+                  onPickUp
+                    ? t("hostStand.pickUp.rowLabel", {
+                        name: entry.guestName,
+                        size: entry.partySize,
+                      })
+                    : undefined
+                }
+                data-testid={`waitlist-row-${entry.id}`}
+                data-picked={entry.id === pickedEntryId ? "" : undefined}
+                onKeyDown={(event) => handleRowKey(event, entry)}
+                className={[
+                  styles.row,
+                  onSeatDragStart ? styles.draggable : "",
+                  onPickUp ? styles.focusable : "",
+                ]
+                  .filter(Boolean)
+                  .join(" ")}
+                data-seat-drag={onSeatDragStart ? "" : undefined}
+                onPointerDown={
+                  onSeatDragStart ? (event) => onSeatDragStart(entry, event.nativeEvent) : undefined
+                }
+              >
+                <Text className={styles.name} data-truncate>
+                  {entry.guestName}
                 </Text>
-              )}
-              {onSeatAt && (
-                <div className={styles.action} onPointerDown={(event) => event.stopPropagation()}>
-                  <SeatAtControl entry={entry} tables={tables} onChoose={onSeatAt} />
-                </div>
-              )}
+                <Text color="secondary">
+                  {t("hostStand.panel.party", { count: entry.partySize })}
+                </Text>
+                {entry.status === "notified" ? (
+                  <NotifiedBadge entry={entry} />
+                ) : (
+                  <Text color="secondary">
+                    {entry.estimatedWaitMinutes === null
+                      ? t("waitlist.row.waitUnavailable")
+                      : t("waitlist.row.wait", { minutes: entry.estimatedWaitMinutes })}
+                  </Text>
+                )}
+                {onSeatAt && (
+                  <div className={styles.action} onPointerDown={(event) => event.stopPropagation()}>
+                    <SeatAtControl entry={entry} tables={tables} onChoose={onSeatAt} />
+                  </div>
+                )}
+              </div>
             </li>
           ))}
         </ul>
