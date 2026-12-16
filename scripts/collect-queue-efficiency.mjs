@@ -314,7 +314,16 @@ const REAL_VERDICTS = new Set(["pass", "flag"]);
  * @returns {{ coverage: number|null, n: number, unmeasured: number, share: number|null }}
  */
 export function reviewCoverage(windowPrs, windowRows) {
-  const gatablePrs = windowPrs.filter((pr) => extractClosedIssue(pr.body) != null);
+  // A fast-path merge skips review by design (#12602): drop it like a PR with
+  // no closing issue, so only PRs the gate owed a verdict stay in the denominator.
+  const fastPathPrs = new Set(
+    windowRows
+      .filter((r) => r.unknown_reasons?.reviewer_verdict === "fast-path-merge")
+      .map((r) => r.pr_number)
+  );
+  const gatablePrs = windowPrs.filter(
+    (pr) => extractClosedIssue(pr.body) != null && !fastPathPrs.has(pr.number)
+  );
   const gatablePrNumbers = new Set(gatablePrs.map((pr) => pr.number));
   const gatableRows = windowRows.filter((r) => gatablePrNumbers.has(r.pr_number));
   // Distinct PRs, not rows: a batch PR closing several issues writes one row

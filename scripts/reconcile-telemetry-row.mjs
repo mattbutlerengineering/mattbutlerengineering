@@ -34,7 +34,7 @@ function prFacts(row, pr) {
       ? { reason: "no-ci-gate-run" }
       : { value: pr.ciGateFirstPass },
     reviewer_verdict: isNull(pr.reviewerVerdict)
-      ? { reason: "no-verdict-comment" }
+      ? { reason: pr.fastPath === true ? "fast-path-merge" : "no-verdict-comment" }
       : { value: pr.reviewerVerdict },
   };
 }
