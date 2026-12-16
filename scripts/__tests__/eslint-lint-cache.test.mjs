@@ -8,12 +8,15 @@
  * error, rerun `pnpm lint`), independent of turbo's task-level cache, which
  * still reruns the whole command on any input change.
  *
- * The cache file is gitignored and content-hashed per file plus the config,
- * so a stale or absent cache (every fresh CI checkout) never hides a finding
- * — it only skips relinting files ESLint already knows are unchanged.
+ * The cache file is gitignored. `--cache-strategy content` makes ESLint key
+ * each file by a hash of its contents (the default `metadata` strategy keys on
+ * mtime and size, so a same-size edit with a restored mtime kept a stale clean
+ * result). An absent cache (every fresh CI checkout) never hides a finding;
+ * it only skips relinting files ESLint already knows are unchanged.
  */
 
 import { describe, it, expect } from "vitest";
+import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -47,12 +50,26 @@ function findEslintLintScripts(root) {
     if (!existsSync(pkgPath)) continue;
     const pkg = JSON.parse(readFileSync(pkgPath, "utf8"));
     const lintScript = pkg.scripts?.lint;
-    if (typeof lintScript === "string" && /^eslint\b/.test(lintScript)) {
+    if (typeof lintScript === "string" && /(^|&&|;|\|\||\|)\s*eslint\b/.test(lintScript)) {
       found.push({ label: pkg.name ?? dir, script: lintScript });
     }
   }
   return found;
 }
+
+describe("eslint cache is keyed on local rule bodies", () => {
+  it("base config embeds a sha1 of local-rules.js in settings", async () => {
+    const { default: base, localRulesHash } = await import(
+      join(REPO_ROOT, "packages/config/eslint/base.js")
+    );
+    const expected = createHash("sha1")
+      .update(readFileSync(join(REPO_ROOT, "packages/config/eslint/local-rules.js")))
+      .digest("hex");
+
+    expect(localRulesHash).toBe(expected);
+    expect(base.some((c) => c.settings?.["mbe-local-rules-hash"] === expected)).toBe(true);
+  });
+});
 
 describe("eslint lint scripts use --cache", () => {
   it("found at least one eslint-backed lint script (sanity check this test runs against something)", () => {
@@ -62,6 +79,14 @@ describe("eslint lint scripts use --cache", () => {
   it("every eslint-backed lint script passes --cache", () => {
     const missing = findEslintLintScripts(REPO_ROOT).filter(
       ({ script }) => !script.includes("--cache")
+    );
+
+    expect(missing).toEqual([]);
+  });
+
+  it("every eslint-backed lint script uses the content cache strategy", () => {
+    const missing = findEslintLintScripts(REPO_ROOT).filter(
+      ({ script }) => !/--cache-strategy[ =]content\b/.test(script)
     );
 
     expect(missing).toEqual([]);

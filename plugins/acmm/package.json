@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "lint": "eslint . --cache",
+    "lint": "eslint . --cache --cache-strategy content",
     "test": "node --test \"scripts/__tests__/*.test.js\"",
     "test:coverage": "node --test --experimental-test-coverage \"scripts/__tests__/*.test.js\""
   },

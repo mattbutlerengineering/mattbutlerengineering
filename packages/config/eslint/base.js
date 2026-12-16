@@ -1,13 +1,25 @@
 import eslint from "@eslint/js";
 import tseslint from "typescript-eslint";
 import prettier from "eslint-config-prettier";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import localRules from "./local-rules.js";
+
+// ESLint's cache key hashes the resolved config but not rule function bodies, so
+// editing local-rules.js alone keeps stale clean results under `--cache`. A hash of
+// the file in `settings` is part of the config, so any rule edit changes the key.
+export const localRulesHash = createHash("sha1")
+  .update(readFileSync(new URL("./local-rules.js", import.meta.url)))
+  .digest("hex");
 
 export default tseslint.config(
   eslint.configs.recommended,
   ...tseslint.configs.recommended,
   prettier,
   {
+    settings: {
+      "mbe-local-rules-hash": localRulesHash,
+    },
     plugins: {
       "mbe-local": localRules,
     },

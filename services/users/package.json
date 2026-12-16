@@ -12,7 +12,7 @@
     "test:contract": "vitest run src/routes/contract.test.ts",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
-    "lint": "eslint src/ --cache",
+    "lint": "eslint src/ --cache --cache-strategy content",
     "typecheck": "tsc --noEmit",
     "postinstall": "prisma generate",
     "db:generate": "prisma generate",
