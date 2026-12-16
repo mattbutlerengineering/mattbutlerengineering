@@ -1307,6 +1307,17 @@ describe("classifyRunRecency", () => {
     expect(result.status).toBe("fresh");
   });
 
+  it("gives a 2-hourly cron a day of slack: GitHub drops runs for 15h+ (#11747)", () => {
+    const at = (ageHours) =>
+      classifyRunRecency({
+        lastRunAt: new Date(NOW - ageHours * HOUR_MS).toISOString(),
+        periodDays: 2 / 24,
+        nowMs: NOW,
+      }).status;
+    expect(at(15.02)).toBe("fresh");
+    expect(at(25)).toBe("overdue");
+  });
+
   it("reports overdue when the last run is older than the period plus tolerance", () => {
     const result = classifyRunRecency({
       lastRunAt: new Date(NOW - 40 * HOUR_MS).toISOString(),
