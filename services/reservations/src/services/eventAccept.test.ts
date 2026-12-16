@@ -193,6 +193,21 @@ describe("acceptProposal", () => {
     expect(state.proposals[0]!.status).toBe("SENT");
   });
 
+  it("checks table conflicts in one query each, not one per table", async () => {
+    seed([proposal("p1", TOKEN_A, ["t1", "t2", "t3"])]);
+    const m = makeDeps();
+    const reservationFindFirst = vi.spyOn(tx.reservation, "findFirst");
+    const holdFindFirst = vi.spyOn(tx.reservationHold, "findFirst");
+
+    await acceptProposal(TOKEN_A, m.deps, NOW);
+
+    expect(reservationFindFirst).toHaveBeenCalledTimes(1);
+    expect(holdFindFirst).toHaveBeenCalledTimes(1);
+
+    reservationFindFirst.mockRestore();
+    holdFindFirst.mockRestore();
+  });
+
   it("edge: one table already booked -> conflict, nothing held, no Stripe charge", async () => {
     state.reservations.push({ id: "other", tableId: "t2", status: "CONFIRMED", eventId: null });
     const m = makeDeps();

@@ -148,29 +148,26 @@ async function anyTableTaken(
   for (const tableId of [...tableIds].sort()) {
     await tx.$executeRaw(tableAdvisoryLockSql(tableId));
   }
-  for (const tableId of tableIds) {
-    const booked = await tx.reservation.findFirst({
-      where: {
-        tableId,
-        date: serviceDays,
-        status: { notIn: [...NOT_BOOKED_STATUSES] },
-        ...overlapWindow(startTime, endTime),
-      },
-      select: { id: true },
-    });
-    if (booked) return true;
-    const held = await tx.reservationHold.findFirst({
-      where: {
-        tableId,
-        date: serviceDays,
-        expiresAt: activeHoldWindow(now),
-        ...overlapWindow(startTime, endTime),
-      },
-      select: { id: true },
-    });
-    if (held) return true;
-  }
-  return false;
+  const booked = await tx.reservation.findFirst({
+    where: {
+      tableId: { in: tableIds },
+      date: serviceDays,
+      status: { notIn: [...NOT_BOOKED_STATUSES] },
+      ...overlapWindow(startTime, endTime),
+    },
+    select: { id: true },
+  });
+  if (booked) return true;
+  const held = await tx.reservationHold.findFirst({
+    where: {
+      tableId: { in: tableIds },
+      date: serviceDays,
+      expiresAt: activeHoldWindow(now),
+      ...overlapWindow(startTime, endTime),
+    },
+    select: { id: true },
+  });
+  return held != null;
 }
 
 /**
