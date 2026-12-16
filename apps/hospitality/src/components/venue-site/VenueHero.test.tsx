@@ -1,5 +1,7 @@
-import { describe, it, expect } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { describe, it, expect, vi } from "vitest";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { act, render, screen, within } from "@testing-library/react";
 import type { OperatingHours, VenueProfile } from "@mbe/types";
 import { VenueHero } from "./VenueHero.js";
 
@@ -92,5 +94,37 @@ describe("VenueHero", () => {
       />
     );
     expect(screen.getByText(/Closed · Opens tomorrow at/)).toBeInTheDocument();
+  });
+});
+
+describe("VenueHero overflow and clock (#12559)", () => {
+  it("wraps long unbroken text and lets flex rows shrink at 375px", () => {
+    const css = readFileSync(join(import.meta.dirname, "VenueHero.module.css"), "utf8");
+    expect(css).toMatch(/\.hero\s*\{[^}]*overflow-wrap:\s*anywhere/);
+    expect(css).toMatch(/\.hero\s*\{[^}]*min-inline-size:\s*0/);
+    expect(css).toMatch(/\.hoursRow\s*>\s*\*\s*\{[^}]*min-inline-size:\s*0/);
+  });
+
+  it("refreshes the open-now chip as time passes when no clock is pinned", () => {
+    vi.useFakeTimers();
+    try {
+      // 21:59 in New York, one minute before the 22:00 close.
+      vi.setSystemTime(new Date("2026-12-17T02:59:00Z"));
+      render(
+        <VenueHero
+          name="The Grand Table"
+          profile={profile}
+          operatingHours={hours}
+          ianaTimezone="America/New_York"
+        />
+      );
+      expect(screen.getByText(/Open now/)).toBeInTheDocument();
+      act(() => {
+        vi.advanceTimersByTime(2 * 60_000);
+      });
+      expect(screen.queryByText(/Open now/)).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

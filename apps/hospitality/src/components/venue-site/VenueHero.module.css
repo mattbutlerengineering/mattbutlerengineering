@@ -2,6 +2,8 @@
   /* Same cap as the booking card header so both share a left edge (#10118). */
   max-inline-size: 28rem;
   margin-inline: auto;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
   margin-block-end: var(--rialto-space-xl);
   display: flex;
   flex-direction: column;
@@ -32,6 +34,11 @@
   justify-content: space-between;
   gap: var(--rialto-space-md);
   color: var(--rialto-text-secondary);
+}
+
+/* Let long fr-CA labels wrap instead of pushing the row past 375px. */
+.hoursRow > * {
+  min-inline-size: 0;
 }
 
 .links {

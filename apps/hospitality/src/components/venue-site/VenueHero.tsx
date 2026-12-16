@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Text } from "@mattbutlerengineering/rialto";
 import type { OperatingHours, VenueProfile } from "@mbe/types";
@@ -33,7 +33,14 @@ export interface VenueHeroProps {
  */
 export function VenueHero({ profile, name, operatingHours, ianaTimezone, now }: VenueHeroProps) {
   const { t } = useTranslation();
-  const [clock] = useState(() => now ?? new Date());
+  const [tick, setTick] = useState(() => now ?? new Date());
+  // A pinned `now` (tests) stays fixed; otherwise keep the open-now chip honest on a long-lived tab.
+  useEffect(() => {
+    if (now) return;
+    const id = setInterval(() => setTick(new Date()), 60_000);
+    return () => clearInterval(id);
+  }, [now]);
+  const clock = now ?? tick;
   const format = useVenueFormat({ ianaTimezone, currencyCode: "USD" });
 
   const hasHours = operatingHours !== null && WEEK.some((day) => operatingHours[day] !== undefined);
