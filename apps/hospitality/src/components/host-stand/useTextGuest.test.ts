@@ -5,13 +5,18 @@ import { ApiClientError } from "@mbe/api-client";
 import { hasUsablePhone, useTextGuest } from "./useTextGuest.js";
 
 /** What the server answers (#12443) when the atomic transition does not happen. */
-function conflict(): ApiClientError {
-  return new ApiClientError({
-    type: "about:blank",
-    title: "Conflict",
-    status: 409,
-    detail: "Waitlist entry is no longer waiting",
-  });
+function conflict(code: "already-notified" | "not-waiting"): ApiClientError {
+  return new ApiClientError(
+    {
+      type: "about:blank",
+      title: "Conflict",
+      status: 409,
+      detail: "Waitlist entry is no longer waiting",
+      code,
+    },
+    "PUT",
+    "/api/v1/waitlist/w1/notify"
+  );
 }
 
 const h = vi.hoisted(() => ({ mutateAsync: vi.fn() }));
@@ -64,10 +69,16 @@ describe("useTextGuest", () => {
     expect(h.mutateAsync).not.toHaveBeenCalled();
   });
 
-  it("reports already-texted when the server answers 409 (#12443)", async () => {
-    h.mutateAsync.mockRejectedValue(conflict());
+  it("reports already-texted when another host's notify won the race (#12443)", async () => {
+    h.mutateAsync.mockRejectedValue(conflict("already-notified"));
     const { result } = renderHook(() => useTextGuest());
     expect(await result.current.text(entry())).toEqual({ kind: "already-texted" });
+  });
+
+  it("reports gone when the entry stopped waiting meanwhile (#12443)", async () => {
+    h.mutateAsync.mockRejectedValue(conflict("not-waiting"));
+    const { result } = renderHook(() => useTextGuest());
+    expect(await result.current.text(entry())).toEqual({ kind: "gone" });
   });
 
   it("fails retryably on a network error and never echoes the phone", async () => {

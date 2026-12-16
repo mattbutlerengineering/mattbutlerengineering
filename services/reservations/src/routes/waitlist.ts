@@ -133,14 +133,21 @@ export const waitlistRoutes: FastifyPluginAsync = async (fastify) => {
 
         // Re-read so the response carries the persisted notified state.
         const current = await waitlistService.getById(entry.id);
-        const wire = toWire(current ?? entry);
+        if (notified) return { data: toWire(current ?? entry) };
+
         // The atomic transition lost the race (#12443): another host's
-        // notify won, or the entry stopped waiting meanwhile. Answer 409
-        // with the current row instead of 200, so the caller never has to
-        // guess from a timestamp whether its own request was the one sent.
-        // eslint-disable-next-line mbe-local/require-rfc-7807-errors -- deliberately not a problem body: the caller needs the current row (#12443)
-        if (!notified) return reply.code(409).send({ data: wire });
-        return { data: wire };
+        // notify won, or the entry stopped waiting for some other reason.
+        // `code` tells the caller which, so it never has to guess from a
+        // timestamp whether its own request was the one that sent.
+        const code: "already-notified" | "not-waiting" =
+          current?.status === "notified" ? "already-notified" : "not-waiting";
+        return reply.code(409).send({
+          type: "about:blank",
+          title: "Conflict",
+          status: 409,
+          detail: "Entry is no longer waiting; nothing was sent",
+          code,
+        });
       }
     ),
   });

@@ -43,7 +43,9 @@ export function useTextGuest() {
         return { kind: "sent" };
       } catch (error) {
         if (error instanceof ApiClientError && error.statusCode === 409) {
-          return { kind: "already-texted" };
+          return error.problemDetails.code === "not-waiting"
+            ? { kind: "gone" }
+            : { kind: "already-texted" };
         }
         return { kind: "failed", detail: describeApiError(error).detail };
       } finally {

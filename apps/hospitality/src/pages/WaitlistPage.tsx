@@ -18,6 +18,7 @@ import {
   useToast,
 } from "@mattbutlerengineering/rialto";
 import type { Guest, Reservation, Table, WaitlistEntry } from "@mbe/types";
+import { ApiClientError } from "@mbe/api-client";
 import { useVenue } from "../contexts/VenueContext.js";
 import {
   useCancelWaitlistEntry,
@@ -340,6 +341,14 @@ function WaitlistRow({
       await notify(entry.id);
       onNotified(entry);
     } catch (err) {
+      // A 409 means nothing was sent, but not that the tap failed: another
+      // host's notify already won the race, or the entry stopped waiting in
+      // the meantime (#12443) — either way the row leaves the list on the
+      // next refetch, same as a sent notify.
+      if (err instanceof ApiClientError && err.statusCode === 409) {
+        onNotified(entry);
+        return;
+      }
       setFailure(actionFailure(t("waitlist.row.notNotified"), err));
     }
   };
