@@ -5624,7 +5624,6 @@
       "textBack": "Retour",
       "texted": "Texto envoyé à {{name}}. Le client a 5 minutes pour réclamer la table.",
       "textFailed": "{{name}} n'a pas reçu de texto. Réessayez.",
-      "alreadyTexted": "{{name}} a déjà reçu un texto.",
       "noLongerWaiting": "{{name}} n'est plus en attente."
     },
     "notified": {

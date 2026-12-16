@@ -32,8 +32,6 @@ const MINUTE_MS = 60_000;
 const SEATING_TOAST_WINDOW_MS = 10_000;
 /** A seated table keeps its optimistic look this long, by which time the live feed has caught up. */
 const OPTIMISTIC_HOLD_MS = 5_000;
-/** A "notified" answer stamped earlier than this before our request means someone else texted first. */
-const ALREADY_TEXTED_SKEW_MS = 5_000;
 
 /** Wall clock that re-renders once a minute. */
 function useMinuteClock(): Date {
@@ -193,18 +191,12 @@ export function HostStandPage() {
     notifyInFlightRef.current = true;
     setIsNotifying(true);
     setNotifyError(null);
-    const requestedAt = Date.now();
     try {
       const result = await notify(entry.id);
       if (result.status !== "notified" || !result.notifiedAt) {
         // Seated, cancelled or expired meanwhile: the server sent nothing.
         setNotifyError(t("hostStand.seat.noLongerWaiting", { name: entry.guestName }));
         announce(t("hostStand.seat.noLongerWaiting", { name: entry.guestName }));
-        void waitlist.refetch();
-      } else if (Date.parse(result.notifiedAt) < requestedAt - ALREADY_TEXTED_SKEW_MS) {
-        // A colleague's text won the race; ours was a no-op, so there was no second SMS.
-        setNotifyError(t("hostStand.seat.alreadyTexted", { name: entry.guestName }));
-        announce(t("hostStand.seat.alreadyTexted", { name: entry.guestName }));
         void waitlist.refetch();
       } else {
         setPending(null);

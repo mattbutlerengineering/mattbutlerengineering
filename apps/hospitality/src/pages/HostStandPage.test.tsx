@@ -404,16 +404,16 @@ describe("HostStandPage", () => {
         expect(screen.getByRole("dialog")).toBeTruthy();
       });
 
-      it("says the party was already texted when a colleague got there first", async () => {
+      it("reports the text as sent even when the browser clock runs ahead of the server", async () => {
         h.notify.mockResolvedValue({
           ...texted,
-          notifiedAt: new Date(Date.now() - 60_000).toISOString(),
+          notifiedAt: new Date(Date.now() - 10_000).toISOString(),
         });
         await openConfirm();
         await userEvent.click(screen.getByRole("button", { name: "Send text" }));
-        await waitFor(() =>
-          expect(screen.getAllByText("Maya was already texted.").length).toBeGreaterThan(0)
-        );
+        await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+        expect(screen.getAllByText(/Texted Maya/).length).toBeGreaterThan(0);
+        expect(screen.queryByText(/already texted/)).toBeNull();
       });
     });
   });

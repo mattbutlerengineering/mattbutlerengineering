@@ -5499,7 +5499,6 @@
       "textBack": "Back",
       "texted": "Texted {{name}}. They have 5 minutes to claim the table.",
       "textFailed": "{{name}} was not texted. Try again.",
-      "alreadyTexted": "{{name}} was already texted.",
       "noLongerWaiting": "{{name}} is no longer waiting."
     },
     "notified": {

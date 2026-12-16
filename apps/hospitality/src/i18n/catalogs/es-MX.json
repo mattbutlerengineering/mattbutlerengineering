@@ -5624,7 +5624,6 @@
       "textBack": "Atrás",
       "texted": "Se avisó a {{name}}. Tiene 5 minutos para reclamar la mesa.",
       "textFailed": "No se avisó a {{name}}. Inténtalo de nuevo.",
-      "alreadyTexted": "{{name}} ya recibió el aviso.",
       "noLongerWaiting": "{{name}} ya no está en espera."
     },
     "notified": {
