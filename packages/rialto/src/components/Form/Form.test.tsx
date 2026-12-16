@@ -80,6 +80,40 @@ describe("Form", () => {
       expect(onValidSubmit).not.toHaveBeenCalled();
     });
 
+    it("moves focus to the first invalid field after a failed submit", async () => {
+      const user = userEvent.setup();
+      render(
+        <Form>
+          <FormField name="email" validate={() => "Email is required"}>
+            <Input label="Email" value="" onChange={() => {}} />
+          </FormField>
+          <FormField name="bio" validate={() => "Bio is required"}>
+            <Input label="Bio" value="" onChange={() => {}} />
+          </FormField>
+          <button type="submit">Submit</button>
+        </Form>
+      );
+      await user.click(screen.getByRole("button", { name: "Submit" }));
+      expect(screen.getByLabelText("Email")).toHaveFocus();
+    });
+
+    it("moves focus past valid fields to the first invalid one", async () => {
+      const user = userEvent.setup();
+      render(
+        <Form>
+          <FormField name="email" validate={() => undefined}>
+            <Input label="Email" value="a@b.co" onChange={() => {}} />
+          </FormField>
+          <FormField name="bio" validate={() => "Bio is required"}>
+            <Input label="Bio" value="" onChange={() => {}} />
+          </FormField>
+          <button type="submit">Submit</button>
+        </Form>
+      );
+      await user.click(screen.getByRole("button", { name: "Submit" }));
+      expect(screen.getByLabelText("Bio")).toHaveFocus();
+    });
+
     it("calls onValidSubmit once every registered field is valid", async () => {
       const user = userEvent.setup();
       const onValidSubmit = vi.fn();

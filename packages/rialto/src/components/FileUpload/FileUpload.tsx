@@ -6,6 +6,11 @@ import { cn } from "../../utils/class-composer";
 import { formatBytes, matchesAccept } from "../../utils/file-validation";
 import styles from "./FileUpload.module.css";
 
+/** A file already listed: same name, size and last-modified time. */
+function sameFile(a: File, b: File): boolean {
+  return a.name === b.name && a.size === b.size && a.lastModified === b.lastModified;
+}
+
 /**
  * A labelled file picker with a drop zone and a removable file list, for
  * documents (menus as PDF, CSV imports) or several files at once. Uploading
@@ -98,6 +103,12 @@ export const FileUpload = forwardRef<HTMLDivElement, FileUploadProps>(
             reason = messages.fileTooLarge(formatBytes(maxSize), formatBytes(file.size));
           } else if (accept && !matchesAccept(file, accept)) {
             reason = messages.fileTypeNotAccepted(accept);
+          } else if (
+            multiple &&
+            (files.some((existing) => sameFile(existing, file)) ||
+              valid.some((existing) => sameFile(existing, file)))
+          ) {
+            reason = messages.fileAlreadyAdded;
           } else if (multiple && maxFiles !== undefined && base + valid.length >= maxFiles) {
             reason = messages.tooManyFiles(maxFiles);
           }
@@ -118,7 +129,7 @@ export const FileUpload = forwardRef<HTMLDivElement, FileUploadProps>(
 
     const handleInputChange = (e: ChangeEvent<HTMLInputElement>) => {
       addFiles(Array.from(e.target.files ?? []));
-      // Reset so picking the same file again still fires change.
+      // Reset so picking the same file again still fires change. addFiles rejects a match.
       e.target.value = "";
     };
 

@@ -47,3 +47,25 @@
   touch-action: none;
   user-select: none;
 }
+
+/* Keyboard pick-up target: a visible focus ring and a static outline once the party is picked up. */
+.focusable:focus-visible {
+  outline: 2px solid var(--rialto-accent);
+  outline-offset: 2px;
+}
+
+.row[data-picked] {
+  outline: 2px solid var(--rialto-accent);
+  outline-offset: 2px;
+}
+
+/* "Seat at…" and Seat: a 44px target, wrapping under the row on a narrow panel. */
+.action {
+  min-block-size: 2.75rem;
+  min-inline-size: 2.75rem;
+  flex: 0 0 auto;
+}
+
+.row {
+  flex-wrap: wrap;
+}

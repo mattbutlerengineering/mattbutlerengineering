@@ -535,7 +535,9 @@
       "timeline": "Timeline",
       "reservations": "Reservations",
       "guests": "Guests",
+      "host": "Host stand",
       "waitlist": "Waitlist",
+      "events": "Events",
       "briefing": "Tonight's Service",
       "night": "The night in numbers",
       "floorPlan": "Floor Plan",
@@ -544,6 +546,7 @@
       "profile": "Profile",
       "settings": "Settings",
       "terminology": "Terminology",
+      "help": "Help",
       "admin": "Admin",
       "dashboard": "Dashboard",
       "hours": "Availability",
@@ -5491,6 +5494,44 @@
       "alreadySeated": "{{name}} was already seated on another device.",
       "failed": "{{name}} was not seated. Try again.",
       "drag": "Drag {{name}} onto a table"
+    },
+    "text": {
+      "action": "Text them first",
+      "confirm": "Text {{name}} that a table is ready? They have 5 minutes to claim it.",
+      "send": "Send text",
+      "sending": "Texting…",
+      "back": "Back",
+      "noPhone": "{{name}} has no phone number to text.",
+      "alreadyTexted": "Already texted",
+      "gone": "{{name}} is no longer waiting.",
+      "failed": "{{name}} was not texted. {{detail}}",
+      "texted": "Texted",
+      "textedAt": "Texted at {{time}}",
+      "countdown": "{{time}} left to claim",
+      "minutesLeft_one": "{{count}} minute left to claim",
+      "minutesLeft_other": "{{count}} minutes left to claim",
+      "announce": {
+        "sent": "Texted {{name}} that a table is ready.",
+        "alreadyTexted": "{{name}} was already texted.",
+        "gone": "{{name}} is no longer waiting.",
+        "failed": "{{name}} was not texted. Try again."
+      }
+    },
+    "seatAt": {
+      "label": "Seat {{name}} at a table",
+      "placeholder": "Seat at…",
+      "option": "{{name}} (seats {{capacity}})"
+    },
+    "pickUp": {
+      "rowLabel": "{{name}}, party of {{size}}. Press Space to pick up and seat.",
+      "pickedUp": "{{name}}, party of {{size}}, picked up. Choose a table with the arrow keys, Enter to seat, Escape to cancel.",
+      "candidate": "{{table}}, seats {{capacity}}, available.",
+      "cancelled": "{{name}} put down. Nobody was seated."
+    },
+    "arrival": {
+      "seat": "Seat",
+      "seatLabel": "Seat {{name}}, party of {{size}}",
+      "notSeatable": "{{name}} can't be seated: the reservation is no longer active."
     }
   }
 }

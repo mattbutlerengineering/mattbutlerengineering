@@ -62,6 +62,7 @@ export const esMX: RialtoMessages = {
   dropFilesHint: "o suelta los archivos aquí",
   tooManyFiles: (max) =>
     `Solo se permite${max === 1 ? "" : "n"} ${max} archivo${max === 1 ? "" : "s"}`,
+  fileAlreadyAdded: "Ya está agregado",
   fileRejected: (name, reason) => `${name}: ${reason}`,
   filesAdded: (count) =>
     `${count} archivo${count === 1 ? "" : "s"} agregado${count === 1 ? "" : "s"}`,

@@ -1,0 +1,78 @@
+import { useCallback, useRef } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { TABLE_VALID_TRANSITIONS, type Reservation, type Table } from "@mbe/types";
+import { isSeatableStatus } from "../utils/seating.js";
+import { useApiClient } from "./useApiClient.js";
+import { RESERVATIONS_QUERY_KEY } from "./useReservations.js";
+import { TABLES_QUERY_KEY } from "./useTables.js";
+
+function statusOf(error: unknown): number | undefined {
+  return (error as { problemDetails?: { status?: number } } | null)?.problemDetails?.status;
+}
+
+export type SeatReservationOutcome =
+  | { kind: "seated"; reservation: Reservation }
+  /** The reservation is cancelled, a no-show or completed; nothing was written. */
+  | { kind: "not-seatable" }
+  /** The table cannot take a party now (or refused it); nothing further was written. */
+  | { kind: "table-unavailable"; error?: unknown }
+  /** The server already moved this reservation past the state we tried to set. */
+  | { kind: "already-seated"; error: unknown }
+  | { kind: "failed"; error: unknown }
+  /** A seating is already in flight; this call did nothing. */
+  | { kind: "in-flight" };
+
+/**
+ * Seats an arriving reservation at its own table: CONFIRMED first (only when PENDING), then the
+ * table to OCCUPIED, as `seatGuest` does on the timeline. Returns a typed outcome instead of
+ * throwing, refuses before any write when the row or table is stale, and ignores a second call
+ * while one is in flight.
+ */
+export function useSeatReservation() {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  const inFlight = useRef(false);
+
+  const refresh = useCallback(() => {
+    void queryClient.invalidateQueries({ queryKey: [RESERVATIONS_QUERY_KEY] });
+    void queryClient.invalidateQueries({ queryKey: [TABLES_QUERY_KEY] });
+  }, [queryClient]);
+
+  const seat = useCallback(
+    async (
+      reservation: Reservation,
+      table: Pick<Table, "status"> | undefined
+    ): Promise<SeatReservationOutcome> => {
+      if (inFlight.current) return { kind: "in-flight" };
+      if (!isSeatableStatus(reservation)) return { kind: "not-seatable" };
+      if (table && !TABLE_VALID_TRANSITIONS[table.status].includes("OCCUPIED")) {
+        refresh();
+        return { kind: "table-unavailable" };
+      }
+      inFlight.current = true;
+      let confirming = reservation.status === "PENDING";
+      try {
+        const confirmed = confirming
+          ? await api.reservations.update(reservation.id, { status: "CONFIRMED" })
+          : reservation;
+        confirming = false;
+        await api.tables.updateStatus(reservation.tableId, "OCCUPIED");
+        refresh();
+        return { kind: "seated", reservation: confirmed };
+      } catch (error) {
+        refresh();
+        if (statusOf(error) === 409) {
+          return confirming
+            ? { kind: "already-seated", error }
+            : { kind: "table-unavailable", error };
+        }
+        return { kind: "failed", error };
+      } finally {
+        inFlight.current = false;
+      }
+    },
+    [api, refresh]
+  );
+
+  return { seat };
+}

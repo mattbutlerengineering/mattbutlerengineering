@@ -61,6 +61,7 @@ export const frCA: RialtoMessages = {
   chooseFiles: "Choisir des fichiers",
   dropFilesHint: "ou déposez les fichiers ici",
   tooManyFiles: (max) => `${max} fichier${max === 1 ? "" : "s"} maximum`,
+  fileAlreadyAdded: "Déjà ajouté",
   fileRejected: (name, reason) => `${name} : ${reason}`,
   filesAdded: (count) => `${count} fichier${count > 1 ? "s" : ""} ajouté${count > 1 ? "s" : ""}`,
   filesRejected: (count) => `${count} fichier${count > 1 ? "s" : ""} refusé${count > 1 ? "s" : ""}`,

@@ -1,6 +1,13 @@
 import { useState, useEffect, useCallback, useId, useReducer, useRef } from "react";
 import { useForm } from "react-hook-form";
-import { GUEST_NAME_MAX_LENGTH, type TimeSlot, type ReservationHold } from "@mbe/types";
+import {
+  GUEST_EMAIL_MAX_LENGTH,
+  GUEST_NAME_MAX_LENGTH,
+  GUEST_NOTES_MAX_LENGTH,
+  GUEST_PHONE_MAX_LENGTH,
+  type TimeSlot,
+  type ReservationHold,
+} from "@mbe/types";
 import { Input, TextArea, Button, Alert, Text, Banner, Badge } from "@mattbutlerengineering/rialto";
 import { fieldHintId } from "@mattbutlerengineering/rialto/hooks";
 import { useTranslation } from "react-i18next";
@@ -300,6 +307,7 @@ export function GuestDetailsForm({
           hint={emailHint}
           type="email"
           autoComplete="email"
+          maxLength={GUEST_EMAIL_MAX_LENGTH}
           value={email}
           onChange={(e) => {
             setEmail(e.target.value);
@@ -326,6 +334,7 @@ export function GuestDetailsForm({
           {...(contactError ? { "aria-describedby": fieldHintId(emailId) } : {})}
           type="tel"
           autoComplete="tel"
+          maxLength={GUEST_PHONE_MAX_LENGTH}
           value={phone}
           onChange={(e) => {
             setPhoneInput(e.target.value);
@@ -343,6 +352,7 @@ export function GuestDetailsForm({
             notifyDetailsChange({ notes: e.target.value });
           }}
           rows={3}
+          maxLength={GUEST_NOTES_MAX_LENGTH}
           placeholder={t("bookingWidget.details.requestsPlaceholder")}
         />
 
