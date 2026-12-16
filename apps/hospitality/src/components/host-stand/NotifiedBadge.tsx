@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Text, VisuallyHidden } from "@mattbutlerengineering/rialto";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
+import { formatCount } from "../../utils/format.js";
 import styles from "./NotifiedBadge.module.css";
 
 const SECOND_MS = 1000;
@@ -48,11 +49,9 @@ export function NotifiedBadge({ notifiedAt, expiresAt }: NotifiedBadgeProps) {
   let countdown = "";
   if (open) {
     const totalSeconds = Math.ceil(remaining / SECOND_MS);
-    const minutes = new Intl.NumberFormat(fmt.locale).format(Math.floor(totalSeconds / 60));
-    const seconds = new Intl.NumberFormat(fmt.locale, { minimumIntegerDigits: 2 }).format(
-      totalSeconds % 60
-    );
-    countdown = `${minutes}:${seconds}`;
+    const secondsPart = totalSeconds % 60;
+    const seconds = `${secondsPart < 10 ? formatCount(0, fmt.locale) : ""}${formatCount(secondsPart, fmt.locale)}`;
+    countdown = `${formatCount(Math.floor(totalSeconds / 60), fmt.locale)}:${seconds}`;
   }
 
   return (
