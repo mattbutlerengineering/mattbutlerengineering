@@ -64,6 +64,8 @@ rules:
       - sentry-error-counts.yml
       # burn-down: #12421
       - stale-human-blocked.yml
+      # burn-down: #12421
+      - visual-diff-ref-sweep.yml
   bot-conditions:
     ignore:
       # burn-down: #12032

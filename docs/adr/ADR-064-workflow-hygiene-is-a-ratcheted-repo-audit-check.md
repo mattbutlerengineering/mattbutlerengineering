@@ -34,11 +34,14 @@ Revisited at the first burn-down pass (#12421): is zizmor still advisory, or
 does it become a `CI Gate` need now that the allowlist is shorter?
 
 **Not yet.** #12421 fixed every `artipacked` finding where the checkout's job
-does not later push with the persisted credential (18 of 46 raw findings,
-11 workflow files fully cleared), lowering `MAX_ZIZMOR_IGNORE_ENTRIES` from
-90 to 79. That is real progress, but the allowlist still carries 79 entries
-across all nine rules (`self-repository` 24, `dangerous-triggers` 17,
-`artipacked` 17, `excessive-permissions` 7, `template-injection` 7,
+does not later push with the persisted credential (17 of 46 raw findings,
+10 workflow files fully cleared), lowering `MAX_ZIZMOR_IGNORE_ENTRIES` from
+90 to 80 (1 of those 11 entries, `visual-diff-ref-sweep.yml`, was restored on
+review: its checkout step's job does a bare, unconditional `git push
+--delete` that needs the persisted credential, #12444). That is real
+progress, but the allowlist still carries 80 entries across all nine rules
+(`self-repository` 24, `dangerous-triggers` 17,
+`artipacked` 18, `excessive-permissions` 7, `template-injection` 7,
 `adhoc-packages` 4, `bot-conditions` 1, `archived-uses` 1, `github-env` 1) —
 not the "short" list this ADR's `actionlint` precedent (burned to zero,
 #12411) reached before it could be considered for gating. Promoting zizmor
