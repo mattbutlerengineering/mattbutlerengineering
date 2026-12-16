@@ -1,6 +1,6 @@
 {
   "schema": "acmm-metrics/v1",
-  "generatedAt": "2026-12-14T20:32:42.747Z",
+  "generatedAt": "2026-12-16T15:13:05.572Z",
   "level": 5,
   "levelName": "Semi-Automated",
   "role": "Operator",
@@ -14,9 +14,9 @@
     "total": 8
   },
   "behavioral": {
-    "ciFlakeRate": 0.029,
-    "agentPrAcceptanceRate": 0.9699248120300752,
-    "agentPrRevertRate": 0.001937984496124031,
+    "ciFlakeRate": 0.03403403403403404,
+    "agentPrAcceptanceRate": 0.9521604938271605,
+    "agentPrRevertRate": 0.0032414910858995136,
     "evalPassRate": 0.8,
     "evalsStale": false,
     "evalsLastRun": "2026-11-28T05:41:11.853Z",
@@ -850,128 +850,134 @@
       "level": 5,
       "detected": 74,
       "total": 83
+    },
+    {
+      "date": "2026-12-16",
+      "level": 5,
+      "detected": 74,
+      "total": 83
     }
   ],
   "recentAgentChanges": [
     {
-      "number": 12240,
-      "title": "feat(testing): check test hygiene (.only, bare skips, retries)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12240",
-      "mergedAt": "2026-12-14T20:19:58Z"
+      "number": 12542,
+      "title": "feat(hospitality): open-now status for the venue page (mbe-feature-drain #12535)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12542",
+      "mergedAt": "2026-12-16T15:06:44Z"
     },
     {
-      "number": 12239,
-      "title": "test(hospitality): burn down no-raw-locators in availability-everyday e2e",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12239",
-      "mergedAt": "2026-12-14T20:12:21Z"
+      "number": 12552,
+      "title": "test(reservations): close the clone-drops-a-column class in floor-plan clone (mbe-hourly-fix)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12552",
+      "mergedAt": "2026-12-16T14:51:01Z"
     },
     {
-      "number": 12237,
-      "title": "docs(rialto): guidance for DataTable, Table, DataList, Timeline, Tree (mbe-feature-drain #11925)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12237",
-      "mergedAt": "2026-12-14T18:45:51Z"
+      "number": 12546,
+      "title": "feat(hospitality): add /v/:venueSlug share alias for the public venue page (mbe-feature-drain #12537)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12546",
+      "mergedAt": "2026-12-16T14:28:49Z"
     },
     {
-      "number": 12236,
-      "title": "docs(rialto): guidance for AppBar, GlobalNav, NavigationMenu (mbe-feature-drain #11925)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12236",
-      "mergedAt": "2026-12-14T17:44:01Z"
+      "number": 12543,
+      "title": "test(hospitality): mock the table map in the public booking locale sweep",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12543",
+      "mergedAt": "2026-12-16T14:22:52Z"
     },
     {
-      "number": 12232,
-      "title": "chore(agent): record why gen-agent-undo.ts stays outside the chat-eval triggers (mbe-feature-drain #12178)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12232",
-      "mergedAt": "2026-12-14T17:18:41Z"
+      "number": 12534,
+      "title": "test(hospitality): E2E for choosing a table while booking (mbe-feature-drain #12507)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12534",
+      "mergedAt": "2026-12-16T13:20:17Z"
     },
     {
-      "number": 12231,
-      "title": "test(ci): make the turbo-task-inputs docs-hash probe race-proof (mbe-feature-drain #12229)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12231",
-      "mergedAt": "2026-12-14T17:13:02Z"
+      "number": 12533,
+      "title": "fix(types): remove 17 dead *JsonSchema wrapper exports (mbe-hourly-fix)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12533",
+      "mergedAt": "2026-12-16T13:14:59Z"
     },
     {
-      "number": 12221,
-      "title": "ci(workflows): burn down hygiene allowlist, batch 4 of 4 (mbe-feature-drain #12193)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12221",
-      "mergedAt": "2026-12-14T17:06:19Z"
+      "number": 12532,
+      "title": "feat(hospitality): floor-plan map on the choose-table step (mbe-feature-drain #12527)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12532",
+      "mergedAt": "2026-12-16T13:05:48Z"
     },
     {
-      "number": 12228,
-      "title": "test(hospitality): burn down raw locators in availability-dead-ends e2e spec (#11996)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12228",
-      "mergedAt": "2026-12-14T16:48:28Z"
+      "number": 12528,
+      "title": "fix(reservations): floor plan clone copies sections and repoints tables (mbe-hourly-fix)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12528",
+      "mergedAt": "2026-12-16T12:02:45Z"
     },
     {
-      "number": 12230,
-      "title": "docs(rialto): guidance for app-shell navigation and page chrome (mbe-feature-drain #11925)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12230",
-      "mergedAt": "2026-12-14T16:44:50Z"
+      "number": 12526,
+      "title": "feat(hospitality): guest chooses a table while booking (mbe-feature-drain #12506)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12526",
+      "mergedAt": "2026-12-16T11:58:46Z"
     },
     {
-      "number": 12227,
-      "title": "perf(hospitality): hero street filter no longer repaints every frame (mbe-daily-issue #12185)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12227",
-      "mergedAt": "2026-12-14T16:18:55Z"
+      "number": 12523,
+      "title": "fix(reservations): copy each table's features when cloning a floor plan",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12523",
+      "mergedAt": "2026-12-16T11:58:04Z"
     },
     {
-      "number": 12224,
-      "title": "fix(rialto): ThemeToggle uses the borderless ghost IconButton variant",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12224",
-      "mergedAt": "2026-12-14T16:05:07Z"
+      "number": 12525,
+      "title": "fix(reservations): floor plan clone copies each table's features (mbe-feature-drain #12516)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12525",
+      "mergedAt": "2026-12-16T11:46:38Z"
     },
     {
-      "number": 12225,
-      "title": "test(hospitality): burn down raw locators in timeline-phone-dialogs spec",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12225",
-      "mergedAt": "2026-12-14T16:03:27Z"
+      "number": 12521,
+      "title": "perf(reservations): batch anyTableTaken's per-table conflict check into two queries (mbe-auditor)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12521",
+      "mergedAt": "2026-12-16T11:33:17Z"
     },
     {
-      "number": 12226,
-      "title": "feat(rialto-web): Wizard example runs through four-plus steps (mbe-feature-drain #12222)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12226",
-      "mergedAt": "2026-12-14T15:50:16Z"
+      "number": 12522,
+      "title": "feat(reservations): per-venue toggle for guest table choice (mbe-feature-drain #12505)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12522",
+      "mergedAt": "2026-12-16T11:30:42Z"
     },
     {
-      "number": 12177,
-      "title": "feat(agent): check chat-eval gate covers every prompt and tool file, ADR-063",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12177",
-      "mergedAt": "2026-12-14T15:25:14Z"
+      "number": 12519,
+      "title": "test(hospitality): drop exact: true where no other name collides",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12519",
+      "mergedAt": "2026-12-16T11:24:49Z"
     },
     {
-      "number": 12219,
-      "title": "test(hospitality): burn down raw locator in availability-quick-setup spec (mbe-feature-drain #11996)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12219",
-      "mergedAt": "2026-12-14T14:05:34Z"
+      "number": 12518,
+      "title": "fix(marketing): keep the localized 404 title when the page chunk is already loaded",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12518",
+      "mergedAt": "2026-12-16T11:24:44Z"
     },
     {
-      "number": 12217,
-      "title": "docs(rialto): guidance for data-display and disclosure components (mbe-feature-drain #11925)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12217",
-      "mergedAt": "2026-12-14T13:35:44Z"
+      "number": 12517,
+      "title": "feat(reservations): public table-map route for guest table choice (mbe-feature-drain #12503)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12517",
+      "mergedAt": "2026-12-16T10:53:40Z"
     },
     {
-      "number": 12218,
-      "title": "test(hospitality): service line headers get a test id, two e2e raw locators gone (mbe-feature-drain #11996)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12218",
-      "mergedAt": "2026-12-14T13:23:06Z"
+      "number": 12515,
+      "title": "feat: localized, focused 404 pages on the static sites",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12515",
+      "mergedAt": "2026-12-16T10:50:14Z"
     },
     {
-      "number": 12216,
-      "title": "docs(rialto): guidance for navigation components (mbe-feature-drain #11925)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12216",
-      "mergedAt": "2026-12-14T12:15:36Z"
+      "number": 12514,
+      "title": "perf(scripts): read markdown-input probes from one turbo dry-run (mbe-dev-speed)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12514",
+      "mergedAt": "2026-12-16T10:38:01Z"
     },
     {
-      "number": 12215,
-      "title": "docs(rialto): guidance for layout and type primitives (mbe-feature-drain #11925)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12215",
-      "mergedAt": "2026-12-14T11:41:26Z"
+      "number": 12513,
+      "title": "feat(reservations): public hold accepts an optional tableId (mbe-feature-drain #12504)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12513",
+      "mergedAt": "2026-12-16T10:37:27Z"
     },
     {
-      "number": 12213,
-      "title": "fix(rialto-web): unique landmark names on chat-history demos (mbe-feature-drain #12209)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12213",
-      "mergedAt": "2026-12-14T09:44:15Z"
+      "number": 12511,
+      "title": "test(hospitality): replace the last raw e2e locators",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12511",
+      "mergedAt": "2026-12-16T10:26:45Z"
     }
   ],
   "detectedByLevel": {
@@ -986,14 +992,14 @@
       "level": 3,
       "name": "ci-flake-rate",
       "passed": true,
-      "value": 0.029,
+      "value": 0.03403403403403404,
       "threshold": 0.2
     },
     {
       "level": 4,
       "name": "agent-pr-acceptance",
       "passed": true,
-      "value": 0.9699248120300752,
+      "value": 0.9521604938271605,
       "threshold": 0.5
     },
     {
@@ -1007,14 +1013,14 @@
       "level": 6,
       "name": "agent-pr-revert-rate",
       "passed": true,
-      "value": 0.001937984496124031,
+      "value": 0.0032414910858995136,
       "threshold": 0.1
     },
     {
       "level": 6,
       "name": "human-touch-ratio",
       "passed": true,
-      "value": 0.009689922480620155,
+      "value": 0.009724473257698542,
       "threshold": 0.5
     }
   ]

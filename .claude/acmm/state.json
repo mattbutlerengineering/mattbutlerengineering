@@ -1,5 +1,5 @@
 {
-  "lastRun": "2026-12-14T20:32:40.529Z",
+  "lastRun": "2026-12-16T15:13:03.216Z",
   "currentLevel": 5,
   "checks": {
     "acmm:prereq-test-suite": {
@@ -333,7 +333,7 @@
     },
     "acmm:auto-issue-gen": {
       "passed": true,
-      "evidence": "156 automation-labeled issue(s) created in the last 30 days",
+      "evidence": "155 automation-labeled issue(s) created in the last 30 days",
       "verdict": "pass",
       "substantive": null,
       "substanceEvidence": null
@@ -543,7 +543,7 @@
     },
     "meta:threshold-tuning": {
       "passed": true,
-      "evidence": "28 threshold adjustment(s) in last 30 days",
+      "evidence": "26 threshold adjustment(s) in last 30 days",
       "verdict": "pass",
       "substantive": null,
       "substanceEvidence": null
@@ -1412,6 +1412,12 @@
       "level": 5,
       "detected": 74,
       "total": 83
+    },
+    {
+      "date": "2026-12-16",
+      "level": 5,
+      "detected": 74,
+      "total": 83
     }
   ],
   "issuesCreated": {
@@ -1610,26 +1616,26 @@
         "name": "ci-flake-rate",
         "description": "CI flake rate must be below 20%",
         "passed": true,
-        "value": 0.029,
+        "value": 0.03403403403403404,
         "threshold": 0.2,
         "direction": "below",
         "strict": true,
         "dataAvailable": true,
         "unverifiable": false,
-        "sampleSize": 1000
+        "sampleSize": 999
       },
       {
         "level": 4,
         "name": "agent-pr-acceptance",
         "description": "Agent PR acceptance rate must exceed 50%",
         "passed": true,
-        "value": 0.9699248120300752,
+        "value": 0.9521604938271605,
         "threshold": 0.5,
         "direction": "above",
         "strict": true,
         "dataAvailable": true,
         "unverifiable": false,
-        "sampleSize": 541
+        "sampleSize": 653
       },
       {
         "level": 5,
@@ -1649,52 +1655,55 @@
         "name": "agent-pr-revert-rate",
         "description": "Agent PR revert rate must be below 10%",
         "passed": true,
-        "value": 0.001937984496124031,
+        "value": 0.0032414910858995136,
         "threshold": 0.1,
         "direction": "below",
         "strict": true,
         "dataAvailable": true,
         "unverifiable": false,
-        "sampleSize": 541
+        "sampleSize": 653
       },
       {
         "level": 6,
         "name": "human-touch-ratio",
         "description": "Human-touch ratio must be below 50% (merged agent PRs requiring non-author commits, 30-day window)",
         "passed": true,
-        "value": 0.009689922480620155,
+        "value": 0.009724473257698542,
         "threshold": 0.5,
         "direction": "below",
         "strict": true,
         "dataAvailable": true,
         "unverifiable": false,
-        "sampleSize": 541
+        "sampleSize": 653
       }
     ],
     "capped": false
   },
   "behavioral": {
     "flake": {
-      "rate_30d": 0.029,
-      "sample_size": 1000,
+      "rate_30d": 0.03403403403403404,
+      "sample_size": 999,
       "flaky_shas": [
         "080a082c6896bb7cbe3a357ffd552459525967ae",
         "080a14500a04ccd6b3896bd19c8df388eeaf4876",
         "0c1ffd6bb9f46190cb8a93d25a37b4909055a21a",
-        "112df6153bb54a48218ed384ec31a5d6d8fc8a19",
         "20f28704b4b32dff94316436cc929fb444d8e86e",
         "2c40b04029a02a84297e487b5ffcc315692cdf15",
-        "382abec51494346a998a634122e9a9629d3eca1e",
+        "3dbaabe6299fd82f201e1029c4ddbe947dc307c3",
         "480261ee576a97dae5fc638215af52c2c57a7905",
         "4f9fa6ce9857002c991792b45867196adace72f0",
         "541f101474d46ede26406f5401fb338ff4a8e113",
+        "569b026bd02158b40f388d390159dd2827716e31",
+        "5f7385979e8b04d3abbcc76f5817a73a6a72e630",
+        "66f3b09765d912858320a683dd463e3106d20d1c",
         "69c0bfb59e374e84d7c1532a0de4f9a0dbca98be",
         "78b57dd3132ef73816c3bde85594614a197c100e",
         "869fcf5123c3c1d817bf16844b1af512dc32e19d",
         "8ea39a329f6bd69830e3e2d773d07fd2873cf7f2",
         "8f0cc4304f2f2a48429e5d6b8440bf9526e9b920",
         "9d72e22251ecc8c4c73332d171b0e93603c3b0d2",
-        "b4639d332127a522d5fea980b9795abfdd6d6d57",
+        "9f83ab2052a2ad8388254ffd6dfb4f324522c3a6",
+        "b0279bf1d976d9ed85002d9686cf8118a41cb41f",
         "bb8381225ed0db19829cc4300656c8696e5c9be3",
         "bcd3eb893f7a847e10068fb948b23a241407e6cb",
         "bce1425bc0a2dcce0b061495d794d33fe100b21e",
@@ -1703,150 +1712,152 @@
         "cad14c5f35241547a1c65a69ac0bcc4a74fb4a8d",
         "ce046380602235c1399d0f5fce361b8ba51760de",
         "d40306d78aea369f8e1a293e0dcdb06abdd0cdec",
+        "d7ab7b4eeba1444052a4738ad82c7ccdfb66107c",
         "d7d9d1ba6eee6cc429c1058093aa351195efa1c6",
+        "e76e4802a7a91653406917e82d01f4014fdf4376",
         "eb7a260ad832c6302a8e8eb5942cc7e17502e9cf",
         "f311ac383f1668461642efe4b124b239730abb3f",
         "facf8db16303a7502d423660067785b6beb41559"
       ],
       "insufficient_data": false,
-      "oldest_record_at": "2026-11-28T23:23:58.000Z",
-      "measured_at": "2026-12-14T20:32:40.528Z"
+      "oldest_record_at": "2026-12-01T00:32:51.000Z",
+      "measured_at": "2026-12-16T15:13:03.215Z"
     },
     "agent_pr": {
-      "sample_size": 541,
-      "merged_count": 516,
-      "closed_unmerged_count": 16,
-      "open_count": 9,
-      "acceptance_rate_30d": 0.9699248120300752,
-      "revert_rate_30d": 0.001937984496124031,
+      "sample_size": 653,
+      "merged_count": 617,
+      "closed_unmerged_count": 31,
+      "open_count": 5,
+      "acceptance_rate_30d": 0.9521604938271605,
+      "revert_rate_30d": 0.0032414910858995136,
       "revert_detection_unavailable_reason": null,
-      "median_time_to_merge_hours": 0.3188888888888889,
-      "human_touch_ratio": 0.009689922480620155,
+      "median_time_to_merge_hours": 0.39194444444444443,
+      "human_touch_ratio": 0.009724473257698542,
       "insufficient_data": false,
-      "oldest_record_at": "2026-11-29T07:40:07.000Z",
+      "oldest_record_at": "2026-12-01T20:36:13.000Z",
       "recent_changes": [
         {
-          "number": 12240,
-          "title": "feat(testing): check test hygiene (.only, bare skips, retries)",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12240",
-          "mergedAt": "2026-12-14T20:19:58Z"
+          "number": 12542,
+          "title": "feat(hospitality): open-now status for the venue page (mbe-feature-drain #12535)",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12542",
+          "mergedAt": "2026-12-16T15:06:44Z"
         },
         {
-          "number": 12239,
-          "title": "test(hospitality): burn down no-raw-locators in availability-everyday e2e",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12239",
-          "mergedAt": "2026-12-14T20:12:21Z"
+          "number": 12552,
+          "title": "test(reservations): close the clone-drops-a-column class in floor-plan clone (mbe-hourly-fix)",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12552",
+          "mergedAt": "2026-12-16T14:51:01Z"
         },
         {
-          "number": 12237,
-          "title": "docs(rialto): guidance for DataTable, Table, DataList, Timeline, Tree (mbe-feature-drain #11925)",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12237",
-          "mergedAt": "2026-12-14T18:45:51Z"
+          "number": 12546,
+          "title": "feat(hospitality): add /v/:venueSlug share alias for the public venue page (mbe-feature-drain #12537)",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12546",
+          "mergedAt": "2026-12-16T14:28:49Z"
         },
         {
-          "number": 12236,
-          "title": "docs(rialto): guidance for AppBar, GlobalNav, NavigationMenu (mbe-feature-drain #11925)",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12236",
-          "mergedAt": "2026-12-14T17:44:01Z"
+          "number": 12543,
+          "title": "test(hospitality): mock the table map in the public booking locale sweep",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12543",
+          "mergedAt": "2026-12-16T14:22:52Z"
         },
         {
-          "number": 12232,
-          "title": "chore(agent): record why gen-agent-undo.ts stays outside the chat-eval triggers (mbe-feature-drain #12178)",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12232",
-          "mergedAt": "2026-12-14T17:18:41Z"
+          "number": 12534,
+          "title": "test(hospitality): E2E for choosing a table while booking (mbe-feature-drain #12507)",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12534",
+          "mergedAt": "2026-12-16T13:20:17Z"
         },
         {
-          "number": 12231,
-          "title": "test(ci): make the turbo-task-inputs docs-hash probe race-proof (mbe-feature-drain #12229)",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12231",
-          "mergedAt": "2026-12-14T17:13:02Z"
+          "number": 12533,
+          "title": "fix(types): remove 17 dead *JsonSchema wrapper exports (mbe-hourly-fix)",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12533",
+          "mergedAt": "2026-12-16T13:14:59Z"
         },
         {
-          "number": 12221,
-          "title": "ci(workflows): burn down hygiene allowlist, batch 4 of 4 (mbe-feature-drain #12193)",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12221",
-          "mergedAt": "2026-12-14T17:06:19Z"
+          "number": 12532,
+          "title": "feat(hospitality): floor-plan map on the choose-table step (mbe-feature-drain #12527)",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12532",
+          "mergedAt": "2026-12-16T13:05:48Z"
         },
         {
-          "number": 12228,
-          "title": "test(hospitality): burn down raw locators in availability-dead-ends e2e spec (#11996)",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12228",
-          "mergedAt": "2026-12-14T16:48:28Z"
+          "number": 12528,
+          "title": "fix(reservations): floor plan clone copies sections and repoints tables (mbe-hourly-fix)",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12528",
+          "mergedAt": "2026-12-16T12:02:45Z"
         },
         {
-          "number": 12230,
-          "title": "docs(rialto): guidance for app-shell navigation and page chrome (mbe-feature-drain #11925)",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12230",
-          "mergedAt": "2026-12-14T16:44:50Z"
+          "number": 12526,
+          "title": "feat(hospitality): guest chooses a table while booking (mbe-feature-drain #12506)",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12526",
+          "mergedAt": "2026-12-16T11:58:46Z"
         },
         {
-          "number": 12227,
-          "title": "perf(hospitality): hero street filter no longer repaints every frame (mbe-daily-issue #12185)",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12227",
-          "mergedAt": "2026-12-14T16:18:55Z"
+          "number": 12523,
+          "title": "fix(reservations): copy each table's features when cloning a floor plan",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12523",
+          "mergedAt": "2026-12-16T11:58:04Z"
         },
         {
-          "number": 12224,
-          "title": "fix(rialto): ThemeToggle uses the borderless ghost IconButton variant",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12224",
-          "mergedAt": "2026-12-14T16:05:07Z"
+          "number": 12525,
+          "title": "fix(reservations): floor plan clone copies each table's features (mbe-feature-drain #12516)",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12525",
+          "mergedAt": "2026-12-16T11:46:38Z"
         },
         {
-          "number": 12225,
-          "title": "test(hospitality): burn down raw locators in timeline-phone-dialogs spec",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12225",
-          "mergedAt": "2026-12-14T16:03:27Z"
+          "number": 12521,
+          "title": "perf(reservations): batch anyTableTaken's per-table conflict check into two queries (mbe-auditor)",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12521",
+          "mergedAt": "2026-12-16T11:33:17Z"
         },
         {
-          "number": 12226,
-          "title": "feat(rialto-web): Wizard example runs through four-plus steps (mbe-feature-drain #12222)",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12226",
-          "mergedAt": "2026-12-14T15:50:16Z"
+          "number": 12522,
+          "title": "feat(reservations): per-venue toggle for guest table choice (mbe-feature-drain #12505)",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12522",
+          "mergedAt": "2026-12-16T11:30:42Z"
         },
         {
-          "number": 12177,
-          "title": "feat(agent): check chat-eval gate covers every prompt and tool file, ADR-063",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12177",
-          "mergedAt": "2026-12-14T15:25:14Z"
+          "number": 12519,
+          "title": "test(hospitality): drop exact: true where no other name collides",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12519",
+          "mergedAt": "2026-12-16T11:24:49Z"
         },
         {
-          "number": 12219,
-          "title": "test(hospitality): burn down raw locator in availability-quick-setup spec (mbe-feature-drain #11996)",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12219",
-          "mergedAt": "2026-12-14T14:05:34Z"
+          "number": 12518,
+          "title": "fix(marketing): keep the localized 404 title when the page chunk is already loaded",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12518",
+          "mergedAt": "2026-12-16T11:24:44Z"
         },
         {
-          "number": 12217,
-          "title": "docs(rialto): guidance for data-display and disclosure components (mbe-feature-drain #11925)",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12217",
-          "mergedAt": "2026-12-14T13:35:44Z"
+          "number": 12517,
+          "title": "feat(reservations): public table-map route for guest table choice (mbe-feature-drain #12503)",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12517",
+          "mergedAt": "2026-12-16T10:53:40Z"
         },
         {
-          "number": 12218,
-          "title": "test(hospitality): service line headers get a test id, two e2e raw locators gone (mbe-feature-drain #11996)",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12218",
-          "mergedAt": "2026-12-14T13:23:06Z"
+          "number": 12515,
+          "title": "feat: localized, focused 404 pages on the static sites",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12515",
+          "mergedAt": "2026-12-16T10:50:14Z"
         },
         {
-          "number": 12216,
-          "title": "docs(rialto): guidance for navigation components (mbe-feature-drain #11925)",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12216",
-          "mergedAt": "2026-12-14T12:15:36Z"
+          "number": 12514,
+          "title": "perf(scripts): read markdown-input probes from one turbo dry-run (mbe-dev-speed)",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12514",
+          "mergedAt": "2026-12-16T10:38:01Z"
         },
         {
-          "number": 12215,
-          "title": "docs(rialto): guidance for layout and type primitives (mbe-feature-drain #11925)",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12215",
-          "mergedAt": "2026-12-14T11:41:26Z"
+          "number": 12513,
+          "title": "feat(reservations): public hold accepts an optional tableId (mbe-feature-drain #12504)",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12513",
+          "mergedAt": "2026-12-16T10:37:27Z"
         },
         {
-          "number": 12213,
-          "title": "fix(rialto-web): unique landmark names on chat-history demos (mbe-feature-drain #12209)",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12213",
-          "mergedAt": "2026-12-14T09:44:15Z"
+          "number": 12511,
+          "title": "test(hospitality): replace the last raw e2e locators",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12511",
+          "mergedAt": "2026-12-16T10:26:45Z"
         }
       ],
-      "measured_at": "2026-12-14T20:32:40.528Z"
+      "measured_at": "2026-12-16T15:13:03.215Z"
     },
     "evals": {
       "n": 20,
@@ -1865,11 +1876,11 @@
       },
       "status": "green",
       "freshness": "current",
-      "measured_at": "2026-12-14T20:32:40.528Z"
+      "measured_at": "2026-12-16T15:13:03.215Z"
     },
     "auto_qa_tuning": {
       "history_count": 75,
-      "measured_at": "2026-12-14T20:32:40.528Z"
+      "measured_at": "2026-12-16T15:13:03.215Z"
     }
   },
   "honestAuditNote": "Verified 2026-05-23: Level cap removed. All 3 original concerns addressed: (1) Strategic Dashboard updated with real autonomous activity audit log (PR #1688). (2) Auto-rollback drill mechanism implemented (PR #1678) — trigger with `gh workflow run auto-rollback.yml -f drill=true`. (3) llms.txt integrity fixed — root cause was Node version mismatch + stale api-versioning refs. Substance checks 5/5, behavioral gates all pass (91% acceptance, 0% reverts). Computed level 6."
