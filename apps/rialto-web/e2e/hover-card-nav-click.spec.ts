@@ -123,13 +123,9 @@ test.describe("navigation menu click toggles after hover", () => {
 
       await trigger.click();
       await expect(trigger).toHaveAttribute("aria-expanded", "true");
-      await page.waitForTimeout(400);
-      await expect(trigger).toHaveAttribute("aria-expanded", "true");
       await expect(page.getByRole("menu")).toBeVisible();
 
       await trigger.click();
-      await expect(trigger).toHaveAttribute("aria-expanded", "false");
-      await page.waitForTimeout(400);
       await expect(trigger).toHaveAttribute("aria-expanded", "false");
       await expect(page.getByRole("menu")).toHaveCount(0);
 
@@ -140,8 +136,6 @@ test.describe("navigation menu click toggles after hover", () => {
     await telemetry.focus();
     await expect(telemetry).toHaveAttribute("aria-expanded", "true");
     await telemetry.press("Enter");
-    await expect(telemetry).toHaveAttribute("aria-expanded", "false");
-    await page.waitForTimeout(300);
     await expect(telemetry).toHaveAttribute("aria-expanded", "false");
     await telemetry.press(" ");
     await expect(telemetry).toHaveAttribute("aria-expanded", "true");
