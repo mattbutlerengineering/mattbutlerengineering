@@ -113,6 +113,7 @@ export default defineConfig({
     "**/responsive-auth.setup.ts",
     "**/fixtures/**/*.test.{ts,tsx}",
     "**/journeys/**",
+    "**/mid-month-clock.test.ts",
     "**/workflow-coverage.test.ts",
     "**/ui-quality-invite-mock.test.ts",
     "**/ui-quality-proposal-mock.test.ts",
@@ -138,8 +139,8 @@ export default defineConfig({
     actionTimeout: 15_000,
     // CI's runner is already UTC, so this doesn't change CI's behavior. It pins local/non-CI runs
     // to the same zone, so `pinMidMonth` (mid-month-clock.ts) pins a day the suite's UTC-only date
-    // math (dayOfNextMonth) agrees with, wherever the suite runs (#12433 follow-up, see
-    // availability-hub.spec.ts's "closing one date is at most 5 steps" for the actual root cause).
+    // math (dayOfNextMonth) agrees with, wherever the suite runs (#12433 follow-up; see
+    // availability-hub.spec.ts's "closing one date is at most 5 steps" for the suspected cause).
     timezoneId: "UTC",
     // A CI failure otherwise leaves only the error text. The trace (DOM
     // snapshots, network, console) is kept for a failed test. Not `on-first-retry`: retries are 0,

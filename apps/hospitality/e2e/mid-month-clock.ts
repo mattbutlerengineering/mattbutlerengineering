@@ -12,12 +12,11 @@ export const MID_MONTH_DAY = "2026-06-15";
  * `Date.UTC`, never a bare `"...T12:00:00"` string — that has no offset, so `Date` reads it
  * against `process.env.TZ`, and on a zone far enough ahead of UTC "noon local" falls on the
  * *previous* UTC calendar day, detaching the pinned instant from `dayOfNextMonth`'s UTC-only
- * math. This was the original theory behind #12433's flake, but CI's runner is already UTC
- * (`playwright.config.ts` now pins `timezoneId: "UTC"` too, belt-and-suspenders), so the old
- * string-based pin was already byte-identical to this one there and can't have caused that
- * flake. Kept anyway — it is correct and zone-independent, useful for a local run on a non-UTC
- * machine — but the actual #12433 root cause was a read-before-settle race in
- * availability-hub.spec.ts's "closing one date is at most 5 steps" test (see its fix there).
+ * math. This was first suspected as the cause of the #12433 flake, but CI's runner is already UTC
+ * (`playwright.config.ts` pins `timezoneId: "UTC"` too), so the old string-based pin should have
+ * given the same instant there. Kept because it is zone-independent for local runs on a non-UTC
+ * machine. The suspected cause of #12433 (not reproduced) is a timing race in
+ * availability-hub.spec.ts's "closing one date is at most 5 steps" test.
  */
 export function midMonthInstant(): Date {
   const [year, month, day] = MID_MONTH_DAY.split("-").map(Number) as [number, number, number];

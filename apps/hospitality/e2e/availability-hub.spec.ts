@@ -615,19 +615,20 @@ test.describe("Availability hub: Close and Pause", () => {
     const to = nextMonth(26);
     await dateField(week.page).fill(from);
     await dateField(week.page).press("Enter");
+    // That commit refocuses the Date field two animation frames later (CloseStepOne's
+    // `afterCalendar`). Filling End before then gets its focus stolen, and the blur commits the
+    // range early. Wait those frames out.
+    await page.evaluate(
+      () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+    );
     await endField(week.page).fill(to);
     // Enter reads the end date, and the End field becomes the range's To on that keydown, so a
     // Locator press would retry on the detached field. Pressed on the page, counted by hand.
+    // Suspected cause of the #12433 flake (unproven): Enter landing while the End field did not
+    // hold the filled value. Check the value first.
+    await expect(endField(week.page)).toHaveValue(to);
     await page.keyboard.press("Enter");
     const typedEnter = 1;
-    // The commit swaps the Date/End pair for a From/To pair (new DOM nodes) and moves focus onto
-    // the new To field two animation frames later (CloseStepOne's `afterCalendar`); that focus
-    // move is the one observable signal, outside the button's own text, that the swap has landed.
-    // Reading close-primary's text without waiting on it races the swap under real browser timing
-    // (#12433: close-primary read "Choose a date" once, right after midnight UTC, and passed on
-    // rerun — a timing race, not a date-boundary bug: CI's runner is UTC, so a local-time pin was
-    // already byte-identical to a UTC-anchored one there).
-    await expect(week.page.getByRole("combobox", { name: "To" })).toBeFocused();
     await expect(page.getByTestId("close-primary")).toContainText(" – ");
     await week.page.getByTestId("close-primary").click();
     await expect.poll(() => posted.length).toBe(2);

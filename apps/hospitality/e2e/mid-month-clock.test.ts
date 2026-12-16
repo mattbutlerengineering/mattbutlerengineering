@@ -7,11 +7,10 @@ import { dayOfNextMonth, midMonthInstant } from "./mid-month-clock.js";
  * (`"2026-06-15T12:00:00"`, no offset). `Date` resolves that against
  * `process.env.TZ`, so on a zone far enough ahead of UTC, "noon local" lands on
  * the *previous* UTC calendar day — a day-boundary mismatch between the pinned
- * instant and `dayOfNextMonth`'s UTC-only math. This was the original theory
- * behind #12433's flake, but CI's runner is UTC, where the old string pin was
- * already byte-identical to this one, so it cannot have been the cause there;
- * the actual #12433 root cause was a read-before-settle race fixed in
- * availability-hub.spec.ts. `midMonthInstant()` is still a correctness
+ * instant and `dayOfNextMonth`'s UTC-only math. This was first suspected as the
+ * cause of #12433's flake, but CI's runner is UTC, where the old string pin
+ * should have given the same instant; the suspected cause (not reproduced) is a
+ * timing race in availability-hub.spec.ts. `midMonthInstant()` is still a correctness
  * improvement in its own right — anchored to `Date.UTC`, so it never depends
  * on the runtime's local zone — kept for runs outside CI.
  */
