@@ -310,6 +310,20 @@ export function paginate<T>(rows: T[], page: number, pageSize: number): T[] {
   return rows.slice(start, start + pageSize);
 }
 
+/**
+ * Selection keys that are actually on this page.
+ *
+ * Select-all only ever sees the rows passed into DataTable, and this page
+ * passes one slice. A key from another slice must not be counted or cancelled.
+ */
+function keysOnPage(
+  selectedKeys: readonly string[],
+  pageRows: readonly { id: string }[]
+): string[] {
+  const visible = new Set(pageRows.map((row) => row.id));
+  return selectedKeys.filter((id) => visible.has(id));
+}
+
 /* ── Focus after a focused control leaves ───── */
 
 type PendingFocus =
@@ -381,13 +395,14 @@ const SOURCE_JSX = `import { DataTable, Input, Select, Button, Badge, EmptyState
 // Local fixture — no service calls
 const processed = sortReservations(filterByStatus(filterBySearch(rows, search), status), sort);
 const pageRows = paginate(processed, page, PAGE_SIZE);
+const visibleSelectedKeys = keysOnPage(selectedKeys, pageRows);
 
-<Input label="Search reservations" value={search} onChange={(e) => setSearch(e.target.value)} />
-<Select label="Filter by status" options={STATUS_FILTER_OPTIONS} value={status} onChange={setStatus} />
+<Input label="Search reservations" value={search} onChange={(e) => handleSearch(e.target.value)} />
+<Select label="Filter by status" options={STATUS_FILTER_OPTIONS} value={status} onChange={handleStatus} />
 
-{selectedKeys.length > 0 && (
+{visibleSelectedKeys.length > 0 && (
   <div role="region" aria-label="Bulk actions">
-    <Text>{selectedKeys.length} selected</Text>
+    <Text>{visibleSelectedKeys.length} selected</Text>
     <Button onClick={cancelSelected}>Cancel selected</Button>
   </div>
 )}
@@ -400,10 +415,10 @@ const pageRows = paginate(processed, page, PAGE_SIZE);
   selectedKeys={selectedKeys}
   onSelectionChange={setSelectedKeys}
   sort={sort}
-  onSortChange={setSort}
+  onSortChange={handleSort}
   label="Reservations"
 />
-<Pagination page={page} totalPages={totalPages} onChange={setPage} />`;
+<Pagination page={page} totalPages={totalPages} onChange={handlePage} />`;
 
 const COMPOSITION_NOTES: ReactNode = (
   <>
@@ -415,7 +430,9 @@ const COMPOSITION_NOTES: ReactNode = (
     </CompositionNote>
     <CompositionNote>
       Row selection is controlled: selected keys live in page state and drive a bulk-action bar that
-      only mounts when a selection exists. Bulk and per-row actions return new arrays rather than
+      only mounts when a selection exists. Changing the page, search, status filter, or sort clears
+      that selection. Cancel selected only updates rows on the current page, so a bulk action cannot
+      reach a row the table is not showing. Bulk and per-row actions return new arrays rather than
       mutating rows, so React always re-renders from a fresh reference.
     </CompositionNote>
     <CompositionNote>
@@ -453,21 +470,35 @@ export function ReservationsListExamplePage() {
   const handleSearch = (value: string) => {
     setSearch(value);
     setPage(1);
+    setSelectedKeys([]);
   };
 
   const handleStatus = (value: string) => {
     setStatusValue(value);
     setPage(1);
+    setSelectedKeys([]);
   };
 
   const handleSort = (next: SortState | null) => {
     setSort(next);
     setPage(1);
+    setSelectedKeys([]);
   };
+
+  // Select-all replaces the selection with the current slice. Leaving that
+  // slice (another page, or a search/filter/sort that builds a new one) must
+  // drop those keys, or Cancel selected still targets rows that are gone.
+  // Activating the page control that is already showing does not.
+  const handlePage = (next: number) => {
+    if (next !== page) setPage(next);
+    if (next !== currentPage) setSelectedKeys([]);
+  };
+
+  const visibleSelectedKeys = keysOnPage(selectedKeys, pageRows);
 
   const cancelSelected = () => {
     pendingFocusRef.current = { kind: "select-all" };
-    const targets = new Set(selectedKeys);
+    const targets = new Set(visibleSelectedKeys);
     setRows((prev) => prev.map((r) => (targets.has(r.id) ? { ...r, status: "cancelled" } : r)));
     setSelectedKeys([]);
   };
@@ -623,9 +654,9 @@ export function ReservationsListExamplePage() {
             />
           </div>
 
-          {selectedKeys.length > 0 && (
+          {visibleSelectedKeys.length > 0 && (
             <div className={styles.bulkBar} role="region" aria-label="Bulk actions">
-              <Text variant="label">{selectedKeys.length} selected</Text>
+              <Text variant="label">{visibleSelectedKeys.length} selected</Text>
               <div className={styles.bulkActions}>
                 <Button variant="secondary" size="sm" onClick={cancelSelected}>
                   Cancel selected
@@ -644,7 +675,7 @@ export function ReservationsListExamplePage() {
               <Text variant="caption" color="secondary">
                 Showing {rangeStart}–{rangeEnd} of {processed.length}
               </Text>
-              <Pagination page={currentPage} totalPages={totalPages} onChange={setPage} />
+              <Pagination page={currentPage} totalPages={totalPages} onChange={handlePage} />
             </div>
           )}
         </Stack>
