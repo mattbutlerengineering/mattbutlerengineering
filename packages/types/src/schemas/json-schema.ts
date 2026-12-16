@@ -46,8 +46,6 @@ import {
 import { GuestSchema, GuestSegmentSchema, GuestRecognitionSchema } from "./guest.js";
 import {
   MenuVenueQuerySchema,
-  PublicMenuSchema,
-  PublicMenuDetailSchema,
   CreateMenuRequestSchema,
   UpdateMenuRequestSchema,
   CreateMenuSectionRequestSchema,
@@ -65,11 +63,8 @@ import {
   PublicAvailabilityResponseSchema,
 } from "./availability-response.js";
 import {
-  ListReservationsQuerySchema,
-  ListMyReservationsQuerySchema,
   WalkInBodySchema,
   CreateReservationBodySchema,
-  UpdateReservationBodySchema,
   BriefingQuerySchema,
   EventsStreamQuerySchema,
   PresenceHeartbeatBodySchema,
@@ -79,16 +74,7 @@ import {
   UpdateFloorPlanBodySchema,
   UpdateTablePositionsBodySchema,
   AssignTableBodySchema,
-  ListGuestsQuerySchema,
-  SearchGuestsQuerySchema,
-  GuestSegmentsQuerySchema,
   CreateGuestBodySchema,
-  FindOrCreateGuestBodySchema,
-  UpdateGuestBodySchema,
-  AddGuestNoteBodySchema,
-  LapsingGuestsQuerySchema,
-  CreateHoldBodySchema,
-  ConfirmHoldBodySchema,
   CreateDepositBodySchema,
   ListTablesQuerySchema,
   CreateTableBodySchema,
@@ -102,7 +88,6 @@ import {
   UpdateVenueBodySchema,
   CreateWaitlistBodySchema,
   ListWaitlistQuerySchema,
-  PublicAvailabilityQuerySchema,
   PublicAvailabilityDatesQuerySchema,
   PublicTableMapQuerySchema,
   PublicDepositBodySchema,
@@ -112,8 +97,6 @@ import {
   PublicReservationBodySchema,
   PublicUnsubscribeQuerySchema,
   PublicWaitlistBodySchema,
-  ModifyReservationBodySchema,
-  CancelReservationBodySchema,
 } from "./reservation-requests.js";
 
 /**
@@ -443,11 +426,8 @@ export const problemDetailsJsonSchema = toFastifyJsonSchema("ProblemDetails", Pr
 // ── Reservations-service request schemas (derived from Zod) ───
 // Body / querystring JSON Schema for the reservations routes. `$id`-less so
 // they can be attached inline (and reused) without AJV collisions.
-export const listReservationsQueryJsonSchema = toRequestJsonSchema(ListReservationsQuerySchema);
-export const listMyReservationsQueryJsonSchema = toRequestJsonSchema(ListMyReservationsQuerySchema);
 export const walkInBodyJsonSchema = toRequestJsonSchema(WalkInBodySchema);
 export const createReservationBodyJsonSchema = toRequestJsonSchema(CreateReservationBodySchema);
-export const updateReservationBodyJsonSchema = toRequestJsonSchema(UpdateReservationBodySchema);
 
 export const briefingQueryJsonSchema = toRequestJsonSchema(BriefingQuerySchema);
 
@@ -457,9 +437,6 @@ export const testEventBodyJsonSchema = toRequestJsonSchema(TestEventBodySchema);
 
 export const listFloorPlansQueryJsonSchema = toRequestJsonSchema(ListFloorPlansQuerySchema);
 export const menuVenueQueryJsonSchema = toRequestJsonSchema(MenuVenueQuerySchema);
-/** Response schemas: fast-json-stringify drops any field not listed, so internals cannot leak. */
-export const publicMenuResponseJsonSchema = toResponseJsonSchema(PublicMenuSchema);
-export const publicMenuDetailResponseJsonSchema = toResponseJsonSchema(PublicMenuDetailSchema);
 export const floorPlanSectionListQueryJsonSchema = toRequestJsonSchema(
   FloorPlanSectionListQuerySchema
 );
@@ -500,17 +477,7 @@ export const updateTablePositionsBodyJsonSchema = toRequestJsonSchema(
 );
 export const assignTableBodyJsonSchema = toRequestJsonSchema(AssignTableBodySchema);
 
-export const listGuestsQueryJsonSchema = toRequestJsonSchema(ListGuestsQuerySchema);
-export const searchGuestsQueryJsonSchema = toRequestJsonSchema(SearchGuestsQuerySchema);
-export const guestSegmentsQueryJsonSchema = toRequestJsonSchema(GuestSegmentsQuerySchema);
 export const createGuestBodyJsonSchema = toRequestJsonSchema(CreateGuestBodySchema);
-export const findOrCreateGuestBodyJsonSchema = toRequestJsonSchema(FindOrCreateGuestBodySchema);
-export const updateGuestBodyJsonSchema = toRequestJsonSchema(UpdateGuestBodySchema);
-export const addGuestNoteBodyJsonSchema = toRequestJsonSchema(AddGuestNoteBodySchema);
-export const lapsingGuestsQueryJsonSchema = toRequestJsonSchema(LapsingGuestsQuerySchema);
-
-export const createHoldBodyJsonSchema = toRequestJsonSchema(CreateHoldBodySchema);
-export const confirmHoldBodyJsonSchema = toRequestJsonSchema(ConfirmHoldBodySchema);
 
 export const createDepositBodyJsonSchema = toRequestJsonSchema(CreateDepositBodySchema);
 
@@ -529,7 +496,6 @@ export const updateVenueBodyJsonSchema = toRequestJsonSchema(UpdateVenueBodySche
 export const createWaitlistBodyJsonSchema = toRequestJsonSchema(CreateWaitlistBodySchema);
 export const listWaitlistQueryJsonSchema = toRequestJsonSchema(ListWaitlistQuerySchema);
 
-export const publicAvailabilityQueryJsonSchema = toRequestJsonSchema(PublicAvailabilityQuerySchema);
 export const publicTableMapQueryJsonSchema = toRequestJsonSchema(PublicTableMapQuerySchema);
 export const publicAvailabilityDatesQueryJsonSchema = toRequestJsonSchema(
   PublicAvailabilityDatesQuerySchema
@@ -549,5 +515,3 @@ export const publicHoldConfirmBodyJsonSchema = toRequestJsonSchema(PublicHoldCon
 export const publicReservationBodyJsonSchema = toRequestJsonSchema(PublicReservationBodySchema);
 export const publicUnsubscribeQueryJsonSchema = toRequestJsonSchema(PublicUnsubscribeQuerySchema);
 export const publicWaitlistBodyJsonSchema = toRequestJsonSchema(PublicWaitlistBodySchema);
-export const modifyReservationBodyJsonSchema = toRequestJsonSchema(ModifyReservationBodySchema);
-export const cancelReservationBodyJsonSchema = toRequestJsonSchema(CancelReservationBodySchema);
