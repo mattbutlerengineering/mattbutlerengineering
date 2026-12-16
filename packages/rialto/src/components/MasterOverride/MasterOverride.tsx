@@ -27,6 +27,9 @@ import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
  * @keyboard Enter / Space (held) - Turns the switch on when requireHold is set
  * @keyboard focus - Moves to the switch when the cover opens, back to the cover when it closes
  */
+/** Most split-flap cells each bezel holds with the type still about 7px or larger. */
+const MAX_FLAP_CELLS = { sm: 7, md: 10, lg: 14 } as const;
+
 export interface MasterOverrideProps {
   /** Current switch position — true = engaged */
   on: boolean;
@@ -60,7 +63,8 @@ export interface MasterOverrideProps {
   labelTransition?: "fade" | "splitflap";
 
   /**
-   * When `labelTransition="splitflap"`, the fixed cell count for the display.
+   * When `labelTransition="splitflap"`, the fixed cell count for the display. More cells than
+   * the bezel can show legibly (7 at sm, 10 at md, 14 at lg) falls back to the fade label.
    */
   labelLength?: number;
 
@@ -128,8 +132,10 @@ export const MasterOverride = forwardRef<HTMLDivElement, MasterOverrideProps>(
         : typeof requireHold === "number"
           ? Math.max(250, Math.min(5000, requireHold))
           : 0;
-    const useSplitFlap = labelTransition === "splitflap";
+
     const resolvedLabelLength = labelLength ?? Math.max(idleLabel.length, activeLabel.length);
+    const useSplitFlap =
+      labelTransition === "splitflap" && resolvedLabelLength <= MAX_FLAP_CELLS[size];
     const splitFlapSize: "sm" | "md" = size === "lg" ? "md" : "sm";
     const holdProgress = useMotionValue(0);
     const holdTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
