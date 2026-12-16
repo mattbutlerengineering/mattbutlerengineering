@@ -1,31 +1,3 @@
-## 2026-11-28
-
-**queueEfficiency:** composite 0.882 (baseline n/a) — healthy
-**Difficulty distribution:** size:xs:42, size:m:47, size:l:25, size:s:74, size:xl:15
-**Issues filed:** 0
-
-## 2026-11-28 — mbe-ui-quality
-
-**State:** `source: branch` (`ui-quality/ledger` @ c150210, merged `origin/main` 68bc7b5; resolved `metrics/ui-quality-ledger.jsonl` by rule).
-
-**Routes:** 40 due / 39 captured / 39 audited (rialto-web 33, marketing 6, hospitality 0). 29 rows `unreachable:auth`, 1 `unreachable:build` — `rialto-web *` (catch-all) planned `unreachable:build` by `ledger.mjs due` with reason `no-fixture`; all three app builds were green, so this is a missing capture fixture, not a build failure.
-
-**Judging:** rubric v2. 0 unjudged, 0 dropped tells. 0 judged tells — all 39 routes viewed (desktop + mobile) and judged clean. Mechanical: 0 findings (6 marketing `/gen/` links reported out-of-inventory, sibling app, no finding).
-
-**Calibration:** stamp `failed` — `calibration-status` exit 1 on the first query (key claude-opus-5-5 / r2: agreement 0.30, 3 inversions vs pass mark 0.80 / 0). No calibrate, no `rate.mjs pairs`/`record`.
-
-**Rubric migration:** `findings.mjs migrate --from 1 --to 2` — 0 rekeyed, 0 retired (all r1 keys already closed).
-
-**Filing:** 0 created, 0 reopened, 0 commented, 0 adopted/declined, 0 closes. 0 seeds. Issue drift: 0/0. Labelled-issue read: 41 `ui-quality` issues, all closed, one page (states from `list_issues`; `state_reason` fetched only for escalation #8959, null for ledger-known issues).
-
-**Fix PR:** none — the plan carried no `fix_pr_candidate`.
-
-**P1 SLA:** 0 open `ui-quality:p1` issues; 0 breaches, 0 escalated.
-
-**Coverage before this fire:** 99.3% (146/147, uncovered `rialto-web *`), `coverage.mjs` exit 1 (breach). After `ledger.mjs record`: 100% (146/146).
-
-**Blockers / pipeline bugs:** none. Browser resolved (`chrome-headless-shell`), all three capture runs passed (hospitality had no planned routes — all auth-gated).
-
 ## 2026-11-28 — mbe-learning-loop
 
 **Sensors:** 19/19 available — ✅ Healthy (acmm L5 73/83, ciHealth 100% (1/1), mutationScore 98.21% PASS, 1 flaky (585213 runs), metricsFreshness 0 unhealthy, queueEfficiency composite 0.887).
@@ -1242,3 +1214,48 @@ None open (`agent-skip`: 0).
 Sensor highlights: ACMM L5 (74/83), CI 100% (9/9), mutation score 98.21% (PASS, threshold 80%), 0 stale/empty freshness, 62 Sentry error events across 5 projects in the last-known report (not re-verified live this fire). `e2eStability` shows 3 consecutive failures on non-frontend runs (5/30) but did not cross the regression sensor's threshold — worth a human glance if it persists past this report's 7d comparison window.
 
 No fix-protocol work this fire: the regression array was empty, so there was nothing to root-cause or ticket.
+
+## 2026-12-16 — mbe-evening
+
+### Metrics
+
+| Metric                                 | Value                                                                                                                                                          | Target | Status  |
+| -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ | ------- |
+| Created (7d, audit+ci-fix)             | 31 (3 audit + 28 ci-fix)                                                                                                                                       | -      | -       |
+| Closed (7d, audit+ci-fix)              | 31 (4 audit + 27 ci-fix)                                                                                                                                       | -      | -       |
+| Closure Rate                           | 100%                                                                                                                                                           | >80%   | green   |
+| Time-to-Close (ci-fix, 7d mean)        | 16.5h                                                                                                                                                          | <24h   | green   |
+| Agent Success (has-pr/(has-pr+failed)) | 1/1 = 100% (tiny sample)                                                                                                                                       | >70%   | green   |
+| CI Pass (last 19 push CI runs on main) | 17/19 = 89.5%                                                                                                                                                  | >95%   | yellow  |
+| Queue (ready, open)                    | 3                                                                                                                                                              | <5     | green   |
+| Stale (ready >7d)                      | 0                                                                                                                                                              | 0      | green   |
+| Blocked (agent-failed)                 | 0                                                                                                                                                              | 0      | green   |
+| Skipped (agent-skip)                   | 0                                                                                                                                                              | 0      | green   |
+| 7d Spend (attributed)                  | unknown — queue-telemetry `cost_usd` null for this run's rows, agent-spend sessions.jsonl shows only $0 `failed` rows this window (never estimated, per #5885) | <$50   | unknown |
+| Cost/Issue                             | unknown, same reason                                                                                                                                           | <$2    | unknown |
+
+### Patterns
+
+- **Main went red for ~25 minutes tonight, self-resolved.** Two consecutive push-triggered `CI` runs on `main` failed `Build`+`CI Gate` (run 49689665737 at 01:06 UTC, commit eef52f9b1, predating this session; run 49693547373 at 01:31 UTC, commit b3ef37327 — PR #12432's merge). The `Build` job's log shows `connect ECONNREFUSED ::1:6379` (Redis) alongside a run of expected negative-test Postgres `ERROR` lines (RLS/constraint tests behaving as designed, not real failures). The next push-triggered `CI` run (02:47 UTC, this session's own PR #12448 merge, commit d4a5d986) was green. Reads as a transient Redis-container-startup flake on the runner, not a code regression — but it coincided with two real merges landing on a red main, which the Green-main policy treats as the top-priority condition. Single-evening observation; not filing a meta-improvement issue, but worth a human glance if `ECONNREFUSED ::1:6379` recurs on `Build`.
+- **A PR merged out from under the implement-queue gate mid-review.** PR #12432 (closes #12429) received a `flag` verdict (5/10, two findings) from this session's reviewer, then merged anyway (squash b3ef37327, 01:31:50 UTC) before either finding was fixed — landing both as live regressions on `main`. This session filed #12445, recovered the already-written fix from the orphaned pre-merge branch, and landed it clean via PR #12447. Root cause of _why_ the merge happened ahead of the gate is unconfirmed — see the next point.
+- **Signs of a second process reviewing the same PRs under this session's own GitHub identity.** Four PRs opened by this run (#12442, #12444, #12447, #12448) each received an unsolicited `reviewer-verdict:` comment, in this skill's exact convention, from account `mattbutlerengineering` — not posted by this session. Content was detailed and technically accurate (it correctly caught a real regression in #12444 that this session's own first-pass reviewer missed, and correctly flagged #12442's root-cause theory as insufficiently verified). Since this is a personal-account repo, every actor (human, this queue, and whatever posted these) shares one GitHub identity, so authorship can't be distinguished by username alone — only by timing and by this session's own memory of what it did and didn't post. This may explain the PR-#12432-merged-ahead-of-review pattern above (a separate automated reviewer/merger acting on its own judgment of the flag). One evening's observation only; flagging for a human to check whether another scheduled routine or session is concurrently driving PRs in this repo, which would violate "one queue session per repo at a time" even if its output quality is good.
+- **A genuine CI infrastructure bug, not a flake, cost significant investigation time.** Adding `apps/hospitality/e2e/mid-month-clock.test.ts` to `apps/hospitality/vitest.config.ts`'s include list (PR #12442) reproducibly crashes the unrelated `Test (Node 22, rest)` leg's `@mbe/scripts#test:coverage` task on all 3 of that PR's CI runs, with a generic vitest-internal `TypeError` that gives no hint it's a cross-project test-loading bug. Filed as #12452. The first occurrence was misdiagnosed as a resource-contention flake before the pattern repeated identically on a second, unrelated head.
+
+### Recommendations
+
+- If #12452 isn't fixed soon, consider a lint/CI check that fails fast when a new `apps/*/e2e/*.test.ts` file is added to that app's vitest include list, specifically re-running the `rest` leg in isolation before merge, to turn this class of bug into a fast, legible failure instead of a 15-minute generic-stack-trace investigation.
+- Worth a human decision on whether PR merges in this repo should require the posted `reviewer-verdict: pass` comment to come from a specific, distinguishable identity (e.g. a bot account with its own token) rather than any push to the shared personal-account identity — the ambiguity this run hit (can't tell a legitimate second reviewer from this session's own prior comment) is the same ambiguity that let #12432 merge past its flag.
+
+### Skipped Issues
+
+0 `agent-skip` issues open.
+
+## 2026-12-16
+
+**queueEfficiency:** composite 0.898 (baseline n/a) — healthy
+**Difficulty distribution:** size:xs:116, size:m:88, size:s:123, size:l:26, size:xl:27
+**Issues filed:** 0
+
+**context:** median 217k tokens/worker, n=6 (prior 127k, +70%, REGRESSED) · prompt 126 KB
+
+**tooling:** nothing new
