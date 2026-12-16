@@ -444,7 +444,12 @@ export function FloorPlanCanvas({
           onClick={handleStageClick}
           onTap={handleStageClick}
         >
-          <Layer>
+          <Layer
+            ref={(layer) => {
+              // Konva owns the <canvas>, so e2e specs can only find it by an id set here.
+              layer?.getNativeCanvasElement?.().setAttribute("data-testid", "floor-plan-canvas");
+            }}
+          >
             <PlanFloor
               width={planWidth}
               height={planHeight}

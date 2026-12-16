@@ -168,7 +168,8 @@ async function expectNoSidewaysScroll(page: Page, group: Locator): Promise<void>
  * not wrapping.
  */
 async function expectGuestLineBreak(group: Locator): Promise<void> {
-  const words = group.locator('[dir="auto"]');
+  const words = group.getByTestId("special-requests-words");
+  await expect(words).toHaveAttribute("dir", "auto");
   const lines = await words.evaluate((el) => {
     const node = el.firstChild as Text;
     const text = node.data;

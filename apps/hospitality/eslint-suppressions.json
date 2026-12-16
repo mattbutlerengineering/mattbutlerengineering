@@ -19,39 +19,14 @@
       "count": 3
     }
   },
-  "e2e/deposit-enabled-config.spec.ts": {
-    "playwright/no-raw-locators": {
-      "count": 2
-    }
-  },
-  "e2e/floor-plan-status.spec.ts": {
-    "playwright/no-raw-locators": {
-      "count": 2
-    }
-  },
   "e2e/fold-budget.spec.ts": {
     "playwright/no-networkidle": {
-      "count": 1
-    }
-  },
-  "e2e/form-chat-forms.ts": {
-    "playwright/no-raw-locators": {
-      "count": 2
-    }
-  },
-  "e2e/journeys/journey-recorder.ts": {
-    "playwright/no-raw-locators": {
       "count": 1
     }
   },
   "e2e/locale-sweep.spec.ts": {
     "playwright/no-networkidle": {
       "count": 2
-    }
-  },
-  "e2e/offline-shell.spec.ts": {
-    "playwright/no-raw-locators": {
-      "count": 1
     }
   },
   "e2e/realtime-collaboration.spec.ts": {
@@ -64,11 +39,6 @@
       "count": 1
     },
     "playwright/no-skipped-test": {
-      "count": 1
-    }
-  },
-  "e2e/special-requests.spec.ts": {
-    "playwright/no-raw-locators": {
       "count": 1
     }
   },

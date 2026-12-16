@@ -138,7 +138,11 @@ function CardForm({
         <Text variant="label" as="label" id="card-details-label">
           {t("bookingWidget.payment.cardDetails")}
         </Text>
-        <div className={styles.cardElement} aria-labelledby="card-details-label">
+        <div
+          className={styles.cardElement}
+          aria-labelledby="card-details-label"
+          data-testid="card-details-element"
+        >
           <CardElement
             options={{
               style: {

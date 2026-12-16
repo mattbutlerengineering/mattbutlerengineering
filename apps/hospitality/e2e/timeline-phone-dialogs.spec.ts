@@ -571,6 +571,8 @@ test.describe("Seat now over an open sheet (#8029)", () => {
     await dialog.getByRole("button", { name: "Seat now" }).click();
     await expect(dialog).toHaveCount(0);
 
+    // Bob's sheet closes first: only then is its restore frame queued for the poll to see.
+    await expect(mockedPage.getByRole("dialog", { name: "Bob Smith" })).toHaveCount(0);
     await expectModalFocus(mockedPage);
     // The old sheet's restore is one of the delayed frames: none may be left to fire.
     await expect

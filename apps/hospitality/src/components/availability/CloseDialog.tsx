@@ -547,7 +547,12 @@ export function CloseDialog(props: CloseDialogProps) {
           />
         )}
         {/* A save in flight sends what was chosen: no control may change it meanwhile. */}
-        <fieldset className={styles.lock} disabled={isPending} hidden={savedEarlier}>
+        <fieldset
+          className={styles.lock}
+          disabled={isPending}
+          hidden={savedEarlier}
+          data-testid="close-fields"
+        >
           {step === 1 ? (
             <FilledField filled={chat.marks.count > 0} label={t("availability.close.title")}>
               <CloseStepOne
