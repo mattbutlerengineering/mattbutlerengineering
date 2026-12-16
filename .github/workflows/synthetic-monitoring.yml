@@ -43,15 +43,19 @@ jobs:
           fi
           RESPONSE=$(curl "${CURL_ARGS[@]}" "https://mattbutlerengineering.com/health/system")
           STATUS=$(echo "$RESPONSE" | jq -r '.status')
-          echo "status=$STATUS" >> "$GITHUB_OUTPUT"
-          echo "response<<HEALTH_EOF" >> "$GITHUB_OUTPUT"
-          echo "$RESPONSE" | jq '.' >> "$GITHUB_OUTPUT"
-          echo "HEALTH_EOF" >> "$GITHUB_OUTPUT"
+          {
+            echo "status=$STATUS"
+            echo "response<<HEALTH_EOF"
+            echo "$RESPONSE" | jq '.'
+            echo "HEALTH_EOF"
+          } >> "$GITHUB_OUTPUT"
 
-          echo "### System Health: $STATUS" >> "$GITHUB_STEP_SUMMARY"
-          echo '```json' >> "$GITHUB_STEP_SUMMARY"
-          echo "$RESPONSE" | jq '.' >> "$GITHUB_STEP_SUMMARY"
-          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo "### System Health: $STATUS"
+            echo '```json'
+            echo "$RESPONSE" | jq '.'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
           if [ "$STATUS" = "unhealthy" ]; then
             echo "::error::System health is UNHEALTHY"
@@ -284,9 +288,11 @@ jobs:
           # Format last 5 as markdown list
           TIMELINE=$(echo "$TRANSITIONS" | jq -r '.[-5:] | reverse | .[] | "- \(.from) → \(.to) at \(.timestamp)"')
 
-          echo "timeline<<TIMELINE_EOF" >> "$GITHUB_OUTPUT"
-          echo "$TIMELINE" >> "$GITHUB_OUTPUT"
-          echo "TIMELINE_EOF" >> "$GITHUB_OUTPUT"
+          {
+            echo "timeline<<TIMELINE_EOF"
+            echo "$TIMELINE"
+            echo "TIMELINE_EOF"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Check for existing health issue
         if: steps.health.outputs.status != 'healthy'

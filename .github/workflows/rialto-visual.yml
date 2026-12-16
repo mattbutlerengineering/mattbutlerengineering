@@ -106,7 +106,7 @@ jobs:
         env:
           PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ github.workspace }}/visual-report/report.json
           UPDATE_FLAG: ${{ github.event_name == 'push' && '--update-snapshots=all' || '' }}
-        run: pnpm --dir packages/rialto test:visual --reporter=github,json $UPDATE_FLAG
+        run: pnpm --dir packages/rialto test:visual --reporter=github,json ${UPDATE_FLAG:+"$UPDATE_FLAG"}
       - name: Upload the captured baseline
         if: success() && github.event_name == 'push'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

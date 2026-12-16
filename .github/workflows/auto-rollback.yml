@@ -59,10 +59,12 @@ jobs:
           AUTHOR=$(git log -1 --format='%an' "$AGENT_SHA")
           SUBJECT=$(git log -1 --format='%s' "$AGENT_SHA")
 
-          echo "agent_sha=$AGENT_SHA" >> "$GITHUB_OUTPUT"
-          echo "short_sha=$SHORT_SHA" >> "$GITHUB_OUTPUT"
-          echo "author=$AUTHOR" >> "$GITHUB_OUTPUT"
-          echo "subject=$SUBJECT" >> "$GITHUB_OUTPUT"
+          {
+            echo "agent_sha=$AGENT_SHA"
+            echo "short_sha=$SHORT_SHA"
+            echo "author=$AUTHOR"
+            echo "subject=$SUBJECT"
+          } >> "$GITHUB_OUTPUT"
 
           echo "=== DRILL: Target commit ==="
           echo "  SHA:     $AGENT_SHA"
@@ -231,10 +233,12 @@ jobs:
             fi
           fi
 
-          echo "is_agent=$IS_AGENT" >> "$GITHUB_OUTPUT"
-          echo "no_rollback=$NO_ROLLBACK" >> "$GITHUB_OUTPUT"
-          echo "commit_sha=$HEAD_SHA" >> "$GITHUB_OUTPUT"
-          echo "author=$AUTHOR" >> "$GITHUB_OUTPUT"
+          {
+            echo "is_agent=$IS_AGENT"
+            echo "no_rollback=$NO_ROLLBACK"
+            echo "commit_sha=$HEAD_SHA"
+            echo "author=$AUTHOR"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Create revert PR
         if: steps.agent-check.outputs.is_agent == 'true' && steps.agent-check.outputs.no_rollback != 'true' && steps.smoke-gate.outputs.should_auto_revert == 'true'
