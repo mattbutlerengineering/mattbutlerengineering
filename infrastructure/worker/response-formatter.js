@@ -128,8 +128,8 @@ function addHeaders(response, pathname, nonce, kvPolicy, extraConnectSrc) {
 /**
  * Return a branded error page for service failures.
  */
-function brandedErrorPage(statusCode, message, requestId, nonce = "", kvPolicy) {
-  const html = renderErrorPage(statusCode, requestId);
+function brandedErrorPage(statusCode, message, requestId, nonce = "", kvPolicy, acceptLanguage) {
+  const html = renderErrorPage(statusCode, requestId, acceptLanguage);
 
   const securityHeaders = nonce ? buildSecurityHeaders(nonce, kvPolicy) : {};
   return new Response(html, {

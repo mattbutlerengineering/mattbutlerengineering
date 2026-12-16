@@ -137,6 +137,24 @@ describe("Edge Router", () => {
     vi.restoreAllMocks();
   });
 
+  describe("Static site failure page language (#12469)", () => {
+    it.each([
+      ["a 5xx response", async () => new Response("boom", { status: 500 })],
+      [
+        "a binding error",
+        async () => {
+          throw new Error("down");
+        },
+      ],
+    ])("follows Accept-Language on %s", async (_name, fetch) => {
+      env.MARKETING.fetch = vi.fn(fetch);
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      const request = makeRequest("/", { headers: { "Accept-Language": "fr-CA" } });
+      const response = await edgeRouter.fetch(request, env);
+      expect(await response.text()).toContain('<html lang="fr-CA">');
+    });
+  });
+
   describe("Static site routing", () => {
     it("routes / to MARKETING binding", async () => {
       const response = await edgeRouter.fetch(makeRequest("/"), env);

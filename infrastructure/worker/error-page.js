@@ -10,16 +10,71 @@
 // Absolute: a host-routed site (eat-sheet.com) has no /status of its own.
 const STATUS_URL = "https://mattbutlerengineering.com/status";
 
-const COPY = {
-  504: {
+const EN = {
+  slow: {
     title: "The kitchen is running behind.",
     message: "That took too long on our side. Give it a minute, then try again.",
   },
-  default: {
+  broken: {
     title: "The kitchen dropped a plate.",
     message: "Something broke on our side. Try again for a fresh one.",
   },
+  retry: "Try again",
+  home: "Go to the homepage",
+  status: "Check system status",
+  requestId: "Request ID",
 };
+
+const COPY = {
+  "en-US": EN,
+  "en-GB": EN,
+  "es-MX": {
+    slow: {
+      title: "La cocina va atrasada.",
+      message: "Tardamos demasiado de nuestro lado. Espera un minuto y vuelve a intentarlo.",
+    },
+    broken: {
+      title: "A la cocina se le cayó un plato.",
+      message: "Algo se rompió de nuestro lado. Vuelve a intentarlo para servirte uno nuevo.",
+    },
+    retry: "Reintentar",
+    home: "Ir a la página de inicio",
+    status: "Ver el estado del sistema",
+    requestId: "ID de solicitud",
+  },
+  "fr-CA": {
+    slow: {
+      title: "La cuisine a pris du retard.",
+      message: "C'était trop long de notre côté. Attendez une minute, puis réessayez.",
+    },
+    broken: {
+      title: "La cuisine a échappé une assiette.",
+      message: "Quelque chose a brisé de notre côté. Réessayez pour en avoir une neuve.",
+    },
+    retry: "Réessayer",
+    home: "Aller à la page d'accueil",
+    status: "Vérifier l'état du système",
+    requestId: "Identifiant de la requête",
+  },
+};
+
+const BY_LANGUAGE = { en: "en-US", es: "es-MX", fr: "fr-CA" };
+
+/** The supported locale the visitor weights highest; en-US when none match. */
+function localeFor(acceptLanguage) {
+  const preferred = (acceptLanguage ?? "")
+    .split(",")
+    .map((entry) => {
+      const [tag, ...params] = entry.trim().toLowerCase().split(";");
+      const q = params.map((p) => p.trim()).find((p) => p.startsWith("q="));
+      return { tag: tag.trim(), weight: q ? Number(q.slice(2)) : 1 };
+    })
+    .filter(({ weight }) => weight > 0)
+    .sort((a, b) => b.weight - a.weight)
+    .map(({ tag }) => (tag === "en-gb" ? "en-GB" : BY_LANGUAGE[tag.split("-")[0]]))
+    .find(Boolean);
+  return preferred ?? "en-US";
+}
 
 const ENTITIES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 
@@ -46,12 +101,17 @@ const STYLES = `
 /**
  * @param {number} statusCode
  * @param {string} requestId Shown so a visitor can quote it.
+ * @param {string | null} [acceptLanguage] The request's Accept-Language header.
  * @returns {string} A complete HTML document.
  */
-function renderErrorPage(statusCode, requestId) {
-  const { title, message } = COPY[statusCode] ?? COPY.default;
+function renderErrorPage(statusCode, requestId, acceptLanguage) {
+  const locale = localeFor(acceptLanguage);
+  const copy = COPY[locale];
+  const kind = statusCode === 504 ? copy.slow : copy.broken;
+  const title = escapeHtml(kind.title);
+  const message = escapeHtml(kind.message);
   return `<!DOCTYPE html>
-<html lang="en">
+<html lang="${locale}">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -63,11 +123,11 @@ function renderErrorPage(statusCode, requestId) {
     <h1 tabindex="-1" autofocus>${title}</h1>
     <p>${message}</p>
     <ul>
-      <li><a href="">Try again</a></li>
-      <li><a href="/">Go to the homepage</a></li>
-      <li><a href="${STATUS_URL}">Check system status</a></li>
+      <li><a href="">${escapeHtml(copy.retry)}</a></li>
+      <li><a href="/">${escapeHtml(copy.home)}</a></li>
+      <li><a href="${STATUS_URL}">${escapeHtml(copy.status)}</a></li>
     </ul>
-    <small>Request ID: ${escapeHtml(requestId)}</small>
+    <small>${escapeHtml(copy.requestId)}: ${escapeHtml(requestId)}</small>
   </main>
 </body>
 </html>`;
