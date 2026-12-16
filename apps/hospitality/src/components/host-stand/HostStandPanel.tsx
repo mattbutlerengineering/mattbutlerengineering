@@ -12,8 +12,11 @@ export interface HostStandPanelProps {
   reservations: readonly Reservation[];
   /** The page's minute clock; arrivals are the 90 minutes after it. */
   now: Date;
-  /** Pointer down on a waiting party starts a seat drag. Omitted = rows are read-only. */
-  onSeatDragStart?: (entry: WaitlistEntry, pointer: PointerEvent) => void;
+  /** Primary press on a waiting party arms a seat drag (it starts once the pointer moves). Omitted = rows are read-only. */
+  onSeatDragStart?: (
+    entry: WaitlistEntry,
+    pointer: Pick<PointerEvent, "clientX" | "clientY" | "button">
+  ) => void;
 }
 
 /** The docked, read-only lists beside the live floor plan: who is waiting, who is due next. */

@@ -263,8 +263,22 @@ describe("HostStandPage", () => {
     function startDrag() {
       h.waitlist.mockReturnValue(ok([maya]));
       renderPage();
-      fireEvent.pointerDown(screen.getByText("Maya"), { clientX: 5, clientY: 5 });
+      fireEvent.pointerDown(screen.getByText("Maya"), { clientX: 5, clientY: 5, button: 0 });
+      act(() => {
+        window.dispatchEvent(new MouseEvent("pointermove", { clientX: 60, clientY: 5 }));
+      });
     }
+
+    it("a tap on a waiting row neither drags nor toasts", () => {
+      h.waitlist.mockReturnValue(ok([maya]));
+      renderPage();
+      fireEvent.pointerDown(screen.getByText("Maya"), { clientX: 5, clientY: 5, button: 0 });
+      act(() => {
+        window.dispatchEvent(new MouseEvent("pointerup", { clientX: 5, clientY: 5 }));
+      });
+      expect(screen.getByTestId("canvas").dataset.candidates).toBe("none");
+      expect(h.toast).not.toHaveBeenCalled();
+    });
 
     it("highlights only fitting tables while dragging", () => {
       startDrag();
