@@ -1,0 +1,7 @@
+{
+  "name": "mbe-daily-guard",
+  "triggerId": null,
+  "periodDays": 1,
+  "activatedAt": "2026-12-16",
+  "signature": { "type": "heartbeat" }
+}
