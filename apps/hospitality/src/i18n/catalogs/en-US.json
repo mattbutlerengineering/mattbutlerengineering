@@ -560,10 +560,7 @@
     "openSidebar": "Open sidebar",
     "closeSidebar": "Close sidebar",
     "search": "Search",
-    "ctrlKey": "Ctrl",
-    "errorHeading": "Something went wrong",
-    "errorBody": "An unexpected error occurred in this page.",
-    "reload": "Reload"
+    "ctrlKey": "Ctrl"
   },
   "floorPlan": {
     "proposal": {
@@ -2036,6 +2033,24 @@
     "currentVenue": "Current venue: {{name}}. Click to switch",
     "selectVenue": "Select venue",
     "addVenue": "Add Venue"
+  },
+  "errorPage": {
+    "forbidden": {
+      "title": "That door is staff-only.",
+      "message": "Your account doesn't have the key to this room. If it should, ask whoever runs your venue.",
+      "action": "Back to tonight's service"
+    },
+    "busy": {
+      "title": "We're slammed right now.",
+      "message": "Too many orders at once. Give it a minute, then try again.",
+      "action": "Try again"
+    },
+    "broken": {
+      "title": "The kitchen dropped a plate.",
+      "message": "Something broke on our side. Reload for a fresh one.",
+      "action": "Reload",
+      "status": "Check system status"
+    }
   },
   "notFound": {
     "message": "This table's not on tonight's floor plan. That page never made the reservation book.",

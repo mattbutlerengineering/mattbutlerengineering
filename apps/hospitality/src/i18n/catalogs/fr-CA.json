@@ -569,10 +569,7 @@
     "openSidebar": "Ouvrir la barre latérale",
     "closeSidebar": "Fermer la barre latérale",
     "search": "Rechercher",
-    "ctrlKey": "Ctrl",
-    "errorHeading": "Une erreur s'est produite",
-    "errorBody": "Une erreur inattendue s'est produite dans cette page.",
-    "reload": "Recharger"
+    "ctrlKey": "Ctrl"
   },
   "floorPlan": {
     "proposal": {
@@ -2084,6 +2081,24 @@
     "currentVenue": "Établissement actuel : {{name}}. Cliquez pour changer",
     "selectVenue": "Choisir un établissement",
     "addVenue": "Ajouter un établissement"
+  },
+  "errorPage": {
+    "forbidden": {
+      "title": "Cette porte est réservée au personnel.",
+      "message": "Votre compte n’a pas la clé de cette pièce. S’il devrait l’avoir, demandez à la personne qui gère votre établissement.",
+      "action": "Retour au service de ce soir"
+    },
+    "busy": {
+      "title": "C’est le coup de feu.",
+      "message": "Trop de commandes à la fois. Attendez une minute, puis réessayez.",
+      "action": "Réessayer"
+    },
+    "broken": {
+      "title": "La cuisine a échappé une assiette.",
+      "message": "Quelque chose a brisé de notre côté. Rechargez pour en avoir une neuve.",
+      "action": "Recharger",
+      "status": "Vérifier l’état du système"
+    }
   },
   "notFound": {
     "message": "Cette table n'est pas sur le plan de salle de ce soir. Cette page n'a jamais été inscrite au livre des réservations.",

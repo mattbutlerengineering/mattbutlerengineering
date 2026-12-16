@@ -1133,7 +1133,7 @@ async function openGatedRoute(
   await expect(page.getByText("Unexpected Application Error")).toHaveCount(0);
   // DashboardLayout's ErrorBoundary fallback is translated, so look for it in the locale.
   await expect(
-    page.getByText(label(locale, "layout.errorHeading"), { exact: true }),
+    page.getByText(label(locale, "errorPage.broken.title"), { exact: true }),
     `${route} crashed into the error boundary`
   ).toHaveCount(0);
   // A blank, skeleton-only or crashed page has no heading to find.

@@ -23,6 +23,8 @@ import { buildReservationIcs, downloadIcsFile } from "../utils/ics.js";
 import { buildGoogleCalendarUrl, buildOutlookCalendarUrl } from "../utils/calendarLinks.js";
 import { specialRequestsText } from "../utils/reservation-display.js";
 import { WidgetLocaleScope, WidgetLocalePicker } from "../components/booking-widget/index.js";
+import { ErrorPage } from "../components/error-page/ErrorPage.js";
+import { isBusyError } from "../components/error-page/is-busy-error.js";
 import styles from "./ManageReservationPage.module.css";
 
 /** How often the night-of clock re-reads the time (countdown, day rollover, signal window). */
@@ -37,7 +39,7 @@ const CANCELLABLE_STATUSES = new Set(["PENDING", "CONFIRMED"]);
 class ManageTokenError extends Error {
   constructor(
     message: string,
-    public readonly type: "invalid" | "expired" | "error"
+    public readonly type: "invalid" | "expired" | "busy" | "error"
   ) {
     super(message);
     this.name = "ManageTokenError";
@@ -114,6 +116,7 @@ function ManageReservationPageContent() {
         return await publicApiClient.reservations.manageReservation(token!);
       } catch (err) {
         if (err instanceof ApiClientError) {
+          if (isBusyError(err)) throw new ManageTokenError("Too busy", "busy");
           if (err.statusCode === 410) throw new ManageTokenError("Link expired", "expired");
           // Any other client error (400/401/403/404) means the token itself is bad; a
           // server error or network failure (caught below) is transient, not a dead link.
@@ -209,6 +212,17 @@ function ManageReservationPageContent() {
 
   if (error || !data) {
     const errorType = error instanceof ManageTokenError ? error.type : "invalid";
+
+    if (errorType === "busy") {
+      return (
+        <main>
+          <ErrorPage
+            kind="busy"
+            action={<Button onClick={() => void refetch()}>{t("errorPage.busy.action")}</Button>}
+          />
+        </main>
+      );
+    }
 
     if (errorType === "error") {
       return (
