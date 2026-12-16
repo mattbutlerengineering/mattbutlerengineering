@@ -2,10 +2,13 @@
 id: ADR-071
 title: Every Concept Wears Its Own Sticker, One Icon Language in the App
 status: active
+provisional: true
 date: 2026-12-15
 ---
 
 # ADR-071: Every Concept Wears Its Own Sticker, One Icon Language in the App
+
+> **Status: provisional** (`status: active` with `provisional: true`, because the ADR structural check accepts only `active`, `superseded` and `deprecated`). One question is still open and awaits the Owner: which items are controls rather than concepts (see [Open decision](#open-decision-awaiting-the-owner)). Rules 1 to 4, 6 and 7 stand now. Drop `provisional` when the Owner answers and this ADR records the decision.
 
 Amends [ADR-045](ADR-045-resource-icons-are-hand-drawn-stickers-painted-from-tokens.md) in scope only: stickers are no longer for resources alone but for every term or concept the app names (#12472). ADR-045's drawing, meaning and process rules stay in force as written.
 
@@ -56,7 +59,7 @@ None of these exist yet for concepts. The implementation of #12472 adds them in 
 - A sidebar test that fails when a concept nav item renders `UtilityIcon`.
 - The registry's exhaustive record type, checked by `tsc`.
 
-Rules 3, 4, 6 and 7 have no automated check beyond these. A reviewer applies them from the identity sheet. A `prohibited_patterns` entry was considered and not added: `check-adr` scans all `.ts` and `.tsx` files, and `UtilityIcon` is legitimately used for control glyphs (and defined and tested) in the same tree, so a pattern for `UtilityIcon` would flag legal uses, and a pattern that ignored them would be a flaky regex. A concept-aware check (a test over the sidebar nav items) is the follow-up.
+Rules 3, 4, 6 and 7 have no automated check beyond these. A reviewer applies them from the identity sheet. A `prohibited_patterns` entry was considered and not added: `check-adr` scans all `.ts` and `.tsx` files, and `UtilityIcon` is legitimately used for control glyphs (and defined and tested) in the same tree, so a pattern for `UtilityIcon` would flag legal uses, and a pattern that ignored them would be a flaky regex. A concept-aware check (a test over the sidebar nav items) is the follow-up, tracked in #12474.
 
 ## Alternatives Considered
 
@@ -67,6 +70,6 @@ Rules 3, 4, 6 and 7 have no automated check beyond these. A reviewer applies the
 
 ## See Also
 
-- #12472 (the implementation), #10729 (the sticker set), #10697 (recall pass)
+- #12472 (the implementation), #12474 (the sidebar check), #10729 (the sticker set), #10697 (recall pass)
 - [ADR-045](ADR-045-resource-icons-are-hand-drawn-stickers-painted-from-tokens.md) (amended in scope by this ADR), [ADR-048](ADR-048-breadcrumb-labels-match-sidebar-and-page-titles.md) (labels match across sidebar, breadcrumbs and titles; icons now do too), [ADR-070](ADR-070-the-landing-hero-may-play-its-own-night-with-safeguards.md) (how an amendment is recorded)
 - `apps/hospitality/src/resource-identity/` (`stickers/`, `ResourceChip.tsx`, `UtilityIcon.tsx`) and `apps/hospitality/src/components/DashboardSidebar.tsx`
