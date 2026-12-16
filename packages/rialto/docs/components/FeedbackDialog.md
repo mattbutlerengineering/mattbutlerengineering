@@ -4,7 +4,7 @@ A modal for reporting a bug or idea, with the context that will be attached show
 
 ## When to use
 
-A send-feedback flow that files an issue and reports its number. Use `FeedbackButton` for a trigger that opens it and returns focus on close. A general form in a modal: [Dialog](Dialog.md). See the [decision tree](../decision-tree/index.md).
+A send-feedback flow that files an issue and reports its number. Use `FeedbackButton` for a trigger that opens it and returns focus on close; its `icon` is decorative, drawn before the label. A general form in a modal: [Dialog](Dialog.md). See the [decision tree](../decision-tree/index.md).
 
 ## Content
 
