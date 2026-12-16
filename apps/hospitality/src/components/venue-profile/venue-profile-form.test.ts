@@ -39,7 +39,16 @@ describe("toVenueProfileForm", () => {
       country: "US",
       website: "https://theoaktable.example.com",
       description: "A small room with a long bar.",
+      showFloorPlan: false,
     });
+  });
+
+  it("round-trips the floor-plan opt-in and stores nothing when off", () => {
+    expect(toVenueProfileForm({ showFloorPlan: true }).showFloorPlan).toBe(true);
+    const on = parseVenueProfileForm(form({ showFloorPlan: true }));
+    expect(on).toEqual({ ok: true, profile: { showFloorPlan: true } });
+    const off = parseVenueProfileForm(form({ showFloorPlan: false }));
+    expect(off).toEqual({ ok: true, profile: {} });
   });
 
   it("returns an all-empty form for a venue with no profile", () => {

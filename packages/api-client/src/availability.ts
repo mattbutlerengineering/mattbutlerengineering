@@ -102,6 +102,21 @@ export interface PublicTableMap {
   tables: PublicTableMapTable[];
 }
 
+/** One table on the public floor-plan peek: geometry only, no name, capacity or status. */
+export interface PublicFloorPlanPeekTable {
+  shape: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  rotation?: number;
+}
+
+export interface PublicFloorPlanPeek {
+  enabled: boolean;
+  tables: PublicFloorPlanPeekTable[];
+}
+
 export class AvailabilityClient {
   constructor(private client: ApiClient) {}
 
@@ -172,6 +187,11 @@ export class AvailabilityClient {
       time: params.time,
       partySize: String(params.partySize),
     });
+  }
+
+  /** The venue's read-only floor-plan layout; `enabled` is false unless the venue opted in. */
+  async getPublicFloorPlanPeek(slug: string): Promise<PublicFloorPlanPeek> {
+    return this.client.getOne<PublicFloorPlanPeek>(`/public/v1/venues/${slug}/floor-plan-peek`);
   }
 
   /**

@@ -21,6 +21,8 @@ export interface VenueProfileForm {
   readonly country: string;
   readonly website: string;
   readonly description: string;
+  /** Owner opt-in for the public floor-plan peek (#12538). */
+  readonly showFloorPlan: boolean;
 }
 
 export const EMPTY_VENUE_PROFILE_FORM: VenueProfileForm = {
@@ -34,14 +36,16 @@ export const EMPTY_VENUE_PROFILE_FORM: VenueProfileForm = {
   country: "",
   website: "",
   description: "",
+  showFloorPlan: false,
 };
 
 /** Why a field was rejected. The component owns the wording (i18n). */
 export type VenueProfileFieldError = "required" | "invalid" | "tooLong";
 
-export type VenueProfileFormErrors = Partial<
-  Record<keyof VenueProfileForm, VenueProfileFieldError>
->;
+/** Fields the operator types into; `showFloorPlan` is a checkbox and cannot be invalid. */
+export type VenueProfileTextField = Exclude<keyof VenueProfileForm, "showFloorPlan">;
+
+export type VenueProfileFormErrors = Partial<Record<VenueProfileTextField, VenueProfileFieldError>>;
 
 export type VenueProfileFormResult =
   | { readonly ok: true; readonly profile: VenueProfile }
@@ -61,6 +65,7 @@ export function toVenueProfileForm(profile: VenueProfile | undefined): VenueProf
     country: profile?.address?.country ?? "",
     website: profile?.website ?? "",
     description: profile?.description ?? "",
+    showFloorPlan: profile?.showFloorPlan === true,
   };
 }
 
@@ -100,6 +105,7 @@ function candidateFrom(form: VenueProfileForm): Record<string, unknown> {
     ...(address ? { address } : {}),
     ...(website ? { website } : {}),
     ...(description ? { description } : {}),
+    ...(form.showFloorPlan ? { showFloorPlan: true } : {}),
   };
 }
 
@@ -126,8 +132,9 @@ export function parseVenueProfileForm(form: VenueProfileForm): VenueProfileFormR
   const errors: VenueProfileFormErrors = {};
   for (const issue of parsed.error.issues) {
     const field = issue.path.at(-1);
-    if (typeof field !== "string" || !(field in EMPTY_VENUE_PROFILE_FORM)) continue;
-    const key = field as keyof VenueProfileForm;
+    if (typeof field !== "string" || field === "showFloorPlan") continue;
+    if (!(field in EMPTY_VENUE_PROFILE_FORM)) continue;
+    const key = field as VenueProfileTextField;
     errors[key] = errorCodeFor(issue.code, form[key]);
   }
   return { ok: false, errors };
