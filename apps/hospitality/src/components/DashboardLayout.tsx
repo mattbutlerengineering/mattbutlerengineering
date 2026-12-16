@@ -67,7 +67,9 @@ export const ROUTE_LABEL_KEYS = {
   timeline: "layout.routes.timeline",
   reservations: "layout.routes.reservations",
   guests: "layout.routes.guests",
+  host: "layout.routes.host",
   waitlist: "layout.routes.waitlist",
+  events: "layout.routes.events",
   briefing: "layout.routes.briefing",
   night: "layout.routes.night",
   "floor-plans": "layout.routes.floorPlan",
@@ -78,6 +80,7 @@ export const ROUTE_LABEL_KEYS = {
   profile: "layout.routes.profile",
   settings: "layout.routes.settings",
   terminology: "layout.routes.terminology",
+  help: "layout.routes.help",
   admin: "layout.routes.admin",
   dashboard: "layout.routes.dashboard",
   // `/setup` and `/setup/hours` only redirect to the Availability hub (#10032).
@@ -120,11 +123,24 @@ function routeLabel(t: TFunction, segment: string, parent?: string): string {
 function pageLabelFor(t: TFunction, segments: string[]): string {
   if (segments.length === 1 && segments[0] === "availability")
     return t("availabilityHub.rail.overview");
+  if (isUnmatchedNonRouteSegment(segments, segments.length - 1)) return t("layout.notFound");
   return routeLabel(t, segments.at(-1) ?? "", segments.at(-2));
 }
 
 /** The search-hint key cap; a key name, not translatable text. */
 const SEARCH_KEY = "K";
+
+/** Intermediate path segments with no route of their own (e.g. "/help" only
+ * exists as a parent of "/help/availability"), so their crumb must not link
+ * anywhere (#12429). */
+const NON_ROUTE_CRUMB_SEGMENTS = new Set(["help"]);
+
+/** True when `segments[index]` is a `NON_ROUTE_CRUMB_SEGMENTS` entry with nothing after it — e.g.
+ * bare "/help", as opposed to "/help/availability". That path matches no route (only its own
+ * children do), so it must read like every other unmatched URL, not its parent label (#12429). */
+function isUnmatchedNonRouteSegment(segments: string[], index: number): boolean {
+  return index === segments.length - 1 && NON_ROUTE_CRUMB_SEGMENTS.has(segments[index]!);
+}
 
 /** Operational pages that should redirect to the Availability hub when not yet ready */
 const OPERATIONAL_ONLY_PATHS = ["/timeline", "/reservations", "/guests"];
@@ -364,9 +380,13 @@ function DashboardLayoutInner() {
     for (let i = 0; i < segments.length; i++) {
       accumulated += `/${segments[i]}`;
       const isLast = i === segments.length - 1;
-      const label = (isLast && recordLabel) || routeLabel(t, segments[i]!, segments[i - 1]);
+      const label =
+        (isLast && recordLabel) ||
+        (isUnmatchedNonRouteSegment(segments, i)
+          ? t("layout.notFound")
+          : routeLabel(t, segments[i]!, segments[i - 1]));
 
-      if (isLast) {
+      if (isLast || NON_ROUTE_CRUMB_SEGMENTS.has(segments[i]!)) {
         items.push({ label });
       } else {
         const target = accumulated;

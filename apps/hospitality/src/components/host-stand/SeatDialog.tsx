@@ -4,7 +4,9 @@ import { Button, Dialog, Text } from "@mattbutlerengineering/rialto";
 import type { Table, WaitlistEntry } from "@mbe/types";
 
 export interface SeatDialogProps {
-  entry: WaitlistEntry;
+  /** A waitlist party carries `status` and `guestPhone`; an arrival only a name and size. */
+  entry: Pick<WaitlistEntry, "guestName" | "partySize"> &
+    Partial<Pick<WaitlistEntry, "status" | "guestPhone">>;
   table: Table;
   isSeating: boolean;
   /** The live feed is down: the plan the host dropped on may be out of date. */
@@ -38,7 +40,7 @@ export function SeatDialog({
   };
   // A text is only possible while the party is still `waiting` (the server refuses `notified`).
   const canOfferText = onNotify !== undefined && entry.status === "waiting";
-  const hasPhone = !canOfferText || entry.guestPhone.trim().length > 0;
+  const hasPhone = !canOfferText || (entry.guestPhone ?? "").trim().length > 0;
 
   const seatFooter = (
     <>

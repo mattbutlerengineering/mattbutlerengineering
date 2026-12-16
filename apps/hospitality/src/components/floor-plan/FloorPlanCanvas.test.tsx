@@ -1133,4 +1133,53 @@ describe("FloorPlanCanvas seat drag", () => {
     up(1, 1);
     expect(onTableDrop).not.toHaveBeenCalled();
   });
+
+  describe("keyboard pick-up and place", () => {
+    it("focuses the table button named by focusTableId", () => {
+      const { container, rerender } = render(
+        <FloorPlanCanvas {...defaultProps} focusTableId="t2" onCandidateKey={vi.fn()} />
+      );
+      expect(document.activeElement).toBe(container.querySelector('[data-table-id="t2"]'));
+      rerender(<FloorPlanCanvas {...defaultProps} focusTableId="t1" onCandidateKey={vi.fn()} />);
+      expect(document.activeElement).toBe(container.querySelector('[data-table-id="t1"]'));
+    });
+
+    it.each([
+      ["ArrowRight", "next"],
+      ["ArrowDown", "next"],
+      ["ArrowLeft", "prev"],
+      ["ArrowUp", "prev"],
+      ["Enter", "place"],
+      ["Escape", "cancel"],
+    ])("maps %s to %s and consumes the key", (key, action) => {
+      const onCandidateKey = vi.fn();
+      const { container } = render(
+        <FloorPlanCanvas {...defaultProps} focusTableId="t1" onCandidateKey={onCandidateKey} />
+      );
+      const button = container.querySelector('[data-table-id="t1"]')!;
+      const notPrevented = fireEvent.keyDown(button, { key });
+      expect(onCandidateKey).toHaveBeenCalledWith(action);
+      expect(notPrevented).toBe(false);
+    });
+
+    it("leaves Tab alone so focus never traps", () => {
+      const onCandidateKey = vi.fn();
+      const { container } = render(
+        <FloorPlanCanvas {...defaultProps} focusTableId="t1" onCandidateKey={onCandidateKey} />
+      );
+      const notPrevented = fireEvent.keyDown(container.querySelector('[data-table-id="t1"]')!, {
+        key: "Tab",
+      });
+      expect(onCandidateKey).not.toHaveBeenCalled();
+      expect(notPrevented).toBe(true);
+    });
+
+    it("does nothing with arrows when no pick-up is active", () => {
+      const { container } = render(<FloorPlanCanvas {...defaultProps} />);
+      const notPrevented = fireEvent.keyDown(container.querySelector('[data-table-id="t1"]')!, {
+        key: "Enter",
+      });
+      expect(notPrevented).toBe(true);
+    });
+  });
 });
