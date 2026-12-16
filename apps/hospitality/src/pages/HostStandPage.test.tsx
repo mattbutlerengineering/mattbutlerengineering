@@ -16,6 +16,7 @@ const h = vi.hoisted(() => ({
   setFocus: vi.fn(),
   toast: vi.fn(),
   seat: vi.fn(),
+  notify: vi.fn(),
   seatReservation: vi.fn(),
   onSeating: { current: null as null | ((m: unknown, tableId: string) => void) },
 }));
@@ -42,7 +43,10 @@ vi.mock("../hooks/useSeatReservation.js", () => ({
 }));
 vi.mock("../hooks/useFloorPlans.js", () => ({ useFloorPlans: h.floorPlans }));
 vi.mock("../hooks/useTables.js", () => ({ useTables: h.tables }));
-vi.mock("../hooks/useWaitlist.js", () => ({ useWaitlist: h.waitlist }));
+vi.mock("../hooks/useWaitlist.js", () => ({
+  useWaitlist: h.waitlist,
+  useNotifyWaitlistEntry: () => ({ mutateAsync: h.notify }),
+}));
 vi.mock("../hooks/useReservations.js", () => ({ useReservations: h.reservations }));
 vi.mock("../hooks/useSSESync.js", () => ({
   useTableStatuses: h.statuses,
@@ -132,6 +136,7 @@ const table = {
 const maya = {
   id: "w1",
   guestName: "Maya",
+  guestPhone: "",
   partySize: 4,
   position: 1,
   status: "waiting",
@@ -153,6 +158,8 @@ beforeEach(() => {
   h.presence.mockReturnValue({ presence: new Map(), setFocus: h.setFocus });
   h.setFocus.mockReset();
   h.toast.mockReset();
+  h.notify.mockReset();
+  h.seat.mockReset();
 });
 
 const renderPage = () =>
@@ -282,8 +289,8 @@ describe("HostStandPage", () => {
   });
 
   describe("seat by drag", () => {
-    function startDrag() {
-      h.waitlist.mockReturnValue(ok([maya]));
+    function startDrag(entry: typeof maya = maya) {
+      h.waitlist.mockReturnValue(ok([entry]));
       renderPage();
       fireEvent.pointerDown(screen.getByText("Maya"), { clientX: 5, clientY: 5, button: 0 });
       act(() => {
@@ -348,6 +355,39 @@ describe("HostStandPage", () => {
           expect.objectContaining({ title: "Maya was already seated on another device." })
         )
       );
+    });
+
+    it("texts the party first only after the confirm step, then closes", async () => {
+      const withPhone = { ...maya, guestPhone: "5551234567" };
+      h.notify.mockResolvedValue({ ...withPhone, status: "notified" });
+      startDrag(withPhone);
+      fireEvent.click(screen.getByText("drop-t1"));
+      await userEvent.click(screen.getByRole("button", { name: "Text them first" }));
+      expect(h.notify).not.toHaveBeenCalled();
+      await userEvent.click(screen.getByRole("button", { name: "Send text" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      expect(h.notify).toHaveBeenCalledTimes(1);
+      expect(h.notify).toHaveBeenCalledWith("w1");
+      expect(h.seat).not.toHaveBeenCalled();
+      expect(h.toast).toHaveBeenCalledWith(
+        expect.objectContaining({ title: "Texted Maya that a table is ready." })
+      );
+    });
+
+    it("keeps the dialog open and says so when the text fails", async () => {
+      const withPhone = { ...maya, guestPhone: "5551234567" };
+      h.notify.mockRejectedValue(new TypeError("Failed to fetch"));
+      startDrag(withPhone);
+      fireEvent.click(screen.getByText("drop-t1"));
+      await userEvent.click(screen.getByRole("button", { name: "Text them first" }));
+      await userEvent.click(screen.getByRole("button", { name: "Send text" }));
+      await waitFor(() =>
+        expect(h.toast).toHaveBeenCalledWith(
+          expect.objectContaining({ title: "Maya was not texted. Try again." })
+        )
+      );
+      expect(screen.getByRole("dialog")).toBeTruthy();
+      expect(h.seat).not.toHaveBeenCalled();
     });
 
     it("cancels with an explanation and no dialog when dropped on empty floor", () => {

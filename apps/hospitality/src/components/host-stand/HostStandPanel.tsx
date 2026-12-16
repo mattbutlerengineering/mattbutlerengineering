@@ -4,6 +4,7 @@ import { Button, Text } from "@mattbutlerengineering/rialto";
 import type { Reservation, Table, WaitlistEntry } from "@mbe/types";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { canSeat } from "../../utils/seating.js";
+import { NotifiedBadge } from "./NotifiedBadge.js";
 import { SeatAtControl } from "./SeatAtControl.js";
 import styles from "./HostStandPanel.module.css";
 
@@ -113,11 +114,15 @@ export function HostStandPanel({
               <Text color="secondary">
                 {t("hostStand.panel.party", { count: entry.partySize })}
               </Text>
-              <Text color="secondary">
-                {entry.estimatedWaitMinutes === null
-                  ? t("waitlist.row.waitUnavailable")
-                  : t("waitlist.row.wait", { minutes: entry.estimatedWaitMinutes })}
-              </Text>
+              {entry.status === "notified" ? (
+                <NotifiedBadge entry={entry} />
+              ) : (
+                <Text color="secondary">
+                  {entry.estimatedWaitMinutes === null
+                    ? t("waitlist.row.waitUnavailable")
+                    : t("waitlist.row.wait", { minutes: entry.estimatedWaitMinutes })}
+                </Text>
+              )}
               {onSeatAt && (
                 <div className={styles.action} onPointerDown={(event) => event.stopPropagation()}>
                   <SeatAtControl entry={entry} tables={tables} onChoose={onSeatAt} />

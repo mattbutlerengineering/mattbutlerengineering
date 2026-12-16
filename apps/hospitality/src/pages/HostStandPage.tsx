@@ -34,6 +34,7 @@ import { HostStandPanel } from "../components/host-stand/HostStandPanel.js";
 import { SeatDialog } from "../components/host-stand/SeatDialog.js";
 import { usePickUpPlace, type PickUpEvent } from "../components/host-stand/usePickUpPlace.js";
 import { useSeatDrag, type SeatDragCancelReason } from "../components/host-stand/useSeatDrag.js";
+import { useTextGuest, type NotifyOutcome } from "../components/host-stand/useTextGuest.js";
 import styles from "./HostStandPage.module.css";
 
 const MINUTE_MS = 60_000;
@@ -118,6 +119,7 @@ export function HostStandPage() {
     [tables.data, plan?.id]
   );
   const { seat } = useSeatWaitlistEntry();
+  const { text } = useTextGuest();
   const { seat: seatReservation } = useSeatReservation();
   const { focusAfter } = useFocusAfter();
   const [pending, setPending] = useState<{ entry: WaitlistEntry; table: Table } | null>(null);
@@ -288,6 +290,26 @@ export function HostStandPage() {
     void Promise.all([tables.refetch(), waitlist.refetch()]);
   };
 
+  // The dialog texts the live row, not the snapshot taken at drop time: another host may have
+  // texted, seated or cancelled this party since.
+  const pendingId = pending?.entry.id;
+  const liveEntry = pending
+    ? (waitlist.data?.find((candidate) => candidate.id === pendingId) ?? pending.entry)
+    : null;
+
+  const handleTextFirst = async (): Promise<NotifyOutcome> => {
+    if (!liveEntry) return { kind: "gone" };
+    const name = liveEntry.guestName;
+    const outcome = await text(liveEntry);
+    if (outcome.kind === "sent") tell(t("hostStand.text.announce.sent", { name }));
+    else if (outcome.kind === "already-texted")
+      tell(t("hostStand.text.announce.alreadyTexted", { name }));
+    else if (outcome.kind === "gone") tell(t("hostStand.text.announce.gone", { name }));
+    else if (outcome.kind === "failed") tell(t("hostStand.text.announce.failed", { name }));
+    if (outcome.kind === "already-texted" || outcome.kind === "gone") void waitlist.refetch();
+    return outcome;
+  };
+
   const displayStatuses = useMemo(() => {
     if (optimistic.size === 0) return statuses;
     const next = new Map<string, TableDisplayStatus>(statuses);
@@ -403,11 +425,12 @@ export function HostStandPage() {
       )}
       {pending && (
         <SeatDialog
-          entry={pending.entry}
+          entry={liveEntry ?? pending.entry}
           table={pending.table}
           isSeating={isSeating}
           isStale={isStale}
           onConfirm={() => void handleConfirmSeat()}
+          onTextFirst={handleTextFirst}
           onClose={closeSeatDialog}
         />
       )}
