@@ -300,6 +300,20 @@ exports[`Reservation service schemas > FloorPlanSchema matches snapshot 1`] = `
           "createdAt": {
             "type": "string",
           },
+          "features": {
+            "items": {
+              "enum": [
+                "window",
+                "booth",
+                "patio",
+                "bar",
+                "quiet",
+                "view",
+              ],
+              "type": "string",
+            },
+            "type": "array",
+          },
           "floorPlanId": {
             "type": [
               "string",
@@ -841,6 +855,20 @@ exports[`Reservation service schemas > ReservationSchema matches snapshot 1`] = 
         "createdAt": {
           "type": "string",
         },
+        "features": {
+          "items": {
+            "enum": [
+              "window",
+              "booth",
+              "patio",
+              "bar",
+              "quiet",
+              "view",
+            ],
+            "type": "string",
+          },
+          "type": "array",
+        },
         "floorPlanId": {
           "type": [
             "string",
@@ -1023,6 +1051,20 @@ exports[`Reservation service schemas > TableSchema matches snapshot 1`] = `
     },
     "createdAt": {
       "type": "string",
+    },
+    "features": {
+      "items": {
+        "enum": [
+          "window",
+          "booth",
+          "patio",
+          "bar",
+          "quiet",
+          "view",
+        ],
+        "type": "string",
+      },
+      "type": "array",
     },
     "floorPlanId": {
       "type": [
