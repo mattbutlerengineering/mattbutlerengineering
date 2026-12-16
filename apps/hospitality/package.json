@@ -29,6 +29,11 @@
       "limit": "500 kB"
     },
     {
+      "name": "Hospitality Startup Runtime (host brand, locales, i18n runtime and the en-US catalog; split out of index-*.js at #12469, preloaded with it; the old query-* chunk folded into index-* in the same reshuffle; 51.2 kB measured locally, limit 53 kB)",
+      "path": "dist/assets/runtime-*.js",
+      "limit": "53 kB"
+    },
+    {
       "name": "Hospitality App (CSS)",
       "path": "dist/assets/index-*.css",
       "limit": "150 kB"
@@ -292,11 +297,6 @@
       "name": "JSON Render Vendor (@json-render/react)",
       "path": "dist/assets/json-render-vendor-*.js",
       "limit": "42 kB"
-    },
-    {
-      "name": "Query client (@tanstack/react-query, the entry's QueryProvider; its own chunk since #9976 moved the venue hooks and api-client behind lazy imports, 4.84 kB measured)",
-      "path": "dist/assets/query-*.js",
-      "limit": "5.5 kB"
     },
     {
       "name": "Auth Vendor (@mbe/auth)",
