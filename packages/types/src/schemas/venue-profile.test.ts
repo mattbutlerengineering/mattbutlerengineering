@@ -116,6 +116,11 @@ describe("VenueAddressSchema", () => {
 });
 
 describe("toPublicVenueProfile", () => {
+  it("passes showFloorPlan through and rejects a non-boolean", () => {
+    expect(toPublicVenueProfile({ showFloorPlan: true })).toEqual({ showFloorPlan: true });
+    expect(toPublicVenueProfile({ showFloorPlan: "yes" })).toEqual({});
+  });
+
   it("passes through every allow-listed field", () => {
     expect(toPublicVenueProfile(FULL_PROFILE)).toEqual(FULL_PROFILE);
   });

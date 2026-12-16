@@ -14,7 +14,8 @@ vi.mock("react-router", () => ({
 // Hoisted mock for the seam hook — the public booking page resolves the venue
 // through the unauthenticated by-slug read (getBySlug -> /api/v1/venues/by-slug/:slug),
 // the endpoint dedicated to public booking URLs.
-const { mockGetBySlug, mockListPublicMenus, mockGetPublicConfig } = vi.hoisted(() => ({
+const { mockGetBySlug, mockListPublicMenus, mockGetPublicConfig, mockGetPeek } = vi.hoisted(() => ({
+  mockGetPeek: vi.fn(),
   mockGetBySlug: vi.fn(),
   mockListPublicMenus: vi.fn(),
   mockGetPublicConfig: vi.fn(),
@@ -27,7 +28,14 @@ vi.mock("../hooks/usePublicApiClient.js", () => ({
       getPublicConfig: mockGetPublicConfig,
     },
     menus: { listPublic: mockListPublicMenus },
+    availability: { getPublicFloorPlanPeek: mockGetPeek },
   })),
+}));
+
+vi.mock("../components/floor-plan/FloorPlanPeek.js", () => ({
+  FloorPlanPeek: ({ tables }: { tables: unknown[] }) => (
+    <div data-testid="floor-plan-peek" data-count={tables.length} />
+  ),
 }));
 
 // Mock BookingWidget — heavy component, not testing internals here. Imports the
@@ -196,6 +204,44 @@ beforeEach(() => {
 });
 
 describe("PublicBookingPage", () => {
+  describe("floor-plan peek (#12538)", () => {
+    const peekTables = [{ shape: "square", x: 1, y: 2, width: 3, height: 4 }];
+
+    it("never asks for the peek when the venue has not opted in", async () => {
+      mockGetBySlug.mockResolvedValue(mockVenue);
+      renderPage();
+      await screen.findByTestId("booking-widget");
+      expect(mockGetPeek).not.toHaveBeenCalled();
+      expect(screen.queryByTestId("floor-plan-peek")).toBeNull();
+    });
+
+    it("shows the peek when the venue opted in and has tables", async () => {
+      mockGetBySlug.mockResolvedValue(mockVenue);
+      mockGetPublicConfig.mockResolvedValue({
+        ...mockVenueConfig,
+        profile: { showFloorPlan: true },
+      });
+      mockGetPeek.mockResolvedValue({ enabled: true, tables: peekTables });
+      renderPage();
+      const peek = await screen.findByTestId("floor-plan-peek");
+      expect(peek).toHaveAttribute("data-count", "1");
+      expect(mockGetPeek).toHaveBeenCalledWith("the-grand-table");
+    });
+
+    it("omits the peek when the request fails", async () => {
+      mockGetBySlug.mockResolvedValue(mockVenue);
+      mockGetPublicConfig.mockResolvedValue({
+        ...mockVenueConfig,
+        profile: { showFloorPlan: true },
+      });
+      mockGetPeek.mockRejectedValue(new Error("boom"));
+      renderPage();
+      await screen.findByTestId("booking-widget");
+      await waitFor(() => expect(mockGetPeek).toHaveBeenCalled());
+      expect(screen.queryByTestId("floor-plan-peek")).toBeNull();
+    });
+  });
+
   describe("document title (#4973)", () => {
     it("sets a venue-specific booking title once the venue resolves", async () => {
       mockGetBySlug.mockResolvedValue(mockVenue);

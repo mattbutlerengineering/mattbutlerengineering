@@ -1892,7 +1892,12 @@
     "homeLink": "Retour à {{brand}}",
     "loading": "Chargement de l’établissement...",
     "tagline": "Réservez votre table en ligne",
-    "poweredBy": "Propulsé par {{brand}}"
+    "poweredBy": "Propulsé par {{brand}}",
+    "floorPlanHeading": "Plan de salle",
+    "floorPlanLabel": "Disposition de la salle",
+    "floorPlanSummary_one": "{{count}} table dans la salle",
+    "floorPlanSummary_many": "{{count}} tables dans la salle",
+    "floorPlanSummary_other": "{{count}} tables dans la salle"
   },
   "publicMenu": {
     "menuLabel": "Menu",
@@ -4806,7 +4811,9 @@
       "fixErrors": "Vérifiez les champs signalés et réessayez.",
       "errorRequired": "Obligatoire",
       "errorInvalid": "Valeur non valide",
-      "errorTooLong": "Trop long"
+      "errorTooLong": "Trop long",
+      "showFloorPlan": "Afficher mon plan de salle sur ma page de réservation",
+      "showFloorPlanHint": "Les clients voient un plan en lecture seule de votre salle avant de réserver. Les noms de tables et les détails des clients ne sont jamais affichés."
     },
     "account": {
       "title": "Compte",

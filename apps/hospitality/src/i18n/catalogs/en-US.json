@@ -1846,7 +1846,11 @@
     "homeLink": "Back to {{brand}}",
     "loading": "Loading venue...",
     "tagline": "Reserve your table online",
-    "poweredBy": "Powered by {{brand}}"
+    "poweredBy": "Powered by {{brand}}",
+    "floorPlanHeading": "Floor plan",
+    "floorPlanLabel": "The room layout",
+    "floorPlanSummary_one": "{{count}} table in the room",
+    "floorPlanSummary_other": "{{count}} tables in the room"
   },
   "publicMenu": {
     "menuLabel": "Menu",
@@ -4685,7 +4689,9 @@
       "fixErrors": "Check the highlighted fields and try again.",
       "errorRequired": "Required",
       "errorInvalid": "Not a valid value",
-      "errorTooLong": "Too long"
+      "errorTooLong": "Too long",
+      "showFloorPlan": "Show my floor plan on my booking page",
+      "showFloorPlanHint": "Guests see a read-only map of your room before they book. Table names and guest details are never shown."
     },
     "account": {
       "title": "Account",

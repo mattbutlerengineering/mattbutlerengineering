@@ -14,6 +14,7 @@ import { useDocumentTitle } from "../hooks/useDocumentTitle.js";
 import styles from "./PublicBookingPage.module.css";
 import { homeUrl } from "../lib/host-brand.js";
 import { PageHeader } from "../components/PageHeader.js";
+import { FloorPlanPeek } from "../components/floor-plan/FloorPlanPeek.js";
 
 const BASE_URL = import.meta.env.VITE_API_URL ?? "";
 
@@ -85,6 +86,15 @@ function PublicBookingPageContent() {
     queryKey: ["publicVenueConfig", venueSlug],
     queryFn: () => publicApiClient.venues.getPublicConfig(venueSlug as string),
     enabled: !!venueSlug,
+    retry: false,
+  });
+
+  // Optional extra, opt-in per venue (#12538): only asked for when the public profile says so, so
+  // venues that have not opted in never trigger the request. A failure just means no peek.
+  const { data: floorPlanPeek } = useQuery({
+    queryKey: ["publicFloorPlanPeek", venueSlug],
+    queryFn: () => publicApiClient.availability.getPublicFloorPlanPeek(venueSlug as string),
+    enabled: !!venueSlug && venueConfig?.profile?.showFloorPlan === true,
     retry: false,
   });
 
@@ -207,6 +217,12 @@ function PublicBookingPageContent() {
           />
         </VenueThemeScope>
       </div>
+
+      {floorPlanPeek?.enabled && floorPlanPeek.tables.length > 0 ? (
+        <div className={styles.widgetWrapper}>
+          <FloorPlanPeek tables={floorPlanPeek.tables} />
+        </div>
+      ) : null}
 
       <footer className={styles.footer}>
         <Text variant="caption" color="tertiary" align="center">
