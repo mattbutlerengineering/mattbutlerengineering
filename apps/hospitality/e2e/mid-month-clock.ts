@@ -7,9 +7,22 @@ import type { Page } from "@playwright/test";
  */
 export const MID_MONTH_DAY = "2026-06-15";
 
-/** Pins the page's clock to noon on `MID_MONTH_DAY`; call it before the navigation under test. */
+/**
+ * The instant `pinMidMonth` pins the clock to: noon UTC on `MID_MONTH_DAY`. Built with
+ * `Date.UTC`, never a bare `"...T12:00:00"` string — that has no offset, so `Date` reads it
+ * against `process.env.TZ`, and on a zone far enough ahead of UTC "noon local" falls on the
+ * *previous* UTC calendar day. That silently detached the pinned instant from
+ * `dayOfNextMonth`'s UTC-only math, the exact day-boundary mismatch #12433 suspected behind
+ * `close-primary` staying stuck on "Choose a date" near a UTC midnight.
+ */
+export function midMonthInstant(): Date {
+  const [year, month, day] = MID_MONTH_DAY.split("-").map(Number) as [number, number, number];
+  return new Date(Date.UTC(year, month - 1, day, 12, 0, 0));
+}
+
+/** Pins the page's clock to noon UTC on `MID_MONTH_DAY`; call it before the navigation under test. */
 export async function pinMidMonth(page: Page): Promise<void> {
-  await page.clock.setFixedTime(new Date(`${MID_MONTH_DAY}T12:00:00`));
+  await page.clock.setFixedTime(midMonthInstant());
 }
 
 /** A day of the month after `MID_MONTH_DAY`'s, as `YYYY-MM-DD`: one "Next" away on the calendar. */
