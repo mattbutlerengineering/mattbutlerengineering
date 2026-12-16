@@ -9,7 +9,7 @@ import { test, expect } from "./fixtures.js";
  */
 async function selectTable1(page: Page): Promise<void> {
   await page
-    .locator('[class*="tableListStack"]')
+    .getByTestId("floor-plan-table-list")
     .getByRole("button", { name: "1", exact: true })
     .click();
 }
@@ -27,7 +27,7 @@ test.describe("CF-4: Floor plan editor", () => {
   test("can navigate to editor", async ({ mockedPage }) => {
     await mockedPage.goto("floor-plans");
 
-    const cards = mockedPage.locator('[class*="card"]');
+    const cards = mockedPage.getByTestId("floor-plan-card");
     const count = await cards.count();
 
     if (count > 0) {

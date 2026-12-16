@@ -456,7 +456,7 @@ test.describe("Availability scenarios (PRD 18)", () => {
     // until another date is picked, and the edit made before it stays in the form.
     await panel.getByRole("combobox", { name: "Starting" }).click();
     await pickerDay(counter.page, later).click();
-    await expect(panel.locator('[role="combobox"][value="10:00 PM"]')).toHaveCount(1);
+    await expect(panel.getByRole("combobox", { name: "Closes" }).first()).toHaveValue("10:00 PM");
     await expect(
       page.getByText(/^Applies to every date these hours cover, starting /)
     ).not.toHaveText(/starting today\.$/);

@@ -71,7 +71,7 @@ export async function firstPaint(page: Page): Promise<void> {
  */
 export async function calendarPaint(page: Page): Promise<void> {
   await page.goto("availability/calendar");
-  await expect(page.locator("button[data-date]").first()).toBeVisible();
+  await expect(page.getByTestId(/^availability-day-/).first()).toBeVisible();
 }
 
 /** The Availability rail's link to a page (the sidebar's "Availability sections"). */

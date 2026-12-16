@@ -1,6 +1,8 @@
 import type { Locator, Page, Request } from "@playwright/test";
 import { test, expect } from "./fixtures.js";
 import { localDay } from "./local-day.js";
+import { waitForPageIdle } from "./pages/page-idle.js";
+import { TimelinePage } from "./pages/timeline-page.js";
 
 /** Focus is on a strict descendant of `scope`, polled like a web-first assertion. */
 const expectFocusInside = (scope: Locator) =>
@@ -243,16 +245,6 @@ for (const { label, viewport, dialog: surfaceName } of SURFACES) {
 
     const surface = (page: Page) => page.getByRole("dialog", { name: surfaceName });
 
-    async function openWalkInFromPalette(page: Page) {
-      await page.keyboard.press("ControlOrMeta+k");
-      const palette = page.getByRole("dialog", { name: "Command palette", exact: true });
-      await palette.getByRole("combobox", { name: "Search commands", exact: true }).fill("walk");
-      await page.keyboard.press("Enter");
-      const dialog = page.getByRole("dialog", { name: "Seat walk-in" });
-      await expect(dialog).toBeVisible();
-      return dialog;
-    }
-
     test("opening the surface moves focus inside it", async ({ mockedPage }) => {
       await openDetailsDrawer(mockedPage, "res_e2e_002", surfaceName);
       await expectFocusInside(surface(mockedPage));
@@ -267,7 +259,7 @@ for (const { label, viewport, dialog: surfaceName } of SURFACES) {
 
     test("Cancel in the walk-in dialog leaves focus inside the surface", async ({ mockedPage }) => {
       await openDetailsDrawer(mockedPage, "res_e2e_002", surfaceName);
-      const dialog = await openWalkInFromPalette(mockedPage);
+      const dialog = await openWalkInFromPaletteAt(mockedPage);
       await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
       await expect(dialog).toHaveCount(0);
       await expectFocusInside(surface(mockedPage));
@@ -275,7 +267,7 @@ for (const { label, viewport, dialog: surfaceName } of SURFACES) {
 
     test("Escape in the walk-in dialog leaves focus inside the surface", async ({ mockedPage }) => {
       await openDetailsDrawer(mockedPage, "res_e2e_002", surfaceName);
-      const dialog = await openWalkInFromPalette(mockedPage);
+      const dialog = await openWalkInFromPaletteAt(mockedPage);
       await mockedPage.keyboard.press("Escape");
       await expect(dialog).toHaveCount(0);
       await expectFocusInside(surface(mockedPage));
@@ -285,7 +277,7 @@ for (const { label, viewport, dialog: surfaceName } of SURFACES) {
       mockedPage,
     }) => {
       await openDetailsDrawer(mockedPage, "res_e2e_002", surfaceName);
-      const dialog = await openWalkInFromPalette(mockedPage);
+      const dialog = await openWalkInFromPaletteAt(mockedPage);
       await dialog.getByRole("button", { name: "Seat now" }).click();
       await expect(dialog).toHaveCount(0);
       await expectModalFocus(mockedPage);
@@ -368,7 +360,7 @@ const TABLET = { width: 900, height: 1100 };
 const PHONE = { width: 375, height: 812 };
 const BOB = /\/api\/v1\/reservations\/res_e2e_002$/;
 
-const block = (page: Page, id: string) => page.getByTestId(`reservation-block-${id}`);
+const block = (page: Page, id: string) => new TimelinePage(page).block(id);
 
 async function loadTimeline(page: Page) {
   await page.clock.setFixedTime(new Date(`${localDay()}T19:30:00`));
@@ -407,11 +399,7 @@ function recordWrites(page: Page) {
 }
 
 async function openWalkInFromPaletteAt(page: Page) {
-  await page.keyboard.press("ControlOrMeta+k");
-  const palette = page.getByRole("dialog", { name: "Command palette", exact: true });
-  await palette.getByRole("combobox", { name: "Search commands", exact: true }).fill("walk");
-  await page.keyboard.press("Enter");
-  const dialog = page.getByRole("dialog", { name: "Seat walk-in" });
+  const dialog = await new TimelinePage(page).openWalkInFromPalette();
   await expect(dialog).toBeVisible();
   return dialog;
 }
@@ -459,11 +447,11 @@ test.describe("Resizing with a dialog open (#8029)", () => {
         const writes = recordWrites(mockedPage);
 
         await mockedPage.setViewportSize(TABLET);
-        await mockedPage.waitForTimeout(500);
+        await waitForPageIdle(mockedPage);
 
         await expectFocusInside(dialog);
         await mockedPage.keyboard.press("Enter");
-        await mockedPage.waitForTimeout(300);
+        await waitForPageIdle(mockedPage);
         // Enter acts in the dialog (on Mark No-Show its first control is Keep, which closes it).
         expect(writes).toEqual([]);
       });
@@ -479,7 +467,7 @@ test.describe("Resizing with a dialog open (#8029)", () => {
       await expect(dialog).toBeVisible();
 
       await mockedPage.setViewportSize(TABLET);
-      await mockedPage.waitForTimeout(500);
+      await waitForPageIdle(mockedPage);
       await expect(mockedPage.getByRole("dialog", { name: "Bob Smith" })).toHaveCount(0);
       await mockedPage.keyboard.press("Escape");
 
@@ -500,7 +488,7 @@ test.describe("Resizing with a dialog open (#8029)", () => {
 
       await mockedPage.setViewportSize(TABLET);
       await expect(palette).toHaveCount(0);
-      await mockedPage.waitForTimeout(500);
+      await waitForPageIdle(mockedPage);
 
       const sheet = mockedPage.getByRole("dialog", { name: "Bob Smith" });
       await expectFocusInside(sheet);
@@ -521,7 +509,7 @@ test.describe("Resizing with a dialog open (#8029)", () => {
       await expect(dialog).toBeVisible();
 
       await mockedPage.setViewportSize(DESKTOP);
-      await mockedPage.waitForTimeout(500);
+      await waitForPageIdle(mockedPage);
 
       await expectFocusInside(dialog);
     });
@@ -541,7 +529,7 @@ test.describe("Edit across a tablet-to-desktop resize (#8029)", () => {
       await expect(drawer).toBeVisible();
 
       await mockedPage.setViewportSize(DESKTOP);
-      await mockedPage.waitForTimeout(300);
+      await waitForPageIdle(mockedPage);
       if (how === "Save") await drawer.getByRole("button", { name: /^Save/ }).click();
       else await mockedPage.keyboard.press("Escape");
 
@@ -564,15 +552,34 @@ test.describe("Seat now over an open sheet (#8029)", () => {
     // runs late, so the new sheet is always up before the old one's focus restore fires. Installed
     // here, not in an init script: `page.clock` replaces requestAnimationFrame when it installs.
     await mockedPage.evaluate(() => {
-      window.requestAnimationFrame = (callback) =>
-        window.setTimeout(() => callback(performance.now()), 500);
-      window.cancelAnimationFrame = (frame) => window.clearTimeout(frame);
+      const pending = new Set<number>();
+      Object.assign(window, { pendingFrames: pending });
+      window.requestAnimationFrame = (callback) => {
+        const frame = window.setTimeout(() => {
+          pending.delete(frame);
+          callback(performance.now());
+        }, 500);
+        pending.add(frame);
+        return frame;
+      };
+      window.cancelAnimationFrame = (frame) => {
+        pending.delete(frame);
+        window.clearTimeout(frame);
+      };
     });
 
     await dialog.getByRole("button", { name: "Seat now" }).click();
     await expect(dialog).toHaveCount(0);
-    await mockedPage.waitForTimeout(1000);
 
+    await expectModalFocus(mockedPage);
+    // The old sheet's restore is one of the delayed frames: none may be left to fire.
+    await expect
+      .poll(() =>
+        mockedPage.evaluate(
+          () => (window as unknown as { pendingFrames: Set<number> }).pendingFrames.size
+        )
+      )
+      .toBe(0);
     await expectModalFocus(mockedPage);
     await expect(mockedPage.getByRole("dialog", { name: "Bob Smith" })).toHaveCount(0);
     await mockedPage.keyboard.press("Enter");
@@ -597,7 +604,7 @@ test.describe("Seat now over an open sheet (#8029)", () => {
         await dialog.getByRole("button", { name: "Seat now" }).click();
         await expect(dialog).toHaveCount(0);
         await mockedPage.keyboard.press("Enter");
-        await mockedPage.waitForTimeout(300);
+        await waitForPageIdle(mockedPage);
         const walkInOnly = writes.filter((write) => !write.includes("partySize"));
         list.release("ok");
 
@@ -628,7 +635,7 @@ test.describe("A Seat Guest response that arrives late (#8029)", () => {
       await expect(block(mockedPage, "res_e2e_003")).toBeFocused();
       seat.release("ok");
       await expect(mockedPage.getByRole("status").first()).toContainText("Seated");
-      await mockedPage.waitForTimeout(300);
+      await waitForPageIdle(mockedPage);
 
       await expect(block(mockedPage, "res_e2e_003")).toBeFocused();
     });
@@ -650,7 +657,7 @@ test.describe("A Seat Guest response that arrives late (#8029)", () => {
         const dialog = await openWalkInFromPaletteAt(mockedPage);
         seat.release("ok");
         await expect(mockedPage.getByRole("status").first()).toContainText("Seated");
-        await mockedPage.waitForTimeout(300);
+        await waitForPageIdle(mockedPage);
 
         await expectFocusInside(dialog);
       });
@@ -668,7 +675,7 @@ test.describe("A Seat Guest response that arrives late (#8029)", () => {
         await expect(
           mockedPage.getByRole("dialog", { name: surface }).getByRole("alert")
         ).toHaveCount(1);
-        await mockedPage.waitForTimeout(300);
+        await waitForPageIdle(mockedPage);
 
         await expectFocusInside(dialog);
       });
@@ -685,7 +692,7 @@ test.describe("A Seat Guest response that arrives late (#8029)", () => {
 
         await mockedPage.keyboard.press("Escape");
         // Longer than the Drawer's exit, which would keep it visible for a while.
-        await mockedPage.waitForTimeout(1000);
+        await waitForPageIdle(mockedPage);
         await expect(details).toBeVisible();
         seat.release("fail");
 
@@ -705,7 +712,7 @@ test.describe("A Seat Guest response that arrives late (#8029)", () => {
         seat.release("ok");
         await expect(details.getByRole("button", { name: "Seat Guest" })).toHaveCount(0);
         // Longer than the Drawer's exit: focus must not have been on a panel on its way out.
-        await mockedPage.waitForTimeout(1000);
+        await waitForPageIdle(mockedPage);
 
         await expect(details).toBeVisible();
         await expect(mockedPage.getByTestId("reservation-edit")).toBeFocused();
@@ -809,8 +816,10 @@ test.describe("A table status result under an overlay (#8029)", () => {
     await sheet.getByRole("button", { name: "Cancel reservation", exact: true }).click();
     const dialog = mockedPage.getByRole("dialog", { name: "Cancel Reservation" });
     await expect(dialog).toBeVisible();
+    const answered = mockedPage.waitForResponse((r) => r.url().endsWith("/status"));
     status.release("ok");
-    await mockedPage.waitForTimeout(500);
+    await answered;
+    await waitForPageIdle(mockedPage);
 
     await expectFocusInside(dialog);
   });
@@ -825,8 +834,10 @@ test.describe("A table status result under an overlay (#8029)", () => {
     await block(mockedPage, "res_e2e_002").click();
     const sheet = mockedPage.getByRole("dialog", { name: "Bob Smith" });
     await expectFocusInside(sheet);
+    const answered = mockedPage.waitForResponse((r) => r.url().endsWith("/status"));
     status.release("ok");
-    await mockedPage.waitForTimeout(500);
+    await answered;
+    await waitForPageIdle(mockedPage);
 
     await expectFocusInside(sheet);
   });
@@ -838,7 +849,7 @@ const SHEET_AND_SIDEBAR = [
   ["desktop", DESKTOP],
 ] as const;
 
-const walkInBlock = (page: Page) => page.getByTestId(/^reservation-block-res_e2e_walkin_/);
+const walkInBlock = (page: Page) => new TimelinePage(page).walkInBlock;
 
 const seatNowOverIt = async (page: Page) => {
   const walkIn = await openWalkInFromPaletteAt(page);
@@ -868,8 +879,10 @@ test.describe("A confirmation stays with its party (#8031)", () => {
           await expect.poll(() => save.held.length).toBe(1);
 
           await seatNowOverIt(mockedPage);
+          const answered = mockedPage.waitForResponse((r) => url.test(r.url()));
           save.release("ok");
-          await mockedPage.waitForTimeout(500);
+          await answered;
+          await waitForPageIdle(mockedPage);
 
           await expect(dialog).toHaveCount(0);
         });
@@ -912,7 +925,7 @@ test.describe("A seat stays with its party (#8031)", () => {
       await expect(mockedPage.getByRole("alert")).toHaveCount(1);
 
       await seatNowOverIt(mockedPage);
-      await mockedPage.waitForTimeout(700);
+      await waitForPageIdle(mockedPage);
 
       await expect(mockedPage.getByRole("alert")).toHaveCount(0);
       await expectModalFocus(mockedPage);
@@ -929,7 +942,7 @@ test.describe("A seat stays with its party (#8031)", () => {
       await expect.poll(() => seat.held.length).toBe(1);
 
       await seatNowOverIt(mockedPage);
-      await mockedPage.waitForTimeout(700);
+      await waitForPageIdle(mockedPage);
       await expect(mockedPage.getByTestId("reservation-edit")).toBeEnabled();
       await mockedPage.keyboard.press("Escape");
       await expectNoModal(mockedPage);
@@ -1029,10 +1042,10 @@ test.describe("A resize during a seat (#8031)", () => {
         await expect.poll(() => seat.held.length).toBe(1);
 
         await mockedPage.setViewportSize(to);
-        await mockedPage.waitForTimeout(500);
+        await waitForPageIdle(mockedPage);
         if (surface) {
           await mockedPage.keyboard.press("Escape");
-          await mockedPage.waitForTimeout(1000);
+          await waitForPageIdle(mockedPage);
           await expect(mockedPage.getByRole("dialog", { name: surface })).toBeVisible();
         }
         seat.release("fail");
@@ -1066,7 +1079,7 @@ test.describe("A late response under the walk-in dialog (#8031)", () => {
 
         save.release("ok");
         await expect(drawer).toHaveCount(0);
-        await mockedPage.waitForTimeout(300);
+        await waitForPageIdle(mockedPage);
 
         await expectFocusInside(walkIn);
       });
@@ -1089,11 +1102,11 @@ test.describe("A late response under the walk-in dialog (#8031)", () => {
 
           save.release("fail");
           await expect(dialog.getByRole("alert")).toHaveCount(1);
-          await mockedPage.waitForTimeout(300);
+          await waitForPageIdle(mockedPage);
 
           await expectFocusInside(walkIn);
           await mockedPage.keyboard.press("Enter");
-          await mockedPage.waitForTimeout(300);
+          await waitForPageIdle(mockedPage);
           expect(save.held.length).toBe(1);
           await expect(walkIn).toBeVisible();
         });
@@ -1110,7 +1123,7 @@ test.describe("A late response under the walk-in dialog (#8031)", () => {
 
           save.release("ok");
           await expect(dialog).toHaveCount(0);
-          await mockedPage.waitForTimeout(500);
+          await waitForPageIdle(mockedPage);
 
           await expect(walkIn).toBeVisible();
           await expectFocusInside(walkIn);
@@ -1194,6 +1207,7 @@ test.describe("A late seat failure's message (#8031)", () => {
   const notifications = (page: Page) => page.getByRole("region", { name: "Notifications" });
 
   test("stays long enough to read", async ({ mockedPage }) => {
+    await mockedPage.clock.install();
     const seat = await holdRequests(mockedPage, BOB, "PATCH");
     await loadTimeline(mockedPage);
     await block(mockedPage, "res_e2e_002").click();
@@ -1203,7 +1217,7 @@ test.describe("A late seat failure's message (#8031)", () => {
     seat.release("fail");
 
     await expect(notifications(mockedPage).getByText(SEAT_MESSAGE)).toBeVisible();
-    await mockedPage.waitForTimeout(6000);
+    await mockedPage.clock.runFor(6000);
     await expect(notifications(mockedPage).getByText(SEAT_MESSAGE)).toBeVisible();
   });
 
@@ -1233,7 +1247,7 @@ test.describe("A late seat success leaves focus where the Host took it (#8031)",
   };
   const settled = async (page: Page) => {
     await expect(page.getByRole("status").first()).toContainText("Seated");
-    await page.waitForTimeout(400);
+    await waitForPageIdle(page);
   };
 
   test.describe("at desktop width", () => {
@@ -1272,7 +1286,7 @@ test.describe("A late seat success leaves focus where the Host took it (#8031)",
       const previous = mockedPage.getByRole("button", { name: "Previous day" });
       await previous.click();
       await expect(block(mockedPage, "res_e2e_002")).toHaveCount(1);
-      await mockedPage.waitForTimeout(300);
+      await waitForPageIdle(mockedPage);
 
       await expect(previous).toBeFocused();
     });
@@ -1284,13 +1298,13 @@ test.describe("A late seat success leaves focus where the Host took it (#8031)",
     test("on the new party's block, after Seat now and Escape", async ({ mockedPage }) => {
       const seat = await holdSeat(mockedPage);
       await seatNowOverIt(mockedPage);
-      await mockedPage.waitForTimeout(700);
+      await waitForPageIdle(mockedPage);
       await mockedPage.keyboard.press("Escape");
       await expectNoModal(mockedPage);
       // Past the closed sheet's own focus restore, which would otherwise undo this. The test puts
       // focus on the block itself: it proves the late seat leaves focus there, and nothing about
       // where Escape lands.
-      await mockedPage.waitForTimeout(300);
+      await waitForPageIdle(mockedPage);
       await walkInBlock(mockedPage).focus();
       seat.release("ok");
       await settled(mockedPage);
@@ -1387,7 +1401,7 @@ test.describe("A failed save with the details surface under its dialog (#8031)",
 
       save.release("fail");
       await expect(dialog.getByRole("alert")).toHaveCount(1);
-      await mockedPage.waitForTimeout(300);
+      await waitForPageIdle(mockedPage);
 
       await expect(search).toBeFocused();
     });
@@ -1398,8 +1412,8 @@ test.describe("A failed save with the details surface under its dialog (#8031)",
 test.describe("A table status change (#8031)", () => {
   test.use({ viewport: DESKTOP });
 
-  for (const delay of [50, 500]) {
-    test(`returns focus to its trigger when the response takes ${delay} ms`, async ({
+  for (const menu of ["still closing", "gone"] as const) {
+    test(`returns focus to its trigger when the response lands with the menu ${menu}`, async ({
       mockedPage,
     }) => {
       await loadTimeline(mockedPage);
@@ -1410,7 +1424,7 @@ test.describe("A table status change (#8031)", () => {
       await mockedPage.getByRole("menuitem").first().click();
       await expect.poll(() => status.held.length).toBe(1);
 
-      await mockedPage.waitForTimeout(delay);
+      if (menu === "gone") await expect(mockedPage.getByRole("menu")).toHaveCount(0);
       status.release("ok");
 
       await expect(mockedPage.getByRole("menu")).toHaveCount(0);
@@ -1426,6 +1440,7 @@ test.describe("A walk-in whose refetch takes over 10 s (#8031)", () => {
   const OVER_THE_LIMIT_MS = 11_000;
 
   async function seatWithRefetchHeld(page: Page) {
+    await page.clock.install();
     await loadTimeline(page);
     await expect(block(page, "res_e2e_002")).toHaveCount(1);
     const refetch = await holdRequests(page, /\/api\/v1\/reservations(\?.*)?$/, "GET");
@@ -1434,7 +1449,7 @@ test.describe("A walk-in whose refetch takes over 10 s (#8031)", () => {
     await expect(walkIn).toHaveCount(0);
     await expect.poll(() => refetch.held.length).toBeGreaterThan(0);
     await expect(walkInBlock(page)).toHaveCount(0);
-    await page.waitForTimeout(OVER_THE_LIMIT_MS);
+    await page.clock.runFor(OVER_THE_LIMIT_MS);
     return refetch;
   }
 
@@ -1456,7 +1471,7 @@ test.describe("A walk-in whose refetch takes over 10 s (#8031)", () => {
     await previous.focus();
     refetch.release("ok");
     await expect(walkInBlock(mockedPage)).toHaveCount(1);
-    await mockedPage.waitForTimeout(300);
+    await waitForPageIdle(mockedPage);
 
     await expect(previous).toBeFocused();
   });

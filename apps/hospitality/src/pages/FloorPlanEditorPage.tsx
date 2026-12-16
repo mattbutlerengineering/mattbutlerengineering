@@ -475,7 +475,7 @@ function LiveFloorPlanEditorPage() {
             <Heading className={styles.tableListTitle}>
               {t("floorPlan.editor.allTables", { n: tables.length })}
             </Heading>
-            <div className={styles.tableListStack}>
+            <div className={styles.tableListStack} data-testid="floor-plan-table-list">
               {tables.map((table) => (
                 <Button
                   key={table.id}

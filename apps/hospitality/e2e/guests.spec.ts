@@ -24,7 +24,7 @@ test.describe("CF-7: Guest directory and search", () => {
     const searchInput = mockedPage.getByPlaceholder("Search guests...");
     await searchInput.fill("Test");
 
-    const liveRegion = mockedPage.locator('[aria-live="polite"]', { hasText: /guest/ });
+    const liveRegion = mockedPage.getByRole("status").filter({ hasText: /guest/ });
     await expect(liveRegion.first()).toBeVisible();
   });
 
@@ -66,7 +66,7 @@ test.describe("CF-7: Guest directory and search", () => {
 
     await dialog.getByRole("button", { name: "Cancel" }).click();
 
-    await expect(dialog).not.toBeVisible();
+    await expect(dialog).toBeHidden();
   });
 
   test("clicking a guest opens detail drawer", async ({ mockedPage }) => {

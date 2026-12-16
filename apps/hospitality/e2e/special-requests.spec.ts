@@ -259,7 +259,9 @@ test.describe("The host ticket carries the same words", () => {
         locale,
       ] as const);
       await mockedPage.goto("timeline");
-      await expect(mockedPage.locator("html")).toHaveAttribute("lang", locale);
+      await expect
+        .poll(() => mockedPage.evaluate(() => document.documentElement.lang))
+        .toBe(locale);
       await mockedPage.getByTestId(`reservation-block-${BOB}`).click();
       const sidebar = mockedPage.getByTestId("reservation-detail-sidebar");
       const group = sidebar.getByRole("group", { name: copy.label });

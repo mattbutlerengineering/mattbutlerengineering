@@ -77,13 +77,13 @@ test.describe("A migrated venue", () => {
       )
     ).toBeVisible();
     await expect(page.getByRole("grid")).toBeVisible();
-    expect(await page.locator("body").innerText()).not.toMatch(/Thu–Fri hours/);
+    await expect(page.getByText(/Thu–Fri hours/)).toHaveCount(0);
     // Seasonal hours, a page of its own (the old Schedules tab), lists no set at all.
     await page.goto("availability/seasonal");
     await expect(
       page.getByText("No seasonal hours. Add hours for a season or a period, such as summer.")
     ).toBeVisible();
-    expect(await page.locator("body").innerText()).not.toMatch(/Thu–Fri hours/);
+    await expect(page.getByText(/Thu–Fri hours/)).toHaveCount(0);
   });
 
   test("a venue not yet collapsed still lists its day-named schedule", async ({

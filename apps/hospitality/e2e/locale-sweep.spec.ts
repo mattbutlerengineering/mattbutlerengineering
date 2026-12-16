@@ -1162,7 +1162,9 @@ for (const locale of LOCALES) {
               await expect(page.getByTestId("waitlist-row-wl_sweep_1")).toBeVisible();
               await expect(page.getByTestId("floor-plan-canvas-wrapper")).toBeVisible();
             }
-            await expect(page.locator("html")).toHaveAttribute("lang", locale);
+            await expect
+              .poll(() => page.evaluate(() => document.documentElement.lang))
+              .toBe(locale);
             await sweep(page, locale, route, null, userTextFor(route));
             if (hasSearchField(route)) {
               await expectSearchPlaceholderFits(page, locale, route, viewport);
@@ -1184,7 +1186,7 @@ sweepTest.describe("Search placeholders — en-US", () => {
         `${route} @ ${viewport.width}x${viewport.height}`,
         async ({ mockedPage: page, unmocked }) => {
           await openGatedRoute(page, unmocked, "en-US", route, viewport);
-          await expect(page.locator("html")).toHaveAttribute("lang", "en-US");
+          await expect.poll(() => page.evaluate(() => document.documentElement.lang)).toBe("en-US");
           await expectSearchPlaceholderFits(page, "en-US", route, viewport);
           expect(unmocked, `${route}: requests no mock answered`).toEqual([]);
         }

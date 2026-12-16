@@ -225,6 +225,7 @@ export function FloorPlansPage() {
                 key={floorPlan.id}
                 className={`${styles.card} ${edge["cardEdge"] ?? ""}`}
                 {...identityProps("floorPlan")}
+                data-testid="floor-plan-card"
               >
                 <Button
                   variant="ghost"
