@@ -4,15 +4,16 @@ Page inventory, key components and the E2E spec inventory, moved out of [CLAUDE.
 
 ## Pages
 
-| Page              | Route            | Description                                                                |
-| ----------------- | ---------------- | -------------------------------------------------------------------------- |
-| HomePage          | `/`              | Landing: hero, proof strip, projects, contact                              |
-| StatusPage        | `/status`        | Real-time health dashboard for APIs and static sites                       |
-| MetricsPage       | `/metrics`       | ACMM quality metrics dashboard                                             |
-| ObservabilityPage | `/observability` | Static explainer: what Sentry, Langfuse, Grafana and OpenTelemetry collect |
-| ShippedIndexPage  | `/shipped`       | Index of every feature the factory shipped, newest first                   |
-| ShippedStoryPage  | `/shipped/:slug` | One shipped feature: proposal → children → PR verdicts                     |
-| NotFoundPage      | `*`              | 404 with suggested links                                                   |
+| Page                   | Route                    | Description                                                                |
+| ---------------------- | ------------------------ | -------------------------------------------------------------------------- |
+| HomePage               | `/`                      | Landing: hero, proof strip, projects, contact                              |
+| StatusPage             | `/status`                | Real-time health dashboard for APIs and static sites                       |
+| MetricsPage            | `/metrics`               | ACMM quality metrics dashboard                                             |
+| ObservabilityPage      | `/observability`         | Static explainer: what Sentry, Langfuse, Grafana and OpenTelemetry collect |
+| ShippedIndexPage       | `/shipped`               | Index of every feature the factory shipped, newest first                   |
+| ShippedStoryPage       | `/shipped/:slug`         | One shipped feature: proposal → children → PR verdicts                     |
+| WorkChatFillsFormsPage | `/work/chat-fills-forms` | Hand-written case study of the Fill with chat feature                      |
+| NotFoundPage           | `*`                      | 404 with suggested links                                                   |
 
 ## Key Components
 
