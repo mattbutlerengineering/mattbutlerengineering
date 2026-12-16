@@ -4,6 +4,7 @@ import {
   smokeTestsRanAndFailed,
   isRegressionTransition,
   shouldAutoRevert,
+  isTestOnlyChange,
 } from "../rollback-smoke-test-gate.mjs";
 
 describe("smokeTestsRanAndFailed", () => {
@@ -314,5 +315,52 @@ describe("auto-rollback.yml skip branches are exhaustive", () => {
     // It must NOT also claim the standing-red case, or the two notices overlap
     // and the log stops distinguishing "never ran" from "was already red".
     expect(unverified).not.toContain("should_auto_revert");
+  });
+});
+
+describe("isTestOnlyChange (#12554)", () => {
+  it.each([
+    ["tests/smoke/smoke.spec.ts", "tests/smoke/rialto-demo-routes.json"],
+    ["apps/rialto-web/src/routes.test.tsx"],
+    ["scripts/__tests__/a.test.mjs", "services/reservations/src/test/setup.ts"],
+    ["apps/hospitality/e2e/helpers/mock.ts"],
+    ["services/reservations/src/lib/__fixtures__/brand/a.json"],
+  ])("is true when every changed file is a test file: %s", (...files) => {
+    expect(isTestOnlyChange(files)).toBe(true);
+  });
+
+  it.each([
+    ["apps/rialto-web/src/routes.tsx"],
+    ["tests/smoke/smoke.spec.ts", "apps/rialto-web/src/routes.tsx"],
+    [".github/workflows/post-deploy-check.yml"],
+    ["apps/rialto-web/src/pages/test/index.tsx"],
+    ["apps/rialto-web/public/openapi.spec.json"],
+  ])("is false when any changed file can reach production: %s", (...files) => {
+    expect(isTestOnlyChange(files)).toBe(false);
+  });
+
+  it("fails toward rollback when the file list is empty or unreadable", () => {
+    expect(isTestOnlyChange([])).toBe(false);
+    expect(isTestOnlyChange(undefined)).toBe(false);
+  });
+});
+
+describe("auto-rollback.yml test-only interlock (#12554)", () => {
+  const workflow = readFileSync(
+    new URL("../../.github/workflows/auto-rollback.yml", import.meta.url),
+    "utf8"
+  );
+
+  it("hands the deployed commit to the gate", () => {
+    expect(workflow).toContain('--commit "$HEAD_SHA"');
+  });
+
+  it("does not open a revert PR for a test-only commit", () => {
+    const step = workflow.slice(workflow.indexOf("- name: Create revert PR"));
+    expect(step.split("env:")[0]).toContain("steps.smoke-gate.outputs.test_only != 'true'");
+  });
+
+  it("says why it skipped", () => {
+    expect(workflow).toContain("Skip rollback (test-only commit)");
   });
 });

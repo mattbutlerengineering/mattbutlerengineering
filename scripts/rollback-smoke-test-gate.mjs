@@ -65,7 +65,7 @@
  * mean no revert.
  *
  * Usage:
- *   node scripts/rollback-smoke-test-gate.mjs --run-id <id>
+ *   node scripts/rollback-smoke-test-gate.mjs --run-id <id> [--commit <sha>]
  * Prints `smoke_tests_ran_and_failed=true|false` to stdout for the caller
  * to append directly to `$GITHUB_OUTPUT`.
  */
@@ -172,6 +172,45 @@ export function shouldAutoRevert(currentJobs, previousJobs) {
   return smokeTestsRanAndFailed(currentJobs) && isRegressionTransition(currentJobs, previousJobs);
 }
 
+/** Paths that are never deployed. */
+const TEST_PATH_PATTERNS = [
+  /\.(test|spec)\.[cm]?[jt]sx?$/,
+  /(^|\/)(__tests__|__mocks__|__fixtures__|__snapshots__)\//,
+  /(^|\/)src\/test\//,
+  /^(apps|packages|services)\/[^/]+\/e2e\//,
+  /^tests\//,
+];
+
+/**
+ * Does the commit touch test files only (#12554)? An empty or unknown file
+ * list is `false`: without evidence, the rollback gate stays as it was.
+ *
+ * @param {string[]|undefined} files
+ * @returns {boolean}
+ */
+export function isTestOnlyChange(files) {
+  if (!Array.isArray(files) || files.length === 0) return false;
+  return files.every((file) => TEST_PATH_PATTERNS.some((pattern) => pattern.test(file)));
+}
+
+/**
+ * @param {string|null} sha
+ * @returns {string[]} empty on any failure
+ */
+function changedFiles(sha) {
+  if (!sha) return [];
+  try {
+    return execFileSync("git", ["diff-tree", "--no-commit-id", "--name-only", "-r", sha], {
+      encoding: "utf-8",
+    })
+      .split("\n")
+      .filter(Boolean);
+  } catch (error) {
+    console.error(`Failed to list the files of ${sha}: ${error.message}`);
+    return [];
+  }
+}
+
 /**
  * Fetch a run's jobs. Returns `[]` on any failure — the callers treat an
  * empty list as "no evidence", which fails closed in both directions.
@@ -236,12 +275,13 @@ function findPreviousRun(runId) {
 
 /**
  * CLI entry: resolves this run's jobs and the previous completed run's jobs,
- * then prints the three decisions for the caller to append directly to
+ * then prints the decisions for the caller to append directly to
  * `$GITHUB_OUTPUT`:
  *
  *   smoke_tests_ran_and_failed=  is the failure genuine evidence at all
  *   regression_transition=       did a genuine failure go success -> failure
  *   should_auto_revert=          both of the above (what the workflow gates on)
+ *   test_only=                   the commit changed only test files (vetoes it)
  *
  * Degrades to `false` on any fetch/parse error rather than throwing, since
  * "don't assume it's safe to auto-revert" is the safe default either way.
@@ -255,6 +295,9 @@ function run() {
     console.error("Usage: rollback-smoke-test-gate.mjs --run-id <id>");
     process.exit(1);
   }
+
+  const commitIdx = args.indexOf("--commit");
+  const commit = commitIdx !== -1 ? args[commitIdx + 1] : null;
 
   const currentJobs = fetchJobs(runId);
   const previousRun = findPreviousRun(runId);
@@ -275,13 +318,14 @@ function run() {
     );
   }
 
-  // One emit, not three: the AI-antipattern ratchet counts console.log
-  // occurrences, and three lines of one output block is one write.
+  // One emit, not four: the AI-antipattern ratchet counts console.log
+  // occurrences, and four lines of one output block is one write.
   console.log(
     [
       `smoke_tests_ran_and_failed=${genuine}`,
       `regression_transition=${transition}`,
       `should_auto_revert=${shouldAutoRevert(currentJobs, previousJobs)}`,
+      `test_only=${isTestOnlyChange(changedFiles(commit))}`,
     ].join("\n")
   );
 }
