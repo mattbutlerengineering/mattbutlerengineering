@@ -4,7 +4,7 @@ import { REPO_STATS } from "./repo-stats.js";
 
 describe("PROJECTS", () => {
   it("has the correct number of projects", () => {
-    expect(PROJECTS).toHaveLength(4);
+    expect(PROJECTS).toHaveLength(5);
   });
 
   it("each project has required fields", () => {

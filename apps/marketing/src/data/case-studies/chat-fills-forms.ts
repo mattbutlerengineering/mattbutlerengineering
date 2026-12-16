@@ -136,6 +136,7 @@ export const CASE_STUDY = {
     ],
   },
   links: [
+    { label: "Try the agent run review prototype", href: "/rialto/examples/agent-run-review" },
     {
       label: "Read the agent design guide behind these rules",
       href: "/rialto/components/agent-design-guide",

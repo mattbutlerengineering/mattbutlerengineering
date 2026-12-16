@@ -28,6 +28,15 @@ export const PROJECTS: Project[] = [
     cta: "Read the case study",
   },
   {
+    title: "Review an agent's run",
+    description:
+      "An interactive prototype: read the plan, watch the steps, edit the changes, apply and undo. " +
+      "Scripted, so nothing calls a model.",
+    stack: ["Prototype", "React", "Rialto", "AI interaction design"],
+    href: "/rialto/examples/agent-run-review",
+    cta: "Try the prototype",
+  },
+  {
     title: "Rialto Design System",
     description:
       `A precision component library with ${REPO_STATS.rialtoComponents} components built on a warm neutral token system. ` +

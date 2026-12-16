@@ -358,6 +358,7 @@ const RAW_PAGE_ENTRIES: RawPageEntry[] = [
       })),
   },
   { id: "example-booking-confirmed", label: "Booking Confirmed", category: "Examples" },
+  { id: "example-agent-run-review", label: "Agent Run Review", category: "Examples" },
   { id: "example-booking-failed", label: "Booking Failed", category: "Examples" },
   { id: "example-pricing-table", label: "Pricing Table", category: "Examples" },
   // Labelled "Demo" so the sidebar does not list "Command Palette" twice
