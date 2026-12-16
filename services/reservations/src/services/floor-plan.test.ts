@@ -271,6 +271,33 @@ describe("floorPlanService", () => {
       expect(rows.every((r) => r.isActive === expected)).toBe(true);
     });
 
+    it("copies each table's features (#12516)", async () => {
+      const createMany = vi.fn().mockResolvedValue({ count: 1 });
+      const base = makePrismaFloorPlan();
+      const source = { ...base, tables: base.tables.map((t) => ({ ...t, features: ["window"] })) };
+      vi.mocked(prisma.floorPlan.findFirst).mockResolvedValueOnce(source as never);
+      vi.mocked(prisma.floorPlan.findMany).mockResolvedValueOnce([] as never);
+      vi.mocked(prisma.$transaction).mockImplementationOnce(
+        async (fn: (tx: any) => Promise<unknown>) =>
+          fn({
+            $executeRawUnsafe: vi.fn().mockResolvedValue(0),
+            $executeRaw: vi.fn().mockResolvedValue(0),
+            floorPlan: {
+              create: vi.fn().mockResolvedValue({ id: "fp-2" }),
+              count: vi.fn().mockResolvedValue(1),
+              findUnique: vi.fn().mockResolvedValue(makePrismaFloorPlan({ id: "fp-2" })),
+            },
+            table: { findMany: vi.fn().mockResolvedValue([]), createMany },
+          })
+      );
+
+      await floorPlanService.clone("fp-1");
+
+      const rows = createMany.mock.calls[0]![0].data as Array<{ features: string[] }>;
+      expect(rows.length).toBeGreaterThan(0);
+      expect(rows.every((r) => r.features[0] === "window")).toBe(true);
+    });
+
     it("handles name collisions by appending copy number", async () => {
       const createMany = vi.fn().mockResolvedValue({ count: 1 });
       const source = makePrismaFloorPlan();
