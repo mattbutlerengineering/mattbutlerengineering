@@ -300,6 +300,7 @@ function WaitlistRow({
   tables,
   venueId,
   onNotified,
+  onGone,
   onCancelled,
   onSeated,
 }: {
@@ -307,6 +308,7 @@ function WaitlistRow({
   tables: Table[];
   venueId: string;
   onNotified: (entry: WaitlistEntry) => void;
+  onGone: (entry: WaitlistEntry) => void;
   onCancelled: (entry: WaitlistEntry) => void;
   onSeated: (entry: WaitlistEntry, reservation: Reservation, tableName: string) => void;
 }) {
@@ -341,12 +343,11 @@ function WaitlistRow({
       await notify(entry.id);
       onNotified(entry);
     } catch (err) {
-      // A 409 means nothing was sent, but not that the tap failed: another
-      // host's notify already won the race, or the entry stopped waiting in
-      // the meantime (#12443) — either way the row leaves the list on the
-      // next refetch, same as a sent notify.
+      // A 409 means this tap sent nothing (#12443). "not-waiting": the party was seated,
+      // cancelled or expired, so no text went out. Otherwise another host's notify won the race.
       if (err instanceof ApiClientError && err.statusCode === 409) {
-        onNotified(entry);
+        if (err.problemDetails.code === "not-waiting") onGone(entry);
+        else onNotified(entry);
         return;
       }
       setFailure(actionFailure(t("waitlist.row.notNotified"), err));
@@ -552,6 +553,15 @@ export function WaitlistPage() {
     focusAfterRemoval(entry);
   };
 
+  const handleGone = (entry: WaitlistEntry) => {
+    const sentence = t("hostStand.text.announce.gone", { name: entry.guestName });
+    announce(sentence);
+    toast({ variant: "default", title: sentence });
+    // A failed mutation invalidates nothing, so ask for the list that no longer has this row.
+    void refetch();
+    focusAfterRemoval(entry);
+  };
+
   const handleCancelled = (entry: WaitlistEntry) => {
     announce(t("waitlist.announce.removed", { name: entry.guestName }));
     focusAfterRemoval(entry);
@@ -642,6 +652,7 @@ export function WaitlistPage() {
                 tables={tables ?? []}
                 venueId={selectedVenueId ?? ""}
                 onNotified={handleNotified}
+                onGone={handleGone}
                 onCancelled={handleCancelled}
                 onSeated={handleSeated}
               />
