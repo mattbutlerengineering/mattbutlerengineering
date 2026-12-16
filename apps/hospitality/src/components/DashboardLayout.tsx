@@ -11,9 +11,7 @@ import {
   ChatPanel,
   Kbd,
   Button,
-  Stack,
   Text,
-  Heading,
 } from "@mattbutlerengineering/rialto";
 import type { BreadcrumbItem } from "@mattbutlerengineering/rialto";
 import { registry } from "@mbe/rialto-catalog";
@@ -47,6 +45,7 @@ import { useIsAdmin } from "../hooks/useIsAdmin.js";
 import { LoadingPage } from "../pages/LoadingPage.js";
 import { describeApiError } from "../lib/describe-api-error.js";
 import { ErrorRetryBanner } from "./ErrorRetryBanner.js";
+import { BrokenPage } from "./error-page/BrokenPage.js";
 import { DashboardSidebar } from "./DashboardSidebar.js";
 import { FeedbackControl } from "./FeedbackControl.js";
 import { LocalePicker } from "./LocalePicker/index.js";
@@ -559,26 +558,7 @@ function DashboardLayoutInner() {
                   </svg>
                 </Button>
               </div>
-              <ErrorBoundary
-                fallback={
-                  <Stack
-                    align="center"
-                    justify="center"
-                    gap="md"
-                    style={{
-                      padding: "var(--rialto-space-xl)",
-                      textAlign: "center",
-                      minHeight: "400px",
-                    }}
-                  >
-                    <Heading level={2}>{t("layout.errorHeading")}</Heading>
-                    <Text color="secondary">{t("layout.errorBody")}</Text>
-                    <Button variant="secondary" onClick={() => window.location.reload()}>
-                      {t("layout.reload")}
-                    </Button>
-                  </Stack>
-                }
-              >
+              <ErrorBoundary fallback={<BrokenPage />}>
                 <PageIdentityScope resource={resourceForPath(location.pathname, location.search)}>
                   <Outlet />
                 </PageIdentityScope>

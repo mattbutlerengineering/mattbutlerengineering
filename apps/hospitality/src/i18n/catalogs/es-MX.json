@@ -569,10 +569,7 @@
     "openSidebar": "Abrir barra lateral",
     "closeSidebar": "Cerrar barra lateral",
     "search": "Buscar",
-    "ctrlKey": "Ctrl",
-    "errorHeading": "Algo salió mal",
-    "errorBody": "Ocurrió un error inesperado en esta página.",
-    "reload": "Recargar"
+    "ctrlKey": "Ctrl"
   },
   "floorPlan": {
     "proposal": {
@@ -2084,6 +2081,23 @@
     "currentVenue": "Local actual: {{name}}. Haz clic para cambiar",
     "selectVenue": "Seleccionar local",
     "addVenue": "Agregar local"
+  },
+  "errorPage": {
+    "forbidden": {
+      "title": "Esa puerta es solo para el personal.",
+      "message": "Tu cuenta no tiene la llave de este cuarto. Si debería tenerla, pídela a quien administra tu local.",
+      "action": "Volver al servicio de esta noche"
+    },
+    "busy": {
+      "title": "Estamos a reventar.",
+      "message": "Llegaron demasiados pedidos a la vez. Espera un minuto y vuelve a intentarlo.",
+      "action": "Reintentar"
+    },
+    "broken": {
+      "title": "A la cocina se le cayó un plato.",
+      "message": "Algo se rompió de nuestro lado. Recarga para servirte uno nuevo.",
+      "action": "Recargar"
+    }
   },
   "notFound": {
     "message": "Esta mesa no está en el plano de esta noche. Esa página nunca llegó al libro de reservas.",

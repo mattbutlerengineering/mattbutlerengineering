@@ -12,6 +12,7 @@ import { App, CallbackRedirect } from "./App";
 import { AuthConfigError } from "./components/AuthConfigError";
 import { GuestSurface } from "./components/GuestSurface";
 import { LoadingPage } from "./pages/LoadingPage";
+import { RouteErrorPage } from "./components/error-page/RouteErrorPage.js";
 import { RequireAdmin } from "./components/RequireAdmin";
 import { validateAuthConfig } from "./constants/auth";
 import { currentHostConfig, legacyPathRedirect } from "./lib/host-brand.js";
@@ -692,7 +693,7 @@ const router = createBrowserRouter(
         },
       ],
     },
-  ],
+  ].map((route) => ({ ...route, errorElement: <RouteErrorPage /> })),
   { basename: HOST.basename }
 );
 

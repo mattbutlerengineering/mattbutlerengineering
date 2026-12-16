@@ -49,3 +49,32 @@
 .guestLink {
   color: var(--rialto-link-color);
 }
+
+.art {
+  display: block;
+  inline-size: min(100%, 14rem);
+  margin: 0 auto var(--rialto-space-md);
+}
+
+/* Cut paper: flat fills, each sheet lifted off the one behind it. */
+.art path,
+.art circle {
+  filter: drop-shadow(var(--rialto-shadow-sm));
+}
+
+.paperSheet {
+  fill: var(--rialto-surface-recessed);
+}
+
+.paperAccent {
+  fill: var(--rialto-accent);
+}
+
+.paperInk {
+  fill: var(--rialto-text-secondary);
+}
+
+/* An error page that replaces the whole app has no shell to space it. */
+.standalone {
+  padding: var(--rialto-space-xl);
+}

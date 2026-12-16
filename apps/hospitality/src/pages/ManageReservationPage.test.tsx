@@ -380,6 +380,26 @@ describe("ManageReservationPage", () => {
     });
   });
   describe("retryable load-error state", () => {
+    it.each([408, 429])(
+      "says the house is busy, not that the link is bad, on a %i",
+      async (code) => {
+        mockSearchParams.set("token", "valid-token-abc");
+        mockFetch.mockImplementation(async () =>
+          makeErrorResponse(code, { status: code, detail: "slow down" })
+        );
+
+        renderPage();
+
+        await screen.findByRole(
+          "heading",
+          { name: "We're slammed right now." },
+          { timeout: 15_000 }
+        );
+        expect(screen.getByRole("button", { name: "Try again" })).toBeDefined();
+      },
+      20_000
+    );
+
     it("shows a retry action for a server error, not the invalid-link message", async () => {
       mockSearchParams.set("token", "valid-token-abc");
       mockFetch.mockResolvedValueOnce(

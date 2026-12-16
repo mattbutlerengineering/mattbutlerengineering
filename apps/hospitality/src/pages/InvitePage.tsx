@@ -10,6 +10,8 @@ import { PageHeader } from "../components/PageHeader.js";
 import { WidgetLocaleScope, WidgetLocalePicker } from "../components/booking-widget/index.js";
 import { formatLocalTime, formatLongDateWithYear } from "../utils/format.js";
 import { buildReservationIcs, downloadIcsFile } from "../utils/ics.js";
+import { ErrorPage } from "../components/error-page/ErrorPage.js";
+import { isBusyError } from "../components/error-page/is-busy-error.js";
 import styles from "./InvitePage.module.css";
 
 const API_BASE = import.meta.env.VITE_API_URL ?? "";
@@ -18,7 +20,7 @@ const API_BASE = import.meta.env.VITE_API_URL ?? "";
 const ASSUMED_DURATION_MS = 2 * 60 * 60 * 1000;
 
 class InviteLoadError extends Error {
-  constructor(public readonly type: "ended" | "notFound" | "error") {
+  constructor(public readonly type: "ended" | "notFound" | "busy" | "error") {
     super(type);
     this.name = "InviteLoadError";
   }
@@ -104,6 +106,7 @@ function InvitePageContent() {
         return await api.reservations.getInvite(token);
       } catch (err) {
         if (err instanceof ApiClientError) {
+          if (isBusyError(err)) throw new InviteLoadError("busy");
           if (err.statusCode === 410) throw new InviteLoadError("ended");
           // Any other client error (404, etc.) means the token itself is bad; a server
           // error or network failure (caught below) is transient, not a dead link.
@@ -169,6 +172,16 @@ function InvitePageContent() {
 
   if (!data) {
     const kind = error instanceof InviteLoadError ? error.type : "error";
+    if (kind === "busy") {
+      return (
+        <main>
+          <ErrorPage
+            kind="busy"
+            action={<Button onClick={() => void refetch()}>{t("errorPage.busy.action")}</Button>}
+          />
+        </main>
+      );
+    }
     if (kind === "error") {
       return (
         <EndedState

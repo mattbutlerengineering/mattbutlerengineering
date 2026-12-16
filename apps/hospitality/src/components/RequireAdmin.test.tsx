@@ -38,13 +38,17 @@ describe("RequireAdmin", () => {
     expect(screen.queryByText("Dashboard Home")).toBeNull();
   });
 
-  it("redirects non-admins away from the admin page (#3069)", () => {
+  it("shows non-admins a 403 page with a way back, not the panel (#3069, #12469)", () => {
     vi.mocked(useIsAdmin).mockReturnValue(false);
 
     renderGuarded();
 
     // A hand-typed /admin URL must not reach the Users panel.
     expect(screen.queryByText("Admin Panel")).toBeNull();
-    expect(screen.getByText("Dashboard Home")).toBeDefined();
+    expect(screen.getByRole("heading", { name: "That door is staff-only." })).toBeDefined();
+    expect(screen.getByRole("link", { name: "Back to tonight's service" })).toHaveAttribute(
+      "href",
+      "/timeline"
+    );
   });
 });
