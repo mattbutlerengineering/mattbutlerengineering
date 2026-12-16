@@ -59,6 +59,11 @@
       "limit": "8.2 kB"
     },
     {
+      "name": "Public booking page (lazy chunk: the page plus the opt-in floor-plan peek; crossed the 5 kB coverage floor with the peek, #12538; 6.2 kB raw, 2.58 kB gzip measured in CI)",
+      "path": "dist/assets/PublicBookingPage-*.js",
+      "limit": "3 kB"
+    },
+    {
       "name": "Floor Plan Editor (lazy chunk; raised from 6.8 kB for the chat proposal panel, Apply and Blocked list, #10620; 8.3 kB brotlied measured; raised to 8.7 kB for the seat-tag picker, #12501, 8.5 kB measured)",
       "path": "dist/assets/FloorPlanEditorPage-*.js",
       "limit": "8.7 kB"
