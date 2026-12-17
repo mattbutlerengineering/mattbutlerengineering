@@ -1,6 +1,8 @@
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures.js";
 import { localDay } from "./local-day.js";
+import { waitForPageIdle } from "./pages/page-idle.js";
+import { TimelinePage } from "./pages/timeline-page.js";
 
 // #8046: Seat now over Bob's open details surface opens the walk-in's surface. Escape on it must
 // land focus on the walk-in's block, the party whose surface was just closed, never Bob's.
@@ -9,7 +11,6 @@ const PHONE = { label: "phone", size: { width: 375, height: 812 }, surface: "Res
 const TABLET = { label: "tablet", size: { width: 900, height: 1100 }, surface: "Bob Smith" };
 const VIEWPORTS = [PHONE, TABLET];
 
-const WALK_IN_BLOCK = '[data-testid^="reservation-block-res_e2e_walkin_"]';
 const MODAL = '[role="dialog"][aria-modal="true"]';
 
 /** Opens Bob's details, then Seat now from the palette: the walk-in's surface is up over Bob's. */
@@ -20,13 +21,7 @@ async function seatWalkInOverBob(page: Page, { size, surface }: typeof PHONE) {
   await page.getByTestId("reservation-block-res_e2e_002").click();
   await expect(page.getByRole("dialog", { name: surface })).toBeVisible();
 
-  await page.keyboard.press("ControlOrMeta+k");
-  await page
-    .getByRole("dialog", { name: "Command palette", exact: true })
-    .getByRole("combobox", { name: "Search commands", exact: true })
-    .fill("walk");
-  await page.keyboard.press("Enter");
-  const walkIn = page.getByRole("dialog", { name: "Seat walk-in" });
+  const walkIn = await new TimelinePage(page).openWalkInFromPalette();
   await walkIn.getByRole("button", { name: "Seat now" }).click();
   await expect(walkIn).toHaveCount(0);
   await expect(page.locator(`${MODAL} :focus`)).toHaveCount(1);
@@ -35,7 +30,7 @@ async function seatWalkInOverBob(page: Page, { size, surface }: typeof PHONE) {
 async function settleAfterClose(page: Page) {
   await expect(page.locator(MODAL)).toHaveCount(0);
   // Past the closed surface's own focus restore, which would otherwise undo an earlier landing.
-  await page.waitForTimeout(500);
+  await waitForPageIdle(page);
 }
 
 for (const viewport of VIEWPORTS) {
@@ -47,7 +42,7 @@ for (const viewport of VIEWPORTS) {
     await mockedPage.keyboard.press("Escape");
 
     await settleAfterClose(mockedPage);
-    await expect(mockedPage.locator(WALK_IN_BLOCK)).toBeFocused();
+    await expect(new TimelinePage(mockedPage).walkInBlock).toBeFocused();
     await expect(mockedPage.getByTestId("reservation-block-res_e2e_002")).not.toBeFocused();
   });
 }
@@ -61,7 +56,7 @@ test("Cancel after Seat now lands on the walk-in's block at phone width (#8098)"
   await dialog.getByRole("button", { name: "Cancel Reservation", exact: true }).click();
 
   await settleAfterClose(mockedPage);
-  await expect(mockedPage.locator(WALK_IN_BLOCK)).toBeFocused();
+  await expect(new TimelinePage(mockedPage).walkInBlock).toBeFocused();
   await expect(mockedPage.getByTestId("reservation-block-res_e2e_002")).not.toBeFocused();
 });
 
@@ -74,6 +69,6 @@ test("Mark No-Show after Seat now lands on the walk-in's block at tablet width (
   await dialog.getByRole("button", { name: "Mark No-Show", exact: true }).click();
 
   await settleAfterClose(mockedPage);
-  await expect(mockedPage.locator(WALK_IN_BLOCK)).toBeFocused();
+  await expect(new TimelinePage(mockedPage).walkInBlock).toBeFocused();
   await expect(mockedPage.getByTestId("reservation-block-res_e2e_002")).not.toBeFocused();
 });

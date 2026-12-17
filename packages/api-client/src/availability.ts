@@ -79,6 +79,44 @@ export type CreateClosuresRequest = z.input<typeof CreateClosuresBodySchema>;
 /** What `setTonight` sends; `decisions` defaults to none. */
 export type SetTonightRequest = z.input<typeof SetTonightBodySchema>;
 
+/** One table on the guest map: only what a guest may see. */
+export interface PublicTableMapTable {
+  id: string;
+  name: string;
+  shapeMetadata: {
+    x?: number;
+    y?: number;
+    width?: number;
+    height?: number;
+    rotation?: number;
+    shape?: string;
+    color?: string;
+  } | null;
+  capacity: number;
+  features: string[];
+  available: boolean;
+}
+
+export interface PublicTableMap {
+  enabled: boolean;
+  tables: PublicTableMapTable[];
+}
+
+/** One table on the public floor-plan peek: geometry only, no name, capacity or status. */
+export interface PublicFloorPlanPeekTable {
+  shape: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  rotation?: number;
+}
+
+export interface PublicFloorPlanPeek {
+  enabled: boolean;
+  tables: PublicFloorPlanPeekTable[];
+}
+
 export class AvailabilityClient {
   constructor(private client: ApiClient) {}
 
@@ -133,6 +171,27 @@ export class AvailabilityClient {
       params: { slug },
       query: { date: params.date, partySize: String(params.partySize) },
     });
+  }
+
+  /**
+   * The venue's tables for one slot and which are free (Choose Your Table).
+   * `time` is the slot's ISO start exactly as the availability listing gives it.
+   * `enabled` is false when the venue has not turned guest table choice on.
+   */
+  async getPublicTableMap(
+    slug: string,
+    params: { date: string; time: string; partySize: number }
+  ): Promise<PublicTableMap> {
+    return this.client.getOne<PublicTableMap>(`/public/v1/venues/${slug}/table-map`, {
+      date: params.date,
+      time: params.time,
+      partySize: String(params.partySize),
+    });
+  }
+
+  /** The venue's read-only floor-plan layout; `enabled` is false unless the venue opted in. */
+  async getPublicFloorPlanPeek(slug: string): Promise<PublicFloorPlanPeek> {
+    return this.client.getOne<PublicFloorPlanPeek>(`/public/v1/venues/${slug}/floor-plan-peek`);
   }
 
   /**
@@ -563,7 +622,7 @@ export class HoldsClient {
    */
   async createForVenue(
     slug: string,
-    data: { date: string; startTime: string; partySize: number }
+    data: { date: string; startTime: string; partySize: number; tableId?: string }
   ): Promise<{ hold: ReservationHold; sessionId: string }> {
     const response = await this.client.request<{ data: ReservationHold }>(publicHoldsPath(slug), {
       method: "POST",

@@ -320,7 +320,7 @@ test.describe("Offline-first shell (#4189)", () => {
     await expect(page.getByTestId("floor-plan-stale-indicator")).toBeVisible();
     // The table itself (from the `floor-plans-list`/`tables-list` fixtures,
     // always mocked-successful) keeps rendering regardless of status data.
-    await expect(page.locator("canvas").first()).toBeVisible();
+    await expect(page.getByTestId("floor-plan-canvas")).toBeVisible();
 
     // ── Phase 3: reconnect — fresh data resumes, indicators clear ────
     await context.setOffline(false);

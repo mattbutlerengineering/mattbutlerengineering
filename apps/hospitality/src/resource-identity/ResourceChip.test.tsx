@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { render } from "@testing-library/react";
 import { ResourceChip } from "./ResourceChip.js";
-import { RESOURCE_IDS, identityOf } from "./registry.js";
+import { CONCEPT_IDS, RESOURCE_IDS, identityOf } from "./registry.js";
 
 describe("ResourceChip", () => {
   it("draws the resource's own sticker in its slot, hidden from assistive tech", () => {
@@ -16,6 +16,22 @@ describe("ResourceChip", () => {
       expect(svg?.getAttribute("viewBox")).toBe("0 0 48 48");
       expect(svg?.querySelector("[data-sticker]")?.childElementCount, id).toBeGreaterThan(0);
       expect(svg?.querySelector(".lucide"), id).toBeNull();
+      unmount();
+    }
+  });
+
+  it("draws a concept's sticker in the neutral slot, with the same shadow, hidden from assistive tech", () => {
+    for (const id of CONCEPT_IDS) {
+      const { container, unmount } = render(<ResourceChip resource={id} size={20} />);
+      const svg = container.querySelector("svg[data-identity]");
+      expect(svg, id).not.toBeNull();
+      expect(svg?.getAttribute("data-identity"), id).toBe("none");
+      expect(svg?.getAttribute("data-resource")).toBe(id);
+      expect(svg?.getAttribute("aria-hidden")).toBe("true");
+      expect(svg?.querySelector("[data-sticker]")?.getAttribute("data-identity")).toBe("none");
+      expect(svg?.querySelector("[data-sticker-shadow]")?.innerHTML).toBe(
+        svg?.querySelector("[data-sticker]")?.innerHTML
+      );
       unmount();
     }
   });

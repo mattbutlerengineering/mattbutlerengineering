@@ -106,7 +106,7 @@ test.describe("Hospitality waitlist [6/6]: add -> list -> seat", () => {
     // The success toast carries the same sentence and a "View on Timeline" action that opens
     // today's Timeline with the walk-in reservation selected (its id from the walk-in response).
     const notifications = mockedPage.getByRole("region", { name: "Notifications" });
-    await notifications.getByRole("button", { name: "View on Timeline", exact: true }).click();
+    await notifications.getByRole("button", { name: "View on Timeline" }).click();
     await expect(mockedPage).toHaveURL(
       /\/hospitality\/timeline\?date=\d{4}-\d{2}-\d{2}&selected=res_e2e_walkin_\d+$/
     );

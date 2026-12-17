@@ -259,6 +259,19 @@ async function generateTimeSlots(
   return (await getDayAvailability(venueId, date, partySize, durationOverride, options)).slots;
 }
 
+/**
+ * The tables a guest may pick for one slot of a day listing: those the engine
+ * found free and unblocked, and only when the slot is offered, so a free table
+ * in a paced-out, closed or out-of-window slot is never returned. Reading the
+ * same slot list as the booking widget keeps the table map and the time picker
+ * from disagreeing (a slot is available if and only if this returns a table).
+ * `time` is the slot's ISO start, as listed in `TimeSlot.time`.
+ */
+export function availableTablesAt(slots: readonly TimeSlot[], time: string): AvailableTable[] {
+  const slot = slots.find((s) => s.time === time);
+  return slot?.available ? (slot.tables ?? []) : [];
+}
+
 /** The dates from `startDate` to `endDate` inclusive, capped at {@link MAX_RANGE_DAYS} past the start. */
 function rangeDates(startDate: string, endDate: string): string[] {
   const span = Math.ceil((Date.parse(endDate) - Date.parse(startDate)) / MS_PER_DAY);

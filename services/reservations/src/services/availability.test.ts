@@ -33,7 +33,7 @@ vi.mock("./database.js", async () => {
 });
 
 import * as availability from "@mbe/availability";
-import { availabilityService, fetchConflictData } from "./availability.js";
+import { availabilityService, availableTablesAt, fetchConflictData } from "./availability.js";
 import { prisma } from "./database.js";
 import { bookableTableWhere } from "./bookable-tables.js";
 import { NOT_BOOKED_STATUSES, activeHoldWindow } from "./slot-rules.js";
@@ -1189,5 +1189,137 @@ describe("fetchConflictData", () => {
       { where: { expiresAt: { gt: Date } } } | undefined;
     if (!holdWhere) throw new Error("expected a reservationHold.findMany call");
     expect(holdWhere.where.expiresAt).toEqual(activeHoldWindow(holdWhere.where.expiresAt.gt));
+  });
+});
+
+describe("availableTablesAt", () => {
+  const DATE = "2026-05-05";
+  const SLOT = "2026-05-05T22:00:00.000Z"; // 18:00 America/New_York
+
+  /** One day of slots for a party of 2 over the given tables, reservations, holds and venue overrides. */
+  async function daySlots(
+    tables: unknown[],
+    reservations: unknown[] = [],
+    holds: unknown[] = [],
+    venue: Record<string, unknown> = {},
+    partySize = 2
+  ) {
+    vi.mocked(prisma.venue.findUnique).mockResolvedValueOnce(makePrismaVenue(venue) as never);
+    vi.mocked(prisma.table.findMany).mockResolvedValueOnce(tables as never);
+    vi.mocked(prisma.reservation.findMany).mockResolvedValueOnce(reservations as never);
+    vi.mocked(prisma.reservationHold.findMany).mockResolvedValueOnce(holds as never);
+    return (await availabilityService.getDayAvailability(VENUE_ID, DATE, partySize)).slots;
+  }
+
+  const booking = (tableId: string, start: string, end: string) => ({
+    id: `r-${tableId}`,
+    tableId,
+    startTime: new Date(start),
+    endTime: new Date(end),
+    partySize: 2,
+  });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("returns a table that fits and has no conflict", async () => {
+    const slots = await daySlots([makePrismaTable({ id: "t1" })]);
+
+    expect(availableTablesAt(slots, SLOT).map((t) => t.id)).toEqual(["t1"]);
+  });
+
+  it("leaves out a table a reservation overlaps", async () => {
+    const slots = await daySlots(
+      [makePrismaTable({ id: "t1" }), makePrismaTable({ id: "t2" })],
+      [booking("t1", "2026-05-05T21:00:00Z", "2026-05-05T22:30:00Z")]
+    );
+
+    expect(availableTablesAt(slots, SLOT).map((t) => t.id)).toEqual(["t2"]);
+  });
+
+  it("leaves out a table with an active hold and keeps one whose hold expired", async () => {
+    const hold = (tableId: string, expiresAt: string) => ({
+      ...booking(tableId, "2026-05-05T21:30:00Z", "2026-05-05T23:00:00Z"),
+      id: `h-${tableId}`,
+      expiresAt: new Date(expiresAt),
+    });
+    const slots = await daySlots(
+      [makePrismaTable({ id: "active" }), makePrismaTable({ id: "expired" })],
+      [],
+      [hold("active", "2026-05-01T12:10:00Z"), hold("expired", "2026-05-01T11:50:00Z")]
+    );
+
+    expect(availableTablesAt(slots, SLOT).map((t) => t.id)).toEqual(["expired"]);
+  });
+
+  it("keeps a table whose reservation ends exactly at the slot start", async () => {
+    const slots = await daySlots(
+      [makePrismaTable({ id: "t1" })],
+      [booking("t1", "2026-05-05T20:30:00Z", SLOT)]
+    );
+
+    expect(availableTablesAt(slots, SLOT).map((t) => t.id)).toEqual(["t1"]);
+  });
+
+  it("returns nothing for a free table in a paced-out slot", async () => {
+    const slots = await daySlots([makePrismaTable({ id: "t1" })], [], [], {
+      settings: { pacingRules: [{ maxCoversPerSlot: 1 }] },
+    });
+
+    expect(slots.find((s) => s.time === SLOT)?.available).toBe(false);
+    expect(availableTablesAt(slots, SLOT)).toEqual([]);
+  });
+
+  it("returns nothing when the party is larger than every table", async () => {
+    const slots = await daySlots(
+      [makePrismaTable({ id: "t1", capacity: 4, maxCovers: 4 })],
+      [],
+      [],
+      {},
+      12
+    );
+
+    expect(availableTablesAt(slots, SLOT)).toEqual([]);
+  });
+
+  it("returns nothing for a venue with no tables", async () => {
+    const slots = await daySlots([]);
+
+    expect(availableTablesAt(slots, SLOT)).toEqual([]);
+  });
+
+  it("returns nothing for a time that is not a slot", async () => {
+    const slots = await daySlots([makePrismaTable({ id: "t1" })]);
+
+    expect(availableTablesAt(slots, "2026-05-05T22:07:00.000Z")).toEqual([]);
+  });
+
+  it("agrees with the slot list on every slot of every fixture", async () => {
+    const t = (id: string) => makePrismaTable({ id });
+    const fixtures = [
+      { tables: [t("a")] },
+      {
+        tables: [t("a"), t("b")],
+        reservations: [booking("a", "2026-05-05T21:00:00Z", "2026-05-05T23:00:00Z")],
+      },
+      {
+        tables: [t("a"), t("b")],
+        reservations: [
+          booking("a", "2026-05-05T15:00:00Z", "2026-05-06T02:00:00Z"),
+          booking("b", "2026-05-05T21:00:00Z", "2026-05-05T23:00:00Z"),
+        ],
+      },
+      { tables: [t("a")], venue: { settings: { pacingRules: [{ maxCoversPerSlot: 2 }] } } },
+      { tables: [] },
+    ];
+
+    for (const f of fixtures) {
+      const slots = await daySlots(f.tables, f.reservations, [], f.venue);
+      if (f.tables.length > 0) expect(slots.length).toBeGreaterThan(0);
+      for (const slot of slots) {
+        expect(availableTablesAt(slots, slot.time).length > 0).toBe(slot.available);
+      }
+    }
   });
 });

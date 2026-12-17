@@ -1,6 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import { test, expect } from "./fixtures.js";
 import { buildAvailabilityConfigFixture, buildVenueTeamFixture } from "./api-mocks.js";
+import { chooseRadio } from "./helpers/choose-radio.js";
 import { mockClosures } from "./helpers/close-mock.js";
 import type { AvailabilityConfigResponse } from "./helpers/close-mock.js";
 import { mockEmptyVenue } from "./helpers/empty-venue-mock.js";
@@ -258,7 +259,11 @@ test.describe("Availability scenarios (PRD 18)", () => {
     await counter.page.getByRole("button", { name: "Next month" }).click();
     await pickerDay(counter.page, holiday).click();
     await dialog.getByTestId("close-primary").click(); // Next
-    await dialog.getByRole("radio", { name: /Cancel, notify & refund/ }).check({ force: true });
+    await chooseRadio(
+      dialog,
+      dialog.getByRole("radio", { name: /Cancel, notify & refund/ }),
+      "Cancel, notify & refund"
+    );
     await dialog.getByTestId("close-primary").click();
 
     await expect.poll(() => state.saved()).not.toBeNull();
@@ -343,7 +348,11 @@ test.describe("Availability scenarios (PRD 18)", () => {
     await expect(pickerDay(page, to)).toBeVisible();
     await pickerDay(counter.page, to).click();
     await dialog.getByTestId("close-primary").click(); // Next
-    await dialog.getByRole("radio", { name: /Cancel, notify & refund/ }).check({ force: true });
+    await chooseRadio(
+      dialog,
+      dialog.getByRole("radio", { name: /Cancel, notify & refund/ }),
+      "Cancel, notify & refund"
+    );
     await dialog.getByTestId("close-primary").click();
 
     await expect.poll(() => state.saved()).not.toBeNull();
@@ -447,7 +456,16 @@ test.describe("Availability scenarios (PRD 18)", () => {
     // until another date is picked, and the edit made before it stays in the form.
     await panel.getByRole("combobox", { name: "Starting" }).click();
     await pickerDay(counter.page, later).click();
-    await expect(panel.locator('[role="combobox"][value="10:00 PM"]')).toHaveCount(1);
+    await expect
+      .poll(() =>
+        panel
+          .getByRole("combobox")
+          .evaluateAll(
+            (fields) =>
+              fields.filter((field) => (field as HTMLInputElement).value === "10:00 PM").length
+          )
+      )
+      .toBe(1);
     await expect(
       page.getByText(/^Applies to every date these hours cover, starting /)
     ).not.toHaveText(/starting today\.$/);

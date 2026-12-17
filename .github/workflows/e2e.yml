@@ -207,7 +207,7 @@ jobs:
           esac
 
       - name: Install pnpm
-        run: npm install -g pnpm@9
+        uses: pnpm/action-setup@a8198c4bff370c8506180b035930dea56dbd5288 # v5
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -289,9 +289,11 @@ jobs:
       # of a crash (issue #3309). Bounded retry so a broken container fails
       # fast with a one-line cause instead of a 49% test-failure smear.
       - name: Wait for Redis
+        env:
+          REDIS_CONTAINER: ${{ job.services.redis.id }}
         run: |
           for _ in $(seq 1 30); do
-            reply=$(docker exec ${{ job.services.redis.id }} redis-cli ping 2>/dev/null || true)
+            reply=$(docker exec "${REDIS_CONTAINER}" redis-cli ping 2>/dev/null || true)
             if [ "$reply" = "PONG" ]; then
               echo "redis healthy (PING -> PONG)"
               exit 0
@@ -344,8 +346,10 @@ jobs:
           E2E_AUTH_PASSWORD: ${{ secrets.E2E_AUTH_PASSWORD }}
 
       - name: Run E2E tests
-        run: pnpm --dir apps/hospitality test:e2e --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+        run: pnpm --dir apps/hospitality test:e2e --shard="${SHARD}/${SHARD_TOTAL}"
         env:
+          SHARD: ${{ matrix.shard }}
+          SHARD_TOTAL: ${{ strategy.job-total }}
           # Test-count share of each shard, in shard order (#10014). Shards are
           # contiguous slices of the file-ordered tests, and 1:1:1 gave
           # 22.4 / 11.8 / 15.2 min (run 46069938962) because the availability
@@ -616,7 +620,7 @@ jobs:
           persist-credentials: false
 
       - name: Install pnpm
-        run: npm install -g pnpm@9
+        uses: pnpm/action-setup@a8198c4bff370c8506180b035930dea56dbd5288 # v5
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -705,7 +709,7 @@ jobs:
           persist-credentials: false
 
       - name: Install pnpm
-        run: npm install -g pnpm@9
+        uses: pnpm/action-setup@a8198c4bff370c8506180b035930dea56dbd5288 # v5
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:

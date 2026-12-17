@@ -19,7 +19,7 @@
 import { z } from "zod";
 
 import { OccasionSchema, SeatingPreferenceSchema, ReservationStatusSchema } from "./reservation.js";
-import { TableStatusSchema, TableShapeMetadataSchema } from "./floor-plan.js";
+import { TableStatusSchema, TableShapeMetadataSchema, TableFeaturesSchema } from "./floor-plan.js";
 import { FloorMaterialSchema } from "./floor-plan-section.js";
 import { VenueProfileSchema, VenueThemeSchema } from "./venue.js";
 import { ServiceDateSchema } from "./availability-config.js";
@@ -374,6 +374,7 @@ export const CreateTableBodySchema = z
     venueId: z.string().describe("ID of the venue this table belongs to").optional(),
     floorPlanId: z.string().describe("Floor plan to place the table on").optional(),
     shapeMetadata: TableShapeMetadataSchema.describe("Canvas shape and position").optional(),
+    features: TableFeaturesSchema.describe("Seat tags (window, booth, ...)").optional(),
   })
   .describe("Table creation payload");
 
@@ -408,6 +409,7 @@ export const UpdateTableBodySchema = z
     shapeMetadata: TableShapeMetadataSchema.nullable()
       .describe("Canvas shape/position, or null to clear")
       .optional(),
+    features: TableFeaturesSchema.describe("Seat tags; replaces the current set").optional(),
   })
   .describe("Fields to update");
 
@@ -473,6 +475,7 @@ export const UpdateVenueBodySchema = z
       .optional(),
     operatingHours: JsonObjectSchema.nullable().optional(),
     settings: VenueSettingsBodySchema.nullable().optional(),
+    guestTableChoice: z.boolean().optional(),
   })
   .describe("Fields to update");
 
@@ -500,15 +503,16 @@ export const PublicAvailabilityQuerySchema = z.object({
     .optional(),
 });
 
+/** Guest table map (#12503): `time` is the slot's ISO start, exactly as the availability route lists it. */
+export const PublicTableMapQuerySchema = z.object({
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  time: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})?$/),
+  partySize: z.string(),
+});
+
 export const PublicAvailabilityDatesQuerySchema = z.object({
   from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-});
-
-export const PublicDepositBodySchema = z.object({
-  reservationId: z.string().min(1),
-  guestEmail: z.email().optional(),
-  guestName: z.string().optional(),
 });
 
 export const PublicGuestRecognitionQuerySchema = z.object({
@@ -530,6 +534,8 @@ export const PublicHoldBodySchema = z.object({
   // (#4979 left the two disagreeing: any venue configured above 20 could
   // select a size the widget treats as bookable but this route still 400s).
   partySize: z.number().int().min(1).max(100),
+  // A guest-chosen table (Choose Your Table). Omitted, the hold auto-picks as before.
+  tableId: z.string().min(1).optional(),
 });
 
 /**
@@ -558,6 +564,12 @@ export const GUEST_PHONE_MAX_LENGTH = 32;
  * widget's shared notes field keeps one limit across both public endpoints.
  */
 export const GUEST_NOTES_MAX_LENGTH = 500;
+
+export const PublicDepositBodySchema = z.object({
+  reservationId: z.string().min(1),
+  guestEmail: z.email().max(GUEST_EMAIL_MAX_LENGTH).optional(),
+  guestName: z.string().max(GUEST_NAME_MAX_LENGTH).optional(),
+});
 
 /**
  * Body for the public hold-confirm route (`POST
@@ -621,6 +633,6 @@ export const PublicUnsubscribeQuerySchema = z.object({
 export const PublicWaitlistBodySchema = z.object({
   venueId: z.string(),
   partySize: z.number().int().min(1),
-  guestName: z.string().regex(/\S/),
-  guestPhone: z.string(),
+  guestName: z.string().regex(/\S/).max(GUEST_NAME_MAX_LENGTH),
+  guestPhone: z.string().max(GUEST_PHONE_MAX_LENGTH),
 });

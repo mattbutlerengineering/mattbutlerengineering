@@ -457,6 +457,8 @@ to a single worker without worktree isolation in cloud and keep the local
   can, so doc-rot leaves files an open `(mbe-auditor)` PR touches alone.
 - **Hands passing PRs to `reviewed-merge.yml`** per [`routines/fix-protocol.md`](./routines/fix-protocol.md); never merges in-session. One PR titled `docs: weekly rot sweep <date>`;
   `ready` issues only for rot it could not safely fix itself.
+- **Liveness is a heartbeat** on #6211, posted on every fire, because a clean week
+  opens no PR (#12598).
 - **Zero changes is a successful run.** The prompt explicitly forbids padding the
   PR with cosmetic rewording — rot means _wrong_, not unpolished.
 

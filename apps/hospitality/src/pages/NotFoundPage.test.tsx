@@ -12,7 +12,7 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
   ),
   Stack: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
   Text: ({ children, as }: { children: React.ReactNode; as?: string }) => {
-    return as === "h1" ? <h1>{children}</h1> : <p>{children}</p>;
+    return as === "h1" ? <h1 tabIndex={-1}>{children}</h1> : <p>{children}</p>;
   },
   Button: ({ children }: { children: React.ReactNode }) => <button>{children}</button>,
 }));
@@ -49,7 +49,9 @@ describe("NotFoundPage", () => {
     expect(link).toHaveAttribute("href", "/timeline");
     expect(link.querySelector("button")).toBeNull();
     expect(screen.queryByRole("button")).toBeNull();
-    expect(container.querySelectorAll("a, button, [tabindex]")).toHaveLength(1);
+    expect(container.querySelectorAll('a, button, [tabindex]:not([tabindex="-1"])')).toHaveLength(
+      1
+    );
   });
 
   it("tears the page for staff and guests, keeping the way out on the sheet (#11298)", () => {
@@ -64,6 +66,15 @@ describe("NotFoundPage", () => {
       expect(sheet.getByRole("link")).toBeInTheDocument();
       unmount();
     }
+  });
+
+  it.each([false, true])("focuses the heading (guest: %s)", (guest) => {
+    render(
+      <MemoryRouter>
+        <NotFoundPage guest={guest} />
+      </MemoryRouter>
+    );
+    expect(screen.getByRole("heading")).toHaveFocus();
   });
 
   describe("guest variant (#9990)", () => {

@@ -190,6 +190,163 @@ function probeAgainstBaseline(target, fn) {
 }
 
 /**
+ * Append an inert comment to EVERY `target`, run `fn`, restore all of them
+ * byte-identically. The single-target `appendProbe` above spawns one dry-run
+ * per file; batching lets one dry-run answer for a whole set.
+ *
+ * Restore is all-or-nothing and runs for every file that was written, so a
+ * throw part-way through the writes cannot leave the tree dirty. A restore
+ * failure outranks any assertion error from `fn` for the reason `appendProbe`
+ * gives: a dirty tree poisons every later hash comparison.
+ */
+function appendProbes(targets, fn) {
+  const originals = new Map();
+  let result;
+  let fnError;
+  try {
+    for (const target of targets) {
+      const original = readFileSync(target);
+      originals.set(target, original);
+      atomicWrite(
+        target,
+        Buffer.concat([
+          original,
+          Buffer.from(`\n<!-- turbo-input-hash-probe ${process.pid}-${Date.now()} -->\n`),
+        ])
+      );
+    }
+    result = fn();
+  } catch (error) {
+    fnError = error;
+  } finally {
+    for (const [target, original] of originals) atomicWrite(target, original);
+  }
+  const unrestored = [...originals].filter(([t, o]) => !readFileSync(t).equals(o)).map(([t]) => t);
+  if (unrestored.length > 0) {
+    throw new Error(`failed to restore byte-identically: ${unrestored.join(", ")}`, {
+      cause: fnError,
+    });
+  }
+  if (fnError) throw fnError;
+  return result;
+}
+
+/**
+ * Every package whose `turbo.json` narrows `test`/`test:coverage` inputs so
+ * that docs its own vitest suite never reads are not hashed, with those docs.
+ *
+ * The per-package evidence for each entry — which grep proved the suite reads
+ * no `.md`, and which file's one-line append was measured to move the hash
+ * before the exclusion landed — stays in the doc comment above that package's
+ * `<pkg>TestHashes()` helper below.
+ *
+ * Three docs are deliberately ABSENT because their own suite does read them,
+ * so their edit must move the hash: `services/reservations/CLAUDE.md`,
+ * `apps/hospitality/docs/ARCHITECTURE.md` and
+ * `apps/gen/docs/template-coverage-audit.md`. Those keep their own
+ * `probeAgainstBaseline` probes in the blocks below.
+ */
+const UNREAD_DOCS = {
+  "@mbe/users-service": ["services/users/docs/reference.md"],
+  "@mbe/database": ["packages/database/CLAUDE.md"],
+  "@mbe/agent-core": ["packages/agent-core/CLAUDE.md", "packages/agent-core/README.md"],
+  "@mbe/agent-service": ["services/agent/CLAUDE.md", "services/agent/README.md"],
+  "@mbe/reservations-service": [
+    "services/reservations/README.md",
+    "services/reservations/docs/reference.md",
+  ],
+  "@mbe/marketing": ["apps/marketing/CLAUDE.md", "apps/marketing/docs/reference.md"],
+  "@mbe/hospitality": ["apps/hospitality/README.md", "apps/hospitality/docs/reference.md"],
+  "@mbe/rialto-web": ["apps/rialto-web/CLAUDE.md", "apps/rialto-web/README.md"],
+  "@mbe/gen": ["apps/gen/README.md", "apps/gen/CLAUDE.md"],
+  "@mattbutlerengineering/rialto": [
+    "packages/rialto/CLAUDE.md",
+    "packages/rialto/specs/badge.spec.md",
+  ],
+  "@mbe/types": ["packages/types/CLAUDE.md", "packages/types/README.md"],
+  "@mbe/service-bootstrap": [
+    "packages/service-bootstrap/CLAUDE.md",
+    "packages/service-bootstrap/docs/reference.md",
+  ],
+};
+
+/**
+ * `<pkg>#test` and `<pkg>#test:coverage` hashes for EVERY workspace, from one
+ * unfiltered dry-run. #12514 measured that a filtered and an unfiltered
+ * dry-run report identical hashes (0 missing ids, 0 input-set mismatches), so
+ * one unfiltered read replaces the per-package filtered reads it supersedes.
+ */
+function allTestTaskHashes() {
+  const env = { ...process.env, TURBO_TELEMETRY_DISABLED: "1" };
+  delete env.TURBO_TOKEN;
+  delete env.TURBO_TEAM;
+  const stdout = execFileSync(TURBO_BIN, ["run", "test", "test:coverage", "--dry-run=json"], {
+    cwd: ROOT,
+    encoding: "utf8",
+    env,
+    maxBuffer: 64 * 1024 * 1024,
+  });
+  const { tasks } = JSON.parse(stdout);
+  if (tasks.length === 0) throw new Error("dry-run resolved no tasks");
+  return Object.fromEntries(tasks.map((task) => [task.taskId, task.hash]));
+}
+
+/**
+ * Baseline and all-unread-docs-mutated hash maps, read back to back under ONE
+ * lock. A baseline taken at describe time and compared with a later hash races
+ * `app-lint-covers-e2e.test.mjs`, which appends to `apps/<app>/e2e/*.spec.ts`
+ * from a parallel worker (#12229, release PR #12196) — the same reason
+ * `probeAgainstBaseline` exists.
+ *
+ * Mutating all 22 files in one probe is sound BECAUSE of what the test below
+ * asserts, and is not sound in general: measured 2026-12-16, the batched
+ * append moves no task hash in the repo except `@mbe/scripts#test` and
+ * `@mbe/scripts#test:coverage`, whose root `$TURBO_ROOT$/apps/**` and
+ * services globs legitimately see every app and service doc (that job's own
+ * inputs are pinned by the `@mbe/scripts` block at the top of this file). If a
+ * future `turbo.json` edit couples one package's docs to another package's
+ * test hash, that test reddens and the coupling has to be explained before
+ * this probe can keep batching.
+ */
+function readUnreadDocsSnapshot() {
+  const targets = Object.values(UNREAD_DOCS)
+    .flat()
+    .map((relative) => join(ROOT, relative));
+  return withTurboProbeLock(() => ({
+    baseline: allTestTaskHashes(),
+    mutated: appendProbes(targets, allTestTaskHashes),
+  }));
+}
+
+/** Memoised across the describes below: the probe costs two dry-runs. */
+let unreadDocsSnapshot;
+function unreadDocs() {
+  unreadDocsSnapshot ??= readUnreadDocsSnapshot();
+  return unreadDocsSnapshot;
+}
+
+/** Assert `pkg`'s own two task hashes are byte-identical across the probe. */
+function expectUnreadDocsIgnored(pkg) {
+  const { baseline, mutated } = unreadDocs();
+  for (const taskId of [`${pkg}#test`, `${pkg}#test:coverage`]) {
+    if (!(taskId in baseline)) throw new Error(`dry-run has no task ${taskId}`);
+    expect({ [taskId]: mutated[taskId] }).toEqual({ [taskId]: baseline[taskId] });
+  }
+}
+
+describe("one batched probe answers every unread-doc exclusion", () => {
+  it(
+    "no package's unread-doc edit moves any other package's test hash",
+    { timeout: 180_000 },
+    () => {
+      const { baseline, mutated } = unreadDocs();
+      const moved = Object.keys(baseline).filter((id) => baseline[id] !== mutated[id]);
+      expect(moved.sort()).toEqual(["@mbe/scripts#test", "@mbe/scripts#test:coverage"]);
+    }
+  );
+});
+
+/**
  * The one runtime-written input set this guard does NOT yet forbid: each Prisma
  * service's own `src/generated/prisma` tree, hashed into its `build`, `lint`
  * and `typecheck` because root `turbo.json` gives all three a bare `src/**`
@@ -559,11 +716,13 @@ function usersTestHashes() {
 }
 
 describe("@mbe/users-service test/test:coverage hashes ignore its own docs", () => {
-  it("a markdown-only edit leaves the hash unchanged", { timeout: 120_000 }, () => {
-    const target = join(ROOT, "services/users/docs/reference.md");
-    const { baseline, mutated } = probeAgainstBaseline(target, usersTestHashes);
-    expect(mutated).toEqual(baseline);
-  });
+  it(
+    "markdown-only edits to its unread docs leave the hash unchanged (docs/reference.md)",
+    { timeout: 120_000 },
+    () => {
+      expectUnreadDocsIgnored("@mbe/users-service");
+    }
+  );
 
   it(
     "a real source change still moves the hash (the exclusion is not a blanket one)",
@@ -611,11 +770,13 @@ function databaseTestHashes() {
 }
 
 describe("@mbe/database test/test:coverage hashes ignore its own docs", () => {
-  it("a markdown-only edit leaves the hash unchanged", { timeout: 120_000 }, () => {
-    const target = join(ROOT, "packages/database/CLAUDE.md");
-    const { baseline, mutated } = probeAgainstBaseline(target, databaseTestHashes);
-    expect(mutated).toEqual(baseline);
-  });
+  it(
+    "markdown-only edits to its unread docs leave the hash unchanged (CLAUDE.md)",
+    { timeout: 120_000 },
+    () => {
+      expectUnreadDocsIgnored("@mbe/database");
+    }
+  );
 
   it(
     "a real source change still moves the hash (the exclusion is not a blanket one)",
@@ -667,17 +828,13 @@ function agentCoreTestHashes() {
 }
 
 describe("@mbe/agent-core test/test:coverage hashes ignore its own docs", () => {
-  it("a markdown-only edit leaves the hash unchanged (CLAUDE.md)", { timeout: 120_000 }, () => {
-    const target = join(ROOT, "packages/agent-core/CLAUDE.md");
-    const { baseline, mutated } = probeAgainstBaseline(target, agentCoreTestHashes);
-    expect(mutated).toEqual(baseline);
-  });
-
-  it("a markdown-only edit leaves the hash unchanged (README.md)", { timeout: 120_000 }, () => {
-    const target = join(ROOT, "packages/agent-core/README.md");
-    const { baseline, mutated } = probeAgainstBaseline(target, agentCoreTestHashes);
-    expect(mutated).toEqual(baseline);
-  });
+  it(
+    "markdown-only edits to its unread docs leave the hash unchanged (CLAUDE.md, README.md)",
+    { timeout: 120_000 },
+    () => {
+      expectUnreadDocsIgnored("@mbe/agent-core");
+    }
+  );
 
   it(
     "a real source change still moves the hash (the exclusion is not a blanket one)",
@@ -729,17 +886,13 @@ function agentServiceTestHashes() {
 }
 
 describe("@mbe/agent-service test/test:coverage hashes ignore its own docs", () => {
-  it("a markdown-only edit leaves the hash unchanged (CLAUDE.md)", { timeout: 120_000 }, () => {
-    const target = join(ROOT, "services/agent/CLAUDE.md");
-    const { baseline, mutated } = probeAgainstBaseline(target, agentServiceTestHashes);
-    expect(mutated).toEqual(baseline);
-  });
-
-  it("a markdown-only edit leaves the hash unchanged (README.md)", { timeout: 120_000 }, () => {
-    const target = join(ROOT, "services/agent/README.md");
-    const { baseline, mutated } = probeAgainstBaseline(target, agentServiceTestHashes);
-    expect(mutated).toEqual(baseline);
-  });
+  it(
+    "markdown-only edits to its unread docs leave the hash unchanged (CLAUDE.md, README.md)",
+    { timeout: 120_000 },
+    () => {
+      expectUnreadDocsIgnored("@mbe/agent-service");
+    }
+  );
 
   it(
     "a real source change still moves the hash (the exclusion is not a blanket one)",
@@ -793,22 +946,10 @@ function reservationsTestHashes() {
 
 describe("@mbe/reservations-service test/test:coverage hashes ignore unread docs", () => {
   it(
-    "a markdown-only edit to an unread doc leaves the hash unchanged (README.md)",
+    "markdown-only edits to its unread docs leave the hash unchanged (README.md, docs/reference.md)",
     { timeout: 120_000 },
     () => {
-      const target = join(ROOT, "services/reservations/README.md");
-      const { baseline, mutated } = probeAgainstBaseline(target, reservationsTestHashes);
-      expect(mutated).toEqual(baseline);
-    }
-  );
-
-  it(
-    "a markdown-only edit to an unread doc leaves the hash unchanged (docs/reference.md)",
-    { timeout: 120_000 },
-    () => {
-      const target = join(ROOT, "services/reservations/docs/reference.md");
-      const { baseline, mutated } = probeAgainstBaseline(target, reservationsTestHashes);
-      expect(mutated).toEqual(baseline);
+      expectUnreadDocsIgnored("@mbe/reservations-service");
     }
   );
 
@@ -870,19 +1011,11 @@ function marketingTestHashes() {
 }
 
 describe("@mbe/marketing test/test:coverage hashes ignore its own docs", () => {
-  it("a markdown-only edit leaves the hash unchanged (CLAUDE.md)", { timeout: 120_000 }, () => {
-    const target = join(ROOT, "apps/marketing/CLAUDE.md");
-    const { baseline, mutated } = probeAgainstBaseline(target, marketingTestHashes);
-    expect(mutated).toEqual(baseline);
-  });
-
   it(
-    "a markdown-only edit leaves the hash unchanged (docs/reference.md)",
+    "markdown-only edits to its unread docs leave the hash unchanged (CLAUDE.md, docs/reference.md)",
     { timeout: 120_000 },
     () => {
-      const target = join(ROOT, "apps/marketing/docs/reference.md");
-      const { baseline, mutated } = probeAgainstBaseline(target, marketingTestHashes);
-      expect(mutated).toEqual(baseline);
+      expectUnreadDocsIgnored("@mbe/marketing");
     }
   );
 
@@ -938,22 +1071,10 @@ function hospitalityTestHashes() {
 
 describe("@mbe/hospitality test/test:coverage hashes ignore unread docs", () => {
   it(
-    "a markdown-only edit to an unread doc leaves the hash unchanged (README.md)",
+    "markdown-only edits to its unread docs leave the hash unchanged (README.md, docs/reference.md)",
     { timeout: 120_000 },
     () => {
-      const target = join(ROOT, "apps/hospitality/README.md");
-      const { baseline, mutated } = probeAgainstBaseline(target, hospitalityTestHashes);
-      expect(mutated).toEqual(baseline);
-    }
-  );
-
-  it(
-    "a markdown-only edit to an unread doc leaves the hash unchanged (docs/reference.md)",
-    { timeout: 120_000 },
-    () => {
-      const target = join(ROOT, "apps/hospitality/docs/reference.md");
-      const { baseline, mutated } = probeAgainstBaseline(target, hospitalityTestHashes);
-      expect(mutated).toEqual(baseline);
+      expectUnreadDocsIgnored("@mbe/hospitality");
     }
   );
 
@@ -1013,17 +1134,13 @@ function rialtoWebTestHashes() {
 }
 
 describe("@mbe/rialto-web test/test:coverage hashes ignore its own docs", () => {
-  it("a markdown-only edit leaves the hash unchanged (CLAUDE.md)", { timeout: 120_000 }, () => {
-    const target = join(ROOT, "apps/rialto-web/CLAUDE.md");
-    const { baseline, mutated } = probeAgainstBaseline(target, rialtoWebTestHashes);
-    expect(mutated).toEqual(baseline);
-  });
-
-  it("a markdown-only edit leaves the hash unchanged (README.md)", { timeout: 120_000 }, () => {
-    const target = join(ROOT, "apps/rialto-web/README.md");
-    const { baseline, mutated } = probeAgainstBaseline(target, rialtoWebTestHashes);
-    expect(mutated).toEqual(baseline);
-  });
+  it(
+    "markdown-only edits to its unread docs leave the hash unchanged (CLAUDE.md, README.md)",
+    { timeout: 120_000 },
+    () => {
+      expectUnreadDocsIgnored("@mbe/rialto-web");
+    }
+  );
 
   it(
     "a real source change still moves the hash (the exclusion is not a blanket one)",
@@ -1077,22 +1194,10 @@ function genTestHashes() {
 
 describe("@mbe/gen test/test:coverage hashes ignore unread docs", () => {
   it(
-    "a markdown-only edit to an unread doc leaves the hash unchanged (README.md)",
+    "markdown-only edits to its unread docs leave the hash unchanged (README.md, CLAUDE.md)",
     { timeout: 120_000 },
     () => {
-      const target = join(ROOT, "apps/gen/README.md");
-      const { baseline, mutated } = probeAgainstBaseline(target, genTestHashes);
-      expect(mutated).toEqual(baseline);
-    }
-  );
-
-  it(
-    "a markdown-only edit to an unread doc leaves the hash unchanged (CLAUDE.md)",
-    { timeout: 120_000 },
-    () => {
-      const target = join(ROOT, "apps/gen/CLAUDE.md");
-      const { baseline, mutated } = probeAgainstBaseline(target, genTestHashes);
-      expect(mutated).toEqual(baseline);
+      expectUnreadDocsIgnored("@mbe/gen");
     }
   );
 
@@ -1157,19 +1262,11 @@ function rialtoTestHashes() {
 }
 
 describe("@mattbutlerengineering/rialto test/test:coverage hashes ignore its own docs", () => {
-  it("a markdown-only edit leaves the hash unchanged (CLAUDE.md)", { timeout: 120_000 }, () => {
-    const target = join(ROOT, "packages/rialto/CLAUDE.md");
-    const { baseline, mutated } = probeAgainstBaseline(target, rialtoTestHashes);
-    expect(mutated).toEqual(baseline);
-  });
-
   it(
-    "a markdown-only edit leaves the hash unchanged (a specs/*.spec.md file)",
+    "markdown-only edits to its unread docs leave the hash unchanged (CLAUDE.md, specs/badge.spec.md)",
     { timeout: 120_000 },
     () => {
-      const target = join(ROOT, "packages/rialto/specs/badge.spec.md");
-      const { baseline, mutated } = probeAgainstBaseline(target, rialtoTestHashes);
-      expect(mutated).toEqual(baseline);
+      expectUnreadDocsIgnored("@mattbutlerengineering/rialto");
     }
   );
 
@@ -1220,17 +1317,13 @@ function typesTestHashes() {
 }
 
 describe("@mbe/types test/test:coverage hashes ignore its own docs", () => {
-  it("a markdown-only edit leaves the hash unchanged (CLAUDE.md)", { timeout: 120_000 }, () => {
-    const target = join(ROOT, "packages/types/CLAUDE.md");
-    const { baseline, mutated } = probeAgainstBaseline(target, typesTestHashes);
-    expect(mutated).toEqual(baseline);
-  });
-
-  it("a markdown-only edit leaves the hash unchanged (README.md)", { timeout: 120_000 }, () => {
-    const target = join(ROOT, "packages/types/README.md");
-    const { baseline, mutated } = probeAgainstBaseline(target, typesTestHashes);
-    expect(mutated).toEqual(baseline);
-  });
+  it(
+    "markdown-only edits to its unread docs leave the hash unchanged (CLAUDE.md, README.md)",
+    { timeout: 120_000 },
+    () => {
+      expectUnreadDocsIgnored("@mbe/types");
+    }
+  );
 
   it(
     "a real source change still moves the hash (the exclusion is not a blanket one)",
@@ -1281,19 +1374,11 @@ function serviceBootstrapTestHashes() {
 }
 
 describe("@mbe/service-bootstrap test/test:coverage hashes ignore its own docs", () => {
-  it("a markdown-only edit leaves the hash unchanged (CLAUDE.md)", { timeout: 120_000 }, () => {
-    const target = join(ROOT, "packages/service-bootstrap/CLAUDE.md");
-    const { baseline, mutated } = probeAgainstBaseline(target, serviceBootstrapTestHashes);
-    expect(mutated).toEqual(baseline);
-  });
-
   it(
-    "a markdown-only edit leaves the hash unchanged (docs/reference.md)",
+    "markdown-only edits to its unread docs leave the hash unchanged (CLAUDE.md, docs/reference.md)",
     { timeout: 120_000 },
     () => {
-      const target = join(ROOT, "packages/service-bootstrap/docs/reference.md");
-      const { baseline, mutated } = probeAgainstBaseline(target, serviceBootstrapTestHashes);
-      expect(mutated).toEqual(baseline);
+      expectUnreadDocsIgnored("@mbe/service-bootstrap");
     }
   );
 
@@ -1400,27 +1485,53 @@ const MD_INPUT_PACKAGES = [
   "@mbe/users-service",
 ];
 
-function resolvedTestInputPaths(pkg) {
-  const env = { ...process.env, TURBO_TELEMETRY_DISABLED: "1" };
-  delete env.TURBO_TOKEN;
-  delete env.TURBO_TEAM;
-  const stdout = execFileSync(
-    TURBO_BIN,
-    ["run", "test", "test:coverage", `--filter=${pkg}`, "--dry-run=json"],
-    { cwd: ROOT, encoding: "utf8", env, maxBuffer: 64 * 1024 * 1024 }
-  );
-  const { tasks } = JSON.parse(stdout);
-  const byId = Object.fromEntries(tasks.map((t) => [t.taskId, t]));
-  return {
-    test: Object.keys(byId[`${pkg}#test`]?.inputs ?? {}),
-    coverage: Object.keys(byId[`${pkg}#test:coverage`]?.inputs ?? {}),
-  };
+/**
+ * Resolved input paths of EVERY `test` / `test:coverage` task in the
+ * workspace, from one unfiltered dry-run.
+ *
+ * turbo reports a task's resolved inputs whether or not a `--filter` names it,
+ * so one dry-run answers all 44 task ids the list below asserts on. Measured
+ * 2026-12-16 on a 4-vCPU box: 22 filtered spawns 1,796 ms against 348 ms here,
+ * with byte-identical input sets for all 44 ids. Batching is also strictly
+ * stronger than the per-package form it replaces — one consistent snapshot
+ * instead of 22 reads taken at 22 different moments. Pinned by
+ * `turbo-task-inputs-md-snapshot.test.mjs`.
+ *
+ * Read-only, and nothing in this suite mutates a `turbo.json`, so memoising it
+ * across these tests is outside #12229's baseline rule: that rule governs task
+ * HASHES read across a mutation, and `appendProbe` only appends to files that
+ * are already tracked, so no concurrent worker can add or remove a `.md` input
+ * while this snapshot is in hand.
+ */
+let testTaskInputsByTaskId;
+
+function mdInputPaths(taskId) {
+  if (!testTaskInputsByTaskId) {
+    const env = { ...process.env, TURBO_TELEMETRY_DISABLED: "1" };
+    delete env.TURBO_TOKEN;
+    delete env.TURBO_TEAM;
+    const stdout = execFileSync(TURBO_BIN, ["run", "test", "test:coverage", "--dry-run=json"], {
+      cwd: ROOT,
+      encoding: "utf8",
+      env,
+      maxBuffer: 256 * 1024 * 1024,
+    });
+    const { tasks } = JSON.parse(stdout);
+    testTaskInputsByTaskId = Object.fromEntries(
+      tasks.map((t) => [t.taskId, Object.keys(t.inputs ?? {})])
+    );
+  }
+  const inputs = testTaskInputsByTaskId[taskId];
+  // Never fall back to an empty list: the assertion below ("no .md path
+  // resolves") is vacuously true of one, so a package whose task id vanished
+  // would silently stop being guarded.
+  if (!inputs) throw new Error(`the dry-run snapshot has no task ${taskId}`);
+  return inputs;
 }
 
 describe.each(MD_INPUT_PACKAGES)("%s test/test:coverage inputs ignore markdown", (pkg) => {
   it("resolves no .md paths", { timeout: 120_000 }, () => {
-    const inputs = resolvedTestInputPaths(pkg);
-    expect(inputs.test.filter((p) => p.endsWith(".md"))).toEqual([]);
-    expect(inputs.coverage.filter((p) => p.endsWith(".md"))).toEqual([]);
+    expect(mdInputPaths(`${pkg}#test`).filter((p) => p.endsWith(".md"))).toEqual([]);
+    expect(mdInputPaths(`${pkg}#test:coverage`).filter((p) => p.endsWith(".md"))).toEqual([]);
   });
 });

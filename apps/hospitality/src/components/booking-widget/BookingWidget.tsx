@@ -8,6 +8,7 @@ import { manageReservationUrl } from "../../lib/host-brand.js";
 import { WidgetLocalePicker } from "./WidgetLocalePicker.js";
 import { DatePartySelector } from "./DatePartySelector";
 import { TimeSlotPicker } from "./TimeSlotPicker";
+import { TableChoiceStep } from "./TableChoiceStep";
 import { GuestDetailsForm } from "./GuestDetailsForm";
 import { PaymentStep } from "./PaymentStep";
 import { ConfirmationView } from "./ConfirmationView";
@@ -257,7 +258,18 @@ export function BookingWidget({
         />
       )}
 
-      {state === "time-slot" && data.selectedDate && (
+      {state === "time-slot" && data.selectedDate && data.tableChoice && (
+        <TableChoiceStep
+          tables={data.tableChoice.tables}
+          partySize={data.partySize}
+          notice={data.tableChoice.lostRace ? t("bookingWidget.tableChoice.lostRace") : null}
+          busy={data.holdLoading}
+          onBack={actions.goToTimeSlot}
+          onChoose={(tableId) => void actions.chooseTable(tableId)}
+        />
+      )}
+
+      {state === "time-slot" && data.selectedDate && !data.tableChoice && (
         <TimeSlotPicker
           slots={data.slots}
           selectedSlot={data.selectedSlot}
@@ -328,6 +340,7 @@ export function BookingWidget({
           manageToken={data.manageToken ?? undefined}
           venueConfig={data.venueConfig}
           venueTimezone={venueTimezone}
+          revalidating={data.confirmationRevalidating}
         />
       )}
 

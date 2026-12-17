@@ -1,18 +1,16 @@
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures.js";
 import { localDay } from "./local-day.js";
+import { waitForPageIdle } from "./pages/page-idle.js";
+import { TimelinePage } from "./pages/timeline-page.js";
 
 // #8047: a focus request that waits for its target must not fire once the Host has done something
 // else, and must not land behind an open command palette.
 const DESK = { width: 1280, height: 720 };
 const TABLET = { width: 900, height: 1100 };
 
-/** Past the point a focus landing would have happened; absence has nothing else to wait on. */
-const SETTLE_MS = 400;
-
-const palette = (page: Page) => page.getByRole("dialog", { name: "Command palette", exact: true });
-const walkInBlock = (page: Page) =>
-  page.locator('[data-testid^="reservation-block-res_e2e_walkin_"]');
+const palette = (page: Page) => new TimelinePage(page).palette;
+const walkInBlock = (page: Page) => new TimelinePage(page).walkInBlock;
 
 async function loadTimeline(page: Page) {
   await page.setViewportSize(DESK);
@@ -21,19 +19,15 @@ async function loadTimeline(page: Page) {
   await expect(page.getByTestId("reservation-block-res_e2e_002")).toBeVisible();
 }
 
-async function pressSeatNow(page: Page) {
-  await page.getByRole("button", { name: "Walk-in", exact: true }).click();
-  await page
-    .getByRole("dialog", { name: "Seat walk-in" })
-    .getByRole("button", { name: "Seat now" })
-    .click();
-}
-
 /** Opens the palette and clicks its search icon, which is not a control, so focus comes loose. */
 async function openPaletteAndClickItsIcon(page: Page) {
   await page.keyboard.press("ControlOrMeta+k");
   await expect(palette(page)).toBeVisible();
-  await palette(page).locator("svg").first().click({ force: true });
+  // The icon is hidden from assistive tech, so click where it is drawn: just left of the input.
+  const search = new TimelinePage(page).paletteSearch;
+  const box = (await search.boundingBox())!;
+  await page.mouse.click(box.x - 12, box.y + box.height / 2);
+  await expect(search).not.toBeFocused();
 }
 
 const focusIsInPalette = (page: Page) =>
@@ -67,7 +61,7 @@ test.describe("A focus request the Host has moved on from (#8047 item 1)", () =>
   async function seatFromTomorrow(page: Page) {
     await loadTimeline(page);
     await page.getByRole("button", { name: "Next day" }).click();
-    await pressSeatNow(page);
+    await new TimelinePage(page).seatWalkInNow();
     await expect(page.getByRole("dialog", { name: "Seat walk-in" })).toHaveCount(0);
     // The new reservation is on today, so its block does not render here and the request waits.
     await expect(walkInBlock(page)).toHaveCount(0);
@@ -77,7 +71,7 @@ test.describe("A focus request the Host has moved on from (#8047 item 1)", () =>
     await seatFromTomorrow(mockedPage);
     await mockedPage.goBack();
     await expect(walkInBlock(mockedPage)).toBeVisible();
-    await mockedPage.waitForTimeout(SETTLE_MS);
+    await waitForPageIdle(mockedPage);
     await expect(walkInBlock(mockedPage)).not.toBeFocused();
   });
 
@@ -85,7 +79,7 @@ test.describe("A focus request the Host has moved on from (#8047 item 1)", () =>
     await seatFromTomorrow(mockedPage);
     await mockedPage.getByRole("button", { name: "Today", exact: true }).click();
     await expect(walkInBlock(mockedPage)).toBeVisible();
-    await mockedPage.waitForTimeout(SETTLE_MS);
+    await waitForPageIdle(mockedPage);
     await expect(walkInBlock(mockedPage)).not.toBeFocused();
   });
 
@@ -99,7 +93,7 @@ test.describe("A focus request the Host has moved on from (#8047 item 1)", () =>
         ?.click()
     );
     await expect(walkInBlock(mockedPage)).toBeVisible();
-    await mockedPage.waitForTimeout(SETTLE_MS);
+    await waitForPageIdle(mockedPage);
     await expect(walkInBlock(mockedPage)).not.toBeFocused();
   });
 
@@ -110,7 +104,7 @@ test.describe("A focus request the Host has moved on from (#8047 item 1)", () =>
       await new Promise((resolve) => setTimeout(resolve, 11_000));
       await route.fallback();
     });
-    await pressSeatNow(mockedPage);
+    await new TimelinePage(mockedPage).seatWalkInNow();
     await expect(walkInBlock(mockedPage)).toBeFocused({ timeout: 20_000 });
   });
 });
@@ -155,12 +149,14 @@ test.describe("Late failures with focus loose inside the palette (#8047 item 2)"
         await expect.poll(write.sent).toBe(1);
 
         await openPaletteAndClickItsIcon(mockedPage);
+        const answered = mockedPage.waitForResponse((r) => r.request().method() === "PATCH");
         write.release();
-        await mockedPage.waitForTimeout(SETTLE_MS);
+        await answered;
+        await waitForPageIdle(mockedPage);
 
         const landedInPalette = await focusIsInPalette(mockedPage);
         await mockedPage.keyboard.press("Enter");
-        await mockedPage.waitForTimeout(SETTLE_MS);
+        await waitForPageIdle(mockedPage);
         expect(write.sent()).toBe(1);
         expect(landedInPalette).toBe(true);
       });
@@ -180,11 +176,11 @@ test("Shift+Tab from focus loose in the palette stays in the palette (#8047 item
 test.describe("The walk-in's block arriving behind the palette (#8047 item 3)", () => {
   async function expectBlockLeftAlone(page: Page) {
     await expect(walkInBlock(page)).toBeAttached({ timeout: 10_000 });
-    await page.waitForTimeout(SETTLE_MS);
+    await waitForPageIdle(page);
     await expect(walkInBlock(page)).not.toBeFocused();
     expect(await focusIsInPalette(page)).toBe(true);
     await page.keyboard.press("Enter");
-    await page.waitForTimeout(SETTLE_MS);
+    await waitForPageIdle(page);
     await expect(page.getByTestId("reservation-detail-sidebar")).toHaveCount(0);
   }
 
@@ -196,7 +192,7 @@ test.describe("The walk-in's block arriving behind the palette (#8047 item 3)", 
       await new Promise((resolve) => setTimeout(resolve, 3_000));
       await route.fallback();
     });
-    await pressSeatNow(mockedPage);
+    await new TimelinePage(mockedPage).seatWalkInNow();
     await expect(mockedPage.getByRole("dialog", { name: "Seat walk-in" })).toHaveCount(0);
     await openPaletteAndClickItsIcon(mockedPage);
 
@@ -214,7 +210,7 @@ test.describe("The walk-in's block arriving behind the palette (#8047 item 3)", 
       await route.fallback();
     });
     await loadTimeline(mockedPage);
-    await pressSeatNow(mockedPage);
+    await new TimelinePage(mockedPage).seatWalkInNow();
     await mockedPage.keyboard.press("ControlOrMeta+k");
     await expect(palette(mockedPage)).toBeVisible();
     release();

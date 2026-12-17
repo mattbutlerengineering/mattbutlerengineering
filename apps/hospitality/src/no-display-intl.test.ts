@@ -14,6 +14,7 @@ const ALLOWED = new Map<string, string>([
   ["utils/ics.ts", "formatToParts('en-US') for iCalendar computation"],
   ["utils/service-day.ts", "en-CA date-key computation"],
   ["utils/venue-wall-time.ts", "zone-offset computation for wall-clock to instant"],
+  ["components/venue-site/openNow.ts", "venue-local weekday and minute computation, not display"],
   ["i18n/locales.ts", "Intl.Locale parsing, not display"],
   ["components/venue-onboarding/LocationTimeStep.tsx", "resolvedOptions() zone detection"],
 ]);

@@ -841,6 +841,7 @@ describe("reservation transitions — effects per entry point", () => {
             create: vi.fn().mockResolvedValue({ id: "fp-2" }),
             findUnique: vi.fn().mockResolvedValue(clone),
           },
+          floorPlanSection: { findMany: vi.fn().mockResolvedValue([]), create: vi.fn() },
           table: { createMany: vi.fn() },
         })
       );

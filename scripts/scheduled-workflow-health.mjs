@@ -609,6 +609,13 @@ function runLookupRef(workflow) {
  */
 export const DEFAULT_OVERDUE_TOLERANCE_HOURS = 12;
 
+/**
+ * Floor on the whole overdue budget. A sub-daily cron's `period + 12h` is too
+ * tight: GitHub dropped `stale-in-progress.yml` (2-hourly) for 15h and the
+ * detector reopened #11747 three times. Daily and slower budgets exceed this.
+ */
+const MIN_OVERDUE_BUDGET_HOURS = 24;
+
 const HOUR_MS = 60 * 60 * 1000;
 
 /**
@@ -624,7 +631,8 @@ const HOUR_MS = 60 * 60 * 1000;
  * - `never-ran`: no `lastRunAt` at all.
  * - `undeterminable`: `lastRunAt` present but unparseable, or `periodDays`
  *   is not a finite positive number.
- * - `overdue`: last run older than `periodDays` plus `toleranceHours`.
+ * - `overdue`: last run older than `periodDays` plus `toleranceHours`, and
+ *   older than `MIN_OVERDUE_BUDGET_HOURS`.
  * - `fresh`: last run within that budget.
  *
  * @param {{lastRunAt?: string|null, periodDays: number, nowMs: number, toleranceHours?: number}} args
@@ -647,7 +655,7 @@ export function classifyRunRecency({
   }
 
   const ageHours = (nowMs - lastRunMs) / HOUR_MS;
-  const budgetHours = periodDays * 24 + toleranceHours;
+  const budgetHours = Math.max(periodDays * 24 + toleranceHours, MIN_OVERDUE_BUDGET_HOURS);
 
   return {
     status: ageHours > budgetHours ? "overdue" : "fresh",
@@ -686,7 +694,7 @@ export function extractScheduleCrons(source) {
  *
  * Staleness tolerance for sub-daily crons: `classifyRunRecency` adds
  * `DEFAULT_OVERDUE_TOLERANCE_HOURS` (12h) to the period, so an hourly cron is
- * flagged only after ~13h without a run — clearing GitHub's measured 5-7h
+ * flagged only after 24h (`MIN_OVERDUE_BUDGET_HOURS`) without a run — clearing GitHub's measured 5-7h
  * scheduling delay and several skipped runs, so one delayed run never files.
  *
  * @param {string[]} crons

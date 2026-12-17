@@ -13,3 +13,5 @@ export type {
   GlobalNavSiteProps,
   NavLink,
 } from "./site-nav.js";
+
+export { siteLocale, type SiteLocale } from "./site-locale.js";

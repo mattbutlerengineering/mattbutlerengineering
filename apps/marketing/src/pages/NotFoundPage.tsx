@@ -1,42 +1,63 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { Link } from "react-router";
 import { Stack, Text, Heading } from "@mattbutlerengineering/rialto";
+import { notFoundCopy } from "./not-found-copy.js";
+import { useRouteMetaOverride } from "../utils/route-meta.js";
 import styles from "./NotFoundPage.module.css";
 
-const SUGGESTED_LINKS = [
-  { to: "/", label: "Home" },
-  { to: "/rialto/", label: "Design System" },
-  { to: "/hospitality/", label: "Hospitality" },
-];
-
 export function NotFoundPage() {
+  const copy = notFoundCopy();
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const suggestedLinks = [
+    { to: "/rialto/", label: copy.designSystem },
+    { to: "/hospitality/", label: copy.hospitality },
+  ];
+
+  // The catch-all route's own metadata is English; this keeps the localized title when the app
+  // shell's effect runs after this page's.
+  useRouteMetaOverride({
+    title: copy.documentTitle,
+    description: copy.message,
+    indexable: false,
+  });
+
   useEffect(() => {
-    document.title = "Page not found — Matt Butler Engineering";
+    headingRef.current?.focus({ preventScroll: true });
+  }, []);
+
+  useEffect(() => {
+    document.title = copy.documentTitle;
     return () => {
       document.title = "Matt Butler Engineering";
     };
-  }, []);
+  }, [copy.documentTitle]);
 
   return (
-    <div className={styles.container}>
-      <Heading level={1} className={styles.heading}>
+    <div className={styles.container} lang={copy.locale}>
+      <Heading
+        ref={headingRef}
+        level={1}
+        tabIndex={-1}
+        data-page-focus=""
+        className={styles.heading}
+      >
         404
       </Heading>
       <Text variant="body" color="secondary" className={styles.message}>
-        Wrong door. That page never made the list.
+        {copy.message}
       </Text>
 
       <Stack gap="lg" align="center">
         <Link to="/" className={styles.primaryLink}>
-          Back to home
+          {copy.home}
         </Link>
 
         <Text variant="body" color="secondary">
-          Or try one of these:
+          {copy.suggestions}
         </Text>
 
         <Stack direction="row" gap="md" wrap>
-          {SUGGESTED_LINKS.filter((link) => link.to !== "/").map((link) => (
+          {suggestedLinks.map((link) => (
             <Link key={link.to} to={link.to} className={styles.suggestedLink}>
               {link.label}
             </Link>

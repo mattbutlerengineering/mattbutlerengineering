@@ -13,12 +13,14 @@ import { WidgetLocaleScope, WidgetLocalePicker } from "../components/booking-wid
 import { FloorPlanCanvas } from "../components/floor-plan/index.js";
 import type { TableDisplayStatus } from "../components/floor-plan/table-status.js";
 import { formatCurrencyFromCents, formatLongDateWithYear } from "../utils/format.js";
+import { ErrorPage } from "../components/error-page/ErrorPage.js";
+import { isBusyError } from "../components/error-page/is-busy-error.js";
 import styles from "./ProposalPage.module.css";
 
 const API_BASE = import.meta.env.VITE_API_URL ?? "";
 
 class ProposalLoadError extends Error {
-  constructor(public readonly type: "notFound" | "error") {
+  constructor(public readonly type: "notFound" | "busy" | "error") {
     super(type);
     this.name = "ProposalLoadError";
   }
@@ -103,6 +105,7 @@ function ProposalPageContent() {
       try {
         return await api.reservations.getProposal(token);
       } catch (err) {
+        if (isBusyError(err)) throw new ProposalLoadError("busy");
         // A client error means the token itself is bad; a server or network failure is transient.
         if (err instanceof ApiClientError && err.statusCode < 500) {
           throw new ProposalLoadError("notFound");
@@ -137,6 +140,16 @@ function ProposalPageContent() {
   }
 
   if (!data) {
+    if (error instanceof ProposalLoadError && error.type === "busy") {
+      return (
+        <main>
+          <ErrorPage
+            kind="busy"
+            action={<Button onClick={() => void refetch()}>{t("errorPage.busy.action")}</Button>}
+          />
+        </main>
+      );
+    }
     if (error instanceof ProposalLoadError && error.type === "notFound") {
       return (
         <StatePage

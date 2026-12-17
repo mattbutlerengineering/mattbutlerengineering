@@ -161,6 +161,11 @@ export const REPO_AUDIT_CHECKS = [
   },
   { name: "check-story-coverage", command: "node", args: ["scripts/check-story-coverage.mjs"] },
   {
+    name: "check-phantom-tokens",
+    command: "node",
+    args: ["scripts/check-phantom-tokens.mjs"],
+  },
+  {
     name: "check-rialto-changeset",
     command: "node",
     args: ["scripts/check-rialto-changeset.mjs"],

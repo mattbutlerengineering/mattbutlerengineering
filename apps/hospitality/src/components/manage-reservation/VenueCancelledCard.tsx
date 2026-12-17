@@ -107,7 +107,7 @@ export function VenueCancelledCard({
             : t("manageReservation.venueCancelled.intro", { venue: venue.name })}
         </Text>
         {cancellation.closureMessage && (
-          <Text variant="body" dir="auto">
+          <Text variant="body" dir="auto" data-testid="special-requests-words">
             {t("manageReservation.venueCancelled.message", {
               message: cancellation.closureMessage,
             })}

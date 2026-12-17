@@ -137,6 +137,24 @@ describe("Edge Router", () => {
     vi.restoreAllMocks();
   });
 
+  describe("Static site failure page language (#12469)", () => {
+    it.each([
+      ["a 5xx response", async () => new Response("boom", { status: 500 })],
+      [
+        "a binding error",
+        async () => {
+          throw new Error("down");
+        },
+      ],
+    ])("follows Accept-Language on %s", async (_name, fetch) => {
+      env.MARKETING.fetch = vi.fn(fetch);
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      const request = makeRequest("/", { headers: { "Accept-Language": "fr-CA" } });
+      const response = await edgeRouter.fetch(request, env);
+      expect(await response.text()).toContain('<html lang="fr-CA">');
+    });
+  });
+
   describe("Static site routing", () => {
     it("routes / to MARKETING binding", async () => {
       const response = await edgeRouter.fetch(makeRequest("/"), env);
@@ -312,6 +330,32 @@ describe("Edge Router", () => {
       // rewrite here would arrive at a service that does not serve it.
       expect(request.url).toBe(`https://api.mattbutlerengineering.com${path}`);
       expect(env.MARKETING.fetch).not.toHaveBeenCalled();
+    });
+
+    it("forwards the manage-token Authorization on the party-invite call", async () => {
+      // The booking confirmation page POSTs the manage token as Bearer. The
+      // edge must deliver that header to reservations unchanged; the service
+      // authenticates it. Dropping it here is a 400, and rewriting it is a 401.
+      const originalFetch = globalThis.fetch;
+      globalThis.fetch = vi.fn(async () => new Response('{"ok":true}', { status: 200 }));
+      try {
+        const response = await edgeRouter.fetch(
+          makeRequest("/public/v1/reservations/manage/invite", {
+            method: "POST",
+            headers: { Authorization: "Bearer manage-token-from-booking" },
+          }),
+          env
+        );
+        expect(response.status).toBe(200);
+        const request = globalThis.fetch.mock.calls[0][0];
+        expect(request.method).toBe("POST");
+        expect(request.url).toBe(
+          "https://api.mattbutlerengineering.com/public/v1/reservations/manage/invite"
+        );
+        expect(request.headers.get("authorization")).toBe("Bearer manage-token-from-booking");
+      } finally {
+        globalThis.fetch = originalFetch;
+      }
     });
 
     it("gives /public the same forwarded headers and flag stripping as /api", async () => {

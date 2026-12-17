@@ -168,7 +168,8 @@ async function expectNoSidewaysScroll(page: Page, group: Locator): Promise<void>
  * not wrapping.
  */
 async function expectGuestLineBreak(group: Locator): Promise<void> {
-  const words = group.locator('[dir="auto"]');
+  const words = group.getByTestId("special-requests-words");
+  await expect(words).toHaveAttribute("dir", "auto");
   const lines = await words.evaluate((el) => {
     const node = el.firstChild as Text;
     const text = node.data;
@@ -259,7 +260,9 @@ test.describe("The host ticket carries the same words", () => {
         locale,
       ] as const);
       await mockedPage.goto("timeline");
-      await expect(mockedPage.locator("html")).toHaveAttribute("lang", locale);
+      await expect
+        .poll(() => mockedPage.evaluate(() => document.documentElement.lang))
+        .toBe(locale);
       await mockedPage.getByTestId(`reservation-block-${BOB}`).click();
       const sidebar = mockedPage.getByTestId("reservation-detail-sidebar");
       const group = sidebar.getByRole("group", { name: copy.label });

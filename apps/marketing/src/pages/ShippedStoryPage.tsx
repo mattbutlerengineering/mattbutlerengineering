@@ -9,6 +9,7 @@ import { formatDate, formatWallClock } from "../utils/formatters.js";
 import { useRouteMetaOverride } from "../utils/route-meta.js";
 import { NOT_FOUND_ROUTE, SITE_NAME } from "../utils/route-meta-data.js";
 import { NotFoundPage } from "./NotFoundPage.js";
+import { notFoundCopy } from "./not-found-copy.js";
 import styles from "./ShippedStoryPage.module.css";
 
 const REPO_URL = "https://github.com/mattbutlerengineering/mattbutlerengineering";
@@ -41,7 +42,7 @@ export function ShippedStoryPage() {
           description: `How "${feature.title}" went from proposal to decomposition to merged pull requests in the software factory.`,
         }
       : {
-          title: NOT_FOUND_ROUTE.title,
+          title: notFoundCopy().documentTitle,
           description: NOT_FOUND_ROUTE.description,
           indexable: false,
         }

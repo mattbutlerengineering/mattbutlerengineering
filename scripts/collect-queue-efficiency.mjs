@@ -21,6 +21,7 @@ import {
   GhAuthError,
   GhGraphqlUnavailableError,
   GhRateLimitError,
+  isGraphqlUnavailableError,
   MissingGithubTokenError,
 } from "@mbe/gh-client";
 import { isAgentPr } from "../plugins/acmm/scripts/agent-pr.js";
@@ -314,7 +315,16 @@ const REAL_VERDICTS = new Set(["pass", "flag"]);
  * @returns {{ coverage: number|null, n: number, unmeasured: number, share: number|null }}
  */
 export function reviewCoverage(windowPrs, windowRows) {
-  const gatablePrs = windowPrs.filter((pr) => extractClosedIssue(pr.body) != null);
+  // A fast-path merge skips review by design (#12602): drop it like a PR with
+  // no closing issue, so only PRs the gate owed a verdict stay in the denominator.
+  const fastPathPrs = new Set(
+    windowRows
+      .filter((r) => r.unknown_reasons?.reviewer_verdict === "fast-path-merge")
+      .map((r) => r.pr_number)
+  );
+  const gatablePrs = windowPrs.filter(
+    (pr) => extractClosedIssue(pr.body) != null && !fastPathPrs.has(pr.number)
+  );
   const gatablePrNumbers = new Set(gatablePrs.map((pr) => pr.number));
   const gatableRows = windowRows.filter((r) => gatablePrNumbers.has(r.pr_number));
   // Distinct PRs, not rows: a batch PR closing several issues writes one row
@@ -538,9 +548,26 @@ function fetchPrCommits(ghClient, prNumber) {
 }
 
 /**
- * Batched fetch, else per-PR via gh-client. The batch error is not rethrown:
- * the fallback either succeeds or throws gh-client's own typed error, which
- * is what collectQueueEfficiency classifies.
+ * Above this many PRs, the per-PR fallback (one serial `gh pr view` subprocess
+ * + network round trip each) is too slow to finish inside a routine's time
+ * budget. Measured live (mbe-evening, 2026-12-17, cloud session): 609 PRs
+ * merged in the 8-day lookback window, with `gh api graphql` blocked for
+ * every call session-wide (not a one-off) — the old code always fell back
+ * to one serial `pr.view` per PR and ran for 20+ minutes without finishing.
+ */
+const MAX_SERIAL_FALLBACK_PRS = 60;
+
+/**
+ * Batched fetch, else per-PR via gh-client. The batch error is not rethrown
+ * in the ordinary case: the fallback either succeeds or throws gh-client's
+ * own typed error, which is what collectQueueEfficiency classifies.
+ *
+ * The one exception: when the batch failed because GraphQL is unavailable
+ * for this whole session (not a transient blip) AND there are more PRs than
+ * the serial fallback can cover in a reasonable time, rethrow a
+ * GhGraphqlUnavailableError instead of running the slow fallback to its
+ * conclusion — collectQueueEfficiency already classifies that as
+ * `graphql_unavailable`, the honest "we don't have this data" answer.
  *
  * @returns {(prNumber: number) => Array<{ messageHeadline?: string }>}
  */
@@ -550,6 +577,9 @@ function commitReader(ghClient, prNumbers, fetchCommits) {
   try {
     batched = fetchCommits(prNumbers);
   } catch (err) {
+    if (prNumbers.length > MAX_SERIAL_FALLBACK_PRS && isGraphqlUnavailableError(err)) {
+      throw new GhGraphqlUnavailableError(err);
+    }
     process.stderr.write(
       `queue-efficiency: batched commit fetch failed (${err?.message ?? err}); falling back to per-PR pr view\n`
     );

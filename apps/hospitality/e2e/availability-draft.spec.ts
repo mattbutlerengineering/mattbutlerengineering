@@ -1,5 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import { test, expect } from "./fixtures.js";
+import { waitForPageIdle } from "./pages/page-idle.js";
 import { mockAvailability, type AvailabilityMock } from "./availability-draft-mock.js";
 import { localDay } from "./local-day.js";
 
@@ -56,7 +57,7 @@ const cell = (page: Page, iso: string) => page.getByTestId(`availability-day-${i
 const anyDay = (page: Page) => page.getByTestId(/^availability-day-/);
 const listedDates = async (page: Page) =>
   await anyDay(page).evaluateAll((els) => els.map((e) => e.getAttribute("data-date") as string));
-const status = (page: Page) => page.locator('[role="status"][aria-live="polite"]').first();
+const status = (page: Page) => page.getByTestId("availability-selection-status");
 
 async function open(page: Page) {
   await page.clock.setFixedTime(new Date(`${localDay()}T12:00:00`));
@@ -513,7 +514,8 @@ for (const size of SIZES) {
         w.__seq = [];
         const read = () => {
           const text =
-            document.querySelector('[role="status"][aria-live="polite"]')?.textContent ?? "";
+            document.querySelector('[data-testid="availability-selection-status"]')?.textContent ??
+            "";
           if (w.__seq.at(-1) !== text) w.__seq.push(text);
         };
         read();
@@ -532,7 +534,7 @@ for (const size of SIZES) {
       await mockedPage.mouse.move(b.x, b.y, { steps: 4 });
       const c = await centre(cell(mockedPage, third));
       await mockedPage.mouse.move(c.x, c.y, { steps: 4 });
-      await mockedPage.waitForTimeout(700);
+      await waitForPageIdle(mockedPage);
 
       // Held: nothing was announced, nothing moved, and the pointer is still on the last day.
       expect(await seq()).toEqual([""]);
@@ -633,7 +635,7 @@ for (const size of SIZES) {
       await mockedPage.mouse.move(a.x, a.y);
       await mockedPage.mouse.down();
       await mockedPage.mouse.move(b.x, b.y, { steps: 3 });
-      await mockedPage.waitForTimeout(200);
+      await waitForPageIdle(mockedPage);
       expect((await end.boundingBox())!.y).toBe(before);
       await expect(status(mockedPage)).toHaveText("2 dates selected");
       await mockedPage.mouse.up();

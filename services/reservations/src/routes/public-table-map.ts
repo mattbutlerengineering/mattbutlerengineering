@@ -1,0 +1,165 @@
+import type { FastifyPluginAsync } from "fastify";
+import {
+  createProblemDetails,
+  PublicTableMapQuerySchema,
+  publicTableMapQueryJsonSchema,
+} from "@mbe/types";
+import { validatePartySize } from "@mbe/database";
+import { publicRateLimitHook } from "../middleware/public-rate-limit.js";
+import { publicVenueScoped } from "./public-venue-scope.js";
+import { availableTablesAt } from "../services/availability.js";
+
+/** Largest party the guest map answers for; anything bigger is a bad request. */
+const MAX_PARTY_SIZE = 99;
+
+/**
+ * The only fields a guest may see about a table. Fastify serialises the reply
+ * through this schema, so a field added to the table row can never leak by
+ * accident: nothing here is a reservation, guest, hold, duration or staff note.
+ */
+const tableMapResponseJsonSchema = {
+  type: "object",
+  properties: {
+    data: {
+      type: "object",
+      properties: {
+        enabled: { type: "boolean" },
+        tables: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              id: { type: "string" },
+              name: { type: "string" },
+              shapeMetadata: {
+                type: ["object", "null"],
+                properties: {
+                  x: { type: "number" },
+                  y: { type: "number" },
+                  width: { type: "number" },
+                  height: { type: "number" },
+                  rotation: { type: "number" },
+                  shape: { type: "string" },
+                  color: { type: "string" },
+                },
+              },
+              capacity: { type: "integer" },
+              features: { type: "array", items: { type: "string" } },
+              available: { type: "boolean" },
+            },
+            required: ["id", "name", "shapeMetadata", "capacity", "features", "available"],
+          },
+        },
+      },
+      required: ["enabled", "tables"],
+    },
+  },
+  required: ["data"],
+} as const;
+
+export const publicTableMapRoutes: FastifyPluginAsync = async (fastify) => {
+  const { availabilityService, venueService, floorPlanService } = fastify.services;
+
+  fastify.get<{
+    Params: { slug: string };
+    Querystring: { date: string; time: string; partySize: string };
+  }>(
+    "/:slug/table-map",
+    {
+      preHandler: publicRateLimitHook,
+      schema: {
+        summary: "Tables on the active floor plan and which are free for a slot (public)",
+        description:
+          "`time` is the slot's start as listed by the availability route. Returns only what a guest may see: id, name, shape, capacity, features, availability.",
+        tags: ["Public"],
+        params: {
+          type: "object",
+          properties: { slug: { type: "string" } },
+          required: ["slug"],
+        },
+        querystring: publicTableMapQueryJsonSchema,
+        response: { 200: tableMapResponseJsonSchema },
+      },
+    },
+    publicVenueScoped(
+      {
+        slug: (request) => request.params.slug,
+        notFound: (slug) => ({
+          title: "Venue Not Found",
+          detail: `No venue found with slug '${slug}'.`,
+        }),
+      },
+      async (request, reply) => {
+        const { slug } = request.params;
+        const query = PublicTableMapQuerySchema.safeParse(request.query);
+        if (!query.success) {
+          return reply
+            .status(400)
+            .send(
+              createProblemDetails(400, "Invalid Query", "date, time or partySize is invalid.")
+            );
+        }
+        const { date, time, partySize } = query.data;
+
+        const venue = await venueService.getBySlug(slug);
+        if (!venue) {
+          return reply
+            .status(404)
+            .send(
+              createProblemDetails(404, "Venue Not Found", `No venue found with slug '${slug}'.`)
+            );
+        }
+
+        const partySizeResult = validatePartySize(partySize);
+        if (!partySizeResult.valid) {
+          return reply
+            .status(400)
+            .send(createProblemDetails(400, "Invalid Party Size", partySizeResult.error));
+        }
+        if (partySizeResult.value > MAX_PARTY_SIZE) {
+          return reply
+            .status(400)
+            .send(
+              createProblemDetails(
+                400,
+                "Invalid Party Size",
+                `Party size cannot exceed ${MAX_PARTY_SIZE}.`
+              )
+            );
+        }
+        if (Number.isNaN(Date.parse(time)) || Number.isNaN(Date.parse(`${date}T00:00:00Z`))) {
+          return reply
+            .status(400)
+            .send(createProblemDetails(400, "Invalid Time", "date or time is not a valid value."));
+        }
+
+        if (!venue.guestTableChoice) return reply.send({ data: { enabled: false, tables: [] } });
+
+        const plan = await floorPlanService.getActiveByVenueId(venue.id);
+        if (!plan) return reply.send({ data: { enabled: true, tables: [] } });
+
+        const { slots } = await availabilityService.getDayAvailability(
+          venue.id,
+          date,
+          partySizeResult.value,
+          undefined,
+          { logger: request.log }
+        );
+        const free = new Set(availableTablesAt(slots, time).map((t) => t.id));
+
+        const tables = (plan.tables ?? [])
+          .filter((t) => t.isActive)
+          .map((t) => ({
+            id: t.id,
+            name: t.name,
+            shapeMetadata: t.shapeMetadata,
+            capacity: t.capacity,
+            features: t.features ?? [],
+            available: free.has(t.id),
+          }));
+
+        return reply.send({ data: { enabled: true, tables } });
+      }
+    )
+  );
+};

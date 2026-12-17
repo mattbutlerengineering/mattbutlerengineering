@@ -98,6 +98,10 @@ const validVenue = {
   slug: "the-oak-table",
   ianaTimezone: "America/Los_Angeles",
   phone: "+15035551234",
+  modificationCutoffHours: null as number | null,
+  maxPartySizeChange: null as number | null,
+  // The manage route always sends this key, null when the venue has no note.
+  tonightNote: null as string | null,
 };
 
 const validReservation = {
@@ -121,6 +125,8 @@ function makeManagedPayload(
   return {
     data: {
       reservation: { ...validReservation, ...overrides.reservation },
+      venueCancellation: null,
+      guestSignals: { late: 0, arrived: 0 },
       venue: overrides.venue === null ? null : { ...validVenue, ...overrides.venue },
     },
   };
@@ -380,6 +386,26 @@ describe("ManageReservationPage", () => {
     });
   });
   describe("retryable load-error state", () => {
+    it.each([408, 429])(
+      "says the house is busy, not that the link is bad, on a %i",
+      async (code) => {
+        mockSearchParams.set("token", "valid-token-abc");
+        mockFetch.mockImplementation(async () =>
+          makeErrorResponse(code, { status: code, detail: "slow down" })
+        );
+
+        renderPage();
+
+        await screen.findByRole(
+          "heading",
+          { name: "We're slammed right now." },
+          { timeout: 15_000 }
+        );
+        expect(screen.getByRole("button", { name: "Try again" })).toBeDefined();
+      },
+      20_000
+    );
+
     it("shows a retry action for a server error, not the invalid-link message", async () => {
       mockSearchParams.set("token", "valid-token-abc");
       mockFetch.mockResolvedValueOnce(

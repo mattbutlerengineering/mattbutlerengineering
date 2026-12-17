@@ -14,4 +14,23 @@ export default [
       "react/jsx-no-undef": "off",
     },
   },
+  {
+    // A fixed-delay wait races the app's render instead of waiting on it: pass
+    // on a fast machine, flake under load. search.spec.ts used to sleep after
+    // every keystroke though ShowcaseSidebar's filter has no debounce to wait
+    // on — the sleep was pure guesswork. Scoped to this file, not all of
+    // e2e/**, because other specs (e.g. hover-card-nav-click.spec.ts) still
+    // have unburned-down waitForTimeout calls this PR doesn't touch.
+    files: ["e2e/search.spec.ts"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: "CallExpression[callee.property.name='waitForTimeout']",
+          message:
+            "No arbitrary waitForTimeout: wait on the app with expect(...)/expect.poll(...) instead.",
+        },
+      ],
+    },
+  },
 ];

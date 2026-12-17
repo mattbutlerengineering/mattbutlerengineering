@@ -21,6 +21,7 @@ describe("CreateTableBodySchema (#7321)", () => {
     venueId: "venue-1",
     floorPlanId: "fp-1",
     shapeMetadata: { x: 10, y: 20, width: 80, height: 60, shape: "circle" },
+    features: ["booth"],
   };
 
   it("declares every field tableService.create consumes — nothing is silently stripped", () => {

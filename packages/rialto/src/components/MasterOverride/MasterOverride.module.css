@@ -15,6 +15,9 @@
   --mo-cover-text-size: var(--rialto-text-xs);
   --mo-switch-text-size: 10px;
   --mo-hold-progress: 0;
+  --mo-button-size: 5rem;
+  --mo-cover-depth: 12px;
+  --mo-shade: linear-gradient(var(--rialto-overlay), var(--rialto-overlay));
 
   /* Stripe color — resolved by variant */
   --mo-stripe: var(--rialto-warning);
@@ -26,6 +29,8 @@
   --mo-bezel-height: 9.5rem;
   --mo-cover-text-size: 10px;
   --mo-switch-text-size: 9px;
+  --mo-button-size: 4rem;
+  --mo-cover-depth: 9px;
 }
 
 .lg {
@@ -33,6 +38,8 @@
   --mo-bezel-height: 16rem;
   --mo-cover-text-size: var(--rialto-text-sm);
   --mo-switch-text-size: 11px;
+  --mo-button-size: 6.5rem;
+  --mo-cover-depth: 15px;
 }
 
 /* ── Variant colors ───────────────────────── */
@@ -66,6 +73,8 @@
   width: var(--mo-bezel-width);
   height: var(--mo-bezel-height);
   padding: var(--mo-cover-inset);
+  /* Headroom for the open cover, which stands up out of the bezel */
+  margin-block-start: calc(var(--mo-bezel-height) * 0.5);
 
   background: linear-gradient(
     145deg,
@@ -78,90 +87,216 @@
     var(--rialto-shadow-md),
     inset 0 1px 0 var(--rialto-surface-elevated);
 
-  perspective: 800px;
+  perspective: 1200px;
 }
 
-/* ── Cover — flips up on X axis ───────────── */
-.cover {
+/* ── Cover — a lid with depth, hinged at the top ──
+   The lid is the 3D box and its faces carry all the paint. Anything that
+   flattens 3D (opacity, filter, overflow, mask) must stay off the lid. */
+.coverLid {
   position: absolute;
   inset: var(--mo-cover-inset);
-  z-index: 2;
+  z-index: 3;
 
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: var(--rialto-space-xs);
-
-  background: repeating-linear-gradient(
-    45deg,
-    var(--mo-stripe) 0 10px,
-    color-mix(in srgb, var(--mo-stripe) 40%, var(--rialto-surface-recessed)) 10px 20px
-  );
-  border: 1px solid var(--rialto-border-strong);
+  transform-style: preserve-3d;
   border-radius: var(--mo-cover-radius);
-  box-shadow:
-    var(--rialto-shadow-sm),
-    inset 0 1px 0 rgb(255 255 255 / 0.08);
+  /* Only the button inside takes the pointer */
+  pointer-events: none;
 
   color: var(--rialto-text-on-accent);
+  font-family: var(--rialto-font-sans);
   font-size: var(--mo-cover-text-size);
   font-weight: 500;
   letter-spacing: 0.15em;
   text-transform: uppercase;
-  text-shadow: 0 1px 1px rgb(0 0 0 / 0.3);
-
-  cursor: pointer;
-  transition: box-shadow var(--rialto-duration-fast) var(--rialto-ease-precision);
+  text-align: center;
 }
 
-.cover:hover:not(:disabled) {
-  box-shadow:
-    var(--rialto-shadow-md),
-    inset 0 1px 0 rgb(255 255 255 / 0.12);
+/* Transparent, and in front of the face, so it takes every click on the lid */
+.cover {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: var(--mo-cover-radius);
+  transform: translateZ(calc(var(--mo-cover-depth) + 1px));
+  pointer-events: auto;
+  cursor: pointer;
 }
 
 .cover:focus-visible {
   outline: var(--rialto-focus-ring-width) solid transparent;
-  box-shadow:
-    var(--rialto-shadow-focus),
-    inset 0 1px 0 rgb(255 255 255 / 0.08);
 }
 
 .cover:disabled {
-  opacity: 0.5;
   cursor: not-allowed;
 }
 
-.coverStripes {
+.coverFace,
+.coverUnder,
+.coverSide,
+.coverTop,
+.coverLip {
   position: absolute;
-  inset: 0;
+  box-sizing: border-box;
   pointer-events: none;
-  border-radius: inherit;
-  background: linear-gradient(
-    180deg,
-    rgb(0 0 0 / 0.08) 0%,
-    transparent 20%,
-    transparent 80%,
-    rgb(0 0 0 / 0.15) 100%
+}
+
+.coverFace,
+.coverUnder {
+  inset: 0;
+  border: 1px solid var(--rialto-border-strong);
+  border-radius: var(--rialto-radius-sharp);
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+
+.coverFace {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* Narrower than the base, leaving room for the splayed side walls */
+  inset-inline: var(--mo-cover-depth);
+  transform: translateZ(var(--mo-cover-depth));
+  background:
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--rialto-surface-elevated) 35%, transparent) 0%,
+      transparent 18%,
+      transparent 70%,
+      var(--rialto-overlay) 100%
+    ),
+    repeating-linear-gradient(
+      45deg,
+      var(--mo-stripe) 0 10px,
+      color-mix(in srgb, var(--mo-stripe) 40%, var(--rialto-surface-recessed)) 10px 20px
+    );
+  /* The thick lower edge reads as the lid's wall while it is shut */
+  box-shadow:
+    inset 0 2px 0 color-mix(in srgb, var(--rialto-surface-elevated) 55%, transparent),
+    inset 0 calc(var(--mo-cover-depth) * -0.5) 0 var(--rialto-overlay);
+}
+
+/* Moulded hollow: a rim round a shaded dish, seen only once the cover is up */
+.coverUnder {
+  transform: rotateX(180deg);
+  background: var(--mo-shade), var(--mo-stripe);
+  box-shadow:
+    inset 0 0 0 calc(var(--mo-cover-depth) * 0.5)
+      color-mix(in srgb, var(--mo-stripe) 75%, var(--rialto-surface-recessed)),
+    inset 0 0 var(--mo-cover-depth) calc(var(--mo-cover-depth) * 0.75) var(--rialto-overlay);
+}
+
+/* Walls splay out from the face to the base, so their thickness is in view
+   throughout the swing. Lit from the start side. */
+.coverSide {
+  inset-block: 0;
+  /* The diagonal of a square of side depth */
+  width: calc(var(--mo-cover-depth) * 1.4142);
+  border: 1px solid var(--rialto-border-strong);
+}
+
+.coverSide[data-edge="start"] {
+  left: 0;
+  background: var(--mo-stripe);
+  transform-origin: left center;
+  transform: rotateY(-45deg);
+}
+
+.coverSide[data-edge="end"] {
+  right: 0;
+  background: var(--mo-shade), var(--mo-stripe);
+  transform-origin: right center;
+  transform: rotateY(45deg);
+}
+
+.coverTop,
+.coverLip {
+  inset-inline: 0;
+  height: var(--mo-cover-depth);
+  background: var(--mo-shade), var(--mo-stripe);
+}
+
+.coverTop {
+  top: 0;
+  clip-path: polygon(
+    0 0,
+    100% 0,
+    calc(100% - var(--mo-cover-depth)) 100%,
+    var(--mo-cover-depth) 100%
   );
+  transform-origin: center top;
+  transform: rotateX(90deg);
+}
+
+/* The free edge: what faces the viewer as the lid comes up */
+.coverLip {
+  bottom: 0;
+  clip-path: polygon(
+    var(--mo-cover-depth) 0,
+    calc(100% - var(--mo-cover-depth)) 0,
+    100% 100%,
+    0 100%
+  );
+  border-block-end: 2px solid
+    color-mix(in srgb, var(--rialto-surface-elevated) 70%, var(--mo-stripe));
+  transform-origin: center bottom;
+  transform: rotateX(-90deg);
+}
+
+.cover:hover:not(:disabled) ~ .coverFace {
+  filter: brightness(1.06);
+}
+
+.cover:focus-visible ~ .coverFace,
+.cover:focus-visible ~ .coverUnder {
+  outline: var(--rialto-focus-ring-width) solid transparent;
+  box-shadow: var(--rialto-shadow-focus);
 }
 
 .coverText {
-  position: relative;
-  z-index: 1;
-  padding: var(--rialto-space-xs) var(--rialto-space-sm);
+  padding: var(--rialto-space-xs);
   background: var(--rialto-surface-recessed);
   border-radius: var(--rialto-radius-sharp);
   color: var(--rialto-text-primary);
-  box-shadow:
-    inset 0 1px 2px rgb(0 0 0 / 0.25),
-    0 1px 0 rgb(255 255 255 / 0.05);
+  box-shadow: var(--rialto-shadow-sm);
 }
 
-/* When armed, cover is flipped up — back face shows and we gently dim the stripe */
-.armed .cover {
-  box-shadow: var(--rialto-shadow-lg);
+.coverShadow {
+  position: absolute;
+  inset: var(--mo-cover-inset);
+  z-index: 2;
+  border-radius: var(--mo-cover-radius);
+  background: linear-gradient(180deg, transparent 0%, var(--rialto-overlay) 100%);
+  filter: blur(var(--rialto-space-xs));
+  pointer-events: none;
+}
+
+.hinge {
+  position: absolute;
+  top: calc(var(--mo-cover-inset) - 4px);
+  inset-inline: 16%;
+  z-index: 4;
+  height: 7px;
+  border-radius: var(--rialto-radius-round);
+  /* Two knuckles around a bare pin */
+  background:
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--rialto-surface-elevated) 60%, transparent),
+      transparent 45%,
+      var(--rialto-overlay)
+    ),
+    linear-gradient(
+      90deg,
+      var(--rialto-surface-deep) 0 30%,
+      var(--rialto-surface-matte) 30% 70%,
+      var(--rialto-surface-deep) 70%
+    );
+  box-shadow: var(--rialto-shadow-sm);
+  pointer-events: none;
 }
 
 /* ── Switch body — lives under the cover ──── */
@@ -211,48 +346,64 @@
     0 0 0 1px var(--rialto-accent-glow);
 }
 
-/* ── Switch track — the rail the lever slides along ── */
-.switchTrack {
+/* ── Button well — the collar the cap sits in. Square, so the hold ring's
+   circle is never cut off by its own box ── */
+.buttonWell {
   position: relative;
-  width: 2.25rem;
-  height: 4.5rem;
-  border-radius: var(--rialto-radius-default);
-  background: linear-gradient(
-    180deg,
-    var(--rialto-surface-recessed) 0%,
-    color-mix(in srgb, var(--rialto-surface-recessed) 80%, #000) 100%
-  );
-  border: 1px solid var(--rialto-border-strong);
-  box-shadow: inset 0 2px 4px rgb(0 0 0 / 0.4);
-
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  flex-shrink: 0;
+  width: var(--mo-button-size);
+  height: var(--mo-button-size);
+  border-radius: var(--rialto-radius-round);
+  background: var(--rialto-surface-recessed);
+  box-shadow: inset 0 2px 5px var(--rialto-overlay);
 }
 
-/* ── Lever — the aluminum toggle that slides ── */
-.switchLever {
-  width: 1.5rem;
-  height: 1.75rem;
-  border-radius: var(--rialto-radius-default);
-  background: linear-gradient(
-    180deg,
+/* ── Cap — raised on a skirt, travels down when pressed or engaged ── */
+.buttonCap {
+  --mo-travel: calc(var(--mo-button-size) * 0.09);
+  position: absolute;
+  inset: 16%;
+  border-radius: var(--rialto-radius-round);
+  background: radial-gradient(
+    circle at 35% 25%,
     var(--rialto-surface-elevated) 0%,
-    var(--rialto-surface) 50%,
-    var(--rialto-surface-recessed) 100%
+    var(--rialto-surface-matte) 70%,
+    var(--rialto-surface-deep) 100%
   );
-  border: 1px solid var(--rialto-border-strong);
+  border: 1px solid var(--rialto-border);
   box-shadow:
-    0 2px 4px rgb(0 0 0 / 0.4),
-    inset 0 1px 0 rgb(255 255 255 / 0.15);
+    0 var(--mo-travel) 0 var(--rialto-surface-deep),
+    0 var(--mo-travel) 0 1px var(--rialto-border),
+    0 calc(var(--mo-travel) * 1.6) var(--mo-travel) var(--rialto-overlay);
+  /* Centre the cap and its skirt in the well */
+  margin-block-start: calc(var(--mo-travel) * -0.5);
 }
 
-.engaged .switchLever {
-  background: linear-gradient(180deg, var(--rialto-accent-hover) 0%, var(--rialto-accent) 100%);
+.switchBody:active:not(:disabled) .buttonCap,
+.holding .buttonCap,
+.engaged .buttonCap {
   box-shadow:
-    0 2px 4px rgb(0 0 0 / 0.4),
-    inset 0 1px 0 rgb(255 255 255 / 0.2),
-    0 0 8px var(--rialto-accent-glow);
+    0 2px 0 var(--rialto-surface-deep),
+    0 2px 0 3px var(--rialto-border),
+    0 3px 4px var(--rialto-overlay);
+}
+
+.switchBody:active:not(:disabled) .buttonCap {
+  translate: 0 6%;
+}
+
+/* Motion already sinks the cap here; a held pointer must not sink it again */
+.holding .switchBody:active .buttonCap,
+.engaged .switchBody:active .buttonCap {
+  translate: none;
+}
+
+.engaged .buttonCap {
+  background: radial-gradient(
+    circle at 35% 25%,
+    var(--rialto-accent-hover) 0%,
+    var(--rialto-accent) 70%
+  );
 }
 
 /* ── Status labels — sit on the housing above/below the track ── */
@@ -281,27 +432,27 @@
 /* ── Progress ring (visible while holding) ─── */
 .progressRing {
   position: absolute;
-  inset: -4px;
-  border-radius: calc(var(--rialto-radius-default) + 4px);
+  inset: 0;
+  /* Above the cap, whose skirt reaches into the ring when pressed */
+  z-index: 1;
+  border-radius: var(--rialto-radius-round);
   pointer-events: none;
   opacity: 0;
   background: conic-gradient(
     var(--rialto-accent) calc(var(--mo-hold-progress, 0) * 360deg),
-    transparent 0
+    var(--rialto-border) 0
   );
-  mask: radial-gradient(circle, transparent 55%, #000 58%);
-  -webkit-mask: radial-gradient(circle, transparent 55%, #000 58%);
+  mask: radial-gradient(circle closest-side, transparent calc(100% - 7px), #000 calc(100% - 6px));
+  -webkit-mask: radial-gradient(
+    circle closest-side,
+    transparent calc(100% - 7px),
+    #000 calc(100% - 6px)
+  );
   transition: opacity var(--rialto-duration-fast) var(--rialto-ease-precision);
-  filter: drop-shadow(0 0 6px var(--rialto-accent-glow));
 }
 
 .holding .progressRing {
   opacity: 1;
-}
-
-.holding .switchLever {
-  filter: drop-shadow(0 0 4px var(--rialto-accent-glow));
-  transition: filter var(--rialto-duration-fast) var(--rialto-ease-precision);
 }
 
 /* ── SplitFlap state label (replaces labelOn/labelOff when splitflap) ── */
@@ -309,6 +460,24 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  /* Shrink the cells until the whole board fits inside the bezel */
+  --sf-fit-font-size: min(
+    1.25rem,
+    calc(
+      (var(--mo-bezel-width) - 2rem - (var(--mo-flap-length) - 1) * 3px) /
+        (var(--mo-flap-length) * 1.2)
+    )
+  );
+}
+
+.lg .splitFlapLabel {
+  --sf-fit-font-size: min(
+    1.75rem,
+    calc(
+      (var(--mo-bezel-width) - 2rem - (var(--mo-flap-length) - 1) * 3px) /
+        (var(--mo-flap-length) * 1.4)
+    )
+  );
 }
 
 /* ── Description ───────────────────────────── */

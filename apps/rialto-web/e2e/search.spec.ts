@@ -19,10 +19,8 @@ test("typing in search filters sidebar links", async ({ page }) => {
   expect(linksBefore).toBeGreaterThan(5);
 
   await search.fill("button");
-  await page.waitForTimeout(300);
 
-  const linksAfter = await nav.getByRole("link").count();
-  expect(linksAfter).toBeLessThan(linksBefore);
+  await expect.poll(() => nav.getByRole("link").count()).toBeLessThan(linksBefore);
   // .first() — the filter also matches "IconButton", so more than one link
   // legitimately contains "button".
   await expect(nav.getByRole("link", { name: /button/i }).first()).toBeVisible();
@@ -35,10 +33,8 @@ test("clearing search restores all links", async ({ page }) => {
   const initialCount = await nav.getByRole("link").count();
 
   await search.fill("button");
-  await page.waitForTimeout(300);
-  await search.clear();
-  await page.waitForTimeout(300);
+  await expect.poll(() => nav.getByRole("link").count()).toBeLessThan(initialCount);
 
-  const restoredCount = await nav.getByRole("link").count();
-  expect(restoredCount).toBe(initialCount);
+  await search.clear();
+  await expect.poll(() => nav.getByRole("link").count()).toBe(initialCount);
 });

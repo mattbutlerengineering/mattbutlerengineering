@@ -106,7 +106,7 @@ test.describe("Floor plan: live table status colors (#3803)", () => {
 
     await page.goto("availability/floor-plans/fp_e2e_001");
     await expect(page.getByRole("heading", { name: "Main Floor" })).toBeVisible();
-    await expect(page.locator("canvas").first()).toBeVisible();
+    await expect(page.getByTestId("floor-plan-canvas")).toBeVisible();
 
     // Wait for the canvas to actually paint the table fill (alpha > 0)
     // before sampling — Konva draws on the next animation frame, not
@@ -140,7 +140,7 @@ test.describe("Floor plan: live table status colors (#3803)", () => {
 
     await page.reload();
     await expect(page.getByRole("heading", { name: "Main Floor" })).toBeVisible();
-    await expect(page.locator("canvas").first()).toBeVisible();
+    await expect(page.getByTestId("floor-plan-canvas")).toBeVisible();
 
     await expect
       .poll(async () => sampleTableColor(page), { timeout: SSE_TIMEOUT_MS })

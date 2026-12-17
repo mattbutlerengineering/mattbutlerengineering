@@ -5,6 +5,7 @@ import {
   Alert,
   Button,
   Card,
+  Checkbox,
   Input,
   Select,
   Stack,
@@ -23,6 +24,7 @@ import {
   type VenueProfileFieldError,
   type VenueProfileForm,
   type VenueProfileFormErrors,
+  type VenueProfileTextField,
 } from "./venue-profile-form.js";
 
 /* ── Constants ──────────────────────────────── */
@@ -65,11 +67,11 @@ interface FieldsProps {
   readonly form: VenueProfileForm;
   readonly errors: VenueProfileFormErrors;
   readonly disabled: boolean;
-  readonly onChange: (field: keyof VenueProfileForm, value: string) => void;
+  readonly onChange: (field: VenueProfileTextField, value: string) => void;
 }
 
 interface ProfileInputProps extends FieldsProps {
-  readonly field: keyof VenueProfileForm;
+  readonly field: VenueProfileTextField;
   readonly label: string;
   readonly hint?: string;
 }
@@ -148,7 +150,7 @@ export function VenueProfileCard() {
     setSaveError(null);
   }
 
-  const handleChange = (field: keyof VenueProfileForm, value: string) => {
+  const handleChange = (field: VenueProfileTextField, value: string) => {
     setForm((current) => ({ ...current, [field]: value }));
     setErrors((current) => ({ ...current, [field]: undefined }));
     setPhase("idle");
@@ -246,6 +248,19 @@ export function VenueProfileCard() {
           onChange={(event) => handleChange("description", event.target.value)}
           disabled={isSaving}
         />
+
+        <Checkbox
+          label={t("settings.profile.showFloorPlan")}
+          checked={form.showFloorPlan}
+          onCheckedChange={(checked) => {
+            setForm((current) => ({ ...current, showFloorPlan: checked }));
+            setPhase("idle");
+          }}
+          disabled={isSaving}
+        />
+        <Text variant="caption" color="secondary">
+          {t("settings.profile.showFloorPlanHint")}
+        </Text>
 
         <Text variant="body" color="primary">
           {t("settings.profile.addressHeading")}

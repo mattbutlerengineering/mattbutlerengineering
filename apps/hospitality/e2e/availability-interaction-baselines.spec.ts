@@ -39,7 +39,7 @@ test.describe("Quick-setup interaction baselines", () => {
     await setLargeSetup(counter.page);
 
     // Saved from the calendar route, the card gives way to the calendar (#9944 S6a).
-    await expect(mockedPage.locator("button[data-date]").first()).toBeVisible();
+    await expect(mockedPage.getByTestId(/^availability-day-/).first()).toBeVisible();
     expect(state.savedBody()).toMatchObject({ expectedVersion: 3 });
     expect(counter.count()).toBe(LARGE_SETUP_BASELINE);
   });

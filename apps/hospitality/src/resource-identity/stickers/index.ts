@@ -1,5 +1,19 @@
 import type { ReactElement } from "react";
-import type { ResourceId } from "../registry.js";
+import type { StickerId } from "../registry.js";
+import {
+  BriefingSticker,
+  ChatSticker,
+  DashboardSticker,
+  EventsSticker,
+  HostSticker,
+  MenusSticker,
+  NightSticker,
+  ProfileSticker,
+  SettingsSticker,
+  TerminologySticker,
+  TimelineSticker,
+  UsersSticker,
+} from "./concepts.js";
 import { GuestSticker, ReservationSticker, WalkInSticker } from "./guest.js";
 import { RegularHoursSticker, SeasonalHoursSticker, SpecialHoursSticker } from "./hours.js";
 import { AvailabilitySticker, BookingWidgetSticker, ServiceSticker } from "./offering.js";
@@ -13,8 +27,8 @@ export { tone } from "./tones.js";
 /** Every sticker is drawn on a square grid of this many units. */
 export const STICKER_GRID = 48;
 
-/** The one drawing of each resource. A missing resource fails `tsc`. */
-export const STICKERS: Readonly<Record<ResourceId, () => ReactElement>> = {
+/** The one drawing of each resource and concept. A missing one fails `tsc`. */
+export const STICKERS: Readonly<Record<StickerId, () => ReactElement>> = {
   venueGroup: VenueGroupSticker,
   venue: VenueSticker,
   floorPlan: FloorPlanSticker,
@@ -36,4 +50,16 @@ export const STICKERS: Readonly<Record<ResourceId, () => ReactElement>> = {
   service: ServiceSticker,
   availability: AvailabilitySticker,
   bookingWidget: BookingWidgetSticker,
+  dashboard: DashboardSticker,
+  briefing: BriefingSticker,
+  timeline: TimelineSticker,
+  host: HostSticker,
+  night: NightSticker,
+  menus: MenusSticker,
+  events: EventsSticker,
+  chat: ChatSticker,
+  profile: ProfileSticker,
+  settings: SettingsSticker,
+  terminology: TerminologySticker,
+  users: UsersSticker,
 };

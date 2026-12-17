@@ -844,6 +844,23 @@ describe("collectQueueEfficiency — known-row cost and coverage (#6941)", () =>
     expect(result.sub_metrics.issues_merged).toBe(2);
   });
 
+  // #12602: a PR merged on the low-risk fast path is merged with no review by
+  // design (mbe-feature-drain REVIEW GATE), so its row is stamped
+  // `fast-path-merge` and it leaves the denominator, as no-closing-issue does.
+  it("excludes a fast-path merge from review_coverage's denominator (#12602)", () => {
+    const result = run(prsN(2), [
+      { pr_number: 10, reviewer_verdict: "pass", ...IN_SESSION },
+      {
+        pr_number: 11,
+        reviewer_verdict: null,
+        unknown_reasons: { reviewer_verdict: "fast-path-merge" },
+      },
+    ]);
+    expect(result.sub_metrics.review_coverage).toBe(1);
+    expect(result.sub_metrics.review_coverage_n).toBe(1);
+    expect(result.sub_metrics.issues_merged).toBe(2);
+  });
+
   // #11231: a batch PR closing several issues writes one telemetry row per
   // issue. Counting rows made 3 reviewed rows on 1 PR read as 3 reviewed PRs.
   it("counts a batch PR with several reviewed rows once (#11231)", () => {
@@ -1251,6 +1268,62 @@ describe("readMergedAiPrsPaged — fallback when the batched commit fetch fails"
     });
 
     expect(() => readMergedAiPrsPaged(ghClient, NOW, fetchCommits)).toThrow(GhAuthError);
+  });
+
+  it("fails fast instead of running a 609-PR serial fallback when GraphQL is unavailable session-wide (mbe-evening, 2026-12-17)", () => {
+    // Measured live: 609 PRs merged in the 8-day lookback window on this
+    // repo, under a Claude Code Remote session where `gh api graphql` is
+    // blocked for every call, not just a one-off. The batched fetch always
+    // fails there, and the old code always fell back to one serial
+    // `ghClient.pr.view` per agent PR — 609 sequential subprocess+network
+    // round trips, which is what made the routine hang for 20+ minutes.
+    const manyAgentPrs = Array.from({ length: 61 }, (_, i) => ({
+      number: i + 1,
+      headRefName: `worktree-agent-${i + 1}`,
+      labels: [],
+      mergedAt,
+    }));
+    const ghClient = {
+      pr: {
+        list: vi.fn().mockReturnValue(manyAgentPrs),
+        view: vi.fn().mockReturnValue({ commits: [{ messageHeadline: "v" }] }),
+      },
+    };
+    const fetchCommits = vi.fn(() => {
+      // The exact shape the Claude Code Remote proxy prints (#6312):
+      // no URL, a 403, and gh's own sentence.
+      const err = new Error(
+        "Command failed: gh repo view --json nameWithOwner --jq .nameWithOwner"
+      );
+      err.stderr =
+        'non-200 OK status code: 403 Forbidden body: "{\\"message\\":\\"GitHub GraphQL is not available from Claude Code sessions' +
+        '; use the REST API (gh api repos/{owner}/{repo}/...)."}"';
+      throw err;
+    });
+
+    expect(() => readMergedAiPrsPaged(ghClient, NOW, fetchCommits)).toThrow(
+      GhGraphqlUnavailableError
+    );
+    expect(ghClient.pr.view).not.toHaveBeenCalled();
+  });
+
+  it("still falls back per-PR under the cap even when the error looks GraphQL-shaped (small batches keep working, #6039/#3689)", () => {
+    const fetchCommits = vi.fn(() => {
+      const err = new Error("boom");
+      err.stderr = 'non-200 OK status code: 403 Forbidden body: "GitHub GraphQL is not available"';
+      throw err;
+    });
+    const ghClient = {
+      pr: {
+        list: vi.fn().mockReturnValue(prs),
+        view: vi.fn().mockReturnValue({ commits: [{ messageHeadline: "v" }] }),
+      },
+    };
+
+    const result = readMergedAiPrsPaged(ghClient, NOW, fetchCommits);
+
+    expect(ghClient.pr.view).toHaveBeenCalledTimes(2);
+    expect(result.map((pr) => pr.commitCount)).toEqual([1, 1]);
   });
 });
 

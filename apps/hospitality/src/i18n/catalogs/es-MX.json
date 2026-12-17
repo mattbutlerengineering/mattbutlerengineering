@@ -371,6 +371,14 @@
       "celebrationTables_many": "Tu local está en vivo con {{count}} de mesas",
       "celebrationTables_other": "Tu local está en vivo con {{count}} mesas",
       "celebrationEmpty": "Tu local está en vivo: agrega mesas a continuación",
+      "siteLive": {
+        "heading": "Tu página de reservas está en vivo",
+        "copy": "Copiar enlace",
+        "open": "Abrir página en una pestaña nueva",
+        "copied": "Enlace copiado",
+        "copyFailed": "No se pudo copiar: selecciona el enlace de arriba y cópialo",
+        "continue": "Continuar"
+      },
       "stages": {
         "venue": "Local",
         "hours": "Horario",
@@ -569,10 +577,7 @@
     "openSidebar": "Abrir barra lateral",
     "closeSidebar": "Cerrar barra lateral",
     "search": "Buscar",
-    "ctrlKey": "Ctrl",
-    "errorHeading": "Algo salió mal",
-    "errorBody": "Ocurrió un error inesperado en esta página.",
-    "reload": "Recargar"
+    "ctrlKey": "Ctrl"
   },
   "floorPlan": {
     "proposal": {
@@ -700,7 +705,16 @@
       "maxCoversMin": "Los comensales máximos deben ser al menos 1.",
       "maxCoversExceedsMin": "Los comensales máximos no pueden ser menores que los mínimos.",
       "saveTable": "Guardar mesa",
-      "saveTableFailed": "No se pudo guardar la mesa."
+      "saveTableFailed": "No se pudo guardar la mesa.",
+      "features": "Etiquetas de asiento",
+      "feature": {
+        "window": "Ventana",
+        "booth": "Cabina",
+        "patio": "Patio",
+        "bar": "Barra",
+        "quiet": "Tranquila",
+        "view": "Vista"
+      }
     },
     "newDialog": {
       "title": "Nuevo plano de sala",
@@ -1663,6 +1677,14 @@
     "previewLabel": "Vista previa"
   },
   "bookingWidget": {
+    "tableChoice": {
+      "back": "Volver a los horarios",
+      "title": "Elige tu mesa",
+      "anyTable": "Cualquier mesa",
+      "listLabel": "Mesas disponibles",
+      "seats": "Para {{count}}",
+      "lostRace": "Alguien acaba de tomar esa mesa. Elige otra o cualquier mesa."
+    },
     "title": "Haz una reserva",
     "subtitle": {
       "dateParty": "Elige la fecha y el número de personas",
@@ -1816,7 +1838,10 @@
       "cancellationPolicy": "Política de cancelación",
       "contactLine": "No se envía ningún correo ni mensaje de confirmación para esta reserva, así que guarda estos datos. El restaurante tiene {{contact}} en tu reserva.",
       "cancel": "Cancelar reserva",
-      "another": "Hacer otra reserva"
+      "another": "Hacer otra reserva",
+      "checking": "Revisando tu reserva…",
+      "cancelledStamp": "Cancelada",
+      "notActive": "Esta reserva ya no está confirmada."
     },
     "specialRequests": {
       "label": "Peticiones especiales",
@@ -1878,7 +1903,41 @@
     "homeLink": "Volver a {{brand}}",
     "loading": "Cargando restaurante...",
     "tagline": "Reserva tu mesa en línea",
-    "poweredBy": "Con tecnología de {{brand}}"
+    "poweredBy": "Con tecnología de {{brand}}",
+    "floorPlanHeading": "Plano del salón",
+    "floorPlanLabel": "Distribución del salón",
+    "floorPlanSummary_one": "{{count}} mesa en el salón",
+    "floorPlanSummary_many": "{{count}} mesas en el salón",
+    "floorPlanSummary_other": "{{count}} mesas en el salón",
+    "venue": {
+      "hours": "Horario",
+      "closed": "Cerrado",
+      "directions": "Cómo llegar",
+      "directionsLabel": "Cómo llegar a {{venue}}",
+      "website": "Visitar el sitio web",
+      "status": {
+        "open": "Abierto ahora · Cierra a las {{time}}",
+        "closed": "Cerrado",
+        "opensToday": "Cerrado · Abre hoy a las {{time}}",
+        "opensTomorrow": "Cerrado · Abre mañana a las {{time}}",
+        "opensOn": "Cerrado · Abre el {{weekday}} a las {{time}}"
+      },
+      "types": {
+        "fine_dining": "Alta cocina",
+        "casual": "Casual",
+        "bar": "Bar",
+        "cafe": "Café"
+      },
+      "weekdays": {
+        "monday": "lunes",
+        "tuesday": "martes",
+        "wednesday": "miércoles",
+        "thursday": "jueves",
+        "friday": "viernes",
+        "saturday": "sábado",
+        "sunday": "domingo"
+      }
+    }
   },
   "publicMenu": {
     "menuLabel": "Menú",
@@ -2084,6 +2143,24 @@
     "currentVenue": "Local actual: {{name}}. Haz clic para cambiar",
     "selectVenue": "Seleccionar local",
     "addVenue": "Agregar local"
+  },
+  "errorPage": {
+    "forbidden": {
+      "title": "Esa puerta es solo para el personal.",
+      "message": "Tu cuenta no tiene la llave de este cuarto. Si debería tenerla, pídela a quien administra tu local.",
+      "action": "Volver al servicio de esta noche"
+    },
+    "busy": {
+      "title": "Estamos a reventar.",
+      "message": "Llegaron demasiados pedidos a la vez. Espera un minuto y vuelve a intentarlo.",
+      "action": "Reintentar"
+    },
+    "broken": {
+      "title": "A la cocina se le cayó un plato.",
+      "message": "Algo se rompió de nuestro lado. Recarga para servirte uno nuevo.",
+      "action": "Recargar",
+      "status": "Ver el estado del sistema"
+    }
   },
   "notFound": {
     "message": "Esta mesa no está en el plano de esta noche. Esa página nunca llegó al libro de reservas.",
@@ -4729,6 +4806,12 @@
       "emergencyCloseOn": "Los anfitriones pueden cerrar todo el establecimiento esta noche en una emergencia.",
       "emergencyCloseOff": "Solo los gerentes pueden cerrar el establecimiento."
     },
+    "tableChoice": {
+      "title": "Elección de mesa del invitado",
+      "label": "Permitir que los invitados elijan su mesa",
+      "hint": "Desactivado por defecto. Si lo activas, los invitados que reservan en línea pueden elegir una mesa en tu plano, o dejarlo en tus manos. Etiqueta las mesas con sus características en el editor del plano.",
+      "saved": "Elección de mesa guardada."
+    },
     "tonightNote": {
       "title": "Nota de esta noche",
       "label": "Nota de esta noche",
@@ -4768,7 +4851,9 @@
       "fixErrors": "Revisa los campos marcados e inténtalo de nuevo.",
       "errorRequired": "Obligatorio",
       "errorInvalid": "Valor no válido",
-      "errorTooLong": "Demasiado largo"
+      "errorTooLong": "Demasiado largo",
+      "showFloorPlan": "Mostrar mi plano en mi página de reservas",
+      "showFloorPlanHint": "Los invitados ven un mapa de solo lectura de tu sala antes de reservar. Nunca se muestran nombres de mesas ni datos de invitados."
     },
     "account": {
       "title": "Cuenta",

@@ -371,6 +371,14 @@
       "celebrationTables_many": "Votre établissement est en ligne avec {{count}} de tables",
       "celebrationTables_other": "Votre établissement est en ligne avec {{count}} tables",
       "celebrationEmpty": "Votre établissement est en ligne — ajoutez des tables ensuite",
+      "siteLive": {
+        "heading": "Votre page de réservation est en ligne",
+        "copy": "Copier le lien",
+        "open": "Ouvrir la page dans un nouvel onglet",
+        "copied": "Lien copié",
+        "copyFailed": "Copie impossible — sélectionnez le lien ci-dessus et copiez-le",
+        "continue": "Continuer"
+      },
       "stages": {
         "venue": "Établissement",
         "hours": "Heures",
@@ -569,10 +577,7 @@
     "openSidebar": "Ouvrir la barre latérale",
     "closeSidebar": "Fermer la barre latérale",
     "search": "Rechercher",
-    "ctrlKey": "Ctrl",
-    "errorHeading": "Une erreur s'est produite",
-    "errorBody": "Une erreur inattendue s'est produite dans cette page.",
-    "reload": "Recharger"
+    "ctrlKey": "Ctrl"
   },
   "floorPlan": {
     "proposal": {
@@ -700,7 +705,16 @@
       "maxCoversMin": "Les couverts maximum doivent être d'au moins 1.",
       "maxCoversExceedsMin": "Les couverts maximum ne peuvent pas être inférieurs aux couverts minimum.",
       "saveTable": "Enregistrer la table",
-      "saveTableFailed": "Échec de l'enregistrement de la table."
+      "saveTableFailed": "Échec de l'enregistrement de la table.",
+      "features": "Étiquettes de place",
+      "feature": {
+        "window": "Fenêtre",
+        "booth": "Banquette",
+        "patio": "Terrasse",
+        "bar": "Bar",
+        "quiet": "Calme",
+        "view": "Vue"
+      }
     },
     "newDialog": {
       "title": "Nouveau plan de salle",
@@ -1663,6 +1677,14 @@
     "previewLabel": "Aperçu"
   },
   "bookingWidget": {
+    "tableChoice": {
+      "back": "Retour aux heures",
+      "title": "Choisissez votre table",
+      "anyTable": "N'importe quelle table",
+      "listLabel": "Tables disponibles",
+      "seats": "{{count}} places",
+      "lostRace": "Quelqu'un vient de prendre celle-là. Choisissez-en une autre ou n'importe laquelle."
+    },
     "title": "Faire une réservation",
     "subtitle": {
       "dateParty": "Choisissez la date et le nombre de personnes",
@@ -1816,7 +1838,10 @@
       "cancellationPolicy": "Politique d’annulation",
       "contactLine": "Aucun courriel ni texto de confirmation n’est envoyé pour cette réservation, alors conservez ces détails. L’établissement a {{contact}} à votre réservation.",
       "cancel": "Annuler la réservation",
-      "another": "Faire une autre réservation"
+      "another": "Faire une autre réservation",
+      "checking": "Vérification de votre réservation…",
+      "cancelledStamp": "Annulée",
+      "notActive": "Cette réservation n’est plus confirmée."
     },
     "specialRequests": {
       "label": "Demandes spéciales",
@@ -1878,7 +1903,41 @@
     "homeLink": "Retour à {{brand}}",
     "loading": "Chargement de l’établissement...",
     "tagline": "Réservez votre table en ligne",
-    "poweredBy": "Propulsé par {{brand}}"
+    "poweredBy": "Propulsé par {{brand}}",
+    "floorPlanHeading": "Plan de salle",
+    "floorPlanLabel": "Disposition de la salle",
+    "floorPlanSummary_one": "{{count}} table dans la salle",
+    "floorPlanSummary_many": "{{count}} tables dans la salle",
+    "floorPlanSummary_other": "{{count}} tables dans la salle",
+    "venue": {
+      "hours": "Horaires",
+      "closed": "Fermé",
+      "directions": "Obtenir l'itinéraire",
+      "directionsLabel": "Obtenir l'itinéraire vers {{venue}}",
+      "website": "Visiter le site Web",
+      "status": {
+        "open": "Ouvert maintenant · Ferme à {{time}}",
+        "closed": "Fermé",
+        "opensToday": "Fermé · Ouvre aujourd'hui à {{time}}",
+        "opensTomorrow": "Fermé · Ouvre demain à {{time}}",
+        "opensOn": "Fermé · Ouvre {{weekday}} à {{time}}"
+      },
+      "types": {
+        "fine_dining": "Fine cuisine",
+        "casual": "Décontracté",
+        "bar": "Bar",
+        "cafe": "Café"
+      },
+      "weekdays": {
+        "monday": "lundi",
+        "tuesday": "mardi",
+        "wednesday": "mercredi",
+        "thursday": "jeudi",
+        "friday": "vendredi",
+        "saturday": "samedi",
+        "sunday": "dimanche"
+      }
+    }
   },
   "publicMenu": {
     "menuLabel": "Menu",
@@ -2084,6 +2143,24 @@
     "currentVenue": "Établissement actuel : {{name}}. Cliquez pour changer",
     "selectVenue": "Choisir un établissement",
     "addVenue": "Ajouter un établissement"
+  },
+  "errorPage": {
+    "forbidden": {
+      "title": "Cette porte est réservée au personnel.",
+      "message": "Votre compte n’a pas la clé de cette pièce. S’il devrait l’avoir, demandez à la personne qui gère votre établissement.",
+      "action": "Retour au service de ce soir"
+    },
+    "busy": {
+      "title": "C’est le coup de feu.",
+      "message": "Trop de commandes à la fois. Attendez une minute, puis réessayez.",
+      "action": "Réessayer"
+    },
+    "broken": {
+      "title": "La cuisine a échappé une assiette.",
+      "message": "Quelque chose a brisé de notre côté. Rechargez pour en avoir une neuve.",
+      "action": "Recharger",
+      "status": "Vérifier l’état du système"
+    }
   },
   "notFound": {
     "message": "Cette table n'est pas sur le plan de salle de ce soir. Cette page n'a jamais été inscrite au livre des réservations.",
@@ -4729,6 +4806,12 @@
       "emergencyCloseOn": "Les hôtes peuvent fermer tout l'établissement ce soir en cas d'urgence.",
       "emergencyCloseOff": "Seuls les gérants peuvent fermer l'établissement."
     },
+    "tableChoice": {
+      "title": "Choix de table par le client",
+      "label": "Laisser les clients choisir leur table",
+      "hint": "Désactivé par défaut. Lorsqu'activé, les clients qui réservent en ligne peuvent choisir une table sur votre plan de salle, ou vous laisser décider. Ajoutez des caractéristiques aux tables dans l'éditeur du plan de salle.",
+      "saved": "Choix de table enregistré."
+    },
     "tonightNote": {
       "title": "Note du soir",
       "label": "Note du soir",
@@ -4768,7 +4851,9 @@
       "fixErrors": "Vérifiez les champs signalés et réessayez.",
       "errorRequired": "Obligatoire",
       "errorInvalid": "Valeur non valide",
-      "errorTooLong": "Trop long"
+      "errorTooLong": "Trop long",
+      "showFloorPlan": "Afficher mon plan de salle sur ma page de réservation",
+      "showFloorPlanHint": "Les clients voient un plan en lecture seule de votre salle avant de réserver. Les noms de tables et les détails des clients ne sont jamais affichés."
     },
     "account": {
       "title": "Compte",

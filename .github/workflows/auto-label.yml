@@ -15,13 +15,13 @@ on:
   pull_request_target:
     types: [opened, edited]
 
-permissions:
-  issues: write
-  pull-requests: write
+permissions: {}
 
 jobs:
   label:
     if: github.event_name == 'issues'
+    permissions:
+      issues: write
     runs-on: ubuntu-latest
     timeout-minutes: 2
     env:
@@ -119,6 +119,9 @@ jobs:
   negated-closing-refs:
     # Advisory: GitHub closes #N on "does not close #N". Never fails, never edits the body (#9773).
     if: github.event_name == 'pull_request_target'
+    permissions:
+      contents: read
+      pull-requests: write
     runs-on: ubuntu-latest
     timeout-minutes: 2
     env:

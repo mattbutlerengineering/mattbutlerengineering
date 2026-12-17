@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures.js";
 import { loadFixture } from "./api-mocks.js";
+import { chooseRadio } from "./helpers/choose-radio.js";
 
 /**
  * #7978. A Manager closes tonight early with bookings after the new close (ux.md F7.3): the
@@ -162,7 +163,7 @@ for (const { width, height } of sizes) {
     const dialog = mockedPage.getByRole("dialog", { name: "Bookings after the new close" });
     await expect(dialog.getByText(/Guest 1/)).toBeVisible();
     const cancel = dialog.getByRole("radio", { name: /Cancel, notify & refund/ });
-    await cancel.check({ force: true });
+    await chooseRadio(dialog, cancel, "Cancel, notify & refund");
     await dialog.getByRole("button", { name: "Close and cancel 3" }).click();
 
     // The group changed while the Manager was deciding: say so, void the choice, show the new one.
@@ -173,7 +174,7 @@ for (const { width, height } of sizes) {
       dialog.getByRole("button", { name: "Choose for each group" })
     ).toHaveAccessibleDescription(/each group/i);
 
-    await cancel.check({ force: true });
+    await chooseRadio(dialog, cancel, "Cancel, notify & refund");
     await dialog.getByRole("button", { name: "Close and cancel 4" }).click();
 
     const notifications = mockedPage.getByRole("region", { name: "Notifications" });
@@ -291,11 +292,19 @@ test("Tonight decisions: a changed choice after a lost response shows what reall
   const dialog = mockedPage.getByRole("dialog", { name: "Bookings after the new close" });
   await expect(dialog.getByText(/Guest 1/)).toBeVisible();
 
-  await dialog.getByRole("radio", { name: /Cancel, notify & refund/ }).check({ force: true });
+  await chooseRadio(
+    dialog,
+    dialog.getByRole("radio", { name: /Cancel, notify & refund/ }),
+    "Cancel, notify & refund"
+  );
   await dialog.getByRole("button", { name: "Close and cancel 3" }).click();
   await expect(dialog.getByText(/may have gone through/)).toBeVisible({ timeout: 40_000 });
 
-  await dialog.getByRole("radio", { name: "Keep them and notify" }).check({ force: true });
+  await chooseRadio(
+    dialog,
+    dialog.getByRole("radio", { name: "Keep them and notify" }),
+    "Keep them and notify"
+  );
   await dialog.getByRole("button", { name: "Close and keep 3" }).click();
 
   await expect(dialog.getByText(/An earlier try was saved: cancel 3/)).toBeVisible();

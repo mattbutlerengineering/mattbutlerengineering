@@ -142,9 +142,7 @@ for (const { width, height } of sizes) {
     await sheet.getByTestId("add-dates-primary").click();
 
     await expect(sheet.getByText(/closed · 2 bookings/)).toBeVisible();
-    const cancel = sheet
-      .locator("label")
-      .filter({ has: mockedPage.getByRole("radio", { name: /Cancel, notify & refund/ }) });
+    const cancel = sheet.getByText(/Cancel, notify & refund/);
     await cancel.click();
     await sheet.getByTestId("add-dates-primary").click();
 
@@ -270,12 +268,10 @@ test("a series edit the server refuses as built from a changed series returns to
   await mockedPage.goto("availability/special-dates");
   await mockedPage.getByRole("button", { name: "Edit dates…" }).click();
   const dialog = mockedPage.getByRole("dialog", { name: "Edit dates" });
-  const labelOf = (role: "radio" | "checkbox", name: string | RegExp) =>
-    dialog.locator("label").filter({ has: mockedPage.getByRole(role, { name }) });
-  await labelOf("radio", "All dates").click();
-  await labelOf("checkbox", "Tue").click();
+  await dialog.getByText("All dates", { exact: true }).click();
+  await dialog.getByText("Tue", { exact: true }).click();
   await dialog.getByRole("button", { name: "Save" }).click();
-  await labelOf("radio", /Cancel, notify & refund/).click();
+  await dialog.getByText(/Cancel, notify & refund/).click();
   await dialog.getByRole("button", { name: /Close and cancel/ }).click();
 
   await expect(dialog.getByText(/Availability changed since you opened this/)).toBeVisible();

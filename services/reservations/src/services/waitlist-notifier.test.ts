@@ -245,7 +245,7 @@ describe("WaitlistNotifier.notifyTableReady", () => {
         guestName: "Alice",
         venueId: "venue-1",
       })
-    ).resolves.toBeUndefined();
+    ).resolves.toBe(true);
 
     expect(logger.error).toHaveBeenCalledWith(
       expect.objectContaining({ err: expect.any(Error) }),
@@ -343,16 +343,16 @@ describe("WaitlistNotifier.notifyTableReady records notified state", () => {
 
   it("marks the row notified before texting and scheduling expiry", async () => {
     const notifier = createWaitlistNotifier(buildDeps());
-    await notifier.notifyTableReady(input);
+    await expect(notifier.notifyTableReady(input)).resolves.toBe(true);
     expect(mockMarkNotified).toHaveBeenCalledWith("entry-1");
     expect(mockSendWaitlistTableReady).toHaveBeenCalledOnce();
     expect(mockSchedule).toHaveBeenCalledOnce();
   });
 
-  it("sends no SMS and schedules no expiry when the party is no longer waiting", async () => {
+  it("reports false, sends no SMS and schedules no expiry when the party is no longer waiting (#12443)", async () => {
     mockMarkNotified.mockResolvedValueOnce(null);
     const notifier = createWaitlistNotifier(buildDeps());
-    await notifier.notifyTableReady(input);
+    await expect(notifier.notifyTableReady(input)).resolves.toBe(false);
     expect(mockSendWaitlistTableReady).not.toHaveBeenCalled();
     expect(mockSchedule).not.toHaveBeenCalled();
   });
@@ -386,7 +386,7 @@ describe("WaitlistNotifier.notifyTableReady records notified state", () => {
     const logger = { error: vi.fn(), info: vi.fn(), warn: vi.fn() };
     const notifier = createWaitlistNotifier(buildDeps({ logger }));
 
-    await expect(notifier.notifyTableReady(input)).resolves.toBeUndefined();
+    await expect(notifier.notifyTableReady(input)).resolves.toBe(true);
 
     expect(mockRevertNotified).not.toHaveBeenCalled();
     expect(mockSendWaitlistTableReady).toHaveBeenCalledOnce();

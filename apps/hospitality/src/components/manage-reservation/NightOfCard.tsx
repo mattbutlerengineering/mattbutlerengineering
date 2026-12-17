@@ -28,7 +28,7 @@ export interface NightOfCardProps {
     name: string;
     ianaTimezone: string;
     address?: ManagedVenueAddress;
-    tonightNote?: string;
+    tonightNote?: string | null;
   };
   /** Signals already sent, from the manage payload. */
   initialSignals: SignalCounts;
@@ -181,7 +181,12 @@ export function NightOfCard({
             <Text as="h3" variant="label" color="secondary">
               {t("manageReservation.nightOf.noteHeading", { venue: venueName })}
             </Text>
-            <Text variant="body" dir="auto" className={styles.note}>
+            <Text
+              variant="body"
+              dir="auto"
+              data-testid="special-requests-words"
+              className={styles.note}
+            >
               {venue.tonightNote}
             </Text>
           </Stack>

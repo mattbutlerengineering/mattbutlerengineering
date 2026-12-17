@@ -6,7 +6,9 @@ import { RouterProvider, createMemoryRouter } from "react-router";
 import { IdentitySheet } from "./IdentitySheet.js";
 import { sheetOrder } from "./sheet-order.js";
 import { identitySheetRoutes } from "./identity-sheet-route.js";
-import { RESOURCE_IDS } from "./registry.js";
+import { CONCEPT_IDS, RESOURCE_IDS } from "./registry.js";
+import { ConceptSheet } from "./ConceptSheet.js";
+import { CONTROL_GLYPHS } from "./UtilityIcon.js";
 
 describe("IdentitySheet", () => {
   it("draws the 21 chips twice, once per theme, with no resource name on the page", () => {
@@ -35,7 +37,27 @@ describe("the dev-only sheet route", () => {
     });
     const { container } = render(<RouterProvider router={router} />);
     expect(await screen.findByRole("heading", { name: /identity/i })).toBeDefined();
-    expect(container.querySelectorAll("svg[data-resource]")).toHaveLength(42);
+    const review = container.querySelector("[data-concept-sheet]");
+    expect(review).not.toBeNull();
+    const recall = [...container.querySelectorAll("svg[data-resource]")].filter(
+      (chip) => !review?.contains(chip)
+    );
+    expect(recall).toHaveLength(42);
+  });
+
+  it("reviews every concept at chip sizes 32, 24 and 20 in both themes, plus the control glyphs", () => {
+    const { container } = render(<ConceptSheet />);
+    const panels = container.querySelectorAll("[data-concept-panel]");
+    expect([...panels].map((p) => p.getAttribute("data-theme"))).toEqual(["light", "dark"]);
+    for (const panel of panels) {
+      for (const id of CONCEPT_IDS) {
+        const sizes = [...panel.querySelectorAll(`svg[data-resource="${id}"]`)].map((chip) =>
+          chip.getAttribute("width")
+        );
+        expect(sizes.slice(0, 3), id).toEqual(["32", "24", "20"]);
+      }
+      expect(panel.querySelectorAll("svg[data-utility-icon]")).toHaveLength(CONTROL_GLYPHS.length);
+    }
   });
 
   it("is registered in main.tsx only under import.meta.env.DEV (no route and no chunk in production)", () => {

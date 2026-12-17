@@ -62,7 +62,7 @@ test.describe("Booking Widget demo page", () => {
   test("renders embed code section", async ({ mockedPage }) => {
     await mockedPage.goto("booking-widget");
 
-    const codeBlock = mockedPage.locator("pre");
+    const codeBlock = mockedPage.getByTestId("embed-code");
     await expect(codeBlock).toBeVisible();
 
     const codeText = await codeBlock.textContent();

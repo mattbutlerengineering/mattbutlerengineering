@@ -35,7 +35,7 @@ test.describe("Interaction guards (agent stand-in counts)", () => {
     await setUniformBistroWeek(counter.page);
 
     // Saved from the calendar route, the card gives way to the calendar (#9944 S6a).
-    await expect(mockedPage.locator("button[data-date]").first()).toBeVisible();
+    await expect(mockedPage.getByTestId(/^availability-day-/).first()).toBeVisible();
     expect(state.savedBody()).toMatchObject({ expectedVersion: 3 });
     expect(counter.count()).toBeLessThanOrEqual(UNIFORM_BISTRO_BASELINE);
   });
@@ -51,7 +51,7 @@ test.describe("Interaction guards (agent stand-in counts)", () => {
     await setLargeSetup(counter.page);
 
     // Saved from the calendar route, the card gives way to the calendar (#9944 S6a).
-    await expect(mockedPage.locator("button[data-date]").first()).toBeVisible();
+    await expect(mockedPage.getByTestId(/^availability-day-/).first()).toBeVisible();
     expect(state.savedBody()).toMatchObject({ expectedVersion: 3 });
     expect(counter.count()).toBeLessThanOrEqual(LARGE_SETUP_BASELINE);
   });
@@ -69,7 +69,7 @@ test.describe("Interaction guards (agent stand-in counts)", () => {
     await setDemoWeek(quickSetup.page);
     await quickSetup.page.getByRole("button", { name: "Save and open bookings" }).click();
     // Saved from the calendar route, the card gives way to the calendar (#9944 S6a).
-    await expect(mockedPage.locator("button[data-date]").first()).toBeVisible();
+    await expect(mockedPage.getByTestId(/^availability-day-/).first()).toBeVisible();
     expect(direct.savedBody()).toMatchObject({ expectedVersion: 3 });
 
     // Dinner Tue–Sun, closing later on Fri and Sat (the base hours keep Tue–Thu and Sun, the set

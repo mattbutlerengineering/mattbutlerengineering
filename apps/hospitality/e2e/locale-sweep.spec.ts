@@ -38,7 +38,7 @@ import { enGB as rialtoEnGB } from "@mattbutlerengineering/rialto/locales/en-GB"
 import { esMX as rialtoEsMX } from "@mattbutlerengineering/rialto/locales/es-MX";
 import { frCA as rialtoFrCA } from "@mattbutlerengineering/rialto/locales/fr-CA";
 import { atLocal, localDay } from "./local-day.js";
-import { buildBriefingTableFixture, mockWalk } from "./api-mocks.js";
+import { buildBriefingTableFixture, mockWalk, buildPublicVenueConfigFixture } from "./api-mocks.js";
 import { test, expect } from "./fixtures.js";
 import { pickBookingDate } from "./booking-date.js";
 import { hasReadableLiteral, matcherFor } from "./fixtures/locale-sweep-readable.js";
@@ -282,6 +282,10 @@ async function trackUnmocked(page: Page, unmocked: string[]): Promise<void> {
 
 /** Answers what the steps act on; installed after mockApi so it wins over its defaults. */
 async function mockPublicRoutes(page: Page): Promise<void> {
+  // The venue's table map (#12527). Off, so the walk keeps the date, time, details flow.
+  await page.route("**/public/v1/venues/*/table-map*", (route) =>
+    route.fulfill(ok({ enabled: false, tables: [] }))
+  );
   await page.route("**/public/v1/venues/*/guests/recognize*", (route) =>
     route.fulfill(ok({ recognized: false, firstName: null, visitCount: 0, hasPreferences: false }))
   );
@@ -403,6 +407,19 @@ for (const locale of LOCALES) {
         ).toBeVisible();
         await sweep(page, locale, "confirmation step");
         expect(unmocked, "requests no mock answered").toEqual([]);
+      }
+    );
+
+    sweepTest(
+      "book/:venueSlug — a 280-character unbroken venue description wraps",
+      async ({ mockedPage: page }) => {
+        const description = "a".repeat(280);
+        await page.route("**/public/v1/venues/*", (route) =>
+          route.fulfill(ok({ ...buildPublicVenueConfigFixture(), profile: { description } }))
+        );
+        await page.goto(`book/${VENUE_SLUG}`);
+        await expect(page.getByText(description)).toBeVisible();
+        expect(await overflows(page), `${locale}: long description overflow`).toEqual([]);
       }
     );
 
@@ -1133,7 +1150,7 @@ async function openGatedRoute(
   await expect(page.getByText("Unexpected Application Error")).toHaveCount(0);
   // DashboardLayout's ErrorBoundary fallback is translated, so look for it in the locale.
   await expect(
-    page.getByText(label(locale, "layout.errorHeading"), { exact: true }),
+    page.getByText(label(locale, "errorPage.broken.title"), { exact: true }),
     `${route} crashed into the error boundary`
   ).toHaveCount(0);
   // A blank, skeleton-only or crashed page has no heading to find.
@@ -1162,7 +1179,9 @@ for (const locale of LOCALES) {
               await expect(page.getByTestId("waitlist-row-wl_sweep_1")).toBeVisible();
               await expect(page.getByTestId("floor-plan-canvas-wrapper")).toBeVisible();
             }
-            await expect(page.locator("html")).toHaveAttribute("lang", locale);
+            await expect
+              .poll(() => page.evaluate(() => document.documentElement.lang))
+              .toBe(locale);
             await sweep(page, locale, route, null, userTextFor(route));
             if (hasSearchField(route)) {
               await expectSearchPlaceholderFits(page, locale, route, viewport);
@@ -1184,7 +1203,7 @@ sweepTest.describe("Search placeholders — en-US", () => {
         `${route} @ ${viewport.width}x${viewport.height}`,
         async ({ mockedPage: page, unmocked }) => {
           await openGatedRoute(page, unmocked, "en-US", route, viewport);
-          await expect(page.locator("html")).toHaveAttribute("lang", "en-US");
+          await expect.poll(() => page.evaluate(() => document.documentElement.lang)).toBe("en-US");
           await expectSearchPlaceholderFits(page, "en-US", route, viewport);
           expect(unmocked, `${route}: requests no mock answered`).toEqual([]);
         }

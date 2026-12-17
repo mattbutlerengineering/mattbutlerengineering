@@ -294,6 +294,78 @@ describe("response-formatter", () => {
     });
   });
 
+  describe("brandedErrorPage accessibility and recovery (#12469)", () => {
+    const render = (status = 503, requestId = "req-1") =>
+      brandedErrorPage(status, "Error", requestId, "abc", null).text();
+
+    it("has a main landmark and one focused heading", async () => {
+      const body = await render();
+      expect(body).toContain("<main");
+      expect(body.match(/<h1[\s>]/g)).toHaveLength(1);
+      expect(body).toMatch(/<h1 tabindex="-1" autofocus>/);
+    });
+
+    it("follows the visitor's light or dark preference", async () => {
+      const body = await render();
+      expect(body).toContain("color-scheme: light dark");
+      expect(body).toContain("prefers-color-scheme: dark");
+    });
+
+    it("offers retry, home and status links that work without scripts", async () => {
+      const body = await render();
+      expect(body).toContain('<a href="">Try again</a>');
+      expect(body).toContain('<a href="/">Go to the homepage</a>');
+      expect(body).toContain('href="https://mattbutlerengineering.com/status"');
+    });
+
+    it("never reloads the page on its own", async () => {
+      const body = await render();
+      expect(body).not.toContain("<script");
+      expect(body).not.toContain("location.reload");
+    });
+
+    it("says a timeout is slow and other failures are ours", async () => {
+      expect(await render(504)).toContain("The kitchen is running behind.");
+      expect(await render(500)).toContain("The kitchen dropped a plate.");
+    });
+
+    it("escapes the caller-supplied request ID", async () => {
+      const body = await render(503, `"><img src=x onerror=alert(1)>&`);
+      expect(body).not.toContain("<img");
+      expect(body).toContain("&quot;&gt;&lt;img src=x onerror=alert(1)&gt;&amp;");
+    });
+  });
+
+  describe("brandedErrorPage language (#12469)", () => {
+    const render = (acceptLanguage, status = 503) =>
+      brandedErrorPage(status, "Error", "req-1", "abc", null, acceptLanguage).text();
+
+    it.each([
+      [undefined, "en-US", "The kitchen dropped a plate."],
+      ["de-DE,de;q=0.9", "en-US", "The kitchen dropped a plate."],
+      ["en-GB,en;q=0.9", "en-GB", "The kitchen dropped a plate."],
+      ["es-ES,es;q=0.9,en;q=0.8", "es-MX", "A la cocina se le cayó un plato."],
+      ["fr-CA", "fr-CA", "La cuisine a échappé une assiette."],
+      ["de, en;q=0.3, FR;q=0.8", "fr-CA", "La cuisine a échappé une assiette."],
+      ["fr;q=0, es;q=0.5", "es-MX", "A la cocina se le cayó un plato."],
+    ])("serves %j as %s", async (header, lang, title) => {
+      const body = await render(header);
+      expect(body).toContain(`<html lang="${lang}">`);
+      expect(body).toContain(`>${title}</h1>`);
+    });
+
+    it("translates the links and the timeout copy", async () => {
+      const body = await render("es-MX", 504);
+      expect(body).toContain("La cocina va atrasada.");
+      expect(body).toContain('<a href="">Reintentar</a>');
+      expect(body).not.toContain("Go to the homepage");
+    });
+
+    it("escapes translated copy", async () => {
+      expect(await render("fr-CA")).toContain("Aller à la page d&#39;accueil");
+    });
+  });
+
   describe("readCspPolicy", () => {
     it("returns parsed JSON from KV", async () => {
       const kv = {

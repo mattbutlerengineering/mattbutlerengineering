@@ -12,6 +12,7 @@ import { App, CallbackRedirect } from "./App";
 import { AuthConfigError } from "./components/AuthConfigError";
 import { GuestSurface } from "./components/GuestSurface";
 import { LoadingPage } from "./pages/LoadingPage";
+import { RouteErrorPage } from "./components/error-page/RouteErrorPage.js";
 import { RequireAdmin } from "./components/RequireAdmin";
 import { validateAuthConfig } from "./constants/auth";
 import { currentHostConfig, legacyPathRedirect } from "./lib/host-brand.js";
@@ -246,6 +247,19 @@ const router = createBrowserRouter(
     // Public booking page — no auth, accessible without login
     {
       path: "book/:venueSlug",
+      errorElement: <RouteErrorPage />,
+      element: (
+        <GuestSurface>
+          <Suspense fallback={<LoadingPage />}>
+            <PublicBookingPage />
+          </Suspense>
+        </GuestSurface>
+      ),
+    },
+    // Short share link for the same public page (#12537); `book/:venueSlug` keeps working
+    {
+      path: "v/:venueSlug",
+      errorElement: <RouteErrorPage />,
       element: (
         <GuestSurface>
           <Suspense fallback={<LoadingPage />}>
@@ -257,6 +271,7 @@ const router = createBrowserRouter(
     // Public menus — no auth, same guest surface as the booking page
     {
       path: "menu/:venueSlug",
+      errorElement: <RouteErrorPage />,
       element: (
         <GuestSurface>
           <Suspense fallback={<LoadingPage />}>
@@ -267,6 +282,7 @@ const router = createBrowserRouter(
     },
     {
       path: "menu/:venueSlug/:menuSlug",
+      errorElement: <RouteErrorPage />,
       element: (
         <GuestSurface>
           <Suspense fallback={<LoadingPage />}>
@@ -277,6 +293,7 @@ const router = createBrowserRouter(
     },
     {
       path: "reservations/manage",
+      errorElement: <RouteErrorPage />,
       element: (
         <GuestSurface>
           <Suspense fallback={<LoadingPage />}>
@@ -287,6 +304,7 @@ const router = createBrowserRouter(
     },
     {
       path: "i/:token",
+      errorElement: <RouteErrorPage />,
       element: (
         <GuestSurface>
           <Suspense fallback={<LoadingPage />}>
@@ -297,6 +315,7 @@ const router = createBrowserRouter(
     },
     {
       path: "p/:token",
+      errorElement: <RouteErrorPage />,
       element: (
         <GuestSurface>
           <Suspense fallback={<LoadingPage />}>
@@ -307,6 +326,7 @@ const router = createBrowserRouter(
     },
     {
       element: <App />,
+      errorElement: <RouteErrorPage />,
       children: [
         { path: "callback", element: <CallbackRedirect /> },
         {

@@ -7,6 +7,7 @@ import type { FeedbackDialogLabels } from "@mattbutlerengineering/rialto";
 import { useApiClient } from "../hooks/useApiClient.js";
 import { useCurrentUser } from "../hooks/useUsers.js";
 import { describeApiError } from "../lib/describe-api-error.js";
+import { UtilityIcon } from "../resource-identity/UtilityIcon.js";
 
 const APP_NAME = "hospitality";
 const AVAILABILITY_STALE_MS = 10 * 60 * 1000;
@@ -77,6 +78,7 @@ export function FeedbackControl() {
   return (
     <FeedbackButton
       label={t("feedback.open")}
+      icon={<UtilityIcon glyph="feedback" context="inline" />}
       labels={labels}
       contextItems={contextItems}
       describeError={(error) => describeApiError(error, t).detail}

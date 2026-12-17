@@ -245,6 +245,21 @@ describe("tableService", () => {
       expect(result!.name).toBe("New Name");
     });
 
+    it("stores each feature once (#12501)", async () => {
+      vi.mocked(prisma.table.update).mockResolvedValueOnce(
+        makePrismaTable({ features: ["window"] }) as never
+      );
+
+      const result = await tableService.update("table-1", {
+        features: ["window", "window"],
+      });
+
+      expect(vi.mocked(prisma.table.update).mock.calls[0]![0].data.features).toEqual({
+        set: ["window"],
+      });
+      expect(result!.features).toEqual(["window"]);
+    });
+
     it("connects the section when sectionId is a string", async () => {
       vi.mocked(prisma.table.update).mockResolvedValueOnce(makePrismaTable() as never);
 

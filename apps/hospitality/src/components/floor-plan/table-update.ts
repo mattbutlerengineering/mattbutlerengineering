@@ -1,4 +1,4 @@
-import type { Table, UpdateTableRequest } from "@mbe/types";
+import { TABLE_FEATURES, type Table, type TableFeature, type UpdateTableRequest } from "@mbe/types";
 
 /**
  * Form state for the floor-plan editor's table-details form.
@@ -17,6 +17,8 @@ export interface TableDetailsFormValues {
   /** The section's id; an empty string means "No section". */
   sectionId: string;
   isActive: boolean;
+  /** Seat tags, in canonical `TABLE_FEATURES` order. */
+  features: TableFeature[];
 }
 
 /** Seeds form state from a table. Absent optional fields become empty strings. */
@@ -35,6 +37,7 @@ export function tableToFormValues(table: Table): TableDetailsFormValues {
     location: table.location ?? "",
     sectionId: table.sectionId ?? "",
     isActive: table.isActive,
+    features: TABLE_FEATURES.filter((feature) => table.features?.includes(feature)),
   };
 }
 
@@ -63,6 +66,8 @@ export function buildTableUpdate(
   if (current.sectionId !== initial.sectionId) changes.sectionId = current.sectionId || null;
 
   if (current.isActive !== initial.isActive) changes.isActive = current.isActive;
+
+  if (current.features.join() !== initial.features.join()) changes.features = current.features;
 
   const capacity = changedPositiveInt(initial.capacity, current.capacity);
   if (capacity !== null) changes.capacity = capacity;

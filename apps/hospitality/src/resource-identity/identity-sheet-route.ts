@@ -9,7 +9,7 @@ export function identitySheetRoutes(): RouteObject[] {
     {
       path: "dev/identity-sheet",
       lazy: async () => ({
-        Component: (await import("./IdentitySheet.js")).IdentitySheet,
+        Component: (await import("./IdentityPage.js")).IdentityPage,
       }),
     },
   ];

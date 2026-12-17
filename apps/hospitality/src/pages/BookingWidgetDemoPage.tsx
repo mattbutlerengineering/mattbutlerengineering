@@ -231,7 +231,7 @@ export function BookingWidgetDemoPage() {
                 </Text>
               </div>
               <div className={styles.codeBlock}>
-                <pre className={styles.codeBlockPre}>
+                <pre className={styles.codeBlockPre} data-testid="embed-code">
                   <code>{highlightEmbedCode(embedCode)}</code>
                 </pre>
               </div>

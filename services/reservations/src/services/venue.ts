@@ -177,6 +177,7 @@ function mapPrismaVenue(venue: {
   currencyCode: string;
   operatingHours: unknown;
   settings: unknown;
+  guestTableChoice?: boolean;
   createdAt: Date;
   updatedAt: Date;
 }): Venue {
@@ -190,6 +191,7 @@ function mapPrismaVenue(venue: {
     currencyCode: venue.currencyCode,
     operatingHours: venue.operatingHours as Venue["operatingHours"],
     settings: venue.settings as Venue["settings"],
+    ...(venue.guestTableChoice === undefined ? {} : { guestTableChoice: venue.guestTableChoice }),
     createdAt: venue.createdAt.toISOString(),
     updatedAt: venue.updatedAt.toISOString(),
   };
@@ -657,6 +659,8 @@ export const venueService = {
       if (data.settings !== undefined) {
         updateData.settings = data.settings as Prisma.InputJsonValue | undefined;
       }
+
+      if (data.guestTableChoice !== undefined) updateData.guestTableChoice = data.guestTableChoice;
 
       const venue = await prisma.venue.update({
         where: { id },

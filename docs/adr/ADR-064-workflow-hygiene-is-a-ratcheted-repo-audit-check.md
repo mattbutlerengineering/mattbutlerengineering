@@ -54,6 +54,18 @@ using the credential `actions/checkout` persisted — see
 `rialto-web-e2e.yml`'s `publish-visual-diffs` job) rather than bugs to fix,
 so a naive "allowlist must hit zero" gate would never close.
 
+Third pass (#12421): the allowlist went from 80 to 63 entries
+(`template-injection` and `excessive-permissions` are clear, `adhoc-packages`
+is 2, `archived-uses` is gone). What remains is blocked for a reason per rule:
+
+- `self-repository` (24): actionlint 1.7.12, itself a gate, rejects `$/` `uses:`.
+- `artipacked` (18): each job pushes with the persisted checkout credential.
+- `dangerous-triggers` (17): the privileged trigger is the workflow's design.
+- `adhoc-packages` (2): `changelog.yml` and `ci.yml` install tools that are not in the lockfile.
+- `bot-conditions` (1): `github.actor` also stops human pushes to a Dependabot PR
+  from auto-merging; zizmor's `user.login` rewrite would drop that.
+- `github-env` (1): `pulumi-up.yml` adds the pinned Pulumi CLI to `GITHUB_PATH`.
+
 Re-evaluate once `artipacked`, `dangerous-triggers` and `self-repository` —
 the three largest rules — are each burned down to only their risk-accepted
 residual, and record the next decision here rather than opening a new ADR.

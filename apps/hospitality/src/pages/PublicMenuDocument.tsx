@@ -14,7 +14,9 @@ export function PublicMenuDocument({
   menu: PublicMenuDetail;
 }) {
   const { t, i18n } = useTranslation();
-  const sections = [...menu.sections].sort((a, b) => a.displayOrder - b.displayOrder);
+  const sections = [...menu.sections]
+    .filter((section) => section.items.length > 0)
+    .sort((a, b) => a.displayOrder - b.displayOrder);
 
   return (
     <main className={styles.page}>
