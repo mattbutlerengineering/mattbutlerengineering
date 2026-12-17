@@ -54,8 +54,11 @@ export default defineVitestConfig({
       // runner, and at 3 this suite's pool waits rather than computes: its own CI log reads
       // `worker` 22% of 283.66s against `tests` 54%, in the `Test (Node 22, rest)` leg this
       // package's task is the longest member of. A/B/A/B on a 4-vCPU box, same commit, all
-      // 338 files and 5,387 tests green in every cell: default 130.08/111.88s against
-      // 84.94/86.92s at 6 (-29.0%). `maxWorkers` is per project and `splitByDom` shares
+      // 342 files and 5,402 tests green in every cell: 122.88/120.71s at vitest's default 3
+      // against 83.58/86.88s at 6, mean 121.80 -> 85.23s (-30.0%, 4/4 non-overlapping).
+      // Measure it with `env -u VITEST_MAX_WORKERS`: `.claude/settings.json` sets that var to
+      // 6 for every Claude session and it overrides the resolved config, so a "default" cell
+      // run without it silently runs at 6. `maxWorkers` is per project and `splitByDom` shares
       // this block, so `dom`, `dom-default-pool` and `node` all take it — they must agree,
       // or vitest throws on two projects with one `sequence.groupOrder`. Pinned by
       // `src/test/vitest-max-workers.test.ts` (#10009).
