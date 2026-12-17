@@ -205,8 +205,8 @@ describe("marketing adapter", () => {
   const rows = extractApp("marketing", io);
   const byRoute = Object.fromEntries(rows.map((r) => [r.route, r]));
 
-  it("yields 13 rows: 8 pages, 4 <Navigate> redirects (weekly retired, #8629; index.html, #8980), 1 not-found", () => {
-    expect(rows).toHaveLength(13);
+  it("yields 14 rows: 9 pages, 4 <Navigate> redirects (weekly retired, #8629; index.html, #8980), 1 not-found", () => {
+    expect(rows).toHaveLength(14);
     expect(rows.filter((r) => r.kind === "redirect").map((r) => r.route)).toEqual([
       "hospitality/*",
       "index.html",
@@ -295,7 +295,7 @@ describe("routes.mjs all", () => {
       .trimEnd()
       .split("\n")
       .map((l) => JSON.parse(l));
-    expect(rows).toHaveLength(50 + 13 + 159);
+    expect(rows).toHaveLength(50 + 14 + 159);
     const keys = rows.map((r) => `${r.app}\u0000${r.route}`);
     expect(keys).toEqual([...keys].sort());
     expect([...new Set(rows.map((r) => r.app))]).toEqual([

@@ -6,6 +6,8 @@ export interface Project {
   /** The technologies actually used to build it, rendered inline on the card. */
   stack: readonly string[];
   href?: string; // undefined = no live link
+  /** Set for a page on this site: the link says this and opens in the same tab. */
+  cta?: string;
 }
 
 /**
@@ -16,6 +18,15 @@ const GEN_DEMO_PROMPT =
   "A pricing card with a heading, a description, a badge, and a primary button";
 
 export const PROJECTS: Project[] = [
+  {
+    title: "Chat that fills the form",
+    description:
+      "How I designed a chat that fills reservation forms and leaves the save to a person, " +
+      "including what I cut and the craft behind it.",
+    stack: ["Case study", "React", "Rialto", "AI interaction design"],
+    href: "/work/chat-fills-forms",
+    cta: "Read the case study",
+  },
   {
     title: "Rialto Design System",
     description:

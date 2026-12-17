@@ -15,6 +15,7 @@ import { SHIPPED_SLUGS } from "./shipped-slugs.generated.js";
 const KNOWN_PATHS = new Set([
   "/",
   "/status",
+  "/work/chat-fills-forms",
   "/metrics",
   "/acmm",
   "/ai-health",

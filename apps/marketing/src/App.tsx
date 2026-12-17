@@ -19,6 +19,7 @@ const HTML_ALIASES = [
   "ai-health",
   "observability",
   "shipped",
+  "work/chat-fills-forms",
 ] as const;
 const MetricsPage = lazyPage(() => import("./pages/MetricsPage"), "MetricsPage");
 const AcmmPage = lazyPage(() => import("./pages/AcmmPage"), "AcmmPage");
@@ -26,6 +27,10 @@ const AiHealthPage = lazyPage(() => import("./pages/AiHealthPage"), "AiHealthPag
 const ObservabilityPage = lazyPage(() => import("./pages/ObservabilityPage"), "ObservabilityPage");
 const ShippedIndexPage = lazyPage(() => import("./pages/ShippedIndexPage"), "ShippedIndexPage");
 const ShippedStoryPage = lazyPage(() => import("./pages/ShippedStoryPage"), "ShippedStoryPage");
+const WorkChatFillsFormsPage = lazyPage(
+  () => import("./pages/WorkChatFillsFormsPage"),
+  "WorkChatFillsFormsPage"
+);
 
 interface AppProps {
   theme: "light" | "dark";
@@ -112,6 +117,7 @@ export function App({ theme, onThemeToggle }: AppProps) {
             <Route path="/observability" element={<ObservabilityPage />} />
             <Route path="/shipped" element={<ShippedIndexPage />} />
             <Route path="/shipped/:slug" element={<ShippedStoryPage />} />
+            <Route path="/work/chat-fills-forms" element={<WorkChatFillsFormsPage />} />
             {/* Fallback for edge router failure or local dev */}
             <Route path="/rialto/*" element={<Navigate to="/rialto/" replace />} />
             <Route path="/hospitality/*" element={<Navigate to="/hospitality/" replace />} />

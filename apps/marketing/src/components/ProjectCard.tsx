@@ -23,7 +23,15 @@ export function ProjectCard({ project }: ProjectCardProps) {
             {project.description}
           </Text>
 
-          {project.href && (
+          {project.href && project.cta && (
+            <div className={styles.actions}>
+              <a href={project.href} className={styles.buttonLink}>
+                {project.cta}
+              </a>
+            </div>
+          )}
+
+          {project.href && !project.cta && (
             <div className={styles.actions}>
               <a
                 href={project.href}
