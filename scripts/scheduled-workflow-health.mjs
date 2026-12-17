@@ -633,16 +633,24 @@ const HOUR_MS = 60 * 60 * 1000;
  *   is not a finite positive number.
  * - `overdue`: last run older than `periodDays` plus `toleranceHours`, and
  *   older than `MIN_OVERDUE_BUDGET_HOURS`.
+ * - `awaiting-rerun`: otherwise `overdue`, but the workflow file itself (its
+ *   schedule included) changed more recently than one full budget window
+ *   ago — the new schedule has not yet had a chance to fire, so the old
+ *   `lastRunAt` says nothing about whether it will (#12328: a cron edited
+ *   from Sunday to Saturday 15:23 UTC left the last *schedule*-triggered run
+ *   stuck at its pre-edit value until the new cron's first Saturday,
+ *   reopening the same ci-fix issue on every check in between).
  * - `fresh`: last run within that budget.
  *
- * @param {{lastRunAt?: string|null, periodDays: number, nowMs: number, toleranceHours?: number}} args
- * @returns {{status: "fresh"|"overdue"|"never-ran"|"undeterminable", ageHours: number|null}}
+ * @param {{lastRunAt?: string|null, periodDays: number, nowMs: number, toleranceHours?: number, workflowModifiedAt?: string}} args
+ * @returns {{status: "fresh"|"overdue"|"awaiting-rerun"|"never-ran"|"undeterminable", ageHours: number|null}}
  */
 export function classifyRunRecency({
   lastRunAt,
   periodDays,
   nowMs,
   toleranceHours = DEFAULT_OVERDUE_TOLERANCE_HOURS,
+  workflowModifiedAt,
 }) {
   if (lastRunAt === null || lastRunAt === undefined || lastRunAt === "") {
     return { status: "never-ran", ageHours: null };
@@ -656,11 +664,18 @@ export function classifyRunRecency({
 
   const ageHours = (nowMs - lastRunMs) / HOUR_MS;
   const budgetHours = Math.max(periodDays * 24 + toleranceHours, MIN_OVERDUE_BUDGET_HOURS);
+  const roundedAgeHours = Math.round(ageHours * 100) / 100;
 
-  return {
-    status: ageHours > budgetHours ? "overdue" : "fresh",
-    ageHours: Math.round(ageHours * 100) / 100,
-  };
+  if (ageHours <= budgetHours) {
+    return { status: "fresh", ageHours: roundedAgeHours };
+  }
+
+  const modifiedMs = Date.parse(workflowModifiedAt ?? "");
+  if (Number.isFinite(modifiedMs) && (nowMs - modifiedMs) / HOUR_MS <= budgetHours) {
+    return { status: "awaiting-rerun", ageHours: roundedAgeHours };
+  }
+
+  return { status: "overdue", ageHours: roundedAgeHours };
 }
 
 /**
@@ -848,6 +863,7 @@ ${lastRunLine}
  *   getPeriodDays: (workflowFile: string) => number|null,
  *   nowMs?: number,
  *   toleranceHours?: number,
+ *   getWorkflowModifiedAt?: (workflowPath: string) => string|undefined,
  *   searchCiFixIssues?: () => Array<{number: number, title: string}>,
  *   getIssueState?: (issueNumber: number) => "open"|"closed"|"missing",
  *   createIssue: (title: string, body: string, labels: string[]) => number,
@@ -862,6 +878,7 @@ export function runScheduledWorkflowRecencyCheck({
   getPeriodDays,
   nowMs = Date.now(),
   toleranceHours = DEFAULT_OVERDUE_TOLERANCE_HOURS,
+  getWorkflowModifiedAt = () => undefined,
   searchCiFixIssues = () => [],
   getIssueState = () => "missing",
   createIssue,
@@ -872,7 +889,24 @@ export function runScheduledWorkflowRecencyCheck({
     const runs = getRuns(runLookupRef(workflow)) ?? [];
     const lastRunAt = runs[0]?.createdAt ?? null;
     const periodDays = getPeriodDays(workflow.file);
-    const recency = classifyRunRecency({ lastRunAt, periodDays, nowMs, toleranceHours });
+    const workflowModifiedAt = getWorkflowModifiedAt(workflow.path);
+    const recency = classifyRunRecency({
+      lastRunAt,
+      periodDays,
+      nowMs,
+      toleranceHours,
+      workflowModifiedAt,
+    });
+
+    if (recency.status === "awaiting-rerun") {
+      // Logged, not silent — same convention as the streak checker's own
+      // awaiting-rerun branch: a suppression nobody can see is how #4287/
+      // #4290 became believable in the first place.
+      log(
+        `${workflow.name}: last scheduled run was ${recency.ageHours}h ago, but the workflow file changed more recently than one full budget window ago (${workflowModifiedAt}) — its new schedule hasn't had a chance to fire yet, not filing.`
+      );
+      return { workflow: workflow.name, status: recency.status };
+    }
 
     if (recency.status !== "overdue") {
       return { workflow: workflow.name, status: recency.status };
@@ -1530,6 +1564,7 @@ function main() {
     workflows: scheduledWorkflows,
     getRuns: getScheduledRuns,
     getPeriodDays: (file) => resolveWorkflowPeriodDays(file, { workflowsDir }),
+    getWorkflowModifiedAt: getWorkflowModifiedAtCached,
     searchCiFixIssues: commonDeps.searchCiFixIssues,
     getIssueState: commonDeps.getIssueState,
     createIssue: commonDeps.createIssue,
