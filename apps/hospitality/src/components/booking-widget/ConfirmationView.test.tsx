@@ -366,6 +366,61 @@ describe("ConfirmationView", () => {
     expect(screen.queryByText("Cancel Reservation")).toBeNull();
   });
 
+  it("hides the confirmed stamp while the restored page is rechecking the reservation", () => {
+    render(
+      <ConfirmationView
+        reservation={makeReservation()}
+        onNewBooking={mockOnNewBooking}
+        cancellationUrl="https://example.com/cancel"
+        revalidating
+      />
+    );
+    expect(screen.getByRole("status").textContent).toBe("Checking your reservation…");
+    expect(screen.queryByText("Reservation Confirmed!")).toBeNull();
+    expect(screen.queryByText("Confirmed")).toBeNull();
+    expect(screen.queryByText("Cancel Reservation")).toBeNull();
+  });
+
+  it("shows a cancelled reservation instead of the confirmed stamp", () => {
+    render(
+      <ConfirmationView
+        reservation={makeReservation({
+          status: "CANCELLED",
+          startTime: "2026-05-20T19:30:00.000Z",
+        })}
+        onNewBooking={mockOnNewBooking}
+        cancellationUrl="https://example.com/cancel"
+        venueConfig={makeVenueConfig()}
+        manageToken="tok_test"
+      />
+    );
+    expect(
+      screen.getByRole("heading", { name: "This reservation has been cancelled." })
+    ).toBeDefined();
+    expect(screen.getByText("Cancelled")).toBeDefined();
+    expect(screen.queryByText("Reservation Confirmed!")).toBeNull();
+    expect(screen.queryByText("Confirmed")).toBeNull();
+    expect(screen.queryByText("Cancel Reservation")).toBeNull();
+    expect(screen.queryByText("Add to Calendar")).toBeNull();
+    expect(screen.queryByTestId("party-invite")).toBeNull();
+    expect(screen.getByText("Make Another Reservation")).toBeDefined();
+  });
+
+  it("does not call a finished reservation confirmed", () => {
+    render(
+      <ConfirmationView
+        reservation={makeReservation({ status: "NO_SHOW" })}
+        onNewBooking={mockOnNewBooking}
+        cancellationUrl="https://example.com/cancel"
+      />
+    );
+    expect(
+      screen.getByRole("heading", { name: "This reservation is no longer confirmed." })
+    ).toBeDefined();
+    expect(screen.queryByText("Reservation Confirmed!")).toBeNull();
+    expect(screen.queryByText("Cancel Reservation")).toBeNull();
+  });
+
   it("displays table info when reservation has a table", () => {
     const resWithTable = {
       ...makeReservation(),

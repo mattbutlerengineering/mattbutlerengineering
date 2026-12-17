@@ -1793,7 +1793,10 @@
       "cancellationPolicy": "Cancellation Policy",
       "contactLine": "No confirmation email or text is sent for this booking, so save these details. The venue has {{contact}} on your reservation.",
       "cancel": "Cancel Reservation",
-      "another": "Make Another Reservation"
+      "another": "Make Another Reservation",
+      "checking": "Checking your reservation…",
+      "cancelledStamp": "Cancelled",
+      "notActive": "This reservation is no longer confirmed."
     },
     "specialRequests": {
       "label": "Special Requests",
