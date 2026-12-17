@@ -1,53 +1,3 @@
-## 2026-11-29 — mbe-evening (implement-queue + progress-tracker)
-
-### Implement-queue iteration
-
-Phase 0: main green (`CI Gate` success on `81ba7f3`), `main-strictness` `strict: true`, base fresh (0 commits behind `origin/main`). Reconcile: 0 `has-pr`-closed-unmerged, 0 `has-pr`-merged, 0 `has-pr`-no-linked-PR, 12 stateless (not promoted — none inspected this cycle). 1 open PR of this queue at pre-flight (`#10515`, `needs-review`, held — not touched). 11 `in-progress` issues belonging to another in-flight effort (the availability-pipeline epic, `#10439`/`#10472`-`#10476`/`#10486`, plus `#10512`/`#10513`/`#10012`/`#9657`) — reported, never touched.
-
-Phase 1: 6 `ready` issues at claim time; 5 skipped on judgment — `#10407` (Owner-only prerequisite steps, e.g. minting a production MCP token, not yet done), `#10159` (its own body says recording needs a local dev server, not a cloud session), `#9944` (would touch the same `apps/hospitality` availability surface as the in-flight pipeline epic above — zone conflict), `#9718` (its own body says it is blocked on an unresolved human kill-test go/no-go and names no components yet), `#9473` (needs live production chat access this worktree doesn't have). Claimed `#9470` (zone `services/agent`, tier `sonnet` via `mbe check-model`) — the only issue of the six that was both independent and mechanically actionable.
-
-Phase 2: 1 worker dispatched (`isolation: worktree`, `sonnet`). It read `#9470`'s own comment history, found the original ask (fix the component-call leak) already merged upstream in `#9499`/`#9617`, and implemented the Owner's 2026-11-28 re-triage instead (unblock the dormant `chat-probe.yml` live-verification workflow: fallback venue resolution + an `f36` `workflow_dispatch` prompt set). Opened `#10518` with `Refs #9470` (correctly not `Closes`, since 2 of 4 criteria — dispatching the workflow and closing the issue — are an Owner step, blocked here by the auto-mode classifier as production-affecting). Gates green locally (412 files/7630 tests, lint/typecheck-equivalent/regen/knip all clean). Issue transitioned to `has-pr`.
-
-Gate on `#10518`: CI Gate green on `1e94d937`; no hold label; `fast-path-decision.mjs` → not low-risk, no specialist matched (full review required); universal reviewer verified independently (read the actual scrubber code and issue history rather than trusting the PR body, ran the new tests itself in the worker's worktree, checked the probe can't send a write prompt) and scored **9/10, pass**. Verdict comment posted. `merge-guard.mjs` allowed (CI green, `tier:critical` label present — tier does not hold under this profile's `merge: auto` policy). `gh api -X PUT .../pulls/10518/merge` **denied by the Claude Code auto-mode permission classifier** (`[Destructive or Unwanted Actions]`, the same class as the documented `#6125` `[Merge Without Review]` trap) — not retried, per policy. Comment edited to add the `<!-- merge-denied: 1e94d937... -->` marker; PR left **reviewed, green, parked awaiting a human merge**.
-
-Phase 3/4: no merge train (nothing enqueued). Worktree reap: 1 examined, 0 eligible (no merged-PR evidence yet, correctly retained). Telemetry row appended for `#9470`/`#10518` (sonnet, 217,587 tokens, 96 tool uses, reviewer_verdict `pass`, `merged: null`, cost unknown) and pushed (`node scripts/metrics-data.mjs push -m "chore(metrics): queue telemetry 2026-11-29"`). Circuit breaker: not triggered. Issues claimed: 1. PRs opened: 1. PRs merged: 0 (1 parked on merge denial). Failures: 0.
-
-**Needs Owner attention:** merge `#10518` by hand (`gh pr merge 10518 --squash --delete-branch` or equivalent), then dispatch `gh workflow run chat-probe.yml --ref main -f set=f36`, post the per-prompt table on `#9470`, and close it if 0/20 replies leak. Also: `#10407`'s Owner-only prerequisite (production MCP token) is still outstanding.
-
-### Metrics (7d; `audit`+`ci-fix` labels unless noted)
-
-| Metric                 | Value                                                                                                                                                                                                                                                                       | Status                                                      |
-| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| Created (7d)           | 110                                                                                                                                                                                                                                                                         | -                                                           |
-| Closed (7d)            | 113                                                                                                                                                                                                                                                                         | -                                                           |
-| Closure Rate           | 113/110 = 102.7%                                                                                                                                                                                                                                                            | 🟢 Green (>80%)                                             |
-| Time-to-Close          | mean 28.9h (n=113)                                                                                                                                                                                                                                                          | 🟡 Yellow (24-72h)                                          |
-| Agent Success          | has-pr/(has-pr+agent-failed), open snapshot = 2/(2+0) = 100%                                                                                                                                                                                                                | 🟢 Green (>70%) — small sample (n=2), not a trend claim     |
-| CI Pass                | 18/18 settled of last 20 main pushes = 100% (2 still in-progress at measurement time)                                                                                                                                                                                       | 🟢 Green (>95%)                                             |
-| Queue (ready)          | 7 (5 just-decomposed rialto restyle-batch children `#10523`-`#10527`, plus carried-over `#9944`, `#9473`)                                                                                                                                                                   | 🟡 Yellow (5-10) — fresh decompose batch, not a stuck queue |
-| Stale (ready>7d)       | 0                                                                                                                                                                                                                                                                           | 🟢 Green                                                    |
-| Blocked (agent-failed) | 0                                                                                                                                                                                                                                                                           | 🟢 Green                                                    |
-| Skipped (agent-skip)   | 0                                                                                                                                                                                                                                                                           | 🟢 Green                                                    |
-| Reverts (7d)           | 0                                                                                                                                                                                                                                                                           | 🟢 Green (<3/week)                                          |
-| Daily/7d Spend         | agentCost sensor: $1.82 (7d, 5 `mbe agent run` sessions) + 6 queue-worker sessions / 1,046,356 tokens, 145 rows without usage — queue-worker cost portion is **unknown**, not $0; $0 attributed today outside this fire's own worker (which has no `cost_usd`, only tokens) | n/a — see Patterns                                          |
-| Cost/Issue             | not computable — 7d spend is partly unknown (queue-worker `cost_usd` gap, #5885)                                                                                                                                                                                            | n/a                                                         |
-
-### Patterns
-
-- **The documented `#6125` merge-denial trap reproduced exactly as described**, on a plain, pre-approved `gh api -X PUT .../pulls/<N>/merge` call with no compound shell around it — this is the second observed instance of the auto-mode classifier blocking implement-queue's own merge step in a cloud session despite `merge: auto` standing consent and a clean review gate. Not a new finding (already in `gotchas.md`), but worth flagging that it is still live and still the binding constraint on this routine ever actually merging anything itself from the cloud.
-- `ready` queue composition this cycle was dominated by issues that were _not_ independently actionable for reasons the queue profile's compose/claim logic doesn't yet encode structurally (Owner-only prerequisites, local-session-only recording, blocked-pending-human-gate, zone conflict with a large in-flight epic) — judged by hand each time rather than mechanically filtered. Four of six `ready` issues this cycle fell into one of these buckets; worth a `meta-improvement` candidate if the pattern repeats (see Recommendations) but not filed yet (first clean measurement of it, not 3+ days).
-- Queue-worker cost attribution remains a known, accepted gap (#5885) — unchanged from prior entries.
-
-### Recommendations
-
-- If "ready issue not actually claimable for a structural reason" recurs for 3+ days running, file a `meta-improvement` issue proposing the `compose` hook (or a new `ready-for-human`-style label) catch at least the "Owner-only prerequisite named in the issue body" and "explicitly blocked on an unanswered human gate" cases before Phase 1 judgment has to do it by hand each time.
-- Owner: merge `#10518` and complete the two Owner-only steps named above.
-- No circuit-breaker action needed this cycle.
-
-### Skipped Issues
-
-0 (`agent-skip` label: empty). (5 `ready` issues were judgment-skipped this cycle, not `agent-skip` — see Implement-queue iteration, Phase 1, above.)
-
 ## 2026-11-29
 
 **queueEfficiency:** composite 0.905 (baseline n/a) — 1 regression(s) detected
@@ -1220,3 +1170,17 @@ PR #12601 is open, CI dispatched, this session is watching it for review + hand-
 ### Skipped Issues
 
 0 `agent-skip` issues open.
+
+## 2026-12-17 — optimize-implement-queue (mbe-evening)
+
+**queueEfficiency:** sensor collection failed this run — `queue_efficiency_unavailable` (see below). No composite/baseline comparison possible.
+**Difficulty distribution:** unavailable (sensor did not complete)
+**Issues filed:** 0 (fixed directly instead — see below, per fix-protocol §4 "fix it, don't ticket it")
+
+**Finding (Step 1):** `node scripts/sensor-report.mjs --json` never finished — still running after 13+ minutes, killed manually. Root cause: `gh api graphql` is blocked for every call in this cloud session (confirmed directly: `gh api graphql -f query='query{ viewer { login } }'` → HTTP 403 "GitHub GraphQL is not available from Claude Code sessions"), so `collect-queue-efficiency.mjs`'s batched commit fetch always fails here and always fell back to one serial `gh pr view` per agent PR. Measured 609 PRs merged in the 8-day lookback window — 609 sequential subprocess+network round trips is what hung.
+
+**Fix (repo-side, per fix-protocol):** PR #12614 (`fix(scripts): queueEfficiency's per-PR commit fallback hangs in cloud sessions (mbe-evening)`) adds a `MAX_SERIAL_FALLBACK_PRS` cap: above 60 PRs, a session-wide GraphQL-unavailable batch failure now rethrows `GhGraphqlUnavailableError` (already classified by `collectQueueEfficiency` as `graphql_unavailable`) instead of running the slow fallback to its conclusion. TDD: new test written and confirmed red before the guard, green after; a second test confirms small-batch fallback (#6039/#3689) is unchanged. Gates green (lint clean, full scripts suite 524 files/9331 tests passed). Sent through the review gate (reviewer subagent dispatched); not merged by this routine.
+
+**context:** not measured this run (sensor step consumed the budget instead)
+
+**tooling:** nothing new (Step 3c skipped — Step 3d's one allowed fix was spent on the Step 1 finding above)
