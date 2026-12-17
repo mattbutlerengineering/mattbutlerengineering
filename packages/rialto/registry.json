@@ -1395,6 +1395,12 @@
           "required": false,
           "description": "Adds a microphone button to the composer for dictation. It appears only where the browser\ncan listen. What is heard lands in the composer for staff to review; nothing is sent.",
           "default": "false"
+        },
+        {
+          "name": "resizableStorageKey",
+          "type": "string | undefined",
+          "required": false,
+          "description": "Adds a drag handle to the panel's inner edge so staff can set its width (320px up to\n`min(720px, 60vw)`). The width is kept in this browser under the given localStorage key."
         }
       ],
       "slots": [],
@@ -2948,6 +2954,12 @@
             "full",
             "wide"
           ]
+        },
+        {
+          "name": "resizableStorageKey",
+          "type": "string | undefined",
+          "required": false,
+          "description": "Opts a right/left drawer into a drag handle on its inner edge (arrow keys step 16px, Home\nand End jump to the limits, double-click resets). The value is the localStorage key that\nkeeps the width per browser. Width runs from 320px to `min(720px, 60vw)`; below 600px\nviewport width the drawer keeps its fixed width and shows no handle."
         }
       ],
       "slots": [

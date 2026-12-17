@@ -94,6 +94,7 @@ export const generatedSchemas = {
     storageKey: z.string().optional(),
     contextLabel: z.string().optional(),
     voiceInput: z.boolean().optional(),
+    resizableStorageKey: z.string().optional(),
   }),
   Checkbox: z.object({
     label: z.string().max(80).optional(),
@@ -225,6 +226,7 @@ export const generatedSchemas = {
     footer: z.string().optional(),
     side: z.enum(["bottom", "left", "right"]).optional(),
     size: z.enum(["compact", "default", "full", "wide"]).optional(),
+    resizableStorageKey: z.string().optional(),
   }),
   DropdownMenu: z.object({
     trigger: z.string().max(40),

@@ -8,6 +8,7 @@ import { useEscapeKey } from "../../hooks/useEscapeKey";
 import { Heading } from "../Heading/Heading";
 import { cn, variantClass } from "../../utils/class-composer";
 import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
+import { useDrawerResize } from "./useDrawerResize";
 import styles from "./Drawer.module.css";
 
 /* ── Types ───────────────────────────────────── */
@@ -41,6 +42,13 @@ export interface DrawerProps {
    * right/left `min(320px, calc(100vw - 48px))`.
    */
   size?: "default" | "wide" | "full" | "compact";
+  /**
+   * Opts a right/left drawer into a drag handle on its inner edge (arrow keys step 16px, Home
+   * and End jump to the limits, double-click resets). The value is the localStorage key that
+   * keeps the width per browser. Width runs from 320px to `min(720px, 60vw)`; below 600px
+   * viewport width the drawer keeps its fixed width and shows no handle.
+   */
+  resizableStorageKey?: string;
 }
 
 /* ── Slide direction helpers ──────────────────── */
@@ -67,7 +75,17 @@ const FOOTER_BLOCK_SIZE = "--rialto-drawer-footer-block-size";
 
 /* ── Component ──────────────────────────────── */
 export const Drawer = forwardRef<HTMLDivElement, DrawerProps>(function Drawer(
-  { open, onClose, title, description, children, footer, side = "right", size = "default" },
+  {
+    open,
+    onClose,
+    title,
+    description,
+    children,
+    footer,
+    side = "right",
+    size = "default",
+    resizableStorageKey,
+  },
   ref
 ) {
   const { messages } = useRialtoLocale();
@@ -113,6 +131,14 @@ export const Drawer = forwardRef<HTMLDivElement, DrawerProps>(function Drawer(
 
   useFocusTrap(panelRef, open);
 
+  const resize = useDrawerResize({
+    open,
+    side,
+    dir,
+    storageKey: resizableStorageKey,
+    panelRef,
+  });
+
   const panelClasses = cn(styles.panel, styles[side], variantClass(styles, size, "default"));
 
   const slideHidden = getSlideVariants(side, dir === "rtl");
@@ -157,7 +183,26 @@ export const Drawer = forwardRef<HTMLDivElement, DrawerProps>(function Drawer(
               animate={panelAnimate}
               exit={panelExit}
               transition={panelTransition}
+              style={resize.width === null ? undefined : { width: `${resize.width}px` }}
             >
+              {resize.enabled && (
+                <div
+                  role="separator"
+                  aria-orientation="vertical"
+                  aria-label={messages.resizeDrawer}
+                  aria-valuemin={resize.valueMin}
+                  aria-valuemax={resize.valueMax}
+                  aria-valuenow={resize.valueNow}
+                  // A focusable separator is an interactive widget (WAI-ARIA window splitter).
+                  // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+                  tabIndex={0}
+                  className={cn(
+                    styles.resizeHandle,
+                    side === "right" ? styles.resizeStart : styles.resizeEnd
+                  )}
+                  {...resize.handlers}
+                />
+              )}
               {/* Header */}
               {(title || description) && (
                 <div className={styles.header}>

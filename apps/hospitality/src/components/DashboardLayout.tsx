@@ -578,6 +578,7 @@ function DashboardLayoutInner() {
                 describeTool={describeChatTool}
                 onFeedback={sendChatFeedback}
                 resourceIcon={chatResourceIcon}
+                resizableStorageKey="mbe-hospitality-chat-width"
               />
             </div>
           )}

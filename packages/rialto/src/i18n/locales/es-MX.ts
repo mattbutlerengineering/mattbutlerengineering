@@ -8,6 +8,7 @@ export const esMX: RialtoMessages = {
   closeDialog: "Cerrar diálogo",
   dialog: "Diálogo",
   drawer: "Panel lateral",
+  resizeDrawer: "Cambiar el tamaño del panel",
   popover: "Ventana emergente",
   neonSignLead: "Sí, estamos",
   preview: "Vista previa",

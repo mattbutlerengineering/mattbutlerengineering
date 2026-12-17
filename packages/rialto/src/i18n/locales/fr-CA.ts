@@ -8,6 +8,7 @@ export const frCA: RialtoMessages = {
   closeDialog: "Fermer la boîte de dialogue",
   dialog: "Boîte de dialogue",
   drawer: "Panneau latéral",
+  resizeDrawer: "Redimensionner le panneau",
   popover: "Fenêtre contextuelle",
   neonSignLead: "Oui, on est",
   preview: "Aperçu",

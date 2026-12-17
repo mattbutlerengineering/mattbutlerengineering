@@ -94,6 +94,48 @@
   height: min(40vh, 240px);
 }
 
+/* ── Resize handle (opt-in) ──────────────────── */
+.resizeHandle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 1;
+  width: var(--rialto-space-sm);
+  cursor: col-resize;
+  touch-action: none;
+}
+
+/* Right drawer: the handle sits on the panel's inline-start edge. Left drawer: inline-end. */
+.resizeStart {
+  inset-inline-start: 0;
+}
+
+.resizeEnd {
+  inset-inline-end: 0;
+}
+
+.resizeHandle::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  inset-inline-start: calc(50% - 1px);
+  width: 2px;
+  background: var(--rialto-accent);
+  opacity: 0;
+  transition: opacity var(--rialto-duration-fast) var(--rialto-ease-precision);
+}
+
+.resizeHandle:hover::after,
+.resizeHandle:focus-visible::after {
+  opacity: 1;
+}
+
+.resizeHandle:focus-visible {
+  outline: 2px solid transparent;
+  box-shadow: var(--rialto-shadow-focus);
+}
+
 /* ── Header ──────────────────────────────────── */
 .header {
   display: flex;
@@ -163,6 +205,10 @@
   .close {
     width: 44px;
     height: 44px;
+  }
+
+  .resizeHandle {
+    width: var(--rialto-space-lg);
   }
 }
 

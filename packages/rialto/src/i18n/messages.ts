@@ -77,6 +77,8 @@ export interface RialtoMessages {
   readonly dialog: string;
   /** Fallback accessible name of a Drawer with no title. */
   readonly drawer: string;
+  /** Accessible name of the drag handle that resizes an opted-in Drawer. */
+  readonly resizeDrawer: string;
   /** Fallback accessible name of a Popover with no title. */
   readonly popover: string;
   /** NeonSign banner shape: the decorative script line printed above OPEN. */
@@ -527,6 +529,7 @@ export const enUS: RialtoMessages = {
   closeDialog: "Close dialog",
   dialog: "Dialog",
   drawer: "Drawer",
+  resizeDrawer: "Resize panel",
   popover: "Popover",
   neonSignLead: "Yes, we're",
   preview: "Preview",

@@ -239,6 +239,11 @@ export interface ChatPanelProps {
    * can listen. What is heard lands in the composer for staff to review; nothing is sent.
    */
   voiceInput?: boolean;
+  /**
+   * Adds a drag handle to the panel's inner edge so staff can set its width (320px up to
+   * `min(720px, 60vw)`). The width is kept in this browser under the given localStorage key.
+   */
+  resizableStorageKey?: string;
 }
 
 export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function ChatPanel(
@@ -267,6 +272,7 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
     onHandoff,
     handoffDraft,
     voiceInput = false,
+    resizableStorageKey,
   },
   ref
 ) {
@@ -923,7 +929,14 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
   }
 
   return (
-    <Drawer ref={ref} open={open} onClose={onClose} title={t.chat} side="right">
+    <Drawer
+      ref={ref}
+      open={open}
+      onClose={onClose}
+      title={t.chat}
+      side="right"
+      resizableStorageKey={resizableStorageKey}
+    >
       {content}
     </Drawer>
   );
