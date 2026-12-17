@@ -25,7 +25,11 @@ Availability is one ordered pipeline. A request (venue, date, time, party, chann
 5. **Seating times**: the time is inside service hours and, for online channels, on the seating grid.
 6. **Blocks**: no venue, service or channel block covers the time.
 7. **Guest access**: the guest's audience is allowed and the guest is under the booking cap.
-8. **Capacity**: an unblocked table is free for the turn time, and pacing allows the covers. Both must pass.
+8. **Capacity**: an unblocked table is free for the turn time plus the earlier booking's service buffer, and pacing allows the covers. Both must pass. The buffer is the `bufferMinutes` of the service the earlier booking starts in, and is 0 outside every service. It is not part of the booking: the stored end time stays the turn time. The rules for the buffer (decided in #10482):
+   - An edit that keeps the start, end and table is not blocked by a buffer set after the booking was made. A changed time or table must respect it.
+   - Walk-ins skip the gate, so they skip the buffer. Guest and phone bookings respect it and see `no_table`.
+   - Active holds count toward the buffer; expired holds do not.
+   - The SQL re-check in `book-slot.ts` stays a plain overlap check. The gate under the table lock is the authority for the buffer.
 
 Each gate returns `pass`, `stop`, `soft` or `skipped`. The pipeline returns an outcome (`available`, `unavailable` or `needs_override`), exactly one reason code for a refusal, and one step record per gate: what was checked, the venue setting that decided it, and the result.
 
