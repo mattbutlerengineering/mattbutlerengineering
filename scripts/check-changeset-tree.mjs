@@ -35,10 +35,11 @@
  * nothing else.
  */
 
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
 import { discoverWorkspaceGlobs, resolveGlob, root } from "./dep-graph-discovery.mjs";
+import { parseChangesetPackages } from "./check-rialto-changeset.mjs";
 import { runCheck } from "./lib/fitness-check.mjs";
 
 /** Dependency fields @changesets/config's tree validator treats as real edges. */
@@ -123,6 +124,71 @@ export function findInvalidChangesetTreeEdges({ packages, ignore }) {
   return findings;
 }
 
+/**
+ * Every pending `.changeset/*.md` entry (excluding `README.md`), path +
+ * raw content, in stable sorted order.
+ *
+ * @param {string} [repoRoot]
+ * @returns {{path: string, content: string}[]}
+ */
+export function loadChangesetFiles(repoRoot = root) {
+  const dir = join(repoRoot, ".changeset");
+  return readdirSync(dir)
+    .filter((f) => f.endsWith(".md") && f !== "README.md")
+    .sort()
+    .map((f) => ({
+      path: `.changeset/${f}`,
+      content: readFileSync(join(dir, f), "utf-8"),
+    }));
+}
+
+/**
+ * The other way `changeset version` throws before it reaches the Release
+ * workflow (2026-12-16: `.changeset/feedback-button-icon-slot.md` mixed
+ * `@mattbutlerengineering/rialto` and `@mbe/hospitality`, sibling of
+ * `findInvalidChangesetTreeEdges` above):
+ * `getRelevantChangesets` throws "Found mixed changeset <name> ... Mixed
+ * changesets that contain both ignored and not ignored packages are not
+ * allowed" the instant one `.changeset/*.md` file's frontmatter names both a
+ * skipped (private or `ignore`d) package and a non-skipped one — independent
+ * of whether any dependency edge exists between them. A changeset documenting
+ * a change that spans a published package (e.g. rialto) and a private app
+ * (e.g. hospitality) must be split into one file per skip-status, never
+ * combined.
+ *
+ * @param {object} input
+ * @param {{path: string, content: string}[]} input.changesetFiles
+ * @param {WorkspacePackage[]} input.packages
+ * @param {string[]} input.ignore - `.changeset/config.json`'s `ignore` list
+ * @returns {string[]} findings; empty means PASS
+ */
+export function findMixedSkipChangesets({ changesetFiles, packages, ignore }) {
+  const byName = new Map(packages.map((pkg) => [pkg.name, pkg]));
+  const findings = [];
+
+  for (const file of changesetFiles) {
+    const names = parseChangesetPackages(file.content);
+    if (!names || names.length < 2) continue;
+
+    const skipped = [];
+    const notSkipped = [];
+    for (const name of names) {
+      const pkg = byName.get(name);
+      if (!pkg) continue; // not a workspace package; changesets doesn't track it
+      (isSkipped(pkg, ignore) ? skipped : notSkipped).push(name);
+    }
+
+    if (skipped.length > 0 && notSkipped.length > 0) {
+      findings.push(
+        `"${file.path}" mixes skipped package(s) (${skipped.join(", ")}) with non-skipped ` +
+          `package(s) (${notSkipped.join(", ")}) in one changeset — split into separate files.`
+      );
+    }
+  }
+
+  return findings;
+}
+
 const isMain = process.argv[1] && process.argv[1].endsWith("check-changeset-tree.mjs");
 
 if (isMain) {
@@ -130,7 +196,10 @@ if (isMain) {
     readFileSync(join(root, ".changeset", "config.json"), "utf-8")
   );
   const packages = loadWorkspacePackages();
-  const findings = findInvalidChangesetTreeEdges({ packages, ignore });
+  const findings = [
+    ...findInvalidChangesetTreeEdges({ packages, ignore }),
+    ...findMixedSkipChangesets({ changesetFiles: loadChangesetFiles(), packages, ignore }),
+  ];
 
   process.exit(
     runCheck({
@@ -140,10 +209,10 @@ if (isMain) {
       passMessage: "PASS: changeset tree validity (`changeset version` would not error)",
       failMessage:
         "FAIL: `changeset version` would error before it reaches the Release workflow.\n" +
-        "A public/versioned package has a dependencies/peerDependencies/optionalDependencies\n" +
-        'edge onto a private or "ignore"d workspace package. Fix by moving the edge to\n' +
-        "devDependencies if the depending package only needs it inside this workspace,\n" +
-        "or by revisiting .changeset/config.json's ignore/privatePackages settings.\n" +
+        "Either a public/versioned package has a dependencies/peerDependencies/optionalDependencies\n" +
+        'edge onto a private or "ignore"d workspace package (move the edge to devDependencies, or\n' +
+        "revisit .changeset/config.json's ignore/privatePackages settings), or one changeset file\n" +
+        "names both a skipped and a non-skipped package (split it into one file per package).\n" +
         "See .claude/rules/gotchas.md § Releases.",
     })
   );
