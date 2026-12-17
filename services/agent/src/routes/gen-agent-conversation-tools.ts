@@ -74,7 +74,7 @@ export function createConversationTools(): ToolSet {
       },
     }),
     ask_choice: tool({
-      description: "Ask one clarifying question with 2 to 6 options when a detail is missing..",
+      description: "Ask one clarifying question with 2 to 6 options when a detail is missing.",
       inputSchema: z.object({
         prompt: z.string(),
         options: z.array(z.object({ id: z.string(), label: z.string() })),

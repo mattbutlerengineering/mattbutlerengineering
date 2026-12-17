@@ -104,7 +104,9 @@ export function toQuestion(line: NDJSONLine): ChatQuestion | null {
     ...(line.multi ? { multi: true } : {}),
     ...(line.allowOther ? { allowOther: true } : {}),
     ...(recommended !== undefined ? { recommended } : {}),
-    ...(recommended !== undefined && typeof line.why === "string" ? { why: line.why } : {}),
+    ...(recommended !== undefined && typeof line.why === "string"
+      ? { recommendedReason: line.why }
+      : {}),
   };
 }
 

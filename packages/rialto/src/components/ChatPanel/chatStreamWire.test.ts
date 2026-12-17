@@ -15,7 +15,7 @@ describe("toQuestion", () => {
     });
     expect(q).toMatchObject({
       recommended: "dinner",
-      why: "Most guests book dinner",
+      recommendedReason: "Most guests book dinner",
     });
   });
 

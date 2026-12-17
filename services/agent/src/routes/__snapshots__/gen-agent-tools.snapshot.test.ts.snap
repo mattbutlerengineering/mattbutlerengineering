@@ -169,7 +169,7 @@ exports[`gen-agent tool definitions (#12070) > serializes every tool's name, des
     ],
   },
   {
-    "description": "Ask one clarifying question with 2 to 6 options when a detail is missing..",
+    "description": "Ask one clarifying question with 2 to 6 options when a detail is missing.",
     "inputSchema": {
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false,
