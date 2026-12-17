@@ -119,6 +119,42 @@ describe("HostStandPanel", () => {
     expect(screen.getByText("5 in party")).toBeTruthy();
   });
 
+  it("does not re-filter/sort waitlist or reservations when an unrelated prop changes", () => {
+    const waitlist = [entry({ id: "a" })];
+    const reservations = [res({ id: "1" })];
+    let waitlistFilterCalls = 0;
+    let reservationsFilterCalls = 0;
+    const originalFilter = Array.prototype.filter;
+    const spy = vi.spyOn(Array.prototype, "filter").mockImplementation(function (
+      this: unknown[],
+      ...args: Parameters<typeof originalFilter>
+    ) {
+      if (this === waitlist) waitlistFilterCalls++;
+      if (this === reservations) reservationsFilterCalls++;
+      return originalFilter.apply(this, args);
+    });
+    try {
+      const { rerender } = render(
+        <HostStandPanel now={NOW} waitlist={waitlist} reservations={reservations} />
+      );
+      expect(waitlistFilterCalls).toBe(1);
+      expect(reservationsFilterCalls).toBe(1);
+      // pickedEntryId changes; waitlist/reservations/now do not, so neither should recompute.
+      rerender(
+        <HostStandPanel
+          now={NOW}
+          waitlist={waitlist}
+          reservations={reservations}
+          pickedEntryId="a"
+        />
+      );
+      expect(waitlistFilterCalls).toBe(1);
+      expect(reservationsFilterCalls).toBe(1);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   it("starts a seat drag from a waitlist row, not from an arrival", () => {
     const onSeatDragStart = vi.fn();
     render(
