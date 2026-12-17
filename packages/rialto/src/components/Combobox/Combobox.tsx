@@ -1,7 +1,6 @@
 import {
   forwardRef,
   useCallback,
-  useContext,
   useEffect,
   useMemo,
   useRef,
@@ -15,8 +14,8 @@ import { useMotionPreset } from "../../providers/useMotionPreset";
 import { cn } from "../../utils/class-composer";
 import { useCombobox } from "../../hooks/useCombobox";
 import { useField } from "../../hooks/useField";
+import { useFloatingPortal } from "../../hooks/useFloatingPortal";
 import { useLayerFloating, placeListbox } from "../../hooks/useLayerFloating";
-import { DialogLayerContext } from "../Dialog/DialogLayerContext";
 import styles from "./Combobox.module.css";
 import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
 
@@ -206,9 +205,6 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(
     const inputRef = useRef<HTMLInputElement | null>(null);
     const controlRef = useRef<HTMLDivElement>(null);
     const listRef = useRef<HTMLUListElement>(null);
-    // Inside a Dialog the listbox is lifted into the dialog's layer so the
-    // scrolling body cannot clip it, and placed by the control's viewport rect.
-    const dialogLayer = useContext(DialogLayerContext);
     const { precision, reduced: shouldReduceMotion } = useMotionPreset();
 
     // ── Selection state (controlled or internal) ──
@@ -381,7 +377,11 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(
       el?.scrollIntoView({ block: "nearest" });
     }, [open, focusedIndex]);
 
-    useLayerFloating(open && dialogLayer !== null, controlRef, listRef, placeListbox);
+    // Viewport-fixed from the control's rect: flips above a field that is near
+    // the bottom of the scrollport, caps to the room that is left, and follows
+    // scroll. The control (not the input) is the anchor so wrapped chips count.
+    const { portalTarget, dir } = useFloatingPortal(wrapperRef);
+    useLayerFloating(open, controlRef, listRef, placeListbox);
 
     const setInputRef = (node: HTMLInputElement | null) => {
       inputRef.current = node;
@@ -414,7 +414,8 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(
             role="listbox"
             aria-label={label}
             aria-multiselectable={multiple || undefined}
-            className={cn(styles.dropdown, dialogLayer && styles.floating)}
+            dir={dir}
+            className={cn(styles.dropdown, styles.floating)}
             initial={shouldReduceMotion ? false : { opacity: 0, y: -4 }}
             animate={{ opacity: 1, y: 0 }}
             exit={shouldReduceMotion ? undefined : { opacity: 0, y: -4 }}
@@ -515,7 +516,7 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(
           />
         </div>
 
-        {dialogLayer ? createPortal(listbox, dialogLayer) : listbox}
+        {portalTarget ? createPortal(listbox, portalTarget) : listbox}
 
         <div id={liveId} className={styles.srOnly} role="status" aria-live="polite">
           {liveMessage}
