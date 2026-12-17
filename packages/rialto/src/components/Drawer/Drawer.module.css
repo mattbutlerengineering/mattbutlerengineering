@@ -28,7 +28,8 @@
   top: 0;
   inset-inline-end: 0;
   bottom: 0;
-  width: min(400px, calc(100vw - 48px));
+  --rialto-drawer-resized-width: min(400px, calc(100vw - 48px));
+  width: var(--rialto-drawer-resized-width);
   border-inline-start: 1px solid var(--rialto-border);
   border-radius: var(--rialto-radius-soft) 0 0 var(--rialto-radius-soft);
   box-shadow:
@@ -182,4 +183,40 @@
   padding: var(--rialto-space-md) var(--rialto-space-lg);
   border-top: 1px solid var(--rialto-border);
   flex-shrink: 0;
+}
+
+.resizeHandle {
+  position: absolute;
+  z-index: 1;
+  inset-block: 0;
+  inset-inline-start: 0;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  cursor: ew-resize;
+  touch-action: none;
+  user-select: none;
+}
+
+.resizeHandle::before {
+  content: "";
+  width: 3px;
+  height: 40px;
+  border-radius: var(--rialto-radius-soft);
+  background: var(--rialto-border-strong);
+}
+
+.resizeHandle:hover::before,
+.resizeHandle:focus-visible::before {
+  background: var(--rialto-text-primary);
+}
+
+.resizeHandle:focus-visible {
+  outline: 2px solid transparent;
+  outline-offset: -2px;
+}
+
+.resizeHandle:focus-visible::before {
+  outline: 2px solid var(--rialto-text-primary);
+  outline-offset: 3px;
 }

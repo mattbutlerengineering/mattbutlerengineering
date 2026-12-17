@@ -1,4 +1,13 @@
-import React, { useEffect, useId, useRef, forwardRef, type ReactNode } from "react";
+import React, {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  forwardRef,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useMotionPreset } from "../../providers/useMotionPreset";
 import { useDirection } from "../../hooks/useDirection";
@@ -8,6 +17,14 @@ import { useEscapeKey } from "../../hooks/useEscapeKey";
 import { Heading } from "../Heading/Heading";
 import { cn, variantClass } from "../../utils/class-composer";
 import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
+import { DrawerResizeHandle } from "./DrawerResizeHandle.js";
+import {
+  clampDrawerWidth,
+  DEFAULT_DRAWER_WIDTH,
+  maxDrawerWidth,
+  readDrawerWidth,
+  writeDrawerWidth,
+} from "./drawer-width.js";
 import styles from "./Drawer.module.css";
 
 /* ── Types ───────────────────────────────────── */
@@ -41,6 +58,8 @@ export interface DrawerProps {
    * right/left `min(320px, calc(100vw - 48px))`.
    */
   size?: "default" | "wide" | "full" | "compact";
+  /** Enables resizing for the default end-side drawer on viewports at least 600px wide. */
+  resize?: { storageKey: string; label: string };
 }
 
 /* ── Slide direction helpers ──────────────────── */
@@ -64,10 +83,20 @@ const slideOpen = {
 
 /** Read by Toast.module.css: the open drawer's footer height. */
 const FOOTER_BLOCK_SIZE = "--rialto-drawer-footer-block-size";
+const RESIZED_WIDTH = "--rialto-drawer-resized-width";
+
+const noViewport = () => 0;
+const viewportWidth = () => window.innerWidth;
+const noResizeSubscription = () => () => {};
+
+function subscribeToViewport(onResize: () => void) {
+  window.addEventListener("resize", onResize);
+  return () => window.removeEventListener("resize", onResize);
+}
 
 /* ── Component ──────────────────────────────── */
 export const Drawer = forwardRef<HTMLDivElement, DrawerProps>(function Drawer(
-  { open, onClose, title, description, children, footer, side = "right", size = "default" },
+  { open, onClose, title, description, children, footer, side = "right", size = "default", resize },
   ref
 ) {
   const { messages } = useRialtoLocale();
@@ -78,9 +107,53 @@ export const Drawer = forwardRef<HTMLDivElement, DrawerProps>(function Drawer(
   const dir = useDirection(anchorRef);
   const titleId = useId();
   const descriptionId = useId();
+  const panelId = useId();
+  const resizeKey = side === "right" && size === "default" ? resize?.storageKey : undefined;
+  const trackViewport = open && Boolean(resizeKey);
+  const viewport = useSyncExternalStore(
+    trackViewport ? subscribeToViewport : noResizeSubscription,
+    trackViewport ? viewportWidth : noViewport,
+    noViewport
+  );
+  const [preference, setPreference] = useState(() => ({
+    key: resizeKey,
+    width: resizeKey ? readDrawerWidth(resizeKey) : null,
+  }));
+  const [preview, setPreview] = useState<number | null>(null);
+  if (preference.key !== resizeKey) {
+    setPreference({ key: resizeKey, width: resizeKey ? readDrawerWidth(resizeKey) : null });
+    setPreview(null);
+  }
+  const resizedWidth = preview ?? preference.width;
+  const canResize = Boolean(resizeKey) && viewport >= 600;
+  const width =
+    resizedWidth === null ? DEFAULT_DRAWER_WIDTH : clampDrawerWidth(resizedWidth, viewport);
+  const widthOverride = canResize && resizedWidth !== null ? `${width}px` : undefined;
+  useEffect(() => {
+    if (widthOverride === undefined) return;
+    // Toasts live outside the drawer and consume this same width from the root.
+    const root = document.documentElement;
+    root.style.setProperty("--rialto-toast-drawer-width", widthOverride);
+    return () => {
+      root.style.removeProperty("--rialto-toast-drawer-width");
+    };
+  }, [widthOverride]);
+
+  function commitWidth(next: number | null) {
+    if (!resizeKey) return;
+    const stored = next === null ? null : clampDrawerWidth(next, viewport);
+    setPreview(null);
+    setPreference({ key: resizeKey, width: stored });
+    writeDrawerWidth(resizeKey, stored);
+  }
+
+  function closeDrawer() {
+    setPreview(null);
+    onClose();
+  }
 
   useReturnFocus(open);
-  useEscapeKey(onClose, open);
+  useEscapeKey(resizeKey ? closeDrawer : onClose, open);
 
   /* ── Body scroll lock ────────────────────── */
   useEffect(() => {
@@ -135,7 +208,7 @@ export const Drawer = forwardRef<HTMLDivElement, DrawerProps>(function Drawer(
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               transition={motionPreset.spring}
-              onClick={onClose}
+              onClick={resizeKey ? closeDrawer : onClose}
             />
 
             {/* Panel */}
@@ -145,7 +218,11 @@ export const Drawer = forwardRef<HTMLDivElement, DrawerProps>(function Drawer(
                 if (typeof ref === "function") ref(node);
                 else if (ref) ref.current = node;
               }}
+              id={resizeKey ? panelId : undefined}
               className={panelClasses}
+              style={
+                widthOverride ? ({ [RESIZED_WIDTH]: widthOverride } as CSSProperties) : undefined
+              }
               // Read by Toast.module.css, which moves toasts beside an open end-side drawer.
               data-rialto-drawer={`${side}-${size}`}
               role="dialog"
@@ -158,6 +235,17 @@ export const Drawer = forwardRef<HTMLDivElement, DrawerProps>(function Drawer(
               exit={panelExit}
               transition={panelTransition}
             >
+              {canResize && resize && (
+                <DrawerResizeHandle
+                  label={resize.label}
+                  panelId={panelId}
+                  width={width}
+                  maxWidth={maxDrawerWidth(viewport)}
+                  direction={dir === "rtl" ? 1 : -1}
+                  onPreview={setPreview}
+                  onCommit={commitWidth}
+                />
+              )}
               {/* Header */}
               {(title || description) && (
                 <div className={styles.header}>
@@ -176,7 +264,7 @@ export const Drawer = forwardRef<HTMLDivElement, DrawerProps>(function Drawer(
                   <button
                     type="button"
                     className={styles.close}
-                    onClick={onClose}
+                    onClick={resizeKey ? closeDrawer : onClose}
                     aria-label={messages.close}
                     data-focus-trap-skip-initial="true"
                   >

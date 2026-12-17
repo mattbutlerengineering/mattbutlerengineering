@@ -24,7 +24,7 @@ import { useReplyFeedback } from "./useReplyFeedback.js";
 import { useReplyAnnouncement } from "./useReplyAnnouncement.js";
 import { useSpeechInput } from "./useSpeechInput.js";
 import { VisuallyHidden } from "../VisuallyHidden/VisuallyHidden.js";
-import { Drawer } from "../Drawer/Drawer.js";
+import { Drawer, type DrawerProps } from "../Drawer/Drawer.js";
 import { PromptStarters, type Starter } from "../PromptStarters/PromptStarters.js";
 import { FollowUpChips } from "../FollowUpChips/FollowUpChips.js";
 import { ChoiceCard } from "../ChoiceCard/ChoiceCard.js";
@@ -172,6 +172,8 @@ export interface ChatPanelProps {
    * conversation and drafts are kept. Ignored when `standalone`. Default true.
    */
   open?: boolean;
+  /** Resizing preferences for the drawer. Ignored when `standalone`. */
+  drawerResize?: DrawerProps["resize"];
   registry?: ComponentRegistry;
   /** Extra fields merged into every request body (e.g. the selected venue). */
   requestContext?: Readonly<Record<string, unknown>>;
@@ -258,6 +260,7 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
     standalone,
     focusOnMount,
     open = true,
+    drawerResize,
     registry,
     requestContext,
     suggestions,
@@ -942,7 +945,14 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
   }
 
   return (
-    <Drawer ref={ref} open={open} onClose={onClose} title={t.chat} side="right">
+    <Drawer
+      ref={ref}
+      open={open}
+      onClose={onClose}
+      title={t.chat}
+      side="right"
+      resize={drawerResize}
+    >
       {content}
     </Drawer>
   );
