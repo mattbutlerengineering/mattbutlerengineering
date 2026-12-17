@@ -1184,3 +1184,7 @@ PR #12601 is open, CI dispatched, this session is watching it for review + hand-
 **context:** not measured this run (sensor step consumed the budget instead)
 
 **tooling:** nothing new (Step 3c skipped — Step 3d's one allowed fix was spent on the Step 1 finding above)
+
+**context (3b):** median 217k tokens/worker, n=6 (prior 127k, n=22, +71%, REGRESSED) · prompt 126 KB. Largest single worker: PR #12448 at 279,982 subagent tokens. Small recent sample (n=6) from one evening's batch — not filing/fixing this run (the 3b/3c file-or-fix budget for this fire was already spent on the Step 1 queueEfficiency-sensor-hang fix, PR #12614). Worth a second look next run if the elevated median persists past a one-session blip.
+
+**tooling (3c):** nothing new. Checked the official Claude Code changelog for worktree/subagent/compaction changes bearing on the queue (2 of 3 allowed searches); nothing found names a concrete, dated change with a measurable expected effect on this queue's mechanism — only third-party-sourced items I couldn't verify against the official changelog for this period.
