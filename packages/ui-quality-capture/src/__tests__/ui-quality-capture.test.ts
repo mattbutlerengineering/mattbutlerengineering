@@ -115,6 +115,22 @@ describe("capturePage", () => {
           { url: () => `${ORIGIN}/api/x`, failure: () => ({ errorText: "net::ERR_FAILED" }) },
         ],
         ["requestfailed", { url: () => "https://cdn.example.com/a.js", failure: () => null }],
+        [
+          "requestfailed",
+          {
+            url: () => `${ORIGIN}/videos/demo.mp4`,
+            failure: () => ({ errorText: "net::ERR_ABORTED" }),
+            resourceType: () => "media",
+          },
+        ],
+        [
+          "requestfailed",
+          {
+            url: () => `${ORIGIN}/api/aborted`,
+            failure: () => ({ errorText: "net::ERR_ABORTED" }),
+            resourceType: () => "fetch",
+          },
+        ],
         ["response", { url: () => `${ORIGIN}/api/y`, status: () => 500 }],
         ["response", { url: () => `${ORIGIN}/ok`, status: () => 200 }],
       ],
@@ -149,6 +165,7 @@ describe("capturePage", () => {
     expect(row.console_errors).toEqual(["console boom"]);
     expect(row.failed_requests).toEqual([
       { url: `${ORIGIN}/api/x`, reason: "net::ERR_FAILED" },
+      { url: `${ORIGIN}/api/aborted`, reason: "net::ERR_ABORTED" },
       { url: `${ORIGIN}/api/y`, reason: "HTTP 500" },
     ]);
     expect(row.links).toEqual(["/", "/reservations/manage"]);

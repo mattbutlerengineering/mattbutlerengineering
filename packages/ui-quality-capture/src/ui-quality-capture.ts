@@ -301,10 +301,17 @@ function listen(page: CapturePageLike, origin: string) {
     console: (msg: { type(): string; text(): string }) => {
       if (msg.type() === "error") console_errors.push(msg.text());
     },
-    requestfailed: (req: { url(): string; failure(): { errorText: string } | null }) => {
-      if (sameOrigin(req.url())) {
-        failed_requests.push({ url: req.url(), reason: req.failure()?.errorText ?? "failed" });
-      }
+    requestfailed: (req: {
+      url(): string;
+      failure(): { errorText: string } | null;
+      resourceType?(): string;
+    }) => {
+      if (!sameOrigin(req.url())) return;
+      const reason = req.failure()?.errorText ?? "failed";
+      // The browser cancels in-flight media range requests on its own (preload=metadata);
+      // that is not a broken asset (#12658).
+      if (reason === "net::ERR_ABORTED" && req.resourceType?.() === "media") return;
+      failed_requests.push({ url: req.url(), reason });
     },
     response: (res: { url(): string; status(): number }) => {
       if (res.status() >= 400 && sameOrigin(res.url())) {
