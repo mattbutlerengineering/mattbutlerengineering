@@ -1,18 +1,15 @@
 name: Workflow lint
 
 # actionlint over .github/workflows/**, pinned to an exact version and checked
-# against a committed sha256 (ADR-064, #12089). Path-filtered so it bills
-# minutes only on PRs that touch a workflow. Existing findings live in the
-# ratcheted ignore list `.github/actionlint.yaml`; a new finding fails here.
-# Deliberately NOT a `CI Gate` need until the ignore list is burned down.
+# against a committed sha256 (ADR-064, #12089). Runs on every PR to main (no
+# path filter) so the `actionlint` check always reports and can be required via
+# branch protection (#12509, #12641). The ignore list `.github/actionlint.yaml`
+# is empty; a new finding fails here. zizmor stays advisory until
+# `.github/zizmor.yml` is empty (#12421).
 # No untrusted input is used anywhere in this workflow.
 on:
   pull_request:
     branches: [main]
-    paths:
-      - ".github/workflows/**"
-      - ".github/actionlint.yaml"
-      - ".github/zizmor.yml"
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
