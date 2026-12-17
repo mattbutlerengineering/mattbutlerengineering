@@ -166,3 +166,48 @@ describe("ChatPanel choice questions (#12014)", () => {
     expect(screen.queryByRole("group", { name: "Which service?" })).not.toBeInTheDocument();
   });
 });
+
+describe("ChatPanel navigation button (#12619)", () => {
+  const reply = [
+    { type: "text", content: "Friday is on the Timeline." },
+    { type: "navigation", page: "timeline", focusDate: "2026-12-18", label: "Open Friday" },
+  ];
+
+  it("shows a button under the latest reply and hands its target to onNavigate on tap", async () => {
+    const onNavigate = vi.fn();
+    const { say, user } = setup([reply], { onNavigate });
+    await say("show me friday");
+    const button = await screen.findByRole("button", { name: "Open Friday" });
+    expect(onNavigate).not.toHaveBeenCalled();
+    await user.click(button);
+    expect(onNavigate).toHaveBeenCalledWith({
+      page: "timeline",
+      focusDate: "2026-12-18",
+    });
+  });
+
+  it("shows no button when the host gives no onNavigate", async () => {
+    const { say } = setup([reply]);
+    await say("show me friday");
+    await screen.findByText("Friday is on the Timeline.");
+    expect(screen.queryByRole("button", { name: "Open Friday" })).not.toBeInTheDocument();
+  });
+
+  it("ignores a navigation line with no page or label", async () => {
+    const onNavigate = vi.fn();
+    const { say } = setup(
+      [
+        [
+          { type: "text", content: "Hi" },
+          { type: "navigation", page: "x" },
+        ],
+      ],
+      {
+        onNavigate,
+      }
+    );
+    await say("hello");
+    await screen.findByText("Hi");
+    expect(screen.queryByRole("button", { name: /open/i })).not.toBeInTheDocument();
+  });
+});
