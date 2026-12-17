@@ -54,7 +54,12 @@ interface World {
   version: number;
   hostEmergencyClose: boolean;
   /** The one service every day runs, in minutes from the service day's midnight. */
-  service: { opensAt: number; lastSeatingAt: number; closesAt: number };
+  service: {
+    opensAt: number;
+    lastSeatingAt: number;
+    closesAt: number;
+    rules?: { version: 1; bufferMinutes: number };
+  };
   reservations: Res[];
   holds: Hold[];
   dateRules: Record<string, unknown>[];
@@ -118,9 +123,17 @@ interface HoldWhere {
 function reservationDelegate(w: World) {
   return {
     findMany: vi.fn(async ({ where }: { where: Where }) =>
-      w.reservations.filter((r) =>
-        where.id?.in ? where.id.in.includes(r.id) : r.status !== "CANCELLED"
-      )
+      w.reservations.filter((r) => {
+        if (where.id?.in) return where.id.in.includes(r.id);
+        if (r.status === "CANCELLED") return false;
+        if (typeof where.tableId !== "string") return true;
+        return (
+          r.id !== where.id.not &&
+          r.tableId === where.tableId &&
+          r.startTime < where.startTime.lt &&
+          r.endTime > where.endTime.gt
+        );
+      })
     ),
     findFirst: vi.fn(async ({ where }: { where: Where }) => {
       const clash = w.reservations.find(
@@ -292,11 +305,23 @@ function fakeClient(w: World) {
     floorPlanSection: { findMany: vi.fn(async () => []) },
     reservation: reservationDelegate(w),
     reservationHold: {
-      // The impact's occupancy read: every unexpired hold on the tables asked about.
+      // Both occupancy reads: the preview's tables and the locked move's target window.
       findMany: vi.fn(
-        async ({ where }: { where: { tableId: { in: string[] }; expiresAt: { gt: Date } } }) =>
+        async ({
+          where,
+        }: {
+          where: HoldWhere | { tableId: { in: string[] }; expiresAt: { gt: Date } };
+        }) =>
           w.holds
-            .filter((h) => where.tableId.in.includes(h.tableId) && h.expiresAt > where.expiresAt.gt)
+            .filter(
+              (h) =>
+                h.expiresAt > where.expiresAt.gt &&
+                ("startTime" in where
+                  ? h.tableId === where.tableId &&
+                    h.startTime < where.startTime.lt &&
+                    h.endTime > where.endTime.gt
+                  : where.tableId.in.includes(h.tableId))
+            )
             .map((h, i) => ({ ...h, id: `hold-${i}`, partySize: 2 }))
       ),
       findFirst: vi.fn(async ({ where }: { where: HoldWhere }) => {
@@ -598,6 +623,35 @@ describe("createClosure", () => {
       endTime: new Date("2026-12-25T06:00:00.000Z"),
     });
   });
+
+  it.each(["booking", "hold"] as const)(
+    "refuses a move inside a %s's seating buffer on save",
+    async (occupant) => {
+      const moved = res("moving", "2026-12-24", "2026-12-25T04:00:00Z", "2026-12-25T05:00:00Z");
+      // The target is 19:00 local (03:00Z): 14 minutes after the earlier use of the table.
+      const kept = res("kept", "2026-12-24", "2026-12-25T01:46:00Z", "2026-12-25T02:46:00Z");
+      const w = world({
+        service: {
+          opensAt: 1020,
+          lastSeatingAt: 1260,
+          closesAt: 1380,
+          rules: { version: 1, bufferMinutes: 15 },
+        },
+        reservations: occupant === "booking" ? [moved, kept] : [moved],
+        holds:
+          occupant === "hold" ? [{ ...kept, expiresAt: new Date("2099-01-01T00:00:00Z") }] : [],
+      });
+      const rule = closure({ window: { version: 1, from: 1200, to: 1380 } });
+      const { outcome } = await run(
+        w,
+        body({ rule, decisions: [{ groupKey: "2026-12-24:shortened", action: "move" }] })
+      );
+      expect(outcome).toEqual({ kind: "move_unavailable", reservationIds: ["moving"] });
+      expect(w.version).toBe(4);
+      expect(w.outcomes).toEqual([]);
+      expect(w.reservations[0]!.startTime).toEqual(new Date("2026-12-25T04:00:00Z"));
+    }
+  );
 
   it("takes the table's advisory lock before a move's clash check", async () => {
     const w = world({

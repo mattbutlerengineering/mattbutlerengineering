@@ -1,4 +1,5 @@
-import type { ClosureAction } from "@mbe/types";
+import { conflictBufferAt, type AvailabilitySnapshot } from "@mbe/availability";
+import { MAX_BUFFER_MINUTES, type ClosureAction } from "@mbe/types";
 import type { Prisma, PrismaClient } from "../generated/prisma/index.js";
 import {
   recordReservationEvent,
@@ -12,6 +13,7 @@ import { tableAdvisoryLockSql } from "./book-slot.js";
 import { ReservationTransitionError, transitionReservation } from "./reservation-state-machine.js";
 import {
   activeHoldWindow,
+  checkTableConflict,
   NOT_BOOKED_STATUSES,
   overlapWindow,
   serviceDayConflictWindow,
@@ -119,38 +121,61 @@ async function cancelInTx(
 /**
  * Whether the move's target window is taken on the table. Takes bookSlot's
  * per-table advisory lock first, so a concurrent booking cannot slip in
- * between this check and the write, then applies bookSlot's two checks: an
- * overlapping booking, and an unexpired hold (`checkHoldConflict`).
+ * between this check and the write. Without buffers, keep the SQL overlap checks.
+ * With buffers, load the nearby occupants and run the same predicate as the preview.
  */
 async function targetTaken(
   tx: Tx,
   venueId: string,
   r: Existing,
   startTime: Date,
-  endTime: Date
+  endTime: Date,
+  snapshot: AvailabilitySnapshot
 ): Promise<boolean> {
   const tableId = r.tableId as string;
   await tx.$executeRaw(tableAdvisoryLockSql(tableId));
-  const clash = await tx.reservation.findFirst({
-    where: {
-      venueId,
-      tableId,
-      id: { not: r.id },
-      status: { notIn: [...NOT_BOOKED_STATUSES] },
-      ...overlapWindow(startTime, endTime),
-    },
-    select: { id: true },
-  });
+  const now = new Date();
+  const buffer = conflictBufferAt(snapshot, startTime);
+  const window = buffer
+    ? overlapWindow(
+        new Date(startTime.getTime() - MAX_BUFFER_MINUTES * 60_000),
+        new Date(endTime.getTime() + buffer.forNew * 60_000)
+      )
+    : overlapWindow(startTime, endTime);
+  const bookingWhere = {
+    venueId,
+    tableId,
+    id: { not: r.id },
+    status: { notIn: [...NOT_BOOKED_STATUSES] },
+    ...window,
+  };
+  const holdWhere = {
+    tableId,
+    date: serviceDayConflictWindow(r.date),
+    expiresAt: activeHoldWindow(now),
+    ...window,
+  };
+
+  if (buffer) {
+    const select = {
+      id: true,
+      tableId: true,
+      startTime: true,
+      endTime: true,
+      partySize: true,
+    } as const;
+    const reservations = await tx.reservation.findMany({ where: bookingWhere, select });
+    if (checkTableConflict(tableId, startTime, endTime, reservations, [], now, buffer)) return true;
+    const holds = await tx.reservationHold.findMany({
+      where: holdWhere,
+      select: { ...select, expiresAt: true },
+    });
+    return checkTableConflict(tableId, startTime, endTime, [], holds, now, buffer);
+  }
+
+  const clash = await tx.reservation.findFirst({ where: bookingWhere, select: { id: true } });
   if (clash) return true;
-  const hold = await tx.reservationHold.findFirst({
-    where: {
-      tableId,
-      date: serviceDayConflictWindow(r.date),
-      expiresAt: activeHoldWindow(new Date()),
-      ...overlapWindow(startTime, endTime),
-    },
-    select: { id: true },
-  });
+  const hold = await tx.reservationHold.findFirst({ where: holdWhere, select: { id: true } });
   return hold !== null;
 }
 
@@ -162,10 +187,11 @@ async function moveInTx(
   r: Existing,
   startTime: Date,
   expectedStartTime: Date,
-  events: EventSink
+  events: EventSink,
+  snapshot: AvailabilitySnapshot
 ): Promise<boolean> {
   const endTime = new Date(startTime.getTime() + (r.endTime.getTime() - r.startTime.getTime()));
-  if (r.tableId && (await targetTaken(tx, venueId, r, startTime, endTime))) return false;
+  if (r.tableId && (await targetTaken(tx, venueId, r, startTime, endTime, snapshot))) return false;
   const { count } = await tx.reservation.updateMany({
     where: { id: r.id, venueId, status: r.status as never, startTime: expectedStartTime },
     data: { startTime, endTime },
@@ -187,6 +213,7 @@ export async function applyTransitions(
   tx: Tx,
   venueId: string,
   actorId: string,
+  snapshot: AvailabilitySnapshot,
   planned: readonly PlannedTransition[],
   via?: ActedVia | null
 ): Promise<ApplyResult> {
@@ -218,7 +245,16 @@ export async function applyTransitions(
       const result = await cancelInTx(tx, venueId, actor, r, p.expectedStartTime, events);
       if (result.kind !== "ok") return result;
     } else if (
-      !(await moveInTx(tx, venueId, actor, r, p.movedTo as Date, p.expectedStartTime, events))
+      !(await moveInTx(
+        tx,
+        venueId,
+        actor,
+        r,
+        p.movedTo as Date,
+        p.expectedStartTime,
+        events,
+        snapshot
+      ))
     ) {
       conflicts.push(r.id);
     }

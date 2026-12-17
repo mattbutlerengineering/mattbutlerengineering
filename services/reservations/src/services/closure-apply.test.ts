@@ -16,6 +16,16 @@ import { ReservationTransitionError, transitionReservation } from "./reservation
 const VENUE = "venue-1";
 const ACTOR = "user-1";
 const DATE = new Date("2026-11-01T00:00:00Z");
+const SNAPSHOT = {
+  timezone: "UTC",
+  config: {
+    schedules: [],
+    venueServices: [],
+    scheduleServices: [],
+    assignments: [],
+    dateRules: [],
+  },
+};
 
 function row(id: string, over: Record<string, unknown> = {}) {
   return {
@@ -48,7 +58,7 @@ function makeTx(rows: ReturnType<typeof row>[]) {
 
 type Tx = ReturnType<typeof makeTx>;
 const apply = (tx: Tx, planned: PlannedTransition[]) =>
-  applyTransitions(tx as never, VENUE, ACTOR, planned);
+  applyTransitions(tx as never, VENUE, ACTOR, SNAPSHOT, planned);
 
 const EXPECTED_START = new Date("2026-11-01T18:00:00Z");
 
@@ -292,7 +302,7 @@ describe("applyTransitions: a staff edit that moved the booking after the impact
   it("refuses to cancel it and writes no event", async () => {
     const tx = makeRaceTx(raceRow(STAFF_MOVED_START));
 
-    const result = await applyTransitions(tx as never, "venue-1", "actor-1", [
+    const result = await applyTransitions(tx as never, "venue-1", "actor-1", SNAPSHOT, [
       { reservationId: "res-1", action: "cancel", movedTo: null, expectedStartTime: PLANNED_START },
     ]);
 
@@ -308,7 +318,7 @@ describe("applyTransitions: a staff edit that moved the booking after the impact
   it("reports a move conflict instead of overwriting the staff's new time", async () => {
     const tx = makeRaceTx(raceRow(STAFF_MOVED_START));
 
-    const result = await applyTransitions(tx as never, "venue-1", "actor-1", [
+    const result = await applyTransitions(tx as never, "venue-1", "actor-1", SNAPSHOT, [
       {
         reservationId: "res-1",
         action: "move",
@@ -324,7 +334,7 @@ describe("applyTransitions: a staff edit that moved the booking after the impact
   it("still cancels a booking that has not moved", async () => {
     const tx = makeRaceTx(raceRow(PLANNED_START));
 
-    const result = await applyTransitions(tx as never, "venue-1", "actor-1", [
+    const result = await applyTransitions(tx as never, "venue-1", "actor-1", SNAPSHOT, [
       { reservationId: "res-1", action: "cancel", movedTo: null, expectedStartTime: PLANNED_START },
     ]);
 

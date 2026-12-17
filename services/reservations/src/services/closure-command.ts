@@ -1,5 +1,9 @@
 import { randomUUID } from "node:crypto";
-import { currentServiceDate, stillClosedAfterReopen } from "@mbe/availability";
+import {
+  currentServiceDate,
+  stillClosedAfterReopen,
+  type AvailabilitySnapshot,
+} from "@mbe/availability";
 import type {
   AvailabilityChangeOutcome,
   AvailabilityConfig,
@@ -583,6 +587,7 @@ async function applyOutcomes(
   venueId: string,
   actorId: string,
   plan: Plan,
+  snapshot: AvailabilitySnapshot,
   via?: ActedVia | null
 ): Promise<void> {
   if (plan.rows.length > 0) await tx.closureOutcome.createMany({ data: plan.rows });
@@ -590,6 +595,7 @@ async function applyOutcomes(
     tx,
     venueId,
     actorId,
+    snapshot,
     plan.rows.map((r) => ({
       reservationId: r.reservationId,
       action: r.action,
@@ -652,7 +658,15 @@ async function commit(tx: Db, input: CommitInput): Promise<Saved> {
             notifiedGuests: audited.notifiedGuests,
           };
         },
-        afterChange: () => applyOutcomes(tx, venueId, caller.actorId, plan, caller.actedVia),
+        afterChange: () =>
+          applyOutcomes(
+            tx,
+            venueId,
+            caller.actorId,
+            plan,
+            { timezone: state.timezone, config: next },
+            caller.actedVia
+          ),
       };
     }
   );
