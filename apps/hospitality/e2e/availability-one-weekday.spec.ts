@@ -2,8 +2,7 @@ import { test, expect } from "./fixtures.js";
 import { weekPanel } from "./helpers/first-paint.js";
 import { mockEmptyVenue } from "./helpers/empty-venue-mock.js";
 import { setDemoWeek } from "./helpers/quick-setup-scenarios.js";
-import { calendarWeek, nextMonday } from "./helpers/week-dates.js";
-import { localDay } from "./local-day.js";
+import { DEMO_WEEK_TODAY, calendarWeek, nextMonday } from "./helpers/week-dates.js";
 
 /**
  * One weekday of a regular week (PRD: Change regular week, one day). The demo week is entered in
@@ -18,13 +17,13 @@ import { localDay } from "./local-day.js";
 test.describe("Change one weekday of the regular week", () => {
   test("Lunch closes earlier on Wednesday only", async ({ mockedPage: page }) => {
     test.slow();
-    await page.clock.setFixedTime(new Date(`${localDay()}T12:00:00`));
+    await page.clock.setFixedTime(new Date(`${DEMO_WEEK_TODAY}T12:00:00Z`));
     const state = await mockEmptyVenue(page, { derive: true });
     await page.goto("availability/calendar");
     await setDemoWeek(page);
     await page.getByRole("button", { name: "Save and open bookings" }).click();
     // Saved from the calendar route, the card gives way to the calendar (#9944 S6a).
-    const monday = nextMonday(localDay());
+    const monday = nextMonday(DEMO_WEEK_TODAY);
     const openNextWeek = async () => {
       await expect(page.getByRole("grid")).toBeVisible();
       await page.getByRole("radio", { name: "Week" }).click();
@@ -32,6 +31,9 @@ test.describe("Change one weekday of the regular week", () => {
       await page.getByRole("button", { name: "Next", exact: true }).click();
     };
     await openNextWeek();
+    await expect(
+      page.getByRole("group", { name: /Christmas Eve isn't planned yet/ })
+    ).toBeVisible();
     const before = await calendarWeek(page, monday);
     expect(before.Wednesday).toContain("Lunch 11:30 AM–2:30 PM, last seating 1:45 PM");
 
