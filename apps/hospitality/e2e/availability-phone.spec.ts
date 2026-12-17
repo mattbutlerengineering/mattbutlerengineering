@@ -191,6 +191,9 @@ test.describe("the first screen", () => {
   test("a desktop keeps its controls on two rows, with date navigation on one line", async ({
     mockedPage: page,
   }) => {
+    // Pinned mid-month: a holiday inside the "Next 7 days" window adds a week-changes row, which
+    // pushed the first day past the guard once Christmas Eve came into range (#12633).
+    await pinMidMonth(page);
     await mockAvailability(page);
     await open(page, DESKTOP);
     const first = await days(page).first().boundingBox();
