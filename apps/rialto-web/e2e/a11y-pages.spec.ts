@@ -114,6 +114,7 @@ for (const scheme of ["light", "dark"] as const) {
 // Iteration 8 (#7405) added reservation-kanban, reservation-timeline and
 // visual-test once their deferred TapeChart/ghost-button/Tag findings landed.
 const ITERATION_7_PAGES = [
+  "examples/agent-run-review",
   "examples/checkout",
   "examples/form",
   "examples/notification-center",
