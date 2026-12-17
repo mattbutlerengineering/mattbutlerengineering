@@ -1,8 +1,14 @@
 import type { Locator, Page } from "@playwright/test";
 import { test, expect } from "./fixtures.js";
 import { mockEmptyVenue } from "./helpers/empty-venue-mock.js";
-import { localDay } from "./local-day.js";
-import { WEEKDAYS, nextMonday, plusDays, serviceLines } from "./helpers/week-dates.js";
+import {
+  DEMO_WEEK_TODAY,
+  WEEKDAYS,
+  calendarDay,
+  nextMonday,
+  plusDays,
+  serviceLines,
+} from "./helpers/week-dates.js";
 import { setCheckbox } from "./helpers/choose-radio.js";
 
 /**
@@ -87,7 +93,7 @@ test.describe("The demo week (PRD: the demo runs as written)", () => {
   }) => {
     // Seven weekdays are each opened in the drawer and previewed; that is slower than one screen.
     test.slow();
-    await page.clock.setFixedTime(new Date(`${localDay()}T12:00:00`));
+    await page.clock.setFixedTime(new Date(`${DEMO_WEEK_TODAY}T12:00:00Z`));
     const state = await mockEmptyVenue(page, { derive: true });
     const requests: string[] = [];
     page.on("request", (request) => requests.push(`${request.method()} ${request.url()}`));
@@ -175,11 +181,11 @@ test.describe("The demo week (PRD: the demo runs as written)", () => {
     await expect(page.getByRole("grid")).toBeVisible();
 
     // The calendar: each weekday of next week lists the same services, in the service time rule.
-    const monday = nextMonday(localDay());
+    const monday = nextMonday(DEMO_WEEK_TODAY);
     await page.getByRole("radio", { name: "Week" }).click();
     await page.getByRole("button", { name: "Next", exact: true }).click();
     for (const [offset, day] of WEEKDAYS.entries()) {
-      const cell = page.locator(`[data-date="${plusDays(monday, offset)}"]`);
+      const cell = calendarDay(page, plusDays(monday, offset));
       await expect(cell).toBeVisible();
       // The day list loads after the week renders, so wait for it rather than read a skeleton.
       await expect
@@ -191,7 +197,7 @@ test.describe("The demo week (PRD: the demo runs as written)", () => {
     // opened by starting an edit of the day's first service, lists what a guest can book and is
     // the strip's own line for the day. Editing a close moves no bookable time, so every line stays comparable.
     for (const [offset, day] of WEEKDAYS.entries()) {
-      await page.locator(`[data-date="${plusDays(monday, offset)}"]`).click();
+      await calendarDay(page, plusDays(monday, offset)).click();
       const drawer = page.getByRole("dialog").first();
       const first = GUEST_LINES[day]![0]!.split(" ")[0]!;
       await expect(drawer.getByRole("button", { name: `Edit ${first}` })).toBeVisible();

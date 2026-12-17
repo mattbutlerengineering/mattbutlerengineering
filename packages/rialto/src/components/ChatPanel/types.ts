@@ -32,6 +32,19 @@ export interface ChatQuestion {
   allowOther?: boolean;
 }
 
+/** Where a navigation button goes. The host turns it into a path; rialto never navigates. */
+export interface ChatNavigationTarget {
+  page: string;
+  focus?: { kind: string; id: string };
+  focusDate?: string;
+}
+
+/** A button the agent offers (the `navigation` event). Staff tap it; nothing moves on its own. */
+export interface ChatNavigation {
+  label: string;
+  target: ChatNavigationTarget;
+}
+
 /**
  * One turn of a `ChatPanel` conversation, from the user or the assistant.
  */
@@ -47,6 +60,8 @@ export interface ChatMessage {
   followUps?: string[];
   /** A clarifying question the agent asks after this reply (the `question` event). */
   question?: ChatQuestion;
+  /** A button that opens a page, offered with this reply (the `navigation` event). */
+  navigation?: ChatNavigation;
   /** A local outcome shown under the message (e.g. a cancelled action). */
   note?: string;
   /** Records the reply cites. `[^1]` in `content` is the first entry, `[^2]` the second. Never sent back. */
