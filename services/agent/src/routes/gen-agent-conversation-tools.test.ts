@@ -67,6 +67,17 @@ describe("ask_choice", () => {
     expect(result).toHaveProperty("error");
   });
 
+  it("validates recommended against the de-duplicated options", async () => {
+    const [a, b] = valid.options;
+    const dupes = { ...valid, options: [a, a, b] };
+    expect(await run("ask_choice", { ...dupes, recommended: 2 })).toHaveProperty("error");
+    const event = conversationEventOfResult(
+      "ask_choice",
+      await run("ask_choice", { ...dupes, recommended: 1 })
+    );
+    expect(event).toMatchObject({ options: [a, b], recommended: 1 });
+  });
+
   it("rejects one option and 7 options", async () => {
     const one = await run("ask_choice", { ...valid, options: [valid.options[0]] });
     const seven = await run("ask_choice", {

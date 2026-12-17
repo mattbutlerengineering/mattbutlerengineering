@@ -41,6 +41,8 @@ const choiceInput = z
     recommended: z.number().int().min(0).optional(),
     why: text(100).optional(),
   })
+  // De-duplicate first: `recommended` is a position in the options the client receives.
+  .transform((v) => ({ ...v, options: unique(v.options, (o) => o.id) }))
   .refine((v) => v.recommended === undefined || v.recommended < v.options.length, {
     message: "recommended must be the position of one listed option",
     path: ["recommended"],
@@ -92,7 +94,7 @@ export function createConversationTools(): ToolSet {
             type: "question",
             id: `q-${Math.abs(hash(prompt + options.map((o) => o.id).join()))}`,
             prompt,
-            options: unique(options, (o) => o.id),
+            options,
             ...(multi !== undefined ? { multi } : {}),
             ...(allowOther !== undefined ? { allowOther } : {}),
             ...(recommended !== undefined ? { recommended } : {}),
