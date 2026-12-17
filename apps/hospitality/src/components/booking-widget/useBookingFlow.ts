@@ -9,7 +9,7 @@ import type {
   PublicVenueConfig,
   BookingPaused,
 } from "@mbe/types";
-import { ApiClientError, type PublicTableMapTable } from "@mbe/api-client";
+import { ApiClientError, type ManagedReservation, type PublicTableMapTable } from "@mbe/api-client";
 import type { BookingWidgetApiClient } from "./PaymentStep.js";
 import type { GuestDetails } from "./GuestDetailsForm.js";
 import { provisionalDepositRequired, effectiveDepositPolicy } from "./effectiveDepositPolicy.js";
@@ -87,6 +87,12 @@ export interface BookingFlowData {
   holdError: string | null;
   reservation: Reservation | null;
   /**
+   * True after the guest leaves the confirmation (pagehide) until a restore
+   * has re-read the reservation. The frozen back-forward-cache snapshot must
+   * not still say CONFIRMED.
+   */
+  confirmationRevalidating: boolean;
+  /**
    * Self-service manage/cancel token returned alongside the confirmed
    * reservation — threaded through to ConfirmationView so guests get a
    * working "Cancel Reservation" link instead of a dead-end button (#4978).
@@ -147,6 +153,8 @@ type BookingFlowAction =
   | { type: "CONFIRM_START" }
   | { type: "CONFIRM_SUCCESS_NO_DEPOSIT"; reservation: Reservation; manageToken: string | null }
   | { type: "CONFIRM_SUCCESS_WITH_DEPOSIT"; reservation: Reservation; manageToken: string | null }
+  | { type: "CONFIRMATION_REVALIDATE_START" }
+  | { type: "CONFIRMATION_REFRESHED"; reservation: ManagedReservation }
   | { type: "CONFIRM_ERROR"; error: string }
   | { type: "DEPOSIT_SUCCESS"; paymentIntentId: string }
   | { type: "EXPIRE_HOLD"; error: string }
@@ -176,6 +184,7 @@ const INITIAL_DATA: BookingFlowData = {
   holdLoading: false,
   holdError: null,
   reservation: null,
+  confirmationRevalidating: false,
   manageToken: null,
   confirmLoading: false,
   confirmError: null,
@@ -445,6 +454,37 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
         data: { ...state.data, depositPaymentIntentId: action.paymentIntentId },
       };
 
+    case "CONFIRMATION_REVALIDATE_START":
+      if (state.step !== "confirmation") return state;
+      return {
+        ...state,
+        data: { ...state.data, confirmationRevalidating: true },
+      };
+
+    case "CONFIRMATION_REFRESHED": {
+      if (state.step !== "confirmation" || !state.data.reservation) return state;
+      const current = state.data.reservation;
+      const fresh = action.reservation;
+      return {
+        ...state,
+        data: {
+          ...state.data,
+          confirmationRevalidating: false,
+          reservation: {
+            ...current,
+            date: fresh.date,
+            startTime: fresh.startTime,
+            endTime: fresh.endTime,
+            partySize: fresh.partySize,
+            guestName: fresh.guestName,
+            guestEmail: fresh.guestEmail,
+            status: fresh.status,
+            notes: fresh.notes,
+          },
+        },
+      };
+    }
+
     case "EXPIRE_HOLD":
       return {
         step: "time-slot",
@@ -619,6 +659,13 @@ export function useBookingFlow({
   // The i18n instance is stable, so callbacks reading it don't churn on a
   // language switch; each message is resolved in the locale active when it fires.
   const { i18n } = useTranslation();
+  // Bumped when the guest leaves the confirmation for a new booking, so a
+  // manage-token refetch that resolves afterwards cannot restore it.
+  const refreshGenerationRef = useRef(0);
+  const flowRef = useRef(flowState);
+  useEffect(() => {
+    flowRef.current = flowState;
+  }, [flowState]);
 
   // Ref pattern (see hospitality app conventions) — onHoldChange is commonly
   // passed as a fresh inline arrow on every render; reading it through a ref
@@ -934,6 +981,8 @@ export function useBookingFlow({
   }, []);
 
   const resetFlow = useCallback(() => {
+    // A refetch started by Back must not paint over a booking the guest already restarted.
+    refreshGenerationRef.current += 1;
     dispatch({
       type: "RESET",
       selectedDate: venueDate(new Date(), venueTimezone),
@@ -990,6 +1039,65 @@ export function useBookingFlow({
       activeHoldId ? { holdId: activeHoldId, sessionId: api.holds.getSessionId() } : null
     );
   }, [activeHoldId, api]);
+
+  // Confirmation never changes the URL, and Cancel Reservation leaves with a
+  // full navigation. The back-forward cache then restores this document with
+  // the reservation frozen at confirm time, so Back after a cancel or a time
+  // change repaints the old CONFIRMED screen. pagehide marks that screen stale;
+  // a persisted pageshow re-reads the manage-token view and replaces it. A
+  // failed read, or a confirmation with no token to read, starts a fresh
+  // booking instead of leaving the stale screen up.
+  useEffect(() => {
+    const freshBooking = () => {
+      refreshGenerationRef.current += 1;
+      const { data } = flowRef.current;
+      dispatch({
+        type: "RESET",
+        selectedDate: venueDate(new Date(), venueTimezone),
+        depositRequired: provisionalDepositRequired(
+          data.depositConfig,
+          venueSlug,
+          stripePublishableKey
+        ),
+      });
+    };
+
+    const onPageHide = () => {
+      if (flowRef.current.step !== "confirmation") return;
+      if (!flowRef.current.data.manageToken) {
+        freshBooking();
+        return;
+      }
+      dispatch({ type: "CONFIRMATION_REVALIDATE_START" });
+    };
+
+    const onPageShow = (event: Event) => {
+      const persisted = (event as PageTransitionEvent).persisted;
+      if (!persisted) return;
+      const { step, data } = flowRef.current;
+      if (step !== "confirmation" || !data.manageToken) return;
+      const token = data.manageToken;
+      const generation = refreshGenerationRef.current;
+      dispatch({ type: "CONFIRMATION_REVALIDATE_START" });
+      void api.reservations.manageReservation(token).then(
+        (fresh) => {
+          if (refreshGenerationRef.current !== generation) return;
+          dispatch({ type: "CONFIRMATION_REFRESHED", reservation: fresh.reservation });
+        },
+        () => {
+          if (refreshGenerationRef.current !== generation) return;
+          freshBooking();
+        }
+      );
+    };
+
+    window.addEventListener("pagehide", onPageHide);
+    window.addEventListener("pageshow", onPageShow);
+    return () => {
+      window.removeEventListener("pagehide", onPageHide);
+      window.removeEventListener("pageshow", onPageShow);
+    };
+  }, [api, venueSlug, venueTimezone, stripePublishableKey]);
 
   // Render-time derivation — single source of truth for the step set and
   // indicator. Both step sets share the same indices for every step before

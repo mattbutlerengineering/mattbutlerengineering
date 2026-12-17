@@ -10,6 +10,7 @@ import type {
   ChatMessage,
   ChatMessageElement,
   ChatSource,
+  ChatNavigation,
   ChatQuestion,
   FieldDescriptor,
   PendingAction,
@@ -53,6 +54,7 @@ import {
   toPendingAction,
   toWireMessage,
   toFollowUps,
+  toNavigation,
   toQuestion,
   isFieldDescriptor,
   isSaveReport,
@@ -615,6 +617,7 @@ export function useChatStream({
       let sources: ChatSource[] = [];
       let followUps: string[] = [];
       let question: ChatQuestion | undefined;
+      let navigation: ChatNavigation | undefined;
       // With a stored copy, each message carries the key it is stored under.
       const replyKey = remoteRef.current ? crypto.randomUUID() : undefined;
       const withExtras = (msg: ChatMessage): ChatMessage => ({
@@ -626,6 +629,7 @@ export function useChatStream({
         ...(cards.length > 0 ? { cards: [...cards] } : {}),
         ...(followUps.length > 0 ? { followUps } : {}),
         ...(question ? { question } : {}),
+        ...(navigation ? { navigation } : {}),
       });
       const currentMessages = baseMessages;
       let proposedHere = false;
@@ -714,6 +718,16 @@ export function useChatStream({
                 withExtras({ role: "assistant", content: assistantContent }),
               ]);
             }
+          } else if (line.type === "navigation") {
+            // A later button replaces an earlier one; a malformed line changes nothing.
+            const next = toNavigation(line);
+            if (next) {
+              navigation = next;
+              setMessages([
+                ...currentMessages,
+                withExtras({ role: "assistant", content: assistantContent }),
+              ]);
+            }
           } else if (line.type === "trace" && line.traceId) {
             traceId = line.traceId;
           } else if (line.type === "tool_status" && line.tool) {
@@ -737,7 +751,8 @@ export function useChatStream({
           elements.length > 0 ||
           cards.length > 0 ||
           followUps.length > 0 ||
-          !!question;
+          !!question ||
+          !!navigation;
         const finalMessages = replied
           ? [...currentMessages, withExtras({ role: "assistant", content: assistantContent })]
           : currentMessages;

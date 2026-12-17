@@ -632,13 +632,7 @@ describe("known-good fixture: 2026-09-13 -> 2026-09-20 window", () => {
       },
     ],
     "mbe-weekly-improve": [],
-    "mbe-doc-rot": [
-      {
-        type: "pr",
-        title: "docs: weekly rot sweep 2026-09-18",
-        observedAt: "2026-09-18T15:00:00Z",
-      },
-    ],
+    "mbe-doc-rot": [{ type: "heartbeat", state: "ok", observedAt: "2026-09-18T15:00:00Z" }],
     "mbe-weekly-retro": [
       {
         type: "pr",
@@ -2212,5 +2206,18 @@ describe("mbe-test-prune heartbeat on its own tracking issue (#10745)", () => {
 describe("GH_CLIENT_TIMEOUT_MS", () => {
   it("is well above createExecRunner's 15s default (2026-12-16: the growing heartbeat issue read intermittently exceeded it)", () => {
     expect(GH_CLIENT_TIMEOUT_MS).toBeGreaterThanOrEqual(30_000);
+  });
+});
+
+describe("mbe-doc-rot liveness (#12598)", () => {
+  it("is proven by a heartbeat, since a clean week opens no PR", () => {
+    const entry = ROUTINE_MANIFEST.find((r) => r.name === "mbe-doc-rot");
+    expect(entry.signature).toEqual({ type: "heartbeat" });
+    expect(entry.activatedAt).toBe("2026-12-16");
+    const prompt = readFileSync(
+      new URL("../../docs/routines/mbe-doc-rot.md", import.meta.url),
+      "utf8"
+    );
+    expect(prompt).toContain("heartbeat: mbe-doc-rot <YYYY-MM-DD> <ok|noop|throttled|error>");
   });
 });

@@ -10,6 +10,7 @@ import {
   filterByStatus,
   sortReservations,
   paginate,
+  type Reservation,
 } from "./ReservationsListExamplePage.js";
 
 // ---------------------------------------------------------------------------
@@ -255,6 +256,30 @@ function visibleRowIds(): string[] {
   return screen.queryAllByTestId("reservations-row").map((tr) => tr.getAttribute("data-row") ?? "");
 }
 
+const STATUS_LABEL: Record<Reservation["status"], string> = {
+  confirmed: "Confirmed",
+  "checked-in": "Checked In",
+  pending: "Pending",
+  cancelled: "Cancelled",
+};
+
+function rowElement(id: string): HTMLElement {
+  const row = screen
+    .getAllByTestId("reservations-row")
+    .find((element) => element.getAttribute("data-row") === id);
+  if (!row) throw new Error(`missing row ${id}`);
+  return row;
+}
+
+/** Status badge text for each row, which is how a silent bulk cancel shows up. */
+function expectStatuses(rows: readonly Reservation[]) {
+  for (const reservation of rows) {
+    expect(
+      within(rowElement(reservation.id)).getByText(STATUS_LABEL[reservation.status])
+    ).toBeInTheDocument();
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Pure logic — no components involved
 // ---------------------------------------------------------------------------
@@ -411,6 +436,161 @@ describe("ReservationsListExamplePage — composition", () => {
     fireEvent.change(screen.getByLabelText(/view state/i), { target: { value: "empty" } });
     expect(screen.getByTestId("empty-state")).toBeInTheDocument();
     expect(screen.queryAllByTestId("reservations-row")).toHaveLength(0);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Selection is page-scoped. Select-all only ever receives the current slice,
+// so keys from another page must not survive navigation or drive Cancel.
+// ---------------------------------------------------------------------------
+
+describe("ReservationsListExamplePage — selection stays on the visible page", () => {
+  const page1 = RESERVATIONS.slice(0, PAGE_SIZE);
+  const page2 = RESERVATIONS.slice(PAGE_SIZE, PAGE_SIZE * 2);
+
+  function goToPage(page: number) {
+    fireEvent.click(screen.getByRole("button", { name: `Page ${page}` }));
+  }
+
+  it("does not keep a page-2 select-all, or cancel those rows, after returning to page 1", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    goToPage(2);
+    expect(visibleRowIds()).toEqual(page2.map((row) => row.id));
+
+    await user.click(screen.getByRole("checkbox", { name: "Select all rows" }));
+    expect(screen.getByRole("region", { name: /bulk actions/i })).toHaveTextContent(
+      `${PAGE_SIZE} selected`
+    );
+
+    const pageOne = screen.getByRole("button", { name: "Page 1" });
+    await user.click(pageOne);
+
+    expect(screen.queryByRole("region", { name: /bulk actions/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Cancel selected" })).not.toBeInTheDocument();
+    for (const box of screen.getAllByRole("checkbox")) {
+      expect(box).not.toBeChecked();
+    }
+    expect(pageOne).toHaveFocus();
+    expectStatuses(page1);
+
+    goToPage(2);
+    expect(screen.queryByRole("region", { name: /bulk actions/i })).not.toBeInTheDocument();
+    for (const box of screen.getAllByRole("checkbox")) {
+      expect(box).not.toBeChecked();
+    }
+    expectStatuses(page2);
+  });
+
+  it("cancels only the visible page when Cancel selected is used there", () => {
+    renderPage();
+    goToPage(2);
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select all rows" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel selected" }));
+
+    for (const reservation of page2) {
+      expect(within(rowElement(reservation.id)).getByText("Cancelled")).toBeInTheDocument();
+    }
+
+    goToPage(1);
+    expectStatuses(page1);
+  });
+
+  it("keeps the selection when the current page control is activated again", () => {
+    renderPage();
+    const guest = page1[0]!.guest;
+    fireEvent.click(screen.getByRole("checkbox", { name: `Select ${guest}` }));
+    goToPage(1);
+
+    expect(screen.getByRole("region", { name: /bulk actions/i })).toHaveTextContent("1 selected");
+    expect(screen.getByRole("checkbox", { name: `Select ${guest}` })).toBeChecked();
+  });
+
+  it("clears selection when search changes, including rows the query then hides", () => {
+    renderPage();
+    const guest = page1[0]!.guest;
+    fireEvent.click(screen.getByRole("checkbox", { name: `Select ${guest}` }));
+    fireEvent.change(screen.getByLabelText(/search/i), { target: { value: "no-such-guest-zzzz" } });
+
+    expect(screen.queryByRole("region", { name: /bulk actions/i })).not.toBeInTheDocument();
+    expect(screen.getByTestId("empty-state")).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText(/search/i), { target: { value: "" } });
+    expect(screen.queryByRole("region", { name: /bulk actions/i })).not.toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: `Select ${guest}` })).not.toBeChecked();
+    expect(
+      within(rowElement(page1[0]!.id)).getByText(STATUS_LABEL[page1[0]!.status])
+    ).toBeInTheDocument();
+  });
+
+  it("clears selection when the status filter changes", () => {
+    renderPage();
+    const guest = page1[0]!.guest;
+    fireEvent.click(screen.getByRole("checkbox", { name: `Select ${guest}` }));
+    fireEvent.change(screen.getByLabelText(/filter by status/i), { target: { value: "pending" } });
+
+    expect(screen.queryByRole("region", { name: /bulk actions/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("checkbox", { name: `Select ${guest}` })).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText(/filter by status/i), { target: { value: "all" } });
+    expect(screen.queryByRole("region", { name: /bulk actions/i })).not.toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: `Select ${guest}` })).not.toBeChecked();
+    expectStatuses([page1[0]!]);
+  });
+
+  it("clears selection when the sort changes", { timeout: 15000 }, () => {
+    renderPage();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select all rows" }));
+    fireEvent.click(screen.getByRole("button", { name: "Nights" }));
+
+    expect(screen.queryByRole("region", { name: /bulk actions/i })).not.toBeInTheDocument();
+    for (const box of screen.getAllByRole("checkbox")) {
+      expect(box).not.toBeChecked();
+    }
+  });
+
+  it("does not count or cancel a selected row that a status filter has hidden", () => {
+    renderPage();
+    const confirmed = RESERVATIONS.filter((row) => row.status === "confirmed");
+    expect(confirmed.length).toBeGreaterThan(PAGE_SIZE);
+
+    fireEvent.change(screen.getByLabelText(/filter by status/i), {
+      target: { value: "confirmed" },
+    });
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select all rows" }));
+    const selectedIds = visibleRowIds();
+    expect(selectedIds).toHaveLength(PAGE_SIZE);
+
+    const removed = RESERVATIONS.find((row) => row.id === selectedIds[0])!;
+    fireEvent.click(screen.getByRole("button", { name: `Cancel ${removed.guest}` }));
+
+    const visibleAfter = visibleRowIds();
+    expect(visibleAfter).toHaveLength(PAGE_SIZE);
+    const slidIn = visibleAfter.filter((id) => !selectedIds.includes(id));
+    expect(slidIn.length).toBeGreaterThan(0);
+    const stillSelected = selectedIds.filter((id) => visibleAfter.includes(id));
+
+    const bar = screen.getByRole("region", { name: /bulk actions/i });
+    expect(bar).toHaveTextContent(`${stillSelected.length} selected`);
+    expect(bar).not.toHaveTextContent(`${selectedIds.length} selected`);
+    for (const id of stillSelected) {
+      expect(within(rowElement(id)).getByRole("checkbox")).toBeChecked();
+    }
+    for (const id of slidIn) {
+      expect(within(rowElement(id)).getByRole("checkbox")).not.toBeChecked();
+    }
+
+    fireEvent.click(within(bar).getByRole("button", { name: "Cancel selected" }));
+
+    // Cancelled rows leave the confirmed filter, including the one already
+    // cancelled from its row action. Rows that were never selected stay.
+    const remaining = confirmed.filter(
+      (row) => row.id !== removed.id && !stillSelected.includes(row.id)
+    );
+    expect(visibleRowIds()).toEqual(remaining.map((row) => row.id));
+    for (const reservation of remaining) {
+      expect(within(rowElement(reservation.id)).getByText("Confirmed")).toBeInTheDocument();
+    }
   });
 });
 

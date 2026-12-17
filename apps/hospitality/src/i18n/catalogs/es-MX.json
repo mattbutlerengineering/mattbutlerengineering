@@ -1838,7 +1838,10 @@
       "cancellationPolicy": "Política de cancelación",
       "contactLine": "No se envía ningún correo ni mensaje de confirmación para esta reserva, así que guarda estos datos. El restaurante tiene {{contact}} en tu reserva.",
       "cancel": "Cancelar reserva",
-      "another": "Hacer otra reserva"
+      "another": "Hacer otra reserva",
+      "checking": "Revisando tu reserva…",
+      "cancelledStamp": "Cancelada",
+      "notActive": "Esta reserva ya no está confirmada."
     },
     "specialRequests": {
       "label": "Peticiones especiales",

@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { manageReservationEndpoints, MANAGE_RESERVATION_PATH } from "./manage-reservation.js";
+import {
+  manageReservationEndpoints,
+  MANAGE_RESERVATION_PATH,
+  ManageReservationLookupSchema,
+} from "./manage-reservation.js";
 
 const statuses = (def: { responses: object }) => Object.keys(def.responses).map(Number);
 
@@ -38,6 +42,60 @@ describe("manageReservationEndpoints", () => {
     expect(body.safeParse({ data: { reservation: { ...view, partySize: "2" } } }).success).toBe(
       false
     );
+  });
+
+  it("accepts the manage route's lookup body, including a null tonight note", () => {
+    const parsed = ManageReservationLookupSchema.safeParse({
+      reservation: {
+        id: "r1",
+        date: "2026-12-20",
+        startTime: "2026-12-20T23:00:00.000Z",
+        endTime: "2026-12-21T00:15:00.000Z",
+        partySize: 2,
+        guestName: "Schema Probe",
+        guestEmail: "schema-probe@example.com",
+        status: "CONFIRMED",
+        notes: null,
+      },
+      venueCancellation: null,
+      guestSignals: { late: 0, arrived: 0 },
+      venue: {
+        id: "demo-venue-bistro",
+        name: "Demo Bistro",
+        slug: "demo-bistro",
+        ianaTimezone: "America/New_York",
+        phone: "(206) 555-0142",
+        modificationCutoffHours: null,
+        maxPartySizeChange: null,
+        tonightNote: null,
+      },
+    });
+    expect(parsed.success).toBe(true);
+    if (parsed.success) expect(parsed.data.venue?.tonightNote).toBeNull();
+  });
+
+  it("still accepts a lookup body that omits tonightNote", () => {
+    const parsed = ManageReservationLookupSchema.safeParse({
+      reservation: {
+        id: "r1",
+        date: "2026-12-20",
+        startTime: "2026-12-20T23:00:00.000Z",
+        endTime: "2026-12-21T00:15:00.000Z",
+        partySize: 2,
+        guestName: null,
+        guestEmail: null,
+        status: "CONFIRMED",
+        notes: null,
+      },
+      venue: {
+        id: "v",
+        name: "V",
+        slug: "v",
+        ianaTimezone: "UTC",
+      },
+    });
+    expect(parsed.success).toBe(true);
+    if (parsed.success) expect(parsed.data.venue?.tonightNote).toBeUndefined();
   });
 
   it("allows an empty cancel body", () => {
