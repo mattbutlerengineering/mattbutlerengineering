@@ -27,7 +27,12 @@
  */
 
 import { describe, it, expect } from "vitest";
-import { findInvalidChangesetTreeEdges, loadWorkspacePackages } from "../check-changeset-tree.mjs";
+import {
+  findInvalidChangesetTreeEdges,
+  findMixedSkipChangesets,
+  loadChangesetFiles,
+  loadWorkspacePackages,
+} from "../check-changeset-tree.mjs";
 import { root } from "../dep-graph-discovery.mjs";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -149,5 +154,89 @@ describe("check-changeset-tree against the real repo (regression + integration)"
       readFileSync(join(root, ".changeset", "config.json"), "utf-8")
     );
     expect(findInvalidChangesetTreeEdges({ packages, ignore })).toEqual([]);
+  });
+});
+
+describe("findMixedSkipChangesets", () => {
+  /** @param {Partial<{name: string, private: boolean}>} overrides */
+  function pkg({ name, private: isPrivate = false }) {
+    return { name, private: isPrivate, deps: {} };
+  }
+
+  it("passes when a changeset names only non-skipped packages", () => {
+    const changesetFiles = [
+      { path: ".changeset/a.md", content: '---\n"@mbe/a": minor\n"@mbe/b": patch\n---\n\nnote\n' },
+    ];
+    const packages = [pkg({ name: "@mbe/a" }), pkg({ name: "@mbe/b" })];
+    expect(findMixedSkipChangesets({ changesetFiles, packages, ignore: [] })).toEqual([]);
+  });
+
+  it("passes when a changeset names only skipped (private) packages", () => {
+    const changesetFiles = [
+      { path: ".changeset/a.md", content: '---\n"@mbe/a": minor\n"@mbe/b": patch\n---\n\nnote\n' },
+    ];
+    const packages = [
+      pkg({ name: "@mbe/a", private: true }),
+      pkg({ name: "@mbe/b", private: true }),
+    ];
+    expect(findMixedSkipChangesets({ changesetFiles, packages, ignore: [] })).toEqual([]);
+  });
+
+  it("BUG CASE: fails when one changeset mixes a public and a private package (2026-12-16)", () => {
+    const changesetFiles = [
+      {
+        path: ".changeset/feedback-button-icon-slot.md",
+        content:
+          '---\n"@mattbutlerengineering/rialto": minor\n"@mbe/hospitality": patch\n---\n\nnote\n',
+      },
+    ];
+    const packages = [
+      pkg({ name: "@mattbutlerengineering/rialto" }),
+      pkg({ name: "@mbe/hospitality", private: true }),
+    ];
+    const findings = findMixedSkipChangesets({ changesetFiles, packages, ignore: [] });
+    expect(findings).toHaveLength(1);
+    expect(findings[0]).toContain("feedback-button-icon-slot.md");
+    expect(findings[0]).toContain("@mattbutlerengineering/rialto");
+    expect(findings[0]).toContain("@mbe/hospitality");
+  });
+
+  it("fails when a public package is mixed with an `ignore`d public package", () => {
+    const changesetFiles = [
+      { path: ".changeset/a.md", content: '---\n"@mbe/a": minor\n"@mbe/b": patch\n---\n\nnote\n' },
+    ];
+    const packages = [pkg({ name: "@mbe/a" }), pkg({ name: "@mbe/b" })];
+    const findings = findMixedSkipChangesets({ changesetFiles, packages, ignore: ["@mbe/b"] });
+    expect(findings).toHaveLength(1);
+  });
+
+  it("passes when a single-package changeset names a skipped package", () => {
+    const changesetFiles = [
+      { path: ".changeset/a.md", content: '---\n"@mbe/a": patch\n---\n\nnote\n' },
+    ];
+    const packages = [pkg({ name: "@mbe/a", private: true })];
+    expect(findMixedSkipChangesets({ changesetFiles, packages, ignore: [] })).toEqual([]);
+  });
+
+  it("ignores a named package that isn't a workspace package at all", () => {
+    const changesetFiles = [
+      {
+        path: ".changeset/a.md",
+        content: '---\n"@mbe/a": minor\n"left-pad": patch\n---\n\nnote\n',
+      },
+    ];
+    const packages = [pkg({ name: "@mbe/a" })];
+    expect(findMixedSkipChangesets({ changesetFiles, packages, ignore: [] })).toEqual([]);
+  });
+});
+
+describe("check-changeset-tree mixed-skip check against the real repo (regression + integration)", () => {
+  it("reports zero findings for the actual pending changesets", () => {
+    const packages = loadWorkspacePackages(root);
+    const { ignore = [] } = JSON.parse(
+      readFileSync(join(root, ".changeset", "config.json"), "utf-8")
+    );
+    const changesetFiles = loadChangesetFiles(root);
+    expect(findMixedSkipChangesets({ changesetFiles, packages, ignore })).toEqual([]);
   });
 });

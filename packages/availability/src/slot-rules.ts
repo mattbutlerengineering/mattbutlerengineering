@@ -102,21 +102,50 @@ export function activeHoldWindow(now: Date): DateThreshold {
   return { gt: now };
 }
 
+/**
+ * The buffer a table keeps empty after a booking ends (per-service rule). The earlier of two
+ * bookings' buffer applies: `forNew` when the new booking ends first, `forExisting` (looked up
+ * from the existing booking's start) when the existing one does.
+ */
+export interface ConflictBuffer {
+  forNew: number;
+  forExisting: (startTime: Date) => number;
+}
+
+/** Overlap, plus the earlier booking's buffer when `buffer` is given. Zero buffer is plain overlap. */
+function conflictsWith(
+  startTime: Date,
+  endTime: Date,
+  other: { startTime: Date; endTime: Date },
+  buffer: ConflictBuffer | undefined,
+  window: ReturnType<typeof overlapWindow>
+): boolean {
+  if (
+    passesThreshold(other.startTime, window.startTime) &&
+    passesThreshold(other.endTime, window.endTime)
+  ) {
+    return true;
+  }
+  if (!buffer) return false;
+  return other.startTime <= startTime
+    ? startTime.getTime() <
+        other.endTime.getTime() + buffer.forExisting(other.startTime) * MS_PER_MINUTE
+    : other.startTime.getTime() < endTime.getTime() + buffer.forNew * MS_PER_MINUTE;
+}
+
 export function checkTableConflict(
   tableId: string,
   startTime: Date,
   endTime: Date,
   reservations: readonly ReservationSlim[],
   holds: readonly HoldSlim[],
-  now: Date
+  now: Date,
+  buffer?: ConflictBuffer
 ): boolean {
   const window = overlapWindow(startTime, endTime);
 
   const hasReservationConflict = reservations.some(
-    (r) =>
-      r.tableId === tableId &&
-      passesThreshold(r.startTime, window.startTime) &&
-      passesThreshold(r.endTime, window.endTime)
+    (r) => r.tableId === tableId && conflictsWith(startTime, endTime, r, buffer, window)
   );
 
   if (hasReservationConflict) return true;
@@ -126,8 +155,7 @@ export function checkTableConflict(
     (h) =>
       h.tableId === tableId &&
       passesThreshold(h.expiresAt, activeWindow) &&
-      passesThreshold(h.startTime, window.startTime) &&
-      passesThreshold(h.endTime, window.endTime)
+      conflictsWith(startTime, endTime, h, buffer, window)
   );
 }
 
@@ -194,11 +222,12 @@ export function selectBestTable<T extends TableCandidate>(
   endTime: Date,
   reservations: readonly ReservationSlim[],
   holds: readonly HoldSlim[],
-  now: Date
+  now: Date,
+  buffer?: ConflictBuffer
 ): T | null {
   return (
     candidates.find(
-      (table) => !checkTableConflict(table.id, startTime, endTime, reservations, holds, now)
+      (table) => !checkTableConflict(table.id, startTime, endTime, reservations, holds, now, buffer)
     ) ?? null
   );
 }

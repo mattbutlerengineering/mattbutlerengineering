@@ -573,6 +573,10 @@ function DashboardLayoutInner() {
               <ChatPanel
                 key={chatStorageKey}
                 storageKey={chatStorageKey}
+                drawerResize={{
+                  storageKey: "hospitality-chat-width",
+                  label: t("layout.resizeChat"),
+                }}
                 remote={chatRemote}
                 open={chatOpen}
                 onClose={() => setChatOpen(false)}

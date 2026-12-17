@@ -574,6 +574,7 @@
     "venuesNotLoaded": "Les établissements n'ont pas été chargés.",
     "floorPlansNotLoaded": "Les plans de salle n'ont pas été chargés.",
     "searchPlaceholder": "Rechercher des pages et des actions...",
+    "resizeChat": "Redimensionner le clavardage",
     "openSidebar": "Ouvrir la barre latérale",
     "closeSidebar": "Fermer la barre latérale",
     "search": "Rechercher",
@@ -3020,6 +3021,10 @@
       "loadError": "Impossible de charger pourquoi ce jour est ainsi"
     },
     "quickSetup": {
+      "buffer": {
+        "label": "Intervalle entre les services à table (minutes)",
+        "hint": "Minutes pendant lesquelles une table reste libre après le départ d'un groupe, avant d'accueillir le suivant. Laissez vide pour aucun intervalle."
+      },
       "pacing": {
         "covers": "Rythme : couverts par période",
         "hint": "Maximum de couverts par période. Abaisse la limite de l'établissement pour ce service; laissez vide pour aucune limite.",

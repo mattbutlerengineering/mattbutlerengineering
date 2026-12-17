@@ -1,4 +1,4 @@
-import { MINUTES_PER_DAY, localDateTimeOf, resolveDay } from "@mbe/availability";
+import { MINUTES_PER_DAY, conflictBufferAt, localDateTimeOf, resolveDay } from "@mbe/availability";
 import type {
   AvailabilitySnapshot,
   HoldSlim,
@@ -190,8 +190,8 @@ export interface Occupancy {
 /**
  * Where "Move to the nearest open time" would put each booking, so the preview never promises a
  * move the save would refuse. The start comes from `moveTarget`, the function the closure command
- * moves with; whether the table is then free is `checkTableConflict`, the engine's form of the
- * `overlapWindow` check `closure-apply`'s `targetTaken` queries with (bookings and unexpired holds).
+ * moves with. `checkTableConflict` tests bookings and unexpired holds, including the earlier
+ * service's seating buffer, as `closure-apply` does under the table lock.
  * Moves are replayed in the order `applyTransitions` applies them (the group's bookings by start),
  * and a booking that lands is where the next one finds it, so two bookings that would both take a
  * table's 6:00 PM slot get one proposal and one `null`. A booking with no table is not checked.
@@ -217,7 +217,8 @@ function withProposedStarts(
           target.endTime,
           acc.standing.filter((s) => s.id !== r.id),
           occupancy.holds,
-          now
+          now,
+          conflictBufferAt(after, target.startTime)
         );
       const landed = taken ? null : target;
       const standing = landed

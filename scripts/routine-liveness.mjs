@@ -57,6 +57,18 @@ import { issueState, parseIssueNumberFromUrl } from "./lib/issue-filing.mjs";
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
+ * `createGhClient()`'s own default exec timeout is 15s. `fetchHeartbeatArtifacts()`
+ * below reads every comment on the shared heartbeat issue (#6211, 2,000+ and
+ * growing ~daily) to find each heartbeat-signature routine's own lines, and that
+ * read now intermittently exceeds 15s under GitHub API load — observed as
+ * `spawnSync gh ETIMEDOUT` failing mbe-auditor/mbe-daily-issue/mbe-morning's
+ * observation and the whole job (2026-12-16). Scoped to this script's own
+ * client only, not `createExecRunner`'s shared default, so a genuinely hung
+ * call elsewhere still fails at the tighter 15s.
+ */
+export const GH_CLIENT_TIMEOUT_MS = 45_000;
+
+/**
  * Pure: true when `err` (or its `cause` chain) is the error `gh` prints when
  * GitHub refuses GraphQL for the whole session. The sentence is copied
  * verbatim from a real Claude Code Remote log (#8551, #6312) — the same shape
@@ -1088,7 +1100,7 @@ export function formatClassificationTable(results) {
 
 function main() {
   const { dryRun } = parseCliArgs(process.argv.slice(2));
-  const ghClient = createGhClient();
+  const ghClient = createGhClient({ timeoutMs: GH_CLIENT_TIMEOUT_MS });
 
   console.error(
     `Checking liveness of ${ROUTINE_MANIFEST.filter((e) => !e.outOfScope).length} routine(s).`

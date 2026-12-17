@@ -1642,6 +1642,34 @@ describe("reservationService", () => {
       );
     });
 
+    it("keeps the service buffer off a gated edit that leaves time and table unchanged", async () => {
+      vi.mocked(prisma.reservation.findUnique).mockResolvedValueOnce(
+        makePrismaReservation({ partySize: 2 }) as never
+      );
+      const tx = useSlotTxOnce(makePrismaReservation({ partySize: 4 }));
+
+      await reservationService.updateWithConflictCheck("res-1", { partySize: 4 });
+
+      expect(judgeBooking).toHaveBeenCalledWith(
+        tx,
+        expect.objectContaining({ ignoreBuffer: true })
+      );
+    });
+
+    it("respects the service buffer when the table changes", async () => {
+      vi.mocked(prisma.reservation.findUnique).mockResolvedValueOnce(
+        makePrismaReservation() as never
+      );
+      const tx = useSlotTxOnce(makePrismaReservation({ tableId: "table-2" }));
+
+      await reservationService.updateWithConflictCheck("res-1", { tableId: "table-2" });
+
+      expect(judgeBooking).toHaveBeenCalledWith(
+        tx,
+        expect.not.objectContaining({ ignoreBuffer: true })
+      );
+    });
+
     it("sends no prior override for a booking that carries none", async () => {
       vi.mocked(prisma.reservation.findUnique).mockResolvedValueOnce(
         makePrismaReservation() as never

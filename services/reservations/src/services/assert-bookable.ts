@@ -200,6 +200,11 @@ export interface GateRequest {
    * (ADR-039). A re-check does not stop on those; any other soft limit still does.
    */
   priorOverride?: { limits: readonly SoftLimit[] };
+  /**
+   * An edit that keeps the booking's time and table: it may sit inside a service's buffer
+   * that was set after it was made, so only overlap refuses it. A moved booking never sets this.
+   */
+  ignoreBuffer?: boolean;
 }
 
 type GateDb = NonNullable<LoadSnapshotOptions["db"]>;
@@ -271,6 +276,7 @@ export async function judgeBooking(
       tableId: request.tableId,
       override: request.override,
       movingFrom: request.movingFrom,
+      ignoreBuffer: request.ignoreBuffer,
     },
     now,
     // Shadow mode (ADR-037): judge's answer stands; the pipeline's disagreements are logged.

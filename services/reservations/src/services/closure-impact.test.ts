@@ -203,13 +203,15 @@ describe("computeClosureImpact", () => {
       });
       const proposals = (
         bookings: ImpactBooking[],
-        occupancy: Parameters<typeof computeClosureImpact>[0]["occupancy"]
+        occupancy: Parameters<typeof computeClosureImpact>[0]["occupancy"],
+        config = CONFIG,
+        rule: DateRule = shortened
       ) =>
         Object.fromEntries(
           computeClosureImpact({
             timezone: TZ,
-            config: CONFIG,
-            rule: shortened,
+            config,
+            rule,
             bookings,
             now: NOW,
             occupancy,
@@ -236,6 +238,32 @@ describe("computeClosureImpact", () => {
           a: null,
         });
       });
+
+      it.each([
+        { bufferMinutes: 15, gap: 14, expected: null },
+        { bufferMinutes: 15, gap: 15, expected: "2026-12-25T03:00:00.000Z" },
+        { bufferMinutes: 0, gap: 0, expected: "2026-12-25T03:00:00.000Z" },
+      ])(
+        "honors a $bufferMinutes-minute buffer with a $gap-minute gap",
+        ({ bufferMinutes, gap, expected }) => {
+          const config = {
+            ...CONFIG,
+            scheduleServices: CONFIG.scheduleServices.map((service) => ({
+              ...service,
+              rules: { version: 1 as const, bufferMinutes },
+            })),
+          };
+          // A 20:00–23:00 closure moves the 20:00 booking to 19:00, on the same table.
+          const rule = closure({ window: { version: 1, from: 1200, to: 1380 } });
+          const kept = booking("kept", "2026-12-24", 17, 0, {
+            tableId: "t1",
+            endTime: new Date(Date.parse("2026-12-25T03:00:00Z") - gap * 60_000),
+          });
+          expect(
+            proposals([a], { reservations: [a, kept].map(slim), holds: [] }, config, rule)
+          ).toEqual({ a: expected });
+        }
+      );
 
       it("is null under an active hold, and not under an expired one", () => {
         const hold = (expiresAt: Date) => ({

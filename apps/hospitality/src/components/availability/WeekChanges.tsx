@@ -42,7 +42,7 @@ function HolidayRow({ holiday, text, status, onOpenAsUsual, onPlan }: HolidayRow
     wasFailedRef.current = failed;
   }, [failed]);
   return (
-    <li role="group" aria-label={text} className={styles.holiday} data-date={holiday.date}>
+    <li role="group" aria-label={text} className={styles.holiday} data-holiday-date={holiday.date}>
       <Text variant="body">{text}</Text>
       <div className={styles.actions}>
         {failed ? (

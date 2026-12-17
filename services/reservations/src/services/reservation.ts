@@ -726,6 +726,11 @@ export const reservationService = {
         channel: "phone",
         override: data.override,
         movingFrom: existing.startTime,
+        // Only a booking that stays where it is may sit inside a buffer set after it was made.
+        ignoreBuffer:
+          startTime.getTime() === existing.startTime.getTime() &&
+          endTime.getTime() === existing.endTime.getTime() &&
+          tableId === existing.tableId,
         ...(priorOverride && { priorOverride: { limits: priorOverride.limits } }),
       },
       write: async (tx, gated) => {
@@ -786,7 +791,8 @@ export const reservationService = {
       return TABLE_NOT_IN_VENUE;
     }
 
-    // Walk-ins deliberately skip the availability gate: they are counted, never
+    // Walk-ins deliberately skip the availability gate, and with it the service buffer
+    // (#10482: the host sees the table): only overlap refuses one. They are counted, never
     // refused (venue-availability breakdown § Booking gate), so Tonight's
     // coverCap does not apply here (#7765). The venue's own pacing rule below is
     // the pre-existing behaviour and stays.

@@ -4,7 +4,6 @@ import {
   useRef,
   useCallback,
   useId,
-  useContext,
   useEffect,
   useMemo,
   type InputHTMLAttributes,
@@ -14,8 +13,8 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useMotionPreset } from "../../providers/useMotionPreset";
 import { cn } from "../../utils/class-composer";
 import { useCombobox } from "../../hooks/useCombobox";
+import { useFloatingPortal } from "../../hooks/useFloatingPortal";
 import { useLayerFloating, placeListbox } from "../../hooks/useLayerFloating";
-import { DialogLayerContext } from "../Dialog/DialogLayerContext";
 import styles from "./Autocomplete.module.css";
 import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
 
@@ -91,9 +90,6 @@ export const Autocomplete = forwardRef<HTMLInputElement, AutocompleteProps>(
     const inputRef = useRef<HTMLInputElement | null>(null);
     const containerRef = useRef<HTMLDivElement>(null);
     const listRef = useRef<HTMLUListElement>(null);
-    // Inside a Dialog the listbox is lifted into the dialog's layer so the
-    // scrolling body cannot clip it, and placed by the input's viewport rect.
-    const dialogLayer = useContext(DialogLayerContext);
 
     const filtered = useMemo(
       () => options.filter((opt) => opt.label.toLowerCase().includes(inputValue.toLowerCase())),
@@ -154,7 +150,10 @@ export const Autocomplete = forwardRef<HTMLInputElement, AutocompleteProps>(
       activeEl?.scrollIntoView({ block: "nearest" });
     }, [focusedIndex]);
 
-    useLayerFloating(open && dialogLayer !== null, containerRef, listRef, placeListbox);
+    // Same viewport placement as Combobox: flip, cap, and follow scroll, including
+    // outside a dialog. Portaled so a transformed ancestor cannot shift it.
+    const { portalTarget, dir } = useFloatingPortal(wrapperRef);
+    useLayerFloating(open, containerRef, listRef, placeListbox);
 
     // Only reference an option that is actually rendered: the listbox is
     // unmounted when closed, and the "No results" row has no id.
@@ -175,7 +174,8 @@ export const Autocomplete = forwardRef<HTMLInputElement, AutocompleteProps>(
             role="listbox"
             aria-labelledby={labelId}
             aria-label={labelId ? undefined : ariaLabel}
-            className={cn(styles.dropdown, dialogLayer && styles.floating)}
+            dir={dir}
+            className={cn(styles.dropdown, styles.floating)}
             initial={shouldReduceMotion ? false : { opacity: 0, y: -4 }}
             animate={{ opacity: 1, y: 0 }}
             exit={shouldReduceMotion ? undefined : { opacity: 0, y: -4 }}
@@ -269,7 +269,7 @@ export const Autocomplete = forwardRef<HTMLInputElement, AutocompleteProps>(
           />
         </div>
 
-        {dialogLayer ? createPortal(listbox, dialogLayer) : listbox}
+        {portalTarget ? createPortal(listbox, portalTarget) : listbox}
 
         {hint &&
           (error ? (

@@ -199,6 +199,12 @@ export function checkGuestModificationPolicy(
 // (below) evaluates them in memory; bookSlot's SQL re-check spreads the SAME
 // values directly into its Prisma `where` clause. One declaration, two
 // consumers — the two forms cannot silently diverge.
+//
+// That declaration is the plain overlap only. A service's buffer between seatings
+// (`bufferMinutes`) needs the service hours, so it is NOT in the SQL re-check: the
+// availability gate (`judgeBooking`, run by bookSlot under the same table lock) decides
+// it through the engine's `checkTableConflict`. Walk-ins skip the gate, so they are
+// judged on plain overlap here and never by the buffer (Owner decision, #10482).
 
 /**
  * Reservation statuses that no longer occupy their table slot — excluded from

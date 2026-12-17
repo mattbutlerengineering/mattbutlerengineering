@@ -219,7 +219,7 @@
   }
 
   :global(body:has([data-rialto-drawer="right-default"])) .container {
-    inset-inline-end: calc(400px + var(--rialto-space-lg));
+    inset-inline-end: calc(var(--rialto-toast-drawer-width) + var(--rialto-space-lg));
   }
 
   :global(body:has([data-rialto-drawer="right-wide"])) .container {
@@ -248,6 +248,7 @@
 /* Drawer.tsx sets this on <html> while an open drawer has a footer; 0px until then. */
 :root {
   --rialto-drawer-footer-block-size: 0px;
+  --rialto-toast-drawer-width: 400px;
 }
 
 /* Narrower than 1024px an open side Drawer covers the toasts' corner, and at the top they would sit

@@ -249,6 +249,17 @@ describe("writeConfigDiff ordering", () => {
     expect(db.scheduleService.update.mock.calls[0]![0]).toMatchObject({ data: { rules: {} } });
   });
 
+  it("writes a service's bufferMinutes with its rules", async () => {
+    const db = makeDb();
+    const diff = emptyDiff();
+    const rules = { version: 1, bufferMinutes: 15 };
+    diff.create.scheduleServices = [{ ...(ssvc("buffered") as object), rules } as never];
+
+    await writeConfigDiff(asDb(db), "venue-1", diff, ctx);
+
+    expect(db.scheduleService.create.mock.calls[0]![0]).toMatchObject({ data: { rules } });
+  });
+
   it("applies schedule demotions before promotions", async () => {
     const db = makeDb();
     const diff = emptyDiff();

@@ -131,8 +131,9 @@
   -webkit-backdrop-filter: none;
 }
 
-/* Inside a Dialog: lifted into the dialog's layer and placed by inline
-   coordinates from the field's viewport rect. */
+/* Viewport-fixed. placeListbox writes left/top/bottom/max-height from the
+   field's rect (flip, cap) and the list is portaled out of the field, on the
+   page and inside a Dialog. Declared after .dropdown so the inset reset wins. */
 .floating {
   position: fixed;
   inset: auto;
