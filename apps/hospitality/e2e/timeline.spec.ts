@@ -263,7 +263,7 @@ test.describe("Item 16: the now-line, scroll-to-now, and the quiet night", () =>
     ).toBeVisible();
     await expect(quietNight.getByRole("button", { name: "Walk-in", exact: true })).toHaveCount(0);
 
-    await quietNight.getByRole("button", { name: "Back to today", exact: true }).click();
+    await quietNight.getByRole("button", { name: "Back to today" }).click();
     await expect(mockedPage).toHaveURL(new RegExp(`[?&]date=${today}`));
     await expect(mockedPage.getByTestId("reservation-block-res_e2e_001")).toBeVisible();
     await expect(quietNight).toHaveCount(0);

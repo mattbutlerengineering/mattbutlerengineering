@@ -606,6 +606,47 @@ describe("ReservationsClient.manageReservation night-of venue fields", () => {
     expect(result.venue?.address).toBeUndefined();
     expect(result.venue?.tonightNote).toBeUndefined();
   });
+
+  it("accepts tonightNote: null, the value the manage route sends when the venue has no note", async () => {
+    // Captured from GET /public/v1/reservations/manage on demo-bistro (2026-12-16).
+    // The route always includes tonightNote, and it is null when unset. A schema
+    // that only allows a string or a missing key rejects the 200 and the page
+    // shows "Something went wrong".
+    mockFetch.mockResolvedValueOnce(
+      jsonResponse({
+        data: {
+          reservation: {
+            id: "cmxqhs7hk000501d5bwcugjr8",
+            date: "2026-12-20",
+            startTime: "2026-12-20T23:00:00.000Z",
+            endTime: "2026-12-21T00:15:00.000Z",
+            partySize: 2,
+            guestName: "Schema Probe",
+            guestEmail: "schema-probe@example.com",
+            status: "CONFIRMED",
+            notes: null,
+          },
+          venueCancellation: null,
+          guestSignals: { late: 0, arrived: 0 },
+          venue: {
+            id: "demo-venue-bistro",
+            name: "Demo Bistro",
+            slug: "demo-bistro",
+            ianaTimezone: "America/New_York",
+            phone: "(206) 555-0142",
+            modificationCutoffHours: null,
+            maxPartySizeChange: null,
+            tonightNote: null,
+          },
+        },
+      })
+    );
+
+    const result = await makeClient().manageReservation("tok");
+    expect(result.venue?.name).toBe("Demo Bistro");
+    expect(result.venue?.tonightNote).toBeNull();
+    expect(result.reservation.status).toBe("CONFIRMED");
+  });
 });
 
 describe("ReservationsClient.signalManaged", () => {

@@ -44,7 +44,12 @@ export function AvailabilitySelectionBar(props: AvailabilitySelectionBarProps) {
 
   return (
     <div className={showing ? styles.bar : undefined}>
-      <div role="status" aria-live="polite" className={styles.count}>
+      <div
+        role="status"
+        aria-live="polite"
+        className={styles.count}
+        data-testid="availability-selection-status"
+      >
         {count > 0
           ? t("availability.selection.count", { count })
           : props.selecting

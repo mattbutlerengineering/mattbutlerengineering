@@ -1157,6 +1157,76 @@ describe("WaitlistPage", () => {
       expect(screen.queryByText(/failed: 500/)).toBeNull();
     });
 
+    it("a 409 on notify (another host's tap already sent it) is treated as success, not a failure (#12443)", async () => {
+      const notifyMutateAsync = vi.fn().mockRejectedValue(
+        new ApiClientError(
+          {
+            type: "about:blank",
+            title: "Conflict",
+            status: 409,
+            detail: "Entry is no longer waiting; nothing was sent",
+            code: "already-notified",
+          },
+          "PUT",
+          "/api/v1/waitlist/wl-1/notify"
+        )
+      );
+      mockMutationHooks({ notify: { mutateAsync: notifyMutateAsync } });
+      const refetch = vi.fn();
+      vi.mocked(useWaitlist).mockReturnValue({
+        data: [makeEntry({ id: "wl-1", guestName: "Jordan Lee" })],
+        isLoading: false,
+        error: null,
+        refetch,
+      });
+
+      renderPage();
+      fireEvent.click(screen.getByRole("button", { name: "Notify" }));
+
+      await waitFor(() => {
+        expect(pageStatus()).toHaveTextContent(/^Notified Jordan Lee\.$/);
+      });
+      expect(screen.queryByRole("alert")).toBeNull();
+      expect(refetch).toHaveBeenCalled();
+    });
+
+    it("a 409 not-waiting on notify says the party is gone, never that they were notified", async () => {
+      const notifyMutateAsync = vi.fn().mockRejectedValue(
+        new ApiClientError(
+          {
+            type: "about:blank",
+            title: "Conflict",
+            status: 409,
+            detail: "Entry is no longer waiting; nothing was sent",
+            code: "not-waiting",
+          },
+          "PUT",
+          "/api/v1/waitlist/wl-1/notify"
+        )
+      );
+      const refetch = vi.fn();
+      mockMutationHooks({ notify: { mutateAsync: notifyMutateAsync } });
+      vi.mocked(useWaitlist).mockReturnValue({
+        data: [makeEntry({ id: "wl-1", guestName: "Jordan Lee" })],
+        isLoading: false,
+        error: null,
+        refetch,
+      });
+
+      renderPage();
+      fireEvent.click(screen.getByRole("button", { name: "Notify" }));
+
+      await waitFor(() => {
+        expect(pageStatus()).toHaveTextContent(/^Jordan Lee is no longer waiting\.$/);
+      });
+      expect(mockToast).toHaveBeenCalledWith({
+        variant: "default",
+        title: "Jordan Lee is no longer waiting.",
+      });
+      expect(refetch).toHaveBeenCalled();
+      expect(screen.queryByRole("alert")).toBeNull();
+    });
+
     it('a 500 on cancel shows "Not removed." with the house sentence', async () => {
       const cancelMutateAsync = vi
         .fn()

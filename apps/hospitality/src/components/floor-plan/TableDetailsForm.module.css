@@ -81,3 +81,9 @@
 .deleteButton:hover {
   background: var(--rialto-error-muted);
 }
+
+.features {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rialto-space-sm);
+}

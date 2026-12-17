@@ -177,6 +177,7 @@ describe("floorPlanEndpoints", () => {
       "venueId",
       "floorPlanId",
       "sectionId",
+      "features",
       "shapeMetadata",
       "createdAt",
       "updatedAt",

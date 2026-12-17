@@ -219,6 +219,26 @@ export const floorPlanService = {
         },
       });
 
+      // Each section gets a new id, so cloned tables must be repointed at the
+      // copy's section, never the source plan's (#12524).
+      const sourceSections = await tx.floorPlanSection.findMany({
+        where: { floorPlanId: source.id },
+      });
+      const sectionIdMap = new Map<string, string>();
+      for (const section of sourceSections) {
+        const newSection = await tx.floorPlanSection.create({
+          data: {
+            venueId: section.venueId,
+            floorPlanId: newFloorPlan.id,
+            name: section.name,
+            color: section.color,
+            displayOrder: section.displayOrder,
+            floorMaterial: section.floorMaterial,
+          },
+        });
+        sectionIdMap.set(section.id, newSection.id);
+      }
+
       if (source.tables.length > 0) {
         // Copies keep the source's flag only while the venue has an active
         // plan. With none, every active table is bookable (#8276), so an
@@ -247,6 +267,8 @@ export const floorPlanService = {
             status: "AVAILABLE",
             venueId: t.venueId,
             floorPlanId: newFloorPlan.id,
+            sectionId: t.sectionId ? (sectionIdMap.get(t.sectionId) ?? null) : null,
+            features: t.features,
             shapeMetadata: t.shapeMetadata as Prisma.InputJsonValue,
           })),
         });

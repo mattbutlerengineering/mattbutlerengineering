@@ -1,16 +1,18 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { MemoryRouter } from "react-router";
 import { NotFoundPage } from "./NotFoundPage.js";
 
 vi.mock("@mattbutlerengineering/rialto", () => ({
   Text: ({ children }: { children: ReactNode }) => <span>{children}</span>,
-  Heading: ({ children, level = 2 }: { children?: ReactNode; level?: number }) => {
+  Heading: ({ children, level = 2, ...props }: ComponentProps<"h1"> & { level?: number }) => {
     const Tag = `h${level}` as "h1";
-    return <Tag>{children}</Tag>;
+    return <Tag {...props}>{children}</Tag>;
   },
-  Stack: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
+  Stack: ({ children, lang }: { children?: ReactNode; lang?: string }) => (
+    <div lang={lang}>{children}</div>
+  ),
   useTheme: () => ({ theme: "dark", toggleTheme: vi.fn() }),
   GlobalNav: () => (
     <nav aria-label="Global">
@@ -46,5 +48,24 @@ describe("NotFoundPage", () => {
     expect(document.title).toBe("Page not found | Gen");
     unmount();
     expect(document.title).toBe("Gen | Matt Butler Engineering");
+  });
+
+  it.each([
+    ["en-GB", "Page not found", "Back to Gen"],
+    ["es-MX", "Página no encontrada", "Volver a Gen"],
+    ["fr-CA", "Page introuvable", "Retour à Gen"],
+  ])("speaks %s and focuses the heading", (language, title, home) => {
+    vi.spyOn(navigator, "languages", "get").mockReturnValue([language]);
+    render(
+      <MemoryRouter>
+        <NotFoundPage />
+      </MemoryRouter>
+    );
+    const heading = screen.getByRole("heading", { level: 1, name: title });
+    expect(document.activeElement).toBe(heading);
+    expect(heading.closest("[lang]")?.getAttribute("lang")).toBe(language);
+    expect(screen.getByRole("link", { name: home }).getAttribute("href")).toBe("/");
+    expect(document.title).toBe(`${title} | Gen`);
+    vi.restoreAllMocks();
   });
 });

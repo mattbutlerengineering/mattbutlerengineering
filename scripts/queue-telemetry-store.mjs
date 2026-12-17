@@ -92,6 +92,7 @@ export const TELEMETRY_UNKNOWN_REASONS = Object.freeze([
   "pr-not-found",
   "no-ci-gate-run",
   "no-verdict-comment",
+  "fast-path-merge",
   "no-ledger-row",
   "unmapped-model",
   "source-error",

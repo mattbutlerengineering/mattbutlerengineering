@@ -195,7 +195,8 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RUN_ID: ${{ github.event.workflow_run.id }}
-        run: node scripts/rollback-smoke-test-gate.mjs --run-id "$RUN_ID" >> "$GITHUB_OUTPUT"
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: node scripts/rollback-smoke-test-gate.mjs --run-id "$RUN_ID" --commit "$HEAD_SHA" >> "$GITHUB_OUTPUT"
 
       - name: Identify agent commits
         id: agent-check
@@ -241,7 +242,7 @@ jobs:
           } >> "$GITHUB_OUTPUT"
 
       - name: Create revert PR
-        if: steps.agent-check.outputs.is_agent == 'true' && steps.agent-check.outputs.no_rollback != 'true' && steps.smoke-gate.outputs.should_auto_revert == 'true'
+        if: steps.agent-check.outputs.is_agent == 'true' && steps.agent-check.outputs.no_rollback != 'true' && steps.smoke-gate.outputs.should_auto_revert == 'true' && steps.smoke-gate.outputs.test_only != 'true'
         env:
           # AUTOMATION_PAT (#3684): see checkout step above.
           GH_TOKEN: ${{ secrets.AUTOMATION_PAT || secrets.GITHUB_TOKEN }}
@@ -318,6 +319,12 @@ jobs:
           echo "Post-Deploy Check failed genuinely, but the same job was already red on the"
           echo "previous completed run — this commit did not introduce it. Skipping auto-rollback."
           echo "Fix the underlying failure; reverting this commit would not clear it."
+
+      # #12554: test files never ship, so reverting them cannot repair
+      # production. The smoke issue from post-deploy-check.yml still stands.
+      - name: Skip rollback (test-only commit)
+        if: steps.agent-check.outputs.is_agent == 'true' && steps.agent-check.outputs.no_rollback != 'true' && steps.smoke-gate.outputs.should_auto_revert == 'true' && steps.smoke-gate.outputs.test_only == 'true'
+        run: echo "The commit changes only test files, which are not deployed — skipping auto-rollback."
 
       - name: Skip non-agent or opted-out failures
         if: steps.agent-check.outputs.is_agent != 'true' || steps.agent-check.outputs.no_rollback == 'true'

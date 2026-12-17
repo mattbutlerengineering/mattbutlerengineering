@@ -41,12 +41,14 @@ concurrency:
 
 permissions:
   contents: read
-  pull-requests: write
 
 jobs:
   detect-changes:
     if: github.event.action != 'closed'
     name: Detect Changed Apps
+    permissions:
+      contents: read
+      pull-requests: read
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BookingWidget } from "./BookingWidget.js";
 import { MISSING_VENUE_SLUG_ERROR } from "./useBookingFlow.js";
@@ -222,6 +222,9 @@ describe("BookingWidget", () => {
       memberStatus: vi.fn(),
       joinWaitlist: vi.fn(),
       waitlistEstimate: vi.fn(),
+    },
+    reservations: {
+      manageReservation: vi.fn(),
     },
   };
 
@@ -1048,6 +1051,107 @@ describe("BookingWidget", () => {
       expect(await screen.findByText(/7:00 PM/i)).toBeDefined();
       expect(screen.getByRole("button", { name: "Pick another date" })).toBeDefined();
       expect(mockApi.holds.releaseForVenue).toHaveBeenCalledWith("the-oak-table", "hold-1");
+    });
+  });
+
+  describe("Back restores the reservation's current state", () => {
+    const slots = [{ time: "2026-05-20T18:00:00", available: true }];
+
+    async function confirmBooking() {
+      mockApi.availability.getPublicAvailability.mockResolvedValue({ data: slots });
+      mockApi.holds.createForVenue.mockResolvedValue({
+        hold: { id: "hold-1", expiresAt: new Date(Date.now() + 600000).toISOString() },
+      });
+      mockApi.holds.confirmForVenue.mockResolvedValue({
+        reservation: {
+          id: "res-back-1",
+          status: "CONFIRMED",
+          date: "2026-05-20",
+          startTime: "2026-05-20T18:00:00.000Z",
+          endTime: "2026-05-20T19:30:00.000Z",
+          partySize: 2,
+          guestName: "Back Guest",
+          guestEmail: "back@example.com",
+          notes: null,
+        },
+        manageToken: "tok_back",
+        depositRequired: false,
+      });
+      renderWidget();
+      fireEvent.change(screen.getByLabelText("Date"), { target: { value: FUTURE_DATE } });
+      fireEvent.click(screen.getByText("Find Available Times"));
+      fireEvent.click(await screen.findByText(/6:00 PM/i));
+      await screen.findByLabelText("Name");
+      fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Back Guest" } });
+      fireEvent.change(screen.getByLabelText("Email"), { target: { value: "back@example.com" } });
+      fireEvent.click(screen.getByText("Complete Reservation"));
+      await screen.findByRole("heading", { name: "Reservation Confirmed!" });
+    }
+
+    function showPage(persisted: boolean) {
+      const event = new Event("pageshow");
+      Object.defineProperty(event, "persisted", { value: persisted });
+      act(() => {
+        window.dispatchEvent(event);
+      });
+    }
+
+    it("hides the confirmed stamp on pagehide and shows the cancelled reservation after Back", async () => {
+      mockApi.reservations.manageReservation.mockResolvedValue({
+        reservation: {
+          id: "res-back-1",
+          date: "2026-05-20",
+          startTime: "2026-05-20T19:30:00.000Z",
+          endTime: "2026-05-20T21:00:00.000Z",
+          partySize: 2,
+          guestName: "Back Guest",
+          guestEmail: "back@example.com",
+          status: "CANCELLED",
+          notes: null,
+        },
+        venue: null,
+      });
+      await confirmBooking();
+
+      act(() => {
+        window.dispatchEvent(new Event("pagehide"));
+      });
+      expect(screen.queryByRole("heading", { name: "Reservation Confirmed!" })).toBeNull();
+      expect(screen.getByText("Checking your reservation…")).toBeDefined();
+      expect(screen.queryByText("Cancel Reservation")).toBeNull();
+
+      showPage(true);
+
+      expect(
+        await screen.findByRole("heading", { name: "This reservation has been cancelled." })
+      ).toBeDefined();
+      expect(screen.queryByRole("heading", { name: "Reservation Confirmed!" })).toBeNull();
+      expect(screen.queryByText("Cancel Reservation")).toBeNull();
+      expect(screen.getByText("Make Another Reservation")).toBeDefined();
+    });
+
+    it("shows the updated time when Back returns to a reservation that is still confirmed", async () => {
+      mockApi.reservations.manageReservation.mockResolvedValue({
+        reservation: {
+          id: "res-back-1",
+          date: "2026-05-20",
+          startTime: "2026-05-20T19:30:00.000Z",
+          endTime: "2026-05-20T21:00:00.000Z",
+          partySize: 2,
+          guestName: "Back Guest",
+          guestEmail: "back@example.com",
+          status: "CONFIRMED",
+          notes: null,
+        },
+        venue: null,
+      });
+      await confirmBooking();
+      showPage(true);
+
+      expect(await screen.findByRole("heading", { name: "Reservation Confirmed!" })).toBeDefined();
+      expect(screen.getByText(/7:30\s*PM/)).toBeDefined();
+      expect(screen.queryByText(/6:00\s*PM/)).toBeNull();
+      expect(screen.getByText("Cancel Reservation")).toBeDefined();
     });
   });
 

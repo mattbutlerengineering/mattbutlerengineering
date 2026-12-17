@@ -13,6 +13,7 @@ describe("findCanvasVendorLeaks", () => {
         "index-Ab12.js":
           'import{a}from"./react-vendor-Cd34.js";const L=()=>import("./canvas-vendor-Zz9.js");',
         "floor-plan-Qq1.js": 'import{Stage}from"./canvas-vendor-Zz9.js";',
+        "FloorPlanCanvas-Rr2.js": 'import{Stage}from"./canvas-vendor-Zz9.js";',
         "canvas-vendor-Zz9.js": "export{x as Stage};",
       },
     });

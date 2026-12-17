@@ -30,6 +30,8 @@ import { publicVenueRoutes } from "./routes/public-venues.js";
 import { publicMenuRoutes } from "./routes/public-menus.js";
 import { publicAvailabilityRoutes } from "./routes/public-availability.js";
 import { publicHoldRoutes } from "./routes/public-holds.js";
+import { publicTableMapRoutes } from "./routes/public-table-map.js";
+import { publicFloorPlanPeekRoutes } from "./routes/public-floor-plan-peek.js";
 import { publicReservationRoutes } from "./routes/public-reservations.js";
 import { publicGuestRecognitionRoutes } from "./routes/public-guest-recognition.js";
 import { publicWaitlistRoutes } from "./routes/public-waitlist.js";
@@ -202,6 +204,13 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
           (token) => fastify.services.accessTokenService.authenticate(token),
           fallback
         ),
+      // Guest manage tokens are HMAC bearers, not Auth0 JWTs. The global auth
+      // hook rejects any Bearer it cannot verify (401 "Invalid token") before
+      // the route runs, which is what broke "Invite your party": the booking
+      // client sends the manage token as Authorization. Public routes
+      // authenticate themselves (manage token, x-member-token, or nothing).
+      // The trailing slash keeps a path like /publicity on the JWT hook.
+      authExcludePaths: ["/public/"],
       database: {
         db,
         healthRoutes: [
@@ -412,6 +421,8 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
     prefix: "/public/v1/venues",
   });
   await fastify.register(publicHoldRoutes, { prefix: "/public/v1/venues" });
+  await fastify.register(publicTableMapRoutes, { prefix: "/public/v1/venues" });
+  await fastify.register(publicFloorPlanPeekRoutes, { prefix: "/public/v1/venues" });
   await fastify.register(publicReservationRoutes, {
     prefix: "/public/v1/venues",
   });

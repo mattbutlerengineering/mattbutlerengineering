@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { FloorMaterialSchema } from "./floor-plan-section.js";
+import { TABLE_FEATURES } from "../table.js";
 
 export const TableShapeMetadataSchema = z.object({
   x: z.number(),
@@ -42,6 +43,8 @@ export const FloorPlanLayoutSchema = z.object({
   floorMaterial: FloorMaterialSchema.nullish(),
 });
 
+export const TableFeaturesSchema = z.array(z.enum(TABLE_FEATURES));
+
 export const TableStatusSchema = z.enum(["AVAILABLE", "OCCUPIED", "DIRTY", "READY"]);
 
 export const TableSchema = z.object({
@@ -58,6 +61,7 @@ export const TableSchema = z.object({
   venueId: z.string().nullable(),
   floorPlanId: z.string().nullable(),
   sectionId: z.string().nullable().optional(),
+  features: TableFeaturesSchema.optional(),
   shapeMetadata: TableShapeMetadataSchema.nullable(),
   createdAt: z.string(),
   updatedAt: z.string(),

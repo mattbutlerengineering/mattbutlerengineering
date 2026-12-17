@@ -23,7 +23,7 @@ const EMPTY_MATCH: FakeLocator = {
  * Minimal Page stand-in — only the members the recorder actually touches.
  *
  * `resolveMatches` returns the ordered visible-alert matches for
- * `[role="alert"]:visible`, re-evaluated on every call (as real Playwright
+ * `getByRole("alert").filter({ visible: true })`, re-evaluated on every call (as real Playwright
  * locators are). Real Playwright exempts `.count()` from strict mode — it
  * reports the match count at any cardinality (0, 1, or many) without
  * throwing — while single-element operations like `.innerText()` throw a
@@ -44,7 +44,7 @@ function createFakePage(resolveMatches: () => FakeLocator[]) {
   });
   const page = {
     on: () => page,
-    locator,
+    getByRole: () => ({ filter: locator }),
     screenshot: ({ path }: { path: string }) => {
       screenshots.push(path);
       return Promise.resolve();

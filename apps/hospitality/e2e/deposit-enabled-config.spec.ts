@@ -224,9 +224,9 @@ test.describe("Booking widget deposit step — deposit-enabled venue", () => {
     // Scoped to the labelled card-input container so it can't collide with
     // any other iframe on the page. Given a longer timeout than the default
     // 5s: this is a real network round trip to js.stripe.com, not a mock.
-    const cardElementContainer = mockedPage.locator('[aria-labelledby="card-details-label"]');
+    const cardElementContainer = mockedPage.getByTestId("card-details-element");
     await expect(cardElementContainer).toBeVisible();
-    await expect(cardElementContainer.locator("iframe")).toBeVisible({ timeout: 15_000 });
+    await expect(cardElementContainer.getByTitle(/input frame/)).toBeVisible({ timeout: 15_000 });
 
     // Deliberately stops here. Submitting the card form calls
     // POST /public/v1/venues/:slug/deposit-intent to create a real Stripe

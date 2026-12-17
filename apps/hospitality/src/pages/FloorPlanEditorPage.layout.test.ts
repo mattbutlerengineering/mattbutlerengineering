@@ -6,6 +6,11 @@ const PAGE_CSS = readFileSync(
   resolve(process.cwd(), "src/pages/FloorPlanEditorPage.module.css"),
   "utf-8"
 );
+const PAGE_TSX = readFileSync(resolve(process.cwd(), "src/pages/FloorPlanEditorPage.tsx"), "utf-8");
+const WALLS_CSS = readFileSync(
+  resolve(process.cwd(), "src/components/floor-plan/WallsPanel.module.css"),
+  "utf-8"
+);
 const LEGEND_CSS = readFileSync(
   resolve(process.cwd(), "src/components/floor-plan/TableStatusLegend.module.css"),
   "utf-8"
@@ -30,6 +35,37 @@ function rule(block: string, selector: string): string {
   const match = new RegExp(`\\.${selector}\\s*\\{([^}]*)\\}`).exec(block);
   return match?.[1] ?? "";
 }
+
+function declaration(block: string, property: string): string | undefined {
+  return new RegExp(`(?:^|[;\\s])${property}:\\s*([^;]+);`).exec(block)?.[1];
+}
+
+describe("FloorPlanEditorPage sidebar rhythm (#12551)", () => {
+  it("renders the sections list without bullets or indent, keeping list semantics", () => {
+    const list = rule(PAGE_CSS, "sectionList");
+    expect(list).toMatch(/list-style:\s*none/);
+    expect(list).toMatch(/padding:\s*0;/);
+    expect(list).toMatch(/margin:\s*0;/);
+    // Safari drops list semantics under `list-style: none` unless the role is explicit.
+    expect(PAGE_TSX).toMatch(/<ul className=\{styles\.sectionList\} role="list">/);
+  });
+
+  it.each(["sidebar", "sidebarBlock", "sectionList", "sectionRow"])(
+    "separates the children of .%s with a spacing token",
+    (selector) => {
+      const block = rule(PAGE_CSS, selector);
+      expect(block).toMatch(/flex-direction:\s*column/);
+      expect(block).toMatch(/gap:\s*var\(--rialto-space-/);
+    }
+  );
+
+  it("styles 'Walls and windows' like the other sidebar headings", () => {
+    const title = rule(WALLS_CSS, "title");
+    const sidebarTitle = rule(PAGE_CSS, "sidebarTitle");
+    expect(declaration(title, "font-size")).toBe(declaration(sidebarTitle, "font-size"));
+    expect(declaration(title, "font-weight")).toBe(declaration(sidebarTitle, "font-weight"));
+  });
+});
 
 describe("FloorPlanEditorPage phone layout (375px)", () => {
   const phone = phoneBlock(PAGE_CSS);
@@ -61,5 +97,15 @@ describe("TableStatusLegend items never break mid-word", () => {
     expect(rule(LEGEND_CSS, "item")).toMatch(/white-space:\s*nowrap/);
     expect(LEGEND_CSS).toMatch(/\.legend\s*\{[^}]*flex-wrap:\s*wrap/);
     expect(LEGEND_CSS).not.toMatch(/overflow-wrap:\s*anywhere/);
+  });
+});
+
+describe("plan floor picker width (#12563)", () => {
+  it("sits in a flex-column block like the section pickers so the Select stretches to the same width", () => {
+    const wrapper =
+      /<div([^>]*)>\s*<Text className=\{styles\.detailLabel\}>\{t\("floorPlan\.planFloor\.label"\)\}/.exec(
+        PAGE_TSX
+      );
+    expect(wrapper?.[1]).toContain("styles.sidebarBlock");
   });
 });

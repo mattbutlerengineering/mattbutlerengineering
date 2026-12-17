@@ -172,6 +172,19 @@ describe("TableDetailsForm", () => {
       });
     });
 
+    it("submits the seat tags the owner ticks (#12501)", async () => {
+      const user = userEvent.setup();
+      renderForm({ ...TABLE, features: ["window"] });
+
+      expect(screen.getByRole("checkbox", { name: "Window" })).toBeChecked();
+      await user.click(screen.getByRole("checkbox", { name: "Booth" }));
+      await user.click(screen.getByRole("button", { name: "Save Table" }));
+
+      await waitFor(() => {
+        expect(onSave).toHaveBeenCalledWith("table-a", { features: ["window", "booth"] });
+      });
+    });
+
     it("re-baselines after a successful save so Save goes quiet again", async () => {
       const user = userEvent.setup();
       renderForm();

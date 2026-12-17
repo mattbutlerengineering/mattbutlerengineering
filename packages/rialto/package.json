@@ -1,6 +1,6 @@
 {
   "name": "@mattbutlerengineering/rialto",
-  "version": "3.6.2",
+  "version": "3.7.0",
   "type": "module",
   "main": "./dist/lib/rialto.js",
   "module": "./dist/lib/rialto.js",
@@ -548,7 +548,7 @@
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "test:watch": "vitest",
-    "lint": "eslint .",
+    "lint": "eslint . --cache --cache-strategy content",
     "size": "size-limit",
     "size:check": "size-limit",
     "manifest": "pnpm exec tsx scripts/generate-manifest.ts",

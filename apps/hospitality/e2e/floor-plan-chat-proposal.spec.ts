@@ -120,7 +120,7 @@ test.describe("Floor plan edits by chat", () => {
 
     await expect(panel(page).getByRole("checkbox", { name: /Change Table 1/ })).toBeChecked();
     await expect(panel(page).getByText(/Seats 6 → 2/)).toBeVisible();
-    await expect(page.locator('[data-ghost="change"]')).toHaveCount(2);
+    await expect(page.getByTestId("floor-ghost-change")).toHaveCount(2);
     // A preview saves nothing.
     expect(applies).toHaveLength(0);
 
@@ -128,7 +128,7 @@ test.describe("Floor plan edits by chat", () => {
 
     await expect(page.getByText("2 changes applied")).toBeVisible();
     await expect(panel(page)).toHaveCount(0);
-    await expect(page.locator("[data-ghost]")).toHaveCount(0);
+    await expect(page.getByTestId(/^floor-ghost-/)).toHaveCount(0);
     expect(applies).toEqual([{ rows: PROPOSAL.rows }]);
   });
 
@@ -139,7 +139,7 @@ test.describe("Floor plan edits by chat", () => {
     await panel(page).getByRole("button", { name: "Discard" }).click();
 
     await expect(panel(page)).toHaveCount(0);
-    await expect(page.locator("[data-ghost]")).toHaveCount(0);
+    await expect(page.getByTestId(/^floor-ghost-/)).toHaveCount(0);
     expect(applies).toHaveLength(0);
   });
 

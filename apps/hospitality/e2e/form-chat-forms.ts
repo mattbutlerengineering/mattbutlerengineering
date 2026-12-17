@@ -89,7 +89,7 @@ async function openGuestDrawerInEditMode(page: Page): Promise<Locator> {
     .getByRole("button", { name: /alice johnson/i })
     .first()
     .click();
-  const drawer = page.locator("[data-rialto-drawer]");
+  const drawer = page.getByRole("dialog");
   await expect(drawer).toBeVisible();
   await drawer.getByRole("button", { name: /edit guest/i }).click();
   return drawer;
@@ -256,7 +256,7 @@ export const FORMS: FormUnderTest[] = [
     id: "specialDates",
     chat: "beside",
     open: openAddSpecialDates,
-    firstField: (form) => form.locator("fieldset").first(),
+    firstField: (form) => form.getByTestId("add-date-row").first(),
     actions: (form) => [
       form.getByRole("button", { name: "Cancel" }),
       form.getByTestId("add-dates-primary"),
@@ -273,7 +273,7 @@ export const FORMS: FormUnderTest[] = [
     id: "closeVenue",
     chat: "above",
     open: openCloseDialog,
-    firstField: (form) => form.locator("fieldset").first(),
+    firstField: (form) => form.getByTestId("close-fields"),
     actions: (form) => [
       form.getByRole("button", { name: "Cancel" }),
       form.getByTestId("close-primary"),

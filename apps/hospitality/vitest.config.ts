@@ -12,6 +12,7 @@ export default defineVitestConfig({
     "playwright-rules.test.ts",
     "e2e/fixtures/**/*.test.{ts,tsx}",
     "e2e/journeys/**/*.test.ts",
+    "e2e/mid-month-clock.test.ts",
     "e2e/workflow-coverage.test.ts",
     "e2e/ui-quality-invite-mock.test.ts",
     "e2e/ui-quality-proposal-mock.test.ts",
@@ -64,6 +65,16 @@ export default defineVitestConfig({
     test: {
       // Cold jsdom + rialto renders pass 5 s under load (gotchas.md, cold-cache test timeouts).
       testTimeout: 15000,
+      // Vitest's default worker budget is `availableParallelism() - 1` = 3 on the 4-vCPU
+      // runner, and at 3 the dom project's 451 jsdom files barely overlap: this job's own
+      // CI log reads 534.5s of summed file time against a 521.8s run (1.02x). The workers
+      // are waiting on the main process for transforms, not on a core, so oversubscribing
+      // recovers the wall. A/B/A/B on a 4-vCPU box, same commit, 714/714 green in every
+      // cell: default 371/370s against 323/327s at 6 (-12.3%). `maxWorkers` is per project
+      // and `splitByDom` shares this block, so `dom` and `node` both take it — they must
+      // agree, or vitest throws on two projects with one `sequence.groupOrder`. Pinned by
+      // `src/test/vitest-max-workers.test.ts` (#10009).
+      maxWorkers: 6,
       setupFiles: ["./src/test/setup.ts"],
       css: {
         modules: {

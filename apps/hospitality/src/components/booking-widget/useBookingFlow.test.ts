@@ -114,6 +114,8 @@ function makeFakeApi() {
       getPublicAvailability: vi.fn().mockResolvedValue({ data: [] }),
       // Public closed-dates listing — what the calendar disables on first visit.
       getClosedDates: vi.fn().mockResolvedValue([]),
+      // Choose Your Table: off by default so the flow holds straight away.
+      getPublicTableMap: vi.fn().mockResolvedValue({ enabled: false, tables: [] }),
     },
     holds: {
       // Staff surface (/api/v1/holds) — present so tests can assert the widget
@@ -136,6 +138,9 @@ function makeFakeApi() {
     },
     venues: {
       getPublicConfig: vi.fn().mockResolvedValue(makePublicVenueConfig()),
+    },
+    reservations: {
+      manageReservation: vi.fn(),
     },
   };
 }
@@ -395,6 +400,153 @@ describe("useBookingFlow", () => {
       expect(result.current.data.holdError).not.toBeNull();
       expect(result.current.data.hold).toBeNull();
       expect(result.current.data.holdLoading).toBe(false);
+    });
+  });
+
+  describe("Choose Your Table step (#12506)", () => {
+    const freeTable = {
+      id: "t9",
+      name: "Window 9",
+      shapeMetadata: null,
+      capacity: 4,
+      features: ["window"],
+      available: true,
+    };
+
+    function conflict(): ApiClientError {
+      return new ApiClientError(
+        { type: "about:blank", title: "Conflict", status: 409, detail: "Table is not available" },
+        "POST",
+        "/public/v1/venues/the-oak-table/holds"
+      );
+    }
+
+    it("pauses on the table choice when the venue enables it and a table is free", async () => {
+      const fakeApi = makeFakeApi();
+      fakeApi.availability.getPublicTableMap.mockResolvedValue({
+        enabled: true,
+        tables: [freeTable],
+      });
+      const { result } = renderBookingFlow(fakeApi);
+      act(() => result.current.actions.setSelectedDate("2026-05-20"));
+      await act(async () => result.current.actions.goToTimeSlot());
+      await act(async () => {
+        await result.current.actions.selectSlotAndHold(mockSlot);
+      });
+
+      expect(fakeApi.availability.getPublicTableMap).toHaveBeenCalledWith(DEFAULT_SLUG, {
+        date: "2026-05-20",
+        time: mockSlot.time,
+        partySize: 2,
+      });
+      expect(fakeApi.holds.createForVenue).not.toHaveBeenCalled();
+      expect(result.current.data.tableChoice?.tables).toEqual([freeTable]);
+      expect(result.current.state).toBe("time-slot");
+    });
+
+    it("skips the step when the toggle is off, with no hold delay", async () => {
+      const fakeApi = makeFakeApi();
+      const { result } = renderBookingFlow(fakeApi);
+      act(() => result.current.actions.setSelectedDate("2026-05-20"));
+      await act(async () => {
+        await result.current.actions.selectSlotAndHold(mockSlot);
+      });
+      expect(result.current.data.tableChoice).toBeNull();
+      expect(result.current.state).toBe("guest-details");
+    });
+
+    it("skips the step when no free table fits the party", async () => {
+      const fakeApi = makeFakeApi();
+      fakeApi.availability.getPublicTableMap.mockResolvedValue({
+        enabled: true,
+        tables: [{ ...freeTable, available: false }],
+      });
+      const { result } = renderBookingFlow(fakeApi);
+      act(() => result.current.actions.setSelectedDate("2026-05-20"));
+      await act(async () => {
+        await result.current.actions.selectSlotAndHold(mockSlot);
+      });
+      expect(result.current.state).toBe("guest-details");
+    });
+
+    it("falls back to any table when the map request fails", async () => {
+      const fakeApi = makeFakeApi();
+      fakeApi.availability.getPublicTableMap.mockRejectedValue(new Error("boom"));
+      const { result } = renderBookingFlow(fakeApi);
+      act(() => result.current.actions.setSelectedDate("2026-05-20"));
+      await act(async () => {
+        await result.current.actions.selectSlotAndHold(mockSlot);
+      });
+      expect(fakeApi.holds.createForVenue).toHaveBeenCalledTimes(1);
+      expect(result.current.state).toBe("guest-details");
+    });
+
+    async function toChoice(fakeApi: FakeApi) {
+      fakeApi.availability.getPublicTableMap.mockResolvedValue({
+        enabled: true,
+        tables: [freeTable],
+      });
+      const hook = renderBookingFlow(fakeApi);
+      act(() => hook.result.current.actions.setSelectedDate("2026-05-20"));
+      await act(async () => hook.result.current.actions.goToTimeSlot());
+      await act(async () => {
+        await hook.result.current.actions.selectSlotAndHold(mockSlot);
+      });
+      return hook;
+    }
+
+    it("choosing a table sends its tableId on the hold", async () => {
+      const fakeApi = makeFakeApi();
+      const { result } = await toChoice(fakeApi);
+      await act(async () => {
+        await result.current.actions.chooseTable("t9");
+      });
+      expect(fakeApi.holds.createForVenue).toHaveBeenCalledWith(DEFAULT_SLUG, {
+        date: "2026-05-20",
+        startTime: mockSlot.time,
+        partySize: 2,
+        tableId: "t9",
+      });
+      expect(result.current.state).toBe("guest-details");
+      expect(result.current.data.tableChoice).toBeNull();
+    });
+
+    it("Any table sends no tableId", async () => {
+      const fakeApi = makeFakeApi();
+      const { result } = await toChoice(fakeApi);
+      await act(async () => {
+        await result.current.actions.chooseTable(null);
+      });
+      expect(fakeApi.holds.createForVenue).toHaveBeenCalledWith(DEFAULT_SLUG, {
+        date: "2026-05-20",
+        startTime: mockSlot.time,
+        partySize: 2,
+      });
+    });
+
+    it("a lost race refreshes the map, keeps the step open and sets the notice", async () => {
+      const fakeApi = makeFakeApi();
+      const { result } = await toChoice(fakeApi);
+      fakeApi.holds.createForVenue.mockRejectedValueOnce(conflict());
+      fakeApi.availability.getPublicTableMap.mockResolvedValue({
+        enabled: true,
+        tables: [{ ...freeTable, available: false }],
+      });
+      await act(async () => {
+        await result.current.actions.chooseTable("t9");
+      });
+      expect(fakeApi.availability.getPublicTableMap).toHaveBeenCalledTimes(2);
+      expect(result.current.state).toBe("time-slot");
+      expect(result.current.data.tableChoice?.lostRace).toBe(true);
+      expect(result.current.data.tableChoice?.tables[0]?.available).toBe(false);
+      expect(result.current.data.holdLoading).toBe(false);
+    });
+
+    it("changing the party size clears a pending table choice", async () => {
+      const fakeApi = makeFakeApi();
+      const { result } = await toChoice(fakeApi);
+      act(() => result.current.actions.setPartySize(3));
+      expect(result.current.data.tableChoice).toBeNull();
     });
   });
 
@@ -1305,6 +1457,188 @@ describe("useBookingFlow", () => {
         phone: "",
         notes: "",
       });
+    });
+  });
+
+  describe("back-forward cache restore of the confirmation", () => {
+    async function reachConfirmation(fakeApi: FakeApi) {
+      const view = renderBookingFlow(fakeApi);
+      act(() => view.result.current.actions.setSelectedDate("2026-05-20"));
+      await act(async () => {
+        await view.result.current.actions.selectSlotAndHold(mockSlot);
+      });
+      await act(async () => {
+        await view.result.current.actions.confirmReservation(guestDetails);
+      });
+      return view;
+    }
+
+    function showPage(persisted: boolean) {
+      const event = new Event("pageshow");
+      Object.defineProperty(event, "persisted", { value: persisted });
+      act(() => {
+        window.dispatchEvent(event);
+      });
+    }
+
+    it("marks the confirmation stale on pagehide without calling the API", async () => {
+      const fakeApi = makeFakeApi();
+      const { result } = await reachConfirmation(fakeApi);
+      expect(result.current.state).toBe("confirmation");
+
+      act(() => {
+        window.dispatchEvent(new Event("pagehide"));
+      });
+
+      expect(result.current.state).toBe("confirmation");
+      expect(result.current.data.confirmationRevalidating).toBe(true);
+      expect(result.current.data.reservation?.status).toBe("CONFIRMED");
+      expect(fakeApi.reservations.manageReservation).not.toHaveBeenCalled();
+    });
+
+    it("replaces the frozen confirmation with the cancelled reservation on a persisted pageshow", async () => {
+      const fakeApi = makeFakeApi();
+      fakeApi.reservations.manageReservation.mockResolvedValue({
+        reservation: {
+          id: mockReservation.id,
+          date: "2026-05-21",
+          startTime: "2026-05-21T19:30:00.000Z",
+          endTime: "2026-05-21T21:00:00.000Z",
+          partySize: 4,
+          guestName: "John Doe",
+          guestEmail: "john@example.com",
+          status: "CANCELLED",
+          notes: "window seat",
+        },
+        venue: null,
+      });
+      const { result } = await reachConfirmation(fakeApi);
+
+      act(() => {
+        window.dispatchEvent(new Event("pagehide"));
+      });
+      showPage(true);
+
+      await waitFor(() => {
+        expect(result.current.data.reservation?.status).toBe("CANCELLED");
+      });
+      expect(fakeApi.reservations.manageReservation).toHaveBeenCalledWith("tok_test123");
+      expect(result.current.state).toBe("confirmation");
+      expect(result.current.data.confirmationRevalidating).toBe(false);
+      expect(result.current.data.reservation?.startTime).toBe("2026-05-21T19:30:00.000Z");
+      expect(result.current.data.reservation?.date).toBe("2026-05-21");
+      expect(result.current.data.reservation?.partySize).toBe(4);
+      expect(result.current.data.reservation?.notes).toBe("window seat");
+      expect(result.current.data.reservation?.guestPhone).toBe(mockReservation.guestPhone);
+    });
+
+    it("keeps a still-confirmed reservation and adopts the updated time", async () => {
+      const fakeApi = makeFakeApi();
+      fakeApi.reservations.manageReservation.mockResolvedValue({
+        reservation: {
+          id: mockReservation.id,
+          date: mockReservation.date,
+          startTime: "2026-05-20T19:30:00.000Z",
+          endTime: "2026-05-20T21:00:00.000Z",
+          partySize: mockReservation.partySize,
+          guestName: mockReservation.guestName,
+          guestEmail: mockReservation.guestEmail,
+          status: "CONFIRMED",
+          notes: null,
+        },
+        venue: null,
+      });
+      const { result } = await reachConfirmation(fakeApi);
+      showPage(true);
+      await waitFor(() => {
+        expect(result.current.data.reservation?.startTime).toBe("2026-05-20T19:30:00.000Z");
+      });
+      expect(result.current.state).toBe("confirmation");
+      expect(result.current.data.reservation?.status).toBe("CONFIRMED");
+      expect(result.current.data.confirmationRevalidating).toBe(false);
+    });
+
+    it("does not refetch when the page was not restored from the back-forward cache", async () => {
+      const fakeApi = makeFakeApi();
+      const { result } = await reachConfirmation(fakeApi);
+      showPage(false);
+      expect(fakeApi.reservations.manageReservation).not.toHaveBeenCalled();
+      expect(result.current.state).toBe("confirmation");
+      expect(result.current.data.reservation?.startTime).toBe(mockReservation.startTime);
+      expect(result.current.data.confirmationRevalidating).toBe(false);
+    });
+
+    it("leaves an in-progress booking alone on pagehide", () => {
+      const fakeApi = makeFakeApi();
+      const { result } = renderBookingFlow(fakeApi);
+      act(() => {
+        window.dispatchEvent(new Event("pagehide"));
+      });
+      expect(result.current.state).toBe("date-party");
+      expect(fakeApi.reservations.manageReservation).not.toHaveBeenCalled();
+    });
+
+    it("starts a fresh booking when the refetch fails, instead of keeping the stale confirmation", async () => {
+      const fakeApi = makeFakeApi();
+      fakeApi.reservations.manageReservation.mockRejectedValue(new Error("offline"));
+      const { result } = await reachConfirmation(fakeApi);
+      showPage(true);
+      await waitFor(() => {
+        expect(result.current.state).toBe("date-party");
+      });
+      expect(result.current.data.reservation).toBeNull();
+      expect(result.current.data.confirmationRevalidating).toBe(false);
+    });
+
+    it("ignores a late refetch after the guest starts another reservation", async () => {
+      const fakeApi = makeFakeApi();
+      let resolveFetch: (value: unknown) => void = () => undefined;
+      fakeApi.reservations.manageReservation.mockReturnValue(
+        new Promise((resolve) => {
+          resolveFetch = resolve;
+        })
+      );
+      const { result } = await reachConfirmation(fakeApi);
+      showPage(true);
+      expect(result.current.data.confirmationRevalidating).toBe(true);
+      act(() => {
+        result.current.actions.resetFlow();
+      });
+      expect(result.current.state).toBe("date-party");
+      await act(async () => {
+        resolveFetch({
+          reservation: {
+            id: mockReservation.id,
+            date: mockReservation.date,
+            startTime: "2026-05-20T19:30:00.000Z",
+            endTime: mockReservation.endTime,
+            partySize: mockReservation.partySize,
+            guestName: mockReservation.guestName,
+            guestEmail: mockReservation.guestEmail,
+            status: "CANCELLED",
+            notes: null,
+          },
+          venue: null,
+        });
+      });
+      expect(result.current.state).toBe("date-party");
+      expect(result.current.data.reservation).toBeNull();
+    });
+
+    it("drops a confirmation that has no manage token, so Back cannot restore it", async () => {
+      const fakeApi = makeFakeApi();
+      fakeApi.holds.confirmForVenue.mockResolvedValue({
+        reservation: mockReservation,
+        manageToken: null,
+        depositRequired: false,
+      });
+      const { result } = await reachConfirmation(fakeApi);
+      expect(result.current.data.manageToken).toBeNull();
+      act(() => {
+        window.dispatchEvent(new Event("pagehide"));
+      });
+      expect(result.current.state).toBe("date-party");
+      expect(result.current.data.reservation).toBeNull();
     });
   });
 

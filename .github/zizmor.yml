@@ -11,14 +11,6 @@ rules:
       - changelog.yml
       # burn-down: #12032
       - ci.yml
-      # burn-down: #12032
-      - e2e.yml
-      # burn-down: #12032
-      - post-deploy-check.yml
-  archived-uses:
-    ignore:
-      # burn-down: #12032
-      - load-test.yml
   artipacked:
     # Remaining entries below are checkout steps whose job later does a bare
     # `git push` using the credential actions/checkout persisted
@@ -106,22 +98,6 @@ rules:
       - reviewed-merge.yml
       # burn-down: #12032
       - tier-classifier.yml
-  excessive-permissions:
-    ignore:
-      # burn-down: #12032
-      - auto-label.yml
-      # burn-down: #12032
-      - docs-audit.yml
-      # burn-down: #12032
-      - preview-deploy.yml
-      # burn-down: #12032
-      - revert-watchdog.yml
-      # burn-down: #12032
-      - scheduled-issue-completion.yml
-      # burn-down: #12032
-      - storybook.yml
-      # burn-down: #12032
-      - synthetic-monitoring.yml
   github-env:
     ignore:
       # burn-down: #12032
@@ -176,19 +152,3 @@ rules:
       - sentry-heartbeat.yml
       # burn-down: #12032
       - shipped-features-snapshot.yml
-  template-injection:
-    ignore:
-      # burn-down: #12032
-      - acmm-regression.yml
-      # burn-down: #12032
-      - auto-qa-tune.yml
-      # burn-down: #12032
-      - deploy-static.yml
-      # burn-down: #12032
-      - drift-fix.yml
-      # burn-down: #12032
-      - e2e.yml
-      # burn-down: #12032
-      - nightly-compliance.yml
-      # burn-down: #12032
-      - visual-noise-floor.yml

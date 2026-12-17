@@ -4,6 +4,10 @@ import { defineConfig, devices } from "@playwright/test";
 // in the same container, so nothing above this is reachable.
 const MAX_WORKERS = 4;
 
+// The browser runs in UTC (`use.timezoneId` below), so Node must too: specs build fixture times
+// with local `Date` math (e2e/local-day.ts). Every worker loads this file, so each gets the zone.
+process.env.TZ = "UTC";
+
 /**
  * How many Playwright workers this config may use, read from the workflow.
  *
@@ -113,6 +117,7 @@ export default defineConfig({
     "**/responsive-auth.setup.ts",
     "**/fixtures/**/*.test.{ts,tsx}",
     "**/journeys/**",
+    "**/mid-month-clock.test.ts",
     "**/workflow-coverage.test.ts",
     "**/ui-quality-invite-mock.test.ts",
     "**/ui-quality-proposal-mock.test.ts",
@@ -136,6 +141,11 @@ export default defineConfig({
   use: {
     baseURL: "http://localhost:3002/hospitality/",
     actionTimeout: 15_000,
+    // CI's runner is already UTC, so this doesn't change CI's behavior. It pins local/non-CI runs
+    // to the same zone, so `pinMidMonth` (mid-month-clock.ts) pins a day the suite's UTC-only date
+    // math (dayOfNextMonth) agrees with, wherever the suite runs (#12433 follow-up; see
+    // availability-hub.spec.ts's "closing one date is at most 5 steps" for the suspected cause).
+    timezoneId: "UTC",
     // A CI failure otherwise leaves only the error text. The trace (DOM
     // snapshots, network, console) is kept for a failed test. Not `on-first-retry`: retries are 0,
     // so that mode never records (#12341).

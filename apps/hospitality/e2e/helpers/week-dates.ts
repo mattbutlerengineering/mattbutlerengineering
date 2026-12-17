@@ -11,6 +11,9 @@ export const WEEKDAYS = [
   "Sunday",
 ];
 
+/** Next week contains Christmas Eve, also listed above the grid in "Next 7 days" (#12633). */
+export const DEMO_WEEK_TODAY = "2020-12-17";
+
 const SERVICE_LINE = /^(Lunch|Brunch|Dinner) \d/;
 
 function utc(iso: string): Date {
@@ -38,6 +41,11 @@ export async function serviceLines(scope: Locator): Promise<string[]> {
     .filter((line) => SERVICE_LINE.test(line));
 }
 
+/** The calendar cell, not a holiday notice that can carry the same `data-date`. */
+export function calendarDay(page: Page, date: string): Locator {
+  return page.getByTestId(`availability-day-${date}`);
+}
+
 /**
  * Each weekday of the week starting `monday`, as the calendar lists it in the week view. The day
  * list loads after the week renders, so each cell is polled until it shows a service or "Closed".
@@ -45,7 +53,7 @@ export async function serviceLines(scope: Locator): Promise<string[]> {
 export async function calendarWeek(page: Page, monday: string): Promise<Record<string, string[]>> {
   const week: Record<string, string[]> = {};
   for (const [offset, day] of WEEKDAYS.entries()) {
-    const cell = page.locator(`[data-date="${plusDays(monday, offset)}"]`);
+    const cell = calendarDay(page, plusDays(monday, offset));
     await expect
       .poll(
         async () => (await serviceLines(cell)).length > 0 || /Closed/.test(await cell.innerText()),

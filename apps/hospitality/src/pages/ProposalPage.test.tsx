@@ -183,6 +183,18 @@ describe("ProposalPage", () => {
     expect(screen.queryByRole("button", { name: /accept/i })).toBeNull();
   });
 
+  it.each([408, 429])(
+    "says the house is busy, not that the link is bad, on a %i",
+    async (code) => {
+      mockFetch.mockImplementation(async () => json(code, { title: "x", status: code }));
+      renderPage();
+
+      await screen.findByRole("heading", { name: "We're slammed right now." }, { timeout: 15_000 });
+      expect(screen.getByRole("button", { name: "Try again" })).toBeDefined();
+    },
+    20_000
+  );
+
   it("offers a retry on a server error", async () => {
     mockFetch.mockResolvedValueOnce(json(500, { title: "x", status: 500 }));
     renderPage();

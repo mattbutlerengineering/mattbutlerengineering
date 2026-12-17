@@ -119,6 +119,10 @@ const FOREIGN_ID_GUARDS: Readonly<Record<string, Guard>> = {
     guard: "holdService: isTableInVenue → TABLE_NOT_IN_VENUE",
     provenBy: "routes/holds.test.ts",
   },
+  "POST /public/v1/venues/:slug/holds body.tableId": {
+    guard: "holdService: isTableInVenue → table_not_in_venue, before any conflict data is read",
+    provenBy: "services/hold.test.ts",
+  },
   "POST /api/v1/holds/:id/confirm body.guestId": {
     guard: "holds.ts: resolveGuestLink against the hold's venue (#9277)",
     provenBy: "routes/holds.test.ts",
@@ -270,7 +274,7 @@ function entityIdFields(spec: OpenApiSpec) {
   return [...new Set(found)].sort();
 }
 
-const EXPECTED_FIELD_COUNT = 48;
+const EXPECTED_FIELD_COUNT = 49;
 
 describe("entityIdFields", () => {
   const spec = {

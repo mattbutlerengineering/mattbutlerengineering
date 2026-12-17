@@ -208,11 +208,10 @@ const BUILTIN_ROUTINES = [
     name: "mbe-doc-rot",
     triggerId: "trig_0176gF6ty4Jg8oyyXYApKWyi",
     periodDays: 7,
-    signature: {
-      type: "pr-title",
-      pattern: String.raw`docs: weekly rot sweep \d{4}-\d{2}-\d{2}`,
-      searchTerm: "weekly rot sweep",
-    },
+    // #12598: a clean week opens no PR, so a pr-title signature read it dark.
+    // activatedAt: grace until the live prompt gains the heartbeat step.
+    activatedAt: "2026-12-16",
+    signature: { type: "heartbeat" },
   },
   {
     name: "mbe-weekly-retro",

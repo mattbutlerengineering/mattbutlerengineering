@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "lint": "eslint .",
+    "lint": "eslint . --cache --cache-strategy content",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage"
   },

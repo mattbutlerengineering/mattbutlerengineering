@@ -9,6 +9,7 @@ import type {
   PublicVenueConfig,
   BookingPaused,
 } from "@mbe/types";
+import { ApiClientError, type ManagedReservation, type PublicTableMapTable } from "@mbe/api-client";
 import type { BookingWidgetApiClient } from "./PaymentStep.js";
 import type { GuestDetails } from "./GuestDetailsForm.js";
 import { provisionalDepositRequired, effectiveDepositPolicy } from "./effectiveDepositPolicy.js";
@@ -76,10 +77,21 @@ export interface BookingFlowData {
   /** Online booking is paused venue-wide; from the latest listing. */
   bookingPaused: BookingPaused | null;
   closedMidBooking: ClosedMidBooking | null;
+  /**
+   * Choose Your Table: set while the guest is picking a table for `slot`, before any hold exists.
+   * `lostRace` is true when the last pick was taken first and the map was refreshed.
+   */
+  tableChoice: { slot: TimeSlot; tables: PublicTableMapTable[]; lostRace: boolean } | null;
   hold: ReservationHold | null;
   holdLoading: boolean;
   holdError: string | null;
   reservation: Reservation | null;
+  /**
+   * True after the guest leaves the confirmation (pagehide) until a restore
+   * has re-read the reservation. The frozen back-forward-cache snapshot must
+   * not still say CONFIRMED.
+   */
+  confirmationRevalidating: boolean;
   /**
    * Self-service manage/cancel token returned alongside the confirmed
    * reservation — threaded through to ConfirmationView so guests get a
@@ -135,11 +147,14 @@ type BookingFlowAction =
   | { type: "SET_CLOSED_DATES"; closures: Record<string, string>; through: string }
   | { type: "SET_SLOTS_ERROR"; error: string }
   | { type: "HOLD_START"; slot: TimeSlot }
+  | { type: "TABLE_CHOICE_OPEN"; slot: TimeSlot; tables: PublicTableMapTable[]; lostRace: boolean }
   | { type: "HOLD_SUCCESS"; hold: ReservationHold; slot: TimeSlot }
   | { type: "HOLD_ERROR"; error: string }
   | { type: "CONFIRM_START" }
   | { type: "CONFIRM_SUCCESS_NO_DEPOSIT"; reservation: Reservation; manageToken: string | null }
   | { type: "CONFIRM_SUCCESS_WITH_DEPOSIT"; reservation: Reservation; manageToken: string | null }
+  | { type: "CONFIRMATION_REVALIDATE_START" }
+  | { type: "CONFIRMATION_REFRESHED"; reservation: ManagedReservation }
   | { type: "CONFIRM_ERROR"; error: string }
   | { type: "DEPOSIT_SUCCESS"; paymentIntentId: string }
   | { type: "EXPIRE_HOLD"; error: string }
@@ -164,10 +179,12 @@ const INITIAL_DATA: BookingFlowData = {
   closedDatesCoverageEnd: null,
   bookingPaused: null,
   closedMidBooking: null,
+  tableChoice: null,
   hold: null,
   holdLoading: false,
   holdError: null,
   reservation: null,
+  confirmationRevalidating: false,
   manageToken: null,
   confirmLoading: false,
   confirmError: null,
@@ -254,7 +271,7 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
       return { ...state, data: { ...state.data, selectedEndDate: action.date } };
 
     case "SET_PARTY_SIZE":
-      return { ...state, data: { ...state.data, partySize: action.size } };
+      return { ...state, data: { ...state.data, partySize: action.size, tableChoice: null } };
 
     case "GO_TO_TIME_SLOT":
       return {
@@ -267,6 +284,7 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
           slotsError: null,
           holdError: null,
           closedMidBooking: null,
+          tableChoice: null,
         },
       };
 
@@ -279,6 +297,7 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
           slots: [],
           hold: null,
           closedMidBooking: null,
+          tableChoice: null,
         },
       };
 
@@ -360,6 +379,18 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
           selectedSlot: action.slot,
           holdLoading: false,
           holdError: null,
+          tableChoice: null,
+        },
+      };
+
+    case "TABLE_CHOICE_OPEN":
+      return {
+        ...state,
+        data: {
+          ...state.data,
+          holdLoading: false,
+          holdError: null,
+          tableChoice: { slot: action.slot, tables: action.tables, lostRace: action.lostRace },
         },
       };
 
@@ -422,6 +453,37 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
         step: "confirmation",
         data: { ...state.data, depositPaymentIntentId: action.paymentIntentId },
       };
+
+    case "CONFIRMATION_REVALIDATE_START":
+      if (state.step !== "confirmation") return state;
+      return {
+        ...state,
+        data: { ...state.data, confirmationRevalidating: true },
+      };
+
+    case "CONFIRMATION_REFRESHED": {
+      if (state.step !== "confirmation" || !state.data.reservation) return state;
+      const current = state.data.reservation;
+      const fresh = action.reservation;
+      return {
+        ...state,
+        data: {
+          ...state.data,
+          confirmationRevalidating: false,
+          reservation: {
+            ...current,
+            date: fresh.date,
+            startTime: fresh.startTime,
+            endTime: fresh.endTime,
+            partySize: fresh.partySize,
+            guestName: fresh.guestName,
+            guestEmail: fresh.guestEmail,
+            status: fresh.status,
+            notes: fresh.notes,
+          },
+        },
+      };
+    }
 
     case "EXPIRE_HOLD":
       return {
@@ -507,6 +569,8 @@ export interface BookingFlowActions {
   goToTimeSlot: () => void;
   goToDateParty: () => void;
   selectSlotAndHold: (slot: TimeSlot) => Promise<void>;
+  /** Hold the table picked on the Choose Your Table step; `null` is "Any table". */
+  chooseTable: (tableId: string | null) => Promise<void>;
   confirmReservation: (details: GuestDetails) => Promise<void>;
   handleDepositSuccess: (paymentIntentId: string) => void;
   resetFlow: () => void;
@@ -595,6 +659,13 @@ export function useBookingFlow({
   // The i18n instance is stable, so callbacks reading it don't churn on a
   // language switch; each message is resolved in the locale active when it fires.
   const { i18n } = useTranslation();
+  // Bumped when the guest leaves the confirmation for a new booking, so a
+  // manage-token refetch that resolves afterwards cannot restore it.
+  const refreshGenerationRef = useRef(0);
+  const flowRef = useRef(flowState);
+  useEffect(() => {
+    flowRef.current = flowState;
+  }, [flowState]);
 
   // Ref pattern (see hospitality app conventions) — onHoldChange is commonly
   // passed as a fresh inline arrow on every render; reading it through a ref
@@ -750,8 +821,27 @@ export function useBookingFlow({
     dispatch({ type: "GO_TO_DATE_PARTY" });
   }, [flowState.data.hold, releaseHold]);
 
-  const selectSlotAndHold = useCallback(
-    async (slot: TimeSlot): Promise<void> => {
+  /** The venue's free tables that fit the party for `slot`; null when the step should be skipped. */
+  const fetchTableChoices = useCallback(
+    async (slot: TimeSlot): Promise<PublicTableMapTable[] | null> => {
+      if (!venueSlug || !flowState.data.selectedDate) return null;
+      try {
+        const map = await api.availability.getPublicTableMap(venueSlug, {
+          date: flowState.data.selectedDate,
+          time: slot.time,
+          partySize: flowState.data.partySize,
+        });
+        return map.enabled ? map.tables : null;
+      } catch {
+        // A failed map request never blocks booking: fall back to any table.
+        return null;
+      }
+    },
+    [api, venueSlug, flowState.data.selectedDate, flowState.data.partySize]
+  );
+
+  const holdSlot = useCallback(
+    async (slot: TimeSlot, tableId?: string): Promise<void> => {
       if (!flowState.data.selectedDate) return;
       dispatch({ type: "HOLD_START", slot });
       if (!venueSlug) {
@@ -766,13 +856,46 @@ export function useBookingFlow({
           date: flowState.data.selectedDate,
           startTime: slot.time,
           partySize: flowState.data.partySize,
+          ...(tableId ? { tableId } : {}),
         });
         dispatch({ type: "HOLD_SUCCESS", hold, slot });
       } catch (err) {
+        if (tableId && err instanceof ApiClientError && err.statusCode === 409) {
+          // Someone took that table first: refresh the map and let the guest pick again.
+          const tables = await fetchTableChoices(slot);
+          if (tables) {
+            dispatch({ type: "TABLE_CHOICE_OPEN", slot, tables, lostRace: true });
+            return;
+          }
+        }
         dispatch({ type: "HOLD_ERROR", error: describeApiError(err, i18n.t).detail });
       }
     },
-    [api, venueSlug, flowState.data.selectedDate, flowState.data.partySize, i18n]
+    [api, venueSlug, flowState.data.selectedDate, flowState.data.partySize, i18n, fetchTableChoices]
+  );
+
+  const selectSlotAndHold = useCallback(
+    async (slot: TimeSlot): Promise<void> => {
+      if (!flowState.data.selectedDate) return;
+      dispatch({ type: "HOLD_START", slot });
+      const tables = await fetchTableChoices(slot);
+      const partySize = flowState.data.partySize;
+      if (tables?.some((table) => table.available && table.capacity >= partySize)) {
+        dispatch({ type: "TABLE_CHOICE_OPEN", slot, tables, lostRace: false });
+        return;
+      }
+      await holdSlot(slot);
+    },
+    [flowState.data.selectedDate, flowState.data.partySize, fetchTableChoices, holdSlot]
+  );
+
+  const chooseTable = useCallback(
+    async (tableId: string | null): Promise<void> => {
+      const choice = flowState.data.tableChoice;
+      if (!choice) return;
+      await holdSlot(choice.slot, tableId ?? undefined);
+    },
+    [flowState.data.tableChoice, holdSlot]
   );
 
   const confirmReservation = useCallback(
@@ -858,6 +981,8 @@ export function useBookingFlow({
   }, []);
 
   const resetFlow = useCallback(() => {
+    // A refetch started by Back must not paint over a booking the guest already restarted.
+    refreshGenerationRef.current += 1;
     dispatch({
       type: "RESET",
       selectedDate: venueDate(new Date(), venueTimezone),
@@ -915,6 +1040,65 @@ export function useBookingFlow({
     );
   }, [activeHoldId, api]);
 
+  // Confirmation never changes the URL, and Cancel Reservation leaves with a
+  // full navigation. The back-forward cache then restores this document with
+  // the reservation frozen at confirm time, so Back after a cancel or a time
+  // change repaints the old CONFIRMED screen. pagehide marks that screen stale;
+  // a persisted pageshow re-reads the manage-token view and replaces it. A
+  // failed read, or a confirmation with no token to read, starts a fresh
+  // booking instead of leaving the stale screen up.
+  useEffect(() => {
+    const freshBooking = () => {
+      refreshGenerationRef.current += 1;
+      const { data } = flowRef.current;
+      dispatch({
+        type: "RESET",
+        selectedDate: venueDate(new Date(), venueTimezone),
+        depositRequired: provisionalDepositRequired(
+          data.depositConfig,
+          venueSlug,
+          stripePublishableKey
+        ),
+      });
+    };
+
+    const onPageHide = () => {
+      if (flowRef.current.step !== "confirmation") return;
+      if (!flowRef.current.data.manageToken) {
+        freshBooking();
+        return;
+      }
+      dispatch({ type: "CONFIRMATION_REVALIDATE_START" });
+    };
+
+    const onPageShow = (event: Event) => {
+      const persisted = (event as PageTransitionEvent).persisted;
+      if (!persisted) return;
+      const { step, data } = flowRef.current;
+      if (step !== "confirmation" || !data.manageToken) return;
+      const token = data.manageToken;
+      const generation = refreshGenerationRef.current;
+      dispatch({ type: "CONFIRMATION_REVALIDATE_START" });
+      void api.reservations.manageReservation(token).then(
+        (fresh) => {
+          if (refreshGenerationRef.current !== generation) return;
+          dispatch({ type: "CONFIRMATION_REFRESHED", reservation: fresh.reservation });
+        },
+        () => {
+          if (refreshGenerationRef.current !== generation) return;
+          freshBooking();
+        }
+      );
+    };
+
+    window.addEventListener("pagehide", onPageHide);
+    window.addEventListener("pageshow", onPageShow);
+    return () => {
+      window.removeEventListener("pagehide", onPageHide);
+      window.removeEventListener("pageshow", onPageShow);
+    };
+  }, [api, venueSlug, venueTimezone, stripePublishableKey]);
+
   // Render-time derivation — single source of truth for the step set and
   // indicator. Both step sets share the same indices for every step before
   // "payment", so the index is always valid regardless of which set is active.
@@ -934,6 +1118,7 @@ export function useBookingFlow({
       goToTimeSlot,
       goToDateParty,
       selectSlotAndHold,
+      chooseTable,
       confirmReservation,
       handleDepositSuccess,
       resetFlow,

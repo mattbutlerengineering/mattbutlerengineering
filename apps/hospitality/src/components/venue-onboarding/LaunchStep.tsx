@@ -11,6 +11,8 @@ import { layoutCounts } from "./floor-plan-copy.js";
 import { TemplateMiniPreview } from "../floor-plan/TemplateMiniPreview.js";
 import { INITIAL_LAUNCH_PROGRESS, type LaunchProgress } from "./launch-sequence.js";
 import { LaunchStagePanel } from "./LaunchStagePanel.js";
+import { SiteLiveReveal } from "./SiteLiveReveal.js";
+import { appUrl } from "../../lib/host-brand.js";
 import { ErrorRetryBanner } from "../ErrorRetryBanner.js";
 import { RegularWeekStrip } from "../availability/RegularWeekStrip.js";
 import type { QuickSetupDraft } from "../availability/quick-setup-draft.js";
@@ -59,6 +61,7 @@ export function LaunchStep({
 }: LaunchStepProps) {
   const { t } = useTranslation();
   const [celebrating, setCelebrating] = useState(false);
+  const [revealing, setRevealing] = useState(false);
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const unmountedRef = useRef(false);
 
@@ -88,11 +91,20 @@ export function LaunchStep({
       if (unmountedRef.current) return;
       setCelebrating(true);
       const delay = prefersReducedMotion() ? REDUCED_MOTION_CELEBRATION_MS : CELEBRATION_MS;
-      timeoutRef.current = setTimeout(onCelebrationDone, delay);
+      timeoutRef.current = setTimeout(() => setRevealing(true), delay);
     } catch {
       // launch.failedStage/errorMessage already reflect the failure; nothing to celebrate.
     }
   };
+
+  if (celebrating && revealing) {
+    return (
+      <SiteLiveReveal
+        url={appUrl(`/v/${encodeURIComponent(basicInfo.slug)}`)}
+        onContinue={onCelebrationDone}
+      />
+    );
+  }
 
   if (celebrating) {
     const tableCount = floorPlan.tables.length;

@@ -1,7 +1,7 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { Link } from "react-router";
 import { EmptyState } from "@mattbutlerengineering/rialto";
-import { NOT_FOUND_STEM } from "../data/route-head-data";
+import { notFoundCopy } from "./not-found-copy";
 
 /** Keeps the page out of search results while mounted; restores the shell's tag after. */
 function useNoindex(): void {
@@ -21,6 +21,19 @@ function useNoindex(): void {
   }, []);
 }
 
+/** Makes the page's heading the focus target; EmptyState owns the `<h1>` element. */
+function useHeadingFocus() {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const heading = ref.current?.querySelector("h1");
+    if (!heading) return;
+    heading.tabIndex = -1;
+    heading.setAttribute("data-page-focus", "");
+    heading.focus({ preventScroll: true });
+  }, []);
+  return ref;
+}
+
 /**
  * The `*` route: an unknown docs URL says so instead of showing the home page.
  * Rendered inside ShowcaseLayout, which supplies <main>, the sidebar (the
@@ -28,14 +41,18 @@ function useNoindex(): void {
  */
 export function NotFoundPage() {
   useNoindex();
+  const ref = useHeadingFocus();
+  const copy = notFoundCopy();
   return (
     <EmptyState
-      heading={NOT_FOUND_STEM}
+      ref={ref}
+      lang={copy.locale}
+      heading={copy.title}
       headingLevel={1}
-      description="There is no page at this address. The link may be mistyped or the page may have moved. Pick a component from the sidebar, or head back to the Rialto home."
+      description={copy.description}
       action={
         <Link to="/" style={{ color: "var(--rialto-link-color)" }}>
-          Rialto home
+          {copy.home}
         </Link>
       }
     />

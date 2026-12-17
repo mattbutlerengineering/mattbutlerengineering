@@ -5,6 +5,7 @@ import {
   useRef,
   useEffect,
   useCallback,
+  type CSSProperties,
   type ReactNode,
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
@@ -17,9 +18,12 @@ import { StatusLED } from "../StatusLED";
 import { playClickSound, triggerHapticFeedback } from "../../utils/feedback";
 import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
 
+/** Most split-flap cells each bezel holds with the type still about 7px or larger. */
+const MAX_FLAP_CELLS = { sm: 7, md: 10, lg: 12 } as const;
+
 /**
  * A safety-cover toggle: a hinged protective cover flips up to reveal a
- * two-position switch beneath. Designed for destructive or irreversible actions
+ * latching push button beneath. Designed for destructive or irreversible actions
  * that warrant a deliberate, tactile commitment — the digital equivalent of a
  * missile-silo arming switch.
  * @keyboard Enter / Space - Opens or closes the cover, then flips the switch
@@ -30,7 +34,7 @@ export interface MasterOverrideProps {
   /** Current switch position — true = engaged */
   on: boolean;
   onChange: (on: boolean) => void;
-  /** Accessible name for the switch (also shown above the bezel) */
+  /** Accessible name for the switch (also shown below the bezel) */
   label: string;
   /** Optional supporting context shown beneath the bezel */
   description?: ReactNode;
@@ -59,7 +63,8 @@ export interface MasterOverrideProps {
   labelTransition?: "fade" | "splitflap";
 
   /**
-   * When `labelTransition="splitflap"`, the fixed cell count for the display.
+   * When `labelTransition="splitflap"`, the fixed cell count for the display. More cells than
+   * the bezel can show legibly (7 at sm, 10 at md, 12 at lg) falls back to the fade label.
    */
   labelLength?: number;
 
@@ -127,8 +132,10 @@ export const MasterOverride = forwardRef<HTMLDivElement, MasterOverrideProps>(
         : typeof requireHold === "number"
           ? Math.max(250, Math.min(5000, requireHold))
           : 0;
-    const useSplitFlap = labelTransition === "splitflap";
+
     const resolvedLabelLength = labelLength ?? Math.max(idleLabel.length, activeLabel.length);
+    const useSplitFlap =
+      labelTransition === "splitflap" && resolvedLabelLength <= MAX_FLAP_CELLS[size];
     const splitFlapSize: "sm" | "md" = size === "lg" ? "md" : "sm";
     const holdProgress = useMotionValue(0);
     const holdTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -287,12 +294,21 @@ export const MasterOverride = forwardRef<HTMLDivElement, MasterOverrideProps>(
         ? holdAnnouncement.text
         : statusMessage;
 
+    // The button stays down while engaged, and sinks as soon as a hold starts.
+    const pushButton = (
+      <span className={styles.buttonWell} aria-hidden="true">
+        <span className={styles.progressRing} />
+        <motion.span
+          className={styles.buttonCap}
+          initial={false}
+          animate={{ y: on || isHolding ? "6%" : "0%" }}
+          transition={motionPreset.spring}
+        />
+      </span>
+    );
+
     return (
       <div ref={setRefs} className={wrapperClasses} aria-disabled={disabled || undefined}>
-        <span id={labelId} className={styles.header}>
-          {label}
-        </span>
-
         <div className={styles.bezel} aria-labelledby={labelId}>
           {/* LED Telltale */}
           <StatusLED
@@ -302,28 +318,50 @@ export const MasterOverride = forwardRef<HTMLDivElement, MasterOverrideProps>(
             className={styles.led}
           />
 
-          {/* Cover — hinged at top, rotates up on X axis */}
-          <motion.button
-            ref={coverRef}
-            type="button"
-            className={styles.cover}
-            aria-expanded={armed}
-            aria-controls={switchId}
-            aria-label={`${coverLabel}: ${armed ? messages.closeSafetyCover(label) : messages.liftSafetyCover(label)}`}
-            disabled={disabled}
-            onClick={handleCoverToggle}
+          {/* Cover — a lid hinged at the top, rotating up on the X axis. The 3D
+              box is this wrapper because WebKit flattens a button's children. */}
+          <motion.div
+            className={styles.coverLid}
+            initial={false}
+            animate={{ rotateX: armed ? 105 : 0 }}
+            transition={motionPreset.springGentle}
+            style={{ transformOrigin: "top center" }}
+          >
+            {/* Invisible hit area for the whole lid, open or shut */}
+            <button
+              ref={coverRef}
+              type="button"
+              className={styles.cover}
+              aria-expanded={armed}
+              aria-controls={switchId}
+              aria-label={`${coverLabel}: ${armed ? messages.closeSafetyCover(label) : messages.liftSafetyCover(label)}`}
+              disabled={disabled}
+              onClick={handleCoverToggle}
+            />
+            <span className={styles.coverUnder} aria-hidden="true" />
+            <span className={styles.coverSide} data-edge="start" aria-hidden="true" />
+            <span className={styles.coverSide} data-edge="end" aria-hidden="true" />
+            <span className={styles.coverTop} aria-hidden="true" />
+            <span className={styles.coverLip} aria-hidden="true" />
+            <span className={styles.coverFace} aria-hidden="true">
+              <span className={styles.coverText}>{coverLabel}</span>
+            </span>
+          </motion.div>
+
+          {/* Cast by the cover onto the button: tight when shut, gone once up */}
+          <motion.span
+            className={styles.coverShadow}
+            aria-hidden="true"
+            initial={false}
             animate={{
-              rotateX: armed ? -125 : 0,
+              opacity: armed ? 0 : 1,
+              scaleY: armed ? 0.2 : 1,
+              y: armed ? "0%" : "4%",
             }}
             transition={motionPreset.springGentle}
-            style={{
-              transformOrigin: "top center",
-              transformStyle: "preserve-3d",
-            }}
-          >
-            <span className={styles.coverStripes} aria-hidden="true" />
-            <span className={styles.coverText}>{coverLabel}</span>
-          </motion.button>
+            style={{ transformOrigin: "top center" }}
+          />
+          <span className={styles.hinge} aria-hidden="true" />
 
           {/* Switch body */}
           <button
@@ -345,7 +383,11 @@ export const MasterOverride = forwardRef<HTMLDivElement, MasterOverrideProps>(
           >
             {useSplitFlap ? (
               <>
-                <span className={styles.splitFlapLabel} aria-hidden="true">
+                <span
+                  className={styles.splitFlapLabel}
+                  style={{ "--mo-flap-length": resolvedLabelLength } as CSSProperties}
+                  aria-hidden="true"
+                >
                   <SplitFlap
                     value={on ? activeLabel : idleLabel}
                     length={resolvedLabelLength}
@@ -354,28 +396,14 @@ export const MasterOverride = forwardRef<HTMLDivElement, MasterOverrideProps>(
                     aria-label=" "
                   />
                 </span>
-                <span className={styles.switchTrack} aria-hidden="true">
-                  <span className={styles.progressRing} />
-                  <motion.span
-                    className={styles.switchLever}
-                    animate={{ y: on ? "-75%" : "75%" }}
-                    transition={motionPreset.spring}
-                  />
-                </span>
+                {pushButton}
               </>
             ) : (
               <>
                 <span className={styles.labelOn} data-active={on} aria-hidden="true">
                   {activeLabel}
                 </span>
-                <span className={styles.switchTrack} aria-hidden="true">
-                  <span className={styles.progressRing} />
-                  <motion.span
-                    className={styles.switchLever}
-                    animate={{ y: on ? "-75%" : "75%" }}
-                    transition={motionPreset.spring}
-                  />
-                </span>
+                {pushButton}
                 <span className={styles.labelOff} data-active={!on} aria-hidden="true">
                   {idleLabel}
                 </span>
@@ -383,6 +411,11 @@ export const MasterOverride = forwardRef<HTMLDivElement, MasterOverrideProps>(
             )}
           </button>
         </div>
+
+        {/* Below the bezel: the open cover rises into the space above it */}
+        <span id={labelId} className={styles.header}>
+          {label}
+        </span>
 
         {description && (
           <p id={descriptionId} className={styles.description}>

@@ -28,6 +28,7 @@ import { isKnownMarketingPath } from "./marketing-routes.js";
 import { isKnownRialtoPath } from "./rialto-routes.js";
 import { isKnownGenPath } from "./gen-routes.js";
 import { inviteTokenFrom, injectInviteMeta } from "./invite-og.js";
+import { venueSlugFrom, injectVenueMeta } from "./venue-meta.js";
 import { handleHealthSystem } from "./health/system.js";
 import { handleHealthUptime } from "./health/uptime.js";
 import { handleHealthPerformance } from "./health/performance.js";
@@ -302,12 +303,26 @@ export default {
       response = await binding.fetch(appRequest);
     } catch (error) {
       console.error(`Static site error (${routeName}):`, error.message);
-      return brandedErrorPage(503, "Service temporarily unavailable", requestId, nonce, kvPolicy);
+      return brandedErrorPage(
+        503,
+        "Service temporarily unavailable",
+        requestId,
+        nonce,
+        kvPolicy,
+        request.headers.get("Accept-Language")
+      );
     }
 
     // If static site returns 5xx, show branded error
     if (response.status >= 500) {
-      return brandedErrorPage(response.status, "Service error", requestId, nonce, kvPolicy);
+      return brandedErrorPage(
+        response.status,
+        "Service error",
+        requestId,
+        nonce,
+        kvPolicy,
+        request.headers.get("Accept-Language")
+      );
     }
 
     // Rewrite Location headers so redirects use the public domain with prefix.
@@ -391,6 +406,19 @@ export default {
         publicPrefix: prefix,
       });
       return addHeaders(withMeta, url.pathname, nonce, kvPolicy, extraConnectSrc);
+    }
+
+    // ── Venue page meta (#12539): /v/:slug and /book/:slug on hospitality ─
+    // Crawlers read title/description/JSON-LD from the served HTML, so
+    // inject them here. Fails open to the unmodified shell; the page is
+    // always served.
+    const venueSlug =
+      routeName === "hospitality" && request.method === "GET" && response.status === 200
+        ? venueSlugFrom(strippedPath)
+        : null;
+    if (venueSlug && (response.headers.get("Content-Type") ?? "").includes("text/html")) {
+      const withVenueMeta = await injectVenueMeta(response, { slug: venueSlug, env, url });
+      return addHeaders(withVenueMeta, url.pathname, nonce, kvPolicy, extraConnectSrc);
     }
     return addHeaders(response, url.pathname, nonce, kvPolicy, extraConnectSrc);
   },

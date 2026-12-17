@@ -363,6 +363,14 @@
       "celebrationTables_one": "Your venue is live with {{count}} table",
       "celebrationTables_other": "Your venue is live with {{count}} tables",
       "celebrationEmpty": "Your venue is live — add tables next",
+      "siteLive": {
+        "heading": "Your booking page is live",
+        "copy": "Copy link",
+        "open": "Open page in a new tab",
+        "copied": "Link copied",
+        "copyFailed": "Couldn't copy — select the link above and copy it",
+        "continue": "Continue"
+      },
       "stages": {
         "venue": "Venue",
         "hours": "Hours",
@@ -560,10 +568,7 @@
     "openSidebar": "Open sidebar",
     "closeSidebar": "Close sidebar",
     "search": "Search",
-    "ctrlKey": "Ctrl",
-    "errorHeading": "Something went wrong",
-    "errorBody": "An unexpected error occurred in this page.",
-    "reload": "Reload"
+    "ctrlKey": "Ctrl"
   },
   "floorPlan": {
     "proposal": {
@@ -683,7 +688,16 @@
       "maxCoversMin": "Max covers must be at least 1.",
       "maxCoversExceedsMin": "Max covers cannot be less than min covers.",
       "saveTable": "Save Table",
-      "saveTableFailed": "Failed to save table."
+      "saveTableFailed": "Failed to save table.",
+      "features": "Seat tags",
+      "feature": {
+        "window": "Window",
+        "booth": "Booth",
+        "patio": "Patio",
+        "bar": "Bar",
+        "quiet": "Quiet",
+        "view": "View"
+      }
     },
     "newDialog": {
       "title": "New Floor Plan",
@@ -1622,6 +1636,14 @@
     "previewLabel": "Preview"
   },
   "bookingWidget": {
+    "tableChoice": {
+      "back": "Back to times",
+      "title": "Choose your table",
+      "anyTable": "Any table",
+      "listLabel": "Available tables",
+      "seats": "Seats {{count}}",
+      "lostRace": "Someone just grabbed that one. Pick another table or any table."
+    },
     "title": "Make a Reservation",
     "subtitle": {
       "dateParty": "Select your date and party size",
@@ -1771,7 +1793,10 @@
       "cancellationPolicy": "Cancellation Policy",
       "contactLine": "No confirmation email or text is sent for this booking, so save these details. The venue has {{contact}} on your reservation.",
       "cancel": "Cancel Reservation",
-      "another": "Make Another Reservation"
+      "another": "Make Another Reservation",
+      "checking": "Checking your reservation…",
+      "cancelledStamp": "Cancelled",
+      "notActive": "This reservation is no longer confirmed."
     },
     "specialRequests": {
       "label": "Special Requests",
@@ -1832,7 +1857,40 @@
     "homeLink": "Back to {{brand}}",
     "loading": "Loading venue...",
     "tagline": "Reserve your table online",
-    "poweredBy": "Powered by {{brand}}"
+    "poweredBy": "Powered by {{brand}}",
+    "floorPlanHeading": "Floor plan",
+    "floorPlanLabel": "The room layout",
+    "floorPlanSummary_one": "{{count}} table in the room",
+    "floorPlanSummary_other": "{{count}} tables in the room",
+    "venue": {
+      "hours": "Hours",
+      "closed": "Closed",
+      "directions": "Get directions",
+      "directionsLabel": "Get directions to {{venue}}",
+      "website": "Visit website",
+      "status": {
+        "open": "Open now · Closes at {{time}}",
+        "closed": "Closed",
+        "opensToday": "Closed · Opens today at {{time}}",
+        "opensTomorrow": "Closed · Opens tomorrow at {{time}}",
+        "opensOn": "Closed · Opens {{weekday}} at {{time}}"
+      },
+      "types": {
+        "fine_dining": "Fine dining",
+        "casual": "Casual",
+        "bar": "Bar",
+        "cafe": "Café"
+      },
+      "weekdays": {
+        "monday": "Monday",
+        "tuesday": "Tuesday",
+        "wednesday": "Wednesday",
+        "thursday": "Thursday",
+        "friday": "Friday",
+        "saturday": "Saturday",
+        "sunday": "Sunday"
+      }
+    }
   },
   "publicMenu": {
     "menuLabel": "Menu",
@@ -2036,6 +2094,24 @@
     "currentVenue": "Current venue: {{name}}. Click to switch",
     "selectVenue": "Select venue",
     "addVenue": "Add Venue"
+  },
+  "errorPage": {
+    "forbidden": {
+      "title": "That door is staff-only.",
+      "message": "Your account doesn't have the key to this room. If it should, ask whoever runs your venue.",
+      "action": "Back to tonight's service"
+    },
+    "busy": {
+      "title": "We're slammed right now.",
+      "message": "Too many orders at once. Give it a minute, then try again.",
+      "action": "Try again"
+    },
+    "broken": {
+      "title": "The kitchen dropped a plate.",
+      "message": "Something broke on our side. Reload for a fresh one.",
+      "action": "Reload",
+      "status": "Check system status"
+    }
   },
   "notFound": {
     "message": "This table's not on tonight's floor plan. That page never made the reservation book.",
@@ -4608,6 +4684,12 @@
       "emergencyCloseOn": "Hosts can close the whole venue for tonight in an emergency.",
       "emergencyCloseOff": "Only managers can close the venue."
     },
+    "tableChoice": {
+      "title": "Guest table choice",
+      "label": "Let guests choose their table",
+      "hint": "Off by default. When on, guests booking online can pick a table on your floor plan, or leave it to you. Tag tables with seat features in the floor plan editor.",
+      "saved": "Guest table choice saved."
+    },
     "tonightNote": {
       "title": "Tonight Note",
       "label": "Tonight note",
@@ -4647,7 +4729,9 @@
       "fixErrors": "Check the highlighted fields and try again.",
       "errorRequired": "Required",
       "errorInvalid": "Not a valid value",
-      "errorTooLong": "Too long"
+      "errorTooLong": "Too long",
+      "showFloorPlan": "Show my floor plan on my booking page",
+      "showFloorPlanHint": "Guests see a read-only map of your room before they book. Table names and guest details are never shown."
     },
     "account": {
       "title": "Account",

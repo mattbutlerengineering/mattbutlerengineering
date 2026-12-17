@@ -113,7 +113,7 @@ test.describe("Chat proposal card", () => {
     await expect(saved.getByText("Ines Alvarez-Ruiz")).toBeVisible();
     await expect(saved.getByRole("textbox")).toHaveCount(0);
     await expect(saved.getByRole("button", { name: "Confirm action" })).toHaveCount(0);
-    await expect(saved.locator('svg[data-resource="reservation"]')).toBeVisible();
+    await expect(saved.getByTestId("resource-sticker-reservation")).toBeVisible();
   });
 
   test("a failed write shows no saved card", async ({ mockedPage: page }) => {

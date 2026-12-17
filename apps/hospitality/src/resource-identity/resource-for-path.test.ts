@@ -54,6 +54,7 @@ describe("resourceForPath", () => {
     "/no-such-page",
     "/reservations/manage",
     "/book/some-venue",
+    "/v/some-venue",
   ])("%s is neutral", (path) => {
     expect(resourceForPath(path, "")).toBeNull();
   });

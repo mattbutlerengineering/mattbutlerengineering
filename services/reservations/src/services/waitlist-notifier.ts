@@ -28,7 +28,7 @@ export interface WaitlistNotifierDeps {
   // Same shape as the public notifyTableReady method below — the default
   // wiring (createDefaultWaitlistNotifier) forwards this dep straight into
   // the notifier's own public method, so both must accept venueId.
-  notifyTableReady(entry: NotifyTableReadyInput): Promise<void>;
+  notifyTableReady(entry: NotifyTableReadyInput): Promise<boolean>;
   /**
    * Persists notified state on the row; null if the party is no longer waiting.
    * `positionChanges` are the parties behind it that moved up; the notifier texts
@@ -85,7 +85,8 @@ export interface HandleExpiryInput {
 export interface WaitlistNotifier {
   notifyAdded(input: NotifyAddedInput): Promise<void>;
   notifyPositionUpdate(input: NotifyPositionUpdateInput): Promise<void>;
-  notifyTableReady(input: NotifyTableReadyInput): Promise<void>;
+  /** Resolves false when the entry was no longer waiting: nothing was sent (#12443). */
+  notifyTableReady(input: NotifyTableReadyInput): Promise<boolean>;
   handleExpiry(input: HandleExpiryInput): Promise<void>;
 }
 
@@ -145,11 +146,11 @@ export function createWaitlistNotifier(deps: WaitlistNotifierDeps): WaitlistNoti
     }
   }
 
-  async function notifyTableReady(input: NotifyTableReadyInput): Promise<void> {
+  async function notifyTableReady(input: NotifyTableReadyInput): Promise<boolean> {
     // Record notified state first: a party that was seated/cancelled in the
     // meantime gets no SMS and no expiry job.
     const marked = await markNotified(input.id);
-    if (!marked) return;
+    if (!marked) return false;
 
     if (smsAdapter) {
       try {
@@ -194,6 +195,8 @@ export function createWaitlistNotifier(deps: WaitlistNotifierDeps): WaitlistNoti
         // Already logged inside notifyPositionUpdate
       });
     }
+
+    return true;
   }
 
   async function handleExpiry(input: HandleExpiryInput): Promise<void> {

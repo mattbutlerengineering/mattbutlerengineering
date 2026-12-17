@@ -91,3 +91,13 @@ describe("e2e lint rules reject new violations", () => {
     expect(await ruleIds(clean)).toEqual([]);
   });
 });
+
+// #12487: a DOM `label.click()` inside `evaluate` skips Playwright's actionability checks, the same
+// bypass as `force: true`. Choice helpers must click through a locator.
+describe("choose-radio helpers", () => {
+  it("click through a locator, never a synthetic DOM click", () => {
+    const source = readFileSync(join(import.meta.dirname, "e2e/helpers/choose-radio.ts"), "utf8");
+    expect(source).not.toMatch(/\.evaluate\(/);
+    expect(source).not.toMatch(/force:\s*true/);
+  });
+});

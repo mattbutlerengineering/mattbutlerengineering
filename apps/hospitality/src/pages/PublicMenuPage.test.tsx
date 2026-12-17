@@ -131,6 +131,25 @@ describe("PublicMenuPage", () => {
     expect(screen.queryByRole("list")).toBeNull();
   });
 
+  it("hides a section whose items are all unavailable, instead of showing a blank heading", async () => {
+    const withEmptySection = menu("USD");
+    withEmptySection.sections.push({ id: "s3", name: "Desserts", displayOrder: 2, items: [] });
+    mockGetPublic.mockResolvedValue(withEmptySection);
+    renderPage();
+    await screen.findByRole("heading", { level: 2, name: "Starters" });
+    expect(screen.queryByRole("heading", { level: 2, name: "Desserts" })).toBeNull();
+  });
+
+  it("shows the empty-menu state when every section has no items left", async () => {
+    mockGetPublic.mockResolvedValue({
+      ...menu("USD"),
+      sections: [{ id: "s3", name: "Desserts", displayOrder: 0, items: [] }],
+    });
+    renderPage();
+    expect(await screen.findByText("No items yet")).toBeTruthy();
+    expect(screen.queryByRole("list")).toBeNull();
+  });
+
   it("shows a not-found state, not a crash, for an unknown menu", async () => {
     mockGetPublic.mockRejectedValue(new Error("GET /public/v1/venues/grand/menus/x failed: 404"));
     renderPage("/menu/grand/x");

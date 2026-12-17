@@ -103,7 +103,7 @@ test.describe("Dress Rehearsal: a simulated Friday night, entirely client-side",
     // Spy from here on: everything after the live page has loaded is the rehearsal.
     const writes = watchWrites(mockedPage);
 
-    await quietNight.getByRole("button", { name: "Run a Friday night", exact: true }).click();
+    await quietNight.getByRole("button", { name: "Run a Friday night" }).click();
     await expect(mockedPage).toHaveURL(/[?&]rehearsal=true/);
 
     const banner = mockedPage.getByTestId("rehearsal-banner");
@@ -116,7 +116,7 @@ test.describe("Dress Rehearsal: a simulated Friday night, entirely client-side",
     const blocks = mockedPage.getByTestId(/^reservation-block-/);
     let blockChecked = false;
     await stepUntil(
-      banner.getByRole("button", { name: "Next event", exact: true }),
+      banner.getByRole("button", { name: "Next event" }),
       () => curtainCall.isVisible(),
       async () => {
         if (!blockChecked && (await blocks.count()) > 0) {
@@ -147,7 +147,7 @@ test.describe("Dress Rehearsal: a simulated Friday night, entirely client-side",
     // TableSelectionOverlay names each table button "Table <n>, <status>".
     const seatedTable = mockedPage.getByRole("button", { name: /^Table .+, Seated$/ });
     await stepUntil(
-      banner.getByRole("button", { name: "Next event", exact: true }),
+      banner.getByRole("button", { name: "Next event" }),
       async () => (await seatedTable.count()) > 0
     );
 

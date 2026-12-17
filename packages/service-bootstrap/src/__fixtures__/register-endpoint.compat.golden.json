@@ -611,7 +611,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "ac8dc43bdd43b4daaf749569d507fea0eb4e41ffc6d4031cd6cee25064d5e018",
-    "responseSha256": "45d99b1ebebae63fbc36e823b5528052cd8ad60fc45f2bf5e2a0b338beb6daf4"
+    "responseSha256": "a32d0dc8be1798560984df9f9c29a950002b36c0e57d5e52040668b4a3a188d9"
   },
   "venueTeamEndpoints.get": {
     "method": "GET",
@@ -865,7 +865,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "d1100dfaf7452138f726c7932cea4c2c9728798b2f54727d35adab521c2bc10b",
-    "responseSha256": "403e21553e7197b7cc27d14761e2e559a407f5ede15ac07ace4028f63f306ff2"
+    "responseSha256": "f74a2a6a46a2b9a8f6669152404530941f60027c532fd80b1442ddc59f4753a0"
   },
   "reservationEventEndpoints.list": {
     "method": "GET",
@@ -888,7 +888,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "60f9a31d6c356f83ff1cafd0cbda06973260023781d8e88d8d4c7dd8ddadb9c6",
-    "responseSha256": "ec1071ab726423cadfefb3f5d852896fc2970d3420fb18d1206a9a40618e89a9"
+    "responseSha256": "96fb7f9c53e2d77f88972e2026e0550755ddc32f7259c93a0187b36e86d36c24"
   },
   "floorPlanEndpoints.getActiveForVenue": {
     "method": "GET",
@@ -899,7 +899,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "ae387b2bc0b71adb9a1e6241f87dae98cccad819000512b1b2a878365135cd15",
-    "responseSha256": "0c173bae924572b5ab3be426e665cca93e4ecc1829570815591348460989e842"
+    "responseSha256": "2b8bca4335455464d73de54c99c7bb10643e95789479125e1cd4ec318a781fbb"
   },
   "floorPlanEndpoints.get": {
     "method": "GET",
@@ -910,7 +910,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "a4a89ce827b400216d16afe4601c0b6d3fbf29023185bc6afafee032345f5bff",
-    "responseSha256": "a9b456388669cd08bd006a18dd45370d87354d62e047015dae6861a3da474f5f"
+    "responseSha256": "1f715248bfeb0da60fbaba7a7bb595a9a70ea0b8c887c7ddf3c181627593c979"
   },
   "floorPlanEndpoints.create": {
     "method": "POST",
@@ -921,7 +921,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "eea9ceb45b3c362ce437802f804027453815834c7be33760352d697fdc78173c",
-    "responseSha256": "6c25abdd5ff8fbf3d02052c20cc640e8e8f506223ce6beb0a7ba7c99bb6a1c16"
+    "responseSha256": "beaad4eea80377df368e5587a575ec17fd7bf24b35f906adbeea6edf378685d3"
   },
   "floorPlanEndpoints.clone": {
     "method": "POST",
@@ -932,7 +932,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "a4a89ce827b400216d16afe4601c0b6d3fbf29023185bc6afafee032345f5bff",
-    "responseSha256": "1a5ec338f987612109a29ce6485424ce7f3af2db70422caf21b611a17c87975a"
+    "responseSha256": "abc2c6a9c81d06098a664b611a4551c684f989b264a2a3e358a221703a53315b"
   },
   "floorPlanEndpoints.update": {
     "method": "PATCH",
@@ -944,7 +944,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "7a31aac6b9f3650494a638aa83d6164de7f5d251e4a6ceb6252c0c8268b8312a",
-    "responseSha256": "0c173bae924572b5ab3be426e665cca93e4ecc1829570815591348460989e842"
+    "responseSha256": "2b8bca4335455464d73de54c99c7bb10643e95789479125e1cd4ec318a781fbb"
   },
   "floorPlanEndpoints.activate": {
     "method": "POST",
@@ -955,7 +955,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "a4a89ce827b400216d16afe4601c0b6d3fbf29023185bc6afafee032345f5bff",
-    "responseSha256": "0c173bae924572b5ab3be426e665cca93e4ecc1829570815591348460989e842"
+    "responseSha256": "2b8bca4335455464d73de54c99c7bb10643e95789479125e1cd4ec318a781fbb"
   },
   "floorPlanEndpoints.updateTablePositions": {
     "method": "POST",
@@ -966,7 +966,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "a182b1238b9f650dc6f420e6d8d0dfa044819a3920f5396a6f00d2108e62ffe0",
-    "responseSha256": "1e4c068a13d727ed80ca67559de67c153bb0467880ebf99fee459453fed6982d"
+    "responseSha256": "d3db5c6dc99094ad1d3c145a03180c4cea06dbc563d7c0a2427d901bafb8ff9d"
   },
   "floorPlanEndpoints.assignTable": {
     "method": "POST",
@@ -978,7 +978,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "0b6eef922b1c6fa5e84a26ae3fa85b9dca8457eaaecfd59ec65842e8b2236bf1",
-    "responseSha256": "b5407997920593a0c7c4cce9992278c617f743ce96dc14ff8b36d51dfdb6e836"
+    "responseSha256": "16699710bdfb49d8892cee7310dae9145da7ff01b7b1173562636352c0463e67"
   },
   "floorPlanEndpoints.removeTable": {
     "method": "POST",
@@ -989,7 +989,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "66a877be5a415b8313cb50bc75970264eede157dca01ade646ab196402cc55cd",
-    "responseSha256": "b5407997920593a0c7c4cce9992278c617f743ce96dc14ff8b36d51dfdb6e836"
+    "responseSha256": "16699710bdfb49d8892cee7310dae9145da7ff01b7b1173562636352c0463e67"
   },
   "floorPlanEndpoints.proposal": {
     "method": "POST",
@@ -1001,7 +1001,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "f37930cd56ddb8c30ac974ab71579c0dca36fb0586e2a9ca4f3420afe8d7a8a0",
-    "responseSha256": "5b3c8a103155d0958ab9ea70e3233573e5a74baa2e6eb7cb2863088a8bcff298"
+    "responseSha256": "0f984ca55ad6bb72f02dc9eb47c416a9e81ca9772ac60183940f64e4ef35e2bd"
   },
   "floorPlanEndpoints.delete": {
     "method": "DELETE",
@@ -1023,7 +1023,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "3eb080d7c30cc2164d89e54be7862cb042648919cb9f87a7aea0d188bb637614",
-    "responseSha256": "0e23072ee4e0b8646833649aa27651b63871f2dee5d85b67f8257a86d5b0bf2e"
+    "responseSha256": "9159513047091ec2d4447d247c87165d80f2818de6dd36210eb9938adb4f29a7"
   },
   "tableEndpoints.get": {
     "method": "GET",
@@ -1034,7 +1034,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "3e0b612c31292a7e5d99f963936d7bf51707e8a28e7a3dc335d8fe90b0fd18f4",
-    "responseSha256": "995f5532c045b8457adc4d4db552a89ec4984dac9eb8a296b7eeb99cf4a7a8e2"
+    "responseSha256": "4dc5861a04f6e0c1cff4a630b46bd7603c03de429b4f2c193ae11868071e6233"
   },
   "tableEndpoints.create": {
     "method": "POST",
@@ -1042,6 +1042,7 @@
     "request": {
       "body": [
         "capacity",
+        "features",
         "floorPlanId",
         "location",
         "maxCovers",
@@ -1055,8 +1056,8 @@
     },
     "configAbsent": true,
     "schemaHeadersAbsent": true,
-    "requestSha256": "e7e05564def2a3d9b90424ecf12206465d9d45bd83aea45fe8b3a1db86d641a5",
-    "responseSha256": "55c1cb7d38de97a6db8f85b100b4398e65e60b5b463eced53b25de8ac8339234"
+    "requestSha256": "090c19b5543eca43239ae239964152ebbfa49b9d1651b1b9692a2ff8a1e8d71a",
+    "responseSha256": "706ebf29c5371c486d531a4a45472d62b834ae2ea72da531c3379a75b375fa93"
   },
   "tableEndpoints.update": {
     "method": "PATCH",
@@ -1065,6 +1066,7 @@
       "params": ["id"],
       "body": [
         "capacity",
+        "features",
         "floorPlanId",
         "isActive",
         "location",
@@ -1079,8 +1081,8 @@
     },
     "configAbsent": true,
     "schemaHeadersAbsent": true,
-    "requestSha256": "ffb5b323c33583f474911aaa1aeabfdf0a3ca5b998c6346cae0f8b49331c5e04",
-    "responseSha256": "e68c0f2bd5c4dc7ea114d373760b0175e12bead5e98a4a00b9d149e3dd2ead3b"
+    "requestSha256": "9a9ad76a368c20753fd01ab0cc3ee91bbf3c18c42bdf0c6b0a83e220f9f45764",
+    "responseSha256": "de34ece6f5c9d838e88bf8dc0db899cc99e39f251291b148221fb6a2deb764fc"
   },
   "tableEndpoints.updateStatus": {
     "method": "PATCH",
@@ -1092,7 +1094,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "9d222fcfc7b1275754b91bf34ab924079b7621869c4c96694e4b96f00a3b4763",
-    "responseSha256": "9be7560f0cd30c068e8d10bdb4816c3dc62a5aa1971bca61be58f0d38c741c6b"
+    "responseSha256": "1111507ac123cb3594e705bbfa64f23ea5974f4a5e5aee7d71bad9be407a8ff7"
   },
   "tableEndpoints.delete": {
     "method": "DELETE",
@@ -1147,7 +1149,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "a4a89ce827b400216d16afe4601c0b6d3fbf29023185bc6afafee032345f5bff",
-    "responseSha256": "70b9a01e4e02935d936cba00f4c14f2ab634ddfd491ab282ff9613413368f4ce"
+    "responseSha256": "75c6c9bf46b76ad67a2bc9827c3770546e067cd80f74f0c0262715938a40c5fa"
   },
   "waitlistEndpoints.seat": {
     "method": "PUT",

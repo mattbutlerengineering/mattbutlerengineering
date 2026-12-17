@@ -174,6 +174,9 @@ describe("LaunchStep", () => {
       vi.advanceTimersByTime(1500);
     });
 
+    expect(onCelebrationDone).not.toHaveBeenCalled();
+    expect(screen.getByText(/\/v\/the-grand-cafe$/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     expect(onCelebrationDone).toHaveBeenCalledOnce();
   });
 
@@ -234,7 +237,21 @@ describe("LaunchStep", () => {
       vi.advanceTimersByTime(500);
     });
 
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     expect(onCelebrationDone).toHaveBeenCalledOnce();
+  });
+
+  it("percent-encodes an unusual slug in the reveal URL", async () => {
+    vi.useFakeTimers();
+    renderLaunchStep({ basicInfo: { ...basicInfo, slug: "café" } });
+
+    fireEvent.click(screen.getByText("Launch Venue"));
+    await flushMicrotasks();
+    await act(async () => {
+      vi.advanceTimersByTime(1500);
+    });
+
+    expect(screen.getByText(/\/v\/caf%C3%A9$/)).toBeTruthy();
   });
 
   it("does not celebrate when onLaunch rejects", async () => {
@@ -430,6 +447,7 @@ describe("LaunchStep", () => {
     await act(async () => {
       vi.advanceTimersByTime(1500);
     });
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     expect(onCelebrationDone).toHaveBeenCalledOnce();
   });
 });

@@ -76,7 +76,8 @@ This directory contains Architecture Decision Records (ADRs) documenting signifi
 | [ADR-068](ADR-068-every-route-declares-schema-auth-and-a-rate-limit.md)                 | Every Route Declares a Schema, Auth and a Rate Limit                                             | active                        | 2026-12-14 |
 | [ADR-069](ADR-069-new-migrations-are-scanned-for-locking-hazards-in-repo-audit.md)      | New Migrations Are Scanned for Locking Hazards in repo-audit                                     | active                        | 2026-12-14 |
 | [ADR-070](ADR-070-the-landing-hero-may-play-its-own-night-with-safeguards.md)           | The Landing Hero May Play Its Own Night, With Safeguards                                         | active                        | 2026-12-15 |
-| [ADR-071](ADR-071-every-concept-wears-its-own-sticker-one-icon-language-in-the-app.md)  | Every Concept Wears Its Own Sticker, One Icon Language in the App                                | provisional                   | 2026-12-15 |
+| [ADR-071](ADR-071-every-concept-wears-its-own-sticker-one-icon-language-in-the-app.md)  | Every Concept Wears Its Own Sticker, One Icon Language in the App                                | active                        | 2026-12-15 |
+| [ADR-072](ADR-072-controls-keep-one-quiet-line-icon-style-concepts-wear-stickers.md)    | Controls Keep One Quiet Line-Icon Style; Concepts Wear Stickers                                  | active                        | 2026-12-15 |
 
 ## Format
 

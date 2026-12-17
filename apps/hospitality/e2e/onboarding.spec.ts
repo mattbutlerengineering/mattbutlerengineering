@@ -241,6 +241,7 @@ test.describe("Venue onboarding wizard", () => {
     await mockedPage.getByRole("button", { name: /launch venue/i }).click();
 
     await expect(mockedPage.getByText("Your venue is live — add tables next")).toBeVisible();
+    await mockedPage.getByRole("button", { name: /continue/i }).click();
 
     await expect(mockedPage).toHaveURL(/\/floor-plans\/fp_e2e_created$/);
     await expect(mockedPage.getByRole("heading", { name: "Main Floor" })).toBeVisible();

@@ -4,6 +4,7 @@ import { Button, DropdownMenu, Select, Spinner, Text } from "@mattbutlerengineer
 import { localeRuntime, type LocaleRuntime } from "../../i18n/runtime.js";
 import { SUPPORTED_LOCALES, type LocaleTag } from "../../i18n/locales.js";
 import { MACHINE_TRANSLATION_TAGS } from "./machine-translation-tags.js";
+import { UtilityIcon } from "../../resource-identity/UtilityIcon.js";
 import styles from "./LocalePicker.module.css";
 
 export interface LocalePickerProps {
@@ -79,9 +80,7 @@ export function LocalePicker({
             side={variant === "sidebar" ? "top" : "bottom"}
             trigger={
               <Button variant="ghost" size="sm" className={styles.trigger} aria-label={triggerName}>
-                <Text as="span" aria-hidden>
-                  🌐
-                </Text>
+                <UtilityIcon glyph="language" context="inline" />
                 {!collapsed && (
                   <Text as="span" aria-hidden lang={current}>
                     {currentEndonym}

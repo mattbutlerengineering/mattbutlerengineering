@@ -56,7 +56,7 @@ export function AddDateRow(props: AddDateRowProps) {
   };
 
   return (
-    <fieldset className={styles.row}>
+    <fieldset className={styles.row} data-testid="add-date-row">
       <legend className={styles.legend}>
         {row.name
           ? t("availabilitySpecial.add.rowLegendNamed", { n: index + 1, name: row.name })

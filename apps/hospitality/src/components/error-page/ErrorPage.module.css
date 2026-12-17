@@ -7,6 +7,11 @@
   text-align: center;
 }
 
+/* A short title would otherwise sit at the start of PageHeader's flex row. */
+.container h1 {
+  flex: 1;
+}
+
 .message {
   margin: 0 0 var(--rialto-space-xl) 0;
 }
@@ -48,4 +53,52 @@
 
 .guestLink {
   color: var(--rialto-link-color);
+}
+
+.art {
+  display: block;
+  inline-size: min(100%, 14rem);
+  margin: 0 auto var(--rialto-space-md);
+}
+
+/* Cut paper: flat fills, each sheet lifted off the one behind it. */
+.art path,
+.art circle {
+  filter: drop-shadow(var(--rialto-shadow-sm));
+}
+
+.paperSheet {
+  fill: var(--rialto-surface-recessed);
+}
+
+.paperAccent {
+  fill: var(--rialto-accent);
+}
+
+.paperInk {
+  fill: var(--rialto-text-secondary);
+}
+
+/* An error page that replaces the whole app has no shell to space it. */
+.standalone {
+  padding: var(--rialto-space-xl);
+}
+
+.actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--rialto-space-sm);
+}
+
+.statusLink {
+  display: inline-flex;
+  align-items: center;
+  color: var(--rialto-link-color);
+}
+
+@media (pointer: coarse), (max-width: 1024px) {
+  .statusLink {
+    min-block-size: 44px;
+  }
 }

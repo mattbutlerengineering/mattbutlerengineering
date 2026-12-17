@@ -2,7 +2,8 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { BrowserRouter } from "react-router";
 import { DashboardSidebar } from "./DashboardSidebar.js";
-import type { NavSection } from "../nav-sections.js";
+import { buildNavSections, type NavItem, type NavSection } from "../nav-sections.js";
+import { CONCEPT_IDS } from "../resource-identity/registry.js";
 import { SubnavSlotContext } from "./availability/rail/subnav-slot.js";
 
 describe("DashboardSidebar", () => {
@@ -68,12 +69,62 @@ describe("DashboardSidebar", () => {
       expect(button.querySelector('[data-resource="reservation"][data-identity]')).not.toBeNull();
     });
 
-    it("draws a plain utility icon, with no identity color, for a utility item", () => {
+    it("draws a concept sticker in the neutral slot, never a utility icon, for a concept item (ADR-071)", () => {
       renderSidebar({ sections: identitySections });
       const button = screen.getByRole("button", { name: "Dashboard" });
       expect(button.textContent).toBe("Dashboard");
-      expect(button.querySelector("[data-identity]")).toBeNull();
-      expect(button.querySelector("svg[data-utility-icon]")).not.toBeNull();
+      expect(
+        button.querySelector('svg[data-resource="dashboard"][data-identity="none"]')
+      ).not.toBeNull();
+      expect(button.querySelector("svg[data-utility-icon]")).toBeNull();
+    });
+
+    it("draws the sticker, never a utility icon, for every concept nav item (#12558)", () => {
+      const readiness = (status: "operational" | "setup") => ({
+        status,
+        completedSteps: ["onboarding" as const],
+        nextStep: null,
+        progress: 100,
+      });
+      const built: readonly NavItem[] = [readiness("operational"), readiness("setup")]
+        .flatMap((venue) => buildNavSections(venue, true, undefined, { events: { newCount: 1 } }))
+        .flatMap((section) => section.items)
+        .concat({ id: "chat", label: "Chat", action: { type: "chat" } });
+      const items = [...new Map(built.map((item) => [item.id, item])).values()].filter(
+        (item) => !item.resource
+      );
+      renderSidebar({ sections: [{ items }] });
+
+      const buttons = screen.getAllByRole("button");
+      expect(buttons).toHaveLength(items.length);
+      const drawn = buttons.map((button) => {
+        expect(button.querySelector("svg[data-utility-icon]"), button.textContent).toBeNull();
+        return button.querySelector("svg[data-resource]")?.getAttribute("data-resource");
+      });
+      expect([...drawn].sort()).toEqual([...CONCEPT_IDS].sort());
+    });
+
+    it("draws a line glyph, not a sticker, for a control item (ADR-072)", () => {
+      renderSidebar({
+        sections: [
+          {
+            items: [{ id: "signout", label: "Sign Out", action: { type: "signout" } }],
+          },
+        ],
+      });
+      const button = screen.getByRole("button", { name: "Sign Out" });
+      expect(button.querySelector('svg[data-utility-icon="signout"]')).not.toBeNull();
+      expect(button.querySelector("svg[data-resource]")).toBeNull();
+    });
+
+    it("draws the section chevrons as control glyphs of one style", () => {
+      renderSidebar();
+      const chevrons = document.querySelectorAll('svg[data-utility-icon="chevron"]');
+      expect(chevrons.length).toBeGreaterThan(0);
+      for (const chevron of chevrons) {
+        expect(chevron.getAttribute("stroke-width")).toBe("1.5");
+        expect(chevron.getAttribute("width")).toBe("12");
+      }
     });
   });
 
