@@ -217,6 +217,11 @@ export function ServiceRow({
                 const { pacing: _was, ...rest } = service;
                 onChange(pacing ? { ...rest, pacing } : rest);
               }}
+              buffer={service.bufferMinutes}
+              onBufferChange={(bufferMinutes) => {
+                const { bufferMinutes: _was, ...rest } = service;
+                onChange(bufferMinutes ? { ...rest, bufferMinutes } : rest);
+              }}
               idScope={rowScope(service.id)}
             />
           }

@@ -65,6 +65,9 @@ function toResolved(
     seating: service.seating,
     bookingTypes: service.bookingTypes,
     ...("rules" in service && service.rules?.pacing ? { pacing: service.rules.pacing } : {}),
+    ...("rules" in service && service.rules?.bufferMinutes
+      ? { bufferMinutes: service.rules.bufferMinutes }
+      : {}),
   };
 }
 

@@ -3021,6 +3021,10 @@
       "loadError": "No se pudo cargar por qué este día es así"
     },
     "quickSetup": {
+      "buffer": {
+        "label": "Margen entre turnos (minutos)",
+        "hint": "Minutos que la mesa queda libre cuando se va un grupo, antes de sentar al siguiente. Déjalo vacío para no dejar margen."
+      },
       "pacing": {
         "covers": "Ritmo: cubiertos por franja",
         "hint": "Máximo de cubiertos por franja. Reduce el límite del local para este servicio; déjalo vacío para no limitar.",

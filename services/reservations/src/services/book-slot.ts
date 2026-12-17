@@ -111,6 +111,8 @@ export interface BookSlotIntent<T> {
     bookingWindow?: { member?: boolean };
     /** Limits the booking already carries an override for; see {@link GateRequest.priorOverride}. */
     priorOverride?: { limits: readonly SoftLimit[] };
+    /** Time and table are unchanged: the service buffer does not refuse an old back-to-back pair. */
+    ignoreBuffer?: boolean;
   };
   /**
    * Runs immediately after the lock, before the conflict re-check. Returning a
@@ -259,6 +261,7 @@ async function availabilityVerdict(
     movingFrom: gate.movingFrom,
     bookingWindow: gate.bookingWindow,
     priorOverride: gate.priorOverride,
+    ignoreBuffer: gate.ignoreBuffer,
     excludeReservationId: intent.excludeReservationId,
     excludeHoldId: intent.excludeHoldId,
     excludeSessionId: intent.excludeSessionId,

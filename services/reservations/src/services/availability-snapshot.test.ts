@@ -234,6 +234,15 @@ describe("loadAvailabilitySnapshot", () => {
     expect(paced?.rules).toEqual(pacing);
   });
 
+  it("keeps a service's bufferMinutes when the snapshot is read back", async () => {
+    const rules = { version: 1, bufferMinutes: 20 };
+    const { db } = fakeDb({ scheduleServices: [{ ...goodScheduleService, rules }] });
+    const { snapshot } = await loadAvailabilitySnapshot("v1", "2026-11-05", "2026-11-05", now, {
+      db,
+    });
+    expect(snapshot.config.scheduleServices[0]?.rules).toEqual(rules);
+  });
+
   it("loads a schedule service with an unknown seating version as closed, with a warning", async () => {
     const { db } = fakeDb({
       scheduleServices: [{ ...goodScheduleService, seating: { version: 2, interval: 15 } }],

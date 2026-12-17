@@ -91,6 +91,9 @@ export const RepeatSchema = z.object({
  * (`{}`) parses as no rules. `pacing` caps covers seated per `windowMinutes` for that service; the
  * venue cap and Tonight still apply, so it can only lower what a service accepts.
  */
+/** The longest buffer a service may set between seatings. */
+export const MAX_BUFFER_MINUTES = 120;
+
 export const ServiceRulesSchema = z.strictObject({
   version: z.literal(1).optional(),
   pacing: z
@@ -99,6 +102,8 @@ export const ServiceRulesSchema = z.strictObject({
       windowMinutes: z.number().int().min(1).max(240),
     })
     .optional(),
+  /** Minutes a table stays empty after a booking of this service ends; absent reads as 0. */
+  bufferMinutes: z.number().int().min(0).max(MAX_BUFFER_MINUTES).optional(),
 });
 
 const ServiceHoursFields = {

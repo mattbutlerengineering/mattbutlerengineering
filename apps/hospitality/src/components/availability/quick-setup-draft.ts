@@ -79,6 +79,11 @@ export interface ServiceDraft extends DraftTimes {
    */
   readonly pacing?: ServicePacing;
   /**
+   * Minutes a table stays empty after a booking of this service ends, as the text of the field
+   * (digits; empty or "0" for none). Written to the row's `rules` beside the pacing cap.
+   */
+  readonly bufferMinutes?: string;
+  /**
    * Set when a name chip moved the service off its preset times to follow the others (Late
    * after Dinner), with the times it gave; while they are untouched a change of days re-places it.
    */
@@ -381,10 +386,15 @@ export function draftToConfig(
     const venueServiceId = existing?.venueServiceIds?.[name.toLowerCase()] ?? newId();
     venueServices.push({ id: venueServiceId, name, position });
     const covers = Number.parseInt(service.pacing?.covers ?? "", 10);
-    if (service.pacing && covers >= 1) {
+    const buffer = Number.parseInt(service.bufferMinutes ?? "", 10);
+    const hasPacing = service.pacing !== undefined && covers >= 1;
+    if (hasPacing || buffer >= 1) {
       rulesOf.set(venueServiceId, {
         version: 1,
-        pacing: { covers, windowMinutes: service.pacing.windowMinutes },
+        ...(buffer >= 1 ? { bufferMinutes: buffer } : {}),
+        ...(service.pacing && hasPacing
+          ? { pacing: { covers, windowMinutes: service.pacing.windowMinutes } }
+          : {}),
       });
     }
     week.push({
@@ -472,13 +482,15 @@ export function draftFromConfig(
     const running = week.find((w) => w.venueServiceId === row.venueServiceId);
     if (!venueService || !running) return [];
     const days = WEEK_DISPLAY_ORDER.filter((day) => running.days[day] !== null);
-    const pacing = rows.find((r) => r.venueServiceId === row.venueServiceId)?.rules?.pacing;
+    const rules = rows.find((r) => r.venueServiceId === row.venueServiceId)?.rules;
+    const pacing = rules?.pacing;
     return [
       {
         ...clockTimes(row),
         ...(pacing
           ? { pacing: { covers: String(pacing.covers), windowMinutes: pacing.windowMinutes } }
           : {}),
+        ...(rules?.bufferMinutes ? { bufferMinutes: String(rules.bufferMinutes) } : {}),
         id: newId(),
         name: venueService.name,
         days: days.length === covered.length ? null : days,
