@@ -1094,6 +1094,49 @@ deposits: A booking's deposit status",
     ],
   },
   {
+    "description": "Offer a button to open a dashboard page, record or day when staff ask to see it. It never moves the page itself.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {
+        "focus": {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string",
+            },
+            "kind": {
+              "type": "string",
+            },
+          },
+          "required": [
+            "kind",
+            "id",
+          ],
+          "type": "object",
+        },
+        "focusDate": {
+          "type": "string",
+        },
+        "label": {
+          "type": "string",
+        },
+        "page": {
+          "type": "string",
+        },
+      },
+      "required": [
+        "page",
+        "label",
+      ],
+      "type": "object",
+    },
+    "name": "offer_navigation",
+    "placement": [
+      "core",
+    ],
+  },
+  {
     "description": "Pause ONLINE booking from today until a date or until it is resumed, so guests can't book on the booking widget; phone and staff bookings and existing bookings are untouched. Optionally add a message guests see. Requires confirmation. To undo, use resume_online_booking. For only the rest of tonight use change_tonight_availability.",
     "inputSchema": {
       "$schema": "http://json-schema.org/draft-07/schema#",

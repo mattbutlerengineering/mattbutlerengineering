@@ -7,8 +7,14 @@
 import { tool } from "ai";
 import type { ToolSet } from "ai";
 import { z } from "zod";
+import { CHAT_PAGE_NAMES } from "./gen-agent-pages.js";
 
-export const CONVERSATION_TOOL_NAMES = ["suggest_followups", "ask_choice", "propose_plan"] as const;
+export const CONVERSATION_TOOL_NAMES = [
+  "suggest_followups",
+  "ask_choice",
+  "propose_plan",
+  "offer_navigation",
+] as const;
 
 export type ConversationEvent =
   | { readonly type: "suggestions"; readonly items: readonly string[] }
@@ -25,6 +31,14 @@ export type ConversationEvent =
   | {
       readonly type: "plan";
       readonly steps: readonly { readonly id: string; readonly label: string }[];
+    }
+  | {
+      /** A button the user taps to go to a page; the client builds the path and never navigates alone. */
+      readonly type: "navigation";
+      readonly page: string;
+      readonly focus?: { readonly kind: string; readonly id: string };
+      readonly focusDate?: string;
+      readonly label: string;
     };
 
 const text = (max: number) => z.string().trim().min(1).max(max);
@@ -48,6 +62,18 @@ const choiceInput = z
     path: ["recommended"],
   });
 const planInput = z.object({ steps: z.array(step).min(2).max(8) });
+
+const FOCUS_KINDS = ["reservation", "floorPlan", "menu"] as const;
+
+const navigationInput = z.object({
+  page: z.enum(CHAT_PAGE_NAMES),
+  focus: z.object({ kind: z.enum(FOCUS_KINDS), id: z.string().regex(/^[\w-]{1,64}$/) }).optional(),
+  focusDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .optional(),
+  label: text(60),
+});
 
 const failure = (what: string, error: z.ZodError) => ({
   error: `${what} not shown: ${error.issues[0]?.message ?? "invalid input"}. Fix the input and call again, or answer in text.`,
@@ -111,6 +137,30 @@ export function createConversationTools(): ToolSet {
         const parsed = planInput.safeParse(input);
         if (!parsed.success) return failure("Plan", parsed.error);
         return { event: { type: "plan", steps: unique(parsed.data.steps, (s) => s.id) } };
+      },
+    }),
+    offer_navigation: tool({
+      description:
+        "Offer a button to open a dashboard page, record or day when staff ask to see it. It never moves the page itself.",
+      inputSchema: z.object({
+        page: z.string(),
+        focus: z.object({ kind: z.string(), id: z.string() }).optional(),
+        focusDate: z.string().optional(),
+        label: z.string(),
+      }),
+      execute: async (input) => {
+        const parsed = navigationInput.safeParse(input);
+        if (!parsed.success) return failure("Button", parsed.error);
+        const { page, focus, focusDate, label } = parsed.data;
+        return {
+          event: {
+            type: "navigation",
+            page,
+            ...(focus ? { focus } : {}),
+            ...(focusDate ? { focusDate } : {}),
+            label,
+          },
+        };
       },
     }),
   };

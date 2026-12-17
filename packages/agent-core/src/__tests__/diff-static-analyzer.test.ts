@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { describe, it, expect } from "vitest";
 import { analyzeDiff, formatViolations, ANALYSIS_RULES } from "../diff-static-analyzer.js";
 
@@ -240,6 +242,30 @@ describe("new rules", () => {
     const result = analyzeDiff(diff);
     expect(result.violations.some((v) => v.rule === "no-empty-catch")).toBe(false);
   });
+
+  it("detects a non-null assertion", () => {
+    const diff = makeDiff("src/utils.ts", ["const value = foo!.bar;"]);
+    const result = analyzeDiff(diff);
+    expect(result.violations.some((v) => v.rule === "no-non-null-assertion")).toBe(true);
+  });
+
+  it("does not flag strict inequality (!==)", () => {
+    const diff = makeDiff("src/utils.ts", ["if (a !== b) { doThing(); }"]);
+    const result = analyzeDiff(diff);
+    expect(result.violations.some((v) => v.rule === "no-non-null-assertion")).toBe(false);
+  });
+
+  it("does not flag loose inequality (!=) with no space before the operator", () => {
+    const diff = makeDiff("src/utils.ts", ["if (count!=0) { doThing(); }"]);
+    const result = analyzeDiff(diff);
+    expect(result.violations.some((v) => v.rule === "no-non-null-assertion")).toBe(false);
+  });
+
+  it("does not flag strict inequality (!==) with no space before the operator", () => {
+    const diff = makeDiff("src/utils.ts", ["if (a!==b) { doThing(); }"]);
+    const result = analyzeDiff(diff);
+    expect(result.violations.some((v) => v.rule === "no-non-null-assertion")).toBe(false);
+  });
 });
 
 describe("ANALYSIS_RULES", () => {
@@ -253,6 +279,17 @@ describe("ANALYSIS_RULES", () => {
       expect(rule.pattern).toBeInstanceOf(RegExp);
       expect(rule.message).toBeTruthy();
       expect(["warning", "error"]).toContain(rule.severity);
+    }
+  });
+
+  it("each rule has at least one dedicated test referencing its id", () => {
+    const testFileSource = readFileSync(fileURLToPath(import.meta.url), "utf-8");
+    for (const rule of ANALYSIS_RULES) {
+      const referenceCount = testFileSource.split(`"${rule.id}"`).length - 1;
+      expect(
+        referenceCount,
+        `rule "${rule.id}" has no test referencing it — a new rule must ship with a test`
+      ).toBeGreaterThan(0);
     }
   });
 });
