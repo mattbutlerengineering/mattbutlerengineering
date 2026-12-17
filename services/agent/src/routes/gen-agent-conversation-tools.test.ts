@@ -102,3 +102,49 @@ describe("conversationEventOfResult", () => {
     expect(conversationEventOfResult("propose_plan", { error: "x" })).toBeUndefined();
   });
 });
+
+describe("offer_navigation", () => {
+  it("yields a navigation event for a known page and date", async () => {
+    const out = await run("offer_navigation", {
+      page: "timeline",
+      focusDate: "2026-12-18",
+      label: "  Open Friday's timeline ",
+    });
+    expect(conversationEventOfResult("offer_navigation", out)).toEqual({
+      type: "navigation",
+      page: "timeline",
+      focusDate: "2026-12-18",
+      label: "Open Friday's timeline",
+    });
+  });
+
+  it("carries a focus record", async () => {
+    const out = await run("offer_navigation", {
+      page: "timeline",
+      focus: { kind: "reservation", id: "res-1" },
+      label: "Open the booking",
+    });
+    expect(conversationEventOfResult("offer_navigation", out)).toMatchObject({
+      focus: { kind: "reservation", id: "res-1" },
+    });
+  });
+
+  it("refuses an unknown page with a sentence that names the next step", async () => {
+    const out = (await run("offer_navigation", { page: "billing", label: "Open billing" })) as {
+      error: string;
+    };
+    expect(out.error).toMatch(/not shown/);
+    expect(out.error).toMatch(/answer in text/);
+    expect(conversationEventOfResult("offer_navigation", out)).toBeUndefined();
+  });
+
+  it.each([
+    [{ page: "timeline", focusDate: "Friday", label: "Go" }],
+    [{ page: "timeline", label: "" }],
+    [{ page: "timeline", label: "x".repeat(61) }],
+    [{ page: "timeline", focus: { kind: "reservation", id: "../x" }, label: "Go" }],
+  ])("rejects %j", async (input) => {
+    const out = await run("offer_navigation", input);
+    expect(out).toHaveProperty("error");
+  });
+});

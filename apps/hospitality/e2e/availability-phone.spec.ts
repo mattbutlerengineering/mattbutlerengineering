@@ -191,6 +191,8 @@ test.describe("the first screen", () => {
   test("a desktop keeps its controls on two rows, with date navigation on one line", async ({
     mockedPage: page,
   }) => {
+    // Measure the regular layout, without the independent "Next 7 days" holiday notices.
+    await page.clock.setFixedTime(new Date("2026-12-10T12:00:00Z"));
     await mockAvailability(page);
     await open(page, DESKTOP);
     const first = await days(page).first().boundingBox();

@@ -213,6 +213,7 @@ function isVisibleGenEvent(event: GenStreamEvent): boolean {
     case "element":
     case "resource_card":
     case "suggestions":
+    case "navigation":
     case "question":
     case "plan":
     case "action_request":

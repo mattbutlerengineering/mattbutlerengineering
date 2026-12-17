@@ -1395,6 +1395,12 @@
           "required": false,
           "description": "Adds a microphone button to the composer for dictation. It appears only where the browser\ncan listen. What is heard lands in the composer for staff to review; nothing is sent.",
           "default": "false"
+        },
+        {
+          "name": "onNavigate",
+          "type": "((target: ChatNavigationTarget) => void) | undefined",
+          "required": false,
+          "description": "Called when staff tap a button the agent offered to open a page (the `navigation` event).\nThe host builds the path from the target and moves the router; the panel never navigates\nitself. Without it no button shows."
         }
       ],
       "slots": [],
