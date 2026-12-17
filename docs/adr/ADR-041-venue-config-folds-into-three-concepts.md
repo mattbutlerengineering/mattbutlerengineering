@@ -18,11 +18,11 @@ A Manager meets eight overlapping concepts when setting availability: schedules,
 
 A venue configures three things:
 
-- **Weekly schedule.** Services per weekday, each with hours, last seating, seating times, channels, party range, turn times and pacing.
+- **Weekly schedule.** Services per weekday, each with hours, last seating, seating times, channels, party range, turn times, pacing and a buffer between seatings (`bufferMinutes`, 0 to 120, default 0). The work in #10478 must carry `bufferMinutes` when it migrates the config.
 - **Date exception.** One record for a date or range: closed, different hours, or another schedule. The most specific one wins, and a conflict is refused when it is saved.
 - **Block.** Closes a time window for a venue, service, section, table or channel. Tonight changes are blocks with an expiry. A block only closes; it does not lower pacing.
 
-Limits only tighten on the way down. A service can lower the venue's pacing or party range and can never raise it.
+Limits only tighten on the way down. A service can lower the venue's pacing or party range and can never raise it. The buffer follows the same rule: it only adds time between seatings, never shortens the turn time, and is set per service with no venue-wide value.
 
 ## Consequences
 
