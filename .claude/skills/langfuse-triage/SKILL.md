@@ -14,7 +14,7 @@ Bad chat turn to GitHub issue pipeline for `/api/gen/*` chat (#11653). Reads sco
 
 ## Workflow
 
-1. **Fetch scores** from the last 24 h: `GET /api/public/v2/scores?name=tool-error` and `?name=user-feedback` (Basic auth, public key as user). A thumbs-down is a `user-feedback` score of value 0.
+1. **Fetch scores** from the last 24 h: `GET /api/public/v3/scores?fields=subject&name=tool-error` and `&name=user-feedback` (Basic auth, public key as user; v2 returns 410, #12643; trace id is `subject.id`). A thumbs-down is a `user-feedback` score of value 0 (or `false`).
 2. **Select** with `selectBadTurns` from `scripts/langfuse-triage.mjs`: one entry per trace id, reasons `tool-error` and/or `thumbs-down`. Cap at 3 issues per run.
 3. **Dedup** each trace id: search `langfuse`-labeled GitHub issues in every state (open and closed), then call `decideLangfuseDedup`. If the search cannot run, pass `null`: the decision is skip, never file.
 4. **File** `bug,langfuse` issues, `ready` only if the cause is actionable from ids alone. Body holds the trace id line `**Langfuse trace:** <32 hex>`, the reasons, the route, the score timestamp and the Langfuse UI link. Never include prompt text, response text or feedback comments: a reader opens the trace in Langfuse.
