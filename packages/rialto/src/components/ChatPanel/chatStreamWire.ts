@@ -1,6 +1,7 @@
 import type {
   ChatRemote,
   ChatMessage,
+  ChatNavigation,
   ChatQuestion,
   ChatMessageElement,
   DomainContext,
@@ -40,6 +41,7 @@ export interface NDJSONLine {
     | "sources"
     | "suggestions"
     | "question"
+    | "navigation"
     | "plan";
   traceId?: string;
   /** With `plan`: the plan staff answer by id. */
@@ -71,6 +73,30 @@ export interface NDJSONLine {
   options?: unknown;
   multi?: boolean;
   allowOther?: boolean;
+  /** `navigation` event: see `toNavigation`. */
+  page?: string;
+  focus?: unknown;
+  focusDate?: string;
+  label?: string;
+}
+
+/** A `navigation` event with a page and a label, else null. Malformed focus parts are dropped. */
+export function toNavigation(line: NDJSONLine): ChatNavigation | null {
+  if (line.type !== "navigation" || !line.page || !line.label) return null;
+  const focus = line.focus as Record<string, unknown> | null | undefined;
+  const hasFocus =
+    typeof focus === "object" &&
+    focus !== null &&
+    typeof focus.kind === "string" &&
+    typeof focus.id === "string";
+  return {
+    label: line.label,
+    target: {
+      page: line.page,
+      ...(hasFocus ? { focus: { kind: focus.kind as string, id: focus.id as string } } : {}),
+      ...(typeof line.focusDate === "string" ? { focusDate: line.focusDate } : {}),
+    },
+  };
 }
 
 /** The text of a `suggestions` event: the non-empty strings, or none if malformed. */

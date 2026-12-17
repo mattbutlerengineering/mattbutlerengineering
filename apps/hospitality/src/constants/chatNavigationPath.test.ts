@@ -1,0 +1,53 @@
+// @vitest-environment node
+import { describe, expect, it } from "vitest";
+import { CHAT_PAGES } from "./chatPageContext.js";
+import { chatNavigationPath } from "./chatNavigationPath.js";
+
+describe("chatNavigationPath (#12619)", () => {
+  it("opens a day on the timeline", () => {
+    expect(chatNavigationPath({ page: "timeline", focusDate: "2026-12-18" })).toBe(
+      "/timeline?date=2026-12-18"
+    );
+  });
+
+  it("selects a reservation on the timeline", () => {
+    expect(
+      chatNavigationPath({ page: "timeline", focus: { kind: "reservation", id: "res_1" } })
+    ).toBe("/timeline?selected=res_1");
+  });
+
+  it("opens the dated pages on their day and drops a malformed date", () => {
+    expect(chatNavigationPath({ page: "briefing", focusDate: "2026-12-18" })).toBe(
+      "/briefing?date=2026-12-18"
+    );
+    expect(chatNavigationPath({ page: "night", focusDate: "Friday" })).toBe("/night");
+  });
+
+  it("ignores a date on a page that does not show a day", () => {
+    expect(chatNavigationPath({ page: "guests", focusDate: "2026-12-18" })).toBe("/guests");
+  });
+
+  it("opens a menu by id and refuses an unsafe id", () => {
+    expect(chatNavigationPath({ page: "menus", focus: { kind: "menu", id: "m1" } })).toBe(
+      "/menus/m1"
+    );
+    expect(chatNavigationPath({ page: "menus", focus: { kind: "menu", id: "../x" } })).toBe(
+      "/menus"
+    );
+  });
+
+  it("sends availability and floor plans to their views", () => {
+    expect(chatNavigationPath({ page: "availability" })).toBe("/availability");
+    expect(chatNavigationPath({ page: "floor-plans" })).toBe("/availability/floor-plans");
+  });
+
+  it("returns null for a page the app does not know", () => {
+    expect(chatNavigationPath({ page: "billing" })).toBeNull();
+  });
+
+  it("builds a path for every page the agent can name", () => {
+    for (const page of CHAT_PAGES) {
+      expect(chatNavigationPath({ page })).toMatch(/^\//);
+    }
+  });
+});
