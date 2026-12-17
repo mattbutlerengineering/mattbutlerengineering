@@ -9,6 +9,7 @@ import {
 import {
   checkPacingForSlot,
   checkTableConflict,
+  type ConflictBuffer,
   estimateDuration,
   filterSuitableTables,
   type EngineSettings,
@@ -83,6 +84,8 @@ export interface BookingRequest {
    * date, so the closure no longer refuses the move. Table blocks and limits still apply.
    */
   movingFrom?: Date;
+  /** Walk-ins and unchanged bookings keep their table inside the buffer; only overlap refuses. */
+  ignoreBuffer?: boolean;
 }
 
 /** Seatings from opening to last seating — never at or after close, so judge accepts every one. */
@@ -141,6 +144,41 @@ export function blockedTableIdsAt(snapshot: AvailabilitySnapshot, start: Date): 
   return blockedTables(resolveDay(snapshot, owner.serviceDate), owner.minute);
 }
 
+/**
+ * The buffer rule for a new booking in `service`: its own buffer when it ends first, and for
+ * an existing booking the buffer of the service that owns its start today (ADR-029). A booking
+ * outside every service has none. Null when no service sets a buffer, so the plain overlap
+ * check runs unchanged.
+ */
+function conflictBufferFor(
+  snapshot: AvailabilitySnapshot,
+  service: ResolvedService | undefined
+): ConflictBuffer | undefined {
+  if (!snapshot.config.scheduleServices.some((s) => (s.rules?.bufferMinutes ?? 0) > 0)) {
+    return undefined;
+  }
+  const cache = new Map<number, number>();
+  return {
+    forNew: service?.bufferMinutes ?? 0,
+    forExisting: (startTime) => {
+      const key = startTime.getTime();
+      const hit = cache.get(key);
+      if (hit !== undefined) return hit;
+      const minutes = owningServiceDay(snapshot, startTime)?.planned.bufferMinutes ?? 0;
+      cache.set(key, minutes);
+      return minutes;
+    },
+  };
+}
+
+/** The buffer rule for a new booking starting at `start`: its owning service's buffer when it ends first. */
+export function conflictBufferAt(
+  snapshot: AvailabilitySnapshot,
+  start: Date
+): ConflictBuffer | undefined {
+  return conflictBufferFor(snapshot, owningServiceDay(snapshot, start)?.planned);
+}
+
 export function freeTables(
   snapshot: BookingSnapshot,
   day: ResolvedDaySummary,
@@ -148,16 +186,20 @@ export function freeTables(
   partySize: number,
   start: Date,
   now: Date,
-  requestedEnd?: Date
+  requestedEnd?: Date,
+  skipBuffer = false
 ): EngineTable[] {
   const end =
     requestedEnd ??
     new Date(start.getTime() + estimateDuration(partySize, snapshot.settings) * MS_PER_MINUTE);
   const blocked = blockedTables(day, minute);
+  const buffer = skipBuffer
+    ? undefined
+    : conflictBufferFor(snapshot, day.services.find(containing(minute)));
   return filterSuitableTables(snapshot.tables, partySize).filter(
     (t) =>
       !blocked.has(t.id) &&
-      !checkTableConflict(t.id, start, end, snapshot.reservations, snapshot.holds, now)
+      !checkTableConflict(t.id, start, end, snapshot.reservations, snapshot.holds, now, buffer)
   );
 }
 
@@ -287,7 +329,8 @@ export function tableVerdict(
     request.partySize,
     request.start,
     now,
-    request.end
+    request.end,
+    request.ignoreBuffer
   );
   if (request.tableId === undefined) return free.length > 0 ? null : hard("conflict");
   // Blocked first: strand checks judge a bare snapshot with no tables and rely on this reason.

@@ -1038,6 +1038,74 @@ describe("availabilityService.findBestTable", () => {
     expect(result!.id).toBe("t-open");
   });
 
+  it("picks another table rather than one inside its service's buffer", async () => {
+    const tables = [
+      makePrismaTable({ id: "t-just-freed", priority: 10 }),
+      makePrismaTable({ id: "t-open", priority: 5 }),
+    ];
+    vi.mocked(prisma.table.findMany).mockResolvedValueOnce(tables as never);
+    // Booked 17:00-18:30 local (EDT); the new party starts at 18:30 local.
+    vi.mocked(prisma.reservation.findMany).mockResolvedValueOnce([
+      {
+        id: "res-1",
+        tableId: "t-just-freed",
+        startTime: new Date("2026-05-05T21:00:00Z"),
+        endTime: new Date("2026-05-05T22:30:00Z"),
+        partySize: 2,
+      },
+    ] as never);
+    vi.mocked(prisma.reservationHold.findMany).mockResolvedValueOnce([] as never);
+    stubOpenVenue();
+    vi.mocked(prisma.schedule.findMany).mockResolvedValueOnce([
+      {
+        id: "s1",
+        venueId: VENUE_ID,
+        name: "Regular",
+        kind: "regular",
+        isRegular: true,
+        archivedAt: null,
+      },
+    ] as never);
+    vi.mocked(prisma.venueService.findMany).mockResolvedValueOnce([
+      { id: "vs1", venueId: VENUE_ID, name: "Dinner", position: 0, archivedAt: null },
+    ] as never);
+    vi.mocked(prisma.scheduleService.findMany).mockResolvedValueOnce([
+      {
+        id: "ss1",
+        venueId: VENUE_ID,
+        scheduleId: "s1",
+        venueServiceId: "vs1",
+        opensAt: 1020,
+        lastSeatingAt: 1140,
+        closesAt: 1200,
+        seating: { version: 1, interval: 30 },
+        bookingTypes: ["online", "phone"],
+        rules: { version: 1, bufferMinutes: 15 },
+      },
+    ] as never);
+    vi.mocked(prisma.scheduleAssignment.findMany).mockResolvedValueOnce([
+      {
+        id: "a1",
+        venueId: VENUE_ID,
+        scheduleId: "s1",
+        weekdays: [2],
+        startsOn: null,
+        endsOn: null,
+        precedence: 0,
+      },
+    ] as never);
+
+    const result = await availabilityService.findBestTable(
+      VENUE_ID,
+      "2026-05-05",
+      new Date("2026-05-05T22:30:00Z"),
+      new Date("2026-05-06T00:00:00Z"),
+      2
+    );
+
+    expect(result!.id).toBe("t-open");
+  });
+
   it("skips tables with conflicting reservations", async () => {
     const tables = [
       makePrismaTable({ id: "t-booked", priority: 10 }),

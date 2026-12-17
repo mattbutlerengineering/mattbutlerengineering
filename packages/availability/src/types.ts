@@ -20,6 +20,8 @@ export interface ResolvedService extends Pick<
   name: string;
   /** This service's own pacing cap (covers per window); the venue cap and Tonight still apply. */
   pacing?: { covers: number; windowMinutes: number };
+  /** Minutes a table stays empty after a booking of this service ends; absent means 0. */
+  bufferMinutes?: number;
 }
 
 export const WEEKDAYS = [

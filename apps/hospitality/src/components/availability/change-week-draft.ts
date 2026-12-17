@@ -36,6 +36,7 @@ function serviceKey(service: ServiceDraft) {
     service.blocks.map((b) => [sorted(b.days), b.opens, b.lastSeating, b.closes, keptKey(b)]),
     keptKey(service),
     service.pacing?.covers ? [service.pacing.covers, service.pacing.windowMinutes] : null,
+    Number.parseInt(service.bufferMinutes ?? "", 10) || 0,
   ]);
 }
 
