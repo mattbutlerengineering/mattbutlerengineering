@@ -30,6 +30,10 @@ export interface ChatQuestion {
   multi?: boolean;
   /** Offer an Other text field. */
   allowOther?: boolean;
+  /** `value` of the option the agent recommends. */
+  recommended?: string;
+  /** One line on why it is recommended. */
+  recommendedReason?: string;
 }
 
 /**

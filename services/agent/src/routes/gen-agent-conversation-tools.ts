@@ -19,6 +19,8 @@ export type ConversationEvent =
       readonly options: readonly { readonly id: string; readonly label: string }[];
       readonly multi?: boolean;
       readonly allowOther?: boolean;
+      readonly recommended?: number;
+      readonly why?: string;
     }
   | {
       readonly type: "plan";
@@ -30,12 +32,19 @@ const option = z.object({ id: text(40), label: text(60) });
 const step = z.object({ id: text(40), label: text(80) });
 
 const suggestInput = z.object({ items: z.array(text(60)).min(1).max(3) });
-const choiceInput = z.object({
-  prompt: text(140),
-  options: z.array(option).min(2).max(6),
-  multi: z.boolean().optional(),
-  allowOther: z.boolean().optional(),
-});
+const choiceInput = z
+  .object({
+    prompt: text(140),
+    options: z.array(option).min(2).max(6),
+    multi: z.boolean().optional(),
+    allowOther: z.boolean().optional(),
+    recommended: z.number().int().min(0).optional(),
+    why: text(100).optional(),
+  })
+  .refine((v) => v.recommended === undefined || v.recommended < v.options.length, {
+    message: "recommended must be the position of one listed option",
+    path: ["recommended"],
+  });
 const planInput = z.object({ steps: z.array(step).min(2).max(8) });
 
 const failure = (what: string, error: z.ZodError) => ({
@@ -65,18 +74,19 @@ export function createConversationTools(): ToolSet {
       },
     }),
     ask_choice: tool({
-      description:
-        "Ask one clarifying question with 2 to 6 options when a missing detail blocks a write.",
+      description: "Ask one clarifying question with 2 to 6 options when a detail is missing..",
       inputSchema: z.object({
         prompt: z.string(),
         options: z.array(z.object({ id: z.string(), label: z.string() })),
         multi: z.boolean().optional(),
         allowOther: z.boolean().optional(),
+        recommended: z.number().optional(),
+        why: z.string().optional(),
       }),
       execute: async (input) => {
         const parsed = choiceInput.safeParse(input);
         if (!parsed.success) return failure("Question", parsed.error);
-        const { prompt, options, multi, allowOther } = parsed.data;
+        const { prompt, options, multi, allowOther, recommended, why } = parsed.data;
         return {
           event: {
             type: "question",
@@ -85,6 +95,8 @@ export function createConversationTools(): ToolSet {
             options: unique(options, (o) => o.id),
             ...(multi !== undefined ? { multi } : {}),
             ...(allowOther !== undefined ? { allowOther } : {}),
+            ...(recommended !== undefined ? { recommended } : {}),
+            ...(why !== undefined ? { why } : {}),
           },
         };
       },
