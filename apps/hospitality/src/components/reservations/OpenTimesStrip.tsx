@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, Text } from "@mattbutlerengineering/rialto";
 import type { TimeSlot } from "@mbe/types";
@@ -37,6 +38,19 @@ export function nearestOpenSlots(
     .map((x) => x.slot);
 }
 
+/** Memoized wrapper so a re-render with the same slots/time/zone skips the re-sort. */
+export function useNearestOpenSlots(
+  slots: readonly TimeSlot[],
+  requested: string,
+  timeZone: string | undefined,
+  limit: number = NEAREST_LIMIT
+): TimeSlot[] {
+  return useMemo(
+    () => nearestOpenSlots(slots, requested, timeZone, limit),
+    [slots, requested, timeZone, limit]
+  );
+}
+
 interface OpenTimesStripProps {
   slots: readonly TimeSlot[];
   partySize: number;
@@ -55,13 +69,13 @@ export function OpenTimesStrip({
 }: OpenTimesStripProps) {
   const { t } = useTranslation();
   const fmt = useVenueFormat();
+  const shown = useNearestOpenSlots(slots, selectedTime, fmt.timeZone);
 
   if (slots.length === 0) {
     return (
       <Text color="secondary">{t("newReservation.check.openTimesNone", { count: partySize })}</Text>
     );
   }
-  const shown = nearestOpenSlots(slots, selectedTime, fmt.timeZone);
   const requestedIsOpen = shown.some(
     (slot) => wallTimeInputValue(slot.time, fmt.timeZone) === selectedTime
   );
