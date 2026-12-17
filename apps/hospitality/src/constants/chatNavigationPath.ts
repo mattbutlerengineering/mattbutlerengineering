@@ -1,4 +1,5 @@
 import { availabilityPath } from "../components/availability/availability-address.js";
+import { openFormOffer } from "../components/form-chat/form-offer.js";
 import { CHAT_PAGES } from "./chatPageContext.js";
 
 /**
@@ -17,6 +18,8 @@ export interface ChatNavigationInput {
   readonly page: string;
   readonly focus?: { readonly kind: string; readonly id: string };
   readonly focusDate?: string;
+  /** A form to open prefilled (#12620); the user saves in the form. */
+  readonly form?: { readonly id: string; readonly data: Readonly<Record<string, string>> };
 }
 
 function withParams(path: string, params: Readonly<Record<string, string | undefined>>): string {
@@ -49,4 +52,14 @@ export function chatNavigationPath(target: ChatNavigationInput): string | null {
     default:
       return withParams(`/${page}`, { date });
   }
+}
+
+/** A tap on the agent's button: the offered form, prefilled, else the page. Unknown pages do nothing. */
+export function openChatNavigation(
+  target: ChatNavigationInput,
+  navigate: (path: string) => void
+): void {
+  if (target.form && openFormOffer(target.form, navigate)) return;
+  const path = chatNavigationPath(target);
+  if (path) navigate(path);
 }

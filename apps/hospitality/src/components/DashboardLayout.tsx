@@ -23,7 +23,7 @@ import {
 } from "../constants/copilotContext.js";
 import { useChatStorageKey } from "../hooks/useChatStorageKey.js";
 import { useChatRemote } from "../hooks/useChatRemote.js";
-import { chatNavigationPath } from "../constants/chatNavigationPath.js";
+import { openChatNavigation } from "../constants/chatNavigationPath.js";
 import { useDescribeChatTool } from "../constants/chatToolLabel.js";
 import { useRefreshingChatStream } from "../hooks/useRefreshingChatStream.js";
 import { useChatFeedback } from "../hooks/useChatFeedback.js";
@@ -171,11 +171,8 @@ function DashboardLayoutInner() {
   const sessionCopy = getSessionLapseCopy(t);
   const navigate = useNavigate();
   // The agent offers; staff tap. Nothing here moves the page on its own (#12619).
-  const openChatNavigation = useCallback(
-    (target: Parameters<typeof chatNavigationPath>[0]) => {
-      const path = chatNavigationPath(target);
-      if (path) navigate(path);
-    },
+  const onChatNavigate = useCallback(
+    (target: Parameters<typeof openChatNavigation>[0]) => openChatNavigation(target, navigate),
     [navigate]
   );
   const location = useLocation();
@@ -591,7 +588,7 @@ function DashboardLayoutInner() {
                 describeTool={describeChatTool}
                 onFeedback={sendChatFeedback}
                 resourceIcon={chatResourceIcon}
-                onNavigate={openChatNavigation}
+                onNavigate={onChatNavigate}
               />
             </div>
           )}
