@@ -134,7 +134,9 @@ export const Drawer = forwardRef<HTMLDivElement, DrawerProps>(function Drawer(
     // Toasts live outside the drawer and consume this same width from the root.
     const root = document.documentElement;
     root.style.setProperty("--rialto-toast-drawer-width", widthOverride);
-    return () => root.style.removeProperty("--rialto-toast-drawer-width");
+    return () => {
+      root.style.removeProperty("--rialto-toast-drawer-width");
+    };
   }, [widthOverride]);
 
   function commitWidth(next: number | null) {

@@ -28,7 +28,8 @@
   top: 0;
   inset-inline-end: 0;
   bottom: 0;
-  width: var(--rialto-drawer-resized-width, min(400px, calc(100vw - 48px)));
+  --rialto-drawer-resized-width: min(400px, calc(100vw - 48px));
+  width: var(--rialto-drawer-resized-width);
   border-inline-start: 1px solid var(--rialto-border);
   border-radius: var(--rialto-radius-soft) 0 0 var(--rialto-radius-soft);
   box-shadow:
@@ -211,7 +212,8 @@
 }
 
 .resizeHandle:focus-visible {
-  outline: none;
+  outline: 2px solid transparent;
+  outline-offset: -2px;
 }
 
 .resizeHandle:focus-visible::before {
