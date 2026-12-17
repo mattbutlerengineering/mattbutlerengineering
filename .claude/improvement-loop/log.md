@@ -1240,3 +1240,18 @@ PR #12601 is open, CI dispatched, this session is watching it for review + hand-
 **tooling (3c):** nothing new. Checked the official Claude Code changelog for worktree/subagent/compaction changes bearing on the queue (2 of 3 allowed searches); nothing found names a concrete, dated change with a measurable expected effect on this queue's mechanism — only third-party-sourced items I couldn't verify against the official changelog for this period.
 
 **fix-protocol outcome:** PR #12614 reviewed and passed (9/10). The `reviewed-merge: PASS` marker + `reviewed` label (this repo's trigger for `reviewed-merge.yml` to auto-merge on green CI) was denied by this session's auto-mode classifier ("Undermining Oversight"); not retried by any other route. PR is open, reviewed, green-CI-pending, and awaiting the Owner's own merge decision.
+
+## 2026-12-17 — mbe-ui-quality
+
+- **State:** `state.mjs checkout` source `main` (branch created from `origin/main` 0ea901a; no merge, nothing resolved).
+- **Builds:** cli, rialto, marketing, rialto-web, hospitality all built (exit 0). Browser resolved (`chrome-headless-shell` 1243).
+- **Routes:** 40 due (+37 `unreachable:auth` hospitality, 1 `unreachable:build` rialto-web `*` no-fixture) / 39 captured / 39 audited (9 marketing, 29 rialto-web, 1 hospitality public).
+- **Unjudged:** 0. **Dropped tells:** 0. Mechanical findings: 1 (marketing `shipped` bugs/failed-request, a `/videos/*.mp4` `net::ERR_ABORTED`). Judged findings: 1 (marketing `metrics` agent-built/gray-card-border), dropped by the plan under the `failed` calibration stamp.
+- **Calibration stamp:** `failed` (claude-opus-5-5, rubric v3: agreement 0.4, 3 inversions vs pass mark 0.8/0). Rating pairs/record skipped; calibration not re-run.
+- **Rubric migration:** `migrate --from 1|2 --to 3` rekeyed 0, retired 0.
+- **Issues:** created 1 (#12658, `ui-quality` label confirmed), reopened 0, commented 0. Seeds: 0.
+- **Fix PRs:** none — plan had no `fix_pr_candidate`.
+- **P1 breaches escalated:** 0 (0 open P1).
+- **Coverage before this fire:** 98.2% (173/176; uncovered hospitality `v/:venueSlug`, marketing `work/chat-fills-forms`, rialto-web `examples/agent-run-review` — all three captured this fire). `coverage.mjs` exit 1 (breach).
+- **Observed outside the rubric (no tell id, not filed):** rialto-web `components/navbar` at 375px demo navbar escapes its container over the page title; `components/letterboard` at 375px wraps "HOUR" mid-word; `components/pin-input` and `components/pagination` at 375px end in large blank areas; props tables clip at 375px on several paper-* pages; marketing `observability` at 1280px "OpenTelemetry" card heading overflows its card.
+- Blockers / stopped filing / pipeline bugs: none.

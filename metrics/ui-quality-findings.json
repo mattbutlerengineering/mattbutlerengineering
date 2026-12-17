@@ -823,5 +823,14 @@
     "first_seen": "2026-12-14",
     "last_seen": "2026-12-14",
     "escalated_at": null
+  },
+  "marketing|shipped|r3|bugs/failed-request": {
+    "issue": 12658,
+    "carrier": "issue",
+    "state": "open",
+    "severity": "P2",
+    "first_seen": "2026-12-17",
+    "last_seen": "2026-12-17",
+    "escalated_at": null
   }
 }
