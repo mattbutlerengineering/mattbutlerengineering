@@ -1,8 +1,8 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, renderHook, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { TimeSlot } from "@mbe/types";
-import { OpenTimesStrip, nearestOpenSlots } from "./OpenTimesStrip.js";
+import { OpenTimesStrip, nearestOpenSlots, useNearestOpenSlots } from "./OpenTimesStrip.js";
 
 function slot(hhmm: string): TimeSlot {
   return { time: new Date(`2026-04-10T${hhmm}:00`).toISOString(), available: true };
@@ -43,6 +43,32 @@ describe("nearestOpenSlots", () => {
     expect(out.map((s) => s.time)).toEqual(
       [night[3], night[4], night[5], night[6], night[7], night[8]].map((s) => s?.time)
     );
+  });
+});
+
+describe("useNearestOpenSlots", () => {
+  it("keeps the same array reference across re-renders when its inputs are unchanged", () => {
+    const slots = EVENING.map(slot);
+    const { result, rerender } = renderHook(
+      ({ selectedTime }: { selectedTime: string }) =>
+        useNearestOpenSlots(slots, selectedTime, undefined),
+      { initialProps: { selectedTime: "19:00" } }
+    );
+    const first = result.current;
+    rerender({ selectedTime: "19:00" });
+    expect(result.current).toBe(first);
+  });
+
+  it("recomputes when the requested time changes", () => {
+    const slots = EVENING.map(slot);
+    const { result, rerender } = renderHook(
+      ({ selectedTime }: { selectedTime: string }) =>
+        useNearestOpenSlots(slots, selectedTime, undefined),
+      { initialProps: { selectedTime: "19:00" } }
+    );
+    const first = result.current;
+    rerender({ selectedTime: "20:00" });
+    expect(result.current).not.toBe(first);
   });
 });
 
