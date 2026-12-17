@@ -97,7 +97,7 @@ export const ANALYSIS_RULES: readonly AnalysisRule[] = [
   },
   {
     id: "no-non-null-assertion",
-    pattern: /\w+!/,
+    pattern: /\w+!(?!=)/,
     message: "Avoid non-null assertion (!) — use optional chaining or type narrowing",
     severity: "warning",
     fileGlob: "*.{ts,tsx}",
