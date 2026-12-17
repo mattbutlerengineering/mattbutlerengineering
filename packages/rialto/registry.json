@@ -4643,7 +4643,7 @@
     },
     {
       "name": "MasterOverride",
-      "description": "A safety-cover toggle: a hinged protective cover flips up to reveal a\ntwo-position switch beneath. Designed for destructive or irreversible actions\nthat warrant a deliberate, tactile commitment — the digital equivalent of a\nmissile-silo arming switch.",
+      "description": "A safety-cover toggle: a hinged protective cover flips up to reveal a\nlatching push button beneath. Designed for destructive or irreversible actions\nthat warrant a deliberate, tactile commitment — the digital equivalent of a\nmissile-silo arming switch.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [
         {
@@ -4661,7 +4661,7 @@
           "name": "label",
           "type": "string",
           "required": true,
-          "description": "Accessible name for the switch (also shown above the bezel)"
+          "description": "Accessible name for the switch (also shown below the bezel)"
         },
         {
           "name": "description",
@@ -4743,7 +4743,7 @@
           "name": "labelLength",
           "type": "number | undefined",
           "required": false,
-          "description": "When `labelTransition=\"splitflap\"`, the fixed cell count for the display."
+          "description": "When `labelTransition=\"splitflap\"`, the fixed cell count for the display. More cells than\nthe bezel can show legibly (7 at sm, 10 at md, 12 at lg) falls back to the fade label."
         },
         {
           "name": "feedback",

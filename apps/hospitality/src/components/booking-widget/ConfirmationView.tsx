@@ -29,6 +29,11 @@ export interface ConfirmationViewProps {
    * `venueConfig.ianaTimezone`, then device-local, if omitted (#4976).
    */
   venueTimezone?: string;
+  /**
+   * The page was restored from the back-forward cache and the reservation
+   * has not been re-read yet. Hide the frozen CONFIRMED stamp until it has.
+   */
+  revalidating?: boolean;
 }
 
 /** Builds the .ics content and triggers a same-tab file download. */
@@ -51,6 +56,7 @@ export function ConfirmationView({
   cancellationPolicySummary,
   venueConfig,
   venueTimezone,
+  revalidating = false,
 }: ConfirmationViewProps) {
   const specialRequestsId = useId();
   const requests = specialRequestsText(reservation.notes);
@@ -62,16 +68,37 @@ export function ConfirmationView({
   });
   const formattedDate = format.formatLongDateWithYear(reservation.date);
   const formattedTime = format.formatTime(reservation.startTime);
+  // A confirmation rendered before any status is known (the moment of booking)
+  // is still a live reservation. Only a terminal status replaces that screen.
+  const cancelled = reservation.status === "CANCELLED";
+  const active =
+    !cancelled && reservation.status !== "COMPLETED" && reservation.status !== "NO_SHOW";
+
+  if (revalidating) {
+    return (
+      <div className={styles.container}>
+        <Text variant="display" as="h2" align="center" role="status">
+          {t("bookingWidget.confirmation.checking")}
+        </Text>
+      </div>
+    );
+  }
 
   return (
     <div className={styles.container}>
       <div>
         <Text variant="display" as="h2" align="center">
-          {t("bookingWidget.confirmation.title")}
+          {active
+            ? t("bookingWidget.confirmation.title")
+            : cancelled
+              ? t("manageReservation.cancelled")
+              : t("bookingWidget.confirmation.notActive")}
         </Text>
-        <Text variant="caption" color="secondary" align="center">
-          {t("bookingWidget.confirmation.subtitle")}
-        </Text>
+        {active && (
+          <Text variant="caption" color="secondary" align="center">
+            {t("bookingWidget.confirmation.subtitle")}
+          </Text>
+        )}
       </div>
 
       {/* The keepsake: a stamped ticket that tears its stub */}
@@ -93,7 +120,15 @@ export function ConfirmationView({
               {venueConfig.name}
             </Text>
           )}
-          <PaperStamp>{t("bookingWidget.confirmation.stamp")}</PaperStamp>
+          {active ? (
+            <PaperStamp>{t("bookingWidget.confirmation.stamp")}</PaperStamp>
+          ) : (
+            cancelled && (
+              <PaperStamp tone="danger">
+                {t("bookingWidget.confirmation.cancelledStamp")}
+              </PaperStamp>
+            )
+          )}
         </Stack>
       </PaperTicket>
 
@@ -180,7 +215,7 @@ export function ConfirmationView({
       )}
 
       {/* Deposit authorization notice */}
-      {depositAmountCents != null && depositAmountCents > 0 && (
+      {active && depositAmountCents != null && depositAmountCents > 0 && (
         <div className={styles.detailsCard}>
           <Text variant="label" as="h3" className={styles.detailsTitle}>
             {t("bookingWidget.confirmation.deposit")}
@@ -194,7 +229,7 @@ export function ConfirmationView({
       )}
 
       {/* Cancellation policy summary */}
-      {cancellationPolicySummary && (
+      {active && cancellationPolicySummary && (
         <div className={styles.detailsCard}>
           <Text variant="label" as="h3" className={styles.detailsTitle}>
             {t("bookingWidget.confirmation.cancellationPolicy")}
@@ -206,14 +241,14 @@ export function ConfirmationView({
       )}
 
       {/* Contact info note */}
-      {contact && (
+      {active && contact && (
         <Text variant="caption" color="secondary" align="center" className={styles.contactLine}>
           {t("bookingWidget.confirmation.contactLine", { contact })}
         </Text>
       )}
 
       {/* Add to calendar — hidden until venue config (name + timezone) is available */}
-      {venueConfig && (
+      {active && venueConfig && (
         <div className={styles.detailsCard}>
           <Text variant="label" as="h3" className={styles.detailsTitle}>
             {t("bookingWidget.calendar.title")}
@@ -245,11 +280,11 @@ export function ConfirmationView({
         </div>
       )}
 
-      {manageToken && <PartyInviteCard token={manageToken} />}
+      {active && manageToken && <PartyInviteCard token={manageToken} />}
 
       {/* Actions */}
       <div className={styles.actions}>
-        {cancellationUrl && (
+        {active && cancellationUrl && (
           <Button
             variant="ghost"
             onClick={() => {

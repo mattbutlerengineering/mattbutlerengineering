@@ -1838,7 +1838,10 @@
       "cancellationPolicy": "Politique d’annulation",
       "contactLine": "Aucun courriel ni texto de confirmation n’est envoyé pour cette réservation, alors conservez ces détails. L’établissement a {{contact}} à votre réservation.",
       "cancel": "Annuler la réservation",
-      "another": "Faire une autre réservation"
+      "another": "Faire une autre réservation",
+      "checking": "Vérification de votre réservation…",
+      "cancelledStamp": "Annulée",
+      "notActive": "Cette réservation n’est plus confirmée."
     },
     "specialRequests": {
       "label": "Demandes spéciales",

@@ -52,7 +52,11 @@ Run `node scripts/detect-instruction-rot.mjs` and `node scripts/check-doc-freshn
 
 File `ready` issues, with self-contained acceptance criteria, only for rot you found but could NOT safely fix (needs a decision, or the correct behaviour is genuinely unclear).
 
-If nothing is rotten: report that and end. Zero changes is a successful run — never pad the PR with cosmetic rewording to look productive.
+If nothing is rotten: report that and go to step 5. Zero changes is a successful run — never pad the PR with cosmetic rewording to look productive.
+
+## 5. FINAL STEP — heartbeat, on every fire without exception
+
+As your very last action, post exactly one comment on issue #6211 (an intentionally CLOSED issue; comment anyway, do not reopen it) using `gh api -X POST repos/mattbutlerengineering/mattbutlerengineering/issues/6211/comments -F body=@<file>` (write the body to a file first; the gh CLI's GraphQL-backed subcommands return HTTP 403 in this sandbox), with this exact body: the FIRST line is `heartbeat: mbe-doc-rot <YYYY-MM-DD> <ok|noop|throttled|error> [note]` and the hidden marker `<!-- mbe-automation -->` on its own LAST line, never first. `<YYYY-MM-DD>` is today's UTC date; use `ok` when you opened a PR or filed an issue (name them in the note), `noop` when nothing was rotten (that is still a successful run), `error` if the sweep could not complete, `throttled` if you were rate-limited. The liveness sensor (scripts/routine-liveness.mjs) reads these comments, so a fire that posts no line reads as dark.
 
 ## Constraints
 

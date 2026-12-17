@@ -340,6 +340,7 @@ export function BookingWidget({
           manageToken={data.manageToken ?? undefined}
           venueConfig={data.venueConfig}
           venueTimezone={venueTimezone}
+          revalidating={data.confirmationRevalidating}
         />
       )}
 

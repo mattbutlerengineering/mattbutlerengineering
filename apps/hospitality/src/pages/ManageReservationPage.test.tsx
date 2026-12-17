@@ -98,6 +98,10 @@ const validVenue = {
   slug: "the-oak-table",
   ianaTimezone: "America/Los_Angeles",
   phone: "+15035551234",
+  modificationCutoffHours: null as number | null,
+  maxPartySizeChange: null as number | null,
+  // The manage route always sends this key, null when the venue has no note.
+  tonightNote: null as string | null,
 };
 
 const validReservation = {
@@ -121,6 +125,8 @@ function makeManagedPayload(
   return {
     data: {
       reservation: { ...validReservation, ...overrides.reservation },
+      venueCancellation: null,
+      guestSignals: { late: 0, arrived: 0 },
       venue: overrides.venue === null ? null : { ...validVenue, ...overrides.venue },
     },
   };

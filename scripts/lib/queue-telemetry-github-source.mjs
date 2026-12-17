@@ -7,6 +7,8 @@
  */
 
 import { execFileSync } from "node:child_process";
+import { decideFastPath } from "../fast-path-decision.mjs";
+import { loadSourceClassifier } from "./source-classifier.mjs";
 
 // Three published verdict formats, one alternative each (#9308):
 //   `Review gate (inline): **PASS 9/10** — ...` -- legacy; the verdict is the
@@ -60,12 +62,36 @@ function defaultGhApi(path) {
 
 const REPO = "repos/{owner}/{repo}";
 
+// Loaded once from source (null when this Node cannot) so fetchPrFacts stays
+// synchronous; a null classifier fails closed: no PR is read as fast-path.
+const sourceClassifier = await loadSourceClassifier();
+
+const FILES_PAGE = 100;
+
+/**
+ * Was this merged, verdict-less PR a low-risk fast-path merge (no review by
+ * design, #12602)? Same decision `merge-guard.mjs` makes. Fails closed on no
+ * classifier or a file list that may be truncated at one page.
+ */
+function isFastPathMerge(prNumber, pr, { ghApi, classifier }) {
+  if (!classifier) return false;
+  const files = (ghApi(`${REPO}/pulls/${prNumber}/files?per_page=${FILES_PAGE}`) ?? []).map(
+    (f) => f.filename
+  );
+  if (files.length >= FILES_PAGE) return false;
+  const labels = (pr.labels ?? []).map((l) => l.name);
+  return decideFastPath({ files, labels, freshness: { trusted: true }, classifier }).fastPath;
+}
+
 /**
  * @param {number} prNumber
  * @param {{ ghApi?: (path: string) => any }} [opts] - injected REST reader
  * @returns {Promise<object>|object} never throws; `{ error }` on failure
  */
-export function fetchPrFacts(prNumber, { ghApi = defaultGhApi } = {}) {
+export function fetchPrFacts(
+  prNumber,
+  { ghApi = defaultGhApi, classifier = sourceClassifier } = {}
+) {
   try {
     const pr = ghApi(`${REPO}/pulls/${prNumber}`);
     const state = pr.merged_at ? "MERGED" : pr.state === "open" ? "OPEN" : "CLOSED";
@@ -80,12 +106,18 @@ export function fetchPrFacts(prNumber, { ghApi = defaultGhApi } = {}) {
     }
 
     const comments = ghApi(`${REPO}/issues/${prNumber}/comments?per_page=100`);
+    const reviewerVerdict = parseReviewerVerdict((comments ?? []).map((c) => c.body));
+    const fastPath =
+      state === "MERGED" &&
+      reviewerVerdict === null &&
+      isFastPathMerge(prNumber, pr, { ghApi, classifier });
     return {
       state,
       mergedAt: pr.merged_at ?? null,
       commitCount: Number.isInteger(pr.commits) ? pr.commits : null,
       ciGateFirstPass: firstPass,
-      reviewerVerdict: parseReviewerVerdict((comments ?? []).map((c) => c.body)),
+      reviewerVerdict,
+      ...(fastPath ? { fastPath: true } : {}),
     };
   } catch (err) {
     const message = String(err?.message ?? err);

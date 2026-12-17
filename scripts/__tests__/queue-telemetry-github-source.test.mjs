@@ -126,6 +126,39 @@ describe("fetchPrFacts", () => {
     expect(calls.some((p) => p.includes("/commits/later/"))).toBe(false);
   });
 
+  // #12602: no verdict comment + low-risk files = merged on the fast path.
+  const lowRisk = { qualifiesForLowRiskFastPath: () => true, reviewersForDiff: () => [] };
+  const noVerdict = (extra = {}) =>
+    makeApi({
+      "/issues/7/comments": [{ body: "codecov report" }],
+      "/pulls/7/files": [{ filename: "docs/a.md" }],
+      ...extra,
+    });
+
+  it("flags fastPath for a merged PR with no verdict and a low-risk diff (#12602)", async () => {
+    const { ghApi } = noVerdict();
+    const facts = await fetchPrFacts(7, { ghApi, classifier: lowRisk });
+    expect(facts.fastPath).toBe(true);
+    expect(facts.reviewerVerdict).toBeNull();
+  });
+
+  it("does not flag fastPath when the classifier says the diff is not low risk", async () => {
+    const { ghApi } = noVerdict();
+    const risky = { ...lowRisk, qualifiesForLowRiskFastPath: () => false };
+    expect((await fetchPrFacts(7, { ghApi, classifier: risky })).fastPath).toBeUndefined();
+  });
+
+  it("fails closed without a classifier or when the file list may be truncated", async () => {
+    const { ghApi } = noVerdict();
+    expect((await fetchPrFacts(7, { ghApi, classifier: null })).fastPath).toBeUndefined();
+    const many = noVerdict({
+      "/pulls/7/files": Array.from({ length: 100 }, (_, i) => ({ filename: `docs/${i}.md` })),
+    });
+    expect(
+      (await fetchPrFacts(7, { ghApi: many.ghApi, classifier: lowRisk })).fastPath
+    ).toBeUndefined();
+  });
+
   it("uses only REST paths", async () => {
     const { ghApi, calls } = makeApi();
     await fetchPrFacts(7, { ghApi });

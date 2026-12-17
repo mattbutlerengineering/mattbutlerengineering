@@ -3,6 +3,7 @@ import { buildApp } from "../app.js";
 import type { DomainServices } from "../services/domain-services.js";
 import type { FastifyInstance } from "fastify";
 import { generateManageToken } from "./public-reservations.js";
+import { ManageReservationLookupSchema } from "@mbe/types";
 
 vi.mock("../notifications/index.js", () => {
   class MockResendNotificationAdapter {
@@ -153,6 +154,13 @@ describe("GET /public/v1/reservations/manage (night-of venue fields)", () => {
     expect(venue.tonightNote).toBe("Patio's open, dress warm");
     expect(JSON.stringify(venue)).not.toContain("nope");
     expect(JSON.stringify(venue)).not.toContain("oak.example");
+    const parsed = ManageReservationLookupSchema.safeParse(response.json().data);
+    expect(parsed.success ? parsed.data.venue?.tonightNote : parsed.error.issues).toBe(
+      "Patio's open, dress warm"
+    );
+    if (parsed.success) {
+      expect(parsed.data.venue?.address).toEqual(venue.address);
+    }
   });
 
   it("reports how many signals the reservation has already sent, so the page can disable capped buttons", async () => {
