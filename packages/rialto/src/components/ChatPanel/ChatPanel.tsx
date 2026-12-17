@@ -28,6 +28,7 @@ import { Drawer } from "../Drawer/Drawer.js";
 import { PromptStarters, type Starter } from "../PromptStarters/PromptStarters.js";
 import { FollowUpChips } from "../FollowUpChips/FollowUpChips.js";
 import { ChoiceCard } from "../ChoiceCard/ChoiceCard.js";
+import { Button } from "../Button/Button.js";
 import { useChatStream, type ChatStreamFn } from "./useChatStream.js";
 import type {
   ChatFeedback,
@@ -39,7 +40,7 @@ import type {
 import type { ChatMessageElement, PendingAction } from "./useChatStream.js";
 import { sanitizeElementProps } from "./sanitize.js";
 import { noteText } from "./noteText.js";
-import type { ActivityStep, PlanState } from "./types.js";
+import type { ActivityStep, ChatNavigationTarget, PlanState } from "./types.js";
 import styles from "./ChatPanel.module.css";
 import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
 import { useMotionPreset } from "../../providers/useMotionPreset";
@@ -239,6 +240,12 @@ export interface ChatPanelProps {
    * can listen. What is heard lands in the composer for staff to review; nothing is sent.
    */
   voiceInput?: boolean;
+  /**
+   * Called when staff tap a button the agent offered to open a page (the `navigation` event).
+   * The host builds the path from the target and moves the router; the panel never navigates
+   * itself. Without it no button shows.
+   */
+  onNavigate?: (target: ChatNavigationTarget) => void;
 }
 
 export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function ChatPanel(
@@ -266,6 +273,7 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
     onUndo,
     onHandoff,
     handoffDraft,
+    onNavigate,
     voiceInput = false,
   },
   ref
@@ -674,6 +682,17 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
               onAnswer={(answer) => sendGuided(answer.text)}
               onSkip={() => sendGuided(t.choiceSkip)}
             />
+          </div>
+        )}
+        {onNavigate && lastReply?.navigation && (
+          <div className={styles.followUps}>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => onNavigate(lastReply.navigation!.target)}
+            >
+              {lastReply.navigation.label}
+            </Button>
           </div>
         )}
         {lastReply?.followUps && !lastReply.question && (

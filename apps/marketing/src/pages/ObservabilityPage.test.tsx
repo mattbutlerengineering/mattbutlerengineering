@@ -67,4 +67,35 @@ describe("ObservabilityPage", () => {
     // h1.heading beats Heading's .size1 (one class) whichever bundle order wins.
     expect(narrow).toMatch(/h1\.heading\s*\{[^}]*font-size:\s*var\(--rialto-text-3xl\)/);
   });
+
+  it("steps tool titles down below 375px so OpenTelemetry fits the card", () => {
+    // Heading size 2 is text-3xl (~47.8px, Bricolage). "OpenTelemetry" paints
+    // ~311px wide inside a ~254px heading box at 320px and runs past the card.
+    // The 480px rule only steps the h1. This step-down stays under the 375px
+    // visual baseline, where the word already sits inside the card.
+    const css = readFileSync(join(__dirname, "ObservabilityPage.module.css"), "utf8");
+    const narrow = narrowToolNameRule(css);
+    expect(narrow, "expected a max-width query under 375px covering h2.toolName").not.toBe("");
+    // h2.toolName beats Heading's .size2 whichever stylesheet order wins.
+    expect(narrow).toMatch(/h2\.toolName\s*\{[^}]*font-size:\s*var\(--rialto-text-2xl\)/);
+    expect(narrow).toMatch(/overflow-wrap:\s*anywhere/);
+    const aboveTheFold = css.replace(
+      /@media\s*\([^)]*max-width:\s*(?:3[0-6]\d|37[0-4])px[^)]*\)\s*\{[\s\S]*?\n\}/g,
+      ""
+    );
+    expect(aboveTheFold).not.toMatch(/h2\.toolName[\s\S]*font-size:\s*var\(--rialto-text-2xl\)/);
+  });
 });
+
+/** Body of a max-width query at 320–374px that restyles `h2.toolName`. */
+function narrowToolNameRule(css: string): string {
+  const blocks = css.matchAll(/@media\s*\(([^)]*)\)\s*\{([\s\S]*?)\n\}/g);
+  for (const [, condition, body] of blocks) {
+    const max = condition?.match(/max-width:\s*(\d+)px/);
+    if (max === null || max === undefined) continue;
+    const width = Number(max[1]);
+    if (width < 320 || width > 374) continue;
+    if (body?.includes("h2.toolName")) return body;
+  }
+  return "";
+}
