@@ -67,20 +67,24 @@ const FONT_FILES: Record<string, Buffer> = Object.fromEntries(
 const isFontRequest = (url: URL) =>
   url.hostname === "fonts.googleapis.com" || url.hostname === "fonts.gstatic.com";
 
+async function routeFrozenFonts(page: Page) {
+  await page.route(isFontRequest, (route) => {
+    const url = new URL(route.request().url());
+    if (url.hostname === "fonts.googleapis.com") {
+      return route.fulfill({ status: 200, contentType: "text/css", body: FONT_CSS });
+    }
+    const font = FONT_FILES[url.pathname.split("/").pop() ?? ""];
+    return font === undefined
+      ? route.abort()
+      : route.fulfill({ status: 200, contentType: "font/woff2", body: font });
+  });
+}
+
 test.describe("Chat scripted turns, visual", () => {
   for (const { recording, settled } of TURNS) {
     for (const { width, height } of VIEWPORTS) {
       test(`${recording} @ ${width}x${height}`, async ({ mockedPage: page }) => {
-        await page.route(isFontRequest, (route) => {
-          const url = new URL(route.request().url());
-          if (url.hostname === "fonts.googleapis.com") {
-            return route.fulfill({ status: 200, contentType: "text/css", body: FONT_CSS });
-          }
-          const font = FONT_FILES[url.pathname.split("/").pop() ?? ""];
-          return font === undefined
-            ? route.abort()
-            : route.fulfill({ status: 200, contentType: "font/woff2", body: font });
-        });
+        await routeFrozenFonts(page);
         await routeChatStream(page, [loadRecording(recording)]);
         await page.setViewportSize({ width, height });
         await page.emulateMedia({ reducedMotion: "reduce" });
@@ -98,4 +102,17 @@ test.describe("Chat scripted turns, visual", () => {
       });
     }
   }
+});
+
+test("resized staff chat drawer and resize handle", async ({ mockedPage: page }) => {
+  await routeFrozenFonts(page);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("timeline");
+  await page.getByRole("button", { name: "Chat", exact: true }).click();
+  const drawer = page.getByRole("dialog", { name: "Chat" });
+  await drawer.getByRole("separator", { name: "Resize chat" }).press("End");
+  await expect(drawer).toHaveCSS("width", "720px");
+  await page.evaluate(() => document.fonts.ready);
+  await expect(drawer).toHaveScreenshot("chat-drawer-resized@1280x720.png");
 });

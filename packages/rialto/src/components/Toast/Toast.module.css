@@ -219,7 +219,7 @@
   }
 
   :global(body:has([data-rialto-drawer="right-default"])) .container {
-    inset-inline-end: calc(400px + var(--rialto-space-lg));
+    inset-inline-end: calc(var(--rialto-toast-drawer-width, 400px) + var(--rialto-space-lg));
   }
 
   :global(body:has([data-rialto-drawer="right-wide"])) .container {

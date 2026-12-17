@@ -1299,6 +1299,12 @@
           "default": "true"
         },
         {
+          "name": "drawerResize",
+          "type": "{ storageKey: string; label: string; } | undefined",
+          "required": false,
+          "description": "Resizing preferences for the drawer. Ignored when `standalone`."
+        },
+        {
           "name": "registry",
           "type": "ComponentRegistry | undefined",
           "required": false
@@ -2948,6 +2954,12 @@
             "full",
             "wide"
           ]
+        },
+        {
+          "name": "resize",
+          "type": "{ storageKey: string; label: string; } | undefined",
+          "required": false,
+          "description": "Enables resizing for the default end-side drawer on viewports at least 600px wide."
         }
       ],
       "slots": [
