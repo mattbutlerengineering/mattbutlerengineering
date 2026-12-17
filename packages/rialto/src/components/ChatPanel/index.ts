@@ -16,11 +16,4 @@ export type {
 } from "./useChatStream.js";
 export { HandoffCard } from "./HandoffCard.js";
 export type { HandoffCardProps, HandoffPhase } from "./HandoffCard.js";
-export type {
-  DomainContext,
-  DomainContextSchema,
-  ChatNavigation,
-  ChatNavigationTarget,
-  HandoffDraft,
-  HandoffRequest,
-} from "./types.js";
+export type { DomainContext, DomainContextSchema, HandoffDraft, HandoffRequest } from "./types.js";

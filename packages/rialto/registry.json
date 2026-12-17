@@ -1250,20 +1250,6 @@
       "slots": []
     },
     {
-      "name": "ChatNavigation",
-      "description": "A button the agent offers (the `navigation` event). Staff tap it; nothing moves on its own.",
-      "importPath": "@mattbutlerengineering/rialto",
-      "props": [],
-      "slots": []
-    },
-    {
-      "name": "ChatNavigationTarget",
-      "description": "Where a navigation button goes. The host turns it into a path; rialto never navigates.",
-      "importPath": "@mattbutlerengineering/rialto",
-      "props": [],
-      "slots": []
-    },
-    {
       "name": "ChatPanel",
       "description": "An assistant chat with streamed replies, proposals to confirm and result cards.",
       "importPath": "@mattbutlerengineering/rialto",
