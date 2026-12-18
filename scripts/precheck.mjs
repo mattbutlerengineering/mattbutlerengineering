@@ -30,8 +30,13 @@ export function parseArgs(argv) {
   return new Set(argv);
 }
 
+// arch-audit and drift both need @mbe/cli built; main() builds it once, up
+// front, so the two lanes never run a second concurrent cache-miss tsc build
+// of the same packages (#12763 — doubled CPU time for duplicated work).
+const BUILD_CLI = "pnpm build --filter '@mbe/cli...'";
+
 const DRIFT =
-  "pnpm build --filter '@mbe/cli...' >/dev/null && pnpm graph >/dev/null && pnpm generate:dep-graph >/dev/null && git diff --exit-code --stat -- docs/architecture/dependency-graph.md infrastructure/worker/dep-graph.json";
+  "pnpm graph >/dev/null && pnpm generate:dep-graph >/dev/null && git diff --exit-code --stat -- docs/architecture/dependency-graph.md infrastructure/worker/dep-graph.json";
 
 export function buildLanes(flags) {
   if (flags.has("--typecheck-only"))
@@ -44,7 +49,7 @@ export function buildLanes(flags) {
   lanes.push(
     {
       name: "arch-audit",
-      cmd: "pnpm check:mcp-servers && pnpm build --filter '@mbe/cli...' && pnpm --filter @mbe/cli start check-adr && pnpm --filter @mbe/cli start check-deps",
+      cmd: "pnpm check:mcp-servers && pnpm --filter @mbe/cli start check-adr && pnpm --filter @mbe/cli start check-deps",
     },
     { name: "drift", cmd: DRIFT }
   );
@@ -60,6 +65,11 @@ export function buildLanes(flags) {
       cmd: "s1=0; s2=0; pnpm --dir scripts test || s1=$?; pnpm turbo test:coverage --concurrency=2 --filter='...[origin/main]' --filter='!@mbe/scripts' || s2=$?; exit $((s1 || s2))",
     });
   return lanes;
+}
+
+/** True when any lane this run will fire (arch-audit, drift) needs @mbe/cli built first. */
+export function needsCliBuild(flags) {
+  return buildLanes(flags).some((l) => l.name === "arch-audit" || l.name === "drift");
 }
 
 // Lanes use repo-relative paths, so always run from the repo root (the Bash
@@ -88,6 +98,10 @@ async function main() {
       cwd: ROOT,
       stdio: "inherit",
     });
+    if (r.status !== 0) process.exit(1);
+  }
+  if (needsCliBuild(flags)) {
+    const r = spawnSync("bash", ["-c", BUILD_CLI], { cwd: ROOT, stdio: "inherit" });
     if (r.status !== 0) process.exit(1);
   }
   const results = await Promise.all(buildLanes(flags).map(runLane));
