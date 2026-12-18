@@ -55,6 +55,21 @@ export const REPO_AUDIT_CHECKS = [
   { name: "check-circular-deps", command: "node", args: ["scripts/check-circular-deps.js"] },
   { name: "check-dep-versions", command: "node", args: ["scripts/check-dep-versions.js"] },
   { name: "check-env-sync", command: "node", args: ["scripts/check-env-sync.js"] },
+  {
+    name: "check-automation-labels-documented",
+    command: "node",
+    args: ["scripts/check-automation-labels-documented.mjs"],
+  },
+  {
+    name: "check-mcp-json-wiring-documented",
+    command: "node",
+    args: ["scripts/check-mcp-json-wiring-documented.mjs"],
+  },
+  {
+    name: "check-agents-reference-package-list",
+    command: "node",
+    args: ["scripts/check-agents-reference-package-list.mjs"],
+  },
   { name: "check-service-bindings", command: "node", args: ["scripts/check-service-bindings.js"] },
   {
     name: "check-analytics-bindings",
@@ -103,6 +118,11 @@ export const REPO_AUDIT_CHECKS = [
   { name: "check-schema-compat", command: "node", args: ["scripts/check-schema-compat.js"] },
   { name: "check-ci-dispatch", command: "node", args: ["scripts/check-ci-dispatch.mjs"] },
   { name: "check-sri-built", command: "node", args: ["scripts/check-sri-built.mjs"] },
+  {
+    name: "check-hospitality-e2e-specs",
+    command: "node",
+    args: ["scripts/check-hospitality-e2e-specs.mjs"],
+  },
   {
     name: "check-pipe-to-shell-pipefail",
     command: "node",

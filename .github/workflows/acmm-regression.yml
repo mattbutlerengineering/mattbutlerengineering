@@ -190,6 +190,7 @@ jobs:
             docs/autonomous-work-log.md
             apps/marketing/public/acmm-report.json
             apps/marketing/public/metrics.json
+            apps/marketing/public/sensor-report.json
           labels: auto-merge
 
       - name: Dispatch CI on the automation branch

@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   checkFreshness,
   selectRecentAgentChanges,
+  syncSensorReportAcmm,
   transformBehavioral,
 } from "../generate-metrics-json.mjs";
 
@@ -191,5 +192,40 @@ describe("transformBehavioral", () => {
     };
     expect(transformBehavioral(nullRevert, { now: NOW }).agentPrRevertRate).toBeNull();
     expect(transformBehavioral(base, { now: NOW }).agentPrRevertRate).toBe(0);
+  });
+});
+
+describe("syncSensorReportAcmm (#12713)", () => {
+  const metrics = {
+    level: 5,
+    levelName: "Semi-Automated",
+    summary: { detected: 83, total: 83 },
+  };
+
+  it("copies detected/total from the metrics summary into sensors.acmm", () => {
+    const report = {
+      sensors: { acmm: { available: true, criteria_met: 74, criteria_total: 83, last_run: "x" } },
+    };
+    const next = syncSensorReportAcmm(report, metrics);
+    expect(next.sensors.acmm).toMatchObject({
+      available: true,
+      level: 5,
+      level_name: "Semi-Automated",
+      criteria_met: 83,
+      criteria_total: 83,
+      last_run: "x",
+    });
+  });
+
+  it("leaves every other sensor untouched and does not mutate its input", () => {
+    const report = { sensors: { acmm: { criteria_met: 1 }, ci: { passRate: 9 } } };
+    const next = syncSensorReportAcmm(report, metrics);
+    expect(next.sensors.ci).toEqual({ passRate: 9 });
+    expect(report.sensors.acmm.criteria_met).toBe(1);
+  });
+
+  it("returns the report unchanged when it has no sensors.acmm block", () => {
+    const report = { sensors: {} };
+    expect(syncSensorReportAcmm(report, metrics)).toEqual(report);
   });
 });

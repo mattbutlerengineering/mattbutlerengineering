@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures.js";
 import { pickBookingDate } from "./booking-date.js";
 import { localDay } from "./local-day.js";
+import { cancelledMessage } from "./manage-reservation-messages.js";
 
 // Back from manage must not restore the confirmation frozen at booking time.
 // The confirmation step does not change the URL, and Cancel Reservation leaves
@@ -163,15 +164,12 @@ async function expectNotStaleConfirmation(page: Page): Promise<void> {
   await expect(page.getByRole("heading", { name: "Reservation Confirmed!" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Cancel Reservation" })).toHaveCount(0);
   await expect(
-    page
-      .getByText("This reservation has been cancelled.")
+    cancelledMessage(page)
       .or(page.getByRole("button", { name: "Find Available Times" }))
       .or(page.getByText("Checking your reservation…"))
   ).toBeVisible();
   await expect(
-    page
-      .getByText("This reservation has been cancelled.")
-      .or(page.getByRole("button", { name: "Find Available Times" }))
+    cancelledMessage(page).or(page.getByRole("button", { name: "Find Available Times" }))
   ).toBeVisible();
 }
 
@@ -188,14 +186,14 @@ test.describe("Back after managing a reservation", () => {
     await mockedPage.getByRole("button", { name: "Cancel Reservation" }).click();
     const dialog = mockedPage.getByRole("dialog");
     await dialog.getByRole("button", { name: "Cancel Reservation" }).click();
-    await expect(mockedPage.getByText("This reservation has been cancelled.")).toBeVisible();
+    await expect(cancelledMessage(mockedPage)).toBeVisible();
 
     await mockedPage.goBack();
     await expectNotStaleConfirmation(mockedPage);
 
     await mockedPage.goForward();
     await expect(mockedPage).toHaveURL(/reservations\/manage/);
-    await expect(mockedPage.getByText("This reservation has been cancelled.")).toBeVisible();
+    await expect(cancelledMessage(mockedPage)).toBeVisible();
     await expect(mockedPage.getByRole("button", { name: "Cancel Reservation" })).toHaveCount(0);
   });
 

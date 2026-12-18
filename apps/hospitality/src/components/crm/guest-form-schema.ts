@@ -1,6 +1,6 @@
 import type { TFunction } from "i18next";
 import { z } from "zod";
-import { hasGuestContact } from "@mbe/types";
+import { hasGuestContact, isValidGuestPhone } from "@mbe/types";
 
 /** The guest drawer's field rules, shared with the form chat adapter. */
 export function createGuestFormSchema(t: TFunction) {
@@ -15,7 +15,7 @@ export function createGuestFormSchema(t: TFunction) {
         phone: z
           .string()
           .regex(/^[+\d\s\-().]*$/, t("crm.drawer.invalidPhone"))
-          .refine((value) => value.replace(/\D/g, "").length >= 7, t("crm.drawer.invalidPhone"))
+          .refine(isValidGuestPhone, t("crm.drawer.invalidPhone"))
           .or(z.literal("")),
         notes: z.string(),
       })

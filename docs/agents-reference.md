@@ -6,7 +6,7 @@ Reference material moved out of the root [AGENTS.md](../AGENTS.md) so it doesn't
 
 ### Packages
 
-- `packages/` — Shared libraries: `agent-core` (incl. `./testing` test doubles), `api-client`, `auth`, `availability` (pure availability engine, no IO or clock), `cancellation-policy` (pure cancellation-fee/deposit decision engine), `config`, `database` (Prisma/Postgres pool wrapper), `gh-client` (typed GitHub wrapper + coordination-label state machine), `rialto` (Design System) + `rialto-catalog`/`rialto-plugin`, `sentry`, `service-bootstrap` (API versioning, service scaffolding, telemetry/health/readiness), `types`, `ui-quality-capture` (shared Playwright capture helper for the ui-quality loop). Each has its own `CLAUDE.md`.
+- `packages/` — Shared libraries: `agent-core` (incl. `./testing` test doubles), `api-client`, `auth`, `availability` (pure availability engine, no IO or clock), `cancellation-policy` (pure cancellation-fee/deposit decision engine), `config`, `database` (Prisma/Postgres pool wrapper), `gh-client` (typed GitHub wrapper + coordination-label state machine), `hospitality-sidenav`, `rialto` (Design System) + `rialto-catalog`/`rialto-plugin`, `sentry`, `service-bootstrap` (API versioning, service scaffolding, telemetry/health/readiness), `site-nav`, `types`, `ui-quality-capture` (shared Playwright capture helper for the ui-quality loop). Each has its own `CLAUDE.md` except `hospitality-sidenav`, which doesn't yet.
 
 ### Multi-Repo Orchestration
 
