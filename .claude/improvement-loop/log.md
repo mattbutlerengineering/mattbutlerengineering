@@ -1198,6 +1198,7 @@ Clean run: sensor report came back healthy with an empty `regressions` array, so
 **Hard constraints honored:** no merge or auto-merge enabled by this routine on anything; no skill prompt file edited outside a PR (`harness-needs.md` itself untouched — the skill-side finding was filed, not patched, from this session).
 
 **Step 6 (persist-metrics):** see below.
+
 ## 2026-12-18 — mbe-evening (implement-queue + progress-tracker)
 
 ### Implement-queue iteration
