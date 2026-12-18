@@ -1192,13 +1192,26 @@ export const DEFAULT_FLAPPING_RATE_PCT = 40;
  * `recovered` means the whole sample is at or above `ratePct` but its newest
  * `minSample` usable runs are not.
  *
- * @param {{runs: Array<{conclusion?: string|null}>, minSample?: number, ratePct?: number}} args
- * @returns {{status: "healthy"|"flapping"|"recovered"|"insufficient-sample", failureRatePct: number|null, sample: number, failureCount: number}}
+ * `workflowModifiedAt` (optional, ISO-8601) is the same fix-vs-failure
+ * ordering guard `classifyScheduledWorkflowHealth`'s `allFailuresPrecede`
+ * and `classifyRunRecency` already apply (#4287/#4290, #12328) — this axis
+ * is the doc comment above's own "structural sibling of #5815" and had gone
+ * without it (#8066): a workflow fixed by a file edit keeps its pre-fix
+ * failures in the newest-`minSample` window until that many fresh runs
+ * accumulate, which can otherwise file a flapping issue the run right after
+ * the fix landed. `awaiting-rerun` only replaces `flapping`, never
+ * `healthy`/`recovered`/`insufficient-sample`, and only when every FAILURE
+ * in the newest window predates the change — one post-fix failure still
+ * reports `flapping`.
+ *
+ * @param {{runs: Array<{conclusion?: string|null, createdAt?: string}>, minSample?: number, ratePct?: number, workflowModifiedAt?: string}} args
+ * @returns {{status: "healthy"|"flapping"|"recovered"|"awaiting-rerun"|"insufficient-sample", failureRatePct: number|null, sample: number, failureCount: number}}
  */
 export function classifyFailureRate({
   runs,
   minSample = DEFAULT_FLAPPING_MIN_SAMPLE,
   ratePct = DEFAULT_FLAPPING_RATE_PCT,
+  workflowModifiedAt,
 }) {
   const effectiveMinSample =
     Number.isInteger(minSample) && minSample > 0 ? minSample : DEFAULT_FLAPPING_MIN_SAMPLE;
@@ -1224,11 +1237,23 @@ export function classifyFailureRate({
   // Runs are newest first. The full window has no age limit, so a fixed
   // workflow keeps its old red block for days; the newest `minSample` runs
   // must still be at the rate, or a closed issue is reopened daily (#11109).
-  const isRecent = toPct(usable.slice(0, effectiveMinSample)) >= effectiveRatePct;
+  const newestWindow = usable.slice(0, effectiveMinSample);
+  const isRecent = toPct(newestWindow) >= effectiveRatePct;
   const isAboveRate = failureRatePct >= effectiveRatePct;
 
+  const status = !isAboveRate
+    ? "healthy"
+    : !isRecent
+      ? "recovered"
+      : allFailuresPrecede(
+            newestWindow.filter((run) => run.conclusion === "failure"),
+            workflowModifiedAt
+          )
+        ? "awaiting-rerun"
+        : "flapping";
+
   return {
-    status: !isAboveRate ? "healthy" : isRecent ? "flapping" : "recovered",
+    status,
     failureRatePct,
     sample: usable.length,
     failureCount: countFailures(usable),
@@ -1307,6 +1332,7 @@ This workflow never presented a long enough consecutive-failure streak to trip t
  *   createIssue: (title: string, body: string, labels: string[]) => number,
  *   reopenIssue?: (issueNumber: number) => void,
  *   log?: (msg: string) => void,
+ *   getWorkflowModifiedAt?: (workflowPath: string) => string|undefined,
  * }} deps
  * @returns {Array<{workflow: string, status: string, action?: string, issueNumber?: number}>}
  */
@@ -1320,15 +1346,25 @@ export function runWorkflowFailureRateCheck({
   createIssue,
   reopenIssue = () => {},
   log = () => {},
+  getWorkflowModifiedAt = () => undefined,
 }) {
   return workflows.map((workflow) => {
     const runs = getRuns(runLookupRef(workflow));
-    const rate = classifyFailureRate({ runs, minSample, ratePct });
+    const workflowModifiedAt = getWorkflowModifiedAt(workflow.path);
+    const rate = classifyFailureRate({ runs, minSample, ratePct, workflowModifiedAt });
 
     if (rate.status === "recovered") {
       // Logged, not silent: this is a suppressed detection (as `awaiting-rerun`).
       log(
         `${workflow.name}: ${rate.failureRatePct}% failures over ${rate.sample} runs, but the newest runs are below ${ratePct}% — recovered, not filing.`
+      );
+    }
+
+    if (rate.status === "awaiting-rerun") {
+      // Logged, not silent — same convention as the streak/recency axes'
+      // own awaiting-rerun branches (#4287/#4290, #12328).
+      log(
+        `${workflow.name}: ${rate.failureRatePct}% failures over ${rate.sample} runs, all predating the workflow's last change (${workflowModifiedAt}) — awaiting a post-change run, not filing.`
       );
     }
 
