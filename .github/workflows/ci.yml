@@ -1424,6 +1424,21 @@ jobs:
         with:
           persist-credentials: false
 
+      # `socat` is genuinely absent from the runner image, so the sandbox
+      # install below is a real `apt-get install`: 25.5s of serial dead time on
+      # job 154772451581 (14.6s of apt resolve and download, 8.2s of dpkg's
+      # 214,573-file status-database read). None of that work needs the
+      # workspace, and the four steps between this one and the collecting step
+      # read ~43s on that same job, so starting it here hides it completely.
+      # The `finish` phase still asserts both binaries, so a failed install
+      # fails this job exactly as loudly as it did when the install was one
+      # blocking step.
+      - name: Start agent sandbox dependency install
+        if: matrix.leg == 'rest'
+        uses: ./.github/actions/install-agent-sandbox
+        with:
+          phase: start
+
       - uses: ./.github/actions/setup-workspace
         with:
           node-version: ${{ matrix.node-version }}
@@ -1450,9 +1465,12 @@ jobs:
 
       # agent-core's integration test starts a real SDK session, and the SDK
       # sandbox it requires needs these two tools and unprivileged namespaces.
+      # Collects the install started before `setup-workspace` above.
       - name: Install agent sandbox dependencies
         if: matrix.leg == 'rest'
         uses: ./.github/actions/install-agent-sandbox
+        with:
+          phase: finish
 
       - name: Run tests with coverage
         # #4519 added `--concurrency=2` after that PR's Test job timed out
