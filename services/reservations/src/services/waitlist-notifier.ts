@@ -1,3 +1,4 @@
+import { isValidGuestPhone } from "@mbe/types";
 import { JOB_TYPES } from "../jobs/index.js";
 import type { SmsPort } from "../notifications/index.js";
 import { waitlistService } from "./waitlist.js";
@@ -95,13 +96,9 @@ const FIVE_MINUTES_MS = 5 * 60 * 1000;
 // cancel or notify moves each party behind it up by exactly one.
 const POSITION_UPDATE_THRESHOLD = 1;
 
-/**
- * Validates that a phone string contains at least 7 digits.
- * Accepts E.164, 10-digit US, or formatted numbers (dashes/spaces).
- */
+/** The single guest-phone validity check; see `@mbe/types`'s `isValidGuestPhone`. */
 export function validatePhone(phone: string): boolean {
-  const digits = phone.replace(/\D/g, "");
-  return digits.length >= 7;
+  return isValidGuestPhone(phone);
 }
 
 export function createWaitlistNotifier(deps: WaitlistNotifierDeps): WaitlistNotifier {
