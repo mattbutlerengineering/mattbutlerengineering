@@ -57,7 +57,7 @@ export async function findMissingPackages(names, lookup) {
 
 async function registryStatus(name) {
   try {
-    const response = await fetch(`${REGISTRY}/${name.replace("/", "%2F")}`, {
+    const response = await fetch(`${REGISTRY}/${encodeURIComponent(name)}`, {
       method: "HEAD",
       signal: AbortSignal.timeout(15_000),
     });
