@@ -1173,6 +1173,32 @@ PR #12601 is open, CI dispatched, this session is watching it for review + hand-
 
 Clean run: sensor report came back healthy with an empty `regressions` array, so Step 3 (triage) and the fix-protocol had nothing to act on — no PR opened, no issue filed. Metrics persisted via `scripts/persist-metrics.mjs --routine learning-loop`.
 
+## 2026-12-18 — optimize-implement-queue
+
+**queueEfficiency:** unavailable (collection_timeout)
+**Issues filed (Step 4, regression triage):** 0 — Step 1 produced no sensor data to triage (see below), so Step 4 did not run.
+
+**Step 0 (reconcile-queue-telemetry):** ran clean — 1 missing row backfilled, 2 rows reconciled (1 GitHub lookup). `merged` 1947/7/3 (filled/unknown/incomplete), `cost_usd` 10/1944/3 (cost coverage remains very sparse — mostly `unknown`, never estimated).
+
+**Step 1 (sensor-report):** did not complete. `node scripts/sensor-report.mjs --json`, no `timeout` wrapper, run as a true background task: >20 minutes with zero stdout output, one `HTTP 403 GraphQL` line in stderr (the transport's one-time REST latch) and nothing else — killed manually. Isolated to just the `queueEfficiency` collector (bypassing the other 19 sensors): still running past 200s. This recurs despite #12614 (merged 2026-12-17) adding a `MAX_SERIAL_FALLBACK_PRS` cap to the commit-fetch fallback specifically — that cap does not appear to cover whatever is actually slow here. Root cause not reached this fire (would require instrumenting the collector with timing, a multi-run investigation, not a same-fire fix per `fix-protocol.md` §1) — filed as `mattbutlerengineering/mattbutlerengineering#12690` (`ready`, `ci-fix`) with full evidence instead of guessing at a fix.
+
+**context (3b):** median 217k tokens/worker, n=6 (prior 127k, +71%, REGRESSED) · prompt 126 KB. Unchanged from 2026-12-17's entry — same n=6 sample, no new `queue-telemetry` rows this run (today's `implement-queue` workers ran as `create_session` CCR sessions outside the Agent-tool/worktree dispatch this telemetry sink expects, so they never wrote rows). Not re-filing `skills#2479` (already open, filed 2026-12-17 for this exact finding) and not spending the one file-or-fix slot on stale data presented as fresh.
+
+**tooling (3c):** one search (official Claude Code changelog, code.claude.com/docs/en/changelog, Dec 9–17 entries) + one fetch of the same page for detail (2 of 3 allowed). Found: 2.1.345 (Dec 10, 2026) — "Fixed Bash commands of parallel subagents waiting, sometimes for minutes, in repositories where `git status` is slow" — plausibly relevant to this large monorepo's worktree workers, but already shipped upstream nine days ago and nothing in this repo documents a now-obsolete workaround for it to remove, so no repo-side action follows from it. No tool-search or skill-progressive-disclosure item found in the visible range.
+
+**File-or-fix (3d, at most 1):** filed, not fixed, both — a low-confidence fix risked being wrong, and `fix-protocol.md` §1 says an unreached root cause goes to §4 (file), not a guess.
+
+- Repo-side: `mattbutlerengineering/mattbutlerengineering#12690` (`ready`, `ci-fix`) — the Step 1 hang above.
+- Skill-side: `mattbutlerengineering/skills#2482` (`needs-triage`) — `harness-needs.md` has no fallback for a harness with no Agent/Task tool at all (this session's situation, worked around with `create_session`; see today's `implement-queue` entry for the mechanics and the new gaps found using it).
+
+**Regression path (Step 4/5):** not applicable — Step 1 produced no sensor data, so `isRealRegression()` was never run and no async eval was triggered for _this_ skill's regression path. (The separate, unconditional eval trigger below is per this run's own instructions, not this skill's Step 5.)
+
+**Eval trigger:** `node tools/cli/dist/index.js agent eval --adapter claude-cli` launched in the background (non-blocking, output discarded by design) per this run's instructions — unconditional, not gated on a regression.
+
+**Hard constraints honored:** no merge or auto-merge enabled by this routine on anything; no skill prompt file edited outside a PR (`harness-needs.md` itself untouched — the skill-side finding was filed, not patched, from this session).
+
+**Step 6 (persist-metrics):** see below.
+
 ## 2026-12-18 — mbe-evening (implement-queue + progress-tracker)
 
 ### Implement-queue iteration
