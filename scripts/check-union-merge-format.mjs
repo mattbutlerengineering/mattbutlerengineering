@@ -26,6 +26,9 @@
  */
 
 import { execFileSync, spawnSync } from "node:child_process";
+import { existsSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 /**
  * Union-merged paths prettier can actually parse.
@@ -106,7 +109,7 @@ function fileInfos(cwd, prettierBin, paths) {
   /** @type {Record<string, { ignored: boolean, inferredParser: string|null }>} */
   const infos = {};
   for (const p of paths) {
-    const r = spawnSync("node", [prettierBin, "--file-info", p], { cwd, encoding: "utf-8" });
+    const r = spawnSync(prettierBin, ["--file-info", p], { cwd, encoding: "utf-8" });
     if (r.status !== 0) continue;
     // An unparseable answer means "cannot judge this path": leave it out, so
     // the gate stays quiet rather than guessing.
@@ -118,10 +121,29 @@ function fileInfos(cwd, prettierBin, paths) {
 
 function main() {
   const cwd = process.cwd();
-  // Resolved from this script, not from cwd: the test runs it inside a throwaway
-  // repo that has no node_modules of its own.
-  const prettierBin = new URL("../node_modules/prettier/bin/prettier.cjs", import.meta.url)
-    .pathname;
+  // The `.bin` shim, resolved from this script rather than from cwd, exactly as
+  // check-prettier.mjs resolves it: the gate runs with cwd set to the repo being
+  // checked, which in the test is a throwaway repo with no node_modules of its
+  // own. Spelling it `node_modules/prettier/...` instead would read to knip as
+  // an unlisted dependency of the `scripts` workspace.
+  const prettierBin = path.join(
+    path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."),
+    "node_modules/.bin/prettier"
+  );
+
+  // A gate that cannot run its checker must say so, never pass. Without this,
+  // every `--file-info` call fails, `infos` comes back empty and the gate exits
+  // 0 in silence — exactly the state a worktree agent is in before
+  // `pnpm bootstrap:worktree` (gotchas.md § Build: `isolation: "worktree"` has
+  // no node_modules).
+  if (!existsSync(prettierBin)) {
+    console.error("");
+    console.error("ERROR: cannot check merge=union files — prettier is not installed.");
+    console.error(`  Looked for: ${prettierBin}`);
+    console.error("  Fix: pnpm install (in a worktree: pnpm bootstrap:worktree)");
+    console.error("");
+    return 1;
+  }
 
   const tracked = trackedFiles(cwd);
   if (tracked.length === 0) return 0;
@@ -130,10 +152,19 @@ function main() {
   const unionPaths = tracked.filter((p) => attrs[p] === "union");
   if (unionPaths.length === 0) return 0;
 
-  const targets = unionFormattablePaths(unionPaths, attrs, fileInfos(cwd, prettierBin, unionPaths));
+  // `git ls-files` reads the index, so a union path deleted from the worktree
+  // but not yet staged is still listed. Handing it to `--check` makes prettier
+  // exit non-zero with "No files matching the pattern", which this gate would
+  // then report as a formatting problem — a wrong diagnosis, and a `--write`
+  // fix command that fails too.
+  const targets = unionFormattablePaths(
+    unionPaths,
+    attrs,
+    fileInfos(cwd, prettierBin, unionPaths)
+  ).filter((p) => existsSync(path.join(cwd, p)));
   if (targets.length === 0) return 0;
 
-  const check = spawnSync("node", [prettierBin, "--check", ...targets], {
+  const check = spawnSync(prettierBin, ["--check", ...targets], {
     cwd,
     encoding: "utf-8",
   });
@@ -156,6 +187,10 @@ function main() {
   return 1;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+// Not the repo's usual `import.meta.url === `file://${process.argv[1]}``: that
+// compares a percent-encoded URL against a decoded path, so any checkout path
+// holding a space or non-ASCII character makes main() silently never run. A
+// gate must not fail open, so this one resolves both sides to real paths.
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   process.exit(main());
 }

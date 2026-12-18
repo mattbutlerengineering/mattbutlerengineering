@@ -21,7 +21,7 @@
 
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, writeFileSync, rmSync, readFileSync } from "node:fs";
+import { mkdtempSync, writeFileSync, rmSync, readFileSync, cpSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -131,11 +131,10 @@ describe("check-union-merge-format (real union merge)", () => {
 
   it("passes once the merge result is formatted", () => {
     mergeTwoAppends();
-    const write = spawnSync(
-      "node",
-      [join(REPO_ROOT, "node_modules", "prettier", "bin", "prettier.cjs"), "--write", "log.md"],
-      { cwd: dir, encoding: "utf-8" }
-    );
+    const write = spawnSync(join(REPO_ROOT, "node_modules/.bin/prettier"), ["--write", "log.md"], {
+      cwd: dir,
+      encoding: "utf-8",
+    });
     expect(write.status).toBe(0);
 
     expect(runCheck().status).toBe(0);
@@ -143,6 +142,56 @@ describe("check-union-merge-format (real union merge)", () => {
 
   it("passes a clean tree with nothing merged", () => {
     expect(runCheck().status).toBe(0);
+  });
+
+  /**
+   * Run a copy of the script from `scriptDir`, which has no sibling
+   * node_modules — so the copy cannot resolve prettier, which is exactly the
+   * state of a worktree before `pnpm bootstrap:worktree`.
+   */
+  function runCopyFrom(scriptDir) {
+    const copied = join(scriptDir, "check-union-merge-format.mjs");
+    cpSync(SCRIPT_PATH, copied);
+    return spawnSync("node", [copied], { cwd: dir, encoding: "utf-8" });
+  }
+
+  it("refuses when prettier cannot be found, instead of passing in silence", () => {
+    mergeTwoAppends();
+    const plain = mkdtempSync(join(tmpdir(), "union-merge-noprettier-"));
+    try {
+      const r = runCopyFrom(plain);
+      expect(r.status).toBe(1);
+      expect(r.stderr).toContain("prettier is not installed");
+    } finally {
+      rmSync(plain, { recursive: true, force: true });
+    }
+  });
+
+  it("stays silent about a union path deleted from the worktree but still indexed", () => {
+    // `git ls-files` reads the index, so the path is still listed. Handing it
+    // to `--check` would make prettier exit non-zero for a missing file and
+    // this gate report it as a formatting problem.
+    rmSync(join(dir, "log.md"));
+
+    const r = runCheck();
+    expect(r.status).toBe(0);
+    expect(r.stdout + r.stderr).not.toContain("not prettier-clean");
+  });
+
+  it("still runs main() when its own path contains a space", () => {
+    // The repo's usual ``import.meta.url === `file://${argv[1]}``` guard
+    // compares a percent-encoded URL with a decoded path, so a space in the
+    // path skips main() entirely and the gate exits 0 on anything. Reaching
+    // the prettier-not-installed refusal proves main() ran.
+    mergeTwoAppends();
+    const spaced = mkdtempSync(join(tmpdir(), "union merge space-"));
+    try {
+      const r = runCopyFrom(spaced);
+      expect(r.status).toBe(1);
+      expect(r.stderr).toContain("prettier is not installed");
+    } finally {
+      rmSync(spaced, { recursive: true, force: true });
+    }
   });
 
   it("ignores a union JSONL whose lines prettier cannot parse", () => {
