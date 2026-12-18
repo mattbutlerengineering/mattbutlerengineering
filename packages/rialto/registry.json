@@ -1581,6 +1581,18 @@
           "default": "false"
         },
         {
+          "name": "recommended",
+          "type": "string | undefined",
+          "required": false,
+          "description": "`value` of the option the agent recommends: listed first, with a Recommended tag."
+        },
+        {
+          "name": "recommendedReason",
+          "type": "string | undefined",
+          "required": false,
+          "description": "One line on why it is recommended, shown with that option."
+        },
+        {
           "name": "onAnswer",
           "type": "(answer: ChoiceAnswer) => void",
           "required": true

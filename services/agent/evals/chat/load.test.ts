@@ -76,4 +76,13 @@ describe("shipped files", () => {
     expect(cases.length).toBeGreaterThanOrEqual(12);
     expect(cases.every((c) => c.synthetic)).toBe(true);
   });
+
+  it("asks a choice question for each missing detail (#12617)", async () => {
+    const cases = await loadCases(new URL("./cases.json", import.meta.url));
+    for (const id of ["ask-missing-party-size", "ask-missing-service", "ask-ambiguous-date"]) {
+      const found = cases.find((c) => c.id === id);
+      expect(found?.expect.calls.map((c) => c.tool)).toEqual(["ask_choice"]);
+      expect(found?.expect.forbiddenTools).toContain("create_reservation");
+    }
+  });
 });

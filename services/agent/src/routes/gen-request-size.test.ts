@@ -38,28 +38,31 @@ async function stepOneSize(page: ChatPage | undefined, focus?: ChatFocus): Promi
 // components (#11502; before grouping: ~89_300 on every page, before the trim
 // ~50_700 with no page). Ceiling = measured + ~5%.
 const CEILINGS: Record<ChatPage | "none", number> = {
-  none: 29_800,
-  timeline: 31_500,
-  dashboard: 42_900,
-  reservations: 31_500,
-  guests: 33_900,
-  waitlist: 33_000,
-  briefing: 29_900,
-  night: 36_000,
-  "floor-plans": 32_100,
-  availability: 47_000,
-  menus: 34_800,
-  "booking-widget": 29_900,
-  settings: 33_000,
+  none: 29_950,
+  timeline: 31_650,
+  dashboard: 43_050,
+  reservations: 31_650,
+  guests: 34_050,
+  waitlist: 33_150,
+  briefing: 30_050,
+  night: 36_150,
+  "floor-plans": 32_250,
+  availability: 47_150,
+  menus: 34_950,
+  "booking-widget": 30_050,
+  settings: 33_150,
 };
 
 // Raised 600 on every page except dashboard and availability (#12048): suggest_followups, ask_choice
 // and propose_plan join core (measured +530 chars: three short tool schemas and three guidance lines).
 
+// Raised 150 on every page (#12617): ask_choice gains recommended and why, and the guidance asks for
+// a recommendation and followups after every answer (measured +120 chars).
+
 // Raised ~500 on every page (#12619): offer_navigation joins core (measured +485 chars: one tool schema).
 
 // Floor plan open in the editor: measured 30_546 (53_972 before the trim, #11502).
-const EDITOR_OPEN_CEILING = 33_100;
+const EDITOR_OPEN_CEILING = 33_250;
 
 describe("chat request size", () => {
   it.each(["none", ...CHAT_PAGE_NAMES] as const)(

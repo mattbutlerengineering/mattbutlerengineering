@@ -26,6 +26,15 @@ function setup(props: Partial<React.ComponentProps<typeof ChoiceCard>> = {}) {
 }
 
 describe("ChoiceCard", () => {
+  it("lists the recommended option first with a tag and its reason (#12617)", () => {
+    setup({ recommended: "dinner", recommendedReason: "Most guests book dinner" });
+    const radios = screen.getAllByRole("radio");
+    expect(radios[0]).toHaveAccessibleName(/Dinner/);
+    expect(screen.getByText("Recommended")).toBeInTheDocument();
+    expect(screen.getByText("Most guests book dinner")).toBeInTheDocument();
+    expect(radios[1]).toHaveAccessibleName(/Lunch/);
+  });
+
   it("names the group by the question and lists radios for a single choice", () => {
     setup();
     expect(screen.getByRole("group", { name: "Which service?" })).toBeInTheDocument();

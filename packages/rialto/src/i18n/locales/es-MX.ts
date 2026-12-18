@@ -148,6 +148,7 @@ export const esMX: RialtoMessages = {
   choiceOtherInput: "Tu respuesta",
   choiceSend: "Enviar respuesta",
   choiceSkip: "Omitir",
+  choiceRecommended: "Recomendada",
   chatRateReply: "Califica esta respuesta",
   chatGoodReply: "Buena respuesta",
   chatBadReply: "Mala respuesta",
