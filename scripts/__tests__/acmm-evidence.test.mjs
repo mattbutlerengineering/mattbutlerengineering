@@ -37,6 +37,24 @@ acmm-multi-agent-v1: #42 ${sha} hospitality-regression-review hospitality-test-c
   expect(getEvidence(sha, body).passed).toBe(true);
   expect(getEvidence("b".repeat(40), body).passed).toBe(false);
   expect(getEvidence(sha, { ...body, author_association: "NONE" }).passed).toBe(false);
+  const pilot = {
+    ...body,
+    body: `## ACMM two-agent pilot
+${evidence.split("\n")[1]}
+
+### hospitality-regression-review
+Follow-up concern found.
+
+### hospitality-test-coverage-review
+One test gap found.`,
+  };
+  expect(getEvidence(sha, pilot).passed).toBe(true);
+  expect(
+    getEvidence(sha, {
+      ...pilot,
+      body: pilot.body.split("### hospitality-test-coverage-review")[0],
+    }).passed
+  ).toBe(false);
 });
 
 test("reverse dependency impact follows transitive edges and terminates on cycles", () => {

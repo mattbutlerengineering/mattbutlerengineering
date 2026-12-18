@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 
-const ROLES = "hospitality-regression-review hospitality-test-coverage-review";
+const ROLES = ["hospitality-regression-review", "hospitality-test-coverage-review"];
+const PILOT_HEADING = "## ACMM two-agent pilot";
 const MAX_AGE = 30 * 24 * 60 * 60 * 1000;
 
 export function checkReviewEvidence(cwd, opts = {}) {
@@ -46,12 +47,27 @@ export function checkReviewEvidence(cwd, opts = {}) {
       const found = comments.find((comment) => {
         const date = Date.parse(comment.created_at);
         const body = comment.body?.split(/\r?\n/) ?? [];
+        const reviewerVerdict = new RegExp(`^reviewer-verdict: (?:pass|flag) .+ at ${sha}$`).test(
+          body[0]
+        );
+        const pilot =
+          body[0] === PILOT_HEADING &&
+          ROLES.every((role) => {
+            const heading = body.indexOf(`### ${role}`);
+            return (
+              heading >= 0 &&
+              body
+                .slice(heading + 1)
+                .find((line) => line.trim())
+                ?.match(/^[^#]/)
+            );
+          });
         return (
           date >= now - MAX_AGE &&
           date <= now &&
           ["OWNER", "MEMBER", "COLLABORATOR"].includes(comment.author_association) &&
-          new RegExp(`^reviewer-verdict: (?:pass|flag) .+ at ${sha}$`).test(body[0]) &&
-          body.includes(`acmm-multi-agent-v1: #${number} ${sha} ${ROLES}`)
+          (reviewerVerdict || pilot) &&
+          body.includes(`acmm-multi-agent-v1: #${number} ${sha} ${ROLES.join(" ")}`)
         );
       });
       if (found)
