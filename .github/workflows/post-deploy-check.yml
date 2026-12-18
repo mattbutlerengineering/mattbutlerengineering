@@ -45,13 +45,49 @@ permissions: {}
 
 jobs:
   smoke-test:
+    # Two single-shot probes of the just-deployed surface, in ONE job because
+    # GitHub bills every job that reaches a runner at a 1-minute floor. As
+    # separate jobs (this one and `api-surface-invariants`) they measured
+    # 14-17s and 9-17s and billed two minutes on every deploy; their combined
+    # wall is 18-36s (mean 26.2s over the 40 consecutive runs to 2026-12-18),
+    # so merged they bill one. `playwright-smoke` below stays a job of its own
+    # and still runs in parallel, so the workflow's wall does not move.
+    #
+    # The two probes ask different questions and both still run, unchanged:
+    #
+    # - "is it up" -- `Smoke test deployed sites` fails on an unreachable or
+    #   wrong-bodied page, and reports to the merged PR.
+    # - "did the protection around a working route survive" -- `Probe deployed
+    #   API surface` treats a 4xx as the expected, passing answer and fails on
+    #   a guard that has gone missing. Exists because #4492 shipped
+    #   `POST /api/v1/venues` with no rate limit on its unauthenticated
+    #   surface, and every local gate passed over it -- an absent limiter and a
+    #   present one are identical to lint, typecheck and any single-request
+    #   test. The only signal was a missing response header.
+    #
+    # Sequencing them in one job makes three things implicit that two jobs gave
+    # for free, so each is explicit below and pinned by
+    # scripts/__tests__/post-deploy-check-workflow.test.mjs: the API steps carry
+    # `if: always()` so a failed smoke probe cannot skip them, the breach issue
+    # is filed on `steps.probe.outcome` rather than `failure()` so a marketing
+    # 404 cannot file an API-surface issue, and the job holds both probes'
+    # permissions and a timeout covering both worst cases.
+    #
+    # The job's NAME is load-bearing and must not change: both
+    # scripts/rollback-smoke-test-gate.mjs (which decides whether a failed
+    # Post-Deploy Check is genuine regression evidence, keyed on this name plus
+    # its check steps) and that script's tests read it.
     name: Post-Deploy Smoke Test
     runs-on: ubuntu-latest
     if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
-    timeout-minutes: 5
+    # 5 (smoke) + 12 (api-surface: 30s propagation wait + 5 probes x (4 attempts
+    # x 15s timeout + 3 x 10s delay) = ~8 min on a total outage). A job killed by
+    # its own timeout reports a truncated log instead of a clean `unreachable`.
+    timeout-minutes: 17
     permissions:
       contents: read
       pull-requests: write
+      issues: write
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
@@ -213,43 +249,14 @@ jobs:
             --repo "$GITHUB_REPOSITORY" \
             --body-file /tmp/smoke-comment.md
 
-  api-surface-invariants:
-    # Asserts that guards which are only observable on the deployed service are
-    # still attached. Separate from smoke-test above, which asks "is it up":
-    # here a 4xx is the expected, passing answer and the question is whether the
-    # protection around a working route survived the last deploy.
-    #
-    # Exists because #4492 shipped `POST /api/v1/venues` with no rate limit on
-    # its unauthenticated surface, and every local gate passed over it -- an
-    # absent limiter and a present one are identical to lint, typecheck and any
-    # single-request test. The only signal was a missing response header.
-    name: API Surface Invariants
-    runs-on: ubuntu-latest
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
-    # Worst case is a total outage, where every probe exhausts its retries:
-    # 30s propagation wait + 5 probes x (4 attempts x 15s timeout + 3 x 10s
-    # delay) = ~8 min. The budget has to clear that, because a job killed by
-    # its own timeout reports a truncated log instead of a clean `unreachable`.
-    timeout-minutes: 12
-    permissions:
-      contents: read
-      issues: write
-
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
-        with:
-          persist-credentials: false
-
-      - name: Setup Node
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-
-      # Same replacement as the smoke-test job above, and for the same reason:
-      # 30s of a 39s job spent sleeping before a ~1s probe. This job probes the
-      # API surface only, so the DO origin's liveness endpoint is the readiness
-      # signal. Exits 0 whatever it sees; the probe below is the gate.
-      - name: Wait for deploy propagation
+      # Kept as its own wait even though the smoke wait above already polls
+      # this endpoint with this pattern: it costs ~0s once healthy, and it is
+      # the cushion this probe has always had. `always()` because the smoke
+      # probe above may have failed the job, and a deploy that broke the
+      # marketing edge is exactly when the API surface most needs probing --
+      # as separate jobs each probe ran whatever the other did.
+      - name: Wait for API propagation
+        if: always()
         run: |
           node scripts/wait-for-deploy-propagation.mjs \
             --url "https://api.mattbutlerengineering.com/health" --expect "ok" \
@@ -263,6 +270,7 @@ jobs:
       # measured. Probes without an origin default to the DO origin.
       - name: Probe deployed API surface
         id: probe
+        if: always()
         run: |
           set -o pipefail
           node scripts/check-api-surface-invariants.mjs 2>&1 | tee /tmp/api-surface.log
@@ -281,8 +289,11 @@ jobs:
       # A red job in a post-deploy workflow that nobody is watching is the same
       # failure mode this gate exists to close, so a breach files an issue --
       # same mechanism the playwright-smoke job below uses.
+      # `steps.probe.outcome`, NOT `failure()`: in one job `failure()` is also
+      # true when only the smoke probe above failed, which would file an "API
+      # surface invariant breach" issue for a marketing 404.
       - name: File issue on invariant breach
-        if: failure()
+        if: always() && steps.probe.outcome == 'failure'
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}

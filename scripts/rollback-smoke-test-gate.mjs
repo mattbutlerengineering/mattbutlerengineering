@@ -29,8 +29,13 @@
  * land" step gating a "Run smoke tests" step. "Post-Deploy Smoke Test" is
  * decided on its own "Smoke test deployed sites" step, not the job conclusion
  * (#8435: a failed PR-comment step must not look like a failed smoke test).
- * "API Surface Invariants" has no poll step or reporting step, so any failure
- * reported there is treated as genuine.
+ * The API-surface probe runs in that same job (mbe-dev-speed #10180 merged the
+ * two sub-minute jobs so they pay one billing floor), so it too is decided on
+ * its own "Probe deployed API surface" step rather than the job conclusion --
+ * either probe failing is genuine, a reporting step failing is not. A job named
+ * "API Surface Invariants" is still handled, with no poll step or reporting
+ * step any failure there is genuine, so a run from before the merge reads the
+ * same as it always did.
  *
  * Fails closed in both directions that matter for auto-rollback safety:
  *   - Ambiguous/malformed input (non-array, missing steps, an absent
@@ -90,6 +95,16 @@ const CURL_JOB_NAME = "Post-Deploy Smoke Test";
 const CURL_SMOKE_STEP_NAME = "Smoke test deployed sites";
 
 /**
+ * The API-surface probe, which post-deploy-check.yml now runs in the same job
+ * (mbe-dev-speed #10180: two sub-minute jobs each paid GitHub's 1-minute
+ * billing floor). While it was the separate `API Surface Invariants` job any
+ * failure there was genuine evidence, because that job had no best-effort
+ * reporting step; in this job it has to be read from its own step, or a
+ * guard-missing breach would stop counting as evidence at all.
+ */
+const CURL_API_PROBE_STEP_NAME = "Probe deployed API surface";
+
+/**
  * @param {{ name?: string, conclusion?: string|null }[]|undefined} steps
  * @param {string} name
  * @returns {{ name?: string, conclusion?: string|null }|undefined}
@@ -106,8 +121,12 @@ function isGenuineJobFailure(job) {
   if (job?.conclusion !== "failure") return false;
 
   if (job.name === CURL_JOB_NAME) {
-    // Decide on the check step itself; an absent step fails closed.
-    return findStep(job.steps, CURL_SMOKE_STEP_NAME)?.conclusion === "failure";
+    // Decide on the check steps themselves; an absent step fails closed.
+    // Either probe failing is genuine evidence, exactly as when they were two
+    // jobs; neither failing means the red came from a reporting step.
+    return [CURL_SMOKE_STEP_NAME, CURL_API_PROBE_STEP_NAME].some(
+      (step) => findStep(job.steps, step)?.conclusion === "failure"
+    );
   }
 
   const pollStep = findStep(job.steps, POLL_STEP_NAME);

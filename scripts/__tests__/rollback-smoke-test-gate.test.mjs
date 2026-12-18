@@ -93,6 +93,42 @@ describe("smokeTestsRanAndFailed", () => {
     expect(smokeTestsRanAndFailed(jobs)).toBe(false);
   });
 
+  // The API-surface probe moved into this job (post-deploy-check.yml now pays
+  // one billing floor for both single-shot probes, mbe-dev-speed #10180). While
+  // it was its own job any failure there was genuine evidence, because that job
+  // had no best-effort reporting step; folded in here it has to be read from
+  // its own step, or the merge would silently drop a guard-missing breach from
+  // auto-rollback's evidence.
+  it("returns true when the API-surface probe step failed inside the curl job", () => {
+    const jobs = [
+      {
+        name: "Post-Deploy Smoke Test",
+        conclusion: "failure",
+        steps: [
+          { name: "Smoke test deployed sites", conclusion: "success" },
+          { name: "Post results to PR", conclusion: "success" },
+          { name: "Probe deployed API surface", conclusion: "failure" },
+        ],
+      },
+    ];
+    expect(smokeTestsRanAndFailed(jobs)).toBe(true);
+  });
+
+  it("still returns false when only a reporting step failed and both probes passed", () => {
+    const jobs = [
+      {
+        name: "Post-Deploy Smoke Test",
+        conclusion: "failure",
+        steps: [
+          { name: "Smoke test deployed sites", conclusion: "success" },
+          { name: "Post results to PR", conclusion: "failure" },
+          { name: "Probe deployed API surface", conclusion: "success" },
+        ],
+      },
+    ];
+    expect(smokeTestsRanAndFailed(jobs)).toBe(false);
+  });
+
   it("returns true when the API Surface Invariants job fails (no poll step exists there)", () => {
     const jobs = [
       {
