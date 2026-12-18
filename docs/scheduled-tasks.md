@@ -762,6 +762,35 @@ daily jobs starting 5 to 10 hours late. Treat every Actions cron as best-effort.
   window (`late` before `dark`) and `scheduled-workflow-health.mjs` tolerates
   12 h of lateness for the same reason.
 
+## Run a routine on any agent CLI
+
+The prompt of record for every routine is the fenced block under `## Prompt` in
+`docs/routines/<name>.md`. A schedule does not hold a copy. It sends this stub
+(`buildStub` in `scripts/routines/run.mjs`), with only the name changed:
+
+```text
+You are running the repo routine <name>. Read docs/routines/<name>.md from this
+checkout, then execute the fenced block under its "## Prompt" heading exactly as
+written. That file is the whole instruction. Nothing else in this message adds to it.
+```
+
+Prompts follow [`docs/routines/agent-neutral.md`](./routines/agent-neutral.md), so
+the same file runs on Claude Code, Codex, Gemini CLI and omp. To run one by hand
+or from a local scheduler:
+
+```bash
+node scripts/routines/run.mjs mbe-doc-rot --agent codex --dry-run   # print the command
+node scripts/routines/run.mjs mbe-doc-rot --agent codex --unattended
+```
+
+The runner makes a fresh worktree off `origin/main`, runs `pnpm bootstrap:worktree`
+and starts the CLI there. `--unattended` adds that CLI's no-approval flag
+(`omp` has none); use it only for scheduled runs. Models map from the
+frontmatter `model:` (opus is the deep tier, anything else standard); override
+with `ROUTINE_MODEL_<AGENT>_<STANDARD|DEEP>`, for example
+`ROUTINE_MODEL_CODEX_DEEP=<model>`. Codex and Gemini use their own default
+model unless you set it. Retired routines refuse to run.
+
 ## Editing a routine
 
 Call the discrete Claude Code Remote MCP trigger tools directly, e.g.
@@ -773,8 +802,10 @@ list_triggers                                    # find trigger_id for mbe-weekl
 update_trigger trigger_id=trig_... prompt="..."   # apply the change
 ```
 
-Each routine's prompt is self-contained — the cloud agent starts with **zero
-context**, so any behavior change must be made in the prompt itself.
+A live trigger should hold only the stub above, so a prompt edit is a merged PR to
+`docs/routines/<name>.md` with no `update_trigger` step. Change a live trigger only
+for its `cron`, model or environment. A trigger that still holds a full copy of its
+prompt keeps the copy-sync steps below until it is switched to the stub.
 
 1. Edit `docs/routines/<name>.md` first, in a reviewable PR — it is the
    authoritative copy.

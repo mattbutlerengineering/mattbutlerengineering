@@ -20,6 +20,16 @@ fi
 # (#9069): pre-commit runs the ratchet, CI runs both, and `--no-verify` skips
 # every hook anyway, so a pre-push copy only repeated work.
 
+# A `merge=union` path is the one thing lint-staged never formats: git skips
+# `pre-commit` for an automatic merge commit, and union is the only strategy
+# that synthesizes lines neither side ever formatted (it drops the blank line
+# markdown needs before a heading). ~1.2s, and it runs BEFORE the regen path
+# below so the answer arrives in a second rather than after a 2-minute build.
+# Reads no stdin — the direct-push guard above owns it.
+if ! node scripts/check-union-merge-format.mjs; then
+  exit 1
+fi
+
 # Gate the expensive CLI-build + full-regen path on whether this branch's diff
 # actually touches generated-artifact sources (scripts/check-regen-needed.mjs,
 # backed by REGEN_SOURCE_PREFIXES in regen-manifest.mjs — the same gate the
