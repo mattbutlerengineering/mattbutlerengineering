@@ -7,7 +7,8 @@ on:
     # a path reaches at all. A missing ingress rule is invisible to every
     # service-level check (the route is registered, its tests pass, the
     # service is healthy) and shows up only as a 404 on the deployed host,
-    # which is exactly what the API Surface Invariants job below probes for.
+    # which is exactly what the `Probe deployed API surface` step below probes
+    # for.
     # Without this entry the one deploy that can introduce that class of
     # defect is the one deploy that never gets probed.
     workflows: ["Deploy Services", "Deploy Static Sites", "Pulumi Deploy"]
@@ -23,13 +24,18 @@ concurrency:
   # deploy nor drop that deploy's probe.
   group: ${{ github.workflow }}-${{ github.event_name == 'workflow_dispatch' && github.run_id || 'deploy' }}
   # `false`, not `true`, for the SIGNAL and not for the spend. This workflow's
-  # three jobs are 2-60 seconds each, so every job that reaches a runner bills
-  # GitHub's 1-minute floor and a probe costs about three minutes whether it is
+  # two jobs are 26-80 seconds each, so every job that reaches a runner bills
+  # GitHub's 1-minute floor and a probe costs about two minutes whether it is
   # cancelled after one second or runs to completion. Measured 2026-12-13 over
-  # this workflow's own 7-day listing: 160 of 726 runs concluded `cancelled`, and
-  # 12 of 12 sampled had all three jobs started (1-60s). That is 480 billed
-  # minutes in 7 days already spent on probes that published NOTHING -- a
-  # cancelled probe posts no status, files no issue and comments on no PR.
+  # this workflow's own 7-day listing, when the probes were THREE jobs and a
+  # probe cost three minutes: 160 of 726 runs concluded `cancelled`, and 12 of
+  # 12 sampled had all three jobs started (1-60s). That was 480 billed minutes
+  # in 7 days already spent on probes that published NOTHING -- a cancelled
+  # probe posts no status, files no issue and comments on no PR. The two
+  # single-shot probes have since merged into one job (see `smoke-test` below),
+  # so the same argument now runs on two jobs and ~320 billed minutes; the
+  # measurement is NOT re-derived here, so price it from the workflow's own
+  # runs before building on it.
   # `false` cancels a superseded run while it is still PENDING, where it never
   # reaches a runner, lets the in-flight probe finish and publish, and still runs
   # the newest arrival. Spend is about flat: simulating the one-running-plus-one-

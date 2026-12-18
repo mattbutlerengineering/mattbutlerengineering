@@ -114,6 +114,33 @@ describe("smokeTestsRanAndFailed", () => {
     expect(smokeTestsRanAndFailed(jobs)).toBe(true);
   });
 
+  // Merging the probes merged their baselines: `isRegressionTransition` keys on
+  // the job name, and both probes now share one. A standing red in either probe
+  // therefore suppresses auto-revert for a new failure in the other. That is the
+  // conservative direction and the same standing-red state that produced the
+  // five false-positive reverts of 2026-09-11, so it is pinned as intended
+  // rather than fixed.
+  it("suppresses a revert while the other probe is standing red", () => {
+    const jobs = [
+      {
+        name: "Post-Deploy Smoke Test",
+        conclusion: "failure",
+        steps: [
+          { name: "Smoke test deployed sites", conclusion: "failure" },
+          { name: "Probe deployed API surface", conclusion: "failure" },
+        ],
+      },
+    ];
+    // Genuine evidence of *something*: both probes failed.
+    expect(smokeTestsRanAndFailed(jobs)).toBe(true);
+    // But the job was already red on the previous run, so no transition.
+    const previous = [{ name: "Post-Deploy Smoke Test", conclusion: "failure", steps: [] }];
+    expect(shouldAutoRevert(jobs, previous)).toBe(false);
+    // Green on the previous run is the transition that does authorize it.
+    const wasGreen = [{ name: "Post-Deploy Smoke Test", conclusion: "success", steps: [] }];
+    expect(shouldAutoRevert(jobs, wasGreen)).toBe(true);
+  });
+
   it("still returns false when only a reporting step failed and both probes passed", () => {
     const jobs = [
       {

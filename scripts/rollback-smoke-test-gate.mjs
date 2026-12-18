@@ -62,6 +62,16 @@
  * run for this branch. `shouldAutoRevert` is the conjunction, and is what
  * the workflow gates on.
  *
+ * Merging the two probes into one job also merged their BASELINES, because
+ * `isRegressionTransition` keys on the job name: a standing red in either probe
+ * now suppresses auto-revert for a new failure in the other. That is the
+ * conservative direction -- it withholds a revert rather than firing one -- and
+ * it is the same standing-red state that produced the five false-positive
+ * reverts of 2026-09-11, so it loses no safety. It does lose the ability to
+ * revert a genuine new smoke regression while an unrelated invariant breach
+ * stands open, which a human reading a red Post-Deploy Check still catches.
+ * Pinned by "suppresses a revert while the other probe is standing red".
+ *
  * Both fail closed, in the same direction and for the same reason as the
  * original gate: auto-revert is the destructive action, so absence of
  * evidence must never authorize it. No previous run, the job absent from
