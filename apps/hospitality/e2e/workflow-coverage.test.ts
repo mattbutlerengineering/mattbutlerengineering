@@ -46,9 +46,11 @@ describe("hospitality e2e workflow coverage", () => {
   // repo-audit runs uncached: listing e2e/ from here put all 91 `*.spec.ts` files in
   // `@mbe/hospitality#test:coverage`'s turbo hash, so one spec edit replayed the whole
   // 452 s suite (#10180, refs #10009). The two cases below read `playwright.config.ts`
-  // and the workflow files, not the specs, so they stay. `AUTO_DISCOVERED_SPECS` must
-  // match that script's export; `scripts/__tests__/turbo-task-inputs.test.mjs` pins the
-  // split.
+  // and the workflow files, not the specs, so they stay. Two pins, each naming what it
+  // actually covers: `scripts/__tests__/turbo-task-inputs.test.mjs` pins the exclusion
+  // and that neither sweep stayed behind here, and
+  // `scripts/__tests__/check-hospitality-e2e-specs.test.mjs` pins this list against that
+  // script's own `AUTO_DISCOVERED_SPECS` export, so the two cannot drift apart.
   it.each(AUTO_DISCOVERED_SPECS)(
     "%s is not excluded by playwright.config.ts's testIgnore",
     (spec) => {

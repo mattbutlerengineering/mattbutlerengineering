@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -38,6 +38,27 @@ const presentSpecs = () =>
 describe("check-hospitality-e2e-specs", () => {
   it("passes on the real repo tree", () => {
     expect(findHospitalityE2eFindings().findings).toEqual([]);
+  });
+
+  /**
+   * `AUTO_DISCOVERED_SPECS` lives in two places: this script owns the
+   * existence check, `e2e/workflow-coverage.test.ts` owns the `testIgnore` and
+   * bare-`test:e2e` cases for the same specs. Nothing else compares them, so a
+   * spec added to the test file alone would get a `testIgnore` guard and no
+   * existence guard — green while the file is missing, which is the state the
+   * existence case was written to catch. Equality here is the pin.
+   */
+  it("agrees with e2e/workflow-coverage.test.ts's AUTO_DISCOVERED_SPECS", () => {
+    const source = readFileSync(
+      new URL("../../apps/hospitality/e2e/workflow-coverage.test.ts", import.meta.url),
+      "utf8"
+    );
+    const literal = source.match(/AUTO_DISCOVERED_SPECS = \[([^\]]*)\]/);
+    expect(literal, "workflow-coverage.test.ts must declare the list as an array literal").not.toBe(
+      null
+    );
+    const declared = [...literal[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+    expect(declared).toEqual(AUTO_DISCOVERED_SPECS);
   });
 
   it("fails when an E2E source takes today from the UTC day", () => {

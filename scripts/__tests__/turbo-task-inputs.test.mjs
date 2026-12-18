@@ -373,10 +373,10 @@ describe("one batched probe answers every unread-doc exclusion", () => {
  * `turbo.json` gives `test`/`test:coverage` a bare `$TURBO_DEFAULT$`. A
  * one-line append to `e2e/locale-sweep.spec.ts` alone moved the hash
  * (e1092fcd1f92e43b -> c9f888e761d454b1) and replayed all 716 files / 9,790
- * tests — 452 s of a 507 s job, measured on job 154955340097.
+ * tests — 452 s of a 503 s job, measured on job 154955340097.
  *
  * Vitest never loads a Playwright spec: `apps/hospitality/vitest.config.ts`
- * includes `e2e/fixtures/**`, `e2e/journeys/**`, `e2e/launch-demo/**` and six
+ * includes `e2e/fixtures/**`, `e2e/journeys/**`, `e2e/launch-demo/**` and four
  * named `e2e/*.test.ts` files, none of them a `.spec.ts`. The coupling came
  * from two file sweeps that READ the specs — `src/no-utc-today.test.ts`'s E2E
  * half and `e2e/workflow-coverage.test.ts`'s spec-existence case — and both
