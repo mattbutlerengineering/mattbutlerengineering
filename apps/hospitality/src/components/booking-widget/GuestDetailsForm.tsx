@@ -5,6 +5,7 @@ import {
   GUEST_NAME_MAX_LENGTH,
   GUEST_NOTES_MAX_LENGTH,
   GUEST_PHONE_MAX_LENGTH,
+  isValidGuestPhone,
   type TimeSlot,
   type ReservationHold,
 } from "@mbe/types";
@@ -74,17 +75,6 @@ function computeHoldThreshold(hold: ReservationHold): "warning" | "expired" | nu
   if (diffMs <= 0) return "expired";
   if (diffMs <= HOLD_WARNING_MS) return "warning";
   return null;
-}
-
-/**
- * Mirrors the server-side check in
- * services/reservations/src/services/waitlist-notifier.ts's `validatePhone` —
- * at least 7 digits, ignoring formatting characters — so a valid short number
- * the server accepts isn't blocked on the client first.
- */
-function isValidPhone(value: string): boolean {
-  const digits = value.replace(/\D/g, "");
-  return digits.length >= 7;
 }
 
 export function GuestDetailsForm({
@@ -186,7 +176,7 @@ export function GuestDetailsForm({
       ? t("bookingWidget.details.emailInvalid")
       : undefined;
   // Same timing as the email check above.
-  const phoneMalformed = trimmedPhone.length > 0 && !isValidPhone(trimmedPhone);
+  const phoneMalformed = trimmedPhone.length > 0 && !isValidGuestPhone(trimmedPhone);
   const phoneFormatError = (phoneBlurred || submitAttempted) && phoneMalformed;
 
   const handleSubmit = useCallback(

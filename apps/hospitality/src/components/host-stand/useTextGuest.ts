@@ -1,4 +1,5 @@
 import { useCallback, useRef } from "react";
+import { isValidGuestPhone } from "@mbe/types";
 import type { WaitlistEntry } from "@mbe/types";
 import { ApiClientError } from "@mbe/api-client";
 import { useNotifyWaitlistEntry } from "../../hooks/useWaitlist.js";
@@ -15,9 +16,9 @@ export type NotifyOutcome =
   /** A text for this party is already on its way; this tap does nothing. */
   | { readonly kind: "in-flight" };
 
-/** Mirrors the server's phone check (`validatePhone`): at least 7 digits, formatting ignored. */
+/** The single guest-phone validity check; see `@mbe/types`'s `isValidGuestPhone`. */
 export function hasUsablePhone(phone: string): boolean {
-  return phone.replace(/\D/g, "").length >= 7;
+  return isValidGuestPhone(phone);
 }
 
 /**
