@@ -146,6 +146,13 @@ function checkCommitted(cwd, prettierBin, p) {
   });
   // Not in HEAD (staged but uncommitted, or an unborn branch): nothing this
   // push carries, so nothing to judge.
+  //
+  // Scope: "what this push carries" holds for a push of the current branch,
+  // which is the only form the repo's own instructions use. The pushed refs
+  // would say for certain, but they arrive on the hook's stdin and the
+  // direct-push guard ahead of this one owns it, so `git push origin
+  // <some-other-branch>` is still judged against HEAD. CI's repo-audit
+  // prettier step stays the backstop for that case.
   if (show.status !== 0) return "absent";
 
   const r = spawnSync(prettierBin, ["--check", "--stdin-filepath", p], {
