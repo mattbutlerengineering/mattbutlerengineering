@@ -919,14 +919,36 @@ describe("readMergedAiPrsPaged (paged fetch by merged date, #5746)", () => {
       "--limit",
       "500",
       "--json",
-      "number,state,headRefName,author,createdAt,mergedAt,closedAt,labels,additions,deletions,body",
+      "number,state,headRefName,author,createdAt,mergedAt,closedAt,labels,body",
     ]);
+  });
+
+  // #12690: additions/deletions in the bulk list make gh-client's REST fallback
+  // issue one detail request (one Node subprocess) per listed PR, ~600 serial
+  // calls over the lookback window. Only agent PRs without a size: label need
+  // them, so those are read per PR, capped.
+  it("reads additions/deletions only for agent PRs lacking a size: label, capped (#12690)", () => {
+    const mergedAt = "2026-09-24T12:00:00Z";
+    const prs = [
+      { number: 1, headRefName: "worktree-agent-a", labels: [], mergedAt },
+      { number: 2, headRefName: "worktree-agent-b", labels: [{ name: "size:m" }], mergedAt },
+      { number: 3, headRefName: "feature/human", labels: [], mergedAt },
+    ];
+    const view = vi.fn().mockReturnValue({ additions: 10, deletions: 5 });
+    const ghClient = { pr: { list: vi.fn().mockReturnValue(prs), view } };
+    const fetchCommits = fakeFetchCommits(() => []);
+
+    const result = readMergedAiPrsPaged(ghClient, NOW, fetchCommits);
+
+    expect(view).toHaveBeenCalledTimes(1);
+    expect(view).toHaveBeenCalledWith(1, ["--json", "additions,deletions"]);
+    expect(result[0]).toMatchObject({ additions: 10, deletions: 5 });
   });
 
   it("fetches commits in ONE batched call (O(batches), not O(PRs)) and skips non-AI PRs", () => {
     const mergedAt = "2026-09-24T12:00:00Z";
     const prs = [
-      { number: 1, headRefName: "worktree-agent-abc", labels: [], mergedAt },
+      { number: 1, headRefName: "worktree-agent-abc", labels: [{ name: "size:s" }], mergedAt },
       { number: 2, headRefName: "feature/human-work", labels: [{ name: "feature" }], mergedAt },
     ];
     const ghClient = { pr: { list: vi.fn().mockReturnValue(prs), view: vi.fn() } };
@@ -953,7 +975,7 @@ describe("readMergedAiPrsPaged (paged fetch by merged date, #5746)", () => {
     const prs = Array.from({ length: 110 }, (_, i) => ({
       number: i + 1,
       headRefName: "worktree-agent-x",
-      labels: [],
+      labels: [{ name: "size:s" }],
       mergedAt,
     }));
     const ghClient = { pr: { list: vi.fn().mockReturnValue(prs), view: vi.fn() } };
@@ -1232,8 +1254,8 @@ describe("readMergedAiPrsPaged — fallback when the batched commit fetch fails"
   const NOW = new Date("2026-09-25T12:00:00Z");
   const mergedAt = "2026-09-24T12:00:00Z";
   const prs = [
-    { number: 1, headRefName: "worktree-agent-a", labels: [], mergedAt },
-    { number: 2, headRefName: "worktree-agent-b", labels: [], mergedAt },
+    { number: 1, headRefName: "worktree-agent-a", labels: [{ name: "size:s" }], mergedAt },
+    { number: 2, headRefName: "worktree-agent-b", labels: [{ name: "size:s" }], mergedAt },
   ];
 
   it("falls back to per-PR ghClient.pr.view (gh-client transport) when the batch throws", () => {

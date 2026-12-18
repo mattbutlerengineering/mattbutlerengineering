@@ -683,6 +683,7 @@ describe("sensors-registry", () => {
           number: 1,
           state: "MERGED",
           headRefName: "worktree-agent-1",
+          labels: [{ name: "size:s" }],
           mergedAt: "2026-09-24T12:00:00Z",
         },
       ];
@@ -702,7 +703,7 @@ describe("sensors-registry", () => {
         "--limit",
         "500",
         "--json",
-        "number,state,headRefName,author,createdAt,mergedAt,closedAt,labels,additions,deletions,body",
+        "number,state,headRefName,author,createdAt,mergedAt,closedAt,labels,body",
       ]);
       expect(ghClient.pr.view).not.toHaveBeenCalled();
       expect(fetchCommits).toHaveBeenCalledWith([1]);

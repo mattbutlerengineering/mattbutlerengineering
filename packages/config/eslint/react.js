@@ -31,6 +31,10 @@ export default [
       "react-hooks/set-state-in-effect": "error",
       "react-hooks/purity": "error",
       "react-hooks/component-hook-factories": "error",
+      // A Context.Provider value that is a fresh object/array/function literal every
+      // render re-renders every consumer on every render of the provider, regardless
+      // of whether the data changed (#mbe-auditor: Toast.tsx's `value={{ toast, dismiss }}`).
+      "react/jsx-no-constructed-context-values": "error",
       "react/prop-types": "off",
       "react-refresh/only-export-components": ["warn", { allowConstantExport: true }],
       // no-console (error, allow warn/error/info) and no-explicit-any (error)

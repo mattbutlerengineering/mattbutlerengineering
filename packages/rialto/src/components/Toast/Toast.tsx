@@ -1,5 +1,6 @@
 import {
   useCallback,
+  useMemo,
   useRef,
   useState,
   useEffect,
@@ -133,9 +134,10 @@ export function ToastProvider({
   // at page load; dynamically injected regions miss the first announcement.
   const politeToasts = toasts.filter((t) => t.variant !== "error");
   const assertiveToasts = toasts.filter((t) => t.variant === "error");
+  const contextValue = useMemo(() => ({ toast, dismiss }), [toast, dismiss]);
 
   return (
-    <ToastContext.Provider value={{ toast, dismiss }}>
+    <ToastContext.Provider value={contextValue}>
       {children}
       <div
         ref={regionRef}

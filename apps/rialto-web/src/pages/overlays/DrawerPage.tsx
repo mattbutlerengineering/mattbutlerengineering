@@ -23,6 +23,7 @@ export function DrawerPage() {
   const [drawerLeft, setDrawerLeft] = useState(false);
   const [drawerBottom, setDrawerBottom] = useState(false);
   const [streaming, setStreaming] = useState(true);
+  const [tireCompound, setTireCompound] = useState("");
 
   return (
     <ComponentPageLayout
@@ -65,8 +66,8 @@ export function DrawerPage() {
             <Select
               label="Tire Compound"
               placeholder="Select compound..."
-              value=""
-              onChange={() => {}}
+              value={tireCompound}
+              onChange={setTireCompound}
               options={[
                 { value: "soft", label: "Soft (C5)" },
                 { value: "medium", label: "Medium (C3)" },

@@ -89,7 +89,10 @@ export default defineVitestConfig({
       // #5052 — the prior fix in #4956 bumped testTimeout only, missing this
       // separate budget entirely). 30s matches the generous per-test override
       // already used for the subprocess-based drift test below.
-      hookTimeout: 30000,
+      // Raised 30s -> 90s: the changeset-release PR (#12655) hit the 30s wall in
+      // 5 straight CI runs on 2026-12-18 once rialto files changed and these
+      // suites ran uncached, while the same tests pass in about 1s locally.
+      hookTimeout: 90000,
       css: {
         modules: {
           classNameStrategy: "non-scoped",

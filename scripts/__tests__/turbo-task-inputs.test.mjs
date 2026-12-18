@@ -190,6 +190,25 @@ function probeAgainstBaseline(target, fn) {
 }
 
 /**
+ * Same, plus the A/B/A read taken after the byte-checked restore — still one
+ * lock, and the same three dry-runs the callers below already paid for.
+ *
+ * The build probes that use it need the restore read for a reason the hash
+ * probes above do not: `turbo-lockfile-global-dependency.test.mjs` mutates
+ * `pnpm-lock.yaml` from a parallel worker, and its resolved dependencies are a
+ * GLOBAL hash input, so that window moves a `#build` hash too. Reading the
+ * restore under the SAME lock as the baseline is what makes "the hash came
+ * back" evidence about this probe rather than about whatever else ran.
+ */
+function probeWithRestore(target, fn) {
+  return withTurboProbeLock(() => ({
+    baseline: fn(),
+    mutated: appendProbe(target, fn),
+    restored: fn(),
+  }));
+}
+
+/**
  * Append an inert comment to EVERY `target`, run `fn`, restore all of them
  * byte-identically. The single-target `appendProbe` above spawns one dry-run
  * per file; batching lets one dry-run answer for a whole set.
@@ -344,6 +363,83 @@ describe("one batched probe answers every unread-doc exclusion", () => {
       expect(moved.sort()).toEqual(["@mbe/scripts#test", "@mbe/scripts#test:coverage"]);
     }
   );
+});
+
+/**
+ * Hospitality's vitest suite must not re-run because a Playwright spec changed.
+ *
+ * Measured 2026-12-18 (mbe-dev-speed, #10180): `@mbe/hospitality#test:coverage`
+ * resolved 1,843 inputs, 91 of them `e2e/*.spec.ts`, because root
+ * `turbo.json` gives `test`/`test:coverage` a bare `$TURBO_DEFAULT$`. A
+ * one-line append to `e2e/locale-sweep.spec.ts` alone moved the hash
+ * (e1092fcd1f92e43b -> c9f888e761d454b1) and replayed all 716 files / 9,790
+ * tests — 452 s of a 503 s job, measured on job 154955340097.
+ *
+ * Vitest never loads a Playwright spec: `apps/hospitality/vitest.config.ts`
+ * includes `e2e/fixtures/**`, `e2e/journeys/**`, `e2e/launch-demo/**` and four
+ * named `e2e/*.test.ts` files, none of them a `.spec.ts`. The coupling came
+ * from two file sweeps that READ the specs — `src/no-utc-today.test.ts`'s E2E
+ * half and `e2e/workflow-coverage.test.ts`'s spec-existence case — and both
+ * now live in `scripts/check-hospitality-e2e-specs.mjs`, which repo-audit runs
+ * uncached on every code pull request. The protections still run and still
+ * fail on the same inputs; only the 452 s suite stops paying for them.
+ *
+ * Re-including the two guarded specs in `inputs` after the negation does NOT
+ * work (measured: turbo applies `!` globs as a final filter, so
+ * `["!e2e/**\/*.spec.ts", "e2e/locale-sweep.spec.ts"]` resolves to zero spec
+ * inputs). Moving the sweeps is therefore the only route, which is why this
+ * test pairs the hash assertion with a wiring assertion.
+ */
+const UNREAD_SPEC = join(ROOT, "apps/hospitality/e2e/rehearsal.spec.ts");
+const HOSPITALITY_E2E_CHECK = "scripts/check-hospitality-e2e-specs.mjs";
+
+/** `@mbe/hospitality`'s own two test task hashes from the real dry-run. */
+function hospitalityTaskHashes() {
+  const env = { ...process.env, TURBO_TELEMETRY_DISABLED: "1" };
+  delete env.TURBO_TOKEN;
+  delete env.TURBO_TEAM;
+  const stdout = execFileSync(
+    TURBO_BIN,
+    ["run", "test", "test:coverage", "--filter=@mbe/hospitality", "--dry-run=json"],
+    { cwd: ROOT, encoding: "utf8", env, maxBuffer: 64 * 1024 * 1024 }
+  );
+  const { tasks } = JSON.parse(stdout);
+  const hashOf = (taskId) => {
+    const task = tasks.find((t) => t.taskId === taskId);
+    if (!task) throw new Error(`dry-run has no task ${taskId}`);
+    return task.hash;
+  };
+  return {
+    test: hashOf("@mbe/hospitality#test"),
+    coverage: hashOf("@mbe/hospitality#test:coverage"),
+  };
+}
+
+describe("a Playwright spec edit does not invalidate hospitality's vitest suite", () => {
+  it("leaves both hospitality test hashes byte-identical", { timeout: 180_000 }, () => {
+    // One lock for baseline, mutation and the A/B/A restore read (#12229):
+    // `turbo-lockfile-global-dependency.test.mjs` mutates a GLOBAL hash input
+    // from a parallel worker, so a baseline read under its own lock would make
+    // this probe's pass evidence about that window instead of the exclusion.
+    const { baseline, mutated, restored } = probeWithRestore(UNREAD_SPEC, hospitalityTaskHashes);
+    expect(mutated.coverage).toBe(baseline.coverage);
+    expect(mutated.test).toBe(baseline.test);
+    expect(restored).toEqual(baseline);
+  });
+
+  it("keeps both spec-reading protections running, outside the suite", () => {
+    const audit = readFileSync(join(ROOT, "scripts/run-repo-audit.mjs"), "utf8");
+    expect(audit).toContain(HOSPITALITY_E2E_CHECK);
+    // The sweeps must not ALSO stay in the suite: a copy left behind would
+    // keep the specs in the hash through the file that reads them.
+    const utcToday = readFileSync(join(ROOT, "apps/hospitality/src/no-utc-today.test.ts"), "utf8");
+    expect(utcToday).not.toMatch(/e2eFiles\s*\(/);
+    const coverage = readFileSync(
+      join(ROOT, "apps/hospitality/e2e/workflow-coverage.test.ts"),
+      "utf8"
+    );
+    expect(coverage).not.toMatch(/readdirSync/);
+  });
 });
 
 /**
@@ -544,19 +640,30 @@ describe("global dependency inputs ignore paths packages/config writes at runtim
   });
 });
 
-/** `<pkg>#typecheck`'s dry-run hash (nothing executes, nothing caches). */
-function typecheckHash(pkg) {
+/**
+ * EVERY `#typecheck` task hash in the workspace, from one unfiltered dry-run.
+ *
+ * turbo reports every task's hash whether or not a `--filter` names it, which
+ * is what lets one read answer all three app packages the probes below assert
+ * on. Measured 2026-12-17 on this 4-vCPU box: `--filter=@mbe/hospitality`
+ * 144 ms, `--filter=@mbe/rialto-web` 114 ms, unfiltered 179 ms — so one
+ * unfiltered read is cheaper than the two filtered reads it replaces, and the
+ * seven probes drop from 21 dry-runs to 9.
+ */
+function allTypecheckHashes() {
   const env = { ...process.env, TURBO_TELEMETRY_DISABLED: "1" };
+  // Never let the probe talk to a remote cache, even if CI has one configured.
   delete env.TURBO_TOKEN;
   delete env.TURBO_TEAM;
-  const stdout = execFileSync(
-    TURBO_BIN,
-    ["run", "typecheck", `--filter=${pkg}`, "--dry-run=json"],
-    { cwd: ROOT, encoding: "utf8", env, maxBuffer: 64 * 1024 * 1024 }
-  );
-  const task = JSON.parse(stdout).tasks.find((t) => t.taskId === `${pkg}#typecheck`);
-  if (!task) throw new Error(`dry-run has no task ${pkg}#typecheck`);
-  return task.hash;
+  const stdout = execFileSync(TURBO_BIN, ["run", "typecheck", "--dry-run=json"], {
+    cwd: ROOT,
+    encoding: "utf8",
+    env,
+    maxBuffer: 256 * 1024 * 1024,
+  });
+  const { tasks } = JSON.parse(stdout);
+  if (tasks.length === 0) throw new Error("dry-run resolved no tasks");
+  return Object.fromEntries(tasks.map((task) => [task.taskId, task.hash]));
 }
 
 /**
@@ -568,20 +675,60 @@ function typecheckHash(pkg) {
  * imports via allowJs (apps/<app>/turbo.json). gen exercises the root config,
  * the other two their package configs.
  */
+const TYPECHECK_PROBES = [
+  ["@mbe/gen", "apps/gen/e2e/auth.spec.ts"],
+  ["@mbe/hospitality", "apps/hospitality/e2e/auth.spec.ts"],
+  ["@mbe/hospitality", "apps/hospitality/vite.manualChunks.test.ts"],
+  ["@mbe/hospitality", "scripts/venue-journey/report.mjs"],
+  ["@mbe/rialto-web", "apps/rialto-web/e2e/theme.spec.ts"],
+  ["@mbe/rialto-web", "apps/rialto-web/token-count.config.test.ts"],
+  ["@mbe/rialto-web", "infrastructure/worker/csp.js"],
+];
+
+/**
+ * Baseline, one mutation per probe file, and the A/B/A restore read — all
+ * inside ONE lock.
+ *
+ * Each file is still appended to, hashed and restored ON ITS OWN, so a hash
+ * move is attributable to exactly that file; what the single lock adds is
+ * that no other worker can edit a hashed input between the baseline and any
+ * of the readings taken against it. Two of these targets
+ * (`apps/<app>/e2e/<name>.spec.ts`) are the very file class `app-lint-covers-e2e.test.mjs`
+ * appends to from a parallel worker, which is the race #12229 was filed for:
+ * before this helper the baseline and the mutated read each took their own
+ * lock, so that worker could land in between and the assertion would hold or
+ * break for a reason the probe never caused.
+ *
+ * The final `restored` read is the A/B/A: after `appendProbe`'s byte-checked
+ * restore every hash must be back at baseline, proving the moves above came
+ * from the probes and not from ambient churn.
+ */
+function readTypecheckProbeSnapshot() {
+  return withTurboProbeLock(() => {
+    const baseline = allTypecheckHashes();
+    const mutated = new Map(
+      TYPECHECK_PROBES.map(([, file]) => [file, appendProbe(join(ROOT, file), allTypecheckHashes)])
+    );
+    return { baseline, mutated, restored: allTypecheckHashes() };
+  });
+}
+
+/** Memoised across the probes below: the snapshot costs nine dry-runs. */
+let typecheckProbeSnapshot;
+function typecheckProbes() {
+  typecheckProbeSnapshot ??= readTypecheckProbeSnapshot();
+  return typecheckProbeSnapshot;
+}
+
 describe("app typecheck hashes see e2e/, root-level tests, and allowJs imports", () => {
-  it.each([
-    ["@mbe/gen", "apps/gen/e2e/auth.spec.ts"],
-    ["@mbe/hospitality", "apps/hospitality/e2e/auth.spec.ts"],
-    ["@mbe/hospitality", "apps/hospitality/vite.manualChunks.test.ts"],
-    ["@mbe/hospitality", "scripts/venue-journey/report.mjs"],
-    ["@mbe/rialto-web", "apps/rialto-web/e2e/theme.spec.ts"],
-    ["@mbe/rialto-web", "apps/rialto-web/token-count.config.test.ts"],
-    ["@mbe/rialto-web", "infrastructure/worker/csp.js"],
-  ])("%s#typecheck responds to %s", { timeout: 120_000 }, (pkg, file) => {
-    const before = withTurboProbeLock(() => typecheckHash(pkg));
-    const mutated = withAppendedProbe(join(ROOT, file), () => typecheckHash(pkg));
-    expect(mutated).not.toBe(before);
-    expect(withTurboProbeLock(() => typecheckHash(pkg))).toBe(before);
+  it.each(TYPECHECK_PROBES)("%s#typecheck responds to %s", { timeout: 300_000 }, (pkg, file) => {
+    const { baseline, mutated, restored } = typecheckProbes();
+    const taskId = `${pkg}#typecheck`;
+    // Never read an absent task as "unchanged": a renamed or dropped task id
+    // would otherwise compare undefined with undefined and pass vacuously.
+    if (!(taskId in baseline)) throw new Error(`dry-run has no task ${taskId}`);
+    expect(mutated.get(file)[taskId]).not.toBe(baseline[taskId]);
+    expect(restored[taskId]).toBe(baseline[taskId]);
   });
 });
 
@@ -613,14 +760,11 @@ describe("rialto build hash sees its generator scripts", () => {
     { timeout: 120_000 },
     () => {
       const file = join(ROOT, "packages/rialto/scripts/generate-all.ts");
-      // Locked like the baseline above: these two bare reads could land inside
-      // another worker's mutation window, and `turbo-lockfile-global-dependency`
-      // mutates pnpm-lock.yaml, whose resolved dependencies are a GLOBAL hash
-      // input, so its window moves THIS hash too.
-      const before = withTurboProbeLock(() => buildHash("@mattbutlerengineering/rialto"));
-      const mutated = withAppendedProbe(file, () => buildHash("@mattbutlerengineering/rialto"));
-      expect(mutated).not.toBe(before);
-      expect(withTurboProbeLock(() => buildHash("@mattbutlerengineering/rialto"))).toBe(before);
+      const { baseline, mutated, restored } = probeWithRestore(file, () =>
+        buildHash("@mattbutlerengineering/rialto")
+      );
+      expect(mutated).not.toBe(baseline);
+      expect(restored).toBe(baseline);
     }
   );
 });
@@ -639,10 +783,11 @@ describe("rialto-plugin build hash sees its generator script", () => {
     { timeout: 120_000 },
     () => {
       const file = join(ROOT, "packages/rialto-plugin/scripts/generate-reference.ts");
-      const before = withTurboProbeLock(() => buildHash("@mbe/rialto-plugin"));
-      const mutated = withAppendedProbe(file, () => buildHash("@mbe/rialto-plugin"));
-      expect(mutated).not.toBe(before);
-      expect(withTurboProbeLock(() => buildHash("@mbe/rialto-plugin"))).toBe(before);
+      const { baseline, mutated, restored } = probeWithRestore(file, () =>
+        buildHash("@mbe/rialto-plugin")
+      );
+      expect(mutated).not.toBe(baseline);
+      expect(restored).toBe(baseline);
     }
   );
 });

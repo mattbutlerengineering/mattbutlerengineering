@@ -1,0 +1,6 @@
+{
+  "trivial": "automated",
+  "standard": "human-review",
+  "sensitive": "human-review",
+  "critical": "human-review"
+}
