@@ -27,7 +27,7 @@ const PACKAGE_NAME = /^(?:@[a-z0-9~-][a-z0-9._~-]*\/)?[a-z0-9~-][a-z0-9._~-]*$/;
 const VERSION_SUFFIX = /(?<=.)@[^/]*$/;
 
 function packageOf(arg) {
-  const name = arg.replace(VERSION_SUFFIX, "");
+  const name = arg.replace(/^["']|["']$/g, "").replace(VERSION_SUFFIX, "");
   return PACKAGE_NAME.test(name) ? name : undefined;
 }
 

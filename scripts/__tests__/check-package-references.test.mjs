@@ -27,6 +27,13 @@ describe("extractNpmPackages", () => {
     expect(extractNpmPackages(text)).toEqual(["eslint"]);
   });
 
+  it("reads a quoted package name and a scoped name with a version", () => {
+    expect(extractNpmPackages(`npx "ghost-pkg" run\nnpx '@scope/tool@1.2' run`)).toEqual([
+      "ghost-pkg",
+      "@scope/tool",
+    ]);
+  });
+
   it("returns each name once", () => {
     expect(extractNpmPackages("npx vitest run\nnpx vitest run a.ts")).toEqual(["vitest"]);
   });
