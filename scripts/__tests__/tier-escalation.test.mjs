@@ -400,3 +400,9 @@ describe("fix-protocol hold list agrees with the classifier", () => {
     expect(low).toEqual([]);
   });
 });
+
+it("holds edits to the executable risk policy and its configuration at the critical tier", () => {
+  for (const file of ["risk-config.json", ".github/policies/risk-review.mjs"]) {
+    expect(classifyPaths([file]).tier).toBe(4);
+  }
+});

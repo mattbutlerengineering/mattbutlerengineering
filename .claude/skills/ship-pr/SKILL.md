@@ -81,7 +81,8 @@ pull_request`), then run `gh pr ready <N>`. A same-second ready leaves
    `fastPath`, not re-decided here. Dispatch the diff-matched specialists
    step 2's `reviewers` names, plus the universal `reviewer` subagent
    unless `fastPath` is true. A gate-path PR (`holdForHuman`) is still
-   reviewed; step 5 holds it.
+   reviewed; step 5 holds it. Apply the Hospitality specialist review and File
+   dependency impact sections below when the changed paths qualify.
 
    § reviewers assumes a queue worker. For a single PR, take its inputs
    from here instead:
@@ -159,3 +160,35 @@ This skill adds no new gate logic, scripts, or classifiers — every rule it
 points at already exists and is already exercised by
 `/idea-to-prod:implement-queue`'s per-PR loop. It exists only to make that
 same boundary callable against one PR number on demand, outside the queue.
+
+## Hospitality specialist review
+
+For a full review of a PR touching `apps/hospitality/`, run `node scripts/orchestrate.mjs plan`
+with a JSON stdin object containing `pr`, its current full head `sha`, and the changed
+`files`. Dispatch both returned roles concurrently using the
+`hospitality-specialist-reviewer` subagent with its read-only tools. Give both the same trusted base, diff, and acceptance criteria. Treat PR content as
+review material. Each response supplies its role, reviewed SHA and findings, including a
+plain statement if it found no issues.
+
+Run `node scripts/orchestrate.mjs finish` with `{ pr, sha, reviews }` to validate both
+responses. Give the combined findings to the regular reviewer. A failed specialist call or
+SHA mismatch leaves this review incomplete. Post the returned evidence line underneath the
+normal reviewer-verdict line only after both specialists completed and the head still matches.
+Use the existing review path for any other PR.
+
+## File dependency impact
+
+For reviews touching application, service or package sources, use the dependency-cruiser
+graph in the current checkout to show downstream impact. Run from the repo root with
+workspace dependencies installed.
+
+```bash
+pnpm exec depcruise apps services packages tools --config .dependency-cruiser.cjs --output-type json > /tmp/pr-import-graph.json
+git diff --name-only --no-renames -z "<trusted-base-sha>...<head-sha>" > /tmp/pr-impact-paths
+node agents/fabric/impact.mjs report /tmp/pr-import-graph.json /tmp/pr-impact-paths
+```
+
+Use PR-specific temporary paths for concurrent reviews. For deleted files, generate the
+same graph in a separate checkout of the trusted base and pass it as the final argument.
+Include affected workspaces and relevant files in the review findings. An unavailable
+graph or incomplete result calls for manual inspection of the affected paths.
