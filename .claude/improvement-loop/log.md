@@ -1,15 +1,3 @@
-## 2026-11-29 — mbe-learning-loop
-
-**Sensors:** 19/19 available
-**Regressions:** 1 detected, 0 new issues created, 0 fix PRs opened
-**Verifications:** 5 checked, 5 verified, 0 failed (reopened)
-**Skill proposals:** 0 (not Friday)
-**Threshold notes:** threshold-tuner reports no adjustments needed; AI issue feedback budget for `sentry` halved to 1 (>40% rejected, 1/1 historical)
-
-**Regression triage (per `docs/routines/fix-protocol.md`):**
-
-- `queueEfficiency.review_coverage_trend`: 0.583 → 0.294 (-0.289) [high]. Root-caused: `scripts/collect-queue-telemetry-from-github.mjs` crashed with `spawnSync gh ENOBUFS` on the once-daily `metrics-collectors.yml` run (`continue-on-error: true` hid it), so the telemetry backfill appended zero rows while merge volume kept climbing (332 agent PRs in the trailing 7 days by this fire, 185 with no telemetry row at all). Confirmed already fixed and merged: PR #10564 (raised `execFileSync` maxBuffer 1 MiB → 64 MiB), tracked by open issue #10536 (labelled `blocked`, correctly awaiting verification from the next successful `metrics-collectors.yml` run). No duplicate fix PR or issue filed — the backstop hadn't run yet today (last run 2026-11-28T19:00Z; today's 11:29 UTC cron is ~8h overdue, within the known GH Actions scheduling-lag tolerance). Attempted to dispatch the workflow manually to speed up verification; denied by the auto-mode classifier as a destructive/unwanted action, so left to the scheduled cron and the next routine fire to verify.
-
 ## 2026-11-30 — mbe-evening (implement-queue + progress-tracker)
 
 ### Implement-queue iteration
@@ -1184,3 +1172,29 @@ PR #12601 is open, CI dispatched, this session is watching it for review + hand-
 **Threshold notes:** `verify-fixes.mjs`'s own threshold-tuner found no adjustments needed. Issue-feedback rejection rates (30d) all well under the 30% loosen line (max 22%, `meta-improvement`, 9 total). Fix effectiveness (last 30d, non-skip verifications) = 63/74 = 85.1% — healthy, no action.
 
 Clean run: sensor report came back healthy with an empty `regressions` array, so Step 3 (triage) and the fix-protocol had nothing to act on — no PR opened, no issue filed. Metrics persisted via `scripts/persist-metrics.mjs --routine learning-loop`.
+
+## 2026-12-18 — optimize-implement-queue
+
+**queueEfficiency:** unavailable (collection_timeout)
+**Issues filed (Step 4, regression triage):** 0 — Step 1 produced no sensor data to triage (see below), so Step 4 did not run.
+
+**Step 0 (reconcile-queue-telemetry):** ran clean — 1 missing row backfilled, 2 rows reconciled (1 GitHub lookup). `merged` 1947/7/3 (filled/unknown/incomplete), `cost_usd` 10/1944/3 (cost coverage remains very sparse — mostly `unknown`, never estimated).
+
+**Step 1 (sensor-report):** did not complete. `node scripts/sensor-report.mjs --json`, no `timeout` wrapper, run as a true background task: >20 minutes with zero stdout output, one `HTTP 403 GraphQL` line in stderr (the transport's one-time REST latch) and nothing else — killed manually. Isolated to just the `queueEfficiency` collector (bypassing the other 19 sensors): still running past 200s. This recurs despite #12614 (merged 2026-12-17) adding a `MAX_SERIAL_FALLBACK_PRS` cap to the commit-fetch fallback specifically — that cap does not appear to cover whatever is actually slow here. Root cause not reached this fire (would require instrumenting the collector with timing, a multi-run investigation, not a same-fire fix per `fix-protocol.md` §1) — filed as `mattbutlerengineering/mattbutlerengineering#12690` (`ready`, `ci-fix`) with full evidence instead of guessing at a fix.
+
+**context (3b):** median 217k tokens/worker, n=6 (prior 127k, +71%, REGRESSED) · prompt 126 KB. Unchanged from 2026-12-17's entry — same n=6 sample, no new `queue-telemetry` rows this run (today's `implement-queue` workers ran as `create_session` CCR sessions outside the Agent-tool/worktree dispatch this telemetry sink expects, so they never wrote rows). Not re-filing `skills#2479` (already open, filed 2026-12-17 for this exact finding) and not spending the one file-or-fix slot on stale data presented as fresh.
+
+**tooling (3c):** one search (official Claude Code changelog, code.claude.com/docs/en/changelog, Dec 9–17 entries) + one fetch of the same page for detail (2 of 3 allowed). Found: 2.1.345 (Dec 10, 2026) — "Fixed Bash commands of parallel subagents waiting, sometimes for minutes, in repositories where `git status` is slow" — plausibly relevant to this large monorepo's worktree workers, but already shipped upstream nine days ago and nothing in this repo documents a now-obsolete workaround for it to remove, so no repo-side action follows from it. No tool-search or skill-progressive-disclosure item found in the visible range.
+
+**File-or-fix (3d, at most 1):** filed, not fixed, both — a low-confidence fix risked being wrong, and `fix-protocol.md` §1 says an unreached root cause goes to §4 (file), not a guess.
+
+- Repo-side: `mattbutlerengineering/mattbutlerengineering#12690` (`ready`, `ci-fix`) — the Step 1 hang above.
+- Skill-side: `mattbutlerengineering/skills#2482` (`needs-triage`) — `harness-needs.md` has no fallback for a harness with no Agent/Task tool at all (this session's situation, worked around with `create_session`; see today's `implement-queue` entry for the mechanics and the new gaps found using it).
+
+**Regression path (Step 4/5):** not applicable — Step 1 produced no sensor data, so `isRealRegression()` was never run and no async eval was triggered for _this_ skill's regression path. (The separate, unconditional eval trigger below is per this run's own instructions, not this skill's Step 5.)
+
+**Eval trigger:** `node tools/cli/dist/index.js agent eval --adapter claude-cli` launched in the background (non-blocking, output discarded by design) per this run's instructions — unconditional, not gated on a regression.
+
+**Hard constraints honored:** no merge or auto-merge enabled by this routine on anything; no skill prompt file edited outside a PR (`harness-needs.md` itself untouched — the skill-side finding was filed, not patched, from this session).
+
+**Step 6 (persist-metrics):** see below.
