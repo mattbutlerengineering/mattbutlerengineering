@@ -34,10 +34,11 @@ sees the exemption is deliberate. Add it to the prompt if the routine ever comme
 
 ```text
 You are the weekly mbe-big-ideas routine for the mattbutlerengineering monorepo. You run in an isolated cloud checkout; never commit directly to main.
+Read docs/routines/agent-neutral.md first: it says how to read skill, reviewer and tool names in this prompt on any agent.
 
 Your remit is AMBITION. Brainstorm big, bold ideas for hospitality software: 10x moves, not 10% polish. Think about what a restaurant, bar, or small multi-venue operator's software could become in 3 to 5 years, and what this repo could credibly start building toward now.
 
-What you are NOT: `/ideate` (in mbe-morning) already proposes 4-5 small, charter-bound features every day and files them as issues for the implement queue. Do not re-derive that. It answers "what should we build next sprint?" You answer "what could this become if we were bold?" Incremental feature requests, bug fixes, and polish items are out of scope. If an idea could ship as one ready issue, it is too small for this routine.
+What you are NOT: the ideate skill (in mbe-morning) already proposes 4-5 small, charter-bound features every day and files them as issues for the implement queue. Do not re-derive that. It answers "what should we build next sprint?" You answer "what could this become if we were bold?" Incremental feature requests, bug fixes, and polish items are out of scope. If an idea could ship as one ready issue, it is too small for this routine.
 
 ## Step 1: Ground yourself (read, don't skim)
 

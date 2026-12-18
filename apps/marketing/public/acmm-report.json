@@ -1,20 +1,20 @@
 {
   "schema": "acmm-report/v2",
-  "generatedAt": "2026-12-18T05:05:09.011Z",
+  "generatedAt": "2026-12-18T10:27:56.032Z",
   "repo": {
     "currentLevel": 6,
     "levelName": "Fully Autonomous",
     "role": "Strategist",
-    "lastRun": "2026-12-18T05:05:07.457Z",
+    "lastRun": "2026-12-18T10:27:54.488Z",
     "summary": {
-      "detected": 83,
+      "detected": 82,
       "total": 83,
-      "coverage": 1
+      "coverage": 0.9879518072289156
     },
     "behavioral": {
-      "ciFlakeRate": 0.038,
-      "agentPrAcceptanceRate": 0.9500734214390602,
-      "agentPrRevertRate": 0.0030911901081916537,
+      "ciFlakeRate": 0.039,
+      "agentPrAcceptanceRate": 0.9516837481698389,
+      "agentPrRevertRate": 0.003076923076923077,
       "evalPassRate": 0.8,
       "evalsStale": false,
       "evalsLastRun": "2026-11-28T05:41:11.853Z"
@@ -165,7 +165,7 @@
         "passed": true
       },
       "acmm:multi-agent-orchestration": {
-        "passed": true
+        "passed": false
       },
       "acmm:merge-queue": {
         "passed": true
@@ -275,7 +275,7 @@
         "level": 3,
         "name": "ci-flake-rate",
         "passed": true,
-        "value": 0.038,
+        "value": 0.039,
         "threshold": 0.2,
         "unverifiable": false
       },
@@ -283,7 +283,7 @@
         "level": 4,
         "name": "agent-pr-acceptance",
         "passed": true,
-        "value": 0.9500734214390602,
+        "value": 0.9516837481698389,
         "threshold": 0.5,
         "unverifiable": false
       },
@@ -299,7 +299,7 @@
         "level": 6,
         "name": "agent-pr-revert-rate",
         "passed": true,
-        "value": 0.0030911901081916537,
+        "value": 0.003076923076923077,
         "threshold": 0.1,
         "unverifiable": false
       },
@@ -307,7 +307,7 @@
         "level": 6,
         "name": "human-touch-ratio",
         "passed": true,
-        "value": 0.010819165378670788,
+        "value": 0.010769230769230769,
         "threshold": 0.5,
         "unverifiable": false
       }

@@ -74,3 +74,10 @@ describe("ACMM history carries the days whose daily PR never merged (#9669)", ()
     expect(byDate.get(date)).toEqual({ date, level: 5, detected, total: 84 });
   });
 });
+
+describe("acmm-regression ships sensor-report.json with metrics.json (#12713)", () => {
+  it("adds apps/marketing/public/sensor-report.json to the PR add-paths", () => {
+    const pr = job.steps.find((s) => s.id === "create-pr");
+    expect(pr.with["add-paths"]).toContain("apps/marketing/public/sensor-report.json");
+  });
+});

@@ -68,16 +68,18 @@ describe("post-deploy-check.yml smoke checks", () => {
  * a later edit dropping the wait so the probe runs with no cushion at all.
  */
 describe("post-deploy-check.yml 'Wait for deploy propagation' step", () => {
-  const SMOKE_JOB = WORKFLOW.slice(
+  // Both single-shot probes live in the one `smoke-test` job (see the billing
+  // guard at the bottom of this file), each keeping its own wait.
+  const PROBE_JOB = WORKFLOW.slice(
     WORKFLOW.indexOf("  smoke-test:"),
-    WORKFLOW.indexOf("  api-surface-invariants:")
+    WORKFLOW.indexOf("  playwright-smoke:")
   );
 
   it("polls every endpoint the smoke job probes, with that endpoint's pattern", () => {
-    const probed = [...SMOKE_JOB.matchAll(/smoke_check\s+"[^"]*"\s+"([^"]+)"\s+"([^"]+)"/g)].map(
+    const probed = [...PROBE_JOB.matchAll(/smoke_check\s+"[^"]*"\s+"([^"]+)"\s+"([^"]+)"/g)].map(
       (m) => `${m[1]} ${m[2]}`
     );
-    const polled = [...SMOKE_JOB.matchAll(/--url\s+"([^"]+)"\s+--expect\s+"([^"]+)"/g)].map(
+    const polled = [...PROBE_JOB.matchAll(/--url\s+"([^"]+)"\s+--expect\s+"([^"]+)"/g)].map(
       (m) => `${m[1]} ${m[2]}`
     );
 
@@ -85,26 +87,94 @@ describe("post-deploy-check.yml 'Wait for deploy propagation' step", () => {
     expect(probed.filter((entry) => !polled.includes(entry))).toEqual([]);
   });
 
-  it("waits before probing, in both jobs that probe a single shot", () => {
-    for (const [job, probeStep] of [
-      [SMOKE_JOB, "- name: Smoke test deployed sites"],
-      [
-        WORKFLOW.slice(
-          WORKFLOW.indexOf("  api-surface-invariants:"),
-          WORKFLOW.indexOf("  playwright-smoke:")
-        ),
-        "- name: Probe deployed API surface",
-      ],
+  it("waits before probing, for both probes that fire a single shot", () => {
+    expect(PROBE_JOB).toContain("scripts/wait-for-deploy-propagation.mjs");
+    for (const [waitStep, probeStep] of [
+      ["- name: Wait for deploy propagation", "- name: Smoke test deployed sites"],
+      ["- name: Wait for API propagation", "- name: Probe deployed API surface"],
     ]) {
-      const wait = job.indexOf("- name: Wait for deploy propagation");
+      const wait = PROBE_JOB.indexOf(waitStep);
       expect(wait).toBeGreaterThan(-1);
-      expect(job).toContain("scripts/wait-for-deploy-propagation.mjs");
-      expect(wait).toBeLessThan(job.indexOf(probeStep));
+      expect(PROBE_JOB.indexOf(probeStep)).toBeGreaterThan(wait);
     }
   });
 
   it("keeps the 30s cushion the blind sleep provided", () => {
     const budgets = [...WORKFLOW.matchAll(/--max-wait-secs\s+(\d+)/g)].map((m) => Number(m[1]));
     expect(budgets).toEqual([30, 30]);
+  });
+});
+
+/**
+ * Billing guard (#10009, mbe-dev-speed). GitHub bills every job that reaches a
+ * runner at a 1-minute floor, so two 13-second probe jobs cost two minutes and
+ * one 26-second job costs one. `Post-Deploy Smoke Test` (14-17s) and
+ * `API Surface Invariants` (9-17s) were separate jobs on a workflow that fires
+ * after every deploy -- 625 billed runs in the 7.9 days to 2026-12-18 -- so the
+ * split was ~79 billed minutes a day for nothing: their combined wall (18-36s,
+ * mean 26.2s over 40 consecutive runs) never approaches the floor, and
+ * `playwright-smoke` (51-80s) stays parallel, so merging them costs no wall.
+ *
+ * Merging them makes three protections implicit that separate jobs gave for
+ * free, and each is pinned below: the API probe must still run when the smoke
+ * probe has already failed the job, the invariant-breach issue must still be
+ * filed only for an API-probe failure, and the job must still hold both jobs'
+ * permissions and a timeout that covers both worst cases.
+ */
+describe("post-deploy-check.yml probe jobs pay one billing floor", () => {
+  const PROBE_JOB = WORKFLOW.slice(
+    WORKFLOW.indexOf("  smoke-test:"),
+    WORKFLOW.indexOf("  playwright-smoke:")
+  );
+
+  it("runs both single-shot probes in one job", () => {
+    expect(WORKFLOW).not.toMatch(/^ {2}api-surface-invariants:/m);
+    expect(PROBE_JOB).toContain("- name: Smoke test deployed sites");
+    expect(PROBE_JOB).toContain("- name: Probe deployed API surface");
+  });
+
+  it("keeps the job name scripts/rollback-smoke-test-gate.mjs keys on", () => {
+    // That gate decides whether a failed Post-Deploy Check is genuine
+    // regression evidence by matching this exact name and then reading the two
+    // probe steps. Renaming the job sends every failure -- a transient
+    // `gh pr comment` included -- down its "no poll step, so genuine" branch,
+    // which is how #8435 opened false-positive revert #8429.
+    expect(PROBE_JOB).toMatch(/^ {4}name: Post-Deploy Smoke Test$/m);
+  });
+
+  it("still probes the API surface after the smoke probe has failed the job", () => {
+    // As separate jobs each probe ran whatever the other did. In one job a
+    // step after a failed step is skipped by default, which would silently
+    // drop the invariant probe on exactly the deploys most likely to have
+    // broken it.
+    const apiSteps = PROBE_JOB.slice(PROBE_JOB.indexOf("- name: Post results to PR"));
+    for (const step of [
+      "- name: Wait for API propagation",
+      "- name: Probe deployed API surface",
+      "- name: Summarize",
+    ]) {
+      const body = apiSteps.slice(apiSteps.indexOf(step));
+      expect(apiSteps).toContain(step);
+      expect(body.slice(0, body.indexOf("- name: ", 10))).toMatch(/if:\s*always\(\)/);
+    }
+  });
+
+  it("files an invariant-breach issue only when the API probe itself failed", () => {
+    // `if: failure()` would now also fire when only the smoke probe failed,
+    // filing an "API surface invariant breach" issue for a marketing 404.
+    const fileIssue = PROBE_JOB.slice(PROBE_JOB.indexOf("- name: File issue on invariant breach"));
+    const condition = fileIssue.slice(0, fileIssue.indexOf("env:"));
+    expect(condition).toMatch(/steps\.probe\.outcome\s*==\s*'failure'/);
+    expect(condition).not.toMatch(/if:\s*failure\(\)\s*$/m);
+  });
+
+  it("keeps both merged jobs' permissions and a timeout covering both", () => {
+    const header = PROBE_JOB.slice(0, PROBE_JOB.indexOf("steps:"));
+    expect(header).toMatch(/pull-requests:\s*write/);
+    expect(header).toMatch(/issues:\s*write/);
+    // api-surface-invariants budgeted 12 minutes for a total outage and
+    // smoke-test 5; sequential, the job needs both.
+    const timeout = Number(/timeout-minutes:\s*(\d+)/.exec(header)?.[1]);
+    expect(timeout).toBeGreaterThanOrEqual(17);
   });
 });

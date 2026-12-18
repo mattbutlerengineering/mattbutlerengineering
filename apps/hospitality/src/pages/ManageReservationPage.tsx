@@ -106,7 +106,7 @@ function ManageReservationPageContent() {
   const publicApiClient = usePublicApiClient({ baseUrl: API_BASE, maxRetries: 3 });
   const [showCancelDialog, setShowCancelDialog] = useState(false);
   const [showChangeDialog, setShowChangeDialog] = useState(false);
-  const [changed, setChanged] = useState(false);
+  const [announcement, setAnnouncement] = useState<"changed" | "cancelled" | null>(null);
   const specialRequestsId = useId();
 
   const { data, isLoading, error, refetch } = useQuery({
@@ -179,6 +179,7 @@ function ManageReservationPageContent() {
     });
     await refetch();
     setShowCancelDialog(false);
+    setAnnouncement("cancelled");
     // The Cancel control is gone once the reservation is cancelled; the heading is the anchor.
     focusAfter({ kind: "pageHeading" });
   };
@@ -187,7 +188,7 @@ function ManageReservationPageContent() {
     setShowChangeDialog(false);
     returnFocusTo(changeTriggerRef.current);
     await refetch();
-    setChanged(true);
+    setAnnouncement("changed");
   };
 
   // No token in URL
@@ -456,7 +457,13 @@ function ManageReservationPageContent() {
           </Stack>
         </Stack>
 
-        <div role="status">{changed ? t("manageReservation.change.success") : null}</div>
+        <div role="status">
+          {announcement === "changed"
+            ? t("manageReservation.change.success")
+            : announcement === "cancelled"
+              ? t("manageReservation.cancelled")
+              : null}
+        </div>
 
         {showChangeDialog && venue && (
           <ChangeBookingDialog

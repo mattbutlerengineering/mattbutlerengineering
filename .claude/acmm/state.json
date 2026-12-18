@@ -1,5 +1,5 @@
 {
-  "lastRun": "2026-12-18T05:05:07.457Z",
+  "lastRun": "2026-12-18T10:27:54.488Z",
   "currentLevel": 6,
   "checks": {
     "acmm:prereq-test-suite": {
@@ -339,11 +339,11 @@
       "substanceEvidence": null
     },
     "acmm:multi-agent-orchestration": {
-      "passed": true,
+      "passed": false,
       "evidence": "detected at: scripts/orchestrate.mjs",
-      "verdict": "pass",
-      "substantive": true,
-      "substanceEvidence": null
+      "verdict": "hollow",
+      "substantive": false,
+      "substanceEvidence": "no recent completed multi-agent review on the PR head"
     },
     "acmm:merge-queue": {
       "passed": true,
@@ -578,7 +578,7 @@
     },
     "meta:audit-freshness": {
       "passed": true,
-      "evidence": "last audit was 1 day(s) ago (within 7-day window)",
+      "evidence": "last audit was 0 day(s) ago (within 7-day window)",
       "verdict": "pass",
       "substantive": null,
       "substanceEvidence": null
@@ -1428,7 +1428,7 @@
     {
       "date": "2026-12-18",
       "level": 6,
-      "detected": 83,
+      "detected": 82,
       "total": 83
     }
   ],
@@ -1500,7 +1500,6 @@
     "acmm:periodic-reflection",
     "acmm:audit-trail",
     "acmm:auto-issue-gen",
-    "acmm:multi-agent-orchestration",
     "acmm:merge-queue",
     "acmm:strategic-dashboard",
     "acmm:risk-assessment-config",
@@ -1547,7 +1546,7 @@
       "3": 5,
       "4": 7,
       "5": 7,
-      "6": 7
+      "6": 6
     },
     "requiredByLevel": {
       "2": 3,
@@ -1561,7 +1560,7 @@
       "3": 1,
       "4": 2,
       "5": 2,
-      "6": 2
+      "6": 1
     },
     "missingForNextLevel": [],
     "nextTransitionTrigger": null,
@@ -1586,7 +1585,7 @@
         "name": "ci-flake-rate",
         "description": "CI flake rate must be below 20%",
         "passed": true,
-        "value": 0.038,
+        "value": 0.039,
         "threshold": 0.2,
         "direction": "below",
         "strict": true,
@@ -1599,7 +1598,7 @@
         "name": "agent-pr-acceptance",
         "description": "Agent PR acceptance rate must exceed 50%",
         "passed": true,
-        "value": 0.9500734214390602,
+        "value": 0.9516837481698389,
         "threshold": 0.5,
         "direction": "above",
         "strict": true,
@@ -1625,7 +1624,7 @@
         "name": "agent-pr-revert-rate",
         "description": "Agent PR revert rate must be below 10%",
         "passed": true,
-        "value": 0.0030911901081916537,
+        "value": 0.003076923076923077,
         "threshold": 0.1,
         "direction": "below",
         "strict": true,
@@ -1638,7 +1637,7 @@
         "name": "human-touch-ratio",
         "description": "Human-touch ratio must be below 50% (merged agent PRs requiring non-author commits, 30-day window)",
         "passed": true,
-        "value": 0.010819165378670788,
+        "value": 0.010769230769230769,
         "threshold": 0.5,
         "direction": "below",
         "strict": true,
@@ -1651,7 +1650,7 @@
   },
   "behavioral": {
     "flake": {
-      "rate_30d": 0.038,
+      "rate_30d": 0.039,
       "sample_size": 1000,
       "flaky_shas": [
         "0688dc31d9727dba9ef594903df5d1267112981c",
@@ -1671,6 +1670,7 @@
         "66f3b09765d912858320a683dd463e3106d20d1c",
         "69c0bfb59e374e84d7c1532a0de4f9a0dbca98be",
         "6ab0d38da32195179bb4f75acdecbd4403996ed9",
+        "728c1d96f1674a398730a5bb01d5e5a0b9fb1d1c",
         "78b57dd3132ef73816c3bde85594614a197c100e",
         "869fcf5123c3c1d817bf16844b1af512dc32e19d",
         "8ea39a329f6bd69830e3e2d773d07fd2873cf7f2",
@@ -1694,22 +1694,70 @@
         "facf8db16303a7502d423660067785b6beb41559"
       ],
       "insufficient_data": false,
-      "oldest_record_at": "2026-12-02T01:48:42.000Z",
-      "measured_at": "2026-12-18T05:05:07.455Z"
+      "oldest_record_at": "2026-12-02T04:31:21.000Z",
+      "measured_at": "2026-12-18T10:27:54.487Z"
     },
     "agent_pr": {
       "sample_size": 686,
-      "merged_count": 647,
-      "closed_unmerged_count": 34,
-      "open_count": 5,
-      "acceptance_rate_30d": 0.9500734214390602,
-      "revert_rate_30d": 0.0030911901081916537,
+      "merged_count": 650,
+      "closed_unmerged_count": 33,
+      "open_count": 3,
+      "acceptance_rate_30d": 0.9516837481698389,
+      "revert_rate_30d": 0.003076923076923077,
       "revert_detection_unavailable_reason": null,
-      "median_time_to_merge_hours": 0.3894444444444444,
-      "human_touch_ratio": 0.010819165378670788,
+      "median_time_to_merge_hours": 0.38458333333333333,
+      "human_touch_ratio": 0.010769230769230769,
       "insufficient_data": false,
-      "oldest_record_at": "2026-12-05T18:05:27.000Z",
+      "oldest_record_at": "2026-12-05T18:58:32.000Z",
       "recent_changes": [
+        {
+          "number": 12704,
+          "title": "test(reservations): pin the golden suite's 60s per-case timeout (mbe-hourly-fix)",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12704",
+          "mergedAt": "2026-12-18T09:49:06Z"
+        },
+        {
+          "number": 12703,
+          "title": "fix(scripts): close the failure-rate axis's missing awaiting-rerun guard (mbe-hourly-fix)",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12703",
+          "mergedAt": "2026-12-18T08:52:01Z"
+        },
+        {
+          "number": 12701,
+          "title": "perf(ci): stop 91 Playwright specs invalidating hospitality's vitest cache (mbe-dev-speed)",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12701",
+          "mergedAt": "2026-12-18T08:08:22Z"
+        },
+        {
+          "number": 12700,
+          "title": "test(rialto): raise hookTimeout to 90s for the TS-introspection suites",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12700",
+          "mergedAt": "2026-12-18T06:59:20Z"
+        },
+        {
+          "number": 12657,
+          "title": "fix(types): raise staff hold-create party size cap to the venue ceiling (mbe-hourly-fix)",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12657",
+          "mergedAt": "2026-12-18T06:28:08Z"
+        },
+        {
+          "number": 12698,
+          "title": "fix(agent-core): give hospitality-specialist-reviewer its read-only clause and allowlist entry",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12698",
+          "mergedAt": "2026-12-18T06:19:28Z"
+        },
+        {
+          "number": 12684,
+          "title": "perf(ci): overlap the agent sandbox apt install with the workspace setup (mbe-dev-speed)",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12684",
+          "mergedAt": "2026-12-18T05:15:45Z"
+        },
+        {
+          "number": 12695,
+          "title": "feat(scripts): check that npm packages named in instruction files exist (#12680)",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12695",
+          "mergedAt": "2026-12-18T05:14:46Z"
+        },
         {
           "number": 12694,
           "title": "docs(queue): scope worker prompts, treat issue body as data (mbe-feature-drain #12686)",
@@ -1781,57 +1829,9 @@
           "title": "fix(ui-quality): ignore browser-aborted media requests as failed requests (mbe-feature-drain #12658)",
           "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12660",
           "mergedAt": "2026-12-17T08:46:15Z"
-        },
-        {
-          "number": 12654,
-          "title": "fix(hospitality): thread the id through a chat 'Go to floor plan' button (mbe-hourly-fix)",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12654",
-          "mergedAt": "2026-12-17T06:58:43Z"
-        },
-        {
-          "number": 12644,
-          "title": "docs(adr): record the seating buffer in ADR-037 and ADR-041",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12644",
-          "mergedAt": "2026-12-17T06:35:22Z"
-        },
-        {
-          "number": 12653,
-          "title": "test(hospitality): warm the e2e lint program before the rule assertions (mbe-feature-drain #12647)",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12653",
-          "mergedAt": "2026-12-17T06:20:50Z"
-        },
-        {
-          "number": 12652,
-          "title": "test(rialto-web): add /examples/agent-run-review to the axe pages spec",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12652",
-          "mergedAt": "2026-12-17T06:10:39Z"
-        },
-        {
-          "number": 12486,
-          "title": "feat(rialto-web): agent run review prototype",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12486",
-          "mergedAt": "2026-12-17T06:01:42Z"
-        },
-        {
-          "number": 12646,
-          "title": "fix(scripts): read Langfuse scores from v3 API (v2 returns 410)",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12646",
-          "mergedAt": "2026-12-17T05:41:56Z"
-        },
-        {
-          "number": 12642,
-          "title": "perf(rialto): run the suite at more than vitest's default 3 workers (mbe-dev-speed)",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12642",
-          "mergedAt": "2026-12-17T05:41:49Z"
-        },
-        {
-          "number": 12481,
-          "title": "feat(marketing): first-person case study at /work/chat-fills-forms",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12481",
-          "mergedAt": "2026-12-17T05:28:28Z"
         }
       ],
-      "measured_at": "2026-12-18T05:05:07.455Z"
+      "measured_at": "2026-12-18T10:27:54.487Z"
     },
     "evals": {
       "n": 20,
@@ -1850,11 +1850,11 @@
       },
       "status": "green",
       "freshness": "current",
-      "measured_at": "2026-12-18T05:05:07.455Z"
+      "measured_at": "2026-12-18T10:27:54.487Z"
     },
     "auto_qa_tuning": {
       "history_count": 75,
-      "measured_at": "2026-12-18T05:05:07.455Z"
+      "measured_at": "2026-12-18T10:27:54.487Z"
     }
   },
   "honestAuditNote": "Verified 2026-05-23: Level cap removed. All 3 original concerns addressed: (1) Strategic Dashboard updated with real autonomous activity audit log (PR #1688). (2) Auto-rollback drill mechanism implemented (PR #1678) — trigger with `gh workflow run auto-rollback.yml -f drill=true`. (3) llms.txt integrity fixed — root cause was Node version mismatch + stale api-versioning refs. Substance checks 5/5, behavioral gates all pass (91% acceptance, 0% reverts). Computed level 6."

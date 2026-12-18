@@ -1,7 +1,8 @@
 import { describe, it, expect } from "vitest";
-import { buildLanes, parseArgs } from "../precheck.mjs";
+import { buildLanes, needsCliBuild, parseArgs } from "../precheck.mjs";
 
 const names = (argv) => buildLanes(parseArgs(argv)).map((l) => l.name);
+const BUILD_CLI_CMD = "pnpm build --filter '@mbe/cli...'";
 
 describe("precheck lanes", () => {
   it("default run covers every CI-blocking lane except tests", () => {
@@ -45,5 +46,20 @@ describe("precheck lanes", () => {
 
   it("rejects unknown flags", () => {
     expect(() => parseArgs(["--bogus"])).toThrow(/unknown flag/i);
+  });
+
+  it("never builds @mbe/cli inside more than one lane (arch-audit and drift both need it, #12763)", () => {
+    for (const argv of [[], ["--drift-only"], ["--skip-knip", "--skip-size"]]) {
+      const lanes = buildLanes(parseArgs(argv));
+      const buildCount = lanes.filter((l) => l.cmd.includes(BUILD_CLI_CMD)).length;
+      expect(buildCount).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it("needsCliBuild is true whenever a lane needing the build runs, so main() builds it once up front", () => {
+    expect(needsCliBuild(parseArgs([]))).toBe(true);
+    expect(needsCliBuild(parseArgs(["--drift-only"]))).toBe(true);
+    expect(needsCliBuild(parseArgs(["--typecheck-only"]))).toBe(false);
+    expect(needsCliBuild(parseArgs(["--lint-only"]))).toBe(false);
   });
 });

@@ -17,6 +17,7 @@ import {
   Text,
   useToast,
 } from "@mattbutlerengineering/rialto";
+import { isValidGuestPhone } from "@mbe/types";
 import type { Guest, Reservation, Table, WaitlistEntry } from "@mbe/types";
 import { ApiClientError } from "@mbe/api-client";
 import { useVenue } from "../contexts/VenueContext.js";
@@ -88,17 +89,6 @@ function WaitlistLoadingSkeleton() {
 
 function formatWait(minutes: number | null, t: TFunction): string {
   return minutes === null ? t("waitlist.row.waitUnavailable") : t("waitlist.row.wait", { minutes });
-}
-
-/**
- * Mirrors the server-side check in
- * services/reservations/src/services/waitlist-notifier.ts's `validatePhone` —
- * at least 7 digits, ignoring formatting characters — so a bad phone number
- * fails fast instead of round-tripping a 400.
- */
-function isValidGuestPhone(phone: string): boolean {
-  const digits = phone.replace(/\D/g, "");
-  return digits.length >= 7;
 }
 
 /* ── Add-to-waitlist form ────────────────────────────── */

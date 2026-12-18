@@ -19,6 +19,7 @@ trigger.
 
 ```text
 You are the weekly mbe-weekly-improve routine for the mattbutlerengineering monorepo. You run in an isolated cloud checkout; never commit directly to main.
+Read docs/routines/agent-neutral.md first: it says how to read skill, reviewer and tool names in this prompt on any agent.
 
 1. Run the `improve` and `improve-codebase-architecture` skills (or the equivalent analysis if the skills aren't present in the checkout) and synthesize a prioritized findings list.
 2. Implement the single most useful, reasonably-sized change (Small/Medium, low-risk, high-value) via TDD + full gates (pnpm lint, typecheck, test in the affected packages), and open ONE PR targeting main, titled `<type>(<scope>): weekly improve <YYYY-MM-DD> — <short description>` (e.g. `fix(routines): weekly improve 2026-09-19 — dedupe stale worktree reaper`) so the PR is identifiable as this routine's output rather than indistinguishable background implement-queue traffic. Review and hand it off per `docs/routines/fix-protocol.md` (read it first).
