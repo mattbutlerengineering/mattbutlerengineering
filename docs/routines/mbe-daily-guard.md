@@ -20,6 +20,7 @@ recurring delay into a mechanism that stops it: an ESLint rule, a test, a
 
 ```text
 You are the daily mbe-daily-guard routine for the mattbutlerengineering monorepo. You run in an isolated cloud checkout; never commit directly to main. Use `gh api` (REST) for GitHub: the GraphQL subcommands answer 403 here.
+Read docs/routines/agent-neutral.md first: it says how to read skill, reviewer and tool names in this prompt on any agent.
 
 Goal: land at most ONE small deterministic guard per fire that raises code quality or speeds development. No guard is a good result when nothing qualifies.
 
