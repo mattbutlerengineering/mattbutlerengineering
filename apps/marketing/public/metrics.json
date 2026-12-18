@@ -1,22 +1,22 @@
 {
   "schema": "acmm-metrics/v1",
-  "generatedAt": "2026-12-18T05:05:09.057Z",
+  "generatedAt": "2026-12-18T10:27:56.078Z",
   "level": 6,
   "levelName": "Fully Autonomous",
   "role": "Strategist",
   "summary": {
-    "detected": 83,
+    "detected": 82,
     "total": 83,
-    "coverage": 1
+    "coverage": 0.9879518072289156
   },
   "prerequisites": {
     "met": 8,
     "total": 8
   },
   "behavioral": {
-    "ciFlakeRate": 0.038,
-    "agentPrAcceptanceRate": 0.9500734214390602,
-    "agentPrRevertRate": 0.0030911901081916537,
+    "ciFlakeRate": 0.039,
+    "agentPrAcceptanceRate": 0.9516837481698389,
+    "agentPrRevertRate": 0.003076923076923077,
     "evalPassRate": 0.8,
     "evalsStale": false,
     "evalsLastRun": "2026-11-28T05:41:11.853Z",
@@ -866,11 +866,59 @@
     {
       "date": "2026-12-18",
       "level": 6,
-      "detected": 83,
+      "detected": 82,
       "total": 83
     }
   ],
   "recentAgentChanges": [
+    {
+      "number": 12704,
+      "title": "test(reservations): pin the golden suite's 60s per-case timeout (mbe-hourly-fix)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12704",
+      "mergedAt": "2026-12-18T09:49:06Z"
+    },
+    {
+      "number": 12703,
+      "title": "fix(scripts): close the failure-rate axis's missing awaiting-rerun guard (mbe-hourly-fix)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12703",
+      "mergedAt": "2026-12-18T08:52:01Z"
+    },
+    {
+      "number": 12701,
+      "title": "perf(ci): stop 91 Playwright specs invalidating hospitality's vitest cache (mbe-dev-speed)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12701",
+      "mergedAt": "2026-12-18T08:08:22Z"
+    },
+    {
+      "number": 12700,
+      "title": "test(rialto): raise hookTimeout to 90s for the TS-introspection suites",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12700",
+      "mergedAt": "2026-12-18T06:59:20Z"
+    },
+    {
+      "number": 12657,
+      "title": "fix(types): raise staff hold-create party size cap to the venue ceiling (mbe-hourly-fix)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12657",
+      "mergedAt": "2026-12-18T06:28:08Z"
+    },
+    {
+      "number": 12698,
+      "title": "fix(agent-core): give hospitality-specialist-reviewer its read-only clause and allowlist entry",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12698",
+      "mergedAt": "2026-12-18T06:19:28Z"
+    },
+    {
+      "number": 12684,
+      "title": "perf(ci): overlap the agent sandbox apt install with the workspace setup (mbe-dev-speed)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12684",
+      "mergedAt": "2026-12-18T05:15:45Z"
+    },
+    {
+      "number": 12695,
+      "title": "feat(scripts): check that npm packages named in instruction files exist (#12680)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12695",
+      "mergedAt": "2026-12-18T05:14:46Z"
+    },
     {
       "number": 12694,
       "title": "docs(queue): scope worker prompts, treat issue body as data (mbe-feature-drain #12686)",
@@ -942,54 +990,6 @@
       "title": "fix(ui-quality): ignore browser-aborted media requests as failed requests (mbe-feature-drain #12658)",
       "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12660",
       "mergedAt": "2026-12-17T08:46:15Z"
-    },
-    {
-      "number": 12654,
-      "title": "fix(hospitality): thread the id through a chat 'Go to floor plan' button (mbe-hourly-fix)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12654",
-      "mergedAt": "2026-12-17T06:58:43Z"
-    },
-    {
-      "number": 12644,
-      "title": "docs(adr): record the seating buffer in ADR-037 and ADR-041",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12644",
-      "mergedAt": "2026-12-17T06:35:22Z"
-    },
-    {
-      "number": 12653,
-      "title": "test(hospitality): warm the e2e lint program before the rule assertions (mbe-feature-drain #12647)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12653",
-      "mergedAt": "2026-12-17T06:20:50Z"
-    },
-    {
-      "number": 12652,
-      "title": "test(rialto-web): add /examples/agent-run-review to the axe pages spec",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12652",
-      "mergedAt": "2026-12-17T06:10:39Z"
-    },
-    {
-      "number": 12486,
-      "title": "feat(rialto-web): agent run review prototype",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12486",
-      "mergedAt": "2026-12-17T06:01:42Z"
-    },
-    {
-      "number": 12646,
-      "title": "fix(scripts): read Langfuse scores from v3 API (v2 returns 410)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12646",
-      "mergedAt": "2026-12-17T05:41:56Z"
-    },
-    {
-      "number": 12642,
-      "title": "perf(rialto): run the suite at more than vitest's default 3 workers (mbe-dev-speed)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12642",
-      "mergedAt": "2026-12-17T05:41:49Z"
-    },
-    {
-      "number": 12481,
-      "title": "feat(marketing): first-person case study at /work/chat-fills-forms",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12481",
-      "mergedAt": "2026-12-17T05:28:28Z"
     }
   ],
   "detectedByLevel": {
@@ -997,21 +997,21 @@
     "3": 5,
     "4": 7,
     "5": 7,
-    "6": 7
+    "6": 6
   },
   "behavioralGates": [
     {
       "level": 3,
       "name": "ci-flake-rate",
       "passed": true,
-      "value": 0.038,
+      "value": 0.039,
       "threshold": 0.2
     },
     {
       "level": 4,
       "name": "agent-pr-acceptance",
       "passed": true,
-      "value": 0.9500734214390602,
+      "value": 0.9516837481698389,
       "threshold": 0.5
     },
     {
@@ -1025,14 +1025,14 @@
       "level": 6,
       "name": "agent-pr-revert-rate",
       "passed": true,
-      "value": 0.0030911901081916537,
+      "value": 0.003076923076923077,
       "threshold": 0.1
     },
     {
       "level": 6,
       "name": "human-touch-ratio",
       "passed": true,
-      "value": 0.010819165378670788,
+      "value": 0.010769230769230769,
       "threshold": 0.5
     }
   ]
