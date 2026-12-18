@@ -348,6 +348,15 @@ describe("NewReservationDialog opened from a chat form offer (#12620)", () => {
     expect(streamNDJSON).not.toHaveBeenCalled();
   });
 
+  it("shows a typed guest name from the offer in the guest-name combobox", async () => {
+    offer({ guestName: "Lee", partySize: "4", date: "2026-12-04", startTime: "19:30" });
+    render(<NewReservationDialog {...props} />);
+
+    expect(await screen.findByText(/Filled \d+ fields/)).toBeInTheDocument();
+    expect(field("guestName")).toHaveValue("Lee");
+    expect(field("date")).toHaveValue("2026-12-04");
+  });
+
   it("lists what did not fit in plain words and leaves the form as it was", async () => {
     offer({ startTime: "late", date: "2026-12-04" });
     render(<NewReservationDialog {...props} />);

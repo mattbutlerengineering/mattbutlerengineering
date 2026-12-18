@@ -9,6 +9,17 @@ import { test, expect } from "./fixtures.js";
 
 const AGENT = "**/api/gen/agent";
 
+/**
+ * An open slot of the staff availability mock (api-mocks.ts `buildSlotsBody`): the form rejects the
+ * whole patch for a time that is not open, and the mock's venue wall times do not move with the day.
+ */
+const OPEN_TIME = "18:15";
+
+/** Tomorrow on the suite's pinned UTC clock, so the spec does not go stale as the calendar moves. */
+function tomorrow(): string {
+  return new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
 function ndjson(...lines: unknown[]): string {
   return lines.map((line) => JSON.stringify(line)).join("\n") + "\n";
 }
@@ -41,11 +52,12 @@ test.describe("Chat offers a prefilled form", () => {
   test("a booking: the button opens the new reservation dialog with the fields filled and marked", async ({
     mockedPage: page,
   }) => {
+    const date = tomorrow();
     await offerForm(
       page,
       {
         id: "newReservation",
-        data: { guestName: "Lee", partySize: "4", date: "2026-12-18", startTime: "19:00" },
+        data: { guestName: "Lee", partySize: "4", date, startTime: OPEN_TIME },
       },
       "Open new reservation, prefilled",
       "reservations"
@@ -57,8 +69,8 @@ test.describe("Chat offers a prefilled form", () => {
     const dialog = page.getByRole("dialog", { name: /new reservation/i });
     await expect(dialog).toBeVisible();
     await expect(dialog.getByLabel("Guest Name")).toHaveValue("Lee");
-    await expect(dialog.getByLabel("Date", { exact: true })).toHaveValue("2026-12-18");
-    await expect(dialog.getByLabel("Start Time")).toHaveValue("19:00");
+    await expect(dialog.getByLabel("Date", { exact: true })).toHaveValue(date);
+    await expect(dialog.getByLabel("Start Time")).toHaveValue(OPEN_TIME);
     await expect(dialog.getByRole("group", { name: /, filled from chat$/ })).not.toHaveCount(0);
     // The user saves in the form: the dialog is still open and nothing was posted.
     await expect(dialog.getByRole("button", { name: /book|save|create/i }).first()).toBeVisible();
