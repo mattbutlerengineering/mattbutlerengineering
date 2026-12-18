@@ -36,3 +36,28 @@ describe("direct-entry fixture (#12714)", () => {
     expect(spec).toContain('page.goto("timeline")');
   });
 });
+
+/**
+ * #12723: `timeline.spec.ts` also loaded the dashboard before every test via `mockedPage`,
+ * even though every test there navigates straight to `timeline`. Its slow-tables test also
+ * paid a fixed 5 s `setTimeout` instead of releasing the mocked response once the assertions
+ * it exists to make had already run.
+ */
+describe("direct-entry fixture (#12723)", () => {
+  it("is used by the timeline spec instead of mockedPage", () => {
+    const spec = read("timeline.spec.ts");
+    expect(spec).not.toContain("mockedPage");
+    expect(spec).toContain("directEntryPage");
+  });
+
+  it("every directEntryPage test in that spec navigates itself", () => {
+    const spec = read("timeline.spec.ts");
+    expect(spec).toContain('directEntryPage.goto("timeline")');
+  });
+
+  it("the slow-tables test gates the response on its own assertions, not a fixed timer", () => {
+    const spec = read("timeline.spec.ts");
+    expect(spec).not.toMatch(/TABLES_DELAY_MS/);
+    expect(spec).not.toContain("setTimeout(resolve,");
+  });
+});
