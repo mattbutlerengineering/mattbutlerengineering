@@ -104,6 +104,11 @@ export const REPO_AUDIT_CHECKS = [
   { name: "check-ci-dispatch", command: "node", args: ["scripts/check-ci-dispatch.mjs"] },
   { name: "check-sri-built", command: "node", args: ["scripts/check-sri-built.mjs"] },
   {
+    name: "check-hospitality-e2e-specs",
+    command: "node",
+    args: ["scripts/check-hospitality-e2e-specs.mjs"],
+  },
+  {
     name: "check-pipe-to-shell-pipefail",
     command: "node",
     args: ["scripts/check-pipe-to-shell-pipefail.mjs"],

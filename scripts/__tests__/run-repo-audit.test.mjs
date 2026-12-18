@@ -335,6 +335,7 @@ describe("REPO_AUDIT_CHECKS is the audit's source of truth", () => {
       "check-schema-compat",
       "check-ci-dispatch",
       "check-sri-built",
+      "check-hospitality-e2e-specs",
       "check-pipe-to-shell-pipefail",
       "check-action-pins",
       "check-workflow-hygiene",

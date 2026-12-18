@@ -366,6 +366,83 @@ describe("one batched probe answers every unread-doc exclusion", () => {
 });
 
 /**
+ * Hospitality's vitest suite must not re-run because a Playwright spec changed.
+ *
+ * Measured 2026-12-18 (mbe-dev-speed, #10180): `@mbe/hospitality#test:coverage`
+ * resolved 1,843 inputs, 91 of them `e2e/*.spec.ts`, because root
+ * `turbo.json` gives `test`/`test:coverage` a bare `$TURBO_DEFAULT$`. A
+ * one-line append to `e2e/locale-sweep.spec.ts` alone moved the hash
+ * (e1092fcd1f92e43b -> c9f888e761d454b1) and replayed all 716 files / 9,790
+ * tests — 452 s of a 503 s job, measured on job 154955340097.
+ *
+ * Vitest never loads a Playwright spec: `apps/hospitality/vitest.config.ts`
+ * includes `e2e/fixtures/**`, `e2e/journeys/**`, `e2e/launch-demo/**` and four
+ * named `e2e/*.test.ts` files, none of them a `.spec.ts`. The coupling came
+ * from two file sweeps that READ the specs — `src/no-utc-today.test.ts`'s E2E
+ * half and `e2e/workflow-coverage.test.ts`'s spec-existence case — and both
+ * now live in `scripts/check-hospitality-e2e-specs.mjs`, which repo-audit runs
+ * uncached on every code pull request. The protections still run and still
+ * fail on the same inputs; only the 452 s suite stops paying for them.
+ *
+ * Re-including the two guarded specs in `inputs` after the negation does NOT
+ * work (measured: turbo applies `!` globs as a final filter, so
+ * `["!e2e/**\/*.spec.ts", "e2e/locale-sweep.spec.ts"]` resolves to zero spec
+ * inputs). Moving the sweeps is therefore the only route, which is why this
+ * test pairs the hash assertion with a wiring assertion.
+ */
+const UNREAD_SPEC = join(ROOT, "apps/hospitality/e2e/rehearsal.spec.ts");
+const HOSPITALITY_E2E_CHECK = "scripts/check-hospitality-e2e-specs.mjs";
+
+/** `@mbe/hospitality`'s own two test task hashes from the real dry-run. */
+function hospitalityTaskHashes() {
+  const env = { ...process.env, TURBO_TELEMETRY_DISABLED: "1" };
+  delete env.TURBO_TOKEN;
+  delete env.TURBO_TEAM;
+  const stdout = execFileSync(
+    TURBO_BIN,
+    ["run", "test", "test:coverage", "--filter=@mbe/hospitality", "--dry-run=json"],
+    { cwd: ROOT, encoding: "utf8", env, maxBuffer: 64 * 1024 * 1024 }
+  );
+  const { tasks } = JSON.parse(stdout);
+  const hashOf = (taskId) => {
+    const task = tasks.find((t) => t.taskId === taskId);
+    if (!task) throw new Error(`dry-run has no task ${taskId}`);
+    return task.hash;
+  };
+  return {
+    test: hashOf("@mbe/hospitality#test"),
+    coverage: hashOf("@mbe/hospitality#test:coverage"),
+  };
+}
+
+describe("a Playwright spec edit does not invalidate hospitality's vitest suite", () => {
+  it("leaves both hospitality test hashes byte-identical", { timeout: 180_000 }, () => {
+    // One lock for baseline, mutation and the A/B/A restore read (#12229):
+    // `turbo-lockfile-global-dependency.test.mjs` mutates a GLOBAL hash input
+    // from a parallel worker, so a baseline read under its own lock would make
+    // this probe's pass evidence about that window instead of the exclusion.
+    const { baseline, mutated, restored } = probeWithRestore(UNREAD_SPEC, hospitalityTaskHashes);
+    expect(mutated.coverage).toBe(baseline.coverage);
+    expect(mutated.test).toBe(baseline.test);
+    expect(restored).toEqual(baseline);
+  });
+
+  it("keeps both spec-reading protections running, outside the suite", () => {
+    const audit = readFileSync(join(ROOT, "scripts/run-repo-audit.mjs"), "utf8");
+    expect(audit).toContain(HOSPITALITY_E2E_CHECK);
+    // The sweeps must not ALSO stay in the suite: a copy left behind would
+    // keep the specs in the hash through the file that reads them.
+    const utcToday = readFileSync(join(ROOT, "apps/hospitality/src/no-utc-today.test.ts"), "utf8");
+    expect(utcToday).not.toMatch(/e2eFiles\s*\(/);
+    const coverage = readFileSync(
+      join(ROOT, "apps/hospitality/e2e/workflow-coverage.test.ts"),
+      "utf8"
+    );
+    expect(coverage).not.toMatch(/readdirSync/);
+  });
+});
+
+/**
  * The one runtime-written input set this guard does NOT yet forbid: each Prisma
  * service's own `src/generated/prisma` tree, hashed into its `build`, `lint`
  * and `typecheck` because root `turbo.json` gives all three a bare `src/**`
