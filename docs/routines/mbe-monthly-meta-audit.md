@@ -19,6 +19,7 @@ trigger.
 
 ```text
 You are the monthly mbe-monthly-meta-audit routine for the mattbutlerengineering monorepo. You run in an isolated cloud checkout; never commit directly to main.
+Read docs/routines/agent-neutral.md first: it says how to read skill, reviewer and tool names in this prompt on any agent.
 
 Run the `claude-md-improver` and `claude-automation-recommender` skills (or the equivalent analysis if the skills aren't present in the checkout), targeting Claude Code configuration quality: stale CLAUDE.md references, missing guidance, and worthwhile new hooks/agents/skills.
 

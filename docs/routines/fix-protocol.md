@@ -130,8 +130,8 @@ under section 4, with what you learned in the issue body.
 
 ## 3. Review, then hand off
 
-1. Dispatch the `reviewer` subagent (Agent tool, `subagent_type: reviewer`)
-   with the diff, the finding, its evidence and the gate output.
+1. Run the `reviewer` agent (`.claude/agents/reviewer.md`; see
+   `docs/routines/agent-neutral.md`) with the diff, the finding, its evidence and the gate output.
 2. Post one PR comment whose first line is exactly
    `reviewer-verdict: <pass|flag> (score <N>, threshold 7) at <head SHA>`, with the findings
    below it. The queueEfficiency sensor counts a PR as reviewed only from this
@@ -247,7 +247,7 @@ Fix several issues in one fire when it makes sense (Owner, 2026-12-09): they
 share a cause, a file or a package, or each is small. Batch them as section 2
 step 8 says, one commit and one `Closes #<N>` each.
 
-A `feature-proposal` from `/ideate` is not covered: it waits out its veto
+A `feature-proposal` from the ideate skill is not covered: it waits out its veto
 window.
 
 Deduplicate first: search open and recently closed issues, and skip anything
