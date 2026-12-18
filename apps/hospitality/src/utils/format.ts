@@ -11,6 +11,8 @@ const LOCALE = "en-US";
  */
 
 const warnedZones = new Set<string>();
+const validZones = new Set<string>();
+const formatters = new Map<string, Intl.DateTimeFormat>();
 
 function defaultReport(timeZone: string): void {
   console.warn(`Invalid IANA time zone "${timeZone}"; falling back to the device zone.`);
@@ -25,8 +27,10 @@ export function resolveTimeZone(
   report: (timeZone: string) => void = defaultReport
 ): string | undefined {
   if (!timeZone) return undefined;
+  if (validZones.has(timeZone)) return timeZone;
   try {
     new Intl.DateTimeFormat(LOCALE, { timeZone });
+    validZones.add(timeZone);
     return timeZone;
   } catch {
     if (!warnedZones.has(timeZone)) {
@@ -102,10 +106,14 @@ export function formatInstant(
   // `Intl` throws on an invalid date where `toLocale*String` printed "Invalid Date"; a
   // malformed SSE/API timestamp must degrade to a bad label, not crash the handler.
   if (Number.isNaN(date.getTime())) return "Invalid Date";
-  return new Intl.DateTimeFormat(locale, {
-    ...options,
-    timeZone: resolveTimeZone(timeZone),
-  }).format(date);
+  const zone = resolveTimeZone(timeZone);
+  const key = JSON.stringify([locale, zone, options]);
+  let formatter = formatters.get(key);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat(locale, { ...options, timeZone: zone });
+    formatters.set(key, formatter);
+  }
+  return formatter.format(date);
 }
 
 /**
