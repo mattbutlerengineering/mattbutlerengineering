@@ -529,6 +529,12 @@ describe("generateSlug", () => {
   it("should handle empty string", () => {
     expect(generateSlug("")).toBe("");
   });
+
+  it("should transliterate accented characters instead of dropping them", () => {
+    expect(generateSlug("Café Rousse")).toBe("cafe-rousse");
+    expect(generateSlug("Niños")).toBe("ninos");
+    expect(generateSlug("Épicerie Montréal")).toBe("epicerie-montreal");
+  });
 });
 
 describe("VenueOnboardingPage", () => {
