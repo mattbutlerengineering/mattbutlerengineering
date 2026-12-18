@@ -7,13 +7,30 @@
  * recorded history only — it never runs the (paid) eval suite.
  *
  * Usage: node scripts/eval-task-streaks.mjs [path-to-eval-reports.jsonl]
- * Exit 0 = healthy, 1 = a task is on a failure streak, 2 = undeterminable.
+ * Exit 0 = healthy, 1 = a task is on a failure streak, 2 = undeterminable
+ * (unreadable, no usable row, or a history too old to answer for a task).
  */
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 /** Consecutive recorded failing runs after which a task is reported. */
 export const STREAK_THRESHOLD = 3;
+
+/**
+ * Age of the newest recorded row past which the history can no longer answer
+ * "is this task failing now". The checkpoint is weekly, so this is one period
+ * (7d) plus a 7d slop: two consecutive missed slots.
+ *
+ * Recency is a separate axis from the streak, for the reason
+ * `scheduled-workflow-health.mjs` needed one (#5815): a streak detector cannot
+ * see that its own input stopped being written. When the suite cannot run at
+ * all (#11776 blocked it for 20 days), the history freezes and every later fire
+ * re-alarms on the same rows — rows whose cause was already found, fixed and
+ * merged (#11777). That is a dead input, not a current task verdict.
+ */
+export const DEFAULT_STALE_TOLERANCE_DAYS = 14;
+
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
 const DEFAULT_HISTORY = ".metrics-data/eval-reports.jsonl";
 
@@ -62,8 +79,10 @@ function judgedOutcome(task) {
 }
 
 /**
- * Rows oldest first. A row without a parseable timestamp keeps its file position
- * relative to its neighbours (it inherits the previous row's time); the sort is stable.
+ * Rows oldest first, each with the time it is ordered by. A row without a
+ * parseable timestamp keeps its file position relative to its neighbours (it
+ * inherits the previous row's time); the sort is stable. A leading undated row
+ * keeps `Number.NEGATIVE_INFINITY`, which the recency axis reads as unknown.
  */
 function chronological(entries) {
   let previous = Number.NEGATIVE_INFINITY;
@@ -73,8 +92,7 @@ function chronological(entries) {
       previous = Number.isNaN(parsed) ? previous : parsed;
       return { entry, time: previous };
     })
-    .sort((a, b) => a.time - b.time)
-    .map(({ entry }) => entry);
+    .sort((a, b) => a.time - b.time);
 }
 
 /** Length of the trailing run of `false` outcomes; `null` (no verdict) is skipped by the caller. */
@@ -89,15 +107,40 @@ function trailingFailures(outcomes) {
  * `undeterminable`, never `ok`. Only tasks present in the latest row are
  * judged, so a removed task cannot alarm forever.
  * @param {Array<{ timestamp?: string, tasks?: Array<{ taskId: string, passed: boolean }> }>} entries
- * @param {{ threshold?: number }} [options]
+ * @param {{ threshold?: number, nowMs?: number, staleToleranceDays?: number }} [options]
  */
-export function classifyTaskStreaks(entries, { threshold = STREAK_THRESHOLD } = {}) {
-  const usable = chronological(
-    entries.filter((e) => Array.isArray(e?.tasks) && e.tasks.length > 0)
-  );
-  if (usable.length === 0) {
+export function classifyTaskStreaks(
+  entries,
+  {
+    threshold = STREAK_THRESHOLD,
+    nowMs = Date.now(),
+    staleToleranceDays = DEFAULT_STALE_TOLERANCE_DAYS,
+  } = {}
+) {
+  const dated = chronological(entries.filter((e) => Array.isArray(e?.tasks) && e.tasks.length > 0));
+  if (dated.length === 0) {
     return { status: "undeterminable", reason: "no eval history rows with tasks", alarms: [] };
   }
+  const newestMs = dated[dated.length - 1].time;
+  if (!Number.isFinite(newestMs)) {
+    return {
+      status: "undeterminable",
+      reason: "no eval history row carries a parseable timestamp, so its age is unknown",
+      alarms: [],
+    };
+  }
+  const ageDays = (nowMs - newestMs) / MS_PER_DAY;
+  if (ageDays > staleToleranceDays) {
+    return {
+      status: "undeterminable",
+      reason:
+        `the newest eval history row is ${ageDays.toFixed(1)} days old, past the ` +
+        `${staleToleranceDays}-day tolerance: the suite has stopped recording, so no task ` +
+        `verdict is current`,
+      alarms: [],
+    };
+  }
+  const usable = dated.map(({ entry }) => entry);
   const latest = usable[usable.length - 1];
   const unjudged = latest.tasks.filter((t) => judgedOutcome(t) === null).map((t) => t.taskId);
   if (unjudged.length === latest.tasks.length) {
