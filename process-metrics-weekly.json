@@ -1,0 +1,25 @@
+{
+  "generated_at": "2026-12-18T19:11:50.502Z",
+  "latest": {
+    "timestamp": "2026-12-18T19:11:50.500Z",
+    "time_to_fix_hours": 3.2,
+    "cost_per_fix_usd": null,
+    "agent_success_rate": 100,
+    "fp_rate": 0,
+    "fp_sample_size": 26,
+    "improvements_shipped": 0
+  },
+  "rolling_4_week": {
+    "avg_time_to_fix_hours": 3.2,
+    "avg_cost_per_fix_usd": null,
+    "avg_agent_success_rate": 100,
+    "avg_fp_rate": 0,
+    "total_improvements_shipped": 0,
+    "weeks_included": 4
+  },
+  "trend": {
+    "direction": "improving",
+    "success_rate_delta": 100,
+    "fix_time_delta": 3.2
+  }
+}

@@ -135,3 +135,4 @@
 {"timestamp":"2026-12-18T04:58:44.995Z","source":"fix-verification","fp_rate":0,"fp_sample_size":25}
 {"timestamp":"2026-12-18T10:22:20.877Z","source":"fix-verification","fp_rate":0,"fp_sample_size":25}
 {"date":"2026-12-18","sensor":"queueEfficiency","available":true,"composite":0.909,"sub_metrics":{"issues_merged":438,"first_pass_success_rate":0.863,"median_time_to_merge_hours":0.4,"median_rework_cycles":0,"cost_per_issue_usd":null,"cost_coverage_n":0,"review_coverage":0.779,"review_coverage_n":253,"review_coverage_unmeasured_n":55,"review_coverage_unmeasured_share":0.217},"regression_count":0}
+{"timestamp":"2026-12-18T19:11:50.500Z","time_to_fix_hours":3.2,"cost_per_fix_usd":null,"agent_success_rate":100,"fp_rate":0,"fp_sample_size":26,"improvements_shipped":0}

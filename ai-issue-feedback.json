@@ -1,5 +1,5 @@
 {
-  "collected_at": "2026-12-18T16:53:35.522Z",
+  "collected_at": "2026-12-18T19:12:43.219Z",
   "period_days": 90,
   "categories": {
     "ci-fix": {
@@ -12,22 +12,22 @@
     "meta-improvement": {
       "total": 8,
       "accepted": 4,
-      "rejected": 2,
-      "wontfix": 2,
-      "rejection_rate": 0.25
+      "rejected": 1,
+      "wontfix": 3,
+      "rejection_rate": 0.125
     },
     "feature": {
-      "total": 122,
+      "total": 123,
       "accepted": 90,
-      "rejected": 6,
+      "rejected": 7,
       "wontfix": 26,
-      "rejection_rate": 0.04918032786885246
+      "rejection_rate": 0.056910569105691054
     },
     "audit": {
-      "total": 8,
+      "total": 7,
       "accepted": 4,
       "rejected": 0,
-      "wontfix": 4,
+      "wontfix": 3,
       "rejection_rate": 0
     },
     "agent-failed": {
