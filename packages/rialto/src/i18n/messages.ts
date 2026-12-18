@@ -343,6 +343,8 @@ export interface RialtoMessages {
   readonly choiceSend: string;
   /** ChoiceCard button that declines to answer; also the text sent for it. */
   readonly choiceSkip: string;
+  /** ChoiceCard tag on the option the agent recommends. */
+  readonly choiceRecommended: string;
   /** ChatPanel accessible name for the thumbs under a reply. */
   readonly chatRateReply: string;
   /** ChatPanel thumbs up name. */
@@ -661,6 +663,7 @@ export const enUS: RialtoMessages = {
   choiceOtherInput: "Your answer",
   choiceSend: "Send answer",
   choiceSkip: "Skip",
+  choiceRecommended: "Recommended",
   chatRateReply: "Rate this answer",
   chatGoodReply: "Good answer",
   chatBadReply: "Bad answer",

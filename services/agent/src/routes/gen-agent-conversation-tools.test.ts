@@ -54,6 +54,30 @@ describe("ask_choice", () => {
     expect((event as unknown as { options: unknown[] }).options).toHaveLength(2);
   });
 
+  it("carries a recommended option and its reason (#12617)", async () => {
+    const event = conversationEventOfResult(
+      "ask_choice",
+      await run("ask_choice", { ...valid, recommended: 1, why: "Closest to 7pm" })
+    );
+    expect(event).toMatchObject({ recommended: 1, why: "Closest to 7pm" });
+  });
+
+  it("refuses a recommended index outside the options", async () => {
+    const result = await run("ask_choice", { ...valid, recommended: 2 });
+    expect(result).toHaveProperty("error");
+  });
+
+  it("validates recommended against the de-duplicated options", async () => {
+    const [a, b] = valid.options;
+    const dupes = { ...valid, options: [a, a, b] };
+    expect(await run("ask_choice", { ...dupes, recommended: 2 })).toHaveProperty("error");
+    const event = conversationEventOfResult(
+      "ask_choice",
+      await run("ask_choice", { ...dupes, recommended: 1 })
+    );
+    expect(event).toMatchObject({ options: [a, b], recommended: 1 });
+  });
+
   it("rejects one option and 7 options", async () => {
     const one = await run("ask_choice", { ...valid, options: [valid.options[0]] });
     const seven = await run("ask_choice", {

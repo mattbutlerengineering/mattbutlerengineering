@@ -682,6 +682,8 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
               options={lastReply.question.options}
               multi={lastReply.question.multi}
               allowOther={lastReply.question.allowOther}
+              recommended={lastReply.question.recommended}
+              recommendedReason={lastReply.question.recommendedReason}
               onAnswer={(answer) => sendGuided(answer.text)}
               onSkip={() => sendGuided(t.choiceSkip)}
             />

@@ -73,6 +73,9 @@ export interface NDJSONLine {
   options?: unknown;
   multi?: boolean;
   allowOther?: boolean;
+  /** `question` event: position of the recommended option, and why. */
+  recommended?: number;
+  why?: string;
   /** `navigation` event: see `toNavigation`. */
   page?: string;
   focus?: unknown;
@@ -125,20 +128,26 @@ export function toQuestion(line: NDJSONLine): ChatQuestion | null {
   if (line.type !== "question" || !line.id || !line.prompt || !Array.isArray(line.options)) {
     return null;
   }
-  const options = line.options.filter(
-    (o): o is { value: string; label: string } =>
-      typeof o === "object" &&
-      o !== null &&
-      typeof (o as Record<string, unknown>).value === "string" &&
-      typeof (o as Record<string, unknown>).label === "string"
-  );
+  // The agent's tool names an option `id`; ChoiceCard calls it `value`.
+  const options = line.options.flatMap((o) => {
+    if (typeof o !== "object" || o === null) return [];
+    const { value, id, label } = o as Record<string, unknown>;
+    const key = typeof value === "string" ? value : id;
+    return typeof key === "string" && typeof label === "string" ? [{ value: key, label }] : [];
+  });
   if (options.length === 0) return null;
+  const recommended =
+    typeof line.recommended === "number" ? options[line.recommended]?.value : undefined;
   return {
     id: line.id,
     prompt: line.prompt,
     options,
     ...(line.multi ? { multi: true } : {}),
     ...(line.allowOther ? { allowOther: true } : {}),
+    ...(recommended !== undefined ? { recommended } : {}),
+    ...(recommended !== undefined && typeof line.why === "string"
+      ? { recommendedReason: line.why }
+      : {}),
   };
 }
 
