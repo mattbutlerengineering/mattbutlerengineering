@@ -1,7 +1,7 @@
 {
   "$schema": "https://turbo.build/schema.json",
   "extends": ["//"],
-  "//": "typecheck: root inputs (inherited via $TURBO_EXTENDS$, so later root edits still apply) plus scripts/venue-journey/report.mjs, which e2e/journeys/journey-recorder.ts imports by relative path. tsconfig.e2e.json type-checks e2e/ with allowJs, so the .mjs's JSDoc types are part of the program; without this input an edit to it alone would replay a cached green (docs/fixes/test-typecheck-coverage). test/test:coverage: root inputs are bare $TURBO_DEFAULT$ (every tracked file), so a docs-only edit to README.md, CLAUDE.md, AGENTS.md or any other doc busted the cache and replayed the full suite with no code change (measured: dry-run hash moved from a one-line append to README.md). docs/ARCHITECTURE.md stays hashed on purpose: src/sse-events-docs.test.ts genuinely readFileSync's it to assert its content; no test reads any other .md file here, including under .claude/skills or .claude/memory. Pinned by scripts/__tests__/turbo-task-inputs.test.mjs.",
+  "//": "typecheck: root inputs (inherited via $TURBO_EXTENDS$, so later root edits still apply) plus scripts/venue-journey/report.mjs, which e2e/journeys/journey-recorder.ts imports by relative path. tsconfig.e2e.json type-checks e2e/ with allowJs, so the .mjs's JSDoc types are part of the program; without this input an edit to it alone would replay a cached green (docs/fixes/test-typecheck-coverage). test/test:coverage: root inputs are bare $TURBO_DEFAULT$ (every tracked file), so a docs-only edit to README.md, CLAUDE.md, AGENTS.md or any other doc busted the cache and replayed the full suite with no code change (measured: dry-run hash moved from a one-line append to README.md). docs/ARCHITECTURE.md stays hashed on purpose: src/sse-events-docs.test.ts genuinely readFileSync's it to assert its content; no test reads any other .md file here, including under .claude/skills or .claude/memory. e2e/**/*.spec.ts: vitest loads no Playwright spec (vitest.config.ts includes only e2e/fixtures/**, e2e/journeys/**, e2e/launch-demo/** and six named e2e/*.test.ts), yet all 91 specs were inputs, so a one-line spec edit replayed all 716 files for 452s (#10180, refs #10009). The two sweeps that did read them moved to scripts/check-hospitality-e2e-specs.mjs, which repo-audit runs uncached; turbo applies ! globs as a final filter, so re-including a spec after the negation is not possible and moving the sweeps was the only route. e2e/ helpers, mocks and fixtures stay hashed. Pinned by scripts/__tests__/turbo-task-inputs.test.mjs.",
   "tasks": {
     "typecheck": {
       "inputs": ["$TURBO_EXTENDS$", "$TURBO_ROOT$/scripts/venue-journey/report.mjs"]
@@ -21,7 +21,8 @@
         "!docs/RUNBOOK.md",
         "!docs/USER-FLOWS.md",
         "!.claude/skills/**/*.md",
-        "!.claude/memory/**/*.md"
+        "!.claude/memory/**/*.md",
+        "!e2e/**/*.spec.ts"
       ]
     },
     "test:coverage": {
@@ -39,7 +40,8 @@
         "!docs/RUNBOOK.md",
         "!docs/USER-FLOWS.md",
         "!.claude/skills/**/*.md",
-        "!.claude/memory/**/*.md"
+        "!.claude/memory/**/*.md",
+        "!e2e/**/*.spec.ts"
       ]
     }
   }

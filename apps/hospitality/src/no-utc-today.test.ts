@@ -38,15 +38,6 @@ function sourceFiles(dir: string): string[] {
   });
 }
 
-/** Playwright specs are the E2E "source": they build the fixtures the app filters on today. */
-function e2eFiles(dir: string): string[] {
-  return readdirSync(dir).flatMap((name) => {
-    const path = join(dir, name);
-    if (statSync(path).isDirectory()) return name === ".auth" ? [] : e2eFiles(path);
-    return /\.ts$/.test(name) && !/\.test\.ts$/.test(name) ? [path] : [];
-  });
-}
-
 function offenders(files: string[]): string[] {
   return files.flatMap((file) => {
     const text = readFileSync(file, "utf8");
@@ -61,7 +52,9 @@ describe("no UTC 'today' in hospitality", () => {
     expect(offenders(sourceFiles(SRC))).toEqual([]);
   });
 
-  it("E2E specs and mocks never re-date fixtures with the UTC day", () => {
-    expect(offenders(e2eFiles(join(APP, "e2e")))).toEqual([]);
-  });
+  // The same sweep over `e2e/` (Playwright specs are the E2E "source": they build the
+  // fixtures the app filters on today) lives in `scripts/check-hospitality-e2e-specs.mjs`,
+  // which repo-audit runs uncached. Reading the 91 specs from here put every one of them
+  // in this suite's turbo hash, so a one-line spec edit replayed all 716 files for 452 s
+  // (#10180, refs #10009). Pinned by `scripts/__tests__/turbo-task-inputs.test.mjs`.
 });

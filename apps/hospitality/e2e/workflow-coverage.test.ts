@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -42,11 +42,13 @@ const WORKFLOW_PATHS = [
 describe("hospitality e2e workflow coverage", () => {
   const AUTO_DISCOVERED_SPECS = ["offline-shell.spec.ts", "locale-sweep.spec.ts"];
 
-  it.each(AUTO_DISCOVERED_SPECS)("%s exists in e2e/", (spec) => {
-    const specs = readdirSync(__dirname).filter((f) => f.endsWith(".spec.ts"));
-    expect(specs).toContain(spec);
-  });
-
+  // "%s exists in e2e/" lives in `scripts/check-hospitality-e2e-specs.mjs`, which
+  // repo-audit runs uncached: listing e2e/ from here put all 91 `*.spec.ts` files in
+  // `@mbe/hospitality#test:coverage`'s turbo hash, so one spec edit replayed the whole
+  // 452 s suite (#10180, refs #10009). The two cases below read `playwright.config.ts`
+  // and the workflow files, not the specs, so they stay. `AUTO_DISCOVERED_SPECS` must
+  // match that script's export; `scripts/__tests__/turbo-task-inputs.test.mjs` pins the
+  // split.
   it.each(AUTO_DISCOVERED_SPECS)(
     "%s is not excluded by playwright.config.ts's testIgnore",
     (spec) => {
