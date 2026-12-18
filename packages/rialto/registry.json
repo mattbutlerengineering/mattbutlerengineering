@@ -1,5 +1,5 @@
 {
-  "version": "3.7.0",
+  "version": "3.8.0",
   "components": [
     {
       "name": "Accordion",
@@ -1297,6 +1297,12 @@
           "required": false,
           "description": "Whether the drawer shows. Closing it this way (rather than hiding or\nunmounting the panel) releases the focus trap and scroll lock while the\nconversation and drafts are kept. Ignored when `standalone`. Default true.",
           "default": "true"
+        },
+        {
+          "name": "drawerResize",
+          "type": "{ storageKey: string; label: string; } | undefined",
+          "required": false,
+          "description": "Resizing preferences for the drawer. Ignored when `standalone`."
         },
         {
           "name": "registry",
@@ -2966,6 +2972,12 @@
             "full",
             "wide"
           ]
+        },
+        {
+          "name": "resize",
+          "type": "{ storageKey: string; label: string; } | undefined",
+          "required": false,
+          "description": "Enables resizing for the default end-side drawer on viewports at least 600px wide."
         }
       ],
       "slots": [

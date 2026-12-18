@@ -1,1 +1,7 @@
-{}
+{
+  "src/pages/drivers/DriverProvider.tsx": {
+    "react/jsx-no-constructed-context-values": {
+      "count": 1
+    }
+  }
+}

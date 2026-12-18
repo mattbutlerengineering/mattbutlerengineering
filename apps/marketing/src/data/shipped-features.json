@@ -1,6 +1,272 @@
 {
-  "generatedAt": "2026-12-16T04:00:21.000Z",
+  "generatedAt": "2026-12-16T19:06:48.000Z",
   "features": [
+    {
+      "slug": "template-gallery-coverage-gap-12583",
+      "title": "Template Gallery coverage gap",
+      "trackingIssue": 12583,
+      "proposalIssue": null,
+      "proposalEvidence": null,
+      "proposedAt": null,
+      "firstMergedAt": "2026-12-16T18:06:55.000Z",
+      "lastMergedAt": "2026-12-16T19:06:48.000Z",
+      "wallClockHours": 2,
+      "liveUrl": null,
+      "children": [
+        {
+          "issue": 12579,
+          "title": "[Feature] Template Gallery coverage gap [1/4]: close ErrorBoundary, GlobalNav, SplitScreenExit",
+          "prs": [
+            {
+              "number": 12588,
+              "title": "feat(gen): gallery prompts name ErrorBoundary, GlobalNav and SplitScreenExit (mbe-feature-drain #12579)",
+              "mergedAt": "2026-12-16T18:06:55.000Z",
+              "mergeCommit": "6aa0d2fd43e93dd3990bb622c9f6db988a810d31",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 12580,
+          "title": "[Feature] Template Gallery coverage gap [2/4]: close GuestCards, ReservationList, Navbar",
+          "prs": [
+            {
+              "number": 12590,
+              "title": "feat(gen): gallery prompts name GuestCards, ReservationList and Navbar (mbe-feature-drain #12580)",
+              "mergedAt": "2026-12-16T18:23:36.000Z",
+              "mergeCommit": "b0194546308278ddf27aa3ad49f50e76849a1c32",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 12581,
+          "title": "[Feature] Template Gallery coverage gap [3/4]: update coverage test fixture",
+          "prs": [
+            {
+              "number": 12595,
+              "title": "test(gen): pin coverage fixture and audit doc to 77 of 78 reached components (mbe-feature-drain #12581)",
+              "mergedAt": "2026-12-16T19:06:48.000Z",
+              "mergeCommit": "0255964b4eb9561b96b51bfc24d3f2df8251da03",
+              "reviewVerdict": null,
+              "ciGate": "success"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "the-marquee-12541",
+      "title": "The Marquee",
+      "trackingIssue": 12541,
+      "proposalIssue": null,
+      "proposalEvidence": null,
+      "proposedAt": null,
+      "firstMergedAt": "2026-12-16T14:28:49.000Z",
+      "lastMergedAt": "2026-12-16T16:40:56.000Z",
+      "wallClockHours": 3.1,
+      "liveUrl": "/hospitality/floor-plans",
+      "children": [
+        {
+          "issue": 12535,
+          "title": "[Feature] The Marquee [1/6]: open-now chip: pure function, tested across DST",
+          "prs": [
+            {
+              "number": 12542,
+              "title": "feat(hospitality): open-now status for the venue page (mbe-feature-drain #12535)",
+              "mergedAt": "2026-12-16T15:06:44.000Z",
+              "mergeCommit": "9d31562c7a60f2f250553ca9e800f6b274d863a4",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 12536,
+          "title": "[Feature] The Marquee [2/6]: venue hero and details on the public page (hours, address, directions, website)",
+          "prs": [
+            {
+              "number": 12556,
+              "title": "feat(hospitality): venue hero and details on the public booking page (mbe-feature-drain #12536)",
+              "mergedAt": "2026-12-16T16:13:55.000Z",
+              "mergeCommit": "64f16f3c4d38d7e236c26411a7dbd294c773e756",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 12537,
+          "title": "[Feature] The Marquee [3/6]: short /v/:venueSlug alias for the venue page",
+          "prs": [
+            {
+              "number": 12546,
+              "title": "feat(hospitality): add /v/:venueSlug share alias for the public venue page (mbe-feature-drain #12537)",
+              "mergedAt": "2026-12-16T14:28:49.000Z",
+              "mergeCommit": "acedd179b90f8602b83a3731bfeace7cdb1e4aa6",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 12538,
+          "title": "[Feature] The Marquee [4/6]: read-only floor-plan peek on the venue page",
+          "prs": [
+            {
+              "number": 12553,
+              "title": "feat(hospitality): floor-plan peek on the venue page (mbe-feature-drain #12538)",
+              "mergedAt": "2026-12-16T15:09:35.000Z",
+              "mergeCommit": "5d25d44593ba6d9c7b55e7816937b3d8ca56c0ef",
+              "reviewVerdict": null,
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 12539,
+          "title": "[Feature] The Marquee [5/6]: crawler-visible title, description and Restaurant JSON-LD for the venue page",
+          "prs": [
+            {
+              "number": 12557,
+              "title": "feat(infrastructure): crawler-visible venue meta and Restaurant JSON-LD (mbe-daily-issue #12539)",
+              "mergedAt": "2026-12-16T15:38:19.000Z",
+              "mergeCommit": "8e5dc1df753d446092e2246a32a4f35bc49ab958",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 12540,
+          "title": "[Feature] The Marquee [6/6]: onboarding: 'your site is live' reveal with link, copy and QR",
+          "prs": [
+            {
+              "number": 12566,
+              "title": "feat(hospitality): 'your site is live' reveal with link, copy and open (mbe-feature-drain #12540)",
+              "mergedAt": "2026-12-16T16:40:56.000Z",
+              "mergeCommit": "7ae36aa48f82fbe1ecf5c1712fd12f390d4d06a2",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "choose-your-table-12508",
+      "title": "Choose Your Table",
+      "trackingIssue": 12508,
+      "proposalIssue": 11984,
+      "proposalEvidence": "---\n_Generated by [Claude Code](https://claude.ai/code)_",
+      "proposedAt": "2026-12-13T17:09:49.000Z",
+      "firstMergedAt": "2026-12-16T10:17:48.000Z",
+      "lastMergedAt": "2026-12-16T13:20:17.000Z",
+      "wallClockHours": 68.2,
+      "liveUrl": "/hospitality/booking-widget",
+      "children": [
+        {
+          "issue": 12501,
+          "title": "[Feature] Choose Your Table [1/7]: add Table.features and tag picker in the floor plan editor",
+          "prs": [
+            {
+              "number": 12510,
+              "title": "feat(hospitality): tag tables with seat features in the floor plan editor (mbe-feature-drain #12501)",
+              "mergedAt": "2026-12-16T10:17:48.000Z",
+              "mergeCommit": "831589a4221c6c64262e37515b3b8d9cf96172a4",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 12502,
+          "title": "[Feature] Choose Your Table [2/7]: availableTablesAt pure function with slot-engine consistency test",
+          "prs": [
+            {
+              "number": 12512,
+              "title": "feat(reservations): availableTablesAt lists the tables a guest may pick for a slot (mbe-feature-drain #12502)",
+              "mergedAt": "2026-12-16T10:17:54.000Z",
+              "mergeCommit": "9a2043ca0ad6da2b1fc24bd7de0aa036d71d1053",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 12503,
+          "title": "[Feature] Choose Your Table [3/7]: public table-map read route",
+          "prs": [
+            {
+              "number": 12517,
+              "title": "feat(reservations): public table-map route for guest table choice (mbe-feature-drain #12503)",
+              "mergedAt": "2026-12-16T10:53:40.000Z",
+              "mergeCommit": "553f2f2dbe30146c5c8c2f6585c73a207114a1f2",
+              "reviewVerdict": null,
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 12504,
+          "title": "[Feature] Choose Your Table [4/7]: public hold accepts optional tableId",
+          "prs": [
+            {
+              "number": 12513,
+              "title": "feat(reservations): public hold accepts an optional tableId (mbe-feature-drain #12504)",
+              "mergedAt": "2026-12-16T10:37:27.000Z",
+              "mergeCommit": "8f9ce5388fee72f275bb6589d12fd871f41d4f45",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 12505,
+          "title": "[Feature] Choose Your Table [5/7]: per-venue toggle for guest table choice (default off)",
+          "prs": [
+            {
+              "number": 12522,
+              "title": "feat(reservations): per-venue toggle for guest table choice (mbe-feature-drain #12505)",
+              "mergedAt": "2026-12-16T11:30:42.000Z",
+              "mergeCommit": "ae27143f8ef998f53785674a6689bcd0e531bcdd",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 12506,
+          "title": "[Feature] Choose Your Table [6/7]: widget step: pick a table on the real floor plan, with listbox fallback",
+          "prs": [
+            {
+              "number": 12526,
+              "title": "feat(hospitality): guest chooses a table while booking (mbe-feature-drain #12506)",
+              "mergedAt": "2026-12-16T11:58:46.000Z",
+              "mergeCommit": "356b11f0b36a9e013ca0d9de30d331dd64431d52",
+              "reviewVerdict": null,
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 12507,
+          "title": "[Feature] Choose Your Table [7/7]: E2E: pick a specific table and book it",
+          "prs": [
+            {
+              "number": 12534,
+              "title": "test(hospitality): E2E for choosing a table while booking (mbe-feature-drain #12507)",
+              "mergedAt": "2026-12-16T13:20:17.000Z",
+              "mergeCommit": "0eeb314e57bc431b01db0bec6f5cf24089530e1b",
+              "reviewVerdict": null,
+              "ciGate": "success"
+            }
+          ]
+        }
+      ]
+    },
     {
       "slug": "host-stand-12387",
       "title": "Host Stand",

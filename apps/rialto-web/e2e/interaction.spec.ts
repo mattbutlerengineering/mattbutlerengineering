@@ -290,6 +290,26 @@ test.describe("Dialog layout", () => {
     await expect(dialog.locator('[tabindex="0"]')).toHaveCount(0);
   });
 
+  test("Session Settings keeps the Tire Compound that was chosen", async ({ page }) => {
+    const dialog = await openDialog(page, "Session Settings");
+    const compound = dialog.getByRole("combobox", { name: "Tire Compound" });
+    await expect(compound).toContainText("Select compound...");
+
+    // First ArrowDown opens on Soft (C5); the next moves to Medium (C3).
+    await compound.focus();
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Enter");
+    await expect(compound).toContainText("Medium (C3)");
+
+    await compound.click();
+    // The listbox is portaled to document.body, outside the dialog panel.
+    await page.getByRole("option", { name: "Hard (C1)" }).click();
+    await expect(compound).toContainText("Hard (C1)");
+    await expect(dialog).toBeVisible();
+    await expect(page.getByRole("listbox")).toHaveCount(0);
+  });
+
   test("a DatePicker day grid is fully visible when opened inside a dialog", async ({ page }) => {
     const dialog = await openDialog(page, "Session Settings");
     await dialog.getByLabel("Session Date").click();

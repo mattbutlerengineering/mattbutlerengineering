@@ -304,7 +304,16 @@ describe("ServiceRulesSchema", () => {
     expect(ScheduleServiceSchema.parse({ ...DINNER, rules }).rules).toEqual(rules);
   });
 
+  it("keeps a service's buffer between seatings", () => {
+    const rules = { version: 1, bufferMinutes: 15 };
+    expect(ScheduleServiceSchema.parse({ ...DINNER, rules }).rules).toEqual(rules);
+    expect(ServiceRulesSchema.safeParse({ bufferMinutes: 0 }).success).toBe(true);
+  });
+
   it.each([
+    ["a negative buffer", { version: 1, bufferMinutes: -1 }],
+    ["a buffer over the maximum", { version: 1, bufferMinutes: 121 }],
+    ["a fractional buffer", { version: 1, bufferMinutes: 7.5 }],
     ["a later version", { version: 2 }],
     ["zero covers", { version: 1, pacing: { covers: 0, windowMinutes: 30 } }],
     ["a missing window", { version: 1, pacing: { covers: 4 } }],

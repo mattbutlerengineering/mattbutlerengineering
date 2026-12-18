@@ -1,5 +1,25 @@
 # @mattbutlerengineering/rialto
 
+## 3.8.0
+
+### Minor Changes
+
+- [#12569](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12569) [`832d182`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/832d182aafd80506aab94aa437a14dcc5002ad1e) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - `FeedbackButton` takes an `icon`, for a control line glyph next to the label ([#12558](https://github.com/mattbutlerengineering/mattbutlerengineering/issues/12558)).
+
+- [#12626](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12626) [`e58cf60`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/e58cf60e2dc2eaeb57e880163eb25363dd10d9ff) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Add opt-in resizing to the standard end-side Drawer and ChatPanel, with pointer and keyboard controls and a saved browser preference.
+
+### Patch Changes
+
+- [#12632](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12632) [`73bc288`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/73bc2883a6c95bb8b7d544feae68c3c69017f868) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - ChatPanel shows a button when the agent offers to open a page (the `navigation` stream event). The host handles the tap through the new `onNavigate` prop; the panel never navigates by itself.
+
+- [#12629](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12629) [`e6d8af1`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/e6d8af1e6aec3b7476b281a70d1f07d13b7ee195) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Combobox and Autocomplete lists flip above the field when there is no room below, stay within the viewport, and follow scroll. This includes multi-select fields whose chips make the control taller, and fields that are not inside a dialog.
+
+- [#12611](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12611) [`225f957`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/225f95703a57f6451ed2f4aa0e3c71158c9a1847) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - MasterOverride: split-flap labels too long to read in the bezel now use the fade label.
+
+- [#12565](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12565) [`7cf6cd2`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/7cf6cd2be3e519ffc046df2a6272a3d78910ba8d) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - MasterOverride: the safety cover is now a solid hinged lid with an underside and a shadow that moves as it lifts, the control under it is a push button, and the hold-progress ring is fully visible at every size. The split-flap label now fits inside the bezel.
+
+- [#12662](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12662) [`00a52f7`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/00a52f7c4cc32172784ed00e903bfc1a85e7808d) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - `ToastProvider` now memoizes its context value, so a re-render elsewhere in the app no longer reconstructs a new `{ toast, dismiss }` object and re-renders every `useToast()` consumer.
+
 ## 3.7.0
 
 ### Minor Changes

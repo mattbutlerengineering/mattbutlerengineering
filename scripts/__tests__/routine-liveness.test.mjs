@@ -19,6 +19,7 @@ import {
   fetchObservedArtifactsViaGhClient,
   parseHeartbeatLine,
   buildFleetLateTitle,
+  GH_CLIENT_TIMEOUT_MS,
 } from "../routine-liveness.mjs";
 import {
   ROUTINE_MANIFEST,
@@ -2199,6 +2200,12 @@ describe("mbe-test-prune heartbeat on its own tracking issue (#10745)", () => {
   it("prompt documents the exact heartbeat first line", () => {
     const prompt = readFileSync(resolve(ROOT, "docs", "routines", "mbe-test-prune.md"), "utf-8");
     expect(prompt).toContain("heartbeat: mbe-test-prune <YYYY-MM-DD> <ok|noop|error> [note]");
+  });
+});
+
+describe("GH_CLIENT_TIMEOUT_MS", () => {
+  it("is well above createExecRunner's 15s default (2026-12-16: the growing heartbeat issue read intermittently exceeded it)", () => {
+    expect(GH_CLIENT_TIMEOUT_MS).toBeGreaterThanOrEqual(30_000);
   });
 });
 

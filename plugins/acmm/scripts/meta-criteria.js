@@ -72,9 +72,17 @@ export function checkFpRate(root) {
   if (!entries || entries.length === 0) {
     return { passed: false, evidence: "no process metrics available" };
   }
-  const latest = entries[entries.length - 1];
-  if (latest.fp_rate === null || latest.fp_rate === undefined) {
+  const latest = entries.findLast((entry) => Object.hasOwn(entry, "fp_rate"));
+  if (!latest || latest.fp_rate === null) {
     return { passed: false, evidence: "latest FP rate is null" };
+  }
+  const timestamp = Date.parse(latest.timestamp ?? latest.date);
+  const now = Date.now();
+  if (!Number.isFinite(timestamp) || timestamp < now - SEVEN_DAYS_MS || timestamp > now) {
+    return { passed: false, evidence: "latest FP rate is not a fresh measurement" };
+  }
+  if (!Number.isFinite(latest.fp_rate) || latest.fp_rate < 0 || latest.fp_rate > 100) {
+    return { passed: false, evidence: "latest FP rate is invalid" };
   }
   if (latest.fp_rate >= 30) {
     return { passed: false, evidence: `FP rate ${latest.fp_rate}% >= 30% threshold` };

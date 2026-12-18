@@ -13,6 +13,7 @@ import type {
 import {
   addDays,
   blockedTableIdsAt,
+  conflictBufferAt,
   shadowListSlots,
   serviceDayInstant,
   type BookingSnapshot,
@@ -352,7 +353,11 @@ async function findBestTable(
   const tables = await findSuitableTables(venueId, partySize);
 
   const { reservations, holds } = await fetchConflictData(venueId, date);
-  const blocked = await blockedTableIds(venueId, date, startTime);
+  const loaded = await loadOrNull(venueId, addDays(date, -1), date, new Date(), {});
+  // A hold must not pick a table the gate would refuse: one a venue block covers, or one
+  // still inside its service's buffer after the booking before it.
+  const blocked = loaded ? blockedTableIdsAt(loaded.snapshot, startTime) : new Set<string>();
+  const buffer = loaded ? conflictBufferAt(loaded.snapshot, startTime) : undefined;
 
   return selectBestTable(
     tables.filter((t) => !blocked.has(t.id)),
@@ -360,19 +365,9 @@ async function findBestTable(
     endTime,
     reservations,
     holds,
-    new Date()
+    new Date(),
+    buffer
   );
-}
-
-/** The tables a venue block covers at `startTime`: a hold must not pick one the gate would refuse. */
-async function blockedTableIds(
-  venueId: string,
-  date: string,
-  startTime: Date
-): Promise<Set<string>> {
-  const now = new Date();
-  const loaded = await loadOrNull(venueId, addDays(date, -1), date, now, {});
-  return loaded ? blockedTableIdsAt(loaded.snapshot, startTime) : new Set();
 }
 
 // --- Helper functions ---

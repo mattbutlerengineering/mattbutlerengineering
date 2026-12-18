@@ -164,7 +164,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "4a84dd8df1124045f905718de096ff5e003f4a15c41e37649bfbeb05f800fc14",
-    "responseSha256": "0fd719dc87a21874c2ee60f43b6ed20423123822027c085e71d15f9907625323"
+    "responseSha256": "60ad31a150033f6a800f2e9022e0e9810a6727a80d563bb5cc03df109cbdaa42"
   },
   "availabilityConfigEndpoints.putConfig": {
     "method": "PUT",
@@ -175,7 +175,7 @@
     },
     "configAbsent": true,
     "schemaHeadersAbsent": true,
-    "requestSha256": "fe53df2aef2653c58aecc9aff8a03e49ac05ea9dcfa60704e194502bb17916b7",
+    "requestSha256": "38cd1330413d1c8e355b3c5b2d89cd16e5f755e7cc14a02e9b8710ab49d2fad9",
     "responseSha256": "f4e190cc710b0e0d88d83ba5e37d7c757030337649e2465992e2bf21276056ab"
   },
   "availabilityConfigEndpoints.closureImpact": {
@@ -245,7 +245,7 @@
     },
     "configAbsent": true,
     "schemaHeadersAbsent": true,
-    "requestSha256": "e08e27a6aa58efdb30cb1128521c1349c6943e3162e10f443a0689d9465fdd55",
+    "requestSha256": "64dca9fbac122a8b6dc6336f78281d28b5c326fe422fc6cb2a88b67a560aac4b",
     "responseSha256": "a1b2d3dea7c4438c583d4b40a9ec8ebc6290c5779ed7691ec7f2c842ccb5d674"
   },
   "availabilityConfigEndpoints.listClosures": {
@@ -1217,7 +1217,7 @@
     },
     "configAbsent": true,
     "schemaHeadersAbsent": false,
-    "requestSha256": "2f90989363485b56aa10855edfce7ffca53fa33de35fc3d66728ea9fd5745cd8",
+    "requestSha256": "6cf51a5b88d99134d3ceefc496141c60834b367a3bdee3fe1761acd76bfdff15",
     "responseSha256": "3d7ee581a347b9f809304b88a5f06dcd07794e5d92a878bea63e20105b9fc1b2"
   },
   "holdEndpoints.get": {

@@ -75,3 +75,13 @@
 {"date":"2026-12-16","timestamp":"2026-12-16T03:37:54.103Z","costUsd":0,"model":"claude-sonnet-5","adapter":"claude-cli","status":"failed","inputTokens":0,"outputTokens":0}
 {"date":"2026-12-16","timestamp":"2026-12-16T03:38:07.931Z","costUsd":0,"model":"claude-sonnet-5","adapter":"claude-cli","status":"failed","inputTokens":0,"outputTokens":0}
 {"date":"2026-12-16","timestamp":"2026-12-16T03:38:20.567Z","costUsd":0,"model":"claude-sonnet-5","adapter":"claude-cli","status":"failed","inputTokens":0,"outputTokens":0}
+{"date":"2026-12-17","timestamp":"2026-12-17T01:40:12.033Z","costUsd":0,"model":"claude-sonnet-5","adapter":"claude-cli","status":"failed","inputTokens":0,"outputTokens":0}
+{"date":"2026-12-17","timestamp":"2026-12-17T01:40:33.167Z","costUsd":0,"model":"claude-sonnet-5","adapter":"claude-cli","status":"failed","inputTokens":0,"outputTokens":0}
+{"date":"2026-12-17","timestamp":"2026-12-17T01:40:49.944Z","costUsd":0,"model":"claude-sonnet-5","adapter":"claude-cli","status":"failed","inputTokens":0,"outputTokens":0}
+{"date":"2026-12-17","timestamp":"2026-12-17T01:41:04.511Z","costUsd":0,"model":"claude-sonnet-5","adapter":"claude-cli","status":"failed","inputTokens":0,"outputTokens":0}
+{"date":"2026-12-17","timestamp":"2026-12-17T01:41:17.316Z","costUsd":0,"model":"claude-sonnet-5","adapter":"claude-cli","status":"failed","inputTokens":0,"outputTokens":0}
+{"date":"2026-12-18","timestamp":"2026-12-18T01:59:12.785Z","costUsd":0,"model":"claude-sonnet-5","adapter":"claude-cli","status":"failed","inputTokens":0,"outputTokens":0}
+{"date":"2026-12-18","timestamp":"2026-12-18T01:59:37.321Z","costUsd":0,"model":"claude-sonnet-5","adapter":"claude-cli","status":"failed","inputTokens":0,"outputTokens":0}
+{"date":"2026-12-18","timestamp":"2026-12-18T01:59:55.448Z","costUsd":0,"model":"claude-sonnet-5","adapter":"claude-cli","status":"failed","inputTokens":0,"outputTokens":0}
+{"date":"2026-12-18","timestamp":"2026-12-18T02:00:07.103Z","costUsd":0,"model":"claude-sonnet-5","adapter":"claude-cli","status":"failed","inputTokens":0,"outputTokens":0}
+{"date":"2026-12-18","timestamp":"2026-12-18T02:00:19.512Z","costUsd":0,"model":"claude-sonnet-5","adapter":"claude-cli","status":"failed","inputTokens":0,"outputTokens":0}

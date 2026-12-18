@@ -31,6 +31,12 @@ export const NOT_FOUND_ROUTE: RouteMeta = {
 // tags from index.html (canonical has a trailing slash; og:url does not).
 export const ROUTE_META: readonly RouteMeta[] = [
   {
+    pattern: "/work/chat-fills-forms",
+    title: `Chat that fills the form — ${SITE_NAME}`,
+    description:
+      "A case study: designing a chat that fills reservation forms and never saves, with the accessibility, locale and failure-state work behind it.",
+  },
+  {
     pattern: "/status",
     title: `System Status — ${SITE_NAME}`,
     description:

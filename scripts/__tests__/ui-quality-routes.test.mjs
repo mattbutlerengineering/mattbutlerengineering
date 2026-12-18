@@ -205,8 +205,8 @@ describe("marketing adapter", () => {
   const rows = extractApp("marketing", io);
   const byRoute = Object.fromEntries(rows.map((r) => [r.route, r]));
 
-  it("yields 13 rows: 8 pages, 4 <Navigate> redirects (weekly retired, #8629; index.html, #8980), 1 not-found", () => {
-    expect(rows).toHaveLength(13);
+  it("yields 14 rows: 9 pages, 4 <Navigate> redirects (weekly retired, #8629; index.html, #8980), 1 not-found", () => {
+    expect(rows).toHaveLength(14);
     expect(rows.filter((r) => r.kind === "redirect").map((r) => r.route)).toEqual([
       "hospitality/*",
       "index.html",
@@ -235,9 +235,9 @@ describe("rialto-web adapter", () => {
   const byRoute = Object.fromEntries(rows.map((r) => [r.route, r]));
   const registryRows = rows.filter((r) => /^(components|examples)\/|^dashboard$/.test(r.route));
 
-  it("yields every PAGE_REGISTRY path plus the 18 routeTree leaves (159 today)", () => {
-    expect(registryRows).toHaveLength(141);
-    expect(rows).toHaveLength(141 + 18);
+  it("yields every PAGE_REGISTRY path plus the 18 routeTree leaves (160 today)", () => {
+    expect(registryRows).toHaveLength(142);
+    expect(rows).toHaveLength(142 + 18);
     expect(new Set(rows.map((r) => r.route)).size).toBe(rows.length);
   });
 
@@ -295,7 +295,7 @@ describe("routes.mjs all", () => {
       .trimEnd()
       .split("\n")
       .map((l) => JSON.parse(l));
-    expect(rows).toHaveLength(50 + 13 + 159);
+    expect(rows).toHaveLength(50 + 14 + 160);
     const keys = rows.map((r) => `${r.app}\u0000${r.route}`);
     expect(keys).toEqual([...keys].sort());
     expect([...new Set(rows.map((r) => r.app))]).toEqual([

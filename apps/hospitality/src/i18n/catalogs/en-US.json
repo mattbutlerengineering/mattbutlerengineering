@@ -565,6 +565,7 @@
     "venuesNotLoaded": "Venues not loaded.",
     "floorPlansNotLoaded": "Floor plans not loaded.",
     "searchPlaceholder": "Search pages and actions...",
+    "resizeChat": "Resize chat",
     "openSidebar": "Open sidebar",
     "closeSidebar": "Close sidebar",
     "search": "Search",
@@ -2947,6 +2948,10 @@
       "loadError": "Couldn't load why this day looks this way"
     },
     "quickSetup": {
+      "buffer": {
+        "label": "Buffer between seatings (minutes)",
+        "hint": "Minutes a table stays empty after a party leaves, before the next one can sit there. Leave empty for none."
+      },
       "pacing": {
         "covers": "Pacing: covers per window",
         "hint": "Most covers seated per window. Lowers the venue limit for this service; leave empty for none.",

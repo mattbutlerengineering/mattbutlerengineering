@@ -326,6 +326,54 @@ describe("ChangeRegularWeekDrawer: seating and booking values", () => {
     expect(dinner?.rules).toBeUndefined();
   });
 
+  it("sets a service's buffer between seatings, saves it as its rules and shows it again", async () => {
+    const config = renderPanel();
+    openService("Dinner");
+    moreOptions();
+    fireEvent.change(screen.getByRole("textbox", { name: "Buffer between seatings (minutes)" }), {
+      target: { value: "15" },
+    });
+    const { dinner, lunch } = await savedRows(config);
+    expect(dinner?.rules).toEqual({ version: 1, bufferMinutes: 15 });
+    expect(lunch?.rules).toBeUndefined();
+  });
+
+  it("keeps a stored buffer and the pacing cap together, and clearing the buffer removes only it", async () => {
+    const stored = storedWeek();
+    const config = {
+      ...stored,
+      scheduleServices: stored.scheduleServices.map((row) =>
+        row.venueServiceId === stored.venueServices.find((v) => v.name === "Dinner")?.id
+          ? {
+              ...row,
+              rules: {
+                version: 1 as const,
+                bufferMinutes: 20,
+                pacing: { covers: 30, windowMinutes: 30 },
+              },
+            }
+          : row
+      ),
+    };
+    renderPanelWith(config);
+    openService("Dinner");
+    moreOptions();
+    const buffer = screen.getByRole("textbox", { name: "Buffer between seatings (minutes)" });
+    expect(buffer).toHaveValue("20");
+    fireEvent.change(buffer, { target: { value: "" } });
+    const { dinner } = await savedRows(config);
+    expect(dinner?.rules).toEqual({ version: 1, pacing: { covers: 30, windowMinutes: 30 } });
+  });
+
+  it("caps a typed buffer at the 120 minute maximum", () => {
+    renderPanel();
+    openService("Dinner");
+    moreOptions();
+    const buffer = screen.getByRole("textbox", { name: "Buffer between seatings (minutes)" });
+    fireEvent.change(buffer, { target: { value: "999" } });
+    expect(buffer).toHaveValue("120");
+  });
+
   it("takes digits only, so a cap is a whole number of covers", () => {
     renderPanel();
     openService("Dinner");

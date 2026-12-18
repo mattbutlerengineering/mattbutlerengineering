@@ -198,8 +198,9 @@ test.describe("the first screen", () => {
     const first = await days(page).first().boundingBox();
     // The toolbar used to push the first day to 472. The regular-week line (ux.md S2) is one row
     // more than the 430 this allowed before it, and the month legend (availability-scenario-ux
-    // F5) one more, so the guard sits just under 500.
-    expect(first!.y).toBeLessThan(500);
+    // F5) one more. A holiday in the "Next 7 days" window adds a week-changes row (535 with one;
+    // pinning a date does not help, every month has one), so the guard allows for it (#12634).
+    expect(first!.y).toBeLessThan(560);
     const today = await page.getByRole("button", { name: "Today" }).boundingBox();
     const month = await page.getByRole("radio", { name: "Month" }).boundingBox();
     expect(Math.abs(today!.y + today!.height / 2 - (month!.y + month!.height / 2))).toBeLessThan(4);

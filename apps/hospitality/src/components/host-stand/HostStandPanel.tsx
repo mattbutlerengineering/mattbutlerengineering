@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import type { KeyboardEvent } from "react";
+import { useMemo, type KeyboardEvent } from "react";
 import { Button, Text } from "@mattbutlerengineering/rialto";
 import type { Reservation, Table, WaitlistEntry } from "@mbe/types";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
@@ -48,19 +48,27 @@ export function HostStandPanel({
   const { t } = useTranslation();
   const fmt = useVenueFormat();
 
-  const waiting = waitlist
-    .filter((entry) => entry.status === "waiting" || entry.status === "notified")
-    .sort((a, b) => a.position - b.position);
+  const waiting = useMemo(
+    () =>
+      waitlist
+        .filter((entry) => entry.status === "waiting" || entry.status === "notified")
+        .sort((a, b) => a.position - b.position),
+    [waitlist]
+  );
 
   const from = now.getTime();
   const to = from + ARRIVAL_WINDOW_MS;
-  const arrivals = reservations
-    .filter((r) => r.status === "CONFIRMED" || r.status === "PENDING")
-    .filter((r) => {
-      const at = Date.parse(r.startTime);
-      return at >= from && at <= to;
-    })
-    .sort((a, b) => Date.parse(a.startTime) - Date.parse(b.startTime));
+  const arrivals = useMemo(
+    () =>
+      reservations
+        .filter((r) => r.status === "CONFIRMED" || r.status === "PENDING")
+        .filter((r) => {
+          const at = Date.parse(r.startTime);
+          return at >= from && at <= to;
+        })
+        .sort((a, b) => Date.parse(a.startTime) - Date.parse(b.startTime)),
+    [reservations, from, to]
+  );
 
   const handleRowKey = (event: KeyboardEvent<HTMLElement>, entry: WaitlistEntry) => {
     // Only the row itself: Space on the menu inside it belongs to the menu.

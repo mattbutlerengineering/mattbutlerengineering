@@ -100,6 +100,7 @@ export {
 } from "./slot-rules.js";
 export {
   blockedTableIdsAt,
+  conflictBufferAt,
   judge,
   listSlots,
   owningServiceDate,

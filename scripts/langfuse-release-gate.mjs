@@ -28,6 +28,7 @@ import { execFileSync } from "node:child_process";
 import { buildBadTurnIssue, decideLangfuseDedup, selectBadTurns } from "./langfuse-triage.mjs";
 import { computeReleaseQualitySignal } from "./lib/langfuse-release-rate.mjs";
 import { createRealDeps } from "./lib/file-issue-cli.mjs";
+import { fetchScores } from "./lib/langfuse-scores-api.mjs";
 
 /** Trailing window read every run; there is no per-release boundary tracked today. */
 const WINDOW_HOURS = 24;
@@ -42,22 +43,6 @@ function envFloat(name, fallback) {
   if (!raw) return fallback;
   const parsed = Number(raw);
   return Number.isFinite(parsed) ? parsed : fallback;
-}
-
-async function fetchScores({ baseUrl, publicKey, secretKey, name, fromTimestamp }) {
-  const url = new URL("/api/public/v2/scores", baseUrl);
-  url.searchParams.set("name", name);
-  url.searchParams.set("fromTimestamp", fromTimestamp);
-  const auth = Buffer.from(`${publicKey}:${secretKey}`).toString("base64");
-  const response = await fetch(url, {
-    headers: { authorization: `Basic ${auth}` },
-    signal: AbortSignal.timeout(30_000),
-  });
-  if (!response.ok) {
-    throw new Error(`Langfuse scores API error for "${name}": HTTP ${response.status}`);
-  }
-  const body = await response.json();
-  return (body.data ?? []).map((s) => ({ traceId: s.traceId, name: s.name, value: s.value }));
 }
 
 /** Every `langfuse`-labeled issue in any state, with the body text dedup needs. */

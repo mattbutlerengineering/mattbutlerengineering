@@ -1419,6 +1419,67 @@ describe("classifyRunRecency", () => {
   it("DEFAULT_OVERDUE_TOLERANCE_HOURS comfortably exceeds the measured delay ceiling (6h54m)", () => {
     expect(DEFAULT_OVERDUE_TOLERANCE_HOURS).toBeGreaterThan(7);
   });
+
+  // #12328: stale-human-blocked.yml's cron moved from Sunday to Saturday
+  // 15:23 UTC on 2026-12-16. The last *schedule*-triggered run stayed stuck
+  // at 2026-12-06 (the old cron's last firing) until the new cron's first
+  // Saturday (2026-12-19), so every check in between read the file's own
+  // 11-day-old evidence as overdue — even though the schedule itself hadn't
+  // had a single chance to fire yet. `classifyScheduledWorkflowHealth`
+  // already has this guard for the failing-streak axis
+  // (`allFailuresPrecede`/`workflowModifiedAt`); the recency axis needs the
+  // same one, so a cron edit doesn't get endlessly reopened while its first
+  // scheduled occurrence is still in the future.
+  describe("workflowModifiedAt (schedule-just-changed ordering)", () => {
+    it("reports awaiting-rerun, not overdue, when the workflow file changed more recently than one full budget window ago", () => {
+      const result = classifyRunRecency({
+        lastRunAt: new Date(NOW - 40 * HOUR_MS).toISOString(),
+        periodDays: 1,
+        nowMs: NOW,
+        workflowModifiedAt: new Date(NOW - 2 * HOUR_MS).toISOString(),
+      });
+      expect(result.status).toBe("awaiting-rerun");
+    });
+
+    it("still reports overdue when the workflow file change itself predates the budget window", () => {
+      const result = classifyRunRecency({
+        lastRunAt: new Date(NOW - 40 * HOUR_MS).toISOString(),
+        periodDays: 1,
+        nowMs: NOW,
+        workflowModifiedAt: new Date(NOW - 365 * 24 * HOUR_MS).toISOString(),
+      });
+      expect(result.status).toBe("overdue");
+    });
+
+    it("keeps current behavior (overdue) when workflowModifiedAt is absent", () => {
+      const result = classifyRunRecency({
+        lastRunAt: new Date(NOW - 40 * HOUR_MS).toISOString(),
+        periodDays: 1,
+        nowMs: NOW,
+      });
+      expect(result.status).toBe("overdue");
+    });
+
+    it("keeps current behavior (overdue) when workflowModifiedAt is unparseable", () => {
+      const result = classifyRunRecency({
+        lastRunAt: new Date(NOW - 40 * HOUR_MS).toISOString(),
+        periodDays: 1,
+        nowMs: NOW,
+        workflowModifiedAt: "not-a-date",
+      });
+      expect(result.status).toBe("overdue");
+    });
+
+    it("never reports awaiting-rerun for a workflow that is actually fresh", () => {
+      const result = classifyRunRecency({
+        lastRunAt: new Date(NOW - 2 * HOUR_MS).toISOString(),
+        periodDays: 1,
+        nowMs: NOW,
+        workflowModifiedAt: new Date(NOW - 1 * HOUR_MS).toISOString(),
+      });
+      expect(result.status).toBe("fresh");
+    });
+  });
 });
 
 describe("extractScheduleCrons", () => {
@@ -1648,6 +1709,46 @@ describe("runScheduledWorkflowRecencyCheck", () => {
       { workflow: "brand-new.yml", status: "never-ran" },
       { workflow: "weird-cron.yml", status: "undeterminable" },
     ]);
+  });
+
+  // #12328: a cron edit (Sunday -> Saturday 15:23 UTC) leaves the last
+  // *schedule*-triggered run stuck at its pre-edit value until the new
+  // cron's first occurrence. Without this guard the detector reopens the
+  // same ci-fix issue on every run in between, even though the schedule
+  // itself hasn't had a chance to fire yet.
+  it("does not file or reopen when the workflow file changed too recently for its new schedule to have fired yet", () => {
+    const workflows = [
+      {
+        name: "stale-human-blocked.yml",
+        path: ".github/workflows/stale-human-blocked.yml",
+        file: "stale-human-blocked.yml",
+      },
+    ];
+    let createCalled = false;
+    let reopenCalled = false;
+
+    const results = runScheduledWorkflowRecencyCheck({
+      workflows,
+      getRuns: () => [{ createdAt: new Date(NOW - 11 * 24 * HOUR_MS).toISOString() }],
+      getPeriodDays: () => 7,
+      nowMs: NOW,
+      getWorkflowModifiedAt: () => new Date(NOW - HOUR_MS).toISOString(),
+      searchCiFixIssues: () => [
+        { number: 42, title: "ci-fix: stale-human-blocked.yml missed its scheduled run" },
+      ],
+      getIssueState: () => "open",
+      createIssue: () => {
+        createCalled = true;
+        return 999;
+      },
+      reopenIssue: () => {
+        reopenCalled = true;
+      },
+    });
+
+    expect(createCalled).toBe(false);
+    expect(reopenCalled).toBe(false);
+    expect(results).toEqual([{ workflow: "stale-human-blocked.yml", status: "awaiting-rerun" }]);
   });
 
   it("skips filing a duplicate when an open issue already tracks the missed run", () => {
