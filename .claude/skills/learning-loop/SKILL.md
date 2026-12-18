@@ -45,7 +45,12 @@ This finds issues closed in the last 48 hours with sensor labels (`ci-fix`, `aud
 - Comments on the issue with verification evidence
 - Reopens issues where the fix didn't improve the metric
 
-Note any reopened issues for the summary.
+Note any reopened issues for the summary. Refresh process metrics after verification so the
+daily report includes the same run's conclusive results.
+
+```bash
+node scripts/process-metrics.mjs
+```
 
 ### Step 2b: Collect AI Issue Feedback
 
@@ -167,3 +172,7 @@ Or invoke manually: `/learning-loop`
 - Session log analysis only on Fridays (configurable)
 - Verification runs on 48h-old closures (configurable via `--hours`)
 - AI issue feedback collection runs every invocation (Step 2b) to keep budgets current
+
+When a lesson changes a tracked instruction, include an `Instruction-Learned-From: #123`
+trailer in the squash commit message, using the issue or retrospective PR that documents the
+lesson. The daily ACMM evidence collector records the merged change from Git history.

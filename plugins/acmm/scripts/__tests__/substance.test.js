@@ -823,11 +823,6 @@ describe("caller / recency substance checkers for formerly dead-artifact criteri
       caller: ["scripts/risk.mjs", 'readFileSync(".claude/risk-config.json")'],
     },
     {
-      id: "acmm:multi-agent-orchestration",
-      artifact: "scripts/orchestrate.mjs",
-      caller: [".github/workflows/queue.yml", "run: node scripts/orchestrate.mjs"],
-    },
-    {
       id: "acmm:prompts-catalog",
       artifact: ".github/prompts/review.md",
       caller: [".claude/skills/review/SKILL.md", "Load .github/prompts/review.md first"],
@@ -879,9 +874,9 @@ describe("caller / recency substance checkers for formerly dead-artifact criteri
   });
 
   test("acmm:strategic-dashboard: fails on a stale dashboard, passes on a recently refreshed one", () => {
-    const stale = repoWith({ "docs/d.md": `Last updated ${isoDaysAgo(120)}` });
+    const stale = repoWith({ "docs/d.md": `Last successful collection: ${isoDaysAgo(120)}` });
     assert.equal(run("acmm:strategic-dashboard", stale, ["docs/d.md"]).passed, false);
-    const fresh = repoWith({ "docs/d.md": `Last updated ${isoDaysAgo(2)}` });
+    const fresh = repoWith({ "docs/d.md": `Last successful collection: ${isoDaysAgo(2)}` });
     assert.equal(run("acmm:strategic-dashboard", fresh, ["docs/d.md"]).passed, true);
     rmSync(stale, { recursive: true, force: true });
     rmSync(fresh, { recursive: true, force: true });

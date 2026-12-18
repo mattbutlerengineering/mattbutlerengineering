@@ -27,13 +27,14 @@
  */
 
 import { fileURLToPath } from "node:url";
+import { automationBlockedTierLabels } from "../.github/policies/risk-review.mjs";
 
 /**
  * Tier labels that always block this workflow's auto-merge, regardless of
  * `needs-review` — T2 and above per docs/change-tiers.md. `tier:trivial`
  * (T1) and PRs with no `tier:*` label at all keep the pre-#3787 behavior.
  */
-export const BLOCKED_TIER_LABELS = ["tier:standard", "tier:sensitive", "tier:critical"];
+export const BLOCKED_TIER_LABELS = automationBlockedTierLabels;
 
 /**
  * Prefix every label `tier-classifier.yml` applies shares. Used by

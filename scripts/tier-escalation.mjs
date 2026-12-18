@@ -123,7 +123,10 @@ export const RULES = [
   },
   {
     tier: T4,
-    when: (f) => f === "scripts/tier-escalation.mjs",
+    when: (f) =>
+      f === "scripts/tier-escalation.mjs" ||
+      f === "risk-config.json" ||
+      f.startsWith(".github/policies/"),
     why: "tier-escalation policy edit (merge-gate policy)",
   },
   {

@@ -128,6 +128,33 @@ describe("checkProcessMetrics", () => {
 });
 
 describe("checkFpRate", () => {
+  test("uses a fresh measurement even when another collector appends a different row", (t) => {
+    const dir = makeTmpDir();
+    t.after(() => rmSync(dir, { recursive: true }));
+    const file = join(dir, ".metrics-data", "process-metrics.jsonl");
+    const timestamp = new Date().toISOString();
+    writeFileSync(
+      file,
+      [
+        { timestamp, fp_rate: 0, fp_sample_size: 6 },
+        { timestamp, mainStrict: false },
+      ]
+        .map((row) => JSON.stringify(row))
+        .join("\n")
+    );
+    assert.equal(checkFpRate(dir).passed, true);
+  });
+
+  test("does not credit a stale or invalid measurement", (t) => {
+    const dir = makeTmpDir();
+    t.after(() => rmSync(dir, { recursive: true }));
+    const file = join(dir, ".metrics-data", "process-metrics.jsonl");
+    writeFileSync(file, JSON.stringify({ date: staleDate, fp_rate: 15 }));
+    assert.equal(checkFpRate(dir).passed, false);
+    writeFileSync(file, JSON.stringify({ timestamp: new Date().toISOString(), fp_rate: "0" }));
+    assert.equal(checkFpRate(dir).passed, false);
+  });
+
   test("passes when latest FP rate < 30", () => {
     const dir = makeTmpDir();
     const metricsDir = join(dir, ".metrics-data");

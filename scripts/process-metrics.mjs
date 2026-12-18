@@ -114,14 +114,29 @@ export function computeAgentSuccessRate(issues) {
   return Math.round((hasPr / total) * 100);
 }
 
+function conclusiveVerifications(verifications = []) {
+  const byClosure = new Map();
+  for (const [index, entry] of (verifications ?? []).entries()) {
+    if (entry.confidence === "skip" || typeof entry.verified !== "boolean") continue;
+    const key =
+      entry.issue_number == null ? index : `${entry.issue_number}:${entry.issue_closed_at ?? ""}`;
+    const previous = byClosure.get(key);
+    if (!previous || (entry.timestamp ?? "") >= (previous.timestamp ?? "")) {
+      byClosure.set(key, entry);
+    }
+  }
+  return [...byClosure.values()];
+}
+
 /**
- * False positive rate from verifications log: unverified / total.
+ * False positive rate from conclusive verifications.
  */
 export function computeFpRate(verifications) {
-  if (!verifications || verifications.length === 0) return null;
+  const sample = conclusiveVerifications(verifications);
+  if (sample.length === 0) return null;
 
-  const falsePositives = verifications.filter((v) => !v.verified).length;
-  return Math.round((falsePositives / verifications.length) * 100);
+  const falsePositives = sample.filter((verification) => !verification.verified).length;
+  return Math.round((falsePositives / sample.length) * 10000) / 100;
 }
 
 /**
@@ -145,6 +160,7 @@ export function collectProcessMetrics({ closedIssues, issueComments, allIssues, 
     cost_per_fix_usd: computeCostPerFix(issueComments),
     agent_success_rate: computeAgentSuccessRate(allIssues),
     fp_rate: computeFpRate(verifications),
+    fp_sample_size: conclusiveVerifications(verifications).length,
     improvements_shipped: computeImprovementsShipped(closedIssues),
   };
 }
@@ -153,7 +169,8 @@ export function collectProcessMetrics({ closedIssues, issueComments, allIssues, 
  * Generate weekly summary with rolling 4-week trend.
  */
 export function generateWeeklySummary(entries) {
-  if (entries.length === 0) {
+  const processRows = entries.filter((entry) => entry.source !== "fix-verification");
+  if (processRows.length === 0) {
     return {
       generated_at: new Date().toISOString(),
       latest: null,
@@ -162,7 +179,7 @@ export function generateWeeklySummary(entries) {
     };
   }
 
-  const sorted = [...entries].sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
+  const sorted = processRows.sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
   const latest = sorted[sorted.length - 1];
   const rolling = sorted.slice(-4);
 
@@ -263,16 +280,24 @@ function fetchIssueComments(issueNumbers) {
   });
 }
 
-function loadVerifications() {
+function loadVerifications(now = Date.now()) {
   const verificationsPath = resolvePath("verifications", { root: ROOT });
   if (!existsSync(verificationsPath)) return null;
   const entries = readJsonl(verificationsPath);
   if (entries.length === 0) return null;
 
   // Only last 7 days
-  const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
-  const recent = entries.filter((e) => e.timestamp && new Date(e.timestamp) >= sevenDaysAgo);
+  const sevenDaysAgo = now - 7 * 24 * 60 * 60 * 1000;
+  const recent = entries.filter((entry) => {
+    const timestamp = Date.parse(entry.timestamp);
+    return timestamp >= sevenDaysAgo && timestamp <= now;
+  });
   return recent.length > 0 ? recent : null;
+}
+
+export function verificationSnapshot(now) {
+  const sample = conclusiveVerifications(loadVerifications(now));
+  return { fp_rate: computeFpRate(sample), fp_sample_size: sample.length };
 }
 
 /* ── Main ────────────────────────────────────────────── */
