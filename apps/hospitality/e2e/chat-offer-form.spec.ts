@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures.js";
+import { localDay } from "./local-day.js";
 
 /**
  * The global chat opens the real form, prefilled (#12620). `POST /api/gen/agent` is mocked with
@@ -15,9 +16,9 @@ const AGENT = "**/api/gen/agent";
  */
 const OPEN_TIME = "18:15";
 
-/** Tomorrow on the suite's pinned UTC clock, so the spec does not go stale as the calendar moves. */
+/** Tomorrow on the runner's local day, so the spec does not go stale as the calendar moves. */
 function tomorrow(): string {
-  return new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  return localDay(1);
 }
 
 function ndjson(...lines: unknown[]): string {
