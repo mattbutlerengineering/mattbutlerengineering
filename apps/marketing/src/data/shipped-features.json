@@ -1,6 +1,62 @@
 {
-  "generatedAt": "2026-12-16T16:40:56.000Z",
+  "generatedAt": "2026-12-16T19:06:48.000Z",
   "features": [
+    {
+      "slug": "template-gallery-coverage-gap-12583",
+      "title": "Template Gallery coverage gap",
+      "trackingIssue": 12583,
+      "proposalIssue": null,
+      "proposalEvidence": null,
+      "proposedAt": null,
+      "firstMergedAt": "2026-12-16T18:06:55.000Z",
+      "lastMergedAt": "2026-12-16T19:06:48.000Z",
+      "wallClockHours": 2,
+      "liveUrl": null,
+      "children": [
+        {
+          "issue": 12579,
+          "title": "[Feature] Template Gallery coverage gap [1/4]: close ErrorBoundary, GlobalNav, SplitScreenExit",
+          "prs": [
+            {
+              "number": 12588,
+              "title": "feat(gen): gallery prompts name ErrorBoundary, GlobalNav and SplitScreenExit (mbe-feature-drain #12579)",
+              "mergedAt": "2026-12-16T18:06:55.000Z",
+              "mergeCommit": "6aa0d2fd43e93dd3990bb622c9f6db988a810d31",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 12580,
+          "title": "[Feature] Template Gallery coverage gap [2/4]: close GuestCards, ReservationList, Navbar",
+          "prs": [
+            {
+              "number": 12590,
+              "title": "feat(gen): gallery prompts name GuestCards, ReservationList and Navbar (mbe-feature-drain #12580)",
+              "mergedAt": "2026-12-16T18:23:36.000Z",
+              "mergeCommit": "b0194546308278ddf27aa3ad49f50e76849a1c32",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 12581,
+          "title": "[Feature] Template Gallery coverage gap [3/4]: update coverage test fixture",
+          "prs": [
+            {
+              "number": 12595,
+              "title": "test(gen): pin coverage fixture and audit doc to 77 of 78 reached components (mbe-feature-drain #12581)",
+              "mergedAt": "2026-12-16T19:06:48.000Z",
+              "mergeCommit": "0255964b4eb9561b96b51bfc24d3f2df8251da03",
+              "reviewVerdict": null,
+              "ciGate": "success"
+            }
+          ]
+        }
+      ]
+    },
     {
       "slug": "the-marquee-12541",
       "title": "The Marquee",

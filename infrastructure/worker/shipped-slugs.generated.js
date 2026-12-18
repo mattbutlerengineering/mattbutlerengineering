@@ -78,6 +78,7 @@ export const SHIPPED_SLUGS = [
   "sdlc-speed-6637",
   "shipped-features-freshness-8205",
   "shipped-stories-6918",
+  "template-gallery-coverage-gap-12583",
   "template-gallery-listbox-and-daterangepicker-10955",
   "the-big-table-11816",
   "the-invitation-8670",
