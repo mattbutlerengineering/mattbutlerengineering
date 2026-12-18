@@ -25,6 +25,7 @@ acmm-multi-agent-v1: #42 ${sha} hospitality-regression-review hospitality-test-c
   const getEvidence = (head, comment) =>
     checkReviewEvidence(".", {
       now: Date.parse(timestamp),
+      pilotRecords: [],
       execFileSyncFn: (_, args) =>
         JSON.stringify(
           args[1] === "search/issues"
@@ -55,6 +56,35 @@ One test gap found.`,
       body: pilot.body.split("### hospitality-test-coverage-review")[0],
     }).passed
   ).toBe(false);
+});
+
+test("the audit resolves a recorded pilot directly before GitHub indexes the comment", () => {
+  const options = {
+    now: Date.parse(timestamp),
+    pilotRecords: [{ pr: 42, comment: 123 }],
+    execFileSyncFn: (_, args) => {
+      if (args[1].endsWith("/pulls/42")) return JSON.stringify({ head: { sha } });
+      if (args[1].endsWith("/issues/comments/123")) {
+        return JSON.stringify({
+          issue_url:
+            "https://api.github.com/repos/mattbutlerengineering/mattbutlerengineering/issues/42",
+          author_association: "OWNER",
+          created_at: timestamp,
+          body: `## ACMM two-agent pilot
+acmm-multi-agent-v1: #42 ${sha} hospitality-regression-review hospitality-test-coverage-review
+### hospitality-regression-review
+None.
+### hospitality-test-coverage-review
+None.`,
+        });
+      }
+      throw new Error("The search index does not have the pilot yet");
+    },
+  };
+  expect(checkReviewEvidence(".", options).passed).toBe(true);
+  expect(checkReviewEvidence(".", { ...options, now: Date.parse("2027-02-01") }).passed).toBe(
+    false
+  );
 });
 
 test("reverse dependency impact follows transitive edges and terminates on cycles", () => {
