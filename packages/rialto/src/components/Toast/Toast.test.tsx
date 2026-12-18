@@ -1,8 +1,9 @@
+import { useContext } from "react";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { axe } from "vitest-axe";
 import { ToastProvider } from "./Toast";
-import { useToast } from "./ToastContext";
+import { ToastContext, useToast } from "./ToastContext";
 
 // Helper component to trigger toasts in tests
 function ToastTrigger({
@@ -60,6 +61,26 @@ describe("ToastProvider", () => {
         </ToastProvider>
       );
       expect(region).toHaveAttribute("data-placement", "top-end");
+    });
+
+    it("keeps the toast/dismiss context value referentially stable across unrelated re-renders", () => {
+      const seen: unknown[] = [];
+      function Capture() {
+        seen.push(useContext(ToastContext));
+        return null;
+      }
+      const { rerender } = render(
+        <ToastProvider>
+          <Capture />
+        </ToastProvider>
+      );
+      rerender(
+        <ToastProvider>
+          <Capture />
+        </ToastProvider>
+      );
+      expect(seen).toHaveLength(2);
+      expect(seen[1]).toBe(seen[0]);
     });
   });
 

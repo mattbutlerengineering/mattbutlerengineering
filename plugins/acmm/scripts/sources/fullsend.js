@@ -59,13 +59,21 @@ export function checkBranchProtectionDoc(cwd, opts = {}) {
       "gh",
       [
         "api",
-        "repos/{owner}/{repo}/branches/main/protection/required_status_checks",
+        "repos/{owner}/{repo}/branches/main",
         "--jq",
-        ".contexts",
+        ".protection.required_status_checks.contexts",
       ],
-      { cwd, encoding: "utf-8", timeout: 10_000, stdio: ["pipe", "pipe", "pipe"] }
+      {
+        cwd,
+        encoding: "utf-8",
+        timeout: 10_000,
+        stdio: ["pipe", "pipe", "pipe"],
+      }
     );
     liveContexts = JSON.parse(raw);
+    if (!Array.isArray(liveContexts) || !liveContexts.every((name) => typeof name === "string")) {
+      throw new Error("Invalid required status checks response");
+    }
   } catch {
     return {
       passed: null,

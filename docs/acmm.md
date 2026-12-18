@@ -1,5 +1,8 @@
 # ACMM — AI Codebase Maturity Model
 
+The [autonomous work log](autonomous-work-log.md) shows recent automated issues,
+queued fix attempts and merges once the scheduled collector has published its first report.
+
 How this repo measures and improves how AI-operable it is over time.
 
 ## What ACMM scores

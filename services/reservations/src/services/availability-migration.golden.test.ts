@@ -373,7 +373,9 @@ describe("legacy -> availability rows: slots are identical before and after", ()
         }
         // The comparison must not pass vacuously.
         expect(compared).toBeGreaterThan(0);
-      });
+        // Each case runs ~1-3s alone but ~16x slower inside the full parallel
+        // suite (nightly compliance #12664 hit the 15s default), so give it room.
+      }, 60_000);
     }
   }
 

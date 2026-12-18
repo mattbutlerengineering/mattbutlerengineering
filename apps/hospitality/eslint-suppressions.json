@@ -56,5 +56,20 @@
     "playwright/no-useless-not": {
       "count": 2
     }
+  },
+  "src/hooks/useSSESync.tsx": {
+    "react/jsx-no-constructed-context-values": {
+      "count": 1
+    }
+  },
+  "src/pages/AvailabilityLayout.test.tsx": {
+    "react/jsx-no-constructed-context-values": {
+      "count": 1
+    }
+  },
+  "src/pages/AvailabilityPage.test.tsx": {
+    "react/jsx-no-constructed-context-values": {
+      "count": 1
+    }
   }
 }

@@ -611,6 +611,16 @@ export function normalizeSensorReport(report: unknown): HealthMetrics {
   const issues = asRecord(sensors.issues);
   const regressions = Array.isArray(raw.regressions) ? raw.regressions : [];
 
+  const sensorEntries = Object.entries(sensors).map(
+    ([key, value]) => [key, reconcileSensor(key, asRecord(value), sensors)] as const
+  );
+  // The producer's summary counts a sensor Available when it ran; rows reconciled
+  // down on this page must come off the header count too (#12677).
+  const reconciledDown = sensorEntries.filter(
+    ([key, sensor]) => sensor.available === false && asRecord(sensors[key]).available === true
+  ).length;
+  const producerAvailable = readNumber(summary.sensors_available);
+
   return {
     timestamp: readString(raw.timestamp) ?? readString(raw.generated_at),
     ciPassRate: readNumber(ciHealth.pass_rate_pct),
@@ -619,11 +629,9 @@ export function normalizeSensorReport(report: unknown): HealthMetrics {
     prMetricsAsOf: readString(prMetricsLatest.date),
     issuesReady: readNumber(issues.queue_depth),
     issuesOpen: readNumber(issues.open),
-    sensorsAvailable: readNumber(summary.sensors_available),
+    sensorsAvailable: producerAvailable == null ? null : producerAvailable - reconciledDown,
     sensorsTotal: readNumber(summary.sensors_total),
-    sensorEntries: Object.entries(sensors).map(
-      ([key, value]) => [key, reconcileSensor(key, asRecord(value), sensors)] as const
-    ),
+    sensorEntries,
     regressionLabels: regressions.map(formatRegressionLabel),
     queueEfficiency: normalizeQueueEfficiency(sensors),
     reviewBurden: normalizeReviewBurden(sensors),

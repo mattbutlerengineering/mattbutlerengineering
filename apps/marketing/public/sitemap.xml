@@ -517,6 +517,10 @@
     <priority>0.6</priority>
   </url>
   <url>
+    <loc>https://mattbutlerengineering.com/rialto/examples/agent-run-review</loc>
+    <priority>0.6</priority>
+  </url>
+  <url>
     <loc>https://mattbutlerengineering.com/rialto/examples/availability-heatmap</loc>
     <priority>0.6</priority>
   </url>
@@ -910,6 +914,10 @@
   </url>
   <url>
     <loc>https://mattbutlerengineering.com/shipped/shipped-stories-6918</loc>
+    <priority>0.5</priority>
+  </url>
+  <url>
+    <loc>https://mattbutlerengineering.com/shipped/template-gallery-coverage-gap-12583</loc>
     <priority>0.5</priority>
   </url>
   <url>

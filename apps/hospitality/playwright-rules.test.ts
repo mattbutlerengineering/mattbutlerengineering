@@ -8,7 +8,7 @@
 import { ESLint } from "eslint";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
 import config from "./playwright.config.js";
 
@@ -63,6 +63,13 @@ describe("vitest-only e2e files stay out of Playwright", () => {
 });
 
 describe("e2e lint rules reject new violations", () => {
+  // #12647: the first type-aware lint builds the whole tsconfig.e2e.json program (~4s idle, far
+  // more under CI load with shared workers). Pay it here, under a hook timeout sized for it,
+  // so no individual assertion carries the cold start.
+  beforeAll(async () => {
+    await ruleIds(wrap(`await expect(page.getByRole("button")).toBeVisible();`));
+  }, 120_000);
+
   it("fixed sleeps", async () => {
     expect(await ruleIds(wrap(`await page.waitForTimeout(500);`))).toContain(
       "playwright/no-wait-for-timeout"

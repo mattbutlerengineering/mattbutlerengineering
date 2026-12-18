@@ -732,4 +732,10 @@ describe("agentCost sensor agrees with Cost / Issue card (#12037)", () => {
     expect(sensor.available).toBe(true);
     expect(describeSensorGap(sensor)).toBeNull();
   });
+
+  it("drops the header count by one when the row is reconciled to unavailable (#12677)", () => {
+    const summary = { sensors_available: 2, sensors_total: 2 };
+    expect(normalizeSensorReport({ ...report(0, null), summary }).sensorsAvailable).toBe(1);
+    expect(normalizeSensorReport({ ...report(4, 1.2), summary }).sensorsAvailable).toBe(2);
+  });
 });

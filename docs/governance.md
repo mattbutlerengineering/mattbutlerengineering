@@ -8,20 +8,21 @@ The `main` branch enforces the following protections:
 
 ### Required Status Checks
 
-The only check GitHub requires on `main` is `CI Gate`. `strict` is off, so a PR that is behind `main` can still merge. Measured 2026-11-22 from `required_status_checks`.
+GitHub requires `CI Gate` and `Hospitality E2E` on `main`. Strict mode is off, so a PR that is behind `main` can still merge. Verified against `required_status_checks` on 2026-12-17.
 
-| Check       | Source   | Purpose                                                                  |
-| ----------- | -------- | ------------------------------------------------------------------------ |
-| **CI Gate** | `ci.yml` | Aggregates lint, typecheck, test, security scan and tier classifier jobs |
+| Check               | Source             | Purpose                                                                  |
+| ------------------- | ------------------ | ------------------------------------------------------------------------ |
+| **CI Gate**         | `ci.yml`           | Aggregates lint, typecheck, test, security scan and tier classifier jobs |
+| **Hospitality E2E** | `e2e-after-ci.yml` | Reports the required Hospitality end-to-end status                       |
 
-`codecov/patch` and the Hospitality E2E job run on PRs but are advisory.
+`codecov/patch` is advisory.
 
 ### Merge Rules
 
 Measured from the live protection settings on 2026-11-22:
 
 - **Require pull request reviews:** not enforced by GitHub. The review gate runs in the agent loop (`reviewer` agent verdict comment) before any merge.
-- **Require status checks to pass:** `CI Gate` only.
+- **Require status checks to pass:** See Required Status Checks above.
 - **Require linear history:** off. Squash merges are the convention.
 - **Require signed commits:** off.
 - **Force pushes** to `main`: blocked.
@@ -30,7 +31,7 @@ Measured from the live protection settings on 2026-11-22:
 
 ### Auto-Merge
 
-This personal-account repo has no GitHub merge queue. `merge-queue.yml` enables auto-merge (`gh pr merge --auto --squash`) once a `tier:*` label lands, and GitHub merges on a green `CI Gate`. It does not rebase PRs.
+This personal-account repo has no GitHub merge queue. `merge-queue.yml` enables auto-merge (`gh pr merge --auto --squash`) once a `tier:*` label lands, and GitHub merges when the required status checks pass. It does not rebase PRs.
 
 ## CODEOWNERS
 

@@ -156,6 +156,9 @@ vi.mock("../pages/examples/ErrorServerExamplePage.js", () => ({
 vi.mock("../pages/examples/BookingConfirmedExamplePage.js", () => ({
   BookingConfirmedExamplePage: () => null,
 }));
+vi.mock("../pages/examples/AgentRunReviewExamplePage.js", () => ({
+  AgentRunReviewExamplePage: () => null,
+}));
 vi.mock("../pages/examples/BookingFailedExamplePage.js", () => ({
   BookingFailedExamplePage: () => null,
 }));

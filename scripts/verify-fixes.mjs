@@ -462,6 +462,7 @@ async function main() {
     const entry = {
       timestamp: new Date().toISOString(),
       issue_number: issue.number,
+      issue_closed_at: issue.closedAt,
       issue_title: issue.title,
       sensor_label: sensorLabel,
       ...result,

@@ -54,7 +54,7 @@ function formatPattern(p) {
  * @param {string} cwd
  * @returns {{ passed: boolean | null, evidence: string | null }}
  */
-function runSubstance(criterion, cwd) {
+function runSubstance(criterion, cwd, opts) {
   const checker = substanceCheckers[criterion.id];
   if (!checker) return { passed: null, evidence: null };
 
@@ -100,7 +100,7 @@ function runSubstance(criterion, cwd) {
     return { passed: false, evidence: "no files found for substance check" };
   }
 
-  const result = checker(filePaths, cwd);
+  const result = checker(filePaths, cwd, opts);
   return { passed: result.passed, evidence: result.evidence };
 }
 
@@ -148,7 +148,7 @@ export function evaluate(criterion, cwd, opts = {}) {
       };
     }
     const evidence = `detected at: ${formatPattern(matched)}`;
-    const sub = runSubstance(criterion, cwd);
+    const sub = runSubstance(criterion, cwd, opts);
     if (sub.passed === false) {
       return { verdict: "hollow", evidence, substanceEvidence: sub.evidence };
     }
@@ -172,7 +172,7 @@ export function evaluate(criterion, cwd, opts = {}) {
       return { verdict: "not-found", evidence: `could not read ${file}` };
     }
     const evidence = `${file} contains: ${contains}`;
-    const sub = runSubstance(criterion, cwd);
+    const sub = runSubstance(criterion, cwd, opts);
     if (sub.passed === false) {
       return { verdict: "hollow", evidence, substanceEvidence: sub.evidence };
     }
@@ -200,7 +200,7 @@ export function evaluate(criterion, cwd, opts = {}) {
       return { verdict: "stale", evidence: result.reason ?? "no recent successful run" };
     }
     const evidence = `${workflowFile}: ${result.reason ?? "recent successful run"}`;
-    const sub = runSubstance(criterion, cwd);
+    const sub = runSubstance(criterion, cwd, opts);
     if (sub.passed === false) {
       return { verdict: "hollow", evidence, substanceEvidence: sub.evidence };
     }

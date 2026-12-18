@@ -1,6 +1,7 @@
 import { readFileSync, existsSync, readdirSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 
+import { checkReviewEvidence } from "./review-evidence.js";
 import { callerChecker } from "./substance-callers.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -288,11 +289,14 @@ function checkFeedbackLoop(filePaths, _cwd) {
  * definition. 30 days, like the loop log it is supposed to summarise.
  */
 function checkDashboardFreshness(filePaths, _cwd) {
-  return recencyVerdict(
-    newestPastContentDate(filePaths),
-    THIRTY_DAYS_MS,
-    "no dated refresh found in the dashboard"
-  );
+  const refreshDates = filePaths.flatMap((file) => {
+    const content = readFileSafe(file);
+    const match = /^Last successful collection: (\S+)$/m.exec(content);
+    const ts = Date.parse(match?.[1]);
+    return Number.isFinite(ts) && ts <= Date.now() ? [{ date: match[1], ts }] : [];
+  });
+  refreshDates.sort((a, b) => b.ts - a.ts);
+  return recencyVerdict(refreshDates[0], THIRTY_DAYS_MS, "no successful dashboard collection");
 }
 
 function checkTestCoverage(filePaths, _cwd) {
@@ -362,12 +366,16 @@ export const substanceCheckers = {
   // (something that runs or loads it) or recency.
   "acmm:policy-as-code": callerChecker([".github/policies"]),
   "acmm:risk-assessment-config": callerChecker(["risk-config.json", ".github/risk-assessment.yml"]),
-  "acmm:multi-agent-orchestration": callerChecker([
-    "scripts/orchestrate.mjs",
-    "workflows/orchestrate.yml",
-  ]),
+  "acmm:multi-agent-orchestration": (files, cwd, opts) => {
+    const entryPoint = callerChecker(["scripts/orchestrate.mjs", "workflows/orchestrate.yml"])(
+      files,
+      cwd
+    );
+    return entryPoint.passed ? checkReviewEvidence(cwd, opts) : entryPoint;
+  },
   "acmm:prompts-catalog": callerChecker([".github/prompts", ".github/agents"]),
   "acmm:strategic-dashboard": checkDashboardFreshness,
+  "aef:component-fabric": callerChecker(["agents/fabric/impact.mjs"]),
   // Moved from fullsend:test-coverage / fullsend:observability-runbook
   // (#5851/#5853 AC6: those ids were deleted — "Twins" merged into their
   // acmm: counterparts, substance moved with them).

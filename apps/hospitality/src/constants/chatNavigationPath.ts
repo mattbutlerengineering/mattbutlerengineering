@@ -48,7 +48,10 @@ export function chatNavigationPath(target: ChatNavigationInput): string | null {
     case "availability":
       return availabilityPath({ view: "hub" });
     case "floor-plans":
-      return availabilityPath({ view: "floorPlans" });
+      return availabilityPath({
+        view: "floorPlans",
+        floorPlanId: focus?.kind === "floorPlan" ? id : undefined,
+      });
     default:
       return withParams(`/${page}`, { date });
   }

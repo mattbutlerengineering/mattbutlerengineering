@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
-import { CHAT_PAGES } from "./chatPageContext.js";
+import { CHAT_PAGES, chatPageContext, type ChatFocus } from "./chatPageContext.js";
 import { takeFormOffer } from "../components/form-chat/form-offer.js";
 import { chatNavigationPath, openChatNavigation } from "./chatNavigationPath.js";
 
@@ -42,6 +42,15 @@ describe("chatNavigationPath (#12619)", () => {
     expect(chatNavigationPath({ page: "floor-plans" })).toBe("/availability/floor-plans");
   });
 
+  it("opens a floor plan by id and refuses an unsafe id", () => {
+    expect(
+      chatNavigationPath({ page: "floor-plans", focus: { kind: "floorPlan", id: "fp1" } })
+    ).toBe("/availability/floor-plans/fp1");
+    expect(
+      chatNavigationPath({ page: "floor-plans", focus: { kind: "floorPlan", id: "../x" } })
+    ).toBe("/availability/floor-plans");
+  });
+
   it("returns null for a page the app does not know", () => {
     expect(chatNavigationPath({ page: "billing" })).toBeNull();
   });
@@ -49,6 +58,19 @@ describe("chatNavigationPath (#12619)", () => {
   it("builds a path for every page the agent can name", () => {
     for (const page of CHAT_PAGES) {
       expect(chatNavigationPath({ page })).toMatch(/^\//);
+    }
+  });
+
+  it("round-trips every id-bearing focus through chatPageContext, the inverse reader", () => {
+    const cases: ReadonlyArray<{ page: string; focus: ChatFocus }> = [
+      { page: "timeline", focus: { kind: "reservation", id: "res_1" } },
+      { page: "floor-plans", focus: { kind: "floorPlan", id: "fp1" } },
+      { page: "menus", focus: { kind: "menu", id: "m1" } },
+    ];
+    for (const { page, focus } of cases) {
+      const path = chatNavigationPath({ page, focus });
+      const [pathname = "", search = ""] = (path ?? "").split("?");
+      expect(chatPageContext(pathname, search).focus).toEqual(focus);
     }
   });
 });

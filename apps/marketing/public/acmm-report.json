@@ -1,20 +1,20 @@
 {
   "schema": "acmm-report/v2",
-  "generatedAt": "2026-12-16T15:13:05.534Z",
+  "generatedAt": "2026-12-18T05:05:09.011Z",
   "repo": {
-    "currentLevel": 5,
-    "levelName": "Semi-Automated",
-    "role": "Operator",
-    "lastRun": "2026-12-16T15:13:03.216Z",
+    "currentLevel": 6,
+    "levelName": "Fully Autonomous",
+    "role": "Strategist",
+    "lastRun": "2026-12-18T05:05:07.457Z",
     "summary": {
-      "detected": 74,
+      "detected": 83,
       "total": 83,
-      "coverage": 0.891566265060241
+      "coverage": 1
     },
     "behavioral": {
-      "ciFlakeRate": 0.03403403403403404,
-      "agentPrAcceptanceRate": 0.9521604938271605,
-      "agentPrRevertRate": 0.0032414910858995136,
+      "ciFlakeRate": 0.038,
+      "agentPrAcceptanceRate": 0.9500734214390602,
+      "agentPrRevertRate": 0.0030911901081916537,
       "evalPassRate": 0.8,
       "evalsStale": false,
       "evalsLastRun": "2026-11-28T05:41:11.853Z"
@@ -57,7 +57,7 @@
         "passed": true
       },
       "acmm:prompts-catalog": {
-        "passed": false
+        "passed": true
       },
       "acmm:editor-config": {
         "passed": true
@@ -150,7 +150,7 @@
         "passed": true
       },
       "acmm:policy-as-code": {
-        "passed": false
+        "passed": true
       },
       "acmm:reflection-log": {
         "passed": true
@@ -165,16 +165,16 @@
         "passed": true
       },
       "acmm:multi-agent-orchestration": {
-        "passed": false
+        "passed": true
       },
       "acmm:merge-queue": {
         "passed": true
       },
       "acmm:strategic-dashboard": {
-        "passed": false
+        "passed": true
       },
       "acmm:risk-assessment-config": {
-        "passed": false
+        "passed": true
       },
       "acmm:production-feedback": {
         "passed": true
@@ -195,13 +195,13 @@
         "passed": true
       },
       "fullsend:branch-protection-doc": {
-        "passed": false
+        "passed": true
       },
       "aef:structural-gates": {
         "passed": true
       },
       "aef:component-fabric": {
-        "passed": false
+        "passed": true
       },
       "local:budget-policy": {
         "passed": true
@@ -255,13 +255,13 @@
         "passed": true
       },
       "meta:instruction-evolution": {
-        "passed": false
+        "passed": true
       },
       "meta:process-metrics": {
         "passed": true
       },
       "meta:fp-rate-healthy": {
-        "passed": false
+        "passed": true
       },
       "meta:product-improvements": {
         "passed": true
@@ -275,7 +275,7 @@
         "level": 3,
         "name": "ci-flake-rate",
         "passed": true,
-        "value": 0.03403403403403404,
+        "value": 0.038,
         "threshold": 0.2,
         "unverifiable": false
       },
@@ -283,7 +283,7 @@
         "level": 4,
         "name": "agent-pr-acceptance",
         "passed": true,
-        "value": 0.9521604938271605,
+        "value": 0.9500734214390602,
         "threshold": 0.5,
         "unverifiable": false
       },
@@ -299,7 +299,7 @@
         "level": 6,
         "name": "agent-pr-revert-rate",
         "passed": true,
-        "value": 0.0032414910858995136,
+        "value": 0.0030911901081916537,
         "threshold": 0.1,
         "unverifiable": false
       },
@@ -307,7 +307,7 @@
         "level": 6,
         "name": "human-touch-ratio",
         "passed": true,
-        "value": 0.009724473257698542,
+        "value": 0.010819165378670788,
         "threshold": 0.5,
         "unverifiable": false
       }

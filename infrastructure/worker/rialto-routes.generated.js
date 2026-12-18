@@ -136,6 +136,7 @@ export const RIALTO_ROUTES = [
   "/demos/teams/new",
   "/demos/telemetry",
   "/demos/visual-test",
+  "/examples/agent-run-review",
   "/examples/availability-heatmap",
   "/examples/booking-confirmed",
   "/examples/booking-failed",
