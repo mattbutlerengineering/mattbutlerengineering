@@ -445,3 +445,16 @@ describe("process-metrics", () => {
     });
   });
 });
+
+test("only measures the latest conclusive verification per issue closure", async () => {
+  const { computeFpRate } = await import("../process-metrics.mjs");
+  const closure = { issue_number: 42, issue_closed_at: "2026-12-16T00:00:00Z" };
+  expect(
+    computeFpRate([
+      { ...closure, timestamp: "2026-12-16T08:00:00Z", verified: false },
+      { ...closure, timestamp: "2026-12-16T09:00:00Z", verified: true },
+      { ...closure, timestamp: "2026-12-16T10:00:00Z", verified: false, confidence: "skip" },
+    ])
+  ).toBe(0);
+  expect(computeFpRate([{ verified: false, confidence: "skip" }])).toBeNull();
+});

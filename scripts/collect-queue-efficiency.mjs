@@ -629,15 +629,31 @@ export function readMergedAiPrsPaged(ghClient, now, fetchCommits = fetchCommitsB
     "--limit",
     "500",
     "--json",
-    "number,state,headRefName,author,createdAt,mergedAt,closedAt,labels,additions,deletions,body",
+    "number,state,headRefName,author,createdAt,mergedAt,closedAt,labels,body",
   ]);
   const inWindow = prs.filter((pr) => Date.parse(pr.mergedAt) >= windowStart);
   const agentNumbers = inWindow.filter(isAgentPr).map((pr) => pr.number);
   const readCommits = commitReader(ghClient, agentNumbers, fetchCommits);
+  // additions/deletions are NOT in the bulk list: under gh-client's REST
+  // fallback each listed PR then costs a detail request (one Node subprocess),
+  // ~600 serial calls in a cloud session (#12690). sizeTier only needs them
+  // for agent PRs without a `size:` label, so read just those, capped.
+  let statReads = 0;
+  const readStats = (pr) => {
+    const hasSizeLabel = (pr.labels ?? []).some((l) => l.name.startsWith("size:"));
+    if (hasSizeLabel || statReads >= MAX_SERIAL_FALLBACK_PRS) return {};
+    statReads += 1;
+    try {
+      const detail = ghClient.pr.view(pr.number, ["--json", "additions,deletions"]);
+      return { additions: detail?.additions, deletions: detail?.deletions };
+    } catch {
+      return {};
+    }
+  };
   return inWindow.map((pr) => {
     if (!isAgentPr(pr)) return { ...pr, commitCount: 1 };
     const commits = readCommits(pr.number);
-    return { ...pr, commits, commitCount: commits.length };
+    return { ...pr, ...readStats(pr), commits, commitCount: commits.length };
   });
 }
 

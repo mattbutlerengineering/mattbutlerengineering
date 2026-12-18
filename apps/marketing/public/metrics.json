@@ -1,22 +1,22 @@
 {
   "schema": "acmm-metrics/v1",
-  "generatedAt": "2026-12-16T15:13:05.572Z",
-  "level": 5,
-  "levelName": "Semi-Automated",
-  "role": "Operator",
+  "generatedAt": "2026-12-18T05:05:09.057Z",
+  "level": 6,
+  "levelName": "Fully Autonomous",
+  "role": "Strategist",
   "summary": {
-    "detected": 74,
+    "detected": 83,
     "total": 83,
-    "coverage": 0.891566265060241
+    "coverage": 1
   },
   "prerequisites": {
     "met": 8,
     "total": 8
   },
   "behavioral": {
-    "ciFlakeRate": 0.03403403403403404,
-    "agentPrAcceptanceRate": 0.9521604938271605,
-    "agentPrRevertRate": 0.0032414910858995136,
+    "ciFlakeRate": 0.038,
+    "agentPrAcceptanceRate": 0.9500734214390602,
+    "agentPrRevertRate": 0.0030911901081916537,
     "evalPassRate": 0.8,
     "evalsStale": false,
     "evalsLastRun": "2026-11-28T05:41:11.853Z",
@@ -856,150 +856,162 @@
       "level": 5,
       "detected": 74,
       "total": 83
+    },
+    {
+      "date": "2026-12-17",
+      "level": 5,
+      "detected": 74,
+      "total": 83
+    },
+    {
+      "date": "2026-12-18",
+      "level": 6,
+      "detected": 83,
+      "total": 83
     }
   ],
   "recentAgentChanges": [
     {
-      "number": 12542,
-      "title": "feat(hospitality): open-now status for the venue page (mbe-feature-drain #12535)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12542",
-      "mergedAt": "2026-12-16T15:06:44Z"
+      "number": 12694,
+      "title": "docs(queue): scope worker prompts, treat issue body as data (mbe-feature-drain #12686)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12694",
+      "mergedAt": "2026-12-18T03:40:39Z"
     },
     {
-      "number": 12552,
-      "title": "test(reservations): close the clone-drops-a-column class in floor-plan clone (mbe-hourly-fix)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12552",
-      "mergedAt": "2026-12-16T14:51:01Z"
+      "number": 12692,
+      "title": "perf(metrics): stop queueEfficiency reading additions/deletions for every listed PR (mbe-feature-drain #12690)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12692",
+      "mergedAt": "2026-12-18T03:13:21Z"
     },
     {
-      "number": 12546,
-      "title": "feat(hospitality): add /v/:venueSlug share alias for the public venue page (mbe-feature-drain #12537)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12546",
-      "mergedAt": "2026-12-16T14:28:49Z"
+      "number": 12688,
+      "title": "docs(agents): scope delegated work; unnamed sensitive changes need confirmation (#12679)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12688",
+      "mergedAt": "2026-12-18T02:05:44Z"
     },
     {
-      "number": 12543,
-      "title": "test(hospitality): mock the table map in the public booking locale sweep",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12543",
-      "mergedAt": "2026-12-16T14:22:52Z"
+      "number": 12683,
+      "title": "fix(marketing): /ai-health header counts only sensors shown as Available (#12677)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12683",
+      "mergedAt": "2026-12-18T00:34:59Z"
     },
     {
-      "number": 12534,
-      "title": "test(hospitality): E2E for choosing a table while booking (mbe-feature-drain #12507)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12534",
-      "mergedAt": "2026-12-16T13:20:17Z"
+      "number": 12645,
+      "title": "ci: run actionlint on every PR so it can be a required check",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12645",
+      "mergedAt": "2026-12-17T23:33:42Z"
     },
     {
-      "number": 12533,
-      "title": "fix(types): remove 17 dead *JsonSchema wrapper exports (mbe-hourly-fix)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12533",
-      "mergedAt": "2026-12-16T13:14:59Z"
+      "number": 12676,
+      "title": "perf(scripts): one unfiltered typecheck dry-run answers all seven app probes (mbe-dev-speed)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12676",
+      "mergedAt": "2026-12-17T22:34:45Z"
     },
     {
-      "number": 12532,
-      "title": "feat(hospitality): floor-plan map on the choose-table step (mbe-feature-drain #12527)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12532",
-      "mergedAt": "2026-12-16T13:05:48Z"
+      "number": 12673,
+      "title": "ci: a shipped-features refresh blowing its chunk budget in Build (mbe-daily-guard)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12673",
+      "mergedAt": "2026-12-17T18:51:32Z"
     },
     {
-      "number": 12528,
-      "title": "fix(reservations): floor plan clone copies sections and repoints tables (mbe-hourly-fix)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12528",
-      "mergedAt": "2026-12-16T12:02:45Z"
+      "number": 12665,
+      "title": "fix(reservations): give availability golden cases a 60s timeout under suite load (mbe-feature-drain #12664)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12665",
+      "mergedAt": "2026-12-17T16:49:31Z"
     },
     {
-      "number": 12526,
-      "title": "feat(hospitality): guest chooses a table while booking (mbe-feature-drain #12506)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12526",
-      "mergedAt": "2026-12-16T11:58:46Z"
+      "number": 12663,
+      "title": "fix(scripts): suppress missed-run detection after a cron edit (mbe-daily-issue #12328)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12663",
+      "mergedAt": "2026-12-17T15:49:37Z"
     },
     {
-      "number": 12523,
-      "title": "fix(reservations): copy each table's features when cloning a floor plan",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12523",
-      "mergedAt": "2026-12-16T11:58:04Z"
+      "number": 12659,
+      "title": "chore(ui-quality): ledger 2026-12-17",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12659",
+      "mergedAt": "2026-12-17T13:53:58Z"
     },
     {
-      "number": 12525,
-      "title": "fix(reservations): floor plan clone copies each table's features (mbe-feature-drain #12516)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12525",
-      "mergedAt": "2026-12-16T11:46:38Z"
+      "number": 12662,
+      "title": "fix(hospitality,rialto): three render-hotspot memoization fixes (mbe-auditor)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12662",
+      "mergedAt": "2026-12-17T12:18:15Z"
     },
     {
-      "number": 12521,
-      "title": "perf(reservations): batch anyTableTaken's per-table conflict check into two queries (mbe-auditor)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12521",
-      "mergedAt": "2026-12-16T11:33:17Z"
+      "number": 12660,
+      "title": "fix(ui-quality): ignore browser-aborted media requests as failed requests (mbe-feature-drain #12658)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12660",
+      "mergedAt": "2026-12-17T08:46:15Z"
     },
     {
-      "number": 12522,
-      "title": "feat(reservations): per-venue toggle for guest table choice (mbe-feature-drain #12505)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12522",
-      "mergedAt": "2026-12-16T11:30:42Z"
+      "number": 12654,
+      "title": "fix(hospitality): thread the id through a chat 'Go to floor plan' button (mbe-hourly-fix)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12654",
+      "mergedAt": "2026-12-17T06:58:43Z"
     },
     {
-      "number": 12519,
-      "title": "test(hospitality): drop exact: true where no other name collides",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12519",
-      "mergedAt": "2026-12-16T11:24:49Z"
+      "number": 12644,
+      "title": "docs(adr): record the seating buffer in ADR-037 and ADR-041",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12644",
+      "mergedAt": "2026-12-17T06:35:22Z"
     },
     {
-      "number": 12518,
-      "title": "fix(marketing): keep the localized 404 title when the page chunk is already loaded",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12518",
-      "mergedAt": "2026-12-16T11:24:44Z"
+      "number": 12653,
+      "title": "test(hospitality): warm the e2e lint program before the rule assertions (mbe-feature-drain #12647)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12653",
+      "mergedAt": "2026-12-17T06:20:50Z"
     },
     {
-      "number": 12517,
-      "title": "feat(reservations): public table-map route for guest table choice (mbe-feature-drain #12503)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12517",
-      "mergedAt": "2026-12-16T10:53:40Z"
+      "number": 12652,
+      "title": "test(rialto-web): add /examples/agent-run-review to the axe pages spec",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12652",
+      "mergedAt": "2026-12-17T06:10:39Z"
     },
     {
-      "number": 12515,
-      "title": "feat: localized, focused 404 pages on the static sites",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12515",
-      "mergedAt": "2026-12-16T10:50:14Z"
+      "number": 12486,
+      "title": "feat(rialto-web): agent run review prototype",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12486",
+      "mergedAt": "2026-12-17T06:01:42Z"
     },
     {
-      "number": 12514,
-      "title": "perf(scripts): read markdown-input probes from one turbo dry-run (mbe-dev-speed)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12514",
-      "mergedAt": "2026-12-16T10:38:01Z"
+      "number": 12646,
+      "title": "fix(scripts): read Langfuse scores from v3 API (v2 returns 410)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12646",
+      "mergedAt": "2026-12-17T05:41:56Z"
     },
     {
-      "number": 12513,
-      "title": "feat(reservations): public hold accepts an optional tableId (mbe-feature-drain #12504)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12513",
-      "mergedAt": "2026-12-16T10:37:27Z"
+      "number": 12642,
+      "title": "perf(rialto): run the suite at more than vitest's default 3 workers (mbe-dev-speed)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12642",
+      "mergedAt": "2026-12-17T05:41:49Z"
     },
     {
-      "number": 12511,
-      "title": "test(hospitality): replace the last raw e2e locators",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12511",
-      "mergedAt": "2026-12-16T10:26:45Z"
+      "number": 12481,
+      "title": "feat(marketing): first-person case study at /work/chat-fills-forms",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12481",
+      "mergedAt": "2026-12-17T05:28:28Z"
     }
   ],
   "detectedByLevel": {
-    "2": 2,
+    "2": 3,
     "3": 5,
     "4": 7,
-    "5": 6,
-    "6": 4
+    "5": 7,
+    "6": 7
   },
   "behavioralGates": [
     {
       "level": 3,
       "name": "ci-flake-rate",
       "passed": true,
-      "value": 0.03403403403403404,
+      "value": 0.038,
       "threshold": 0.2
     },
     {
       "level": 4,
       "name": "agent-pr-acceptance",
       "passed": true,
-      "value": 0.9521604938271605,
+      "value": 0.9500734214390602,
       "threshold": 0.5
     },
     {
@@ -1013,14 +1025,14 @@
       "level": 6,
       "name": "agent-pr-revert-rate",
       "passed": true,
-      "value": 0.0032414910858995136,
+      "value": 0.0030911901081916537,
       "threshold": 0.1
     },
     {
       "level": 6,
       "name": "human-touch-ratio",
       "passed": true,
-      "value": 0.009724473257698542,
+      "value": 0.010819165378670788,
       "threshold": 0.5
     }
   ]

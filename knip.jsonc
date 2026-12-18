@@ -183,6 +183,8 @@
         "main-strictness.mjs",
         "merge-train-lock.mjs",
         "metrics-store.mjs",
+        "orchestrate.mjs",
+        "process-metrics.mjs",
         "optimize-implement-queue.mjs",
         "persist-metrics.mjs",
         "pr-budget.mjs",

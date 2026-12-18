@@ -22,6 +22,7 @@ export function DialogPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [scrollOpen, setScrollOpen] = useState(false);
   const [sessionDate, setSessionDate] = useState<string | null>(null);
+  const [tireCompound, setTireCompound] = useState("");
 
   return (
     <ComponentPageLayout
@@ -84,8 +85,8 @@ export function DialogPage() {
             <Select
               label="Tire Compound"
               placeholder="Select compound..."
-              value=""
-              onChange={() => {}}
+              value={tireCompound}
+              onChange={setTireCompound}
               options={[
                 { value: "soft", label: "Soft (C5)" },
                 { value: "medium", label: "Medium (C3)" },

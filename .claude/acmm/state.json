@@ -1,6 +1,6 @@
 {
-  "lastRun": "2026-12-16T15:13:03.216Z",
-  "currentLevel": 5,
+  "lastRun": "2026-12-18T05:05:07.457Z",
+  "currentLevel": 6,
   "checks": {
     "acmm:prereq-test-suite": {
       "passed": true,
@@ -87,10 +87,10 @@
       "substanceEvidence": null
     },
     "acmm:prompts-catalog": {
-      "passed": false,
-      "evidence": "none of: prompts/, .prompts/, docs/prompts/, .github/prompts/, .github/agents/",
-      "verdict": "not-found",
-      "substantive": null,
+      "passed": true,
+      "evidence": "detected at: .github/prompts/",
+      "verdict": "pass",
+      "substantive": true,
       "substanceEvidence": null
     },
     "acmm:editor-config": {
@@ -235,7 +235,7 @@
     },
     "acmm:multi-perspective-review": {
       "passed": true,
-      "evidence": "7 dedicated reviewer subagents found",
+      "evidence": "8 dedicated reviewer subagents found",
       "verdict": "pass",
       "substantive": null,
       "substanceEvidence": null
@@ -304,10 +304,10 @@
       "substanceEvidence": null
     },
     "acmm:policy-as-code": {
-      "passed": false,
-      "evidence": "none of: .github/policies/, policy/, conftest.yaml, opa/",
-      "verdict": "not-found",
-      "substantive": null,
+      "passed": true,
+      "evidence": "detected at: .github/policies/",
+      "verdict": "pass",
+      "substantive": true,
       "substanceEvidence": null
     },
     "acmm:reflection-log": {
@@ -333,16 +333,16 @@
     },
     "acmm:auto-issue-gen": {
       "passed": true,
-      "evidence": "155 automation-labeled issue(s) created in the last 30 days",
+      "evidence": "152 automation-labeled issue(s) created in the last 30 days",
       "verdict": "pass",
       "substantive": null,
       "substanceEvidence": null
     },
     "acmm:multi-agent-orchestration": {
-      "passed": false,
-      "evidence": "none of: scripts/orchestrate.mjs, .github/workflows/orchestrate.yml, orchestrator/",
-      "verdict": "not-found",
-      "substantive": null,
+      "passed": true,
+      "evidence": "detected at: scripts/orchestrate.mjs",
+      "verdict": "pass",
+      "substantive": true,
       "substanceEvidence": null
     },
     "acmm:merge-queue": {
@@ -353,17 +353,17 @@
       "substanceEvidence": null
     },
     "acmm:strategic-dashboard": {
-      "passed": false,
-      "evidence": "none of: web/src/components/acmm/, web/public/analytics.js, docs/autonomous-work-log.md",
-      "verdict": "not-found",
-      "substantive": null,
+      "passed": true,
+      "evidence": "detected at: docs/autonomous-work-log.md",
+      "verdict": "pass",
+      "substantive": true,
       "substanceEvidence": null
     },
     "acmm:risk-assessment-config": {
-      "passed": false,
-      "evidence": "none of: risk-config.json, .claude/risk-config.json, .github/risk-assessment.yml",
-      "verdict": "not-found",
-      "substantive": null,
+      "passed": true,
+      "evidence": "detected at: risk-config.json",
+      "verdict": "pass",
+      "substantive": true,
       "substanceEvidence": null
     },
     "acmm:production-feedback": {
@@ -409,9 +409,9 @@
       "substanceEvidence": null
     },
     "fullsend:branch-protection-doc": {
-      "passed": false,
-      "evidence": "gh CLI unavailable or error querying branch protection",
-      "verdict": "unverifiable",
+      "passed": true,
+      "evidence": "docs/governance.md matches live required checks: CI Gate, Hospitality E2E",
+      "verdict": "pass",
       "substantive": null,
       "substanceEvidence": null
     },
@@ -423,10 +423,10 @@
       "substanceEvidence": null
     },
     "aef:component-fabric": {
-      "passed": false,
-      "evidence": "none of: .fabric/subsystems.yaml, .fabric/components/, .fabric/watch-patterns.yaml, agents/fabric/",
-      "verdict": "not-found",
-      "substantive": null,
+      "passed": true,
+      "evidence": "detected at: agents/fabric/",
+      "verdict": "pass",
+      "substantive": true,
       "substanceEvidence": null
     },
     "local:budget-policy": {
@@ -543,15 +543,15 @@
     },
     "meta:threshold-tuning": {
       "passed": true,
-      "evidence": "26 threshold adjustment(s) in last 30 days",
+      "evidence": "24 threshold adjustment(s) in last 30 days",
       "verdict": "pass",
       "substantive": null,
       "substanceEvidence": null
     },
     "meta:instruction-evolution": {
-      "passed": false,
-      "evidence": "221 entries but none in last 30 days",
-      "verdict": "not-found",
+      "passed": true,
+      "evidence": "1 instruction change(s) in last 30 days",
+      "verdict": "pass",
       "substantive": null,
       "substanceEvidence": null
     },
@@ -563,9 +563,9 @@
       "substanceEvidence": null
     },
     "meta:fp-rate-healthy": {
-      "passed": false,
-      "evidence": "latest FP rate is null",
-      "verdict": "not-found",
+      "passed": true,
+      "evidence": "FP rate 0% < 30%",
+      "verdict": "pass",
       "substantive": null,
       "substanceEvidence": null
     },
@@ -1418,6 +1418,18 @@
       "level": 5,
       "detected": 74,
       "total": 83
+    },
+    {
+      "date": "2026-12-17",
+      "level": 5,
+      "detected": 74,
+      "total": 83
+    },
+    {
+      "date": "2026-12-18",
+      "level": 6,
+      "detected": 83,
+      "total": 83
     }
   ],
   "issuesCreated": {
@@ -1437,8 +1449,8 @@
     "local:code-graph": 9165,
     "acmm:context-budget": 11261
   },
-  "levelName": "Semi-Automated",
-  "role": "Operator",
+  "levelName": "Fully Autonomous",
+  "role": "Strategist",
   "detectedIds": [
     "acmm:prereq-test-suite",
     "acmm:prereq-e2e",
@@ -1452,6 +1464,7 @@
     "acmm:copilot-instructions",
     "acmm:agents-md",
     "acmm:cursor-rules",
+    "acmm:prompts-catalog",
     "acmm:editor-config",
     "acmm:simple-skills",
     "acmm:correction-capture",
@@ -1482,18 +1495,24 @@
     "acmm:github-actions-ai",
     "acmm:auto-qa-self-tuning",
     "acmm:public-metrics",
+    "acmm:policy-as-code",
     "acmm:reflection-log",
     "acmm:periodic-reflection",
     "acmm:audit-trail",
     "acmm:auto-issue-gen",
+    "acmm:multi-agent-orchestration",
     "acmm:merge-queue",
+    "acmm:strategic-dashboard",
+    "acmm:risk-assessment-config",
     "acmm:production-feedback",
     "acmm:observability-runbook",
     "acmm:rollback-drill",
     "acmm:accessibility-ai-check",
     "acmm:auto-rollback",
     "fullsend:auto-merge-policy",
+    "fullsend:branch-protection-doc",
     "aef:structural-gates",
+    "aef:component-fabric",
     "local:budget-policy",
     "local:code-graph",
     "local:mcp-server-config",
@@ -1511,22 +1530,24 @@
     "local:self-correction-metric",
     "local:multi-repo-orchestration",
     "meta:threshold-tuning",
+    "meta:instruction-evolution",
     "meta:process-metrics",
+    "meta:fp-rate-healthy",
     "meta:product-improvements",
     "meta:audit-freshness"
   ],
   "computation": {
-    "level": 5,
+    "level": 6,
     "strict": true,
-    "levelName": "Semi-Automated",
-    "role": "Operator",
-    "characteristic": "The system detects problems and proposes fixes without human initiation. Humans still approve; the system proposes.",
+    "levelName": "Fully Autonomous",
+    "role": "Strategist",
+    "characteristic": "The system acts on what it finds — generates issues, merges PRs, rolls back failures. Humans set policy and audit after the fact.",
     "detectedByLevel": {
-      "2": 2,
+      "2": 3,
       "3": 5,
       "4": 7,
-      "5": 6,
-      "6": 4
+      "5": 7,
+      "6": 7
     },
     "requiredByLevel": {
       "2": 3,
@@ -1536,66 +1557,15 @@
       "6": 7
     },
     "marginByLevel": {
-      "2": 1,
+      "2": 2,
       "3": 1,
       "4": 2,
-      "5": 1,
-      "6": -1
+      "5": 2,
+      "6": 2
     },
-    "missingForNextLevel": [
-      {
-        "id": "acmm:multi-agent-orchestration",
-        "source": "acmm",
-        "level": 6,
-        "category": "autonomy",
-        "name": "Multi-agent orchestration",
-        "description": "A workflow or script that coordinates multiple AI agents on one task, decomposing work and managing parallel execution.",
-        "rationale": "L6 composition: single agents become units of a larger autonomous system.",
-        "details": "Multi-agent orchestration uses a dispatcher script or workflow to coordinate multiple AI agents working on different parts of one task — for example, one agent fixes the bug while another writes the test and a third updates the docs. This parallelism is what makes L5 codebases productive beyond what a single agent can achieve. An AI mission will add an orchestration script that decomposes tasks and dispatches sub-agents.",
-        "detection": {
-          "type": "any-of",
-          "pattern": [
-            "scripts/orchestrate.mjs",
-            ".github/workflows/orchestrate.yml",
-            "orchestrator/"
-          ]
-        }
-      },
-      {
-        "id": "acmm:strategic-dashboard",
-        "source": "acmm",
-        "level": 6,
-        "category": "observability",
-        "name": "Strategic dashboard",
-        "description": "A human-facing dashboard that shows what the codebase is doing on its own — active AI sessions, pending fixes, merge pipeline, trend data.",
-        "rationale": "L6 accountability: humans need visibility into autonomous behavior without micromanaging it.",
-        "details": "A strategic dashboard shows humans what the autonomous system is doing: which issues it generated, which fixes it attempted, which PRs it merged, and what the trend lines look like. Without it, an L5 codebase becomes a black box. An AI mission will create a dashboard page that aggregates autonomous activity into a single human-readable view.",
-        "detection": {
-          "type": "any-of",
-          "pattern": [
-            "web/src/components/acmm/",
-            "web/public/analytics.js",
-            "docs/autonomous-work-log.md"
-          ]
-        }
-      },
-      {
-        "id": "acmm:risk-assessment-config",
-        "source": "acmm",
-        "level": 6,
-        "category": "governance",
-        "name": "Risk assessment config",
-        "description": "A config that lets the agent assess blast radius before acting — preventing autonomous changes to high-risk areas.",
-        "rationale": "Without risk awareness, autonomous changes can touch production paths unchecked.",
-        "details": "A config defining: high_risk: [\"deploy/\", \"migrations/\", \"security/\"] — changes to these paths require human review regardless of AI confidence.",
-        "detection": {
-          "type": "any-of",
-          "pattern": ["risk-config.json", ".claude/risk-config.json", ".github/risk-assessment.yml"]
-        }
-      }
-    ],
-    "nextTransitionTrigger": "None — L6 is the terminal state. The human role becomes direction-setting, not code writing.",
-    "antiPattern": "Alert fatigue: generating proposals no one reviews. An unread suggestion is noise, not maturity.",
+    "missingForNextLevel": [],
+    "nextTransitionTrigger": null,
+    "antiPattern": "Mistaking autonomy for abandonment: an autonomous codebase still needs a strategist to set direction, or it drifts toward local optima.",
     "prerequisites": {
       "met": 8,
       "total": 8
@@ -1616,26 +1586,26 @@
         "name": "ci-flake-rate",
         "description": "CI flake rate must be below 20%",
         "passed": true,
-        "value": 0.03403403403403404,
+        "value": 0.038,
         "threshold": 0.2,
         "direction": "below",
         "strict": true,
         "dataAvailable": true,
         "unverifiable": false,
-        "sampleSize": 999
+        "sampleSize": 1000
       },
       {
         "level": 4,
         "name": "agent-pr-acceptance",
         "description": "Agent PR acceptance rate must exceed 50%",
         "passed": true,
-        "value": 0.9521604938271605,
+        "value": 0.9500734214390602,
         "threshold": 0.5,
         "direction": "above",
         "strict": true,
         "dataAvailable": true,
         "unverifiable": false,
-        "sampleSize": 653
+        "sampleSize": 686
       },
       {
         "level": 5,
@@ -1655,40 +1625,43 @@
         "name": "agent-pr-revert-rate",
         "description": "Agent PR revert rate must be below 10%",
         "passed": true,
-        "value": 0.0032414910858995136,
+        "value": 0.0030911901081916537,
         "threshold": 0.1,
         "direction": "below",
         "strict": true,
         "dataAvailable": true,
         "unverifiable": false,
-        "sampleSize": 653
+        "sampleSize": 686
       },
       {
         "level": 6,
         "name": "human-touch-ratio",
         "description": "Human-touch ratio must be below 50% (merged agent PRs requiring non-author commits, 30-day window)",
         "passed": true,
-        "value": 0.009724473257698542,
+        "value": 0.010819165378670788,
         "threshold": 0.5,
         "direction": "below",
         "strict": true,
         "dataAvailable": true,
         "unverifiable": false,
-        "sampleSize": 653
+        "sampleSize": 686
       }
     ],
     "capped": false
   },
   "behavioral": {
     "flake": {
-      "rate_30d": 0.03403403403403404,
-      "sample_size": 999,
+      "rate_30d": 0.038,
+      "sample_size": 1000,
       "flaky_shas": [
+        "0688dc31d9727dba9ef594903df5d1267112981c",
         "080a082c6896bb7cbe3a357ffd552459525967ae",
         "080a14500a04ccd6b3896bd19c8df388eeaf4876",
         "0c1ffd6bb9f46190cb8a93d25a37b4909055a21a",
+        "2018a9760a57c4852e6d919e8cb7af27bc0b0f4e",
         "20f28704b4b32dff94316436cc929fb444d8e86e",
         "2c40b04029a02a84297e487b5ffcc315692cdf15",
+        "3cbefa7dc542d9ba4949acba63aff3c5ba7cf7b5",
         "3dbaabe6299fd82f201e1029c4ddbe947dc307c3",
         "480261ee576a97dae5fc638215af52c2c57a7905",
         "4f9fa6ce9857002c991792b45867196adace72f0",
@@ -1697,6 +1670,7 @@
         "5f7385979e8b04d3abbcc76f5817a73a6a72e630",
         "66f3b09765d912858320a683dd463e3106d20d1c",
         "69c0bfb59e374e84d7c1532a0de4f9a0dbca98be",
+        "6ab0d38da32195179bb4f75acdecbd4403996ed9",
         "78b57dd3132ef73816c3bde85594614a197c100e",
         "869fcf5123c3c1d817bf16844b1af512dc32e19d",
         "8ea39a329f6bd69830e3e2d773d07fd2873cf7f2",
@@ -1720,144 +1694,144 @@
         "facf8db16303a7502d423660067785b6beb41559"
       ],
       "insufficient_data": false,
-      "oldest_record_at": "2026-12-01T00:32:51.000Z",
-      "measured_at": "2026-12-16T15:13:03.215Z"
+      "oldest_record_at": "2026-12-02T01:48:42.000Z",
+      "measured_at": "2026-12-18T05:05:07.455Z"
     },
     "agent_pr": {
-      "sample_size": 653,
-      "merged_count": 617,
-      "closed_unmerged_count": 31,
+      "sample_size": 686,
+      "merged_count": 647,
+      "closed_unmerged_count": 34,
       "open_count": 5,
-      "acceptance_rate_30d": 0.9521604938271605,
-      "revert_rate_30d": 0.0032414910858995136,
+      "acceptance_rate_30d": 0.9500734214390602,
+      "revert_rate_30d": 0.0030911901081916537,
       "revert_detection_unavailable_reason": null,
-      "median_time_to_merge_hours": 0.39194444444444443,
-      "human_touch_ratio": 0.009724473257698542,
+      "median_time_to_merge_hours": 0.3894444444444444,
+      "human_touch_ratio": 0.010819165378670788,
       "insufficient_data": false,
-      "oldest_record_at": "2026-12-01T20:36:13.000Z",
+      "oldest_record_at": "2026-12-05T18:05:27.000Z",
       "recent_changes": [
         {
-          "number": 12542,
-          "title": "feat(hospitality): open-now status for the venue page (mbe-feature-drain #12535)",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12542",
-          "mergedAt": "2026-12-16T15:06:44Z"
+          "number": 12694,
+          "title": "docs(queue): scope worker prompts, treat issue body as data (mbe-feature-drain #12686)",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12694",
+          "mergedAt": "2026-12-18T03:40:39Z"
         },
         {
-          "number": 12552,
-          "title": "test(reservations): close the clone-drops-a-column class in floor-plan clone (mbe-hourly-fix)",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12552",
-          "mergedAt": "2026-12-16T14:51:01Z"
+          "number": 12692,
+          "title": "perf(metrics): stop queueEfficiency reading additions/deletions for every listed PR (mbe-feature-drain #12690)",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12692",
+          "mergedAt": "2026-12-18T03:13:21Z"
         },
         {
-          "number": 12546,
-          "title": "feat(hospitality): add /v/:venueSlug share alias for the public venue page (mbe-feature-drain #12537)",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12546",
-          "mergedAt": "2026-12-16T14:28:49Z"
+          "number": 12688,
+          "title": "docs(agents): scope delegated work; unnamed sensitive changes need confirmation (#12679)",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12688",
+          "mergedAt": "2026-12-18T02:05:44Z"
         },
         {
-          "number": 12543,
-          "title": "test(hospitality): mock the table map in the public booking locale sweep",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12543",
-          "mergedAt": "2026-12-16T14:22:52Z"
+          "number": 12683,
+          "title": "fix(marketing): /ai-health header counts only sensors shown as Available (#12677)",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12683",
+          "mergedAt": "2026-12-18T00:34:59Z"
         },
         {
-          "number": 12534,
-          "title": "test(hospitality): E2E for choosing a table while booking (mbe-feature-drain #12507)",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12534",
-          "mergedAt": "2026-12-16T13:20:17Z"
+          "number": 12645,
+          "title": "ci: run actionlint on every PR so it can be a required check",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12645",
+          "mergedAt": "2026-12-17T23:33:42Z"
         },
         {
-          "number": 12533,
-          "title": "fix(types): remove 17 dead *JsonSchema wrapper exports (mbe-hourly-fix)",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12533",
-          "mergedAt": "2026-12-16T13:14:59Z"
+          "number": 12676,
+          "title": "perf(scripts): one unfiltered typecheck dry-run answers all seven app probes (mbe-dev-speed)",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12676",
+          "mergedAt": "2026-12-17T22:34:45Z"
         },
         {
-          "number": 12532,
-          "title": "feat(hospitality): floor-plan map on the choose-table step (mbe-feature-drain #12527)",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12532",
-          "mergedAt": "2026-12-16T13:05:48Z"
+          "number": 12673,
+          "title": "ci: a shipped-features refresh blowing its chunk budget in Build (mbe-daily-guard)",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12673",
+          "mergedAt": "2026-12-17T18:51:32Z"
         },
         {
-          "number": 12528,
-          "title": "fix(reservations): floor plan clone copies sections and repoints tables (mbe-hourly-fix)",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12528",
-          "mergedAt": "2026-12-16T12:02:45Z"
+          "number": 12665,
+          "title": "fix(reservations): give availability golden cases a 60s timeout under suite load (mbe-feature-drain #12664)",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12665",
+          "mergedAt": "2026-12-17T16:49:31Z"
         },
         {
-          "number": 12526,
-          "title": "feat(hospitality): guest chooses a table while booking (mbe-feature-drain #12506)",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12526",
-          "mergedAt": "2026-12-16T11:58:46Z"
+          "number": 12663,
+          "title": "fix(scripts): suppress missed-run detection after a cron edit (mbe-daily-issue #12328)",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12663",
+          "mergedAt": "2026-12-17T15:49:37Z"
         },
         {
-          "number": 12523,
-          "title": "fix(reservations): copy each table's features when cloning a floor plan",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12523",
-          "mergedAt": "2026-12-16T11:58:04Z"
+          "number": 12659,
+          "title": "chore(ui-quality): ledger 2026-12-17",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12659",
+          "mergedAt": "2026-12-17T13:53:58Z"
         },
         {
-          "number": 12525,
-          "title": "fix(reservations): floor plan clone copies each table's features (mbe-feature-drain #12516)",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12525",
-          "mergedAt": "2026-12-16T11:46:38Z"
+          "number": 12662,
+          "title": "fix(hospitality,rialto): three render-hotspot memoization fixes (mbe-auditor)",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12662",
+          "mergedAt": "2026-12-17T12:18:15Z"
         },
         {
-          "number": 12521,
-          "title": "perf(reservations): batch anyTableTaken's per-table conflict check into two queries (mbe-auditor)",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12521",
-          "mergedAt": "2026-12-16T11:33:17Z"
+          "number": 12660,
+          "title": "fix(ui-quality): ignore browser-aborted media requests as failed requests (mbe-feature-drain #12658)",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12660",
+          "mergedAt": "2026-12-17T08:46:15Z"
         },
         {
-          "number": 12522,
-          "title": "feat(reservations): per-venue toggle for guest table choice (mbe-feature-drain #12505)",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12522",
-          "mergedAt": "2026-12-16T11:30:42Z"
+          "number": 12654,
+          "title": "fix(hospitality): thread the id through a chat 'Go to floor plan' button (mbe-hourly-fix)",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12654",
+          "mergedAt": "2026-12-17T06:58:43Z"
         },
         {
-          "number": 12519,
-          "title": "test(hospitality): drop exact: true where no other name collides",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12519",
-          "mergedAt": "2026-12-16T11:24:49Z"
+          "number": 12644,
+          "title": "docs(adr): record the seating buffer in ADR-037 and ADR-041",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12644",
+          "mergedAt": "2026-12-17T06:35:22Z"
         },
         {
-          "number": 12518,
-          "title": "fix(marketing): keep the localized 404 title when the page chunk is already loaded",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12518",
-          "mergedAt": "2026-12-16T11:24:44Z"
+          "number": 12653,
+          "title": "test(hospitality): warm the e2e lint program before the rule assertions (mbe-feature-drain #12647)",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12653",
+          "mergedAt": "2026-12-17T06:20:50Z"
         },
         {
-          "number": 12517,
-          "title": "feat(reservations): public table-map route for guest table choice (mbe-feature-drain #12503)",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12517",
-          "mergedAt": "2026-12-16T10:53:40Z"
+          "number": 12652,
+          "title": "test(rialto-web): add /examples/agent-run-review to the axe pages spec",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12652",
+          "mergedAt": "2026-12-17T06:10:39Z"
         },
         {
-          "number": 12515,
-          "title": "feat: localized, focused 404 pages on the static sites",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12515",
-          "mergedAt": "2026-12-16T10:50:14Z"
+          "number": 12486,
+          "title": "feat(rialto-web): agent run review prototype",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12486",
+          "mergedAt": "2026-12-17T06:01:42Z"
         },
         {
-          "number": 12514,
-          "title": "perf(scripts): read markdown-input probes from one turbo dry-run (mbe-dev-speed)",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12514",
-          "mergedAt": "2026-12-16T10:38:01Z"
+          "number": 12646,
+          "title": "fix(scripts): read Langfuse scores from v3 API (v2 returns 410)",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12646",
+          "mergedAt": "2026-12-17T05:41:56Z"
         },
         {
-          "number": 12513,
-          "title": "feat(reservations): public hold accepts an optional tableId (mbe-feature-drain #12504)",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12513",
-          "mergedAt": "2026-12-16T10:37:27Z"
+          "number": 12642,
+          "title": "perf(rialto): run the suite at more than vitest's default 3 workers (mbe-dev-speed)",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12642",
+          "mergedAt": "2026-12-17T05:41:49Z"
         },
         {
-          "number": 12511,
-          "title": "test(hospitality): replace the last raw e2e locators",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12511",
-          "mergedAt": "2026-12-16T10:26:45Z"
+          "number": 12481,
+          "title": "feat(marketing): first-person case study at /work/chat-fills-forms",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12481",
+          "mergedAt": "2026-12-17T05:28:28Z"
         }
       ],
-      "measured_at": "2026-12-16T15:13:03.215Z"
+      "measured_at": "2026-12-18T05:05:07.455Z"
     },
     "evals": {
       "n": 20,
@@ -1876,11 +1850,11 @@
       },
       "status": "green",
       "freshness": "current",
-      "measured_at": "2026-12-16T15:13:03.215Z"
+      "measured_at": "2026-12-18T05:05:07.455Z"
     },
     "auto_qa_tuning": {
       "history_count": 75,
-      "measured_at": "2026-12-16T15:13:03.215Z"
+      "measured_at": "2026-12-18T05:05:07.455Z"
     }
   },
   "honestAuditNote": "Verified 2026-05-23: Level cap removed. All 3 original concerns addressed: (1) Strategic Dashboard updated with real autonomous activity audit log (PR #1688). (2) Auto-rollback drill mechanism implemented (PR #1678) — trigger with `gh workflow run auto-rollback.yml -f drill=true`. (3) llms.txt integrity fixed — root cause was Node version mismatch + stale api-versioning refs. Substance checks 5/5, behavioral gates all pass (91% acceptance, 0% reverts). Computed level 6."

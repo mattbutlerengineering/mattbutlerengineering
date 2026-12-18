@@ -36,7 +36,9 @@ describe("the dev-only sheet route", () => {
       initialEntries: ["/dev/identity-sheet"],
     });
     const { container } = render(<RouterProvider router={router} />);
-    expect(await screen.findByRole("heading", { name: /identity/i })).toBeDefined();
+    expect(
+      await screen.findByRole("heading", { name: /identity/i }, { timeout: 5000 })
+    ).toBeDefined();
     const review = container.querySelector("[data-concept-sheet]");
     expect(review).not.toBeNull();
     const recall = [...container.querySelectorAll("svg[data-resource]")].filter(

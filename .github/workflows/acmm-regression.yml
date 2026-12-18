@@ -124,6 +124,20 @@ jobs:
         # (scripts/metrics-data.mjs). metrics-store reads and writes it in .metrics-data/.
         run: node scripts/metrics-data.mjs pull
 
+      - name: Collect evidence for ACMM
+        run: node scripts/refresh-acmm-evidence.mjs
+
+      - name: Persist collected evidence
+        env:
+          GIT_AUTHOR_NAME: "github-actions[bot]"
+          GIT_AUTHOR_EMAIL: "41898282+github-actions[bot]@users.noreply.github.com"
+          GIT_COMMITTER_NAME: "github-actions[bot]"
+          GIT_COMMITTER_EMAIL: "41898282+github-actions[bot]@users.noreply.github.com"
+          GIT_CONFIG_COUNT: "1"
+          GIT_CONFIG_KEY_0: credential.https://github.com.helper
+          GIT_CONFIG_VALUE_0: "!gh auth git-credential"
+        run: 'node scripts/metrics-data.mjs push -m "chore(metrics): ACMM evidence"'
+
       - name: Run ACMM audit
         # Moves the issue-filing pass over from the retired auto-issue.yml.
         # --badge rewrites the README scorecard badge; --label ready tags
@@ -173,6 +187,7 @@ jobs:
           add-paths: |
             .claude/acmm/state.json
             README.md
+            docs/autonomous-work-log.md
             apps/marketing/public/acmm-report.json
             apps/marketing/public/metrics.json
           labels: auto-merge

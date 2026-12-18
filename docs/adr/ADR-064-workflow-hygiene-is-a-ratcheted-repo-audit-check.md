@@ -82,6 +82,6 @@ residual, and record the next decision here rather than opening a new ADR.
 - Enforcing check: `scripts/check-workflow-hygiene.mjs` (test: `scripts/__tests__/check-workflow-hygiene.test.mjs`)
 - Ratchet allowlist: `scripts/workflow-hygiene-allowlist.json`
 - Pattern followed: ADR-063, `scripts/check-action-pins.mjs`
-- Also enforced by: actionlint 1.7.12 (#12089), pinned by version and sha256 in `.github/workflows/workflow-lint.yml`, path-filtered to `.github/workflows/**`; ignore list `.github/actionlint.yaml` burned down to zero (#12411; test: `scripts/__tests__/workflow-lint-pin.test.mjs`, fails if any entry returns)
+- Also enforced by: actionlint 1.7.12 (#12089), pinned by version and sha256 in `.github/workflows/workflow-lint.yml`, run on every PR to `main` so it can be a required check (#12509); ignore list `.github/actionlint.yaml` burned down to zero (#12411; test: `scripts/__tests__/workflow-lint-pin.test.mjs`, fails if any entry returns)
 - Also enforced by: zizmor 1.33.1 (#12412), pinned by version and sha256 in the `zizmor` job of `.github/workflows/workflow-lint.yml`, run `--offline` and advisory (not a `CI Gate` need); ratcheted allowlist `.github/zizmor.yml` of rule plus workflow-file entries (same test, fails if the list grows)
 - Also enforced by: `scripts/check-adr-index.mjs` (test: `scripts/__tests__/check-adr-index.test.mjs`), the same ratchet applied to `docs/adr/README.md` against the ADR files; allowlist `scripts/adr-index-allowlist.json`
