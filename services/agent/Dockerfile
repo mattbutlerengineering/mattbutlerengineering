@@ -30,7 +30,9 @@ COPY services/agent/package.json ./services/agent/
 # before the Prisma schema is copied (below), and fail with "Could not find
 # Prisma Schema". The client is generated explicitly via `db:generate` in the
 # build step after the schema is copied. (postinstall still runs for local/CI.)
-RUN pnpm install --frozen-lockfile --ignore-scripts
+# The store is pruned in the same RUN so the layer does not carry every package twice (#12699).
+RUN pnpm install --frozen-lockfile --ignore-scripts && \
+    rm -rf "$(pnpm store path)"
 
 # Copy tsconfig files (needed for build, changes rarely)
 COPY packages/types/tsconfig.json ./packages/types/
@@ -110,7 +112,8 @@ COPY services/agent/package.json ./services/agent/
 
 # Install production dependencies only (Prisma client is copied from builder)
 ENV NODE_ENV=production
-RUN pnpm install --frozen-lockfile --prod --ignore-scripts
+RUN pnpm install --frozen-lockfile --prod --ignore-scripts && \
+    rm -rf "$(pnpm store path)"
 
 # Copy compiled workspace packages
 COPY --from=builder /app/packages/types/dist ./packages/types/dist
