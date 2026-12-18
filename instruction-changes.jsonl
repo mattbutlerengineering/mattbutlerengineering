@@ -219,3 +219,4 @@
 {"date":"2026-05-25","file":".claude/rules/gotchas.md","summary":"fix(reservations): remove accidental admin gate on GET /reservations (#1795)","change_type":"correction"}
 {"date":"2026-05-25","file":"CLAUDE.md","summary":"fix(reservations): remove accidental admin gate on GET /reservations (#1795)","change_type":"correction"}
 {"date":"2026-05-24","file":".claude/skills/new-component/SKILL.md","summary":"feat: create /new-component rialto scaffolding skill (closes #1732) (#1768)","change_type":"addition"}
+{"pr":12024,"timestamp":"2026-12-13T12:04:02-08:00","file":".claude/rules/gotchas.md","source":"#12024","commit":"2c0e090a625f4685a2b47b450b92a9035aef850e"}
