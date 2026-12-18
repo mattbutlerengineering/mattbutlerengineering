@@ -77,7 +77,7 @@ jobs:
           # security-sensitive AI changes" checklist item is answered by a list
           # containing none of them reads as reassurance. The script exits
           # non-zero on bad input so a failure cannot degrade to an empty list.
-          AI_PRS=$(node scripts/select-ai-prs.mjs /tmp/merged-prs.json)
+          AI_PRS=$(node scripts/select-ai-prs.mjs /tmp/merged-prs.json | jq -c '[.[] | {number, title, additions, deletions, mergedAt}]')
 
           AI_COUNT=$(echo "$AI_PRS" | jq 'length')
           echo "ai_count=$AI_COUNT" >> "$GITHUB_OUTPUT"

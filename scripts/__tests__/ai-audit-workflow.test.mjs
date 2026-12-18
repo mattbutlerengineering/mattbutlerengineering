@@ -158,6 +158,14 @@ describe("ai-audit.yml query shape", () => {
     }
   });
 
+  // Run 50326596399: the full PR objects (labels, bodies) overflowed the env
+  // limit of the summary step ("Argument list too long"), failing the audit.
+  it("trims the AI PR list to the summary's fields before passing it by env", () => {
+    expect(executable).toMatch(
+      /AI_PRS=\$\(node scripts\/select-ai-prs\.mjs [^\n]*\| jq -c '\[\.\[\] \| \{number, title, additions, deletions, mergedAt\}\]'\)/
+    );
+  });
+
   it("the step whose exit code matters opens with pipefail", () => {
     expect(executable).toMatch(/run: \|\n\s+set -o pipefail/);
   });
