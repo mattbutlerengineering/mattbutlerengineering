@@ -1232,3 +1232,19 @@ Circuit breaker: not tripped (no failed fix-attempt PRs this iteration — one s
 - The self-review/auto-merge incompatibility (two confirmed occurrences) is a strong `meta-improvement` candidate for a future run within the 2/run cap — not filed this run (budget spent on reconciling the implement-queue iteration above); flagging for `optimize-implement-queue` or a future `progress-tracker` to pick up if it recurs a third time.
 
 **Skipped Issues:** none this run (0 `agent-skip`).
+
+## 2026-12-18 — mbe-ui-quality
+
+- **State:** `state.mjs checkout` source `branch` (`ui-quality/ledger` at 334fc83, merged `origin/main` 728c1d9; nothing resolved).
+- **Builds:** cli, rialto, marketing, rialto-web, hospitality all built (exit 0). Browser resolved (`chrome-headless-shell` 1243).
+- **Routes:** 40 due (+37 `unreachable:auth` hospitality, 1 `unreachable:build` rialto-web `*` no-fixture) / 39 captured / 39 audited (all rialto-web; marketing and hospitality had no routes planned).
+- **Unjudged:** 0. **Dropped tells:** 0. Mechanical findings: 0. Judged findings: 0 (39 routes, 78 screenshots, all clean).
+- **Calibration stamp:** `failed` (claude-opus-5-5, rubric v3: agreement 0.4, 3 inversions vs pass mark 0.8/0). Rating pairs/record skipped; calibration not re-run.
+- **Rubric migration:** `migrate --from 1|2 --to 3` rekeyed 0, retired 0.
+- **Issues:** created 0, reopened 0, commented 0. Plan had 1 `close` action (marketing `shipped` bugs/failed-request, #12658 already closed) recorded. Seeds: 0.
+- **Fix PRs:** none — plan had no `fix_pr_candidate`.
+- **P1 breaches escalated:** 0 (0 open P1).
+- **Coverage before this fire:** 100% (176/176). `coverage.mjs` exit 0.
+- **Runs row:** `issue_drift.open_with_closed_issue` 1.
+- **Observed outside the rubric (no tell id, not filed):** rialto-web every 375px shot shows two menu buttons (header + floating sidebar toggle); `components/chalkboard` at 375px board spills past its frame's right edge; `examples/reservations` and `components/field-diff` full-page shots blank below the first viewport (likely capture); `components/context-chip` "In the panel" demo empty at capture; `components/radius` "Radius scale" section repeats the page subtitle.
+- Blockers / stopped filing / pipeline bugs: none.
