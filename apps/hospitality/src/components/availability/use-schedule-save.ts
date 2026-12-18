@@ -65,7 +65,6 @@ export function useScheduleSave(
         return;
       case "failed":
         setFailure([refusal.detail]);
-        return;
     }
   };
 

@@ -209,7 +209,6 @@ export function HostStandPage() {
         case "table-taken":
           announce(t("hostStand.seat.taken", { table: tableLabel(event.table) }));
           focusRow(event.entry.id);
-          return;
       }
     },
     [t, announce, focusRow, focusWaitlist]

@@ -71,7 +71,6 @@ async function runJob(op: JobOp, ports: EffectPorts): Promise<void> {
       if (await ports.jobs.cancel(op.jobId)) {
         await ports.jobs.schedule(op.jobType, op.payload, op.delayMs, op.jobId);
       }
-      return;
   }
 }
 
@@ -85,7 +84,6 @@ async function applyEffect(effect: Effect, ports: EffectPorts): Promise<void> {
       return;
     case "jobs":
       await runJob(effect.op, ports);
-      return;
   }
 }
 

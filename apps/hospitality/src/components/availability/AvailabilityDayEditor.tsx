@@ -358,7 +358,6 @@ export function AvailabilityDayEditor(props: AvailabilityDayEditorProps) {
         return;
       case "failed":
         setFailure({ messages: [result.detail] });
-        return;
     }
   };
 

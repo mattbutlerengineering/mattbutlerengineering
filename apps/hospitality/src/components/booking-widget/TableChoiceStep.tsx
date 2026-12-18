@@ -76,7 +76,7 @@ export function TableChoiceStep({
         event.preventDefault();
         const choice = choices[activeIndex];
         if (choice) onChoose(choice.id);
-        return;
+        break;
       }
       default:
     }

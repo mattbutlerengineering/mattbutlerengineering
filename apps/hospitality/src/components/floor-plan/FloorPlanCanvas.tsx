@@ -259,7 +259,7 @@ export function FloorPlanCanvas({
         const { width } = containerRef.current.getBoundingClientRect();
         const aspectRatio = planHeight / planWidth;
         setDimensions({
-          width: width,
+          width,
           height: width * aspectRatio,
         });
         setScale(width / planWidth);
