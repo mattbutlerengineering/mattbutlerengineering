@@ -55,6 +55,21 @@ export const REPO_AUDIT_CHECKS = [
   { name: "check-circular-deps", command: "node", args: ["scripts/check-circular-deps.js"] },
   { name: "check-dep-versions", command: "node", args: ["scripts/check-dep-versions.js"] },
   { name: "check-env-sync", command: "node", args: ["scripts/check-env-sync.js"] },
+  {
+    name: "check-automation-labels-documented",
+    command: "node",
+    args: ["scripts/check-automation-labels-documented.mjs"],
+  },
+  {
+    name: "check-mcp-json-wiring-documented",
+    command: "node",
+    args: ["scripts/check-mcp-json-wiring-documented.mjs"],
+  },
+  {
+    name: "check-agents-reference-package-list",
+    command: "node",
+    args: ["scripts/check-agents-reference-package-list.mjs"],
+  },
   { name: "check-service-bindings", command: "node", args: ["scripts/check-service-bindings.js"] },
   {
     name: "check-analytics-bindings",
