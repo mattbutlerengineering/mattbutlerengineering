@@ -41,6 +41,7 @@ import { atLocal, localDay } from "./local-day.js";
 import { buildBriefingTableFixture, mockWalk, buildPublicVenueConfigFixture } from "./api-mocks.js";
 import { test, expect } from "./fixtures.js";
 import { pickBookingDate } from "./booking-date.js";
+import { memoizeBy, typedValueMasker } from "./fixtures/locale-sweep-cache.js";
 import { hasReadableLiteral, matcherFor } from "./fixtures/locale-sweep-readable.js";
 
 // A third of the suite, so CI's shards would come out 241 and 115 tests if it
@@ -72,10 +73,13 @@ function flatten(node: unknown, prefix = ""): Flat {
   );
 }
 
-const loadCatalog = (tag: string): Flat =>
-  flatten(
-    JSON.parse(readFileSync(new URL(`../src/i18n/catalogs/${tag}.json`, import.meta.url), "utf8"))
-  );
+const loadCatalog = memoizeBy(
+  (tag: string): Flat =>
+    flatten(
+      JSON.parse(readFileSync(new URL(`../src/i18n/catalogs/${tag}.json`, import.meta.url), "utf8"))
+    ),
+  (tag) => tag
+);
 
 /** Rialto's messages are plain strings and functions; only the strings are statically comparable. */
 const rialtoStrings = (messages: RialtoMessages): Flat =>
@@ -115,7 +119,13 @@ const SAME_AS_EN_US: Record<Locale, ReadonlySet<string>> = {
 const normalize = (text: string) => text.replace(/\s+/g, " ").trim();
 
 /** en-US values the locale must not show: translated differently, or reverted without an acknowledgement. */
-function forbiddenEnglish(
+const forbiddenEnglish = memoizeBy(
+  buildForbiddenEnglish,
+  (locale, revertScope = PUBLIC_NAMESPACE) =>
+    `${locale}|${revertScope?.source ?? ""}|${revertScope?.flags ?? ""}`
+);
+
+function buildForbiddenEnglish(
   locale: Locale,
   revertScope: RegExp | null = PUBLIC_NAMESPACE
 ): Array<{ key: string; value: string; literal: boolean; match: RegExp }> {
@@ -244,6 +254,7 @@ async function sweep(
   // Settle a pending locale load / step transition before reading the page.
   await page.waitForLoadState("networkidle");
   const forbidden = forbiddenEnglish(locale, revertScope);
+  const maskTyped = typedValueMasker(userData);
   const untranslated = (await visibleStrings(page))
     .map(normalize)
     .filter(Boolean)
@@ -253,7 +264,7 @@ async function sweep(
     .flatMap((text) => {
       // Literal values are matched against what is on screen; templates against the text
       // with typed values masked, where their `.+?` still matches the token.
-      const masked = withTypedValuesMasked(text, userData);
+      const masked = maskTyped(text, TYPED);
       return forbidden
         .filter((f) => f.match.test(f.literal ? text : masked))
         .map((f) => `"${text}" is en-US ${f.key}`);
@@ -487,24 +498,8 @@ function userEnteredText(): string[] {
   return Array.from(new Set([...values, ...MOCK_SERVICE_NAMES].map(normalize)));
 }
 
-const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-
 /** Stands in for a typed value; a private-use character, so no catalog value contains it. */
 const TYPED = "";
-
-/**
- * The visible string with each typed value (whole, on letter/number boundaries, longest
- * first) replaced by one token. The string is never cut: it is still judged whole, so
- * "New reservation" or "e.g. Table 1" is as visible to the check as before, while
- * "Table 1: Disponible" (a template's argument) no longer reads as the word "Table".
- */
-function withTypedValuesMasked(text: string, userData: readonly string[]): string {
-  const boundary = (value: string) =>
-    new RegExp(`(?<![\\p{L}\\p{N}])${escapeRegExp(value)}(?![\\p{L}\\p{N}])`, "gu");
-  return [...userData]
-    .sort((a, b) => b.length - a.length)
-    .reduce((rest, value) => rest.replace(boundary(value), TYPED), text);
-}
 
 /** The dashboard's own key (LOCALE_STORAGE_KEY in src/i18n/runtime.tsx) — never the widget's. */
 const STAFF_STORAGE_KEY = "mbe-hospitality-locale";
