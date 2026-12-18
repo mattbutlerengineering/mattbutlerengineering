@@ -26,7 +26,11 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { unionFormattablePaths } from "../check-union-merge-format.mjs";
+import {
+  unionFormattablePaths,
+  parseCheckAttr,
+  parseFileInfo,
+} from "../check-union-merge-format.mjs";
 
 const REPO_ROOT = resolve(fileURLToPath(import.meta.url), "..", "..", "..");
 const SCRIPT_PATH = join(REPO_ROOT, "scripts", "check-union-merge-format.mjs");
@@ -37,6 +41,47 @@ function git(cwd, args) {
   if (r.status !== 0) throw new Error(`git ${args.join(" ")} failed: ${r.stderr}`);
   return r.stdout;
 }
+
+describe("parseCheckAttr", () => {
+  // `git check-attr merge -z --stdin` emits `path\0merge\0value\0` per path,
+  // so the payload ends with a trailing NUL and `split` leaves an empty last
+  // field that must not be read as a fourth triple member.
+  it("reads one NUL-separated triple per path", () => {
+    expect(parseCheckAttr("a.md\0merge\0union\0b.ts\0merge\0unspecified\0")).toEqual({
+      "a.md": "union",
+      "b.ts": "unspecified",
+    });
+  });
+
+  it("is empty for no paths", () => {
+    expect(parseCheckAttr("")).toEqual({});
+  });
+
+  it("keeps a path containing a space or a newline, which -z emits unquoted", () => {
+    expect(parseCheckAttr("dir/two words.md\0merge\0union\0odd\nname.md\0merge\0union\0")).toEqual({
+      "dir/two words.md": "union",
+      "odd\nname.md": "union",
+    });
+  });
+
+  it("ignores a trailing partial record rather than inventing a path", () => {
+    expect(parseCheckAttr("a.md\0merge\0union\0b.md\0merge\0")).toEqual({ "a.md": "union" });
+  });
+});
+
+describe("parseFileInfo", () => {
+  it("reads prettier's answer", () => {
+    expect(parseFileInfo('{ "ignored": false, "inferredParser": "markdown" }')).toEqual({
+      ignored: false,
+      inferredParser: "markdown",
+    });
+  });
+
+  it("returns null for an unparseable answer, so the path is simply left out", () => {
+    expect(parseFileInfo("not json")).toBeNull();
+    expect(parseFileInfo("")).toBeNull();
+  });
+});
 
 describe("unionFormattablePaths", () => {
   it("keeps a union path prettier can parse", () => {
@@ -129,15 +174,32 @@ describe("check-union-merge-format (real union merge)", () => {
     expect(r.stdout + r.stderr).toContain("log.md");
   });
 
-  it("passes once the merge result is formatted", () => {
-    mergeTwoAppends();
+  function prettierWriteLog() {
     const write = spawnSync(join(REPO_ROOT, "node_modules/.bin/prettier"), ["--write", "log.md"], {
       cwd: dir,
       encoding: "utf-8",
     });
     expect(write.status).toBe(0);
+  }
+
+  it("passes once the formatted merge result is committed", () => {
+    mergeTwoAppends();
+    prettierWriteLog();
+    git(dir, ["commit", "-qam", "format the merge result"]);
 
     expect(runCheck().status).toBe(0);
+  });
+
+  it("still refuses when only the worktree was formatted and the commit was not", () => {
+    // The gate prints `prettier --write <path>`; running just that and pushing
+    // would send the unformatted merge commit regardless, so reading the
+    // worktree instead of HEAD would let the same CI failure through.
+    mergeTwoAppends();
+    prettierWriteLog();
+
+    const r = runCheck();
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain("formatting the worktree alone will not clear it");
   });
 
   it("passes a clean tree with nothing merged", () => {
@@ -167,15 +229,28 @@ describe("check-union-merge-format (real union merge)", () => {
     }
   });
 
-  it("stays silent about a union path deleted from the worktree but still indexed", () => {
-    // `git ls-files` reads the index, so the path is still listed. Handing it
-    // to `--check` would make prettier exit non-zero for a missing file and
-    // this gate report it as a formatting problem.
+  it("judges the commit, not the worktree, when a union path is deleted unstaged", () => {
+    // `git ls-files` reads the index, so the path is still listed with the file
+    // gone. Reading the worktree made prettier exit non-zero for a missing file,
+    // which this gate reported as a formatting problem. HEAD still holds the
+    // committed bytes, which are what the push carries.
     rmSync(join(dir, "log.md"));
 
     const r = runCheck();
     expect(r.status).toBe(0);
     expect(r.stdout + r.stderr).not.toContain("not prettier-clean");
+  });
+
+  it("refuses when prettier runs but cannot answer, instead of passing in silence", () => {
+    mergeTwoAppends();
+    // A config prettier cannot parse: it runs, exits non-zero, and judges
+    // nothing. Dropping the path there is how a gate silently approves the one
+    // file it exists to protect.
+    writeFileSync(join(dir, ".prettierrc"), "{ this is not json\n");
+
+    const r = runCheck();
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain("cannot judge");
   });
 
   it("still runs main() when its own path contains a space", () => {

@@ -23,6 +23,11 @@
  *
  * Checked, not written: a push-time rewrite would leave the pushed commit and
  * the working tree disagreeing.
+ *
+ * It judges the bytes at `HEAD:<path>`, not the worktree file. The worktree is
+ * the wrong thing to read: running the `prettier --write` this gate prints and
+ * then pushing WITHOUT committing would otherwise pass it while sending the
+ * unformatted commit anyway — the same CI failure, one step later.
  */
 
 import { execFileSync, spawnSync } from "node:child_process";
@@ -61,7 +66,12 @@ export function parseCheckAttr(out) {
   const fields = out.split("\0");
   /** @type {Record<string, string>} */
   const attrs = {};
-  for (let i = 0; i + 2 < fields.length; i += 3) attrs[fields[i]] = fields[i + 2];
+  for (let i = 0; i + 2 < fields.length; i += 3) {
+    // A real record always carries a value (`union`, `unspecified`, ...), so an
+    // empty one is a truncated tail, not a path with no merge attribute.
+    if (fields[i + 2] === "") continue;
+    attrs[fields[i]] = fields[i + 2];
+  }
   return attrs;
 }
 
@@ -108,15 +118,44 @@ export function parseFileInfo(text) {
 function fileInfos(cwd, prettierBin, paths) {
   /** @type {Record<string, { ignored: boolean, inferredParser: string|null }>} */
   const infos = {};
+  /** @type {string[]} */
+  const unjudgeable = [];
   for (const p of paths) {
     const r = spawnSync(prettierBin, ["--file-info", p], { cwd, encoding: "utf-8" });
-    if (r.status !== 0) continue;
-    // An unparseable answer means "cannot judge this path": leave it out, so
-    // the gate stays quiet rather than guessing.
-    const parsed = parseFileInfo(r.stdout);
+    // prettier that runs but cannot answer (a malformed .prettierrc, say) is
+    // "cannot judge", not "clean". Dropping the path here is how this gate
+    // used to pass in silence on exactly the file it exists to protect.
+    const parsed = r.status === 0 ? parseFileInfo(r.stdout) : null;
     if (parsed) infos[p] = parsed;
+    else unjudgeable.push(`${p}: ${(r.stderr || r.error?.message || "no answer").trim()}`);
   }
-  return infos;
+  return { infos, unjudgeable };
+}
+
+/**
+ * Prettier's verdict on the bytes at `HEAD:<p>` — what the push actually sends,
+ * which is not necessarily what the worktree holds.
+ *
+ * @param {string} cwd @param {string} prettierBin @param {string} p
+ * @returns {"clean"|"unformatted"|"absent"|{ error: string }}
+ */
+function checkCommitted(cwd, prettierBin, p) {
+  const show = spawnSync("git", ["show", `HEAD:${p}`], {
+    cwd,
+    maxBuffer: 64 * 1024 * 1024,
+  });
+  // Not in HEAD (staged but uncommitted, or an unborn branch): nothing this
+  // push carries, so nothing to judge.
+  if (show.status !== 0) return "absent";
+
+  const r = spawnSync(prettierBin, ["--check", "--stdin-filepath", p], {
+    cwd,
+    input: show.stdout,
+    encoding: "utf-8",
+  });
+  if (r.status === 0) return "clean";
+  if (r.status === 1) return "unformatted";
+  return { error: (r.stderr || r.error?.message || "prettier failed").trim() };
 }
 
 function main() {
@@ -152,35 +191,46 @@ function main() {
   const unionPaths = tracked.filter((p) => attrs[p] === "union");
   if (unionPaths.length === 0) return 0;
 
-  // `git ls-files` reads the index, so a union path deleted from the worktree
-  // but not yet staged is still listed. Handing it to `--check` makes prettier
-  // exit non-zero with "No files matching the pattern", which this gate would
-  // then report as a formatting problem — a wrong diagnosis, and a `--write`
-  // fix command that fails too.
-  const targets = unionFormattablePaths(
-    unionPaths,
-    attrs,
-    fileInfos(cwd, prettierBin, unionPaths)
-  ).filter((p) => existsSync(path.join(cwd, p)));
+  const { infos, unjudgeable } = fileInfos(cwd, prettierBin, unionPaths);
+  if (unjudgeable.length > 0) {
+    console.error("");
+    console.error("ERROR: cannot judge a merge=union file — prettier gave no answer.");
+    for (const line of unjudgeable) console.error(`  ${line}`);
+    console.error("");
+    console.error("  Fix whatever stops prettier running (often a malformed .prettierrc),");
+    console.error("  or push with --no-verify if you accept CI catching it instead.");
+    console.error("");
+    return 1;
+  }
+
+  const targets = unionFormattablePaths(unionPaths, attrs, infos);
   if (targets.length === 0) return 0;
 
-  const check = spawnSync(prettierBin, ["--check", ...targets], {
-    cwd,
-    encoding: "utf-8",
-  });
-  if (check.status === 0) return 0;
+  /** @type {string[]} */
+  const unformatted = [];
+  for (const p of targets) {
+    const verdict = checkCommitted(cwd, prettierBin, p);
+    if (verdict === "unformatted") unformatted.push(p);
+    else if (typeof verdict === "object") {
+      console.error("");
+      console.error(`ERROR: cannot judge ${p} — ${verdict.error}`);
+      console.error("");
+      return 1;
+    }
+  }
+  if (unformatted.length === 0) return 0;
 
-  process.stdout.write(check.stdout ?? "");
-  process.stderr.write(check.stderr ?? "");
   console.error("");
-  console.error("ERROR: a merge=union file is not prettier-clean.");
+  console.error("ERROR: a merge=union file is not prettier-clean in the commit being pushed:");
+  for (const p of unformatted) console.error(`  ${p}`);
   console.error("");
   console.error("  git merge does not run pre-commit, so a union merge's output is the one");
   console.error("  thing lint-staged never formats. CI's repo-audit prettier step fails on it");
   console.error("  a full round-trip later.");
   console.error("");
-  console.error(`  Fix: pnpm exec prettier --write ${targets.join(" ")}`);
-  console.error("  then stage it and amend or add a commit.");
+  console.error(`  Fix: pnpm exec prettier --write ${unformatted.join(" ")}`);
+  console.error("  then stage it and amend or add a commit — this checks the committed");
+  console.error("  bytes, so formatting the worktree alone will not clear it.");
   console.error("");
   console.error("Emergency bypass: git push --no-verify");
   console.error("");
