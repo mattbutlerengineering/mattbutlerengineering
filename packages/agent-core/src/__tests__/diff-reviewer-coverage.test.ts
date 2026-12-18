@@ -26,8 +26,14 @@ const AGENTS_DIR = join(REPO_ROOT, ".claude", "agents");
  *   the worker→train boundary, not routed by changed-file pattern.
  * - `implement-queue-worker` — a worker, not a reviewer; it implements
  *   issues, it doesn't review diffs.
+ * - `hospitality-specialist-reviewer` — dispatched with an explicit role prompt
+ *   (regression or test coverage), not routed by changed-file pattern.
  */
-const ALLOWLIST: ReadonlySet<string> = new Set(["reviewer", "implement-queue-worker"]);
+const ALLOWLIST: ReadonlySet<string> = new Set([
+  "reviewer",
+  "implement-queue-worker",
+  "hospitality-specialist-reviewer",
+]);
 
 /** Extracts the `name:` field from a markdown file's YAML frontmatter block. */
 function frontmatterName(markdown: string): string | null {
