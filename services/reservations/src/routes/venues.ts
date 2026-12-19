@@ -17,6 +17,7 @@ import {
   updateVenueBodyJsonSchema,
   publicVenueJsonSchema,
   OperatingHoursWriteSchema,
+  UpdateVenueBodySchema,
 } from "@mbe/types";
 import {
   requireAuth,
@@ -654,6 +655,22 @@ export const venueRoutes: FastifyPluginAsync = async (fastify) => {
     // Venue configuration write: needs Manager (owner or manager membership,
     // #7509); staff/Host members are refused, admins bypass.
     venueScoped(venueManagerFromRouteId, async (request, reply, { venueId, isAdmin }) => {
+      // Fastify's JSON-schema conversion drops `superRefine`, so run the full
+      // Zod schema here to enforce cross-field rules (e.g. deposit policy).
+      const parsedBody = UpdateVenueBodySchema.safeParse(request.body);
+      if (!parsedBody.success) {
+        const issue = parsedBody.error.issues[0];
+        return reply
+          .code(400)
+          .send(
+            createProblemDetails(
+              400,
+              "Bad Request",
+              `Invalid request body at ${issue?.path.join(".") ?? ""}: ${issue?.message ?? "invalid"}`
+            )
+          );
+      }
+
       const { venueGroupId } = request.body;
 
       // The tonight note is guest-facing copy, so only an owner (or an admin)

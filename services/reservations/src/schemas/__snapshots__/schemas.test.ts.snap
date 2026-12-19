@@ -1287,6 +1287,47 @@ exports[`Reservation service schemas > VenueSchema matches snapshot 1`] = `
     "currencyCode": {
       "type": "string",
     },
+    "depositAmountCents": {
+      "anyOf": [
+        {
+          "maximum": 9007199254740991,
+          "minimum": -9007199254740991,
+          "type": "integer",
+        },
+        {
+          "type": "null",
+        },
+      ],
+    },
+    "depositEnabled": {
+      "type": "boolean",
+    },
+    "depositType": {
+      "anyOf": [
+        {
+          "enum": [
+            "flat",
+            "per_person",
+          ],
+          "type": "string",
+        },
+        {
+          "type": "null",
+        },
+      ],
+    },
+    "freeCancellationHours": {
+      "anyOf": [
+        {
+          "maximum": 9007199254740991,
+          "minimum": -9007199254740991,
+          "type": "integer",
+        },
+        {
+          "type": "null",
+        },
+      ],
+    },
     "guestTableChoice": {
       "type": "boolean",
     },
@@ -1296,8 +1337,32 @@ exports[`Reservation service schemas > VenueSchema matches snapshot 1`] = `
     "id": {
       "type": "string",
     },
+    "lateCancellationFeePercent": {
+      "anyOf": [
+        {
+          "maximum": 9007199254740991,
+          "minimum": -9007199254740991,
+          "type": "integer",
+        },
+        {
+          "type": "null",
+        },
+      ],
+    },
     "name": {
       "type": "string",
+    },
+    "noShowFeePercent": {
+      "anyOf": [
+        {
+          "maximum": 9007199254740991,
+          "minimum": -9007199254740991,
+          "type": "integer",
+        },
+        {
+          "type": "null",
+        },
+      ],
     },
     "operatingHours": {
       "anyOf": [

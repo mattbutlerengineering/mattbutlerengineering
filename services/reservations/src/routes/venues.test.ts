@@ -1684,6 +1684,55 @@ describe("Venue Routes", () => {
         expect(body.data.name).toBe("Updated Venue");
       });
 
+      it("updates deposit & cancellation policy fields and returns them (#12867)", async () => {
+        const policy = {
+          depositEnabled: true,
+          depositType: "per_person" as const,
+          depositAmountCents: 2500,
+          freeCancellationHours: 24,
+          lateCancellationFeePercent: 50,
+          noShowFeePercent: 100,
+        };
+        vi.mocked(venueService.update).mockResolvedValueOnce({ ...mockVenue, ...policy });
+
+        const response = await app.inject({
+          method: "PATCH",
+          url: `${VENUES_PATH}/venue-123`,
+          headers: { "x-auth-bypass": "true" },
+          payload: policy,
+        });
+
+        expect(response.statusCode).toBe(200);
+        expect(venueService.update).toHaveBeenCalledWith("venue-123", policy);
+        const body = JSON.parse(response.body);
+        expect(body.data).toMatchObject(policy);
+      });
+
+      it.each([
+        [
+          "depositEnabled true with depositAmountCents < 100",
+          { depositEnabled: true, depositAmountCents: 50 },
+        ],
+        [
+          "depositEnabled true with depositAmountCents = null",
+          { depositEnabled: true, depositAmountCents: null },
+        ],
+        ["freeCancellationHours > 168", { freeCancellationHours: 200 }],
+        ["lateCancellationFeePercent > 100", { lateCancellationFeePercent: 110 }],
+        ["noShowFeePercent < 0", { noShowFeePercent: -10 }],
+        ["unknown depositType", { depositType: "invalid" }],
+      ])("returns 400 for invalid deposit policy: %s (#12867)", async (_label, payload) => {
+        const response = await app.inject({
+          method: "PATCH",
+          url: `${VENUES_PATH}/venue-123`,
+          headers: { "x-auth-bypass": "true" },
+          payload,
+        });
+
+        expect(response.statusCode).toBe(400);
+        expect(venueService.update).not.toHaveBeenCalled();
+      });
+
       it("returns 400 when an open day has an empty time (#7583)", async () => {
         const response = await app.inject({
           method: "PATCH",
