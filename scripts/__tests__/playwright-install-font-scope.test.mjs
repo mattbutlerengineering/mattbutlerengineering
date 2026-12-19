@@ -90,6 +90,41 @@ describe("Playwright's apt fonts are installed only where pixels are compared", 
   });
 });
 
+/**
+ * Default headless Playwright launches the headless shell, so the full Chrome
+ * that `playwright install chromium` also fetches is never used (#12747). These
+ * sites install the shell only; fonts (`--with-deps`) are untouched.
+ */
+const SHELL_ONLY = [
+  { workflow: "apps-visual.yml", job: "hospitality-visual", step: "Install Playwright browsers" },
+  { workflow: "apps-visual.yml", job: "marketing-visual", step: "Install Playwright browsers" },
+  { workflow: "rialto-web-e2e.yml", job: "visual", step: "Install Playwright browsers" },
+  { workflow: "rialto-web-e2e.yml", job: "functional", step: "Install Playwright browsers" },
+];
+
+describe("default-headless Playwright jobs install the headless shell only (#12747)", () => {
+  describe.each(SHELL_ONLY)("$workflow / $job", (site) => {
+    it("passes --only-shell", () => {
+      expect(stepRun(site)).toMatch(/playwright install\b.*--only-shell\b.*\bchromium\b/);
+    });
+  });
+
+  it.each(["hospitality", "marketing", "rialto-web"])(
+    "apps/%s visual/e2e configs never ask for full Chrome",
+    (app) => {
+      const files = globSync(`apps/${app}/playwright*.config.ts`, { cwd: ROOT }).filter(
+        (f) => !f.includes("ui-quality")
+      );
+      expect(files.length).toBeGreaterThan(0);
+      for (const f of files) {
+        const src = readFileSync(resolve(ROOT, f), "utf8");
+        expect(src).not.toMatch(/channel\s*:/);
+        expect(src).not.toMatch(/headless\s*:\s*false/);
+      }
+    }
+  );
+});
+
 describe("the font-free premise holds in the suites themselves", () => {
   it("only visual.spec.ts compares pixels in apps/rialto-web/e2e", () => {
     const specs = globSync("apps/rialto-web/e2e/*.spec.ts", { cwd: ROOT });
