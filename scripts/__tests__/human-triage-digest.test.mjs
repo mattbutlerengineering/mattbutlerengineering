@@ -5,6 +5,7 @@ import {
   extractLatestStaleAges,
   extractOneLineAsk,
   groupHumanBacklog,
+  parseCliArgs,
   parseStaleJsonl,
   renderHumanTriageDigest,
 } from "../human-triage-digest.mjs";
@@ -84,6 +85,9 @@ describe("classifyHumanItem", () => {
         makeIssue({ title: "Review guardrail ratchet in .github/workflows/ci.yml" })
       )
     ).toBe("policy-guardrail");
+    expect(
+      classifyHumanItem(makeIssue({ title: "Update .github/workflows/release.yml", body: "" }))
+    ).toBe("policy-guardrail");
   });
 
   it("classifies soak-gate issues", () => {
@@ -132,6 +136,8 @@ describe("classifyHumanItem", () => {
 });
 
 describe("extractLatestStaleAges", () => {
+  const NOW_MS = Date.parse("2026-12-19T00:00:00Z");
+
   it("extracts days_stale from the latest detected_at batch only", () => {
     const jsonl = [
       JSON.stringify({ issue: 10, days_stale: 5, detected_at: "2026-12-01T00:00:00Z" }),
@@ -145,7 +151,7 @@ describe("extractLatestStaleAges", () => {
       }),
     ].join("\n");
 
-    const ages = extractLatestStaleAges(parseStaleJsonl(jsonl));
+    const ages = extractLatestStaleAges(parseStaleJsonl(jsonl), { nowMs: NOW_MS });
     expect(ages.get(10)).toBe(19);
     expect(ages.get(11)).toBe(31);
     expect(ages.size).toBe(2);
@@ -156,7 +162,16 @@ describe("extractLatestStaleAges", () => {
       { issue: 10, days_stale: 19, detected_at: "2026-12-08T00:00:00Z" },
       { detected_at: "2026-12-15T00:00:00Z", considered: 25, stale: 0, pass: true },
     ];
-    const ages = extractLatestStaleAges(rows);
+    const ages = extractLatestStaleAges(rows, { nowMs: NOW_MS });
+    expect(ages.size).toBe(0);
+  });
+
+  it("returns an empty map when the latest batch is older than the 9-day freshness window", () => {
+    const rows = [
+      { issue: 10, days_stale: 19, detected_at: "2026-12-01T00:00:00Z" },
+      { issue: 11, days_stale: 31, detected_at: "2026-12-01T00:00:00Z" },
+    ];
+    const ages = extractLatestStaleAges(rows, { nowMs: NOW_MS });
     expect(ages.size).toBe(0);
   });
 });
@@ -207,7 +222,12 @@ describe("groupHumanBacklog", () => {
       { issue: 302, days_stale: 42, detected_at: "2026-12-15T00:00:00Z" },
     ];
 
-    const grouped = groupHumanBacklog({ issues, prs, staleRows });
+    const grouped = groupHumanBacklog({
+      issues,
+      prs,
+      staleRows,
+      nowMs: Date.parse("2026-12-19T00:00:00Z"),
+    });
     expect(grouped.total).toBe(4);
     expect(grouped.counts["settings-ops"]).toBe(3);
     expect(grouped.counts["held-pr"]).toBe(1);
@@ -215,6 +235,26 @@ describe("groupHumanBacklog", () => {
     const settingsBucket = grouped.buckets.find((b) => b.key === "settings-ops");
     expect(settingsBucket.items.map((i) => i.number)).toEqual([302, 301, 303]);
     expect(settingsBucket.items.map((i) => i.daysStale)).toEqual([42, 15, null]);
+  });
+
+  it("maintains strict weak ordering by sorting known createdAt before missing createdAt", () => {
+    const issues = [
+      makeIssue({ number: 55, title: "Configure DNS settings", createdAt: undefined }),
+      makeIssue({
+        number: 60,
+        title: "Configure Auth0 settings",
+        createdAt: "2026-11-01T00:00:00Z",
+      }),
+      makeIssue({
+        number: 50,
+        title: "Configure Sentry settings",
+        createdAt: "2026-12-01T00:00:00Z",
+      }),
+    ];
+
+    const grouped = groupHumanBacklog({ issues });
+    const settingsBucket = grouped.buckets.find((b) => b.key === "settings-ops");
+    expect(settingsBucket.items.map((i) => i.number)).toEqual([60, 50, 55]);
   });
 
   it("exposes all seven canonical buckets", () => {
@@ -248,6 +288,7 @@ describe("renderHumanTriageDigest", () => {
         }),
       ],
       staleRows: [{ issue: 501, days_stale: 27, detected_at: "2026-12-15T00:00:00Z" }],
+      nowMs: Date.parse("2026-12-19T00:00:00Z"),
     });
 
     const md = renderHumanTriageDigest(grouped, { generatedAt: "2026-12-19" });
@@ -264,9 +305,42 @@ describe("renderHumanTriageDigest", () => {
     expect(md).not.toContain("## Soak Gates");
   });
 
+  it("does not duplicate a markdown-formatted title as an ask when body is empty", () => {
+    const grouped = groupHumanBacklog({
+      issues: [
+        makeIssue({
+          number: 503,
+          title: "Update `.github/workflows/release.yml` trigger",
+          body: "",
+        }),
+      ],
+    });
+    const md = renderHumanTriageDigest(grouped);
+    const itemLine = md.split("\n").find((line) => line.includes("[#503]"));
+    expect(itemLine).toBe(
+      "- [#503](https://github.com/mattbutlerengineering/mattbutlerengineering/issues/100) (issue, age unknown) — **Update `.github/workflows/release.yml` trigger**"
+    );
+  });
+
   it("renders an explicit empty-state message when backlog is empty", () => {
     const grouped = groupHumanBacklog({ issues: [], prs: [] });
     const md = renderHumanTriageDigest(grouped);
     expect(md).toContain("No open");
+  });
+});
+
+describe("parseCliArgs", () => {
+  it("parses valid --update-issue numbers and flags", () => {
+    expect(parseCliArgs(["--json", "--update-issue", "12861"])).toMatchObject({
+      json: true,
+      updateIssue: "12861",
+    });
+  });
+
+  it("rejects --update-issue with 0, missing value, or non-numeric value", () => {
+    expect(() => parseCliArgs(["--update-issue", "0"])).toThrow();
+    expect(() => parseCliArgs(["--update-issue"])).toThrow();
+    expect(() => parseCliArgs(["--update-issue", "--json"])).toThrow();
+    expect(() => parseCliArgs(["--update-issue", "abc"])).toThrow();
   });
 });

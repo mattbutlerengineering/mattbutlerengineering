@@ -23,6 +23,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { classifyLatestBatch, DEFAULT_TOLERANCE_DAYS } from "./stale-human-blocked-latest.mjs";
 
 const DEFAULT_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const DEFAULT_STALE_FILE = resolve(DEFAULT_ROOT, ".metrics-data", "stale-human-blocked.jsonl");
@@ -56,7 +57,7 @@ const BUCKET_MATCHERS = [
   },
   {
     key: "policy-guardrail",
-    re: /\b(policy|guardrail|governance|claude\.md|agents\.md|\.github\/workflows|reviewed-merge|auto-merge\s+policy|tier-classifier|security\s+control|access\s+control|budget\s+ceiling|exception\s+request|ratchet|allowlist|workflow\s+permission)\b/i,
+    re: /(?:(?<!\w)\.github\/workflows\b|\b(?:policy|guardrail|governance|claude\.md|agents\.md|reviewed-merge|auto-merge\s+policy|tier-classifier|security\s+control|access\s+control|budget\s+ceiling|exception\s+request|ratchet|allowlist|workflow\s+permission)\b)/i,
   },
   {
     key: "product-decision",
@@ -155,29 +156,35 @@ export function parseStaleJsonl(text) {
 
 /**
  * Pure: extracts `Map<issueNumber, days_stale>` from the latest `detected_at`
- * batch in `stale-human-blocked.jsonl`.
+ * batch in `stale-human-blocked.jsonl`, enforcing the same freshness window as
+ * `scripts/stale-human-blocked-latest.mjs` (`classifyLatestBatch`).
  *
- * If the newest batch contains only a clean-pass marker (`pass: true` with no
- * `issue`), returns an empty map so stale ages from earlier weeks are never
- * replayed.
+ * Returns an empty map if the newest batch is stale (>9 days old), contains
+ * only a clean-pass marker (`pass: true` with no `issue`), or is missing/empty.
  *
  * @param {unknown} rows
+ * @param {{ nowMs?: number, toleranceDays?: number }} [opts]
  * @returns {Map<number, number>}
  */
-export function extractLatestStaleAges(rows) {
+export function extractLatestStaleAges(
+  rows,
+  { nowMs = Date.now(), toleranceDays = DEFAULT_TOLERANCE_DAYS } = {}
+) {
   const ages = new Map();
   if (!Array.isArray(rows) || rows.length === 0) return ages;
 
-  const dated = rows
-    .map((row) => ({ row, ms: Date.parse(row?.detected_at ?? "") }))
-    .filter(({ ms }) => Number.isFinite(ms));
+  const candidateIssues = [
+    ...new Set(rows.map((row) => row?.issue).filter((n) => typeof n === "number")),
+  ];
+  const verdict = classifyLatestBatch({
+    rows,
+    openIssues: candidateIssues,
+    nowMs,
+    toleranceDays,
+  });
+  if (!verdict.usable) return ages;
 
-  if (dated.length === 0) return ages;
-
-  const latestMs = Math.max(...dated.map(({ ms }) => ms));
-  for (const { row, ms } of dated) {
-    if (ms !== latestMs) continue;
-    if (row.pass === true && row.issue === undefined) continue;
+  for (const row of verdict.ordered) {
     if (typeof row.issue === "number" && Number.isFinite(row.days_stale)) {
       ages.set(row.issue, Math.max(0, Math.floor(row.days_stale)));
     }
@@ -233,7 +240,7 @@ export function extractOneLineAsk(item) {
  * Resolves a caller-provided stale-age source (`Map`, plain object, or JSONL
  * rows) into a `Map<number, number>`.
  */
-function toStaleAgeMap(staleRows, staleAges) {
+function toStaleAgeMap(staleRows, staleAges, nowMs) {
   if (staleAges instanceof Map) return staleAges;
   if (staleAges && typeof staleAges === "object") {
     const map = new Map();
@@ -243,14 +250,14 @@ function toStaleAgeMap(staleRows, staleAges) {
     }
     return map;
   }
-  return extractLatestStaleAges(staleRows);
+  return extractLatestStaleAges(staleRows, { nowMs });
 }
 
 /**
- * Deterministic oldest-first comparator that NEVER reads `updatedAt`.
+ * Deterministic oldest-first strict weak order that NEVER reads `updatedAt`.
  *
  * 1. Known `daysStale` descending (oldest untouched first); unknown (`null`) last.
- * 2. Immutable `createdAt` ascending when both items carry a parseable date.
+ * 2. Immutable `createdAt` ascending; known `createdAt` before missing/unparseable.
  * 3. Issue/PR `number` ascending.
  */
 function compareTriageItems(a, b) {
@@ -263,9 +270,12 @@ function compareTriageItems(a, b) {
 
   const aCreated = Date.parse(a.createdAt ?? "");
   const bCreated = Date.parse(b.createdAt ?? "");
-  if (Number.isFinite(aCreated) && Number.isFinite(bCreated) && aCreated !== bCreated) {
+  const aHasCreated = Number.isFinite(aCreated);
+  const bHasCreated = Number.isFinite(bCreated);
+  if (aHasCreated && bHasCreated && aCreated !== bCreated) {
     return aCreated - bCreated;
   }
+  if (aHasCreated !== bHasCreated) return aHasCreated ? -1 : 1;
 
   return (a.number ?? 0) - (b.number ?? 0);
 }
@@ -280,10 +290,17 @@ function compareTriageItems(a, b) {
  *   prs?: object[],
  *   staleRows?: object[] | null,
  *   staleAges?: Map<number, number> | Record<string, number> | null,
+ *   nowMs?: number,
  * }} input
  */
-export function groupHumanBacklog({ issues = [], prs = [], staleRows = null, staleAges = null }) {
-  const ageMap = toStaleAgeMap(staleRows, staleAges);
+export function groupHumanBacklog({
+  issues = [],
+  prs = [],
+  staleRows = null,
+  staleAges = null,
+  nowMs = Date.now(),
+}) {
+  const ageMap = toStaleAgeMap(staleRows, staleAges, nowMs);
   const seen = new Set();
   const bucketMap = new Map(BUCKETS.map(({ key, label }) => [key, { key, label, items: [] }]));
 
@@ -372,7 +389,8 @@ export function renderHumanTriageDigest(grouped, { generatedAt } = {}) {
       const ref = item.url ? `[#${item.number}](${item.url})` : `#${item.number}`;
       const age = item.daysStale !== null ? `${item.daysStale}d stale` : "age unknown";
       const kindTag = item.kind === "pr" ? "PR" : "issue";
-      const askSuffix = item.ask && item.ask !== item.title ? ` — ${item.ask}` : "";
+      const normalizedTitle = cleanOneLine(item.title);
+      const askSuffix = item.ask && item.ask !== normalizedTitle ? ` — ${item.ask}` : "";
       lines.push(`- ${ref} (${kindTag}, ${age}) — **${item.title}**${askSuffix}`);
     }
   }
@@ -391,38 +409,57 @@ function parseJsonLines(output) {
 }
 
 function fetchOpenItemsByLabel(label) {
-  const output = execFileSync(
-    "gh",
-    [
-      "api",
-      "-X",
-      "GET",
-      "--paginate",
-      "repos/{owner}/{repo}/issues",
-      "-f",
-      "state=open",
-      "-f",
-      `labels=${label}`,
-      "-f",
-      "per_page=100",
-      "--jq",
-      ".[] | {number: .number, title: .title, body: .body, url: .html_url, labels: [.labels[].name], createdAt: .created_at, isPullRequest: (.pull_request != null)}",
-    ],
-    { encoding: "utf-8" }
-  );
-  return parseJsonLines(output);
+  const items = [];
+  const encodedLabel = encodeURIComponent(label);
+  for (let page = 1; ; page += 1) {
+    // Explicit page=N paging instead of `--paginate`: the Claude Code Remote
+    // proxy rejects Link-header pagination with HTTP 403.
+    const output = execFileSync(
+      "gh",
+      [
+        "api",
+        "-X",
+        "GET",
+        `repos/{owner}/{repo}/issues?state=open&labels=${encodedLabel}&per_page=100&page=${page}`,
+        "--jq",
+        ".[] | {number: .number, title: .title, body: .body, url: .html_url, labels: [.labels[].name], createdAt: .created_at, isPullRequest: (.pull_request != null)}",
+      ],
+      { encoding: "utf-8" }
+    );
+    const batch = parseJsonLines(output);
+    items.push(...batch);
+    if (batch.length < 100) break;
+  }
+  return items;
 }
 
-function parseCliArgs(argv) {
+/**
+ * Pure: parses CLI arguments, validating `--update-issue` strictly.
+ * @param {string[]} argv
+ */
+export function parseCliArgs(argv) {
   const getValue = (flag) => {
     const idx = argv.indexOf(flag);
     return idx === -1 ? undefined : argv[idx + 1];
   };
+
+  let updateIssue;
+  const updateIdx = argv.indexOf("--update-issue");
+  if (updateIdx !== -1) {
+    const raw = argv[updateIdx + 1];
+    if (!raw || raw.startsWith("-") || !/^[1-9]\d*$/.test(raw)) {
+      throw new Error(
+        `--update-issue requires a positive integer issue number, got ${JSON.stringify(raw)}`
+      );
+    }
+    updateIssue = raw;
+  }
+
   return {
     json: argv.includes("--json"),
     markdown: argv.includes("--markdown"),
     staleFile: getValue("--stale-file") ?? DEFAULT_STALE_FILE,
-    updateIssue: getValue("--update-issue"),
+    updateIssue,
   };
 }
 
@@ -444,9 +481,6 @@ function run() {
   const markdown = renderHumanTriageDigest(grouped, { generatedAt });
 
   if (opts.updateIssue !== undefined) {
-    if (!/^\d+$/.test(opts.updateIssue)) {
-      throw new Error(`--update-issue requires a positive issue number, got "${opts.updateIssue}"`);
-    }
     execFileSync(
       "gh",
       ["api", "-X", "PATCH", `repos/{owner}/{repo}/issues/${opts.updateIssue}`, "-F", "body=@-"],

@@ -312,27 +312,49 @@ describe("runPromote", () => {
     expect(labeled).toEqual([2]);
   });
 
-  it("removes the blocked label when promoting an issue that carried blocked (#12862)", async () => {
+  it("removes the blocked label BEFORE adding ready when promoting an issue that carried blocked (#12862)", async () => {
     const issues = [
       makeIssue({ number: 1, body: "Blocked on: #10", labels: [{ name: "blocked" }] }),
       makeIssue({ number: 2, body: "Depends on: #10", labels: [] }),
+    ];
+    const calls = [];
+    const promoted = await runPromote({
+      listOpenIssues: async () => issues,
+      getIssueState: async () => "closed",
+      labelReady: async (number) => {
+        calls.push(`labelReady:${number}`);
+      },
+      unlabelBlocked: async (number) => {
+        calls.push(`unlabelBlocked:${number}`);
+      },
+      log: () => {},
+    });
+    expect(promoted).toEqual([1, 2]);
+    expect(calls).toEqual(["unlabelBlocked:1", "labelReady:1", "labelReady:2"]);
+  });
+
+  it("isolates an unlabelBlocked failure and does not call labelReady for the failed issue", async () => {
+    const issues = [
+      makeIssue({ number: 1, body: "Blocked on: #10", labels: [{ name: "blocked" }] }),
+      makeIssue({ number: 2, body: "Blocked on: #10", labels: [{ name: "blocked" }] }),
     ];
     const labeled = [];
     const unblocked = [];
     const promoted = await runPromote({
       listOpenIssues: async () => issues,
       getIssueState: async () => "closed",
+      unlabelBlocked: async (number) => {
+        if (number === 1) throw new Error("API 500");
+        unblocked.push(number);
+      },
       labelReady: async (number) => {
         labeled.push(number);
       },
-      unlabelBlocked: async (number) => {
-        unblocked.push(number);
-      },
       log: () => {},
     });
-    expect(promoted).toEqual([1, 2]);
-    expect(labeled).toEqual([1, 2]);
-    expect(unblocked).toEqual([1]);
+    expect(promoted).toEqual([2]);
+    expect(unblocked).toEqual([2]);
+    expect(labeled).toEqual([2]);
   });
 
   it("does not call labelReady or unlabelBlocked in dry-run mode", async () => {

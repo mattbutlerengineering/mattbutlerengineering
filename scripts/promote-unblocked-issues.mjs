@@ -201,10 +201,12 @@ export async function runPromote({
       continue;
     }
     try {
-      await labelReady(issue.number);
+      // Remove `blocked` BEFORE adding `ready` so a transient failure cannot
+      // leave an issue stuck carrying both labels simultaneously.
       if (wasBlocked) {
         await unlabelBlocked(issue.number);
       }
+      await labelReady(issue.number);
       log(`promoted #${issue.number} to ready${wasBlocked ? " (removed blocked)" : ""}`);
       promoted.push(issue.number);
     } catch (err) {
@@ -281,11 +283,19 @@ async function run() {
       );
     },
     unlabelBlocked: async (number) => {
-      execFileSync(
-        "gh",
-        ["api", "-X", "DELETE", `repos/{owner}/{repo}/issues/${number}/labels/blocked`],
-        { stdio: "inherit" }
-      );
+      try {
+        execFileSync(
+          "gh",
+          ["api", "-X", "DELETE", `repos/{owner}/{repo}/issues/${number}/labels/blocked`],
+          { encoding: "utf-8", stdio: ["ignore", "pipe", "pipe"] }
+        );
+      } catch (err) {
+        // HTTP 404 means the `blocked` label was already removed concurrently —
+        // treat as idempotent success so `labelReady` still runs.
+        const detail = `${err?.stderr ?? ""}\n${err?.stdout ?? ""}\n${err?.message ?? ""}`;
+        if (/\b404\b|not found/i.test(detail)) return;
+        throw err;
+      }
     },
     dryRun,
     log: (msg) => process.stdout.write(`[promote-unblocked-issues] ${msg}\n`),
