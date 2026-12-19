@@ -820,4 +820,52 @@ describe("WalkInDialog", () => {
       expect(defaultProps.onClose).not.toHaveBeenCalled();
     });
   });
+
+  describe("suggested tables", () => {
+    it("shows top pick and runner-up with one-line reasons and lets host quick-select or override", async () => {
+      render(<WalkInDialog {...defaultProps} />);
+
+      const strip = screen.getByTestId("suggested-tables");
+      expect(strip).toHaveTextContent("Table 1");
+      expect(strip).toHaveTextContent("Table 2");
+      expect(strip).toHaveTextContent(/exact fit/i);
+
+      // Quick-select runner-up (Table 2)
+      fireEvent.click(screen.getByRole("button", { name: /Table 2/ }));
+      expect(screen.getByRole("combobox", { name: /table/i })).toHaveTextContent(
+        "Table 2 (seats 4)"
+      );
+
+      // Host can still override via the Table Select to Table 4
+      fireEvent.click(screen.getByRole("combobox", { name: /table/i }));
+      fireEvent.click(screen.getByRole("option", { name: "Table 4 (seats 8)" }));
+      expect(screen.getByRole("combobox", { name: /table/i })).toHaveTextContent(
+        "Table 4 (seats 8)"
+      );
+    });
+
+    it("avoids tables with conflicting upcoming bookings when reservations are passed", () => {
+      const now = Date.now();
+      render(
+        <WalkInDialog
+          {...defaultProps}
+          reservations={[
+            {
+              id: "r-conflict",
+              date: "2026-12-15",
+              startTime: new Date(now + 20 * 60_000).toISOString(),
+              endTime: new Date(now + 110 * 60_000).toISOString(),
+              partySize: 2,
+              status: "CONFIRMED",
+              tableId: "table-1",
+            } as never,
+          ]}
+        />
+      );
+
+      const strip = screen.getByTestId("suggested-tables");
+      expect(strip).not.toHaveTextContent("Table 1");
+      expect(strip).toHaveTextContent("Table 2");
+    });
+  });
 });

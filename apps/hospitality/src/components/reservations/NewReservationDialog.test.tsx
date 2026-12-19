@@ -629,4 +629,53 @@ describe("NewReservationDialog", () => {
       expect(defaultProps.onClose).toHaveBeenCalledOnce();
     });
   });
+
+  describe("suggested tables", () => {
+    it("shows top pick and runner-up with one-line reasons and lets host quick-select or override", () => {
+      render(<NewReservationDialog {...defaultProps} />);
+      fireEvent.change(screen.getByLabelText(/start time/i), { target: { value: "18:30" } });
+
+      const strip = screen.getByTestId("suggested-tables");
+      expect(strip).toHaveTextContent("Table 1");
+      expect(strip).toHaveTextContent("Table 2");
+      expect(strip).toHaveTextContent(/exact fit/i);
+
+      // Quick-select runner-up (Table 2)
+      fireEvent.click(screen.getByRole("button", { name: /Table 2/ }));
+      expect(screen.getByRole("combobox", { name: /table/i })).toHaveTextContent(
+        "Table 2 (seats 4)"
+      );
+
+      // Host can still override via the Table Select to Table 4
+      fireEvent.click(screen.getByRole("combobox", { name: /table/i }));
+      fireEvent.click(screen.getByRole("option", { name: "Table 4 (seats 8)" }));
+      expect(screen.getByRole("combobox", { name: /table/i })).toHaveTextContent(
+        "Table 4 (seats 8)"
+      );
+    });
+
+    it("excludes tables conflicting with existing reservations at the selected time", () => {
+      render(
+        <NewReservationDialog
+          {...defaultProps}
+          reservations={[
+            {
+              id: "r-booked",
+              date: "2026-04-10",
+              startTime: new Date("2026-04-10T18:30:00").toISOString(),
+              endTime: new Date("2026-04-10T20:00:00").toISOString(),
+              partySize: 2,
+              status: "CONFIRMED",
+              tableId: "table-1",
+            } as never,
+          ]}
+        />
+      );
+      fireEvent.change(screen.getByLabelText(/start time/i), { target: { value: "18:30" } });
+
+      const strip = screen.getByTestId("suggested-tables");
+      expect(strip).not.toHaveTextContent("Table 1");
+      expect(strip).toHaveTextContent("Table 2");
+    });
+  });
 });

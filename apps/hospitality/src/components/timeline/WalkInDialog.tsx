@@ -1,8 +1,16 @@
-import { useState, useCallback, useEffect, useId, useRef } from "react";
+import { useState, useCallback, useEffect, useId, useMemo, useRef } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { Button, Dialog, Input, Select, Stack, Text } from "@mattbutlerengineering/rialto";
-import type { Guest, Occasion, SeatingPreference, Table, WalkInRequest } from "@mbe/types";
+import { inferGuestUsualTableId, suggestTables } from "@mbe/availability";
+import type {
+  Guest,
+  Occasion,
+  Reservation,
+  SeatingPreference,
+  Table,
+  WalkInRequest,
+} from "@mbe/types";
 import { ErrorRetryBanner } from "../ErrorRetryBanner.js";
 import { LiveStatus } from "../LiveStatus.js";
 import { GuestLookup } from "../crm/GuestLookup.js";
@@ -21,11 +29,15 @@ import { FormChatToggle } from "../form-chat/FormChatToggle.js";
 import { useFormChat } from "../form-chat/useFormChat.js";
 import { useFormOffer } from "../form-chat/useFormOffer.js";
 import { createWalkInChatAdapter } from "./walk-in-chat-adapter.js";
+import { TableSuggestionList } from "../seating/TableSuggestionList.js";
+import { toSuggestBookings } from "../seating/suggestion-reason.js";
 import styles from "./WalkInDialog.module.css";
 
 interface WalkInDialogProps {
   tables: Table[];
   venueId: string;
+  /** Today's reservations for booking-fit and section-balance table suggestions. */
+  reservations?: readonly Reservation[];
   /** Rejects on failure — the dialog owns showing it (architecture § Dialog contracts). */
   onConfirm: (data: WalkInRequest) => Promise<void>;
   onClose: () => void;
@@ -48,14 +60,28 @@ function findBestTable(tables: Table[], partySize: number): string {
  * when the server says the form is the problem. Focus return on close is the page's
  * (`useFocusAfter`, captured at event time), so there is no restore code here.
  */
-export function WalkInDialog({ tables, venueId, onConfirm, onClose }: WalkInDialogProps) {
+export function WalkInDialog({
+  tables,
+  venueId,
+  reservations,
+  onConfirm,
+  onClose,
+}: WalkInDialogProps) {
   const { t } = useTranslation();
   const api = useApiClient();
+  // Snapshot of dialog open instant so suggestion ranking stays pure across renders.
+  const [openedAt] = useState(() => new Date());
   // Guests the chat's validation resolved, so its commit can hand the same one to `handlePick`.
   const [chatGuestCache] = useState(() => new Map<string, Guest>());
   const [partySize, setPartySize] = useState(2);
   const [otherPartySize, setOtherPartySize] = useState("");
-  const [tableId, setTableId] = useState<string>(() => findBestTable(tables, 2));
+  const [tableId, setTableId] = useState<string>(() => {
+    const bookings = toSuggestBookings(reservations);
+    return (
+      suggestTables({ tables, partySize: 2, at: new Date(), bookings, limit: 1 })[0]?.tableId ??
+      findBestTable(tables, 2)
+    );
+  });
   const [occasion, setOccasion] = useState<Occasion>("none");
   const [seatingPreference, setSeatingPreference] = useState<SeatingPreference>("no_preference");
   const [isLoading, setIsLoading] = useState(false);
@@ -106,6 +132,23 @@ export function WalkInDialog({ tables, venueId, onConfirm, onClose }: WalkInDial
   const noTableFits = availableTables.length === 0;
   const otherSizeInvalid = isOtherPartySizeInvalid(otherPartySize);
 
+  const suggestBookings = useMemo(() => toSuggestBookings(reservations), [reservations]);
+  const usualTableId = useMemo(
+    () => inferGuestUsualTableId(pickedGuest?.reservations),
+    [pickedGuest?.reservations]
+  );
+  const suggestions = useMemo(
+    () =>
+      suggestTables({
+        tables,
+        partySize,
+        at: openedAt,
+        bookings: suggestBookings,
+        preference: { seatingPreference, preferredTableId: usualTableId },
+      }),
+    [tables, partySize, openedAt, suggestBookings, seatingPreference, usualTableId]
+  );
+
   const tableOptions = availableTables.map((table) => ({
     value: table.id,
     label: t("timeline.walkInDialog.tableOption", { name: table.name, capacity: table.capacity }),
@@ -114,9 +157,17 @@ export function WalkInDialog({ tables, venueId, onConfirm, onClose }: WalkInDial
   const handlePartySizeChange = useCallback(
     (size: number) => {
       setPartySize(size);
-      setTableId(findBestTable(tables, size));
+      const top = suggestTables({
+        tables,
+        partySize: size,
+        at: openedAt,
+        bookings: suggestBookings,
+        preference: { seatingPreference, preferredTableId: usualTableId },
+        limit: 1,
+      })[0];
+      setTableId(top?.tableId ?? findBestTable(tables, size));
     },
-    [tables]
+    [tables, openedAt, suggestBookings, seatingPreference, usualTableId]
   );
 
   const chatAdapter = createWalkInChatAdapter({
@@ -290,16 +341,25 @@ export function WalkInDialog({ tables, venueId, onConfirm, onClose }: WalkInDial
                   {t("timeline.walkInDialog.nothingFree", { size: partySize })}
                 </Text>
               ) : (
-                <FilledField filled={filled("tableId")} label={t("timeline.walkInDialog.table")}>
-                  <Select
-                    ref={tableFieldRef}
-                    label={t("timeline.walkInDialog.table")}
-                    value={tableId}
-                    onChange={setTableId}
+                <>
+                  <FilledField filled={filled("tableId")} label={t("timeline.walkInDialog.table")}>
+                    <Select
+                      ref={tableFieldRef}
+                      label={t("timeline.walkInDialog.table")}
+                      value={tableId}
+                      onChange={setTableId}
+                      disabled={isLoading}
+                      options={tableOptions}
+                    />
+                  </FilledField>
+                  <TableSuggestionList
+                    suggestions={suggestions}
+                    tables={tables}
+                    selectedTableId={tableId}
                     disabled={isLoading}
-                    options={tableOptions}
+                    onSelect={(chosen) => setTableId(chosen.id)}
                   />
-                </FilledField>
+                </>
               )}
 
               <FilledField

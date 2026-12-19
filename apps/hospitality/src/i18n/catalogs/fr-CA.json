@@ -5749,5 +5749,34 @@
       "seatLabel": "Installer {{name}}, groupe de {{size}}",
       "notSeatable": "{{name}} ne peut pas être installé : la réservation n'est plus active."
     }
+  },
+  "suggestedTable": {
+    "heading": "Tables suggérées",
+    "forParty": "Suggérées pour {{name}} ({{size}})",
+    "topPick": "Meilleur choix",
+    "runnerUp": "2e choix",
+    "selectAria": "{{rank}} : {{table}} — {{reason}}",
+    "reason": {
+      "usualTable": "Table habituelle du client",
+      "matchesPreference": "Correspond à la préférence : {{preference}}",
+      "preferredSection": "Dans la section préférée",
+      "exactFitQuietSection": "Capacité exacte · section plus calme",
+      "exactFitClear": "Capacité exacte · libre ensuite",
+      "exactFitBeforeNext": "Capacité exacte · libre {{minutes}} min avant la prochaine réservation",
+      "exactFit": "Capacité exacte",
+      "bestFitQuietSection_one": "Meilleur ajustement (+{{count}} place) · section plus calme",
+      "bestFitQuietSection_many": "Meilleur ajustement (+{{count}} de places) · section plus calme",
+      "bestFitQuietSection_other": "Meilleur ajustement (+{{count}} places) · section plus calme",
+      "bestFitClear_one": "Meilleur ajustement (+{{count}} place) · libre ensuite",
+      "bestFitClear_many": "Meilleur ajustement (+{{count}} de places) · libre ensuite",
+      "bestFitClear_other": "Meilleur ajustement (+{{count}} places) · libre ensuite",
+      "bestFitBeforeNext_one": "Meilleur ajustement (+{{count}} place) · {{minutes}} min avant la prochaine réservation",
+      "bestFitBeforeNext_many": "Meilleur ajustement (+{{count}} de places) · {{minutes}} min avant la prochaine réservation",
+      "bestFitBeforeNext_other": "Meilleur ajustement (+{{count}} places) · {{minutes}} min avant la prochaine réservation",
+      "bestFit_one": "Meilleur ajustement (+{{count}} place)",
+      "bestFit_many": "Meilleur ajustement (+{{count}} de places)",
+      "bestFit_other": "Meilleur ajustement (+{{count}} places)",
+      "tightTurn": "Rotation serrée — prochaine réservation dans {{minutes}} min"
+    }
   }
 }

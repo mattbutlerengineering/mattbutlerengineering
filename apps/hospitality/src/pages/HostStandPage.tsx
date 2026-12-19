@@ -8,6 +8,7 @@ import type {
   TableDisplayStatus,
   WaitlistEntry,
 } from "@mbe/types";
+import { suggestTables } from "@mbe/availability";
 import { EmptyState, Skeleton, SkeletonGroup, Text, useToast } from "@mattbutlerengineering/rialto";
 import { useVenue } from "../contexts/VenueContext.js";
 import { useFloorPlans } from "../hooks/useFloorPlans.js";
@@ -35,6 +36,11 @@ import { SeatDialog } from "../components/host-stand/SeatDialog.js";
 import { usePickUpPlace, type PickUpEvent } from "../components/host-stand/usePickUpPlace.js";
 import { useSeatDrag, type SeatDragCancelReason } from "../components/host-stand/useSeatDrag.js";
 import { useTextGuest, type NotifyOutcome } from "../components/host-stand/useTextGuest.js";
+import { TableSuggestionList } from "../components/seating/TableSuggestionList.js";
+import {
+  formatSuggestionReason,
+  toSuggestBookings,
+} from "../components/seating/suggestion-reason.js";
 import styles from "./HostStandPage.module.css";
 
 const MINUTE_MS = 60_000;
@@ -129,6 +135,10 @@ export function HostStandPage() {
   } | null>(null);
   const [isSeating, setIsSeating] = useState(false);
   const [optimistic, setOptimistic] = useState<ReadonlySet<string>>(new Set());
+  const [selectedParty, setSelectedParty] = useState<{
+    kind: "waitlist" | "arrival";
+    id: string;
+  } | null>(null);
 
   const setOptimisticSeated = useCallback((tableId: string, seated: boolean) => {
     setOptimistic((current) => {
@@ -168,7 +178,10 @@ export function HostStandPage() {
 
   // Keyboard pick-up: every outcome goes through the page's one live region.
   const waiting = useMemo(
-    () => (waitlist.data ?? []).filter((e) => e.status === "waiting" || e.status === "notified"),
+    () =>
+      (waitlist.data ?? [])
+        .filter((e) => e.status === "waiting" || e.status === "notified")
+        .sort((a, b) => a.position - b.position),
     [waitlist.data]
   );
   const focusRow = useCallback(
@@ -316,6 +329,83 @@ export function HostStandPage() {
     return next;
   }, [statuses, optimistic]);
 
+  const activeParty = useMemo(() => {
+    if (seatDrag.drag) return { kind: "waitlist" as const, entry: seatDrag.drag.entry };
+    if (pick.picked) return { kind: "waitlist" as const, entry: pick.picked.entry };
+    if (selectedParty?.kind === "waitlist") {
+      const found = waiting.find((e) => e.id === selectedParty.id);
+      if (found) return { kind: "waitlist" as const, entry: found };
+    }
+    if (selectedParty?.kind === "arrival") {
+      const found = (reservations.data ?? []).find(
+        (r) => r.id === selectedParty.id && (r.status === "CONFIRMED" || r.status === "PENDING")
+      );
+      if (found) return { kind: "arrival" as const, reservation: found };
+    }
+    if (waiting[0]) return { kind: "waitlist" as const, entry: waiting[0] };
+    return null;
+  }, [seatDrag.drag, pick.picked, selectedParty, waiting, reservations.data]);
+
+  const activePartyId = activeParty
+    ? activeParty.kind === "waitlist"
+      ? activeParty.entry.id
+      : activeParty.reservation.id
+    : undefined;
+
+  const suggestions = useMemo(() => {
+    if (!activeParty || planTables.length === 0) return [];
+    const partySize =
+      activeParty.kind === "waitlist"
+        ? activeParty.entry.partySize
+        : activeParty.reservation.partySize;
+    const bookings = toSuggestBookings(
+      reservations.data,
+      activeParty.kind === "arrival" ? activeParty.reservation.id : undefined
+    );
+    return suggestTables({
+      tables: planTables,
+      partySize,
+      at: now,
+      bookings,
+      preference:
+        activeParty.kind === "arrival"
+          ? {
+              preferredTableId: activeParty.reservation.tableId,
+              seatingPreference: activeParty.reservation.seatingPreference,
+            }
+          : undefined,
+    });
+  }, [activeParty, planTables, reservations.data, now]);
+
+  const floorPlanSuggestions = useMemo(
+    () =>
+      suggestions.map((s) => ({
+        tableId: s.tableId,
+        rank: s.rank,
+        reason: formatSuggestionReason(t, s),
+      })),
+    [suggestions, t]
+  );
+
+  const suggestionHeading = activeParty
+    ? t("suggestedTable.forParty", {
+        name:
+          activeParty.kind === "waitlist"
+            ? activeParty.entry.guestName
+            : (activeParty.reservation.guestName ?? t("hostStand.panel.unnamed")),
+        size:
+          activeParty.kind === "waitlist"
+            ? activeParty.entry.partySize
+            : activeParty.reservation.partySize,
+      })
+    : undefined;
+
+  const handleSelectSuggestion = (chosen: Table) => {
+    if (!activeParty) return;
+    if (activeParty.kind === "waitlist") handleDrop(activeParty.entry, chosen);
+    else setPendingArrival({ reservation: activeParty.reservation, table: chosen });
+  };
+
   const queries = [plans, tables, waitlist, reservations];
   const failed = queries.find((q) => q.error);
   const loading = queries.some((q) => q.isLoading && q.data === undefined);
@@ -367,24 +457,34 @@ export function HostStandPage() {
         <div className={styles.layout}>
           <div className={styles.plan}>
             {plan && planTables.length > 0 ? (
-              <FloorPlanCanvas
-                floorPlan={plan}
-                tables={planTables}
-                onTableMove={noop}
-                onTableSelect={noop}
-                selectedTableId={null}
-                readOnly
-                tableStatuses={displayStatuses}
-                dragCandidateTableIds={seatDrag.candidateIds ?? pick.candidateIds}
-                focusTableId={pick.focusedTableId}
-                onCandidateKey={pick.picked ? handleCandidateKey : undefined}
-                onTableDrop={seatDrag.drop}
-                presence={presence}
-                onTableFocus={handleTableFocus}
-                isStale={isStale}
-                sections={[]}
-                walls={plan.layoutJson.walls}
-              />
+              <>
+                <TableSuggestionList
+                  suggestions={suggestions}
+                  tables={planTables}
+                  heading={suggestionHeading}
+                  formatTableLabel={tableLabel}
+                  onSelect={handleSelectSuggestion}
+                />
+                <FloorPlanCanvas
+                  floorPlan={plan}
+                  tables={planTables}
+                  onTableMove={noop}
+                  onTableSelect={noop}
+                  selectedTableId={null}
+                  readOnly
+                  tableStatuses={displayStatuses}
+                  dragCandidateTableIds={seatDrag.candidateIds ?? pick.candidateIds}
+                  focusTableId={pick.focusedTableId}
+                  onCandidateKey={pick.picked ? handleCandidateKey : undefined}
+                  onTableDrop={seatDrag.drop}
+                  presence={presence}
+                  onTableFocus={handleTableFocus}
+                  isStale={isStale}
+                  sections={[]}
+                  walls={plan.layoutJson.walls}
+                  suggestedTables={floorPlanSuggestions}
+                />
+              </>
             ) : (
               <EmptyState
                 heading={t("hostStand.noPlan.heading")}
@@ -406,6 +506,8 @@ export function HostStandPage() {
             onSeatAt={handleDrop}
             onPickUp={pick.pickUp}
             pickedEntryId={pick.pickedEntryId}
+            selectedPartyId={activePartyId}
+            onSelectParty={setSelectedParty}
             onSeatArrival={(reservation, table) =>
               table && setPendingArrival({ reservation, table })
             }
