@@ -7,12 +7,17 @@ import type { BookingWidgetApiClient } from "./PaymentStep.js";
 import type { DepositConfig } from "@mbe/types";
 import { ERROR_COPY } from "../../lib/describe-api-error.js";
 
+const capturedCardOptions = vi.hoisted(() => ({ current: null as unknown }));
+
 // Mock Stripe
 vi.mock("@stripe/react-stripe-js", () => ({
   Elements: ({ children }: { children: React.ReactNode }) => (
     <div data-testid="stripe-elements">{children}</div>
   ),
-  CardElement: () => <div data-testid="card-element" />,
+  CardElement: ({ options }: { options?: unknown }) => {
+    capturedCardOptions.current = options;
+    return <div data-testid="card-element" />;
+  },
   useStripe: vi.fn(),
   useElements: vi.fn(),
 }));
@@ -36,7 +41,13 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
     variant?: string;
   }) => (
     <button
-      data-testid={variant === "ghost" ? "back-button" : "pay-button"}
+      data-testid={
+        variant === "ghost"
+          ? "back-button"
+          : variant === "secondary"
+            ? "cancel-button"
+            : "pay-button"
+      }
       onClick={onClick}
       disabled={disabled}
     >
@@ -165,10 +176,26 @@ describe("PaymentStep", () => {
     expect(labelledContainer?.getAttribute("aria-labelledby")).toBe(label.id);
   });
 
-  it("offers no Back button: the deposit is being taken, so guest details cannot be re-entered", () => {
+  it("passes resolved concrete colors (never raw CSS var strings) to Stripe CardElement (#12869)", () => {
     render(<PaymentStep {...defaultProps} />);
-    expect(screen.queryByTestId("back-button")).toBeNull();
-    expect(screen.queryByText(/back/i)).toBeNull();
+    const opts = capturedCardOptions.current as {
+      style?: { base?: { color?: string; "::placeholder"?: { color?: string } } };
+    };
+    expect(opts?.style?.base?.color).toBeTruthy();
+    expect(opts?.style?.base?.color).not.toContain("var(");
+    expect(opts?.style?.base?.["::placeholder"]?.color).not.toContain("var(");
+  });
+
+  it("renders Back and Cancel escape hatches so guests are never trapped on payment (#12869)", () => {
+    const onBack = vi.fn();
+    const onCancel = vi.fn();
+    render(<PaymentStep {...defaultProps} onBack={onBack} onCancel={onCancel} />);
+
+    fireEvent.click(screen.getByTestId("back-button"));
+    expect(onBack).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByTestId("cancel-button"));
+    expect(onCancel).toHaveBeenCalledTimes(1);
   });
 
   it("shows loading state while processing", async () => {

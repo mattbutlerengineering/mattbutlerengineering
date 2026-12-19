@@ -11,6 +11,7 @@ import { useTranslation } from "react-i18next";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { useDepositCancellationTerms } from "./formatDepositCancellationTerms.js";
 import { describeApiError } from "../../lib/describe-api-error.js";
+import { buildStripeCardElementOptions } from "../../lib/stripe-card-style.js";
 import styles from "./PaymentStep.module.css";
 
 export type BookingWidgetApiClient = ReturnType<typeof createApiClient>;
@@ -29,6 +30,10 @@ export interface PaymentStepProps {
   onSuccess: (paymentIntentId: string) => void;
   /** Starting payment extends the hold once; called with its new expiry. */
   onHoldExtended: (expiresAt: string) => void;
+  /** Returns to guest details so the guest can review/edit details without losing the hold. */
+  onBack?: () => void;
+  /** Cancels checkout, releasing the hold and returning to the start of the booking flow. */
+  onCancel?: () => void;
   /** Confirming the booking after payment is under way. */
   finalizing?: boolean;
   /** Why confirming after payment failed, shown beside the card. */
@@ -44,6 +49,8 @@ interface CardFormProps {
   venueSlug: string;
   onSuccess: (paymentIntentId: string) => void;
   onHoldExtended: (expiresAt: string) => void;
+  onBack?: () => void;
+  onCancel?: () => void;
   finalizing: boolean;
   finalizeError: string | null;
 }
@@ -57,6 +64,8 @@ function CardForm({
   venueSlug,
   onSuccess,
   onHoldExtended,
+  onBack,
+  onCancel,
   finalizing,
   finalizeError,
 }: CardFormProps) {
@@ -123,8 +132,19 @@ function CardForm({
     }
   }, [stripe, elements, api, venueSlug, holdId, guest, onSuccess, onHoldExtended, t]);
 
+  const busy = isProcessing || finalizing;
+  const cardElementOptions = buildStripeCardElementOptions();
+
   return (
     <div className={styles.container}>
+      {onBack && (
+        <div className={styles.topBar}>
+          <Button variant="ghost" size="sm" type="button" onClick={onBack} disabled={busy}>
+            {t("bookingWidget.back")}
+          </Button>
+        </div>
+      )}
+
       <div className={styles.depositSummary}>
         <Text variant="label" as="h3">
           {t("bookingWidget.payment.depositRequired")}
@@ -171,29 +191,22 @@ function CardForm({
           aria-labelledby="card-details-label"
           data-testid="card-details-element"
         >
-          <CardElement
-            options={{
-              style: {
-                base: {
-                  fontSize: "16px",
-                  color: "var(--rialto-text-primary)",
-                  "::placeholder": { color: "var(--rialto-text-tertiary)" },
-                },
-              },
-            }}
-          />
+          <CardElement options={cardElementOptions} />
         </div>
       </div>
 
-      <Button
-        variant="primary"
-        onClick={handleSubmit}
-        disabled={!stripe || isProcessing || finalizing}
-      >
-        {isProcessing || finalizing
-          ? t("bookingWidget.payment.processing")
-          : t("bookingWidget.payment.authorize", { amount: displayAmount })}
-      </Button>
+      <div className={styles.actions}>
+        <Button variant="primary" onClick={handleSubmit} disabled={!stripe || busy}>
+          {busy
+            ? t("bookingWidget.payment.processing")
+            : t("bookingWidget.payment.authorize", { amount: displayAmount })}
+        </Button>
+        {onCancel && (
+          <Button variant="secondary" type="button" onClick={onCancel} disabled={busy}>
+            {t("bookingWidget.payment.cancel")}
+          </Button>
+        )}
+      </div>
     </div>
   );
 }
@@ -214,6 +227,8 @@ export function PaymentStep(props: PaymentStepProps) {
         venueSlug={props.venueSlug}
         onSuccess={props.onSuccess}
         onHoldExtended={props.onHoldExtended}
+        onBack={props.onBack}
+        onCancel={props.onCancel}
         finalizing={props.finalizing ?? false}
         finalizeError={props.finalizeError ?? null}
       />

@@ -192,6 +192,31 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
       </div>
     );
   },
+  Select: ({
+    label,
+    value,
+    onChange,
+    options = [],
+  }: {
+    label?: string;
+    value?: string;
+    onChange?: (value: string) => void;
+    options?: Array<{ value: string; label: string }>;
+  }) => {
+    const id = label?.replace(/\s+/g, "-").toLowerCase() || "select";
+    return (
+      <div>
+        <label htmlFor={id}>{label}</label>
+        <select id={id} value={value ?? ""} onChange={(e) => onChange?.(e.target.value)}>
+          {options.map((opt) => (
+            <option key={opt.value} value={opt.value}>
+              {opt.label}
+            </option>
+          ))}
+        </select>
+      </div>
+    );
+  },
   Icon: () => <div />,
 }));
 
@@ -1131,7 +1156,7 @@ describe("BookingWidget", () => {
       });
       expect(screen.queryByRole("heading", { name: "Reservation Confirmed!" })).toBeNull();
       expect(screen.getByText("Checking your reservation…")).toBeDefined();
-      expect(screen.queryByText("Cancel Reservation")).toBeNull();
+      expect(screen.queryByText("Manage Reservation")).toBeNull();
 
       showPage(true);
 
@@ -1139,7 +1164,7 @@ describe("BookingWidget", () => {
         await screen.findByRole("heading", { name: "This reservation has been cancelled." })
       ).toBeDefined();
       expect(screen.queryByRole("heading", { name: "Reservation Confirmed!" })).toBeNull();
-      expect(screen.queryByText("Cancel Reservation")).toBeNull();
+      expect(screen.queryByText("Manage Reservation")).toBeNull();
       expect(screen.getByText("Make Another Reservation")).toBeDefined();
     });
 
@@ -1164,7 +1189,7 @@ describe("BookingWidget", () => {
       expect(await screen.findByRole("heading", { name: "Reservation Confirmed!" })).toBeDefined();
       expect(screen.getByText(/7:30\s*PM/)).toBeDefined();
       expect(screen.queryByText(/6:00\s*PM/)).toBeNull();
-      expect(screen.getByText("Cancel Reservation")).toBeDefined();
+      expect(screen.getByText("Manage Reservation")).toBeDefined();
     });
   });
 

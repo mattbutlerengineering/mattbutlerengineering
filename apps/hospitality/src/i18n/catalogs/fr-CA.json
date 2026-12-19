@@ -1818,6 +1818,7 @@
       "cardDetails": "Renseignements de la carte",
       "processing": "Traitement...",
       "authorize": "Autoriser {{amount}}",
+      "cancel": "Annuler",
       "errorTitle": "Le paiement n’a pas abouti",
       "sessionExpired": "Votre session de réservation a expiré. Veuillez recommencer votre réservation.",
       "failed": "Le paiement a échoué"
@@ -1841,6 +1842,7 @@
       "cancellationPolicy": "Politique d’annulation",
       "contactLine": "Aucun courriel ni texto de confirmation n’est envoyé pour cette réservation, alors conservez ces détails. L’établissement a {{contact}} à votre réservation.",
       "cancel": "Annuler la réservation",
+      "manage": "Gérer la réservation",
       "another": "Faire une autre réservation",
       "checking": "Vérification de votre réservation…",
       "cancelledStamp": "Annulée",

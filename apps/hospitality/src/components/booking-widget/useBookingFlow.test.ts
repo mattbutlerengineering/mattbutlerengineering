@@ -1737,4 +1737,89 @@ describe("useBookingFlow", () => {
       expect(deriveStepKeys(true)).toContain("payment");
     });
   });
+
+  describe("payment escape hatch and occasion/seating threading (#12869)", () => {
+    it("forwards occasion and seatingPreference when confirming a hold", async () => {
+      const fakeApi = makeFakeApi();
+      const { result } = renderHook(() =>
+        useBookingFlow({
+          api: fakeApi as unknown as BookingWidgetApiClient,
+          venueSlug: DEFAULT_SLUG,
+        })
+      );
+
+      act(() => result.current.actions.setSelectedDate("2026-06-01"));
+      act(() => result.current.actions.goToTimeSlot());
+      await waitFor(() => expect(result.current.data.slotsLoading).toBe(false));
+      await act(() => result.current.actions.selectSlotAndHold(mockSlot));
+
+      await act(() =>
+        result.current.actions.confirmReservation({
+          name: "Jane Doe",
+          email: "jane@example.com",
+          phone: "",
+          notes: "Window please",
+          occasion: "anniversary",
+          seatingPreference: "window",
+        })
+      );
+
+      expect(fakeApi.holds.confirmForVenue).toHaveBeenCalledWith(DEFAULT_SLUG, mockHold.id, {
+        guestName: "Jane Doe",
+        guestEmail: "jane@example.com",
+        guestPhone: undefined,
+        notes: "Window please",
+        occasion: "anniversary",
+        seatingPreference: "window",
+        locale: "en-US",
+      });
+    });
+
+    it("returns from payment to guest-details without dropping the active hold", async () => {
+      const fakeApi = makeFakeApi();
+      fakeApi.venues.getPublicConfig.mockResolvedValue({
+        name: "Test Venue",
+        slug: DEFAULT_SLUG,
+        ianaTimezone: "UTC",
+        currencyCode: "USD",
+        operatingHours: null,
+        settings: {},
+        deposit: {
+          enabled: true,
+          depositType: "flat",
+          amountCents: 2500,
+          freeCancellationHours: 24,
+          lateCancellationFeePercent: 50,
+          noShowFeePercent: 100,
+        },
+      });
+      const { result } = renderHook(() =>
+        useBookingFlow({
+          api: fakeApi as unknown as BookingWidgetApiClient,
+          venueSlug: DEFAULT_SLUG,
+          stripePublishableKey: "pk_test_123",
+        })
+      );
+      await waitFor(() => expect(result.current.data.depositRequired).toBe(true));
+
+      act(() => result.current.actions.setSelectedDate("2026-06-01"));
+      act(() => result.current.actions.goToTimeSlot());
+      await waitFor(() => expect(result.current.data.slotsLoading).toBe(false));
+      await act(() => result.current.actions.selectSlotAndHold(mockSlot));
+      await act(() =>
+        result.current.actions.confirmReservation({
+          name: "Jane Doe",
+          email: "jane@example.com",
+          phone: "",
+          notes: "",
+        })
+      );
+      expect(result.current.state).toBe("payment");
+
+      act(() => result.current.actions.goToGuestDetails());
+      expect(result.current.state).toBe("guest-details");
+      expect(result.current.data.hold).toEqual(mockHold);
+      expect(result.current.data.guestDetails.name).toBe("Jane Doe");
+    });
+  });
 });

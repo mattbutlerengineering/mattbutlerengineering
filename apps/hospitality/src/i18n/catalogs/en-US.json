@@ -1774,6 +1774,7 @@
       "cardDetails": "Card Details",
       "processing": "Processing...",
       "authorize": "Authorize {{amount}}",
+      "cancel": "Cancel",
       "errorTitle": "Payment didn't go through",
       "sessionExpired": "Your booking session has expired. Please start your booking again.",
       "failed": "Payment failed"
@@ -1796,6 +1797,7 @@
       "cancellationPolicy": "Cancellation Policy",
       "contactLine": "No confirmation email or text is sent for this booking, so save these details. The venue has {{contact}} on your reservation.",
       "cancel": "Cancel Reservation",
+      "manage": "Manage Reservation",
       "another": "Make Another Reservation",
       "checking": "Checking your reservation…",
       "cancelledStamp": "Cancelled",

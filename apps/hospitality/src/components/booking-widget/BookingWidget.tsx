@@ -349,6 +349,8 @@ export function BookingWidget({
             stripePublishableKey={stripePublishableKey}
             onSuccess={actions.handleDepositSuccess}
             onHoldExtended={actions.handleHoldExtended}
+            onBack={actions.goToGuestDetails}
+            onCancel={actions.goToDateParty}
             finalizing={data.confirmLoading}
             finalizeError={data.confirmError}
           />

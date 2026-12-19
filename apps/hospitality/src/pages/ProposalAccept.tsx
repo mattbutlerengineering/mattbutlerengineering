@@ -9,6 +9,7 @@ import { Button, Stack, Text } from "@mattbutlerengineering/rialto";
 import { ApiClientError, type ProposalAcceptResult } from "@mbe/api-client";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner.js";
 import { describeApiError } from "../lib/describe-api-error.js";
+import { buildStripeCardElementOptions } from "../lib/stripe-card-style.js";
 import { formatCurrencyFromCents } from "../utils/format.js";
 import styles from "./ProposalAccept.module.css";
 
@@ -122,17 +123,7 @@ function CardForm({ due, onPaid }: { due: PaymentDue; onPaid: () => void }) {
         {t("bookingWidget.payment.cardDetails")}
       </Text>
       <div className={styles.card} aria-labelledby="proposal-card-label">
-        <CardElement
-          options={{
-            style: {
-              base: {
-                fontSize: "16px",
-                color: "var(--rialto-text-primary)",
-                "::placeholder": { color: "var(--rialto-text-tertiary)" },
-              },
-            },
-          }}
-        />
+        <CardElement options={buildStripeCardElementOptions()} />
       </div>
       <Button onClick={() => void pay()} disabled={!stripe || busy}>
         {busy

@@ -7,6 +7,8 @@ import type {
   ReservationHold,
   CreateHoldRequest,
   ConfirmHoldRequest,
+  Occasion,
+  SeatingPreference,
   Reservation,
   AvailabilityConfigState,
   AvailabilityConfigSaveResult,
@@ -666,6 +668,8 @@ export class HoldsClient {
       guestEmail?: string;
       guestPhone?: string;
       notes?: string;
+      occasion?: Occasion;
+      seatingPreference?: SeatingPreference;
       /** The guest's widget locale tag; later notices are written in it. */
       locale?: string;
     }

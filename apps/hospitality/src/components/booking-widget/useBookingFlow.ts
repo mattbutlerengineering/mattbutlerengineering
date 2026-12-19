@@ -165,6 +165,8 @@ type BookingFlowAction =
   | { type: "CONFIRM_SUCCESS_NO_DEPOSIT"; reservation: Reservation; manageToken: string | null }
   /** Payment comes before confirmation (ADR-040): the hold is kept while the deposit is taken. */
   | { type: "GO_TO_PAYMENT" }
+  /** Return from payment to guest details while keeping the hold and details intact. */
+  | { type: "GO_TO_GUEST_DETAILS" }
   /** Starting payment extends the hold once; the server answers with its new expiry. */
   | { type: "HOLD_EXTENDED"; expiresAt: string }
   | {
@@ -281,6 +283,8 @@ function confirmBody(details: GuestDetails, locale: string) {
     guestEmail: details.email || undefined,
     guestPhone: details.phone || undefined,
     notes: details.notes || undefined,
+    ...(details.occasion ? { occasion: details.occasion } : {}),
+    ...(details.seatingPreference ? { seatingPreference: details.seatingPreference } : {}),
     locale,
   };
 }
@@ -476,6 +480,12 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
         data: { ...state.data, confirmLoading: false, confirmError: null, depositRequired: true },
       };
 
+    case "GO_TO_GUEST_DETAILS":
+      return {
+        step: "guest-details",
+        data: { ...state.data, confirmLoading: false, confirmError: null },
+      };
+
     case "HOLD_EXTENDED":
       if (!state.data.hold) return state;
       return {
@@ -660,6 +670,7 @@ export interface BookingFlowActions {
   setPartySize: (size: number) => void;
   goToTimeSlot: () => void;
   goToDateParty: () => void;
+  goToGuestDetails: () => void;
   selectSlotAndHold: (slot: TimeSlot) => Promise<void>;
   /** Hold the table picked on the Choose Your Table step; `null` is "Any table". */
   chooseTable: (tableId: string | null) => Promise<void>;
@@ -925,6 +936,10 @@ export function useBookingFlow({
     }
     dispatch({ type: "GO_TO_DATE_PARTY" });
   }, [flowState.data.hold, releaseHold]);
+
+  const goToGuestDetails = useCallback(() => {
+    dispatch({ type: "GO_TO_GUEST_DETAILS" });
+  }, []);
 
   /** The venue's free tables that fit the party for `slot`; null when the step should be skipped. */
   const fetchTableChoices = useCallback(
@@ -1306,6 +1321,7 @@ export function useBookingFlow({
       setPartySize,
       goToTimeSlot,
       goToDateParty,
+      goToGuestDetails,
       selectSlotAndHold,
       chooseTable,
       confirmReservation,
