@@ -222,7 +222,7 @@ export const Tabs = forwardRef<HTMLDivElement, TabsProps>(
 
           {/* Sliding gold indicator */}
           <motion.div
-            layout={shouldReduceMotion ? false : true}
+            layout={!shouldReduceMotion}
             className={styles.indicator}
             style={{ left: indicator.left, width: indicator.width }}
             transition={motionPreset.spring}

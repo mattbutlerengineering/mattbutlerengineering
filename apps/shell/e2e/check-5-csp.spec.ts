@@ -46,6 +46,7 @@ test("check 5: no CSP violations across two apps and lazy chunks, policy never w
     document.head.appendChild(s);
     let evalBlocked = false;
     try {
+      // eslint-disable-next-line no-new-func -- deliberately probes whether the CSP blocks eval
       new Function("return 1")();
     } catch {
       evalBlocked = true;

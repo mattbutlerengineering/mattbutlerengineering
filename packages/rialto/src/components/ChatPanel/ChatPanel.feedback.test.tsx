@@ -210,7 +210,7 @@ describe("ChatPanel reply rating (#11650)", () => {
 
   it("shows no control on a reply without a trace id", async () => {
     renderPanel({
-      stream: async function* () {
+      async *stream() {
         yield { type: "text", content: "Four covers at seven." };
       },
     });

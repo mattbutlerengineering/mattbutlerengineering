@@ -193,7 +193,7 @@ export const Sidebar = forwardRef<HTMLElement, SidebarProps>(
       <motion.nav
         ref={ref}
         aria-label={messages.sidebarNavigation}
-        layout={shouldReduceMotion ? false : true}
+        layout={!shouldReduceMotion}
         transition={motionPreset.spring}
         {...(props as React.ComponentProps<typeof motion.nav>)}
         className={cn(styles.sidebar, className)}

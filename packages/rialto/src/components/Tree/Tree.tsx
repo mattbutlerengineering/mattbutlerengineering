@@ -398,7 +398,6 @@ export const Tree = forwardRef<HTMLDivElement, TreeProps>(
                 typeAheadRef.current = "";
               }, 500);
             }
-            return;
           }
         }
       },
