@@ -263,12 +263,10 @@ export interface RialtoMessages {
   readonly earlierMessages: string;
   /** ChatPanel: expands a long reply collapsed to a bounded height. */
   readonly chatShowMore: string;
-  /** ChatPanel: collapses an expanded long reply. */
+  /** ChatPanel: collapses an expanded long reply or long list. */
   readonly chatShowLess: string;
   /** ChatPanel: reveals the rest of a long list in a reply; `count` items are hidden. */
   readonly chatShowMoreItems: (count: number) => string;
-  /** ChatPanel: hides the extra items of an expanded long list. */
-  readonly chatShowFewerItems: string;
   /** ChatPanel: why New chat is disabled while a confirmed write is in flight. */
   readonly chatSaving: string;
   /** ChatPanel: why Send is disabled while another chat's confirmed write is in flight. */
@@ -632,7 +630,6 @@ export const enUS: RialtoMessages = {
   chatShowMore: "Show more",
   chatShowLess: "Show less",
   chatShowMoreItems: (count) => `Show ${count} more`,
-  chatShowFewerItems: "Show fewer",
   chatSaving:
     "Saving a change. Start a new chat once it finishes. If it does not, reload and check that it saved.",
   chatSavingElsewhere: "Another chat is saving a change. Send once it finishes.",

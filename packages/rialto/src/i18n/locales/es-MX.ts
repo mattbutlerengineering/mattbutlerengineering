@@ -108,7 +108,6 @@ export const esMX: RialtoMessages = {
   chatShowMore: "Mostrar más",
   chatShowLess: "Mostrar menos",
   chatShowMoreItems: (count) => `Mostrar ${count} más`,
-  chatShowFewerItems: "Mostrar menos",
   chatSaving:
     "Guardando un cambio. Inicia otra conversación al terminar. Si no termina, recarga y revisa que se guardó.",
   chatSavingElsewhere: "Otra conversación está guardando un cambio. Envía al terminar.",

@@ -117,7 +117,7 @@ function BlockList({ block, sources }: BlockListProps) {
           aria-expanded={expanded}
           onClick={() => setExpanded((open) => !open)}
         >
-          {expanded ? t.chatShowFewerItems : t.chatShowMoreItems(hidden)}
+          {expanded ? t.chatShowLess : t.chatShowMoreItems(hidden)}
         </button>
       )}
     </>

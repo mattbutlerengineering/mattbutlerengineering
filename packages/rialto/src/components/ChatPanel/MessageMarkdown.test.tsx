@@ -136,7 +136,7 @@ describe("MessageMarkdown long content", () => {
     expect(more).toHaveAttribute("aria-expanded", "false");
     await user.click(more);
     expect(screen.getAllByRole("listitem")).toHaveLength(25);
-    expect(screen.getByRole("button", { name: "Show fewer" })).toHaveAttribute(
+    expect(screen.getByRole("button", { name: "Show less" })).toHaveAttribute(
       "aria-expanded",
       "true"
     );

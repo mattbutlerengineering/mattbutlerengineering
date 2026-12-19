@@ -105,7 +105,6 @@ export const frCA: RialtoMessages = {
   chatShowMore: "Afficher plus",
   chatShowLess: "Afficher moins",
   chatShowMoreItems: (count) => `Afficher ${count} de plus`,
-  chatShowFewerItems: "Afficher moins",
   chatSaving:
     "Enregistrement en cours. Attendez la fin pour recommencer. Sinon, rechargez et vérifiez l’enregistrement.",
   chatSavingElsewhere: "Un autre clavardage enregistre un changement. Envoyez ensuite.",
