@@ -72,6 +72,22 @@ describe("timeline-phone-dialogs.spec.ts motion scoping (#12749)", () => {
     expect(paletteOverIt).not.toContain("reducedMotion");
   });
 
+  it("scopes reduced motion to the two party-switch late-response matrices (#12750)", () => {
+    const confirmationPartySwitch = extractDescribeBlock(
+      source,
+      "A confirmation stays with its party (#8031)"
+    );
+    expect(confirmationPartySwitch).toContain("enableReducedMotion");
+    expect(confirmationPartySwitch).toContain('holdRequests(directEntryPage, url, "PATCH")');
+
+    const failureAfterDialogGone = extractDescribeBlock(
+      source,
+      "A failure after its dialog has gone, with the party open again (#8031)"
+    );
+    expect(failureAfterDialogGone).toContain("enableReducedMotion");
+    expect(failureAfterDialogGone).toContain('holdRequests(directEntryPage, url, "PATCH")');
+  });
+
   const FULL_MOTION_SUITES = [
     "Timeline phone drawer dialogs (#8004)",
     "Walk-in dialog over the details drawer (#8010)",

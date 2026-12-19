@@ -899,7 +899,13 @@ const seatNowOverIt = async (page: Page) => {
   await expect(walkInBlock(page)).toHaveCount(1);
 };
 
+// #12750: the held PATCH determines response ordering, so reduced motion preserves both success
+// and failure ordering checks without paying repeated ~930 ms click retries on animating controls.
 test.describe("A confirmation stays with its party (#8031)", () => {
+  test.beforeEach(async ({ page }) => {
+    await enableReducedMotion(page);
+  });
+
   for (const [label, viewport] of SHEET_AND_SIDEBAR) {
     test.describe(`at ${label} width`, () => {
       test.use({ viewport });
@@ -1177,8 +1183,13 @@ test.describe("A late response under the walk-in dialog (#8031)", () => {
 });
 
 // #8031 second review: a failure whose dialog has gone still has to reach someone.
+// #12750: the held PATCH determines response ordering across the party switch, so reduced motion
+// preserves late-failure attribution without click-stability backoff on animating dialogs.
 test.describe("A failure after its dialog has gone, with the party open again (#8031)", () => {
   test.use({ viewport: DESKTOP });
+  test.beforeEach(async ({ page }) => {
+    await enableReducedMotion(page);
+  });
 
   const flows = [
     {
