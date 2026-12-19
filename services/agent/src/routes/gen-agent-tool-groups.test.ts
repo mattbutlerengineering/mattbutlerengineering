@@ -17,6 +17,7 @@ import {
   activeToolNames,
   CORE_TOOL_NAMES,
   createLoadToolsTool,
+  FORM_COVERED_TOOL_NAMES,
   guidanceFor,
   LOAD_TOOLS,
   TOOL_GROUPS,
@@ -54,6 +55,20 @@ describe("activeToolNames", () => {
     expect(activeToolNames({ page: "night", confirmedTool }, [])).toContain(confirmedTool);
   });
 
+  it.each(FORM_COVERED_TOOL_NAMES)(
+    "never offers %s as a write proposal, since offer_form opens its form (#12621)",
+    (name) => {
+      expect(activeToolNames({}, [])).not.toContain(name);
+      expect(activeToolNames({ page: "timeline" }, [])).not.toContain(name);
+      expect(activeToolNames({}, [load(...TOOL_GROUPS.map((g) => g.id))])).not.toContain(name);
+      expect(activeToolNames({}, [])).toContain("offer_form");
+    }
+  );
+
+  it("covers exactly the forms offer_form can open", () => {
+    expect([...FORM_COVERED_TOOL_NAMES].sort()).toEqual(["create_reservation", "seat_walk_in"]);
+  });
+
   it("puts the confirmed tool's guidance in the prompt", () => {
     const prompt = genAgentSystemPrompt(
       { page: "night", actionConfirm: { toolName: "send_win_back" } },
@@ -87,7 +102,7 @@ describe("chat system prompt", () => {
   it.each([undefined, ...CHAT_PAGE_NAMES])("keeps cross-group rules on page %s", (page) => {
     const prompt = genAgentSystemPrompt({ page }, CATALOG);
     expect(prompt).toMatch(
-      /seat_waitlist_party \(load the waitlist group first\), not seat_walk_in/
+      /seat_waitlist_party \(load the waitlist group first\), not the walkIn form/
     );
     expect(prompt).toContain("Never list a card's fields.");
     expect(prompt).toContain("Never repeat a guest's email or phone.");

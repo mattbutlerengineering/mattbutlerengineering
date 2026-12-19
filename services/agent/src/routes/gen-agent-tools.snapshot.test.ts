@@ -5,6 +5,7 @@ import type { FastifyBaseLogger } from "fastify";
 import { createAgentTools } from "./gen-agent-tools.js";
 import {
   CORE_TOOL_NAMES,
+  FORM_COVERED_TOOL_NAMES,
   LOAD_TOOLS,
   TOOL_GROUPS,
   TOOL_GROUP_IDS,
@@ -49,6 +50,7 @@ function placement(): Record<string, string[]> {
     out[name] = [...(out[name] ?? []), where];
   };
   CORE_TOOL_NAMES.forEach((n) => add(n, "core"));
+  FORM_COVERED_TOOL_NAMES.forEach((n) => add(n, "form_covered"));
   TOOL_GROUPS.forEach((g) => g.tools.forEach((n) => add(n, g.id)));
   add(LOAD_TOOLS, "core");
   return out;

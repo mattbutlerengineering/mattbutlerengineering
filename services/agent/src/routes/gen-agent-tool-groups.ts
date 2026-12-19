@@ -12,7 +12,7 @@ import { CONVERSATION_TOOL_NAMES } from "./gen-agent-conversation-tools.js";
 
 export const LOAD_TOOLS = "load_tools";
 
-/** Always active: reservation read and write, availability, rendering, guest lookup, briefing. */
+/** Always active: reservation read and write (a booking or walk-in opens a form instead), availability, rendering, guest lookup, briefing. */
 export const CORE_TOOL_NAMES: readonly string[] = [
   "check_availability",
   "check_booking_time",
@@ -20,11 +20,9 @@ export const CORE_TOOL_NAMES: readonly string[] = [
   "lookup_reservation",
   "list_today_reservations",
   "get_table_status",
-  "create_reservation",
   "modify_reservation",
   "cancel_reservation",
   "seat_reservation",
-  "seat_walk_in",
   "mark_no_show",
   "update_table_status",
   "search_guests",
@@ -32,6 +30,14 @@ export const CORE_TOOL_NAMES: readonly string[] = [
   "render_component",
   ...CONVERSATION_TOOL_NAMES,
 ];
+
+/**
+ * Write tools whose staff form `offer_form` opens prefilled (#12620): the model is never offered
+ * them, so no write proposal duplicates the form (#12621). They stay defined only so a Confirm
+ * pressed on a proposal made before this change still runs (ADR-052's two-step write); the
+ * confirmed tool is offered for that one request in `activeToolNames`.
+ */
+export const FORM_COVERED_TOOL_NAMES: readonly string[] = ["create_reservation", "seat_walk_in"];
 
 export const TOOL_GROUP_IDS = [
   "tonight",
@@ -238,6 +244,9 @@ export function activeToolNames(context: ToolContext, steps: readonly StepCalls[
   return [
     ...CORE_TOOL_NAMES,
     ...TOOL_GROUPS.filter((g) => ids.has(g.id)).flatMap((g) => g.tools),
+    ...(context.confirmedTool && FORM_COVERED_TOOL_NAMES.includes(context.confirmedTool)
+      ? [context.confirmedTool]
+      : []),
     LOAD_TOOLS,
   ];
 }

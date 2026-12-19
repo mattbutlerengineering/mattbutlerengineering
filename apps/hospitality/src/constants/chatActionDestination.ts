@@ -62,7 +62,9 @@ function regularHours(input: unknown): string {
 }
 
 const DESTINATIONS: Readonly<Record<string, Destination>> = {
-  // Reservations and the floor
+  // Reservations and the floor. create_reservation and seat_walk_in are no longer offered to the
+  // model (offer_form opens their forms, #12621); they stay only so a Confirm on a proposal made
+  // before that change still lands on the right page.
   create_reservation: newReservationDay,
   modify_reservation: reservationOnTimeline,
   seat_reservation: reservationOnTimeline,
