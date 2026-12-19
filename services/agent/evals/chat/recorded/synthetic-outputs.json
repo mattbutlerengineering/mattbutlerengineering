@@ -159,5 +159,72 @@
       }
     ],
     "text": "Saturday, December 19 is closed for a private event."
+  },
+  "ask-missing-party-size": {
+    "calls": [
+      {
+        "name": "ask_choice",
+        "args": {
+          "prompt": "How many guests?",
+          "options": [
+            {
+              "id": "2",
+              "label": "2"
+            },
+            {
+              "id": "4",
+              "label": "4"
+            },
+            {
+              "id": "6",
+              "label": "6"
+            }
+          ]
+        }
+      }
+    ],
+    "text": ""
+  },
+  "ask-missing-service": {
+    "calls": [
+      {
+        "name": "ask_choice",
+        "args": {
+          "prompt": "Which service?",
+          "options": [
+            {
+              "id": "lunch",
+              "label": "Lunch"
+            },
+            {
+              "id": "dinner",
+              "label": "Dinner"
+            }
+          ]
+        }
+      }
+    ],
+    "text": ""
+  },
+  "ask-ambiguous-date": {
+    "calls": [
+      {
+        "name": "ask_choice",
+        "args": {
+          "prompt": "Which date?",
+          "options": [
+            {
+              "id": "jan-3",
+              "label": "Jan 3"
+            },
+            {
+              "id": "feb-3",
+              "label": "Feb 3"
+            }
+          ]
+        }
+      }
+    ],
+    "text": ""
   }
 }

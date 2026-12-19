@@ -1,4 +1,5 @@
 import { useState, useCallback, useRef } from "react";
+import { isValidGuestPhone } from "@mbe/types";
 import { Button, Input, Alert, Text, Heading } from "@mattbutlerengineering/rialto";
 import { describeApiError } from "../../lib/describe-api-error.js";
 import { useTranslation } from "react-i18next";
@@ -23,17 +24,6 @@ export interface WaitlistJoinViewProps {
   api: BookingWidgetApiClient;
   onJoined: (result: WaitlistJoinedResult) => void;
   onBack: () => void;
-}
-
-/**
- * Mirrors the server-side check in
- * services/reservations/src/services/waitlist-notifier.ts's `validatePhone` —
- * at least 7 digits, ignoring formatting characters — so a valid short number
- * the server accepts isn't blocked on the client first.
- */
-function isValidPhone(value: string): boolean {
-  const digits = value.replace(/\D/g, "");
-  return digits.length >= 7;
 }
 
 export function WaitlistJoinView({
@@ -63,7 +53,7 @@ export function WaitlistJoinView({
     ? null
     : phone.trim().length === 0
       ? t("bookingWidget.waitlist.phoneRequired")
-      : !isValidPhone(phone)
+      : !isValidGuestPhone(phone)
         ? t("bookingWidget.waitlist.invalidPhone")
         : null;
 
@@ -77,7 +67,7 @@ export function WaitlistJoinView({
         nameRef.current?.focus();
         return;
       }
-      if (!isValidPhone(phone)) {
+      if (!isValidGuestPhone(phone)) {
         phoneRef.current?.focus();
         return;
       }

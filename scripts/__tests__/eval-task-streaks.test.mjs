@@ -1,11 +1,21 @@
 import { describe, it, expect } from "vitest";
 import {
   STREAK_THRESHOLD,
+  DEFAULT_STALE_TOLERANCE_DAYS,
   parseEvalHistory,
-  classifyEvalHistory,
-  classifyTaskStreaks,
+  classifyEvalHistory as classifyEvalHistoryAt,
+  classifyTaskStreaks as classifyTaskStreaksAt,
   streakDedupeKey,
 } from "../eval-task-streaks.mjs";
+
+// The recency axis measures the newest row against the wall clock, so the fixed
+// November fixtures below are classified against a fixed clock one day after the
+// newest of them. Tests that exercise recency itself pass `nowMs` explicitly.
+const NOW_MS = Date.parse("2026-11-05T06:00:00.000Z");
+const classifyTaskStreaks = (entries, options) =>
+  classifyTaskStreaksAt(entries, { nowMs: NOW_MS, ...options });
+const classifyEvalHistory = (text, options) =>
+  classifyEvalHistoryAt(text, { nowMs: NOW_MS, ...options });
 
 // One persisted eval report row, oldest = day 1. `outcomes` maps taskId -> passed.
 const row = (day, outcomes) => ({
@@ -187,6 +197,49 @@ describe("classifyTaskStreaks: rows without a timestamp (#10139 review)", () => 
       at(0, [task("a", true)], null),
     ];
     expect(classifyTaskStreaks(history)).toMatchObject({ status: "ok", alarms: [] });
+  });
+});
+
+describe("classifyTaskStreaks: recency axis over the recorded history", () => {
+  // Three failing runs is a streak by every other rule here, so these cases
+  // isolate the age of the newest row as the only thing that changes.
+  const streaking = [1, 2, 3].map((d) => row(d, { "dep-bump": false }));
+  const newest = Date.parse("2026-11-03T06:00:00.000Z");
+  const days = (n) => n * 24 * 60 * 60 * 1000;
+
+  it("tolerates two weekly checkpoint slots", () => {
+    expect(DEFAULT_STALE_TOLERANCE_DAYS).toBe(14);
+  });
+
+  it("still alarms while the newest row is within the tolerance", () => {
+    const verdict = classifyTaskStreaks(streaking, { nowMs: newest + days(13) });
+    expect(verdict).toMatchObject({ status: "alarm" });
+    expect(verdict.alarms).toHaveLength(1);
+  });
+
+  it("is undeterminable once the newest row is older than the tolerance", () => {
+    const verdict = classifyTaskStreaks(streaking, { nowMs: newest + days(20) });
+    expect(verdict).toMatchObject({ status: "undeterminable", alarms: [] });
+    expect(verdict.reason).toContain("20.0 days old");
+    expect(verdict.reason).toContain("14");
+  });
+
+  it("does not read a frozen history as a task that is failing now", () => {
+    // The suite stopped recording on 2026-11-28 while #11776 blocked it, so by
+    // 2026-12-18 the weekly fire re-alarmed on rows 20 days old whose cause was
+    // already fixed and merged. A dead input is not a task verdict.
+    const frozen = classifyTaskStreaks(streaking, {
+      nowMs: Date.parse("2026-12-18T15:06:00.000Z"),
+    });
+    expect(frozen.status).toBe("undeterminable");
+  });
+
+  it("fails closed when no row carries a parseable timestamp", () => {
+    const undated = [1, 2, 3].map((d) => at(d, [task("a", false)], null));
+    expect(classifyTaskStreaks(undated)).toMatchObject({
+      status: "undeterminable",
+      alarms: [],
+    });
   });
 });
 

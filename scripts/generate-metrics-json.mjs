@@ -7,7 +7,7 @@
  * Usage: node scripts/generate-metrics-json.mjs
  */
 
-import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { transformEvals } from "./generate-acmm-report.mjs";
@@ -15,6 +15,14 @@ import { transformEvals } from "./generate-acmm-report.mjs";
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const STATE_PATH = resolve(__dirname, "..", ".claude", "acmm", "state.json");
 const OUTPUT_PATH = resolve(__dirname, "..", "apps", "marketing", "public", "metrics.json");
+const SENSOR_REPORT_PATH = resolve(
+  __dirname,
+  "..",
+  "apps",
+  "marketing",
+  "public",
+  "sensor-report.json"
+);
 const FRESHNESS_MAX_AGE_DAYS = 14;
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 const RECENT_CHANGES_LIMIT = 20;
@@ -97,6 +105,32 @@ export function transformBehavioral(state, opts = {}) {
 
 // Run only when executed directly (`node generate-metrics-json.mjs`),
 // not when imported for unit testing.
+/**
+ * Keeps the public sensor report's ACMM block on the same numbers as
+ * metrics.json (#12713): /ai-health reads one file and /metrics the other, and
+ * a committed test pins that they agree. Pure; returns a new report and leaves
+ * a report without `sensors.acmm` unchanged.
+ *
+ * @param {Record<string, any>} report - Parsed sensor-report.json.
+ * @param {{ level: number; levelName: string; summary: { detected: number; total: number } }} metrics
+ */
+export function syncSensorReportAcmm(report, metrics) {
+  if (!report?.sensors?.acmm) return report;
+  return {
+    ...report,
+    sensors: {
+      ...report.sensors,
+      acmm: {
+        ...report.sensors.acmm,
+        level: metrics.level,
+        level_name: metrics.levelName,
+        criteria_met: metrics.summary.detected,
+        criteria_total: metrics.summary.total,
+      },
+    },
+  };
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const state = JSON.parse(readFileSync(STATE_PATH, "utf8"));
 
@@ -146,4 +180,12 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   console.log(
     `Generated ${OUTPUT_PATH} (level ${metrics.level}, ${metrics.summary.detected}/${metrics.summary.total} criteria)`
   );
+
+  if (existsSync(SENSOR_REPORT_PATH)) {
+    const report = JSON.parse(readFileSync(SENSOR_REPORT_PATH, "utf8"));
+    writeFileSync(
+      SENSOR_REPORT_PATH,
+      JSON.stringify(syncSensorReportAcmm(report, metrics), null, 2) + "\n"
+    );
+  }
 }

@@ -2,10 +2,13 @@
 /**
  * scripts/wait-for-deploy-propagation.mjs
  *
- * Bounded readiness wait for post-deploy-check.yml's `smoke-test` and
- * `api-surface-invariants` jobs, replacing a blind `sleep 30` in each.
+ * Bounded readiness wait for post-deploy-check.yml's two single-shot probes,
+ * replacing a blind `sleep 30` before each. They were the `smoke-test` and
+ * `api-surface-invariants` jobs and are now steps of the one `smoke-test` job
+ * (mbe-dev-speed #10180: two sub-minute jobs each paid GitHub's 1-minute
+ * billing floor), each keeping its own wait.
  *
- * Why: both jobs are triggered by `workflow_run: types: [completed]`, so the
+ * Why: the job is triggered by `workflow_run: types: [completed]`, so the
  * deploy that fires them has already finished; the 30s existed only as a
  * cushion for an edge still mid-rollout. Measured on 11 consecutive runs, the
  * sleep is 30s of a 42s and a 39s job -- 71% and 77% of the two jobs -- and

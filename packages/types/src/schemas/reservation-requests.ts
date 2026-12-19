@@ -313,7 +313,10 @@ export const CreateHoldBodySchema = z.object({
   venueId: z.string().describe("Venue ID"),
   date: z.iso.date().describe("Reservation date (YYYY-MM-DD)"),
   time: z.iso.datetime({ offset: true }).describe("Start time in ISO 8601 format"),
-  partySize: z.number().int().min(1).max(20).describe("Number of guests"),
+  // Must track the same venue-configurable ceiling as the sibling PublicHoldBodySchema
+  // (#10510, booking-rules.ts LIMITS.largestParty, up to 100): a lower cap here 400s a staff
+  // dashboard or API caller creating a hold for a party size the venue itself allows.
+  partySize: z.number().int().min(1).max(100).describe("Number of guests"),
   tableId: z
     .string()
     .describe("Optional specific table to hold. If not provided, best available table is assigned.")

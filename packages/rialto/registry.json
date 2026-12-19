@@ -1,5 +1,5 @@
 {
-  "version": "3.7.0",
+  "version": "3.8.0",
   "components": [
     {
       "name": "Accordion",
@@ -1579,6 +1579,18 @@
           "required": false,
           "description": "Add an Other option with a text field.",
           "default": "false"
+        },
+        {
+          "name": "recommended",
+          "type": "string | undefined",
+          "required": false,
+          "description": "`value` of the option the agent recommends: listed first, with a Recommended tag."
+        },
+        {
+          "name": "recommendedReason",
+          "type": "string | undefined",
+          "required": false,
+          "description": "One line on why it is recommended, shown with that option."
         },
         {
           "name": "onAnswer",

@@ -28,6 +28,14 @@ describe("buildAgentSystemPrompt", () => {
     expect(lines.length).toBeLessThanOrEqual(6);
   });
 
+  it("offers ask_choice for any missing detail with few values, with a recommendation (#12617)", () => {
+    const prompt = buildScopedPrompt({ venueId: "v", now: NOW, catalogPrompt: "CATALOG" });
+    const line = prompt.split("\n").find((l) => l.startsWith("ask_choice:")) ?? "";
+    expect(line).not.toContain("blocks a write");
+    expect(line).toContain("6 or fewer");
+    expect(line).toContain("recommended");
+  });
+
   it("anchors relative dates to the venue's today, not UTC's", () => {
     const prompt = buildAgentSystemPrompt({
       venueId: "venue-1",

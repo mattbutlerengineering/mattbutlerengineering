@@ -2,7 +2,7 @@ import { test as base } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { mockApi } from "./api-mocks.js";
 
-export const test = base.extend<{ authPage: Page; mockedPage: Page }>({
+export const test = base.extend<{ authPage: Page; mockedPage: Page; directEntryPage: Page }>({
   authPage: async ({ page }, use) => {
     // storageState (from auth.setup.ts) already provides the OIDC session.
     // Navigate so the React OIDC provider picks up the stored session.
@@ -19,6 +19,13 @@ export const test = base.extend<{ authPage: Page; mockedPage: Page }>({
     // `"Test ended."` and fail the test (run 29116315283, when the SSE
     // handler called page.evaluate). Drain routes with Playwright's
     // documented remedy before teardown.
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+  },
+  // #12714: mocks the API but does not load the dashboard first. For specs whose every test
+  // navigates to its own route; storageState still supplies the OIDC session on that load.
+  directEntryPage: async ({ page }, use) => {
+    await mockApi(page);
+    await use(page);
     await page.unrouteAll({ behavior: "ignoreErrors" });
   },
 });

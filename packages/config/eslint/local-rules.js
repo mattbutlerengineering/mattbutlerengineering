@@ -719,5 +719,60 @@ export default {
         };
       },
     },
+    "require-unicode-normalize-before-ascii-strip": {
+      meta: {
+        type: "problem",
+        docs: {
+          description:
+            "A .replace() against an ASCII-only negated character class (e.g. [^a-z0-9]) must be preceded by .normalize() in the same chain, or accented letters vanish instead of transliterating",
+        },
+        schema: [],
+      },
+      create(context) {
+        function chainHasNormalize(node) {
+          let current = node;
+          while (current) {
+            if (
+              current.type === "CallExpression" &&
+              current.callee.type === "MemberExpression" &&
+              current.callee.property.type === "Identifier" &&
+              current.callee.property.name === "normalize"
+            ) {
+              return true;
+            }
+            if (current.type === "CallExpression" && current.callee.type === "MemberExpression") {
+              current = current.callee.object;
+            } else if (current.type === "MemberExpression") {
+              current = current.object;
+            } else {
+              current = null;
+            }
+          }
+          return false;
+        }
+
+        return {
+          CallExpression(node) {
+            if (
+              node.callee.type !== "MemberExpression" ||
+              node.callee.property.type !== "Identifier" ||
+              node.callee.property.name !== "replace" ||
+              node.arguments[0]?.type !== "Literal" ||
+              !node.arguments[0].regex
+            ) {
+              return;
+            }
+            const pattern = node.arguments[0].regex.pattern;
+            if (!pattern.startsWith("[^") || !/a-z.{0,3}0-9/i.test(pattern)) return;
+            if (chainHasNormalize(node.callee.object)) return;
+            context.report({
+              node,
+              message:
+                'This strips everything outside an ASCII character class, which silently deletes accented letters. Call .normalize("NFD").replace(/[\\u0300-\\u036f]/g, "") earlier in the chain so they transliterate instead.',
+            });
+          },
+        };
+      },
+    },
   },
 };

@@ -30,6 +30,10 @@ export interface ChatQuestion {
   multi?: boolean;
   /** Offer an Other text field. */
   allowOther?: boolean;
+  /** `value` of the option the agent recommends. */
+  recommended?: string;
+  /** One line on why it is recommended. */
+  recommendedReason?: string;
 }
 
 /** Where a navigation button goes. The host turns it into a path; rialto never navigates. */
@@ -37,6 +41,8 @@ export interface ChatNavigationTarget {
   page: string;
   focus?: { kind: string; id: string };
   focusDate?: string;
+  /** A form to open prefilled (`offer_form`): the host applies `data` and the user saves there. */
+  form?: { id: string; data: Record<string, string> };
 }
 
 /** A button the agent offers (the `navigation` event). Staff tap it; nothing moves on its own. */

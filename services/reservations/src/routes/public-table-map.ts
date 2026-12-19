@@ -9,8 +9,13 @@ import { publicRateLimitHook } from "../middleware/public-rate-limit.js";
 import { publicVenueScoped } from "./public-venue-scope.js";
 import { availableTablesAt } from "../services/availability.js";
 
-/** Largest party the guest map answers for; anything bigger is a bad request. */
-const MAX_PARTY_SIZE = 99;
+/**
+ * Largest party the guest map answers for; anything bigger is a bad request.
+ * Matches the venue-configurable online-booking ceiling (largestParty.max,
+ * apps/hospitality/src/components/availability/booking-rules.ts) — the same
+ * 100 the booking routes themselves allow (#4979, #10510, #12657).
+ */
+const MAX_PARTY_SIZE = 100;
 
 /**
  * The only fields a guest may see about a table. Fastify serialises the reply
