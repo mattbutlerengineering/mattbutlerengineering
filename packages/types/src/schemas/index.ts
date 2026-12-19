@@ -7,6 +7,7 @@ export * from "./venue-team.js";
 export * from "./access-token.js";
 export * from "./menu.js";
 export * from "./briefing.js";
+export * from "./pre-service-nudge.js";
 export * from "./table-status.js";
 export * from "./api.js";
 export * from "./health-system.js";

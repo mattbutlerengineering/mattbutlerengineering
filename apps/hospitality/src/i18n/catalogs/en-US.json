@@ -4567,6 +4567,27 @@
     "title": "Tonight's Service",
     "description": "Service briefing for your team",
     "loading": "Loading tonight's briefing…",
+    "nudges": {
+      "title": "Before service",
+      "quiet": "Nothing needs a heads-up before service.",
+      "dismiss": "Dismiss",
+      "dismissLabel": "Dismiss {{signal}}",
+      "hidden": "{{signal}} heads-ups are hidden after repeated dismissals.",
+      "reenable": "Show {{signal}} again",
+      "signal": {
+        "overbooking": "overbooking",
+        "vip_arrivals": "VIP arrivals",
+        "eighty_sixed_items": "86'd items"
+      },
+      "message": {
+        "overbooking_one": "{{count}} cover over your pacing cap",
+        "overbooking_other": "{{count}} covers over your pacing cap",
+        "vip_arrivals_one": "{{count}} VIP guest arriving",
+        "vip_arrivals_other": "{{count}} VIP guests arriving",
+        "eighty_sixed_items_one": "{{count}} menu item is 86'd",
+        "eighty_sixed_items_other": "{{count}} menu items are 86'd"
+      }
+    },
     "guest": "Guest",
     "covers_one": "{{count}} cover",
     "covers_other": "{{count}} covers",
