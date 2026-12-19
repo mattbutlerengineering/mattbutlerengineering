@@ -819,5 +819,63 @@ export default {
         };
       },
     },
+    "no-nameless-role-filter": {
+      meta: {
+        type: "problem",
+        docs: {
+          description:
+            "Disallow getByRole(<role>, { name }) for an ARIA role whose accessible name is " +
+            "prohibited (WAI-ARIA 1.2 §5.2.8.6) — the name filter can never match real " +
+            "content, so the locator silently finds nothing (#12725/#12774)",
+        },
+        schema: [],
+      },
+      create(context) {
+        // The exact "Name prohibited" role list from WAI-ARIA 1.2 §5.2.8.6 (author-
+        // and content-based naming are both disallowed for these, so a `name`
+        // option on getByRole never matches, whatever the element's text content
+        // is), plus "none" as "presentation"'s documented legacy synonym (§5.3.3).
+        // "time" and "definition" are deliberately NOT here: §5.2.8.4 lists both
+        // as author-nameable, so a `name` filter on them is legitimate.
+        const NAMELESS_ROLES = new Set([
+          "caption",
+          "code",
+          "deletion",
+          "emphasis",
+          "generic",
+          "insertion",
+          "none",
+          "paragraph",
+          "presentation",
+          "strong",
+          "subscript",
+          "superscript",
+        ]);
+
+        return {
+          CallExpression(node) {
+            const callee = node.callee;
+            if (
+              callee.type !== "MemberExpression" ||
+              callee.computed ||
+              callee.property.name !== "getByRole"
+            ) {
+              return;
+            }
+            const [roleArg, optionsArg] = node.arguments;
+            if (roleArg?.type !== "Literal" || !NAMELESS_ROLES.has(roleArg.value)) return;
+            if (optionsArg?.type !== "ObjectExpression") return;
+            const hasNameOption = optionsArg.properties.some(
+              (p) => p.type === "Property" && !p.computed && p.key.name === "name"
+            );
+            if (!hasNameOption) return;
+            context.report({
+              node,
+              message: `getByRole("${roleArg.value}", { name }) can never match: the "${roleArg.value}" role's accessible name is prohibited by WAI-ARIA 1.2, so this filters on a name that is always empty. Use .filter({ hasText }) instead.`,
+            });
+          },
+        };
+      },
+    },
   },
 };

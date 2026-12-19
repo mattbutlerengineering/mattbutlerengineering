@@ -97,6 +97,20 @@ describe("e2e lint rules reject new violations", () => {
     const clean = wrap(`await expect(page.getByRole("button", { name: "Save" })).toBeVisible();`);
     expect(await ruleIds(clean)).toEqual([]);
   });
+
+  // #12725/#12774: shipped, then had to be re-fixed, because "paragraph" has
+  // no accessible name for { name } to filter on.
+  it("getByRole on a nameless role filtered by name", async () => {
+    expect(await ruleIds(wrap(`page.getByRole("paragraph", { name: "Cancelled" });`))).toContain(
+      "mbe-local/no-nameless-role-filter"
+    );
+  });
+
+  it("accepts filtering a nameless role by text instead", async () => {
+    expect(
+      await ruleIds(wrap(`page.getByRole("paragraph").filter({ hasText: "Cancelled" });`))
+    ).toEqual([]);
+  });
 });
 
 // #12487: a DOM `label.click()` inside `evaluate` skips Playwright's actionability checks, the same

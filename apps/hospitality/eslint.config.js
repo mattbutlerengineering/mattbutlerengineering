@@ -116,6 +116,9 @@ export default [
       "playwright/no-focused-test": "error",
       "playwright/no-skipped-test": "error",
       "@typescript-eslint/no-floating-promises": "error",
+      // #12725/#12774: getByRole("paragraph", { name }) shipped, then had to be
+      // re-fixed because "paragraph" has no accessible name to filter on.
+      "mbe-local/no-nameless-role-filter": "error",
     },
   },
 ];

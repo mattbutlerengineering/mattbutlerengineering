@@ -196,6 +196,41 @@ ruleTester.run(
   }
 );
 
+const noNamelessRoleFilter = localRules.rules["no-nameless-role-filter"];
+if (!noNamelessRoleFilter) throw new Error("no-nameless-role-filter rule not found");
+
+// #12725/#12774: cancelledMessage() used getByRole("paragraph", { name }) to
+// match a <p> by its text. The "paragraph" role has "Accessible Name:
+// prohibited" in WAI-ARIA 1.2, so the `name` filter can never match real
+// content and the locator silently finds nothing — exactly the regression
+// #12774 had to re-fix after #12725 shipped it. This rule catches any
+// getByRole(<nameless role>, { name }) call before it ships again.
+ruleTester.run("no-nameless-role-filter", noNamelessRoleFilter, {
+  valid: [
+    // A role that DOES support an accessible name: fine.
+    { code: 'page.getByRole("button", { name: "Save" });' },
+    { code: 'page.getByRole("paragraph")' },
+    // Filtering by text instead of the (nonexistent) accessible name: the #12774 fix shape.
+    { code: 'page.getByRole("paragraph").filter({ hasText: "x" });' },
+    // A `name` option on a nameless role, but not a locator-name filter (different `name` key use).
+    { code: 'something.getByRole("paragraph", { exact: true });' },
+    // "time" and "definition" are author-nameable per WAI-ARIA 1.2 §5.2.8.4 — a
+    // `name` filter on them is legitimate and must not be flagged.
+    { code: 'page.getByRole("time", { name: "Posted today" });' },
+    { code: 'page.getByRole("definition", { name: "Opening hours" });' },
+  ],
+  invalid: [
+    {
+      code: 'page.getByRole("paragraph", { name: "This reservation has been cancelled." });',
+      errors: 1,
+    },
+    { code: 'page.getByRole("generic", { name: "x" });', errors: 1 },
+    { code: 'page.getByRole("presentation", { name: "x" });', errors: 1 },
+    { code: 'page.getByRole("none", { name: "x" });', errors: 1 },
+    { code: 'page.getByRole("strong", { name: "x" });', errors: 1 },
+  ],
+});
+
 const noStaticAriaSelected = localRules.rules["no-static-aria-selected"];
 if (!noStaticAriaSelected) throw new Error("no-static-aria-selected rule not found");
 
