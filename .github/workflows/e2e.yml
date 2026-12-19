@@ -246,9 +246,6 @@ jobs:
       - name: Build the app's and services' workspace dependencies (dist exports)
         run: pnpm build --filter '@mbe/hospitality^...' --filter '@mbe/users-service^...' --filter '@mbe/reservations-service^...'
 
-      - name: Install Playwright
-        run: bash scripts/playwright-install-with-retry.sh
-
       # Apply migrations so the services boot against a real, up-to-date schema.
       - name: Apply migrations (users)
         run: pnpm --filter @mbe/users-service db:migrate:deploy
@@ -302,6 +299,12 @@ jobs:
           done
           echo "::error::redis never answered PING on :6379 (last reply: ${reply:-none})"
           exit 1
+
+      # Download headless-shell Chromium while both APIs boot in the background.
+      # DB-backed readiness runs immediately after so a service that crashed
+      # during installation still blocks the suite (#12722).
+      - name: Install Playwright
+        run: bash scripts/playwright-install-with-retry.sh
 
       # Gate on the DB-backed health endpoints (NOT /health, which is liveness
       # only). A 200 here means the process is listening AND Prisma can reach
