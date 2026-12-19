@@ -198,6 +198,65 @@ describe("PaymentStep", () => {
     expect(onCancel).toHaveBeenCalledTimes(1);
   });
 
+  it("disables Back once a card is authorized and finalizeError is shown (#12869)", () => {
+    const onBack = vi.fn();
+    render(
+      <PaymentStep
+        {...defaultProps}
+        onBack={onBack}
+        finalizeError="Payment authorized, confirmation failed"
+      />
+    );
+
+    expect(screen.getByTestId("back-button")).toBeDisabled();
+  });
+
+  it("reuses hoisted existingClientSecret after Back -> Forward without re-calling depositIntent (#12869)", async () => {
+    const { useStripe, useElements } = await import("@stripe/react-stripe-js");
+    const confirmCardPayment = vi
+      .fn()
+      .mockResolvedValue({ paymentIntent: { id: "pi_reused_123" } });
+    vi.mocked(useStripe).mockReturnValue({ confirmCardPayment } as never);
+    const mockCardElement = { mount: vi.fn() };
+    vi.mocked(useElements).mockReturnValue({
+      getElement: vi.fn().mockReturnValue(mockCardElement),
+    } as never);
+
+    const onSuccess = vi.fn();
+    render(
+      <PaymentStep
+        {...defaultProps}
+        guest={{ name: "Jane Edited", email: "edited@example.com", phone: "" }}
+        existingClientSecret="pi_secret_hoisted"
+        onSuccess={onSuccess}
+      />
+    );
+
+    fireEvent.click(screen.getByTestId("pay-button"));
+    await waitFor(() => expect(onSuccess).toHaveBeenCalledWith("pi_reused_123"));
+    expect(mockApi.publicVenue.depositIntent).not.toHaveBeenCalled();
+    expect(confirmCardPayment).toHaveBeenCalledWith("pi_secret_hoisted", expect.anything());
+  });
+
+  it("reads scoped dark VenueThemeScope colors from the card container over documentElement (#12869)", () => {
+    const darkScopeText = "#f8fafc";
+    const scopeStyle = { "--rialto-text-primary": darkScopeText } as React.CSSProperties;
+    document.documentElement.style.setProperty("--rialto-text-primary", "#1a1a1a");
+    try {
+      render(
+        <div style={scopeStyle}>
+          <PaymentStep {...defaultProps} />
+        </div>
+      );
+      const opts = capturedCardOptions.current as {
+        style?: { base?: { color?: string } };
+      };
+      expect(opts?.style?.base?.color).toBe(darkScopeText);
+    } finally {
+      document.documentElement.style.removeProperty("--rialto-text-primary");
+    }
+  });
+
   it("shows loading state while processing", async () => {
     const stripeModule = await import("@stripe/react-stripe-js");
     const { useStripe, useElements } = vi.mocked(stripeModule);

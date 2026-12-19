@@ -636,6 +636,10 @@ export const venueRoutes: FastifyPluginAsync = async (fastify) => {
               data: { $ref: "Venue#" },
             },
           },
+          400: {
+            description: "Invalid request body",
+            $ref: "Error#",
+          },
           401: {
             description: "Authentication required",
             $ref: "Error#",
@@ -671,20 +675,29 @@ export const venueRoutes: FastifyPluginAsync = async (fastify) => {
           );
       }
 
-      const { venueGroupId } = request.body;
+      const body = parsedBody.data as UpdateVenueRequest;
+      const { venueGroupId } = body;
+
+      let loadedCurrent: Venue | null | undefined;
+      const getCurrentVenue = async (): Promise<Venue | null> => {
+        if (loadedCurrent === undefined) {
+          loadedCurrent = await venueService.getById(venueId);
+        }
+        return loadedCurrent;
+      };
 
       // The tonight note is guest-facing copy, so only an owner (or an admin)
       // may change it. `settings` is replaced wholesale, so any write that
       // would alter the stored note counts, including one that omits it.
-      if (request.body.settings !== undefined && !isAdmin) {
+      if (body.settings !== undefined && !isAdmin) {
         const callerRole = await request.server.venueRoleLookup(
           request.user?.raw.sub ?? "",
           venueId
         );
         if (callerRole !== "owner") {
-          const current = await venueService.getById(venueId);
+          const current = await getCurrentVenue();
           const storedNote = current?.settings?.tonightNote ?? "";
-          const incomingNote = request.body.settings?.tonightNote ?? "";
+          const incomingNote = body.settings?.tonightNote ?? "";
           if (storedNote !== incomingNote) {
             return reply
               .code(403)
@@ -699,9 +712,58 @@ export const venueRoutes: FastifyPluginAsync = async (fastify) => {
         }
       }
 
-      const hoursError = operatingHoursError(request.body.operatingHours);
+      const hoursError = operatingHoursError(body.operatingHours);
       if (hoursError) {
         return reply.code(400).send(createProblemDetails(400, "Bad Request", hoursError));
+      }
+
+      // Enforce cross-field deposit invariants against the merged stored + incoming state
+      // so partial PATCH payloads cannot enable deposits without a valid type and amount
+      // or lower/null the type/amount while deposits remain enabled.
+      if (
+        body.depositEnabled !== undefined ||
+        body.depositType !== undefined ||
+        body.depositAmountCents !== undefined
+      ) {
+        const current = await getCurrentVenue();
+        if (!current) {
+          return reply.code(404).send(createProblemDetails(404, "Not Found", "Venue not found"));
+        }
+        const effectiveEnabled =
+          body.depositEnabled !== undefined
+            ? body.depositEnabled
+            : (current.depositEnabled ?? false);
+        const effectiveType =
+          body.depositType !== undefined ? body.depositType : (current.depositType ?? null);
+        const effectiveAmount =
+          body.depositAmountCents !== undefined
+            ? body.depositAmountCents
+            : (current.depositAmountCents ?? null);
+
+        if (effectiveEnabled) {
+          if (effectiveType === null) {
+            return reply
+              .code(400)
+              .send(
+                createProblemDetails(
+                  400,
+                  "Bad Request",
+                  "depositType is required when deposits are enabled"
+                )
+              );
+          }
+          if (effectiveAmount === null || effectiveAmount < 100) {
+            return reply
+              .code(400)
+              .send(
+                createProblemDetails(
+                  400,
+                  "Bad Request",
+                  "depositAmountCents must be at least 100 when deposits are enabled"
+                )
+              );
+          }
+        }
       }
 
       if (venueGroupId !== undefined && !isAdmin) {
@@ -711,7 +773,7 @@ export const venueRoutes: FastifyPluginAsync = async (fastify) => {
         // and venue creation, both admin-gated in this file. Every other
         // editable field stays open to Managers, so the check is scoped to an
         // actual CHANGE of venueGroupId rather than gating the whole route.
-        const current = await venueService.getById(venueId);
+        const current = await getCurrentVenue();
         // A venue that does not exist is not a reassignment — fall through so
         // the update below surfaces the existing 404.
         if (current && (venueGroupId ?? null) !== current.venueGroupId) {
@@ -727,7 +789,7 @@ export const venueRoutes: FastifyPluginAsync = async (fastify) => {
         }
       }
 
-      const venue = await venueService.update(venueId, request.body);
+      const venue = await venueService.update(venueId, body);
       if (!venue) {
         return reply.code(404).send(createProblemDetails(404, "Not Found", "Venue not found"));
       }

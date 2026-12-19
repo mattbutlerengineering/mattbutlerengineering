@@ -1821,5 +1821,134 @@ describe("useBookingFlow", () => {
       expect(result.current.data.hold).toEqual(mockHold);
       expect(result.current.data.guestDetails.name).toBe("Jane Doe");
     });
+
+    it("resets risky-guest 402 depositRequired override on Back so a non-risky email books without deposit (#12869)", async () => {
+      const fakeApi = makeFakeApi();
+      // Deposits disabled venue-wide, but amount configured so risky-guest override can trigger 402.
+      fakeApi.venues.getPublicConfig.mockResolvedValue({
+        name: "Test Venue",
+        slug: DEFAULT_SLUG,
+        ianaTimezone: "UTC",
+        currencyCode: "USD",
+        operatingHours: null,
+        settings: {},
+        deposit: {
+          enabled: false,
+          depositType: "flat",
+          amountCents: 2500,
+          freeCancellationHours: 24,
+          lateCancellationFeePercent: 50,
+          noShowFeePercent: 100,
+        },
+      });
+      fakeApi.holds.confirmForVenue.mockRejectedValueOnce(apiError(402)).mockResolvedValueOnce({
+        reservation: mockReservation,
+        manageToken: "tok_clean",
+        depositRequired: false,
+      });
+
+      const { result } = renderHook(() =>
+        useBookingFlow({
+          api: fakeApi as unknown as BookingWidgetApiClient,
+          venueSlug: DEFAULT_SLUG,
+          stripePublishableKey: "pk_test_123",
+        })
+      );
+      await waitFor(() => expect(result.current.data.venueConfigSettled).toBe(true));
+      expect(result.current.data.depositRequired).toBe(false);
+
+      act(() => result.current.actions.setSelectedDate("2026-06-01"));
+      act(() => result.current.actions.goToTimeSlot());
+      await waitFor(() => expect(result.current.data.slotsLoading).toBe(false));
+      await act(() => result.current.actions.selectSlotAndHold(mockSlot));
+
+      // Risky guest hits 402 -> routed to payment with depositRequired: true
+      await act(() =>
+        result.current.actions.confirmReservation({
+          name: "Risky Guest",
+          email: "risky@example.com",
+          phone: "",
+          notes: "",
+        })
+      );
+      expect(result.current.state).toBe("payment");
+      expect(result.current.data.depositRequired).toBe(true);
+
+      // Click Back -> depositRequired resets to provisional (false)
+      act(() => result.current.actions.goToGuestDetails());
+      expect(result.current.state).toBe("guest-details");
+      expect(result.current.data.depositRequired).toBe(false);
+
+      // Submit a non-risky email -> confirms directly without sticking on payment
+      await act(() =>
+        result.current.actions.confirmReservation({
+          name: "Clean Guest",
+          email: "clean@example.com",
+          phone: "",
+          notes: "",
+        })
+      );
+      expect(result.current.state).toBe("confirmation");
+      expect(fakeApi.holds.confirmForVenue).toHaveBeenCalledTimes(2);
+    });
+
+    it("hoists paymentIntentSecret across Back -> Forward and clears it on Cancel (#12869)", async () => {
+      const fakeApi = makeFakeApi();
+      fakeApi.venues.getPublicConfig.mockResolvedValue({
+        name: "Test Venue",
+        slug: DEFAULT_SLUG,
+        ianaTimezone: "UTC",
+        currencyCode: "USD",
+        operatingHours: null,
+        settings: {},
+        deposit: {
+          enabled: true,
+          depositType: "flat",
+          amountCents: 2500,
+          freeCancellationHours: 24,
+          lateCancellationFeePercent: 50,
+          noShowFeePercent: 100,
+        },
+      });
+      const { result } = renderHook(() =>
+        useBookingFlow({
+          api: fakeApi as unknown as BookingWidgetApiClient,
+          venueSlug: DEFAULT_SLUG,
+          stripePublishableKey: "pk_test_123",
+        })
+      );
+      await waitFor(() => expect(result.current.data.depositRequired).toBe(true));
+
+      act(() => result.current.actions.setSelectedDate("2026-06-01"));
+      act(() => result.current.actions.goToTimeSlot());
+      await waitFor(() => expect(result.current.data.slotsLoading).toBe(false));
+      await act(() => result.current.actions.selectSlotAndHold(mockSlot));
+      await act(() =>
+        result.current.actions.confirmReservation({
+          name: "Jane Doe",
+          email: "jane@example.com",
+          phone: "",
+          notes: "",
+        })
+      );
+
+      // PaymentIntent created on hold
+      act(() => result.current.actions.setPaymentIntentSecret(mockHold.id, "pi_secret_hold_1"));
+      expect(result.current.data.paymentIntentSecret).toEqual({
+        holdId: mockHold.id,
+        clientSecret: "pi_secret_hold_1",
+      });
+
+      // Back to guest-details preserves hoisted secret for the same hold
+      act(() => result.current.actions.goToGuestDetails());
+      expect(result.current.data.paymentIntentSecret).toEqual({
+        holdId: mockHold.id,
+        clientSecret: "pi_secret_hold_1",
+      });
+
+      // Cancel to date-party clears hoisted secret
+      act(() => result.current.actions.goToDateParty());
+      expect(result.current.data.paymentIntentSecret).toBeNull();
+    });
   });
 });

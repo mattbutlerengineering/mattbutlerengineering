@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef } from "react";
+import { useState, useCallback, useMemo, useRef } from "react";
 import { Elements, CardElement, useStripe, useElements } from "@stripe/react-stripe-js";
 // "/pure" does not inject js.stripe.com on import; only loadStripe() does, at the payment step.
 import { loadStripe } from "@stripe/stripe-js/pure";
@@ -30,6 +30,10 @@ export interface PaymentStepProps {
   onSuccess: (paymentIntentId: string) => void;
   /** Starting payment extends the hold once; called with its new expiry. */
   onHoldExtended: (expiresAt: string) => void;
+  /** Reused PaymentIntent clientSecret hoisted by holdId so Back -> Forward never re-creates the intent. */
+  existingClientSecret?: string | null;
+  /** Called once a PaymentIntent is created for this hold so its clientSecret survives unmount. */
+  onIntentCreated?: (holdId: string, clientSecret: string) => void;
   /** Returns to guest details so the guest can review/edit details without losing the hold. */
   onBack?: () => void;
   /** Cancels checkout, releasing the hold and returning to the start of the booking flow. */
@@ -49,6 +53,8 @@ interface CardFormProps {
   venueSlug: string;
   onSuccess: (paymentIntentId: string) => void;
   onHoldExtended: (expiresAt: string) => void;
+  existingClientSecret: string | null;
+  onIntentCreated?: (holdId: string, clientSecret: string) => void;
   onBack?: () => void;
   onCancel?: () => void;
   finalizing: boolean;
@@ -64,6 +70,8 @@ function CardForm({
   venueSlug,
   onSuccess,
   onHoldExtended,
+  existingClientSecret,
+  onIntentCreated,
   onBack,
   onCancel,
   finalizing,
@@ -72,10 +80,12 @@ function CardForm({
   const stripe = useStripe();
   const elements = useElements();
   const [isProcessing, setIsProcessing] = useState(false);
+  const [cardAuthorized, setCardAuthorized] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [cardContainer, setCardContainer] = useState<HTMLDivElement | null>(null);
   // The deposit exists once its intent is made, and the server allows one per hold: a declined
-  // card retries on the same intent instead of asking for a second one.
-  const clientSecretRef = useRef<string | null>(null);
+  // card (or Back -> Forward retry) reuses the same intent instead of asking for a second one.
+  const clientSecretRef = useRef<string | null>(existingClientSecret);
 
   const { t } = useTranslation();
   const amountCents = quoteDeposit(depositConfig, partySize);
@@ -101,7 +111,8 @@ function CardForm({
         return;
       }
 
-      if (clientSecretRef.current === null) {
+      let clientSecret = existingClientSecret ?? clientSecretRef.current;
+      if (clientSecret === null) {
         const paymentIntent = await api.publicVenue.depositIntent(
           venueSlug,
           {
@@ -112,17 +123,20 @@ function CardForm({
           },
           sessionId
         );
-        clientSecretRef.current = paymentIntent.clientSecret;
+        clientSecret = paymentIntent.clientSecret;
+        clientSecretRef.current = clientSecret;
+        onIntentCreated?.(holdId, clientSecret);
         if (paymentIntent.holdExpiresAt) onHoldExtended(paymentIntent.holdExpiresAt);
       }
 
-      const result = await stripe.confirmCardPayment(clientSecretRef.current, {
+      const result = await stripe.confirmCardPayment(clientSecret, {
         payment_method: { card: cardElement },
       });
 
       if (result.error) {
         setError(result.error.message ?? t("bookingWidget.payment.failed"));
       } else if (result.paymentIntent) {
+        setCardAuthorized(true);
         onSuccess(result.paymentIntent.id);
       }
     } catch (err) {
@@ -130,16 +144,34 @@ function CardForm({
     } finally {
       setIsProcessing(false);
     }
-  }, [stripe, elements, api, venueSlug, holdId, guest, onSuccess, onHoldExtended, t]);
+  }, [
+    stripe,
+    elements,
+    api,
+    venueSlug,
+    holdId,
+    guest,
+    existingClientSecret,
+    onIntentCreated,
+    onSuccess,
+    onHoldExtended,
+    t,
+  ]);
 
   const busy = isProcessing || finalizing;
-  const cardElementOptions = buildStripeCardElementOptions();
+  // Once the card has been authorized (including when final confirmation failed),
+  // disable Back so the guest cannot lose track of an already-authorized hold.
+  const backDisabled = busy || cardAuthorized || Boolean(finalizeError);
+  const cardElementOptions = useMemo(
+    () => buildStripeCardElementOptions(cardContainer),
+    [cardContainer]
+  );
 
   return (
     <div className={styles.container}>
       {onBack && (
         <div className={styles.topBar}>
-          <Button variant="ghost" size="sm" type="button" onClick={onBack} disabled={busy}>
+          <Button variant="ghost" size="sm" type="button" onClick={onBack} disabled={backDisabled}>
             {t("bookingWidget.back")}
           </Button>
         </div>
@@ -187,6 +219,7 @@ function CardForm({
           {t("bookingWidget.payment.cardDetails")}
         </Text>
         <div
+          ref={setCardContainer}
           className={styles.cardElement}
           aria-labelledby="card-details-label"
           data-testid="card-details-element"
@@ -227,6 +260,8 @@ export function PaymentStep(props: PaymentStepProps) {
         venueSlug={props.venueSlug}
         onSuccess={props.onSuccess}
         onHoldExtended={props.onHoldExtended}
+        existingClientSecret={props.existingClientSecret ?? null}
+        onIntentCreated={props.onIntentCreated}
         onBack={props.onBack}
         onCancel={props.onCancel}
         finalizing={props.finalizing ?? false}

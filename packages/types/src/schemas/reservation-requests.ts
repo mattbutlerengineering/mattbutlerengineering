@@ -37,6 +37,9 @@ const JsonObjectSchema = z.record(z.string(), z.unknown());
  */
 export const TONIGHT_NOTE_MAX_LENGTH = 200;
 
+/** Upper bound on deposit amount in minor units (safely within Postgres INT4). */
+export const MAX_DEPOSIT_AMOUNT_CENTS = 100_000_000;
+
 const VenueSettingsBodySchema = z.looseObject({
   profile: VenueProfileSchema.optional(),
   theme: VenueThemeSchema.optional(),
@@ -481,12 +484,19 @@ export const UpdateVenueBodySchema = z
     guestTableChoice: z.boolean().optional(),
     depositEnabled: z.boolean().optional(),
     depositType: DepositTypeSchema.nullable().optional(),
-    depositAmountCents: z.number().int().min(0).nullable().optional(),
+    depositAmountCents: z.number().int().min(0).max(MAX_DEPOSIT_AMOUNT_CENTS).nullable().optional(),
     freeCancellationHours: z.number().int().min(0).max(168).nullable().optional(),
     lateCancellationFeePercent: z.number().int().min(0).max(100).nullable().optional(),
     noShowFeePercent: z.number().int().min(0).max(100).nullable().optional(),
   })
   .superRefine((data, ctx) => {
+    if (data.depositEnabled === true && data.depositType === null) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["depositType"],
+        message: "Deposit type is required when deposits are enabled",
+      });
+    }
     if (
       data.depositEnabled === true &&
       data.depositAmountCents !== undefined &&

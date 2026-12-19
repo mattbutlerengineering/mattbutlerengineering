@@ -193,4 +193,75 @@ describe("DepositPolicyCard", () => {
 
     expect(await screen.findByText(/couldn't save deposit policy/i)).toBeVisible();
   });
+
+  it("handles 0-decimal currencies (JPY) without dividing or multiplying by 100 and rejects decimals", async () => {
+    renderCard({
+      currencyCode: "JPY",
+      depositEnabled: true,
+      depositType: "per_person",
+      depositAmountCents: 2500,
+      freeCancellationHours: 24,
+      lateCancellationFeePercent: 50,
+      noShowFeePercent: 100,
+    });
+
+    const amountInput = screen.getByLabelText(/deposit amount \(JPY\)/i);
+    expect(amountInput).toHaveValue(2500);
+    expect(amountInput).toHaveAttribute("step", "1");
+
+    fireEvent.change(amountInput, { target: { value: "3000.5" } });
+    expect(screen.getByRole("button", { name: /save deposit policy/i })).toBeDisabled();
+
+    fireEvent.change(amountInput, { target: { value: "3000" } });
+    expect(screen.getByTestId("deposit-policy-preview").textContent).toContain("¥3,000");
+
+    fireEvent.click(screen.getByRole("button", { name: /save deposit policy/i }));
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(1));
+    expect(mutateAsync).toHaveBeenCalledWith({
+      venueId: "venue-1",
+      data: expect.objectContaining({ depositAmountCents: 3000 }),
+    });
+  });
+
+  it("handles 3-decimal currencies (KWD) and rejects excessive fractional digits", async () => {
+    renderCard({
+      currencyCode: "KWD",
+      depositEnabled: true,
+      depositType: "flat",
+      depositAmountCents: 2500,
+      freeCancellationHours: 24,
+      lateCancellationFeePercent: 100,
+      noShowFeePercent: 100,
+    });
+
+    const amountInput = screen.getByLabelText(/deposit amount \(KWD\)/i);
+    expect(amountInput).toHaveValue(2.5);
+    expect(amountInput).toHaveAttribute("step", "0.001");
+
+    fireEvent.change(amountInput, { target: { value: "1.2555" } });
+    expect(screen.getByRole("button", { name: /save deposit policy/i })).toBeDisabled();
+
+    fireEvent.change(amountInput, { target: { value: "1.255" } });
+    fireEvent.click(screen.getByRole("button", { name: /save deposit policy/i }));
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(1));
+    expect(mutateAsync).toHaveBeenCalledWith({
+      venueId: "venue-1",
+      data: expect.objectContaining({ depositAmountCents: 1255 }),
+    });
+  });
+
+  it("rejects inputs with more than 2 decimals for USD instead of silently rounding", () => {
+    renderCard({
+      currencyCode: "USD",
+      depositEnabled: true,
+      depositType: "flat",
+      depositAmountCents: 2500,
+      freeCancellationHours: 24,
+      lateCancellationFeePercent: 50,
+      noShowFeePercent: 100,
+    });
+
+    fireEvent.change(screen.getByLabelText(/deposit amount/i), { target: { value: "19.999" } });
+    expect(screen.getByRole("button", { name: /save deposit policy/i })).toBeDisabled();
+  });
 });

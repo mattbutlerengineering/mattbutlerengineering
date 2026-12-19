@@ -11,17 +11,28 @@ import {
   Toggle,
   useToast,
 } from "@mattbutlerengineering/rialto";
-import type { DepositType, UpdateVenueRequest, Venue } from "@mbe/types";
+import {
+  MAX_DEPOSIT_AMOUNT_CENTS,
+  type DepositType,
+  type UpdateVenueRequest,
+  type Venue,
+} from "@mbe/types";
 import { useVenue } from "../../contexts/VenueContext.js";
 import { useUpdateVenue } from "../../hooks/useVenues.js";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
+import { currencyMinorUnits, majorToMinorUnits } from "../../utils/format.js";
 import { describeApiError } from "../../lib/describe-api-error.js";
 import styles from "./DepositPolicyCard.module.css";
+
+export interface DepositPolicyCardProps {
+  /** Notifies a parent leave-guard when this card has unsaved changes. */
+  readonly onDirtyChange?: (dirty: boolean) => void;
+}
 
 interface DepositPolicyDraft {
   depositEnabled: boolean;
   depositType: DepositType;
-  /** Major currency units as text (e.g. "25" or "19.50"). */
+  /** Major currency units as text (e.g. "25", "2500" for JPY, "2.500" for KWD). */
   amountText: string;
   freeCancellationHoursText: string;
   lateCancellationFeePercentText: string;
@@ -30,45 +41,72 @@ interface DepositPolicyDraft {
 
 type PresetId = "no_deposit" | "standard_peak" | "flat_hold";
 
-const PRESETS: Record<PresetId, DepositPolicyDraft> = {
-  no_deposit: {
-    depositEnabled: false,
-    depositType: "per_person",
-    amountText: "25",
-    freeCancellationHoursText: "24",
-    lateCancellationFeePercentText: "50",
-    noShowFeePercentText: "100",
-  },
-  standard_peak: {
-    depositEnabled: true,
-    depositType: "per_person",
-    amountText: "25",
-    freeCancellationHoursText: "24",
-    lateCancellationFeePercentText: "50",
-    noShowFeePercentText: "100",
-  },
-  flat_hold: {
-    depositEnabled: true,
-    depositType: "flat",
-    amountText: "50",
-    freeCancellationHoursText: "24",
-    lateCancellationFeePercentText: "100",
-    noShowFeePercentText: "100",
-  },
-};
+const MIN_DEPOSIT_MINOR_UNITS = 100;
+const STANDARD_PEAK_MINOR_UNITS = 2500;
+const FLAT_HOLD_MINOR_UNITS = 5000;
 
-function centsToMajorText(cents: number | null | undefined, fallback = "25"): string {
-  if (cents == null) return fallback;
-  const major = cents / 100;
-  return Number.isInteger(major) ? String(major) : major.toFixed(2);
+function minorUnitsToMajorText(
+  minor: number | null | undefined,
+  currency: string,
+  fallbackMinor: number
+): string {
+  const decimals = currencyMinorUnits(currency);
+  const value = minor ?? fallbackMinor;
+  const major = value / 10 ** decimals;
+  return Number.isInteger(major) ? String(major) : major.toFixed(decimals);
 }
 
-function majorTextToCents(text: string): number | null {
-  const trimmed = text.trim();
-  if (!trimmed) return null;
-  const parsed = Number(trimmed);
-  if (!Number.isFinite(parsed) || parsed < 0) return null;
-  return Math.round(parsed * 100);
+/**
+ * Parses a major-unit string into integer minor units for `currency`, rejecting
+ * inputs with more fractional digits than `currencyMinorUnits(currency)` instead
+ * of silently rounding.
+ */
+function parseMajorTextToMinorUnits(text: string, currency: string): number | null {
+  const decimals = currencyMinorUnits(currency);
+  const fractionGroup = decimals > 0 ? `(?:\\.(\\d{1,${decimals}}))?` : "";
+  const match = new RegExp(`^(\\d+)${fractionGroup}$`).exec(text.trim());
+  if (!match) return null;
+  const [, whole, fraction] = match;
+  const minor = majorToMinorUnits(Number(fraction ? `${whole}.${fraction}` : whole), currency);
+  if (!Number.isSafeInteger(minor) || minor < 0 || minor > MAX_DEPOSIT_AMOUNT_CENTS) return null;
+  return minor;
+}
+
+function buildPresets(currency: string): Record<PresetId, DepositPolicyDraft> {
+  return {
+    no_deposit: {
+      depositEnabled: false,
+      depositType: "per_person",
+      amountText: minorUnitsToMajorText(
+        STANDARD_PEAK_MINOR_UNITS,
+        currency,
+        STANDARD_PEAK_MINOR_UNITS
+      ),
+      freeCancellationHoursText: "24",
+      lateCancellationFeePercentText: "50",
+      noShowFeePercentText: "100",
+    },
+    standard_peak: {
+      depositEnabled: true,
+      depositType: "per_person",
+      amountText: minorUnitsToMajorText(
+        STANDARD_PEAK_MINOR_UNITS,
+        currency,
+        STANDARD_PEAK_MINOR_UNITS
+      ),
+      freeCancellationHoursText: "24",
+      lateCancellationFeePercentText: "50",
+      noShowFeePercentText: "100",
+    },
+    flat_hold: {
+      depositEnabled: true,
+      depositType: "flat",
+      amountText: minorUnitsToMajorText(FLAT_HOLD_MINOR_UNITS, currency, FLAT_HOLD_MINOR_UNITS),
+      freeCancellationHoursText: "24",
+      lateCancellationFeePercentText: "100",
+      noShowFeePercentText: "100",
+    },
+  };
 }
 
 function parseIntInRange(text: string, min: number, max: number): number | null {
@@ -79,11 +117,15 @@ function parseIntInRange(text: string, min: number, max: number): number | null 
   return parsed;
 }
 
-function toDraft(venue: Venue | null | undefined): DepositPolicyDraft {
+function toDraft(venue: Venue | null | undefined, currency: string): DepositPolicyDraft {
   return {
     depositEnabled: venue?.depositEnabled ?? false,
     depositType: venue?.depositType ?? "per_person",
-    amountText: centsToMajorText(venue?.depositAmountCents, "25"),
+    amountText: minorUnitsToMajorText(
+      venue?.depositAmountCents,
+      currency,
+      STANDARD_PEAK_MINOR_UNITS
+    ),
     freeCancellationHoursText: String(venue?.freeCancellationHours ?? 24),
     lateCancellationFeePercentText: String(venue?.lateCancellationFeePercent ?? 50),
     noShowFeePercentText: String(venue?.noShowFeePercent ?? 100),
@@ -101,10 +143,13 @@ function draftsEqual(a: DepositPolicyDraft, b: DepositPolicyDraft): boolean {
   );
 }
 
-function activePresetOf(draft: DepositPolicyDraft): PresetId | null {
+function activePresetOf(
+  draft: DepositPolicyDraft,
+  presets: Record<PresetId, DepositPolicyDraft>
+): PresetId | null {
   if (!draft.depositEnabled) return "no_deposit";
-  if (draftsEqual(draft, PRESETS.standard_peak)) return "standard_peak";
-  if (draftsEqual(draft, PRESETS.flat_hold)) return "flat_hold";
+  if (draftsEqual(draft, presets.standard_peak)) return "standard_peak";
+  if (draftsEqual(draft, presets.flat_hold)) return "flat_hold";
   return null;
 }
 
@@ -113,43 +158,49 @@ function activePresetOf(draft: DepositPolicyDraft): PresetId | null {
  * Supports one-click smart presets, custom deposit/cancellation rules, and a
  * live preview of the guest-facing policy sentence.
  */
-export function DepositPolicyCard() {
+export function DepositPolicyCard({ onDirtyChange }: DepositPolicyCardProps = {}) {
   const { t } = useTranslation();
   const { toast } = useToast();
   const { selectedVenue, selectedVenueId } = useVenue();
   const update = useUpdateVenue();
   const currencyCode = selectedVenue?.currencyCode ?? "USD";
+  const decimals = currencyMinorUnits(currencyCode);
   const { formatMoney } = useVenueFormat({
     ianaTimezone: selectedVenue?.ianaTimezone ?? "",
     currencyCode,
   });
 
-  const [saved, setSaved] = useState<DepositPolicyDraft>(() => toDraft(selectedVenue));
+  const [saved, setSaved] = useState<DepositPolicyDraft>(() =>
+    toDraft(selectedVenue, currencyCode)
+  );
   const [draft, setDraft] = useState<DepositPolicyDraft>(saved);
   const [saveError, setSaveError] = useState<string | null>(null);
 
   if (!selectedVenueId) return null;
 
-  const amountCents = majorTextToCents(draft.amountText);
+  const presets = buildPresets(currencyCode);
+  const amountCents = parseMajorTextToMinorUnits(draft.amountText, currencyCode);
   const freeHours = parseIntInRange(draft.freeCancellationHoursText, 0, 168);
   const latePercent = parseIntInRange(draft.lateCancellationFeePercentText, 0, 100);
   const noShowPercent = parseIntInRange(draft.noShowFeePercentText, 0, 100);
 
-  const amountInvalid = draft.depositEnabled && (amountCents === null || amountCents < 100);
+  const amountInvalid =
+    draft.depositEnabled && (amountCents === null || amountCents < MIN_DEPOSIT_MINOR_UNITS);
   const hoursInvalid = draft.depositEnabled && freeHours === null;
   const lateInvalid = draft.depositEnabled && latePercent === null;
   const noShowInvalid = draft.depositEnabled && noShowPercent === null;
   const hasInvalid = amountInvalid || hoursInvalid || lateInvalid || noShowInvalid;
   const dirty = !draftsEqual(draft, saved);
-  const activePreset = activePresetOf(draft);
+  const activePreset = activePresetOf(draft, presets);
 
   const updateDraft = (next: DepositPolicyDraft) => {
     setDraft(next);
     setSaveError(null);
+    onDirtyChange?.(!draftsEqual(next, saved));
   };
 
   const applyPreset = (id: PresetId) => {
-    const preset = PRESETS[id];
+    const preset = presets[id];
     if (id === "no_deposit") {
       updateDraft({ ...draft, depositEnabled: false });
       return;
@@ -165,7 +216,7 @@ export function DepositPolicyCard() {
       ? {
           depositEnabled: true,
           depositType: draft.depositType,
-          depositAmountCents: amountCents ?? 2500,
+          depositAmountCents: amountCents ?? STANDARD_PEAK_MINOR_UNITS,
           freeCancellationHours: freeHours ?? 24,
           lateCancellationFeePercent: latePercent ?? 50,
           noShowFeePercent: noShowPercent ?? 100,
@@ -177,6 +228,7 @@ export function DepositPolicyCard() {
     try {
       await update.mutateAsync({ venueId: selectedVenueId, data });
       setSaved(draft);
+      onDirtyChange?.(false);
       toast({ title: t("availability.depositPolicy.saved"), variant: "success" });
     } catch (error) {
       setSaveError(describeApiError(error).detail);
@@ -205,7 +257,13 @@ export function DepositPolicyCard() {
     );
   })();
 
-  const minDepositFormatted = formatMoney(100);
+  const minDepositFormatted = formatMoney(MIN_DEPOSIT_MINOR_UNITS);
+  const amountStep = decimals === 0 ? "1" : (1 / 10 ** decimals).toFixed(decimals);
+  const minMajorText = minorUnitsToMajorText(
+    MIN_DEPOSIT_MINOR_UNITS,
+    currencyCode,
+    MIN_DEPOSIT_MINOR_UNITS
+  );
 
   return (
     <Card
@@ -238,14 +296,14 @@ export function DepositPolicyCard() {
                   id: "standard_peak" as const,
                   title: t("availability.depositPolicy.presets.standardPeak"),
                   summary: t("availability.depositPolicy.presets.standardPeakSummary", {
-                    amount: formatMoney(2500),
+                    amount: formatMoney(STANDARD_PEAK_MINOR_UNITS),
                   }),
                 },
                 {
                   id: "flat_hold" as const,
                   title: t("availability.depositPolicy.presets.flatHold"),
                   summary: t("availability.depositPolicy.presets.flatHoldSummary", {
-                    amount: formatMoney(5000),
+                    amount: formatMoney(FLAT_HOLD_MINOR_UNITS),
                   }),
                 },
               ] as const
@@ -302,9 +360,9 @@ export function DepositPolicyCard() {
             <div className={styles.fieldGrid}>
               <Input
                 type="number"
-                inputMode="decimal"
-                step="0.01"
-                min="1"
+                inputMode={decimals === 0 ? "numeric" : "decimal"}
+                step={amountStep}
+                min={minMajorText}
                 label={t("availability.depositPolicy.amount", { currency: currencyCode })}
                 value={draft.amountText}
                 error={amountInvalid}
