@@ -16,6 +16,7 @@ export default defineVitestConfig({
     "e2e/workflow-coverage.test.ts",
     "e2e/cancelled-message-locator.test.ts",
     "e2e/timeline-stale-focus.test.ts",
+    "e2e/timeline-phone-dialogs.test.ts",
     "e2e/ui-quality-invite-mock.test.ts",
     "e2e/ui-quality-proposal-mock.test.ts",
     "e2e/launch-demo/**/*.test.ts",

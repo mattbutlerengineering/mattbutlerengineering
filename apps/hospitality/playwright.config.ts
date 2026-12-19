@@ -121,6 +121,7 @@ export default defineConfig({
     "**/workflow-coverage.test.ts",
     "**/cancelled-message-locator.test.ts",
     "**/timeline-stale-focus.test.ts",
+    "**/timeline-phone-dialogs.test.ts",
     "**/ui-quality-invite-mock.test.ts",
     "**/ui-quality-proposal-mock.test.ts",
     "**/launch-demo/*.test.ts",

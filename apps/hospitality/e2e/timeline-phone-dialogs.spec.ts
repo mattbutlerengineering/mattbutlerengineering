@@ -1,5 +1,6 @@
 import type { Locator, Page, Request } from "@playwright/test";
 import { test, expect } from "./fixtures.js";
+import { enableReducedMotion } from "./helpers/timeline-motion.js";
 import { localDay } from "./local-day.js";
 import { waitForPageIdle } from "./pages/page-idle.js";
 import { TimelinePage } from "./pages/timeline-page.js";
@@ -748,7 +749,13 @@ test.describe("A Seat Guest response that arrives late (#8029)", () => {
 });
 
 // #8029 item 5: Escape during a save would close the dialog and hide how the save ended.
+// #12749: none of these 8 cases test animation or motion races; reduced motion avoids ~930 ms
+// Playwright stability retries on the animating dialog/drawer controls.
 test.describe("Escape while a save is in flight (#8029)", () => {
+  test.beforeEach(async ({ page }) => {
+    await enableReducedMotion(page);
+  });
+
   for (const [label, viewport] of [
     ["phone", PHONE],
     ["tablet", TABLET],
@@ -1402,6 +1409,11 @@ test.describe("A failed save with the details surface under its dialog (#8031)",
   ] as const) {
     test.describe(`at ${label} width`, () => {
       test.use({ viewport });
+      // #12749: Enter-retry checks do not depend on motion; keep full motion on the overlay
+      // sibling ("with the command palette over it") below.
+      test.beforeEach(async ({ page }) => {
+        await enableReducedMotion(page);
+      });
 
       for (const { name, party, url, method, open, action } of saves) {
         test(`${name}: focus lands on the action, and Enter retries`, async ({
