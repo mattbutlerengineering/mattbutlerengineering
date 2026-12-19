@@ -62,11 +62,11 @@ export function TableSuggestionList({
   const label = heading ?? t("suggestedTable.heading");
 
   return (
-    <div className={styles.strip} role="group" aria-label={label} data-testid="suggested-tables">
+    <div className={styles.strip} data-testid="suggested-tables">
       <Text variant="caption" color="secondary">
         {label}
       </Text>
-      <div className={styles.items} role="radiogroup" aria-label={label}>
+      <div className={styles.items} role="radiogroup">
         {items.map(({ table, label: tableName, reason, rankLabel }) => {
           const isSelected = selectedTableId !== undefined && selectedTableId === table.id;
           return (
@@ -78,11 +78,6 @@ export function TableSuggestionList({
               variant={isSelected ? "primary" : "secondary"}
               disabled={disabled}
               aria-checked={isSelected}
-              aria-label={t("suggestedTable.selectAria", {
-                rank: rankLabel,
-                table: tableName,
-                reason,
-              })}
               className={styles.option}
               onClick={() => onSelect(table)}
             >

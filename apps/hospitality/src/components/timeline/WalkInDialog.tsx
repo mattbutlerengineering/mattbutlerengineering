@@ -336,6 +336,28 @@ export function WalkInDialog({
                 </div>
               </FilledField>
 
+              <FilledField
+                filled={filled("guestId") || filled("guestName")}
+                label={t("timeline.walkInDialog.guestLabel")}
+              >
+                <GuestLookup
+                  venueId={venueId}
+                  label={t("timeline.walkInDialog.guestLabel")}
+                  hint={t("timeline.walkInDialog.guestHint")}
+                  placeholder={t("timeline.walkInDialog.guestPlaceholder")}
+                  query={guestName}
+                  picked={pickedGuest}
+                  onPick={handlePick}
+                  onClear={handleClear}
+                  announce={announce}
+                  disabled={isLoading}
+                  {...register("guestName")}
+                />
+              </FilledField>
+              {pickedGuest && (
+                <GuestHistoryStrip guest={pickedGuest} mode="linked" onClear={handleClear} />
+              )}
+
               {noTableFits ? (
                 <Text variant="caption" color="secondary" id={noTableCaptionId}>
                   {t("timeline.walkInDialog.nothingFree", { size: partySize })}
@@ -360,28 +382,6 @@ export function WalkInDialog({
                     onSelect={(chosen) => setTableId(chosen.id)}
                   />
                 </>
-              )}
-
-              <FilledField
-                filled={filled("guestId") || filled("guestName")}
-                label={t("timeline.walkInDialog.guestLabel")}
-              >
-                <GuestLookup
-                  venueId={venueId}
-                  label={t("timeline.walkInDialog.guestLabel")}
-                  hint={t("timeline.walkInDialog.guestHint")}
-                  placeholder={t("timeline.walkInDialog.guestPlaceholder")}
-                  query={guestName}
-                  picked={pickedGuest}
-                  onPick={handlePick}
-                  onClear={handleClear}
-                  announce={announce}
-                  disabled={isLoading}
-                  {...register("guestName")}
-                />
-              </FilledField>
-              {pickedGuest && (
-                <GuestHistoryStrip guest={pickedGuest} mode="linked" onClear={handleClear} />
               )}
 
               <OccasionSeatingFields

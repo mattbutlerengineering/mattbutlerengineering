@@ -830,9 +830,10 @@ describe("WalkInDialog", () => {
       expect(strip).toHaveTextContent("Table 2");
       expect(strip).toHaveTextContent(/exact fit/i);
 
-      // Party-size digit buttons must stay unique under Playwright substring button matching
+      // Party-size digit buttons and Table label must stay unique under Playwright strict locators
       expect(screen.getAllByRole("button", { name: /2/ })).toHaveLength(1);
       expect(screen.getAllByRole("button", { name: /4/ })).toHaveLength(1);
+      expect(screen.getAllByLabelText(/table/i)).toHaveLength(1);
 
       // Quick-select runner-up (Table 2)
       fireEvent.click(screen.getByRole("radio", { name: /Table 2/ }));
