@@ -88,3 +88,15 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: gh workflow run ci.yml --ref changeset-release/main
+
+      - name: Dispatch tier-classifier on the Version Packages PR
+        # tier-classifier.yml is dispatched by hand alongside ci.yml because
+        # pull_request_target suffers startup failures on GITHUB_TOKEN-authored
+        # PRs (#10950), leaving Version Packages PRs without a tier:* label
+        # (#12864). Never pass --ref: the classifier fails closed off the
+        # default branch and treats the PR head as data (#4070).
+        if: steps.changesets.outputs.pr-number
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ steps.changesets.outputs.pr-number }}
+        run: gh workflow run tier-classifier.yml -f pr="$PR_NUMBER"
