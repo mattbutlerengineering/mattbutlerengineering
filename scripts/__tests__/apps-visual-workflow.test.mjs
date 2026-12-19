@@ -61,12 +61,28 @@ describe.each(APPS)("apps-visual.yml — %s", (app) => {
     expect(block).toContain(`name: ${app}-visual-report`);
   });
 
+  // One publisher job for both suites (#10009 / #10180): two sub-20-second jobs
+  // each paid GitHub's 1-minute billing floor, so a run where both apps changed
+  // bought two minutes for ~18 seconds of work. Each suite still publishes to
+  // its OWN sticky comment, which is what VISUAL_SUITE selects.
   it("publishes to its own sticky comment with VISUAL_SUITE set to the app", () => {
-    const block = job(`publish-${app}-visual-diffs`);
+    const block = job("publish-visual");
     expect(block).toMatch(new RegExp(`VISUAL_SUITE:\\s*${app}\\s*$`, "m"));
     expect(block).toContain(`name: ${app}-visual-diffs`);
+    expect(block).toContain(`name: ${app}-visual-report`);
     expect(block).toContain("node scripts/publish-visual-diffs.mjs");
     expect(block).toMatch(/declined=true/);
+  });
+
+  // Per suite, so one app's artifacts never land on the other's.
+  it("keeps each suite's downloads in their own directories", () => {
+    const block = job("publish-visual");
+    expect(block).toContain(`path: visual-report-${app}`);
+    expect(block).toContain(`path: visual-diffs-${app}`);
+    expect(block).toContain(
+      `REPORT_FILE: \${{ github.workspace }}/visual-report-${app}/report.json`
+    );
+    expect(block).toContain(`DIFF_ARTIFACT_DIR: \${{ github.workspace }}/visual-diffs-${app}`);
   });
 
   // Main-derived baselines (#9701): same model as rialto-web-e2e.yml (#9696).
@@ -108,24 +124,30 @@ describe.each(APPS)("apps-visual.yml — %s", (app) => {
     expect(idx).toBeGreaterThan(block.indexOf("- name: Run visual regression tests"));
   });
 
-  it("publishes the baseline from a push-only job with job-level contents: write", () => {
-    const block = job(`publish-${app}-visual-baseline`);
-    expect(block).toContain(`needs: [${app}-visual]`);
-    expect(block).toContain(
-      `if: github.event_name == 'push' && needs.${app}-visual.result == 'success'`
-    );
+  it("publishes the baseline on push only, from steps gated on this suite's success", () => {
+    const block = job("publish-visual");
     expect(block).toMatch(/permissions:\n\s+contents: write/);
     expect(block).toContain(`name: ${app}-visual-baseline`);
     expect(block).toContain(
-      `node scripts/visual-baselines.mjs publish --suite ${app} --dir "$RUNNER_TEMP/baseline" --sha "$GITHUB_SHA"`
+      `node scripts/visual-baselines.mjs publish --suite ${app} --dir "$RUNNER_TEMP/baseline-${app}" --sha "$GITHUB_SHA"`
     );
+    // Every baseline step carries both gates, because the job also runs for the
+    // other suite and on pull requests.
+    const gate = `github.event_name == 'push' && needs.${app}-visual.result == 'success'`;
+    const baselineSteps = [
+      ...block.matchAll(new RegExp(`^ {6}- name: .*${app} baseline.*$`, "gim")),
+    ];
+    expect(baselineSteps.length).toBe(2);
+    expect([
+      ...block.matchAll(new RegExp(gate.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "g")),
+    ]).toHaveLength(2);
   });
 
   it("opens every multi-line run block with set -o pipefail", () => {
     // GitHub's default shell is `bash -e` without pipefail (gotchas § CI): a
     // gate piped into anything reports the pipe's status. Every block opens
     // with it, so a pipe added later is covered before anyone thinks of it.
-    const bodies = [`${app}-visual`, `publish-${app}-visual-diffs`].flatMap((name) =>
+    const bodies = [`${app}-visual`, "publish-visual"].flatMap((name) =>
       [...job(name).matchAll(/run: \|\n\s*(\S[^\n]*)/g)].map((m) => m[1])
     );
     expect(bodies.length).toBeGreaterThan(0);
@@ -191,6 +213,21 @@ describe("apps-visual.yml — triggers and gating", () => {
       "E2E_AUTH_PASSWORD",
     ]) {
       expect(block).toMatch(new RegExp(`${name}:\\s*\\$\\{\\{\\s*secrets\\.${name}\\s*\\}\\}`));
+    }
+  });
+
+  // The billing floor is per JOB, not per minute of work: four sub-20-second
+  // publisher jobs billed up to four minutes on one run. Measured over the 40
+  // newest runs to 2026-12-19: 1.425 billed min/run across the four, 0.975 as
+  // one job, 0.45 saved per run at 71.5 runs/day (#10180 row 167, parent #10009).
+  it("has exactly one publisher job, covering both suites and both events", () => {
+    const publishers = [...WORKFLOW.matchAll(/^ {2}(publish[\w-]*):$/gm)].map((m) => m[1]);
+    expect(publishers).toEqual(["publish-visual"]);
+    const block = job("publish-visual");
+    expect(block).toContain("needs: [marketing-visual, hospitality-visual]");
+    for (const app of APPS) {
+      expect(block).toMatch(new RegExp(`needs\\.${app}-visual\\.result != 'skipped'`));
+      expect(block).toMatch(new RegExp(`needs\\.${app}-visual\\.result == 'success'`));
     }
   });
 
