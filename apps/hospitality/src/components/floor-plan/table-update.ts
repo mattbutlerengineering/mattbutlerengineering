@@ -112,7 +112,7 @@ export function parsePositiveInt(raw: string): number | null {
 }
 
 /** Formats cents into major currency units for a numeric input (empty string when unset). */
-export function centsToCurrencyInput(cents: number | null | undefined): string {
+function centsToCurrencyInput(cents: number | null | undefined): string {
   if (cents == null) return "";
   return cents % 100 === 0 ? String(cents / 100) : (cents / 100).toFixed(2);
 }

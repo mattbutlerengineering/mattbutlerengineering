@@ -105,14 +105,14 @@
   display: inline-flex;
   align-items: center;
   padding-inline: var(--rialto-space-xs);
-  padding-block: 2px;
-  border-radius: var(--rialto-radius-pill, 999px);
+  padding-block: var(--rialto-space-2xs);
+  border-radius: var(--rialto-radius-round);
   font-size: var(--rialto-text-xs);
   font-weight: var(--rialto-weight-medium);
 }
 
 .upgradeBadge {
-  background: var(--rialto-accent-muted, var(--rialto-surface-elevated));
+  background: var(--rialto-accent-muted);
   color: var(--rialto-accent);
 }
 
@@ -144,8 +144,8 @@
 }
 
 .previewName {
-  font-size: var(--rialto-text-md, 1rem);
-  font-weight: var(--rialto-weight-semibold, var(--rialto-weight-medium));
+  font-size: var(--rialto-text-base);
+  font-weight: var(--rialto-weight-medium);
   color: var(--rialto-text-primary);
 }
 
@@ -157,7 +157,7 @@
 
 .featureTag {
   padding-inline: var(--rialto-space-xs);
-  padding-block: 2px;
+  padding-block: var(--rialto-space-2xs);
   border-radius: var(--rialto-radius-default);
   background: var(--rialto-surface-recessed);
   font-size: var(--rialto-text-xs);
