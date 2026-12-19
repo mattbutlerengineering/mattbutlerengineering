@@ -259,7 +259,9 @@ export function BookingWidgetDemoPage() {
                         {t("widgetDemo.share.qrFailed")}
                       </Text>
                     ) : (
-                      <Skeleton variant="rect" width={160} height={160} />
+                      <SkeletonGroup>
+                        <Skeleton variant="rect" width={160} height={160} />
+                      </SkeletonGroup>
                     )}
                   </div>
                   <Text variant="caption" color="secondary" align="center">
