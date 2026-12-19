@@ -82,8 +82,6 @@ jobs:
           cache: pnpm
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
-      - name: Install Playwright browsers
-        run: pnpm --dir apps/hospitality exec playwright install --with-deps chromium
       # Without this the job compiles its workspace closure from cold on
       # every run (#10603 did the same for e2e.yml's suite jobs). The exact
       # key never matches here (it carries `github.sha`), so the
@@ -104,8 +102,24 @@ jobs:
             ${{ runner.os }}-turbo-${{ hashFiles('pnpm-lock.yaml') }}-
             ${{ runner.os }}-turbo-
 
-      - name: Build hospitality and dependencies
-        run: pnpm build --filter @mbe/hospitality...
+      # Browser + font provisioning and the Hospitality build are independent
+      # after `pnpm install` + Turbo cache restore. Run them concurrently and
+      # join both exit statuses before Playwright starts so either failure
+      # still blocks the run (#12715).
+      - name: Build hospitality and install Playwright
+        run: |
+          (
+            if ! timeout -k 10 300 pnpm --dir apps/hospitality exec playwright install --with-deps --only-shell chromium; then
+              echo "browser provisioning attempt 1 failed or timed out; retrying..."
+              sleep 10
+              timeout -k 10 300 pnpm --dir apps/hospitality exec playwright install --with-deps --only-shell chromium
+            fi
+          ) &
+          browser_pid=$!
+          status=0
+          pnpm build --filter @mbe/hospitality... || status=1
+          wait "$browser_pid" || status=1
+          exit "$status"
       - name: Verify E2E secrets
         env:
           E2E_AUTH0_DOMAIN: ${{ secrets.E2E_AUTH0_DOMAIN }}
