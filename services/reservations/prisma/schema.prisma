@@ -146,6 +146,7 @@ model Venue {
   noSlotSearches            NoSlotSearch[]
   guestMemberships          GuestMembership[]
   eventRequests             EventRequest[]
+  timedWaitlistEntries      TimedWaitlistEntry[]
   eventProposals            EventProposal[]
   /// Per-venue compare-and-set counter for availability config saves (ADR-030).
   availabilityVersion       Int               @default(0) @map("availability_version")
@@ -502,6 +503,31 @@ model WaitlistEntry {
 
   @@index([venueId, status])
   @@map("waitlist_entries")
+}
+
+/// A waitlist entry tied to a requested service date and time (#10480, ADR-042). Separate from the
+/// walk-in queue (`WaitlistEntry`), which has no date or time. Joined only when the server's own
+/// pipeline run refuses the time with `no_table` or `pacing`.
+model TimedWaitlistEntry {
+  id            String         @id @default(cuid())
+  venueId       String         @map("venue_id")
+  venue         Venue          @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  /// The service date asked for (a civil date, as in the availability pipeline).
+  serviceDate   DateTime       @map("service_date") @db.Date
+  /// Venue-local `HH:mm` on `serviceDate`; may exceed 24:00 for a past-midnight service.
+  requestedTime String         @map("requested_time")
+  partySize     Int            @map("party_size")
+  guestName     String         @map("guest_name")
+  guestPhone    String         @map("guest_phone")
+  /// waiting, notified (offered, claim window open), seated (claimed), expired (offer lapsed or date passed), cancelled.
+  status        WaitlistStatus @default(waiting)
+  notifiedAt    DateTime?      @map("notified_at")
+  expiresAt     DateTime?      @map("expires_at")
+  createdAt     DateTime       @default(now()) @map("created_at")
+  updatedAt     DateTime       @updatedAt @map("updated_at")
+
+  @@index([venueId, serviceDate, status])
+  @@map("timed_waitlist_entries")
 }
 
 model ReservationHold {
