@@ -37,6 +37,7 @@ import {
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner.js";
 import { LiveStatus } from "../components/LiveStatus.js";
 import { PageHeader } from "../components/PageHeader.js";
+import { PreServiceNudges } from "../components/PreServiceNudges.js";
 import styles from "./BriefingPage.module.css";
 
 /* ── Time slot segments ─────────────────────────── */
@@ -278,6 +279,8 @@ export function BriefingPage() {
     <div className={styles.container}>
       <PageHeader title={t("briefing.title")} description={t("briefing.description")} />
       <LiveStatus status={status} />
+
+      {selectedVenueId && <PreServiceNudges venueId={selectedVenueId} />}
 
       <div className={styles.toolbar}>
         <SegmentedControl
