@@ -1,8 +1,8 @@
 {
-  "generated_at": "2026-12-18T19:05:22.579Z",
+  "generated_at": "2026-12-19T02:28:43.087Z",
   "period": {
-    "start": "2026-12-11",
-    "end": "2026-12-18"
+    "start": "2026-12-12",
+    "end": "2026-12-19"
   },
   "sensors": {
     "acmm": {
@@ -42,84 +42,84 @@
         {
           "metric": "review-burden",
           "state": "fresh",
-          "age_days": 0.09,
+          "age_days": 0.4,
           "latest": "2026-12-18T16:51:47.977Z",
           "max_age_days": 3
         },
         {
           "metric": "queue-telemetry",
           "state": "fresh",
-          "age_days": 0.15,
-          "latest": "2026-12-18T15:36:00.000Z",
+          "age_days": 0.06,
+          "latest": "2026-12-19T01:07:53.000Z",
           "max_age_days": 3
         },
         {
           "metric": "queueEfficiency",
           "state": "fresh",
-          "age_days": 0.8,
+          "age_days": 1.1,
           "latest": "2026-12-18T00:00:00.000Z",
           "max_age_days": 5
         },
         {
           "metric": "sdlcSpeed",
           "state": "fresh",
-          "age_days": 4.8,
+          "age_days": 5.1,
           "latest": "2026-12-14T00:00:00.000Z",
           "max_age_days": 14
         },
         {
           "metric": "lighthouse",
           "state": "fresh",
-          "age_days": 3.8,
+          "age_days": 4.1,
           "latest": "2026-12-15T00:00:00.000Z",
           "max_age_days": 21
         },
         {
           "metric": "sentry-errors",
           "state": "fresh",
-          "age_days": 0.8,
+          "age_days": 1.1,
           "latest": "2026-12-18T00:00:00.000Z",
           "max_age_days": 5
         },
         {
           "metric": "audit-coverage",
           "state": "fresh",
-          "age_days": 3.8,
+          "age_days": 4.1,
           "latest": "2026-12-15T00:00:00.000Z",
           "max_age_days": 21
         },
         {
           "metric": "mutation-score",
           "state": "fresh",
-          "age_days": 3.8,
+          "age_days": 4.1,
           "latest": "2026-12-15T00:00:00.000Z",
           "max_age_days": 21
         },
         {
           "metric": "ai-issue-feedback",
           "state": "fresh",
-          "age_days": 0.09,
-          "latest": "2026-12-18T16:53:35.522Z",
+          "age_days": 0.3,
+          "latest": "2026-12-18T19:12:43.219Z",
           "max_age_days": 5
         },
         {
           "metric": "shipped-features",
           "state": "fresh",
-          "age_days": 2,
+          "age_days": 2.31,
           "latest": "2026-12-16T19:06:48.000Z",
           "max_age_days": 14
         },
         {
           "metric": "marketing-metrics",
           "state": "fresh",
-          "age_days": 0.36,
+          "age_days": 0.67,
           "latest": "2026-12-18T10:27:56.078Z",
           "max_age_days": 3
         },
         {
           "metric": "search-console",
           "state": "fresh",
-          "age_days": 0.09,
+          "age_days": 0.4,
           "latest": "2026-12-18T16:53:35.575Z",
           "max_age_days": 5
         }
@@ -140,47 +140,57 @@
     },
     "productionHealth": {
       "available": true,
-      "collected_at": "2026-12-18T17:37:54Z",
+      "collected_at": "2026-12-18T21:36:22Z",
       "endpoints": [
         {
           "name": "users-health",
           "status": "healthy",
           "http_code": 200,
-          "latency_ms": 311
+          "latency_ms": 406
         },
         {
           "name": "marketing-site",
           "status": "healthy",
           "http_code": 200,
-          "latency_ms": 372
+          "latency_ms": 282
         },
         {
           "name": "hospitality-site",
           "status": "healthy",
           "http_code": 200,
-          "latency_ms": 120
+          "latency_ms": 152
         },
         {
           "name": "rialto-storybook",
           "status": "healthy",
           "http_code": 200,
-          "latency_ms": 169
+          "latency_ms": 173
         }
       ]
     },
     "prCategoryMetrics": {
       "available": true,
-      "total_prs": 94,
-      "total_merged": 92,
-      "total_closed_without_merge": 2,
+      "total_prs": 84,
+      "total_merged": 84,
+      "total_closed_without_merge": 0,
       "by_category": {
         "tier:standard": {
-          "merged": 50,
-          "closed_without_merge": 1,
-          "acceptance_rate": 0.98
+          "merged": 47,
+          "closed_without_merge": 0,
+          "acceptance_rate": 1
         },
         "tier:sensitive": {
-          "merged": 25,
+          "merged": 20,
+          "closed_without_merge": 0,
+          "acceptance_rate": 1
+        },
+        "tier:critical": {
+          "merged": 5,
+          "closed_without_merge": 0,
+          "acceptance_rate": 1
+        },
+        "tier:trivial": {
+          "merged": 9,
           "closed_without_merge": 0,
           "acceptance_rate": 1
         },
@@ -193,23 +203,9 @@
           "merged": 2,
           "closed_without_merge": 0,
           "acceptance_rate": 1
-        },
-        "tier:trivial": {
-          "merged": 9,
-          "closed_without_merge": 0,
-          "acceptance_rate": 1
-        },
-        "tier:critical": {
-          "merged": 4,
-          "closed_without_merge": 1,
-          "acceptance_rate": 0.8
-        },
-        "agent-authored": {
-          "merged": 1,
-          "closed_without_merge": 0,
-          "acceptance_rate": 1
         }
-      }
+      },
+      "signal_note": "Per-category acceptance split is currently uninformative: 0 PRs were closed-without-merge. Bad PRs appear to be fix-forwarded (pushed-over) rather than rejected outright. The metric will become meaningful once closed-without-merge events are observed."
     },
     "agentCost": {
       "available": true,
@@ -223,7 +219,7 @@
       "avg_turns_per_session": 0,
       "queue": {
         "sessions_7d": 6,
-        "sessions_without_usage_7d": 250,
+        "sessions_without_usage_7d": 264,
         "tokens_7d": 1188272,
         "cost_7d_usd": null,
         "cost_known_sessions_7d": 0
@@ -234,37 +230,37 @@
       "spend_today_usd": 0,
       "spend_7d_usd": 0,
       "spend_30d_usd": 0,
-      "cache_read_tokens": 166029,
-      "output_tokens": 317,
-      "cache_creation_tokens": 26694,
-      "cache_hit_rate": 0.8615,
+      "cache_read_tokens": 86883814,
+      "output_tokens": 361058,
+      "cache_creation_tokens": 1457958,
+      "cache_hit_rate": 0.9835,
       "by_model": {
         "claude-sonnet-5": {
           "cost": 0,
-          "input_tokens": 4,
-          "output_tokens": 317,
-          "cache_read_tokens": 166029,
-          "cache_creation_tokens": 26694
+          "input_tokens": 1196,
+          "output_tokens": 361058,
+          "cache_read_tokens": 86883814,
+          "cache_creation_tokens": 1457958
         }
       }
     },
     "ciHealth": {
       "available": true,
       "total_runs": 30,
-      "completed": 24,
-      "passed": 14,
+      "completed": 25,
+      "passed": 9,
       "failed": 0,
       "phantom": 0,
       "pass_rate_pct": 100,
       "most_recent": {
-        "databaseId": 50367442340,
+        "databaseId": 50431752433,
         "status": "completed",
         "conclusion": "skipped",
-        "createdAt": "2026-12-18T19:05:05Z",
-        "name": "Claude",
+        "createdAt": "2026-12-19T02:27:56Z",
+        "name": "audit-intake",
         "headBranch": "main",
-        "headSha": "1b711eb3d7a5db53e295015429852c2bec5a80ef",
-        "event": "issue_comment"
+        "headSha": "9bea22c1bcd163e77a36a6a91258ffa50002bf52",
+        "event": "issues"
       }
     },
     "lighthouse": {
@@ -471,16 +467,16 @@
     },
     "issues": {
       "available": true,
-      "open": 57,
+      "open": 50,
       "created_7d": 200,
       "closed_7d": 200,
       "closure_rate": 100,
-      "queue_depth": 11,
-      "agent_failed": 0
+      "queue_depth": 1,
+      "agent_failed": 1
     },
     "issueFeedback": {
       "available": true,
-      "collected_at": "2026-12-18T16:53:35.522Z",
+      "collected_at": "2026-12-18T19:12:43.219Z",
       "category_count": 7,
       "unhealthy_categories": [],
       "categories": {
@@ -494,22 +490,22 @@
         "meta-improvement": {
           "total": 8,
           "accepted": 4,
-          "rejected": 2,
-          "wontfix": 2,
-          "rejection_rate": 0.25
+          "rejected": 1,
+          "wontfix": 3,
+          "rejection_rate": 0.125
         },
         "feature": {
-          "total": 122,
+          "total": 123,
           "accepted": 90,
-          "rejected": 6,
+          "rejected": 7,
           "wontfix": 26,
-          "rejection_rate": 0.04918032786885246
+          "rejection_rate": 0.056910569105691054
         },
         "audit": {
-          "total": 8,
+          "total": 7,
           "accepted": 4,
           "rejected": 0,
-          "wontfix": 4,
+          "wontfix": 3,
           "rejection_rate": 0
         },
         "agent-failed": {
@@ -547,17 +543,17 @@
     },
     "sessionLogs": {
       "available": true,
-      "total_logs": 0,
-      "logs_7d": 0,
-      "total_commits_7d": 0,
+      "total_logs": 26,
+      "logs_7d": 26,
+      "total_commits_7d": 520,
       "unique_branches_7d": 0,
       "branches_7d": []
     },
     "codeChurn": {
       "available": true,
       "churn_rate": 0.001,
-      "total_lines_added_7d": 1383947,
-      "lines_churned_7d": 1131,
+      "total_lines_added_7d": 1387474,
+      "lines_churned_7d": 1958,
       "window_days": 7,
       "churn_threshold": 0.3
     },
@@ -667,24 +663,36 @@
     },
     "flakyTests": {
       "available": true,
-      "flaky_count": 1,
+      "flaky_count": 3,
       "flaky_tests": [
         {
-          "testName": "src/components/booking-widget/BookingWidget.test.tsx > BookingWidget > Back restores the reservation's current state > hides the confirmed stamp on pagehide and shows the cancelled reservation after Back",
-          "sha": "728c1d96f1674a398730a5bb01d5e5a0b9fb1d1c",
+          "testName": "src/html-alias.test.tsx > prerendered files audited by name (#11642) > serves /rialto/components/accordion.html as the clean route, not the noindex 404",
+          "sha": "6ff9f6718bd42eee9bb225b59d2b229617750fe2",
+          "passCount": 2,
+          "failCount": 1
+        },
+        {
+          "testName": "src/components/booking-widget/BookingWidget.test.tsx > BookingWidget > Back restores the reservation's current state > shows the updated time when Back returns to a reservation that is still confirmed",
+          "sha": "511a0e3a465b242fa41e6b4a1a953a99e0e7e05e",
+          "passCount": 1,
+          "failCount": 1
+        },
+        {
+          "testName": "src/html-alias.test.tsx > prerendered files audited by name (#11642) > serves /rialto/components/alert.html as the clean route, not the noindex 404",
+          "sha": "511a0e3a465b242fa41e6b4a1a953a99e0e7e05e",
           "passCount": 1,
           "failCount": 1
         }
       ],
-      "total_runs": 1136223,
-      "window_shas": 77
+      "total_runs": 1636931,
+      "window_shas": 81
     },
     "e2eStability": {
       "available": true,
       "consecutive_failures": 0,
       "total_runs": 30,
-      "total_non_frontend_runs": 4,
-      "summary": "E2E stable: no consecutive failures on non-frontend runs (4 runs checked)"
+      "total_non_frontend_runs": 6,
+      "summary": "E2E stable: no consecutive failures on non-frontend runs (6 runs checked)"
     },
     "queueEfficiency": {
       "available": false,
