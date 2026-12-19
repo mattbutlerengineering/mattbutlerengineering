@@ -1,7 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import type React from "react";
 import { ApiClientError } from "@mbe/api-client";
 import { ERROR_COPY } from "../lib/describe-api-error.js";
 import { BookingWidgetDemoPage } from "./BookingWidgetDemoPage.js";
@@ -153,7 +152,8 @@ const mockVenues = [
 const refetchVenues = vi.fn();
 
 function setSidebarVenue(index: number | null, overrides: Record<string, unknown> = {}) {
-  const selectedVenue = index === null ? null : { ...mockVenues[index], ...overrides };
+  const base = index === null ? null : mockVenues[index]!;
+  const selectedVenue = base ? { ...base, ...overrides } : null;
   venueCtx.current = {
     venues: mockVenues,
     selectedVenue,

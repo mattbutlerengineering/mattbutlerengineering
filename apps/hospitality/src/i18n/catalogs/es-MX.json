@@ -4783,21 +4783,15 @@
     "description": "Administra los ajustes y las preferencias de tu cuenta",
     "saved": "Configuración guardada",
     "loadError": "No se pudo cargar la configuración.",
-    "partySize_one": "{{count}} persona",
-    "partySize_many": "{{count}} de personas",
-    "partySize_other": "{{count}} personas",
+    "sections": {
+      "personal": "Preferencias personales",
+      "venue": "Ajustes del local"
+    },
     "theme": {
       "label": "Tema",
       "system": "Sistema",
       "light": "Claro",
       "dark": "Oscuro"
-    },
-    "duration": {
-      "m30": "30 minutos",
-      "m45": "45 minutos",
-      "m60": "1 hora",
-      "m90": "1.5 horas",
-      "m120": "2 horas"
     },
     "appearance": {
       "title": "Apariencia",
@@ -4810,24 +4804,6 @@
       "emailHint": "Recibe actualizaciones y alertas importantes por correo",
       "marketing": "Correos de marketing",
       "marketingHint": "Recibe noticias, novedades y contenido promocional"
-    },
-    "defaults": {
-      "title": "Valores predeterminados del local",
-      "description": "Define los valores predeterminados de las reservas nuevas. Se guardan localmente en este dispositivo.",
-      "duration": "Duración predeterminada de la reserva",
-      "partySize": "Tamaño de grupo predeterminado",
-      "autoConfirm": "Confirmar reservas automáticamente",
-      "autoConfirmHint": "Confirma las reservas nuevas sin revisión manual"
-    },
-    "privacy": {
-      "title": "Datos y privacidad",
-      "description": "Administra tus datos y la privacidad de tu cuenta.",
-      "exportTitle": "Exportar mis datos",
-      "exportHint": "Descarga una copia de todos tus datos",
-      "export": "Exportar",
-      "deleteTitle": "Eliminar mi cuenta",
-      "deleteHint": "Comunícate con soporte para eliminar tu cuenta",
-      "delete": "Eliminar"
     },
     "venue": {
       "title": "Local",
@@ -5787,6 +5763,26 @@
       "seat": "Sentar",
       "seatLabel": "Sentar a {{name}}, grupo de {{size}}",
       "notSeatable": "No se puede sentar a {{name}}: la reservación ya no está activa."
+    },
+    "tableDrawer": {
+      "title": "Mesa {{table}}",
+      "capacity_one": "Capacidad para {{count}} persona",
+      "capacity_many": "Capacidad para {{count}} de personas",
+      "capacity_other": "Capacidad para {{count}} personas",
+      "partyHeading": "Reservación activa",
+      "guest": "Cliente",
+      "partySize": "Personas",
+      "time": "Hora",
+      "notesHeading": "Notas y alergias",
+      "noReservation": "No hay ninguna reservación activa en esta mesa.",
+      "actionsHeading": "Acciones de la mesa",
+      "seatWalkIn": "Sentar sin reserva",
+      "markDirty": "Marcar sucia",
+      "markReady": "Marcar lista",
+      "markAvailable": "Marcar disponible",
+      "close": "Cerrar",
+      "updateFailedTitle": "No se pudo actualizar el estado de la mesa",
+      "statusUpdated": "{{table}} marcada como {{status}}."
     }
   },
   "suggestedTable": {

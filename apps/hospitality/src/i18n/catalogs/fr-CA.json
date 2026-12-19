@@ -4783,21 +4783,15 @@
     "description": "Gérez les paramètres et les préférences de votre compte",
     "saved": "Paramètres enregistrés",
     "loadError": "Impossible de charger les paramètres.",
-    "partySize_one": "{{count}} personne",
-    "partySize_many": "{{count}} de personnes",
-    "partySize_other": "{{count}} personnes",
+    "sections": {
+      "personal": "Préférences personnelles",
+      "venue": "Paramètres de l'établissement"
+    },
     "theme": {
       "label": "Thème",
       "system": "Système",
       "light": "Clair",
       "dark": "Sombre"
-    },
-    "duration": {
-      "m30": "30 minutes",
-      "m45": "45 minutes",
-      "m60": "1 heure",
-      "m90": "1,5 heure",
-      "m120": "2 heures"
     },
     "appearance": {
       "title": "Apparence",
@@ -4810,24 +4804,6 @@
       "emailHint": "Recevez les mises à jour et alertes importantes par courriel",
       "marketing": "Courriels promotionnels",
       "marketingHint": "Recevez des nouvelles, des mises à jour et du contenu promotionnel"
-    },
-    "defaults": {
-      "title": "Valeurs par défaut de l'établissement",
-      "description": "Définissez les valeurs par défaut des nouvelles réservations. Elles sont stockées localement sur cet appareil.",
-      "duration": "Durée de réservation par défaut",
-      "partySize": "Taille du groupe par défaut",
-      "autoConfirm": "Confirmer les réservations automatiquement",
-      "autoConfirmHint": "Confirme les nouvelles réservations sans vérification manuelle"
-    },
-    "privacy": {
-      "title": "Données et confidentialité",
-      "description": "Gérez vos données et la confidentialité de votre compte.",
-      "exportTitle": "Exporter mes données",
-      "exportHint": "Téléchargez une copie de toutes vos données",
-      "export": "Exporter",
-      "deleteTitle": "Supprimer mon compte",
-      "deleteHint": "Communiquez avec le soutien pour supprimer votre compte",
-      "delete": "Supprimer"
     },
     "venue": {
       "title": "Établissement",
@@ -5787,6 +5763,26 @@
       "seat": "Installer",
       "seatLabel": "Installer {{name}}, groupe de {{size}}",
       "notSeatable": "{{name}} ne peut pas être installé : la réservation n'est plus active."
+    },
+    "tableDrawer": {
+      "title": "Table {{table}}",
+      "capacity_one": "{{count}} place",
+      "capacity_many": "{{count}} de places",
+      "capacity_other": "{{count}} places",
+      "partyHeading": "Réservation active",
+      "guest": "Client",
+      "partySize": "Personnes",
+      "time": "Heure",
+      "notesHeading": "Notes et allergies",
+      "noReservation": "Aucune réservation active à cette table.",
+      "actionsHeading": "Actions de la table",
+      "seatWalkIn": "Asseoir sans réservation",
+      "markDirty": "Marquer à nettoyer",
+      "markReady": "Marquer prête",
+      "markAvailable": "Marquer disponible",
+      "close": "Fermer",
+      "updateFailedTitle": "Impossible de mettre à jour le statut de la table",
+      "statusUpdated": "{{table}} marquée comme {{status}}."
     }
   },
   "suggestedTable": {

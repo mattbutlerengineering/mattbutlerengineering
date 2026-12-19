@@ -4661,20 +4661,15 @@
     "description": "Manage your account settings and preferences",
     "saved": "Settings saved",
     "loadError": "Couldn't load settings.",
-    "partySize_one": "{{count}} guest",
-    "partySize_other": "{{count}} guests",
+    "sections": {
+      "personal": "Personal preferences",
+      "venue": "Venue settings"
+    },
     "theme": {
       "label": "Theme",
       "system": "System",
       "light": "Light",
       "dark": "Dark"
-    },
-    "duration": {
-      "m30": "30 minutes",
-      "m45": "45 minutes",
-      "m60": "1 hour",
-      "m90": "1.5 hours",
-      "m120": "2 hours"
     },
     "appearance": {
       "title": "Appearance",
@@ -4687,24 +4682,6 @@
       "emailHint": "Receive important updates and alerts via email",
       "marketing": "Marketing emails",
       "marketingHint": "Receive news, updates, and promotional content"
-    },
-    "defaults": {
-      "title": "Venue Defaults",
-      "description": "Set default values for new reservations. These are stored locally on this device.",
-      "duration": "Default reservation duration",
-      "partySize": "Default party size",
-      "autoConfirm": "Auto-confirm reservations",
-      "autoConfirmHint": "Automatically confirm new reservations without manual review"
-    },
-    "privacy": {
-      "title": "Data & Privacy",
-      "description": "Manage your data and account privacy settings.",
-      "exportTitle": "Export my data",
-      "exportHint": "Download a copy of all your data",
-      "export": "Export",
-      "deleteTitle": "Delete my account",
-      "deleteHint": "Contact support to delete your account",
-      "delete": "Delete"
     },
     "venue": {
       "title": "Venue",
@@ -5659,6 +5636,25 @@
       "seat": "Seat",
       "seatLabel": "Seat {{name}}, party of {{size}}",
       "notSeatable": "{{name}} can't be seated: the reservation is no longer active."
+    },
+    "tableDrawer": {
+      "title": "Table {{table}}",
+      "capacity_one": "Seats {{count}} guest",
+      "capacity_other": "Seats {{count}} guests",
+      "partyHeading": "Active reservation",
+      "guest": "Guest",
+      "partySize": "Party size",
+      "time": "Time",
+      "notesHeading": "Notes & allergies",
+      "noReservation": "No active reservation at this table.",
+      "actionsHeading": "Table actions",
+      "seatWalkIn": "Seat walk-in",
+      "markDirty": "Mark dirty",
+      "markReady": "Mark ready",
+      "markAvailable": "Mark available",
+      "close": "Close",
+      "updateFailedTitle": "Couldn't update table status",
+      "statusUpdated": "{{table}} marked {{status}}."
     }
   },
   "suggestedTable": {
