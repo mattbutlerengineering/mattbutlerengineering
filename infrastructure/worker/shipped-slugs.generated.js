@@ -24,6 +24,7 @@ export const SHIPPED_SLUGS = [
   "dress-rehearsal-7377",
   "eat-sheet-migration-tracking-issue-the-live-rewrite-s-delta-teardown-7257",
   "enable-flaky-test-detection-4238",
+  "feat-chat-guide-with-choices-open-the-real-form-prefilled-resizable-panel-12616",
   "fix-gh-client-rest-fallback-401-in-cloud-scheduled-sessions-4194",
   "fix-silent-metrics-collectors-5532",
   "gen-fifth-template-gallery-batch-5526",

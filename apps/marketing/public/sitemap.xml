@@ -701,6 +701,10 @@
     <priority>0.5</priority>
   </url>
   <url>
+    <loc>https://mattbutlerengineering.com/shipped/feat-chat-guide-with-choices-open-the-real-form-prefilled-resizable-panel-12616</loc>
+    <priority>0.5</priority>
+  </url>
+  <url>
     <loc>https://mattbutlerengineering.com/shipped/fix-gh-client-rest-fallback-401-in-cloud-scheduled-sessions-4194</loc>
     <priority>0.5</priority>
   </url>

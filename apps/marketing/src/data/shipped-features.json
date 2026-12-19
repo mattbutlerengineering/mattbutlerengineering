@@ -1,6 +1,76 @@
 {
-  "generatedAt": "2026-12-16T19:06:48.000Z",
+  "generatedAt": "2026-12-19T02:36:31.000Z",
   "features": [
+    {
+      "slug": "feat-chat-guide-with-choices-open-the-real-form-prefilled-resizable-panel-12616",
+      "title": "feat(chat): guide with choices, open the real form prefilled, resizable panel",
+      "trackingIssue": 12616,
+      "proposalIssue": null,
+      "proposalEvidence": null,
+      "proposedAt": null,
+      "firstMergedAt": "2026-12-17T03:13:14.000Z",
+      "lastMergedAt": "2026-12-19T02:36:31.000Z",
+      "wallClockHours": 48.9,
+      "liveUrl": "/rialto/components/chat-panel",
+      "children": [
+        {
+          "issue": 12617,
+          "title": "feat(agent): prefer choices over free text, and mark a recommended option",
+          "prs": [
+            {
+              "number": 12625,
+              "title": "feat(chat): prefer choices over free text, mark a recommended option (mbe-feature-drain #12617)",
+              "mergedAt": "2026-12-18T23:17:27.000Z",
+              "mergeCommit": "2ffba8b8613764a8fc5c5d0bf2c74d4c23706616",
+              "reviewVerdict": "flag",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 12618,
+          "title": "feat(rialto): resizable chat panel width",
+          "prs": [
+            {
+              "number": 12626,
+              "title": "feat(chat): let staff resize the chat drawer",
+              "mergedAt": "2026-12-17T04:28:49.000Z",
+              "mergeCommit": "e58cf60e2dc2eaeb57e880163eb25363dd10d9ff",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 12619,
+          "title": "feat(chat): \"Go to\" action button (agent offers, user taps)",
+          "prs": [
+            {
+              "number": 12632,
+              "title": "feat(chat): \"Go to\" action button, the agent offers and staff tap (mbe-feature-drain #12619)",
+              "mergedAt": "2026-12-17T03:13:14.000Z",
+              "mergeCommit": "73bc2883a6c95bb8b7d544feae68c3c69017f868",
+              "reviewVerdict": null,
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 12621,
+          "title": "chore(chat): retire ProposalCard writes for tools now covered by a form",
+          "prs": [
+            {
+              "number": 12791,
+              "title": "feat(agent): stop offering form-covered write tools to the chat (#12621)",
+              "mergedAt": "2026-12-19T02:36:31.000Z",
+              "mergeCommit": "c4ac6b09231d5798fa5cbdcbee13c188ab2c2b3d",
+              "reviewVerdict": null,
+              "ciGate": "success"
+            }
+          ]
+        }
+      ]
+    },
     {
       "slug": "template-gallery-coverage-gap-12583",
       "title": "Template Gallery coverage gap",
