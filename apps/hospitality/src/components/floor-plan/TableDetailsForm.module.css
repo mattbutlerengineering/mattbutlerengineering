@@ -19,6 +19,13 @@
   gap: var(--rialto-space-sm);
 }
 
+/* Optional upgrade fee & minimum spend sit side by side */
+.pricingRow {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--rialto-space-sm);
+}
+
 .readOnlyField {
   display: flex;
   flex-direction: column;

@@ -65,7 +65,7 @@ function ownsReservation(request: FastifyRequest, originSessionId: string | null
  * 5. Returns the client_secret for Stripe.js to confirm on the frontend.
  */
 export const publicDepositRoutes: FastifyPluginAsync = async (fastify) => {
-  const { depositService, reservationService, venueService } = fastify.services;
+  const { depositService, reservationService, venueService, tableService } = fastify.services;
 
   fastify.post<{
     Params: { slug: string };
@@ -125,13 +125,24 @@ export const publicDepositRoutes: FastifyPluginAsync = async (fastify) => {
       if (reservationId === undefined) return badSubject(reply);
 
       // A deposits-off venue still takes a deposit from a risky guest when an amount is
-      // configured: the same verdict hold-confirm answers as `depositRequired` (#11764).
+      // configured (#11764), or when the reserved table carries a paid upgrade fee (#12876).
       let preloaded: Awaited<ReturnType<typeof reservationService.getById>> | undefined;
+      let baseApplies = policy.depositEnabled;
+      let preloadedUpgradeFeeCents: number | undefined;
       if (!policy.depositEnabled) {
         preloaded = await reservationService.getById(reservationId);
+        const venueReservation = preloaded?.venueId === policy.id ? preloaded : null;
         const riskyOverride =
-          preloaded?.venueId === policy.id && (await rebookRequiresDeposit(policy.id, preloaded));
-        if (!riskyOverride) {
+          venueReservation !== null && (await rebookRequiresDeposit(policy.id, venueReservation));
+        baseApplies = riskyOverride;
+        preloadedUpgradeFeeCents = venueReservation
+          ? await resolveTableUpgradeFeeCents(
+              tableService,
+              venueReservation.tableId,
+              venueReservation.table
+            )
+          : 0;
+        if (!baseApplies && preloadedUpgradeFeeCents <= 0) {
           return reply
             .status(422)
             .send(
@@ -177,7 +188,13 @@ export const publicDepositRoutes: FastifyPluginAsync = async (fastify) => {
           );
       }
 
-      const depositAmountCents = calculateDepositAmount(policy, reservation.partySize);
+      const upgradeFeeCents =
+        preloadedUpgradeFeeCents ??
+        (await resolveTableUpgradeFeeCents(tableService, reservation.tableId, reservation.table));
+      const depositAmountCents = calculateDepositAmount(policy, reservation.partySize, {
+        baseApplies,
+        tableUpgradeFeeCents: upgradeFeeCents,
+      });
       const currency = policy.currencyCode.toLowerCase();
 
       const opened = await openIntent(fastify, request, reply, {
@@ -218,6 +235,23 @@ function badSubject(reply: FastifyReply) {
   return reply
     .status(400)
     .send(createProblemDetails(400, "Bad Request", "Pass exactly one of holdId or reservationId."));
+}
+
+/**
+ * Resolves the positive upgrade fee (in cents) for a table, or 0 when free/unset (#12876).
+ * Uses an already-loaded table relation when present to avoid an extra read.
+ */
+async function resolveTableUpgradeFeeCents(
+  tableService: FastifyInstance["services"]["tableService"],
+  tableId: string | undefined,
+  preloadedTable?: { upgradeFeeCents?: number | null } | null
+): Promise<number> {
+  if (preloadedTable && preloadedTable.upgradeFeeCents !== undefined) {
+    return Math.max(0, preloadedTable.upgradeFeeCents ?? 0);
+  }
+  if (!tableId) return 0;
+  const table = await tableService.getById(tableId);
+  return Math.max(0, table?.upgradeFeeCents ?? 0);
 }
 
 interface OpenIntentInput {
@@ -333,7 +367,7 @@ async function createHoldDeposit(
     guest: { email?: string; name?: string; phone?: string };
   }
 ) {
-  const { depositService, holdService } = fastify.services;
+  const { depositService, holdService, tableService } = fastify.services;
   const { policy, holdId, guest } = input;
 
   // Missing, expired and another venue's hold answer the same, so a hold id reveals nothing.
@@ -356,14 +390,16 @@ async function createHoldDeposit(
   }
 
   // The same verdict hold-confirm acts on, from the contact the guest has typed: a deposits-off
-  // venue still takes a deposit from a risky guest (#11764, #10479).
-  const required =
+  // venue still takes a deposit from a risky guest (#11764, #10479) or when the held table carries
+  // a seat-selection upgrade fee (#12876).
+  const baseRequired =
     policy.depositAmountCents !== null &&
     (await rebookRequiresDeposit(policy.id, {
       guestEmail: guest.email ?? null,
       guestPhone: guest.phone ?? null,
     }));
-  if (!required) {
+  const upgradeFeeCents = await resolveTableUpgradeFeeCents(tableService, hold.tableId);
+  if (!baseRequired && upgradeFeeCents <= 0) {
     return reply
       .status(422)
       .send(
@@ -379,7 +415,10 @@ async function createHoldDeposit(
     reply
       .status(409)
       .send(createProblemDetails(409, "Conflict", "A deposit already exists for this booking."));
-  const amountCents = calculateDepositAmount(policy, hold.partySize);
+  const amountCents = calculateDepositAmount(policy, hold.partySize, {
+    baseApplies: baseRequired,
+    tableUpgradeFeeCents: upgradeFeeCents,
+  });
   const currency = policy.currencyCode.toLowerCase();
   // A deposit already on this hold is a retry only while it is still unpaid and for the same
   // amount; anything else is a conflict.

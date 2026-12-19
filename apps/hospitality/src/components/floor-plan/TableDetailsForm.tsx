@@ -5,10 +5,12 @@ import { Button, Checkbox, Input, Select, Text } from "@mattbutlerengineering/ri
 import { TABLE_FEATURES, type Table, type TableFeature, type UpdateTableRequest } from "@mbe/types";
 import {
   buildTableUpdate,
+  parseCurrencyInputToCents,
   parsePositiveInt,
   tableToFormValues,
   type TableDetailsFormValues,
 } from "./table-update.js";
+import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { describeApiError } from "../../lib/describe-api-error.js";
 import styles from "./TableDetailsForm.module.css";
 
@@ -56,6 +58,7 @@ export function TableDetailsForm({
   onDirtyChange,
 }: TableDetailsFormProps) {
   const { t } = useTranslation();
+  const { currency } = useVenueFormat();
   const seeded = tableToFormValues(table);
 
   // The baseline the delta is measured against. It moves forward on a
@@ -195,6 +198,41 @@ export function TableDetailsForm({
         disabled={isSubmitting}
         {...register("location")}
       />
+
+      <div className={styles.pricingRow}>
+        <Input
+          label={t("floorPlan.editor.upgradeFee", { currency })}
+          type="number"
+          min={0}
+          step="0.01"
+          inputMode="decimal"
+          placeholder={t("floorPlan.editor.upgradeFeePlaceholder")}
+          disabled={isSubmitting}
+          error={!!errors.upgradeFee}
+          hint={errors.upgradeFee?.message ?? t("floorPlan.editor.upgradeFeeHint")}
+          {...register("upgradeFee", {
+            validate: (value) =>
+              parseCurrencyInputToCents(value) !== "invalid" ||
+              t("floorPlan.editor.pricingInvalid"),
+          })}
+        />
+        <Input
+          label={t("floorPlan.editor.minimumSpend", { currency })}
+          type="number"
+          min={0}
+          step="0.01"
+          inputMode="decimal"
+          placeholder={t("floorPlan.editor.minimumSpendPlaceholder")}
+          disabled={isSubmitting}
+          error={!!errors.minimumSpend}
+          hint={errors.minimumSpend?.message ?? t("floorPlan.editor.minimumSpendHint")}
+          {...register("minimumSpend", {
+            validate: (value) =>
+              parseCurrencyInputToCents(value) !== "invalid" ||
+              t("floorPlan.editor.pricingInvalid"),
+          })}
+        />
+      </div>
 
       {sections && (
         <Select

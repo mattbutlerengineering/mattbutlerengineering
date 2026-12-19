@@ -324,4 +324,15 @@ describe("confirmHold: deposit before confirm (ADR-040)", () => {
       holdDelete.mock.invocationCallOrder[0]!
     );
   });
+
+  it("refuses with payment_required on a public confirm when the held table has upgradeFeeCents > 0 even if venue depositRequired is false (#12876)", async () => {
+    const hold = makeHold({ table: { upgradeFeeCents: 2000 } });
+    vi.mocked(prisma.reservationHold.findUnique).mockResolvedValueOnce(hold as never);
+    vi.mocked(prisma.deposit.findUnique).mockResolvedValueOnce(null);
+
+    const result = await confirm({ depositRequired: false });
+
+    expect(result).toMatchObject({ success: false, refusal: { kind: "payment_required" } });
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
 });

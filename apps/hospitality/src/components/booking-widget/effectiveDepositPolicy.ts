@@ -1,4 +1,5 @@
 import type { DepositConfig } from "@mbe/types";
+import { quoteDeposit } from "@mbe/cancellation-policy";
 
 export interface EffectiveDepositPolicyParams {
   depositConfig: DepositConfig | null;
@@ -10,44 +11,79 @@ export interface EffectiveDepositPolicyParams {
    * which the widget can neither see nor decide. `false` before confirm.
    */
   serverRequiresDeposit: boolean;
+  /** Optional seat-selection upgrade fee in cents for the chosen table (#12876). */
+  tableUpgradeFeeCents?: number | null;
+  /** Party size, used when combining a per-person base deposit with a flat table upgrade fee. */
+  partySize?: number;
+  /** Venue currency code fallback when a table upgrade triggers payment on a deposits-off venue. */
+  currency?: string;
 }
 
 /**
- * Derives whether a deposit should be collected for this booking.
+ * Derives the effective deposit config to collect for this booking.
  *
- * A deposit applies when the venue's Stripe integration is configured
- * (venueSlug + publishable key present) AND either:
- *   - the venue's general deposit policy is enabled, or
- *   - the server says this booking needs one, overriding an otherwise-disabled
- *     policy.
+ * A payment applies when the venue's Stripe integration is configured
+ * (venueSlug + publishable key present) AND at least one of:
+ *   - the venue's general deposit policy is enabled,
+ *   - the server says this booking needs one (e.g. risky guest override), or
+ *   - the guest chose a table with a positive `tableUpgradeFeeCents` (#12876).
  *
- * Returns the (unmodified) `depositConfig` to use, or `null` if no deposit
- * is required.
+ * When `tableUpgradeFeeCents > 0`, the returned config folds the upgrade fee
+ * into the payable amount (adding it to the base deposit when the base applies,
+ * or charging only the upgrade fee when the base policy is disabled).
  */
 export function effectiveDepositPolicy({
   depositConfig,
   venueSlug,
   stripePublishableKey,
   serverRequiresDeposit,
+  tableUpgradeFeeCents,
+  partySize = 1,
+  currency,
 }: EffectiveDepositPolicyParams): DepositConfig | null {
-  if (!venueSlug || !stripePublishableKey || !depositConfig) return null;
-  if (depositConfig.enabled) return depositConfig;
-  return serverRequiresDeposit ? depositConfig : null;
+  if (!venueSlug || !stripePublishableKey) return null;
+
+  const upgradeFeeCents = Math.max(0, tableUpgradeFeeCents ?? 0);
+  const baseApplies = depositConfig !== null && (depositConfig.enabled || serverRequiresDeposit);
+
+  if (!baseApplies && upgradeFeeCents <= 0) return null;
+
+  if (upgradeFeeCents <= 0) {
+    return depositConfig;
+  }
+
+  if (!baseApplies) {
+    return {
+      enabled: true,
+      depositType: "flat",
+      amountCents: upgradeFeeCents,
+      currency: (depositConfig?.currency ?? currency ?? "usd").toLowerCase(),
+      freeCancellationHours: depositConfig?.freeCancellationHours ?? null,
+      lateCancellationFeePercent: depositConfig?.lateCancellationFeePercent ?? null,
+      noShowFeePercent: depositConfig?.noShowFeePercent ?? null,
+    };
+  }
+
+  const baseAmountCents = quoteDeposit(depositConfig, partySize);
+  return {
+    ...depositConfig,
+    depositType: "flat",
+    amountCents: baseAmountCents + upgradeFeeCents,
+  };
 }
 
 /**
  * Provisional deposit-required guess used before the server's verdict is
- * known — e.g. right after the venue's deposit config is fetched, pre-confirm.
- * Delegates to `effectiveDepositPolicy` with `serverRequiresDeposit: false` so
- * it can never independently drift from the final verdict — in particular, it
- * accounts for `stripePublishableKey` being absent, not just the venue's
- * general `.enabled` flag. `CONFIRM_SUCCESS_WITH_DEPOSIT` /
- * `CONFIRM_SUCCESS_NO_DEPOSIT` later overwrite this with the final verdict.
+ * known — e.g. right after the venue's deposit config is fetched, pre-confirm,
+ * or after choosing a table with an upgrade fee. Delegates to
+ * `effectiveDepositPolicy` with `serverRequiresDeposit: false` so it can never
+ * independently drift from the final verdict.
  */
 export function provisionalDepositRequired(
   depositConfig: DepositConfig | null,
   venueSlug: string | undefined,
-  stripePublishableKey: string | undefined
+  stripePublishableKey: string | undefined,
+  tableUpgradeFeeCents?: number | null
 ): boolean {
   return (
     effectiveDepositPolicy({
@@ -55,6 +91,7 @@ export function provisionalDepositRequired(
       venueSlug,
       stripePublishableKey,
       serverRequiresDeposit: false,
+      tableUpgradeFeeCents,
     }) !== null
   );
 }

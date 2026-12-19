@@ -62,6 +62,8 @@ export const TableSchema = z.object({
   floorPlanId: z.string().nullable(),
   sectionId: z.string().nullable().optional(),
   features: TableFeaturesSchema.optional(),
+  upgradeFeeCents: z.number().int().min(0).nullable().optional(),
+  minimumSpendCents: z.number().int().min(0).nullable().optional(),
   shapeMetadata: TableShapeMetadataSchema.nullable(),
   createdAt: z.string(),
   updatedAt: z.string(),

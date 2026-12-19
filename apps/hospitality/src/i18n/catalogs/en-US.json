@@ -690,6 +690,13 @@
       "maxCoversExceedsMin": "Max covers cannot be less than min covers.",
       "saveTable": "Save Table",
       "saveTableFailed": "Failed to save table.",
+      "upgradeFee": "Upgrade Fee ({{currency}})",
+      "upgradeFeePlaceholder": "0.00",
+      "upgradeFeeHint": "Optional fee charged when a guest picks this table.",
+      "minimumSpend": "Minimum Spend ({{currency}})",
+      "minimumSpendPlaceholder": "0.00",
+      "minimumSpendHint": "Optional minimum-spend guarantee shown before booking.",
+      "pricingInvalid": "Enter a valid non-negative amount (up to 2 decimal places).",
       "features": "Seat tags",
       "feature": {
         "window": "Window",
@@ -1641,9 +1648,18 @@
       "back": "Back to times",
       "title": "Choose your table",
       "anyTable": "Any table",
+      "free": "Free",
       "listLabel": "Available tables",
       "seats": "Seats {{count}}",
-      "lostRace": "Someone just grabbed that one. Pick another table or any table."
+      "lostRace": "Someone just grabbed that one. Pick another table or any table.",
+      "upgradeFeeBadge": "+{{amount}} upgrade",
+      "minimumSpendBadge": "{{amount}} min. spend",
+      "previewLabel": "Selected table details",
+      "previewUpgradeFee": "Seat upgrade fee: +{{amount}}",
+      "previewMinimumSpend": "Minimum spend: {{amount}}",
+      "previewNoFee": "Included at no extra charge",
+      "confirmTable": "Confirm this table",
+      "mapPricingLegend": "Select a table on the map to preview features and pricing."
     },
     "title": "Make a Reservation",
     "subtitle": {

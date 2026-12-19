@@ -37,6 +37,10 @@ export interface Table {
   sectionId?: string | null;
   /** Owner-assigned seat tags; always present from the API, `[]` when untagged. */
   features?: TableFeature[];
+  /** Optional seat-selection upgrade fee in cents (null/undefined = free). */
+  upgradeFeeCents?: number | null;
+  /** Optional minimum-spend guarantee in cents (null/undefined = none). */
+  minimumSpendCents?: number | null;
   shapeMetadata: TableShapeMetadata | null;
   createdAt: string;
   updatedAt: string;

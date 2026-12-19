@@ -101,6 +101,76 @@ describe("effectiveDepositPolicy", () => {
     expect(result?.depositType).toBe("flat");
     expect(result?.amountCents).toBe(2500);
   });
+
+  it("adds a table upgrade fee to an enabled flat deposit (#12876)", () => {
+    const config = makeConfig({ enabled: true, depositType: "flat", amountCents: 2500 });
+    const result = effectiveDepositPolicy({
+      depositConfig: config,
+      venueSlug: "the-oak-table",
+      stripePublishableKey: "pk_test_abc",
+      serverRequiresDeposit: false,
+      tableUpgradeFeeCents: 1500,
+    });
+    expect(result).toMatchObject({ enabled: true, depositType: "flat", amountCents: 4000 });
+  });
+
+  it("folds a per_person deposit and flat table upgrade fee into one total flat amount (#12876)", () => {
+    const config = makeConfig({ enabled: true, depositType: "per_person", amountCents: 1000 });
+    const result = effectiveDepositPolicy({
+      depositConfig: config,
+      venueSlug: "the-oak-table",
+      stripePublishableKey: "pk_test_abc",
+      serverRequiresDeposit: false,
+      tableUpgradeFeeCents: 1500,
+      partySize: 4,
+    });
+    expect(result).toMatchObject({ enabled: true, depositType: "flat", amountCents: 5500 });
+  });
+
+  it("triggers payment for a table upgrade fee when the venue base deposit is disabled (#12876)", () => {
+    const config = makeConfig({ enabled: false, depositType: "flat", amountCents: 2500 });
+    const result = effectiveDepositPolicy({
+      depositConfig: config,
+      venueSlug: "the-oak-table",
+      stripePublishableKey: "pk_test_abc",
+      serverRequiresDeposit: false,
+      tableUpgradeFeeCents: 1500,
+    });
+    expect(result).toMatchObject({
+      enabled: true,
+      depositType: "flat",
+      amountCents: 1500,
+      currency: "usd",
+    });
+  });
+
+  it("triggers payment for a table upgrade fee when the venue has no deposit config at all (#12876)", () => {
+    const result = effectiveDepositPolicy({
+      depositConfig: null,
+      venueSlug: "the-oak-table",
+      stripePublishableKey: "pk_test_abc",
+      serverRequiresDeposit: false,
+      tableUpgradeFeeCents: 2000,
+      currency: "CAD",
+    });
+    expect(result).toMatchObject({
+      enabled: true,
+      depositType: "flat",
+      amountCents: 2000,
+      currency: "cad",
+    });
+  });
+
+  it("returns null for a table upgrade fee when Stripe publishable key is missing (#12876)", () => {
+    const result = effectiveDepositPolicy({
+      depositConfig: null,
+      venueSlug: "the-oak-table",
+      stripePublishableKey: undefined,
+      serverRequiresDeposit: false,
+      tableUpgradeFeeCents: 2000,
+    });
+    expect(result).toBeNull();
+  });
 });
 
 describe("provisionalDepositRequired", () => {
@@ -124,5 +194,17 @@ describe("provisionalDepositRequired", () => {
     expect(
       provisionalDepositRequired(makeConfig({ enabled: true }), "the-oak-table", undefined)
     ).toBe(false);
+  });
+
+  it("is true when a paid table upgrade fee is chosen on a deposits-off venue (#12876)", () => {
+    expect(provisionalDepositRequired(null, "the-oak-table", "pk_test_abc", 1500)).toBe(true);
+    expect(
+      provisionalDepositRequired(
+        makeConfig({ enabled: false }),
+        "the-oak-table",
+        "pk_test_abc",
+        1500
+      )
+    ).toBe(true);
   });
 });

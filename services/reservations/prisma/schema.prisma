@@ -287,9 +287,11 @@ model Table {
   floorPlan     FloorPlan?        @relation(fields: [floorPlanId], references: [id])
   sectionId     String?           @map("section_id")
   section       FloorPlanSection? @relation(fields: [sectionId], references: [id], onDelete: SetNull)
-  shapeMetadata Json?             @map("shape_metadata")
-  features      String[]          @default([])
-  dateRuleTables DateRuleTable[]
+  shapeMetadata     Json?             @map("shape_metadata")
+  features          String[]          @default([])
+  upgradeFeeCents   Int?              @map("upgrade_fee_cents")
+  minimumSpendCents Int?              @map("minimum_spend_cents")
+  dateRuleTables    DateRuleTable[]
   createdAt     DateTime          @default(now()) @map("created_at")
   updatedAt     DateTime          @updatedAt @map("updated_at")
   reservations  Reservation[]
