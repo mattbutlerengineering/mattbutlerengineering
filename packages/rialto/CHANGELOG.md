@@ -1,5 +1,17 @@
 # @mattbutlerengineering/rialto
 
+## 3.9.0
+
+### Minor Changes
+
+- [#12767](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12767) [`c14ada3`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/c14ada3b6fac213a9476f9e9d438c0c782977378) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - ChatPanel collapses a very long reply behind "Show more", shows only the first 10 items of a long list with a count and an expand control, and wraps long unbroken tokens ([#12756](https://github.com/mattbutlerengineering/mattbutlerengineering/issues/12756)).
+
+- [#12625](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12625) [`2ffba8b`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/2ffba8b8613764a8fc5c5d0bf2c74d4c23706616) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - ChoiceCard can mark one option as recommended: it is listed first with a Recommended tag and a one-line reason.
+
+### Patch Changes
+
+- [#12648](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12648) [`e810fb2`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/e810fb26a98c92c1c1a559d4e89a7ecf951a17b9) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - A `navigation` stream event can carry a `form` (id and string field values). It reaches `onNavigate` as `target.form`; the host opens the form and applies the values.
+
 ## 3.8.0
 
 ### Minor Changes
