@@ -89,6 +89,38 @@ describe("ask_choice", () => {
     expect(conversationEventOfResult("ask_choice", one)).toBeUndefined();
   });
 
+  it("omits optional keys when absent and hashes prompt + option ids into distinct ids", async () => {
+    const first = conversationEventOfResult(
+      "ask_choice",
+      await run("ask_choice", { prompt: "Which table?", options: valid.options })
+    );
+    expect(first).toBeDefined();
+    expect(first).not.toHaveProperty("multi");
+    expect(first).not.toHaveProperty("allowOther");
+    expect(first).not.toHaveProperty("recommended");
+    expect(first).not.toHaveProperty("why");
+
+    const differentPrompt = conversationEventOfResult(
+      "ask_choice",
+      await run("ask_choice", { prompt: "Which time?", options: valid.options })
+    );
+    const differentOptions = conversationEventOfResult(
+      "ask_choice",
+      await run("ask_choice", {
+        prompt: "Which table?",
+        options: [
+          { id: "t1", label: "Table 1" },
+          { id: "t3", label: "Table 3" },
+        ],
+      })
+    );
+    const idOf = (e: unknown) => (e as { id: string }).id;
+    expect(idOf(first)).toMatch(/^q-\d+$/);
+    expect(idOf(first)).not.toBe(idOf(differentPrompt));
+    expect(idOf(first)).not.toBe(idOf(differentOptions));
+    expect(idOf(differentPrompt)).not.toBe(idOf(differentOptions));
+  });
+
   it("rejects a prompt over 140 characters", async () => {
     expect(await run("ask_choice", { ...valid, prompt: "p".repeat(141) })).toHaveProperty("error");
   });
@@ -121,9 +153,13 @@ describe("propose_plan", () => {
 });
 
 describe("conversationEventOfResult", () => {
-  it("ignores other tools and error results", () => {
+  it("ignores other tools, error results, nullish outputs, and non-object events", () => {
     expect(conversationEventOfResult("check_availability", { event: {} })).toBeUndefined();
     expect(conversationEventOfResult("propose_plan", { error: "x" })).toBeUndefined();
+    expect(conversationEventOfResult("propose_plan", null)).toBeUndefined();
+    expect(conversationEventOfResult("propose_plan", undefined)).toBeUndefined();
+    expect(conversationEventOfResult("propose_plan", { event: null })).toBeUndefined();
+    expect(conversationEventOfResult("propose_plan", { event: "bad" })).toBeUndefined();
   });
 });
 
@@ -164,9 +200,12 @@ describe("offer_navigation", () => {
 
   it.each([
     [{ page: "timeline", focusDate: "Friday", label: "Go" }],
+    [{ page: "timeline", focusDate: "x2026-12-18", label: "Go" }],
+    [{ page: "timeline", focusDate: "2026-12-18x", label: "Go" }],
     [{ page: "timeline", label: "" }],
     [{ page: "timeline", label: "x".repeat(61) }],
     [{ page: "timeline", focus: { kind: "reservation", id: "../x" }, label: "Go" }],
+    [{ page: "timeline", focus: { kind: "reservation", id: "res-1!" }, label: "Go" }],
   ])("rejects %j", async (input) => {
     const out = await run("offer_navigation", input);
     expect(out).toHaveProperty("error");
