@@ -149,6 +149,7 @@ export const frCA: RialtoMessages = {
   choiceOtherInput: "Votre réponse",
   choiceSend: "Envoyer la réponse",
   choiceSkip: "Passer",
+  choiceRecommended: "Recommandée",
   chatRateReply: "Évaluer cette réponse",
   chatGoodReply: "Bonne réponse",
   chatBadReply: "Mauvaise réponse",

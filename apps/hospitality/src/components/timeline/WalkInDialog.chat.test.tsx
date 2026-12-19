@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ChatStreamRequest } from "@mattbutlerengineering/rialto";
 import type { Guest, Table } from "@mbe/types";
+import { openFormOffer } from "../form-chat/form-offer.js";
 import { WalkInDialog } from "./WalkInDialog.js";
 
 const ANA = { id: "g-ana", name: "Ana Garcia", visitCount: 12 } as unknown as Guest;
@@ -200,5 +201,18 @@ describe("WalkInDialog with the chat on", () => {
     expect(onClose).not.toHaveBeenCalled();
     fireEvent.keyDown(document.body, { key: "Escape" });
     await waitFor(() => expect(onClose).toHaveBeenCalled());
+  });
+});
+
+describe("WalkInDialog opened from a chat form offer (#12620)", () => {
+  it("applies the offered party size on open, marks it and seats nothing", async () => {
+    openFormOffer({ id: "walkIn", data: { partySize: "6" } }, vi.fn());
+    render(<WalkInDialog {...props} />);
+
+    expect(await screen.findByText("Filled 2 fields")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "6" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("group", { name: "Party size, filled from chat" })).toBeInTheDocument();
+    expect(onConfirm).not.toHaveBeenCalled();
+    expect(streamNDJSON).not.toHaveBeenCalled();
   });
 });

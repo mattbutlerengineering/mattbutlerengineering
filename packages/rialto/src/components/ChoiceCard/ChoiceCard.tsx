@@ -53,12 +53,27 @@ export interface ChoiceCardProps extends FieldsetHTMLAttributes<HTMLFieldSetElem
   multi?: boolean;
   /** Add an Other option with a text field. */
   allowOther?: boolean;
+  /** `value` of the option the agent recommends: listed first, with a Recommended tag. */
+  recommended?: string;
+  /** One line on why it is recommended, shown with that option. */
+  recommendedReason?: string;
   onAnswer: (answer: ChoiceAnswer) => void;
   onSkip: () => void;
 }
 
 export const ChoiceCard = forwardRef<HTMLFieldSetElement, ChoiceCardProps>(function ChoiceCard(
-  { prompt, options, multi = false, allowOther = false, onAnswer, onSkip, className, ...rest },
+  {
+    prompt,
+    options,
+    multi = false,
+    allowOther = false,
+    recommended,
+    recommendedReason,
+    onAnswer,
+    onSkip,
+    className,
+    ...rest
+  },
   ref
 ) {
   const { messages: t } = useRialtoLocale();
@@ -67,6 +82,13 @@ export const ChoiceCard = forwardRef<HTMLFieldSetElement, ChoiceCardProps>(funct
   const [chosen, setChosen] = useState<readonly string[]>([]);
   const [otherOn, setOtherOn] = useState(false);
   const [otherText, setOtherText] = useState("");
+
+  const shown = options.some((o) => o.value === recommended)
+    ? [
+        ...options.filter((o) => o.value === recommended),
+        ...options.filter((o) => o.value !== recommended),
+      ]
+    : options;
 
   const other = otherText.trim();
   const canSend = chosen.length > 0 || (otherOn && other !== "");
@@ -105,7 +127,7 @@ export const ChoiceCard = forwardRef<HTMLFieldSetElement, ChoiceCardProps>(funct
       <legend className={styles.prompt}>{prompt}</legend>
       {multi && <p className={styles.hint}>{t.choiceMultiHint}</p>}
       <div className={styles.options}>
-        {options.map((option) => (
+        {shown.map((option) => (
           <label key={option.value} className={styles.option}>
             <input
               className={styles.input}
@@ -117,7 +139,16 @@ export const ChoiceCard = forwardRef<HTMLFieldSetElement, ChoiceCardProps>(funct
                 if (!multi) setOtherOn(false);
               }}
             />
-            <span>{option.label}</span>
+            <span>
+              {option.label}
+              {option.value === recommended && (
+                <>
+                  {" "}
+                  <span className={styles.tag}>{t.choiceRecommended}</span>
+                  {recommendedReason && <span className={styles.reason}>{recommendedReason}</span>}
+                </>
+              )}
+            </span>
           </label>
         ))}
         {allowOther && (

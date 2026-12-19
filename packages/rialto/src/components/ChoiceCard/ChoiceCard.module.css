@@ -124,3 +124,18 @@
 .skip:hover {
   border-color: var(--rialto-border-strong);
 }
+
+.tag {
+  padding-inline: var(--rialto-space-2xs);
+  font-size: var(--rialto-text-xs);
+  font-weight: 600;
+  color: var(--rialto-accent);
+  background: var(--rialto-accent-muted);
+  border-radius: var(--rialto-radius-default);
+}
+
+.reason {
+  display: block;
+  font-size: var(--rialto-text-xs);
+  color: var(--rialto-text-secondary);
+}

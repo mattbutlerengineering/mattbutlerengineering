@@ -73,11 +73,27 @@ export interface NDJSONLine {
   options?: unknown;
   multi?: boolean;
   allowOther?: boolean;
+  /** `question` event: position of the recommended option, and why. */
+  recommended?: number;
+  why?: string;
   /** `navigation` event: see `toNavigation`. */
   page?: string;
   focus?: unknown;
   focusDate?: string;
   label?: string;
+  /** `navigation` event from `offer_form`: the form to open and the patch to apply. */
+  form?: unknown;
+}
+
+/** A form offer whose id and every field value are strings, else undefined. */
+function toFormOffer(value: unknown): { id: string; data: Record<string, string> } | undefined {
+  const form = value as { id?: unknown; data?: unknown } | null | undefined;
+  if (typeof form !== "object" || form === null || typeof form.id !== "string") return undefined;
+  const data = form.data;
+  if (typeof data !== "object" || data === null) return undefined;
+  const entries = Object.entries(data);
+  if (!entries.every(([, v]) => typeof v === "string")) return undefined;
+  return { id: form.id, data: Object.fromEntries(entries) as Record<string, string> };
 }
 
 /** A `navigation` event with a page and a label, else null. Malformed focus parts are dropped. */
@@ -89,10 +105,12 @@ export function toNavigation(line: NDJSONLine): ChatNavigation | null {
     focus !== null &&
     typeof focus.kind === "string" &&
     typeof focus.id === "string";
+  const form = toFormOffer(line.form);
   return {
     label: line.label,
     target: {
       page: line.page,
+      ...(form ? { form } : {}),
       ...(hasFocus ? { focus: { kind: focus.kind as string, id: focus.id as string } } : {}),
       ...(typeof line.focusDate === "string" ? { focusDate: line.focusDate } : {}),
     },
@@ -110,20 +128,26 @@ export function toQuestion(line: NDJSONLine): ChatQuestion | null {
   if (line.type !== "question" || !line.id || !line.prompt || !Array.isArray(line.options)) {
     return null;
   }
-  const options = line.options.filter(
-    (o): o is { value: string; label: string } =>
-      typeof o === "object" &&
-      o !== null &&
-      typeof (o as Record<string, unknown>).value === "string" &&
-      typeof (o as Record<string, unknown>).label === "string"
-  );
+  // The agent's tool names an option `id`; ChoiceCard calls it `value`.
+  const options = line.options.flatMap((o) => {
+    if (typeof o !== "object" || o === null) return [];
+    const { value, id, label } = o as Record<string, unknown>;
+    const key = typeof value === "string" ? value : id;
+    return typeof key === "string" && typeof label === "string" ? [{ value: key, label }] : [];
+  });
   if (options.length === 0) return null;
+  const recommended =
+    typeof line.recommended === "number" ? options[line.recommended]?.value : undefined;
   return {
     id: line.id,
     prompt: line.prompt,
     options,
     ...(line.multi ? { multi: true } : {}),
     ...(line.allowOther ? { allowOther: true } : {}),
+    ...(recommended !== undefined ? { recommended } : {}),
+    ...(recommended !== undefined && typeof line.why === "string"
+      ? { recommendedReason: line.why }
+      : {}),
   };
 }
 
