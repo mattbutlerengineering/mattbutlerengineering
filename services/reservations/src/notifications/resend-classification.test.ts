@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Resend } from "resend";
 import { ResendNotificationAdapter } from "./resend-adapter.js";
-import { ProviderRejectedError } from "./provider-rejected-error.js";
+import { InvalidRecipientError, ProviderRejectedError } from "./provider-rejected-error.js";
 
 /**
  * Win-back releases its claim only on a DEFINITE rejection, so the adapter must tell one from
@@ -65,6 +65,27 @@ describe("ResendNotificationAdapter — real SDK, stubbed fetch (#8041)", () => 
       json(422, { name: "validation_error", statusCode: 422, message: "bad" })
     );
     expect(err).toBeInstanceOf(ProviderRejectedError);
+  });
+
+  it("classifies a validation error on the `to` field as an invalid recipient (permanent, not retried)", async () => {
+    const err = await outcome(() =>
+      json(422, {
+        name: "validation_error",
+        statusCode: 422,
+        message:
+          "Invalid `to` field. Please use our testing email addresses instead of domains like `example.com`.",
+      })
+    );
+    expect(err).toBeInstanceOf(InvalidRecipientError);
+    expect(err).toBeInstanceOf(ProviderRejectedError);
+  });
+
+  it("keeps other validation errors as plain provider rejections", async () => {
+    const err = await outcome(() =>
+      json(422, { name: "validation_error", statusCode: 422, message: "Invalid `from` field." })
+    );
+    expect(err).toBeInstanceOf(ProviderRejectedError);
+    expect(err).not.toBeInstanceOf(InvalidRecipientError);
   });
 
   it("treats a 401 (revoked key) as a definite rejection", async () => {

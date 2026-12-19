@@ -7,7 +7,11 @@ import type {
 } from "./port.js";
 import { buildBookingEmailContent } from "./booking-email-content.js";
 import { escapeHtml, sanitizeUrl } from "./email-content.js";
-import { EmailNotConfiguredError, ProviderRejectedError } from "./provider-rejected-error.js";
+import {
+  EmailNotConfiguredError,
+  InvalidRecipientError,
+  ProviderRejectedError,
+} from "./provider-rejected-error.js";
 
 export interface ResendClient {
   emails: {
@@ -41,6 +45,11 @@ function isDefiniteRejection(error: { name?: string; statusCode?: number | null 
     !AMBIGUOUS_CLIENT_STATUSES.has(status) &&
     error.name !== IN_FLIGHT_ERROR_NAME
   );
+}
+
+/** A `validation_error` that names the `to` field: the address itself was refused. */
+function isInvalidRecipient(error: { name?: string; message: string }): boolean {
+  return error.name === "validation_error" && /`to`/.test(error.message);
 }
 
 export interface ResendAdapterConfig {
@@ -108,6 +117,7 @@ export class ResendNotificationAdapter implements NotificationPort {
     if (error) {
       const message = `Resend send failed${error.name ? ` (${error.name})` : ""}: ${error.message}`;
       // Only a proven refusal is a ProviderRejectedError; callers may retry after one (win-back).
+      if (isInvalidRecipient(error)) throw new InvalidRecipientError(message);
       throw isDefiniteRejection(error) ? new ProviderRejectedError(message) : new Error(message);
     }
   }
