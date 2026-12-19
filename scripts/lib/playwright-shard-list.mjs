@@ -25,11 +25,13 @@
  * The key a listing is stored under: the same shard listed with and without weights
  * is two different listings, so the weights are part of the key.
  *
- * @param {{ shard: number, weights?: string }} request
+ * @param {{ shard: number, weights?: string, total?: number }} request
  * @returns {string}
  */
-export function shardListKey({ shard, weights }) {
-  return `${shard}|${weights ?? ""}`;
+export function shardListKey({ shard, weights, total }) {
+  // `total` is only part of the key when a request names its own shard count, so a
+  // listing under the workflow's matrix size keeps its original key.
+  return total === undefined ? `${shard}|${weights ?? ""}` : `${shard}|${weights ?? ""}|${total}`;
 }
 
 /**

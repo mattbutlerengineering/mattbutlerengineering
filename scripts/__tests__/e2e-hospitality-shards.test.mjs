@@ -61,21 +61,28 @@ describe("e2e.yml always reports Hospitality E2E", () => {
  * workflow's weights is summed per shard.
  */
 describe("e2e.yml hospitality shard weights", () => {
-  const BASELINE_MINUTES = [22.4, 11.8, 15.2];
-  const MAX_TO_MIN = 1.5;
+  // The measured three-shard run the cost model is built from (#12752, run
+  // 50369791369): shards at weights 27:40:33 spent 896 / 836 / 950 s executing tests.
+  const MEASURED = { total: 3, weights: "27:40:33", seconds: [896, 836, 950] };
+  const MAX_TO_MIN = 1.15;
   const total = getJob(WORKFLOW, "hospitality-e2e").strategy.matrix.shard.length;
   const weights = getStep(getJob(WORKFLOW, "hospitality-e2e"), "Run E2E tests").env
     .PWTEST_SHARD_WEIGHTS;
 
   const shardNumbers = Array.from({ length: total }, (_, i) => i + 1);
-  // Every listing both tests below read: each shard weighted, and each shard unweighted
-  // for the per-test baseline cost. One priming pass covers both.
-  const listings = shardNumbers.flatMap((shard) => [
-    { shard, weights },
-    { shard, weights: undefined },
-  ]);
+  const measuredShards = MEASURED.seconds.map((_, i) => i + 1);
+  // Every listing the tests below read: each shard weighted, each shard unweighted (the
+  // no-test-dropped check), and the measured three-shard split the cost model uses. One
+  // priming pass covers all of them.
+  const listings = [
+    ...shardNumbers.flatMap((shard) => [
+      { shard, weights },
+      { shard, weights: undefined },
+    ]),
+    ...measuredShards.map((shard) => ({ shard, weights: MEASURED.weights, total: MEASURED.total })),
+  ];
 
-  const listOne = async ({ shard: current, weights: shardWeights }) => {
+  const listOne = async ({ shard: current, weights: shardWeights, total: shardTotal = total }) => {
     const env = {
       ...process.env,
       // auth.setup.ts throws on load without these, which drops the setup test.
@@ -91,12 +98,12 @@ describe("e2e.yml hospitality shard weights", () => {
     try {
       ({ stdout } = await execFileAsync(
         resolveWorkspaceBin("playwright", HOSPITALITY),
-        ["test", "--list", "--reporter=json", `--shard=${current}/${total}`],
+        ["test", "--list", "--reporter=json", `--shard=${current}/${shardTotal}`],
         { cwd: HOSPITALITY, env, encoding: "utf8", maxBuffer: 1 << 28 }
       ));
     } catch (error) {
       throw new Error(
-        `playwright --list --shard=${current}/${total} exited ${error.code}: ` +
+        `playwright --list --shard=${current}/${shardTotal} exited ${error.code}: ` +
           `${error.message}\n${error.stderr ?? ""}`,
         { cause: error }
       );
@@ -130,21 +137,23 @@ describe("e2e.yml hospitality shard weights", () => {
     lists = await listAllShards(listings, listOne);
   }, 300_000);
 
-  const listShard = (current, shardWeights) => {
-    const list = lists.get(shardListKey({ shard: current, weights: shardWeights }));
+  const listShard = (current, shardWeights, shardTotal) => {
+    const list = lists.get(
+      shardListKey({ shard: current, weights: shardWeights, total: shardTotal })
+    );
     // A listing the priming pass did not cover would otherwise read as an empty shard,
     // which both assertions below would happily accept.
-    if (!list) throw new Error(`no listing primed for shard ${current}/${total} (${shardWeights})`);
+    if (!list) throw new Error(`no listing primed for shard ${current} (${shardWeights})`);
     return list;
   };
 
-  // Measured durations (#12697): shard 3 finished last in 9 of 10 successful full runs
-  // at 170:300:280. Moving 20 availability tests off shard 2 and 42 locale-sweep tests
-  // off shard 3 puts the shards at 267 / 387 / 321 tests; replayed job durations put
-  // the median longest shard at ~1001s, down from ~1055s. Coverage is unchanged:
-  // the "exactly one shard" test below proves no test is dropped.
+  // Measured durations (#12752): at 27:40:33 over three shards the tests ran 896 / 836 /
+  // 950 s (run 50369791369), the longest being the critical path. Four shards at
+  // 20:28:29:23 split the real file-ordered tests 207 / 267 / 277 / 223 and, costed per
+  // test from those measured shards, estimate 697 / 648 / 677 / 660 s. Coverage is
+  // unchanged: the "exactly one shard" test below proves no test is dropped.
   it("uses the weights rebalanced from measured shard durations", () => {
-    expect(weights).toBe("27:40:33");
+    expect(weights).toBe("20:28:29:23");
   });
 
   it("gives one integer weight per shard", () => {
@@ -160,21 +169,36 @@ describe("e2e.yml hospitality shard weights", () => {
     expect(all.toSorted()).toEqual(unsharded.toSorted());
   }, 240_000);
 
-  it("estimates the longest shard within 1.5x of the shortest", () => {
-    expect(BASELINE_MINUTES).toHaveLength(total);
+  // Each test is costed at its measured shard's seconds per test (ids repeat for
+  // parameterised tests, so the cost is shared across occurrences), then the real split
+  // under the workflow's weights is summed per shard. `setup` is one test per shard and
+  // is left out of both sides.
+  const estimateSeconds = () => {
     const cost = new Map();
-    shardNumbers.forEach((n) => {
-      const ids = listShard(n, undefined);
-      ids.forEach((id) => cost.set(id, (cost.get(id) ?? 0) + BASELINE_MINUTES[n - 1] / ids.length));
-    });
-    const count = new Map();
-    for (const id of shardNumbers.flatMap((n) => listShard(n, undefined))) {
-      count.set(id, (count.get(id) ?? 0) + 1);
+    const occurrences = new Map();
+    for (const n of measuredShards) {
+      const ids = listShard(n, MEASURED.weights, MEASURED.total).filter(
+        (id) => !id.endsWith(":setup")
+      );
+      for (const id of ids) {
+        cost.set(id, (cost.get(id) ?? 0) + MEASURED.seconds[n - 1] / ids.length);
+        occurrences.set(id, (occurrences.get(id) ?? 0) + 1);
+      }
     }
-    const minutes = shardNumbers.map((n) =>
-      listShard(n, weights).reduce((sum, id) => sum + cost.get(id) / count.get(id), 0)
+    return shardNumbers.map((n) =>
+      listShard(n, weights)
+        .filter((id) => !id.endsWith(":setup"))
+        .reduce((sum, id) => sum + cost.get(id) / occurrences.get(id), 0)
     );
-    expect(Math.max(...minutes) / Math.min(...minutes)).toBeLessThanOrEqual(MAX_TO_MIN);
+  };
+
+  it("estimates the longest shard within 1.15x of the shortest", () => {
+    const seconds = estimateSeconds();
+    expect(Math.max(...seconds) / Math.min(...seconds)).toBeLessThanOrEqual(MAX_TO_MIN);
+  }, 240_000);
+
+  it("estimates a critical path well under the measured three-shard 950 s", () => {
+    expect(Math.max(...estimateSeconds())).toBeLessThan(800);
   }, 240_000);
 });
 
@@ -182,8 +206,8 @@ describe("e2e.yml hospitality shards", () => {
   const shard = getJob(WORKFLOW, "hospitality-e2e");
   const result = getJob(WORKFLOW, "hospitality-e2e-result");
 
-  it("runs three shards and lets all finish when one fails", () => {
-    expect(shard.strategy.matrix.shard).toEqual([1, 2, 3]);
+  it("runs four shards and lets all finish when one fails", () => {
+    expect(shard.strategy.matrix.shard).toEqual([1, 2, 3, 4]);
     expect(shard.strategy["fail-fast"]).toBe(false);
   });
 

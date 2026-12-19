@@ -117,7 +117,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4]
     # Dependabot PRs run with the Dependabot secret scope, which is empty here
     # (`gh api repos/.../dependabot/secrets` -> total_count: 0), not the Actions
     # scope that holds the credentials below. So this job cannot authenticate on
@@ -360,7 +360,10 @@ jobs:
           # specs at the front are slow. Pinned, with the estimated minutes per
           # shard, by scripts/__tests__/e2e-hospitality-shards.test.mjs; the
           # number of weights must equal the matrix size.
-          PWTEST_SHARD_WEIGHTS: "27:40:33"
+          # Four shards (#12752): at 27:40:33 over three the tests ran
+          # 896 / 836 / 950 s (run 50369791369); 20:28:29:23 splits the real
+          # tests 207 / 267 / 277 / 223, estimated 697 / 648 / 677 / 660 s.
+          PWTEST_SHARD_WEIGHTS: "20:28:29:23"
           # Serve the production bundle, not the vite dev server (#10009).
           # Every test gets a fresh context, so every `goto` re-fetches the
           # module graph cold: 267 requests under `vite dev` against 26 over
