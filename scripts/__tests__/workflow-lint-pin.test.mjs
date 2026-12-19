@@ -70,8 +70,17 @@ describe("workflow-lint.yml zizmor pin (ADR-064, #12412)", () => {
     expect(WORKFLOW).toContain("--offline --no-progress --config .github/zizmor.yml");
   });
 
-  it("is a separate job so a zizmor finding cannot block the actionlint job", () => {
-    expect(WORKFLOW).toMatch(/^ {2}zizmor:\n {4}name: zizmor/m);
+  it("runs inside the single required actionlint job with !cancelled() isolation (#12819)", () => {
+    expect(WORKFLOW).toMatch(/^ {2}actionlint:\n {4}name: actionlint/m);
+    expect(WORKFLOW).not.toMatch(/^ {2}zizmor:/m);
+    expect(WORKFLOW.match(/uses:\s*actions\/checkout@/g)).toHaveLength(1);
+    expect(WORKFLOW).toContain(
+      "if: ${{ !cancelled() && steps.install-actionlint.outcome == 'success' }}"
+    );
+    expect(WORKFLOW).toContain("if: ${{ !cancelled() }}");
+    expect(WORKFLOW).toContain(
+      "if: ${{ !cancelled() && steps.install-zizmor.outcome == 'success' }}"
+    );
   });
 });
 

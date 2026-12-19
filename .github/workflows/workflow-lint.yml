@@ -1,11 +1,11 @@
 name: Workflow lint
 
-# actionlint over .github/workflows/**, pinned to an exact version and checked
-# against a committed sha256 (ADR-064, #12089). Runs on every PR to main (no
-# path filter) so the `actionlint` check always reports and can be required via
-# branch protection (#12509, #12641). The ignore list `.github/actionlint.yaml`
-# is empty; a new finding fails here. zizmor stays advisory until
-# `.github/zizmor.yml` is empty (#12421).
+# actionlint + zizmor over .github/workflows/**, both pinned to exact versions
+# and checked against committed sha256s (ADR-064, #12089, #12412, #12819). Runs
+# on every PR to main (no path filter) in a single `actionlint` job so the
+# required check always reports and bills one runner-minute instead of two
+# (#12509, #12641, #12819). The actionlint ignore list `.github/actionlint.yaml`
+# is empty; `.github/zizmor.yml` holds the 63 permanent risk-accepted entries.
 # No untrusted input is used anywhere in this workflow.
 on:
   pull_request:
@@ -35,6 +35,7 @@ jobs:
           persist-credentials: false
 
       - name: Install pinned actionlint
+        id: install-actionlint
         run: |
           set -o pipefail
           archive="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
@@ -44,20 +45,16 @@ jobs:
           "$RUNNER_TEMP/actionlint" -version | head -n 1 | grep -Fx "$ACTIONLINT_VERSION"
 
       - name: Lint workflows
+        if: ${{ !cancelled() && steps.install-actionlint.outcome == 'success' }}
         run: '"$RUNNER_TEMP/actionlint" -no-color -config-file .github/actionlint.yaml'
 
-  # zizmor (#12412): security lint of the same files. Offline, so a newly
-  # published advisory cannot turn a PR red. Advisory: not a `CI Gate` need.
-  zizmor:
-    name: zizmor
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
-        with:
-          persist-credentials: false
-
+      # zizmor (#12412, #12819): security lint of the same files in the same job
+      # (Owner decision 2026-12-19, ADR-064). Offline, so a newly published
+      # advisory cannot turn an unrelated PR red. `!cancelled()` ensures zizmor
+      # still reports even when actionlint fails.
       - name: Install pinned zizmor
+        id: install-zizmor
+        if: ${{ !cancelled() }}
         run: |
           set -o pipefail
           archive="zizmor-x86_64-unknown-linux-gnu.tar.gz"
@@ -67,4 +64,5 @@ jobs:
           "$RUNNER_TEMP/zizmor" --version | grep -Fx "zizmor $ZIZMOR_VERSION"
 
       - name: Audit workflows
+        if: ${{ !cancelled() && steps.install-zizmor.outcome == 'success' }}
         run: '"$RUNNER_TEMP/zizmor" --offline --no-progress --config .github/zizmor.yml .github/workflows'
