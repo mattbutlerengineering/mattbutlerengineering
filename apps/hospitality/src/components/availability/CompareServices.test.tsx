@@ -1,5 +1,5 @@
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { ToastProvider } from "@mattbutlerengineering/rialto";
 import type { AvailabilityConfigState, ScheduleService } from "@mbe/types";
 
@@ -247,21 +247,44 @@ describe("CompareServices against a colleague's change to the same row (#7999)",
       );
     });
 
-    it("offers a reload when the refetch never lands, so the hold cannot last forever", async () => {
-      const onStale = vi.fn();
-      save.mockResolvedValueOnce({ version: 6, changeId: "chg-own" });
-      render(
-        <ToastProvider>
-          <main>
-            <CompareServices {...common} onStale={onStale} venueId="hold-c" state={atV5} />
-          </main>
-        </ToastProvider>
-      );
-      editWeekendBooking();
-      fireEvent.click(screen.getByRole("button", { name: "Save 1 seasonal hours" }));
-      const reload = await screen.findByRole("button", { name: "Reload hours" }, { timeout: 4000 });
-      fireEvent.click(reload);
-      expect(onStale).toHaveBeenCalled();
+    describe("when the refetch never lands", () => {
+      afterEach(() => {
+        vi.useRealTimers();
+      });
+
+      it("offers a reload only once the hold has lasted, so the hold cannot last forever", async () => {
+        // Fake only the hold's own `setTimeout` (`useHeldFor`); `shouldAdvanceTime` keeps findBy's
+        // polling and the Select's animation frames running, so only the jumps below skip time.
+        vi.useFakeTimers({
+          shouldAdvanceTime: true,
+          toFake: ["setTimeout", "clearTimeout", "Date"],
+        });
+        const onStale = vi.fn();
+        save.mockResolvedValueOnce({ version: 6, changeId: "chg-own" });
+        render(
+          <ToastProvider>
+            <main>
+              <CompareServices {...common} onStale={onStale} venueId="hold-c" state={atV5} />
+            </main>
+          </ToastProvider>
+        );
+        editWeekendBooking();
+        fireEvent.click(screen.getByRole("button", { name: "Save 1 seasonal hours" }));
+        await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+        await waitFor(() =>
+          expect(screen.getByText("Edit once the newest hours have loaded.")).toBeInTheDocument()
+        );
+        // `RELOAD_OFFER_AFTER_MS` is 2000: not yet at 1500 (real time only adds tens of ms).
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(1500);
+        });
+        expect(screen.queryByRole("button", { name: "Reload hours" })).not.toBeInTheDocument();
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(600);
+        });
+        fireEvent.click(await screen.findByRole("button", { name: "Reload hours" }));
+        expect(onStale).toHaveBeenCalled();
+      });
     });
 
     it("does not hold another venue for a version the first venue reached", async () => {
