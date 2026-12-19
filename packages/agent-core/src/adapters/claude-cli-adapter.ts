@@ -21,6 +21,29 @@ import {
 } from "./cli-usage-parser.js";
 import { CLAUDE_AUTH_ENV, type EnvAllowlist } from "./cli-env.js";
 
+/**
+ * Tools granted when running as root (#11776). The `claude` CLI refuses
+ * `bypassPermissions` for uid 0 and ignores `.claude/settings.json` allow
+ * entries in an untrusted workspace, so the eval worktree gets an explicit,
+ * scoped list mirroring that file's pnpm/git entries instead.
+ */
+const ROOT_ALLOWED_TOOLS = [
+  "Read",
+  "Edit",
+  "Write",
+  "MultiEdit",
+  "Glob",
+  "Grep",
+  "Bash(pnpm test:*)",
+  "Bash(pnpm lint:*)",
+  "Bash(pnpm typecheck:*)",
+  "Bash(pnpm build:*)",
+  "Bash(pnpm --dir *)",
+  "Bash(git log *)",
+  "Bash(git diff *)",
+  "Bash(git status *)",
+].join(",");
+
 export class ClaudeCliAdapter extends CliAdapterBase {
   readonly name = "claude-cli";
   readonly cliBinary = "claude";
@@ -36,18 +59,17 @@ export class ClaudeCliAdapter extends CliAdapterBase {
    * Headless invocation: `-p <task> --output-format json`, plus
    * `--permission-mode bypassPermissions` so the CLI never blocks on an
    * interactive tool-permission prompt (the worktree is already the
-   * isolation boundary, per ADR-005). `--model`
+   * isolation boundary, per ADR-005). As root the CLI refuses
+   * `bypassPermissions`, so `acceptEdits` + `--allowedTools` is used (#11776). `--model`
    * and `--max-turns` are forwarded only when the caller sets them.
    */
   protected buildArgs(config: AdapterConfig): string[] {
-    const args = [
-      "-p",
-      config.taskDescription,
-      "--output-format",
-      "json",
-      "--permission-mode",
-      "bypassPermissions",
-    ];
+    const args = ["-p", config.taskDescription, "--output-format", "json"];
+    if (process.getuid?.() === 0) {
+      args.push("--permission-mode", "acceptEdits", "--allowedTools", ROOT_ALLOWED_TOOLS);
+    } else {
+      args.push("--permission-mode", "bypassPermissions");
+    }
     if (config.model) {
       args.push("--model", config.model);
     }
