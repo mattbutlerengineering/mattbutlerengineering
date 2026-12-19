@@ -1709,6 +1709,14 @@ export async function mockApi(page: Page): Promise<SseMock> {
     route.fulfill({ status: 204, body: "" })
   );
 
+  // The venue's public table map (#12719). Ordinary venues have it off, a successful answer that
+  // sends the guest down the date, time, details flow. Left unrouted it reaches the network, fails
+  // and sends the widget through its backoff retries (four windows of 6-7 s in one screenshot
+  // job). A spec that exercises table choice registers its own route after `mockApi`, which wins.
+  await page.route("**/public/v1/venues/*/table-map*", (route) =>
+    jsonOk(route, { enabled: false, tables: [] })
+  );
+
   // Public endpoints
   await page.route("**/public/v1/venues/*", (route) =>
     jsonOk(route, buildPublicVenueConfigFixture())

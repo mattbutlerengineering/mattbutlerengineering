@@ -39,13 +39,6 @@ function bookingTimes(startTime: string) {
 
 async function mockBooking(page: Page, store: ReservationStore): Promise<void> {
   const { date, startTime, endTime } = bookingTimes(ORIGINAL_START);
-  await page.route("**/public/v1/venues/*/table-map*", (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: jsonBody({ enabled: false, tables: [] }),
-    })
-  );
   await page.route("**/public/v1/venues/*/guests/recognize*", (route) =>
     route.fulfill({
       status: 200,
