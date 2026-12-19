@@ -1868,6 +1868,10 @@
       "expiredHeading": "Cette inscription sur la liste d’attente a expiré",
       "cancelledHeading": "Vous avez quitté la liste d’attente",
       "claimedHeading": "Table réclamée",
+      "claim": "Réclamer la table",
+      "claiming": "Réclamation en cours...",
+      "claimFailedTitle": "Offre indisponible",
+      "leaveFailedTitle": "Impossible de quitter la liste d’attente",
       "leave": "Quitter la liste d’attente",
       "leaving": "Sortie en cours..."
     },

@@ -848,4 +848,98 @@ describe("createTimeWaitlistService (lifecycle, pipeline re-run, FIFO, expiry, c
     expect(rows[0]!.status).toBe("CANCELLED");
     expect(rows[1]!.status).toBe("OFFERED");
   });
+
+  it("stops offering immediately when markOffered hits a P2002 unique-slot conflict", async () => {
+    const { store, rows } = createInMemoryStore();
+    const p2002 = Object.assign(new Error("Unique constraint failed"), { code: "P2002" });
+    const markOffered = vi.spyOn(store, "markOffered").mockRejectedValue(p2002);
+    const service = createTimeWaitlistService({
+      store,
+      loadSnapshot: async () => ({
+        snapshot: snapshotRef,
+        venueSettings: venueSettingsRef,
+        venueName: "The Oak Table",
+        venueSlug: "the-oak-table",
+      }),
+      notifyOffer,
+      scheduleExpiry,
+      createHold,
+    });
+
+    await service.join(
+      VENUE_ID,
+      {
+        serviceDate: SERVICE_DATE,
+        requestedTime: REQUESTED_TIME,
+        partySize: 2,
+        guestName: "First Guest",
+        guestPhone: "+15550000001",
+      },
+      NOW
+    );
+    await service.join(
+      VENUE_ID,
+      {
+        serviceDate: SERVICE_DATE,
+        requestedTime: REQUESTED_TIME,
+        partySize: 2,
+        guestName: "Second Guest",
+        guestPhone: "+15550000002",
+      },
+      new Date(NOW.getTime() + 60_000)
+    );
+
+    snapshotRef = makeSnapshot({ reservations: [] });
+    const outcome = await service.processFreedTime(VENUE_ID, SERVICE_DATE, REQUESTED_TIME, NOW);
+
+    expect(outcome.offered).toBeNull();
+    expect(markOffered).toHaveBeenCalledTimes(1);
+    expect(notifyOffer).not.toHaveBeenCalled();
+    expect(rows.every((r) => r.status === "WAITING")).toBe(true);
+  });
+
+  it("releases the newly created hold if markClaimed loses a race during claimOffer", async () => {
+    const { store, rows } = createInMemoryStore();
+    const releaseHold = vi.fn().mockResolvedValue(true);
+    const service = createTimeWaitlistService({
+      store,
+      loadSnapshot: async () => ({
+        snapshot: snapshotRef,
+        venueSettings: venueSettingsRef,
+        venueName: "The Oak Table",
+        venueSlug: "the-oak-table",
+      }),
+      notifyOffer,
+      scheduleExpiry,
+      createHold,
+      releaseHold,
+    });
+
+    await service.join(
+      VENUE_ID,
+      {
+        serviceDate: SERVICE_DATE,
+        requestedTime: REQUESTED_TIME,
+        partySize: 2,
+        guestName: "Alice",
+        guestPhone: "+15550000001",
+      },
+      NOW
+    );
+    snapshotRef = makeSnapshot({ reservations: [] });
+    await service.processFreedTime(VENUE_ID, SERVICE_DATE, REQUESTED_TIME, NOW);
+    const claimToken = rows[0]!.claimToken!;
+
+    vi.spyOn(store, "markClaimed").mockResolvedValueOnce(null);
+
+    const claim = await service.claimOffer(
+      VENUE_ID,
+      claimToken,
+      new Date(NOW.getTime() + 5 * 60 * 1000)
+    );
+
+    expect(claim).toEqual({ ok: false, reason: "not_offered" });
+    expect(createHold).toHaveBeenCalledTimes(1);
+    expect(releaseHold).toHaveBeenCalledWith("hold-claimed-1", expect.any(String));
+  });
 });

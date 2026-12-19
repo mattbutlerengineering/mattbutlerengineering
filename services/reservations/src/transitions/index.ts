@@ -70,7 +70,11 @@ export interface ReservationTransitionsDeps {
   logger: EffectLogger;
   now?: () => Date;
   /** Called after a reservation cancellation commits, so the time-based waitlist can re-run the pipeline (ADR-042). */
-  onSlotFreed?: (info: { venueId: string; startTime: string }) => Promise<void>;
+  onSlotFreed?: (info: {
+    venueId: string;
+    serviceDate: string;
+    startTime: string;
+  }) => Promise<void>;
 }
 
 export interface CancelOptions {
@@ -189,7 +193,11 @@ export function createReservationTransitions(
         );
         if (reservation.venueId && onSlotFreed) {
           try {
-            await onSlotFreed({ venueId: reservation.venueId, startTime: reservation.startTime });
+            await onSlotFreed({
+              venueId: reservation.venueId,
+              serviceDate: reservation.date,
+              startTime: reservation.startTime,
+            });
           } catch (err) {
             logger.error(
               { err, venueId: reservation.venueId, reservationId: reservation.id },

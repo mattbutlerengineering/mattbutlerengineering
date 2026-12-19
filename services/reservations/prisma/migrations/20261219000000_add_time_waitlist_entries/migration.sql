@@ -25,6 +25,9 @@ CREATE TABLE "time_waitlist_entries" (
 -- CreateIndex
 CREATE UNIQUE INDEX "time_waitlist_entries_claim_token_key" ON "time_waitlist_entries"("claim_token");
 
+-- Enforce at most one active OFFERED entry per (venue_id, service_date, requested_time) under concurrency.
+CREATE UNIQUE INDEX "time_waitlist_entries_one_offered_per_slot" ON "time_waitlist_entries"("venue_id", "service_date", "requested_time") WHERE "status" = 'OFFERED';
+
 -- CreateIndex
 CREATE INDEX "time_waitlist_entries_venue_id_service_date_requested_time__idx" ON "time_waitlist_entries"("venue_id", "service_date", "requested_time", "status", "created_at");
 

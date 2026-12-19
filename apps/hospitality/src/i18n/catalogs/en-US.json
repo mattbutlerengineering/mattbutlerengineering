@@ -1822,6 +1822,10 @@
       "expiredHeading": "This waitlist entry has expired",
       "cancelledHeading": "You left the waitlist",
       "claimedHeading": "Table claimed",
+      "claim": "Claim table",
+      "claiming": "Claiming...",
+      "claimFailedTitle": "Offer unavailable",
+      "leaveFailedTitle": "Could not leave waitlist",
       "leave": "Leave waitlist",
       "leaving": "Leaving..."
     },

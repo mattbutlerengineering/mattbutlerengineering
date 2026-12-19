@@ -1868,6 +1868,10 @@
       "expiredHeading": "Esta entrada en la lista de espera venció",
       "cancelledHeading": "Saliste de la lista de espera",
       "claimedHeading": "Mesa reclamada",
+      "claim": "Reclamar mesa",
+      "claiming": "Reclamando...",
+      "claimFailedTitle": "Oferta no disponible",
+      "leaveFailedTitle": "No se pudo salir de la lista de espera",
       "leave": "Salir de la lista de espera",
       "leaving": "Saliendo..."
     },

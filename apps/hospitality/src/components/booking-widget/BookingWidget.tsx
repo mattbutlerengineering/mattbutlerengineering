@@ -74,6 +74,11 @@ export interface BookingWidgetProps {
    * confirm calls; the venue decides whether it is valid.
    */
   memberToken?: string;
+  /**
+   * Time-based waitlist SMS claim link (`?waitlistClaim=...`, ADR-042). Claimed once on mount
+   * to create a hold and advance directly to the guest-details step.
+   */
+  waitlistClaimToken?: string;
 }
 
 const STEP_LABEL_KEYS = {
@@ -117,6 +122,7 @@ export function BookingWidget({
   onSetHours,
   venueTimezone,
   memberToken,
+  waitlistClaimToken,
 }: BookingWidgetProps) {
   // API client - no auth token for public booking
   const api = usePublicApiClient({ baseUrl: apiBaseUrl, memberToken });
@@ -138,6 +144,7 @@ export function BookingWidget({
     venueTimezone,
     maxDate,
     memberLeadDays: member.kind === "member" ? member.leadDays : 0,
+    waitlistClaimToken,
   });
 
   // stepKeys/currentStepIndex come from useBookingFlow — the single source
@@ -237,6 +244,11 @@ export function BookingWidget({
       {state === "date-party" && member.kind === "invalid" && (
         <Alert variant="info" title={t("bookingWidget.member_invalid_title")}>
           {t("bookingWidget.member_invalid")}
+        </Alert>
+      )}
+      {state === "date-party" && data.waitlistClaimError && (
+        <Alert variant="error" title={t("bookingWidget.timeWaitlist.claimFailedTitle")}>
+          {data.waitlistClaimError}
         </Alert>
       )}
 
@@ -396,6 +408,9 @@ export function BookingWidget({
           venueSlug={venueSlug}
           joined={data.timeWaitlistResult}
           venueTimezone={venueTimezone}
+          onClaim={actions.claimTimeWaitlist}
+          claiming={data.waitlistClaimLoading}
+          claimError={data.waitlistClaimError}
           onNewBooking={actions.resetFlow}
         />
       )}

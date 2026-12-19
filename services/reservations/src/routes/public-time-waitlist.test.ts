@@ -352,10 +352,14 @@ describe("Time-based waitlist routes (ADR-042)", () => {
   });
 
   describe("hold release triggers time-based waitlist check (ADR-042)", () => {
-    it("calls onInstantFreed when a public hold is released", async () => {
+    it("calls onInstantFreed with stored serviceDate when a public hold is released", async () => {
       const releasedAt = new Date("2026-06-15T19:00:00.000Z");
       const holdService = {
-        peekSlot: vi.fn().mockResolvedValue({ venueId: "venue-1", startTime: releasedAt }),
+        peekSlot: vi.fn().mockResolvedValue({
+          venueId: "venue-1",
+          serviceDate: "2026-06-15",
+          startTime: releasedAt,
+        }),
         release: vi.fn().mockResolvedValue(true),
       } as unknown as DomainServices["holdService"];
 
@@ -373,7 +377,11 @@ describe("Time-based waitlist routes (ADR-042)", () => {
       });
 
       expect(res.statusCode).toBe(204);
-      expect(timeWaitlistService.onInstantFreed).toHaveBeenCalledWith("venue-1", releasedAt);
+      expect(timeWaitlistService.onInstantFreed).toHaveBeenCalledWith(
+        "venue-1",
+        releasedAt,
+        "2026-06-15"
+      );
       await testApp.close();
     });
   });

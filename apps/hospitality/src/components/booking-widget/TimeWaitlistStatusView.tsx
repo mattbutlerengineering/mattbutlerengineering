@@ -6,8 +6,9 @@ import type {
   TimeWaitlistStatus,
   TimeWaitlistStatusView,
 } from "@mbe/types";
-import { Button, Heading, Text } from "@mattbutlerengineering/rialto";
+import { Alert, Button, Heading, Text } from "@mattbutlerengineering/rialto";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
+import { describeApiError } from "../../lib/describe-api-error.js";
 import type { BookingWidgetApiClient } from "./PaymentStep.js";
 import styles from "./WaitlistConfirmationView.module.css";
 
@@ -18,6 +19,9 @@ export interface TimeWaitlistStatusViewProps {
   venueSlug: string;
   joined: TimeWaitlistJoinResult;
   venueTimezone?: string;
+  onClaim?: (claimToken: string) => void | Promise<void>;
+  claiming?: boolean;
+  claimError?: string | null;
   onNewBooking: () => void;
 }
 
@@ -34,11 +38,15 @@ export function TimeWaitlistStatusView({
   venueSlug,
   joined,
   venueTimezone,
+  onClaim,
+  claiming = false,
+  claimError = null,
   onNewBooking,
 }: TimeWaitlistStatusViewProps) {
   const { t } = useTranslation();
   const format = useVenueFormat({ ianaTimezone: venueTimezone ?? "", currencyCode: "USD" });
   const [leaving, setLeaving] = useState(false);
+  const [leaveError, setLeaveError] = useState<string | null>(null);
   const [localStatus, setLocalStatus] = useState<TimeWaitlistStatus | null>(null);
 
   const { data } = useQuery<TimeWaitlistStatusView>({
@@ -65,13 +73,16 @@ export function TimeWaitlistStatusView({
 
   const handleLeave = useCallback(async () => {
     setLeaving(true);
+    setLeaveError(null);
     try {
       await api.publicVenue.leaveTimeWaitlist(venueSlug, joined.statusToken);
       setLocalStatus("CANCELLED");
+    } catch (err) {
+      setLeaveError(describeApiError(err, t).detail);
     } finally {
       setLeaving(false);
     }
-  }, [api, venueSlug, joined.statusToken]);
+  }, [api, venueSlug, joined.statusToken, t]);
 
   const formattedDate = format.formatLongDate(data.serviceDate);
 
@@ -91,8 +102,38 @@ export function TimeWaitlistStatusView({
         <Text className={styles.smsNote}>{t("bookingWidget.timeWaitlist.smsNotice")}</Text>
       )}
 
+      {claimError && (
+        <Alert variant="error" title={t("bookingWidget.timeWaitlist.claimFailedTitle")}>
+          {claimError}
+        </Alert>
+      )}
+
+      {leaveError && (
+        <Alert variant="error" title={t("bookingWidget.timeWaitlist.leaveFailedTitle")}>
+          {leaveError}
+        </Alert>
+      )}
+
+      {status === "OFFERED" && data.claimToken && onClaim && (
+        <Button
+          variant="primary"
+          onClick={() => void onClaim(data.claimToken!)}
+          disabled={claiming || leaving}
+          type="button"
+        >
+          {claiming
+            ? t("bookingWidget.timeWaitlist.claiming")
+            : t("bookingWidget.timeWaitlist.claim")}
+        </Button>
+      )}
+
       {(status === "WAITING" || status === "OFFERED") && (
-        <Button variant="secondary" onClick={handleLeave} disabled={leaving} type="button">
+        <Button
+          variant="secondary"
+          onClick={handleLeave}
+          disabled={leaving || claiming}
+          type="button"
+        >
           {leaving
             ? t("bookingWidget.timeWaitlist.leaving")
             : t("bookingWidget.timeWaitlist.leave")}

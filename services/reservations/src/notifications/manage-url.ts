@@ -33,6 +33,20 @@ export function buildMemberUrl(baseUrl: string, venueSlug: string, token: string
 }
 
 /**
+ * Claim link for a time-based waitlist offer (ADR-042, #10480): the venue's public booking
+ * widget with `waitlistClaim`. Mirrors {@link buildMemberUrl}'s `/hospitality` vs root split.
+ */
+export function buildTimeWaitlistClaimUrl(
+  baseUrl: string,
+  venueSlug: string,
+  claimToken: string
+): string {
+  const origin = baseUrl.replace(/\/+$/, "");
+  const prefix = managePathFor(origin) === EAT_SHEET_MANAGE_PATH ? "" : "/hospitality";
+  return `${origin}${prefix}/book/${encodeURIComponent(venueSlug)}?waitlistClaim=${encodeURIComponent(claimToken)}`;
+}
+
+/**
  * The only place a guest manage link is built. `baseUrl` is the web origin
  * (MANAGE_BASE_URL, or eat-sheet.com's own origin for a booking made there);
  * `rebook` is an optional slot id for one-tap rebooking.

@@ -43,9 +43,11 @@ export function PublicBookingPage() {
 function PublicBookingPageContent() {
   const { t } = useTranslation();
   const { venueSlug } = useParams<{ venueSlug: string }>();
-  // The Regulars Club invite links here with `?member=<signed token>` (#9627).
+  // The Regulars Club invite links here with `?member=<signed token>` (#9627);
+  // time-based waitlist SMS offers link here with `?waitlistClaim=<token>` (#10480).
   const [searchParams] = useSearchParams();
   const memberToken = searchParams.get("member") || undefined;
+  const waitlistClaimToken = searchParams.get("waitlistClaim") || undefined;
   // Guests resolve the venue through the unauthenticated by-slug read
   // (getBySlug -> /api/v1/venues/by-slug/:slug), the endpoint dedicated to
   // public booking URLs. It returns a curated PublicVenue projection —
@@ -225,6 +227,7 @@ function PublicBookingPageContent() {
             phone={venue.phone}
             venueTimezone={venue.ianaTimezone}
             memberToken={memberToken}
+            waitlistClaimToken={waitlistClaimToken}
             onHoldChange={(info) => {
               activeHoldRef.current = info;
             }}

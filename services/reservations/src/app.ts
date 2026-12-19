@@ -400,9 +400,13 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
     reservationService: baseServices.reservationService,
     deposits: baseServices.depositService,
     logger: fastify.log,
-    onSlotFreed: ({ venueId, startTime }) =>
+    onSlotFreed: ({ venueId, serviceDate, startTime }) =>
       runWithVenueContext(venueId, async () => {
-        await baseServices.timeWaitlistService.onInstantFreed(venueId, new Date(startTime));
+        await baseServices.timeWaitlistService.onInstantFreed(
+          venueId,
+          new Date(startTime),
+          serviceDate
+        );
       }),
   });
   fastify.decorate("transitions", transitions);

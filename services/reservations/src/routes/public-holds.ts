@@ -174,7 +174,7 @@ export const publicHoldRoutes: FastifyPluginAsync = async (fastify) => {
           decrementHoldCount(ip);
           if (slot) {
             void fastify.services.timeWaitlistService
-              .onInstantFreed(slot.venueId, slot.startTime)
+              .onInstantFreed(slot.venueId, slot.startTime, slot.serviceDate)
               .catch((err: unknown) =>
                 request.log.warn(
                   { err, holdId, venueId: slot.venueId },

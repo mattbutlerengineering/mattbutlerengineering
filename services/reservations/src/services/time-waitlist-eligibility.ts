@@ -156,7 +156,8 @@ export function computeWaitlistEligibleTimes(params: {
   for (const slot of offered) {
     if (slot.available) continue;
     if (slot.reason !== "no_table" && slot.reason !== "pacing") continue;
-    // Same-day local HH:mm only; past-midnight seatings belong to next calendar day.
+    // Same-day local HH:mm only; past-midnight seatings (minute >= 1440) still belong to
+    // serviceDate (ADR-029) and are not addressable as same-day HH:mm.
     if (slot.minute >= 1440) continue;
 
     const requestedTime = formatMinuteHHMM(slot.minute);

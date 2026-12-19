@@ -1,6 +1,7 @@
 import { isValidGuestPhone } from "@mbe/types";
 import { JOB_TYPES } from "../jobs/index.js";
 import type { SmsPort } from "../notifications/index.js";
+import { buildTimeWaitlistClaimUrl } from "../notifications/manage-url.js";
 import { waitlistService } from "./waitlist.js";
 import { JobQueueUnavailableError } from "./notifier-runtime.js";
 import type { NotifierRuntime, NotifierScheduler } from "./notifier-runtime.js";
@@ -234,8 +235,11 @@ export function createWaitlistNotifier(deps: WaitlistNotifierDeps): WaitlistNoti
 
   async function notifyTimeWaitlistOffer(input: NotifyTimeWaitlistOfferInput): Promise<void> {
     if (!smsAdapter) return;
-    const base = (input.claimBaseUrl ?? "").replace(/\/+$/, "");
-    const claimUrl = `${base}/book/${encodeURIComponent(input.venueSlug)}?waitlistClaim=${encodeURIComponent(input.claimToken)}`;
+    const claimUrl = buildTimeWaitlistClaimUrl(
+      input.claimBaseUrl ?? "",
+      input.venueSlug,
+      input.claimToken
+    );
     try {
       if (smsAdapter.sendTimeWaitlistOffer) {
         await smsAdapter.sendTimeWaitlistOffer({

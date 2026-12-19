@@ -166,7 +166,7 @@ export const holdRoutes: FastifyPluginAsync = async (fastify) => {
 
         if (slot) {
           void fastify.services.timeWaitlistService
-            .onInstantFreed(slot.venueId, slot.startTime)
+            .onInstantFreed(slot.venueId, slot.startTime, slot.serviceDate)
             .catch((err: unknown) =>
               request.log.warn(
                 { err, holdId: request.params.id, venueId: slot.venueId },

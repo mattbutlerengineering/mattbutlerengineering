@@ -136,6 +136,7 @@ export interface TimeWaitlistServiceDeps {
     },
     sessionId: string
   ): Promise<CreateHoldResult>;
+  releaseHold?: (holdId: string, sessionId: string) => Promise<boolean>;
 }
 
 export interface JoinTimeWaitlistInput {
@@ -161,6 +162,10 @@ export type ClaimTimeWaitlistResult =
 
 function isRecordNotFound(err: unknown): boolean {
   return typeof err === "object" && err !== null && (err as { code?: unknown }).code === "P2025";
+}
+
+function isUniqueViolation(err: unknown): boolean {
+  return typeof err === "object" && err !== null && (err as { code?: unknown }).code === "P2002";
 }
 
 function createPrismaTimeWaitlistStore(): TimeWaitlistStore {
@@ -287,7 +292,7 @@ function createPrismaTimeWaitlistStore(): TimeWaitlistStore {
 }
 
 export function createTimeWaitlistService(deps: TimeWaitlistServiceDeps) {
-  const { store, loadSnapshot, notifyOffer, scheduleExpiry, createHold } = deps;
+  const { store, loadSnapshot, notifyOffer, scheduleExpiry, createHold, releaseHold } = deps;
 
   async function checkEligibility(
     venueId: string,
@@ -400,7 +405,14 @@ export function createTimeWaitlistService(deps: TimeWaitlistServiceDeps) {
 
       const claimToken = randomBytes(24).toString("base64url");
       const offerExpiresAt = new Date(now.getTime() + TIME_WAITLIST_CLAIM_WINDOW_MS);
-      const offered = await store.markOffered(candidate.id, claimToken, offerExpiresAt);
+      let offered: TimeWaitlistEntryRecord | null;
+      try {
+        offered = await store.markOffered(candidate.id, claimToken, offerExpiresAt);
+      } catch (err) {
+        // Another concurrent caller already won the partial unique index for this slot.
+        if (isUniqueViolation(err)) return { offered: null };
+        throw err;
+      }
       if (!offered) continue;
 
       try {
@@ -445,11 +457,14 @@ export function createTimeWaitlistService(deps: TimeWaitlistServiceDeps) {
 
   /**
    * Translates a freed booking/hold instant into the venue's local `(serviceDate, HH:mm)`
-   * and triggers {@link processFreedTime}.
+   * and triggers {@link processFreedTime}. Honors the stored `serviceDate` (ADR-029) so
+   * past-midnight seatings belonging to `serviceDate` are never misattributed to the next
+   * calendar day.
    */
   async function onInstantFreed(
     venueId: string,
     startTime: Date,
+    serviceDate?: string,
     now: Date = new Date()
   ): Promise<{ offered: TimeWaitlistEntryRecord | null }> {
     const venue = await prisma.venue.findUnique({
@@ -458,8 +473,13 @@ export function createTimeWaitlistService(deps: TimeWaitlistServiceDeps) {
     });
     if (!venue) return { offered: null };
     const local = localDateTimeOf(startTime, venue.ianaTimezone);
+    // Past-midnight seatings belong to `serviceDate` (ADR-029) with minute >= 1440,
+    // which time-based waitlist excludes from same-day HH:mm queues.
+    if (serviceDate && serviceDate !== local.date) {
+      return { offered: null };
+    }
     const requestedTime = formatMinuteHHMM(local.minute);
-    return processFreedTime(venueId, local.date, requestedTime, now);
+    return processFreedTime(venueId, serviceDate ?? local.date, requestedTime, now);
   }
 
   async function handleOfferExpiry(
@@ -600,6 +620,14 @@ export function createTimeWaitlistService(deps: TimeWaitlistServiceDeps) {
 
     const claimed = await store.markClaimed(entry.id);
     if (!claimed) {
+      if (releaseHold) {
+        await releaseHold(holdResult.hold.id, sessionId).catch((err) => {
+          serviceLog().warn(
+            { err, venueId, holdId: holdResult.hold.id, timeWaitlistEntryId: entry.id },
+            "failed to release hold after time-waitlist claim race"
+          );
+        });
+      }
       return { ok: false, reason: "not_offered" };
     }
 
@@ -669,5 +697,6 @@ export function createDefaultTimeWaitlistService(
     notifyOffer: wiring.notifyOffer,
     scheduleExpiry: wiring.scheduleExpiry,
     createHold: (input, sessionId) => holdService.create(input, sessionId),
+    releaseHold: (holdId, sessionId) => holdService.release(holdId, sessionId),
   });
 }

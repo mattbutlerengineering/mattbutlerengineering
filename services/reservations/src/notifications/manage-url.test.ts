@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildManageUrl, MANAGE_PATH } from "./manage-url.js";
+import { buildManageUrl, buildTimeWaitlistClaimUrl, MANAGE_PATH } from "./manage-url.js";
 
 describe("buildManageUrl", () => {
   it("appends the manage path and token to the web origin", () => {
@@ -35,6 +35,20 @@ describe("buildManageUrl", () => {
   it("drops the /hospitality basename for www.eat-sheet.com too", () => {
     expect(buildManageUrl("https://www.eat-sheet.com", "tok_1")).toBe(
       "https://www.eat-sheet.com/reservations/manage?token=tok_1"
+    );
+  });
+});
+
+describe("buildTimeWaitlistClaimUrl", () => {
+  it("includes /hospitality basename on mattbutlerengineering.com origins", () => {
+    expect(buildTimeWaitlistClaimUrl("https://mattbutlerengineering.com", "the-oak", "tok_1")).toBe(
+      "https://mattbutlerengineering.com/hospitality/book/the-oak?waitlistClaim=tok_1"
+    );
+  });
+
+  it("drops /hospitality basename on eat-sheet.com origins", () => {
+    expect(buildTimeWaitlistClaimUrl("https://eat-sheet.com/", "the-oak", "tok_1")).toBe(
+      "https://eat-sheet.com/book/the-oak?waitlistClaim=tok_1"
     );
   });
 });

@@ -229,18 +229,20 @@ export const holdService = {
   },
 
   /**
-   * Non-destructively peeks the venueId and startTime of a hold owned by `sessionId`
-   * so release callers can notify the time-based waitlist after deletion (ADR-042).
+   * Non-destructively peeks the venueId, stored serviceDate (ADR-029), and startTime of a hold
+   * owned by `sessionId` so release callers can notify the time-based waitlist after deletion (ADR-042).
    */
   async peekSlot(
     id: string,
     sessionId: string
-  ): Promise<{ venueId: string; startTime: Date } | null> {
+  ): Promise<{ venueId: string; serviceDate: string; startTime: Date } | null> {
     const hold = await prisma.reservationHold.findFirst({
       where: { id, sessionId },
-      select: { venueId: true, startTime: true },
+      select: { venueId: true, date: true, startTime: true },
     });
-    return hold ?? null;
+    return hold
+      ? { venueId: hold.venueId, serviceDate: toDateString(hold.date), startTime: hold.startTime }
+      : null;
   },
 
   /**

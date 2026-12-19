@@ -213,6 +213,7 @@ describe("BookingWidget", () => {
       confirmForVenue: vi.fn(),
       releaseForVenue: vi.fn().mockResolvedValue(undefined),
       getSessionId: vi.fn().mockReturnValue("s1"),
+      setSessionId: vi.fn(),
     },
     venues: {
       getPublicConfig: vi.fn(),
@@ -225,6 +226,7 @@ describe("BookingWidget", () => {
       joinTimeWaitlist: vi.fn(),
       timeWaitlistStatus: vi.fn(),
       leaveTimeWaitlist: vi.fn(),
+      claimTimeWaitlist: vi.fn(),
     },
     reservations: {
       manageReservation: vi.fn(),
@@ -1364,6 +1366,131 @@ describe("BookingWidget", () => {
         { timeout: 3000 }
       );
       await waitFor(() => expect(heading).toHaveFocus());
+    });
+  });
+
+  describe("time-based waitlist claim and status error handling (#10480)", () => {
+    it("claims a waitlistClaimToken on mount, sets sessionId, and opens guest details", async () => {
+      const claimedHold = {
+        id: "hold-claimed-1",
+        venueId: "v1",
+        tableId: "t1",
+        date: FUTURE_DATE,
+        startTime: `${FUTURE_DATE}T19:00:00.000Z`,
+        endTime: `${FUTURE_DATE}T20:30:00.000Z`,
+        partySize: 4,
+        sessionId: "sess-claimed-1",
+        expiresAt: new Date(FIXED_NOW.getTime() + 10 * 60_000).toISOString(),
+        createdAt: FIXED_NOW.toISOString(),
+      };
+      mockApi.publicVenue.claimTimeWaitlist.mockResolvedValueOnce({
+        hold: claimedHold,
+        sessionId: "sess-claimed-1",
+      });
+
+      render(
+        <BookingWidget
+          venueId="v1"
+          venueSlug="the-oak-table"
+          venueTimezone="UTC"
+          waitlistClaimToken="tok-claim-1"
+        />
+      );
+
+      await screen.findByRole("heading", { name: "Enter your details to confirm" });
+      expect(mockApi.publicVenue.claimTimeWaitlist).toHaveBeenCalledWith(
+        "the-oak-table",
+        "tok-claim-1"
+      );
+      expect(mockApi.holds.setSessionId).toHaveBeenCalledWith("sess-claimed-1");
+    });
+
+    it("surfaces an error alert when a waitlistClaimToken is expired or unavailable", async () => {
+      mockApi.publicVenue.claimTimeWaitlist.mockRejectedValueOnce(new Error("Offer expired"));
+
+      render(
+        <BookingWidget
+          venueId="v1"
+          venueSlug="the-oak-table"
+          venueTimezone="UTC"
+          waitlistClaimToken="tok-expired"
+        />
+      );
+
+      const alert = await screen.findByTestId("alert");
+      expect(alert).toHaveTextContent(/Offer unavailable/i);
+    });
+
+    it("offers a Claim button when status is OFFERED and surfaces an error if leaving fails", async () => {
+      mockApi.availability.getPublicAvailability.mockResolvedValue({
+        data: [],
+        waitlistTimes: [
+          { time: "19:00", start: `${FUTURE_DATE}T19:00:00.000Z`, reason: "no_table" },
+        ],
+      });
+      mockApi.publicVenue.joinTimeWaitlist.mockResolvedValue({
+        statusToken: "tw-token",
+        serviceDate: FUTURE_DATE,
+        requestedTime: "19:00",
+        partySize: 2,
+        status: "WAITING",
+      });
+      mockApi.publicVenue.timeWaitlistStatus.mockResolvedValue({
+        serviceDate: FUTURE_DATE,
+        requestedTime: "19:00",
+        partySize: 2,
+        status: "OFFERED",
+        offerExpiresAt: new Date(FIXED_NOW.getTime() + 30 * 60_000).toISOString(),
+        claimToken: "tok-live-claim",
+      });
+      mockApi.publicVenue.leaveTimeWaitlist.mockRejectedValueOnce(new Error("network down"));
+
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      render(
+        <QueryClientProvider client={client}>
+          <BookingWidget venueId="v1" venueSlug="the-oak-table" venueTimezone="UTC" />
+        </QueryClientProvider>
+      );
+      fireEvent.change(screen.getByLabelText("Date"), { target: { value: FUTURE_DATE } });
+      fireEvent.click(screen.getByText("Find Available Times"));
+      fireEvent.click(await screen.findByRole("button", { name: /7:00 PM/ }));
+      await screen.findByRole("heading", { name: "Join the waitlist" });
+
+      fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Ada Guest" } });
+      fireEvent.change(screen.getByLabelText("Phone"), { target: { value: "(555) 123-4567" } });
+      fireEvent.click(screen.getByRole("button", { name: "Join Waitlist" }));
+
+      const claimBtn = await screen.findByRole("button", { name: "Claim table" });
+      expect(claimBtn).toBeInTheDocument();
+
+      // Failing to leave surfaces an error alert instead of swallowing the rejection
+      fireEvent.click(screen.getByRole("button", { name: "Leave waitlist" }));
+      const alert = await screen.findByTestId("alert");
+      expect(alert).toHaveTextContent(/Could not leave waitlist/i);
+
+      // Clicking Claim claims the offer and advances to guest details
+      mockApi.publicVenue.claimTimeWaitlist.mockResolvedValueOnce({
+        hold: {
+          id: "hold-from-status",
+          venueId: "v1",
+          tableId: "t1",
+          date: FUTURE_DATE,
+          startTime: `${FUTURE_DATE}T19:00:00.000Z`,
+          endTime: `${FUTURE_DATE}T20:30:00.000Z`,
+          partySize: 2,
+          sessionId: "sess-from-status",
+          expiresAt: new Date(FIXED_NOW.getTime() + 10 * 60_000).toISOString(),
+          createdAt: FIXED_NOW.toISOString(),
+        },
+        sessionId: "sess-from-status",
+      });
+      fireEvent.click(claimBtn);
+      await screen.findByRole("heading", { name: "Enter your details to confirm" });
+      expect(mockApi.publicVenue.claimTimeWaitlist).toHaveBeenCalledWith(
+        "the-oak-table",
+        "tok-live-claim"
+      );
+      expect(mockApi.holds.setSessionId).toHaveBeenCalledWith("sess-from-status");
     });
   });
 });
