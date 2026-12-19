@@ -41,7 +41,7 @@ import { atLocal, localDay } from "./local-day.js";
 import { buildBriefingTableFixture, mockWalk, buildPublicVenueConfigFixture } from "./api-mocks.js";
 import { test, expect } from "./fixtures.js";
 import { pickBookingDate } from "./booking-date.js";
-import { memoizeBy, typedValueMasker } from "./fixtures/locale-sweep-cache.js";
+import { memoizeBy, memoizeByRef, typedValueMasker } from "./fixtures/locale-sweep-cache.js";
 import { hasReadableLiteral, matcherFor } from "./fixtures/locale-sweep-readable.js";
 import { toolbarProblems } from "./fixtures/toolbar-checks.js";
 
@@ -81,6 +81,15 @@ const loadCatalog = memoizeBy(
     ),
   (tag) => tag
 );
+
+const mergedCatalog = memoizeBy(
+  (locale: StaffLocale): Flat =>
+    locale === "en-US" ? loadCatalog("en-US") : { ...loadCatalog("en-US"), ...loadCatalog(locale) },
+  (locale) => locale
+);
+
+const maskerFor = memoizeByRef(typedValueMasker);
+const EMPTY_USER_DATA: readonly string[] = [];
 
 /** Rialto's messages are plain strings and functions; only the strings are statically comparable. */
 const rialtoStrings = (messages: RialtoMessages): Flat =>
@@ -131,7 +140,7 @@ function buildForbiddenEnglish(
   revertScope: RegExp | null = PUBLIC_NAMESPACE
 ): Array<{ key: string; value: string; literal: boolean; match: RegExp }> {
   const sources: Array<[Flat, Flat, boolean]> = [
-    [loadCatalog("en-US"), { ...loadCatalog("en-US"), ...loadCatalog(locale) }, true],
+    [loadCatalog("en-US"), mergedCatalog(locale), true],
     [
       rialtoStrings(rialtoEnUS),
       { ...rialtoStrings(rialtoEnUS), ...rialtoStrings(RIALTO[locale]) },
@@ -250,12 +259,12 @@ async function sweep(
   locale: Locale,
   where: string,
   revertScope: RegExp | null = PUBLIC_NAMESPACE,
-  userData: readonly string[] = []
+  userData: readonly string[] = EMPTY_USER_DATA
 ): Promise<void> {
   // Settle a pending locale load / step transition before reading the page.
   await page.waitForLoadState("networkidle");
   const forbidden = forbiddenEnglish(locale, revertScope);
-  const maskTyped = typedValueMasker(userData);
+  const maskTyped = maskerFor(userData);
   const untranslated = (await visibleStrings(page))
     .map(normalize)
     .filter(Boolean)
@@ -294,65 +303,65 @@ async function trackUnmocked(page: Page, unmocked: string[]): Promise<void> {
 
 /** Answers what the steps act on; installed after mockApi so it wins over its defaults. */
 async function mockPublicRoutes(page: Page): Promise<void> {
-  // The venue's table map (#12527). Off, so the walk keeps the date, time, details flow.
-  await page.route("**/public/v1/venues/*/table-map*", (route) =>
-    route.fulfill(ok({ enabled: false, tables: [] }))
-  );
-  await page.route("**/public/v1/venues/*/guests/recognize*", (route) =>
-    route.fulfill(ok({ recognized: false, firstName: null, visitCount: 0, hasPreferences: false }))
-  );
-  // mockApi's hold expires in the past, which resets the flow to time-slot mid-walk.
-  await page.route("**/public/v1/venues/*/holds", (route) =>
-    route.fulfill(
-      ok({
-        id: "hold_sweep_001",
-        venueId: "ven_e2e_001",
-        tableId: "tbl_e2e_001",
-        date: "2026-05-17",
-        startTime: "2026-05-17T18:00:00.000Z",
-        endTime: "2026-05-17T19:30:00.000Z",
-        partySize: 2,
-        sessionId: "sess_sweep_001",
-        expiresAt: new Date(Date.now() + 600_000).toISOString(),
-        createdAt: new Date().toISOString(),
-      })
-    )
-  );
-  await page.route("**/public/v1/reservations/manage*", (route) =>
-    route.fulfill(
-      ok({
-        reservation: {
-          id: "res_sweep_001",
-          date: "2026-06-15",
-          startTime: "2026-06-15T18:30:00.000Z",
-          endTime: "2026-06-15T20:00:00.000Z",
-          partySize: 4,
-          guestName: "Priya Shah",
-          guestEmail: "priya@example.com",
-          status: "CONFIRMED",
-          notes: null,
-        },
-        venue: {
-          id: "ven_e2e_001",
-          name: VENUE_NAME,
-          slug: VENUE_SLUG,
-          ianaTimezone: "America/New_York",
-        },
-      })
-    )
-  );
-  // The invite card reads its RSVP counts on mount (#8717). `manage*` above stops at the slash,
-  // so this path needs its own answer; an invited party puts the counts line in the sweep too.
-  await page.route("**/public/v1/reservations/manage/invite", (route) =>
-    route.request().method() === "GET"
-      ? route.fulfill(ok({ invited: true, confirmed: 2, declined: 0, partySize: 4 }))
-      : route.fallback()
-  );
+  await Promise.all([
+    page.route("**/public/v1/venues/*/guests/recognize*", (route) =>
+      route.fulfill(
+        ok({ recognized: false, firstName: null, visitCount: 0, hasPreferences: false })
+      )
+    ),
+    // mockApi's hold expires in the past, which resets the flow to time-slot mid-walk.
+    page.route("**/public/v1/venues/*/holds", (route) =>
+      route.fulfill(
+        ok({
+          id: "hold_sweep_001",
+          venueId: "ven_e2e_001",
+          tableId: "tbl_e2e_001",
+          date: "2026-05-17",
+          startTime: "2026-05-17T18:00:00.000Z",
+          endTime: "2026-05-17T19:30:00.000Z",
+          partySize: 2,
+          sessionId: "sess_sweep_001",
+          expiresAt: new Date(Date.now() + 600_000).toISOString(),
+          createdAt: new Date().toISOString(),
+        })
+      )
+    ),
+    page.route("**/public/v1/reservations/manage*", (route) =>
+      route.fulfill(
+        ok({
+          reservation: {
+            id: "res_sweep_001",
+            date: "2026-06-15",
+            startTime: "2026-06-15T18:30:00.000Z",
+            endTime: "2026-06-15T20:00:00.000Z",
+            partySize: 4,
+            guestName: "Priya Shah",
+            guestEmail: "priya@example.com",
+            status: "CONFIRMED",
+            notes: null,
+          },
+          venue: {
+            id: "ven_e2e_001",
+            name: VENUE_NAME,
+            slug: VENUE_SLUG,
+            ianaTimezone: "America/New_York",
+          },
+        })
+      )
+    ),
+    // The invite card reads its RSVP counts on mount (#8717). `manage*` above stops at the slash,
+    // so this path needs its own answer; an invited party puts the counts line in the sweep too.
+    page.route("**/public/v1/reservations/manage/invite", (route) =>
+      route.request().method() === "GET"
+        ? route.fulfill(ok({ invited: true, confirmed: 2, declined: 0, partySize: 4 }))
+        : route.fallback()
+    ),
+  ]);
 }
 
 /** The target locale's own text for a catalog key — the sweep drives the UI by what the guest reads. */
 function label(locale: StaffLocale, key: string): string {
-  const value = { ...loadCatalog("en-US"), ...loadCatalog(locale) }[key];
+  const value = mergedCatalog(locale)[key];
   if (!value) throw new Error(`No catalog value for ${key} in ${locale}`);
   return value;
 }
@@ -362,7 +371,7 @@ const sweepTest = test.extend<{ unmocked: string[] }>({
   unmocked: async ({}, use) => {
     await use([]);
   },
-  // Runs before `mockedPage` (which depends on `page`) installs mockApi, so this
+  // Runs before `directEntryPage` (which depends on `page`) installs mockApi, so this
   // handler is the lowest-priority one.
   page: async ({ page, unmocked }, use) => {
     await trackUnmocked(page, unmocked);
@@ -372,18 +381,20 @@ const sweepTest = test.extend<{ unmocked: string[] }>({
 
 for (const locale of LOCALES) {
   sweepTest.describe(`locale sweep — ${locale}`, () => {
-    sweepTest.beforeEach(async ({ mockedPage: page }) => {
-      await mockPublicRoutes(page);
-      await page.setViewportSize(PHONE);
-      await page.addInitScript(([key, tag]) => localStorage.setItem(key, tag), [
-        STORAGE_KEY,
-        locale,
-      ] as const);
+    sweepTest.beforeEach(async ({ directEntryPage: page }) => {
+      await Promise.all([
+        mockPublicRoutes(page),
+        page.setViewportSize(PHONE),
+        page.addInitScript(([key, tag]) => localStorage.setItem(key, tag), [
+          STORAGE_KEY,
+          locale,
+        ] as const),
+      ]);
     });
 
     sweepTest(
       "book/:venueSlug — date, time, details and confirmation steps",
-      async ({ mockedPage: page, unmocked }) => {
+      async ({ directEntryPage: page, unmocked }) => {
         await page.goto(`book/${VENUE_SLUG}`);
         await expect(page.getByRole("heading", { name: VENUE_NAME })).toBeVisible();
         await sweep(page, locale, "date-party step");
@@ -400,7 +411,7 @@ for (const locale of LOCALES) {
         // The slots mock is re-dated onto the picked day (api-mocks.ts buildSlotsBody): each
         // service's same-day list, plus Dinner's after-midnight list, are all swept.
         await expect(page.getByRole("listbox")).toHaveCount(3);
-        await sweep(page, locale, "time-slot step", PUBLIC_NAMESPACE, userEnteredText());
+        await sweep(page, locale, "time-slot step", PUBLIC_NAMESPACE, USER_TEXT);
         await page.getByRole("option").first().click();
 
         await page
@@ -424,7 +435,7 @@ for (const locale of LOCALES) {
 
     sweepTest(
       "book/:venueSlug — a 280-character unbroken venue description wraps",
-      async ({ mockedPage: page }) => {
+      async ({ directEntryPage: page }) => {
         const description = "a".repeat(280);
         await page.route("**/public/v1/venues/*", (route) =>
           route.fulfill(ok({ ...buildPublicVenueConfigFixture(), profile: { description } }))
@@ -437,7 +448,7 @@ for (const locale of LOCALES) {
 
     sweepTest(
       "reservations/manage — details and cancel dialog",
-      async ({ mockedPage: page, unmocked }) => {
+      async ({ directEntryPage: page, unmocked }) => {
         await page.goto(`reservations/manage?token=${MANAGE_TOKEN}`);
         await expect(page.getByRole("heading", { name: VENUE_NAME })).toBeVisible();
         await sweep(page, locale, "manage details");
@@ -575,13 +586,14 @@ const SHARED_TABLE_NAMES = new Set(
   ].map((table) => normalize(table.name))
 );
 
+const EDITOR_USER_TEXT: readonly string[] = [
+  ...USER_TEXT.filter((value) => !SHARED_TABLE_NAMES.has(value)),
+  ...EDITOR_PLAN.tables.map((table) => normalize(table.name)),
+];
+
 /** Typed values to mask on a route: the editor shows only EDITOR_PLAN's tables. */
 function userTextFor(route: string): readonly string[] {
-  if (route !== "availability/floor-plans/:id") return USER_TEXT;
-  return [
-    ...USER_TEXT.filter((value) => !SHARED_TABLE_NAMES.has(value)),
-    ...EDITOR_PLAN.tables.map((table) => normalize(table.name)),
-  ];
+  return route === "availability/floor-plans/:id" ? EDITOR_USER_TEXT : USER_TEXT;
 }
 
 /**
@@ -750,62 +762,65 @@ async function mockGatedRoutes(page: Page, route: string): Promise<void> {
       },
     ],
   ];
-  for (const [pattern, data] of answers) {
-    await page.route(pattern, (r) => r.fulfill(ok(data)));
-  }
-  // `availability/explain` (#10047) reads the engine's trace for the date and party its address
-  // names, so the answer echoes the request. One bookable time and two removed for different
-  // reasons (the shape availability-explain-day.spec.ts serves), so the reason copy is swept.
-  await page.route(/\/api\/v1\/venues\/[^/?]+\/availability\/trace(\?.*)?$/, (r) => {
-    const params = new URL(r.request().url()).searchParams;
-    const serviceDate = params.get("date") ?? day;
-    const partySize = Number(params.get("partySize") ?? 2);
-    const at = (minute: number, rest: Record<string, unknown> = {}) => ({
-      serviceId: "vs-dinner",
-      serviceName: "Dinner",
-      minute,
-      time: `${Math.floor(minute / 60)}:00`,
-      startsAt: null,
-      outcome: "bookable",
-      ...rest,
-    });
-    return r.fulfill(
-      ok({
-        serviceDate,
-        partySize,
-        channel: "online",
-        basis: "current_rules",
-        day: {
+  const pending: Promise<unknown>[] = [
+    ...answers.map(([pattern, data]) => page.route(pattern, (r) => r.fulfill(ok(data)))),
+    // `availability/explain` (#10047) reads the engine's trace for the date and party its address
+    // names, so the answer echoes the request. One bookable time and two removed for different
+    // reasons (the shape availability-explain-day.spec.ts serves), so the reason copy is swept.
+    page.route(/\/api\/v1\/venues\/[^/?]+\/availability\/trace(\?.*)?$/, (r) => {
+      const params = new URL(r.request().url()).searchParams;
+      const serviceDate = params.get("date") ?? day;
+      const partySize = Number(params.get("partySize") ?? 2);
+      const at = (minute: number, rest: Record<string, unknown> = {}) => ({
+        serviceId: "vs-dinner",
+        serviceName: "Dinner",
+        minute,
+        time: `${Math.floor(minute / 60)}:00`,
+        startsAt: null,
+        outcome: "bookable",
+        ...rest,
+      });
+      return r.fulfill(
+        ok({
           serviceDate,
-          scheduleId: "regular",
-          services: [],
-          closures: [],
-          bookingOpen: { online: true, phone: true, waitlist: false },
-          explanation: [],
-        },
-        times: [
-          at(1020),
-          at(1140, {
-            outcome: "removed",
-            reason: {
-              code: "pacing",
-              scope: "venue",
-              limit: 3,
-              windowMinutes: 15,
-              covers: 3,
-              partySize,
-            },
-          }),
-          at(1200, { outcome: "removed", reason: { code: "no_free_table", suitableTables: 4 } }),
-        ],
-      })
-    );
-  });
-  // `availability/explain/walk` (#10474) replays one request through the eight gates.
-  await mockWalk(page, day);
+          partySize,
+          channel: "online",
+          basis: "current_rules",
+          day: {
+            serviceDate,
+            scheduleId: "regular",
+            services: [],
+            closures: [],
+            bookingOpen: { online: true, phone: true, waitlist: false },
+            explanation: [],
+          },
+          times: [
+            at(1020),
+            at(1140, {
+              outcome: "removed",
+              reason: {
+                code: "pacing",
+                scope: "venue",
+                limit: 3,
+                windowMinutes: 15,
+                covers: 3,
+                partySize,
+              },
+            }),
+            at(1200, { outcome: "removed", reason: { code: "no_free_table", suitableTables: 4 } }),
+          ],
+        })
+      );
+    }),
+    // `availability/explain/walk` (#10474) replays one request through the eight gates.
+    mockWalk(page, day),
+  ];
   if (route === "availability/floor-plans/:id") {
-    await page.route(/\/api\/v1\/floor-plans\/[^/?]+(\?.*)?$/, (r) => r.fulfill(ok(EDITOR_PLAN)));
+    pending.push(
+      page.route(/\/api\/v1\/floor-plans\/[^/?]+(\?.*)?$/, (r) => r.fulfill(ok(EDITOR_PLAN)))
+    );
   }
+  await Promise.all(pending);
 }
 
 /** The staff locale, and (for `admin`) the permission RequireAdmin reads off the OIDC profile. */
@@ -992,11 +1007,13 @@ async function openGatedRoute(
   route: string,
   viewport: { width: number; height: number }
 ): Promise<void> {
-  await mockGatedRoutes(page, route);
-  await stageStaffSession(page, locale, route);
-  await page.setViewportSize(viewport);
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  // The fixture's own load of the app root answered before these mocks existed.
+  await Promise.all([
+    mockGatedRoutes(page, route),
+    stageStaffSession(page, locale, route),
+    page.setViewportSize(viewport),
+    page.emulateMedia({ reducedMotion: "reduce" }),
+  ]);
+  // Reset before navigation so unmocked only records this route's own requests.
   unmocked.splice(0);
   const path = gatedPath(route);
   await page.goto(path);
@@ -1024,7 +1041,7 @@ for (const locale of LOCALES) {
       for (const viewport of VIEWPORTS) {
         sweepTest(
           `${route} @ ${viewport.width}x${viewport.height}`,
-          async ({ mockedPage: page, unmocked }) => {
+          async ({ directEntryPage: page, unmocked }) => {
             // The desktop search-field scan resizes the page about 60 times and refines near
             // clips at 1px, which on a shared runner outlasts the 30s default (fr-CA guests
             // @ 1280x720 timed out inside `evaluate` on three main runs, #12459).
@@ -1061,7 +1078,7 @@ sweepTest.describe("Search placeholders — en-US", () => {
     for (const viewport of VIEWPORTS) {
       sweepTest(
         `${route} @ ${viewport.width}x${viewport.height}`,
-        async ({ mockedPage: page, unmocked }) => {
+        async ({ directEntryPage: page, unmocked }) => {
           await openGatedRoute(page, unmocked, "en-US", route, viewport);
           await expect.poll(() => page.evaluate(() => document.documentElement.lang)).toBe("en-US");
           await expectSearchPlaceholderFits(page, "en-US", route, viewport);

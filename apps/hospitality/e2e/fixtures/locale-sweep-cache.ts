@@ -11,6 +11,15 @@ export function memoizeBy<Args extends unknown[], T>(
   };
 }
 
+/** Calls `build` once per distinct object reference; later calls with the same reference reuse it. */
+export function memoizeByRef<K extends object, T>(build: (key: K) => T): (key: K) => T {
+  const cache = new WeakMap<K, T>();
+  return (key) => {
+    if (!cache.has(key)) cache.set(key, build(key));
+    return cache.get(key) as T;
+  };
+}
+
 const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /**

@@ -61,3 +61,35 @@ describe("direct-entry fixture (#12723)", () => {
     expect(spec).not.toContain("setTimeout(resolve,");
   });
 });
+
+/**
+ * #12712: every test in `locale-sweep.spec.ts` navigates straight to its own public or
+ * gated route (`book/:venueSlug`, `reservations/manage`, or `openGatedRoute` -> `page.goto`),
+ * so `mockedPage` paid a wasted root dashboard load on every single locale-sweep test.
+ * `directEntryPage` skips that root load while keeping `trackUnmocked` registered before
+ * `mockApi`, and per-test route/session setup pipelines concurrently via `Promise.all`.
+ */
+describe("direct-entry fixture (#12712)", () => {
+  it("is used by locale-sweep.spec.ts instead of mockedPage", () => {
+    const spec = read("locale-sweep.spec.ts");
+    expect(spec).not.toContain("mockedPage");
+    expect(spec).toContain("directEntryPage");
+  });
+
+  it("keeps trackUnmocked wired on page and navigates directly in every test", () => {
+    const spec = read("locale-sweep.spec.ts");
+    expect(spec).toContain("await trackUnmocked(page, unmocked)");
+    expect(spec).toContain("await page.goto(`book/${VENUE_SLUG}`)");
+    expect(spec).toContain("await page.goto(`reservations/manage?token=${MANAGE_TOKEN}`)");
+    expect(spec).toContain("await page.goto(path)");
+  });
+
+  it("pipelines per-test route setup in mockGatedRoutes instead of awaiting routes serially", () => {
+    const spec = read("locale-sweep.spec.ts");
+    const start = spec.indexOf("async function mockGatedRoutes");
+    const end = spec.indexOf("async function stageStaffSession");
+    const body = spec.slice(start, end);
+    expect(body).toContain("Promise.all");
+    expect(body).not.toMatch(/for\s*\([^)]*\)\s*\{\s*await page\.route/);
+  });
+});

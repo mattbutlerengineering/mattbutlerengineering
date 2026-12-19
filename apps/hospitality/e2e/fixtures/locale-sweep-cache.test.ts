@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { memoizeBy, typedValueMasker } from "./locale-sweep-cache.js";
+import { memoizeBy, memoizeByRef, typedValueMasker } from "./locale-sweep-cache.js";
 
 describe("memoizeBy", () => {
   it("builds once per key and reuses the result", () => {
@@ -29,5 +29,19 @@ describe("typedValueMasker", () => {
 
   it("returns the text unchanged with no typed values", () => {
     expect(typedValueMasker([])("Hello", token)).toBe("Hello");
+  });
+});
+
+describe("memoizeByRef", () => {
+  it("builds once per object reference and reuses the result", () => {
+    const build = vi.fn((items: readonly string[]) => typedValueMasker(items));
+    const cached = memoizeByRef(build);
+    const listA = ["Table 1", "Dinner"];
+    const listB = ["Patio 1", "Dinner"];
+
+    const first = cached(listA);
+    expect(cached(listA)).toBe(first);
+    expect(cached(listB)).not.toBe(first);
+    expect(build).toHaveBeenCalledTimes(2);
   });
 });
