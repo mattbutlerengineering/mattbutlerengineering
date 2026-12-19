@@ -1,6 +1,10 @@
 import { fileURLToPath } from "node:url";
 import { defineVitestConfig } from "@mbe/config/vitest/node";
 
+// The CI integration step names its files explicitly. They share one Postgres
+// instance and time out during setup with the unit suite's six workers.
+const integrationRun = process.argv.some((arg) => arg.endsWith(".integration.test.ts"));
+
 export default defineVitestConfig({
   include: ["src/**/*.test.ts"],
   coverage: {
@@ -32,7 +36,7 @@ export default defineVitestConfig({
       // resolved config, so a "default" cell run without it silently runs at 6.
       // Same precedent and root cause as packages/rialto and apps/hospitality.
       // Pinned by `src/test/vitest-max-workers.test.ts` (#10009).
-      maxWorkers: 6,
+      ...(integrationRun ? {} : { maxWorkers: 6 }),
       testTimeout: 15000,
       // buildApp() Fastify cold-start in beforeEach can exceed the 10s default
       // hook timeout on a loaded CI runner (guests.test.ts flaked on Node 22).

@@ -1,7 +1,6 @@
-import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-import { describe, expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 
 /**
  * This suite is the LONGEST task in `ci.yml`'s `Test (Node 22, rest)` leg whenever its turbo
@@ -26,15 +25,19 @@ import { describe, expect, it } from "vitest";
  * for the same root cause: `packages/rialto/vitest.config.ts` (-30.0%) and
  * `apps/hospitality/vitest.config.ts` (-12.3%), both pinned the same way. Refs #10009.
  */
-const MAX_WORKERS = /^\s*maxWorkers:\s*(\d+),$/m;
-
 const configPath = fileURLToPath(new URL("../../vitest.config.ts", import.meta.url));
 
-describe("the reservations suite does not leave runner cores idle", () => {
-  it("sets maxWorkers above vitest's default budget for a 4-vCPU runner", () => {
-    const match = MAX_WORKERS.exec(readFileSync(configPath, "utf8"));
-
-    expect(match?.[1]).toBeDefined();
-    expect(Number(match?.[1])).toBeGreaterThan(3);
-  });
+it.each([
+  ["regular suite", [], 6],
+  ["shared Postgres integration run", ["src/routes/rls-isolation.integration.test.ts"], undefined],
+] as const)("uses the expected worker budget for the %s", async (_, files, expected) => {
+  const original = process.argv;
+  try {
+    vi.resetModules();
+    process.argv = ["node", "vitest", "run", ...files];
+    const { default: config } = await import(configPath);
+    expect(config.test.maxWorkers).toBe(expected);
+  } finally {
+    process.argv = original;
+  }
 });
