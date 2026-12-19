@@ -79,6 +79,32 @@ export function findUnguardedRouteFiles(routeFiles, schemaNames) {
     .map(({ file }) => file);
 }
 
+/**
+ * Endpoint-descriptor indirection: a route that registers via
+ * `registerEndpoint(fastify, someEndpoints.xyz, ...)` never mentions the
+ * query schema's name directly — `defineEndpoint`'s `query:` field does, in
+ * a `packages/types/src/endpoints/*.ts` descriptor file. Collect each such
+ * file's exported object name (e.g. `publicAvailabilityEndpoints`) when it
+ * references a flagged schema, so route files that use the object — not the
+ * schema name — are covered too.
+ * @param {{ file: string; source: string }[]} endpointFiles
+ * @param {Set<string>} schemaNames
+ */
+export function findEndpointObjectNamesReferencingSchemas(endpointFiles, schemaNames) {
+  const names = new Set();
+  for (const { source } of endpointFiles) {
+    let currentExport = null;
+    for (const line of source.split("\n")) {
+      const decl = line.match(/^export const (\w+)\s*=/);
+      if (decl) currentExport = decl[1];
+      if (currentExport && [...schemaNames].some((name) => line.includes(name))) {
+        names.add(currentExport);
+      }
+    }
+  }
+  return names;
+}
+
 /** @param {string} file */
 export function formatFinding(file) {
   return `${file} — uses a bare-date-regex schema but never calls validateDateString (@mbe/database)`;
@@ -100,6 +126,14 @@ if (isMain) {
   }));
   const schemaNames = findBareDateRegexSchemaNames(schemaFiles);
 
+  const endpointsDir = join(root, "packages/types/src/endpoints");
+  const endpointFiles = listSourceFiles(endpointsDir).map((file) => ({
+    file,
+    source: readFileSync(file, "utf-8"),
+  }));
+  const endpointObjectNames = findEndpointObjectNamesReferencingSchemas(endpointFiles, schemaNames);
+  const guardedNames = new Set([...schemaNames, ...endpointObjectNames]);
+
   const routeFiles = readdirSync(join(root, "services"), { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
     .flatMap((service) => {
@@ -112,7 +146,7 @@ if (isMain) {
     })
     .map((file) => ({ file, source: readFileSync(file, "utf-8") }));
 
-  const findings = findUnguardedRouteFiles(routeFiles, schemaNames);
+  const findings = findUnguardedRouteFiles(routeFiles, guardedNames);
 
   process.exit(
     runCheck({
