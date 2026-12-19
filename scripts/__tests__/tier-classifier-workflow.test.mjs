@@ -1034,9 +1034,29 @@ describe("tier-classifier path rules: merge-gate files are T4", () => {
     expect(reasons).toContain(`\`${file}\` -> T4`);
   });
 
+  // #12685: broadened past the five merge-gating workflows to every file
+  // under .github/workflows/**, since the issue's literal ask is "github/workflows
+  // changes require owner approval", not just the ones that gate merge. A file
+  // like `auto-merge-notes.yml`, previously a deliberate near-miss proving the
+  // old exact-match regex wasn't fooled by a similar name, is now a genuine
+  // workflow file and correctly lands T4 too.
   it.each([
-    [".github/workflows/auto-merge-notes.yml", 3],
-    [".github/workflows/merge-queue.yml.bak", 3],
+    ".github/workflows/ci.yml",
+    ".github/workflows/codeql.yml",
+    ".github/workflows/auto-merge-notes.yml",
+    // Any file under the directory, not just *.yml, per #12685's literal
+    // ".github/workflows" ask — this used to be a near-miss proving the old
+    // exact-filename regex wasn't fooled by a backup file; the broadened
+    // directory-prefix rule now correctly covers it too.
+    ".github/workflows/merge-queue.yml.bak",
+  ])("%s lands T4 (broadened .github/workflows/** rule, #12685)", (file) => {
+    const { tier, reasons } = runClassifier({ title: "chore: edit", body: "", files: [file] });
+    expect(tier).toBe(4);
+    expect(reasons).toContain(`\`${file}\` -> T4`);
+  });
+
+  it.each([
+    [".github/dependabot.yml", 3],
     ["scripts/resolve-pr-metadata.test.mjs", 2],
     ["scripts/resolve-pr-metadata.mjs.orig", 2],
     ["scripts/merge-queue-eligibility-notes.md", 1],

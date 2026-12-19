@@ -26,13 +26,14 @@ Rules are evaluated against the PR diff. Each rule maps a path glob (or a struct
 - Any file under `prisma/migrations/` that drops a column, drops a table, or renames without backfill (semantic check by `migration-reviewer`).
 - Any change to `prisma/schema.prisma` that removes or renames a field on a model that has prod data.
 - Any change under `infrastructure/pulumi/` that affects the `prod` stack (changes detected by Pulumi preview).
-- Any change to `.github/CODEOWNERS`, `.github/workflows/codeql.yml`, `.github/workflows/coverage-gate.yml`, `.github/workflows/tier-classifier.yml`, `.github/workflows/auto-merge.yml`, `.github/workflows/merge-queue.yml`, or any workflow that gates merge.
+- Any change to `.github/CODEOWNERS`, or any file under `.github/workflows/**` — every workflow file, not just the five that gate merge (#12685 broadened this from `codeql.yml`, `coverage-gate.yml`, `tier-classifier.yml`, `auto-merge.yml` and `merge-queue.yml` to all ~90 workflow files, including `ci.yml` itself, matching the issue's literal ask that ".github/workflows changes require owner approval").
 - Any change to `scripts/resolve-pr-metadata.mjs` (supplies the base ref, head SHA, title and body the classifier trusts) or `scripts/merge-queue-eligibility.mjs` (decides auto-merge eligibility from the tier label).
 - Any change to `scripts/tier-escalation.mjs`, the escalation policy `tier-classifier` applies. `tier-classifier` runs on `pull_request_target`, so the workflow file and every step run from the base side; the PR head is fetched as git objects and diffed, never checked out or executed, and the policy module is read from the PR's **base** branch. That execution context, not a path rule, is why a PR cannot edit the policy (or the resolver, or the workflow) to lower its own tier; the edit itself lands T4.
 - Any change to `services/users/src/auth/`, `packages/auth/src/middleware/`, or files implementing authorization checks.
 - Any change to `docs/SECURITY-AI.md` (this file's policy peer).
 - Any rotation of secrets, tokens, or API keys via repo changes (env templates, `wrangler.toml` bindings, `pulumi/Pulumi.prod.yaml`).
 - Any cross-cutting change touching ≥ 5 services or apps simultaneously (broad blast radius).
+- **#12685 out-of-band owner-approval gate** (#12679's threat model: a planted instruction in an issue or test file asking an agent to make one of these changes, which the issue/test author must not be able to authorize): any `.env`/`.env.*` file (including the checked-in `.env.example` templates); any file matching `payment(s)|payout(s)|webhook(s)|deposit(s)|stripe|charge(s)|refund(s)*.{ts,tsx,js,jsx}`, case-insensitively (payment/payout destination code, wherever it lives and however it's cased — not just `services/*/src/routes|middleware`, and not just lowercase filenames like `payoutDestination.ts`); `packages/agent-core/src/sandbox.ts` (the agent sandbox's outbound-host allowlist); every file under `.github/workflows/**` (folded into the T4 bullet above). Deterministic path rules in `scripts/tier-escalation.mjs`, same base-branch execution guarantee as the row above.
 
 ### T3 — sensitive
 
@@ -44,7 +45,7 @@ Rules are evaluated against the PR diff. Each rule maps a path glob (or a struct
 - Changes to `scripts/check-*.js` (the gate-enforcement scripts).
 - Changes to `.husky/*` (pre-commit hook).
 - Changes to files that instruct agents (the automation's own guardrails, #10174): the root `CLAUDE.md` and `AGENTS.md`, their extracted reference docs `docs/claude-reference.md` and `docs/agents-reference.md`, `docs/routines/**`, and `.claude/**` except the automation-only `.claude/acmm/state.json` and `.claude/improvement-loop/log.md`. The authority on which paths count is the hold list in [`docs/routines/fix-protocol.md`](./routines/fix-protocol.md) § 3; the classifier rule is `isAgentInstructionPath()` in `scripts/tier-escalation.mjs`. These are therefore never T1, so no unreviewed merge path can land them on CI signal alone.
-- Changes to the remaining fix-protocol hold-list paths (#10215): `.github/**` (workflows not already T4), `scripts/reviewed-merge.mjs`, `scripts/fast-path-decision.mjs` and `packages/agent-core/src/pr-risk-classifier.ts`.
+- Changes to the remaining fix-protocol hold-list paths (#10215): `.github/**` other than `.github/workflows/**` (all of which is T4 above, #12685) and `.github/CODEOWNERS` (also T4), `scripts/reviewed-merge.mjs`, `scripts/fast-path-decision.mjs` and `packages/agent-core/src/pr-risk-classifier.ts`.
 - Changes to `apps/*/wrangler.toml` (Cloudflare Worker config).
 - Database migration that _adds_ a column or table (no destructive ops, but still mutates schema).
 - Any `*.test.ts` deletion or `it.skip`/`describe.skip` addition (loosens test coverage).

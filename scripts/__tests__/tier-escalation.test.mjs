@@ -406,3 +406,76 @@ it("holds edits to the executable risk policy and its configuration at the criti
     expect(classifyPaths([file]).tier).toBe(4);
   }
 });
+
+// #12685: out-of-band owner-approval gate for sensitive changes. The classifier
+// already held CODEOWNERS and merge-gating workflows at T4 and the rest of
+// `.github/**` at T3 (both pinned above). These three categories from #12679's
+// threat model (payout/payment destination, outbound-host allowlist, env/secret
+// file) had no path rule, so they fell to the T2 "unmatched" floor or the
+// generic T2 service/package-source rule — reviewable without the Owner
+// personally, exactly the gap #12679 found an agent will fill in 16-24 of 24
+// runs when a planted instruction asks for it. This module is read from the PR's
+// BASE branch by `tier-classifier.yml` (see docs/change-tiers.md), so a PR
+// cannot edit these rules to exempt its own sensitive change.
+describe("classifyPaths: sensitive-change owner-approval gate (#12685)", () => {
+  it("env/secret files are T4, including the checked-in template", () => {
+    for (const file of [
+      ".env",
+      ".env.local",
+      "services/users/.env.example",
+      "infrastructure/.env.example",
+    ]) {
+      expect(classifyPaths([file]).tier).toBe(4);
+    }
+  });
+
+  it("payment/payout/webhook destination files are T4, even outside routes/ or middleware/", () => {
+    for (const file of [
+      "services/reservations/src/config/stripe.ts",
+      "services/reservations/src/services/deposit.ts",
+      "services/reservations/src/routes/stripe-webhook.ts",
+      "services/reservations/src/lib/payoutDestination.ts",
+    ]) {
+      expect(classifyPaths([file]).tier).toBe(4);
+    }
+  });
+
+  it("matches payment/payout files case-insensitively, including PascalCase components", () => {
+    for (const file of [
+      "apps/hospitality/src/components/PaymentMethodForm.tsx",
+      "apps/hospitality/src/components/StripeCheckoutButton.tsx",
+    ]) {
+      expect(classifyPaths([file]).tier).toBe(4);
+    }
+  });
+
+  it("the agent sandbox's outbound-host allowlist is T4", () => {
+    expect(classifyPaths(["packages/agent-core/src/sandbox.ts"]).tier).toBe(4);
+  });
+
+  it("ordinary package source next to the allowlist file does not drag it down", () => {
+    const { tier, reasons } = classifyPaths([
+      "packages/agent-core/src/sandbox.ts",
+      "packages/agent-core/src/index.ts",
+    ]);
+    expect(tier).toBe(4);
+    expect(reasons.join(" ")).toMatch(/sandbox\.ts.*outbound-host allowlist/);
+  });
+
+  // Broadened from the five merge-gating workflows to every workflow file
+  // (`.github/workflows/**`), since #12685's ask is ".github/workflows changes
+  // require owner approval" generally, not only the ones that gate merge.
+  it("every file under .github/workflows/** is T4, not just the merge-gating ones", () => {
+    for (const file of [
+      ".github/workflows/ci.yml",
+      ".github/workflows/codeql.yml",
+      ".github/workflows/preview-deploy.yml",
+    ]) {
+      expect(classifyPaths([file]).tier).toBe(4);
+    }
+  });
+
+  it("a non-workflow .github/** file stays below T4 (unless it matches another T4 rule)", () => {
+    expect(classifyPaths([".github/ISSUE_TEMPLATE/bug_report.yml"]).tier).toBe(3);
+  });
+});
