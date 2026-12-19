@@ -349,6 +349,17 @@ describe("Time-based waitlist routes (ADR-042)", () => {
         serviceDate: "2026-06-15",
       });
     });
+
+    it("returns 400 for an impossible calendar date instead of silently listing nothing", async () => {
+      const res = await app.inject({
+        method: "GET",
+        url: "/api/v1/time-waitlist?venueId=venue-1&serviceDate=2026-02-31",
+        headers: AUTH_HEADERS,
+      });
+
+      expect(res.statusCode).toBe(400);
+      expect(timeWaitlistService.listForVenue).not.toHaveBeenCalled();
+    });
   });
 
   describe("hold release triggers time-based waitlist check (ADR-042)", () => {

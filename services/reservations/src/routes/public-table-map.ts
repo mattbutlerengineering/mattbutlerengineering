@@ -4,7 +4,7 @@ import {
   PublicTableMapQuerySchema,
   publicTableMapQueryJsonSchema,
 } from "@mbe/types";
-import { validatePartySize } from "@mbe/database";
+import { validateDateString, validatePartySize } from "@mbe/database";
 import { publicRateLimitHook } from "../middleware/public-rate-limit.js";
 import { publicVenueScoped } from "./public-venue-scope.js";
 import { availableTablesAt } from "../services/availability.js";
@@ -132,10 +132,16 @@ export const publicTableMapRoutes: FastifyPluginAsync = async (fastify) => {
               )
             );
         }
-        if (Number.isNaN(Date.parse(time)) || Number.isNaN(Date.parse(`${date}T00:00:00Z`))) {
+        const dateResult = validateDateString(date);
+        if (!dateResult.valid) {
           return reply
             .status(400)
-            .send(createProblemDetails(400, "Invalid Time", "date or time is not a valid value."));
+            .send(createProblemDetails(400, "Invalid Time", dateResult.error));
+        }
+        if (Number.isNaN(Date.parse(time))) {
+          return reply
+            .status(400)
+            .send(createProblemDetails(400, "Invalid Time", "time is not a valid value."));
         }
 
         if (!venue.guestTableChoice) return reply.send({ data: { enabled: false, tables: [] } });
