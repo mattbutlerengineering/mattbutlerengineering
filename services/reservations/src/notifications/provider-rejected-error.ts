@@ -12,6 +12,18 @@ export class ProviderRejectedError extends Error {
 }
 
 /**
+ * The provider refused the recipient address itself (a `validation_error` on the `to` field,
+ * e.g. a reserved test domain such as example.com). Retrying the same address can never succeed,
+ * so callers treat it as a permanent failure rather than a transient one.
+ */
+export class InvalidRecipientError extends ProviderRejectedError {
+  constructor(message: string) {
+    super(message);
+    this.name = "InvalidRecipientError";
+  }
+}
+
+/**
  * No email provider is configured (no `RESEND_API_KEY`), so nothing was or could be sent. Thrown
  * by the senders that must not report "sent" when nothing went out (win-back); the others keep
  * their historical no-op.
