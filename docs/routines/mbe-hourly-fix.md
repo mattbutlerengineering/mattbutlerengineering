@@ -2,7 +2,7 @@
 trigger_id: trig_01AdqK9CaJWQr3mLNYKARNgx
 environment_id: env_012GDG167Tpz55u8MEpDkL2y
 cron: "27 * * * *"
-model: claude-sonnet-5
+model: claude-sonnet-5-5
 cadence: Hourly at :27
 ---
 

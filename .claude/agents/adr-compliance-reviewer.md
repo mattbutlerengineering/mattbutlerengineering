@@ -2,6 +2,7 @@
 name: adr-compliance-reviewer
 description: "Reviews a change against active ADRs (`docs/adr/*.md`, status=active) for semantic violations that `check-adr`'s regex prohibited_patterns miss. Use when a commit or PR touches code that might violate an active ADR."
 tools: Read, Grep, Glob, Bash
+model: sonnet
 ---
 
 ## Background

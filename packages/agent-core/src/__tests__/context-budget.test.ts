@@ -14,8 +14,11 @@ describe("ContextBudget", () => {
     it("has entries for known model patterns", () => {
       expect(MODEL_CONTEXT_LIMITS["claude-sonnet-4-6"]).toBe(200_000);
       expect(MODEL_CONTEXT_LIMITS["claude-sonnet-5"]).toBe(1_000_000);
+      expect(MODEL_CONTEXT_LIMITS["claude-sonnet-5-5"]).toBe(1_000_000);
       expect(MODEL_CONTEXT_LIMITS["claude-opus-4-8"]).toBe(1_000_000);
+      expect(MODEL_CONTEXT_LIMITS["claude-opus-5-5"]).toBe(1_000_000);
       expect(MODEL_CONTEXT_LIMITS["claude-haiku-4-5-20251001"]).toBe(200_000);
+      expect(MODEL_CONTEXT_LIMITS["claude-haiku-5-5"]).toBe(200_000);
     });
   });
 
@@ -192,7 +195,7 @@ describe("ContextBudget", () => {
 
   describe("opus model with 1M context", () => {
     it("thresholds scale with larger context window", () => {
-      const budget = createContextBudget("claude-opus-4-8");
+      const budget = createContextBudget("claude-opus-5-5");
       budget.track(makeTurnData(500_000, 5_000)); // 50% of 1M
       const hint = budget.strategyHint();
       expect(hint).not.toBeNull();

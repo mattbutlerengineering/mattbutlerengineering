@@ -35,7 +35,7 @@ describe("agent frontmatter subcommand", () => {
   it("prints flags for a valid agent block", async () => {
     const file = writeBody("## Task\n\n```yaml agent\nmodel: haiku\nbudget: 0.5\n```\n");
     await frontmatterCommand.parseAsync(["--body-file", file], { from: "user" });
-    expect(logSpy).toHaveBeenCalledWith("--model claude-haiku-4-5-20251001 --max-budget 0.5");
+    expect(logSpy).toHaveBeenCalledWith("--model claude-haiku-5-5 --max-budget 0.5");
     expect(warnSpy).not.toHaveBeenCalled();
   });
 
@@ -71,7 +71,7 @@ describe("agent frontmatter subcommand", () => {
     } finally {
       Object.defineProperty(process, "stdin", original);
     }
-    expect(logSpy).toHaveBeenCalledWith("--model claude-opus-4-8");
+    expect(logSpy).toHaveBeenCalledWith("--model claude-opus-5-5");
   });
 
   it("warns and prints empty flags instead of hanging when stdin is a TTY", async () => {

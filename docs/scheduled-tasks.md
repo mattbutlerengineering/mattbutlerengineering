@@ -60,7 +60,7 @@ not a new row in the catalog below and not an edit of the builtin array in
 | `mbe-feature-drain` _(new)_  | `trig_01RT7JnCPWyxw4fcKKVmCTb8` (`:03`) | [`routines/mbe-feature-drain.md`](./routines/mbe-feature-drain.md)           | Hourly               | `3 * * * *`                               | sonnet   | merged PRs (`… (mbe-feature-drain #N)`) + heartbeat | Finish in-flight user-facing work (red main → open PRs → orphaned issues → `ready`), then decompose one post-veto proposal; parks PRs after a merge denial (see note) |
 | `mbe-weekly-improve`         | `trig_01G12wULcCweXSb2jmVkChPW`         | [`routines/mbe-weekly-improve.md`](./routines/mbe-weekly-improve.md)         | Fri 7:00am           | `CRON_TZ=America/Los_Angeles 0 7 * * 5`   | **opus** | 1 PR (`weekly improve <date>`) + `ready` issues     | Codebase improvement survey → implement the best change (see note)                                                                                                    |
 | `mbe-doc-rot` _(new)_        | `trig_0176gF6ty4Jg8oyyXYApKWyi`         | [`routines/mbe-doc-rot.md`](./routines/mbe-doc-rot.md)                       | Fri 8:00am           | `CRON_TZ=America/Los_Angeles 0 8 * * 5`   | sonnet   | 1 PR                                                | Documentation drift — dead links, stale refs, and false claims in docs (see note)                                                                                     |
-| `mbe-weekly-retro` _(new)_   | `trig_01VczFFpZUHi1vTdrfTauMkh`         | [`routines/mbe-weekly-retro.md`](./routines/mbe-weekly-retro.md)             | Sun 4:00pm           | `CRON_TZ=America/Los_Angeles 0 16 * * 0`  | **opus** | 1 PR + ≤3 issues                                    | Process retro — what blocked flow last week and what to change (see note)                                                                                             |
+| `mbe-weekly-retro` _(new)_   | `trig_01VczFFpZUHi1vTdrfTauMkh`         | [`routines/mbe-weekly-retro.md`](./routines/mbe-weekly-retro.md)             | Sun 4:00pm           | `CRON_TZ=America/Los_Angeles 0 16 * * 0`  | sonnet   | 1 PR + ≤3 issues                                    | Process retro — what blocked flow last week and what to change (see note)                                                                                             |
 | `mbe-monthly-meta-audit`     | `trig_01SoWm7jxBGnJHxiyTMEKX1i`         | [`routines/mbe-monthly-meta-audit.md`](./routines/mbe-monthly-meta-audit.md) | 1st of month 7:00am  | `CRON_TZ=America/Los_Angeles 0 7 1 * *`   | **opus** | 1 PR + `ready` issues + optional promo-video issue  | Claude Code config + docs/automation health                                                                                                                           |
 | `mbe-test-prune` _(new)_     | `trig_01KmWCe6dQ1BZZxXHrBzD4ic`         | [`routines/mbe-test-prune.md`](./routines/mbe-test-prune.md)                 | 15th of month 9:00am | `CRON_TZ=America/Los_Angeles 0 9 15 * *`  | sonnet   | ≤3 PRs (`prune redundant tests <date>`)             | Prunes or combines redundant and low-value tests on coverage and timing evidence; zero changes is success                                                             |
 
@@ -617,7 +617,7 @@ new weekday schedule slot** (see Plan budget below).
 > This section describes intent; the file is the prompt. Manifest:
 > `scripts/routines/mbe-dev-speed.json` (heartbeat signature, `periodDays: 1`).
 
-- **When:** every 3 hours at :57 (`57 */3 * * *`; Owner, 2026-11-28, #10448; was hourly, #10162). Model: opus.
+- **When:** every 3 hours at :57 (`57 */3 * * *`; Owner, 2026-11-28, #10448; was hourly, #10162). Model: sonnet.
 - **What it does:** runs `scripts/dev-speed-report.mjs` over 7 days (push to
   `CI Gate` p50/p90, per-job queue wait and run time, merge to deployed), then
   rewrites its ledger, the body of #10180: the current bottlenecks, and every
@@ -673,9 +673,9 @@ interactive use. The **daily** baseline is 5 runs (`mbe-evening`,
 it does **not** count against the claude.ai plan quota):
 
 - Fri: + `mbe-weekly-improve` (opus) + `mbe-doc-rot` (sonnet) → 7
-- Sun: + `mbe-weekly-retro` (opus) → 6
+- Sun: + `mbe-weekly-retro` (sonnet) → 6
 - 1st of month: + `mbe-monthly-meta-audit` (opus) → 6 (or briefly 8 if the 1st is a Fri)
-- Every 3 hours: + `mbe-dev-speed` (opus) → up to 8 more runs a day; most refresh the ledger and open nothing
+- Every 3 hours: + `mbe-dev-speed` (sonnet) → up to 8 more runs a day; most refresh the ledger and open nothing
 
 `mbe-hourly-fix` (added 2026-11-28, #10151) adds up to 24 sonnet fires a day; a fire whose PR is still open exits after one heartbeat.
 
@@ -689,10 +689,10 @@ before any sub-hourly routine existed, so the Friday-morning stack is the hour
 to watch.
 
 5-8 runs/day is well within the Max 20x plan's headroom, even alongside Matt's
-interactive local sessions. The two weekly opus routines are deliberately split
-across different days — `mbe-weekly-improve` on Friday, `mbe-weekly-retro` on
-Sunday — so the heaviest runs never stack. `mbe-monthly-meta-audit` is the one
-exception: it lands on whatever weekday the 1st falls on, occasionally Friday.
+interactive local sessions. The weekly opus runs (`mbe-big-ideas` on Monday,
+`mbe-weekly-improve` on Friday) are split across different days so the heaviest
+runs never stack. `mbe-monthly-meta-audit` is the one exception: it lands on
+whatever weekday the 1st falls on, occasionally Friday.
 
 > **`optimize-implement-queue` consumes no new slot.** It is folded into the
 > existing `mbe-evening` run (an extra skill invocation at the tail of one run),

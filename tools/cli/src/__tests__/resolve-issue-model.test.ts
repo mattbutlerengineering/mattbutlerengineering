@@ -18,7 +18,7 @@ describe("resolveIssueModel", () => {
 
     expect(result.source).toBe("frontmatter");
     expect(result.tier).toBe("haiku");
-    expect(result.modelId).toBe("claude-haiku-4-5-20251001");
+    expect(result.modelId).toBe("claude-haiku-5-5");
   });
 
   it("falls back to the router when there is no frontmatter override", () => {
@@ -30,7 +30,7 @@ describe("resolveIssueModel", () => {
 
     expect(result.source).toBe("router");
     expect(result.tier).toBe("opus");
-    expect(result.modelId).toBe("claude-opus-4-8");
+    expect(result.modelId).toBe("claude-opus-5-5");
   });
 
   it("routes a ci-fix label to sonnet via the router", () => {
@@ -42,7 +42,7 @@ describe("resolveIssueModel", () => {
 
     expect(result.source).toBe("router");
     expect(result.tier).toBe("sonnet");
-    expect(result.modelId).toBe("claude-sonnet-5");
+    expect(result.modelId).toBe("claude-sonnet-5-5");
   });
 
   it("routes a lightweight dependency bump to haiku via the router", () => {
@@ -54,7 +54,7 @@ describe("resolveIssueModel", () => {
 
     expect(result.source).toBe("router");
     expect(result.tier).toBe("haiku");
-    expect(result.modelId).toBe("claude-haiku-4-5-20251001");
+    expect(result.modelId).toBe("claude-haiku-5-5");
   });
 
   it("ignores a malformed agent block and falls back to the router", () => {
@@ -97,7 +97,7 @@ describe("resolveEscalatedModel", () => {
     const result = resolveEscalatedModel(issueWithEscalate("sonnet"));
     expect(result).not.toBeNull();
     expect(result!.tier).toBe("sonnet");
-    expect(result!.modelId).toBe("claude-sonnet-5");
+    expect(result!.modelId).toBe("claude-sonnet-5-5");
     expect(result!.source).toBe("escalate");
   });
 
@@ -105,7 +105,7 @@ describe("resolveEscalatedModel", () => {
     const result = resolveEscalatedModel(issueWithEscalate("opus"));
     expect(result).not.toBeNull();
     expect(result!.tier).toBe("opus");
-    expect(result!.modelId).toBe("claude-opus-4-8");
+    expect(result!.modelId).toBe("claude-opus-5-5");
   });
 
   it("reason string mentions escalation and the declared tier", () => {
@@ -129,13 +129,13 @@ describe("resolveEscalatedModel", () => {
 describe("buildSpendAttempts", () => {
   const initialResult = {
     tier: "haiku" as const,
-    modelId: "claude-haiku-4-5-20251001",
+    modelId: "claude-haiku-5-5",
     reason: "lightweight pattern",
     source: "router" as const,
   };
   const escalatedResult = {
     tier: "sonnet" as const,
-    modelId: "claude-sonnet-5",
+    modelId: "claude-sonnet-5-5",
     reason: "Escalated from failed run: retrying at declared escalate tier (sonnet)",
     source: "escalate" as const,
   };
@@ -146,7 +146,7 @@ describe("buildSpendAttempts", () => {
     const [first] = attempts;
     if (!first) throw new Error("expected one attempt entry");
     expect(first.sessionId).toBe("issue-42.attempt-1");
-    expect(first.modelId).toBe("claude-haiku-4-5-20251001");
+    expect(first.modelId).toBe("claude-haiku-5-5");
     expect(first.costUsd).toBe(0.05);
     expect(first.escalated).toBe(false);
   });
@@ -158,12 +158,12 @@ describe("buildSpendAttempts", () => {
     const [first, second] = attempts;
     if (!first || !second) throw new Error("expected two attempt entries");
     expect(first.sessionId).toBe("issue-42.attempt-1");
-    expect(first.modelId).toBe("claude-haiku-4-5-20251001");
+    expect(first.modelId).toBe("claude-haiku-5-5");
     expect(first.costUsd).toBe(0.05);
     expect(first.escalated).toBe(false);
 
     expect(second.sessionId).toBe("issue-42.attempt-2");
-    expect(second.modelId).toBe("claude-sonnet-5");
+    expect(second.modelId).toBe("claude-sonnet-5-5");
     expect(second.costUsd).toBe(0.12);
     expect(second.escalated).toBe(true);
   });

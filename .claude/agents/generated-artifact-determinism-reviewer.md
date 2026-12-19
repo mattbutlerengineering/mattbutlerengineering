@@ -2,6 +2,7 @@
 name: generated-artifact-determinism-reviewer
 description: "Catches generated-file drift (cross-platform non-determinism, stale embedded source) that fails CI's `Build` job. Use when a PR touches `**/generated-schemas.ts`, `infrastructure/worker/dep-graph.json` or `docs/architecture/dependency-graph.md`."
 tools: Read, Grep, Glob, Bash
+model: haiku
 ---
 
 ## Background

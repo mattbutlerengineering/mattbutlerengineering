@@ -2,7 +2,7 @@
 trigger_id: trig_014DV4n8BqzFcQj4JaTAStJu
 environment_id: env_012GDG167Tpz55u8MEpDkL2y
 cron: "CRON_TZ=America/Los_Angeles 30 10 * * *"
-model: claude-opus-5
+model: claude-sonnet-5-5
 cadence: Daily 10:30am PT
 ---
 

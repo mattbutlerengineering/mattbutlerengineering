@@ -180,10 +180,7 @@ describe("flagsFromOverrides", () => {
   });
 
   it("maps tier names to full model ids", () => {
-    expect(flagsFromOverrides({ model: "haiku" })).toEqual([
-      "--model",
-      "claude-haiku-4-5-20251001",
-    ]);
+    expect(flagsFromOverrides({ model: "haiku" })).toEqual(["--model", "claude-haiku-5-5"]);
   });
 
   it("maps all fields to mbe agent run flags", () => {
@@ -191,7 +188,7 @@ describe("flagsFromOverrides", () => {
       flagsFromOverrides({ model: "sonnet", budget: 0.5, maxTurns: 30, adapter: "auto" })
     ).toEqual([
       "--model",
-      "claude-sonnet-5",
+      "claude-sonnet-5-5",
       "--max-budget",
       "0.5",
       "--max-turns",
