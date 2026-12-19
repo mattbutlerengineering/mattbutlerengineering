@@ -115,11 +115,8 @@ export const RULES = [
   { tier: T4, when: (f) => f === ".github/CODEOWNERS", why: "CODEOWNERS edit" },
   {
     tier: T4,
-    when: (f) =>
-      /^\.github\/workflows\/(codeql|coverage-gate|tier-classifier|auto-merge|merge-queue)\.yml$/.test(
-        f
-      ),
-    why: "merge-gate workflow edit",
+    when: (f) => /^\.github\/workflows\//.test(f),
+    why: "any .github/workflows/* change requires owner approval (#12685: broadened from the five merge-gating workflows to all of .github/workflows/**, per issue's literal ask)",
   },
   {
     tier: T4,
@@ -160,7 +157,7 @@ export const RULES = [
   {
     tier: T4,
     when: (f) =>
-      /(?:^|\/)(?:payment|payments|webhook|webhooks|deposit|deposits|stripe|charge|charges|refund|refunds)[^/]*\.[tj]sx?$/.test(
+      /(?:^|\/)(?:payment|payments|payout|payouts|webhook|webhooks|deposit|deposits|stripe|charge|charges|refund|refunds)[^/]*\.[tj]sx?$/i.test(
         f
       ),
     why: "payment/payout destination code (#12685 owner-approval gate)",

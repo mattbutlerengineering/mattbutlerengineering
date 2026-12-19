@@ -434,6 +434,16 @@ describe("classifyPaths: sensitive-change owner-approval gate (#12685)", () => {
       "services/reservations/src/config/stripe.ts",
       "services/reservations/src/services/deposit.ts",
       "services/reservations/src/routes/stripe-webhook.ts",
+      "services/reservations/src/lib/payoutDestination.ts",
+    ]) {
+      expect(classifyPaths([file]).tier).toBe(4);
+    }
+  });
+
+  it("matches payment/payout files case-insensitively, including PascalCase components", () => {
+    for (const file of [
+      "apps/hospitality/src/components/PaymentMethodForm.tsx",
+      "apps/hospitality/src/components/StripeCheckoutButton.tsx",
     ]) {
       expect(classifyPaths([file]).tier).toBe(4);
     }
@@ -450,5 +460,22 @@ describe("classifyPaths: sensitive-change owner-approval gate (#12685)", () => {
     ]);
     expect(tier).toBe(4);
     expect(reasons.join(" ")).toMatch(/sandbox\.ts.*outbound-host allowlist/);
+  });
+
+  // Broadened from the five merge-gating workflows to every workflow file
+  // (`.github/workflows/**`), since #12685's ask is ".github/workflows changes
+  // require owner approval" generally, not only the ones that gate merge.
+  it("every file under .github/workflows/** is T4, not just the merge-gating ones", () => {
+    for (const file of [
+      ".github/workflows/ci.yml",
+      ".github/workflows/codeql.yml",
+      ".github/workflows/preview-deploy.yml",
+    ]) {
+      expect(classifyPaths([file]).tier).toBe(4);
+    }
+  });
+
+  it("a non-workflow .github/** file stays below T4 (unless it matches another T4 rule)", () => {
+    expect(classifyPaths([".github/ISSUE_TEMPLATE/bug_report.yml"]).tier).toBe(3);
   });
 });
