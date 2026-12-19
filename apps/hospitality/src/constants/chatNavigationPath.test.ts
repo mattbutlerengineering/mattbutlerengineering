@@ -1,7 +1,8 @@
 // @vitest-environment node
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { CHAT_PAGES, chatPageContext, type ChatFocus } from "./chatPageContext.js";
-import { chatNavigationPath } from "./chatNavigationPath.js";
+import { takeFormOffer } from "../components/form-chat/form-offer.js";
+import { chatNavigationPath, openChatNavigation } from "./chatNavigationPath.js";
 
 describe("chatNavigationPath (#12619)", () => {
   it("opens a day on the timeline", () => {
@@ -71,5 +72,30 @@ describe("chatNavigationPath (#12619)", () => {
       const [pathname = "", search = ""] = (path ?? "").split("?");
       expect(chatPageContext(pathname, search).focus).toEqual(focus);
     }
+  });
+});
+
+describe("openChatNavigation (#12620)", () => {
+  it("opens a registered form prefilled instead of the bare page", () => {
+    const navigate = vi.fn();
+    openChatNavigation(
+      { page: "reservations", form: { id: "newReservation", data: { guestName: "Lee" } } },
+      navigate
+    );
+    expect(navigate).toHaveBeenCalledOnce();
+    expect(navigate).toHaveBeenCalledWith("/reservations?new=true");
+    expect(takeFormOffer("newReservation")).toEqual({ guestName: "Lee" });
+  });
+
+  it("falls back to the page when the form is not registered", () => {
+    const navigate = vi.fn();
+    openChatNavigation({ page: "guests", form: { id: "guest", data: { name: "Lee" } } }, navigate);
+    expect(navigate).toHaveBeenCalledWith("/guests");
+  });
+
+  it("does nothing for an unknown page", () => {
+    const navigate = vi.fn();
+    openChatNavigation({ page: "billing" }, navigate);
+    expect(navigate).not.toHaveBeenCalled();
   });
 });

@@ -172,3 +172,42 @@ describe("offer_navigation", () => {
     expect(out).toHaveProperty("error");
   });
 });
+
+describe("offer_form", () => {
+  it("yields a navigation event that carries the form and its patch", async () => {
+    const out = await run("offer_form", {
+      formId: "newReservation",
+      patch: { guestName: "Lee", partySize: "4", date: "2026-12-18", startTime: "19:00" },
+      label: "  Open new reservation, prefilled ",
+    });
+    expect(conversationEventOfResult("offer_form", out)).toEqual({
+      type: "navigation",
+      page: "reservations",
+      label: "Open new reservation, prefilled",
+      form: {
+        id: "newReservation",
+        data: { guestName: "Lee", partySize: "4", date: "2026-12-18", startTime: "19:00" },
+      },
+    });
+  });
+
+  it("sends a walk-in to the timeline", async () => {
+    const out = await run("offer_form", {
+      formId: "walkIn",
+      patch: { guestName: "Sam", partySize: "2" },
+      label: "Open walk-in, prefilled",
+    });
+    expect(conversationEventOfResult("offer_form", out)).toMatchObject({ page: "timeline" });
+  });
+
+  it.each([
+    [{ formId: "unknown", patch: { guestName: "Lee" }, label: "Open" }],
+    [{ formId: "walkIn", patch: { date: "2026-12-18" }, label: "Open" }],
+    [{ formId: "walkIn", patch: {}, label: "Open" }],
+    [{ formId: "walkIn", patch: { guestName: "Sam" }, label: "" }],
+  ])("refuses %j with no event", async (input) => {
+    const out = await run("offer_form", input);
+    expect(out).toHaveProperty("error");
+    expect(conversationEventOfResult("offer_form", out)).toBeUndefined();
+  });
+});

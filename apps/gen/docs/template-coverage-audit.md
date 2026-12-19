@@ -9,10 +9,10 @@ are in `git log`; none of their numbers carry over.
 
 ## Result
 
-`apps/gen/src/components/TemplateGallery.tsx` ships **44** templates. They reach
-**77 of 78** catalog components.
+`apps/gen/src/components/TemplateGallery.tsx` ships **45** templates. They reach
+**78 of 78** catalog components.
 
-Unreached (1): SourceChip.
+Unreached (0): none.
 
 Before #9655 the gallery had 38 templates reaching 54 of 77. The 15 components it gained
 are CommandPalette, ContextMenu, FileUpload, HoverCard, ImageUpload, Meter, Progress,
@@ -147,7 +147,7 @@ what ranks the unreached list.
 | Sidebar          | Yes (#9655)  | manager-back-office ("a sidebar")                                                                                              | 12    |
 | Skeleton         | Yes          | loading-empty-states ("Skeleton loading placeholders")                                                                         | 186   |
 | Slider           | Yes (#9655)  | survey-form ("sliders for rating")                                                                                             | 26    |
-| SourceChip       | No           |                                                                                                                                | 4     |
+| SourceChip       | Yes          | cited-answer ("SourceChip")                                                                                                    | 4     |
 | SplitScreenExit  | Yes (#12579) | secure-verification ("a SplitScreenExit transition")                                                                           | 2     |
 | Stack            | Implied      | layout primitive, no prompt names it                                                                                           | 1482  |
 | Stat             | Yes          | analytics-dashboard, sales-dashboard, metrics-ticker (each names "Stat"), manager-back-office ("headline numbers")             | 85    |
@@ -166,17 +166,13 @@ what ranks the unreached list.
 | Tooltip          | Yes          | help-center-page ("help Tooltips")                                                                                             | 54    |
 | Tree             | Yes (#9655)  | floor-plan-browser ("as a tree")                                                                                               | 12    |
 
-Reached: 74 by a claim, plus 3 implied primitives, makes 77. Unreached: 1.
+Reached: 75 by a claim, plus 3 implied primitives, makes 78. Unreached: 0.
 
 ## The unreached one
 
-| Component  | Usage | Why no template asks for it                                                                                        |
-| ---------- | ----- | ------------------------------------------------------------------------------------------------------------------ |
-| SourceChip | 4     | A numbered citation that cites a record the chat reply already holds. A still gallery screen has no claim to cite. |
-
-Listbox and DateRangePicker were the two gaps worth a template; both now have one
-(host-stand-sections, covers-report). SourceChip is unreached for a reason that a
-prompt should not paper over.
+None. SourceChip was the last, left out because a still gallery screen has no claim to
+cite. The `cited-answer` template is a chat reply, which does: a short answer whose claims
+each end in a numbered chip that opens the record behind it.
 
 ## Templates changed by #9655
 

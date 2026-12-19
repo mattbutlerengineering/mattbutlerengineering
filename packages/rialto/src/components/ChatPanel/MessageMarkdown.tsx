@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
 import { SourceChip } from "../SourceChip/SourceChip.js";
 import type { ChatSource } from "./types.js";
 import styles from "./ChatPanel.module.css";
@@ -90,32 +91,72 @@ export interface MessageMarkdownProps {
   sources?: readonly ChatSource[];
 }
 
-export function MessageMarkdown({ text, sources = [] }: MessageMarkdownProps) {
+// Past these a reply is collapsed to a bounded height / a list shows only its first items.
+const COLLAPSE_AFTER_CHARS = 1200;
+const LIST_PREVIEW_ITEMS = 10;
+
+interface BlockListProps {
+  block: Extract<Block, { kind: "list" }>;
+  sources: readonly ChatSource[];
+}
+
+function BlockList({ block, sources }: BlockListProps) {
+  const { messages: t } = useRialtoLocale();
+  const [expanded, setExpanded] = useState(false);
+  const hidden = block.items.length - LIST_PREVIEW_ITEMS;
+  const shown = expanded || hidden <= 0 ? block.items : block.items.slice(0, LIST_PREVIEW_ITEMS);
+  const items = shown.map((item, j) => <li key={j}>{renderInline(item, sources)}</li>);
+  const List = block.ordered ? "ol" : "ul";
   return (
-    <div className={styles.markdown}>
-      {toBlocks(text).map((block, i) => {
-        if (block.kind === "list") {
-          const items = block.items.map((item, j) => (
-            <li key={j}>{renderInline(item, sources)}</li>
-          ));
-          return block.ordered ? (
-            <ol key={i} start={block.start}>
-              {items}
-            </ol>
-          ) : (
-            <ul key={i}>{items}</ul>
-          );
-        }
-        if (block.kind === "heading") {
-          // Not a heading element: a reply must not add to the page's outline.
-          return (
-            <p key={i}>
-              <strong>{renderInline(block.text, sources)}</strong>
-            </p>
-          );
-        }
-        return <p key={i}>{renderInline(block.lines.join("\n"), sources)}</p>;
-      })}
+    <>
+      <List start={block.ordered ? block.start : undefined}>{items}</List>
+      {hidden > 0 && (
+        <button
+          type="button"
+          className={styles.showMore}
+          aria-expanded={expanded}
+          onClick={() => setExpanded((open) => !open)}
+        >
+          {expanded ? t.chatShowLess : t.chatShowMoreItems(hidden)}
+        </button>
+      )}
+    </>
+  );
+}
+
+export function MessageMarkdown({ text, sources = [] }: MessageMarkdownProps) {
+  const { messages: t } = useRialtoLocale();
+  const [open, setOpen] = useState(false);
+  const collapsible = text.length > COLLAPSE_AFTER_CHARS;
+  const collapsed = collapsible && !open;
+  return (
+    <div className={styles.markdownWrap}>
+      <div className={styles.markdown} data-collapsed={collapsible ? String(collapsed) : undefined}>
+        {toBlocks(text).map((block, i) => {
+          if (block.kind === "list") {
+            return <BlockList key={i} block={block} sources={sources} />;
+          }
+          if (block.kind === "heading") {
+            // Not a heading element: a reply must not add to the page's outline.
+            return (
+              <p key={i}>
+                <strong>{renderInline(block.text, sources)}</strong>
+              </p>
+            );
+          }
+          return <p key={i}>{renderInline(block.lines.join("\n"), sources)}</p>;
+        })}
+      </div>
+      {collapsible && (
+        <button
+          type="button"
+          className={styles.showMore}
+          aria-expanded={open}
+          onClick={() => setOpen((v) => !v)}
+        >
+          {open ? t.chatShowLess : t.chatShowMore}
+        </button>
+      )}
     </div>
   );
 }

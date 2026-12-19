@@ -21,62 +21,62 @@ async function expectTargetSizes(page: Page, selector: string): Promise<void> {
 
 test.describe("Booking Widget — mobile target sizes (#4981)", () => {
   test("party-size and CTA buttons on the first (date-party) screen meet the 44px minimum at 390x844", async ({
-    mockedPage,
+    directEntryPage,
   }) => {
-    await mockedPage.setViewportSize({ width: 390, height: 844 });
-    await mockedPage.goto(`book/${VENUE_SLUG}`);
-    await expect(mockedPage.getByRole("group", { name: /party size/i })).toBeVisible();
+    await directEntryPage.setViewportSize({ width: 390, height: 844 });
+    await directEntryPage.goto(`book/${VENUE_SLUG}`);
+    await expect(directEntryPage.getByRole("group", { name: /party size/i })).toBeVisible();
 
     await expectTargetSizes(
-      mockedPage,
+      directEntryPage,
       '[role="group"][aria-labelledby="party-size-label"] button'
     );
-    await expectTargetSizes(mockedPage, 'button:has-text("Find Available Times")');
+    await expectTargetSizes(directEntryPage, 'button:has-text("Find Available Times")');
   });
 
-  test("time-slot options meet the 44px minimum at 390x844", async ({ mockedPage }) => {
-    await mockedPage.setViewportSize({ width: 390, height: 844 });
-    await mockedPage.goto(`book/${VENUE_SLUG}`);
+  test("time-slot options meet the 44px minimum at 390x844", async ({ directEntryPage }) => {
+    await directEntryPage.setViewportSize({ width: 390, height: 844 });
+    await directEntryPage.goto(`book/${VENUE_SLUG}`);
 
     // selectedDate now defaults to today (#4981) — no typing needed. The mock
     // re-dates the slots onto the asked day; late in the day the same-day ones
     // are past, but the one after midnight (05:15Z next day) is always ahead.
-    await mockedPage.getByRole("button", { name: "Find Available Times" }).click();
-    await expect(mockedPage.getByRole("option").first()).toBeVisible();
+    await directEntryPage.getByRole("button", { name: "Find Available Times" }).click();
+    await expect(directEntryPage.getByRole("option").first()).toBeVisible();
 
-    await expectTargetSizes(mockedPage, '[role="option"]');
+    await expectTargetSizes(directEntryPage, '[role="option"]');
   });
 });
 
 test.describe("Booking Widget demo page", () => {
-  test("page loads with heading and description", async ({ mockedPage }) => {
-    await mockedPage.goto("booking-widget");
+  test("page loads with heading and description", async ({ directEntryPage }) => {
+    await directEntryPage.goto("booking-widget");
 
-    await expect(mockedPage.getByRole("heading", { name: "Booking Widget" })).toBeVisible();
-    await mockedPage.screenshot({
+    await expect(directEntryPage.getByRole("heading", { name: "Booking Widget" })).toBeVisible();
+    await directEntryPage.screenshot({
       path: "e2e/screenshots/booking-widget-loaded.png",
       fullPage: true,
     });
   });
 
-  test("renders embed code section", async ({ mockedPage }) => {
-    await mockedPage.goto("booking-widget");
+  test("renders embed code section", async ({ directEntryPage }) => {
+    await directEntryPage.goto("booking-widget");
 
-    const codeBlock = mockedPage.getByTestId("embed-code");
+    const codeBlock = directEntryPage.getByTestId("embed-code");
     await expect(codeBlock).toBeVisible();
 
     const codeText = await codeBlock.textContent();
     expect(codeText).toContain("BookingWidget");
-    await mockedPage.screenshot({
+    await directEntryPage.screenshot({
       path: "e2e/screenshots/booking-widget-embed.png",
       fullPage: true,
     });
   });
 
-  test("shows venue selector or widget preview area", async ({ mockedPage }) => {
-    await mockedPage.goto("booking-widget");
+  test("shows venue selector or widget preview area", async ({ directEntryPage }) => {
+    await directEntryPage.goto("booking-widget");
 
-    const previewArea = mockedPage.getByText("Widget Preview");
+    const previewArea = directEntryPage.getByText("Widget Preview");
     await expect(previewArea).toBeVisible();
   });
 });

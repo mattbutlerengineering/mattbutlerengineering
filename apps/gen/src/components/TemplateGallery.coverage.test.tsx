@@ -117,6 +117,7 @@ const REACHED: Readonly<Record<string, readonly Claim[]>> = {
   Sidebar: [["manager-back-office", "a sidebar"]],
   Skeleton: [["loading-empty-states", "Skeleton loading placeholders"]],
   Slider: [["survey-form", "sliders for rating"]],
+  SourceChip: [["cited-answer", "SourceChip"]],
   Stat: [
     ["analytics-dashboard", "a Stat for the headline figure"],
     ["sales-dashboard", "a Stat revenue headline"],
@@ -159,7 +160,7 @@ const IMPLIED = ["Divider", "Stack", "Text"] as const;
 
 // On the catalog, and no template prompt reaches for it. The audit doc gives
 // the reason for each. Moving a name out of here means adding a REACHED claim.
-const UNREACHED = ["SourceChip"] as const;
+const UNREACHED = [] as readonly string[];
 
 // What #9655 set out to do: the gallery now asks for each of these, where
 // before it asked for none of them.
@@ -210,7 +211,7 @@ describe("TEMPLATES coverage of the offered catalog", () => {
       templates: TEMPLATES.length,
       covered: Object.keys(REACHED).length + IMPLIED.length,
       unreached: UNREACHED.length,
-    }).toEqual({ catalog: 78, templates: 44, covered: 77, unreached: 1 });
+    }).toEqual({ catalog: 78, templates: 45, covered: 78, unreached: 0 });
   });
 
   it("keeps the audit doc on the same numbers and the same unreached list", () => {
@@ -218,7 +219,7 @@ describe("TEMPLATES coverage of the offered catalog", () => {
     const covered = Object.keys(REACHED).length + IMPLIED.length;
     expect(doc).toContain(`**${covered} of ${catalog.componentNames.length}**`);
     expect(doc).toContain(`**${TEMPLATES.length}** templates`);
-    expect(doc).toContain(`Unreached (${UNREACHED.length}): ${UNREACHED.join(", ")}.`);
+    expect(doc).toContain(`Unreached (${UNREACHED.length}): ${UNREACHED.join(", ") || "none"}.`);
   });
 
   it("shows Listbox and DateRangePicker as reached in the audit doc, not as gaps", () => {

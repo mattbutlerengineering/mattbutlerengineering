@@ -10,6 +10,7 @@
  * - `replace-if-present` schedules the replacement only when `cancel`
  *   reported that it removed an existing job.
  */
+import { InvalidRecipientError } from "../notifications/provider-rejected-error.js";
 import type { Effect, EffectPorts, JobOp, PlannedEffect } from "./ports.js";
 
 export interface EffectLogger {
@@ -101,11 +102,13 @@ async function runBackgroundChain(
     } catch (err) {
       logger.error({ err, ...describe(planned.effect) }, "Background transition effect failed");
       try {
-        reporting?.report(err, {
-          transition: reporting.transition,
-          port: planned.effect.port,
-          kind: effectKind(planned.effect),
-        });
+        // A guest address the provider refuses is data, not a defect: logged above, never an error report.
+        if (!(err instanceof InvalidRecipientError))
+          reporting?.report(err, {
+            transition: reporting.transition,
+            port: planned.effect.port,
+            kind: effectKind(planned.effect),
+          });
       } catch (reportErr) {
         // Reporting is best-effort: this chain is detached and must never reject.
         logger.error({ err: reportErr }, "Background effect failure could not be reported");

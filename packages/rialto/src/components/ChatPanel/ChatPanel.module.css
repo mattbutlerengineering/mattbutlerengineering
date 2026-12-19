@@ -441,3 +441,38 @@
   outline: var(--rialto-focus-ring-width) solid transparent;
   box-shadow: var(--rialto-shadow-focus);
 }
+
+/* A long reply keeps a bounded height until the reader expands it; long unbroken tokens
+   (ids, URLs) wrap instead of forcing horizontal scroll. */
+.markdownWrap {
+  display: flex;
+  flex-direction: column;
+}
+
+.markdown {
+  overflow-wrap: anywhere;
+}
+
+.markdown[data-collapsed="true"] {
+  max-block-size: 16rem;
+  overflow: hidden;
+  mask-image: linear-gradient(to bottom, black calc(100% - 3rem), transparent);
+}
+
+.showMore {
+  align-self: flex-start;
+  min-block-size: 2.75rem;
+  padding: 0 var(--rialto-space-xs);
+  background: none;
+  border: 0;
+  color: var(--rialto-accent);
+  font: inherit;
+  font-size: var(--rialto-text-sm);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.showMore:focus-visible {
+  outline: var(--rialto-focus-ring-width) solid transparent;
+  box-shadow: var(--rialto-shadow-focus);
+}

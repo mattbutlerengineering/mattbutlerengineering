@@ -66,9 +66,22 @@ is 2, `archived-uses` is gone). What remains is blocked for a reason per rule:
   from auto-merging; zizmor's `user.login` rewrite would drop that.
 - `github-env` (1): `pulumi-up.yml` adds the pinned Pulumi CLI to `GITHUB_PATH`.
 
-Re-evaluate once `artipacked`, `dangerous-triggers` and `self-repository` —
-the three largest rules — are each burned down to only their risk-accepted
-residual, and record the next decision here rather than opening a new ADR.
+**Owner decision, 2026-12-18 (#12766, from #12421).** The 63 remaining
+entries are permanent exceptions, and zizmor stays advisory; it is not a
+`CI Gate` need. The reason per rule:
+
+- `self-repository` (24): the finding is the `$/` `uses:` form, which
+  actionlint, itself a gate, requires. Fixing it for zizmor would fail the gate.
+- `artipacked` (18): each job pushes with the credential `actions/checkout`
+  persisted. Removing the credential would break the push.
+- `dangerous-triggers` (17): the privileged trigger is the workflow's design.
+- `adhoc-packages` (2): the two jobs install tools that are not in the lockfile.
+- `bot-conditions` (1): `github.actor` is deliberate; see above.
+- `github-env` (1): `pulumi-up.yml` adds the pinned Pulumi CLI to `GITHUB_PATH`.
+
+The cap pin test (`MAX_ZIZMOR_IGNORE_ENTRIES` in
+`scripts/__tests__/workflow-lint-pin.test.mjs`) stays as is: the list may
+shrink but never grow. Nothing further is scheduled for this decision.
 
 ## Alternatives
 

@@ -29,7 +29,7 @@ import {
 } from "@mbe/availability";
 import type { AvailabilityConfig, TimeSlot } from "@mbe/types";
 import { legacyTimeSlots } from "../test/legacy-slot-oracle.js";
-import { SEED_VENUES } from "../test/seed-venues.js";
+import { SEED_VENUES } from "../data/seed-venues.js";
 import { availabilityService } from "./availability.js";
 import { planVenueMigration } from "./availability-migration.js";
 import { prisma } from "./database.js";

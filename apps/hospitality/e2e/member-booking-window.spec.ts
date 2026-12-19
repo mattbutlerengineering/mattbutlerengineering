@@ -13,59 +13,61 @@ const json = (body: unknown) => ({
 
 test.describe("Booking widget — Regulars Club member link (#9627)", () => {
   test("a member link shows the early window and sends the token on availability", async ({
-    mockedPage,
+    directEntryPage,
   }) => {
     const availabilityTokens: Array<string | undefined> = [];
     const statusTokens: Array<string | undefined> = [];
-    await mockedPage.route("**/public/v1/venues/*/member", (route) => {
+    await directEntryPage.route("**/public/v1/venues/*/member", (route) => {
       statusTokens.push(route.request().headers()["x-member-token"]);
       return route.fulfill(json({ data: { member: true, leadDays: 7 } }));
     });
-    await mockedPage.route("**/public/v1/venues/*/availability*", (route) => {
+    await directEntryPage.route("**/public/v1/venues/*/availability*", (route) => {
       availabilityTokens.push(route.request().headers()["x-member-token"]);
       return route.fulfill(json({ data: [] }));
     });
 
-    await mockedPage.goto(`book/${VENUE_SLUG}?member=signed-token`);
-    await expect(mockedPage.getByRole("heading", { name: VENUE_NAME })).toBeVisible();
-    await expect(mockedPage.getByText("Members book 7 days early")).toBeVisible();
+    await directEntryPage.goto(`book/${VENUE_SLUG}?member=signed-token`);
+    await expect(directEntryPage.getByRole("heading", { name: VENUE_NAME })).toBeVisible();
+    await expect(directEntryPage.getByText("Members book 7 days early")).toBeVisible();
 
     await expect.poll(() => statusTokens.length).toBeGreaterThan(0);
     expect(statusTokens.every((token) => token === "signed-token")).toBe(true);
-    await pickBookingDate(mockedPage, localDay(3));
-    await mockedPage.getByRole("button", { name: "Find Available Times" }).click();
+    await pickBookingDate(directEntryPage, localDay(3));
+    await directEntryPage.getByRole("button", { name: "Find Available Times" }).click();
     await expect.poll(() => availabilityTokens.length).toBeGreaterThan(0);
     expect(availabilityTokens.every((token) => token === "signed-token")).toBe(true);
   });
 
-  test("a public guest sees nothing new and sends no token", async ({ mockedPage }) => {
+  test("a public guest sees nothing new and sends no token", async ({ directEntryPage }) => {
     const memberCalls: string[] = [];
-    await mockedPage.route("**/public/v1/venues/*/member", (route) => {
+    await directEntryPage.route("**/public/v1/venues/*/member", (route) => {
       memberCalls.push(route.request().url());
       return route.fulfill(json({ data: { member: false, leadDays: 0 } }));
     });
 
-    await mockedPage.goto(`book/${VENUE_SLUG}`);
-    await expect(mockedPage.getByRole("heading", { name: VENUE_NAME })).toBeVisible();
+    await directEntryPage.goto(`book/${VENUE_SLUG}`);
+    await expect(directEntryPage.getByRole("heading", { name: VENUE_NAME })).toBeVisible();
 
-    await expect(mockedPage.getByText(/Members book/)).toHaveCount(0);
-    await expect(mockedPage.getByText(/This member link isn.t active/)).toHaveCount(0);
+    await expect(directEntryPage.getByText(/Members book/)).toHaveCount(0);
+    await expect(directEntryPage.getByText(/This member link isn.t active/)).toHaveCount(0);
     expect(memberCalls).toEqual([]);
   });
 
   test("a revoked or invalid link falls back to the public window with a plain notice", async ({
-    mockedPage,
+    directEntryPage,
   }) => {
-    await mockedPage.route("**/public/v1/venues/*/member", (route) =>
+    await directEntryPage.route("**/public/v1/venues/*/member", (route) =>
       route.fulfill(json({ data: { member: false, leadDays: 0 } }))
     );
 
-    await mockedPage.goto(`book/${VENUE_SLUG}?member=revoked-token`);
-    await expect(mockedPage.getByRole("heading", { name: VENUE_NAME })).toBeVisible();
+    await directEntryPage.goto(`book/${VENUE_SLUG}?member=revoked-token`);
+    await expect(directEntryPage.getByRole("heading", { name: VENUE_NAME })).toBeVisible();
 
     await expect(
-      mockedPage.getByText("This member link isn't active. Showing the dates open to everyone.")
+      directEntryPage.getByText(
+        "This member link isn't active. Showing the dates open to everyone."
+      )
     ).toBeVisible();
-    await expect(mockedPage.getByText(/Members book/)).toHaveCount(0);
+    await expect(directEntryPage.getByText(/Members book/)).toHaveCount(0);
   });
 });

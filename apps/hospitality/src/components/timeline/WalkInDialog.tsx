@@ -19,6 +19,7 @@ import { FilledField } from "../form-chat/FilledField.js";
 import { FormChatPanel } from "../form-chat/FormChatPanel.js";
 import { FormChatToggle } from "../form-chat/FormChatToggle.js";
 import { useFormChat } from "../form-chat/useFormChat.js";
+import { useFormOffer } from "../form-chat/useFormOffer.js";
 import { createWalkInChatAdapter } from "./walk-in-chat-adapter.js";
 import styles from "./WalkInDialog.module.css";
 
@@ -139,6 +140,7 @@ export function WalkInDialog({ tables, venueId, onConfirm, onClose }: WalkInDial
     handlePick,
   });
   const chat = useFormChat(chatAdapter, venueId);
+  const offerNote = useFormOffer(chatAdapter, chat);
   const filled = chat.marks.isFilled;
   const showChat = chat.open || chat.asideReason !== undefined;
 
@@ -221,6 +223,11 @@ export function WalkInDialog({ tables, venueId, onConfirm, onClose }: WalkInDial
             <div className={styles.header}>
               <FormChatToggle chat={chat} />
             </div>
+            {offerNote && (
+              <Text role="status" variant="caption" color="secondary">
+                {offerNote}
+              </Text>
+            )}
 
             <Stack gap="md">
               <FilledField

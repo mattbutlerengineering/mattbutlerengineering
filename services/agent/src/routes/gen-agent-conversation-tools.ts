@@ -8,12 +8,14 @@ import { tool } from "ai";
 import type { ToolSet } from "ai";
 import { z } from "zod";
 import { CHAT_PAGE_NAMES } from "./gen-agent-pages.js";
+import { proposeFormPatch } from "./gen-form-fill-tools.js";
 
 export const CONVERSATION_TOOL_NAMES = [
   "suggest_followups",
   "ask_choice",
   "propose_plan",
   "offer_navigation",
+  "offer_form",
 ] as const;
 
 export type ConversationEvent =
@@ -39,6 +41,8 @@ export type ConversationEvent =
       readonly focus?: { readonly kind: string; readonly id: string };
       readonly focusDate?: string;
       readonly label: string;
+      /** With `offer_form`: the form to open and the patch to apply there; the user saves in the form. */
+      readonly form?: { readonly id: string; readonly data: Readonly<Record<string, string>> };
     };
 
 const text = (max: number) => z.string().trim().min(1).max(max);
@@ -75,9 +79,20 @@ const navigationInput = z.object({
   label: text(60),
 });
 
-const failure = (what: string, error: z.ZodError) => ({
-  error: `${what} not shown: ${error.issues[0]?.message ?? "invalid input"}. Fix the input and call again, or answer in text.`,
+/** Forms the app can open prefilled from the chat (#12620), and the page each one lives on. */
+const OFFERABLE_FORM_PAGES = { newReservation: "reservations", walkIn: "timeline" } as const;
+
+const offerFormInput = z.object({
+  formId: z.enum(["newReservation", "walkIn"]),
+  patch: z.record(z.string(), z.string()),
+  label: text(60),
 });
+
+const failureText = (what: string, reason: string) => ({
+  error: `${what} not shown: ${reason}. Fix the input and call again, or answer in text.`,
+});
+const failure = (what: string, error: z.ZodError) =>
+  failureText(what, error.issues[0]?.message ?? "invalid input");
 
 const unique = <T>(items: readonly T[], key: (item: T) => string): T[] => {
   const seen = new Set<string>();
@@ -159,6 +174,29 @@ export function createConversationTools(): ToolSet {
             ...(focus ? { focus } : {}),
             ...(focusDate ? { focusDate } : {}),
             label,
+          },
+        };
+      },
+    }),
+    offer_form: tool({
+      description:
+        "Offer a button that opens a staff form (newReservation, walkIn) with fields prefilled. Use it for a booking or walk-in instead of a write proposal. Staff review and save in the form; nothing is written here.",
+      inputSchema: z.object({
+        formId: z.string(),
+        patch: z.record(z.string(), z.string()),
+        label: z.string(),
+      }),
+      execute: async (input) => {
+        const parsed = offerFormInput.safeParse(input);
+        if (!parsed.success) return failure("Form button", parsed.error);
+        const proposal = proposeFormPatch({ form: parsed.data.formId, data: parsed.data.patch });
+        if (!proposal.ok) return failureText("Form button", proposal.error);
+        return {
+          event: {
+            type: "navigation",
+            page: OFFERABLE_FORM_PAGES[parsed.data.formId],
+            label: parsed.data.label,
+            form: { id: proposal.patch.form, data: proposal.patch.data },
           },
         };
       },
