@@ -56,7 +56,7 @@ const proposalBody = z.object({
   state: z.enum(["confirmed", "cancelled", "unconfirmed"]),
 });
 
-async function readsVenue(token: string | null, id: string): Promise<boolean> {
+export async function readsVenue(token: string | null, id: string): Promise<boolean> {
   if (!token) return false;
   const api = createApiClient({
     baseUrl: agentApiOrigin(process.env.API_BASE_URL),

@@ -4646,6 +4646,30 @@
     "title": "Servicio de esta noche",
     "description": "Resumen del servicio para tu equipo",
     "loading": "Cargando el resumen de esta noche…",
+    "nudges": {
+      "title": "Antes del servicio",
+      "quiet": "Nada requiere un aviso antes del servicio.",
+      "dismiss": "Descartar",
+      "dismissLabel": "Descartar {{signal}}",
+      "hidden": "Los avisos de {{signal}} están ocultos tras descartarlos varias veces.",
+      "reenable": "Volver a mostrar {{signal}}",
+      "signal": {
+        "overbooking": "sobreventa de reservas",
+        "vip_arrivals": "llegadas VIP",
+        "eighty_sixed_items": "platillos agotados"
+      },
+      "message": {
+        "overbooking_one": "{{count}} cubierto por encima del límite de ritmo",
+        "overbooking_many": "{{count}} de cubiertos por encima del límite de ritmo",
+        "overbooking_other": "{{count}} cubiertos por encima del límite de ritmo",
+        "vip_arrivals_one": "Llega {{count}} invitado VIP",
+        "vip_arrivals_many": "Llegan {{count}} de invitados VIP",
+        "vip_arrivals_other": "Llegan {{count}} invitados VIP",
+        "eighty_sixed_items_one": "{{count}} platillo del menú está agotado",
+        "eighty_sixed_items_many": "{{count}} de platillos del menú están agotados",
+        "eighty_sixed_items_other": "{{count}} platillos del menú están agotados"
+      }
+    },
     "guest": "Invitado",
     "covers_one": "{{count}} cubierto",
     "covers_many": "{{count}} de cubiertos",
