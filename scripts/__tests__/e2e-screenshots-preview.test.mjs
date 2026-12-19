@@ -104,12 +104,16 @@ describe("hospitality E2E web server by workflow (#10009)", () => {
     expect(builds.some((r) => /@mbe\/hospitality\.\.\./.test(r))).toBe(false);
   });
 
-  it("keeps the screenshots job building the app itself", () => {
-    // Preview serves `dist/`. The webServer command rebuilds it to bake this
-    // step's VITE_* env, but that build needs the workspace closure's `dist/`
-    // exports to resolve (#7042), which this step provides.
+  it("keeps the screenshots job building workspace dependencies and tsc -b without a duplicate app vite build (#12753)", () => {
+    // Preview's webServer command runs `vite build` with the test step's VITE_*
+    // env, so building `@mbe/hospitality...` beforehand duplicates the Vite
+    // bundle work. Building the caret closure (`@mbe/hospitality^...`) plus
+    // `tsc -b` supplies workspace `dist/` exports and typechecks the app
+    // without a throwaway `vite build`.
     const builds = steps(screenshots).map((s) => String(s.run ?? ""));
-    expect(builds.some((r) => /pnpm build --filter @mbe\/hospitality\.\.\./.test(r))).toBe(true);
+    expect(builds.some((r) => r.includes("@mbe/hospitality^..."))).toBe(true);
+    expect(builds.some((r) => /@mbe\/hospitality\.\.\./.test(r))).toBe(false);
+    expect(builds.some((r) => /\btsc -b\b/.test(r))).toBe(true);
   });
 
   it("sets the opt-in on the same step that holds the VITE_* build env", () => {

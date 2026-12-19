@@ -44,7 +44,14 @@ concurrency:
 
 jobs:
   screenshots:
-    name: Capture E2E Screenshots
+    name: Capture E2E Screenshots (shard ${{ matrix.shard }})
+    # Run 50370119874 spent 23.1 minutes running 973 tests on one runner.
+    # Split across two isolated Playwright runners (each with two workers and
+    # its own auth setup) while keeping partial capture on failure (#12753).
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     # Dependabot PRs run with the Dependabot secret scope, which is empty here
     # (`gh api repos/.../dependabot/secrets` -> total_count: 0), not the Actions
     # scope that holds the credentials below. So this job cannot authenticate on
@@ -117,7 +124,10 @@ jobs:
           ) &
           browser_pid=$!
           status=0
-          pnpm build --filter @mbe/hospitality... || status=1
+          # Preview's webServer runs `vite build` with the test step's VITE_* env.
+          # Build workspace `dist/` dependencies and run `tsc -b` here without a
+          # duplicate throwaway `vite build` (#12715, #12753).
+          (pnpm build --filter '@mbe/hospitality^...' && pnpm --dir apps/hospitality exec tsc -b) || status=1
           wait "$browser_pid" || status=1
           exit "$status"
       - name: Verify E2E secrets
@@ -144,12 +154,8 @@ jobs:
           fi
       - name: Run E2E tests
         env:
-          # This job is the repo's largest single-job line: 569 runner-min/day
-          # over 80 executions in the 7 days to 2026-12-07, 97.6% of it this
-          # one step, which ran `871 tests using 1 worker` for 47.8 minutes
-          # (run 47785241486). It is one job, so its runner minutes ARE its
-          # wall minutes and the worker count is a direct lever.
-          #
+          SHARD: ${{ matrix.shard }}
+          SHARD_TOTAL: ${{ strategy.job-total }}
           # Safe to parallelise HERE and only here: this variant runs with no
           # backend (its dev server answers /api/v1/* with ECONNREFUSED, 95 of
           # them in that run), so the specs are `page.route`-mocked and share
@@ -162,9 +168,9 @@ jobs:
           # spec keep their order.
           #
           # 2 is Playwright's own default for a 4-vCPU runner, which is what
-          # `ubuntu-latest` is on a public repo, shared with the dev server.
+          # `ubuntu-latest` is on a public repo, shared with the preview server.
           # e2e.yml sets nothing and keeps one worker per shard, because its
-          # three shards each drive a real postgres. Pinned by
+          # shards each drive a real postgres. Pinned by
           # scripts/__tests__/e2e-screenshots-workers.test.mjs. Refs #10009.
           HOSPITALITY_E2E_WORKERS: "2"
           # Serve the production bundle, not the dev server (#10009). Every
@@ -175,14 +181,6 @@ jobs:
           # on the repo's own checkout (12 each, identical rendered page, zero
           # console errors under both). Over ~925 navigations that is the
           # largest remaining lever on this job.
-          #
-          # Safe HERE and only here, for the same reason the worker count is:
-          # this variant serves a bundle it just built, from a `dist/` that
-          # `Build hospitality and dependencies` above guarantees. `e2e.yml`
-          # builds `@mbe/hospitality^...` (dependencies, NOT the app), so it
-          # has no bundle to serve and must keep the dev server. Unmocked
-          # `/api/v1/*` calls are unchanged: vite resolves `preview.proxy`
-          # from `server.proxy` and both answer the dead upstream 502.
           #
           # The VITE_* values below are baked at BUILD time under preview, so
           # the build runs inside the webServer command, where it inherits
@@ -200,11 +198,36 @@ jobs:
           E2E_AUTH0_AUDIENCE: ${{ secrets.E2E_AUTH0_AUDIENCE }}
           E2E_AUTH_EMAIL: ${{ secrets.E2E_AUTH_EMAIL }}
           E2E_AUTH_PASSWORD: ${{ secrets.E2E_AUTH_PASSWORD }}
-        run: pnpm --dir apps/hospitality test:e2e
-      - name: Upload screenshots
+        run: pnpm --dir apps/hospitality test:e2e --shard="${SHARD}/${SHARD_TOTAL}"
+      - name: Upload shard screenshots
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: e2e-screenshots
+          name: e2e-screenshots-shard-${{ matrix.shard }}
           path: apps/hospitality/e2e/screenshots/
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 30
+
+  combine:
+    name: Combine E2E Screenshots
+    needs: screenshots
+    # Preserve partial captures on test failure while still letting a failed
+    # shard fail the workflow. Keep shard artifacts intact so failed-job reruns
+    # only re-execute the failed shard and still merge all shards (#12753).
+    if: ${{ !cancelled() && needs.screenshots.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: e2e-screenshots-shard-*
+          merge-multiple: true
+          path: screenshots
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-screenshots
+          path: screenshots/
+          if-no-files-found: error
+          overwrite: true
           retention-days: 30
