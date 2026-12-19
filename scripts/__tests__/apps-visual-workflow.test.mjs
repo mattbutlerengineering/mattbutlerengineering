@@ -85,6 +85,31 @@ describe.each(APPS)("apps-visual.yml — %s", (app) => {
     expect(block).toContain(`DIFF_ARTIFACT_DIR: \${{ github.workspace }}/visual-diffs-${app}`);
   });
 
+  // A step `if:` with no status function implies success(), so without
+  // `!cancelled()` the first suite's publisher failing would SKIP the second
+  // suite's steps — a coupling the four jobs this replaced did not have. Same
+  // form as ci.yml's merged `repo-checks` steps (#10012). The fork check keeps
+  // the implied success() on purpose, so it cannot outlive a failed checkout.
+  it("guards every per-suite step with !cancelled(), so one red suite cannot hide the other", () => {
+    const block = job("publish-visual");
+    const gates = block
+      .split("\n")
+      .filter(
+        (line) => line.trimStart().startsWith("if:") && line.includes(`needs.${app}-visual.`)
+      );
+    expect(gates).toHaveLength(5);
+    for (const gate of gates) expect(gate, gate.trim()).toContain("${{ !cancelled() &&");
+  });
+
+  // By count, not by presence: dropping the gate from one of the three diffs
+  // steps would otherwise still pass on the other two.
+  it("gates all three diffs steps on a pull request and a non-skipped suite", () => {
+    const block = job("publish-visual");
+    const gate = `github.event_name == 'pull_request' && steps.fork-check.outputs.declined == 'false' && needs.${app}-visual.result != 'skipped'`;
+    const hits = [...block.matchAll(new RegExp(gate.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "g"))];
+    expect(hits).toHaveLength(3);
+  });
+
   // Main-derived baselines (#9701): same model as rialto-web-e2e.yml (#9696).
   it("fetches the main-derived baseline on pull requests only, before Playwright", () => {
     const block = job(`${app}-visual`);
@@ -225,6 +250,9 @@ describe("apps-visual.yml — triggers and gating", () => {
     expect(publishers).toEqual(["publish-visual"]);
     const block = job("publish-visual");
     expect(block).toContain("needs: [marketing-visual, hospitality-visual]");
+    // always() at job level, or a failing suite skips the publisher and every
+    // diff comment with it — the one gate no per-step assertion would catch.
+    expect(block).toMatch(/if: >-\n\s+always\(\) &&/);
     for (const app of APPS) {
       expect(block).toMatch(new RegExp(`needs\\.${app}-visual\\.result != 'skipped'`));
       expect(block).toMatch(new RegExp(`needs\\.${app}-visual\\.result == 'success'`));

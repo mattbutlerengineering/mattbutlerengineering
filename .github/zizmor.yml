@@ -18,8 +18,11 @@ rules:
     # persist-credentials: false would break that push. apps-visual.yml,
     # rialto-visual.yml and rialto-web-e2e.yml are partial: their
     # changes/capture-job checkout steps were fixed in #12421; only the
-    # publish-visual-baseline/publish-visual-diffs jobs' bare pushes remain,
-    # same reason, same pattern documented at rialto-web-e2e.yml's
+    # publishing jobs' bare pushes remain -- publish-visual-baseline and
+    # publish-visual-diffs in rialto-visual.yml and rialto-web-e2e.yml, and the
+    # single merged publish-visual job in apps-visual.yml (#10009: four
+    # sub-20-second publisher jobs each paid GitHub's 1-minute billing floor).
+    # Same reason, same pattern documented at rialto-web-e2e.yml's
     # publish-visual-diffs job.
     ignore:
       # burn-down: #12421
