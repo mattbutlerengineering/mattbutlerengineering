@@ -1619,6 +1619,13 @@ export async function mockApi(page: Page): Promise<SseMock> {
       body: JSON.stringify({ data: [] }),
     })
   );
+  // Choose Your Table (#12527, #12719): off by default so ordinary guest booking
+  // specs get one 200 disabled response instead of hitting an unmocked retry
+  // backoff loop. Specs that test table selection register an override after
+  // `mockApi` so it wins LIFO (see booking-choose-table.spec.ts).
+  register("**/public/v1/venues/*/table-map*", (route) =>
+    jsonOk(route, { enabled: false, tables: [] })
+  );
 
   // Holds
   register("**/api/v1/holds/*/confirm", (route) => {

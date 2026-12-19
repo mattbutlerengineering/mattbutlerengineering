@@ -74,13 +74,15 @@ async function mockChooseTable(page: Page, scenario: Scenario): Promise<Recorded
       body: ok({ recognized: false, firstName: null, visitCount: 0, hasPreferences: false }),
     })
   );
-  await page.route("**/public/v1/venues/*/table-map*", (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: ok({ enabled: scenario.mapEnabled, tables: scenario.mapEnabled ? TABLES : [] }),
-    })
-  );
+  if (scenario.mapEnabled) {
+    await page.route("**/public/v1/venues/*/table-map*", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: ok({ enabled: true, tables: TABLES }),
+      })
+    );
+  }
   await page.route("**/public/v1/venues/*/holds", (route) => {
     const body = (route.request().postDataJSON() ?? {}) as { tableId?: string };
     recorded.holdBodies.push(body);
@@ -171,7 +173,13 @@ test.describe("Booking widget: choose your table (#12507)", () => {
 
   test("with the toggle off there is no table step", async ({ directEntryPage }) => {
     const recorded = await mockChooseTable(directEntryPage, { mapEnabled: false });
-    await findTimes(directEntryPage);
+    // A failed map lookup also skips the step, but only after retrying (#12719).
+    const [map] = await Promise.all([
+      directEntryPage.waitForResponse(`**/public/v1/venues/${VENUE_SLUG}/table-map?*`),
+      findTimes(directEntryPage),
+    ]);
+    expect(map.ok()).toBe(true);
+    expect(await map.json()).toEqual({ data: { enabled: false, tables: [] } });
 
     // The time option goes straight to the guest form.
     await expect(directEntryPage.getByLabel("Name")).toBeVisible();
