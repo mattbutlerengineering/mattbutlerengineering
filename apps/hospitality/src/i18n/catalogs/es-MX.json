@@ -1935,6 +1935,9 @@
     "floorPlanSummary_other": "{{count}} mesas en el salón",
     "venue": {
       "hours": "Horario",
+      "todayHours": "Hoy · {{hours}}",
+      "showAllHours": "Ver horario",
+      "hideHours": "Ocultar horario",
       "closed": "Cerrado",
       "directions": "Cómo llegar",
       "directionsLabel": "Cómo llegar a {{venue}}",
@@ -1999,6 +2002,21 @@
     "date": "Fecha",
     "time": "Hora",
     "timeRange": "{{start}} – {{end}}",
+    "deposit": {
+      "title": "Depósito",
+      "amount": "Monto",
+      "statusLabel": "Estado",
+      "status": {
+        "pending": "Autorización pendiente",
+        "held": "Retenido en la tarjeta",
+        "applied": "Aplicado a la cuenta",
+        "refunded": "Reembolsado",
+        "partial_refunded": "Reembolsado parcialmente",
+        "partial_refundedWithAmount": "Reembolsado parcialmente ({{refunded}} devueltos)",
+        "forfeited": "Retenido por política",
+        "uncollectable": "Retención vencida"
+      }
+    },
     "call": "Llamar a {{venue}}",
     "cancel": "Cancelar reserva",
     "cancelled": "Esta reserva se canceló.",

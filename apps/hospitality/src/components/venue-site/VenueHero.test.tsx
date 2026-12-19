@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { act, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import type { OperatingHours, VenueProfile } from "@mbe/types";
 import { VenueHero } from "./VenueHero.js";
 
@@ -45,16 +45,29 @@ function renderHero(p: VenueProfile | undefined, h: OperatingHours | null) {
 }
 
 describe("VenueHero", () => {
-  it("shows description, cuisines, open-now chip, hours, directions and website for a full profile", () => {
+  it("shows description, cuisines, open-now chip, today's hours, directions and website with weekly hours collapsed by default", () => {
     renderHero(profile, hours);
     expect(screen.getByText("Handmade pasta and a long wine list.")).toBeInTheDocument();
     expect(screen.getByText(/Italian/)).toBeInTheDocument();
     expect(screen.getByText(/Open now/)).toBeInTheDocument();
     expect(screen.getByText(/Closes at/)).toBeInTheDocument();
+    // Today's hours (Wednesday 17:00-22:00) are visible immediately without expanding.
+    expect(screen.getByTestId("venue-today-hours")).toHaveTextContent(/5:00\s*PM.*10:00\s*PM/i);
 
+    // Full 7-day weekly hours list starts collapsed so the booking widget stays above the fold on mobile.
+    expect(screen.queryByRole("list", { name: "Hours" })).not.toBeInTheDocument();
+    const toggle = screen.getByRole("button", { name: /all hours/i });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
     const hoursList = screen.getByRole("list", { name: "Hours" });
     expect(within(hoursList).getAllByRole("listitem")).toHaveLength(7);
     expect(within(hoursList).getByText("Sunday").closest("li")).toHaveTextContent("Closed");
+
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("list", { name: "Hours" })).not.toBeInTheDocument();
 
     const directions = screen.getByRole("link", { name: /Get directions/ });
     const href = new URL(directions.getAttribute("href") ?? "");
@@ -77,6 +90,9 @@ describe("VenueHero", () => {
 
   it("shows hours only for an empty profile: no empty headings, no dead links", () => {
     renderHero({}, hours);
+    expect(screen.getByTestId("venue-today-hours")).toBeInTheDocument();
+    const toggle = screen.getByRole("button", { name: /all hours/i });
+    fireEvent.click(toggle);
     expect(screen.getByRole("list", { name: "Hours" })).toBeInTheDocument();
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "" })).not.toBeInTheDocument();
@@ -176,10 +192,11 @@ describe("VenueHero overflow and clock (#12559)", () => {
     setSpy.mockRestore();
   });
 
-  it("renders a 280-character unbroken description and every hours row (#12584)", () => {
+  it("renders a 280-character unbroken description and every hours row when expanded (#12584)", () => {
     const description = "a".repeat(280);
     renderHero({ description }, hours);
     expect(screen.getByText(description)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /all hours/i }));
     expect(screen.getAllByRole("listitem")).toHaveLength(7);
   });
 });

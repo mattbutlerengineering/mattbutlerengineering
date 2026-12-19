@@ -1214,3 +1214,106 @@ describe("ManageReservationPage night-of layout", () => {
     expect(screen.getByText(/open 3 hours before/)).toBeDefined();
   });
 });
+
+describe("ManageReservationPage brand match & deposit status (#12872)", () => {
+  it("wraps the page in VenueThemeScope when the venue has a theme", async () => {
+    mockUseVenuePolicy.mockReturnValue({
+      policy: null,
+      currencyCode: "USD",
+      theme: { accent: "#7a1f3d", accentHover: "#8c2a4a", source: "manual" },
+      isLoading: false,
+    });
+    mockSearchParams.set("token", "valid-token-abc");
+    mockFetch.mockResolvedValueOnce(makeOkResponse(makeManagedPayload()));
+
+    renderPage();
+    await screen.findByText("Jane Doe");
+    await waitFor(() => {
+      const main = screen.getByRole("main");
+      expect((main.parentElement as HTMLElement).style.getPropertyValue("--rialto-accent")).toBe(
+        "#7a1f3d"
+      );
+    });
+  });
+
+  it("displays deposit amount and hold status clearly before opening Cancel", async () => {
+    mockSearchParams.set("token", "valid-token-abc");
+    const base = makeManagedPayload();
+    mockFetch.mockResolvedValueOnce(
+      makeOkResponse({
+        data: {
+          ...base.data,
+          deposit: {
+            status: "held",
+            amountCents: 5000,
+            currency: "usd",
+            refundAmountCents: null,
+          },
+        },
+      })
+    );
+
+    renderPage();
+    await screen.findByText("Jane Doe");
+    const card = screen.getByTestId("manage-deposit-status");
+    expect(card).toHaveTextContent("$50.00");
+    expect(card).toHaveTextContent(/held/i);
+  });
+
+  it("shows refunded deposit status clearly in the deposit currency", async () => {
+    mockSearchParams.set("token", "valid-token-abc");
+    const base = makeManagedPayload({ reservation: { status: "CANCELLED" } });
+    mockFetch.mockResolvedValueOnce(
+      makeOkResponse({
+        data: {
+          ...base.data,
+          deposit: {
+            status: "refunded",
+            amountCents: 7500,
+            currency: "cad",
+            refundAmountCents: null,
+          },
+        },
+      })
+    );
+
+    renderPage();
+    await screen.findByText("Jane Doe");
+    const card = screen.getByTestId("manage-deposit-status");
+    expect(card).toHaveTextContent(/CA\$75\.00/);
+    expect(card).toHaveTextContent(/refunded/i);
+  });
+
+  it("shows partial refund amount when deposit is partially refunded", async () => {
+    mockSearchParams.set("token", "valid-token-abc");
+    const base = makeManagedPayload({ reservation: { status: "CANCELLED" } });
+    mockFetch.mockResolvedValueOnce(
+      makeOkResponse({
+        data: {
+          ...base.data,
+          deposit: {
+            status: "partial_refunded",
+            amountCents: 5000,
+            currency: "usd",
+            refundAmountCents: 2500,
+          },
+        },
+      })
+    );
+
+    renderPage();
+    await screen.findByText("Jane Doe");
+    const card = screen.getByTestId("manage-deposit-status");
+    expect(card).toHaveTextContent("$50.00");
+    expect(card).toHaveTextContent("$25.00");
+  });
+
+  it("omits the deposit section when no deposit is attached", async () => {
+    mockSearchParams.set("token", "valid-token-abc");
+    mockFetch.mockResolvedValueOnce(makeOkResponse(makeManagedPayload()));
+
+    renderPage();
+    await screen.findByText("Jane Doe");
+    expect(screen.queryByTestId("manage-deposit-status")).toBeNull();
+  });
+});

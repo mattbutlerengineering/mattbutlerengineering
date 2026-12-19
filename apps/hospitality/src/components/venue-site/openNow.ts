@@ -1,6 +1,7 @@
 import type { OperatingHours } from "@mbe/types";
 
-type DayName = "sunday" | "monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday";
+export type DayName =
+  "sunday" | "monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday";
 
 /** `Date#getDay()` order: index 0 is Sunday. */
 const DAYS: readonly DayName[] = [
@@ -76,6 +77,12 @@ function localClock(
   } catch {
     return null;
   }
+}
+
+/** Venue-local weekday name for `now`, or null if `timeZone` is unreadable. */
+export function getLocalWeekday(now: Date, timeZone: string): DayName | null {
+  const clock = localClock(now, timeZone);
+  return clock ? (DAYS[clock.dayIndex] ?? null) : null;
 }
 
 /** `date` (YYYY-MM-DD) moved by `days`; calendar arithmetic only, so no zone is involved. */

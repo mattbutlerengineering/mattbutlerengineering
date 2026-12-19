@@ -1887,6 +1887,9 @@
     "floorPlanSummary_other": "{{count}} tables in the room",
     "venue": {
       "hours": "Hours",
+      "todayHours": "Today · {{hours}}",
+      "showAllHours": "All hours",
+      "hideHours": "Hide hours",
       "closed": "Closed",
       "directions": "Get directions",
       "directionsLabel": "Get directions to {{venue}}",
@@ -1951,6 +1954,21 @@
     "date": "Date",
     "time": "Time",
     "timeRange": "{{start}} – {{end}}",
+    "deposit": {
+      "title": "Deposit",
+      "amount": "Amount",
+      "statusLabel": "Status",
+      "status": {
+        "pending": "Pending authorization",
+        "held": "Held on card",
+        "applied": "Applied to bill",
+        "refunded": "Refunded",
+        "partial_refunded": "Partially refunded",
+        "partial_refundedWithAmount": "Partially refunded ({{refunded}} returned)",
+        "forfeited": "Forfeited",
+        "uncollectable": "Hold expired"
+      }
+    },
     "call": "Call {{venue}}",
     "cancel": "Cancel Reservation",
     "cancelled": "This reservation has been cancelled.",

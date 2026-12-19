@@ -14,7 +14,7 @@ import {
   CancelReservationBodySchema,
   ModifyReservationBodySchema,
 } from "../schemas/reservation-requests.js";
-import { ReservationStatusSchema } from "../schemas/reservation.js";
+import { DepositStatusSchema, ReservationStatusSchema } from "../schemas/reservation.js";
 
 export const MANAGE_RESERVATION_PATH = "/public/v1/reservations/manage";
 
@@ -31,6 +31,14 @@ export const ManagedReservationViewSchema = z.object({
   notes: z.string().nullable(),
 });
 
+/** Guest-safe deposit view on GET /public/v1/reservations/manage (#12872). No internal or Stripe ids. */
+export const ManagedDepositViewSchema = z.object({
+  status: DepositStatusSchema,
+  amountCents: z.number().int(),
+  currency: z.string(),
+  refundAmountCents: z.number().int().nullable().optional(),
+});
+
 /**
  * GET `/public/v1/reservations/manage` success `data`. The guest page parses
  * every 200 through this schema and shows "we couldn't load your reservation"
@@ -42,6 +50,7 @@ export const ManagedReservationViewSchema = z.object({
  */
 export const ManageReservationLookupSchema = z.object({
   reservation: ManagedReservationViewSchema,
+  deposit: ManagedDepositViewSchema.nullable().optional(),
   venue: z
     .object({
       id: z.string(),

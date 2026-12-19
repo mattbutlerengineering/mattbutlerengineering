@@ -1935,6 +1935,9 @@
     "floorPlanSummary_other": "{{count}} tables dans la salle",
     "venue": {
       "hours": "Horaires",
+      "todayHours": "Aujourd’hui · {{hours}}",
+      "showAllHours": "Tous les horaires",
+      "hideHours": "Masquer les horaires",
       "closed": "Fermé",
       "directions": "Obtenir l'itinéraire",
       "directionsLabel": "Obtenir l'itinéraire vers {{venue}}",
@@ -1999,6 +2002,21 @@
     "date": "Date",
     "time": "Heure",
     "timeRange": "{{start}} – {{end}}",
+    "deposit": {
+      "title": "Dépôt",
+      "amount": "Montant",
+      "statusLabel": "Statut",
+      "status": {
+        "pending": "Autorisation en attente",
+        "held": "Retenu sur la carte",
+        "applied": "Appliqué à l’addition",
+        "refunded": "Remboursé",
+        "partial_refunded": "Partiellement remboursé",
+        "partial_refundedWithAmount": "Partiellement remboursé ({{refunded}} remis)",
+        "forfeited": "Retenu selon la politique",
+        "uncollectable": "Retenue expirée"
+      }
+    },
     "call": "Appeler {{venue}}",
     "cancel": "Annuler la réservation",
     "cancelled": "Cette réservation a été annulée.",
