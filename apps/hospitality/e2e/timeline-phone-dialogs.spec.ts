@@ -411,6 +411,15 @@ async function holdRequests(page: Page, url: RegExp, method: string) {
   return { release: (outcome: "ok" | "fail") => release(outcome), held };
 }
 
+/**
+ * Late-response tests keep full motion for what they check (the Drawer's exit, focus handoffs while
+ * the response lands). Their SETUP clicks, though, chase a drawer still sliding in, and Playwright
+ * retries each for ~930 ms. Turn motion off for those clicks and call `restoreMotion` as soon as the
+ * request is held, before any step the test is actually about.
+ */
+const skipSetupMotion = (page: Page) => page.emulateMedia({ reducedMotion: "reduce" });
+const restoreMotion = (page: Page) => page.emulateMedia({ reducedMotion: "no-preference" });
+
 /** Every write to a reservation from here on: what a stray key press would send. */
 function recordWrites(page: Page) {
   const writes: string[] = [];
@@ -650,10 +659,12 @@ test.describe("A Seat Guest response that arrives late (#8029)", () => {
       directEntryPage,
     }) => {
       const seat = await holdRequests(directEntryPage, BOB, "PATCH");
+      await skipSetupMotion(directEntryPage);
       await loadTimeline(directEntryPage);
       await block(directEntryPage, "res_e2e_002").click();
       await directEntryPage.getByRole("button", { name: "Seat Guest" }).click();
       await expect.poll(() => seat.held.length).toBe(1);
+      await restoreMotion(directEntryPage);
 
       await directEntryPage.setViewportSize(DESKTOP);
       await expect(directEntryPage.getByTestId("reservation-detail-sidebar")).toBeVisible();
@@ -676,10 +687,12 @@ test.describe("A Seat Guest response that arrives late (#8029)", () => {
 
       test("under the walk-in dialog, focus stays in the dialog", async ({ directEntryPage }) => {
         const seat = await holdRequests(directEntryPage, BOB, "PATCH");
+        await skipSetupMotion(directEntryPage);
         await loadTimeline(directEntryPage);
         await block(directEntryPage, "res_e2e_002").click();
         await directEntryPage.getByRole("button", { name: "Seat Guest" }).click();
         await expect.poll(() => seat.held.length).toBe(1);
+        await restoreMotion(directEntryPage);
         const dialog = await openWalkInFromPaletteAt(directEntryPage);
         seat.release("ok");
         await expect(directEntryPage.getByRole("status").first()).toContainText("Seated");
@@ -692,10 +705,12 @@ test.describe("A Seat Guest response that arrives late (#8029)", () => {
         directEntryPage,
       }) => {
         const seat = await holdRequests(directEntryPage, BOB, "PATCH");
+        await skipSetupMotion(directEntryPage);
         await loadTimeline(directEntryPage);
         await block(directEntryPage, "res_e2e_002").click();
         await directEntryPage.getByRole("button", { name: "Seat Guest" }).click();
         await expect.poll(() => seat.held.length).toBe(1);
+        await restoreMotion(directEntryPage);
         const dialog = await openWalkInFromPaletteAt(directEntryPage);
         seat.release("fail");
         await expect(
@@ -710,11 +725,13 @@ test.describe("A Seat Guest response that arrives late (#8029)", () => {
         directEntryPage,
       }) => {
         const seat = await holdRequests(directEntryPage, BOB, "PATCH");
+        await skipSetupMotion(directEntryPage);
         await loadTimeline(directEntryPage);
         await block(directEntryPage, "res_e2e_002").click();
         const details = directEntryPage.getByRole("dialog", { name: surface });
         await details.getByRole("button", { name: "Seat Guest" }).click();
         await expect.poll(() => seat.held.length).toBe(1);
+        await restoreMotion(directEntryPage);
 
         await directEntryPage.keyboard.press("Escape");
         // Longer than the Drawer's exit, which would keep it visible for a while.
@@ -729,11 +746,13 @@ test.describe("A Seat Guest response that arrives late (#8029)", () => {
         directEntryPage,
       }) => {
         const seat = await holdRequests(directEntryPage, BOB, "PATCH");
+        await skipSetupMotion(directEntryPage);
         await loadTimeline(directEntryPage);
         await block(directEntryPage, "res_e2e_002").click();
         const details = directEntryPage.getByRole("dialog", { name: surface });
         await details.getByRole("button", { name: "Seat Guest" }).click();
         await expect.poll(() => seat.held.length).toBe(1);
+        await restoreMotion(directEntryPage);
         await directEntryPage.keyboard.press("Escape");
         seat.release("ok");
         await expect(details.getByRole("button", { name: "Seat Guest" })).toHaveCount(0);
