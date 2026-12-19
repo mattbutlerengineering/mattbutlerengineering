@@ -2,7 +2,7 @@
 trigger_id: trig_01VrmRCQDPuMKjcrbuP7sj2t
 environment_id: env_012GDG167Tpz55u8MEpDkL2y
 cron: "57 */3 * * *"
-model: claude-opus-5
+model: claude-sonnet-5-5
 cadence: Every 3 hours at :57
 ---
 

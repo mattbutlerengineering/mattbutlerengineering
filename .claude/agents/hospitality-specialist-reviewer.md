@@ -5,6 +5,7 @@ tools:
   - Read
   - Glob
   - Grep
+model: sonnet
 ---
 
 Review the single PR and exact head SHA supplied by the parent. Apply the assigned role's

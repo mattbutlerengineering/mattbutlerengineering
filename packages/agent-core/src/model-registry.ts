@@ -6,9 +6,9 @@ export type ModelTier = "haiku" | "sonnet" | "opus";
 // caller that imports resolveModelId() picks up the new value automatically.
 
 export const MODEL_IDS: Readonly<Record<ModelTier, string>> = {
-  haiku: "claude-haiku-4-5-20251001",
-  sonnet: "claude-sonnet-5",
-  opus: "claude-opus-4-8",
+  haiku: "claude-haiku-5-5",
+  sonnet: "claude-sonnet-5-5",
+  opus: "claude-opus-5-5",
 };
 
 // ── Tier downgrade chain (used by feedback loop) ─────────────────────

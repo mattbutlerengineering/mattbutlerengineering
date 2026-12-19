@@ -165,7 +165,7 @@ describe("routeModelWithReason", () => {
     const result = routeModelWithReason(issue);
 
     expect(result.tier).toBe("haiku");
-    expect(result.modelId).toBe("claude-haiku-4-5-20251001");
+    expect(result.modelId).toBe("claude-haiku-5-5");
     expect(result.reason).toBeTruthy();
     expect(typeof result.reason).toBe("string");
   });
@@ -211,9 +211,9 @@ describe("routeModelWithReason", () => {
 
 describe("resolveModelId", () => {
   const cases: Array<[ModelTier, string]> = [
-    ["haiku", "claude-haiku-4-5-20251001"],
-    ["sonnet", "claude-sonnet-5"],
-    ["opus", "claude-opus-4-8"],
+    ["haiku", "claude-haiku-5-5"],
+    ["sonnet", "claude-sonnet-5-5"],
+    ["opus", "claude-opus-5-5"],
   ];
 
   for (const [tier, expectedId] of cases) {
@@ -439,15 +439,15 @@ describe("RoutingContext — budget-aware downgrade", () => {
 
 describe("getFeedbackLoopModel", () => {
   it("downgrades opus parent to sonnet", () => {
-    expect(getFeedbackLoopModel("claude-opus-4-8")).toBe("claude-sonnet-5");
+    expect(getFeedbackLoopModel("claude-opus-5-5")).toBe("claude-sonnet-5-5");
   });
 
   it("downgrades sonnet parent to haiku", () => {
-    expect(getFeedbackLoopModel("claude-sonnet-5")).toBe("claude-haiku-4-5-20251001");
+    expect(getFeedbackLoopModel("claude-sonnet-5-5")).toBe("claude-haiku-5-5");
   });
 
   it("keeps haiku at haiku (floor)", () => {
-    expect(getFeedbackLoopModel("claude-haiku-4-5-20251001")).toBe("claude-haiku-4-5-20251001");
+    expect(getFeedbackLoopModel("claude-haiku-5-5")).toBe("claude-haiku-5-5");
   });
 
   it("returns unknown model IDs unchanged", () => {

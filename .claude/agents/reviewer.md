@@ -2,6 +2,7 @@
 name: reviewer
 description: "Universal quality gate: reviews a worker agent's diff against its acceptance criteria for hallucinations, regressions, gate bypasses and criteria gaps; returns pass/flag with a 0–10 score. Use at the implement-queue worker→train boundary, after PR CI is green and before `gh pr merge --auto`."
 tools: Read, Grep, Glob, Bash
+model: sonnet
 ---
 
 ## Background
