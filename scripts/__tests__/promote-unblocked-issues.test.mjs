@@ -23,6 +23,19 @@ const makeIssue = (overrides = {}) => ({
 // ---------------------------------------------------------------------------
 
 describe("extractDependsOnNumbers", () => {
+  it("extracts a single blocker number from Blocked on:", () => {
+    expect(extractDependsOnNumbers("Blocked on: #12836")).toEqual([12836]);
+  });
+
+  it("extracts blocker numbers from markdown list and backticked Blocked on / Depends on lines", () => {
+    const body = [
+      "- Blocked on: `#12836`, `#12837`",
+      "* Depends on: `#12838`",
+      "blocked ON: `#12839`",
+    ].join("\n");
+    expect(extractDependsOnNumbers(body)).toEqual([12836, 12837, 12838, 12839]);
+  });
+
   it("extracts a single blocker number", () => {
     expect(extractDependsOnNumbers("Depends on: #6612")).toEqual([6612]);
   });
@@ -121,8 +134,42 @@ describe("findPromotable", () => {
     expect(result).toEqual([]);
   });
 
-  it("does not promote an issue labeled blocked", () => {
-    const issues = [makeIssue({ number: 1, labels: [{ name: "blocked" }] })];
+  it("promotes an issue labeled blocked when it declares blockers and all are closed (#12862)", () => {
+    const issues = [
+      makeIssue({ number: 1, body: "Blocked on: #10", labels: [{ name: "blocked" }] }),
+    ];
+    const result = findPromotable({ issues, closedNumbers: [10] });
+    expect(result.map((i) => i.number)).toEqual([1]);
+  });
+
+  it("does not promote an issue labeled blocked with no declared blockers (#12862)", () => {
+    const issues = [
+      makeIssue({
+        number: 1,
+        body: "Waiting on manual decision.",
+        labels: [{ name: "blocked" }],
+      }),
+    ];
+    const result = findPromotable({ issues, closedNumbers: [10] });
+    expect(result).toEqual([]);
+  });
+
+  it("does not promote an issue labeled blocked when a declared blocker is still open", () => {
+    const issues = [
+      makeIssue({ number: 1, body: "Blocked on: #10, #11", labels: [{ name: "blocked" }] }),
+    ];
+    const result = findPromotable({ issues, closedNumbers: [10] });
+    expect(result).toEqual([]);
+  });
+
+  it("does not promote an issue labeled both blocked and ready-for-human", () => {
+    const issues = [
+      makeIssue({
+        number: 1,
+        body: "Blocked on: #10",
+        labels: [{ name: "blocked" }, { name: "ready-for-human" }],
+      }),
+    ];
     const result = findPromotable({ issues, closedNumbers: [10] });
     expect(result).toEqual([]);
   });
@@ -182,8 +229,16 @@ describe("findPromotable", () => {
 
   it("exports the blocking-label vocabulary used for the already-queued check", () => {
     expect(PROMOTION_BLOCKING_LABELS).toEqual(
-      expect.arrayContaining(["ready", "in-progress", "has-pr", "blocked", "tracking"])
+      expect.arrayContaining([
+        "ready",
+        "in-progress",
+        "has-pr",
+        "tracking",
+        "ready-for-human",
+        "needs-human",
+      ])
     );
+    expect(PROMOTION_BLOCKING_LABELS).not.toContain("blocked");
   });
 });
 
@@ -255,6 +310,52 @@ describe("runPromote", () => {
     });
     expect(promoted).toEqual([2]);
     expect(labeled).toEqual([2]);
+  });
+
+  it("removes the blocked label when promoting an issue that carried blocked (#12862)", async () => {
+    const issues = [
+      makeIssue({ number: 1, body: "Blocked on: #10", labels: [{ name: "blocked" }] }),
+      makeIssue({ number: 2, body: "Depends on: #10", labels: [] }),
+    ];
+    const labeled = [];
+    const unblocked = [];
+    const promoted = await runPromote({
+      listOpenIssues: async () => issues,
+      getIssueState: async () => "closed",
+      labelReady: async (number) => {
+        labeled.push(number);
+      },
+      unlabelBlocked: async (number) => {
+        unblocked.push(number);
+      },
+      log: () => {},
+    });
+    expect(promoted).toEqual([1, 2]);
+    expect(labeled).toEqual([1, 2]);
+    expect(unblocked).toEqual([1]);
+  });
+
+  it("does not call labelReady or unlabelBlocked in dry-run mode", async () => {
+    const issues = [
+      makeIssue({ number: 1, body: "Blocked on: #10", labels: [{ name: "blocked" }] }),
+    ];
+    const labeled = [];
+    const unblocked = [];
+    const promoted = await runPromote({
+      listOpenIssues: async () => issues,
+      getIssueState: async () => "closed",
+      labelReady: async (number) => {
+        labeled.push(number);
+      },
+      unlabelBlocked: async (number) => {
+        unblocked.push(number);
+      },
+      dryRun: true,
+      log: () => {},
+    });
+    expect(promoted).toEqual([1]);
+    expect(labeled).toEqual([]);
+    expect(unblocked).toEqual([]);
   });
 
   it("does not promote anything when no issue has all blockers closed", async () => {

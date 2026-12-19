@@ -56,19 +56,28 @@ import { fileURLToPath } from "node:url";
  * be worked by `/implement-queue` directly. `ready-for-human` and `needs-human`
  * are excluded because only the Owner can move them; promoting one handed
  * Owner-only work to the drain (#9881).
+ *
+ * `blocked` is intentionally NOT in this list (#12862): an issue carrying
+ * `blocked` WITH declared `Depends on:` / `Blocked on:` blockers is promoted
+ * once every blocker closes (and `blocked` is removed alongside adding
+ * `ready`). Issues carrying `blocked` with NO declared blockers are still
+ * skipped because `findPromotable` requires at least one declared blocker.
  */
 export const PROMOTION_BLOCKING_LABELS = [
   "ready",
   "in-progress",
   "has-pr",
-  "blocked",
   "tracking",
   "ready-for-human",
   "needs-human",
 ];
 
-/** A `Depends on: #N` (or `- Depends on: #N, #M`) line, case-insensitive. */
-const DEPENDS_ON_LINE_RE = /^\s*[-*]?\s*depends on:\s*(.+)$/im;
+/**
+ * A `Depends on: #N` or `Blocked on: #N` (or `- Blocked on: \`#N\`, \`#M\``)
+ * line, case-insensitive (#12862).
+ */
+const DEPENDS_ON_LINE_RE =
+  /^\s*[-*]?\s*(?:\*{2})?(?:depends|blocked)\s+on(?:\*{2})?:\s*(?:\*{2})?(.+)$/i;
 
 /**
  * Pure: extracts the distinct blocker issue/PR numbers an issue body
@@ -141,7 +150,8 @@ export function findPromotable({ issues, closedNumbers }) {
 /**
  * Orchestrates a promotion pass: lists open issues, resolves every
  * referenced blocker's state, selects the promotable subset via
- * {@link findPromotable}, and labels each one `ready`.
+ * {@link findPromotable}, labels each one `ready`, and removes `blocked`
+ * when the issue carried it (#12862).
  *
  * Each issue's label call is isolated (try/catch) so one failure doesn't
  * abort the rest of the batch — same isolation `runRescue` in
@@ -151,6 +161,7 @@ export function findPromotable({ issues, closedNumbers }) {
  *   listOpenIssues: () => Promise<object[]>,
  *   getIssueState: (number: number) => Promise<string | null>,
  *   labelReady: (number: number) => Promise<void>,
+ *   unlabelBlocked?: (number: number) => Promise<void>,
  *   dryRun?: boolean,
  *   log?: (msg: string) => void,
  * }} deps
@@ -160,6 +171,7 @@ export async function runPromote({
   listOpenIssues,
   getIssueState,
   labelReady,
+  unlabelBlocked = async () => {},
   dryRun = false,
   log = () => {},
 }) {
@@ -180,14 +192,20 @@ export async function runPromote({
   const promoted = [];
 
   for (const issue of promotable) {
+    const wasBlocked = hasLabel(issue, "blocked");
     if (dryRun) {
-      log(`[dry-run] would promote #${issue.number} to ready`);
+      log(
+        `[dry-run] would promote #${issue.number} to ready${wasBlocked ? " (and remove blocked)" : ""}`
+      );
       promoted.push(issue.number);
       continue;
     }
     try {
       await labelReady(issue.number);
-      log(`promoted #${issue.number} to ready`);
+      if (wasBlocked) {
+        await unlabelBlocked(issue.number);
+      }
+      log(`promoted #${issue.number} to ready${wasBlocked ? " (removed blocked)" : ""}`);
       promoted.push(issue.number);
     } catch (err) {
       log(`failed to promote #${issue.number}: ${err.message}`);
@@ -259,6 +277,13 @@ async function run() {
           "-f",
           "labels[]=ready",
         ],
+        { stdio: "inherit" }
+      );
+    },
+    unlabelBlocked: async (number) => {
+      execFileSync(
+        "gh",
+        ["api", "-X", "DELETE", `repos/{owner}/{repo}/issues/${number}/labels/blocked`],
         { stdio: "inherit" }
       );
     },
