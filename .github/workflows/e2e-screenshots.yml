@@ -43,8 +43,20 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Two isolated runners (#12753): run 50370119874 spent 23.1 minutes running
+  # 973 tests on one. Each shard has its own browser, dev server and build,
+  # keeps two workers, and the `setup` project (auth) runs in each. The real
+  # `playwright test --list` split is 497 / 479 tests, which is the unsharded
+  # 975 plus one extra `setup` test. Each shard uploads
+  # `e2e-screenshots-shard-N`; `screenshots-merge` below republishes them as the
+  # single `e2e-screenshots` artifact. Pinned by
+  # scripts/__tests__/e2e-screenshots-shards.test.mjs.
   screenshots:
-    name: Capture E2E Screenshots
+    name: Capture E2E Screenshots (shard ${{ matrix.shard }})
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     # Dependabot PRs run with the Dependabot secret scope, which is empty here
     # (`gh api repos/.../dependabot/secrets` -> total_count: 0), not the Actions
     # scope that holds the credentials below. So this job cannot authenticate on
@@ -82,8 +94,6 @@ jobs:
           cache: pnpm
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
-      - name: Install Playwright browsers
-        run: pnpm --dir apps/hospitality exec playwright install --with-deps chromium
       # Without this the job compiles its workspace closure from cold on
       # every run (#10603 did the same for e2e.yml's suite jobs). The exact
       # key never matches here (it carries `github.sha`), so the
@@ -104,8 +114,26 @@ jobs:
             ${{ runner.os }}-turbo-${{ hashFiles('pnpm-lock.yaml') }}-
             ${{ runner.os }}-turbo-
 
-      - name: Build hospitality and dependencies
-        run: pnpm build --filter @mbe/hospitality...
+      # Browser provisioning and the Turbo build share no input, so they run
+      # together (#12715; six runs serialized 16-38 s of install and 2-33 s of
+      # build). Both stay blocking: the step waits for each, prints the
+      # install log, and fails if either failed. The install keeps
+      # `--with-deps` (fonts decide how screenshots rasterise) and `tsc -b`
+      # still runs inside the build. The VITE_* build happens later, in the
+      # test step's webServer command.
+      - name: Install Playwright browsers and build hospitality and dependencies
+        run: |
+          install_log="${RUNNER_TEMP}/playwright-install.log"
+          pnpm --dir apps/hospitality exec playwright install --with-deps chromium > "$install_log" 2>&1 &
+          install_pid=$!
+          if pnpm build --filter @mbe/hospitality...; then build_ok=1; else build_ok=0; fi
+          if wait "$install_pid"; then install_ok=1; else install_ok=0; fi
+          echo "::group::playwright install log"
+          cat "$install_log"
+          echo "::endgroup::"
+          if [ "$build_ok" -ne 1 ]; then echo "::error::hospitality build failed"; fi
+          if [ "$install_ok" -ne 1 ]; then echo "::error::Playwright browser install failed"; fi
+          [ "$build_ok" -eq 1 ] && [ "$install_ok" -eq 1 ]
       - name: Verify E2E secrets
         env:
           E2E_AUTH0_DOMAIN: ${{ secrets.E2E_AUTH0_DOMAIN }}
@@ -186,11 +214,46 @@ jobs:
           E2E_AUTH0_AUDIENCE: ${{ secrets.E2E_AUTH0_AUDIENCE }}
           E2E_AUTH_EMAIL: ${{ secrets.E2E_AUTH_EMAIL }}
           E2E_AUTH_PASSWORD: ${{ secrets.E2E_AUTH_PASSWORD }}
-        run: pnpm --dir apps/hospitality test:e2e
+          SHARD: ${{ matrix.shard }}
+          SHARD_TOTAL: ${{ strategy.job-total }}
+        run: pnpm --dir apps/hospitality test:e2e --shard="${SHARD}/${SHARD_TOTAL}"
       - name: Upload screenshots
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: e2e-screenshots
+          name: e2e-screenshots-shard-${{ matrix.shard }}
           path: apps/hospitality/e2e/screenshots/
           retention-days: 30
+          # A shard that failed before capturing anything has no files; the
+          # merge job and the shard's own red result carry the signal.
+          if-no-files-found: warn
+
+  # Republishes the shards' uploads under the original `e2e-screenshots` name
+  # (same retention), so nothing that reads the artifact changes. `always()`:
+  # a failed shard still leaves the other's screenshots, as the single job did.
+  screenshots-merge:
+    name: Capture E2E Screenshots
+    needs: screenshots
+    if: ${{ always() && needs.screenshots.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Merge screenshot artifacts
+        uses: actions/upload-artifact/merge@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-screenshots
+          pattern: e2e-screenshots-shard-*
+          delete-merged: true
+          retention-days: 30
+          separate-directories: false
+
+      - name: All shards passed
+        env:
+          SHARDS_RESULT: ${{ needs.screenshots.result }}
+        run: |
+          [ "$SHARDS_RESULT" = "success" ] || {
+            echo "::error::E2E Screenshots shards finished as: $SHARDS_RESULT"
+            exit 1
+          }
