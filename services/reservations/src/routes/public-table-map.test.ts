@@ -217,6 +217,15 @@ describe("GET /public/v1/venues/:slug/table-map", () => {
     expect(res.statusCode).toBe(200);
   });
 
+  it("rejects an impossible calendar date instead of silently rolling it over", async () => {
+    const res = await app.inject({
+      method: "GET",
+      url: `/public/v1/venues/the-oak-table/table-map?date=2026-02-31&time=${SLOT}&partySize=2`,
+    });
+    expect(res.statusCode).toBe(400);
+    expect(availabilityService.getDayAvailability).not.toHaveBeenCalled();
+  });
+
   it("applies the per-IP public rate limit", async () => {
     let last = 200;
     for (let i = 0; i < 40; i++) {
