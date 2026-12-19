@@ -105,7 +105,7 @@ jobs:
       - name: Build the app's workspace dependencies (dist exports)
         run: pnpm build --filter "@mbe/$APP^..."
       - name: Install Playwright browsers
-        run: pnpm --dir "apps/$APP" exec playwright install --with-deps chromium
+        run: pnpm --dir "apps/$APP" exec playwright install --with-deps --only-shell chromium
 
       - name: Capture actuals (${{ env.APP }} ${{ matrix.leg }})
         # --update-snapshots=all WRITES every screenshot instead of comparing
