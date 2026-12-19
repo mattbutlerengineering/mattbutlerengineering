@@ -1248,3 +1248,12 @@ A fix was written TDD (RED confirmed), committed on `fix/mbe-weekly-improve-ai-a
 - Five eval worktrees under `.agent-worktrees/` were kept by the harness "for inspection" after the exit-2 run and were left in place; the container is ephemeral.
 - **The first draft of the ACMM row above said `L5`, which was wrong, and the way it went wrong is the mistake this repo has a standing rule against.** The audit's level line is printed at the top of its output; this fire read only the tail (gates and freshness) and filled the level in from the 12-11 entry's `L5` instead of from the run in front of it — exactly the "trust live output, never recall earlier summaries from conversation history" rule in `CLAUDE.md`. It survived into the pushed commit and was caught by the `reviewer` subagent on PR #12730 (flag, score 4), which contradicted it from both a re-run and the committed `.claude/acmm/state.json` (`currentLevel: 6`, written by `6921e79` five hours before this fire). Corrected against a fresh run. The cost was not cosmetic: the entry would have recorded "still L5, no change" on the day the repo **returned to L6**, the week's most notable maturity event. The entry had also dropped the `N/83 criteria detected` figure that earlier weekly entries carry, which is the number that would have exposed it — restored above.
 - **The correction then repeated the fault in the field it was repairing, and the second review round caught that too (flag, score 4 again).** The corrected row called L6 "the first L6 reading". It is not: `.claude/acmm/state.json`'s own history — the file the fix commit cites as its source — holds 21 earlier L6 rows from 2026-04-30 to 2026-10-11, and the audit prints no "first" claim anywhere, so the superlative was asserted rather than read. Fixed to "back to L6 for the first time since 2026-10-11", and "crossed" softened to "returned to" above. Twice in one entry a figure in this row was written from inference instead of from the output in front of it, which is worth more than the one-clause diff suggests: the review gate caught both, but nothing mechanical would have. The protocol's two review rounds are now spent, so this PR carries `needs-review` rather than a pass verdict.
+
+## 2026-12-19
+
+**queueEfficiency:** unavailable (graphql_unavailable)
+**Issues filed:** 0
+
+**context:** median 217k tokens/worker, n=6 (prior 123k, +76%, REGRESSED) · prompt 126 KB
+
+**tooling:** nothing new
