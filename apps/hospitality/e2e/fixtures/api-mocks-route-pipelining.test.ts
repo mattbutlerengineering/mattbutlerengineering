@@ -112,20 +112,23 @@ function createFakePageHarness(): FakePageHarness {
 
 describe("mockApi route registration pipelining (#12743)", () => {
   it("pipelines independent page.route registrations concurrently instead of awaiting each sequentially", async () => {
-    const resolvers: Array<() => void> = [];
+    // A shared gate also releases routes registered later by async helpers like mockMenus.
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let registered = 0;
     let inFlight = 0;
     let maxInFlight = 0;
 
     const page = {
       addInitScript: async () => {},
       route: () => {
+        registered += 1;
         inFlight += 1;
         maxInFlight = Math.max(maxInFlight, inFlight);
-        return new Promise<void>((resolve) => {
-          resolvers.push(() => {
-            inFlight -= 1;
-            resolve();
-          });
+        return gate.then(() => {
+          inFlight -= 1;
         });
       },
     } as unknown as Page;
@@ -139,11 +142,11 @@ describe("mockApi route registration pipelining (#12743)", () => {
     // Flush leading microtasks; sequential awaits stall at 1 in-flight route.
     for (let i = 0; i < 4; i += 1) await Promise.resolve();
 
-    expect(resolvers.length).toBeGreaterThan(70);
-    expect(maxInFlight).toBe(resolvers.length);
+    expect(registered).toBeGreaterThan(70);
+    expect(maxInFlight).toBe(registered);
     expect(settled).toBe(false);
 
-    for (const resolve of resolvers) resolve();
+    release();
     await done;
 
     expect(settled).toBe(true);
