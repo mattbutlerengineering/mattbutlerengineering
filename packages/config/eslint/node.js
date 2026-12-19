@@ -16,6 +16,18 @@ export default [
       "security/detect-unsafe-regex": "error",
       "security/detect-non-literal-regexp": "error",
       "security/detect-possible-timing-attacks": "error",
+      // Measured 2026-12-18 across every node-tier package: zero hits each, so they
+      // block regressions at no cost. `detect-non-literal-fs-filename` is left out
+      // (174 hits, mostly repo-controlled paths: the same noise class as
+      // `detect-object-injection`).
+      "security/detect-eval-with-expression": "error",
+      "security/detect-new-buffer": "error",
+      "security/detect-buffer-noassert": "error",
+      "security/detect-child-process": "error",
+      "security/detect-disable-mustache-escape": "error",
+      "security/detect-no-csrf-before-method-override": "error",
+      "security/detect-pseudoRandomBytes": "error",
+      "security/detect-non-literal-require": "error",
       // Module boundary enforcement — block frontend-only packages and entrypoints in backend services
       "no-restricted-imports": [
         "error",
@@ -41,6 +53,14 @@ export default [
         },
       ],
     },
+  },
+  // Trojan Source guard for production code. Tests are exempt: the tool-definition
+  // sanitizer test embeds bidi control characters on purpose.
+  {
+    files: ["**/src/**/*.ts"],
+    ignores: ["**/*.test.ts", "**/*.spec.ts", "**/__tests__/**"],
+    plugins: { security },
+    rules: { "security/detect-bidi-characters": "error" },
   },
   // Service layer enforcement — routes must not import database directly (go through service layer).
   // Health routes are exempt since they need direct DB access for connectivity checks.

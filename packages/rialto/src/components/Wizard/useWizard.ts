@@ -55,6 +55,15 @@ function readSaved(storage: WizardStorage | undefined, key: string | undefined):
   }
 }
 
+function trySaveStorage(write: () => void): boolean {
+  try {
+    write();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Step state, shared values, validation and navigation for a conditional multi-step form. */
 export function useWizard({
   steps,
@@ -84,12 +93,10 @@ export function useWizard({
 
   useEffect(() => {
     if (!storage || !persistKey) return;
-    try {
-      storage.setItem(KEY_PREFIX + persistKey, JSON.stringify({ values, stepId: step.id }));
-    } catch {
-      // Quota or privacy-mode failure: the wizard still works, it just won't survive a refresh.
-      return;
-    }
+    // Quota or privacy-mode failure: the wizard still works, it just won't survive a refresh.
+    trySaveStorage(() =>
+      storage.setItem(KEY_PREFIX + persistKey, JSON.stringify({ values, stepId: step.id }))
+    );
   }, [storage, persistKey, values, step.id]);
 
   const moveTo = useCallback((stepId: string, nextErrors: WizardErrors = {}) => {
@@ -124,12 +131,8 @@ export function useWizard({
 
   const clearSaved = () => {
     if (!storage || !persistKey) return;
-    try {
-      storage.removeItem(KEY_PREFIX + persistKey);
-    } catch {
-      // The submit already succeeded; a stale saved draft is the only cost.
-      return;
-    }
+    // The submit already succeeded; a stale saved draft is the only cost.
+    trySaveStorage(() => storage.removeItem(KEY_PREFIX + persistKey));
   };
 
   const submit = async () => {

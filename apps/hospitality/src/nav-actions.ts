@@ -25,6 +25,5 @@ export function runNavAction(action: NavAction, handlers: NavActionHandlers): vo
       return;
     case "signout":
       handlers.signOut();
-      return;
   }
 }

@@ -39,6 +39,28 @@ export default tseslint.config(
       // globs resolve relative to each consumer's config, so a shared "tools/**"
       // exemption can never match from inside the tools package itself.
       "no-console": ["error", { allow: ["warn", "error", "info"] }],
+      // Quality ratchet (measured 2026-12-18 across every package: zero hits for the
+      // first group, so they cost nothing today and block regressions).
+      eqeqeq: ["error", "always", { null: "ignore" }],
+      "no-eval": "error",
+      "no-implied-eval": "error",
+      "no-new-func": "error",
+      "no-new-wrappers": "error",
+      "no-return-assign": "error",
+      "no-self-compare": "error",
+      "no-lone-blocks": "error",
+      "no-multi-str": "error",
+      "no-unneeded-ternary": "error",
+      "no-useless-computed-key": "error",
+      "no-useless-rename": "error",
+      "no-extend-native": "error",
+      "no-label-var": "error",
+      "no-constructor-return": "error",
+      "prefer-object-spread": "error",
+      // Autofixable, a handful of hits fixed in the same change.
+      "no-useless-return": "error",
+      "no-else-return": "error",
+      "object-shorthand": ["error", "always"],
     },
   },
   // Type-checked promise safety for production TypeScript source

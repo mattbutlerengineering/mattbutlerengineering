@@ -131,7 +131,7 @@ describe("createFormChatStream", () => {
   it("steps aside on a stream error but rethrows an abort", async () => {
     const onFallback = vi.fn();
     const failing = createFormChatStream({
-      base: async function* () {
+      async *base() {
         yield* [];
         throw new Error("down");
       },
@@ -147,7 +147,7 @@ describe("createFormChatStream", () => {
     expect(onFallback).toHaveBeenCalledWith("error");
 
     const aborting = createFormChatStream({
-      base: async function* () {
+      async *base() {
         yield* [];
         throw new DOMException("aborted", "AbortError");
       },
@@ -165,7 +165,7 @@ describe("createFormChatStream", () => {
   it("sends only the last 6 messages, each capped at 600 characters, starting on a user turn", async () => {
     const seen: ChatStreamRequest[] = [];
     const stream = createFormChatStream({
-      base: async function* (req) {
+      async *base(req) {
         seen.push(req);
         yield* [];
       },

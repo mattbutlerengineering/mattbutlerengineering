@@ -312,7 +312,7 @@ async function modifyViaHold(
     reservation,
     holdId,
     sessionId,
-    venueId: venueId,
+    venueId,
     notes: changes.specialRequests,
     actor,
   });

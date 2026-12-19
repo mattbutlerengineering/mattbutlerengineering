@@ -516,7 +516,6 @@ export function useOnboardingWizard(userId?: string): OnboardingWizardResult {
           return;
         case "theme":
           dispatch({ type: "SET_STEP_DATA", step: "theme", data: data as VenueTheme | null });
-          return;
       }
     },
     []

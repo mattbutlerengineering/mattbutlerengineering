@@ -20,7 +20,7 @@ const props = {
   onClose: vi.fn(),
   api: "/api/gen/agent",
   getAccessToken: () => "token",
-  stream: async function* () {
+  async *stream() {
     yield { type: "text", content: "hi" };
   },
   domainContext: { schemas: [] },

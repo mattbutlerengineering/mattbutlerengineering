@@ -306,13 +306,12 @@ async function forfeitHeldDeposit(
         warning:
           "Only part of the deposit was charged as a no-show fee; the remainder was refunded.",
       };
-    } else {
-      await deposits.refund(depositId);
-      return {
-        outcome: "resolved",
-        warning: "The deposit was fully refunded — the no-show policy applied no fee.",
-      };
     }
+    await deposits.refund(depositId);
+    return {
+      outcome: "resolved",
+      warning: "The deposit was fully refunded — the no-show policy applied no fee.",
+    };
   } catch (err) {
     if (err instanceof DepositConcurrentUpdateError || err instanceof DepositTransitionError) {
       const current = await reservationService.getById(reservation.id);
