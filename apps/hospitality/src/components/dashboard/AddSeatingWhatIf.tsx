@@ -103,7 +103,14 @@ export function AddSeatingWhatIf({ venueId, demand, onApplySeating }: AddSeating
   const busiest = useMemo(() => (demand ? busiestTurnedAwaySlot(demand) : null), [demand]);
   // No timed demand, nothing to start from, and no request is made.
   if (!venueId || !busiest) return null;
-  return <AddSeatingCard venueId={venueId} busiest={busiest} onApplySeating={onApplySeating} />;
+  return (
+    <AddSeatingCard
+      key={venueId}
+      venueId={venueId}
+      busiest={busiest}
+      onApplySeating={onApplySeating}
+    />
+  );
 }
 
 function AddSeatingCard({

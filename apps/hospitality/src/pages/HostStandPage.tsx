@@ -421,11 +421,14 @@ export function HostStandPage() {
   };
 
   const displayStatuses = useMemo(() => {
-    if (optimistic.size === 0) return statuses;
     const next = new Map<string, TableDisplayStatus>(statuses);
+    for (const candidate of planTables) {
+      if (candidate.status === "OCCUPIED") next.set(candidate.id, "seated");
+      else if (candidate.status === "DIRTY") next.set(candidate.id, "needs-bussing");
+    }
     for (const id of optimistic) next.set(id, "seated");
     return next;
-  }, [statuses, optimistic]);
+  }, [statuses, planTables, optimistic]);
 
   const activeParty = useMemo(() => {
     if (seatDrag.drag) return { kind: "waitlist" as const, entry: seatDrag.drag.entry };

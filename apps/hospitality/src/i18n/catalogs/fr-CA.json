@@ -5003,12 +5003,12 @@
     },
     "embed": {
       "title": "Code d'intégration",
-      "iframeLabel": "Extrait HTML iframe",
-      "iframeTitle": "Réserver une table chez {{venue}}",
-      "iframeTitleFallback": "Réserver une table",
+      "buttonLabel": "Extrait HTML du bouton de réservation",
+      "buttonText": "Réserver chez {{venue}}",
+      "buttonTextFallback": "Réserver une table",
       "copy": "Copier le code",
       "copied": "Code d'intégration copié dans le presse-papiers.",
-      "note": "Collez cet extrait dans n'importe quelle page Web pour intégrer votre parcours de réservation sans conflit CSS."
+      "note": "Collez ce bouton dans Squarespace, Wix, WordPress ou n'importe quelle page Web pour ouvrir votre page de réservation dans un nouvel onglet."
     }
   },
   "menus": {

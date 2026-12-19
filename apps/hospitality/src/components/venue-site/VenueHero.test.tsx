@@ -58,10 +58,12 @@ describe("VenueHero", () => {
     expect(screen.queryByRole("list", { name: "Hours" })).not.toBeInTheDocument();
     const toggle = screen.getByRole("button", { name: /all hours/i });
     expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(toggle).not.toHaveAttribute("aria-controls");
 
     fireEvent.click(toggle);
     expect(toggle).toHaveAttribute("aria-expanded", "true");
     const hoursList = screen.getByRole("list", { name: "Hours" });
+    expect(toggle).toHaveAttribute("aria-controls", hoursList.id);
     expect(within(hoursList).getAllByRole("listitem")).toHaveLength(7);
     expect(within(hoursList).getByText("Sunday").closest("li")).toHaveTextContent("Closed");
 

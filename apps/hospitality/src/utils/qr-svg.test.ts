@@ -24,6 +24,14 @@ describe("qr-svg", () => {
     await expect(generateQrSvg("   ")).rejects.toThrow(/non-empty/i);
   });
 
+  it.each([
+    ["javascript:alert(1)", /http or https/i],
+    ["data:text/html,<script>alert(1)</script>", /http or https/i],
+    ["not a valid url", /valid http or https/i],
+  ])("rejects unsafe or malformed URL %s", async (input, expectedError) => {
+    await expect(generateQrSvg(input)).rejects.toThrow(expectedError);
+  });
+
   it("encodes an SVG string as a safe image data URL", () => {
     const dataUrl = qrSvgToDataUrl('<svg viewBox="0 0 10 10"></svg>');
     expect(dataUrl.startsWith("data:image/svg+xml;charset=utf-8,")).toBe(true);
@@ -55,5 +63,25 @@ describe("qr-svg", () => {
 
     vi.runAllTimers();
     expect(revokeObjectURL).toHaveBeenCalledWith("blob:qr-svg-1");
+  });
+
+  it("cleans up the anchor and revokes the Blob URL even if click() throws", () => {
+    const createObjectURL = vi.fn(() => "blob:qr-svg-err");
+    const revokeObjectURL = vi.fn();
+    vi.stubGlobal("URL", {
+      ...URL,
+      createObjectURL,
+      revokeObjectURL,
+    });
+
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {
+      throw new Error("blocked");
+    });
+
+    expect(() => downloadQrSvg("<svg></svg>", "err.svg")).toThrow("blocked");
+    expect(document.querySelectorAll("a[download='err.svg']")).toHaveLength(0);
+
+    vi.runAllTimers();
+    expect(revokeObjectURL).toHaveBeenCalledWith("blob:qr-svg-err");
   });
 });

@@ -49,6 +49,24 @@ const deviceLabel = (t: TFunction, frame: string): string =>
 
 type CopyStatus = "idle" | "copied" | "failed";
 
+interface ScopedCopyState {
+  readonly url: string | null;
+  readonly status: CopyStatus;
+}
+
+const HTML_ESCAPE_MAP: Readonly<Record<string, string>> = {
+  "&": "&amp;",
+  '"': "&quot;",
+  "'": "&#39;",
+  "<": "&lt;",
+  ">": "&gt;",
+};
+
+/** Escapes HTML special characters before interpolating into attribute values or element text. */
+function escapeHtml(value: string): string {
+  return value.replace(/[&"'<>]/g, (ch) => HTML_ESCAPE_MAP[ch] ?? ch);
+}
+
 /* ── Loading skeleton ──────────────────────── */
 
 function BookingWidgetDemoSkeleton() {
@@ -74,8 +92,8 @@ export function BookingWidgetDemoPage() {
   const { selectedVenue, selectedVenueId, isLoading, venuesError, refetchVenues } = useVenue();
   const loadFailure = venuesError ? describeApiError(venuesError) : null;
   const [deviceFrame, setDeviceFrame] = useState("desktop");
-  const [linkCopyStatus, setLinkCopyStatus] = useState<CopyStatus>("idle");
-  const [embedCopyStatus, setEmbedCopyStatus] = useState<CopyStatus>("idle");
+  const [linkCopyState, setLinkCopyState] = useState<ScopedCopyState | null>(null);
+  const [embedCopyState, setEmbedCopyState] = useState<ScopedCopyState | null>(null);
   const [qrState, setQrState] = useState<{
     url: string;
     svg: string | null;
@@ -93,18 +111,18 @@ export function BookingWidgetDemoPage() {
   }, [venueSlug]);
 
   const embedCode = useMemo(() => {
-    const src = publicUrl ? `${publicUrl}?embed=1` : appUrl("/v/your-venue?embed=1");
-    const title = venueName
-      ? t("widgetDemo.embed.iframeTitle", { venue: venueName })
-      : t("widgetDemo.embed.iframeTitleFallback");
-    return `<iframe
-  src="${src}"
-  title="${title}"
-  width="100%"
-  height="720"
-  style="border: 0; border-radius: 12px;"
-  loading="lazy"
-></iframe>`;
+    const href = escapeHtml(publicUrl ?? appUrl("/v/your-venue"));
+    const label = escapeHtml(
+      venueName
+        ? t("widgetDemo.embed.buttonText", { venue: venueName })
+        : t("widgetDemo.embed.buttonTextFallback")
+    );
+    return `<a
+  href="${href}"
+  target="_blank"
+  rel="noopener noreferrer"
+  style="display: inline-block; padding: 12px 24px; background: #18181b; color: #ffffff; text-decoration: none; border-radius: 8px; font-family: system-ui, sans-serif; font-weight: 600;"
+>${label}</a>`;
   }, [publicUrl, venueName, t]);
 
   useEffect(() => {
@@ -124,15 +142,22 @@ export function BookingWidgetDemoPage() {
 
   const qrSvg = publicUrl && qrState?.url === publicUrl ? qrState.svg : null;
   const qrFailed = publicUrl && qrState?.url === publicUrl ? qrState.failed : false;
+  const linkCopyStatus: CopyStatus =
+    linkCopyState?.url === publicUrl ? linkCopyState.status : "idle";
+  const embedCopyStatus: CopyStatus =
+    embedCopyState?.url === publicUrl ? embedCopyState.status : "idle";
 
-  const copyText = useCallback(async (text: string, setStatus: (next: CopyStatus) => void) => {
-    try {
-      await navigator.clipboard.writeText(text);
-      setStatus("copied");
-    } catch {
-      setStatus("failed");
-    }
-  }, []);
+  const copyText = useCallback(
+    async (text: string, setStatus: (next: ScopedCopyState) => void) => {
+      try {
+        await navigator.clipboard.writeText(text);
+        setStatus({ url: publicUrl, status: "copied" });
+      } catch {
+        setStatus({ url: publicUrl, status: "failed" });
+      }
+    },
+    [publicUrl]
+  );
 
   const handleDownloadQr = useCallback(() => {
     if (!qrSvg || !venueSlug) return;
@@ -193,7 +218,7 @@ export function BookingWidgetDemoPage() {
                     <Button
                       variant="primary"
                       size="sm"
-                      onClick={() => void copyText(publicUrl, setLinkCopyStatus)}
+                      onClick={() => void copyText(publicUrl, setLinkCopyState)}
                     >
                       {t("widgetDemo.share.copyLink")}
                     </Button>
@@ -317,7 +342,7 @@ export function BookingWidgetDemoPage() {
 
       <Divider />
 
-      {/* Embed code */}
+      {/* Website button snippet */}
       <section>
         <Stack gap="md">
           <div className={styles.sectionHeading}>
@@ -330,12 +355,12 @@ export function BookingWidgetDemoPage() {
             <Stack gap="sm">
               <div className={styles.codeHeader}>
                 <Text variant="caption" color="tertiary">
-                  {t("widgetDemo.embed.iframeLabel")}
+                  {t("widgetDemo.embed.buttonLabel")}
                 </Text>
                 <Button
                   variant="secondary"
                   size="sm"
-                  onClick={() => void copyText(embedCode, setEmbedCopyStatus)}
+                  onClick={() => void copyText(embedCode, setEmbedCopyState)}
                 >
                   {t("widgetDemo.embed.copy")}
                 </Button>

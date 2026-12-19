@@ -5003,12 +5003,12 @@
     },
     "embed": {
       "title": "Código para integrar",
-      "iframeLabel": "Fragmento HTML iframe",
-      "iframeTitle": "Reservar una mesa en {{venue}}",
-      "iframeTitleFallback": "Reservar una mesa",
+      "buttonLabel": "Fragmento HTML de botón de reserva",
+      "buttonText": "Reservar en {{venue}}",
+      "buttonTextFallback": "Reservar una mesa",
       "copy": "Copiar código",
       "copied": "Código copiado al portapapeles.",
-      "note": "Pega este fragmento en cualquier página web para integrar tu flujo de reservas sin conflictos de CSS."
+      "note": "Pega este botón en Squarespace, Wix, WordPress o cualquier página web para abrir tu página de reservas con tu marca en una pestaña nueva."
     }
   },
   "menus": {

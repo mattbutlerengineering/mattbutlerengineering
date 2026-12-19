@@ -7,16 +7,25 @@ export interface QrSvgOptions {
 }
 
 /**
- * Generates an ISO-18004 scannable SVG QR code for `url` via the existing lazy-loaded
- * `qrcode` package (kept out of the initial entry chunk).
+ * Generates an ISO-18004 scannable SVG QR code for an `http:` or `https:` URL via
+ * the existing lazy-loaded `qrcode` package (kept out of the initial entry chunk).
  */
 export async function generateQrSvg(url: string, options: QrSvgOptions = {}): Promise<string> {
   const trimmed = url.trim();
   if (!trimmed) {
     throw new Error("QR code requires a non-empty URL.");
   }
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    throw new Error("QR code requires a valid http or https URL.");
+  }
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    throw new Error("QR code URL must use http or https protocol.");
+  }
   const { default: QRCode } = await import("qrcode");
-  return QRCode.toString(trimmed, {
+  return QRCode.toString(parsed.toString(), {
     type: "svg",
     width: options.width ?? DEFAULT_QR_WIDTH,
     margin: options.margin ?? QUIET_ZONE_MODULES,
@@ -35,7 +44,10 @@ export function downloadQrSvg(svg: string, filename: string): void {
   anchor.href = blobUrl;
   anchor.download = filename;
   document.body.appendChild(anchor);
-  anchor.click();
-  document.body.removeChild(anchor);
-  setTimeout(() => URL.revokeObjectURL(blobUrl), 0);
+  try {
+    anchor.click();
+  } finally {
+    anchor.remove();
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 0);
+  }
 }

@@ -226,22 +226,55 @@ describe("BookingWidgetDemoPage (Direct Booking & Share Kit #12873)", () => {
     );
   });
 
-  it("provides a real copyable iframe embed snippet pointing to the venue public URL", async () => {
+  it("provides a real copyable HTML Reserve button snippet pointing to the venue public URL (no blocked iframe)", async () => {
     renderPage();
 
     const embedCode = await screen.findByTestId("embed-code");
-    expect(embedCode.textContent).toContain("<iframe");
-    expect(embedCode.textContent).toContain("/v/downtown-grill?embed=1");
+    expect(embedCode.textContent).toContain("<a");
+    expect(embedCode.textContent).toContain('target="_blank"');
+    expect(embedCode.textContent).toContain('rel="noopener noreferrer"');
+    expect(embedCode.textContent).toContain("/v/downtown-grill");
+    expect(embedCode.textContent).toContain("Reserve at Downtown Grill");
+    expect(embedCode.textContent).not.toContain("<iframe");
     expect(embedCode.textContent).not.toContain("BookingWidget.init");
     expect(embedCode.textContent).not.toContain("widget.js");
 
     fireEvent.click(screen.getByRole("button", { name: /copy embed code/i }));
     await waitFor(() => {
-      expect(navigator.clipboard.writeText).toHaveBeenCalledWith(
-        expect.stringContaining("<iframe")
-      );
+      expect(navigator.clipboard.writeText).toHaveBeenCalledWith(expect.stringContaining("<a"));
     });
     expect(screen.getByText(/embed code copied/i)).toBeDefined();
+  });
+
+  it("escapes HTML special characters in venue names when generating the button snippet", async () => {
+    setSidebarVenue(0, {
+      name: 'Bistro "Prime" & <script>alert(1)</script> " onload="evil()',
+    });
+    renderPage();
+
+    const embedCode = await screen.findByTestId("embed-code");
+    const text = embedCode.textContent ?? "";
+    expect(text).toContain("&amp;");
+    expect(text).toContain("&quot;");
+    expect(text).toContain("&lt;script&gt;");
+    expect(text).not.toContain("<script>");
+    expect(text).not.toContain('" onload="');
+  });
+
+  it("resets copy confirmation banners when switching venues", async () => {
+    const view = renderPage();
+    await screen.findByTestId("direct-booking-share-kit");
+
+    fireEvent.click(screen.getByRole("button", { name: /copy link/i }));
+    await screen.findByText(/link copied/i);
+    fireEvent.click(screen.getByRole("button", { name: /copy embed code/i }));
+    await screen.findByText(/embed code copied/i);
+
+    setSidebarVenue(1);
+    view.rerender(<BookingWidgetDemoPage />);
+
+    expect(screen.queryByText(/link copied/i)).toBeNull();
+    expect(screen.queryByText(/embed code copied/i)).toBeNull();
   });
 
   it("removes the Coming Soon banner and legacy 3-icon feature cards", async () => {
@@ -263,16 +296,16 @@ describe("BookingWidgetDemoPage (Direct Booking & Share Kit #12873)", () => {
     );
   });
 
-  it("follows the sidebar venue: preview, share URL, and iframe snippet update when it changes", async () => {
+  it("follows the sidebar venue: preview, share URL, and embed snippet update when it changes", async () => {
     const view = renderPage();
     expect((await screen.findByTestId("booking-widget")).textContent).toBe("v-1");
-    expect(screen.getByTestId("embed-code").textContent).toContain("/v/downtown-grill?embed=1");
+    expect(screen.getByTestId("embed-code").textContent).toContain("/v/downtown-grill");
 
     setSidebarVenue(1);
     view.rerender(<BookingWidgetDemoPage />);
 
     expect(screen.getByTestId("booking-widget").textContent).toBe("v-2");
-    expect(screen.getByTestId("embed-code").textContent).toContain("/v/uptown-bistro?embed=1");
+    expect(screen.getByTestId("embed-code").textContent).toContain("/v/uptown-bistro");
     expect(screen.getByTestId("direct-booking-share-kit").textContent).toContain(
       "/v/uptown-bistro"
     );

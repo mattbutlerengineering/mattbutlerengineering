@@ -4880,12 +4880,12 @@
     },
     "embed": {
       "title": "Embed Code",
-      "iframeLabel": "HTML iframe snippet",
-      "iframeTitle": "Reserve a table at {{venue}}",
-      "iframeTitleFallback": "Reserve a table",
+      "buttonLabel": "HTML booking button snippet",
+      "buttonText": "Reserve at {{venue}}",
+      "buttonTextFallback": "Reserve a Table",
       "copy": "Copy embed code",
       "copied": "Embed code copied to clipboard.",
-      "note": "Paste this snippet into any webpage to embed your branded booking flow without CSS conflicts."
+      "note": "Paste this self-contained button into Squarespace, Wix, WordPress, or any webpage to open your branded booking page in a new tab."
     }
   },
   "menus": {

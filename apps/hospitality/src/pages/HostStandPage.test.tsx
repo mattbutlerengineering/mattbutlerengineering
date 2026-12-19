@@ -693,5 +693,36 @@ describe("HostStandPage", () => {
         });
       });
     });
+
+    it("syncs FloorPlanCanvas status color from table operational status after Seat walk-in and Mark dirty", async () => {
+      h.tables.mockReturnValue(ok([{ ...table, status: "AVAILABLE" as const }]));
+      const view = renderPage();
+      expect(screen.getByTestId("canvas").dataset.t1Status).toBe("none");
+
+      await userEvent.click(screen.getByRole("button", { name: "select-t1" }));
+      await userEvent.click(screen.getByRole("button", { name: /seat walk-in/i }));
+      expect(h.updateTableStatus).toHaveBeenCalledWith({ tableId: "t1", status: "OCCUPIED" });
+
+      // Simulate useTables refetch returning OCCUPIED
+      h.tables.mockReturnValue(ok([{ ...table, status: "OCCUPIED" as const }]));
+      view.rerender(
+        <MemoryRouter>
+          <HostStandPage />
+        </MemoryRouter>
+      );
+      expect(screen.getByTestId("canvas").dataset.t1Status).toBe("seated");
+
+      await userEvent.click(screen.getByRole("button", { name: /mark dirty/i }));
+      expect(h.updateTableStatus).toHaveBeenCalledWith({ tableId: "t1", status: "DIRTY" });
+
+      // Simulate useTables refetch returning DIRTY
+      h.tables.mockReturnValue(ok([{ ...table, status: "DIRTY" as const }]));
+      view.rerender(
+        <MemoryRouter>
+          <HostStandPage />
+        </MemoryRouter>
+      );
+      expect(screen.getByTestId("canvas").dataset.t1Status).toBe("needs-bussing");
+    });
   });
 });

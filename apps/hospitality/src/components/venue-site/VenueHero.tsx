@@ -125,7 +125,7 @@ export function VenueHero({ profile, name, operatingHours, ianaTimezone, now }: 
               variant="ghost"
               size="sm"
               aria-expanded={hoursExpanded}
-              aria-controls={hoursListId}
+              aria-controls={hoursExpanded ? hoursListId : undefined}
               onClick={() => setHoursExpanded((prev) => !prev)}
             >
               {hoursExpanded
