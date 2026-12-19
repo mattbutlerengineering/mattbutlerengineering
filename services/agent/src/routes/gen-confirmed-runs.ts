@@ -9,6 +9,7 @@
  * "running" then belongs to a process that is gone, so its write may have landed.
  */
 
+import type { ConfirmedRunStore, StoredRun } from "../lib/gen-confirmed-run-types.js";
 import { resultReportsFailure, resultReportsUnsureSave, savedOfResult } from "./gen-runner.js";
 import { NOT_EXECUTED, unsureFailure } from "./gen-tool-support.js";
 
@@ -36,25 +37,7 @@ function wontResend(failure: unknown): object {
 /** Runs a confirmed write, or answers with what the same action already did. */
 export type RunOnce = (input: unknown, execute: () => Promise<unknown>) => Promise<unknown>;
 
-/** One action's durable record. */
-export interface StoredRun {
-  readonly input: string;
-  /** The write has returned or thrown. */
-  readonly settled: boolean;
-  readonly outcome: unknown;
-}
-
-/** Durable record of confirmed writes, shared by every process and surviving restarts. */
-export interface ConfirmedRunStore {
-  /** Records the action as running, or returns the record already there. Atomic per key. */
-  readonly claim: (
-    key: string,
-    input: string
-  ) => Promise<{ readonly claimed: true } | { readonly claimed: false; readonly run: StoredRun }>;
-  readonly finish: (key: string, outcome: unknown) => Promise<void>;
-  /** Forgets the action, so it can run again. */
-  readonly release: (key: string) => Promise<void>;
-}
+export type { ConfirmedRunStore, StoredRun } from "../lib/gen-confirmed-run-types.js";
 
 interface Run {
   readonly at: number;

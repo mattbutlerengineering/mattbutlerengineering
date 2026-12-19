@@ -70,6 +70,10 @@ describe("listChatEvalFiles", () => {
     try {
       const dir = join(root, R);
       mkdirSync(dir, { recursive: true });
+      const libDir = join(root, "services/agent/src/lib");
+      mkdirSync(libDir, { recursive: true });
+      writeFileSync(join(libDir, "gen-config.ts"), "");
+      writeFileSync(join(libDir, "gen-config.test.ts"), "");
       for (const f of [
         "gen-agent-a.ts",
         "gen-agent-a.test.ts",
@@ -82,6 +86,7 @@ describe("listChatEvalFiles", () => {
         writeFileSync(join(dir, f), "");
       }
       expect(listChatEvalFiles(root)).toEqual([
+        "services/agent/src/lib/gen-config.ts",
         `${R}/gen-agent-a.ts`,
         `${R}/gen-provider.ts`,
         `${R}/gen-stream.ts`,

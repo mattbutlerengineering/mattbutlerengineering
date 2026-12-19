@@ -152,8 +152,8 @@ describe("service layering", () => {
       )
     ).toBe(false);
   });
-  it("flags services importing routes, as a warning", () => {
-    expect(rule("services-not-to-routes").severity).toBe("warn");
+  it("flags services importing routes, as an error", () => {
+    expect(rule("services-not-to-routes").severity).toBe("error");
     expect(
       violates(
         "services-not-to-routes",
