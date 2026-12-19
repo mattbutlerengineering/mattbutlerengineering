@@ -158,7 +158,7 @@ jobs:
       - name: Build rialto (styles + dist export required by rialto-web)
         run: pnpm build --filter @mattbutlerengineering/rialto
       - name: Install Playwright browsers
-        run: pnpm --dir apps/rialto-web exec playwright install --with-deps chromium
+        run: pnpm --dir apps/rialto-web exec playwright install --with-deps --only-shell chromium
       - name: Fetch the main-derived baseline
         # PRs compare against the screenshots main itself produced at the
         # nearest ancestor (scripts/visual-baselines.mjs). With no
@@ -368,7 +368,7 @@ jobs:
         # This step was 11.8 runner-min/day (p50 20 s, mean 32.8 s, max 486 s,
         # n=144 over 6.65 d). Nothing is skipped: a genuinely missing library
         # fails the test run below, where it is diagnosable. Refs #10009.
-        run: pnpm --dir apps/rialto-web exec playwright install chromium
+        run: pnpm --dir apps/rialto-web exec playwright install --only-shell chromium
       - name: Run functional e2e tests
         # The spec list is computed here, not enumerated — see the header
         # comment. Exclusions are explicit: visual.spec.ts belongs to the

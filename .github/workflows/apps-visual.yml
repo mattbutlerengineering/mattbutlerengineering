@@ -227,7 +227,7 @@ jobs:
       - name: Build the workspace dependencies marketing imports (dist exports)
         run: pnpm build --filter '@mbe/marketing^...'
       - name: Install Playwright browsers
-        run: pnpm --dir apps/marketing exec playwright install --with-deps chromium
+        run: pnpm --dir apps/marketing exec playwright install --with-deps --only-shell chromium
       - name: Fetch the main-derived baseline
         # PRs compare against the screenshots main itself produced at the
         # nearest ancestor (scripts/visual-baselines.mjs). With no
@@ -317,7 +317,7 @@ jobs:
       - name: Build hospitality's workspace dependencies (dist exports)
         run: pnpm build --filter '@mbe/hospitality^...'
       - name: Install Playwright browsers
-        run: pnpm --dir apps/hospitality exec playwright install --with-deps chromium
+        run: pnpm --dir apps/hospitality exec playwright install --with-deps --only-shell chromium
       - name: Fetch the main-derived baseline
         # PRs compare against the screenshots main itself produced at the
         # nearest ancestor (scripts/visual-baselines.mjs). With no
