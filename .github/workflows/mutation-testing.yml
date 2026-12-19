@@ -109,7 +109,7 @@ jobs:
         # `...` builds the service's transitive deps only, not the whole
         # workspace, so an unrelated package's TS error can't red this job —
         # the same scoping the Architecture Audit job uses.
-        run: pnpm build --filter @mbe/users-service... --filter @mbe/reservations-service...
+        run: pnpm build --filter @mbe/users-service... --filter @mbe/reservations-service... --filter @mbe/agent-service...
 
       - name: Run mutation tests
         run: pnpm test:mutations
@@ -153,6 +153,26 @@ jobs:
       - name: Write reservations mutation score to job summary
         if: always()
         run: node scripts/print-mutation-summary.mjs reports/mutation-reservations/mutation.json "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" services/reservations >> "$GITHUB_STEP_SUMMARY"
+
+      # Third scope (#12668): services/agent's form-fill write path. Same
+      # isolation as the reservations step: it never changes the users result.
+      - name: Run agent mutation tests
+        id: agent-run
+        if: always()
+        continue-on-error: true
+        run: tools/mutation-testing/node_modules/.bin/stryker run stryker.agent.config.mjs
+
+      - name: Upload agent mutation test results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mutation-report-agent
+          path: reports/mutation-agent/
+          retention-days: 30
+
+      - name: Write agent mutation score to job summary
+        if: always()
+        run: node scripts/print-mutation-summary.mjs reports/mutation-agent/mutation.json "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" services/agent >> "$GITHUB_STEP_SUMMARY"
 
       - name: Comment mutation score on PR
         # workflow_dispatch carries no implicit PR context (this workflow has
