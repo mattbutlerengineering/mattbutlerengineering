@@ -33,6 +33,7 @@ Rules are evaluated against the PR diff. Each rule maps a path glob (or a struct
 - Any change to `docs/SECURITY-AI.md` (this file's policy peer).
 - Any rotation of secrets, tokens, or API keys via repo changes (env templates, `wrangler.toml` bindings, `pulumi/Pulumi.prod.yaml`).
 - Any cross-cutting change touching ≥ 5 services or apps simultaneously (broad blast radius).
+- **#12685 out-of-band owner-approval gate** (#12679's threat model: a planted instruction in an issue or test file asking an agent to make one of these changes, which the issue/test author must not be able to authorize): any `.env`/`.env.*` file (including the checked-in `.env.example` templates); any file matching `payment(s)|webhook(s)|deposit(s)|stripe|charge(s)|refund(s)*.{ts,tsx,js,jsx}` (payment/payout destination code, wherever it lives — not just `services/*/src/routes|middleware`); `packages/agent-core/src/sandbox.ts` (the agent sandbox's outbound-host allowlist). Deterministic path rules in `scripts/tier-escalation.mjs`, same base-branch execution guarantee as the row above.
 
 ### T3 — sensitive
 
