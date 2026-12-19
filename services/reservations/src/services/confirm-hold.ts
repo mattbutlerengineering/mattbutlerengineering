@@ -139,10 +139,9 @@ async function memberWindowRefusal(venueId: string, guestEmail: string): Promise
 export async function confirmHold(input: ConfirmHoldInput): Promise<ConfirmHoldResult> {
   const { holdId, sessionId, guestDetails, userId, venueId, actor = SYSTEM_ACTOR } = input;
 
-  // Step 1: Look up hold (including the table's upgrade fee so paid seat selection enforces ADR-040).
+  // Step 1: Look up hold
   const hold = await prisma.reservationHold.findUnique({
     where: { id: holdId },
-    include: { table: { select: { upgradeFeeCents: true } } },
   });
 
   if (!hold) {
@@ -178,13 +177,14 @@ export async function confirmHold(input: ConfirmHoldInput): Promise<ConfirmHoldR
   // guest authorised is always linked or voided, never left authorised against a booking without it.
   const holdDeposit = await prisma.deposit.findUnique({ where: { holdId } });
   const authorised = holdDeposit?.status === "held";
-  const tableUpgradeFeeCents =
-    (hold as { table?: { upgradeFeeCents?: number | null } }).table?.upgradeFeeCents ?? 0;
+  // Read the fee snapshotted on the hold at creation time: "Any table" holds carry null (free),
+  // and mid-checkout table price edits cannot mutate an active hold (#12876).
+  const holdUpgradeFeeCents = (hold as { upgradeFeeCents?: number | null }).upgradeFeeCents ?? 0;
   // Public callers pass a boolean `depositRequired`; staff callers omit it (`undefined`).
   // A paid table upgrade requires payment on public confirms even when the venue's base deposit is off (#12876).
   const paymentRequired =
     Boolean(input.depositRequired) ||
-    (input.depositRequired !== undefined && tableUpgradeFeeCents > 0);
+    (input.depositRequired !== undefined && holdUpgradeFeeCents > 0);
   if (paymentRequired && !authorised && hold.expiresAt >= new Date()) {
     return refused({ kind: "payment_required" });
   }

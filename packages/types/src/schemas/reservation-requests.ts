@@ -382,6 +382,7 @@ export const CreateTableBodySchema = z
       .number()
       .int()
       .min(0)
+      .max(2_147_483_647)
       .nullable()
       .describe("Optional seat-selection upgrade fee in cents, or null for free")
       .optional(),
@@ -389,6 +390,7 @@ export const CreateTableBodySchema = z
       .number()
       .int()
       .min(0)
+      .max(2_147_483_647)
       .nullable()
       .describe("Optional minimum-spend guarantee in cents, or null for none")
       .optional(),
@@ -431,6 +433,7 @@ export const UpdateTableBodySchema = z
       .number()
       .int()
       .min(0)
+      .max(2_147_483_647)
       .nullable()
       .describe("Optional seat-selection upgrade fee in cents, or null to clear")
       .optional(),
@@ -438,6 +441,7 @@ export const UpdateTableBodySchema = z
       .number()
       .int()
       .min(0)
+      .max(2_147_483_647)
       .nullable()
       .describe("Optional minimum-spend guarantee in cents, or null to clear")
       .optional(),

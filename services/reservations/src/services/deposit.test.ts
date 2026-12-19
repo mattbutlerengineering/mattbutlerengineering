@@ -2627,10 +2627,20 @@ describe("calculateDepositAmount", () => {
     ).toBe(1500);
   });
 
-  it("rejects negative tableUpgradeFeeCents (#12876)", () => {
+  it("rejects negative or non-integer tableUpgradeFeeCents (#12876)", () => {
     expect(() =>
       calculateDepositAmount({ depositType: "flat", depositAmountCents: 2500 }, 2, {
         tableUpgradeFeeCents: -100,
+      })
+    ).toThrow(/upgrade/i);
+    expect(() =>
+      calculateDepositAmount({ depositType: "flat", depositAmountCents: 2500 }, 2, {
+        tableUpgradeFeeCents: 12.5,
+      })
+    ).toThrow(/upgrade/i);
+    expect(() =>
+      calculateDepositAmount({ depositType: "flat", depositAmountCents: 2500 }, 2, {
+        tableUpgradeFeeCents: Number.NaN,
       })
     ).toThrow(/upgrade/i);
   });

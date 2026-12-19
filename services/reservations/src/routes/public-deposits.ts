@@ -367,7 +367,7 @@ async function createHoldDeposit(
     guest: { email?: string; name?: string; phone?: string };
   }
 ) {
-  const { depositService, holdService, tableService } = fastify.services;
+  const { depositService, holdService } = fastify.services;
   const { policy, holdId, guest } = input;
 
   // Missing, expired and another venue's hold answer the same, so a hold id reveals nothing.
@@ -390,15 +390,15 @@ async function createHoldDeposit(
   }
 
   // The same verdict hold-confirm acts on, from the contact the guest has typed: a deposits-off
-  // venue still takes a deposit from a risky guest (#11764, #10479) or when the held table carries
-  // a seat-selection upgrade fee (#12876).
+  // venue still takes a deposit from a risky guest (#11764, #10479) or when the hold carries a
+  // snapshotted seat-selection upgrade fee (#12876). "Any table" holds always carry null (free).
   const baseRequired =
     policy.depositAmountCents !== null &&
     (await rebookRequiresDeposit(policy.id, {
       guestEmail: guest.email ?? null,
       guestPhone: guest.phone ?? null,
     }));
-  const upgradeFeeCents = await resolveTableUpgradeFeeCents(tableService, hold.tableId);
+  const upgradeFeeCents = Math.max(0, hold.upgradeFeeCents ?? 0);
   if (!baseRequired && upgradeFeeCents <= 0) {
     return reply
       .status(422)

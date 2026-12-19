@@ -122,6 +122,13 @@ export interface BookingFlowData {
    * truth the step set and indicator derive from.
    */
   depositRequired: boolean;
+  /**
+   * True ONLY when the server answered 402 for a booking on a venue whose general
+   * deposit policy is disabled (e.g. risky-guest override). Distinct from
+   * `depositRequired`, which is also true when a paid table upgrade triggers
+   * payment without the disabled venue base deposit applying (#12876).
+   */
+  serverRequiresBaseDeposit: boolean;
   depositPaymentIntentId: string | null;
   waitlistResult: WaitlistResult | null;
   /**
@@ -172,7 +179,7 @@ type BookingFlowAction =
   | { type: "CONFIRM_START" }
   | { type: "CONFIRM_SUCCESS_NO_DEPOSIT"; reservation: Reservation; manageToken: string | null }
   /** Payment comes before confirmation (ADR-040): the hold is kept while the deposit is taken. */
-  | { type: "GO_TO_PAYMENT" }
+  | { type: "GO_TO_PAYMENT"; serverRequiresBaseDeposit: boolean }
   /** Starting payment extends the hold once; the server answers with its new expiry. */
   | { type: "HOLD_EXTENDED"; expiresAt: string }
   | {
@@ -228,6 +235,7 @@ const INITIAL_DATA: BookingFlowData = {
   confirmError: null,
   depositConfig: null,
   depositRequired: false,
+  serverRequiresBaseDeposit: false,
   depositPaymentIntentId: null,
   waitlistResult: null,
   venueConfig: null,
@@ -337,6 +345,7 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
           closedMidBooking: null,
           tableChoice: null,
           selectedTableUpgradeFeeCents: null,
+          serverRequiresBaseDeposit: false,
         },
       };
 
@@ -353,6 +362,7 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
           closedMidBooking: null,
           tableChoice: null,
           selectedTableUpgradeFeeCents: null,
+          serverRequiresBaseDeposit: false,
         },
       };
 
@@ -438,6 +448,7 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
           tableChoice: null,
           selectedTableUpgradeFeeCents: action.upgradeFeeCents,
           depositRequired: action.depositRequired,
+          serverRequiresBaseDeposit: false,
         },
       };
 
@@ -479,6 +490,7 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
           confirmLoading: false,
           confirmError: null,
           depositRequired: false,
+          serverRequiresBaseDeposit: false,
         },
       };
 
@@ -486,7 +498,13 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
       // The hold stays: it is what keeps the table while the guest pays (ADR-040).
       return {
         step: "payment",
-        data: { ...state.data, confirmLoading: false, confirmError: null, depositRequired: true },
+        data: {
+          ...state.data,
+          confirmLoading: false,
+          confirmError: null,
+          depositRequired: true,
+          serverRequiresBaseDeposit: action.serverRequiresBaseDeposit,
+        },
       };
 
     case "HOLD_EXTENDED":
@@ -557,6 +575,7 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
           hold: null,
           holdError: action.error,
           selectedTableUpgradeFeeCents: null,
+          serverRequiresBaseDeposit: false,
           slotsLoading: true,
         },
       };
@@ -1056,10 +1075,11 @@ export function useBookingFlow({
       const holdId = flowState.data.hold.id;
 
       // Payment comes before confirmation (ADR-040). When the venue's own policy already says a
-      // deposit is due, take it on the hold: nothing is confirmed until it is authorised.
+      // deposit is due (or a paid table upgrade was chosen), take it on the hold: nothing is
+      // confirmed until it is authorised.
       if (flowState.data.depositRequired) {
         dispatch({ type: "SET_GUEST_DETAILS", details });
-        dispatch({ type: "GO_TO_PAYMENT" });
+        dispatch({ type: "GO_TO_PAYMENT", serverRequiresBaseDeposit: false });
         return;
       }
 
@@ -1100,7 +1120,7 @@ export function useBookingFlow({
             return;
           }
           dispatch({ type: "SET_GUEST_DETAILS", details });
-          dispatch({ type: "GO_TO_PAYMENT" });
+          dispatch({ type: "GO_TO_PAYMENT", serverRequiresBaseDeposit: true });
           return;
         }
         const closure = outsideAvailabilityMessage(err);

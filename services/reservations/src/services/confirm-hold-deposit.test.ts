@@ -325,8 +325,8 @@ describe("confirmHold: deposit before confirm (ADR-040)", () => {
     );
   });
 
-  it("refuses with payment_required on a public confirm when the held table has upgradeFeeCents > 0 even if venue depositRequired is false (#12876)", async () => {
-    const hold = makeHold({ table: { upgradeFeeCents: 2000 } });
+  it("refuses with payment_required on a public confirm when the hold carries a snapshotted upgradeFeeCents > 0 even if venue depositRequired is false (#12876)", async () => {
+    const hold = makeHold({ upgradeFeeCents: 2000 });
     vi.mocked(prisma.reservationHold.findUnique).mockResolvedValueOnce(hold as never);
     vi.mocked(prisma.deposit.findUnique).mockResolvedValueOnce(null);
 
@@ -334,5 +334,21 @@ describe("confirmHold: deposit before confirm (ADR-040)", () => {
 
     expect(result).toMatchObject({ success: false, refusal: { kind: "payment_required" } });
     expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("allows an 'Any table' hold (upgradeFeeCents: null) to confirm without payment on a deposits-off venue even if its table is priced (#12876)", async () => {
+    const hold = makeHold({ upgradeFeeCents: null });
+    const create = vi.fn().mockResolvedValue(reservationRow(hold));
+    const holdDelete = vi.fn().mockResolvedValue(undefined);
+    vi.mocked(prisma.reservationHold.findUnique).mockResolvedValueOnce(hold as never);
+    vi.mocked(prisma.deposit.findUnique).mockResolvedValueOnce(null);
+    vi.mocked(prisma.$transaction).mockImplementationOnce(
+      async (fn: (tx: any) => Promise<unknown>) => fn(makeTx(create, vi.fn(), holdDelete))
+    );
+
+    const result = await confirm({ depositRequired: false });
+
+    expect(result.success).toBe(true);
+    expect(create).toHaveBeenCalledTimes(1);
   });
 });

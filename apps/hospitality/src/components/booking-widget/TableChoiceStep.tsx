@@ -215,7 +215,13 @@ export function TableChoiceStep({
                 </Text>
                 <Text as="span" className={styles.meta}>
                   {t("bookingWidget.tableChoice.seats", { count: table.capacity })}
-                  {table.features.length > 0 ? ` · ${table.features.join(", ")}` : ""}
+                  {table.features.length > 0
+                    ? ` · ${table.features
+                        .map((feature) =>
+                          t(`floorPlan.editor.feature.${feature}`, { defaultValue: feature })
+                        )
+                        .join(", ")}`
+                    : ""}
                 </Text>
                 {(upgrade || minSpend || anyTablePriced) && (
                   <Text as="span" className={styles.badges}>

@@ -1342,9 +1342,9 @@ export function calculateDepositAmount(
   options?: CalculateDepositAmountOptions
 ): number {
   const upgradeFeeCents = options?.tableUpgradeFeeCents ?? 0;
-  if (upgradeFeeCents < 0) {
+  if (!Number.isInteger(upgradeFeeCents) || upgradeFeeCents < 0) {
     throw new Error(
-      `Invalid table upgrade fee: tableUpgradeFeeCents cannot be negative (got ${upgradeFeeCents})`
+      `Invalid table upgrade fee: tableUpgradeFeeCents must be a non-negative integer (got ${upgradeFeeCents})`
     );
   }
   const baseApplies = options?.baseApplies ?? true;

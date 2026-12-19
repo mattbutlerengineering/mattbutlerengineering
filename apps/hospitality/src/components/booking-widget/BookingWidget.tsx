@@ -161,7 +161,7 @@ export function BookingWidget({
     depositConfig: data.depositConfig,
     venueSlug,
     stripePublishableKey,
-    serverRequiresDeposit: data.depositRequired,
+    serverRequiresDeposit: data.serverRequiresBaseDeposit,
     tableUpgradeFeeCents: data.selectedTableUpgradeFeeCents,
     partySize: data.partySize,
     currency: data.venueConfig?.currencyCode,

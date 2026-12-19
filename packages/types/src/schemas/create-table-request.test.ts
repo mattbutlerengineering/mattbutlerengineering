@@ -55,12 +55,21 @@ describe("CreateTableBodySchema (#7321)", () => {
     expect(CreateTableBodySchema.safeParse({ ...base, tableNumber: 12 }).success).toBe(false);
     expect(CreateTableBodySchema.safeParse({ ...base, upgradeFeeCents: -1 }).success).toBe(false);
     expect(CreateTableBodySchema.safeParse({ ...base, upgradeFeeCents: 12.5 }).success).toBe(false);
+    expect(
+      CreateTableBodySchema.safeParse({ ...base, upgradeFeeCents: 2_147_483_647 }).success
+    ).toBe(true);
+    expect(
+      CreateTableBodySchema.safeParse({ ...base, upgradeFeeCents: 2_147_483_648 }).success
+    ).toBe(false);
     expect(CreateTableBodySchema.safeParse({ ...base, minimumSpendCents: -100 }).success).toBe(
       false
     );
     expect(CreateTableBodySchema.safeParse({ ...base, minimumSpendCents: 99.9 }).success).toBe(
       false
     );
+    expect(
+      CreateTableBodySchema.safeParse({ ...base, minimumSpendCents: 2_147_483_648 }).success
+    ).toBe(false);
     expect(
       CreateTableBodySchema.safeParse({ ...base, shapeMetadata: { shape: "hexagon" } }).success
     ).toBe(false);

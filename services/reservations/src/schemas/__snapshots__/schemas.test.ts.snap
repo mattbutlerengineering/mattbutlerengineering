@@ -344,7 +344,7 @@ exports[`Reservation service schemas > FloorPlanSchema matches snapshot 1`] = `
           "minimumSpendCents": {
             "anyOf": [
               {
-                "maximum": 9007199254740991,
+                "maximum": 2147483647,
                 "minimum": 0,
                 "type": "integer",
               },
@@ -431,7 +431,7 @@ exports[`Reservation service schemas > FloorPlanSchema matches snapshot 1`] = `
           "upgradeFeeCents": {
             "anyOf": [
               {
-                "maximum": 9007199254740991,
+                "maximum": 2147483647,
                 "minimum": 0,
                 "type": "integer",
               },
@@ -923,7 +923,7 @@ exports[`Reservation service schemas > ReservationSchema matches snapshot 1`] = 
         "minimumSpendCents": {
           "anyOf": [
             {
-              "maximum": 9007199254740991,
+              "maximum": 2147483647,
               "minimum": 0,
               "type": "integer",
             },
@@ -1010,7 +1010,7 @@ exports[`Reservation service schemas > ReservationSchema matches snapshot 1`] = 
         "upgradeFeeCents": {
           "anyOf": [
             {
-              "maximum": 9007199254740991,
+              "maximum": 2147483647,
               "minimum": 0,
               "type": "integer",
             },
@@ -1144,7 +1144,7 @@ exports[`Reservation service schemas > TableSchema matches snapshot 1`] = `
     "minimumSpendCents": {
       "anyOf": [
         {
-          "maximum": 9007199254740991,
+          "maximum": 2147483647,
           "minimum": 0,
           "type": "integer",
         },
@@ -1231,7 +1231,7 @@ exports[`Reservation service schemas > TableSchema matches snapshot 1`] = `
     "upgradeFeeCents": {
       "anyOf": [
         {
-          "maximum": 9007199254740991,
+          "maximum": 2147483647,
           "minimum": 0,
           "type": "integer",
         },

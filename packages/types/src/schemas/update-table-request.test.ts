@@ -54,8 +54,13 @@ describe("UpdateTableBodySchema (#7319)", () => {
     expect(UpdateTableBodySchema.safeParse({ tableNumber: 12 }).success).toBe(false);
     expect(UpdateTableBodySchema.safeParse({ upgradeFeeCents: -1 }).success).toBe(false);
     expect(UpdateTableBodySchema.safeParse({ upgradeFeeCents: 10.5 }).success).toBe(false);
+    expect(UpdateTableBodySchema.safeParse({ upgradeFeeCents: 2_147_483_647 }).success).toBe(true);
+    expect(UpdateTableBodySchema.safeParse({ upgradeFeeCents: 2_147_483_648 }).success).toBe(false);
     expect(UpdateTableBodySchema.safeParse({ minimumSpendCents: -50 }).success).toBe(false);
     expect(UpdateTableBodySchema.safeParse({ minimumSpendCents: 50.25 }).success).toBe(false);
+    expect(UpdateTableBodySchema.safeParse({ minimumSpendCents: 2_147_483_648 }).success).toBe(
+      false
+    );
   });
 
   it("stays assignable to UpdateTableRequest, so schema/type drift is a compile error", () => {

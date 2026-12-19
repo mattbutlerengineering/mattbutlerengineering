@@ -202,6 +202,8 @@ describe("BookingWidget", () => {
       getTimeSlots: vi.fn(),
       // Public slug-scoped route — what the widget calls for slots.
       getPublicAvailability: vi.fn().mockResolvedValue({ data: [] }),
+      // Public table map — off by default unless a test turns Choose Your Table on.
+      getPublicTableMap: vi.fn().mockResolvedValue({ enabled: false, tables: [] }),
       // Public closed-dates listing — read once on mount for the calendar.
       getClosedDates: vi.fn(),
     },
@@ -1499,6 +1501,93 @@ describe("BookingWidget", () => {
         "tok-live-claim"
       );
       expect(mockApi.holds.setSessionId).toHaveBeenCalledWith("sess-from-status");
+    });
+  });
+
+  describe("paid table upgrades with configured-but-disabled venue deposit (#12876)", () => {
+    it("shows only the $15.00 table upgrade fee (not $40.00) when venue deposit is disabled", async () => {
+      mockApi.venues.getPublicConfig.mockResolvedValue({
+        name: "The Oak Table",
+        slug: "the-oak-table",
+        ianaTimezone: "UTC",
+        currencyCode: "USD",
+        operatingHours: null,
+        settings: {},
+        deposit: {
+          enabled: false,
+          depositType: "flat",
+          amountCents: 2500,
+          freeCancellationHours: 24,
+          lateCancellationFeePercent: 50,
+          noShowFeePercent: 100,
+        },
+      });
+      mockApi.availability.getPublicAvailability.mockResolvedValue({
+        data: [{ time: `${FUTURE_DATE}T19:00:00.000Z`, available: true }],
+      });
+      mockApi.availability.getPublicTableMap.mockResolvedValue({
+        enabled: true,
+        tables: [
+          {
+            id: "tbl-window",
+            name: "Window 1",
+            shapeMetadata: null,
+            capacity: 4,
+            features: ["window"],
+            upgradeFeeCents: 1500,
+            minimumSpendCents: null,
+            available: true,
+          },
+        ],
+      });
+      mockApi.holds.createForVenue.mockResolvedValue({
+        hold: {
+          id: "hold-upgrade-1",
+          venueId: "v1",
+          tableId: "tbl-window",
+          date: FUTURE_DATE,
+          startTime: `${FUTURE_DATE}T19:00:00.000Z`,
+          endTime: `${FUTURE_DATE}T20:30:00.000Z`,
+          partySize: 2,
+          sessionId: "sess-upgrade",
+          expiresAt: new Date(FIXED_NOW.getTime() + 10 * 60_000).toISOString(),
+          createdAt: FIXED_NOW.toISOString(),
+          upgradeFeeCents: 1500,
+        },
+        sessionId: "sess-upgrade",
+      });
+
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      render(
+        <QueryClientProvider client={client}>
+          <BookingWidget
+            venueId="v1"
+            venueSlug="the-oak-table"
+            venueTimezone="UTC"
+            stripePublishableKey="pk_test_123"
+          />
+        </QueryClientProvider>
+      );
+
+      fireEvent.change(screen.getByLabelText("Date"), { target: { value: FUTURE_DATE } });
+      fireEvent.click(screen.getByText("Find Available Times"));
+      fireEvent.click(await screen.findByRole("button", { name: /7:00 PM/ }));
+
+      // Select Window 1 in Choose Your Table and confirm
+      const tableOption = await screen.findByRole("button", { name: /Window 1/ });
+      fireEvent.click(tableOption);
+      fireEvent.click(screen.getByRole("button", { name: "Confirm this table" }));
+
+      // Fill guest details and proceed to PaymentStep
+      await screen.findByLabelText("Name");
+      fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Ada Guest" } });
+      fireEvent.change(screen.getByLabelText("Email"), { target: { value: "ada@example.com" } });
+      fireEvent.click(screen.getByRole("button", { name: "Complete Reservation" }));
+
+      // PaymentStep must display $15.00 (upgrade fee only), NEVER $40.00 ($25 disabled base + $15 upgrade)
+      await screen.findByTestId("stripe-elements");
+      expect(screen.getByRole("button", { name: /\$15\.00/ })).toBeInTheDocument();
+      expect(screen.queryByText(/\$40\.00/)).toBeNull();
     });
   });
 });

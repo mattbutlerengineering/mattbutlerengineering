@@ -188,8 +188,53 @@ describe("buildTableUpdate — upgrade pricing (#12876)", () => {
     });
   });
 
-  it.each(["-5", "abc", "10.123"])("omits an invalid pricing value %o", (raw) => {
-    const blank = tableToFormValues(TABLE);
-    expect(buildTableUpdate(blank, { ...blank, upgradeFee: raw, minimumSpend: raw })).toEqual({});
+  it.each(["-5", "abc", "10.123", "21474836.48"])(
+    "omits an invalid USD pricing value %o",
+    (raw) => {
+      const blank = tableToFormValues(TABLE, "USD");
+      expect(
+        buildTableUpdate(blank, { ...blank, upgradeFee: raw, minimumSpend: raw }, "USD")
+      ).toEqual({});
+    }
+  );
+
+  it("handles 0-decimal currencies (JPY) without scaling by 100 and rejects fractional inputs (#12876)", () => {
+    const seeded = tableToFormValues(
+      { ...TABLE, upgradeFeeCents: 1500, minimumSpendCents: 10000 },
+      "JPY"
+    );
+    expect(seeded.upgradeFee).toBe("1500");
+    expect(seeded.minimumSpend).toBe("10000");
+
+    expect(
+      buildTableUpdate(seeded, { ...seeded, upgradeFee: "2000", minimumSpend: "15000" }, "JPY")
+    ).toEqual({
+      upgradeFeeCents: 2000,
+      minimumSpendCents: 15000,
+    });
+
+    // Fractional yen is rejected
+    expect(buildTableUpdate(seeded, { ...seeded, upgradeFee: "1500.5" }, "JPY")).toEqual({});
+    // Postgres INT4 upper bound enforced
+    expect(buildTableUpdate(seeded, { ...seeded, upgradeFee: "2147483648" }, "JPY")).toEqual({});
+  });
+
+  it("handles 3-decimal currencies (KWD) with exact fils conversion (#12876)", () => {
+    const seeded = tableToFormValues(
+      { ...TABLE, upgradeFeeCents: 2500, minimumSpendCents: 12345 },
+      "KWD"
+    );
+    expect(seeded.upgradeFee).toBe("2.500");
+    expect(seeded.minimumSpend).toBe("12.345");
+
+    expect(
+      buildTableUpdate(seeded, { ...seeded, upgradeFee: "3.125", minimumSpend: "20" }, "KWD")
+    ).toEqual({
+      upgradeFeeCents: 3125,
+      minimumSpendCents: 20000,
+    });
+
+    // 4 decimal places rejected for KWD
+    expect(buildTableUpdate(seeded, { ...seeded, upgradeFee: "3.1255" }, "KWD")).toEqual({});
   });
 });
