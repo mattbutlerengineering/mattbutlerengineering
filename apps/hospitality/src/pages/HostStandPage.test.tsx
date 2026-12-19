@@ -70,6 +70,7 @@ vi.mock("../components/floor-plan", () => ({
     tableStatuses,
     focusTableId,
     onCandidateKey,
+    suggestedTables,
   }: {
     focusTableId?: string | null;
     onCandidateKey?: (action: "next" | "prev" | "place" | "cancel") => void;
@@ -80,6 +81,7 @@ vi.mock("../components/floor-plan", () => ({
     readOnly?: boolean;
     presence?: ReadonlyMap<string, unknown>;
     onTableFocus?: (id: string | null) => void;
+    suggestedTables?: readonly { tableId: string; rank: number; reason: string }[];
   }) => (
     <div
       data-testid="canvas"
@@ -87,6 +89,11 @@ vi.mock("../components/floor-plan", () => ({
       data-readonly={String(!!readOnly)}
       data-presence={presence ? String(presence.size) : "none"}
       data-candidates={dragCandidateTableIds ? [...dragCandidateTableIds].join(",") : "none"}
+      data-suggested={
+        suggestedTables && suggestedTables.length > 0
+          ? suggestedTables.map((s) => `${s.rank}:${s.tableId}`).join(",")
+          : "none"
+      }
       data-t1-status={tableStatuses?.get("t1") ?? "none"}
       data-focus={focusTableId ?? "none"}
       data-keys={onCandidateKey ? "on" : "off"}
@@ -524,6 +531,66 @@ describe("HostStandPage", () => {
         )
       );
       expect(h.seatReservation).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe("suggested tables", () => {
+    const t4 = {
+      ...table,
+      id: "t4",
+      name: "T4",
+      tableNumber: "T4",
+      capacity: 4,
+      minCovers: 1,
+      maxCovers: 4,
+      sectionId: "sec-quiet",
+    } as Table;
+    const t6 = {
+      ...table,
+      id: "t6",
+      name: "T6",
+      tableNumber: "T6",
+      capacity: 6,
+      minCovers: 1,
+      maxCovers: 6,
+      sectionId: "sec-busy",
+    } as Table;
+    const t2 = {
+      ...table,
+      id: "t2",
+      name: "T2",
+      tableNumber: "T2",
+      capacity: 2,
+      minCovers: 1,
+      maxCovers: 2,
+      sectionId: "sec-quiet",
+    } as Table;
+
+    it("highlights top pick and runner-up on the floor plan with one-line reasons and seats on click", async () => {
+      h.tables.mockReturnValue(ok([t6, t4, t2]));
+      h.waitlist.mockReturnValue(ok([maya]));
+      renderPage();
+
+      expect(screen.getByTestId("canvas").dataset.suggested).toBe("1:t4,2:t6");
+      const strip = screen.getByTestId("suggested-tables");
+      expect(strip).toHaveTextContent("T4");
+      expect(strip).toHaveTextContent("T6");
+      expect(strip).toHaveTextContent(/exact fit/i);
+
+      // Clicking the runner-up opens the same SeatDialog (host can pick runner-up or any other table)
+      await userEvent.click(screen.getByRole("radio", { name: /T6/ }));
+      expect(screen.getByRole("dialog", { name: "Seat Maya, party of 4, at T6" })).toBeTruthy();
+    });
+
+    it("updates suggestions when the host selects another waiting party", async () => {
+      const couple = { ...maya, id: "w2", guestName: "Sam", partySize: 2, position: 2 };
+      h.tables.mockReturnValue(ok([t6, t4, t2]));
+      h.waitlist.mockReturnValue(ok([maya, couple]));
+      renderPage();
+
+      expect(screen.getByTestId("canvas").dataset.suggested).toBe("1:t4,2:t6");
+      await userEvent.click(screen.getByTestId("waitlist-row-w2"));
+      expect(screen.getByTestId("canvas").dataset.suggested).toBe("1:t2,2:t4");
     });
   });
 });

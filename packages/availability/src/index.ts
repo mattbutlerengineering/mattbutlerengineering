@@ -149,3 +149,17 @@ export {
   type RebookReservation,
   type RebookResult,
 } from "./rebook.js";
+export {
+  DEFAULT_SUGGESTION_LIMIT,
+  DEFAULT_TURN_BUFFER_MINUTES,
+  inferGuestUsualTableId,
+  suggestTables,
+  type SectionLoad,
+  type SuggestBooking,
+  type SuggestGuestPreference,
+  type SuggestTableCandidate,
+  type SuggestTablesInput,
+  type SuggestionReason,
+  type SuggestionReasonCode,
+  type TableSuggestion,
+} from "./suggest-table.js";

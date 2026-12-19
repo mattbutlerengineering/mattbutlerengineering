@@ -105,9 +105,9 @@
       "limit": "3.4 kB"
     },
     {
-      "name": "Host stand page (read-only live floor plan, waitlist and arrivals panel, minute clock, presence rings; 2.82 kB measured in #12381; 3.97 kB once the seat drag, confirm dialog and optimistic rollback joined it, #12382; 5.69 kB once the Seat at control, keyboard pick-up and arrival Seat joined it, #12383; 6.68 kB once the text-first action, its confirm step, the claim countdown badge and the notify hook joined it, #12384)",
+      "name": "Host stand page (read-only live floor plan, waitlist and arrivals panel, minute clock, presence rings; 2.82 kB measured in #12381; 3.97 kB once the seat drag, confirm dialog and optimistic rollback joined it, #12382; 5.69 kB once the Seat at control, keyboard pick-up and arrival Seat joined it, #12383; 6.68 kB once the text-first action, its confirm step, the claim countdown badge and the notify hook joined it, #12384; 7.14 kB once the suggested-table top-pick/runner-up highlight and party selection joined it, #12760)",
       "path": "dist/assets/HostStandPage-*.js",
-      "limit": "6.8 kB"
+      "limit": "7.4 kB"
     },
     {
       "name": "Schedule form parts (shared by the availability drawers, day editor and quick setup)",

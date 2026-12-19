@@ -5625,5 +5625,30 @@
       "seatLabel": "Seat {{name}}, party of {{size}}",
       "notSeatable": "{{name}} can't be seated: the reservation is no longer active."
     }
+  },
+  "suggestedTable": {
+    "heading": "Suggested tables",
+    "forParty": "Suggested for {{name}} ({{size}})",
+    "topPick": "Top pick",
+    "runnerUp": "Runner-up",
+    "selectAria": "{{rank}}: {{table}} — {{reason}}",
+    "reason": {
+      "usualTable": "Guest's usual table",
+      "matchesPreference": "Matches {{preference}} preference",
+      "preferredSection": "In preferred section",
+      "exactFitQuietSection": "Exact fit · quieter section",
+      "exactFitClear": "Exact fit · open after",
+      "exactFitBeforeNext": "Exact fit · free {{minutes}} min before next booking",
+      "exactFit": "Exact fit",
+      "bestFitQuietSection_one": "Smallest fit (+{{count}} seat) · quieter section",
+      "bestFitQuietSection_other": "Smallest fit (+{{count}} seats) · quieter section",
+      "bestFitClear_one": "Smallest fit (+{{count}} seat) · open after",
+      "bestFitClear_other": "Smallest fit (+{{count}} seats) · open after",
+      "bestFitBeforeNext_one": "Smallest fit (+{{count}} seat) · {{minutes}} min before next booking",
+      "bestFitBeforeNext_other": "Smallest fit (+{{count}} seats) · {{minutes}} min before next booking",
+      "bestFit_one": "Smallest fit (+{{count}} seat)",
+      "bestFit_other": "Smallest fit (+{{count}} seats)",
+      "tightTurn": "Tight turn — next booking in {{minutes}} min"
+    }
   }
 }
