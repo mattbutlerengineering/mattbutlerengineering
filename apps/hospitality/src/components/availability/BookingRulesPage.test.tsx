@@ -153,4 +153,11 @@ describe("BookingRulesPage", () => {
     expect(screen.getByText("Set a cap to use a window.")).toBeInTheDocument();
     expect(save()).toBeDisabled();
   });
+
+  it("renders the Deposits & No-Show Protection policy card (#12868)", () => {
+    renderPage(null);
+    expect(
+      screen.getByRole("heading", { name: /deposits & no-show protection/i })
+    ).toBeInTheDocument();
+  });
 });

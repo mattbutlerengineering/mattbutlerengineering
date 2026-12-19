@@ -22,6 +22,7 @@ import {
   type BookingRulesForm,
 } from "./booking-rules.js";
 import { useDraftGuard } from "./use-draft-guard.js";
+import { DepositPolicyCard } from "./DepositPolicyCard.js";
 import styles from "./ScheduleFormParts.module.css";
 import pageStyles from "./BookingRulesPage.module.css";
 
@@ -188,6 +189,7 @@ export function BookingRulesPage({ onClose }: BookingRulesPageProps) {
             {t("availabilitySchedules.save")}
           </Button>
         </div>
+        <DepositPolicyCard key={selectedVenueId ?? "none"} />
       </div>
       {/* After the page, so its prompt opens above it. */}
       {guard.element}
