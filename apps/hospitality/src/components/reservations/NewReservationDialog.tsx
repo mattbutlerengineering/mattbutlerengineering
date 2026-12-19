@@ -30,6 +30,7 @@ import { FilledField } from "../form-chat/FilledField.js";
 import { FormChatPanel } from "../form-chat/FormChatPanel.js";
 import { FormChatToggle } from "../form-chat/FormChatToggle.js";
 import { useFormChat } from "../form-chat/useFormChat.js";
+import { useFormOffer } from "../form-chat/useFormOffer.js";
 import { createNewReservationChatAdapter } from "./new-reservation-chat-adapter.js";
 import { OccasionSeatingFields } from "./OccasionSeatingFields.js";
 import { OpenTimesStrip } from "./OpenTimesStrip.js";
@@ -276,6 +277,7 @@ export function NewReservationDialog({
     handlePick,
   });
   const chat = useFormChat(chatAdapter, venueId);
+  const offerNote = useFormOffer(chatAdapter, chat);
   const filled = chat.marks.isFilled;
   const showChat = chat.open || chat.asideReason !== undefined;
 
@@ -396,6 +398,11 @@ export function NewReservationDialog({
             <div className={styles.header}>
               <FormChatToggle chat={chat} />
             </div>
+            {offerNote && (
+              <Text role="status" variant="caption" color="secondary">
+                {offerNote}
+              </Text>
+            )}
 
             {validationError && (
               <div role="alert" aria-live="assertive" className={styles.errorBanner}>
