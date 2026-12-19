@@ -12,6 +12,7 @@ import { assertBookable } from "./assert-bookable.js";
 import { bookSlot } from "./book-slot.js";
 import { isTableInVenue, loadTableFit } from "./table-venue.js";
 import { refused, type Refused } from "./booking-refusal.js";
+import { releaseExpiringHolds } from "./hold-expiry.js";
 
 const BOOKING_WINDOW_ERROR = "Requested time is outside the venue's booking window";
 
@@ -34,6 +35,9 @@ function mapPrismaHold(hold: PrismaHold): ReservationHold {
 }
 
 export type CreateHoldResult = { success: true; hold: ReservationHold } | Refused;
+
+/** How long a hold lasts once the guest starts paying: the one extension (ADR-040). */
+const PAYMENT_HOLD_MINUTES = 10;
 
 const unavailable = (detail: string) => refused({ kind: "unavailable", detail });
 
@@ -180,6 +184,22 @@ export const holdService = {
   },
 
   /**
+   * Resets a live hold's expiry to {@link PAYMENT_HOLD_MINUTES} from now, for the session that
+   * owns it. The caller guarantees this runs once per hold (the hold's deposit row is unique).
+   * Returns null when the hold is gone, not the caller's, or already ran out.
+   */
+  async extendForPayment(id: string, sessionId: string): Promise<ReservationHold | null> {
+    const now = new Date();
+    const { count } = await prisma.reservationHold.updateMany({
+      where: { id, sessionId, expiresAt: { gt: now } },
+      data: { expiresAt: new Date(now.getTime() + PAYMENT_HOLD_MINUTES * 60 * 1000) },
+    });
+    if (count === 0) return null;
+    const hold = await prisma.reservationHold.findUnique({ where: { id } });
+    return hold ? mapPrismaHold(hold) : null;
+  },
+
+  /**
    * Gets a hold by ID.
    */
   async getById(id: string): Promise<ReservationHold | null> {
@@ -191,7 +211,8 @@ export const holdService = {
 
     // Check if expired
     if (hold.expiresAt < new Date()) {
-      // Clean up expired hold
+      // Release any deposit the guest authorised, then clean up the expired hold
+      await releaseExpiringHolds([{ id, venueId: hold.venueId }]);
       await prisma.reservationHold.delete({ where: { id } });
       return null;
     }
@@ -250,6 +271,11 @@ export const holdService = {
    * Called opportunistically on ~1% of requests.
    */
   async cleanupExpired(): Promise<number> {
+    const expired = await prisma.reservationHold.findMany({
+      where: { expiresAt: { lt: new Date() } },
+      select: { id: true, venueId: true },
+    });
+    if (expired.length > 0) await releaseExpiringHolds(expired);
     const result = await prisma.reservationHold.deleteMany({
       where: {
         expiresAt: { lt: new Date() },

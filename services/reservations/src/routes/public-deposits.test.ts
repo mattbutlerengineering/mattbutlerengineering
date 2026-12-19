@@ -107,6 +107,7 @@ const mockReservation: Reservation = {
 const mockDeposit: Deposit = {
   id: "dep-1",
   reservationId: "res-1",
+  holdId: null,
   amountCents: 2500,
   currency: "usd",
   status: "pending",

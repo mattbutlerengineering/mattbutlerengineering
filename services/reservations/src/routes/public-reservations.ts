@@ -11,6 +11,8 @@ import { publicVenueScoped } from "./public-venue-scope.js";
 import { guestActor } from "../services/reservation-events.js";
 import { sendPublicBookingRefusal } from "./booking-refusal.js";
 import { resolveOriginHost } from "../config/host-brand.js";
+import { rebookRequiresDeposit } from "../services/manage-rebook-deps.js";
+import { createHoldDepositVoider } from "../services/hold-deposit.js";
 
 const TOKEN_SECRET = getManageTokenConfig({
   nodeEnv: process.env.NODE_ENV,
@@ -76,6 +78,12 @@ interface PublicReservationResponse {
 }
 
 export const publicReservationRoutes: FastifyPluginAsync = async (fastify) => {
+  const holdDepositVoider = createHoldDepositVoider({
+    deposits: fastify.services.depositService,
+    payments: fastify.payments,
+    logger: fastify.log,
+  });
+
   fastify.post<{
     Params: { slug: string };
     Body: {
@@ -145,10 +153,18 @@ export const publicReservationRoutes: FastifyPluginAsync = async (fastify) => {
         // The manage token is minted once, for the confirmed reservation, and
         // used both in the confirmation email and in this response.
         let manageToken = "";
+        // A booking that owes a deposit is confirmed only once it is authorised (ADR-040): this
+        // door must not let a guest skip the payment the hold flow asks for.
+        const depositRequired = await rebookRequiresDeposit(venueId, {
+          guestEmail: guestEmail ?? null,
+          guestPhone: guestPhone ?? null,
+        });
         const result = await fastify.transitions.confirmHold(
           {
             holdId,
             sessionId,
+            depositRequired,
+            voidDeposit: holdDepositVoider.voidDeposit,
             guestDetails: {
               guestName,
               guestEmail,

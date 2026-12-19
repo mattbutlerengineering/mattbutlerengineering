@@ -45,7 +45,8 @@ export interface CreatePaymentIntentOptions {
   amountCents: number;
   currency: string;
   customerId?: string;
-  reservationId: string;
+  /** Absent for a deposit taken for a hold (ADR-040); the hold id then travels in `metadata`. */
+  reservationId?: string;
   metadata?: Record<string, string>;
   /**
    * Idempotency key for the create call. Passing a stable key makes a
@@ -121,7 +122,7 @@ export class StripeService {
       currency: options.currency,
       capture_method: "manual",
       metadata: {
-        reservationId: options.reservationId,
+        ...(options.reservationId ? { reservationId: options.reservationId } : {}),
         ...options.metadata,
       },
     };

@@ -1,0 +1,65 @@
+import type { PaymentsPort } from "../transitions/ports.js";
+import { prisma } from "./database.js";
+import type { DepositService } from "./deposit.js";
+import type { HoldExpiryHandler } from "./hold-expiry.js";
+import { runWithVenueContext } from "./venue-context-store.js";
+
+/**
+ * Releasing the deposit of a hold that will never become a reservation (ADR-040): the hold
+ * expired, or the re-check failed after the guest authorised. Manual capture means nothing was
+ * ever charged, so releasing is cancelling the PaymentIntent.
+ */
+export interface HoldDepositVoider {
+  /** Cancels a still-unlinked deposit's PaymentIntent. A deposit already on a reservation is left alone. */
+  voidDeposit(depositId: string): Promise<void>;
+  /** The {@link HoldExpiryHandler}: voids the deposit of each expiring hold, inside its venue. */
+  onHoldsExpiring: HoldExpiryHandler;
+}
+
+interface HoldDepositVoiderDeps {
+  deposits: Pick<DepositService, "getById" | "getByHoldId" | "refund">;
+  payments: Pick<PaymentsPort, "cancelPaymentIntent">;
+  logger: { warn(details: object, msg: string): void };
+}
+
+export function createHoldDepositVoider(deps: HoldDepositVoiderDeps): HoldDepositVoider {
+  const voidDeposit = async (depositId: string): Promise<void> => {
+    const deposit = await deps.deposits.getById(depositId);
+    if (!deposit || deposit.reservationId !== null) return;
+
+    if (deposit.status === "held") {
+      // Authorised: refund() cancels the intent and records the row as refunded.
+      await deps.deposits.refund(depositId);
+      return;
+    }
+    if (deposit.status !== "pending") return;
+
+    // Never authorised: cancel the intent so a late authorisation cannot land, then drop the row.
+    if (deposit.stripePaymentIntentId) {
+      await deps.payments.cancelPaymentIntent(deposit.stripePaymentIntentId, `${depositId}:void`);
+    }
+    await prisma.deposit.deleteMany({
+      where: { id: depositId, status: "pending", reservationId: null },
+    });
+  };
+
+  const onHoldsExpiring: HoldExpiryHandler = async (holds) => {
+    for (const { id: holdId, venueId } of holds) {
+      try {
+        await runWithVenueContext(venueId, async () => {
+          const deposit = await deps.deposits.getByHoldId(holdId);
+          if (deposit) await voidDeposit(deposit.id);
+        });
+      } catch (err) {
+        // One failing intent must not keep the others, or the hold itself, from being released.
+        // The intent still lapses on its own at Stripe (~7 days) and was never captured.
+        deps.logger.warn(
+          { err, holdId, venueId },
+          "could not release the deposit of an expired hold"
+        );
+      }
+    }
+  };
+
+  return { voidDeposit, onHoldsExpiring };
+}

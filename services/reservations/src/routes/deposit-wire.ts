@@ -10,6 +10,11 @@ const isoOrNull = (date: Date | null): string | null => date?.toISOString() ?? n
  * amounts stay server-side.
  */
 export function depositToWire(deposit: Deposit): WireDeposit {
+  // A deposit taken for a hold has no reservation yet (ADR-040); staff surfaces list by
+  // reservation, so one can only reach here by a bug. Fail loudly rather than invent an id.
+  if (deposit.reservationId === null) {
+    throw new Error(`deposit ${deposit.id} belongs to a hold, not a reservation`);
+  }
   return {
     id: deposit.id,
     reservationId: deposit.reservationId,

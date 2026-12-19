@@ -215,7 +215,10 @@ export class DepositWrittenOffUncollectableError extends Error {
 }
 
 export interface CreateDepositOptions {
-  reservationId: string;
+  /** The reservation this deposit is for; omit for a deposit taken for a hold (ADR-040). */
+  reservationId?: string;
+  /** The hold this deposit is taken for, before its booking confirms. */
+  holdId?: string;
   amountCents: number;
   currency?: string;
   /**
@@ -249,7 +252,8 @@ export class DepositService {
   async create(options: CreateDepositOptions): Promise<Deposit> {
     return prisma.deposit.create({
       data: {
-        reservationId: options.reservationId,
+        ...(options.reservationId ? { reservationId: options.reservationId } : {}),
+        ...(options.holdId ? { holdId: options.holdId } : {}),
         amountCents: options.amountCents,
         currency: options.currency ?? "usd",
         status: "pending",
@@ -273,6 +277,13 @@ export class DepositService {
    */
   async getByReservationId(reservationId: string): Promise<Deposit | null> {
     return prisma.deposit.findUnique({ where: { reservationId } });
+  }
+
+  /**
+   * Retrieves the deposit taken for a hold (ADR-040), before its booking confirms.
+   */
+  async getByHoldId(holdId: string): Promise<Deposit | null> {
+    return prisma.deposit.findUnique({ where: { holdId } });
   }
 
   /**
@@ -1253,14 +1264,17 @@ export class DepositService {
           where: { id: depositId },
           select: { reservationId: true },
         });
-        await recordReservationEvent(tx, {
-          reservationId,
-          venueId,
-          kind: "deposit_transition",
-          actor,
-          from: { depositStatus: fromStatus },
-          to: { depositStatus: data.status },
-        });
+        // A deposit still on its hold (ADR-040) has no reservation to hang an event on.
+        if (reservationId !== null) {
+          await recordReservationEvent(tx, {
+            reservationId,
+            venueId,
+            kind: "deposit_transition",
+            actor,
+            from: { depositStatus: fromStatus },
+            to: { depositStatus: data.status },
+          });
+        }
       }
       return count;
     });

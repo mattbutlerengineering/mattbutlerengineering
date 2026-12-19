@@ -92,8 +92,10 @@ describe("PaymentStep", () => {
     api: mockApi as unknown as BookingWidgetApiClient,
     depositConfig: mockDepositConfig,
     partySize: 2,
-    reservationId: "res-123",
+    holdId: "hold-123",
+    guest: { name: "Jane Doe", email: "jane@example.com", phone: "" },
     onSuccess: vi.fn(),
+    onHoldExtended: vi.fn(),
     venueSlug: "test-venue",
     stripePublishableKey: "pk_test_key",
   };
@@ -163,7 +165,7 @@ describe("PaymentStep", () => {
     expect(labelledContainer?.getAttribute("aria-labelledby")).toBe(label.id);
   });
 
-  it("offers no Back button: the reservation already exists, so guest details cannot be re-entered", () => {
+  it("offers no Back button: the deposit is being taken, so guest details cannot be re-entered", () => {
     render(<PaymentStep {...defaultProps} />);
     expect(screen.queryByTestId("back-button")).toBeNull();
     expect(screen.queryByText(/back/i)).toBeNull();
@@ -264,6 +266,68 @@ describe("PaymentStep", () => {
     });
   });
 
+  async function stubAuthorisingStripe(confirmCardPayment: ReturnType<typeof vi.fn>) {
+    const { useStripe, useElements } = await import("@stripe/react-stripe-js");
+    vi.mocked(useStripe).mockReturnValue({
+      confirmCardPayment,
+    } as unknown as ReturnType<typeof useStripe>);
+    vi.mocked(useElements).mockReturnValue({
+      getElement: vi.fn().mockReturnValue({ mount: vi.fn() }),
+    } as unknown as ReturnType<typeof useElements>);
+  }
+
+  it("reports the hold's new expiry once payment starts (the one extension)", async () => {
+    await stubAuthorisingStripe(
+      vi.fn().mockResolvedValue({ paymentIntent: { id: "pi_1", status: "requires_capture" } })
+    );
+    mockApi.publicVenue.depositIntent.mockResolvedValue({
+      clientSecret: "pi_secret_test",
+      depositId: "dep-1",
+      amountCents: 2500,
+      currency: "usd",
+      holdExpiresAt: "2026-05-20T18:20:00.000Z",
+    });
+
+    render(<PaymentStep {...defaultProps} />);
+    fireEvent.click(screen.getByTestId("pay-button"));
+
+    await waitFor(() => {
+      expect(defaultProps.onHoldExtended).toHaveBeenCalledWith("2026-05-20T18:20:00.000Z");
+    });
+  });
+
+  it("retries a declined card on the same payment intent, never asking for a second deposit", async () => {
+    const confirmCardPayment = vi
+      .fn()
+      .mockResolvedValueOnce({ error: { message: "Your card was declined." } })
+      .mockResolvedValueOnce({ paymentIntent: { id: "pi_1", status: "requires_capture" } });
+    await stubAuthorisingStripe(confirmCardPayment);
+    mockApi.publicVenue.depositIntent.mockResolvedValue({
+      clientSecret: "pi_secret_test",
+      depositId: "dep-1",
+      amountCents: 2500,
+      currency: "usd",
+      holdExpiresAt: "2026-05-20T18:20:00.000Z",
+    });
+
+    render(<PaymentStep {...defaultProps} />);
+    fireEvent.click(screen.getByTestId("pay-button"));
+    await waitFor(() => expect(screen.getByTestId("alert")).toBeDefined());
+    fireEvent.click(screen.getByTestId("pay-button"));
+
+    await waitFor(() => expect(defaultProps.onSuccess).toHaveBeenCalledWith("pi_1"));
+    expect(mockApi.publicVenue.depositIntent).toHaveBeenCalledTimes(1);
+    expect(defaultProps.onHoldExtended).toHaveBeenCalledTimes(1);
+    expect(confirmCardPayment).toHaveBeenNthCalledWith(2, "pi_secret_test", expect.anything());
+  });
+
+  it("shows why confirming after payment failed, and blocks a second charge while it runs", () => {
+    render(<PaymentStep {...defaultProps} finalizing finalizeError="Please try again" />);
+
+    expect(screen.getByText("Please try again")).toBeDefined();
+    expect((screen.getByTestId("pay-button") as HTMLButtonElement).disabled).toBe(true);
+  });
+
   it("sends the booking session id as deposit ownership proof (#6304)", async () => {
     const { useStripe, useElements } = await import("@stripe/react-stripe-js");
     vi.mocked(useStripe).mockReturnValue({
@@ -287,7 +351,12 @@ describe("PaymentStep", () => {
     await waitFor(() => {
       expect(mockApi.publicVenue.depositIntent).toHaveBeenCalledWith(
         "test-venue",
-        { reservationId: "res-123" },
+        {
+          holdId: "hold-123",
+          guestEmail: "jane@example.com",
+          guestName: "Jane Doe",
+          guestPhone: undefined,
+        },
         "sess-123"
       );
     });

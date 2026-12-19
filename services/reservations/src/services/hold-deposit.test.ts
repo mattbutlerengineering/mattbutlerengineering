@@ -1,0 +1,104 @@
+import { describe, it, expect, vi, beforeEach } from "vitest";
+
+// Releasing the deposit of a hold that will never become a reservation (ADR-040, #10479).
+const { mockDepositDb } = vi.hoisted(() => ({
+  mockDepositDb: { deleteMany: vi.fn() },
+}));
+
+vi.mock("./database.js", async () => {
+  const { createMockDatabaseService } = await import("@mbe/database/testing");
+  return createMockDatabaseService({ prisma: { deposit: mockDepositDb } });
+});
+
+import { createHoldDepositVoider } from "./hold-deposit.js";
+import { getCurrentVenueId } from "./venue-context-store.js";
+import type { Deposit } from "../generated/prisma/index.js";
+
+const deposit = (overrides: Partial<Deposit> = {}) =>
+  ({
+    id: "dep-1",
+    holdId: "hold-1",
+    reservationId: null,
+    status: "pending",
+    stripePaymentIntentId: "pi_1",
+    ...overrides,
+  }) as Deposit;
+
+describe("createHoldDepositVoider", () => {
+  const deposits = { getById: vi.fn(), getByHoldId: vi.fn(), refund: vi.fn() };
+  const payments = { cancelPaymentIntent: vi.fn() };
+  const logger = { warn: vi.fn() };
+  const voider = createHoldDepositVoider({
+    deposits: deposits as never,
+    payments: payments as never,
+    logger,
+  });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    payments.cancelPaymentIntent.mockResolvedValue(undefined);
+    mockDepositDb.deleteMany.mockResolvedValue({ count: 1 });
+  });
+
+  it("cancels the intent of an authorised deposit through refund, capturing nothing", async () => {
+    deposits.getById.mockResolvedValueOnce(deposit({ status: "held" }));
+
+    await voider.voidDeposit("dep-1");
+
+    expect(deposits.refund).toHaveBeenCalledWith("dep-1");
+    expect(payments.cancelPaymentIntent).not.toHaveBeenCalled();
+  });
+
+  it("cancels the intent of an unpaid deposit and drops the row", async () => {
+    deposits.getById.mockResolvedValueOnce(deposit({ status: "pending" }));
+
+    await voider.voidDeposit("dep-1");
+
+    expect(payments.cancelPaymentIntent).toHaveBeenCalledWith("pi_1", "dep-1:void");
+    expect(mockDepositDb.deleteMany).toHaveBeenCalledWith({
+      where: { id: "dep-1", status: "pending", reservationId: null },
+    });
+  });
+
+  it("leaves a deposit that already belongs to a reservation alone", async () => {
+    deposits.getById.mockResolvedValueOnce(deposit({ status: "held", reservationId: "res-1" }));
+
+    await voider.voidDeposit("dep-1");
+
+    expect(deposits.refund).not.toHaveBeenCalled();
+    expect(payments.cancelPaymentIntent).not.toHaveBeenCalled();
+    expect(mockDepositDb.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it("releases each expiring hold's deposit in its own venue, and carries on past a failure", async () => {
+    const venues: (string | null)[] = [];
+    deposits.getByHoldId
+      .mockImplementationOnce(async () => {
+        venues.push(getCurrentVenueId());
+        throw new Error("stripe down");
+      })
+      .mockImplementationOnce(async () => {
+        venues.push(getCurrentVenueId());
+        return deposit({ id: "dep-2", holdId: "hold-2" });
+      });
+    deposits.getById.mockResolvedValueOnce(deposit({ id: "dep-2", holdId: "hold-2" }));
+
+    await voider.onHoldsExpiring([
+      { id: "hold-1", venueId: "venue-1" },
+      { id: "hold-2", venueId: "venue-2" },
+    ]);
+
+    expect(venues).toEqual(["venue-1", "venue-2"]);
+    expect(logger.warn).toHaveBeenCalledTimes(1);
+    expect(payments.cancelPaymentIntent).toHaveBeenCalledWith("pi_1", "dep-2:void");
+  });
+
+  it("does nothing for an expiring hold that has no deposit", async () => {
+    deposits.getByHoldId.mockResolvedValueOnce(null);
+
+    await voider.onHoldsExpiring([{ id: "hold-1", venueId: "venue-1" }]);
+
+    expect(payments.cancelPaymentIntent).not.toHaveBeenCalled();
+    expect(deposits.refund).not.toHaveBeenCalled();
+  });
+});

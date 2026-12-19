@@ -16,6 +16,7 @@ vi.mock("./database.js", async () => {
       reservationHold: {
         findUnique: vi.fn(),
         findFirst: vi.fn(),
+        findMany: vi.fn().mockResolvedValue([]),
         delete: vi.fn(),
         deleteMany: vi.fn(),
         create: vi.fn(),

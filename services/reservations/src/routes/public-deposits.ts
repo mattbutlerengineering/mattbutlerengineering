@@ -1,5 +1,5 @@
 import { createHash, timingSafeEqual } from "crypto";
-import type { FastifyPluginAsync, FastifyRequest } from "fastify";
+import type { FastifyInstance, FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import { createProblemDetails, publicDepositBodyJsonSchema } from "@mbe/types";
 import { calculateDepositAmount } from "../services/deposit.js";
 import { rebookRequiresDeposit } from "../services/manage-rebook-deps.js";
@@ -7,9 +7,11 @@ import { StripeOperationError } from "../services/stripe.js";
 import { publicVenueScoped } from "./public-venue-scope.js";
 
 interface CreatePublicPaymentIntentBody {
-  reservationId: string;
+  reservationId?: string;
+  holdId?: string;
   guestEmail?: string;
   guestName?: string;
+  guestPhone?: string;
 }
 
 interface PublicPaymentIntentResponse {
@@ -17,6 +19,8 @@ interface PublicPaymentIntentResponse {
   depositId: string;
   amountCents: number;
   currency: string;
+  /** The hold's new expiry, set when the deposit is for a hold (ADR-040). */
+  holdExpiresAt?: string;
 }
 
 const SESSION_ID_HEADER = "x-session-id";
@@ -90,7 +94,10 @@ export const publicDepositRoutes: FastifyPluginAsync = async (fastify) => {
     },
     publicVenueScoped({ slug: (request) => request.params.slug }, async (request, reply) => {
       const { slug } = request.params;
-      const { reservationId, guestEmail, guestName } = request.body;
+      const { reservationId, holdId, guestEmail, guestName, guestPhone } = request.body;
+
+      // Exactly one subject: a hold (deposit before confirm, ADR-040) or a reservation.
+      if ((holdId === undefined) === (reservationId === undefined)) return badSubject(reply);
 
       // ADR-026 §3.3 item 3: resolve via the SECURITY DEFINER function, then
       // run the whole flow (policy lookup, reservation ownership check,
@@ -103,6 +110,16 @@ export const publicDepositRoutes: FastifyPluginAsync = async (fastify) => {
           .status(404)
           .send(createProblemDetails(404, "Not Found", `No venue found with slug '${slug}'.`));
       }
+
+      if (holdId !== undefined) {
+        return createHoldDeposit(fastify, request, reply, {
+          policy,
+          holdId,
+          guest: { email: guestEmail, name: guestName, phone: guestPhone },
+        });
+      }
+
+      if (reservationId === undefined) return badSubject(reply);
 
       // A deposits-off venue still takes a deposit from a risky guest when an amount is
       // configured: the same verdict hold-confirm answers as `depositRequired` (#11764).
@@ -157,77 +174,19 @@ export const publicDepositRoutes: FastifyPluginAsync = async (fastify) => {
           );
       }
 
-      // Calculate deposit amount
       const depositAmountCents = calculateDepositAmount(policy, reservation.partySize);
       const currency = policy.currencyCode.toLowerCase();
 
-      // Create Stripe PaymentIntent (manual capture = authorize-only hold)
-      let stripeCustomerId: string | undefined;
-      if (guestEmail || guestName) {
-        try {
-          const customer = await fastify.payments.createCustomer({
-            email: guestEmail,
-            name: guestName,
-            // Stable key so a lost-response retry reuses the same customer
-            // instead of minting a new one — otherwise the second attempt would
-            // change the PaymentIntent's customer param and break its own
-            // idempotency key, degrading a safe retry into a 502.
-            idempotencyKey: `${reservationId}:customer`,
-          });
-          stripeCustomerId = customer.id;
-        } catch (err) {
-          // A retriable transient failure must fail-fast, not be swallowed:
-          // swallowing mints a customer-less PaymentIntent under the shared
-          // `${reservationId}:paymentIntent:${amount}` key, so a later retry that
-          // succeeds at customer-create would attach a customer and 502 on the
-          // Stripe idempotency param mismatch. Returning 502 here lets the retry
-          // re-attempt customer creation deterministically.
-          if (err instanceof StripeOperationError && err.isRetriable) {
-            request.log.error({ err }, "Stripe customer creation failed (retriable)");
-            return reply
-              .status(502)
-              .send(
-                createProblemDetails(
-                  502,
-                  "Bad Gateway",
-                  "Failed to create payment intent with the payment provider."
-                )
-              );
-          }
-          // Non-retriable (permanent) customer error — degrade gracefully and
-          // take the deposit without a Stripe customer attached.
-          request.log.warn(
-            { err },
-            "Stripe customer creation failed (non-retriable), continuing without customer"
-          );
-        }
-      }
-
-      // Stable idempotency key (reservationId + amount) makes a lost-response
-      // retry safe — Stripe returns the original PaymentIntent instead of
-      // minting a second hold. Matches the `${id}:${action}` key convention
-      // used by the capture/cancel/refund flows.
-      let paymentIntent;
-      try {
-        paymentIntent = await fastify.payments.createPaymentIntent({
-          amountCents: depositAmountCents,
-          currency,
-          customerId: stripeCustomerId,
-          reservationId,
-          idempotencyKey: `${reservationId}:paymentIntent:${depositAmountCents}`,
-        });
-      } catch (err) {
-        request.log.error({ err }, "Stripe PaymentIntent creation failed");
-        return reply
-          .status(502)
-          .send(
-            createProblemDetails(
-              502,
-              "Bad Gateway",
-              "Failed to create payment intent with the payment provider."
-            )
-          );
-      }
+      const opened = await openIntent(fastify, request, reply, {
+        keyBase: reservationId,
+        amountCents: depositAmountCents,
+        currency,
+        reservationId,
+        guestEmail,
+        guestName,
+      });
+      if (!opened) return reply;
+      const { paymentIntent, stripeCustomerId } = opened;
 
       // Create deposit record in pending state with the PaymentIntent id already
       // set, in one atomic write. This guarantees the succeeded webhook can always
@@ -251,3 +210,216 @@ export const publicDepositRoutes: FastifyPluginAsync = async (fastify) => {
     })
   );
 };
+
+function badSubject(reply: FastifyReply) {
+  return reply
+    .status(400)
+    .send(createProblemDetails(400, "Bad Request", "Pass exactly one of holdId or reservationId."));
+}
+
+interface OpenIntentInput {
+  /** Prefix of the stable Stripe idempotency keys: the reservation id, or `hold-<id>`. */
+  keyBase: string;
+  amountCents: number;
+  currency: string;
+  reservationId?: string;
+  holdId?: string;
+  guestEmail?: string;
+  guestName?: string;
+}
+
+/**
+ * Creates the Stripe customer (when the guest gave a name or email) and the manual-capture
+ * PaymentIntent. Replies 502 and returns null on a Stripe failure.
+ */
+async function openIntent(
+  fastify: FastifyInstance,
+  request: FastifyRequest,
+  reply: FastifyReply,
+  input: OpenIntentInput
+): Promise<{
+  paymentIntent: Awaited<ReturnType<FastifyInstance["payments"]["createPaymentIntent"]>>;
+  stripeCustomerId: string | undefined;
+} | null> {
+  const badGateway = () =>
+    reply
+      .status(502)
+      .send(
+        createProblemDetails(
+          502,
+          "Bad Gateway",
+          "Failed to create payment intent with the payment provider."
+        )
+      );
+
+  let stripeCustomerId: string | undefined;
+  if (input.guestEmail || input.guestName) {
+    try {
+      const customer = await fastify.payments.createCustomer({
+        email: input.guestEmail,
+        name: input.guestName,
+        // Stable key so a lost-response retry reuses the same customer
+        // instead of minting a new one — otherwise the second attempt would
+        // change the PaymentIntent's customer param and break its own
+        // idempotency key, degrading a safe retry into a 502.
+        idempotencyKey: `${input.keyBase}:customer`,
+      });
+      stripeCustomerId = customer.id;
+    } catch (err) {
+      // A retriable transient failure must fail-fast, not be swallowed:
+      // swallowing mints a customer-less PaymentIntent under the shared
+      // `${keyBase}:paymentIntent:${amount}` key, so a later retry that
+      // succeeds at customer-create would attach a customer and 502 on the
+      // Stripe idempotency param mismatch. Returning 502 here lets the retry
+      // re-attempt customer creation deterministically.
+      if (err instanceof StripeOperationError && err.isRetriable) {
+        request.log.error({ err }, "Stripe customer creation failed (retriable)");
+        badGateway();
+        return null;
+      }
+      // Non-retriable (permanent) customer error — degrade gracefully and
+      // take the deposit without a Stripe customer attached.
+      request.log.warn(
+        { err },
+        "Stripe customer creation failed (non-retriable), continuing without customer"
+      );
+    }
+  }
+
+  // Stable idempotency key makes a lost-response retry safe — Stripe returns the original
+  // PaymentIntent instead of minting a second hold. Matches the `${id}:${action}` key convention
+  // used by the capture/cancel/refund flows.
+  try {
+    const paymentIntent = await fastify.payments.createPaymentIntent({
+      amountCents: input.amountCents,
+      currency: input.currency,
+      customerId: stripeCustomerId,
+      ...(input.reservationId ? { reservationId: input.reservationId } : {}),
+      ...(input.holdId ? { metadata: { holdId: input.holdId } } : {}),
+      idempotencyKey: `${input.keyBase}:paymentIntent:${input.amountCents}`,
+    });
+    return { paymentIntent, stripeCustomerId };
+  } catch (err) {
+    request.log.error({ err }, "Stripe PaymentIntent creation failed");
+    badGateway();
+    return null;
+  }
+}
+
+/** Prisma's unique-constraint violation: a racing request created this hold's deposit first. */
+const isUniqueViolation = (err: unknown): boolean =>
+  typeof err === "object" && err !== null && (err as { code?: unknown }).code === "P2002";
+
+/**
+ * The deposit for a live hold, taken before the booking confirms (ADR-040). Holds the table until
+ * payment is authorised; starting payment extends the hold once, and the unique `holdId` on the
+ * deposit row is what keeps a retry or a race from extending it twice.
+ */
+async function createHoldDeposit(
+  fastify: FastifyInstance,
+  request: FastifyRequest,
+  reply: FastifyReply,
+  input: {
+    policy: {
+      id: string;
+      currencyCode: string;
+      depositType: string | null;
+      depositAmountCents: number | null;
+    };
+    holdId: string;
+    guest: { email?: string; name?: string; phone?: string };
+  }
+) {
+  const { depositService, holdService } = fastify.services;
+  const { policy, holdId, guest } = input;
+
+  // Missing, expired and another venue's hold answer the same, so a hold id reveals nothing.
+  const hold = await holdService.getById(holdId);
+  if (!hold || hold.venueId !== policy.id) {
+    return reply
+      .status(404)
+      .send(createProblemDetails(404, "Not Found", "Hold not found or expired."));
+  }
+  if (!ownsReservation(request, hold.sessionId)) {
+    return reply
+      .status(403)
+      .send(
+        createProblemDetails(
+          403,
+          "Forbidden",
+          `Pass the booking session ID via the ${SESSION_ID_HEADER} header to pay a deposit for this hold.`
+        )
+      );
+  }
+
+  // The same verdict hold-confirm acts on, from the contact the guest has typed: a deposits-off
+  // venue still takes a deposit from a risky guest (#11764, #10479).
+  const required =
+    policy.depositAmountCents !== null &&
+    (await rebookRequiresDeposit(policy.id, {
+      guestEmail: guest.email ?? null,
+      guestPhone: guest.phone ?? null,
+    }));
+  if (!required) {
+    return reply
+      .status(422)
+      .send(
+        createProblemDetails(
+          422,
+          "Unprocessable Entity",
+          "A deposit is not required for this booking."
+        )
+      );
+  }
+
+  const conflict = () =>
+    reply
+      .status(409)
+      .send(createProblemDetails(409, "Conflict", "A deposit already exists for this booking."));
+  if (await depositService.getByHoldId(holdId)) return conflict();
+
+  const amountCents = calculateDepositAmount(policy, hold.partySize);
+  const currency = policy.currencyCode.toLowerCase();
+  const opened = await openIntent(fastify, request, reply, {
+    keyBase: `hold-${holdId}`,
+    amountCents,
+    currency,
+    holdId,
+    guestEmail: guest.email,
+    guestName: guest.name,
+  });
+  if (!opened) return reply;
+
+  let deposit;
+  try {
+    deposit = await depositService.create({
+      holdId,
+      amountCents,
+      currency,
+      stripePaymentIntentId: opened.paymentIntent.id,
+      stripeCustomerId: opened.stripeCustomerId,
+    });
+  } catch (err) {
+    // The racing request owns the (idempotent, same) intent and the one extension.
+    if (isUniqueViolation(err)) return conflict();
+    throw err;
+  }
+
+  const extended = await holdService.extendForPayment(holdId, hold.sessionId);
+  if (!extended) {
+    // The hold ran out between the read and now; expiry cancels the intent and drops the row.
+    return reply
+      .status(404)
+      .send(createProblemDetails(404, "Not Found", "Hold not found or expired."));
+  }
+
+  return reply.status(201).send({
+    data: {
+      clientSecret: opened.paymentIntent.clientSecret!,
+      depositId: deposit.id,
+      amountCents,
+      currency,
+      holdExpiresAt: extended.expiresAt,
+    },
+  });
+}

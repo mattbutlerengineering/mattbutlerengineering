@@ -239,6 +239,7 @@ export const DepositPaymentIntentSchema = z.object({
   depositId: z.string(),
   amountCents: z.number(),
   currency: z.string(),
+  holdExpiresAt: z.string().optional(),
 });
 
 /** Body of `POST /api/v1/venues/:id/theme/extract`: the venue's own website. */

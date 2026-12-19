@@ -442,8 +442,14 @@ model TableEvent {
 
 model Deposit {
   id                    String        @id @default(cuid())
-  reservationId         String        @unique @map("reservation_id")
-  reservation           Reservation   @relation(fields: [reservationId], references: [id])
+  /// Null while the deposit belongs to a hold (taken before the booking confirms, ADR-040,
+  /// #10479); set in the confirm transaction.
+  reservationId         String?       @unique @map("reservation_id")
+  reservation           Reservation?  @relation(fields: [reservationId], references: [id])
+  /// The hold this deposit was taken for. Deliberately no FK: the hold row is deleted on confirm
+  /// and on expiry, and the deposit must outlive it. Unique, so a hold gets one deposit, which is
+  /// what makes the one-time hold extension safe.
+  holdId                String?       @unique @map("hold_id")
   amountCents           Int           @map("amount_cents")
   currency              String        @default("usd")
   status                DepositStatus @default(pending)
