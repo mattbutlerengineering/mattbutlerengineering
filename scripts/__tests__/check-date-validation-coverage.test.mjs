@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 
 import {
   findBareDateRegexSchemaNames,
+  findEndpointObjectNamesReferencingSchemas,
   findUnguardedRouteFiles,
   formatFinding,
 } from "../check-date-validation-coverage.mjs";
@@ -64,6 +65,42 @@ describe("findUnguardedRouteFiles", () => {
   });
 });
 
+describe("findEndpointObjectNamesReferencingSchemas", () => {
+  const schemaNames = new Set(["PublicAvailabilityQuerySchema"]);
+
+  it("collects the exported object name whose descriptor references a flagged schema", () => {
+    const endpointFiles = [
+      {
+        file: "packages/types/src/endpoints/public-availability.ts",
+        source: [
+          'export const PUBLIC_AVAILABILITY_PATH = "/public/v1/venues/:slug/availability";',
+          "",
+          "export const publicAvailabilityEndpoints = {",
+          "  list: defineEndpoint({",
+          "    query: PublicAvailabilityQuerySchema,",
+          "  }),",
+          "};",
+        ].join("\n"),
+      },
+    ];
+    expect(findEndpointObjectNamesReferencingSchemas(endpointFiles, schemaNames)).toEqual(
+      new Set(["publicAvailabilityEndpoints"])
+    );
+  });
+
+  it("ignores a descriptor file that never references a flagged schema", () => {
+    const endpointFiles = [
+      {
+        file: "packages/types/src/endpoints/other.ts",
+        source: "export const otherEndpoints = { list: defineEndpoint({ query: OtherSchema }) };",
+      },
+    ];
+    expect(findEndpointObjectNamesReferencingSchemas(endpointFiles, schemaNames)).toEqual(
+      new Set()
+    );
+  });
+});
+
 describe("formatFinding", () => {
   it("names the unguarded file", () => {
     expect(formatFinding("services/x/src/routes/things.ts")).toContain(
@@ -86,6 +123,17 @@ describe("this repository", () => {
     }));
     const schemaNames = findBareDateRegexSchemaNames(schemaFiles);
 
+    const endpointsDir = join(root, "packages/types/src/endpoints");
+    const endpointFiles = listSourceFiles(endpointsDir).map((file) => ({
+      file,
+      source: readFileSync(file, "utf-8"),
+    }));
+    const endpointObjectNames = findEndpointObjectNamesReferencingSchemas(
+      endpointFiles,
+      schemaNames
+    );
+    const guardedNames = new Set([...schemaNames, ...endpointObjectNames]);
+
     const routeFiles = readdirSync(join(root, "services"), { withFileTypes: true })
       .filter((entry) => entry.isDirectory())
       .flatMap((service) => {
@@ -98,6 +146,6 @@ describe("this repository", () => {
       })
       .map((file) => ({ file, source: readFileSync(file, "utf-8") }));
 
-    expect(findUnguardedRouteFiles(routeFiles, schemaNames)).toEqual([]);
+    expect(findUnguardedRouteFiles(routeFiles, guardedNames)).toEqual([]);
   });
 });

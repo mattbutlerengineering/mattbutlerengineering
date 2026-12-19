@@ -8,7 +8,7 @@ import {
   publicAvailabilityEndpoints,
 } from "@mbe/types";
 import { registerEndpoint } from "@mbe/service-bootstrap";
-import { validateDateRange, validatePartySize } from "@mbe/database";
+import { validateDateRange, validateDateString, validatePartySize } from "@mbe/database";
 import { publicRateLimitHook } from "../middleware/public-rate-limit.js";
 import { publicVenueScoped } from "./public-venue-scope.js";
 import { verifiedMember } from "./public-member.js";
@@ -132,6 +132,13 @@ export const publicAvailabilityRoutes: FastifyPluginAsync = async (fastify) => {
             .send(
               createProblemDetails(404, "Venue Not Found", `No venue found with slug '${slug}'.`)
             );
+        }
+
+        const dateResult = validateDateString(date);
+        if (!dateResult.valid) {
+          return reply
+            .status(400)
+            .send(createProblemDetails(400, "Invalid Date", dateResult.error));
         }
 
         const partySizeResult = validatePartySize(partySize);

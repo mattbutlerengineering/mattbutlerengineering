@@ -308,6 +308,18 @@ describe("GET /public/v1/venues/:slug/availability", () => {
     expect(body).not.toHaveProperty("success");
   });
 
+  it("returns 400 for an impossible calendar date instead of silently serving a rolled-over day", async () => {
+    vi.mocked(venueService.getBySlug).mockResolvedValueOnce(mockVenue);
+
+    const response = await app.inject({
+      method: "GET",
+      url: "/public/v1/venues/the-oak-table/availability?date=2026-02-31&partySize=4",
+    });
+
+    expect(response.statusCode).toBe(400);
+    expect(availabilityService.getDayAvailability).not.toHaveBeenCalled();
+  });
+
   it("returns empty array when no slots available", async () => {
     vi.mocked(venueService.getBySlug).mockResolvedValueOnce(mockVenue);
     vi.mocked(availabilityService.getDayAvailability).mockResolvedValueOnce({
