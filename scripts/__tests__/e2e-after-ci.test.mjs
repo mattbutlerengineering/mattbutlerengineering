@@ -37,9 +37,17 @@ describe("e2e-after-ci.yml dispatcher", () => {
     expect(jobRunText(dispatch)).not.toMatch(/git (checkout|clone|fetch)|pnpm|npm |npx/);
   });
 
-  it("needs actions: write and nothing else writable", () => {
-    // pull-requests: read is the stale-head lookup (#11280).
-    expect(dispatch.permissions).toEqual({ actions: "write", "pull-requests": "read" });
+  it("needs actions + statuses write and nothing else writable", () => {
+    // pull-requests: read is the stale-head lookup (#11280). statuses: write is
+    // the no-relevant-changes skip path, which publishes the suite statuses
+    // e2e.yml's `changes` job would have published (#10009); the same write
+    // `changes` and `exempt` already hold. Exact-match on purpose: any further
+    // widening of this job's token has to change this line.
+    expect(dispatch.permissions).toEqual({
+      actions: "write",
+      "pull-requests": "read",
+      statuses: "write",
+    });
     expect(DISPATCHER.permissions).toEqual({});
   });
 
