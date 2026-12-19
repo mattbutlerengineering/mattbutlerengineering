@@ -44,6 +44,32 @@ const WAIT = "Edit once the newest hours have loaded.";
 const HOLD_OFFER_MS = 2000;
 const SAVED = { version: 5, changeId: "chg-5" };
 
+/**
+ * `copyToFriday` (below) closes the "Copy hours to other days" Dialog on every call, and that
+ * exit is a real spring in jsdom (~0.75 s to unmount) unless the device prefers reduced motion —
+ * the one signal `useMotionPreset()` reads to collapse it to a single frame. `copyToFriday` runs
+ * in nearly every test in this file, so reduced motion is the default here; the animation itself
+ * still gets exercised once, under normal motion, in "the Copy dialog's close animation" below.
+ */
+function matchMediaStub(reducedMotion: boolean) {
+  return ((query: string) => ({
+    matches: query === "(prefers-reduced-motion: reduce)" && reducedMotion,
+    media: query,
+    onchange: null,
+    addListener: () => undefined,
+    removeListener: () => undefined,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+    dispatchEvent: () => false,
+  })) as unknown as typeof window.matchMedia;
+}
+
+Object.defineProperty(window, "matchMedia", {
+  writable: true,
+  configurable: true,
+  value: matchMediaStub(true),
+});
+
 /** The saved version outlives every drawer, so each test has a venue of its own. */
 let venue = 0;
 const nextVenue = () => `venue-hold-${++venue}`;
@@ -451,6 +477,31 @@ describe("the hold after the Manager's own save", () => {
       expect(edit()).toHaveAttribute("aria-disabled", "true");
       view.rerender(tree({ version: 5, children: <Surface venueId={venueId} /> }));
       expect(edit()).not.toHaveAttribute("aria-disabled");
+    });
+  });
+
+  describe("the Copy dialog's close animation, under normal motion", () => {
+    beforeEach(() => {
+      window.matchMedia = matchMediaStub(false);
+    });
+    afterEach(() => {
+      window.matchMedia = matchMediaStub(true);
+    });
+
+    it("still closes the Copy dialog and returns focus to Edit, with real motion playing", async () => {
+      render(tree());
+      const dialog = await openCopyToOtherDays();
+      fireEvent.click(within(dialog).getByRole("checkbox", { name: "Saturday" }));
+      fireEvent.click(within(dialog).getByRole("button", { name: "Copy to Sat" }));
+      await waitFor(
+        () => {
+          expect(
+            screen.queryByRole("dialog", { name: /Copy .* to other days/ })
+          ).not.toBeInTheDocument();
+          expect(edit()).toHaveFocus();
+        },
+        { timeout: 3000 }
+      );
     });
   });
 });

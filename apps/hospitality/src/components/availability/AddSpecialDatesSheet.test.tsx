@@ -18,6 +18,32 @@ import { AddSpecialDatesSheet } from "./AddSpecialDatesSheet.js";
 import { fixtureConfig } from "./resolved-day-fixtures.js";
 import { apiWrapper, fakeApi, resetFakeApi, flushPending } from "./closure-api-test-helpers.js";
 
+/**
+ * `pickDate` (below) closes the date picker's calendar Popover on every call, and that exit is a
+ * real spring in jsdom (~0.75 s to unmount) unless the device prefers reduced motion — the one
+ * signal `useMotionPreset()` reads to collapse it to a single frame. `pickDate` runs in nearly
+ * every test in this file, so reduced motion is the default here; the animation itself still gets
+ * exercised once, under normal motion, in "the calendar's close animation" below.
+ */
+function matchMediaStub(reducedMotion: boolean) {
+  return ((query: string) => ({
+    matches: query === "(prefers-reduced-motion: reduce)" && reducedMotion,
+    media: query,
+    onchange: null,
+    addListener: () => undefined,
+    removeListener: () => undefined,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+    dispatchEvent: () => false,
+  })) as unknown as typeof window.matchMedia;
+}
+
+Object.defineProperty(window, "matchMedia", {
+  writable: true,
+  configurable: true,
+  value: matchMediaStub(true),
+});
+
 const impact = (
   date: string,
   count: number,
@@ -485,7 +511,9 @@ describe("AddSpecialDatesSheet", () => {
       const ask = screen.getByRole("alertdialog", { name: "Leave this closure?" });
       expect(onClose).not.toHaveBeenCalled();
       fireEvent.click(within(ask).getByRole("button", { name: "Leave" }));
-      expect(onClose).toHaveBeenCalledTimes(1);
+      // Reduced motion collapses the alert dialog's exit to one frame, so its state settles on a
+      // later microtask than the real spring did: wait for it instead of reading onClose bare.
+      await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
       expect(onStale).toHaveBeenCalledTimes(1);
     });
   });
@@ -601,6 +629,29 @@ describe("AddSpecialDatesSheet", () => {
     renderSheet();
     fireEvent.click(screen.getAllByLabelText("Date")[0]!);
     expect(screen.getAllByRole("columnheader")[0]!.textContent).toMatch(/^Mo/);
+  });
+
+  describe("the calendar's close animation, under normal motion", () => {
+    beforeEach(() => {
+      window.matchMedia = matchMediaStub(false);
+    });
+    afterEach(() => {
+      window.matchMedia = matchMediaStub(true);
+    });
+
+    it("still closes the calendar grid on a day pick, with real motion playing", async () => {
+      renderSheet();
+      fireEvent.click(screen.getAllByLabelText("Date")[0]!);
+      const cell = await waitFor(() => {
+        const el = document.querySelector<HTMLElement>('[data-date="2026-12-25"]');
+        if (!el) throw new Error("no day cell for 2026-12-25");
+        return el;
+      });
+      fireEvent.click(cell);
+      await waitFor(() => expect(document.querySelector("[role=grid]")).toBeNull(), {
+        timeout: 3000,
+      });
+    });
   });
 });
 
