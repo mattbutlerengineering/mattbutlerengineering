@@ -1,5 +1,5 @@
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ToastProvider } from "@mattbutlerengineering/rialto";
 import type { AvailabilityConfigState, PreviewResult } from "@mbe/types";
@@ -41,13 +41,51 @@ import { ScheduleEditorDrawer } from "./ScheduleEditorDrawer.js";
 import { UseScheduleDialog } from "./UseScheduleDialog.js";
 import { fixtureConfig } from "./resolved-day-fixtures.js";
 
-const WAIT = { timeout: 3000 };
+/** `PREVIEW_DEBOUNCE_MS` in AvailabilityGuestPreview.tsx: how long edits settle before previewing. */
+const PREVIEW_DEBOUNCE_MS = 400;
 const common = {
   venueId: "venue-1",
   timezone: "America/Los_Angeles",
   today: "2026-10-25",
   serviceDate: "2026-10-25",
 };
+
+// Collapse Rialto Select/Dialog exit springs to a single frame in jsdom so closed popovers do not
+// linger past test teardown.
+Object.defineProperty(window, "matchMedia", {
+  writable: true,
+  configurable: true,
+  value: ((query: string) => ({
+    matches: query === "(prefers-reduced-motion: reduce)",
+    media: query,
+    onchange: null,
+    addListener: () => undefined,
+    removeListener: () => undefined,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+    dispatchEvent: () => false,
+  })) as unknown as typeof window.matchMedia,
+});
+
+async function advancePreviewDebounce(ms = PREVIEW_DEBOUNCE_MS) {
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(ms);
+  });
+  // Flush any 0 ms notification timers queued by TanStack Query after the debounced query resolves,
+  // without advancing the clock by another millisecond.
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(0);
+  });
+}
+
+async function flushMicrotasks() {
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(0);
+  });
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(0);
+  });
+}
 
 const stateOf = (version = 7): AvailabilityConfigState => {
   const config = fixtureConfig();
@@ -140,9 +178,16 @@ beforeAll(() => {
   window.HTMLElement.prototype.scrollIntoView = vi.fn();
 });
 beforeEach(() => {
+  // Fake only `setTimeout`/`clearTimeout` so the 400 ms preview debounce advances deterministically
+  // without real-time sleeps while `setInterval`, `requestAnimationFrame` and `performance` stay
+  // real for jsdom, framer-motion and Testing Library's `waitFor`.
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   vi.clearAllMocks();
   previewConfig.mockResolvedValue(result());
   save.mockResolvedValue({ version: 8, changeId: "chg" });
+});
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe("Change regular hours previews before saving (F-UW.2)", () => {
@@ -172,9 +217,11 @@ describe("Change regular hours previews before saving (F-UW.2)", () => {
       screen.getByText("Make a change to see what guests will see and which bookings it affects.")
     ).toBeInTheDocument();
     fill();
-    expect(
-      await screen.findByText("1 booking would fall outside these hours", {}, WAIT)
-    ).toBeInTheDocument();
+    await advancePreviewDebounce(PREVIEW_DEBOUNCE_MS - 1);
+    expect(previewConfig).not.toHaveBeenCalled();
+    await advancePreviewDebounce(1);
+    expect(previewConfig).toHaveBeenCalledTimes(1);
+    expect(screen.getByText("1 booking would fall outside these hours")).toBeInTheDocument();
     const body = lastBody();
     // 2026-11-02 is a Monday, which the Tue-Sat regular week does not run.
     expect(body.focusDate).toBe("2026-11-03");
@@ -184,11 +231,25 @@ describe("Change regular hours previews before saving (F-UW.2)", () => {
     expect(body.draft.scopeConflicts).toBe("keep");
   });
 
+  it("resets the debounce window when another edit arrives before 400 ms", async () => {
+    renderWeek();
+    fill();
+    await advancePreviewDebounce(PREVIEW_DEBOUNCE_MS - 1);
+    expect(previewConfig).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText("Starting"), { target: { value: "2026-11-09" } });
+    await advancePreviewDebounce(PREVIEW_DEBOUNCE_MS - 1);
+    expect(previewConfig).not.toHaveBeenCalled();
+    await advancePreviewDebounce(1);
+    expect(previewConfig).toHaveBeenCalledTimes(1);
+    expect(lastBody().focusDate).toBe("2026-11-10");
+  });
+
   it("does not block saving when the preview fails, and says so", async () => {
     previewConfig.mockRejectedValue(new Error("boom"));
     renderWeek();
     fill();
-    expect(await screen.findByText("Preview unavailable", {}, WAIT)).toBeInTheDocument();
+    await advancePreviewDebounce();
+    expect(screen.getByText("Preview unavailable")).toBeInTheDocument();
     expect(screen.getByText(/You can still save/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /^Save/ })).toBeEnabled();
   });
@@ -197,9 +258,8 @@ describe("Change regular hours previews before saving (F-UW.2)", () => {
     previewConfig.mockResolvedValue(result({ version: 9 }));
     renderWeek();
     fill();
-    expect(
-      await screen.findByText(/hours changed since you started/i, {}, WAIT)
-    ).toBeInTheDocument();
+    await advancePreviewDebounce();
+    expect(screen.getByText(/hours changed since you started/i)).toBeInTheDocument();
   });
 });
 
@@ -220,9 +280,8 @@ describe("the schedule editor previews before saving (F3.2)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Remove service 1" }));
     const removeServiceDialog1 = screen.getByRole("alertdialog", { name: "Remove service 1?" });
     fireEvent.click(within(removeServiceDialog1).getByRole("button", { name: "Remove service 1" }));
-    expect(
-      await screen.findByText("1 booking would fall outside these hours", {}, WAIT)
-    ).toBeInTheDocument();
+    await advancePreviewDebounce();
+    expect(screen.getByText("1 booking would fall outside these hours")).toBeInTheDocument();
     // Every booking from today on: the save refuses on all of them, not only the week's dates.
     expect(lastBody().scope).toEqual({ from: "2026-10-25" });
     expect(screen.getByText(/party of 4/)).toBeInTheDocument();
@@ -235,9 +294,8 @@ describe("Compare services previews before saving (F-X.3)", () => {
     expect(previewConfig).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("combobox", { name: "Weeknight · Booking" }));
     fireEvent.click(screen.getByRole("option", { name: "Phone only" }));
-    expect(
-      await screen.findByText("1 booking would fall outside these hours", {}, WAIT)
-    ).toBeInTheDocument();
+    await advancePreviewDebounce();
+    expect(screen.getByText("1 booking would fall outside these hours")).toBeInTheDocument();
     expect(lastBody().draft.changes.upsert.scheduleServices).toHaveLength(1);
     expect(lastBody().scope).toEqual({ from: "2026-10-25" });
   });
@@ -258,11 +316,12 @@ describe("Use seasonal hours previews before saving (F-MS)", () => {
         />
       )
     );
+    await advancePreviewDebounce();
     const dialog = screen.getByRole("dialog");
     expect(
-      await within(dialog).findByText("1 booking would fall outside these hours", {}, WAIT)
+      within(dialog).getByText("1 booking would fall outside these hours")
     ).toBeInTheDocument();
-    await waitFor(() => expect(lastBody().scope).toEqual(["2026-11-02", "2026-11-09"]), WAIT);
+    expect(lastBody().scope).toEqual(["2026-11-02", "2026-11-09"]);
     expect(lastBody().draft.scopeConflicts).toBe("replace");
   });
 });
@@ -327,9 +386,8 @@ describe("dates that reach a schedule through a use_schedule rule (#7982 review)
     fireEvent.click(screen.getByRole("button", { name: "Remove service 1" }));
     const removeServiceDialog1 = screen.getByRole("alertdialog", { name: "Remove service 1?" });
     fireEvent.click(within(removeServiceDialog1).getByRole("button", { name: "Remove service 1" }));
-    expect(
-      await screen.findByText("1 booking would fall outside these hours", {}, WAIT)
-    ).toBeInTheDocument();
+    await advancePreviewDebounce();
+    expect(screen.getByText("1 booking would fall outside these hours")).toBeInTheDocument();
     expect(lastBody().scope).toEqual({ from: "2026-10-25" });
     // Monday Oct 26 is only on the schedule through the rule, and it is the first date in reach.
     expect(lastBody().focusDate).toBe("2026-10-26");
@@ -340,9 +398,8 @@ describe("dates that reach a schedule through a use_schedule rule (#7982 review)
     fireEvent.change(screen.getByLabelText(/Seasonal hours name/), {
       target: { value: "Rule only 2" },
     });
-    expect(
-      await screen.findByText("1 booking would fall outside these hours", {}, WAIT)
-    ).toBeInTheDocument();
+    await advancePreviewDebounce();
+    expect(screen.getByText("1 booking would fall outside these hours")).toBeInTheDocument();
     expect(lastBody().focusDate).toBe("2026-10-30");
   });
 
@@ -350,13 +407,14 @@ describe("dates that reach a schedule through a use_schedule rule (#7982 review)
     render(withClient(<CompareServices {...common} onStale={vi.fn()} state={twoSchedules()} />));
     fireEvent.click(screen.getByRole("combobox", { name: "Weeknight · Booking" }));
     fireEvent.click(screen.getByRole("option", { name: "Phone only" }));
-    await screen.findByText("1 booking would fall outside these hours", {}, WAIT);
+    await advancePreviewDebounce();
+    expect(screen.getByText("1 booking would fall outside these hours")).toBeInTheDocument();
     expect(lastBody().scope).toEqual({ from: "2026-10-25" });
   });
 });
 
 describe("what the preview says when it has nothing to show (#7982 review)", () => {
-  it("says the dates are missing, not that nothing changed, for a schedule nothing uses", async () => {
+  it("says the dates are missing, not that nothing changed, for a schedule nothing uses", () => {
     render(
       withClient(
         <ScheduleEditorDrawer
@@ -370,7 +428,7 @@ describe("what the preview says when it has nothing to show (#7982 review)", () 
       )
     );
     fireEvent.change(screen.getByLabelText(/Seasonal hours name/), { target: { value: "Quiet" } });
-    expect(await screen.findByText(/No dates use this yet/)).toBeInTheDocument();
+    expect(screen.getByText(/No dates use this yet/)).toBeInTheDocument();
     expect(screen.queryByText(/Make a change to see/)).not.toBeInTheDocument();
   });
 
@@ -389,21 +447,23 @@ describe("what the preview says when it has nothing to show (#7982 review)", () 
     fireEvent.change(screen.getByLabelText("Starting"), { target: { value: "2026-11-03" } });
     fireEvent.change(screen.getByLabelText("Ending"), { target: { value: "2026-11-30" } });
     fireEvent.change(screen.getByLabelText(/Seasonal hours name/), { target: { value: "Winter" } });
-    await screen.findByText("Guest preview", {}, WAIT);
+    expect(screen.getByText("Guest preview")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("combobox", { name: "Party" }));
     fireEvent.click(screen.getByRole("option", { name: "4" }));
-    await waitFor(() => expect(lastBody().partySize).toBe(4), WAIT);
+    await advancePreviewDebounce();
+    expect(lastBody().partySize).toBe(4);
 
     fireEvent.change(screen.getByLabelText(/Seasonal hours name/), { target: { value: "" } });
-    expect(await screen.findByText(/Fill in the required fields/)).toBeInTheDocument();
+    expect(screen.getByText(/Fill in the required fields/)).toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: "Party" })).toHaveTextContent("4");
     previewConfig.mockClear();
     fireEvent.change(screen.getByLabelText(/Seasonal hours name/), { target: { value: "Winter" } });
-    await waitFor(() => expect(lastBody()).toBeDefined(), WAIT);
+    await advancePreviewDebounce();
+    expect(lastBody()).toBeDefined();
     expect(lastBody().partySize).toBe(4);
   });
 
-  it("names the overlap instead of saying fields are missing, when none are", async () => {
+  it("names the overlap instead of saying fields are missing, when none are", () => {
     render(
       withClient(
         <ChangeRegularWeekDrawer
@@ -418,30 +478,29 @@ describe("what the preview says when it has nothing to show (#7982 review)", () 
     fireEvent.change(screen.getByLabelText("Starting"), { target: { value: "2026-11-03" } });
     fireEvent.change(screen.getByLabelText("Ending"), { target: { value: "2026-11-30" } });
     fireEvent.change(screen.getByLabelText(/Seasonal hours name/), { target: { value: "Winter" } });
-    await screen.findByText("Guest preview", {}, WAIT);
+    expect(screen.getByText("Guest preview")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Add another service" }));
     const rows = screen.getAllByRole("group", { name: /^Service \d$/ });
     fireEvent.click(within(rows[2]!).getByRole("button", { name: "Brunch" }));
-    const statuses = await waitFor(() => {
-      const found = screen.getAllByRole("status").map((el) => el.textContent ?? "");
-      if (!found.some((text) => /overlaps/.test(text))) throw new Error("not yet");
-      return found;
-    }, WAIT);
+    const statuses = screen.getAllByRole("status").map((el) => el.textContent ?? "");
     expect(statuses.some((text) => /overlaps/.test(text))).toBe(true);
     expect(statuses.some((text) => /Fill in the required fields/.test(text))).toBe(false);
   });
 });
 
 describe("Compare's Save (#7982 review)", () => {
-  it("sits below the preview, as the last element of the form (#10781)", async () => {
-    render(withClient(<CompareServices {...common} onStale={vi.fn()} state={twoSchedules()} />));
+  it("sits below the preview, as the last element of the form (#10781)", () => {
+    const { unmount } = render(
+      withClient(<CompareServices {...common} onStale={vi.fn()} state={twoSchedules()} />)
+    );
     fireEvent.click(screen.getByRole("combobox", { name: "Weeknight · Booking" }));
     fireEvent.click(screen.getByRole("option", { name: "Phone only" }));
     const saveButton = screen.getByRole("button", { name: "Save 1 seasonal hours" });
-    const preview = await screen.findByText("Guest preview");
+    const preview = screen.getByText("Guest preview");
     expect(
       preview.compareDocumentPosition(saveButton) & Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy();
+    unmount();
   });
 });
 
@@ -461,18 +520,20 @@ describe("Retry in Use seasonal hours (#7982 review)", () => {
         />
       )
     );
-    const retry = await screen.findByRole("button", { name: "Retry" }, WAIT);
+    await advancePreviewDebounce();
+    const retry = screen.getByRole("button", { name: "Retry" });
     retry.focus();
     let fail: (e: Error) => void = () => {};
     previewConfig.mockImplementationOnce(
       () => new Promise((_, reject) => (fail = reject as (e: Error) => void))
     );
     fireEvent.click(retry);
-    await waitFor(() => expect(previewConfig).toHaveBeenCalledTimes(2));
+    await flushMicrotasks();
+    expect(previewConfig).toHaveBeenCalledTimes(2);
     expect(retry).toBeInTheDocument();
     expect(document.activeElement).toBe(retry);
     await act(async () => fail(new Error("boom again")));
-    const again = await screen.findByRole("button", { name: "Retry" });
+    const again = screen.getByRole("button", { name: "Retry" });
     expect(document.activeElement).toBe(again);
   });
 });
@@ -493,9 +554,8 @@ describe("Use seasonal hours has no review step, so it does not promise one (#79
         />
       )
     );
-    expect(
-      await screen.findByText(/hours changed since you started/i, {}, WAIT)
-    ).toBeInTheDocument();
+    await advancePreviewDebounce();
+    expect(screen.getByText(/hours changed since you started/i)).toBeInTheDocument();
     expect(screen.queryByText(/ask you to review/i)).not.toBeInTheDocument();
   });
 });

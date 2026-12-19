@@ -1,5 +1,5 @@
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { ToastProvider } from "@mattbutlerengineering/rialto";
 import type { AvailabilityConfigState, ScheduleService } from "@mbe/types";
 
@@ -12,7 +12,6 @@ vi.mock("../../hooks/useAvailability.js", () => ({
     isPending: false,
     mutateAsync: async (variables: { venueId: string }) => {
       if (!variables.venueId.startsWith("hold-")) return save(variables);
-      const { trackOwnSave } = await import("./use-reload-hold.js");
       return trackOwnSave(variables.venueId, () => save(variables));
     },
   }),
@@ -30,6 +29,7 @@ vi.mock("../../contexts/VenueContext.js", () => ({
 
 import { CompareServices } from "./CompareServices.js";
 import { fixtureConfig } from "./resolved-day-fixtures.js";
+import { trackOwnSave } from "./use-reload-hold.js";
 
 /** Two schedules run Lunch (the first service Compare opens on): Weekend and Weeknight. */
 const atV5: AvailabilityConfigState = (() => {
@@ -130,8 +130,58 @@ const withRows = (
   config: { ...from.config, scheduleServices: from.config.scheduleServices.map(change) },
 });
 
+/** `RELOAD_OFFER_AFTER_MS` in CompareServices.tsx: how long a hold lasts before offering a reload. */
+const RELOAD_OFFER_AFTER_MS = 2000;
+
+/**
+ * `listClosed` (below) waits for Rialto's Select listbox to finish its exit animation after an
+ * edit, which is a real spring in jsdom (~0.5–0.75 s to unmount) unless the device prefers
+ * reduced motion — the signal `useMotionPreset()` reads to collapse it to a single frame.
+ * Reduced motion is the default here so repeated edits don't spend seconds on spring exits;
+ * `setReducedMotion` dispatches real `change` events so `useDeviceContext` updates when the
+ * normal-motion animation test below toggles it back off.
+ */
+let reducedMotion = true;
+const motionListeners = new Set<() => void>();
+const matchMediaStub = ((query: string) => {
+  const isReducedMotionQuery = query === "(prefers-reduced-motion: reduce)";
+  return {
+    get matches() {
+      return isReducedMotionQuery && reducedMotion;
+    },
+    media: query,
+    onchange: null,
+    addListener: () => undefined,
+    removeListener: () => undefined,
+    addEventListener: (_type: string, listener: () => void) => {
+      if (isReducedMotionQuery) motionListeners.add(listener);
+    },
+    removeEventListener: (_type: string, listener: () => void) => {
+      if (isReducedMotionQuery) motionListeners.delete(listener);
+    },
+    dispatchEvent: () => false,
+  };
+}) as unknown as typeof window.matchMedia;
+
+function setReducedMotion(next: boolean) {
+  reducedMotion = next;
+  act(() => {
+    for (const listener of motionListeners) listener();
+  });
+}
+
+Object.defineProperty(window, "matchMedia", {
+  writable: true,
+  configurable: true,
+  value: matchMediaStub,
+});
+
 beforeAll(() => {
   window.HTMLElement.prototype.scrollIntoView = vi.fn();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe("CompareServices with nothing edited (#7979)", () => {
@@ -248,6 +298,10 @@ describe("CompareServices against a colleague's change to the same row (#7999)",
     });
 
     it("offers a reload when the refetch never lands, so the hold cannot last forever", async () => {
+      // Fake only `setTimeout`/`clearTimeout` (leaving `setInterval`, `requestAnimationFrame` and
+      // `performance` real) without `shouldAdvanceTime` so the exact 1999 ms / 2000 ms reload-hold
+      // boundary is deterministic and spends zero wall time. Restored in top-level `afterEach`.
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
       const onStale = vi.fn();
       save.mockResolvedValueOnce({ version: 6, changeId: "chg-own" });
       render(
@@ -259,9 +313,46 @@ describe("CompareServices against a colleague's change to the same row (#7999)",
       );
       editWeekendBooking();
       fireEvent.click(screen.getByRole("button", { name: "Save 1 seasonal hours" }));
-      const reload = await screen.findByRole("button", { name: "Reload hours" }, { timeout: 4000 });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(screen.getByText("Edit once the newest hours have loaded.")).toBeInTheDocument();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(RELOAD_OFFER_AFTER_MS - 1);
+      });
+      expect(screen.queryByRole("button", { name: "Reload hours" })).not.toBeInTheDocument();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1);
+      });
+      const reload = screen.getByRole("button", { name: "Reload hours" });
       fireEvent.click(reload);
-      expect(onStale).toHaveBeenCalled();
+      expect(onStale).toHaveBeenCalledTimes(1);
+    });
+
+    it("cancels the reload offer when the refetch lands before the hold delay expires", async () => {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      const venue = "hold-cancel";
+      save.mockResolvedValueOnce({ version: 6, changeId: "chg-own" });
+      const { rerender } = render(ui(atV5, venue));
+      editWeekendBooking();
+      fireEvent.click(screen.getByRole("button", { name: "Save 1 seasonal hours" }));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(screen.getByText("Edit once the newest hours have loaded.")).toBeInTheDocument();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(RELOAD_OFFER_AFTER_MS - 1);
+      });
+      expect(screen.queryByRole("button", { name: "Reload hours" })).not.toBeInTheDocument();
+
+      rerender(ui(phoneOnly(atV5), venue));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(RELOAD_OFFER_AFTER_MS);
+      });
+      expect(screen.queryByRole("button", { name: "Reload hours" })).not.toBeInTheDocument();
+      expect(screen.getByRole("combobox", { name: "Weekend · Booking" })).not.toHaveAttribute(
+        "aria-disabled"
+      );
     });
 
     it("does not hold another venue for a version the first venue reached", async () => {
@@ -495,6 +586,7 @@ describe("CompareServices against a colleague's change to the same row (#7999)",
     expect(leavingAsks()).toBe(false);
     fireEvent.click(screen.getByRole("combobox", { name: "Service" }));
     fireEvent.click(screen.getByRole("option", { name: "Dinner" }));
+    await listClosed();
     expect(screen.getByRole("combobox", { name: "Service" })).toHaveTextContent("Dinner");
     expect(screen.queryByRole("button", { name: "Keep editing" })).not.toBeInTheDocument();
   });
@@ -513,5 +605,22 @@ describe("CompareServices against a colleague's change to the same row (#7999)",
         screen.queryByRole("dialog", { name: "Someone changed availability first" })
       ).toBeNull()
     );
+  });
+
+  describe("the Booking select's close animation, under normal motion", () => {
+    beforeEach(() => {
+      setReducedMotion(false);
+    });
+    afterEach(() => {
+      cleanup();
+      setReducedMotion(true);
+    });
+
+    it("still closes the Booking listbox after an edit, with real motion playing", async () => {
+      render(ui(atV5));
+      editWeekendBooking();
+      await listClosed();
+      expect(screen.getByRole("button", { name: "Save 1 seasonal hours" })).toBeEnabled();
+    });
   });
 });
