@@ -27,6 +27,8 @@ const NAMED_FILES = [
   "gen-stream.ts",
   "gen-provider.ts",
 ];
+/** Model/provider/token-cap config extracted from routes/ into lib/ (#12776, ADR-065). */
+const NAMED_REPO_PATHS = ["services/agent/src/lib/gen-config.ts"];
 
 const byCodeUnit = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 
@@ -62,11 +64,16 @@ export function findChatEvalPathGaps({ files, triggers, allowlist }) {
 /** @param {string} repoRoot @returns {string[]} repo-relative paths, sorted */
 export function listChatEvalFiles(repoRoot) {
   const dir = join(repoRoot, ROUTES_DIR);
-  if (!existsSync(dir)) return [];
-  const entries = readdirSync(dir).filter(
-    (f) => !f.endsWith(".test.ts") && (/^gen-agent-.+\.ts$/.test(f) || NAMED_FILES.includes(f))
-  );
-  return entries.sort(byCodeUnit).map((f) => `${ROUTES_DIR}/${f}`);
+  const routeMatches = existsSync(dir)
+    ? readdirSync(dir)
+        .filter(
+          (f) =>
+            !f.endsWith(".test.ts") && (/^gen-agent-.+\.ts$/.test(f) || NAMED_FILES.includes(f))
+        )
+        .map((f) => `${ROUTES_DIR}/${f}`)
+    : [];
+  const extraMatches = NAMED_REPO_PATHS.filter((p) => existsSync(join(repoRoot, p)));
+  return [...routeMatches, ...extraMatches].sort(byCodeUnit);
 }
 
 const readJson = (path) => JSON.parse(readFileSync(path, "utf8"));
