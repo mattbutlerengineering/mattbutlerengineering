@@ -105,6 +105,14 @@ export type {
   WaitlistStatus,
   WaitlistEntry,
   CreateWaitlistEntryRequest,
+  TimeWaitlistStatus,
+  TimeWaitlistEligibleReason,
+  TimeWaitlistEligibleSlot,
+  TimeWaitlistEligibility,
+  TimeWaitlistJoinRequest,
+  TimeWaitlistJoinResult,
+  TimeWaitlistStatusView,
+  TimeWaitlistEntry,
 } from "./waitlist.js";
 
 // Agent types

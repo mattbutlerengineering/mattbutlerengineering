@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { TimeWaitlistEligibleSlotSchema } from "./waitlist.js";
 
 /**
  * Response shapes of the availability listing routes, computed by the
@@ -63,6 +64,8 @@ export const PublicAvailabilityResponseSchema = z.object({
   data: z.array(TimeSlotSchema),
   closure: AvailabilityClosureSchema.optional(),
   bookingPaused: BookingPausedSchema.optional(),
+  /** Full seating times eligible for the time-based waitlist (`no_table` or `pacing`, waitlist open; ADR-042). */
+  waitlistTimes: z.array(TimeWaitlistEligibleSlotSchema).optional(),
 });
 
 export type PublicClosedDate = z.infer<typeof PublicClosedDateSchema>;

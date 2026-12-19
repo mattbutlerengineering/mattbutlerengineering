@@ -165,9 +165,23 @@ export const publicHoldRoutes: FastifyPluginAsync = async (fastify) => {
         const ip = request.ip;
         const sessionId = sessionIdOf(request);
 
+        const slot =
+          typeof holdService.peekSlot === "function"
+            ? await holdService.peekSlot(holdId, sessionId).catch(() => null)
+            : null;
         const released = await holdService.release(holdId, sessionId);
         if (released) {
           decrementHoldCount(ip);
+          if (slot) {
+            void fastify.services.timeWaitlistService
+              .onInstantFreed(slot.venueId, slot.startTime)
+              .catch((err: unknown) =>
+                request.log.warn(
+                  { err, holdId, venueId: slot.venueId },
+                  "time-waitlist trigger after public hold release failed"
+                )
+              );
+          }
         }
 
         return reply.status(204).send();

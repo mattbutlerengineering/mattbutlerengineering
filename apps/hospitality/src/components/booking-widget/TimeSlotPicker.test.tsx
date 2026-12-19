@@ -423,16 +423,16 @@ describe("TimeSlotPicker", () => {
     });
   });
 
-  // #4979: "Estimated wait: ~30 min" was shown for any date with no slots,
-  // including dates days out — where a walk-in wait estimate is meaningless.
-  describe("wait estimate only shown for a same-day date", () => {
+  // #4979 + ADR-042 (#10480): walk-in waitlist and its wait estimate only apply
+  // to today; future dates use time-based waitlist eligibility instead.
+  describe("walk-in waitlist is today-only and future dates use time-based waitlist (ADR-042)", () => {
     function futureDateString(daysFromNow: number): string {
       const d = new Date();
       d.setDate(d.getDate() + daysFromNow);
       return d.toISOString().split("T")[0]!;
     }
 
-    it("does NOT show a wait estimate for a future date", () => {
+    it("does NOT show walk-in Join Waitlist or wait estimate for a future date", () => {
       render(
         <TimeSlotPicker
           {...defaultProps}
@@ -443,20 +443,77 @@ describe("TimeSlotPicker", () => {
         />
       );
       expect(screen.queryByText(/~25 min/)).toBeNull();
+      expect(screen.queryByText("Join Waitlist")).toBeNull();
       expect(screen.getByText("Try a different date or party size.")).toBeDefined();
     });
 
-    it("still offers Join Waitlist for a future date, just without the false estimate", () => {
+    it("offers time-based waitlist buttons only for eligible full times on a future date", () => {
+      const onJoinTimeWaitlist = vi.fn();
+      const waitlistTimes = [
+        { time: "19:00", start: "2026-05-25T19:00:00Z", reason: "no_table" as const },
+        { time: "19:30", start: "2026-05-25T19:30:00Z", reason: "pacing" as const },
+      ];
       render(
         <TimeSlotPicker
           {...defaultProps}
-          date={futureDateString(5)}
+          date="2026-05-25"
+          venueTimezone="UTC"
           slots={[]}
-          onJoinWaitlist={vi.fn()}
-          estimatedWaitMinutes={25}
+          waitlistTimes={waitlistTimes}
+          onJoinTimeWaitlist={onJoinTimeWaitlist}
         />
       );
-      expect(screen.getByText("Join Waitlist")).toBeDefined();
+      const btn = screen.getByRole("button", { name: /7:00 PM/ });
+      fireEvent.click(btn);
+      expect(onJoinTimeWaitlist).toHaveBeenCalledWith(waitlistTimes[0]);
+    });
+
+    it("does NOT offer time-based waitlist on a closed date", () => {
+      const waitlistTimes = [
+        { time: "19:00", start: "2026-05-25T19:00:00Z", reason: "no_table" as const },
+      ];
+      render(
+        <TimeSlotPicker
+          {...defaultProps}
+          date="2026-05-25"
+          venueTimezone="UTC"
+          slots={[]}
+          closure="Closed for a private event"
+          waitlistTimes={waitlistTimes}
+          onJoinTimeWaitlist={vi.fn()}
+        />
+      );
+      expect(screen.getByText("Closed for a private event")).toBeDefined();
+      expect(screen.queryByRole("button", { name: /7:00 PM/ })).toBeNull();
+    });
+
+    it("does NOT offer time-based waitlist when booking is paused or a time is blocked (no eligible times)", () => {
+      const { rerender } = render(
+        <TimeSlotPicker
+          {...defaultProps}
+          date="2026-05-25"
+          venueTimezone="UTC"
+          slots={[]}
+          bookingPaused={{ message: "Paused" }}
+          waitlistTimes={[
+            { time: "19:00", start: "2026-05-25T19:00:00Z", reason: "no_table" as const },
+          ]}
+          onJoinTimeWaitlist={vi.fn()}
+        />
+      );
+      expect(screen.queryByRole("button", { name: /7:00 PM/ })).toBeNull();
+
+      rerender(
+        <TimeSlotPicker
+          {...defaultProps}
+          date="2026-05-25"
+          venueTimezone="UTC"
+          slots={[]}
+          waitlistTimes={[]}
+          onJoinTimeWaitlist={vi.fn()}
+        />
+      );
+      expect(screen.queryByText(/waitlist/i)).toBeNull();
     });
   });
 

@@ -12,6 +12,7 @@ import {
   guestsEndpoints,
   lostDemandEndpoints,
   FLOOR_PLANS_PREFIX,
+  TIME_WAITLIST_PREFIX,
 } from "@mbe/types";
 
 /**
@@ -2553,6 +2554,10 @@ const accessTokenFixtures: Record<string, RouteFixture> = {
   }),
 };
 
+const timeWaitlistFixtures: Record<string, RouteFixture> = {
+  [`GET ${TIME_WAITLIST_PREFIX}`]: okScopedByQuery(TIME_WAITLIST_PREFIX),
+};
+
 export const FIXTURES: Record<string, RouteFixture> = {
   ...notRlsFixtures,
   ...tableFixtures,
@@ -2564,6 +2569,7 @@ export const FIXTURES: Record<string, RouteFixture> = {
   ...guestFixtures,
   ...reservationFixtures,
   ...waitlistFixtures,
+  ...timeWaitlistFixtures,
   ...briefingFixtures,
   ...bookingMetricsFixtures,
   ...reservationEventFixtures,

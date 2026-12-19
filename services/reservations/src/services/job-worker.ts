@@ -6,6 +6,7 @@ import type {
   JobContext,
   JobHandlerMap,
   ReminderPayload,
+  TimeWaitlistExpiryPayload,
   WaitlistExpiryPayload,
 } from "../jobs/index.js";
 import { InvalidRecipientError, PartialDeliveryError } from "../notifications/index.js";
@@ -57,6 +58,8 @@ export interface ReservationJobHandlerDeps {
   generateManageToken(reservationId: string, guestEmail: string): string;
   /** Waitlist re-notify path — expires the entry and notifies the next guest. */
   handleWaitlistExpiry(input: { waitlistEntryId: string }): Promise<void>;
+  /** Time-based waitlist offer expiry — expires the offer and advances to the next eligible party. */
+  handleTimeWaitlistExpiry?(input: TimeWaitlistExpiryPayload): Promise<void>;
   /** CLOSURE_NOTICE delivery; the job type is registered only when given. */
   closureNotice?: ClosureNoticeDeps;
   /** Logs the WAITLIST_EXPIRY legacy-payload fallback (see handleWaitlistExpiryJob below). */
@@ -198,10 +201,19 @@ export function createReservationJobHandlers(deps: ReservationJobHandlerDeps): J
     });
   }
 
+  const { handleTimeWaitlistExpiry } = deps;
+  async function handleTimeWaitlistExpiryJob(payload: TimeWaitlistExpiryPayload): Promise<void> {
+    if (!handleTimeWaitlistExpiry) return;
+    return runWithVenueContext(payload.venueId, () => handleTimeWaitlistExpiry(payload));
+  }
+
   return {
     [JOB_TYPES.BOOKING_REMINDER]: deliverReminder,
     [JOB_TYPES.DAY_OF_REMINDER]: deliverReminder,
     [JOB_TYPES.WAITLIST_EXPIRY]: handleWaitlistExpiryJob,
+    ...(handleTimeWaitlistExpiry
+      ? { [JOB_TYPES.TIME_WAITLIST_EXPIRY]: handleTimeWaitlistExpiryJob }
+      : {}),
     ...(deps.closureNotice
       ? { [JOB_TYPES.CLOSURE_NOTICE]: createClosureNoticeHandler(deps.closureNotice) }
       : {}),

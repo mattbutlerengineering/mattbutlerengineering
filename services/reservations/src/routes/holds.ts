@@ -150,6 +150,10 @@ export const holdRoutes: FastifyPluginAsync = async (fastify) => {
             );
         }
 
+        const slot =
+          typeof holdService.peekSlot === "function"
+            ? await holdService.peekSlot(request.params.id, sessionId).catch(() => null)
+            : null;
         const released = await holdService.release(request.params.id, sessionId);
 
         if (!released) {
@@ -157,6 +161,17 @@ export const holdRoutes: FastifyPluginAsync = async (fastify) => {
             .code(404)
             .send(
               createProblemDetails(404, "Not Found", "Hold not found or not owned by this session")
+            );
+        }
+
+        if (slot) {
+          void fastify.services.timeWaitlistService
+            .onInstantFreed(slot.venueId, slot.startTime)
+            .catch((err: unknown) =>
+              request.log.warn(
+                { err, holdId: request.params.id, venueId: slot.venueId },
+                "time-waitlist trigger after staff hold release failed"
+              )
             );
         }
 

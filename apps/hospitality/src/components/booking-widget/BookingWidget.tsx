@@ -14,6 +14,8 @@ import { PaymentStep } from "./PaymentStep";
 import { ConfirmationView } from "./ConfirmationView";
 import { WaitlistJoinView } from "./WaitlistJoinView";
 import { LiveWaitlistConfirmation } from "./LiveWaitlistConfirmation";
+import { TimeWaitlistJoinView } from "./TimeWaitlistJoinView.js";
+import { TimeWaitlistStatusView } from "./TimeWaitlistStatusView.js";
 import { useBookingFlow } from "./useBookingFlow.js";
 import { useMemberStatus } from "./useMemberStatus.js";
 import { useDepositCancellationTerms } from "./formatDepositCancellationTerms.js";
@@ -157,7 +159,11 @@ export function BookingWidget({
     data.partySize
   );
 
-  const isWaitlistState = state === "waitlist-join" || state === "waitlist-confirmation";
+  const isWaitlistState =
+    state === "waitlist-join" ||
+    state === "waitlist-confirmation" ||
+    state === "time-waitlist-join" ||
+    state === "time-waitlist-status";
 
   // A step change unmounts the control that was pressed, dropping focus to <body> (#9995):
   // move it to the new step's heading so the change is announced. Back from the time step returns
@@ -280,6 +286,8 @@ export function BookingWidget({
           date={data.selectedDate}
           partySize={data.partySize}
           onJoinWaitlist={venueSlug ? actions.goToWaitlistJoin : undefined}
+          waitlistTimes={data.waitlistTimes}
+          onJoinTimeWaitlist={venueSlug ? actions.goToTimeWaitlistJoin : undefined}
           estimatedWaitMinutes={defaultWaitMinutes}
           hasOperatingHours={hasOperatingHours}
           audience={audience}
@@ -362,6 +370,32 @@ export function BookingWidget({
           api={api}
           venueSlug={venueSlug}
           joined={data.waitlistResult}
+          onNewBooking={actions.resetFlow}
+        />
+      )}
+
+      {state === "time-waitlist-join" &&
+        venueSlug &&
+        data.selectedDate &&
+        data.selectedWaitlistSlot && (
+          <TimeWaitlistJoinView
+            requestedDate={data.selectedDate}
+            slot={data.selectedWaitlistSlot}
+            partySize={data.partySize}
+            venueSlug={venueSlug}
+            venueTimezone={venueTimezone}
+            api={api}
+            onJoined={actions.handleTimeWaitlistJoined}
+            onBack={actions.goToTimeSlot}
+          />
+        )}
+
+      {state === "time-waitlist-status" && data.timeWaitlistResult && venueSlug && (
+        <TimeWaitlistStatusView
+          api={api}
+          venueSlug={venueSlug}
+          joined={data.timeWaitlistResult}
+          venueTimezone={venueTimezone}
           onNewBooking={actions.resetFlow}
         />
       )}

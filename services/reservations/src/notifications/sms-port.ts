@@ -48,6 +48,16 @@ export interface WaitlistTableReadyInput {
   guestName: string | null;
 }
 
+export interface TimeWaitlistOfferSmsInput {
+  guestPhone: string;
+  guestName: string | null;
+  venueName: string;
+  serviceDate: string;
+  requestedTime: string;
+  partySize: number;
+  claimUrl: string;
+}
+
 export interface ClosureSmsInput {
   to: string;
   /** The whole body: a link is never truncated. */
@@ -63,4 +73,5 @@ export interface SmsPort {
   sendWaitlistAdded(input: WaitlistAddedInput): Promise<void>;
   sendWaitlistPositionUpdate(input: WaitlistPositionUpdateInput): Promise<void>;
   sendWaitlistTableReady(input: WaitlistTableReadyInput): Promise<void>;
+  sendTimeWaitlistOffer?(input: TimeWaitlistOfferSmsInput): Promise<void>;
 }

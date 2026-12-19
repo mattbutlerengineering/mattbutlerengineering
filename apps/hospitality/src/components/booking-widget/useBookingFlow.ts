@@ -8,6 +8,8 @@ import type {
   DepositConfig,
   PublicVenueConfig,
   BookingPaused,
+  TimeWaitlistEligibleSlot,
+  TimeWaitlistJoinResult,
 } from "@mbe/types";
 import { ApiClientError, type ManagedReservation, type PublicTableMapTable } from "@mbe/api-client";
 import type { BookingWidgetApiClient } from "./PaymentStep.js";
@@ -23,7 +25,9 @@ export type BookingStep =
   | "payment"
   | "confirmation"
   | "waitlist-join"
-  | "waitlist-confirmation";
+  | "waitlist-confirmation"
+  | "time-waitlist-join"
+  | "time-waitlist-status";
 
 export interface WaitlistResult {
   statusToken: string;
@@ -39,11 +43,12 @@ export interface ClosedMidBooking {
   lostTime: string;
 }
 
-/** One listing: the open times plus the engine's closure and pause notices. */
+/** One listing: the open times plus the engine's closure, pause, and eligible waitlist times. */
 export interface SlotListing {
   slots: TimeSlot[];
   closure?: { message: string };
   bookingPaused?: BookingPaused;
+  waitlistTimes?: TimeWaitlistEligibleSlot[];
 }
 
 export interface BookingFlowData {
@@ -51,6 +56,10 @@ export interface BookingFlowData {
   selectedEndDate: string | null;
   partySize: number;
   slots: TimeSlot[];
+  /** Full times eligible for the time-based waitlist (`no_table` or `pacing`, waitlist open; ADR-042). */
+  waitlistTimes: TimeWaitlistEligibleSlot[];
+  selectedWaitlistSlot: TimeWaitlistEligibleSlot | null;
+  timeWaitlistResult: TimeWaitlistJoinResult | null;
   selectedSlot: TimeSlot | null;
   slotsLoading: boolean;
   slotsError: string | null;
@@ -164,6 +173,8 @@ type BookingFlowAction =
   | { type: "VENUE_CONFIG_FAILED" }
   | { type: "GO_TO_WAITLIST_JOIN" }
   | { type: "WAITLIST_JOINED"; result: WaitlistResult }
+  | { type: "GO_TO_TIME_WAITLIST_JOIN"; slot: TimeWaitlistEligibleSlot }
+  | { type: "TIME_WAITLIST_JOINED"; result: TimeWaitlistJoinResult }
   | { type: "SET_GUEST_DETAILS"; details: GuestDetails };
 
 const INITIAL_DATA: BookingFlowData = {
@@ -171,6 +182,9 @@ const INITIAL_DATA: BookingFlowData = {
   selectedEndDate: null,
   partySize: 2,
   slots: [],
+  waitlistTimes: [],
+  selectedWaitlistSlot: null,
+  timeWaitlistResult: null,
   selectedSlot: null,
   slotsLoading: false,
   slotsError: null,
@@ -295,6 +309,8 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
           ...state.data,
           selectedSlot: null,
           slots: [],
+          waitlistTimes: [],
+          selectedWaitlistSlot: null,
           hold: null,
           closedMidBooking: null,
           tableChoice: null,
@@ -314,6 +330,7 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
         data: {
           ...state.data,
           slots: listing.slots,
+          waitlistTimes: listing.waitlistTimes ?? [],
           closures,
           bookingPaused: listing.bookingPaused ?? null,
           slotsLoading: false,
@@ -551,6 +568,18 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
         data: { ...state.data, waitlistResult: action.result },
       };
 
+    case "GO_TO_TIME_WAITLIST_JOIN":
+      return {
+        step: "time-waitlist-join",
+        data: { ...state.data, selectedWaitlistSlot: action.slot },
+      };
+
+    case "TIME_WAITLIST_JOINED":
+      return {
+        step: "time-waitlist-status",
+        data: { ...state.data, timeWaitlistResult: action.result },
+      };
+
     case "SET_GUEST_DETAILS":
       return {
         ...state,
@@ -576,6 +605,8 @@ export interface BookingFlowActions {
   resetFlow: () => void;
   goToWaitlistJoin: () => void;
   handleWaitlistJoined: (result: WaitlistResult) => void;
+  goToTimeWaitlistJoin: (slot: TimeWaitlistEligibleSlot) => void;
+  handleTimeWaitlistJoined: (result: TimeWaitlistJoinResult) => void;
   setGuestDetails: (details: GuestDetails) => void;
 }
 
@@ -704,6 +735,7 @@ export function useBookingFlow({
       slots: response.data.filter((slot) => slot.available),
       closure: response.closure,
       bookingPaused: response.bookingPaused,
+      waitlistTimes: response.waitlistTimes,
     };
   }, [api, venueSlug, flowState.data.selectedDate, flowState.data.partySize]);
 
@@ -1002,6 +1034,14 @@ export function useBookingFlow({
     dispatch({ type: "WAITLIST_JOINED", result });
   }, []);
 
+  const goToTimeWaitlistJoin = useCallback((slot: TimeWaitlistEligibleSlot) => {
+    dispatch({ type: "GO_TO_TIME_WAITLIST_JOIN", slot });
+  }, []);
+
+  const handleTimeWaitlistJoined = useCallback((result: TimeWaitlistJoinResult) => {
+    dispatch({ type: "TIME_WAITLIST_JOINED", result });
+  }, []);
+
   const setGuestDetails = useCallback((details: GuestDetails) => {
     dispatch({ type: "SET_GUEST_DETAILS", details });
   }, []);
@@ -1124,6 +1164,8 @@ export function useBookingFlow({
       resetFlow,
       goToWaitlistJoin,
       handleWaitlistJoined,
+      goToTimeWaitlistJoin,
+      handleTimeWaitlistJoined,
       setGuestDetails,
     },
   };

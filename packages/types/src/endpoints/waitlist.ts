@@ -16,6 +16,9 @@ import { WaitlistEntrySchema } from "../schemas/waitlist.js";
 
 export const WAITLIST_PREFIX = "/api/v1/waitlist";
 
+/** Staff-facing time-based waitlist route prefix (ADR-042), sharing the API version root. */
+export const TIME_WAITLIST_PREFIX = `${WAITLIST_PREFIX.slice(0, -"/waitlist".length)}/time-waitlist`;
+
 const ENTRY_PATH = `${WAITLIST_PREFIX}/:id` as const;
 
 const entryParams = z.object({ id: z.string() });

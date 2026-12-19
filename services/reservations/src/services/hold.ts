@@ -229,6 +229,21 @@ export const holdService = {
   },
 
   /**
+   * Non-destructively peeks the venueId and startTime of a hold owned by `sessionId`
+   * so release callers can notify the time-based waitlist after deletion (ADR-042).
+   */
+  async peekSlot(
+    id: string,
+    sessionId: string
+  ): Promise<{ venueId: string; startTime: Date } | null> {
+    const hold = await prisma.reservationHold.findFirst({
+      where: { id, sessionId },
+      select: { venueId: true, startTime: true },
+    });
+    return hold ?? null;
+  },
+
+  /**
    * Releases a hold, requiring the caller to prove ownership via the sessionId
    * (the high-entropy token returned at creation). Used by both authenticated
    * and public callers — the sessionId in the WHERE clause is what stops one

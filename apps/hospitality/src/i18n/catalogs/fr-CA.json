@@ -1779,7 +1779,9 @@
       "selected": "Sélection :",
       "tablesAvailable_one": "{{count}} table disponible",
       "tablesAvailable_many": "{{count}} de tables disponibles",
-      "tablesAvailable_other": "{{count}} tables disponibles"
+      "tablesAvailable_other": "{{count}} tables disponibles",
+      "waitlistTimesHeading": "Rejoindre la liste d’attente pour une heure complète",
+      "waitlistTimesDescription": "Nous vous enverrons un texto si une table se libère pour votre heure exacte."
     },
     "details": {
       "holdExpires": "La retenue expire dans : {{time}}",
@@ -1854,6 +1856,20 @@
       "downloadIcs": "Télécharger le fichier .ics",
       "google": "Google Agenda",
       "outlook": "Outlook"
+    },
+    "timeWaitlist": {
+      "heading": "Rejoindre la liste d’attente",
+      "detail_one": "{{date}} à {{time}} pour {{count}} convive",
+      "detail_many": "{{date}} à {{time}} pour {{count}} de convives",
+      "detail_other": "{{date}} à {{time}} pour {{count}} convives",
+      "smsNotice": "Si une table se libère pour cette heure exacte, nous vous enverrons un lien valide pendant 30 minutes.",
+      "addedHeading": "Vous êtes sur la liste d’attente",
+      "offeredHeading": "Une table s’est libérée pour votre heure",
+      "expiredHeading": "Cette inscription sur la liste d’attente a expiré",
+      "cancelledHeading": "Vous avez quitté la liste d’attente",
+      "claimedHeading": "Table réclamée",
+      "leave": "Quitter la liste d’attente",
+      "leaving": "Sortie en cours..."
     },
     "waitlist": {
       "noTablesHeading": "Aucune table disponible",

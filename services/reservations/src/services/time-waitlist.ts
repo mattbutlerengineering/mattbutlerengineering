@@ -1,0 +1,673 @@
+import { randomBytes, randomUUID } from "node:crypto";
+import {
+  addDays,
+  localDateTimeOf,
+  runPipeline,
+  serviceDayInstant,
+  type BookingSnapshot,
+  type ReasonCode,
+} from "@mbe/availability";
+import type {
+  ReservationHold,
+  TimeWaitlistEligibleReason,
+  TimeWaitlistStatus,
+  VenueSettings,
+} from "@mbe/types";
+import { prisma } from "./database.js";
+import { loadAvailabilitySnapshot, VenueNotFoundError } from "./availability-snapshot.js";
+import { bookingWindow } from "./slot-rules.js";
+import { holdService, type CreateHoldResult } from "./hold.js";
+import { serviceLog } from "./service-log.js";
+import {
+  evaluateTimeWaitlistEligibility,
+  formatMinuteHHMM,
+  parseRequestedTimeMinute,
+  type TimeWaitlistIneligibleReason,
+} from "./time-waitlist-eligibility.js";
+
+export {
+  evaluateTimeWaitlistEligibility,
+  type TimeWaitlistIneligibleReason,
+} from "./time-waitlist-eligibility.js";
+
+/** Claim window for a future-date time-based waitlist offer: 30 minutes (ADR-042). */
+export const TIME_WAITLIST_CLAIM_WINDOW_MS = 30 * 60 * 1000;
+
+// ── Persistence contract & service ───────────────────────────────────────────
+
+export interface TimeWaitlistEntryRecord {
+  id: string;
+  venueId: string;
+  serviceDate: string;
+  requestedTime: string;
+  partySize: number;
+  guestName: string;
+  guestPhone: string;
+  status: TimeWaitlistStatus;
+  claimToken: string | null;
+  offerExpiresAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface CreateTimeWaitlistStoreInput {
+  venueId: string;
+  serviceDate: string;
+  requestedTime: string;
+  partySize: number;
+  guestName: string;
+  guestPhone: string;
+  createdAt?: Date;
+}
+
+export interface TimeWaitlistStore {
+  create(data: CreateTimeWaitlistStoreInput): Promise<TimeWaitlistEntryRecord>;
+  findById(id: string): Promise<TimeWaitlistEntryRecord | null>;
+  findByClaimToken(claimToken: string): Promise<TimeWaitlistEntryRecord | null>;
+  findWaitingForSlot(
+    venueId: string,
+    serviceDate: string,
+    requestedTime: string
+  ): Promise<TimeWaitlistEntryRecord[]>;
+  findActiveOfferedForSlot(
+    venueId: string,
+    serviceDate: string,
+    requestedTime: string,
+    now: Date
+  ): Promise<TimeWaitlistEntryRecord | null>;
+  expireOverdueOffersForSlot(
+    venueId: string,
+    serviceDate: string,
+    requestedTime: string,
+    now: Date
+  ): Promise<number>;
+  markOffered(
+    id: string,
+    claimToken: string,
+    offerExpiresAt: Date
+  ): Promise<TimeWaitlistEntryRecord | null>;
+  markClaimed(id: string): Promise<TimeWaitlistEntryRecord | null>;
+  markExpired(id: string): Promise<TimeWaitlistEntryRecord | null>;
+  markCancelled(
+    id: string
+  ): Promise<{ entry: TimeWaitlistEntryRecord; previousStatus: TimeWaitlistStatus } | null>;
+  expirePastDates(venueId: string, todayDate: string): Promise<number>;
+  listForVenue(venueId: string, serviceDate?: string): Promise<TimeWaitlistEntryRecord[]>;
+}
+
+export interface TimeWaitlistOfferNotification {
+  id: string;
+  venueId: string;
+  venueName: string;
+  venueSlug: string;
+  guestPhone: string;
+  guestName: string;
+  serviceDate: string;
+  requestedTime: string;
+  partySize: number;
+  claimToken: string;
+  offerExpiresAt: Date;
+}
+
+export interface TimeWaitlistServiceDeps {
+  store: TimeWaitlistStore;
+  loadSnapshot(
+    venueId: string,
+    serviceDate: string,
+    now: Date
+  ): Promise<{
+    snapshot: BookingSnapshot;
+    venueSettings: VenueSettings | null;
+    venueName: string;
+    venueSlug: string;
+  } | null>;
+  notifyOffer(input: TimeWaitlistOfferNotification): Promise<void>;
+  scheduleExpiry(input: {
+    timeWaitlistEntryId: string;
+    venueId: string;
+    delayMs: number;
+  }): Promise<void>;
+  createHold(
+    input: {
+      venueId: string;
+      date: string;
+      time: string;
+      partySize: number;
+    },
+    sessionId: string
+  ): Promise<CreateHoldResult>;
+}
+
+export interface JoinTimeWaitlistInput {
+  serviceDate: string;
+  requestedTime: string;
+  partySize: number;
+  guestName: string;
+  guestPhone: string;
+  member?: boolean;
+}
+
+export type JoinTimeWaitlistResult =
+  | { ok: true; entry: TimeWaitlistEntryRecord }
+  | { ok: false; reason: TimeWaitlistIneligibleReason | "venue_not_found" };
+
+export type ClaimTimeWaitlistResult =
+  | { ok: true; hold: ReservationHold; sessionId: string; entry: TimeWaitlistEntryRecord }
+  | {
+      ok: false;
+      reason: "not_found" | "offer_expired" | "not_offered" | "no_longer_available";
+      code?: ReasonCode;
+    };
+
+function isRecordNotFound(err: unknown): boolean {
+  return typeof err === "object" && err !== null && (err as { code?: unknown }).code === "P2025";
+}
+
+function createPrismaTimeWaitlistStore(): TimeWaitlistStore {
+  return {
+    create(data) {
+      return prisma.timeWaitlistEntry.create({
+        data: {
+          venueId: data.venueId,
+          serviceDate: data.serviceDate,
+          requestedTime: data.requestedTime,
+          partySize: data.partySize,
+          guestName: data.guestName,
+          guestPhone: data.guestPhone,
+          ...(data.createdAt ? { createdAt: data.createdAt } : {}),
+        },
+      });
+    },
+    findById(id) {
+      return prisma.timeWaitlistEntry.findUnique({ where: { id } });
+    },
+    findByClaimToken(claimToken) {
+      return prisma.timeWaitlistEntry.findUnique({ where: { claimToken } });
+    },
+    findWaitingForSlot(venueId, serviceDate, requestedTime) {
+      return prisma.timeWaitlistEntry.findMany({
+        where: { venueId, serviceDate, requestedTime, status: "WAITING" },
+        orderBy: { createdAt: "asc" },
+      });
+    },
+    findActiveOfferedForSlot(venueId, serviceDate, requestedTime, now) {
+      return prisma.timeWaitlistEntry.findFirst({
+        where: {
+          venueId,
+          serviceDate,
+          requestedTime,
+          status: "OFFERED",
+          offerExpiresAt: { gt: now },
+        },
+      });
+    },
+    async expireOverdueOffersForSlot(venueId, serviceDate, requestedTime, now) {
+      const result = await prisma.timeWaitlistEntry.updateMany({
+        where: {
+          venueId,
+          serviceDate,
+          requestedTime,
+          status: "OFFERED",
+          offerExpiresAt: { lte: now },
+        },
+        data: { status: "EXPIRED" },
+      });
+      return result.count;
+    },
+    async markOffered(id, claimToken, offerExpiresAt) {
+      try {
+        return await prisma.timeWaitlistEntry.update({
+          where: { id, status: "WAITING" },
+          data: { status: "OFFERED", claimToken, offerExpiresAt },
+        });
+      } catch (err) {
+        if (isRecordNotFound(err)) return null;
+        throw err;
+      }
+    },
+    async markClaimed(id) {
+      try {
+        return await prisma.timeWaitlistEntry.update({
+          where: { id, status: "OFFERED" },
+          data: { status: "CLAIMED" },
+        });
+      } catch (err) {
+        if (isRecordNotFound(err)) return null;
+        throw err;
+      }
+    },
+    async markExpired(id) {
+      try {
+        return await prisma.timeWaitlistEntry.update({
+          where: { id, status: "OFFERED" },
+          data: { status: "EXPIRED" },
+        });
+      } catch (err) {
+        if (isRecordNotFound(err)) return null;
+        throw err;
+      }
+    },
+    async markCancelled(id) {
+      const existing = await prisma.timeWaitlistEntry.findUnique({ where: { id } });
+      if (!existing || (existing.status !== "WAITING" && existing.status !== "OFFERED")) {
+        return null;
+      }
+      try {
+        const entry = await prisma.timeWaitlistEntry.update({
+          where: { id, status: existing.status },
+          data: { status: "CANCELLED", claimToken: null, offerExpiresAt: null },
+        });
+        return { entry, previousStatus: existing.status };
+      } catch (err) {
+        if (isRecordNotFound(err)) return null;
+        throw err;
+      }
+    },
+    async expirePastDates(venueId, todayDate) {
+      const result = await prisma.timeWaitlistEntry.updateMany({
+        where: {
+          venueId,
+          status: { in: ["WAITING", "OFFERED"] },
+          serviceDate: { lt: todayDate },
+        },
+        data: { status: "EXPIRED" },
+      });
+      return result.count;
+    },
+    listForVenue(venueId, serviceDate) {
+      return prisma.timeWaitlistEntry.findMany({
+        where: {
+          venueId,
+          ...(serviceDate ? { serviceDate } : {}),
+        },
+        orderBy: [{ serviceDate: "asc" }, { requestedTime: "asc" }, { createdAt: "asc" }],
+      });
+    },
+  };
+}
+
+export function createTimeWaitlistService(deps: TimeWaitlistServiceDeps) {
+  const { store, loadSnapshot, notifyOffer, scheduleExpiry, createHold } = deps;
+
+  async function checkEligibility(
+    venueId: string,
+    input: { serviceDate: string; requestedTime: string; partySize: number; member?: boolean },
+    now: Date = new Date()
+  ): Promise<
+    { eligible: true; code: TimeWaitlistEligibleReason } | { eligible: false; reason: string }
+  > {
+    const loaded = await loadSnapshot(venueId, input.serviceDate, now);
+    if (!loaded) return { eligible: false, reason: "venue_not_found" };
+
+    const verdict = evaluateTimeWaitlistEligibility({
+      snapshot: loaded.snapshot,
+      venueSettings: loaded.venueSettings,
+      serviceDate: input.serviceDate,
+      requestedTime: input.requestedTime,
+      partySize: input.partySize,
+      now,
+      member: input.member,
+    });
+    if (!verdict.eligible) return { eligible: false, reason: verdict.reason };
+    return { eligible: true, code: verdict.code };
+  }
+
+  async function join(
+    venueId: string,
+    input: JoinTimeWaitlistInput,
+    now: Date = new Date()
+  ): Promise<JoinTimeWaitlistResult> {
+    const loaded = await loadSnapshot(venueId, input.serviceDate, now);
+    if (!loaded) return { ok: false, reason: "venue_not_found" };
+
+    const verdict = evaluateTimeWaitlistEligibility({
+      snapshot: loaded.snapshot,
+      venueSettings: loaded.venueSettings,
+      serviceDate: input.serviceDate,
+      requestedTime: input.requestedTime,
+      partySize: input.partySize,
+      now,
+      member: input.member,
+    });
+    if (!verdict.eligible) return { ok: false, reason: verdict.reason };
+
+    const entry = await store.create({
+      venueId,
+      serviceDate: input.serviceDate,
+      requestedTime: input.requestedTime,
+      partySize: input.partySize,
+      guestName: input.guestName,
+      guestPhone: input.guestPhone,
+      createdAt: now,
+    });
+    return { ok: true, entry };
+  }
+
+  /**
+   * Re-runs the full availability pipeline for FIFO waiting entries at the
+   * exact `(serviceDate, requestedTime)`. Offers ONLY the first eligible entry
+   * whose pipeline run returns `available`, sends SMS, and schedules a 30-min
+   * expiry job. No hold is created until the guest opens the claim link.
+   */
+  async function processFreedTime(
+    venueId: string,
+    serviceDate: string,
+    requestedTime: string,
+    now: Date = new Date()
+  ): Promise<{ offered: TimeWaitlistEntryRecord | null }> {
+    const minute = parseRequestedTimeMinute(requestedTime);
+    if (minute === null) return { offered: null };
+
+    const loaded = await loadSnapshot(venueId, serviceDate, now);
+    if (!loaded) return { offered: null };
+
+    const today = localDateTimeOf(now, loaded.snapshot.timezone).date;
+    if (serviceDate < today) {
+      await store.expirePastDates(venueId, today);
+      return { offered: null };
+    }
+
+    // Expire any overdue offers on this slot first.
+    await store.expireOverdueOffersForSlot(venueId, serviceDate, requestedTime, now);
+
+    // If an unexpired offer is already out for this exact time, do not double-offer.
+    const activeOffer = await store.findActiveOfferedForSlot(
+      venueId,
+      serviceDate,
+      requestedTime,
+      now
+    );
+    if (activeOffer) return { offered: null };
+
+    const start = serviceDayInstant(serviceDate, minute, loaded.snapshot.timezone);
+    if (!start) return { offered: null };
+
+    const waiting = await store.findWaitingForSlot(venueId, serviceDate, requestedTime);
+    if (waiting.length === 0) return { offered: null };
+
+    const window = (({ earliest, latestLocalDate }) => ({ earliest, latestLocalDate }))(
+      bookingWindow(loaded.venueSettings, now, loaded.snapshot.timezone)
+    );
+
+    for (const candidate of waiting) {
+      const pipeline = runPipeline(
+        loaded.snapshot,
+        { start, partySize: candidate.partySize, channel: "online" },
+        now,
+        { window }
+      );
+      if (pipeline.outcome !== "available") continue;
+
+      const claimToken = randomBytes(24).toString("base64url");
+      const offerExpiresAt = new Date(now.getTime() + TIME_WAITLIST_CLAIM_WINDOW_MS);
+      const offered = await store.markOffered(candidate.id, claimToken, offerExpiresAt);
+      if (!offered) continue;
+
+      try {
+        await notifyOffer({
+          id: offered.id,
+          venueId,
+          venueName: loaded.venueName,
+          venueSlug: loaded.venueSlug,
+          guestPhone: offered.guestPhone,
+          guestName: offered.guestName,
+          serviceDate: offered.serviceDate,
+          requestedTime: offered.requestedTime,
+          partySize: offered.partySize,
+          claimToken,
+          offerExpiresAt,
+        });
+      } catch (err) {
+        serviceLog().error(
+          { err, venueId, timeWaitlistEntryId: offered.id },
+          "time-waitlist offer SMS failed"
+        );
+      }
+
+      try {
+        await scheduleExpiry({
+          timeWaitlistEntryId: offered.id,
+          venueId,
+          delayMs: TIME_WAITLIST_CLAIM_WINDOW_MS,
+        });
+      } catch (err) {
+        serviceLog().warn(
+          { err, venueId, timeWaitlistEntryId: offered.id },
+          "time-waitlist expiry job not scheduled"
+        );
+      }
+
+      return { offered };
+    }
+
+    return { offered: null };
+  }
+
+  /**
+   * Translates a freed booking/hold instant into the venue's local `(serviceDate, HH:mm)`
+   * and triggers {@link processFreedTime}.
+   */
+  async function onInstantFreed(
+    venueId: string,
+    startTime: Date,
+    now: Date = new Date()
+  ): Promise<{ offered: TimeWaitlistEntryRecord | null }> {
+    const venue = await prisma.venue.findUnique({
+      where: { id: venueId },
+      select: { ianaTimezone: true },
+    });
+    if (!venue) return { offered: null };
+    const local = localDateTimeOf(startTime, venue.ianaTimezone);
+    const requestedTime = formatMinuteHHMM(local.minute);
+    return processFreedTime(venueId, local.date, requestedTime, now);
+  }
+
+  async function handleOfferExpiry(
+    venueId: string,
+    entryId: string,
+    now: Date = new Date()
+  ): Promise<{ expired: TimeWaitlistEntryRecord | null; offered: TimeWaitlistEntryRecord | null }> {
+    const existing = await store.findById(entryId);
+    if (!existing || existing.venueId !== venueId || existing.status !== "OFFERED") {
+      return { expired: null, offered: null };
+    }
+    if (existing.offerExpiresAt && existing.offerExpiresAt > now) {
+      return { expired: null, offered: null };
+    }
+    const expired = await store.markExpired(entryId);
+    if (!expired) return { expired: null, offered: null };
+
+    const { offered } = await processFreedTime(
+      venueId,
+      expired.serviceDate,
+      expired.requestedTime,
+      now
+    );
+    return { expired, offered };
+  }
+
+  async function expirePastDateEntries(venueId: string, now: Date = new Date()): Promise<number> {
+    const todayProbe = now.toISOString().slice(0, 10);
+    const loaded = await loadSnapshot(venueId, todayProbe, now);
+    if (!loaded) return 0;
+    const today = localDateTimeOf(now, loaded.snapshot.timezone).date;
+    return store.expirePastDates(venueId, today);
+  }
+
+  async function getById(
+    venueId: string,
+    entryId: string,
+    now: Date = new Date()
+  ): Promise<TimeWaitlistEntryRecord | null> {
+    const entry = await store.findById(entryId);
+    if (!entry || entry.venueId !== venueId) return null;
+
+    const loaded = await loadSnapshot(venueId, entry.serviceDate, now);
+    if (loaded) {
+      const today = localDateTimeOf(now, loaded.snapshot.timezone).date;
+      if ((entry.status === "WAITING" || entry.status === "OFFERED") && entry.serviceDate < today) {
+        await store.expirePastDates(venueId, today);
+        return (await store.findById(entryId)) ?? { ...entry, status: "EXPIRED" };
+      }
+    }
+
+    if (entry.status === "OFFERED" && entry.offerExpiresAt && entry.offerExpiresAt <= now) {
+      const { expired } = await handleOfferExpiry(venueId, entry.id, now);
+      return expired ?? { ...entry, status: "EXPIRED" };
+    }
+
+    return entry;
+  }
+
+  async function leave(
+    venueId: string,
+    entryId: string,
+    now: Date = new Date()
+  ): Promise<TimeWaitlistEntryRecord | null> {
+    const existing = await store.findById(entryId);
+    if (!existing || existing.venueId !== venueId) return null;
+
+    const cancelled = await store.markCancelled(entryId);
+    if (!cancelled) return null;
+
+    if (cancelled.previousStatus === "OFFERED") {
+      await processFreedTime(
+        venueId,
+        cancelled.entry.serviceDate,
+        cancelled.entry.requestedTime,
+        now
+      );
+    }
+
+    return cancelled.entry;
+  }
+
+  async function claimOffer(
+    venueId: string,
+    claimToken: string,
+    now: Date = new Date()
+  ): Promise<ClaimTimeWaitlistResult> {
+    const entry = await store.findByClaimToken(claimToken);
+    if (!entry || entry.venueId !== venueId) {
+      return { ok: false, reason: "not_found" };
+    }
+
+    if (entry.status === "EXPIRED") {
+      return { ok: false, reason: "offer_expired" };
+    }
+    if (entry.status !== "OFFERED") {
+      return { ok: false, reason: "not_offered" };
+    }
+    if (entry.offerExpiresAt && entry.offerExpiresAt <= now) {
+      await handleOfferExpiry(venueId, entry.id, now);
+      return { ok: false, reason: "offer_expired" };
+    }
+
+    const loaded = await loadSnapshot(venueId, entry.serviceDate, now);
+    if (!loaded) return { ok: false, reason: "no_longer_available" };
+
+    const minute = parseRequestedTimeMinute(entry.requestedTime);
+    if (minute === null) return { ok: false, reason: "no_longer_available" };
+    const start = serviceDayInstant(entry.serviceDate, minute, loaded.snapshot.timezone);
+    if (!start) return { ok: false, reason: "no_longer_available" };
+
+    const window = (({ earliest, latestLocalDate }) => ({ earliest, latestLocalDate }))(
+      bookingWindow(loaded.venueSettings, now, loaded.snapshot.timezone)
+    );
+    const pipeline = runPipeline(
+      loaded.snapshot,
+      { start, partySize: entry.partySize, channel: "online" },
+      now,
+      { window }
+    );
+    if (pipeline.outcome !== "available") {
+      return { ok: false, reason: "no_longer_available", code: pipeline.code };
+    }
+
+    const sessionId = randomUUID();
+    const holdResult = await createHold(
+      {
+        venueId,
+        date: entry.serviceDate,
+        time: start.toISOString(),
+        partySize: entry.partySize,
+      },
+      sessionId
+    );
+    if (!holdResult.success) {
+      return { ok: false, reason: "no_longer_available" };
+    }
+
+    const claimed = await store.markClaimed(entry.id);
+    if (!claimed) {
+      return { ok: false, reason: "not_offered" };
+    }
+
+    return { ok: true, hold: holdResult.hold, sessionId, entry: claimed };
+  }
+
+  async function listForVenue(
+    venueId: string,
+    options: { serviceDate?: string } = {},
+    now: Date = new Date()
+  ): Promise<TimeWaitlistEntryRecord[]> {
+    await expirePastDateEntries(venueId, now);
+    return store.listForVenue(venueId, options.serviceDate);
+  }
+
+  return {
+    checkEligibility,
+    join,
+    processFreedTime,
+    onInstantFreed,
+    handleOfferExpiry,
+    expirePastDateEntries,
+    getById,
+    leave,
+    claimOffer,
+    listForVenue,
+  };
+}
+
+export type TimeWaitlistService = ReturnType<typeof createTimeWaitlistService>;
+
+export interface DefaultTimeWaitlistServiceWiring {
+  notifyOffer: (input: TimeWaitlistOfferNotification) => Promise<void>;
+  scheduleExpiry: (input: {
+    timeWaitlistEntryId: string;
+    venueId: string;
+    delayMs: number;
+  }) => Promise<void>;
+}
+
+export function createDefaultTimeWaitlistService(
+  wiring: DefaultTimeWaitlistServiceWiring
+): TimeWaitlistService {
+  return createTimeWaitlistService({
+    store: createPrismaTimeWaitlistStore(),
+    async loadSnapshot(venueId, serviceDate, now) {
+      try {
+        const [loaded, venue] = await Promise.all([
+          loadAvailabilitySnapshot(venueId, addDays(serviceDate, -1), serviceDate, now),
+          prisma.venue.findUnique({
+            where: { id: venueId },
+            select: { name: true, slug: true },
+          }),
+        ]);
+        if (!venue) return null;
+        return {
+          snapshot: loaded.snapshot,
+          venueSettings: loaded.venueSettings,
+          venueName: venue.name,
+          venueSlug: venue.slug,
+        };
+      } catch (err) {
+        if (err instanceof VenueNotFoundError) return null;
+        throw err;
+      }
+    },
+    notifyOffer: wiring.notifyOffer,
+    scheduleExpiry: wiring.scheduleExpiry,
+    createHold: (input, sessionId) => holdService.create(input, sessionId),
+  });
+}

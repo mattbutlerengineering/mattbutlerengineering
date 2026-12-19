@@ -1,0 +1,851 @@
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import type { AvailabilityConfig, VenueSettings } from "@mbe/types";
+import type { BookingSnapshot, EngineTable } from "@mbe/availability";
+import {
+  TIME_WAITLIST_CLAIM_WINDOW_MS,
+  evaluateTimeWaitlistEligibility,
+  createTimeWaitlistService,
+  type TimeWaitlistEntryRecord,
+  type TimeWaitlistServiceDeps,
+  type TimeWaitlistStore,
+} from "./time-waitlist.js";
+
+const VENUE_ID = "venue-1";
+const TIMEZONE = "UTC";
+const NOW = new Date("2026-06-10T12:00:00.000Z");
+const SERVICE_DATE = "2026-06-15"; // Monday
+const REQUESTED_TIME = "19:00";
+const REQUESTED_START = new Date("2026-06-15T19:00:00.000Z");
+const REQUESTED_END = new Date("2026-06-15T20:30:00.000Z");
+
+const TABLE_4: EngineTable = {
+  id: "table-4",
+  name: "Table 1",
+  capacity: 4,
+  minCovers: 1,
+  maxCovers: 4,
+  isActive: true,
+  priority: 1,
+};
+
+function baseConfig(overrides: Partial<AvailabilityConfig> = {}): AvailabilityConfig {
+  return {
+    schedules: [
+      {
+        id: "sched-1",
+        name: "Regular",
+        kind: "regular",
+        isRegular: true,
+        archivedAt: null,
+      },
+    ],
+    venueServices: [{ id: "svc-dinner", name: "Dinner", position: 0, archivedAt: null }],
+    scheduleServices: [
+      {
+        id: "ss-1",
+        scheduleId: "sched-1",
+        venueServiceId: "svc-dinner",
+        opensAt: 17 * 60, // 17:00
+        lastSeatingAt: 21 * 60, // 21:00
+        closesAt: 23 * 60, // 23:00
+        seating: { version: 1, interval: 30 },
+        bookingTypes: ["online", "phone"],
+        weekdays: [],
+        dayHours: { version: 1, sets: [] },
+      },
+    ],
+    assignments: [
+      {
+        id: "assign-1",
+        scheduleId: "sched-1",
+        weekdays: [0, 1, 2, 3, 4, 5, 6],
+        startsOn: null,
+        endsOn: null,
+        precedence: 0,
+      },
+    ],
+    dateRules: [],
+    ...overrides,
+  };
+}
+
+function makeSnapshot(overrides: Partial<BookingSnapshot> = {}): BookingSnapshot {
+  return {
+    timezone: TIMEZONE,
+    config: baseConfig(),
+    tables: [TABLE_4],
+    reservations: [],
+    holds: [],
+    settings: {
+      defaultReservationDuration: 90,
+      maxPartySize: 8,
+    },
+    ...overrides,
+  };
+}
+
+function makeVenueSettings(overrides: Partial<VenueSettings> = {}): VenueSettings {
+  return {
+    defaultReservationDuration: 90,
+    maxPartySize: 8,
+    minAdvanceBooking: 1, // 1 hour
+    maxAdvanceBooking: 30, // 30 days
+    ...overrides,
+  };
+}
+
+function fullByReservation(snapshotOverrides: Partial<BookingSnapshot> = {}): BookingSnapshot {
+  return makeSnapshot({
+    reservations: [
+      {
+        id: "res-existing",
+        tableId: TABLE_4.id,
+        startTime: REQUESTED_START,
+        endTime: REQUESTED_END,
+        partySize: 2,
+      },
+    ],
+    ...snapshotOverrides,
+  });
+}
+
+function fullByPacing(): BookingSnapshot {
+  const table2: EngineTable = {
+    id: "table-2",
+    name: "Table 2",
+    capacity: 4,
+    minCovers: 1,
+    maxCovers: 4,
+    isActive: true,
+    priority: 2,
+  };
+  return makeSnapshot({
+    tables: [TABLE_4, table2],
+    reservations: [
+      {
+        id: "res-pacing",
+        tableId: TABLE_4.id,
+        startTime: REQUESTED_START,
+        endTime: REQUESTED_END,
+        partySize: 4,
+      },
+    ],
+    settings: {
+      defaultReservationDuration: 90,
+      maxPartySize: 8,
+      pacingRules: [{ maxCoversPerSlot: 4, timeWindowMinutes: 30 }],
+    },
+  });
+}
+
+describe("evaluateTimeWaitlistEligibility (ADR-042 pure pipeline check)", () => {
+  it("accepts join when refusal is no_table and waitlist channel is open", () => {
+    const result = evaluateTimeWaitlistEligibility({
+      snapshot: fullByReservation(),
+      venueSettings: makeVenueSettings(),
+      serviceDate: SERVICE_DATE,
+      requestedTime: REQUESTED_TIME,
+      partySize: 2,
+      now: NOW,
+    });
+    expect(result).toMatchObject({ eligible: true, code: "no_table" });
+  });
+
+  it("accepts join when refusal is pacing and waitlist channel is open", () => {
+    const result = evaluateTimeWaitlistEligibility({
+      snapshot: fullByPacing(),
+      venueSettings: makeVenueSettings(),
+      serviceDate: SERVICE_DATE,
+      requestedTime: REQUESTED_TIME,
+      partySize: 2,
+      now: NOW,
+    });
+    expect(result).toMatchObject({ eligible: true, code: "pacing" });
+  });
+
+  it("refuses join for an available time", () => {
+    const result = evaluateTimeWaitlistEligibility({
+      snapshot: makeSnapshot(),
+      venueSettings: makeVenueSettings(),
+      serviceDate: SERVICE_DATE,
+      requestedTime: REQUESTED_TIME,
+      partySize: 2,
+      now: NOW,
+    });
+    expect(result).toMatchObject({ eligible: false, reason: "available" });
+  });
+
+  it("refuses join when the waitlist channel is closed by a date rule", () => {
+    const config = baseConfig({
+      dateRules: [
+        {
+          id: "rule-wl-off",
+          kind: "closure",
+          targetKind: "booking",
+          bookingTypes: ["waitlist"],
+          startsOn: SERVICE_DATE,
+          endsOn: SERVICE_DATE,
+        },
+      ],
+    });
+    const result = evaluateTimeWaitlistEligibility({
+      snapshot: fullByReservation({ config }),
+      venueSettings: makeVenueSettings(),
+      serviceDate: SERVICE_DATE,
+      requestedTime: REQUESTED_TIME,
+      partySize: 2,
+      now: NOW,
+    });
+    expect(result).toMatchObject({ eligible: false, reason: "waitlist_closed" });
+  });
+
+  it("refuses join for a party that no table at the venue could ever seat", () => {
+    const result = evaluateTimeWaitlistEligibility({
+      snapshot: makeSnapshot({ tables: [TABLE_4] }), // max capacity 4
+      venueSettings: makeVenueSettings({ maxPartySize: 10 }),
+      serviceDate: SERVICE_DATE,
+      requestedTime: REQUESTED_TIME,
+      partySize: 6,
+      now: NOW,
+    });
+    expect(result).toMatchObject({ eligible: false, reason: "party_unseatable" });
+  });
+
+  it("refuses join for booking_off (online booking closed)", () => {
+    const config = baseConfig({
+      dateRules: [
+        {
+          id: "rule-online-off",
+          kind: "closure",
+          targetKind: "booking",
+          bookingTypes: ["online"],
+          startsOn: SERVICE_DATE,
+          endsOn: SERVICE_DATE,
+        },
+      ],
+    });
+    const result = evaluateTimeWaitlistEligibility({
+      snapshot: fullByReservation({ config }),
+      venueSettings: makeVenueSettings(),
+      serviceDate: SERVICE_DATE,
+      requestedTime: REQUESTED_TIME,
+      partySize: 2,
+      now: NOW,
+    });
+    expect(result).toMatchObject({ eligible: false, reason: "booking_off" });
+  });
+
+  it("refuses join for too_soon (within minAdvanceBooking)", () => {
+    const result = evaluateTimeWaitlistEligibility({
+      snapshot: fullByReservation(),
+      venueSettings: makeVenueSettings({ minAdvanceBooking: 24 }),
+      serviceDate: "2026-06-10",
+      requestedTime: "19:00",
+      partySize: 2,
+      now: NOW,
+    });
+    expect(result).toMatchObject({ eligible: false, reason: "too_soon" });
+  });
+
+  it("refuses join for too_far (beyond maxAdvanceBooking)", () => {
+    const result = evaluateTimeWaitlistEligibility({
+      snapshot: fullByReservation(),
+      venueSettings: makeVenueSettings({ maxAdvanceBooking: 3 }),
+      serviceDate: SERVICE_DATE, // 5 days out
+      requestedTime: REQUESTED_TIME,
+      partySize: 2,
+      now: NOW,
+    });
+    expect(result).toMatchObject({ eligible: false, reason: "too_far" });
+  });
+
+  it("refuses join for closed (whole-day venue closure)", () => {
+    const config = baseConfig({
+      dateRules: [
+        {
+          id: "rule-closed",
+          kind: "closure",
+          targetKind: "venue",
+          startsOn: SERVICE_DATE,
+          endsOn: SERVICE_DATE,
+        },
+      ],
+    });
+    const result = evaluateTimeWaitlistEligibility({
+      snapshot: fullByReservation({ config }),
+      venueSettings: makeVenueSettings(),
+      serviceDate: SERVICE_DATE,
+      requestedTime: REQUESTED_TIME,
+      partySize: 2,
+      now: NOW,
+    });
+    expect(result).toMatchObject({ eligible: false, reason: "closed" });
+  });
+
+  it("refuses join for channel_not_offered (service is phone-only)", () => {
+    const config = baseConfig();
+    config.scheduleServices[0]!.bookingTypes = ["phone"];
+    const result = evaluateTimeWaitlistEligibility({
+      snapshot: fullByReservation({ config }),
+      venueSettings: makeVenueSettings(),
+      serviceDate: SERVICE_DATE,
+      requestedTime: REQUESTED_TIME,
+      partySize: 2,
+      now: NOW,
+    });
+    expect(result).toMatchObject({ eligible: false, reason: "channel_not_offered" });
+  });
+
+  it("refuses join for party_size (exceeds venue maxPartySize)", () => {
+    const bigTable: EngineTable = { ...TABLE_4, id: "big", capacity: 12, maxCovers: 12 };
+    const result = evaluateTimeWaitlistEligibility({
+      snapshot: makeSnapshot({
+        tables: [bigTable],
+        settings: { defaultReservationDuration: 90, maxPartySize: 4 },
+      }),
+      venueSettings: makeVenueSettings({ maxPartySize: 4 }),
+      serviceDate: SERVICE_DATE,
+      requestedTime: REQUESTED_TIME,
+      partySize: 6,
+      now: NOW,
+    });
+    expect(result).toMatchObject({ eligible: false, reason: "party_size" });
+  });
+
+  it("refuses join for outside_service (before opening or off seating grid)", () => {
+    const result = evaluateTimeWaitlistEligibility({
+      snapshot: fullByReservation(),
+      venueSettings: makeVenueSettings(),
+      serviceDate: SERVICE_DATE,
+      requestedTime: "15:00",
+      partySize: 2,
+      now: NOW,
+    });
+    expect(result).toMatchObject({ eligible: false, reason: "outside_service" });
+  });
+
+  it("refuses join for after_last_seating", () => {
+    const result = evaluateTimeWaitlistEligibility({
+      snapshot: fullByReservation(),
+      venueSettings: makeVenueSettings(),
+      serviceDate: SERVICE_DATE,
+      requestedTime: "21:30",
+      partySize: 2,
+      now: NOW,
+    });
+    expect(result).toMatchObject({ eligible: false, reason: "after_last_seating" });
+  });
+
+  it("refuses join for blocked (partial window venue closure)", () => {
+    const config = baseConfig({
+      dateRules: [
+        {
+          id: "rule-block-window",
+          kind: "closure",
+          targetKind: "venue",
+          startsOn: SERVICE_DATE,
+          endsOn: SERVICE_DATE,
+          window: { version: 1, from: 18 * 60 + 30, to: 20 * 60 },
+        },
+      ],
+    });
+    const result = evaluateTimeWaitlistEligibility({
+      snapshot: fullByReservation({ config }),
+      venueSettings: makeVenueSettings(),
+      serviceDate: SERVICE_DATE,
+      requestedTime: REQUESTED_TIME,
+      partySize: 2,
+      now: NOW,
+    });
+    expect(result).toMatchObject({ eligible: false, reason: "blocked" });
+  });
+
+  it("refuses join when all suitable tables are blocked by a table closure", () => {
+    const config = baseConfig({
+      dateRules: [
+        {
+          id: "rule-table-block",
+          kind: "closure",
+          targetKind: "tables",
+          tableIds: [TABLE_4.id],
+          startsOn: SERVICE_DATE,
+          endsOn: SERVICE_DATE,
+        },
+      ],
+    });
+    const result = evaluateTimeWaitlistEligibility({
+      snapshot: makeSnapshot({ config }),
+      venueSettings: makeVenueSettings(),
+      serviceDate: SERVICE_DATE,
+      requestedTime: REQUESTED_TIME,
+      partySize: 2,
+      now: NOW,
+    });
+    expect(result).toMatchObject({ eligible: false, reason: "blocked" });
+  });
+});
+
+function createInMemoryStore(): {
+  store: TimeWaitlistStore;
+  rows: TimeWaitlistEntryRecord[];
+} {
+  const rows: TimeWaitlistEntryRecord[] = [];
+  let seq = 1;
+  const store: TimeWaitlistStore = {
+    async create(data) {
+      const row: TimeWaitlistEntryRecord = {
+        id: `tw-${seq++}`,
+        venueId: data.venueId,
+        serviceDate: data.serviceDate,
+        requestedTime: data.requestedTime,
+        partySize: data.partySize,
+        guestName: data.guestName,
+        guestPhone: data.guestPhone,
+        status: "WAITING",
+        claimToken: null,
+        offerExpiresAt: null,
+        createdAt: data.createdAt ?? new Date(NOW.getTime() + seq * 1000),
+        updatedAt: data.createdAt ?? new Date(NOW.getTime() + seq * 1000),
+      };
+      rows.push(row);
+      return { ...row };
+    },
+    async findById(id) {
+      const found = rows.find((r) => r.id === id);
+      return found ? { ...found } : null;
+    },
+    async findByClaimToken(claimToken) {
+      const found = rows.find((r) => r.claimToken === claimToken);
+      return found ? { ...found } : null;
+    },
+    async findWaitingForSlot(venueId, serviceDate, requestedTime) {
+      return rows
+        .filter(
+          (r) =>
+            r.venueId === venueId &&
+            r.serviceDate === serviceDate &&
+            r.requestedTime === requestedTime &&
+            r.status === "WAITING"
+        )
+        .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
+        .map((r) => ({ ...r }));
+    },
+    async findActiveOfferedForSlot(venueId, serviceDate, requestedTime, now) {
+      const found = rows.find(
+        (r) =>
+          r.venueId === venueId &&
+          r.serviceDate === serviceDate &&
+          r.requestedTime === requestedTime &&
+          r.status === "OFFERED" &&
+          r.offerExpiresAt !== null &&
+          r.offerExpiresAt > now
+      );
+      return found ? { ...found } : null;
+    },
+    async expireOverdueOffersForSlot(venueId, serviceDate, requestedTime, now) {
+      let count = 0;
+      for (const r of rows) {
+        if (
+          r.venueId === venueId &&
+          r.serviceDate === serviceDate &&
+          r.requestedTime === requestedTime &&
+          r.status === "OFFERED" &&
+          r.offerExpiresAt !== null &&
+          r.offerExpiresAt <= now
+        ) {
+          r.status = "EXPIRED";
+          r.updatedAt = now;
+          count++;
+        }
+      }
+      return count;
+    },
+    async markOffered(id, claimToken, offerExpiresAt) {
+      const r = rows.find((row) => row.id === id && row.status === "WAITING");
+      if (!r) return null;
+      r.status = "OFFERED";
+      r.claimToken = claimToken;
+      r.offerExpiresAt = offerExpiresAt;
+      r.updatedAt = new Date();
+      return { ...r };
+    },
+    async markClaimed(id) {
+      const r = rows.find((row) => row.id === id && row.status === "OFFERED");
+      if (!r) return null;
+      r.status = "CLAIMED";
+      r.updatedAt = new Date();
+      return { ...r };
+    },
+    async markExpired(id) {
+      const r = rows.find((row) => row.id === id && row.status === "OFFERED");
+      if (!r) return null;
+      r.status = "EXPIRED";
+      r.updatedAt = new Date();
+      return { ...r };
+    },
+    async markCancelled(id) {
+      const r = rows.find(
+        (row) => row.id === id && (row.status === "WAITING" || row.status === "OFFERED")
+      );
+      if (!r) return null;
+      const previousStatus = r.status;
+      r.status = "CANCELLED";
+      r.claimToken = null;
+      r.offerExpiresAt = null;
+      r.updatedAt = new Date();
+      return { entry: { ...r }, previousStatus };
+    },
+    async expirePastDates(venueId, todayDate) {
+      let count = 0;
+      for (const r of rows) {
+        if (
+          r.venueId === venueId &&
+          (r.status === "WAITING" || r.status === "OFFERED") &&
+          r.serviceDate < todayDate
+        ) {
+          r.status = "EXPIRED";
+          count++;
+        }
+      }
+      return count;
+    },
+    async listForVenue(venueId, serviceDate) {
+      return rows
+        .filter((r) => r.venueId === venueId && (!serviceDate || r.serviceDate === serviceDate))
+        .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
+        .map((r) => ({ ...r }));
+    },
+  };
+  return { store, rows };
+}
+
+describe("createTimeWaitlistService (lifecycle, pipeline re-run, FIFO, expiry, claim)", () => {
+  let snapshotRef: BookingSnapshot;
+  let venueSettingsRef: VenueSettings;
+  let notifyOffer: ReturnType<typeof vi.fn<TimeWaitlistServiceDeps["notifyOffer"]>>;
+  let scheduleExpiry: ReturnType<typeof vi.fn<TimeWaitlistServiceDeps["scheduleExpiry"]>>;
+  let createHold: ReturnType<typeof vi.fn<TimeWaitlistServiceDeps["createHold"]>>;
+
+  beforeEach(() => {
+    snapshotRef = fullByReservation();
+    venueSettingsRef = makeVenueSettings();
+    notifyOffer = vi.fn<TimeWaitlistServiceDeps["notifyOffer"]>().mockResolvedValue(undefined);
+    scheduleExpiry = vi
+      .fn<TimeWaitlistServiceDeps["scheduleExpiry"]>()
+      .mockResolvedValue(undefined);
+    createHold = vi.fn<TimeWaitlistServiceDeps["createHold"]>().mockResolvedValue({
+      success: true,
+      hold: {
+        id: "hold-claimed-1",
+        venueId: VENUE_ID,
+        tableId: TABLE_4.id,
+        date: SERVICE_DATE,
+        startTime: REQUESTED_START.toISOString(),
+        endTime: REQUESTED_END.toISOString(),
+        partySize: 2,
+        sessionId: "sess-1",
+        expiresAt: new Date(NOW.getTime() + 10 * 60 * 1000).toISOString(),
+        createdAt: NOW.toISOString(),
+      },
+    });
+  });
+
+  function buildService() {
+    const { store, rows } = createInMemoryStore();
+    const service = createTimeWaitlistService({
+      store,
+      loadSnapshot: async () => ({
+        snapshot: snapshotRef,
+        venueSettings: venueSettingsRef,
+        venueName: "The Oak Table",
+        venueSlug: "the-oak-table",
+      }),
+      notifyOffer,
+      scheduleExpiry,
+      createHold,
+    });
+    return { service, rows };
+  }
+
+  it("joins on no_table and stores a WAITING entry", async () => {
+    const { service, rows } = buildService();
+    const res = await service.join(
+      VENUE_ID,
+      {
+        serviceDate: SERVICE_DATE,
+        requestedTime: REQUESTED_TIME,
+        partySize: 2,
+        guestName: "Alice",
+        guestPhone: "+15551112222",
+      },
+      NOW
+    );
+
+    expect(res.ok).toBe(true);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      serviceDate: SERVICE_DATE,
+      requestedTime: REQUESTED_TIME,
+      status: "WAITING",
+      claimToken: null,
+      offerExpiresAt: null,
+    });
+  });
+
+  it("cancellation re-runs the pipeline before any hold or message; a new block in the meantime means NO offer", async () => {
+    const { service, rows } = buildService();
+    await service.join(
+      VENUE_ID,
+      {
+        serviceDate: SERVICE_DATE,
+        requestedTime: REQUESTED_TIME,
+        partySize: 2,
+        guestName: "Alice",
+        guestPhone: "+15551112222",
+      },
+      NOW
+    );
+
+    // Reservation cancelled, BUT a venue closure/block was added in the meantime!
+    snapshotRef = makeSnapshot({
+      reservations: [],
+      config: baseConfig({
+        dateRules: [
+          {
+            id: "rule-new-block",
+            kind: "closure",
+            targetKind: "venue",
+            startsOn: SERVICE_DATE,
+            endsOn: SERVICE_DATE,
+            window: { version: 1, from: 18 * 60, to: 21 * 60 },
+          },
+        ],
+      }),
+    });
+
+    const outcome = await service.processFreedTime(VENUE_ID, SERVICE_DATE, REQUESTED_TIME, NOW);
+    expect(outcome.offered).toBeNull();
+    expect(rows[0]!.status).toBe("WAITING");
+    expect(notifyOffer).not.toHaveBeenCalled();
+    expect(createHold).not.toHaveBeenCalled();
+  });
+
+  it("two waiting parties and one freed table: only the first eligible by join time is offered (30-min window, SMS only, no hold yet)", async () => {
+    const { service, rows } = buildService();
+
+    await service.join(
+      VENUE_ID,
+      {
+        serviceDate: SERVICE_DATE,
+        requestedTime: REQUESTED_TIME,
+        partySize: 2,
+        guestName: "First Guest",
+        guestPhone: "+15550000001",
+      },
+      NOW
+    );
+    await service.join(
+      VENUE_ID,
+      {
+        serviceDate: SERVICE_DATE,
+        requestedTime: REQUESTED_TIME,
+        partySize: 2,
+        guestName: "Second Guest",
+        guestPhone: "+15550000002",
+      },
+      new Date(NOW.getTime() + 60_000)
+    );
+
+    // Table frees up
+    snapshotRef = makeSnapshot({ reservations: [] });
+
+    const freedAt = new Date(NOW.getTime() + 120_000);
+    const outcome = await service.processFreedTime(VENUE_ID, SERVICE_DATE, REQUESTED_TIME, freedAt);
+
+    expect(outcome.offered?.guestName).toBe("First Guest");
+    expect(rows[0]!.status).toBe("OFFERED");
+    expect(rows[0]!.claimToken).toBeTruthy();
+    expect(rows[0]!.offerExpiresAt?.getTime()).toBe(
+      freedAt.getTime() + TIME_WAITLIST_CLAIM_WINDOW_MS
+    );
+    expect(rows[1]!.status).toBe("WAITING");
+
+    // Automatic SMS sent to first guest only; NO hold created until guest claims!
+    expect(notifyOffer).toHaveBeenCalledTimes(1);
+    expect(notifyOffer).toHaveBeenCalledWith(
+      expect.objectContaining({
+        guestPhone: "+15550000001",
+        serviceDate: SERVICE_DATE,
+        requestedTime: REQUESTED_TIME,
+      })
+    );
+    expect(createHold).not.toHaveBeenCalled();
+    expect(scheduleExpiry).toHaveBeenCalledTimes(1);
+  });
+
+  it("exact requested time only: freeing 19:00 does NOT offer a guest waiting for 19:30", async () => {
+    const { service, rows } = buildService();
+    snapshotRef = makeSnapshot({
+      reservations: [
+        {
+          id: "res-1930",
+          tableId: TABLE_4.id,
+          startTime: new Date("2026-06-15T19:30:00.000Z"),
+          endTime: new Date("2026-06-15T21:00:00.000Z"),
+          partySize: 2,
+        },
+      ],
+    });
+    await service.join(
+      VENUE_ID,
+      {
+        serviceDate: SERVICE_DATE,
+        requestedTime: "19:30",
+        partySize: 2,
+        guestName: "Late Guest",
+        guestPhone: "+15550000009",
+      },
+      NOW
+    );
+
+    snapshotRef = makeSnapshot({ reservations: [] });
+    const outcome = await service.processFreedTime(VENUE_ID, SERVICE_DATE, "19:00", NOW);
+
+    expect(outcome.offered).toBeNull();
+    expect(rows[0]!.status).toBe("WAITING");
+    expect(notifyOffer).not.toHaveBeenCalled();
+  });
+
+  it("an expired offer transitions to EXPIRED and passes to the next waiting entry", async () => {
+    const { service, rows } = buildService();
+
+    await service.join(
+      VENUE_ID,
+      {
+        serviceDate: SERVICE_DATE,
+        requestedTime: REQUESTED_TIME,
+        partySize: 2,
+        guestName: "First Guest",
+        guestPhone: "+15550000001",
+      },
+      NOW
+    );
+    await service.join(
+      VENUE_ID,
+      {
+        serviceDate: SERVICE_DATE,
+        requestedTime: REQUESTED_TIME,
+        partySize: 2,
+        guestName: "Second Guest",
+        guestPhone: "+15550000002",
+      },
+      new Date(NOW.getTime() + 60_000)
+    );
+
+    snapshotRef = makeSnapshot({ reservations: [] });
+    const tOffer = new Date(NOW.getTime() + 120_000);
+    await service.processFreedTime(VENUE_ID, SERVICE_DATE, REQUESTED_TIME, tOffer);
+
+    expect(rows[0]!.status).toBe("OFFERED");
+    expect(rows[1]!.status).toBe("WAITING");
+
+    // 31 minutes later, first guest's offer expires
+    const tExpired = new Date(tOffer.getTime() + TIME_WAITLIST_CLAIM_WINDOW_MS + 60_000);
+    await service.handleOfferExpiry(VENUE_ID, rows[0]!.id, tExpired);
+
+    expect(rows[0]!.status).toBe("EXPIRED");
+    expect(rows[1]!.status).toBe("OFFERED");
+    expect(notifyOffer).toHaveBeenCalledTimes(2);
+    expect(notifyOffer).toHaveBeenLastCalledWith(
+      expect.objectContaining({ guestPhone: "+15550000002" })
+    );
+  });
+
+  it("entries for past dates are ended (EXPIRED)", async () => {
+    const { service, rows } = buildService();
+
+    await service.join(
+      VENUE_ID,
+      {
+        serviceDate: SERVICE_DATE,
+        requestedTime: REQUESTED_TIME,
+        partySize: 2,
+        guestName: "Past Guest",
+        guestPhone: "+15550000001",
+      },
+      NOW
+    );
+
+    // Next day after SERVICE_DATE
+    const dayAfter = new Date("2026-06-16T08:00:00.000Z");
+    const expiredCount = await service.expirePastDateEntries(VENUE_ID, dayAfter);
+
+    expect(expiredCount).toBe(1);
+    expect(rows[0]!.status).toBe("EXPIRED");
+  });
+
+  it("claiming an offer re-runs the pipeline and creates a hold only when the guest opens the claim link", async () => {
+    const { service, rows } = buildService();
+
+    await service.join(
+      VENUE_ID,
+      {
+        serviceDate: SERVICE_DATE,
+        requestedTime: REQUESTED_TIME,
+        partySize: 2,
+        guestName: "Alice",
+        guestPhone: "+15550000001",
+      },
+      NOW
+    );
+
+    snapshotRef = makeSnapshot({ reservations: [] });
+    await service.processFreedTime(VENUE_ID, SERVICE_DATE, REQUESTED_TIME, NOW);
+    const claimToken = rows[0]!.claimToken!;
+    expect(createHold).not.toHaveBeenCalled();
+
+    const claim = await service.claimOffer(
+      VENUE_ID,
+      claimToken,
+      new Date(NOW.getTime() + 5 * 60 * 1000)
+    );
+    expect(claim.ok).toBe(true);
+    expect(createHold).toHaveBeenCalledTimes(1);
+    expect(rows[0]!.status).toBe("CLAIMED");
+  });
+
+  it("guest leaving ends the entry (CANCELLED) and passes an active offer to the next party", async () => {
+    const { service, rows } = buildService();
+
+    await service.join(
+      VENUE_ID,
+      {
+        serviceDate: SERVICE_DATE,
+        requestedTime: REQUESTED_TIME,
+        partySize: 2,
+        guestName: "First Guest",
+        guestPhone: "+15550000001",
+      },
+      NOW
+    );
+    await service.join(
+      VENUE_ID,
+      {
+        serviceDate: SERVICE_DATE,
+        requestedTime: REQUESTED_TIME,
+        partySize: 2,
+        guestName: "Second Guest",
+        guestPhone: "+15550000002",
+      },
+      new Date(NOW.getTime() + 60_000)
+    );
+
+    snapshotRef = makeSnapshot({ reservations: [] });
+    await service.processFreedTime(VENUE_ID, SERVICE_DATE, REQUESTED_TIME, NOW);
+
+    const left = await service.leave(VENUE_ID, rows[0]!.id, NOW);
+    expect(left?.status).toBe("CANCELLED");
+    expect(rows[0]!.status).toBe("CANCELLED");
+    expect(rows[1]!.status).toBe("OFFERED");
+  });
+});

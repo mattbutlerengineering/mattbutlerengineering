@@ -222,6 +222,9 @@ describe("BookingWidget", () => {
       memberStatus: vi.fn(),
       joinWaitlist: vi.fn(),
       waitlistEstimate: vi.fn(),
+      joinTimeWaitlist: vi.fn(),
+      timeWaitlistStatus: vi.fn(),
+      leaveTimeWaitlist: vi.fn(),
     },
     reservations: {
       manageReservation: vi.fn(),
@@ -1163,8 +1166,10 @@ describe("BookingWidget", () => {
       { time: "2026-05-20T19:00:00", available: true },
     ];
 
-    function findTimes() {
-      fireEvent.change(screen.getByLabelText("Date"), { target: { value: FUTURE_DATE } });
+    const TODAY_DATE = FIXED_NOW.toISOString().slice(0, 10);
+
+    function findTimes(date: string = FUTURE_DATE) {
+      fireEvent.change(screen.getByLabelText("Date"), { target: { value: date } });
       fireEvent.click(screen.getByText("Find Available Times"));
     }
 
@@ -1231,7 +1236,7 @@ describe("BookingWidget", () => {
     it("moves focus to the waitlist heading after Join Waitlist", async () => {
       mockApi.availability.getPublicAvailability.mockResolvedValue({ data: [] });
       renderWidget();
-      findTimes();
+      findTimes(TODAY_DATE);
 
       fireEvent.click(await screen.findByText("Join Waitlist"));
 
@@ -1242,7 +1247,7 @@ describe("BookingWidget", () => {
     it("returns focus to the time step's heading when the guest goes Back from the waitlist", async () => {
       mockApi.availability.getPublicAvailability.mockResolvedValue({ data: [] });
       renderWidget();
-      findTimes();
+      findTimes(TODAY_DATE);
       fireEvent.click(await screen.findByText("Join Waitlist"));
       await screen.findByRole("heading", { name: "No tables available" });
 
@@ -1266,7 +1271,7 @@ describe("BookingWidget", () => {
           <BookingWidget venueId="v1" venueSlug="the-oak-table" />
         </QueryClientProvider>
       );
-      findTimes();
+      findTimes(TODAY_DATE);
       fireEvent.click(await screen.findByText("Join Waitlist"));
       await screen.findByRole("heading", { name: "No tables available" });
 
@@ -1276,6 +1281,46 @@ describe("BookingWidget", () => {
 
       const heading = await screen.findByRole("heading", { name: "Added to Waitlist" });
       await waitFor(() => expect(heading).toHaveFocus());
+    });
+
+    it("completes the time-based waitlist join and status flow on a future date (ADR-042)", async () => {
+      mockApi.availability.getPublicAvailability.mockResolvedValue({
+        data: [],
+        waitlistTimes: [
+          { time: "19:00", start: `${FUTURE_DATE}T19:00:00.000Z`, reason: "no_table" },
+        ],
+      });
+      mockApi.publicVenue.joinTimeWaitlist.mockResolvedValue({
+        statusToken: "tw-token",
+        serviceDate: FUTURE_DATE,
+        requestedTime: "19:00",
+        partySize: 2,
+        status: "WAITING",
+      });
+      mockApi.publicVenue.timeWaitlistStatus.mockReturnValue(new Promise(() => undefined));
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      render(
+        <QueryClientProvider client={client}>
+          <BookingWidget venueId="v1" venueSlug="the-oak-table" venueTimezone="UTC" />
+        </QueryClientProvider>
+      );
+      findTimes(FUTURE_DATE);
+      fireEvent.click(await screen.findByRole("button", { name: /7:00 PM/ }));
+      await screen.findByRole("heading", { name: "Join the waitlist" });
+
+      fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Ada Guest" } });
+      fireEvent.change(screen.getByLabelText("Phone"), { target: { value: "(555) 123-4567" } });
+      fireEvent.click(screen.getByRole("button", { name: "Join Waitlist" }));
+
+      const heading = await screen.findByRole("heading", { name: /You’re on the waitlist/ });
+      await waitFor(() => expect(heading).toHaveFocus());
+      expect(mockApi.publicVenue.joinTimeWaitlist).toHaveBeenCalledWith("the-oak-table", {
+        serviceDate: FUTURE_DATE,
+        requestedTime: "19:00",
+        partySize: 2,
+        guestName: "Ada Guest",
+        guestPhone: "(555) 123-4567",
+      });
     });
 
     it("moves focus to the confirmation heading after Complete Reservation", async () => {

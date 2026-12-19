@@ -1735,7 +1735,9 @@
       "availableTimesAfterMidnight": "Available times, after midnight on {{date}}",
       "selected": "Selected:",
       "tablesAvailable_one": "{{count}} table available",
-      "tablesAvailable_other": "{{count}} tables available"
+      "tablesAvailable_other": "{{count}} tables available",
+      "waitlistTimesHeading": "Join waitlist for a full time",
+      "waitlistTimesDescription": "We’ll text you if a table opens for your exact time."
     },
     "details": {
       "holdExpires": "Hold expires in: {{time}}",
@@ -1809,6 +1811,19 @@
       "downloadIcs": "Download .ics",
       "google": "Google Calendar",
       "outlook": "Outlook"
+    },
+    "timeWaitlist": {
+      "heading": "Join the waitlist",
+      "detail_one": "{{date}} at {{time}} for {{count}} guest",
+      "detail_other": "{{date}} at {{time}} for {{count}} guests",
+      "smsNotice": "If a table opens for this exact time, we’ll text you a link valid for 30 minutes.",
+      "addedHeading": "You’re on the waitlist",
+      "offeredHeading": "A table opened for your time",
+      "expiredHeading": "This waitlist entry has expired",
+      "cancelledHeading": "You left the waitlist",
+      "claimedHeading": "Table claimed",
+      "leave": "Leave waitlist",
+      "leaving": "Leaving..."
     },
     "waitlist": {
       "noTablesHeading": "No tables available",

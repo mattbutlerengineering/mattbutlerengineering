@@ -51,3 +51,68 @@ export interface CreateWaitlistEntryRequest {
   guestPhone: string;
   avgTurnTimeMinutes?: number;
 }
+
+/** Lifecycle status of a time-based waitlist entry (ADR-042). */
+export type TimeWaitlistStatus = "WAITING" | "OFFERED" | "CLAIMED" | "EXPIRED" | "CANCELLED";
+
+/** Pipeline refusal codes that allow joining the time-based waitlist (ADR-042). */
+export type TimeWaitlistEligibleReason = "no_table" | "pacing";
+
+/** A full seating time eligible for the time-based waitlist. */
+export interface TimeWaitlistEligibleSlot {
+  /** Venue-local HH:mm requested time. */
+  time: string;
+  /** ISO instant of the seating. */
+  start: string;
+  reason: TimeWaitlistEligibleReason;
+  service?: { id: string; name: string };
+}
+
+/** Eligibility check response for a specific requested time. */
+export interface TimeWaitlistEligibility {
+  eligible: boolean;
+  reason?: string;
+}
+
+/** Request body for `POST /public/v1/venues/:slug/time-waitlist`. */
+export interface TimeWaitlistJoinRequest {
+  serviceDate: string;
+  requestedTime: string;
+  partySize: number;
+  guestName: string;
+  guestPhone: string;
+}
+
+/** Response data for `POST /public/v1/venues/:slug/time-waitlist` (no guest PII). */
+export interface TimeWaitlistJoinResult {
+  statusToken: string;
+  serviceDate: string;
+  requestedTime: string;
+  partySize: number;
+  status: TimeWaitlistStatus;
+}
+
+/** Response data for `GET /public/v1/venues/:slug/time-waitlist/status` (no guest PII). */
+export interface TimeWaitlistStatusView {
+  serviceDate: string;
+  requestedTime: string;
+  partySize: number;
+  status: TimeWaitlistStatus;
+  offerExpiresAt: string | null;
+  claimToken: string | null;
+}
+
+/** Full time-based waitlist entry returned to authenticated staff (`GET /api/v1/time-waitlist`). */
+export interface TimeWaitlistEntry {
+  id: string;
+  venueId: string;
+  serviceDate: string;
+  requestedTime: string;
+  partySize: number;
+  guestName: string;
+  guestPhone: string;
+  status: TimeWaitlistStatus;
+  offerExpiresAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
