@@ -23,16 +23,22 @@ describe("publicAvailabilityEndpoints.list", () => {
     );
   });
 
-  it("200 wire body carries data plus the optional closure and bookingPaused", () => {
+  it("200 wire body carries data plus the optional closure, bookingPaused and waitlistTimes", () => {
     const body = (def.responses[200] as { body: Parameters<typeof toResponseJsonSchema>[0] }).body;
     const schema = toResponseJsonSchema(body) as { properties: Record<string, unknown> };
-    expect(Object.keys(schema.properties).sort()).toEqual(["bookingPaused", "closure", "data"]);
+    expect(Object.keys(schema.properties).sort()).toEqual([
+      "bookingPaused",
+      "closure",
+      "data",
+      "waitlistTimes",
+    ]);
     expect(body.safeParse({ data: [] }).success).toBe(true);
     expect(
       body.safeParse({
         data: [],
         closure: { message: "Closed for a private event" },
         bookingPaused: { message: "Paused", phone: "555-0100" },
+        waitlistTimes: [{ time: "19:00", start: "2026-06-15T19:00:00.000Z", reason: "no_table" }],
       }).success
     ).toBe(true);
   });

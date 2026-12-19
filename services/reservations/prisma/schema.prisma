@@ -81,6 +81,14 @@ enum WaitlistStatus {
   cancelled
 }
 
+enum TimeWaitlistStatus {
+  WAITING
+  OFFERED
+  CLAIMED
+  EXPIRED
+  CANCELLED
+}
+
 enum EmailStatus {
   PENDING
   SENT
@@ -147,6 +155,7 @@ model Venue {
   guestMemberships          GuestMembership[]
   eventRequests             EventRequest[]
   eventProposals            EventProposal[]
+  timeWaitlistEntries       TimeWaitlistEntry[]
   /// Per-venue compare-and-set counter for availability config saves (ADR-030).
   availabilityVersion       Int               @default(0) @map("availability_version")
   /// Host "stop all online bookings" switch.
@@ -508,6 +517,32 @@ model WaitlistEntry {
 
   @@index([venueId, status])
   @@map("waitlist_entries")
+}
+
+/// Time-based waitlist entry tied to a specific service date and requested time (ADR-042).
+/// Venue-scoped with ENABLE + FORCE RLS (ADR-026). Walk-in `WaitlistEntry` stays unchanged.
+model TimeWaitlistEntry {
+  id             String             @id @default(cuid())
+  venueId        String             @map("venue_id")
+  venue          Venue              @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  /// Service date (YYYY-MM-DD, venue-local).
+  serviceDate    String             @map("service_date")
+  /// Exact requested seating time (HH:mm, venue-local).
+  requestedTime  String             @map("requested_time")
+  partySize      Int                @map("party_size")
+  guestName      String             @map("guest_name")
+  guestPhone     String             @map("guest_phone")
+  status         TimeWaitlistStatus @default(WAITING)
+  /// High-entropy token minted when an offer is made; used to open the claim link and create a hold.
+  claimToken     String?            @unique @map("claim_token")
+  offerExpiresAt DateTime?          @map("offer_expires_at")
+  createdAt      DateTime           @default(now()) @map("created_at")
+  updatedAt      DateTime           @updatedAt @map("updated_at")
+
+  @@index([venueId, serviceDate, requestedTime, status, createdAt])
+  @@index([venueId, serviceDate, status])
+  @@index([status, offerExpiresAt])
+  @@map("time_waitlist_entries")
 }
 
 model ReservationHold {

@@ -8,6 +8,8 @@ import type {
   DepositConfig,
   PublicVenueConfig,
   BookingPaused,
+  TimeWaitlistEligibleSlot,
+  TimeWaitlistJoinResult,
 } from "@mbe/types";
 import { ApiClientError, type ManagedReservation, type PublicTableMapTable } from "@mbe/api-client";
 import type { BookingWidgetApiClient } from "./PaymentStep.js";
@@ -23,7 +25,9 @@ export type BookingStep =
   | "payment"
   | "confirmation"
   | "waitlist-join"
-  | "waitlist-confirmation";
+  | "waitlist-confirmation"
+  | "time-waitlist-join"
+  | "time-waitlist-status";
 
 export interface WaitlistResult {
   statusToken: string;
@@ -39,11 +43,12 @@ export interface ClosedMidBooking {
   lostTime: string;
 }
 
-/** One listing: the open times plus the engine's closure and pause notices. */
+/** One listing: the open times plus the engine's closure, pause, and eligible waitlist times. */
 export interface SlotListing {
   slots: TimeSlot[];
   closure?: { message: string };
   bookingPaused?: BookingPaused;
+  waitlistTimes?: TimeWaitlistEligibleSlot[];
 }
 
 export interface BookingFlowData {
@@ -51,6 +56,12 @@ export interface BookingFlowData {
   selectedEndDate: string | null;
   partySize: number;
   slots: TimeSlot[];
+  /** Full times eligible for the time-based waitlist (`no_table` or `pacing`, waitlist open; ADR-042). */
+  waitlistTimes: TimeWaitlistEligibleSlot[];
+  selectedWaitlistSlot: TimeWaitlistEligibleSlot | null;
+  timeWaitlistResult: TimeWaitlistJoinResult | null;
+  waitlistClaimLoading: boolean;
+  waitlistClaimError: string | null;
   selectedSlot: TimeSlot | null;
   slotsLoading: boolean;
   slotsError: string | null;
@@ -172,6 +183,11 @@ type BookingFlowAction =
   | { type: "VENUE_CONFIG_FAILED" }
   | { type: "GO_TO_WAITLIST_JOIN" }
   | { type: "WAITLIST_JOINED"; result: WaitlistResult }
+  | { type: "GO_TO_TIME_WAITLIST_JOIN"; slot: TimeWaitlistEligibleSlot }
+  | { type: "TIME_WAITLIST_JOINED"; result: TimeWaitlistJoinResult }
+  | { type: "TIME_WAITLIST_CLAIM_START" }
+  | { type: "TIME_WAITLIST_CLAIM_SUCCESS"; hold: ReservationHold; slot: TimeSlot }
+  | { type: "TIME_WAITLIST_CLAIM_ERROR"; error: string }
   | { type: "SET_GUEST_DETAILS"; details: GuestDetails };
 
 const INITIAL_DATA: BookingFlowData = {
@@ -179,6 +195,11 @@ const INITIAL_DATA: BookingFlowData = {
   selectedEndDate: null,
   partySize: 2,
   slots: [],
+  waitlistTimes: [],
+  selectedWaitlistSlot: null,
+  timeWaitlistResult: null,
+  waitlistClaimLoading: false,
+  waitlistClaimError: null,
   selectedSlot: null,
   slotsLoading: false,
   slotsError: null,
@@ -316,6 +337,8 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
           ...state.data,
           selectedSlot: null,
           slots: [],
+          waitlistTimes: [],
+          selectedWaitlistSlot: null,
           hold: null,
           closedMidBooking: null,
           tableChoice: null,
@@ -335,6 +358,7 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
         data: {
           ...state.data,
           slots: listing.slots,
+          waitlistTimes: listing.waitlistTimes ?? [],
           closures,
           bookingPaused: listing.bookingPaused ?? null,
           slotsLoading: false,
@@ -578,6 +602,47 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
         data: { ...state.data, waitlistResult: action.result },
       };
 
+    case "GO_TO_TIME_WAITLIST_JOIN":
+      return {
+        step: "time-waitlist-join",
+        data: { ...state.data, selectedWaitlistSlot: action.slot },
+      };
+
+    case "TIME_WAITLIST_JOINED":
+      return {
+        step: "time-waitlist-status",
+        data: { ...state.data, timeWaitlistResult: action.result, waitlistClaimError: null },
+      };
+
+    case "TIME_WAITLIST_CLAIM_START":
+      return {
+        ...state,
+        data: { ...state.data, waitlistClaimLoading: true, waitlistClaimError: null },
+      };
+
+    case "TIME_WAITLIST_CLAIM_SUCCESS":
+      return {
+        step: "guest-details",
+        data: {
+          ...state.data,
+          selectedDate: action.hold.date,
+          partySize: action.hold.partySize,
+          hold: action.hold,
+          selectedSlot: action.slot,
+          holdLoading: false,
+          holdError: null,
+          tableChoice: null,
+          waitlistClaimLoading: false,
+          waitlistClaimError: null,
+        },
+      };
+
+    case "TIME_WAITLIST_CLAIM_ERROR":
+      return {
+        ...state,
+        data: { ...state.data, waitlistClaimLoading: false, waitlistClaimError: action.error },
+      };
+
     case "SET_GUEST_DETAILS":
       return {
         ...state,
@@ -606,6 +671,9 @@ export interface BookingFlowActions {
   resetFlow: () => void;
   goToWaitlistJoin: () => void;
   handleWaitlistJoined: (result: WaitlistResult) => void;
+  goToTimeWaitlistJoin: (slot: TimeWaitlistEligibleSlot) => void;
+  handleTimeWaitlistJoined: (result: TimeWaitlistJoinResult) => void;
+  claimTimeWaitlist: (claimToken: string) => Promise<void>;
   setGuestDetails: (details: GuestDetails) => void;
 }
 
@@ -661,6 +729,8 @@ export interface UseBookingFlowDeps {
   memberLeadDays?: number;
   /** The date and party size to start from, e.g. those of a booking being changed. Read once. */
   initialDraft?: { date: string; partySize: number };
+  /** One-shot claim token from a time-based waitlist SMS offer link (`?waitlistClaim=...`, ADR-042). */
+  waitlistClaimToken?: string;
 }
 
 export function useBookingFlow({
@@ -673,6 +743,7 @@ export function useBookingFlow({
   maxDate,
   memberLeadDays = 0,
   initialDraft,
+  waitlistClaimToken,
 }: UseBookingFlowDeps): BookingFlowResult {
   const [flowState, dispatch] = useReducer(
     reducer,
@@ -737,6 +808,7 @@ export function useBookingFlow({
       slots: response.data.filter((slot) => slot.available),
       closure: response.closure,
       bookingPaused: response.bookingPaused,
+      waitlistTimes: response.waitlistTimes,
     };
   }, [api, venueSlug, flowState.data.selectedDate, flowState.data.partySize]);
 
@@ -1087,6 +1159,48 @@ export function useBookingFlow({
     dispatch({ type: "WAITLIST_JOINED", result });
   }, []);
 
+  const goToTimeWaitlistJoin = useCallback((slot: TimeWaitlistEligibleSlot) => {
+    dispatch({ type: "GO_TO_TIME_WAITLIST_JOIN", slot });
+  }, []);
+
+  const handleTimeWaitlistJoined = useCallback((result: TimeWaitlistJoinResult) => {
+    dispatch({ type: "TIME_WAITLIST_JOINED", result });
+  }, []);
+
+  const claimTimeWaitlist = useCallback(
+    async (claimToken: string): Promise<void> => {
+      if (!venueSlug) {
+        dispatch({ type: "TIME_WAITLIST_CLAIM_ERROR", error: MISSING_VENUE_SLUG_ERROR });
+        return;
+      }
+      dispatch({ type: "TIME_WAITLIST_CLAIM_START" });
+      try {
+        const { hold, sessionId } = await api.publicVenue.claimTimeWaitlist(venueSlug, claimToken);
+        api.holds.setSessionId?.(sessionId);
+        dispatch({
+          type: "TIME_WAITLIST_CLAIM_SUCCESS",
+          hold,
+          slot: { time: hold.startTime, available: true },
+        });
+      } catch (err) {
+        dispatch({
+          type: "TIME_WAITLIST_CLAIM_ERROR",
+          error: describeApiError(err, i18n.t).detail,
+        });
+      }
+    },
+    [api, venueSlug, i18n]
+  );
+
+  // Claim a `?waitlistClaim=` token from an SMS offer link once on arrival.
+  const claimedTokenRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!waitlistClaimToken || !venueSlug) return;
+    if (claimedTokenRef.current === waitlistClaimToken) return;
+    claimedTokenRef.current = waitlistClaimToken;
+    void claimTimeWaitlist(waitlistClaimToken);
+  }, [waitlistClaimToken, venueSlug, claimTimeWaitlist]);
+
   const setGuestDetails = useCallback((details: GuestDetails) => {
     dispatch({ type: "SET_GUEST_DETAILS", details });
   }, []);
@@ -1200,6 +1314,9 @@ export function useBookingFlow({
       resetFlow,
       goToWaitlistJoin,
       handleWaitlistJoined,
+      goToTimeWaitlistJoin,
+      handleTimeWaitlistJoined,
+      claimTimeWaitlist,
       setGuestDetails,
     },
   };

@@ -9,6 +9,7 @@ import type {
   DateAvailability,
   AvailabilityClosure,
   BookingPaused,
+  TimeWaitlistEligibleSlot,
 } from "@mbe/types";
 import {
   addDays,
@@ -41,6 +42,7 @@ import {
 } from "./availability-snapshot.js";
 import { dayNotices } from "./availability-notices.js";
 import { partySizeBoundsBySlot, slotKey } from "./slot-party-sizes.js";
+import { computeWaitlistEligibleTimes } from "./time-waitlist-eligibility.js";
 
 // Re-export pure types and functions for callers that import them from this module.
 export type { ReservationSlim, HoldSlim };
@@ -72,6 +74,8 @@ export interface DayAvailability {
   slots: TimeSlot[];
   closure?: AvailabilityClosure;
   bookingPaused?: BookingPaused;
+  /** Full seatings eligible for the time-based waitlist (`no_table` or `pacing`, waitlist open; ADR-042). */
+  waitlistTimes?: TimeWaitlistEligibleSlot[];
   /**
    * Engine-internal, for the Lost Demand Ledger (#9621); the public route strips it.
    * `hasSeatings`: the venue runs online seatings that date. `refusals`: those it refused.
@@ -240,9 +244,23 @@ async function getDayAvailability(
         now
       )
     : undefined;
+  const notices = noticesFor(loaded, date, seatings.length);
+  const waitlistTimes =
+    notices.closure || notices.bookingPaused
+      ? []
+      : computeWaitlistEligibleTimes({
+          snapshot: dayView(timed.snapshot, date),
+          venueSettings: timed.venueSettings,
+          serviceDate: date,
+          partySize,
+          offered,
+          serviceNames: names,
+          now,
+        });
   return {
     slots: offered.map((slot) => toTimeSlot(slot, names, bounds)),
-    ...noticesFor(loaded, date, seatings.length),
+    ...notices,
+    ...(waitlistTimes.length > 0 ? { waitlistTimes } : {}),
     demand: { hasSeatings: seatings.length > 0, refusals },
   };
 }

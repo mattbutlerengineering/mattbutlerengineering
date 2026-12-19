@@ -1,6 +1,7 @@
 import { isValidGuestPhone } from "@mbe/types";
 import { JOB_TYPES } from "../jobs/index.js";
 import type { SmsPort } from "../notifications/index.js";
+import { buildTimeWaitlistClaimUrl } from "../notifications/manage-url.js";
 import { waitlistService } from "./waitlist.js";
 import { JobQueueUnavailableError } from "./notifier-runtime.js";
 import type { NotifierRuntime, NotifierScheduler } from "./notifier-runtime.js";
@@ -83,11 +84,27 @@ export interface HandleExpiryInput {
   waitlistEntryId: string;
 }
 
+export interface NotifyTimeWaitlistOfferInput {
+  id: string;
+  venueId: string;
+  venueName: string;
+  venueSlug: string;
+  guestPhone: string;
+  guestName: string | null;
+  serviceDate: string;
+  requestedTime: string;
+  partySize: number;
+  claimToken: string;
+  claimBaseUrl?: string;
+}
+
 export interface WaitlistNotifier {
   notifyAdded(input: NotifyAddedInput): Promise<void>;
   notifyPositionUpdate(input: NotifyPositionUpdateInput): Promise<void>;
   /** Resolves false when the entry was no longer waiting: nothing was sent (#12443). */
   notifyTableReady(input: NotifyTableReadyInput): Promise<boolean>;
+  /** Sends SMS offer for a freed time-based waitlist slot (ADR-042). */
+  notifyTimeWaitlistOffer?(input: NotifyTimeWaitlistOfferInput): Promise<void>;
   handleExpiry(input: HandleExpiryInput): Promise<void>;
 }
 
@@ -216,7 +233,42 @@ export function createWaitlistNotifier(deps: WaitlistNotifierDeps): WaitlistNoti
     });
   }
 
-  return { notifyAdded, notifyPositionUpdate, notifyTableReady, handleExpiry };
+  async function notifyTimeWaitlistOffer(input: NotifyTimeWaitlistOfferInput): Promise<void> {
+    if (!smsAdapter) return;
+    const claimUrl = buildTimeWaitlistClaimUrl(
+      input.claimBaseUrl ?? "",
+      input.venueSlug,
+      input.claimToken
+    );
+    try {
+      if (smsAdapter.sendTimeWaitlistOffer) {
+        await smsAdapter.sendTimeWaitlistOffer({
+          guestPhone: input.guestPhone,
+          guestName: input.guestName,
+          venueName: input.venueName,
+          serviceDate: input.serviceDate,
+          requestedTime: input.requestedTime,
+          partySize: input.partySize,
+          claimUrl,
+        });
+      } else {
+        await smsAdapter.sendWaitlistTableReady({
+          guestPhone: input.guestPhone,
+          guestName: input.guestName,
+        });
+      }
+    } catch (err) {
+      logger.error({ err, timeWaitlistEntryId: input.id }, "waitlist SMS failed: time-offer");
+    }
+  }
+
+  return {
+    notifyAdded,
+    notifyPositionUpdate,
+    notifyTableReady,
+    notifyTimeWaitlistOffer,
+    handleExpiry,
+  };
 }
 
 const consoleLogger: WaitlistNotifierLogger = {

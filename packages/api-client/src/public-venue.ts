@@ -3,6 +3,11 @@ import type {
   WaitlistJoinRequest,
   WaitlistJoinResult,
   WaitlistEstimate,
+  TimeWaitlistEligibility,
+  TimeWaitlistJoinRequest,
+  TimeWaitlistJoinResult,
+  TimeWaitlistStatusView,
+  ReservationHold,
   CreateDepositPaymentIntentRequest,
   DepositPaymentIntent,
   PublicMemberStatus,
@@ -12,6 +17,9 @@ import {
   GuestRecognitionSchema,
   WaitlistJoinResultSchema,
   WaitlistEstimateSchema,
+  TimeWaitlistEligibilitySchema,
+  TimeWaitlistJoinResultSchema,
+  TimeWaitlistStatusViewSchema,
   DepositPaymentIntentSchema,
   PublicMemberStatusSchema,
   EventRequestResultSchema,
@@ -81,6 +89,60 @@ export class PublicVenueClient {
       `/public/v1/venues/${slug}/waitlist/status`,
       { token: statusToken },
       WaitlistEstimateSchema
+    );
+  }
+
+  /** Check whether a specific requested time is eligible for the time-based waitlist (ADR-042). */
+  async timeWaitlistEligibility(
+    slug: string,
+    params: { date: string; time: string; partySize: number }
+  ): Promise<TimeWaitlistEligibility> {
+    return this.client.getOne<TimeWaitlistEligibility>(
+      `/public/v1/venues/${slug}/time-waitlist/eligibility`,
+      { date: params.date, time: params.time, partySize: String(params.partySize) },
+      TimeWaitlistEligibilitySchema
+    );
+  }
+
+  /** Join the time-based waitlist for a full seating (ADR-042). */
+  async joinTimeWaitlist(
+    slug: string,
+    data: TimeWaitlistJoinRequest
+  ): Promise<TimeWaitlistJoinResult> {
+    return this.client.postOne<TimeWaitlistJoinResult>(
+      `/public/v1/venues/${slug}/time-waitlist`,
+      data,
+      TimeWaitlistJoinResultSchema
+    );
+  }
+
+  /** Read the live status of a guest's time-based waitlist entry. */
+  async timeWaitlistStatus(slug: string, statusToken: string): Promise<TimeWaitlistStatusView> {
+    return this.client.getOne<TimeWaitlistStatusView>(
+      `/public/v1/venues/${slug}/time-waitlist/status`,
+      { token: statusToken },
+      TimeWaitlistStatusViewSchema
+    );
+  }
+
+  /** Leave a time-based waitlist entry. */
+  async leaveTimeWaitlist(slug: string, statusToken: string): Promise<{ status: string }> {
+    return this.client.postOne<{ status: string }>(
+      `/public/v1/venues/${slug}/time-waitlist/leave`,
+      {
+        token: statusToken,
+      }
+    );
+  }
+
+  /** Claim an offered time-based waitlist spot, creating a hold. */
+  async claimTimeWaitlist(
+    slug: string,
+    claimToken: string
+  ): Promise<{ hold: ReservationHold; sessionId: string }> {
+    return this.client.postOne<{ hold: ReservationHold; sessionId: string }>(
+      `/public/v1/venues/${slug}/time-waitlist/claim`,
+      { claimToken }
     );
   }
 

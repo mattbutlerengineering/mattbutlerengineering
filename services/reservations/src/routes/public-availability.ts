@@ -141,13 +141,14 @@ export const publicAvailabilityRoutes: FastifyPluginAsync = async (fastify) => {
             .send(createProblemDetails(400, "Invalid Party Size", partySizeResult.error));
         }
 
-        const { slots, demand, ...notices } = await availabilityService.getDayAvailability(
-          venue.id,
-          date,
-          partySizeResult.value,
-          undefined,
-          { logger: request.log, member: (await verifiedMember(request, venue.id)) !== null }
-        );
+        const { slots, demand, waitlistTimes, ...notices } =
+          await availabilityService.getDayAvailability(
+            venue.id,
+            date,
+            partySizeResult.value,
+            undefined,
+            { logger: request.log, member: (await verifiedMember(request, venue.id)) !== null }
+          );
 
         const open = slots.filter((s) => s.available);
 
@@ -172,7 +173,11 @@ export const publicAvailabilityRoutes: FastifyPluginAsync = async (fastify) => {
           }
         }
 
-        return { data: open, ...notices };
+        return {
+          data: open,
+          ...notices,
+          ...(waitlistTimes && waitlistTimes.length > 0 ? { waitlistTimes } : {}),
+        };
       }
     ),
   });

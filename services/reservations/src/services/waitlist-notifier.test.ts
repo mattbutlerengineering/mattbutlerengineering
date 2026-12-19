@@ -414,3 +414,64 @@ describe("WaitlistNotifier.notifyTableReady records notified state", () => {
     expect(mockNotifyTableReady).not.toHaveBeenCalled();
   });
 });
+
+describe("WaitlistNotifier.notifyTimeWaitlistOffer", () => {
+  it("builds a /hospitality/book claim URL for non-eat-sheet origins", async () => {
+    const sendTimeWaitlistOffer = vi.fn().mockResolvedValue(undefined);
+    const deps = buildDeps();
+    const notifier = createWaitlistNotifier({
+      ...deps,
+      smsAdapter: { ...deps.smsAdapter!, sendTimeWaitlistOffer },
+    });
+
+    await notifier.notifyTimeWaitlistOffer!({
+      id: "tw-1",
+      venueId: "venue-1",
+      venueName: "The Oak Table",
+      venueSlug: "the-oak-table",
+      guestPhone: "+15551234567",
+      guestName: "Alice",
+      serviceDate: "2026-06-15",
+      requestedTime: "19:00",
+      partySize: 2,
+      claimToken: "tok_abc",
+      claimBaseUrl: "https://mattbutlerengineering.com",
+    });
+
+    expect(sendTimeWaitlistOffer).toHaveBeenCalledWith(
+      expect.objectContaining({
+        claimUrl:
+          "https://mattbutlerengineering.com/hospitality/book/the-oak-table?waitlistClaim=tok_abc",
+      })
+    );
+  });
+
+  it("drops /hospitality for eat-sheet.com origins", async () => {
+    const sendTimeWaitlistOffer = vi.fn().mockResolvedValue(undefined);
+    const deps = buildDeps();
+    const notifier = createWaitlistNotifier({
+      ...deps,
+      smsAdapter: { ...deps.smsAdapter!, sendTimeWaitlistOffer },
+    });
+
+    await notifier.notifyTimeWaitlistOffer!({
+      id: "tw-2",
+      venueId: "venue-1",
+      venueName: "The Oak Table",
+      venueSlug: "the-oak-table",
+      guestPhone: "+15551234567",
+      guestName: "Alice",
+      serviceDate: "2026-06-15",
+      requestedTime: "19:00",
+      partySize: 2,
+      claimToken: "tok_xyz",
+      claimBaseUrl: "https://eat-sheet.com",
+    });
+
+    expect(sendTimeWaitlistOffer).toHaveBeenCalledWith(
+      expect.objectContaining({
+        claimUrl: "https://eat-sheet.com/book/the-oak-table?waitlistClaim=tok_xyz",
+      })
+    );
+  });
+});

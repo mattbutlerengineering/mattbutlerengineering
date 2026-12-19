@@ -179,6 +179,10 @@ export const publicHoldRoutes: FastifyPluginAsync = async (fastify) => {
         const ip = request.ip;
         const sessionId = sessionIdOf(request);
 
+        const slot =
+          typeof holdService.peekSlot === "function"
+            ? await holdService.peekSlot(holdId, sessionId).catch(() => null)
+            : null;
         // A guest who walks away releases what they authorised for this hold (ADR-040). Only the
         // owning session may, the same proof `release` itself checks.
         const hold = await holdService.getById(holdId);
@@ -201,6 +205,16 @@ export const publicHoldRoutes: FastifyPluginAsync = async (fastify) => {
         const released = await holdService.release(holdId, sessionId);
         if (released) {
           decrementHoldCount(ip);
+          if (slot) {
+            void fastify.services.timeWaitlistService
+              .onInstantFreed(slot.venueId, slot.startTime, slot.serviceDate)
+              .catch((err: unknown) =>
+                request.log.warn(
+                  { err, holdId, venueId: slot.venueId },
+                  "time-waitlist trigger after public hold release failed"
+                )
+              );
+          }
         }
 
         return reply.status(204).send();

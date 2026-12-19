@@ -1779,7 +1779,9 @@
       "selected": "Seleccionado:",
       "tablesAvailable_one": "{{count}} mesa disponible",
       "tablesAvailable_many": "{{count}} de mesas disponibles",
-      "tablesAvailable_other": "{{count}} mesas disponibles"
+      "tablesAvailable_other": "{{count}} mesas disponibles",
+      "waitlistTimesHeading": "Únete a la lista de espera para un horario lleno",
+      "waitlistTimesDescription": "Te enviaremos un SMS si se libera una mesa para tu horario exacto."
     },
     "details": {
       "holdExpires": "La reserva temporal vence en: {{time}}",
@@ -1854,6 +1856,24 @@
       "downloadIcs": "Descargar .ics",
       "google": "Google Calendar",
       "outlook": "Outlook"
+    },
+    "timeWaitlist": {
+      "heading": "Unirse a la lista de espera",
+      "detail_one": "{{date}} a las {{time}} para {{count}} persona",
+      "detail_many": "{{date}} a las {{time}} para {{count}} de personas",
+      "detail_other": "{{date}} a las {{time}} para {{count}} personas",
+      "smsNotice": "Si se libera una mesa para este horario exacto, te enviaremos un enlace válido por 30 minutos.",
+      "addedHeading": "Estás en la lista de espera",
+      "offeredHeading": "Se liberó una mesa para tu horario",
+      "expiredHeading": "Esta entrada en la lista de espera venció",
+      "cancelledHeading": "Saliste de la lista de espera",
+      "claimedHeading": "Mesa reclamada",
+      "claim": "Reclamar mesa",
+      "claiming": "Reclamando...",
+      "claimFailedTitle": "Oferta no disponible",
+      "leaveFailedTitle": "No se pudo salir de la lista de espera",
+      "leave": "Salir de la lista de espera",
+      "leaving": "Saliendo..."
     },
     "waitlist": {
       "noTablesHeading": "No hay mesas disponibles",

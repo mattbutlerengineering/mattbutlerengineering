@@ -1,4 +1,4 @@
-import type { TimeSlot, BookingPaused } from "@mbe/types";
+import type { TimeSlot, BookingPaused, TimeWaitlistEligibleSlot } from "@mbe/types";
 import {
   Button,
   Alert,
@@ -24,8 +24,12 @@ export interface TimeSlotPickerProps {
   onBack: () => void;
   date: string;
   partySize: number;
-  /** When provided and slots are empty, shows a "Join Waitlist" option */
+  /** When provided and slots are empty on today's date, shows a walk-in "Join Waitlist" option */
   onJoinWaitlist?: () => void;
+  /** Full times eligible for the time-based waitlist (`no_table` or `pacing`, waitlist open; ADR-042). */
+  waitlistTimes?: TimeWaitlistEligibleSlot[];
+  /** Called when the guest picks an eligible full time to join the time-based waitlist. */
+  onJoinTimeWaitlist?: (slot: TimeWaitlistEligibleSlot) => void;
   /** Estimated wait minutes to display in the no-availability state */
   estimatedWaitMinutes?: number;
   /**
@@ -110,6 +114,8 @@ export function TimeSlotPicker({
   date,
   partySize,
   onJoinWaitlist,
+  waitlistTimes,
+  onJoinTimeWaitlist,
   estimatedWaitMinutes,
   hasOperatingHours = true,
   audience = "guest",
@@ -182,6 +188,38 @@ export function TimeSlotPicker({
     />
   );
 
+  const eligibleWaitlistTimes =
+    !closure && !bookingPaused && hasOperatingHours && onJoinTimeWaitlist
+      ? (waitlistTimes ?? []).filter((slot) => new Date(slot.start).getTime() >= nowMs)
+      : [];
+
+  const renderTimeWaitlistSection = () => {
+    if (eligibleWaitlistTimes.length === 0 || !onJoinTimeWaitlist) return null;
+    return (
+      <div className={styles.waitlistTimesSection}>
+        <Heading level={4} className={styles.periodLabel}>
+          {t("bookingWidget.timeSlot.waitlistTimesHeading")}
+        </Heading>
+        <Text variant="caption" color="secondary">
+          {t("bookingWidget.timeSlot.waitlistTimesDescription")}
+        </Text>
+        <div className={styles.slotGrid}>
+          {eligibleWaitlistTimes.map((slot) => (
+            <Button
+              key={slot.start}
+              variant="secondary"
+              size="sm"
+              type="button"
+              onClick={() => onJoinTimeWaitlist(slot)}
+            >
+              {format.formatTime(slot.start)}
+            </Button>
+          ))}
+        </div>
+      </div>
+    );
+  };
+
   const renderEmpty = () => {
     if (bookingPaused) {
       return (
@@ -230,13 +268,29 @@ export function TimeSlotPicker({
         />
       );
     }
-    if (onJoinWaitlist) {
+    if (eligibleWaitlistTimes.length > 0) {
+      return (
+        <div className={styles.noAvailabilityContainer}>
+          <EmptyState
+            heading={t("bookingWidget.timeSlot.noTimesHeading")}
+            description={t("bookingWidget.timeSlot.tryDifferent")}
+          />
+          {renderTimeWaitlistSection()}
+          {onJoinWaitlist && !isFutureDate && (
+            <Button variant="secondary" onClick={onJoinWaitlist} type="button">
+              {t("bookingWidget.timeSlot.joinWaitlist")}
+            </Button>
+          )}
+        </div>
+      );
+    }
+    if (onJoinWaitlist && !isFutureDate) {
       return (
         <div className={styles.noAvailabilityContainer}>
           <EmptyState
             heading={t("bookingWidget.timeSlot.noTimesHeading")}
             description={
-              estimatedWaitMinutes != null && !isFutureDate
+              estimatedWaitMinutes != null
                 ? t("bookingWidget.estimatedWait", { minutes: estimatedWaitMinutes })
                 : t("bookingWidget.timeSlot.tryDifferent")
             }
@@ -338,11 +392,16 @@ export function TimeSlotPicker({
         </div>
       </div>
 
-      {closedMidBooking
-        ? renderMidBooking(closedMidBooking)
-        : slots.length === 0
-          ? renderEmpty()
-          : renderGroups()}
+      {closedMidBooking ? (
+        renderMidBooking(closedMidBooking)
+      ) : slots.length === 0 ? (
+        renderEmpty()
+      ) : (
+        <>
+          {renderGroups()}
+          {renderTimeWaitlistSection()}
+        </>
+      )}
 
       {selectedSlot && (
         <div className={styles.selectedSummary}>

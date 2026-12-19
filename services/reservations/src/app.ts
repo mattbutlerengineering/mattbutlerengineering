@@ -18,6 +18,7 @@ import {
   AVAILABILITY_CONFIG_PREFIX,
   CURRENT_ACCESS_TOKEN_PATH,
   GUESTS_PREFIX,
+  TIME_WAITLIST_PREFIX,
 } from "@mbe/types";
 import { availabilityRoutes } from "./routes/availability.js";
 import { holdRoutes } from "./routes/holds.js";
@@ -35,6 +36,7 @@ import { publicFloorPlanPeekRoutes } from "./routes/public-floor-plan-peek.js";
 import { publicReservationRoutes } from "./routes/public-reservations.js";
 import { publicGuestRecognitionRoutes } from "./routes/public-guest-recognition.js";
 import { publicWaitlistRoutes } from "./routes/public-waitlist.js";
+import { publicTimeWaitlistRoutes } from "./routes/public-time-waitlist.js";
 import { eventRequestRoutes } from "./routes/event-requests.js";
 import { publicEventRequestRoutes } from "./routes/public-event-requests.js";
 import { confirmAttendanceRoutes } from "./routes/confirm-attendance.js";
@@ -50,6 +52,7 @@ import { depositRoutes } from "./routes/deposits.js";
 import { publicDepositRoutes } from "./routes/public-deposits.js";
 import { stripeWebhookRoutes, setStripeWebhookLogger } from "./routes/stripe-webhook.js";
 import { waitlistRoutes } from "./routes/waitlist.js";
+import { timeWaitlistRoutes } from "./routes/time-waitlist.js";
 import { publicUnsubscribeRoutes } from "./routes/public-unsubscribe.js";
 import { briefingRoutes } from "./routes/briefing.js";
 import { bookingMetricsRoutes } from "./routes/booking-metrics.js";
@@ -60,6 +63,10 @@ import {
   createDefaultWaitlistNotifier,
   type WaitlistNotifier,
 } from "./services/waitlist-notifier.js";
+import { createDefaultTimeWaitlistService } from "./services/time-waitlist.js";
+import { runWithVenueContext } from "./services/venue-context-store.js";
+import { JOB_TYPES } from "./jobs/index.js";
+import { JobQueueUnavailableError } from "./services/notifier-runtime.js";
 import { createDefaultPostVisitNotifier } from "./services/post-visit-notifier.js";
 import { createNotifierRuntime } from "./services/notifier-runtime.js";
 import { createLapsedGuestMonitor, getAllVenueIds } from "./services/lapsed-guest-cron.js";
@@ -321,10 +328,52 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
   const payments: PaymentsPort =
     options.payments ?? new StripeService(process.env.STRIPE_SECRET_KEY ?? "sk_test_placeholder");
   fastify.decorate("payments", payments);
+  const timeWaitlistService =
+    options.services?.timeWaitlistService ??
+    createDefaultTimeWaitlistService({
+      notifyOffer: async (offer) => {
+        if (!waitlistNotifier.notifyTimeWaitlistOffer) return;
+        await waitlistNotifier.notifyTimeWaitlistOffer({
+          id: offer.id,
+          venueId: offer.venueId,
+          venueName: offer.venueName,
+          venueSlug: offer.venueSlug,
+          guestPhone: offer.guestPhone,
+          guestName: offer.guestName,
+          serviceDate: offer.serviceDate,
+          requestedTime: offer.requestedTime,
+          partySize: offer.partySize,
+          claimToken: offer.claimToken,
+          claimBaseUrl: resolveManageBaseUrl(process.env),
+        });
+      },
+      scheduleExpiry: async ({ timeWaitlistEntryId, venueId, delayMs }) => {
+        const scheduler = options.jobs ?? notifierRuntime.scheduler;
+        try {
+          await scheduler.schedule(
+            JOB_TYPES.TIME_WAITLIST_EXPIRY,
+            { timeWaitlistEntryId, venueId },
+            delayMs,
+            `${JOB_TYPES.TIME_WAITLIST_EXPIRY}_${timeWaitlistEntryId}`
+          );
+        } catch (err) {
+          if (err instanceof JobQueueUnavailableError) {
+            fastify.log.warn(
+              { err, timeWaitlistEntryId, venueId },
+              "time-waitlist expiry job not scheduled: job queue unavailable"
+            );
+            return;
+          }
+          throw err;
+        }
+      },
+    });
+
   // The closure and Tonight verbs join below, once their effects exist.
   const baseServices = {
     ...defaultDomainServices,
     ...options.services,
+    timeWaitlistService,
     depositService: options.services?.depositService ?? new DepositService(payments),
     closureNoticeService:
       options.services?.closureNoticeService ??
@@ -353,6 +402,14 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
     reservationService: baseServices.reservationService,
     deposits: baseServices.depositService,
     logger: fastify.log,
+    onSlotFreed: ({ venueId, serviceDate, startTime }) =>
+      runWithVenueContext(venueId, async () => {
+        await baseServices.timeWaitlistService.onInstantFreed(
+          venueId,
+          new Date(startTime),
+          serviceDate
+        );
+      }),
   });
   fastify.decorate("transitions", transitions);
 
@@ -423,6 +480,7 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
   await fastify.register(menuRoutes, { prefix: "/api/v1/menus" });
   await fastify.register(guestRoutes, { prefix: GUESTS_PREFIX });
   await fastify.register(waitlistRoutes, { prefix: "/api/v1/waitlist" });
+  await fastify.register(timeWaitlistRoutes, { prefix: TIME_WAITLIST_PREFIX });
   await fastify.register(eventRequestRoutes, { prefix: `${API_ROOT}/v1/event-requests` });
   await fastify.register(briefingRoutes, { prefix: "/api/v1/briefing" });
   await fastify.register(bookingMetricsRoutes, { prefix: "/api/v1/reservations/metrics" });
@@ -443,6 +501,7 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
     prefix: "/public/v1/venues",
   });
   await fastify.register(publicWaitlistRoutes, { prefix: "/public/v1/venues" });
+  await fastify.register(publicTimeWaitlistRoutes, { prefix: "/public/v1/venues" });
   await fastify.register(publicEventRequestRoutes, { prefix: "/public/v1/venues" });
   await fastify.register(confirmAttendanceRoutes);
   await fastify.register(manageReservationRoutes);
@@ -497,6 +556,12 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
             logger: fastify.log,
           }),
           handleWaitlistExpiry: (input) => waitlistNotifier.handleExpiry(input),
+          handleTimeWaitlistExpiry: async (input) => {
+            await services.timeWaitlistService.handleOfferExpiry(
+              input.venueId,
+              input.timeWaitlistEntryId
+            );
+          },
           logger: fastify.log,
           runClosureRefund: (payload, opts) =>
             runClosureRefundJob(

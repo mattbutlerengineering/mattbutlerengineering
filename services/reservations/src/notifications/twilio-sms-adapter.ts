@@ -10,6 +10,7 @@ import type {
   WaitlistAddedInput,
   WaitlistPositionUpdateInput,
   WaitlistTableReadyInput,
+  TimeWaitlistOfferSmsInput,
 } from "./sms-port.js";
 
 interface TwilioMessages {
@@ -155,6 +156,21 @@ export class TwilioSmsAdapter implements SmsPort {
     const trimmed = body.length > 160 ? body.slice(0, 160) : body;
 
     await this.sendWithRetry(input.guestPhone, trimmed);
+  }
+
+  async sendTimeWaitlistOffer(input: TimeWaitlistOfferSmsInput): Promise<void> {
+    if (!this.client) return;
+
+    const name = input.guestName ?? "Guest";
+    const dateStr = formatDate(input.serviceDate);
+    await this.sendWithRetry(
+      input.guestPhone,
+      fitReminderBody([
+        `${name}, a table opened at ${input.venueName} for ${dateStr} at ${input.requestedTime} (party of ${input.partySize}). Claim within 30 min: ${input.claimUrl}`,
+        `${name}, table open at ${input.venueName} ${dateStr} ${input.requestedTime}. Claim in 30 min: ${input.claimUrl}`,
+        `${input.venueName} ${dateStr} ${input.requestedTime}: ${input.claimUrl}`,
+      ])
+    );
   }
 
   private sendWithRetry(to: string, body: string): Promise<void> {
