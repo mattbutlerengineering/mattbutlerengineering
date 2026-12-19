@@ -4,7 +4,7 @@ import {
   planVenueMigration,
   writeAvailabilityConfig,
 } from "../src/services/availability-migration.js";
-import { SEED_VENUES, type SeedVenue } from "../src/test/seed-venues.js";
+import { SEED_VENUES, type SeedVenue } from "../src/data/seed-venues.js";
 import { SEED_TABLE_SHAPES_A, SEED_TABLE_SHAPES_B } from "../src/test/seed-table-shapes.js";
 
 const prisma = new PrismaClient();
