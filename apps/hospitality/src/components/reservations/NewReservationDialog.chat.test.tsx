@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import type { ChatStreamRequest } from "@mattbutlerengineering/rialto";
 import type { Guest, Table } from "@mbe/types";
 import { NewReservationDialog } from "./NewReservationDialog.js";
+import { openFormOffer, takeFormOffer } from "../form-chat/form-offer.js";
 import { GARCIA_GUESTS } from "./new-reservation-chat.fixture.js";
 
 const ANA = {
@@ -322,5 +323,54 @@ describe("the demo: 6 for the Garcias Friday at 7, window", () => {
     expect(screen.getByRole("button", { name: "7" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.queryByRole("group", { name: "Party Size, filled from chat" })).toBeNull();
     expect(field("startTime")).toHaveValue("20:00");
+  });
+});
+
+describe("NewReservationDialog opened from a chat form offer (#12620)", () => {
+  const offer = (data: Record<string, string>, id = "newReservation") =>
+    openFormOffer({ id, data }, vi.fn());
+
+  it("applies the offered patch on open, marks the fields it set and writes nothing", async () => {
+    offer({ partySize: "4", date: "2026-12-04", startTime: "19:30", guestId: "g-ana" });
+    render(<NewReservationDialog {...props} />);
+
+    expect(await screen.findByText("Filled 5 fields")).toBeInTheDocument();
+    expect(field("date")).toHaveValue("2026-12-04");
+    expect(field("startTime")).toHaveValue("19:30");
+    expect(field("guestName")).toHaveValue("Ana Garcia");
+    expect(screen.getByRole("button", { name: "4" })).toHaveAttribute("aria-pressed", "true");
+    for (const label of ["Party Size", "Date", "Start Time", "Guest Name"]) {
+      expect(screen.getByRole("group", { name: `${label}, filled from chat` })).toHaveAttribute(
+        "data-filled-from-chat"
+      );
+    }
+    expect(onConfirm).not.toHaveBeenCalled();
+    expect(streamNDJSON).not.toHaveBeenCalled();
+  });
+
+  it("shows a typed guest name from the offer in the guest-name combobox", async () => {
+    offer({ guestName: "Lee", partySize: "4", date: "2026-12-04", startTime: "19:30" });
+    render(<NewReservationDialog {...props} />);
+
+    expect(await screen.findByText(/Filled \d+ fields/)).toBeInTheDocument();
+    expect(field("guestName")).toHaveValue("Lee");
+    expect(field("date")).toHaveValue("2026-12-04");
+  });
+
+  it("lists what did not fit in plain words and leaves the form as it was", async () => {
+    offer({ startTime: "late", date: "2026-12-04" });
+    render(<NewReservationDialog {...props} />);
+
+    const note = await screen.findByText(/That doesn't fit this form \(Time: The time must be/);
+    expect(note).toHaveAttribute("role", "status");
+    expect(field("date")).toHaveValue("2026-04-10");
+  });
+
+  it("ignores a patch that was offered for a different form", async () => {
+    offer({ partySize: "4" }, "walkIn");
+    render(<NewReservationDialog {...props} />);
+    await screen.findByRole("dialog");
+    expect(screen.queryByText(/Filled \d+ field/)).toBeNull();
+    expect(takeFormOffer("walkIn")).toEqual({ partySize: "4" });
   });
 });

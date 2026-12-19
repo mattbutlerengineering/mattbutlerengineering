@@ -211,3 +211,45 @@ describe("ChatPanel navigation button (#12619)", () => {
     expect(screen.queryByRole("button", { name: /open/i })).not.toBeInTheDocument();
   });
 });
+
+describe("ChatPanel form offer (#12620)", () => {
+  const offer = [
+    { type: "text", content: "Here is the form." },
+    {
+      type: "navigation",
+      page: "reservations",
+      label: "Open new reservation, prefilled",
+      form: { id: "newReservation", data: { guestName: "Lee", partySize: "4" } },
+    },
+  ];
+
+  it("hands the form id and its patch to onNavigate on tap", async () => {
+    const onNavigate = vi.fn();
+    const { say, user } = setup([offer], { onNavigate });
+    await say("book Lee for 4");
+    await user.click(
+      await screen.findByRole("button", { name: "Open new reservation, prefilled" })
+    );
+    expect(onNavigate).toHaveBeenCalledWith({
+      page: "reservations",
+      form: { id: "newReservation", data: { guestName: "Lee", partySize: "4" } },
+    });
+  });
+
+  it("drops a form whose data is not all strings", async () => {
+    const onNavigate = vi.fn();
+    const bad = [
+      { type: "text", content: "Hm." },
+      {
+        type: "navigation",
+        page: "reservations",
+        label: "Open",
+        form: { id: "newReservation", data: { partySize: 4 } },
+      },
+    ];
+    const { say, user } = setup([bad], { onNavigate });
+    await say("book");
+    await user.click(await screen.findByRole("button", { name: "Open" }));
+    expect(onNavigate).toHaveBeenCalledWith({ page: "reservations" });
+  });
+});

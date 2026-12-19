@@ -81,6 +81,19 @@ export interface NDJSONLine {
   focus?: unknown;
   focusDate?: string;
   label?: string;
+  /** `navigation` event from `offer_form`: the form to open and the patch to apply. */
+  form?: unknown;
+}
+
+/** A form offer whose id and every field value are strings, else undefined. */
+function toFormOffer(value: unknown): { id: string; data: Record<string, string> } | undefined {
+  const form = value as { id?: unknown; data?: unknown } | null | undefined;
+  if (typeof form !== "object" || form === null || typeof form.id !== "string") return undefined;
+  const data = form.data;
+  if (typeof data !== "object" || data === null) return undefined;
+  const entries = Object.entries(data);
+  if (!entries.every(([, v]) => typeof v === "string")) return undefined;
+  return { id: form.id, data: Object.fromEntries(entries) as Record<string, string> };
 }
 
 /** A `navigation` event with a page and a label, else null. Malformed focus parts are dropped. */
@@ -92,10 +105,12 @@ export function toNavigation(line: NDJSONLine): ChatNavigation | null {
     focus !== null &&
     typeof focus.kind === "string" &&
     typeof focus.id === "string";
+  const form = toFormOffer(line.form);
   return {
     label: line.label,
     target: {
       page: line.page,
+      ...(form ? { form } : {}),
       ...(hasFocus ? { focus: { kind: focus.kind as string, id: focus.id as string } } : {}),
       ...(typeof line.focusDate === "string" ? { focusDate: line.focusDate } : {}),
     },
