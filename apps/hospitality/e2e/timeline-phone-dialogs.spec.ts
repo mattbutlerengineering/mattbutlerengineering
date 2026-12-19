@@ -898,7 +898,9 @@ const seatNowOverIt = async (page: Page) => {
 test.describe("A confirmation stays with its party (#8031)", () => {
   for (const [label, viewport] of SHEET_AND_SIDEBAR) {
     test.describe(`at ${label} width`, () => {
-      test.use({ viewport });
+      // The held PATCH, not an animation, orders the events here: reduced motion only removes the
+      // ~930 ms action retries on controls still sliding in, for both the success and failure checks.
+      test.use({ viewport, reducedMotion: "reduce" });
 
       for (const { name, id, url } of [
         { name: "Cancel Reservation", id: "res_e2e_002", url: BOB },
