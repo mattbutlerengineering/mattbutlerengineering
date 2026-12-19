@@ -825,32 +825,31 @@ export default {
         docs: {
           description:
             "Disallow getByRole(<role>, { name }) for an ARIA role whose accessible name is " +
-            "prohibited (WAI-ARIA 1.2) — the name filter can never match real content, so the " +
-            "locator silently finds nothing (#12725/#12774)",
+            "prohibited (WAI-ARIA 1.2 §5.2.8.6) — the name filter can never match real " +
+            "content, so the locator silently finds nothing (#12725/#12774)",
         },
         schema: [],
       },
       create(context) {
-        // Roles with "Accessible Name: prohibited" in WAI-ARIA 1.2: author- and
-        // content-based naming are both disallowed, so a `name` option on
-        // getByRole never matches, whatever the element's text content is.
+        // The exact "Name prohibited" role list from WAI-ARIA 1.2 §5.2.8.6 (author-
+        // and content-based naming are both disallowed for these, so a `name`
+        // option on getByRole never matches, whatever the element's text content
+        // is), plus "none" as "presentation"'s documented legacy synonym (§5.3.3).
+        // "time" and "definition" are deliberately NOT here: §5.2.8.4 lists both
+        // as author-nameable, so a `name` filter on them is legitimate.
         const NAMELESS_ROLES = new Set([
+          "caption",
+          "code",
+          "deletion",
+          "emphasis",
           "generic",
+          "insertion",
+          "none",
           "paragraph",
           "presentation",
-          "none",
           "strong",
-          "emphasis",
-          "code",
-          "time",
-          "mark",
-          "caption",
           "subscript",
           "superscript",
-          "insertion",
-          "deletion",
-          "suggestion",
-          "definition",
         ]);
 
         return {

@@ -214,6 +214,10 @@ ruleTester.run("no-nameless-role-filter", noNamelessRoleFilter, {
     { code: 'page.getByRole("paragraph").filter({ hasText: "x" });' },
     // A `name` option on a nameless role, but not a locator-name filter (different `name` key use).
     { code: 'something.getByRole("paragraph", { exact: true });' },
+    // "time" and "definition" are author-nameable per WAI-ARIA 1.2 §5.2.8.4 — a
+    // `name` filter on them is legitimate and must not be flagged.
+    { code: 'page.getByRole("time", { name: "Posted today" });' },
+    { code: 'page.getByRole("definition", { name: "Opening hours" });' },
   ],
   invalid: [
     {
