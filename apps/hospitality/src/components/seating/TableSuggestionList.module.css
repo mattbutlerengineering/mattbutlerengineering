@@ -30,7 +30,7 @@
 }
 
 .rank {
-  font-weight: 600;
+  font-weight: var(--rialto-weight-medium);
 }
 
 .reason {

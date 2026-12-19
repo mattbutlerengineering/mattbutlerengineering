@@ -47,7 +47,7 @@
   padding: 0 var(--rialto-space-xs);
   border-radius: var(--rialto-radius-default);
   font-size: var(--rialto-text-xs);
-  font-weight: 600;
+  font-weight: var(--rialto-weight-medium);
   line-height: 1.4;
 }
 
