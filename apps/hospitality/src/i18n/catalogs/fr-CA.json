@@ -1003,6 +1003,7 @@
       "alreadyOffered": "{{time}} est déjà réservable un {{weekday}}, ou aucune table ne convient aux groupes qui ont cherché; l'ajouter ne changerait rien.",
       "blocked": "Un service à {{time}} un {{weekday}} chevaucherait un autre service ou enfreindrait une règle. Modifiez d'abord vos heures pour l'essayer.",
       "loadFailed": "Impossible d'estimer ce service.",
+      "apply": "Appliquer ce service",
       "note": "Une estimation fondée sur les recherches passées, pas une prévision."
     },
     "deposit": {
@@ -4995,12 +4996,24 @@
   },
   "widgetDemo": {
     "title": "Widget de réservation",
-    "loading": "Aperçu du widget de réservation intégrable",
-    "description": "Un aperçu de conception du widget de réservation intégrable. Vous pourrez bientôt l'intégrer à votre propre site.",
-    "comingSoon": "Bientôt disponible",
-    "banner": "Aperçu seulement : le widget de réservation intégrable n'est pas encore en ligne. Tout ce qui figure sur cette page est un aperçu de conception de ce qui s'en vient; il ne peut pas être ajouté à votre site Web aujourd'hui.",
+    "loading": "Chargement de votre trousse de réservation directe…",
+    "description": "Partagez votre page de réservation directe, imprimez un code QR ou intégrez les réservations à votre site Web.",
     "loadError": "Impossible de charger les établissements.",
     "noVenues": "Aucun établissement trouvé. Créez d'abord un établissement dans le parcours d'accueil.",
+    "share": {
+      "title": "Trousse de réservation directe",
+      "liveBadge": "En ligne",
+      "linkHeading": "Lien de réservation public",
+      "linkDescription": "Dirigez vos convives vers votre page de réservation sans commission depuis vos réseaux sociaux, Google ou courriels.",
+      "copyLink": "Copier le lien",
+      "linkCopied": "Lien copié dans le presse-papiers.",
+      "copyFailed": "Impossible de copier automatiquement. Sélectionnez le texte et copiez-le.",
+      "openPage": "Ouvrir la page publique",
+      "qrAlt": "Code QR de réservation pour {{venue}}",
+      "qrHint": "Balayez pour réserver — prêt pour les tables et vitrines.",
+      "qrFailed": "Impossible de générer le code QR.",
+      "downloadQr": "Télécharger le QR (SVG)"
+    },
     "device": {
       "desktop": "Ordinateur",
       "tablet": "Tablette",
@@ -5008,33 +5021,18 @@
       "fullWidth": "Pleine largeur"
     },
     "preview": {
-      "title": "Aperçu du widget",
-      "badge": "Aperçu",
-      "note": "Voici l'apparence et le comportement du widget pour vos clients. Vous pourrez bientôt l'intégrer à votre propre site."
+      "title": "Aperçu en direct à votre image",
+      "badge": "En ligne",
+      "note": "Cet aperçu applique le thème de votre établissement et vérifie la disponibilité en temps réel."
     },
     "embed": {
       "title": "Code d'intégration",
-      "alert": "L'intégration du widget de réservation s'en vient. L'extrait ci-dessous est un exemple de ce que vous ajouterez à votre site au lancement du widget; il n'est pas encore fonctionnel.",
-      "example": "Extrait d'exemple (pas encore fonctionnel)",
-      "note": "Le widget intégrable permettra à vos clients de réserver directement depuis votre site Web. Ses styles seront autonomes et n'entreront pas en conflit avec votre CSS existant."
-    },
-    "features": {
-      "title": "Fonctionnalités du widget",
-      "availability": {
-        "title": "Disponibilité en temps réel",
-        "description": "N'affiche que les créneaux disponibles selon les réservations actuelles et la capacité.",
-        "badge": "Essentiel"
-      },
-      "hold": {
-        "title": "Blocage de 10 minutes",
-        "description": "Les heures choisies sont bloquées pendant 10 minutes, le temps que le client termine sa réservation.",
-        "badge": "Intelligent"
-      },
-      "confirmation": {
-        "title": "Confirmation instantanée",
-        "description": "Les clients reçoivent immédiatement la confirmation avec les détails de leur réservation.",
-        "badge": "UX"
-      }
+      "iframeLabel": "Extrait HTML iframe",
+      "iframeTitle": "Réserver une table chez {{venue}}",
+      "iframeTitleFallback": "Réserver une table",
+      "copy": "Copier le code",
+      "copied": "Code d'intégration copié dans le presse-papiers.",
+      "note": "Collez cet extrait dans n'importe quelle page Web pour intégrer votre parcours de réservation sans conflit CSS."
     }
   },
   "menus": {

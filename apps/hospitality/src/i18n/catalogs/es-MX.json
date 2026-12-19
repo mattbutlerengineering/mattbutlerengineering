@@ -1003,6 +1003,7 @@
       "alreadyOffered": "Las {{time}} ya se pueden reservar un {{weekday}}, o ninguna mesa cabe a los grupos que buscaron, así que agregarlas no cambiaría nada.",
       "blocked": "Un turno a las {{time}} un {{weekday}} chocaría con otro servicio o rompería una regla. Cambia tu horario primero para probarlo.",
       "loadFailed": "No se pudo estimar este turno.",
+      "apply": "Aplicar este turno",
       "note": "Una estimación basada en búsquedas pasadas, no un pronóstico."
     },
     "deposit": {
@@ -4995,12 +4996,24 @@
   },
   "widgetDemo": {
     "title": "Widget de reservas",
-    "loading": "Vista previa del widget de reservas integrable",
-    "description": "Una vista previa de diseño del widget de reservas integrable. Podrás integrarlo en tu propio sitio muy pronto.",
-    "comingSoon": "Próximamente",
-    "banner": "Solo vista previa: el widget de reservas integrable aún no está disponible. Todo lo que ves en esta página es una vista previa de diseño de lo que viene; hoy no se puede agregar a tu sitio web.",
+    "loading": "Cargando tu kit de reservas directas…",
+    "description": "Comparte tu página de reservas directas, descarga un código QR para tus mesas o integra el widget en tu sitio web.",
     "loadError": "No se pudieron cargar los locales.",
     "noVenues": "No se encontraron locales. Primero crea un local en el flujo de configuración inicial.",
+    "share": {
+      "title": "Kit de reservas directas",
+      "liveBadge": "En vivo",
+      "linkHeading": "Enlace público de reservas",
+      "linkDescription": "Comparte tu página de reservas sin comisiones en redes sociales, Google o correo electrónico.",
+      "copyLink": "Copiar enlace",
+      "linkCopied": "Enlace copiado al portapapeles.",
+      "copyFailed": "No se pudo copiar automáticamente. Selecciona el texto y cópialo.",
+      "openPage": "Abrir página pública",
+      "qrAlt": "Código QR de reservas para {{venue}}",
+      "qrHint": "Escanea para reservar: listo para mesas y escaparates.",
+      "qrFailed": "No se pudo generar el código QR.",
+      "downloadQr": "Descargar QR (SVG)"
+    },
     "device": {
       "desktop": "Escritorio",
       "tablet": "Tableta",
@@ -5008,33 +5021,18 @@
       "fullWidth": "Ancho completo"
     },
     "preview": {
-      "title": "Vista previa del widget",
-      "badge": "Vista previa",
-      "note": "Así se ve y se comporta el widget para tus clientes. Podrás integrarlo en tu propio sitio muy pronto."
+      "title": "Vista previa con tu marca",
+      "badge": "En vivo",
+      "note": "Esta vista previa en vivo aplica el tema de tu marca y consulta la disponibilidad en tiempo real."
     },
     "embed": {
       "title": "Código para integrar",
-      "alert": "La integración del widget de reservas llegará pronto. El fragmento de abajo es un ejemplo de lo que agregarás a tu sitio cuando se lance el widget; todavía no funciona.",
-      "example": "Fragmento de ejemplo (aún no funciona)",
-      "note": "El widget integrable permitirá que tus clientes reserven directamente desde tu sitio web. Sus estilos serán independientes y no entrarán en conflicto con tu CSS."
-    },
-    "features": {
-      "title": "Funciones del widget",
-      "availability": {
-        "title": "Disponibilidad en tiempo real",
-        "description": "Muestra solo los horarios disponibles según las reservas actuales y la capacidad.",
-        "badge": "Base"
-      },
-      "hold": {
-        "title": "Reserva temporal de 10 minutos",
-        "description": "Los horarios elegidos se reservan 10 minutos mientras el cliente completa su reserva.",
-        "badge": "Inteligente"
-      },
-      "confirmation": {
-        "title": "Confirmación instantánea",
-        "description": "Los clientes reciben de inmediato la confirmación con los detalles de su reserva.",
-        "badge": "UX"
-      }
+      "iframeLabel": "Fragmento HTML iframe",
+      "iframeTitle": "Reservar una mesa en {{venue}}",
+      "iframeTitleFallback": "Reservar una mesa",
+      "copy": "Copiar código",
+      "copied": "Código copiado al portapapeles.",
+      "note": "Pega este fragmento en cualquier página web para integrar tu flujo de reservas sin conflictos de CSS."
     }
   },
   "menus": {

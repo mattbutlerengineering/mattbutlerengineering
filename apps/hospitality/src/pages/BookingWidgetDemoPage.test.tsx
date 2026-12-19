@@ -1,9 +1,10 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
-import { BookingWidgetDemoPage } from "./BookingWidgetDemoPage.js";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import type React from "react";
 import { ApiClientError } from "@mbe/api-client";
 import { ERROR_COPY } from "../lib/describe-api-error.js";
+import { BookingWidgetDemoPage } from "./BookingWidgetDemoPage.js";
 
 /** A 500 the way `@mbe/api-client` raises it: `raw` is "<METHOD> <path> failed: 500 …". */
 function serverError(method: string, path: string): ApiClientError {
@@ -18,17 +19,27 @@ function serverError(method: string, path: string): ApiClientError {
     path
   );
 }
-import type React from "react";
 
 const venueCtx = vi.hoisted(() => ({ current: {} as any }));
-
 const mockNavigate = vi.fn();
+const mockGenerateQrSvg = vi.hoisted(() =>
+  vi.fn(
+    async (url: string) => `<svg data-url="${url}" viewBox="0 0 21 21"><path d="M0 0h1"/></svg>`
+  )
+);
+const mockDownloadQrSvg = vi.hoisted(() => vi.fn());
 
 vi.mock("react-router", () => ({
   useNavigate: () => mockNavigate,
 }));
 
 vi.mock("../contexts/VenueContext.js", () => ({ useVenue: () => venueCtx.current }));
+
+vi.mock("../utils/qr-svg.js", () => ({
+  generateQrSvg: mockGenerateQrSvg,
+  qrSvgToDataUrl: (svg: string) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`,
+  downloadQrSvg: mockDownloadQrSvg,
+}));
 
 vi.mock("../components/PageHeader", () => ({
   PageHeader: ({ title }: any) => <div data-testid="page-header">{title}</div>,
@@ -54,19 +65,15 @@ vi.mock("../components/ErrorRetryBanner", () => ({
   ),
 }));
 
-// Captures the last onSetHours callback the page passed down, so tests can
-// invoke it directly without rendering extra interactive markup that would
-// change the mocked widget's textContent assertions below.
 let lastOnSetHours: (() => void) | undefined;
 
-// Imports the real (pure, separately unit-tested) hasOperatingHours module
-// directly so its wiring here is genuinely exercised, without pulling in the
-// rest of the heavy booking-widget barrel (Stripe, GuestDetailsForm, etc.).
 vi.mock("../components/booking-widget", async () => {
   const { hasOperatingHours } = await import("../components/booking-widget/hasOperatingHours.js");
   const { WidgetLocaleScope } = await import("../components/booking-widget/WidgetLocaleScope.js");
+  const { VenueThemeScope } = await import("../components/booking-widget/VenueThemeScope.js");
   return {
     WidgetLocaleScope,
+    VenueThemeScope,
     BookingWidget: ({ venueId, audience, hasOperatingHours: hasHours, onSetHours }: any) => {
       lastOnSetHours = onSetHours;
       return (
@@ -82,70 +89,20 @@ vi.mock("../components/booking-widget", async () => {
     hasOperatingHours,
   };
 });
+
 vi.mock("./highlight-embed-code.js", () => ({
   highlightEmbedCode: (code: string) => code,
 }));
-vi.mock("./BookingWidgetDemoPage.module.css", () => ({
-  default: {
-    container: "container",
-    previewHeader: "previewHeader",
-    previewCard: "previewCard",
-    deviceFrameWrapper: "deviceFrameWrapper",
-    deviceFrame: "deviceFrame",
-    frameSizeLabel: "frameSizeLabel",
-    codeCard: "codeCard",
-    codeHeader: "codeHeader",
-    codeBlock: "codeBlock",
-    codeBlockPre: "codeBlockPre",
-    featuresGrid: "featuresGrid",
-    featureCard: "featureCard",
-    featureTop: "featureTop",
-    featureIconWrapper: "featureIconWrapper",
-    featureIcon: "featureIcon",
-    featureTitle: "featureTitle",
-    featureIconAccent: "featureIconAccent",
-    featureIconSuccess: "featureIconSuccess",
-    featureIconMixed: "featureIconMixed",
-    featureIconColorAccent: "a",
-    featureIconColorSuccess: "b",
-    featureIconColorMixed: "c",
-  },
-}));
 
 vi.mock("@mattbutlerengineering/rialto", () => ({
-  PaperLoader: (props: { "aria-label": string }) => (
-    <div role="img" aria-label={props["aria-label"]} />
-  ),
-  PaperTicket: ({ children, stub }: { children: React.ReactNode; stub: React.ReactNode }) => (
-    <div>
-      {children}
-      {stub}
-    </div>
-  ),
-  PaperStamp: ({ children }: { children: React.ReactNode }) => <span>{children}</span>,
-  PaperEnvelope: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
   Alert: ({ children, variant }: any) => (
     <div data-testid="alert" data-variant={variant}>
       {children}
     </div>
   ),
   Badge: ({ children }: any) => <span data-testid="badge">{children}</span>,
-  Banner: ({
-    children,
-    variant,
-    action,
-  }: {
-    children: React.ReactNode;
-    variant?: string;
-    action?: React.ReactNode;
-  }) => (
-    <div data-testid="banner" data-variant={variant}>
-      {children}
-      {action}
-    </div>
-  ),
-  Button: ({ children, onClick, variant, size }: any) => (
-    <button onClick={onClick} data-variant={variant} data-size={size}>
+  Button: ({ children, onClick, variant, size, disabled }: any) => (
+    <button onClick={onClick} data-variant={variant} data-size={size} disabled={disabled}>
       {children}
     </button>
   ),
@@ -169,36 +126,26 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
       ))}
     </div>
   ),
-  Select: ({ options, value, onChange, label }: any) => (
-    <select
-      data-testid={`select-${label}`}
-      value={value}
-      onChange={(e) => onChange?.(e.target.value)}
-    >
-      {options?.map((o: any) => (
-        <option key={o.value} value={o.value}>
-          {o.label}
-        </option>
-      ))}
-    </select>
-  ),
   Skeleton: () => <div data-testid="skeleton" />,
   SkeletonGroup: ({ children }: any) => <div data-testid="skeleton-group">{children}</div>,
   Stack: ({ children }: any) => <div>{children}</div>,
   Text: ({ children }: any) => <span>{children}</span>,
 }));
 
-/* ── Test data ──────────────────────────────── */
-
 const mockVenues = [
   {
     id: "v-1",
     name: "Downtown Grill",
-    settings: { maxPartySize: 10 },
+    slug: "downtown-grill",
+    settings: {
+      maxPartySize: 10,
+      theme: { accent: "#7a1f3d", accentHover: "#8c2a4a", source: "manual" },
+    },
   },
   {
     id: "v-2",
     name: "Uptown Bistro",
+    slug: "uptown-bistro",
     settings: { maxPartySize: 6 },
   },
 ];
@@ -221,10 +168,14 @@ function renderPage() {
   return render(<BookingWidgetDemoPage />);
 }
 
-describe("BookingWidgetDemoPage", () => {
+describe("BookingWidgetDemoPage (Direct Booking & Share Kit #12873)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     setSidebarVenue(0);
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText: vi.fn().mockResolvedValue(undefined) },
+      configurable: true,
+    });
   });
 
   afterEach(() => {
@@ -235,30 +186,96 @@ describe("BookingWidgetDemoPage", () => {
     venueCtx.current = { ...venueCtx.current, isLoading: true, selectedVenue: null };
     renderPage();
 
-    const skeletons = screen.getAllByTestId("skeleton");
-    expect(skeletons.length).toBeGreaterThan(0);
+    expect(screen.getAllByTestId("skeleton").length).toBeGreaterThan(0);
     expect(screen.getByTestId("skeleton-group")).toBeDefined();
   });
 
-  it("has no venue dropdown of its own", async () => {
+  it("shows the live shareable booking URL with Copy and Open Public Page controls", async () => {
     renderPage();
 
-    await screen.findByTestId("booking-widget");
-    expect(screen.queryByTestId("select-Venue")).toBeNull();
+    const kit = await screen.findByTestId("direct-booking-share-kit");
+    expect(kit.textContent).toContain("/v/downtown-grill");
+
+    const openLink = screen.getByRole("link", { name: /open public page/i });
+    expect(openLink.getAttribute("href")).toContain("/v/downtown-grill");
+    expect(openLink.getAttribute("target")).toBe("_blank");
+    expect(openLink.getAttribute("rel")).toBe("noopener noreferrer");
+
+    fireEvent.click(screen.getByRole("button", { name: /copy link/i }));
+    await waitFor(() => {
+      expect(navigator.clipboard.writeText).toHaveBeenCalledWith(
+        expect.stringContaining("/v/downtown-grill")
+      );
+    });
+    expect(screen.getByText(/link copied/i)).toBeDefined();
   });
 
-  it("follows the sidebar venue: preview and embed snippet update when it changes", async () => {
+  it("renders a real SVG QR code preview and downloads it as an SVG file", async () => {
+    renderPage();
+
+    const qrImg = (await screen.findByRole("img", {
+      name: /qr code for downtown grill/i,
+    })) as HTMLImageElement;
+    expect(qrImg.src).toContain("data:image/svg+xml;charset=utf-8,");
+    expect(mockGenerateQrSvg).toHaveBeenCalledWith(expect.stringContaining("/v/downtown-grill"));
+
+    fireEvent.click(screen.getByRole("button", { name: /download qr \(svg\)/i }));
+    expect(mockDownloadQrSvg).toHaveBeenCalledWith(
+      expect.stringContaining("<svg"),
+      "downtown-grill-booking-qr.svg"
+    );
+  });
+
+  it("provides a real copyable iframe embed snippet pointing to the venue public URL", async () => {
+    renderPage();
+
+    const embedCode = await screen.findByTestId("embed-code");
+    expect(embedCode.textContent).toContain("<iframe");
+    expect(embedCode.textContent).toContain("/v/downtown-grill?embed=1");
+    expect(embedCode.textContent).not.toContain("BookingWidget.init");
+    expect(embedCode.textContent).not.toContain("widget.js");
+
+    fireEvent.click(screen.getByRole("button", { name: /copy embed code/i }));
+    await waitFor(() => {
+      expect(navigator.clipboard.writeText).toHaveBeenCalledWith(
+        expect.stringContaining("<iframe")
+      );
+    });
+    expect(screen.getByText(/embed code copied/i)).toBeDefined();
+  });
+
+  it("removes the Coming Soon banner and legacy 3-icon feature cards", async () => {
+    renderPage();
+    await screen.findByTestId("booking-widget");
+
+    expect(screen.queryByText(/coming soon/i)).toBeNull();
+    expect(screen.queryByText(/preview only/i)).toBeNull();
+    expect(screen.queryByText("Real-time Availability")).toBeNull();
+    expect(screen.queryByText("10-Minute Hold")).toBeNull();
+    expect(screen.queryByText("Instant Confirmation")).toBeNull();
+  });
+
+  it("wraps the live preview in VenueThemeScope with the venue's Brand Match theme", async () => {
+    renderPage();
+    const widget = await screen.findByTestId("booking-widget");
+    expect((widget.parentElement as HTMLElement).style.getPropertyValue("--rialto-accent")).toBe(
+      "#7a1f3d"
+    );
+  });
+
+  it("follows the sidebar venue: preview, share URL, and iframe snippet update when it changes", async () => {
     const view = renderPage();
     expect((await screen.findByTestId("booking-widget")).textContent).toBe("v-1");
-    expect(screen.getByTestId("embed-coming-soon").textContent).toContain("maxPartySize: 10");
+    expect(screen.getByTestId("embed-code").textContent).toContain("/v/downtown-grill?embed=1");
 
     setSidebarVenue(1);
     view.rerender(<BookingWidgetDemoPage />);
 
     expect(screen.getByTestId("booking-widget").textContent).toBe("v-2");
-    const embed = screen.getByTestId("embed-coming-soon").textContent;
-    expect(embed).toContain("venueId: 'v-2'");
-    expect(embed).toContain("maxPartySize: 6");
+    expect(screen.getByTestId("embed-code").textContent).toContain("/v/uptown-bistro?embed=1");
+    expect(screen.getByTestId("direct-booking-share-kit").textContent).toContain(
+      "/v/uptown-bistro"
+    );
   });
 
   it("keeps the embedded guest widget preview untinted (data-identity none)", async () => {
@@ -281,17 +298,14 @@ describe("BookingWidgetDemoPage", () => {
 
   it("renders device frame switcher with 3 segments", async () => {
     renderPage();
-
-    await waitFor(() => {
-      expect(screen.getByTestId("segmented-control")).toBeDefined();
-    });
+    await screen.findByTestId("segmented-control");
 
     expect(screen.getByTestId("segment-desktop")).toBeDefined();
     expect(screen.getByTestId("segment-tablet")).toBeDefined();
     expect(screen.getByTestId("segment-mobile")).toBeDefined();
   });
 
-  it("shows ErrorRetryBanner when fetch fails", async () => {
+  it("shows ErrorRetryBanner when fetch fails and retries on click", async () => {
     venueCtx.current = {
       ...venueCtx.current,
       selectedVenue: null,
@@ -300,156 +314,24 @@ describe("BookingWidgetDemoPage", () => {
     };
     renderPage();
 
-    await waitFor(() => {
-      expect(screen.getByTestId("error-retry-banner")).toBeDefined();
-    });
+    await screen.findByTestId("error-retry-banner");
     expect(screen.getByText("Couldn't load venues.")).toBeDefined();
     expect(screen.getByText(ERROR_COPY.serverError.detail)).toBeDefined();
     expect(screen.queryByText(/failed: 500/)).toBeNull();
-  });
-
-  it("retries venue fetch when retry button is clicked", async () => {
-    venueCtx.current = { ...venueCtx.current, venuesError: new Error("Timeout") };
-    renderPage();
 
     screen.getByTestId("retry-button").click();
     expect(refetchVenues).toHaveBeenCalledTimes(1);
   });
 
-  it("renders 3 feature cards", async () => {
-    renderPage();
-
-    await waitFor(() => {
-      expect(screen.getByText("Real-time Availability")).toBeDefined();
-    });
-
-    expect(screen.getByText("10-Minute Hold")).toBeDefined();
-    expect(screen.getByText("Instant Confirmation")).toBeDefined();
-  });
-
-  it("renders BookingWidget with selected venue ID", async () => {
-    renderPage();
-
-    await waitFor(() => {
-      const widget = screen.getByTestId("booking-widget");
-      expect(widget).toBeDefined();
-      expect(widget.textContent).toBe("v-1");
-    });
-  });
-
-  it("renders BookingWidget with the staff audience", async () => {
-    renderPage();
-
-    await waitFor(() => {
-      const widget = screen.getByTestId("booking-widget");
-      expect(widget.getAttribute("data-audience")).toBe("staff");
-    });
-  });
-
-  it("passes hasOperatingHours=false when the selected venue has no hours configured", async () => {
-    // mockVenues entries carry no operatingHours field — matches an
-    // unconfigured venue.
-    renderPage();
-
-    await waitFor(() => {
-      const widget = screen.getByTestId("booking-widget");
-      expect(widget.getAttribute("data-has-operating-hours")).toBe("false");
-    });
-  });
-
-  it("passes hasOperatingHours=true once the selected venue has hours configured", async () => {
+  it("passes hasOperatingHours and staff audience, and navigates to /availability on set-hours", async () => {
     setSidebarVenue(0, { operatingHours: { monday: { open: "09:00", close: "22:00" } } });
     renderPage();
 
-    await waitFor(() => {
-      const widget = screen.getByTestId("booking-widget");
-      expect(widget.getAttribute("data-has-operating-hours")).toBe("true");
-    });
-  });
-
-  it("navigates to /availability when the widget's set-hours prompt is triggered", async () => {
-    renderPage();
-
-    await waitFor(() => {
-      expect(screen.getByTestId("booking-widget")).toBeDefined();
-    });
+    const widget = await screen.findByTestId("booking-widget");
+    expect(widget.getAttribute("data-audience")).toBe("staff");
+    expect(widget.getAttribute("data-has-operating-hours")).toBe("true");
 
     lastOnSetHours?.();
     expect(mockNavigate).toHaveBeenCalledWith("/availability");
-  });
-
-  it("embed code example contains the selected venue ID", async () => {
-    renderPage();
-
-    await waitFor(() => {
-      expect(screen.getByTestId("embed-coming-soon")).toBeDefined();
-    });
-
-    expect(document.body.textContent).toContain("v-1");
-  });
-
-  it("embed code section shows a coming soon indicator", async () => {
-    renderPage();
-
-    await waitFor(() => {
-      expect(screen.getByTestId("embed-coming-soon")).toBeDefined();
-    });
-
-    expect(screen.getByTestId("embed-coming-soon")).toBeDefined();
-  });
-
-  it("embed code section does not reference widget.js", async () => {
-    renderPage();
-
-    await waitFor(() => {
-      expect(screen.getByTestId("embed-coming-soon")).toBeDefined();
-    });
-
-    expect(document.body.innerHTML).not.toContain("widget.js");
-  });
-
-  it("page renders correctly with coming soon section visible", async () => {
-    renderPage();
-
-    await waitFor(() => {
-      expect(screen.getByTestId("embed-coming-soon")).toBeDefined();
-    });
-
-    expect(screen.getByTestId("embed-coming-soon")).toBeDefined();
-    const comingSoonTexts = screen.getAllByText(/embeddable widget/i);
-    expect(comingSoonTexts.length).toBeGreaterThan(0);
-  });
-
-  it("shows a prominent preview banner labeling the page as coming soon", async () => {
-    renderPage();
-
-    const banner = await screen.findByTestId("banner");
-    expect(banner).toBeDefined();
-    expect(banner.getAttribute("data-variant")).toBe("accent");
-    expect(banner.textContent).toMatch(/preview only/i);
-    expect(banner.textContent).toMatch(/not live yet/i);
-  });
-
-  it("labels the preview and embed sections with a coming soon badge", async () => {
-    renderPage();
-
-    await waitFor(() => {
-      expect(screen.getByTestId("embed-coming-soon")).toBeDefined();
-    });
-
-    const comingSoonBadges = screen.getAllByText("Coming soon");
-    expect(comingSoonBadges.length).toBeGreaterThanOrEqual(2);
-  });
-
-  it("embed section no longer presents as ready-to-use", async () => {
-    renderPage();
-
-    await waitFor(() => {
-      expect(screen.getByTestId("embed-coming-soon")).toBeDefined();
-    });
-
-    expect(screen.queryByText("Copy")).toBeNull();
-    expect(screen.queryByText("Copied!")).toBeNull();
-    expect(screen.getAllByText(/not functional yet/i).length).toBeGreaterThan(0);
   });
 });

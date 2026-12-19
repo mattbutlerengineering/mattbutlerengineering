@@ -973,6 +973,7 @@
       "alreadyOffered": "{{time}} is already bookable on a {{weekday}}, or no table fits the parties who searched, so adding it would change nothing.",
       "blocked": "A seating at {{time}} on a {{weekday}} would run into another service or break a rule. Change your hours first to try it.",
       "loadFailed": "Couldn't estimate this seating.",
+      "apply": "Apply this seating",
       "note": "An estimate from past searches, not a forecast."
     },
     "deposit": {
@@ -4871,12 +4872,24 @@
   },
   "widgetDemo": {
     "title": "Booking Widget",
-    "loading": "Preview the embeddable booking widget",
-    "description": "A design preview of the embeddable booking widget. Embedding it on your own site is coming soon.",
-    "comingSoon": "Coming soon",
-    "banner": "Preview only — the embeddable booking widget is not live yet. Everything on this page is a design preview of what is coming; it cannot be added to your website today.",
+    "loading": "Loading your direct booking kit…",
+    "description": "Share your direct booking page, print a table-tent QR code, or embed reservations on your website.",
     "loadError": "Couldn't load venues.",
     "noVenues": "No venues found. Create a venue in the onboarding flow first.",
+    "share": {
+      "title": "Direct Booking & Share Kit",
+      "liveBadge": "Live",
+      "linkHeading": "Public booking link",
+      "linkDescription": "Link guests directly to your commission-free booking page from social bios, Google, or email.",
+      "copyLink": "Copy link",
+      "linkCopied": "Link copied to clipboard.",
+      "copyFailed": "Couldn't copy automatically. Select the text and copy it.",
+      "openPage": "Open public page",
+      "qrAlt": "Booking QR code for {{venue}}",
+      "qrHint": "Scan to book — ready for table tents and windows.",
+      "qrFailed": "Couldn't generate QR code.",
+      "downloadQr": "Download QR (SVG)"
+    },
     "device": {
       "desktop": "Desktop",
       "tablet": "Tablet",
@@ -4884,33 +4897,18 @@
       "fullWidth": "Full width"
     },
     "preview": {
-      "title": "Widget Preview",
-      "badge": "Preview",
-      "note": "This is how the widget looks and behaves for guests. Embedding it on your own site is coming soon."
+      "title": "Branded Live Preview",
+      "badge": "Live",
+      "note": "This live preview applies your venue's Brand Match theme and checks real-time availability."
     },
     "embed": {
       "title": "Embed Code",
-      "alert": "Embedding the booking widget is coming soon. The snippet below is an example of what you will add to your site once the widget launches — it is not functional yet.",
-      "example": "Example snippet (not functional yet)",
-      "note": "The embeddable widget will allow guests to book directly from your website. Styles will be self-contained and will not conflict with your existing CSS."
-    },
-    "features": {
-      "title": "Widget Features",
-      "availability": {
-        "title": "Real-time Availability",
-        "description": "Shows only available time slots based on current reservations and capacity.",
-        "badge": "Core"
-      },
-      "hold": {
-        "title": "10-Minute Hold",
-        "description": "Selected times are held for 10 minutes while guests complete their booking.",
-        "badge": "Smart"
-      },
-      "confirmation": {
-        "title": "Instant Confirmation",
-        "description": "Guests receive immediate confirmation with their reservation details.",
-        "badge": "UX"
-      }
+      "iframeLabel": "HTML iframe snippet",
+      "iframeTitle": "Reserve a table at {{venue}}",
+      "iframeTitleFallback": "Reserve a table",
+      "copy": "Copy embed code",
+      "copied": "Embed code copied to clipboard.",
+      "note": "Paste this snippet into any webpage to embed your branded booking flow without CSS conflicts."
     }
   },
   "menus": {
