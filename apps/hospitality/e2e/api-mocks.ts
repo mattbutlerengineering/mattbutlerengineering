@@ -469,13 +469,15 @@ export async function mockPublicProposal(page: Page): Promise<void> {
   );
 }
 
+type RegisterRoute = (...args: Parameters<Page["route"]>) => void;
+
 /**
  * Stateful menus store (#7073). Operator mutations (`/api/v1/menus/...`) write the same in-memory
  * list the guest routes (`/public/v1/venues/:slug/menus/...`) read, so a status change or a
  * sold-out toggle in one request is what the next GET returns — the operator → guest loop the
  * real API gives. Only the routes the Menus E2E drives are implemented; anything else falls back.
  */
-async function mockMenus(page: Page): Promise<void> {
+function mockMenus(register: RegisterRoute): void {
   const venues = JSON.parse(loadFixture("venues-list")) as { data: Array<{ id: string }> };
   const venueId = venues.data[0]?.id ?? "";
   const menus: StoredMenu[] = [];
@@ -499,7 +501,7 @@ async function mockMenus(page: Page): Promise<void> {
       body: JSON.stringify(createProblemDetails(404, "Not Found", "not found")),
     });
 
-  await page.route(/\/api\/v1\/menus(\/|\?|$)/, (route) => {
+  register(/\/api\/v1\/menus(\/|\?|$)/, (route) => {
     const method = route.request().method();
     const [menuId, kind, sectionId, itemsKind, itemId] = new URL(route.request().url()).pathname
       .replace(/^\/api\/v1\/menus\/?/, "")
@@ -591,7 +593,7 @@ async function mockMenus(page: Page): Promise<void> {
   });
 
   // Guest routes: ACTIVE menus only, HIDDEN items withheld — the public projection.
-  await page.route(/\/public\/v1\/venues\/[^/?]+\/menus(\/[^/?]+)?(\?.*)?$/, (route) => {
+  register(/\/public\/v1\/venues\/[^/?]+\/menus(\/[^/?]+)?(\?.*)?$/, (route) => {
     const menuSlug = new URL(route.request().url()).pathname.split("/")[6];
     const active = menus.filter((m) => m.status === "ACTIVE");
     if (menuSlug === undefined) {
@@ -678,14 +680,18 @@ async function keepEventStreamOpen(page: Page): Promise<void> {
 }
 
 export async function mockApi(page: Page): Promise<SseMock> {
-  await keepEventStreamOpen(page);
-
-  // Signal to QueryProvider to disable react-query retries so error states
-  // (e.g. the dashboard 500 test) appear within the 5s E2E assertion window
-  // instead of after the default 3x exponential backoff (~7s).
-  await page.addInitScript(() => {
-    (window as unknown as { __e2eNoRetry: boolean }).__e2eNoRetry = true;
-  });
+  // Start init scripts and route registrations synchronously in exact LIFO source order
+  // (last matching route wins in Playwright), then await the whole batch once instead of
+  // serializing ~75 IPC round trips before the first navigation (#12743).
+  const pending: Promise<unknown>[] = [
+    keepEventStreamOpen(page),
+    // Signal to QueryProvider to disable react-query retries so error states
+    // (e.g. the dashboard 500 test) appear within the 5s E2E assertion window
+    // instead of after the default 3x exponential backoff (~7s).
+    page.addInitScript(() => {
+      (window as unknown as { __e2eNoRetry: boolean }).__e2eNoRetry = true;
+    }),
+  ];
 
   // Pre-seed the persisted venue selection with the fixture venue so the app
   // boots with a selectedVenueId that resolves against the mocked venue list.
@@ -698,22 +704,28 @@ export async function mockApi(page: Page): Promise<SseMock> {
   // deterministic.
   const venuesFixture = JSON.parse(loadFixture("venues-list"));
   const seededVenueId: string = venuesFixture.data[0].id;
-  await page.addInitScript((id) => {
-    localStorage.setItem("mbe-hospitality-venue-id", id);
-  }, seededVenueId);
+  pending.push(
+    page.addInitScript((id) => {
+      localStorage.setItem("mbe-hospitality-venue-id", id);
+    }, seededVenueId)
+  );
+
+  const register: RegisterRoute = (...args) => {
+    pending.push(page.route(...args));
+  };
 
   // Users
-  await page.route("**/api/v1/users/me", (route) =>
+  register("**/api/v1/users/me", (route) =>
     route.request().method() === "PATCH"
       ? jsonResponse(route, "user-me")
       : jsonResponse(route, "user-me")
   );
-  await page.route("**/api/v1/users/me/preferences", (route) => jsonResponse(route, "user-me"));
+  register("**/api/v1/users/me/preferences", (route) => jsonResponse(route, "user-me"));
 
   // In-app feedback (agent-api). No Sentry event is sent from a spec:
   // the status probe says it is available and a submit is acknowledged.
-  await page.route("**/api/gen/feedback/status", (route) => jsonOk(route, { available: true }));
-  await page.route("**/api/gen/feedback", (route) =>
+  register("**/api/gen/feedback/status", (route) => jsonOk(route, { available: true }));
+  register("**/api/gen/feedback", (route) =>
     route.fulfill({
       status: 202,
       contentType: "application/json",
@@ -721,17 +733,17 @@ export async function mockApi(page: Page): Promise<SseMock> {
     })
   );
   // Saved chat threads (#12340): the chat panel lists the newest one on load. None stored.
-  await page.route("**/api/gen/conversations?*", (route) => jsonOk(route, []));
+  register("**/api/gen/conversations?*", (route) => jsonOk(route, []));
   // The writes a chat turn makes (#12061): start a thread, store each message, store a proposal's
   // state. A GET falls through to the list mock above; no spec opens a stored thread by id.
-  await page.route(/\/api\/gen\/conversations(\/[^?]*)?(\?.*)?$/, (route) => {
+  register(/\/api\/gen\/conversations(\/[^?]*)?(\?.*)?$/, (route) => {
     const method = route.request().method();
     if (method === "POST") return jsonOk(route, { id: "conv_e2e" });
     if (method === "PUT" || method === "PATCH" || method === "DELETE") return jsonOk(route, {});
     return route.fallback();
   });
 
-  await page.route("**/api/v1/users?*", (route) => {
+  register("**/api/v1/users?*", (route) => {
     const fixture = JSON.parse(loadFixture("user-me"));
     return route.fulfill({
       status: 200,
@@ -751,7 +763,7 @@ export async function mockApi(page: Page): Promise<SseMock> {
   // per E2E run. Layered onto the list route so a post-launch refetch (the
   // handoff in VenueOnboardingPage) sees the venue it just created.
   let createdVenue: Record<string, unknown> | null = null;
-  await page.route("**/api/v1/venues", (route) => {
+  register("**/api/v1/venues", (route) => {
     if (route.request().method() !== "POST") return route.fallback();
     const venues = loadStaffVenues();
     let body: Record<string, unknown> = {};
@@ -777,7 +789,7 @@ export async function mockApi(page: Page): Promise<SseMock> {
       body: JSON.stringify({ data: createdVenue }),
     });
   });
-  await page.route("**/api/v1/venues?*", (route) => {
+  register("**/api/v1/venues?*", (route) => {
     const venues = loadStaffVenues();
     const allData = createdVenue ? [...venues.data, createdVenue] : venues.data;
     return route.fulfill({
@@ -790,10 +802,8 @@ export async function mockApi(page: Page): Promise<SseMock> {
       }),
     });
   });
-  await page.route("**/api/v1/venues/by-slug/*", (route) =>
-    jsonOk(route, buildPublicVenueFixture())
-  );
-  await page.route(/\/api\/v1\/venues\/[^/?]+$/, (route) => {
+  register("**/api/v1/venues/by-slug/*", (route) => jsonOk(route, buildPublicVenueFixture()));
+  register(/\/api\/v1\/venues\/[^/?]+$/, (route) => {
     const method = route.request().method();
     const venues = loadStaffVenues();
     if (method === "POST" || method === "PATCH") {
@@ -805,7 +815,7 @@ export async function mockApi(page: Page): Promise<SseMock> {
   // Settings → Team (#7510): GET returns a constant team (the viewer is a
   // Manager, plus an owner and one Host) so the Settings page renders the same
   // card every run; PATCHes echo the body back as the stored value.
-  await page.route(/\/api\/v1\/venues\/[^/?]+\/team(\/members\/[^/?]+)?$/, (route) => {
+  register(/\/api\/v1\/venues\/[^/?]+\/team(\/members\/[^/?]+)?$/, (route) => {
     const request = route.request();
     if (request.method() !== "PATCH") return jsonOk(route, buildVenueTeamFixture());
     const body = (request.postDataJSON() ?? {}) as Record<string, unknown>;
@@ -830,7 +840,7 @@ export async function mockApi(page: Page): Promise<SseMock> {
       write: false,
     },
   ];
-  await page.route(/\/api\/v1\/me\/tokens(\/[^/?]+)?$/, (route) => {
+  register(/\/api\/v1\/me\/tokens(\/[^/?]+)?$/, (route) => {
     const request = route.request();
     const id = request.url().match(/\/tokens\/([^/?]+)$/)?.[1];
     if (request.method() === "DELETE") {
@@ -862,21 +872,21 @@ export async function mockApi(page: Page): Promise<SseMock> {
   // Availability drawer editing (#7515): a save that always lands (PUT answers the next version).
   // GETs fall back so the shared days/config mocks (#7616) answer them, whatever the
   // registration order.
-  await page.route(/\/api\/v1\/venues\/[^/?]+\/availability\/config$/, (route) =>
+  register(/\/api\/v1\/venues\/[^/?]+\/availability\/config$/, (route) =>
     route.request().method() === "PUT"
       ? jsonOk(route, { version: 1, changeId: "chg_e2e_001" })
       : route.fallback()
   );
   // The new-reservation form asks the booking gate about its table (`useStaffBookingCheck`,
   // `AvailabilityCheckResult`): a read-only POST that always answers "ok" here.
-  await page.route(/\/api\/v1\/venues\/[^/?]+\/availability\/check$/, (route) =>
+  register(/\/api\/v1\/venues\/[^/?]+\/availability\/check$/, (route) =>
     jsonOk(route, { kind: "ok" })
   );
   // Availability page (#7514): the calendar lists `?from&to` as one open
   // "Regular" day each (two services, no closures), and the drawer reads a
   // constant one-schedule config. Deterministic so the page renders the same
   // grid every run.
-  await page.route(/\/api\/v1\/venues\/[^/?]+\/availability\/days(\?|$)/, (route) => {
+  register(/\/api\/v1\/venues\/[^/?]+\/availability\/days(\?|$)/, (route) => {
     const url = new URL(route.request().url());
     const from = url.searchParams.get("from");
     const to = url.searchParams.get("to");
@@ -900,30 +910,28 @@ export async function mockApi(page: Page): Promise<SseMock> {
     }
     return jsonOk(route, data);
   });
-  await page.route(/\/api\/v1\/venues\/[^/?]+\/availability\/config$/, (route) => {
+  register(/\/api\/v1\/venues\/[^/?]+\/availability\/config$/, (route) => {
     if (route.request().method() !== "GET") return route.fallback();
     return jsonOk(route, buildAvailabilityConfigFixture());
   });
 
   // Special dates tab (#7527): no closures have outcomes yet. Only GET; the Close dialog's POST
   // (and each spec's own stateful mock) falls through.
-  await page.route(/\/api\/v1\/venues\/[^/?]+\/closures$/, (route) =>
+  register(/\/api\/v1\/venues\/[^/?]+\/closures$/, (route) =>
     route.request().method() === "GET" ? jsonOk(route, []) : route.fallback()
   );
-  await page.route(/\/api\/v1\/venues\/[^/?]+\/closures\/[^/?]+\/call-list$/, (route) =>
-    jsonOk(route, [])
-  );
+  register(/\/api\/v1\/venues\/[^/?]+\/closures\/[^/?]+\/call-list$/, (route) => jsonOk(route, []));
 
   // Holiday decisions ("open as usual"): none saved. Every /availability load asks for them, so
   // without a mock the request reaches the real service in CI with a made-up venue id (the CI run
   // showed the session-renew banner on pages that loaded it). Only GET; a spec's own stateful mock
   // (helpers/shared-config-mock.ts) is registered later and answers first.
-  await page.route(/\/api\/v1\/venues\/[^/?]+\/availability\/holiday-decisions(\?|$)/, (route) =>
+  register(/\/api\/v1\/venues\/[^/?]+\/availability\/holiday-decisions(\?|$)/, (route) =>
     route.request().method() === "GET" ? jsonOk(route, []) : route.fallback()
   );
 
   // Venue Groups
-  await page.route("**/api/v1/venues/groups*", (route) => emptyPaginated(route));
+  register("**/api/v1/venues/groups*", (route) => emptyPaginated(route));
 
   // Tables
   // Stateful create sequence (#4762): POST /api/v1/tables (bare, no query,
@@ -946,7 +954,7 @@ export async function mockApi(page: Page): Promise<SseMock> {
       ...(tableUpdates.get(table.id as string) ?? {}),
     }));
   }
-  await page.route("**/api/v1/tables", (route) => {
+  register("**/api/v1/tables", (route) => {
     if (route.request().method() !== "POST") return route.fallback();
     const tables = JSON.parse(loadFixture("tables-list"));
     let body: Record<string, unknown> = {};
@@ -974,7 +982,7 @@ export async function mockApi(page: Page): Promise<SseMock> {
       body: JSON.stringify({ data: newTable }),
     });
   });
-  await page.route("**/api/v1/tables?*", (route) => {
+  register("**/api/v1/tables?*", (route) => {
     const tables = JSON.parse(loadFixture("tables-list")) as {
       data: Array<Record<string, unknown>>;
       pagination: Record<string, unknown>;
@@ -991,7 +999,7 @@ export async function mockApi(page: Page): Promise<SseMock> {
     });
   });
   // PATCH /api/v1/tables/:id/status — stores the new status so later reads reflect it.
-  await page.route(/\/api\/v1\/tables\/[^/?]+\/status$/, (route) => {
+  register(/\/api\/v1\/tables\/[^/?]+\/status$/, (route) => {
     const id =
       route
         .request()
@@ -1015,7 +1023,7 @@ export async function mockApi(page: Page): Promise<SseMock> {
     const tables = allTables();
     return jsonOk(route, tables.find((table) => table.id === id) ?? { ...tables[0], id });
   });
-  await page.route(/\/api\/v1\/tables\/[^/?]+$/, (route) => {
+  register(/\/api\/v1\/tables\/[^/?]+$/, (route) => {
     const id = route.request().url().replace(/\?.*$/, "").split("/").pop() ?? "";
     const tables = allTables();
     return jsonOk(route, tables.find((table) => table.id === id) ?? tables[0]);
@@ -1082,7 +1090,7 @@ export async function mockApi(page: Page): Promise<SseMock> {
   // a 2026-05-17 date and an 18:00Z clock behind a block the grid had drawn on today. An
   // unrecognised id answers with the first row *carrying the requested id*, the way the
   // tables-by-id handler does, so the detail never claims to be a different reservation.
-  await page.route(/\/api\/v1\/reservations\/(?!walk-in)[^/?]+$/, (route) => {
+  register(/\/api\/v1\/reservations\/(?!walk-in)[^/?]+$/, (route) => {
     const method = route.request().method();
     const id = route.request().url().replace(/\?.*$/, "").split("/").pop() ?? "";
     const reservations = JSON.parse(todayReservations()) as {
@@ -1117,7 +1125,7 @@ export async function mockApi(page: Page): Promise<SseMock> {
   // `me*` / `?*` globs below cannot match this path (`?` is a literal in Playwright globs).
   // POST /api/v1/reservations/walk-in adds the new reservation to the stateful store so the
   // subsequent GET /api/v1/reservations?* returns count+1.
-  await page.route("**/api/v1/reservations/walk-in", (route) => {
+  register("**/api/v1/reservations/walk-in", (route) => {
     const fixture = JSON.parse(todayReservations()) as { data: Array<Record<string, unknown>> };
     let body: Record<string, unknown> = {};
     try {
@@ -1170,10 +1178,10 @@ export async function mockApi(page: Page): Promise<SseMock> {
     extraReservations.push(newRes);
     return jsonOk(route, newRes);
   });
-  await page.route("**/api/v1/reservations/me*", (route) =>
+  register("**/api/v1/reservations/me*", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: buildReservationsList() })
   );
-  await page.route("**/api/v1/reservations?*", (route) =>
+  register("**/api/v1/reservations?*", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: buildReservationsList() })
   );
 
@@ -1181,12 +1189,10 @@ export async function mockApi(page: Page): Promise<SseMock> {
   // (useDashboardStatsQuery's DEPOSITS_QUERY_KEY). Two pending/held deposits
   // (depositAtRiskCount) plus one forfeited (noShowExposureCents), matching
   // the shape computeDepositStats expects.
-  await page.route("**/api/v1/deposits?*", (route) =>
-    jsonOk(route, buildDepositsFixture(new Date()))
-  );
+  register("**/api/v1/deposits?*", (route) => jsonOk(route, buildDepositsFixture(new Date())));
   // The details surface's single-deposit lookup (getStatusByReservation, #9558)
   // expects one deposit status or null: these reservations have none.
-  await page.route("**/api/v1/reservations/*/deposit-status", (route) => jsonOk(route, null));
+  register("**/api/v1/reservations/*/deposit-status", (route) => jsonOk(route, null));
 
   // Waitlist
   // Per-context stateful store, empty at session start (unlike reservations,
@@ -1254,8 +1260,8 @@ export async function mockApi(page: Page): Promise<SseMock> {
     status: "NEW",
     createdAt: "2026-05-01T12:00:00.000Z",
   };
-  await page.route("**/api/v1/event-requests/*", (route) => jsonOk(route, mockEventRequest));
-  await page.route("**/api/v1/event-requests?*", (route) =>
+  register("**/api/v1/event-requests/*", (route) => jsonOk(route, mockEventRequest));
+  register("**/api/v1/event-requests?*", (route) =>
     route.fulfill({
       status: 200,
       contentType: "application/json",
@@ -1265,10 +1271,10 @@ export async function mockApi(page: Page): Promise<SseMock> {
       }),
     })
   );
-  await page.route("**/api/v1/event-requests/new-count*", (route) => jsonOk(route, { count: 1 }));
+  register("**/api/v1/event-requests/new-count*", (route) => jsonOk(route, { count: 1 }));
 
-  await page.route("**/api/v1/waitlist?*", (route) => jsonOk(route, waitingEntries()));
-  await page.route("**/api/v1/waitlist", (route) => {
+  register("**/api/v1/waitlist?*", (route) => jsonOk(route, waitingEntries()));
+  register("**/api/v1/waitlist", (route) => {
     let body: Record<string, unknown> = {};
     try {
       const parsed = route.request().postDataJSON();
@@ -1286,18 +1292,18 @@ export async function mockApi(page: Page): Promise<SseMock> {
       body: JSON.stringify({ data: entry }),
     });
   });
-  await page.route(/\/api\/v1\/waitlist\/[^/?]+\/seat$/, (route) => {
+  register(/\/api\/v1\/waitlist\/[^/?]+\/seat$/, (route) => {
     const id = waitlistIdFromUrl(route.request().url(), "seat");
     return jsonOk(route, updateWaitlistEntry(id, { status: "seated" }));
   });
-  await page.route(/\/api\/v1\/waitlist\/[^/?]+\/notify$/, (route) => {
+  register(/\/api\/v1\/waitlist\/[^/?]+\/notify$/, (route) => {
     const id = waitlistIdFromUrl(route.request().url(), "notify");
     return jsonOk(
       route,
       updateWaitlistEntry(id, { status: "notified", notifiedAt: new Date().toISOString() })
     );
   });
-  await page.route(/\/api\/v1\/waitlist\/[^/?]+\/cancel$/, (route) => {
+  register(/\/api\/v1\/waitlist\/[^/?]+\/cancel$/, (route) => {
     const id = waitlistIdFromUrl(route.request().url(), "cancel");
     return jsonOk(route, updateWaitlistEntry(id, { status: "cancelled" }));
   });
@@ -1305,7 +1311,7 @@ export async function mockApi(page: Page): Promise<SseMock> {
   // Guests
   // Filter search results by the `query` URL param so empty-search assertions work.
   // With no query (or empty query), return the full fixture unfiltered.
-  await page.route("**/api/v1/guests/search*", (route) => {
+  register("**/api/v1/guests/search*", (route) => {
     const urlObj = new URL(route.request().url());
     const query = (urlObj.searchParams.get("query") ?? urlObj.searchParams.get("q") ?? "").trim();
     if (!query) return jsonResponse(route, "guests-list");
@@ -1336,15 +1342,15 @@ export async function mockApi(page: Page): Promise<SseMock> {
       }),
     });
   });
-  await page.route("**/api/v1/guests/segments*", (route) => jsonResponse(route, "guest-segments"));
+  register("**/api/v1/guests/segments*", (route) => jsonResponse(route, "guest-segments"));
   // The Home dashboard's lapsing-guests widget. Empty by default; specs that render the widget
   // mount their own route after mockApi (locale-sweep, visual).
-  await page.route("**/api/v1/guests/lapsing?*", (route) => jsonOk(route, []));
+  register("**/api/v1/guests/lapsing?*", (route) => jsonOk(route, []));
   // The Home dashboard's turned-away heatmap (#9485): the empty state by default; specs that
   // render the grid mount their own route after mockApi (locale-sweep, visual).
   // `from`/`to` must be real service dates: LostDemandSchema rejects "", which turned every
   // dashboard load into a heatmap error banner (#9583).
-  await page.route("**/api/v1/reservations/metrics/lost-demand?*", (route) =>
+  register("**/api/v1/reservations/metrics/lost-demand?*", (route) =>
     jsonOk(route, {
       venueId: "venue_e2e",
       from: localDay(-27),
@@ -1357,7 +1363,7 @@ export async function mockApi(page: Page): Promise<SseMock> {
   // Its "add a seating" what-if (#9577): hidden on the empty heatmap above, so this only keeps a
   // stray request off the network. Registered explicitly: the lost-demand glob above does not
   // match `/lost-demand/what-if?` (Playwright 1.65 reads `?` in a glob as a literal).
-  await page.route("**/api/v1/reservations/metrics/lost-demand/what-if?*", (route) =>
+  register("**/api/v1/reservations/metrics/lost-demand/what-if?*", (route) =>
     jsonOk(route, {
       venueId: "",
       from: "2026-01-01",
@@ -1376,16 +1382,16 @@ export async function mockApi(page: Page): Promise<SseMock> {
     })
   );
   // The Timeline's Autopilot panel (#9492): no suggestions by default, so it renders nothing.
-  await page.route("**/api/v1/reservations/metrics/autopilot-proposals?*", (route) =>
+  register("**/api/v1/reservations/metrics/autopilot-proposals?*", (route) =>
     // A real service date: AutopilotProposalsSchema rejects "", and the panel hides read errors.
     jsonOk(route, { date: localDay(), venueId: "ven_e2e_001", moves: [] })
   );
-  await page.route("**/api/v1/guests/find-or-create", (route) => {
+  register("**/api/v1/guests/find-or-create", (route) => {
     const guests = JSON.parse(loadFixture("guests-list"));
     return jsonOk(route, guests.data[0]);
   });
-  await page.route("**/api/v1/guests?*", (route) => jsonResponse(route, "guests-list"));
-  await page.route(/\/api\/v1\/guests\/[^/?]+$/, (route) => {
+  register("**/api/v1/guests?*", (route) => jsonResponse(route, "guests-list"));
+  register(/\/api\/v1\/guests\/[^/?]+$/, (route) => {
     const method = route.request().method();
     const id = route.request().url().replace(/\?.*$/, "").split("/").pop() ?? "";
     const guests = JSON.parse(loadFixture("guests-list")) as {
@@ -1410,7 +1416,7 @@ export async function mockApi(page: Page): Promise<SseMock> {
       revokedAt: null,
     },
   ];
-  await page.route(/\/api\/v1\/guests\/members(\?.*)?$/, async (route) => {
+  register(/\/api\/v1\/guests\/members(\?.*)?$/, async (route) => {
     if (route.request().method() === "POST") {
       const body = route.request().postDataJSON() as { email: string; name: string };
       const created = {
@@ -1432,7 +1438,7 @@ export async function mockApi(page: Page): Promise<SseMock> {
     }
     return jsonOk(route, members);
   });
-  await page.route(/\/api\/v1\/guests\/([^/]+)\/revoke-membership$/, (route) => {
+  register(/\/api\/v1\/guests\/([^/]+)\/revoke-membership$/, (route) => {
     const guestId = route.request().url().split("/").at(-2);
     const index = members.findIndex((m) => m.guestId === guestId);
     if (index >= 0) {
@@ -1453,7 +1459,7 @@ export async function mockApi(page: Page): Promise<SseMock> {
   // the wizard navigates to renders what Launch just created rather than
   // the static fixture's tables.
   let createdFloorPlan: Record<string, unknown> | null = null;
-  await page.route("**/api/v1/floor-plans", (route) => {
+  register("**/api/v1/floor-plans", (route) => {
     if (route.request().method() !== "POST") return route.fallback();
     const floorPlans = JSON.parse(loadFixture("floor-plans-list"));
     let body: Record<string, unknown> = {};
@@ -1481,7 +1487,7 @@ export async function mockApi(page: Page): Promise<SseMock> {
       body: JSON.stringify({ data: createdFloorPlan }),
     });
   });
-  await page.route("**/api/v1/floor-plans?*", (route) => {
+  register("**/api/v1/floor-plans?*", (route) => {
     const floorPlans = JSON.parse(loadFixture("floor-plans-list")) as {
       data: Array<Record<string, unknown>>;
       pagination: Record<string, unknown>;
@@ -1497,11 +1503,11 @@ export async function mockApi(page: Page): Promise<SseMock> {
       }),
     });
   });
-  await page.route(/\/api\/v1\/floor-plans\/tables\/positions$/, (route) => {
+  register(/\/api\/v1\/floor-plans\/tables\/positions$/, (route) => {
     const tables = JSON.parse(loadFixture("tables-list"));
     return jsonOk(route, tables.data);
   });
-  await page.route(/\/api\/v1\/floor-plans\/[^/?]+\/activate$/, (route) => {
+  register(/\/api\/v1\/floor-plans\/[^/?]+\/activate$/, (route) => {
     const id = route
       .request()
       .url()
@@ -1516,11 +1522,11 @@ export async function mockApi(page: Page): Promise<SseMock> {
     const floorPlans = JSON.parse(loadFixture("floor-plans-list"));
     return jsonOk(route, floorPlans.data[0]);
   });
-  await page.route(/\/api\/v1\/floor-plans\/[^/?]+\/clone$/, (route) => {
+  register(/\/api\/v1\/floor-plans\/[^/?]+\/clone$/, (route) => {
     const floorPlans = JSON.parse(loadFixture("floor-plans-list"));
     return jsonOk(route, { ...floorPlans.data[0], id: "fp_e2e_clone", name: "Main Floor (Copy)" });
   });
-  await page.route(/\/api\/v1\/floor-plans\/[^/?]+$/, (route) => {
+  register(/\/api\/v1\/floor-plans\/[^/?]+$/, (route) => {
     const id = route.request().url().replace(/\?.*$/, "").split("/").pop();
     if (createdFloorPlan && createdFloorPlan.id === id) {
       // A PATCH has to be applied, not just echoed: applying a room template
@@ -1550,7 +1556,7 @@ export async function mockApi(page: Page): Promise<SseMock> {
   // lists them. Stateful so a relaunch after a failure sees what the first
   // attempt already created, which is exactly the resume path Launch relies on.
   const createdSections: Array<Record<string, unknown>> = [];
-  await page.route(/\/api\/v1\/floor-plan-sections(\?|$)/, (route) => {
+  register(/\/api\/v1\/floor-plan-sections(\?|$)/, (route) => {
     const method = route.request().method();
     if (method === "GET") return jsonOk(route, createdSections);
     if (method !== "POST") return route.fallback();
@@ -1579,13 +1585,13 @@ export async function mockApi(page: Page): Promise<SseMock> {
   // PUT /floor-plan-sections/:id/tables (exact membership). Unmocked, the
   // request is proxied to a dead API and the launch fails after the tables
   // stage, so neither Launch nor Retry could reach the floor plan editor.
-  await page.route(/\/api\/v1\/floor-plan-sections\/[^/?]+\/tables(\?|$)/, (route) => {
+  register(/\/api\/v1\/floor-plan-sections\/[^/?]+\/tables(\?|$)/, (route) => {
     if (route.request().method() !== "PUT") return route.fallback();
     return jsonOk(route, []);
   });
 
   // Availability
-  await page.route("**/api/v1/availability/*/dates*", (route) => {
+  register("**/api/v1/availability/*/dates*", (route) => {
     return route.fulfill({
       status: 200,
       contentType: "application/json",
@@ -1598,15 +1604,15 @@ export async function mockApi(page: Page): Promise<SseMock> {
       }),
     });
   });
-  await page.route("**/api/v1/availability/*", slotsResponse);
+  register("**/api/v1/availability/*", slotsResponse);
   // Public (slug-scoped) availability — the booking widget's api client is
   // tokenless, so it fetches slots from `/public/v1/venues/:slug/availability`
   // (the staff route above 401s for guests). The `**/public/v1/venues/*`
   // config glob below never reaches it (`*` never crosses `/`).
-  await page.route("**/public/v1/venues/*/availability*", publicSlotsResponse);
+  register("**/public/v1/venues/*/availability*", publicSlotsResponse);
   // Closed dates for the calendar. The glob above never reaches this path
   // (`*` does not cross `/`); no closures by default.
-  await page.route("**/public/v1/venues/*/availability/dates*", (route) =>
+  register("**/public/v1/venues/*/availability/dates*", (route) =>
     route.fulfill({
       status: 200,
       contentType: "application/json",
@@ -1615,11 +1621,11 @@ export async function mockApi(page: Page): Promise<SseMock> {
   );
 
   // Holds
-  await page.route("**/api/v1/holds/*/confirm", (route) => {
+  register("**/api/v1/holds/*/confirm", (route) => {
     const reservations = JSON.parse(loadFixture("reservations-list"));
     return jsonOk(route, reservations.data[0]);
   });
-  await page.route(/\/api\/v1\/holds\/[^/?]+$/, (route) => {
+  register(/\/api\/v1\/holds\/[^/?]+$/, (route) => {
     const method = route.request().method();
     if (method === "DELETE") {
       return route.fulfill({
@@ -1641,7 +1647,7 @@ export async function mockApi(page: Page): Promise<SseMock> {
       createdAt: "2026-05-17T17:50:00.000Z",
     });
   });
-  await page.route("**/api/v1/holds", (route) =>
+  register("**/api/v1/holds", (route) =>
     jsonOk(route, {
       id: "hold_e2e_001",
       venueId: "ven_e2e_001",
@@ -1662,11 +1668,11 @@ export async function mockApi(page: Page): Promise<SseMock> {
   // and the globs above do not reach them (`*` never crosses `/`) — without
   // these three the widget's hold create/confirm hit the real network and the
   // flow stalls before step 3 (`getByLabel("Name")` times out).
-  await page.route("**/public/v1/venues/*/holds/*/confirm", (route) => {
+  register("**/public/v1/venues/*/holds/*/confirm", (route) => {
     const reservations = JSON.parse(loadFixture("reservations-list"));
     return jsonOk(route, reservations.data[0]);
   });
-  await page.route(/\/public\/v1\/venues\/[^/]+\/holds\/[^/?]+$/, (route) => {
+  register(/\/public\/v1\/venues\/[^/]+\/holds\/[^/?]+$/, (route) => {
     if (route.request().method() === "DELETE") {
       return route.fulfill({
         status: 200,
@@ -1676,7 +1682,7 @@ export async function mockApi(page: Page): Promise<SseMock> {
     }
     return jsonOk(route, PUBLIC_HOLD);
   });
-  await page.route("**/public/v1/venues/*/holds", (route) => jsonOk(route, PUBLIC_HOLD));
+  register("**/public/v1/venues/*/holds", (route) => jsonOk(route, PUBLIC_HOLD));
 
   // Intercept the SSE stream request so the app's SseClient (built on
   // @microsoft/fetch-event-source, which requires an Authorization header
@@ -1691,7 +1697,7 @@ export async function mockApi(page: Page): Promise<SseMock> {
   // the app opens this stream on every load, so an in-page read raced
   // navigations ("Execution context was destroyed", #8164).
   const sseState: { events: readonly SseEventEntry[] } = { events: [] };
-  await page.route("**/api/v1/events/stream**", async (route) => {
+  register("**/api/v1/events/stream**", async (route) => {
     const frames = [
       `event: connected\ndata: ${JSON.stringify({ message: "Connected to event stream" })}\n\n`,
       ...sseState.events.map((evt) => `event: ${evt.type}\ndata: ${JSON.stringify(evt.data)}\n\n`),
@@ -1705,16 +1711,14 @@ export async function mockApi(page: Page): Promise<SseMock> {
 
   // Host Stand presence heartbeat (usePresence.ts posts one immediately on mount, then every
   // 10s): answer 204 like the real API so it never falls through to trackUnmocked's catch-all.
-  await page.route("**/api/v1/events/presence", (route) =>
-    route.fulfill({ status: 204, body: "" })
-  );
+  register("**/api/v1/events/presence", (route) => route.fulfill({ status: 204, body: "" }));
 
   // Public endpoints
-  await page.route("**/public/v1/venues/*", (route) =>
-    jsonOk(route, buildPublicVenueConfigFixture())
-  );
+  register("**/public/v1/venues/*", (route) => jsonOk(route, buildPublicVenueConfigFixture()));
 
-  await mockMenus(page);
+  mockMenus(register);
+
+  await Promise.all(pending);
 
   return {
     setEvents: (events) => {
