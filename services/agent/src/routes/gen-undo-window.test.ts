@@ -145,10 +145,23 @@ describe("withUndoReport for an undoable tool", () => {
       { error: "no", outcome: "refused" },
       { pendingConfirmation: true },
       { outcome: "not-executed" },
+      { applied: true, outcome: "saved", unchanged: true },
     ]) {
       expect(await withUndoReport("close_dates", result, src, NOW)).toBe(result);
     }
     expect(src.listChanges).not.toHaveBeenCalled();
+  });
+
+  it("accepts a change at the exact clock-skew boundary and rejects one 1ms earlier", async () => {
+    const atBoundary = change({ at: new Date(NOW - 5000).toISOString() });
+    const tooEarly = change({ at: new Date(NOW - 5001).toISOString() });
+
+    expect(
+      await withUndoReport("close_dates", saved, source([atBoundary]), NOW, NOW)
+    ).toMatchObject({ undo: { changeId: "chg_1" } });
+    expect(await withUndoReport("close_dates", saved, source([tooEarly]), NOW, NOW)).toMatchObject({
+      undo: { undoable: false },
+    });
   });
 });
 

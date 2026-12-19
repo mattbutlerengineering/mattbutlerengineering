@@ -184,6 +184,39 @@ describe("propose_form_patch refusals", () => {
     const t = setup();
     expect((await t.propose("editReservation", { endTime: "21:00" })).ok).toBe(true);
   });
+
+  it("refuses startTime when date or partySize is missing from both patch and draft", async () => {
+    const noParty = setup(fakeApi(), { draft: { date: "2026-12-03" } });
+    await noParty.slots("2026-12-03", 6);
+    expect((await noParty.propose("newReservation", { startTime: "19:00" })).ok).toBe(false);
+
+    const noDate = setup(fakeApi(), { draft: { partySize: "6" }, date: undefined });
+    await noDate.slots("2026-12-03", 6);
+    expect((await noDate.propose("newReservation", { startTime: "19:00" })).ok).toBe(false);
+  });
+
+  it("reports 'none' in the refusal when list_open_slots found no open times", async () => {
+    const api = fakeApi({ slots: async () => [] });
+    const t = setup(api);
+    await t.slots("2026-12-03", 6);
+    const out = await t.propose("newReservation", { startTime: "19:00" });
+    expect(out.ok).toBe(false);
+    expect(String(out.error)).toContain("Open times: none.");
+  });
+
+  it("omits unparseable slot timestamps from list_open_slots results", async () => {
+    const api = fakeApi({
+      slots: async () => [slot("not-a-date", true), slot("2026-12-04T03:00:00.000Z", true)],
+    });
+    const out = await setup(api).slots("2026-12-03", 6);
+    expect(out).toEqual({ date: "2026-12-03", partySize: 6, times: ["19:00"] });
+  });
+
+  it("returns validation failure directly without running lookup refusals on an empty patch", async () => {
+    const t = setup();
+    const out = await t.propose("newReservation", {});
+    expect(out).toEqual({ ok: false, error: "The patch sets no fields." });
+  });
 });
 
 describe("read-only requests", () => {
