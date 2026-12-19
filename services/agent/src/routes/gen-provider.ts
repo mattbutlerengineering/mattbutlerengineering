@@ -1,30 +1,14 @@
 import { anthropic } from "@ai-sdk/anthropic";
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import type { LanguageModel } from "ai";
+import type { GenProviderId } from "../lib/gen-config.js";
 
 /**
  * Which vendor serves the gen routes (gen-ui, gen-agent), chosen per deployment by the
  * `GEN_PROVIDER` env var. Anthropic is the primary unless configured otherwise; the route
  * factory falls back to the other vendor when that vendor's key is configured.
  */
-export const GEN_PROVIDER_IDS = ["anthropic", "google"] as const;
-export type GenProviderId = (typeof GEN_PROVIDER_IDS)[number];
-
-/**
- * Parses `GEN_PROVIDER`. Unset or blank keeps Anthropic; an unknown value
- * throws so a typo fails the deploy instead of silently billing the wrong vendor.
- */
-export function resolveGenProvider(raw: string | undefined): GenProviderId {
-  const value = raw?.trim().toLowerCase() ?? "";
-  if (value === "") return "anthropic";
-  const match = GEN_PROVIDER_IDS.find((id) => id === value);
-  if (!match) {
-    throw new Error(
-      `Unknown GEN_PROVIDER "${raw}" (expected one of: ${GEN_PROVIDER_IDS.join(", ")})`
-    );
-  }
-  return match;
-}
+export { resolveGenProvider, type GenProviderId } from "../lib/gen-config.js";
 
 /**
  * The AI SDK model for a provider. The Google key is read from `GEMINI_API_KEY`,

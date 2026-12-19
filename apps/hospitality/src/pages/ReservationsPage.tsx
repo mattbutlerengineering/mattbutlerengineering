@@ -432,6 +432,7 @@ export function ReservationsPage() {
           tables={tables ?? []}
           venueId={selectedVenueId}
           defaultDate={dialogDate}
+          reservations={data}
           followServiceDay={!searchParams.has("date")}
           onConfirm={handleCreateReservation}
           onClose={handleCloseNewReservation}

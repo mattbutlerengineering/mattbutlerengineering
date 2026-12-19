@@ -1,7 +1,8 @@
 import type { FastifyPluginAsync } from "fastify";
 import type { ApiResponse, ProblemDetails, Reservation } from "@mbe/types";
 import { AppError, publicReservationBodyJsonSchema, resolveGuestNoticeLocale } from "@mbe/types";
-import { createHmac, timingSafeEqual } from "crypto";
+import { createHmac } from "crypto";
+import { secureCompareHex } from "../lib/secure-compare.js";
 import { resolveGuestLink } from "../services/guest-link.js";
 import { withoutGuestLink } from "../services/serializers.js";
 import { publicRateLimitHook } from "../middleware/public-rate-limit.js";
@@ -11,6 +12,8 @@ import { publicVenueScoped } from "./public-venue-scope.js";
 import { guestActor } from "../services/reservation-events.js";
 import { sendPublicBookingRefusal } from "./booking-refusal.js";
 import { resolveOriginHost } from "../config/host-brand.js";
+import { rebookRequiresDeposit } from "../services/manage-rebook-deps.js";
+import { createHoldDepositVoider } from "../services/hold-deposit.js";
 
 const TOKEN_SECRET = getManageTokenConfig({
   nodeEnv: process.env.NODE_ENV,
@@ -26,16 +29,7 @@ export function generateManageToken(reservationId: string, guestEmail: string): 
   return Buffer.from(`${payload}:${signature}`).toString("base64url");
 }
 
-// HMAC signatures are hex-encoded digests. Comparing them with `!==` is
-// timing-sensitive — it short-circuits on the first differing byte, which
-// leaks timing information an attacker could use to forge a valid
-// signature. `timingSafeEqual` throws on length mismatch, so the length
-// check must happen first.
-export function secureCompareHex(actual: string, expected: string): boolean {
-  const actualBuf = Buffer.from(actual, "hex");
-  const expectedBuf = Buffer.from(expected, "hex");
-  return actualBuf.length === expectedBuf.length && timingSafeEqual(actualBuf, expectedBuf);
-}
+export { secureCompareHex } from "../lib/secure-compare.js";
 
 export function verifyManageToken(token: string): {
   valid: boolean;
@@ -76,6 +70,12 @@ interface PublicReservationResponse {
 }
 
 export const publicReservationRoutes: FastifyPluginAsync = async (fastify) => {
+  const holdDepositVoider = createHoldDepositVoider({
+    deposits: fastify.services.depositService,
+    payments: fastify.payments,
+    logger: fastify.log,
+  });
+
   fastify.post<{
     Params: { slug: string };
     Body: {
@@ -145,10 +145,18 @@ export const publicReservationRoutes: FastifyPluginAsync = async (fastify) => {
         // The manage token is minted once, for the confirmed reservation, and
         // used both in the confirmation email and in this response.
         let manageToken = "";
+        // A booking that owes a deposit is confirmed only once it is authorised (ADR-040): this
+        // door must not let a guest skip the payment the hold flow asks for.
+        const depositRequired = await rebookRequiresDeposit(venueId, {
+          guestEmail: guestEmail ?? null,
+          guestPhone: guestPhone ?? null,
+        });
         const result = await fastify.transitions.confirmHold(
           {
             holdId,
             sessionId,
+            depositRequired,
+            voidDeposit: holdDepositVoider.voidDeposit,
             guestDetails: {
               guestName,
               guestEmail,

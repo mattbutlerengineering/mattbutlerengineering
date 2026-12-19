@@ -60,7 +60,6 @@ export interface EvaluateTimeWaitlistInput {
   requestedTime: string;
   partySize: number;
   now: Date;
-  member?: boolean;
 }
 
 /**
@@ -76,7 +75,7 @@ export interface EvaluateTimeWaitlistInput {
 export function evaluateTimeWaitlistEligibility(
   input: EvaluateTimeWaitlistInput
 ): TimeWaitlistEligibilityVerdict {
-  const { snapshot, venueSettings, serviceDate, requestedTime, partySize, now, member } = input;
+  const { snapshot, venueSettings, serviceDate, requestedTime, partySize, now } = input;
   const minute = parseRequestedTimeMinute(requestedTime);
   if (minute === null) return { eligible: false, reason: "invalid_time" };
 
@@ -97,7 +96,7 @@ export function evaluateTimeWaitlistEligibility(
   }
 
   const window = (({ earliest, latestLocalDate }) => ({ earliest, latestLocalDate }))(
-    bookingWindow(venueSettings, now, snapshot.timezone, { member })
+    bookingWindow(venueSettings, now, snapshot.timezone)
   );
 
   const pipeline = runPipeline(snapshot, { start, partySize, channel: "online" }, now, { window });
@@ -143,10 +142,8 @@ export function computeWaitlistEligibleTimes(params: {
   offered: readonly Slot[];
   serviceNames: ReadonlyMap<string, string>;
   now: Date;
-  member?: boolean;
 }): TimeWaitlistEligibleSlot[] {
-  const { snapshot, venueSettings, serviceDate, partySize, offered, serviceNames, now, member } =
-    params;
+  const { snapshot, venueSettings, serviceDate, partySize, offered, serviceNames, now } = params;
 
   const day = resolveDay(snapshot, serviceDate);
   if (!day.bookingOpen.waitlist) return [];
@@ -168,7 +165,6 @@ export function computeWaitlistEligibleTimes(params: {
       requestedTime,
       partySize,
       now,
-      member,
     });
     if (!verdict.eligible) continue;
 

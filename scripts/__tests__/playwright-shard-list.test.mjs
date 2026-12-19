@@ -90,4 +90,13 @@ describe("listAllShards", () => {
       shardListKey({ shard: 1, weights: undefined })
     );
   });
+
+  it("distinguishes the same shard index across different shard totals (#12752)", () => {
+    expect(shardListKey({ shard: 1, total: 3, weights: undefined })).not.toBe(
+      shardListKey({ shard: 1, total: 4, weights: undefined })
+    );
+    expect(shardListKey({ shard: 1, total: 1, weights: undefined })).not.toBe(
+      shardListKey({ shard: 1, total: 4, weights: undefined })
+    );
+  });
 });

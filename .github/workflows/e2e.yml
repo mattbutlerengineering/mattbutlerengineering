@@ -117,7 +117,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4]
     # Dependabot PRs run with the Dependabot secret scope, which is empty here
     # (`gh api repos/.../dependabot/secrets` -> total_count: 0), not the Actions
     # scope that holds the credentials below. So this job cannot authenticate on
@@ -219,7 +219,7 @@ jobs:
 
       # Turbo's cache, exactly as `ci.yml` restores it in Typecheck, Lint and
       # every Test leg (#6665). Without it each suite job — and each of the
-      # three hospitality shards — compiles its whole workspace closure from
+      # hospitality shards — compiles its whole workspace closure from
       # cold: 28.8s at 0/12 cached against 0.9s at 12/12 `FULL TURBO` locally,
       # 23-26s on CI. A dispatched run on a branch never matches the exact key
       # (it carries `github.sha`), so the `restore-keys` prefix is what makes
@@ -245,9 +245,6 @@ jobs:
       # `users-api never became healthy` in the health wait below.
       - name: Build the app's and services' workspace dependencies (dist exports)
         run: pnpm build --filter '@mbe/hospitality^...' --filter '@mbe/users-service^...' --filter '@mbe/reservations-service^...'
-
-      - name: Install Playwright
-        run: bash scripts/playwright-install-with-retry.sh
 
       # Apply migrations so the services boot against a real, up-to-date schema.
       - name: Apply migrations (users)
@@ -303,6 +300,12 @@ jobs:
           echo "::error::redis never answered PING on :6379 (last reply: ${reply:-none})"
           exit 1
 
+      # Download headless-shell Chromium while both APIs boot in the background.
+      # DB-backed readiness runs immediately after so a service that crashed
+      # during installation still blocks the suite (#12722).
+      - name: Install Playwright
+        run: bash scripts/playwright-install-with-retry.sh
+
       # Gate on the DB-backed health endpoints (NOT /health, which is liveness
       # only). A 200 here means the process is listening AND Prisma can reach
       # Postgres — the real readiness the Vite proxy needs before Playwright runs.
@@ -350,13 +353,14 @@ jobs:
         env:
           SHARD: ${{ matrix.shard }}
           SHARD_TOTAL: ${{ strategy.job-total }}
-          # Test-count share of each shard, in shard order (#10014). Shards are
-          # contiguous slices of the file-ordered tests, and 1:1:1 gave
-          # 22.4 / 11.8 / 15.2 min (run 46069938962) because the availability
-          # specs at the front are slow. Pinned, with the estimated minutes per
-          # shard, by scripts/__tests__/e2e-hospitality-shards.test.mjs; the
-          # number of weights must equal the matrix size.
-          PWTEST_SHARD_WEIGHTS: "27:40:33"
+          # Test-count share of each shard, in shard order (#10014, #12752).
+          # Shards are contiguous slices of the file-ordered tests; run
+          # 50369791369 spent 896 / 836 / 950 s across three shards at 27:40:33.
+          # Four balanced isolated shards give fewer tests to the slow
+          # availability and timeline ends while keeping one worker per backend.
+          # Pinned against the real unsharded Playwright inventory by
+          # scripts/__tests__/e2e-hospitality-shards.test.mjs.
+          PWTEST_SHARD_WEIGHTS: "20:29:28:23"
           # Serve the production bundle, not the vite dev server (#10009).
           # Every test gets a fresh context, so every `goto` re-fetches the
           # module graph cold: 267 requests under `vite dev` against 26 over
@@ -547,7 +551,7 @@ jobs:
           path: /tmp/e2e-diagnostics/
           retention-days: 7
 
-  # The one result for both shards. `needs.<job>.result` is `success` only when
+  # The one result for all shards. `needs.<job>.result` is `success` only when
   # every shard succeeded, so a shard that failed or hit its time limit fails
   # this. Skipped with the shards when the suite did not need to run, and left
   # out when a newer push cancels the workflow.
@@ -632,7 +636,7 @@ jobs:
 
       # Turbo's cache, exactly as `ci.yml` restores it in Typecheck, Lint and
       # every Test leg (#6665). Without it each suite job — and each of the
-      # three hospitality shards — compiles its whole workspace closure from
+      # hospitality shards — compiles its whole workspace closure from
       # cold: 28.8s at 0/12 cached against 0.9s at 12/12 `FULL TURBO` locally,
       # 23-26s on CI. A dispatched run on a branch never matches the exact key
       # (it carries `github.sha`), so the `restore-keys` prefix is what makes
@@ -721,7 +725,7 @@ jobs:
 
       # Turbo's cache, exactly as `ci.yml` restores it in Typecheck, Lint and
       # every Test leg (#6665). Without it each suite job — and each of the
-      # three hospitality shards — compiles its whole workspace closure from
+      # hospitality shards — compiles its whole workspace closure from
       # cold: 28.8s at 0/12 cached against 0.9s at 12/12 `FULL TURBO` locally,
       # 23-26s on CI. A dispatched run on a branch never matches the exact key
       # (it carries `github.sha`), so the `restore-keys` prefix is what makes

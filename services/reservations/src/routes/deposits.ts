@@ -184,7 +184,11 @@ export const depositRoutes: FastifyPluginAsync = async (fastify) => {
         venue: {
           entity: "deposit",
           key: (request: { params: { id: string } }) => request.params.id,
-          load: (id: string) => depositService.getById(id),
+          // A hold's deposit (ADR-040) is not a staff-visible deposit until it is confirmed.
+          load: async (id: string) => {
+            const deposit = await depositService.getById(id);
+            return deposit?.reservationId ? deposit : null;
+          },
           notFound: "Deposit not found",
         },
       },

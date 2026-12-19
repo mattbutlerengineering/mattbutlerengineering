@@ -259,6 +259,19 @@ describe("evaluateTimeWaitlistEligibility (ADR-042 pure pipeline check)", () => 
     expect(result).toMatchObject({ eligible: false, reason: "too_far" });
   });
 
+  it("uses the public window only: a date inside the member window is still too_far (claim and offer use the public window too)", () => {
+    const input = {
+      snapshot: fullByReservation(),
+      venueSettings: makeVenueSettings({ maxAdvanceBooking: 3, memberLeadDays: 10 }),
+      serviceDate: SERVICE_DATE, // 5 days out: past public 3, inside member 13
+      requestedTime: REQUESTED_TIME,
+      partySize: 2,
+      now: NOW,
+    };
+    const result = evaluateTimeWaitlistEligibility({ ...input, member: true } as typeof input);
+    expect(result).toMatchObject({ eligible: false, reason: "too_far" });
+  });
+
   it("refuses join for closed (whole-day venue closure)", () => {
     const config = baseConfig({
       dateRules: [

@@ -14,7 +14,7 @@ import type {
 import { ApiClientError, type ManagedReservation, type PublicTableMapTable } from "@mbe/api-client";
 import type { BookingWidgetApiClient } from "./PaymentStep.js";
 import type { GuestDetails } from "./GuestDetailsForm.js";
-import { provisionalDepositRequired, effectiveDepositPolicy } from "./effectiveDepositPolicy.js";
+import { provisionalDepositRequired } from "./effectiveDepositPolicy.js";
 import { describeApiError } from "../../lib/describe-api-error.js";
 import { addDays, venueDate } from "../../utils/service-day.js";
 
@@ -163,11 +163,19 @@ type BookingFlowAction =
   | { type: "HOLD_ERROR"; error: string }
   | { type: "CONFIRM_START" }
   | { type: "CONFIRM_SUCCESS_NO_DEPOSIT"; reservation: Reservation; manageToken: string | null }
-  | { type: "CONFIRM_SUCCESS_WITH_DEPOSIT"; reservation: Reservation; manageToken: string | null }
+  /** Payment comes before confirmation (ADR-040): the hold is kept while the deposit is taken. */
+  | { type: "GO_TO_PAYMENT" }
+  /** Starting payment extends the hold once; the server answers with its new expiry. */
+  | { type: "HOLD_EXTENDED"; expiresAt: string }
+  | {
+      type: "PAID_CONFIRM_SUCCESS";
+      reservation: Reservation;
+      manageToken: string | null;
+      paymentIntentId: string;
+    }
   | { type: "CONFIRMATION_REVALIDATE_START" }
   | { type: "CONFIRMATION_REFRESHED"; reservation: ManagedReservation }
   | { type: "CONFIRM_ERROR"; error: string }
-  | { type: "DEPOSIT_SUCCESS"; paymentIntentId: string }
   | { type: "EXPIRE_HOLD"; error: string }
   | { type: "RESET"; selectedDate: string; depositRequired: boolean }
   | { type: "SET_DEPOSIT_CONFIG"; config: DepositConfig | null; depositRequired: boolean }
@@ -262,6 +270,19 @@ const STEP_KEYS_WITH_DEPOSIT: BookingStep[] = [
  */
 export function deriveStepKeys(depositRequired: boolean): BookingStep[] {
   return depositRequired ? STEP_KEYS_WITH_DEPOSIT : STEP_KEYS_NO_DEPOSIT;
+}
+
+/** Waits before each confirm attempt after paying, to outlast the webhook that marks the deposit held. */
+const PAYMENT_CONFIRM_DELAYS_MS = [0, 500, 1000, 2000, 3000] as const;
+
+function confirmBody(details: GuestDetails, locale: string) {
+  return {
+    guestName: details.name,
+    guestEmail: details.email || undefined,
+    guestPhone: details.phone || undefined,
+    notes: details.notes || undefined,
+    locale,
+  };
 }
 
 /** Gate refusal reasons that mean the venue is not open at the chosen time. */
@@ -448,18 +469,30 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
         },
       };
 
-    case "CONFIRM_SUCCESS_WITH_DEPOSIT":
+    case "GO_TO_PAYMENT":
+      // The hold stays: it is what keeps the table while the guest pays (ADR-040).
       return {
         step: "payment",
+        data: { ...state.data, confirmLoading: false, confirmError: null, depositRequired: true },
+      };
+
+    case "HOLD_EXTENDED":
+      if (!state.data.hold) return state;
+      return {
+        ...state,
+        data: { ...state.data, hold: { ...state.data.hold, expiresAt: action.expiresAt } },
+      };
+
+    case "PAID_CONFIRM_SUCCESS":
+      return {
+        step: "confirmation",
         data: {
           ...state.data,
-          // The server turned the hold into this reservation, so it is consumed:
-          // clearing it keeps the expiry timer (and onHoldChange) from acting on
-          // a hold that no longer protects anything — payment and confirmation
-          // both come after creation.
+          // The server turned the paid hold into this reservation, so the hold is consumed.
           hold: null,
           reservation: action.reservation,
           manageToken: action.manageToken,
+          depositPaymentIntentId: action.paymentIntentId,
           confirmLoading: false,
           confirmError: null,
           depositRequired: true,
@@ -470,12 +503,6 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
       return {
         ...state,
         data: { ...state.data, confirmError: action.error, confirmLoading: false },
-      };
-
-    case "DEPOSIT_SUCCESS":
-      return {
-        step: "confirmation",
-        data: { ...state.data, depositPaymentIntentId: action.paymentIntentId },
       };
 
     case "CONFIRMATION_REVALIDATE_START":
@@ -637,7 +664,10 @@ export interface BookingFlowActions {
   /** Hold the table picked on the Choose Your Table step; `null` is "Any table". */
   chooseTable: (tableId: string | null) => Promise<void>;
   confirmReservation: (details: GuestDetails) => Promise<void>;
-  handleDepositSuccess: (paymentIntentId: string) => void;
+  /** The card is authorised: confirm the held booking, waiting out the webhook if it is slow. */
+  handleDepositSuccess: (paymentIntentId: string) => Promise<void>;
+  /** The payment step started a payment, which extended the hold once to `expiresAt`. */
+  handleHoldExtended: (expiresAt: string) => void;
   resetFlow: () => void;
   goToWaitlistJoin: () => void;
   handleWaitlistJoined: (result: WaitlistResult) => void;
@@ -693,6 +723,8 @@ export interface UseBookingFlowDeps {
   venueTimezone?: string;
   /** An explicit last bookable date (YYYY-MM-DD); wins over the venue's `maxAdvanceBooking`. */
   maxDate?: string;
+  /** The venue's phone number, shown when a deposit is owed but cannot be taken online. */
+  venuePhone?: string;
   /** Extra days a verified member may book beyond the public window (#9627). */
   memberLeadDays?: number;
   /** The date and party size to start from, e.g. those of a booking being changed. Read once. */
@@ -706,6 +738,7 @@ export function useBookingFlow({
   venueSlug,
   stripePublishableKey,
   onHoldChange,
+  venuePhone,
   venueTimezone,
   maxDate,
   memberLeadDays = 0,
@@ -970,61 +1003,69 @@ export function useBookingFlow({
     [flowState.data.tableChoice, holdSlot]
   );
 
+  /** The hold ran out while the guest was deciding or paying: end the flow, show fresh times. */
+  const endExpiredHold = useCallback(() => {
+    dispatch({ type: "EXPIRE_HOLD", error: i18n.t("bookingWidget.errors.holdExpired") });
+    fetchSlots()
+      .then((listing) => dispatch({ type: "SET_SLOTS", listing }))
+      .catch(() =>
+        dispatch({ type: "SET_SLOTS_ERROR", error: i18n.t("bookingWidget.errors.reloadFailed") })
+      );
+  }, [fetchSlots, i18n]);
+
   const confirmReservation = useCallback(
     async (details: GuestDetails): Promise<void> => {
       // A hold can only exist when venueSlug is set (selectSlotAndHold refuses
       // otherwise), so the slug guard here is just for the type.
       if (!flowState.data.hold || !venueSlug) return;
+      const holdId = flowState.data.hold.id;
+
+      // Payment comes before confirmation (ADR-040). When the venue's own policy already says a
+      // deposit is due, take it on the hold: nothing is confirmed until it is authorised.
+      if (flowState.data.depositRequired) {
+        dispatch({ type: "SET_GUEST_DETAILS", details });
+        dispatch({ type: "GO_TO_PAYMENT" });
+        return;
+      }
 
       dispatch({ type: "CONFIRM_START" });
       try {
-        const { reservation, manageToken, depositRequired } = await api.holds.confirmForVenue(
+        const { reservation, manageToken } = await api.holds.confirmForVenue(
           venueSlug,
-          flowState.data.hold.id,
-          {
-            guestName: details.name,
-            guestEmail: details.email || undefined,
-            guestPhone: details.phone || undefined,
-            notes: details.notes || undefined,
-            locale: i18n.language,
-          }
+          holdId,
+          confirmBody(details, i18n.language)
         );
-        // The server decides, from the contact just submitted, whether this
-        // booking needs a deposit (a guest the venue requires one from
-        // included); the widget never asks beforehand.
-        const depositConfig = effectiveDepositPolicy({
-          depositConfig: flowState.data.depositConfig,
-          venueSlug,
-          stripePublishableKey,
-          serverRequiresDeposit: depositRequired,
+        dispatch({
+          type: "CONFIRM_SUCCESS_NO_DEPOSIT",
+          reservation,
+          manageToken: manageToken ?? null,
         });
-        // `depositConfig` is the resolved output of effectiveDepositPolicy —
-        // per its contract, a non-null result (which may itself carry
-        // `enabled: false` on the risky-guest override path) means a deposit
-        // is required. Checking `.enabled` here would silently drop that
-        // override.
-        if (depositConfig) {
-          dispatch({
-            type: "CONFIRM_SUCCESS_WITH_DEPOSIT",
-            reservation,
-            manageToken: manageToken ?? null,
-          });
-        } else {
-          dispatch({
-            type: "CONFIRM_SUCCESS_NO_DEPOSIT",
-            reservation,
-            manageToken: manageToken ?? null,
-          });
-        }
       } catch (err) {
+        // The server's verdict, from the contact just submitted (a guest the venue requires a
+        // deposit from included): 402 says a deposit is owed and not yet authorised.
+        if (err instanceof ApiClientError && err.statusCode === 402) {
+          if (!stripePublishableKey || !flowState.data.depositConfig) {
+            // Owed but payments are not set up for this widget: refuse online, offer the phone.
+            dispatch({
+              type: "CONFIRM_ERROR",
+              error: venuePhone
+                ? i18n.t("bookingWidget.errors.paymentUnavailableCall", { phone: venuePhone })
+                : i18n.t("bookingWidget.errors.paymentUnavailable"),
+            });
+            return;
+          }
+          dispatch({ type: "SET_GUEST_DETAILS", details });
+          dispatch({ type: "GO_TO_PAYMENT" });
+          return;
+        }
         const closure = outsideAvailabilityMessage(err);
         if (closure === null) {
           dispatch({ type: "CONFIRM_ERROR", error: describeApiError(err, i18n.t).detail });
           return;
         }
-        // A closure saved after the hold was made (ux.md F9.5): the hold is
-        // dead, so release it and show what is still open that day.
-        void releaseHold(flowState.data.hold.id);
+        // A closure saved after the hold was made (ux.md F9.5): the hold is dead, so release it
+        // and show what is still open that day.
+        void releaseHold(holdId);
         dispatch({ type: "CLOSED_MID_BOOKING", message: closure });
         fetchSlots()
           .then((listing) => dispatch({ type: "SET_SLOTS", listing }))
@@ -1043,14 +1084,58 @@ export function useBookingFlow({
       i18n,
       flowState.data.hold,
       flowState.data.depositConfig,
+      flowState.data.depositRequired,
       venueSlug,
       stripePublishableKey,
+      venuePhone,
     ]
   );
 
-  const handleDepositSuccess = useCallback((paymentIntentId: string) => {
-    dispatch({ type: "DEPOSIT_SUCCESS", paymentIntentId });
+  const handleHoldExtended = useCallback((expiresAt: string) => {
+    dispatch({ type: "HOLD_EXTENDED", expiresAt });
   }, []);
+
+  // The card is authorised (ADR-040): confirm the held booking. Stripe answers the guest's browser
+  // before its webhook marks the deposit held, so a 402 right after paying is retried briefly.
+  const handleDepositSuccess = useCallback(
+    async (paymentIntentId: string): Promise<void> => {
+      const { hold, guestDetails: details } = flowRef.current.data;
+      if (!hold || !venueSlug) return;
+
+      dispatch({ type: "CONFIRM_START" });
+      for (const delayMs of PAYMENT_CONFIRM_DELAYS_MS) {
+        if (delayMs > 0) await new Promise((resolve) => setTimeout(resolve, delayMs));
+        try {
+          const { reservation, manageToken } = await api.holds.confirmForVenue(
+            venueSlug,
+            hold.id,
+            confirmBody(details, i18n.language)
+          );
+          dispatch({
+            type: "PAID_CONFIRM_SUCCESS",
+            reservation,
+            manageToken: manageToken ?? null,
+            paymentIntentId,
+          });
+          return;
+        } catch (err) {
+          if (err instanceof ApiClientError && err.statusCode === 402) continue;
+          if (err instanceof ApiClientError && err.statusCode === 410) {
+            // The hold ran out before the booking could confirm: the server voided the payment.
+            endExpiredHold();
+            return;
+          }
+          dispatch({ type: "CONFIRM_ERROR", error: describeApiError(err, i18n.t).detail });
+          return;
+        }
+      }
+      dispatch({
+        type: "CONFIRM_ERROR",
+        error: i18n.t("bookingWidget.errors.paymentNotConfirmed"),
+      });
+    },
+    [api, venueSlug, i18n, endExpiredHold]
+  );
 
   const resetFlow = useCallback(() => {
     // A refetch started by Back must not paint over a booking the guest already restarted.
@@ -1128,21 +1213,11 @@ export function useBookingFlow({
     const capturedHold = flowState.data.hold;
 
     const interval = setInterval(() => {
-      if (new Date() >= new Date(capturedHold.expiresAt)) {
-        dispatch({ type: "EXPIRE_HOLD", error: i18n.t("bookingWidget.errors.holdExpired") });
-        fetchSlots()
-          .then((listing) => dispatch({ type: "SET_SLOTS", listing }))
-          .catch(() =>
-            dispatch({
-              type: "SET_SLOTS_ERROR",
-              error: i18n.t("bookingWidget.errors.reloadFailed"),
-            })
-          );
-      }
+      if (new Date() >= new Date(capturedHold.expiresAt)) endExpiredHold();
     }, 1000);
 
     return () => clearInterval(interval);
-  }, [flowState.data.hold, fetchSlots, i18n]);
+  }, [flowState.data.hold, endExpiredHold]);
 
   // Notifies onHoldChange whenever the "releasable" hold changes. The reducer
   // clears `data.hold` once it becomes a reservation, so any hold left is
@@ -1235,6 +1310,7 @@ export function useBookingFlow({
       chooseTable,
       confirmReservation,
       handleDepositSuccess,
+      handleHoldExtended,
       resetFlow,
       goToWaitlistJoin,
       handleWaitlistJoined,

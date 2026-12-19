@@ -3,6 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { getJob, loadWorkflow } from "../lib/workflow.mjs";
 
 const read = (rel) => readFileSync(new URL(`../../${rel}`, import.meta.url), "utf8");
 const WORKFLOW = read(".github/workflows/e2e.yml");
@@ -75,6 +76,16 @@ describe("the Playwright install script does not wait out a dead apt mirror", ()
       // would outlast every caller's own `timeout-minutes` budget and so
       // re-create the unbounded behaviour this replaced.
       expect(Number(bound[1])).toBeLessThanOrEqual(300);
+    }
+  });
+
+  it("installs headless-shell Chromium (--only-shell) rather than unused full Chrome (#12722)", () => {
+    const installLines = SCRIPT_CODE.split("\n").filter((l) =>
+      /npx playwright install chromium/.test(l)
+    );
+    expect(installLines.length).toBeGreaterThanOrEqual(2);
+    for (const line of installLines) {
+      expect(line).toMatch(/--only-shell\b/);
     }
   });
 
@@ -156,6 +167,8 @@ describeBehaviour("the Playwright install script's behaviour, exercised with stu
       out: `${r.stdout ?? ""}${r.stderr ?? ""}`,
       elapsedMs: Date.now() - started,
       browserCalls: calls.filter((c) => /^NPX playwright install chromium/.test(c)).length,
+      shellOnlyCalls: calls.filter((c) => /^NPX playwright install chromium --only-shell$/.test(c))
+        .length,
       depsCalls: calls.filter((c) => /install-deps/.test(c)).length,
       aptUpdates: calls.filter((c) => /^SUDO apt-get update/.test(c)).length,
     };
@@ -165,6 +178,7 @@ describeBehaviour("the Playwright install script's behaviour, exercised with stu
     const r = run({});
     expect(r.status).toBe(0);
     expect(r.browserCalls).toBe(1);
+    expect(r.shellOnlyCalls).toBe(1);
     expect(r.depsCalls).toBe(0);
     expect(r.aptUpdates).toBe(0);
     expect(r.out).not.toMatch(/::(warning|error)::/);
@@ -183,7 +197,48 @@ describeBehaviour("the Playwright install script's behaviour, exercised with stu
     const r = run({ BROWSER_EXIT: "1" });
     expect(r.status).toBe(1);
     expect(r.browserCalls).toBe(2);
+    expect(r.shellOnlyCalls).toBe(2);
     expect(r.depsCalls).toBe(0);
     expect(r.out).toMatch(/::error::/);
   }, 30_000);
+});
+
+describe("e2e.yml overlaps Hospitality browser installation with backend API startup (#12722)", () => {
+  const job = getJob(loadWorkflow("e2e.yml"), "hospitality-e2e");
+  const stepIndex = (name) => job.steps.findIndex((s) => s.name === name);
+
+  it("starts backend services before installing Playwright so API boot overlaps browser download", () => {
+    const startIdx = stepIndex("Start backend services");
+    const installIdx = stepIndex("Install Playwright");
+    expect(startIdx).toBeGreaterThan(-1);
+    expect(installIdx).toBeGreaterThan(-1);
+    expect(startIdx).toBeLessThan(installIdx);
+  });
+
+  it("checks DB-backed backend health after installing Playwright so a service crash still blocks tests", () => {
+    const installIdx = stepIndex("Install Playwright");
+    const healthIdx = stepIndex("Wait for backend health");
+    expect(installIdx).toBeGreaterThan(-1);
+    expect(healthIdx).toBeGreaterThan(-1);
+    expect(installIdx).toBeLessThan(healthIdx);
+  });
+
+  it("retains Redis readiness, DB-backed health, bounded install retry, and Auth0 preflight before Run E2E tests", () => {
+    const redisIdx = stepIndex("Wait for Redis");
+    const installIdx = stepIndex("Install Playwright");
+    const healthIdx = stepIndex("Wait for backend health");
+    const authIdx = stepIndex("Auth0 seed-user preflight");
+    const runIdx = stepIndex("Run E2E tests");
+
+    for (const idx of [redisIdx, installIdx, healthIdx, authIdx, runIdx]) {
+      expect(idx).toBeGreaterThan(-1);
+    }
+
+    expect(job.steps[installIdx].run).toContain("bash scripts/playwright-install-with-retry.sh");
+    expect(job.steps[healthIdx].run).toContain("/api/v1/users/health");
+    expect(job.steps[healthIdx].run).toContain("/api/v1/reservations/health");
+    expect(redisIdx).toBeLessThan(healthIdx);
+    expect(healthIdx).toBeLessThan(authIdx);
+    expect(authIdx).toBeLessThan(runIdx);
+  });
 });

@@ -1912,7 +1912,10 @@
     "errors": {
       "missingVenueSlug": "Las reservas en línea no están disponibles aquí. Comunícate directamente con el restaurante para reservar.",
       "holdExpired": "Tu reserva temporal venció. Elige un nuevo horario.",
-      "reloadFailed": "No se pudo volver a cargar la disponibilidad"
+      "reloadFailed": "No se pudo volver a cargar la disponibilidad",
+      "paymentUnavailable": "Esta reserva requiere un depósito que no se puede cobrar en línea. Comunícate con el restaurante para reservar.",
+      "paymentUnavailableCall": "Esta reserva requiere un depósito que no se puede cobrar en línea. Llama al {{phone}} para reservar.",
+      "paymentNotConfirmed": "Tu tarjeta fue autorizada, pero aún no pudimos confirmar la reserva. Inténtalo de nuevo en un momento."
     }
   },
   "publicBooking": {
@@ -5768,6 +5771,35 @@
       "seat": "Sentar",
       "seatLabel": "Sentar a {{name}}, grupo de {{size}}",
       "notSeatable": "No se puede sentar a {{name}}: la reservación ya no está activa."
+    }
+  },
+  "suggestedTable": {
+    "heading": "Mesas sugeridas",
+    "forParty": "Sugeridas para {{name}} ({{size}})",
+    "topPick": "Mejor opción",
+    "runnerUp": "Segunda opción",
+    "selectAria": "{{rank}}: {{table}} — {{reason}}",
+    "reason": {
+      "usualTable": "Mesa habitual del invitado",
+      "matchesPreference": "Coincide con preferencia: {{preference}}",
+      "preferredSection": "En la sección preferida",
+      "exactFitQuietSection": "Ajuste exacto · sección más tranquila",
+      "exactFitClear": "Ajuste exacto · libre después",
+      "exactFitBeforeNext": "Ajuste exacto · libre {{minutes}} min antes de la siguiente reserva",
+      "exactFit": "Ajuste exacto",
+      "bestFitQuietSection_one": "Menor exceso (+{{count}} lugar) · sección más tranquila",
+      "bestFitQuietSection_many": "Menor exceso (+{{count}} de lugares) · sección más tranquila",
+      "bestFitQuietSection_other": "Menor exceso (+{{count}} lugares) · sección más tranquila",
+      "bestFitClear_one": "Menor exceso (+{{count}} lugar) · libre después",
+      "bestFitClear_many": "Menor exceso (+{{count}} de lugares) · libre después",
+      "bestFitClear_other": "Menor exceso (+{{count}} lugares) · libre después",
+      "bestFitBeforeNext_one": "Menor exceso (+{{count}} lugar) · {{minutes}} min antes de la siguiente reserva",
+      "bestFitBeforeNext_many": "Menor exceso (+{{count}} de lugares) · {{minutes}} min antes de la siguiente reserva",
+      "bestFitBeforeNext_other": "Menor exceso (+{{count}} lugares) · {{minutes}} min antes de la siguiente reserva",
+      "bestFit_one": "Menor exceso (+{{count}} lugar)",
+      "bestFit_many": "Menor exceso (+{{count}} de lugares)",
+      "bestFit_other": "Menor exceso (+{{count}} lugares)",
+      "tightTurn": "Rotación justa — siguiente reserva en {{minutes}} min"
     }
   }
 }

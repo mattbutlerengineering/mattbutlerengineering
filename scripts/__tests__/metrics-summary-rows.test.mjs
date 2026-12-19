@@ -104,6 +104,26 @@ describe("buildMutationRow", () => {
       });
     });
 
+    it("merges multiple extra reports (reservations + agent) into packages", () => {
+      const agent = {
+        thresholds: { high: 80 },
+        files: {
+          "services/agent/src/routes/gen-form-fill-tools.ts": {
+            mutants: [mutant("Killed"), mutant("Killed"), mutant("Killed"), mutant("Survived")],
+          },
+        },
+      };
+      const row = buildMutationRow(report, { date: "d", commit: "c" }, [reservations, agent]);
+      expect(row.mutation_score).toBe(80);
+      expect(row.packages).toEqual({
+        "services/users": 66.67,
+        "packages/types": 100,
+        "services/reservations": 50,
+        "services/agent": 75,
+      });
+      expect(row).not.toHaveProperty("extra_states");
+    });
+
     it("surfaces the state of an extra report that measured nothing", () => {
       const brokenTests = {
         thresholds: { high: 80 },

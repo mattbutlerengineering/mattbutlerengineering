@@ -212,10 +212,12 @@ describe.each([
         api={api}
         depositConfig={DEPOSIT}
         partySize={2}
-        reservationId="r1"
+        holdId="h1"
+        guest={{ name: "Ada", email: "ada@example.com", phone: "" }}
         venueSlug="oak"
         stripePublishableKey="pk_test"
         onSuccess={vi.fn()}
+        onHoldExtended={vi.fn()}
       />
     );
     expect(await screen.findByText(c.deposit)).toBeInTheDocument();

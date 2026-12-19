@@ -360,6 +360,10 @@ describe("Time-based waitlist routes (ADR-042)", () => {
           serviceDate: "2026-06-15",
           startTime: releasedAt,
         }),
+        // Main's release route reads the hold first; a foreign session skips the deposit void.
+        getById: vi
+          .fn()
+          .mockResolvedValue({ id: "hold-1", venueId: "venue-1", sessionId: "other" }),
         release: vi.fn().mockResolvedValue(true),
       } as unknown as DomainServices["holdService"];
 

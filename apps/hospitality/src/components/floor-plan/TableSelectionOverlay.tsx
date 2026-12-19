@@ -1,6 +1,7 @@
 import { Fragment } from "react";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
+import { Text } from "@mattbutlerengineering/rialto";
 import type { Table } from "@mbe/types";
 import { SHAPE_DEFAULTS } from "./floor-plan-geometry.js";
 import type { TableDisplayStatus } from "./table-status.js";
@@ -8,6 +9,12 @@ import { STATUS_LABEL_KEY, glyphKeyFor, type StatusGlyphKey } from "./table-stat
 import { GuestSignalBadgeChip } from "../timeline/GuestSignalBadgeChip.js";
 import type { GuestSignalBadge } from "../timeline/guest-signal-badge.js";
 import styles from "./TableSelectionOverlay.module.css";
+
+export interface FloorPlanTableSuggestion {
+  tableId: string;
+  rank: number;
+  reason: string;
+}
 
 export interface TableSelectionOverlayProps {
   tables: Table[];
@@ -22,6 +29,8 @@ export interface TableSelectionOverlayProps {
   tableStatuses?: ReadonlyMap<string, TableDisplayStatus>;
   /** On My Way badges by table id, drawn above the table's top edge. */
   guestSignalBadges?: ReadonlyMap<string, GuestSignalBadge>;
+  /** Suggested top-pick / runner-up tables for the active Host Stand party (#12760). */
+  suggestedTables?: readonly FloorPlanTableSuggestion[];
   /** Keyboard focus moved onto a table (its id) or off it (null). Omitted = not reported. */
   onTableFocus?: (tableId: string | null) => void;
 }
@@ -51,9 +60,13 @@ export function TableSelectionOverlay({
   onSelect,
   tableStatuses,
   guestSignalBadges,
+  suggestedTables,
   onTableFocus,
 }: TableSelectionOverlayProps) {
   const { t } = useTranslation();
+  const suggestionsById = suggestedTables
+    ? new Map(suggestedTables.map((item) => [item.tableId, item]))
+    : null;
   return (
     <div className={styles.overlay}>
       {tables.map((table) => {
@@ -65,6 +78,7 @@ export function TableSelectionOverlay({
         const isSelected = table.id === selectedTableId;
 
         const badge = guestSignalBadges?.get(table.id);
+        const suggestion = suggestionsById?.get(table.id);
 
         return (
           <Fragment key={table.id}>
@@ -75,11 +89,35 @@ export function TableSelectionOverlay({
                 style={{ left: x * scale, top: (y - height / 2) * scale }}
               />
             )}
+            {suggestion && (
+              <Text
+                as="span"
+                className={
+                  suggestion.rank === 1 ? styles.suggestionBadgePrimary : styles.suggestionBadge
+                }
+                data-suggestion-rank={suggestion.rank}
+                style={{ left: x * scale, top: (y - height / 2) * scale }}
+                aria-hidden="true"
+              >
+                #{suggestion.rank}
+              </Text>
+            )}
             {/* eslint-disable-next-line mbe-local/prefer-rialto-components -- invisible, Konva-shape-coincident hit target requires a native, unstyled button element */}
             <button
               type="button"
-              className={styles.tableButton}
+              className={[
+                styles.tableButton,
+                suggestion?.rank === 1
+                  ? styles.suggestedPrimary
+                  : suggestion
+                    ? styles.suggestedSecondary
+                    : "",
+              ]
+                .filter(Boolean)
+                .join(" ")}
               data-table-id={table.id}
+              data-suggestion-rank={suggestion?.rank}
+              title={suggestion?.reason}
               style={{
                 left: x * scale,
                 top: y * scale,

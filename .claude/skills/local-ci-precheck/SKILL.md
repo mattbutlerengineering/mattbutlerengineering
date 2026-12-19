@@ -79,6 +79,11 @@ if [[ "${1:-}" != "--skip-install" ]]; then
   pnpm install --frozen-lockfile
 fi
 
+# arch-audit and drift both need @mbe/cli built; build it once, synchronously,
+# before the lanes start, so the two never run a second concurrent cache-miss
+# tsc build of the same package (#12763 — doubled CPU time for duplicated work).
+pnpm build --filter @mbe/cli... >/dev/null
+
 # Run the three blocking checks in parallel; fail-fast on any.
 fail=0
 {
@@ -94,13 +99,11 @@ fail=0
     knip_pid=$!
   fi
   ( pnpm check:mcp-servers && \
-    pnpm build --filter @mbe/cli... && \
     pnpm --filter @mbe/cli start check-adr && \
     pnpm --filter @mbe/cli start check-deps ) 2>&1 | sed 's/^/[arch-audit] /' &
   arch_pid=$!
 
   ( set -e
-    pnpm build --filter "@mbe/cli..." >/dev/null
     pnpm graph >/dev/null
     pnpm generate:dep-graph >/dev/null
     git diff --exit-code --stat -- \

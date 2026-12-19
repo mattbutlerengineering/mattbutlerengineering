@@ -256,7 +256,6 @@ async function getDayAvailability(
           offered,
           serviceNames: names,
           now,
-          member: options.member,
         });
   return {
     slots: offered.map((slot) => toTimeSlot(slot, names, bounds)),

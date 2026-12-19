@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BookingWidget } from "./BookingWidget.js";
+import { ApiClientError } from "@mbe/api-client";
 import { MISSING_VENUE_SLUG_ERROR } from "./useBookingFlow.js";
 import { ERROR_COPY } from "../../lib/describe-api-error.js";
 import { usePublicApiClient } from "../../hooks/usePublicApiClient.js";
@@ -602,17 +603,14 @@ describe("BookingWidget", () => {
       target: { value: "risky@example.com" },
     });
 
-    mockApi.holds.confirmForVenue.mockResolvedValue({
-      reservation: {
-        id: "res-456",
-        status: "CONFIRMED",
-        date: "2026-05-20",
-        startTime: "18:00",
-        partySize: 2,
-      },
-      manageToken: "tok_test123",
-      depositRequired: true,
-    });
+    // The deposit is owed and not yet authorised: the server keeps the hold and says 402 (ADR-040).
+    mockApi.holds.confirmForVenue.mockRejectedValue(
+      new ApiClientError(
+        { type: "about:blank", title: "Payment Required", status: 402, detail: "Deposit needed" },
+        "POST",
+        "/public/v1/venues/the-oak-table/holds/hold-1/confirm"
+      )
+    );
 
     fireEvent.click(screen.getByText("Complete Reservation"));
 
@@ -776,6 +774,22 @@ describe("BookingWidget", () => {
       target: { value: "risky@example.com" },
     });
 
+    // The deposit is owed and not yet authorised: the server keeps the hold and says 402 (ADR-040).
+    mockApi.holds.confirmForVenue.mockRejectedValue(
+      new ApiClientError(
+        { type: "about:blank", title: "Payment Required", status: 402, detail: "Deposit needed" },
+        "POST",
+        "/public/v1/venues/the-oak-table/holds/hold-1/confirm"
+      )
+    );
+
+    fireEvent.click(screen.getByText("Complete Reservation"));
+
+    // Venue's general policy is disabled — the risky-guest override must
+    // still route to the payment step.
+    await waitFor(() => expect(screen.getByText(/Authorize \$50\.00/)).toBeDefined());
+    // Payment came first: the booking confirms only once the card is authorised.
+    expect(mockApi.holds.confirmForVenue).toHaveBeenCalledTimes(1);
     mockApi.holds.confirmForVenue.mockResolvedValue({
       reservation: {
         id: "res-risky-override",
@@ -786,14 +800,8 @@ describe("BookingWidget", () => {
         partySize: 2,
       },
       manageToken: "tok_test123",
-      depositRequired: true,
+      depositRequired: false,
     });
-
-    fireEvent.click(screen.getByText("Complete Reservation"));
-
-    // Venue's general policy is disabled — the risky-guest override must
-    // still route to the payment step.
-    await waitFor(() => expect(screen.getByText(/Authorize \$50\.00/)).toBeDefined());
     fireEvent.click(screen.getByText(/Authorize \$50\.00/));
 
     // Confirmation must show the correct cancellation terms for the deposit

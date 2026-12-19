@@ -26,7 +26,6 @@ import {
 } from "../services/waitlist-status-token.js";
 import { publicRateLimitHook } from "../middleware/public-rate-limit.js";
 import { publicVenueScoped } from "./public-venue-scope.js";
-import { verifiedMember } from "./public-member.js";
 
 const STATUS_NOT_FOUND_DETAIL = "No such time-based waitlist entry for this venue.";
 
@@ -88,12 +87,10 @@ export const publicTimeWaitlistRoutes: FastifyPluginAsync = async (fastify) => {
             .send(createProblemDetails(400, "Invalid Party Size", partySizeResult.error));
         }
 
-        const member = (await verifiedMember(request, venueId)) !== null;
         const result = await timeWaitlistService.checkEligibility(venueId, {
           serviceDate: date,
           requestedTime: time,
           partySize: partySizeResult.value,
-          member,
         });
 
         return reply.send({
@@ -147,14 +144,12 @@ export const publicTimeWaitlistRoutes: FastifyPluginAsync = async (fastify) => {
             .send(createProblemDetails(400, "Bad Request", "Invalid phone number"));
         }
 
-        const member = (await verifiedMember(request, venueId)) !== null;
         const result = await timeWaitlistService.join(venueId, {
           serviceDate,
           requestedTime,
           partySize,
           guestName: guestName.trim(),
           guestPhone: guestPhone.trim(),
-          member,
         });
 
         if (!result.ok) {

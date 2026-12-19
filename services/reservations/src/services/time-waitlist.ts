@@ -145,7 +145,6 @@ export interface JoinTimeWaitlistInput {
   partySize: number;
   guestName: string;
   guestPhone: string;
-  member?: boolean;
 }
 
 export type JoinTimeWaitlistResult =
@@ -296,7 +295,7 @@ export function createTimeWaitlistService(deps: TimeWaitlistServiceDeps) {
 
   async function checkEligibility(
     venueId: string,
-    input: { serviceDate: string; requestedTime: string; partySize: number; member?: boolean },
+    input: { serviceDate: string; requestedTime: string; partySize: number },
     now: Date = new Date()
   ): Promise<
     { eligible: true; code: TimeWaitlistEligibleReason } | { eligible: false; reason: string }
@@ -311,7 +310,6 @@ export function createTimeWaitlistService(deps: TimeWaitlistServiceDeps) {
       requestedTime: input.requestedTime,
       partySize: input.partySize,
       now,
-      member: input.member,
     });
     if (!verdict.eligible) return { eligible: false, reason: verdict.reason };
     return { eligible: true, code: verdict.code };
@@ -332,7 +330,6 @@ export function createTimeWaitlistService(deps: TimeWaitlistServiceDeps) {
       requestedTime: input.requestedTime,
       partySize: input.partySize,
       now,
-      member: input.member,
     });
     if (!verdict.eligible) return { ok: false, reason: verdict.reason };
 

@@ -29,6 +29,7 @@ import { guestActor } from "../services/reservation-events.js";
 import { sendBookingRefusal, PUBLIC_CONFIRM_VIEW, PUBLIC_HOLD_VIEW } from "./booking-refusal.js";
 import { rebookRequiresDeposit } from "../services/manage-rebook-deps.js";
 import { resolveOriginHost } from "../config/host-brand.js";
+import { createHoldDepositVoider } from "../services/hold-deposit.js";
 
 const SESSION_ID_HEADER = "x-session-id";
 
@@ -70,7 +71,12 @@ function sessionIdOf(request: FastifyRequest): string {
 }
 
 export const publicHoldRoutes: FastifyPluginAsync = async (fastify) => {
-  const { holdService } = fastify.services;
+  const { holdService, depositService } = fastify.services;
+  const holdDepositVoider = createHoldDepositVoider({
+    deposits: depositService,
+    payments: fastify.payments,
+    logger: fastify.log,
+  });
 
   fastify.post<{
     Params: { slug: string };
@@ -123,6 +129,14 @@ export const publicHoldRoutes: FastifyPluginAsync = async (fastify) => {
         }
         const ip = request.ip;
         const sessionId = randomUUID();
+        // Holds that ran out release the card authorisation their guests made (ADR-040) before the
+        // table is offered again. Best effort: the hold taken now must not hang on another guest's
+        // Stripe call, and an intent left behind lapses on its own and was never captured.
+        try {
+          await holdService.cleanupExpired();
+        } catch (error) {
+          request.log.warn({ err: error }, "could not release expired holds before a new hold");
+        }
         const result = await holdService.create(
           { venueId, date, time: startTime, partySize, ...(tableId ? { tableId } : {}) },
           sessionId,
@@ -169,6 +183,25 @@ export const publicHoldRoutes: FastifyPluginAsync = async (fastify) => {
           typeof holdService.peekSlot === "function"
             ? await holdService.peekSlot(holdId, sessionId).catch(() => null)
             : null;
+        // A guest who walks away releases what they authorised for this hold (ADR-040). Only the
+        // owning session may, the same proof `release` itself checks.
+        const hold = await holdService.getById(holdId);
+        if (!hold) {
+          // Either the hold is gone, or it expired and `getById` already attempted to release its
+          // deposit (deleting the row if that succeeded, or keeping the row for retry if Stripe
+          // failed). Never fall through to `release`, which would delete a kept expired hold and
+          // strand its authorised deposit under RLS.
+          return reply.status(204).send();
+        }
+        if (hold.sessionId === sessionId) {
+          const released = await holdDepositVoider.onHoldsExpiring([
+            { id: holdId, venueId: hold.venueId },
+          ]);
+          // A deposit that could not be released stays reachable through its hold row, which
+          // lapses by itself and is swept again: keep the row rather than strand the intent.
+          if (!released.includes(holdId)) return reply.status(204).send();
+        }
+
         const released = await holdService.release(holdId, sessionId);
         if (released) {
           decrementHoldCount(ip);
@@ -286,12 +319,22 @@ export const publicHoldRoutes: FastifyPluginAsync = async (fastify) => {
         // confirmed reservation, and shared by the confirmation email and the
         // response.
         let manageToken: string | undefined;
+        // Whether this booking needs a deposit is decided here, from the contact just submitted,
+        // BEFORE the hold becomes a reservation (ADR-040): a deposit that is owed but not yet
+        // authorised keeps the hold and creates nothing. A failed read must not let a booking
+        // that owes a deposit through, so it surfaces as an error the guest can retry.
+        const depositRequired = await rebookRequiresDeposit(venueId, {
+          guestEmail: guestEmail ?? null,
+          guestPhone: guestPhone ?? null,
+        });
         const result = await fastify.transitions.confirmHold(
           {
             holdId,
             sessionId,
             venueId,
             guestDetails: { guestName, guestEmail, guestPhone, notes, occasion, seatingPreference },
+            depositRequired,
+            voidDeposit: holdDepositVoider.voidDeposit,
             // No guest record exists yet, so the guest actor carries no id.
             actor: guestActor(null),
             // A member-window hold books only for the verified member it was made for (#9625).
@@ -318,24 +361,16 @@ export const publicHoldRoutes: FastifyPluginAsync = async (fastify) => {
         // active-hold cap — same bookkeeping the release path does.
         decrementHoldCount(ip);
 
-        // Whether this booking needs a deposit is decided here, from the
-        // contact just submitted. It is the only place a caller learns it, and
-        // only for the booking they are making (no standalone lookup).
-        // The booking is already committed, so a failed read must not become a 500 the guest
-        // cannot retry (the hold is consumed). Fall back to no deposit, as the widget did before.
-        let depositRequired = false;
-        try {
-          depositRequired = await rebookRequiresDeposit(venueId, {
-            guestEmail: guestEmail ?? null,
-            guestPhone: guestPhone ?? null,
-          });
-        } catch (error) {
-          request.log.error({ err: error, venueId }, "deposit check failed after hold confirm");
-        }
-
-        return reply
-          .status(201)
-          .send({ data: withoutGuestLink(result.reservation), manageToken, depositRequired });
+        return (
+          reply
+            .status(201)
+            // The deposit, if one was owed, is already authorised: nothing is left to pay.
+            .send({
+              data: withoutGuestLink(result.reservation),
+              manageToken,
+              depositRequired: false,
+            })
+        );
       }
     )
   );

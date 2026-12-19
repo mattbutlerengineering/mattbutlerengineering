@@ -215,9 +215,13 @@ export interface PublicVenueConfig {
 
 /** Request body for `POST /public/v1/venues/:slug/deposits/payment-intent`. */
 export interface CreateDepositPaymentIntentRequest {
-  reservationId: string;
+  /** The deposit is for a hold, before its booking confirms (ADR-040). Name this or `reservationId`. */
+  holdId?: string;
+  /** The deposit is for an existing reservation. Name this or `holdId`. */
+  reservationId?: string;
   guestEmail?: string;
   guestName?: string;
+  guestPhone?: string;
 }
 
 /** Response shape for `POST /public/v1/venues/:slug/deposits/payment-intent`. */
@@ -226,4 +230,6 @@ export interface DepositPaymentIntent {
   depositId: string;
   amountCents: number;
   currency: string;
+  /** The hold's new expiry (ISO), set when the deposit is for a hold: starting payment extends it once. */
+  holdExpiresAt?: string;
 }

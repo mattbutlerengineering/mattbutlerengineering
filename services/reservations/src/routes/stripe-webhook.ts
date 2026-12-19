@@ -4,6 +4,7 @@ import { createProblemDetails } from "@mbe/types";
 import { verifyStripeWebhookSignature } from "../services/stripe.js";
 import type { DepositService } from "../services/deposit.js";
 import type { PaymentsPort } from "../transitions/ports.js";
+import type { DomainServices } from "../services/domain-services.js";
 import { createRawBodyCaptureHook } from "../middleware/raw-body-capture.js";
 import { WebhookEventRouter } from "./webhook-event-router.js";
 import { resolveVenueId } from "../services/resolve-venue.js";
@@ -83,6 +84,7 @@ async function withDepositVenueContext(
 interface WebhookDeps {
   deposits: DepositService;
   payments: PaymentsPort;
+  holds: Pick<DomainServices["holdService"], "getById">;
 }
 
 async function holdIfPending(
@@ -97,6 +99,16 @@ async function holdIfPending(
       return;
     }
 
+    // A deposit taken for a hold, before its booking confirms (ADR-040): the guest's client call
+    // makes the reservation. An authorisation that lands after the hold ran out is voided, not
+    // held: reading an expired hold cancels its intent and answers null (nothing is captured).
+    if (deposit.holdId !== null && deposit.reservationId === null) {
+      if ((await deps.holds.getById(deposit.holdId)) === null) return;
+      if (deposit.status === "pending") await deps.deposits.hold(deposit.id, paymentIntentId);
+      return;
+    }
+    if (deposit.reservationId === null) return;
+
     if (deposit.status === "pending") {
       await deps.deposits.hold(deposit.id, paymentIntentId);
     }
@@ -104,7 +116,10 @@ async function holdIfPending(
     // every delivery (finalize is idempotent), so a webhook that landed before the redirect and
     // one that lands after reach the same state.
     if (deposit.status === "pending" || deposit.status === "held") {
-      await onEventDepositHeld(deposit, deps.deposits);
+      await onEventDepositHeld(
+        { id: deposit.id, reservationId: deposit.reservationId },
+        deps.deposits
+      );
     }
   });
 }
@@ -140,7 +155,9 @@ async function onPaymentIntentCanceled(event: Stripe.Event, deps: WebhookDeps): 
     // If pending, can't directly transition (no transition pending → uncollectable/refunded).
     // A cancelled intent can never be paid: free a Big Table event's tables (#11814). A declined
     // card (`payment_failed`) is NOT handled: the same intent stays retryable.
-    if (deposit.status === "pending") await onEventDepositFailed(deposit);
+    if (deposit.status === "pending" && deposit.reservationId !== null) {
+      await onEventDepositFailed({ reservationId: deposit.reservationId });
+    }
     if (deposit.status !== "held") return;
 
     // Stripe's `cancellation_reason` is the only reliable signal for WHY this
@@ -265,6 +282,7 @@ async function onChargeRefundUpdated(event: Stripe.Event, deps: WebhookDeps): Pr
     // the outcome's `done` belongs to the newer refund, so leave it alone.
     const live = await deps.payments.findDepositRefund(paymentIntentId, depositId, "closureRefund");
     if (live && live.id !== refund.id) return;
+    if (deposit.reservationId === null) return;
     const result = await markDoneRefundFailed(deposit.reservationId);
     // Still `pending`: the job is between createPartialRefund and recording `done`. Throw so
     // the route answers 500 and Stripe redelivers (it stops after ~3 days), by which time
@@ -275,8 +293,22 @@ async function onChargeRefundUpdated(event: Stripe.Event, deps: WebhookDeps): Pr
   });
 }
 
+/**
+ * A declined card. Nothing changes: the deposit stays `pending` on the same intent, so the guest
+ * retries on the hold while it lasts, and a hold that runs out is released by its expiry
+ * (ADR-040). Registered so the event is acknowledged on purpose, not as an unknown type.
+ */
+async function onPaymentIntentPaymentFailed(event: Stripe.Event): Promise<void> {
+  const paymentIntent = event.data.object as Stripe.PaymentIntent;
+  logger.info(
+    { paymentIntentId: paymentIntent.id },
+    "payment failed; the deposit stays pending for a retry"
+  );
+}
+
 function createWebhookRouter(deps: WebhookDeps): WebhookEventRouter {
   return new WebhookEventRouter()
+    .register("payment_intent.payment_failed", (event) => onPaymentIntentPaymentFailed(event))
     .register("payment_intent.succeeded", (event) => onPaymentIntentSucceeded(event, deps))
     .register("payment_intent.amount_capturable_updated", (event) =>
       onPaymentIntentAmountCapturableUpdated(event, deps)
@@ -296,6 +328,7 @@ export const stripeWebhookRoutes: FastifyPluginAsync = async (fastify) => {
   const webhookRouter = createWebhookRouter({
     deposits: fastify.services.depositService,
     payments: fastify.payments,
+    holds: fastify.services.holdService,
   });
 
   fastify.post("/api/v1/stripe/webhook", async (request, reply) => {

@@ -1,6 +1,6 @@
 import { createHmac } from "crypto";
 import { getManageTokenConfig } from "../config/manage-token.js";
-import { secureCompareHex } from "../routes/public-reservations.js";
+import { secureCompareHex } from "../lib/secure-compare.js";
 import { prisma } from "./database.js";
 import { runWithVenueContext } from "./venue-context-store.js";
 

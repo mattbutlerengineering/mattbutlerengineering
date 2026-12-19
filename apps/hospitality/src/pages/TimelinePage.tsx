@@ -850,6 +850,7 @@ function LiveTimelinePage() {
         <WalkInDialog
           tables={tables}
           venueId={selectedVenueId}
+          reservations={reservations}
           onConfirm={handleWalkIn}
           onClose={handleWalkInClose}
         />

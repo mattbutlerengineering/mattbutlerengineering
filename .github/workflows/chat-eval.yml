@@ -27,6 +27,7 @@ on:
       - "services/agent/src/routes/gen-field-descriptors.ts"
       - "services/agent/src/routes/gen-stream.ts"
       - "services/agent/src/routes/gen-provider.ts"
+      - "services/agent/src/lib/gen-config.ts"
       - "services/agent/evals/chat/**"
   workflow_dispatch: # Allow manual trigger
 

@@ -1,6 +1,7 @@
 .overlay {
   position: absolute;
   inset: 0;
+  overflow: hidden;
   /* Let mouse/touch pass through to the Konva canvas beneath — this layer
      exists only to give keyboard users something to Tab to and activate. */
   pointer-events: none;
@@ -27,4 +28,37 @@
   position: absolute;
   transform: translate(-50%, -100%);
   pointer-events: none;
+}
+
+.suggestedPrimary {
+  outline: 2px solid var(--rialto-accent);
+  outline-offset: 2px;
+}
+
+.suggestedSecondary {
+  outline: 2px dashed var(--rialto-accent);
+  outline-offset: 2px;
+}
+
+.suggestionBadgePrimary,
+.suggestionBadge {
+  position: absolute;
+  transform: translate(-50%, -120%);
+  pointer-events: none;
+  padding: 0 var(--rialto-space-xs);
+  border-radius: var(--rialto-radius-default);
+  font-size: var(--rialto-text-xs);
+  font-weight: var(--rialto-weight-medium);
+  line-height: 1.4;
+}
+
+.suggestionBadgePrimary {
+  background: var(--rialto-accent);
+  color: var(--rialto-text-on-accent);
+}
+
+.suggestionBadge {
+  background: var(--rialto-surface);
+  color: var(--rialto-text-primary);
+  border: 1px solid var(--rialto-accent);
 }

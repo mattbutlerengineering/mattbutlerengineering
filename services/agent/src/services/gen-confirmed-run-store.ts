@@ -1,4 +1,4 @@
-import type { ConfirmedRunStore, StoredRun } from "../routes/gen-confirmed-runs.js";
+import type { ConfirmedRunStore, StoredRun } from "../lib/gen-confirmed-run-types.js";
 import { prisma } from "./database.js";
 
 /**

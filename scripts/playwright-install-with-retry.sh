@@ -33,10 +33,13 @@
 # scripts/__tests__/e2e-playwright-install-retry.test.mjs.
 set -uo pipefail
 
-if ! timeout -k 10 300 npx playwright install chromium; then
+# All three suites use Playwright's default headless Chromium, not a branded
+# channel or headed mode. `--only-shell` downloads chromium-headless-shell and
+# FFmpeg while skipping the unused full Chrome binary (#12722).
+if ! timeout -k 10 300 npx playwright install chromium --only-shell; then
   echo "browser download attempt 1 failed or timed out; retrying..."
   sleep 10
-  if ! timeout -k 10 300 npx playwright install chromium; then
+  if ! timeout -k 10 300 npx playwright install chromium --only-shell; then
     echo "::error::the Playwright browser download failed after 2 attempts (#10091)"
     exit 1
   fi

@@ -2,11 +2,13 @@ import { useState, useCallback, useEffect, useId, useMemo, useRef } from "react"
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { Button, Dialog, Input, Select, Stack, Text } from "@mattbutlerengineering/rialto";
+import { inferGuestUsualTableId, suggestTables } from "@mbe/availability";
 import { isValidGuestPhone } from "@mbe/types";
 import type {
   CreateReservationRequest,
   Guest,
   Occasion,
+  Reservation,
   SeatingPreference,
   Table,
 } from "@mbe/types";
@@ -35,12 +37,16 @@ import { createNewReservationChatAdapter } from "./new-reservation-chat-adapter.
 import { OccasionSeatingFields } from "./OccasionSeatingFields.js";
 import { OpenTimesStrip } from "./OpenTimesStrip.js";
 import { StaffCheckNotice } from "./StaffCheckNotice.js";
+import { TableSuggestionList } from "../seating/TableSuggestionList.js";
+import { toSuggestBookings } from "../seating/suggestion-reason.js";
 import styles from "./NewReservationDialog.module.css";
 
 interface NewReservationDialogProps {
   tables: Table[];
   venueId: string;
   defaultDate: string;
+  /** Existing reservations for booking-fit and section-balance table suggestions. */
+  reservations?: readonly Reservation[];
   /**
    * `defaultDate` is only a stand-in for the current service day: once the venue's config says
    * which day that is, an untouched date field moves to it. False when the date was chosen.
@@ -83,6 +89,7 @@ export function NewReservationDialog({
   tables,
   venueId,
   defaultDate,
+  reservations,
   followServiceDay = false,
   onConfirm,
   onClose,
@@ -90,6 +97,7 @@ export function NewReservationDialog({
   const { t } = useTranslation();
   const { timeZone, formatCalendarDate, formatLocalTime } = useVenueFormat();
   const api = useApiClient();
+  const [openedAt] = useState(() => new Date());
   // Guests the chat's validation resolved, so its commit can hand the same one to `handlePick`.
   const [chatGuestCache] = useState(() => new Map<string, Guest>());
   const [partySize, setPartySize] = useState(2);
@@ -230,6 +238,38 @@ export function NewReservationDialog({
     [tonight.serviceDate, tonight.config, tonight.rules, timeZone, date, startTime]
   );
   const isTableBlocked = blockedIds.has(tableId);
+
+  const suggestBookings = useMemo(
+    () => (bookingWindow ? toSuggestBookings(reservations) : []),
+    [bookingWindow, reservations]
+  );
+  const usualTableId = useMemo(
+    () => inferGuestUsualTableId(link?.guest.reservations),
+    [link?.guest.reservations]
+  );
+  const suggestions = useMemo(
+    () =>
+      suggestTables({
+        tables,
+        partySize,
+        at: bookingWindow ? new Date(bookingWindow.start) : openedAt,
+        durationMinutes: DEFAULT_DURATION_MINUTES,
+        bookings: suggestBookings,
+        blockedTableIds: blockedIds,
+        requireAvailableStatus: false,
+        preference: { seatingPreference, preferredTableId: usualTableId },
+      }),
+    [
+      tables,
+      partySize,
+      bookingWindow,
+      openedAt,
+      suggestBookings,
+      blockedIds,
+      seatingPreference,
+      usualTableId,
+    ]
+  );
 
   const tableOptions = availableTables.map((table) => ({
     value: table.id,
@@ -555,17 +595,26 @@ export function NewReservationDialog({
               {availableTables.length === 0 ? (
                 <Text color="secondary">{t("newReservation.noTables", { size: partySize })}</Text>
               ) : (
-                <FilledField filled={filled("tableId")} label={t("newReservation.table")}>
-                  <div ref={tableFieldRef}>
-                    <Select
-                      label={t("newReservation.table")}
-                      value={tableId}
-                      onChange={setTableId}
-                      disabled={isLoading}
-                      options={tableOptions}
-                    />
-                  </div>
-                </FilledField>
+                <>
+                  <FilledField filled={filled("tableId")} label={t("newReservation.table")}>
+                    <div ref={tableFieldRef}>
+                      <Select
+                        label={t("newReservation.table")}
+                        value={tableId}
+                        onChange={setTableId}
+                        disabled={isLoading}
+                        options={tableOptions}
+                      />
+                    </div>
+                  </FilledField>
+                  <TableSuggestionList
+                    suggestions={suggestions}
+                    tables={tables}
+                    selectedTableId={tableId}
+                    disabled={isLoading}
+                    onSelect={(chosen) => setTableId(chosen.id)}
+                  />
+                </>
               )}
 
               <OccasionSeatingFields

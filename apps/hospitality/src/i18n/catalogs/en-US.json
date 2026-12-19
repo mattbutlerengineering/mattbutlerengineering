@@ -1865,7 +1865,10 @@
     "errors": {
       "missingVenueSlug": "Online booking isn't available here. Please contact the venue directly to reserve.",
       "holdExpired": "Your hold has expired. Please select a new time.",
-      "reloadFailed": "Failed to reload availability"
+      "reloadFailed": "Failed to reload availability",
+      "paymentUnavailable": "This booking needs a deposit that can't be taken online. Please contact the venue to reserve.",
+      "paymentUnavailableCall": "This booking needs a deposit that can't be taken online. Please call {{phone}} to reserve.",
+      "paymentNotConfirmed": "Your card was authorized, but we couldn't confirm the booking yet. Please try again in a moment."
     }
   },
   "publicBooking": {
@@ -5640,6 +5643,31 @@
       "seat": "Seat",
       "seatLabel": "Seat {{name}}, party of {{size}}",
       "notSeatable": "{{name}} can't be seated: the reservation is no longer active."
+    }
+  },
+  "suggestedTable": {
+    "heading": "Suggested tables",
+    "forParty": "Suggested for {{name}} ({{size}})",
+    "topPick": "Top pick",
+    "runnerUp": "Runner-up",
+    "selectAria": "{{rank}}: {{table}} — {{reason}}",
+    "reason": {
+      "usualTable": "Guest's usual table",
+      "matchesPreference": "Matches {{preference}} preference",
+      "preferredSection": "In preferred section",
+      "exactFitQuietSection": "Exact fit · quieter section",
+      "exactFitClear": "Exact fit · open after",
+      "exactFitBeforeNext": "Exact fit · free {{minutes}} min before next booking",
+      "exactFit": "Exact fit",
+      "bestFitQuietSection_one": "Smallest fit (+{{count}} seat) · quieter section",
+      "bestFitQuietSection_other": "Smallest fit (+{{count}} seats) · quieter section",
+      "bestFitClear_one": "Smallest fit (+{{count}} seat) · open after",
+      "bestFitClear_other": "Smallest fit (+{{count}} seats) · open after",
+      "bestFitBeforeNext_one": "Smallest fit (+{{count}} seat) · {{minutes}} min before next booking",
+      "bestFitBeforeNext_other": "Smallest fit (+{{count}} seats) · {{minutes}} min before next booking",
+      "bestFit_one": "Smallest fit (+{{count}} seat)",
+      "bestFit_other": "Smallest fit (+{{count}} seats)",
+      "tightTurn": "Tight turn — next booking in {{minutes}} min"
     }
   }
 }

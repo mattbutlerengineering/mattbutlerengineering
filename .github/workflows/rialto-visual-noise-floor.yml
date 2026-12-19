@@ -77,7 +77,7 @@ jobs:
       # No rialto build step, matching the production job exactly: Storybook
       # serves the suite straight from source.
       - name: Install Playwright browsers
-        run: pnpm --dir packages/rialto exec playwright install --with-deps chromium
+        run: pnpm --dir packages/rialto exec playwright install --with-deps --only-shell chromium
 
       - name: Capture actuals (${{ matrix.leg }})
         # --update-snapshots=all WRITES every screenshot instead of comparing

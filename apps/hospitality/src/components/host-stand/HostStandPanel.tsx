@@ -29,6 +29,10 @@ export interface HostStandPanelProps {
   onPickUp?: (entry: WaitlistEntry) => void;
   /** The party currently picked up; its row is outlined. */
   pickedEntryId?: string;
+  /** The party whose suggested tables are highlighted on the floor plan. */
+  selectedPartyId?: string;
+  /** Host clicked a waiting or arriving party to view suggested tables for it. */
+  onSelectParty?: (party: { kind: "waitlist" | "arrival"; id: string }) => void;
   /** Seat on an arrival row (shown only when its table can take a party). Omitted = no action. */
   onSeatArrival?: (reservation: Reservation, table: Table | undefined) => void;
 }
@@ -43,6 +47,8 @@ export function HostStandPanel({
   onSeatAt,
   onPickUp,
   pickedEntryId,
+  selectedPartyId,
+  onSelectParty,
   onSeatArrival,
 }: HostStandPanelProps) {
   const { t } = useTranslation();
@@ -72,9 +78,22 @@ export function HostStandPanel({
 
   const handleRowKey = (event: KeyboardEvent<HTMLElement>, entry: WaitlistEntry) => {
     // Only the row itself: Space on the menu inside it belongs to the menu.
-    if (event.target !== event.currentTarget || event.key !== " " || !onPickUp) return;
-    event.preventDefault();
-    onPickUp(entry);
+    if (event.target !== event.currentTarget) return;
+    if (event.key === " " && onPickUp) {
+      event.preventDefault();
+      onPickUp(entry);
+    } else if (event.key === "Enter" && onSelectParty) {
+      event.preventDefault();
+      onSelectParty({ kind: "waitlist", id: entry.id });
+    }
+  };
+
+  const handleArrivalKey = (event: KeyboardEvent<HTMLElement>, reservation: Reservation) => {
+    if (event.target !== event.currentTarget || !onSelectParty) return;
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      onSelectParty({ kind: "arrival", id: reservation.id });
+    }
   };
 
   return (
@@ -106,7 +125,13 @@ export function HostStandPanel({
                 }
                 data-testid={`waitlist-row-${entry.id}`}
                 data-picked={entry.id === pickedEntryId ? "" : undefined}
+                data-selected={entry.id === selectedPartyId ? "" : undefined}
                 onKeyDown={(event) => handleRowKey(event, entry)}
+                onClick={
+                  onSelectParty
+                    ? () => onSelectParty({ kind: "waitlist", id: entry.id })
+                    : undefined
+                }
                 className={[
                   styles.row,
                   onSeatDragStart ? styles.draggable : "",
@@ -159,24 +184,42 @@ export function HostStandPanel({
             const table = tables.find((candidate) => candidate.id === r.tableId);
             const name = r.guestName ?? t("hostStand.panel.unnamed");
             return (
-              <li key={r.id} className={styles.row}>
-                <Text className={styles.name} data-truncate>
-                  {name}
-                </Text>
-                <Text color="secondary">{t("hostStand.panel.party", { count: r.partySize })}</Text>
-                <Text color="secondary">{fmt.formatTime(r.startTime)}</Text>
-                {onSeatArrival && table && canSeat(r, table) && (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="secondary"
-                    className={styles.action}
-                    aria-label={t("hostStand.arrival.seatLabel", { name, size: r.partySize })}
-                    onClick={() => onSeatArrival(r, table)}
-                  >
-                    {t("hostStand.arrival.seat")}
-                  </Button>
-                )}
+              <li key={r.id}>
+                <div
+                  role={onSelectParty ? "group" : undefined}
+                  tabIndex={onSelectParty ? 0 : undefined}
+                  className={[styles.row, onSelectParty ? styles.focusable : ""]
+                    .filter(Boolean)
+                    .join(" ")}
+                  data-selected={r.id === selectedPartyId ? "" : undefined}
+                  onKeyDown={onSelectParty ? (event) => handleArrivalKey(event, r) : undefined}
+                  onClick={
+                    onSelectParty ? () => onSelectParty({ kind: "arrival", id: r.id }) : undefined
+                  }
+                >
+                  <Text className={styles.name} data-truncate>
+                    {name}
+                  </Text>
+                  <Text color="secondary">
+                    {t("hostStand.panel.party", { count: r.partySize })}
+                  </Text>
+                  <Text color="secondary">{fmt.formatTime(r.startTime)}</Text>
+                  {onSeatArrival && table && canSeat(r, table) && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      className={styles.action}
+                      aria-label={t("hostStand.arrival.seatLabel", { name, size: r.partySize })}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        onSeatArrival(r, table);
+                      }}
+                    >
+                      {t("hostStand.arrival.seat")}
+                    </Button>
+                  )}
+                </div>
               </li>
             );
           })}

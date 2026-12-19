@@ -14,6 +14,8 @@ vi.mock("./database.js", async () => {
       venue: { findUnique: vi.fn() },
       table: { findUnique: vi.fn() },
       reservationHold: { findUnique: vi.fn() },
+      // A hold with no deposit: the confirm looks one up whether or not it is required (ADR-040).
+      deposit: { findUnique: vi.fn().mockResolvedValue(null) },
       $transaction: vi.fn(),
     },
   });

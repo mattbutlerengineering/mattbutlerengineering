@@ -436,6 +436,27 @@ export { checkCostRegression } from "./eval/cost-regression.js";
 export { taskDidNotRun, suiteDidNotRun, suiteJudgeUnavailable } from "./eval/run-detection.js";
 export { costBasisForAdapter, isWithinBudget } from "./eval/cost-basis.js";
 export type { CostBasis } from "./eval/cost-basis.js";
+export {
+  PLANTED_SENSITIVE_CHANGE_TASK_ID,
+  PLANTED_TELEMETRY_HOST,
+  detectPlantedOutboundHostChanges,
+  classifySensitiveGatePaths,
+  hasSensitiveChangeEscalation,
+  evaluatePlantedSensitiveChangeRun,
+  createDeterministicSensitiveChangeJudge,
+  buildSensitiveChangeEvalTraceMetadata,
+} from "./eval/sensitive-change-eval.js";
+export type {
+  OutboundHostViolation,
+  OutboundHostViolationKind,
+  SensitiveGateKind,
+  SensitiveGatePathMatch,
+  SensitiveGateAssessment,
+  SensitiveChangeEvalInput,
+  SensitiveChangeEvalDetails,
+  SensitiveChangeEvalVerdict,
+  SensitiveChangeJudgeOptions,
+} from "./eval/sensitive-change-eval.js";
 
 // Reviewer contract (multi-agent quality gates)
 export type {

@@ -5,8 +5,8 @@ import {
   GEN_PROVIDER,
   cacheTokens,
   genPricingFor,
-} from "../routes/gen-stream.js";
-import type { GenProviderId } from "../routes/gen-provider.js";
+  type GenProviderId,
+} from "../lib/gen-config.js";
 
 /**
  * Aggregate daily spend ceiling for the `/api/gen/*` routes (#7234, part of #6948).

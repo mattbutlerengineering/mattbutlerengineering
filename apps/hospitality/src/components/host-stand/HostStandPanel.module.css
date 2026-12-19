@@ -59,6 +59,10 @@
   outline-offset: 2px;
 }
 
+.row[data-selected] {
+  border-color: var(--rialto-accent);
+}
+
 /* "Seat at…" and Seat: a 44px target, wrapping under the row on a narrow panel. */
 .action {
   min-block-size: 2.75rem;
