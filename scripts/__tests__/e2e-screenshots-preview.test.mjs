@@ -113,7 +113,9 @@ describe("hospitality E2E web server by workflow (#10009)", () => {
     const builds = steps(screenshots).map((s) => String(s.run ?? ""));
     expect(builds.some((r) => r.includes("@mbe/hospitality^..."))).toBe(true);
     expect(builds.some((r) => /@mbe\/hospitality\.\.\./.test(r))).toBe(false);
-    expect(builds.some((r) => /\btsc -b\b/.test(r))).toBe(true);
+    expect(builds.some((r) => /pnpm --dir apps\/hospitality typecheck:build\b/.test(r))).toBe(true);
+    const pkg = JSON.parse(read("../../apps/hospitality/package.json"));
+    expect(pkg.scripts["typecheck:build"]).toBe("tsc -b");
   });
 
   it("sets the opt-in on the same step that holds the VITE_* build env", () => {

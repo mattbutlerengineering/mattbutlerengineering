@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "lint": "eslint src/ e2e/ --cache --cache-strategy content",
     "typecheck": "tsc --noEmit -p tsconfig.test.json && tsc --noEmit -p tsconfig.e2e.json",
+    "typecheck:build": "tsc -b",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "test:watch": "vitest",

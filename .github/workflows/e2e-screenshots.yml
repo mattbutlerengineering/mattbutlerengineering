@@ -125,9 +125,10 @@ jobs:
           browser_pid=$!
           status=0
           # Preview's webServer runs `vite build` with the test step's VITE_* env.
-          # Build workspace `dist/` dependencies and run `tsc -b` here without a
-          # duplicate throwaway `vite build` (#12715, #12753).
-          (pnpm build --filter '@mbe/hospitality^...' && pnpm --dir apps/hospitality exec tsc -b) || status=1
+          # Build workspace `dist/` dependencies and run `tsc -b` (via the
+          # package script so Knip sees `typescript` in `@mbe/hospitality`)
+          # without a duplicate throwaway `vite build` (#12715, #12753).
+          (pnpm build --filter '@mbe/hospitality^...' && pnpm --dir apps/hospitality typecheck:build) || status=1
           wait "$browser_pid" || status=1
           exit "$status"
       - name: Verify E2E secrets
