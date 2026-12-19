@@ -20,7 +20,7 @@ import {
   GEN_WRITE_FAILURE_LIMIT,
   GEN_DEGRADED_PROBE_MS,
 } from "./gen-spend-ceiling.js";
-import { GEN_MAX_OUTPUT_TOKENS } from "../routes/gen-stream.js";
+import { GEN_MAX_OUTPUT_TOKENS } from "../lib/gen-config.js";
 
 beforeEach(() => {
   vi.clearAllMocks();

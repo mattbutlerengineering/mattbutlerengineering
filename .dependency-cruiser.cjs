@@ -130,9 +130,9 @@ module.exports = {
     },
     {
       name: "services-not-to-routes",
-      severity: "warn",
+      severity: "error",
       comment:
-        "Routes are the top layer of a service (HTTP adapters). Business logic in src/services must not import from src/routes — move the shared helper down into src/lib or src/services. Warn while the known hits are cleaned up.",
+        "Routes are the top layer of a service (HTTP adapters). Business logic in src/services must not import from src/routes — move the shared helper down into src/lib or src/services.",
       from: { path: "^services/([^/]+)/src/services/", pathNot: TEST_PATHS },
       to: { path: "^services/$1/src/routes/" },
     },
