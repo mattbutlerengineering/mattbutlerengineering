@@ -246,9 +246,6 @@ jobs:
       - name: Build the app's and services' workspace dependencies (dist exports)
         run: pnpm build --filter '@mbe/hospitality^...' --filter '@mbe/users-service^...' --filter '@mbe/reservations-service^...'
 
-      - name: Install Playwright
-        run: bash scripts/playwright-install-with-retry.sh
-
       # Apply migrations so the services boot against a real, up-to-date schema.
       - name: Apply migrations (users)
         run: pnpm --filter @mbe/users-service db:migrate:deploy
@@ -282,6 +279,13 @@ jobs:
         run: |
           pnpm --filter @mbe/users-service dev > /tmp/users-api.log 2>&1 &
           pnpm --filter @mbe/reservations-service dev > /tmp/reservations-api.log 2>&1 &
+
+      # The browser download runs while the services boot (#12722): it needs
+      # neither, and the bounded retry script is unchanged. The Redis PING,
+      # DB-backed health gates and Auth0 preflight below still all run before
+      # any test starts.
+      - name: Install Playwright
+        run: bash scripts/playwright-install-with-retry.sh
 
       # Verify Redis answers a real PING before gating on the backend: the
       # reservations job worker opens its BullMQ consumer at onReady, and a
