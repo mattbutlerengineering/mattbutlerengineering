@@ -1,7 +1,7 @@
 import type { PrismaClient } from "../generated/prisma/index.js";
 import { inVenueTransaction } from "./in-venue-transaction.js";
 import { planVenueMigration, writeAvailabilityConfig } from "./availability-migration.js";
-import { SEED_VENUES } from "../test/seed-venues.js";
+import { SEED_VENUES } from "../data/seed-venues.js";
 
 /** Canonical public demo venue: `GET /api/v1/venues/by-slug/demo-bistro` must resolve in production (#9334). */
 export const DEMO_VENUE_SLUG = "demo-bistro";

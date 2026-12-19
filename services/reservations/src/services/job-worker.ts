@@ -8,7 +8,7 @@ import type {
   ReminderPayload,
   WaitlistExpiryPayload,
 } from "../jobs/index.js";
-import { PartialDeliveryError } from "../notifications/index.js";
+import { InvalidRecipientError, PartialDeliveryError } from "../notifications/index.js";
 import type {
   BookingNotificationInput,
   ReminderChannel,
@@ -138,6 +138,14 @@ export function createReservationJobHandlers(deps: ReservationJobHandlerDeps): J
           await ctx.updateData({
             deliveredChannels: [...new Set([...alreadyDelivered, ...err.deliveredChannels])],
           });
+        }
+        if (err instanceof InvalidRecipientError) {
+          // The provider refused the address itself; every retry would fail the same way.
+          deps.logger.warn(
+            { reservationId: payload.reservationId, venueId: payload.venueId },
+            "Reminder not sent: provider rejected the recipient address; not retrying"
+          );
+          throw new UnrecoverableError(err.message);
         }
         throw err;
       }

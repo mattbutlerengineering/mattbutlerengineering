@@ -399,6 +399,15 @@ export const TEMPLATES: readonly Template[] = [
       "Covers report for a restaurant with a DateRangePicker to choose the start and end date of the period, a Table of covers served per day inside that range, and a Stat showing the total covers for the period",
   },
 
+  {
+    id: "cited-answer",
+    title: "Cited Answer",
+    description: "An assistant's reply about last night's service, each claim cited to its record",
+    category: "Data Display",
+    prompt:
+      "Assistant reply for a restaurant manager asking about last night's no-shows, a short answer in a Card where each claim ends with a numbered SourceChip that opens the booking record behind it, such as the party that did not arrive and the deposit that was kept",
+  },
+
   // Forms (continued)
   {
     id: "menu-item-editor",

@@ -6,6 +6,7 @@ tools:
   - Grep
   - Glob
   - Bash
+model: haiku
 ---
 
 You are a dependency update reviewer for a pnpm monorepo with 14 packages, 3 services, and 4 apps.

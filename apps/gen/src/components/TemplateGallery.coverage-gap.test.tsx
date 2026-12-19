@@ -23,7 +23,7 @@ describe("TEMPLATES name GuestCards, ReservationList and Navbar", () => {
     expect(hits.map((t) => t.id)).toHaveLength(1);
   });
 
-  it("keeps the template count at 44", () => {
-    expect(TEMPLATES).toHaveLength(44);
+  it("keeps the template count at 45", () => {
+    expect(TEMPLATES).toHaveLength(45);
   });
 });

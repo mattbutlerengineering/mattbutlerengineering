@@ -16,7 +16,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { FastifyBaseLogger } from "fastify";
 import type { Reservation, Venue } from "@mbe/types";
 import { UnrecoverableError } from "bullmq";
-import { PartialDeliveryError } from "../notifications/index.js";
+import { InvalidRecipientError, PartialDeliveryError } from "../notifications/index.js";
 import { ClosureRefundPermanentError } from "./closure-refund.js";
 
 interface JobsModuleShape {
@@ -395,6 +395,25 @@ describe("reservations JobWorker wiring — schedule → dequeue → deliver", (
     expect(deps.dispatcher.sendBookingReminder.mock.calls[1]![2]).toEqual({
       skipChannels: ["email"],
     });
+  });
+
+  it("reminder with an invalid recipient fails permanently (UnrecoverableError), so BullMQ does not retry", async () => {
+    const deps = makeDeps();
+    deps.dispatcher.sendBookingReminder.mockRejectedValue(
+      new InvalidRecipientError("Resend send failed (validation_error): Invalid `to` field.")
+    );
+    new JobWorker({
+      redisUrl: "redis://localhost:6379",
+      handlers: createReservationJobHandlers(deps),
+    });
+
+    await expect(
+      bus.processor!({ name: JOB_TYPES.BOOKING_REMINDER, data: { ...reminderPayload } })
+    ).rejects.toBeInstanceOf(UnrecoverableError);
+    expect(deps.logger.warn).toHaveBeenCalledWith(
+      expect.objectContaining({ reservationId: "res_1", venueId: "venue_1" }),
+      expect.any(String)
+    );
   });
 
   it("reminder handler skips delivery when the reservation is gone (no pointless retry)", async () => {

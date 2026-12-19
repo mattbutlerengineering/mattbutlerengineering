@@ -75,19 +75,19 @@ describe("budget-calculator", () => {
 
   describe("resolveModel", () => {
     it("returns haiku for simple tasks", () => {
-      expect(resolveModel("fix typo")).toBe("claude-haiku-4-5-20251001");
+      expect(resolveModel("fix typo")).toBe("claude-haiku-5-5");
     });
 
     it("returns sonnet for complex tasks", () => {
-      expect(resolveModel("architect new system")).toBe("claude-sonnet-5");
+      expect(resolveModel("architect new system")).toBe("claude-sonnet-5-5");
     });
 
     it("returns sonnet for standard tasks", () => {
-      expect(resolveModel("update logic")).toBe("claude-sonnet-5");
+      expect(resolveModel("update logic")).toBe("claude-sonnet-5-5");
     });
 
     it("returns haiku for bump tasks", () => {
-      expect(resolveModel("bump dependencies")).toBe("claude-haiku-4-5-20251001");
+      expect(resolveModel("bump dependencies")).toBe("claude-haiku-5-5");
     });
   });
 

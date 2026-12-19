@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import type { Reservation } from "@mbe/types";
+import { InvalidRecipientError } from "../notifications/index.js";
 import { runEffects } from "./run.js";
 import { planEffects } from "./plan.js";
 import { createInMemoryEvents, createInMemoryJobs, createInMemoryMessaging } from "./in-memory.js";
@@ -152,6 +153,24 @@ describe("runEffects — executor", () => {
       port: "messaging",
       kind: "booking-modified",
     });
+  });
+
+  it("an invalid-recipient failure is logged with context but not reported as an error", async () => {
+    const { ports, logger } = setup();
+    const report = vi.fn();
+    ports.messaging = {
+      send: vi.fn().mockRejectedValue(new InvalidRecipientError("Invalid `to` field")),
+    };
+    await runEffects([modified("background", "log")], ports, logger, {
+      transition: "modified",
+      report,
+    });
+    await flush();
+    expect(report).not.toHaveBeenCalled();
+    expect(logger.error).toHaveBeenCalledWith(
+      expect.objectContaining({ reservationId: "res-1" }),
+      expect.any(String)
+    );
   });
 
   it("a background job failure is reported with its job type, not only the op", async () => {

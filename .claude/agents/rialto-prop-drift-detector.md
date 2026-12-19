@@ -2,6 +2,7 @@
 name: rialto-prop-drift-detector
 description: "Diffs rialto tests' component prop usage against each component's exported `*Props` interface. Use when `packages/rialto/src/components/**` changes, or when tests in `packages/rialto/src/test/**` or `packages/rialto/src/**/*.test.tsx` reference rialto components."
 tools: Read, Grep, Glob, Bash
+model: haiku
 ---
 
 ## Background

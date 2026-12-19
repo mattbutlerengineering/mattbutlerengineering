@@ -69,9 +69,9 @@ test.describe("Chat offers a prefilled form", () => {
 
     const dialog = page.getByRole("dialog", { name: /new reservation/i });
     await expect(dialog).toBeVisible();
-    await expect(dialog.getByLabel("Guest Name")).toHaveValue("Lee");
+    await expect(dialog.getByLabel("Guest Name", { exact: true })).toHaveValue("Lee");
     await expect(dialog.getByLabel("Date", { exact: true })).toHaveValue(date);
-    await expect(dialog.getByLabel("Start Time")).toHaveValue(OPEN_TIME);
+    await expect(dialog.getByLabel("Start Time", { exact: true })).toHaveValue(OPEN_TIME);
     await expect(dialog.getByRole("group", { name: /, filled from chat$/ })).not.toHaveCount(0);
     // The user saves in the form: the dialog is still open and nothing was posted.
     await expect(dialog.getByRole("button", { name: /book|save|create/i }).first()).toBeVisible();
