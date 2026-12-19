@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures.js";
+import { advancePerformanceClock } from "./helpers/performance-clock.js";
 import { localDay } from "./local-day.js";
 import { waitForPageIdle } from "./pages/page-idle.js";
 import { TimelinePage } from "./pages/timeline-page.js";
@@ -25,6 +26,8 @@ async function openPaletteAndClickItsIcon(page: Page) {
   await expect(palette(page)).toBeVisible();
   // The icon is hidden from assistive tech, so click where it is drawn: just left of the input.
   const search = new TimelinePage(page).paletteSearch;
+  await expect(search).toBeVisible();
+  await expect(search).toBeFocused();
   const box = (await search.boundingBox())!;
   await page.mouse.click(box.x - 12, box.y + box.height / 2);
   await expect(search).not.toBeFocused();
@@ -55,6 +58,22 @@ async function holdWrite(page: Page, url: RegExp, method: string) {
     });
   });
   return { release, sent: () => sent };
+}
+
+/** Holds matching GET /api/v1/reservations?... refetches until `release` lets them proceed. */
+async function holdRefetch(page: Page) {
+  let release = () => {};
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let held = 0;
+  await page.route(/\/api\/v1\/reservations\?/, async (route) => {
+    if (route.request().method() !== "GET") return route.fallback();
+    held += 1;
+    await gate;
+    return route.fallback();
+  });
+  return { release, held: () => held };
 }
 
 test.describe("A focus request the Host has moved on from (#8047 item 1)", () => {
@@ -98,14 +117,15 @@ test.describe("A focus request the Host has moved on from (#8047 item 1)", () =>
   });
 
   test("a Host who touched nothing still gets an 11 s refetch landing", async ({ mockedPage }) => {
-    test.setTimeout(60_000);
     await loadTimeline(mockedPage);
-    await mockedPage.route(/\/api\/v1\/reservations\?/, async (route) => {
-      await new Promise((resolve) => setTimeout(resolve, 11_000));
-      await route.fallback();
-    });
+    const refetch = await holdRefetch(mockedPage);
     await new TimelinePage(mockedPage).seatWalkInNow();
-    await expect(walkInBlock(mockedPage)).toBeFocused({ timeout: 20_000 });
+    await expect(mockedPage.getByRole("dialog", { name: "Seat walk-in" })).toHaveCount(0);
+    await expect.poll(refetch.held).toBeGreaterThan(0);
+    await expect(walkInBlock(mockedPage)).toHaveCount(0);
+    await advancePerformanceClock(mockedPage, 11_000);
+    refetch.release();
+    await expect(walkInBlock(mockedPage)).toBeFocused();
   });
 });
 
@@ -188,13 +208,12 @@ test.describe("The walk-in's block arriving behind the palette (#8047 item 3)", 
     mockedPage,
   }) => {
     await loadTimeline(mockedPage);
-    await mockedPage.route(/\/api\/v1\/reservations\?/, async (route) => {
-      await new Promise((resolve) => setTimeout(resolve, 3_000));
-      await route.fallback();
-    });
+    const refetch = await holdRefetch(mockedPage);
     await new TimelinePage(mockedPage).seatWalkInNow();
     await expect(mockedPage.getByRole("dialog", { name: "Seat walk-in" })).toHaveCount(0);
+    await expect.poll(refetch.held).toBeGreaterThan(0);
     await openPaletteAndClickItsIcon(mockedPage);
+    refetch.release();
 
     await expectBlockLeftAlone(mockedPage);
   });

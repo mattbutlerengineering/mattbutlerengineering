@@ -120,6 +120,7 @@ export default defineConfig({
     "**/mid-month-clock.test.ts",
     "**/workflow-coverage.test.ts",
     "**/cancelled-message-locator.test.ts",
+    "**/timeline-stale-focus.test.ts",
     "**/ui-quality-invite-mock.test.ts",
     "**/ui-quality-proposal-mock.test.ts",
     "**/launch-demo/*.test.ts",
