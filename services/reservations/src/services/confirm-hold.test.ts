@@ -23,6 +23,7 @@ vi.mock("./database.js", async () => {
       guest: {
         findFirst: vi.fn(),
       },
+      deposit: { findUnique: vi.fn().mockResolvedValue(null) },
       $transaction: vi.fn(),
     },
   });

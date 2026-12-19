@@ -183,7 +183,10 @@ export const publicHoldRoutes: FastifyPluginAsync = async (fastify) => {
         // owning session may, the same proof `release` itself checks.
         const hold = await holdService.getById(holdId);
         if (hold?.venueId === venueId && hold.sessionId === sessionId) {
-          await holdDepositVoider.onHoldsExpiring([{ id: holdId, venueId }]);
+          const released = await holdDepositVoider.onHoldsExpiring([{ id: holdId, venueId }]);
+          // A deposit that could not be released stays reachable through its hold row, which
+          // lapses by itself and is swept again: keep the row rather than strand the intent.
+          if (!released.includes(holdId)) return reply.status(204).send();
         }
 
         const released = await holdService.release(holdId, sessionId);

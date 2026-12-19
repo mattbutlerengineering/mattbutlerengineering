@@ -1315,6 +1315,20 @@ describe("DELETE /public/v1/venues/:slug/holds/:holdId releases the hold's depos
     expect(holdService.release).toHaveBeenCalledWith("hold_1", "sess_1");
   });
 
+  it("keeps the hold, and so the deposit's only door, when the deposit could not be released", async () => {
+    vi.mocked(holdService.getById).mockResolvedValueOnce(mockHold);
+    depositService.getByHoldId.mockRejectedValueOnce(new Error("stripe down"));
+
+    const response = await app.inject({
+      method: "DELETE",
+      url: "/public/v1/venues/the-oak-table/holds/hold_1",
+      headers: { "x-session-id": "sess_1" },
+    });
+
+    expect(response.statusCode).toBe(204);
+    expect(holdService.release).not.toHaveBeenCalled();
+  });
+
   it("leaves another session's hold deposit alone", async () => {
     vi.mocked(holdService.getById).mockResolvedValueOnce(mockHold);
     vi.mocked(holdService.release).mockResolvedValueOnce(false);

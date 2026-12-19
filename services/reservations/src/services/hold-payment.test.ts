@@ -47,35 +47,62 @@ describe("hold payment lifecycle", () => {
     vi.clearAllMocks();
     vi.useFakeTimers();
     vi.setSystemTime(NOW);
-    handler.mockResolvedValue(undefined);
+    handler.mockImplementation(async (holds: { id: string }[]) => holds.map((h) => h.id));
     setHoldExpiryHandler(handler);
   });
 
   afterEach(() => {
     vi.useRealTimers();
-    setHoldExpiryHandler(async () => undefined);
+    setHoldExpiryHandler(async (holds) => holds.map((h) => h.id));
   });
 
   describe("extendForPayment", () => {
-    it("resets expiry to 10 minutes from now for the owning session of a live hold", async () => {
+    const until = new Date(NOW.getTime() + 10 * 60 * 1000);
+
+    it("moves a live hold's expiry to the given time for the owning session", async () => {
       vi.mocked(prisma.reservationHold.updateMany).mockResolvedValueOnce({ count: 1 } as never);
       vi.mocked(prisma.reservationHold.findUnique).mockResolvedValueOnce(
-        makePrismaHold({ expiresAt: new Date(NOW.getTime() + 10 * 60 * 1000) }) as never
+        makePrismaHold({ expiresAt: until }) as never
       );
 
-      const hold = await holdService.extendForPayment("hold-1", "session-abc");
+      const hold = await holdService.extendForPayment("hold-1", "session-abc", until);
 
       expect(prisma.reservationHold.updateMany).toHaveBeenCalledWith({
-        where: { id: "hold-1", sessionId: "session-abc", expiresAt: { gt: NOW } },
-        data: { expiresAt: new Date(NOW.getTime() + 10 * 60 * 1000) },
+        where: { id: "hold-1", sessionId: "session-abc", expiresAt: { gt: NOW, lt: until } },
+        data: { expiresAt: until },
       });
-      expect(hold?.expiresAt).toBe(new Date(NOW.getTime() + 10 * 60 * 1000).toISOString());
+      expect(hold?.expiresAt).toBe(until.toISOString());
     });
 
-    it("returns null and extends nothing when the hold already ran out", async () => {
+    it("is idempotent: a repeat finds the hold already at that time and still returns it", async () => {
       vi.mocked(prisma.reservationHold.updateMany).mockResolvedValueOnce({ count: 0 } as never);
+      vi.mocked(prisma.reservationHold.findUnique).mockResolvedValueOnce(
+        makePrismaHold({ expiresAt: until }) as never
+      );
 
-      expect(await holdService.extendForPayment("hold-1", "session-abc")).toBeNull();
+      const hold = await holdService.extendForPayment("hold-1", "session-abc", until);
+
+      expect(hold?.expiresAt).toBe(until.toISOString());
+    });
+
+    it("returns null when the hold already ran out", async () => {
+      vi.mocked(prisma.reservationHold.updateMany).mockResolvedValueOnce({ count: 0 } as never);
+      vi.mocked(prisma.reservationHold.findUnique).mockResolvedValueOnce(
+        makePrismaHold({ expiresAt: new Date(NOW.getTime() - 1000) }) as never
+      );
+
+      expect(await holdService.extendForPayment("hold-1", "session-abc", until)).toBeNull();
+    });
+
+    it("returns null for a hold that is gone or belongs to another session", async () => {
+      vi.mocked(prisma.reservationHold.updateMany).mockResolvedValue({ count: 0 } as never);
+      vi.mocked(prisma.reservationHold.findUnique).mockResolvedValueOnce(null as never);
+      expect(await holdService.extendForPayment("hold-1", "session-abc", until)).toBeNull();
+
+      vi.mocked(prisma.reservationHold.findUnique).mockResolvedValueOnce(
+        makePrismaHold({ sessionId: "someone-else" }) as never
+      );
+      expect(await holdService.extendForPayment("hold-1", "session-abc", until)).toBeNull();
     });
   });
 
@@ -94,22 +121,51 @@ describe("hold payment lifecycle", () => {
       );
     });
 
-    it("hands every expired hold to the handler before cleanupExpired deletes them", async () => {
+    it("keeps the hold row when its deposit could not be released, so the next read retries", async () => {
+      handler.mockResolvedValueOnce([]);
+      vi.mocked(prisma.reservationHold.findUnique).mockResolvedValueOnce(
+        makePrismaHold({ expiresAt: new Date(NOW.getTime() - 1000) }) as never
+      );
+
+      expect(await holdService.getById("hold-1")).toBeNull();
+
+      expect(prisma.reservationHold.delete).not.toHaveBeenCalled();
+    });
+
+    it("deletes only the expired holds whose release succeeded, by id", async () => {
       vi.mocked(prisma.reservationHold.findMany).mockResolvedValueOnce([
         { id: "hold-1", venueId: "venue-1" },
         { id: "hold-2", venueId: "venue-2" },
       ] as never);
-      vi.mocked(prisma.reservationHold.deleteMany).mockResolvedValueOnce({ count: 2 } as never);
+      handler.mockResolvedValueOnce(["hold-1"]);
+      vi.mocked(prisma.reservationHold.deleteMany).mockResolvedValueOnce({ count: 1 } as never);
 
-      expect(await holdService.cleanupExpired()).toBe(2);
+      expect(await holdService.cleanupExpired()).toBe(1);
 
       expect(handler).toHaveBeenCalledWith([
         { id: "hold-1", venueId: "venue-1" },
         { id: "hold-2", venueId: "venue-2" },
       ]);
+      expect(prisma.reservationHold.deleteMany).toHaveBeenCalledWith({
+        where: { id: { in: ["hold-1"] } },
+      });
       expect(handler.mock.invocationCallOrder[0]).toBeLessThan(
         vi.mocked(prisma.reservationHold.deleteMany).mock.invocationCallOrder[0]!
       );
+    });
+
+    it("works through a capped batch, oldest first", async () => {
+      vi.mocked(prisma.reservationHold.findMany).mockResolvedValueOnce([] as never);
+      vi.mocked(prisma.reservationHold.deleteMany).mockResolvedValueOnce({ count: 0 } as never);
+
+      await holdService.cleanupExpired();
+
+      expect(prisma.reservationHold.findMany).toHaveBeenCalledWith({
+        where: { expiresAt: { lt: NOW } },
+        select: { id: true, venueId: true },
+        orderBy: { expiresAt: "asc" },
+        take: 50,
+      });
     });
   });
 });

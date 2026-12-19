@@ -4,6 +4,9 @@ import { createProblemDetails, publicDepositBodyJsonSchema } from "@mbe/types";
 import { calculateDepositAmount } from "../services/deposit.js";
 import { rebookRequiresDeposit } from "../services/manage-rebook-deps.js";
 import { StripeOperationError } from "../services/stripe.js";
+import { createHoldDepositVoider } from "../services/hold-deposit.js";
+import { PAYMENT_HOLD_MINUTES } from "../services/hold-expiry.js";
+import type { Deposit } from "../generated/prisma/index.js";
 import { publicVenueScoped } from "./public-venue-scope.js";
 
 interface CreatePublicPaymentIntentBody {
@@ -376,10 +379,16 @@ async function createHoldDeposit(
     reply
       .status(409)
       .send(createProblemDetails(409, "Conflict", "A deposit already exists for this booking."));
-  if (await depositService.getByHoldId(holdId)) return conflict();
-
   const amountCents = calculateDepositAmount(policy, hold.partySize);
   const currency = policy.currencyCode.toLowerCase();
+  // A deposit already on this hold is a retry only while it is still unpaid and for the same
+  // amount; anything else is a conflict.
+  const isRetry = (deposit: Deposit | null): deposit is Deposit =>
+    deposit !== null && deposit.status === "pending" && deposit.amountCents === amountCents;
+  let deposit = await depositService.getByHoldId(holdId);
+  if (deposit && !isRetry(deposit)) return conflict();
+
+  // Same idempotency key on a retry: Stripe hands back the same PaymentIntent and its secret.
   const opened = await openIntent(fastify, request, reply, {
     keyBase: `hold-${holdId}`,
     amountCents,
@@ -390,24 +399,43 @@ async function createHoldDeposit(
   });
   if (!opened) return reply;
 
-  let deposit;
-  try {
-    deposit = await depositService.create({
-      holdId,
-      amountCents,
-      currency,
-      stripePaymentIntentId: opened.paymentIntent.id,
-      stripeCustomerId: opened.stripeCustomerId,
-    });
-  } catch (err) {
-    // The racing request owns the (idempotent, same) intent and the one extension.
-    if (isUniqueViolation(err)) return conflict();
-    throw err;
+  if (!deposit) {
+    try {
+      deposit = await depositService.create({
+        holdId,
+        amountCents,
+        currency,
+        stripePaymentIntentId: opened.paymentIntent.id,
+        stripeCustomerId: opened.stripeCustomerId,
+      });
+    } catch (err) {
+      if (!isUniqueViolation(err)) throw err;
+      // A racing request created it first, on the same intent: this one is a retry of it.
+      const racing = await depositService.getByHoldId(holdId);
+      if (!isRetry(racing)) return conflict();
+      deposit = racing;
+    }
   }
 
-  const extended = await holdService.extendForPayment(holdId, hold.sessionId);
+  // The one extension is a fixed time derived from the deposit row, so repeating it (a retry, a
+  // race, a request that died between the create and this write) never extends further.
+  const extended = await holdService.extendForPayment(
+    holdId,
+    hold.sessionId,
+    new Date(deposit.createdAt.getTime() + PAYMENT_HOLD_MINUTES * 60 * 1000)
+  );
   if (!extended) {
-    // The hold ran out between the read and now; expiry cancels the intent and drops the row.
+    // The hold ran out before it could be extended: cancel the intent now rather than leave the
+    // guest a payable intent for a table they no longer hold.
+    try {
+      await createHoldDepositVoider({
+        deposits: depositService,
+        payments: fastify.payments,
+        logger: request.log,
+      }).voidDeposit(deposit.id);
+    } catch (err) {
+      request.log.warn({ err, holdId }, "could not cancel the intent of a hold that ran out");
+    }
     return reply
       .status(404)
       .send(createProblemDetails(404, "Not Found", "Hold not found or expired."));

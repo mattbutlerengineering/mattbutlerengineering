@@ -93,7 +93,11 @@ const reservationRow = (hold: ReturnType<typeof makeHold>) => ({
   updatedAt: NOW,
 });
 
-function makeTx(create: ReturnType<typeof vi.fn>, depositUpdateMany = vi.fn()) {
+function makeTx(
+  create: ReturnType<typeof vi.fn>,
+  depositUpdateMany = vi.fn(),
+  holdDelete = vi.fn().mockResolvedValue(undefined)
+) {
   depositUpdateMany.mockResolvedValue({ count: 1 });
   return {
     $executeRawUnsafe: vi.fn().mockResolvedValue(0),
@@ -109,7 +113,7 @@ function makeTx(create: ReturnType<typeof vi.fn>, depositUpdateMany = vi.fn()) {
     reservationHold: {
       findFirst: vi.fn().mockResolvedValue(null),
       findMany: vi.fn().mockResolvedValue([]),
-      delete: vi.fn().mockResolvedValue(undefined),
+      delete: holdDelete,
     },
     deposit: { updateMany: depositUpdateMany },
   };
@@ -186,24 +190,69 @@ describe("confirmHold: deposit before confirm (ADR-040)", () => {
     expect(first).toMatchObject({ success: true, reservation: { status: "CONFIRMED" } });
     expect(link).toHaveBeenCalledWith({
       where: { id: "dep-1", reservationId: null },
-      data: { reservationId: "res-1" },
+      // holdId is cleared: the hold row is deleted next, and the RLS policy needs each id it
+      // carries to resolve to this venue.
+      data: { reservationId: "res-1", holdId: null },
     });
     expect(repeat).toMatchObject({ success: false, refusal: { kind: "hold_not_found" } });
     expect(create).toHaveBeenCalledTimes(1);
   });
 
-  it("does not look at deposits when none is required: behaviour unchanged", async () => {
+  it("confirms as before when none is required and the hold has no deposit", async () => {
     const hold = makeHold();
     const create = vi.fn().mockResolvedValue(reservationRow(hold));
+    const voidDeposit = vi.fn();
     vi.mocked(prisma.reservationHold.findUnique).mockResolvedValueOnce(hold as never);
+    vi.mocked(prisma.deposit.findUnique).mockResolvedValueOnce(null);
     vi.mocked(prisma.$transaction).mockImplementationOnce(
       async (fn: (tx: any) => Promise<unknown>) => fn(makeTx(create))
+    );
+
+    const result = await confirm({ voidDeposit });
+
+    expect(result.success).toBe(true);
+    expect(voidDeposit).not.toHaveBeenCalled();
+  });
+
+  it("links an authorised deposit even when the caller did not say one is required", async () => {
+    const hold = makeHold();
+    const create = vi.fn().mockResolvedValue(reservationRow(hold));
+    const link = vi.fn();
+    vi.mocked(prisma.reservationHold.findUnique).mockResolvedValueOnce(hold as never);
+    vi.mocked(prisma.deposit.findUnique).mockResolvedValueOnce(makeDeposit("held") as never);
+    vi.mocked(prisma.$transaction).mockImplementationOnce(
+      async (fn: (tx: any) => Promise<unknown>) => fn(makeTx(create, link))
     );
 
     const result = await confirm();
 
     expect(result.success).toBe(true);
-    expect(prisma.deposit.findUnique).not.toHaveBeenCalled();
+    expect(link).toHaveBeenCalledWith({
+      where: { id: "dep-1", reservationId: null },
+      // holdId is cleared: the hold row is deleted next, and the RLS policy needs each id it
+      // carries to resolve to this venue.
+      data: { reservationId: "res-1", holdId: null },
+    });
+  });
+
+  it("voids a deposit that is not authorised, before the hold row (its only door) is deleted", async () => {
+    const hold = makeHold();
+    const create = vi.fn().mockResolvedValue(reservationRow(hold));
+    const holdDelete = vi.fn().mockResolvedValue(undefined);
+    const voidDeposit = vi.fn().mockResolvedValue(undefined);
+    vi.mocked(prisma.reservationHold.findUnique).mockResolvedValueOnce(hold as never);
+    vi.mocked(prisma.deposit.findUnique).mockResolvedValueOnce(makeDeposit("pending") as never);
+    vi.mocked(prisma.$transaction).mockImplementationOnce(
+      async (fn: (tx: any) => Promise<unknown>) => fn(makeTx(create, vi.fn(), holdDelete))
+    );
+
+    const result = await confirm({ voidDeposit });
+
+    expect(result.success).toBe(true);
+    expect(voidDeposit).toHaveBeenCalledWith("dep-1");
+    expect(voidDeposit.mock.invocationCallOrder[0]).toBeLessThan(
+      holdDelete.mock.invocationCallOrder[0]!
+    );
   });
 
   it("voids the deposit when the re-check fails after authorisation (a new closure)", async () => {
@@ -216,8 +265,9 @@ describe("confirmHold: deposit before confirm (ADR-040)", () => {
       kind: "rejected",
       rejection: { reason: "closed", message: "Closed" },
     } as never);
+    const holdDelete = vi.fn().mockResolvedValue(undefined);
     vi.mocked(prisma.$transaction).mockImplementationOnce(
-      async (fn: (tx: any) => Promise<unknown>) => fn(makeTx(create))
+      async (fn: (tx: any) => Promise<unknown>) => fn(makeTx(create, vi.fn(), holdDelete))
     );
 
     const result = await confirm({ depositRequired: true, voidDeposit });
@@ -225,6 +275,10 @@ describe("confirmHold: deposit before confirm (ADR-040)", () => {
     expect(result.success).toBe(false);
     expect(create).not.toHaveBeenCalled();
     expect(voidDeposit).toHaveBeenCalledWith("dep-1");
+    // Once the hold row is gone the deposit is invisible to its venue (RLS): void first.
+    expect(voidDeposit.mock.invocationCallOrder[0]).toBeLessThan(
+      holdDelete.mock.invocationCallOrder[0]!
+    );
   });
 
   it("voids the deposit and creates no reservation when the hold expired before confirm", async () => {
@@ -233,8 +287,9 @@ describe("confirmHold: deposit before confirm (ADR-040)", () => {
     const voidDeposit = vi.fn().mockResolvedValue(undefined);
     vi.mocked(prisma.reservationHold.findUnique).mockResolvedValueOnce(hold as never);
     vi.mocked(prisma.deposit.findUnique).mockResolvedValueOnce(makeDeposit("held") as never);
+    const holdDelete = vi.fn().mockResolvedValue(undefined);
     vi.mocked(prisma.$transaction).mockImplementationOnce(
-      async (fn: (tx: any) => Promise<unknown>) => fn(makeTx(create))
+      async (fn: (tx: any) => Promise<unknown>) => fn(makeTx(create, vi.fn(), holdDelete))
     );
 
     const result = await confirm({ depositRequired: true, voidDeposit });
@@ -242,5 +297,8 @@ describe("confirmHold: deposit before confirm (ADR-040)", () => {
     expect(result).toMatchObject({ success: false, refusal: { kind: "hold_expired" } });
     expect(create).not.toHaveBeenCalled();
     expect(voidDeposit).toHaveBeenCalledWith("dep-1");
+    expect(voidDeposit.mock.invocationCallOrder[0]).toBeLessThan(
+      holdDelete.mock.invocationCallOrder[0]!
+    );
   });
 });

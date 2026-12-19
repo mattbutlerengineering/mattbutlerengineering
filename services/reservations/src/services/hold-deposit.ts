@@ -44,21 +44,25 @@ export function createHoldDepositVoider(deps: HoldDepositVoiderDeps): HoldDeposi
   };
 
   const onHoldsExpiring: HoldExpiryHandler = async (holds) => {
+    const released: string[] = [];
     for (const { id: holdId, venueId } of holds) {
       try {
         await runWithVenueContext(venueId, async () => {
           const deposit = await deps.deposits.getByHoldId(holdId);
           if (deposit) await voidDeposit(deposit.id);
         });
+        released.push(holdId);
       } catch (err) {
-        // One failing intent must not keep the others, or the hold itself, from being released.
-        // The intent still lapses on its own at Stripe (~7 days) and was never captured.
+        // One failing intent must not keep the others from being released. This hold is left out
+        // of the result so its row survives: the deposit is visible only through it, and the next
+        // sweep retries. The intent was never captured and lapses at Stripe (~7 days) regardless.
         deps.logger.warn(
           { err, holdId, venueId },
           "could not release the deposit of an expired hold"
         );
       }
     }
+    return released;
   };
 
   return { voidDeposit, onHoldsExpiring };

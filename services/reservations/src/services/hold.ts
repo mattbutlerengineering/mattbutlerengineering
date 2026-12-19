@@ -19,6 +19,9 @@ const BOOKING_WINDOW_ERROR = "Requested time is outside the venue's booking wind
 // Default hold duration in minutes
 const DEFAULT_HOLD_DURATION = 10;
 
+/** Expired holds released per sweep. */
+const CLEANUP_BATCH_SIZE = 50;
+
 function mapPrismaHold(hold: PrismaHold): ReservationHold {
   return {
     id: hold.id,
@@ -35,9 +38,6 @@ function mapPrismaHold(hold: PrismaHold): ReservationHold {
 }
 
 export type CreateHoldResult = { success: true; hold: ReservationHold } | Refused;
-
-/** How long a hold lasts once the guest starts paying: the one extension (ADR-040). */
-const PAYMENT_HOLD_MINUTES = 10;
 
 const unavailable = (detail: string) => refused({ kind: "unavailable", detail });
 
@@ -184,19 +184,24 @@ export const holdService = {
   },
 
   /**
-   * Resets a live hold's expiry to {@link PAYMENT_HOLD_MINUTES} from now, for the session that
-   * owns it. The caller guarantees this runs once per hold (the hold's deposit row is unique).
-   * Returns null when the hold is gone, not the caller's, or already ran out.
+   * Moves a live hold's expiry forward to `until` (the one extension, ADR-040) for the session
+   * that owns it. Returns the hold, or null when it is gone, not the caller's, or already ran out.
    */
-  async extendForPayment(id: string, sessionId: string): Promise<ReservationHold | null> {
+  async extendForPayment(
+    id: string,
+    sessionId: string,
+    until: Date
+  ): Promise<ReservationHold | null> {
     const now = new Date();
-    const { count } = await prisma.reservationHold.updateMany({
-      where: { id, sessionId, expiresAt: { gt: now } },
-      data: { expiresAt: new Date(now.getTime() + PAYMENT_HOLD_MINUTES * 60 * 1000) },
+    // Idempotent: it only ever moves the expiry forward to `until`, a time the caller derives from
+    // the deposit row (not from now), so a repeat or a retry changes nothing.
+    await prisma.reservationHold.updateMany({
+      where: { id, sessionId, expiresAt: { gt: now, lt: until } },
+      data: { expiresAt: until },
     });
-    if (count === 0) return null;
     const hold = await prisma.reservationHold.findUnique({ where: { id } });
-    return hold ? mapPrismaHold(hold) : null;
+    if (!hold || hold.sessionId !== sessionId || hold.expiresAt <= now) return null;
+    return mapPrismaHold(hold);
   },
 
   /**
@@ -212,8 +217,10 @@ export const holdService = {
     // Check if expired
     if (hold.expiresAt < new Date()) {
       // Release any deposit the guest authorised, then clean up the expired hold
-      await releaseExpiringHolds([{ id, venueId: hold.venueId }]);
-      await prisma.reservationHold.delete({ where: { id } });
+      // The row stays when the release failed: the deposit is only visible through it, so the
+      // next read retries instead of stranding an authorised intent.
+      const released = await releaseExpiringHolds([{ id, venueId: hold.venueId }]);
+      if (released.includes(id)) await prisma.reservationHold.delete({ where: { id } });
       return null;
     }
 
@@ -271,15 +278,18 @@ export const holdService = {
    * Called opportunistically on ~1% of requests.
    */
   async cleanupExpired(): Promise<number> {
+    // A capped, oldest-first batch: each hold may cost a Stripe call, and the rest wait for the
+    // next sweep. Only holds whose release succeeded are deleted, by id, so a hold that expired
+    // after this read (and was never released) is not swept away with its deposit still live.
     const expired = await prisma.reservationHold.findMany({
       where: { expiresAt: { lt: new Date() } },
       select: { id: true, venueId: true },
+      orderBy: { expiresAt: "asc" },
+      take: CLEANUP_BATCH_SIZE,
     });
-    if (expired.length > 0) await releaseExpiringHolds(expired);
+    const released = expired.length > 0 ? await releaseExpiringHolds(expired) : [];
     const result = await prisma.reservationHold.deleteMany({
-      where: {
-        expiresAt: { lt: new Date() },
-      },
+      where: { id: { in: released } },
     });
     return result.count;
   },

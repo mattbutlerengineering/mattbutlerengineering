@@ -83,12 +83,15 @@ describe("createHoldDepositVoider", () => {
       });
     deposits.getById.mockResolvedValueOnce(deposit({ id: "dep-2", holdId: "hold-2" }));
 
-    await voider.onHoldsExpiring([
+    const released = await voider.onHoldsExpiring([
       { id: "hold-1", venueId: "venue-1" },
       { id: "hold-2", venueId: "venue-2" },
     ]);
 
     expect(venues).toEqual(["venue-1", "venue-2"]);
+    // Only the hold whose deposit was released may be deleted: the other one's deposit is
+    // visible to its venue only through its hold row.
+    expect(released).toEqual(["hold-2"]);
     expect(logger.warn).toHaveBeenCalledTimes(1);
     expect(payments.cancelPaymentIntent).toHaveBeenCalledWith("pi_1", "dep-2:void");
   });
@@ -96,8 +99,9 @@ describe("createHoldDepositVoider", () => {
   it("does nothing for an expiring hold that has no deposit", async () => {
     deposits.getByHoldId.mockResolvedValueOnce(null);
 
-    await voider.onHoldsExpiring([{ id: "hold-1", venueId: "venue-1" }]);
+    const released = await voider.onHoldsExpiring([{ id: "hold-1", venueId: "venue-1" }]);
 
+    expect(released).toEqual(["hold-1"]);
     expect(payments.cancelPaymentIntent).not.toHaveBeenCalled();
     expect(deposits.refund).not.toHaveBeenCalled();
   });

@@ -937,16 +937,20 @@ describe("holdService", () => {
   });
 
   describe("cleanupExpired", () => {
-    it("deletes all expired holds and returns count", async () => {
+    it("deletes the expired holds it found, by id, and returns count", async () => {
+      vi.mocked(prisma.reservationHold.findMany).mockResolvedValueOnce([
+        { id: "hold-1", venueId: "venue-1" },
+        { id: "hold-2", venueId: "venue-1" },
+      ] as never);
       vi.mocked(prisma.reservationHold.deleteMany).mockResolvedValueOnce({
-        count: 5,
+        count: 2,
       } as never);
 
       const count = await holdService.cleanupExpired();
 
-      expect(count).toBe(5);
+      expect(count).toBe(2);
       expect(prisma.reservationHold.deleteMany).toHaveBeenCalledWith({
-        where: { expiresAt: { lt: expect.any(Date) } },
+        where: { id: { in: ["hold-1", "hold-2"] } },
       });
     });
   });

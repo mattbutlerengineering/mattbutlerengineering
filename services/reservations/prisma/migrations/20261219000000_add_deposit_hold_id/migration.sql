@@ -5,36 +5,50 @@ SET lock_timeout = '5s';
 
 ALTER TABLE "deposits" ALTER COLUMN "reservation_id" DROP NOT NULL;
 ALTER TABLE "deposits" ADD COLUMN "hold_id" TEXT;
+-- UNSAFE-OK: hold_id is a new, all-NULL column, so the unique index build only scans the (small) deposits table; Prisma runs migrations in a transaction, which rules out CONCURRENTLY, and lock_timeout above bounds the wait.
 CREATE UNIQUE INDEX "deposits_hold_id_key" ON "deposits"("hold_id");
 
--- The venue isolation policy scoped a deposit through its reservation only. A hold deposit has
--- no reservation yet, so it is scoped through its hold (reservation_holds is not an RLS table).
+-- The venue isolation policy scoped a deposit through its reservation only. A hold deposit has no
+-- reservation yet, so it is scoped through its hold (reservation_holds is not an RLS table). Each
+-- id a deposit carries is constrained on its own: a deposit that names a reservation of another
+-- venue is not admitted just because it also names a hold of this one (a bare OR of the two would),
+-- and a deposit that names neither belongs to no venue and is never visible.
 DROP POLICY deposit_isolation ON "deposits";
 CREATE POLICY deposit_isolation ON "deposits"
   FOR ALL
   USING (
-    EXISTS (
-      SELECT 1 FROM "reservations" r
-      WHERE r.id = deposits.reservation_id
-        AND r.venue_id = current_setting('app.venue_id', true)
+    (
+      deposits.reservation_id IS NULL OR EXISTS (
+        SELECT 1 FROM "reservations" r
+        WHERE r.id = deposits.reservation_id
+          AND r.venue_id = current_setting('app.venue_id', true)
+      )
     )
-    OR EXISTS (
-      SELECT 1 FROM "reservation_holds" h
-      WHERE h.id = deposits.hold_id
-        AND h.venue_id = current_setting('app.venue_id', true)
+    AND (
+      deposits.hold_id IS NULL OR EXISTS (
+        SELECT 1 FROM "reservation_holds" h
+        WHERE h.id = deposits.hold_id
+          AND h.venue_id = current_setting('app.venue_id', true)
+      )
     )
+    AND (deposits.reservation_id IS NOT NULL OR deposits.hold_id IS NOT NULL)
   )
   WITH CHECK (
-    EXISTS (
-      SELECT 1 FROM "reservations" r
-      WHERE r.id = deposits.reservation_id
-        AND r.venue_id = current_setting('app.venue_id', true)
+    (
+      deposits.reservation_id IS NULL OR EXISTS (
+        SELECT 1 FROM "reservations" r
+        WHERE r.id = deposits.reservation_id
+          AND r.venue_id = current_setting('app.venue_id', true)
+      )
     )
-    OR EXISTS (
-      SELECT 1 FROM "reservation_holds" h
-      WHERE h.id = deposits.hold_id
-        AND h.venue_id = current_setting('app.venue_id', true)
+    AND (
+      deposits.hold_id IS NULL OR EXISTS (
+        SELECT 1 FROM "reservation_holds" h
+        WHERE h.id = deposits.hold_id
+          AND h.venue_id = current_setting('app.venue_id', true)
+      )
     )
+    AND (deposits.reservation_id IS NOT NULL OR deposits.hold_id IS NOT NULL)
   );
 
 -- Venue resolution for a deposit id or a Stripe PaymentIntent id must also reach a hold deposit,

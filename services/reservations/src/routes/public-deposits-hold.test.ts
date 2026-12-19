@@ -37,9 +37,10 @@ import { perTestClientIp } from "../test/per-test-client-ip.js";
 
 const depositService = {
   getByHoldId: vi.fn(),
+  getById: vi.fn(),
+  refund: vi.fn(),
   getByReservationId: vi.fn(),
   create: vi.fn(),
-  getById: vi.fn(),
 };
 
 const URL = "/public/v1/venues/test-venue/deposits/payment-intent";
@@ -57,6 +58,18 @@ const policy: VenuePolicy = {
   lateCancellationFeePercent: null,
   noShowFeePercent: null,
 };
+
+const pendingDeposit = {
+  id: "dep-1",
+  holdId: "hold-1",
+  reservationId: null,
+  status: "pending",
+  amountCents: 2500,
+  stripePaymentIntentId: "pi_mem_1",
+  createdAt: new Date("2026-07-15T17:50:00.000Z"),
+};
+/** The deposit's creation plus the one 10 minute extension. */
+const PAID_UNTIL = new Date("2026-07-15T18:00:00.000Z");
 
 const hold = {
   id: "hold-1",
@@ -111,7 +124,7 @@ describe("POST /public/v1/venues/:slug/deposits/payment-intent for a hold", () =
       expiresAt: "2026-07-15T18:10:00.000Z",
     });
     depositService.getByHoldId.mockResolvedValue(null);
-    depositService.create.mockResolvedValue({ id: "dep-1" });
+    depositService.create.mockResolvedValue(pendingDeposit);
   });
 
   it("takes the deposit against the hold and extends the hold once", async () => {
@@ -130,12 +143,39 @@ describe("POST /public/v1/venues/:slug/deposits/payment-intent for a hold", () =
       expect.objectContaining({ holdId: "hold-1", stripePaymentIntentId: "pi_mem_1" })
     );
     expect(depositService.create.mock.calls[0]?.[0]).not.toHaveProperty("reservationId");
+    // The extension is a fixed time derived from the deposit row, so a repeat changes nothing.
     expect(holdService.extendForPayment).toHaveBeenCalledTimes(1);
-    expect(holdService.extendForPayment).toHaveBeenCalledWith("hold-1", SESSION_ID);
+    expect(holdService.extendForPayment).toHaveBeenCalledWith("hold-1", SESSION_ID, PAID_UNTIL);
   });
 
-  it("does not extend the hold again when a deposit already exists for it", async () => {
-    depositService.getByHoldId.mockResolvedValueOnce({ id: "dep-1" });
+  it("hands back the same intent for a retry while the deposit is pending, extending idempotently", async () => {
+    depositService.getByHoldId.mockResolvedValueOnce(pendingDeposit);
+
+    const response = await app.inject({
+      method: "POST",
+      url: URL,
+      headers,
+      payload: { holdId: "hold-1" },
+    });
+
+    expect(response.statusCode).toBe(201);
+    expect(response.json().data).toMatchObject({
+      depositId: "dep-1",
+      clientSecret: "pi_mem_1_secret",
+    });
+    expect(depositService.create).not.toHaveBeenCalled();
+    const [intent] = payments.calls.filter((c) => c.op === "createPaymentIntent");
+    expect(intent?.args[0]).toMatchObject({
+      idempotencyKey: "hold-hold-1:paymentIntent:2500",
+    });
+    expect(holdService.extendForPayment).toHaveBeenCalledWith("hold-1", SESSION_ID, PAID_UNTIL);
+  });
+
+  it.each([
+    ["authorised", { ...pendingDeposit, status: "held" }],
+    ["for a different amount", { ...pendingDeposit, amountCents: 9900 }],
+  ])("answers 409 when the hold's deposit is %s", async (_label, existing) => {
+    depositService.getByHoldId.mockResolvedValueOnce(existing);
 
     const response = await app.inject({
       method: "POST",
@@ -149,7 +189,8 @@ describe("POST /public/v1/venues/:slug/deposits/payment-intent for a hold", () =
     expect(payments.calls.filter((c) => c.op === "createPaymentIntent")).toHaveLength(0);
   });
 
-  it("does not extend the hold when a racing request created the deposit first", async () => {
+  it("treats a racing request that created the deposit first as a retry of the same intent", async () => {
+    depositService.getByHoldId.mockResolvedValueOnce(null).mockResolvedValueOnce(pendingDeposit);
     depositService.create.mockRejectedValueOnce(
       Object.assign(new Error("Unique constraint failed"), { code: "P2002" })
     );
@@ -161,8 +202,25 @@ describe("POST /public/v1/venues/:slug/deposits/payment-intent for a hold", () =
       payload: { holdId: "hold-1" },
     });
 
-    expect(response.statusCode).toBe(409);
-    expect(holdService.extendForPayment).not.toHaveBeenCalled();
+    expect(response.statusCode).toBe(201);
+    expect(holdService.extendForPayment).toHaveBeenCalledWith("hold-1", SESSION_ID, PAID_UNTIL);
+  });
+
+  it("cancels the intent inline when the hold ran out before it could be extended", async () => {
+    vi.mocked(holdService.extendForPayment).mockResolvedValueOnce(null);
+    depositService.getById.mockResolvedValueOnce(pendingDeposit);
+
+    const response = await app.inject({
+      method: "POST",
+      url: URL,
+      headers,
+      payload: { holdId: "hold-1" },
+    });
+
+    expect(response.statusCode).toBe(404);
+    expect(payments.calls.filter((c) => c.op === "cancelPaymentIntent")).toEqual([
+      expect.objectContaining({ args: ["pi_mem_1", "dep-1:void"] }),
+    ]);
   });
 
   it("gives a risky guest at a venue with deposits off an intent, not a 422", async () => {
