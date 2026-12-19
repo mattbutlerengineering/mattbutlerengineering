@@ -3,6 +3,7 @@ import type { BrowserContext, Page } from "@playwright/test";
 import { test, expect } from "./fixtures.js";
 import { pickBookingDate } from "./booking-date.js";
 import { localDay } from "./local-day.js";
+import { cancelledMessage } from "./manage-reservation-messages.js";
 
 // The Invitation, end to end (#8669): a guest books, shares an invite link, a second guest
 // opens it in a fresh browser context and RSVPs, the booker's manage page shows the count, the
@@ -257,7 +258,7 @@ test.describe("The Invitation: book, invite, RSVP, cancel", () => {
       await mockedPage.getByRole("button", { name: "Cancel Reservation" }).click();
       const dialog = mockedPage.getByRole("dialog");
       await dialog.getByRole("button", { name: "Cancel Reservation" }).click();
-      await expect(mockedPage.getByText("This reservation has been cancelled.")).toBeVisible();
+      await expect(cancelledMessage(mockedPage)).toBeVisible();
       expect(store.cancelled).toBe(true);
 
       // 6. The invite page now shows the ended state.

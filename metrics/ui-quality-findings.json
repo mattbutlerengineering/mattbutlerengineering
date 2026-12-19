@@ -827,7 +827,9 @@
   "marketing|shipped|r3|bugs/failed-request": {
     "issue": 12658,
     "carrier": "issue",
-    "state": "open",
+    "state": "closed",
+    "closed_at": "2026-12-18",
+    "state_reason": "issue_closed",
     "severity": "P2",
     "first_seen": "2026-12-17",
     "last_seen": "2026-12-17",

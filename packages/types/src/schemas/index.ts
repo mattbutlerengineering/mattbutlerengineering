@@ -17,6 +17,7 @@ export * from "./waitlist.js";
 export * from "./event-proposal.js";
 export * from "./event-request.js";
 export * from "./guest-form.js";
+export * from "./guest-phone.js";
 export * from "./reservation-requests.js";
 export * from "./common.js";
 export * from "./json-schema.js";

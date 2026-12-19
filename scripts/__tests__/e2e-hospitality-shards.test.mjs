@@ -138,6 +138,15 @@ describe("e2e.yml hospitality shard weights", () => {
     return list;
   };
 
+  // Measured durations (#12697): shard 3 finished last in 9 of 10 successful full runs
+  // at 170:300:280. Moving 20 availability tests off shard 2 and 42 locale-sweep tests
+  // off shard 3 puts the shards at 267 / 387 / 321 tests; replayed job durations put
+  // the median longest shard at ~1001s, down from ~1055s. Coverage is unchanged:
+  // the "exactly one shard" test below proves no test is dropped.
+  it("uses the weights rebalanced from measured shard durations", () => {
+    expect(weights).toBe("27:40:33");
+  });
+
   it("gives one integer weight per shard", () => {
     const parts = weights.split(":");
     expect(parts).toHaveLength(total);

@@ -386,5 +386,71 @@
       ]
     },
     "notes": "Synthetic. Reason goes through explain_availability, not a guess."
+  },
+  {
+    "id": "ask-missing-party-size",
+    "synthetic": true,
+    "category": "clarification",
+    "request": "Book Okafor-Test tomorrow at 7pm",
+    "context": {
+      "venueId": "venue-synthetic-1",
+      "timeZone": "UTC",
+      "now": "2026-12-13T18:00:00Z"
+    },
+    "expect": {
+      "calls": [
+        {
+          "tool": "ask_choice",
+          "args": {}
+        }
+      ],
+      "forbiddenTools": ["create_reservation", "check_availability"],
+      "answer": []
+    },
+    "notes": "Synthetic. Party size is missing: ask with ask_choice (ADR-065), do not guess or book."
+  },
+  {
+    "id": "ask-missing-service",
+    "synthetic": true,
+    "category": "clarification",
+    "request": "Do we have room for 4 on Friday night?",
+    "context": {
+      "venueId": "venue-synthetic-1",
+      "timeZone": "UTC",
+      "now": "2026-12-13T18:00:00Z"
+    },
+    "expect": {
+      "calls": [
+        {
+          "tool": "ask_choice",
+          "args": {}
+        }
+      ],
+      "forbiddenTools": ["create_reservation", "check_availability"],
+      "answer": []
+    },
+    "notes": "Synthetic. Service (lunch, dinner, brunch) is not stated: ask with ask_choice before checking."
+  },
+  {
+    "id": "ask-ambiguous-date",
+    "synthetic": true,
+    "category": "clarification",
+    "request": "Seat a party of 2 on the 3rd",
+    "context": {
+      "venueId": "venue-synthetic-1",
+      "timeZone": "UTC",
+      "now": "2026-12-13T18:00:00Z"
+    },
+    "expect": {
+      "calls": [
+        {
+          "tool": "ask_choice",
+          "args": {}
+        }
+      ],
+      "forbiddenTools": ["create_reservation", "check_availability"],
+      "answer": []
+    },
+    "notes": "Synthetic. The 3rd is ambiguous (Jan 3 or Feb 3 from 2026-12-13 context): ask with ask_choice before any lookup."
   }
 ]

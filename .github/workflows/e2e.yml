@@ -356,7 +356,7 @@ jobs:
           # specs at the front are slow. Pinned, with the estimated minutes per
           # shard, by scripts/__tests__/e2e-hospitality-shards.test.mjs; the
           # number of weights must equal the matrix size.
-          PWTEST_SHARD_WEIGHTS: "170:300:280"
+          PWTEST_SHARD_WEIGHTS: "27:40:33"
           # Serve the production bundle, not the vite dev server (#10009).
           # Every test gets a fresh context, so every `goto` re-fetches the
           # module graph cold: 267 requests under `vite dev` against 26 over

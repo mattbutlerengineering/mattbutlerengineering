@@ -195,6 +195,7 @@
         "record-audit-check.mjs",
         "revert-rca.mjs",
         "routine-manifest.mjs",
+        "routines/run.mjs",
         "secret-scan.mjs",
         "sensor-correlator.mjs",
         "sensor-report.mjs",

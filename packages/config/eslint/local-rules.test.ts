@@ -161,3 +161,37 @@ ruleTester.run("scroll-to-anchor-moves-focus", scrollToAnchorMovesFocus, {
     },
   ],
 });
+
+const requireUnicodeNormalizeBeforeAsciiStrip =
+  localRules.rules["require-unicode-normalize-before-ascii-strip"];
+if (!requireUnicodeNormalizeBeforeAsciiStrip) {
+  throw new Error("require-unicode-normalize-before-ascii-strip rule not found");
+}
+
+ruleTester.run(
+  "require-unicode-normalize-before-ascii-strip",
+  requireUnicodeNormalizeBeforeAsciiStrip,
+  {
+    valid: [
+      // A .normalize() call earlier in the chain lets accented letters transliterate first.
+      {
+        code: 'name.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase().replace(/[^a-z0-9\\s-]/g, "");',
+      },
+      // A char class that isn't an ASCII alnum strip is unaffected.
+      { code: 'name.replace(/[^\\w-]/g, "");' },
+      // Not a .replace() call at all.
+      { code: "name.toLowerCase();" },
+    ],
+    invalid: [
+      // The exact shape fixed in generate-slug.ts: strips non-ASCII without normalizing first.
+      {
+        code: 'name.toLowerCase().replace(/[^a-z0-9\\s-]/g, "");',
+        errors: 1,
+      },
+      {
+        code: 'name.replace(/[^a-zA-Z0-9-]/g, "-");',
+        errors: 1,
+      },
+    ],
+  }
+);
