@@ -10,7 +10,7 @@ import { availabilityService } from "./availability.js";
 import { estimateDuration, bookingWindow, isSlotInBookingWindow } from "./slot-rules.js";
 import { assertBookable } from "./assert-bookable.js";
 import { bookSlot } from "./book-slot.js";
-import { isTableInVenue, loadTableFit } from "./table-venue.js";
+import { isTableInVenue, loadTableFitWithPricing } from "./table-venue.js";
 import { refused, type Refused } from "./booking-refusal.js";
 import { releaseExpiringHolds } from "./hold-expiry.js";
 
@@ -34,6 +34,7 @@ function mapPrismaHold(hold: PrismaHold): ReservationHold {
     sessionId: hold.sessionId,
     expiresAt: hold.expiresAt.toISOString(),
     createdAt: hold.createdAt.toISOString(),
+    ...(hold.upgradeFeeCents != null ? { upgradeFeeCents: hold.upgradeFeeCents } : {}),
   };
 }
 
@@ -106,6 +107,9 @@ export const holdService = {
 
     // Find or validate table (pre-check outside transaction for auto-assign)
     let selectedTableId = tableId;
+    // Snapshot the upgrade fee ONLY when the guest explicitly requested a table.
+    // "Any table" (tableId omitted) is always free (`null`), even if auto-assigned to a priced table (#12876).
+    let upgradeFeeCents: number | null = null;
     if (!selectedTableId) {
       // Auto-assign a table
       const table = await availabilityService.findBestTable(
@@ -124,9 +128,16 @@ export const holdService = {
       // Pre-check: verify the provided table fits and is free. Pacing is the
       // availability gate's call (judgeBooking below), so `settings: null`
       // skips the legacy pacing rule here.
+      const tableFit = await loadTableFitWithPricing(selectedTableId);
       const bookingError = assertBookable({
         tableId: selectedTableId,
-        table: await loadTableFit(selectedTableId),
+        table: tableFit
+          ? {
+              capacity: tableFit.capacity,
+              minCovers: tableFit.minCovers,
+              maxCovers: tableFit.maxCovers,
+            }
+          : undefined,
         window: { startTime, endTime },
         partySize,
         settings: null,
@@ -140,6 +151,9 @@ export const holdService = {
           ? refused({ kind: "party_does_not_fit", detail: bookingError.message })
           : unavailable(bookingError.message);
       }
+
+      upgradeFeeCents =
+        tableFit?.upgradeFeeCents && tableFit.upgradeFeeCents > 0 ? tableFit.upgradeFeeCents : null;
     }
 
     // Route the hold write through the shared bookSlot seam so it acquires the
@@ -169,6 +183,7 @@ export const holdService = {
             sessionId,
             expiresAt,
             memberWindow,
+            upgradeFeeCents,
           },
         });
       },

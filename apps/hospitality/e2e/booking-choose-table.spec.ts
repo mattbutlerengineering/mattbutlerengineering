@@ -151,6 +151,7 @@ test.describe("Booking widget: choose your table (#12507)", () => {
     await expect(directEntryPage.getByRole("option", { name: /Taken 3/ })).toHaveCount(0);
 
     await tables.getByRole("option", { name: /Booth 2/ }).click();
+    await directEntryPage.getByRole("button", { name: "Confirm this table" }).click();
     await finishBooking(directEntryPage);
 
     expect(recorded.holdBodies.at(-1)?.tableId).toBe("tbl_booth");
@@ -161,7 +162,7 @@ test.describe("Booking widget: choose your table (#12507)", () => {
     const recorded = await mockChooseTable(directEntryPage, { mapEnabled: true });
     await findTimes(directEntryPage);
 
-    await directEntryPage.getByRole("button", { name: "Any table" }).click();
+    await directEntryPage.getByRole("button", { name: /Any table/ }).click();
     await finishBooking(directEntryPage);
 
     expect(recorded.holdBodies).toHaveLength(1);
@@ -192,9 +193,11 @@ test.describe("Booking widget: choose your table (#12507)", () => {
 
     const tables = directEntryPage.getByRole("listbox", { name: "Available tables" });
     await tables.getByRole("option", { name: /Booth 2/ }).click();
+    await directEntryPage.getByRole("button", { name: "Confirm this table" }).click();
     await expect(directEntryPage.getByRole("alert")).toContainText("Someone just grabbed that one");
 
     await tables.getByRole("option", { name: /Window 1/ }).click();
+    await directEntryPage.getByRole("button", { name: "Confirm this table" }).click();
     await finishBooking(directEntryPage);
 
     expect(recorded.holdBodies.map((body) => body.tableId)).toEqual(["tbl_booth", "tbl_window"]);
@@ -210,6 +213,7 @@ test.describe("Booking widget: choose your table (#12507)", () => {
     await directEntryPage.keyboard.press("ArrowDown");
     await expect(tables.getByRole("option", { name: /Booth 2/ })).toBeFocused();
     await directEntryPage.keyboard.press("Enter");
+    await directEntryPage.getByRole("button", { name: "Confirm this table" }).click();
     await finishBooking(directEntryPage);
 
     expect(recorded.holdBodies.at(-1)?.tableId).toBe("tbl_booth");

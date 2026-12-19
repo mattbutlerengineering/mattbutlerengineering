@@ -65,6 +65,8 @@ export interface ReservationHold {
   sessionId: string;
   expiresAt: string; // ISO 8601 datetime
   createdAt: string;
+  /** Snapshotted table upgrade fee in cents when a paid table was explicitly chosen; null/absent for "Any table". */
+  upgradeFeeCents?: number | null;
 }
 
 export interface CreateHoldRequest {

@@ -48,6 +48,8 @@ type PrismaTable = {
   status: string;
   venueId: string | null;
   floorPlanId: string | null;
+  upgradeFeeCents?: number | null;
+  minimumSpendCents?: number | null;
   shapeMetadata: unknown;
   createdAt: Date;
   updatedAt: Date;
@@ -269,6 +271,8 @@ export const floorPlanService = {
             floorPlanId: newFloorPlan.id,
             sectionId: t.sectionId ? (sectionIdMap.get(t.sectionId) ?? null) : null,
             features: t.features,
+            upgradeFeeCents: t.upgradeFeeCents,
+            minimumSpendCents: t.minimumSpendCents,
             shapeMetadata: t.shapeMetadata as Prisma.InputJsonValue,
           })),
         });
@@ -488,6 +492,8 @@ export const floorPlanService = {
           t.venue_id AS "venueId",
           t.floor_plan_id AS "floorPlanId",
           t.section_id AS "sectionId",
+          t.upgrade_fee_cents AS "upgradeFeeCents",
+          t.minimum_spend_cents AS "minimumSpendCents",
           t.shape_metadata AS "shapeMetadata",
           t.created_at AS "createdAt",
           t.updated_at AS "updatedAt"

@@ -23,6 +23,8 @@ describe("UpdateTableBodySchema (#7319)", () => {
     sectionId: "section-1",
     shapeMetadata: { x: 10, y: 20, width: 80, height: 60, shape: "rectangle" },
     features: ["window"],
+    upgradeFeeCents: 2500,
+    minimumSpendCents: 15000,
   };
 
   it("declares every field tableService.update persists — nothing is silently stripped", () => {
@@ -30,15 +32,19 @@ describe("UpdateTableBodySchema (#7319)", () => {
     expect(parsed).toEqual(FULL_PAYLOAD);
   });
 
-  it("accepts the nullable clears the service supports (floorPlanId, sectionId, shapeMetadata)", () => {
+  it("accepts the nullable clears the service supports (floorPlanId, sectionId, shapeMetadata, pricing)", () => {
     const parsed = UpdateTableBodySchema.parse({
       floorPlanId: null,
       sectionId: null,
       shapeMetadata: null,
+      upgradeFeeCents: null,
+      minimumSpendCents: null,
     });
     expect(parsed.floorPlanId).toBeNull();
     expect(parsed.sectionId).toBeNull();
     expect(parsed.shapeMetadata).toBeNull();
+    expect(parsed.upgradeFeeCents).toBeNull();
+    expect(parsed.minimumSpendCents).toBeNull();
   });
 
   it("still rejects invalid values on the newly declared fields", () => {
@@ -46,6 +52,15 @@ describe("UpdateTableBodySchema (#7319)", () => {
     expect(UpdateTableBodySchema.safeParse({ maxCovers: 0 }).success).toBe(false);
     expect(UpdateTableBodySchema.safeParse({ priority: -1 }).success).toBe(false);
     expect(UpdateTableBodySchema.safeParse({ tableNumber: 12 }).success).toBe(false);
+    expect(UpdateTableBodySchema.safeParse({ upgradeFeeCents: -1 }).success).toBe(false);
+    expect(UpdateTableBodySchema.safeParse({ upgradeFeeCents: 10.5 }).success).toBe(false);
+    expect(UpdateTableBodySchema.safeParse({ upgradeFeeCents: 2_147_483_647 }).success).toBe(true);
+    expect(UpdateTableBodySchema.safeParse({ upgradeFeeCents: 2_147_483_648 }).success).toBe(false);
+    expect(UpdateTableBodySchema.safeParse({ minimumSpendCents: -50 }).success).toBe(false);
+    expect(UpdateTableBodySchema.safeParse({ minimumSpendCents: 50.25 }).success).toBe(false);
+    expect(UpdateTableBodySchema.safeParse({ minimumSpendCents: 2_147_483_648 }).success).toBe(
+      false
+    );
   });
 
   it("stays assignable to UpdateTableRequest, so schema/type drift is a compile error", () => {

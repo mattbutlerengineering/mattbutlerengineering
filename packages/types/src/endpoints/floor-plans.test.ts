@@ -178,6 +178,8 @@ describe("floorPlanEndpoints", () => {
       "floorPlanId",
       "sectionId",
       "features",
+      "upgradeFeeCents",
+      "minimumSpendCents",
       "shapeMetadata",
       "createdAt",
       "updatedAt",

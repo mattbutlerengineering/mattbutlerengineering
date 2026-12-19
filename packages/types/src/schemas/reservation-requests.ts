@@ -378,6 +378,22 @@ export const CreateTableBodySchema = z
     floorPlanId: z.string().describe("Floor plan to place the table on").optional(),
     shapeMetadata: TableShapeMetadataSchema.describe("Canvas shape and position").optional(),
     features: TableFeaturesSchema.describe("Seat tags (window, booth, ...)").optional(),
+    upgradeFeeCents: z
+      .number()
+      .int()
+      .min(0)
+      .max(2_147_483_647)
+      .nullable()
+      .describe("Optional seat-selection upgrade fee in cents, or null for free")
+      .optional(),
+    minimumSpendCents: z
+      .number()
+      .int()
+      .min(0)
+      .max(2_147_483_647)
+      .nullable()
+      .describe("Optional minimum-spend guarantee in cents, or null for none")
+      .optional(),
   })
   .describe("Table creation payload");
 
@@ -413,6 +429,22 @@ export const UpdateTableBodySchema = z
       .describe("Canvas shape/position, or null to clear")
       .optional(),
     features: TableFeaturesSchema.describe("Seat tags; replaces the current set").optional(),
+    upgradeFeeCents: z
+      .number()
+      .int()
+      .min(0)
+      .max(2_147_483_647)
+      .nullable()
+      .describe("Optional seat-selection upgrade fee in cents, or null to clear")
+      .optional(),
+    minimumSpendCents: z
+      .number()
+      .int()
+      .min(0)
+      .max(2_147_483_647)
+      .nullable()
+      .describe("Optional minimum-spend guarantee in cents, or null to clear")
+      .optional(),
   })
   .describe("Fields to update");
 
