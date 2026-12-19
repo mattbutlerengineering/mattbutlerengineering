@@ -1,7 +1,8 @@
 import type { FastifyPluginAsync } from "fastify";
 import type { ApiResponse, ProblemDetails, Reservation } from "@mbe/types";
 import { AppError, publicReservationBodyJsonSchema, resolveGuestNoticeLocale } from "@mbe/types";
-import { createHmac, timingSafeEqual } from "crypto";
+import { createHmac } from "crypto";
+import { secureCompareHex } from "../lib/secure-compare.js";
 import { resolveGuestLink } from "../services/guest-link.js";
 import { withoutGuestLink } from "../services/serializers.js";
 import { publicRateLimitHook } from "../middleware/public-rate-limit.js";
@@ -24,17 +25,6 @@ export function generateManageToken(reservationId: string, guestEmail: string): 
   const payload = `${reservationId}:${guestEmail}:${expiry}`;
   const signature = createHmac("sha256", TOKEN_SECRET).update(payload).digest("hex");
   return Buffer.from(`${payload}:${signature}`).toString("base64url");
-}
-
-// HMAC signatures are hex-encoded digests. Comparing them with `!==` is
-// timing-sensitive — it short-circuits on the first differing byte, which
-// leaks timing information an attacker could use to forge a valid
-// signature. `timingSafeEqual` throws on length mismatch, so the length
-// check must happen first.
-export function secureCompareHex(actual: string, expected: string): boolean {
-  const actualBuf = Buffer.from(actual, "hex");
-  const expectedBuf = Buffer.from(expected, "hex");
-  return actualBuf.length === expectedBuf.length && timingSafeEqual(actualBuf, expectedBuf);
 }
 
 export function verifyManageToken(token: string): {

@@ -9,7 +9,7 @@ import {
   type Reservation,
 } from "@mbe/types";
 import { ReservationEventEmitter, type ReservationEvent } from "../services/events.js";
-import { generateManageToken, verifyManageToken, secureCompareHex } from "./public-reservations.js";
+import { generateManageToken, verifyManageToken } from "./public-reservations.js";
 
 vi.mock("../services/venue.js", () => ({
   venueService: {
@@ -738,18 +738,6 @@ describe("manage token", () => {
     expect(result.valid).toBe(true);
     expect(result.reservationId).toBe("res_456");
     expect(result.guestEmail).toBe(email);
-  });
-});
-
-describe("secureCompareHex", () => {
-  it("uses a constant-time comparison for equal-length hex strings", () => {
-    expect(secureCompareHex("deadbeef", "deadbeef")).toBe(true);
-    expect(secureCompareHex("deadbeef", "deadbeee")).toBe(false);
-  });
-
-  it("returns false for mismatched-length signatures without throwing", () => {
-    expect(() => secureCompareHex("ab", "abcd")).not.toThrow();
-    expect(secureCompareHex("ab", "abcd")).toBe(false);
   });
 });
 

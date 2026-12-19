@@ -1,9 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
-import {
-  createConfirmedRuns,
-  type ConfirmedRunStore,
-  type StoredRun,
-} from "./gen-confirmed-runs.js";
+import { createConfirmedRuns } from "./gen-confirmed-runs.js";
+import type { ConfirmedRunStore, StoredRun } from "../services/gen-confirmed-run-types.js";
 import { NOT_EXECUTED } from "./gen-tool-support.js";
 
 /**
