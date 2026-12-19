@@ -50,9 +50,9 @@
       "limit": "2.6 kB"
     },
     {
-      "name": "Booking Rules route (lazy chunk: the page plus its form-chat adapter; crossed the 5 kB coverage floor when Fill with chat was added, #10858; 2.26 kB brotlied measured; 3.86 kB with the deposit policy card, limit raised to 4 kB)",
+      "name": "Booking Rules route (lazy chunk: the page plus its form-chat adapter; crossed the 5 kB coverage floor when Fill with chat was added, #10858; 2.26 kB brotlied measured; 4.06 kB brotlied measured with currencyMinorUnits + DepositPolicyCard, limit raised to 4.3 kB)",
       "path": "dist/assets/BookingRulesRoute-*.js",
-      "limit": "4 kB"
+      "limit": "4.3 kB"
     },
     {
       "name": "Floor Plan Canvas (lazy chunk the booking widget's table map loads on demand, #12527; 7.7 kB brotlied measured)",
