@@ -66,17 +66,18 @@ export function TableSuggestionList({
       <Text variant="caption" color="secondary">
         {label}
       </Text>
-      <div className={styles.items}>
+      <div className={styles.items} role="radiogroup" aria-label={label}>
         {items.map(({ table, label: tableName, reason, rankLabel }) => {
           const isSelected = selectedTableId !== undefined && selectedTableId === table.id;
           return (
             <Button
               key={table.id}
               type="button"
+              role="radio"
               size="sm"
               variant={isSelected ? "primary" : "secondary"}
               disabled={disabled}
-              aria-pressed={selectedTableId !== undefined ? isSelected : undefined}
+              aria-checked={isSelected}
               aria-label={t("suggestedTable.selectAria", {
                 rank: rankLabel,
                 table: tableName,

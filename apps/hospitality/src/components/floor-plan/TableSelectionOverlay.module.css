@@ -1,6 +1,7 @@
 .overlay {
   position: absolute;
   inset: 0;
+  overflow: hidden;
   /* Let mouse/touch pass through to the Konva canvas beneath — this layer
      exists only to give keyboard users something to Tab to and activate. */
   pointer-events: none;

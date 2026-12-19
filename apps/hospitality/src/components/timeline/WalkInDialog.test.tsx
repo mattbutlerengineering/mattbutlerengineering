@@ -830,8 +830,12 @@ describe("WalkInDialog", () => {
       expect(strip).toHaveTextContent("Table 2");
       expect(strip).toHaveTextContent(/exact fit/i);
 
+      // Party-size digit buttons must stay unique under Playwright substring button matching
+      expect(screen.getAllByRole("button", { name: /2/ })).toHaveLength(1);
+      expect(screen.getAllByRole("button", { name: /4/ })).toHaveLength(1);
+
       // Quick-select runner-up (Table 2)
-      fireEvent.click(screen.getByRole("button", { name: /Table 2/ }));
+      fireEvent.click(screen.getByRole("radio", { name: /Table 2/ }));
       expect(screen.getByRole("combobox", { name: /table/i })).toHaveTextContent(
         "Table 2 (seats 4)"
       );

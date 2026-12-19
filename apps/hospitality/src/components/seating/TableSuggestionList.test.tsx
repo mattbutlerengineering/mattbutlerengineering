@@ -92,11 +92,11 @@ describe("TableSuggestionList", () => {
       />
     );
 
-    const topBtn = screen.getByRole("button", { name: /Top pick: T4/i });
-    const runnerUpBtn = screen.getByRole("button", { name: /Runner-up: T6/i });
-    expect(topBtn).toHaveAttribute("aria-pressed", "true");
+    const topBtn = screen.getByRole("radio", { name: /Top pick: T4/i });
+    const runnerUpBtn = screen.getByRole("radio", { name: /Runner-up: T6/i });
+    expect(topBtn).toHaveAttribute("aria-checked", "true");
     expect(topBtn).toHaveTextContent("Exact fit · quieter section");
-    expect(runnerUpBtn).toHaveAttribute("aria-pressed", "false");
+    expect(runnerUpBtn).toHaveAttribute("aria-checked", "false");
     expect(runnerUpBtn).toHaveTextContent("Smallest fit (+2 seats) · 120 min before next booking");
 
     fireEvent.click(runnerUpBtn);

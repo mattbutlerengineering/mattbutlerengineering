@@ -578,7 +578,7 @@ describe("HostStandPage", () => {
       expect(strip).toHaveTextContent(/exact fit/i);
 
       // Clicking the runner-up opens the same SeatDialog (host can pick runner-up or any other table)
-      await userEvent.click(screen.getByRole("button", { name: /T6/ }));
+      await userEvent.click(screen.getByRole("radio", { name: /T6/ }));
       expect(screen.getByRole("dialog", { name: "Seat Maya, party of 4, at T6" })).toBeTruthy();
     });
 

@@ -641,7 +641,7 @@ describe("NewReservationDialog", () => {
       expect(strip).toHaveTextContent(/exact fit/i);
 
       // Quick-select runner-up (Table 2)
-      fireEvent.click(screen.getByRole("button", { name: /Table 2/ }));
+      fireEvent.click(screen.getByRole("radio", { name: /Table 2/ }));
       expect(screen.getByRole("combobox", { name: /table/i })).toHaveTextContent(
         "Table 2 (seats 4)"
       );
