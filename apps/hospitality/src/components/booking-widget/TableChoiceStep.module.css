@@ -57,6 +57,20 @@
   box-shadow: var(--rialto-shadow-focus);
 }
 
+.optionSelected {
+  background: var(--rialto-accent);
+  color: var(--rialto-text-on-accent);
+}
+
+.optionSelected:hover {
+  background: var(--rialto-accent);
+  filter: brightness(0.9);
+}
+
+.optionSelected .meta {
+  color: inherit;
+}
+
 .name {
   font-weight: var(--rialto-weight-medium);
 }

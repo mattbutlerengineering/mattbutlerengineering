@@ -101,6 +101,15 @@ describe("TableChoiceStep", () => {
     expect(onChoose).toHaveBeenCalledWith("t2");
   });
 
+  it("marks the chosen table selected so a busy wait still shows which one", () => {
+    const onChoose = vi.fn();
+    render(<TableChoiceStep tables={tables} partySize={4} notice={null} onChoose={onChoose} />);
+    const options = screen.getAllByRole("option");
+    fireEvent.click(options[1]!);
+    expect(options[1]).toHaveAttribute("aria-selected", "true");
+    expect(options[0]).toHaveAttribute("aria-selected", "false");
+  });
+
   it("Back returns to the time list", () => {
     const onBack = vi.fn();
     render(

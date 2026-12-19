@@ -41,6 +41,7 @@ export function TableChoiceStep({
   const itemRefs = useRef<Map<number, HTMLButtonElement>>(new Map());
   const pendingFocusRef = useRef(false);
   const [activeIndex, setActiveIndex] = useState(0);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
 
   useEffect(() => {
     if (!pendingFocusRef.current) return;
@@ -75,7 +76,10 @@ export function TableChoiceStep({
       case " ": {
         event.preventDefault();
         const choice = choices[activeIndex];
-        if (choice) onChoose(choice.id);
+        if (choice) {
+          setSelectedId(choice.id);
+          onChoose(choice.id);
+        }
         break;
       }
       default:
@@ -108,12 +112,15 @@ export function TableChoiceStep({
                 else itemRefs.current.delete(index);
               }}
               role="option"
-              aria-selected={false}
+              aria-selected={selectedId === table.id}
               disabled={busy}
               tabIndex={activeIndex === index ? 0 : -1}
-              className={styles.option}
+              className={[styles.option, selectedId === table.id ? styles.optionSelected : ""].join(
+                " "
+              )}
               onClick={() => {
                 setActiveIndex(index);
+                setSelectedId(table.id);
                 onChoose(table.id);
               }}
               onKeyDown={handleKeyDown}
