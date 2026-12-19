@@ -24,6 +24,15 @@ function serverError(method: string, path: string): ApiClientError {
   );
 }
 
+/** A refusal the way `@mbe/api-client` raises it for the given status. */
+function apiError(status: number, detail = "refused"): ApiClientError {
+  return new ApiClientError(
+    { type: "about:blank", title: "Refused", status, detail },
+    "POST",
+    "/public/v1/venues/the-oak-table/holds/hold-1/confirm"
+  );
+}
+
 const mockSlot: TimeSlot = { time: "2026-05-20T18:00:00", available: true };
 const mockSlot2: TimeSlot = { time: "2026-05-20T19:00:00", available: true };
 
@@ -936,37 +945,30 @@ describe("useBookingFlow", () => {
     });
   });
 
-  describe("deposit branch (venue's general policy already enabled)", () => {
-    it("confirmReservation with a deposit config goes to payment step", async () => {
-      const fakeApi = makeFakeApi();
-      fakeApi.venues.getPublicConfig.mockResolvedValue(depositVenueConfig());
-      const { result } = renderBookingFlow(fakeApi, {
-        venueSlug: "the-oak-table",
-        stripePublishableKey: "pk_test_abc",
-      });
-      await waitFor(() => expect(result.current.data.depositConfig).not.toBeNull());
-
-      act(() => result.current.actions.setSelectedDate("2026-05-20"));
-      await act(async () => {
-        await result.current.actions.selectSlotAndHold(mockSlot);
-      });
-      await act(async () => {
-        await result.current.actions.confirmReservation(guestDetails);
-      });
-
-      expect(result.current.state).toBe("payment");
-      expect(result.current.data.reservation).toEqual(mockReservation);
+  describe("payment comes before confirmation (ADR-040)", () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
     });
 
-    it("handleDepositSuccess sets paymentIntentId and goes to confirmation", async () => {
-      const fakeApi = makeFakeApi();
-      fakeApi.venues.getPublicConfig.mockResolvedValue(depositVenueConfig());
-      const { result } = renderBookingFlow(fakeApi, {
-        venueSlug: "the-oak-table",
-        stripePublishableKey: "pk_test_abc",
-      });
-      await waitFor(() => expect(result.current.data.depositConfig).not.toBeNull());
+    afterEach(() => {
+      vi.useRealTimers();
+    });
 
+    /** A deposit venue with Stripe set up, held and submitted: the flow is on the payment step. */
+    async function toPayment(fakeApi: FakeApi, onHoldChange?: (info: unknown) => void) {
+      fakeApi.venues.getPublicConfig.mockResolvedValue(depositVenueConfig());
+      const { result } = renderHook(() =>
+        useBookingFlow({
+          api: fakeApi as unknown as BookingWidgetApiClient,
+          venueSlug: "the-oak-table",
+          stripePublishableKey: "pk_test_abc",
+          onHoldChange,
+        })
+      );
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(result.current.data.depositConfig).not.toBeNull();
       act(() => result.current.actions.setSelectedDate("2026-05-20"));
       await act(async () => {
         await result.current.actions.selectSlotAndHold(mockSlot);
@@ -974,41 +976,166 @@ describe("useBookingFlow", () => {
       await act(async () => {
         await result.current.actions.confirmReservation(guestDetails);
       });
-      act(() => result.current.actions.handleDepositSuccess("pi_test_123"));
+      return result;
+    }
 
+    it("goes to payment with the hold kept and no booking confirmed", async () => {
+      const fakeApi = makeFakeApi();
+      const result = await toPayment(fakeApi);
+
+      expect(result.current.state).toBe("payment");
+      expect(fakeApi.holds.confirmForVenue).not.toHaveBeenCalled();
+      expect(result.current.data.reservation).toBeNull();
+      expect(result.current.data.hold?.id).toBe("hold-1");
+      expect(result.current.data.guestDetails).toEqual(guestDetails);
+    });
+
+    it("keeps the hold releasable while the guest pays", async () => {
+      const onHoldChange = vi.fn();
+      await toPayment(makeFakeApi(), onHoldChange);
+
+      expect(onHoldChange).toHaveBeenLastCalledWith({ holdId: "hold-1", sessionId: "s1" });
+    });
+
+    it("confirms the held booking once the card is authorised, then shows the confirmation", async () => {
+      const fakeApi = makeFakeApi();
+      const result = await toPayment(fakeApi);
+
+      await act(async () => {
+        await result.current.actions.handleDepositSuccess("pi_test_123");
+      });
+
+      expect(fakeApi.holds.confirmForVenue).toHaveBeenCalledTimes(1);
+      expect(fakeApi.holds.confirmForVenue).toHaveBeenCalledWith(
+        "the-oak-table",
+        "hold-1",
+        expect.objectContaining({ guestName: "John Doe", guestEmail: "john@example.com" })
+      );
+      expect(result.current.state).toBe("confirmation");
+      expect(result.current.data.reservation).toEqual(mockReservation);
       expect(result.current.data.depositPaymentIntentId).toBe("pi_test_123");
+      expect(result.current.data.hold).toBeNull();
+    });
+
+    it("retries the confirm while the webhook has not yet marked the deposit held", async () => {
+      const fakeApi = makeFakeApi();
+      const result = await toPayment(fakeApi);
+      fakeApi.holds.confirmForVenue
+        .mockRejectedValueOnce(apiError(402))
+        .mockRejectedValueOnce(apiError(402))
+        .mockResolvedValueOnce({
+          reservation: mockReservation,
+          manageToken: "tok_test123",
+          depositRequired: false,
+        });
+
+      await act(async () => {
+        const done = result.current.actions.handleDepositSuccess("pi_test_123");
+        await vi.advanceTimersByTimeAsync(2_000);
+        await done;
+      });
+
+      expect(fakeApi.holds.confirmForVenue).toHaveBeenCalledTimes(3);
       expect(result.current.state).toBe("confirmation");
     });
 
-    it("exposes no way back to guest-details once the reservation exists", async () => {
+    it("stays on payment with a message when the booking cannot be confirmed after paying", async () => {
       const fakeApi = makeFakeApi();
-      fakeApi.venues.getPublicConfig.mockResolvedValue(depositVenueConfig());
-      const { result } = renderBookingFlow(fakeApi, {
-        venueSlug: "the-oak-table",
-        stripePublishableKey: "pk_test_abc",
-      });
-      await waitFor(() => expect(result.current.data.depositConfig).not.toBeNull());
+      const result = await toPayment(fakeApi);
+      fakeApi.holds.confirmForVenue.mockRejectedValue(apiError(402));
 
-      act(() => result.current.actions.setSelectedDate("2026-05-20"));
       await act(async () => {
-        await result.current.actions.selectSlotAndHold(mockSlot);
-      });
-      await act(async () => {
-        await result.current.actions.confirmReservation(guestDetails);
+        const done = result.current.actions.handleDepositSuccess("pi_test_123");
+        await vi.advanceTimersByTimeAsync(10_000);
+        await done;
       });
 
       expect(result.current.state).toBe("payment");
+      expect(result.current.data.confirmError).toBe(
+        "Your card was authorized, but we couldn't confirm the booking yet. Please try again in a moment."
+      );
+      expect(result.current.data.reservation).toBeNull();
+    });
+
+    it("ends the flow when the hold ran out before the booking could confirm", async () => {
+      const fakeApi = makeFakeApi();
+      const result = await toPayment(fakeApi);
+      fakeApi.holds.confirmForVenue.mockRejectedValueOnce(apiError(410));
+
+      await act(async () => {
+        await result.current.actions.handleDepositSuccess("pi_test_123");
+      });
+
+      expect(result.current.state).toBe("time-slot");
       expect(result.current.data.hold).toBeNull();
-      expect(result.current.actions).not.toHaveProperty("goBackToGuestDetails");
+      expect(result.current.data.holdError).toBe(
+        "Your hold has expired. Please select a new time."
+      );
+    });
+
+    it("moves the hold's expiry to the one the server set when payment starts", async () => {
+      const result = await toPayment(makeFakeApi());
+      const extended = new Date(Date.now() + 20 * 60_000).toISOString();
+
+      act(() => result.current.actions.handleHoldExtended(extended));
+
+      expect(result.current.data.hold?.expiresAt).toBe(extended);
+    });
+
+    it("ends the flow when the hold expires during payment", async () => {
+      const fakeApi = makeFakeApi();
+      const shortHold: ReservationHold = {
+        ...mockHold,
+        expiresAt: new Date(Date.now() + 5_000).toISOString(),
+      };
+      fakeApi.holds.createForVenue.mockResolvedValue({ hold: shortHold, sessionId: "s1" });
+      const result = await toPayment(fakeApi);
+      expect(result.current.state).toBe("payment");
+      fakeApi.availability.getPublicAvailability.mockResolvedValue({ data: [mockSlot2] });
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(6_000);
+      });
+
+      expect(result.current.state).toBe("time-slot");
+      expect(result.current.data.hold).toBeNull();
+      expect(result.current.data.holdError).toBe(
+        "Your hold has expired. Please select a new time."
+      );
+      expect(result.current.data.slots).toEqual([mockSlot2]);
+    });
+
+    it("an extension keeps the hold alive past its original expiry", async () => {
+      const fakeApi = makeFakeApi();
+      const shortHold: ReservationHold = {
+        ...mockHold,
+        expiresAt: new Date(Date.now() + 5_000).toISOString(),
+      };
+      fakeApi.holds.createForVenue.mockResolvedValue({ hold: shortHold, sessionId: "s1" });
+      const result = await toPayment(fakeApi);
+
+      act(() =>
+        result.current.actions.handleHoldExtended(new Date(Date.now() + 600_000).toISOString())
+      );
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(60_000);
+      });
+
+      expect(result.current.state).toBe("payment");
+      expect(result.current.data.hold).not.toBeNull();
     });
   });
 
   describe("confirmReservation server deposit verdict (owned by the hook)", () => {
-    async function confirmWith(fakeApi: FakeApi, stripe: string | undefined) {
-      const { result } = renderBookingFlow(fakeApi, {
-        venueSlug: "the-oak-table",
-        ...(stripe ? { stripePublishableKey: stripe } : {}),
-      });
+    async function confirmWith(fakeApi: FakeApi, stripe: string | undefined, venuePhone?: string) {
+      const { result } = renderHook(() =>
+        useBookingFlow({
+          api: fakeApi as unknown as BookingWidgetApiClient,
+          venueSlug: "the-oak-table",
+          ...(stripe ? { stripePublishableKey: stripe } : {}),
+          venuePhone,
+        })
+      );
       await waitFor(() => expect(result.current.data.depositConfig).not.toBeNull());
       act(() => result.current.actions.setSelectedDate("2026-05-20"));
       await act(async () => {
@@ -1020,18 +1147,16 @@ describe("useBookingFlow", () => {
       return result;
     }
 
-    it("a server-required deposit overrides a disabled venue policy: stepKeys resolves to include payment", async () => {
+    it("a server-required deposit overrides a disabled venue policy: the 402 sends the guest to payment, hold kept", async () => {
       const fakeApi = makeFakeApi();
       fakeApi.venues.getPublicConfig.mockResolvedValue(depositVenueConfig({ enabled: false }));
-      fakeApi.holds.confirmForVenue.mockResolvedValue({
-        reservation: mockReservation,
-        manageToken: "tok_test123",
-        depositRequired: true,
-      });
+      fakeApi.holds.confirmForVenue.mockRejectedValue(apiError(402));
 
       const result = await confirmWith(fakeApi, "pk_test_abc");
 
       expect(result.current.state).toBe("payment");
+      expect(result.current.data.hold?.id).toBe("hold-1");
+      expect(result.current.data.reservation).toBeNull();
       expect(result.current.stepKeys).toContain("payment");
       const index = result.current.currentStepIndex;
       expect(index).toBeGreaterThanOrEqual(0);
@@ -1048,19 +1173,30 @@ describe("useBookingFlow", () => {
       expect(result.current.stepKeys).not.toContain("payment");
     });
 
-    it("never shows payment when Stripe is not configured, even if the server requires a deposit", async () => {
+    it("refuses online and shows the venue phone when a deposit is owed but Stripe is not configured", async () => {
       const fakeApi = makeFakeApi();
       fakeApi.venues.getPublicConfig.mockResolvedValue(depositVenueConfig({ enabled: false }));
-      fakeApi.holds.confirmForVenue.mockResolvedValue({
-        reservation: mockReservation,
-        manageToken: "tok_test123",
-        depositRequired: true,
-      });
+      fakeApi.holds.confirmForVenue.mockRejectedValue(apiError(402));
+
+      const result = await confirmWith(fakeApi, undefined, "+1 555 0100");
+
+      expect(result.current.state).toBe("guest-details");
+      expect(result.current.stepKeys).not.toContain("payment");
+      expect(result.current.data.confirmError).toContain("+1 555 0100");
+      expect(result.current.data.reservation).toBeNull();
+    });
+
+    it("still refuses without a phone to show when the venue has none on file", async () => {
+      const fakeApi = makeFakeApi();
+      fakeApi.venues.getPublicConfig.mockResolvedValue(depositVenueConfig({ enabled: false }));
+      fakeApi.holds.confirmForVenue.mockRejectedValue(apiError(402));
 
       const result = await confirmWith(fakeApi, undefined);
 
-      expect(result.current.state).toBe("confirmation");
-      expect(result.current.stepKeys).not.toContain("payment");
+      expect(result.current.state).toBe("guest-details");
+      expect(result.current.data.confirmError).toBe(
+        "This booking needs a deposit that can't be taken online. Please contact the venue to reserve."
+      );
     });
   });
 
@@ -1253,23 +1389,14 @@ describe("useBookingFlow", () => {
     });
 
     /** Holds (expiring in 5s) then confirms; the reservation exists once this resolves. */
-    async function confirmWithShortHold(options: { deposit: boolean }) {
+    async function confirmWithShortHold() {
       const fakeApi = makeFakeApi();
       const shortHold: ReservationHold = {
         ...mockHold,
         expiresAt: new Date(Date.now() + 5_000).toISOString(),
       };
       fakeApi.holds.createForVenue.mockResolvedValue({ hold: shortHold, sessionId: "s1" });
-      if (options.deposit) {
-        fakeApi.venues.getPublicConfig.mockResolvedValue(depositVenueConfig());
-      }
-      const { result } = renderBookingFlow(fakeApi, { stripePublishableKey: "pk_test_abc" });
-      if (options.deposit) {
-        await act(async () => {
-          await vi.advanceTimersByTimeAsync(0);
-        });
-        expect(result.current.data.depositConfig).not.toBeNull();
-      }
+      const { result } = renderBookingFlow(fakeApi);
       act(() => result.current.actions.setSelectedDate("2026-05-20"));
       await act(async () => {
         await result.current.actions.selectSlotAndHold(mockSlot);
@@ -1281,7 +1408,7 @@ describe("useBookingFlow", () => {
     }
 
     it("stays on confirmation after the original expiresAt passes", async () => {
-      const { fakeApi, result } = await confirmWithShortHold({ deposit: false });
+      const { fakeApi, result } = await confirmWithShortHold();
       expect(result.current.state).toBe("confirmation");
 
       await act(async () => {
@@ -1291,47 +1418,6 @@ describe("useBookingFlow", () => {
       expect(result.current.state).toBe("confirmation");
       expect(result.current.data.holdError).toBeNull();
       expect(fakeApi.availability.getPublicAvailability).not.toHaveBeenCalled();
-    });
-
-    it("stays on payment after the original expiresAt passes: the reservation is created before payment", async () => {
-      const { fakeApi, result } = await confirmWithShortHold({ deposit: true });
-      expect(result.current.state).toBe("payment");
-
-      await act(async () => {
-        await vi.advanceTimersByTimeAsync(60_000);
-      });
-
-      expect(result.current.state).toBe("payment");
-      expect(result.current.data.holdError).toBeNull();
-      expect(fakeApi.availability.getPublicAvailability).not.toHaveBeenCalled();
-    });
-
-    it("tells the embedding page there is no releasable hold once the reservation exists", async () => {
-      const fakeApi = makeFakeApi();
-      fakeApi.venues.getPublicConfig.mockResolvedValue(depositVenueConfig());
-      const onHoldChange = vi.fn();
-      const { result } = renderHook(() =>
-        useBookingFlow({
-          api: fakeApi as unknown as BookingWidgetApiClient,
-          venueSlug: DEFAULT_SLUG,
-          stripePublishableKey: "pk_test_abc",
-          onHoldChange,
-        })
-      );
-      await act(async () => {
-        await vi.advanceTimersByTimeAsync(0);
-      });
-      expect(result.current.data.depositConfig).not.toBeNull();
-      act(() => result.current.actions.setSelectedDate("2026-05-20"));
-      await act(async () => {
-        await result.current.actions.selectSlotAndHold(mockSlot);
-      });
-      await act(async () => {
-        await result.current.actions.confirmReservation(guestDetails);
-      });
-
-      expect(result.current.state).toBe("payment");
-      expect(onHoldChange).toHaveBeenLastCalledWith(null);
     });
   });
 

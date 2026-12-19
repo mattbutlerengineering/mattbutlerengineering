@@ -110,6 +110,8 @@ import { allOutboundLive } from "./transitions/venue-policy.js";
 import type { JobsPort, PaymentsPort } from "./transitions/ports.js";
 import { StripeService } from "./services/stripe.js";
 import { DepositService } from "./services/deposit.js";
+import { createHoldDepositVoider } from "./services/hold-deposit.js";
+import { setHoldExpiryHandler } from "./services/hold-expiry.js";
 import { registerPatWriteAudit } from "./middleware/pat-audit.js";
 import { registerActedVia } from "./middleware/acted-via.js";
 import { createPatAwareVerifier, registerPatReadOnlyGuard } from "./middleware/pat-auth.js";
@@ -353,6 +355,17 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
     logger: fastify.log,
   });
   fastify.decorate("transitions", transitions);
+
+  // A hold that runs out releases the deposit its guest authorised (ADR-040, #10479): the intent is
+  // cancelled and nothing is captured. The hold module stays free of the payments port, so the
+  // handler is wired here, where both exist.
+  setHoldExpiryHandler(
+    createHoldDepositVoider({
+      deposits: baseServices.depositService,
+      payments,
+      logger: fastify.log,
+    }).onHoldsExpiring
+  );
 
   // CLOSURE_REFUND (#7524): the closure verbs enqueue after commit; the worker
   // below settles each deposit through DepositService.

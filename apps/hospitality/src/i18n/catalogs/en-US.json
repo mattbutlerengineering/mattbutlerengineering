@@ -1846,7 +1846,10 @@
     "errors": {
       "missingVenueSlug": "Online booking isn't available here. Please contact the venue directly to reserve.",
       "holdExpired": "Your hold has expired. Please select a new time.",
-      "reloadFailed": "Failed to reload availability"
+      "reloadFailed": "Failed to reload availability",
+      "paymentUnavailable": "This booking needs a deposit that can't be taken online. Please contact the venue to reserve.",
+      "paymentUnavailableCall": "This booking needs a deposit that can't be taken online. Please call {{phone}} to reserve.",
+      "paymentNotConfirmed": "Your card was authorized, but we couldn't confirm the booking yet. Please try again in a moment."
     }
   },
   "publicBooking": {

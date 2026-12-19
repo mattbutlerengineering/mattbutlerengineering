@@ -1,4 +1,4 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useRef } from "react";
 import { Elements, CardElement, useStripe, useElements } from "@stripe/react-stripe-js";
 // "/pure" does not inject js.stripe.com on import; only loadStripe() does, at the payment step.
 import { loadStripe } from "@stripe/stripe-js/pure";
@@ -19,33 +19,54 @@ export interface PaymentStepProps {
   api: BookingWidgetApiClient;
   depositConfig: DepositConfig;
   partySize: number;
-  reservationId: string;
+  /** The held booking the deposit is for: payment comes before confirmation (ADR-040). */
+  holdId: string;
+  /** What the guest typed, so the server can judge whether a deposit is owed of them. */
+  guest: { name: string; email: string; phone: string };
   venueSlug: string;
   stripePublishableKey: string;
+  /** Called once the card is authorised; the booking is confirmed afterwards. */
   onSuccess: (paymentIntentId: string) => void;
+  /** Starting payment extends the hold once; called with its new expiry. */
+  onHoldExtended: (expiresAt: string) => void;
+  /** Confirming the booking after payment is under way. */
+  finalizing?: boolean;
+  /** Why confirming after payment failed, shown beside the card. */
+  finalizeError?: string | null;
 }
 
 interface CardFormProps {
   api: BookingWidgetApiClient;
   depositConfig: DepositConfig;
   partySize: number;
-  reservationId: string;
+  holdId: string;
+  guest: PaymentStepProps["guest"];
   venueSlug: string;
   onSuccess: (paymentIntentId: string) => void;
+  onHoldExtended: (expiresAt: string) => void;
+  finalizing: boolean;
+  finalizeError: string | null;
 }
 
 function CardForm({
   api,
   depositConfig,
   partySize,
-  reservationId,
+  holdId,
+  guest,
   venueSlug,
   onSuccess,
+  onHoldExtended,
+  finalizing,
+  finalizeError,
 }: CardFormProps) {
   const stripe = useStripe();
   const elements = useElements();
   const [isProcessing, setIsProcessing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The deposit exists once its intent is made, and the server allows one per hold: a declined
+  // card retries on the same intent instead of asking for a second one.
+  const clientSecretRef = useRef<string | null>(null);
 
   const { t } = useTranslation();
   const amountCents = quoteDeposit(depositConfig, partySize);
@@ -64,22 +85,29 @@ function CardForm({
     setError(null);
 
     try {
-      // The booking session that confirmed the reservation is the server's
-      // proof of ownership for the deposit (#6304).
+      // The booking session that made the hold is the server's proof of ownership (#6304).
       const sessionId = api.holds.getSessionId();
       if (!sessionId) {
         setError(t("bookingWidget.payment.sessionExpired"));
         return;
       }
 
-      // Fetch the client secret from our backend
-      const paymentIntent = await api.publicVenue.depositIntent(
-        venueSlug,
-        { reservationId },
-        sessionId
-      );
+      if (clientSecretRef.current === null) {
+        const paymentIntent = await api.publicVenue.depositIntent(
+          venueSlug,
+          {
+            holdId,
+            guestEmail: guest.email || undefined,
+            guestName: guest.name || undefined,
+            guestPhone: guest.phone || undefined,
+          },
+          sessionId
+        );
+        clientSecretRef.current = paymentIntent.clientSecret;
+        if (paymentIntent.holdExpiresAt) onHoldExtended(paymentIntent.holdExpiresAt);
+      }
 
-      const result = await stripe.confirmCardPayment(paymentIntent.clientSecret, {
+      const result = await stripe.confirmCardPayment(clientSecretRef.current, {
         payment_method: { card: cardElement },
       });
 
@@ -93,7 +121,7 @@ function CardForm({
     } finally {
       setIsProcessing(false);
     }
-  }, [stripe, elements, api, venueSlug, reservationId, onSuccess, t]);
+  }, [stripe, elements, api, venueSlug, holdId, guest, onSuccess, onHoldExtended, t]);
 
   return (
     <div className={styles.container}>
@@ -128,9 +156,9 @@ function CardForm({
         </div>
       )}
 
-      {error && (
+      {(error ?? finalizeError) && (
         <Alert variant="error" title={t("bookingWidget.payment.errorTitle")}>
-          {error}
+          {error ?? finalizeError}
         </Alert>
       )}
 
@@ -157,8 +185,12 @@ function CardForm({
         </div>
       </div>
 
-      <Button variant="primary" onClick={handleSubmit} disabled={!stripe || isProcessing}>
-        {isProcessing
+      <Button
+        variant="primary"
+        onClick={handleSubmit}
+        disabled={!stripe || isProcessing || finalizing}
+      >
+        {isProcessing || finalizing
           ? t("bookingWidget.payment.processing")
           : t("bookingWidget.payment.authorize", { amount: displayAmount })}
       </Button>
@@ -177,9 +209,13 @@ export function PaymentStep(props: PaymentStepProps) {
         api={props.api}
         depositConfig={props.depositConfig}
         partySize={props.partySize}
-        reservationId={props.reservationId}
+        holdId={props.holdId}
+        guest={props.guest}
         venueSlug={props.venueSlug}
         onSuccess={props.onSuccess}
+        onHoldExtended={props.onHoldExtended}
+        finalizing={props.finalizing ?? false}
+        finalizeError={props.finalizeError ?? null}
       />
     </Elements>
   );

@@ -64,6 +64,10 @@ const FOREIGN_ID_GUARDS: Readonly<Record<string, Guard>> = {
     guard: "public-deposits.ts: reservation.venueId !== policy.id → 404",
     provenBy: "routes/public-deposits.test.ts",
   },
+  "POST /public/v1/venues/:slug/deposits/payment-intent body.holdId": {
+    guard: "public-deposits.ts: hold.venueId !== policy.id → 404 (same answer as a missing hold)",
+    provenBy: "routes/public-deposits-hold.test.ts",
+  },
 
   // Floor plans, sections, tables.
   "GET /api/v1/floor-plan-sections query.floorPlanId": { none: "filter only" },
@@ -274,7 +278,7 @@ function entityIdFields(spec: OpenApiSpec) {
   return [...new Set(found)].sort();
 }
 
-const EXPECTED_FIELD_COUNT = 49;
+const EXPECTED_FIELD_COUNT = 50;
 
 describe("entityIdFields", () => {
   const spec = {

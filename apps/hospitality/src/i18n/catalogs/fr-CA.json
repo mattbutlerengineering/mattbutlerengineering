@@ -1892,7 +1892,10 @@
     "errors": {
       "missingVenueSlug": "La réservation en ligne n’est pas offerte ici. Veuillez communiquer directement avec l’établissement pour réserver.",
       "holdExpired": "Votre retenue a expiré. Veuillez choisir une nouvelle heure.",
-      "reloadFailed": "Impossible de recharger les disponibilités"
+      "reloadFailed": "Impossible de recharger les disponibilités",
+      "paymentUnavailable": "Cette réservation exige un dépôt qui ne peut pas être perçu en ligne. Veuillez communiquer avec l’établissement pour réserver.",
+      "paymentUnavailableCall": "Cette réservation exige un dépôt qui ne peut pas être perçu en ligne. Veuillez appeler au {{phone}} pour réserver.",
+      "paymentNotConfirmed": "Votre carte a été autorisée, mais nous n’avons pas encore pu confirmer la réservation. Veuillez réessayer dans un instant."
     }
   },
   "publicBooking": {

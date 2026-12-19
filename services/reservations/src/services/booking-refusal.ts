@@ -21,6 +21,7 @@ export type BookingRefusal =
   | { kind: "hold_not_found" }
   | { kind: "hold_session_mismatch" }
   | { kind: "hold_expired" }
+  | { kind: "payment_required" }
   | { kind: "member_required" }
   | { kind: "member_cap_reached" }
   | { kind: "member_suspended" };
@@ -45,6 +46,7 @@ const FIXED_DETAIL: Record<FixedKind, string> = {
   hold_not_found: "Hold not found",
   hold_session_mismatch: "Session ID does not match the hold",
   hold_expired: "Hold has expired",
+  payment_required: "The deposit must be authorised before this booking can be confirmed",
   member_required: "A valid member link for this email is required to book this time",
   member_cap_reached: "This member has reached the weekly limit for early bookings",
   member_suspended: "Early booking is paused for this member; please book in the public window",

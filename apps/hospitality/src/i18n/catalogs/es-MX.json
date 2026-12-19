@@ -1892,7 +1892,10 @@
     "errors": {
       "missingVenueSlug": "Las reservas en línea no están disponibles aquí. Comunícate directamente con el restaurante para reservar.",
       "holdExpired": "Tu reserva temporal venció. Elige un nuevo horario.",
-      "reloadFailed": "No se pudo volver a cargar la disponibilidad"
+      "reloadFailed": "No se pudo volver a cargar la disponibilidad",
+      "paymentUnavailable": "Esta reserva requiere un depósito que no se puede cobrar en línea. Comunícate con el restaurante para reservar.",
+      "paymentUnavailableCall": "Esta reserva requiere un depósito que no se puede cobrar en línea. Llama al {{phone}} para reservar.",
+      "paymentNotConfirmed": "Tu tarjeta fue autorizada, pero aún no pudimos confirmar la reserva. Inténtalo de nuevo en un momento."
     }
   },
   "publicBooking": {

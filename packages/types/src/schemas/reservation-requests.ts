@@ -568,10 +568,16 @@ export const GUEST_PHONE_MAX_LENGTH = 32;
  */
 export const GUEST_NOTES_MAX_LENGTH = 500;
 
+/**
+ * Names what the deposit is for: a live `holdId` (the deposit is taken before the booking
+ * confirms, ADR-040) or an existing `reservationId` (legacy order). The route requires exactly one.
+ */
 export const PublicDepositBodySchema = z.object({
-  reservationId: z.string().min(1),
+  reservationId: z.string().min(1).optional(),
+  holdId: z.string().min(1).optional(),
   guestEmail: z.email().max(GUEST_EMAIL_MAX_LENGTH).optional(),
   guestName: z.string().max(GUEST_NAME_MAX_LENGTH).optional(),
+  guestPhone: z.string().max(GUEST_PHONE_MAX_LENGTH).optional(),
 });
 
 /**

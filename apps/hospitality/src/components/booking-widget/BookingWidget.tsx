@@ -133,15 +133,15 @@ export function BookingWidget({
     venueSlug,
     stripePublishableKey,
     onHoldChange,
+    venuePhone: phone,
     venueTimezone,
     maxDate,
     memberLeadDays: member.kind === "member" ? member.leadDays : 0,
   });
 
   // stepKeys/currentStepIndex come from useBookingFlow — the single source
-  // of truth for the deposit decision (resolved once, at confirm, inside the
-  // hook's own effectiveDepositPolicy call). The widget must never recompute
-  // this decision separately.
+  // of truth for the deposit decision (the venue's policy up front, the server's
+  // verdict at confirm). The widget must never recompute this decision separately.
   const { t } = useTranslation();
   const bookingSteps: StepItem[] = stepKeys
     .filter((key): key is keyof typeof STEP_LABEL_KEYS => key in STEP_LABEL_KEYS)
@@ -310,17 +310,29 @@ export function BookingWidget({
         />
       )}
 
-      {state === "payment" && data.depositConfig && data.reservation && venueSlug && (
-        <PaymentStep
-          api={api}
-          depositConfig={data.depositConfig}
-          partySize={data.partySize}
-          reservationId={data.reservation.id}
-          venueSlug={venueSlug}
-          stripePublishableKey={stripePublishableKey}
-          onSuccess={actions.handleDepositSuccess}
-        />
-      )}
+      {state === "payment" &&
+        data.depositConfig &&
+        data.hold &&
+        venueSlug &&
+        stripePublishableKey && (
+          <PaymentStep
+            api={api}
+            depositConfig={data.depositConfig}
+            partySize={data.partySize}
+            holdId={data.hold.id}
+            guest={{
+              name: data.guestDetails.name,
+              email: data.guestDetails.email,
+              phone: data.guestDetails.phone,
+            }}
+            venueSlug={venueSlug}
+            stripePublishableKey={stripePublishableKey}
+            onSuccess={actions.handleDepositSuccess}
+            onHoldExtended={actions.handleHoldExtended}
+            finalizing={data.confirmLoading}
+            finalizeError={data.confirmError}
+          />
+        )}
 
       {state === "confirmation" && data.reservation && (
         <ConfirmationView
