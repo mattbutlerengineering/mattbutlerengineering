@@ -69,9 +69,15 @@ test.describe("Chat offers a prefilled form", () => {
 
     const dialog = page.getByRole("dialog", { name: /new reservation/i });
     await expect(dialog).toBeVisible();
-    await expect(dialog.getByLabel("Guest Name")).toHaveValue("Lee");
+    // `exact: true` on every field here, not just Date: once a field is marked filled, its
+    // `FilledField` wrapper gets an aria-label of "<field>, filled from chat" (#12460), which
+    // contains the field's own label as a substring. Playwright's default label match is
+    // substring and case-insensitive, so a non-exact query resolves to both the wrapper and
+    // the control — a strict-mode violation (run 50420548646, run 50415915278). Pinned by
+    // FilledField.test.tsx.
+    await expect(dialog.getByLabel("Guest Name", { exact: true })).toHaveValue("Lee");
     await expect(dialog.getByLabel("Date", { exact: true })).toHaveValue(date);
-    await expect(dialog.getByLabel("Start Time")).toHaveValue(OPEN_TIME);
+    await expect(dialog.getByLabel("Start Time", { exact: true })).toHaveValue(OPEN_TIME);
     await expect(dialog.getByRole("group", { name: /, filled from chat$/ })).not.toHaveCount(0);
     // The user saves in the form: the dialog is still open and nothing was posted.
     await expect(dialog.getByRole("button", { name: /book|save|create/i }).first()).toBeVisible();
