@@ -88,6 +88,19 @@ describe("timeline-phone-dialogs.spec.ts motion scoping (#12749)", () => {
     expect(failureAfterDialogGone).toContain('holdRequests(directEntryPage, url, "PATCH")');
   });
 
+  it("keeps full motion and waits for settled overlay frames in late-response dialog tests (#12751)", () => {
+    const lateUnderWalkIn = extractDescribeBlock(
+      source,
+      "A late response under the walk-in dialog (#8031)"
+    );
+    expect(lateUnderWalkIn).not.toContain("enableReducedMotion");
+    expect(lateUnderWalkIn).not.toContain("reducedMotion");
+    expect(lateUnderWalkIn).toContain("clickWhenSettled(");
+    expect(lateUnderWalkIn).toContain("waitForPageIdle(");
+    expect(lateUnderWalkIn).toContain("expectFocusInside(walkIn)");
+    expect(lateUnderWalkIn).toContain("expect(save.held.length).toBe(1)");
+  });
+
   const FULL_MOTION_SUITES = [
     "Timeline phone drawer dialogs (#8004)",
     "Walk-in dialog over the details drawer (#8010)",

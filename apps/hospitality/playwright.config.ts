@@ -122,6 +122,7 @@ export default defineConfig({
     "**/cancelled-message-locator.test.ts",
     "**/timeline-stale-focus.test.ts",
     "**/timeline-phone-dialogs.test.ts",
+    "**/click-when-settled.test.ts",
     "**/ui-quality-invite-mock.test.ts",
     "**/ui-quality-proposal-mock.test.ts",
     "**/launch-demo/*.test.ts",

@@ -1,5 +1,6 @@
 import type { Locator, Page, Request } from "@playwright/test";
 import { test, expect } from "./fixtures.js";
+import { clickWhenSettled } from "./helpers/click-when-settled.js";
 import { enableReducedMotion } from "./helpers/timeline-motion.js";
 import { localDay } from "./local-day.js";
 import { waitForPageIdle } from "./pages/page-idle.js";
@@ -1109,6 +1110,8 @@ test.describe("A resize during a seat (#8031)", () => {
 });
 
 // #8031 review: Cmd+K reaches the page during a held save, so anything can be on top by the response.
+// #12751: stays at full motion so animation during late responses is still exercised; `clickWhenSettled`
+// waits for consecutive stable frames before calling native Playwright `.click()`.
 test.describe("A late response under the walk-in dialog (#8031)", () => {
   for (const [label, viewport] of SHEET_AND_SIDEBAR) {
     test.describe(`at ${label} width`, () => {
@@ -1118,9 +1121,9 @@ test.describe("A late response under the walk-in dialog (#8031)", () => {
         const save = await holdRequests(directEntryPage, BOB, "PATCH");
         await loadTimeline(directEntryPage);
         await block(directEntryPage, "res_e2e_002").click();
-        await directEntryPage.getByTestId("reservation-edit").click();
+        await clickWhenSettled(directEntryPage.getByTestId("reservation-edit"));
         const drawer = directEntryPage.getByRole("dialog", { name: "Edit Reservation" });
-        await drawer.getByRole("button", { name: /^Save/ }).click();
+        await clickWhenSettled(drawer.getByRole("button", { name: /^Save/ }));
         await expect.poll(() => save.held.length).toBe(1);
         const walkIn = await openWalkInFromPaletteAt(directEntryPage);
 
@@ -1141,9 +1144,11 @@ test.describe("A late response under the walk-in dialog (#8031)", () => {
           const save = await holdRequests(directEntryPage, url, "PATCH");
           await loadTimeline(directEntryPage);
           await block(directEntryPage, id).click();
-          await directEntryPage.getByRole("button", { name, exact: false }).first().click();
+          await clickWhenSettled(
+            directEntryPage.getByRole("button", { name, exact: false }).first()
+          );
           const dialog = directEntryPage.getByRole("dialog", { name });
-          await dialog.getByRole("button", { name, exact: true }).click();
+          await clickWhenSettled(dialog.getByRole("button", { name, exact: true }));
           await expect.poll(() => save.held.length).toBe(1);
           const walkIn = await openWalkInFromPaletteAt(directEntryPage);
 
@@ -1164,9 +1169,11 @@ test.describe("A late response under the walk-in dialog (#8031)", () => {
           const save = await holdRequests(directEntryPage, url, "PATCH");
           await loadTimeline(directEntryPage);
           await block(directEntryPage, id).click();
-          await directEntryPage.getByRole("button", { name, exact: false }).first().click();
+          await clickWhenSettled(
+            directEntryPage.getByRole("button", { name, exact: false }).first()
+          );
           const dialog = directEntryPage.getByRole("dialog", { name });
-          await dialog.getByRole("button", { name, exact: true }).click();
+          await clickWhenSettled(dialog.getByRole("button", { name, exact: true }));
           await expect.poll(() => save.held.length).toBe(1);
           const walkIn = await openWalkInFromPaletteAt(directEntryPage);
 
