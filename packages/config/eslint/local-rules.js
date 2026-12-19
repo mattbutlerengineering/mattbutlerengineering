@@ -774,5 +774,50 @@ export default {
         };
       },
     },
+    "no-static-aria-selected": {
+      meta: {
+        type: "problem",
+        docs: {
+          description:
+            "Disallow a literal true/false on aria-selected — it must track which option is actually selected",
+        },
+        schema: [],
+      },
+      create(context) {
+        // A static "false" is the established way to mark a non-choosable
+        // placeholder row (a loading/empty/"more" <li role="option">,
+        // see GuestLookup.tsx, rialto's Autocomplete/Combobox/Listbox): that
+        // row is also aria-disabled, so it is exempt. Anything else statically
+        // declaring aria-selected can never reflect which option a user picked.
+        const isStaticBoolean = (value) => {
+          // A bare `aria-selected` (no value) is JSX shorthand for `aria-selected={true}`.
+          if (!value) return true;
+          if (value.type === "Literal") return typeof value.value === "boolean";
+          if (value.type === "JSXExpressionContainer") {
+            return (
+              value.expression.type === "Literal" && typeof value.expression.value === "boolean"
+            );
+          }
+          return false;
+        };
+
+        return {
+          JSXAttribute(node) {
+            if (node.name.name !== "aria-selected" || !isStaticBoolean(node.value)) return;
+            const element = node.parent;
+            const hasAriaDisabled = element.attributes.some(
+              (attribute) =>
+                attribute.type === "JSXAttribute" && attribute.name.name === "aria-disabled"
+            );
+            if (hasAriaDisabled) return;
+            context.report({
+              node,
+              message:
+                "aria-selected is a literal true/false, so it can never reflect which option is selected. Derive it from the selected item's state, or add aria-disabled if this option can never be chosen.",
+            });
+          },
+        };
+      },
+    },
   },
 };

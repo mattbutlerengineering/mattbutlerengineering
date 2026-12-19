@@ -195,3 +195,35 @@ ruleTester.run(
     ],
   }
 );
+
+const noStaticAriaSelected = localRules.rules["no-static-aria-selected"];
+if (!noStaticAriaSelected) throw new Error("no-static-aria-selected rule not found");
+
+ruleTester.run("no-static-aria-selected", noStaticAriaSelected, {
+  valid: [
+    // Tracks a selected item's state — exactly what aria-selected must do.
+    { code: 'const x = () => <li role="option" aria-selected={selectedId === id} />;' },
+    // A non-choosable placeholder row (loading/empty/"more") is legitimately
+    // never selected, as long as aria-disabled says so too.
+    {
+      code: 'const x = () => <li role="option" aria-selected={false} aria-disabled="true" />;',
+    },
+    { code: 'const x = () => <li role="option" aria-selected aria-disabled="true" />;' },
+  ],
+  invalid: [
+    // The TableChoiceStep.tsx bug: a real, choosable option whose aria-selected
+    // can never become true.
+    {
+      code: 'const x = () => <li role="option" aria-selected={false} />;',
+      errors: 1,
+    },
+    {
+      code: 'const x = () => <li role="option" aria-selected={true} />;',
+      errors: 1,
+    },
+    {
+      code: 'const x = () => <li role="option" aria-selected />;',
+      errors: 1,
+    },
+  ],
+});
