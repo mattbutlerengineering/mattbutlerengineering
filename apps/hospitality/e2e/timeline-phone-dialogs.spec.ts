@@ -754,7 +754,10 @@ test.describe("Escape while a save is in flight (#8029)", () => {
     ["tablet", TABLET],
   ] as const) {
     test.describe(`at ${label} width`, () => {
-      test.use({ viewport });
+      // Nothing here races an animation: the held PATCH orders every step. Reduced motion stops
+      // Playwright retrying clicks on a sliding drawer (~930 ms each), and a dialog that Escape
+      // wrongly closed would be gone at once, so `toBeVisible` is no weaker.
+      test.use({ viewport, reducedMotion: "reduce" });
 
       test("a failed cancel still shows its failure", async ({ directEntryPage }) => {
         const save = await holdRequests(directEntryPage, BOB, "PATCH");
