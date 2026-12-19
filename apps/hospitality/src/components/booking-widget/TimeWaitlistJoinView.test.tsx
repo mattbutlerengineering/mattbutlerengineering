@@ -1,0 +1,116 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { render, screen, fireEvent } from "@testing-library/react";
+import {
+  TIME_WAITLIST_GUEST_NAME_MAX_LENGTH,
+  TIME_WAITLIST_GUEST_PHONE_MAX_LENGTH,
+} from "@mbe/types";
+import { TimeWaitlistJoinView } from "./TimeWaitlistJoinView.js";
+
+vi.mock("@mattbutlerengineering/rialto", () => ({
+  Button: ({ children, disabled, ...props }: any) => (
+    <button disabled={disabled} {...props}>
+      {children}
+    </button>
+  ),
+  Input: ({
+    label,
+    value,
+    onChange,
+    placeholder,
+    type,
+    error,
+    hint,
+    required,
+    ref,
+    autoComplete,
+    maxLength,
+  }: any) => (
+    <div>
+      <label>{label}</label>
+      <input
+        ref={ref}
+        type={type ?? "text"}
+        autoComplete={autoComplete}
+        value={value}
+        onChange={onChange}
+        placeholder={placeholder}
+        required={required}
+        maxLength={maxLength}
+        data-testid={`input-${label?.toLowerCase().replace(/\s/g, "-")}`}
+        aria-invalid={Boolean(error)}
+      />
+      {hint && <span data-testid={error ? "input-error" : "input-hint"}>{hint}</span>}
+    </div>
+  ),
+  Alert: ({ children, variant }: any) => (
+    <div data-testid="alert" data-variant={variant}>
+      {children}
+    </div>
+  ),
+  Text: ({ children, className }: any) => <span className={className}>{children}</span>,
+  Heading: ({ children, className, level = 2, size }: any) => {
+    const Tag = `h${level}` as any;
+    return (
+      <Tag className={className} data-size={size ?? level}>
+        {children}
+      </Tag>
+    );
+  },
+}));
+
+const mockApi = {
+  publicVenue: {
+    joinTimeWaitlist: vi.fn(),
+  },
+};
+
+const DEFAULT_PROPS = {
+  requestedDate: "2026-05-20",
+  slot: { time: "19:00", start: "2026-05-20T19:00:00-04:00", reason: "no_table" as const },
+  partySize: 2,
+  venueSlug: "test-venue",
+  api: mockApi as any,
+  onJoined: vi.fn(),
+  onBack: vi.fn(),
+};
+
+describe("TimeWaitlistJoinView", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+  });
+
+  it("caps name and phone input length to what the server's time-waitlist schema accepts (#9996 class)", () => {
+    render(<TimeWaitlistJoinView {...DEFAULT_PROPS} />);
+    expect((screen.getByTestId("input-name") as HTMLInputElement).maxLength).toBe(
+      TIME_WAITLIST_GUEST_NAME_MAX_LENGTH
+    );
+    expect((screen.getByTestId("input-phone") as HTMLInputElement).maxLength).toBe(
+      TIME_WAITLIST_GUEST_PHONE_MAX_LENGTH
+    );
+  });
+
+  it("joins the time waitlist with the trimmed name and phone on submit", async () => {
+    mockApi.publicVenue.joinTimeWaitlist.mockResolvedValue({
+      statusToken: "tok-1",
+      serviceDate: "2026-05-20",
+      requestedTime: "19:00",
+      partySize: 2,
+      status: "WAITING",
+    });
+    const onJoined = vi.fn();
+
+    render(<TimeWaitlistJoinView {...DEFAULT_PROPS} onJoined={onJoined} />);
+    fireEvent.change(screen.getByTestId("input-name"), { target: { value: "Jane Doe" } });
+    fireEvent.change(screen.getByTestId("input-phone"), { target: { value: "+15551234567" } });
+    fireEvent.click(screen.getByText(/Join Waitlist/i));
+
+    await vi.waitFor(() => {
+      expect(onJoined).toHaveBeenCalled();
+    });
+    expect(mockApi.publicVenue.joinTimeWaitlist).toHaveBeenCalledWith(
+      "test-venue",
+      expect.objectContaining({ guestName: "Jane Doe", guestPhone: "+15551234567" })
+    );
+  });
+});

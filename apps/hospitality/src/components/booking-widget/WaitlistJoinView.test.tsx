@@ -2,6 +2,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { ApiClientError } from "@mbe/api-client";
+import { GUEST_NAME_MAX_LENGTH, GUEST_PHONE_MAX_LENGTH } from "@mbe/types";
 import { WaitlistJoinView } from "./WaitlistJoinView.js";
 import { ERROR_COPY } from "../../lib/describe-api-error.js";
 import enUS from "../../i18n/catalogs/en-US.json";
@@ -23,6 +24,7 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
     required,
     ref,
     autoComplete,
+    maxLength,
   }: any) => (
     <div>
       <label>{label}</label>
@@ -34,6 +36,7 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
         onChange={onChange}
         placeholder={placeholder}
         required={required}
+        maxLength={maxLength}
         data-testid={`input-${label?.toLowerCase().replace(/\s/g, "-")}`}
         aria-invalid={Boolean(error)}
       />
@@ -202,6 +205,16 @@ describe("WaitlistJoinView", () => {
     expect(mockApi.publicVenue.joinWaitlist).toHaveBeenCalledWith(
       "test-venue",
       expect.objectContaining({ guestPhone: "555-1234" })
+    );
+  });
+
+  it("caps name and phone input length to what the server's waitlist schema accepts (#9996 class)", () => {
+    render(<WaitlistJoinView {...DEFAULT_PROPS} />);
+    expect((screen.getByTestId("input-name") as HTMLInputElement).maxLength).toBe(
+      GUEST_NAME_MAX_LENGTH
+    );
+    expect((screen.getByTestId("input-phone") as HTMLInputElement).maxLength).toBe(
+      GUEST_PHONE_MAX_LENGTH
     );
   });
 

@@ -1,6 +1,8 @@
 import { useState, useCallback, useRef } from "react";
 import {
   isValidGuestPhone,
+  TIME_WAITLIST_GUEST_NAME_MAX_LENGTH,
+  TIME_WAITLIST_GUEST_PHONE_MAX_LENGTH,
   type TimeWaitlistEligibleSlot,
   type TimeWaitlistJoinResult,
 } from "@mbe/types";
@@ -126,6 +128,7 @@ export function TimeWaitlistJoinView({
           required
           error={Boolean(nameError)}
           hint={nameError ?? undefined}
+          maxLength={TIME_WAITLIST_GUEST_NAME_MAX_LENGTH}
           value={name}
           onChange={(e: React.ChangeEvent<HTMLInputElement>) => setName(e.target.value)}
           placeholder={t("bookingWidget.waitlist.namePlaceholder")}
@@ -138,6 +141,7 @@ export function TimeWaitlistJoinView({
           required
           type="tel"
           autoComplete="tel"
+          maxLength={TIME_WAITLIST_GUEST_PHONE_MAX_LENGTH}
           value={phone}
           onChange={(e: React.ChangeEvent<HTMLInputElement>) => setPhone(e.target.value)}
           placeholder={t("bookingWidget.waitlist.phonePlaceholder")}

@@ -1,5 +1,5 @@
 import { useState, useCallback, useRef } from "react";
-import { isValidGuestPhone } from "@mbe/types";
+import { GUEST_NAME_MAX_LENGTH, GUEST_PHONE_MAX_LENGTH, isValidGuestPhone } from "@mbe/types";
 import { Button, Input, Alert, Text, Heading } from "@mattbutlerengineering/rialto";
 import { describeApiError } from "../../lib/describe-api-error.js";
 import { useTranslation } from "react-i18next";
@@ -129,6 +129,7 @@ export function WaitlistJoinView({
           required
           error={Boolean(nameError)}
           hint={nameError ?? undefined}
+          maxLength={GUEST_NAME_MAX_LENGTH}
           value={name}
           onChange={(e: React.ChangeEvent<HTMLInputElement>) => setName(e.target.value)}
           placeholder={t("bookingWidget.waitlist.namePlaceholder")}
@@ -141,6 +142,7 @@ export function WaitlistJoinView({
           required
           type="tel"
           autoComplete="tel"
+          maxLength={GUEST_PHONE_MAX_LENGTH}
           value={phone}
           onChange={(e: React.ChangeEvent<HTMLInputElement>) => setPhone(e.target.value)}
           placeholder={t("bookingWidget.waitlist.phonePlaceholder")}

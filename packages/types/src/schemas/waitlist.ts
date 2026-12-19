@@ -71,12 +71,18 @@ export const TimeWaitlistEligibilitySchema = z.object({
   reason: z.string().optional(),
 });
 
+/** Longest guest name the time-based waitlist join route accepts. */
+export const TIME_WAITLIST_GUEST_NAME_MAX_LENGTH = 200;
+
+/** Longest guest phone number the time-based waitlist join route accepts. */
+export const TIME_WAITLIST_GUEST_PHONE_MAX_LENGTH = 40;
+
 export const TimeWaitlistJoinRequestSchema = z.object({
   serviceDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   requestedTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
   partySize: z.number().int().min(1),
-  guestName: z.string().trim().min(1).max(200),
-  guestPhone: z.string().trim().min(1).max(40),
+  guestName: z.string().trim().min(1).max(TIME_WAITLIST_GUEST_NAME_MAX_LENGTH),
+  guestPhone: z.string().trim().min(1).max(TIME_WAITLIST_GUEST_PHONE_MAX_LENGTH),
 });
 
 export const TimeWaitlistJoinResultSchema = z.object({
