@@ -819,5 +819,64 @@ export default {
         };
       },
     },
+    "no-nameless-role-filter": {
+      meta: {
+        type: "problem",
+        docs: {
+          description:
+            "Disallow getByRole(<role>, { name }) for an ARIA role whose accessible name is " +
+            "prohibited (WAI-ARIA 1.2) — the name filter can never match real content, so the " +
+            "locator silently finds nothing (#12725/#12774)",
+        },
+        schema: [],
+      },
+      create(context) {
+        // Roles with "Accessible Name: prohibited" in WAI-ARIA 1.2: author- and
+        // content-based naming are both disallowed, so a `name` option on
+        // getByRole never matches, whatever the element's text content is.
+        const NAMELESS_ROLES = new Set([
+          "generic",
+          "paragraph",
+          "presentation",
+          "none",
+          "strong",
+          "emphasis",
+          "code",
+          "time",
+          "mark",
+          "caption",
+          "subscript",
+          "superscript",
+          "insertion",
+          "deletion",
+          "suggestion",
+          "definition",
+        ]);
+
+        return {
+          CallExpression(node) {
+            const callee = node.callee;
+            if (
+              callee.type !== "MemberExpression" ||
+              callee.computed ||
+              callee.property.name !== "getByRole"
+            ) {
+              return;
+            }
+            const [roleArg, optionsArg] = node.arguments;
+            if (roleArg?.type !== "Literal" || !NAMELESS_ROLES.has(roleArg.value)) return;
+            if (optionsArg?.type !== "ObjectExpression") return;
+            const hasNameOption = optionsArg.properties.some(
+              (p) => p.type === "Property" && !p.computed && p.key.name === "name"
+            );
+            if (!hasNameOption) return;
+            context.report({
+              node,
+              message: `getByRole("${roleArg.value}", { name }) can never match: the "${roleArg.value}" role's accessible name is prohibited by WAI-ARIA 1.2, so this filters on a name that is always empty. Use .filter({ hasText }) instead.`,
+            });
+          },
+        };
+      },
+    },
   },
 };
