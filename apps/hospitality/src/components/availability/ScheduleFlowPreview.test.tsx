@@ -1,4 +1,4 @@
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ToastProvider } from "@mattbutlerengineering/rialto";
@@ -139,10 +139,29 @@ const lastBody = () => previewConfig.mock.calls.at(-1)?.[1];
 beforeAll(() => {
   window.HTMLElement.prototype.scrollIntoView = vi.fn();
 });
+/** `PREVIEW_DEBOUNCE_MS` in AvailabilityGuestPreview.tsx. */
+const DEBOUNCE = 400;
+
+/**
+ * Jumps the preview's debounce on fake time instead of sleeping it: every edit below paid the
+ * 400 ms in real time before its preview could answer (#12746).
+ */
+async function settle() {
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(DEBOUNCE + 50);
+  });
+}
+
 beforeEach(() => {
+  // `shouldAdvanceTime` keeps the clock ticking in real time too, so findBy's polling, react-query
+  // and the rialto Select's animation frame still fire on their own; only `settle` jumps ahead.
+  vi.useFakeTimers({ shouldAdvanceTime: true });
   vi.clearAllMocks();
   previewConfig.mockResolvedValue(result());
   save.mockResolvedValue({ version: 8, changeId: "chg" });
+});
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe("Change regular hours previews before saving (F-UW.2)", () => {
@@ -172,6 +191,7 @@ describe("Change regular hours previews before saving (F-UW.2)", () => {
       screen.getByText("Make a change to see what guests will see and which bookings it affects.")
     ).toBeInTheDocument();
     fill();
+    await settle();
     expect(
       await screen.findByText("1 booking would fall outside these hours", {}, WAIT)
     ).toBeInTheDocument();
@@ -188,6 +208,7 @@ describe("Change regular hours previews before saving (F-UW.2)", () => {
     previewConfig.mockRejectedValue(new Error("boom"));
     renderWeek();
     fill();
+    await settle();
     expect(await screen.findByText("Preview unavailable", {}, WAIT)).toBeInTheDocument();
     expect(screen.getByText(/You can still save/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /^Save/ })).toBeEnabled();
@@ -197,6 +218,7 @@ describe("Change regular hours previews before saving (F-UW.2)", () => {
     previewConfig.mockResolvedValue(result({ version: 9 }));
     renderWeek();
     fill();
+    await settle();
     expect(
       await screen.findByText(/hours changed since you started/i, {}, WAIT)
     ).toBeInTheDocument();
@@ -220,6 +242,7 @@ describe("the schedule editor previews before saving (F3.2)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Remove service 1" }));
     const removeServiceDialog1 = screen.getByRole("alertdialog", { name: "Remove service 1?" });
     fireEvent.click(within(removeServiceDialog1).getByRole("button", { name: "Remove service 1" }));
+    await settle();
     expect(
       await screen.findByText("1 booking would fall outside these hours", {}, WAIT)
     ).toBeInTheDocument();
@@ -235,6 +258,7 @@ describe("Compare services previews before saving (F-X.3)", () => {
     expect(previewConfig).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("combobox", { name: "Weeknight · Booking" }));
     fireEvent.click(screen.getByRole("option", { name: "Phone only" }));
+    await settle();
     expect(
       await screen.findByText("1 booking would fall outside these hours", {}, WAIT)
     ).toBeInTheDocument();
@@ -259,6 +283,7 @@ describe("Use seasonal hours previews before saving (F-MS)", () => {
       )
     );
     const dialog = screen.getByRole("dialog");
+    await settle();
     expect(
       await within(dialog).findByText("1 booking would fall outside these hours", {}, WAIT)
     ).toBeInTheDocument();
@@ -327,6 +352,7 @@ describe("dates that reach a schedule through a use_schedule rule (#7982 review)
     fireEvent.click(screen.getByRole("button", { name: "Remove service 1" }));
     const removeServiceDialog1 = screen.getByRole("alertdialog", { name: "Remove service 1?" });
     fireEvent.click(within(removeServiceDialog1).getByRole("button", { name: "Remove service 1" }));
+    await settle();
     expect(
       await screen.findByText("1 booking would fall outside these hours", {}, WAIT)
     ).toBeInTheDocument();
@@ -340,6 +366,7 @@ describe("dates that reach a schedule through a use_schedule rule (#7982 review)
     fireEvent.change(screen.getByLabelText(/Seasonal hours name/), {
       target: { value: "Rule only 2" },
     });
+    await settle();
     expect(
       await screen.findByText("1 booking would fall outside these hours", {}, WAIT)
     ).toBeInTheDocument();
@@ -350,6 +377,7 @@ describe("dates that reach a schedule through a use_schedule rule (#7982 review)
     render(withClient(<CompareServices {...common} onStale={vi.fn()} state={twoSchedules()} />));
     fireEvent.click(screen.getByRole("combobox", { name: "Weeknight · Booking" }));
     fireEvent.click(screen.getByRole("option", { name: "Phone only" }));
+    await settle();
     await screen.findByText("1 booking would fall outside these hours", {}, WAIT);
     expect(lastBody().scope).toEqual({ from: "2026-10-25" });
   });
@@ -370,6 +398,7 @@ describe("what the preview says when it has nothing to show (#7982 review)", () 
       )
     );
     fireEvent.change(screen.getByLabelText(/Seasonal hours name/), { target: { value: "Quiet" } });
+    await settle();
     expect(await screen.findByText(/No dates use this yet/)).toBeInTheDocument();
     expect(screen.queryByText(/Make a change to see/)).not.toBeInTheDocument();
   });
@@ -389,6 +418,7 @@ describe("what the preview says when it has nothing to show (#7982 review)", () 
     fireEvent.change(screen.getByLabelText("Starting"), { target: { value: "2026-11-03" } });
     fireEvent.change(screen.getByLabelText("Ending"), { target: { value: "2026-11-30" } });
     fireEvent.change(screen.getByLabelText(/Seasonal hours name/), { target: { value: "Winter" } });
+    await settle();
     await screen.findByText("Guest preview", {}, WAIT);
     fireEvent.click(screen.getByRole("combobox", { name: "Party" }));
     fireEvent.click(screen.getByRole("option", { name: "4" }));
@@ -418,6 +448,7 @@ describe("what the preview says when it has nothing to show (#7982 review)", () 
     fireEvent.change(screen.getByLabelText("Starting"), { target: { value: "2026-11-03" } });
     fireEvent.change(screen.getByLabelText("Ending"), { target: { value: "2026-11-30" } });
     fireEvent.change(screen.getByLabelText(/Seasonal hours name/), { target: { value: "Winter" } });
+    await settle();
     await screen.findByText("Guest preview", {}, WAIT);
     fireEvent.click(screen.getByRole("button", { name: "Add another service" }));
     const rows = screen.getAllByRole("group", { name: /^Service \d$/ });
@@ -438,6 +469,7 @@ describe("Compare's Save (#7982 review)", () => {
     fireEvent.click(screen.getByRole("combobox", { name: "Weeknight · Booking" }));
     fireEvent.click(screen.getByRole("option", { name: "Phone only" }));
     const saveButton = screen.getByRole("button", { name: "Save 1 seasonal hours" });
+    await settle();
     const preview = await screen.findByText("Guest preview");
     expect(
       preview.compareDocumentPosition(saveButton) & Node.DOCUMENT_POSITION_FOLLOWING
@@ -461,6 +493,7 @@ describe("Retry in Use seasonal hours (#7982 review)", () => {
         />
       )
     );
+    await settle();
     const retry = await screen.findByRole("button", { name: "Retry" }, WAIT);
     retry.focus();
     let fail: (e: Error) => void = () => {};
@@ -493,6 +526,7 @@ describe("Use seasonal hours has no review step, so it does not promise one (#79
         />
       )
     );
+    await settle();
     expect(
       await screen.findByText(/hours changed since you started/i, {}, WAIT)
     ).toBeInTheDocument();

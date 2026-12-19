@@ -294,10 +294,8 @@ async function trackUnmocked(page: Page, unmocked: string[]): Promise<void> {
 
 /** Answers what the steps act on; installed after mockApi so it wins over its defaults. */
 async function mockPublicRoutes(page: Page): Promise<void> {
-  // The venue's table map (#12527). Off, so the walk keeps the date, time, details flow.
-  await page.route("**/public/v1/venues/*/table-map*", (route) =>
-    route.fulfill(ok({ enabled: false, tables: [] }))
-  );
+  // The venue's table map is off by default in mockApi (#12719), so the walk keeps the date, time,
+  // details flow.
   await page.route("**/public/v1/venues/*/guests/recognize*", (route) =>
     route.fulfill(ok({ recognized: false, firstName: null, visitCount: 0, hasPreferences: false }))
   );
@@ -362,8 +360,9 @@ const sweepTest = test.extend<{ unmocked: string[] }>({
   unmocked: async ({}, use) => {
     await use([]);
   },
-  // Runs before `mockedPage` (which depends on `page`) installs mockApi, so this
-  // handler is the lowest-priority one.
+  // Runs before `directEntryPage` (which depends on `page`) installs mockApi, so this
+  // handler is the lowest-priority one. Every test below navigates to its own route, so none
+  // pays for a dashboard load first (#12712).
   page: async ({ page, unmocked }, use) => {
     await trackUnmocked(page, unmocked);
     await use(page);
@@ -372,7 +371,7 @@ const sweepTest = test.extend<{ unmocked: string[] }>({
 
 for (const locale of LOCALES) {
   sweepTest.describe(`locale sweep — ${locale}`, () => {
-    sweepTest.beforeEach(async ({ mockedPage: page }) => {
+    sweepTest.beforeEach(async ({ directEntryPage: page }) => {
       await mockPublicRoutes(page);
       await page.setViewportSize(PHONE);
       await page.addInitScript(([key, tag]) => localStorage.setItem(key, tag), [
@@ -383,7 +382,7 @@ for (const locale of LOCALES) {
 
     sweepTest(
       "book/:venueSlug — date, time, details and confirmation steps",
-      async ({ mockedPage: page, unmocked }) => {
+      async ({ directEntryPage: page, unmocked }) => {
         await page.goto(`book/${VENUE_SLUG}`);
         await expect(page.getByRole("heading", { name: VENUE_NAME })).toBeVisible();
         await sweep(page, locale, "date-party step");
@@ -424,7 +423,7 @@ for (const locale of LOCALES) {
 
     sweepTest(
       "book/:venueSlug — a 280-character unbroken venue description wraps",
-      async ({ mockedPage: page }) => {
+      async ({ directEntryPage: page }) => {
         const description = "a".repeat(280);
         await page.route("**/public/v1/venues/*", (route) =>
           route.fulfill(ok({ ...buildPublicVenueConfigFixture(), profile: { description } }))
@@ -437,7 +436,7 @@ for (const locale of LOCALES) {
 
     sweepTest(
       "reservations/manage — details and cancel dialog",
-      async ({ mockedPage: page, unmocked }) => {
+      async ({ directEntryPage: page, unmocked }) => {
         await page.goto(`reservations/manage?token=${MANAGE_TOKEN}`);
         await expect(page.getByRole("heading", { name: VENUE_NAME })).toBeVisible();
         await sweep(page, locale, "manage details");
@@ -996,7 +995,7 @@ async function openGatedRoute(
   await stageStaffSession(page, locale, route);
   await page.setViewportSize(viewport);
   await page.emulateMedia({ reducedMotion: "reduce" });
-  // The fixture's own load of the app root answered before these mocks existed.
+  // No fixture load of the app root precedes this one (#12712); keep the list to this route's own.
   unmocked.splice(0);
   const path = gatedPath(route);
   await page.goto(path);
@@ -1024,7 +1023,7 @@ for (const locale of LOCALES) {
       for (const viewport of VIEWPORTS) {
         sweepTest(
           `${route} @ ${viewport.width}x${viewport.height}`,
-          async ({ mockedPage: page, unmocked }) => {
+          async ({ directEntryPage: page, unmocked }) => {
             // The desktop search-field scan resizes the page about 60 times and refines near
             // clips at 1px, which on a shared runner outlasts the 30s default (fr-CA guests
             // @ 1280x720 timed out inside `evaluate` on three main runs, #12459).
@@ -1061,7 +1060,7 @@ sweepTest.describe("Search placeholders — en-US", () => {
     for (const viewport of VIEWPORTS) {
       sweepTest(
         `${route} @ ${viewport.width}x${viewport.height}`,
-        async ({ mockedPage: page, unmocked }) => {
+        async ({ directEntryPage: page, unmocked }) => {
           await openGatedRoute(page, unmocked, "en-US", route, viewport);
           await expect.poll(() => page.evaluate(() => document.documentElement.lang)).toBe("en-US");
           await expectSearchPlaceholderFits(page, "en-US", route, viewport);

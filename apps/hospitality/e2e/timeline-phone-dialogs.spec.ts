@@ -413,6 +413,15 @@ async function holdRequests(page: Page, url: RegExp, method: string) {
   return { release: (outcome: "ok" | "fail") => release(outcome), held };
 }
 
+/**
+ * Late-response tests keep full motion for what they check (the Drawer's exit, focus handoffs while
+ * the response lands). Their SETUP clicks, though, chase a drawer still sliding in, and Playwright
+ * retries each for ~930 ms. Turn motion off for those clicks and call `restoreMotion` as soon as the
+ * request is held, before any step the test is actually about.
+ */
+const skipSetupMotion = (page: Page) => page.emulateMedia({ reducedMotion: "reduce" });
+const restoreMotion = (page: Page) => page.emulateMedia({ reducedMotion: "no-preference" });
+
 /** Every write to a reservation from here on: what a stray key press would send. */
 function recordWrites(page: Page) {
   const writes: string[] = [];
@@ -652,10 +661,12 @@ test.describe("A Seat Guest response that arrives late (#8029)", () => {
       directEntryPage,
     }) => {
       const seat = await holdRequests(directEntryPage, BOB, "PATCH");
+      await skipSetupMotion(directEntryPage);
       await loadTimeline(directEntryPage);
       await block(directEntryPage, "res_e2e_002").click();
       await directEntryPage.getByRole("button", { name: "Seat Guest" }).click();
       await expect.poll(() => seat.held.length).toBe(1);
+      await restoreMotion(directEntryPage);
 
       await directEntryPage.setViewportSize(DESKTOP);
       await expect(directEntryPage.getByTestId("reservation-detail-sidebar")).toBeVisible();
@@ -678,10 +689,12 @@ test.describe("A Seat Guest response that arrives late (#8029)", () => {
 
       test("under the walk-in dialog, focus stays in the dialog", async ({ directEntryPage }) => {
         const seat = await holdRequests(directEntryPage, BOB, "PATCH");
+        await skipSetupMotion(directEntryPage);
         await loadTimeline(directEntryPage);
         await block(directEntryPage, "res_e2e_002").click();
         await directEntryPage.getByRole("button", { name: "Seat Guest" }).click();
         await expect.poll(() => seat.held.length).toBe(1);
+        await restoreMotion(directEntryPage);
         const dialog = await openWalkInFromPaletteAt(directEntryPage);
         seat.release("ok");
         await expect(directEntryPage.getByRole("status").first()).toContainText("Seated");
@@ -694,10 +707,12 @@ test.describe("A Seat Guest response that arrives late (#8029)", () => {
         directEntryPage,
       }) => {
         const seat = await holdRequests(directEntryPage, BOB, "PATCH");
+        await skipSetupMotion(directEntryPage);
         await loadTimeline(directEntryPage);
         await block(directEntryPage, "res_e2e_002").click();
         await directEntryPage.getByRole("button", { name: "Seat Guest" }).click();
         await expect.poll(() => seat.held.length).toBe(1);
+        await restoreMotion(directEntryPage);
         const dialog = await openWalkInFromPaletteAt(directEntryPage);
         seat.release("fail");
         await expect(
@@ -712,11 +727,13 @@ test.describe("A Seat Guest response that arrives late (#8029)", () => {
         directEntryPage,
       }) => {
         const seat = await holdRequests(directEntryPage, BOB, "PATCH");
+        await skipSetupMotion(directEntryPage);
         await loadTimeline(directEntryPage);
         await block(directEntryPage, "res_e2e_002").click();
         const details = directEntryPage.getByRole("dialog", { name: surface });
         await details.getByRole("button", { name: "Seat Guest" }).click();
         await expect.poll(() => seat.held.length).toBe(1);
+        await restoreMotion(directEntryPage);
 
         await directEntryPage.keyboard.press("Escape");
         // Longer than the Drawer's exit, which would keep it visible for a while.
@@ -731,11 +748,13 @@ test.describe("A Seat Guest response that arrives late (#8029)", () => {
         directEntryPage,
       }) => {
         const seat = await holdRequests(directEntryPage, BOB, "PATCH");
+        await skipSetupMotion(directEntryPage);
         await loadTimeline(directEntryPage);
         await block(directEntryPage, "res_e2e_002").click();
         const details = directEntryPage.getByRole("dialog", { name: surface });
         await details.getByRole("button", { name: "Seat Guest" }).click();
         await expect.poll(() => seat.held.length).toBe(1);
+        await restoreMotion(directEntryPage);
         await directEntryPage.keyboard.press("Escape");
         seat.release("ok");
         await expect(details.getByRole("button", { name: "Seat Guest" })).toHaveCount(0);
@@ -750,19 +769,16 @@ test.describe("A Seat Guest response that arrives late (#8029)", () => {
 });
 
 // #8029 item 5: Escape during a save would close the dialog and hide how the save ended.
-// #12749: none of these 8 cases test animation or motion races; reduced motion avoids ~930 ms
-// Playwright stability retries on the animating dialog/drawer controls.
 test.describe("Escape while a save is in flight (#8029)", () => {
-  test.beforeEach(async ({ page }) => {
-    await enableReducedMotion(page);
-  });
-
   for (const [label, viewport] of [
     ["phone", PHONE],
     ["tablet", TABLET],
   ] as const) {
     test.describe(`at ${label} width`, () => {
-      test.use({ viewport });
+      // Nothing here races an animation: the held PATCH orders every step. Reduced motion stops
+      // Playwright retrying clicks on a sliding drawer (~930 ms each), and a dialog that Escape
+      // wrongly closed would be gone at once, so `toBeVisible` is no weaker.
+      test.use({ viewport, reducedMotion: "reduce" });
 
       test("a failed cancel still shows its failure", async ({ directEntryPage }) => {
         const save = await holdRequests(directEntryPage, BOB, "PATCH");
@@ -900,16 +916,12 @@ const seatNowOverIt = async (page: Page) => {
   await expect(walkInBlock(page)).toHaveCount(1);
 };
 
-// #12750: the held PATCH determines response ordering, so reduced motion preserves both success
-// and failure ordering checks without paying repeated ~930 ms click retries on animating controls.
 test.describe("A confirmation stays with its party (#8031)", () => {
-  test.beforeEach(async ({ page }) => {
-    await enableReducedMotion(page);
-  });
-
   for (const [label, viewport] of SHEET_AND_SIDEBAR) {
     test.describe(`at ${label} width`, () => {
-      test.use({ viewport });
+      // The held PATCH, not an animation, orders the events here: reduced motion only removes the
+      // ~930 ms action retries on controls still sliding in, for both the success and failure checks.
+      test.use({ viewport, reducedMotion: "reduce" });
 
       for (const { name, id, url } of [
         { name: "Cancel Reservation", id: "res_e2e_002", url: BOB },

@@ -630,7 +630,7 @@ describe("waitlist in the prompt", () => {
 
     expect(confirmLine).toMatch(/waitlist/);
     expect(prompt).toMatch(/list_waitlist/);
-    expect(prompt).toMatch(/seat_waitlist_party.*not seat_walk_in/i);
+    expect(prompt).toMatch(/seat_waitlist_party.*not the walkIn form/i);
     expect(prompt).not.toMatch(/can't manage the waitlist/i);
   });
 });
@@ -658,7 +658,7 @@ describe("timeline actions in the prompt", () => {
 
     expect(confirmLine).toMatch(/seating/);
     expect(confirmLine).toMatch(/no-show/);
-    expect(prompt).toMatch(/seat_reservation.*seat_walk_in/);
+    expect(prompt).toMatch(/seat_reservation.*offer_form with walkIn/);
     expect(prompt).toMatch(/deposits/i);
   });
 });

@@ -17,6 +17,7 @@ import type { ChatFocus, ChatPage } from "./gen-agent-prompt.js";
 import {
   activeToolNames,
   CORE_TOOL_NAMES,
+  FORM_COVERED_TOOL_NAMES,
   LOAD_TOOLS,
   TOOL_GROUPS,
 } from "./gen-agent-tool-groups.js";
@@ -82,7 +83,11 @@ describe("chat request size", () => {
   });
 
   it("puts every chat tool in exactly one group or in core", () => {
-    const owned = [...CORE_TOOL_NAMES, ...TOOL_GROUPS.flatMap((g) => g.tools)];
+    const owned = [
+      ...CORE_TOOL_NAMES,
+      ...FORM_COVERED_TOOL_NAMES,
+      ...TOOL_GROUPS.flatMap((g) => g.tools),
+    ];
     expect([...owned].sort()).toEqual(Object.keys(createAgentTools(LOG, API)).sort());
     expect(new Set(owned).size).toBe(owned.length);
     expect(owned).not.toContain(LOAD_TOOLS);

@@ -55,7 +55,8 @@ describe("timeline-phone-dialogs.spec.ts motion scoping (#12749)", () => {
       source,
       "Escape while a save is in flight (#8029)"
     );
-    expect(escapeDuringSave).toContain("enableReducedMotion");
+    expect(escapeDuringSave).toContain('reducedMotion: "reduce"');
+    expect(escapeDuringSave).not.toContain("enableReducedMotion");
 
     const failedSaveUnderDialog = extractDescribeBlock(
       source,
@@ -77,7 +78,8 @@ describe("timeline-phone-dialogs.spec.ts motion scoping (#12749)", () => {
       source,
       "A confirmation stays with its party (#8031)"
     );
-    expect(confirmationPartySwitch).toContain("enableReducedMotion");
+    expect(confirmationPartySwitch).toContain('reducedMotion: "reduce"');
+    expect(confirmationPartySwitch).not.toContain("enableReducedMotion");
     expect(confirmationPartySwitch).toContain('holdRequests(directEntryPage, url, "PATCH")');
 
     const failureAfterDialogGone = extractDescribeBlock(
