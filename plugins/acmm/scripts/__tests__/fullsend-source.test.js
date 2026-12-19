@@ -123,3 +123,11 @@ test("fullsendSource: no longer carries the duplicate ids merged elsewhere (#585
   assert.ok(ids.has("fullsend:auto-merge-policy"));
   assert.ok(ids.has("fullsend:branch-protection-doc"));
 });
+
+test("checkBranchProtectionDoc: the repo's real docs/governance.md lists every live required check (#12816)", () => {
+  const repoRoot = join(import.meta.dirname, "..", "..", "..", "..");
+  const result = checkBranchProtectionDoc(repoRoot, {
+    execFileSyncFn: () => JSON.stringify(["CI Gate", "Hospitality E2E", "actionlint"]),
+  });
+  assert.equal(result.passed, true, result.evidence);
+});

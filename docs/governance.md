@@ -8,12 +8,13 @@ The `main` branch enforces the following protections:
 
 ### Required Status Checks
 
-GitHub requires `CI Gate` and `Hospitality E2E` on `main`. Strict mode is off, so a PR that is behind `main` can still merge. Verified against `required_status_checks` on 2026-12-17.
+GitHub requires `CI Gate`, `Hospitality E2E` and `actionlint` on `main`. Strict mode is off, so a PR that is behind `main` can still merge. Verified against `required_status_checks` on 2026-12-19.
 
-| Check               | Source             | Purpose                                                                  |
-| ------------------- | ------------------ | ------------------------------------------------------------------------ |
-| **CI Gate**         | `ci.yml`           | Aggregates lint, typecheck, test, security scan and tier classifier jobs |
-| **Hospitality E2E** | `e2e-after-ci.yml` | Reports the required Hospitality end-to-end status                       |
+| Check               | Source              | Purpose                                                                  |
+| ------------------- | ------------------- | ------------------------------------------------------------------------ |
+| **CI Gate**         | `ci.yml`            | Aggregates lint, typecheck, test, security scan and tier classifier jobs |
+| **Hospitality E2E** | `e2e-after-ci.yml`  | Reports the required Hospitality end-to-end status                       |
+| **actionlint**      | `workflow-lint.yml` | Lints `.github/workflows/**` with a pinned actionlint                    |
 
 `codecov/patch` is advisory.
 
