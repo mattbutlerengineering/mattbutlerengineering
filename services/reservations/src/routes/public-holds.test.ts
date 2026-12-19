@@ -392,10 +392,21 @@ describe("POST /public/v1/venues/:slug/holds", () => {
 
 describe("DELETE /public/v1/venues/:slug/holds/:holdId", () => {
   let app: FastifyInstance;
+  const depositService = {
+    getByHoldId: vi.fn().mockResolvedValue(null),
+    getById: vi.fn(),
+    refund: vi.fn(),
+  };
 
   beforeAll(async () => {
     process.env.AUTH_BYPASS_IN_TESTS = "true";
-    app = await buildApp({ logger: false, services: { holdService } });
+    app = await buildApp({
+      logger: false,
+      services: {
+        holdService,
+        depositService: depositService as unknown as DomainServices["depositService"],
+      },
+    });
     await app.ready();
   });
 
@@ -407,6 +418,7 @@ describe("DELETE /public/v1/venues/:slug/holds/:holdId", () => {
   beforeEach(() => {
     resetRateLimitState();
     vi.clearAllMocks();
+    depositService.getByHoldId.mockResolvedValue(null);
   });
 
   it("returns 401 when the x-session-id header is missing (no ID-only release)", async () => {
@@ -421,6 +433,7 @@ describe("DELETE /public/v1/venues/:slug/holds/:holdId", () => {
   });
 
   it("releases a hold by session ownership and returns 204", async () => {
+    vi.mocked(holdService.getById).mockResolvedValueOnce(mockHold);
     vi.mocked(holdService.release).mockResolvedValueOnce(true);
 
     const response = await app.inject({
@@ -453,6 +466,7 @@ describe("DELETE /public/v1/venues/:slug/holds/:holdId", () => {
   // rather than throwing, so the response stays the family's idempotent 204,
   // but the hold itself is never actually released.
   it("still fails to release when the session id does not match the hold", async () => {
+    vi.mocked(holdService.getById).mockResolvedValueOnce(mockHold);
     vi.mocked(holdService.release).mockResolvedValueOnce(false);
 
     const response = await app.inject({
@@ -471,6 +485,7 @@ describe("DELETE /public/v1/venues/:slug/holds/:holdId", () => {
   // the happy path for a legitimate owning session. Wrapping in
   // publicVenueScoped is a consistency fix, not a new venue filter.
   it("releases via a mismatched but resolvable slug (no regression)", async () => {
+    vi.mocked(holdService.getById).mockResolvedValueOnce(mockHold);
     vi.mocked(holdService.release).mockResolvedValueOnce(true);
 
     const response = await app.inject({
@@ -506,6 +521,7 @@ describe("DELETE /public/v1/venues/:slug/holds/:holdId", () => {
     expect(blocked.statusCode).toBe(429);
 
     // Releasing a hold with a valid session decrements the counter.
+    vi.mocked(holdService.getById).mockResolvedValueOnce(mockHold);
     vi.mocked(holdService.release).mockResolvedValueOnce(true);
     const released = await app.inject({
       method: "DELETE",
@@ -1326,6 +1342,20 @@ describe("DELETE /public/v1/venues/:slug/holds/:holdId releases the hold's depos
     });
 
     expect(response.statusCode).toBe(204);
+    expect(holdService.release).not.toHaveBeenCalled();
+  });
+
+  it("does not fall through to release when getById returns null (expired hold kept after void failure)", async () => {
+    vi.mocked(holdService.getById).mockResolvedValueOnce(null);
+
+    const response = await app.inject({
+      method: "DELETE",
+      url: "/public/v1/venues/the-oak-table/holds/hold_1",
+      headers: { "x-session-id": "sess_1" },
+    });
+
+    expect(response.statusCode).toBe(204);
+    expect(depositService.getByHoldId).not.toHaveBeenCalled();
     expect(holdService.release).not.toHaveBeenCalled();
   });
 

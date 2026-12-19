@@ -189,13 +189,36 @@ describe("confirmHold: deposit before confirm (ADR-040)", () => {
 
     expect(first).toMatchObject({ success: true, reservation: { status: "CONFIRMED" } });
     expect(link).toHaveBeenCalledWith({
-      where: { id: "dep-1", reservationId: null },
+      where: { id: "dep-1", reservationId: null, status: "held" },
       // holdId is cleared: the hold row is deleted next, and the RLS policy needs each id it
       // carries to resolve to this venue.
       data: { reservationId: "res-1", holdId: null },
     });
     expect(repeat).toMatchObject({ success: false, refusal: { kind: "hold_not_found" } });
     expect(create).toHaveBeenCalledTimes(1);
+  });
+
+  it("refuses to link and aborts the transaction when the deposit is no longer held", async () => {
+    const hold = makeHold();
+    const create = vi.fn().mockResolvedValue(reservationRow(hold));
+    const link = vi.fn();
+    const holdDelete = vi.fn().mockResolvedValue(undefined);
+    vi.mocked(prisma.reservationHold.findUnique).mockResolvedValueOnce(hold as never);
+    vi.mocked(prisma.deposit.findUnique).mockResolvedValueOnce(makeDeposit("held") as never);
+    vi.mocked(prisma.$transaction).mockImplementationOnce(
+      async (fn: (tx: any) => Promise<unknown>) => {
+        const tx = makeTx(create, link, holdDelete);
+        link.mockResolvedValueOnce({ count: 0 });
+        return fn(tx);
+      }
+    );
+
+    await expect(confirm({ depositRequired: true })).rejects.toThrow(/dep-1/);
+    expect(link).toHaveBeenCalledWith({
+      where: { id: "dep-1", reservationId: null, status: "held" },
+      data: { reservationId: "res-1", holdId: null },
+    });
+    expect(holdDelete).not.toHaveBeenCalled();
   });
 
   it("confirms as before when none is required and the hold has no deposit", async () => {
@@ -228,7 +251,7 @@ describe("confirmHold: deposit before confirm (ADR-040)", () => {
 
     expect(result.success).toBe(true);
     expect(link).toHaveBeenCalledWith({
-      where: { id: "dep-1", reservationId: null },
+      where: { id: "dep-1", reservationId: null, status: "held" },
       // holdId is cleared: the hold row is deleted next, and the RLS policy needs each id it
       // carries to resolve to this venue.
       data: { reservationId: "res-1", holdId: null },

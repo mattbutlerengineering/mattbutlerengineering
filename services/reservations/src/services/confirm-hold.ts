@@ -253,12 +253,14 @@ export async function confirmHold(input: ConfirmHoldInput): Promise<ConfirmHoldR
       // The authorised deposit follows the hold into the reservation, in the same transaction.
       if (holdDeposit && authorised) {
         const linked = await tx.deposit.updateMany({
-          where: { id: holdDeposit.id, reservationId: null },
+          where: { id: holdDeposit.id, reservationId: null, status: "held" },
           // holdId is cleared: the hold row is deleted next, and the RLS policy needs every id a
           // deposit carries to resolve to its venue.
           data: { reservationId: reservation.id, holdId: null },
         });
-        if (linked.count !== 1) throw new Error(`deposit ${holdDeposit.id} is already linked`);
+        if (linked.count !== 1) {
+          throw new Error(`deposit ${holdDeposit.id} is no longer held and unlinked`);
+        }
       } else {
         // Not required of this guest and never authorised: cancel it rather than orphan it.
         await voidHoldDeposit();
