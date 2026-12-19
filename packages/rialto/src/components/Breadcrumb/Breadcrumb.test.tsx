@@ -63,6 +63,18 @@ describe("Breadcrumb", () => {
     expect(homeBtn).toBeInTheDocument();
   });
 
+  it("renders a plain label, not a button or link, for a parent item with no href or onClick", () => {
+    render(
+      <Breadcrumb
+        items={[{ label: "Home", onClick: vi.fn() }, { label: "Tonight" }, { label: "Timeline" }]}
+      />
+    );
+    expect(screen.getByText("Tonight")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Tonight" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Tonight" })).toBeNull();
+    expect(screen.getByText("Tonight")).not.toHaveAttribute("aria-current");
+  });
+
   it("calls onClick on button-style breadcrumb item", async () => {
     const onClick = vi.fn();
     render(<Breadcrumb items={[{ label: "Home", onClick }, { label: "Current" }]} />);
