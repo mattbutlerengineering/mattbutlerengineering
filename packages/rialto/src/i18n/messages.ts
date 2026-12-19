@@ -261,6 +261,12 @@ export interface RialtoMessages {
   readonly newChat: string;
   /** ChatPanel button above the first message when older stored messages can be loaded. */
   readonly earlierMessages: string;
+  /** ChatPanel: expands a long reply collapsed to a bounded height. */
+  readonly chatShowMore: string;
+  /** ChatPanel: collapses an expanded long reply or long list. */
+  readonly chatShowLess: string;
+  /** ChatPanel: reveals the rest of a long list in a reply; `count` items are hidden. */
+  readonly chatShowMoreItems: (count: number) => string;
   /** ChatPanel: why New chat is disabled while a confirmed write is in flight. */
   readonly chatSaving: string;
   /** ChatPanel: why Send is disabled while another chat's confirmed write is in flight. */
@@ -621,6 +627,9 @@ export const enUS: RialtoMessages = {
   voiceFailed: "Voice input stopped. Try again.",
   newChat: "New chat",
   earlierMessages: "Show earlier messages",
+  chatShowMore: "Show more",
+  chatShowLess: "Show less",
+  chatShowMoreItems: (count) => `Show ${count} more`,
   chatSaving:
     "Saving a change. Start a new chat once it finishes. If it does not, reload and check that it saved.",
   chatSavingElsewhere: "Another chat is saving a change. Send once it finishes.",
