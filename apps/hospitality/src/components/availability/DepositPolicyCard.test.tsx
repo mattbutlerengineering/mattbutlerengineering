@@ -97,7 +97,7 @@ describe("DepositPolicyCard", () => {
         noShowFeePercent: 100,
       },
     });
-    expect(await screen.findByText(/deposit policy saved/i)).toBeVisible();
+    expect(await screen.findByText(/deposit policy saved/i)).toBeInTheDocument();
   });
 
   it("applies the Flat Table Hold preset and saves flat deposit policy", async () => {

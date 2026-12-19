@@ -30,9 +30,9 @@
       "limit": "500 kB"
     },
     {
-      "name": "Hospitality Startup Runtime (host brand, locales, i18n runtime and the en-US catalog; split out of index-*.js at #12469, preloaded with it; the old query-* chunk folded into index-* in the same reshuffle; 51.2 kB measured locally, limit 53 kB)",
+      "name": "Hospitality Startup Runtime (host brand, locales, i18n runtime and the en-US catalog; split out of index-*.js at #12469, preloaded with it; the old query-* chunk folded into index-* in the same reshuffle; 51.2 kB measured locally, limit 53 kB; 53.11 kB with the deposit policy copy, limit raised to 54 kB)",
       "path": "dist/assets/runtime-*.js",
-      "limit": "53 kB"
+      "limit": "54 kB"
     },
     {
       "name": "Hospitality App (CSS)",
@@ -50,9 +50,9 @@
       "limit": "2.6 kB"
     },
     {
-      "name": "Booking Rules route (lazy chunk: the page plus its form-chat adapter; crossed the 5 kB coverage floor when Fill with chat was added, #10858; 2.26 kB brotlied measured)",
+      "name": "Booking Rules route (lazy chunk: the page plus its form-chat adapter; crossed the 5 kB coverage floor when Fill with chat was added, #10858; 2.26 kB brotlied measured; 3.86 kB with the deposit policy card, limit raised to 4 kB)",
       "path": "dist/assets/BookingRulesRoute-*.js",
-      "limit": "2.6 kB"
+      "limit": "4 kB"
     },
     {
       "name": "Floor Plan Canvas (lazy chunk the booking widget's table map loads on demand, #12527; 7.7 kB brotlied measured)",

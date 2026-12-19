@@ -127,7 +127,6 @@ export function DepositPolicyCard() {
   const [saved, setSaved] = useState<DepositPolicyDraft>(() => toDraft(selectedVenue));
   const [draft, setDraft] = useState<DepositPolicyDraft>(saved);
   const [saveError, setSaveError] = useState<string | null>(null);
-  const [saveSucceeded, setSaveSucceeded] = useState(false);
 
   if (!selectedVenueId) return null;
 
@@ -147,7 +146,6 @@ export function DepositPolicyCard() {
   const updateDraft = (next: DepositPolicyDraft) => {
     setDraft(next);
     setSaveError(null);
-    setSaveSucceeded(false);
   };
 
   const applyPreset = (id: PresetId) => {
@@ -162,7 +160,6 @@ export function DepositPolicyCard() {
   const handleSave = async () => {
     if (!selectedVenueId || hasInvalid) return;
     setSaveError(null);
-    setSaveSucceeded(false);
 
     const data: UpdateVenueRequest = draft.depositEnabled
       ? {
@@ -180,7 +177,6 @@ export function DepositPolicyCard() {
     try {
       await update.mutateAsync({ venueId: selectedVenueId, data });
       setSaved(draft);
-      setSaveSucceeded(true);
       toast({ title: t("availability.depositPolicy.saved"), variant: "success" });
     } catch (error) {
       setSaveError(describeApiError(error).detail);
@@ -221,11 +217,6 @@ export function DepositPolicyCard() {
         {saveError && (
           <Alert variant="error" title={t("availability.depositPolicy.saveError")}>
             {saveError}
-          </Alert>
-        )}
-        {saveSucceeded && (
-          <Alert variant="success" title={t("availability.depositPolicy.saved")}>
-            {previewText}
           </Alert>
         )}
 
