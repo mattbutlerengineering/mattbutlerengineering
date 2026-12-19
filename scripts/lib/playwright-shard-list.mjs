@@ -22,22 +22,22 @@
  */
 
 /**
- * The key a listing is stored under: the same shard listed with and without weights
- * is two different listings, so the weights are part of the key.
+ * The key a listing is stored under: the same shard listed with different shard
+ * totals or weights is a distinct listing, so both are part of the key.
  *
- * @param {{ shard: number, weights?: string }} request
+ * @param {{ shard: number, total?: number, weights?: string }} request
  * @returns {string}
  */
-export function shardListKey({ shard, weights }) {
-  return `${shard}|${weights ?? ""}`;
+export function shardListKey({ shard, total, weights }) {
+  return total == null ? `${shard}|${weights ?? ""}` : `${shard}/${total}|${weights ?? ""}`;
 }
 
 /**
  * Run every listing concurrently and return them keyed by `shardListKey`.
  *
  * @template T
- * @param {ReadonlyArray<{ shard: number, weights?: string }>} requests
- * @param {(request: { shard: number, weights?: string }) => Promise<T>} listOne
+ * @param {ReadonlyArray<{ shard: number, total?: number, weights?: string }>} requests
+ * @param {(request: { shard: number, total?: number, weights?: string }) => Promise<T>} listOne
  * @returns {Promise<Map<string, T>>}
  */
 export async function listAllShards(requests, listOne) {

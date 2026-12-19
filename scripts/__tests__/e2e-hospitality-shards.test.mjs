@@ -52,30 +52,38 @@ describe("e2e.yml always reports Hospitality E2E", () => {
 });
 
 /**
- * Balance by duration, not test count (#10014). Playwright slices the file-ordered
- * tests into contiguous shards by test count, weighted by PWTEST_SHARD_WEIGHTS. At
- * 1:1:1 the shards held 252 / 251 / 251 tests but ran 22.4 / 11.8 / 15.2 minutes
- * (run 46069938962, shard 1 = the slow availability specs; its 22.4 includes four
- * failing tests and their retries). Each test is costed at its baseline shard's
- * minutes per test, then the real `playwright test --list --shard` split under the
- * workflow's weights is summed per shard.
+ * Balance by duration, not test count (#10014, #12752). Playwright slices the
+ * file-ordered tests into contiguous shards by test count, weighted by
+ * PWTEST_SHARD_WEIGHTS. Run 50369791369 spent 896 / 836 / 950 s across three
+ * shards at 27:40:33; splitting into four isolated shards at 20:29:28:23
+ * shortens the critical path while keeping one worker per backend. Each test is
+ * costed from its measured 3-shard baseline seconds per test, then the real
+ * `playwright test --list --shard` split under the workflow's weights is summed
+ * per shard and checked against the real unsharded Playwright `--list` output.
  */
 describe("e2e.yml hospitality shard weights", () => {
-  const BASELINE_MINUTES = [22.4, 11.8, 15.2];
+  const BASELINE_WEIGHTS = "27:40:33";
+  const BASELINE_SECONDS = [896, 836, 950];
   const MAX_TO_MIN = 1.5;
   const total = getJob(WORKFLOW, "hospitality-e2e").strategy.matrix.shard.length;
   const weights = getStep(getJob(WORKFLOW, "hospitality-e2e"), "Run E2E tests").env
     .PWTEST_SHARD_WEIGHTS;
 
   const shardNumbers = Array.from({ length: total }, (_, i) => i + 1);
-  // Every listing both tests below read: each shard weighted, and each shard unweighted
-  // for the per-test baseline cost. One priming pass covers both.
-  const listings = shardNumbers.flatMap((shard) => [
-    { shard, weights },
-    { shard, weights: undefined },
-  ]);
+  const baselineShards = BASELINE_SECONDS.map((_, i) => i + 1);
+  // Every listing the tests below read: the workflow's weighted shards, the
+  // unsharded inventory (total: 1), and the measured 3-shard baseline.
+  const listings = [
+    ...shardNumbers.map((shard) => ({ shard, total, weights })),
+    { shard: 1, total: 1, weights: undefined },
+    ...baselineShards.map((shard) => ({
+      shard,
+      total: baselineShards.length,
+      weights: BASELINE_WEIGHTS,
+    })),
+  ];
 
-  const listOne = async ({ shard: current, weights: shardWeights }) => {
+  const listOne = async ({ shard: current, total: shardTotal, weights: shardWeights }) => {
     const env = {
       ...process.env,
       // auth.setup.ts throws on load without these, which drops the setup test.
@@ -87,16 +95,19 @@ describe("e2e.yml hospitality shard weights", () => {
     };
     if (shardWeights) env.PWTEST_SHARD_WEIGHTS = shardWeights;
     else delete env.PWTEST_SHARD_WEIGHTS;
+    const args = ["test", "--list", "--reporter=json"];
+    if (shardTotal > 1) args.push(`--shard=${current}/${shardTotal}`);
     let stdout;
     try {
-      ({ stdout } = await execFileAsync(
-        resolveWorkspaceBin("playwright", HOSPITALITY),
-        ["test", "--list", "--reporter=json", `--shard=${current}/${total}`],
-        { cwd: HOSPITALITY, env, encoding: "utf8", maxBuffer: 1 << 28 }
-      ));
+      ({ stdout } = await execFileAsync(resolveWorkspaceBin("playwright", HOSPITALITY), args, {
+        cwd: HOSPITALITY,
+        env,
+        encoding: "utf8",
+        maxBuffer: 1 << 28,
+      }));
     } catch (error) {
       throw new Error(
-        `playwright --list --shard=${current}/${total} exited ${error.code}: ` +
+        `playwright --list (${current}/${shardTotal}) exited ${error.code}: ` +
           `${error.message}\n${error.stderr ?? ""}`,
         { cause: error }
       );
@@ -122,59 +133,77 @@ describe("e2e.yml hospitality shard weights", () => {
   // Builds only when missing or dev-mode, so CI (which builds first) pays nothing; throws,
   // never skips, if the artifact is still absent.
   //
-  // The six listings then run together rather than one per test: each one transpiles the
-  // whole spec tree (2.1s warm, 4.6s cold), they share no state and write nothing, and
-  // run serially they were this file's whole 54.6s in CI's `Test (Node 22, rest)` leg.
+  // Listings run together after priming the transpile cache rather than serially.
   beforeAll(async () => {
     ensureWorkspaceBuild({ root: REPO_ROOT });
     lists = await listAllShards(listings, listOne);
   }, 300_000);
 
-  const listShard = (current, shardWeights) => {
-    const list = lists.get(shardListKey({ shard: current, weights: shardWeights }));
+  const listShard = (current, shardTotal, shardWeights) => {
+    const list = lists.get(
+      shardListKey({ shard: current, total: shardTotal, weights: shardWeights })
+    );
     // A listing the priming pass did not cover would otherwise read as an empty shard,
     // which both assertions below would happily accept.
-    if (!list) throw new Error(`no listing primed for shard ${current}/${total} (${shardWeights})`);
+    if (!list) {
+      throw new Error(`no listing primed for shard ${current}/${shardTotal} (${shardWeights})`);
+    }
     return list;
   };
 
-  // Measured durations (#12697): shard 3 finished last in 9 of 10 successful full runs
-  // at 170:300:280. Moving 20 availability tests off shard 2 and 42 locale-sweep tests
-  // off shard 3 puts the shards at 267 / 387 / 321 tests; replayed job durations put
-  // the median longest shard at ~1001s, down from ~1055s. Coverage is unchanged:
-  // the "exactly one shard" test below proves no test is dropped.
-  it("uses the weights rebalanced from measured shard durations", () => {
-    expect(weights).toBe("27:40:33");
+  // Measured durations (#12752): run 50369791369 spent 896 / 836 / 950 s across
+  // 3 shards at 27:40:33. Moving to 4 balanced isolated shards at 20:29:28:23
+  // puts fewer tests on the slow availability and timeline ends and shortens the
+  // critical path from ~950s to ~697s while keeping 1 worker per backend.
+  it("uses the 4-shard weights rebalanced from measured shard durations (#12752)", () => {
+    expect(weights).toBe("20:29:28:23");
   });
 
-  it("gives one integer weight per shard", () => {
+  it("gives one integer weight per shard summing to 100", () => {
     const parts = weights.split(":");
     expect(parts).toHaveLength(total);
-    for (const part of parts) expect(part).toMatch(/^[1-9]\d*$/);
+    let sum = 0;
+    for (const part of parts) {
+      expect(part).toMatch(/^[1-9]\d*$/);
+      sum += Number(part);
+    }
+    expect(sum).toBe(100);
   });
 
-  // Ids repeat for parameterised tests, so compare the sorted lists, not sets.
-  it("keeps every test in exactly one shard, so none is dropped", () => {
-    const all = shardNumbers.flatMap((n) => listShard(n, weights));
-    const unsharded = shardNumbers.flatMap((n) => listShard(n, undefined));
-    expect(all.toSorted()).toEqual(unsharded.toSorted());
+  // Ids repeat for parameterised tests, so compare sorted lists, not sets.
+  // `setup` (auth.setup.ts) intentionally runs once per shard; every chromium test
+  // must appear in exactly one shard and match the real unsharded `--list` output.
+  it("keeps every test in exactly one shard and matches unsharded Playwright output", () => {
+    const unsharded = listShard(1, 1, undefined);
+    const unshardedSetup = unsharded.filter((id) => id.endsWith(":setup"));
+    const unshardedTests = unsharded.filter((id) => !id.endsWith(":setup"));
+
+    for (const n of shardNumbers) {
+      const shardSetup = listShard(n, total, weights).filter((id) => id.endsWith(":setup"));
+      expect(shardSetup.toSorted()).toEqual(unshardedSetup.toSorted());
+    }
+
+    const shardedTests = shardNumbers.flatMap((n) =>
+      listShard(n, total, weights).filter((id) => !id.endsWith(":setup"))
+    );
+    expect(shardedTests.toSorted()).toEqual(unshardedTests.toSorted());
   }, 240_000);
 
-  it("estimates the longest shard within 1.5x of the shortest", () => {
-    expect(BASELINE_MINUTES).toHaveLength(total);
+  it("estimates the longest shard within 1.5x of the shortest and faster than 3 shards", () => {
     const cost = new Map();
-    shardNumbers.forEach((n) => {
-      const ids = listShard(n, undefined);
-      ids.forEach((id) => cost.set(id, (cost.get(id) ?? 0) + BASELINE_MINUTES[n - 1] / ids.length));
-    });
     const count = new Map();
-    for (const id of shardNumbers.flatMap((n) => listShard(n, undefined))) {
-      count.set(id, (count.get(id) ?? 0) + 1);
-    }
-    const minutes = shardNumbers.map((n) =>
-      listShard(n, weights).reduce((sum, id) => sum + cost.get(id) / count.get(id), 0)
+    baselineShards.forEach((n) => {
+      const ids = listShard(n, baselineShards.length, BASELINE_WEIGHTS);
+      ids.forEach((id) => {
+        cost.set(id, (cost.get(id) ?? 0) + BASELINE_SECONDS[n - 1] / ids.length);
+        count.set(id, (count.get(id) ?? 0) + 1);
+      });
+    });
+    const seconds = shardNumbers.map((n) =>
+      listShard(n, total, weights).reduce((sum, id) => sum + cost.get(id) / count.get(id), 0)
     );
-    expect(Math.max(...minutes) / Math.min(...minutes)).toBeLessThanOrEqual(MAX_TO_MIN);
+    expect(Math.max(...seconds) / Math.min(...seconds)).toBeLessThanOrEqual(MAX_TO_MIN);
+    expect(Math.max(...seconds)).toBeLessThan(Math.max(...BASELINE_SECONDS));
   }, 240_000);
 });
 
@@ -182,8 +211,8 @@ describe("e2e.yml hospitality shards", () => {
   const shard = getJob(WORKFLOW, "hospitality-e2e");
   const result = getJob(WORKFLOW, "hospitality-e2e-result");
 
-  it("runs three shards and lets all finish when one fails", () => {
-    expect(shard.strategy.matrix.shard).toEqual([1, 2, 3]);
+  it("runs four shards and lets all finish when one fails (#12752)", () => {
+    expect(shard.strategy.matrix.shard).toEqual([1, 2, 3, 4]);
     expect(shard.strategy["fail-fast"]).toBe(false);
   });
 
