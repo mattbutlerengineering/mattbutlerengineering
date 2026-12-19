@@ -105,6 +105,9 @@ export const esMX: RialtoMessages = {
   voiceFailed: "La entrada de voz se detuvo. Inténtalo de nuevo.",
   newChat: "Nueva conversación",
   earlierMessages: "Mostrar mensajes anteriores",
+  chatShowMore: "Mostrar más",
+  chatShowLess: "Mostrar menos",
+  chatShowMoreItems: (count) => `Mostrar ${count} más`,
   chatSaving:
     "Guardando un cambio. Inicia otra conversación al terminar. Si no termina, recarga y revisa que se guardó.",
   chatSavingElsewhere: "Otra conversación está guardando un cambio. Envía al terminar.",

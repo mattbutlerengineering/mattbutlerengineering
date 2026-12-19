@@ -1,4 +1,5 @@
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, it, expect } from "vitest";
 import { MessageMarkdown } from "./MessageMarkdown";
 
@@ -121,5 +122,47 @@ describe("MessageMarkdown", () => {
       render(<MessageMarkdown text={"- Booked [^1]"} sources={sources} />);
       expect(screen.getByRole("listitem")).toContainElement(screen.getByRole("link"));
     });
+  });
+});
+
+describe("MessageMarkdown long content", () => {
+  const longList = Array.from({ length: 25 }, (_, i) => `- Booking ${i + 1}`).join("\n");
+
+  it("shows the first 10 items of a long list with a count and an expand control", async () => {
+    const user = userEvent.setup();
+    render(<MessageMarkdown text={longList} />);
+    expect(screen.getAllByRole("listitem")).toHaveLength(10);
+    const more = screen.getByRole("button", { name: "Show 15 more" });
+    expect(more).toHaveAttribute("aria-expanded", "false");
+    await user.click(more);
+    expect(screen.getAllByRole("listitem")).toHaveLength(25);
+    expect(screen.getByRole("button", { name: "Show less" })).toHaveAttribute(
+      "aria-expanded",
+      "true"
+    );
+  });
+
+  it("leaves a short list alone", () => {
+    render(<MessageMarkdown text={"- A\n- B"} />);
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("collapses a very long reply behind Show more and expands it", async () => {
+    const user = userEvent.setup();
+    const { container } = render(<MessageMarkdown text={"word ".repeat(400)} />);
+    const toggle = screen.getByRole("button", { name: "Show more" });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(container.querySelector("[data-collapsed]")).toHaveAttribute("data-collapsed", "true");
+    await user.click(toggle);
+    expect(screen.getByRole("button", { name: "Show less" })).toHaveAttribute(
+      "aria-expanded",
+      "true"
+    );
+    expect(container.querySelector("[data-collapsed]")).toHaveAttribute("data-collapsed", "false");
+  });
+
+  it("does not collapse a short reply", () => {
+    render(<MessageMarkdown text="Nothing is booked tonight." />);
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 });
