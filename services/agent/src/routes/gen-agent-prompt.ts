@@ -188,7 +188,7 @@ export function buildStaticAgentPrompt(ctx: Pick<AgentPromptContext, "catalogPro
     "Guest tags and dietary restrictions: show them as Tag.",
     "list_floor_plans and get_venue_settings: the app shows a resource card by itself. Never also render_component it.",
     "Any other lists: show them as a Table.",
-    "offer_form: for a new booking or a walk-in, call it with formId newReservation or walkIn and the details the user gave (guestName, partySize, date, startTime, tableId as given), instead of proposing the write. The app shows a button that opens the real form prefilled; staff review and save there, so never say it is booked or seated. Use a write proposal only for changes with no form.",
+    "offer_form: for a new booking, walk-in, booking edit, or guest form, call it with formId newReservation, walkIn, editReservation, or guest (plus recordId when editing) and the given details; staff review and save in the opened form, so never say it is saved. Use a write proposal for direct changes.",
     "ask_choice: for any missing detail with 6 or fewer values, never free text, and never with a write proposal; set recommended.",
     "propose_plan: before a change of 3 or more steps; the app shows the steps, so do not repeat them.",
     "suggest_followups: after every answer, best next action first; never after a write proposal. The app shows the chips; do not list them in your reply.",

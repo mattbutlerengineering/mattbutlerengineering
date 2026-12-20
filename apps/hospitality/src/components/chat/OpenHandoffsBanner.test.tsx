@@ -1,12 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter, Route, Routes } from "react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ChatHandoff } from "@mbe/api-client";
-import { OpenHandoffsBanner } from "./OpenHandoffsBanner.js";
+import { OpenHandoffsBanner, OpenHandoffsIndicator } from "./OpenHandoffsBanner.js";
 
 const mockList = vi.fn();
 const mockClaim = vi.fn();
 const mockResolve = vi.fn();
+const mockGetTeam = vi.fn();
 
 vi.mock("../../contexts/VenueContext.js", () => ({
   useVenue: () => ({ selectedVenueId: "venue-1" }),
@@ -18,6 +20,9 @@ vi.mock("../../hooks/useApiClient.js", () => ({
       list: mockList,
       claim: mockClaim,
       resolve: mockResolve,
+    },
+    venueTeam: {
+      get: mockGetTeam,
     },
   }),
 }));
@@ -43,14 +48,39 @@ function renderBanner() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
-      <OpenHandoffsBanner />
+      <MemoryRouter initialEntries={["/chat"]}>
+        <OpenHandoffsBanner />
+      </MemoryRouter>
     </QueryClientProvider>
   );
 }
 
-describe("OpenHandoffsBanner (#12606, #12857)", () => {
+function renderIndicator(initialPath: string) {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={qc}>
+      <MemoryRouter initialEntries={[initialPath]}>
+        <OpenHandoffsIndicator />
+        <Routes>
+          <Route path="/host" element={<div>Host Stand</div>} />
+          <Route path="/timeline" element={<div>Timeline</div>} />
+          <Route path="/briefing" element={<div>Briefing</div>} />
+          <Route path="/chat" element={<div>Chat Page</div>} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>
+  );
+}
+
+describe("OpenHandoffsBanner (#12606, #12857, #12942)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockGetTeam.mockResolvedValue({
+      members: [],
+      hostEmergencyClose: false,
+      viewerRole: "manager",
+      viewerCanChangeOwners: true,
+    });
   });
 
   it("displays open shift handoffs and lets staff claim or resolve them", async () => {
@@ -73,5 +103,54 @@ describe("OpenHandoffsBanner (#12606, #12857)", () => {
     await waitFor(() => {
       expect(mockResolve).toHaveBeenCalledWith("venue-1", "ho_1");
     });
+  });
+
+  it("never displays raw auth0 ids stored in legacy toLabel", async () => {
+    mockList.mockResolvedValue([{ ...HANDOFF, toLabel: "auth0|legacy-123 (host)" }]);
+    renderBanner();
+    expect(await screen.findByText("Open shift queue")).toBeInTheDocument();
+    expect(screen.queryByText(/auth0\|/i)).not.toBeInTheDocument();
+  });
+});
+
+describe("OpenHandoffsIndicator (#12942)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockGetTeam.mockResolvedValue({
+      members: [],
+      hostEmergencyClose: false,
+      viewerRole: "manager",
+      viewerCanChangeOwners: true,
+    });
+  });
+
+  it.each(["/host", "/timeline", "/briefing"])(
+    "surfaces compact open handoff indicator on %s with Claim and Open chat actions",
+    async (route) => {
+      mockList.mockResolvedValue([HANDOFF]);
+      mockClaim.mockResolvedValue({ ...HANDOFF, status: "claimed" });
+
+      renderIndicator(route);
+
+      const indicator = await screen.findByTestId("open-handoffs-indicator");
+      expect(indicator).toHaveTextContent(/1 shift handoff/i);
+      expect(indicator).toHaveTextContent(/Sam: Confirm wine pairing/);
+
+      fireEvent.click(screen.getByRole("button", { name: /claim/i }));
+      await waitFor(() => {
+        expect(mockClaim).toHaveBeenCalledWith("venue-1", "ho_1");
+      });
+
+      fireEvent.click(screen.getByRole("button", { name: /open chat/i }));
+      expect(await screen.findByText("Chat Page")).toBeInTheDocument();
+    }
+  );
+
+  it("does not duplicate on /chat where OpenHandoffsBanner already mounts", async () => {
+    mockList.mockResolvedValue([HANDOFF]);
+    renderIndicator("/chat");
+    expect(screen.getByText("Chat Page")).toBeInTheDocument();
+    expect(screen.queryByTestId("open-handoffs-indicator")).not.toBeInTheDocument();
+    expect(mockList).not.toHaveBeenCalled();
   });
 });

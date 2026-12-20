@@ -145,6 +145,7 @@ export function OnboardingChat({
           suggestions={suggestions}
           describeTool={describeTool}
           onFeedback={sendFeedback}
+          voiceInput
         />
       </div>
       {filled.length > 0 && (

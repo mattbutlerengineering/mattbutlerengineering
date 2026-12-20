@@ -1094,11 +1094,14 @@ deposits: A booking's deposit status",
     ],
   },
   {
-    "description": "Offer a button that opens a staff form (newReservation, walkIn) with fields prefilled. Use it for a booking or walk-in instead of a write proposal. Staff review and save in the form; nothing is written here.",
+    "description": "Offer a button opening a prefilled staff form (newReservation, walkIn, editReservation, guest). Pass recordId when editing a booking or guest. Staff review and save there.",
     "inputSchema": {
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false,
       "properties": {
+        "focusDate": {
+          "type": "string",
+        },
         "formId": {
           "type": "string",
         },
@@ -1113,6 +1116,9 @@ deposits: A booking's deposit status",
             "type": "string",
           },
           "type": "object",
+        },
+        "recordId": {
+          "type": "string",
         },
       },
       "required": [

@@ -196,8 +196,8 @@ describe("FormChatPanel", () => {
     expect(await screen.findByTestId("form-chat-summary")).toHaveTextContent("Filled 1 field");
   });
 
-  it("closes the chat with one reason line when the stream fails, leaving the form editable", async () => {
-    streamNDJSON.mockImplementation(() =>
+  it("shows a plain-language error with Try again on stream failure and keeps the toggle enabled (#12942)", async () => {
+    streamNDJSON.mockImplementationOnce(() =>
       (async function* () {
         yield* [];
         throw new Error("503");
@@ -208,18 +208,61 @@ describe("FormChatPanel", () => {
     await send("hello");
     expect(await screen.findByText(/Chat could not connect/)).toBeVisible();
     expect(screen.queryByRole("textbox", { name: "Chat input" })).toBeNull();
-    expect(toggle()).toBeDisabled();
-    expect(toggle()).toHaveAccessibleName(/unavailable: chat could not connect/);
+    expect(toggle()).not.toBeDisabled();
     fireEvent.change(screen.getByLabelText("Party"), { target: { value: "4" } });
     expect(screen.getByLabelText("Party")).toHaveValue("4");
+
+    // Clicking Try again restores the chat panel so staff can retry.
+    const tryAgain = screen.getByRole("button", { name: /try again/i });
+    fireEvent.click(tryAgain);
+    expect(input()).toBeVisible();
+    await send("6 at 7");
+    expect(streamNDJSON).toHaveBeenCalledTimes(2);
   });
 
-  it("steps aside for the day on a ceiling line", async () => {
+  it("steps aside for the day on a ceiling line with toggle disabled and no retry button", async () => {
     streamNDJSON.mockImplementation(() => linesOf({ type: "form_ceiling", fallback: "form" }));
     render(<Host />);
     fireEvent.click(toggle());
     await send("hello");
     expect(await screen.findByText(/Chat is paused for today/)).toBeVisible();
+    expect(screen.queryByRole("button", { name: /try again/i })).toBeNull();
     expect(toggle()).toBeDisabled();
+    expect(toggle()).toHaveAccessibleName(/unavailable: chat is paused for today/);
+  });
+
+  it("enables voice dictation when SpeechRecognition is supported and hides it otherwise (#12942)", () => {
+    const globalWithSpeech = globalThis as {
+      SpeechRecognition?: unknown;
+      webkitSpeechRecognition?: unknown;
+    };
+    const originalSpeech = globalWithSpeech.SpeechRecognition;
+    const originalWebkit = globalWithSpeech.webkitSpeechRecognition;
+    try {
+      delete globalWithSpeech.SpeechRecognition;
+      delete globalWithSpeech.webkitSpeechRecognition;
+      const { unmount } = render(<Host />);
+      fireEvent.click(toggle());
+      expect(screen.queryByRole("button", { name: /voice|dictat|speak/i })).toBeNull();
+      unmount();
+
+      class FakeSpeechRecognition {
+        continuous = false;
+        interimResults = false;
+        onresult = null;
+        onerror = null;
+        onend = null;
+        start = vi.fn();
+        stop = vi.fn();
+        abort = vi.fn();
+      }
+      globalWithSpeech.SpeechRecognition = FakeSpeechRecognition;
+      render(<Host />);
+      fireEvent.click(toggle());
+      expect(screen.getByRole("button", { name: /voice|dictat|speak/i })).toBeVisible();
+    } finally {
+      globalWithSpeech.SpeechRecognition = originalSpeech;
+      globalWithSpeech.webkitSpeechRecognition = originalWebkit;
+    }
   });
 });

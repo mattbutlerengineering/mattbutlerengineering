@@ -122,9 +122,16 @@ export function FormChatPanel({
 
   if (chat.asideReason !== undefined) {
     return (
-      <Text role="status" variant="caption" color="secondary">
-        {t(`formChat.stepAside.${chat.asideReason}`)}
-      </Text>
+      <div className={styles.fallback} data-testid="form-chat-fallback">
+        <Text role="status" variant="caption" color="secondary">
+          {t(`formChat.stepAside.${chat.asideReason}`)}
+        </Text>
+        {chat.asideReason === "error" && (
+          <Button type="button" variant="secondary" size="sm" onClick={chat.retry}>
+            {t("formChat.tryAgain")}
+          </Button>
+        )}
+      </div>
     );
   }
   if (!open) return null;
@@ -161,6 +168,7 @@ export function FormChatPanel({
           suggestions={suggestions}
           describeTool={describeTool}
           onFeedback={sendFeedback}
+          voiceInput
         />
       </div>
       {notice && (

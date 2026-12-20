@@ -1,5 +1,6 @@
 /** Chat UI tools whose results the runner turns into suggestions, question and plan events (#12048). */
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import type { ApiClient } from "./gen-tool-support.js";
 import {
   conversationEventOfResult,
   createConversationTools,
@@ -239,14 +240,222 @@ describe("offer_form", () => {
     expect(conversationEventOfResult("offer_form", out)).toMatchObject({ page: "timeline" });
   });
 
+  it("supports editReservation on the timeline with optional recordId and focusDate", async () => {
+    const out = await run("offer_form", {
+      formId: "editReservation",
+      recordId: "res_123",
+      focusDate: "2026-12-18",
+      patch: { startTime: "20:00", notes: "Nut allergy" },
+      label: "Edit reservation",
+    });
+    expect(conversationEventOfResult("offer_form", out)).toEqual({
+      type: "navigation",
+      page: "timeline",
+      focus: { kind: "reservation", id: "res_123" },
+      focusDate: "2026-12-18",
+      label: "Edit reservation",
+      form: {
+        id: "editReservation",
+        data: { startTime: "20:00", notes: "Nut allergy" },
+      },
+    });
+  });
+
+  it("supports guest form on the guests page with optional recordId", async () => {
+    const out = await run("offer_form", {
+      formId: "guest",
+      recordId: "guest_42",
+      patch: { phone: "555-0142", dietaryRestrictions: "Vegetarian" },
+      label: "Update guest profile",
+    });
+    expect(conversationEventOfResult("offer_form", out)).toEqual({
+      type: "navigation",
+      page: "guests",
+      focus: { kind: "guest", id: "guest_42" },
+      label: "Update guest profile",
+      form: {
+        id: "guest",
+        data: { phone: "555-0142", dietaryRestrictions: "Vegetarian" },
+      },
+    });
+  });
+
   it.each([
     [{ formId: "unknown", patch: { guestName: "Lee" }, label: "Open" }],
     [{ formId: "walkIn", patch: { date: "2026-12-18" }, label: "Open" }],
     [{ formId: "walkIn", patch: {}, label: "Open" }],
     [{ formId: "walkIn", patch: { guestName: "Sam" }, label: "" }],
+    [{ formId: "editReservation", recordId: "../bad", patch: { notes: "hi" }, label: "Edit" }],
+    [{ formId: "editReservation", focusDate: "Friday", patch: { notes: "hi" }, label: "Edit" }],
   ])("refuses %j with no event", async (input) => {
     const out = await run("offer_form", input);
     expect(out).toHaveProperty("error");
     expect(conversationEventOfResult("offer_form", out)).toBeUndefined();
+  });
+
+  describe("grounding with live venue API (#12942)", () => {
+    function groundedRunner(overrides?: {
+      getTimeSlots?: ReturnType<typeof vi.fn>;
+      searchGuests?: ReturnType<typeof vi.fn>;
+      getGuest?: ReturnType<typeof vi.fn>;
+      getReservation?: ReturnType<typeof vi.fn>;
+    }) {
+      const api = {
+        availability: {
+          getTimeSlots:
+            overrides?.getTimeSlots ??
+            vi.fn().mockResolvedValue([
+              { time: "2026-12-18T19:00:00.000Z", available: true },
+              { time: "2026-12-18T19:30:00.000Z", available: false },
+              { time: "2026-12-18T20:00:00.000Z", available: true },
+            ]),
+        },
+        guests: {
+          search: overrides?.searchGuests ?? vi.fn().mockResolvedValue({ data: [] }),
+          get:
+            overrides?.getGuest ??
+            vi.fn().mockResolvedValue({ id: "guest_1", venueId: "venue-1", name: "Ana" }),
+        },
+        reservations: {
+          get:
+            overrides?.getReservation ??
+            vi.fn().mockResolvedValue({
+              id: "res_1",
+              venueId: "venue-1",
+              startTime: "2026-12-18T19:00:00.000Z",
+              partySize: 4,
+            }),
+        },
+      } as unknown as ApiClient;
+      const groundedTools = createConversationTools({
+        api,
+        venueId: "venue-1",
+        timeZone: "UTC",
+      });
+      return {
+        api,
+        runOffer: (input: unknown) =>
+          (groundedTools["offer_form"]!.execute as unknown as Exec)(input),
+      };
+    }
+
+    it("refuses newReservation when startTime is not in open availability slots", async () => {
+      const { runOffer } = groundedRunner();
+      const out = (await runOffer({
+        formId: "newReservation",
+        patch: { guestName: "Lee", partySize: "4", date: "2026-12-18", startTime: "19:30" },
+        label: "Book 7:30 PM",
+      })) as { error: string };
+      expect(out.error).toMatch(/No open slot at 19:30/);
+      expect(out.error).toMatch(/19:00, 20:00/);
+      expect(conversationEventOfResult("offer_form", out)).toBeUndefined();
+    });
+
+    it("refuses newReservation with startTime when date or partySize is missing", async () => {
+      const { runOffer } = groundedRunner();
+      const out = (await runOffer({
+        formId: "newReservation",
+        patch: { guestName: "Lee", startTime: "19:00" },
+        label: "Book 7 PM",
+      })) as { error: string };
+      expect(out.error).toMatch(/date and partySize/i);
+      expect(conversationEventOfResult("offer_form", out)).toBeUndefined();
+    });
+
+    it("accepts newReservation when startTime is bookable and attaches unique guestId", async () => {
+      const searchGuests = vi
+        .fn()
+        .mockResolvedValue({ data: [{ id: "guest_9", name: "Ana Garcia", venueId: "venue-1" }] });
+      const { runOffer } = groundedRunner({ searchGuests });
+      const out = await runOffer({
+        formId: "newReservation",
+        patch: { guestName: "Ana Garcia", partySize: "4", date: "2026-12-18", startTime: "19:00" },
+        label: "Book Ana for 7 PM",
+      });
+      expect(conversationEventOfResult("offer_form", out)).toEqual({
+        type: "navigation",
+        page: "reservations",
+        label: "Book Ana for 7 PM",
+        form: {
+          id: "newReservation",
+          data: {
+            guestId: "guest_9",
+            guestName: "Ana Garcia",
+            partySize: "4",
+            date: "2026-12-18",
+            startTime: "19:00",
+          },
+        },
+      });
+    });
+
+    it("refuses an invalid or cross-venue guestId", async () => {
+      const getGuest = vi
+        .fn()
+        .mockResolvedValue({ id: "guest_other", venueId: "venue-2", name: "Other" });
+      const { runOffer } = groundedRunner({ getGuest });
+      const out = (await runOffer({
+        formId: "walkIn",
+        patch: { guestId: "guest_other", partySize: "2" },
+        label: "Seat walk-in",
+      })) as { error: string };
+      expect(out.error).toMatch(/guestId/i);
+      expect(conversationEventOfResult("offer_form", out)).toBeUndefined();
+    });
+
+    it("validates editReservation target reservation and new startTime against availability", async () => {
+      const { runOffer } = groundedRunner();
+      const refused = (await runOffer({
+        formId: "editReservation",
+        recordId: "res_1",
+        patch: { startTime: "19:30" },
+        label: "Move to 7:30 PM",
+      })) as { error: string };
+      expect(refused.error).toMatch(/No open slot at 19:30/);
+      expect(conversationEventOfResult("offer_form", refused)).toBeUndefined();
+
+      const accepted = await runOffer({
+        formId: "editReservation",
+        recordId: "res_1",
+        patch: { startTime: "20:00", notes: "Window table" },
+        label: "Move to 8 PM",
+      });
+      expect(conversationEventOfResult("offer_form", accepted)).toEqual({
+        type: "navigation",
+        page: "timeline",
+        focus: { kind: "reservation", id: "res_1" },
+        focusDate: "2026-12-18",
+        label: "Move to 8 PM",
+        form: {
+          id: "editReservation",
+          data: { startTime: "20:00", notes: "Window table" },
+        },
+      });
+    });
+
+    it("verifies guest recordId belongs to the venue", async () => {
+      const getGuest = vi.fn().mockRejectedValue(new Error("404"));
+      const { runOffer } = groundedRunner({ getGuest });
+      const out = (await runOffer({
+        formId: "guest",
+        recordId: "guest_missing",
+        patch: { notes: "VIP" },
+        label: "Edit guest",
+      })) as { error: string };
+      expect(out.error).toMatch(/Guest was not found/i);
+      expect(conversationEventOfResult("offer_form", out)).toBeUndefined();
+    });
+
+    it("fails closed if availability lookup fails when verifying startTime", async () => {
+      const getTimeSlots = vi.fn().mockRejectedValue(new Error("503"));
+      const { runOffer } = groundedRunner({ getTimeSlots });
+      const out = (await runOffer({
+        formId: "newReservation",
+        patch: { guestName: "Lee", partySize: "4", date: "2026-12-18", startTime: "19:00" },
+        label: "Book 7 PM",
+      })) as { error: string };
+      expect(out.error).toMatch(/Could not check open time slots/i);
+      expect(conversationEventOfResult("offer_form", out)).toBeUndefined();
+    });
   });
 });

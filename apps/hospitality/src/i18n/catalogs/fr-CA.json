@@ -68,6 +68,7 @@
       "ceiling": "Le clavardage est en pause pour aujourd'hui. Vous pouvez terminer le formulaire à la main.",
       "error": "Le clavardage n'a pas pu se connecter. Vous pouvez terminer le formulaire à la main."
     },
+    "tryAgain": "Réessayer",
     "example": {
       "newReservation": "6 pour les Garcia vendredi à 19 h, près de la fenêtre",
       "walkIn": "Groupe de 4, sans nom",
@@ -2516,7 +2517,18 @@
       "statusOpen": "Ouverte",
       "statusClaimed": "Prise en charge",
       "claim": "Prendre en charge",
-      "resolve": "Résoudre"
+      "resolve": "Résoudre",
+      "recipientWithRole": "{{name}} ({{role}})",
+      "numberedRole": "{{role}} n° {{index}}",
+      "speakerStaff": "Personnel",
+      "speakerAssistant": "Assistant",
+      "followUpRequest": "Assurer le suivi : {{request}}",
+      "indicatorRegion": "Relèves de quart ouvertes",
+      "indicatorLabel_one": "{{count}} relève de quart",
+      "indicatorLabel_many": "{{count}} relèves de quart",
+      "indicatorLabel_other": "{{count}} relèves de quart",
+      "indicatorDetail": "{{recipient}} : {{detail}}",
+      "openChat": "Ouvrir le clavardage"
     },
     "undo": {
       "failed": "Impossible d’annuler cette modification. Réessayez.",

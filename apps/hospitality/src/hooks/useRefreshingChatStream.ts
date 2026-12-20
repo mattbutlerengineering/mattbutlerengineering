@@ -6,6 +6,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { StreamRequestError, streamNDJSON } from "@mbe/api-client/streaming";
 import type { ChatStreamFn } from "@mattbutlerengineering/rialto";
 import { chatActionDestination } from "../constants/chatActionDestination.js";
+import { notifyChatThreadUpdated } from "./useChatHandoff.js";
 import { tapProposals, useFloorPlanProposal } from "./useFloorPlanProposal.js";
 import { registerChatUndoToken, type ChatUndoEntry } from "./useChatUndo.js";
 
@@ -203,6 +204,7 @@ export function refreshAfterConfirm(stream: ChatStreamFn, refresh: () => void): 
       yield* stream(request);
     } finally {
       if (isConfirmedAction(request.body)) refresh();
+      queueMicrotask(notifyChatThreadUpdated);
     }
   };
 }
