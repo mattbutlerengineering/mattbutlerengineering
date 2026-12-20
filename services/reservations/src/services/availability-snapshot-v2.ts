@@ -52,7 +52,7 @@ const ALL_BLOCK_CHANNELS = ["online", "phone", "waitlist"] as const;
 const toServiceDate = (d: Date): ServiceDate => d.toISOString().slice(0, 10);
 const toIso = (d: Date | null): string | null => (d === null ? null : d.toISOString());
 
-export const SECTION_BLOCK_INCLUDE = {
+const SECTION_BLOCK_INCLUDE = {
   tables: { select: { tableId: true } },
   section: { select: { tables: { select: { id: true } } } },
 } as const;
@@ -301,7 +301,7 @@ function pickEngineSettings(settings: VenueSettings | null): EngineSettings | nu
  * Parses all five V2 config tables into an `AvailabilityConfigV2WithExpandedBlocks`
  * plus the live section membership map read alongside section blocks.
  */
-export function parseConfigRowsV2(
+function parseConfigRowsV2(
   rows: ConfigRowsV2,
   warnings: SnapshotWarning[]
 ): {

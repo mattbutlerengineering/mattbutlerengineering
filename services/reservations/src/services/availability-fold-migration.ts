@@ -65,11 +65,6 @@ export function isV2DualWriteEnabled(): boolean {
   return process.env.AVAILABILITY_CONFIG_V2_DUAL_WRITE === "true";
 }
 
-/** Feature flag: compare V1 vs V2 snapshots in `loadAvailabilitySnapshot` (default off). */
-export function isV2ShadowReadEnabled(): boolean {
-  return process.env.AVAILABILITY_CONFIG_V2_SHADOW === "true";
-}
-
 export type V2RowDb = Pick<
   PrismaClient,
   | "weeklySchedule"
@@ -118,7 +113,7 @@ export type FoldVenueOutcome =
     }
   | { venueId: string; outcome: "not_found" };
 
-export class FoldEqualityMismatchError extends Error {
+class FoldEqualityMismatchError extends Error {
   constructor(
     readonly venueId: string,
     readonly source: "rows" | "legacy",

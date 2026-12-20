@@ -39,12 +39,7 @@ import {
   type SnapshotLogger,
   type SnapshotWarning,
 } from "./availability-snapshot-shared.js";
-import {
-  loadAvailabilitySnapshotV2,
-  type LoadSnapshotV2Options,
-  type LoadedSnapshotV2,
-  type SnapshotDbV2,
-} from "./availability-snapshot-v2.js";
+import { loadAvailabilitySnapshotV2, type SnapshotDbV2 } from "./availability-snapshot-v2.js";
 
 export {
   SNAPSHOT_QUERY_CONCURRENCY,
@@ -52,12 +47,6 @@ export {
   type SnapshotLogger,
   type SnapshotWarning,
 } from "./availability-snapshot-shared.js";
-export {
-  loadAvailabilitySnapshotV2,
-  type LoadSnapshotV2Options,
-  type LoadedSnapshotV2,
-  type SnapshotDbV2,
-};
 
 /**
  * Loads everything the availability engine needs for a service-date range in a
