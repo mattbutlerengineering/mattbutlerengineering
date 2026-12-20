@@ -6,7 +6,7 @@ import type {
 import { createQueryHook } from "./create-query-hook.js";
 import { createMutationHook } from "./create-mutation-hook.js";
 
-export const TABLE_COMBINATIONS_QUERY_KEY = "tableCombinations" as const;
+const TABLE_COMBINATIONS_QUERY_KEY = "tableCombinations" as const;
 
 export const useTableCombinations = createQueryHook<
   TableCombination[],
