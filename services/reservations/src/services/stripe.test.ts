@@ -1,12 +1,16 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 // Use vi.hoisted so these refs are available inside the vi.mock factory
-const { mockPaymentIntents, mockCustomers, mockRefunds } = vi.hoisted(() => ({
+const { mockPaymentIntents, mockSetupIntents, mockCustomers, mockRefunds } = vi.hoisted(() => ({
   mockPaymentIntents: {
     create: vi.fn(),
     capture: vi.fn(),
     cancel: vi.fn(),
     retrieve: vi.fn(),
+  },
+  mockSetupIntents: {
+    create: vi.fn(),
+    cancel: vi.fn(),
   },
   mockCustomers: {
     create: vi.fn(),
@@ -20,6 +24,7 @@ const { mockPaymentIntents, mockCustomers, mockRefunds } = vi.hoisted(() => ({
 vi.mock("stripe", () => {
   class MockStripe {
     paymentIntents = mockPaymentIntents;
+    setupIntents = mockSetupIntents;
     customers = mockCustomers;
     refunds = mockRefunds;
     constructor(_key: string) {}
@@ -525,6 +530,110 @@ describe("StripeService", () => {
       const rejection = await stripeService.capturePaymentIntent("pi_test_123").catch((e) => e);
       expect(rejection).toBe(genericError); // same object, not a wrapper
       expect(rejection).not.toHaveProperty("isRetriable");
+    });
+  });
+
+  describe("SetupIntent & off-session charges (#12870)", () => {
+    it("creates an off_session SetupIntent attached to a Stripe customer with stable idempotency key", async () => {
+      mockSetupIntents.create.mockResolvedValueOnce({
+        id: "seti_test_123",
+        status: "requires_payment_method",
+        client_secret: "seti_test_123_secret",
+        payment_method: null,
+      });
+
+      const result = await stripeService.createSetupIntent({
+        customerId: "cus_guest_1",
+        metadata: { holdId: "hold-1" },
+        idempotencyKey: "hold-hold-1:setupIntent",
+      });
+
+      expect(mockSetupIntents.create).toHaveBeenCalledWith(
+        {
+          customer: "cus_guest_1",
+          usage: "off_session",
+          automatic_payment_methods: { enabled: true },
+          metadata: { holdId: "hold-1" },
+        },
+        { idempotencyKey: "hold-hold-1:setupIntent" }
+      );
+      expect(result).toEqual({
+        id: "seti_test_123",
+        status: "requires_payment_method",
+        clientSecret: "seti_test_123_secret",
+        paymentMethodId: null,
+      });
+    });
+
+    it("cancels an unconfirmed SetupIntent with idempotency key", async () => {
+      mockSetupIntents.cancel.mockResolvedValueOnce({
+        id: "seti_test_123",
+        status: "canceled",
+      });
+
+      const result = await stripeService.cancelSetupIntent("seti_test_123", "dep-1:void");
+
+      expect(mockSetupIntents.cancel).toHaveBeenCalledWith("seti_test_123", undefined, {
+        idempotencyKey: "dep-1:void",
+      });
+      expect(result).toEqual({ id: "seti_test_123", status: "canceled" });
+    });
+
+    it("charges a saved payment method off-session with confirm: true and deterministic idempotency key", async () => {
+      mockPaymentIntents.create.mockResolvedValueOnce({
+        id: "pi_offsession_1",
+        status: "succeeded",
+        client_secret: "pi_offsession_1_secret",
+      });
+
+      const result = await stripeService.chargeOffSession({
+        amountCents: 1250,
+        currency: "usd",
+        customerId: "cus_guest_1",
+        paymentMethodId: "pm_saved_1",
+        reservationId: "res-1",
+        metadata: { depositId: "dep-1", action: "refundPartial" },
+        idempotencyKey: "dep-1:refundPartial:offsession:1250",
+      });
+
+      expect(mockPaymentIntents.create).toHaveBeenCalledWith(
+        {
+          amount: 1250,
+          currency: "usd",
+          customer: "cus_guest_1",
+          payment_method: "pm_saved_1",
+          off_session: true,
+          confirm: true,
+          metadata: { reservationId: "res-1", depositId: "dep-1", action: "refundPartial" },
+        },
+        { idempotencyKey: "dep-1:refundPartial:offsession:1250" }
+      );
+      expect(result).toEqual({
+        id: "pi_offsession_1",
+        status: "succeeded",
+        clientSecret: "pi_offsession_1_secret",
+      });
+    });
+
+    it("wraps Stripe errors from chargeOffSession with isRetriable metadata", async () => {
+      const cardError = Object.assign(new Error("Authentication required"), {
+        type: "StripeCardError",
+        code: "authentication_required",
+      });
+      mockPaymentIntents.create.mockRejectedValueOnce(cardError);
+
+      await expect(
+        stripeService.chargeOffSession({
+          amountCents: 2500,
+          currency: "usd",
+          customerId: "cus_guest_1",
+          paymentMethodId: "pm_saved_1",
+        })
+      ).rejects.toMatchObject({
+        isRetriable: false,
+        stripeType: "StripeCardError",
+        code: "authentication_required",
+      });
     });
   });
 });

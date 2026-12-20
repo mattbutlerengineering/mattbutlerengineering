@@ -44,6 +44,8 @@ const depositService = {
   refund: vi.fn(),
   getByReservationId: vi.fn(),
   create: vi.fn(),
+  findGuestStripeCustomer: vi.fn(),
+  linkGuestStripeCustomer: vi.fn(),
 };
 
 const URL = "/public/v1/venues/test-venue/deposits/payment-intent";
@@ -120,6 +122,7 @@ describe("POST /public/v1/venues/:slug/deposits/payment-intent for a hold", () =
     payments = createInMemoryPayments();
     vi.mocked(resolveVenueId).mockReset();
     vi.mocked(resolveVenueId).mockResolvedValue("venue-1");
+    vi.mocked(rebookRequiresDeposit).mockReset();
     vi.mocked(rebookRequiresDeposit).mockResolvedValue(true);
     vi.mocked(venueService.getPolicyBySlug).mockResolvedValue(policy);
     vi.mocked(holdService.getById).mockResolvedValue(hold);
@@ -130,6 +133,8 @@ describe("POST /public/v1/venues/:slug/deposits/payment-intent for a hold", () =
     });
     depositService.getByHoldId.mockResolvedValue(null);
     depositService.create.mockResolvedValue(pendingDeposit);
+    depositService.findGuestStripeCustomer.mockResolvedValue(null);
+    depositService.linkGuestStripeCustomer.mockResolvedValue(undefined);
   });
 
   it("takes the deposit against the hold and extends the hold once", async () => {
@@ -395,5 +400,95 @@ describe("POST /public/v1/venues/:slug/deposits/payment-intent for a hold", () =
 
     expect(response.statusCode).toBe(422);
     expect(tableService.getById).not.toHaveBeenCalled();
+  });
+
+  it("creates an off_session SetupIntent for holds >6 days out with stable key hold-<holdId>:setupIntent and returns intentType 'setup' (#12870)", async () => {
+    const tenDaysOut = new Date(Date.now() + 10 * 24 * 60 * 60 * 1000);
+    const futureHold = {
+      ...hold,
+      startTime: tenDaysOut.toISOString(),
+      endTime: new Date(tenDaysOut.getTime() + 2 * 60 * 60 * 1000).toISOString(),
+    };
+    vi.mocked(holdService.getById).mockResolvedValueOnce(futureHold);
+    vi.mocked(holdService.extendForPayment).mockResolvedValueOnce({
+      ...futureHold,
+      expiresAt: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
+    });
+    depositService.findGuestStripeCustomer.mockResolvedValueOnce({
+      guestId: "guest-1",
+      stripeCustomerId: "cus_existing_guest",
+    });
+    depositService.create.mockResolvedValueOnce({
+      ...pendingDeposit,
+      stripePaymentIntentId: null,
+      stripeSetupIntentId: "seti_mem_1",
+      stripeCustomerId: "cus_existing_guest",
+    });
+
+    const response = await app.inject({
+      method: "POST",
+      url: URL,
+      headers,
+      payload: { holdId: "hold-1", guestEmail: "jane@example.com", guestName: "Jane Doe" },
+    });
+
+    expect(response.statusCode).toBe(201);
+    expect(response.json()).toMatchObject({
+      data: {
+        depositId: "dep-1",
+        amountCents: 2500,
+        clientSecret: "seti_mem_1_secret",
+        intentType: "setup",
+      },
+    });
+    expect(payments.calls.filter((c) => c.op === "createPaymentIntent")).toHaveLength(0);
+    expect(payments.calls.filter((c) => c.op === "createCustomer")).toHaveLength(0);
+    expect(payments.calls.filter((c) => c.op === "createSetupIntent")).toEqual([
+      {
+        op: "createSetupIntent",
+        args: [
+          {
+            customerId: "cus_existing_guest",
+            metadata: { holdId: "hold-1" },
+            idempotencyKey: "hold-hold-1:setupIntent",
+          },
+        ],
+      },
+    ]);
+    expect(depositService.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        holdId: "hold-1",
+        stripeSetupIntentId: "seti_mem_1",
+        stripeCustomerId: "cus_existing_guest",
+      })
+    );
+    expect(depositService.create.mock.calls[0]?.[0]).not.toHaveProperty("stripePaymentIntentId");
+  });
+
+  it("keeps bookings <=6 days out on manual-capture PaymentIntent and returns intentType 'payment' (#12870)", async () => {
+    const threeDaysOut = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000);
+    const nearHold = {
+      ...hold,
+      startTime: threeDaysOut.toISOString(),
+      endTime: new Date(threeDaysOut.getTime() + 2 * 60 * 60 * 1000).toISOString(),
+    };
+    vi.mocked(holdService.getById).mockResolvedValueOnce(nearHold);
+
+    const response = await app.inject({
+      method: "POST",
+      url: URL,
+      headers,
+      payload: { holdId: "hold-1", guestEmail: "jane@example.com" },
+    });
+
+    expect(response.statusCode).toBe(201);
+    expect(response.json()).toMatchObject({
+      data: {
+        clientSecret: "pi_mem_1_secret",
+        intentType: "payment",
+      },
+    });
+    expect(payments.calls.filter((c) => c.op === "createSetupIntent")).toHaveLength(0);
+    expect(payments.calls.filter((c) => c.op === "createPaymentIntent")).toHaveLength(1);
   });
 });

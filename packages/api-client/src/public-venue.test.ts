@@ -182,6 +182,22 @@ describe("PublicVenueClient.depositIntent", () => {
     expect(result).toEqual(fakeIntent);
   });
 
+  it("preserves intentType ('setup' | 'payment') for SetupIntent card-on-file responses (#12870)", async () => {
+    const setupIntent = {
+      ...fakeIntent,
+      clientSecret: "seti_secret_test",
+      intentType: "setup" as const,
+    };
+    mockFetch.mockResolvedValueOnce(jsonResponse({ data: setupIntent }));
+
+    const result = await makeClient().depositIntent(
+      "the-oak-table",
+      { holdId: "hold-123" },
+      "sess-123"
+    );
+    expect(result).toEqual(setupIntent);
+  });
+
   it("throws ApiValidationError when the response is malformed", async () => {
     mockFetch.mockResolvedValueOnce(jsonResponse({ data: { clientSecret: "pi_secret_test" } }));
 

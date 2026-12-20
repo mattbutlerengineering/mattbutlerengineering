@@ -1,6 +1,12 @@
-const FALLBACK_TEXT_PRIMARY = "#1a1a1a";
-const FALLBACK_TEXT_PLACEHOLDER = "#6b7280";
-const FALLBACK_ERROR = "#dc2626";
+import type { Appearance } from "@stripe/stripe-js";
+
+const FALLBACK_TEXT_PRIMARY = "#1a1918";
+const FALLBACK_TEXT_SECONDARY = "#6b6660";
+const FALLBACK_TEXT_PLACEHOLDER = "#6c6868";
+const FALLBACK_SURFACE = "#f8f6f3";
+const FALLBACK_BORDER = "#918d87";
+const FALLBACK_ACCENT = "#b0841e";
+const FALLBACK_ERROR = "#a94134";
 
 /**
  * Normalizes CSS Color Level 4 space-separated `rgb(r g b / a)` / `rgb(r g b)`
@@ -27,7 +33,7 @@ function readConcreteVar(target: Element | null, varName: string): string | null
 
 /**
  * Resolves a CSS custom property to a concrete color value safe to pass into
- * Stripe's cross-origin CardElement iframe (which cannot evaluate host CSS vars).
+ * Stripe's cross-origin Elements iframe (which cannot evaluate host CSS vars).
  * Reads from `el` first (so scoped `VenueThemeScope` overrides win), falling back
  * to `document.documentElement`, then to `fallback`.
  */
@@ -46,28 +52,47 @@ export function resolveStripeTextColor(
 }
 
 /**
- * Builds Stripe `<CardElement>` style options with resolved concrete color values
- * so text inside Stripe's iframe stays legible across light and dark venue themes.
+ * Builds Stripe `<Elements>` `appearance` options for `<PaymentElement>` with
+ * resolved concrete color values read from `VenueThemeScope` (never raw `var(--rialto-*)`),
+ * keeping cards and express wallets legible across light and dark venue themes (#12870).
  */
-export function buildStripeCardElementOptions(el?: Element | null) {
-  const color = resolveStripeTextColor("--rialto-text-primary", FALLBACK_TEXT_PRIMARY, el);
-  const placeholderColor = resolveStripeTextColor(
+export function buildStripeAppearance(el?: Element | null): Appearance {
+  const colorText = resolveStripeTextColor("--rialto-text-primary", FALLBACK_TEXT_PRIMARY, el);
+  const colorTextSecondary = resolveStripeTextColor(
+    "--rialto-text-secondary",
+    FALLBACK_TEXT_SECONDARY,
+    el
+  );
+  const colorTextPlaceholder = resolveStripeTextColor(
     "--rialto-text-tertiary",
     FALLBACK_TEXT_PLACEHOLDER,
     el
   );
-  const invalidColor = resolveStripeTextColor("--rialto-error", FALLBACK_ERROR, el);
+  const colorBackground = resolveStripeTextColor("--rialto-surface", FALLBACK_SURFACE, el);
+  const colorPrimary = resolveStripeTextColor("--rialto-accent", FALLBACK_ACCENT, el);
+  const colorDanger = resolveStripeTextColor("--rialto-error", FALLBACK_ERROR, el);
+  const borderColor = resolveStripeTextColor("--rialto-border", FALLBACK_BORDER, el);
 
   return {
-    style: {
-      base: {
-        fontSize: "16px",
-        color,
-        "::placeholder": { color: placeholderColor },
+    theme: "stripe",
+    variables: {
+      colorPrimary,
+      colorBackground,
+      colorText,
+      colorTextSecondary,
+      colorTextPlaceholder,
+      colorDanger,
+      borderRadius: "6px",
+      fontSizeBase: "16px",
+    },
+    rules: {
+      ".Input": {
+        borderColor,
+        backgroundColor: colorBackground,
+        color: colorText,
       },
-      invalid: {
-        color: invalidColor,
-        iconColor: invalidColor,
+      ".Label": {
+        color: colorTextSecondary,
       },
     },
   };

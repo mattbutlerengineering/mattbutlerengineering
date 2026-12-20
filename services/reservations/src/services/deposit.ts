@@ -14,14 +14,32 @@ import { quoteDeposit } from "@mbe/cancellation-policy";
 import type { DepositType } from "@mbe/cancellation-policy";
 
 /**
- * The subset of {@link StripeService} that DepositService depends on: the
- * transitions module's `PaymentsPort` minus `createPaymentIntent`, which only
- * the public deposit route calls. Keeping this narrow (rather than depending
- * on the whole class) makes the seam explicit and lets tests inject
- * `createInMemoryPayments` (or a plain object of `vi.fn()`s) instead of
- * mocking the `stripe` SDK module. Same six methods as before PaymentsPort.
+ * Bookings whose `startTime` is more than 6 days away use a Stripe `SetupIntent`
+ * (`usage: "off_session"`) instead of a `capture_method: "manual"` `PaymentIntent`,
+ * staying safely inside Stripe's ~7-day manual authorization expiry window (#12870).
  */
-export type StripePort = Omit<PaymentsPort, "createPaymentIntent">;
+export const SETUP_INTENT_THRESHOLD_MS = 6 * 24 * 60 * 60 * 1000;
+
+/**
+ * True when a booking's `startTime` is strictly more than 6 days after `now`
+ * and must collect a saved payment method via `SetupIntent` rather than an
+ * expiring manual-capture hold (#12870).
+ */
+export function shouldUseSetupIntent(startTime: Date | string, now: Date = new Date()): boolean {
+  return new Date(startTime).getTime() - now.getTime() > SETUP_INTENT_THRESHOLD_MS;
+}
+
+/**
+ * The subset of {@link StripeService} that DepositService depends on: the
+ * transitions module's `PaymentsPort` minus the public-route intent-creation
+ * and hold-voiding SetupIntent methods. Keeping this narrow makes the seam
+ * explicit and lets tests inject `createInMemoryPayments` (or a plain object
+ * of `vi.fn()`s) instead of mocking the `stripe` SDK module.
+ */
+export type StripePort = Omit<
+  PaymentsPort,
+  "createPaymentIntent" | "createSetupIntent" | "cancelSetupIntent"
+>;
 
 /**
  * Which flow produced a `forfeited` deposit — `DepositService#forfeit` is
@@ -231,6 +249,13 @@ export interface CreateDepositOptions {
    * flow always supplies it, closing the former create → link two-write window.
    */
   stripePaymentIntentId?: string;
+  /**
+   * Stripe SetupIntent id for advance bookings (>6 days out) that save a payment
+   * method off-session instead of holding an expiring manual PaymentIntent (#12870).
+   */
+  stripeSetupIntentId?: string;
+  /** Saved Stripe PaymentMethod id (normally populated by `setup_intent.succeeded`). */
+  stripePaymentMethodId?: string;
   /** Optional Stripe customer id, written in the same atomic create. */
   stripeCustomerId?: string;
 }
@@ -244,10 +269,10 @@ export class DepositService {
   constructor(private readonly stripe: StripePort) {}
 
   /**
-   * Creates a new deposit in `pending` state with its Stripe PaymentIntent id
-   * already set, in a single atomic write. This eliminates the former
-   * create → linkPaymentIntent two-write window that could leave the row stuck
-   * in `pending` with a null intent (invisible to the succeeded webhook).
+   * Creates a new deposit in `pending` state with its Stripe PaymentIntent or
+   * SetupIntent id already set, in a single atomic write. This eliminates the
+   * former create → linkPaymentIntent two-write window that could leave the row
+   * stuck in `pending` with a null intent (invisible to the succeeded webhook).
    */
   async create(options: CreateDepositOptions): Promise<Deposit> {
     return prisma.deposit.create({
@@ -259,6 +284,12 @@ export class DepositService {
         status: "pending",
         ...(options.stripePaymentIntentId
           ? { stripePaymentIntentId: options.stripePaymentIntentId }
+          : {}),
+        ...(options.stripeSetupIntentId
+          ? { stripeSetupIntentId: options.stripeSetupIntentId }
+          : {}),
+        ...(options.stripePaymentMethodId
+          ? { stripePaymentMethodId: options.stripePaymentMethodId }
           : {}),
         ...(options.stripeCustomerId ? { stripeCustomerId: options.stripeCustomerId } : {}),
       },
@@ -291,6 +322,13 @@ export class DepositService {
    */
   async getByPaymentIntentId(stripePaymentIntentId: string): Promise<Deposit | null> {
     return prisma.deposit.findFirst({ where: { stripePaymentIntentId } });
+  }
+
+  /**
+   * Retrieves a deposit by the Stripe SetupIntent ID (#12870).
+   */
+  async getBySetupIntentId(stripeSetupIntentId: string): Promise<Deposit | null> {
+    return prisma.deposit.findFirst({ where: { stripeSetupIntentId } });
   }
 
   /**
@@ -351,6 +389,39 @@ export class DepositService {
       {
         status: "held",
         stripePaymentIntentId,
+        heldAt: new Date(),
+      },
+      actor
+    );
+
+    return count > 0;
+  }
+
+  /**
+   * Transitions a SetupIntent-backed deposit from `pending` → `held` and records
+   * the saved `stripePaymentMethodId` from `setup_intent.succeeded` (#12870).
+   *
+   * Atomic compare-and-swap on `status = "pending"`, so concurrent or duplicate
+   * webhook deliveries safely no-op (`false`) instead of double-transitioning.
+   */
+  async holdSetupIntent(
+    depositId: string,
+    stripeSetupIntentId: string,
+    stripePaymentMethodId: string,
+    stripeCustomerId?: string,
+    actor: ReservationEventActor = STRIPE_WEBHOOK_ACTOR
+  ): Promise<boolean> {
+    const deposit = await this._requireDeposit(depositId);
+    transitionDeposit(deposit.status, "held"); // throws if invalid
+
+    const count = await this._casWithEvent(
+      depositId,
+      "pending",
+      {
+        status: "held",
+        stripeSetupIntentId,
+        stripePaymentMethodId,
+        ...(stripeCustomerId ? { stripeCustomerId } : {}),
         heldAt: new Date(),
       },
       actor
@@ -649,6 +720,45 @@ export class DepositService {
       didTransition = true;
     }
 
+    if (deposit.stripeSetupIntentId) {
+      // SetupIntent card-on-file (#12870): nothing has been charged yet, so a partial fee
+      // simply charges the owed fee off-session in a single PaymentIntent — never capture-all
+      // + refund. Branching on `stripeSetupIntentId` before `stripePaymentIntentId` also keeps
+      // a retry after the off-session PI was saved from issuing a spurious partial refund.
+      const feeAmountCents = didTransition
+        ? deposit.amountCents - refundAmountCents
+        : (deposit.feeAmountCents ?? deposit.amountCents - refundAmountCents);
+
+      if (feeAmountCents > 0) {
+        if (deposit.stripePaymentIntentId) {
+          let intent: { status: string };
+          try {
+            intent = await this.stripe.retrievePaymentIntent(deposit.stripePaymentIntentId);
+          } catch (error) {
+            throw new DepositCaptureAmbiguousError(depositId, "unknown", error);
+          }
+          if (intent.status !== "succeeded") {
+            throw new DepositCaptureAmbiguousError(
+              depositId,
+              intent.status,
+              new Error(`Off-session charge ${deposit.stripePaymentIntentId} is ${intent.status}`)
+            );
+          }
+        } else {
+          await this._chargeSetupIntentOffSession(
+            deposit,
+            feeAmountCents,
+            "partial_refunded",
+            "refundedAt",
+            "refundPartial",
+            `${depositId}:refundPartial:offsession:${feeAmountCents}`,
+            didTransition
+          );
+        }
+      }
+      return updated;
+    }
+
     if (deposit.stripePaymentIntentId) {
       const captureKey = `${depositId}:refundPartial`;
       const refundKey = `${depositId}:refundPartial:refund`;
@@ -847,7 +957,48 @@ export class DepositService {
   > {
     const deposit = await this._requireDeposit(depositId);
     if (!deposit.stripePaymentIntentId) {
-      return "succeeded";
+      if (!deposit.stripeSetupIntentId) {
+        return "succeeded";
+      }
+      // SetupIntent off-session deposit whose prior charge attempt left no PI id persisted
+      // (ambiguous transport failure). Only a no-show retry replaying its own deterministic
+      // forfeit idempotency key is safe to replay; anything else fails closed.
+      if (
+        allowRecapture &&
+        fromStatus === "forfeited" &&
+        deposit.stripeCustomerId &&
+        deposit.stripePaymentMethodId
+      ) {
+        try {
+          const charged = await this.stripe.chargeOffSession({
+            amountCents: deposit.amountCents,
+            currency: deposit.currency,
+            customerId: deposit.stripeCustomerId,
+            paymentMethodId: deposit.stripePaymentMethodId,
+            ...(deposit.reservationId ? { reservationId: deposit.reservationId } : {}),
+            metadata: { depositId, action: "forfeit", forfeitOrigin: "no_show" },
+            idempotencyKey: `${depositId}:forfeit:offsession`,
+          });
+          if (charged.status !== "succeeded") {
+            return "failed";
+          }
+          await prisma.deposit
+            .update({
+              where: { id: depositId },
+              data: { stripePaymentIntentId: charged.id },
+            })
+            .catch((err: unknown) => {
+              logger.error(
+                { depositId, paymentIntentId: charged.id, err },
+                "Off-session charge succeeded on retry but persisting stripePaymentIntentId failed"
+              );
+            });
+          return "recaptured";
+        } catch {
+          return "failed";
+        }
+      }
+      return "failed";
     }
 
     let intent: { status: string };
@@ -989,9 +1140,103 @@ export class DepositService {
         );
         throw error;
       }
+    } else if (deposit.stripeSetupIntentId) {
+      await this._chargeSetupIntentOffSession(
+        deposit,
+        deposit.amountCents,
+        targetStatus,
+        timestampField,
+        action,
+        `${depositId}:${action}:offsession`,
+        true,
+        forfeitOrigin
+      );
     }
 
     return updated;
+  }
+
+  /**
+   * Charges a SetupIntent-backed deposit's saved payment method off-session (#12870).
+   * Rolls the DB row back to `held` ONLY when `didTransition` is true and Stripe's
+   * error proves no charge landed (`CAPTURE_NEVER_HAPPENED_STRIPE_TYPES`); transient
+   * or ambiguous errors leave the row at `targetStatus` and throw
+   * {@link DepositCaptureAmbiguousError} so retries never double-charge.
+   */
+  private async _chargeSetupIntentOffSession(
+    deposit: Deposit,
+    amountCents: number,
+    targetStatus: "applied" | "forfeited" | "partial_refunded",
+    timestampField: "appliedAt" | "refundedAt" | "forfeitedAt",
+    action: string,
+    idempotencyKey: string,
+    didTransition: boolean,
+    forfeitOrigin?: DepositForfeitOrigin
+  ): Promise<void> {
+    if (!deposit.stripeCustomerId || !deposit.stripePaymentMethodId) {
+      if (didTransition) {
+        await this._rollbackToHeld(deposit.id, targetStatus, timestampField).catch(() => {});
+      }
+      throw new Error(
+        `Deposit ${deposit.id} is missing saved customer or payment method for off-session charge`
+      );
+    }
+
+    let charged: { id: string; status: string };
+    try {
+      charged = await this.stripe.chargeOffSession({
+        amountCents,
+        currency: deposit.currency,
+        customerId: deposit.stripeCustomerId,
+        paymentMethodId: deposit.stripePaymentMethodId,
+        ...(deposit.reservationId ? { reservationId: deposit.reservationId } : {}),
+        metadata: {
+          depositId: deposit.id,
+          action,
+          ...(forfeitOrigin ? { forfeitOrigin } : {}),
+        },
+        idempotencyKey,
+      });
+    } catch (error) {
+      const provesChargeNeverHappened =
+        error instanceof StripeOperationError &&
+        CAPTURE_NEVER_HAPPENED_STRIPE_TYPES.has(error.stripeType);
+
+      if (didTransition && provesChargeNeverHappened) {
+        await this._rollbackToHeld(deposit.id, targetStatus, timestampField).catch(() => {});
+        throw error;
+      }
+
+      logger.error(
+        { depositId: deposit.id, targetStatus, action, err: error },
+        "Off-session deposit charge failed with an unconfirmed outcome; row left at its optimistic status pending reconciliation"
+      );
+      throw new DepositCaptureAmbiguousError(deposit.id, "unknown", error);
+    }
+
+    if (charged.status !== "succeeded") {
+      logger.error(
+        { depositId: deposit.id, targetStatus, action, intentStatus: charged.status },
+        "Off-session deposit charge did not immediately succeed; row left at its optimistic status pending reconciliation"
+      );
+      throw new DepositCaptureAmbiguousError(
+        deposit.id,
+        charged.status,
+        new Error(`Off-session PaymentIntent ${charged.id} ended in status ${charged.status}`)
+      );
+    }
+
+    await prisma.deposit
+      .update({
+        where: { id: deposit.id },
+        data: { stripePaymentIntentId: charged.id },
+      })
+      .catch((err: unknown) => {
+        logger.error(
+          { depositId: deposit.id, paymentIntentId: charged.id, err },
+          "Off-session charge succeeded but persisting stripePaymentIntentId failed"
+        );
+      });
   }
 
   /**
@@ -1277,6 +1522,49 @@ export class DepositService {
         }
       }
       return count;
+    });
+  }
+
+  /**
+   * Looks up an existing guest's `stripeCustomerId` within the venue (by guestId,
+   * email, or phone) so SetupIntent attaches to the guest's durable Stripe customer
+   * when one already exists (#12870).
+   */
+  async findGuestStripeCustomer(
+    venueId: string,
+    contact: { guestId?: string | null; email?: string; phone?: string }
+  ): Promise<{ guestId: string; stripeCustomerId: string | null } | null> {
+    if (contact.guestId) {
+      const guest = await prisma.guest.findUnique({
+        where: { id: contact.guestId },
+        select: { id: true, stripeCustomerId: true },
+      });
+      if (guest) return { guestId: guest.id, stripeCustomerId: guest.stripeCustomerId };
+    }
+    if (contact.email) {
+      const guest = await prisma.guest.findFirst({
+        where: { venueId, email: { equals: contact.email, mode: "insensitive" } },
+        select: { id: true, stripeCustomerId: true },
+      });
+      if (guest) return { guestId: guest.id, stripeCustomerId: guest.stripeCustomerId };
+    }
+    if (contact.phone) {
+      const guest = await prisma.guest.findUnique({
+        where: { venueId_phone: { venueId, phone: contact.phone } },
+        select: { id: true, stripeCustomerId: true },
+      });
+      if (guest) return { guestId: guest.id, stripeCustomerId: guest.stripeCustomerId };
+    }
+    return null;
+  }
+
+  /**
+   * Persists a newly created Stripe customer ID on an existing guest row if not already set.
+   */
+  async linkGuestStripeCustomer(guestId: string, stripeCustomerId: string): Promise<void> {
+    await prisma.guest.updateMany({
+      where: { id: guestId, stripeCustomerId: null },
+      data: { stripeCustomerId },
     });
   }
 

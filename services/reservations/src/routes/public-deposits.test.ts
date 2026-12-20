@@ -115,6 +115,8 @@ const mockDeposit: Deposit = {
   currency: "usd",
   status: "pending",
   stripePaymentIntentId: null,
+  stripeSetupIntentId: null,
+  stripePaymentMethodId: null,
   stripeCustomerId: null,
   heldAt: null,
   appliedAt: null,

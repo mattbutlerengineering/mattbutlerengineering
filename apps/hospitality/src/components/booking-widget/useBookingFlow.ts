@@ -6,6 +6,7 @@ import type {
   ReservationHold,
   Reservation,
   DepositConfig,
+  DepositIntentType,
   PublicVenueConfig,
   BookingPaused,
   TimeWaitlistEligibleSlot,
@@ -130,8 +131,12 @@ export interface BookingFlowData {
    */
   serverRequiresBaseDeposit: boolean;
   depositPaymentIntentId: string | null;
-  /** Hoisted clientSecret keyed by holdId so Back -> Forward reuses the same PaymentIntent (ADR-040). */
-  paymentIntentSecret: { holdId: string; clientSecret: string } | null;
+  /** Hoisted clientSecret + intentType keyed by holdId so Back -> Forward reuses the same intent (ADR-040, #12870). */
+  paymentIntentSecret: {
+    holdId: string;
+    clientSecret: string;
+    intentType?: DepositIntentType;
+  } | null;
   waitlistResult: WaitlistResult | null;
   /**
    * The venue's full public config (name + ianaTimezone, among other fields),
@@ -184,8 +189,13 @@ type BookingFlowAction =
   | { type: "GO_TO_PAYMENT"; serverRequiresBaseDeposit: boolean }
   /** Return from payment to guest details while keeping the hold and details intact, resetting depositRequired to provisional policy. */
   | { type: "GO_TO_GUEST_DETAILS"; depositRequired: boolean }
-  /** Record the PaymentIntent clientSecret created for a hold so it survives PaymentStep unmount. */
-  | { type: "SET_PAYMENT_INTENT_SECRET"; holdId: string; clientSecret: string }
+  /** Record the intent clientSecret + type created for a hold so it survives PaymentStep unmount. */
+  | {
+      type: "SET_PAYMENT_INTENT_SECRET";
+      holdId: string;
+      clientSecret: string;
+      intentType?: DepositIntentType;
+    }
   /** Starting payment extends the hold once; the server answers with its new expiry. */
   | { type: "HOLD_EXTENDED"; expiresAt: string }
   | {
@@ -540,7 +550,11 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
         ...state,
         data: {
           ...state.data,
-          paymentIntentSecret: { holdId: action.holdId, clientSecret: action.clientSecret },
+          paymentIntentSecret: {
+            holdId: action.holdId,
+            clientSecret: action.clientSecret,
+            ...(action.intentType ? { intentType: action.intentType } : {}),
+          },
         },
       };
 
@@ -742,8 +756,12 @@ export interface BookingFlowActions {
   handleDepositSuccess: (paymentIntentId: string) => Promise<void>;
   /** The payment step started a payment, which extended the hold once to `expiresAt`. */
   handleHoldExtended: (expiresAt: string) => void;
-  /** Record the PaymentIntent clientSecret created for a hold so it survives step navigation. */
-  setPaymentIntentSecret: (holdId: string, clientSecret: string) => void;
+  /** Record the intent clientSecret + type created for a hold so it survives step navigation. */
+  setPaymentIntentSecret: (
+    holdId: string,
+    clientSecret: string,
+    intentType?: DepositIntentType
+  ) => void;
   resetFlow: () => void;
   goToWaitlistJoin: () => void;
   handleWaitlistJoined: (result: WaitlistResult) => void;
@@ -1047,9 +1065,12 @@ export function useBookingFlow({
     stripePublishableKey,
   ]);
 
-  const setPaymentIntentSecret = useCallback((holdId: string, clientSecret: string) => {
-    dispatch({ type: "SET_PAYMENT_INTENT_SECRET", holdId, clientSecret });
-  }, []);
+  const setPaymentIntentSecret = useCallback(
+    (holdId: string, clientSecret: string, intentType?: DepositIntentType) => {
+      dispatch({ type: "SET_PAYMENT_INTENT_SECRET", holdId, clientSecret, intentType });
+    },
+    []
+  );
 
   /** The venue's free tables that fit the party for `slot`; null when the step should be skipped. */
   const fetchTableChoices = useCallback(

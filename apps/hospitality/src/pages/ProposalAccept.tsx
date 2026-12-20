@@ -1,15 +1,15 @@
 import { useCallback, useMemo, useState } from "react";
-import { Elements, CardElement, useStripe, useElements } from "@stripe/react-stripe-js";
+import { Elements, PaymentElement, useStripe, useElements } from "@stripe/react-stripe-js";
 // "/pure" does not inject js.stripe.com on import; only loadStripe() does, at the payment step.
 import { loadStripe } from "@stripe/stripe-js/pure";
-import type { Stripe } from "@stripe/stripe-js";
+import type { Stripe, StripeElementsOptions } from "@stripe/stripe-js";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { Button, Stack, Text } from "@mattbutlerengineering/rialto";
 import { ApiClientError, type ProposalAcceptResult } from "@mbe/api-client";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner.js";
 import { describeApiError } from "../lib/describe-api-error.js";
-import { buildStripeCardElementOptions } from "../lib/stripe-card-style.js";
+import { buildStripeAppearance } from "../lib/stripe-card-style.js";
 import { formatCurrencyFromCents } from "../utils/format.js";
 import styles from "./ProposalAccept.module.css";
 
@@ -81,21 +81,28 @@ export function ProposalAccept({ onAccept, onSettled }: ProposalAcceptProps) {
 
 function DepositForm({ due, onPaid }: { due: PaymentDue; onPaid: () => void }) {
   const [stripePromise] = useState<Promise<Stripe | null>>(() => loadStripe(STRIPE_KEY));
+  const [containerEl, setContainerEl] = useState<HTMLDivElement | null>(null);
+  const appearance = useMemo(() => buildStripeAppearance(containerEl), [containerEl]);
+  const elementsOptions: StripeElementsOptions = useMemo(
+    () => ({ clientSecret: due.clientSecret, appearance }),
+    [due.clientSecret, appearance]
+  );
+
   return (
-    <Elements stripe={stripePromise}>
-      <CardForm due={due} onPaid={onPaid} />
-    </Elements>
+    <div ref={setContainerEl}>
+      <Elements stripe={stripePromise} options={elementsOptions}>
+        <PaymentForm due={due} onPaid={onPaid} />
+      </Elements>
+    </div>
   );
 }
 
-function CardForm({ due, onPaid }: { due: PaymentDue; onPaid: () => void }) {
+function PaymentForm({ due, onPaid }: { due: PaymentDue; onPaid: () => void }) {
   const { t, i18n } = useTranslation();
   const stripe = useStripe();
   const elements = useElements();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Failure | null>(null);
-  const [cardContainer, setCardContainer] = useState<HTMLDivElement | null>(null);
-  const cardOptions = useMemo(() => buildStripeCardElementOptions(cardContainer), [cardContainer]);
   const amount = formatCurrencyFromCents(
     due.amountCents,
     due.currency.toUpperCase(),
@@ -103,17 +110,17 @@ function CardForm({ due, onPaid }: { due: PaymentDue; onPaid: () => void }) {
   );
 
   const pay = useCallback(async () => {
-    const card = elements?.getElement(CardElement);
-    if (!stripe || !card) return;
+    if (!stripe || !elements) return;
     setBusy(true);
     setError(null);
-    const result = await stripe.confirmCardPayment(due.clientSecret, {
-      payment_method: { card },
+    const result = await stripe.confirmPayment({
+      elements,
+      redirect: "if_required",
     });
     setBusy(false);
     if (result.error) setError(failureOf(result.error, t));
     else onPaid();
-  }, [stripe, elements, due.clientSecret, onPaid, t]);
+  }, [stripe, elements, onPaid, t]);
 
   return (
     <Stack gap="sm">
@@ -124,8 +131,8 @@ function CardForm({ due, onPaid }: { due: PaymentDue; onPaid: () => void }) {
       <Text variant="label" as="label" id="proposal-card-label">
         {t("bookingWidget.payment.cardDetails")}
       </Text>
-      <div ref={setCardContainer} className={styles.card} aria-labelledby="proposal-card-label">
-        <CardElement options={cardOptions} />
+      <div className={styles.card} aria-labelledby="proposal-card-label">
+        <PaymentElement />
       </div>
       <Button onClick={() => void pay()} disabled={!stripe || busy}>
         {busy

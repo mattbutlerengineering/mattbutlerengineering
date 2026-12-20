@@ -236,9 +236,14 @@ export interface CreateDepositPaymentIntentRequest {
   guestPhone?: string;
 }
 
+/** Stripe intent kind created for a deposit (`setup` for bookings >6 days out, `payment` otherwise). */
+export type DepositIntentType = "payment" | "setup";
+
 /** Response shape for `POST /public/v1/venues/:slug/deposits/payment-intent`. */
 export interface DepositPaymentIntent {
   clientSecret: string;
+  /** Which Stripe confirmation flow the frontend must invoke (`confirmSetup` vs `confirmPayment`). */
+  intentType?: DepositIntentType;
   depositId: string;
   amountCents: number;
   currency: string;
