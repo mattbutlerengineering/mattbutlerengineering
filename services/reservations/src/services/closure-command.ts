@@ -588,8 +588,8 @@ async function applyOutcomes(
   actorId: string,
   plan: Plan,
   snapshot: AvailabilitySnapshot,
-  via?: ActedVia | null,
-  now?: Date
+  via: ActedVia | null | undefined,
+  now: Date
 ): Promise<void> {
   if (plan.rows.length > 0) await tx.closureOutcome.createMany({ data: plan.rows });
   const applied = await applyTransitions(

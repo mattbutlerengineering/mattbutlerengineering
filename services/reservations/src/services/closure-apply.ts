@@ -131,7 +131,7 @@ async function targetTaken(
   startTime: Date,
   endTime: Date,
   snapshot: AvailabilitySnapshot,
-  now: Date = new Date()
+  now: Date
 ): Promise<boolean> {
   const tableId = r.tableId as string;
   await tx.$executeRaw(tableAdvisoryLockSql(tableId));
@@ -189,7 +189,7 @@ async function moveInTx(
   expectedStartTime: Date,
   events: EventSink,
   snapshot: AvailabilitySnapshot,
-  now: Date = new Date()
+  now: Date
 ): Promise<boolean> {
   const endTime = new Date(startTime.getTime() + (r.endTime.getTime() - r.startTime.getTime()));
   if (r.tableId && (await targetTaken(tx, venueId, r, startTime, endTime, snapshot, now)))

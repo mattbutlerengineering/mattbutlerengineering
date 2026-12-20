@@ -251,5 +251,9 @@ describe("StatusPage", () => {
     expect(link).toHaveAttribute("href", "https://mattbutlerengineering.github.io/status/");
     expect(link).toHaveAttribute("target", "_blank");
     expect(link).toHaveAttribute("rel", "noopener noreferrer");
+
+    const css = readFileSync(join(__dirname, "StatusPage.module.css"), "utf8");
+    const linkRule = css.match(/\.independentLink\s*\{([^}]*)\}/)?.[1] ?? "";
+    expect(linkRule).toMatch(/color:\s*var\(--rialto-warning\)/);
   });
 });

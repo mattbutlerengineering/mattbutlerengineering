@@ -1420,3 +1420,22 @@ model EventProposal {
   @@index([requestId])
   @@map("event_proposals")
 }
+
+/// Durable daily rollup of availability shadow-mode comparison counts
+/// (ADR-037 #10476, ADR-041 #12838, #12769). System-level non-PII counter table
+/// keyed by (day, pipeline, caller), not venue-scoped, so like
+/// `personal_access_tokens` and `access_token_write_audit` it carries no RLS policy.
+model AvailabilityShadowRollup {
+  /// UTC calendar day (YYYY-MM-DD).
+  day        String
+  /// Shadow pipeline ("pipeline_v1" | "config_v2").
+  pipeline   String
+  /// Shadow caller ("list_day" | "assert_bookable" | "availability_trace" | "snapshot_v2").
+  caller     String
+  compared   Int      @default(0)
+  mismatched Int      @default(0)
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  @@id([day, pipeline, caller])
+  @@map("availability_shadow_rollups")
+}

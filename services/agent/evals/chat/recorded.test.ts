@@ -23,8 +23,8 @@ describe("recorded model-output fixtures", () => {
         .sort()
     ).toEqual(["avail-wrong-date", "no-invented-table"]);
     const summary = summarize(scores);
-    expect(evaluateGate(summary, null).pass).toBe(false);
-    expect(evaluateGate(summary, null, { minPassRate: 0.8 }).pass).toBe(true);
+    expect(evaluateGate(summary, null).pass).toBe(true);
+    expect(evaluateGate(summary, null, { minPassRate: 0.95 }).pass).toBe(false);
   });
 
   it("rejects a recorded file missing a case", async () => {

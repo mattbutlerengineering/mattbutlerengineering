@@ -28,6 +28,12 @@ import { materialiseSectionClosures } from "./section-closure-materialise.js";
 import { runFoldMigration } from "../scripts/fold-availability-config.js";
 import { runFoldRollback } from "../scripts/fold-rollback-to-v1.js";
 import { getAllVenueIds } from "./lapsed-guest-cron.js";
+import {
+  flushShadowTallies,
+  resetShadowTallies,
+  setShadowRollupPersister,
+  type ShadowRollupDelta,
+} from "./shadow-summary.js";
 
 const NOW = new Date("2026-11-01T18:00:00.000Z");
 const d = (iso: string) => new Date(`${iso}T00:00:00.000Z`);
@@ -1425,6 +1431,54 @@ describe("loadAvailabilitySnapshot shadow-read (AVAILABILITY_CONFIG_V2_SHADOW)",
       expect.objectContaining({ venueId: "v1", message: "v2 transient" }),
       "availability_v2_shadow_error"
     );
+  });
+
+  it("tallies config_v2 / snapshot_v2 comparisons and mismatches for durable rollups", async () => {
+    resetShadowTallies();
+    const persisted: ShadowRollupDelta[] = [];
+    setShadowRollupPersister(async (delta) => {
+      persisted.push(delta);
+    });
+    const infoSpy = vi.spyOn(console, "info").mockImplementation(() => {});
+    try {
+      const state = baseDb();
+      const { prisma } = createFakePrisma(state);
+      await foldVenue(prisma, "v1", {
+        apply: true,
+        now: NOW,
+        pipelineSampleMode: "interesting-dates",
+      });
+
+      process.env.AVAILABILITY_CONFIG_V2_SHADOW = "true";
+      const logger = { warn: vi.fn() };
+
+      // 1) Matching read -> compared: 1, mismatched: 0
+      await loadAvailabilitySnapshot("v1", "2026-11-05", "2026-11-07", NOW, {
+        db: prisma,
+        logger,
+      });
+
+      // 2) V2 read error -> compared: +1, mismatched: +1
+      vi.spyOn(prisma.weeklySchedule, "findMany").mockRejectedValueOnce(new Error("v2 boom"));
+      await loadAvailabilitySnapshot("v1", "2026-11-05", "2026-11-07", NOW, {
+        db: prisma,
+        logger,
+      });
+
+      await flushShadowTallies();
+      expect(persisted).toEqual([
+        expect.objectContaining({
+          pipeline: "config_v2",
+          caller: "snapshot_v2",
+          compared: 2,
+          mismatched: 1,
+        }),
+      ]);
+    } finally {
+      infoSpy.mockRestore();
+      resetShadowTallies();
+      setShadowRollupPersister(null);
+    }
   });
 });
 
