@@ -970,7 +970,10 @@
       "overdue_other": "{{count}} days overdue",
       "cadence": "{{every}} · {{overdue}}",
       "sendWinBack": "Send win-back",
-      "sendWinBackTo": "Send win-back to {{name}}"
+      "sendWinBackTo": "Send win-back to {{name}}",
+      "autoWinBackLabel": "Auto win-back",
+      "autoWinBackHint": "Automatically reach out to opted-in lapsing regulars with a direct booking link (respects opt-outs and 7-day cooldown).",
+      "autoWinBackSaved": "Auto win-back updated"
     },
     "turnedAway": {
       "title": "Turned away",
@@ -1807,10 +1810,13 @@
       "perPerson_one": "({{count}} guest × {{amount}})",
       "perPerson_other": "({{count}} guests × {{amount}})",
       "authorizeNotice": "Your card will be authorized for {{amount}}. The charge is only captured if you don't cancel within the policy window.",
+      "saveCardNotice": "Your payment method will be saved securely on file. You will only be charged (up to {{amount}}) if you cancel late or don't show up.",
       "cancellationPolicy": "Cancellation Policy",
       "cardDetails": "Card Details",
+      "loadingForm": "Loading payment options...",
       "processing": "Processing...",
       "authorize": "Authorize {{amount}}",
+      "saveCard": "Save Payment Method",
       "cancel": "Cancel",
       "errorTitle": "Payment didn't go through",
       "sessionExpired": "Your booking session has expired. Please start your booking again.",
@@ -4712,6 +4718,24 @@
     "tableTurns": "Table turns",
     "noShows": "No-shows",
     "turnedAway": "Turned away",
+    "attribution": {
+      "title": "Booking channels & direct revenue",
+      "directCovers": "Direct covers",
+      "directDepositRevenue": "Direct deposit revenue",
+      "channelListLabel": "Covers by booking channel",
+      "coversCount_one": "{{count}} cover",
+      "coversCount_other": "{{count}} covers"
+    },
+    "channels": {
+      "direct": "Direct link",
+      "embed": "Website embed",
+      "qr": "QR code",
+      "waitlist_backfill": "Waitlist backfill",
+      "win_back": "Win-back",
+      "regulars_club": "Regulars Club",
+      "event_proposal": "Event proposal",
+      "staff": "Staff & walk-in"
+    },
     "empty": {
       "heading": "No seatings were completed on {{date}}.",
       "description": "Pick another service date to look back."

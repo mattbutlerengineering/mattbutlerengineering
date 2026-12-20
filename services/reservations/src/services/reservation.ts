@@ -278,6 +278,7 @@ export const reservationService = {
           guestId: data.guestId ?? null,
           userId: userId ?? null,
           venueId: data.venueId ?? null,
+          source: data.source ?? "staff",
         },
         include: {
           table: true,
@@ -402,6 +403,7 @@ export const reservationService = {
             guestId: data.guestId ?? null,
             userId: userId ?? null,
             venueId: data.venueId ?? null,
+            source: data.source ?? "staff",
             ...overrideColumns(data.override, gated.overrideLimits),
           },
           include: {
@@ -933,6 +935,7 @@ export const reservationService = {
             guestId: data.guestId ?? null,
             userId: userId ?? null,
             venueId: data.venueId ?? null,
+            source: "staff",
             notes: null,
             occasion: data.occasion ?? null,
             seatingPreference: data.seatingPreference ?? null,

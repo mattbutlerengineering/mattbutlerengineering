@@ -190,6 +190,7 @@ export function buildPublicVenueConfigFixture(): PublicVenueConfig {
     // as `venueService.getPublicConfigBySlug` projects it.
     profile: toPublicVenueProfile(venues.data[0].settings?.profile),
     theme: toPublicVenueTheme(venues.data[0].settings?.theme),
+    experiences: [],
     deposit: {
       enabled: false,
       depositType: null,
@@ -217,6 +218,7 @@ export function buildDepositEnabledPublicVenueConfigFixture(): PublicVenueConfig
     ...venues.data[0],
     profile: toPublicVenueProfile(venues.data[0].settings?.profile),
     theme: toPublicVenueTheme(venues.data[0].settings?.theme),
+    experiences: [],
     deposit: {
       enabled: true,
       depositType: "flat",

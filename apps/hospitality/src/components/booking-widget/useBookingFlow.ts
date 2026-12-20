@@ -1,16 +1,19 @@
 import { useReducer, useCallback, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import enUS from "../../i18n/catalogs/en-US.json";
-import type {
-  TimeSlot,
-  ReservationHold,
-  Reservation,
-  DepositConfig,
-  PublicVenueConfig,
-  BookingPaused,
-  TimeWaitlistEligibleSlot,
-  TimeWaitlistJoinResult,
-  SlotAlertResponse,
+import {
+  PublicReservationSourceSchema,
+  type TimeSlot,
+  type ReservationHold,
+  type Reservation,
+  type ReservationSource,
+  type DepositConfig,
+  type DepositIntentType,
+  type PublicVenueConfig,
+  type BookingPaused,
+  type TimeWaitlistEligibleSlot,
+  type TimeWaitlistJoinResult,
+  type SlotAlertResponse,
 } from "@mbe/types";
 import { ApiClientError, type ManagedReservation, type PublicTableMapTable } from "@mbe/api-client";
 import type { BookingWidgetApiClient } from "./PaymentStep.js";
@@ -138,8 +141,12 @@ export interface BookingFlowData {
    */
   serverRequiresBaseDeposit: boolean;
   depositPaymentIntentId: string | null;
-  /** Hoisted clientSecret keyed by holdId so Back -> Forward reuses the same PaymentIntent (ADR-040). */
-  paymentIntentSecret: { holdId: string; clientSecret: string } | null;
+  /** Hoisted clientSecret + intentType keyed by holdId so Back -> Forward reuses the same intent (ADR-040, #12870). */
+  paymentIntentSecret: {
+    holdId: string;
+    clientSecret: string;
+    intentType?: DepositIntentType;
+  } | null;
   waitlistResult: WaitlistResult | null;
   /**
    * The venue's full public config (name + ianaTimezone, among other fields),
@@ -192,8 +199,13 @@ type BookingFlowAction =
   | { type: "GO_TO_PAYMENT"; serverRequiresBaseDeposit: boolean }
   /** Return from payment to guest details while keeping the hold and details intact, resetting depositRequired to provisional policy. */
   | { type: "GO_TO_GUEST_DETAILS"; depositRequired: boolean }
-  /** Record the PaymentIntent clientSecret created for a hold so it survives PaymentStep unmount. */
-  | { type: "SET_PAYMENT_INTENT_SECRET"; holdId: string; clientSecret: string }
+  /** Record the intent clientSecret + type created for a hold so it survives PaymentStep unmount. */
+  | {
+      type: "SET_PAYMENT_INTENT_SECRET";
+      holdId: string;
+      clientSecret: string;
+      intentType?: DepositIntentType;
+    }
   /** Starting payment extends the hold once; the server answers with its new expiry. */
   | { type: "HOLD_EXTENDED"; expiresAt: string }
   | {
@@ -320,7 +332,8 @@ export function deriveStepKeys(depositRequired: boolean): BookingStep[] {
 /** Waits before each confirm attempt after paying, to outlast the webhook that marks the deposit held. */
 const PAYMENT_CONFIRM_DELAYS_MS = [0, 500, 1000, 2000, 3000] as const;
 
-function confirmBody(details: GuestDetails, locale: string) {
+function confirmBody(details: GuestDetails, locale: string, source?: ReservationSource) {
+  const publicSource = source ? PublicReservationSourceSchema.safeParse(source) : null;
   return {
     guestName: details.name,
     guestEmail: details.email || undefined,
@@ -329,6 +342,7 @@ function confirmBody(details: GuestDetails, locale: string) {
     ...(details.occasion ? { occasion: details.occasion } : {}),
     ...(details.seatingPreference ? { seatingPreference: details.seatingPreference } : {}),
     locale,
+    ...(publicSource?.success ? { source: publicSource.data } : {}),
   };
 }
 
@@ -569,7 +583,11 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
         ...state,
         data: {
           ...state.data,
-          paymentIntentSecret: { holdId: action.holdId, clientSecret: action.clientSecret },
+          paymentIntentSecret: {
+            holdId: action.holdId,
+            clientSecret: action.clientSecret,
+            ...(action.intentType ? { intentType: action.intentType } : {}),
+          },
         },
       };
 
@@ -818,8 +836,12 @@ export interface BookingFlowActions {
   handleDepositSuccess: (paymentIntentId: string) => Promise<void>;
   /** The payment step started a payment, which extended the hold once to `expiresAt`. */
   handleHoldExtended: (expiresAt: string) => void;
-  /** Record the PaymentIntent clientSecret created for a hold so it survives step navigation. */
-  setPaymentIntentSecret: (holdId: string, clientSecret: string) => void;
+  /** Record the intent clientSecret + type created for a hold so it survives step navigation. */
+  setPaymentIntentSecret: (
+    holdId: string,
+    clientSecret: string,
+    intentType?: DepositIntentType
+  ) => void;
   resetFlow: () => void;
   goToWaitlistJoin: () => void;
   handleWaitlistJoined: (result: WaitlistResult) => void;
@@ -885,6 +907,8 @@ export interface UseBookingFlowDeps {
   initialDraft?: { date: string; partySize: number };
   /** One-shot claim token from a time-based waitlist SMS offer link (`?waitlistClaim=...`, ADR-042). */
   waitlistClaimToken?: string;
+  /** Booking channel attribution resolved from `?src=` / `?source=` (#12879). */
+  bookingSource?: ReservationSource;
   /** One-shot claim token from a cancellation backfill alert link (`?claim=...`, #12877). */
   slotAlertClaimToken?: string;
 }
@@ -900,6 +924,7 @@ export function useBookingFlow({
   memberLeadDays = 0,
   initialDraft,
   waitlistClaimToken,
+  bookingSource,
   slotAlertClaimToken,
 }: UseBookingFlowDeps): BookingFlowResult {
   const [flowState, dispatch] = useReducer(
@@ -1132,9 +1157,12 @@ export function useBookingFlow({
     stripePublishableKey,
   ]);
 
-  const setPaymentIntentSecret = useCallback((holdId: string, clientSecret: string) => {
-    dispatch({ type: "SET_PAYMENT_INTENT_SECRET", holdId, clientSecret });
-  }, []);
+  const setPaymentIntentSecret = useCallback(
+    (holdId: string, clientSecret: string, intentType?: DepositIntentType) => {
+      dispatch({ type: "SET_PAYMENT_INTENT_SECRET", holdId, clientSecret, intentType });
+    },
+    []
+  );
 
   /** The venue's free tables that fit the party for `slot`; null when the step should be skipped. */
   const fetchTableChoices = useCallback(
@@ -1265,7 +1293,7 @@ export function useBookingFlow({
         const { reservation, manageToken } = await api.holds.confirmForVenue(
           venueSlug,
           holdId,
-          confirmBody(details, i18n.language)
+          confirmBody(details, i18n.language, bookingSource)
         );
         dispatch({
           type: "CONFIRM_SUCCESS_NO_DEPOSIT",
@@ -1333,6 +1361,7 @@ export function useBookingFlow({
       venueSlug,
       stripePublishableKey,
       venuePhone,
+      bookingSource,
     ]
   );
 
@@ -1354,7 +1383,7 @@ export function useBookingFlow({
           const { reservation, manageToken } = await api.holds.confirmForVenue(
             venueSlug,
             hold.id,
-            confirmBody(details, i18n.language)
+            confirmBody(details, i18n.language, bookingSource)
           );
           dispatch({
             type: "PAID_CONFIRM_SUCCESS",
@@ -1379,7 +1408,7 @@ export function useBookingFlow({
         error: i18n.t("bookingWidget.errors.paymentNotConfirmed"),
       });
     },
-    [api, venueSlug, i18n, endExpiredHold]
+    [api, venueSlug, i18n, endExpiredHold, bookingSource]
   );
 
   const resetFlow = useCallback(() => {

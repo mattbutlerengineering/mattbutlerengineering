@@ -1418,6 +1418,7 @@
         "override",
         "partySize",
         "seatingPreference",
+        "source",
         "startTime",
         "tableId",
         "venueId"
@@ -1425,7 +1426,7 @@
     },
     "configAbsent": true,
     "schemaHeadersAbsent": true,
-    "requestSha256": "1265b9c4417dae2dadc2f197c57c546f64d71583b2c48bf8520118e5d3337ea2",
+    "requestSha256": "de73a08ff341e6101fe69667c2cd1a811193316a8be897e0e86d9ad92a38f26e",
     "responseSha256": "42f3fa5853f63461daa895c96a8950436bc41c33cc2caeee25cae4007a8cecdb"
   },
   "reservationsEndpoints.update": {
@@ -1530,7 +1531,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "d91b8daec1802e53b08ac13bccc4b09422bf8d7ba1032c6d422da41c7063685b",
-    "responseSha256": "3ce1748b1222c93776fb6ac0e37994ecfab7f88ccd3f5152e1d0e093e08fbbc0"
+    "responseSha256": "c49e521dece67ba09d4e385b8c7a6b402fe20d198cf5c2d671d994482afa38f8"
   },
   "autopilotProposalsEndpoints.get": {
     "method": "GET",

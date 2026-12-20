@@ -117,6 +117,9 @@ export type PaymentsPort = Pick<
   StripeService,
   | "createCustomer"
   | "createPaymentIntent"
+  | "createSetupIntent"
+  | "cancelSetupIntent"
+  | "chargeOffSession"
   | "capturePaymentIntent"
   | "cancelPaymentIntent"
   | "createPartialRefund"

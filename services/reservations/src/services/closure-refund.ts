@@ -173,7 +173,14 @@ async function refundCaptured(
 /** Resolves a `pending` deposit. `null` = it became `held`; read the row again. */
 async function resolvePending(deps: ClosureRefundDeps, deposit: Deposit): Promise<Settled | null> {
   const pi = deposit.stripePaymentIntentId;
-  if (!pi) return "none"; // never reached Stripe; nothing was authorized
+  if (!pi) {
+    if (deposit.stripeSetupIntentId) {
+      // Unconfirmed SetupIntent for an advance booking (>6d out): cancel it so it can never
+      // be completed for a booking the venue already closed (#12870).
+      await deps.payments.cancelSetupIntent(deposit.stripeSetupIntentId, `${deposit.id}:refund`);
+    }
+    return "none";
+  }
   const intent = await deps.payments.retrievePaymentIntent(pi);
   switch (intent.status) {
     case "canceled":

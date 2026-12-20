@@ -872,5 +872,41 @@ describe("confirmHold", () => {
 
       expect(result.success).toBe(true);
     });
+
+    it("persists booking channel attribution source on the created reservation (#12879)", async () => {
+      const hold = makePrismaHold({ partySize: 2 });
+      vi.mocked(prisma.reservationHold.findUnique).mockResolvedValueOnce(hold as never);
+      const createMock = vi
+        .fn()
+        .mockResolvedValue({ ...makeReservationResult(hold), source: "qr" });
+      vi.mocked(prisma.$transaction).mockImplementationOnce(
+        async (fn: (tx: any) => Promise<unknown>) => {
+          const tx = makeTxMock({
+            reservation: {
+              ...makeTxMock().reservation,
+              create: createMock,
+            },
+          });
+          return fn(tx);
+        }
+      );
+
+      const result = await confirmHold({
+        holdId: "hold-1",
+        sessionId: "session-abc",
+        guestDetails: { guestName: "Jane Doe" },
+        source: "qr",
+      });
+
+      expect(result.success).toBe(true);
+      if (result.success) {
+        expect(result.reservation.source).toBe("qr");
+      }
+      expect(createMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ source: "qr" }),
+        })
+      );
+    });
   });
 });

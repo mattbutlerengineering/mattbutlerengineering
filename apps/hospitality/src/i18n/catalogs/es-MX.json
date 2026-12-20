@@ -996,7 +996,10 @@
       "overdue_other": "{{count}} días de retraso",
       "cadence": "{{every}} · {{overdue}}",
       "sendWinBack": "Enviar invitación para volver",
-      "sendWinBackTo": "Enviar invitación para volver a {{name}}"
+      "sendWinBackTo": "Enviar invitación para volver a {{name}}",
+      "autoWinBackLabel": "Reconquista automática",
+      "autoWinBackHint": "Envía automáticamente un enlace directo de reserva a los habituales inactivos que aceptan mensajes (respeta bajas y un periodo de espera de 7 días).",
+      "autoWinBackSaved": "Reconquista automática actualizada"
     },
     "turnedAway": {
       "title": "Sin mesa disponible",
@@ -1851,10 +1854,13 @@
       "perPerson_many": "({{count}} de personas × {{amount}})",
       "perPerson_other": "({{count}} personas × {{amount}})",
       "authorizeNotice": "Se autorizará un cargo de {{amount}} en tu tarjeta. Solo se cobra si no cancelas dentro del plazo de la política.",
+      "saveCardNotice": "Tu método de pago se guardará de forma segura. Solo se realizará un cargo (hasta {{amount}}) si cancelas tarde o no te presentas.",
       "cancellationPolicy": "Política de cancelación",
       "cardDetails": "Datos de la tarjeta",
+      "loadingForm": "Cargando opciones de pago...",
       "processing": "Procesando...",
       "authorize": "Autorizar {{amount}}",
+      "saveCard": "Guardar método de pago",
       "cancel": "Cancelar",
       "errorTitle": "No se pudo procesar el pago",
       "sessionExpired": "Tu sesión de reserva expiró. Vuelve a iniciar tu reserva.",
@@ -4837,6 +4843,25 @@
     "tableTurns": "Rotaciones de mesa",
     "noShows": "Ausencias",
     "turnedAway": "Rechazados",
+    "attribution": {
+      "title": "Canales de reserva e ingresos directos",
+      "directCovers": "Cubiertos directos",
+      "directDepositRevenue": "Ingresos por depósitos directos",
+      "channelListLabel": "Cubiertos por canal de reserva",
+      "coversCount_one": "{{count}} cubierto",
+      "coversCount_many": "{{count}} de cubiertos",
+      "coversCount_other": "{{count}} cubiertos"
+    },
+    "channels": {
+      "direct": "Enlace directo",
+      "embed": "Sitio web integrado",
+      "qr": "Código QR",
+      "waitlist_backfill": "Lista de espera",
+      "win_back": "Reconquista",
+      "regulars_club": "Club de Habituales",
+      "event_proposal": "Propuesta de evento",
+      "staff": "Personal y sin reserva"
+    },
     "empty": {
       "heading": "No se atendió ninguna mesa el {{date}}.",
       "description": "Elige otra fecha de servicio para mirar atrás."

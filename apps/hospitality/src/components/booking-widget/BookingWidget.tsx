@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
+import type { ReservationSource } from "@mbe/types";
 import { usePublicApiClient } from "../../hooks/usePublicApiClient.js";
 import { Alert, Button, EmptyState, Steps, Text } from "@mattbutlerengineering/rialto";
 import type { StepItem } from "@mattbutlerengineering/rialto";
@@ -81,6 +82,8 @@ export interface BookingWidgetProps {
    * to create a hold and advance directly to the guest-details step.
    */
   waitlistClaimToken?: string;
+  /** Booking channel attribution resolved from `?src=` / `?source=` (#12879). */
+  bookingSource?: ReservationSource;
   /**
    * Cancellation backfill claim link (`?claim=...`, #12877). Validated once on mount
    * to hydrate the pre-held slot and advance directly to guest details.
@@ -130,6 +133,7 @@ export function BookingWidget({
   venueTimezone,
   memberToken,
   waitlistClaimToken,
+  bookingSource,
   slotAlertClaimToken,
 }: BookingWidgetProps) {
   // API client - no auth token for public booking
@@ -154,6 +158,7 @@ export function BookingWidget({
     maxDate,
     memberLeadDays: member.kind === "member" ? member.leadDays : 0,
     waitlistClaimToken,
+    bookingSource,
     slotAlertClaimToken,
   });
 
@@ -387,6 +392,11 @@ export function BookingWidget({
             existingClientSecret={
               data.paymentIntentSecret?.holdId === data.hold.id
                 ? data.paymentIntentSecret.clientSecret
+                : null
+            }
+            existingIntentType={
+              data.paymentIntentSecret?.holdId === data.hold.id
+                ? (data.paymentIntentSecret.intentType ?? null)
                 : null
             }
             onIntentCreated={actions.setPaymentIntentSecret}
