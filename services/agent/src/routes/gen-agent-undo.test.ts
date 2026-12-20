@@ -22,6 +22,7 @@ vi.mock("@mbe/auth/fastify", () => ({
 
 import { genAgentUndoRoutes, UNDO_RATE_LIMIT } from "./gen-agent-undo.js";
 import { UNDO_WINDOW_MS } from "./gen-undo-window.js";
+import { createMemoryUndoTokenStore } from "../lib/gen-undo-store.js";
 
 const NOW = Date.parse("2026-12-14T20:00:00.000Z");
 const URL = "/api/gen/agent/undo";
@@ -53,6 +54,12 @@ function mockApi(items: object[] | Error = [entry()]) {
       }),
       getConfig: vi.fn().mockResolvedValue({ version: 7 }),
       revertChange: vi.fn().mockResolvedValue({ version: 8, changeId: "chg_2" }),
+    },
+    tables: {
+      updateStatus: vi.fn().mockResolvedValue({ id: "t1", status: "OCCUPIED" }),
+    },
+    reservations: {
+      update: vi.fn().mockResolvedValue({ id: "r1", partySize: 2 }),
     },
   };
 }
@@ -209,5 +216,99 @@ describe("POST /api/gen/agent/undo", () => {
     expect(logged).toContain("chg_1");
     expect(logged).not.toContain("Paused online booking");
     expect(logged).not.toContain("staff-token");
+  });
+
+  describe("snapshot-backed undo tokens (update_table_status & modify_reservation)", () => {
+    it("restores prior table status and rejects a second undo with 409 already-undone", async () => {
+      const undoStore = createMemoryUndoTokenStore();
+      const rec = undoStore.put({
+        venueId: "v1",
+        userId: "user-1",
+        createdAt: new Date(NOW - 60_000).toISOString(),
+        expiresAt: new Date(NOW - 60_000 + UNDO_WINDOW_MS).toISOString(),
+        snapshot: {
+          kind: "table_status",
+          tableId: "t1",
+          previousStatus: "OCCUPIED",
+          newStatus: "DIRTY",
+        },
+      });
+      createApi.mockReturnValue(api);
+      app = Fastify({ logger: false });
+      await app.register(rateLimit, { global: true, max: 1000, timeWindow: "1 minute" });
+      await app.register(genAgentUndoRoutes, { createApi, now: () => NOW, undoStore });
+      await app.ready();
+
+      const first = await post({ venueId: "v1", undoToken: rec.token });
+      expect(first.statusCode).toBe(200);
+      expect(api.tables.updateStatus).toHaveBeenCalledWith("t1", "OCCUPIED");
+
+      const second = await post({ venueId: "v1", undoToken: rec.token });
+      expect(second.statusCode).toBe(409);
+      expect(second.json()).toMatchObject({ type: "/errors/already-undone" });
+      expect(api.tables.updateStatus).toHaveBeenCalledTimes(1);
+    });
+
+    it("restores prior reservation fields via undoToken", async () => {
+      const undoStore = createMemoryUndoTokenStore();
+      const rec = undoStore.put({
+        venueId: "v1",
+        userId: "user-1",
+        createdAt: new Date(NOW - 30_000).toISOString(),
+        expiresAt: new Date(NOW - 30_000 + UNDO_WINDOW_MS).toISOString(),
+        snapshot: {
+          kind: "modify_reservation",
+          reservationId: "r1",
+          previous: { partySize: 2, notes: "Window" },
+        },
+      });
+      createApi.mockReturnValue(api);
+      app = Fastify({ logger: false });
+      await app.register(rateLimit, { global: true, max: 1000, timeWindow: "1 minute" });
+      await app.register(genAgentUndoRoutes, { createApi, now: () => NOW, undoStore });
+      await app.ready();
+
+      const res = await post({ venueId: "v1", undoToken: rec.token });
+      expect(res.statusCode).toBe(200);
+      expect(api.reservations.update).toHaveBeenCalledWith("r1", {
+        partySize: 2,
+        notes: "Window",
+      });
+    });
+
+    it("enforces user and venue isolation (404) and undo window expiry (409)", async () => {
+      const undoStore = createMemoryUndoTokenStore();
+      const rec = undoStore.put({
+        venueId: "v1",
+        userId: "user-1",
+        createdAt: new Date(NOW - 60_000).toISOString(),
+        expiresAt: new Date(NOW - 60_000 + UNDO_WINDOW_MS).toISOString(),
+        snapshot: {
+          kind: "table_status",
+          tableId: "t1",
+          previousStatus: "AVAILABLE",
+          newStatus: "DIRTY",
+        },
+      });
+      let clock = NOW;
+      createApi.mockReturnValue(api);
+      app = Fastify({ logger: false });
+      await app.register(rateLimit, { global: true, max: 1000, timeWindow: "1 minute" });
+      await app.register(genAgentUndoRoutes, { createApi, now: () => clock, undoStore });
+      await app.ready();
+
+      // Wrong venue -> 404
+      expect((await post({ venueId: "v-other", undoToken: rec.token })).statusCode).toBe(404);
+      // Wrong user -> 404
+      currentUserId = "user-2";
+      expect((await post({ venueId: "v1", undoToken: rec.token })).statusCode).toBe(404);
+      currentUserId = "user-1";
+      // Expired window -> 409
+      clock = NOW - 60_000 + UNDO_WINDOW_MS;
+      const expired = await post({ venueId: "v1", undoToken: rec.token });
+      expect(expired.statusCode).toBe(409);
+      expect(expired.json()).toMatchObject({ type: "/errors/undo-window-closed" });
+      expect(api.tables.updateStatus).not.toHaveBeenCalled();
+    });
   });
 });

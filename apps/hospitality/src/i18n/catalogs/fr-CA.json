@@ -2529,6 +2529,12 @@
       "indicatorLabel_other": "{{count}} relèves de quart",
       "indicatorDetail": "{{recipient}} : {{detail}}",
       "openChat": "Ouvrir le clavardage"
+    },
+    "undo": {
+      "failed": "Impossible d’annuler cette modification. Réessayez.",
+      "expired": "Le délai pour annuler cette modification est expiré.",
+      "alreadyUndone": "Cette modification a déjà été annulée.",
+      "notUndoable": "Cette modification ne peut pas être annulée depuis le clavardage."
     }
   },
   "availabilitySpecial": {

@@ -27,6 +27,7 @@ import { openChatNavigation } from "../constants/chatNavigationPath.js";
 import { useDescribeChatTool } from "../constants/chatToolLabel.js";
 import { useRefreshingChatStream } from "../hooks/useRefreshingChatStream.js";
 import { useChatFeedback } from "../hooks/useChatFeedback.js";
+import { useChatUndo } from "../hooks/useChatUndo.js";
 import { useChatHandoffPanel } from "../hooks/useChatHandoff.js";
 import { FloorPlanProposalProvider, useFloorPlanProposal } from "../hooks/useFloorPlanProposal.js";
 import { getSessionLapseCopy } from "../constants/session-lapse-copy.js";
@@ -203,6 +204,7 @@ function DashboardLayoutInner() {
   const chatRemote = useChatRemote();
   const chatStream = useRefreshingChatStream();
   const sendChatFeedback = useChatFeedback();
+  const onChatUndo = useChatUndo();
   const { handoffDraft: chatHandoffDraft, onHandoff: onChatHandoff } = useChatHandoffPanel();
   useSSESync();
   useArrivalAlerts();
@@ -596,6 +598,7 @@ function DashboardLayoutInner() {
                 describeAction={describeChatAction}
                 describeTool={describeChatTool}
                 onFeedback={sendChatFeedback}
+                onUndo={onChatUndo}
                 resourceIcon={chatResourceIcon}
                 onNavigate={onChatNavigate}
                 voiceInput

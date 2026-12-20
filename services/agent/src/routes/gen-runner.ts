@@ -159,6 +159,8 @@ export type GenStreamEvent =
       readonly unchanged?: true;
       /** Set on `complete` when a write saved: the change to undo and when that closes, or why it can't be undone. */
       readonly undo?: UndoReport;
+      /** Flat ISO expiry matching Rialto `useChatStream` when `undo` is reversible. */
+      readonly undoableUntil?: string;
     }
   | {
       /** A validated, client-applied onboarding patch (no server write); `patch` is `{ step, data }`. */
@@ -503,6 +505,8 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
           if (event.toolName === "load_tools") continue;
           const saved = savedOfResult(event.output);
           const savedSteps = savedStepsOfResult(event.output);
+          const undo = undoOfResult(event.output);
+          const undoableUntil = undo && "expiresAt" in undo ? undo.expiresAt : undefined;
           await onEvent({
             type: "tool_status",
             tool: event.toolName,
@@ -514,7 +518,8 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
             ...(savedSteps ? { savedSteps } : {}),
             ...(resultAwaitsConfirmation(event.output) ? { pending: true as const } : {}),
             ...(resultReportsUnchanged(event.output) ? { unchanged: true as const } : {}),
-            ...(undoOfResult(event.output) ? { undo: undoOfResult(event.output) } : {}),
+            ...(undo ? { undo } : {}),
+            ...(undoableUntil ? { undoableUntil } : {}),
           });
         } else if (
           (event.type === "finish-step" || event.type === "finish") &&

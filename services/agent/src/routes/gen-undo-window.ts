@@ -1,17 +1,24 @@
 import { outcomeOfResult } from "./gen-write-outcome.js";
 import type { ApiClient } from "./gen-tool-support.js";
+import {
+  defaultUndoTokenStore,
+  type UndoSnapshot,
+  type UndoTokenStore,
+} from "../lib/gen-undo-store.js";
 
 /**
- * Which agent writes can be reversed, and for how long (#12049). v1 undoable
- * writes are exactly the availability writes that record an `AvailabilityChange`
- * with a stored inverse. Anything not listed here is not undoable, so a new
- * write tool fails closed until it is classified.
+ * Which agent writes can be reversed, and for how long (#12049, #12940).
+ * Undoable writes are the 11 availability writes (which record an `AvailabilityChange`
+ * with a stored inverse) plus `update_table_status` and `modify_reservation` (which
+ * capture prior state before mutation in `UndoTokenStore`). Anything not listed here
+ * fails closed until it is classified.
  */
 
 /** How long after a change the agent's Undo is offered. */
 export const UNDO_WINDOW_MS = 10 * 60 * 1000;
 
-export const UNDOABLE_WRITE_TOOLS: ReadonlySet<string> = new Set([
+/** Availability tools backed by `AvailabilityChange` history in reservations-api. */
+const AVAILABILITY_UNDOABLE_TOOLS: ReadonlySet<string> = new Set([
   "change_tonight_availability",
   "end_tonight_change",
   "close_dates",
@@ -24,6 +31,27 @@ export const UNDOABLE_WRITE_TOOLS: ReadonlySet<string> = new Set([
   "pause_tables",
   "resume_tables",
 ]);
+
+/** Non-availability tools backed by pre-mutation snapshots in `UndoTokenStore` (#12940). */
+const SNAPSHOT_UNDOABLE_TOOLS: ReadonlySet<string> = new Set([
+  "update_table_status",
+  "modify_reservation",
+]);
+
+export const UNDOABLE_WRITE_TOOLS: ReadonlySet<string> = new Set([
+  ...AVAILABILITY_UNDOABLE_TOOLS,
+  ...SNAPSHOT_UNDOABLE_TOOLS,
+]);
+
+/** Internal marker carrying a tool's pre-mutation snapshot for `withUndoReport`. Stripped before returning. */
+const UNDO_SNAPSHOT = Symbol("genUndoSnapshot");
+
+export function withUndoSnapshot<T extends object>(
+  result: T,
+  snapshot: UndoSnapshot
+): T & { readonly [UNDO_SNAPSHOT]: UndoSnapshot } {
+  return { ...result, [UNDO_SNAPSHOT]: snapshot };
+}
 
 export const GUESTS_TOLD_REASON = "Guests were already told, so this can't be undone.";
 const NOT_UNDOABLE_REASON = "This change can't be undone from chat.";
@@ -41,6 +69,8 @@ export interface UndoSource {
   readonly venueId: string | undefined;
   /** The signed-in staff user making the write; an offer is made only for their own change. */
   readonly userId: string | undefined;
+  /** Test seam: store for snapshot-backed undo tokens (`update_table_status`, `modify_reservation`). */
+  readonly undoStore?: UndoTokenStore | undefined;
 }
 
 export type UndoReport =
@@ -59,11 +89,27 @@ async function reportFor(
   toolName: string,
   source: UndoSource,
   now: number,
-  since: number
+  since: number,
+  snapshot: UndoSnapshot | undefined
 ): Promise<UndoReport> {
   if (GUEST_FACING_TOOLS.has(toolName)) return notUndoable(GUESTS_TOLD_REASON);
   if (!UNDOABLE_WRITE_TOOLS.has(toolName) || !source.venueId) {
     return notUndoable(NOT_UNDOABLE_REASON);
+  }
+  if (SNAPSHOT_UNDOABLE_TOOLS.has(toolName)) {
+    if (!source.userId || !snapshot) return notUndoable(NO_CHANGE_REASON);
+    const store = source.undoStore ?? defaultUndoTokenStore;
+    const record = store.put({
+      venueId: source.venueId,
+      userId: source.userId,
+      createdAt: new Date(now).toISOString(),
+      expiresAt: new Date(now + UNDO_WINDOW_MS).toISOString(),
+      snapshot,
+    });
+    return {
+      changeId: record.token,
+      expiresAt: record.expiresAt,
+    };
   }
   try {
     const page = await source.api.availability.listChanges(source.venueId, { limit: 1 });
@@ -90,6 +136,20 @@ async function reportFor(
   }
 }
 
+function extractSnapshot<T>(result: T): {
+  readonly visible: T;
+  readonly snapshot: UndoSnapshot | undefined;
+} {
+  if (typeof result !== "object" || result === null || !(UNDO_SNAPSHOT in result)) {
+    return { visible: result, snapshot: undefined };
+  }
+  const record = result as Record<PropertyKey, unknown>;
+  const snapshot = record[UNDO_SNAPSHOT] as UndoSnapshot | undefined;
+  const visible = { ...result };
+  delete (visible as Record<PropertyKey, unknown>)[UNDO_SNAPSHOT];
+  return { visible, snapshot };
+}
+
 /**
  * A saved write's result with its `undo` report. Results that did not save
  * (refused, not executed, held, unsure) are returned as they came.
@@ -101,7 +161,8 @@ export async function withUndoReport<T>(
   now: number = Date.now(),
   since: number = 0
 ): Promise<T | (T & { undo: UndoReport })> {
-  if (outcomeOfResult(result) !== "saved") return result;
-  if ((result as { unchanged?: unknown }).unchanged === true) return result;
-  return { ...result, undo: await reportFor(toolName, source, now, since) };
+  const { visible, snapshot } = extractSnapshot(result);
+  if (outcomeOfResult(visible) !== "saved") return visible;
+  if ((visible as { unchanged?: unknown }).unchanged === true) return visible;
+  return { ...visible, undo: await reportFor(toolName, source, now, since, snapshot) };
 }

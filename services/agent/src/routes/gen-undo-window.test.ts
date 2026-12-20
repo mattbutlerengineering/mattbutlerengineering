@@ -6,9 +6,11 @@ import {
   UNDOABLE_WRITE_TOOLS,
   undoWindowOpen,
   withUndoReport,
+  withUndoSnapshot,
 } from "./gen-undo-window.js";
+import { createMemoryUndoTokenStore } from "../lib/gen-undo-store.js";
 
-const V1_UNDOABLE = [
+const UNDOABLE_TOOLS = [
   "change_tonight_availability",
   "end_tonight_change",
   "close_dates",
@@ -20,6 +22,8 @@ const V1_UNDOABLE = [
   "resume_online_booking",
   "pause_tables",
   "resume_tables",
+  "update_table_status",
+  "modify_reservation",
 ];
 
 const NOW = Date.parse("2026-12-14T20:00:00.000Z");
@@ -47,8 +51,8 @@ const change = (over: object = {}) => ({
 });
 
 describe("undo classification", () => {
-  it("covers exactly the v1 availability writes and nothing else", () => {
-    expect([...UNDOABLE_WRITE_TOOLS].sort()).toEqual([...V1_UNDOABLE].sort());
+  it("covers the availability writes plus update_table_status and modify_reservation", () => {
+    expect([...UNDOABLE_WRITE_TOOLS].sort()).toEqual([...UNDOABLE_TOOLS].sort());
   });
 
   it("every undoable tool is a declared write tool", () => {
@@ -174,5 +178,63 @@ describe("undoWindowOpen", () => {
 
   it("an unreadable timestamp is closed", () => {
     expect(undoWindowOpen("nope", NOW)).toBe(false);
+  });
+});
+
+describe("snapshot-backed undo tokens (#12940)", () => {
+  it("stores a token for update_table_status and strips the internal snapshot symbol", async () => {
+    const undoStore = createMemoryUndoTokenStore();
+    const withSnap = withUndoSnapshot(saved, {
+      kind: "table_status",
+      tableId: "t1",
+      previousStatus: "OCCUPIED",
+      newStatus: "DIRTY",
+    });
+    const result = await withUndoReport(
+      "update_table_status",
+      withSnap,
+      { ...source([]), undoStore },
+      NOW
+    );
+
+    expect(result).toEqual({
+      ...saved,
+      undo: {
+        changeId: expect.stringMatching(/^undo_/),
+        expiresAt: new Date(NOW + UNDO_WINDOW_MS).toISOString(),
+      },
+    });
+    expect(Object.getOwnPropertySymbols(result)).toEqual([]);
+    const token = (result as { undo: { changeId: string } }).undo.changeId;
+    expect(undoStore.get(token)?.snapshot).toEqual({
+      kind: "table_status",
+      tableId: "t1",
+      previousStatus: "OCCUPIED",
+      newStatus: "DIRTY",
+    });
+  });
+
+  it("fails closed when userId or snapshot is missing for modify_reservation", async () => {
+    const undoStore = createMemoryUndoTokenStore();
+    const noSnap = await withUndoReport(
+      "modify_reservation",
+      saved,
+      { ...source([]), undoStore },
+      NOW
+    );
+    expect(noSnap).toMatchObject({ undo: { undoable: false } });
+
+    const withSnap = withUndoSnapshot(saved, {
+      kind: "modify_reservation",
+      reservationId: "r1",
+      previous: { partySize: 2 },
+    });
+    const noUser = await withUndoReport(
+      "modify_reservation",
+      withSnap,
+      { ...source([]), userId: undefined, undoStore },
+      NOW
+    );
+    expect(noUser).toMatchObject({ undo: { undoable: false } });
   });
 });

@@ -16,6 +16,7 @@ import { useChatRemote } from "../hooks/useChatRemote.js";
 import { useDescribeChatTool } from "../constants/chatToolLabel.js";
 import { useRefreshingChatStream } from "../hooks/useRefreshingChatStream.js";
 import { useChatFeedback } from "../hooks/useChatFeedback.js";
+import { useChatUndo } from "../hooks/useChatUndo.js";
 import { chatResourceIcon } from "../resource-identity/chat-resource-icon.js";
 import { useChatHandoffPanel } from "../hooks/useChatHandoff.js";
 import { OpenHandoffsBanner } from "../components/chat/OpenHandoffsBanner.js";
@@ -40,6 +41,7 @@ export function ChatPage() {
   const remote = useChatRemote();
   const chatStream = useRefreshingChatStream();
   const sendFeedback = useChatFeedback();
+  const onUndo = useChatUndo();
   const { handoffDraft, onHandoff } = useChatHandoffPanel();
 
   const getAccessToken = useCallback(() => accessToken, [accessToken]);
@@ -69,6 +71,7 @@ export function ChatPage() {
           resourceIcon={chatResourceIcon}
           describeTool={describeTool}
           onFeedback={sendFeedback}
+          onUndo={onUndo}
           voiceInput
           handoffDraft={handoffDraft}
           onHandoff={onHandoff}

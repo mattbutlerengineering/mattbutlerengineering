@@ -3,15 +3,17 @@ import { useTranslation } from "react-i18next";
 import { plainChatErrors } from "./plain-chat-errors.js";
 import { useLocation, useNavigate } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { streamNDJSON } from "@mbe/api-client/streaming";
+import { StreamRequestError, streamNDJSON } from "@mbe/api-client/streaming";
 import type { ChatStreamFn } from "@mattbutlerengineering/rialto";
 import { chatActionDestination } from "../constants/chatActionDestination.js";
 import { notifyChatThreadUpdated } from "./useChatHandoff.js";
 import { tapProposals, useFloorPlanProposal } from "./useFloorPlanProposal.js";
+import { registerChatUndoToken, type ChatUndoEntry } from "./useChatUndo.js";
 
 const CHAT_PATH = "/chat";
 
 interface ConfirmedAction {
+  readonly actionId?: string;
   readonly toolName: string;
   readonly toolInput: unknown;
 }
@@ -25,14 +27,170 @@ function confirmedActionOf(body: unknown): ConfirmedAction | null {
   if (typeof body !== "object" || body === null) return null;
   const confirm = (body as { actionConfirm?: unknown }).actionConfirm;
   if (typeof confirm !== "object" || confirm === null) return null;
-  const { toolName, toolInput } = confirm as { toolName?: unknown; toolInput?: unknown };
-  return typeof toolName === "string" ? { toolName, toolInput } : null;
+  const { actionId, toolName, toolInput } = confirm as {
+    actionId?: unknown;
+    toolName?: unknown;
+    toolInput?: unknown;
+  };
+  return typeof toolName === "string"
+    ? {
+        ...(typeof actionId === "string" ? { actionId } : {}),
+        toolName,
+        toolInput,
+      }
+    : null;
 }
 
 function field(line: unknown, key: string): unknown {
   return typeof line === "object" && line !== null
     ? (line as Record<string, unknown>)[key]
     : undefined;
+}
+
+function confirmUrlFor(agentUrl: string): string {
+  return `${agentUrl.replace(/\/$/, "")}/confirm`;
+}
+
+function buildDirectConfirmPayload(body: Record<string, unknown>): Record<string, unknown> {
+  const payload: Record<string, unknown> = {
+    actionConfirm: body["actionConfirm"],
+  };
+  for (const key of ["venueId", "timeZone", "locale", "focus", "conversationId", "incognito"]) {
+    if (body[key] !== undefined) payload[key] = body[key];
+  }
+  return payload;
+}
+
+interface DirectConfirmResponse {
+  readonly summary?: unknown;
+  readonly undoToken?: unknown;
+  readonly undoableUntil?: unknown;
+  readonly undo?: unknown;
+  readonly failed?: unknown;
+  readonly unsure?: unknown;
+  readonly wontResend?: unknown;
+  readonly unchanged?: unknown;
+  readonly saved?: unknown;
+  readonly savedSteps?: unknown;
+}
+
+export interface DirectConfirmOptions {
+  readonly onUndoToken?: (actionId: string, entry: ChatUndoEntry) => void;
+}
+
+/**
+ * Routes `actionConfirm` requests directly to the confirm endpoint with
+ * zero LLM invocations (#12940), translating the fast JSON answer into the NDJSON
+ * event contract Rialto's `useChatStream`, `ProposalCard`, and `UndoToast` consume.
+ * Ordinary chat messages pass straight through to `stream`.
+ */
+export function directConfirmStream(
+  stream: ChatStreamFn,
+  options: DirectConfirmOptions = {}
+): ChatStreamFn {
+  return async function* (request) {
+    const confirmed = confirmedActionOf(request.body);
+    if (!confirmed || typeof confirmed.actionId !== "string") {
+      yield* stream(request);
+      return;
+    }
+
+    const requestBody = request.body as Record<string, unknown>;
+    const venueId = typeof requestBody["venueId"] === "string" ? requestBody["venueId"] : undefined;
+
+    const response = await fetch(confirmUrlFor(request.url), {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...request.headers,
+      },
+      body: JSON.stringify(buildDirectConfirmPayload(requestBody)),
+      signal: request.signal,
+    });
+
+    if (!response.ok) {
+      let body: Record<string, unknown> | null = null;
+      try {
+        body = (await response.json()) as Record<string, unknown>;
+      } catch {
+        // Non-JSON error body — fall back to status text below.
+      }
+
+      // Structured validation errors on user-edited fields: re-ask the ProposalCard inline
+      // without losing input.
+      if (
+        response.status === 400 &&
+        body &&
+        typeof body["fieldErrors"] === "object" &&
+        body["fieldErrors"] !== null
+      ) {
+        const fields = Array.isArray(body["fields"]) ? body["fields"] : undefined;
+        if (fields && fields.length > 0) {
+          yield {
+            type: "action_request",
+            actionId: confirmed.actionId,
+            toolName: confirmed.toolName,
+            toolInput: body["toolInput"] ?? confirmed.toolInput,
+            fields,
+          };
+          return;
+        }
+      }
+
+      if (response.status === 403 && body?.["type"] === "/errors/permission-denied") {
+        yield {
+          type: "permission_denied",
+          toolName: confirmed.toolName,
+          reason: typeof body["detail"] === "string" ? body["detail"] : "Not allowed.",
+        };
+        yield {
+          type: "tool_status",
+          tool: confirmed.toolName,
+          status: "complete",
+          failed: true,
+        };
+        return;
+      }
+
+      const detail =
+        (typeof body?.["detail"] === "string" ? body["detail"] : undefined) ??
+        (typeof body?.["message"] === "string" ? body["message"] : undefined) ??
+        (response.statusText || `HTTP ${response.status}`);
+      const problemType = typeof body?.["type"] === "string" ? body["type"] : undefined;
+      const retryAfter = Number(response.headers.get("Retry-After"));
+      throw new StreamRequestError(`Request failed: ${detail}`, {
+        status: response.status,
+        problemType,
+        retryAfterSeconds: Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : undefined,
+      });
+    }
+
+    const data = (await response.json()) as DirectConfirmResponse;
+    const undoToken = typeof data.undoToken === "string" ? data.undoToken : undefined;
+    const undoableUntil = typeof data.undoableUntil === "string" ? data.undoableUntil : undefined;
+
+    if (undoToken && undoableUntil) {
+      options.onUndoToken?.(confirmed.actionId, { undoToken, venueId });
+    }
+
+    yield {
+      type: "tool_status",
+      tool: confirmed.toolName,
+      status: "complete",
+      ...(data.failed === true ? { failed: true as const } : {}),
+      ...(data.unsure === true ? { unsure: true as const } : {}),
+      ...(data.wontResend === true ? { wontResend: true as const } : {}),
+      ...(data.unchanged === true ? { unchanged: true as const } : {}),
+      ...(typeof data.saved === "string" ? { saved: data.saved } : {}),
+      ...(data.savedSteps !== undefined ? { savedSteps: data.savedSteps } : {}),
+      ...(data.undo !== undefined ? { undo: data.undo } : {}),
+      ...(undoableUntil ? { undoableUntil } : {}),
+    };
+
+    if (typeof data.summary === "string" && data.summary.length > 0) {
+      yield { type: "text", content: data.summary };
+    }
+  };
 }
 
 /**
@@ -91,9 +249,10 @@ export function navigateAfterConfirm(
 }
 
 /**
- * The chat transport for the dashboard: refetches every active query after a confirmed write,
- * then moves to the page that shows what it changed. Floor plan proposals go to their store,
- * and failures are worded for staff.
+ * The chat transport for the dashboard: routes confirmations directly to
+ * the confirm endpoint (zero LLM round-trip), refetches every active query
+ * after a confirmed write, then moves to the page that shows what it changed.
+ * Floor plan proposals go to their store, and failures are worded for staff.
  */
 export function useRefreshingChatStream(): ChatStreamFn {
   const { t, i18n } = useTranslation();
@@ -110,7 +269,10 @@ export function useRefreshingChatStream(): ChatStreamFn {
       plainChatErrors(
         tapProposals(
           navigateAfterConfirm(
-            refreshAfterConfirm(streamNDJSON, () => void queryClient.invalidateQueries()),
+            refreshAfterConfirm(
+              directConfirmStream(streamNDJSON, { onUndoToken: registerChatUndoToken }),
+              () => void queryClient.invalidateQueries()
+            ),
             (to) => void navigate(to),
             () => here
           ),
