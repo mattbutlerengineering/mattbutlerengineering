@@ -247,10 +247,16 @@ describe("UpdateVenueBodySchema.settings.profile — the PATCH boundary", () => 
     expect(at(profile, ["website"]).format).toBeUndefined();
   });
 
-  it("keeps the rest of settings free-form (no AJV constraint beyond profile, theme and tonightNote)", () => {
+  it("keeps the rest of settings free-form (no AJV constraint beyond declared validated keys)", () => {
     const branch = settingsObjectBranch(updateVenueBodyJsonSchema);
 
-    expect(Object.keys(at(branch, ["properties"]))).toEqual(["profile", "theme", "tonightNote"]);
+    expect(Object.keys(at(branch, ["properties"]))).toEqual([
+      "profile",
+      "theme",
+      "autoWinBackEnabled",
+      "experiences",
+      "tonightNote",
+    ]);
     // `toRequestJsonSchema` strips `additionalProperties`, so every other
     // operational key still reaches the service untouched.
     expect(branch.additionalProperties).toBeUndefined();

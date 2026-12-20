@@ -951,7 +951,10 @@
       "overdue_other": "{{count}} days overdue",
       "cadence": "{{every}} · {{overdue}}",
       "sendWinBack": "Send win-back",
-      "sendWinBackTo": "Send win-back to {{name}}"
+      "sendWinBackTo": "Send win-back to {{name}}",
+      "autoWinBackLabel": "Auto win-back",
+      "autoWinBackHint": "Automatically reach out to opted-in lapsing regulars with a direct booking link (respects opt-outs and 7-day cooldown).",
+      "autoWinBackSaved": "Auto win-back updated"
     },
     "turnedAway": {
       "title": "Turned away",
@@ -1738,6 +1741,7 @@
       "noTimesHeading": "No available times",
       "tryDifferent": "Try a different date or party size.",
       "joinWaitlist": "Join Waitlist",
+      "notifyMe": "Notify me if a table opens",
       "closedHeading": "Closed on {{date}}",
       "seeOtherDates": "See other dates",
       "pausedHeading": "Online booking is paused right now",
@@ -1850,6 +1854,31 @@
       "leaveFailedTitle": "Could not leave waitlist",
       "leave": "Leave waitlist",
       "leaving": "Leaving..."
+    },
+    "slotAlert": {
+      "heading": "Notify me if a table opens",
+      "prompt": "Get notified if a cancellation opens up on {{date}}.",
+      "windowLabel": "Preferred time window",
+      "windowEarly": "Early evening (5:00 PM – 7:00 PM)",
+      "windowPrime": "Prime dinner (7:00 PM – 9:00 PM)",
+      "windowLate": "Late evening (9:00 PM – 11:00 PM)",
+      "windowAny": "Any evening time (5:00 PM – 11:00 PM)",
+      "email": "Email",
+      "emailPlaceholder": "you@example.com",
+      "phoneOptional": "Phone (optional)",
+      "contactHint": "Provide an email or phone number so we can send your 15-minute claim link.",
+      "contactRequired": "Enter an email address or phone number so we can notify you.",
+      "invalidEmail": "Please enter a valid email address.",
+      "submitting": "Saving alert...",
+      "submit": "Notify me if a table opens",
+      "failedTitle": "Couldn't save your alert",
+      "confirmedHeading": "You're on the alert list",
+      "confirmedDetail": "We'll notify you if a table opens on {{date}} ({{window}}) with a 15-minute link to claim it.",
+      "browseOtherDates": "Browse other dates",
+      "claimBannerTitle": "Table held for you",
+      "claimBannerBody": "A cancellation just opened! Complete your details below before your 15-minute hold expires.",
+      "claimExpiredTitle": "Claim link expired",
+      "claimExpiredBody": "This cancellation claim link has expired or the table was already claimed. Search below for another time."
     },
     "waitlist": {
       "noTablesHeading": "No tables available",
@@ -4670,6 +4699,24 @@
     "tableTurns": "Table turns",
     "noShows": "No-shows",
     "turnedAway": "Turned away",
+    "attribution": {
+      "title": "Booking channels & direct revenue",
+      "directCovers": "Direct covers",
+      "directDepositRevenue": "Direct deposit revenue",
+      "channelListLabel": "Covers by booking channel",
+      "coversCount_one": "{{count}} cover",
+      "coversCount_other": "{{count}} covers"
+    },
+    "channels": {
+      "direct": "Direct link",
+      "embed": "Website embed",
+      "qr": "QR code",
+      "waitlist_backfill": "Waitlist backfill",
+      "win_back": "Win-back",
+      "regulars_club": "Regulars Club",
+      "event_proposal": "Event proposal",
+      "staff": "Staff & walk-in"
+    },
     "empty": {
       "heading": "No seatings were completed on {{date}}.",
       "description": "Pick another service date to look back."

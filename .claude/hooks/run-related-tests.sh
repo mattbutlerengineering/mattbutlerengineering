@@ -12,8 +12,8 @@ file_path="${1:-}"
 
 # Only run for TypeScript/JavaScript source files
 case "$file_path" in
-  *.test.ts|*.test.tsx|*.spec.ts|*.spec.tsx) exit 0 ;;  # skip test files themselves
-  *.ts|*.tsx|*.js|*.jsx) ;;
+  *.test.ts|*.test.tsx|*.spec.ts|*.spec.tsx|*.test.mjs|*.spec.mjs|*.test.js|*.spec.js) exit 0 ;;  # skip test files themselves
+  *.ts|*.tsx|*.js|*.jsx|*.mjs) ;;
   *) exit 0 ;;
 esac
 
@@ -36,7 +36,7 @@ done
 
 # Check for vitest config in the package
 has_vitest=false
-for cfg in vitest.config.ts vitest.config.js vite.config.ts; do
+for cfg in vitest.config.ts vitest.config.js vitest.config.mjs vite.config.ts; do
   if [[ -f "$pkg_root/$cfg" ]]; then
     has_vitest=true
     break
@@ -44,13 +44,18 @@ for cfg in vitest.config.ts vitest.config.js vite.config.ts; do
 done
 [[ "$has_vitest" == "false" ]] && exit 0
 
-# Derive test file path
+# Derive test file path (colocated sibling or __tests__/<name>.test.<ext>)
 base="${file_path%.*}"
 ext="${file_path##*.}"
+src_dir=$(dirname "$file_path")
+src_name=$(basename "$base")
 
 test_file=""
-for suffix in ".test.$ext" ".spec.$ext"; do
-  candidate="${base}${suffix}"
+for candidate in \
+  "${base}.test.${ext}" \
+  "${base}.spec.${ext}" \
+  "${src_dir}/__tests__/${src_name}.test.${ext}" \
+  "${src_dir}/__tests__/${src_name}.spec.${ext}"; do
   if [[ -f "$candidate" ]]; then
     test_file="$candidate"
     break

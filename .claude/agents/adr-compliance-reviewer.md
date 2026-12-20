@@ -51,7 +51,7 @@ Do NOT hard-code this list in the review — always `ls docs/adr/ADR-*.md` and r
 
 - Regex-matchable violations (the script already runs at commit time — don't duplicate).
 - Non-ADR style preferences. If it's not codified in an active ADR, it's not your call.
-- Plain bugs. That's `code-reviewer`'s job.
+- Plain bugs. That's `reviewer`'s job.
 
 ## Read-only contract
 

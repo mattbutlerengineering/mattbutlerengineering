@@ -166,9 +166,12 @@ function readHooksDirState(root, hooksPath) {
   }
 }
 
-function resolveRepoRoot() {
-  const result = spawnSync("git", ["rev-parse", "--show-toplevel"], { encoding: "utf-8" });
-  return result.status === 0 ? result.stdout.trim() : process.cwd();
+function resolveRepoRoot(targetCwd = process.cwd()) {
+  const result = spawnSync("git", ["rev-parse", "--show-toplevel"], {
+    cwd: targetCwd,
+    encoding: "utf-8",
+  });
+  return result.status === 0 ? result.stdout.trim() : targetCwd;
 }
 
 // `.endsWith(...)` rather than a strict `fileURLToPath(import.meta.url)`
@@ -180,7 +183,12 @@ const isMain = process.argv[1] && process.argv[1].endsWith("check-hooks-active.m
 
 if (isMain) {
   const hookJsonMode = process.argv.includes("--hook-json");
-  const root = resolveRepoRoot();
+  const cwdFlagIdx = process.argv.indexOf("--cwd");
+  const targetCwd =
+    cwdFlagIdx !== -1 && process.argv[cwdFlagIdx + 1]
+      ? process.argv[cwdFlagIdx + 1]
+      : process.cwd();
+  const root = resolveRepoRoot(targetCwd);
   const hooksPath = resolveHooksPath(root);
   const { dirExists, entries } = readHooksDirState(root, hooksPath);
   const classification = classifyHooksActivation({ hooksPath, dirExists, entries });

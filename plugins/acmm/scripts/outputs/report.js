@@ -208,7 +208,9 @@ export function writeReport(
   for (const src of sources) {
     const total = src.criteria.length;
     const det = src.criteria.filter((c) => detectedSet.has(c.id)).length;
-    lines.push(`| [${src.name}](${src.url}) | ${det} | ${total} | ${src.citation} |`);
+    const sourceCell = src.url ? `[${src.name}](${src.url})` : src.name;
+    const citationCell = src.citation ?? "—";
+    lines.push(`| ${sourceCell} | ${det} | ${total} | ${citationCell} |`);
   }
   lines.push("");
 
@@ -498,8 +500,19 @@ function remediationHint(patterns) {
  * @param {Array<string | {file: string}>} patterns
  * @returns {string}
  */
+function formatPattern(p) {
+  if (typeof p === "string") return `\`${p}\``;
+  if (p && typeof p === "object") {
+    const file = p.file || JSON.stringify(p);
+    return p.contains ? `\`${file}\` (contains \`${p.contains}\`)` : `\`${file}\``;
+  }
+  return `\`${String(p)}\``;
+}
+
 function detectionText(c, patterns) {
-  return isCheckCriterion(c) ? checkDetectionLabel(c) : patterns.map((p) => `\`${p}\``).join(" · ");
+  return isCheckCriterion(c)
+    ? checkDetectionLabel(c)
+    : patterns.map((p) => formatPattern(p)).join(" · ");
 }
 
 /**

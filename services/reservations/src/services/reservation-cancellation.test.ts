@@ -958,4 +958,22 @@ describe("cancelReservationWithDeposit", () => {
     const again = await cancelReservationWithDeposit(makeReservation(), "tok", makeDeps());
     expect(again.success).toBe(true);
   });
+
+  it("triggers slot-alert cancellation backfill best-effort on CANCELLED and never fails cancellation if backfill throws (#12877)", async () => {
+    depositService.getByReservationId.mockResolvedValue(null);
+    const cancelled = makeReservation({ status: "CANCELLED" });
+    vi.mocked(reservationService.update).mockResolvedValue(cancelled);
+
+    const onCancelledBackfill = vi.fn().mockResolvedValue({ matched: true });
+    const deps = { ...makeDeps(), onCancelledBackfill };
+
+    const ok = await cancelReservationWithDeposit(makeReservation(), "tok", deps);
+    expect(ok.success).toBe(true);
+    expect(onCancelledBackfill).toHaveBeenCalledWith(cancelled);
+
+    onCancelledBackfill.mockRejectedValueOnce(new Error("backfill failed"));
+    const resilient = await cancelReservationWithDeposit(makeReservation(), "tok", deps);
+    expect(resilient.success).toBe(true);
+    expect(deps.logger.warn).toHaveBeenCalled();
+  });
 });
