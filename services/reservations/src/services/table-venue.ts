@@ -23,6 +23,10 @@ export async function isTableInVenue(tableId: string, venueId: string): Promise<
   return table?.venueId === venueId;
 }
 
+export interface TableFitWithPricing extends PartyFitTable {
+  upgradeFeeCents: number | null;
+}
+
 /**
  * The table's party-fit fields, for `assertBookable` on every path where the
  * caller names the table. `undefined` when the row is missing (callers have
@@ -35,5 +39,26 @@ export async function loadTableFit(tableId: string): Promise<PartyFitTable | und
   });
   return table
     ? { capacity: table.capacity, minCovers: table.minCovers, maxCovers: table.maxCovers }
+    : undefined;
+}
+
+/**
+ * Same as {@link loadTableFit} plus the table's current `upgradeFeeCents` so hold creation can
+ * snapshot the upgrade fee in the same read (#12876).
+ */
+export async function loadTableFitWithPricing(
+  tableId: string
+): Promise<TableFitWithPricing | undefined> {
+  const table = await prisma.table.findUnique({
+    where: { id: tableId },
+    select: { capacity: true, minCovers: true, maxCovers: true, upgradeFeeCents: true },
+  });
+  return table
+    ? {
+        capacity: table.capacity,
+        minCovers: table.minCovers,
+        maxCovers: table.maxCovers,
+        upgradeFeeCents: table.upgradeFeeCents ?? null,
+      }
     : undefined;
 }

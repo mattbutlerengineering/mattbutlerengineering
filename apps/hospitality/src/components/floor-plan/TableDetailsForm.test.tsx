@@ -9,6 +9,7 @@ vi.mock("./TableDetailsForm.module.css", () => ({
   default: {
     form: "form",
     row: "row",
+    pricingRow: "pricingRow",
     errorBanner: "errorBanner",
     readOnlyField: "readOnlyField",
     detailLabel: "detailLabel",
@@ -183,6 +184,43 @@ describe("TableDetailsForm", () => {
       await waitFor(() => {
         expect(onSave).toHaveBeenCalledWith("table-a", { features: ["window", "booth"] });
       });
+    });
+
+    it("seeds, updates, and clears upgrade fee and minimum spend in venue currency (#12876)", async () => {
+      const user = userEvent.setup();
+      renderForm({ ...TABLE, upgradeFeeCents: 2500, minimumSpendCents: 15000 });
+
+      const upgradeInput = screen.getByLabelText("Upgrade Fee (USD)");
+      const minSpendInput = screen.getByLabelText("Minimum Spend (USD)");
+      expect(upgradeInput).toHaveValue(25);
+      expect(minSpendInput).toHaveValue(150);
+
+      await user.clear(upgradeInput);
+      await user.type(upgradeInput, "30.50");
+      await user.clear(minSpendInput);
+      await user.click(screen.getByRole("button", { name: "Save Table" }));
+
+      await waitFor(() => {
+        expect(onSave).toHaveBeenCalledWith("table-a", {
+          upgradeFeeCents: 3050,
+          minimumSpendCents: null,
+        });
+      });
+    });
+
+    it("rejects negative upgrade fee values (#12876)", async () => {
+      const user = userEvent.setup();
+      renderForm();
+
+      await user.type(screen.getByLabelText("Upgrade Fee (USD)"), "-10");
+      await user.click(screen.getByRole("button", { name: "Save Table" }));
+
+      await waitFor(() =>
+        expect(fieldError("Upgrade Fee (USD)")).toBe(
+          "Enter a valid non-negative amount (up to 2 decimal places)."
+        )
+      );
+      expect(onSave).not.toHaveBeenCalled();
     });
 
     it("re-baselines after a successful save so Save goes quiet again", async () => {

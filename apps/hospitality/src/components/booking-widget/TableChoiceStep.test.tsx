@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent, within } from "@testing-library/react";
-import type { ComponentPropsWithRef } from "react";
+import type { ComponentPropsWithRef, HTMLAttributes } from "react";
 import { TableChoiceStep } from "./TableChoiceStep.js";
 import type { PublicTableMapTable } from "@mbe/api-client";
 
@@ -8,12 +8,18 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
   Button: ({ children, ...props }: ComponentPropsWithRef<"button">) => (
     <button {...props}>{children}</button>
   ),
+  Text: ({
+    as: Tag = "span",
+    children,
+    ...props
+  }: HTMLAttributes<HTMLElement> & { as?: "span" | "p" }) => <Tag {...props}>{children}</Tag>,
 }));
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
     t: (key: string, opts?: Record<string, unknown>) =>
       opts ? `${key}:${JSON.stringify(opts)}` : key,
+    i18n: { language: "en-US" },
   }),
 }));
 
@@ -23,16 +29,18 @@ vi.mock("../floor-plan/FloorPlanCanvas", () => ({
     tables,
     tableStatuses,
     onTableSelect,
+    selectedTableId,
     readOnly,
   }: {
     tables: Array<{ id: string; name: string }>;
     tableStatuses: Map<string, string>;
     onTableSelect: (id: string | null) => void;
+    selectedTableId: string | null;
     readOnly?: boolean;
   }) => {
     if (canvasProps.throwOnRender) throw new Error("konva boom");
     return (
-      <div data-testid="map" data-readonly={String(readOnly)}>
+      <div data-testid="map" data-readonly={String(readOnly)} data-selected={selectedTableId ?? ""}>
         {tables.map((t) => (
           <button
             key={t.id}
@@ -55,49 +63,82 @@ function table(over: Partial<PublicTableMapTable>): PublicTableMapTable {
     shapeMetadata: null,
     capacity: 4,
     features: [],
+    upgradeFeeCents: null,
+    minimumSpendCents: null,
     available: true,
     ...over,
   };
 }
 
 const tables = [
-  table({ id: "t1", name: "Window 1", capacity: 4, features: ["window"] }),
+  table({
+    id: "t1",
+    name: "Window 1",
+    capacity: 4,
+    features: ["window"],
+    upgradeFeeCents: 2500,
+    minimumSpendCents: 15000,
+  }),
   table({ id: "t2", name: "Booth 2", capacity: 6 }),
   table({ id: "t3", name: "Taken 3", capacity: 4, available: false }),
   table({ id: "t4", name: "Bar 4", capacity: 2 }),
 ];
 
 describe("TableChoiceStep", () => {
-  it("lists only free tables that fit the party, with seats and features", () => {
+  it("lists only free tables that fit the party, with seats, features, and pricing badges", () => {
     render(<TableChoiceStep tables={tables} partySize={4} notice={null} onChoose={vi.fn()} />);
     const options = screen.getAllByRole("option");
     expect(options).toHaveLength(2);
     expect(options[0]?.textContent).toContain("Window 1");
     expect(options[0]?.textContent).toContain("window");
+    expect(options[0]?.textContent).toContain("bookingWidget.tableChoice.upgradeFeeBadge");
+    expect(options[0]?.textContent).toContain("$25.00");
+    expect(options[0]?.textContent).toContain("bookingWidget.tableChoice.minimumSpendBadge");
+    expect(options[0]?.textContent).toContain("$150.00");
+    expect(options[1]?.textContent).toContain("bookingWidget.tableChoice.free");
     expect(screen.queryByText(/Taken 3/)).toBeNull();
     expect(screen.queryByText(/Bar 4/)).toBeNull();
   });
 
-  it("choosing a table reports its id", () => {
+  it("selecting a table opens a preview with details and waits for Confirm this table before locking hold (#12876)", () => {
     const onChoose = vi.fn();
     render(<TableChoiceStep tables={tables} partySize={4} notice={null} onChoose={onChoose} />);
-    fireEvent.click(screen.getAllByRole("option")[1]!);
-    expect(onChoose).toHaveBeenCalledWith("t2");
+    fireEvent.click(screen.getAllByRole("option")[0]!);
+    expect(onChoose).not.toHaveBeenCalled();
+
+    const preview = screen.getByTestId("table-selection-preview");
+    expect(preview.textContent).toContain("Window 1");
+    expect(preview.textContent).toContain("window");
+    expect(preview.textContent).toContain("$25.00");
+    expect(preview.textContent).toContain("$150.00");
+
+    fireEvent.click(
+      within(preview).getByRole("button", { name: "bookingWidget.tableChoice.confirmTable" })
+    );
+    expect(onChoose).toHaveBeenCalledWith("t1");
   });
 
-  it("Any table reports null and is always offered", () => {
+  it("Any table reports null immediately and is explicitly labelled free", () => {
     const onChoose = vi.fn();
     render(<TableChoiceStep tables={[]} partySize={4} notice={null} onChoose={onChoose} />);
-    fireEvent.click(screen.getByRole("button", { name: "bookingWidget.tableChoice.anyTable" }));
+    const anyBtn = screen.getByRole("button", { name: /bookingWidget\.tableChoice\.anyTable/ });
+    expect(anyBtn.textContent).toContain("bookingWidget.tableChoice.free");
+    fireEvent.click(anyBtn);
     expect(onChoose).toHaveBeenCalledWith(null);
   });
 
-  it("selects with Enter through the roving listbox", () => {
+  it("selects into preview with Enter through the roving listbox, then confirms via CTA", () => {
     const onChoose = vi.fn();
     render(<TableChoiceStep tables={tables} partySize={4} notice={null} onChoose={onChoose} />);
     const options = screen.getAllByRole("option");
     fireEvent.keyDown(options[0]!, { key: "ArrowDown" });
     fireEvent.keyDown(options[1]!, { key: "Enter" });
+    expect(onChoose).not.toHaveBeenCalled();
+    const preview = screen.getByTestId("table-selection-preview");
+    expect(preview.textContent).toContain("Booth 2");
+    fireEvent.click(
+      within(preview).getByRole("button", { name: "bookingWidget.tableChoice.confirmTable" })
+    );
     expect(onChoose).toHaveBeenCalledWith("t2");
   });
 
@@ -141,18 +182,40 @@ describe("TableChoiceStep", () => {
 describe("TableChoiceStep map", () => {
   const placed = { x: 100, y: 80, width: 60, height: 60, shape: "square" };
   const mapped = [
-    table({ id: "t1", name: "Window 1", capacity: 4, shapeMetadata: placed }),
-    table({ id: "t2", name: "Booth 2", capacity: 6, shapeMetadata: { ...placed, x: 300 } }),
+    table({
+      id: "t1",
+      name: "Window 1",
+      capacity: 4,
+      upgradeFeeCents: 2500,
+      shapeMetadata: placed,
+    }),
+    table({
+      id: "t2",
+      name: "Booth 2",
+      capacity: 6,
+      minimumSpendCents: 10000,
+      shapeMetadata: { ...placed, x: 300 },
+    }),
     table({ id: "t3", name: "Taken 3", capacity: 4, available: false, shapeMetadata: placed }),
     table({ id: "t5", name: "Unplaced 5", capacity: 4 }),
   ];
 
-  it("tapping a table on the map reports its id", async () => {
+  it("tapping a table on the map opens its preview and highlights it before confirming (#12876)", async () => {
     const onChoose = vi.fn();
     render(<TableChoiceStep tables={mapped} partySize={4} notice={null} onChoose={onChoose} />);
     const map = await screen.findByTestId("map");
     expect(map.getAttribute("data-readonly")).toBe("true");
     fireEvent.click(within(map).getByRole("button", { name: "map:Booth 2" }));
+    expect(onChoose).not.toHaveBeenCalled();
+    expect(map.getAttribute("data-selected")).toBe("t2");
+
+    const preview = screen.getByTestId("table-selection-preview");
+    expect(preview.textContent).toContain("Booth 2");
+    expect(preview.textContent).toContain("$100.00");
+
+    fireEvent.click(
+      within(preview).getByRole("button", { name: "bookingWidget.tableChoice.confirmTable" })
+    );
     expect(onChoose).toHaveBeenCalledWith("t2");
   });
 
@@ -176,6 +239,10 @@ describe("TableChoiceStep map", () => {
     const options = await screen.findAllByRole("option");
     expect(screen.queryByTestId("map")).toBeNull();
     fireEvent.click(options[0]!);
+    const preview = screen.getByTestId("table-selection-preview");
+    fireEvent.click(
+      within(preview).getByRole("button", { name: "bookingWidget.tableChoice.confirmTable" })
+    );
     expect(onChoose).toHaveBeenCalledWith("t1");
     spy.mockRestore();
     canvasProps.throwOnRender = false;

@@ -707,6 +707,13 @@
       "maxCoversExceedsMin": "Les couverts maximum ne peuvent pas être inférieurs aux couverts minimum.",
       "saveTable": "Enregistrer la table",
       "saveTableFailed": "Échec de l'enregistrement de la table.",
+      "upgradeFee": "Frais de surclassement ({{currency}})",
+      "upgradeFeePlaceholder": "0,00",
+      "upgradeFeeHint": "Frais facultatifs facturés lorsqu'un convive choisit cette table.",
+      "minimumSpend": "Dépense minimale ({{currency}})",
+      "minimumSpendPlaceholder": "0,00",
+      "minimumSpendHint": "Dépense minimale facultative affichée avant la réservation.",
+      "pricingInvalid": "Entrez un montant valide non négatif (jusqu'à 2 décimales).",
       "features": "Étiquettes de place",
       "feature": {
         "window": "Fenêtre",
@@ -1682,9 +1689,18 @@
       "back": "Retour aux heures",
       "title": "Choisissez votre table",
       "anyTable": "N'importe quelle table",
+      "free": "Gratuit",
       "listLabel": "Tables disponibles",
       "seats": "{{count}} places",
-      "lostRace": "Quelqu'un vient de prendre celle-là. Choisissez-en une autre ou n'importe laquelle."
+      "lostRace": "Quelqu'un vient de prendre celle-là. Choisissez-en une autre ou n'importe laquelle.",
+      "upgradeFeeBadge": "+{{amount}} surclassement",
+      "minimumSpendBadge": "{{amount}} dépense min.",
+      "previewLabel": "Détails de la table sélectionnée",
+      "previewUpgradeFee": "Frais de surclassement : +{{amount}}",
+      "previewMinimumSpend": "Dépense minimale : {{amount}}",
+      "previewNoFee": "Incluse sans frais supplémentaires",
+      "confirmTable": "Confirmer cette table",
+      "mapPricingLegend": "Sélectionnez une table sur le plan pour voir ses caractéristiques et ses tarifs."
     },
     "title": "Faire une réservation",
     "subtitle": {
@@ -4646,6 +4662,30 @@
     "title": "Service de ce soir",
     "description": "Aperçu du service pour votre équipe",
     "loading": "Chargement de l'aperçu de ce soir…",
+    "nudges": {
+      "title": "Avant le service",
+      "quiet": "Rien à signaler avant le service.",
+      "dismiss": "Ignorer",
+      "dismissLabel": "Ignorer {{signal}}",
+      "hidden": "Les rappels de {{signal}} sont masqués après plusieurs rejets.",
+      "reenable": "Afficher de nouveau {{signal}}",
+      "signal": {
+        "overbooking": "surréservation",
+        "vip_arrivals": "arrivées VIP",
+        "eighty_sixed_items": "plats épuisés"
+      },
+      "message": {
+        "overbooking_one": "{{count}} couvert au-delà de votre limite de rythme",
+        "overbooking_many": "{{count}} de couverts au-delà de votre limite de rythme",
+        "overbooking_other": "{{count}} couverts au-delà de votre limite de rythme",
+        "vip_arrivals_one": "{{count}} client VIP attendu",
+        "vip_arrivals_many": "{{count}} de clients VIP attendus",
+        "vip_arrivals_other": "{{count}} clients VIP attendus",
+        "eighty_sixed_items_one": "{{count}} plat du menu est épuisé",
+        "eighty_sixed_items_many": "{{count}} de plats du menu sont épuisés",
+        "eighty_sixed_items_other": "{{count}} plats du menu sont épuisés"
+      }
+    },
     "guest": "Client",
     "covers_one": "{{count}} couvert",
     "covers_many": "{{count}} de couverts",
