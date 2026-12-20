@@ -276,4 +276,28 @@ describe("ProposalPage", () => {
       redirect: "if_required",
     });
   });
+
+  it("recovers busy state and surfaces error if stripe.confirmPayment rejects unexpectedly (#12870)", async () => {
+    mockConfirmPayment.mockRejectedValueOnce(new Error("Stripe iframe disconnected"));
+    mockFetch.mockResolvedValueOnce(json(200, { data: proposal })).mockResolvedValueOnce(
+      json(200, {
+        data: {
+          status: "PAYMENT_REQUIRED",
+          clientSecret: "pi_prop_secret_err",
+          amountCents: 50000,
+          currency: "usd",
+        },
+      })
+    );
+    renderPage();
+
+    fireEvent.click(await screen.findByRole("button", { name: /accept & pay deposit/i }));
+    await screen.findByTestId("payment-element");
+
+    const payBtn = screen.getByRole("button", { name: /authorize \$500\.00/i });
+    fireEvent.click(payBtn);
+
+    await screen.findByRole("alert");
+    expect(screen.getByRole("button", { name: /authorize \$500\.00/i })).not.toBeDisabled();
+  });
 });

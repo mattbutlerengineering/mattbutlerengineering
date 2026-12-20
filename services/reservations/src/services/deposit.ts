@@ -745,7 +745,7 @@ export class DepositService {
             );
           }
         } else {
-          await this._chargeSetupIntentOffSession(
+          const paymentIntentId = await this._chargeSetupIntentOffSession(
             deposit,
             feeAmountCents,
             "partial_refunded",
@@ -754,6 +754,7 @@ export class DepositService {
             `${depositId}:refundPartial:offsession:${feeAmountCents}`,
             didTransition
           );
+          return { ...updated, stripePaymentIntentId: paymentIntentId };
         }
       }
       return updated;
@@ -1141,7 +1142,7 @@ export class DepositService {
         throw error;
       }
     } else if (deposit.stripeSetupIntentId) {
-      await this._chargeSetupIntentOffSession(
+      const paymentIntentId = await this._chargeSetupIntentOffSession(
         deposit,
         deposit.amountCents,
         targetStatus,
@@ -1151,6 +1152,7 @@ export class DepositService {
         true,
         forfeitOrigin
       );
+      return { ...updated, stripePaymentIntentId: paymentIntentId };
     }
 
     return updated;
@@ -1158,10 +1160,12 @@ export class DepositService {
 
   /**
    * Charges a SetupIntent-backed deposit's saved payment method off-session (#12870).
-   * Rolls the DB row back to `held` ONLY when `didTransition` is true and Stripe's
-   * error proves no charge landed (`CAPTURE_NEVER_HAPPENED_STRIPE_TYPES`); transient
-   * or ambiguous errors leave the row at `targetStatus` and throw
-   * {@link DepositCaptureAmbiguousError} so retries never double-charge.
+   * Persists the created `stripePaymentIntentId` BEFORE checking terminal status so an
+   * async/non-succeeded PI (e.g. `processing`, `requires_action`) is never stranded from
+   * webhooks or `verifyCaptureCompleted`. Rolls the DB row back to `held` ONLY when
+   * `didTransition` is true and Stripe's error proves no charge landed
+   * (`CAPTURE_NEVER_HAPPENED_STRIPE_TYPES`); transient or ambiguous errors leave the row
+   * at `targetStatus` and throw {@link DepositCaptureAmbiguousError}.
    */
   private async _chargeSetupIntentOffSession(
     deposit: Deposit,
@@ -1172,7 +1176,7 @@ export class DepositService {
     idempotencyKey: string,
     didTransition: boolean,
     forfeitOrigin?: DepositForfeitOrigin
-  ): Promise<void> {
+  ): Promise<string> {
     if (!deposit.stripeCustomerId || !deposit.stripePaymentMethodId) {
       if (didTransition) {
         await this._rollbackToHeld(deposit.id, targetStatus, timestampField).catch(() => {});
@@ -1214,9 +1218,31 @@ export class DepositService {
       throw new DepositCaptureAmbiguousError(deposit.id, "unknown", error);
     }
 
+    // Persist the created PaymentIntent ID BEFORE inspecting status so an async PI
+    // (`processing` / `requires_action`) stays linked for webhooks and retries.
+    if (charged.id) {
+      await prisma.deposit
+        .update({
+          where: { id: deposit.id },
+          data: { stripePaymentIntentId: charged.id },
+        })
+        .catch((err: unknown) => {
+          logger.error(
+            { depositId: deposit.id, paymentIntentId: charged.id, err },
+            "Off-session charge created a PaymentIntent but persisting stripePaymentIntentId failed"
+          );
+        });
+    }
+
     if (charged.status !== "succeeded") {
       logger.error(
-        { depositId: deposit.id, targetStatus, action, intentStatus: charged.status },
+        {
+          depositId: deposit.id,
+          paymentIntentId: charged.id,
+          targetStatus,
+          action,
+          intentStatus: charged.status,
+        },
         "Off-session deposit charge did not immediately succeed; row left at its optimistic status pending reconciliation"
       );
       throw new DepositCaptureAmbiguousError(
@@ -1226,17 +1252,7 @@ export class DepositService {
       );
     }
 
-    await prisma.deposit
-      .update({
-        where: { id: deposit.id },
-        data: { stripePaymentIntentId: charged.id },
-      })
-      .catch((err: unknown) => {
-        logger.error(
-          { depositId: deposit.id, paymentIntentId: charged.id, err },
-          "Off-session charge succeeded but persisting stripePaymentIntentId failed"
-        );
-      });
+    return charged.id;
   }
 
   /**

@@ -67,6 +67,7 @@ describe("StripeService", () => {
           amount: 5000,
           currency: "usd",
           capture_method: "manual",
+          automatic_payment_methods: { enabled: true, allow_redirects: "never" },
           customer: "cus_test_123",
           metadata: expect.objectContaining({
             reservationId: "res-123",
@@ -552,7 +553,7 @@ describe("StripeService", () => {
         {
           customer: "cus_guest_1",
           usage: "off_session",
-          automatic_payment_methods: { enabled: true },
+          automatic_payment_methods: { enabled: true, allow_redirects: "never" },
           metadata: { holdId: "hold-1" },
         },
         { idempotencyKey: "hold-hold-1:setupIntent" }
@@ -604,6 +605,7 @@ describe("StripeService", () => {
           payment_method: "pm_saved_1",
           off_session: true,
           confirm: true,
+          automatic_payment_methods: { enabled: true, allow_redirects: "never" },
           metadata: { reservationId: "res-1", depositId: "dep-1", action: "refundPartial" },
         },
         { idempotencyKey: "dep-1:refundPartial:offsession:1250" }

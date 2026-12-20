@@ -152,6 +152,9 @@ export class StripeService {
       amount: options.amountCents,
       currency: options.currency,
       capture_method: "manual",
+      // PaymentStep and ProposalAccept confirm inline with `redirect: "if_required"` and no
+      // return_url; Stripe API >= 2023-08-16 rejects confirmation unless redirects are disabled.
+      automatic_payment_methods: { enabled: true, allow_redirects: "never" },
       metadata: {
         ...(options.reservationId ? { reservationId: options.reservationId } : {}),
         ...options.metadata,
@@ -183,7 +186,7 @@ export class StripeService {
     const params: Stripe.SetupIntentCreateParams = {
       customer: options.customerId,
       usage: "off_session",
-      automatic_payment_methods: { enabled: true },
+      automatic_payment_methods: { enabled: true, allow_redirects: "never" },
       metadata: {
         ...(options.reservationId ? { reservationId: options.reservationId } : {}),
         ...options.metadata,
@@ -244,6 +247,7 @@ export class StripeService {
       payment_method: options.paymentMethodId,
       off_session: true,
       confirm: true,
+      automatic_payment_methods: { enabled: true, allow_redirects: "never" },
       metadata: {
         ...(options.reservationId ? { reservationId: options.reservationId } : {}),
         ...options.metadata,

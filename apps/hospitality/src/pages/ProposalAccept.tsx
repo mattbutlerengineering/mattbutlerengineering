@@ -90,7 +90,7 @@ function DepositForm({ due, onPaid }: { due: PaymentDue; onPaid: () => void }) {
 
   return (
     <div ref={setContainerEl}>
-      <Elements stripe={stripePromise} options={elementsOptions}>
+      <Elements key={due.clientSecret} stripe={stripePromise} options={elementsOptions}>
         <PaymentForm due={due} onPaid={onPaid} />
       </Elements>
     </div>
@@ -113,13 +113,18 @@ function PaymentForm({ due, onPaid }: { due: PaymentDue; onPaid: () => void }) {
     if (!stripe || !elements) return;
     setBusy(true);
     setError(null);
-    const result = await stripe.confirmPayment({
-      elements,
-      redirect: "if_required",
-    });
-    setBusy(false);
-    if (result.error) setError(failureOf(result.error, t));
-    else onPaid();
+    try {
+      const result = await stripe.confirmPayment({
+        elements,
+        redirect: "if_required",
+      });
+      if (result.error) setError(failureOf(result.error, t));
+      else onPaid();
+    } catch (err) {
+      setError(failureOf(err, t));
+    } finally {
+      setBusy(false);
+    }
   }, [stripe, elements, onPaid, t]);
 
   return (
@@ -134,7 +139,7 @@ function PaymentForm({ due, onPaid }: { due: PaymentDue; onPaid: () => void }) {
       <div className={styles.card} aria-labelledby="proposal-card-label">
         <PaymentElement />
       </div>
-      <Button onClick={() => void pay()} disabled={!stripe || busy}>
+      <Button onClick={() => void pay()} disabled={!stripe || !elements || busy}>
         {busy
           ? t("bookingWidget.payment.processing")
           : t("bookingWidget.payment.authorize", { amount })}

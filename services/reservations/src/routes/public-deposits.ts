@@ -278,6 +278,8 @@ interface OpenIntentInput {
   guestEmail?: string;
   guestName?: string;
   guestPhone?: string;
+  /** Stored `stripeCustomerId` from an existing pending deposit row, reused verbatim on retry so the Stripe idempotency key never sees mismatched customer params. */
+  existingCustomerId?: string | null;
   /** True for advance bookings (>6 days out) that save a card off-session via SetupIntent (#12870). */
   useSetupIntent: boolean;
 }
@@ -311,13 +313,17 @@ async function openIntent(
         )
       );
 
-  let stripeCustomerId: string | undefined;
+  let stripeCustomerId: string | undefined = input.existingCustomerId ?? undefined;
   let existingGuestId: string | undefined;
 
   if (input.useSetupIntent) {
-    // SetupIntent off-session charges require a Stripe customer. Reuse an existing
-    // Guest.stripeCustomerId when present; otherwise create one and link it back.
-    if (typeof fastify.services.depositService.findGuestStripeCustomer === "function") {
+    // SetupIntent off-session charges require a Stripe customer. On retry, reuse the
+    // deposit's stored customerId verbatim so Stripe's idempotency key never rejects
+    // with a customer param mismatch if the guest edited email/phone.
+    if (
+      !stripeCustomerId &&
+      typeof fastify.services.depositService.findGuestStripeCustomer === "function"
+    ) {
       try {
         const guest = await fastify.services.depositService.findGuestStripeCustomer(input.venueId, {
           guestId: input.guestId,
@@ -379,7 +385,7 @@ async function openIntent(
     }
   }
 
-  if (input.guestEmail || input.guestName) {
+  if (!stripeCustomerId && (input.guestEmail || input.guestName)) {
     try {
       const customer = await fastify.payments.createCustomer({
         email: input.guestEmail,
@@ -537,6 +543,7 @@ async function createHoldDeposit(
     guestEmail: guest.email,
     guestName: guest.name,
     guestPhone: guest.phone,
+    existingCustomerId: deposit?.stripeCustomerId ?? undefined,
     useSetupIntent,
   });
   if (!opened) return reply;

@@ -131,7 +131,11 @@ function PaymentForm({
       </div>
 
       <div className={styles.actions}>
-        <Button variant="primary" onClick={() => void handleSubmit()} disabled={!stripe || busy}>
+        <Button
+          variant="primary"
+          onClick={() => void handleSubmit()}
+          disabled={!stripe || !elements || busy}
+        >
           {busy
             ? t("bookingWidget.payment.processing")
             : intentType === "setup"
@@ -334,7 +338,7 @@ export function PaymentStep({
       )}
 
       {intent && elementsOptions ? (
-        <Elements stripe={stripePromise} options={elementsOptions}>
+        <Elements key={intent.clientSecret} stripe={stripePromise} options={elementsOptions}>
           <PaymentForm
             intentType={intent.intentType}
             displayAmount={displayAmount}

@@ -491,4 +491,63 @@ describe("POST /public/v1/venues/:slug/deposits/payment-intent for a hold", () =
     expect(payments.calls.filter((c) => c.op === "createSetupIntent")).toHaveLength(0);
     expect(payments.calls.filter((c) => c.op === "createPaymentIntent")).toHaveLength(1);
   });
+
+  it("reuses stored deposit.stripeCustomerId on >6d hold retry even if guest edited email/phone (#12870)", async () => {
+    const tenDaysOut = new Date(Date.now() + 10 * 24 * 60 * 60 * 1000);
+    const futureHold = {
+      ...hold,
+      startTime: tenDaysOut.toISOString(),
+      endTime: new Date(tenDaysOut.getTime() + 2 * 60 * 60 * 1000).toISOString(),
+    };
+    vi.mocked(holdService.getById).mockResolvedValueOnce(futureHold);
+    vi.mocked(holdService.extendForPayment).mockResolvedValueOnce({
+      ...futureHold,
+      expiresAt: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
+    });
+    depositService.getByHoldId.mockResolvedValueOnce({
+      ...pendingDeposit,
+      stripePaymentIntentId: null,
+      stripeSetupIntentId: "seti_existing",
+      stripeCustomerId: "cus_original_attempt",
+    });
+    // Even if findGuestStripeCustomer would return a different customer for the edited email,
+    // the retry MUST reuse `cus_original_attempt` so Stripe's idempotency key never rejects.
+    depositService.findGuestStripeCustomer.mockResolvedValueOnce({
+      guestId: "guest-other",
+      stripeCustomerId: "cus_other_guest",
+    });
+
+    const response = await app.inject({
+      method: "POST",
+      url: URL,
+      headers,
+      payload: {
+        holdId: "hold-1",
+        guestEmail: "edited-email@example.com",
+        guestPhone: "+15550001111",
+      },
+    });
+
+    expect(response.statusCode).toBe(201);
+    expect(response.json()).toMatchObject({
+      data: {
+        depositId: "dep-1",
+        intentType: "setup",
+      },
+    });
+    expect(depositService.findGuestStripeCustomer).not.toHaveBeenCalled();
+    expect(payments.calls.filter((c) => c.op === "createCustomer")).toHaveLength(0);
+    expect(payments.calls.filter((c) => c.op === "createSetupIntent")).toEqual([
+      {
+        op: "createSetupIntent",
+        args: [
+          {
+            customerId: "cus_original_attempt",
+            metadata: { holdId: "hold-1" },
+            idempotencyKey: "hold-hold-1:setupIntent",
+          },
+        ],
+      },
+    ]);
+  });
 });
