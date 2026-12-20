@@ -1260,6 +1260,50 @@ describe("venueService", () => {
       expect(result!.guestTableChoice).toBe(true);
     });
 
+    it("persists and maps deposit & cancellation policy fields (#12867)", async () => {
+      vi.mocked(prisma.venue.update).mockResolvedValueOnce(
+        makePrismaVenue({
+          depositEnabled: true,
+          depositType: "per_person",
+          depositAmountCents: 2500,
+          freeCancellationHours: 24,
+          lateCancellationFeePercent: 50,
+          noShowFeePercent: 100,
+        }) as never
+      );
+
+      const result = await venueService.update("venue-1", {
+        depositEnabled: true,
+        depositType: "per_person",
+        depositAmountCents: 2500,
+        freeCancellationHours: 24,
+        lateCancellationFeePercent: 50,
+        noShowFeePercent: 100,
+      });
+
+      expect(prisma.venue.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: "venue-1" },
+          data: expect.objectContaining({
+            depositEnabled: true,
+            depositType: "per_person",
+            depositAmountCents: 2500,
+            freeCancellationHours: 24,
+            lateCancellationFeePercent: 50,
+            noShowFeePercent: 100,
+          }),
+        })
+      );
+      expect(result).toMatchObject({
+        depositEnabled: true,
+        depositType: "per_person",
+        depositAmountCents: 2500,
+        freeCancellationHours: 24,
+        lateCancellationFeePercent: 50,
+        noShowFeePercent: 100,
+      });
+    });
+
     it("disconnects venueGroup when set to null", async () => {
       vi.mocked(prisma.venue.update).mockResolvedValueOnce(
         makePrismaVenue({ venueGroupId: null, venueGroup: null }) as never

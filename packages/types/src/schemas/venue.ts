@@ -152,6 +152,14 @@ export const VenueGroupSchema = z.object({
   createdAt: z.string(),
 });
 
+/**
+ * Mirrors the Prisma `DepositType` enum. Exported under this name so the
+ * prisma-enum-drift guard (scripts/prisma-enum-drift.mjs) pairs it with the
+ * database enum — the inline copy it replaces was invisible to that check
+ * and drifted silently by construction (#7310).
+ */
+export const DepositTypeSchema = z.enum(["flat", "per_person"]);
+
 export const VenueSchema = z.object({
   id: z.string(),
   venueGroupId: z.string().nullable(),
@@ -174,6 +182,12 @@ export const VenueSchema = z.object({
   settings: z.record(z.string(), z.unknown()).nullable(),
   /** Guests may pick a specific table while booking. Absent means off. */
   guestTableChoice: z.boolean().optional(),
+  depositEnabled: z.boolean().optional(),
+  depositType: DepositTypeSchema.nullable().optional(),
+  depositAmountCents: z.number().int().nullable().optional(),
+  freeCancellationHours: z.number().int().nullable().optional(),
+  lateCancellationFeePercent: z.number().int().nullable().optional(),
+  noShowFeePercent: z.number().int().nullable().optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
 });
@@ -193,14 +207,6 @@ export const PublicVenueSchema = z.object({
   settings: z.object({ maxPartySize: z.number().optional() }).nullable().optional(),
   phone: z.string().optional(),
 });
-
-/**
- * Mirrors the Prisma `DepositType` enum. Exported under this name so the
- * prisma-enum-drift guard (scripts/prisma-enum-drift.mjs) pairs it with the
- * database enum — the inline copy it replaces was invisible to that check
- * and drifted silently by construction (#7310).
- */
-export const DepositTypeSchema = z.enum(["flat", "per_person"]);
 
 export const PublicVenueDepositSchema = z.object({
   enabled: z.boolean(),

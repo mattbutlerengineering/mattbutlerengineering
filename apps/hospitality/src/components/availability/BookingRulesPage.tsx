@@ -22,6 +22,7 @@ import {
   type BookingRulesForm,
 } from "./booking-rules.js";
 import { useDraftGuard } from "./use-draft-guard.js";
+import { DepositPolicyCard } from "./DepositPolicyCard.js";
 import styles from "./ScheduleFormParts.module.css";
 import pageStyles from "./BookingRulesPage.module.css";
 
@@ -49,11 +50,13 @@ export function BookingRulesPage({ onClose }: BookingRulesPageProps) {
   const [form, setForm] = useState<BookingRulesForm>(saved);
   const [failure, setFailure] = useState<string | null>(null);
   const [leaving, setLeaving] = useState(false);
+  const [depositDirty, setDepositDirty] = useState(false);
   const invalid = invalidBookingRules(form);
   const chatAdapter = createBookingRulesChatAdapter({ form, t, setForm });
   const chat = useFormChat(chatAdapter, selectedVenueId);
   const showChat = chat.available && chat.open && selectedVenueId !== null;
-  const dirty = (Object.keys(form) as BookingRulesField[]).some((k) => form[k] !== saved[k]);
+  const rulesDirty = (Object.keys(form) as BookingRulesField[]).some((k) => form[k] !== saved[k]);
+  const dirty = rulesDirty || depositDirty;
 
   /** Saves the draft and offers Undo; false when nothing was saved, with the reason shown. */
   const save = async (): Promise<boolean> => {
@@ -79,7 +82,7 @@ export function BookingRulesPage({ onClose }: BookingRulesPageProps) {
   const guard = useDraftGuard({
     dirty,
     title: t("availabilitySchedules.discard.title"),
-    onSave: invalid.length === 0 ? save : undefined,
+    onSave: rulesDirty && !depositDirty && invalid.length === 0 ? save : undefined,
   });
 
   const saveAndClose = async () => {
@@ -181,13 +184,14 @@ export function BookingRulesPage({ onClose }: BookingRulesPageProps) {
           </Button>
           <Button
             variant="primary"
-            disabled={!dirty || invalid.length > 0}
+            disabled={!rulesDirty || invalid.length > 0}
             isLoading={update.isPending}
             onClick={() => void saveAndClose()}
           >
             {t("availabilitySchedules.save")}
           </Button>
         </div>
+        <DepositPolicyCard key={selectedVenueId ?? "none"} onDirtyChange={setDepositDirty} />
       </div>
       {/* After the page, so its prompt opens above it. */}
       {guard.element}
