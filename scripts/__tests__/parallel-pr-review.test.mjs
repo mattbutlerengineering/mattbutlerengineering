@@ -257,4 +257,11 @@ describe("parallel-pr-review.yml security and hygiene pins", () => {
   it("checks git status --porcelain before posting so a mutating reviewer fails closed", () => {
     expect(wf).toContain("git status --porcelain");
   });
+
+  it("checks for an agent credential before invoking claude-code-action (#3585 keyless CI)", () => {
+    expect(wf).toContain("steps.auth.outputs.has_key == 'true'");
+    expect(wf).toContain(
+      'if [ -n "${ANTHROPIC_API_KEY:-}" ] || [ -n "${CLAUDE_CODE_OAUTH_TOKEN:-}" ]; then'
+    );
+  });
 });
