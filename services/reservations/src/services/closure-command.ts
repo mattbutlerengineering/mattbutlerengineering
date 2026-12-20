@@ -11,7 +11,6 @@ import type {
   ClosureAction,
   ClosureImpact,
   ClosureResult,
-  ClosuresResult,
   CreateClosureBody,
   CreateClosuresBody,
   DateRule,
@@ -52,18 +51,30 @@ import {
 } from "./closure-alongside.js";
 import { withAlongside, withClosure } from "./closure-impact.js";
 import { impactInTransaction } from "./closure-impact-store.js";
-import {
-  inAvailabilityTransaction,
-  Refused,
-  type AvailabilityRefusal,
-  type RefusalIssue,
-} from "./availability-refusal.js";
+import { inAvailabilityTransaction, Refused, type RefusalIssue } from "./availability-refusal.js";
 import { prisma } from "./database.js";
 import { inVenueTransaction } from "./in-venue-transaction.js";
 import { isV2ReadEnabled } from "./availability-snapshot-shared.js";
 import { hasV2WriteDelegates, loadConfigStateV2 } from "./availability-config-v2.js";
 import { v1AlongsideToV2, v1RuleToClosureTargetV2, v1SeenToTargetV2 } from "./closure-impact-v2.js";
 import { commitV2, createClosuresV2, reopenClosureV2 } from "./closure-command-v2.js";
+import type {
+  ClosureCaller,
+  ClosurePostCommit,
+  CreateClosureOutcome,
+  CreateClosuresOutcome,
+  ReopenNotice,
+  ReopenOutcome,
+} from "./closure-command-types.js";
+
+export type {
+  ClosureCaller,
+  ClosurePostCommit,
+  CreateClosureOutcome,
+  CreateClosuresOutcome,
+  ReopenNotice,
+  ReopenOutcome,
+};
 
 /**
  * The closure command (docs/features/venue-availability/architecture.md
@@ -91,16 +102,6 @@ const CLOSURE_RULE_KINDS: ReadonlySet<string> = new Set(["closure", "special_hou
 /** The one kind the Tonight API sends through the closure path: a close-early. */
 export const TONIGHT_RULE_KINDS: ReadonlySet<string> = new Set(["tonight"]);
 
-export interface ClosureCaller {
-  /** Owner, manager or platform admin. Anyone else is a Host. */
-  isManager: boolean;
-  actorId: string;
-  /** Display name snapshotted on the audit row; absent or `null` when the token has none. */
-  actorName?: string | null;
-  /** `"agent"` when the agent made the call with the staff member's token (#12050). */
-  actedVia?: ActedVia | null;
-}
-
 /**
  * One `strands_booking` issue per stranded booking, so the issue count is the true count. Only the
  * first `STRANDED_ISSUE_DETAIL_MAX` carry the booking. `message` never names the guest: the agent
@@ -119,55 +120,11 @@ function strandedIssues(stranded: readonly StrandedReservation[], message: strin
   }));
 }
 
-/**
- * The work a saved closure owes once its transaction commits (`closure-effects.ts` runs it): SSE
- * and reminder re-timing for its cancels and moves, refund jobs, guest notices. Decided here, from
- * what the save stores on its audit row, so a fresh save, its replay and a retried post-commit
- * step do the same work. Internal to this service: never part of an HTTP answer.
- */
-export interface ClosurePostCommit {
-  venueId: string;
-  ruleId: string;
-  /** Outcomes carried in from the series this save replaced: that save told and refunded them. */
-  carried: string[];
-  /** The save cancelled a booking, so its deposits may be owed back. */
-  refunds: boolean;
-  /** Guests an edit gave their date back to and chose to tell (#8413), on the removed closure. */
-  givenBack: GivenBackGuests | null;
-}
-
-/** The reopen notice a reopen owes once it commits (#7523), to the guests the closure cancelled. */
-export interface ReopenNotice {
-  venueId: string;
-  ruleId: string;
-  /** A one-date reopen: only the guests on this date. */
-  date?: string;
-}
-
 /** A saved closure's answer and the work it owes after commit; `null` when it owes none. */
 interface Saved {
   result: ClosureResult;
   postCommit: ClosurePostCommit | null;
 }
-
-export type CreateClosureOutcome =
-  | ({ kind: "saved" } & Saved)
-  | Extract<
-      AvailabilityRefusal,
-      {
-        kind:
-          | "not_found"
-          | "forbidden"
-          | "too_long"
-          | "version_conflict"
-          | "key_reused"
-          | "closure_exists"
-          | "invalid"
-          | "decision_required"
-          | "invalid_decision"
-          | "move_unavailable";
-      }
-    >;
 
 type Refusal = Exclude<CreateClosureOutcome, { kind: "saved" }>;
 
@@ -734,10 +691,6 @@ export async function createClosure(
   }
 }
 
-export type CreateClosuresOutcome =
-  | { kind: "saved"; result: ClosuresResult; postCommit: ClosurePostCommit[] }
-  | Exclude<CreateClosureOutcome, { kind: "saved" }>;
-
 /**
  * Several closures in one transaction (ux.md F6, "Add special date"). Each item commits exactly
  * as `createClosure` would, in order, from the version the one before it left, so a booking's
@@ -844,12 +797,6 @@ async function requireAuthor(
   });
   if (saved?.actorId !== actorId) throw new Refused({ kind: "forbidden" });
 }
-
-export type ReopenOutcome =
-  | { kind: "reopened"; result: ReopenResult; notice: ReopenNotice | null }
-  | { kind: "not_found" }
-  | { kind: "forbidden" }
-  | Extract<Refusal, { kind: "invalid" | "version_conflict" }>;
 
 /**
  * Removing a one-date edit hands its date back to the series, which can close a day the edit kept

@@ -22,7 +22,7 @@ import type {
 import { STRANDED_ISSUE_DETAIL_MAX } from "@mbe/types";
 import type { Prisma, PrismaClient } from "../generated/prisma/index.js";
 import { findStrandedReservationsV2 } from "./availability-config-checks.js";
-import { futureBookings, refuseSeriesChanged } from "./availability-config.js";
+import { futureBookings, refuseSeriesChanged } from "./availability-config-shared.js";
 import {
   commitSaveV2,
   loadConfigStateV2,
@@ -42,7 +42,7 @@ import type {
   CreateClosuresOutcome,
   ReopenNotice,
   ReopenOutcome,
-} from "./closure-command.js";
+} from "./closure-command-types.js";
 import { givenBackGuestsV2, type GivenBackGuests } from "./closure-given-back.js";
 import {
   impactInTransactionV2,

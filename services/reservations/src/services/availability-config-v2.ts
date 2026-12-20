@@ -47,18 +47,19 @@ import {
 } from "./availability-config-checks.js";
 import type { ReferenceIssue } from "./availability-config-plan.js";
 import { createStepTrace, type StepTrace } from "./availability-config-timing.js";
+import type { LegacyNotes } from "./availability-config-state.js";
 import {
   detailData,
   futureBookings,
   refuseStale,
   toDbDate,
-  type LegacyNotes,
   type SavedChange,
   type SaveOutcome,
+  type SavePrepared,
+  type SaveVersion,
   type StoreClient,
   type StoreDb,
-} from "./availability-config.js";
-import type { SavePrepared, SaveVersion } from "./availability-commit.js";
+} from "./availability-config-shared.js";
 import { civilDateIn, planVenueMigration } from "./availability-migration.js";
 import { scopeIncludes } from "./availability-preview.js";
 import {

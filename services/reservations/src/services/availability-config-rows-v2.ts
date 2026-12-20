@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { addDays, foldV1ToV2 } from "@mbe/availability";
 import type {
   AvailabilityBlock,
@@ -272,6 +273,7 @@ export async function writeInitialV2Config(
   const folded = foldV1ToV2(v1Config, {
     today,
     horizonEnd: addDays(today, 366),
+    newId: (prefix) => `${prefix}_${randomUUID()}`,
     nowIso: now.toISOString(),
   }).config;
   await writeConfigDiffV2(

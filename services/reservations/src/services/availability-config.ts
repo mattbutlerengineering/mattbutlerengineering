@@ -1,9 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { addDays, expandSectionRules, resolveDay, type ConfigIssue } from "@mbe/availability";
-import { CONFLICT_CHANGES_MAX } from "@mbe/types";
 import type {
   AvailabilityChangeDetail,
-  AvailabilityChangeSummary,
   AvailabilityConfig,
   AvailabilityConfigSource,
   AvailabilityDaySummary,
@@ -11,7 +9,6 @@ import type {
   PutAvailabilityConfigBody,
   StrandedReservation,
 } from "@mbe/types";
-import type { Prisma, PrismaClient, ReservationStatus } from "../generated/prisma/index.js";
 import { inVenueTransaction } from "./in-venue-transaction.js";
 import {
   affectedRange,
@@ -29,21 +26,16 @@ import {
 } from "./availability-config-checks.js";
 import { createStepTrace, type StepTrace } from "./availability-config-timing.js";
 import type { AvailabilityRefusal } from "./availability-refusal.js";
-import { configSavedDetail, readDetail } from "./availability-change-detail.js";
-import {
-  readStoredConfig,
-  type ConfigRowConflict,
-  type ConfigRowDb,
-} from "./availability-config-rows.js";
+import { configSavedDetail } from "./availability-change-detail.js";
+import { readStoredConfig, type ConfigRowConflict } from "./availability-config-rows.js";
 import { civilDateIn, planVenueMigration } from "./availability-migration.js";
 import { planPreview, type PreviewPlan } from "./availability-preview.js";
 import type { ConfigState, LegacyNotes } from "./availability-config-state.js";
+import { futureBookings, type StoreClient, type StoreDb } from "./availability-config-shared.js";
 import { prisma } from "./database.js";
 import { onActivePlanWhere } from "./bookable-tables.js";
 import { loadDateRuleIds } from "./date-rule-ids.js";
 import { loadSectionIndex, type SectionIndex } from "./section-index.js";
-import { NOT_BOOKED_STATUSES } from "./slot-rules.js";
-import type { V2RowDb } from "./availability-fold-migration.js";
 import { isV2ReadEnabled } from "./availability-snapshot-shared.js";
 import { projectV2ToV1 } from "./availability-project-v2-to-v1.js";
 import {
@@ -71,21 +63,18 @@ import {
  * and the first save writes the whole derived config as rows.
  */
 
-export type StoreDb = ConfigRowDb &
-  Pick<
-    PrismaClient,
-    | "venue"
-    | "reservation"
-    | "availabilityChange"
-    | "table"
-    | "floorPlanSection"
-    | "closureOutcome"
-    | "$executeRaw"
-  > &
-  Partial<V2RowDb>;
-export type StoreClient = Pick<PrismaClient, "$transaction">;
-
 export type { ConfigState, LegacyNotes } from "./availability-config-state.js";
+export {
+  futureBookings,
+  refuseSeriesChanged,
+  stillToServeWhere,
+  toDbDate,
+  toSummary,
+  type SavedChange,
+  type SaveOutcome,
+  type StoreClient,
+  type StoreDb,
+} from "./availability-config-shared.js";
 
 const hasRegularSchedule = (config: AvailabilityConfig): boolean =>
   config.schedules.some((s) => s.isRegular && !s.archivedAt);
@@ -375,163 +364,6 @@ export function writePlan(
   };
 }
 
-/** What `commitSave` returns: every refusal is thrown, so the transaction rolls back with it. */
-export type SavedChange = { kind: "saved"; version: number; changeId: string };
-
-export type SaveOutcome =
-  | SavedChange
-  | Extract<
-      AvailabilityRefusal,
-      { kind: "version_conflict" | "not_found" | "invalid" | "stranded" }
-    >;
-
-/**
- * How long after its start a PENDING/CONFIRMED booking still counts as a late guest rather than
- * a seated party. A reservation has no seated state, so a party that started longer ago than
- * this is treated as seated and left out (Owner decision on #7685, "late guests only").
- */
-const LATE_GUEST_GRACE_MINUTES = 30;
-
-/**
- * Bookings a change can still affect at `now`: those starting later, and late guests: PENDING or
- * CONFIRMED bookings that started within the grace window and have not ended.
- */
-export function stillToServeWhere(now: Date) {
-  const graceStart = new Date(now.getTime() - LATE_GUEST_GRACE_MINUTES * 60_000);
-  return {
-    OR: [
-      { startTime: { gte: now } },
-      {
-        status: { in: ["PENDING", "CONFIRMED"] as ReservationStatus[] },
-        startTime: { gte: graceStart },
-        endTime: { gt: now },
-      },
-    ],
-  };
-}
-
-/** Future, still-booked reservations: the ones a change could strand. */
-export async function futureBookings(
-  db: StoreDb,
-  venueId: string,
-  today: string,
-  now: Date
-): Promise<BookedReservation[]> {
-  return db.reservation.findMany({
-    where: {
-      venueId,
-      // From yesterday's service day: a service running past midnight is still
-      // yesterday's (ADR-029), and `stillToServeWhere` keeps the scan to bookings not yet over.
-      date: { gte: new Date(`${addDays(today, -1)}T00:00:00.000Z`) },
-      ...stillToServeWhere(now),
-      status: { notIn: [...NOT_BOOKED_STATUSES] },
-    },
-    select: {
-      id: true,
-      tableId: true,
-      startTime: true,
-      partySize: true,
-      date: true,
-      guestName: true,
-    },
-  });
-}
-
-const CHANGE_SUMMARY_SELECT = {
-  id: true,
-  actorId: true,
-  at: true,
-  kind: true,
-  summary: true,
-  summaryDetail: true,
-} as const;
-
-/** The audit row as the wire names it; `detail` only when the row has a readable one. */
-export const toSummary = (row: {
-  id: string;
-  actorId: string;
-  at: Date;
-  kind: string;
-  summary: string;
-  summaryDetail?: unknown;
-}): AvailabilityChangeSummary => {
-  const detail = readDetail(row.summaryDetail);
-  return {
-    id: row.id,
-    actorId: row.actorId,
-    at: row.at.toISOString(),
-    kind: row.kind,
-    summary: row.summary,
-    ...(detail ? { detail } : {}),
-  };
-};
-
-/**
- * Refuses a save whose draft is on `expectedVersion`. The changes are ordered by the version they
- * produced, never by `at`: `at` is stamped before the venue row lock is taken, so a change that waited
- * on the lock can commit a higher version with an older `at`.
- */
-export async function refuseStale(
-  db: StoreDb,
-  venueId: string,
-  expectedVersion: number
-): Promise<Extract<AvailabilityRefusal, { kind: "version_conflict" | "not_found" }>> {
-  const exists = await db.venue.findUnique({
-    where: { id: venueId },
-    select: { id: true, availabilityVersion: true },
-  });
-  if (!exists) return { kind: "not_found" };
-  const currentVersion = exists.availabilityVersion;
-  // Read before the changes: a save landing between the two reads makes the newest change newer than
-  // this version, so an Overwrite against it is refused again, never applied over a change unnamed.
-  // Bounded by `take`, on the (venue, version) index, however far behind the draft is.
-  const since = await db.availabilityChange.findMany({
-    where: { venueId, version: { gt: expectedVersion } },
-    orderBy: { version: "desc" },
-    take: CONFLICT_CHANGES_MAX,
-    select: CHANGE_SUMMARY_SELECT,
-  });
-  // Rows from before changes recorded their version cannot be placed after the draft; the newest by
-  // `at` still names a winner, and `total` below still counts them.
-  const winner = since[0] ?? (await newestChange(db, venueId));
-  const total = currentVersion - expectedVersion;
-  return {
-    kind: "version_conflict",
-    currentVersion,
-    winningChange: winner && toSummary(winner),
-    // A draft ahead of the venue (`total < 1`) has nothing to name.
-    ...(total >= 1 ? { changesSince: { total, changes: since.map(toSummary) } } : {}),
-  };
-}
-
-/** The latest change by the version it produced; rows without one (older) come after, by `at`. */
-function newestChange(db: StoreDb, venueId: string) {
-  return db.availabilityChange.findFirst({
-    where: { venueId },
-    orderBy: [{ version: { sort: "desc", nulls: "last" } }, { at: "desc" }],
-    select: CHANGE_SUMMARY_SELECT,
-  });
-}
-
-/**
- * Refuses a save that already won its compare-and-set on `committedVersion` but must still be
- * answered as stale (a series a teammate changed since the draft read it). The transaction has
- * bumped the version and is about to roll that back, so the venue's version here is not one that
- * will exist: report `committedVersion`, and name the latest change under it.
- */
-export async function refuseSeriesChanged(
-  db: StoreDb,
-  venueId: string,
-  committedVersion: number
-): Promise<Extract<AvailabilityRefusal, { kind: "version_conflict" }>> {
-  const winner = await newestChange(db, venueId);
-  return {
-    kind: "version_conflict",
-    currentVersion: committedVersion,
-    winningChange: winner && toSummary(winner),
-  };
-}
-
 /** A unique-constraint refusal as the 422 a client can act on, addressed into the next config. */
 export function conflictIssue(
   error: ConfigRowConflict,
@@ -555,13 +387,6 @@ export function conflictIssue(
     ],
   };
 }
-
-export const toDbDate = (d: string | null): Date | null =>
-  d ? new Date(`${d}T00:00:00.000Z`) : null;
-
-/** The audit row's `summary_detail` column: written when there is a detail, left NULL otherwise. */
-export const detailData = (detail: AvailabilityChangeDetail | null) =>
-  detail ? { summaryDetail: detail as unknown as Prisma.InputJsonValue } : {};
 
 // ── Preview ─────────────────────────────────────────────────────────────────
 

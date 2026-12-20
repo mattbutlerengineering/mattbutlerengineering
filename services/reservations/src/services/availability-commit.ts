@@ -1,7 +1,9 @@
+import { randomUUID } from "node:crypto";
 import { addDays, foldV1ToV2, projectLegacyOperatingHours } from "@mbe/availability";
 import type {
   AvailabilityChangeDetail,
   AvailabilityConfig,
+  AvailabilityConfigV2,
   PutAvailabilityConfigBody,
 } from "@mbe/types";
 import type { Prisma } from "../generated/prisma/index.js";
@@ -33,24 +35,30 @@ import {
   saveAvailabilityConfigV2,
 } from "./availability-config-v2.js";
 import {
-  conflictIssue,
   detailData,
   futureBookings,
+  refuseStale,
+  toDbDate,
+  type SavedChange,
+  type SaveOutcome,
+  type SavePrepared,
+  type SaveVersion,
+  type StoreClient,
+  type StoreDb,
+} from "./availability-config-shared.js";
+import {
+  conflictIssue,
   getAvailabilityConfig,
   listAvailabilityDays,
   loadConfigState,
   planSave,
   previewAvailabilityConfig,
-  refuseStale,
-  toDbDate,
   writePlan,
   type ConfigState,
-  type SavedChange,
-  type SaveOutcome,
   type SavePlan,
-  type StoreClient,
-  type StoreDb,
 } from "./availability-config.js";
+
+export type { SaveVersion };
 
 /**
  * The one save path of the availability store (docs/features/venue-availability/
@@ -84,18 +92,6 @@ type SaveSource =
 /** What a save commits: the row operations, and how its audit row reads. */
 export type SaveRequest = SaveSource & SaveRequestFields;
 
-/** What a request's `prepare` adds to the audit row once the plan is known. */
-export interface SavePrepared {
-  /** Merged into the audit row's `inverse` (a Tonight change's replay key). */
-  inverseMeta?: Record<string, unknown>;
-  summary?: string;
-  detail?: AvailabilityChangeDetail | null;
-  /** Replaces the plan's affected dates (a one-date reopen links to its day). */
-  range?: { from: string | null; to: string | null };
-  /** Whether guests were told; the column's default when absent. */
-  notifiedGuests?: boolean;
-}
-
 type WritePlan = Extract<SavePlan, { kind: "write" }>;
 
 interface SaveRequestFields {
@@ -126,12 +122,6 @@ interface SaveRequestFields {
   /** Runs in the save transaction once the audit row exists. */
   afterChange?: (tx: StoreDb, changeId: string) => Promise<void>;
 }
-
-/**
- * `{ expected }` is a compare-and-set a stale draft is refused at; `{ current: true }` bumps
- * unconditionally, for a command that takes no `expectedVersion` (ending Tonight, #8121).
- */
-export type SaveVersion = { expected: number } | { current: true };
 
 /** Takes the venue row lock by bumping `availabilityVersion`; answers the version it reached. */
 async function bumpVersion(tx: StoreDb, venueId: string, version: SaveVersion) {
@@ -323,11 +313,27 @@ export async function saveAvailabilityConfig(
               now,
             });
             if (v1Plan.kind !== "write") return refuse(v1Plan);
-            const folded = foldV1ToV2(v1Plan.next, {
+            const existingWssByKey = new Map(
+              stateV2.stored.weeklyScheduleServices.map((r) => [
+                `${r.weeklyScheduleId}:${r.venueServiceId}:${r.weekday}`,
+                r.id,
+              ])
+            );
+            const foldedRaw = foldV1ToV2(v1Plan.next, {
               today,
               horizonEnd: addDays(today, 366),
+              newId: (prefix) => `${prefix}_${randomUUID()}`,
               nowIso: now.toISOString(),
             }).config;
+            const folded: AvailabilityConfigV2 = {
+              ...foldedRaw,
+              weeklyScheduleServices: foldedRaw.weeklyScheduleServices.map((r) => {
+                const existingId = existingWssByKey.get(
+                  `${r.weeklyScheduleId}:${r.venueServiceId}:${r.weekday}`
+                );
+                return existingId ? { ...r, id: existingId } : r;
+              }),
+            };
             return {
               next: folded,
               kind: "config",
