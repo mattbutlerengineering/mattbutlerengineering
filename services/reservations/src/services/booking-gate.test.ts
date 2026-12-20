@@ -1,6 +1,4 @@
-import * as availability from "@mbe/availability";
 import { describe, expect, it, vi } from "vitest";
-import { resetShadowTallies } from "./shadow-summary.js";
 import type { LoadSnapshotOptions } from "./availability-snapshot.js";
 import {
   gateProblem,
@@ -147,32 +145,6 @@ const booked = (id: string, start: Date) => ({
 describe("judgeBooking", () => {
   it("accepts a seating inside the resolved service", async () => {
     expect(await judgeBooking(fakeDb(), request(), NOW)).toEqual({ kind: "ok" });
-  });
-
-  it("counts every judge shadow comparison and mismatch into one summary line", async () => {
-    resetShadowTallies();
-    vi.useFakeTimers({ toFake: ["setTimeout"] });
-    const info = vi.spyOn(console, "info").mockImplementation(() => {});
-    const spy = vi
-      .spyOn(availability, "shadowJudge")
-      .mockImplementation((snap, req, now, onMismatch, _run, _facts, onCompared) => {
-        onCompared?.();
-        onCompared?.();
-        onMismatch({ legacy: { kind: "ok" }, reason: "x" });
-        return availability.judge(snap, req, now);
-      });
-    const outcome = await judgeBooking(fakeDb(), request(), NOW, { warn: vi.fn() });
-    vi.advanceTimersByTime(60_000);
-    expect(outcome).toEqual({ kind: "ok" });
-    expect(JSON.parse(String(info.mock.calls[0]?.[0]))).toMatchObject({
-      msg: "availability_pipeline_shadow_summary",
-      caller: "assert_bookable",
-      compared: 2,
-      mismatched: 1,
-    });
-    spy.mockRestore();
-    info.mockRestore();
-    vi.useRealTimers();
   });
 
   it("refuses a time outside every service as outside-availability", async () => {
@@ -386,9 +358,10 @@ describe("judgeBooking on a venue that never set hours", () => {
 
   it("still refuses an online booking, as listing offers nothing", async () => {
     const outcome = await judgeBooking(fakeDb({ legacyHours: null }), request(), NOW, logger());
+    // Gate 3 (resolve_day): a day with zero services stops with `closed` (ADR-037).
     expect(outcome).toEqual({
       kind: "rejected",
-      rejection: { code: "outside-availability", reason: "outside_service" },
+      rejection: { code: "outside-availability", reason: "closed" },
     });
   });
 
@@ -415,9 +388,10 @@ describe("judgeBooking on a venue that never set hours", () => {
 
   it("refuses a staff booking when the hours exist but cannot be read (not 'never set')", async () => {
     const db = fakeDb({ legacyHours: { version: 9, weekly: {} } });
+    // Gate 3 (resolve_day): unreadable hours resolve to zero services -> `closed` (ADR-037).
     expect(await judgeBooking(db, request({ channel: "phone" }), NOW, logger())).toEqual({
       kind: "rejected",
-      rejection: { code: "outside-availability", reason: "outside_service" },
+      rejection: { code: "outside-availability", reason: "closed" },
     });
   });
 });

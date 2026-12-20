@@ -6,10 +6,17 @@ import {
   checkTableConflict,
   estimateDuration,
   filterSuitableTables,
-  isSlotInBookingWindow,
   parseOperatingHours,
+  venueLocalDateString,
+  type BookingWindow,
   type TableFilter,
 } from "../services/slot-rules.js";
+
+function inLegacyBookingWindow(slotStart: Date, window: BookingWindow): boolean {
+  if (slotStart < window.earliest) return false;
+  if (window.latestLocalDate === null) return true;
+  return venueLocalDateString(slotStart, window.ianaTimezone) <= window.latestLocalDate;
+}
 
 /**
  * The pre-engine `generateTimeSlots` loop, frozen as a test oracle for the SC
@@ -81,7 +88,7 @@ export function legacyTimeSlots(
   const slots: TimeSlot[] = [];
   for (let minutes = toMinutes(schedule.open); minutes <= lastSeating; minutes += interval) {
     const start = createDateTimeFromMinutes(date, minutes, venue.ianaTimezone);
-    if (!isSlotInBookingWindow(start, window)) continue;
+    if (!inLegacyBookingWindow(start, window)) continue;
     const end = new Date(start.getTime() + duration * 60 * 1000);
     const free = suitable
       .filter((t) => !checkTableConflict(t.id, start, end, [], [], now))

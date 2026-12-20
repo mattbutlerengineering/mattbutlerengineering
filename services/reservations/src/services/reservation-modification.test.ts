@@ -264,7 +264,7 @@ describe("modifyReservation", () => {
   });
 });
 
-describe("booking window on guest modify (#6560)", () => {
+describe("booking window on guest modify (ADR-037 gate 2)", () => {
   const DAY_MS = 24 * 60 * 60 * 1000;
   const iso = (offsetDays: number): string =>
     new Date(Date.now() + offsetDays * DAY_MS).toISOString();
@@ -278,22 +278,28 @@ describe("booking window on guest modify (#6560)", () => {
     } as never);
   });
 
-  it("rejects a move into the past with 422 BOOKING_WINDOW_VIOLATION", async () => {
+  it("surfaces Gate 2's 422 outside-availability refusal from moveReservationToHold", async () => {
+    const rejection = {
+      code: "outside-availability" as const,
+      reason: "booking_closed" as const,
+      message: "Requested time is outside the venue's booking window",
+    };
+    vi.mocked(moveReservationToHold).mockResolvedValueOnce({
+      success: false,
+      error: rejection.message,
+      errorCode: "NOT_BOOKABLE",
+      rejection,
+    });
+
     const result = await modifyHeld(makeReservation(), { startTime: iso(-1) });
 
-    expect(result.success).toBe(false);
-    if (!result.success) {
-      expect(result.status).toBe(422);
-      expect(result.code).toBe("BOOKING_WINDOW_VIOLATION");
-    }
-    expect(moveReservationToHold).not.toHaveBeenCalled();
-  });
-
-  it("rejects a move past maxAdvanceBooking", async () => {
-    const result = await modifyHeld(makeReservation(), { startTime: iso(60) });
-
-    expect(result.success).toBe(false);
-    expect(moveReservationToHold).not.toHaveBeenCalled();
+    expect(result).toMatchObject({
+      success: false,
+      status: 422,
+      code: "NOT_BOOKABLE",
+      rejection,
+    });
+    expect(moveReservationToHold).toHaveBeenCalled();
   });
 
   it("allows a move inside the window", async () => {

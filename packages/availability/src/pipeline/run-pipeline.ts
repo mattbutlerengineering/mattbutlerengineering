@@ -1,6 +1,7 @@
 import { localDateTimeOf, serviceDayInstant } from "../instant.js";
 import {
   resolveDaySummary,
+  type AvailabilitySnapshot,
   type ResolvedClosure,
   type ResolvedDaySummary,
 } from "../resolve-day.js";
@@ -8,17 +9,25 @@ import { pacingRefusal } from "../slot-rules.js";
 import {
   closesSeating,
   containing,
-  keptThroughClosure,
-  owningServiceDay,
+  keptThroughClosureWith,
+  owningServiceDayWith,
   plannedDay,
   seatingMinutes,
   tableVerdict,
   type BookingRequest,
   type BookingSnapshot,
+  type DayResolver,
 } from "../slots.js";
-import type { TraceWindow } from "../trace-day.js";
 import type { ResolvedService, ServiceDate } from "../types.js";
 import { GATES, type GateId, type ReasonCode, type SoftCode } from "./reason-codes.js";
+
+/** The booking window a guest is held to, supplied by the caller (it is a venue setting). */
+export interface TraceWindow {
+  /** Earliest bookable instant (inclusive). */
+  earliest: Date;
+  /** Last bookable venue-local date, inclusive; null = unbounded. */
+  latestLocalDate: string | null;
+}
 
 /**
  * The availability pipeline (ADR-037): one request through eight gates, in
@@ -198,8 +207,8 @@ function guestAccess({ facts }: Context): GateOutcome {
 function capacity({ snapshot, day, minute, request, now, service }: Context): GateOutcome {
   const sectionFact: GateFacts = request.sectionId ? { sectionId: request.sectionId } : {};
   const tableIssue = tableVerdict(snapshot, day, minute, request, now);
-  if (tableIssue?.kind === "hard") {
-    return stop("no_table", { tableIssue: tableIssue.reason, ...sectionFact });
+  if (tableIssue) {
+    return stop("no_table", { tableIssue, ...sectionFact });
   }
   const refusal = pacingRefusal(
     request.start,
@@ -237,16 +246,26 @@ function buildContext(
   snapshot: BookingSnapshot,
   request: BookingRequest,
   now: Date,
-  facts: PipelineFacts
+  facts: PipelineFacts,
+  resolveResolved: DayResolver,
+  resolvePlanned: DayResolver
 ): Context {
-  const owner = owningServiceDay(snapshot, request.start);
+  const owner = owningServiceDayWith(snapshot.timezone, request.start, resolvePlanned);
   // No planned service covers the instant: judge it on its own calendar date.
   const local = localDateTimeOf(request.start, snapshot.timezone);
   const serviceDate = owner?.serviceDate ?? local.date;
   const minute = owner?.minute ?? local.minute;
-  const resolved = resolveDaySummary(snapshot, serviceDate);
-  const kept = owner !== undefined && keptThroughClosure(snapshot, request, serviceDate);
-  const planned = kept ? plannedDay(snapshot, serviceDate) : undefined;
+  const resolved = resolveResolved(serviceDate);
+  const kept =
+    owner !== undefined &&
+    keptThroughClosureWith(
+      snapshot.timezone,
+      request,
+      serviceDate,
+      resolveResolved,
+      resolvePlanned
+    );
+  const planned = kept ? resolvePlanned(serviceDate) : undefined;
   const day = planned
     ? { ...resolved, services: planned.services, bookingOpen: planned.bookingOpen }
     : resolved;
@@ -270,14 +289,15 @@ function buildContext(
 
 const isSoft = (step: GateStep): step is GateStep & { code: SoftCode } => step.status === "soft";
 
-/** Run one request through the eight gates. Pure: no database, framework or clock. */
-export function runPipeline(
+function evaluatePipeline(
   snapshot: BookingSnapshot,
   request: BookingRequest,
   now: Date,
-  facts: PipelineFacts = {}
+  facts: PipelineFacts,
+  resolveResolved: DayResolver,
+  resolvePlanned: DayResolver
 ): PipelineResult {
-  const context = buildContext(snapshot, request, now, facts);
+  const context = buildContext(snapshot, request, now, facts, resolveResolved, resolvePlanned);
   const steps = GATES.reduce<GateStep[]>((done, gate, i) => {
     const stopped = done.some((s) => s.status === "stop");
     const outcome: GateOutcome = stopped
@@ -317,4 +337,61 @@ export function runPipeline(
     code: firstSoft.code,
     stoppedAt: firstSoft.index,
   };
+}
+
+/**
+ * Returns a snapshot-scoped pipeline runner that caches per-service-day
+ * resolved and planned summaries across many requests against the same
+ * immutable snapshot (e.g. slot listing, day trace, stranding preview).
+ * Cache lifetime is strictly the returned closure.
+ */
+export function createPipeline(
+  snapshot: BookingSnapshot
+): (request: BookingRequest, now: Date, facts?: PipelineFacts) => PipelineResult {
+  const plannedSnapshot: AvailabilitySnapshot = {
+    ...snapshot,
+    config: {
+      ...snapshot.config,
+      dateRules: snapshot.config.dateRules.filter(
+        (r) => r.kind !== "closure" && r.kind !== "tonight"
+      ),
+    },
+  };
+  const resolvedCache = new Map<ServiceDate, ResolvedDaySummary>();
+  const plannedCache = new Map<ServiceDate, ResolvedDaySummary>();
+  const resolveResolved: DayResolver = (d) => {
+    let hit = resolvedCache.get(d);
+    if (!hit) {
+      hit = resolveDaySummary(snapshot, d);
+      resolvedCache.set(d, hit);
+    }
+    return hit;
+  };
+  const resolvePlanned: DayResolver = (d) => {
+    let hit = plannedCache.get(d);
+    if (!hit) {
+      hit = resolveDaySummary(plannedSnapshot, d);
+      plannedCache.set(d, hit);
+    }
+    return hit;
+  };
+  return (request, now, facts = {}) =>
+    evaluatePipeline(snapshot, request, now, facts, resolveResolved, resolvePlanned);
+}
+
+/** Run one request through the eight gates. Pure: no database, framework or clock. */
+export function runPipeline(
+  snapshot: BookingSnapshot,
+  request: BookingRequest,
+  now: Date,
+  facts: PipelineFacts = {}
+): PipelineResult {
+  return evaluatePipeline(
+    snapshot,
+    request,
+    now,
+    facts,
+    (d) => resolveDaySummary(snapshot, d),
+    (d) => plannedDay(snapshot, d)
+  );
 }

@@ -3,12 +3,8 @@ import {
   expandSectionRules,
   filterSuitableCombinations,
   filterSuitableTables,
-  judge,
   listSlots,
   runPipeline,
-  shadowJudge,
-  shadowListSlots,
-  shadowTraceDay,
   traceDay,
   type BookingSnapshot,
   type EngineTable,
@@ -166,15 +162,7 @@ describe("Section preference in table fit (#10485)", () => {
     expect(pipe.stoppedAt).toBe(8);
     const gate8 = pipe.steps.find((s) => s.gate === "capacity");
     expect(gate8?.facts.sectionId).toBe("sec-patio");
-
-    // Legacy judge agrees
-    expect(
-      judge(
-        snap,
-        { start: SLOT_1800, partySize: 2, channel: "online", sectionId: "sec-patio" },
-        NOW
-      )
-    ).toEqual({ kind: "hard", reason: "conflict" });
+    expect(gate8?.facts.tableIssue).toBe("conflict");
   });
 
   it("includes combinations only when all constituent tables belong to the named section", () => {
@@ -207,19 +195,6 @@ describe("Section preference in table fit (#10485)", () => {
 
   it("rejects a named table or combination outside the requested section", () => {
     const snap = makeSnapshot({ combinations: [CROSS_SECTION_COMBO] });
-
-    const wrongTableJudge = judge(
-      snap,
-      {
-        start: SLOT_1800,
-        partySize: 2,
-        channel: "online",
-        tableId: "main-1",
-        sectionId: "sec-patio",
-      },
-      NOW
-    );
-    expect(wrongTableJudge).toEqual({ kind: "hard", reason: "table_unavailable" });
 
     const wrongTablePipe = runPipeline(
       snap,
@@ -294,7 +269,7 @@ describe("Section preference in table fit (#10485)", () => {
     expect(pipe.steps.find((s) => s.gate === "capacity")?.facts.sectionId).toBe("sec-patio");
   });
 
-  it("maintains shadow equality across judge, listSlots, and traceDay with sectionId", () => {
+  it("agrees across runPipeline, listSlots, and traceDay with sectionId", () => {
     const snap = makeSnapshot({
       combinations: [PATIO_COMBO, CROSS_SECTION_COMBO],
       reservations: [
@@ -307,31 +282,20 @@ describe("Section preference in table fit (#10485)", () => {
         },
       ],
     });
-    const mismatches: string[] = [];
 
     for (const sectionId of [undefined, "sec-patio", "sec-main", "sec-unknown"]) {
       for (const partySize of [2, 6]) {
-        shadowListSlots(
+        const listed = listSlots(snap, DAY, partySize, "online", NOW, sectionId);
+        const traced = traceDay(snap, DAY, { partySize, now: NOW, channel: "online", sectionId });
+        const pipe = runPipeline(
           snap,
-          DAY,
-          partySize,
-          "online",
-          NOW,
-          (m) => mismatches.push(`list:${sectionId ?? "any"}:${partySize}:${m.reason}`),
-          undefined,
-          undefined,
-          sectionId
+          { start: SLOT_1800, partySize, channel: "online", ...(sectionId ? { sectionId } : {}) },
+          NOW
         );
-        shadowTraceDay(snap, DAY, { partySize, now: NOW, channel: "online", sectionId }, (m) =>
-          mismatches.push(`trace:${sectionId ?? "any"}:${partySize}:${m.reason}`)
-        );
-        shadowJudge(snap, { start: SLOT_1800, partySize, channel: "online", sectionId }, NOW, (m) =>
-          mismatches.push(`judge:${sectionId ?? "any"}:${partySize}:${m.reason}`)
-        );
+        expect(listed[0]?.available).toBe(pipe.outcome === "available");
+        expect(traced.times[0]?.outcome === "bookable").toBe(pipe.outcome === "available");
       }
     }
-
-    expect(mismatches).toEqual([]);
 
     // traceDay with sectionId reports no_suitable_table when section has no fitting table
     const trace = traceDay(snap, DAY, {

@@ -42,10 +42,6 @@ vi.mock("../services/table-venue.js", async (importOriginal) => ({
 vi.mock("../services/availability.js", () => ({
   availabilityService: { fetchConflictData: vi.fn(), findBestTable: vi.fn() },
 }));
-vi.mock("../services/slot-rules.js", async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  isSlotInBookingWindow: vi.fn(),
-}));
 vi.mock("../services/guest-reliability.js", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   assessMemberWindowAccess: vi.fn(),
@@ -91,7 +87,6 @@ import { bookSlot } from "../services/book-slot.js";
 import { assertBookable } from "../services/assert-bookable.js";
 import { isTableInVenue, loadTableFit } from "../services/table-venue.js";
 import { availabilityService } from "../services/availability.js";
-import { isSlotInBookingWindow } from "../services/slot-rules.js";
 import { assessMemberWindowAccess } from "../services/guest-reliability.js";
 import { venueService } from "../services/venue.js";
 import { defaultRebookDeps } from "../services/manage-rebook-deps.js";
@@ -165,7 +160,6 @@ const problem = (status: number, title: string, detail: string, extra: object = 
 const FOREIGN_TABLE = "The requested table does not belong to this venue";
 const SLOT_CONFLICT = "Time slot has a conflict with an existing reservation or hold";
 const PARTY = "Party size 9 exceeds table capacity of 4";
-const WINDOW = "Requested time is outside the venue's booking window";
 const CHANGED_MEANWHILE = "Reservation changed meanwhile; reload and retry";
 
 const slotRefuses = (conflict: object) =>
@@ -223,7 +217,6 @@ beforeEach(() => {
     holds: [],
   } as never);
   vi.mocked(availabilityService.findBestTable).mockResolvedValue({ id: "table_1" } as never);
-  vi.mocked(isSlotInBookingWindow).mockReset().mockReturnValue(true);
   vi.mocked(assessMemberWindowAccess).mockReturnValue({ suspended: false } as never);
   vi.mocked(verifiedMember).mockResolvedValue(null);
   vi.mocked(prisma.venue.findUnique).mockResolvedValue({
@@ -460,11 +453,6 @@ describe("POST /api/v1/holds", () => {
     });
   });
 
-  it("409 outside the booking window", async () => {
-    vi.mocked(isSlotInBookingWindow).mockReturnValue(false);
-    expect(await create()).toEqual({ status: 409, body: problem(409, "Conflict", WINDOW) });
-  });
-
   it("403 for a foreign table", async () => {
     foreignTable();
     expect(await create({ tableId: "table_9" })).toEqual({
@@ -531,11 +519,6 @@ describe("POST /public/v1/venues/:slug/holds", () => {
   it("409, not 404, for a venue row that is missing", async () => {
     vi.mocked(prisma.venue.findUnique).mockResolvedValue(null);
     expect(await create()).toEqual(unavailable("Venue not found"));
-  });
-
-  it("409 outside the booking window", async () => {
-    vi.mocked(isSlotInBookingWindow).mockReturnValue(false);
-    expect(await create()).toEqual(unavailable(WINDOW));
   });
 
   it("409 when no table is free", async () => {

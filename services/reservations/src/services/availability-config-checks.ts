@@ -1,9 +1,9 @@
-import { createJudge, judge } from "@mbe/availability";
+import { createPipeline, runPipeline } from "@mbe/availability";
 import type {
   AvailabilitySnapshot,
   BookingSnapshot,
+  PipelineResult,
   ResolvedDay,
-  Verdict,
 } from "@mbe/availability";
 import type {
   AvailabilityConfig,
@@ -29,11 +29,6 @@ export interface BookedReservation {
 }
 
 type StrandReason = StrandedReservation["reason"];
-const STRANDING: ReadonlySet<string> = new Set<StrandReason>([
-  "closed",
-  "outside_service",
-  "table_blocked",
-]);
 
 const toBareSnapshot = (snapshot: AvailabilitySnapshot): BookingSnapshot => ({
   ...snapshot,
@@ -43,11 +38,28 @@ const toBareSnapshot = (snapshot: AvailabilitySnapshot): BookingSnapshot => ({
   settings: null,
 });
 
+function strandReasonOf(result: PipelineResult): StrandReason | null {
+  const hardStop = result.steps.find((s) => s.status === "stop");
+  if (!hardStop) return null;
+  switch (hardStop.code) {
+    case "closed":
+      return "closed";
+    case "outside_service":
+      return "outside_service";
+    case "blocked":
+      return hardStop.facts.targetKind === "booking" ? null : "closed";
+    case "no_table":
+      return hardStop.facts.tableIssue === "table_blocked" ? "table_blocked" : null;
+    default:
+      return null;
+  }
+}
+
 function strandReasonWith(
-  judgeFn: (request: Parameters<typeof judge>[1], now: Date) => Verdict,
+  evaluate: (request: Parameters<typeof runPipeline>[1], now: Date) => PipelineResult,
   booking: BookedReservation
 ): StrandReason | null {
-  const verdict: Verdict = judgeFn(
+  const result = evaluate(
     {
       start: booking.startTime,
       partySize: booking.partySize,
@@ -56,9 +68,7 @@ function strandReasonWith(
     },
     booking.startTime
   );
-  return verdict.kind === "hard" && STRANDING.has(verdict.reason)
-    ? (verdict.reason as StrandReason)
-    : null;
+  return strandReasonOf(result);
 }
 
 /** The reason the booking's time is no longer served, or null. Table fit is not re-judged. */
@@ -69,7 +79,7 @@ export function strandReason(
   // No inventory or other bookings: this asks only "is this time still served?",
   // so a conflict (no free table) is never mistaken for a stranding.
   const bare = toBareSnapshot(snapshot);
-  return strandReasonWith((req, now) => judge(bare, req, now), booking);
+  return strandReasonWith((req, now) => runPipeline(bare, req, now), booking);
 }
 
 /** Bookings served before the change and not after it. */
@@ -78,11 +88,11 @@ export function findStrandedReservations(
   after: AvailabilitySnapshot,
   bookings: readonly BookedReservation[]
 ): StrandedReservation[] {
-  const judgeBefore = createJudge(toBareSnapshot(before));
-  const judgeAfter = createJudge(toBareSnapshot(after));
+  const pipelineBefore = createPipeline(toBareSnapshot(before));
+  const pipelineAfter = createPipeline(toBareSnapshot(after));
   return bookings.flatMap((booking) => {
-    const reason = strandReasonWith(judgeAfter, booking);
-    if (reason === null || strandReasonWith(judgeBefore, booking) !== null) return [];
+    const reason = strandReasonWith(pipelineAfter, booking);
+    if (reason === null || strandReasonWith(pipelineBefore, booking) !== null) return [];
     return [
       {
         id: booking.id,

@@ -1,6 +1,4 @@
 import { serviceLog } from "./service-log.js";
-
-import { shadowTally } from "./shadow-summary.js";
 import {
   createProblemDetails,
   partyFitsTable,
@@ -14,14 +12,14 @@ import {
   localDateTimeOf,
   owningServiceDate,
   resolveDay,
-  shadowJudge,
+  runPipeline,
 } from "@mbe/availability";
 import type {
   BookingChannel,
   BookingSnapshot,
   HardReason,
+  PipelineResult,
   SoftLimit,
-  Verdict,
 } from "@mbe/availability";
 import {
   loadAvailabilitySnapshot,
@@ -30,7 +28,6 @@ import {
 } from "./availability-snapshot.js";
 import {
   bookingWindow,
-  isSlotInBookingWindow,
   checkTableConflict,
   checkPacingForSlot,
   type ReservationSlim,
@@ -264,11 +261,7 @@ export async function judgeBooking(
     request.bookingWindow && request.channel === "online"
       ? bookingWindow(loaded.venueSettings, now, snapshot.timezone, request.bookingWindow)
       : undefined;
-  if (window && !isSlotInBookingWindow(request.start, window)) {
-    return outsideAvailability("booking_closed", BOOKING_WINDOW_DETAIL);
-  }
-  const tally = shadowTally("assert_bookable");
-  const verdict = shadowJudge(
+  const result = runPipeline(
     snapshot,
     {
       start: request.start,
@@ -283,26 +276,16 @@ export async function judgeBooking(
       ignoreBuffer: request.ignoreBuffer,
     },
     now,
-    // Shadow mode (ADR-037): judge's answer stands; the pipeline's disagreements are logged.
-    (mismatch) => {
-      tally.mismatched();
-      logger.warn(
-        { venueId: request.venueId, channel: request.channel, ...mismatch },
-        "availability_pipeline_shadow_mismatch"
-      );
-    },
-    undefined,
-    window && { window: { earliest: window.earliest, latestLocalDate: window.latestLocalDate } },
-    tally.compared
+    window ? { window: { earliest: window.earliest, latestLocalDate: window.latestLocalDate } } : {}
   );
   const staffOnUnsetHours =
     loaded.unconfigured &&
     request.channel === "phone" &&
-    verdict.kind === "hard" &&
-    verdict.reason === "outside_service";
+    result.outcome === "unavailable" &&
+    (result.code === "closed" || result.code === "outside_service");
   const outcome = staffOnUnsetHours
     ? unsetHoursStaffOutcome(snapshot, request, logger)
-    : carryPriorOverride(outcomeOf(verdict), request);
+    : carryPriorOverride(outcomeOf(result), request);
   if (outcome.kind === "rejected") return outcome;
   return dateMismatch(snapshot, request) ?? outcome;
 }
@@ -334,17 +317,50 @@ function dateMismatch(snapshot: BookingSnapshot, request: GateRequest): GateOutc
   return { kind: "rejected", rejection: { code: "date-mismatch", serviceDate: owner ?? local } };
 }
 
-function outcomeOf(verdict: Verdict): GateOutcome {
-  switch (verdict.kind) {
-    case "ok":
-      return { kind: "ok" };
-    case "ok_with_override":
-      return { kind: "ok", overrideLimits: verdict.limits };
-    case "soft":
-      return { kind: "rejected", rejection: { code: "soft-limit", limits: verdict.limits } };
-    case "hard":
-      if (verdict.reason === "conflict") return { kind: "conflict" };
-      return outsideAvailability(verdict.reason, verdict.message);
+function outcomeOf(result: PipelineResult): GateOutcome {
+  if (result.outcome === "available") {
+    return result.overridden && result.overridden.length > 0
+      ? { kind: "ok", overrideLimits: result.overridden }
+      : { kind: "ok" };
+  }
+  if (result.outcome === "needs_override") {
+    return { kind: "rejected", rejection: { code: "soft-limit", limits: result.softLimits } };
+  }
+  const hardStop = result.steps.find((s) => s.status === "stop");
+  // An online guest hitting only soft limits (party_size, pacing) has no hard stop.
+  if (!hardStop) {
+    return { kind: "rejected", rejection: { code: "soft-limit", limits: result.softLimits } };
+  }
+  switch (hardStop.code) {
+    case "not_released":
+    case "too_soon":
+    case "too_far":
+      return outsideAvailability("booking_closed", BOOKING_WINDOW_DETAIL);
+    case "booking_off":
+    case "channel_not_offered":
+    case "members_only":
+    case "guest_cap":
+      return outsideAvailability("booking_closed", result.guestMessage);
+    case "closed":
+      return outsideAvailability("closed", result.guestMessage);
+    case "outside_service":
+    case "after_last_seating":
+      return outsideAvailability("outside_service");
+    case "blocked":
+      return outsideAvailability(
+        hardStop.facts.targetKind === "booking" ? "booking_closed" : "closed",
+        result.guestMessage
+      );
+    case "no_table":
+      if (hardStop.facts.tableIssue === "table_blocked") {
+        return outsideAvailability("table_blocked");
+      }
+      if (hardStop.facts.tableIssue === "table_unavailable") {
+        return outsideAvailability("table_unavailable");
+      }
+      return { kind: "conflict" };
+    default:
+      return outsideAvailability("outside_service");
   }
 }
 

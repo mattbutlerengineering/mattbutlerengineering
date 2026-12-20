@@ -1,13 +1,8 @@
 import type { AvailabilityConfig, DateRule } from "@mbe/types";
 import { describe, expect, it } from "vitest";
-import {
-  blockedTableIdsAt,
-  createJudge,
-  judge,
-  listSlots,
-  type BookingSnapshot,
-  type EngineTable,
-} from "./slots.js";
+import { listSlots } from "./pipeline/list-slots.js";
+import { createPipeline, runPipeline } from "./pipeline/run-pipeline.js";
+import { blockedTableIdsAt, type BookingSnapshot, type EngineTable } from "./slots.js";
 
 const TZ = "America/Los_Angeles";
 const DATE = "2026-11-06"; // Friday, PST (UTC−8)
@@ -239,13 +234,13 @@ describe("listSlots", () => {
       expect(slots.every((s) => s.available)).toBe(true);
     });
 
-    it("is a soft limit on judge", () => {
-      const verdict = judge(
+    it("is a soft limit on runPipeline", () => {
+      const result = runPipeline(
         withServicePacing(3),
         { start: at("17:00"), partySize: 2, channel: "phone" },
         NOW
       );
-      expect(verdict).toMatchObject({ limits: ["pacing"] });
+      expect(result).toMatchObject({ outcome: "needs_override", softLimits: ["pacing"] });
     });
   });
 
@@ -302,25 +297,20 @@ describe("listSlots", () => {
   });
 });
 
-describe("judge", () => {
-  it("is ok for a listed slot", () => {
-    expect(judge(snapshot(), { start: at("17:30"), partySize: 2, channel: "online" }, NOW)).toEqual(
-      {
-        kind: "ok",
-      }
-    );
+describe("runPipeline (via slots fixtures)", () => {
+  it("is available for a listed slot", () => {
+    expect(
+      runPipeline(snapshot(), { start: at("17:30"), partySize: 2, channel: "online" }, NOW).outcome
+    ).toBe("available");
   });
 
-  it("is hard outside every service", () => {
-    expect(judge(snapshot(), { start: at("15:00"), partySize: 2, channel: "online" }, NOW)).toEqual(
-      {
-        kind: "hard",
-        reason: "outside_service",
-      }
-    );
+  it("is unavailable outside every service", () => {
+    expect(
+      runPipeline(snapshot(), { start: at("15:00"), partySize: 2, channel: "online" }, NOW)
+    ).toMatchObject({ outcome: "unavailable", code: "outside_service" });
   });
 
-  it("is hard on a closure, with the guest message", () => {
+  it("is unavailable on a closure, with the guest message", () => {
     const closed = withRules({
       id: "c",
       kind: "closure",
@@ -328,48 +318,55 @@ describe("judge", () => {
       startsOn: DATE,
       guestMessage: "Private event tonight.",
     });
-    expect(judge(closed, { start: at("17:30"), partySize: 2, channel: "phone" }, NOW)).toEqual({
-      kind: "hard",
-      reason: "closed",
-      message: "Private event tonight.",
+    expect(
+      runPipeline(closed, { start: at("17:30"), partySize: 2, channel: "phone" }, NOW)
+    ).toMatchObject({
+      outcome: "unavailable",
+      code: "closed",
+      guestMessage: "Private event tonight.",
     });
   });
 
-  it("is hard when the channel is closed", () => {
-    expect(judge(snapshot(), { start: at("23:00"), partySize: 2, channel: "online" }, NOW)).toEqual(
-      {
-        kind: "hard",
-        reason: "booking_closed",
-      }
-    );
+  it("is unavailable when the channel is closed", () => {
+    expect(
+      runPipeline(snapshot(), { start: at("23:00"), partySize: 2, channel: "online" }, NOW)
+    ).toMatchObject({ outcome: "unavailable", code: "channel_not_offered" });
   });
 
   it("judges a past-midnight booking against the previous service day", () => {
     expect(
-      judge(snapshot(), { start: at("00:30", "2026-11-07"), partySize: 2, channel: "phone" }, NOW)
-    ).toEqual({ kind: "ok" });
+      runPipeline(
+        snapshot(),
+        { start: at("00:30", "2026-11-07"), partySize: 2, channel: "phone" },
+        NOW
+      ).outcome
+    ).toBe("available");
   });
 
-  it("is soft after last seating, and ok with a staff override reason", () => {
+  it("needs_override after last seating, and is available with a staff override reason", () => {
     const request = { start: at("19:00"), partySize: 2, channel: "phone" as const };
-    expect(judge(snapshot(), request, NOW)).toEqual({
-      kind: "soft",
-      limits: ["after_last_seating"],
+    expect(runPipeline(snapshot(), request, NOW)).toMatchObject({
+      outcome: "needs_override",
+      softLimits: ["after_last_seating"],
     });
-    expect(judge(snapshot(), { ...request, override: { reason: "Regular" } }, NOW)).toEqual({
-      kind: "ok_with_override",
-      limits: ["after_last_seating"],
+    expect(
+      runPipeline(snapshot(), { ...request, override: { reason: "Regular" } }, NOW)
+    ).toMatchObject({
+      outcome: "available",
+      overridden: ["after_last_seating"],
     });
-    expect(judge(snapshot(), { ...request, override: { reason: "  " } }, NOW).kind).toBe("soft");
+    expect(runPipeline(snapshot(), { ...request, override: { reason: "  " } }, NOW).outcome).toBe(
+      "needs_override"
+    );
   });
 
-  it("is hard online for a minute the listing never offers, but not for phone", () => {
+  it("is unavailable online for a minute the listing never offers, but not for phone", () => {
     const off = { start: at("17:10"), partySize: 2 };
-    expect(judge(snapshot(), { ...off, channel: "online" }, NOW)).toEqual({
-      kind: "hard",
-      reason: "outside_service",
+    expect(runPipeline(snapshot(), { ...off, channel: "online" }, NOW)).toMatchObject({
+      outcome: "unavailable",
+      code: "outside_service",
     });
-    expect(judge(snapshot(), { ...off, channel: "phone" }, NOW)).toEqual({ kind: "ok" });
+    expect(runPipeline(snapshot(), { ...off, channel: "phone" }, NOW).outcome).toBe("available");
   });
 
   it("does not let an online off-grid start step past a pacing window", () => {
@@ -386,10 +383,9 @@ describe("judge", () => {
         } as never,
       ],
     });
-    expect(judge(busy, { start: at("17:01"), partySize: 2, channel: "online" }, NOW)).toEqual({
-      kind: "hard",
-      reason: "outside_service",
-    });
+    expect(
+      runPipeline(busy, { start: at("17:01"), partySize: 2, channel: "online" }, NOW)
+    ).toMatchObject({ outcome: "unavailable", code: "outside_service" });
   });
 
   it("does not let an online sub-minute offset step past a pacing window", () => {
@@ -407,10 +403,9 @@ describe("judge", () => {
       ],
     });
     const offset = new Date(at("17:00").getTime() + 30_000);
-    expect(judge(busy, { start: offset, partySize: 2, channel: "online" }, NOW)).toEqual({
-      kind: "hard",
-      reason: "outside_service",
-    });
+    expect(
+      runPipeline(busy, { start: offset, partySize: 2, channel: "online" }, NOW)
+    ).toMatchObject({ outcome: "unavailable", code: "outside_service" });
   });
 
   it("accepts only the first occurrence of a repeated fall-back hour online", () => {
@@ -439,35 +434,37 @@ describe("judge", () => {
       partySize: 2,
       channel: "online" as const,
     });
-    expect(judge(fallBack, request("2026-11-01T08:30:00Z"), NOW)).toEqual({ kind: "ok" });
-    expect(judge(fallBack, request("2026-11-01T09:30:00Z"), NOW)).toEqual({
-      kind: "hard",
-      reason: "outside_service",
+    expect(runPipeline(fallBack, request("2026-11-01T08:30:00Z"), NOW).outcome).toBe("available");
+    expect(runPipeline(fallBack, request("2026-11-01T09:30:00Z"), NOW)).toMatchObject({
+      outcome: "unavailable",
+      code: "outside_service",
     });
   });
 
   it("never lets an override past a closure", () => {
     const closed = withRules({ id: "c", kind: "closure", targetKind: "venue", startsOn: DATE });
     expect(
-      judge(
+      runPipeline(
         closed,
         { start: at("17:30"), partySize: 2, channel: "phone", override: { reason: "VIP" } },
         NOW
-      ).kind
-    ).toBe("hard");
+      ).outcome
+    ).toBe("unavailable");
   });
 
-  it("is soft when pacing or party size is exceeded", () => {
+  it("needs_override when pacing or party size is exceeded", () => {
     const strict = snapshot({
       settings: { pacingRules: [{ maxCoversPerSlot: 1 }], maxPartySize: 1 },
     });
-    expect(judge(strict, { start: at("17:00"), partySize: 2, channel: "phone" }, NOW)).toEqual({
-      kind: "soft",
-      limits: ["pacing", "party_size"],
+    expect(
+      runPipeline(strict, { start: at("17:00"), partySize: 2, channel: "phone" }, NOW)
+    ).toMatchObject({
+      outcome: "needs_override",
+      softLimits: ["party_size", "pacing"],
     });
   });
 
-  it("is hard on a blocked or conflicting requested table", () => {
+  it("is unavailable on a blocked or conflicting requested table", () => {
     const blocked = withRules({
       id: "t",
       kind: "closure",
@@ -475,18 +472,26 @@ describe("judge", () => {
       tableIds: ["t-4"],
       startsOn: DATE,
     });
-    expect(
-      judge(blocked, { start: at("17:00"), partySize: 2, channel: "phone", tableId: "t-4" }, NOW)
-    ).toEqual({ kind: "hard", reason: "table_blocked" });
+    const blockedResult = runPipeline(
+      blocked,
+      { start: at("17:00"), partySize: 2, channel: "phone", tableId: "t-4" },
+      NOW
+    );
+    expect(blockedResult).toMatchObject({ outcome: "unavailable", code: "no_table" });
+    expect(blockedResult.steps[7]?.facts).toMatchObject({ tableIssue: "table_blocked" });
 
     const booked = snapshot({
       reservations: [
         { id: "r", tableId: "t-4", startTime: at("17:00"), endTime: at("18:30"), partySize: 4 },
       ],
     });
-    expect(
-      judge(booked, { start: at("17:30"), partySize: 2, channel: "phone", tableId: "t-4" }, NOW)
-    ).toEqual({ kind: "hard", reason: "conflict" });
+    const bookedResult = runPipeline(
+      booked,
+      { start: at("17:30"), partySize: 2, channel: "phone", tableId: "t-4" },
+      NOW
+    );
+    expect(bookedResult).toMatchObject({ outcome: "unavailable", code: "no_table" });
+    expect(bookedResult.steps[7]?.facts).toMatchObject({ tableIssue: "conflict" });
   });
 
   it("is table_unavailable, not a conflict, for a named table that is inactive or too small (#7591)", () => {
@@ -494,18 +499,15 @@ describe("judge", () => {
     const inactive = snapshot({
       tables: TABLES.map((t) => (t.id === "t-4" ? { ...t, isActive: false } : t)),
     });
-    expect(judge(inactive, { ...req, partySize: 2, tableId: "t-4" }, NOW)).toEqual({
-      kind: "hard",
-      reason: "table_unavailable",
-    });
-    expect(judge(snapshot(), { ...req, partySize: 3, tableId: "t-2" }, NOW)).toEqual({
-      kind: "hard",
-      reason: "table_unavailable",
-    });
-    expect(judge(snapshot(), { ...req, partySize: 2, tableId: "missing" }, NOW)).toEqual({
-      kind: "hard",
-      reason: "table_unavailable",
-    });
+    for (const [snap, body] of [
+      [inactive, { ...req, partySize: 2, tableId: "t-4" }],
+      [snapshot(), { ...req, partySize: 3, tableId: "t-2" }],
+      [snapshot(), { ...req, partySize: 2, tableId: "missing" }],
+    ] as const) {
+      const result = runPipeline(snap, body, NOW);
+      expect(result).toMatchObject({ outcome: "unavailable", code: "no_table" });
+      expect(result.steps[7]?.facts).toMatchObject({ tableIssue: "table_unavailable" });
+    }
   });
 
   it("judges a requested table over the booking's real end, not the estimated one", () => {
@@ -515,14 +517,13 @@ describe("judge", () => {
       ],
     });
     const request = { start: at("17:00"), partySize: 2, channel: "phone" as const, tableId: "t-4" };
-    expect(judge(later, { ...request, end: at("18:00") }, NOW)).toEqual({ kind: "ok" });
-    expect(judge(later, { ...request, end: at("18:15") }, NOW)).toEqual({
-      kind: "hard",
-      reason: "conflict",
-    });
+    expect(runPipeline(later, { ...request, end: at("18:00") }, NOW).outcome).toBe("available");
+    const clash = runPipeline(later, { ...request, end: at("18:15") }, NOW);
+    expect(clash).toMatchObject({ outcome: "unavailable", code: "no_table" });
+    expect(clash.steps[7]?.facts).toMatchObject({ tableIssue: "conflict" });
   });
 
-  it("is hard when no suitable table is free", () => {
+  it("is unavailable when no suitable table is free", () => {
     const full = snapshot({
       reservations: TABLES.map((t) => ({
         id: `r-${t.id}`,
@@ -532,14 +533,13 @@ describe("judge", () => {
         partySize: 2,
       })),
     });
-    expect(judge(full, { start: at("17:30"), partySize: 2, channel: "online" }, NOW)).toEqual({
-      kind: "hard",
-      reason: "conflict",
-    });
+    const result = runPipeline(full, { start: at("17:30"), partySize: 2, channel: "online" }, NOW);
+    expect(result).toMatchObject({ outcome: "unavailable", code: "no_table" });
+    expect(result.steps[7]?.facts).toMatchObject({ tableIssue: "conflict" });
   });
 });
 
-describe("listSlots ↔ judge agreement (review follow-ups)", () => {
+describe("listSlots ↔ runPipeline agreement (review follow-ups)", () => {
   it("never lists a seating at or after close", () => {
     const tonight = withRules({
       id: "n",
@@ -551,9 +551,9 @@ describe("listSlots ↔ judge agreement (review follow-ups)", () => {
     const starts = listSlots(tonight, DATE, 2, "online", NOW).map((s) => s.minute);
     expect(starts).toEqual([1020]);
     for (const slot of listSlots(tonight, DATE, 2, "online", NOW)) {
-      expect(judge(tonight, { start: slot.start, partySize: 2, channel: "online" }, NOW)).toEqual({
-        kind: "ok",
-      });
+      expect(
+        runPipeline(tonight, { start: slot.start, partySize: 2, channel: "online" }, NOW).outcome
+      ).toBe("available");
     }
   });
 
@@ -579,7 +579,7 @@ describe("listSlots ↔ judge agreement (review follow-ups)", () => {
     expect(blockedTableIdsAt(snapshot(), at("17:30")).size).toBe(0);
   });
 
-  it("says booking_closed for a booking-type closure", () => {
+  it("says booking_off for a booking-type closure", () => {
     const paused = withRules({
       id: "p",
       kind: "closure",
@@ -588,14 +588,16 @@ describe("listSlots ↔ judge agreement (review follow-ups)", () => {
       startsOn: DATE,
       guestMessage: "Call us.",
     });
-    expect(judge(paused, { start: at("17:30"), partySize: 2, channel: "online" }, NOW)).toEqual({
-      kind: "hard",
-      reason: "booking_closed",
-      message: "Call us.",
+    expect(
+      runPipeline(paused, { start: at("17:30"), partySize: 2, channel: "online" }, NOW)
+    ).toMatchObject({
+      outcome: "unavailable",
+      code: "booking_off",
+      guestMessage: "Call us.",
     });
   });
 
-  it("createJudge caches per-day resolutions while returning verdicts identical to judge()", () => {
+  it("createPipeline caches per-day resolutions while returning results identical to runPipeline()", () => {
     const closed = withRules({
       id: "c",
       kind: "closure",
@@ -603,10 +605,10 @@ describe("listSlots ↔ judge agreement (review follow-ups)", () => {
       startsOn: DATE,
       guestMessage: "Private event",
     });
-    const cached = createJudge(closed);
+    const cached = createPipeline(closed);
     for (const time of ["17:00", "18:30", "21:00", "03:00"]) {
       const req = { start: at(time), partySize: 2, channel: "phone" as const };
-      expect(cached(req, NOW)).toEqual(judge(closed, req, NOW));
+      expect(cached(req, NOW)).toEqual(runPipeline(closed, req, NOW));
     }
   });
 });

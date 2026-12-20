@@ -2,12 +2,8 @@ import { describe, it, expect } from "vitest";
 import {
   filterSuitableCombinations,
   freeCombinations,
-  judge,
   listSlots,
   runPipeline,
-  shadowJudge,
-  shadowListSlots,
-  shadowTraceDay,
   traceDay,
   type BookingSnapshot,
   type EngineTable,
@@ -76,7 +72,6 @@ describe("Table combinations in availability engine (#10483)", () => {
     expect(slots[0]?.bestCombination?.tableIds).toEqual(["t1", "t2"]);
 
     const start = new Date(`${DAY}T18:00:00.000Z`);
-    expect(judge(snap, { start, partySize: 8, channel: "online" }, NOW)).toEqual({ kind: "ok" });
     const pipe = runPipeline(snap, { start, partySize: 8, channel: "online" }, NOW);
     expect(pipe.outcome).toBe("available");
   });
@@ -157,9 +152,13 @@ describe("Table combinations in availability engine (#10483)", () => {
       },
     });
     expect(listSlots(blockedSnap, DAY, 8, "online", NOW)[0]?.available).toBe(false);
-    expect(
-      judge(blockedSnap, { start, partySize: 8, channel: "online", combinationId: "comb-1" }, NOW)
-    ).toEqual({ kind: "hard", reason: "table_blocked" });
+    const blockedPipe = runPipeline(
+      blockedSnap,
+      { start, partySize: 8, channel: "online", combinationId: "comb-1" },
+      NOW
+    );
+    expect(blockedPipe).toMatchObject({ outcome: "unavailable", code: "no_table", stoppedAt: 8 });
+    expect(blockedPipe.steps[7]?.facts).toMatchObject({ tableIssue: "table_blocked" });
 
     const inactiveSnap = makeSnapshot({
       tables: BASE_TABLES.map((t) => (t.id === "t2" ? { ...t, isActive: false } : t)),
@@ -185,14 +184,20 @@ describe("Table combinations in availability engine (#10483)", () => {
         },
       ],
     });
-    expect(judge(snap, { start, partySize: 4, channel: "online", tableId: "t1" }, NOW)).toEqual({
-      kind: "hard",
-      reason: "conflict",
-    });
-    expect(judge(snap, { start, partySize: 4, channel: "online", tableId: "t2" }, NOW)).toEqual({
-      kind: "hard",
-      reason: "conflict",
-    });
+    const t1Pipe = runPipeline(
+      snap,
+      { start, partySize: 4, channel: "online", tableId: "t1" },
+      NOW
+    );
+    expect(t1Pipe).toMatchObject({ outcome: "unavailable", code: "no_table" });
+    expect(t1Pipe.steps[7]?.facts).toMatchObject({ tableIssue: "conflict" });
+    const t2Pipe = runPipeline(
+      snap,
+      { start, partySize: 4, channel: "online", tableId: "t2" },
+      NOW
+    );
+    expect(t2Pipe).toMatchObject({ outcome: "unavailable", code: "no_table" });
+    expect(t2Pipe.steps[7]?.facts).toMatchObject({ tableIssue: "conflict" });
     expect(listSlots(snap, DAY, 4, "online", NOW)[0]?.available).toBe(false);
   });
 
@@ -239,16 +244,14 @@ describe("Table combinations in availability engine (#10483)", () => {
     expect(matches.map((m) => m.combinationId)).toEqual(["comb-1", "comb-big"]);
   });
 
-  it("keeps shadowJudge, shadowListSlots, and shadowTraceDay in 100% parity with combinations", () => {
+  it("agrees across runPipeline, listSlots, and traceDay for combinations", () => {
     const snap = makeSnapshot({ combinations: [COMBO_8] });
     const start = new Date(`${DAY}T18:00:00.000Z`);
-    const mismatches: unknown[] = [];
 
-    shadowJudge(snap, { start, partySize: 8, channel: "online" }, NOW, (m) => mismatches.push(m));
-    shadowListSlots(snap, DAY, 8, "online", NOW, (m) => mismatches.push(m));
-    shadowTraceDay(snap, DAY, { partySize: 8, now: NOW }, (m) => mismatches.push(m));
-
-    expect(mismatches).toEqual([]);
+    expect(runPipeline(snap, { start, partySize: 8, channel: "online" }, NOW).outcome).toBe(
+      "available"
+    );
+    expect(listSlots(snap, DAY, 8, "online", NOW)[0]?.available).toBe(true);
     const traced = traceDay(snap, DAY, { partySize: 8, now: NOW });
     expect(traced.times[0]?.outcome).toBe("bookable");
   });

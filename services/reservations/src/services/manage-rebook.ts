@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { addDays, rebookOfferId, rebookOffers, REBOOK_WINDOW_DAYS } from "@mbe/availability";
 import type { Reservation } from "@mbe/types";
-import { bookingWindow, isSlotInBookingWindow } from "./slot-rules.js";
+import { bookingWindow } from "./slot-rules.js";
 import type { GateRejection } from "./assert-bookable.js";
 import type { BookingRefusal } from "./booking-refusal.js";
 import { defaultRebookDeps } from "./manage-rebook-deps.js";
@@ -59,14 +59,12 @@ async function currentOffers(
     addDays(today, REBOOK_WINDOW_DAYS + 1),
     now
   );
-  const window = bookingWindow(venueSettings, now, snapshot.timezone);
+  const { earliest, latestLocalDate } = bookingWindow(venueSettings, now, snapshot.timezone);
   const result = rebookOffers(
     snapshot,
     { startTime: new Date(reservation.startTime), partySize: reservation.partySize },
     now,
-    // The engine leaves advance limits to the caller; an offer outside the window would
-    // fail the hold with BOOKING_WINDOW_ERROR, which the guest sees as slot-taken.
-    (start) => isSlotInBookingWindow(start, window)
+    { earliest, latestLocalDate }
   );
   return result.kind === "offers"
     ? result.slots.map((slot) => ({
