@@ -10,7 +10,7 @@
 }
 .panel summary {
   cursor: pointer;
-  font-weight: 600;
+  font-weight: var(--rialto-weight-medium);
 }
 .row {
   display: flex;

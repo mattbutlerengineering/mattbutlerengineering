@@ -6,7 +6,7 @@ import { useMutation, useQueryClient, useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import type { Opening, Venue } from "@mbe/types";
 import { useApiClient } from "../../hooks/useApiClient.js";
-import { clock } from "./experience-picker.js";
+import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import styles from "./golden-hour.module.css";
 export function GoldenHour({
   venue,
@@ -20,6 +20,7 @@ export function GoldenHour({
   renderGrid?: (openings?: Opening[]) => ReactNode;
 }) {
   const { t } = useTranslation();
+  const { formatTime: time, formatMoney } = useVenueFormat(venue);
   const api = useApiClient();
   const [size, setSize] = useState(venue.settings?.experiences?.[0]?.minPartySize ?? 2);
   const [show, setShow] = useState(false);
@@ -46,7 +47,7 @@ export function GoldenHour({
         {renderGrid?.()}
       </>
     );
-  const time = (value: string) => clock(value, venue.ianaTimezone);
+
   if (now)
     return data.commitments.length ? (
       <aside className={styles.panel} aria-live="polite">
@@ -85,11 +86,7 @@ export function GoldenHour({
         })}
       </aside>
     ) : null;
-  const money = (amount: number) =>
-    new Intl.NumberFormat(undefined, {
-      style: "currency",
-      currency: venue.currencyCode ?? "USD",
-    }).format(amount);
+  const money = (amount: number) => formatMoney(Math.round(amount * 100));
   return (
     <>
       <details open={show} onToggle={(e) => setShow(e.currentTarget.open)} className={styles.panel}>

@@ -3,11 +3,8 @@ import { useState } from "react";
 import type { TimeSlot } from "@mbe/types";
 import { Button } from "@mattbutlerengineering/rialto";
 import styles from "./golden-hour.module.css";
-export function clock(time: string, timeZone?: string) {
-  return new Intl.DateTimeFormat(undefined, { timeZone, timeStyle: "short" }).format(
-    new Date(time)
-  );
-}
+import { minutesOfDayIn } from "../../utils/service-day.js";
+import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 export function ExperiencePicker({
   slots,
   timeZone,
@@ -21,14 +18,10 @@ export function ExperiencePicker({
 }) {
   const { t } = useTranslation();
   const [by, setBy] = useState("");
-  const local = new Intl.DateTimeFormat("en-GB", {
-    timeZone,
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  });
+  const { formatTime } = useVenueFormat({ ianaTimezone: timeZone ?? "", currencyCode: "USD" });
+  const deadline = Number(by.slice(0, 2)) * 60 + Number(by.slice(3));
   const matches = slots.filter(
-    (s) => s.experience && (!by || local.format(new Date(s.experience.end)) <= by)
+    (s) => s.experience && (!by || minutesOfDayIn(new Date(s.experience.end), timeZone) <= deadline)
   );
   return (
     <section className={styles.panel} aria-label={t("goldenHour.title")}>
@@ -45,10 +38,10 @@ export function ExperiencePicker({
           slot.experience && (
             <div key={slot.experience.id + slot.time} className={styles.row}>
               <strong>
-                {slot.experience.name} · {clock(slot.time, timeZone)}
+                {slot.experience.name} · {formatTime(slot.time)}
               </strong>
               <Button type="button" disabled={busy} onClick={() => select(slot)}>
-                {t("goldenHour.accept", { time: clock(slot.experience.end, timeZone) })}
+                {t("goldenHour.accept", { time: formatTime(slot.experience.end) })}
               </Button>
             </div>
           )

@@ -230,6 +230,7 @@ describe("venue-scope coverage (no database)", () => {
       "POST /api/v1/deposits/:id/refund": "entity:deposit/member",
       "POST /api/v1/deposits/:id/forfeit": "entity:deposit/member",
       "GET /api/v1/availability/:venueId": "params.venueId/member",
+      "GET /api/v1/availability/:venueId/golden-hour": "params.venueId/member",
       "GET /api/v1/availability/:venueId/dates": "params.venueId/member",
       "POST /api/v1/holds": "body.venueId/member",
       "GET /api/v1/holds/:id": "resolve:hold.venueId/member",

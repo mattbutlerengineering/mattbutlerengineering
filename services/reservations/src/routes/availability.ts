@@ -20,6 +20,11 @@ export const availabilityRoutes: FastifyPluginAsync = async (fastify) => {
     {
       preHandler: requireAuth,
       schema: {
+        params: {
+          type: "object",
+          required: ["venueId"],
+          properties: { venueId: { type: "string", minLength: 1 } },
+        },
         querystring: {
           type: "object",
           required: ["date", "partySize"],

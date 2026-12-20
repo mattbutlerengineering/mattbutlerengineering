@@ -357,6 +357,19 @@ describe("holdService", () => {
           { time, end, experience, partySize: 2, table: "Window", tableId: "table-1", buffer: 0 },
         ],
       });
+      const foreign = await holdService.create(
+        { ...request, experienceId: "other-venue-offer", acceptedDeparture: end },
+        "session-abc"
+      );
+      expect(foreign.success).toBe(false);
+      expect(availabilityService.getDayAvailability).toHaveBeenCalledWith(
+        venue.id,
+        request.date,
+        request.partySize,
+        undefined,
+        expect.any(Object)
+      );
+      expect(prisma.$transaction).not.toHaveBeenCalled();
       for (const acceptedDeparture of [undefined, time]) {
         expect(
           (await holdService.create({ ...request, acceptedDeparture }, "session-abc")).success

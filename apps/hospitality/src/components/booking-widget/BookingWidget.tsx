@@ -1,4 +1,5 @@
-import { ExperiencePicker, clock } from "../golden-hour/experience-picker.js";
+import { useVenueFormat } from "../../hooks/useVenueFormat.js";
+import { ExperiencePicker } from "../golden-hour/experience-picker.js";
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { usePublicApiClient } from "../../hooks/usePublicApiClient.js";
@@ -154,6 +155,7 @@ export function BookingWidget({
   // of truth for the deposit decision (the venue's policy up front, the server's
   // verdict at confirm). The widget must never recompute this decision separately.
   const { t } = useTranslation();
+  const { formatTime } = useVenueFormat({ ianaTimezone: venueTimezone ?? "", currencyCode: "USD" });
   const bookingSteps: StepItem[] = stepKeys
     .filter((key): key is keyof typeof STEP_LABEL_KEYS => key in STEP_LABEL_KEYS)
     .map((key) => ({ label: t(STEP_LABEL_KEYS[key]) }));
@@ -337,7 +339,7 @@ export function BookingWidget({
       {state !== "time-slot" && data.selectedSlot?.experience && (
         <Text>
           {data.selectedSlot.experience.name} ·{" "}
-          {t("goldenHour.leave", { time: clock(data.selectedSlot.experience.end, venueTimezone) })}
+          {t("goldenHour.leave", { time: formatTime(data.selectedSlot.experience.end) })}
         </Text>
       )}
 
