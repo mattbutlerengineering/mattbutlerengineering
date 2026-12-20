@@ -1,7 +1,7 @@
 import { addDays } from "./civil-date.js";
 import { localDateTimeOf, serviceDayInstant } from "./instant.js";
 import {
-  resolveDay,
+  resolveDaySummary,
   type AvailabilitySnapshot,
   type ResolvedClosure,
   type ResolvedDaySummary,
@@ -170,7 +170,7 @@ function blockedTables(day: ResolvedDaySummary, minute: number): Set<string> {
 export function blockedTableIdsAt(snapshot: AvailabilitySnapshot, start: Date): Set<string> {
   const owner = owningServiceDay(snapshot, start);
   if (!owner) return new Set();
-  return blockedTables(resolveDay(snapshot, owner.serviceDate), owner.minute);
+  return blockedTables(resolveDaySummary(snapshot, owner.serviceDate), owner.minute);
 }
 
 /**
@@ -342,7 +342,7 @@ export function listSlots(
   channel: BookingChannel,
   now: Date
 ): Slot[] {
-  const day = resolveDay(snapshot, serviceDate);
+  const day = resolveDaySummary(snapshot, serviceDate);
   if (!day.bookingOpen[channel]) return [];
   // Offer a guest no time over the party limit.
   if (overGuestPartyLimit(snapshot.settings, partySize, channel)) return [];
@@ -385,7 +385,23 @@ export function plannedDay(snapshot: AvailabilitySnapshot, serviceDate: ServiceD
   const dateRules = snapshot.config.dateRules.filter(
     (r) => r.kind !== "closure" && r.kind !== "tonight"
   );
-  return resolveDay({ ...snapshot, config: { ...snapshot.config, dateRules } }, serviceDate);
+  return resolveDaySummary({ ...snapshot, config: { ...snapshot.config, dateRules } }, serviceDate);
+}
+
+type DayResolver = (serviceDate: ServiceDate) => ResolvedDaySummary;
+
+function owningServiceDayWith(timezone: string, start: Date, resolvePlanned: DayResolver) {
+  const local = localDateTimeOf(start, timezone);
+  const todayPlanned = resolvePlanned(local.date).services.find(containing(local.minute));
+  if (todayPlanned) {
+    return { serviceDate: local.date, minute: local.minute, planned: todayPlanned };
+  }
+  const prevDate = addDays(local.date, -1);
+  const prevMinute = local.minute + MINUTES_PER_DAY;
+  const prevPlanned = resolvePlanned(prevDate).services.find(containing(prevMinute));
+  return prevPlanned
+    ? { serviceDate: prevDate, minute: prevMinute, planned: prevPlanned }
+    : undefined;
 }
 
 /**
@@ -393,15 +409,7 @@ export function plannedDay(snapshot: AvailabilitySnapshot, serviceDate: ServiceD
  * before when a past-midnight service is running (ADR-029).
  */
 export function owningServiceDay(snapshot: AvailabilitySnapshot, start: Date) {
-  const local = localDateTimeOf(start, snapshot.timezone);
-  const candidates = [
-    { serviceDate: local.date, minute: local.minute },
-    { serviceDate: addDays(local.date, -1), minute: local.minute + MINUTES_PER_DAY },
-  ];
-  return candidates.flatMap(({ serviceDate, minute }) => {
-    const planned = plannedDay(snapshot, serviceDate).services.find(containing(minute));
-    return planned ? [{ serviceDate, minute, planned }] : [];
-  })[0];
+  return owningServiceDayWith(snapshot.timezone, start, (d) => plannedDay(snapshot, d));
 }
 
 /** The service date that owns an instant, or undefined when no planned service covers it. */
@@ -494,34 +502,61 @@ function softLimits(
   ];
 }
 
+function keptThroughClosureWith(
+  timezone: string,
+  request: BookingRequest,
+  serviceDate: ServiceDate,
+  resolveResolved: DayResolver,
+  resolvePlanned: DayResolver
+): boolean {
+  if (!request.movingFrom) return false;
+  const from = owningServiceDayWith(timezone, request.movingFrom, resolvePlanned);
+  if (!from || from.serviceDate !== serviceDate) return false;
+  return resolveResolved(serviceDate).closures.some((b) =>
+    closesSeating(b, from.minute, from.planned.venueServiceId, request.channel)
+  );
+}
+
 /** Is the booking being moved already inside a closure on the service date it moves within? */
 export function keptThroughClosure(
   snapshot: BookingSnapshot,
   request: BookingRequest,
   serviceDate: ServiceDate
 ): boolean {
-  if (!request.movingFrom) return false;
-  const from = owningServiceDay(snapshot, request.movingFrom);
-  if (!from || from.serviceDate !== serviceDate) return false;
-  return resolveDay(snapshot, serviceDate).closures.some((b) =>
-    closesSeating(b, from.minute, from.planned.venueServiceId, request.channel)
+  return keptThroughClosureWith(
+    snapshot.timezone,
+    request,
+    serviceDate,
+    (d) => resolveDaySummary(snapshot, d),
+    (d) => plannedDay(snapshot, d)
   );
 }
 
 const pick = ({ services, bookingOpen }: ResolvedDaySummary) => ({ services, bookingOpen });
 
-/** Can this booking be made? Closures and missing tables are hard; limits are soft. */
-export function judge(snapshot: BookingSnapshot, request: BookingRequest, now: Date): Verdict {
-  const owner = owningServiceDay(snapshot, request.start);
+function judgeWith(
+  snapshot: BookingSnapshot,
+  request: BookingRequest,
+  now: Date,
+  resolveResolved: DayResolver,
+  resolvePlanned: DayResolver
+): Verdict {
+  const owner = owningServiceDayWith(snapshot.timezone, request.start, resolvePlanned);
   if (!owner) return hard("outside_service");
   const { serviceDate, minute, planned } = owner;
-  const resolved = resolveDay(snapshot, serviceDate);
+  const resolved = resolveResolved(serviceDate);
   const message = resolved.guestMessage;
 
   // A kept booking is judged against the day as planned: the closure took its service and
   // channels away, and that is exactly what it was kept through. Table blocks stay.
-  const kept = keptThroughClosure(snapshot, request, serviceDate);
-  const day = kept ? { ...resolved, ...pick(plannedDay(snapshot, serviceDate)) } : resolved;
+  const kept = keptThroughClosureWith(
+    snapshot.timezone,
+    request,
+    serviceDate,
+    resolveResolved,
+    resolvePlanned
+  );
+  const day = kept ? { ...resolved, ...pick(resolvePlanned(serviceDate)) } : resolved;
   const band = kept
     ? undefined
     : day.closures.find((b) => closesSeating(b, minute, planned.venueServiceId, request.channel));
@@ -551,4 +586,54 @@ export function judge(snapshot: BookingSnapshot, request: BookingRequest, now: D
   if (limits.length === 0) return { kind: "ok" };
   const overridden = request.channel === "phone" && (request.override?.reason.trim() ?? "") !== "";
   return overridden ? { kind: "ok_with_override", limits } : { kind: "soft", limits };
+}
+
+/**
+ * Returns a snapshot-scoped `judge` function that caches per-service-day
+ * resolved and planned summaries across many requests against the same
+ * immutable snapshot (e.g. previewing stranding across thousands of future
+ * bookings). Cache lifetime is strictly the returned closure.
+ */
+export function createJudge(
+  snapshot: BookingSnapshot
+): (request: BookingRequest, now: Date) => Verdict {
+  const plannedSnapshot: AvailabilitySnapshot = {
+    ...snapshot,
+    config: {
+      ...snapshot.config,
+      dateRules: snapshot.config.dateRules.filter(
+        (r) => r.kind !== "closure" && r.kind !== "tonight"
+      ),
+    },
+  };
+  const resolvedCache = new Map<ServiceDate, ResolvedDaySummary>();
+  const plannedCache = new Map<ServiceDate, ResolvedDaySummary>();
+  const resolveResolved: DayResolver = (d) => {
+    let hit = resolvedCache.get(d);
+    if (!hit) {
+      hit = resolveDaySummary(snapshot, d);
+      resolvedCache.set(d, hit);
+    }
+    return hit;
+  };
+  const resolvePlanned: DayResolver = (d) => {
+    let hit = plannedCache.get(d);
+    if (!hit) {
+      hit = resolveDaySummary(plannedSnapshot, d);
+      plannedCache.set(d, hit);
+    }
+    return hit;
+  };
+  return (request, now) => judgeWith(snapshot, request, now, resolveResolved, resolvePlanned);
+}
+
+/** Can this booking be made? Closures and missing tables are hard; limits are soft. */
+export function judge(snapshot: BookingSnapshot, request: BookingRequest, now: Date): Verdict {
+  return judgeWith(
+    snapshot,
+    request,
+    now,
+    (d) => resolveDaySummary(snapshot, d),
+    (d) => plannedDay(snapshot, d)
+  );
 }

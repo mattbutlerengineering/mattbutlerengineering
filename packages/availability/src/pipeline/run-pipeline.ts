@@ -1,5 +1,9 @@
 import { localDateTimeOf, serviceDayInstant } from "../instant.js";
-import { resolveDay, type ResolvedClosure, type ResolvedDaySummary } from "../resolve-day.js";
+import {
+  resolveDaySummary,
+  type ResolvedClosure,
+  type ResolvedDaySummary,
+} from "../resolve-day.js";
 import { pacingRefusal } from "../slot-rules.js";
 import {
   closesSeating,
@@ -236,7 +240,7 @@ function buildContext(
   const local = localDateTimeOf(request.start, snapshot.timezone);
   const serviceDate = owner?.serviceDate ?? local.date;
   const minute = owner?.minute ?? local.minute;
-  const resolved = resolveDay(snapshot, serviceDate);
+  const resolved = resolveDaySummary(snapshot, serviceDate);
   const kept = owner !== undefined && keptThroughClosure(snapshot, request, serviceDate);
   const planned = kept ? plannedDay(snapshot, serviceDate) : undefined;
   const day = planned

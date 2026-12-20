@@ -13,4 +13,12 @@ export default defineVitestConfig({
       statements: 90,
     },
   },
+  extend: {
+    test: {
+      // Pure engine tests (0 mocks, 0 fake-timer/env leaks; pinned by
+      // scripts/__tests__/vitest-node-isolate-safety.test.mjs).
+      isolate: false,
+      maxWorkers: 6,
+    },
+  },
 });

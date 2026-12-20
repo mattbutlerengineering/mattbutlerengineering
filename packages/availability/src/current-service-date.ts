@@ -1,6 +1,6 @@
 import { addDays } from "./civil-date.js";
 import { localDateTimeOf } from "./instant.js";
-import { resolveDay, type AvailabilitySnapshot } from "./resolve-day.js";
+import { resolveDaySummary, type AvailabilitySnapshot } from "./resolve-day.js";
 import { MINUTES_PER_DAY } from "./types.js";
 
 /**
@@ -11,7 +11,9 @@ import { MINUTES_PER_DAY } from "./types.js";
 export function currentServiceDate(snapshot: AvailabilitySnapshot, now: Date): string {
   const local = localDateTimeOf(now, snapshot.timezone);
   const isOpen = (date: string, minute: number): boolean =>
-    resolveDay(snapshot, date).services.some((s) => s.opensAt <= minute && minute < s.closesAt);
+    resolveDaySummary(snapshot, date).services.some(
+      (s) => s.opensAt <= minute && minute < s.closesAt
+    );
   if (isOpen(local.date, local.minute)) return local.date;
   const yesterday = addDays(local.date, -1);
   return isOpen(yesterday, local.minute + MINUTES_PER_DAY) ? yesterday : local.date;
@@ -29,13 +31,13 @@ const LAST_SERVICE_LOOKBACK_DAYS = 7;
  */
 export function lastServiceDate(snapshot: AvailabilitySnapshot, now: Date): string {
   const local = localDateTimeOf(now, snapshot.timezone);
-  const opensAts = resolveDay(snapshot, local.date).services.map((s) => s.opensAt);
+  const opensAts = resolveDaySummary(snapshot, local.date).services.map((s) => s.opensAt);
   if (opensAts.length > 0 && local.minute >= Math.min(...opensAts)) {
     return currentServiceDate(snapshot, now);
   }
   for (let back = 1; back <= LAST_SERVICE_LOOKBACK_DAYS; back += 1) {
     const date = addDays(local.date, -back);
-    if (resolveDay(snapshot, date).services.length > 0) return date;
+    if (resolveDaySummary(snapshot, date).services.length > 0) return date;
   }
   return addDays(local.date, -1);
 }
