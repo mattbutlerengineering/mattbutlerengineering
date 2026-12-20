@@ -4,6 +4,8 @@ import { z } from "zod";
 import type { FastifyBaseLogger } from "fastify";
 import { estimateDuration } from "@mbe/availability";
 import { createConversationTools } from "./gen-agent-conversation-tools.js";
+import { createMemoryTools } from "./gen-agent-memory-tools.js";
+import type { AgentMemoryRepository } from "../services/agent-memory-repository.js";
 import { GEN_READ_TOOL_NAMES, GEN_WRITE_TOOL_NAMES } from "./gen-runner.js";
 import { isWriteToolAllowed, type AutonomySettingsMap } from "../services/agent-autonomy-policy.js";
 
@@ -74,6 +76,10 @@ export interface CreateAgentToolsOptions {
   readonly locale?: string | undefined;
   /** The floor plan open in the editor, which floor plan proposals are made against. */
   readonly floorPlanId?: string | undefined;
+  /** When true, memory-saving tools refuse writes (#12055). */
+  readonly incognito?: boolean | undefined;
+  /** Test seam for memory tool persistence. */
+  readonly memoryRepository?: AgentMemoryRepository | undefined;
   /** Per-task autonomy policy enforced fail-closed in gateWriteTools (#12056). */
   readonly autonomy?: AutonomySettingsMap | undefined;
 }
@@ -684,6 +690,12 @@ export function createAgentTools(
     }),
 
     ...createConversationTools(),
+    ...createMemoryTools({
+      userId: options.userId,
+      venueId,
+      incognito: options.incognito,
+      repository: options.memoryRepository,
+    }),
 
     // ── Write tools (require confirmation) ─────────────────
     create_reservation: tool({

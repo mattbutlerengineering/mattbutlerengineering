@@ -1574,6 +1574,27 @@ deposits: A booking's deposit status",
     ],
   },
   {
+    "description": "Save a short operational preference or note for this user at this venue ONLY when they explicitly ask you to remember it.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {
+        "content": {
+          "description": "Short plain-text note to remember (max 500 characters, no sensitive PII)",
+          "type": "string",
+        },
+      },
+      "required": [
+        "content",
+      ],
+      "type": "object",
+    },
+    "name": "save_memory_note",
+    "placement": [
+      "core",
+    ],
+  },
+  {
     "description": "Search guest directory by name, email, or phone",
     "inputSchema": {
       "$schema": "http://json-schema.org/draft-07/schema#",

@@ -5006,6 +5006,20 @@
       "done": "Done",
       "limitReached": "You have reached the limit of active tokens. Revoke one to create another."
     },
+    "memory": {
+      "title": "Chat memory",
+      "description": "Notes the assistant remembers for you at this venue. Turn on Incognito in chat to pause memory and history for a session.",
+      "empty": "No saved memory notes yet.",
+      "addLabel": "Add a memory note",
+      "add": "Save note",
+      "editLabel": "Edit memory note",
+      "edit": "Edit",
+      "save": "Save",
+      "cancel": "Cancel",
+      "delete": "Delete",
+      "deleteTitle": "Delete memory note?",
+      "deleteDescription": "The assistant will no longer use this note in future chats."
+    },
     "autonomy": {
       "title": "Assistant autonomy",
       "description": "Choose how far the chat assistant can go for each kind of task at this venue.",

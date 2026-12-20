@@ -5132,6 +5132,20 @@
       "done": "Terminé",
       "limitReached": "Vous avez atteint la limite de jetons actifs. Révoquez-en un pour en créer un autre."
     },
+    "memory": {
+      "title": "Mémoire du clavardage",
+      "description": "Notes que l’assistant retient pour vous dans cet établissement. Activez la navigation privée dans le clavardage pour suspendre la mémoire et l’historique.",
+      "empty": "Aucune note enregistrée pour le moment.",
+      "addLabel": "Ajouter une note de mémoire",
+      "add": "Enregistrer la note",
+      "editLabel": "Modifier la note de mémoire",
+      "edit": "Modifier",
+      "save": "Enregistrer",
+      "cancel": "Annuler",
+      "delete": "Supprimer",
+      "deleteTitle": "Supprimer la note de mémoire?",
+      "deleteDescription": "L’assistant n’utilisera plus cette note lors des prochaines conversations."
+    },
     "autonomy": {
       "title": "Autonomie de l’assistant",
       "description": "Choisissez le niveau d’action de l’assistant de clavardage pour chaque type de tâche.",

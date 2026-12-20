@@ -228,6 +228,7 @@ function isVisibleGenEvent(event: GenStreamEvent): boolean {
     case "form_patch":
     case "floor_plan_proposal":
     case "permission_denied":
+    case "memory_updated":
       return true;
     case "tool_status":
       return event.status === "complete" && !event.failed && GEN_WRITE_TOOLS.has(event.tool);
