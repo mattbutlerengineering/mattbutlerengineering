@@ -2,6 +2,7 @@
 name: acmm-audit
 description: "Audit this repo against the AI Codebase Maturity Model (ACMM) — canonical 6-level rubric with 100+ criteria from 4 source frameworks (ACMM, Fullsend, AEF, Reflect). Writes a report to .claude/acmm/, files GitHub issues for the next-level gaps, and rewrites the README badge. Invoke with /acmm-audit [--apply] [--badge] [--trend]."
 user-invocable: true
+argument-hint: "[--apply] [--badge] [--trend]"
 ---
 
 # ACMM Audit
@@ -82,19 +83,19 @@ Criteria carry one of: `feedback-loop`, `readiness`, `autonomy`, `observability`
 ## Testing
 
 ```bash
-node --test scripts/acmm/__tests__/
+node --test plugins/acmm/scripts/__tests__/
 ```
 
-13 tests covering detection engine semantics + computeLevel threshold-walk invariants + source-data structural integrity.
+Tests covering detection engine semantics + computeLevel threshold-walk invariants + source-data structural integrity.
 
 ## Adapting detection patterns to our stack
 
-Most canonical patterns are `any-of` arrays of common paths — they match our stack as-is (e.g., `CLAUDE.md`, `AGENTS.md`, `.husky/`, `.github/workflows/`). When a criterion is genuinely missing because our stack uses a different convention, the right move is to **add our path to the `any-of` array** in `scripts/acmm/sources/acmm.js` (or the relevant source file) — not to manufacture a stub file. The principle is the same one that keeps `backfill-metrics.js` committed but un-run: don't game the score, fix the underlying state or extend the rubric to recognize legitimate variants.
+Most canonical patterns are `any-of` arrays of common paths — they match our stack as-is (e.g., `CLAUDE.md`, `AGENTS.md`, `.husky/`, `.github/workflows/`). When a criterion is genuinely missing because our stack uses a different convention, the right move is to **add our path to the `any-of` array** in `plugins/acmm/scripts/sources/acmm.js` (or the relevant source file) — not to manufacture a stub file. The principle is the same one that keeps `backfill-metrics.js` committed but un-run: don't game the score, fix the underlying state or extend the rubric to recognize legitimate variants.
 
 ## Files
 
 ```
-scripts/acmm/
+plugins/acmm/scripts/
   sources/                    Ported from kubestellar/console
     acmm.js                   65 ACMM criteria + 7 LevelDef entries (L0–L6)
     fullsend.js               8 Fullsend criteria

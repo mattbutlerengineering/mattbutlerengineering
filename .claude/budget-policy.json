@@ -23,9 +23,9 @@
     "description": "Create a GitHub issue when spend reaches 80% of daily/weekly limit"
   },
   "modelTiering": {
-    "default": "claude-sonnet-4-6",
-    "lightweight": "claude-haiku-4-5-20251001",
-    "complex": "claude-opus-4-6",
+    "default": "claude-sonnet-5-5",
+    "lightweight": "claude-haiku-5-5",
+    "complex": "claude-opus-5-5",
     "description": "Model selection strategy — see CLAUDE.md performance section"
   },
   "tracking": {

@@ -27,7 +27,7 @@ file_path="${1:-}"
 [[ -z "$file_path" ]] && exit 0
 
 case "$file_path" in
-  */CLAUDE.md | CLAUDE.md | */gotchas.md | gotchas.md) ;;
+  */CLAUDE.md | CLAUDE.md | */gotchas.md | gotchas.md | */implement-queue.md | implement-queue.md) ;;
   *) exit 0 ;;
 esac
 
@@ -53,7 +53,7 @@ physical_path="$file_dir/$(basename "$file_path")"
 # and must not reach node either.
 relative="${physical_path#"$root"/}"
 case "$relative" in
-  CLAUDE.md | .claude/rules/gotchas.md) ;;
+  CLAUDE.md | .claude/rules/gotchas.md | .claude/implement-queue.md) ;;
   *) exit 0 ;;
 esac
 

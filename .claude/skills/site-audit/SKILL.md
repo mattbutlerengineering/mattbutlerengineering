@@ -2,6 +2,8 @@
 name: site-audit
 description: "Audit mattbutlerengineering.com: smoke/sweep/scout modes. Invoke: /site-audit [smoke|sweep|scout]."
 user-invocable: true
+disable-model-invocation: true
+argument-hint: "[smoke|sweep|scout]"
 ---
 
 # Site Audit
@@ -95,15 +97,15 @@ HTTP_STATUS=$(curl -o /dev/null -w "%{http_code}" "${AUDIT_CURL_OPTS[@]}" "$URL"
 
 ## Mode 2: Sweep (weekly zone rotation)
 
-| Zone               | Surfaces | Auth  |
-| ------------------ | -------- | ----- |
-| `marketing`        | 1        | none  |
-| `hospitality`      | 11       | auth0 |
-| `rialto`           | 7        | none  |
-| `gen`              | 1        | auth0 |
-| `api:users`        | 1        | none  |
-| `api:reservations` | 1        | none  |
-| `api:agent`        | 1        | none  |
+| Zone               | Surfaces               | Auth  |
+| ------------------ | ---------------------- | ----- |
+| `marketing`        | 1                      | none  |
+| `hospitality`      | 11                     | auth0 |
+| `rialto`           | 7                      | none  |
+| `gen`              | 1                      | auth0 |
+| `api:users`        | 1                      | none  |
+| `api:reservations` | 2 (incl. `demo-venue`) | none  |
+| `api:agent`        | 1                      | none  |
 
 1. Load inventory, find stalest via `findStalestZone()`.
 2. For each surface: `git log --since='$LAST_CHECKED' --name-only -- $SOURCE_FILES | head -1` → skip if empty, include if non-empty or never checked.
