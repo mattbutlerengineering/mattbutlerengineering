@@ -196,7 +196,7 @@ function withMessage(day: ResolvedDaySummary, rule: DateRule): ResolvedDaySummar
   return rule.guestMessage ? { ...day, guestMessage: rule.guestMessage } : day;
 }
 
-function resolveLayers(config: AvailabilityConfig, serviceDate: ServiceDate): Resolution {
+function resolveDayCore(config: AvailabilityConfig, serviceDate: ServiceDate) {
   const schedules = new Map(config.schedules.map((s) => [s.id, s]));
   const venueServices = new Map(
     config.venueServices.filter((v) => !v.archivedAt).map((v) => [v.id, v])
@@ -209,6 +209,64 @@ function resolveLayers(config: AvailabilityConfig, serviceDate: ServiceDate): Re
       venueServices,
       weekday
     );
+
+  const assignment = assignmentFor(config, serviceDate);
+  const useSchedule = ofKind(rules, "use_schedule")
+    .filter((r) => schedules.get(r.useScheduleId)?.archivedAt == null)
+    .at(-1);
+  const scheduleId = useSchedule?.useScheduleId ?? assignment?.scheduleId ?? null;
+  const special = ofKind(rules, "special_hours").at(-1);
+  const services = special
+    ? liveServices(special.payload.services, venueServices)
+    : servicesOf(scheduleId);
+  const closures = ofKind(rules, "closure");
+  const tonights = ofKind(rules, "tonight");
+
+  const base: ResolvedDaySummary = {
+    serviceDate,
+    scheduleId,
+    services,
+    closures: [],
+    bookingOpen: ALL_OPEN,
+  };
+  const afterClosures = closures.reduce(
+    (day, rule) => withMessage(applyClosure(day, rule), rule),
+    special ? withMessage(base, special) : base
+  );
+  const day = tonights.reduce((d, rule) => withMessage(applyTonight(d, rule), rule), afterClosures);
+
+  return {
+    day,
+    schedules,
+    venueServices,
+    rules,
+    servicesOf,
+    assignment,
+    useSchedule,
+    special,
+    services,
+    closures,
+    tonights,
+  };
+}
+
+function resolveLayers(config: AvailabilityConfig, serviceDate: ServiceDate): Resolution {
+  const {
+    day,
+    schedules,
+    venueServices,
+    rules,
+    servicesOf,
+    assignment,
+    useSchedule,
+    special,
+    services,
+    closures,
+    tonights,
+  } = resolveDayCore(config, serviceDate);
+
+  const serviceName = (rule: DateRule) =>
+    rule.venueServiceId ? venueServices.get(rule.venueServiceId)?.name : undefined;
   const skippedLabel = (skip: DateRule) => {
     const series = config.dateRules.find((r) => r.id === skip.seriesId);
     return series ? `Skipped from: ${seriesLabel(series, serviceName(series))}` : "Skipped date";
@@ -226,33 +284,6 @@ function resolveLayers(config: AvailabilityConfig, serviceDate: ServiceDate): Re
       hours: hoursOf(inForce),
     };
   };
-
-  const assignment = assignmentFor(config, serviceDate);
-  const useSchedule = ofKind(rules, "use_schedule")
-    .filter((r) => schedules.get(r.useScheduleId)?.archivedAt == null)
-    .at(-1);
-  const scheduleId = useSchedule?.useScheduleId ?? assignment?.scheduleId ?? null;
-  const special = ofKind(rules, "special_hours").at(-1);
-  const services = special
-    ? liveServices(special.payload.services, venueServices)
-    : servicesOf(scheduleId);
-  const closures = ofKind(rules, "closure");
-  const tonights = ofKind(rules, "tonight");
-  const serviceName = (rule: DateRule) =>
-    rule.venueServiceId ? venueServices.get(rule.venueServiceId)?.name : undefined;
-
-  const base: ResolvedDaySummary = {
-    serviceDate,
-    scheduleId,
-    services,
-    closures: [],
-    bookingOpen: ALL_OPEN,
-  };
-  const afterClosures = closures.reduce(
-    (day, rule) => withMessage(applyClosure(day, rule), rule),
-    special ? withMessage(base, special) : base
-  );
-  const day = tonights.reduce((d, rule) => withMessage(applyTonight(d, rule), rule), afterClosures);
 
   const layers: PendingLayer[] = [
     ...(assignment
@@ -324,12 +355,16 @@ function withoutRow(config: AvailabilityConfig, id: string): AvailabilityConfig 
   };
 }
 
-/** Fast day summary resolution without per-layer `removalResult` recomputation. */
+/**
+ * Fast summary-only resolution for callers that never inspect `explanation`
+ * (slot listing, judging, pipeline gates, current-service-date). Skips layer
+ * label formatting and per-layer `removalResult` re-resolutions.
+ */
 export function resolveDaySummary(
   snapshot: AvailabilitySnapshot,
   serviceDate: ServiceDate
 ): ResolvedDaySummary {
-  return resolveLayers(snapshot.config, serviceDate).day;
+  return resolveDayCore(snapshot.config, serviceDate).day;
 }
 
 export function resolveDay(snapshot: AvailabilitySnapshot, serviceDate: ServiceDate): ResolvedDay {
@@ -339,7 +374,7 @@ export function resolveDay(snapshot: AvailabilitySnapshot, serviceDate: ServiceD
     ...day,
     explanation: layers.map((layer) => ({
       ...layer,
-      removalResult: resolveLayers(withoutRow(config, layer.id), serviceDate).day,
+      removalResult: resolveDayCore(withoutRow(config, layer.id), serviceDate).day,
     })),
   };
 }

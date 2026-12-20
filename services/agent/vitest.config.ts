@@ -21,6 +21,9 @@ export default defineVitestConfig({
       // buildApp(). Same class as services/reservations and tools/cli.
       testTimeout: 15000,
       hookTimeout: 15000,
+      // Workers spend ~70% of wall time in module import/transform under default 3
+      // workers on 4-vCPU runners; oversubscribing to 6 matches hospitality/rialto (#10009).
+      maxWorkers: 6,
       env: {
         AUTH_AUTHORITY: "https://test.auth0.com/",
         AUTH_AUDIENCE: "https://api.test.com",
