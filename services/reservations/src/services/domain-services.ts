@@ -18,6 +18,7 @@ import { holdService } from "./hold.js";
 import type { DepositService } from "./deposit.js";
 import { waitlistService } from "./waitlist.js";
 import type { TimeWaitlistService } from "./time-waitlist.js";
+import type { SlotAlertService } from "./slot-alert-backfill.js";
 import { briefingService } from "./briefing.js";
 import { venueTeamService } from "./venue-team.js";
 import { lostDemandService } from "./lost-demand.js";
@@ -74,6 +75,8 @@ export interface DomainServices {
   waitlistService: typeof waitlistService;
   /** Built in `buildApp` over the waitlist notifier and scheduler — never a module singleton. */
   timeWaitlistService: TimeWaitlistService;
+  /** Built in `buildApp` over the email/SMS adapters — never a module singleton. */
+  slotAlertService: SlotAlertService;
   briefingService: typeof briefingService;
   venueTeamService: typeof venueTeamService;
   lostDemandService: typeof lostDemandService;
@@ -89,7 +92,8 @@ type BuiltInApp =
   | "closureNoticeService"
   | "closureCommandService"
   | "tonightCommandService"
-  | "timeWaitlistService";
+  | "timeWaitlistService"
+  | "slotAlertService";
 
 /**
  * Production wiring: the existing Prisma-backed module singletons. `buildApp`

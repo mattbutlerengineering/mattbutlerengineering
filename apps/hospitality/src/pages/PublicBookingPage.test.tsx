@@ -57,6 +57,7 @@ vi.mock("../components/booking-widget/index.js", async () => {
       maxPartySize,
       phone,
       memberToken,
+      slotAlertClaimToken,
       onHoldChange,
     }: {
       venueId: string;
@@ -64,6 +65,7 @@ vi.mock("../components/booking-widget/index.js", async () => {
       maxPartySize?: number;
       phone?: string;
       memberToken?: string;
+      slotAlertClaimToken?: string;
       onHoldChange?: (info: { holdId: string; sessionId: string | null } | null) => void;
     }) => (
       <div
@@ -73,6 +75,7 @@ vi.mock("../components/booking-widget/index.js", async () => {
         data-max-party-size={maxPartySize ?? ""}
         data-phone={phone ?? ""}
         data-member-token={memberToken ?? ""}
+        data-slot-alert-claim-token={slotAlertClaimToken ?? ""}
       >
         <button
           data-testid="trigger-hold-change"
@@ -747,6 +750,25 @@ describe("PublicBookingPage venue details layout (#12584)", () => {
       expect(screen.getByTestId("booking-widget")).toBe(widget);
     } finally {
       onlineManager.setOnline(true);
+    }
+  });
+
+  it("forwards ?claim=<token> from the URL to BookingWidget (#12877)", async () => {
+    mockUseParams.mockReturnValue({ venueSlug: "the-grand-table" });
+    vi.mocked(useSearchParams).mockReturnValue([
+      new URLSearchParams("claim=claim-abc-123"),
+      vi.fn(),
+    ]);
+    mockGetBySlug.mockResolvedValue(mockVenue);
+    mockListPublicMenus.mockResolvedValue([]);
+    mockGetPublicConfig.mockResolvedValue(mockVenueConfig);
+
+    try {
+      renderPage();
+      const widget = await screen.findByTestId("booking-widget");
+      expect(widget.getAttribute("data-slot-alert-claim-token")).toBe("claim-abc-123");
+    } finally {
+      vi.mocked(useSearchParams).mockReturnValue([new URLSearchParams(), vi.fn()]);
     }
   });
 });

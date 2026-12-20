@@ -30,9 +30,9 @@
       "limit": "500 kB"
     },
     {
-      "name": "Hospitality Startup Runtime (host brand, locales, i18n runtime and the en-US catalog; split out of index-*.js at #12469, preloaded with it; the old query-* chunk folded into index-* in the same reshuffle; 51.2 kB measured locally, limit 53 kB; 53.11 kB with the deposit policy copy and floorPlan.combinations.* i18n keys (#10483), limit raised to 54 kB)",
+      "name": "Hospitality Startup Runtime (host brand, locales, i18n runtime and the en-US catalog; split out of index-*.js at #12469, preloaded with it; the old query-* chunk folded into index-* in the same reshuffle; 51.2 kB measured locally, limit 53 kB; 53.11 kB with the deposit policy copy, #12877 slot-alert keys, and floorPlan.combinations.* i18n keys (#10483), limit raised to 54.5 kB)",
       "path": "dist/assets/runtime-*.js",
-      "limit": "54 kB"
+      "limit": "54.5 kB"
     },
     {
       "name": "Hospitality App (CSS)",

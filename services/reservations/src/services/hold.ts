@@ -51,7 +51,7 @@ export const holdService = {
   async create(
     data: CreateHoldRequest,
     sessionId: string,
-    options: { member?: boolean } = {}
+    options: { member?: boolean; waiveUpgradeFee?: boolean } = {}
   ): Promise<CreateHoldResult> {
     const { venueId, date, time, partySize, tableId, combinationId, holdDurationMinutes } = data;
 
@@ -198,8 +198,12 @@ export const holdService = {
           : unavailable(bookingError.message);
       }
 
+      // Waive the upgrade fee for system-assigned holds (e.g. cancellation backfill, #12877)
+      // so guests claiming an alert never inherit an unchosen table upgrade fee.
       upgradeFeeCents =
-        tableFit?.upgradeFeeCents && tableFit.upgradeFeeCents > 0 ? tableFit.upgradeFeeCents : null;
+        !options.waiveUpgradeFee && tableFit?.upgradeFeeCents && tableFit.upgradeFeeCents > 0
+          ? tableFit.upgradeFeeCents
+          : null;
     }
 
     const result = await bookSlot({

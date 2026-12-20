@@ -43,6 +43,7 @@ export const RLS_MODELS: ReadonlySet<string> = new Set([
   "eventRequest",
   "eventProposal",
   "timeWaitlistEntry",
+  "slotAlert",
   "tableCombination",
   "tableCombinationMember",
 ]);
