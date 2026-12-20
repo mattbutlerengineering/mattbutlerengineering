@@ -1,5 +1,17 @@
 # @mattbutlerengineering/rialto
 
+## 3.9.1
+
+### Patch Changes
+
+- [#12891](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12891) [`0e11076`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/0e11076efd1fc3c97042903c9b7fccb6d62af5c2) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Breadcrumb renders a parent item with neither `href` nor `onClick` as a plain label instead of a focusable button that does nothing.
+
+- [#12902](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12902) [`352be41`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/352be41794f9d0d58e86ee8fcf6553af708e214d) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Add incognito mode controls and `memory_updated` signal pill to `ChatPanel` ([#12055](https://github.com/mattbutlerengineering/mattbutlerengineering/issues/12055)).
+
+- [#12906](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12906) [`414a269`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/414a26912d3be0ef87fd383a3bf3ce56923f9359) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Pass locale to Web Speech API voice input, add focus-visible ring on voice button, and extend `HandoffCard` with optional teammate recipient picker, shift note, and pending actions ([#12606](https://github.com/mattbutlerengineering/mattbutlerengineering/issues/12606), [#12856](https://github.com/mattbutlerengineering/mattbutlerengineering/issues/12856), [#12857](https://github.com/mattbutlerengineering/mattbutlerengineering/issues/12857)).
+
+- [#12909](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12909) [`baabe46`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/baabe46bd9011b53533da186931d44431515242a) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - GlobalNav pins its canonical cross-app header typography, font weights, spacing, and corner radii so page-level Rialto vibes cannot shift the site header across apps.
+
 ## 3.9.0
 
 ### Minor Changes
