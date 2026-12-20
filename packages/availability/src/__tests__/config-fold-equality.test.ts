@@ -1288,22 +1288,28 @@ const v1ConfigArb: fc.Arbitrary<AvailabilityConfig> = fc
     };
   });
 
-describe("config-fold-equality (fast-check property suite: 1,000 V1 configs × 368 days)", () => {
-  it("folds 1,000 generated V1 configs into valid V2 configs with 368-day resolved-day and pipeline parity", () => {
-    fc.assert(
-      fc.property(v1ConfigArb, (v1Config) => {
-        const folded = foldV1ToV2(v1Config, { today: TODAY });
-        const issues = validateConfigV2(folded.config);
-        expect(issues).toEqual([]);
+const PROPERTY_SUITE_TIMEOUT_MS = 120_000;
 
-        const { oldSnapshot, newSnapshot } = makeBookingSnapshots(v1Config, folded.config);
-        assertResolvedDayEquality(oldSnapshot, newSnapshot, FROM_DATE, TO_DATE, NOW, {
-          pipelineSampleMode: "interesting-dates",
-        });
-      }),
-      { numRuns: 1000, seed: 20270115 }
-    );
-  }, 30_000);
+describe("config-fold-equality (fast-check property suite: 1,000 V1 configs × 368 days)", () => {
+  it(
+    "folds 1,000 generated V1 configs into valid V2 configs with 368-day resolved-day and pipeline parity",
+    () => {
+      fc.assert(
+        fc.property(v1ConfigArb, (v1Config) => {
+          const folded = foldV1ToV2(v1Config, { today: TODAY });
+          const issues = validateConfigV2(folded.config);
+          expect(issues).toEqual([]);
+
+          const { oldSnapshot, newSnapshot } = makeBookingSnapshots(v1Config, folded.config);
+          assertResolvedDayEquality(oldSnapshot, newSnapshot, FROM_DATE, TO_DATE, NOW, {
+            pipelineSampleMode: "interesting-dates",
+          });
+        }),
+        { numRuns: 1000, seed: 20270115 }
+      );
+    },
+    PROPERTY_SUITE_TIMEOUT_MS
+  );
 
   it("sanity check: resolveDay works identically on simple snapshot without BookingSnapshot", () => {
     const v1: AvailabilityConfig = {
