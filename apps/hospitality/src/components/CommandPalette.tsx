@@ -1,0 +1,441 @@
+import { useCallback, useMemo, useState, type ChangeEvent } from "react";
+import { useNavigate } from "react-router";
+import { useTranslation } from "react-i18next";
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  Button,
+  CommandPalette as RialtoCommandPalette,
+  Dialog,
+  Text,
+  type CommandItem,
+  type CommandPaletteProps,
+} from "@mattbutlerengineering/rialto";
+import { useVenue } from "../contexts/VenueContext.js";
+import { useApiClient } from "../hooks/useApiClient.js";
+import { formatInstant, resolveTimeZone } from "../utils/format.js";
+import styles from "./CommandPalette.module.css";
+
+/** Maximum online pause duration accepted by the quick command (12 hours). */
+const MAX_PAUSE_MINUTES = 720;
+const MINUTES_IN_TWO_DAYS = 2880;
+const TABLES_LIMIT = 100;
+const ACTIVE_WAITLIST: ReadonlySet<string> = new Set(["waiting", "notified"]);
+
+export type QuickCommand =
+  | { readonly kind: "tonight" }
+  | { readonly kind: "pauseOnline"; readonly minutes: number }
+  | { readonly kind: "cleanTable"; readonly tableRef: string }
+  | { readonly kind: "eightySixItem"; readonly itemRef: string };
+
+/**
+ * Deterministic Tier 0 parser for structured Cmd-K commands (#12945):
+ * - `tonight`
+ * - `pause online <mins>` (1..720)
+ * - `clean <tableName>`
+ * - `86 <item>`
+ * Leading `/` is optional. Returns null for free text or invalid arguments.
+ */
+export function parseQuickCommand(rawQuery: string): QuickCommand | null {
+  const trimmed = rawQuery.trim().replace(/^\/+/, "");
+  if (!trimmed) return null;
+
+  if (/^tonight$/i.test(trimmed)) return { kind: "tonight" };
+
+  const pauseMatch = /^pause\s+online\s+(\d+)(?:\s*(?:m|min|mins|minutes))?$/i.exec(trimmed);
+  if (pauseMatch) {
+    const minutes = Number(pauseMatch[1]);
+    if (!Number.isInteger(minutes) || minutes < 1 || minutes > MAX_PAUSE_MINUTES) return null;
+    return { kind: "pauseOnline", minutes };
+  }
+
+  const cleanMatch = /^clean\s+(.+)$/i.exec(trimmed);
+  if (cleanMatch) {
+    const tableRef = cleanMatch[1]!.trim();
+    return tableRef ? { kind: "cleanTable", tableRef } : null;
+  }
+
+  const eightySixMatch = /^86\s+(.+)$/i.exec(trimmed);
+  if (eightySixMatch) {
+    const itemRef = eightySixMatch[1]!.trim();
+    return itemRef ? { kind: "eightySixItem", itemRef } : null;
+  }
+
+  return null;
+}
+
+function todayInZone(timeZone: string | undefined): string {
+  return formatInstant(
+    new Date(),
+    { year: "numeric", month: "2-digit", day: "2-digit" },
+    "en-CA",
+    timeZone ?? "UTC"
+  );
+}
+
+function currentMinuteInZone(timeZone: string | undefined): number {
+  const clock = formatInstant(
+    new Date(),
+    { hour: "2-digit", minute: "2-digit", hourCycle: "h23" },
+    "en-GB",
+    timeZone ?? "UTC"
+  );
+  const [hour = 0, minute = 0] = clock.split(":").map(Number);
+  return (Number.isFinite(hour) ? hour : 0) * 60 + (Number.isFinite(minute) ? minute : 0);
+}
+
+interface TonightSummaryState {
+  readonly kind: "tonight";
+  readonly covers: number;
+  readonly bookings: number;
+  readonly openTables: number;
+  readonly waiting: number;
+}
+
+interface PauseConfirmState {
+  readonly kind: "pauseConfirm";
+  readonly minutes: number;
+  readonly busy: boolean;
+}
+
+type ActiveCard = TonightSummaryState | PauseConfirmState | null;
+
+function matchTable<T extends { id: string; name?: string | null; tableNumber?: string | null }>(
+  tables: readonly T[],
+  tableRef: string
+): { readonly table: T } | { readonly error: "notFound" | "ambiguous" } {
+  const ref = tableRef.trim();
+  const predicates: ReadonlyArray<(t: T) => boolean> = [
+    (t) => t.tableNumber === ref,
+    (t) => t.name === ref,
+    (t) => t.name?.toLowerCase() === ref.toLowerCase(),
+  ];
+  for (const predicate of predicates) {
+    const matches = tables.filter(predicate);
+    if (matches.length === 1) return { table: matches[0]! };
+    if (matches.length > 1) return { error: "ambiguous" };
+  }
+  return { error: "notFound" };
+}
+
+/**
+ * Hospitality CommandPalette (#12945): wraps Rialto's CommandPalette with
+ * deterministic Tier 0 quick commands (`tonight`, `pause online <mins>`,
+ * `clean <tableName>`, `86 <item>`) that execute locally via the venue API
+ * without an LLM round-trip.
+ */
+export function CommandPalette({
+  open,
+  onOpenChange,
+  items,
+  groups = [],
+  placeholder,
+}: CommandPaletteProps) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const api = useApiClient();
+  const { selectedVenue } = useVenue();
+
+  const [query, setQuery] = useState("");
+  const [statusMessage, setStatusMessage] = useState("");
+  const [activeCard, setActiveCard] = useState<ActiveCard>(null);
+
+  const handleOpenChange = useCallback(
+    (next: boolean) => {
+      if (!next) setQuery("");
+      onOpenChange(next);
+    },
+    [onOpenChange]
+  );
+
+  const handleWrapperChange = useCallback((event: ChangeEvent<HTMLDivElement>) => {
+    const target = event.target;
+    if (target instanceof HTMLInputElement) {
+      setQuery(target.value);
+    }
+  }, []);
+
+  const runTonight = useCallback(async () => {
+    if (!selectedVenue) {
+      setStatusMessage(t("commandPalette.noVenue"));
+      return;
+    }
+    const timeZone = resolveTimeZone(selectedVenue.ianaTimezone);
+    const date = todayInZone(timeZone);
+    const [briefingRes, tablesRes, waitlistRes] = await Promise.allSettled([
+      api.briefing.list({ venueId: selectedVenue.id, date }),
+      api.tables.list({ venueId: selectedVenue.id, limit: TABLES_LIMIT, activeOnly: true }),
+      api.waitlist.list(selectedVenue.id),
+    ]);
+    if (
+      briefingRes.status === "rejected" &&
+      tablesRes.status === "rejected" &&
+      waitlistRes.status === "rejected"
+    ) {
+      setStatusMessage(t("commandPalette.commandFailed"));
+      return;
+    }
+    const briefing = briefingRes.status === "fulfilled" ? briefingRes.value : [];
+    const tables = tablesRes.status === "fulfilled" ? tablesRes.value.data : [];
+    const waitlist = waitlistRes.status === "fulfilled" ? waitlistRes.value : [];
+    const covers = briefing.reduce((sum, entry) => sum + entry.partySize, 0);
+    const openTables = tables.filter((tbl) => tbl.status === "AVAILABLE").length;
+    const waiting = waitlist.filter((w) => ACTIVE_WAITLIST.has(w.status)).length;
+    setActiveCard({ kind: "tonight", covers, bookings: briefing.length, openTables, waiting });
+    setStatusMessage(t("commandPalette.tonightTitle"));
+  }, [api, selectedVenue, t]);
+
+  const runCleanTable = useCallback(
+    async (tableRef: string) => {
+      if (!selectedVenue) {
+        setStatusMessage(t("commandPalette.noVenue"));
+        return;
+      }
+      try {
+        const result = await api.tables.list({
+          venueId: selectedVenue.id,
+          limit: TABLES_LIMIT,
+          activeOnly: true,
+        });
+        const matched = matchTable(result.data, tableRef);
+        if ("error" in matched) {
+          setStatusMessage(
+            matched.error === "ambiguous"
+              ? t("commandPalette.tableAmbiguous", { table: tableRef })
+              : t("commandPalette.tableNotFound", { table: tableRef })
+          );
+          return;
+        }
+        await api.tables.updateStatus(matched.table.id, "READY");
+        void queryClient.invalidateQueries();
+        setStatusMessage(
+          t("commandPalette.tableCleanedStatus", {
+            table: matched.table.name ?? matched.table.tableNumber ?? tableRef,
+          })
+        );
+      } catch {
+        setStatusMessage(t("commandPalette.commandFailed"));
+      }
+    },
+    [api, queryClient, selectedVenue, t]
+  );
+
+  const runEightySix = useCallback(
+    async (itemRef: string) => {
+      if (!selectedVenue) {
+        setStatusMessage(t("commandPalette.noVenue"));
+        return;
+      }
+      try {
+        const menus = await api.menus.list(selectedVenue.id);
+        const details = await Promise.all(
+          menus.map((menu) => api.menus.getById(selectedVenue.id, menu.id))
+        );
+        const needle = itemRef.trim().toLowerCase();
+        const matches = details.flatMap((menu) =>
+          menu.sections.flatMap((section) =>
+            section.items
+              .filter((item) => item.name.trim().toLowerCase() === needle)
+              .map((item) => ({ menuId: menu.id, sectionId: section.id, item }))
+          )
+        );
+        if (matches.length === 0) {
+          setStatusMessage(t("commandPalette.itemNotFound", { item: itemRef }));
+          return;
+        }
+        if (matches.length > 1) {
+          setStatusMessage(t("commandPalette.itemAmbiguous", { item: itemRef }));
+          return;
+        }
+        const target = matches[0]!;
+        if (target.item.status === "HIDDEN") {
+          setStatusMessage(t("commandPalette.itemHidden", { item: target.item.name }));
+          return;
+        }
+        await api.menus.updateItem(
+          selectedVenue.id,
+          target.menuId,
+          target.sectionId,
+          target.item.id,
+          { status: "SOLD_OUT" }
+        );
+        void queryClient.invalidateQueries();
+        setStatusMessage(t("commandPalette.item86Status", { item: target.item.name }));
+      } catch {
+        setStatusMessage(t("commandPalette.commandFailed"));
+      }
+    },
+    [api, queryClient, selectedVenue, t]
+  );
+
+  const confirmPauseOnline = useCallback(async () => {
+    if (!activeCard || activeCard.kind !== "pauseConfirm") return;
+    if (!selectedVenue) {
+      setStatusMessage(t("commandPalette.noVenue"));
+      setActiveCard(null);
+      return;
+    }
+    const { minutes } = activeCard;
+    setActiveCard({ ...activeCard, busy: true });
+    try {
+      const state = await api.availability.getConfig(selectedVenue.id);
+      const timeZone = resolveTimeZone(selectedVenue.ianaTimezone);
+      const from = currentMinuteInZone(timeZone);
+      const to = Math.min(MINUTES_IN_TWO_DAYS, from + minutes);
+      await api.availability.setTonight(selectedVenue.id, {
+        expectedVersion: state.version,
+        ruleId: crypto.randomUUID(),
+        change: { type: "stop_window", from, to },
+      });
+      void queryClient.invalidateQueries();
+      setActiveCard(null);
+      setStatusMessage(t("commandPalette.pausedStatus", { minutes }));
+    } catch {
+      setActiveCard(null);
+      setStatusMessage(t("commandPalette.commandFailed"));
+    }
+  }, [activeCard, api, queryClient, selectedVenue, t]);
+
+  const parsed = useMemo(() => parseQuickCommand(query), [query]);
+  const quickGroup = t("commandPalette.quickGroup");
+
+  const combinedItems = useMemo((): CommandItem[] => {
+    if (!parsed) return items;
+    const quickItem: CommandItem = (() => {
+      switch (parsed.kind) {
+        case "tonight":
+          return {
+            id: "quick-tonight",
+            label: t("commandPalette.tonightLabel"),
+            group: quickGroup,
+            onSelect: () => {
+              void runTonight();
+            },
+          };
+        case "pauseOnline":
+          return {
+            id: `quick-pause-online-${parsed.minutes}`,
+            label: t("commandPalette.pauseOnlineLabel", { minutes: parsed.minutes }),
+            group: quickGroup,
+            onSelect: () => {
+              setActiveCard({ kind: "pauseConfirm", minutes: parsed.minutes, busy: false });
+            },
+          };
+        case "cleanTable":
+          return {
+            id: `quick-clean-${parsed.tableRef}`,
+            label: t("commandPalette.cleanTableLabel", { table: parsed.tableRef }),
+            group: quickGroup,
+            onSelect: () => {
+              void runCleanTable(parsed.tableRef);
+            },
+          };
+        case "eightySixItem":
+          return {
+            id: `quick-86-${parsed.itemRef}`,
+            label: t("commandPalette.eightySixLabel", { item: parsed.itemRef }),
+            group: quickGroup,
+            onSelect: () => {
+              void runEightySix(parsed.itemRef);
+            },
+          };
+      }
+    })();
+    return [quickItem, ...items];
+  }, [items, parsed, quickGroup, runCleanTable, runEightySix, runTonight, t]);
+
+  const combinedGroups = useMemo(
+    () => (parsed ? [quickGroup, ...groups] : groups),
+    [groups, parsed, quickGroup]
+  );
+
+  return (
+    <>
+      <div onChange={handleWrapperChange}>
+        <RialtoCommandPalette
+          open={open}
+          onOpenChange={handleOpenChange}
+          items={combinedItems}
+          groups={combinedGroups}
+          placeholder={placeholder}
+        />
+      </div>
+
+      {/* Single polite live region for deterministic quick-command outcomes */}
+      <div role="status" aria-live="polite" className={styles.srOnly}>
+        {statusMessage}
+      </div>
+
+      {activeCard?.kind === "tonight" && (
+        <Dialog
+          open
+          onClose={() => setActiveCard(null)}
+          title={t("commandPalette.tonightTitle")}
+          footer={
+            <div className={styles.dialogActions}>
+              <Button variant="secondary" onClick={() => setActiveCard(null)}>
+                {t("commandPalette.close")}
+              </Button>
+              <Button
+                variant="primary"
+                onClick={() => {
+                  setActiveCard(null);
+                  navigate("/briefing");
+                }}
+              >
+                {t("commandPalette.openBriefing")}
+              </Button>
+            </div>
+          }
+        >
+          <div className={styles.statsGrid}>
+            <div className={styles.statCell}>
+              <Text className={styles.statLabel}>{t("commandPalette.covers")}</Text>
+              <Text className={styles.statValue}>{activeCard.covers}</Text>
+            </div>
+            <div className={styles.statCell}>
+              <Text className={styles.statLabel}>{t("commandPalette.bookings")}</Text>
+              <Text className={styles.statValue}>{activeCard.bookings}</Text>
+            </div>
+            <div className={styles.statCell}>
+              <Text className={styles.statLabel}>{t("commandPalette.openTables")}</Text>
+              <Text className={styles.statValue}>{activeCard.openTables}</Text>
+            </div>
+            <div className={styles.statCell}>
+              <Text className={styles.statLabel}>{t("commandPalette.waiting")}</Text>
+              <Text className={styles.statValue}>{activeCard.waiting}</Text>
+            </div>
+          </div>
+        </Dialog>
+      )}
+
+      {activeCard?.kind === "pauseConfirm" && (
+        <Dialog
+          open
+          onClose={() => setActiveCard(null)}
+          title={t("commandPalette.pauseConfirmTitle")}
+          footer={
+            <div className={styles.dialogActions}>
+              <Button
+                variant="secondary"
+                disabled={activeCard.busy}
+                onClick={() => setActiveCard(null)}
+              >
+                {t("commandPalette.cancel")}
+              </Button>
+              <Button
+                variant="primary"
+                isLoading={activeCard.busy}
+                onClick={() => void confirmPauseOnline()}
+              >
+                {t("commandPalette.confirm")}
+              </Button>
+            </div>
+          }
+        >
+          <Text>{t("commandPalette.pauseConfirmBody", { minutes: activeCard.minutes })}</Text>
+        </Dialog>
+      )}
+    </>
+  );
+}

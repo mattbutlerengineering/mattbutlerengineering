@@ -6180,5 +6180,33 @@
       "bestFit_other": "Meilleur ajustement (+{{count}} places)",
       "tightTurn": "Rotation serrée — prochaine réservation dans {{minutes}} min"
     }
+  },
+  "commandPalette": {
+    "quickGroup": "Commandes rapides",
+    "tonightLabel": "Tonight — voir le résumé du service",
+    "pauseOnlineLabel": "Pause online {{minutes}} min — suspendre les réservations en ligne",
+    "cleanTableLabel": "Clean {{table}} — marquer la table prête",
+    "eightySixLabel": "86 {{item}} — marquer épuisé",
+    "noVenue": "Sélectionnez d'abord un établissement.",
+    "tonightTitle": "Service de ce soir",
+    "covers": "Couverts",
+    "bookings": "Réservations",
+    "openTables": "Tables libres",
+    "waiting": "En attente",
+    "openBriefing": "Ouvrir le résumé",
+    "close": "Fermer",
+    "pauseConfirmTitle": "Suspendre les réservations en ligne",
+    "pauseConfirmBody": "Suspendre les nouvelles réservations en ligne pendant {{minutes}} minutes?",
+    "confirm": "Confirmer",
+    "cancel": "Annuler",
+    "pausedStatus": "Réservations en ligne suspendues pour {{minutes}} min.",
+    "tableCleanedStatus": "Table {{table}} marquée prête.",
+    "tableNotFound": "Table {{table}} introuvable.",
+    "tableAmbiguous": "Plusieurs tables correspondent à {{table}}.",
+    "item86Status": "{{item}} marqué épuisé.",
+    "itemNotFound": "Article {{item}} introuvable au menu.",
+    "itemHidden": "{{item}} est masqué au menu et n'a pas été modifié.",
+    "itemAmbiguous": "Plusieurs articles correspondent à {{item}}.",
+    "commandFailed": "Impossible d'exécuter cette commande. Réessayez."
   }
 }

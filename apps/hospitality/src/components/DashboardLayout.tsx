@@ -6,7 +6,6 @@ import { useAuth, useAccessToken } from "@mbe/auth/react";
 import {
   Banner,
   Breadcrumb,
-  CommandPalette,
   ErrorBoundary,
   ChatPanel,
   Kbd,
@@ -50,6 +49,7 @@ import { describeApiError } from "../lib/describe-api-error.js";
 import { ErrorRetryBanner } from "./ErrorRetryBanner.js";
 import { BrokenPage } from "./error-page/BrokenPage.js";
 import { DashboardSidebar } from "./DashboardSidebar.js";
+import { CommandPalette } from "./CommandPalette.js";
 import { FeedbackControl } from "./FeedbackControl.js";
 import { LocalePicker } from "./LocalePicker/index.js";
 import { SystemHealthBadge } from "./SystemHealthBadge.js";

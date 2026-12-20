@@ -40,28 +40,28 @@ async function stepOneSize(page: ChatPage | undefined, focus?: ChatFocus): Promi
   return size.instructionChars + size.toolChars;
 }
 
-// Measured 2026-12-20 after splitting the system prompt into a cache-stable
-// static prefix (16,822 chars) and a trailing uncached dynamic block (#12941).
-// Ceilings tightened to measured + ~2% headroom (~600 chars, covering weekday
-// length variance).
+// Measured 2026-12-20 after adding core composite read tools get_tonight_overview
+// and get_guest_dossier (#12945, ~1,150 chars total in step 1 to collapse 3-6
+// sequential LLM turns into 1) on top of the split static/dynamic prompt (#12941).
+// Ceilings set to measured + ~2% headroom (~600 chars, covering weekday length variance).
 const CEILINGS: Record<ChatPage | "none", number> = {
-  none: 30_750,
-  timeline: 32_350,
-  dashboard: 43_800,
-  reservations: 32_350,
-  guests: 34_750,
-  waitlist: 33_800,
-  briefing: 30_800,
-  night: 36_900,
-  "floor-plans": 32_900,
-  availability: 47_850,
-  menus: 35_650,
-  "booking-widget": 30_850,
-  settings: 33_850,
+  none: 31_900,
+  timeline: 33_550,
+  dashboard: 44_950,
+  reservations: 33_500,
+  guests: 35_900,
+  waitlist: 35_000,
+  briefing: 32_000,
+  night: 38_050,
+  "floor-plans": 34_100,
+  availability: 49_000,
+  menus: 36_800,
+  "booking-widget": 32_000,
+  settings: 35_000,
 };
 
-// Floor plan open in the editor: measured 33_319 (2026-12-20, #12941).
-const EDITOR_OPEN_CEILING = 33_950;
+// Floor plan open in the editor: measured 34_506 (2026-12-20, #12945).
+const EDITOR_OPEN_CEILING = 35_150;
 
 // Cached static prefix alone: measured 16_822 (2026-12-20, #12941).
 const STATIC_PREFIX_CEILING = 17_200;
@@ -103,6 +103,10 @@ describe("chat request size", () => {
               : { kind: "reservation", id: "res_1" },
           focusDate: "2026-12-20",
           memoryNotes: [{ content: "Prefer corner booths for VIPs" }],
+          recentEntities: [
+            { kind: "guest", id: "g42", label: "Maria Garcia" },
+            { kind: "reservation", id: "r99", label: "Maria Garcia (19:30)" },
+          ],
           autonomy: { ...defaultAutonomySettings(), menus: "observe" },
         },
         catalogPrompt
@@ -110,6 +114,8 @@ describe("chat request size", () => {
       expect(parts.staticPrefix).toBe(expected);
       expect(parts.dynamicContext).toContain("Today is ");
       expect(parts.dynamicContext).toContain("Prefer corner booths for VIPs");
+      expect(parts.dynamicContext).toContain("guest: id=g42");
+      expect(parts.staticPrefix).not.toContain("g42");
     }
   });
 

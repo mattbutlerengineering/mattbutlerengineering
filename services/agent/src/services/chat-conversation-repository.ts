@@ -1,6 +1,11 @@
 import { randomUUID } from "node:crypto";
 import type { Prisma } from "../generated/prisma/index.js";
 import { prisma } from "./database.js";
+import {
+  mergeRecentEntities,
+  parseRecentEntities,
+  type RecentEntity,
+} from "./chat-recent-entities.js";
 
 /**
  * Saved chat threads (#12061). Every call takes `userId` and `venueId` and filters on
@@ -24,6 +29,7 @@ export interface MessageInput {
   readonly content: string;
   readonly toolState?: unknown;
   readonly proposalState?: ProposalState;
+  readonly recentEntities?: readonly RecentEntity[];
 }
 
 export interface StoredMessage {
@@ -58,8 +64,14 @@ export interface ChatConversationRepository {
   ): Promise<{
     readonly id: string;
     readonly title: string;
+    readonly recentEntities: RecentEntity[];
     readonly messages: StoredMessage[];
   } | null>;
+  getRecentEntities(scope: Scope): Promise<RecentEntity[]>;
+  mergeRecentEntities(
+    scope: Scope,
+    incoming: readonly RecentEntity[]
+  ): Promise<RecentEntity[] | null>;
   append(scope: Scope, key: string, message: MessageInput): Promise<AppendResult>;
   setProposal(
     scope: Scope,
@@ -105,7 +117,7 @@ export const prismaChatConversationRepository: ChatConversationRepository = {
   async get({ id, userId, venueId }, { before, limit }) {
     const conversation = await prisma.chatConversation.findFirst({
       where: { id, userId, venueId },
-      select: { id: true, title: true },
+      select: { id: true, title: true, recentEntities: true },
     });
     if (!conversation) return null;
     const rows = await prisma.chatConversationMessage.findMany({
@@ -122,7 +134,46 @@ export const prismaChatConversationRepository: ChatConversationRepository = {
       proposalState: row.proposalState as ProposalState | null,
       createdAt: row.createdAt,
     }));
-    return { ...conversation, messages };
+    return {
+      id: conversation.id,
+      title: conversation.title,
+      recentEntities: parseRecentEntities(conversation.recentEntities),
+      messages,
+    };
+  },
+
+  async getRecentEntities({ id, userId, venueId }) {
+    const conversation = await prisma.chatConversation.findFirst({
+      where: { id, userId, venueId },
+      select: { recentEntities: true },
+    });
+    return conversation ? parseRecentEntities(conversation.recentEntities) : [];
+  },
+
+  async mergeRecentEntities({ id, userId, venueId }, incoming) {
+    if (incoming.length === 0) {
+      const existing = await prisma.chatConversation.findFirst({
+        where: { id, userId, venueId },
+        select: { recentEntities: true },
+      });
+      return existing ? parseRecentEntities(existing.recentEntities) : null;
+    }
+    return prisma.$transaction(async (tx) => {
+      const conversation = await tx.chatConversation.findFirst({
+        where: { id, userId, venueId },
+        select: { recentEntities: true },
+      });
+      if (!conversation) return null;
+      const merged = mergeRecentEntities(
+        parseRecentEntities(conversation.recentEntities),
+        incoming
+      );
+      await tx.chatConversation.update({
+        where: { id },
+        data: { recentEntities: merged as unknown as Prisma.InputJsonValue },
+      });
+      return merged;
+    });
   },
 
   async append({ id, userId, venueId }, key, message) {
@@ -132,7 +183,7 @@ export const prismaChatConversationRepository: ChatConversationRepository = {
         return await prisma.$transaction(async (tx) => {
           const conversation = await tx.chatConversation.findFirst({
             where: { id, userId, venueId },
-            select: { title: true },
+            select: { title: true, recentEntities: true },
           });
           if (!conversation) return "not-found" as const;
           const toolState =
@@ -172,9 +223,22 @@ export const prismaChatConversationRepository: ChatConversationRepository = {
             conversation.title === "" && message.role === "user"
               ? titleFrom(message.content)
               : undefined;
+          const mergedEntities =
+            message.recentEntities && message.recentEntities.length > 0
+              ? mergeRecentEntities(
+                  parseRecentEntities(conversation.recentEntities),
+                  message.recentEntities
+                )
+              : undefined;
           await tx.chatConversation.update({
             where: { id },
-            data: { updatedAt: new Date(), ...(title ? { title } : {}) },
+            data: {
+              updatedAt: new Date(),
+              ...(title ? { title } : {}),
+              ...(mergedEntities
+                ? { recentEntities: mergedEntities as unknown as Prisma.InputJsonValue }
+                : {}),
+            },
           });
           return "ok" as const;
         });
@@ -242,6 +306,7 @@ export const prismaChatConversationRepository: ChatConversationRepository = {
 interface MemoryConversation extends ConversationSummary {
   readonly userId: string;
   readonly venueId: string;
+  readonly recentEntities: RecentEntity[];
 }
 
 /** In-memory repository with the same contract, for route tests. */
@@ -272,7 +337,14 @@ export function createMemoryChatConversationRepository(): ChatConversationReposi
     },
     async create(userId, venueId) {
       const id = randomUUID();
-      conversations.set(id, { id, userId, venueId, title: "", updatedAt: new Date() });
+      conversations.set(id, {
+        id,
+        userId,
+        venueId,
+        title: "",
+        recentEntities: [],
+        updatedAt: new Date(),
+      });
       messages.set(id, []);
       return { id };
     },
@@ -282,7 +354,22 @@ export function createMemoryChatConversationRepository(): ChatConversationReposi
       const rows = (messages.get(c.id) ?? []).filter(
         (m) => before === undefined || m.position < before
       );
-      return { id: c.id, title: c.title, messages: rows.slice(-limit) };
+      return {
+        id: c.id,
+        title: c.title,
+        recentEntities: c.recentEntities,
+        messages: rows.slice(-limit),
+      };
+    },
+    async getRecentEntities(scope) {
+      return owned(scope)?.recentEntities ?? [];
+    },
+    async mergeRecentEntities(scope, incoming) {
+      const c = owned(scope);
+      if (!c) return null;
+      const recentEntities = mergeRecentEntities(c.recentEntities, incoming);
+      conversations.set(c.id, { ...c, recentEntities });
+      return recentEntities;
     },
     async append(scope, key, message) {
       const c = owned(scope);
@@ -311,7 +398,11 @@ export function createMemoryChatConversationRepository(): ChatConversationReposi
       messages.set(c.id, rows);
       const title =
         c.title === "" && message.role === "user" ? titleFrom(message.content) : c.title;
-      conversations.set(c.id, { ...c, title, updatedAt: new Date() });
+      const recentEntities =
+        message.recentEntities && message.recentEntities.length > 0
+          ? mergeRecentEntities(c.recentEntities, message.recentEntities)
+          : c.recentEntities;
+      conversations.set(c.id, { ...c, title, recentEntities, updatedAt: new Date() });
       return "ok";
     },
     async setProposal(scope, key, state) {

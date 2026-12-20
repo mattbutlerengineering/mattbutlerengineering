@@ -198,9 +198,11 @@ describe("POST /api/gen/agent", () => {
       "get_autopilot_suggestions",
       "get_briefing",
       "get_deposit_status",
+      "get_guest_dossier",
       "get_menu",
       "get_night_summary",
       "get_table_status",
+      "get_tonight_overview",
       "get_turned_away_demand",
       "get_venue_settings",
       "list_closures",
@@ -844,6 +846,122 @@ describe("POST /api/gen/agent", () => {
       expect(codes.at(-1)).toBe(429);
     } finally {
       await freshApp.close();
+    }
+  });
+
+  it("persists entities from turn 1 tool calls and injects them into turn 2 trailing dynamic prompt suffix (#12945)", async () => {
+    const { prismaChatConversationRepository } =
+      await import("../services/chat-conversation-repository.js");
+    const { createMemoryChatConversationRepository } =
+      await import("../services/chat-conversation-repository.js");
+    const mem = createMemoryChatConversationRepository();
+    const { id: convId } = await mem.create("test-user", "venue-1");
+    const getSpy = vi
+      .spyOn(prismaChatConversationRepository, "getRecentEntities")
+      .mockImplementation((scope) => mem.getRecentEntities(scope));
+    const mergeSpy = vi
+      .spyOn(prismaChatConversationRepository, "mergeRecentEntities")
+      .mockImplementation((scope, incoming) => mem.mergeRecentEntities(scope, incoming));
+
+    const capturedInstructions: unknown[] = [];
+    vi.mocked(streamText).mockImplementation((opts) => {
+      capturedInstructions.push((opts as { instructions?: unknown }).instructions);
+      return {
+        fullStream: mockAsyncIterable([{ type: "text-delta", text: "Done." }]),
+        usage: Promise.resolve({ inputTokens: 10, outputTokens: 5 }),
+        providerMetadata: Promise.resolve({}),
+      } as never;
+    });
+
+    try {
+      // Turn 1: agent runs lookup_reservation / search_guests -> withEntityLedger persists entity.
+      await app.inject({
+        method: "POST",
+        url: AGENT_URL,
+        payload: {
+          venueId: "venue-1",
+          conversationId: convId,
+          messages: [{ role: "user", content: "Find Maria Garcia tonight" }],
+        },
+      });
+      // Simulate the tool execution persisting entities from turn 1.
+      const turn1Call = vi.mocked(streamText).mock.calls.at(-1)![0] as {
+        tools: Record<string, { execute?: (i: unknown, c: unknown) => Promise<unknown> }>;
+      };
+      // Simulate turn 1 executing search_guests + lookup_reservation through withEntityLedger.
+      const { withEntityLedger } = await import("./gen-agent.js");
+      const ledgerTools = withEntityLedger(
+        {
+          search_guests: {
+            execute: async () => ({
+              guests: [{ id: "guest-maria", name: "Maria Garcia" }],
+            }),
+          } as never,
+          lookup_reservation: {
+            execute: async () => ({
+              reservations: [
+                {
+                  id: "res-maria-1",
+                  guestId: "guest-maria",
+                  guestName: "Maria Garcia",
+                  localTime: "19:30",
+                },
+              ],
+            }),
+          } as never,
+        },
+        async (entities) => {
+          await prismaChatConversationRepository.mergeRecentEntities(
+            { id: convId, userId: "test-user", venueId: "venue-1" },
+            entities
+          );
+        }
+      );
+      await ledgerTools.search_guests!.execute!({} as never, {} as never);
+      await ledgerTools.lookup_reservation!.execute!({} as never, {} as never);
+      expect(mergeSpy).toHaveBeenCalledTimes(2);
+      expect(typeof turn1Call.tools.get_guest_dossier?.execute).toBe("function");
+
+      // Turn 2: follow-up ("move her to 8:15") receives guest/reservation IDs in dynamic suffix
+      // while the cached static prefix stays byte-identical.
+      await app.inject({
+        method: "POST",
+        url: AGENT_URL,
+        payload: {
+          venueId: "venue-1",
+          conversationId: convId,
+          messages: [
+            { role: "user", content: "Find Maria Garcia tonight" },
+            { role: "assistant", content: "Maria Garcia is booked at 7:30 PM." },
+            { role: "user", content: "Move her to 8:15" },
+          ],
+        },
+      });
+
+      const turn1Blocks = capturedInstructions[0] as Array<{ content: string }>;
+      const turn2Blocks = capturedInstructions[1] as Array<{ content: string }>;
+      expect(turn2Blocks[0]!.content).toBe(turn1Blocks[0]!.content);
+      expect(turn2Blocks[0]!.content).not.toContain("res-maria-1");
+      expect(turn2Blocks[1]!.content).toContain("guest: id=guest-maria (Maria Garcia)");
+      expect(turn2Blocks[1]!.content).toContain("reservation: id=res-maria-1");
+
+      // Turn 3 (incognito): does not load recentEntities into dynamic suffix.
+      await app.inject({
+        method: "POST",
+        url: AGENT_URL,
+        payload: {
+          venueId: "venue-1",
+          conversationId: convId,
+          incognito: true,
+          messages: [{ role: "user", content: "Move her to 8:15" }],
+        },
+      });
+      const turn3Blocks = capturedInstructions[2] as Array<{ content: string }>;
+      expect(turn3Blocks[1]!.content).not.toContain("res-maria-1");
+      expect(getSpy).toHaveBeenCalledTimes(2);
+    } finally {
+      getSpy.mockRestore();
+      mergeSpy.mockRestore();
     }
   });
 });

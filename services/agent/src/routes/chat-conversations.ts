@@ -9,6 +9,7 @@ import {
   prismaChatConversationRepository,
   type ChatConversationRepository,
 } from "../services/chat-conversation-repository.js";
+import { MAX_RECENT_ENTITIES, RecentEntitySchema } from "../services/chat-recent-entities.js";
 import { agentApiOrigin } from "./gen-agent.js";
 
 /**
@@ -50,6 +51,7 @@ const messageBody = z.object({
   content: z.string().max(MAX_CONTENT_BYTES),
   toolState: z.unknown().optional(),
   proposalState: z.literal("pending").optional(),
+  recentEntities: z.array(RecentEntitySchema).max(MAX_RECENT_ENTITIES).optional(),
 });
 const proposalBody = z.object({
   venueId,

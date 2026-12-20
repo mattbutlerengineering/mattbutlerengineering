@@ -156,7 +156,11 @@ export function minuteToClock(minute: number): string {
 }
 
 /** The Tonight rules still in force: unexpired, or for today when no end was stored. */
-function activeTonightRules(config: AvailabilityConfig, today: string, now: Date): TonightRule[] {
+export function activeTonightRules(
+  config: AvailabilityConfig,
+  today: string,
+  now: Date
+): TonightRule[] {
   return config.dateRules.filter(
     (rule): rule is TonightRule =>
       rule.kind === "tonight" &&
@@ -181,7 +185,7 @@ function stopTimes(stop: { from: number; to: number }) {
     : { from: minuteToClock(stop.from), to: minuteToClock(stop.to) };
 }
 
-function describeRule(
+export function describeTonightRule(
   rule: TonightRule,
   serviceName: (id: string) => string | undefined,
   tableName: (id: string) => string
@@ -388,7 +392,7 @@ export function createAvailabilityTools(
           };
           const undoable = undoableOf(await api.availability.listChanges(venueId, { limit: 1 }));
           return {
-            changes: rules.map((rule) => describeRule(rule, serviceName, tableName)),
+            changes: rules.map((rule) => describeTonightRule(rule, serviceName, tableName)),
             undoable: undoable ? { summary: undoable.summary, at: undoable.at } : null,
           };
         } catch (err) {
