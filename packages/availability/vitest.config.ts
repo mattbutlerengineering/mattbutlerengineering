@@ -16,9 +16,11 @@ export default defineVitestConfig({
   extend: {
     test: {
       // Pure engine tests (0 mocks, 0 fake-timer/env leaks; pinned by
-      // scripts/__tests__/vitest-node-isolate-safety.test.mjs).
+      // scripts/__tests__/vitest-node-isolate-safety.test.mjs). Keep default
+      // worker count (CPU-bound property suites thrash at 6 workers on 4 vCPU)
+      // and give 368-day V1-vs-V2 equality fixtures headroom under --coverage.
       isolate: false,
-      maxWorkers: 6,
+      testTimeout: 15000,
     },
   },
 });
