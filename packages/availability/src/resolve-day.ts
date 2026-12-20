@@ -324,6 +324,14 @@ function withoutRow(config: AvailabilityConfig, id: string): AvailabilityConfig 
   };
 }
 
+/** Fast day summary resolution without per-layer `removalResult` recomputation. */
+export function resolveDaySummary(
+  snapshot: AvailabilitySnapshot,
+  serviceDate: ServiceDate
+): ResolvedDaySummary {
+  return resolveLayers(snapshot.config, serviceDate).day;
+}
+
 export function resolveDay(snapshot: AvailabilitySnapshot, serviceDate: ServiceDate): ResolvedDay {
   const { config } = snapshot;
   const { day, layers } = resolveLayers(config, serviceDate);

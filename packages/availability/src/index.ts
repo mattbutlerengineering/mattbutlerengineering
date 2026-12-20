@@ -26,6 +26,7 @@ export type {
 } from "./layer-detail.js";
 export {
   resolveDay,
+  resolveDaySummary,
   type AvailabilitySnapshot,
   type BookingOpen,
   type Layer,
@@ -168,3 +169,49 @@ export {
   type SuggestionReasonCode,
   type TableSuggestion,
 } from "./suggest-table.js";
+export { expandSectionBlocks, type ExpandedAvailabilityBlock } from "./expand-section-blocks.js";
+export {
+  blockedTableIdsAtV2,
+  conflictBufferAtV2,
+  createDayResolverV2,
+  owningServiceDateV2,
+  owningServiceDayV2,
+  plannedDayV2,
+  resolveDaySummaryV2,
+  resolveDayV2,
+  runPipelineV2,
+  type AvailabilityConfigV2WithExpandedBlocks,
+  type AvailabilitySnapshotV2,
+  type BookingSnapshotV2,
+  type LayerKindV2,
+  type LayerV2,
+  type ResolvedDaySummaryV2,
+  type ResolvedDayV2,
+} from "./resolve-day-v2.js";
+export {
+  blockCoversDate,
+  blockOverlapWindow,
+  firstSharedBlockDate,
+  intervalStrictlyContains,
+  sharedBlockTarget,
+  validateConfigV2,
+  type ConfigIssueCodeV2,
+  type ConfigIssueV2,
+  type SharedBlockTarget,
+} from "./validate-config-v2.js";
+export {
+  foldV1ToV2,
+  type FoldReconciliation,
+  type FoldV1ToV2Options,
+  type FoldV1ToV2Result,
+  type FoldedRuleMapping,
+  type SoftDeletedV1DateRule,
+  type V1DateRuleMetadata,
+} from "./fold-v1-to-v2.js";
+export { projectLegacyOperatingHoursV2 } from "./legacy-projection-v2.js";
+export {
+  assertResolvedDayEquality,
+  compareResolvedDays,
+  type AssertResolvedDayEqualityOptions,
+  type EqualityMismatch,
+} from "./config-fold-equality.js";

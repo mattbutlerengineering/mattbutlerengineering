@@ -1,0 +1,1086 @@
+import type {
+  AvailabilityConfigV2,
+  DateException,
+  DateExceptionServiceV2,
+  VenueService,
+  WeeklySchedule,
+  WeeklyScheduleService,
+} from "@mbe/types";
+import { addDays, weekdayIndexOf } from "./civil-date.js";
+import { WHOLE_DAY, hoursEffect } from "./date-rules.js";
+import type { ExpandedAvailabilityBlock } from "./expand-section-blocks.js";
+import { formatMinute } from "./format-minute.js";
+import { localDateTimeOf, serviceDayInstant } from "./instant.js";
+import { hoursOf } from "./layer-detail.js";
+import { GATES, type GateId, type ReasonCode, type SoftCode } from "./pipeline/reason-codes.js";
+import type {
+  GateFacts,
+  GateStep,
+  PipelineFacts,
+  PipelineResult,
+} from "./pipeline/run-pipeline.js";
+import type { BookingOpen, ResolvedClosure, ResolvedDaySummary } from "./resolve-day.js";
+import {
+  checkTableConflict,
+  estimateDuration,
+  filterSuitableTables,
+  pacingRefusal,
+  type ConflictBuffer,
+  type EngineSettings,
+  type HoldSlim,
+  type ReservationSlim,
+} from "./slot-rules.js";
+import {
+  closesSeating,
+  containing,
+  filterSuitableCombinations,
+  seatingMinutes,
+  selectBestCombination,
+  type BookingRequest,
+  type EngineTable,
+  type EngineTableCombination,
+  type ResolvedCombinationMatch,
+} from "./slots.js";
+import { MINUTES_PER_DAY, type ResolvedService, type ServiceDate } from "./types.js";
+import { blockCoversDate, intervalStrictlyContains } from "./validate-config-v2.js";
+
+/**
+ * Pure V2 day resolver and 8-gate pipeline (ADR-041).
+ *
+ * Resolves the three folded concepts:
+ *   1. `WeeklySchedule` + `WeeklyScheduleService` (explicit per-weekday rows)
+ *   2. Laminar `DateException` (narrowest enclosing interval wins; `services: null`
+ *      on `different_hours` inherits baseline services and applies `pacingCap` /
+ *      `bookingOpensAt`)
+ *   3. `AvailabilityBlock` (`venue` | `service` | `channel` | `section` | `table`)
+ *
+ * Returns `ResolvedDaySummaryV2` (extending `ResolvedDaySummary`) so downstream
+ * slot/capacity helpers consume V1 and V2 days uniformly.
+ */
+
+const MS_PER_MINUTE = 60_000;
+const ALL_OPEN: BookingOpen = { online: true, phone: true, waitlist: true };
+
+export type AvailabilityConfigV2WithExpandedBlocks = Omit<
+  AvailabilityConfigV2,
+  "availabilityBlocks"
+> & {
+  availabilityBlocks: readonly ExpandedAvailabilityBlock[];
+};
+
+export interface AvailabilitySnapshotV2 {
+  timezone: string;
+  config: AvailabilityConfigV2WithExpandedBlocks;
+  /** Optional live section → tableIds membership used if section blocks were not pre-expanded. */
+  sectionMembership?: ReadonlyMap<string, readonly string[]>;
+}
+
+export interface BookingSnapshotV2 extends AvailabilitySnapshotV2 {
+  tables: EngineTable[];
+  combinations?: readonly EngineTableCombination[];
+  reservations: ReservationSlim[];
+  holds: HoldSlim[];
+  settings: EngineSettings | null;
+}
+
+export type LayerKindV2 = "weekly_schedule" | "date_exception" | "availability_block";
+
+export interface LayerV2 {
+  kind: LayerKindV2;
+  id: string;
+  label: string;
+  effect: string;
+  removalResult?: ResolvedDaySummaryV2;
+}
+
+export interface ResolvedDaySummaryV2 extends ResolvedDaySummary {
+  /** ID of the winning live `DateException`, if any. */
+  exceptionId?: string | null;
+  /** #10481 release schedule (UTC ISO instant) from the winning exception chain, if set. */
+  bookingOpensAt?: string;
+}
+
+export interface ResolvedDayV2 extends ResolvedDaySummaryV2 {
+  explanation: LayerV2[];
+}
+
+function toResolvedServiceV2(
+  row: WeeklyScheduleService | DateExceptionServiceV2,
+  venueService: VenueService
+): ResolvedService {
+  return {
+    scheduleServiceId: "id" in row ? row.id : null,
+    venueServiceId: row.venueServiceId,
+    name: venueService.name,
+    opensAt: row.opensAt,
+    lastSeatingAt: row.lastSeatingAt,
+    closesAt: row.closesAt,
+    seating: row.seating,
+    bookingTypes: row.bookingTypes,
+    ...(row.rules?.pacing ? { pacing: row.rules.pacing } : {}),
+    ...(row.rules?.bufferMinutes ? { bufferMinutes: row.rules.bufferMinutes } : {}),
+  };
+}
+
+function liveServicesV2(
+  rows: readonly (WeeklyScheduleService | DateExceptionServiceV2)[],
+  venueServices: ReadonlyMap<string, VenueService>
+): ResolvedService[] {
+  return rows
+    .flatMap((row) => {
+      const vs = venueServices.get(row.venueServiceId);
+      return vs ? [toResolvedServiceV2(row, vs)] : [];
+    })
+    .sort((a, b) => a.opensAt - b.opensAt);
+}
+
+function exceptionCoversDate(exc: DateException, serviceDate: ServiceDate): boolean {
+  if (exc.deletedAt != null) return false;
+  if (exc.source === "tonight" || exc.expiresAt != null) {
+    return exc.startsOn === serviceDate;
+  }
+  return exc.startsOn <= serviceDate && (exc.endsOn == null || serviceDate <= exc.endsOn);
+}
+
+/** Sort covering exceptions narrowest-first (laminar total order; deterministic fallback). */
+function sortNarrowestFirst(exceptions: readonly DateException[]): DateException[] {
+  const indexed = exceptions.map((exc, idx) => ({ exc, idx }));
+  indexed.sort((a, b) => {
+    if (intervalStrictlyContains(b.exc, a.exc)) return -1;
+    if (intervalStrictlyContains(a.exc, b.exc)) return 1;
+    // Fallback if unvalidated config contains equal/crossing spans: bounded before open-ended,
+    // later startsOn, earlier endsOn, then later in array.
+    const aOpen = a.exc.endsOn == null ? 1 : 0;
+    const bOpen = b.exc.endsOn == null ? 1 : 0;
+    if (aOpen !== bOpen) return aOpen - bOpen;
+    if (a.exc.startsOn !== b.exc.startsOn) return a.exc.startsOn > b.exc.startsOn ? -1 : 1;
+    if (a.exc.endsOn != null && b.exc.endsOn != null && a.exc.endsOn !== b.exc.endsOn) {
+      return a.exc.endsOn < b.exc.endsOn ? -1 : 1;
+    }
+    return b.idx - a.idx;
+  });
+  return indexed.map((x) => x.exc);
+}
+
+interface ExceptionResolution {
+  scheduleId: string | null;
+  services: ResolvedService[];
+  closures: ResolvedClosure[];
+  pacingCovers?: number;
+  bookingOpensAt?: string;
+  nonTonightGuestMessage?: string;
+  tonightGuestMessage?: string;
+  exceptionId: string | null;
+  winningException?: DateException;
+}
+
+function resolveExceptionChain(
+  chain: readonly DateException[],
+  defaultSchedule: WeeklySchedule | null,
+  liveSchedules: ReadonlyMap<string, WeeklySchedule>,
+  servicesOf: (scheduleId: string | null) => ResolvedService[],
+  liveVenueServices: ReadonlyMap<string, VenueService>
+): ExceptionResolution {
+  const head = chain[0];
+  if (!head) {
+    const scheduleId = defaultSchedule?.id ?? null;
+    return {
+      scheduleId,
+      services: servicesOf(scheduleId),
+      closures: [],
+      exceptionId: null,
+    };
+  }
+  const rest = chain.slice(1);
+  const isTonight = head.source === "tonight";
+  const headMsg = head.guestMessage ? head.guestMessage : undefined;
+
+  if (head.kind === "closed") {
+    return {
+      scheduleId: null,
+      services: [],
+      closures: [{ ruleId: head.id, targetKind: "venue", from: WHOLE_DAY.from, to: WHOLE_DAY.to }],
+      ...(headMsg && !isTonight ? { nonTonightGuestMessage: headMsg } : {}),
+      ...(headMsg && isTonight ? { tonightGuestMessage: headMsg } : {}),
+      exceptionId: head.id,
+      winningException: head,
+    };
+  }
+
+  if (head.kind === "use_schedule") {
+    if (!liveSchedules.has(head.scheduleId)) {
+      return resolveExceptionChain(
+        rest,
+        defaultSchedule,
+        liveSchedules,
+        servicesOf,
+        liveVenueServices
+      );
+    }
+    return {
+      scheduleId: head.scheduleId,
+      services: servicesOf(head.scheduleId),
+      closures: [],
+      ...(head.bookingOpensAt ? { bookingOpensAt: head.bookingOpensAt } : {}),
+      ...(headMsg && !isTonight ? { nonTonightGuestMessage: headMsg } : {}),
+      ...(headMsg && isTonight ? { tonightGuestMessage: headMsg } : {}),
+      exceptionId: head.id,
+      winningException: head,
+    };
+  }
+
+  // kind === "different_hours"
+  if (head.services != null) {
+    return {
+      scheduleId: null,
+      services: liveServicesV2(head.services.services, liveVenueServices),
+      closures: [],
+      ...(head.pacingCap != null ? { pacingCovers: head.pacingCap } : {}),
+      ...(head.bookingOpensAt ? { bookingOpensAt: head.bookingOpensAt } : {}),
+      ...(headMsg && !isTonight ? { nonTonightGuestMessage: headMsg } : {}),
+      ...(headMsg && isTonight ? { tonightGuestMessage: headMsg } : {}),
+      exceptionId: head.id,
+      winningException: head,
+    };
+  }
+
+  // Metadata-only different_hours (`services == null`): inherit services from outer chain.
+  const outer = resolveExceptionChain(
+    rest,
+    defaultSchedule,
+    liveSchedules,
+    servicesOf,
+    liveVenueServices
+  );
+  const pacingCovers =
+    head.pacingCap != null
+      ? Math.min(outer.pacingCovers ?? Infinity, head.pacingCap)
+      : outer.pacingCovers;
+  const bookingOpensAt = head.bookingOpensAt ?? outer.bookingOpensAt;
+  const nonTonightGuestMessage = !isTonight
+    ? (headMsg ?? outer.nonTonightGuestMessage)
+    : outer.nonTonightGuestMessage;
+  const tonightGuestMessage = isTonight
+    ? (headMsg ?? outer.tonightGuestMessage)
+    : outer.tonightGuestMessage;
+
+  return {
+    scheduleId: outer.scheduleId,
+    services: outer.services,
+    closures: outer.closures,
+    ...(pacingCovers !== undefined ? { pacingCovers } : {}),
+    ...(bookingOpensAt !== undefined ? { bookingOpensAt } : {}),
+    ...(nonTonightGuestMessage !== undefined ? { nonTonightGuestMessage } : {}),
+    ...(tonightGuestMessage !== undefined ? { tonightGuestMessage } : {}),
+    exceptionId: head.id,
+    winningException: head,
+  };
+}
+
+function resolveBlockTableIds(
+  block: ExpandedAvailabilityBlock,
+  joinMap: ReadonlyMap<string, readonly string[]>,
+  sectionMembership?: ReadonlyMap<string, readonly string[]>
+): string[] {
+  if (block.targetKind === "section") {
+    if (block.tableIds !== undefined) return [...block.tableIds];
+    return [...(sectionMembership?.get(block.sectionId) ?? [])];
+  }
+  if (block.targetKind === "table") {
+    const joined = joinMap.get(block.id);
+    if (!joined || joined.length === 0) return [...block.tableIds];
+    return [...new Set([...block.tableIds, ...joined])];
+  }
+  return [];
+}
+
+function closureFromBlock(
+  block: ExpandedAvailabilityBlock,
+  joinMap: ReadonlyMap<string, readonly string[]>,
+  sectionMembership?: ReadonlyMap<string, readonly string[]>
+): ResolvedClosure {
+  const band = block.window ?? WHOLE_DAY;
+  switch (block.targetKind) {
+    case "venue":
+      return { ruleId: block.id, targetKind: "venue", from: band.from, to: band.to };
+    case "service":
+      return {
+        ruleId: block.id,
+        targetKind: "service",
+        venueServiceId: block.venueServiceId,
+        from: band.from,
+        to: band.to,
+      };
+    case "channel":
+      return {
+        ruleId: block.id,
+        targetKind: "booking",
+        bookingTypes: [...block.channels],
+        from: band.from,
+        to: band.to,
+      };
+    case "section":
+      return {
+        ruleId: block.id,
+        targetKind: "tables",
+        sectionId: block.sectionId,
+        tableIds: resolveBlockTableIds(block, joinMap, sectionMembership),
+        from: band.from,
+        to: band.to,
+      };
+    case "table":
+      return {
+        ruleId: block.id,
+        targetKind: "tables",
+        tableIds: resolveBlockTableIds(block, joinMap, sectionMembership),
+        from: band.from,
+        to: band.to,
+      };
+  }
+}
+
+function closeChannels(
+  open: BookingOpen,
+  channels: readonly ("online" | "phone" | "waitlist")[]
+): BookingOpen {
+  return {
+    online: open.online && !channels.includes("online"),
+    phone: open.phone && !channels.includes("phone"),
+    waitlist: open.waitlist && !channels.includes("waitlist"),
+  };
+}
+
+function applyBlock(
+  day: ResolvedDaySummaryV2,
+  block: ExpandedAvailabilityBlock,
+  joinMap: ReadonlyMap<string, readonly string[]>,
+  sectionMembership?: ReadonlyMap<string, readonly string[]>
+): ResolvedDaySummaryV2 {
+  const closures = [...day.closures, closureFromBlock(block, joinMap, sectionMembership)];
+  const withMsg = (d: ResolvedDaySummaryV2): ResolvedDaySummaryV2 =>
+    block.guestMessage ? { ...d, guestMessage: block.guestMessage } : d;
+
+  // Windowed blocks record their closure band without removing services or channel flags.
+  if (block.window != null) {
+    return withMsg({ ...day, closures });
+  }
+
+  // Whole-day blocks (`window == null`):
+  switch (block.targetKind) {
+    case "venue":
+      return withMsg({ ...day, closures, services: [] });
+    case "service":
+      return withMsg({
+        ...day,
+        closures,
+        services: day.services.filter((s) => s.venueServiceId !== block.venueServiceId),
+      });
+    case "channel":
+      return withMsg({
+        ...day,
+        closures,
+        bookingOpen: closeChannels(day.bookingOpen, block.channels),
+      });
+    case "section":
+    case "table":
+      return withMsg({ ...day, closures });
+  }
+}
+
+function buildBlockTableJoinMap(
+  config: AvailabilityConfigV2WithExpandedBlocks
+): Map<string, string[]> {
+  const map = new Map<string, string[]>();
+  for (const row of config.availabilityBlockTables) {
+    const list = map.get(row.blockId) ?? [];
+    list.push(row.tableId);
+    map.set(row.blockId, list);
+  }
+  return map;
+}
+
+function blockLabel(
+  block: ExpandedAvailabilityBlock,
+  venueServices: ReadonlyMap<string, VenueService>
+): string {
+  switch (block.targetKind) {
+    case "venue":
+      return block.source === "tonight" ? "Tonight venue block" : "Closed";
+    case "service":
+      return `${venueServices.get(block.venueServiceId)?.name ?? "Service"} closed`;
+    case "channel":
+      return `${block.channels.join(", ")} booking closed`;
+    case "section":
+      return "Section blocked";
+    case "table":
+      return "Tables blocked";
+  }
+}
+
+function blockEffect(block: ExpandedAvailabilityBlock): string {
+  return block.window
+    ? `${formatMinute(block.window.from)} – ${formatMinute(block.window.to)}`
+    : "All day";
+}
+
+interface InternalResolutionV2 {
+  day: ResolvedDaySummaryV2;
+  layers: Omit<LayerV2, "removalResult">[];
+}
+
+interface IndexedSnapshotV2 {
+  liveVenueServices: ReadonlyMap<string, VenueService>;
+  liveSchedules: ReadonlyMap<string, WeeklySchedule>;
+  defaultSchedule: WeeklySchedule | null;
+  servicesByScheduleAndWeekday: ReadonlyMap<string, ResolvedService[]>;
+  liveExceptions: readonly DateException[];
+  nonTonightBlocks: readonly ExpandedAvailabilityBlock[];
+  tonightBlocks: readonly ExpandedAvailabilityBlock[];
+  joinMap: ReadonlyMap<string, readonly string[]>;
+  sectionMembership?: ReadonlyMap<string, readonly string[]>;
+}
+
+function indexSnapshotV2(snapshot: AvailabilitySnapshotV2): IndexedSnapshotV2 {
+  const { config, sectionMembership } = snapshot;
+  const liveVenueServices = new Map(
+    config.venueServices.filter((v) => !v.archivedAt).map((v) => [v.id, v])
+  );
+  const liveSchedules = new Map(
+    config.weeklySchedules.filter((s) => !s.archivedAt).map((s) => [s.id, s])
+  );
+  const defaultSchedule = [...liveSchedules.values()].find((s) => s.isDefault) ?? null;
+
+  const grouped = new Map<string, WeeklyScheduleService[]>();
+  for (const row of config.weeklyScheduleServices) {
+    if (!liveSchedules.has(row.weeklyScheduleId) || !liveVenueServices.has(row.venueServiceId)) {
+      continue;
+    }
+    const key = `${row.weeklyScheduleId}:${row.weekday}`;
+    const list = grouped.get(key);
+    if (list) list.push(row);
+    else grouped.set(key, [row]);
+  }
+  const servicesByScheduleAndWeekday = new Map<string, ResolvedService[]>();
+  for (const [key, rows] of grouped.entries()) {
+    servicesByScheduleAndWeekday.set(key, liveServicesV2(rows, liveVenueServices));
+  }
+
+  const liveExceptions = config.dateExceptions.filter((e) => e.deletedAt == null);
+  const nonTonightBlocks: ExpandedAvailabilityBlock[] = [];
+  const tonightBlocks: ExpandedAvailabilityBlock[] = [];
+  for (const b of config.availabilityBlocks) {
+    if (b.deletedAt != null) continue;
+    if (b.source === "tonight") tonightBlocks.push(b);
+    else nonTonightBlocks.push(b);
+  }
+  const joinMap = buildBlockTableJoinMap(config);
+
+  return {
+    liveVenueServices,
+    liveSchedules,
+    defaultSchedule,
+    servicesByScheduleAndWeekday,
+    liveExceptions,
+    nonTonightBlocks,
+    tonightBlocks,
+    joinMap,
+    sectionMembership,
+  };
+}
+
+function resolveIndexedV2(
+  indexed: IndexedSnapshotV2,
+  serviceDate: ServiceDate,
+  buildLayers: boolean
+): InternalResolutionV2 {
+  const weekday = weekdayIndexOf(serviceDate);
+  const servicesOf = (scheduleId: string | null): ResolvedService[] => {
+    if (scheduleId == null) return [];
+    return indexed.servicesByScheduleAndWeekday.get(`${scheduleId}:${weekday}`) ?? [];
+  };
+
+  const covering: DateException[] = [];
+  for (const e of indexed.liveExceptions) {
+    if (exceptionCoversDate(e, serviceDate)) covering.push(e);
+  }
+  const coveringExceptions = covering.length > 1 ? sortNarrowestFirst(covering) : covering;
+  const excRes = resolveExceptionChain(
+    coveringExceptions,
+    indexed.defaultSchedule,
+    indexed.liveSchedules,
+    servicesOf,
+    indexed.liveVenueServices
+  );
+
+  const activeNonTonight: ExpandedAvailabilityBlock[] = [];
+  for (const b of indexed.nonTonightBlocks) {
+    if (blockCoversDate(b, serviceDate)) activeNonTonight.push(b);
+  }
+  const activeTonight: ExpandedAvailabilityBlock[] = [];
+  for (const b of indexed.tonightBlocks) {
+    if (blockCoversDate(b, serviceDate)) activeTonight.push(b);
+  }
+
+  let day: ResolvedDaySummaryV2 = {
+    serviceDate,
+    scheduleId: excRes.scheduleId,
+    services: excRes.services,
+    closures: excRes.closures,
+    bookingOpen: ALL_OPEN,
+    exceptionId: excRes.exceptionId,
+    ...(excRes.pacingCovers !== undefined ? { pacingCovers: excRes.pacingCovers } : {}),
+    ...(excRes.bookingOpensAt !== undefined ? { bookingOpensAt: excRes.bookingOpensAt } : {}),
+    ...(excRes.nonTonightGuestMessage !== undefined
+      ? { guestMessage: excRes.nonTonightGuestMessage }
+      : {}),
+  };
+
+  for (const block of activeNonTonight) {
+    day = applyBlock(day, block, indexed.joinMap, indexed.sectionMembership);
+  }
+  if (excRes.tonightGuestMessage !== undefined) {
+    day = { ...day, guestMessage: excRes.tonightGuestMessage };
+  }
+  for (const block of activeTonight) {
+    day = applyBlock(day, block, indexed.joinMap, indexed.sectionMembership);
+  }
+
+  if (!buildLayers) return { day, layers: [] };
+
+  const layers: Omit<LayerV2, "removalResult">[] = [];
+  if (indexed.defaultSchedule) {
+    const defServices = servicesOf(indexed.defaultSchedule.id);
+    layers.push({
+      kind: "weekly_schedule",
+      id: indexed.defaultSchedule.id,
+      label: indexed.defaultSchedule.name,
+      effect: hoursEffect(hoursOf(defServices)),
+    });
+  }
+  if (excRes.winningException) {
+    const e = excRes.winningException;
+    const label =
+      e.kind === "closed"
+        ? "Closed"
+        : e.kind === "use_schedule"
+          ? `Use ${indexed.liveSchedules.get(e.scheduleId)?.name ?? "Schedule"}`
+          : e.pacingCap != null && e.services == null
+            ? "Tonight pacing"
+            : "Different hours";
+    const effect =
+      e.kind === "closed"
+        ? "All day"
+        : e.kind === "different_hours" && e.pacingCap != null && e.services == null
+          ? `Pacing ${e.pacingCap} ${e.pacingCap === 1 ? "cover" : "covers"}`
+          : hoursEffect(hoursOf(excRes.services));
+    layers.push({ kind: "date_exception", id: e.id, label, effect });
+  }
+  for (const block of [...activeNonTonight, ...activeTonight]) {
+    layers.push({
+      kind: "availability_block",
+      id: block.id,
+      label: blockLabel(block, indexed.liveVenueServices),
+      effect: blockEffect(block),
+    });
+  }
+
+  return { day, layers };
+}
+
+/** Pre-indexed resolver for fast multi-day scans (e.g. 368-day equality checks). */
+export function createDayResolverV2(
+  snapshot: AvailabilitySnapshotV2
+): (serviceDate: ServiceDate) => ResolvedDaySummaryV2 {
+  const indexed = indexSnapshotV2(snapshot);
+  return (serviceDate) => resolveIndexedV2(indexed, serviceDate, false).day;
+}
+
+/** Fast day summary resolution (no `removalResult` recomputation). */
+export function resolveDaySummaryV2(
+  snapshot: AvailabilitySnapshotV2,
+  serviceDate: ServiceDate
+): ResolvedDaySummaryV2 {
+  return resolveIndexedV2(indexSnapshotV2(snapshot), serviceDate, false).day;
+}
+
+function withoutRowV2(snapshot: AvailabilitySnapshotV2, id: string): AvailabilitySnapshotV2 {
+  return {
+    ...snapshot,
+    config: {
+      ...snapshot.config,
+      dateExceptions: snapshot.config.dateExceptions.filter((e) => e.id !== id),
+      availabilityBlocks: snapshot.config.availabilityBlocks.filter((b) => b.id !== id),
+    },
+  };
+}
+
+/** Full V2 day resolution with "Why this day" explanation layers. */
+export function resolveDayV2(
+  snapshot: AvailabilitySnapshotV2,
+  serviceDate: ServiceDate
+): ResolvedDayV2 {
+  const { day, layers } = resolveIndexedV2(indexSnapshotV2(snapshot), serviceDate, true);
+  return {
+    ...day,
+    explanation: layers.map((layer) => ({
+      ...layer,
+      ...(layer.kind !== "weekly_schedule"
+        ? { removalResult: resolveDaySummaryV2(withoutRowV2(snapshot, layer.id), serviceDate) }
+        : {}),
+    })),
+  };
+}
+
+// ── Planned day, service-day ownership, buffers & 8-gate pipeline (V2) ──────
+
+/** The day as planned, before closures/blocks and Tonight changes. */
+export function plannedDayV2(
+  snapshot: AvailabilitySnapshotV2,
+  serviceDate: ServiceDate
+): ResolvedDaySummaryV2 {
+  const dateExceptions: DateException[] = snapshot.config.dateExceptions.flatMap(
+    (e): DateException[] => {
+      if (e.deletedAt != null) return [];
+      if (e.kind === "closed") return [];
+      if (e.kind === "different_hours") {
+        if (e.services == null && e.source === "tonight") return [];
+        return [{ ...e, pacingCap: null }];
+      }
+      return [e];
+    }
+  );
+  return resolveDaySummaryV2(
+    {
+      ...snapshot,
+      config: {
+        ...snapshot.config,
+        dateExceptions,
+        availabilityBlocks: [],
+      },
+    },
+    serviceDate
+  );
+}
+
+/** The service day that owns an instant in V2 (own date, or previous day for past-midnight service). */
+export function owningServiceDayV2(snapshot: AvailabilitySnapshotV2, start: Date) {
+  const local = localDateTimeOf(start, snapshot.timezone);
+  const candidates = [
+    { serviceDate: local.date, minute: local.minute },
+    { serviceDate: addDays(local.date, -1), minute: local.minute + MINUTES_PER_DAY },
+  ];
+  return candidates.flatMap(({ serviceDate, minute }) => {
+    const planned = plannedDayV2(snapshot, serviceDate).services.find(containing(minute));
+    return planned ? [{ serviceDate, minute, planned }] : [];
+  })[0];
+}
+
+export function owningServiceDateV2(
+  snapshot: AvailabilitySnapshotV2,
+  start: Date
+): ServiceDate | undefined {
+  return owningServiceDayV2(snapshot, start)?.serviceDate;
+}
+
+function blockedTablesFromDay(day: ResolvedDaySummary, minute: number): Set<string> {
+  return new Set(
+    day.closures
+      .filter((b) => b.targetKind === "tables" && b.from <= minute && minute < b.to)
+      .flatMap((b) => b.tableIds ?? [])
+  );
+}
+
+export function blockedTableIdsAtV2(snapshot: AvailabilitySnapshotV2, start: Date): Set<string> {
+  const owner = owningServiceDayV2(snapshot, start);
+  if (!owner) return new Set();
+  return blockedTablesFromDay(resolveDaySummaryV2(snapshot, owner.serviceDate), owner.minute);
+}
+
+function hasAnyBufferV2(config: AvailabilityConfigV2WithExpandedBlocks): boolean {
+  if (config.weeklyScheduleServices.some((s) => (s.rules?.bufferMinutes ?? 0) > 0)) return true;
+  return config.dateExceptions.some(
+    (e) =>
+      !e.deletedAt &&
+      e.kind === "different_hours" &&
+      e.services != null &&
+      e.services.services.some((s) => (s.rules?.bufferMinutes ?? 0) > 0)
+  );
+}
+
+function conflictBufferForV2(
+  snapshot: AvailabilitySnapshotV2,
+  service: ResolvedService | undefined
+): ConflictBuffer | undefined {
+  if (!hasAnyBufferV2(snapshot.config)) return undefined;
+  const cache = new Map<number, number>();
+  return {
+    forNew: service?.bufferMinutes ?? 0,
+    forExisting: (startTime) => {
+      const key = startTime.getTime();
+      const hit = cache.get(key);
+      if (hit !== undefined) return hit;
+      const minutes = owningServiceDayV2(snapshot, startTime)?.planned.bufferMinutes ?? 0;
+      cache.set(key, minutes);
+      return minutes;
+    },
+  };
+}
+
+export function conflictBufferAtV2(
+  snapshot: AvailabilitySnapshotV2,
+  start: Date
+): ConflictBuffer | undefined {
+  return conflictBufferForV2(snapshot, owningServiceDayV2(snapshot, start)?.planned);
+}
+
+function freeTablesV2(
+  snapshot: BookingSnapshotV2,
+  day: ResolvedDaySummary,
+  minute: number,
+  partySize: number,
+  start: Date,
+  now: Date,
+  requestedEnd?: Date,
+  skipBuffer = false
+): EngineTable[] {
+  const end =
+    requestedEnd ??
+    new Date(start.getTime() + estimateDuration(partySize, snapshot.settings) * MS_PER_MINUTE);
+  const blocked = blockedTablesFromDay(day, minute);
+  const buffer = skipBuffer
+    ? undefined
+    : conflictBufferForV2(snapshot, day.services.find(containing(minute)));
+  return filterSuitableTables(snapshot.tables, partySize).filter(
+    (t) =>
+      !blocked.has(t.id) &&
+      !checkTableConflict(t.id, start, end, snapshot.reservations, snapshot.holds, now, buffer)
+  );
+}
+
+function freeCombinationsV2(
+  snapshot: BookingSnapshotV2,
+  day: ResolvedDaySummary,
+  minute: number,
+  partySize: number,
+  start: Date,
+  now: Date,
+  requestedEnd?: Date,
+  skipBuffer = false
+): ResolvedCombinationMatch[] {
+  const suitable = filterSuitableCombinations(snapshot.combinations, snapshot.tables, partySize);
+  if (suitable.length === 0) return [];
+  const end =
+    requestedEnd ??
+    new Date(start.getTime() + estimateDuration(partySize, snapshot.settings) * MS_PER_MINUTE);
+  const blocked = blockedTablesFromDay(day, minute);
+  const buffer = skipBuffer
+    ? undefined
+    : conflictBufferForV2(snapshot, day.services.find(containing(minute)));
+  const matches: ResolvedCombinationMatch[] = [];
+  for (const combo of suitable) {
+    const tableIds = [...new Set(combo.tableIds)].sort();
+    const allFree = tableIds.every(
+      (id) =>
+        !blocked.has(id) &&
+        !checkTableConflict(id, start, end, snapshot.reservations, snapshot.holds, now, buffer)
+    );
+    if (allFree && tableIds[0]) {
+      matches.push({
+        combinationId: combo.id,
+        name: combo.name,
+        tableId: tableIds[0],
+        tableIds,
+        minSeats: combo.minSeats,
+        maxSeats: combo.maxSeats,
+      });
+    }
+  }
+  return selectBestCombination(matches);
+}
+
+function tableIssueV2(
+  snapshot: BookingSnapshotV2,
+  day: ResolvedDaySummary,
+  minute: number,
+  request: BookingRequest,
+  now: Date
+): string | null {
+  if (request.combinationId !== undefined) {
+    const combo = snapshot.combinations?.find((c) => c.id === request.combinationId);
+    if (!combo) return "table_unavailable";
+    if (filterSuitableCombinations([combo], snapshot.tables, request.partySize).length === 0) {
+      return "table_unavailable";
+    }
+    const blocked = blockedTablesFromDay(day, minute);
+    if (combo.tableIds.some((id) => blocked.has(id))) return "table_blocked";
+    const freeCombos = freeCombinationsV2(
+      snapshot,
+      day,
+      minute,
+      request.partySize,
+      request.start,
+      now,
+      request.end,
+      request.ignoreBuffer
+    );
+    return freeCombos.some((c) => c.combinationId === request.combinationId) ? null : "conflict";
+  }
+
+  const free = freeTablesV2(
+    snapshot,
+    day,
+    minute,
+    request.partySize,
+    request.start,
+    now,
+    request.end,
+    request.ignoreBuffer
+  );
+  if (request.tableId === undefined) {
+    if (free.length > 0) return null;
+    const freeCombos = freeCombinationsV2(
+      snapshot,
+      day,
+      minute,
+      request.partySize,
+      request.start,
+      now,
+      request.end,
+      request.ignoreBuffer
+    );
+    return freeCombos.length > 0 ? null : "conflict";
+  }
+  if (blockedTablesFromDay(day, minute).has(request.tableId)) return "table_blocked";
+  const suitable = filterSuitableTables(snapshot.tables, request.partySize);
+  if (!suitable.some((t) => t.id === request.tableId)) return "table_unavailable";
+  return free.some((t) => t.id === request.tableId) ? null : "conflict";
+}
+
+function keptThroughClosureV2(
+  snapshot: AvailabilitySnapshotV2,
+  request: BookingRequest,
+  serviceDate: ServiceDate
+): boolean {
+  if (!request.movingFrom) return false;
+  const from = owningServiceDayV2(snapshot, request.movingFrom);
+  if (!from || from.serviceDate !== serviceDate) return false;
+  return resolveDaySummaryV2(snapshot, serviceDate).closures.some((b) =>
+    closesSeating(b, from.minute, from.planned.venueServiceId, request.channel)
+  );
+}
+
+type GateOutcome = Omit<GateStep, "gate" | "index">;
+
+interface PipelineContextV2 {
+  snapshot: BookingSnapshotV2;
+  request: BookingRequest;
+  now: Date;
+  facts: PipelineFacts;
+  serviceDate: ServiceDate;
+  minute: number;
+  day: ResolvedDaySummaryV2;
+  kept: boolean;
+  plannedServiceId: string | undefined;
+  service: ResolvedService | undefined;
+}
+
+const pass = (facts: GateFacts = {}): GateOutcome => ({ status: "pass", facts });
+const stop = (code: ReasonCode, facts: GateFacts = {}): GateOutcome => ({
+  status: "stop",
+  code,
+  facts,
+});
+const soft = (code: SoftCode, facts: GateFacts = {}): GateOutcome => ({
+  status: "soft",
+  code,
+  facts,
+});
+const skip = (skipped: string, facts: GateFacts = {}): GateOutcome => ({
+  status: "skipped",
+  skipped,
+  facts,
+});
+
+function wholeDayClosure(day: ResolvedDaySummary): ResolvedClosure | undefined {
+  return day.closures.find(
+    (b) =>
+      b.targetKind === "venue" &&
+      day.services.every((s) => b.from <= s.opensAt && s.closesAt <= b.to)
+  );
+}
+
+const RUN_V2: Record<GateId, (context: PipelineContextV2) => GateOutcome> = {
+  venue_gate({ day, request }) {
+    const facts = { channel: request.channel };
+    return day.bookingOpen[request.channel] ? pass(facts) : stop("booking_off", facts);
+  },
+  booking_window({ request, facts, snapshot }) {
+    if (request.channel === "phone") return skip("phone_channel");
+    const window = facts.window;
+    if (!window) return skip("not_supplied");
+    const detail = {
+      earliest: window.earliest.toISOString(),
+      latestLocalDate: window.latestLocalDate,
+    };
+    if (request.start < window.earliest) return stop("too_soon", detail);
+    const localDate = localDateTimeOf(request.start, snapshot.timezone).date;
+    if (window.latestLocalDate !== null && localDate > window.latestLocalDate) {
+      return stop("too_far", detail);
+    }
+    return pass(detail);
+  },
+  resolve_day({ day, kept }) {
+    const facts = { scheduleId: day.scheduleId, services: day.services.length };
+    if (day.services.length === 0) return stop("closed", facts);
+    const closure = kept ? undefined : wholeDayClosure(day);
+    return closure ? stop("closed", { ...facts, ruleId: closure.ruleId }) : pass(facts);
+  },
+  service_filter({ service, request, snapshot }) {
+    if (!service) return skip("no_service_at_time");
+    const maxPartySize = snapshot.settings?.maxPartySize ?? null;
+    const facts = {
+      venueServiceId: service.venueServiceId,
+      serviceName: service.name,
+      channel: request.channel,
+      partySize: request.partySize,
+      maxPartySize,
+    };
+    if (!service.bookingTypes.includes(request.channel)) return stop("channel_not_offered", facts);
+    return maxPartySize !== null && request.partySize > maxPartySize
+      ? soft("party_size", facts)
+      : pass(facts);
+  },
+  seating_times({ service, request, minute, serviceDate, snapshot }) {
+    if (!service) return stop("outside_service", { minute });
+    const gridChecked = request.channel === "online";
+    const facts = {
+      minute,
+      opensAt: service.opensAt,
+      lastSeatingAt: service.lastSeatingAt,
+      closesAt: service.closesAt,
+      gridChecked,
+    };
+    if (minute > service.lastSeatingAt) {
+      return gridChecked ? stop("after_last_seating", facts) : soft("after_last_seating", facts);
+    }
+    if (!gridChecked) return pass(facts);
+    const offered = serviceDayInstant(serviceDate, minute, snapshot.timezone);
+    const onGrid =
+      seatingMinutes(service).includes(minute) && offered?.getTime() === request.start.getTime();
+    return onGrid ? pass(facts) : stop("outside_service", facts);
+  },
+  blocks({ day, kept, minute, plannedServiceId, request }) {
+    if (kept || plannedServiceId === undefined) return pass();
+    const band = day.closures.find((b) =>
+      closesSeating(b, minute, plannedServiceId, request.channel)
+    );
+    if (!band) return pass();
+    const { ruleId, targetKind, from, to } = band;
+    return stop("blocked", { ruleId, targetKind, from, to });
+  },
+  guest_access({ facts }) {
+    const guest = facts.guest;
+    if (!guest) return skip("not_supplied");
+    if (!guest.audienceAllowed) return stop("members_only", { ...guest });
+    return guest.underCap ? pass({ ...guest }) : stop("guest_cap", { ...guest });
+  },
+  capacity({ snapshot, day, minute, request, now, service }) {
+    const issue = tableIssueV2(snapshot, day, minute, request, now);
+    if (issue !== null) return stop("no_table", { tableIssue: issue });
+    const refusal = pacingRefusal(
+      request.start,
+      request.partySize,
+      snapshot.settings,
+      snapshot.reservations,
+      snapshot.holds,
+      now,
+      day.pacingCovers,
+      service?.pacing
+    );
+    if (!refusal) return pass({ partySize: request.partySize });
+    return soft("pacing", {
+      partySize: request.partySize,
+      pacingScope: refusal.scope,
+      pacingLimit: refusal.limit,
+      pacingWindowMinutes: refusal.windowMinutes,
+      pacingCovers: refusal.covers,
+    });
+  },
+};
+
+const isSoft = (step: GateStep): step is GateStep & { code: SoftCode } => step.status === "soft";
+
+/** Run one request through the eight ADR-037 gates against a V2 snapshot. */
+export function runPipelineV2(
+  snapshot: BookingSnapshotV2,
+  request: BookingRequest,
+  now: Date,
+  facts: PipelineFacts = {}
+): PipelineResult {
+  const owner = owningServiceDayV2(snapshot, request.start);
+  const local = localDateTimeOf(request.start, snapshot.timezone);
+  const serviceDate = owner?.serviceDate ?? local.date;
+  const minute = owner?.minute ?? local.minute;
+  const resolved = resolveDaySummaryV2(snapshot, serviceDate);
+  const kept = owner !== undefined && keptThroughClosureV2(snapshot, request, serviceDate);
+  const planned = kept ? plannedDayV2(snapshot, serviceDate) : undefined;
+  const day: ResolvedDaySummaryV2 = planned
+    ? { ...resolved, services: planned.services, bookingOpen: planned.bookingOpen }
+    : resolved;
+  const plannedServiceId = owner?.planned.venueServiceId;
+  const service = day.services
+    .filter((s) => s.venueServiceId === plannedServiceId)
+    .find(containing(minute));
+
+  const context: PipelineContextV2 = {
+    snapshot,
+    request,
+    now,
+    facts,
+    serviceDate,
+    minute,
+    day,
+    kept,
+    plannedServiceId,
+    service,
+  };
+
+  const steps = GATES.reduce<GateStep[]>((done, gate, i) => {
+    const stopped = done.some((s) => s.status === "stop");
+    const outcome: GateOutcome = stopped
+      ? { status: "not_reached", facts: {} }
+      : RUN_V2[gate](context);
+    return [...done, { gate, index: i + 1, ...outcome }];
+  }, []);
+
+  const base = {
+    serviceDate: context.serviceDate,
+    minute: context.minute,
+    ...(context.service ? { venueServiceId: context.service.venueServiceId } : {}),
+    ...(context.day.guestMessage ? { guestMessage: context.day.guestMessage } : {}),
+    steps,
+  };
+  const softSteps = steps.filter(isSoft);
+  const softLimits = softSteps.map((s) => s.code);
+  const hardStop = steps.find((s) => s.status === "stop");
+  if (hardStop) {
+    return {
+      ...base,
+      outcome: "unavailable",
+      softLimits,
+      ...(hardStop.code ? { code: hardStop.code } : {}),
+      stoppedAt: hardStop.index,
+    };
+  }
+  const firstSoft = softSteps[0];
+  if (!firstSoft) return { ...base, outcome: "available", softLimits };
+  const staffReason = request.channel === "phone" && (request.override?.reason.trim() ?? "") !== "";
+  if (staffReason) return { ...base, outcome: "available", softLimits, overridden: softLimits };
+  return {
+    ...base,
+    outcome: request.channel === "phone" ? "needs_override" : "unavailable",
+    softLimits,
+    code: firstSoft.code,
+    stoppedAt: firstSoft.index,
+  };
+}
