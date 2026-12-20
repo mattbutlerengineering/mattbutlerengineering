@@ -211,11 +211,18 @@ describe("hook seam: an empty file path is a no-op", () => {
     ["a payload with no file_path", payloadFor(undefined)],
     ["completely empty stdin", ""],
   ])(
-    "leaves every hook a silent no-op given %s",
+    "runs no formatter given %s",
     (_label, payload) => {
       for (const command of writeHookCommands()) {
         const result = run(command, payload);
-        expect(result.status, `hook exited non-zero: ${command}\n${result.stderr}`).toBe(0);
+        // Security guards fail closed on an unusable (empty) payload (#12831).
+        const failsClosed =
+          payload === "" &&
+          (command.includes("BLOCK: Do not edit .env files") ||
+            command.includes("secret-scan.mjs"));
+        expect(result.status, `unexpected exit: ${command}\n${result.stderr}`).toBe(
+          failsClosed ? 2 : 0
+        );
       }
 
       expect(existsSync(npxLog), "a formatter ran without an explicit file argument").toBe(false);
@@ -1217,4 +1224,39 @@ describe("hook seam: path hooks act on the tree the edited file lives in", () =>
     },
     SEAM_TIMEOUT_MS
   );
+});
+
+describe("hook seam: the strict path guard fails closed on an unusable payload", () => {
+  const guard = () => commandContaining("BLOCK: Do not edit .env files");
+  const HELPER = join(REPO_ROOT, ".claude", "hooks", "hook-input.mjs");
+  const runStrict = (input) => spawnSync("node", [HELPER, "--strict"], { input, encoding: "utf8" });
+
+  it.each([
+    ["malformed JSON", "{not json"],
+    ["truncated JSON", '{"tool_name":"Edit","tool_input":{"file_path":'],
+    ["empty stdin", ""],
+  ])("--strict exits 2 with a typed BLOCK on %s", (_label, input) => {
+    const res = runStrict(input);
+    expect(res.status).toBe(2);
+    expect(res.stderr).toMatch(/^BLOCK: /);
+  });
+
+  it("--strict exits 0 and prints nothing for a valid payload missing tool_input", () => {
+    const res = runStrict(JSON.stringify({ tool_name: "Edit" }));
+    expect(res.status).toBe(0);
+    expect(res.stdout).toBe("");
+  });
+
+  it("the settings.json path guard blocks (exit 2) on malformed and empty stdin", () => {
+    for (const input of ["{not json", ""]) {
+      const res = spawnSync("bash", ["-c", guard()], {
+        cwd: REPO_ROOT,
+        env: { ...process.env, CLAUDE_PROJECT_DIR: REPO_ROOT },
+        input,
+        encoding: "utf8",
+      });
+      expect(res.status).toBe(2);
+      expect(res.stderr).toContain("BLOCK:");
+    }
+  });
 });
