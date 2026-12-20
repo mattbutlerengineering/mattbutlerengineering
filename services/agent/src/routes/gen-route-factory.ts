@@ -58,7 +58,11 @@ export interface GenRouteConfig<TSchema extends z.ZodType> {
    * Per-request system prompt built from the parsed body; receives the catalog
    * prompt to extend. Takes precedence over `systemPrompt`.
    */
-  readonly getSystemPrompt?: (parsed: z.infer<TSchema>, catalogPrompt: string) => string;
+  readonly getSystemPrompt?: (
+    parsed: z.infer<TSchema>,
+    catalogPrompt: string,
+    request?: FastifyRequest
+  ) => string | Promise<string>;
   readonly toolChoice?: GenRunnerConfig["toolChoice"];
   readonly failOnToolError?: boolean;
   /**
@@ -221,6 +225,7 @@ function isVisibleGenEvent(event: GenStreamEvent): boolean {
     case "form_patch":
     case "floor_plan_proposal":
     case "permission_denied":
+    case "memory_updated":
       return true;
     case "tool_status":
       return event.status === "complete" && !event.failed && GEN_WRITE_TOOLS.has(event.tool);
@@ -430,7 +435,7 @@ export function createGenRoute<TSchema extends z.ZodType>(
           : (parsed as { messages: GenMessages }).messages;
 
         const systemPrompt = config.getSystemPrompt
-          ? config.getSystemPrompt(parsed, SYSTEM_PROMPT)
+          ? await config.getSystemPrompt(parsed, SYSTEM_PROMPT, request)
           : (config.systemPrompt ?? SYSTEM_PROMPT);
         const cacheKey =
           config.cache && streamFormat === "ndjson"

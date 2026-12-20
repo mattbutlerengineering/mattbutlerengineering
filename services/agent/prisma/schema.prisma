@@ -206,3 +206,17 @@ model ChatConversationMessage {
   @@unique([conversationId, position])
   @@map("chat_conversation_messages")
 }
+
+/// A saved staff chat memory note (#12055, #12855). Author- and venue-scoped via repository
+/// `where { userId, venueId }` (no Postgres RLS, matching ChatConversation). Never logged.
+model AgentMemoryNote {
+  id        String   @id @default(cuid())
+  userId    String   @map("user_id")
+  venueId   String   @map("venue_id")
+  content   String   @db.Text
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([userId, venueId, updatedAt])
+  @@map("agent_memory_notes")
+}

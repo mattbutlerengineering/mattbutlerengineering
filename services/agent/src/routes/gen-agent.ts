@@ -16,6 +16,7 @@ import { prismaConfirmedRunStore } from "../services/gen-confirmed-run-store.js"
 import { createConfirmedRuns } from "./gen-confirmed-runs.js";
 import { createGenRoute } from "./gen-route-factory.js";
 import { GEN_WRITE_TOOL_NAMES } from "./gen-runner.js";
+import { prismaAgentMemoryRepository } from "../services/agent-memory-repository.js";
 
 const LOCAL_API_ORIGIN = "http://localhost:3000";
 
@@ -100,6 +101,8 @@ const GenAgentBodySchema = z.object({
     .regex(/^\d{4}-\d{2}-\d{2}$/)
     .optional()
     .catch(undefined),
+  /** When true, skips loading and saving chat memory notes (#12055). */
+  incognito: z.boolean().optional(),
   /**
    * Present on the resend after the user clicks Confirm on an action_request.
    * Carries the exact toolName + toolInput the user saw: the confirmation gate
@@ -116,7 +119,10 @@ const GenAgentBodySchema = z.object({
 
 /** The chat's system prompt: assistant guidance plus the component list only. */
 export function genAgentSystemPrompt(
-  parsed: Pick<AgentPromptContext, "venueId" | "timeZone" | "page" | "focus" | "focusDate"> & {
+  parsed: Pick<
+    AgentPromptContext,
+    "venueId" | "timeZone" | "page" | "focus" | "focusDate" | "memoryNotes" | "incognito"
+  > & {
     readonly actionConfirm?: { readonly toolName: string } | undefined;
   },
   catalogPrompt: string
@@ -127,6 +133,8 @@ export function genAgentSystemPrompt(
     page: parsed.page,
     focus: parsed.focus,
     focusDate: parsed.focusDate,
+    memoryNotes: parsed.memoryNotes,
+    incognito: parsed.incognito,
     confirmedTool: parsed.actionConfirm?.toolName,
     now: new Date(),
     catalogPrompt: chatComponentReference(catalogPrompt),
@@ -156,9 +164,26 @@ export const genAgentRoutes = createGenRoute({
   // produced") reads like onboarding/form-fill copy here (#11043).
   noOutputMessage: "I don't have an answer for that yet. Try asking again or rephrasing.",
   failureMessage: "I couldn't finish that reply. Try again, or ask for less at once.",
-  getSystemPrompt: genAgentSystemPrompt,
+  getSystemPrompt: async (parsed, catalogPrompt, request) => {
+    let memoryNotes: readonly { readonly content: string }[] | undefined;
+    if (!parsed.incognito && parsed.venueId && request?.user?.id) {
+      try {
+        memoryNotes = await prismaAgentMemoryRepository.list(request.user.id, parsed.venueId);
+      } catch (err) {
+        request.log.warn({ err }, "failed to load agent memory notes");
+      }
+    }
+    return genAgentSystemPrompt({ ...parsed, memoryNotes }, catalogPrompt);
+  },
   getActiveTools: (parsed) => (steps) =>
-    activeToolNames({ page: parsed.page, confirmedTool: parsed.actionConfirm?.toolName }, steps),
+    activeToolNames(
+      {
+        page: parsed.page,
+        confirmedTool: parsed.actionConfirm?.toolName,
+        incognito: parsed.incognito,
+      },
+      steps
+    ),
   toMessages: (parsed) =>
     parsed.actionConfirm
       ? [
@@ -197,6 +222,7 @@ export const genAgentRoutes = createGenRoute({
       timeZone: parsed.timeZone,
       locale: parsed.locale,
       floorPlanId: parsed.focus?.kind === "floorPlan" ? parsed.focus.id : undefined,
+      incognito: parsed.incognito,
     });
     return genAgentTools(tools);
   },

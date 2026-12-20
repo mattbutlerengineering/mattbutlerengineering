@@ -57,6 +57,12 @@ vi.mock("../hooks/useAccessTokens.js", () => ({
   useMintAccessToken: () => vi.fn(),
   useRevokeAccessToken: () => ({ mutateAsync: vi.fn() }),
 }));
+vi.mock("../hooks/useAgentMemory.js", () => ({
+  useAgentMemoryNotes: () => ({ data: [], isLoading: false, error: null, refetch: vi.fn() }),
+  useCreateAgentMemoryNote: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useUpdateAgentMemoryNote: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useDeleteAgentMemoryNote: () => ({ mutateAsync: vi.fn(), isPending: false }),
+}));
 vi.mock("../contexts/VenueContext.js", () => ({
   useVenue: () => ({ selectedVenue: null, selectedVenueId: null }),
 }));

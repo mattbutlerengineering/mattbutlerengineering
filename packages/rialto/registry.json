@@ -1236,6 +1236,13 @@
       "slots": []
     },
     {
+      "name": "ChatMemoryUpdate",
+      "description": "A memory note saved during this reply (the `memory_updated` event).",
+      "importPath": "@mattbutlerengineering/rialto",
+      "props": [],
+      "slots": []
+    },
+    {
       "name": "ChatMessage",
       "description": "One turn of a `ChatPanel` conversation, from the user or the assistant.",
       "importPath": "@mattbutlerengineering/rialto",
@@ -1407,6 +1414,25 @@
           "type": "((target: ChatNavigationTarget) => void) | undefined",
           "required": false,
           "description": "Called when staff tap a button the agent offered to open a page (the `navigation` event).\nThe host builds the path from the target and moves the router; the panel never navigates\nitself. Without it no button shows."
+        },
+        {
+          "name": "incognito",
+          "type": "boolean | undefined",
+          "required": false,
+          "description": "When true, pauses chat memory reads/writes and skips conversation persistence (#12055).\nPass with a distinct React `key` (or remount) when toggling to start a fresh ephemeral thread.",
+          "default": "false"
+        },
+        {
+          "name": "onIncognitoChange",
+          "type": "((incognito: boolean) => void) | undefined",
+          "required": false,
+          "description": "Called when staff toggle incognito mode in the toolbar (#12055)."
+        },
+        {
+          "name": "onManageMemory",
+          "type": "(() => void) | undefined",
+          "required": false,
+          "description": "Called when staff click Manage on a \"Memory updated\" pill (#12055)."
         }
       ],
       "slots": [],
