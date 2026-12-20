@@ -1671,6 +1671,16 @@ export async function mockApi(page: Page): Promise<SseMock> {
       body: JSON.stringify({ data: [] }),
     })
   );
+  // Guest-selectable floor plan sections (#10485). Default empty so visual
+  // snapshots and existing booking-widget specs stay unchanged unless a spec
+  // overrides it.
+  route("**/public/v1/venues/*/sections*", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ data: [] }),
+    })
+  );
 
   // Holds
   route("**/api/v1/holds/*/confirm", (route) => {
