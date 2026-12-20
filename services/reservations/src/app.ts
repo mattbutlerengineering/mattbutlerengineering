@@ -565,6 +565,7 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
   const lapsedGuestMonitor = createLapsedGuestMonitor({
     prisma,
     emitLapsingGuests: (venueId, guests) => reservationEvents.emitLapsingGuests(venueId, guests),
+    notificationPort,
   });
 
   if (process.env.NODE_ENV !== "test") {

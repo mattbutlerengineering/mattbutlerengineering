@@ -4,7 +4,7 @@ vi.mock("./database.js", async () => {
   const { createMockDatabaseService } = await import("@mbe/database/testing");
   return createMockDatabaseService({
     prisma: {
-      reservation: { groupBy: vi.fn() },
+      reservation: { groupBy: vi.fn(), findMany: vi.fn() },
       venue: { findUnique: vi.fn() },
     },
   });
@@ -21,6 +21,8 @@ interface Fixture {
   startTime: Date;
   status: Status;
   partySize: number;
+  source?: string | null;
+  deposit?: { amountCents: number; status: string } | null;
 }
 
 /**
@@ -35,6 +37,8 @@ const FIXTURES: Fixture[] = [
     startTime: new Date("2026-06-20T01:00:00Z"),
     status: "COMPLETED",
     partySize: 4,
+    source: "direct",
+    deposit: { amountCents: 10000, status: "applied" },
   },
   {
     venueId: "v1",
@@ -42,6 +46,8 @@ const FIXTURES: Fixture[] = [
     startTime: new Date("2026-06-20T02:30:00Z"),
     status: "COMPLETED",
     partySize: 2,
+    source: "win_back",
+    deposit: { amountCents: 5000, status: "held" },
   },
   // 23:30 PDT on the 19th = 06:30Z on the 20th (late-night, near the boundary)
   {
@@ -50,6 +56,8 @@ const FIXTURES: Fixture[] = [
     startTime: new Date("2026-06-20T06:30:00Z"),
     status: "COMPLETED",
     partySize: 3,
+    source: "staff",
+    deposit: { amountCents: 2500, status: "refunded" },
   },
   {
     venueId: "v1",
@@ -115,13 +123,29 @@ function fakeGroupBy(args: { where: { venueId: string; date: Date } }) {
   );
 }
 
+function fakeFindMany(args: { where: { venueId: string; date: Date; status: Status } }) {
+  return Promise.resolve(
+    FIXTURES.filter(
+      (f) =>
+        f.venueId === args.where.venueId &&
+        f.date.getTime() === args.where.date.getTime() &&
+        f.status === args.where.status
+    ).map((f) => ({
+      source: f.source ?? null,
+      partySize: f.partySize,
+      deposit: f.deposit ?? null,
+    }))
+  );
+}
+
 describe("endOfServiceSummaryService.getSummary", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(prisma.reservation.groupBy).mockImplementation(fakeGroupBy as never);
+    vi.mocked(prisma.reservation.findMany).mockImplementation(fakeFindMany as never);
   });
 
-  it("counts covers, table turns and no-shows for the service date, including a late-night seating", async () => {
+  it("counts covers, table turns, no-shows and channel attribution for the service date, including a late-night seating", async () => {
     const summary = await endOfServiceSummaryService.getSummary({
       venueId: "v1",
       date: "2026-06-19",
@@ -134,6 +158,16 @@ describe("endOfServiceSummaryService.getSummary", () => {
       tableTurns: 3,
       noShows: 1,
       turnedAway: null,
+      attribution: {
+        directCovers: 6,
+        directDepositCents: 15000,
+        totalDepositCents: 15000,
+        bySource: [
+          { source: "direct", covers: 4, reservations: 1, depositCents: 10000 },
+          { source: "staff", covers: 3, reservations: 1, depositCents: 0 },
+          { source: "win_back", covers: 2, reservations: 1, depositCents: 5000 },
+        ],
+      },
     });
   });
 
@@ -155,14 +189,14 @@ describe("endOfServiceSummaryService.getSummary", () => {
     expect(summary).toMatchObject({ covers: 0, tableTurns: 0, noShows: 0, turnedAway: null });
   });
 
-  it("returns only counts: no ids or guest fields", async () => {
+  it("returns only counts and channel aggregates: no ids or guest fields", async () => {
     const summary = await endOfServiceSummaryService.getSummary({
       venueId: "v1",
       date: "2026-06-19",
     });
 
     expect(Object.keys(summary).sort()).toEqual(
-      ["covers", "date", "noShows", "tableTurns", "turnedAway", "venueId"].sort()
+      ["attribution", "covers", "date", "noShows", "tableTurns", "turnedAway", "venueId"].sort()
     );
   });
 });

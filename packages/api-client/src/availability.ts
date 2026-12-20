@@ -10,6 +10,7 @@ import type {
   Occasion,
   SeatingPreference,
   Reservation,
+  PublicReservationSource,
   AvailabilityConfigState,
   AvailabilityConfigSaveResult,
   AvailabilityChangesPage,
@@ -676,6 +677,8 @@ export class HoldsClient {
       seatingPreference?: SeatingPreference;
       /** The guest's widget locale tag; later notices are written in it. */
       locale?: string;
+      /** Booking channel attribution from ?src= / ?source= (#12879); restricted to public channels. */
+      source?: PublicReservationSource;
     }
   ): Promise<{ reservation: Reservation; manageToken?: string; depositRequired: boolean }> {
     const response = await this.client.request<{

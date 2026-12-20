@@ -345,6 +345,7 @@ async function holdTables(token: string, now: Date): Promise<HoldOutcome> {
           tableId: table.id,
           venueId,
           eventId,
+          source: "event_proposal",
           guestName: proposal.request.guestName,
           guestEmail: proposal.request.guestEmail,
           guestPhone: proposal.request.guestPhone,

@@ -30,9 +30,9 @@
       "limit": "500 kB"
     },
     {
-      "name": "Hospitality Startup Runtime (host brand, locales, i18n runtime and the en-US catalog; split out of index-*.js at #12469, preloaded with it; the old query-* chunk folded into index-* in the same reshuffle; 51.2 kB measured locally, limit 53 kB; 53.11 kB with the deposit policy copy and #12877 slot-alert notify & claim i18n keys, limit 54 kB; raised to 54.5 kB after merging Big Table v2 event/proposal lifecycle copy at #12878)",
+      "name": "Hospitality Startup Runtime (host brand, locales, i18n runtime and the en-US catalog; split out of index-*.js at #12469, preloaded with it; the old query-* chunk folded into index-* in the same reshuffle; 51.2 kB measured locally, limit 53 kB; raised to 54 kB with deposit policy copy, #12877 slot-alert notify & claim i18n keys, and #12879 NightSummary attribution and LapsingGuests auto win-back i18n keys; 54.45 kB brotlied measured after merging Big Table v2 event/proposal lifecycle copy at #12878, limit raised to 55 kB)",
       "path": "dist/assets/runtime-*.js",
-      "limit": "54.5 kB"
+      "limit": "55 kB"
     },
     {
       "name": "Hospitality App (CSS)",
@@ -278,6 +278,11 @@
       "name": "React-query useMutation (hoisted into its own chunk once the public InvitePage began importing it directly; 1.9 kB gzip measured)",
       "path": "dist/assets/useMutation-*.js",
       "limit": "3 kB"
+    },
+    {
+      "name": "Night summary page (lazy chunk: end-of-service covers/turns/no-shows and channel attribution breakdown, #12879; 5,714 B raw)",
+      "path": "dist/assets/NightSummaryPage-*.js",
+      "limit": "2.6 kB"
     },
     {
       "name": "Venue Onboarding (lazy chunk; 9.2 kB (9,198 B) measured at #9475 for the hours and floor plan chat patches and their validators; limit 9.5 kB)",

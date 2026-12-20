@@ -62,6 +62,8 @@ export interface PostVisitEmailInput {
   guestFirstName: string | null;
   unsubscribed: boolean;
   venueName: string;
+  venueSlug?: string | null;
+  originHost?: string | null;
   venuePostVisitEmailEnabled: boolean;
   visitDate: string;
   feedbackUrl: string | null;
@@ -113,6 +115,8 @@ export function createPostVisitNotifier(deps: PostVisitNotifierDeps): PostVisitN
         guestFirstName,
         unsubscribed,
         venueName,
+        venueSlug,
+        originHost,
         venuePostVisitEmailEnabled,
         visitDate,
         feedbackUrl,
@@ -131,6 +135,8 @@ export function createPostVisitNotifier(deps: PostVisitNotifierDeps): PostVisitN
           guestEmail,
           guestFirstName,
           venueName,
+          ...(venueSlug !== undefined ? { venueSlug } : {}),
+          ...(originHost !== undefined ? { originHost } : {}),
           visitDate,
           feedbackUrl,
           unsubscribeToken,

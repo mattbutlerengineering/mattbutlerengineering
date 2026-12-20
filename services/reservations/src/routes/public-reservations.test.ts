@@ -906,4 +906,22 @@ describe("hold ownership on the public confirm (x-session-id)", () => {
     expect(body.data.reservation.id).toBe("res_1");
     expect(body.data.manageToken).toBeDefined();
   });
+
+  it("rejects privileged source values (staff, event_proposal) on public reservation create with 400 (#12879)", async () => {
+    for (const forbidden of ["staff", "event_proposal", "regulars_club", "waitlist_backfill"]) {
+      const response = await app.inject({
+        method: "POST",
+        url: "/public/v1/venues/the-oak-table/reservations",
+        headers: { "x-session-id": OWNER_SESSION },
+        payload: {
+          holdId: "hold_1",
+          guestName: "Ada Lovelace",
+          guestEmail: "ada@example.com",
+          source: forbidden,
+        },
+      });
+      expect(response.statusCode).toBe(400);
+    }
+    expect(confirmHold).not.toHaveBeenCalled();
+  });
 });

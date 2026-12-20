@@ -74,6 +74,12 @@ vi.mock("../hooks/useGuests.js", () => ({
 vi.mock("../hooks/useLostDemand.js", () => ({
   useLostDemand: () => ({ data: null, error: null, refetch: vi.fn() }),
 }));
+vi.mock("../hooks/useVenues.js", () => ({
+  useUpdateVenue: () => ({ mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false }),
+}));
+vi.mock("../hooks/useVenueTeam.js", () => ({
+  useVenueTeam: () => ({ data: undefined }),
+}));
 vi.mock("../hooks/useApproveAutopilotMove.js", () => ({
   useApproveAutopilotMove: () => ({ approve: vi.fn(), pendingMoveId: null }),
 }));
@@ -227,9 +233,11 @@ describe("home and timeline in es-MX", () => {
 
   it("translates the Home page", () => {
     render(
-      <MemoryRouter>
-        <HomePage />
-      </MemoryRouter>
+      <ToastProvider>
+        <MemoryRouter>
+          <HomePage />
+        </MemoryRouter>
+      </ToastProvider>
     );
     expect(screen.getByRole("heading", { name: "Panel" })).toBeInTheDocument();
     expect(screen.getByText("Bienvenido de nuevo, Ana")).toBeInTheDocument();
