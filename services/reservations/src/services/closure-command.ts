@@ -588,7 +588,8 @@ async function applyOutcomes(
   actorId: string,
   plan: Plan,
   snapshot: AvailabilitySnapshot,
-  via?: ActedVia | null
+  via?: ActedVia | null,
+  now?: Date
 ): Promise<void> {
   if (plan.rows.length > 0) await tx.closureOutcome.createMany({ data: plan.rows });
   const applied = await applyTransitions(
@@ -602,7 +603,8 @@ async function applyOutcomes(
       movedTo: r.movedTo as Date | null,
       expectedStartTime: plan.starts.get(r.reservationId) as Date,
     })),
-    via
+    via,
+    now
   );
   if (applied.kind === "move_conflict") {
     throw new Refused({ kind: "move_unavailable", reservationIds: applied.reservationIds });
@@ -665,7 +667,8 @@ async function commit(tx: Db, input: CommitInput): Promise<Saved> {
             caller.actorId,
             plan,
             { timezone: state.timezone, config: next },
-            caller.actedVia
+            caller.actedVia,
+            now
           ),
       };
     }

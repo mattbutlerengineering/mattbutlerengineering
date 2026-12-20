@@ -130,11 +130,11 @@ async function targetTaken(
   r: Existing,
   startTime: Date,
   endTime: Date,
-  snapshot: AvailabilitySnapshot
+  snapshot: AvailabilitySnapshot,
+  now: Date = new Date()
 ): Promise<boolean> {
   const tableId = r.tableId as string;
   await tx.$executeRaw(tableAdvisoryLockSql(tableId));
-  const now = new Date();
   const buffer = conflictBufferAt(snapshot, startTime);
   const window = buffer
     ? overlapWindow(
@@ -188,10 +188,12 @@ async function moveInTx(
   startTime: Date,
   expectedStartTime: Date,
   events: EventSink,
-  snapshot: AvailabilitySnapshot
+  snapshot: AvailabilitySnapshot,
+  now: Date = new Date()
 ): Promise<boolean> {
   const endTime = new Date(startTime.getTime() + (r.endTime.getTime() - r.startTime.getTime()));
-  if (r.tableId && (await targetTaken(tx, venueId, r, startTime, endTime, snapshot))) return false;
+  if (r.tableId && (await targetTaken(tx, venueId, r, startTime, endTime, snapshot, now)))
+    return false;
   const { count } = await tx.reservation.updateMany({
     where: { id: r.id, venueId, status: r.status as never, startTime: expectedStartTime },
     data: { startTime, endTime },
@@ -215,7 +217,8 @@ export async function applyTransitions(
   actorId: string,
   snapshot: AvailabilitySnapshot,
   planned: readonly PlannedTransition[],
-  via?: ActedVia | null
+  via?: ActedVia | null,
+  now: Date = new Date()
 ): Promise<ApplyResult> {
   const actor = staffActor(actorId, via);
   const work = planned.filter((p) => p.action === "cancel" || p.action === "move");
@@ -253,7 +256,8 @@ export async function applyTransitions(
         p.movedTo as Date,
         p.expectedStartTime,
         events,
-        snapshot
+        snapshot,
+        now
       ))
     ) {
       conflicts.push(r.id);
