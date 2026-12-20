@@ -13,6 +13,7 @@ vi.mock("./database.js", async () => {
         delete: vi.fn(),
         count: vi.fn(),
       },
+      reservation: { findFirst: vi.fn() },
       tableEvent: { create: vi.fn() },
     },
   });
@@ -506,6 +507,20 @@ describe("tableService", () => {
   });
 
   describe("updateStatus", () => {
+    it("rejects a reservationId from another venue before changing the table", async () => {
+      const reservationId = "other-venue-booking";
+      vi.mocked(prisma.table.findUnique).mockResolvedValueOnce(makePrismaTable() as never);
+      vi.mocked(prisma.reservation.findFirst).mockResolvedValueOnce(null);
+      await expect(
+        tableService.updateStatus("table-1", "OCCUPIED", "user-9", null, reservationId)
+      ).rejects.toThrow(TableConcurrentUpdateError);
+      expect(prisma.reservation.findFirst).toHaveBeenCalledWith({
+        where: { id: reservationId, tableId: "table-1", venueId: "venue-1", status: "CONFIRMED" },
+        select: { id: true },
+      });
+      expect(prisma.table.updateMany).not.toHaveBeenCalled();
+      expect(prisma.tableEvent.create).not.toHaveBeenCalled();
+    });
     it("throws TableConcurrentUpdateError when the compare-and-set loses the race", async () => {
       vi.mocked(prisma.table.findUnique).mockResolvedValueOnce(
         makePrismaTable({ status: "AVAILABLE" }) as never

@@ -1,3 +1,4 @@
+import type { FastifyRequest } from "fastify";
 import type { ToolSet } from "ai";
 import { activeToolNames, createLoadToolsTool, LOAD_TOOLS } from "./gen-agent-tool-groups.js";
 /// <reference types="@fastify/rate-limit" />
@@ -17,6 +18,8 @@ import { createConfirmedRuns } from "./gen-confirmed-runs.js";
 import { createGenRoute } from "./gen-route-factory.js";
 import { GEN_WRITE_TOOL_NAMES } from "./gen-runner.js";
 import { prismaAgentMemoryRepository } from "../services/agent-memory-repository.js";
+import type { AutonomySettingsMap } from "../services/agent-autonomy-policy.js";
+import { prismaAgentAutonomyRepository } from "../services/agent-autonomy-repository.js";
 
 const LOCAL_API_ORIGIN = "http://localhost:3000";
 
@@ -121,7 +124,14 @@ const GenAgentBodySchema = z.object({
 export function genAgentSystemPrompt(
   parsed: Pick<
     AgentPromptContext,
-    "venueId" | "timeZone" | "page" | "focus" | "focusDate" | "memoryNotes" | "incognito"
+    | "venueId"
+    | "timeZone"
+    | "page"
+    | "focus"
+    | "focusDate"
+    | "memoryNotes"
+    | "incognito"
+    | "autonomy"
   > & {
     readonly actionConfirm?: { readonly toolName: string } | undefined;
   },
@@ -135,6 +145,7 @@ export function genAgentSystemPrompt(
     focusDate: parsed.focusDate,
     memoryNotes: parsed.memoryNotes,
     incognito: parsed.incognito,
+    autonomy: parsed.autonomy,
     confirmedTool: parsed.actionConfirm?.toolName,
     now: new Date(),
     catalogPrompt: chatComponentReference(catalogPrompt),
@@ -147,6 +158,25 @@ export function genAgentTools(tools: ToolSet): ToolSet {
 }
 
 const confirmedRuns = createConfirmedRuns(undefined, prismaConfirmedRunStore);
+const autonomyPerRequest = new WeakMap<FastifyRequest, Promise<AutonomySettingsMap | undefined>>();
+
+function loadRequestAutonomy(
+  request: FastifyRequest | undefined,
+  venueId: string | undefined
+): Promise<AutonomySettingsMap | undefined> {
+  if (!request || !venueId || !request.user?.id || !process.env.DATABASE_URL) {
+    return Promise.resolve(undefined);
+  }
+  const existing = autonomyPerRequest.get(request);
+  if (existing) return existing;
+  const userId = request.user.id;
+  const promise = prismaAgentAutonomyRepository.get(userId, venueId).catch((err: unknown) => {
+    request.log.warn({ err }, "failed to load agent autonomy settings");
+    return undefined;
+  });
+  autonomyPerRequest.set(request, promise);
+  return promise;
+}
 
 export const genAgentRoutes = createGenRoute({
   path: "/api/gen/agent",
@@ -173,17 +203,22 @@ export const genAgentRoutes = createGenRoute({
         request.log.warn({ err }, "failed to load agent memory notes");
       }
     }
-    return genAgentSystemPrompt({ ...parsed, memoryNotes }, catalogPrompt);
+    const autonomy = await loadRequestAutonomy(request, parsed.venueId);
+    return genAgentSystemPrompt({ ...parsed, memoryNotes, autonomy }, catalogPrompt);
   },
-  getActiveTools: (parsed) => (steps) =>
-    activeToolNames(
-      {
-        page: parsed.page,
-        confirmedTool: parsed.actionConfirm?.toolName,
-        incognito: parsed.incognito,
-      },
-      steps
-    ),
+  getActiveTools: async (parsed, request) => {
+    const autonomy = await loadRequestAutonomy(request, parsed.venueId);
+    return (steps) =>
+      activeToolNames(
+        {
+          page: parsed.page,
+          confirmedTool: parsed.actionConfirm?.toolName,
+          incognito: parsed.incognito,
+          autonomy,
+        },
+        steps
+      );
+  },
   toMessages: (parsed) =>
     parsed.actionConfirm
       ? [
@@ -223,6 +258,7 @@ export const genAgentRoutes = createGenRoute({
       locale: parsed.locale,
       floorPlanId: parsed.focus?.kind === "floorPlan" ? parsed.focus.id : undefined,
       incognito: parsed.incognito,
+      autonomy: await loadRequestAutonomy(request, parsed.venueId),
     });
     return genAgentTools(tools);
   },

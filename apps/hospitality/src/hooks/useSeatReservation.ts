@@ -56,7 +56,7 @@ export function useSeatReservation() {
           ? await api.reservations.update(reservation.id, { status: "CONFIRMED" })
           : reservation;
         confirming = false;
-        await api.tables.updateStatus(reservation.tableId, "OCCUPIED");
+        await api.tables.updateStatus(reservation.tableId, "OCCUPIED", reservation.id);
         refresh();
         return { kind: "seated", reservation: confirmed };
       } catch (error) {

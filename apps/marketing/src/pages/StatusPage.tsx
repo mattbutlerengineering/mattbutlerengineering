@@ -171,7 +171,7 @@ export function StatusPage() {
                 {service.status === "loading" ? (
                   <Spinner size="sm" />
                 ) : (
-                  <Badge variant={statusVariant(service.status)}>
+                  <Badge variant={statusVariant(service.status)} className={styles.statusBadge}>
                     {statusLabel(service.status)}
                   </Badge>
                 )}
@@ -203,7 +203,9 @@ export function StatusPage() {
                 {site.status === "loading" ? (
                   <Spinner size="sm" />
                 ) : (
-                  <Badge variant={statusVariant(site.status)}>{statusLabel(site.status)}</Badge>
+                  <Badge variant={statusVariant(site.status)} className={styles.statusBadge}>
+                    {statusLabel(site.status)}
+                  </Badge>
                 )}
               </div>
               <Text className={styles.meta}>{latencyLabel(site)}</Text>
@@ -221,7 +223,7 @@ export function StatusPage() {
               {e2eSensor.status === "loading" ? (
                 <Spinner size="sm" />
               ) : (
-                <Badge variant={statusVariant(e2eSensor.status)}>
+                <Badge variant={statusVariant(e2eSensor.status)} className={styles.statusBadge}>
                   {statusLabel(e2eSensor.status)}
                 </Badge>
               )}

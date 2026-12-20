@@ -1,4 +1,41 @@
 {
+  "goldenHour": {
+    "title": "Expériences gourmandes",
+    "by": "Je dois partir avant (facultatif, heure locale)",
+    "none": "Aucune expérience ne se termine à temps.",
+    "accept": "Je m’engage à partir au plus tard à {{time}}",
+    "leave": "Départ au plus tard à {{time}}",
+    "name": "Nom",
+    "minutes": "Minutes",
+    "min": "Minimum de personnes",
+    "max": "Maximum de personnes",
+    "from": "Premier début",
+    "until": "Dernier départ",
+    "spend": "Dépense moyenne par personne",
+    "intro": "Proposez des visites courtes quand une réservation normale ne convient pas. Utilisez l’heure locale. Supprimez toutes les expériences pour désactiver les offres.",
+    "invalid": "Vérifiez le nom, la taille du groupe et les heures. Prévoyez de 15 à 240 minutes le même jour.",
+    "saved": "Expériences enregistrées.",
+    "failed": "Impossible d’enregistrer les expériences. Réessayez.",
+    "item": "Expérience {{number}}",
+    "remove": "Supprimer",
+    "example": "Souper avant le spectacle",
+    "add": "Ajouter une expérience",
+    "save": "Enregistrer les expériences",
+    "error": "Impossible de charger les expériences.",
+    "due": "Départ prévu maintenant",
+    "check": "Proposer l’addition",
+    "visit": "Passer à la table",
+    "confirm": "Confirmer le départ · {{table}}",
+    "retry": "Départ non enregistré. Réessayez.",
+    "summary": "Occasions cachées · {{openings}} plages · {{covers}} couverts · estimation de {{amount}}",
+    "size": "Taille du groupe",
+    "note": "Estimations par table pour la journée choisie. La cadence peut limiter les réservations simultanées.",
+    "range": "30 jours jusqu’au {{date}} · tous les groupes",
+    "stats": "{{covers}} couverts récupérés · estimation de {{amount}} · {{completed}}/{{bookings}} réservations terminées · {{onTime}}/{{completed}} à temps · {{delayed}}/{{following}} groupes suivants placés en retard.",
+    "review": "Vérifiez les horaires avant d’en offrir plus.",
+    "more": "Envisagez plus de plages de cette durée.",
+    "wait": "En attente de visites terminées."
+  },
   "shell": {
     "skipToMain": "Passer au contenu principal",
     "skipToContent": "Passer au contenu",
@@ -5089,6 +5126,39 @@
       "delete": "Supprimer",
       "deleteTitle": "Supprimer la note de mémoire?",
       "deleteDescription": "L’assistant n’utilisera plus cette note lors des prochaines conversations."
+    },
+    "autonomy": {
+      "title": "Autonomie de l’assistant",
+      "description": "Choisissez le niveau d’action de l’assistant de clavardage pour chaque type de tâche.",
+      "autonomousDisabledReason": "L’exécution autonome n’est pas encore activée.",
+      "levels": {
+        "observe": "Observer",
+        "propose": "Proposer",
+        "confirm": "Confirmer",
+        "autonomous": "Autonome"
+      },
+      "tasks": {
+        "reservations": {
+          "label": "Réservations",
+          "hint": "Réservations, tables et liste d’attente"
+        },
+        "availability": {
+          "label": "Disponibilités",
+          "hint": "Horaires, fermetures, pauses et cadence"
+        },
+        "menus": {
+          "label": "Menus",
+          "hint": "Articles, prix et ruptures de stock"
+        },
+        "guests": {
+          "label": "Clients",
+          "hint": "Profils, notes et messages de relance"
+        },
+        "settings": {
+          "label": "Paramètres",
+          "hint": "Règles de réservation et profil de l’établissement"
+        }
+      }
     }
   },
   "admin": {

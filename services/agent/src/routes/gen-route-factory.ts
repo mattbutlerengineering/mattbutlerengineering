@@ -51,7 +51,10 @@ export interface GenRouteConfig<TSchema extends z.ZodType> {
   readonly streamFormat: "text" | "ndjson";
   readonly maxSteps: number;
   /** Per-request tool scoping (see GenRunnerConfig.getActiveTools). */
-  readonly getActiveTools?: (parsed: z.infer<TSchema>) => ActiveToolSelector;
+  readonly getActiveTools?: (
+    parsed: z.infer<TSchema>,
+    request?: FastifyRequest
+  ) => ActiveToolSelector | Promise<ActiveToolSelector>;
   /** Overrides the catalog prompt (default: catalog.prompt()). */
   readonly systemPrompt?: string;
   /**
@@ -491,7 +494,9 @@ export function createGenRoute<TSchema extends z.ZodType>(
         });
 
         const tools = await getTools(request, parsed);
-        const getActiveTools = config.getActiveTools?.(parsed);
+        const getActiveTools = config.getActiveTools
+          ? await config.getActiveTools(parsed, request)
+          : undefined;
         if (getActiveTools) {
           // Chars sent on step 1, so growth shows in the logs beside the cost line (#11378).
           await logGenRequestSize(

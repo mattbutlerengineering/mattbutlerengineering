@@ -1,3 +1,4 @@
+import { ExperiencePicker } from "../golden-hour/experience-picker.js";
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import type { ReservationSource } from "@mbe/types";
@@ -321,29 +322,45 @@ export function BookingWidget({
       )}
 
       {state === "time-slot" && data.selectedDate && !data.tableChoice && (
-        <TimeSlotPicker
-          slots={data.slots}
-          selectedSlot={data.selectedSlot}
-          isLoading={data.slotsLoading || data.holdLoading}
-          error={data.slotsError || data.holdError}
-          onSelectSlot={actions.selectSlotAndHold}
-          onBack={actions.goToDateParty}
-          date={data.selectedDate}
-          partySize={data.partySize}
-          onJoinWaitlist={venueSlug ? actions.goToWaitlistJoin : undefined}
-          onNotifySlotAlert={venueSlug ? actions.goToSlotAlertJoin : undefined}
-          waitlistTimes={data.waitlistTimes}
-          onJoinTimeWaitlist={venueSlug ? actions.goToTimeWaitlistJoin : undefined}
-          estimatedWaitMinutes={defaultWaitMinutes}
-          hasOperatingHours={hasOperatingHours}
-          audience={audience}
-          onSetHours={onSetHours}
-          venueTimezone={venueTimezone}
-          closure={data.closures[data.selectedDate]}
-          bookingPaused={data.bookingPaused}
-          closedMidBooking={data.closedMidBooking}
-          phone={phone}
-        />
+        <>
+          {!data.slotsLoading && data.slots.some((s) => s.experience) && (
+            <ExperiencePicker
+              slots={data.slots}
+              select={actions.selectSlotAndHold}
+              busy={data.holdLoading}
+              timeZone={venueTimezone}
+            />
+          )}
+          <TimeSlotPicker
+            slots={data.slots}
+            selectedSlot={data.selectedSlot}
+            isLoading={data.slotsLoading || data.holdLoading}
+            error={data.slotsError || data.holdError}
+            onSelectSlot={actions.selectSlotAndHold}
+            onBack={actions.goToDateParty}
+            date={data.selectedDate}
+            partySize={data.partySize}
+            onJoinWaitlist={venueSlug ? actions.goToWaitlistJoin : undefined}
+            onNotifySlotAlert={venueSlug ? actions.goToSlotAlertJoin : undefined}
+            waitlistTimes={data.waitlistTimes}
+            onJoinTimeWaitlist={venueSlug ? actions.goToTimeWaitlistJoin : undefined}
+            estimatedWaitMinutes={defaultWaitMinutes}
+            hasOperatingHours={hasOperatingHours}
+            audience={audience}
+            onSetHours={onSetHours}
+            venueTimezone={venueTimezone}
+            closure={data.closures[data.selectedDate]}
+            bookingPaused={data.bookingPaused}
+            closedMidBooking={data.closedMidBooking}
+            phone={phone}
+          />
+        </>
+      )}
+      {state !== "time-slot" && data.selectedSlot?.experience && (
+        <Text>
+          {data.selectedSlot.experience.name} ·{" "}
+          {t("goldenHour.leave", { time: format.formatTime(data.selectedSlot.experience.end) })}
+        </Text>
       )}
 
       {state === "guest-details" && data.slotAlertClaimBanner && (

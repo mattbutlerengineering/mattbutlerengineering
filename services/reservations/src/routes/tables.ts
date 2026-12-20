@@ -212,11 +212,13 @@ export const tableRoutes: FastifyPluginAsync = async (fastify) => {
     preHandler: requireAuth,
     handler: venueScoped(tableVenue, async (request) => {
       try {
+        const { status, reservationId } = request.body;
         const table = await tableService.updateStatus(
           request.params.id,
-          request.body.status,
+          status,
           request.user?.id,
-          request.actedVia
+          request.actedVia,
+          ...(reservationId ? [reservationId] : [])
         );
         if (!table) throw tableNotFound();
         fastify.reservationEvents.emitTableUpdated(table);

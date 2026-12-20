@@ -215,6 +215,36 @@ describe("TimelineGrid", () => {
     }));
   });
 
+  it("draws a hidden opportunity only on the matching table", () => {
+    render(
+      <TimelineGrid
+        {...defaultProps}
+        openings={[
+          {
+            tableId: "table-1",
+            table: "Window",
+            partySize: 2,
+            time: "2026-05-14T17:00:00Z",
+            end: "2026-05-14T18:00:00Z",
+            buffer: 0,
+            experience: {
+              id: "show",
+              name: "Express lunch",
+              from: "12:00",
+              until: "18:00",
+              minPartySize: 1,
+              maxPartySize: 3,
+              spend: 40,
+              durationMinutes: 60,
+            },
+          },
+        ]}
+      />
+    );
+    expect(screen.getByTestId("table-row-table-1")).toContainElement(
+      screen.getByText("Express lunch")
+    );
+  });
   describe("rendering", () => {
     it("renders the grid with correct role and label", () => {
       render(<TimelineGrid {...defaultProps} />);

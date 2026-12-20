@@ -251,6 +251,7 @@ describe("UpdateVenueBodySchema.settings.profile — the PATCH boundary", () => 
     const branch = settingsObjectBranch(updateVenueBodyJsonSchema);
 
     expect(Object.keys(at(branch, ["properties"]))).toEqual([
+      "goldenHourExperiences",
       "profile",
       "theme",
       "autoWinBackEnabled",

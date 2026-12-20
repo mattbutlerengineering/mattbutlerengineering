@@ -30,6 +30,7 @@ describe("publicAvailabilityEndpoints.list", () => {
       "bookingPaused",
       "closure",
       "data",
+      "offers",
       "waitlistTimes",
     ]);
     expect(body.safeParse({ data: [] }).success).toBe(true);

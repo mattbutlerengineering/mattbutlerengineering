@@ -3,6 +3,10 @@ import { guidanceFor, initialGroupIds } from "./gen-agent-tool-groups.js";
 import type { ToolGroupId } from "./gen-agent-tool-groups.js";
 import { CHAT_PAGES } from "./gen-agent-pages.js";
 import type { ChatPage } from "./gen-agent-pages.js";
+import {
+  autonomyPromptLines,
+  type AutonomySettingsMap,
+} from "../services/agent-autonomy-policy.js";
 
 export { CHAT_PAGE_NAMES } from "./gen-agent-pages.js";
 export type { ChatPage } from "./gen-agent-pages.js";
@@ -64,6 +68,8 @@ export interface AgentPromptContext {
   readonly memoryNotes?: readonly { readonly content: string }[] | undefined;
   /** When true, saved memory notes are withheld and memory saving is disabled (#12055). */
   readonly incognito?: boolean | undefined;
+  /** Per-task autonomy settings; omitted or all-confirm adds zero prompt lines (#12056). */
+  readonly autonomy?: AutonomySettingsMap | undefined;
   /** The rialto component reference (see chatComponentReference), appended verbatim. */
   readonly catalogPrompt: string;
 }
@@ -167,6 +173,7 @@ export function buildAgentSystemPrompt(ctx: AgentPromptContext): string {
     venueLine,
     ...pageLines(ctx),
     ...memoryLines(ctx),
+    ...autonomyPromptLines(ctx.autonomy),
     "Never ask the user for a venue ID, reservation ID, or table ID: look them up with the tools.",
     "Stay on the restaurant's work: reservations, tables, guests, the waitlist, menus and the venue's settings. For anything else (a poem, general knowledge, code), answer in one short sentence that you can help with reservations, tables, guests and menus, with no tool call and nothing generated.",
     "Your earlier replies in this conversation were based on tool results that aren't shown to you again. Treat them as accurate: don't apologize for or correct them unless a new tool result actually contradicts them. When you need an earlier detail, such as an ID, look it up again.",

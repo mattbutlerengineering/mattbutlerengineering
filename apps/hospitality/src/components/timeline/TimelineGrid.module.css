@@ -252,3 +252,18 @@
   --timeline-header-height: 68px;
   --timeline-table-column-width: 120px;
 }
+
+.opening {
+  position: absolute;
+  inset-block: var(--rialto-space-sm);
+  box-sizing: border-box;
+  padding: var(--rialto-space-xs);
+  border: 1px dashed var(--rialto-accent);
+  border-radius: var(--rialto-radius-soft);
+  background: color-mix(in srgb, var(--rialto-accent) 12%, var(--rialto-surface));
+  color: var(--rialto-text-primary);
+  font-size: var(--rialto-text-sm);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

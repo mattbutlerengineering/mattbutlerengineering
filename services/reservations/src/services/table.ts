@@ -216,7 +216,8 @@ export const tableService = {
     id: string,
     status: string,
     userId?: string,
-    actedVia?: ActedVia | null
+    actedVia?: ActedVia | null,
+    reservationId?: string
   ): Promise<Table | null> {
     if (!VALID_TABLE_STATUSES.includes(status as TableStatus)) {
       return null;
@@ -227,6 +228,20 @@ export const tableService = {
     return inVenueTransaction(prisma, getCurrentVenueId(), async (tx) => {
       const current = await tx.table.findUnique({ where: { id } });
       if (!current) return null;
+      if (
+        reservationId &&
+        (status !== "OCCUPIED" ||
+          !(await tx.reservation.findFirst({
+            where: {
+              id: reservationId,
+              tableId: id,
+              venueId: current.venueId,
+              status: "CONFIRMED",
+            },
+            select: { id: true },
+          })))
+      )
+        throw new TableConcurrentUpdateError(id, status);
       transitionTable(current.status, status as TableStatus);
       const { count } = await tx.table.updateMany({
         where: { id, status: current.status },
@@ -238,6 +253,7 @@ export const tableService = {
         venueId: current.venueId,
         fromStatus: current.status,
         toStatus: status as TableStatus,
+        reservationId,
         actor: staffTableActor(userId, actedVia),
       });
       const table = await tx.table.findUnique({ where: { id } });

@@ -1,4 +1,41 @@
 {
+  "goldenHour": {
+    "title": "Dining experiences",
+    "by": "I need to leave by (optional, venue time)",
+    "none": "No experiences finish by then.",
+    "accept": "I agree to leave by {{time}}",
+    "leave": "Leave by {{time}}",
+    "name": "Name",
+    "minutes": "Minutes",
+    "min": "Minimum party",
+    "max": "Maximum party",
+    "from": "Earliest start",
+    "until": "Latest departure",
+    "spend": "Average spend per guest",
+    "intro": "Offer shorter stays when a standard booking won’t fit. Use venue time. Remove all experiences to turn off new offers.",
+    "invalid": "Check the name, party limits and hours. Allow 15–240 minutes within one day.",
+    "saved": "Experiences saved.",
+    "failed": "Could not save experiences. Try again.",
+    "item": "Experience {{number}}",
+    "remove": "Remove",
+    "example": "Pre-show dinner",
+    "add": "Add experience",
+    "save": "Save experiences",
+    "error": "Couldn’t load dining experiences.",
+    "due": "Departure due",
+    "check": "Offer the check",
+    "visit": "Check on the table",
+    "confirm": "Confirm departure · {{table}}",
+    "retry": "Departure was not recorded. Try again.",
+    "summary": "Hidden Opportunities · {{openings}} openings · {{covers}} covers · {{amount}} estimated",
+    "size": "Party size",
+    "note": "Independent table estimates for the selected day. Pacing may limit simultaneous bookings.",
+    "range": "30 days ending {{date}} · all party sizes",
+    "stats": "{{covers}} recovered covers · {{amount}} estimated · {{completed}}/{{bookings}} bookings completed · {{onTime}}/{{completed}} on time · {{delayed}}/{{following}} following parties seated late.",
+    "review": "Review timing before offering more.",
+    "more": "Consider more openings at this duration.",
+    "wait": "Awaiting completed visits."
+  },
   "shell": {
     "skipToMain": "Skip to main content",
     "skipToContent": "Skip to content",
@@ -4963,6 +5000,39 @@
       "delete": "Delete",
       "deleteTitle": "Delete memory note?",
       "deleteDescription": "The assistant will no longer use this note in future chats."
+    },
+    "autonomy": {
+      "title": "Assistant autonomy",
+      "description": "Choose how far the chat assistant can go for each kind of task at this venue.",
+      "autonomousDisabledReason": "Autonomous execution is not enabled yet.",
+      "levels": {
+        "observe": "Observe",
+        "propose": "Propose",
+        "confirm": "Confirm",
+        "autonomous": "Autonomous"
+      },
+      "tasks": {
+        "reservations": {
+          "label": "Reservations",
+          "hint": "Bookings, seating, tables, and waitlist"
+        },
+        "availability": {
+          "label": "Availability",
+          "hint": "Hours, closures, pauses, and pacing"
+        },
+        "menus": {
+          "label": "Menus",
+          "hint": "Menu items, prices, and sold-out status"
+        },
+        "guests": {
+          "label": "Guests",
+          "hint": "Guest profiles, notes, and win-back messages"
+        },
+        "settings": {
+          "label": "Venue settings",
+          "hint": "Booking rules and venue profile"
+        }
+      }
     }
   },
   "admin": {
