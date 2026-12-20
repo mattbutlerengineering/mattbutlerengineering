@@ -9,6 +9,7 @@ import {
   type ReservationSource,
   type DepositConfig,
   type DepositIntentType,
+  type PublicSection,
   type PublicVenueConfig,
   type BookingPaused,
   type TimeWaitlistEligibleSlot,
@@ -61,6 +62,10 @@ export interface BookingFlowData {
   selectedDate: string | null;
   selectedEndDate: string | null;
   partySize: number;
+  /** Guest-selectable sections on the venue's active floor plan (#10485). */
+  publicSections: PublicSection[];
+  /** Chosen section ID, or null for "Any section" (#10485). */
+  selectedSectionId: string | null;
   slots: TimeSlot[];
   /** Full times eligible for the time-based waitlist (`no_table` or `pacing`, waitlist open; ADR-042). */
   waitlistTimes: TimeWaitlistEligibleSlot[];
@@ -176,6 +181,8 @@ type BookingFlowAction =
   | { type: "SET_DATE"; date: string | null }
   | { type: "SET_END_DATE"; date: string | null }
   | { type: "SET_PARTY_SIZE"; size: number }
+  | { type: "SET_PUBLIC_SECTIONS"; sections: PublicSection[] }
+  | { type: "SET_SECTION"; sectionId: string | null; reloadSlots: boolean }
   | { type: "GO_TO_TIME_SLOT"; depositRequired: boolean }
   | { type: "GO_TO_DATE_PARTY"; depositRequired: boolean }
   | { type: "SET_SLOTS"; listing: SlotListing }
@@ -244,6 +251,8 @@ const INITIAL_DATA: BookingFlowData = {
   selectedDate: null,
   selectedEndDate: null,
   partySize: 2,
+  publicSections: [],
+  selectedSectionId: null,
   slots: [],
   waitlistTimes: [],
   selectedWaitlistSlot: null,
@@ -375,6 +384,22 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
 
     case "SET_PARTY_SIZE":
       return { ...state, data: { ...state.data, partySize: action.size, tableChoice: null } };
+
+    case "SET_PUBLIC_SECTIONS":
+      return { ...state, data: { ...state.data, publicSections: action.sections } };
+
+    case "SET_SECTION":
+      return {
+        ...state,
+        data: {
+          ...state.data,
+          selectedSectionId: action.sectionId,
+          selectedSlot: null,
+          tableChoice: null,
+          holdError: null,
+          ...(action.reloadSlots ? { slotsLoading: true, slotsError: null } : {}),
+        },
+      };
 
     case "GO_TO_TIME_SLOT":
       return {
@@ -685,6 +710,7 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
           depositConfig: state.data.depositConfig,
           venueConfig: state.data.venueConfig,
           venueConfigSettled: state.data.venueConfigSettled,
+          publicSections: state.data.publicSections,
           closures: state.data.closures,
           closedDatesLoaded: state.data.closedDatesLoaded,
           closedDatesCoverageEnd: state.data.closedDatesCoverageEnd,
@@ -825,6 +851,8 @@ export interface BookingFlowActions {
   setSelectedDate: (date: string | null) => void;
   setSelectedEndDate: (date: string | null) => void;
   setPartySize: (size: number) => void;
+  /** Choose a seating section (or null for "Any section") and refresh slots (#10485). */
+  setSelectedSectionId: (sectionId: string | null) => void;
   goToTimeSlot: () => void;
   goToDateParty: () => void;
   goToGuestDetails: () => void;
@@ -948,6 +976,8 @@ export function useBookingFlow({
   // Bumped when the guest leaves the confirmation for a new booking, so a
   // manage-token refetch that resolves afterwards cannot restore it.
   const refreshGenerationRef = useRef(0);
+  // Bumped on every slot fetch so rapid section switches never paint stale times.
+  const slotsGenerationRef = useRef(0);
   const flowRef = useRef(flowState);
   useEffect(() => {
     flowRef.current = flowState;
@@ -980,19 +1010,47 @@ export function useBookingFlow({
   // tokenless, so the staff /api/v1/availability route would 401 every guest.
   // goToTimeSlot reports the missing-slug dead end before calling this, so the
   // slug guard is just for the type.
-  const fetchSlots = useCallback(async (): Promise<SlotListing> => {
-    if (!flowState.data.selectedDate || !venueSlug) return { slots: [] };
-    const response = await api.availability.getPublicAvailability(venueSlug, {
-      date: flowState.data.selectedDate,
-      partySize: flowState.data.partySize,
-    });
-    return {
-      slots: [...response.data, ...(response.offers ?? [])].filter((slot) => slot.available),
-      closure: response.closure,
-      bookingPaused: response.bookingPaused,
-      waitlistTimes: response.waitlistTimes,
-    };
-  }, [api, venueSlug, flowState.data.selectedDate, flowState.data.partySize]);
+  const fetchSlots = useCallback(
+    async (sectionIdOverride?: string | null): Promise<SlotListing> => {
+      if (!flowState.data.selectedDate || !venueSlug) return { slots: [] };
+      const sectionId =
+        sectionIdOverride !== undefined
+          ? sectionIdOverride
+          : flowRef.current.data.selectedSectionId;
+      const response = await api.availability.getPublicAvailability(venueSlug, {
+        date: flowState.data.selectedDate,
+        partySize: flowState.data.partySize,
+        ...(sectionId ? { sectionId } : {}),
+      });
+      return {
+        slots: [...response.data, ...(response.offers ?? [])].filter((slot) => slot.available),
+        closure: response.closure,
+        bookingPaused: response.bookingPaused,
+        waitlistTimes: response.waitlistTimes,
+      };
+    },
+    [api, venueSlug, flowState.data.selectedDate, flowState.data.partySize]
+  );
+
+  const setSelectedSectionId = useCallback(
+    (sectionId: string | null) => {
+      const shouldReload =
+        flowRef.current.step === "time-slot" && Boolean(venueSlug && flowState.data.selectedDate);
+      dispatch({ type: "SET_SECTION", sectionId, reloadSlots: shouldReload });
+      if (!shouldReload) return;
+      const generation = ++slotsGenerationRef.current;
+      fetchSlots(sectionId)
+        .then((listing) => {
+          if (slotsGenerationRef.current !== generation) return;
+          dispatch({ type: "SET_SLOTS", listing });
+        })
+        .catch((err: unknown) => {
+          if (slotsGenerationRef.current !== generation) return;
+          dispatch({ type: "SET_SLOTS_ERROR", error: describeApiError(err, i18n.t).detail });
+        });
+    },
+    [venueSlug, flowState.data.selectedDate, fetchSlots, i18n]
+  );
 
   // Release a hold by ID — errors are ignored, the hold expires anyway.
   // Goes through the slug-scoped public route (#4487); a hold can only exist
@@ -1053,6 +1111,22 @@ export function useBookingFlow({
     void fetchDepositConfig();
   }, [venueSlug, stripePublishableKey, api]);
 
+  // Fetch guest-selectable sections once when venueSlug is present (#10485).
+  // Non-fatal: a failure leaves the selector hidden ("Any section").
+  useEffect(() => {
+    if (!venueSlug || typeof api.availability.getPublicSections !== "function") return;
+    let cancelled = false;
+    api.availability
+      .getPublicSections(venueSlug)
+      .then((sections) => {
+        if (!cancelled) dispatch({ type: "SET_PUBLIC_SECTIONS", sections });
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [api, venueSlug]);
+
   // Closed dates for the booking window, fetched once so the calendar can
   // disable and name them before a guest picks one. A failure is non-fatal:
   // `closedDatesLoaded` stays false, so the calendar keeps disabling the
@@ -1102,9 +1176,14 @@ export function useBookingFlow({
       dispatch({ type: "SET_SLOTS_ERROR", error: i18n.t("bookingWidget.errors.missingVenueSlug") });
       return;
     }
+    const generation = ++slotsGenerationRef.current;
     fetchSlots()
-      .then((listing) => dispatch({ type: "SET_SLOTS", listing }))
+      .then((listing) => {
+        if (slotsGenerationRef.current !== generation) return;
+        dispatch({ type: "SET_SLOTS", listing });
+      })
       .catch((err: unknown) => {
+        if (slotsGenerationRef.current !== generation) return;
         dispatch({ type: "SET_SLOTS_ERROR", error: describeApiError(err, i18n.t).detail });
       });
   }, [
@@ -1199,6 +1278,7 @@ export function useBookingFlow({
         // Slug-scoped public route (#4487): the server resolves the venue from
         // the slug and derives the hold's end time and duration from the
         // venue's own settings, so neither is sent from here.
+        const sectionId = flowRef.current.data.selectedSectionId;
         const { hold } = await api.holds.createForVenue(venueSlug, {
           date: flowState.data.selectedDate,
           startTime: slot.time,
@@ -1207,6 +1287,7 @@ export function useBookingFlow({
             : {}),
           partySize: flowState.data.partySize,
           ...(tableId ? { tableId } : {}),
+          ...(sectionId ? { sectionId } : {}),
         });
         const depositRequired = provisionalDepositRequired(
           flowRef.current.data.depositConfig,
@@ -1623,6 +1704,7 @@ export function useBookingFlow({
       setSelectedDate,
       setSelectedEndDate,
       setPartySize,
+      setSelectedSectionId,
       goToTimeSlot,
       goToDateParty,
       goToGuestDetails,

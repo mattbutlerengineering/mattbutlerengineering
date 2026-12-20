@@ -4,6 +4,7 @@ import type {
   TimeSlot,
   PublicAvailabilityResponse,
   PublicClosedDate,
+  PublicSection,
   DateAvailability,
   ReservationHold,
   CreateHoldRequest,
@@ -181,7 +182,7 @@ export class AvailabilityClient {
    */
   async getPublicAvailability(
     slug: string,
-    params: GetVenueTimeSlotsParams & { experienceId?: string }
+    params: GetVenueTimeSlotsParams & { experienceId?: string; sectionId?: string }
   ): Promise<PublicAvailabilityResponse> {
     return this.client.call(publicAvailabilityEndpoints.list, {
       params: { slug },
@@ -189,8 +190,17 @@ export class AvailabilityClient {
         date: params.date,
         partySize: String(params.partySize),
         ...(params.experienceId ? { experienceId: params.experienceId } : {}),
+        ...(params.sectionId ? { sectionId: params.sectionId } : {}),
       },
     });
+  }
+
+  /**
+   * Guest-selectable sections on the venue's active floor plan (#10485).
+   * Unauthenticated, addressed by venue slug.
+   */
+  async getPublicSections(slug: string): Promise<PublicSection[]> {
+    return this.client.getOne<PublicSection[]>(`/public/v1/venues/${slug}/sections`);
   }
 
   /**
@@ -647,6 +657,7 @@ export class HoldsClient {
       startTime: string;
       partySize: number;
       tableId?: string;
+      sectionId?: string;
       experienceId?: string;
       acceptedDeparture?: string;
     }

@@ -549,19 +549,19 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "b07e3c0cbe32a6780dd0fce0116662779628b1bb167167ac1c770b220665b0d6",
-    "responseSha256": "e5c8edda32b659a9e4c96aa5e95a3cdcb8ff5625ba6e7571ac7af25f503f3efc"
+    "responseSha256": "57f3950f315f185531be52dd609cf46ab753c6fbbc36355a848fcd6c63be3412"
   },
   "floorPlanSectionEndpoints.create": {
     "method": "POST",
     "url": "/api/v1/floor-plan-sections",
     "request": {
       "querystring": ["venueId"],
-      "body": ["color", "displayOrder", "floorMaterial", "floorPlanId", "name"]
+      "body": ["color", "displayOrder", "floorMaterial", "floorPlanId", "guestSelectable", "name"]
     },
     "configAbsent": true,
     "schemaHeadersAbsent": true,
-    "requestSha256": "3732dc49a9b17c9dcce58edf31b93a1136750b87361554f2c887b009038c93ec",
-    "responseSha256": "3e17c68f2cad2fdff00c2336ea3a53455af4a84c014efedee8bf6b8180cfd62b"
+    "requestSha256": "a83876f9bd750ad0a658a444058651cb449ef343e76e7c4f959f54dc4e0a2ba7",
+    "responseSha256": "5d6219a24e2facfdc0a7b970164637f7d3c575ed0af32ee2aac2c775bcded8eb"
   },
   "floorPlanSectionEndpoints.reorder": {
     "method": "PUT",
@@ -573,7 +573,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "9fbcf350479bece781e928a395bec459dda226224c4b466ec0745e2eba4bdeb0",
-    "responseSha256": "230839e6f73404c878bcdc8f7e7585ec2ed07d13a2f948812755158c00739122"
+    "responseSha256": "0fcbbc2f3f78dc339565461e94248e15899318d5a96942acca58d27a3dbf58cc"
   },
   "floorPlanSectionEndpoints.update": {
     "method": "PATCH",
@@ -581,12 +581,12 @@
     "request": {
       "params": ["sectionId"],
       "querystring": ["venueId"],
-      "body": ["color", "displayOrder", "floorMaterial", "name"]
+      "body": ["color", "displayOrder", "floorMaterial", "guestSelectable", "name"]
     },
     "configAbsent": true,
     "schemaHeadersAbsent": true,
-    "requestSha256": "28f4f60b518de4b8e03a728c030e5a4ee6583c97a48aa320494e43b925dece99",
-    "responseSha256": "12131fdb3a47f4df76e84f1d8a204d7632653d9c63288de687e925cf365308b1"
+    "requestSha256": "e5f3589402984e2438680a5043fd68ea8b726a8188c6fdffbeba04c44fb29c75",
+    "responseSha256": "66030b8fcf9ded9578b29fbc0311c9b3355cfd81d8c546e534b8ab1b55a2cd7a"
   },
   "floorPlanSectionEndpoints.delete": {
     "method": "DELETE",
@@ -897,11 +897,11 @@
     "url": "/public/v1/venues/:slug/availability",
     "request": {
       "params": ["slug"],
-      "querystring": ["date", "experienceId", "partySize", "time"]
+      "querystring": ["date", "experienceId", "partySize", "sectionId", "time"]
     },
     "configAbsent": true,
     "schemaHeadersAbsent": true,
-    "requestSha256": "7060bd83f34cecd1960198bbf3b0716d303df20ca7e68607ed9c2c0197d018b7",
+    "requestSha256": "cb5a110696b1dc5c61dcd41d9eace2cbd0e8bed1b450b45d7189cd14e5634083",
     "responseSha256": "7d95c4e33c177bf9bcec36112728951027e41c215859987995fe129426561b6e"
   },
   "briefingEndpoints.list": {

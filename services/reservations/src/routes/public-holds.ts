@@ -72,7 +72,7 @@ function sessionIdOf(request: FastifyRequest): string {
 }
 
 export const publicHoldRoutes: FastifyPluginAsync = async (fastify) => {
-  const { holdService, depositService } = fastify.services;
+  const { holdService, depositService, floorPlanSectionService } = fastify.services;
   const holdDepositVoider = createHoldDepositVoider({
     deposits: depositService,
     payments: fastify.payments,
@@ -88,6 +88,7 @@ export const publicHoldRoutes: FastifyPluginAsync = async (fastify) => {
       acceptedDeparture?: string;
       partySize: number;
       tableId?: string;
+      sectionId?: string;
     };
     Reply: ApiResponse<ReservationHold> | ReturnType<typeof createProblemDetails>;
   }>(
@@ -124,7 +125,7 @@ export const publicHoldRoutes: FastifyPluginAsync = async (fastify) => {
             : undefined,
       },
       async (request, reply, { venueId }) => {
-        const { date, startTime, partySize, tableId, experienceId, acceptedDeparture } =
+        const { date, startTime, partySize, tableId, sectionId, experienceId, acceptedDeparture } =
           request.body;
         // `publicHoldBodyJsonSchema`'s `date` is Ajv's shape-only pattern
         // (YYYY-MM-DD), which also matches a day the calendar does not have
@@ -135,6 +136,23 @@ export const publicHoldRoutes: FastifyPluginAsync = async (fastify) => {
         const dateResult = validateDateString(date);
         if (!dateResult.valid) {
           return reply.status(400).send(createProblemDetails(400, "Bad Request", dateResult.error));
+        }
+        if (sectionId) {
+          const selectable = await floorPlanSectionService.isPublicSelectableSection(
+            venueId,
+            sectionId
+          );
+          if (!selectable) {
+            return reply
+              .status(404)
+              .send(
+                createProblemDetails(
+                  404,
+                  "Section Not Found",
+                  "The requested section is not available for booking."
+                )
+              );
+          }
         }
         const ip = request.ip;
         const sessionId = randomUUID();
@@ -155,6 +173,7 @@ export const publicHoldRoutes: FastifyPluginAsync = async (fastify) => {
             experienceId,
             acceptedDeparture,
             ...(tableId ? { tableId } : {}),
+            ...(sectionId ? { sectionId } : {}),
           },
           sessionId,
           { member: (await verifiedMember(request, venueId)) !== null }

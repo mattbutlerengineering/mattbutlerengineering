@@ -32,6 +32,7 @@ import { guestRoutes } from "./routes/guests.js";
 import { publicVenueRoutes } from "./routes/public-venues.js";
 import { publicMenuRoutes } from "./routes/public-menus.js";
 import { publicAvailabilityRoutes } from "./routes/public-availability.js";
+import { publicSectionsRoutes } from "./routes/public-sections.js";
 import { publicHoldRoutes } from "./routes/public-holds.js";
 import { publicTableMapRoutes } from "./routes/public-table-map.js";
 import { publicFloorPlanPeekRoutes } from "./routes/public-floor-plan-peek.js";
@@ -550,6 +551,7 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
   await fastify.register(publicAvailabilityRoutes, {
     prefix: "/public/v1/venues",
   });
+  await fastify.register(publicSectionsRoutes, { prefix: "/public/v1/venues" });
   await fastify.register(publicHoldRoutes, { prefix: "/public/v1/venues" });
   await fastify.register(publicTableMapRoutes, { prefix: "/public/v1/venues" });
   await fastify.register(publicFloorPlanPeekRoutes, { prefix: "/public/v1/venues" });

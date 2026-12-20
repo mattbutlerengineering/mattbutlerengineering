@@ -74,6 +74,8 @@ export interface ListingOptions {
    * `listSlots` per size, so the guest routes leave it off and their slots stay as they were.
    */
   partySizeBounds?: boolean;
+  /** Preferred floor-plan section; strictly filters table fit to this section (#10485). */
+  sectionId?: string;
 }
 
 /** One date for the guest: its slots plus what to tell them when there are none. */
@@ -191,7 +193,8 @@ function listDay(
   partySize: number,
   now: Date,
   member = false,
-  logger: SnapshotLogger = CONSOLE_LOGGER
+  logger: SnapshotLogger = CONSOLE_LOGGER,
+  sectionId?: string
 ) {
   const { venueSettings } = loaded;
   const snapshot = dayView(loaded.snapshot, date);
@@ -211,12 +214,14 @@ function listDay(
       );
     },
     undefined,
-    tally.compared
+    tally.compared,
+    sectionId
   );
   // No table could ever seat the party: offer no times at all, as before the engine.
   if (
-    filterSuitableTables(snapshot.tables, partySize).length === 0 &&
-    filterSuitableCombinations(snapshot.combinations, snapshot.tables, partySize).length === 0
+    filterSuitableTables(snapshot.tables, partySize, sectionId).length === 0 &&
+    filterSuitableCombinations(snapshot.combinations, snapshot.tables, partySize, sectionId)
+      .length === 0
   ) {
     return { seatings, offered: [] };
   }
@@ -253,7 +258,8 @@ async function getDayAvailability(
     partySize,
     now,
     options.member,
-    options.logger
+    options.logger,
+    options.sectionId
   );
   const refusals = seatings.flatMap((s): SeatingRefusal[] =>
     s.reason ? [{ minute: s.minute, reason: s.reason === "no_table" ? "tables" : "pacing" }] : []
@@ -268,7 +274,7 @@ async function getDayAvailability(
     : undefined;
   const notices = noticesFor(loaded, date, seatings.length);
   const waitlistTimes =
-    notices.closure || notices.bookingPaused
+    notices.closure || notices.bookingPaused || options.sectionId
       ? []
       : computeWaitlistEligibleTimes({
           snapshot: dayView(timed.snapshot, date),
@@ -294,7 +300,8 @@ async function getDayAvailability(
         partySize,
         now,
         options.member,
-        options.logger
+        options.logger,
+        options.sectionId
       ).offered) {
         if (!slot.available || !eligible(experience, slot.minute, partySize)) continue;
         const standard = offered.find((other) => +other.start === +slot.start);
@@ -424,9 +431,10 @@ async function findBestTable(
   date: string,
   startTime: Date,
   endTime: Date,
-  partySize: number
+  partySize: number,
+  sectionId?: string
 ): Promise<Table | null> {
-  const tables = await findSuitableTables(venueId, partySize);
+  const tables = await findSuitableTables(venueId, partySize, sectionId);
 
   const { reservations, holds } = await fetchConflictData(venueId, date);
   const loaded = await loadOrNull(venueId, addDays(date, -1), date, new Date(), {});
@@ -454,7 +462,8 @@ async function findBestCombination(
   date: string,
   startTime: Date,
   endTime: Date,
-  partySize: number
+  partySize: number,
+  sectionId?: string
 ): Promise<ResolvedCombinationMatch | null> {
   const now = new Date();
   const loaded = await loadOrNull(venueId, addDays(date, -1), date, now, {});
@@ -468,14 +477,20 @@ async function findBestCombination(
     partySize,
     startTime,
     now,
-    endTime
+    endTime,
+    false,
+    sectionId
   );
   return matches[0] ?? null;
 }
 
 // --- Helper functions ---
 
-async function findSuitableTables(venueId: string, partySize: number): Promise<Table[]> {
+async function findSuitableTables(
+  venueId: string,
+  partySize: number,
+  sectionId?: string
+): Promise<Table[]> {
   // The party-fits rule (maxCovers ?? capacity as the ceiling) lives in one
   // place - @mbe/types' partyFitsTable - so it is applied here rather than
   // re-expressed as a Prisma `where`, where null maxCovers meant "unlimited".
@@ -483,7 +498,7 @@ async function findSuitableTables(venueId: string, partySize: number): Promise<T
     where: bookableTableWhere(venueId),
     orderBy: [{ priority: "desc" }, { capacity: "asc" }],
   });
-  return filterSuitableTables(tables, partySize);
+  return filterSuitableTables(tables, partySize, sectionId);
 }
 
 /**

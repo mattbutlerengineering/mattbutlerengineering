@@ -33,6 +33,8 @@ export interface TableFilter {
   minCovers: number;
   maxCovers: number | null;
   isActive: boolean;
+  /** Floor-plan section this table belongs to, when assigned (#10485). */
+  sectionId?: string | null;
 }
 
 export interface TableCandidate {
@@ -93,8 +95,15 @@ export function estimateDuration(partySize: number, settings?: EngineSettings | 
   return largestRule.durationMinutes + extraTime;
 }
 
-export function filterSuitableTables<T extends TableFilter>(tables: T[], partySize: number): T[] {
-  return tables.filter((t) => t.isActive && partyFitsTable(t, partySize));
+export function filterSuitableTables<T extends TableFilter>(
+  tables: T[],
+  partySize: number,
+  sectionId?: string | null
+): T[] {
+  return tables.filter(
+    (t) =>
+      t.isActive && partyFitsTable(t, partySize) && (sectionId == null || t.sectionId === sectionId)
+  );
 }
 
 /** The double-booking overlap rule, declared once as a half-open window `[startTime, endTime)`. */

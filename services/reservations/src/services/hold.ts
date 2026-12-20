@@ -30,6 +30,9 @@ function mapPrismaHold(hold: PrismaHold): ReservationHold {
     venueId: hold.venueId,
     tableId: hold.tableId,
     ...(hold.combinationId !== undefined ? { combinationId: hold.combinationId } : {}),
+    ...(hold.preferredSectionId !== undefined
+      ? { preferredSectionId: hold.preferredSectionId }
+      : {}),
     date: toDateString(hold.date),
     startTime: hold.startTime.toISOString(),
     endTime: hold.endTime.toISOString(),
@@ -54,7 +57,16 @@ export const holdService = {
     sessionId: string,
     options: { member?: boolean; waiveUpgradeFee?: boolean } = {}
   ): Promise<CreateHoldResult> {
-    const { venueId, date, time, partySize, tableId, combinationId, holdDurationMinutes } = data;
+    const {
+      venueId,
+      date,
+      time,
+      partySize,
+      tableId,
+      combinationId,
+      sectionId,
+      holdDurationMinutes,
+    } = data;
 
     // Get venue settings for hold duration
     const venue = await prisma.venue.findUnique({
@@ -156,13 +168,14 @@ export const holdService = {
         return unavailable(bookingError.message);
       }
     } else if (!selectedTableId) {
-      // Auto-assign a table
+      // Auto-assign a table (scoped to sectionId when the guest picked a section, #10485)
       const table = await availabilityService.findBestTable(
         venueId,
         date,
         startTime,
         endTime,
-        partySize
+        partySize,
+        sectionId
       );
 
       if (table) {
@@ -173,7 +186,8 @@ export const holdService = {
           date,
           startTime,
           endTime,
-          partySize
+          partySize,
+          sectionId
         );
         if (!combo) {
           return unavailable("No available tables for this time slot");
@@ -233,7 +247,7 @@ export const holdService = {
       partySize,
       excludeSessionId: sessionId,
       checkHoldConflict: true,
-      gate: { channel: "online" },
+      gate: { channel: "online", ...(sectionId ? { sectionId } : {}) },
       guard: opening
         ? (tx) => checkExperience(tx, venueId, opening.experience, startTime, endTime, partySize)
         : undefined,
@@ -244,6 +258,7 @@ export const holdService = {
             venueId,
             tableId: selectedTableId,
             ...(selectedCombinationId ? { combinationId: selectedCombinationId } : {}),
+            ...(sectionId ? { preferredSectionId: sectionId } : {}),
             date: new Date(date),
             startTime,
             endTime,

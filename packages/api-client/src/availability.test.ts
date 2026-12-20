@@ -508,6 +508,30 @@ describe("HoldsClient — public, slug-scoped (#4487)", () => {
       });
     });
 
+    it("sends sectionId in the body when specified (#10485)", async () => {
+      mockFetch.mockResolvedValueOnce(
+        jsonResponse({
+          data: { ...fakeHold, sessionId: "sess-1", preferredSectionId: "sec-patio" },
+        })
+      );
+
+      const { hold } = await new HoldsClient(makeApiClient()).createForVenue("the-oak-table", {
+        date: "2026-06-01",
+        startTime: "19:00",
+        partySize: 2,
+        sectionId: "sec-patio",
+      });
+
+      const [, options] = mockFetch.mock.calls[0]!;
+      expect(JSON.parse(String(options?.body))).toEqual({
+        date: "2026-06-01",
+        startTime: "19:00",
+        partySize: 2,
+        sectionId: "sec-patio",
+      });
+      expect(hold.preferredSectionId).toBe("sec-patio");
+    });
+
     // The public create route mints the session id server-side and returns it
     // on the hold, unlike the staff route which accepts a client-generated one.
     it("adopts the server-minted sessionId so release/confirm can prove ownership", async () => {
@@ -616,5 +640,40 @@ describe("HoldsClient — public, slug-scoped (#4487)", () => {
         })
       ).rejects.toThrow("Session ID required");
     });
+  });
+});
+
+describe("AvailabilityClient public sections (#10485)", () => {
+  beforeEach(() => {
+    mockFetch.mockReset();
+  });
+
+  it("getPublicSections requests GET /public/v1/venues/:slug/sections", async () => {
+    mockFetch.mockResolvedValueOnce(
+      jsonResponse({
+        data: [{ id: "sec-patio", name: "Patio", color: "#2d8659", sortOrder: 0 }],
+      })
+    );
+
+    const sections = await new AvailabilityClient(makeApiClient()).getPublicSections("the-oak");
+
+    const [url] = mockFetch.mock.calls[0]!;
+    expect(new URL(url as string).pathname).toBe("/public/v1/venues/the-oak/sections");
+    expect(sections).toEqual([{ id: "sec-patio", name: "Patio", color: "#2d8659", sortOrder: 0 }]);
+  });
+
+  it("getPublicAvailability forwards sectionId query parameter when set", async () => {
+    mockFetch.mockResolvedValueOnce(jsonResponse({ data: [] }));
+
+    await new AvailabilityClient(makeApiClient()).getPublicAvailability("the-oak", {
+      date: "2026-06-01",
+      partySize: 2,
+      sectionId: "sec-patio",
+    });
+
+    const [url] = mockFetch.mock.calls[0]!;
+    const parsed = new URL(url as string);
+    expect(parsed.pathname).toBe("/public/v1/venues/the-oak/availability");
+    expect(parsed.searchParams.get("sectionId")).toBe("sec-patio");
   });
 });

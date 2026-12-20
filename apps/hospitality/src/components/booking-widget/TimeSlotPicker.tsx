@@ -1,4 +1,4 @@
-import type { TimeSlot, BookingPaused, TimeWaitlistEligibleSlot } from "@mbe/types";
+import type { TimeSlot, BookingPaused, PublicSection, TimeWaitlistEligibleSlot } from "@mbe/types";
 import {
   Button,
   Alert,
@@ -59,6 +59,12 @@ export interface TimeSlotPickerProps {
   closedMidBooking?: ClosedMidBooking | null;
   /** Venue contact phone, offered when nothing is configured online. */
   phone?: string;
+  /** Guest-selectable seating sections on the active floor plan (#10485). */
+  sections?: PublicSection[];
+  /** Currently chosen section ID, or null for "Any section" (#10485). */
+  selectedSectionId?: string | null;
+  /** Called when the guest selects a section or resets to "Any section" (#10485). */
+  onSelectSection?: (sectionId: string | null) => void;
 }
 
 /** How many nearby times a mid-booking closure offers (ux.md F9.5). */
@@ -128,6 +134,9 @@ export function TimeSlotPicker({
   bookingPaused,
   closedMidBooking,
   phone,
+  sections,
+  selectedSectionId = null,
+  onSelectSection,
 }: TimeSlotPickerProps) {
   const { t } = useTranslation();
   const format = useVenueFormat({ ianaTimezone: venueTimezone ?? "", currencyCode: "USD" });
@@ -224,6 +233,60 @@ export function TimeSlotPicker({
     );
   };
 
+  const selectedSection =
+    selectedSectionId && sections ? sections.find((s) => s.id === selectedSectionId) : undefined;
+  const showSectionSelector =
+    Boolean(sections && sections.length > 0 && onSelectSection) &&
+    !closure &&
+    !bookingPaused &&
+    hasOperatingHours;
+
+  const renderSectionSelector = () => {
+    if (!showSectionSelector || !sections || !onSelectSection) return null;
+    return (
+      <div className={styles.sectionPicker}>
+        <Text variant="caption" color="secondary" as="div" className={styles.sectionLabel}>
+          {t("bookingWidget.timeSlot.sectionLabel")}
+        </Text>
+        <div
+          className={styles.sectionChips}
+          role="group"
+          aria-label={t("bookingWidget.timeSlot.sectionLabel")}
+        >
+          <Button
+            type="button"
+            size="sm"
+            variant={selectedSectionId == null ? "primary" : "secondary"}
+            aria-pressed={selectedSectionId == null}
+            onClick={() => onSelectSection(null)}
+          >
+            {t("bookingWidget.timeSlot.anySection")}
+          </Button>
+          {sections.map((section) => {
+            const active = selectedSectionId === section.id;
+            return (
+              <Button
+                key={section.id}
+                type="button"
+                size="sm"
+                variant={active ? "primary" : "secondary"}
+                aria-pressed={active}
+                onClick={() => onSelectSection(section.id)}
+              >
+                <Text
+                  className={styles.sectionDot}
+                  style={{ backgroundColor: section.color }}
+                  aria-hidden="true"
+                />
+                {section.name}
+              </Button>
+            );
+          })}
+        </div>
+      </div>
+    );
+  };
+
   const renderEmpty = () => {
     if (bookingPaused) {
       return (
@@ -268,6 +331,21 @@ export function TimeSlotPicker({
             phone
               ? t("bookingWidget.timeSlot.noHoursGuestCall", { phone })
               : t("bookingWidget.timeSlot.noHoursGuestDescription")
+          }
+        />
+      );
+    }
+    if (selectedSection && onSelectSection) {
+      return (
+        <EmptyState
+          heading={t("bookingWidget.timeSlot.noTimesInSectionHeading", {
+            section: selectedSection.name,
+          })}
+          description={t("bookingWidget.timeSlot.noTimesInSectionDescription")}
+          action={
+            <Button variant="primary" onClick={() => onSelectSection(null)} type="button">
+              {t("bookingWidget.timeSlot.anySection")}
+            </Button>
           }
         />
       );
@@ -413,6 +491,8 @@ export function TimeSlotPicker({
           </div>
         </div>
       </div>
+
+      {renderSectionSelector()}
 
       {closedMidBooking ? (
         renderMidBooking(closedMidBooking)

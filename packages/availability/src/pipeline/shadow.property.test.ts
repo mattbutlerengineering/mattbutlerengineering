@@ -190,6 +190,7 @@ const scenarioArb = fc
         maxCovers: 4 + i * 2,
         isActive: i === 0 || s.secondTableActive,
         priority: i + 1,
+        sectionId: i === 0 ? "sec-a" : "sec-b",
       })),
       reservations: booked(s.reservations),
       holds: s.holds.flatMap((hold) =>
@@ -423,6 +424,57 @@ describe("pipeline agrees with the legacy answers (differential property)", () =
     );
     expect([...codes]).toEqual(
       expect.arrayContaining(["no_table", "pacing", "blocked", "party_size", "too_soon"])
+    );
+  }, 60_000);
+
+  it("shadowJudge, shadowListSlots, and shadowTraceDay agree when sectionId is set (#10485)", () => {
+    const sectionArb = fc.constantFrom<string | undefined>(undefined, "sec-a", "sec-b", "sec-none");
+    fc.assert(
+      fc.property(
+        scenarioArb,
+        partySizeArb,
+        channelArb,
+        sectionArb,
+        (scenario, partySize, channel, sectionId) => {
+          const unknown: string[] = [];
+          const listResults: PipelineResult[] = [];
+          const slots = shadowListSlots(
+            scenario.snapshot,
+            scenario.date,
+            partySize,
+            channel,
+            NOW,
+            (mismatch) => unknown.push(`list ${mismatch.reason}`),
+            recordingRun(new Set(), listResults),
+            undefined,
+            sectionId
+          );
+          slots.forEach((slot, i) => {
+            const result = listResults[i]!;
+            if (phoneOverLimit(result, channel, partySize, scenario)) return;
+            expect(result.outcome === "available").toBe(slot.available);
+          });
+
+          const traceResults: PipelineResult[] = [];
+          const trace = shadowTraceDay(
+            scenario.snapshot,
+            scenario.date,
+            { partySize, now: NOW, channel, sectionId },
+            (mismatch) => unknown.push(`trace ${mismatch.reason}`),
+            recordingRun(new Set(), traceResults)
+          );
+          trace.times
+            .filter((time) => time.startsAt)
+            .forEach((time, i) => {
+              const result = traceResults[i]!;
+              if (phoneOverLimit(result, channel, partySize, scenario)) return;
+              expect(result.outcome === "available").toBe(time.outcome === "bookable");
+            });
+
+          expect(unknown).toEqual([]);
+        }
+      ),
+      { numRuns: 500, seed: SEED }
     );
   }, 60_000);
 });

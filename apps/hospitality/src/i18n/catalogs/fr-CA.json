@@ -839,7 +839,9 @@
       "tableCount_other": "{{count}} tables",
       "material": "Plancher",
       "materialFor": "Matériau du plancher de {{name}}",
-      "materialNone": "Aucun"
+      "materialNone": "Aucun",
+      "guestSelectable": "Les clients peuvent choisir",
+      "guestSelectableFor": "Les clients peuvent choisir {{name}}"
     },
     "planFloor": {
       "label": "Revêtement de la salle"
@@ -1198,7 +1200,8 @@
       "seating": "Installation…",
       "cancel": "Annuler la réservation",
       "noShow": "Marquer comme absent",
-      "occupied": "{{table}} est toujours occupée — libérez-la ou déplacez le groupe."
+      "occupied": "{{table}} est toujours occupée — libérez-la ou déplacez le groupe.",
+      "preferredSection": "Section préférée"
     },
     "sheet": {
       "allergy": "Allergie : {{restriction}}",
@@ -1862,7 +1865,11 @@
       "tablesAvailable_many": "{{count}} de tables disponibles",
       "tablesAvailable_other": "{{count}} tables disponibles",
       "waitlistTimesHeading": "Rejoindre la liste d’attente pour une heure complète",
-      "waitlistTimesDescription": "Nous vous enverrons un texto si une table se libère pour votre heure exacte."
+      "waitlistTimesDescription": "Nous vous enverrons un texto si une table se libère pour votre heure exacte.",
+      "sectionLabel": "Section",
+      "anySection": "N'importe quelle section",
+      "noTimesInSectionHeading": "Aucune disponibilité dans {{section}}",
+      "noTimesInSectionDescription": "Essayez n'importe quelle section pour voir toutes les disponibilités."
     },
     "details": {
       "holdExpires": "La retenue expire dans : {{time}}",
