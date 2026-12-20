@@ -25,19 +25,23 @@ interface StoredRequest {
   guestPhone: string | null;
   partySize: number;
   requestedDate: string;
+  startTime: string | null;
+  endTime: string | null;
   occasion: string | null;
   budgetBand: string | null;
   notes: string | null;
-  status: "NEW" | "PROPOSED" | "ACCEPTED";
+  status: "NEW" | "PROPOSED" | "ACCEPTED" | "DECLINED";
   createdAt: string;
 }
 
 interface StoredProposal {
   tableIds: string[];
+  startTime: string | null;
+  endTime: string | null;
   pricePerHeadCents: number | null;
   minimumSpendCents: number | null;
   depositCents: number;
-  status: "DRAFT" | "SENT" | "ACCEPTED";
+  status: "DRAFT" | "SENT" | "ACCEPTED" | "DECLINED";
 }
 
 export interface BigTableMockOptions {
@@ -101,6 +105,8 @@ export async function mockBigTable(
     requestId: requests[0]?.id ?? "",
     tableIds: proposal?.tableIds ?? [],
     seatCount: seatCount(),
+    startTime: proposal?.startTime ?? null,
+    endTime: proposal?.endTime ?? null,
     pricePerHeadCents: proposal?.pricePerHeadCents ?? null,
     minimumSpendCents: proposal?.minimumSpendCents ?? null,
     depositCents: proposal?.depositCents ?? 0,
@@ -118,6 +124,8 @@ export async function mockBigTable(
       guestPhone: null,
       partySize: Number(sent.partySize),
       requestedDate: String(sent.requestedDate),
+      startTime: typeof sent.startTime === "string" ? sent.startTime : null,
+      endTime: typeof sent.endTime === "string" ? sent.endTime : null,
       occasion: typeof sent.occasion === "string" ? sent.occasion : null,
       budgetBand: null,
       notes: null,
@@ -128,7 +136,7 @@ export async function mockBigTable(
     return ok(route, { id: created.id, status: "NEW" }, 201);
   });
 
-  // Owner: inbox list, count and detail read the stored request, empty before one exists.
+  // Owner: inbox list, count, pipeline and detail read the stored request, empty before one exists.
   await page.route("**/api/v1/event-requests?*", (route) =>
     route.fulfill({
       status: 200,
@@ -139,19 +147,35 @@ export async function mockBigTable(
       }),
     })
   );
-  // Detail first: the count route below is registered later, so it wins for `/new-count`.
+  // Detail first: static sibling routes below register later, so they win for `/new-count` & `/pipeline`.
   await page.route(/\/api\/v1\/event-requests\/[^/?]+(\?.*)?$/, (route) =>
     requests[0] ? ok(route, requests[0]) : problem(route, 404, "Not Found", "no request")
   );
   await page.route("**/api/v1/event-requests/new-count*", (route) =>
     ok(route, { count: requests.filter((r) => r.status === "NEW").length })
   );
+  await page.route("**/api/v1/event-requests/pipeline*", (route) =>
+    ok(route, {
+      newCount: requests.filter((r) => r.status === "NEW").length,
+      newRevenueCents: 0,
+      proposedCount: requests.filter((r) => r.status === "PROPOSED").length,
+      proposedRevenueCents: 0,
+      acceptedCount: requests.filter((r) => r.status === "ACCEPTED").length,
+      acceptedRevenueCents: 0,
+      totalRevenueCents: 0,
+    })
+  );
 
-  // Owner: save the draft, then send it (mints the link).
+  // Owner: list proposals (GET), save the draft (POST), then send it (mints the link).
   await page.route(/\/api\/v1\/event-requests\/[^/?]+\/proposals(\?.*)?$/, (route) => {
+    if (route.request().method() === "GET") {
+      return ok(route, proposal ? [proposalSummary()] : []);
+    }
     const sent = body(route);
     proposal = {
       tableIds: Array.isArray(sent.tableIds) ? (sent.tableIds as string[]) : [],
+      startTime: typeof sent.startTime === "string" ? sent.startTime : null,
+      endTime: typeof sent.endTime === "string" ? sent.endTime : null,
       pricePerHeadCents: nullable(sent.pricePerHeadCents),
       minimumSpendCents: nullable(sent.minimumSpendCents),
       depositCents: nullable(sent.depositCents) ?? 0,
@@ -160,7 +184,7 @@ export async function mockBigTable(
     return ok(route, proposalSummary(), 201);
   });
   await page.route(
-    /\/api\/v1\/event-requests\/[^/?]+\/proposals\/[^/?]+\/send(\?.*)?$/,
+    /\/api\/v1\/event-requests\/[^/?]+\/proposals\/[^/?]+\/(send|reissue-link)(\?.*)?$/,
     (route) => {
       if (!proposal) return problem(route, 404, "Not Found", "no proposal");
       proposal = { ...proposal, status: "SENT" };
@@ -172,7 +196,7 @@ export async function mockBigTable(
     }
   );
 
-  // Guest: the public proposal and its accept.
+  // Guest: the public proposal, accept and decline.
   await page.route(`**/public/v1/proposals/${PROPOSAL_TOKEN}`, (route) => {
     if (!proposal || proposal.status === "DRAFT") {
       return problem(route, 404, "Not Found", "no proposal");
@@ -181,7 +205,14 @@ export async function mockBigTable(
     return ok(route, {
       venue: { name: "E2E Test Bistro", slug: "e2e-test-bistro", currencyCode: "USD" },
       date: requests[0]?.requestedDate ?? localDay(),
-      status: proposal.status === "ACCEPTED" ? "ACCEPTED" : "SENT",
+      startTime: proposal.startTime ?? requests[0]?.startTime ?? null,
+      endTime: proposal.endTime ?? requests[0]?.endTime ?? null,
+      status:
+        proposal.status === "ACCEPTED"
+          ? "ACCEPTED"
+          : proposal.status === "DECLINED"
+            ? "DECLINED"
+            : "SENT",
       seatCount: seatCount(),
       pricePerHeadCents: proposal.pricePerHeadCents,
       minimumSpendCents: proposal.minimumSpendCents,

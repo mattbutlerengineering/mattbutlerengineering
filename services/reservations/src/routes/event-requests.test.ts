@@ -34,7 +34,14 @@ const summary = {
   createdAt: "2026-12-01T10:00:00.000Z",
 };
 
-const svc = { list: vi.fn(), getById: vi.fn(), countNew: vi.fn() };
+const svc = {
+  list: vi.fn(),
+  getById: vi.fn(),
+  countNew: vi.fn(),
+  createByStaff: vi.fn(),
+  pipeline: vi.fn(),
+  decline: vi.fn(),
+};
 
 const isMember: VenueMembershipLookup = async () => true;
 const noRole: VenueRoleLookup = async () => {
@@ -211,5 +218,71 @@ describe("Owner event request routes", () => {
     const res = await app.inject({ method: "GET", url: `${URL_BASE}?venueId=${VENUE}` });
 
     expect(res.statusCode).toBe(401);
+  });
+
+  it("creates a staff event inquiry with POST /", async () => {
+    signInAs("owner");
+    const created = { ...summary, startTime: "18:00", endTime: "22:00" };
+    svc.createByStaff.mockResolvedValueOnce(created);
+
+    const res = await app.inject({
+      method: "POST",
+      url: `${URL_BASE}?venueId=${VENUE}`,
+      headers: BEARER,
+      payload: {
+        guestName: "Ada",
+        guestEmail: "ada@example.com",
+        partySize: 24,
+        requestedDate: "2027-03-14",
+        startTime: "18:00",
+        endTime: "22:00",
+      },
+    });
+
+    expect(res.statusCode).toBe(201);
+    expect(res.json()).toEqual({ data: created });
+  });
+
+  it("returns pipeline revenue summary", async () => {
+    signInAs("manager");
+    const pipeline = {
+      newCount: 1,
+      newRevenueCents: 175000,
+      proposedCount: 1,
+      proposedRevenueCents: 240000,
+      acceptedCount: 1,
+      acceptedRevenueCents: 500000,
+      totalRevenueCents: 915000,
+    };
+    svc.pipeline.mockResolvedValueOnce(pipeline);
+
+    const res = await app.inject({
+      method: "GET",
+      url: `${URL_BASE}/pipeline?venueId=${VENUE}`,
+      headers: BEARER,
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ data: pipeline });
+  });
+
+  it("declines an event request and maps conflict/not_found", async () => {
+    signInAs("owner");
+    svc.decline.mockResolvedValueOnce({ ok: true, request: { ...summary, status: "DECLINED" } });
+    const okRes = await app.inject({
+      method: "POST",
+      url: `${URL_BASE}/evr-1/decline?venueId=${VENUE}`,
+      headers: BEARER,
+    });
+    expect(okRes.statusCode).toBe(200);
+    expect(okRes.json().data.status).toBe("DECLINED");
+
+    svc.decline.mockResolvedValueOnce({ ok: false, reason: "already_accepted" });
+    const conflictRes = await app.inject({
+      method: "POST",
+      url: `${URL_BASE}/evr-1/decline?venueId=${VENUE}`,
+      headers: BEARER,
+    });
+    expect(conflictRes.statusCode).toBe(409);
   });
 });

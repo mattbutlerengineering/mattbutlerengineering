@@ -1,9 +1,32 @@
-/* Event requests inbox: filter, one linked card per request, then paging. Stacks from 375px up. */
+/* Event requests inbox: pipeline bar, filter, one linked card per request, then paging. Stacks from 375px up. */
 .page,
 .body {
   display: flex;
   flex-direction: column;
   gap: var(--rialto-space-md);
+}
+
+.pipeline {
+  display: block;
+}
+
+.pipelineGrid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--rialto-space-md);
+  padding: var(--rialto-space-md);
+}
+
+.pipelineStat {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rialto-space-xs);
+}
+
+.dialogRow {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--rialto-space-sm);
 }
 
 .filter {
@@ -56,4 +79,14 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--rialto-space-sm);
+}
+
+@media (min-width: 640px) {
+  .pipelineGrid {
+    grid-template-columns: repeat(4, 1fr);
+  }
+
+  .dialogRow {
+    grid-template-columns: repeat(2, 1fr);
+  }
 }

@@ -1,7 +1,8 @@
 import type { FastifyPluginAsync } from "fastify";
 import { createProblemDetails } from "@mbe/types";
+import { PublicProposalDeclineBodySchema } from "@mbe/types/schemas";
 import { getProposalPublicView } from "../services/public-proposal.js";
-import { acceptProposal } from "../services/eventAccept.js";
+import { acceptProposal, declineProposal } from "../services/eventAccept.js";
 
 /**
  * Public Big Table proposal view (#11813). The link token alone authorises this read-only,
@@ -30,6 +31,8 @@ export const publicProposalRoutes: FastifyPluginAsync = async (fastify) => {
             ...(v.venue.theme ? { theme: v.venue.theme } : {}),
           },
           date: v.date,
+          startTime: v.startTime,
+          endTime: v.endTime,
           status: v.status,
           seatCount: v.seatCount,
           pricePerHeadCents: v.pricePerHeadCents,
@@ -52,9 +55,9 @@ export const publicProposalRoutes: FastifyPluginAsync = async (fastify) => {
   );
 
   /**
-   * Accept (#11814): holds every arrangement table and starts the deposit. The proposal turns
-   * ACCEPTED only when the deposit is held (webhook), never from this response. The per-IP cap
-   * is tight: every call can reach Stripe.
+   * Accept (#11814): holds every arrangement table and starts the immediate-capture deposit.
+   * The proposal turns ACCEPTED only when the deposit settles (webhook), never from this
+   * response. The per-IP cap is tight: every call can reach Stripe.
    */
   fastify.post<{ Params: { token: string } }>(
     "/public/v1/proposals/:token/accept",
@@ -104,6 +107,58 @@ export const publicProposalRoutes: FastifyPluginAsync = async (fastify) => {
               currency: outcome.currency,
             },
           });
+      }
+    }
+  );
+
+  /**
+   * Guest declines or requests changes on a sent proposal (#12878). Token-scoped, releasing any
+   * live holds and persisting the optional guest note for the venue operator.
+   */
+  fastify.post<{ Params: { token: string } }>(
+    "/public/v1/proposals/:token/decline",
+    {
+      config: { public: true, rateLimit: { max: 10, timeWindow: "1 minute" } },
+      schema: {
+        summary: "Decline or request changes on a public proposal",
+        tags: ["Public"],
+        params: {
+          type: "object",
+          required: ["token"],
+          properties: { token: { type: "string" } },
+        },
+        body: { type: ["object", "null"], additionalProperties: true },
+      },
+    },
+    async (request, reply) => {
+      const parsed = PublicProposalDeclineBodySchema.safeParse(request.body ?? {});
+      if (!parsed.success) {
+        return reply
+          .status(400)
+          .send(createProblemDetails(400, "Bad Request", "Invalid decline note"));
+      }
+      const outcome = await declineProposal(request.params.token, parsed.data.note);
+      switch (outcome.kind) {
+        case "missing":
+          return reply
+            .status(404)
+            .send(createProblemDetails(404, "Not Found", "This proposal was not found"));
+        case "expired":
+          return reply
+            .status(410)
+            .send(createProblemDetails(410, "Gone", "This proposal is no longer open"));
+        case "conflict":
+          return reply
+            .status(409)
+            .send(
+              createProblemDetails(
+                409,
+                "Conflict",
+                "This proposal has already been accepted and cannot be declined."
+              )
+            );
+        case "declined":
+          return reply.status(200).send({ data: { status: "DECLINED" } });
       }
     }
   );

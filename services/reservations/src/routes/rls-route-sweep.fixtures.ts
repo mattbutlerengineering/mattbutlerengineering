@@ -2335,12 +2335,53 @@ const waitlistFixtures: Record<string, RouteFixture> = {
   // sweep seeds no event request, so the by-id read proves the venue resolves
   // (an own-venue unknown id is a 404 from the handler, not a 403 or tripwire).
   "GET /api/v1/event-requests": okScopedByQuery(EVENT_REQUESTS_URL),
+  "POST /api/v1/event-requests": ok(async (ctx) => {
+    const payload = {
+      guestName: "RLS Sweep Inquiry",
+      guestEmail: `sweep-${randomUUID()}@example.invalid`,
+      partySize: 18,
+      requestedDate: inWindowDate(14),
+      startTime: "18:00",
+      endTime: "22:00",
+    };
+    expectOk(
+      await asMember(ctx, {
+        method: "POST",
+        url: `${EVENT_REQUESTS_URL}?venueId=${ctx.venueA.id}`,
+        payload,
+      }),
+      "member venue A"
+    );
+    expectDenied(
+      await asMember(ctx, {
+        method: "POST",
+        url: `${EVENT_REQUESTS_URL}?venueId=${ctx.venueB.id}`,
+        payload,
+      }),
+      "member venue B"
+    );
+  }),
   "GET /api/v1/event-requests/new-count": okScopedByQuery(`${EVENT_REQUESTS_URL}/new-count`),
+  "GET /api/v1/event-requests/pipeline": okScopedByQuery(`${EVENT_REQUESTS_URL}/pipeline`),
   // The sweep seeds no event request, so own-venue writes prove the venue resolves
   // (an unknown request or proposal id is a 404 from the service, not a 403 or tripwire).
+  "POST /api/v1/event-requests/:id/decline": okProposalWrite("unknown-id/decline"),
+  "GET /api/v1/event-requests/:id/proposals": ok(async (ctx) => {
+    const url = (venueId: string) =>
+      `${EVENT_REQUESTS_URL}/unknown-id/proposals?venueId=${venueId}`;
+    const own = await asMember(ctx, { method: "GET", url: url(ctx.venueA.id) });
+    expect(own.statusCode, `member venue A: expected 404, got ${own.statusCode}`).toBe(404);
+    expect(ctx.lastRlsErrorName, "member venue A: RLS tripwire fired").not.toBe(
+      "RlsUnscopedQueryError"
+    );
+    expectDenied(await asMember(ctx, { method: "GET", url: url(ctx.venueB.id) }), "member venue B");
+  }),
   "POST /api/v1/event-requests/:id/proposals": okProposalWrite("unknown-id/proposals"),
   "POST /api/v1/event-requests/:id/proposals/:proposalId/send": okProposalWrite(
     "unknown-id/proposals/unknown-proposal/send"
+  ),
+  "POST /api/v1/event-requests/:id/proposals/:proposalId/reissue-link": okProposalWrite(
+    "unknown-id/proposals/unknown-proposal/reissue-link"
   ),
   "GET /api/v1/event-requests/:id": ok(async (ctx) => {
     const url = (venueId: string) => `${EVENT_REQUESTS_URL}/unknown-id?venueId=${venueId}`;
