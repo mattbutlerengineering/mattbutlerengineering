@@ -1,32 +1,34 @@
 .container {
-  max-width: 960px;
+  max-width: 56rem;
   margin: 0 auto;
-  padding: var(--rialto-space-lg) var(--rialto-space-md);
+  padding: 2rem 1rem;
 }
 
 .header {
-  margin-bottom: var(--rialto-space-xl);
+  text-align: center;
+  margin-bottom: 2.5rem;
 }
 
 /* Heading defaults to the display scale (~4.3rem) sized for hero sections;
    at that size the unbreakable word "Dashboard" doesn't fit a 360px mobile
-   viewport and overflows horizontally (see #3902). Match the StatusPage
-   pattern of scaling the h1 down for a dashboard-style page header. Scoped
-   to .container (not just .header) so the loading/error states, which
-   render the same heading without the .header wrapper, are covered too. */
+   viewport and overflows horizontally (see #3902). Match the MetricsPage /
+   StatusPage dashboard header scale. Scoped to .container (not just .header)
+   so the loading/error states, which render the same heading without the
+   .header wrapper, are covered too. */
 .container h1 {
-  font-size: var(--rialto-text-xl);
+  font-size: 1.75rem;
+  margin-bottom: 0.5rem;
 }
 
 .subtitle {
-  margin-top: var(--rialto-space-xs);
+  margin-bottom: 0.5rem;
   color: var(--rialto-text-secondary);
 }
 
 .meta {
   margin-top: var(--rialto-space-xs);
-  font-size: var(--rialto-text-sm);
-  color: var(--rialto-text-tertiary);
+  font-size: 0.875rem;
+  color: var(--rialto-text-secondary);
 }
 
 .jsonLink {
@@ -36,7 +38,8 @@
 
 .error {
   color: var(--rialto-error);
-  margin-top: var(--rialto-space-md);
+  text-align: center;
+  margin-top: 2rem;
 }
 
 .loading {
@@ -66,22 +69,35 @@
   color: inherit;
 }
 
-.wsTitle {
+.levelDisplay {
   display: flex;
   align-items: center;
-  gap: var(--rialto-space-xs);
+  gap: 1rem;
   min-width: 0;
 }
 
-.wsName {
-  font-weight: var(--rialto-weight-medium);
+.levelDisplay .levelNumber {
+  font-size: 3rem;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--rialto-accent);
+  flex-shrink: 0;
+}
+
+.levelInfo {
+  min-width: 0;
+}
+
+.levelDisplay .wsName {
+  font-size: 1.25rem;
+  font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.wsLevel {
-  font-size: var(--rialto-text-sm);
+.levelDisplay .wsLevel {
+  font-size: 0.875rem;
   color: var(--rialto-text-secondary);
 }
 

@@ -348,19 +348,16 @@ describe("AiHealthPage", () => {
     expect(screen.getByText("No active regressions since last run")).toBeInTheDocument();
   });
 
-  it("says which figures are weekly and where the removed panels went (#9937, #9957)", async () => {
+  it("describes only the refresh cadence of panels shown on this page (#12880)", async () => {
     mockFetch.mockResolvedValue({ ok: true, json: async () => MOCK_REPORT });
     renderPage();
     const note = await screen.findByTestId("ai-health-freshness-note");
-    expect(note).toHaveTextContent(/weekly count with its own date/);
-    expect(note).toHaveTextContent(/no separate Review Coverage or SDLC Speed panel/);
-    expect(note).toHaveTextContent(/does not show a review coverage figure/);
-    expect(note).not.toHaveTextContent(/Review Burden/);
-    expect(note).toHaveTextContent(/Eval Pass Rate is on the metrics page/);
-    expect(within(note).getByRole("link", { name: "metrics page" })).toHaveAttribute(
-      "href",
-      "/metrics"
-    );
+    expect(note).toHaveTextContent(/sensor panels refresh with each report/i);
+    expect(note).toHaveTextContent(/weekly count with its own date/i);
+    expect(note).not.toHaveTextContent(/Review Coverage/i);
+    expect(note).not.toHaveTextContent(/SDLC Speed/i);
+    expect(note).not.toHaveTextContent(/Eval Pass Rate/i);
+    expect(note).not.toHaveTextContent(/Review Burden/i);
   });
 
   it("renders link to raw JSON", async () => {

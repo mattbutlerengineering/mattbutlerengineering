@@ -118,6 +118,28 @@ describe("StatusPage", () => {
     expect(metaRule).toMatch(/min-width:\s*0/);
   });
 
+  it("keeps card titles single-line and cards evenly aligned across rows (#12882)", () => {
+    const css = readFileSync(join(__dirname, "StatusPage.module.css"), "utf8");
+    const containerRule = css.match(/\.container\s*\{([^}]*)\}/)?.[1] ?? "";
+    expect(containerRule).toMatch(/max-width:\s*56rem/);
+
+    const gridRule = css.match(/\.serviceGrid\s*\{([^}]*)\}/)?.[1] ?? "";
+    expect(gridRule).toMatch(/minmax\(16rem,\s*1fr\)/);
+
+    const cardRule = css.match(/\.serviceGrid\s+\.card\s*\{([^}]*)\}/)?.[1] ?? "";
+    expect(cardRule).toMatch(/padding:\s*1rem/);
+    expect(cardRule).toMatch(/display:\s*flex/);
+    expect(cardRule).toMatch(/flex-direction:\s*column/);
+    expect(cardRule).toMatch(/justify-content:\s*space-between/);
+    expect(cardRule).toMatch(/min-width:\s*0/);
+
+    const nameRule = css.match(/\.serviceName\s*\{([^}]*)\}/)?.[1] ?? "";
+    expect(nameRule).toMatch(/white-space:\s*nowrap/);
+
+    const badgeRule = css.match(/\.statusBadge\s*\{([^}]*)\}/)?.[1] ?? "";
+    expect(badgeRule).toMatch(/flex-shrink:\s*0/);
+  });
+
   it("renders healthy state", async () => {
     mockFetch.mockResolvedValue({
       ok: true,
