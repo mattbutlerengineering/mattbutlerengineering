@@ -5,6 +5,10 @@
   margin-block: var(--rialto-space-md);
 }
 
+.actions {
+  margin-block-start: var(--rialto-space-md);
+}
+
 .note {
   margin-block-start: var(--rialto-space-sm);
 }

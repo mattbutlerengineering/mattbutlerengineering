@@ -23,7 +23,12 @@ export const publicProposalRoutes: FastifyPluginAsync = async (fastify) => {
       const v = result.view;
       return reply.status(200).send({
         data: {
-          venue: { name: v.venue.name, slug: v.venue.slug, currencyCode: v.venue.currencyCode },
+          venue: {
+            name: v.venue.name,
+            slug: v.venue.slug,
+            currencyCode: v.venue.currencyCode,
+            ...(v.venue.theme ? { theme: v.venue.theme } : {}),
+          },
           date: v.date,
           status: v.status,
           seatCount: v.seatCount,

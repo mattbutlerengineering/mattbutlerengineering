@@ -707,6 +707,13 @@
       "maxCoversExceedsMin": "Les couverts maximum ne peuvent pas être inférieurs aux couverts minimum.",
       "saveTable": "Enregistrer la table",
       "saveTableFailed": "Échec de l'enregistrement de la table.",
+      "upgradeFee": "Frais de surclassement ({{currency}})",
+      "upgradeFeePlaceholder": "0,00",
+      "upgradeFeeHint": "Frais facultatifs facturés lorsqu'un convive choisit cette table.",
+      "minimumSpend": "Dépense minimale ({{currency}})",
+      "minimumSpendPlaceholder": "0,00",
+      "minimumSpendHint": "Dépense minimale facultative affichée avant la réservation.",
+      "pricingInvalid": "Entrez un montant valide non négatif (jusqu'à 2 décimales).",
       "features": "Étiquettes de place",
       "feature": {
         "window": "Fenêtre",
@@ -1003,6 +1010,7 @@
       "alreadyOffered": "{{time}} est déjà réservable un {{weekday}}, ou aucune table ne convient aux groupes qui ont cherché; l'ajouter ne changerait rien.",
       "blocked": "Un service à {{time}} un {{weekday}} chevaucherait un autre service ou enfreindrait une règle. Modifiez d'abord vos heures pour l'essayer.",
       "loadFailed": "Impossible d'estimer ce service.",
+      "apply": "Appliquer ce service",
       "note": "Une estimation fondée sur les recherches passées, pas une prévision."
     },
     "deposit": {
@@ -1682,9 +1690,18 @@
       "back": "Retour aux heures",
       "title": "Choisissez votre table",
       "anyTable": "N'importe quelle table",
+      "free": "Gratuit",
       "listLabel": "Tables disponibles",
       "seats": "{{count}} places",
-      "lostRace": "Quelqu'un vient de prendre celle-là. Choisissez-en une autre ou n'importe laquelle."
+      "lostRace": "Quelqu'un vient de prendre celle-là. Choisissez-en une autre ou n'importe laquelle.",
+      "upgradeFeeBadge": "+{{amount}} surclassement",
+      "minimumSpendBadge": "{{amount}} dépense min.",
+      "previewLabel": "Détails de la table sélectionnée",
+      "previewUpgradeFee": "Frais de surclassement : +{{amount}}",
+      "previewMinimumSpend": "Dépense minimale : {{amount}}",
+      "previewNoFee": "Incluse sans frais supplémentaires",
+      "confirmTable": "Confirmer cette table",
+      "mapPricingLegend": "Sélectionnez une table sur le plan pour voir ses caractéristiques et ses tarifs."
     },
     "title": "Faire une réservation",
     "subtitle": {
@@ -1937,6 +1954,9 @@
     "floorPlanSummary_other": "{{count}} tables dans la salle",
     "venue": {
       "hours": "Horaires",
+      "todayHours": "Aujourd’hui · {{hours}}",
+      "showAllHours": "Tous les horaires",
+      "hideHours": "Masquer les horaires",
       "closed": "Fermé",
       "directions": "Obtenir l'itinéraire",
       "directionsLabel": "Obtenir l'itinéraire vers {{venue}}",
@@ -2001,6 +2021,21 @@
     "date": "Date",
     "time": "Heure",
     "timeRange": "{{start}} – {{end}}",
+    "deposit": {
+      "title": "Dépôt",
+      "amount": "Montant",
+      "statusLabel": "Statut",
+      "status": {
+        "pending": "Autorisation en attente",
+        "held": "Retenu sur la carte",
+        "applied": "Appliqué à l’addition",
+        "refunded": "Remboursé",
+        "partial_refunded": "Partiellement remboursé",
+        "partial_refundedWithAmount": "Partiellement remboursé ({{refunded}} remis)",
+        "forfeited": "Retenu selon la politique",
+        "uncollectable": "Retenue expirée"
+      }
+    },
     "call": "Appeler {{venue}}",
     "cancel": "Annuler la réservation",
     "cancelled": "Cette réservation a été annulée.",
@@ -4830,21 +4865,15 @@
     "description": "Gérez les paramètres et les préférences de votre compte",
     "saved": "Paramètres enregistrés",
     "loadError": "Impossible de charger les paramètres.",
-    "partySize_one": "{{count}} personne",
-    "partySize_many": "{{count}} de personnes",
-    "partySize_other": "{{count}} personnes",
+    "sections": {
+      "personal": "Préférences personnelles",
+      "venue": "Paramètres de l'établissement"
+    },
     "theme": {
       "label": "Thème",
       "system": "Système",
       "light": "Clair",
       "dark": "Sombre"
-    },
-    "duration": {
-      "m30": "30 minutes",
-      "m45": "45 minutes",
-      "m60": "1 heure",
-      "m90": "1,5 heure",
-      "m120": "2 heures"
     },
     "appearance": {
       "title": "Apparence",
@@ -4857,24 +4886,6 @@
       "emailHint": "Recevez les mises à jour et alertes importantes par courriel",
       "marketing": "Courriels promotionnels",
       "marketingHint": "Recevez des nouvelles, des mises à jour et du contenu promotionnel"
-    },
-    "defaults": {
-      "title": "Valeurs par défaut de l'établissement",
-      "description": "Définissez les valeurs par défaut des nouvelles réservations. Elles sont stockées localement sur cet appareil.",
-      "duration": "Durée de réservation par défaut",
-      "partySize": "Taille du groupe par défaut",
-      "autoConfirm": "Confirmer les réservations automatiquement",
-      "autoConfirmHint": "Confirme les nouvelles réservations sans vérification manuelle"
-    },
-    "privacy": {
-      "title": "Données et confidentialité",
-      "description": "Gérez vos données et la confidentialité de votre compte.",
-      "exportTitle": "Exporter mes données",
-      "exportHint": "Téléchargez une copie de toutes vos données",
-      "export": "Exporter",
-      "deleteTitle": "Supprimer mon compte",
-      "deleteHint": "Communiquez avec le soutien pour supprimer votre compte",
-      "delete": "Supprimer"
     },
     "venue": {
       "title": "Établissement",
@@ -5043,12 +5054,24 @@
   },
   "widgetDemo": {
     "title": "Widget de réservation",
-    "loading": "Aperçu du widget de réservation intégrable",
-    "description": "Un aperçu de conception du widget de réservation intégrable. Vous pourrez bientôt l'intégrer à votre propre site.",
-    "comingSoon": "Bientôt disponible",
-    "banner": "Aperçu seulement : le widget de réservation intégrable n'est pas encore en ligne. Tout ce qui figure sur cette page est un aperçu de conception de ce qui s'en vient; il ne peut pas être ajouté à votre site Web aujourd'hui.",
+    "loading": "Chargement de votre trousse de réservation directe…",
+    "description": "Partagez votre page de réservation directe, imprimez un code QR ou intégrez les réservations à votre site Web.",
     "loadError": "Impossible de charger les établissements.",
     "noVenues": "Aucun établissement trouvé. Créez d'abord un établissement dans le parcours d'accueil.",
+    "share": {
+      "title": "Trousse de réservation directe",
+      "liveBadge": "En ligne",
+      "linkHeading": "Lien de réservation public",
+      "linkDescription": "Dirigez vos convives vers votre page de réservation sans commission depuis vos réseaux sociaux, Google ou courriels.",
+      "copyLink": "Copier le lien",
+      "linkCopied": "Lien copié dans le presse-papiers.",
+      "copyFailed": "Impossible de copier automatiquement. Sélectionnez le texte et copiez-le.",
+      "openPage": "Ouvrir la page publique",
+      "qrAlt": "Code QR de réservation pour {{venue}}",
+      "qrHint": "Balayez pour réserver — prêt pour les tables et vitrines.",
+      "qrFailed": "Impossible de générer le code QR.",
+      "downloadQr": "Télécharger le QR (SVG)"
+    },
     "device": {
       "desktop": "Ordinateur",
       "tablet": "Tablette",
@@ -5056,33 +5079,18 @@
       "fullWidth": "Pleine largeur"
     },
     "preview": {
-      "title": "Aperçu du widget",
-      "badge": "Aperçu",
-      "note": "Voici l'apparence et le comportement du widget pour vos clients. Vous pourrez bientôt l'intégrer à votre propre site."
+      "title": "Aperçu en direct à votre image",
+      "badge": "En ligne",
+      "note": "Cet aperçu applique le thème de votre établissement et vérifie la disponibilité en temps réel."
     },
     "embed": {
       "title": "Code d'intégration",
-      "alert": "L'intégration du widget de réservation s'en vient. L'extrait ci-dessous est un exemple de ce que vous ajouterez à votre site au lancement du widget; il n'est pas encore fonctionnel.",
-      "example": "Extrait d'exemple (pas encore fonctionnel)",
-      "note": "Le widget intégrable permettra à vos clients de réserver directement depuis votre site Web. Ses styles seront autonomes et n'entreront pas en conflit avec votre CSS existant."
-    },
-    "features": {
-      "title": "Fonctionnalités du widget",
-      "availability": {
-        "title": "Disponibilité en temps réel",
-        "description": "N'affiche que les créneaux disponibles selon les réservations actuelles et la capacité.",
-        "badge": "Essentiel"
-      },
-      "hold": {
-        "title": "Blocage de 10 minutes",
-        "description": "Les heures choisies sont bloquées pendant 10 minutes, le temps que le client termine sa réservation.",
-        "badge": "Intelligent"
-      },
-      "confirmation": {
-        "title": "Confirmation instantanée",
-        "description": "Les clients reçoivent immédiatement la confirmation avec les détails de leur réservation.",
-        "badge": "UX"
-      }
+      "buttonLabel": "Extrait HTML du bouton de réservation",
+      "buttonText": "Réserver chez {{venue}}",
+      "buttonTextFallback": "Réserver une table",
+      "copy": "Copier le code",
+      "copied": "Code d'intégration copié dans le presse-papiers.",
+      "note": "Collez ce bouton dans Squarespace, Wix, WordPress ou n'importe quelle page Web pour ouvrir votre page de réservation dans un nouvel onglet."
     }
   },
   "menus": {
@@ -5837,6 +5845,26 @@
       "seat": "Installer",
       "seatLabel": "Installer {{name}}, groupe de {{size}}",
       "notSeatable": "{{name}} ne peut pas être installé : la réservation n'est plus active."
+    },
+    "tableDrawer": {
+      "title": "Table {{table}}",
+      "capacity_one": "{{count}} place",
+      "capacity_many": "{{count}} de places",
+      "capacity_other": "{{count}} places",
+      "partyHeading": "Réservation active",
+      "guest": "Client",
+      "partySize": "Personnes",
+      "time": "Heure",
+      "notesHeading": "Notes et allergies",
+      "noReservation": "Aucune réservation active à cette table.",
+      "actionsHeading": "Actions de la table",
+      "seatWalkIn": "Asseoir sans réservation",
+      "markDirty": "Marquer à nettoyer",
+      "markReady": "Marquer prête",
+      "markAvailable": "Marquer disponible",
+      "close": "Fermer",
+      "updateFailedTitle": "Impossible de mettre à jour le statut de la table",
+      "statusUpdated": "{{table}} marquée comme {{status}}."
     }
   },
   "suggestedTable": {

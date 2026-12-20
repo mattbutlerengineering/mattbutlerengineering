@@ -518,37 +518,26 @@ describe("PR-title signatures confirmed against a live routine run", () => {
   });
 });
 
-// #5603: the daily checker flagged mbe-evening `dark`. Investigation found the
-// signature itself was never the problem — it has been a real, matching
-// `pr-title` signature since the manifest's inception (#5557), and process
-// retros repeatedly observed it producing real PRs (e.g. #5718's "chore
-// (metrics): optimize-implement-queue 2026-09-24"). The actual cause was a
-// genuine one-day operational skip: `.claude/improvement-loop/log.md` has no
-// 2026-09-26 entry, so the most recent matching artifact aged past the
-// `periodDays: 1` routine's 2-day dark threshold. These assertions pin that
-// finding so a future reader doesn't re-diagnose the "no signature declared"
-// gap #5344/#5373 closed for other routines — that gap does not apply here.
-describe("mbe-evening liveness signature (#5603 investigation)", () => {
+// #12865: mbe-evening switched from a conditional `pr-title` signature (which
+// read dark whenever optimize-implement-queue had no main-located diff to open
+// a PR for) to an unconditional `#6211` heartbeat, and dropped its redundant
+// Step 1 `implement-queue` batch (queue drain belongs to `mbe-feature-drain`).
+describe("mbe-evening liveness signature (#12865)", () => {
   const entry = ROUTINE_MANIFEST.find((candidate) => candidate.name === "mbe-evening");
-  const manifestSource = readFileSync(resolve(ROOT, "scripts", "routine-manifest.mjs"), "utf-8");
 
-  it("keeps a real pr-title signature, never falling back to unverifiable", () => {
-    expect(entry.signature).toEqual({
-      type: "pr-title",
-      pattern: String.raw`chore\(metrics\): optimize-implement-queue \d{4}-\d{2}-\d{2}`,
-      searchTerm: "optimize-implement-queue",
-    });
+  it("is a daily-period heartbeat routine with activatedAt grace", () => {
+    expect(entry.signature).toEqual({ type: "heartbeat" });
+    expect(entry.periodDays).toBe(1);
+    expect(entry.activatedAt).toBe("2026-12-19");
     expect(entry.unverifiable).toBeFalsy();
     expect(entry.outOfScope).toBeFalsy();
   });
 
-  it("documents the #5603 investigation finding next to the entry", () => {
-    expect(manifestSource).toContain("#5603");
-  });
-
-  it("docs/routines/mbe-evening.md documents the exact PR title the signature searches for", () => {
+  it("docs/routines/mbe-evening.md posts the heartbeat line and delegates queue drain to mbe-feature-drain", () => {
     const prompt = readFileSync(resolve(ROOT, "docs", "routines", "mbe-evening.md"), "utf-8");
-    expect(prompt).toContain("chore(metrics): optimize-implement-queue <date>");
+    expect(prompt).toContain("heartbeat: mbe-evening <YYYY-MM-DD> <ok|noop|error> [note]");
+    expect(prompt).toContain("mbe-feature-drain");
+    expect(prompt).not.toContain("/tmp/skills-plugin/skills/implement-queue/SKILL.md");
   });
 });
 
@@ -609,11 +598,7 @@ describe("known-good fixture: 2026-09-13 -> 2026-09-20 window", () => {
   // not a whole retro week.
   const observedArtifactsByRoutine = {
     "mbe-evening": [
-      {
-        type: "pr",
-        title: "chore(metrics): optimize-implement-queue 2026-09-20",
-        observedAt: "2026-09-20T00:30:00Z", // cron 11 0 * * *
-      },
+      { type: "heartbeat", state: "ok", observedAt: "2026-09-20T00:30:00Z" }, // cron 11 0 * * *
     ],
     "mbe-auditor": [
       { type: "heartbeat", state: "noop", observedAt: "2026-09-20T09:45:00Z" }, // cron 37 9 * * *

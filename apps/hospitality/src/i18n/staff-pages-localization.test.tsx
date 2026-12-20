@@ -63,6 +63,7 @@ vi.mock("../contexts/VenueContext.js", () => ({
 vi.mock("../components/booking-widget", () => ({
   BookingWidget: () => null,
   WidgetLocaleScope: ({ children }: { children: unknown }) => children,
+  VenueThemeScope: ({ children }: { children: unknown }) => children,
   hasOperatingHours: () => false,
 }));
 
@@ -104,7 +105,7 @@ const CASES: readonly Expected[] = [
     adminUsers: "Usuarios totales",
     adminShown: "1 usuario mostrado",
     widgetTitle: "Widget de reservas",
-    widgetFeature: "Confirmación instantánea",
+    widgetFeature: "Código para integrar",
     notFoundBack: "Volver al servicio de esta noche",
     offline: "Mostrando datos en caché de la última sincronización",
     lateFee: "Cargo por cancelación tardía:",
@@ -120,7 +121,7 @@ const CASES: readonly Expected[] = [
     adminUsers: "Total des utilisateurs",
     adminShown: "1 utilisateur affiché",
     widgetTitle: "Widget de réservation",
-    widgetFeature: "Confirmation instantanée",
+    widgetFeature: "Code d'intégration",
     notFoundBack: "Retour au service de ce soir",
     offline: "Affichage des données en cache de la dernière synchronisation",
     lateFee: "Frais d'annulation tardive :",

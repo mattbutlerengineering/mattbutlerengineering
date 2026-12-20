@@ -157,6 +157,8 @@ export interface CreateTableRequest {
   floorPlanId?: string;
   shapeMetadata?: TableShapeMetadata;
   features?: TableFeature[];
+  upgradeFeeCents?: number | null;
+  minimumSpendCents?: number | null;
 }
 
 export interface UpdateTableRequest {
@@ -173,4 +175,6 @@ export interface UpdateTableRequest {
   sectionId?: string | null;
   shapeMetadata?: TableShapeMetadata | null;
   features?: TableFeature[];
+  upgradeFeeCents?: number | null;
+  minimumSpendCents?: number | null;
 }

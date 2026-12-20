@@ -73,7 +73,7 @@ describe("briefingEndpoints", () => {
   it("allows exactly the keys the service maps, and never the guest's contact fields", () => {
     expect(Object.keys(BriefingEntrySchema.shape).sort()).toEqual([...MAPPED_ENTRY_KEYS].sort());
     expect(BriefingEntrySchema.shape.table.unwrap().keyof().options.sort()).toEqual(
-      [...MAPPED_TABLE_KEYS, "sectionId", "features"].sort()
+      [...MAPPED_TABLE_KEYS, "sectionId", "features", "upgradeFeeCents", "minimumSpendCents"].sort()
     );
     expect(Object.keys(BriefingEntrySchema.shape.guest.unwrap().shape).sort()).toEqual(
       [...MAPPED_GUEST_KEYS].sort()

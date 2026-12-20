@@ -14,7 +14,7 @@ import type {
 import { ApiClientError, type ManagedReservation, type PublicTableMapTable } from "@mbe/api-client";
 import type { BookingWidgetApiClient } from "./PaymentStep.js";
 import type { GuestDetails } from "./GuestDetailsForm.js";
-import { provisionalDepositRequired } from "./effectiveDepositPolicy.js";
+import { effectiveDepositPolicy, provisionalDepositRequired } from "./effectiveDepositPolicy.js";
 import { describeApiError } from "../../lib/describe-api-error.js";
 import { addDays, venueDate } from "../../utils/service-day.js";
 
@@ -93,6 +93,8 @@ export interface BookingFlowData {
    * `lostRace` is true when the last pick was taken first and the map was refreshed.
    */
   tableChoice: { slot: TimeSlot; tables: PublicTableMapTable[]; lostRace: boolean } | null;
+  /** Upgrade fee in cents for the table chosen on Choose Your Table; null for "Any table" or free tables (#12876). */
+  selectedTableUpgradeFeeCents: number | null;
   hold: ReservationHold | null;
   holdLoading: boolean;
   holdError: string | null;
@@ -120,6 +122,13 @@ export interface BookingFlowData {
    * truth the step set and indicator derive from.
    */
   depositRequired: boolean;
+  /**
+   * True ONLY when the server answered 402 for a booking on a venue whose general
+   * deposit policy is disabled (e.g. risky-guest override). Distinct from
+   * `depositRequired`, which is also true when a paid table upgrade triggers
+   * payment without the disabled venue base deposit applying (#12876).
+   */
+  serverRequiresBaseDeposit: boolean;
   depositPaymentIntentId: string | null;
   /** Hoisted clientSecret keyed by holdId so Back -> Forward reuses the same PaymentIntent (ADR-040). */
   paymentIntentSecret: { holdId: string; clientSecret: string } | null;
@@ -161,12 +170,18 @@ type BookingFlowAction =
   | { type: "SET_SLOTS_ERROR"; error: string }
   | { type: "HOLD_START"; slot: TimeSlot }
   | { type: "TABLE_CHOICE_OPEN"; slot: TimeSlot; tables: PublicTableMapTable[]; lostRace: boolean }
-  | { type: "HOLD_SUCCESS"; hold: ReservationHold; slot: TimeSlot }
+  | {
+      type: "HOLD_SUCCESS";
+      hold: ReservationHold;
+      slot: TimeSlot;
+      upgradeFeeCents: number | null;
+      depositRequired: boolean;
+    }
   | { type: "HOLD_ERROR"; error: string }
   | { type: "CONFIRM_START" }
   | { type: "CONFIRM_SUCCESS_NO_DEPOSIT"; reservation: Reservation; manageToken: string | null }
   /** Payment comes before confirmation (ADR-040): the hold is kept while the deposit is taken. */
-  | { type: "GO_TO_PAYMENT" }
+  | { type: "GO_TO_PAYMENT"; serverRequiresBaseDeposit: boolean }
   /** Return from payment to guest details while keeping the hold and details intact, resetting depositRequired to provisional policy. */
   | { type: "GO_TO_GUEST_DETAILS"; depositRequired: boolean }
   /** Record the PaymentIntent clientSecret created for a hold so it survives PaymentStep unmount. */
@@ -215,6 +230,7 @@ const INITIAL_DATA: BookingFlowData = {
   bookingPaused: null,
   closedMidBooking: null,
   tableChoice: null,
+  selectedTableUpgradeFeeCents: null,
   hold: null,
   holdLoading: false,
   holdError: null,
@@ -225,6 +241,7 @@ const INITIAL_DATA: BookingFlowData = {
   confirmError: null,
   depositConfig: null,
   depositRequired: false,
+  serverRequiresBaseDeposit: false,
   depositPaymentIntentId: null,
   paymentIntentSecret: null,
   waitlistResult: null,
@@ -338,6 +355,8 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
           holdError: null,
           closedMidBooking: null,
           tableChoice: null,
+          selectedTableUpgradeFeeCents: null,
+          serverRequiresBaseDeposit: false,
         },
       };
 
@@ -355,6 +374,8 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
           depositRequired: action.depositRequired,
           closedMidBooking: null,
           tableChoice: null,
+          selectedTableUpgradeFeeCents: null,
+          serverRequiresBaseDeposit: false,
         },
       };
 
@@ -440,6 +461,9 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
           holdLoading: false,
           holdError: null,
           tableChoice: null,
+          selectedTableUpgradeFeeCents: action.upgradeFeeCents,
+          depositRequired: action.depositRequired,
+          serverRequiresBaseDeposit: false,
         },
       };
 
@@ -482,6 +506,7 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
           confirmLoading: false,
           confirmError: null,
           depositRequired: false,
+          serverRequiresBaseDeposit: false,
         },
       };
 
@@ -489,7 +514,13 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
       // The hold stays: it is what keeps the table while the guest pays (ADR-040).
       return {
         step: "payment",
-        data: { ...state.data, confirmLoading: false, confirmError: null, depositRequired: true },
+        data: {
+          ...state.data,
+          confirmLoading: false,
+          confirmError: null,
+          depositRequired: true,
+          serverRequiresBaseDeposit: action.serverRequiresBaseDeposit,
+        },
       };
 
     case "GO_TO_GUEST_DETAILS":
@@ -500,6 +531,7 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
           confirmLoading: false,
           confirmError: null,
           depositRequired: action.depositRequired,
+          serverRequiresBaseDeposit: false,
         },
       };
 
@@ -581,6 +613,8 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
           hold: null,
           paymentIntentSecret: null,
           holdError: action.error,
+          selectedTableUpgradeFeeCents: null,
+          serverRequiresBaseDeposit: false,
           slotsLoading: true,
         },
       };
@@ -1002,10 +1036,16 @@ export function useBookingFlow({
       depositRequired: provisionalDepositRequired(
         flowState.data.depositConfig,
         venueSlug,
-        stripePublishableKey
+        stripePublishableKey,
+        flowState.data.selectedTableUpgradeFeeCents
       ),
     });
-  }, [flowState.data.depositConfig, venueSlug, stripePublishableKey]);
+  }, [
+    flowState.data.depositConfig,
+    flowState.data.selectedTableUpgradeFeeCents,
+    venueSlug,
+    stripePublishableKey,
+  ]);
 
   const setPaymentIntentSecret = useCallback((holdId: string, clientSecret: string) => {
     dispatch({ type: "SET_PAYMENT_INTENT_SECRET", holdId, clientSecret });
@@ -1031,7 +1071,11 @@ export function useBookingFlow({
   );
 
   const holdSlot = useCallback(
-    async (slot: TimeSlot, tableId?: string): Promise<void> => {
+    async (
+      slot: TimeSlot,
+      tableId?: string,
+      upgradeFeeCents: number | null = null
+    ): Promise<void> => {
       if (!flowState.data.selectedDate) return;
       dispatch({ type: "HOLD_START", slot });
       if (!venueSlug) {
@@ -1048,7 +1092,13 @@ export function useBookingFlow({
           partySize: flowState.data.partySize,
           ...(tableId ? { tableId } : {}),
         });
-        dispatch({ type: "HOLD_SUCCESS", hold, slot });
+        const depositRequired = provisionalDepositRequired(
+          flowRef.current.data.depositConfig,
+          venueSlug,
+          stripePublishableKey,
+          upgradeFeeCents
+        );
+        dispatch({ type: "HOLD_SUCCESS", hold, slot, upgradeFeeCents, depositRequired });
       } catch (err) {
         if (tableId && err instanceof ApiClientError && err.statusCode === 409) {
           // Someone took that table first: refresh the map and let the guest pick again.
@@ -1061,7 +1111,15 @@ export function useBookingFlow({
         dispatch({ type: "HOLD_ERROR", error: describeApiError(err, i18n.t).detail });
       }
     },
-    [api, venueSlug, flowState.data.selectedDate, flowState.data.partySize, i18n, fetchTableChoices]
+    [
+      api,
+      venueSlug,
+      stripePublishableKey,
+      flowState.data.selectedDate,
+      flowState.data.partySize,
+      i18n,
+      fetchTableChoices,
+    ]
   );
 
   const selectSlotAndHold = useCallback(
@@ -1083,7 +1141,10 @@ export function useBookingFlow({
     async (tableId: string | null): Promise<void> => {
       const choice = flowState.data.tableChoice;
       if (!choice) return;
-      await holdSlot(choice.slot, tableId ?? undefined);
+      const chosen = tableId ? choice.tables.find((table) => table.id === tableId) : undefined;
+      const upgradeFeeCents =
+        chosen?.upgradeFeeCents && chosen.upgradeFeeCents > 0 ? chosen.upgradeFeeCents : null;
+      await holdSlot(choice.slot, tableId ?? undefined, upgradeFeeCents);
     },
     [flowState.data.tableChoice, holdSlot]
   );
@@ -1106,10 +1167,11 @@ export function useBookingFlow({
       const holdId = flowState.data.hold.id;
 
       // Payment comes before confirmation (ADR-040). When the venue's own policy already says a
-      // deposit is due, take it on the hold: nothing is confirmed until it is authorised.
+      // deposit is due (or a paid table upgrade was chosen), take it on the hold: nothing is
+      // confirmed until it is authorised.
       if (flowState.data.depositRequired) {
         dispatch({ type: "SET_GUEST_DETAILS", details });
-        dispatch({ type: "GO_TO_PAYMENT" });
+        dispatch({ type: "GO_TO_PAYMENT", serverRequiresBaseDeposit: false });
         return;
       }
 
@@ -1129,7 +1191,17 @@ export function useBookingFlow({
         // The server's verdict, from the contact just submitted (a guest the venue requires a
         // deposit from included): 402 says a deposit is owed and not yet authorised.
         if (err instanceof ApiClientError && err.statusCode === 402) {
-          if (!stripePublishableKey || !flowState.data.depositConfig) {
+          const canPay =
+            effectiveDepositPolicy({
+              depositConfig: flowState.data.depositConfig,
+              venueSlug,
+              stripePublishableKey,
+              serverRequiresDeposit: true,
+              tableUpgradeFeeCents: flowState.data.selectedTableUpgradeFeeCents,
+              partySize: flowState.data.partySize,
+              currency: flowState.data.venueConfig?.currencyCode,
+            }) !== null;
+          if (!canPay) {
             // Owed but payments are not set up for this widget: refuse online, offer the phone.
             dispatch({
               type: "CONFIRM_ERROR",
@@ -1140,7 +1212,7 @@ export function useBookingFlow({
             return;
           }
           dispatch({ type: "SET_GUEST_DETAILS", details });
-          dispatch({ type: "GO_TO_PAYMENT" });
+          dispatch({ type: "GO_TO_PAYMENT", serverRequiresBaseDeposit: true });
           return;
         }
         const closure = outsideAvailabilityMessage(err);
@@ -1170,6 +1242,9 @@ export function useBookingFlow({
       flowState.data.hold,
       flowState.data.depositConfig,
       flowState.data.depositRequired,
+      flowState.data.selectedTableUpgradeFeeCents,
+      flowState.data.partySize,
+      flowState.data.venueConfig?.currencyCode,
       venueSlug,
       stripePublishableKey,
       venuePhone,

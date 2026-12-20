@@ -6,6 +6,81 @@
   gap: var(--rialto-space-2xl);
 }
 
+/* ── Share kit & QR code ─────────────────── */
+
+.shareCard {
+  padding: var(--rialto-space-lg);
+}
+
+.shareGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--rialto-space-xl);
+  align-items: center;
+}
+
+.shareDetails {
+  min-inline-size: 0;
+}
+
+.urlBox {
+  background: var(--rialto-surface-recessed);
+  border: 1px solid var(--rialto-border);
+  border-radius: var(--rialto-radius-soft);
+  padding: var(--rialto-space-sm) var(--rialto-space-md);
+  overflow-x: auto;
+}
+
+.urlCode {
+  font-family: var(--rialto-font-mono);
+  font-size: var(--rialto-text-sm);
+  color: var(--rialto-text-primary);
+  word-break: break-all;
+}
+
+.shareActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--rialto-space-md);
+}
+
+.openLink {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 2.25rem;
+  color: var(--rialto-accent);
+  font-size: var(--rialto-text-sm);
+  font-weight: var(--rialto-weight-medium);
+  text-decoration: underline;
+}
+
+.qrPanel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--rialto-space-sm);
+  inline-size: 12rem;
+}
+
+.qrFrame {
+  inline-size: 10rem;
+  block-size: 10rem;
+  padding: var(--rialto-space-xs);
+  border: 1px solid var(--rialto-border);
+  border-radius: var(--rialto-radius-soft);
+  background: var(--rialto-surface);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.qrImage {
+  inline-size: 100%;
+  block-size: 100%;
+  display: block;
+}
+
 /* ── Widget preview ──────────────────────── */
 
 .previewHeader {
@@ -91,66 +166,6 @@
   color: var(--rialto-text-tertiary);
 }
 
-/* ── Features grid ───────────────────────── */
-
-.featuresGrid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
-  gap: var(--rialto-space-lg);
-}
-
-.featureCard {
-  padding: var(--rialto-space-md);
-}
-
-.featureTop {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.featureIconWrapper {
-  inline-size: 2.5rem;
-  block-size: 2.5rem;
-  border-radius: var(--rialto-radius-soft);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.featureIconAccent {
-  background: color-mix(in srgb, var(--rialto-accent) 15%, transparent);
-}
-
-.featureIconSuccess {
-  background: color-mix(in srgb, var(--rialto-success) 15%, transparent);
-}
-
-.featureIconMixed {
-  background: color-mix(in srgb, var(--rialto-accent) 30%, var(--rialto-surface));
-}
-
-.featureIcon {
-  inline-size: 1.25rem;
-  block-size: 1.25rem;
-}
-
-.featureIconColorAccent {
-  color: var(--rialto-accent);
-}
-
-.featureIconColorSuccess {
-  color: var(--rialto-success);
-}
-
-.featureIconColorMixed {
-  color: var(--rialto-accent);
-}
-
-.featureTitle {
-  font-weight: var(--rialto-weight-medium);
-}
-
 /* ── Responsive ──────────────────────────── */
 
 @media (max-width: 639px) {
@@ -159,12 +174,16 @@
     gap: var(--rialto-space-lg);
   }
 
+  .shareGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .qrPanel {
+    inline-size: 100%;
+  }
+
   .previewHeader {
     flex-direction: column;
     align-items: stretch;
-  }
-
-  .featuresGrid {
-    grid-template-columns: 1fr;
   }
 }

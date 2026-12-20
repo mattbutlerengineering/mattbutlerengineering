@@ -307,30 +307,35 @@ export function DepositPolicyCard({ onDirtyChange }: DepositPolicyCardProps = {}
                   }),
                 },
               ] as const
-            ).map((preset) => (
-              <Button
-                key={preset.id}
-                type="button"
-                variant="secondary"
-                aria-pressed={activePreset === preset.id}
-                className={[
-                  styles.presetButton,
-                  activePreset === preset.id ? styles.presetButtonActive : "",
-                ]
-                  .filter(Boolean)
-                  .join(" ")}
-                onClick={() => applyPreset(preset.id)}
-              >
-                <Stack gap="xs" className={styles.presetContent}>
-                  <Text variant="label" as="span">
-                    {preset.title}
-                  </Text>
-                  <Text variant="caption" color="secondary" as="span">
-                    {preset.summary}
-                  </Text>
-                </Stack>
-              </Button>
-            ))}
+            ).map((preset) => {
+              const descId = `deposit-preset-desc-${preset.id}`;
+              return (
+                <Button
+                  key={preset.id}
+                  type="button"
+                  variant="secondary"
+                  aria-label={preset.title}
+                  aria-describedby={descId}
+                  aria-pressed={activePreset === preset.id}
+                  className={[
+                    styles.presetButton,
+                    activePreset === preset.id ? styles.presetButtonActive : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" ")}
+                  onClick={() => applyPreset(preset.id)}
+                >
+                  <Stack gap="xs" className={styles.presetContent}>
+                    <Text variant="label" as="span">
+                      {preset.title}
+                    </Text>
+                    <Text id={descId} variant="caption" color="secondary" as="span">
+                      {preset.summary}
+                    </Text>
+                  </Stack>
+                </Button>
+              );
+            })}
           </div>
         </div>
 

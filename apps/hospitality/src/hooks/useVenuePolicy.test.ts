@@ -174,4 +174,30 @@ describe("useVenuePolicy", () => {
 
     expect(result.current.policy).toBeNull();
   });
+
+  it("exposes the venue's theme from the same public venue-config fetch (#12872)", async () => {
+    const theme = { accent: "#7a1f3d", accentHover: "#8c2a4a", source: "manual" as const };
+    mockFetch.mockResolvedValueOnce(
+      jsonResponse({
+        data: {
+          ...(publicConfigEnvelope({
+            enabled: false,
+            depositType: null,
+            amountCents: null,
+            freeCancellationHours: null,
+            lateCancellationFeePercent: null,
+            noShowFeePercent: null,
+          }).data as object),
+          theme,
+        },
+      })
+    );
+
+    const { result } = renderHook(() => useVenuePolicy("the-oak-table"), {
+      wrapper: createWrapper(),
+    });
+
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(result.current.theme).toEqual(theme);
+  });
 });

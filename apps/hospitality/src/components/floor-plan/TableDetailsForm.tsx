@@ -5,10 +5,13 @@ import { Button, Checkbox, Input, Select, Text } from "@mattbutlerengineering/ri
 import { TABLE_FEATURES, type Table, type TableFeature, type UpdateTableRequest } from "@mbe/types";
 import {
   buildTableUpdate,
+  parseCurrencyInputToCents,
   parsePositiveInt,
   tableToFormValues,
   type TableDetailsFormValues,
 } from "./table-update.js";
+import { useVenueFormat } from "../../hooks/useVenueFormat.js";
+import { currencyMinorUnits } from "../../utils/format.js";
 import { describeApiError } from "../../lib/describe-api-error.js";
 import styles from "./TableDetailsForm.module.css";
 
@@ -56,7 +59,10 @@ export function TableDetailsForm({
   onDirtyChange,
 }: TableDetailsFormProps) {
   const { t } = useTranslation();
-  const seeded = tableToFormValues(table);
+  const { currency } = useVenueFormat();
+  const decimals = currencyMinorUnits(currency);
+  const currencyStep = decimals === 0 ? "1" : (1 / 10 ** decimals).toFixed(decimals);
+  const seeded = tableToFormValues(table, currency);
 
   // The baseline the delta is measured against. It moves forward on a
   // successful save so the form goes quiet again without a refetch.
@@ -93,7 +99,7 @@ export function TableDetailsForm({
 
   const onFormSubmit = async (values: TextFieldValues) => {
     const current: TableDetailsFormValues = { ...values, isActive, sectionId, features };
-    const changes = buildTableUpdate(initial, current);
+    const changes = buildTableUpdate(initial, current, currency);
 
     // Whitespace-only edits are dirty to the form but mean nothing to the API.
     // Re-baseline and go quiet rather than sending an empty PATCH.
@@ -195,6 +201,41 @@ export function TableDetailsForm({
         disabled={isSubmitting}
         {...register("location")}
       />
+
+      <div className={styles.pricingRow}>
+        <Input
+          label={t("floorPlan.editor.upgradeFee", { currency })}
+          type="number"
+          min={0}
+          step={currencyStep}
+          inputMode={decimals === 0 ? "numeric" : "decimal"}
+          placeholder={t("floorPlan.editor.upgradeFeePlaceholder")}
+          disabled={isSubmitting}
+          error={!!errors.upgradeFee}
+          hint={errors.upgradeFee?.message ?? t("floorPlan.editor.upgradeFeeHint")}
+          {...register("upgradeFee", {
+            validate: (value) =>
+              parseCurrencyInputToCents(value, currency) !== "invalid" ||
+              t("floorPlan.editor.pricingInvalid"),
+          })}
+        />
+        <Input
+          label={t("floorPlan.editor.minimumSpend", { currency })}
+          type="number"
+          min={0}
+          step={currencyStep}
+          inputMode={decimals === 0 ? "numeric" : "decimal"}
+          placeholder={t("floorPlan.editor.minimumSpendPlaceholder")}
+          disabled={isSubmitting}
+          error={!!errors.minimumSpend}
+          hint={errors.minimumSpend?.message ?? t("floorPlan.editor.minimumSpendHint")}
+          {...register("minimumSpend", {
+            validate: (value) =>
+              parseCurrencyInputToCents(value, currency) !== "invalid" ||
+              t("floorPlan.editor.pricingInvalid"),
+          })}
+        />
+      </div>
 
       {sections && (
         <Select

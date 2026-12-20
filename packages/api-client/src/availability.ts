@@ -96,6 +96,10 @@ export interface PublicTableMapTable {
   } | null;
   capacity: number;
   features: string[];
+  /** Optional seat-selection upgrade fee in cents; null or absent when free. */
+  upgradeFeeCents?: number | null;
+  /** Optional minimum-spend guarantee in cents; null or absent when none. */
+  minimumSpendCents?: number | null;
   available: boolean;
 }
 

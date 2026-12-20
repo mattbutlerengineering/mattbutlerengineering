@@ -155,6 +155,8 @@ export const tableService = {
         venueId: data.venueId ?? null,
         floorPlanId: data.floorPlanId ?? null,
         features: [...new Set(data.features ?? [])],
+        upgradeFeeCents: data.upgradeFeeCents ?? null,
+        minimumSpendCents: data.minimumSpendCents ?? null,
         shapeMetadata: data.shapeMetadata
           ? (data.shapeMetadata as unknown as Prisma.InputJsonValue)
           : Prisma.DbNull,
@@ -175,6 +177,10 @@ export const tableService = {
       if (data.isActive !== undefined) updateData.isActive = data.isActive;
       if (data.priority !== undefined) updateData.priority = data.priority;
       if (data.features !== undefined) updateData.features = { set: [...new Set(data.features)] };
+      if (data.upgradeFeeCents !== undefined) updateData.upgradeFeeCents = data.upgradeFeeCents;
+      if (data.minimumSpendCents !== undefined) {
+        updateData.minimumSpendCents = data.minimumSpendCents;
+      }
       if (data.floorPlanId !== undefined) {
         updateData.floorPlan = data.floorPlanId
           ? { connect: { id: data.floorPlanId } }

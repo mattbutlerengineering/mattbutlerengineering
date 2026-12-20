@@ -42,6 +42,10 @@ const venueService = {
   getBySlug: vi.fn(),
 } as unknown as DomainServices["venueService"];
 
+const depositService = {
+  getByReservationId: vi.fn().mockResolvedValue(null),
+} as unknown as DomainServices["depositService"];
+
 vi.mock("jose", () => ({
   jwtVerify: vi.fn(),
   createRemoteJWKSet: vi.fn(() => vi.fn()),
@@ -107,7 +111,10 @@ describe("GET /public/v1/reservations/manage (night-of venue fields)", () => {
 
   beforeAll(async () => {
     process.env.AUTH_BYPASS_IN_TESTS = "true";
-    app = await buildApp({ logger: false, services: { reservationService, venueService } });
+    app = await buildApp({
+      logger: false,
+      services: { reservationService, venueService, depositService },
+    });
     await app.ready();
   });
 

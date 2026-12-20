@@ -27,6 +27,8 @@ export interface PrismaTableRow {
   floorPlanId: string | null;
   sectionId?: string | null;
   features?: string[];
+  upgradeFeeCents?: number | null;
+  minimumSpendCents?: number | null;
   shapeMetadata: unknown;
   createdAt: Date;
   updatedAt: Date;
@@ -88,6 +90,8 @@ export function toTable(row: PrismaTableRow): Table {
     floorPlanId: row.floorPlanId,
     sectionId: row.sectionId ?? null,
     features: (row.features ?? []) as TableFeature[],
+    upgradeFeeCents: row.upgradeFeeCents ?? null,
+    minimumSpendCents: row.minimumSpendCents ?? null,
     shapeMetadata: row.shapeMetadata as TableShapeMetadata | null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),

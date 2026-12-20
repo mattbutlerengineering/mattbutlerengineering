@@ -490,6 +490,59 @@ describe("useBookingFlow", () => {
       expect(result.current.state).toBe("guest-details");
     });
 
+    it("keeps serverRequiresBaseDeposit false when a paid table triggers payment on a configured-but-disabled venue (#12876)", async () => {
+      const fakeApi = makeFakeApi();
+      fakeApi.venues.getPublicConfig.mockResolvedValue({
+        name: "The Oak Table",
+        slug: DEFAULT_SLUG,
+        ianaTimezone: "UTC",
+        currencyCode: "USD",
+        operatingHours: null,
+        settings: {},
+        deposit: {
+          enabled: false,
+          depositType: "flat",
+          amountCents: 2500,
+          freeCancellationHours: 24,
+          lateCancellationFeePercent: 50,
+          noShowFeePercent: 100,
+        },
+      });
+      fakeApi.availability.getPublicTableMap.mockResolvedValue({
+        enabled: true,
+        tables: [{ ...freeTable, upgradeFeeCents: 1500 }],
+      });
+
+      const { result } = renderBookingFlow(fakeApi, { stripePublishableKey: "pk_test_123" });
+      await waitFor(() => expect(result.current.data.depositConfig).not.toBeNull());
+      expect(result.current.data.depositRequired).toBe(false);
+
+      act(() => result.current.actions.setSelectedDate("2026-05-20"));
+      await act(async () => result.current.actions.goToTimeSlot());
+      await act(async () => {
+        await result.current.actions.selectSlotAndHold(mockSlot);
+      });
+      await act(async () => {
+        await result.current.actions.chooseTable(freeTable.id);
+      });
+
+      expect(result.current.data.selectedTableUpgradeFeeCents).toBe(1500);
+      expect(result.current.data.depositRequired).toBe(true);
+      expect(result.current.data.serverRequiresBaseDeposit).toBe(false);
+
+      await act(async () => {
+        await result.current.actions.confirmReservation({
+          name: "Ada Guest",
+          email: "ada@example.com",
+          phone: "",
+          notes: "",
+        });
+      });
+
+      expect(result.current.state).toBe("payment");
+      expect(result.current.data.serverRequiresBaseDeposit).toBe(false);
+    });
+
     async function toChoice(fakeApi: FakeApi) {
       fakeApi.availability.getPublicTableMap.mockResolvedValue({
         enabled: true,
