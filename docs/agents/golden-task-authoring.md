@@ -142,7 +142,7 @@ pnpm --dir packages/agent-core test -- src/eval/__tests__/golden-task-set.test.t
 
 # Run a single task through the harness. The claude-cli adapter is required
 # where ANTHROPIC_API_KEY is unset; the default SDK adapter exits 2 there.
-node tools/cli/dist/index.js agent eval --adapter claude-cli --suite packages/agent-core/src/eval/suites --task <task-id>
+node tools/cli/dist/index.js agent eval --adapter agy --suite packages/agent-core/src/eval/suites --task <task-id>
 ```
 
 ## Dos and don'ts

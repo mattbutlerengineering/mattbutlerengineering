@@ -716,9 +716,49 @@ describe("POST /public/v1/venues/:slug/holds/:holdId/confirm", () => {
       actor: { type: "guest", id: null },
       originHost: null,
       locale: "en-US",
+      source: "direct",
       depositRequired: false,
       voidDeposit: expect.any(Function),
     });
+  });
+
+  it("propagates explicit booking source attribution (e.g. win_back) to confirmHold (#12879)", async () => {
+    vi.mocked(venueService.getBySlug).mockResolvedValueOnce(mockVenue);
+    vi.mocked(confirmHold).mockResolvedValueOnce({
+      success: true,
+      reservation: mockReservation,
+    });
+
+    const response = await app.inject({
+      method: "POST",
+      url: CONFIRM_URL,
+      headers: { "x-session-id": "sess_1" },
+      payload: {
+        guestName: "Ada Lovelace",
+        guestEmail: "ada@example.com",
+        source: "win_back",
+      },
+    });
+
+    expect(response.statusCode).toBe(201);
+    expect(confirmHold).toHaveBeenCalledWith(expect.objectContaining({ source: "win_back" }));
+  });
+
+  it("rejects privileged source values (staff, event_proposal) on public confirm with 400 (#12879)", async () => {
+    for (const forbidden of ["staff", "event_proposal", "regulars_club", "waitlist_backfill"]) {
+      const response = await app.inject({
+        method: "POST",
+        url: CONFIRM_URL,
+        headers: { "x-session-id": "sess_1" },
+        payload: {
+          guestName: "Ada Lovelace",
+          guestEmail: "ada@example.com",
+          source: forbidden,
+        },
+      });
+      expect(response.statusCode).toBe(400);
+    }
+    expect(confirmHold).not.toHaveBeenCalled();
   });
 
   it("rejects a guestName past the public cap with 400", async () => {
@@ -1248,14 +1288,22 @@ describe("member early window on holds (#9625)", () => {
       payload: { guestName: "Ada Lovelace", guestEmail: "ada@example.com" },
     });
 
-  it("passes the verified member email to confirmHold", async () => {
+  it("passes the verified member email to confirmHold and attributes source as regulars_club even if body passes direct (#12879)", async () => {
     vi.mocked(verifyMemberToken).mockResolvedValueOnce(memberOk);
     vi.mocked(confirmHold).mockResolvedValueOnce({ success: true, reservation: mockReservation });
 
-    const response = await confirm({ "x-member-token": "t" });
+    const response = await app.inject({
+      method: "POST",
+      url: `/public/v1/venues/the-oak-table/holds/hold_1/confirm`,
+      headers: { "x-session-id": "sess_1", "x-member-token": "t" },
+      payload: { guestName: "Ada Lovelace", guestEmail: "ada@example.com", source: "direct" },
+    });
 
     expect(response.statusCode).toBe(201);
-    expect(vi.mocked(confirmHold).mock.calls.at(-1)?.[0].memberEmail).toBe("ada@example.com");
+    expect(vi.mocked(confirmHold).mock.calls.at(-1)?.[0]).toMatchObject({
+      memberEmail: "ada@example.com",
+      source: "regulars_club",
+    });
   });
 
   it("passes no member email without a valid token", async () => {

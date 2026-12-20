@@ -173,4 +173,79 @@ describe("stripe webhook for a hold deposit", () => {
     expect(mockDepositUpdateMany).not.toHaveBeenCalled();
     expect(mockReservationCreate).not.toHaveBeenCalled();
   });
+
+  it("handles setup_intent.succeeded by recording stripePaymentMethodId and transitioning pending -> held idempotently (#12870)", async () => {
+    const setupDeposit = {
+      ...holdDeposit,
+      stripePaymentIntentId: null,
+      stripeSetupIntentId: "seti_hold",
+      stripePaymentMethodId: null,
+      stripeCustomerId: "cus_1",
+    };
+    mockDepositFindFirst.mockResolvedValue(setupDeposit);
+    mockDepositFindUnique.mockResolvedValue(setupDeposit);
+    mockDepositUpdateMany.mockResolvedValueOnce({ count: 1 }).mockResolvedValueOnce({ count: 0 });
+
+    const body = JSON.stringify({
+      type: "setup_intent.succeeded",
+      data: {
+        object: {
+          id: "seti_hold",
+          payment_method: "pm_card_visa",
+          customer: "cus_1",
+        },
+      },
+    });
+    const send = () =>
+      app.inject({
+        method: "POST",
+        url: "/api/v1/stripe/webhook",
+        payload: Buffer.from(body),
+        headers: {
+          "content-type": "application/json",
+          "stripe-signature": signFor(body),
+        },
+      });
+
+    const [first, second] = await Promise.all([send(), send()]);
+
+    expect(first.statusCode).toBe(200);
+    expect(second.statusCode).toBe(200);
+    expect(mockDepositUpdateMany).toHaveBeenCalledWith({
+      where: { id: "dep-hold-1", status: "pending" },
+      data: expect.objectContaining({
+        status: "held",
+        stripeSetupIntentId: "seti_hold",
+        stripePaymentMethodId: "pm_card_visa",
+        stripeCustomerId: "cus_1",
+      }),
+    });
+  });
+
+  it("ignores setup_intent.succeeded when the hold has already expired (#12870)", async () => {
+    const setupDeposit = {
+      ...holdDeposit,
+      stripePaymentIntentId: null,
+      stripeSetupIntentId: "seti_hold",
+    };
+    mockDepositFindFirst.mockResolvedValueOnce(setupDeposit);
+    vi.mocked(holdService.getById).mockResolvedValueOnce(null);
+
+    const body = JSON.stringify({
+      type: "setup_intent.succeeded",
+      data: { object: { id: "seti_hold", payment_method: "pm_card_visa", customer: "cus_1" } },
+    });
+    const response = await app.inject({
+      method: "POST",
+      url: "/api/v1/stripe/webhook",
+      payload: Buffer.from(body),
+      headers: {
+        "content-type": "application/json",
+        "stripe-signature": signFor(body),
+      },
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(mockDepositUpdateMany).not.toHaveBeenCalled();
+  });
 });

@@ -1,7 +1,11 @@
 import { createHash, timingSafeEqual } from "crypto";
 import type { FastifyInstance, FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
-import { createProblemDetails, publicDepositBodyJsonSchema } from "@mbe/types";
-import { calculateDepositAmount } from "../services/deposit.js";
+import {
+  createProblemDetails,
+  publicDepositBodyJsonSchema,
+  type DepositIntentType,
+} from "@mbe/types";
+import { calculateDepositAmount, shouldUseSetupIntent } from "../services/deposit.js";
 import { rebookRequiresDeposit } from "../services/manage-rebook-deps.js";
 import { StripeOperationError } from "../services/stripe.js";
 import { createHoldDepositVoider } from "../services/hold-deposit.js";
@@ -19,6 +23,7 @@ interface CreatePublicPaymentIntentBody {
 
 interface PublicPaymentIntentResponse {
   clientSecret: string;
+  intentType: DepositIntentType;
   depositId: string;
   amountCents: number;
   currency: string;
@@ -197,31 +202,38 @@ export const publicDepositRoutes: FastifyPluginAsync = async (fastify) => {
       });
       const currency = policy.currencyCode.toLowerCase();
 
+      const useSetupIntent = shouldUseSetupIntent(reservation.startTime);
       const opened = await openIntent(fastify, request, reply, {
+        venueId: policy.id,
         keyBase: reservationId,
         amountCents: depositAmountCents,
         currency,
         reservationId,
+        guestId: reservation.guestId,
         guestEmail,
         guestName,
+        guestPhone,
+        useSetupIntent,
       });
       if (!opened) return reply;
-      const { paymentIntent, stripeCustomerId } = opened;
 
-      // Create deposit record in pending state with the PaymentIntent id already
+      // Create deposit record in pending state with the PaymentIntent or SetupIntent id already
       // set, in one atomic write. This guarantees the succeeded webhook can always
       // find the row — no create → link two-write window that could strand it.
       const deposit = await depositService.create({
         reservationId,
         amountCents: depositAmountCents,
         currency,
-        stripePaymentIntentId: paymentIntent.id,
-        stripeCustomerId,
+        ...(opened.intentType === "setup"
+          ? { stripeSetupIntentId: opened.intentId }
+          : { stripePaymentIntentId: opened.intentId }),
+        stripeCustomerId: opened.stripeCustomerId,
       });
 
       return reply.status(201).send({
         data: {
-          clientSecret: paymentIntent.clientSecret!,
+          clientSecret: opened.clientSecret,
+          intentType: opened.intentType,
           depositId: deposit.id,
           amountCents: depositAmountCents,
           currency,
@@ -255,29 +267,41 @@ async function resolveTableUpgradeFeeCents(
 }
 
 interface OpenIntentInput {
+  venueId: string;
   /** Prefix of the stable Stripe idempotency keys: the reservation id, or `hold-<id>`. */
   keyBase: string;
   amountCents: number;
   currency: string;
   reservationId?: string;
   holdId?: string;
+  guestId?: string | null;
   guestEmail?: string;
   guestName?: string;
+  guestPhone?: string;
+  /** Stored `stripeCustomerId` from an existing pending deposit row, reused verbatim on retry so the Stripe idempotency key never sees mismatched customer params. */
+  existingCustomerId?: string | null;
+  /** True for advance bookings (>6 days out) that save a card off-session via SetupIntent (#12870). */
+  useSetupIntent: boolean;
+}
+
+interface OpenedIntent {
+  intentType: DepositIntentType;
+  intentId: string;
+  clientSecret: string;
+  stripeCustomerId: string | undefined;
 }
 
 /**
- * Creates the Stripe customer (when the guest gave a name or email) and the manual-capture
- * PaymentIntent. Replies 502 and returns null on a Stripe failure.
+ * Creates (or reuses) the Stripe customer and opens either a SetupIntent (>6 days out,
+ * `usage: "off_session"`) or a manual-capture PaymentIntent (<=6 days out).
+ * Replies 502 and returns null on a Stripe failure.
  */
 async function openIntent(
   fastify: FastifyInstance,
   request: FastifyRequest,
   reply: FastifyReply,
   input: OpenIntentInput
-): Promise<{
-  paymentIntent: Awaited<ReturnType<FastifyInstance["payments"]["createPaymentIntent"]>>;
-  stripeCustomerId: string | undefined;
-} | null> {
+): Promise<OpenedIntent | null> {
   const badGateway = () =>
     reply
       .status(502)
@@ -289,8 +313,79 @@ async function openIntent(
         )
       );
 
-  let stripeCustomerId: string | undefined;
-  if (input.guestEmail || input.guestName) {
+  let stripeCustomerId: string | undefined = input.existingCustomerId ?? undefined;
+  let existingGuestId: string | undefined;
+
+  if (input.useSetupIntent) {
+    // SetupIntent off-session charges require a Stripe customer. On retry, reuse the
+    // deposit's stored customerId verbatim so Stripe's idempotency key never rejects
+    // with a customer param mismatch if the guest edited email/phone.
+    if (
+      !stripeCustomerId &&
+      typeof fastify.services.depositService.findGuestStripeCustomer === "function"
+    ) {
+      try {
+        const guest = await fastify.services.depositService.findGuestStripeCustomer(input.venueId, {
+          guestId: input.guestId,
+          email: input.guestEmail,
+          phone: input.guestPhone,
+        });
+        if (guest) {
+          existingGuestId = guest.guestId;
+          if (guest.stripeCustomerId) {
+            stripeCustomerId = guest.stripeCustomerId;
+          }
+        }
+      } catch (err) {
+        request.log.warn({ err }, "Could not look up existing guest Stripe customer; creating one");
+      }
+    }
+
+    if (!stripeCustomerId) {
+      try {
+        const customer = await fastify.payments.createCustomer({
+          email: input.guestEmail,
+          name: input.guestName,
+          ...(existingGuestId ? { metadata: { guestId: existingGuestId } } : {}),
+          idempotencyKey: `${input.keyBase}:customer`,
+        });
+        stripeCustomerId = customer.id;
+        if (
+          existingGuestId &&
+          typeof fastify.services.depositService.linkGuestStripeCustomer === "function"
+        ) {
+          await fastify.services.depositService
+            .linkGuestStripeCustomer(existingGuestId, stripeCustomerId)
+            .catch(() => undefined);
+        }
+      } catch (err) {
+        request.log.error({ err }, "Stripe customer creation failed for SetupIntent");
+        badGateway();
+        return null;
+      }
+    }
+
+    try {
+      const setupIntent = await fastify.payments.createSetupIntent({
+        customerId: stripeCustomerId,
+        ...(input.reservationId ? { reservationId: input.reservationId } : {}),
+        ...(input.holdId ? { metadata: { holdId: input.holdId } } : {}),
+        idempotencyKey: `${input.keyBase}:setupIntent`,
+      });
+      return {
+        intentType: "setup",
+        intentId: setupIntent.id,
+        clientSecret: setupIntent.clientSecret!,
+        stripeCustomerId,
+      };
+    } catch (err) {
+      request.log.error({ err }, "Stripe SetupIntent creation failed");
+      badGateway();
+      return null;
+    }
+  }
+
+  if (!stripeCustomerId && (input.guestEmail || input.guestName)) {
     try {
       const customer = await fastify.payments.createCustomer({
         email: input.guestEmail,
@@ -335,7 +430,12 @@ async function openIntent(
       ...(input.holdId ? { metadata: { holdId: input.holdId } } : {}),
       idempotencyKey: `${input.keyBase}:paymentIntent:${input.amountCents}`,
     });
-    return { paymentIntent, stripeCustomerId };
+    return {
+      intentType: "payment",
+      intentId: paymentIntent.id,
+      clientSecret: paymentIntent.clientSecret!,
+      stripeCustomerId,
+    };
   } catch (err) {
     request.log.error({ err }, "Stripe PaymentIntent creation failed");
     badGateway();
@@ -427,14 +527,24 @@ async function createHoldDeposit(
   let deposit = await depositService.getByHoldId(holdId);
   if (deposit && !isRetry(deposit)) return conflict();
 
-  // Same idempotency key on a retry: Stripe hands back the same PaymentIntent and its secret.
+  // On a retry of an existing pending deposit, honor the intent kind already stored on the row
+  // so crossing the 6-day boundary mid-checkout never mints a second intent of the other kind.
+  const useSetupIntent = deposit
+    ? Boolean(deposit.stripeSetupIntentId && !deposit.stripePaymentIntentId)
+    : shouldUseSetupIntent(hold.startTime);
+
+  // Same idempotency key on a retry: Stripe hands back the same intent and its secret.
   const opened = await openIntent(fastify, request, reply, {
+    venueId: policy.id,
     keyBase: `hold-${holdId}`,
     amountCents,
     currency,
     holdId,
     guestEmail: guest.email,
     guestName: guest.name,
+    guestPhone: guest.phone,
+    existingCustomerId: deposit?.stripeCustomerId ?? undefined,
+    useSetupIntent,
   });
   if (!opened) return reply;
 
@@ -444,7 +554,9 @@ async function createHoldDeposit(
         holdId,
         amountCents,
         currency,
-        stripePaymentIntentId: opened.paymentIntent.id,
+        ...(opened.intentType === "setup"
+          ? { stripeSetupIntentId: opened.intentId }
+          : { stripePaymentIntentId: opened.intentId }),
         stripeCustomerId: opened.stripeCustomerId,
       });
     } catch (err) {
@@ -482,7 +594,8 @@ async function createHoldDeposit(
 
   return reply.status(201).send({
     data: {
-      clientSecret: opened.paymentIntent.clientSecret!,
+      clientSecret: opened.clientSecret,
+      intentType: opened.intentType,
       depositId: deposit.id,
       amountCents,
       currency,

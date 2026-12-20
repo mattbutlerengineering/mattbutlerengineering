@@ -17,6 +17,10 @@ describe("costBasisForAdapter", () => {
     expect(costBasisForAdapter("claude-cli")).toBe("api-equivalent");
     expect(costBasisForAdapter("omp")).toBe("api-equivalent");
   });
+
+  it("treats agy as none — reports turns and tokens without a USD figure", () => {
+    expect(costBasisForAdapter("agy")).toBe("none");
+  });
 });
 
 describe("isWithinBudget", () => {

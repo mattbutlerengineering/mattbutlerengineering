@@ -37,6 +37,7 @@ export type { AgentSessionAdapter, RunAgentSessionOptions } from "./run-agent-se
 // Multi-CLI adapter stack (Claude SDK / OpenCode CLI failover, plus explicit CLIs)
 export type { AdapterConfig, AdapterResult, AgentAdapter } from "./cli-adapter.js";
 export { CliAdapterBase } from "./adapters/cli-adapter-base.js";
+export { AgyAdapter } from "./adapters/agy-adapter.js";
 export { ClaudeAdapter } from "./adapters/claude-adapter.js";
 export { ClaudeCliAdapter } from "./adapters/claude-cli-adapter.js";
 export { OpenCodeAdapter } from "./adapters/opencode-adapter.js";
@@ -48,6 +49,7 @@ export {
   parseClaudeCliUsage,
   parseGrokUsage,
   parseOmpUsage,
+  parseAgyUsage,
 } from "./adapters/cli-usage-parser.js";
 export type { CliUsage } from "./adapters/cli-usage-parser.js";
 export {

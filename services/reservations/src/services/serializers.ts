@@ -61,6 +61,8 @@ export interface PrismaReservationRow {
   overrideReason?: string | null;
   /** The host the guest booked on (#7892); selected rows predating the column omit it. */
   originHost?: string | null;
+  /** Booking channel attribution (#12879); selected rows predating the column omit it. */
+  source?: string | null;
   tableId: string;
   table?: PrismaTableRow | null;
   guest?: {
@@ -162,6 +164,7 @@ export function toReservation(row: PrismaReservationRow): Reservation {
     userId: row.userId,
     overrideReason: row.overrideReason ?? null,
     originHost: row.originHost ?? null,
+    source: (row.source as Reservation["source"]) ?? null,
     tableId: row.tableId,
     table: row.table ? toTable(row.table) : undefined,
     guest: row.guest ?? null,

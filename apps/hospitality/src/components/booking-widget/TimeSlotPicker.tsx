@@ -26,6 +26,8 @@ export interface TimeSlotPickerProps {
   partySize: number;
   /** When provided and slots are empty on today's date, shows a walk-in "Join Waitlist" option */
   onJoinWaitlist?: () => void;
+  /** When provided and slots are empty on a future date, shows "Notify me if a table opens" (#12877) */
+  onNotifySlotAlert?: () => void;
   /** Full times eligible for the time-based waitlist (`no_table` or `pacing`, waitlist open; ADR-042). */
   waitlistTimes?: TimeWaitlistEligibleSlot[];
   /** Called when the guest picks an eligible full time to join the time-based waitlist. */
@@ -114,6 +116,7 @@ export function TimeSlotPicker({
   date,
   partySize,
   onJoinWaitlist,
+  onNotifySlotAlert,
   waitlistTimes,
   onJoinTimeWaitlist,
   estimatedWaitMinutes,
@@ -281,6 +284,11 @@ export function TimeSlotPicker({
               {t("bookingWidget.timeSlot.joinWaitlist")}
             </Button>
           )}
+          {onNotifySlotAlert && isFutureDate && (
+            <Button variant="secondary" onClick={onNotifySlotAlert} type="button">
+              {t("bookingWidget.timeSlot.notifyMe")}
+            </Button>
+          )}
         </div>
       );
     }
@@ -297,6 +305,19 @@ export function TimeSlotPicker({
           />
           <Button variant="primary" onClick={onJoinWaitlist} type="button">
             {t("bookingWidget.timeSlot.joinWaitlist")}
+          </Button>
+        </div>
+      );
+    }
+    if (onNotifySlotAlert && isFutureDate) {
+      return (
+        <div className={styles.noAvailabilityContainer}>
+          <EmptyState
+            heading={t("bookingWidget.timeSlot.noTimesHeading")}
+            description={t("bookingWidget.timeSlot.tryDifferent")}
+          />
+          <Button variant="primary" onClick={onNotifySlotAlert} type="button">
+            {t("bookingWidget.timeSlot.notifyMe")}
           </Button>
         </div>
       );

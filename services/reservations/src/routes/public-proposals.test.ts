@@ -15,13 +15,14 @@ vi.mock("../services/public-proposal.js", () => ({
 
 vi.mock("../services/eventAccept.js", () => ({
   acceptProposal: vi.fn(),
+  declineProposal: vi.fn(),
   onEventDepositHeld: vi.fn(),
   onEventDepositFailed: vi.fn(),
   setEventAcceptLogger: vi.fn(),
 }));
 
 import { getProposalPublicView } from "../services/public-proposal.js";
-import { acceptProposal } from "../services/eventAccept.js";
+import { acceptProposal, declineProposal } from "../services/eventAccept.js";
 
 function stubNotifications(): never {
   return {
@@ -42,6 +43,8 @@ const TOKEN = "A".repeat(43);
 const VIEW = {
   venue: { name: "The Oak Table", slug: "the-oak-table", currencyCode: "USD" },
   date: "2027-01-15",
+  startTime: "18:00",
+  endTime: "22:00",
   status: "SENT" as const,
   seatCount: 16,
   pricePerHeadCents: 9000,
@@ -159,6 +162,38 @@ describe("GET /public/v1/proposals/:token", () => {
           currency: "usd",
         },
       });
+    });
+  });
+
+  describe("POST /public/v1/proposals/:token/decline", () => {
+    const post = (token: string, payload?: unknown) =>
+      app.inject({
+        method: "POST",
+        url: `/public/v1/proposals/${token}/decline`,
+        payload: payload as never,
+      });
+
+    it("declines with an optional guest note", async () => {
+      vi.mocked(declineProposal).mockResolvedValue({ kind: "declined" });
+      const res = await post(TOKEN, { note: "Can we push to 7pm?" });
+      expect(res.statusCode).toBe(200);
+      expect(res.json()).toEqual({ data: { status: "DECLINED" } });
+      expect(declineProposal).toHaveBeenCalledWith(TOKEN, "Can we push to 7pm?");
+    });
+
+    it.each([
+      [{ kind: "missing" }, 404],
+      [{ kind: "expired" }, 410],
+      [{ kind: "conflict" }, 409],
+    ] as const)("maps %j to %i", async (outcome, status) => {
+      vi.mocked(declineProposal).mockResolvedValue(outcome);
+      expect((await post(TOKEN, {})).statusCode).toBe(status);
+    });
+
+    it("rejects an overlong decline note with 400", async () => {
+      const res = await post(TOKEN, { note: "x".repeat(1001) });
+      expect(res.statusCode).toBe(400);
+      expect(declineProposal).not.toHaveBeenCalled();
     });
   });
 });

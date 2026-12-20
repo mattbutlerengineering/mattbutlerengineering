@@ -73,6 +73,27 @@ async function withDepositVenueContext(
 }
 
 /**
+ * Resolves the venue owning the SetupIntent-backed deposit addressed by
+ * `setupIntentId` through `app_resolve_venue_id('setup_intent', ...)` and runs
+ * `work` inside that venue's RLS context (#12870).
+ */
+async function withSetupIntentVenueContext(
+  setupIntentId: string,
+  eventType: string,
+  work: () => Promise<void>
+): Promise<void> {
+  const venueId = await resolveVenueId("setup_intent", setupIntentId);
+  if (!venueId) {
+    logger.warn(
+      { setupIntentId, eventType },
+      "webhook SetupIntent did not resolve to exactly one venue; no-op"
+    );
+    return;
+  }
+  await runWithVenueContext(venueId, work);
+}
+
+/**
  * Shared pending -> held transition for both webhook events that can signal
  * a successful authorization (see callers below). hold() itself is a CAS
  * (updateMany guarded on status = "pending"), so a concurrent retry of the
@@ -124,8 +145,37 @@ async function holdIfPending(
   });
 }
 
+async function captureIfPending(
+  paymentIntentId: string,
+  eventType: string,
+  deps: WebhookDeps
+): Promise<void> {
+  await withDepositVenueContext(paymentIntentId, eventType, async () => {
+    const deposit = await deps.deposits.getByPaymentIntentId(paymentIntentId);
+
+    if (!deposit || deposit.reservationId === null) {
+      return;
+    }
+
+    if (deposit.status === "pending" || deposit.status === "held") {
+      await deps.deposits.markCaptured(deposit.id, paymentIntentId);
+    }
+
+    if (deposit.status === "pending" || deposit.status === "held" || deposit.status === "applied") {
+      await onEventDepositHeld(
+        { id: deposit.id, reservationId: deposit.reservationId, captured: true },
+        deps.deposits
+      );
+    }
+  });
+}
+
 async function onPaymentIntentSucceeded(event: Stripe.Event, deps: WebhookDeps): Promise<void> {
   const paymentIntent = event.data.object as Stripe.PaymentIntent;
+  if (paymentIntent.capture_method === "automatic") {
+    await captureIfPending(paymentIntent.id, event.type, deps);
+    return;
+  }
   await holdIfPending(paymentIntent.id, event.type, deps);
 }
 
@@ -306,6 +356,79 @@ async function onPaymentIntentPaymentFailed(event: Stripe.Event): Promise<void> 
   );
 }
 
+/**
+ * Advance bookings (>6 days out) save a payment method off-session via SetupIntent (#12870).
+ * Transitions the deposit `pending` → `held` and records `stripePaymentMethodId` via
+ * atomic CAS, so concurrent/duplicate deliveries safely no-op.
+ */
+async function onSetupIntentSucceeded(event: Stripe.Event, deps: WebhookDeps): Promise<void> {
+  const setupIntent = event.data.object as Stripe.SetupIntent;
+  const paymentMethodId =
+    typeof setupIntent.payment_method === "string"
+      ? setupIntent.payment_method
+      : (setupIntent.payment_method?.id ?? null);
+  const customerId =
+    typeof setupIntent.customer === "string"
+      ? setupIntent.customer
+      : (setupIntent.customer?.id ?? undefined);
+
+  if (!paymentMethodId) {
+    logger.warn(
+      { setupIntentId: setupIntent.id, eventType: event.type },
+      "setup_intent.succeeded missing payment_method; no-op"
+    );
+    return;
+  }
+
+  await withSetupIntentVenueContext(setupIntent.id, event.type, async () => {
+    const deposit = await deps.deposits.getBySetupIntentId(setupIntent.id);
+    if (!deposit) return;
+
+    if (deposit.holdId !== null && deposit.reservationId === null) {
+      if ((await deps.holds.getById(deposit.holdId)) === null) return;
+      if (deposit.status === "pending") {
+        await deps.deposits.holdSetupIntent(
+          deposit.id,
+          setupIntent.id,
+          paymentMethodId,
+          customerId
+        );
+      }
+      return;
+    }
+    if (deposit.reservationId === null) return;
+
+    if (deposit.status === "pending") {
+      await deps.deposits.holdSetupIntent(deposit.id, setupIntent.id, paymentMethodId, customerId);
+    }
+    if (deposit.status === "pending" || deposit.status === "held") {
+      await onEventDepositHeld(
+        { id: deposit.id, reservationId: deposit.reservationId },
+        deps.deposits
+      );
+    }
+  });
+}
+
+async function onSetupIntentSetupFailed(event: Stripe.Event): Promise<void> {
+  const setupIntent = event.data.object as Stripe.SetupIntent;
+  logger.info(
+    { setupIntentId: setupIntent.id },
+    "setup intent failed; the deposit stays pending for a retry"
+  );
+}
+
+async function onSetupIntentCanceled(event: Stripe.Event, deps: WebhookDeps): Promise<void> {
+  const setupIntent = event.data.object as Stripe.SetupIntent;
+  await withSetupIntentVenueContext(setupIntent.id, event.type, async () => {
+    const deposit = await deps.deposits.getBySetupIntentId(setupIntent.id);
+    if (!deposit) return;
+    if (deposit.status === "pending" && deposit.reservationId !== null) {
+      await onEventDepositFailed({ reservationId: deposit.reservationId });
+    }
+  });
+}
+
 function createWebhookRouter(deps: WebhookDeps): WebhookEventRouter {
   return new WebhookEventRouter()
     .register("payment_intent.payment_failed", (event) => onPaymentIntentPaymentFailed(event))
@@ -314,6 +437,9 @@ function createWebhookRouter(deps: WebhookDeps): WebhookEventRouter {
       onPaymentIntentAmountCapturableUpdated(event, deps)
     )
     .register("payment_intent.canceled", (event) => onPaymentIntentCanceled(event, deps))
+    .register("setup_intent.succeeded", (event) => onSetupIntentSucceeded(event, deps))
+    .register("setup_intent.setup_failed", (event) => onSetupIntentSetupFailed(event))
+    .register("setup_intent.canceled", (event) => onSetupIntentCanceled(event, deps))
     .register("charge.refunded", (event) => onChargeRefunded(event, deps))
     .register("charge.refund.updated", (event) => onChargeRefundUpdated(event, deps));
 }

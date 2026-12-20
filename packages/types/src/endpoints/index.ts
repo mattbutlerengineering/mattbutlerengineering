@@ -55,6 +55,10 @@ export {
   END_OF_SERVICE_PATH,
   EndOfServiceQuerySchema,
   EndOfServiceSummarySchema,
+  ChannelAttributionEntrySchema,
+  ChannelAttributionSummarySchema,
+  type ChannelAttributionEntry,
+  type ChannelAttributionSummary,
   type EndOfServiceSummary,
 } from "./end-of-service.js";
 export {

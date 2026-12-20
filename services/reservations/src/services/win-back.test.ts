@@ -315,6 +315,77 @@ describe("sendWinBack", () => {
       expect(markSent).not.toHaveBeenCalled();
     });
   });
+
+  describe("SMS fallback & direct Book again link (#12879)", () => {
+    it("threads venueSlug into email win-back payload", async () => {
+      const port = makeNotificationPort();
+      const result = await sendWinBack(
+        makeGuest(),
+        port,
+        "The Oak Table",
+        deps({ venueSlug: "the-oak-table" })
+      );
+
+      expect(result).toEqual({ status: "sent" });
+      expect(port.sendWinBack).toHaveBeenCalledWith(
+        expect.objectContaining({ venueSlug: "the-oak-table" }),
+        "email_only"
+      );
+    });
+
+    it("falls back to SMS for phone-only guests when SMS is enabled", async () => {
+      const sendWinBackSms = vi.fn().mockResolvedValue(undefined);
+      const port = {
+        ...makeNotificationPort(),
+        smsEnabled: true,
+        sendWinBackSms,
+      } as unknown as NotificationDispatcher;
+      const guest = makeGuest({
+        email: null,
+        phone: "+15551234567",
+        communicationPreference: "both",
+      });
+
+      const result = await sendWinBack(
+        guest,
+        port,
+        "The Oak Table",
+        deps({ venueSlug: "the-oak-table" })
+      );
+
+      expect(result).toEqual({ status: "sent" });
+      expect(sendWinBackSms).toHaveBeenCalledWith(
+        {
+          guestName: "Alice Smith",
+          guestPhone: "+15551234567",
+          venueName: "The Oak Table",
+          venueSlug: "the-oak-table",
+        },
+        "both"
+      );
+      expect(port.sendWinBack).not.toHaveBeenCalled();
+    });
+
+    it("never sends SMS fallback to unsubscribed phone-only guests", async () => {
+      const sendWinBackSms = vi.fn().mockResolvedValue(undefined);
+      const port = {
+        ...makeNotificationPort(),
+        smsEnabled: true,
+        sendWinBackSms,
+      } as unknown as NotificationDispatcher;
+      const guest = makeGuest({
+        email: null,
+        phone: "+15551234567",
+        communicationPreference: "sms_only",
+        unsubscribed: true,
+      });
+
+      const result = await sendWinBack(guest, port, "The Oak Table", deps());
+
+      expect(result).toEqual({ status: "skipped" });
+      expect(sendWinBackSms).not.toHaveBeenCalled();
+    });
+  });
 });
 
 describe("cooldownDetail", () => {

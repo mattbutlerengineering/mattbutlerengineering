@@ -1,7 +1,12 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Alert, Button, Card, Heading, Input, Text } from "@mattbutlerengineering/rialto";
-import type { EventProposalBody, EventRequestSummary } from "@mbe/types/schemas";
+import type {
+  EventProposalBody,
+  EventProposalSent,
+  EventProposalSummary,
+  EventRequestSummary,
+} from "@mbe/types/schemas";
 import { useSaveEventProposal, useSendEventProposal } from "../../hooks/useEventRequests.js";
 import { useFloorPlans } from "../../hooks/useFloorPlans.js";
 import { useTables } from "../../hooks/useTables.js";
@@ -10,8 +15,12 @@ import { FloorPlanCanvas } from "../floor-plan/index.js";
 import styles from "./ProposalBuilder.module.css";
 
 export interface ProposalBuilderProps {
-  request: Pick<EventRequestSummary, "id" | "partySize">;
+  request: Pick<EventRequestSummary, "id" | "partySize" | "startTime" | "endTime">;
   venueId: string;
+  /** Latest existing proposal to prefill the builder when revising. */
+  initialProposal?: EventProposalSummary | null;
+  /** Fired with the one-time link when a proposal is sent. */
+  onProposalSent?: (sent: EventProposalSent) => void;
 }
 
 /** Dollars typed by the owner to integer cents; undefined when blank or not a number. */
@@ -20,24 +29,43 @@ function toCents(input: string): number | undefined {
   return Number.isFinite(value) && value >= 0 ? Math.round(value * 100) : undefined;
 }
 
+function fromCents(cents: number | null | undefined): string {
+  if (cents === null || cents === undefined) return "";
+  return (cents / 100).toFixed(cents % 100 === 0 ? 0 : 2);
+}
+
 /**
  * The Big Table (#11812): snap tables into one arrangement for a request, with a live
- * seat count and terms. Works on table ids only; the real floor plan is never mutated
- * (the canvas is read-only).
+ * seat count, event time window, and terms. Works on table ids only; the real floor plan
+ * is never mutated (the canvas is read-only).
  */
-export function ProposalBuilder({ request, venueId }: ProposalBuilderProps) {
+export function ProposalBuilder({
+  request,
+  venueId,
+  initialProposal,
+  onProposalSent,
+}: ProposalBuilderProps) {
   const { t } = useTranslation();
   const { data: tables = [] } = useTables({ venueId, activeOnly: true });
   const { data: plans = [] } = useFloorPlans({ venueId });
   const save = useSaveEventProposal();
   const send = useSendEventProposal();
 
-  const [picked, setPicked] = useState<readonly string[]>([]);
+  const [picked, setPicked] = useState<readonly string[]>(() => initialProposal?.tableIds ?? []);
   const [lastToggled, setLastToggled] = useState<string | null>(null);
-  const [price, setPrice] = useState("");
-  const [minimumSpend, setMinimumSpend] = useState("");
-  const [deposit, setDeposit] = useState("0");
+  const [startTime, setStartTime] = useState(
+    () => initialProposal?.startTime ?? request.startTime ?? ""
+  );
+  const [endTime, setEndTime] = useState(() => initialProposal?.endTime ?? request.endTime ?? "");
+  const [price, setPrice] = useState(() => fromCents(initialProposal?.pricePerHeadCents));
+  const [minimumSpend, setMinimumSpend] = useState(() =>
+    fromCents(initialProposal?.minimumSpendCents)
+  );
+  const [deposit, setDeposit] = useState(() =>
+    initialProposal ? fromCents(initialProposal.depositCents) : "0"
+  );
   const [link, setLink] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -54,18 +82,35 @@ export function ProposalBuilder({ request, venueId }: ProposalBuilderProps) {
     setLastToggled(tableId);
     setSaved(false);
     setLink(null);
+    setCopied(false);
   };
+
+  const trimmedStart = startTime.trim();
+  const trimmedEnd = endTime.trim();
+  const timeError =
+    trimmedEnd !== "" && trimmedStart === ""
+      ? t("events.proposal.startTimeRequired")
+      : trimmedStart !== "" && trimmedEnd !== "" && trimmedStart >= trimmedEnd
+        ? t("events.proposal.endTimeAfterStart")
+        : null;
 
   const body = (): EventProposalBody => ({
     tableIds: [...picked],
+    ...(trimmedStart ? { startTime: trimmedStart } : {}),
+    ...(trimmedEnd ? { endTime: trimmedEnd } : {}),
     ...(toCents(price) !== undefined ? { pricePerHeadCents: toCents(price) } : {}),
     ...(toCents(minimumSpend) !== undefined ? { minimumSpendCents: toCents(minimumSpend) } : {}),
     depositCents: toCents(deposit) ?? 0,
   });
 
   const run = async (andSend: boolean) => {
+    if (timeError) {
+      setError(timeError);
+      return;
+    }
     setBusy(true);
     setError(null);
+    setCopied(false);
     try {
       const proposal = await save.mutateAsync({ venueId, requestId: request.id, body: body() });
       setSaved(true);
@@ -76,11 +121,22 @@ export function ProposalBuilder({ request, venueId }: ProposalBuilderProps) {
           proposalId: proposal.id,
         });
         setLink(sent.link);
+        onProposalSent?.(sent);
       }
     } catch (failure) {
       setError(describeApiError(failure).detail);
     } finally {
       setBusy(false);
+    }
+  };
+
+  const copyLink = async () => {
+    if (!link) return;
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopied(true);
+    } catch {
+      setCopied(false);
     }
   };
 
@@ -130,6 +186,33 @@ export function ProposalBuilder({ request, venueId }: ProposalBuilderProps) {
           </Alert>
         ) : null}
 
+        <div className={styles.timeRow}>
+          <Input
+            label={t("events.proposal.startTime")}
+            type="time"
+            value={startTime}
+            onChange={(e) => setStartTime(e.target.value)}
+            error={Boolean(trimmedEnd !== "" && trimmedStart === "")}
+            hint={
+              trimmedEnd !== "" && trimmedStart === ""
+                ? t("events.proposal.startTimeRequired")
+                : undefined
+            }
+          />
+          <Input
+            label={t("events.proposal.endTime")}
+            type="time"
+            value={endTime}
+            onChange={(e) => setEndTime(e.target.value)}
+            error={Boolean(trimmedStart !== "" && trimmedEnd !== "" && trimmedStart >= trimmedEnd)}
+            hint={
+              trimmedStart !== "" && trimmedEnd !== "" && trimmedStart >= trimmedEnd
+                ? t("events.proposal.endTimeAfterStart")
+                : undefined
+            }
+          />
+        </div>
+
         <div className={styles.terms}>
           <Input
             label={t("events.proposal.price")}
@@ -161,12 +244,17 @@ export function ProposalBuilder({ request, venueId }: ProposalBuilderProps) {
             <Text variant="caption" color="secondary">
               {t("events.proposal.linkNote")}
             </Text>
-            <Input
-              label={t("events.proposal.link")}
-              value={link}
-              readOnly
-              onFocus={(e) => e.currentTarget.select()}
-            />
+            <div className={styles.linkRow}>
+              <Input
+                label={t("events.proposal.link")}
+                value={link}
+                readOnly
+                onFocus={(e) => e.currentTarget.select()}
+              />
+              <Button variant="secondary" size="sm" onClick={() => void copyLink()}>
+                {copied ? t("events.proposal.copied") : t("events.proposal.copyLink")}
+              </Button>
+            </div>
           </div>
         ) : null}
 

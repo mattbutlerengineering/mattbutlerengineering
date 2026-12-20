@@ -1,7 +1,7 @@
 # Agent-neutral routine conventions
 
-Every `mbe-*` routine prompt in this directory runs on Claude Code, Codex,
-Gemini CLI or omp. The prompt of record is the fenced block under `## Prompt` in
+Every `mbe-*` routine prompt in this directory runs on Antigravity (`agy`),
+Claude Code, Codex, Gemini CLI or omp. The prompt of record is the fenced block under `## Prompt` in
 `docs/routines/<name>.md`; schedulers send only a stub that names the routine
 (`scripts/routines/run.mjs`, `buildStub`). An edit here takes effect on the next
 fire with no change to any live trigger. Pinned by

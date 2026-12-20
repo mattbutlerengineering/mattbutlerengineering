@@ -6,6 +6,7 @@
 import { z } from "zod";
 import { defineEndpoint, problem } from "./define.js";
 import { ServiceDateSchema } from "../schemas/availability-config.js";
+import { ReservationSourceSchema } from "../schemas/reservation.js";
 
 export const END_OF_SERVICE_PATH = "/api/v1/reservations/metrics/end-of-service";
 
@@ -15,6 +16,28 @@ export const EndOfServiceQuerySchema = z.object({
     "Service date, YYYY-MM-DD; defaults to today in the venue's time zone"
   ),
 });
+
+export const ChannelAttributionEntrySchema = z.object({
+  source: ReservationSourceSchema,
+  covers: z.number().int().nonnegative(),
+  reservations: z.number().int().nonnegative(),
+  depositCents: z.number().int().nonnegative(),
+});
+
+export type ChannelAttributionEntry = z.infer<typeof ChannelAttributionEntrySchema>;
+
+export const ChannelAttributionSummarySchema = z.object({
+  /** Completed covers arriving from direct guest channels (excluding staff/walk-ins). */
+  directCovers: z.number().int().nonnegative(),
+  /** Held/applied deposit revenue (in cents) from direct guest channels. */
+  directDepositCents: z.number().int().nonnegative(),
+  /** Total held/applied deposit revenue (in cents) across all completed bookings. */
+  totalDepositCents: z.number().int().nonnegative(),
+  /** Per-channel counts and deposit totals for attributed completed bookings. */
+  bySource: z.array(ChannelAttributionEntrySchema),
+});
+
+export type ChannelAttributionSummary = z.infer<typeof ChannelAttributionSummarySchema>;
 
 export const EndOfServiceSummarySchema = z.object({
   date: ServiceDateSchema,
@@ -26,6 +49,8 @@ export const EndOfServiceSummarySchema = z.object({
   noShows: z.number().int().nonnegative(),
   /** Reserved for the Lost Demand Ledger (#9484); always null until it lands. */
   turnedAway: z.number().int().nonnegative().nullable(),
+  /** Booking channel attribution and deposit revenue breakdown (#12879). */
+  attribution: ChannelAttributionSummarySchema.optional(),
 });
 
 export type EndOfServiceSummary = z.infer<typeof EndOfServiceSummarySchema>;
