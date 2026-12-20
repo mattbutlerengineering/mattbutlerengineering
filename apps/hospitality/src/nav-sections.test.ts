@@ -1,7 +1,7 @@
 import { afterEach, describe, it, expect } from "vitest";
 import esMX from "./i18n/catalogs/es-MX.json";
 import { localeRuntime } from "./i18n/runtime.js";
-import { buildNavSections } from "./nav-sections.js";
+import { buildNavSections, sectionLabelForSegment } from "./nav-sections.js";
 import type { VenueReadiness } from "./hooks/useVenueReadiness.js";
 
 /* ── Fixtures ───────────────────────────────────────────────── */
@@ -247,5 +247,32 @@ describe("buildNavSections", () => {
     it("carries no badge when nothing is new", () => {
       expect(eventsItem({ events: { newCount: 0 } })?.badge).toBeUndefined();
     });
+  });
+});
+
+describe("sectionLabelForSegment", () => {
+  const operational = buildNavSections(OPERATIONAL_READINESS, true);
+
+  it.each([
+    ["timeline", "Tonight"],
+    ["reservations", "Tonight"],
+    ["guests", "Guests & insights"],
+    ["availability", "Manage"],
+    ["settings", "Account"],
+    ["admin", "Admin"],
+  ])("names the section that owns /%s", (segment, label) => {
+    expect(sectionLabelForSegment(operational, segment)).toBe(label);
+  });
+
+  it("names no section for Home or a route the sidebar does not list", () => {
+    expect(sectionLabelForSegment(operational, "dashboard")).toBeUndefined();
+    expect(sectionLabelForSegment(operational, "chat")).toBeUndefined();
+    expect(sectionLabelForSegment(operational, "nope")).toBeUndefined();
+  });
+
+  it("puts Availability under Get Started while the venue is still in setup", () => {
+    expect(sectionLabelForSegment(buildNavSections(SETUP_READINESS, false), "availability")).toBe(
+      "Get Started"
+    );
   });
 });

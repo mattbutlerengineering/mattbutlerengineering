@@ -611,7 +611,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "ac8dc43bdd43b4daaf749569d507fea0eb4e41ffc6d4031cd6cee25064d5e018",
-    "responseSha256": "a32d0dc8be1798560984df9f9c29a950002b36c0e57d5e52040668b4a3a188d9"
+    "responseSha256": "c90e291af9a944f8d386295b1850af275fe1669de83b023dc6ffca94ca299002"
   },
   "tableCombinationEndpoints.list": {
     "method": "GET",
@@ -913,7 +913,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "d1100dfaf7452138f726c7932cea4c2c9728798b2f54727d35adab521c2bc10b",
-    "responseSha256": "f74a2a6a46a2b9a8f6669152404530941f60027c532fd80b1442ddc59f4753a0"
+    "responseSha256": "1fd4d74248432d0255cb357d9b7db52c2aeedb729632dc00382d5c6e937906b7"
   },
   "reservationEventEndpoints.list": {
     "method": "GET",
@@ -936,7 +936,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "60f9a31d6c356f83ff1cafd0cbda06973260023781d8e88d8d4c7dd8ddadb9c6",
-    "responseSha256": "96fb7f9c53e2d77f88972e2026e0550755ddc32f7259c93a0187b36e86d36c24"
+    "responseSha256": "e7ce9fdde8f818ddc76e5d0bb8d4a8757c8fea6b93965aa9e0f4edaa33dca81a"
   },
   "floorPlanEndpoints.getActiveForVenue": {
     "method": "GET",
@@ -947,7 +947,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "ae387b2bc0b71adb9a1e6241f87dae98cccad819000512b1b2a878365135cd15",
-    "responseSha256": "2b8bca4335455464d73de54c99c7bb10643e95789479125e1cd4ec318a781fbb"
+    "responseSha256": "789d670e0015e86e27f35b3a598b866877da9d41fc1b41fb81a96b75a929c29b"
   },
   "floorPlanEndpoints.get": {
     "method": "GET",
@@ -958,7 +958,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "a4a89ce827b400216d16afe4601c0b6d3fbf29023185bc6afafee032345f5bff",
-    "responseSha256": "1f715248bfeb0da60fbaba7a7bb595a9a70ea0b8c887c7ddf3c181627593c979"
+    "responseSha256": "d8e0bbf8c85a0ac12aa979cedbb02091f52788711c37350aa1ca7c4350714a1d"
   },
   "floorPlanEndpoints.create": {
     "method": "POST",
@@ -969,7 +969,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "eea9ceb45b3c362ce437802f804027453815834c7be33760352d697fdc78173c",
-    "responseSha256": "beaad4eea80377df368e5587a575ec17fd7bf24b35f906adbeea6edf378685d3"
+    "responseSha256": "3bb6db236d91c27942cdcb7c64d69cd0936b5a3e15be67bf8fa96ab6932dc71f"
   },
   "floorPlanEndpoints.clone": {
     "method": "POST",
@@ -980,7 +980,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "a4a89ce827b400216d16afe4601c0b6d3fbf29023185bc6afafee032345f5bff",
-    "responseSha256": "abc2c6a9c81d06098a664b611a4551c684f989b264a2a3e358a221703a53315b"
+    "responseSha256": "8bcfd4cff049014cd68a202d8c3dad69f67c181110b425b62381717b1eba39e4"
   },
   "floorPlanEndpoints.update": {
     "method": "PATCH",
@@ -992,7 +992,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "7a31aac6b9f3650494a638aa83d6164de7f5d251e4a6ceb6252c0c8268b8312a",
-    "responseSha256": "2b8bca4335455464d73de54c99c7bb10643e95789479125e1cd4ec318a781fbb"
+    "responseSha256": "789d670e0015e86e27f35b3a598b866877da9d41fc1b41fb81a96b75a929c29b"
   },
   "floorPlanEndpoints.activate": {
     "method": "POST",
@@ -1003,7 +1003,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "a4a89ce827b400216d16afe4601c0b6d3fbf29023185bc6afafee032345f5bff",
-    "responseSha256": "2b8bca4335455464d73de54c99c7bb10643e95789479125e1cd4ec318a781fbb"
+    "responseSha256": "789d670e0015e86e27f35b3a598b866877da9d41fc1b41fb81a96b75a929c29b"
   },
   "floorPlanEndpoints.updateTablePositions": {
     "method": "POST",
@@ -1014,7 +1014,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "a182b1238b9f650dc6f420e6d8d0dfa044819a3920f5396a6f00d2108e62ffe0",
-    "responseSha256": "d3db5c6dc99094ad1d3c145a03180c4cea06dbc563d7c0a2427d901bafb8ff9d"
+    "responseSha256": "e73d7cbf550bd0dcf2c7fc0e006463fbfe0337df3640463cc9bc4d360906dd1b"
   },
   "floorPlanEndpoints.assignTable": {
     "method": "POST",
@@ -1026,7 +1026,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "0b6eef922b1c6fa5e84a26ae3fa85b9dca8457eaaecfd59ec65842e8b2236bf1",
-    "responseSha256": "16699710bdfb49d8892cee7310dae9145da7ff01b7b1173562636352c0463e67"
+    "responseSha256": "9d32e4dd78a9a10c2003cc168fd609f24d0a8280d2b6971e88cf76aa56d60e58"
   },
   "floorPlanEndpoints.removeTable": {
     "method": "POST",
@@ -1037,7 +1037,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "66a877be5a415b8313cb50bc75970264eede157dca01ade646ab196402cc55cd",
-    "responseSha256": "16699710bdfb49d8892cee7310dae9145da7ff01b7b1173562636352c0463e67"
+    "responseSha256": "9d32e4dd78a9a10c2003cc168fd609f24d0a8280d2b6971e88cf76aa56d60e58"
   },
   "floorPlanEndpoints.proposal": {
     "method": "POST",
@@ -1049,7 +1049,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "f37930cd56ddb8c30ac974ab71579c0dca36fb0586e2a9ca4f3420afe8d7a8a0",
-    "responseSha256": "0f984ca55ad6bb72f02dc9eb47c416a9e81ca9772ac60183940f64e4ef35e2bd"
+    "responseSha256": "8d9c411d20961ca465784c277bcaa56af76321b86d0795a25a88e3e8ce96edac"
   },
   "floorPlanEndpoints.delete": {
     "method": "DELETE",
@@ -1071,7 +1071,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "3eb080d7c30cc2164d89e54be7862cb042648919cb9f87a7aea0d188bb637614",
-    "responseSha256": "9159513047091ec2d4447d247c87165d80f2818de6dd36210eb9938adb4f29a7"
+    "responseSha256": "ff1e46f3a1b8e7434a38d86a9f55e04f16140ea18103d59d3df378e4fa42e0b9"
   },
   "tableEndpoints.get": {
     "method": "GET",
@@ -1082,7 +1082,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "3e0b612c31292a7e5d99f963936d7bf51707e8a28e7a3dc335d8fe90b0fd18f4",
-    "responseSha256": "4dc5861a04f6e0c1cff4a630b46bd7603c03de429b4f2c193ae11868071e6233"
+    "responseSha256": "b128a13b18c522c95d6274f7f89fc9b36ef8eb449ed0a2ab47793ccc6b2bc7a4"
   },
   "tableEndpoints.create": {
     "method": "POST",
@@ -1095,17 +1095,19 @@
         "location",
         "maxCovers",
         "minCovers",
+        "minimumSpendCents",
         "name",
         "priority",
         "shapeMetadata",
         "tableNumber",
+        "upgradeFeeCents",
         "venueId"
       ]
     },
     "configAbsent": true,
     "schemaHeadersAbsent": true,
-    "requestSha256": "090c19b5543eca43239ae239964152ebbfa49b9d1651b1b9692a2ff8a1e8d71a",
-    "responseSha256": "706ebf29c5371c486d531a4a45472d62b834ae2ea72da531c3379a75b375fa93"
+    "requestSha256": "abb4c6982054d5a1aa459451da222fc2e1a426204667e767ad81216ac2675861",
+    "responseSha256": "828cec30bd5b4bfd49ac3b3656f2bebc09421f797b14899ec4a44de141e29923"
   },
   "tableEndpoints.update": {
     "method": "PATCH",
@@ -1120,17 +1122,19 @@
         "location",
         "maxCovers",
         "minCovers",
+        "minimumSpendCents",
         "name",
         "priority",
         "sectionId",
         "shapeMetadata",
-        "tableNumber"
+        "tableNumber",
+        "upgradeFeeCents"
       ]
     },
     "configAbsent": true,
     "schemaHeadersAbsent": true,
-    "requestSha256": "9a9ad76a368c20753fd01ab0cc3ee91bbf3c18c42bdf0c6b0a83e220f9f45764",
-    "responseSha256": "de34ece6f5c9d838e88bf8dc0db899cc99e39f251291b148221fb6a2deb764fc"
+    "requestSha256": "6b27348f8b921efe9397d57ac27b56abe60fa85d0a86d71ceb835d4753239c3a",
+    "responseSha256": "0dc97e0f0fd31dad77a455be204fdb86a63191b06a253ad6412ded6ccf199635"
   },
   "tableEndpoints.updateStatus": {
     "method": "PATCH",
@@ -1142,7 +1146,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "9d222fcfc7b1275754b91bf34ab924079b7621869c4c96694e4b96f00a3b4763",
-    "responseSha256": "1111507ac123cb3594e705bbfa64f23ea5974f4a5e5aee7d71bad9be407a8ff7"
+    "responseSha256": "52e9206accd7a3605f84673ca7cf2b167d574c7766b4cd883041391f88fb5974"
   },
   "tableEndpoints.delete": {
     "method": "DELETE",

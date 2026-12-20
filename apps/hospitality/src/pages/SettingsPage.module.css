@@ -22,6 +22,10 @@
   min-width: 0;
 }
 
+.sectionLabel {
+  margin: 0;
+}
+
 /* ── Field rows ─────────────────────────────── */
 
 .fieldRow {
@@ -38,13 +42,4 @@
 
 .toggleDescription {
   padding-inline-start: calc(var(--rialto-space-2xs) * 13);
-}
-
-/* ── Privacy rows ───────────────────────────── */
-
-.privacyRow {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--rialto-space-md);
 }

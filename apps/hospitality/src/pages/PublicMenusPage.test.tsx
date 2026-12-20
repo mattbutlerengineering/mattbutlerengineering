@@ -4,15 +4,16 @@ import { render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
-const { mockGetBySlug, mockListPublic, mockGetPublic } = vi.hoisted(() => ({
+const { mockGetBySlug, mockGetPublicConfig, mockListPublic, mockGetPublic } = vi.hoisted(() => ({
   mockGetBySlug: vi.fn(),
+  mockGetPublicConfig: vi.fn(),
   mockListPublic: vi.fn(),
   mockGetPublic: vi.fn(),
 }));
 
 vi.mock("../hooks/usePublicApiClient.js", () => ({
   usePublicApiClient: vi.fn(() => ({
-    venues: { getBySlug: mockGetBySlug },
+    venues: { getBySlug: mockGetBySlug, getPublicConfig: mockGetPublicConfig },
     menus: { listPublic: mockListPublic, getPublic: mockGetPublic },
   })),
 }));
@@ -38,6 +39,22 @@ describe("PublicMenusPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockGetBySlug.mockResolvedValue(venue);
+    mockGetPublicConfig.mockResolvedValue({
+      name: venue.name,
+      slug: venue.slug,
+      ianaTimezone: "America/New_York",
+      currencyCode: "USD",
+      operatingHours: null,
+      settings: {},
+      deposit: {
+        enabled: false,
+        depositType: null,
+        amountCents: null,
+        freeCancellationHours: null,
+        lateCancellationFeePercent: null,
+        noShowFeePercent: null,
+      },
+    });
   });
 
   it("lists the venue's active menus as links to each menu", async () => {
@@ -167,5 +184,37 @@ describe("PublicMenusPage", () => {
     mockListPublic.mockRejectedValue(new Error("404"));
     renderPage("/menu/grand");
     expect(await screen.findByRole("heading", { level: 1, name: "Menu not found" })).toBeTruthy();
+  });
+
+  it("wraps the menus page in VenueThemeScope when the venue has a theme (#12872)", async () => {
+    mockListPublic.mockResolvedValue([
+      { id: "m1", name: "Dinner", slug: "dinner", description: "Evening plates", displayOrder: 0 },
+      { id: "m2", name: "Brunch", slug: "brunch", description: null, displayOrder: 1 },
+    ]);
+    mockGetPublicConfig.mockResolvedValue({
+      name: venue.name,
+      slug: venue.slug,
+      ianaTimezone: "America/New_York",
+      currencyCode: "USD",
+      operatingHours: null,
+      settings: {},
+      deposit: {
+        enabled: false,
+        depositType: null,
+        amountCents: null,
+        freeCancellationHours: null,
+        lateCancellationFeePercent: null,
+        noShowFeePercent: null,
+      },
+      theme: { accent: "#7a1f3d", accentHover: "#8c2a4a", source: "manual" },
+    });
+    renderPage();
+    await screen.findByRole("heading", { level: 1, name: "The Grand Table" });
+    await waitFor(() => {
+      const main = screen.getByRole("main");
+      expect((main.parentElement as HTMLElement).style.getPropertyValue("--rialto-accent")).toBe(
+        "#7a1f3d"
+      );
+    });
   });
 });

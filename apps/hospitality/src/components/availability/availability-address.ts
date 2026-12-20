@@ -40,7 +40,7 @@ type AvailabilityView =
   /** `copy` is the set a new one starts as a copy of (`?copy=`); `?from=` is only ever `setup`. */
   | { readonly view: "seasonal"; readonly screen: "new"; readonly copy?: string }
   | { readonly view: "seasonal"; readonly screen: "edit"; readonly scheduleId: string }
-  | { readonly view: "specialDates" }
+  | { readonly view: "specialDates"; readonly editDate?: string }
   | { readonly view: "closures" }
   | {
       readonly view: "calendar";
@@ -166,6 +166,12 @@ const FLOOR_PLANS = `${ROUTE}/floor-plans`;
 
 /** Special dates and holidays, a page of its own (#9944 S2c). */
 const SPECIAL_DATES = `${ROUTE}/special-dates`;
+
+/** The service date `?editDate=` names on Special dates (e.g. from AddSeatingWhatIf, #12873), or `null`. */
+export function readSpecialDatesEditDate(location: { readonly search: string }): string | null {
+  const value = new URLSearchParams(location.search).get("editDate");
+  return value !== null && isDate(value) ? value : null;
+}
 
 /** Closures and pauses, a page of its own. */
 const CLOSURES = `${ROUTE}/closures`;
@@ -341,6 +347,9 @@ export function availabilityPath(target: AvailabilityTarget): string {
   const ownPath = seasonalPath(target) ?? floorPlansPath(target) ?? OWN_PATHS[target.view];
   if (ownPath) {
     if (target.view === "hours" && target.service) params.set("service", target.service);
+    if (target.view === "specialDates" && target.editDate && isDate(target.editDate)) {
+      params.set("editDate", target.editDate);
+    }
     if (target.view === "seasonal" && target.screen === "new" && target.copy) {
       params.set("copy", target.copy);
     }

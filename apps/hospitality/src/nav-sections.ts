@@ -210,3 +210,23 @@ export function buildNavSections(
       : buildOperationalSections(isAdmin, t, options)
   );
 }
+
+/**
+ * The label of the sidebar section that owns the route whose first path segment is `segment`,
+ * so a breadcrumb can name it. Undefined for a route the sidebar doesn't list and for the
+ * unlabeled Home group.
+ */
+export function sectionLabelForSegment(
+  sections: readonly NavSection[],
+  segment: string
+): string | undefined {
+  for (const section of sections) {
+    if (!section.label) continue;
+    const owns = section.items.some(
+      (item) =>
+        item.action.type === "route" && item.action.path.split("/").filter(Boolean)[0] === segment
+    );
+    if (owns) return section.label;
+  }
+  return undefined;
+}

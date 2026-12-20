@@ -10,7 +10,7 @@ import { availabilityService } from "./availability.js";
 import { estimateDuration, bookingWindow, isSlotInBookingWindow } from "./slot-rules.js";
 import { assertBookable } from "./assert-bookable.js";
 import { bookSlot } from "./book-slot.js";
-import { isTableInVenue, loadTableFit } from "./table-venue.js";
+import { isTableInVenue, loadTableFitWithPricing } from "./table-venue.js";
 import { tableCombinationService } from "./table-combination.js";
 import { refused, type Refused } from "./booking-refusal.js";
 import { releaseExpiringHolds } from "./hold-expiry.js";
@@ -36,6 +36,7 @@ function mapPrismaHold(hold: PrismaHold): ReservationHold {
     sessionId: hold.sessionId,
     expiresAt: hold.expiresAt.toISOString(),
     createdAt: hold.createdAt.toISOString(),
+    ...(hold.upgradeFeeCents != null ? { upgradeFeeCents: hold.upgradeFeeCents } : {}),
   };
 }
 
@@ -122,6 +123,9 @@ export const holdService = {
     // Fetch reservations + holds once for both the conflict and pacing pre-checks.
     const { reservations, holds } = await availabilityService.fetchConflictData(venueId, date);
 
+    // Snapshot the upgrade fee ONLY when the guest explicitly requested a table.
+    // "Any table" (tableId omitted) is always free (`null`), even if auto-assigned to a priced table (#12876).
+    let upgradeFeeCents: number | null = null;
     if (selectedTableIds && selectedTableId) {
       const bookingError = assertBookable({
         tableId: selectedTableId,
@@ -138,6 +142,7 @@ export const holdService = {
         return unavailable(bookingError.message);
       }
     } else if (!selectedTableId) {
+      // Auto-assign a table
       const table = await availabilityService.findBestTable(
         venueId,
         date,
@@ -166,9 +171,19 @@ export const holdService = {
         return unavailable("No available tables for this time slot");
       }
     } else {
+      // Pre-check: verify the provided table fits and is free. Pacing is the
+      // availability gate's call (judgeBooking below), so `settings: null`
+      // skips the legacy pacing rule here.
+      const tableFit = await loadTableFitWithPricing(selectedTableId);
       const bookingError = assertBookable({
         tableId: selectedTableId,
-        table: await loadTableFit(selectedTableId),
+        table: tableFit
+          ? {
+              capacity: tableFit.capacity,
+              minCovers: tableFit.minCovers,
+              maxCovers: tableFit.maxCovers,
+            }
+          : undefined,
         window: { startTime, endTime },
         partySize,
         settings: null,
@@ -182,6 +197,9 @@ export const holdService = {
           ? refused({ kind: "party_does_not_fit", detail: bookingError.message })
           : unavailable(bookingError.message);
       }
+
+      upgradeFeeCents =
+        tableFit?.upgradeFeeCents && tableFit.upgradeFeeCents > 0 ? tableFit.upgradeFeeCents : null;
     }
 
     const result = await bookSlot({
@@ -209,6 +227,7 @@ export const holdService = {
             sessionId,
             expiresAt,
             memberWindow,
+            upgradeFeeCents,
           },
         });
       },

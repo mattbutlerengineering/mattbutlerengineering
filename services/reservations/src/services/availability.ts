@@ -396,15 +396,18 @@ async function findBestTable(
   const blocked = loaded ? blockedTableIdsAt(loaded.snapshot, startTime) : new Set<string>();
   const buffer = loaded ? conflictBufferAt(loaded.snapshot, startTime) : undefined;
 
-  return selectBestTable(
-    tables.filter((t) => !blocked.has(t.id)),
-    startTime,
-    endTime,
-    reservations,
-    holds,
-    new Date(),
-    buffer
-  );
+  const candidateTables = tables.filter((t) => !blocked.has(t.id));
+  const now = new Date();
+  // Prefer unpriced tables when auto-assigning ("Any table"), falling back to priced tables only
+  // when every free-to-select table is taken (#12876).
+  const unpriced = candidateTables.filter((t) => (t.upgradeFeeCents ?? 0) === 0);
+  const bestUnpriced =
+    unpriced.length > 0
+      ? selectBestTable(unpriced, startTime, endTime, reservations, holds, now, buffer)
+      : null;
+  if (bestUnpriced) return bestUnpriced;
+
+  return selectBestTable(candidateTables, startTime, endTime, reservations, holds, now, buffer);
 }
 
 async function findBestCombination(

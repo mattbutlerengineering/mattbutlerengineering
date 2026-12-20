@@ -16,8 +16,25 @@
   font-weight: var(--rialto-weight-medium);
 }
 
-.hoursHeading {
-  margin: 0 0 var(--rialto-space-xs);
+.hoursBlock {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rialto-space-xs);
+}
+
+.hoursSummaryBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--rialto-space-xs) var(--rialto-space-md);
+}
+
+.hoursSummaryText {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rialto-space-2xs);
+  min-inline-size: 0;
 }
 
 .hours {

@@ -32,7 +32,19 @@ describe("tableToFormValues", () => {
       sectionId: "",
       isActive: true,
       features: [],
+      upgradeFee: "",
+      minimumSpend: "",
     });
+  });
+
+  it("seeds upgradeFee and minimumSpend from cents as currency amounts (#12876)", () => {
+    const values = tableToFormValues({
+      ...TABLE,
+      upgradeFeeCents: 2500,
+      minimumSpendCents: 15050,
+    });
+    expect(values.upgradeFee).toBe("25");
+    expect(values.minimumSpend).toBe("150.50");
   });
 
   it("seeds the section id, with no section as an empty string", () => {
@@ -145,5 +157,84 @@ describe("buildTableUpdate — features (#12501)", () => {
 
   it("sends an empty set when every tag is cleared", () => {
     expect(buildTableUpdate(initial, { ...initial, features: [] })).toEqual({ features: [] });
+  });
+});
+
+describe("buildTableUpdate — upgrade pricing (#12876)", () => {
+  const initial = tableToFormValues({
+    ...TABLE,
+    upgradeFeeCents: 2500,
+    minimumSpendCents: 15000,
+  });
+
+  it("sends nothing when pricing is unchanged", () => {
+    expect(buildTableUpdate(initial, { ...initial })).toEqual({});
+  });
+
+  it("converts major currency units to exact integer cents without float drift", () => {
+    const blank = tableToFormValues(TABLE);
+    expect(
+      buildTableUpdate(blank, { ...blank, upgradeFee: "19.99", minimumSpend: "150.5" })
+    ).toEqual({
+      upgradeFeeCents: 1999,
+      minimumSpendCents: 15050,
+    });
+  });
+
+  it("clears pricing fields to null when emptied", () => {
+    expect(buildTableUpdate(initial, { ...initial, upgradeFee: "", minimumSpend: "" })).toEqual({
+      upgradeFeeCents: null,
+      minimumSpendCents: null,
+    });
+  });
+
+  it.each(["-5", "abc", "10.123", "21474836.48"])(
+    "omits an invalid USD pricing value %o",
+    (raw) => {
+      const blank = tableToFormValues(TABLE, "USD");
+      expect(
+        buildTableUpdate(blank, { ...blank, upgradeFee: raw, minimumSpend: raw }, "USD")
+      ).toEqual({});
+    }
+  );
+
+  it("handles 0-decimal currencies (JPY) without scaling by 100 and rejects fractional inputs (#12876)", () => {
+    const seeded = tableToFormValues(
+      { ...TABLE, upgradeFeeCents: 1500, minimumSpendCents: 10000 },
+      "JPY"
+    );
+    expect(seeded.upgradeFee).toBe("1500");
+    expect(seeded.minimumSpend).toBe("10000");
+
+    expect(
+      buildTableUpdate(seeded, { ...seeded, upgradeFee: "2000", minimumSpend: "15000" }, "JPY")
+    ).toEqual({
+      upgradeFeeCents: 2000,
+      minimumSpendCents: 15000,
+    });
+
+    // Fractional yen is rejected
+    expect(buildTableUpdate(seeded, { ...seeded, upgradeFee: "1500.5" }, "JPY")).toEqual({});
+    // Postgres INT4 upper bound enforced
+    expect(buildTableUpdate(seeded, { ...seeded, upgradeFee: "2147483648" }, "JPY")).toEqual({});
+  });
+
+  it("handles 3-decimal currencies (KWD) with exact fils conversion (#12876)", () => {
+    const seeded = tableToFormValues(
+      { ...TABLE, upgradeFeeCents: 2500, minimumSpendCents: 12345 },
+      "KWD"
+    );
+    expect(seeded.upgradeFee).toBe("2.500");
+    expect(seeded.minimumSpend).toBe("12.345");
+
+    expect(
+      buildTableUpdate(seeded, { ...seeded, upgradeFee: "3.125", minimumSpend: "20" }, "KWD")
+    ).toEqual({
+      upgradeFeeCents: 3125,
+      minimumSpendCents: 20000,
+    });
+
+    // 4 decimal places rejected for KWD
+    expect(buildTableUpdate(seeded, { ...seeded, upgradeFee: "3.1255" }, "KWD")).toEqual({});
   });
 });

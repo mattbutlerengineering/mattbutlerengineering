@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
+import { useInRouterContext, useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
-import { Card, Select, Skeleton, SkeletonGroup, Text } from "@mattbutlerengineering/rialto";
+import { Button, Card, Select, Skeleton, SkeletonGroup, Text } from "@mattbutlerengineering/rialto";
 import {
   busiestTurnedAwaySlot,
   type CandidateSeating,
@@ -10,14 +11,20 @@ import {
 } from "@mbe/types";
 import { describeApiError } from "../../lib/describe-api-error.js";
 import { useLostDemandWhatIf } from "../../hooks/useLostDemandWhatIf.js";
+import { useVenueFormat } from "../../hooks/useVenueFormat.js";
+import { availabilityPath } from "../availability/availability-address.js";
 import { formatCalendarDate, formatLocalTime } from "../../utils/format.js";
+import { venueDate } from "../../utils/service-day.js";
 import { ErrorRetryBanner } from "../ErrorRetryBanner";
+import { nextDateForWeekday, type ApplySeatingDraft } from "./seating-draft-date.js";
 import styles from "./AddSeatingWhatIf.module.css";
 
 interface AddSeatingWhatIfProps {
   readonly venueId: string | null;
   /** The venue's turned-away counts; the control needs timed demand to pick a starting slot. */
   readonly demand: LostDemand | null | undefined;
+  /** Optional handler invoked when the operator clicks "Apply this seating". Defaults to navigating to Availability Special Dates. */
+  readonly onApplySeating?: (draft: ApplySeatingDraft) => void;
 }
 
 const WEEKDAYS = [0, 1, 2, 3, 4, 5, 6] as const;
@@ -32,6 +39,27 @@ const weekdayName = (locale: string, weekday: number): string =>
   formatCalendarDate(`2026-11-0${weekday + 1}`, { weekday: "long" }, locale);
 
 const clock = (locale: string, minute: number): string => formatLocalTime(hhmm(minute), locale);
+
+function RouterApplyButton({
+  draft,
+  label,
+}: {
+  readonly draft: ApplySeatingDraft;
+  readonly label: string;
+}) {
+  const navigate = useNavigate();
+  return (
+    <Button
+      variant="primary"
+      size="sm"
+      onClick={() =>
+        void navigate(availabilityPath({ view: "specialDates", editDate: draft.date }))
+      }
+    >
+      {label}
+    </Button>
+  );
+}
 
 interface ResultProps {
   readonly result: LostDemandWhatIf;
@@ -71,32 +99,57 @@ function Result({ result, locale, t }: ResultProps) {
 }
 
 /** "Add a seating at…": the server previews the seating and says what it would have caught. */
-export function AddSeatingWhatIf({ venueId, demand }: AddSeatingWhatIfProps) {
+export function AddSeatingWhatIf({ venueId, demand, onApplySeating }: AddSeatingWhatIfProps) {
   const busiest = useMemo(() => (demand ? busiestTurnedAwaySlot(demand) : null), [demand]);
   // No timed demand, nothing to start from, and no request is made.
   if (!venueId || !busiest) return null;
-  return <AddSeatingCard venueId={venueId} busiest={busiest} />;
+  return (
+    <AddSeatingCard
+      key={venueId}
+      venueId={venueId}
+      busiest={busiest}
+      onApplySeating={onApplySeating}
+    />
+  );
 }
 
 function AddSeatingCard({
   venueId,
   busiest,
+  onApplySeating,
 }: {
   readonly venueId: string;
   readonly busiest: CandidateSeating;
+  readonly onApplySeating?: (draft: ApplySeatingDraft) => void;
 }) {
   const { t, i18n } = useTranslation();
   const locale = i18n.language;
+  const format = useVenueFormat();
+  const inRouter = useInRouterContext();
   const [picked, setPicked] = useState<CandidateSeating | null>(null);
   const seating = picked ?? busiest;
   const slot = Math.floor(seating.minute / STEP_MINUTES) * STEP_MINUTES;
+  const time = hhmm(slot);
 
   const { data, isLoading, error, refetch } = useLostDemandWhatIf({
     venueId,
     weekday: seating.weekday,
-    time: hhmm(slot),
+    time,
   });
   const failure = error ? describeApiError(error) : null;
+
+  const [today] = useState(() => venueDate(new Date(), format.timeZone));
+  const draft = useMemo<ApplySeatingDraft>(
+    () => ({
+      weekday: seating.weekday,
+      minute: slot,
+      time,
+      date: nextDateForWeekday(seating.weekday, today),
+    }),
+    [seating.weekday, slot, time, today]
+  );
+
+  const canApply = data?.outcome === "estimated" && (Boolean(onApplySeating) || inRouter);
 
   return (
     <Card title={t("home.whatIf.title")}>
@@ -130,6 +183,17 @@ function AddSeatingCard({
           <Result result={data} locale={locale} t={t} />
         )}
       </div>
+      {canApply ? (
+        <div className={styles.actions}>
+          {onApplySeating ? (
+            <Button variant="primary" size="sm" onClick={() => onApplySeating(draft)}>
+              {t("home.whatIf.apply")}
+            </Button>
+          ) : (
+            <RouterApplyButton draft={draft} label={t("home.whatIf.apply")} />
+          )}
+        </div>
+      ) : null}
       <Text className={styles.note} color="secondary">
         {t("home.whatIf.note")}
       </Text>

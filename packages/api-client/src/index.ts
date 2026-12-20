@@ -61,6 +61,7 @@ export {
   type SubmittedFeedback,
   type ChatReplyRating,
 } from "./feedback.js";
+export { PreServiceNudgesClient } from "./pre-service-nudges.js";
 export {
   ChatConversationsClient,
   type ChatProposalState,
@@ -74,6 +75,7 @@ export type { SystemHealth, ServiceHealth } from "./health.js";
 export { HealthClient } from "./health.js";
 export type {
   ManageReservationData,
+  ManagedDeposit,
   InviteData,
   ProposalData,
   ProposalAcceptResult,
@@ -112,6 +114,7 @@ import { DepositsClient } from "./deposits.js";
 import { HealthClient } from "./health.js";
 import { FeedbackClient } from "./feedback.js";
 import { ChatConversationsClient } from "./chat-conversations.js";
+import { PreServiceNudgesClient } from "./pre-service-nudges.js";
 /**
  * Create a configured API client for the MBE platform
  */
@@ -159,5 +162,6 @@ export function createApiClient(config: {
     health: new HealthClient(client),
     feedback: new FeedbackClient(client),
     chatConversations: new ChatConversationsClient(client),
+    preServiceNudges: new PreServiceNudgesClient(client),
   };
 }

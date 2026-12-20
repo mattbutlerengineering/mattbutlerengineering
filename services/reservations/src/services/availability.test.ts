@@ -1176,6 +1176,42 @@ describe("availabilityService.findBestTable", () => {
 
     expect(result).toBeNull();
   });
+
+  it("prefers unpriced tables over paid-upgrade tables when auto-assigning, falling back when unpriced are taken (#12876)", async () => {
+    const paid = makePrismaTable({ id: "t-paid", priority: 10, upgradeFeeCents: 2500 });
+    const free = makePrismaTable({ id: "t-free", priority: 1, upgradeFeeCents: null });
+    const start = new Date("2026-05-05T18:00:00Z");
+    const end = new Date("2026-05-05T19:15:00Z");
+
+    vi.mocked(prisma.table.findMany).mockResolvedValueOnce([paid, free] as never);
+    vi.mocked(prisma.reservation.findMany).mockResolvedValueOnce([] as never);
+    vi.mocked(prisma.reservationHold.findMany).mockResolvedValueOnce([] as never);
+
+    const preferred = await availabilityService.findBestTable(
+      VENUE_ID,
+      "2026-05-05",
+      start,
+      end,
+      2
+    );
+    expect(preferred?.id).toBe("t-free");
+
+    // When the unpriced table is booked, auto-assign falls back to the priced table.
+    vi.mocked(prisma.table.findMany).mockResolvedValueOnce([paid, free] as never);
+    vi.mocked(prisma.reservation.findMany).mockResolvedValueOnce([
+      {
+        id: "res-1",
+        tableId: "t-free",
+        startTime: start,
+        endTime: end,
+        partySize: 2,
+      },
+    ] as never);
+    vi.mocked(prisma.reservationHold.findMany).mockResolvedValueOnce([] as never);
+
+    const fallback = await availabilityService.findBestTable(VENUE_ID, "2026-05-05", start, end, 2);
+    expect(fallback?.id).toBe("t-paid");
+  });
 });
 
 describe("fetchConflictData", () => {

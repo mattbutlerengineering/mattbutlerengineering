@@ -188,36 +188,36 @@ function PublicBookingPageContent() {
   if (error || !venue) return renderNotFound();
 
   return (
-    <main className={styles.page}>
-      <header className={styles.header}>
-        <PageHeader
-          title={venue.name}
-          description={
-            <>
-              <Text variant="body" color="secondary">
-                {t("publicBooking.tagline")}
-              </Text>
-              {menus && menus.length > 0 ? (
-                <Text variant="body">
-                  <Link className={styles.menuLink} to={`/menu/${venueSlug}`}>
-                    {t("publicMenu.viewMenu")}
-                  </Link>
+    <VenueThemeScope theme={venueConfig?.theme}>
+      <main className={styles.page}>
+        <header className={styles.header}>
+          <PageHeader
+            title={venue.name}
+            description={
+              <>
+                <Text variant="body" color="secondary">
+                  {t("publicBooking.tagline")}
                 </Text>
-              ) : null}
-            </>
-          }
+                {menus && menus.length > 0 ? (
+                  <Text variant="body">
+                    <Link className={styles.menuLink} to={`/menu/${venueSlug}`}>
+                      {t("publicMenu.viewMenu")}
+                    </Link>
+                  </Text>
+                ) : null}
+              </>
+            }
+          />
+        </header>
+
+        <VenueHero
+          name={venue.name}
+          profile={venueConfig?.profile}
+          operatingHours={venue.operatingHours}
+          ianaTimezone={venue.ianaTimezone}
         />
-      </header>
 
-      <VenueHero
-        name={venue.name}
-        profile={venueConfig?.profile}
-        operatingHours={venue.operatingHours}
-        ianaTimezone={venue.ianaTimezone}
-      />
-
-      <div className={styles.widgetWrapper}>
-        <VenueThemeScope theme={venueConfig?.theme}>
+        <div className={styles.widgetWrapper}>
           <BookingWidget
             venueId={venue.id}
             venueSlug={venue.slug}
@@ -232,20 +232,20 @@ function PublicBookingPageContent() {
               activeHoldRef.current = info;
             }}
           />
-        </VenueThemeScope>
-      </div>
-
-      {floorPlanPeek?.enabled && floorPlanPeek.tables.length > 0 ? (
-        <div className={styles.widgetWrapper}>
-          <FloorPlanPeek tables={floorPlanPeek.tables} />
         </div>
-      ) : null}
 
-      <footer className={styles.footer}>
-        <Text variant="caption" color="tertiary" align="center">
-          {t("publicBooking.poweredBy")}
-        </Text>
-      </footer>
-    </main>
+        {floorPlanPeek?.enabled && floorPlanPeek.tables.length > 0 ? (
+          <div className={styles.widgetWrapper}>
+            <FloorPlanPeek tables={floorPlanPeek.tables} />
+          </div>
+        ) : null}
+
+        <footer className={styles.footer}>
+          <Text variant="caption" color="tertiary" align="center">
+            {t("publicBooking.poweredBy")}
+          </Text>
+        </footer>
+      </main>
+    </VenueThemeScope>
   );
 }

@@ -42,6 +42,10 @@ const venueService = {
   getBySlug: vi.fn(),
 } as unknown as DomainServices["venueService"];
 
+const depositService = {
+  getByReservationId: vi.fn().mockResolvedValue(null),
+} as unknown as DomainServices["depositService"];
+
 vi.mock("jose", () => ({
   jwtVerify: vi.fn(),
   createRemoteJWKSet: vi.fn(() => vi.fn()),
@@ -109,7 +113,10 @@ describe("GET /public/v1/reservations/manage", () => {
 
   beforeAll(async () => {
     process.env.AUTH_BYPASS_IN_TESTS = "true";
-    app = await buildApp({ logger: false, services: { reservationService, venueService } });
+    app = await buildApp({
+      logger: false,
+      services: { reservationService, venueService, depositService },
+    });
     await app.ready();
   });
 
@@ -319,6 +326,40 @@ describe("GET /public/v1/reservations/manage", () => {
     });
 
     expect(response.json().data.venueCancellation).toBeNull();
+  });
+
+  it("exposes a guest-safe deposit projection when a deposit exists (#12872)", async () => {
+    const token = generateManageToken("res_1", "jane@example.com");
+    vi.mocked(reservationService.getById).mockResolvedValueOnce(mockReservation as never);
+    vi.mocked(venueService.getById).mockResolvedValueOnce(mockVenue as never);
+    vi.mocked(depositService.getByReservationId).mockResolvedValueOnce({
+      id: "dep_internal",
+      reservationId: "res_1",
+      amountCents: 5000,
+      currency: "usd",
+      status: "held",
+      stripePaymentIntentId: "pi_secret_123",
+      stripeCustomerId: "cus_secret_123",
+      refundAmountCents: null,
+    } as never);
+
+    const response = await app.inject({
+      method: "GET",
+      url: `/public/v1/reservations/manage?token=${token}`,
+      remoteAddress: "10.0.0.2",
+    });
+
+    expect(response.statusCode).toBe(200);
+    const body = response.json();
+    expect(body.data.deposit).toEqual({
+      status: "held",
+      amountCents: 5000,
+      currency: "usd",
+      refundAmountCents: null,
+    });
+    expect(response.body).not.toContain("pi_secret_123");
+    expect(response.body).not.toContain("dep_internal");
+    expect(ManageReservationLookupSchema.safeParse(body.data).success).toBe(true);
   });
 
   it("returns 404 with a code extension when reservation not found", async () => {

@@ -2604,4 +2604,44 @@ describe("calculateDepositAmount", () => {
       expect(serviceCharge).toBe(widgetQuote);
     }
   );
+
+  it("adds table upgradeFeeCents to flat and per_person deposits (#12876)", () => {
+    expect(
+      calculateDepositAmount({ depositType: "flat", depositAmountCents: 2500 }, 4, {
+        tableUpgradeFeeCents: 1500,
+      })
+    ).toBe(4000);
+    expect(
+      calculateDepositAmount({ depositType: "per_person", depositAmountCents: 1000 }, 4, {
+        tableUpgradeFeeCents: 1500,
+      })
+    ).toBe(5500);
+  });
+
+  it("charges only tableUpgradeFeeCents when baseApplies is false (#12876)", () => {
+    expect(
+      calculateDepositAmount({ depositType: "flat", depositAmountCents: 2500 }, 4, {
+        baseApplies: false,
+        tableUpgradeFeeCents: 1500,
+      })
+    ).toBe(1500);
+  });
+
+  it("rejects negative or non-integer tableUpgradeFeeCents (#12876)", () => {
+    expect(() =>
+      calculateDepositAmount({ depositType: "flat", depositAmountCents: 2500 }, 2, {
+        tableUpgradeFeeCents: -100,
+      })
+    ).toThrow(/upgrade/i);
+    expect(() =>
+      calculateDepositAmount({ depositType: "flat", depositAmountCents: 2500 }, 2, {
+        tableUpgradeFeeCents: 12.5,
+      })
+    ).toThrow(/upgrade/i);
+    expect(() =>
+      calculateDepositAmount({ depositType: "flat", depositAmountCents: 2500 }, 2, {
+        tableUpgradeFeeCents: Number.NaN,
+      })
+    ).toThrow(/upgrade/i);
+  });
 });

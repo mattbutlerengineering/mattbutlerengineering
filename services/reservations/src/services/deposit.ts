@@ -1329,12 +1329,33 @@ export { DepositTransitionError };
  * Prisma-raw venue shape callers pass in; the DB column is a Postgres enum
  * (`flat` | `per_person`) so the cast below is safe for real data.
  */
+export interface CalculateDepositAmountOptions {
+  /** Whether the venue's base deposit policy applies (false when only a table upgrade fee is owed). */
+  baseApplies?: boolean;
+  /** Optional flat seat-selection upgrade fee in cents (#12876). */
+  tableUpgradeFeeCents?: number | null;
+}
+
 export function calculateDepositAmount(
   venue: { depositType: string | null; depositAmountCents: number | null },
-  partySize: number
+  partySize: number,
+  options?: CalculateDepositAmountOptions
 ): number {
-  return quoteDeposit(
-    { depositType: venue.depositType as DepositType | null, amountCents: venue.depositAmountCents },
-    partySize
-  );
+  const upgradeFeeCents = options?.tableUpgradeFeeCents ?? 0;
+  if (!Number.isInteger(upgradeFeeCents) || upgradeFeeCents < 0) {
+    throw new Error(
+      `Invalid table upgrade fee: tableUpgradeFeeCents must be a non-negative integer (got ${upgradeFeeCents})`
+    );
+  }
+  const baseApplies = options?.baseApplies ?? true;
+  const baseAmountCents = baseApplies
+    ? quoteDeposit(
+        {
+          depositType: venue.depositType as DepositType | null,
+          amountCents: venue.depositAmountCents,
+        },
+        partySize
+      )
+    : 0;
+  return baseAmountCents + upgradeFeeCents;
 }

@@ -1,4 +1,8 @@
 import { TABLE_FEATURES, type Table, type TableFeature, type UpdateTableRequest } from "@mbe/types";
+import { currencyMinorUnits } from "../../utils/format.js";
+
+/** Postgres INT4 max — matches `CreateTableBodySchema` / `UpdateTableBodySchema` (#12876). */
+const MAX_TABLE_PRICING_MINOR_UNITS = 2_147_483_647;
 
 /**
  * Form state for the floor-plan editor's table-details form.
@@ -19,10 +23,14 @@ export interface TableDetailsFormValues {
   isActive: boolean;
   /** Seat tags, in canonical `TABLE_FEATURES` order. */
   features: TableFeature[];
+  /** Optional upgrade fee in major currency units (e.g. "25" or "25.50"); empty = none. */
+  upgradeFee: string;
+  /** Optional minimum spend in major currency units (e.g. "150"); empty = none. */
+  minimumSpend: string;
 }
 
 /** Seeds form state from a table. Absent optional fields become empty strings. */
-export function tableToFormValues(table: Table): TableDetailsFormValues {
+export function tableToFormValues(table: Table, currency: string = "USD"): TableDetailsFormValues {
   return {
     name: table.name,
     tableNumber: table.tableNumber ?? "",
@@ -38,6 +46,8 @@ export function tableToFormValues(table: Table): TableDetailsFormValues {
     sectionId: table.sectionId ?? "",
     isActive: table.isActive,
     features: TABLE_FEATURES.filter((feature) => table.features?.includes(feature)),
+    upgradeFee: centsToCurrencyInput(table.upgradeFeeCents, currency),
+    minimumSpend: centsToCurrencyInput(table.minimumSpendCents, currency),
   };
 }
 
@@ -50,7 +60,8 @@ export function tableToFormValues(table: Table): TableDetailsFormValues {
  */
 export function buildTableUpdate(
   initial: TableDetailsFormValues,
-  current: TableDetailsFormValues
+  current: TableDetailsFormValues,
+  currency: string = "USD"
 ): UpdateTableRequest {
   const changes: UpdateTableRequest = {};
 
@@ -78,6 +89,16 @@ export function buildTableUpdate(
   const maxCovers = changedPositiveInt(initial.maxCovers, current.maxCovers);
   if (maxCovers !== null) changes.maxCovers = maxCovers;
 
+  const upgradeFeeCents = changedOptionalCents(initial.upgradeFee, current.upgradeFee, currency);
+  if (upgradeFeeCents !== undefined) changes.upgradeFeeCents = upgradeFeeCents;
+
+  const minimumSpendCents = changedOptionalCents(
+    initial.minimumSpend,
+    current.minimumSpend,
+    currency
+  );
+  if (minimumSpendCents !== undefined) changes.minimumSpendCents = minimumSpendCents;
+
   return changes;
 }
 
@@ -97,4 +118,46 @@ export function parsePositiveInt(raw: string): number | null {
   if (!/^\d+$/.test(trimmed)) return null;
   const parsed = Number(trimmed);
   return parsed >= 1 ? parsed : null;
+}
+
+/** Formats minor units into major currency units for a numeric input (empty string when unset). */
+function centsToCurrencyInput(cents: number | null | undefined, currency: string = "USD"): string {
+  if (cents == null) return "";
+  const decimals = currencyMinorUnits(currency);
+  if (decimals === 0) return String(cents);
+  const factor = 10 ** decimals;
+  return cents % factor === 0 ? String(cents / factor) : (cents / factor).toFixed(decimals);
+}
+
+/**
+ * Parses an optional non-negative currency input (up to `currency`'s minor-unit decimal places,
+ * capped at Postgres INT4 max) to exact integer minor units. Returns `null` when cleared/empty,
+ * or `"invalid"` for negatives, letters, excess decimals, or overflow.
+ */
+export function parseCurrencyInputToCents(
+  raw: string,
+  currency: string = "USD"
+): number | null | "invalid" {
+  const trimmed = raw.trim();
+  if (trimmed === "") return null;
+  const decimals = currencyMinorUnits(currency);
+  const pattern = decimals === 0 ? /^\d+$/ : new RegExp(`^\\d+(?:\\.\\d{1,${decimals}})?$`);
+  if (!pattern.test(trimmed)) return "invalid";
+  const [wholePart, fracPart = ""] = trimmed.split(".");
+  const factor = 10 ** decimals;
+  const minor =
+    Number(wholePart) * factor + (decimals > 0 ? Number(fracPart.padEnd(decimals, "0")) : 0);
+  return Number.isSafeInteger(minor) && minor >= 0 && minor <= MAX_TABLE_PRICING_MINOR_UNITS
+    ? minor
+    : "invalid";
+}
+
+function changedOptionalCents(
+  initial: string,
+  current: string,
+  currency: string
+): number | null | undefined {
+  if (current.trim() === initial.trim()) return undefined;
+  const parsed = parseCurrencyInputToCents(current, currency);
+  return parsed === "invalid" ? undefined : parsed;
 }

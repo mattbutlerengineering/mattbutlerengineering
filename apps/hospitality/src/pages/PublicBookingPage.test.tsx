@@ -101,8 +101,20 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
     <As>{children}</As>
   ),
   Stack: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
-  Button: ({ children, onClick }: { children?: ReactNode; onClick?: () => void }) => (
-    <button onClick={onClick}>{children}</button>
+  Button: ({
+    children,
+    onClick,
+    "aria-expanded": ariaExpanded,
+    "aria-controls": ariaControls,
+  }: {
+    children?: ReactNode;
+    onClick?: () => void;
+    "aria-expanded"?: boolean;
+    "aria-controls"?: string;
+  }) => (
+    <button onClick={onClick} aria-expanded={ariaExpanded} aria-controls={ariaControls}>
+      {children}
+    </button>
   ),
   EmptyState: ({
     heading,
@@ -536,29 +548,38 @@ describe("PublicBookingPage", () => {
     });
   });
 
-  describe("venue theme (#11823)", () => {
-    it("applies the venue's theme vars around the booking widget", async () => {
-      mockGetBySlug.mockResolvedValue(mockVenue);
+  describe("venue theme (#11823, #12872)", () => {
+    it("applies the venue's theme vars around the entire public page (header, hero, and widget)", async () => {
+      mockGetBySlug.mockResolvedValue({
+        ...mockVenue,
+        operatingHours: { monday: { open: "17:00", close: "22:00" } },
+      });
       mockGetPublicConfig.mockResolvedValue({
         ...mockVenueConfig,
+        profile: { description: "Handmade pasta." },
         theme: { accent: "#7a1f3d", accentHover: "#8c2a4a", source: "manual" },
       });
       renderPage();
 
-      const widget = await screen.findByTestId("booking-widget");
+      await screen.findByTestId("booking-widget");
+      const main = screen.getByRole("main");
       await waitFor(() => {
-        expect(
-          (widget.parentElement as HTMLElement).style.getPropertyValue("--rialto-accent")
-        ).toBe("#7a1f3d");
+        expect((main.parentElement as HTMLElement).style.getPropertyValue("--rialto-accent")).toBe(
+          "#7a1f3d"
+        );
       });
+      expect(main.contains(screen.getByRole("heading", { level: 1 }))).toBe(true);
+      expect(main.contains(screen.getByTestId("venue-hero"))).toBe(true);
+      expect(main.contains(screen.getByTestId("booking-widget"))).toBe(true);
     });
 
-    it("leaves stock rialto around the widget when the venue has no theme", async () => {
+    it("leaves stock rialto around the page when the venue has no theme", async () => {
       mockGetBySlug.mockResolvedValue(mockVenue);
       renderPage();
 
-      const widget = await screen.findByTestId("booking-widget");
-      expect((widget.parentElement as HTMLElement).style.getPropertyValue("--rialto-accent")).toBe(
+      await screen.findByTestId("booking-widget");
+      const main = screen.getByRole("main");
+      expect((main.parentElement as HTMLElement).style.getPropertyValue("--rialto-accent")).toBe(
         ""
       );
     });
@@ -570,7 +591,7 @@ describe("PublicBookingPage", () => {
       tuesday: { open: "17:00", close: "22:00" },
     };
 
-    it("shows the venue's profile and hours above the booking widget", async () => {
+    it("shows the venue's profile and collapsed hours disclosure above the booking widget", async () => {
       mockGetBySlug.mockResolvedValue({ ...mockVenue, operatingHours: hours });
       mockGetPublicConfig.mockResolvedValue({
         ...mockVenueConfig,
@@ -592,6 +613,8 @@ describe("PublicBookingPage", () => {
       });
       expect(screen.getByRole("link", { name: /Get directions/ })).toBeInTheDocument();
       expect(screen.getByRole("link", { name: /Visit website/ })).toBeInTheDocument();
+      expect(screen.queryByRole("list", { name: "Hours" })).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: /all hours/i }));
       expect(screen.getByRole("list", { name: "Hours" })).toBeInTheDocument();
       expect(screen.getByTestId("booking-widget")).toBeInTheDocument();
     });
