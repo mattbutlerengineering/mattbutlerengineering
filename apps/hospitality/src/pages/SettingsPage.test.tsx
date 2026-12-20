@@ -57,6 +57,9 @@ vi.mock("../components/venue-profile/VenueProfileCard.js", () => ({
   VenueProfileCard: () => <div data-testid="venue-profile-card" />,
 }));
 
+vi.mock("../components/golden-hour/experience-settings.js", () => ({
+  ExperienceSettings: () => <div data-testid="experience-settings" />,
+}));
 vi.mock("../components/venue-table-choice/GuestTableChoiceCard.js", () => ({
   GuestTableChoiceCard: () => <div data-testid="guest-table-choice-card" />,
 }));

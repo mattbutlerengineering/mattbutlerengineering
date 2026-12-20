@@ -1,3 +1,5 @@
+import { configured, eligible } from "./golden-hour.js";
+import type { Opening } from "@mbe/types";
 import { serviceLog } from "./service-log.js";
 
 import { shadowTally } from "./shadow-summary.js";
@@ -76,6 +78,7 @@ export interface ListingOptions {
 
 /** One date for the guest: its slots plus what to tell them when there are none. */
 export interface DayAvailability {
+  openings?: Opening[];
   slots: TimeSlot[];
   closure?: AvailabilityClosure;
   bookingPaused?: BookingPaused;
@@ -276,7 +279,43 @@ async function getDayAvailability(
           serviceNames: names,
           now,
         });
+  const openings: Opening[] = [];
+  if (durationOverride === undefined && !options.partySizeBounds) {
+    for (const experience of configured(loaded.venueSettings)) {
+      if (partySize < experience.minPartySize || partySize > experience.maxPartySize) continue;
+      const shorter = {
+        ...loaded,
+        snapshot: withDuration(loaded.snapshot, partySize, experience.durationMinutes),
+      };
+      for (const slot of listDay(
+        shorter,
+        venueId,
+        date,
+        partySize,
+        now,
+        options.member,
+        options.logger
+      ).offered) {
+        if (!slot.available || !eligible(experience, slot.minute, partySize)) continue;
+        const standard = offered.find((other) => +other.start === +slot.start);
+        if (!standard) continue;
+        for (const table of slot.tables) {
+          if (standard.tables.some((t) => t.id === table.id)) continue;
+          openings.push({
+            experience,
+            partySize,
+            tableId: table.id,
+            table: table.name,
+            time: slot.start.toISOString(),
+            end: new Date(+slot.start + experience.durationMinutes * 60000).toISOString(),
+            buffer: conflictBufferAt(loaded.snapshot, slot.start)?.forNew ?? 0,
+          });
+        }
+      }
+    }
+  }
   return {
+    ...(openings.length ? { openings } : {}),
     slots: offered.map((slot) => toTimeSlot(slot, names, bounds)),
     ...notices,
     ...(waitlistTimes.length > 0 ? { waitlistTimes } : {}),

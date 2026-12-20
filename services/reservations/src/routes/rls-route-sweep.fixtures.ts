@@ -5,6 +5,7 @@ import type { FastifyInstance, InjectOptions, LightMyRequestResponse } from "fas
 import {
   ACCESS_TOKENS_PREFIX,
   CURRENT_ACCESS_TOKEN_PATH,
+  AVAILABILITY_PREFIX,
   AVAILABILITY_CONFIG_PREFIX,
   ClosureSummariesSchema,
   autopilotProposalsEndpoints,
@@ -1088,6 +1089,9 @@ const HOLIDAY_DECISIONS_BASE = (venueId: string): string =>
   `${AVAILABILITY_CONFIG_PREFIX}/${venueId}/availability/holiday-decisions`;
 
 const availabilityFixtures: Record<string, RouteFixture> = {
+  "GET /api/v1/availability/:venueId/golden-hour": okAvailabilityByParam(
+    (venueId) => `${AVAILABILITY_PREFIX}/${venueId}/golden-hour?date=2026-10-01&partySize=2`
+  ),
   "GET /api/v1/availability/:venueId": okAvailabilityByParam(
     (venueId) => `/api/v1/availability/${venueId}?date=2026-10-01&partySize=2`
   ),

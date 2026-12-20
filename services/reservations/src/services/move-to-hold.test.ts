@@ -1,3 +1,4 @@
+import { Prisma } from "../generated/prisma/index.js";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 vi.mock("./database.js", async () => {
@@ -124,6 +125,7 @@ describe("moveReservationToHold", () => {
     const arg = tx.reservation.update.mock.calls[0]![0];
     expect(arg.where).toEqual({ id: "res-1" });
     expect(arg.data).toEqual({
+      experience: Prisma.DbNull,
       date: hold.date,
       startTime: hold.startTime,
       endTime: hold.endTime,

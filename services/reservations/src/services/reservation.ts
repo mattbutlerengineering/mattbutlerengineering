@@ -13,7 +13,7 @@ import {
 } from "@mbe/types";
 import type { SoftLimit } from "@mbe/availability";
 import { paginate, toPaginationMeta, isPrismaNotFound } from "@mbe/database";
-import type { Prisma } from "../generated/prisma/index.js";
+import { Prisma } from "../generated/prisma/index.js";
 import { prisma } from "./database.js";
 import { inVenueTransaction } from "./in-venue-transaction.js";
 import { assumeAppRole } from "./assume-app-role.js";
@@ -763,6 +763,13 @@ export const reservationService = {
     // the modify route routes cancellations through cancel() — so a plain
     // update (no status CAS) is correct here.
     const updateData = {
+      // A changed stay no longer represents the opening the guest accepted.
+      ...(existing.experience &&
+      (+startTime !== +existing.startTime ||
+        +endTime !== +existing.endTime ||
+        date !== toDateString(existing.date))
+        ? { experience: Prisma.DbNull }
+        : {}),
       ...(data.date !== undefined && { date: new Date(data.date) }),
       ...(data.startTime !== undefined && { startTime: new Date(data.startTime) }),
       ...(data.endTime !== undefined && { endTime: new Date(data.endTime) }),

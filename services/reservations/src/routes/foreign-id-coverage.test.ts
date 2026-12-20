@@ -57,6 +57,16 @@ const CLOSURE_REFERENCES = {
 } as const;
 
 const FOREIGN_ID_GUARDS: Readonly<Record<string, Guard>> = {
+  "GET /public/v1/venues/:slug/availability query.experienceId": { none: "filter only" },
+  "POST /public/v1/venues/:slug/holds body.experienceId": {
+    guard: "holdService.create selects only offers calculated for the slug's venue",
+    provenBy: "services/hold.test.ts",
+  },
+  "PATCH /api/v1/tables/:id/status body.reservationId": {
+    guard:
+      "tableService.updateStatus checks the confirmed reservation against the table and its venue before seating",
+    provenBy: "services/table.test.ts",
+  },
   // Deposits: the venue is resolved from the reservation itself.
   "GET /api/v1/deposits query.reservationId": { none: "is the scope" },
   "POST /api/v1/deposits body.reservationId": { none: "is the scope" },
@@ -302,7 +312,7 @@ function entityIdFields(spec: OpenApiSpec) {
   return [...new Set(found)].sort();
 }
 
-const EXPECTED_FIELD_COUNT = 55;
+const EXPECTED_FIELD_COUNT = 58;
 
 describe("entityIdFields", () => {
   const spec = {

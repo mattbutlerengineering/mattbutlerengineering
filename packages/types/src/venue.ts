@@ -1,3 +1,4 @@
+import type { Experience } from "./golden-hour.js";
 import type { BookingExperience, VenueProfile, VenueTheme } from "./schemas/venue.js";
 
 export interface VenueGroup {
@@ -85,6 +86,7 @@ export interface DurationRule {
 }
 
 export interface VenueSettings {
+  goldenHourExperiences?: Experience[];
   defaultReservationDuration?: number; // minutes
   maxPartySize?: number;
   /** Contact phone number shown to guests whose party exceeds maxPartySize (#4979). */

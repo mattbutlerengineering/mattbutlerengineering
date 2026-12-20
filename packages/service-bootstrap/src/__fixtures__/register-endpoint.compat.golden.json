@@ -897,12 +897,12 @@
     "url": "/public/v1/venues/:slug/availability",
     "request": {
       "params": ["slug"],
-      "querystring": ["date", "partySize", "time"]
+      "querystring": ["date", "experienceId", "partySize", "time"]
     },
     "configAbsent": true,
     "schemaHeadersAbsent": true,
-    "requestSha256": "cff7c55142fdfdb81eabd489ac07c48f4f5ff0d184263f8124ad80c0c62a35ed",
-    "responseSha256": "e89ce3d653edcf2b928d5e74f3f98271f6e6edbcd119baab047a5f8babe00465"
+    "requestSha256": "7060bd83f34cecd1960198bbf3b0716d303df20ca7e68607ed9c2c0197d018b7",
+    "responseSha256": "7d95c4e33c177bf9bcec36112728951027e41c215859987995fe129426561b6e"
   },
   "briefingEndpoints.list": {
     "method": "GET",
@@ -1141,11 +1141,11 @@
     "url": "/api/v1/tables/:id/status",
     "request": {
       "params": ["id"],
-      "body": ["status"]
+      "body": ["reservationId", "status"]
     },
     "configAbsent": true,
     "schemaHeadersAbsent": true,
-    "requestSha256": "9d222fcfc7b1275754b91bf34ab924079b7621869c4c96694e4b96f00a3b4763",
+    "requestSha256": "3c00885bb00314be00c4764a88a47687bbd1eacce325df3780640e4ccbebe11d",
     "responseSha256": "52e9206accd7a3605f84673ca7cf2b167d574c7766b4cd883041391f88fb5974"
   },
   "tableEndpoints.delete": {

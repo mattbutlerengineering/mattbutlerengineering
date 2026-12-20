@@ -24,6 +24,7 @@ vi.mock("../session-runner.js", () => ({
 
 import { execFile } from "node:child_process";
 import type { AgentAdapter, AdapterConfig, AdapterResult } from "../cli-adapter.js";
+import { AgyAdapter } from "../adapters/agy-adapter.js";
 import { OmpCliAdapter } from "../adapters/omp-adapter.js";
 import { OpenCodeAdapter } from "../adapters/opencode-adapter.js";
 import { ClaudeAdapter } from "../adapters/claude-adapter.js";
@@ -89,6 +90,7 @@ describe("AgentAdapter interface — contract shape", () => {
   });
 
   const adapters: ReadonlyArray<readonly [string, () => AgentAdapter]> = [
+    ["AgyAdapter", () => new AgyAdapter()],
     ["OmpCliAdapter", () => new OmpCliAdapter()],
     ["OpenCodeAdapter", () => new OpenCodeAdapter()],
     ["ClaudeAdapter", () => new ClaudeAdapter()],

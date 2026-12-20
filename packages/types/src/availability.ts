@@ -1,6 +1,7 @@
 import type { Occasion, SeatingPreference } from "./reservation.js";
 
 export interface TimeSlot {
+  experience?: { id: string; name: string; end: string };
   time: string; // ISO 8601 datetime
   available: boolean;
   tables?: AvailableTable[];
@@ -79,6 +80,8 @@ export interface ReservationHold {
 }
 
 export interface CreateHoldRequest {
+  experienceId?: string;
+  acceptedDeparture?: string;
   venueId: string;
   date: string; // YYYY-MM-DD
   time: string; // ISO 8601 datetime

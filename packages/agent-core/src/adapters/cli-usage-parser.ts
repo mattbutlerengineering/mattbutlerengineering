@@ -383,3 +383,64 @@ export function extractOmpError(stdout: string): string | undefined {
   }
   return message;
 }
+
+// ── Antigravity CLI (`agy -p --output-format json`) ──────────────────
+//
+// Emits a single JSON object at the end of the run:
+//   { conversation_id, status, response, duration_seconds, num_turns,
+//     usage: { input_tokens, output_tokens, thinking_tokens,
+//              cache_read_tokens, total_tokens } }
+// Antigravity reports turns and tokens without a USD spend figure, so
+// `costUsd` is intentionally left undefined (cost basis `"none"`).
+
+const AgyTokenUsageSchema = z.object({
+  input_tokens: z.number().optional(),
+  output_tokens: z.number().optional(),
+  cache_read_tokens: z.number().optional(),
+});
+
+const AgyJsonOutputSchema = z.object({
+  status: z.string().optional(),
+  response: z.string().optional(),
+  error: z.string().optional(),
+  num_turns: z.number().optional(),
+  usage: AgyTokenUsageSchema.optional(),
+});
+
+export function parseAgyUsage(stdout: string): CliUsage {
+  const parsed = AgyJsonOutputSchema.safeParse(safeJsonParse(stdout.trim()));
+  if (!parsed.success) return {};
+
+  const { num_turns: numTurns, usage } = parsed.data;
+  const hasTokens =
+    usage !== undefined &&
+    (usage.input_tokens !== undefined ||
+      usage.output_tokens !== undefined ||
+      usage.cache_read_tokens !== undefined);
+
+  return {
+    ...(numTurns !== undefined ? { numTurns } : {}),
+    ...(hasTokens && usage
+      ? {
+          tokenUsage: {
+            inputTokens: (usage.input_tokens ?? 0) + (usage.cache_read_tokens ?? 0),
+            outputTokens: usage.output_tokens ?? 0,
+          },
+        }
+      : {}),
+  };
+}
+
+/** Recovers Antigravity CLI's structured error text when `status` is not `"SUCCESS"`. */
+export function extractAgyError(stdout: string): string | undefined {
+  const parsed = AgyJsonOutputSchema.safeParse(safeJsonParse(stdout.trim()));
+  if (!parsed.success || parsed.data.status === "SUCCESS") return undefined;
+  return parsed.data.error ?? parsed.data.response ?? parsed.data.status;
+}
+
+/** Recovers Antigravity CLI's final `response` text from a successful run. */
+export function extractAgyResultText(stdout: string): string | undefined {
+  const parsed = AgyJsonOutputSchema.safeParse(safeJsonParse(stdout.trim()));
+  if (!parsed.success || parsed.data.status !== "SUCCESS") return undefined;
+  return parsed.data.response;
+}

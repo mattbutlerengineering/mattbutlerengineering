@@ -1,7 +1,7 @@
 import { formatHourLabel } from "../../utils/format.js";
 import { useMemo, useState, useEffect, useRef, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
-import type { AutopilotMove, Reservation, Table, TableStatus } from "@mbe/types";
+import type { Opening, AutopilotMove, Reservation, Table, TableStatus } from "@mbe/types";
 import { partyName } from "./autopilot-party.js";
 import { GhostBlock } from "./GhostBlock.js";
 import { ReservationBlock } from "./ReservationBlock";
@@ -55,6 +55,7 @@ export interface TimelineGridProps {
   /** The table whose status change is in flight — its trigger is disabled and gold. */
   pendingTableId?: string | null;
   /** Autopilot's suggested moves, drawn as ghost blocks at their target table. Never bookings. */
+  openings?: readonly Opening[];
   ghosts?: readonly AutopilotMove[];
 }
 
@@ -107,6 +108,7 @@ export function TimelineGrid({
   bottomInset,
   emptyNight,
   pendingTableId,
+  openings,
   ghosts,
 }: TimelineGridProps) {
   const fmt = useVenueFormat();
@@ -351,6 +353,30 @@ export function TimelineGrid({
                   );
                 })}
 
+                {openings
+                  ?.filter((o) => o.tableId === table.id)
+                  .map((o) => (
+                    <div
+                      className={styles.opening}
+                      key={o.time}
+                      title={
+                        o.experience.name +
+                        " · " +
+                        fmt.formatTime(o.time) +
+                        " – " +
+                        fmt.formatTime(o.end)
+                      }
+                      style={computeReservationLayout(o.time, o.end, {
+                        startHour,
+                        hourWidth,
+                        isMobile,
+                        serviceDate: date,
+                        timeZone,
+                      })}
+                    >
+                      {o.experience.name}
+                    </div>
+                  ))}
                 {(ghosts ?? [])
                   .filter((ghost) => ghost.toTableId === table.id)
                   .map((ghost) => (

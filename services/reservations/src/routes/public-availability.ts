@@ -119,7 +119,7 @@ export const publicAvailabilityRoutes: FastifyPluginAsync = async (fastify) => {
       },
       async (request, reply) => {
         const { slug } = request.params;
-        const { date, partySize, time } = request.query;
+        const { date, partySize, time, experienceId } = request.query;
 
         // ADR-026 §3.3 item 3: resolve via the SECURITY DEFINER function, then
         // run the rest of the lookup (venue re-fetch + slot generation) inside
@@ -148,14 +148,19 @@ export const publicAvailabilityRoutes: FastifyPluginAsync = async (fastify) => {
             .send(createProblemDetails(400, "Invalid Party Size", partySizeResult.error));
         }
 
-        const { slots, demand, waitlistTimes, ...notices } =
-          await availabilityService.getDayAvailability(
-            venue.id,
-            date,
-            partySizeResult.value,
-            undefined,
-            { logger: request.log, member: (await verifiedMember(request, venue.id)) !== null }
-          );
+        const {
+          slots,
+          demand,
+          openings = [],
+          waitlistTimes,
+          ...notices
+        } = await availabilityService.getDayAvailability(
+          venue.id,
+          date,
+          partySizeResult.value,
+          undefined,
+          { logger: request.log, member: (await verifiedMember(request, venue.id)) !== null }
+        );
 
         const open = slots.filter((s) => s.available);
 
@@ -180,10 +185,29 @@ export const publicAvailabilityRoutes: FastifyPluginAsync = async (fastify) => {
           }
         }
 
+        // Count one impression per distinct offer, regardless of how many tables fit.
+        const offers = new Map(
+          openings
+            .filter((o) => !experienceId || o.experience.id === experienceId)
+            .map(({ time, end, experience: { id, name } }) => [
+              JSON.stringify([id, time]),
+              { time, available: true, experience: { id, name, end } },
+            ])
+        );
+        if (offers.size)
+          request.log.info(
+            {
+              venueId: venue.id,
+              date,
+              offers: [...offers.values()].map((o) => ({ id: o.experience.id, time: o.time })),
+            },
+            "experience_offers"
+          );
         return {
-          data: open,
+          data: experienceId ? [] : open,
+          ...(offers.size ? { offers: [...offers.values()] } : {}),
           ...notices,
-          ...(waitlistTimes && waitlistTimes.length > 0 ? { waitlistTimes } : {}),
+          ...(waitlistTimes?.length ? { waitlistTimes } : {}),
         };
       }
     ),
