@@ -2,6 +2,8 @@
 name: ship-pr
 description: "Runs the full merge boundary on one open PR — fast-path decision, CI-gate classification, specialist and universal review, then merge — via the implement-queue profile's hooks, outside the queue loop. Invoke with /ship-pr <N> [--ready]."
 user-invocable: true
+disable-model-invocation: true
+argument-hint: "<PR> [--ready]"
 ---
 
 # /ship-pr
@@ -45,8 +47,8 @@ step on anything but a clean pass.
    the PR, no review is dispatched, and nothing is merged.
 
    Only once holds clear, and only if `--ready` was passed, confirm the
-   draft's `ci.yml` run exists (`gh run list --branch <branch> --event
-pull_request`), then run `gh pr ready <N>`. A same-second ready leaves
+   draft's `ci.yml` run exists (`gh run list --branch <branch> --event pull_request`),
+   then run `gh pr ready <N>`. A same-second ready leaves
    `CI Gate` `BLOCKED`; recover with `gh pr update-branch <N>` (#10282).
 
 2. **Fast-path decision.**

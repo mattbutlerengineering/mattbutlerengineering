@@ -21,7 +21,6 @@ const SITES = [
     file: ".claude/implement-queue.md",
     markers: ["gh pr merge <N> --auto --squash --delete-branch --match-head-commit"],
   },
-  { file: "docs/routines/mbe-daily-issue.md", markers: ["gh api -X PUT"] },
   {
     file: "docs/routines/mbe-feature-drain.md",
     markers: ["Merge with REST", "squash-merge through REST"],

@@ -2,6 +2,8 @@
 name: ideate
 description: "Advances the ideation batch (vetoes, decompose past the veto window, completion sweep); once it is complete, files 4-5 new feature proposals grounded in PRODUCT.md. Invoke with /ideate; runs daily in the mbe-morning routine."
 user-invocable: true
+disable-model-invocation: true
+argument-hint: "[--dry-run]"
 ---
 
 # Ideate

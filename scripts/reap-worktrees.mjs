@@ -140,6 +140,7 @@ import { fileURLToPath } from "node:url";
 import {
   findHoldReason,
   isMergedHead,
+  isTipInMergedHead,
   readBranchTip,
   readHoldSignals,
 } from "./reap-worktree-holds.mjs";
@@ -267,9 +268,17 @@ export function decideWorktreeReap(worktree) {
   // A merged PR whose head is the local tip means the commits are preserved
   // server-side, bounding even a mistimed removal to inconvenience.
   if (worktree.hasMergedPr !== true) {
+    if (worktree.includeClosed === true && worktree.hasClosedPr === true) {
+      const closedHold = findHoldReason(worktree);
+      return closedHold
+        ? { eligible: false, reason: closedHold }
+        : { eligible: true, reason: "eligible-closed-pr" };
+    }
     return { eligible: false, reason: "no-merge-evidence" };
   }
-  if (!isMergedHead(worktree.tipOid, worktree.mergedHeadOids)) {
+  const tipMerged =
+    worktree.tipInMergedHead === true || isMergedHead(worktree.tipOid, worktree.mergedHeadOids);
+  if (!tipMerged) {
     return { eligible: false, reason: "tip-not-merged-head" };
   }
   const holdReason = category === "hand-created" ? findHoldReason(worktree) : null;
@@ -378,6 +387,28 @@ function listWorktrees({ cwd = process.cwd(), exec = execFileSync } = {}) {
  * @param {{exec?: Function}} [opts]
  * @returns {boolean}
  */
+function listBranchPrsViaRest(branch, state, { exec }) {
+  try {
+    const repo = exec("gh", ["repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner"], {
+      encoding: "utf8",
+    }).trim();
+    if (!repo || !repo.includes("/")) return null;
+    const owner = repo.split("/")[0];
+    const raw = exec(
+      "gh",
+      [
+        "api",
+        `repos/${repo}/pulls?state=${state}&head=${encodeURIComponent(`${owner}:${branch}`)}&per_page=100`,
+      ],
+      { encoding: "utf8" }
+    );
+    const prs = JSON.parse(raw);
+    return Array.isArray(prs) ? prs : null;
+  } catch {
+    return null;
+  }
+}
+
 export function hasOpenPrForBranch(branch, { exec = execFileSync } = {}) {
   if (!branch) return true;
   try {
@@ -391,46 +422,57 @@ export function hasOpenPrForBranch(branch, { exec = execFileSync } = {}) {
     const prs = JSON.parse(raw);
     return Array.isArray(prs) && prs.length > 0;
   } catch {
+    const restPrs = listBranchPrsViaRest(branch, "open", { exec });
+    if (restPrs !== null) return restPrs.length > 0;
     return true;
   }
 }
 
-/** Side effect: the merged PRs of `branch`; empty on any error. */
-function listMergedPrs(branch, { exec }) {
+/** Side effect: all PRs of `branch` (merged or closed); null on any error. */
+function listBranchPrsAll(branch, { exec }) {
   if (!branch) return [];
   try {
     const raw = exec(
       "gh",
-      ["pr", "list", "--head", branch, "--state", "all", "--json", "number,mergedAt,headRefOid"],
+      [
+        "pr",
+        "list",
+        "--head",
+        branch,
+        "--state",
+        "all",
+        "--json",
+        "number,mergedAt,headRefOid,state",
+      ],
       { encoding: "utf8" }
     );
     const prs = JSON.parse(raw);
-    return Array.isArray(prs) ? prs.filter((pr) => pr.mergedAt != null) : [];
+    return Array.isArray(prs) ? prs : [];
   } catch {
-    return [];
+    const restPrs = listBranchPrsViaRest(branch, "all", { exec });
+    if (restPrs === null) return [];
+    return restPrs.map((pr) => ({
+      number: pr.number,
+      mergedAt: pr.merged_at ?? null,
+      headRefOid: pr.head?.sha,
+      state: (pr.state || "").toUpperCase(),
+    }));
   }
 }
 
-/**
- * Side effect (#4122, #11411): merged-PR evidence plus the local tip it has to
- * match. `hasMergedPr` is true only when GitHub reports a PR for `branch` with
- * a non-null `mergedAt` — server-side evidence, because this repo squash-merges
- * (a branch tip is never an ancestor of `main`, so `git merge-base
- * --is-ancestor` would miss every real merge; see `branch-cleanup.mjs`'s
- * `hasMergedPr`). Fails safe to `false`, including on error or a null branch;
- * `decideWorktreeReap` treats that as "retain".
- *
- * @param {string|null} branch
- * @param {{cwd?: string, exec?: Function}} [opts]
- * @returns {{hasMergedPr: boolean, mergedHeadOids?: string[], tipOid?: string|null}}
- */
 export function readMergeSignals(branch, { cwd, exec = execFileSync } = {}) {
-  const merged = listMergedPrs(branch, { exec });
-  if (merged.length === 0) return { hasMergedPr: false };
+  const all = listBranchPrsAll(branch, { exec });
+  const merged = all.filter((pr) => pr.mergedAt != null);
+  const hasClosedPr = all.some((pr) => pr.mergedAt == null && pr.state === "CLOSED");
+  if (merged.length === 0) return { hasMergedPr: false, ...(hasClosedPr ? { hasClosedPr } : {}) };
+  const mergedHeadOids = merged.map((pr) => pr.headRefOid).filter(Boolean);
+  const tipOid = readBranchTip(branch, { cwd, exec });
+  const tipInMergedHead = isTipInMergedHead(tipOid, mergedHeadOids, { cwd, exec });
   return {
     hasMergedPr: true,
-    mergedHeadOids: merged.map((pr) => pr.headRefOid).filter(Boolean),
-    tipOid: readBranchTip(branch, { cwd, exec }),
+    mergedHeadOids,
+    tipOid,
+    tipInMergedHead,
   };
 }
 
@@ -550,7 +592,11 @@ export function hasRecentFileActivity(
  * @param {{cwd?: string, exec?: Function}} [opts]
  * @returns {Array<{path:string, branch:string|null, category:string, isLive:boolean, hasOpenPr:boolean, isRecentlyActive:boolean, hasMergedPr?:boolean, tipOid?:string|null, mergedHeadOids?:string[], isDirty?:boolean, batchClosed?:boolean, issueClosed?:boolean}>}
  */
-export function buildReapInventory({ cwd = process.cwd(), exec = execFileSync } = {}) {
+export function buildReapInventory({
+  cwd = process.cwd(),
+  exec = execFileSync,
+  includeClosed = false,
+} = {}) {
   return listWorktrees({ cwd, exec })
     .filter((w) => isInTreeWorktreePath(w.path))
     .map((w) => {
@@ -560,10 +606,9 @@ export function buildReapInventory({ cwd = process.cwd(), exec = execFileSync } 
       const isRecentlyActive = hasRecentFileActivity(w.path);
       const needsMergeEvidence = !isLive && !hasOpenPr && !isRecentlyActive;
       const merge = needsMergeEvidence ? readMergeSignals(w.branch, { cwd, exec }) : {};
-      const holds =
-        category === "hand-created" && merge.hasMergedPr
-          ? readHoldSignals(w.path, { cwd, exec })
-          : {};
+      const needsHolds =
+        (category === "hand-created" && merge.hasMergedPr) || (includeClosed && merge.hasClosedPr);
+      const holds = needsHolds ? readHoldSignals(w.path, { cwd, exec }) : {};
       return {
         path: w.path,
         branch: w.branch,
@@ -571,6 +616,7 @@ export function buildReapInventory({ cwd = process.cwd(), exec = execFileSync } 
         isLive,
         hasOpenPr,
         isRecentlyActive,
+        ...(includeClosed ? { includeClosed: true } : {}),
         ...merge,
         ...holds,
       };
@@ -594,37 +640,35 @@ export function buildReapInventory({ cwd = process.cwd(), exec = execFileSync } 
  * @param {{path:string, hasMergedPr?: boolean, isDirty?: boolean, batchClosed?: boolean, issueClosed?: boolean}} worktree
  */
 function assertSafeWorktreeRemoval(worktree) {
-  if (!isInTreeWorktreePath(worktree.path) || worktree.hasMergedPr !== true) {
+  const closedEligible = worktree.includeClosed === true && worktree.hasClosedPr === true;
+  if (!isInTreeWorktreePath(worktree.path) || (worktree.hasMergedPr !== true && !closedEligible)) {
     throw new Error(
       `refusing to remove worktree path without positive merge evidence: ${worktree.path}`
     );
   }
-  const holdReason = isAgentWorktreePath(worktree.path) ? null : findHoldReason(worktree);
+  const holdReason =
+    !closedEligible && isAgentWorktreePath(worktree.path) ? null : findHoldReason(worktree);
   if (holdReason) {
     throw new Error(`refusing to remove held worktree (${holdReason}): ${worktree.path}`);
   }
 }
 
-/**
- * Side effect: removes a worktree (`git worktree remove`) and deletes its
- * local branch (`git branch -D`). Only "agent" worktrees are force-removed
- * (see the module header); for the rest git itself refuses if files appeared
- * since the inventory, with `status.showUntrackedFiles` pinned so user config
- * cannot hide them. Re-checks safety via `assertSafeWorktreeRemoval`, and
- * re-reads the branch tip so a commit made since the inventory is kept.
- *
- * @param {{path:string, branch:string|null, hasMergedPr?: boolean, mergedHeadOids?: string[], isDirty?: boolean, batchClosed?: boolean, issueClosed?: boolean}} worktree
- * @param {{cwd?: string, exec?: Function}} [opts]
- */
 export function removeWorktree(worktree, { cwd = process.cwd(), exec = execFileSync } = {}) {
   assertSafeWorktreeRemoval(worktree);
-  const tipOid = readBranchTip(worktree.branch, { cwd, exec });
-  if (!isMergedHead(tipOid, worktree.mergedHeadOids)) {
-    throw new Error(`refusing to remove worktree (tip-not-merged-head): ${worktree.path}`);
+  const closedEligible =
+    worktree.hasMergedPr !== true &&
+    worktree.includeClosed === true &&
+    worktree.hasClosedPr === true;
+  if (!closedEligible) {
+    const tipOid = readBranchTip(worktree.branch, { cwd, exec });
+    if (!isTipInMergedHead(tipOid, worktree.mergedHeadOids, { cwd, exec })) {
+      throw new Error(`refusing to remove worktree (tip-not-merged-head): ${worktree.path}`);
+    }
   }
-  const args = isAgentWorktreePath(worktree.path)
-    ? ["worktree", "remove", "--force"]
-    : ["-c", "status.showUntrackedFiles=normal", "worktree", "remove"];
+  const args =
+    !closedEligible && isAgentWorktreePath(worktree.path)
+      ? ["worktree", "remove", "--force"]
+      : ["-c", "status.showUntrackedFiles=normal", "worktree", "remove"];
   exec("git", [...args, worktree.path], { cwd, stdio: "inherit" });
   if (worktree.branch) {
     try {
@@ -698,6 +742,8 @@ function listOnDiskWorktreeLeafNames(worktreesRootAbsPath) {
 
 async function main() {
   const dryRun = (process.env.DRY_RUN ?? "true") === "true";
+  const includeClosed =
+    process.argv.includes("--include-closed") || process.env.INCLUDE_CLOSED === "true";
   const cwd = process.cwd();
 
   const allRegistered = listWorktrees({ cwd });
@@ -716,7 +762,7 @@ async function main() {
     worktreesRoot
   );
 
-  const worktrees = buildReapInventory({ cwd });
+  const worktrees = buildReapInventory({ cwd, includeClosed });
   const plan = planReap(worktrees);
   const report = buildReapReport(plan, { outOfTreeCount, unregisteredOnDisk });
 
