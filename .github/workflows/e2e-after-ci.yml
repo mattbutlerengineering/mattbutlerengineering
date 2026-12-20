@@ -94,7 +94,7 @@ jobs:
           # dispatches e2e.yml would have no-opped and can never skip a suite that
           # was needed. It under-skips by one run of the 25 sampled, and that is
           # the direction this gate is allowed to be wrong in (#9834).
-          SUITE_PATHS=".github/workflows/e2e-after-ci.yml .github/workflows/e2e.yml apps/gen/ apps/hospitality/ apps/marketing/ packages/api-client/ packages/auth/ packages/database/ packages/rialto-catalog/ packages/rialto/ scripts/check-endpoint.mjs scripts/e2e-auth-preflight.mjs scripts/e2e-changed-suites.mjs scripts/e2e-commit-status.mjs scripts/e2e-cross-branch-red.mjs scripts/e2e-failure-rate.mjs services/reservations/ services/users/"
+          SUITE_PATHS=".github/workflows/e2e-after-ci.yml .github/workflows/e2e.yml apps/gen/ apps/hospitality/ apps/marketing/ packages/api-client/ packages/auth/ packages/database/ packages/rialto-catalog/ packages/rialto/ scripts/check-endpoint.mjs scripts/e2e-auth-preflight.mjs scripts/e2e-changed-suites.mjs scripts/e2e-commit-status.mjs scripts/e2e-cross-branch-red.mjs scripts/e2e-failure-rate.mjs scripts/e2e-select-specs.mjs services/reservations/ services/users/"
 
           # Three-dot, from the merge base, exactly the comparison e2e.yml's
           # `changes` job makes with `origin/main...HEAD` — read over the API, so

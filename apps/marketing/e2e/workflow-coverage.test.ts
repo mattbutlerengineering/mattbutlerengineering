@@ -23,13 +23,21 @@ const read = (path: string) => readFileSync(resolve(REPO_ROOT, path), "utf8");
  * and playwright.config.ts testIgnores it by exact name.
  */
 describe("marketing e2e workflow coverage", () => {
-  it("e2e.yml runs the bare test:e2e script, not a narrowed file list", () => {
-    const lines = read(".github/workflows/e2e.yml")
-      .split("\n")
-      .filter((line) => line.includes("apps/marketing test:e2e"));
+  it("e2e.yml runs bare test:e2e in full mode and never hardcodes a narrowed file list", () => {
+    const workflow = read(".github/workflows/e2e.yml");
+    const lines = workflow.split("\n").filter((line) => line.includes("apps/marketing test:e2e"));
     expect(lines.length).toBeGreaterThan(0);
+    expect(
+      lines.some((line) => /^(?:run:\s*)?pnpm --dir apps\/marketing test:e2e\s*$/.test(line.trim()))
+    ).toBe(true);
     for (const line of lines) {
-      expect(line.trim()).toMatch(/^run:\s*pnpm --dir apps\/marketing test:e2e\s*$/);
+      expect(line.trim()).toMatch(
+        /^(?:run:\s*)?pnpm --dir apps\/marketing test:e2e(\s+"\$\{specs\[@\]\}")?\s*$/
+      );
+    }
+    if (lines.some((line) => line.includes('"${specs[@]}"'))) {
+      expect(workflow).toContain("scripts/e2e-select-specs.mjs");
+      expect(workflow).toContain("needs.changes.outputs.marketing_specs");
     }
   });
 
