@@ -2517,6 +2517,12 @@
       "statusClaimed": "Tomado",
       "claim": "Tomar",
       "resolve": "Resolver"
+    },
+    "undo": {
+      "failed": "No se pudo deshacer ese cambio. Inténtalo de nuevo.",
+      "expired": "Ya pasó el tiempo para deshacer este cambio.",
+      "alreadyUndone": "Ese cambio ya se deshizo.",
+      "notUndoable": "Este cambio no se puede deshacer desde el chat."
     }
   },
   "availabilitySpecial": {
