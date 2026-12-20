@@ -182,4 +182,58 @@ describe("pre-push-typecheck.sh target tree (#12008)", () => {
     ).toBe(0);
     expect(ranIn(fixture)).toEqual([]);
   });
+
+  it("runs both lint and typecheck in one turbo invocation on code changes", () => {
+    fixture = makeFixture();
+    const argvLog = join(fixture.root, "pnpm-argv.log");
+    writeFileSync(
+      join(fixture.bin, "pnpm"),
+      `#!/usr/bin/env bash\nprintf '%s\\n' "$*" >> "${argvLog}"\nexit 0\n`
+    );
+    chmodSync(join(fixture.bin, "pnpm"), 0o755);
+
+    const result = runHook(fixture, `cd ${fixture.worktree} && git push origin HEAD`);
+    expect(result.status).toBe(0);
+    const args = readFileSync(argvLog, "utf8");
+    expect(args).toContain("turbo run typecheck lint --continue");
+  });
+
+  it("runs scripts/run-repo-audit.mjs and scripts/select-targeted-pin-tests.mjs in parallel when present, blocking on failure", () => {
+    fixture = makeFixture();
+    const wt = fixture.worktree;
+    mkdirSync(join(wt, "scripts"), { recursive: true });
+    writeFileSync(
+      join(wt, "scripts", "run-repo-audit.mjs"),
+      'console.error("audit boom"); process.exit(1);\n'
+    );
+    writeFileSync(
+      join(wt, "scripts", "select-targeted-pin-tests.mjs"),
+      'console.log("pin ok"); process.exit(0);\n'
+    );
+    git(wt, "add", "scripts");
+    git(wt, "commit", "-m", "add stub scripts");
+
+    const result = runHook(fixture, `cd ${wt} && git push origin HEAD`);
+    expect(result.status).toBe(2);
+    expect(result.stderr).toContain("repo-audit");
+  });
+
+  it("runs repo-audit even on non-TS diffs (e.g., workflow or markdown changes)", () => {
+    fixture = makeFixture();
+    const wt = fixture.worktree;
+    // Reset worktree to origin/main and commit only a markdown + stub repo-audit change
+    git(wt, "reset", "--hard", "origin/main");
+    mkdirSync(join(wt, "scripts"), { recursive: true });
+    writeFileSync(join(wt, "docs.md"), "hello\n");
+    writeFileSync(
+      join(wt, "scripts", "run-repo-audit.mjs"),
+      'console.error("markdown audit failed"); process.exit(1);\n'
+    );
+    git(wt, "add", "docs.md", "scripts/run-repo-audit.mjs");
+    git(wt, "commit", "-m", "docs only with audit");
+
+    const result = runHook(fixture, `cd ${wt} && git push origin HEAD`);
+    expect(result.status).toBe(2);
+    expect(result.stderr).toContain("repo-audit");
+  });
 });

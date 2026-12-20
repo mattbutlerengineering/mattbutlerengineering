@@ -84,19 +84,36 @@ case "$FILE" in
     ;;
 esac
 
-out=$(bash "$PROJECT_DIR/.claude/hooks/check-changeset.sh" "$FILE" </dev/null)
+tmp_dir=$(mktemp -d)
+trap 'rm -rf "$tmp_dir"' EXIT
+
+# Run independent post-edit checks in parallel rather than serially so a slow
+# related test or dep-graph regen never stacks wall time on top of the rest.
+bash "$PROJECT_DIR/.claude/hooks/check-changeset.sh" "$FILE" </dev/null >"$tmp_dir/changeset.out" &
+pid_changeset=$!
+
+bash "$PROJECT_DIR/.claude/hooks/check-instruction-budget.sh" "$FILE" </dev/null &
+pid_budget=$!
+
+run_timed 60 bash "$PROJECT_DIR/.claude/hooks/run-related-tests.sh" "$FILE" >"$tmp_dir/tests.out" 2>/dev/null &
+pid_tests=$!
+
+run_timed 30 bash "$PROJECT_DIR/.claude/hooks/regen-dep-graph.sh" "$FILE" >/dev/null 2>&1 &
+pid_regen=$!
+
+wait "$pid_changeset"
 note_code $?
+wait "$pid_budget"
+note_code $?
+wait "$pid_tests"
+note_code $?
+wait "$pid_regen"
+note_code $?
+
+out=$(cat "$tmp_dir/changeset.out")
 add_context "$out"
-
-bash "$PROJECT_DIR/.claude/hooks/check-instruction-budget.sh" "$FILE" </dev/null
-note_code $?
-
-out=$(run_timed 60 bash "$PROJECT_DIR/.claude/hooks/run-related-tests.sh" "$FILE")
-note_code $?
+out=$(cat "$tmp_dir/tests.out")
 add_context "$out"
-
-run_timed 30 bash "$PROJECT_DIR/.claude/hooks/regen-dep-graph.sh" "$FILE" >/dev/null
-note_code $?
 
 if [ -n "$context" ]; then
   if [ "$(printf '%s\n' "$context" | wc -l | tr -d ' ')" -le 1 ]; then

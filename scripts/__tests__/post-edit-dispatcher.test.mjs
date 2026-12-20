@@ -249,4 +249,18 @@ describe("post-edit dispatcher behaviour", () => {
     },
     SEAM_TIMEOUT_MS
   );
+
+  it(
+    "runs independent post-edit checks in parallel rather than serially",
+    () => {
+      stub(hookPath("run-related-tests.sh"), "sleep 1.2");
+      stub(hookPath("regen-dep-graph.sh"), "sleep 1.2");
+      const started = Date.now();
+      const result = dispatch(payloadFor(join(sandbox, "gone.ts")));
+      const elapsed = Date.now() - started;
+      expect(result.status).toBe(0);
+      expect(elapsed).toBeLessThan(2_100);
+    },
+    SEAM_TIMEOUT_MS
+  );
 });
