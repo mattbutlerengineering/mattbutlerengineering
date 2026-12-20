@@ -13,6 +13,7 @@ import {
   GEN_MAX_OUTPUT_TOKENS,
   logGenCost,
   applyStreamHeaders,
+  type GenSystemPromptInput,
 } from "./gen-stream.js";
 import { genFallbackProvider, type GenProviderId } from "./gen-provider.js";
 import { createSanitizedStream } from "@mbe/agent-core";
@@ -59,13 +60,15 @@ export interface GenRouteConfig<TSchema extends z.ZodType> {
   readonly systemPrompt?: string;
   /**
    * Per-request system prompt built from the parsed body; receives the catalog
-   * prompt to extend. Takes precedence over `systemPrompt`.
+   * prompt to extend. Takes precedence over `systemPrompt`. Returning a
+   * `SplitSystemPrompt` keeps Anthropic ephemeral cacheControl strictly on the
+   * static prefix while dynamic context trails uncached (#12941).
    */
   readonly getSystemPrompt?: (
     parsed: z.infer<TSchema>,
     catalogPrompt: string,
     request?: FastifyRequest
-  ) => string | Promise<string>;
+  ) => GenSystemPromptInput | Promise<GenSystemPromptInput>;
   readonly toolChoice?: GenRunnerConfig["toolChoice"];
   readonly failOnToolError?: boolean;
   /**

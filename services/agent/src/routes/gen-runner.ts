@@ -5,7 +5,11 @@ import type { ActionRequestEvent, FloorPlanProposalEvent, ResourceCardEvent } fr
 import { genLanguageModel, genProviderOptions, type GenProviderId } from "./gen-provider.js";
 // Permission policy sourced from agent-core — not duplicated here (security requirement)
 import { GEN_BLOCKED_TOOLS, genIsBashCommandBlocked } from "@mbe/agent-core";
-import { genSystemInstructions } from "./gen-stream.js";
+import {
+  flattenSystemPrompt,
+  genSystemInstructions,
+  type GenSystemPromptInput,
+} from "./gen-stream.js";
 import { PROPOSE_PATCH_TOOL } from "./gen-onboarding-tools.js";
 import { PROPOSE_FLOOR_PLAN_TOOL } from "./gen-agent-floor-plan-proposal.js";
 import { completeJsonElements } from "./gen-json-elements.js";
@@ -185,7 +189,7 @@ export type ActiveToolSelector = (
 ) => readonly string[];
 
 export interface GenRunnerConfig {
-  readonly systemPrompt: string;
+  readonly systemPrompt: GenSystemPromptInput;
   /** Vendor that serves `modelId`. Omit for Anthropic. */
   readonly provider?: GenProviderId;
   readonly modelId: string;
@@ -333,7 +337,7 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
         abortSignal: signal,
         // System prompt goes through `instructions` — ai@7 rejects system-role
         // entries inside `messages` (see genSystemInstructions).
-        instructions: genSystemInstructions(genRunnerSystemPrompt(config)),
+        instructions: genSystemInstructions(genRunnerSystemPromptInput(config)),
         messages: [...messages],
         tools: jsonRender ? undefined : (tools as Parameters<typeof streamText>[0]["tools"]),
         toolChoice: jsonRender ? undefined : config.toolChoice,
@@ -592,16 +596,28 @@ function isJsonRender(config: Pick<GenRunnerConfig, "provider" | "toolChoice">):
   return config.toolChoice?.toolName === "render_component" && config.provider === "google";
 }
 
+function genRunnerSystemPromptInput(
+  config: Pick<GenRunnerConfig, "systemPrompt" | "provider" | "toolChoice">
+): GenSystemPromptInput {
+  if (!isJsonRender(config)) return config.systemPrompt;
+  if (typeof config.systemPrompt === "string") {
+    return `${config.systemPrompt}\n\n${JSON_RENDER_INSTRUCTIONS}`;
+  }
+  return {
+    ...config.systemPrompt,
+    staticPrefix: `${config.systemPrompt.staticPrefix}\n\n${JSON_RENDER_INSTRUCTIONS}`,
+  };
+}
+
 /**
- * The system prompt the runner sends for `config`. The spec cache keys on it,
- * so a spec generated under one render mode is never served for another.
+ * The system prompt the runner sends for `config`, flattened to a single string.
+ * The spec cache keys on it, so a spec generated under one render mode is never
+ * served for another.
  */
 export function genRunnerSystemPrompt(
   config: Pick<GenRunnerConfig, "systemPrompt" | "provider" | "toolChoice">
 ): string {
-  return isJsonRender(config)
-    ? `${config.systemPrompt}\n\n${JSON_RENDER_INSTRUCTIONS}`
-    : config.systemPrompt;
+  return flattenSystemPrompt(genRunnerSystemPromptInput(config));
 }
 
 function isCompleteRender(json: string, emitted: number): boolean {
