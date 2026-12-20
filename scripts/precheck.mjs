@@ -7,7 +7,8 @@
  * `.claude/skills/local-ci-precheck/SKILL.md` documents the lanes.
  *
  * Usage: node scripts/precheck.mjs [--skip-install] [--skip-knip] [--skip-size]
- *          [--include-tests] [--typecheck-only] [--lint-only] [--drift-only]
+ *          [--affected] [--targeted-tests] [--include-tests]
+ *          [--typecheck-only] [--lint-only] [--drift-only]
  */
 
 import { spawn, spawnSync } from "node:child_process";
@@ -18,6 +19,8 @@ const FLAGS = new Set([
   "--skip-install",
   "--skip-knip",
   "--skip-size",
+  "--affected",
+  "--targeted-tests",
   "--include-tests",
   "--typecheck-only",
   "--lint-only",
@@ -39,12 +42,17 @@ const DRIFT =
   "pnpm graph >/dev/null && pnpm generate:dep-graph >/dev/null && git diff --exit-code --stat -- docs/architecture/dependency-graph.md infrastructure/worker/dep-graph.json";
 
 export function buildLanes(flags) {
+  const affectedFilter = flags.has("--affected") ? " --filter='...[origin/main]'" : "";
+
   if (flags.has("--typecheck-only"))
-    return [{ name: "typecheck", cmd: "pnpm turbo run typecheck --continue" }];
-  if (flags.has("--lint-only")) return [{ name: "lint", cmd: "pnpm turbo run lint --continue" }];
+    return [{ name: "typecheck", cmd: `pnpm turbo run typecheck --continue${affectedFilter}` }];
+  if (flags.has("--lint-only"))
+    return [{ name: "lint", cmd: `pnpm turbo run lint --continue${affectedFilter}` }];
   if (flags.has("--drift-only")) return [{ name: "drift", cmd: DRIFT }];
 
-  const lanes = [{ name: "lint+typecheck", cmd: "pnpm turbo run lint typecheck --continue" }];
+  const lanes = [
+    { name: "lint+typecheck", cmd: `pnpm turbo run lint typecheck --continue${affectedFilter}` },
+  ];
   if (!flags.has("--skip-knip")) lanes.push({ name: "knip", cmd: "pnpm check:knip" });
   lanes.push(
     {
@@ -59,11 +67,17 @@ export function buildLanes(flags) {
       cmd: "pnpm turbo run size:check --filter='...[origin/main]'",
     });
   lanes.push({ name: "repo-audit", cmd: "pnpm repo-audit" });
-  if (flags.has("--include-tests"))
+  if (flags.has("--include-tests")) {
     lanes.push({
       name: "tests",
       cmd: "s1=0; s2=0; pnpm --dir scripts test || s1=$?; pnpm turbo test:coverage --concurrency=2 --filter='...[origin/main]' --filter='!@mbe/scripts' || s2=$?; exit $((s1 || s2))",
     });
+  } else if (flags.has("--targeted-tests")) {
+    lanes.push({
+      name: "targeted-tests",
+      cmd: "s1=0; s2=0; node scripts/select-targeted-pin-tests.mjs --run || s1=$?; pnpm turbo test:coverage --concurrency=2 --filter='...[origin/main]' --filter='!@mbe/scripts' || s2=$?; exit $((s1 || s2))",
+    });
+  }
   return lanes;
 }
 

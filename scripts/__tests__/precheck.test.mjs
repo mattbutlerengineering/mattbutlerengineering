@@ -62,4 +62,26 @@ describe("precheck lanes", () => {
     expect(needsCliBuild(parseArgs(["--typecheck-only"]))).toBe(false);
     expect(needsCliBuild(parseArgs(["--lint-only"]))).toBe(false);
   });
+
+  it("--affected scopes lint and typecheck to packages changed since origin/main", () => {
+    const lane = buildLanes(parseArgs(["--affected"])).find((l) => l.name === "lint+typecheck");
+    expect(lane.cmd).toBe("pnpm turbo run lint typecheck --continue --filter='...[origin/main]'");
+
+    expect(buildLanes(parseArgs(["--affected", "--typecheck-only"]))).toEqual([
+      { name: "typecheck", cmd: "pnpm turbo run typecheck --continue --filter='...[origin/main]'" },
+    ]);
+    expect(buildLanes(parseArgs(["--affected", "--lint-only"]))).toEqual([
+      { name: "lint", cmd: "pnpm turbo run lint --continue --filter='...[origin/main]'" },
+    ]);
+  });
+
+  it("--targeted-tests runs path-matched script pin tests plus affected packages instead of the full scripts suite", () => {
+    const lane = buildLanes(parseArgs(["--targeted-tests"])).find(
+      (l) => l.name === "targeted-tests"
+    );
+    expect(lane).toBeDefined();
+    expect(lane.cmd).toContain("node scripts/select-targeted-pin-tests.mjs --run");
+    expect(lane.cmd).toContain("--filter='...[origin/main]'");
+    expect(lane.cmd).not.toContain("pnpm --dir scripts test");
+  });
 });
