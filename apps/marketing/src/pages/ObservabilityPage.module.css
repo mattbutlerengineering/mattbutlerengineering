@@ -25,33 +25,25 @@
 
 .tools {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1rem;
   margin-bottom: 2.5rem;
 }
 
-.card {
+@media (max-width: 640px) {
+  .tools {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.tools .card {
   padding: 1rem;
+  min-width: 0;
 }
 
 .toolName {
   margin-bottom: 0.25rem;
-}
-
-@media (max-width: 360px) {
-  /* Heading size 2 is text-3xl (~47.8px, Bricolage). "OpenTelemetry" is one
-     word and paints ~311px wide inside a ~254px heading box at 320px, so the
-     glyphs run past the card (right edge ~304px) and the viewport cuts them.
-     Nothing clips the heading: overflow stays visible, and the 480px rule
-     only steps the h1. One step down fits the word on one line (~216px).
-     anywhere is the backstop if a longer name still exceeds the box.
-     h2.toolName beats Heading's .size2 whichever stylesheet order wins.
-     Stops at 360px: at 375 the word already sits inside the card, and that
-     width is a visual baseline. */
-  h2.toolName {
-    font-size: var(--rialto-text-2xl);
-    overflow-wrap: anywhere;
-  }
+  overflow-wrap: anywhere;
 }
 
 .collects {
