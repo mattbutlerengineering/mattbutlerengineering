@@ -243,4 +243,13 @@ describe("StatusPage", () => {
       expect(within(overall).getByText("Checking...")).toHaveAttribute("data-variant", "neutral");
     });
   });
+
+  it("links to the independent GitHub Pages Upptime status monitor (#12910)", () => {
+    mockFetch.mockImplementation(() => new Promise(() => {}));
+    render(<StatusPage />);
+    const link = screen.getByRole("link", { name: /independent status page/i });
+    expect(link).toHaveAttribute("href", "https://mattbutlerengineering.github.io/status/");
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(link).toHaveAttribute("rel", "noopener noreferrer");
+  });
 });

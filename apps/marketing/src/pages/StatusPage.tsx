@@ -6,6 +6,7 @@ import {
   STATUS_SERVICES as SERVICES,
   STATUS_SITES as STATIC_SITES,
   STATUS_SENSOR_REPORT_URL,
+  INDEPENDENT_STATUS_URL,
 } from "../data/status-probes.js";
 import { describeSensorGap } from "../data/ai-health.js";
 import styles from "./StatusPage.module.css";
@@ -158,6 +159,18 @@ export function StatusPage() {
           {lastRefresh
             ? `Last checked: ${new Date(lastRefresh).toLocaleTimeString(undefined, { timeZoneName: "short" })} · Refreshes every 30s`
             : "Checking services…"}
+        </Text>
+        <Text className={styles.independentNote}>
+          Hosted on Cloudflare &amp; DigitalOcean — for outage-independent history, see the{" "}
+          <a
+            href={INDEPENDENT_STATUS_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={styles.independentLink}
+          >
+            independent status page
+          </a>
+          .
         </Text>
       </header>
 
