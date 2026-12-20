@@ -90,21 +90,27 @@ jobs:
           FULL_SUITE: ${{ inputs.full_suite }}
         run: |
           if [ -z "$HEAD_SHA" ]; then
-            node scripts/e2e-changed-suites.mjs all >> "$GITHUB_OUTPUT"
-            node scripts/e2e-select-specs.mjs all --summary "$GITHUB_STEP_SUMMARY" >> "$GITHUB_OUTPUT"
+            {
+              node scripts/e2e-changed-suites.mjs all
+              node scripts/e2e-select-specs.mjs all --summary "$GITHUB_STEP_SUMMARY"
+            } >> "$GITHUB_OUTPUT"
           elif [ "$(git rev-parse HEAD)" != "$HEAD_SHA" ]; then
             echo "::notice::Branch moved past $HEAD_SHA; a newer push dispatches its own E2E."
-            printf 'hospitality=false\nmarketing=false\ngen=false\n' >> "$GITHUB_OUTPUT"
-            printf 'hospitality_mode=full\nhospitality_shards=[1]\nhospitality_shard_weights=\nhospitality_specs=\nhospitality_reason=\n' >> "$GITHUB_OUTPUT"
-            printf 'marketing_mode=full\nmarketing_specs=\nmarketing_reason=\n' >> "$GITHUB_OUTPUT"
-            printf 'gen_mode=full\ngen_specs=\ngen_reason=\n' >> "$GITHUB_OUTPUT"
+            {
+              printf 'hospitality=false\nmarketing=false\ngen=false\n'
+              printf 'hospitality_mode=full\nhospitality_shards=[1]\nhospitality_shard_weights=\nhospitality_specs=\nhospitality_reason=\n'
+              printf 'marketing_mode=full\nmarketing_specs=\nmarketing_reason=\n'
+              printf 'gen_mode=full\ngen_specs=\ngen_reason=\n'
+            } >> "$GITHUB_OUTPUT"
           else
-            node scripts/e2e-changed-suites.mjs diff >> "$GITHUB_OUTPUT"
-            if [ "$FULL_SUITE" = "true" ]; then
-              node scripts/e2e-select-specs.mjs all --summary "$GITHUB_STEP_SUMMARY" >> "$GITHUB_OUTPUT"
-            else
-              node scripts/e2e-select-specs.mjs diff --summary "$GITHUB_STEP_SUMMARY" >> "$GITHUB_OUTPUT"
-            fi
+            {
+              node scripts/e2e-changed-suites.mjs diff
+              if [ "$FULL_SUITE" = "true" ]; then
+                node scripts/e2e-select-specs.mjs all --summary "$GITHUB_STEP_SUMMARY"
+              else
+                node scripts/e2e-select-specs.mjs diff --summary "$GITHUB_STEP_SUMMARY"
+              fi
+            } >> "$GITHUB_OUTPUT"
           fi
 
       - name: Publish pending and skipped suite statuses
