@@ -45,6 +45,19 @@ export type Occasion = "birthday" | "anniversary" | "business" | "date_night" | 
 
 export type SeatingPreference = "booth" | "patio" | "bar" | "window" | "quiet" | "no_preference";
 
+export const RESERVATION_SOURCES = [
+  "direct",
+  "embed",
+  "qr",
+  "waitlist_backfill",
+  "win_back",
+  "regulars_club",
+  "event_proposal",
+  "staff",
+] as const;
+
+export type ReservationSource = (typeof RESERVATION_SOURCES)[number];
+
 export interface Reservation {
   id: string;
   date: string;
@@ -71,6 +84,8 @@ export interface Reservation {
    * unrecognized origin — those keep the mattbutlerengineering.com brand.
    */
   originHost?: string | null;
+  /** Booking channel attribution (#12879); null or absent for legacy rows. */
+  source?: ReservationSource | null;
   tableId: string;
   table?: Table;
   guest?: {
@@ -108,6 +123,8 @@ export interface CreateReservationRequest {
   guestPhone?: string;
   guestId?: string;
   venueId?: string;
+  /** Booking channel attribution (#12879); defaults to "staff" for staff-created bookings. */
+  source?: ReservationSource;
   /** Staff override of a soft availability limit; stored with the booking. */
   override?: { reason: string };
 }

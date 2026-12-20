@@ -1,5 +1,5 @@
 import type { FastifyPluginAsync } from "fastify";
-import type { ApiResponse, ProblemDetails, Reservation } from "@mbe/types";
+import type { ApiResponse, ProblemDetails, Reservation, ReservationSource } from "@mbe/types";
 import { AppError, publicReservationBodyJsonSchema, resolveGuestNoticeLocale } from "@mbe/types";
 import { createHmac } from "crypto";
 import { secureCompareHex } from "../lib/secure-compare.js";
@@ -85,6 +85,7 @@ export const publicReservationRoutes: FastifyPluginAsync = async (fastify) => {
       guestPhone?: string;
       specialRequests?: string;
       locale?: string;
+      source?: ReservationSource;
     };
     Reply: ApiResponse<PublicReservationResponse> | ProblemDetails;
   }>(
@@ -130,7 +131,8 @@ export const publicReservationRoutes: FastifyPluginAsync = async (fastify) => {
       // this booking (guest-link lookup, hold confirmation) runs inside that
       // venue's RLS context.
       async (request, reply, { venueId }) => {
-        const { holdId, guestName, guestEmail, guestPhone, specialRequests, locale } = request.body;
+        const { holdId, guestName, guestEmail, guestPhone, specialRequests, locale, source } =
+          request.body;
         const ip = request.ip;
         // Validated in `before`.
         const sessionId = request.headers[SESSION_ID_HEADER] as string;
@@ -169,6 +171,8 @@ export const publicReservationRoutes: FastifyPluginAsync = async (fastify) => {
             originHost: resolveOriginHost(request.headers.origin),
             // The widget's language, so later notices speak it; unsupported reads as en-US.
             locale: resolveGuestNoticeLocale(locale),
+            // Channel attribution (#12879): explicit source wins, defaulting to direct for public bookings.
+            source: source ?? "direct",
           },
           {
             door: "public-booking",

@@ -34,6 +34,30 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
       {children}
     </button>
   ),
+  Divider: () => <hr />,
+  Toggle: ({
+    label,
+    checked,
+    onCheckedChange,
+    disabled,
+  }: {
+    label: string;
+    checked: boolean;
+    onCheckedChange: (checked: boolean) => void;
+    disabled?: boolean;
+  }) => (
+    <label>
+      <input
+        type="checkbox"
+        role="switch"
+        aria-label={label}
+        checked={checked}
+        disabled={disabled}
+        onChange={(e) => onCheckedChange(e.target.checked)}
+      />
+      {label}
+    </label>
+  ),
 }));
 
 const mockGuest: LapsingGuest = {
@@ -85,5 +109,26 @@ describe("LapsingGuestsWidget", () => {
     const guest: LapsingGuest = { ...mockGuest, communicationPreference: "transactional_only" };
     render(<LapsingGuestsWidget guests={[guest]} onSendWinBack={onSendWinBack} />);
     expect(screen.queryByRole("button", { name: /send win-back/i })).not.toBeInTheDocument();
+  });
+
+  it("renders auto win-back toggle when onToggleAutoWinBack is provided and fires on change (#12879)", () => {
+    const onToggle = vi.fn();
+    render(
+      <LapsingGuestsWidget
+        guests={[mockGuest]}
+        onSendWinBack={onSendWinBack}
+        autoWinBackEnabled={false}
+        onToggleAutoWinBack={onToggle}
+      />
+    );
+    const toggle = screen.getByRole("switch", { name: /auto win-back/i });
+    expect(toggle).not.toBeChecked();
+    fireEvent.click(toggle);
+    expect(onToggle).toHaveBeenCalledWith(true);
+  });
+
+  it("hides auto win-back toggle when onToggleAutoWinBack is omitted", () => {
+    render(<LapsingGuestsWidget guests={[mockGuest]} onSendWinBack={onSendWinBack} />);
+    expect(screen.queryByRole("switch", { name: /auto win-back/i })).not.toBeInTheDocument();
   });
 });

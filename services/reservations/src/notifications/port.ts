@@ -30,6 +30,8 @@ export interface WinBackNotificationInput {
   guestName: string;
   guestEmail: string;
   venueName: string;
+  /** Venue slug for building the one-tap `/v/:slug?src=win_back` booking link (#12879). */
+  venueSlug?: string | null;
   /** Sent to the provider so a retried call for the same claim delivers once. */
   idempotencyKey?: string;
 }
@@ -38,6 +40,10 @@ export interface ThankYouEmailInput {
   guestEmail: string;
   guestFirstName: string | null;
   venueName: string;
+  /** Venue slug for building the one-tap `/v/:slug?src=direct` "Book again" link (#12879). */
+  venueSlug?: string | null;
+  /** The host the guest booked on (#7892) — null/absent keeps the default web origin. */
+  originHost?: string | null;
   visitDate: string;
   feedbackUrl: string | null;
   unsubscribeToken: string;

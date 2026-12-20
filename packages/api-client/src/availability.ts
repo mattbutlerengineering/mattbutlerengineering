@@ -8,6 +8,7 @@ import type {
   CreateHoldRequest,
   ConfirmHoldRequest,
   Reservation,
+  ReservationSource,
   AvailabilityConfigState,
   AvailabilityConfigSaveResult,
   AvailabilityChangesPage,
@@ -672,6 +673,8 @@ export class HoldsClient {
       notes?: string;
       /** The guest's widget locale tag; later notices are written in it. */
       locale?: string;
+      /** Booking channel attribution from ?src= / ?source= (#12879). */
+      source?: ReservationSource;
     }
   ): Promise<{ reservation: Reservation; manageToken?: string; depositRequired: boolean }> {
     const response = await this.client.request<{

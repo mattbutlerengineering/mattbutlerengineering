@@ -30,6 +30,8 @@ vi.mock("react-router", async (importOriginal) => ({
 import { useAuth } from "@mbe/auth/react";
 import { useVenue } from "../contexts/VenueContext.js";
 import type { VenueContextValue } from "../contexts/VenueContext.js";
+import { useUpdateVenue } from "../hooks/useVenues.js";
+import { useVenueTeam } from "../hooks/useVenueTeam.js";
 import { useDashboardStatsQuery } from "../hooks/useDashboardStatsQuery.js";
 import { useSSEStatus, useSSEEventFeed } from "../hooks/useSSESync.js";
 import { useLapsingGuests, useSendWinBack } from "../hooks/useGuests.js";
@@ -52,6 +54,8 @@ vi.mock("@mbe/auth/react", () => ({
 }));
 
 vi.mock("../contexts/VenueContext.js", () => ({ useVenue: vi.fn() }));
+vi.mock("../hooks/useVenues.js", () => ({ useUpdateVenue: vi.fn() }));
+vi.mock("../hooks/useVenueTeam.js", () => ({ useVenueTeam: vi.fn() }));
 
 vi.mock("../hooks/useDashboardStatsQuery.js", () => ({
   useDashboardStatsQuery: vi.fn(),
@@ -234,6 +238,14 @@ describe("HomePage", () => {
     vi.clearAllMocks();
 
     vi.mocked(useVenue).mockReturnValue(venueContextValue(null));
+    vi.mocked(useUpdateVenue).mockReturnValue({
+      mutate: vi.fn(),
+      mutateAsync: vi.fn(),
+      isPending: false,
+    } as any);
+    vi.mocked(useVenueTeam).mockReturnValue({
+      data: { viewerRole: "manager" },
+    } as any);
 
     vi.mocked(useAuth).mockReturnValue({
       user: { name: "Matt" },

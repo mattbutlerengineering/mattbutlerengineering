@@ -1,17 +1,41 @@
 import { useTranslation } from "react-i18next";
-import { Button, Card, Text } from "@mattbutlerengineering/rialto";
+import { Button, Card, Divider, Text, Toggle } from "@mattbutlerengineering/rialto";
 import type { LapsingGuest } from "@mbe/types";
 import styles from "./LapsingGuestsWidget.module.css";
 
 interface LapsingGuestsWidgetProps {
   readonly guests: readonly LapsingGuest[];
   readonly onSendWinBack: (guestId: string) => void;
+  /** Opt-in automatic win-back state for managers (#12879). */
+  readonly autoWinBackEnabled?: boolean;
+  readonly autoWinBackSaving?: boolean;
+  readonly onToggleAutoWinBack?: (enabled: boolean) => void;
 }
 
-export function LapsingGuestsWidget({ guests, onSendWinBack }: LapsingGuestsWidgetProps) {
+export function LapsingGuestsWidget({
+  guests,
+  onSendWinBack,
+  autoWinBackEnabled = false,
+  autoWinBackSaving = false,
+  onToggleAutoWinBack,
+}: LapsingGuestsWidgetProps) {
   const { t } = useTranslation();
   return (
     <Card title={t("home.lapsing.title")}>
+      {onToggleAutoWinBack && (
+        <div className={styles.autoToggle}>
+          <Toggle
+            label={t("home.lapsing.autoWinBackLabel")}
+            checked={autoWinBackEnabled}
+            onCheckedChange={onToggleAutoWinBack}
+            disabled={autoWinBackSaving}
+          />
+          <Text variant="caption" color="secondary">
+            {t("home.lapsing.autoWinBackHint")}
+          </Text>
+          <Divider spacing="compact" />
+        </div>
+      )}
       {guests.length === 0 ? (
         <Text variant="body" color="secondary">
           {t("home.lapsing.empty")}

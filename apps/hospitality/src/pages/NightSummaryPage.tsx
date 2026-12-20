@@ -1,8 +1,9 @@
 import { useEffect } from "react";
 import { useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
-import type { EndOfServiceSummary } from "@mbe/types";
+import type { ChannelAttributionSummary, EndOfServiceSummary } from "@mbe/types";
 import {
+  Divider,
   EmptyState,
   Heading,
   IconButton,
@@ -70,6 +71,60 @@ function NightFigures({ summary, locale }: { summary: EndOfServiceSummary; local
         />
       )}
     </div>
+  );
+}
+
+/** Direct-channel covers, deposit revenue, and per-source attribution breakdown (#12879). */
+function NightAttribution({
+  attribution,
+  locale,
+  formatMoney,
+}: {
+  attribution: ChannelAttributionSummary;
+  locale: string;
+  formatMoney: (cents: number) => string;
+}) {
+  const { t } = useTranslation();
+  return (
+    <section aria-labelledby="night-attribution-heading" className={styles.attribution}>
+      <Divider spacing="compact" />
+      <Heading level={3} size={5} id="night-attribution-heading">
+        {t("night.attribution.title")}
+      </Heading>
+      <div className={styles.figures}>
+        <Stat
+          size="md"
+          label={t("night.attribution.directCovers")}
+          value={formatCount(attribution.directCovers, locale)}
+        />
+        <Stat
+          size="md"
+          label={t("night.attribution.directDepositRevenue")}
+          value={formatMoney(attribution.directDepositCents)}
+        />
+      </div>
+      {attribution.bySource.length > 0 && (
+        <ul className={styles.channelList} aria-label={t("night.attribution.channelListLabel")}>
+          {attribution.bySource.map((entry) => (
+            <li key={entry.source} className={styles.channelRow}>
+              <Text variant="body" color="primary">
+                {t(`night.channels.${entry.source}`)}
+              </Text>
+              <div className={styles.channelMeta}>
+                <Text variant="caption" color="secondary">
+                  {t("night.attribution.coversCount", { count: entry.covers })}
+                </Text>
+                {entry.depositCents > 0 && (
+                  <Text variant="caption" color="primary">
+                    {formatMoney(entry.depositCents)}
+                  </Text>
+                )}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 
@@ -186,6 +241,15 @@ export function NightSummaryPage() {
               {dateLabel}
             </Heading>
             <NightFigures summary={summary} locale={fmt.locale} />
+            {summary.attribution &&
+              (summary.attribution.bySource.length > 0 ||
+                summary.attribution.totalDepositCents > 0) && (
+                <NightAttribution
+                  attribution={summary.attribution}
+                  locale={fmt.locale}
+                  formatMoney={fmt.formatMoney}
+                />
+              )}
           </div>
         </PaperReceipt>
       )}

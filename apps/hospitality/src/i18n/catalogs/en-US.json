@@ -951,7 +951,9 @@
       "overdue_other": "{{count}} days overdue",
       "cadence": "{{every}} · {{overdue}}",
       "sendWinBack": "Send win-back",
-      "sendWinBackTo": "Send win-back to {{name}}"
+      "sendWinBackTo": "Send win-back to {{name}}",
+      "autoWinBackLabel": "Auto win-back",
+      "autoWinBackHint": "Automatically reach out to opted-in lapsing regulars with a direct booking link (respects opt-outs and 7-day cooldown)."
     },
     "turnedAway": {
       "title": "Turned away",
@@ -4625,6 +4627,24 @@
     "tableTurns": "Table turns",
     "noShows": "No-shows",
     "turnedAway": "Turned away",
+    "attribution": {
+      "title": "Booking channels & direct revenue",
+      "directCovers": "Direct covers",
+      "directDepositRevenue": "Direct deposit revenue",
+      "channelListLabel": "Covers by booking channel",
+      "coversCount_one": "{{count}} cover",
+      "coversCount_other": "{{count}} covers"
+    },
+    "channels": {
+      "direct": "Direct link",
+      "embed": "Website embed",
+      "qr": "QR code",
+      "waitlist_backfill": "Waitlist backfill",
+      "win_back": "Win-back",
+      "regulars_club": "Regulars Club",
+      "event_proposal": "Event proposal",
+      "staff": "Staff & walk-in"
+    },
     "empty": {
       "heading": "No seatings were completed on {{date}}.",
       "description": "Pick another service date to look back."

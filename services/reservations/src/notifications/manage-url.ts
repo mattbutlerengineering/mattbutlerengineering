@@ -47,6 +47,18 @@ export function buildTimeWaitlistClaimUrl(
 }
 
 /**
+ * Direct venue booking link (`/v/:slug`) for post-visit "Book again" and win-back
+ * messages (#12879), optionally carrying `?src=<channel>` for attribution.
+ * Mirrors {@link buildMemberUrl}'s `/hospitality` vs root split.
+ */
+export function buildVenueBookUrl(baseUrl: string, venueSlug: string, source?: string): string {
+  const origin = baseUrl.replace(/\/+$/, "");
+  const prefix = managePathFor(origin) === EAT_SHEET_MANAGE_PATH ? "" : "/hospitality";
+  const srcParam = source ? `?src=${encodeURIComponent(source)}` : "";
+  return `${origin}${prefix}/v/${encodeURIComponent(venueSlug)}${srcParam}`;
+}
+
+/**
  * The only place a guest manage link is built. `baseUrl` is the web origin
  * (MANAGE_BASE_URL, or eat-sheet.com's own origin for a booking made there);
  * `rebook` is an optional slot id for one-tap rebooking.

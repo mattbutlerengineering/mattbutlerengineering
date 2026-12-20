@@ -193,4 +193,54 @@ describe("NightSummaryPage", () => {
     await screen.findByRole("group", { name: "Covers served" });
     expect(api.getEndOfServiceSummary).toHaveBeenCalledWith({ venueId: "v1", date: "2026-11-18" });
   });
+
+  it("renders direct covers, formatted deposit revenue, and channel breakdown when attribution is present (#12879)", async () => {
+    api.getEndOfServiceSummary.mockResolvedValue(
+      summary({
+        attribution: {
+          directCovers: 54,
+          directDepositCents: 12500,
+          totalDepositCents: 12500,
+          bySource: [
+            { source: "direct", covers: 40, reservations: 14, depositCents: 8000 },
+            { source: "win_back", covers: 14, reservations: 5, depositCents: 4500 },
+            { source: "staff", covers: 30, reservations: 12, depositCents: 0 },
+          ],
+        },
+      })
+    );
+
+    renderPage();
+
+    expect(
+      await screen.findByRole("heading", { name: "Booking channels & direct revenue" })
+    ).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Direct covers" })).toHaveTextContent("54");
+    // Venue currency is CAD from mocked useVenue
+    expect(screen.getByRole("group", { name: "Direct deposit revenue" })).toHaveTextContent(
+      /125\.00/
+    );
+    expect(screen.getByText("Direct link")).toBeInTheDocument();
+    expect(screen.getByText("Win-back")).toBeInTheDocument();
+    expect(screen.getByText("Staff & walk-in")).toBeInTheDocument();
+  });
+
+  it("omits the channel attribution section when attribution has no attributed bookings", async () => {
+    api.getEndOfServiceSummary.mockResolvedValue(
+      summary({
+        attribution: {
+          directCovers: 0,
+          directDepositCents: 0,
+          totalDepositCents: 0,
+          bySource: [],
+        },
+      })
+    );
+
+    renderPage();
+    await screen.findByRole("group", { name: "Covers served" });
+    expect(
+      screen.queryByRole("heading", { name: "Booking channels & direct revenue" })
+    ).not.toBeInTheDocument();
+  });
 });

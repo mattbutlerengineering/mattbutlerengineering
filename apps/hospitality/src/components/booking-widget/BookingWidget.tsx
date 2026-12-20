@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
+import type { ReservationSource } from "@mbe/types";
 import { usePublicApiClient } from "../../hooks/usePublicApiClient.js";
 import { Alert, EmptyState, Steps, Text } from "@mattbutlerengineering/rialto";
 import type { StepItem } from "@mattbutlerengineering/rialto";
@@ -80,6 +81,8 @@ export interface BookingWidgetProps {
    * to create a hold and advance directly to the guest-details step.
    */
   waitlistClaimToken?: string;
+  /** Booking channel attribution resolved from `?src=` / `?source=` (#12879). */
+  bookingSource?: ReservationSource;
 }
 
 const STEP_LABEL_KEYS = {
@@ -124,6 +127,7 @@ export function BookingWidget({
   venueTimezone,
   memberToken,
   waitlistClaimToken,
+  bookingSource,
 }: BookingWidgetProps) {
   // API client - no auth token for public booking
   const api = usePublicApiClient({ baseUrl: apiBaseUrl, memberToken });
@@ -147,6 +151,7 @@ export function BookingWidget({
     maxDate,
     memberLeadDays: member.kind === "member" ? member.leadDays : 0,
     waitlistClaimToken,
+    bookingSource,
   });
 
   // stepKeys/currentStepIndex come from useBookingFlow — the single source

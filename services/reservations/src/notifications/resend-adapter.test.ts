@@ -131,6 +131,26 @@ describe("ResendNotificationAdapter", () => {
     expect(call.html).toContain("The Oak Table");
   });
 
+  it("sendWinBack includes one-tap Book again link with ?src=win_back when venueSlug is provided", async () => {
+    const adapter = new ResendNotificationAdapter({
+      resend: mockResend as never,
+      fromAddress: "bookings@mbe.dev",
+      manageBaseUrl: "https://app.mbe.dev",
+      publicApiBaseUrl: "https://api.mbe.dev",
+    });
+
+    await adapter.sendWinBack({
+      guestName: "Jane Doe",
+      guestEmail: "jane@example.com",
+      venueName: "The Oak Table",
+      venueSlug: "the-oak-table",
+    });
+
+    const call = mockSend.mock.calls[0]![0];
+    expect(call.html).toContain("https://app.mbe.dev/hospitality/v/the-oak-table?src=win_back");
+    expect(call.html).toContain("Book again at The Oak Table");
+  });
+
   it("sendWinBack hands the provider the idempotency key, and none when it has none", async () => {
     const adapter = new ResendNotificationAdapter({
       resend: mockResend as never,
@@ -489,6 +509,32 @@ describe("ResendNotificationAdapter", () => {
 
       await expect(adapter.sendThankYouEmail(thankYouInput)).resolves.toBeUndefined();
       expect(mockSend).not.toHaveBeenCalled();
+    });
+
+    it("includes one-tap Book again link with ?src=direct when venueSlug is provided", async () => {
+      const adapter = new ResendNotificationAdapter({
+        resend: mockResend as never,
+        fromAddress: "bookings@mbe.dev",
+        manageBaseUrl: "https://app.mbe.dev",
+        publicApiBaseUrl: "https://api.mbe.dev",
+        brandFor: (originHost) =>
+          originHost === "eat-sheet.com"
+            ? {
+                fromAddress: "eat-sheet <bookings@mbe.dev>",
+                manageBaseUrl: "https://eat-sheet.com",
+              }
+            : { fromAddress: "bookings@mbe.dev", manageBaseUrl: "https://app.mbe.dev" },
+      });
+
+      await adapter.sendThankYouEmail({
+        ...thankYouInput,
+        venueSlug: "the-oak-table",
+        originHost: "eat-sheet.com",
+      });
+
+      const call = mockSend.mock.calls[0]![0];
+      expect(call.html).toContain("https://eat-sheet.com/v/the-oak-table?src=direct");
+      expect(call.html).toContain("Book again at The Oak Table");
     });
   });
 });

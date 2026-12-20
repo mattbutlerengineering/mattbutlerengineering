@@ -5,6 +5,7 @@ import type {
   TimeSlot,
   ReservationHold,
   Reservation,
+  ReservationSource,
   DepositConfig,
   PublicVenueConfig,
   BookingPaused,
@@ -292,13 +293,14 @@ export function deriveStepKeys(depositRequired: boolean): BookingStep[] {
 /** Waits before each confirm attempt after paying, to outlast the webhook that marks the deposit held. */
 const PAYMENT_CONFIRM_DELAYS_MS = [0, 500, 1000, 2000, 3000] as const;
 
-function confirmBody(details: GuestDetails, locale: string) {
+function confirmBody(details: GuestDetails, locale: string, source?: ReservationSource) {
   return {
     guestName: details.name,
     guestEmail: details.email || undefined,
     guestPhone: details.phone || undefined,
     notes: details.notes || undefined,
     locale,
+    ...(source ? { source } : {}),
   };
 }
 
@@ -764,6 +766,8 @@ export interface UseBookingFlowDeps {
   initialDraft?: { date: string; partySize: number };
   /** One-shot claim token from a time-based waitlist SMS offer link (`?waitlistClaim=...`, ADR-042). */
   waitlistClaimToken?: string;
+  /** Booking channel attribution resolved from `?src=` / `?source=` (#12879). */
+  bookingSource?: ReservationSource;
 }
 
 export function useBookingFlow({
@@ -777,6 +781,7 @@ export function useBookingFlow({
   memberLeadDays = 0,
   initialDraft,
   waitlistClaimToken,
+  bookingSource,
 }: UseBookingFlowDeps): BookingFlowResult {
   const [flowState, dispatch] = useReducer(
     reducer,
@@ -1088,7 +1093,7 @@ export function useBookingFlow({
         const { reservation, manageToken } = await api.holds.confirmForVenue(
           venueSlug,
           holdId,
-          confirmBody(details, i18n.language)
+          confirmBody(details, i18n.language, bookingSource)
         );
         dispatch({
           type: "CONFIRM_SUCCESS_NO_DEPOSIT",
@@ -1156,6 +1161,7 @@ export function useBookingFlow({
       venueSlug,
       stripePublishableKey,
       venuePhone,
+      bookingSource,
     ]
   );
 
@@ -1177,7 +1183,7 @@ export function useBookingFlow({
           const { reservation, manageToken } = await api.holds.confirmForVenue(
             venueSlug,
             hold.id,
-            confirmBody(details, i18n.language)
+            confirmBody(details, i18n.language, bookingSource)
           );
           dispatch({
             type: "PAID_CONFIRM_SUCCESS",
@@ -1202,7 +1208,7 @@ export function useBookingFlow({
         error: i18n.t("bookingWidget.errors.paymentNotConfirmed"),
       });
     },
-    [api, venueSlug, i18n, endExpiredHold]
+    [api, venueSlug, i18n, endExpiredHold, bookingSource]
   );
 
   const resetFlow = useCallback(() => {

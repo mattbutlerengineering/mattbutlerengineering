@@ -845,6 +845,21 @@ describe("venueService", () => {
 
         expect(result?.profile).toEqual({});
       });
+
+      it("exposes active booking experiences and omits inactive ones (#12879)", async () => {
+        mockVenueWithSettings({
+          experiences: [
+            { id: "chef", name: "Chef's Counter", prepayCents: 12000, active: true },
+            { id: "old", name: "Retired Menu", prepayCents: 5000, active: false },
+          ],
+        });
+
+        const result = await venueService.getPublicConfigBySlug("test-venue");
+
+        expect(result?.experiences).toEqual([
+          { id: "chef", name: "Chef's Counter", prepayCents: 12000, active: true },
+        ]);
+      });
     });
 
     it("returns null when the venue is not found", async () => {

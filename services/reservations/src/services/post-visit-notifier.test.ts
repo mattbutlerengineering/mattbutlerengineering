@@ -101,6 +101,20 @@ describe("createPostVisitNotifier.sendPostVisitEmail", () => {
       })
     );
   });
+
+  it("threads venueSlug and originHost so the thank-you email includes a one-tap Book again link", async () => {
+    const notifier = createPostVisitNotifier(makeDeps());
+    await notifier.sendPostVisitEmail(
+      makeInput({ venueSlug: "the-oak-table", originHost: "eat-sheet.com" })
+    );
+
+    expect(mockSendEmail).toHaveBeenCalledWith(
+      expect.objectContaining({
+        venueSlug: "the-oak-table",
+        originHost: "eat-sheet.com",
+      })
+    );
+  });
 });
 
 // ─── Tests: HMAC token ───────────────────────────────────────────────────────

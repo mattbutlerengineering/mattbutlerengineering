@@ -1,10 +1,13 @@
 import type { FastifyBaseLogger } from "fastify";
-import type { LapsingGuest } from "@mbe/types";
+import type { Guest, LapsingGuest, VenueSettings } from "@mbe/types";
 import type { PrismaClient } from "../generated/prisma/index.js";
+import type { NotificationDispatcher } from "../notifications/index.js";
 import type { LapsedGuestScanDeps } from "./lapsed-guest-scan.js";
 import { runLapsedGuestScan } from "./lapsed-guest-scan.js";
 import { inVenueTransaction } from "./in-venue-transaction.js";
 import { assumeAppRole } from "./assume-app-role.js";
+import { sendWinBack, type WinBackDeps } from "./win-back.js";
+import { claimWinBack, markWinBackSent, releaseWinBackClaim } from "./win-back-store.js";
 
 const DEFAULT_STARTUP_DELAY_MS = 60_000;
 const DEFAULT_INTERVAL_MS = 24 * 60 * 60 * 1000;
@@ -12,11 +15,32 @@ const DEFAULT_INTERVAL_MS = 24 * 60 * 60 * 1000;
 /** Minimum visit count for a guest to qualify for lapse detection. */
 const LAPSE_MIN_VISIT_COUNT = 3;
 
+/** Safety cap on automatic win-back dispatches per venue per scan cycle (#12879). */
+const DEFAULT_MAX_AUTO_WIN_BACK_PER_RUN = 25;
+
+export interface AutoWinBackRunSummary {
+  enabled: boolean;
+  sent: number;
+  skipped: number;
+  cooldown: number;
+  failed: number;
+  unavailable: number;
+}
+
 /** Config using injected prisma client — qualification query lives here. */
 export interface LapsedGuestMonitorPrismaConfig {
   prisma: PrismaClient;
   /** Publishes a venue's lapsing guests to live SSE clients (the app's live emitter). */
   emitLapsingGuests: LapsedGuestScanDeps["emitLapsingGuests"];
+  /**
+   * When provided, venues that explicitly opt in via `settings.autoWinBackEnabled`
+   * automatically dispatch win-back messages (with opt-out, cooldown, and per-run caps).
+   */
+  notificationPort?: NotificationDispatcher;
+  /** Maximum automatic win-back attempts per venue per scan (default 25). */
+  maxAutoWinBackPerRun?: number;
+  /** Injectable clock/store hooks for unit tests. */
+  winBackDeps?: Partial<WinBackDeps>;
   startupDelayMs?: number;
   intervalMs?: number;
 }
@@ -100,6 +124,120 @@ export function findGuestsForVenue(
 }
 
 /**
+ * Automatically dispatches win-back notifications for a venue's lapsing guests
+ * ONLY when `venue.settings.autoWinBackEnabled === true` (#12879).
+ *
+ * - Runs every DB read/write inside short venue-scoped transactions (`inVenueTransaction`)
+ *   so RLS holds without ever holding a DB transaction open across outbound email/SMS calls.
+ * - Enforces guest opt-outs (`unsubscribed`, `transactional_only`), the 7-day per-guest
+ *   cooldown (`claimWinBack`), and a per-run rate cap (`maxPerRun`).
+ */
+export async function dispatchAutoWinBacksForVenue(
+  prisma: PrismaClient,
+  venueId: string,
+  lapsing: readonly LapsingGuest[],
+  notificationPort: NotificationDispatcher,
+  log?: FastifyBaseLogger,
+  options: {
+    maxPerRun?: number;
+    winBackDeps?: Partial<WinBackDeps>;
+  } = {}
+): Promise<AutoWinBackRunSummary> {
+  const summary: AutoWinBackRunSummary = {
+    enabled: false,
+    sent: 0,
+    skipped: 0,
+    cooldown: 0,
+    failed: 0,
+    unavailable: 0,
+  };
+  if (lapsing.length === 0) return summary;
+
+  const maxPerRun = options.maxPerRun ?? DEFAULT_MAX_AUTO_WIN_BACK_PER_RUN;
+  const candidateIds = lapsing.slice(0, maxPerRun).map((g) => g.guestId);
+
+  const loaded = await inVenueTransaction(prisma, venueId, async (tx) => {
+    const venue = await tx.venue.findUnique({
+      where: { id: venueId },
+      select: { name: true, slug: true, settings: true },
+    });
+    const settings = (venue?.settings ?? null) as VenueSettings | null;
+    if (!venue || settings?.autoWinBackEnabled !== true) {
+      return null;
+    }
+    const guests = await tx.guest.findMany({
+      where: { venueId, id: { in: candidateIds } },
+      select: {
+        id: true,
+        venueId: true,
+        name: true,
+        email: true,
+        phone: true,
+        communicationPreference: true,
+        unsubscribed: true,
+        visitCount: true,
+        noShowCount: true,
+      },
+    });
+    return { venue, guests };
+  });
+
+  if (!loaded) return summary;
+  summary.enabled = true;
+
+  const baseDeps: WinBackDeps = {
+    claim: (vid, gid, now) =>
+      inVenueTransaction(prisma, vid, (tx) => claimWinBack(vid, gid, now, tx)),
+    markSent: (vid, gid, claimedAt, sentAt) =>
+      inVenueTransaction(prisma, vid, (tx) => markWinBackSent(vid, gid, claimedAt, sentAt, tx)),
+    release: (vid, gid, claimedAt, previousClaimedAt) =>
+      inVenueTransaction(prisma, vid, (tx) =>
+        releaseWinBackClaim(vid, gid, claimedAt, previousClaimedAt, tx)
+      ),
+    now: () => new Date(),
+    ...options.winBackDeps,
+    venueSlug: loaded.venue.slug,
+    log,
+  };
+
+  for (const row of loaded.guests) {
+    const guest: Guest = {
+      id: row.id,
+      venueId: row.venueId,
+      name: row.name,
+      email: row.email,
+      phone: row.phone,
+      notes: null,
+      visitCount: row.visitCount,
+      noShowCount: row.noShowCount,
+      riskScore: "trusted",
+      lifetimeSpend: null,
+      lastVisit: null,
+      tags: null,
+      dietaryRestrictions: null,
+      communicationPreference: row.communicationPreference,
+      unsubscribed: row.unsubscribed,
+      staffNotes: [],
+      createdAt: "",
+      updatedAt: "",
+    };
+
+    try {
+      const outcome = await sendWinBack(guest, notificationPort, loaded.venue.name, baseDeps);
+      summary[outcome.status] += 1;
+    } catch (err) {
+      summary.failed += 1;
+      log?.error(
+        { err, venueId, guestId: row.id },
+        "auto win-back: unexpected error dispatching message"
+      );
+    }
+  }
+
+  return summary;
+}
+
+/**
  * Reads every venue id, for the per-venue cron loop below.
  *
  * A genuine cross-venue read: unlike `findGuestsForVenue`, it cannot be
@@ -140,24 +278,51 @@ export async function getAllVenueIds(prisma: PrismaClient): Promise<string[]> {
 }
 
 function buildPrismaCallbacks(
-  prisma: PrismaClient,
-  emitLapsingGuests: LapsedGuestScanDeps["emitLapsingGuests"]
+  config: LapsedGuestMonitorPrismaConfig,
+  getLog: () => FastifyBaseLogger | undefined
 ): Pick<LapsedGuestMonitorCallbackConfig, "getVenueIds" | "runScan"> {
+  const { prisma, emitLapsingGuests, notificationPort, maxAutoWinBackPerRun, winBackDeps } = config;
   return {
     getVenueIds: () => getAllVenueIds(prisma),
-    runScan: (venueId) =>
-      runLapsedGuestScan(venueId, {
+    runScan: async (venueId) => {
+      const lapsing = await runLapsedGuestScan(venueId, {
         findGuestsForScan: (vid) => findGuestsForVenue(prisma, vid),
         emitLapsingGuests,
-      }),
+      });
+      if (notificationPort && lapsing.length > 0) {
+        const log = getLog();
+        const result = await dispatchAutoWinBacksForVenue(
+          prisma,
+          venueId,
+          lapsing,
+          notificationPort,
+          log,
+          { maxPerRun: maxAutoWinBackPerRun, winBackDeps }
+        );
+        if (result.enabled && result.sent > 0) {
+          log?.info(
+            {
+              venueId,
+              sent: result.sent,
+              skipped: result.skipped,
+              cooldown: result.cooldown,
+              failed: result.failed,
+            },
+            "lapsed guest scan: auto win-back dispatched"
+          );
+        }
+      }
+      return lapsing;
+    },
   };
 }
 
 export function createLapsedGuestMonitor(config: LapsedGuestMonitorConfig): LapsedGuestMonitor {
   const { startupDelayMs = DEFAULT_STARTUP_DELAY_MS, intervalMs = DEFAULT_INTERVAL_MS } = config;
+  let activeLog: FastifyBaseLogger | undefined;
 
   const { getVenueIds, runScan } = isPrismaConfig(config)
-    ? buildPrismaCallbacks(config.prisma, config.emitLapsingGuests)
+    ? buildPrismaCallbacks(config, () => activeLog)
     : config;
 
   let timeoutHandle: ReturnType<typeof setTimeout> | null = null;
@@ -165,6 +330,7 @@ export function createLapsedGuestMonitor(config: LapsedGuestMonitorConfig): Laps
 
   return {
     start(log: FastifyBaseLogger): void {
+      activeLog = log;
       const scan = async () => {
         try {
           const venueIds = await getVenueIds();

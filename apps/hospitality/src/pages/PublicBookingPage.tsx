@@ -2,6 +2,7 @@ import { useRef, useEffect } from "react";
 import { useParams, useSearchParams, Link } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+import { ReservationSourceSchema, type ReservationSource } from "@mbe/types";
 import { EmptyState, Button, Text } from "@mattbutlerengineering/rialto";
 import {
   BookingWidget,
@@ -48,6 +49,15 @@ function PublicBookingPageContent() {
   const [searchParams] = useSearchParams();
   const memberToken = searchParams.get("member") || undefined;
   const waitlistClaimToken = searchParams.get("waitlistClaim") || undefined;
+  const rawSource = searchParams.get("src") ?? searchParams.get("source");
+  const parsedSource = rawSource ? ReservationSourceSchema.safeParse(rawSource) : null;
+  const bookingSource: ReservationSource = parsedSource?.success
+    ? parsedSource.data
+    : waitlistClaimToken
+      ? "waitlist_backfill"
+      : memberToken
+        ? "regulars_club"
+        : "direct";
   // Guests resolve the venue through the unauthenticated by-slug read
   // (getBySlug -> /api/v1/venues/by-slug/:slug), the endpoint dedicated to
   // public booking URLs. It returns a curated PublicVenue projection —
@@ -228,6 +238,7 @@ function PublicBookingPageContent() {
             venueTimezone={venue.ianaTimezone}
             memberToken={memberToken}
             waitlistClaimToken={waitlistClaimToken}
+            bookingSource={bookingSource}
             onHoldChange={(info) => {
               activeHoldRef.current = info;
             }}

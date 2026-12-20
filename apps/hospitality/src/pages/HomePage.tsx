@@ -18,6 +18,8 @@ import {
   AddSeatingWhatIf,
 } from "../components/dashboard";
 import { useVenue } from "../contexts/VenueContext.js";
+import { useUpdateVenue } from "../hooks/useVenues.js";
+import { useVenueTeam } from "../hooks/useVenueTeam.js";
 import { useDashboardStatsQuery } from "../hooks/useDashboardStatsQuery.js";
 import { useLapsingGuests, useSendWinBack } from "../hooks/useGuests.js";
 import { useLostDemand } from "../hooks/useLostDemand.js";
@@ -87,6 +89,8 @@ export function HomePage() {
   const { isConnected } = useSSEStatus();
   const feedEvents = useSSEEventFeed({ maxItems: 5, ignore: HOME_FEED_IGNORED_EVENTS });
   const { selectedVenue, selectedVenueId } = useVenue();
+  const updateVenue = useUpdateVenue();
+  const venueTeam = useVenueTeam({ venueId: selectedVenueId });
   const fmt = useVenueFormat();
   const {
     data: lapsingGuests = [],
@@ -123,6 +127,23 @@ export function HomePage() {
       sendWinBack.mutate(guestId);
     },
     [sendWinBack]
+  );
+
+  const canManageAutoWinBack = Boolean(selectedVenueId && venueTeam.data?.viewerRole === "manager");
+  const handleToggleAutoWinBack = useCallback(
+    (enabled: boolean) => {
+      if (!selectedVenueId) return;
+      updateVenue.mutate({
+        venueId: selectedVenueId,
+        data: {
+          settings: {
+            ...(selectedVenue?.settings ?? {}),
+            autoWinBackEnabled: enabled,
+          },
+        },
+      });
+    },
+    [selectedVenueId, selectedVenue?.settings, updateVenue]
   );
 
   return (
@@ -185,7 +206,13 @@ export function HomePage() {
               onRetry={refetchLapsing}
             />
           ) : (
-            <LapsingGuestsWidget guests={lapsingGuests} onSendWinBack={handleSendWinBack} />
+            <LapsingGuestsWidget
+              guests={lapsingGuests}
+              onSendWinBack={handleSendWinBack}
+              autoWinBackEnabled={Boolean(selectedVenue?.settings?.autoWinBackEnabled)}
+              autoWinBackSaving={updateVenue.isPending}
+              onToggleAutoWinBack={canManageAutoWinBack ? handleToggleAutoWinBack : undefined}
+            />
           )}
           {sendWinBackFailure && (
             <ErrorRetryBanner title={sendWinBackFailure.title} error={sendWinBackFailure.detail} />

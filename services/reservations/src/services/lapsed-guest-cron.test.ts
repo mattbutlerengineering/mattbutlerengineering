@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { createLapsedGuestMonitor } from "./lapsed-guest-cron.js";
+import { createLapsedGuestMonitor, dispatchAutoWinBacksForVenue } from "./lapsed-guest-cron.js";
 import type { LapsingGuest } from "@mbe/types";
 import type { FastifyBaseLogger } from "fastify";
+import type { NotificationDispatcher } from "../notifications/index.js";
 
 function makeLogger(): FastifyBaseLogger {
   return {
@@ -488,5 +489,166 @@ describe("createLapsedGuestMonitor (legacy callback interface)", () => {
     const callsAfterStop = runScan.mock.calls.length;
     await vi.advanceTimersByTimeAsync(120);
     expect(runScan.mock.calls.length).toBe(callsAfterStop);
+  });
+});
+
+describe("dispatchAutoWinBacksForVenue (#12879)", () => {
+  const makeLapsing = (guestId: string, over: Partial<LapsingGuest> = {}): LapsingGuest => ({
+    guestId,
+    name: `Guest ${guestId}`,
+    email: `${guestId}@example.com`,
+    phone: null,
+    communicationPreference: "both",
+    avgFrequencyDays: 7,
+    daysSinceLastVisit: 21,
+    daysOverdue: 7,
+    ...over,
+  });
+
+  function makeAutoPrisma(venue: unknown, guests: unknown[]) {
+    const venueFindUnique = vi.fn().mockResolvedValue(venue);
+    const guestFindMany = vi.fn().mockResolvedValue(guests);
+    const $transaction = vi.fn(async (fn: (tx: unknown) => unknown) =>
+      fn({
+        $executeRaw: vi.fn().mockResolvedValue(0),
+        $executeRawUnsafe: vi.fn().mockResolvedValue(0),
+        venue: { findUnique: venueFindUnique },
+        guest: { findMany: guestFindMany },
+      })
+    );
+    return { client: { $transaction } as never, venueFindUnique, guestFindMany };
+  }
+
+  it("does nothing when venue.settings.autoWinBackEnabled is absent or false", async () => {
+    const { client, guestFindMany } = makeAutoPrisma(
+      { name: "Oak", slug: "oak", settings: { autoWinBackEnabled: false } },
+      []
+    );
+    const port = {
+      smsEnabled: true,
+      sendWinBack: vi.fn(),
+      sendWinBackSms: vi.fn(),
+    } as unknown as NotificationDispatcher;
+
+    const result = await dispatchAutoWinBacksForVenue(client, "v1", [makeLapsing("g1")], port);
+
+    expect(result).toEqual({
+      enabled: false,
+      sent: 0,
+      skipped: 0,
+      cooldown: 0,
+      failed: 0,
+      unavailable: 0,
+    });
+    expect(guestFindMany).not.toHaveBeenCalled();
+    expect(port.sendWinBack).not.toHaveBeenCalled();
+  });
+
+  it("dispatches email + SMS fallback when opted in, respecting unsubscribed, cooldown, and per-run cap", async () => {
+    const now = new Date("2026-12-20T12:00:00Z");
+    const guests = [
+      {
+        id: "g-email",
+        venueId: "v1",
+        name: "Ada",
+        email: "ada@example.com",
+        phone: null,
+        communicationPreference: "both",
+        unsubscribed: false,
+        visitCount: 4,
+        noShowCount: 0,
+      },
+      {
+        id: "g-phone",
+        venueId: "v1",
+        name: "Ben",
+        email: null,
+        phone: "+15550001111",
+        communicationPreference: "both",
+        unsubscribed: false,
+        visitCount: 5,
+        noShowCount: 0,
+      },
+      {
+        id: "g-unsub",
+        venueId: "v1",
+        name: "Cara",
+        email: "cara@example.com",
+        phone: null,
+        communicationPreference: "both",
+        unsubscribed: true,
+        visitCount: 4,
+        noShowCount: 0,
+      },
+      {
+        id: "g-cool",
+        venueId: "v1",
+        name: "Dan",
+        email: "dan@example.com",
+        phone: null,
+        communicationPreference: "both",
+        unsubscribed: false,
+        visitCount: 4,
+        noShowCount: 0,
+      },
+    ];
+    const { client, guestFindMany } = makeAutoPrisma(
+      { name: "The Oak Table", slug: "the-oak-table", settings: { autoWinBackEnabled: true } },
+      guests
+    );
+    const sendWinBack = vi.fn().mockResolvedValue(undefined);
+    const sendWinBackSms = vi.fn().mockResolvedValue(undefined);
+    const port = {
+      smsEnabled: true,
+      sendWinBack,
+      sendWinBackSms,
+    } as unknown as NotificationDispatcher;
+    const claim = vi.fn(async (_vid: string, gid: string) =>
+      gid === "g-cool"
+        ? { claimed: false as const, claimedAt: now, sentAt: now }
+        : { claimed: true as const, previousClaimedAt: null }
+    );
+    const markSent = vi.fn().mockResolvedValue(undefined);
+
+    const result = await dispatchAutoWinBacksForVenue(
+      client,
+      "v1",
+      [
+        makeLapsing("g-email"),
+        makeLapsing("g-phone"),
+        makeLapsing("g-unsub"),
+        makeLapsing("g-cool"),
+        makeLapsing("g-capped-out"),
+      ],
+      port,
+      makeLogger(),
+      { maxPerRun: 4, winBackDeps: { claim, markSent, release: vi.fn(), now: () => now } }
+    );
+
+    // Per-run cap only loaded first 4 candidate IDs
+    expect(guestFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { venueId: "v1", id: { in: ["g-email", "g-phone", "g-unsub", "g-cool"] } },
+      })
+    );
+    expect(result).toEqual({
+      enabled: true,
+      sent: 2,
+      skipped: 1,
+      cooldown: 1,
+      failed: 0,
+      unavailable: 0,
+    });
+    expect(sendWinBack).toHaveBeenCalledOnce();
+    expect(sendWinBack).toHaveBeenCalledWith(
+      expect.objectContaining({ guestEmail: "ada@example.com", venueSlug: "the-oak-table" }),
+      "both"
+    );
+    expect(sendWinBackSms).toHaveBeenCalledOnce();
+    expect(sendWinBackSms).toHaveBeenCalledWith(
+      expect.objectContaining({ guestPhone: "+15550001111", venueSlug: "the-oak-table" }),
+      "both"
+    );
+    expect(markSent).toHaveBeenCalledTimes(2);
   });
 });

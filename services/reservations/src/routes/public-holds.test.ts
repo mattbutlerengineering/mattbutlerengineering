@@ -716,9 +716,32 @@ describe("POST /public/v1/venues/:slug/holds/:holdId/confirm", () => {
       actor: { type: "guest", id: null },
       originHost: null,
       locale: "en-US",
+      source: "direct",
       depositRequired: false,
       voidDeposit: expect.any(Function),
     });
+  });
+
+  it("propagates explicit booking source attribution (e.g. win_back) to confirmHold (#12879)", async () => {
+    vi.mocked(venueService.getBySlug).mockResolvedValueOnce(mockVenue);
+    vi.mocked(confirmHold).mockResolvedValueOnce({
+      success: true,
+      reservation: mockReservation,
+    });
+
+    const response = await app.inject({
+      method: "POST",
+      url: CONFIRM_URL,
+      headers: { "x-session-id": "sess_1" },
+      payload: {
+        guestName: "Ada Lovelace",
+        guestEmail: "ada@example.com",
+        source: "win_back",
+      },
+    });
+
+    expect(response.statusCode).toBe(201);
+    expect(confirmHold).toHaveBeenCalledWith(expect.objectContaining({ source: "win_back" }));
   });
 
   it("rejects a guestName past the public cap with 400", async () => {

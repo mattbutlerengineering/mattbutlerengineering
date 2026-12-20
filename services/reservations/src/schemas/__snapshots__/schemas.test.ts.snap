@@ -858,6 +858,26 @@ exports[`Reservation service schemas > ReservationSchema matches snapshot 1`] = 
         },
       ],
     },
+    "source": {
+      "anyOf": [
+        {
+          "enum": [
+            "direct",
+            "embed",
+            "qr",
+            "waitlist_backfill",
+            "win_back",
+            "regulars_club",
+            "event_proposal",
+            "staff",
+          ],
+          "type": "string",
+        },
+        {
+          "type": "null",
+        },
+      ],
+    },
     "startTime": {
       "type": "string",
     },

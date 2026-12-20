@@ -18,10 +18,15 @@
  */
 import { z } from "zod";
 
-import { OccasionSchema, SeatingPreferenceSchema, ReservationStatusSchema } from "./reservation.js";
+import {
+  OccasionSchema,
+  SeatingPreferenceSchema,
+  ReservationStatusSchema,
+  ReservationSourceSchema,
+} from "./reservation.js";
 import { TableStatusSchema, TableShapeMetadataSchema, TableFeaturesSchema } from "./floor-plan.js";
 import { FloorMaterialSchema } from "./floor-plan-section.js";
-import { VenueProfileSchema, VenueThemeSchema } from "./venue.js";
+import { BookingExperiencesSchema, VenueProfileSchema, VenueThemeSchema } from "./venue.js";
 import { ServiceDateSchema } from "./availability-config.js";
 
 /** Arbitrary JSON object payload (derives to a bare `{ type: "object" }`). */
@@ -40,6 +45,8 @@ export const TONIGHT_NOTE_MAX_LENGTH = 200;
 const VenueSettingsBodySchema = z.looseObject({
   profile: VenueProfileSchema.optional(),
   theme: VenueThemeSchema.optional(),
+  autoWinBackEnabled: z.boolean().optional(),
+  experiences: BookingExperiencesSchema.optional(),
   tonightNote: z
     .string()
     .max(
@@ -117,6 +124,7 @@ export const CreateReservationBodySchema = z
       .describe("ID of an existing guest at this venue to link the reservation to")
       .optional(),
     venueId: z.string().describe("ID of the venue for this reservation").optional(),
+    source: ReservationSourceSchema.describe("Booking channel attribution").optional(),
     occasion: OccasionSchema.describe("Occasion for the reservation").optional(),
     seatingPreference: SeatingPreferenceSchema.describe("Guest seating preference").optional(),
     override: StaffOverrideSchema.optional(),
@@ -628,6 +636,8 @@ export const PublicHoldConfirmBodySchema = z.object({
   seatingPreference: SeatingPreferenceSchema.describe("Guest seating preference").optional(),
   /** The booking widget's locale tag; stored as the language of the guest's later notices. Unsupported tags read as en-US. */
   locale: z.string().max(35).optional(),
+  /** Booking channel attribution from ?src= / ?source= (#12879). */
+  source: ReservationSourceSchema.optional(),
 });
 
 export const PublicReservationBodySchema = z.object({
@@ -638,6 +648,8 @@ export const PublicReservationBodySchema = z.object({
   specialRequests: z.string().max(500).optional(),
   /** The booking widget's locale tag; stored as the language of the guest's later notices. Unsupported tags read as en-US. */
   locale: z.string().max(35).optional(),
+  /** Booking channel attribution from ?src= / ?source= (#12879). */
+  source: ReservationSourceSchema.optional(),
 });
 
 export const ModifyReservationBodySchema = z

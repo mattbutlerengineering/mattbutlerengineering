@@ -12,7 +12,7 @@ import type {
   UpdateVenueGroupRequest,
   PaginatedResponse,
 } from "@mbe/types";
-import { toPublicVenueProfile, toPublicVenueTheme } from "@mbe/types";
+import { toPublicBookingExperiences, toPublicVenueProfile, toPublicVenueTheme } from "@mbe/types";
 import {
   paginate,
   toPaginationMeta,
@@ -516,6 +516,7 @@ export const venueService = {
     if (!venue) return null;
 
     const settings = venue.settings as VenueSettings | null;
+    const experiences = toPublicBookingExperiences(settings?.experiences);
 
     return {
       name: venue.name,
@@ -545,6 +546,7 @@ export const venueService = {
       // Same allow-list rule: `toPublicVenueTheme` drops undeclared keys and
       // an invalid stored theme, so the widget falls back to stock rialto.
       theme: toPublicVenueTheme(settings?.theme),
+      ...(experiences.length > 0 ? { experiences } : {}),
     };
   },
 
