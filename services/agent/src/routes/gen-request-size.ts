@@ -2,10 +2,11 @@ import { asSchema } from "ai";
 import type { ToolSet } from "ai";
 import type { FastifyBaseLogger } from "fastify";
 import type { GenToolMap } from "./gen-runner.js";
+import type { GenSystemPromptInput } from "./gen-stream.js";
 
 /** Characters one model call sends before any conversation: instructions plus active tool schemas. */
 export async function genRequestSize(
-  instructions: string,
+  instructions: GenSystemPromptInput,
   tools: GenToolMap,
   activeNames: readonly string[]
 ): Promise<{ instructionChars: number; toolChars: number; toolCount: number }> {
@@ -22,8 +23,12 @@ export async function genRequestSize(
       })
     )
   );
+  const instructionChars =
+    typeof instructions === "string"
+      ? instructions.length
+      : instructions.staticPrefix.length + instructions.dynamicContext.length;
   return {
-    instructionChars: instructions.length,
+    instructionChars,
     toolChars: schemas.join("").length,
     toolCount: active.length,
   };
