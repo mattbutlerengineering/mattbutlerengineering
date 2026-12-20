@@ -1,25 +1,16 @@
+import { prisma } from "./database.js";
+
 /**
- * Per-onboarding spend ceiling for the gen onboarding route (#9476).
+ * Per-onboarding spend ceiling for the gen onboarding route (#9476, #12946).
  *
- * No venue exists before Launch, so an onboarding is keyed by user id: spend
- * accumulates per user over a 24 h session window, then resets. The ceiling is
- * a cost-control guard, not a ledger, so it is held in process memory. Known
- * limit: with N instances a user can spend up to N x ceiling; the aggregate
- * daily ceiling (gen-spend-ceiling.ts) still bounds the total.
+ * No venue exists before Launch, so onboarding spend is keyed by user id inside
+ * Postgres (`gen_scoped_spend_windows`, scope = 'onboarding', one UTC day window
+ * per user) — removing process-local Map state so multi-instance deployments
+ * enforce one consistent ceiling per user.
  */
 
 /** $0.05 is roughly 10+ turns at the cheap model's price (one turn is a few thousand tokens). */
 export const GEN_ONBOARDING_CEILING_DEFAULT_USD = 0.05;
-
-const SESSION_WINDOW_MS = 24 * 3_600_000;
-const MAX_TRACKED_USERS = 10_000;
-
-interface Entry {
-  readonly startedAt: number;
-  readonly microUsd: number;
-}
-
-let spend = new Map<string, Entry>();
 
 export function resolveOnboardingCeilingUsd(raw: string | undefined): number {
   if (raw === undefined || raw.trim() === "") return GEN_ONBOARDING_CEILING_DEFAULT_USD;
@@ -33,42 +24,43 @@ export function getOnboardingCeilingMicroUsd(): number {
   );
 }
 
-function live(userId: string, now: number): Entry | undefined {
-  const entry = spend.get(userId);
-  if (!entry) return undefined;
-  if (now - entry.startedAt > SESSION_WINDOW_MS) {
-    spend.delete(userId);
-    return undefined;
-  }
-  return entry;
+function windowDate(now: number): string {
+  return new Date(now).toISOString().slice(0, 10);
 }
 
-export function isOnboardingCeilingReached(
+async function getOnboardingSpendMicroUsd(userId: string, now: number): Promise<number> {
+  const rows = await prisma.$queryRaw<
+    Array<{ cost_micro_usd: bigint | number }>
+  >`SELECT cost_micro_usd FROM gen_scoped_spend_windows WHERE scope = 'onboarding' AND scope_key = ${userId} AND window_date = ${windowDate(now)}::date`;
+  const row = rows?.[0];
+  return row ? Number(row.cost_micro_usd) : 0;
+}
+
+export async function isOnboardingCeilingReached(
   userId: string,
   ceilingMicroUsd: number,
   now: number = Date.now()
-): boolean {
-  return (live(userId, now)?.microUsd ?? 0) >= ceilingMicroUsd;
+): Promise<boolean> {
+  const spent = await getOnboardingSpendMicroUsd(userId, now);
+  return spent >= ceilingMicroUsd;
 }
 
-export function addOnboardingSpend(
+/**
+ * Atomically adjusts today's onboarding spend for `userId` in Postgres.
+ * Negative deltas (settling a preflight reservation against actual cost) clamp at zero.
+ */
+export async function addOnboardingSpend(
   userId: string,
   microUsd: number,
   now: number = Date.now()
-): void {
-  const entry = live(userId, now);
-  if (!entry && spend.size >= MAX_TRACKED_USERS) {
-    // Bound memory: drop the oldest tracked user (Map keeps insertion order).
-    const oldest = spend.keys().next().value;
-    if (oldest !== undefined) spend.delete(oldest);
-  }
-  spend.set(userId, {
-    startedAt: entry?.startedAt ?? now,
-    // A negative delta settles a reservation against the real cost; never below zero.
-    microUsd: Math.max(0, (entry?.microUsd ?? 0) + microUsd),
-  });
-}
-
-export function resetOnboardingSpendForTests(): void {
-  spend = new Map();
+): Promise<void> {
+  const initialCost = Math.max(0, microUsd);
+  const generationDelta = microUsd > 0 ? 1 : 0;
+  await prisma.$executeRaw`
+    INSERT INTO gen_scoped_spend_windows (scope, scope_key, window_date, generations, cost_micro_usd, updated_at)
+    VALUES ('onboarding', ${userId}, ${windowDate(now)}::date, ${generationDelta}, ${initialCost}, NOW())
+    ON CONFLICT (scope, scope_key, window_date) DO UPDATE
+    SET generations = gen_scoped_spend_windows.generations + EXCLUDED.generations,
+        cost_micro_usd = GREATEST(0, gen_scoped_spend_windows.cost_micro_usd + ${microUsd}),
+        updated_at = NOW()`;
 }

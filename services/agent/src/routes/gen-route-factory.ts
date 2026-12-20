@@ -5,7 +5,7 @@ import { requireAuth } from "@mbe/auth/fastify";
 import { createProblemDetails } from "@mbe/types";
 // Import directly from catalog (not index) to avoid pulling in registry.tsx (browser-only)
 import { catalog } from "@mbe/rialto-catalog/catalog";
-import type { z } from "zod";
+import { z } from "zod";
 import {
   GEN_PROVIDER,
   GEN_MODEL_ID,
@@ -25,6 +25,8 @@ import {
   genCostMicroUsd,
   getGenDailyCeilingUsd,
   getGenSpendToday,
+  getGenVenueDailyCeilingUsd,
+  getGenVenueSpendToday,
   failedGenCostMicroUsd,
   isSpendTrackingDegraded,
   secondsUntilNextWindow,
@@ -41,6 +43,10 @@ import type { SavedSteps } from "./gen-tool-support.js";
 
 // Memoize catalog prompt at module load — avoid re-generating per request
 const SYSTEM_PROMPT = catalog.prompt();
+
+const VenueSpendBodySchema = z.object({
+  venueId: z.string().min(1).max(64),
+});
 
 export interface GenRouteConfig<TSchema extends z.ZodType> {
   readonly path: string;
@@ -98,9 +104,12 @@ export interface GenRouteConfig<TSchema extends z.ZodType> {
    * ndjson only: runs before the model. Returning lines answers the request with
    * exactly those lines (HTTP 200, no model call, no spend); undefined proceeds.
    */
-  readonly preflight?: (request: FastifyRequest, parsed: z.infer<TSchema>) => unknown[] | undefined;
+  readonly preflight?: (
+    request: FastifyRequest,
+    parsed: z.infer<TSchema>
+  ) => unknown[] | undefined | Promise<unknown[] | undefined>;
   /** Called with each run's charged cost (actual, or worst case for a failed run). */
-  readonly onRunCost?: (request: FastifyRequest, costMicroUsd: number) => void;
+  readonly onRunCost?: (request: FastifyRequest, costMicroUsd: number) => void | Promise<void>;
   /**
    * ndjson only: client-visible copy for the zero-output guard (replaces the
    * default "Generation finished without a UI" line, which reads as
@@ -354,18 +363,28 @@ export function createGenRoute<TSchema extends z.ZodType>(
         );
     };
 
-    // Aggregate ceiling across ALL identities, ordered after requireAuth and the
-    // identity limiter so anonymous and per-user refusals keep their own answers.
-    // Distinct problem type: a service-wide stop is not a per-user rate limit.
+    // Two-level daily spend ceiling (#7234, #12946), ordered after requireAuth and
+    // the identity limiter so anonymous and per-user refusals keep their own answers:
+    // 1) Per-venue daily cap (when request carries venueId) so one busy venue never
+    //    503s other venues.
+    // 2) Global platform circuit breaker across all venues and unscoped routes.
     const enforceSpendCeiling: preHandlerAsyncHookHandler = async (request, reply) => {
       const ceilingUsd = getGenDailyCeilingUsd();
       const ceilingMicroUsd = Math.round(ceilingUsd * 1_000_000);
+      const venueBody = VenueSpendBodySchema.safeParse(request.body);
+      const venueId = venueBody.success ? venueBody.data.venueId : undefined;
+      const venueCeilingUsd = getGenVenueDailyCeilingUsd();
+      const venueCeilingMicroUsd = Math.round(venueCeilingUsd * 1_000_000);
       const retryAfter = secondsUntilNextWindow();
 
       let spend;
+      let venueSpend;
       try {
         if (isSpendTrackingDegraded()) throw new Error("usage writes are failing");
-        spend = await getGenSpendToday();
+        [spend, venueSpend] = await Promise.all([
+          getGenSpendToday(),
+          venueId ? getGenVenueSpendToday(venueId) : Promise.resolve(undefined),
+        ]);
       } catch (err) {
         // Unknown spend must not read as zero spend: fail closed.
         request.log.error({ err }, "gen spend ceiling: counter unreadable, refusing");
@@ -382,10 +401,36 @@ export function createGenRoute<TSchema extends z.ZodType>(
           );
       }
 
+      if (venueId && venueSpend && venueSpend.costMicroUsd >= venueCeilingMicroUsd) {
+        request.log.warn(
+          {
+            scope: "venue",
+            venueId,
+            window: new Date().toISOString().slice(0, 10),
+            ceilingUsd: venueCeilingUsd,
+            accumulatedUsd: venueSpend.costMicroUsd / 1_000_000,
+            generations: venueSpend.generations,
+          },
+          "gen venue spend ceiling reached, refusing generation"
+        );
+        reply.header("Retry-After", retryAfter);
+        return reply
+          .code(503)
+          .send(
+            createProblemDetails(
+              503,
+              "Venue Spend Ceiling Reached",
+              `This venue's daily generation ceiling has been reached. Retry after ${retryAfter} seconds.`,
+              "urn:mbe:problem:gen-spend-ceiling-reached"
+            )
+          );
+      }
+
       if (spend.costMicroUsd < ceilingMicroUsd) return;
 
       request.log.warn(
         {
+          scope: "global",
           window: new Date().toISOString().slice(0, 10),
           ceilingUsd,
           accumulatedUsd: spend.costMicroUsd / 1_000_000,
@@ -430,7 +475,7 @@ export function createGenRoute<TSchema extends z.ZodType>(
         const conversationId = conversationIdFromBody(request.body);
 
         const preflightLines =
-          streamFormat === "ndjson" ? config.preflight?.(request, parsed) : undefined;
+          streamFormat === "ndjson" ? await config.preflight?.(request, parsed) : undefined;
         if (preflightLines) {
           applyStreamHeaders(reply, contentType);
           return reply.send(preflightLines.map((line) => JSON.stringify(line) + "\n").join(""));
@@ -525,8 +570,11 @@ export function createGenRoute<TSchema extends z.ZodType>(
             telemetry: telemetry(finishReason),
           });
           const failedCost = failedGenCostMicroUsd(activeProvider);
-          config.onRunCost?.(request, failedCost);
-          await trackGenSpend(failedCost, request.log);
+          await config.onRunCost?.(request, failedCost);
+          const venueId = venueIdOf(parsed);
+          await (venueId
+            ? trackGenSpend(failedCost, request.log, venueId)
+            : trackGenSpend(failedCost, request.log));
         };
         // Fired when the client disconnects (the response stream is cancelled),
         // so the model call stops instead of spending tokens nobody will read.
@@ -560,8 +608,11 @@ export function createGenRoute<TSchema extends z.ZodType>(
                 telemetry: telemetry(finishReason ?? "unknown"),
               });
               const costMicroUsd = genCostMicroUsd(usage, providerMetadata, provider);
-              config.onRunCost?.(request, costMicroUsd);
-              await trackGenSpend(costMicroUsd, request.log);
+              await config.onRunCost?.(request, costMicroUsd);
+              const venueId = venueIdOf(parsed);
+              await (venueId
+                ? trackGenSpend(costMicroUsd, request.log, venueId)
+                : trackGenSpend(costMicroUsd, request.log));
             },
           });
         };
@@ -603,8 +654,11 @@ export function createGenRoute<TSchema extends z.ZodType>(
                     if (!usageReported) {
                       // The failed primary may have consumed tokens without an onFinish callback.
                       const failedCost = failedGenCostMicroUsd(GEN_PROVIDER);
-                      config.onRunCost?.(request, failedCost);
-                      await trackGenSpend(failedCost, request.log);
+                      await config.onRunCost?.(request, failedCost);
+                      const venueId = venueIdOf(parsed);
+                      await (venueId
+                        ? trackGenSpend(failedCost, request.log, venueId)
+                        : trackGenSpend(failedCost, request.log));
                     }
                     activeProvider = fallbackProvider!;
                     scorer.markFallback();

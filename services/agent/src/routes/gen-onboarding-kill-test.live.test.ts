@@ -53,7 +53,6 @@ vi.mock("../services/database.js", async () => {
 vi.mock("../services/orchestrator.js", () => ({ orchestratorService: { decompose: vi.fn() } }));
 
 import { buildApp } from "../app.js";
-import { resetOnboardingSpendForTests } from "../services/gen-onboarding-ceiling.js";
 import { KILL_TEST_PHRASINGS } from "./gen-onboarding-kill-test.fixture.js";
 import {
   createPacer,
@@ -97,8 +96,6 @@ describe.skipIf(!LIVE)("onboarding kill test (live model)", () => {
       await pace();
       const turn = await runKillTestTurn(
         async () => {
-          // Each attempt is a fresh onboarding: the per-user ceiling must not end the run.
-          resetOnboardingSpendForTests();
           const res = await app.inject({
             method: "POST",
             url: "/api/gen/onboarding",

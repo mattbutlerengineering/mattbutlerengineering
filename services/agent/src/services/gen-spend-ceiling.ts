@@ -9,30 +9,52 @@ import {
 } from "../lib/gen-config.js";
 
 /**
- * Aggregate daily spend ceiling for the `/api/gen/*` routes (#7234, part of #6948).
+ * Two-level daily spend ceiling for `/api/gen/*` routes (#7234, #12946):
  *
- * Every other gen guard is per-identity or per-IP; none bounds the total that
- * gets billed. Spend is accumulated in Postgres (`gen_spend_windows`, one row
- * per UTC day) rather than in-process: the service runs several instances, and
- * an in-process counter would enforce `ceiling x instances`.
+ * 1. Per-venue daily cap (`gen_scoped_spend_windows`, scope = 'venue'): prevents
+ *    one busy venue from 503-ing other venues on the platform.
+ * 2. Higher global platform circuit breaker (`gen_spend_windows`, one row per UTC
+ *    day): bounds aggregate billing across all venues and unscoped routes.
+ *
+ * Both are persisted in Postgres rather than in-process so multi-instance
+ * deployments share one consistent budget counter.
  */
 
 /**
- * Used when `GEN_DAILY_CEILING_USD` is unset or unparseable, so a deployment
- * that forgets the variable is more restrictive, never less. $0.50/day is
- * about $15/month, the budget #6948 suggests; adjust via the env var, not this constant.
+ * Global platform circuit breaker default when `GEN_DAILY_CEILING_USD` is unset
+ * or unparseable ($0.50/day ~= $15/month). Adjust via env var.
  */
 export const GEN_DAILY_CEILING_DEFAULT_USD = 0.5;
 
-/** Parses the env value; anything but a finite number >= 0 yields the default. */
-export function resolveGenDailyCeilingUsd(raw: string | undefined): number {
-  if (raw === undefined || raw.trim() === "") return GEN_DAILY_CEILING_DEFAULT_USD;
+/**
+ * Per-venue daily cap default when `GEN_VENUE_DAILY_CEILING_USD` is unset or
+ * unparseable ($0.25/venue/day per hospitality-bot PRD FR-7).
+ */
+export const GEN_VENUE_DAILY_CEILING_DEFAULT_USD = 0.25;
+
+/** Parses an env ceiling value; anything but a finite number >= 0 yields `fallback`. */
+function resolveCeilingUsd(raw: string | undefined, fallback: number): number {
+  if (raw === undefined || raw.trim() === "") return fallback;
   const value = Number(raw);
-  return Number.isFinite(value) && value >= 0 ? value : GEN_DAILY_CEILING_DEFAULT_USD;
+  return Number.isFinite(value) && value >= 0 ? value : fallback;
+}
+
+/** Parses the global ceiling env value; anything but a finite number >= 0 yields the default. */
+export function resolveGenDailyCeilingUsd(raw: string | undefined): number {
+  return resolveCeilingUsd(raw, GEN_DAILY_CEILING_DEFAULT_USD);
 }
 
 export function getGenDailyCeilingUsd(): number {
   return resolveGenDailyCeilingUsd(process.env.GEN_DAILY_CEILING_USD);
+}
+
+/** Parses the per-venue daily ceiling env value; invalid/unset yields the default ($0.25). */
+export function resolveGenVenueDailyCeilingUsd(raw: string | undefined): number {
+  return resolveCeilingUsd(raw, GEN_VENUE_DAILY_CEILING_DEFAULT_USD);
+}
+
+export function getGenVenueDailyCeilingUsd(): number {
+  return resolveGenVenueDailyCeilingUsd(process.env.GEN_VENUE_DAILY_CEILING_USD);
 }
 
 /**
@@ -75,12 +97,25 @@ export async function getGenSpendToday(now: Date = new Date()): Promise<GenSpend
   const rows = await prisma.$queryRaw<
     Array<{ generations: number; cost_micro_usd: bigint | number }>
   >`SELECT generations, cost_micro_usd FROM gen_spend_windows WHERE window_date = ${windowDate(now)}::date`;
-  const row = rows[0];
+  const row = rows?.[0];
   if (!row) return { generations: 0, costMicroUsd: 0 };
   return { generations: Number(row.generations), costMicroUsd: Number(row.cost_micro_usd) };
 }
 
-/** Adds one generation's actual cost to today's window in a single atomic upsert. */
+/** Reads today's accumulated generation spend for a single venue (#12946). */
+export async function getGenVenueSpendToday(
+  venueId: string,
+  now: Date = new Date()
+): Promise<GenSpend> {
+  const rows = await prisma.$queryRaw<
+    Array<{ generations: number; cost_micro_usd: bigint | number }>
+  >`SELECT generations, cost_micro_usd FROM gen_scoped_spend_windows WHERE scope = 'venue' AND scope_key = ${venueId} AND window_date = ${windowDate(now)}::date`;
+  const row = rows?.[0];
+  if (!row) return { generations: 0, costMicroUsd: 0 };
+  return { generations: Number(row.generations), costMicroUsd: Number(row.cost_micro_usd) };
+}
+
+/** Adds one generation's actual cost to today's global window in a single atomic upsert. */
 export async function recordGenSpend(costMicroUsd: number, now: Date = new Date()): Promise<void> {
   await prisma.$executeRaw`
     INSERT INTO gen_spend_windows (window_date, generations, cost_micro_usd)
@@ -88,6 +123,21 @@ export async function recordGenSpend(costMicroUsd: number, now: Date = new Date(
     ON CONFLICT (window_date) DO UPDATE
     SET generations = gen_spend_windows.generations + 1,
         cost_micro_usd = gen_spend_windows.cost_micro_usd + EXCLUDED.cost_micro_usd`;
+}
+
+/** Adds one generation's actual cost to today's per-venue window in a single atomic upsert. */
+export async function recordGenVenueSpend(
+  venueId: string,
+  costMicroUsd: number,
+  now: Date = new Date()
+): Promise<void> {
+  await prisma.$executeRaw`
+    INSERT INTO gen_scoped_spend_windows (scope, scope_key, window_date, generations, cost_micro_usd, updated_at)
+    VALUES ('venue', ${venueId}, ${windowDate(now)}::date, 1, ${costMicroUsd}, NOW())
+    ON CONFLICT (scope, scope_key, window_date) DO UPDATE
+    SET generations = gen_scoped_spend_windows.generations + 1,
+        cost_micro_usd = gen_scoped_spend_windows.cost_micro_usd + EXCLUDED.cost_micro_usd,
+        updated_at = NOW()`;
 }
 
 /**
@@ -126,16 +176,21 @@ export function resetSpendTrackingForTests(): void {
 }
 
 /**
- * Records usage and tracks write health. A persistent write failure would stop
- * the counter rising and silently disable the ceiling, so past the limit the
- * route refuses (reads already fail closed; writes must too).
+ * Records usage (global + per-venue when `venueId` is present) and tracks write
+ * health. A persistent write failure would stop the counter rising and silently
+ * disable the ceiling, so past the limit the route refuses (reads already fail
+ * closed; writes must too).
  */
 export async function trackGenSpend(
   costMicroUsd: number,
-  log: Pick<FastifyBaseLogger, "error">
+  log: Pick<FastifyBaseLogger, "error">,
+  venueId?: string
 ): Promise<void> {
   try {
     await recordGenSpend(costMicroUsd);
+    if (venueId) {
+      await recordGenVenueSpend(venueId, costMicroUsd);
+    }
     consecutiveWriteFailures = 0;
     lastProbeAt = 0;
   } catch (err) {
