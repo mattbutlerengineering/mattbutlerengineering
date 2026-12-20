@@ -73,10 +73,13 @@ export class TablesClient {
   /**
    * Update the status of a table
    */
-  async updateStatus(id: string, tableStatus: string): Promise<Table> {
+  async updateStatus(id: string, tableStatus: string, reservationId?: string): Promise<Table> {
     const status = tableStatus as TableStatus;
     return (
-      await this.client.call(tableEndpoints.updateStatus, { params: { id }, body: { status } })
+      await this.client.call(tableEndpoints.updateStatus, {
+        params: { id },
+        body: { status, ...(reservationId ? { reservationId } : {}) },
+      })
     ).data;
   }
 

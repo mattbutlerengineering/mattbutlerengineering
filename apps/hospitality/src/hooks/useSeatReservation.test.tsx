@@ -44,7 +44,7 @@ describe("useSeatReservation", () => {
   it("confirms a PENDING reservation, then occupies the table, then invalidates", async () => {
     const outcome = await run(reservation(), table());
     expect(update).toHaveBeenCalledWith("r1", { status: "CONFIRMED" });
-    expect(updateStatus).toHaveBeenCalledWith("t1", "OCCUPIED");
+    expect(updateStatus).toHaveBeenCalledWith("t1", "OCCUPIED", "r1");
     expect(outcome).toMatchObject({ kind: "seated" });
     expect(invalidateQueries).toHaveBeenCalledTimes(2);
   });

@@ -69,6 +69,40 @@ describe("GET /public/v1/venues/:slug/availability", () => {
     delete process.env.AUTH_BYPASS_IN_TESTS;
   });
 
+  it("filters requested experiences without exposing the table or estimated spend", async () => {
+    vi.mocked(venueService.getBySlug).mockResolvedValueOnce(mockVenue);
+    const time = "2026-06-15T19:00:00.000Z",
+      end = "2026-06-15T20:00:00.000Z";
+    vi.mocked(availabilityService.getDayAvailability).mockResolvedValueOnce({
+      slots: [{ time, available: true }],
+      openings: ["show", "other"].map((id) => ({
+        time,
+        end,
+        tableId: "t",
+        table: "Window",
+        buffer: 15,
+        partySize: 2,
+        experience: {
+          id,
+          name: "Show",
+          from: "12:00",
+          until: "14:00",
+          durationMinutes: 60,
+          minPartySize: 1,
+          maxPartySize: 4,
+          spend: 45,
+        },
+      })),
+    });
+    const response = await app.inject({
+      method: "GET",
+      url: "/public/v1/venues/the-oak-table/availability?date=2026-06-15&partySize=2&experienceId=show",
+    });
+    expect(response.json()).toEqual({
+      data: [],
+      offers: [{ time, available: true, experience: { id: "show", name: "Show", end } }],
+    });
+  });
   it("returns available time slots for a venue", async () => {
     vi.mocked(venueService.getBySlug).mockResolvedValueOnce(mockVenue);
     vi.mocked(availabilityService.getDayAvailability).mockResolvedValueOnce({

@@ -233,7 +233,7 @@ describe("useTimelineData", () => {
       });
 
       expect(mockReservationsUpdate).not.toHaveBeenCalled();
-      expect(mockTablesUpdateStatus).toHaveBeenCalledWith("t1", "OCCUPIED");
+      expect(mockTablesUpdateStatus).toHaveBeenCalledWith("t1", "OCCUPIED", "r1");
       expect(seated).toEqual(confirmed);
     });
 
@@ -254,7 +254,7 @@ describe("useTimelineData", () => {
       });
 
       expect(mockReservationsUpdate).toHaveBeenCalledWith("r1", { status: "CONFIRMED" });
-      expect(mockTablesUpdateStatus).toHaveBeenCalledWith("t1", "OCCUPIED");
+      expect(mockTablesUpdateStatus).toHaveBeenCalledWith("t1", "OCCUPIED", "r1");
     });
 
     it("throws when seatGuest fails", async () => {

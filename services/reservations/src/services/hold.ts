@@ -1,3 +1,4 @@
+import { checkExperience } from "./golden-hour.js";
 import {
   toDateString,
   type ReservationHold,
@@ -90,7 +91,20 @@ export const holdService = {
     if (!inPublicWindow && !memberWindow) {
       return unavailable(BOOKING_WINDOW_ERROR);
     }
-    const duration = estimateDuration(partySize, settings);
+    const opening = data.experienceId
+      ? (
+          await availabilityService.getDayAvailability(venueId, date, partySize, undefined, options)
+        ).openings?.find(
+          (o) =>
+            o.experience.id === data.experienceId &&
+            o.time === time &&
+            o.end === data.acceptedDeparture &&
+            (!tableId || o.tableId === tableId)
+        )
+      : undefined;
+    if ((data.experienceId || data.acceptedDeparture) && !opening)
+      return unavailable("Experience or departure time unavailable");
+    const duration = opening?.experience.durationMinutes ?? estimateDuration(partySize, settings);
     const endTime = new Date(startTime.getTime() + duration * 60 * 1000);
     const expiresAt = new Date(Date.now() + holdDuration * 60 * 1000);
 
@@ -106,7 +120,7 @@ export const holdService = {
     const { reservations, holds } = await availabilityService.fetchConflictData(venueId, date);
 
     // Find or validate table (pre-check outside transaction for auto-assign)
-    let selectedTableId = tableId;
+    let selectedTableId = opening?.tableId ?? tableId;
     // Snapshot the upgrade fee ONLY when the guest explicitly requested a table.
     // "Any table" (tableId omitted) is always free (`null`), even if auto-assigned to a priced table (#12876).
     let upgradeFeeCents: number | null = null;
@@ -155,7 +169,10 @@ export const holdService = {
       // Waive the upgrade fee for system-assigned holds (e.g. cancellation backfill, #12877)
       // so guests claiming an alert never inherit an unchosen table upgrade fee.
       upgradeFeeCents =
-        !options.waiveUpgradeFee && tableFit?.upgradeFeeCents && tableFit.upgradeFeeCents > 0
+        !options.waiveUpgradeFee &&
+        tableId &&
+        tableFit?.upgradeFeeCents &&
+        tableFit.upgradeFeeCents > 0
           ? tableFit.upgradeFeeCents
           : null;
     }
@@ -173,6 +190,9 @@ export const holdService = {
       excludeSessionId: sessionId,
       checkHoldConflict: true,
       gate: { channel: "online" },
+      guard: opening
+        ? (tx) => checkExperience(tx, venueId, opening.experience, startTime, endTime, partySize)
+        : undefined,
       write: async (tx) => {
         // Release any existing holds for this session at this venue, then create.
         await tx.reservationHold.deleteMany({ where: { sessionId, venueId } });
@@ -188,6 +208,7 @@ export const holdService = {
             expiresAt,
             memberWindow,
             upgradeFeeCents,
+            ...(opening ? { experience: opening.experience } : {}),
           },
         });
       },
