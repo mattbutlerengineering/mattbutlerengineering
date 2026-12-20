@@ -40,7 +40,7 @@ async function seededDemoRows() {
         return { id: DEMO_VENUE_ID, settings: a.create.settings };
       }),
     },
-    schedule: { count: vi.fn().mockResolvedValue(1) },
+    weeklySchedule: { count: vi.fn().mockResolvedValue(1) },
     floorPlan: {
       findFirst: vi.fn().mockResolvedValue(null),
       create: vi.fn().mockResolvedValue({ id: "fp1" }),

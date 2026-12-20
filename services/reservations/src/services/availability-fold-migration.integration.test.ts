@@ -310,6 +310,7 @@ describe.skipIf(!DATABASE_URL)("availability fold migration (real Postgres)", ()
   });
 
   afterEach(() => {
+    delete process.env.AVAILABILITY_CONFIG_V2_READ;
     delete process.env.AVAILABILITY_CONFIG_V2_DUAL_WRITE;
     delete process.env.AVAILABILITY_CONFIG_V2_SHADOW;
   });
@@ -368,6 +369,7 @@ describe.skipIf(!DATABASE_URL)("availability fold migration (real Postgres)", ()
     );
 
     // Verify loadAvailabilitySnapshotV2 under venue-scoped client matches V1 across 368 days
+    process.env.AVAILABILITY_CONFIG_V2_READ = "false";
     const [v1Loaded, v2Loaded] = await runWithVenueContext(venueId, () =>
       Promise.all([
         loadAvailabilitySnapshot(venueId, "2026-10-31", "2027-11-02", now, { db: scoped }),
@@ -415,6 +417,7 @@ describe.skipIf(!DATABASE_URL)("availability fold migration (real Postgres)", ()
   });
 
   it("keeps V1 and V2 in lockstep with zero shadow mismatches when dual-write and shadow-read are enabled", async () => {
+    process.env.AVAILABILITY_CONFIG_V2_READ = "false";
     process.env.AVAILABILITY_CONFIG_V2_DUAL_WRITE = "true";
     process.env.AVAILABILITY_CONFIG_V2_SHADOW = "true";
 

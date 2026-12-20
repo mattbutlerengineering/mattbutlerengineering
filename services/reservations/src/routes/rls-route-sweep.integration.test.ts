@@ -50,6 +50,11 @@ const RLS_TABLES = [
   "reservations",
   "deposits",
   "waitlist_entries",
+  "weekly_schedules",
+  "weekly_schedule_services",
+  "date_exceptions",
+  "availability_blocks",
+  "availability_block_tables",
 ] as const;
 
 /**
@@ -490,9 +495,14 @@ describe.skipIf(!DATABASE_URL)("RLS route sweep (#5369 PR 2)", () => {
       // The availability and closure fixtures write rows to venue C.
       for (const table of [
         "closure_outcomes",
+        "availability_block_tables",
+        "availability_blocks",
+        "date_exceptions",
         "date_rule_tables",
         "date_rules",
         "availability_changes",
+        "weekly_schedule_services",
+        "weekly_schedules",
         "schedule_assignments",
         "schedule_services",
         "schedules",

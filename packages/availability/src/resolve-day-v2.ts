@@ -733,7 +733,7 @@ export function conflictBufferAtV2(
   return conflictBufferForV2(snapshot, owningServiceDayV2(snapshot, start)?.planned);
 }
 
-function freeTablesV2(
+export function freeTablesV2(
   snapshot: BookingSnapshotV2,
   day: ResolvedDaySummary,
   minute: number,
@@ -758,7 +758,7 @@ function freeTablesV2(
   );
 }
 
-function freeCombinationsV2(
+export function freeCombinationsV2(
   snapshot: BookingSnapshotV2,
   day: ResolvedDaySummary,
   minute: number,

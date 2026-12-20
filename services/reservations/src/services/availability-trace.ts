@@ -1,7 +1,7 @@
 import { serviceLog } from "./service-log.js";
 
 import { shadowTally } from "./shadow-summary.js";
-import { localDateTimeOf, shadowTraceDay } from "@mbe/availability";
+import { localDateTimeOf, shadowTraceDay, traceDayV2 } from "@mbe/availability";
 import type { DayTraceResult } from "@mbe/types";
 import { bookingWindow } from "./slot-rules.js";
 import {
@@ -38,13 +38,30 @@ export async function traceAvailabilityDay(
     if (error instanceof VenueNotFoundError) return null;
     throw error;
   }
-  const { snapshot, venueSettings } = loaded;
-  const isPast = date < localDateTimeOf(now, snapshot.timezone).date;
+  const { snapshot, snapshotV2, venueSettings } = loaded;
+  const timezone = snapshotV2 ? snapshotV2.timezone : snapshot.timezone;
+  const isPast = date < localDateTimeOf(now, timezone).date;
   const window = isPast
     ? undefined
     : (({ earliest, latestLocalDate }) => ({ earliest, latestLocalDate }))(
-        bookingWindow(venueSettings, now, snapshot.timezone)
+        bookingWindow(venueSettings, now, timezone)
       );
+  if (snapshotV2) {
+    const { day, times } = traceDayV2(snapshotV2, date, {
+      partySize,
+      now,
+      channel: "online",
+      window,
+    });
+    return {
+      serviceDate: date,
+      partySize,
+      channel: "online",
+      day,
+      times,
+      basis: isPast ? "current_rules_past_date" : "current_rules",
+    };
+  }
   const tally = shadowTally("availability_trace");
   const { day, times } = shadowTraceDay(
     snapshot,

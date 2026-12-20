@@ -16,14 +16,19 @@ import type {
 import {
   addDays,
   blockedTableIdsAt,
+  blockedTableIdsAtV2,
   conflictBufferAt,
+  conflictBufferAtV2,
   filterSuitableCombinations,
   freeCombinations,
+  listSlotsV2,
   localDateTimeOf,
   resolveDay,
+  resolveDayV2,
   shadowListSlots,
   serviceDayInstant,
   type BookingSnapshot,
+  type BookingSnapshotV2,
   type ResolvedCombinationMatch,
   type Slot,
 } from "@mbe/availability";
@@ -47,7 +52,7 @@ import {
   type LoadedSnapshot,
   type SnapshotLogger,
 } from "./availability-snapshot.js";
-import { dayNotices } from "./availability-notices.js";
+import { dayNotices, dayNoticesV2 } from "./availability-notices.js";
 import { partySizeBoundsBySlot, slotKey } from "./slot-party-sizes.js";
 import { computeWaitlistEligibleTimes } from "./time-waitlist-eligibility.js";
 
@@ -111,11 +116,11 @@ async function loadOrNull(
 }
 
 /** A staff-supplied duration replaces the venue's duration rules for this party. */
-function withDuration(
-  snapshot: BookingSnapshot,
+function withDuration<S extends Pick<BookingSnapshot, "settings">>(
+  snapshot: S,
   partySize: number,
   durationMinutes: number | undefined
-): BookingSnapshot {
+): S {
   if (durationMinutes === undefined) return snapshot;
   const rule = { minPartySize: partySize, maxPartySize: partySize, durationMinutes };
   return { ...snapshot, settings: { ...snapshot.settings, durationRules: [rule] } };
@@ -124,7 +129,10 @@ function withDuration(
 /** Venue service id → current name. Empty for legacy venues: their service ids change on every read. */
 function serviceNames(loaded: LoadedSnapshot): ReadonlyMap<string, string> {
   if (loaded.source !== "rows") return new Map();
-  return new Map(loaded.snapshot.config.venueServices.map((v) => [v.id, v.name]));
+  const list = loaded.snapshotV2
+    ? loaded.snapshotV2.config.venueServices
+    : loaded.snapshot.config.venueServices;
+  return new Map(list.map((v) => [v.id, v.name]));
 }
 
 function toTimeSlot(
@@ -168,7 +176,10 @@ function toTimeSlot(
  * snapshot holds every booking of up to 61 days, and `listSlots` scans all of them
  * for every seating; the results are the same either way.
  */
-function dayView(snapshot: BookingSnapshot, date: string): BookingSnapshot {
+function dayView<S extends Pick<BookingSnapshot, "timezone" | "reservations" | "holds">>(
+  snapshot: S,
+  date: string
+): S {
   const from = serviceDayInstant(addDays(date, -1), 0, snapshot.timezone);
   const to = serviceDayInstant(addDays(date, 2), 0, snapshot.timezone);
   // A zone whose clocks skip midnight has no such instant; keep everything.
@@ -197,6 +208,19 @@ function listDay(
   sectionId?: string
 ) {
   const { venueSettings } = loaded;
+  if (loaded.snapshotV2) {
+    const snapshotV2 = dayView(loaded.snapshotV2, date);
+    const seatings = listSlotsV2(snapshotV2, date, partySize, "online", now, sectionId);
+    if (
+      filterSuitableTables(snapshotV2.tables, partySize, sectionId).length === 0 &&
+      filterSuitableCombinations(snapshotV2.combinations, snapshotV2.tables, partySize, sectionId)
+        .length === 0
+    ) {
+      return { seatings, offered: [] };
+    }
+    const window = bookingWindow(venueSettings, now, snapshotV2.timezone, { member });
+    return { seatings, offered: seatings.filter((s) => isSlotInBookingWindow(s.start, window)) };
+  }
   const snapshot = dayView(loaded.snapshot, date);
   // Shadow mode (ADR-037): listSlots' answer stands; the pipeline's disagreements are logged.
   const tally = shadowTally("list_day");
@@ -230,6 +254,15 @@ function listDay(
 }
 
 function noticesFor(loaded: LoadedSnapshot, date: string, seatingCount: number | (() => number)) {
+  if (loaded.snapshotV2) {
+    return dayNoticesV2(
+      loaded.snapshotV2,
+      date,
+      loaded.venueSettings?.phone ?? null,
+      seatingCount,
+      loaded.unconfigured
+    );
+  }
   return dayNotices(
     loaded.snapshot,
     date,
@@ -237,6 +270,23 @@ function noticesFor(loaded: LoadedSnapshot, date: string, seatingCount: number |
     seatingCount,
     loaded.unconfigured
   );
+}
+
+function withTimedLoaded(
+  loaded: LoadedSnapshot,
+  partySize: number,
+  durationOverride: number | undefined
+): LoadedSnapshot {
+  if (durationOverride === undefined) return loaded;
+  return {
+    ...loaded,
+    ...(loaded.snapshotV2
+      ? { snapshotV2: withDuration(loaded.snapshotV2, partySize, durationOverride) }
+      : {}),
+    get snapshot(): BookingSnapshot {
+      return withDuration(loaded.snapshot, partySize, durationOverride);
+    },
+  };
 }
 
 /** Slots for one date, with the closure or booking-pause notice the guest sees instead. */
@@ -250,7 +300,7 @@ async function getDayAvailability(
   const now = new Date();
   const loaded = await loadOrNull(venueId, date, date, now, options);
   if (!loaded) return { slots: [] };
-  const timed = { ...loaded, snapshot: withDuration(loaded.snapshot, partySize, durationOverride) };
+  const timed = withTimedLoaded(loaded, partySize, durationOverride);
   const { seatings, offered } = listDay(
     timed,
     venueId,
@@ -289,10 +339,7 @@ async function getDayAvailability(
   if (durationOverride === undefined && !options.partySizeBounds) {
     for (const experience of configured(loaded.venueSettings)) {
       if (partySize < experience.minPartySize || partySize > experience.maxPartySize) continue;
-      const shorter = {
-        ...loaded,
-        snapshot: withDuration(loaded.snapshot, partySize, experience.durationMinutes),
-      };
+      const shorter = withTimedLoaded(loaded, partySize, experience.durationMinutes);
       for (const slot of listDay(
         shorter,
         venueId,
@@ -315,7 +362,10 @@ async function getDayAvailability(
             table: table.name,
             time: slot.start.toISOString(),
             end: new Date(+slot.start + experience.durationMinutes * 60000).toISOString(),
-            buffer: conflictBufferAt(loaded.snapshot, slot.start)?.forNew ?? 0,
+            buffer:
+              (loaded.snapshotV2
+                ? conflictBufferAtV2(loaded.snapshotV2, slot.start)?.forNew
+                : conflictBufferAt(loaded.snapshot, slot.start)?.forNew) ?? 0,
           });
         }
       }
@@ -440,8 +490,16 @@ async function findBestTable(
   const loaded = await loadOrNull(venueId, addDays(date, -1), date, new Date(), {});
   // A hold must not pick a table the gate would refuse: one a venue block covers, or one
   // still inside its service's buffer after the booking before it.
-  const blocked = loaded ? blockedTableIdsAt(loaded.snapshot, startTime) : new Set<string>();
-  const buffer = loaded ? conflictBufferAt(loaded.snapshot, startTime) : undefined;
+  const blocked = loaded
+    ? loaded.snapshotV2
+      ? blockedTableIdsAtV2(loaded.snapshotV2, startTime)
+      : blockedTableIdsAt(loaded.snapshot, startTime)
+    : new Set<string>();
+  const buffer = loaded
+    ? loaded.snapshotV2
+      ? conflictBufferAtV2(loaded.snapshotV2, startTime)
+      : conflictBufferAt(loaded.snapshot, startTime)
+    : undefined;
 
   const candidateTables = tables.filter((t) => !blocked.has(t.id));
   const now = new Date();
@@ -467,9 +525,13 @@ async function findBestCombination(
 ): Promise<ResolvedCombinationMatch | null> {
   const now = new Date();
   const loaded = await loadOrNull(venueId, addDays(date, -1), date, now, {});
-  if (!loaded || !loaded.snapshot.combinations?.length) return null;
-  const local = localDateTimeOf(startTime, loaded.snapshot.timezone);
-  const day = resolveDay(loaded.snapshot, local.date);
+  const snap: BookingSnapshot | BookingSnapshotV2 | undefined =
+    loaded?.snapshotV2 ?? loaded?.snapshot;
+  if (!loaded || !snap?.combinations?.length) return null;
+  const local = localDateTimeOf(startTime, snap.timezone);
+  const day = loaded.snapshotV2
+    ? resolveDayV2(loaded.snapshotV2, local.date)
+    : resolveDay(loaded.snapshot, local.date);
   const matches = freeCombinations(
     loaded.snapshot,
     day,

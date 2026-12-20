@@ -1,7 +1,9 @@
-import type { DateRule } from "@mbe/types";
+import type { AvailabilityBlock, DateRule } from "@mbe/types";
 import { commitSave } from "./availability-commit.js";
 import { loadConfigState, type StoreDb } from "./availability-config.js";
+import { commitSaveV2, hasV2WriteDelegates, loadConfigStateV2 } from "./availability-config-v2.js";
 import { civilDateIn } from "./availability-migration.js";
+import { isV2ReadEnabled } from "./availability-snapshot-shared.js";
 import { loadSectionIndex } from "./section-index.js";
 
 /** The audit row's `kind`: History words it from `summaryDetail.code`, Undo refuses it. */
@@ -14,21 +16,97 @@ export interface AvailabilityActor {
 }
 
 /**
- * Before sections are deleted (the section itself, or the floor plan that owns them), each live
- * closure that names one becomes a plain tables closure over the section's tables as they are now
- * (ADR-032): join rows are written and `section_id` is cleared, so the closure keeps blocking
- * what it blocked instead of reopening. A closure that has already ended is left alone (the
- * foreign key clears its section). Returns how many closures it changed.
+ * ADR-041 Stage 4 (#12838): Before sections are deleted (the section itself, or
+ * the floor plan that owns them), converts each live `AvailabilityBlock` with
+ * `targetKind: "section"` into `targetKind: "table"` with join rows for the
+ * section's current tables, clearing `sectionId` so the block keeps blocking
+ * those tables after the section disappears.
  *
- * Runs in the caller's transaction, inside the venue's RLS context. The venue row is locked
- * before the rules are read, so a closure committing at the same moment is either seen here or
- * waits for the delete (never silently reopened by the foreign key). A change goes through
- * `commitSave`: it moves the availability version, so an editor holding the old config is
- * refused as stale rather than saving a section the rule no longer names, and writes one
- * History entry by `actor` (ADR-030, ADR-032). With nothing to change it writes and bumps
- * nothing.
+ * Locks `venues` before reading blocks so a concurrent block commit cannot slip
+ * past the delete. Writes one non-revertable `section_closure_materialised`
+ * History row and bumps `availabilityVersion` once; writes nothing when no live
+ * section blocks match.
  */
-export async function materialiseSectionClosures(
+export async function materialiseSectionBlocks(
+  tx: StoreDb,
+  input: {
+    venueId: string;
+    sectionIds: readonly string[];
+    now: Date;
+    actor: AvailabilityActor;
+  }
+): Promise<number> {
+  const { venueId, now, actor } = input;
+  if (input.sectionIds.length === 0) return 0;
+  if (!isV2ReadEnabled() || !hasV2WriteDelegates(tx)) {
+    return materialiseSectionClosuresV1(tx, input);
+  }
+  const dbV2 = tx;
+  // Take the venue row lock early so a concurrent block save cannot miss the delete.
+  await dbV2.$executeRaw`SELECT 1 FROM venues WHERE id = ${venueId} FOR UPDATE`;
+  const sections = new Set(input.sectionIds);
+  const state = await loadConfigStateV2(dbV2, venueId, now);
+  if (!state) return 0;
+  const today = civilDateIn(now, state.timezone);
+  const liveIds = state.stored.availabilityBlocks
+    .filter(
+      (blk) =>
+        blk.targetKind === "section" &&
+        sections.has(blk.sectionId) &&
+        (blk.endsOn == null || blk.endsOn >= today)
+    )
+    .map((blk) => blk.id);
+  if (liveIds.length === 0) return 0;
+
+  await commitSaveV2(
+    dbV2,
+    { venueId, ...actor, version: { current: true }, now },
+    async (lockedState) => {
+      const { membership } = await loadSectionIndex(dbV2, venueId);
+      const ids = new Set(liveIds);
+      const availabilityBlocks = lockedState.stored.availabilityBlocks.map((blk) =>
+        ids.has(blk.id) ? asTableBlock(blk, membership) : blk
+      );
+      const availabilityBlockTables = availabilityBlocks.flatMap((b) =>
+        b.targetKind === "table" && !b.deletedAt
+          ? b.tableIds.map((tableId) => ({ blockId: b.id, tableId }))
+          : []
+      );
+      return {
+        next: {
+          ...lockedState.stored,
+          availabilityBlocks,
+          availabilityBlockTables,
+        },
+        validate: "touched",
+        stranded: "caller",
+        kind: SECTION_CLOSURE_MATERIALISED_KIND,
+        summary: `Section deleted: ${liveIds.length === 1 ? "1 closure" : `${liveIds.length} closures`} now close${liveIds.length === 1 ? "s" : ""} its tables`,
+        detail: { code: SECTION_CLOSURE_MATERIALISED_KIND },
+      };
+    }
+  );
+  return liveIds.length;
+}
+
+function asTableBlock(
+  block: AvailabilityBlock,
+  membership: ReadonlyMap<string, readonly string[]>
+): AvailabilityBlock {
+  if (block.targetKind !== "section") return block;
+  const { sectionId, targetKind: _kind, ...rest } = block;
+  return {
+    ...rest,
+    targetKind: "table",
+    tableIds: [...(membership.get(sectionId) ?? [])],
+  };
+}
+
+/**
+ * Legacy V1 section-closure materialisation retained for `AVAILABILITY_CONFIG_V2_READ=false`
+ * emergency rollback and existing V1 unit tests.
+ */
+async function materialiseSectionClosuresV1(
   tx: StoreDb,
   input: {
     venueId: string;

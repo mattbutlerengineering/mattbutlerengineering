@@ -1,7 +1,7 @@
 import { describe, expect, it, vi, type Mock } from "vitest";
 import type { StoreDb } from "./availability-config.js";
 import { availabilityStore, type Store } from "../test/availability-store.js";
-import { materialiseSectionClosures } from "./section-closure-materialise.js";
+import { materialiseSectionBlocks } from "./section-closure-materialise.js";
 
 const NOW = new Date("2026-10-25T19:00:00.000Z"); // Sun Oct 25, noon in Los Angeles
 const ACTOR = { actorId: "mgr-1", actorName: "Mia" };
@@ -48,7 +48,7 @@ function fake(store: Store) {
 }
 
 const materialise = (tx: StoreDb, sectionIds: string[]) =>
-  materialiseSectionClosures(tx, { venueId: "v", sectionIds, now: NOW, actor: ACTOR });
+  materialiseSectionBlocks(tx, { venueId: "v", sectionIds, now: NOW, actor: ACTOR });
 
 describe("materialiseSectionClosures", () => {
   it("writes one History row and bumps once, for every closure it changes", async () => {
@@ -128,7 +128,7 @@ describe("materialiseSectionClosures", () => {
     const { tx } = fake(store);
     const early = new Date("2026-10-26T02:00:00.000Z");
     expect(
-      await materialiseSectionClosures(tx, {
+      await materialiseSectionBlocks(tx, {
         venueId: "v",
         sectionIds: ["sec-a"],
         now: early,
@@ -188,3 +188,149 @@ const EXPECTED_ROW = {
   },
   version: 5,
 };
+
+describe("materialiseSectionBlocks (ADR-041 Stage 4 V2)", () => {
+  const storedBlock = (id: string, sectionId: string, endsOn: string | null) => ({
+    id,
+    venueId: "v",
+    targetKind: "section",
+    venueServiceId: null,
+    channels: [],
+    sectionId,
+    startsOn: new Date("2026-10-20T00:00:00.000Z"),
+    endsOn: endsOn ? new Date(`${endsOn}T00:00:00.000Z`) : null,
+    repeatWeekdays: [],
+    excludedDates: [],
+    window: null,
+    source: "manual",
+    guestMessage: null,
+    staffNote: null,
+    expiresAt: null,
+    deletedAt: null,
+    tables: [],
+  });
+
+  function fakeV2(blocks: Record<string, unknown>[]) {
+    let version = 4;
+    let currentBlocks = blocks;
+    const blockTables: Array<{ blockId: string; tableId: string; venueId: string }> = [];
+    const changes: Record<string, unknown>[] = [];
+    const tx = {
+      $executeRaw: vi.fn(async () => 1),
+      venue: {
+        findUnique: vi.fn(async () => ({
+          ianaTimezone: "America/Los_Angeles",
+          settings: {},
+          operatingHours: null,
+          availabilityVersion: version,
+        })),
+        update: vi.fn(async ({ data }: { data?: { availabilityVersion?: unknown } } = {}) => {
+          if (data?.availabilityVersion) version += 1;
+          return { availabilityVersion: version };
+        }),
+      },
+      venueService: {
+        findMany: vi.fn(async () => [
+          { id: "vs-dinner", venueId: "v", name: "Dinner", position: 0, archivedAt: null },
+        ]),
+      },
+      weeklySchedule: {
+        findMany: vi.fn(async () => [
+          { id: "ws-1", venueId: "v", name: "Regular", isDefault: true, archivedAt: null },
+        ]),
+      },
+      weeklyScheduleService: {
+        findMany: vi.fn(async () => [
+          {
+            id: "wss-0",
+            venueId: "v",
+            weeklyScheduleId: "ws-1",
+            venueServiceId: "vs-dinner",
+            weekday: 0,
+            opensAt: 1020,
+            lastSeatingAt: 1260,
+            closesAt: 1380,
+            seating: { version: 1, interval: 15 },
+            bookingTypes: ["online", "phone"],
+            rules: {},
+          },
+        ]),
+      },
+      dateException: { findMany: vi.fn(async () => []) },
+      availabilityBlock: {
+        findMany: vi.fn(async () => currentBlocks),
+        update: vi.fn(
+          async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => {
+            currentBlocks = currentBlocks.map((b) =>
+              b["id"] === where.id ? { ...b, ...data } : b
+            );
+          }
+        ),
+      },
+      availabilityBlockTable: {
+        deleteMany: vi.fn(async () => ({})),
+        createMany: vi.fn(
+          async ({
+            data,
+          }: {
+            data: Array<{ blockId: string; tableId: string; venueId: string }>;
+          }) => {
+            blockTables.push(...data);
+          }
+        ),
+      },
+      floorPlanSection: {
+        findMany: vi.fn(async () => [
+          { id: "sec-a", tables: [{ id: "t-1" }, { id: "t-2" }] },
+          { id: "sec-b", tables: [] },
+        ]),
+      },
+      table: { findMany: vi.fn(async () => [{ id: "t-1" }, { id: "t-2" }]) },
+      reservation: { findMany: vi.fn(async () => []) },
+      availabilityChange: {
+        create: vi.fn(async ({ data }: { data: Record<string, unknown> }) => {
+          changes.push(data);
+          return { id: `chg-${changes.length}` };
+        }),
+      },
+    };
+    return {
+      tx: tx as unknown as StoreDb,
+      raw: tx.$executeRaw,
+      getBlocks: () => currentBlocks,
+      getVersion: () => version,
+      blockTables,
+      changes,
+    };
+  }
+
+  it("converts live section blocks to targetKind='table' with live join rows and version=2 audit", async () => {
+    const f = fakeV2([
+      storedBlock("blk-bar", "sec-a", null),
+      storedBlock("blk-old", "sec-a", "2026-10-01"),
+    ]);
+
+    const count = await materialiseSectionBlocks(f.tx, {
+      venueId: "v",
+      sectionIds: ["sec-a"],
+      now: NOW,
+      actor: ACTOR,
+    });
+
+    expect(count).toBe(1);
+    expect(f.raw).toHaveBeenCalledTimes(1);
+    expect(f.getVersion()).toBe(5);
+    const updated = f.getBlocks().find((b) => b["id"] === "blk-bar");
+    expect(updated).toMatchObject({ targetKind: "table", sectionId: null });
+    const expired = f.getBlocks().find((b) => b["id"] === "blk-old");
+    expect(expired).toMatchObject({ targetKind: "section", sectionId: "sec-a" });
+    expect(f.blockTables).toEqual([
+      { blockId: "blk-bar", tableId: "t-1", venueId: "v" },
+      { blockId: "blk-bar", tableId: "t-2", venueId: "v" },
+    ]);
+    expect(f.changes[0]).toMatchObject({
+      kind: "section_closure_materialised",
+      inverse: expect.objectContaining({ version: 2 }),
+    });
+  });
+});

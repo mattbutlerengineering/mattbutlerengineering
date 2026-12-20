@@ -225,6 +225,9 @@ const FOREIGN_ID_GUARDS: Readonly<Record<string, Guard>> = {
   },
   "POST /api/v1/venues/:id/tonight body.decisions[].reservationIds": { none: "filter only" },
   "POST /api/v1/venues/:id/closures body.decisions[].reservationIds": { none: "filter only" },
+  "POST /api/v1/venues/:id/availability/v2/closures body.decisions[].reservationIds": {
+    none: "filter only",
+  },
   "POST /api/v1/venues/:id/closures body.rule.sectionId": CLOSURE_REFERENCES,
   "POST /api/v1/venues/:id/closures body.rule.seriesId": CLOSURE_REFERENCES,
   "POST /api/v1/venues/:id/closures body.rule.tableIds": CLOSURE_REFERENCES,
@@ -322,7 +325,7 @@ function entityIdFields(spec: OpenApiSpec) {
   return [...new Set(found)].sort();
 }
 
-const EXPECTED_FIELD_COUNT = 60;
+const EXPECTED_FIELD_COUNT = 61;
 
 describe("entityIdFields", () => {
   const spec = {

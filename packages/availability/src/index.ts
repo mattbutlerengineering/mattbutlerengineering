@@ -216,3 +216,15 @@ export {
   type AssertResolvedDayEqualityOptions,
   type EqualityMismatch,
 } from "./config-fold-equality.js";
+export {
+  ARCHIVED_ON_REMOVE_V2,
+  applyChangesV2,
+  createJudgeV2,
+  currentServiceDateV2,
+  diffDaysV2,
+  judgeV2,
+  listSlotsV2,
+  rebookOffersV2,
+  stillClosedAfterReopenV2,
+  traceDayV2,
+} from "./engine-v2.js";

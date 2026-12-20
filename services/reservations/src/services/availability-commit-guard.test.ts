@@ -15,7 +15,10 @@ import { fileURLToPath } from "node:url";
  */
 const srcDir = join(dirname(fileURLToPath(import.meta.url)), "..");
 
-const COMMIT_PATH = "services/availability-commit.ts";
+const COMMIT_PATHS: ReadonlySet<string> = new Set([
+  "services/availability-commit.ts",
+  "services/availability-config-v2.ts",
+]);
 
 const VERSION_BUMP_RE = /availabilityVersion\s*:\s*\{\s*increment\b/g;
 const AUDIT_WRITE_RE = /\bavailabilityChange\s*\.\s*(?:create|createMany|upsert)\s*\(/g;
@@ -87,14 +90,21 @@ describe("availability commit path", () => {
     const file = relative(srcDir, path).split("\\").join("/");
     return commitSites(readFileSync(path, "utf8")).map((kind) => ({ file, kind }));
   });
-  const outside = found.filter((s) => s.file !== COMMIT_PATH);
+  const outside = found.filter((s) => !COMMIT_PATHS.has(s.file));
   const exempt = (s: { file: string; kind: string }) =>
     EXEMPTIONS.some((e) => e.file === s.file && e.kind === s.kind);
 
   it("finds commitSave's own sites, so the scan cannot pass by reading nothing", () => {
-    const own = found.filter((s) => s.file === COMMIT_PATH).map((s) => s.kind);
+    const own = found
+      .filter((s) => s.file === "services/availability-commit.ts")
+      .map((s) => s.kind);
     expect(own.filter((k) => k === "audit row write")).toHaveLength(1);
     expect(own.filter((k) => k === "version bump")).toHaveLength(2);
+    const v2 = found
+      .filter((s) => s.file === "services/availability-config-v2.ts")
+      .map((s) => s.kind);
+    expect(v2.filter((k) => k === "audit row write")).toHaveLength(1);
+    expect(v2.filter((k) => k === "version bump")).toHaveLength(2);
   });
 
   it("commits a version bump or an audit row only in commitSave or an exempt file", () => {

@@ -24,7 +24,7 @@ import { loadAvailabilitySnapshotV2 } from "./availability-snapshot-v2.js";
 import { commitSave } from "./availability-commit.js";
 import { createClosure, reopenClosure } from "./closure-command.js";
 import { setTonight, endTonight } from "./tonight-command.js";
-import { materialiseSectionClosures } from "./section-closure-materialise.js";
+import { materialiseSectionBlocks } from "./section-closure-materialise.js";
 import { runFoldMigration } from "../scripts/fold-availability-config.js";
 import { runFoldRollback } from "../scripts/fold-rollback-to-v1.js";
 import { getAllVenueIds } from "./lapsed-guest-cron.js";
@@ -761,6 +761,7 @@ function createFakePrisma(state: InMemoryVenueDb) {
 }
 
 afterEach(() => {
+  delete process.env.AVAILABILITY_CONFIG_V2_READ;
   delete process.env.AVAILABILITY_CONFIG_V2_DUAL_WRITE;
   delete process.env.AVAILABILITY_CONFIG_V2_SHADOW;
 });
@@ -1327,6 +1328,7 @@ describe("loadAvailabilitySnapshotV2 fail-closed parsing", () => {
 
 describe("loadAvailabilitySnapshot shadow-read (AVAILABILITY_CONFIG_V2_SHADOW)", () => {
   it("does not query V2 tables when AVAILABILITY_CONFIG_V2_SHADOW is unset/false", async () => {
+    process.env.AVAILABILITY_CONFIG_V2_READ = "false";
     const state = baseDb();
     const { prisma, v2Calls } = createFakePrisma(state);
     const logger = { warn: vi.fn() };
@@ -1350,6 +1352,7 @@ describe("loadAvailabilitySnapshot shadow-read (AVAILABILITY_CONFIG_V2_SHADOW)",
     });
     v2Calls.length = 0;
 
+    process.env.AVAILABILITY_CONFIG_V2_READ = "false";
     process.env.AVAILABILITY_CONFIG_V2_SHADOW = "true";
     const logger = { warn: vi.fn() };
 
@@ -1392,6 +1395,7 @@ describe("loadAvailabilitySnapshot shadow-read (AVAILABILITY_CONFIG_V2_SHADOW)",
       deletedAt: null,
     });
 
+    process.env.AVAILABILITY_CONFIG_V2_READ = "false";
     process.env.AVAILABILITY_CONFIG_V2_SHADOW = "true";
     const logger = { warn: vi.fn() };
 
@@ -1418,6 +1422,7 @@ describe("loadAvailabilitySnapshot shadow-read (AVAILABILITY_CONFIG_V2_SHADOW)",
     const { prisma } = createFakePrisma(state);
     vi.spyOn(prisma.weeklySchedule, "findMany").mockRejectedValueOnce(new Error("v2 transient"));
 
+    process.env.AVAILABILITY_CONFIG_V2_READ = "false";
     process.env.AVAILABILITY_CONFIG_V2_SHADOW = "true";
     const logger = { warn: vi.fn() };
 
@@ -1449,6 +1454,7 @@ describe("loadAvailabilitySnapshot shadow-read (AVAILABILITY_CONFIG_V2_SHADOW)",
         pipelineSampleMode: "interesting-dates",
       });
 
+      process.env.AVAILABILITY_CONFIG_V2_READ = "false";
       process.env.AVAILABILITY_CONFIG_V2_SHADOW = "true";
       const logger = { warn: vi.fn() };
 
@@ -1486,6 +1492,7 @@ describe("dual-write (AVAILABILITY_CONFIG_V2_DUAL_WRITE)", () => {
   const caller = { isManager: true, actorId: "mgr-1", actorName: "Manager" };
 
   it("is a strict no-op when flag is disabled", async () => {
+    process.env.AVAILABILITY_CONFIG_V2_READ = "false";
     const state = baseDb();
     const { tx, v2Calls } = createFakePrisma(state);
 
@@ -1517,6 +1524,7 @@ describe("dual-write (AVAILABILITY_CONFIG_V2_DUAL_WRITE)", () => {
   });
 
   it("mirrors commitSave, createClosure, reopenClosure, setTonight, endTonight and materialiseSectionClosures to V2 when enabled", async () => {
+    process.env.AVAILABILITY_CONFIG_V2_READ = "false";
     process.env.AVAILABILITY_CONFIG_V2_DUAL_WRITE = "true";
     const state = baseDb({ reservations: [] });
     const { prisma, tx } = createFakePrisma(state);
@@ -1633,7 +1641,7 @@ describe("dual-write (AVAILABILITY_CONFIG_V2_DUAL_WRITE)", () => {
       expect.objectContaining({ id: "cl-sec", targetKind: "section", sectionId: "sec-patio" })
     );
 
-    const matCount = await materialiseSectionClosures(tx as never, {
+    const matCount = await materialiseSectionBlocks(tx as never, {
       venueId: "v1",
       sectionIds: ["sec-patio"],
       now: NOW,

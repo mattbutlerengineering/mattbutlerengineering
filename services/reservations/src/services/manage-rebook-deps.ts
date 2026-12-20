@@ -1,5 +1,6 @@
 import type { Reservation } from "@mbe/types";
 import { loadAvailabilitySnapshot } from "./availability-snapshot.js";
+import { outcomeGuestMessage } from "./closure-outcome-link.js";
 import { confirmHold } from "./confirm-hold.js";
 import { prisma } from "./database.js";
 import { assessGuestReliability } from "./guest-reliability.js";
@@ -41,12 +42,18 @@ export const defaultRebookDeps: RebookDeps = {
         id: true,
         refund: true,
         rebookedReservationId: true,
+        dateException: { select: { guestMessage: true } },
+        availabilityBlock: { select: { guestMessage: true } },
         dateRule: { select: { guestMessage: true } },
       },
     });
     if (!row) return null;
-    const { dateRule, ...outcome } = row;
-    return { ...outcome, guestMessage: dateRule.guestMessage };
+    return {
+      id: row.id,
+      refund: row.refund,
+      rebookedReservationId: row.rebookedReservationId,
+      guestMessage: outcomeGuestMessage(row),
+    };
   },
   findRebooked: (reservationId) =>
     prisma.reservation.findUnique({

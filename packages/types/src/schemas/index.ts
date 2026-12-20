@@ -28,6 +28,7 @@ export * from "./availability-config.js";
 export * from "./availability-config-v2.js";
 export * from "./availability-response.js";
 export * from "./availability-config-api.js";
+export * from "./availability-config-v2-api.js";
 export * from "./availability-walk.js";
 export * from "./holiday-decisions.js";
 export * from "./chat-action.js";
