@@ -50,7 +50,7 @@ function localizedRole(role: TeamRole, t: TFunction): string {
 }
 
 /** Resolves a human-readable display label for a venue team member, never leaking raw `auth0|...` IDs. */
-export function formatStaffRecipientLabel(
+function formatStaffRecipientLabel(
   member: TeamMemberWithIdentity,
   t: TFunction,
   unnamedIndex = 1,
@@ -127,7 +127,7 @@ function lastSentenceOf(text: string): string {
 }
 
 /** Reads the active tab conversation stored by Rialto's ChatPanel, if present and valid. */
-export function readStoredChatMessages(storageKey: string | undefined): HandoffThreadMessage[] {
+function readStoredChatMessages(storageKey: string | undefined): HandoffThreadMessage[] {
   if (!storageKey || typeof sessionStorage === "undefined") return [];
   try {
     const raw = sessionStorage.getItem(storageKey);
