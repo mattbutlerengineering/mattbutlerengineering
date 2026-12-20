@@ -1,6 +1,10 @@
+import { mkdtempSync, rmSync, writeFileSync, existsSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, it, expect } from "vitest";
 import {
   AGENTS,
+  acquireRoutineLock,
   buildCommand,
   buildStub,
   parseFrontmatter,
@@ -56,10 +60,27 @@ describe("parseArgs", () => {
     });
   });
 
-  it("reads --agent, --dry-run and --unattended", () => {
+  it("reads --agent, --dry-run, --unattended, --cleanup, --lock, and --timeout", () => {
     expect(
-      parseArgs(["mbe-doc-rot", "--agent", "codex", "--dry-run", "--unattended"])
-    ).toMatchObject({ agent: "codex", dryRun: true, unattended: true });
+      parseArgs([
+        "mbe-doc-rot",
+        "--agent",
+        "agy",
+        "--dry-run",
+        "--unattended",
+        "--cleanup",
+        "--lock",
+        "--timeout",
+        "30m",
+      ])
+    ).toMatchObject({
+      agent: "agy",
+      dryRun: true,
+      unattended: true,
+      cleanup: true,
+      lock: true,
+      timeout: "30m",
+    });
   });
 
   it("rejects an unknown agent and a missing name", () => {
@@ -71,8 +92,60 @@ describe("parseArgs", () => {
 describe("buildCommand", () => {
   const stub = buildStub("mbe-doc-rot");
 
-  it("supports exactly claude, codex, gemini and omp", () => {
-    expect([...AGENTS].sort()).toEqual(["claude", "codex", "gemini", "omp"]);
+  it("supports exactly agy, claude, codex, gemini and omp", () => {
+    expect([...AGENTS].sort()).toEqual(["agy", "claude", "codex", "gemini", "omp"]);
+  });
+
+  it("builds a headless agy call with tier defaults, timeout, and optional unattended flag", () => {
+    const std = buildCommand("agy", {
+      stub,
+      tier: "standard",
+      cwd: "/w",
+      unattended: false,
+      timeout: "45m",
+      env: {},
+    });
+    expect(std.bin).toBe("agy");
+    expect(std.args).toEqual([
+      "-p",
+      stub,
+      "--output-format",
+      "text",
+      "--print-timeout",
+      "45m",
+      "--model",
+      "gemini-4-neon-medium",
+    ]);
+
+    const deepUnattended = buildCommand("agy", {
+      stub,
+      tier: "deep",
+      cwd: "/w",
+      unattended: true,
+      timeout: "60m",
+      env: {},
+    });
+    expect(deepUnattended.args).toEqual([
+      "-p",
+      stub,
+      "--output-format",
+      "text",
+      "--print-timeout",
+      "60m",
+      "--model",
+      "gemini-4-neon-high",
+      "--dangerously-skip-permissions",
+    ]);
+
+    const overridden = buildCommand("agy", {
+      stub,
+      tier: "standard",
+      cwd: "/w",
+      unattended: false,
+      timeout: "45m",
+      env: { ROUTINE_MODEL_AGY_STANDARD: "claude-sonnet-5-5-medium" },
+    });
+    expect(overridden.args).toContain("claude-sonnet-5-5-medium");
   });
 
   it("builds a headless claude call with the tier model", () => {
@@ -136,5 +209,32 @@ describe("buildCommand", () => {
       env: { ROUTINE_MODEL_CODEX_DEEP: "gpt-x" },
     });
     expect(cmd.args).toContain("gpt-x");
+  });
+});
+
+describe("acquireRoutineLock", () => {
+  it("acquires, rejects overlapping live PID, reaps stale PID, and releases", () => {
+    const dir = mkdtempSync(join(tmpdir(), "mbe-routine-lock-test-"));
+    try {
+      const first = acquireRoutineLock("mbe-doc-rot", dir);
+      expect(first.acquired).toBe(true);
+      expect(existsSync(first.lockPath)).toBe(true);
+
+      // Overlapping call sees current live process.pid and declines.
+      const second = acquireRoutineLock("mbe-doc-rot", dir);
+      expect(second.acquired).toBe(false);
+      expect(second.existingPid).toBe(process.pid);
+
+      first.release();
+      expect(existsSync(first.lockPath)).toBe(false);
+
+      // Simulate stale lock from a dead PID (999999).
+      writeFileSync(first.lockPath, "999999\n");
+      const reclaimed = acquireRoutineLock("mbe-doc-rot", dir);
+      expect(reclaimed.acquired).toBe(true);
+      reclaimed.release();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

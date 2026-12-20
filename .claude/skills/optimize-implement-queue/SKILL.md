@@ -177,10 +177,10 @@ When a regression is filed, schedule an async eval to distinguish agent/prompt q
 
 ```bash
 # Fire and forget — NEVER await this in the daily slot (uses claude-cli subscription login; no ANTHROPIC_API_KEY in CCR)
-nohup node tools/cli/dist/index.js agent eval --adapter claude-cli >/tmp/queue-eval.log 2>&1 &
+nohup node tools/cli/dist/index.js agent eval --adapter agy >/tmp/queue-eval.log 2>&1 &
 ```
 
-**CRITICAL:** Do NOT run `node tools/cli/dist/index.js agent eval --adapter claude-cli` synchronously. The daily slot must complete in under 5 minutes. Eval can take 20–60 minutes. Fire it as a background process or file a separate GitHub issue with label `ready,eval`.
+**CRITICAL:** Do NOT run `node tools/cli/dist/index.js agent eval --adapter agy` synchronously. The daily slot must complete in under 5 minutes. Eval can take 20–60 minutes. Fire it as a background process or file a separate GitHub issue with label `ready,eval`.
 
 ## Step 6: Persist Metrics (always, unless --dry-run)
 

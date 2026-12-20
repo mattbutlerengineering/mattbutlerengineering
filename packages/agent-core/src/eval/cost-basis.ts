@@ -35,6 +35,8 @@ export function costBasisForAdapter(adapterType: AdapterType): CostBasis {
     case "claude-cli":
     case "omp":
       return "api-equivalent";
+    case "agy":
+      return "none";
   }
 }
 

@@ -91,6 +91,7 @@ describe("agent run --adapter", () => {
     expect(adapterOpt).toBeDefined();
     expect(adapterOpt!.defaultValue).toBe("claude");
     expect(adapterOpt!.description).toContain("auto");
+    expect(adapterOpt!.description).toContain("agy");
     expect(adapterOpt!.description).toContain("claude");
     expect(adapterOpt!.description).toContain("opencode");
     expect(adapterOpt!.description).toContain("grok");
@@ -98,7 +99,7 @@ describe("agent run --adapter", () => {
     expect(adapterOpt!.description).not.toContain("gemini");
   });
 
-  it.each(["claude", "omp", "opencode", "grok", "auto"] as const)(
+  it.each(["agy", "claude", "omp", "opencode", "grok", "auto"] as const)(
     "%s adapter resolves via resolveSessionAdapter and runs through runAgentSession",
     async (adapterType) => {
       mockRunAgentSession.mockResolvedValueOnce(makeSessionResult());
