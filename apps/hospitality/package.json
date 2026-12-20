@@ -30,9 +30,9 @@
       "limit": "500 kB"
     },
     {
-      "name": "Hospitality Startup Runtime (host brand, locales, i18n runtime and the en-US catalog; split out of index-*.js at #12469, preloaded with it; the old query-* chunk folded into index-* in the same reshuffle; 51.2 kB measured locally, limit 53 kB)",
+      "name": "Hospitality Startup Runtime (host brand, locales, i18n runtime and the en-US catalog; split out of index-*.js at #12469, preloaded with it; the old query-* chunk folded into index-* in the same reshuffle; 51.2 kB measured locally, limit 53 kB; raised to 54 kB for Big Table v2 event/proposal lifecycle copy at #12878, 53.25 kB measured)",
       "path": "dist/assets/runtime-*.js",
-      "limit": "53 kB"
+      "limit": "54 kB"
     },
     {
       "name": "Hospitality App (CSS)",
@@ -45,9 +45,9 @@
       "limit": "3.2 kB"
     },
     {
-      "name": "Event request detail route (lazy chunk: the page plus the proposal builder; crossed the 5 kB coverage floor when Build proposal was added, #11812; 2.19 kB brotlied measured)",
+      "name": "Event request detail route (lazy chunk: the page plus the proposal builder; crossed the 5 kB coverage floor when Build proposal was added, #11812; 2.19 kB brotlied measured; raised to 4 kB at #12878 for sent proposals list, copy-link, decline dialog, and time-window fields, 3.54 kB measured)",
       "path": "dist/assets/EventRequestDetailPage-*.js",
-      "limit": "2.6 kB"
+      "limit": "4 kB"
     },
     {
       "name": "Booking Rules route (lazy chunk: the page plus its form-chat adapter; crossed the 5 kB coverage floor when Fill with chat was added, #10858; 2.26 kB brotlied measured)",
@@ -358,6 +358,11 @@
       "name": "Resource Chip + stickers (shared lazy chunk; raised from 2.7 kB to 3.7 kB at #12472 for the 12 concept stickers and the concept ids, 3.62 kB measured)",
       "path": "dist/assets/ResourceChip-*.js",
       "limit": "3.7 kB"
+    },
+    {
+      "name": "Events page (lazy chunk: owner Big Table inbox, pipeline revenue summary, and + New Event Inquiry dialog; crossed the 5 kB raw coverage floor at #12878, 2.48 kB brotlied measured)",
+      "path": "dist/assets/EventsPage-*.js",
+      "limit": "3.2 kB"
     }
   ],
   "dependencies": {

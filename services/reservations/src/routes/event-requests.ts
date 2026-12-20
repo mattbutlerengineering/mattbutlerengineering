@@ -1,6 +1,10 @@
 import type { FastifyPluginAsync } from "fastify";
 import { createProblemDetails } from "@mbe/types";
-import { EVENT_REQUEST_STATUSES, EventProposalBodySchema } from "@mbe/types/schemas";
+import {
+  EVENT_REQUEST_STATUSES,
+  EventProposalBodySchema,
+  EventRequestBodySchema,
+} from "@mbe/types/schemas";
 import type { EventRequestStatus } from "@mbe/types/schemas";
 import type { ListEventRequestsOptions } from "../services/event-request.js";
 import { requireAuth } from "@mbe/auth/fastify";
@@ -61,6 +65,26 @@ const SEND_FAILURES = {
   invalid_tables: SAVE_FAILURES.invalid_tables,
 } as const;
 
+const REISSUE_FAILURES = {
+  proposal_not_found: SEND_FAILURES.proposal_not_found,
+  not_sent: {
+    code: 409,
+    title: "Conflict",
+    detail: "Only a sent proposal can have its link reissued",
+  },
+  request_closed: SEND_FAILURES.request_closed,
+  invalid_tables: SAVE_FAILURES.invalid_tables,
+} as const;
+
+const DECLINE_FAILURES = {
+  not_found: { code: 404, title: "Not Found", detail: "Event request not found" },
+  already_accepted: {
+    code: 409,
+    title: "Conflict",
+    detail: "An accepted event request cannot be declined",
+  },
+} as const;
+
 /** The inbox is the owner's: Manager access (owner or manager membership; Hosts get 403). */
 const ownerScope = { venue: "query", access: "manager" } as const;
 
@@ -91,6 +115,33 @@ export const eventRequestRoutes: FastifyPluginAsync = async (fastify) => {
     })
   );
 
+  fastify.post<{ Querystring: { venueId: string } }>(
+    "/",
+    {
+      preHandler: requireAuth,
+      schema: {
+        summary: "Create a staff-entered event inquiry (phone/email lead)",
+        tags: ["Event requests"],
+        querystring: {
+          type: "object",
+          required: ["venueId"],
+          properties: { venueId: { type: "string" } },
+        },
+        body: { type: "object", additionalProperties: true },
+      },
+    },
+    venueScoped(ownerScope, async (request, reply, { venueId }) => {
+      const parsed = EventRequestBodySchema.safeParse(request.body);
+      if (!parsed.success) {
+        return reply
+          .code(400)
+          .send(createProblemDetails(400, "Bad Request", "Invalid event inquiry"));
+      }
+      const created = await eventRequestService.createByStaff({ ...parsed.data, venueId });
+      return reply.code(201).send({ data: created });
+    })
+  );
+
   fastify.get<{ Querystring: { venueId: string } }>(
     "/new-count",
     {
@@ -99,6 +150,25 @@ export const eventRequestRoutes: FastifyPluginAsync = async (fastify) => {
     },
     venueScoped(ownerScope, async (_request, _reply, { venueId }) => ({
       data: { count: await eventRequestService.countNew(venueId) },
+    }))
+  );
+
+  fastify.get<{ Querystring: { venueId: string } }>(
+    "/pipeline",
+    {
+      preHandler: requireAuth,
+      schema: {
+        summary: "Summarize the venue's Big Table pipeline revenue by status",
+        tags: ["Event requests"],
+        querystring: {
+          type: "object",
+          required: ["venueId"],
+          properties: { venueId: { type: "string" } },
+        },
+      },
+    },
+    venueScoped(ownerScope, async (_request, _reply, { venueId }) => ({
+      data: await eventRequestService.pipeline(venueId),
     }))
   );
 
@@ -116,6 +186,66 @@ export const eventRequestRoutes: FastifyPluginAsync = async (fastify) => {
           .send(createProblemDetails(404, "Not Found", "Event request not found"));
       }
       return { data: found };
+    })
+  );
+
+  fastify.post<{ Params: { id: string }; Querystring: { venueId: string } }>(
+    "/:id/decline",
+    {
+      preHandler: requireAuth,
+      schema: {
+        summary: "Decline an event request and any open proposals attached to it",
+        tags: ["Event requests"],
+        params: {
+          type: "object",
+          required: ["id"],
+          properties: { id: { type: "string" } },
+        },
+        querystring: {
+          type: "object",
+          required: ["venueId"],
+          properties: { venueId: { type: "string" } },
+        },
+        body: { type: ["object", "null"], additionalProperties: true },
+      },
+    },
+    venueScoped(ownerScope, async (request, reply, { venueId }) => {
+      const result = await eventRequestService.decline(venueId, request.params.id);
+      if (result.ok) return { data: result.request };
+      const failure = DECLINE_FAILURES[result.reason];
+      return reply
+        .code(failure.code)
+        .send(createProblemDetails(failure.code, failure.title, failure.detail));
+    })
+  );
+
+  fastify.get<{ Params: { id: string }; Querystring: { venueId: string } }>(
+    "/:id/proposals",
+    {
+      preHandler: requireAuth,
+      schema: {
+        summary: "List proposals created for an event request, newest first",
+        tags: ["Event requests"],
+        params: {
+          type: "object",
+          required: ["id"],
+          properties: { id: { type: "string" } },
+        },
+        querystring: {
+          type: "object",
+          required: ["venueId"],
+          properties: { venueId: { type: "string" } },
+        },
+      },
+    },
+    venueScoped(ownerScope, async (request, reply, { venueId }) => {
+      const proposals = await eventProposalService.listByRequest(venueId, request.params.id);
+      if (!proposals) {
+        return reply
+          .code(404)
+          .send(createProblemDetails(404, "Not Found", "Event request not found"));
+      }
+      return { data: proposals };
     })
   );
 
@@ -172,6 +302,43 @@ export const eventRequestRoutes: FastifyPluginAsync = async (fastify) => {
       );
       if (result.ok) return { data: { proposal: result.proposal, link: result.link } };
       const failure = SEND_FAILURES[result.reason];
+      return reply
+        .code(failure.code)
+        .send(createProblemDetails(failure.code, failure.title, failure.detail));
+    })
+  );
+
+  fastify.post<{
+    Params: { id: string; proposalId: string };
+    Querystring: { venueId: string };
+  }>(
+    "/:id/proposals/:proposalId/reissue-link",
+    {
+      preHandler: requireAuth,
+      schema: {
+        summary: "Rotate and return a fresh shareable link for a SENT proposal",
+        tags: ["Event requests"],
+        params: {
+          type: "object",
+          required: ["id", "proposalId"],
+          properties: { id: { type: "string" }, proposalId: { type: "string" } },
+        },
+        querystring: {
+          type: "object",
+          required: ["venueId"],
+          properties: { venueId: { type: "string" } },
+        },
+        body: { type: ["object", "null"], additionalProperties: true },
+      },
+    },
+    venueScoped(ownerScope, async (request, reply, { venueId }) => {
+      const result = await eventProposalService.reissueLink(
+        venueId,
+        request.params.id,
+        request.params.proposalId
+      );
+      if (result.ok) return { data: { proposal: result.proposal, link: result.link } };
+      const failure = REISSUE_FAILURES[result.reason];
       return reply
         .code(failure.code)
         .send(createProblemDetails(failure.code, failure.title, failure.detail));

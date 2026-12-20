@@ -5,8 +5,12 @@ import { loadStripe } from "@stripe/stripe-js/pure";
 import type { Stripe } from "@stripe/stripe-js";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
-import { Button, Stack, Text } from "@mattbutlerengineering/rialto";
-import { ApiClientError, type ProposalAcceptResult } from "@mbe/api-client";
+import { Button, Card, Stack, Text, TextArea } from "@mattbutlerengineering/rialto";
+import {
+  ApiClientError,
+  type ProposalAcceptResult,
+  type ProposalDeclineResult,
+} from "@mbe/api-client";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner.js";
 import { describeApiError } from "../lib/describe-api-error.js";
 import { formatCurrencyFromCents } from "../utils/format.js";
@@ -29,18 +33,23 @@ function failureOf(err: unknown, t: TFunction): Failure {
 type PaymentDue = Extract<ProposalAcceptResult, { status: "PAYMENT_REQUIRED" }>;
 
 export interface ProposalAcceptProps {
-  /** Holds the tables and starts the deposit (`api.reservations.acceptProposal`). */
+  /** Holds the tables and starts the immediate-capture deposit (`api.reservations.acceptProposal`). */
   onAccept: () => Promise<ProposalAcceptResult>;
-  /** The proposal may have changed (accepted, expired, deposit sent): reload it. */
+  /** Declines or requests changes on the proposal (`api.reservations.declineProposal`). */
+  onDecline?: (note?: string) => Promise<ProposalDeclineResult>;
+  /** The proposal may have changed (accepted, declined, expired, deposit sent): reload it. */
   onSettled: () => void;
 }
 
-/** Accept & pay for a Big Table proposal (#11814). The server accepts it only once the deposit is held. */
-export function ProposalAccept({ onAccept, onSettled }: ProposalAcceptProps) {
+/** Accept & pay (or decline / request changes) for a Big Table proposal (#11814, #12878). */
+export function ProposalAccept({ onAccept, onDecline, onSettled }: ProposalAcceptProps) {
   const { t } = useTranslation();
   const [busy, setBusy] = useState(false);
   const [due, setDue] = useState<PaymentDue | null>(null);
   const [error, setError] = useState<Failure | null>(null);
+  const [declining, setDeclining] = useState(false);
+  const [declineNote, setDeclineNote] = useState("");
+  const [declineBusy, setDeclineBusy] = useState(false);
 
   const accept = useCallback(async () => {
     setBusy(true);
@@ -60,6 +69,22 @@ export function ProposalAccept({ onAccept, onSettled }: ProposalAcceptProps) {
     }
   }, [onAccept, onSettled, t]);
 
+  const submitDecline = useCallback(async () => {
+    if (!onDecline) return;
+    setDeclineBusy(true);
+    setError(null);
+    try {
+      await onDecline(declineNote.trim() || undefined);
+      onSettled();
+    } catch (err) {
+      const status = err instanceof ApiClientError ? err.statusCode : 0;
+      if (status === 410) onSettled();
+      else setError(failureOf(err, t));
+    } finally {
+      setDeclineBusy(false);
+    }
+  }, [onDecline, declineNote, onSettled, t]);
+
   if (due) return <DepositForm due={due} onPaid={onSettled} />;
 
   return (
@@ -71,9 +96,52 @@ export function ProposalAccept({ onAccept, onSettled }: ProposalAcceptProps) {
           onRetry={error.retryable ? () => void accept() : undefined}
         />
       ) : null}
-      <Button onClick={() => void accept()} disabled={busy}>
-        {busy ? t("proposalPage.accepting") : t("proposalPage.accept")}
-      </Button>
+      {declining ? (
+        <Card>
+          <Stack gap="sm" className={styles.declineBox}>
+            <Text variant="label" color="primary">
+              {t("proposalPage.declineFormHeading")}
+            </Text>
+            <TextArea
+              label={t("proposalPage.declineNoteLabel")}
+              placeholder={t("proposalPage.declineNotePlaceholder")}
+              rows={3}
+              value={declineNote}
+              onChange={(e) => setDeclineNote(e.target.value)}
+            />
+            <div className={styles.declineActions}>
+              <Button
+                variant="ghost"
+                disabled={declineBusy}
+                onClick={() => {
+                  setDeclining(false);
+                  setError(null);
+                }}
+              >
+                {t("proposalPage.declineCancel")}
+              </Button>
+              <Button
+                variant="secondary"
+                disabled={declineBusy}
+                onClick={() => void submitDecline()}
+              >
+                {declineBusy ? t("proposalPage.declining") : t("proposalPage.declineConfirm")}
+              </Button>
+            </div>
+          </Stack>
+        </Card>
+      ) : (
+        <div className={styles.actionRow}>
+          <Button variant="primary" onClick={() => void accept()} disabled={busy}>
+            {busy ? t("proposalPage.accepting") : t("proposalPage.accept")}
+          </Button>
+          {onDecline ? (
+            <Button variant="secondary" onClick={() => setDeclining(true)} disabled={busy}>
+              {t("proposalPage.declineAction")}
+            </Button>
+          ) : null}
+        </div>
+      )}
     </Stack>
   );
 }
@@ -115,7 +183,7 @@ function CardForm({ due, onPaid }: { due: PaymentDue; onPaid: () => void }) {
   return (
     <Stack gap="sm">
       <Text variant="caption" color="secondary">
-        {t("bookingWidget.payment.authorizeNotice", { amount })}
+        {t("proposalPage.payNotice", { amount })}
       </Text>
       {error ? <ErrorRetryBanner error={error.detail} details={error.raw} /> : null}
       <Text variant="label" as="label" id="proposal-card-label">
@@ -135,9 +203,7 @@ function CardForm({ due, onPaid }: { due: PaymentDue; onPaid: () => void }) {
         />
       </div>
       <Button onClick={() => void pay()} disabled={!stripe || busy}>
-        {busy
-          ? t("bookingWidget.payment.processing")
-          : t("bookingWidget.payment.authorize", { amount })}
+        {busy ? t("bookingWidget.payment.processing") : t("proposalPage.payDeposit", { amount })}
       </Button>
     </Stack>
   );

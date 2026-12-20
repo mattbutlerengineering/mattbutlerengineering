@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { serviceDayInstant } from "@mbe/availability";
 import type { Prisma } from "../generated/prisma/index.js";
 import type { PaymentsPort } from "../transitions/ports.js";
 import type { DepositService } from "./deposit.js";
@@ -20,13 +21,78 @@ import { runWithVenueContext } from "./venue-context-store.js";
 export const EVENT_HOLD_MINUTES = 15;
 const HOLD_MS = EVENT_HOLD_MINUTES * 60 * 1000;
 const HOUR_MS = 60 * 60 * 1000;
+const MINUTE_MS = 60 * 1000;
+
+/** Default evening service window (venue-local) for legacy rows without explicit event times. */
+const DEFAULT_EVENT_START_MINUTES = 17 * 60;
+const DEFAULT_EVENT_END_MINUTES = 23 * 60;
+const DEFAULT_SINGLE_TIME_DURATION_MINUTES = 180;
+const HHMM_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
+
+export interface EventWindowOptions {
+  startTime?: string | null;
+  endTime?: string | null;
+  ianaTimezone?: string | null;
+}
+
+function parseHHMM(value: string | null | undefined): number | null {
+  if (!value) return null;
+  const match = HHMM_RE.exec(value);
+  if (!match) return null;
+  return Number(match[1]) * 60 + Number(match[2]);
+}
+
+function resolveServiceInstant(serviceDate: string, minute: number, tz: string): Date {
+  return (
+    serviceDayInstant(serviceDate, minute, tz) ??
+    serviceDayInstant(serviceDate, minute + 60, tz) ??
+    new Date(new Date(`${serviceDate}T00:00:00.000Z`).getTime() + minute * MINUTE_MS)
+  );
+}
 
 /**
- * The Big Table (#11814): a proposal carries a date, not a time, so an accepted event blocks its
- * tables from the start of that date (UTC) for 36 hours. That covers the local evening of the
- * date for every venue timezone, and the availability engine sees an ordinary reservation.
+ * The Big Table (#11814, #12878): builds the real venue-timezone time window that an accepted
+ * private event holds its tables for, so lunch and next-day turns remain bookable.
+ *
+ * - When `startTime` and `endTime` (`HH:MM`) are provided, converts them in `ianaTimezone`
+ *   (defaulting to `"UTC"` if omitted).
+ * - When only `startTime` is provided, reserves a 3-hour window starting at `startTime`.
+ * - When neither time is set (legacy rows) and `ianaTimezone` is known, falls back to the
+ *   evening service window (`17:00`–`23:00` local) instead of blocking 36 hours.
+ * - When called with neither times nor timezone (1-arg legacy fallback), keeps the 36-hour
+ *   conservative span from UTC midnight so cross-timezone callers never under-block.
  */
-export function eventWindow(date: Date): { startTime: Date; endTime: Date } {
+export function eventWindow(
+  date: Date,
+  options?: EventWindowOptions
+): { startTime: Date; endTime: Date } {
+  const serviceDate = date.toISOString().slice(0, 10);
+  const startMin = parseHHMM(options?.startTime);
+  const endMin = parseHHMM(options?.endTime);
+
+  if (startMin !== null) {
+    const tz = options?.ianaTimezone ?? "UTC";
+    const resolvedEndMin =
+      endMin !== null && endMin > startMin
+        ? endMin
+        : startMin + DEFAULT_SINGLE_TIME_DURATION_MINUTES;
+    return {
+      startTime: resolveServiceInstant(serviceDate, startMin, tz),
+      endTime: resolveServiceInstant(serviceDate, resolvedEndMin, tz),
+    };
+  }
+
+  if (options?.ianaTimezone) {
+    return {
+      startTime: resolveServiceInstant(
+        serviceDate,
+        DEFAULT_EVENT_START_MINUTES,
+        options.ianaTimezone
+      ),
+      endTime: resolveServiceInstant(serviceDate, DEFAULT_EVENT_END_MINUTES, options.ianaTimezone),
+    };
+  }
+
   return { startTime: date, endTime: new Date(date.getTime() + 36 * HOUR_MS) };
 }
 
@@ -43,6 +109,9 @@ export type AcceptOutcome =
       amountCents: number;
       currency: string;
     };
+
+export type DeclineOutcome =
+  { kind: "missing" } | { kind: "expired" } | { kind: "conflict" } | { kind: "declined" };
 
 export interface AcceptDeps {
   payments: PaymentsPort;
@@ -95,7 +164,7 @@ function tableIdsOf(arrangement: unknown): string[] {
 }
 
 /** Cancels the PENDING reservations of events whose deposit was never paid, freeing their tables. */
-async function cancelPendingEvents(
+export async function cancelPendingEvents(
   tx: Prisma.TransactionClient,
   venueId: string,
   where: Prisma.ReservationWhereInput,
@@ -141,9 +210,10 @@ async function anyTableTaken(
   tx: Prisma.TransactionClient,
   tableIds: string[],
   date: Date,
+  window: { startTime: Date; endTime: Date },
   now: Date
 ): Promise<boolean> {
-  const { startTime, endTime } = eventWindow(date);
+  const { startTime, endTime } = window;
   const serviceDays = serviceDayConflictWindow(date);
   for (const tableId of [...tableIds].sort()) {
     await tx.$executeRaw(tableAdvisoryLockSql(tableId));
@@ -188,7 +258,7 @@ async function holdTables(token: string, now: Date): Promise<HoldOutcome> {
     await tx.$queryRaw`SELECT id FROM event_proposals WHERE id = ${found.id} FOR UPDATE`;
     const proposal = await tx.eventProposal.findUniqueOrThrow({
       where: { id: found.id },
-      include: { request: true, venue: { select: { currencyCode: true } } },
+      include: { request: true, venue: { select: { currencyCode: true, ianaTimezone: true } } },
     });
 
     if (proposal.status === "ACCEPTED") return { kind: "accepted" };
@@ -231,7 +301,13 @@ async function holdTables(token: string, now: Date): Promise<HoldOutcome> {
       select: { id: true, capacity: true },
     });
     if (tables.length !== tableIds.length) return { kind: "conflict" };
-    if (await anyTableTaken(tx, tableIds, proposal.request.requestedDate, now)) {
+
+    const window = eventWindow(proposal.request.requestedDate, {
+      startTime: proposal.startTime ?? proposal.request.startTime,
+      endTime: proposal.endTime ?? proposal.request.endTime,
+      ianaTimezone: proposal.venue.ianaTimezone,
+    });
+    if (await anyTableTaken(tx, tableIds, proposal.request.requestedDate, window, now)) {
       return { kind: "conflict" };
     }
 
@@ -241,7 +317,7 @@ async function holdTables(token: string, now: Date): Promise<HoldOutcome> {
       ordered.map((t) => t.capacity)
     );
     const eventId = `evt_${randomUUID()}`;
-    const { startTime, endTime } = eventWindow(proposal.request.requestedDate);
+    const { startTime, endTime } = window;
     for (const [i, table] of ordered.entries()) {
       const created = await tx.reservation.create({
         data: {
@@ -301,7 +377,7 @@ export async function releaseEventHold(venueId: string, eventId: string): Promis
 export type FinalizeOutcome = "accepted" | "lost";
 
 /**
- * The deposit is held: confirm every table and mark the proposal ACCEPTED. Idempotent, so the
+ * The deposit is settled: confirm every table and mark the proposal ACCEPTED. Idempotent, so the
  * webhook and an accept replay (in either order) reach the same state. `lost` means the hold was
  * released before the money arrived; the caller must give the deposit back.
  */
@@ -347,7 +423,11 @@ const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
 const isTransient = (error: unknown): boolean =>
   error instanceof StripeOperationError && error.isRetriable;
 
-/** Creates the intent, retrying transient Stripe errors; the idempotency key makes a retry safe. */
+/**
+ * Creates the immediate-capture intent (`captureMethod: "automatic"`), retrying transient Stripe
+ * errors; the idempotency key makes a retry safe. Advance private events booked weeks ahead would
+ * otherwise hit Stripe's 7-day manual-authorization expiry (#12878).
+ */
 async function createIntentWithRetry(
   held: Extract<HoldOutcome, { kind: "held" }>,
   deps: AcceptDeps
@@ -359,6 +439,8 @@ async function createIntentWithRetry(
         amountCents: depositCents,
         currency,
         reservationId: anchorReservationId,
+        captureMethod: "automatic",
+        metadata: { eventId },
         // Same intent on every replay (key = event + amount): a double click never charges twice.
         idempotencyKey: `${eventId}:paymentIntent:${depositCents}`,
       });
@@ -381,7 +463,7 @@ function errorFields(error: unknown): { stripeType?: string; code?: string; name
   return { name: error instanceof Error ? error.name : typeof error };
 }
 
-/** Starts (or replays) the manual-capture deposit for the held event and returns what the page needs. */
+/** Starts (or replays) the immediate-capture deposit for the held event and returns what the page needs. */
 async function startDeposit(
   held: Extract<HoldOutcome, { kind: "held" }>,
   deps: AcceptDeps
@@ -435,7 +517,7 @@ async function startDeposit(
 /**
  * The Big Table (#11814): a guest accepts a sent proposal. Tables are held first (409 when any
  * is taken, nothing written, no Stripe call); the proposal becomes ACCEPTED only once the
- * deposit is held, via {@link finalizeEventAccept}. A free (zero-deposit) proposal finalizes now.
+ * deposit is captured/held, via {@link finalizeEventAccept}. A free (zero-deposit) proposal finalizes now.
  */
 export async function acceptProposal(
   token: string,
@@ -456,11 +538,58 @@ export async function acceptProposal(
 
     // The webhook may have landed before this replay: settle without waiting for another event.
     const deposit = await deps.deposits.getByReservationId(held.anchorReservationId);
-    if (deposit?.status === "held") {
+    if (deposit?.status === "held" || deposit?.status === "applied") {
       await finalizeEventAccept(held.venueId, held.eventId);
       return { kind: "accepted" };
     }
     return outcome;
+  });
+}
+
+/**
+ * Guest declines or requests changes on a sent proposal (#12878). Token-scoped: releases any
+ * live pending holds, marks both the proposal and its request DECLINED, and records the optional
+ * guest note for the venue operator.
+ */
+export async function declineProposal(
+  token: string,
+  note?: string,
+  now: Date = new Date()
+): Promise<DeclineOutcome> {
+  if (!TOKEN_PATTERN.test(token)) return { kind: "missing" };
+  const tokenHash = hashProposalToken(token);
+  const venueId = await resolveProposalVenueId(tokenHash);
+  if (!venueId) return { kind: "missing" };
+
+  return inVenueTransaction(prisma, venueId, async (tx): Promise<DeclineOutcome> => {
+    const found = await tx.eventProposal.findFirst({ where: { tokenHash, venueId } });
+    if (!found) return { kind: "missing" };
+    await tx.$queryRaw`SELECT id FROM event_proposals WHERE id = ${found.id} FOR UPDATE`;
+    const proposal = await tx.eventProposal.findUniqueOrThrow({ where: { id: found.id } });
+
+    if (proposal.status === "DECLINED") return { kind: "declined" };
+    if (proposal.status === "ACCEPTED") return { kind: "conflict" };
+    const lapsed = proposal.expiresAt !== null && proposal.expiresAt <= now;
+    if (proposal.status !== "SENT" || lapsed) return { kind: "expired" };
+
+    if (proposal.eventId) {
+      await cancelPendingEvents(tx, venueId, { eventId: proposal.eventId }, "event_declined");
+    }
+
+    const trimmedNote = note?.trim();
+    await tx.eventProposal.update({
+      where: { id: proposal.id },
+      data: {
+        status: "DECLINED",
+        eventId: null,
+        declineNote: trimmedNote ? trimmedNote : null,
+      },
+    });
+    await tx.eventRequest.update({
+      where: { id: proposal.requestId },
+      data: { status: "DECLINED" },
+    });
+    return { kind: "declined" };
   });
 }
 
@@ -475,17 +604,22 @@ async function eventOf(
 }
 
 /**
- * Webhook side, deposit authorised: finalize the event. If its holds were released first the
- * money has nothing to pay for, so the authorization is cancelled (refunded) rather than kept.
+ * Webhook side, deposit settled (authorized or immediately captured): finalize the event. If its
+ * holds were released first the money has nothing to pay for, so the payment is returned rather
+ * than kept (refunded via Stripe Refunds for immediate captures, or authorization cancelled).
  */
 export async function onEventDepositHeld(
-  deposit: { id: string; reservationId: string },
-  deposits: Pick<DepositService, "refund">
+  deposit: { id: string; reservationId: string; captured?: boolean },
+  deposits: Pick<DepositService, "refund"> & Partial<Pick<DepositService, "refundCaptured">>
 ): Promise<void> {
   const event = await eventOf(deposit.reservationId);
   if (!event) return;
   if ((await finalizeEventAccept(event.venueId, event.eventId)) === "lost") {
-    await deposits.refund(deposit.id);
+    if (deposit.captured && deposits.refundCaptured) {
+      await deposits.refundCaptured(deposit.id);
+    } else {
+      await deposits.refund(deposit.id);
+    }
   }
 }
 

@@ -146,4 +146,52 @@ describe("ProposalBuilder", () => {
     expect((await screen.findAllByRole("alert")).length).toBeGreaterThan(0);
     expect(sendProposal).not.toHaveBeenCalled();
   });
+
+  it("prefills startTime/endTime from the request and submits them in the proposal body", async () => {
+    const user = userEvent.setup();
+    render(
+      <ProposalBuilder
+        request={{ ...request, startTime: "18:00", endTime: "22:00" }}
+        venueId="v1"
+      />
+    );
+
+    expect(screen.getByLabelText("Start time")).toHaveValue("18:00");
+    expect(screen.getByLabelText("End time")).toHaveValue("22:00");
+
+    await user.click(screen.getByRole("button", { name: /Table 1/ }));
+    await user.click(screen.getByRole("button", { name: "Save draft" }));
+
+    await waitFor(() =>
+      expect(saveProposal).toHaveBeenCalledWith({
+        venueId: "v1",
+        requestId: "evr-1",
+        body: expect.objectContaining({
+          tableIds: ["t1"],
+          startTime: "18:00",
+          endTime: "22:00",
+        }),
+      })
+    );
+  });
+
+  it("blocks saving when endTime is not after startTime", async () => {
+    const user = userEvent.setup();
+    render(
+      <ProposalBuilder
+        request={{ ...request, startTime: "21:00", endTime: "19:00" }}
+        venueId="v1"
+      />
+    );
+
+    await user.click(screen.getByRole("button", { name: /Table 1/ }));
+    await user.click(screen.getByRole("button", { name: "Save draft" }));
+
+    expect(saveProposal).not.toHaveBeenCalled();
+    expect(
+      screen
+        .getAllByRole("alert")
+        .some((el) => /End time must be after start time/i.test(el.textContent ?? ""))
+    ).toBe(true);
+  });
 });

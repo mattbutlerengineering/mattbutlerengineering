@@ -10,9 +10,12 @@ const state = vi.hoisted(() => ({
   seq: 0,
 }));
 
-/** Prisma-ish `where` matcher: equality, `in`, `not`, `notIn`, `gt`, `lte`. Unknown keys are ignored. */
+/** Prisma-ish `where` matcher: equality, `in`, `not`, `notIn`, `gt`, `lt`, `gte`, `lte`, `AND`. */
 function matches(row: Row, where: Row = {}): boolean {
   return Object.entries(where).every(([key, cond]) => {
+    if (key === "AND" && Array.isArray(cond)) {
+      return cond.every((sub) => matches(row, sub));
+    }
     if (!(key in row)) return true;
     const v = row[key];
     if (cond && typeof cond === "object" && !(cond instanceof Date)) {
@@ -20,7 +23,9 @@ function matches(row: Row, where: Row = {}): boolean {
       if ("notIn" in cond) return !cond.notIn.includes(v);
       if ("not" in cond) return v !== cond.not;
       if ("gt" in cond) return v > cond.gt;
-      if ("lte" in cond) return v <= cond.lte;
+      if ("lt" in cond) return v < cond.lt;
+      if ("gte" in cond && v < cond.gte) return false;
+      if ("lte" in cond && v > cond.lte) return false;
       return true;
     }
     return v === cond;
@@ -45,7 +50,7 @@ Object.assign(tx.eventProposal, {
     return {
       ...p,
       request: state.requests.find((r) => r.id === p.requestId),
-      venue: { currencyCode: "USD" },
+      venue: { currencyCode: "USD", ianaTimezone: "America/New_York" },
     };
   },
   update: async ({ where, data }: Row) =>
@@ -98,6 +103,8 @@ vi.mock("./public-proposal.js", () => ({
 import {
   EVENT_HOLD_MINUTES,
   acceptProposal,
+  declineProposal,
+  eventWindow,
   finalizeEventAccept,
   onEventDepositHeld,
   releaseEventHold,
@@ -163,6 +170,7 @@ function makeDeps(): AcceptDeps & {
       return row;
     }),
     refund: vi.fn(),
+    refundCaptured: vi.fn(),
   };
   const deps = {
     payments: { createPaymentIntent },
@@ -437,5 +445,154 @@ describe("startDeposit failure handling", () => {
       expect.objectContaining({ phase: "release" }),
       expect.any(String)
     );
+  });
+});
+
+describe("eventWindow and time-windowed holds (#12878)", () => {
+  it("uses exact venue-local startTime/endTime so lunch and next-day turns stay open", () => {
+    const date = new Date("2027-06-15T00:00:00.000Z"); // EDT = UTC-4
+    const win = eventWindow(date, {
+      startTime: "18:00",
+      endTime: "22:00",
+      ianaTimezone: "America/New_York",
+    });
+
+    expect(win.startTime.toISOString()).toBe("2027-06-15T22:00:00.000Z");
+    expect(win.endTime.toISOString()).toBe("2027-06-16T02:00:00.000Z");
+    // Lunch (12:00–14:00 EDT = 16:00Z–18:00Z) ends well before 22:00Z.
+    expect(new Date("2027-06-15T18:00:00.000Z").getTime()).toBeLessThan(win.startTime.getTime());
+    // Next-day lunch (12:00 EDT = 16:00Z next day) starts well after 02:00Z.
+    expect(new Date("2027-06-16T16:00:00.000Z").getTime()).toBeGreaterThan(win.endTime.getTime());
+  });
+
+  it("falls back to evening service window (17:00-23:00 local) when times are null and timezone is known", () => {
+    const date = new Date("2027-06-15T00:00:00.000Z");
+    const win = eventWindow(date, {
+      startTime: null,
+      endTime: null,
+      ianaTimezone: "America/New_York",
+    });
+    expect(win.startTime.toISOString()).toBe("2027-06-15T21:00:00.000Z");
+    expect(win.endTime.toISOString()).toBe("2027-06-16T03:00:00.000Z");
+  });
+
+  it("does not conflict with a same-day lunch reservation when the event is 18:00-22:00", async () => {
+    seed([proposal("p1", TOKEN_A, ["t1", "t2"], { startTime: "18:00", endTime: "22:00" })]);
+    // Existing lunch reservation on t1 (12:00–14:00 EST = 17:00Z–19:00Z on 2027-01-15)
+    state.reservations.push({
+      id: "lunch-1",
+      venueId: "venue-1",
+      tableId: "t1",
+      date: new Date("2027-01-15T00:00:00.000Z"),
+      startTime: new Date("2027-01-15T17:00:00.000Z"),
+      endTime: new Date("2027-01-15T19:00:00.000Z"),
+      status: "CONFIRMED",
+      eventId: null,
+      createdAt: NOW,
+    });
+    const m = makeDeps();
+
+    const out = await acceptProposal(TOKEN_A, m.deps, NOW);
+
+    expect(out.kind).toBe("payment_required");
+    const created = state.reservations.filter((r) => r.eventId !== null);
+    expect(created).toHaveLength(2);
+    // 18:00–22:00 EST (UTC-5 in January) = 23:00Z–03:00Z+1
+    expect(created[0]!.startTime.toISOString()).toBe("2027-01-15T23:00:00.000Z");
+    expect(created[0]!.endTime.toISOString()).toBe("2027-01-16T03:00:00.000Z");
+  });
+
+  it("conflicts when an existing dinner reservation overlaps the event time window", async () => {
+    seed([proposal("p1", TOKEN_A, ["t1", "t2"], { startTime: "18:00", endTime: "22:00" })]);
+    // Dinner reservation 19:00–21:00 EST = 00:00Z–02:00Z on 2027-01-16
+    state.reservations.push({
+      id: "dinner-1",
+      venueId: "venue-1",
+      tableId: "t1",
+      date: new Date("2027-01-15T00:00:00.000Z"),
+      startTime: new Date("2027-01-16T00:00:00.000Z"),
+      endTime: new Date("2027-01-16T02:00:00.000Z"),
+      status: "CONFIRMED",
+      eventId: null,
+      createdAt: NOW,
+    });
+    const m = makeDeps();
+
+    expect((await acceptProposal(TOKEN_A, m.deps, NOW)).kind).toBe("conflict");
+  });
+
+  it("creates Big Table deposit PaymentIntents with automatic capture to avoid 7-day auth expiry", async () => {
+    const m = makeDeps();
+    await acceptProposal(TOKEN_A, m.deps, NOW);
+
+    expect(m.createPaymentIntent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        captureMethod: "automatic",
+        amountCents: 50_000,
+        currency: "usd",
+      })
+    );
+  });
+
+  it("settles replay to accepted when webhook already marked automatic-capture deposit applied", async () => {
+    const m = makeDeps();
+    await acceptProposal(TOKEN_A, m.deps, NOW);
+    m.depositRows[0]!.status = "applied";
+
+    expect((await acceptProposal(TOKEN_A, m.deps, NOW)).kind).toBe("accepted");
+    expect(state.proposals[0]!.status).toBe("ACCEPTED");
+  });
+
+  it("refunds captured charge via refundCaptured when an automatic-capture deposit arrives after hold loss", async () => {
+    const m = makeDeps();
+    await acceptProposal(TOKEN_A, m.deps, NOW);
+    const eventId = state.proposals[0]!.eventId as string;
+    const anchor = state.reservations[0]!;
+    await releaseEventHold("venue-1", eventId);
+
+    const prisma = (await import("./database.js")).prisma as Row;
+    prisma.reservation = {
+      findUnique: async () => ({ venueId: "venue-1", eventId: anchor.eventId }),
+    };
+    await onEventDepositHeld({ id: "dep1", reservationId: anchor.id, captured: true }, m.deposits);
+
+    expect(m.deposits.refundCaptured).toHaveBeenCalledWith("dep1");
+    expect(m.deposits.refund).not.toHaveBeenCalled();
+  });
+});
+
+describe("declineProposal (#12878)", () => {
+  it("declines a sent proposal, saves trimmed note, marks request DECLINED, and frees pending holds", async () => {
+    const m = makeDeps();
+    await acceptProposal(TOKEN_A, m.deps, NOW);
+    expect(state.reservations.every((r) => r.status === "PENDING")).toBe(true);
+
+    const outcome = await declineProposal(TOKEN_A, "  Can we move to 7pm?  ", NOW);
+
+    expect(outcome).toEqual({ kind: "declined" });
+    expect(state.proposals[0]).toMatchObject({
+      status: "DECLINED",
+      declineNote: "Can we move to 7pm?",
+      eventId: null,
+    });
+    expect(state.requests[0]!.status).toBe("DECLINED");
+    expect(state.reservations.every((r) => r.status === "CANCELLED")).toBe(true);
+  });
+
+  it("is idempotent on an already declined proposal and conflicts on accepted", async () => {
+    seed([
+      proposal("p1", TOKEN_A, ["t1"], { status: "DECLINED" }),
+      proposal("p2", TOKEN_B, ["t2"], { status: "ACCEPTED" }),
+    ]);
+
+    expect(await declineProposal(TOKEN_A, undefined, NOW)).toEqual({ kind: "declined" });
+    expect(await declineProposal(TOKEN_B, undefined, NOW)).toEqual({ kind: "conflict" });
+  });
+
+  it("returns expired for a lapsed link and missing for unknown tokens", async () => {
+    seed([proposal("p1", TOKEN_A, ["t1"], { expiresAt: new Date("2026-12-31T00:00:00Z") })]);
+
+    expect(await declineProposal(TOKEN_A, undefined, NOW)).toEqual({ kind: "expired" });
+    expect(await declineProposal("short", undefined, NOW)).toEqual({ kind: "missing" });
   });
 });

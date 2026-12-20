@@ -47,6 +47,12 @@ export interface CreatePaymentIntentOptions {
   customerId?: string;
   /** Absent for a deposit taken for a hold (ADR-040); the hold id then travels in `metadata`. */
   reservationId?: string;
+  /**
+   * Capture strategy for the PaymentIntent. Defaults to `"manual"` (authorize-only hold)
+   * for standard table deposits; pass `"automatic"` for immediate capture (e.g. Big Table
+   * event deposits booked weeks ahead that would otherwise hit Stripe's 7-day auth expiry).
+   */
+  captureMethod?: "manual" | "automatic";
   metadata?: Record<string, string>;
   /**
    * Idempotency key for the create call. Passing a stable key makes a
@@ -114,13 +120,14 @@ export class StripeService {
   }
 
   /**
-   * Creates a Stripe PaymentIntent with manual capture (authorize-only hold).
+   * Creates a Stripe PaymentIntent (manual authorize-only hold by default, or
+   * immediate automatic capture when `captureMethod: "automatic"` is requested).
    */
   async createPaymentIntent(options: CreatePaymentIntentOptions): Promise<PaymentIntentResult> {
     const params: Stripe.PaymentIntentCreateParams = {
       amount: options.amountCents,
       currency: options.currency,
-      capture_method: "manual",
+      capture_method: options.captureMethod ?? "manual",
       metadata: {
         ...(options.reservationId ? { reservationId: options.reservationId } : {}),
         ...options.metadata,

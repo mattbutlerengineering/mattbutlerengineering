@@ -20,7 +20,7 @@ import { jwtVerify } from "jose";
 const VENUE = "venue-1";
 const URL_BASE = "/api/v1/event-requests/evr-1/proposals";
 
-const svc = { save: vi.fn(), send: vi.fn() };
+const svc = { save: vi.fn(), send: vi.fn(), listByRequest: vi.fn(), reissueLink: vi.fn() };
 
 const isMember: VenueMembershipLookup = async () => true;
 const noRole: VenueRoleLookup = async () => {
@@ -150,5 +150,26 @@ describe("Owner event proposal routes", () => {
     svc.send.mockResolvedValueOnce({ ok: false, reason });
     const res = await post(`${URL_BASE}/evp-1/send?venueId=${VENUE}`);
     expect(res.statusCode).toBe(code);
+  });
+
+  it("lists proposals for a request", async () => {
+    signInAs("owner");
+    svc.listByRequest.mockResolvedValueOnce([proposal]);
+    const res = await app.inject({
+      method: "GET",
+      url: `${URL_BASE}?venueId=${VENUE}`,
+      headers: BEARER,
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ data: [proposal] });
+  });
+
+  it("reissues a shareable link for a SENT proposal", async () => {
+    signInAs("owner");
+    const sent = { ok: true, proposal: { ...proposal, status: "SENT" }, link: "https://x/p/fresh" };
+    svc.reissueLink.mockResolvedValueOnce(sent);
+    const res = await post(`${URL_BASE}/evp-1/reissue-link?venueId=${VENUE}`);
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ data: { proposal: sent.proposal, link: sent.link } });
   });
 });

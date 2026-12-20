@@ -219,4 +219,32 @@ describe("EventRequestForm", () => {
     resolve({ id: "evr-1", status: "NEW" });
     await screen.findByRole("status");
   });
+
+  it("submits optional startTime and endTime when provided", async () => {
+    requestEvent.mockResolvedValue({ id: "evr-1", status: "NEW" });
+    renderForm();
+    fill(copy.name, "Ada");
+    fill(copy.email, "ada@example.com");
+    fill(copy.startTime, "18:00");
+    fill(copy.endTime, "22:00");
+    fireEvent.click(screen.getByRole("button", { name: copy.submit }));
+
+    await waitFor(() => expect(requestEvent).toHaveBeenCalledTimes(1));
+    expect(requestEvent).toHaveBeenCalledWith(
+      "the-oak-table",
+      expect.objectContaining({ startTime: "18:00", endTime: "22:00" })
+    );
+  });
+
+  it("flags endTime before startTime inline and sends nothing", () => {
+    renderForm();
+    fill(copy.name, "Ada");
+    fill(copy.email, "ada@example.com");
+    fill(copy.startTime, "21:00");
+    fill(copy.endTime, "19:00");
+    fireEvent.click(screen.getByRole("button", { name: copy.submit }));
+
+    expect(screen.getByTestId("field-error").textContent).toBe(copy.endTimeAfterStart);
+    expect(requestEvent).not.toHaveBeenCalled();
+  });
 });

@@ -402,6 +402,63 @@ describe("POST /api/v1/stripe/webhook", () => {
     );
   });
 
+  it("marks automatic-capture Big Table deposits as applied on payment_intent.succeeded (#12878)", async () => {
+    const mockEvent = {
+      type: "payment_intent.succeeded",
+      data: {
+        object: {
+          id: "pi_auto_evt_1",
+          capture_method: "automatic",
+        },
+      },
+    };
+    const pendingDeposit = {
+      id: "dep_evt_1",
+      reservationId: "res_evt_1",
+      holdId: null,
+      amountCents: 50000,
+      currency: "usd",
+      status: "pending",
+      stripePaymentIntentId: "pi_auto_evt_1",
+      stripeCustomerId: null,
+      heldAt: null,
+      appliedAt: null,
+      refundedAt: null,
+      forfeitedAt: null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    const heldDeposit = { ...pendingDeposit, status: "held", heldAt: new Date() };
+    mockDepositFindFirst.mockResolvedValueOnce(pendingDeposit);
+    // markCaptured: _requireDeposit (pending) -> hold()._requireDeposit (pending) -> _requireDeposit (held)
+    mockDepositFindUnique
+      .mockResolvedValueOnce(pendingDeposit)
+      .mockResolvedValueOnce(pendingDeposit)
+      .mockResolvedValueOnce(heldDeposit);
+    mockDepositUpdateMany.mockResolvedValueOnce({ count: 1 }).mockResolvedValueOnce({ count: 1 });
+
+    const response = await app.inject({
+      method: "POST",
+      url: "/api/v1/stripe/webhook",
+      payload: Buffer.from(JSON.stringify(mockEvent)),
+      headers: {
+        "content-type": "application/json",
+        "stripe-signature": signFor(JSON.stringify(mockEvent)),
+      },
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(mockDepositUpdateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: "dep_evt_1", status: "held" },
+        data: expect.objectContaining({
+          status: "applied",
+          stripePaymentIntentId: "pi_auto_evt_1",
+        }),
+      })
+    );
+  });
+
   it("returns 200 for charge.refunded with payment_intent as string id and calls depositService.refund", async () => {
     const mockEvent = {
       type: "charge.refunded",

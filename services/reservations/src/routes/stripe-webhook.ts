@@ -124,8 +124,37 @@ async function holdIfPending(
   });
 }
 
+async function captureIfPending(
+  paymentIntentId: string,
+  eventType: string,
+  deps: WebhookDeps
+): Promise<void> {
+  await withDepositVenueContext(paymentIntentId, eventType, async () => {
+    const deposit = await deps.deposits.getByPaymentIntentId(paymentIntentId);
+
+    if (!deposit || deposit.reservationId === null) {
+      return;
+    }
+
+    if (deposit.status === "pending" || deposit.status === "held") {
+      await deps.deposits.markCaptured(deposit.id, paymentIntentId);
+    }
+
+    if (deposit.status === "pending" || deposit.status === "held" || deposit.status === "applied") {
+      await onEventDepositHeld(
+        { id: deposit.id, reservationId: deposit.reservationId, captured: true },
+        deps.deposits
+      );
+    }
+  });
+}
+
 async function onPaymentIntentSucceeded(event: Stripe.Event, deps: WebhookDeps): Promise<void> {
   const paymentIntent = event.data.object as Stripe.PaymentIntent;
+  if (paymentIntent.capture_method === "automatic") {
+    await captureIfPending(paymentIntent.id, event.type, deps);
+    return;
+  }
   await holdIfPending(paymentIntent.id, event.type, deps);
 }
 

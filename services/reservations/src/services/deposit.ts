@@ -360,6 +360,63 @@ export class DepositService {
   }
 
   /**
+   * Records an immediate-capture (`capture_method: "automatic"`) PaymentIntent as captured
+   * (`pending` → `held` → `applied`) without issuing a Stripe capture call (Stripe already
+   * captured the funds on confirmation). Idempotent: returns `false` if already `applied`.
+   */
+  async markCaptured(
+    depositId: string,
+    stripePaymentIntentId: string,
+    actor: ReservationEventActor = STRIPE_WEBHOOK_ACTOR
+  ): Promise<boolean> {
+    const deposit = await this._requireDeposit(depositId);
+    if (deposit.status === "applied") {
+      return false;
+    }
+
+    if (deposit.status === "pending") {
+      await this.hold(depositId, stripePaymentIntentId, actor);
+    }
+
+    const current = await this._requireDeposit(depositId);
+    if (current.status === "applied") {
+      return false;
+    }
+    transitionDeposit(current.status, "applied");
+
+    const count = await this._casWithEvent(
+      depositId,
+      "held",
+      {
+        status: "applied",
+        stripePaymentIntentId,
+        appliedAt: new Date(),
+      },
+      actor
+    );
+
+    return count > 0;
+  }
+
+  /**
+   * Issues a full Stripe refund for an already-captured (`applied`) deposit — e.g. when an
+   * automatic-capture Big Table deposit settles after its table hold was already released.
+   * Records the refunded amount in `postCaptureRefundCents`.
+   */
+  async refundCaptured(depositId: string): Promise<Deposit> {
+    const deposit = await this._requireDeposit(depositId);
+    if (deposit.stripePaymentIntentId && deposit.amountCents > 0) {
+      await this.stripe.createPartialRefund(
+        deposit.stripePaymentIntentId,
+        deposit.amountCents,
+        deposit.id,
+        `${deposit.id}:eventLostRefund`
+      );
+    }
+    return this.recordPostCaptureRefund(deposit.id, deposit.amountCents);
+  }
+
+  /**
    * Transitions deposit from `held` → `applied`.
    * Captures the Stripe PaymentIntent (charges the card).
    *

@@ -1065,6 +1065,8 @@ model EventRequest {
   guestPhone    String?            @map("guest_phone")
   partySize     Int                @map("party_size")
   requestedDate DateTime           @map("requested_date") @db.Date
+  startTime     String?            @map("start_time")
+  endTime       String?            @map("end_time")
   occasion      String?
   budgetBand    String?            @map("budget_band")
   notes         String?
@@ -1086,6 +1088,9 @@ model EventProposal {
   request           EventRequest        @relation(fields: [requestId], references: [id], onDelete: Cascade)
   arrangement       Json
   seatCount         Int                 @map("seat_count")
+  startTime         String?             @map("start_time")
+  endTime           String?             @map("end_time")
+  menuId            String?             @map("menu_id")
   pricePerHeadCents Int?                @map("price_per_head_cents")
   minimumSpendCents Int?                @map("minimum_spend_cents")
   depositCents      Int                 @default(0) @map("deposit_cents")
@@ -1093,6 +1098,7 @@ model EventProposal {
   expiresAt         DateTime?           @map("expires_at")
   status            EventProposalStatus @default(DRAFT)
   acceptedAt        DateTime?           @map("accepted_at")
+  declineNote       String?             @map("decline_note")
   eventId           String?             @map("event_id")
   createdAt         DateTime            @default(now()) @map("created_at")
   updatedAt         DateTime            @updatedAt @map("updated_at")

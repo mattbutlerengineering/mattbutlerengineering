@@ -29,11 +29,15 @@ function proposal(over: Record<string, unknown> = {}) {
     expiresAt: new Date("2026-12-20T12:00:00Z"),
     arrangement: { tableIds: ["t1", "t2"] },
     seatCount: 16,
+    startTime: "18:00",
+    endTime: "22:00",
     pricePerHeadCents: 9000,
     minimumSpendCents: null,
     depositCents: 50_000,
     request: {
       requestedDate: new Date("2027-01-15T00:00:00Z"),
+      startTime: "17:30",
+      endTime: "21:30",
       guestName: "Jane Doe",
       guestEmail: "jane@example.com",
       notes: "internal",
@@ -70,15 +74,19 @@ describe("getProposalPublicView", () => {
       "arrangement",
       "date",
       "depositCents",
+      "endTime",
       "floorPlan",
       "minimumSpendCents",
       "pricePerHeadCents",
       "seatCount",
+      "startTime",
       "status",
       "tables",
       "venue",
     ]);
     expect(result.view.date).toBe("2027-01-15");
+    expect(result.view.startTime).toBe("18:00");
+    expect(result.view.endTime).toBe("22:00");
     expect(result.view.venue).toEqual({
       name: "The Oak Table",
       slug: "the-oak-table",

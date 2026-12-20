@@ -884,6 +884,17 @@ const tokenRouteFixtures: Record<string, RouteFixture> = {
       expect(denied.statusCode, `expected 404, got ${denied.statusCode}: ${denied.body}`).toBe(404);
     },
   },
+  "POST /public/v1/proposals/:token/decline": {
+    kind: "ok",
+    run: async (ctx) => {
+      const denied = await asAdmin(ctx, {
+        method: "POST",
+        url: `/public/v1/proposals/${"Z".repeat(43)}/decline`,
+        payload: { note: "Need another date" },
+      });
+      expect(denied.statusCode, `expected 404, got ${denied.statusCode}: ${denied.body}`).toBe(404);
+    },
+  },
   "POST /public/v1/invites/:token/rsvp": {
     kind: "ok",
     run: async (ctx) => {

@@ -33,6 +33,8 @@ function json(status: number, body: unknown) {
 const proposal = {
   venue: { name: "The Oak Table", slug: "the-oak-table", currencyCode: "USD" },
   date: "2027-01-15",
+  startTime: "18:00",
+  endTime: "22:00",
   status: "SENT",
   seatCount: 16,
   pricePerHeadCents: 9000,
@@ -200,5 +202,42 @@ describe("ProposalPage", () => {
     renderPage();
 
     expect(await screen.findByRole("button", { name: /try again/i })).toBeDefined();
+  });
+
+  it("lets a guest decline or request changes with an optional note and reloads declined state", async () => {
+    mockFetch
+      .mockResolvedValueOnce(json(200, { data: proposal }))
+      .mockResolvedValueOnce(json(200, { data: { status: "DECLINED" } }))
+      .mockResolvedValueOnce(
+        json(200, { data: { ...proposal, status: "DECLINED", floorPlan: null, tables: [] } })
+      );
+    renderPage();
+
+    fireEvent.click(await screen.findByRole("button", { name: /decline \/ request changes/i }));
+    fireEvent.change(screen.getByLabelText(/note for the venue/i), {
+      target: { value: "Could we start at 7pm instead?" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /send response/i }));
+
+    await screen.findByText(/this proposal was declined/i);
+    const [url, init] = mockFetch.mock.calls[1]! as [string, RequestInit];
+    expect(new URL(url, "http://localhost").pathname).toBe(
+      `/public/v1/proposals/${"A".repeat(43)}/decline`
+    );
+    expect(init.method).toBe("POST");
+    expect(JSON.parse(String(init.body))).toEqual({ note: "Could we start at 7pm instead?" });
+  });
+
+  it("shows a post-acceptance confirmation summary with venue, date, time, seats, and deposit paid", async () => {
+    mockFetch.mockResolvedValueOnce(json(200, { data: { ...proposal, status: "ACCEPTED" } }));
+    renderPage();
+
+    const description = await screen.findByText(/this proposal has been accepted/i);
+    const statusBox = description.closest('[role="status"]');
+    expect(statusBox).toHaveTextContent("The Oak Table");
+    expect(statusBox).toHaveTextContent(/Friday, January 15, 2027/);
+    expect(statusBox).toHaveTextContent(/6:00 PM/);
+    expect(statusBox).toHaveTextContent(/16 seats/);
+    expect(statusBox).toHaveTextContent(/\$500\.00/);
   });
 });

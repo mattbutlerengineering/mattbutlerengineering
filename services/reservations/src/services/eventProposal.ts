@@ -34,6 +34,13 @@ export type SendProposalResult =
         | "invalid_tables";
     };
 
+export type ReissueProposalLinkResult =
+  | ({ ok: true } & EventProposalSent)
+  | {
+      ok: false;
+      reason: "proposal_not_found" | "not_sent" | "request_closed" | "invalid_tables";
+    };
+
 /** The one place a public token is hashed; only this digest is ever stored. */
 const hashToken = (token: string): string => createHash("sha256").update(token).digest("hex");
 
@@ -48,10 +55,16 @@ function toWire(row: EventProposal): EventProposalSummary {
     requestId: row.requestId,
     tableIds: tableIdsOf(row.arrangement),
     seatCount: row.seatCount,
+    startTime: row.startTime,
+    endTime: row.endTime,
+    menuId: row.menuId,
     pricePerHeadCents: row.pricePerHeadCents,
     minimumSpendCents: row.minimumSpendCents,
     depositCents: row.depositCents,
     status: row.status,
+    expiresAt: row.expiresAt ? row.expiresAt.toISOString() : null,
+    acceptedAt: row.acceptedAt ? row.acceptedAt.toISOString() : null,
+    declineNote: row.declineNote,
     createdAt: row.createdAt.toISOString(),
   };
 }
@@ -67,6 +80,22 @@ function totalCents(body: EventProposalBody, partySize: number): number {
  * the real floor plan. Runs in the venue's RLS context.
  */
 export const eventProposalService = {
+  /** Lists all proposals for an event request, newest first. Null if the request is not in this venue. */
+  async listByRequest(venueId: string, requestId: string): Promise<EventProposalSummary[] | null> {
+    return inVenueTransaction(prisma, venueId, async (tx) => {
+      const request = await tx.eventRequest.findFirst({
+        where: { id: requestId, venueId },
+        select: { id: true },
+      });
+      if (!request) return null;
+      const rows = await tx.eventProposal.findMany({
+        where: { venueId, requestId },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      });
+      return rows.map(toWire);
+    });
+  },
+
   async save(
     venueId: string,
     requestId: string,
@@ -100,6 +129,9 @@ export const eventProposalService = {
       const terms = {
         arrangement: { tableIds: body.tableIds },
         seatCount,
+        startTime: body.startTime ?? null,
+        endTime: body.endTime ?? null,
+        menuId: body.menuId ?? null,
         pricePerHeadCents: body.pricePerHeadCents ?? null,
         minimumSpendCents: body.minimumSpendCents ?? null,
         depositCents: body.depositCents,
@@ -108,7 +140,13 @@ export const eventProposalService = {
         ? await tx.eventProposal.update({
             where: { id: existing.id },
             // A revision invalidates any link already sent: the guest must be sent the new terms.
-            data: { ...terms, status: "DRAFT", tokenHash: null, expiresAt: null },
+            data: {
+              ...terms,
+              status: "DRAFT",
+              tokenHash: null,
+              expiresAt: null,
+              declineNote: null,
+            },
           })
         : await tx.eventProposal.create({ data: { venueId, requestId, ...terms } });
       return { ok: true, proposal: toWire(row) };
@@ -152,6 +190,50 @@ export const eventProposalService = {
       if (claimed.count === 0) return { ok: false, reason: "already_sent" };
       const row = await tx.eventProposal.findUniqueOrThrow({ where: { id: found.id } });
       await tx.eventRequest.update({ where: { id: requestId }, data: { status: "PROPOSED" } });
+      const link = `${resolveManageBaseUrl(process.env)}/p/${token}`;
+      return { ok: true, proposal: toWire(row), link };
+    });
+  },
+
+  /**
+   * Rotates the public link token for an already-SENT proposal so staff can copy a working link
+   * after leaving the page without ever persisting plaintext tokens in the database.
+   */
+  async reissueLink(
+    venueId: string,
+    requestId: string,
+    proposalId: string
+  ): Promise<ReissueProposalLinkResult> {
+    return inVenueTransaction(prisma, venueId, async (tx) => {
+      const found = await tx.eventProposal.findFirst({
+        where: { id: proposalId, requestId, venueId },
+      });
+      if (!found) return { ok: false, reason: "proposal_not_found" };
+      if (found.status !== "SENT") return { ok: false, reason: "not_sent" };
+
+      const eventRequest = await tx.eventRequest.findFirst({ where: { id: requestId, venueId } });
+      if (!eventRequest) return { ok: false, reason: "proposal_not_found" };
+      if (!SENDABLE_REQUEST_STATUSES.has(eventRequest.status)) {
+        return { ok: false, reason: "request_closed" };
+      }
+
+      const tableIds = tableIdsOf(found.arrangement);
+      const activeTables = await tx.table.findMany({
+        where: { id: { in: tableIds }, venueId, isActive: true },
+        select: { id: true },
+      });
+      if (activeTables.length !== tableIds.length) return { ok: false, reason: "invalid_tables" };
+
+      const token = randomBytes(32).toString("base64url");
+      const updated = await tx.eventProposal.updateMany({
+        where: { id: found.id, venueId, status: "SENT" },
+        data: {
+          tokenHash: hashToken(token),
+          expiresAt: new Date(Date.now() + LINK_TTL_MS),
+        },
+      });
+      if (updated.count === 0) return { ok: false, reason: "not_sent" };
+      const row = await tx.eventProposal.findUniqueOrThrow({ where: { id: found.id } });
       const link = `${resolveManageBaseUrl(process.env)}/p/${token}`;
       return { ok: true, proposal: toWire(row), link };
     });

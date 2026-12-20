@@ -2,24 +2,38 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import {
+  Alert,
   Badge,
   Button,
   Card,
+  Dialog,
   EmptyState,
+  Input,
   Select,
   Skeleton,
   SkeletonGroup,
+  Stack,
   Text,
+  TextArea,
 } from "@mattbutlerengineering/rialto";
-import { EVENT_REQUEST_STATUSES } from "@mbe/types/schemas";
-import type { EventRequestStatus, EventRequestSummary } from "@mbe/types/schemas";
+import { EVENT_REQUEST_BUDGET_BANDS, EVENT_REQUEST_STATUSES } from "@mbe/types/schemas";
+import type {
+  EventPipelineSummary,
+  EventRequestBody,
+  EventRequestStatus,
+  EventRequestSummary,
+} from "@mbe/types/schemas";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner.js";
 import { PageHeader } from "../components/PageHeader.js";
 import { useVenue } from "../contexts/VenueContext.js";
-import { useEventRequests } from "../hooks/useEventRequests.js";
+import {
+  useCreateEventRequest,
+  useEventPipeline,
+  useEventRequests,
+} from "../hooks/useEventRequests.js";
 import { useFocusAfter } from "../hooks/useFocusAfter.js";
+import { useVenueFormat } from "../hooks/useVenueFormat.js";
 import { describeApiError } from "../lib/describe-api-error.js";
-import { formatLongDateWithYear } from "../utils/format.js";
 import styles from "./EventsPage.module.css";
 
 const PAGE_SIZE = 25;
@@ -33,8 +47,262 @@ export function EventStatusBadge({ status }: { status: EventRequestStatus }) {
   );
 }
 
+function formatTimeRange(
+  startTime: string | null | undefined,
+  endTime: string | null | undefined,
+  formatLocalTime: (hhmm: string) => string
+): string | null {
+  if (!startTime) return null;
+  if (!endTime) return formatLocalTime(startTime);
+  return `${formatLocalTime(startTime)} – ${formatLocalTime(endTime)}`;
+}
+
+function PipelineSummaryBar({ pipeline }: { pipeline: EventPipelineSummary }) {
+  const { t } = useTranslation();
+  const { formatMoney } = useVenueFormat();
+
+  return (
+    <section className={styles.pipeline} aria-label={t("events.pipeline.label")}>
+      <Card>
+        <div className={styles.pipelineGrid}>
+          <div className={styles.pipelineStat}>
+            <Text variant="caption" color="secondary">
+              {t("events.pipeline.new", { count: pipeline.newCount })}
+            </Text>
+            <Text variant="label" color="primary">
+              {formatMoney(pipeline.newRevenueCents)}
+            </Text>
+          </div>
+          <div className={styles.pipelineStat}>
+            <Text variant="caption" color="secondary">
+              {t("events.pipeline.proposed", { count: pipeline.proposedCount })}
+            </Text>
+            <Text variant="label" color="primary">
+              {formatMoney(pipeline.proposedRevenueCents)}
+            </Text>
+          </div>
+          <div className={styles.pipelineStat}>
+            <Text variant="caption" color="secondary">
+              {t("events.pipeline.accepted", { count: pipeline.acceptedCount })}
+            </Text>
+            <Text variant="label" color="primary">
+              {formatMoney(pipeline.acceptedRevenueCents)}
+            </Text>
+          </div>
+          <div className={styles.pipelineStat}>
+            <Text variant="caption" color="secondary">
+              {t("events.pipeline.total")}
+            </Text>
+            <Text variant="label" color="primary">
+              {formatMoney(pipeline.totalRevenueCents)}
+            </Text>
+          </div>
+        </div>
+      </Card>
+    </section>
+  );
+}
+
+interface NewEventInquiryDialogProps {
+  open: boolean;
+  venueId: string;
+  onClose: () => void;
+}
+
+function NewEventInquiryDialog({ open, venueId, onClose }: NewEventInquiryDialogProps) {
+  const { t } = useTranslation();
+  const createRequest = useCreateEventRequest();
+  const [guestName, setGuestName] = useState("");
+  const [guestEmail, setGuestEmail] = useState("");
+  const [guestPhone, setGuestPhone] = useState("");
+  const [partySize, setPartySize] = useState("12");
+  const [requestedDate, setRequestedDate] = useState("");
+  const [startTime, setStartTime] = useState("");
+  const [endTime, setEndTime] = useState("");
+  const [occasion, setOccasion] = useState("");
+  const [budgetBand, setBudgetBand] = useState("");
+  const [notes, setNotes] = useState("");
+  const [error, setError] = useState<string | null>(null);
+
+  const reset = () => {
+    setGuestName("");
+    setGuestEmail("");
+    setGuestPhone("");
+    setPartySize("12");
+    setRequestedDate("");
+    setStartTime("");
+    setEndTime("");
+    setOccasion("");
+    setBudgetBand("");
+    setNotes("");
+    setError(null);
+  };
+
+  const handleClose = () => {
+    reset();
+    onClose();
+  };
+
+  const handleSubmit = async () => {
+    const trimmedName = guestName.trim();
+    const trimmedEmail = guestEmail.trim();
+    const parsedSize = /^\d+$/.test(partySize.trim()) ? Number(partySize) : NaN;
+    const trimmedStart = startTime.trim();
+    const trimmedEnd = endTime.trim();
+
+    if (!trimmedName) return setError(t("bookingWidget.eventRequest.nameRequired"));
+    if (!trimmedEmail || !trimmedEmail.includes("@")) {
+      return setError(t("bookingWidget.eventRequest.emailInvalid"));
+    }
+    if (!Number.isInteger(parsedSize) || parsedSize < 1 || parsedSize > 10_000) {
+      return setError(t("events.newInquiry.partySizeInvalid"));
+    }
+    if (!requestedDate) return setError(t("bookingWidget.eventRequest.dateRequired"));
+    if (trimmedEnd && !trimmedStart) {
+      return setError(t("bookingWidget.eventRequest.startTimeRequired"));
+    }
+    if (trimmedStart && trimmedEnd && trimmedStart >= trimmedEnd) {
+      return setError(t("bookingWidget.eventRequest.endTimeAfterStart"));
+    }
+
+    setError(null);
+    const body: EventRequestBody = {
+      guestName: trimmedName,
+      guestEmail: trimmedEmail,
+      partySize: parsedSize,
+      requestedDate,
+      ...(guestPhone.trim() ? { guestPhone: guestPhone.trim() } : {}),
+      ...(trimmedStart ? { startTime: trimmedStart } : {}),
+      ...(trimmedEnd ? { endTime: trimmedEnd } : {}),
+      ...(occasion.trim() ? { occasion: occasion.trim() } : {}),
+      ...(budgetBand
+        ? { budgetBand: budgetBand as (typeof EVENT_REQUEST_BUDGET_BANDS)[number] }
+        : {}),
+      ...(notes.trim() ? { notes: notes.trim() } : {}),
+    };
+
+    try {
+      await createRequest.mutateAsync({ venueId, body });
+      handleClose();
+    } catch (err) {
+      setError(describeApiError(err, t).detail);
+    }
+  };
+
+  const budgetOptions = [
+    { value: "", label: t("bookingWidget.eventRequest.budgetPlaceholder") },
+    ...EVENT_REQUEST_BUDGET_BANDS.map((band) => ({
+      value: band,
+      label: t(`bookingWidget.eventRequest.budgetBands.${band}`),
+    })),
+  ];
+
+  return (
+    <Dialog
+      open={open}
+      onClose={handleClose}
+      title={t("events.newInquiry.title")}
+      footer={
+        <Stack direction="row" gap="sm" justify="end">
+          <Button variant="ghost" onClick={handleClose} disabled={createRequest.isPending}>
+            {t("events.newInquiry.cancel")}
+          </Button>
+          <Button
+            variant="primary"
+            onClick={() => void handleSubmit()}
+            disabled={createRequest.isPending}
+          >
+            {createRequest.isPending
+              ? t("events.newInquiry.submitting")
+              : t("events.newInquiry.submit")}
+          </Button>
+        </Stack>
+      }
+    >
+      <Stack gap="md">
+        {error ? (
+          <Alert variant="error" title={t("alertTitle.eventRequestFailed")}>
+            {error}
+          </Alert>
+        ) : null}
+        <Input
+          label={t("events.detail.guest")}
+          required
+          value={guestName}
+          onChange={(e) => setGuestName(e.target.value)}
+        />
+        <Input
+          label={t("events.detail.email")}
+          type="email"
+          required
+          value={guestEmail}
+          onChange={(e) => setGuestEmail(e.target.value)}
+        />
+        <div className={styles.dialogRow}>
+          <Input
+            label={t("events.detail.phone")}
+            type="tel"
+            value={guestPhone}
+            onChange={(e) => setGuestPhone(e.target.value)}
+          />
+          <Input
+            label={t("events.detail.partySize")}
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={10000}
+            required
+            value={partySize}
+            onChange={(e) => setPartySize(e.target.value)}
+          />
+        </div>
+        <Input
+          label={t("events.detail.date")}
+          type="date"
+          required
+          value={requestedDate}
+          onChange={(e) => setRequestedDate(e.target.value)}
+        />
+        <div className={styles.dialogRow}>
+          <Input
+            label={t("bookingWidget.eventRequest.startTime")}
+            type="time"
+            value={startTime}
+            onChange={(e) => setStartTime(e.target.value)}
+          />
+          <Input
+            label={t("bookingWidget.eventRequest.endTime")}
+            type="time"
+            value={endTime}
+            onChange={(e) => setEndTime(e.target.value)}
+          />
+        </div>
+        <Input
+          label={t("events.detail.occasion")}
+          value={occasion}
+          onChange={(e) => setOccasion(e.target.value)}
+        />
+        <Select
+          label={t("events.detail.budget")}
+          options={budgetOptions}
+          value={budgetBand}
+          onChange={setBudgetBand}
+        />
+        <TextArea
+          label={t("events.detail.notes")}
+          rows={3}
+          value={notes}
+          onChange={(e) => setNotes(e.target.value)}
+        />
+      </Stack>
+    </Dialog>
+  );
+}
+
 function RequestCard({ request }: { request: EventRequestSummary }) {
   const { t } = useTranslation();
+  const { formatLongDateWithYear, formatLocalTime } = useVenueFormat();
+  const timeRange = formatTimeRange(request.startTime, request.endTime, formatLocalTime);
   return (
     <li>
       <Card>
@@ -56,6 +324,13 @@ function RequestCard({ request }: { request: EventRequestSummary }) {
                 {formatLongDateWithYear(request.requestedDate)}
               </Text>
             </li>
+            {timeRange ? (
+              <li>
+                <Text variant="caption" color="secondary">
+                  {timeRange}
+                </Text>
+              </li>
+            ) : null}
             {request.occasion && (
               <li>
                 <Text variant="caption" color="secondary">
@@ -80,14 +355,15 @@ function RequestCard({ request }: { request: EventRequestSummary }) {
 }
 
 /**
- * The Big Table owner inbox (#11811): the venue's event requests, newest first, each linking
- * to its detail. Server-paginated, filterable by status.
+ * The Big Table owner inbox (#11811, #12878): the venue's event requests, newest first,
+ * pipeline revenue summary, and staff inquiry entry. Server-paginated, filterable by status.
  */
 export function EventsPage() {
   const { t } = useTranslation();
   const { selectedVenueId } = useVenue();
   const [status, setStatus] = useState<EventRequestStatus | undefined>(undefined);
   const [page, setPage] = useState(1);
+  const [inquiryOpen, setInquiryOpen] = useState(false);
   const { focusAfter } = useFocusAfter();
   useEffect(() => focusAfter({ kind: "pageHeading" }), [focusAfter]);
 
@@ -97,6 +373,7 @@ export function EventsPage() {
     page,
     pageSize: PAGE_SIZE,
   });
+  const { data: pipeline } = useEventPipeline({ venueId: selectedVenueId });
 
   const options = [
     { value: ALL, label: t("events.filter.all") },
@@ -107,7 +384,18 @@ export function EventsPage() {
 
   return (
     <div className={styles.page}>
-      <PageHeader title={t("events.title")} description={t("events.description")} />
+      <PageHeader
+        title={t("events.title")}
+        description={t("events.description")}
+        aside={
+          selectedVenueId ? (
+            <Button variant="primary" onClick={() => setInquiryOpen(true)}>
+              {t("events.newInquiry.button")}
+            </Button>
+          ) : undefined
+        }
+      />
+      {pipeline ? <PipelineSummaryBar pipeline={pipeline} /> : null}
       <div className={styles.filter}>
         <Select
           label={t("events.filter.label")}
@@ -167,6 +455,13 @@ export function EventsPage() {
           </div>
         )
       )}
+      {selectedVenueId ? (
+        <NewEventInquiryDialog
+          open={inquiryOpen}
+          venueId={selectedVenueId}
+          onClose={() => setInquiryOpen(false)}
+        />
+      ) : null}
     </div>
   );
 }
