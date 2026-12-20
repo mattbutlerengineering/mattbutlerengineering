@@ -171,9 +171,7 @@ export function extractEntitiesFromToolResult(toolName: string, output: unknown)
     case "create_reservation":
     case "modify_reservation":
     case "seat_walk_in":
-    case "seat_reservation":
-    case "cancel_reservation":
-    case "mark_no_show": {
+    case "cancel_reservation": {
       const reservation = asRecord(rec.reservation);
       if (reservation) found.push(...extractReservationEntities([reservation]));
       break;
@@ -199,11 +197,6 @@ export function extractEntitiesFromToolResult(toolName: string, output: unknown)
       if (table) pushEntity(found, "table", table.id, str(table.name) ?? str(table.tableNumber));
       break;
     }
-    case "list_floor_plans":
-      for (const fp of asRecords(rec.floorPlans)) {
-        pushEntity(found, "floorPlan", fp.id, fp.name);
-      }
-      break;
     default:
       break;
   }

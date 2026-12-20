@@ -6201,12 +6201,12 @@
     "cancel": "Annuler",
     "pausedStatus": "Réservations en ligne suspendues pour {{minutes}} min.",
     "tableCleanedStatus": "Table {{table}} marquée prête.",
-    "tableNotFound": "Table {{table}} introuvable.",
-    "tableAmbiguous": "Plusieurs tables correspondent à {{table}}.",
+    "tableNotFound": "Table {{table}} introuvable. Vérifiez Plans de salle ou saisissez son nom ou numéro exact.",
+    "tableAmbiguous": "Plusieurs tables correspondent à {{table}}. Saisissez son nom ou numéro exact ou vérifiez Plans de salle.",
     "item86Status": "{{item}} marqué épuisé.",
-    "itemNotFound": "Article {{item}} introuvable au menu.",
-    "itemHidden": "{{item}} est masqué au menu et n'a pas été modifié.",
-    "itemAmbiguous": "Plusieurs articles correspondent à {{item}}.",
+    "itemNotFound": "{{item}} est introuvable dans vos menus. Vérifiez Menus ou saisissez le nom exact de l'article.",
+    "itemHidden": "{{item}} est masqué dans Menus et n'a pas été modifié. Affichez-le d'abord dans Menus pour le marquer épuisé.",
+    "itemAmbiguous": "Plusieurs articles correspondent à {{item}}. Modifiez le bon article dans Menus.",
     "commandFailed": "Impossible d'exécuter cette commande. Réessayez."
   }
 }

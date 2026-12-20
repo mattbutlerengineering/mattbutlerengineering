@@ -49,27 +49,14 @@ import {
   extractEntitiesFromToolResult,
   type RecentEntity,
 } from "../services/chat-recent-entities.js";
+import { agentApiOrigin, readsVenue } from "./venue-access.js";
 
-const LOCAL_API_ORIGIN = "http://localhost:3000";
 const API_PREFIX = "/api";
 export const CONFIRM_PATH = `${API_PREFIX}/gen/agent/confirm`;
 /** Direct confirm is fast and user-triggered; cap per user. */
 export const CONFIRM_RATE_LIMIT = { max: 60, timeWindow: "1 minute" } as const;
 
-/**
- * The origin the agent's api-client calls. api-client paths are absolute
- * (`/api/v1/...`) but prod's API_BASE_URL carries an `/api` suffix, so using it
- * verbatim requested `/api/api/v1/...` and every tool call 404'd. Same rule as
- * service-bootstrap's Swagger server URL: only the origin is used.
- */
-export function agentApiOrigin(apiBaseUrl: string | undefined): string {
-  if (!apiBaseUrl) return LOCAL_API_ORIGIN;
-  try {
-    return new URL(apiBaseUrl).origin;
-  } catch {
-    return LOCAL_API_ORIGIN;
-  }
-}
+export { agentApiOrigin };
 
 /**
  * The api-client the chat tools write through: the caller's own token, plus
@@ -287,6 +274,13 @@ export function withEntityLedger(
   tools: ToolSet,
   onEntities: (entities: readonly RecentEntity[]) => Promise<void>
 ): ToolSet {
+  // Serialize merges per request so parallel tool calls never lose updates under concurrent writes.
+  let queue: Promise<void> = Promise.resolve();
+  const enqueue = (entities: readonly RecentEntity[]): Promise<void> => {
+    const next = queue.then(() => onEntities(entities));
+    queue = next.catch(() => {});
+    return next;
+  };
   const wrapped: ToolSet = {};
   for (const [name, definition] of Object.entries(tools)) {
     const originalExecute = definition?.execute;
@@ -300,7 +294,7 @@ export function withEntityLedger(
         const result = await originalExecute(input, ctx);
         const extracted = extractEntitiesFromToolResult(name, result);
         if (extracted.length > 0) {
-          await onEntities(extracted);
+          await enqueue(extracted);
         }
         return result;
       },
@@ -311,6 +305,28 @@ export function withEntityLedger(
 
 const confirmedRuns = createConfirmedRuns(undefined, prismaConfirmedRunStore);
 const autonomyPerRequest = new WeakMap<FastifyRequest, Promise<AutonomySettingsMap | undefined>>();
+const venueAccessPerRequest = new WeakMap<FastifyRequest, Promise<boolean>>();
+
+function bearerToken(request: FastifyRequest | undefined): string | null {
+  const authHeader = request?.headers.authorization;
+  return authHeader?.startsWith("Bearer ") ? authHeader.slice(7) : null;
+}
+
+function loadRequestVenueAccess(
+  request: FastifyRequest | undefined,
+  venueId: string | undefined
+): Promise<boolean> {
+  const token = bearerToken(request);
+  if (!request || !venueId || !token) return Promise.resolve(false);
+  const existing = venueAccessPerRequest.get(request);
+  if (existing) return existing;
+  const promise = readsVenue(token, venueId).catch((err: unknown) => {
+    request.log.warn({ err, venueId }, "failed to verify venue access for recent entities");
+    return false;
+  });
+  venueAccessPerRequest.set(request, promise);
+  return promise;
+}
 
 function loadRequestAutonomy(
   request: FastifyRequest | undefined,
@@ -657,7 +673,7 @@ export const genAgentRoutes = createGenRoute({
       } catch (err) {
         request.log.warn({ err }, "failed to load agent memory notes");
       }
-      if (parsed.conversationId) {
+      if (parsed.conversationId && (await loadRequestVenueAccess(request, parsed.venueId))) {
         try {
           recentEntities = await prismaChatConversationRepository.getRecentEntities({
             id: parsed.conversationId,
@@ -732,23 +748,26 @@ export const genAgentRoutes = createGenRoute({
       incognito: parsed.incognito,
       autonomy: await loadRequestAutonomy(request, parsed.venueId),
     });
-    const scopedTools =
-      !parsed.incognito && parsed.conversationId && parsed.venueId && request.user?.id
-        ? withEntityLedger(tools, async (entities) => {
-            try {
-              await prismaChatConversationRepository.mergeRecentEntities(
-                {
-                  id: parsed.conversationId!,
-                  userId: request.user!.id,
-                  venueId: parsed.venueId!,
-                },
-                entities
-              );
-            } catch (err) {
-              request.log.warn({ err }, "failed to persist conversation recent entities");
-            }
-          })
-        : tools;
+    const canUseEntityLedger =
+      !parsed.incognito &&
+      Boolean(parsed.conversationId && parsed.venueId && request.user?.id) &&
+      (await loadRequestVenueAccess(request, parsed.venueId));
+    const scopedTools = canUseEntityLedger
+      ? withEntityLedger(tools, async (entities) => {
+          try {
+            await prismaChatConversationRepository.mergeRecentEntities(
+              {
+                id: parsed.conversationId!,
+                userId: request.user!.id,
+                venueId: parsed.venueId!,
+              },
+              entities
+            );
+          } catch (err) {
+            request.log.warn({ err }, "failed to persist conversation recent entities");
+          }
+        })
+      : tools;
     return genAgentTools(scopedTools);
   },
 });

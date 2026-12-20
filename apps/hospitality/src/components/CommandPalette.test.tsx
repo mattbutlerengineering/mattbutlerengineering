@@ -3,7 +3,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router";
-import { RialtoLocaleProvider } from "@mattbutlerengineering/rialto";
+import { RialtoLocaleProvider, ToastProvider } from "@mattbutlerengineering/rialto";
 import { CommandPalette, parseQuickCommand } from "./CommandPalette.js";
 
 const mockApi = {
@@ -34,14 +34,16 @@ function renderPalette() {
   const utils = render(
     <QueryClientProvider client={queryClient}>
       <RialtoLocaleProvider locale="en-US">
-        <MemoryRouter>
-          <CommandPalette
-            open
-            onOpenChange={onOpenChange}
-            items={[{ id: "nav-dashboard", label: "Dashboard", group: "Navigation" }]}
-            groups={["Actions", "Navigation"]}
-          />
-        </MemoryRouter>
+        <ToastProvider>
+          <MemoryRouter>
+            <CommandPalette
+              open
+              onOpenChange={onOpenChange}
+              items={[{ id: "nav-dashboard", label: "Dashboard", group: "Navigation" }]}
+              groups={["Actions", "Navigation"]}
+            />
+          </MemoryRouter>
+        </ToastProvider>
       </RialtoLocaleProvider>
     </QueryClientProvider>
   );
@@ -165,10 +167,9 @@ describe("CommandPalette deterministic Tier 0 quick commands (#12945)", () => {
     const summaryDialog = await screen.findByRole("dialog", { name: /tonight's service/i });
     expect(summaryDialog).toHaveTextContent(/6/);
     expect(summaryDialog).toHaveTextContent(/2/);
-    expect(screen.getAllByRole("status")).toHaveLength(1);
   });
 
-  it("executes 'clean T4' locally in <300ms without calling /api/gen/agent", async () => {
+  it("executes 'clean T4' locally in <300ms without calling /api/gen/agent and confirms via toast", async () => {
     const user = userEvent.setup();
     renderPalette();
 
@@ -182,24 +183,22 @@ describe("CommandPalette deterministic Tier 0 quick commands (#12945)", () => {
     });
     expect(performance.now() - start).toBeLessThan(300);
     expect(fetchSpy).not.toHaveBeenCalled();
-    expect(screen.getByRole("status")).toHaveTextContent(/T4/i);
+    expect(await screen.findByText(/Table T4 marked ready/i)).toBeInTheDocument();
   });
 
-  it("fails closed when 'clean Unknown' does not match a venue table", async () => {
+  it("fails closed when 'clean Unknown' does not match a venue table with actionable next step", async () => {
     const user = userEvent.setup();
     renderPalette();
 
     await user.type(screen.getByRole("combobox"), "clean Patio99");
     await user.click(await screen.findByRole("option", { name: /clean Patio99/i }));
 
-    await waitFor(() => {
-      expect(screen.getByRole("status")).toHaveTextContent(/not found/i);
-    });
+    expect(await screen.findByText(/Check Floor plans/i)).toBeInTheDocument();
     expect(mockApi.tables.updateStatus).not.toHaveBeenCalled();
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
-  it("executes '86 ribeye' locally in <300ms", async () => {
+  it("executes '86 ribeye' locally in <300ms and confirms via toast", async () => {
     const user = userEvent.setup();
     renderPalette();
 
@@ -215,24 +214,22 @@ describe("CommandPalette deterministic Tier 0 quick commands (#12945)", () => {
     });
     expect(performance.now() - start).toBeLessThan(300);
     expect(fetchSpy).not.toHaveBeenCalled();
-    expect(screen.getByRole("status")).toHaveTextContent(/Ribeye/i);
+    expect(await screen.findByText(/Marked Ribeye sold out/i)).toBeInTheDocument();
   });
 
-  it("refuses hidden menu items when running '86 Secret Soup' without mutating", async () => {
+  it("refuses hidden menu items when running '86 Secret Soup' without mutating and names next step", async () => {
     const user = userEvent.setup();
     renderPalette();
 
     await user.type(screen.getByRole("combobox"), "86 Secret Soup");
     await user.click(await screen.findByRole("option", { name: /86 Secret Soup/i }));
 
-    await waitFor(() => {
-      expect(screen.getByRole("status")).toHaveTextContent(/hidden/i);
-    });
+    expect(await screen.findByText(/Unhide it on Menus/i)).toBeInTheDocument();
     expect(mockApi.menus.updateItem).not.toHaveBeenCalled();
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
-  it("opens a ready-to-confirm card for 'pause online 30' and executes directly on Confirm without calling /api/gen/agent", async () => {
+  it("opens a ready-to-confirm card for 'pause online 30' and sends an online-only pause_online change", async () => {
     const user = userEvent.setup();
     renderPalette();
 
@@ -250,12 +247,136 @@ describe("CommandPalette deterministic Tier 0 quick commands (#12945)", () => {
         "v1",
         expect.objectContaining({
           expectedVersion: 7,
-          change: expect.objectContaining({ type: "stop_window" }),
+          change: expect.objectContaining({ type: "pause_online" }),
         })
       );
     });
     expect(performance.now() - start).toBeLessThan(300);
     expect(fetchSpy).not.toHaveBeenCalled();
-    expect(screen.getByRole("status")).toHaveTextContent(/30/);
+    expect(await screen.findByText(/Online booking paused for 30 min/i)).toBeInTheDocument();
+  });
+
+  it("computes ADR-029 service-day minutes (+1440) past midnight during a late-night service", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      // 2026-12-21 00:30 America/New_York (EST, UTC-5) -> 05:30 UTC
+      vi.setSystemTime(new Date("2026-12-21T05:30:00.000Z"));
+      mockApi.availability.getConfig.mockResolvedValue({
+        version: 7,
+        config: {
+          schedules: [{ id: "sch-1", name: "Regular", kind: "regular", isRegular: true }],
+          venueServices: [{ id: "svc-dinner", name: "Dinner", position: 0 }],
+          scheduleServices: [
+            {
+              id: "ss-1",
+              scheduleId: "sch-1",
+              venueServiceId: "svc-dinner",
+              opensAt: 1020,
+              lastSeatingAt: 1500,
+              closesAt: 1560, // 02:00 next day
+              seating: { version: 1, interval: 15 },
+              bookingTypes: ["online", "phone"],
+              weekdays: [],
+              dayHours: { version: 1, sets: [] },
+            },
+          ],
+          assignments: [
+            {
+              id: "a-1",
+              scheduleId: "sch-1",
+              weekdays: [0, 1, 2, 3, 4, 5, 6],
+              precedence: 0,
+            },
+          ],
+          dateRules: [],
+        },
+      });
+
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      renderPalette();
+
+      await user.type(screen.getByRole("combobox"), "pause online 30");
+      await user.click(await screen.findByRole("option", { name: /pause online 30/i }));
+      await user.click(await screen.findByRole("button", { name: /confirm/i }));
+
+      await waitFor(() => {
+        expect(mockApi.availability.setTonight).toHaveBeenCalledWith(
+          "v1",
+          expect.objectContaining({
+            change: { type: "pause_online", from: 1470, to: 1500 },
+          })
+        );
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.each([
+    ["/tonight", /tonight/i],
+    ["pause online 45m", /pause online 45 min/i],
+    ["/pause online 15 mins", /pause online 15 min/i],
+    ["pause online 60 minutes", /pause online 60 min/i],
+    ["/clean T4", /clean T4/i],
+    ["/86 ribeye", /86 ribeye/i],
+    ["clean  T4", /clean T4/i],
+  ])(
+    "surfaces and executes quick command '%s' without being filtered out",
+    async (typed, label) => {
+      const user = userEvent.setup();
+      renderPalette();
+
+      const input = screen.getByRole("combobox");
+      await user.type(input, typed);
+
+      expect(screen.queryByText(/no results/i)).not.toBeInTheDocument();
+      const option = await screen.findByRole("option", { name: label });
+      expect(option).toHaveAttribute("data-active", "true");
+
+      await user.keyboard("{Enter}");
+
+      if (typed.includes("tonight")) {
+        await waitFor(() => expect(mockApi.briefing.list).toHaveBeenCalledTimes(1));
+      } else if (typed.includes("pause")) {
+        expect(await screen.findByRole("button", { name: /confirm/i })).toBeInTheDocument();
+      } else if (typed.includes("clean")) {
+        await waitFor(() =>
+          expect(mockApi.tables.updateStatus).toHaveBeenCalledWith("t4", "READY")
+        );
+      } else if (typed.includes("86")) {
+        await waitFor(() =>
+          expect(mockApi.menus.updateItem).toHaveBeenCalledWith("v1", "m1", "s1", "i1", {
+            status: "SOLD_OUT",
+          })
+        );
+      }
+    }
+  );
+
+  it("ignores Escape while pause confirmation is in flight and shows an assertive Alert on failure (ADR-057)", async () => {
+    let rejectSave!: (err: Error) => void;
+    mockApi.availability.setTonight.mockImplementationOnce(
+      () =>
+        new Promise((_resolve, reject) => {
+          rejectSave = reject;
+        })
+    );
+    const user = userEvent.setup();
+    renderPalette();
+
+    await user.type(screen.getByRole("combobox"), "pause online 30");
+    await user.click(await screen.findByRole("option", { name: /pause online 30/i }));
+    await user.click(await screen.findByRole("button", { name: /confirm/i }));
+
+    // While in flight, Escape must NOT dismiss the dialog.
+    await waitFor(() => expect(mockApi.availability.setTonight).toHaveBeenCalledTimes(1));
+    await user.keyboard("{Escape}");
+    expect(screen.getByRole("dialog", { name: /pause online bookings/i })).toBeInTheDocument();
+
+    // When the mutation fails, dialog stays open and shows an assertive role="alert".
+    rejectSave(new Error("boom"));
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(/could not run/i);
+    expect(screen.getByRole("dialog", { name: /pause online bookings/i })).toBeInTheDocument();
   });
 });

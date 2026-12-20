@@ -862,6 +862,24 @@ describe("POST /api/gen/agent", () => {
     const mergeSpy = vi
       .spyOn(prismaChatConversationRepository, "mergeRecentEntities")
       .mockImplementation((scope, incoming) => mem.mergeRecentEntities(scope, incoming));
+    const validVenueResponse = () =>
+      Response.json({
+        data: {
+          id: "venue-1",
+          venueGroupId: null,
+          name: "Test Venue",
+          slug: "test-venue",
+          ianaTimezone: "UTC",
+          currencyCode: "USD",
+          operatingHours: null,
+          settings: null,
+          createdAt: "2026-01-01T00:00:00.000Z",
+          updatedAt: "2026-01-01T00:00:00.000Z",
+        },
+      });
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async () => validVenueResponse());
 
     const capturedInstructions: unknown[] = [];
     vi.mocked(streamText).mockImplementation((opts) => {
@@ -878,12 +896,15 @@ describe("POST /api/gen/agent", () => {
       await app.inject({
         method: "POST",
         url: AGENT_URL,
+        headers: { authorization: "Bearer test-token" },
         payload: {
           venueId: "venue-1",
           conversationId: convId,
           messages: [{ role: "user", content: "Find Maria Garcia tonight" }],
         },
       });
+      // readsVenue is memoized once per request across getSystemPrompt and getTools.
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
       // Simulate the tool execution persisting entities from turn 1.
       const turn1Call = vi.mocked(streamText).mock.calls.at(-1)![0] as {
         tools: Record<string, { execute?: (i: unknown, c: unknown) => Promise<unknown> }>;
@@ -927,6 +948,7 @@ describe("POST /api/gen/agent", () => {
       await app.inject({
         method: "POST",
         url: AGENT_URL,
+        headers: { authorization: "Bearer test-token" },
         payload: {
           venueId: "venue-1",
           conversationId: convId,
@@ -949,6 +971,7 @@ describe("POST /api/gen/agent", () => {
       await app.inject({
         method: "POST",
         url: AGENT_URL,
+        headers: { authorization: "Bearer test-token" },
         payload: {
           venueId: "venue-1",
           conversationId: convId,
@@ -960,8 +983,118 @@ describe("POST /api/gen/agent", () => {
       expect(turn3Blocks[1]!.content).not.toContain("res-maria-1");
       expect(getSpy).toHaveBeenCalledTimes(2);
     } finally {
+      fetchSpy.mockRestore();
       getSpy.mockRestore();
       mergeSpy.mockRestore();
     }
+  });
+
+  it("fails closed on recentEntities read and write when live readsVenue is false or rejects (#12945 security)", async () => {
+    const { prismaChatConversationRepository } =
+      await import("../services/chat-conversation-repository.js");
+    const getSpy = vi
+      .spyOn(prismaChatConversationRepository, "getRecentEntities")
+      .mockResolvedValue([{ kind: "guest", id: "guest-secret", label: "VIP Secret" }]);
+    const mergeSpy = vi
+      .spyOn(prismaChatConversationRepository, "mergeRecentEntities")
+      .mockResolvedValue([]);
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+
+    const capturedInstructions: unknown[] = [];
+    vi.mocked(streamText).mockImplementation((opts) => {
+      capturedInstructions.push((opts as { instructions?: unknown }).instructions);
+      return {
+        fullStream: mockAsyncIterable([{ type: "text-delta", text: "Done." }]),
+        usage: Promise.resolve({ inputTokens: 10, outputTokens: 5 }),
+        providerMetadata: Promise.resolve({}),
+      } as never;
+    });
+
+    try {
+      // Case 1: revoked member — venues.get returns 403 -> readsVenue is false.
+      fetchSpy.mockResolvedValueOnce(
+        new Response(JSON.stringify({ title: "Forbidden", status: 403 }), { status: 403 })
+      );
+      await app.inject({
+        method: "POST",
+        url: AGENT_URL,
+        headers: { authorization: "Bearer revoked-token" },
+        payload: {
+          venueId: "venue-1",
+          conversationId: "conv-revoked",
+          messages: [{ role: "user", content: "List recent guests" }],
+        },
+      });
+      expect(getSpy).not.toHaveBeenCalled();
+      const blocksRevoked = capturedInstructions[0] as Array<{ content: string }>;
+      expect(blocksRevoked[1]!.content).not.toContain("guest-secret");
+      const toolsRevoked = (
+        vi.mocked(streamText).mock.calls.at(-1)![0] as {
+          tools: Record<string, { execute?: (i: unknown, c: unknown) => Promise<unknown> }>;
+        }
+      ).tools;
+      fetchSpy.mockResolvedValueOnce(
+        new Response(JSON.stringify({ data: [{ id: "g-leak", name: "Leaked" }] }), { status: 200 })
+      );
+      await toolsRevoked.search_guests!.execute!({ query: "Leaked" }, {} as never);
+      expect(mergeSpy).not.toHaveBeenCalled();
+
+      // Case 2: upstream failure — venues.get rejects -> fail closed.
+      fetchSpy.mockRejectedValueOnce(new Error("ECONNREFUSED"));
+      await app.inject({
+        method: "POST",
+        url: AGENT_URL,
+        headers: { authorization: "Bearer token-err" },
+        payload: {
+          venueId: "venue-1",
+          conversationId: "conv-err",
+          messages: [{ role: "user", content: "List recent guests" }],
+        },
+      });
+      expect(getSpy).not.toHaveBeenCalled();
+      const blocksErr = capturedInstructions[1] as Array<{ content: string }>;
+      expect(blocksErr[1]!.content).not.toContain("guest-secret");
+    } finally {
+      fetchSpy.mockRestore();
+      getSpy.mockRestore();
+      mergeSpy.mockRestore();
+    }
+  });
+
+  it("serializes concurrent tool entity merges so parallel tool calls never lose updates (#12945)", async () => {
+    const { withEntityLedger } = await import("./gen-agent.js");
+    const { mergeRecentEntities } = await import("../services/chat-recent-entities.js");
+    type Entity = { readonly kind: "guest" | "table"; readonly id: string; readonly label: string };
+    let stored: Entity[] = [];
+    // Simulate an async read-modify-write where concurrent callers would clobber each other.
+    const onEntities = async (incoming: readonly Entity[]) => {
+      const snapshot = [...stored];
+      await Promise.resolve();
+      stored = mergeRecentEntities(snapshot, incoming) as Entity[];
+    };
+
+    const tools = withEntityLedger(
+      {
+        search_guests: {
+          execute: async () => ({ guests: [{ id: "g1", name: "Ada" }] }),
+        } as never,
+        get_table_status: {
+          execute: async () => ({ tables: [{ id: "t4", name: "T4" }] }),
+        } as never,
+      },
+      onEntities as never
+    );
+
+    await Promise.all([
+      tools.search_guests!.execute!({} as never, {} as never),
+      tools.get_table_status!.execute!({} as never, {} as never),
+    ]);
+
+    expect(stored).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ kind: "guest", id: "g1" }),
+        expect.objectContaining({ kind: "table", id: "t4" }),
+      ])
+    );
   });
 });

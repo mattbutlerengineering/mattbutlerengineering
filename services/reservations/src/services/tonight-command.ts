@@ -136,8 +136,12 @@ function buildBlockV2(
   };
   const { change } = body;
   switch (change.type) {
-    case "pause_online":
-      return { ...base, targetKind: "channel", channels: ["online"], window: null };
+    case "pause_online": {
+      const from = change.from ?? 0;
+      const to = change.to ?? REST_OF_TONIGHT;
+      const window = from <= 0 && to >= REST_OF_TONIGHT ? null : { version: 1 as const, from, to };
+      return { ...base, targetKind: "channel", channels: ["online"], window };
+    }
     case "close_early":
       return change.venueServiceId
         ? {
@@ -467,7 +471,10 @@ function shapeOf(change: TonightChange): RuleShape {
       return {
         targetKind: "booking",
         bookingTypes: ["online"],
-        payload: { version: 1, stop: { from: 0, to: REST_OF_TONIGHT } },
+        payload: {
+          version: 1,
+          stop: { from: change.from ?? 0, to: change.to ?? REST_OF_TONIGHT },
+        },
       };
     case "close_early":
       return change.venueServiceId

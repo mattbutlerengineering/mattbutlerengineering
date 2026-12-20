@@ -159,6 +159,14 @@ export const prismaChatConversationRepository: ChatConversationRepository = {
       return existing ? parseRecentEntities(existing.recentEntities) : null;
     }
     return prisma.$transaction(async (tx) => {
+      if (typeof tx.$queryRaw === "function") {
+        const locked = await tx.$queryRaw<{ id: string }[]>`
+          SELECT id FROM chat_conversations
+          WHERE id = ${id} AND user_id = ${userId} AND venue_id = ${venueId}
+          FOR UPDATE
+        `;
+        if (locked.length === 0) return null;
+      }
       const conversation = await tx.chatConversation.findFirst({
         where: { id, userId, venueId },
         select: { recentEntities: true },

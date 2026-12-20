@@ -124,6 +124,34 @@ describe("CommandPalette", () => {
       expect(screen.getByText("Undo")).toBeInTheDocument();
       expect(screen.queryByText("New File")).not.toBeInTheDocument();
     });
+
+    it("surfaces items marked alwaysShow at top rank even when the query does not match their label", async () => {
+      const user = userEvent.setup();
+      const onSelect = vi.fn();
+      const withQuick: CommandItem[] = [
+        {
+          id: "quick-pause",
+          label: "Pause online 15 min",
+          group: "Quick commands",
+          alwaysShow: true,
+          onSelect,
+        },
+        ...items,
+      ];
+      render(
+        <CommandPalette
+          open
+          onOpenChange={() => {}}
+          items={withQuick}
+          groups={["Quick commands", "File", "Edit"]}
+        />
+      );
+      await user.type(screen.getByRole("combobox"), "/pause online 15 mins");
+      const option = screen.getByRole("option", { name: "Pause online 15 min" });
+      expect(option).toHaveAttribute("data-active", "true");
+      await user.keyboard("{Enter}");
+      expect(onSelect).toHaveBeenCalledOnce();
+    });
   });
 
   describe("interactions", () => {

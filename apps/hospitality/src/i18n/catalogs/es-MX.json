@@ -6201,12 +6201,12 @@
     "cancel": "Cancelar",
     "pausedStatus": "Reservas en línea pausadas por {{minutes}} min.",
     "tableCleanedStatus": "Mesa {{table}} marcada lista.",
-    "tableNotFound": "No se encontró la mesa {{table}}.",
-    "tableAmbiguous": "Varias mesas coinciden con {{table}}.",
+    "tableNotFound": "No se encontró la mesa {{table}}. Revisa Planos o escribe su nombre o número exacto.",
+    "tableAmbiguous": "Varias mesas coinciden con {{table}}. Escribe su nombre o número exacto o revisa Planos.",
     "item86Status": "{{item}} marcado como agotado.",
-    "itemNotFound": "No se encontró {{item}} en el menú.",
-    "itemHidden": "{{item}} está oculto en el menú y no se modificó.",
-    "itemAmbiguous": "Varios platillos coinciden con {{item}}.",
+    "itemNotFound": "No se encontró {{item}} en tus menús. Revisa Menús o escribe el nombre exacto del platillo.",
+    "itemHidden": "{{item}} está oculto en Menús y no se modificó. Hazlo visible en Menús primero si quieres marcarlo como agotado.",
+    "itemAmbiguous": "Varios platillos coinciden con {{item}}. Actualiza el correcto en Menús.",
     "commandFailed": "No se pudo ejecutar ese comando. Intenta de nuevo."
   }
 }

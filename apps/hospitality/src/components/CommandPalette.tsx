@@ -3,16 +3,21 @@ import { useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import { useQueryClient } from "@tanstack/react-query";
 import {
+  Alert,
   Button,
   CommandPalette as RialtoCommandPalette,
   Dialog,
+  Stack,
   Text,
+  useToast,
   type CommandItem,
   type CommandPaletteProps,
 } from "@mattbutlerengineering/rialto";
 import { useVenue } from "../contexts/VenueContext.js";
 import { useApiClient } from "../hooks/useApiClient.js";
+import { currentServiceDate } from "../utils/current-service-date.js";
 import { formatInstant, resolveTimeZone } from "../utils/format.js";
+import { serviceMinuteOf } from "../utils/service-day.js";
 import styles from "./CommandPalette.module.css";
 
 /** Maximum online pause duration accepted by the quick command (12 hours). */
@@ -72,17 +77,6 @@ function todayInZone(timeZone: string | undefined): string {
   );
 }
 
-function currentMinuteInZone(timeZone: string | undefined): number {
-  const clock = formatInstant(
-    new Date(),
-    { hour: "2-digit", minute: "2-digit", hourCycle: "h23" },
-    "en-GB",
-    timeZone ?? "UTC"
-  );
-  const [hour = 0, minute = 0] = clock.split(":").map(Number);
-  return (Number.isFinite(hour) ? hour : 0) * 60 + (Number.isFinite(minute) ? minute : 0);
-}
-
 interface TonightSummaryState {
   readonly kind: "tonight";
   readonly covers: number;
@@ -95,6 +89,7 @@ interface PauseConfirmState {
   readonly kind: "pauseConfirm";
   readonly minutes: number;
   readonly busy: boolean;
+  readonly error?: string;
 }
 
 type ActiveCard = TonightSummaryState | PauseConfirmState | null;
@@ -135,9 +130,9 @@ export function CommandPalette({
   const queryClient = useQueryClient();
   const api = useApiClient();
   const { selectedVenue } = useVenue();
+  const { toast } = useToast();
 
   const [query, setQuery] = useState("");
-  const [statusMessage, setStatusMessage] = useState("");
   const [activeCard, setActiveCard] = useState<ActiveCard>(null);
 
   const handleOpenChange = useCallback(
@@ -157,7 +152,7 @@ export function CommandPalette({
 
   const runTonight = useCallback(async () => {
     if (!selectedVenue) {
-      setStatusMessage(t("commandPalette.noVenue"));
+      toast({ title: t("commandPalette.noVenue"), variant: "error" });
       return;
     }
     const timeZone = resolveTimeZone(selectedVenue.ianaTimezone);
@@ -172,7 +167,7 @@ export function CommandPalette({
       tablesRes.status === "rejected" &&
       waitlistRes.status === "rejected"
     ) {
-      setStatusMessage(t("commandPalette.commandFailed"));
+      toast({ title: t("commandPalette.commandFailed"), variant: "error" });
       return;
     }
     const briefing = briefingRes.status === "fulfilled" ? briefingRes.value : [];
@@ -182,13 +177,12 @@ export function CommandPalette({
     const openTables = tables.filter((tbl) => tbl.status === "AVAILABLE").length;
     const waiting = waitlist.filter((w) => ACTIVE_WAITLIST.has(w.status)).length;
     setActiveCard({ kind: "tonight", covers, bookings: briefing.length, openTables, waiting });
-    setStatusMessage(t("commandPalette.tonightTitle"));
-  }, [api, selectedVenue, t]);
+  }, [api, selectedVenue, t, toast]);
 
   const runCleanTable = useCallback(
     async (tableRef: string) => {
       if (!selectedVenue) {
-        setStatusMessage(t("commandPalette.noVenue"));
+        toast({ title: t("commandPalette.noVenue"), variant: "error" });
         return;
       }
       try {
@@ -199,31 +193,34 @@ export function CommandPalette({
         });
         const matched = matchTable(result.data, tableRef);
         if ("error" in matched) {
-          setStatusMessage(
-            matched.error === "ambiguous"
-              ? t("commandPalette.tableAmbiguous", { table: tableRef })
-              : t("commandPalette.tableNotFound", { table: tableRef })
-          );
+          toast({
+            title:
+              matched.error === "ambiguous"
+                ? t("commandPalette.tableAmbiguous", { table: tableRef })
+                : t("commandPalette.tableNotFound", { table: tableRef }),
+            variant: "error",
+          });
           return;
         }
         await api.tables.updateStatus(matched.table.id, "READY");
         void queryClient.invalidateQueries();
-        setStatusMessage(
-          t("commandPalette.tableCleanedStatus", {
+        toast({
+          title: t("commandPalette.tableCleanedStatus", {
             table: matched.table.name ?? matched.table.tableNumber ?? tableRef,
-          })
-        );
+          }),
+          variant: "success",
+        });
       } catch {
-        setStatusMessage(t("commandPalette.commandFailed"));
+        toast({ title: t("commandPalette.commandFailed"), variant: "error" });
       }
     },
-    [api, queryClient, selectedVenue, t]
+    [api, queryClient, selectedVenue, t, toast]
   );
 
   const runEightySix = useCallback(
     async (itemRef: string) => {
       if (!selectedVenue) {
-        setStatusMessage(t("commandPalette.noVenue"));
+        toast({ title: t("commandPalette.noVenue"), variant: "error" });
         return;
       }
       try {
@@ -240,16 +237,19 @@ export function CommandPalette({
           )
         );
         if (matches.length === 0) {
-          setStatusMessage(t("commandPalette.itemNotFound", { item: itemRef }));
+          toast({ title: t("commandPalette.itemNotFound", { item: itemRef }), variant: "error" });
           return;
         }
         if (matches.length > 1) {
-          setStatusMessage(t("commandPalette.itemAmbiguous", { item: itemRef }));
+          toast({ title: t("commandPalette.itemAmbiguous", { item: itemRef }), variant: "error" });
           return;
         }
         const target = matches[0]!;
         if (target.item.status === "HIDDEN") {
-          setStatusMessage(t("commandPalette.itemHidden", { item: target.item.name }));
+          toast({
+            title: t("commandPalette.itemHidden", { item: target.item.name }),
+            variant: "error",
+          });
           return;
         }
         await api.menus.updateItem(
@@ -260,41 +260,49 @@ export function CommandPalette({
           { status: "SOLD_OUT" }
         );
         void queryClient.invalidateQueries();
-        setStatusMessage(t("commandPalette.item86Status", { item: target.item.name }));
+        toast({
+          title: t("commandPalette.item86Status", { item: target.item.name }),
+          variant: "success",
+        });
       } catch {
-        setStatusMessage(t("commandPalette.commandFailed"));
+        toast({ title: t("commandPalette.commandFailed"), variant: "error" });
       }
     },
-    [api, queryClient, selectedVenue, t]
+    [api, queryClient, selectedVenue, t, toast]
   );
 
   const confirmPauseOnline = useCallback(async () => {
-    if (!activeCard || activeCard.kind !== "pauseConfirm") return;
+    if (!activeCard || activeCard.kind !== "pauseConfirm" || activeCard.busy) return;
     if (!selectedVenue) {
-      setStatusMessage(t("commandPalette.noVenue"));
-      setActiveCard(null);
+      setActiveCard({ ...activeCard, error: t("commandPalette.noVenue") });
       return;
     }
     const { minutes } = activeCard;
-    setActiveCard({ ...activeCard, busy: true });
+    setActiveCard({ kind: "pauseConfirm", minutes, busy: true });
     try {
       const state = await api.availability.getConfig(selectedVenue.id);
-      const timeZone = resolveTimeZone(selectedVenue.ianaTimezone);
-      const from = currentMinuteInZone(timeZone);
+      const now = new Date();
+      const timeZone = resolveTimeZone(selectedVenue.ianaTimezone) ?? "UTC";
+      const serviceDate = currentServiceDate(state.config, timeZone, now);
+      const from = Math.min(serviceMinuteOf(now, timeZone, serviceDate), MINUTES_IN_TWO_DAYS - 1);
       const to = Math.min(MINUTES_IN_TWO_DAYS, from + minutes);
       await api.availability.setTonight(selectedVenue.id, {
         expectedVersion: state.version,
         ruleId: crypto.randomUUID(),
-        change: { type: "stop_window", from, to },
+        change: { type: "pause_online", from, to },
       });
       void queryClient.invalidateQueries();
       setActiveCard(null);
-      setStatusMessage(t("commandPalette.pausedStatus", { minutes }));
+      toast({ title: t("commandPalette.pausedStatus", { minutes }), variant: "success" });
     } catch {
-      setActiveCard(null);
-      setStatusMessage(t("commandPalette.commandFailed"));
+      setActiveCard({
+        kind: "pauseConfirm",
+        minutes,
+        busy: false,
+        error: t("commandPalette.commandFailed"),
+      });
     }
-  }, [activeCard, api, queryClient, selectedVenue, t]);
+  }, [activeCard, api, queryClient, selectedVenue, t, toast]);
 
   const parsed = useMemo(() => parseQuickCommand(query), [query]);
   const quickGroup = t("commandPalette.quickGroup");
@@ -308,6 +316,7 @@ export function CommandPalette({
             id: "quick-tonight",
             label: t("commandPalette.tonightLabel"),
             group: quickGroup,
+            alwaysShow: true,
             onSelect: () => {
               void runTonight();
             },
@@ -317,6 +326,7 @@ export function CommandPalette({
             id: `quick-pause-online-${parsed.minutes}`,
             label: t("commandPalette.pauseOnlineLabel", { minutes: parsed.minutes }),
             group: quickGroup,
+            alwaysShow: true,
             onSelect: () => {
               setActiveCard({ kind: "pauseConfirm", minutes: parsed.minutes, busy: false });
             },
@@ -326,6 +336,7 @@ export function CommandPalette({
             id: `quick-clean-${parsed.tableRef}`,
             label: t("commandPalette.cleanTableLabel", { table: parsed.tableRef }),
             group: quickGroup,
+            alwaysShow: true,
             onSelect: () => {
               void runCleanTable(parsed.tableRef);
             },
@@ -335,6 +346,7 @@ export function CommandPalette({
             id: `quick-86-${parsed.itemRef}`,
             label: t("commandPalette.eightySixLabel", { item: parsed.itemRef }),
             group: quickGroup,
+            alwaysShow: true,
             onSelect: () => {
               void runEightySix(parsed.itemRef);
             },
@@ -359,11 +371,6 @@ export function CommandPalette({
           groups={combinedGroups}
           placeholder={placeholder}
         />
-      </div>
-
-      {/* Single polite live region for deterministic quick-command outcomes */}
-      <div role="status" aria-live="polite" className={styles.srOnly}>
-        {statusMessage}
       </div>
 
       {activeCard?.kind === "tonight" && (
@@ -412,7 +419,9 @@ export function CommandPalette({
       {activeCard?.kind === "pauseConfirm" && (
         <Dialog
           open
-          onClose={() => setActiveCard(null)}
+          onClose={() => {
+            if (!activeCard.busy) setActiveCard(null);
+          }}
           title={t("commandPalette.pauseConfirmTitle")}
           footer={
             <div className={styles.dialogActions}>
@@ -425,6 +434,7 @@ export function CommandPalette({
               </Button>
               <Button
                 variant="primary"
+                disabled={activeCard.busy}
                 isLoading={activeCard.busy}
                 onClick={() => void confirmPauseOnline()}
               >
@@ -433,7 +443,14 @@ export function CommandPalette({
             </div>
           }
         >
-          <Text>{t("commandPalette.pauseConfirmBody", { minutes: activeCard.minutes })}</Text>
+          <Stack gap="sm">
+            {activeCard.error && (
+              <Alert variant="error" title={t("commandPalette.pauseConfirmTitle")}>
+                {activeCard.error}
+              </Alert>
+            )}
+            <Text>{t("commandPalette.pauseConfirmBody", { minutes: activeCard.minutes })}</Text>
+          </Stack>
         </Dialog>
       )}
     </>

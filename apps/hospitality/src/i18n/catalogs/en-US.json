@@ -6063,12 +6063,12 @@
     "cancel": "Cancel",
     "pausedStatus": "Online booking paused for {{minutes}} min.",
     "tableCleanedStatus": "Table {{table}} marked ready.",
-    "tableNotFound": "Table {{table}} not found.",
-    "tableAmbiguous": "Multiple tables match {{table}}.",
+    "tableNotFound": "Table {{table}} wasn't found. Check Floor plans or type its exact name or number.",
+    "tableAmbiguous": "More than one table matches {{table}}. Type its exact name or number, or check Floor plans.",
     "item86Status": "Marked {{item}} sold out.",
-    "itemNotFound": "Menu item {{item}} not found.",
-    "itemHidden": "{{item}} is hidden on the menu and was not changed.",
-    "itemAmbiguous": "Multiple menu items match {{item}}.",
+    "itemNotFound": "{{item}} wasn't found on your menus. Check Menus or type the exact item name.",
+    "itemHidden": "{{item}} is hidden on Menus and wasn't changed. Unhide it on Menus first if you want to mark it sold out.",
+    "itemAmbiguous": "More than one menu item matches {{item}}. Update the right one on Menus.",
     "commandFailed": "Could not run that command. Try again."
   }
 }

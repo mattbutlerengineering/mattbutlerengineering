@@ -27,6 +27,8 @@ export interface RemoteSync {
   seed: (states: readonly SentState[]) => void;
   /** The stored conversation this follows, once there is one. */
   remoteId: () => string | undefined;
+  /** Ensures a stored conversation exists before a turn starts; resolves undefined on failure. */
+  ensureId: () => Promise<string | undefined>;
   /** Uses `next` from now on: the host may hand a new adapter (a refreshed token). */
   use: (next: ChatRemote) => void;
   /** Follows another conversation (the tab started over, or took one from another chat). */
@@ -56,13 +58,27 @@ export function createRemoteSync(
   let chain: Promise<void> = Promise.resolve();
   // Bumped by reset: work queued for the old conversation must not write into the new one.
   let epoch = 0;
+  let pendingCreate: Promise<string> | null = null;
 
-  async function ensureRemoteId(): Promise<string> {
+  async function ensureRemoteId(mine = epoch): Promise<string> {
     if (remoteId) return remoteId;
-    const created = await remote.create();
-    remoteId = created;
-    onRemoteId(created);
-    return created;
+    if (!pendingCreate) {
+      pendingCreate = remote.create().then(
+        (created) => {
+          pendingCreate = null;
+          if (mine === epoch) {
+            remoteId = created;
+            onRemoteId(created);
+          }
+          return created;
+        },
+        (err) => {
+          pendingCreate = null;
+          throw err;
+        }
+      );
+    }
+    return pendingCreate;
   }
 
   async function syncMessage(id: string, input: SyncInput, at: number): Promise<void> {
@@ -109,7 +125,7 @@ export function createRemoteSync(
 
   async function run(input: SyncInput, mine: number): Promise<boolean> {
     try {
-      const id = await ensureRemoteId();
+      const id = await ensureRemoteId(mine);
       for (let at = 0; at < input.messages.length; at++) {
         if (mine !== epoch) return false;
         await syncMessage(id, input, at);
@@ -138,6 +154,16 @@ export function createRemoteSync(
       through = key;
     },
     remoteId: () => remoteId,
+    async ensureId() {
+      if (remoteId) return remoteId;
+      const mine = epoch;
+      try {
+        const id = await ensureRemoteId(mine);
+        return mine === epoch ? id : undefined;
+      } catch {
+        return undefined;
+      }
+    },
     use(next) {
       remote = next;
     },
@@ -146,6 +172,7 @@ export function createRemoteSync(
     },
     reset(next) {
       epoch += 1;
+      pendingCreate = null;
       remoteId = next;
       through = undefined;
       sent = new Map();

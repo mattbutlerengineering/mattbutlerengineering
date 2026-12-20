@@ -42,26 +42,26 @@ async function stepOneSize(page: ChatPage | undefined, focus?: ChatFocus): Promi
 
 // Measured 2026-12-20 after adding core composite read tools get_tonight_overview
 // and get_guest_dossier (#12945, ~1,150 chars total in step 1 to collapse 3-6
-// sequential LLM turns into 1) on top of the split static/dynamic prompt (#12941).
+// sequential LLM turns into 1) on top of #12940/#12946/#12954 on main.
 // Ceilings set to measured + ~2% headroom (~600 chars, covering weekday length variance).
 const CEILINGS: Record<ChatPage | "none", number> = {
-  none: 31_900,
-  timeline: 33_550,
-  dashboard: 44_950,
-  reservations: 33_500,
-  guests: 35_900,
-  waitlist: 35_000,
-  briefing: 32_000,
-  night: 38_050,
-  "floor-plans": 34_100,
-  availability: 49_000,
-  menus: 36_800,
-  "booking-widget": 32_000,
-  settings: 35_000,
+  none: 32_600,
+  timeline: 34_250,
+  dashboard: 45_650,
+  reservations: 34_200,
+  guests: 36_600,
+  waitlist: 35_650,
+  briefing: 32_650,
+  night: 38_750,
+  "floor-plans": 34_750,
+  availability: 49_700,
+  menus: 37_500,
+  "booking-widget": 32_700,
+  settings: 35_650,
 };
 
-// Floor plan open in the editor: measured 34_506 (2026-12-20, #12945).
-const EDITOR_OPEN_CEILING = 35_150;
+// Floor plan open in the editor: measured 35_198 (2026-12-20, #12945 on main).
+const EDITOR_OPEN_CEILING = 35_800;
 
 // Cached static prefix alone: measured 16_822 (2026-12-20, #12941).
 const STATIC_PREFIX_CEILING = 17_200;
