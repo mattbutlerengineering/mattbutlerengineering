@@ -40,6 +40,8 @@ export interface WinBackDeps {
     previousClaimedAt: Date | null
   ): Promise<void>;
   now(): Date;
+  /** Optional venue slug for building `/v/:slug?src=win_back` links (#12879). */
+  venueSlug?: string;
   /** Where a rejection is logged (the request logger). Never given guest contact details. */
   log?: { error(fields: object, message: string): void };
 }
@@ -99,10 +101,15 @@ export async function sendWinBack(
   }
 
   const channel = resolveChannel(guest.communicationPreference);
+  const canEmail = channel !== "sms_only" && Boolean(guest.email);
+  const canSms =
+    !canEmail &&
+    Boolean(notificationPort.smsEnabled) &&
+    Boolean(guest.phone?.trim()) &&
+    (channel === "sms_only" || channel === "both");
 
-  // Win-back is email-only; skip guests who opted into SMS-only
-  // communication or have no email address on file.
-  if (channel === "sms_only" || !guest.email) {
+  // Skip when neither email nor SMS fallback can reach the guest under their preference.
+  if (!canEmail && !canSms) {
     return { status: "skipped" };
   }
 
@@ -119,15 +126,28 @@ export async function sendWinBack(
   }
 
   try {
-    await notificationPort.sendWinBack(
-      {
-        guestName: guest.name,
-        guestEmail: guest.email,
-        venueName,
-        idempotencyKey: `win-back/${guest.id}/${claimedAt.toISOString()}`,
-      },
-      channel
-    );
+    if (canEmail && guest.email) {
+      await notificationPort.sendWinBack(
+        {
+          guestName: guest.name,
+          guestEmail: guest.email,
+          venueName,
+          ...(deps.venueSlug ? { venueSlug: deps.venueSlug } : {}),
+          idempotencyKey: `win-back/${guest.id}/${claimedAt.toISOString()}`,
+        },
+        channel
+      );
+    } else if (canSms && guest.phone) {
+      await notificationPort.sendWinBackSms(
+        {
+          guestName: guest.name,
+          guestPhone: guest.phone,
+          venueName,
+          ...(deps.venueSlug ? { venueSlug: deps.venueSlug } : {}),
+        },
+        channel
+      );
+    }
   } catch (err) {
     if (!(err instanceof ProviderRejectedError) && !(err instanceof EmailNotConfiguredError)) {
       throw err;

@@ -447,6 +447,25 @@ describe("TimeSlotPicker", () => {
       expect(screen.getByText("Try a different date or party size.")).toBeDefined();
     });
 
+    it("shows 'Notify me if a table opens' for a full future date when onNotifySlotAlert is provided (#12877)", () => {
+      const onNotifySlotAlert = vi.fn();
+      const onJoinWaitlist = vi.fn();
+      render(
+        <TimeSlotPicker
+          {...defaultProps}
+          date={futureDateString(5)}
+          slots={[]}
+          onJoinWaitlist={onJoinWaitlist}
+          onNotifySlotAlert={onNotifySlotAlert}
+        />
+      );
+      expect(screen.queryByText("Join Waitlist")).toBeNull();
+      const notifyBtn = screen.getByRole("button", { name: "Notify me if a table opens" });
+      fireEvent.click(notifyBtn);
+      expect(onNotifySlotAlert).toHaveBeenCalledTimes(1);
+      expect(onJoinWaitlist).not.toHaveBeenCalled();
+    });
+
     it("offers time-based waitlist buttons only for eligible full times on a future date", () => {
       const onJoinTimeWaitlist = vi.fn();
       const waitlistTimes = [

@@ -30,6 +30,8 @@ vi.mock("react-router", async (importOriginal) => ({
 import { useAuth } from "@mbe/auth/react";
 import { useVenue } from "../contexts/VenueContext.js";
 import type { VenueContextValue } from "../contexts/VenueContext.js";
+import { useUpdateVenue } from "../hooks/useVenues.js";
+import { useVenueTeam } from "../hooks/useVenueTeam.js";
 import { useDashboardStatsQuery } from "../hooks/useDashboardStatsQuery.js";
 import { useSSEStatus, useSSEEventFeed } from "../hooks/useSSESync.js";
 import { useLapsingGuests, useSendWinBack } from "../hooks/useGuests.js";
@@ -52,6 +54,8 @@ vi.mock("@mbe/auth/react", () => ({
 }));
 
 vi.mock("../contexts/VenueContext.js", () => ({ useVenue: vi.fn() }));
+vi.mock("../hooks/useVenues.js", () => ({ useUpdateVenue: vi.fn() }));
+vi.mock("../hooks/useVenueTeam.js", () => ({ useVenueTeam: vi.fn() }));
 
 vi.mock("../hooks/useDashboardStatsQuery.js", () => ({
   useDashboardStatsQuery: vi.fn(),
@@ -132,11 +136,30 @@ vi.mock("../components/dashboard", () => ({
   LapsingGuestsWidget: ({
     guests,
     onSendWinBack,
+    autoWinBackEnabled,
+    autoWinBackError,
+    onToggleAutoWinBack,
   }: {
     guests: readonly LapsingGuest[];
     onSendWinBack: (guestId: string) => void;
+    autoWinBackEnabled?: boolean;
+    autoWinBackError?: string | null;
+    onToggleAutoWinBack?: (enabled: boolean) => void;
   }) => (
-    <div data-testid="lapsing-guests-widget">
+    <div
+      data-testid="lapsing-guests-widget"
+      data-auto-win-back={String(Boolean(autoWinBackEnabled))}
+    >
+      {autoWinBackError && <div role="alert">{autoWinBackError}</div>}
+      {onToggleAutoWinBack && (
+        <button
+          type="button"
+          data-testid="toggle-auto-win-back"
+          onClick={() => onToggleAutoWinBack(!autoWinBackEnabled)}
+        >
+          Toggle auto win-back
+        </button>
+      )}
       {guests.map((g: LapsingGuest) => (
         <button key={g.guestId} onClick={() => onSendWinBack(g.guestId)}>
           {g.name}
@@ -174,7 +197,10 @@ vi.mock("../components/dashboard", () => ({
   ),
 }));
 
+const mockToast = vi.hoisted(() => vi.fn());
+
 vi.mock("@mattbutlerengineering/rialto", () => ({
+  useToast: () => ({ toast: mockToast }),
   Button: ({ children, onClick }: { children: React.ReactNode; onClick?: () => void }) => (
     <button onClick={onClick}>{children}</button>
   ),
@@ -234,6 +260,14 @@ describe("HomePage", () => {
     vi.clearAllMocks();
 
     vi.mocked(useVenue).mockReturnValue(venueContextValue(null));
+    vi.mocked(useUpdateVenue).mockReturnValue({
+      mutate: vi.fn(),
+      mutateAsync: vi.fn(),
+      isPending: false,
+    } as any);
+    vi.mocked(useVenueTeam).mockReturnValue({
+      data: { viewerRole: "manager" },
+    } as any);
 
     vi.mocked(useAuth).mockReturnValue({
       user: { name: "Matt" },
@@ -815,6 +849,58 @@ describe("HomePage", () => {
 
       const sign = screen.getByRole("img", { name: "Open until 10:00 PM" });
       expect(sign.getAttribute("data-state")).toBe("open");
+    });
+  });
+
+  describe("auto win-back toggle feedback (ADR-057, #12879)", () => {
+    it("sends top-level autoWinBackEnabled and shows a success toast when saved", async () => {
+      const mutateAsync = vi.fn().mockResolvedValue(VENUE);
+      vi.mocked(useUpdateVenue).mockReturnValue({
+        mutate: vi.fn(),
+        mutateAsync,
+        isPending: false,
+      } as any);
+      vi.mocked(useVenue).mockReturnValue(venueContextValue(VENUE));
+
+      render(
+        <MemoryRouter>
+          <HomePage />
+        </MemoryRouter>
+      );
+
+      await act(async () => {
+        fireEvent.click(screen.getByTestId("toggle-auto-win-back"));
+      });
+
+      expect(mutateAsync).toHaveBeenCalledWith({
+        venueId: "venue-1",
+        data: { autoWinBackEnabled: true },
+      });
+      expect(mockToast).toHaveBeenCalledWith(
+        expect.objectContaining({ title: "Auto win-back updated", variant: "success" })
+      );
+    });
+
+    it("surfaces an error alert when the auto win-back toggle fails", async () => {
+      const mutateAsync = vi.fn().mockRejectedValue(serverError("PATCH", "/api/v1/venues/venue-1"));
+      vi.mocked(useUpdateVenue).mockReturnValue({
+        mutate: vi.fn(),
+        mutateAsync,
+        isPending: false,
+      } as any);
+      vi.mocked(useVenue).mockReturnValue(venueContextValue(VENUE));
+
+      render(
+        <MemoryRouter>
+          <HomePage />
+        </MemoryRouter>
+      );
+
+      await act(async () => {
+        fireEvent.click(screen.getByTestId("toggle-auto-win-back"));
+      });
+
+      expect(screen.getByRole("alert")).toHaveTextContent(ERROR_COPY.serverError.detail);
     });
   });
 });

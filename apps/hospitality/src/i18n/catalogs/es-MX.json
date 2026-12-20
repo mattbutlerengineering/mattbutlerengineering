@@ -977,7 +977,10 @@
       "overdue_other": "{{count}} días de retraso",
       "cadence": "{{every}} · {{overdue}}",
       "sendWinBack": "Enviar invitación para volver",
-      "sendWinBackTo": "Enviar invitación para volver a {{name}}"
+      "sendWinBackTo": "Enviar invitación para volver a {{name}}",
+      "autoWinBackLabel": "Reconquista automática",
+      "autoWinBackHint": "Envía automáticamente un enlace directo de reserva a los habituales inactivos que aceptan mensajes (respeta bajas y un periodo de espera de 7 días).",
+      "autoWinBackSaved": "Reconquista automática actualizada"
     },
     "turnedAway": {
       "title": "Sin mesa disponible",
@@ -1781,6 +1784,7 @@
       "noTimesHeading": "No hay horarios disponibles",
       "tryDifferent": "Prueba con otra fecha u otro número de personas.",
       "joinWaitlist": "Unirse a la lista de espera",
+      "notifyMe": "Avísame si se libera una mesa",
       "closedHeading": "Cerrado el {{date}}",
       "seeOtherDates": "Ver otras fechas",
       "pausedHeading": "Las reservas en línea están en pausa por ahora",
@@ -1893,6 +1897,31 @@
       "leaveFailedTitle": "No se pudo salir de la lista de espera",
       "leave": "Salir de la lista de espera",
       "leaving": "Saliendo..."
+    },
+    "slotAlert": {
+      "heading": "Avísame si se libera una mesa",
+      "prompt": "Recibe un aviso si se libera una cancelación el {{date}}.",
+      "windowLabel": "Horario preferido",
+      "windowEarly": "Temprano (5:00 p. m. – 7:00 p. m.)",
+      "windowPrime": "Hora pico de cena (7:00 p. m. – 9:00 p. m.)",
+      "windowLate": "Noche tarde (9:00 p. m. – 11:00 p. m.)",
+      "windowAny": "Cualquier hora de la noche (5:00 p. m. – 11:00 p. m.)",
+      "email": "Correo electrónico",
+      "emailPlaceholder": "tu@ejemplo.com",
+      "phoneOptional": "Teléfono (opcional)",
+      "contactHint": "Proporciona un correo electrónico o teléfono para enviarte tu enlace de 15 minutos.",
+      "contactRequired": "Ingresa un correo electrónico o un número de teléfono para avisarte.",
+      "invalidEmail": "Ingresa un correo electrónico válido.",
+      "submitting": "Guardando aviso...",
+      "submit": "Avísame si se libera una mesa",
+      "failedTitle": "No se pudo guardar tu aviso",
+      "confirmedHeading": "Estás en la lista de avisos",
+      "confirmedDetail": "Te avisaremos si se libera una mesa el {{date}} ({{window}}) con un enlace de 15 minutos para reclamarla.",
+      "browseOtherDates": "Ver otras fechas",
+      "claimBannerTitle": "Mesa apartada para ti",
+      "claimBannerBody": "¡Se liberó una cancelación! Completa tus datos abajo antes de que venza tu retención de 15 minutos.",
+      "claimExpiredTitle": "El enlace venció",
+      "claimExpiredBody": "Este enlace de cancelación ya venció o la mesa ya fue reclamada. Busca otro horario abajo."
     },
     "waitlist": {
       "noTablesHeading": "No hay mesas disponibles",
@@ -4792,6 +4821,25 @@
     "tableTurns": "Rotaciones de mesa",
     "noShows": "Ausencias",
     "turnedAway": "Rechazados",
+    "attribution": {
+      "title": "Canales de reserva e ingresos directos",
+      "directCovers": "Cubiertos directos",
+      "directDepositRevenue": "Ingresos por depósitos directos",
+      "channelListLabel": "Cubiertos por canal de reserva",
+      "coversCount_one": "{{count}} cubierto",
+      "coversCount_many": "{{count}} de cubiertos",
+      "coversCount_other": "{{count}} cubiertos"
+    },
+    "channels": {
+      "direct": "Enlace directo",
+      "embed": "Sitio web integrado",
+      "qr": "Código QR",
+      "waitlist_backfill": "Lista de espera",
+      "win_back": "Reconquista",
+      "regulars_club": "Club de Habituales",
+      "event_proposal": "Propuesta de evento",
+      "staff": "Personal y sin reserva"
+    },
     "empty": {
       "heading": "No se atendió ninguna mesa el {{date}}.",
       "description": "Elige otra fecha de servicio para mirar atrás."

@@ -12,7 +12,7 @@ import type {
   UpdateVenueGroupRequest,
   PaginatedResponse,
 } from "@mbe/types";
-import { toPublicVenueProfile, toPublicVenueTheme } from "@mbe/types";
+import { toPublicBookingExperiences, toPublicVenueProfile, toPublicVenueTheme } from "@mbe/types";
 import {
   paginate,
   toPaginationMeta,
@@ -546,6 +546,7 @@ export const venueService = {
     if (!venue) return null;
 
     const settings = venue.settings as VenueSettings | null;
+    const experiences = toPublicBookingExperiences(settings?.experiences);
 
     return {
       name: venue.name,
@@ -575,6 +576,7 @@ export const venueService = {
       // Same allow-list rule: `toPublicVenueTheme` drops undeclared keys and
       // an invalid stored theme, so the widget falls back to stock rialto.
       theme: toPublicVenueTheme(settings?.theme),
+      ...(experiences.length > 0 ? { experiences } : {}),
     };
   },
 
@@ -687,7 +689,11 @@ export const venueService = {
         updateData.operatingHours = data.operatingHours as Prisma.InputJsonValue | undefined;
       }
       if (data.settings !== undefined) {
-        updateData.settings = data.settings as Prisma.InputJsonValue | undefined;
+        updateData.settings = (
+          data.autoWinBackEnabled !== undefined
+            ? { ...(data.settings ?? {}), autoWinBackEnabled: data.autoWinBackEnabled }
+            : data.settings
+        ) as Prisma.InputJsonValue | undefined;
       }
 
       if (data.guestTableChoice !== undefined) updateData.guestTableChoice = data.guestTableChoice;
@@ -703,6 +709,37 @@ export const venueService = {
         updateData.lateCancellationFeePercent = data.lateCancellationFeePercent;
       }
       if (data.noShowFeePercent !== undefined) updateData.noShowFeePercent = data.noShowFeePercent;
+
+      // Safe top-level autoWinBackEnabled merge (#12879): read-modify-write inside a
+      // venue-scoped transaction so toggling auto win-back never clobbers concurrent edits
+      // to settings.theme, settings.profile, settings.experiences, or settings.tonightNote.
+      if (data.autoWinBackEnabled !== undefined && data.settings === undefined) {
+        const mergedVenue = await inVenueTransaction(prisma, id, async (tx) => {
+          const existing = await tx.venue.findUnique({
+            where: { id },
+            select: { settings: true },
+          });
+          if (!existing) return null;
+          const stored: Prisma.JsonObject =
+            existing.settings &&
+            typeof existing.settings === "object" &&
+            !Array.isArray(existing.settings)
+              ? existing.settings
+              : {};
+          return tx.venue.update({
+            where: { id },
+            data: {
+              ...updateData,
+              settings: {
+                ...stored,
+                autoWinBackEnabled: data.autoWinBackEnabled,
+              },
+            },
+            include: { venueGroup: true },
+          });
+        });
+        return mergedVenue ? mapPrismaVenue(mergedVenue) : null;
+      }
 
       const venue = await prisma.venue.update({
         where: { id },

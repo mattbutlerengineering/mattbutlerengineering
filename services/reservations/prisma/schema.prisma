@@ -89,6 +89,14 @@ enum TimeWaitlistStatus {
   CANCELLED
 }
 
+enum SlotAlertStatus {
+  WAITING
+  NOTIFIED
+  CLAIMED
+  EXPIRED
+  CANCELLED
+}
+
 enum EmailStatus {
   PENDING
   SENT
@@ -156,6 +164,7 @@ model Venue {
   eventRequests             EventRequest[]
   eventProposals            EventProposal[]
   timeWaitlistEntries       TimeWaitlistEntry[]
+  slotAlerts                SlotAlert[]
   /// Per-venue compare-and-set counter for availability config saves (ADR-030).
   availabilityVersion       Int               @default(0) @map("availability_version")
   /// Host "stop all online bookings" switch.
@@ -387,6 +396,9 @@ model Reservation {
   /// Big Table (#11814): the accepted-proposal attempt this reservation belongs to. Every table of
   /// one event shares it. NULL for every ordinary reservation.
   eventId            String?            @map("event_id")
+  /// Booking channel attribution (#12879): direct, embed, qr, waitlist_backfill, win_back,
+  /// regulars_club, event_proposal, staff. NULL for legacy rows.
+  source             String?
   closureOutcomes       ClosureOutcome[] @relation("ClosureOutcomeReservation")
   rebookedFromOutcomes   ClosureOutcome[] @relation("ClosureOutcomeRebooked")
   createdAt         DateTime           @default(now()) @map("created_at")
@@ -545,6 +557,42 @@ model TimeWaitlistEntry {
   @@index([venueId, serviceDate, status])
   @@index([status, offerExpiresAt])
   @@map("time_waitlist_entries")
+}
+
+/// Date-specific cancellation backfill alert (#12877): notifies a guest when a table opens
+/// within their requested date and time window (`windowStartMin`..`windowEndMin`), holding
+/// the slot for 15 minutes via a claim link. Venue-scoped with ENABLE + FORCE RLS (ADR-026).
+model SlotAlert {
+  id             String          @id @default(cuid())
+  venueId        String          @map("venue_id")
+  venue          Venue           @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  /// Service date (YYYY-MM-DD, venue-local).
+  date           String
+  /// Inclusive start of preferred time window in minutes since venue-local midnight (0..1439).
+  windowStartMin Int             @map("window_start_min")
+  /// Inclusive end of preferred time window in minutes since venue-local midnight (1..1440).
+  windowEndMin   Int             @map("window_end_min")
+  partySize      Int             @map("party_size")
+  guestName      String          @map("guest_name")
+  guestPhone     String?         @map("guest_phone")
+  guestEmail     String?         @map("guest_email")
+  status         SlotAlertStatus @default(WAITING)
+  /// Cryptographically random token minted on backfill notification; opens `/v/:slug?claim=...`.
+  claimToken     String?         @unique @map("claim_token")
+  /// Pre-held `ReservationHold.id` reserved for 15 minutes when this alert is notified.
+  holdId           String?         @map("hold_id")
+  /// Slot start instant offered to this subscriber; persisted so expiry cascade survives hold cleanup.
+  offeredStartTime DateTime?       @map("offered_start_time")
+  /// Freed table id offered to this subscriber; persisted so expiry cascade survives hold cleanup.
+  offeredTableId   String?         @map("offered_table_id")
+  notifiedAt       DateTime?       @map("notified_at")
+  expiresAt        DateTime?       @map("expires_at")
+  createdAt      DateTime        @default(now()) @map("created_at")
+  updatedAt      DateTime        @updatedAt @map("updated_at")
+
+  @@index([venueId, date, status])
+  @@index([status, expiresAt])
+  @@map("slot_alerts")
 }
 
 model ReservationHold {

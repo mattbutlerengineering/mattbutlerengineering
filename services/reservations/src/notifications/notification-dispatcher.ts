@@ -6,6 +6,7 @@ import type {
   ThankYouEmailInput,
 } from "./port.js";
 import type { ClosureSmsInput, SmsPort, SmsNotificationInput } from "./sms-port.js";
+import { buildVenueBookUrl } from "./manage-url.js";
 import type { CommunicationPreference } from "@mbe/types";
 
 export interface NotificationDispatcherConfig {
@@ -209,6 +210,32 @@ export class NotificationDispatcher {
     if (this.shouldSendEmail(preference)) {
       await this.emailAdapter.sendWinBack(input);
     }
+  }
+
+  /**
+   * Win-back via SMS fallback for phone-only or sms_only guests (#12879).
+   * Skipped for transactional_only or email_only guests and when SMS is unconfigured.
+   */
+  async sendWinBackSms(
+    input: {
+      guestName: string;
+      guestPhone: string;
+      venueName: string;
+      venueSlug?: string | null;
+    },
+    preference: CommunicationPreference
+  ): Promise<void> {
+    if (preference === "transactional_only") return;
+    if (!this.shouldSendSms(preference, input.guestPhone)) return;
+    const bookUrl = input.venueSlug
+      ? buildVenueBookUrl(this.smsManageBaseUrl, input.venueSlug, "win_back")
+      : this.smsManageBaseUrl;
+    await this.smsAdapter!.sendWinbackMessage({
+      guestName: input.guestName,
+      guestPhone: input.guestPhone,
+      venueName: input.venueName,
+      manageBaseUrl: bookUrl,
+    });
   }
 
   /** Post-visit thank-you — transactional, no preference routing needed. */

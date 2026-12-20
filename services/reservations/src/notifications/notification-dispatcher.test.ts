@@ -325,4 +325,50 @@ describe("NotificationDispatcher", () => {
       expect(mockEmailAdapter.sendBookingCancelled).toHaveBeenCalledOnce();
     });
   });
+
+  describe("sendWinBackSms", () => {
+    it("sends win-back SMS with direct /v/:slug?src=win_back link when sms is enabled", async () => {
+      const dispatcher = new NotificationDispatcher({
+        emailAdapter: mockEmailAdapter,
+        smsAdapter: mockSmsAdapter,
+        smsManageBaseUrl: "https://eat-sheet.com",
+      });
+
+      await dispatcher.sendWinBackSms(
+        {
+          guestName: "Jane",
+          guestPhone: "+15551234567",
+          venueName: "The Oak Table",
+          venueSlug: "the-oak-table",
+        },
+        "both"
+      );
+
+      expect(mockSmsAdapter.sendWinbackMessage).toHaveBeenCalledWith({
+        guestName: "Jane",
+        guestPhone: "+15551234567",
+        venueName: "The Oak Table",
+        manageBaseUrl: "https://eat-sheet.com/v/the-oak-table?src=win_back",
+      });
+    });
+
+    it("skips transactional_only and email_only guests", async () => {
+      const dispatcher = new NotificationDispatcher({
+        emailAdapter: mockEmailAdapter,
+        smsAdapter: mockSmsAdapter,
+        smsManageBaseUrl: "https://eat-sheet.com",
+      });
+
+      await dispatcher.sendWinBackSms(
+        { guestName: "Jane", guestPhone: "+15551234567", venueName: "Oak", venueSlug: "oak" },
+        "transactional_only"
+      );
+      await dispatcher.sendWinBackSms(
+        { guestName: "Jane", guestPhone: "+15551234567", venueName: "Oak", venueSlug: "oak" },
+        "email_only"
+      );
+
+      expect(mockSmsAdapter.sendWinbackMessage).not.toHaveBeenCalled();
+    });
+  });
 });
