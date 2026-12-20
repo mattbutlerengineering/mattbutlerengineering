@@ -59,32 +59,30 @@ describe.skipIf(!DATABASE_URL)("loadAvailabilitySnapshot (real Postgres)", () =>
       const table = await tx.table.create({
         data: { venueId, name: "T1", capacity: 4, minCovers: 1 },
       });
-      const schedule = await tx.schedule.create({
-        data: { venueId, name: "Regular", kind: "regular", isRegular: true },
+      const weekly = await tx.weeklySchedule.create({
+        data: { venueId, name: "Regular", isDefault: true },
       });
       const service = await tx.venueService.create({ data: { venueId, name: "Dinner" } });
-      await tx.scheduleService.create({
-        data: {
+      await tx.weeklyScheduleService.createMany({
+        data: [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
           venueId,
-          scheduleId: schedule.id,
+          weeklyScheduleId: weekly.id,
           venueServiceId: service.id,
+          weekday,
           opensAt: 1020,
           lastSeatingAt: 1260,
           closesAt: 1320,
           seating: { version: 1, interval: 15 },
           bookingTypes: ["online", "phone"],
-        },
+        })),
       });
-      await tx.scheduleAssignment.create({
-        data: { venueId, scheduleId: schedule.id, weekdays: [0, 1, 2, 3, 4, 5, 6] },
-      });
-      await tx.dateRule.create({
+      await tx.availabilityBlock.create({
         data: {
           venueId,
-          kind: "closure",
-          targetKind: "tables",
+          targetKind: "table",
           startsOn: new Date("2026-11-10"),
           endsOn: new Date("2026-11-12"),
+          source: "manual",
           createdBy: "snapshot-it",
           tables: { create: [{ tableId: table.id, venueId }] },
         },
@@ -105,10 +103,11 @@ describe.skipIf(!DATABASE_URL)("loadAvailabilitySnapshot (real Postgres)", () =>
   afterAll(async () => {
     await seed(async (tx) => {
       await tx.reservation.deleteMany({ where: { venueId } });
-      await tx.dateRule.deleteMany({ where: { venueId } });
-      await tx.scheduleAssignment.deleteMany({ where: { venueId } });
-      await tx.scheduleService.deleteMany({ where: { venueId } });
-      await tx.schedule.deleteMany({ where: { venueId } });
+      await tx.availabilityBlockTable.deleteMany({ where: { venueId } });
+      await tx.availabilityBlock.deleteMany({ where: { venueId } });
+      await tx.dateException.deleteMany({ where: { venueId } });
+      await tx.weeklyScheduleService.deleteMany({ where: { venueId } });
+      await tx.weeklySchedule.deleteMany({ where: { venueId } });
       await tx.venueService.deleteMany({ where: { venueId } });
       await tx.table.deleteMany({ where: { venueId } });
       await tx.venue.deleteMany({ where: { id: venueId } });

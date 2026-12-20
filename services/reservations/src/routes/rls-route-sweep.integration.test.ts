@@ -50,6 +50,11 @@ const RLS_TABLES = [
   "reservations",
   "deposits",
   "waitlist_entries",
+  "weekly_schedules",
+  "weekly_schedule_services",
+  "date_exceptions",
+  "availability_blocks",
+  "availability_block_tables",
 ] as const;
 
 /**

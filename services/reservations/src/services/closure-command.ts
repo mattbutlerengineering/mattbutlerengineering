@@ -60,6 +60,10 @@ import {
 } from "./availability-refusal.js";
 import { prisma } from "./database.js";
 import { inVenueTransaction } from "./in-venue-transaction.js";
+import { isV2ReadEnabled } from "./availability-snapshot-shared.js";
+import { hasV2WriteDelegates, loadConfigStateV2 } from "./availability-config-v2.js";
+import { v1AlongsideToV2, v1RuleToClosureTargetV2, v1SeenToTargetV2 } from "./closure-impact-v2.js";
+import { commitV2, createClosuresV2, reopenClosureV2 } from "./closure-command-v2.js";
 
 /**
  * The closure command (docs/features/venue-availability/architecture.md
@@ -588,7 +592,8 @@ async function applyOutcomes(
   actorId: string,
   plan: Plan,
   snapshot: AvailabilitySnapshot,
-  via?: ActedVia | null
+  via?: ActedVia | null,
+  now?: Date
 ): Promise<void> {
   if (plan.rows.length > 0) await tx.closureOutcome.createMany({ data: plan.rows });
   const applied = await applyTransitions(
@@ -602,7 +607,8 @@ async function applyOutcomes(
       movedTo: r.movedTo as Date | null,
       expectedStartTime: plan.starts.get(r.reservationId) as Date,
     })),
-    via
+    via,
+    now
   );
   if (applied.kind === "move_conflict") {
     throw new Refused({ kind: "move_unavailable", reservationIds: applied.reservationIds });
@@ -665,7 +671,8 @@ async function commit(tx: Db, input: CommitInput): Promise<Saved> {
             caller.actorId,
             plan,
             { timezone: state.timezone, config: next },
-            caller.actedVia
+            caller.actedVia,
+            now
           ),
       };
     }
@@ -690,6 +697,34 @@ export async function createClosure(
   const ruleKinds = input.ruleKinds ?? CLOSURE_RULE_KINDS;
   try {
     const saved = await inVenueTransaction(client, venueId, async (tx) => {
+      if (isV2ReadEnabled() && hasV2WriteDelegates(tx) && ruleKinds.has(body.rule.kind)) {
+        const target = v1RuleToClosureTargetV2(body.rule);
+        if (target) {
+          let alongsideV2: ReturnType<typeof v1AlongsideToV2> | undefined;
+          if (body.alongside) {
+            const stateV2 = await loadConfigStateV2(tx, venueId, now);
+            if (!stateV2) throw new Refused({ kind: "not_found" });
+            alongsideV2 = v1AlongsideToV2(body.alongside, stateV2.stored);
+          }
+          if (!body.alongside || alongsideV2) {
+            return commitV2(tx, {
+              venueId,
+              caller,
+              body: {
+                expectedVersion: body.expectedVersion,
+                target,
+                ...(alongsideV2 ? { alongside: alongsideV2 } : {}),
+                decisions: body.decisions,
+                ...(body.tellGivenBackGuests !== undefined
+                  ? { tellGivenBackGuests: body.tellGivenBackGuests }
+                  : {}),
+              },
+              key,
+              now,
+            });
+          }
+        }
+      }
       return commit(tx, { venueId, caller, body, key, now, ruleKinds });
     });
     return { kind: "saved", ...saved };
@@ -723,6 +758,35 @@ export async function createClosures(
 ): Promise<CreateClosuresOutcome> {
   const { venueId, caller, body, idempotencyKey: key, now } = input;
   if (!caller.isManager) return { kind: "forbidden" };
+  if (isV2ReadEnabled()) {
+    const converted = body.items.map((item) => ({
+      target: v1RuleToClosureTargetV2(item.rule),
+      decisions: item.decisions,
+    }));
+    const canRouteV2 =
+      converted.every((c) => c.target !== null) &&
+      body.items.every((item) => CLOSURE_RULE_KINDS.has(item.rule.kind));
+    if (canRouteV2) {
+      const probed = await inVenueTransaction(client, venueId, async (tx) =>
+        hasV2WriteDelegates(tx)
+      );
+      if (probed) {
+        return createClosuresV2(
+          {
+            venueId,
+            caller,
+            body: {
+              expectedVersion: body.expectedVersion,
+              items: converted.map((c) => ({ target: c.target!, decisions: c.decisions })),
+            },
+            idempotencyKey: key,
+            now,
+          },
+          client
+        );
+      }
+    }
+  }
   try {
     const saved = await inVenueTransaction(client, venueId, async (tx) => {
       const items: Saved[] = [];
@@ -932,6 +996,28 @@ export async function reopenClosure(
   client: StoreClient = prisma
 ): Promise<ReopenOutcome> {
   const { venueId, caller, now } = input;
+  if (isV2ReadEnabled()) {
+    const seenV2 = input.seen ? v1SeenToTargetV2(input.seen) : undefined;
+    if (!input.seen || seenV2) {
+      const hasV2 = await inVenueTransaction(client, venueId, async (tx) =>
+        hasV2WriteDelegates(tx)
+      );
+      if (hasV2) {
+        return reopenClosureV2(
+          {
+            venueId,
+            ruleId: input.ruleId,
+            caller,
+            tellCancelledGuests: input.tellCancelledGuests,
+            now,
+            ...(seenV2 ? { seen: seenV2 } : {}),
+            ...(input.date ? { date: input.date } : {}),
+          },
+          client
+        );
+      }
+    }
+  }
   return inAvailabilityTransaction<ReopenOutcome>(client, venueId, async (tx) => {
     const db = tx as unknown as Db;
     let after: Reopened | undefined;

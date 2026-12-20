@@ -1,10 +1,11 @@
-import { addDays, rebookOffers } from "@mbe/availability";
+import { addDays, rebookOffers, rebookOffersV2 } from "@mbe/availability";
 import { resolveGuestNoticeLocale } from "@mbe/types";
 import type { PrismaClient } from "../generated/prisma/index.js";
 import { loadAvailabilitySnapshot } from "./availability-snapshot.js";
 import { civilDateIn } from "./availability-migration.js";
 import { refundOwedCents } from "./closure-deposit.js";
 import { isOnCallList, type Deliveries, type NoticeOutcome } from "./closure-notice.js";
+import { outcomeGuestMessage, outcomeOwnerId, outcomeOwnerWhere } from "./closure-outcome-link.js";
 import { prisma } from "./database.js";
 import { rebookRequiresDeposit } from "./manage-rebook-deps.js";
 
@@ -16,7 +17,7 @@ import { rebookRequiresDeposit } from "./manage-rebook-deps.js";
  */
 
 type Db = Pick<PrismaClient, "closureOutcome">;
-type RuleDb = Pick<PrismaClient, "dateRule">;
+type RuleDb = Partial<Pick<PrismaClient, "dateException" | "availabilityBlock" | "dateRule">>;
 
 /** Where a closure begins, as stored: its first date and its window's start minute. */
 export interface ClosureWindow {
@@ -49,6 +50,47 @@ export async function loadClosureWindow(
   ruleId: string,
   db: RuleDb = prisma
 ): Promise<ClosureWindow | null> {
+  if (db.dateException) {
+    const exc = await db.dateException.findFirst({
+      where: { id: ruleId, venueId },
+      select: {
+        startsOn: true,
+        endsOn: true,
+        venue: { select: { ianaTimezone: true } },
+      },
+    });
+    if (exc) {
+      return {
+        startsOn: exc.startsOn.toISOString().slice(0, 10),
+        endsOn: exc.endsOn ? exc.endsOn.toISOString().slice(0, 10) : null,
+        weekdays: null,
+        from: null,
+        timezone: exc.venue.ianaTimezone,
+      };
+    }
+  }
+  if (db.availabilityBlock) {
+    const blk = await db.availabilityBlock.findFirst({
+      where: { id: ruleId, venueId },
+      select: {
+        startsOn: true,
+        endsOn: true,
+        repeatWeekdays: true,
+        window: true,
+        venue: { select: { ianaTimezone: true } },
+      },
+    });
+    if (blk) {
+      return {
+        startsOn: blk.startsOn.toISOString().slice(0, 10),
+        endsOn: blk.endsOn ? blk.endsOn.toISOString().slice(0, 10) : null,
+        weekdays: blk.repeatWeekdays.length > 0 ? [...blk.repeatWeekdays] : null,
+        from: windowFrom(blk.window),
+        timezone: blk.venue.ianaTimezone,
+      };
+    }
+  }
+  if (!db.dateRule) return null;
   const rule = await db.dateRule.findFirst({
     where: { id: ruleId, venueId },
     select: {
@@ -86,11 +128,12 @@ export async function listNotifiable(
   now: Date,
   db: Db = prisma
 ): Promise<NotifiableOutcome[]> {
+  const owner = outcomeOwnerWhere(venueId, ruleId);
   const rows = await db.closureOutcome.findMany({
     where:
       variant === "reopened"
-        ? { venueId, dateRuleId: ruleId, action: "cancel", reservation: { startTime: { gt: now } } }
-        : { venueId, dateRuleId: ruleId, action: { not: "keep_silent" } },
+        ? { ...owner, action: "cancel", reservation: { startTime: { gt: now } } }
+        : { ...owner, action: { not: "keep_silent" } },
     select: { id: true },
   });
   return rows.map((r) => ({ outcomeId: r.id }));
@@ -145,6 +188,8 @@ export async function loadNoticeOutcome(
       rebookedReservationId: true,
       refund: true,
       refundCents: true,
+      dateException: { select: { guestMessage: true } },
+      availabilityBlock: { select: { guestMessage: true } },
       dateRule: { select: { guestMessage: true } },
       venue: { select: { name: true, ianaTimezone: true } },
       reservation: {
@@ -182,7 +227,7 @@ export async function loadNoticeOutcome(
     deliveries: row.deliveries as Deliveries,
     rebooked: row.rebookedReservationId !== null,
     closureDate: r.date.toISOString().slice(0, 10),
-    message: row.dateRule.guestMessage,
+    message: outcomeGuestMessage(row),
     startTime: r.startTime,
     partySize: r.partySize,
     guestName: r.guestName,
@@ -219,8 +264,10 @@ export async function loadRebookSlots(o: NoticeOutcome, now: Date): Promise<Date
   const contact = { guestEmail: o.guestEmail, guestPhone: o.guestPhone };
   if (await rebookRequiresDeposit(o.venueId, contact)) return [];
   const today = civilDateIn(now, o.timezone);
-  const { snapshot } = await loadAvailabilitySnapshot(o.venueId, today, addDays(today, 14), now);
-  const result = rebookOffers(snapshot, { startTime: o.startTime, partySize: o.partySize }, now);
+  const loaded = await loadAvailabilitySnapshot(o.venueId, today, addDays(today, 14), now);
+  const result = loaded.snapshotV2
+    ? rebookOffersV2(loaded.snapshotV2, { startTime: o.startTime, partySize: o.partySize }, now)
+    : rebookOffers(loaded.snapshot, { startTime: o.startTime, partySize: o.partySize }, now);
   return result.kind === "offers" ? result.slots.map((s) => s.start) : [];
 }
 
@@ -244,7 +291,7 @@ export async function listCallList(
   db: Db = prisma
 ): Promise<CallListEntry[]> {
   const rows = await db.closureOutcome.findMany({
-    where: { venueId, dateRuleId: ruleId },
+    where: outcomeOwnerWhere(venueId, ruleId),
     orderBy: { reservation: { startTime: "asc" } },
     select: {
       id: true,
@@ -309,7 +356,9 @@ interface SummaryRow {
       postCaptureRefundCents: number | null;
     } | null;
   };
-  dateRuleId: string;
+  dateRuleId?: string | null;
+  dateExceptionId?: string | null;
+  availabilityBlockId?: string | null;
   action: NoticeOutcome["action"];
   deliveries: unknown;
   rebookedReservationId: string | null;
@@ -344,11 +393,12 @@ function refundFailureOf(row: SummaryRow): RefundFailure {
 export function summarizeOutcomes(rows: readonly SummaryRow[]): ClosureSummary[] {
   const byRule = new Map<string, ClosureSummary>();
   for (const row of rows) {
+    const ownerId = outcomeOwnerId(row);
     const deliveries = row.deliveries as Deliveries;
     const rebooked = row.rebookedReservationId !== null;
-    const prev = byRule.get(row.dateRuleId) ?? { ruleId: row.dateRuleId, ...EMPTY_SUMMARY };
+    const prev = byRule.get(ownerId) ?? { ruleId: ownerId, ...EMPTY_SUMMARY };
     const confirmed = deliveries.email === "sent" || deliveries.sms === "sent";
-    byRule.set(row.dateRuleId, {
+    byRule.set(ownerId, {
       ...prev,
       total: prev.total + 1,
       cancelled: prev.cancelled + (row.action === "cancel" ? 1 : 0),
@@ -383,6 +433,8 @@ export async function listSummaries(
     select: {
       id: true,
       dateRuleId: true,
+      dateExceptionId: true,
+      availabilityBlockId: true,
       action: true,
       deliveries: true,
       rebookedReservationId: true,
@@ -411,7 +463,8 @@ export async function listSummaries(
   for (const row of rows) {
     if (row.action !== "cancel" || !row.reservation.startTime) continue;
     if (row.reservation.startTime.getTime() <= now.getTime()) continue;
-    upcoming.set(row.dateRuleId, (upcoming.get(row.dateRuleId) ?? 0) + 1);
+    const ownerId = outcomeOwnerId(row);
+    upcoming.set(ownerId, (upcoming.get(ownerId) ?? 0) + 1);
   }
   return summarizeOutcomes(rows).map((s) => ({
     ...s,

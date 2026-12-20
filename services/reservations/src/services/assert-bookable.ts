@@ -11,14 +11,18 @@ import {
 import {
   MINUTES_PER_DAY,
   addDays,
+  judgeV2,
   localDateTimeOf,
   owningServiceDate,
+  owningServiceDateV2,
   resolveDay,
+  resolveDayV2,
   shadowJudge,
 } from "@mbe/availability";
 import type {
   BookingChannel,
   BookingSnapshot,
+  BookingSnapshotV2,
   HardReason,
   SoftLimit,
   Verdict,
@@ -219,11 +223,11 @@ async function excludedHoldIds(db: GateDb, request: GateRequest): Promise<Set<st
   return new Set([...ids, ...own.map((h) => h.id)]);
 }
 
-function withoutExcluded(
-  snapshot: BookingSnapshot,
+function withoutExcluded<S extends Pick<BookingSnapshot, "reservations" | "holds">>(
+  snapshot: S,
   reservationId: string | undefined,
   holdIds: Set<string>
-): BookingSnapshot {
+): S {
   return {
     ...snapshot,
     reservations: snapshot.reservations.filter((r) => r.id !== reservationId),
@@ -257,6 +261,39 @@ export async function judgeBooking(
     loadAvailabilitySnapshot(request.venueId, addDays(day, -1), day, now, { db }),
     excludedHoldIds(db, request),
   ]);
+  const bookingReq = {
+    start: request.start,
+    end: request.end,
+    partySize: request.partySize,
+    channel: request.channel,
+    tableId: request.tableId,
+    ...(request.combinationId ? { combinationId: request.combinationId } : {}),
+    override: request.override,
+    movingFrom: request.movingFrom,
+    ignoreBuffer: request.ignoreBuffer,
+  };
+  if (loaded.snapshotV2) {
+    const snapshotV2 = withoutExcluded(loaded.snapshotV2, request.excludeReservationId, holdIds);
+    const window =
+      request.bookingWindow && request.channel === "online"
+        ? bookingWindow(loaded.venueSettings, now, snapshotV2.timezone, request.bookingWindow)
+        : undefined;
+    if (window && !isSlotInBookingWindow(request.start, window)) {
+      return outsideAvailability("booking_closed", BOOKING_WINDOW_DETAIL);
+    }
+    const verdict = judgeV2(snapshotV2, bookingReq, now);
+    const staffOnUnsetHours =
+      loaded.unconfigured &&
+      request.channel === "phone" &&
+      verdict.kind === "hard" &&
+      verdict.reason === "outside_service";
+    const outcome = staffOnUnsetHours
+      ? unsetHoursStaffOutcomeV2(snapshotV2, request, logger)
+      : carryPriorOverride(outcomeOf(verdict), request);
+    if (outcome.kind === "rejected") return outcome;
+    return dateMismatchV2(snapshotV2, request) ?? outcome;
+  }
+
   const snapshot = withoutExcluded(loaded.snapshot, request.excludeReservationId, holdIds);
   const window =
     request.bookingWindow && request.channel === "online"
@@ -268,17 +305,7 @@ export async function judgeBooking(
   const tally = shadowTally("assert_bookable");
   const verdict = shadowJudge(
     snapshot,
-    {
-      start: request.start,
-      end: request.end,
-      partySize: request.partySize,
-      channel: request.channel,
-      tableId: request.tableId,
-      ...(request.combinationId ? { combinationId: request.combinationId } : {}),
-      override: request.override,
-      movingFrom: request.movingFrom,
-      ignoreBuffer: request.ignoreBuffer,
-    },
+    bookingReq,
     now,
     // Shadow mode (ADR-037): judge's answer stands; the pipeline's disagreements are logged.
     (mismatch) => {
@@ -326,6 +353,15 @@ function dateMismatch(snapshot: BookingSnapshot, request: GateRequest): GateOutc
   const local = localDateTimeOf(request.start, snapshot.timezone).date;
   // With no hours configured no service owns the time; accept the local day or the one before.
   const owner = owningServiceDate(snapshot, request.start);
+  const accepted = owner === undefined ? [local, addDays(local, -1)] : [owner];
+  if (accepted.includes(request.serviceDate)) return null;
+  return { kind: "rejected", rejection: { code: "date-mismatch", serviceDate: owner ?? local } };
+}
+
+function dateMismatchV2(snapshot: BookingSnapshotV2, request: GateRequest): GateOutcome | null {
+  if (request.serviceDate === undefined) return null;
+  const local = localDateTimeOf(request.start, snapshot.timezone).date;
+  const owner = owningServiceDateV2(snapshot, request.start);
   const accepted = owner === undefined ? [local, addDays(local, -1)] : [owner];
   if (accepted.includes(request.serviceDate)) return null;
   return { kind: "rejected", rejection: { code: "date-mismatch", serviceDate: owner ?? local } };
@@ -399,6 +435,55 @@ function unsetHoursStaffOutcome(
   const block =
     blockingBand(snapshot, local.date, local.minute, request.tableId) ??
     blockingBand(
+      snapshot,
+      addDays(local.date, -1),
+      local.minute + MINUTES_PER_DAY,
+      request.tableId
+    );
+  if (block) return outsideAvailability(block.reason, block.message);
+  logger.warn(
+    { venueId: request.venueId, tableId: request.tableId, start: request.start.toISOString() },
+    "booking_gate_no_hours_staff_allowed"
+  );
+  return { kind: "ok" };
+}
+
+function blockingBandV2(
+  snapshot: BookingSnapshotV2,
+  serviceDate: string,
+  minute: number,
+  tableId: string | undefined
+): { reason: HardReason; message?: string } | null {
+  const day = resolveDayV2(snapshot, serviceDate);
+  const band = day.closures.find(
+    (b) =>
+      b.from <= minute &&
+      minute < b.to &&
+      (b.targetKind === "venue" ||
+        (b.targetKind === "booking" && (b.bookingTypes ?? []).includes("phone")) ||
+        (b.targetKind === "tables" &&
+          tableId !== undefined &&
+          (b.tableIds ?? []).includes(tableId)))
+  );
+  if (!band) return null;
+  const reason: HardReason =
+    band.targetKind === "venue"
+      ? "closed"
+      : band.targetKind === "booking"
+        ? "booking_closed"
+        : "table_blocked";
+  return { reason, ...(day.guestMessage ? { message: day.guestMessage } : {}) };
+}
+
+function unsetHoursStaffOutcomeV2(
+  snapshot: BookingSnapshotV2,
+  request: GateRequest,
+  logger: SnapshotLogger
+): GateOutcome {
+  const local = localDateTimeOf(request.start, snapshot.timezone);
+  const block =
+    blockingBandV2(snapshot, local.date, local.minute, request.tableId) ??
+    blockingBandV2(
       snapshot,
       addDays(local.date, -1),
       local.minute + MINUTES_PER_DAY,

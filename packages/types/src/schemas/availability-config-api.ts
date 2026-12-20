@@ -305,7 +305,7 @@ export const AvailabilityConfigProblemSchema = z.object({
    * names only `winningChange`.
    */
   changesSince: ConflictChangesSinceSchema.optional(),
-  /** invalid-config: `validateConfig` issues, path-addressed into the next config. */
+  /** invalid-config: `validateConfig` / `validateConfigV2` issues, path-addressed into the next config. */
   issues: z
     .array(
       z.object({
@@ -317,6 +317,12 @@ export const AvailabilityConfigProblemSchema = z.object({
          * repeated in `message`, which an agent passes to a model.
          */
         reservation: StrandedReservationSchema.optional(),
+        /** V2 conflict metadata (`exception_conflict` / `block_conflict`). */
+        conflictWithId: z.string().optional(),
+        exceptionIds: z.tuple([z.string(), z.string()]).optional(),
+        blockIds: z.tuple([z.string(), z.string()]).optional(),
+        firstConflictDate: ServiceDateSchema.optional(),
+        overlapWindow: z.object({ from: z.number().int(), to: z.number().int() }).optional(),
       })
     )
     .optional(),

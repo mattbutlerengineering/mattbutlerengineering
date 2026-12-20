@@ -1,16 +1,32 @@
-import { addDays, resolveDay, weekdayIndexOf } from "@mbe/availability";
+import {
+  addDays,
+  expandSectionBlocks,
+  resolveDay,
+  resolveDayV2,
+  weekdayIndexOf,
+} from "@mbe/availability";
 import { PREVIEW_PARTY_DEFAULT, PREVIEW_PARTY_MAX, countWeekday } from "@mbe/types";
 import type {
   AvailabilityConfig,
   AvailabilityConfigChanges,
+  AvailabilityConfigV2,
+  AvailabilityConfigV2Changes,
+  DateExceptionServiceV2,
   LostDemandWhatIf,
   PreviewAvailabilityParsed,
+  PreviewAvailabilityV2Parsed,
   Seating,
   SpecialHoursService,
 } from "@mbe/types";
 import { prisma } from "./database.js";
 import { getAvailabilityConfig, previewAvailabilityConfig } from "./availability-config.js";
 import type { PreviewOutcome } from "./availability-config.js";
+import {
+  getAvailabilityConfigV2,
+  previewAvailabilityConfigV2,
+  type PreviewOutcomeV2,
+} from "./availability-config-v2.js";
+import { isV2ReadEnabled } from "./availability-snapshot-shared.js";
 import { ANY_TIME_MINUTE } from "./lost-demand.js";
 import { defaultWindowStart, lostDemandReportService } from "./lost-demand-report.js";
 
@@ -53,10 +69,16 @@ export interface SearchRow {
 
 export interface WhatIfDeps {
   getConfig(venueId: string, now: Date): Promise<{ config: AvailabilityConfig } | null>;
+  getConfigV2?(venueId: string, now: Date): Promise<{ config: AvailabilityConfigV2 } | null>;
   /** Today's service date at the venue. */
   today(venueId: string, now: Date): Promise<string>;
   readSearches(params: { venueId: string; from: string; to: string }): Promise<SearchRow[]>;
   preview(venueId: string, body: PreviewAvailabilityParsed, now: Date): Promise<PreviewOutcome>;
+  previewV2?(
+    venueId: string,
+    body: PreviewAvailabilityV2Parsed,
+    now: Date
+  ): Promise<PreviewOutcomeV2>;
 }
 
 export interface EstimateParams {
@@ -137,6 +159,79 @@ export function buildSeatingDraft(
   };
 }
 
+/** V2 counterpart of {@link buildSeatingDraft}: builds a one-date `different_hours` exception draft. */
+export function buildSeatingDraftV2(
+  config: AvailabilityConfigV2,
+  focusDate: string,
+  minute: number
+): { kind: "closed" } | { kind: "draft"; changes: AvailabilityConfigV2Changes; focusDate: string } {
+  const { services } = resolveDayV2(
+    {
+      timezone: "UTC",
+      config: {
+        ...config,
+        availabilityBlocks: expandSectionBlocks(config.availabilityBlocks, new Map()),
+      },
+    },
+    focusDate
+  );
+  if (services.length === 0) return { kind: "closed" };
+  const target = services.reduce((best, s) =>
+    distanceTo(s, minute) < distanceTo(best, minute) ? s : best
+  );
+  const resolved: DateExceptionServiceV2[] = services.map((s) => {
+    const base: DateExceptionServiceV2 = {
+      venueServiceId: s.venueServiceId,
+      opensAt: s.opensAt,
+      lastSeatingAt: s.lastSeatingAt,
+      closesAt: s.closesAt,
+      seating: s.seating,
+      bookingTypes: s.bookingTypes,
+      ...(s.pacing || s.bufferMinutes
+        ? {
+            rules: {
+              version: 1 as const,
+              ...(s.pacing ? { pacing: s.pacing } : {}),
+              ...(s.bufferMinutes ? { bufferMinutes: s.bufferMinutes } : {}),
+            },
+          }
+        : {}),
+    };
+    if (s !== target) return base;
+    const times = new Set([...listedMinutes(s.opensAt, s.lastSeatingAt, s.seating), minute]);
+    return {
+      ...base,
+      opensAt: Math.min(s.opensAt, minute),
+      lastSeatingAt: Math.max(s.lastSeatingAt, minute),
+      closesAt: Math.max(s.closesAt, minute + SEATING_TAIL_MINUTES),
+      seating: { version: 1, fixed: [...times].sort((a, b) => a - b) },
+    };
+  });
+  // Remove any existing single-date exception on focusDate in the unsaved draft so laminar check passes.
+  const replacedIds = config.dateExceptions
+    .filter((e) => !e.deletedAt && e.startsOn === focusDate && e.endsOn === focusDate)
+    .map((e) => e.id);
+  return {
+    kind: "draft",
+    focusDate,
+    changes: {
+      upsert: {
+        dateExceptions: [
+          {
+            id: DRAFT_RULE_ID,
+            kind: "different_hours",
+            startsOn: focusDate,
+            endsOn: focusDate,
+            services: { version: 1, services: resolved },
+            source: "manual",
+          },
+        ],
+      },
+      remove: replacedIds.length > 0 ? { dateExceptions: replacedIds } : {},
+    },
+  };
+}
+
 /** First date strictly after `today` that falls on `weekday`. */
 function nextOccurrence(today: string, weekday: number): string {
   for (let i = 1; i <= MAX_DATE_SEARCH_DAYS; i++) {
@@ -176,6 +271,35 @@ async function servedParties(
       venueId,
       {
         draft: { changes: draft.changes, scopeConflicts: "keep" },
+        scope: { from: draft.focusDate },
+        focusDate: draft.focusDate,
+        strandedOffset: 0,
+        compareWith: "saved",
+        partySize,
+      },
+      now
+    );
+    if (outcome.kind !== "ok") return { blocked: true, served: new Set() };
+    const day = outcome.result.days.find((d) => d.serviceDate === draft.focusDate);
+    if (day?.added.includes(minute)) served.add(partySize);
+  }
+  return { blocked: false, served };
+}
+
+async function servedPartiesV2(
+  deps: Required<Pick<WhatIfDeps, "previewV2">>,
+  venueId: string,
+  draft: { changes: AvailabilityConfigV2Changes; focusDate: string },
+  minute: number,
+  sizes: readonly number[],
+  now: Date
+): Promise<{ blocked: boolean; served: Set<number> }> {
+  const served = new Set<number>();
+  for (const partySize of sizes) {
+    const outcome = await deps.previewV2(
+      venueId,
+      {
+        draft: { changes: draft.changes },
         scope: { from: draft.focusDate },
         focusDate: draft.focusDate,
         strandedOffset: 0,
@@ -234,14 +358,36 @@ export async function estimateNewSeating(
     perNight: nights === 0 ? 0 : Math.round((searches / nights) * 10) / 10,
   });
 
+  const focusDate = nextOccurrence(await deps.today(venueId, now), weekday);
+  const searched = busiestPartySizes(inWindow);
+  const sizes = searched.length > 0 ? searched : [clampParty(minParty ?? PREVIEW_PARTY_DEFAULT)];
+
+  if (isV2ReadEnabled() && deps.getConfigV2 && deps.previewV2) {
+    const loadedV2 = await deps.getConfigV2(venueId, now);
+    if (!loadedV2) return result("closed", 0);
+    const draftV2 = buildSeatingDraftV2(loadedV2.config, focusDate, minute);
+    if (draftV2.kind === "closed") return result("closed", 0);
+    const { blocked, served } = await servedPartiesV2(
+      { previewV2: deps.previewV2 },
+      venueId,
+      draftV2,
+      minute,
+      sizes,
+      now
+    );
+    if (blocked) return result("blocked", 0);
+    if (served.size === 0) return result("already_offered", 0);
+    const searches = inWindow
+      .filter((r) => served.has(r.partySize))
+      .reduce((sum, r) => sum + r.searches, 0);
+    return result("estimated", searches);
+  }
+
   const loaded = await deps.getConfig(venueId, now);
   if (!loaded) return result("closed", 0);
-  const focusDate = nextOccurrence(await deps.today(venueId, now), weekday);
   const draft = buildSeatingDraft(loaded.config, focusDate, minute);
   if (draft.kind === "closed") return result("closed", 0);
 
-  const searched = busiestPartySizes(inWindow);
-  const sizes = searched.length > 0 ? searched : [clampParty(minParty ?? PREVIEW_PARTY_DEFAULT)];
   const { blocked, served } = await servedParties(deps, venueId, draft, minute, sizes, now);
   if (blocked) return result("blocked", 0);
   if (served.size === 0) return result("already_offered", 0);
@@ -281,11 +427,16 @@ const liveDeps: WhatIfDeps = {
     const stored = await getAvailabilityConfig(venueId, now);
     return stored ? { config: stored.config } : null;
   },
+  async getConfigV2(venueId, now) {
+    const stored = await getAvailabilityConfigV2(venueId, now);
+    return stored ? { config: stored.config } : null;
+  },
   async today(venueId, now) {
     return (await lostDemandReportService.defaultWindow(venueId, now)).to;
   },
   readSearches,
   preview: (venueId, body, now) => previewAvailabilityConfig({ venueId, body, now }),
+  previewV2: (venueId, body, now) => previewAvailabilityConfigV2({ venueId, body, now }),
 };
 
 export const lostDemandWhatIfService = {

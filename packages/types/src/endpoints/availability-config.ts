@@ -39,6 +39,15 @@ import {
   SetTonightBodySchema,
   TonightResultSchema,
 } from "../schemas/availability-config-api.js";
+import {
+  AvailabilityConfigV2StateSchema,
+  ClosureImpactV2BodySchema,
+  CreateClosureV2BodySchema,
+  CreateClosuresV2BodySchema,
+  PreviewAvailabilityV2BodySchema,
+  PutAvailabilityConfigV2BodySchema,
+  ReopenClosureV2BodySchema,
+} from "../schemas/availability-config-v2-api.js";
 
 /** Mounted under the venues prefix by the reservations service. */
 export const AVAILABILITY_CONFIG_PREFIX = "/api/v1/venues";
@@ -427,6 +436,164 @@ export const availabilityConfigEndpoints = {
       },
       422: {
         description: "`invalid-config`: the stored inverse no longer validates",
+        body: AvailabilityConfigProblemSchema,
+      },
+    },
+  }),
+  getConfigV2: defineEndpoint({
+    method: "GET",
+    path: `${AVAILABILITY_CONFIG_PREFIX}/:id/availability/v2/config`,
+    params: VenueParamsSchema,
+    responses: {
+      200: {
+        description:
+          "The venue's V2 availability configuration (weekly schedules, date exceptions, blocks) and its version",
+        body: z.object({ data: AvailabilityConfigV2StateSchema }),
+      },
+      401: authRequired,
+      403: notMember,
+      404: venueNotFound,
+    },
+  }),
+  putConfigV2: defineEndpoint({
+    method: "PUT",
+    path: `${AVAILABILITY_CONFIG_PREFIX}/:id/availability/v2/config`,
+    params: VenueParamsSchema,
+    body: PutAvailabilityConfigV2BodySchema,
+    responses: {
+      200: {
+        description: "Saved; the new version and the audit row's id",
+        body: z.object({ data: AvailabilityConfigSaveResultSchema }),
+      },
+      401: authRequired,
+      403: problem("Caller is not a Manager of this venue"),
+      404: venueNotFound,
+      409: {
+        description:
+          "`version-conflict` (names the winning change) or `stranded-bookings` (route through the closure path)",
+        body: AvailabilityConfigProblemSchema,
+      },
+      422: {
+        description: "`invalid-config`, including `exception_conflict` and `block_conflict`",
+        body: AvailabilityConfigProblemSchema,
+      },
+    },
+  }),
+  previewAvailabilityV2: defineEndpoint({
+    method: "POST",
+    path: `${AVAILABILITY_CONFIG_PREFIX}/:id/availability/v2/preview`,
+    params: VenueParamsSchema,
+    body: PreviewAvailabilityV2BodySchema,
+    responses: {
+      200: {
+        description:
+          "The V2 draft's effect: per-date added/removed times, the focus day, and stranded reservations",
+        body: z.object({ data: PreviewResultSchema }),
+      },
+      401: authRequired,
+      403: problem("Caller is not a Manager of this venue"),
+      404: venueNotFound,
+      422: {
+        description: "`invalid-config`, with path-addressed issues",
+        body: AvailabilityConfigProblemSchema,
+      },
+      503: {
+        description: "`preview-timeout`: the preview took longer than 5 seconds; retry is safe",
+        body: AvailabilityConfigProblemSchema,
+      },
+    },
+  }),
+  closureImpactV2: defineEndpoint({
+    method: "POST",
+    path: `${AVAILABILITY_CONFIG_PREFIX}/:id/availability/v2/closures/impact`,
+    params: VenueParamsSchema,
+    body: ClosureImpactV2BodySchema,
+    responses: {
+      200: {
+        description:
+          "Future bookings a V2 date exception or block would affect, grouped by date and kind",
+        body: z.object({ data: ClosureImpactSchema }),
+      },
+      400: problem("Date range too long to evaluate"),
+      401: authRequired,
+      403: notClosureCaller,
+      404: venueNotFound,
+      422: {
+        description: "`invalid-config`: the draft exception or block conflicts or fails validation",
+        body: AvailabilityConfigProblemSchema,
+      },
+    },
+  }),
+  createClosureV2: defineEndpoint({
+    method: "POST",
+    path: `${AVAILABILITY_CONFIG_PREFIX}/:id/availability/v2/closures`,
+    params: VenueParamsSchema,
+    body: CreateClosureV2BodySchema,
+    responses: {
+      200: {
+        description:
+          "V2 exception or block saved atomically with outcomes, cancels, moves and audit row",
+        body: z.object({ data: ClosureResultSchema }),
+      },
+      400: problem("Missing `Idempotency-Key` header, or date range too long"),
+      401: authRequired,
+      403: notClosureCaller,
+      404: venueNotFound,
+      409: {
+        description: "`version-conflict`, `idempotency-key-reused` or `closure-exists`",
+        body: AvailabilityConfigProblemSchema,
+      },
+      422: {
+        description:
+          "`invalid-config`, `decision-required`, `invalid-decision` or `move-unavailable`",
+        body: AvailabilityConfigProblemSchema,
+      },
+    },
+  }),
+  createClosuresV2: defineEndpoint({
+    method: "POST",
+    path: `${AVAILABILITY_CONFIG_PREFIX}/:id/availability/v2/closures/batch`,
+    params: VenueParamsSchema,
+    body: CreateClosuresV2BodySchema,
+    responses: {
+      200: {
+        description: "Every V2 closure item saved in one transaction",
+        body: z.object({ data: ClosuresResultSchema }),
+      },
+      400: problem("Missing `Idempotency-Key` header, or date range too long"),
+      401: authRequired,
+      403: problem("Caller is not a Manager of this venue"),
+      404: venueNotFound,
+      409: {
+        description: "`version-conflict`, `idempotency-key-reused` or `closure-exists`",
+        body: AvailabilityConfigProblemSchema,
+      },
+      422: {
+        description:
+          "`invalid-config`, `decision-required`, `invalid-decision` or `move-unavailable`",
+        body: AvailabilityConfigProblemSchema,
+      },
+    },
+  }),
+  reopenClosureV2: defineEndpoint({
+    method: "DELETE",
+    path: `${AVAILABILITY_CONFIG_PREFIX}/:id/availability/v2/closures/:ruleId`,
+    params: ClosureParamsSchema,
+    body: ReopenClosureV2BodySchema,
+    responses: {
+      200: {
+        description: "Reopened V2 exception or block; cancelled guests stay cancelled",
+        body: z.object({ data: ReopenResultSchema }),
+      },
+      401: authRequired,
+      403: notClosureCaller,
+      404: problem("Venue or closure not found"),
+      409: {
+        description: "`version-conflict`: the stored exception or block changed since `seen`",
+        body: AvailabilityConfigProblemSchema,
+      },
+      422: {
+        description: "`invalid-config`",
         body: AvailabilityConfigProblemSchema,
       },
     },

@@ -71,6 +71,8 @@ describe("createPrismaClosureRefundStore.load", () => {
         venueId: true,
         reservationId: true,
         dateRuleId: true,
+        dateExceptionId: true,
+        availabilityBlockId: true,
         refund: true,
         reservation: { select: { status: true, cancellationReason: true } },
       },
@@ -103,7 +105,15 @@ describe("createPrismaClosureRefundStore.listByRule", () => {
       createPrismaClosureRefundStore().listByRule("v1", "rule-1", ["pending", "failed"])
     ).resolves.toEqual([{ id: "out-1", reservationId: "res-1", refund: "pending" }]);
     expect(findMany).toHaveBeenCalledWith({
-      where: { venueId: "v1", dateRuleId: "rule-1", refund: { in: ["pending", "failed"] } },
+      where: {
+        venueId: "v1",
+        OR: [
+          { dateExceptionId: "rule-1" },
+          { availabilityBlockId: "rule-1" },
+          { dateRuleId: "rule-1" },
+        ],
+        refund: { in: ["pending", "failed"] },
+      },
       select: { id: true, reservationId: true, refund: true },
     });
   });

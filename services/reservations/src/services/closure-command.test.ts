@@ -155,12 +155,27 @@ function reservationDelegate(w: World) {
   };
 }
 
+function matchesOutcomeOwner(o: Record<string, unknown>, where: Where): boolean {
+  if (where.dateRuleId !== undefined) return o.dateRuleId === where.dateRuleId;
+  const or = (where as { OR?: Array<Record<string, unknown>> }).OR;
+  if (Array.isArray(or)) {
+    return or.some(
+      (branch) =>
+        (branch.dateRuleId !== undefined && o.dateRuleId === branch.dateRuleId) ||
+        (branch.dateExceptionId !== undefined && o.dateExceptionId === branch.dateExceptionId) ||
+        (branch.availabilityBlockId !== undefined &&
+          o.availabilityBlockId === branch.availabilityBlockId)
+    );
+  }
+  return true;
+}
+
 function outcomeDelegate(w: World) {
   return {
     count: vi.fn(
       async ({ where }: { where: Where }) =>
         w.outcomes.filter((o) => {
-          if (o.dateRuleId !== where.dateRuleId) return false;
+          if (!matchesOutcomeOwner(o, where)) return false;
           if (where.action && o.action !== where.action) return false;
           const after = where.reservation?.startTime.gt;
           if (!after) return true;
@@ -175,7 +190,7 @@ function outcomeDelegate(w: World) {
       ];
     }),
     findMany: vi.fn(async ({ where }: { where: Where }) => {
-      const mine = w.outcomes.filter((o) => o.dateRuleId === where.dateRuleId);
+      const mine = w.outcomes.filter((o) => matchesOutcomeOwner(o, where));
       // The given-back read names an action and the booking's dates; the carry read names neither.
       if (!where.action) return mine;
       const { startTime, date } = where.reservation as unknown as {

@@ -1,4 +1,4 @@
-import type { ConfigIssue } from "@mbe/availability";
+import type { ConfigIssue, ConfigIssueV2 } from "@mbe/availability";
 import type {
   AvailabilityChangeSummary,
   ConflictChangesSince,
@@ -34,7 +34,7 @@ export type AvailabilityRefusal =
     }
   | { kind: "key_reused" }
   | { kind: "closure_exists" }
-  | { kind: "invalid"; issues: (ConfigIssue | ReferenceIssue | RefusalIssue)[] }
+  | { kind: "invalid"; issues: (ConfigIssue | ConfigIssueV2 | ReferenceIssue | RefusalIssue)[] }
   | { kind: "stranded"; reservations: StrandedReservation[] }
   | { kind: "decision_required"; groupKeys: string[] }
   | { kind: "invalid_decision"; groupKeys: string[] }

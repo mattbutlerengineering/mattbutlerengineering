@@ -14,6 +14,18 @@ import {
   type ImpactBooking,
   type Occupancy,
 } from "./closure-impact.js";
+import { isV2ReadEnabled } from "./availability-snapshot-shared.js";
+import {
+  hasV2WriteDelegates,
+  loadConfigStateV2,
+  type StoreDbV2,
+} from "./availability-config-v2.js";
+import {
+  getClosureImpactV2,
+  impactWithGivenBackV2,
+  v1AlongsideToV2,
+  v1RuleToClosureTargetV2,
+} from "./closure-impact-v2.js";
 import { prisma } from "./database.js";
 import { loadDateRuleIds } from "./date-rule-ids.js";
 import { loadSectionIndex } from "./section-index.js";
@@ -195,6 +207,18 @@ export async function getClosureImpact(
   alongside?: ClosureAlongside
 ): Promise<ClosureImpactOutcome> {
   return inVenueTransaction(client, venueId, async (tx) => {
+    if (isV2ReadEnabled() && hasV2WriteDelegates(tx)) {
+      const target = v1RuleToClosureTargetV2(rule);
+      if (target) {
+        const db = tx as unknown as StoreDbV2 & ImpactDb;
+        const stateV2 = await loadConfigStateV2(db, venueId, now);
+        if (!stateV2) return { kind: "not_found" as const };
+        const alongsideV2 = alongside ? v1AlongsideToV2(alongside, stateV2.stored) : undefined;
+        if (!alongside || alongsideV2) {
+          return impactWithGivenBackV2(db, venueId, stateV2, target, now, alongsideV2 ?? undefined);
+        }
+      }
+    }
     const state = await loadConfigState(tx, venueId, now);
     if (!state) return { kind: "not_found" as const };
     const found = await impactInTransaction(tx, venueId, state, rule, now, alongside);
@@ -219,4 +243,7 @@ export async function getClosureImpact(
 }
 
 /** The store as a domain-service record, for the `buildApp({ services })` seam. */
-export const closureImpactService = { impact: getClosureImpact };
+export const closureImpactService = {
+  impact: getClosureImpact,
+  impactV2: getClosureImpactV2,
+};

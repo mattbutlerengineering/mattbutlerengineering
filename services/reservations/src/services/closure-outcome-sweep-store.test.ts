@@ -15,7 +15,13 @@ describe("createPrismaClosureOutcomeSweepStore", () => {
       where: { venueId: "v1", refund: "pending", updatedAt: { lt: CUTOFF } },
       orderBy: { createdAt: "asc" },
       take: 25,
-      select: { id: true, dateRuleId: true, reservationId: true },
+      select: {
+        id: true,
+        dateRuleId: true,
+        dateExceptionId: true,
+        availabilityBlockId: true,
+        reservationId: true,
+      },
     });
   });
 
@@ -31,7 +37,13 @@ describe("createPrismaClosureOutcomeSweepStore", () => {
       },
       orderBy: { createdAt: "asc" },
       take: 10,
-      select: { id: true, dateRuleId: true, reservationId: true },
+      select: {
+        id: true,
+        dateRuleId: true,
+        dateExceptionId: true,
+        availabilityBlockId: true,
+        reservationId: true,
+      },
     });
   });
 });

@@ -3,8 +3,10 @@ import {
   addDays,
   localDateTimeOf,
   runPipeline,
+  runPipelineV2,
   serviceDayInstant,
   type BookingSnapshot,
+  type BookingSnapshotV2,
   type ReasonCode,
 } from "@mbe/availability";
 import type {
@@ -117,6 +119,7 @@ export interface TimeWaitlistServiceDeps {
     now: Date
   ): Promise<{
     snapshot: BookingSnapshot;
+    snapshotV2?: BookingSnapshotV2;
     venueSettings: VenueSettings | null;
     venueName: string;
     venueSlug: string;
@@ -381,23 +384,31 @@ export function createTimeWaitlistService(deps: TimeWaitlistServiceDeps) {
     );
     if (activeOffer) return { offered: null };
 
-    const start = serviceDayInstant(serviceDate, minute, loaded.snapshot.timezone);
+    const timezone = loaded.snapshotV2 ? loaded.snapshotV2.timezone : loaded.snapshot.timezone;
+    const start = serviceDayInstant(serviceDate, minute, timezone);
     if (!start) return { offered: null };
 
     const waiting = await store.findWaitingForSlot(venueId, serviceDate, requestedTime);
     if (waiting.length === 0) return { offered: null };
 
     const window = (({ earliest, latestLocalDate }) => ({ earliest, latestLocalDate }))(
-      bookingWindow(loaded.venueSettings, now, loaded.snapshot.timezone)
+      bookingWindow(loaded.venueSettings, now, timezone)
     );
 
     for (const candidate of waiting) {
-      const pipeline = runPipeline(
-        loaded.snapshot,
-        { start, partySize: candidate.partySize, channel: "online" },
-        now,
-        { window }
-      );
+      const pipeline = loaded.snapshotV2
+        ? runPipelineV2(
+            loaded.snapshotV2,
+            { start, partySize: candidate.partySize, channel: "online" },
+            now,
+            { window }
+          )
+        : runPipeline(
+            loaded.snapshot,
+            { start, partySize: candidate.partySize, channel: "online" },
+            now,
+            { window }
+          );
       if (pipeline.outcome !== "available") continue;
 
       const claimToken = randomBytes(24).toString("base64url");
@@ -585,18 +596,26 @@ export function createTimeWaitlistService(deps: TimeWaitlistServiceDeps) {
 
     const minute = parseRequestedTimeMinute(entry.requestedTime);
     if (minute === null) return { ok: false, reason: "no_longer_available" };
-    const start = serviceDayInstant(entry.serviceDate, minute, loaded.snapshot.timezone);
+    const timezone = loaded.snapshotV2 ? loaded.snapshotV2.timezone : loaded.snapshot.timezone;
+    const start = serviceDayInstant(entry.serviceDate, minute, timezone);
     if (!start) return { ok: false, reason: "no_longer_available" };
 
     const window = (({ earliest, latestLocalDate }) => ({ earliest, latestLocalDate }))(
-      bookingWindow(loaded.venueSettings, now, loaded.snapshot.timezone)
+      bookingWindow(loaded.venueSettings, now, timezone)
     );
-    const pipeline = runPipeline(
-      loaded.snapshot,
-      { start, partySize: entry.partySize, channel: "online" },
-      now,
-      { window }
-    );
+    const pipeline = loaded.snapshotV2
+      ? runPipelineV2(
+          loaded.snapshotV2,
+          { start, partySize: entry.partySize, channel: "online" },
+          now,
+          { window }
+        )
+      : runPipeline(
+          loaded.snapshot,
+          { start, partySize: entry.partySize, channel: "online" },
+          now,
+          { window }
+        );
     if (pipeline.outcome !== "available") {
       return { ok: false, reason: "no_longer_available", code: pipeline.code };
     }
@@ -682,6 +701,7 @@ export function createDefaultTimeWaitlistService(
         if (!venue) return null;
         return {
           snapshot: loaded.snapshot,
+          ...(loaded.snapshotV2 ? { snapshotV2: loaded.snapshotV2 } : {}),
           venueSettings: loaded.venueSettings,
           venueName: venue.name,
           venueSlug: venue.slug,

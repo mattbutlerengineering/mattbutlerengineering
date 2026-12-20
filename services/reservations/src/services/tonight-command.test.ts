@@ -815,3 +815,543 @@ describe("endTonight", () => {
     expect(w.dateRules).toHaveLength(1);
   });
 });
+
+describe("Tonight V2 (ADR-041 Stage 4)", () => {
+  interface WorldV2 {
+    version: number;
+    hostEmergencyClose: boolean;
+    dateExceptions: Record<string, unknown>[];
+    availabilityBlocks: Record<string, unknown>[];
+    blockTables: { blockId: string; tableId: string; venueId: string }[];
+    changes: {
+      id: string;
+      actorId: string;
+      kind: string;
+      summary: string;
+      inverse: unknown;
+      version?: number;
+    }[];
+  }
+
+  const worldV2 = (): WorldV2 => ({
+    version: 4,
+    hostEmergencyClose: false,
+    dateExceptions: [],
+    availabilityBlocks: [],
+    blockTables: [],
+    changes: [],
+  });
+
+  function fakeClientV2(w: WorldV2) {
+    const tx = {
+      $executeRaw: vi.fn(async () => 0),
+      $executeRawUnsafe: vi.fn(async () => 0),
+      venue: {
+        findUnique: vi.fn(async () => ({
+          ianaTimezone: TZ,
+          settings: {},
+          operatingHours: null,
+          availabilityVersion: w.version,
+          hostEmergencyClose: w.hostEmergencyClose,
+        })),
+        updateMany: vi.fn(async ({ where }: { where: { availabilityVersion: number } }) => {
+          if (where.availabilityVersion !== w.version) return { count: 0 };
+          w.version += 1;
+          return { count: 1 };
+        }),
+        update: vi.fn(async ({ data }: { data?: { availabilityVersion?: unknown } } = {}) => {
+          if (data?.availabilityVersion) w.version += 1;
+          return { availabilityVersion: w.version };
+        }),
+      },
+      venueService: {
+        findMany: vi.fn(async () => [
+          { id: "vs-dinner", venueId: "v", name: "Dinner", position: 0, archivedAt: null },
+        ]),
+      },
+      weeklySchedule: {
+        findMany: vi.fn(async () => [
+          { id: "ws-reg", venueId: "v", name: "Regular", isDefault: true, archivedAt: null },
+          { id: "ws-hol", venueId: "v", name: "Holiday", isDefault: false, archivedAt: null },
+        ]),
+      },
+      weeklyScheduleService: {
+        findMany: vi.fn(async () => [
+          {
+            id: "wss-reg-0",
+            venueId: "v",
+            weeklyScheduleId: "ws-reg",
+            venueServiceId: "vs-dinner",
+            weekday: 0,
+            opensAt: 1020,
+            lastSeatingAt: 1260,
+            closesAt: 1380,
+            seating: { version: 1, interval: 15 },
+            bookingTypes: ["online", "phone"],
+            rules: {},
+          },
+          {
+            id: "wss-hol-0",
+            venueId: "v",
+            weeklyScheduleId: "ws-hol",
+            venueServiceId: "vs-dinner",
+            weekday: 0,
+            opensAt: 960,
+            lastSeatingAt: 1200,
+            closesAt: 1320,
+            seating: { version: 1, interval: 15 },
+            bookingTypes: ["online", "phone"],
+            rules: {},
+          },
+        ]),
+      },
+      dateException: {
+        findMany: vi.fn(async () => w.dateExceptions.filter((e) => e["deletedAt"] == null)),
+        create: vi.fn(async ({ data }: { data: Record<string, unknown> }) => {
+          const services =
+            data["services"] &&
+            typeof data["services"] === "object" &&
+            "services" in data["services"]
+              ? data["services"]
+              : null;
+          w.dateExceptions = [...w.dateExceptions, { deletedAt: null, ...data, services }];
+        }),
+        update: vi.fn(
+          async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => {
+            const patch = { ...data };
+            if (
+              "services" in patch &&
+              !(
+                patch["services"] &&
+                typeof patch["services"] === "object" &&
+                "services" in patch["services"]
+              )
+            ) {
+              patch["services"] = null;
+            }
+            w.dateExceptions = w.dateExceptions.map((e) =>
+              e["id"] === where.id ? { ...e, ...patch } : e
+            );
+          }
+        ),
+        updateMany: vi.fn(
+          async ({
+            where,
+            data,
+          }: {
+            where: { id: { in: string[] } };
+            data: Record<string, unknown>;
+          }) => {
+            w.dateExceptions = w.dateExceptions.map((e) =>
+              where.id.in.includes(e["id"] as string) ? { ...e, ...data } : e
+            );
+            return { count: where.id.in.length };
+          }
+        ),
+      },
+      availabilityBlock: {
+        findMany: vi.fn(async () =>
+          w.availabilityBlocks
+            .filter((b) => b["deletedAt"] == null)
+            .map((b) => ({
+              ...b,
+              tables: w.blockTables
+                .filter((t) => t.blockId === b["id"])
+                .map((t) => ({ tableId: t.tableId })),
+            }))
+        ),
+        create: vi.fn(async ({ data }: { data: Record<string, unknown> }) => {
+          const win =
+            data["window"] && typeof data["window"] === "object" && "from" in data["window"]
+              ? data["window"]
+              : null;
+          w.availabilityBlocks = [
+            ...w.availabilityBlocks,
+            {
+              deletedAt: null,
+              repeatWeekdays: [],
+              excludedDates: [],
+              channels: [],
+              ...data,
+              window: win,
+            },
+          ];
+        }),
+        update: vi.fn(
+          async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => {
+            w.availabilityBlocks = w.availabilityBlocks.map((b) =>
+              b["id"] === where.id ? { ...b, ...data } : b
+            );
+          }
+        ),
+        updateMany: vi.fn(
+          async ({
+            where,
+            data,
+          }: {
+            where: { id: { in: string[] } };
+            data: Record<string, unknown>;
+          }) => {
+            w.availabilityBlocks = w.availabilityBlocks.map((b) =>
+              where.id.in.includes(b["id"] as string) ? { ...b, ...data } : b
+            );
+            return { count: where.id.in.length };
+          }
+        ),
+      },
+      availabilityBlockTable: {
+        createMany: vi.fn(
+          async ({ data }: { data: { blockId: string; tableId: string; venueId: string }[] }) => {
+            w.blockTables = [...w.blockTables, ...data];
+          }
+        ),
+        deleteMany: vi.fn(async ({ where }: { where: { blockId?: string | { in: string[] } } }) => {
+          const ids =
+            typeof where.blockId === "string" ? [where.blockId] : (where.blockId?.in ?? []);
+          w.blockTables = w.blockTables.filter((t) => !ids.includes(t.blockId));
+          return { count: 1 };
+        }),
+      },
+      floorPlanSection: { findMany: vi.fn(async () => []) },
+      table: {
+        findMany: vi.fn(async ({ where }: { where?: { isActive?: boolean } } = {}) =>
+          [
+            { id: "t-1", isActive: true },
+            { id: "t-2", isActive: true },
+            { id: "t-3", isActive: false },
+          ].filter((t) => where?.isActive === undefined || t.isActive === where.isActive)
+        ),
+      },
+      availabilityChange: {
+        findFirst: vi.fn(
+          async ({ where }: { where: { inverse?: { path?: string[]; equals?: unknown } } }) => {
+            const path = where.inverse?.path;
+            const wanted = where.inverse?.equals;
+            if (!path) return w.changes.at(-1) ?? null;
+            return (
+              [...w.changes].reverse().find((c) => {
+                let cur: unknown = c.inverse;
+                for (const key of path) {
+                  cur = (cur as Record<string, unknown> | undefined)?.[key];
+                }
+                return cur === wanted;
+              }) ?? null
+            );
+          }
+        ),
+        findMany: vi.fn(async () => []),
+        create: vi.fn(async ({ data }: { data: WorldV2["changes"][number] }) => {
+          const change = { ...data, id: `chg-${w.changes.length + 1}` };
+          w.changes = [...w.changes, change];
+          return { id: change.id };
+        }),
+      },
+    };
+    const client = {
+      $transaction: vi.fn(async (work: (t: unknown) => Promise<unknown>) => {
+        const snapshot = structuredClone(w);
+        try {
+          return await work(tx);
+        } catch (error) {
+          Object.assign(w, snapshot);
+          throw error;
+        }
+      }),
+    } as never;
+    return { client, tx };
+  }
+
+  it("writes pause_online, stop_window, and block_tables as V2 AvailabilityBlocks(source='tonight') and ends them cleanly", async () => {
+    const w = worldV2();
+    const { client } = fakeClientV2(w);
+
+    const pause = await setTonight(
+      { venueId: "v", caller: HOST, body: body({ type: "pause_online" }), now: NOW },
+      client
+    );
+    expect(pause.kind).toBe("saved");
+    expect(w.availabilityBlocks[0]).toMatchObject({
+      id: "t-new",
+      targetKind: "channel",
+      channels: ["online"],
+      source: "tonight",
+      expiresAt: new Date(MIDNIGHT_AFTER),
+    });
+
+    const tbl = await setTonight(
+      {
+        venueId: "v",
+        caller: MANAGER,
+        body: body(
+          { type: "block_tables", tableIds: ["t-1", "t-2"] },
+          { expectedVersion: 5, ruleId: "t-tbl" }
+        ),
+        now: NOW,
+      },
+      client
+    );
+    expect(tbl.kind).toBe("saved");
+    expect(w.blockTables).toEqual([
+      { blockId: "t-tbl", tableId: "t-1", venueId: "v" },
+      { blockId: "t-tbl", tableId: "t-2", venueId: "v" },
+    ]);
+
+    const ended = await endTonight(
+      { venueId: "v", ruleId: "t-tbl", caller: HOST, now: NOW },
+      client
+    );
+    expect(ended).toMatchObject({ kind: "ended", result: { version: 7 } });
+    expect(w.availabilityBlocks.find((b) => b["id"] === "t-tbl")?.["deletedAt"]).not.toBeNull();
+  });
+
+  it("overlays pacing in place onto an existing different_hours exception and restores cleanly on endTonight", async () => {
+    const w = worldV2();
+    const customServices = {
+      version: 1,
+      services: [
+        {
+          venueServiceId: "vs-dinner",
+          opensAt: 900,
+          lastSeatingAt: 1140,
+          closesAt: 1260,
+          seating: { version: 1, interval: 15 },
+          bookingTypes: ["online", "phone"],
+        },
+      ],
+    };
+    w.dateExceptions = [
+      {
+        id: "exc-custom",
+        venueId: "v",
+        kind: "different_hours",
+        startsOn: new Date(`${TODAY}T00:00:00.000Z`),
+        endsOn: new Date(`${TODAY}T00:00:00.000Z`),
+        services: customServices,
+        pacingCap: null,
+        bookingOpensAt: null,
+        source: "manual",
+        holidayKey: null,
+        guestMessage: "Special menu",
+        staffNote: null,
+        expiresAt: null,
+        deletedAt: null,
+      },
+    ];
+    const { client } = fakeClientV2(w);
+
+    const saved = await setTonight(
+      {
+        venueId: "v",
+        caller: HOST,
+        body: body({ type: "pacing", covers: 10 }, { ruleId: "t-pace" }),
+        now: NOW,
+      },
+      client
+    );
+    expect(saved).toMatchObject({ kind: "saved", result: { ruleId: "exc-custom", version: 5 } });
+    expect(w.dateExceptions).toHaveLength(1);
+    expect(w.dateExceptions[0]).toMatchObject({
+      id: "exc-custom",
+      kind: "different_hours",
+      services: customServices,
+      pacingCap: 10,
+      source: "manual",
+    });
+
+    const ended = await endTonight(
+      { venueId: "v", ruleId: "exc-custom", caller: HOST, now: NOW },
+      client
+    );
+    expect(ended).toMatchObject({ kind: "ended", result: { version: 6 } });
+    expect(w.dateExceptions[0]).toMatchObject({
+      id: "exc-custom",
+      kind: "different_hours",
+      services: customServices,
+      pacingCap: null,
+      deletedAt: null,
+    });
+  });
+
+  it("materializes a use_schedule exception for Tonight pacing and restores use_schedule on endTonight", async () => {
+    const w = worldV2();
+    w.dateExceptions = [
+      {
+        id: "exc-sched",
+        venueId: "v",
+        kind: "use_schedule",
+        startsOn: new Date(`${TODAY}T00:00:00.000Z`),
+        endsOn: new Date(`${TODAY}T00:00:00.000Z`),
+        scheduleId: "ws-hol",
+        services: null,
+        pacingCap: null,
+        bookingOpensAt: null,
+        source: "manual",
+        holidayKey: null,
+        guestMessage: null,
+        staffNote: null,
+        expiresAt: null,
+        deletedAt: null,
+      },
+    ];
+    const { client } = fakeClientV2(w);
+
+    const saved = await setTonight(
+      {
+        venueId: "v",
+        caller: HOST,
+        body: body({ type: "pacing", covers: 8 }, { ruleId: "t-pace" }),
+        now: NOW,
+      },
+      client
+    );
+    expect(saved).toMatchObject({ kind: "saved", result: { ruleId: "exc-sched", version: 5 } });
+    expect(w.dateExceptions[0]).toMatchObject({
+      id: "exc-sched",
+      kind: "different_hours",
+      pacingCap: 8,
+      services: {
+        version: 1,
+        services: [expect.objectContaining({ venueServiceId: "vs-dinner", opensAt: 960 })],
+      },
+    });
+
+    const ended = await endTonight(
+      { venueId: "v", ruleId: "exc-sched", caller: HOST, now: NOW },
+      client
+    );
+    expect(ended).toMatchObject({ kind: "ended", result: { version: 6 } });
+    expect(w.dateExceptions[0]).toMatchObject({
+      id: "exc-sched",
+      kind: "use_schedule",
+      scheduleId: "ws-hol",
+      deletedAt: null,
+    });
+  });
+
+  it("refuses Tonight pacing on a closed DateException with invalid day_closed", async () => {
+    const w = worldV2();
+    w.dateExceptions = [
+      {
+        id: "exc-closed",
+        venueId: "v",
+        kind: "closed",
+        startsOn: new Date(`${TODAY}T00:00:00.000Z`),
+        endsOn: new Date(`${TODAY}T00:00:00.000Z`),
+        services: null,
+        pacingCap: null,
+        bookingOpensAt: null,
+        source: "manual",
+        holidayKey: null,
+        guestMessage: null,
+        staffNote: null,
+        expiresAt: null,
+        deletedAt: null,
+      },
+    ];
+    const { client } = fakeClientV2(w);
+
+    const res = await setTonight(
+      {
+        venueId: "v",
+        caller: HOST,
+        body: body({ type: "pacing", covers: 8 }, { ruleId: "t-pace" }),
+        now: NOW,
+      },
+      client
+    );
+    expect(res).toMatchObject({
+      kind: "invalid",
+      issues: [expect.objectContaining({ code: "day_closed" })],
+    });
+    expect(w.version).toBe(4);
+  });
+
+  it("delegates close_early to createClosureV2, subsuming overlapping Tonight stop_window blocks but leaving manual blocks", async () => {
+    const w = worldV2();
+    w.availabilityBlocks = [
+      {
+        id: "blk-tonight-stop",
+        venueId: "v",
+        targetKind: "venue",
+        venueServiceId: null,
+        channels: [],
+        sectionId: null,
+        startsOn: new Date(`${TODAY}T00:00:00.000Z`),
+        endsOn: new Date(`${TODAY}T00:00:00.000Z`),
+        repeatWeekdays: [],
+        excludedDates: [],
+        window: { version: 1, from: 1260, to: 1320 },
+        source: "tonight",
+        expiresAt: new Date(MIDNIGHT_AFTER),
+        guestMessage: null,
+        staffNote: null,
+        deletedAt: null,
+      },
+      {
+        id: "blk-manual-stop",
+        venueId: "v",
+        targetKind: "venue",
+        venueServiceId: null,
+        channels: [],
+        sectionId: null,
+        startsOn: new Date(`${TODAY}T00:00:00.000Z`),
+        endsOn: new Date(`${TODAY}T00:00:00.000Z`),
+        repeatWeekdays: [],
+        excludedDates: [],
+        window: { version: 1, from: 1260, to: 1320 },
+        source: "manual",
+        expiresAt: null,
+        guestMessage: null,
+        staffNote: null,
+        deletedAt: null,
+      },
+    ];
+    const { client } = fakeClientV2(w);
+    const createClosureV2Mock = vi.fn(async () => ({
+      kind: "saved" as const,
+      result: {
+        ruleId: "t-close",
+        version: 5,
+        changeId: "chg-close",
+        outcomes: { cancel: 1, move: 0, keep_notify: 0, keep_silent: 0 },
+      },
+      postCommit: null,
+    }));
+
+    const outcome = await setTonight(
+      {
+        venueId: "v",
+        caller: MANAGER,
+        body: body({ type: "close_early", closeAt: 1200 }, { ruleId: "t-close" }),
+        now: NOW,
+      },
+      client,
+      { createClosure: vi.fn() as never, createClosureV2: createClosureV2Mock as never }
+    );
+
+    expect(outcome).toMatchObject({
+      kind: "saved",
+      result: { ruleId: "t-close", serviceDate: TODAY, expiresAt: MIDNIGHT_AFTER },
+    });
+    expect(createClosureV2Mock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        allowSubsumedTonightRemovals: true,
+        body: expect.objectContaining({
+          target: {
+            kind: "block",
+            block: expect.objectContaining({
+              id: "t-close",
+              targetKind: "venue",
+              source: "tonight",
+              window: { version: 1, from: 1200, to: 2880 },
+            }),
+          },
+          alongside: expect.objectContaining({
+            removeBlocks: ["blk-tonight-stop"],
+          }),
+        }),
+      }),
+      client
+    );
+  });
+});

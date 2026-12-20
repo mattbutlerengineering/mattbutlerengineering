@@ -1,0 +1,285 @@
+import { describe, expect, it } from "vitest";
+import type { AvailabilityConfigV2, DateException, AvailabilityBlock } from "@mbe/types";
+import {
+  applyChangesV2,
+  createJudgeV2,
+  currentServiceDateV2,
+  diffDaysV2,
+  expandSectionBlocks,
+  judgeV2,
+  listSlotsV2,
+  rebookOffersV2,
+  stillClosedAfterReopenV2,
+  traceDayV2,
+  type BookingSnapshotV2,
+} from "../index.js";
+
+function baseConfig(overrides: Partial<AvailabilityConfigV2> = {}): AvailabilityConfigV2 {
+  return {
+    venueServices: [{ id: "vs-dinner", name: "Dinner", position: 0, archivedAt: null }],
+    weeklySchedules: [{ id: "ws-default", name: "Default", isDefault: true, archivedAt: null }],
+    weeklyScheduleServices: [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
+      id: `wss-${weekday}`,
+      weeklyScheduleId: "ws-default",
+      venueServiceId: "vs-dinner",
+      weekday,
+      opensAt: 1020, // 17:00
+      lastSeatingAt: 1200, // 20:00
+      closesAt: 1320, // 22:00
+      seating: { version: 1 as const, interval: 60 },
+      bookingTypes: ["online", "phone"] as ("online" | "phone")[],
+    })),
+    dateExceptions: [],
+    availabilityBlocks: [],
+    availabilityBlockTables: [],
+    ...overrides,
+  };
+}
+
+function makeSnapshot(config: AvailabilityConfigV2 = baseConfig()): BookingSnapshotV2 {
+  return {
+    timezone: "UTC",
+    config: {
+      ...config,
+      availabilityBlocks: expandSectionBlocks(config.availabilityBlocks, new Map()),
+    },
+    tables: [
+      {
+        id: "t1",
+        name: "T1",
+        capacity: 4,
+        minCovers: 1,
+        maxCovers: 4,
+        isActive: true,
+        priority: 1,
+      },
+    ],
+    reservations: [],
+    holds: [],
+    settings: {
+      defaultReservationDuration: 90,
+      maxPartySize: 6,
+      pacingRules: [{ timeWindowMinutes: 60, maxCoversPerSlot: 10 }],
+    },
+  };
+}
+
+describe("engine-v2", () => {
+  const now = new Date("2026-11-01T12:00:00.000Z");
+
+  it("listSlotsV2 lists open seatings and respects blocks and closed exceptions", () => {
+    const snap = makeSnapshot(
+      baseConfig({
+        availabilityBlocks: [
+          {
+            id: "blk-1",
+            targetKind: "venue",
+            startsOn: "2026-11-02",
+            endsOn: "2026-11-02",
+            repeatWeekdays: [],
+            excludedDates: [],
+            window: { version: 1, from: 1080, to: 1140 }, // blocks 18:00
+            source: "manual",
+          },
+        ],
+      })
+    );
+    const slots = listSlotsV2(snap, "2026-11-02", 2, "online", now);
+    expect(slots.map((s) => s.minute)).toEqual([1020, 1140, 1200]);
+    expect(slots.every((s) => s.available)).toBe(true);
+  });
+
+  it("judgeV2 and createJudgeV2 enforce closed days, table blocks, and pacing caps", () => {
+    const snap = makeSnapshot(
+      baseConfig({
+        dateExceptions: [
+          {
+            id: "exc-pace",
+            kind: "different_hours",
+            startsOn: "2026-11-02",
+            endsOn: "2026-11-02",
+            services: null,
+            pacingCap: 2,
+            source: "tonight",
+          },
+        ],
+        availabilityBlocks: [
+          {
+            id: "blk-tbl",
+            targetKind: "table",
+            tableIds: ["t1"],
+            startsOn: "2026-11-03",
+            endsOn: "2026-11-03",
+            repeatWeekdays: [],
+            excludedDates: [],
+            window: null,
+            source: "manual",
+          },
+        ],
+      })
+    );
+    const cached = createJudgeV2(snap);
+    // Party of 4 exceeds Tonight pacingCap=2
+    const paced = judgeV2(
+      snap,
+      { start: new Date("2026-11-02T17:00:00.000Z"), partySize: 4, channel: "phone" },
+      now
+    );
+    expect(paced).toEqual({ kind: "soft", limits: ["pacing"] });
+    expect(
+      cached(
+        {
+          start: new Date("2026-11-03T17:00:00.000Z"),
+          partySize: 2,
+          channel: "phone",
+          tableId: "t1",
+        },
+        now
+      )
+    ).toEqual({ kind: "hard", reason: "table_blocked" });
+  });
+
+  it("traceDayV2 explains removed times and maps V2 layers to wire layers", () => {
+    const snap = makeSnapshot(
+      baseConfig({
+        availabilityBlocks: [
+          {
+            id: "blk-chan",
+            targetKind: "channel",
+            channels: ["online"],
+            startsOn: "2026-11-02",
+            endsOn: "2026-11-02",
+            repeatWeekdays: [],
+            excludedDates: [],
+            window: null,
+            source: "pause",
+          },
+        ],
+      })
+    );
+    const trace = traceDayV2(snap, "2026-11-02", { partySize: 2, now, channel: "online" });
+    expect(trace.times.length).toBeGreaterThan(0);
+    expect(
+      trace.times.every((t) => t.outcome === "removed" && t.reason?.code === "booking_paused")
+    ).toBe(true);
+    expect(trace.day.explanation.some((l) => l.kind === "schedule")).toBe(true);
+    expect(trace.day.explanation.some((l) => l.kind === "closure")).toBe(true);
+  });
+
+  it("currentServiceDateV2 returns yesterday during a past-midnight service", () => {
+    const config = baseConfig({
+      weeklyScheduleServices: [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
+        id: `wss-${weekday}`,
+        weeklyScheduleId: "ws-default",
+        venueServiceId: "vs-dinner",
+        weekday,
+        opensAt: 1320, // 22:00
+        lastSeatingAt: 1500, // 01:00
+        closesAt: 1560, // 02:00
+        seating: { version: 1 as const, interval: 30 },
+        bookingTypes: ["online", "phone"] as ("online" | "phone")[],
+      })),
+    });
+    const snap = makeSnapshot(config);
+    expect(currentServiceDateV2(snap, new Date("2026-11-02T00:30:00.000Z"))).toBe("2026-11-01");
+  });
+
+  it("diffDaysV2 reports added and removed seating minutes", () => {
+    const before = makeSnapshot();
+    const after = makeSnapshot(
+      baseConfig({
+        dateExceptions: [
+          {
+            id: "exc-closed",
+            kind: "closed",
+            startsOn: "2026-11-02",
+            endsOn: "2026-11-02",
+            source: "manual",
+          },
+        ],
+      })
+    );
+    const diffs = diffDaysV2(before, after, ["2026-11-02", "2026-11-03"], {
+      partySize: 2,
+      channel: "online",
+      now,
+    });
+    expect(diffs[0]).toEqual({
+      serviceDate: "2026-11-02",
+      added: [],
+      removed: [1020, 1080, 1140, 1200],
+    });
+    expect(diffs[1]).toEqual({ serviceDate: "2026-11-03", added: [], removed: [] });
+  });
+
+  it("rebookOffersV2 returns up to 3 nearest offers across days", () => {
+    const snap = makeSnapshot();
+    const res = rebookOffersV2(
+      snap,
+      { startTime: new Date("2026-11-02T18:00:00.000Z"), partySize: 2 },
+      now
+    );
+    expect(res.kind).toBe("offers");
+    if (res.kind === "offers") {
+      expect(res.slots).toHaveLength(3);
+      expect(res.slots.every((s) => s.start.toISOString() !== "2026-11-02T18:00:00.000Z")).toBe(
+        true
+      );
+    }
+  });
+
+  it("applyChangesV2 archives removed schedules/services and updates block join rows", () => {
+    const next = applyChangesV2(
+      baseConfig(),
+      {
+        upsert: {
+          availabilityBlocks: [
+            {
+              id: "blk-t1",
+              targetKind: "table",
+              tableIds: ["t1"],
+              startsOn: "2026-11-05",
+              endsOn: "2026-11-05",
+              repeatWeekdays: [],
+              excludedDates: [],
+              window: null,
+              source: "manual",
+            },
+          ],
+        },
+        remove: { venueServices: ["vs-dinner"] },
+      },
+      "2026-11-01T12:00:00.000Z"
+    );
+    expect(next.venueServices[0]?.archivedAt).toBe("2026-11-01T12:00:00.000Z");
+    expect(next.availabilityBlockTables).toEqual([{ blockId: "blk-t1", tableId: "t1" }]);
+  });
+
+  it("stillClosedAfterReopenV2 detects broader enclosing closures", () => {
+    const exc: DateException = {
+      id: "exc-day",
+      kind: "closed",
+      startsOn: "2026-11-05",
+      endsOn: "2026-11-05",
+      source: "manual",
+    };
+    const blk: AvailabilityBlock = {
+      id: "blk-svc",
+      targetKind: "service",
+      venueServiceId: "vs-dinner",
+      startsOn: "2026-11-05",
+      endsOn: "2026-11-05",
+      repeatWeekdays: [],
+      excludedDates: [],
+      window: null,
+      source: "manual",
+    };
+    const overlap = stillClosedAfterReopenV2(
+      { dateExceptions: [exc], availabilityBlocks: [blk] },
+      { kind: "block", block: blk },
+      "2026-11-01"
+    );
+    expect(overlap.everyDate).toBe(true);
+    expect(overlap.by.map((b) => b.ruleId)).toEqual(["exc-day"]);
+  });
+});

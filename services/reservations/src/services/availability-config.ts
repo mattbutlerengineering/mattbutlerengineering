@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { addDays, resolveDay, type ConfigIssue } from "@mbe/availability";
+import { addDays, expandSectionRules, resolveDay, type ConfigIssue } from "@mbe/availability";
 import { CONFLICT_CHANGES_MAX } from "@mbe/types";
 import type {
   AvailabilityChangeDetail,
@@ -44,6 +44,13 @@ import { loadDateRuleIds } from "./date-rule-ids.js";
 import { loadSectionIndex, type SectionIndex } from "./section-index.js";
 import { NOT_BOOKED_STATUSES } from "./slot-rules.js";
 import type { V2RowDb } from "./availability-fold-migration.js";
+import { isV2ReadEnabled } from "./availability-snapshot-shared.js";
+import { projectV2ToV1 } from "./availability-project-v2-to-v1.js";
+import {
+  hasV2WriteDelegates,
+  listAvailabilityDaysV2,
+  loadConfigStateV2,
+} from "./availability-config-v2.js";
 
 /**
  * The availability config store (docs/features/venue-availability/
@@ -100,12 +107,38 @@ function legacyIds(venueId: string): () => string {
   return () => `${venueId}-legacy-${++n}`;
 }
 
+function projectStateV2ToV1(
+  stateV2: NonNullable<Awaited<ReturnType<typeof loadConfigStateV2>>>
+): ConfigState {
+  const expand = (cfg: typeof stateV2.stored) => {
+    const v1 = projectV2ToV1(cfg);
+    return {
+      ...v1,
+      dateRules: expandSectionRules(v1.dateRules, stateV2.sectionMembership),
+    };
+  };
+  return {
+    stored: expand(stateV2.stored),
+    effective: expand(stateV2.effective),
+    source: stateV2.source,
+    ...(stateV2.legacyNotes ? { legacyNotes: stateV2.legacyNotes } : {}),
+    ...(stateV2.legacyProblem ? { legacyProblem: stateV2.legacyProblem } : {}),
+    version: stateV2.version,
+    timezone: stateV2.timezone,
+    operatingHours: stateV2.operatingHours,
+  };
+}
+
 export async function loadConfigState(
   db: StoreDb,
   venueId: string,
   now: Date,
   trace?: StepTrace
 ): Promise<ConfigState | null> {
+  if (isV2ReadEnabled() && hasV2WriteDelegates(db)) {
+    const stateV2 = await loadConfigStateV2(db, venueId, now, trace);
+    return stateV2 ? projectStateV2ToV1(stateV2) : null;
+  }
   const timed = <T>(step: "venueLoad" | "storedConfigLoad", fn: () => Promise<T>): Promise<T> =>
     trace ? trace.time(step, fn) : fn();
   const [venue, stored] = await Promise.all([
@@ -225,6 +258,21 @@ export async function listAvailabilityDays(
   now: Date,
   client: StoreClient = prisma
 ): Promise<AvailabilityDaySummary[] | null> {
+  if (isV2ReadEnabled()) {
+    const days = await inVenueTransaction(client, venueId, async (tx) => {
+      if (hasV2WriteDelegates(tx)) return null;
+      const state = await loadConfigState(tx, venueId, now);
+      if (!state) return undefined;
+      const snapshot = { timezone: state.timezone, config: state.effective };
+      const out: AvailabilityDaySummary[] = [];
+      for (let date = from; date <= to; date = addDays(date, 1)) {
+        out.push(summarizeDay(state.effective, resolveDay(snapshot, date)));
+      }
+      return out;
+    });
+    if (days !== null) return days ?? null;
+    return listAvailabilityDaysV2(venueId, from, to, now, client);
+  }
   const state = await readState(client, venueId, now);
   if (!state) return null;
   const snapshot = { timezone: state.timezone, config: state.effective };

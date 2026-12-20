@@ -1,4 +1,4 @@
-import { projectLegacyOperatingHours } from "@mbe/availability";
+import { addDays, foldV1ToV2, projectLegacyOperatingHours } from "@mbe/availability";
 import type {
   AvailabilityChangeDetail,
   AvailabilityConfig,
@@ -23,6 +23,15 @@ import {
   isV2DualWriteEnabled,
   syncVenueV1ToV2InTransaction,
 } from "./availability-fold-migration.js";
+import { isV2ReadEnabled } from "./availability-snapshot-shared.js";
+import { projectV2ToV1 } from "./availability-project-v2-to-v1.js";
+import {
+  commitSaveV2,
+  getAvailabilityConfigV2,
+  hasV2WriteDelegates,
+  previewAvailabilityConfigV2,
+  saveAvailabilityConfigV2,
+} from "./availability-config-v2.js";
 import {
   conflictIssue,
   detailData,
@@ -273,17 +282,85 @@ export async function saveAvailabilityConfig(
   client: StoreClient = prisma
 ): Promise<SaveOutcome> {
   const { venueId, actorId, actorName, actedVia, body, now } = input;
-  return inAvailabilityTransaction<SavedChange, SaveOutcome>(client, venueId, (tx) =>
-    commitSave(
-      tx,
-      { venueId, actorId, actorName, actedVia, version: { expected: body.expectedVersion }, now },
-      async () => ({
-        changes: body.changes,
-        scopeConflicts: body.scopeConflicts,
-        kind: "config",
-      })
-    )
+  const outcome = await inAvailabilityTransaction<SavedChange, SaveOutcome>(
+    client,
+    venueId,
+    (tx) => {
+      if (isV2ReadEnabled() && hasV2WriteDelegates(tx)) {
+        return commitSaveV2(
+          tx,
+          {
+            venueId,
+            actorId,
+            actorName,
+            actedVia,
+            version: { expected: body.expectedVersion },
+            now,
+          },
+          async (stateV2) => {
+            const [tables, sections, ruleIds] = await Promise.all([
+              tx.table.findMany({ where: { venueId }, select: { id: true } }),
+              loadSectionIndex(tx, venueId),
+              loadDateRuleIds(tx, venueId),
+            ]);
+            const today = civilDateIn(now, stateV2.timezone);
+            const bookings = await futureBookings(tx, venueId, today, now);
+            const projectedState: ConfigState = {
+              stored: projectV2ToV1(stateV2.stored),
+              effective: projectV2ToV1(stateV2.effective),
+              source: stateV2.source,
+              version: stateV2.version,
+              timezone: stateV2.timezone,
+              operatingHours: stateV2.operatingHours,
+            };
+            const v1Plan = planSave({
+              state: projectedState,
+              body,
+              bookings,
+              tableIds: new Set(tables.map((t) => t.id)),
+              sections,
+              ruleIds,
+              now,
+            });
+            if (v1Plan.kind !== "write") return refuse(v1Plan);
+            const folded = foldV1ToV2(v1Plan.next, {
+              today,
+              horizonEnd: addDays(today, 366),
+              nowIso: now.toISOString(),
+            }).config;
+            return {
+              next: folded,
+              kind: "config",
+              validate: "full",
+              // Stranding was checked above on the exact V1 draft.
+              stranded: "caller",
+            };
+          }
+        );
+      }
+      return commitSave(
+        tx,
+        { venueId, actorId, actorName, actedVia, version: { expected: body.expectedVersion }, now },
+        async () => ({
+          changes: body.changes,
+          scopeConflicts: body.scopeConflicts,
+          kind: "config",
+        })
+      );
+    }
   );
+  // V1 wire adapter compatibility: map V2 table names in id_taken issues back to V1 path names.
+  if (outcome.kind === "invalid") {
+    return {
+      kind: "invalid",
+      issues: outcome.issues.map((issue) =>
+        issue.code === "id_taken" && issue.path.startsWith("weeklySchedules[")
+          ? { ...issue, path: issue.path.replace(/^weeklySchedules\[/, "schedules[") }
+          : issue
+      ),
+    };
+  }
+  return outcome;
 }
 
 /** The store as a domain-service record, for the `buildApp({ services })` seam. */
@@ -292,7 +369,10 @@ export const availabilityConfigService = {
   traceDay: traceAvailabilityDay,
   walkRequest: walkAvailabilityRequest,
   get: getAvailabilityConfig,
+  getV2: getAvailabilityConfigV2,
   listDays: listAvailabilityDays,
   save: saveAvailabilityConfig,
+  saveV2: saveAvailabilityConfigV2,
   preview: previewAvailabilityConfig,
+  previewV2: previewAvailabilityConfigV2,
 };

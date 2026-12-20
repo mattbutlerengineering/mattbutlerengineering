@@ -1,4 +1,5 @@
 import type { Reservation } from "@mbe/types";
+import { outcomeOwnerWhere } from "./closure-outcome-link.js";
 import { prisma } from "./database.js";
 import { toReservation } from "./serializers.js";
 import { runWithVenueContext } from "./venue-context-store.js";
@@ -22,8 +23,7 @@ export async function loadClosureChanges(
   const outcomes = await runWithVenueContext(venueId, () =>
     prisma.closureOutcome.findMany({
       where: {
-        venueId,
-        dateRuleId: ruleId,
+        ...outcomeOwnerWhere(venueId, ruleId),
         action: { in: ["cancel", "move"] },
         id: { notIn: [...carried] },
       },
