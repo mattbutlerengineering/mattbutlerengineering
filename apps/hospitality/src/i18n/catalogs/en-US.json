@@ -2448,6 +2448,17 @@
         "busy": "The assistant is busy right now. Wait a minute, then try again.",
         "failed": "I couldn't finish that reply. Try again, or ask for less at once."
       }
+    },
+    "handoff": {
+      "openQueue": "Open shift queue",
+      "defaultReason": "Shift handoff",
+      "defaultSummary": "Handing off this active chat thread to the shift team.",
+      "defaultNextStep": "Review the note and follow up with the guest or floor team.",
+      "queueTitle": "Shift handoffs ({{count}})",
+      "statusOpen": "Open",
+      "statusClaimed": "Claimed",
+      "claim": "Claim",
+      "resolve": "Resolve"
     }
   },
   "availabilitySpecial": {

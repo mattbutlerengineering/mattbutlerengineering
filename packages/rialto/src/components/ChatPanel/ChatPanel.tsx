@@ -18,7 +18,7 @@ import { PlanPreview } from "../PlanPreview/PlanPreview.js";
 import { ResourceCard } from "./ResourceCard.js";
 import { UndoToast } from "../UndoToast/UndoToast.js";
 import { ContextChip } from "../ContextChip/ContextChip.js";
-import { HandoffCard, type HandoffPhase } from "./HandoffCard.js";
+import { HandoffCard, type HandoffConfirmOverrides, type HandoffPhase } from "./HandoffCard.js";
 import { ReplyFeedback } from "./ReplyFeedback.js";
 import { useReplyFeedback } from "./useReplyFeedback.js";
 import { useReplyAnnouncement } from "./useReplyAnnouncement.js";
@@ -302,7 +302,8 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
     voiceInput,
     (phrase) =>
       setInputValue((current) => (current.trim() ? `${current.trimEnd()} ${phrase}` : phrase)),
-    handedOff
+    handedOff,
+    locale
   );
   // Keyed by label: moving to another record shares that screen afresh.
   const [removedLabel, setRemovedLabel] = useState<string | null>(null);
@@ -483,20 +484,33 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
   // user has already moved on can't resurrect handoffPhase (#12368).
   const handoffGenerationRef = useRef(0);
 
-  const handleHandoffConfirm = useCallback(() => {
-    if (!onHandoff || !handoffDraft) return;
-    const { reason, summary, suggestedNextStep } = handoffDraft;
-    const generation = handoffGenerationRef.current;
-    setHandoffPhase("sending");
-    onHandoff({ reason, summary, suggestedNextStep }).then(
-      () => {
-        if (handoffGenerationRef.current === generation) setHandoffPhase("waiting");
-      },
-      () => {
-        if (handoffGenerationRef.current === generation) setHandoffPhase("failed");
-      }
-    );
-  }, [onHandoff, handoffDraft]);
+  const handleHandoffConfirm = useCallback(
+    (overrides?: HandoffConfirmOverrides) => {
+      if (!onHandoff || !handoffDraft) return;
+      const { reason, summary, suggestedNextStep, pendingActions } = handoffDraft;
+      const generation = handoffGenerationRef.current;
+      setHandoffPhase("sending");
+      onHandoff({
+        reason,
+        summary,
+        suggestedNextStep,
+        ...(pendingActions && pendingActions.length > 0 ? { pendingActions } : {}),
+        ...(overrides?.recipientId !== undefined ? { recipientId: overrides.recipientId } : {}),
+        ...(overrides?.recipientLabel !== undefined
+          ? { recipientLabel: overrides.recipientLabel }
+          : {}),
+        ...(overrides?.note !== undefined ? { note: overrides.note } : {}),
+      }).then(
+        () => {
+          if (handoffGenerationRef.current === generation) setHandoffPhase("waiting");
+        },
+        () => {
+          if (handoffGenerationRef.current === generation) setHandoffPhase("failed");
+        }
+      );
+    },
+    [onHandoff, handoffDraft]
+  );
 
   const handleNewChat = useCallback(() => {
     setProposalEdits({});

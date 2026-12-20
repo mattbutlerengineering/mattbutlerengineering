@@ -208,6 +208,7 @@ function buildRoster(): { roster: RosterEntry[]; transportClassName: string } {
     { name: "feedback", instance: api.feedback },
     { name: "chatConversations", instance: api.chatConversations },
     { name: "preServiceNudges", instance: api.preServiceNudges },
+    { name: "chatHandoffs", instance: api.chatHandoffs },
     { name: "agentMemory", instance: api.agentMemory },
     { name: "agentAutonomy", instance: api.agentAutonomy },
     { name: "events", instance: api.events },

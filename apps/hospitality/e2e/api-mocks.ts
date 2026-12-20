@@ -743,6 +743,10 @@ export async function mockApi(page: Page): Promise<SseMock> {
   route(/\/api\/gen\/pre-service-nudges(\?.*)?$/, (route) =>
     jsonOk(route, { serviceKey: null, nudges: [], suppressedSignals: [] })
   );
+  // Teammate shift handoffs (#12606): ChatPage fetches open handoffs on mount.
+  route(/\/api\/gen\/handoffs(\/[^?]*)?(\?.*)?$/, (route) =>
+    route.request().method() === "GET" ? jsonOk(route, []) : route.fulfill({ status: 204 })
+  );
   // Staff chat memory notes (#12055): SettingsPage fetches these on mount.
   route(/\/api\/gen\/memory(\/[^?]*)?(\?.*)?$/, (route) =>
     route.request().method() === "GET" ? jsonOk(route, []) : route.fulfill({ status: 204 })

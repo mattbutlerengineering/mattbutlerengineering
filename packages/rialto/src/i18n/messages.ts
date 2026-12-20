@@ -287,6 +287,14 @@ export interface RialtoMessages {
   readonly handoffTitle: string;
   /** ChatPanel handoff card label for why the conversation is handed off. */
   readonly handoffReason: string;
+  /** ChatPanel handoff card label for recipient selector. */
+  readonly handoffRecipient: string;
+  /** ChatPanel handoff card label for optional shift note. */
+  readonly handoffNote: string;
+  /** ChatPanel handoff card placeholder for optional shift note. */
+  readonly handoffNotePlaceholder: string;
+  /** ChatPanel handoff card label for pending actions list. */
+  readonly handoffPendingActions: string;
   /** ChatPanel handoff card label for the AI summary. */
   readonly handoffSummary: string;
   /** ChatPanel handoff card label for the suggested next step. */
@@ -649,6 +657,10 @@ export const enUS: RialtoMessages = {
   chatManageMemory: "Manage",
   handoffTitle: "Hand off to a manager?",
   handoffReason: "Reason",
+  handoffRecipient: "Hand off to",
+  handoffNote: "Shift note (optional)",
+  handoffNotePlaceholder: "Add context for your teammate…",
+  handoffPendingActions: "Pending actions",
   handoffSummary: "Summary",
   handoffNextStep: "Suggested next step",
   handoffConfirm: "Hand off",

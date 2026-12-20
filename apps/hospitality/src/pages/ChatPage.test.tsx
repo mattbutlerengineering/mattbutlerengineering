@@ -28,6 +28,17 @@ vi.mock("../hooks/useRefreshingChatStream.js", () => ({
   useRefreshingChatStream: () => vi.fn(),
 }));
 
+vi.mock("../hooks/useChatHandoff.js", () => ({
+  useChatHandoffPanel: () => ({
+    handoffDraft: { recipients: [] },
+    onHandoff: vi.fn(),
+  }),
+}));
+
+vi.mock("../components/chat/OpenHandoffsBanner.js", () => ({
+  OpenHandoffsBanner: () => null,
+}));
+
 vi.mock("@mattbutlerengineering/rialto", () => ({
   StickerPeel: ({ children }: { children: React.ReactNode }) => <span>{children}</span>,
   ChatPanel: ({
