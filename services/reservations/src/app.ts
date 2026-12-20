@@ -667,6 +667,11 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
 }
 
 declare module "fastify" {
+  interface FastifyContextConfig {
+    /** Explicit marker for intentionally unauthenticated (e.g. token-gated) routes (ADR-068). */
+    public?: boolean;
+  }
+
   interface FastifyInstance {
     notificationPort: NotificationDispatcher;
     waitlistNotifier: WaitlistNotifier;

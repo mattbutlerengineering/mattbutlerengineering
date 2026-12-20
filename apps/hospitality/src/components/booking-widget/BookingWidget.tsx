@@ -394,6 +394,11 @@ export function BookingWidget({
                 ? data.paymentIntentSecret.clientSecret
                 : null
             }
+            existingIntentType={
+              data.paymentIntentSecret?.holdId === data.hold.id
+                ? (data.paymentIntentSecret.intentType ?? null)
+                : null
+            }
             onIntentCreated={actions.setPaymentIntentSecret}
             onBack={actions.goToGuestDetails}
             onCancel={actions.goToDateParty}

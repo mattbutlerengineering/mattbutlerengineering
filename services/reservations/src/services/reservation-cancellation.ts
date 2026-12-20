@@ -261,6 +261,76 @@ async function resolveHeldDeposit(
 }
 
 /**
+ * Resolves an already-captured (`applied`) deposit on cancellation (e.g., an immediately-captured
+ * Big Table event deposit). Staff cancels waive fees and refund in full; guest cancels evaluate
+ * the venue's cancellation policy. Idempotent when `postCaptureRefundCents` or Stripe ground
+ * truth already reflects the refund (#12878).
+ */
+async function resolveAppliedDeposit(
+  deposit: Deposit,
+  reservation: Reservation,
+  logger: FastifyBaseLogger,
+  initiator: CancelInitiator,
+  deposits: DepositService
+): Promise<ResolveDepositOutcome> {
+  if ((deposit.postCaptureRefundCents ?? 0) >= deposit.amountCents) {
+    return { ok: true, resolved: null };
+  }
+
+  let refundAmountCents: number;
+  if (initiator === "staff") {
+    refundAmountCents = deposit.amountCents;
+  } else {
+    const venuePolicy = reservation.venueId
+      ? await venueService.getPolicyById(reservation.venueId)
+      : null;
+    const policy =
+      venuePolicy?.freeCancellationHours != null
+        ? {
+            depositAmountCents: deposit.amountCents,
+            freeCancellationHours: venuePolicy.freeCancellationHours,
+            lateCancellationFeePercent: venuePolicy.lateCancellationFeePercent ?? null,
+            noShowFeePercent: venuePolicy.noShowFeePercent ?? null,
+          }
+        : null;
+    const feeResult = evaluateCancellationFee(policy, new Date(reservation.startTime), new Date());
+    if (feeResult.depositAction === "refund_full") {
+      refundAmountCents = deposit.amountCents;
+    } else if (feeResult.depositAction === "refund_partial") {
+      refundAmountCents = feeResult.refundAmountCents;
+    } else {
+      refundAmountCents = 0;
+    }
+  }
+
+  if (refundAmountCents <= 0) {
+    return { ok: true, resolved: null };
+  }
+
+  try {
+    const { refundedCents } = await deposits.refundCaptured(
+      deposit.id,
+      refundAmountCents,
+      "cancelRefund"
+    );
+    return refundedCents > 0
+      ? { ok: true, resolved: { depositId: deposit.id, stripeOp: "refund_partial" } }
+      : { ok: true, resolved: null };
+  } catch (err) {
+    return {
+      ok: false,
+      failure: classifyDepositFailure(
+        err,
+        reservation,
+        deposit.id,
+        logger,
+        "Failed to refund captured deposit on cancellation; aborting cancel to avoid ghost state"
+      ),
+    };
+  }
+}
+
+/**
  * Resolves the deposit associated with `reservation` — replaying a
  * `partial_refunded` retry from its persisted amounts, re-verifying a stuck
  * `forfeited`/`applied` capture against Stripe (#5722 R4/R5 MED-1), or
@@ -396,10 +466,15 @@ async function resolveDeposit(
       // below.
       return { ok: true, resolved: { depositId: deposit.id, stripeOp: "forfeit" } };
     }
-    // "succeeded": nothing moved THIS call (#5722 R5 LOW-3) — a lost
-    // status-write race after a prior attempt's own capture must surface as
-    // an ordinary conflict on the later status write, not a false
-    // manual-reconciliation alarm.
+    // "succeeded": for a captured (`applied`) deposit with refundable balance remaining (e.g., an
+    // immediately-captured Big Table deposit), refund according to staff waiver or guest policy.
+    // For a forfeited deposit (or one already fully refunded), nothing moved THIS call (#5722 R5 LOW-3).
+    if (
+      deposit.status === "applied" &&
+      (deposit.postCaptureRefundCents ?? 0) < deposit.amountCents
+    ) {
+      return resolveAppliedDeposit(deposit, reservation, logger, initiator, deposits);
+    }
     return { ok: true, resolved: null };
   }
 

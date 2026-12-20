@@ -31,11 +31,11 @@ const ROOT = resolve(__dirname, "../..");
  * `agent eval` occurrence to be immediately followed by the flag (word-bounded
  * so "run the agent evaluation suite" stays prose).
  */
-const ADAPTER_FLAG = "--adapter claude-cli";
+const ADAPTER_FLAG = "--adapter agy";
 const INVOCATION = "agent eval";
 const EXACT_INVOCATION = `node tools/cli/dist/index.js ${INVOCATION} ${ADAPTER_FLAG}`;
 /** An `agent eval` occurrence not immediately followed by the flag. */
-const UNFLAGGED_INVOCATION = /\bagent eval\b(?! --adapter claude-cli)/;
+const UNFLAGGED_INVOCATION = /\bagent eval\b(?! --adapter agy)/;
 
 const GUARDED_FILES = [
   "docs/routines/mbe-weekly-improve.md",
@@ -45,11 +45,11 @@ const GUARDED_FILES = [
 ];
 
 const WEEKLY_IMPROVE = "docs/routines/mbe-weekly-improve.md";
-const CLI_ADAPTER = "packages/agent-core/src/adapters/claude-cli-adapter.ts";
+const CLI_ADAPTER = "packages/agent-core/src/adapters/agy-adapter.ts";
 const EVAL_COMMAND = "tools/cli/src/commands/agent-eval.ts";
 
-/** Deterministic title the routine files (and dedupes on) when exit 2 happens under claude-cli. */
-const NO_RUN_ISSUE_TITLE = "ci-fix: weekly eval checkpoint did not run under claude-cli";
+/** Deterministic title the routine files (and dedupes on) when exit 2 happens under agy. */
+const NO_RUN_ISSUE_TITLE = "ci-fix: weekly eval checkpoint did not run under agy";
 /** The pre-fix clause that made the weekly non-run read as fine. */
 const SILENT_NO_OP_CLAUSE = "treat it as a silent no-op";
 /** Step 4's exit-0 clause for a task that ran and then failed (amendment 2026-09-29). */
@@ -98,21 +98,21 @@ describe("eval callers name the runnable adapter", () => {
 });
 
 describe("the adapter the callers name still exists in the code", () => {
-  it(`${CLI_ADAPTER} declares the "claude-cli" adapter name`, () => {
-    expect(read(CLI_ADAPTER)).toContain('readonly name = "claude-cli"');
+  it(`${CLI_ADAPTER} declares the "agy" adapter name`, () => {
+    expect(read(CLI_ADAPTER)).toContain('readonly name = "agy"');
   });
 
-  it(`${EVAL_COMMAND} accepts "claude-cli" in VALID_ADAPTERS`, () => {
+  it(`${EVAL_COMMAND} accepts "agy" in VALID_ADAPTERS`, () => {
     const source = read(EVAL_COMMAND);
     const start = source.indexOf("const VALID_ADAPTERS");
     expect(start, "VALID_ADAPTERS array literal not found").toBeGreaterThan(-1);
     const end = source.indexOf("];", start);
     expect(end, "VALID_ADAPTERS array literal is unterminated").toBeGreaterThan(start);
-    expect(source.slice(start, end)).toContain('"claude-cli"');
+    expect(source.slice(start, end)).toContain('"agy"');
   });
 });
 
-describe("the weekly-improve prompt treats a claude-cli non-run as a failure", () => {
+describe("the weekly-improve prompt treats an agy non-run as a failure", () => {
   it(`files the deterministic issue title \`${NO_RUN_ISSUE_TITLE}\``, () => {
     expect(read(WEEKLY_IMPROVE)).toContain(NO_RUN_ISSUE_TITLE);
   });

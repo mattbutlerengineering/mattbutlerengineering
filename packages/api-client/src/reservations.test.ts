@@ -932,6 +932,18 @@ describe("ReservationsClient invites", () => {
     expect(result).toEqual(due);
   });
 
+  it("POSTs /public/v1/proposals/:token/decline with optional note", async () => {
+    mockFetch.mockResolvedValueOnce(jsonResponse({ data: { status: "DECLINED" } }));
+
+    const result = await makeClient().declineProposal("tok/en", "Can we do 7pm instead?");
+
+    const [url, options] = mockFetch.mock.calls[0]!;
+    expect(new URL(url as string).pathname).toBe("/public/v1/proposals/tok%2Fen/decline");
+    expect(options?.method).toBe("POST");
+    expect(JSON.parse(options?.body as string)).toEqual({ note: "Can we do 7pm instead?" });
+    expect(result).toEqual({ status: "DECLINED" });
+  });
+
   it("POSTs the first name and status to /public/v1/invites/:token/rsvp", async () => {
     mockFetch.mockResolvedValueOnce(jsonResponse({ data: { ok: true } }, 201));
 

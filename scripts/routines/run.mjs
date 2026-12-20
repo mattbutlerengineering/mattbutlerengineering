@@ -2,8 +2,9 @@
 /**
  * run.mjs: run one repo routine on any supported agent CLI.
  *
- *   node scripts/routines/run.mjs <name> [--agent claude|codex|gemini|omp]
- *                                        [--unattended] [--dry-run]
+ *   node scripts/routines/run.mjs <name> [--agent agy|claude|codex|gemini|omp]
+ *                                        [--unattended] [--cleanup] [--lock]
+ *                                        [--timeout 45m] [--dry-run]
  *
  * The prompt of record is `docs/routines/<name>.md`. Every scheduler (a
  * claude.ai trigger, launchd, cron, GitHub Actions) sends the same stub from
@@ -16,17 +17,20 @@
  * @module routines/run
  */
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const AGENTS = ["claude", "codex", "gemini", "omp"];
+export const AGENTS = ["agy", "claude", "codex", "gemini", "omp"];
 
+const DEFAULT_TIMEOUT = "45m";
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const ROUTINES_DIR = join(REPO_ROOT, "docs/routines");
 
 /** Default model per agent and tier. null means the CLI's own default. */
 const MODELS = {
+  agy: { standard: "gemini-4-neon-medium", deep: "gemini-4-neon-high" },
   claude: { standard: "sonnet", deep: "opus" },
   omp: { standard: "sonnet", deep: "opus" },
   codex: { standard: null, deep: null },
@@ -34,6 +38,7 @@ const MODELS = {
 };
 
 const UNATTENDED_FLAG = {
+  agy: "--dangerously-skip-permissions",
   claude: "--dangerously-skip-permissions",
   codex: "--dangerously-bypass-approvals-and-sandbox",
   gemini: "--yolo",
@@ -68,12 +73,23 @@ export function buildStub(name) {
 
 /** Pure: parse argv (without node and script path). */
 export function parseArgs(argv) {
-  const opts = { name: undefined, agent: "claude", dryRun: false, unattended: false };
+  const opts = {
+    name: undefined,
+    agent: "claude",
+    dryRun: false,
+    unattended: false,
+    cleanup: false,
+    lock: false,
+    timeout: DEFAULT_TIMEOUT,
+  };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === "--agent") opts.agent = argv[(i += 1)];
     else if (arg === "--dry-run") opts.dryRun = true;
     else if (arg === "--unattended") opts.unattended = true;
+    else if (arg === "--cleanup") opts.cleanup = true;
+    else if (arg === "--lock") opts.lock = true;
+    else if (arg === "--timeout") opts.timeout = argv[(i += 1)];
     else if (arg.startsWith("--")) throw new Error(`unknown option ${arg}`);
     else opts.name = arg;
   }
@@ -81,6 +97,7 @@ export function parseArgs(argv) {
   if (!AGENTS.includes(opts.agent)) {
     throw new Error(`unknown agent ${opts.agent}; expected one of ${AGENTS.join(", ")}`);
   }
+  if (!opts.timeout) throw new Error("--timeout requires a duration value");
   return opts;
 }
 
@@ -88,16 +105,31 @@ export function parseArgs(argv) {
  * Pure: the headless command for one agent.
  *
  * @param {string} agent
- * @param {{stub: string, tier: string, cwd: string, unattended: boolean, env: Record<string,string|undefined>}} ctx
+ * @param {{stub: string, tier: string, cwd: string, unattended: boolean, timeout?: string, env: Record<string,string|undefined>}} ctx
  * @returns {{bin: string, args: string[]}}
  */
-export function buildCommand(agent, { stub, tier, cwd, unattended, env }) {
+export function buildCommand(agent, { stub, tier, cwd, unattended, timeout, env }) {
   const override = env[`ROUTINE_MODEL_${agent.toUpperCase()}_${tier.toUpperCase()}`];
   const model = override ?? MODELS[agent][tier];
   const modelArgs = model ? ["--model", model] : [];
   const extra = unattended && UNATTENDED_FLAG[agent] ? [UNATTENDED_FLAG[agent]] : [];
+  const printTimeout = timeout ?? DEFAULT_TIMEOUT;
 
   switch (agent) {
+    case "agy":
+      return {
+        bin: "agy",
+        args: [
+          "-p",
+          stub,
+          "--output-format",
+          "text",
+          "--print-timeout",
+          printTimeout,
+          ...modelArgs,
+          ...extra,
+        ],
+      };
     case "claude":
       return { bin: "claude", args: ["-p", stub, ...modelArgs, ...extra] };
     case "codex":
@@ -117,6 +149,52 @@ export function buildCommand(agent, { stub, tier, cwd, unattended, env }) {
   }
 }
 
+function isPidAlive(pid) {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (err) {
+    return err?.code === "EPERM";
+  }
+}
+
+/**
+ * Acquire an exclusive per-routine PID lockfile. Auto-reaps stale locks whose
+ * PID is no longer alive so crashes/reboots never wedge future runs.
+ */
+export function acquireRoutineLock(name, lockDir = join(homedir(), ".cache", "mbe-routines")) {
+  mkdirSync(lockDir, { recursive: true });
+  const lockPath = join(lockDir, `${name}.lock`);
+
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      writeFileSync(lockPath, `${process.pid}\n`, { flag: "wx" });
+      return {
+        acquired: true,
+        lockPath,
+        release: () => {
+          rmSync(lockPath, { force: true });
+        },
+      };
+    } catch (err) {
+      if (err?.code !== "EEXIST") throw err;
+      let existingPid;
+      try {
+        existingPid = Number.parseInt(readFileSync(lockPath, "utf8").trim(), 10);
+      } catch (readErr) {
+        if (readErr?.code === "ENOENT") continue;
+        throw readErr;
+      }
+      if (isPidAlive(existingPid)) {
+        return { acquired: false, lockPath, existingPid, release: () => {} };
+      }
+      rmSync(lockPath, { force: true });
+    }
+  }
+  return { acquired: false, lockPath, existingPid: undefined, release: () => {} };
+}
+
 function loadRoutine(name) {
   const file = join(ROUTINES_DIR, `${name}.md`);
   if (!/^[a-z0-9-]+$/.test(name) || !existsSync(file)) {
@@ -128,13 +206,25 @@ function loadRoutine(name) {
 }
 
 function createWorktree(name) {
-  const dir = join(REPO_ROOT, "..", `routine-${name}-${Date.now()}`);
+  const baseDir = process.env.ROUTINE_WORKTREE_DIR || resolve(REPO_ROOT, "..");
+  mkdirSync(baseDir, { recursive: true });
+  const dir = join(baseDir, `routine-${name}-${Date.now()}`);
   execFileSync("git", ["-C", REPO_ROOT, "fetch", "-q", "origin", "main"], { stdio: "inherit" });
   execFileSync("git", ["-C", REPO_ROOT, "worktree", "add", "-q", "--detach", dir, "origin/main"], {
     stdio: "inherit",
   });
   execFileSync("pnpm", ["bootstrap:worktree"], { cwd: dir, stdio: "inherit" });
   return dir;
+}
+
+function removeRoutineWorktree(cwd) {
+  try {
+    execFileSync("git", ["-C", REPO_ROOT, "worktree", "remove", "--force", cwd], {
+      stdio: "inherit",
+    });
+  } catch (err) {
+    console.error(`routine cleanup warning: failed to remove ${cwd}: ${err.message}`);
+  }
 }
 
 function main() {
@@ -149,25 +239,57 @@ function main() {
       tier,
       cwd: "<fresh worktree>",
       unattended: opts.unattended,
+      timeout: opts.timeout,
       env: process.env,
     });
-    const plan = { routine: opts.name, tier, cwd: "<fresh worktree>", bin, args };
+    const plan = {
+      routine: opts.name,
+      tier,
+      cwd: "<fresh worktree>",
+      bin,
+      args,
+      cleanup: opts.cleanup,
+      lock: opts.lock,
+    };
     process.stdout.write(`${JSON.stringify(plan, null, 2)}\n`);
     return 0;
   }
 
-  const cwd = createWorktree(opts.name);
-  const { bin, args } = buildCommand(opts.agent, {
-    stub,
-    tier,
-    cwd,
-    unattended: opts.unattended,
-    env: process.env,
-  });
-  console.error(`routine ${opts.name}: ${bin} in ${cwd}`);
-  const result = spawnSync(bin, args, { cwd, stdio: "inherit" });
-  console.error(`worktree left at ${cwd}; remove with: git worktree remove --force ${cwd}`);
-  return result.status ?? 1;
+  let lock;
+  if (opts.lock) {
+    lock = acquireRoutineLock(opts.name);
+    if (!lock.acquired) {
+      console.error(
+        `routine ${opts.name}: skipped — already running (pid ${lock.existingPid ?? "unknown"})`
+      );
+      return 0;
+    }
+  }
+
+  let cwd;
+  try {
+    cwd = createWorktree(opts.name);
+    const { bin, args } = buildCommand(opts.agent, {
+      stub,
+      tier,
+      cwd,
+      unattended: opts.unattended,
+      timeout: opts.timeout,
+      env: process.env,
+    });
+    console.error(`routine ${opts.name}: ${bin} in ${cwd}`);
+    const result = spawnSync(bin, args, { cwd, stdio: "inherit" });
+    return result.status ?? 1;
+  } finally {
+    if (cwd) {
+      if (opts.cleanup) {
+        removeRoutineWorktree(cwd);
+      } else {
+        console.error(`worktree left at ${cwd}; remove with: git worktree remove --force ${cwd}`);
+      }
+    }
+    lock?.release();
+  }
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

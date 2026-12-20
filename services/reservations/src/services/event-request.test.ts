@@ -2,11 +2,25 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const tx = {
   $executeRaw: vi.fn(),
+  $queryRaw: vi.fn(),
   eventRequest: {
     findFirst: vi.fn(),
+    findUniqueOrThrow: vi.fn(),
     create: vi.fn(),
+    update: vi.fn(),
     findMany: vi.fn(),
     count: vi.fn(),
+  },
+  eventProposal: {
+    findMany: vi.fn(),
+    updateMany: vi.fn(),
+  },
+  reservation: {
+    findMany: vi.fn(),
+    update: vi.fn(),
+  },
+  reservationEvent: {
+    create: vi.fn(),
   },
 };
 
@@ -75,6 +89,8 @@ const row = {
   guestPhone: null,
   partySize: 24,
   requestedDate: new Date("2027-03-14T00:00:00.000Z"),
+  startTime: "18:00",
+  endTime: "22:00",
   occasion: "Birthday",
   budgetBand: null,
   notes: null,
@@ -153,6 +169,97 @@ describe("eventRequestService.countNew", () => {
     expect(await eventRequestService.countNew("venue-1")).toBe(4);
     expect(tx.eventRequest.count).toHaveBeenCalledWith({
       where: { venueId: "venue-1", status: "NEW" },
+    });
+  });
+});
+
+describe("eventRequestService.createByStaff", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("creates a staff inquiry with time window and returns wire summary", async () => {
+    tx.eventRequest.create.mockResolvedValue(row);
+    const created = await eventRequestService.createByStaff({
+      ...input,
+      startTime: "18:00",
+      endTime: "22:00",
+    });
+
+    expect(created).toMatchObject({
+      id: "evr-1",
+      startTime: "18:00",
+      endTime: "22:00",
+      status: "NEW",
+    });
+  });
+});
+
+describe("eventRequestService.pipeline", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("aggregates NEW, PROPOSED, and ACCEPTED counts and revenue cents from proposals and budget bands", async () => {
+    tx.eventRequest.findMany.mockResolvedValue([
+      { status: "NEW", partySize: 20, budgetBand: "1k_to_2_5k", proposals: [] },
+      {
+        status: "PROPOSED",
+        partySize: 24,
+        budgetBand: null,
+        proposals: [{ pricePerHeadCents: 10_000, minimumSpendCents: 200_000 }],
+      },
+      {
+        status: "ACCEPTED",
+        partySize: 30,
+        budgetBand: "over_5k",
+        proposals: [{ pricePerHeadCents: null, minimumSpendCents: 500_000 }],
+      },
+    ]);
+
+    const summary = await eventRequestService.pipeline("venue-1");
+
+    expect(summary).toEqual({
+      newCount: 1,
+      newRevenueCents: 175_000,
+      proposedCount: 1,
+      proposedRevenueCents: 240_000,
+      acceptedCount: 1,
+      acceptedRevenueCents: 500_000,
+      totalRevenueCents: 915_000,
+    });
+  });
+});
+
+describe("eventRequestService.decline", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("declines open request and its open proposals", async () => {
+    tx.eventRequest.findFirst.mockResolvedValue(row);
+    tx.eventRequest.findUniqueOrThrow.mockResolvedValue(row);
+    tx.eventProposal.findMany.mockResolvedValue([{ id: "evp-1", eventId: null }]);
+    tx.eventProposal.updateMany.mockResolvedValue({ count: 1 });
+    tx.eventRequest.update.mockResolvedValue({ ...row, status: "DECLINED" });
+
+    const result = await eventRequestService.decline("venue-1", "evr-1");
+
+    expect(result).toEqual({ ok: true, request: expect.objectContaining({ status: "DECLINED" }) });
+    expect(tx.eventProposal.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { status: "DECLINED", eventId: null } })
+    );
+  });
+
+  it("refuses to decline an already accepted request", async () => {
+    tx.eventRequest.findFirst.mockResolvedValue({ ...row, status: "ACCEPTED" });
+    tx.eventRequest.findUniqueOrThrow.mockResolvedValue({ ...row, status: "ACCEPTED" });
+
+    expect(await eventRequestService.decline("venue-1", "evr-1")).toEqual({
+      ok: false,
+      reason: "already_accepted",
+    });
+  });
+
+  it("returns not_found for an unknown id", async () => {
+    tx.eventRequest.findFirst.mockResolvedValue(null);
+    expect(await eventRequestService.decline("venue-1", "missing")).toEqual({
+      ok: false,
+      reason: "not_found",
     });
   });
 });

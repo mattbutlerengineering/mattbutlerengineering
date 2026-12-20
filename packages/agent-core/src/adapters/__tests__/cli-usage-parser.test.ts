@@ -4,11 +4,14 @@ import {
   parseClaudeCliUsage,
   parseGrokUsage,
   parseOmpUsage,
+  parseAgyUsage,
   extractOpenCodeError,
   extractClaudeCliError,
   extractClaudeCliResultText,
   extractGrokError,
   extractOmpError,
+  extractAgyError,
+  extractAgyResultText,
 } from "../cli-usage-parser.js";
 
 describe("parseOpenCodeUsage", () => {
@@ -430,5 +433,46 @@ describe("extractOmpError", () => {
       extractOmpError(JSON.stringify({ type: "auto_retry_end", success: true, finalError: "nope" }))
     ).toBeUndefined();
     expect(extractOmpError("plain text stderr-style output")).toBeUndefined();
+  });
+});
+
+describe("parseAgyUsage", () => {
+  it("parses num_turns and sums input_tokens + cache_read_tokens without fabricating costUsd", () => {
+    const stdout = JSON.stringify({
+      conversation_id: "abc",
+      status: "SUCCESS",
+      response: "OK\n",
+      duration_seconds: 1.3,
+      num_turns: 2,
+      usage: {
+        input_tokens: 16132,
+        output_tokens: 22,
+        thinking_tokens: 20,
+        cache_read_tokens: 500,
+        total_tokens: 16654,
+      },
+    });
+
+    const usage = parseAgyUsage(stdout);
+    expect(usage.numTurns).toBe(2);
+    expect(usage.tokenUsage).toEqual({ inputTokens: 16632, outputTokens: 22 });
+    expect(usage.costUsd).toBeUndefined();
+  });
+
+  it("returns {} for non-JSON or empty stdout", () => {
+    expect(parseAgyUsage("plain text")).toEqual({});
+    expect(parseAgyUsage("")).toEqual({});
+  });
+});
+
+describe("extractAgyError and extractAgyResultText", () => {
+  it("extracts response on SUCCESS and error/status on failure", () => {
+    const ok = JSON.stringify({ status: "SUCCESS", response: "Done." });
+    expect(extractAgyResultText(ok)).toBe("Done.");
+    expect(extractAgyError(ok)).toBeUndefined();
+
+    const fail = JSON.stringify({ status: "ERROR", error: "Timed out" });
+    expect(extractAgyError(fail)).toBe("Timed out");
+    expect(extractAgyResultText(fail)).toBeUndefined();
   });
 });

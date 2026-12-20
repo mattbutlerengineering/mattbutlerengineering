@@ -26,7 +26,7 @@ const deposit = (overrides: Partial<Deposit> = {}) =>
 
 describe("createHoldDepositVoider", () => {
   const deposits = { getById: vi.fn(), getByHoldId: vi.fn(), refund: vi.fn() };
-  const payments = { cancelPaymentIntent: vi.fn() };
+  const payments = { cancelPaymentIntent: vi.fn(), cancelSetupIntent: vi.fn() };
   const logger = { warn: vi.fn() };
   const voider = createHoldDepositVoider({
     deposits: deposits as never,
@@ -37,6 +37,7 @@ describe("createHoldDepositVoider", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     payments.cancelPaymentIntent.mockResolvedValue(undefined);
+    payments.cancelSetupIntent.mockResolvedValue(undefined);
     mockDepositDb.deleteMany.mockResolvedValue({ count: 1 });
   });
 
@@ -104,5 +105,23 @@ describe("createHoldDepositVoider", () => {
     expect(released).toEqual(["hold-1"]);
     expect(payments.cancelPaymentIntent).not.toHaveBeenCalled();
     expect(deposits.refund).not.toHaveBeenCalled();
+  });
+
+  it("cancels a pending SetupIntent and drops the row when voiding an advance hold deposit (#12870)", async () => {
+    deposits.getById.mockResolvedValueOnce(
+      deposit({
+        status: "pending",
+        stripePaymentIntentId: null,
+        stripeSetupIntentId: "seti_1",
+      })
+    );
+
+    await voider.voidDeposit("dep-1");
+
+    expect(payments.cancelSetupIntent).toHaveBeenCalledWith("seti_1", "dep-1:void");
+    expect(payments.cancelPaymentIntent).not.toHaveBeenCalled();
+    expect(mockDepositDb.deleteMany).toHaveBeenCalledWith({
+      where: { id: "dep-1", status: "pending", reservationId: null },
+    });
   });
 });

@@ -783,21 +783,35 @@ written. That file is the whole instruction. Nothing else in this message adds t
 ```
 
 Prompts follow [`docs/routines/agent-neutral.md`](./routines/agent-neutral.md), so
-the same file runs on Claude Code, Codex, Gemini CLI and omp. To run one by hand
-or from a local scheduler:
+the same file runs on Antigravity (`agy`), Claude Code, Codex, Gemini CLI and
+omp. To run one by hand or from a local scheduler:
 
 ```bash
-node scripts/routines/run.mjs mbe-doc-rot --agent codex --dry-run   # print the command
-node scripts/routines/run.mjs mbe-doc-rot --agent codex --unattended
+node scripts/routines/run.mjs mbe-doc-rot --agent agy --dry-run   # print the command
+node scripts/routines/run.mjs mbe-doc-rot --agent agy --unattended --cleanup --lock
 ```
 
 The runner makes a fresh worktree off `origin/main`, runs `pnpm bootstrap:worktree`
 and starts the CLI there. `--unattended` adds that CLI's no-approval flag
-(`omp` has none); use it only for scheduled runs. Models map from the
-frontmatter `model:` (opus is the deep tier, anything else standard); override
-with `ROUTINE_MODEL_<AGENT>_<STANDARD|DEEP>`, for example
-`ROUTINE_MODEL_CODEX_DEEP=<model>`. Codex and Gemini use their own default
-model unless you set it. Retired routines refuse to run.
+(`omp` has none); use it only for scheduled runs. `--cleanup` removes the
+detached worktree after exit, and `--lock` prevents overlapping runs of the same
+routine via a PID lockfile. Models map from the frontmatter `model:` (opus is
+the deep tier, anything else standard); override with
+`ROUTINE_MODEL_<AGENT>_<STANDARD|DEEP>`, for example
+`ROUTINE_MODEL_AGY_DEEP=claude-opus-5-5-high`. Codex and Gemini use their own
+default model unless you set it. Retired routines refuse to run.
+
+To schedule routines locally on macOS via `launchd` (instead of claude.ai
+RemoteTriggers):
+
+```bash
+node scripts/routines/install-launchd.mjs --agent agy --profile daily --dry-run
+node scripts/routines/install-launchd.mjs --agent agy --profile daily
+# Include hourly/3-hourly routines too:
+node scripts/routines/install-launchd.mjs --agent agy --profile all
+# Remove all com.mbe.routine.* LaunchAgents:
+node scripts/routines/install-launchd.mjs --uninstall
+```
 
 ## Editing a routine
 

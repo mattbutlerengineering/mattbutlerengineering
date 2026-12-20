@@ -50,14 +50,24 @@ vi.mock("../components/booking-widget/useBookingFlow.js", () => ({
 }));
 vi.mock("@stripe/react-stripe-js", () => ({
   Elements: ({ children }: { children: ReactNode }) => <div>{children}</div>,
-  CardElement: () => <div />,
+  PaymentElement: () => <div />,
   useStripe: () => null,
   useElements: () => null,
 }));
 vi.mock("@stripe/stripe-js/pure", () => ({ loadStripe: vi.fn().mockResolvedValue(null) }));
 
 const api = {
-  publicVenue: { recognizeGuest: vi.fn(), joinWaitlist: vi.fn() },
+  publicVenue: {
+    recognizeGuest: vi.fn(),
+    joinWaitlist: vi.fn(),
+    depositIntent: vi.fn().mockResolvedValue({
+      clientSecret: "pi_secret_locale",
+      intentType: "payment",
+      depositId: "dep-locale",
+      amountCents: 10000,
+      currency: "usd",
+    }),
+  },
   holds: { getSessionId: () => "s1" },
 } as unknown as BookingWidgetApiClient;
 

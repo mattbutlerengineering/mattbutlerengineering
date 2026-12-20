@@ -33,6 +33,15 @@ vi.mock("./database.js", async () => {
             return { count: 1 };
           }
         ),
+        update: vi.fn(
+          async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => {
+            const row = depositRows.get(where.id);
+            if (!row) throw new Error("not found");
+            const next = { ...row, ...data };
+            depositRows.set(where.id, next);
+            return next;
+          }
+        ),
       },
       reservationEvent: { create: vi.fn() },
     },
@@ -110,6 +119,7 @@ const depositService = {
   getById: vi.fn(),
   refund: vi.fn(),
   refundPartial: vi.fn(),
+  refundCaptured: vi.fn(),
   forfeit: vi.fn(),
   verifyCaptureCompleted: vi.fn(),
 };
@@ -301,6 +311,7 @@ describe("cancelReservationWithDeposit", () => {
       status: "forfeited",
     } as never);
     vi.mocked(depositService.verifyCaptureCompleted).mockResolvedValueOnce("succeeded");
+    vi.mocked(depositService.refundCaptured).mockResolvedValueOnce({ refundedCents: 0 });
     vi.mocked(reservationService.update).mockResolvedValueOnce({
       ...reservation,
       status: "CANCELLED",
@@ -324,6 +335,7 @@ describe("cancelReservationWithDeposit", () => {
       status: "applied",
     } as never);
     vi.mocked(depositService.verifyCaptureCompleted).mockResolvedValueOnce("succeeded");
+    vi.mocked(depositService.refundCaptured).mockResolvedValueOnce({ refundedCents: 0 });
     vi.mocked(reservationService.update).mockResolvedValueOnce({
       ...reservation,
       status: "CANCELLED",
@@ -850,6 +862,87 @@ describe("cancelReservationWithDeposit", () => {
         expect(depositRows.get("dep_1")?.status).toBe("refunded");
       }
     );
+
+    it("releases a SetupIntent card-on-file deposit with ZERO charge on free cancellation (#12870)", async () => {
+      const setupDeposit = {
+        ...heldDeposit,
+        stripePaymentIntentId: null,
+        stripeSetupIntentId: "seti_adv_1",
+        stripePaymentMethodId: "pm_adv_1",
+        stripeCustomerId: "cus_adv_1",
+      };
+      depositRows.set("dep_1", { ...setupDeposit });
+      const futureReservation = makeReservation({
+        startTime: new Date(Date.now() + 10 * 24 * 60 * 60 * 1000).toISOString(),
+      });
+      vi.mocked(venueService.getPolicyById).mockResolvedValueOnce({
+        ...venuePolicy,
+        freeCancellationHours: 24,
+        lateCancellationFeePercent: 50,
+      });
+      vi.mocked(reservationService.update).mockResolvedValueOnce({
+        ...futureReservation,
+        status: "CANCELLED",
+      } as never);
+      const payments = createInMemoryPayments();
+      const realDeposits = new DepositService(payments);
+      vi.spyOn(realDeposits, "getByReservationId").mockResolvedValue({ ...setupDeposit } as never);
+      const deps = { ...makeDeps(), deposits: realDeposits } as unknown as CancelReservationDeps;
+
+      const result = await cancelReservationWithDeposit(futureReservation, "token123", deps);
+
+      expect(result.success).toBe(true);
+      expect(payments.calls).toHaveLength(0);
+      expect(depositRows.get("dep_1")?.status).toBe("refunded");
+    });
+
+    it("charges only the late-cancellation fee off-session on a SetupIntent deposit (#12870)", async () => {
+      const setupDeposit = {
+        ...heldDeposit,
+        amountCents: 5000,
+        stripePaymentIntentId: null,
+        stripeSetupIntentId: "seti_adv_1",
+        stripePaymentMethodId: "pm_adv_1",
+        stripeCustomerId: "cus_adv_1",
+      };
+      depositRows.set("dep_1", { ...setupDeposit });
+      // Inside 24h free-cancellation window => 50% late fee ($25.00)
+      const soonReservation = makeReservation({
+        startTime: new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString(),
+      });
+      vi.mocked(venueService.getPolicyById).mockResolvedValueOnce({
+        ...venuePolicy,
+        freeCancellationHours: 24,
+        lateCancellationFeePercent: 50,
+      });
+      vi.mocked(reservationService.update).mockResolvedValueOnce({
+        ...soonReservation,
+        status: "CANCELLED",
+      } as never);
+      const payments = createInMemoryPayments();
+      const realDeposits = new DepositService(payments);
+      vi.spyOn(realDeposits, "getByReservationId").mockResolvedValue({ ...setupDeposit } as never);
+      const deps = { ...makeDeps(), deposits: realDeposits } as unknown as CancelReservationDeps;
+
+      const result = await cancelReservationWithDeposit(soonReservation, "token123", deps);
+
+      expect(result.success).toBe(true);
+      expect(payments.calls).toEqual([
+        {
+          op: "chargeOffSession",
+          args: [
+            expect.objectContaining({
+              amountCents: 2500,
+              currency: "usd",
+              customerId: "cus_adv_1",
+              paymentMethodId: "pm_adv_1",
+              idempotencyKey: "dep_1:refundPartial:offsession:2500",
+            }),
+          ],
+        },
+      ]);
+      expect(depositRows.get("dep_1")?.status).toBe("partial_refunded");
+    });
   });
 
   it("revokes the reservation's party invites once the cancel succeeds, and never fails the cancel if revoke throws", async () => {
@@ -867,6 +960,84 @@ describe("cancelReservationWithDeposit", () => {
     vi.mocked(revokeInvitesForReservation).mockRejectedValueOnce(new Error("db down"));
     const again = await cancelReservationWithDeposit(makeReservation(), "tok", makeDeps());
     expect(again.success).toBe(true);
+  });
+
+  describe("applied (immediate-capture) event deposits on cancellation (#12878)", () => {
+    it("refunds full deposit via refundCaptured when staff cancels an applied deposit", async () => {
+      const reservation = makeReservation({ status: "CONFIRMED" });
+      vi.mocked(depositService.getByReservationId).mockResolvedValueOnce({
+        ...heldDeposit,
+        status: "applied",
+        appliedAt: new Date(),
+        postCaptureRefundCents: null,
+      } as never);
+      vi.mocked(depositService.verifyCaptureCompleted).mockResolvedValueOnce("succeeded");
+      vi.mocked(depositService.refundCaptured).mockResolvedValueOnce({ refundedCents: 10000 });
+      vi.mocked(reservationService.update).mockResolvedValueOnce({
+        ...reservation,
+        status: "CANCELLED",
+      } as never);
+
+      const result = await cancelReservationWithDeposit(reservation, "tok", makeDeps(), {
+        initiator: "staff",
+      });
+
+      expect(result.success).toBe(true);
+      expect(depositService.refundCaptured).toHaveBeenCalledWith("dep_1", 10000, "cancelRefund");
+    });
+
+    it("refunds full deposit via refundCaptured when guest cancels inside freeCancellationHours", async () => {
+      const reservation = makeReservation({
+        status: "CONFIRMED",
+        startTime: new Date(Date.now() + 72 * 60 * 60 * 1000).toISOString(),
+      });
+      vi.mocked(venueService.getPolicyById).mockResolvedValueOnce({
+        freeCancellationHours: 24,
+        lateCancellationFeePercent: 50,
+        noShowFeePercent: 100,
+      } as VenuePolicy);
+      vi.mocked(depositService.getByReservationId).mockResolvedValueOnce({
+        ...heldDeposit,
+        status: "applied",
+        appliedAt: new Date(),
+        postCaptureRefundCents: 0,
+      } as never);
+      vi.mocked(depositService.verifyCaptureCompleted).mockResolvedValueOnce("succeeded");
+      vi.mocked(depositService.refundCaptured).mockResolvedValueOnce({ refundedCents: 10000 });
+      vi.mocked(reservationService.update).mockResolvedValueOnce({
+        ...reservation,
+        status: "CANCELLED",
+      } as never);
+
+      const result = await cancelReservationWithDeposit(reservation, "tok", makeDeps(), {
+        initiator: "guest",
+      });
+
+      expect(result.success).toBe(true);
+      expect(depositService.refundCaptured).toHaveBeenCalledWith("dep_1", 10000, "cancelRefund");
+    });
+
+    it("is idempotent and skips refundCaptured when postCaptureRefundCents already covers amountCents", async () => {
+      const reservation = makeReservation({ status: "CONFIRMED" });
+      vi.mocked(depositService.getByReservationId).mockResolvedValueOnce({
+        ...heldDeposit,
+        status: "applied",
+        appliedAt: new Date(),
+        postCaptureRefundCents: 10000,
+      } as never);
+      vi.mocked(depositService.verifyCaptureCompleted).mockResolvedValueOnce("succeeded");
+      vi.mocked(reservationService.update).mockResolvedValueOnce({
+        ...reservation,
+        status: "CANCELLED",
+      } as never);
+
+      const result = await cancelReservationWithDeposit(reservation, "tok", makeDeps(), {
+        initiator: "staff",
+      });
+
+      expect(result.success).toBe(true);
+      expect(depositService.refundCaptured).not.toHaveBeenCalled();
+    });
   });
 
   it("triggers slot-alert cancellation backfill best-effort on CANCELLED and never fails cancellation if backfill throws (#12877)", async () => {

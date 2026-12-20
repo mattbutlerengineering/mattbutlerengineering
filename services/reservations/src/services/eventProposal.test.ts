@@ -7,11 +7,13 @@ const tx = {
   eventRequest: { findFirst: vi.fn(), update: vi.fn() },
   eventProposal: {
     findFirst: vi.fn(),
+    findMany: vi.fn(),
     findUniqueOrThrow: vi.fn(),
     create: vi.fn(),
     update: vi.fn(),
     updateMany: vi.fn(),
   },
+  reservation: { findFirst: vi.fn() },
   table: { findMany: vi.fn() },
 };
 
@@ -36,10 +38,16 @@ function row(over: Record<string, unknown> = {}) {
     requestId: "evr-1",
     arrangement: { tableIds: ["t1", "t2", "t3"] },
     seatCount: 22,
+    startTime: null,
+    endTime: null,
+    menuId: null,
     pricePerHeadCents: 9000,
     minimumSpendCents: null,
     depositCents: 50_000,
     status: "DRAFT",
+    expiresAt: null,
+    acceptedAt: null,
+    declineNote: null,
     createdAt: new Date("2026-12-12T10:00:00Z"),
     ...over,
   };
@@ -255,6 +263,70 @@ describe("eventProposalService.send", () => {
     expect(await eventProposalService.send("v1", "evr-1", "evp-1")).toEqual({
       ok: false,
       reason: "already_accepted",
+    });
+  });
+});
+
+describe("eventProposalService.listByRequest", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("returns null if the request is not in the venue", async () => {
+    tx.eventRequest.findFirst.mockResolvedValue(null);
+    expect(await eventProposalService.listByRequest("v1", "nope")).toBeNull();
+  });
+
+  it("returns proposals for the request newest first with time windows", async () => {
+    tx.eventRequest.findFirst.mockResolvedValue({ id: "evr-1" });
+    tx.eventProposal.findMany.mockResolvedValue([
+      row({ startTime: "18:00", endTime: "22:00", status: "SENT" }),
+    ]);
+
+    const result = await eventProposalService.listByRequest("v1", "evr-1");
+    expect(result).toHaveLength(1);
+    expect(result?.[0]).toMatchObject({ startTime: "18:00", endTime: "22:00", status: "SENT" });
+  });
+});
+
+describe("eventProposalService.reissueLink", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    tx.eventRequest.findFirst.mockResolvedValue({ ...request, status: "PROPOSED" });
+    tx.eventProposal.findFirst.mockResolvedValue(row({ status: "SENT", eventId: null }));
+    tx.eventProposal.updateMany.mockResolvedValue({ count: 1 });
+    tx.eventProposal.findUniqueOrThrow.mockResolvedValue(row({ status: "SENT", eventId: null }));
+    tx.reservation.findFirst.mockResolvedValue(null);
+    tx.table.findMany.mockResolvedValue(tables);
+  });
+
+  it("locks the proposal FOR UPDATE, rotates tokenHash, and returns a fresh link for a SENT proposal", async () => {
+    const result = await eventProposalService.reissueLink("v1", "evr-1", "evp-1");
+    expect(result.ok).toBe(true);
+    expect(tx.$queryRaw).toHaveBeenCalledTimes(1);
+    if (!result.ok) return;
+    const token = result.link.split("/p/")[1] ?? "";
+    expect(token.length).toBeGreaterThanOrEqual(32);
+    const data = tx.eventProposal.updateMany.mock.calls[0]?.[0].data;
+    expect(data.tokenHash).toBe(createHash("sha256").update(token).digest("hex"));
+  });
+
+  it("refuses rotation when a guest has an active acceptance hold in flight", async () => {
+    tx.eventProposal.findUniqueOrThrow.mockResolvedValueOnce(
+      row({ status: "SENT", eventId: "evt_live" })
+    );
+    tx.reservation.findFirst.mockResolvedValueOnce({ id: "res-hold-1" });
+
+    expect(await eventProposalService.reissueLink("v1", "evr-1", "evp-1")).toEqual({
+      ok: false,
+      reason: "acceptance_in_progress",
+    });
+    expect(tx.eventProposal.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("refuses non-SENT proposals", async () => {
+    tx.eventProposal.findUniqueOrThrow.mockResolvedValueOnce(row({ status: "DRAFT" }));
+    expect(await eventProposalService.reissueLink("v1", "evr-1", "evp-1")).toEqual({
+      ok: false,
+      reason: "not_sent",
     });
   });
 });

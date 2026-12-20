@@ -47,6 +47,7 @@ const JUDGE_UNAVAILABLE_EXIT_CODE = 3;
 // same agent-core seam (#4199) — see adapter-resolution.ts.
 const VALID_ADAPTERS: readonly AdapterType[] = [
   "auto",
+  "agy",
   "claude",
   "claude-cli",
   "opencode",
@@ -74,7 +75,7 @@ export const agentEvalCommand = new Command("eval")
   .option("-m, --model <model>", "Model to run the agent with", DEFAULT_SESSION_CONFIG.model)
   .option(
     "--adapter <type>",
-    "Agent adapter: auto, claude, claude-cli, opencode, grok, omp",
+    "Agent adapter: auto, agy, claude, claude-cli, opencode, grok, omp",
     "claude"
   )
   .option("--json", "Emit the EvalReport as JSON", false)
@@ -217,6 +218,12 @@ function noRunMessage(adapterType: AdapterType, report: EvalReport): string {
   const reported = report.tasks
     .filter((t) => t.sessionErrors !== undefined && t.sessionErrors.length > 0)
     .map((t) => `${t.taskId}: ${t.sessionErrors!.join("; ")}`);
+  if (adapterType === "agy") {
+    const prefix = "No task produced any usage via the agy adapter (0 turns / $0.00)";
+    return reported.length > 0
+      ? `${prefix}. The sessions reported — ${reported.join("; ")}. ${NEVER_RAN}`
+      : `${prefix} and no session reported an error: most likely the "agy" CLI is not on PATH or has no Antigravity login. ${NEVER_RAN}`;
+  }
   if (adapterType === "claude-cli") {
     const prefix = "No task produced any usage via the claude-cli adapter (0 turns / $0.00)";
     return reported.length > 0
