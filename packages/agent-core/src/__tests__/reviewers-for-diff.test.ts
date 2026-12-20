@@ -154,6 +154,32 @@ describe("reviewersForDiff — e2e-selector-drift-reviewer", () => {
   });
 });
 
+describe("reviewersForDiff — patch-only-security-reviewer", () => {
+  it("fires for a service runtime source file", () => {
+    expect(reviewersForDiff(["services/reservations/src/routes/holds.ts"])).toContain(
+      "patch-only-security-reviewer"
+    );
+  });
+
+  it("fires for an edge-router JS/TS file", () => {
+    expect(reviewersForDiff(["infrastructure/worker/origin-proxy.js"])).toContain(
+      "patch-only-security-reviewer"
+    );
+  });
+
+  it("does NOT fire for service tests, generated slugs, or docs", () => {
+    expect(reviewersForDiff(["services/reservations/src/routes/holds.test.ts"])).not.toContain(
+      "patch-only-security-reviewer"
+    );
+    expect(reviewersForDiff(["infrastructure/worker/shipped-slugs.generated.js"])).not.toContain(
+      "patch-only-security-reviewer"
+    );
+    expect(reviewersForDiff(["docs/adr/0001-rfc7807-errors.md"])).not.toContain(
+      "patch-only-security-reviewer"
+    );
+  });
+});
+
 describe("reviewersForDiff — no match / dedupe / order", () => {
   it("returns no reviewers for a plain library source file", () => {
     expect(
@@ -180,6 +206,7 @@ describe("reviewersForDiff — no match / dedupe / order", () => {
       "package.json",
     ]);
     expect(result).toEqual([
+      "patch-only-security-reviewer",
       "migration-reviewer",
       "adr-compliance-reviewer",
       "dependency-update-reviewer",

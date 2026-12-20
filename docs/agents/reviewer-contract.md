@@ -25,6 +25,17 @@ Defined in `packages/agent-core/src/reviewer-contract.ts` — type `ReviewInput`
 | `changedFiles`       | `string[]` | Files touched by the diff                    |
 | `commitMessage`      | `string`   | The worker's commit message                  |
 
+### Blinded security pass input (`PatchOnlySecurityReviewInput`, #12932)
+
+Defined in `packages/agent-core/src/reviewer-contract.ts` — type `PatchOnlySecurityReviewInput`, constructed via `buildPatchOnlySecurityReviewInput()`.
+
+| Field          | Type       | Description                               |
+| -------------- | ---------- | ----------------------------------------- |
+| `diff`         | `string`   | Full git diff from the worker's commit(s) |
+| `changedFiles` | `string[]` | Files touched by the diff                 |
+
+`.claude/agents/patch-only-security-reviewer.md` runs **before** and **independently of** the criteria-aware universal `reviewer` for server-side JS/TS changes (`services/*/src/**`, `infrastructure/worker/**`). Callers MUST pass only `PatchOnlySecurityReviewInput` (never `taskDescription`, `acceptanceCriteria`, `commitMessage`, `verificationOutput`, or the GitHub issue body), preventing inducing issue narratives from anchoring the security assessment (AgentTrickster, arXiv:2612.26660). A `BLOCK` verdict from the blind pass holds unattended merge even if the criteria-aware pass scores ≥ 7.
+
 ## Output schema (`ReviewVerdict`)
 
 Defined in `packages/agent-core/src/reviewer-contract.ts` — type `ReviewVerdict`.
