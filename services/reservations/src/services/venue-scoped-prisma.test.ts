@@ -247,3 +247,14 @@ describe("RLS_CONTEXT_MODE tripwire (ADR-026 §3.3 / #5369 PR 1)", () => {
     expect(logger.warn).not.toHaveBeenCalled();
   });
 });
+
+describe("RLS_MODELS table-combination delegates (#12847)", () => {
+  it.each([
+    "tableCombination",
+    "tableCombinationMember",
+    "reservationTable",
+    "reservationHoldTable",
+  ])("registers %s", (model) => {
+    expect(RLS_MODELS.has(model)).toBe(true);
+  });
+});

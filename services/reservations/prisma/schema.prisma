@@ -156,6 +156,10 @@ model Venue {
   eventRequests             EventRequest[]
   eventProposals            EventProposal[]
   timeWaitlistEntries       TimeWaitlistEntry[]
+  tableCombinations         TableCombination[]
+  combinationMembers        TableCombinationMember[]
+  reservationTables         ReservationTable[]
+  holdTables                ReservationHoldTable[]
   /// Per-venue compare-and-set counter for availability config saves (ADR-030).
   availabilityVersion       Int               @default(0) @map("availability_version")
   /// Host "stop all online bookings" switch.
@@ -292,6 +296,9 @@ model Table {
   upgradeFeeCents   Int?              @map("upgrade_fee_cents")
   minimumSpendCents Int?              @map("minimum_spend_cents")
   dateRuleTables    DateRuleTable[]
+  combinationMembers TableCombinationMember[]
+  reservationTables ReservationTable[]
+  holdTables        ReservationHoldTable[]
   createdAt     DateTime          @default(now()) @map("created_at")
   updatedAt     DateTime          @updatedAt @map("updated_at")
   reservations  Reservation[]
@@ -363,6 +370,7 @@ model Reservation {
   venue              Venue?             @relation(fields: [venueId], references: [id])
   deposit            Deposit?
   events             ReservationEvent[]
+  tables             ReservationTable[]
   invites            ReservationInvite[]
   /// Booking-widget session (`ReservationHold.sessionId`) that confirmed this
   /// reservation. Proof of ownership for the public deposit route (#6304).
@@ -564,6 +572,7 @@ model ReservationHold {
   memberWindow Boolean @default(false) @map("member_window")
   /// Snapshotted table upgrade fee in cents when a guest explicitly chose a priced table; null for "Any table" (#12876).
   upgradeFeeCents Int? @map("upgrade_fee_cents")
+  extraTables ReservationHoldTable[]
 
   @@index([venueId, date])
   @@index([tableId, date])
@@ -1100,4 +1109,67 @@ model EventProposal {
   @@index([venueId])
   @@index([requestId])
   @@map("event_proposals")
+}
+
+/// Joinable table group a manager lets the venue book together (#10483, #12847).
+/// Deactivating (`active=false`) stops NEW bookings only; existing future bookings stay intact.
+model TableCombination {
+  id        String                   @id @default(cuid())
+  venueId   String                   @map("venue_id")
+  venue     Venue                    @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  name      String
+  minCovers Int                      @default(1) @map("min_covers")
+  /// Defaults to the sum of member table capacities (set by the service layer on create).
+  maxCovers Int                      @map("max_covers")
+  active    Boolean                  @default(true)
+  createdAt DateTime                 @default(now()) @map("created_at")
+  updatedAt DateTime                 @updatedAt @map("updated_at")
+  members   TableCombinationMember[]
+
+  @@index([venueId, active])
+  @@map("table_combinations")
+}
+
+model TableCombinationMember {
+  combinationId String           @map("combination_id")
+  combination   TableCombination @relation(fields: [combinationId], references: [id], onDelete: Cascade)
+  tableId       String           @map("table_id")
+  table         Table            @relation(fields: [tableId], references: [id], onDelete: Cascade)
+  venueId       String           @map("venue_id")
+  venue         Venue            @relation(fields: [venueId], references: [id], onDelete: Cascade)
+
+  @@id([combinationId, tableId])
+  @@index([tableId])
+  @@index([venueId])
+  @@map("table_combination_members")
+}
+
+/// Multi-table occupancy for one reservation. `Reservation.tableId` stays for single-table bookings.
+model ReservationTable {
+  reservationId String      @map("reservation_id")
+  reservation   Reservation @relation(fields: [reservationId], references: [id], onDelete: Cascade)
+  tableId       String      @map("table_id")
+  table         Table       @relation(fields: [tableId], references: [id])
+  venueId       String      @map("venue_id")
+  venue         Venue       @relation(fields: [venueId], references: [id], onDelete: Cascade)
+
+  @@id([reservationId, tableId])
+  @@index([tableId])
+  @@index([venueId])
+  @@map("reservation_tables")
+}
+
+/// Multi-table occupancy for one hold. `ReservationHold.tableId` stays for single-table holds.
+model ReservationHoldTable {
+  holdId  String          @map("hold_id")
+  hold    ReservationHold @relation(fields: [holdId], references: [id], onDelete: Cascade)
+  tableId String          @map("table_id")
+  table   Table           @relation(fields: [tableId], references: [id])
+  venueId String          @map("venue_id")
+  venue   Venue           @relation(fields: [venueId], references: [id], onDelete: Cascade)
+
+  @@id([holdId, tableId])
+  @@index([tableId])
+  @@index([venueId])
+  @@map("reservation_hold_tables")
 }
