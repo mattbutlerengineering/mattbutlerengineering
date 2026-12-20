@@ -1,7 +1,9 @@
 import type {
+  EventPipelineSummary,
   EventProposalBody,
   EventProposalSent,
   EventProposalSummary,
+  EventRequestBody,
   EventRequestList,
   EventRequestStatus,
   EventRequestSummary,
@@ -12,6 +14,18 @@ import { createQueryHook } from "./create-query-hook.js";
 const EVENT_REQUESTS_QUERY_KEY = "eventRequests" as const;
 const EVENT_REQUEST_QUERY_KEY = "eventRequest" as const;
 const EVENT_REQUEST_NEW_COUNT_QUERY_KEY = "eventRequestNewCount" as const;
+const EVENT_PIPELINE_QUERY_KEY = "eventPipeline" as const;
+const EVENT_PROPOSALS_QUERY_KEY = "eventProposals" as const;
+
+const EMPTY_PIPELINE: EventPipelineSummary = {
+  newCount: 0,
+  newRevenueCents: 0,
+  proposedCount: 0,
+  proposedRevenueCents: 0,
+  acceptedCount: 0,
+  acceptedRevenueCents: 0,
+  totalRevenueCents: 0,
+};
 
 export interface UseEventRequestsParams {
   venueId: string | null | undefined;
@@ -58,6 +72,71 @@ export const useEventRequestNewCount = createQueryHook<number, UseEventRequestNe
   getEnabled: (params) => Boolean(params?.venueId),
 });
 
+export interface UseEventPipelineParams {
+  venueId: string | null | undefined;
+}
+
+/** Venue-wide Big Table pipeline revenue rollup (`NEW` / `PROPOSED` / `ACCEPTED`). */
+export const useEventPipeline = createQueryHook<EventPipelineSummary, UseEventPipelineParams>({
+  key: EVENT_PIPELINE_QUERY_KEY,
+  fetcher: async (params, api) =>
+    params?.venueId ? api.eventRequests.pipeline(params.venueId) : EMPTY_PIPELINE,
+  getEnabled: (params) => Boolean(params?.venueId),
+});
+
+export interface UseEventProposalsParams {
+  venueId: string | null | undefined;
+  requestId: string | undefined;
+}
+
+/** Proposals created for one event request, newest first. */
+export const useEventProposals = createQueryHook<EventProposalSummary[], UseEventProposalsParams>({
+  key: EVENT_PROPOSALS_QUERY_KEY,
+  fetcher: async (params, api) => {
+    if (!params?.venueId || !params.requestId) return [];
+    return api.eventRequests.listProposals(params.venueId, params.requestId);
+  },
+  getEnabled: (params) => Boolean(params?.venueId && params.requestId),
+});
+
+export interface CreateEventRequestVariables {
+  venueId: string;
+  body: EventRequestBody;
+}
+
+/** Staff-entered event inquiry (phone/email lead). */
+export const useCreateEventRequest = createMutationHook<
+  CreateEventRequestVariables,
+  EventRequestSummary
+>({
+  invalidateKeys: [
+    EVENT_REQUESTS_QUERY_KEY,
+    EVENT_REQUEST_NEW_COUNT_QUERY_KEY,
+    EVENT_PIPELINE_QUERY_KEY,
+  ],
+  mutationFn: (api, { venueId, body }) => api.eventRequests.create(venueId, body),
+});
+
+export interface DeclineEventRequestVariables {
+  venueId: string;
+  id: string;
+}
+
+/** Declines an event request and any open proposals attached to it. */
+export const useDeclineEventRequest = createMutationHook<
+  DeclineEventRequestVariables,
+  EventRequestSummary
+>({
+  invalidateKeys: [
+    EVENT_REQUEST_QUERY_KEY,
+    EVENT_REQUESTS_QUERY_KEY,
+    EVENT_REQUEST_NEW_COUNT_QUERY_KEY,
+    EVENT_PIPELINE_QUERY_KEY,
+    EVENT_PROPOSALS_QUERY_KEY,
+  ],
+  mutationFn: (api, { venueId, id }) => api.eventRequests.decline(venueId, id),
+});
+
 export interface SaveEventProposalVariables {
   venueId: string;
   requestId: string;
@@ -69,7 +148,7 @@ export const useSaveEventProposal = createMutationHook<
   SaveEventProposalVariables,
   EventProposalSummary
 >({
-  invalidateKeys: [EVENT_REQUEST_QUERY_KEY],
+  invalidateKeys: [EVENT_REQUEST_QUERY_KEY, EVENT_PROPOSALS_QUERY_KEY, EVENT_PIPELINE_QUERY_KEY],
   mutationFn: (api, { venueId, requestId, body }) =>
     api.eventRequests.saveProposal(venueId, requestId, body),
 });
@@ -89,7 +168,25 @@ export const useSendEventProposal = createMutationHook<
     EVENT_REQUEST_QUERY_KEY,
     EVENT_REQUESTS_QUERY_KEY,
     EVENT_REQUEST_NEW_COUNT_QUERY_KEY,
+    EVENT_PIPELINE_QUERY_KEY,
+    EVENT_PROPOSALS_QUERY_KEY,
   ],
   mutationFn: (api, { venueId, requestId, proposalId }) =>
     api.eventRequests.sendProposal(venueId, requestId, proposalId),
+});
+
+export interface ReissueProposalLinkVariables {
+  venueId: string;
+  requestId: string;
+  proposalId: string;
+}
+
+/** Rotates and returns a fresh shareable link for a SENT proposal. */
+export const useReissueProposalLink = createMutationHook<
+  ReissueProposalLinkVariables,
+  EventProposalSent
+>({
+  invalidateKeys: [EVENT_PROPOSALS_QUERY_KEY],
+  mutationFn: (api, { venueId, requestId, proposalId }) =>
+    api.eventRequests.reissueProposalLink(venueId, requestId, proposalId),
 });

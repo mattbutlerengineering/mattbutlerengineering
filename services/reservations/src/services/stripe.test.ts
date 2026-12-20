@@ -125,6 +125,34 @@ describe("StripeService", () => {
       expect(callArgs.customer).toBeUndefined();
       expect(result.id).toBe("pi_test_456");
     });
+
+    it("creates a PaymentIntent with automatic capture when requested (Big Table event deposits)", async () => {
+      mockPaymentIntents.create.mockResolvedValueOnce({
+        id: "pi_auto_123",
+        status: "requires_payment_method",
+        client_secret: "pi_auto_123_secret",
+      });
+
+      const result = await stripeService.createPaymentIntent({
+        amountCents: 50000,
+        currency: "usd",
+        reservationId: "res-evt-1",
+        captureMethod: "automatic",
+        metadata: { eventId: "evt_1" },
+        idempotencyKey: "evt_1:paymentIntent:50000",
+      });
+
+      expect(mockPaymentIntents.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          amount: 50000,
+          currency: "usd",
+          capture_method: "automatic",
+          metadata: { reservationId: "res-evt-1", eventId: "evt_1" },
+        }),
+        { idempotencyKey: "evt_1:paymentIntent:50000" }
+      );
+      expect(result.id).toBe("pi_auto_123");
+    });
   });
 
   describe("capturePaymentIntent", () => {

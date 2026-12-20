@@ -1,14 +1,31 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
-import type { EventRequestSummary } from "@mbe/types/schemas";
+import type { EventProposalSummary, EventRequestSummary } from "@mbe/types/schemas";
 import { ApiClientError } from "@mbe/api-client";
 
 const useEventRequest = vi.hoisted(() => vi.fn());
-vi.mock("../hooks/useEventRequests.js", () => ({ useEventRequest }));
+const useEventProposals = vi.hoisted(() => vi.fn());
+const declineRequest = vi.hoisted(() => vi.fn());
+const reissueLink = vi.hoisted(() => vi.fn());
+
+vi.mock("../hooks/useEventRequests.js", () => ({
+  useEventRequest,
+  useEventProposals,
+  useDeclineEventRequest: () => ({ mutateAsync: declineRequest, isPending: false }),
+  useReissueProposalLink: () => ({ mutateAsync: reissueLink, isPending: false }),
+}));
 vi.mock("../contexts/VenueContext.js", () => ({
-  useVenue: () => ({ selectedVenueId: "venue-1" }),
+  useVenue: () => ({
+    selectedVenueId: "venue-1",
+    selectedVenue: { id: "venue-1", ianaTimezone: "America/New_York", currencyCode: "USD" },
+  }),
+}));
+vi.mock("../contexts/venue-context-object.js", () => ({
+  useOptionalVenue: () => ({
+    selectedVenue: { ianaTimezone: "America/New_York", currencyCode: "USD" },
+  }),
 }));
 
 vi.mock("../components/events/ProposalBuilder.js", () => ({
@@ -24,11 +41,28 @@ const request: EventRequestSummary = {
   guestPhone: "+15550001111",
   partySize: 24,
   requestedDate: "2027-03-14",
+  startTime: "18:00",
+  endTime: "22:00",
   occasion: "Birthday",
   budgetBand: "1k_to_2_5k",
   notes: "Long table by the window",
   status: "NEW",
   createdAt: "2026-12-01T10:00:00.000Z",
+};
+
+const sentProposal: EventProposalSummary = {
+  id: "evp-1",
+  requestId: "evr-1",
+  tableIds: ["t1", "t2"],
+  seatCount: 24,
+  startTime: "18:00",
+  endTime: "22:00",
+  pricePerHeadCents: 9500,
+  minimumSpendCents: 200_000,
+  depositCents: 50_000,
+  status: "SENT",
+  declineNote: null,
+  createdAt: "2026-12-02T10:00:00.000Z",
 };
 
 function renderPage() {
@@ -51,9 +85,15 @@ const loaded = (data: EventRequestSummary | null | undefined, over = {}) => ({
 });
 
 describe("EventRequestDetailPage", () => {
-  beforeEach(() => useEventRequest.mockReset());
+  beforeEach(() => {
+    useEventRequest.mockReset();
+    useEventProposals.mockReset();
+    declineRequest.mockReset();
+    reissueLink.mockReset();
+    useEventProposals.mockReturnValue({ data: [], isLoading: false, error: null });
+  });
 
-  it("shows everything the guest asked for and a way back to the inbox", () => {
+  it("shows everything the guest asked for without a raw back link (breadcrumb handles navigation per ADR-046)", () => {
     useEventRequest.mockReturnValue(loaded(request));
     renderPage();
 
@@ -62,13 +102,11 @@ describe("EventRequestDetailPage", () => {
     expect(screen.getByText("+15550001111")).toBeInTheDocument();
     expect(screen.getByText("24")).toBeInTheDocument();
     expect(screen.getByText(/March 14, 2027/)).toBeInTheDocument();
+    expect(screen.getByText(/6:00 PM/)).toBeInTheDocument();
     expect(screen.getByText("Birthday")).toBeInTheDocument();
     expect(screen.getByText("1,000 to 2,500")).toBeInTheDocument();
     expect(screen.getByText("Long table by the window")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "All event requests" })).toHaveAttribute(
-      "href",
-      "/events"
-    );
+    expect(screen.queryByRole("link", { name: "All event requests" })).not.toBeInTheDocument();
   });
 
   it("opens the proposal builder from Build proposal", async () => {
@@ -79,6 +117,81 @@ describe("EventRequestDetailPage", () => {
     await userEvent.click(screen.getByRole("button", { name: "Build proposal" }));
 
     expect(screen.getByText("proposal-builder")).toBeInTheDocument();
+  });
+
+  it("displays existing proposals with status badge and lets staff explicitly generate a new shareable link", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    });
+    useEventRequest.mockReturnValue(loaded({ ...request, status: "PROPOSED" }));
+    useEventProposals.mockReturnValue({ data: [sentProposal], isLoading: false, error: null });
+    reissueLink.mockResolvedValueOnce({
+      proposal: sentProposal,
+      link: "https://x.test/p/reissued-token",
+    });
+
+    renderPage();
+
+    expect(screen.getByRole("heading", { name: "Proposals" })).toBeInTheDocument();
+    expect(screen.getByText("Sent")).toBeInTheDocument();
+    expect(screen.getByText(/\$95\.00 \/ guest/)).toBeInTheDocument();
+    expect(screen.getByText(/\$500\.00 deposit/)).toBeInTheDocument();
+    expect(
+      screen.getByText("Generating a new link replaces the previous one.")
+    ).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Generate new link" }));
+
+    await waitFor(() =>
+      expect(reissueLink).toHaveBeenCalledWith({
+        venueId: "venue-1",
+        requestId: "evr-1",
+        proposalId: "evp-1",
+      })
+    );
+    expect(writeText).toHaveBeenCalledWith("https://x.test/p/reissued-token");
+    expect(await screen.findByRole("button", { name: "Copied" })).toBeInTheDocument();
+    expect(
+      screen.queryByText("Generating a new link replaces the previous one.")
+    ).not.toBeInTheDocument();
+  });
+
+  it("lets staff decline an open request via confirmation dialog", async () => {
+    useEventRequest.mockReturnValue(loaded(request));
+    declineRequest.mockResolvedValueOnce({ ...request, status: "DECLINED" });
+    renderPage();
+
+    await userEvent.click(screen.getByRole("button", { name: "Decline" }));
+    await userEvent.click(screen.getByRole("button", { name: "Decline request" }));
+
+    await waitFor(() =>
+      expect(declineRequest).toHaveBeenCalledWith({ venueId: "venue-1", id: "evr-1" })
+    );
+  });
+
+  it.each(["ACCEPTED", "DECLINED"] as const)(
+    "hides Build proposal and Decline once request is %s",
+    (status) => {
+      useEventRequest.mockReturnValue(loaded({ ...request, status }));
+      renderPage();
+
+      expect(screen.queryByRole("button", { name: "Build proposal" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Decline" })).not.toBeInTheDocument();
+    }
+  );
+
+  it("shows guest decline note on a declined proposal", () => {
+    useEventRequest.mockReturnValue(loaded({ ...request, status: "DECLINED" }));
+    useEventProposals.mockReturnValue({
+      data: [{ ...sentProposal, status: "DECLINED", declineNote: "Need a later start time" }],
+      isLoading: false,
+      error: null,
+    });
+    renderPage();
+
+    expect(screen.getByText(/Guest note: Need a later start time/)).toBeInTheDocument();
   });
 
   it("says the request wasn't found for a 404", () => {

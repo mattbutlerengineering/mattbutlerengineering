@@ -1728,7 +1728,11 @@
       "rateLimited": "Too many requests right now. Wait a minute, then send it again.",
       "failed": "Your request didn't go through. Check the details and try again.",
       "successHeading": "Request sent",
-      "successBody": "The venue will reply to {{email}} with a proposal."
+      "successBody": "The venue will reply to {{email}} with a proposal.",
+      "startTime": "Start time (optional)",
+      "endTime": "End time (optional)",
+      "startTimeRequired": "Choose a start time when setting an end time.",
+      "endTimeAfterStart": "End time must be after start time."
     },
     "timeSlot": {
       "loading": "One moment",
@@ -2133,7 +2137,21 @@
     "notFoundDescription": "We couldn't find this proposal. Check the link you were sent, or ask the venue to send it again.",
     "errorHeading": "Something went wrong",
     "errorDescription": "We couldn't load this proposal. Check your connection and try again.",
-    "retry": "Try again"
+    "retry": "Try again",
+    "payNotice": "Your card will be charged {{amount}} now to confirm your event deposit.",
+    "payDeposit": "Pay {{amount}} deposit",
+    "declineAction": "Decline / Request changes",
+    "declineFormHeading": "Decline or request changes",
+    "declineNoteLabel": "Note for the venue (optional)",
+    "declineNotePlaceholder": "Let the venue know if you need a different time, date, or setup…",
+    "declineCancel": "Cancel",
+    "declineConfirm": "Send response",
+    "declining": "Sending…",
+    "summaryVenue": "Venue",
+    "summaryDate": "Date",
+    "summaryTime": "Time",
+    "summarySeats": "Seats",
+    "summaryDepositPaid": "Deposit paid"
   },
   "invite": {
     "documentTitle": "You're invited — Hospitality",
@@ -5626,7 +5644,21 @@
       "budget": "Budget",
       "notes": "Notes",
       "received": "Received",
-      "none": "Not given"
+      "none": "Not given",
+      "timeWindow": "Time window",
+      "decline": "Decline",
+      "declineDialogTitle": "Decline event request",
+      "declineDialogDescription": "Decline the event request from {{guest}}? Any open proposals and table holds will be closed.",
+      "declineCancel": "Cancel",
+      "declineConfirm": "Decline request",
+      "declining": "Declining…",
+      "proposalsHeading": "Proposals",
+      "proposalSeats_one": "{{count}} seat",
+      "proposalSeats_other": "{{count}} seats",
+      "proposalPricePerHead": "{{amount}} / guest",
+      "proposalMinimumSpend": "{{amount}} min. spend",
+      "proposalDeposit": "{{amount}} deposit",
+      "guestDeclineNote": "Guest note: {{note}}"
     },
     "proposal": {
       "title": "Build proposal",
@@ -5641,9 +5673,39 @@
       "send": "Send proposal",
       "saved": "Draft saved.",
       "link": "Proposal link",
-      "linkNote": "Copy this link now. It is shown once and cannot be retrieved later."
+      "linkNote": "Copy this link now. It is shown once and cannot be retrieved later.",
+      "startTime": "Start time",
+      "endTime": "End time",
+      "startTimeRequired": "Enter a start time when setting an end time.",
+      "endTimeAfterStart": "End time must be after start time.",
+      "copyLink": "Copy link",
+      "copied": "Copied",
+      "status": {
+        "DRAFT": "Draft",
+        "SENT": "Sent",
+        "ACCEPTED": "Accepted",
+        "DECLINED": "Declined",
+        "EXPIRED": "Expired"
+      },
+      "generateNewLink": "Generate new link",
+      "reissueHint": "Generating a new link replaces the previous one."
     },
-    "buildProposal": "Build proposal"
+    "buildProposal": "Build proposal",
+    "pipeline": {
+      "label": "Events pipeline summary",
+      "new": "New ({{count}})",
+      "proposed": "Proposed ({{count}})",
+      "accepted": "Accepted ({{count}})",
+      "total": "Total pipeline"
+    },
+    "newInquiry": {
+      "button": "+ New Event Inquiry",
+      "title": "New event inquiry",
+      "cancel": "Cancel",
+      "submit": "Add inquiry",
+      "submitting": "Adding…",
+      "partySizeInvalid": "Enter a whole number of guests from 1 to 10,000."
+    }
   },
   "alertTitle": {
     "saveFailed": "Couldn't save",

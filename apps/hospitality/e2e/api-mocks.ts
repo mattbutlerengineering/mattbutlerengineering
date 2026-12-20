@@ -457,6 +457,8 @@ export async function mockPublicProposal(page: Page): Promise<void> {
     jsonOk(route, {
       venue: { name: "E2E Test Bistro", slug: "e2e-test-bistro", currencyCode: "USD" },
       date: localDay(14),
+      startTime: null,
+      endTime: null,
       status: "SENT",
       seatCount: 8,
       pricePerHeadCents: 9500,
@@ -1253,7 +1255,8 @@ export async function mockApi(page: Page): Promise<SseMock> {
     );
   }
 
-  // Owner event-request inbox (#11811): the Events page, its detail view and the nav badge.
+  // Owner event-request inbox (#11811, #12878): the Events page, its detail view, proposals list,
+  // pipeline revenue summary and the nav badge.
   const mockEventRequest = {
     id: "evr_e2e_1",
     guestName: "Ada Lovelace",
@@ -1261,6 +1264,8 @@ export async function mockApi(page: Page): Promise<SseMock> {
     guestPhone: null,
     partySize: 24,
     requestedDate: "2026-06-20",
+    startTime: null,
+    endTime: null,
     occasion: "Quarterly offsite",
     budgetBand: "1k_to_2_5k",
     notes: null,
@@ -1268,6 +1273,12 @@ export async function mockApi(page: Page): Promise<SseMock> {
     createdAt: "2026-05-01T12:00:00.000Z",
   };
   route("**/api/v1/event-requests/*", (route) => jsonOk(route, mockEventRequest));
+  route(/\/api\/v1\/event-requests\/[^/?]+\/proposals(\?.*)?$/, (route) =>
+    route.request().method() === "GET" ? jsonOk(route, []) : route.fallback()
+  );
+  route(/\/api\/v1\/event-requests\/[^/?]+\/decline(\?.*)?$/, (route) =>
+    jsonOk(route, { ...mockEventRequest, status: "DECLINED" })
+  );
   route("**/api/v1/event-requests?*", (route) =>
     route.fulfill({
       status: 200,
@@ -1279,6 +1290,17 @@ export async function mockApi(page: Page): Promise<SseMock> {
     })
   );
   route("**/api/v1/event-requests/new-count*", (route) => jsonOk(route, { count: 1 }));
+  route("**/api/v1/event-requests/pipeline*", (route) =>
+    jsonOk(route, {
+      newCount: 1,
+      newRevenueCents: 0,
+      proposedCount: 0,
+      proposedRevenueCents: 0,
+      acceptedCount: 0,
+      acceptedRevenueCents: 0,
+      totalRevenueCents: 0,
+    })
+  );
 
   route("**/api/v1/waitlist?*", (route) => jsonOk(route, waitingEntries()));
   route("**/api/v1/waitlist", (route) => {

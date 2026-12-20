@@ -1,4 +1,5 @@
 import type {
+  EventPipelineSummary,
   EventRequestBody,
   EventRequestList,
   EventRequestStatus,
@@ -7,9 +8,18 @@ import type {
 import type { EventRequest } from "../generated/prisma/index.js";
 import { prisma } from "./database.js";
 import { inVenueTransaction } from "./in-venue-transaction.js";
+import { cancelPendingEvents } from "./eventAccept.js";
 
 /** A repeat of the same submission inside this window is a double-click, not a second request. */
 const DEDUPE_WINDOW_MS = 60_000;
+
+/** Fallback midpoint estimates (in cents) when a request has no proposal yet. */
+const BUDGET_BAND_ESTIMATE_CENTS: Readonly<Record<string, number>> = {
+  under_1k: 75_000,
+  "1k_to_2_5k": 175_000,
+  "2_5k_to_5k": 375_000,
+  over_5k: 600_000,
+};
 
 export interface CreateEventRequestInput extends EventRequestBody {
   venueId: string;
@@ -27,6 +37,10 @@ export interface ListEventRequestsOptions {
   pageSize: number;
 }
 
+export type DeclineRequestResult =
+  | { ok: true; request: EventRequestSummary }
+  | { ok: false; reason: "not_found" | "already_accepted" };
+
 function toWire(row: EventRequest): EventRequestSummary {
   return {
     id: row.id,
@@ -35,12 +49,30 @@ function toWire(row: EventRequest): EventRequestSummary {
     guestPhone: row.guestPhone,
     partySize: row.partySize,
     requestedDate: row.requestedDate.toISOString().slice(0, 10),
+    startTime: row.startTime,
+    endTime: row.endTime,
     occasion: row.occasion,
     budgetBand: row.budgetBand,
     notes: row.notes,
     status: row.status,
     createdAt: row.createdAt.toISOString(),
   };
+}
+
+function estimateRequestRevenueCents(row: {
+  partySize: number;
+  budgetBand: string | null;
+  proposals: Array<{ pricePerHeadCents: number | null; minimumSpendCents: number | null }>;
+}): number {
+  const latest = row.proposals[0];
+  if (latest) {
+    const proposalTotal = Math.max(
+      (latest.pricePerHeadCents ?? 0) * row.partySize,
+      latest.minimumSpendCents ?? 0
+    );
+    if (proposalTotal > 0) return proposalTotal;
+  }
+  return row.budgetBand ? (BUDGET_BAND_ESTIMATE_CENTS[row.budgetBand] ?? 0) : 0;
 }
 
 /**
@@ -79,6 +111,20 @@ export const eventRequestService = {
     });
   },
 
+  /** Staff-entered event inquiry (phone/email lead): skips the public maxPartySize check. */
+  async createByStaff(input: CreateEventRequestInput): Promise<EventRequestSummary> {
+    const { venueId, requestedDate, guestEmail: rawEmail, ...rest } = input;
+    const guestEmail = rawEmail.trim().toLowerCase();
+    const date = new Date(`${requestedDate}T00:00:00.000Z`);
+
+    const row = await inVenueTransaction(prisma, venueId, (tx) =>
+      tx.eventRequest.create({
+        data: { venueId, guestEmail, requestedDate: date, ...rest },
+      })
+    );
+    return toWire(row);
+  },
+
   /** The owner inbox: the venue's requests, newest first, one page at a time. */
   async list(venueId: string, options: ListEventRequestsOptions): Promise<EventRequestList> {
     const { status, page, pageSize } = options;
@@ -110,5 +156,92 @@ export const eventRequestService = {
     return inVenueTransaction(prisma, venueId, (tx) =>
       tx.eventRequest.count({ where: { venueId, status: "NEW" } })
     );
+  },
+
+  /** Venue-wide Big Table pipeline revenue summary (`NEW`, `PROPOSED`, `ACCEPTED`) in integer cents. */
+  async pipeline(venueId: string): Promise<EventPipelineSummary> {
+    return inVenueTransaction(prisma, venueId, async (tx) => {
+      const rows = await tx.eventRequest.findMany({
+        where: { venueId, status: { in: ["NEW", "PROPOSED", "ACCEPTED"] } },
+        select: {
+          status: true,
+          partySize: true,
+          budgetBand: true,
+          proposals: {
+            where: { status: { notIn: ["DECLINED", "EXPIRED"] } },
+            orderBy: { createdAt: "desc" },
+            take: 1,
+            select: { pricePerHeadCents: true, minimumSpendCents: true },
+          },
+        },
+      });
+
+      const summary: EventPipelineSummary = {
+        newCount: 0,
+        newRevenueCents: 0,
+        proposedCount: 0,
+        proposedRevenueCents: 0,
+        acceptedCount: 0,
+        acceptedRevenueCents: 0,
+        totalRevenueCents: 0,
+      };
+
+      for (const row of rows) {
+        const revenue = estimateRequestRevenueCents(row);
+        if (row.status === "NEW") {
+          summary.newCount += 1;
+          summary.newRevenueCents += revenue;
+        } else if (row.status === "PROPOSED") {
+          summary.proposedCount += 1;
+          summary.proposedRevenueCents += revenue;
+        } else if (row.status === "ACCEPTED") {
+          summary.acceptedCount += 1;
+          summary.acceptedRevenueCents += revenue;
+        }
+        summary.totalRevenueCents += revenue;
+      }
+
+      return summary;
+    });
+  },
+
+  /** Declines an event request and any open proposals attached to it (releasing live holds). */
+  async decline(venueId: string, id: string): Promise<DeclineRequestResult> {
+    return inVenueTransaction(prisma, venueId, async (tx): Promise<DeclineRequestResult> => {
+      const existing = await tx.eventRequest.findFirst({ where: { id, venueId } });
+      if (!existing) return { ok: false, reason: "not_found" };
+      // Lock proposals in id order BEFORE the request row to match declineProposal/finalizeEventAccept
+      // lock ordering and avoid opposite-order deadlocks.
+      await tx.$queryRaw`SELECT id FROM event_proposals WHERE request_id = ${id} AND venue_id = ${venueId} ORDER BY id FOR UPDATE`;
+      await tx.$queryRaw`SELECT id FROM event_requests WHERE id = ${id} FOR UPDATE`;
+      const current = await tx.eventRequest.findUniqueOrThrow({ where: { id } });
+
+      if (current.status === "ACCEPTED") return { ok: false, reason: "already_accepted" };
+      if (current.status === "DECLINED") return { ok: true, request: toWire(current) };
+
+      const openProposals = await tx.eventProposal.findMany({
+        where: { venueId, requestId: id, status: { in: ["DRAFT", "SENT"] } },
+        select: { id: true, eventId: true },
+      });
+      const eventIds = openProposals
+        .map((p) => p.eventId)
+        .filter((eid): eid is string => Boolean(eid));
+      if (eventIds.length > 0) {
+        await cancelPendingEvents(tx, venueId, { eventId: { in: eventIds } }, "event_declined");
+      }
+
+      if (openProposals.length > 0) {
+        await tx.eventProposal.updateMany({
+          where: { venueId, requestId: id, status: { in: ["DRAFT", "SENT"] } },
+          data: { status: "DECLINED", eventId: null },
+        });
+      }
+
+      const updated = await tx.eventRequest.update({
+        where: { id },
+        data: { status: "DECLINED" },
+      });
+      return { ok: true, request: toWire(updated) };
+    });
   },
 };

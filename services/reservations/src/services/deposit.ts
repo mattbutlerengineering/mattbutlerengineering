@@ -398,6 +398,51 @@ export class DepositService {
   }
 
   /**
+   * Records an immediate-capture (`capture_method: "automatic"`) PaymentIntent as captured
+   * (`pending` → `held` → `applied`) without issuing a Stripe capture call (Stripe already
+   * captured the funds on confirmation). Safe under concurrent `payment_intent.succeeded`
+   * deliveries: returns `false` if another delivery already moved the deposit to `applied`.
+   */
+  async markCaptured(
+    depositId: string,
+    stripePaymentIntentId: string,
+    actor: ReservationEventActor = STRIPE_WEBHOOK_ACTOR
+  ): Promise<boolean> {
+    const deposit = await this._requireDeposit(depositId);
+    if (deposit.status === "applied") {
+      return false;
+    }
+
+    if (deposit.status === "pending") {
+      try {
+        await this.hold(depositId, stripePaymentIntentId, actor);
+      } catch (err) {
+        // Another concurrent delivery may have moved pending -> held or applied between read and hold().
+        if (!(err instanceof DepositTransitionError)) throw err;
+      }
+    }
+
+    const current = await this._requireDeposit(depositId);
+    if (current.status === "applied") {
+      return false;
+    }
+    transitionDeposit(current.status, "applied");
+
+    const count = await this._casWithEvent(
+      depositId,
+      "held",
+      {
+        status: "applied",
+        stripePaymentIntentId,
+        appliedAt: new Date(),
+      },
+      actor
+    );
+
+    return count > 0;
+  }
+
+  /**
    * Transitions a SetupIntent-backed deposit from `pending` → `held` and records
    * the saved `stripePaymentMethodId` from `setup_intent.succeeded` (#12870).
    *
@@ -428,6 +473,63 @@ export class DepositService {
     );
 
     return count > 0;
+  }
+
+  /**
+   * Issues a Stripe refund (full or partial, capped at Stripe's real remaining refundable charge
+   * amount) for an already-captured (`applied`) deposit — used both when an automatic-capture
+   * Big Table deposit settles after its table hold was released and when an `applied` deposit is
+   * refunded on cancellation. Idempotent past Stripe's 24h idempotency-key TTL by verifying both
+   * `postCaptureRefundCents` and Stripe ground truth (`findDepositRefund` / `getChargeAmounts`).
+   */
+  async refundCaptured(
+    depositId: string,
+    refundAmountCents?: number,
+    keySuffix = "eventLostRefund"
+  ): Promise<{ refundedCents: number }> {
+    const deposit = await this._requireDeposit(depositId);
+    if (deposit.status !== "applied") {
+      return { refundedCents: 0 };
+    }
+
+    const targetCents = Math.min(refundAmountCents ?? deposit.amountCents, deposit.amountCents);
+    if (targetCents <= 0) {
+      return { refundedCents: 0 };
+    }
+
+    const alreadyRecorded = deposit.postCaptureRefundCents ?? 0;
+    if (alreadyRecorded >= targetCents) {
+      return { refundedCents: 0 };
+    }
+
+    const pi = deposit.stripePaymentIntentId;
+    if (!pi) {
+      await this.recordPostCaptureRefund(deposit.id, targetCents);
+      return { refundedCents: targetCents - alreadyRecorded };
+    }
+
+    const existing = await this.stripe.findDepositRefund(pi, deposit.id);
+    if (existing && existing.amount >= targetCents) {
+      await this.recordPostCaptureRefund(deposit.id, existing.amount);
+      return { refundedCents: 0 };
+    }
+
+    const { capturedCents, refundedCents: stripeRefundedCents } =
+      await this.stripe.getChargeAmounts(pi);
+    const maxRefundable = Math.min(deposit.amountCents, capturedCents) - stripeRefundedCents;
+    const owed = Math.min(targetCents - stripeRefundedCents, maxRefundable);
+    if (owed <= 0) {
+      if (stripeRefundedCents > alreadyRecorded) {
+        await this.recordPostCaptureRefund(deposit.id, stripeRefundedCents);
+      }
+      return { refundedCents: 0 };
+    }
+
+    const failed = await this.stripe.countFailedDepositRefunds(pi, deposit.id, "refundPartial");
+    const key = `${deposit.id}:${keySuffix}:${owed}${failed > 0 ? `:${failed}` : ""}`;
+    await this.stripe.createPartialRefund(pi, owed, deposit.id, key);
+    await this.recordPostCaptureRefund(deposit.id, stripeRefundedCents + owed);
+    return { refundedCents: owed };
   }
 
   /**

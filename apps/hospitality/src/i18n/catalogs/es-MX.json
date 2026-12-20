@@ -1771,7 +1771,11 @@
       "rateLimited": "Demasiadas solicitudes en este momento. Espera un minuto y vuelve a enviarla.",
       "failed": "No se envió tu solicitud. Revisa los datos e inténtalo de nuevo.",
       "successHeading": "Solicitud enviada",
-      "successBody": "El restaurante responderá a {{email}} con una propuesta."
+      "successBody": "El restaurante responderá a {{email}} con una propuesta.",
+      "startTime": "Hora de inicio (opcional)",
+      "endTime": "Hora de fin (opcional)",
+      "startTimeRequired": "Elige una hora de inicio si indicas una hora de fin.",
+      "endTimeAfterStart": "La hora de fin debe ser posterior a la de inicio."
     },
     "timeSlot": {
       "loading": "Un momento",
@@ -2183,7 +2187,21 @@
     "notFoundDescription": "No encontramos esta propuesta. Revisa el enlace que recibiste o pide al establecimiento que lo envíe de nuevo.",
     "errorHeading": "Algo salió mal",
     "errorDescription": "No pudimos cargar esta propuesta. Revisa tu conexión e inténtalo de nuevo.",
-    "retry": "Reintentar"
+    "retry": "Reintentar",
+    "payNotice": "Se cobrará {{amount}} a tu tarjeta ahora para confirmar el depósito de tu evento.",
+    "payDeposit": "Pagar depósito de {{amount}}",
+    "declineAction": "Rechazar / Pedir cambios",
+    "declineFormHeading": "Rechazar o pedir cambios",
+    "declineNoteLabel": "Nota para el lugar (opcional)",
+    "declineNotePlaceholder": "Cuéntale al lugar si necesitas otra hora, fecha o distribución…",
+    "declineCancel": "Cancelar",
+    "declineConfirm": "Enviar respuesta",
+    "declining": "Enviando…",
+    "summaryVenue": "Lugar",
+    "summaryDate": "Fecha",
+    "summaryTime": "Horario",
+    "summarySeats": "Lugares",
+    "summaryDepositPaid": "Depósito pagado"
   },
   "invite": {
     "documentTitle": "Estás invitado — Hospitality",
@@ -5755,7 +5773,22 @@
       "budget": "Presupuesto",
       "notes": "Notas",
       "received": "Recibida",
-      "none": "No indicado"
+      "none": "No indicado",
+      "timeWindow": "Horario",
+      "decline": "Rechazar",
+      "declineDialogTitle": "Rechazar solicitud de evento",
+      "declineDialogDescription": "¿Rechazar la solicitud de evento de {{guest}}? Se cerrarán las propuestas y reservas pendientes.",
+      "declineCancel": "Cancelar",
+      "declineConfirm": "Rechazar solicitud",
+      "declining": "Rechazando…",
+      "proposalsHeading": "Propuestas",
+      "proposalSeats_one": "{{count}} lugar",
+      "proposalSeats_other": "{{count}} lugares",
+      "proposalPricePerHead": "{{amount}} / persona",
+      "proposalMinimumSpend": "{{amount}} consumo mín.",
+      "proposalDeposit": "{{amount}} depósito",
+      "guestDeclineNote": "Nota del cliente: {{note}}",
+      "proposalSeats_many": "{{count}} lugares"
     },
     "proposal": {
       "title": "Crear propuesta",
@@ -5770,9 +5803,39 @@
       "send": "Enviar propuesta",
       "saved": "Borrador guardado.",
       "link": "Enlace de la propuesta",
-      "linkNote": "Copia este enlace ahora. Se muestra una sola vez y no se puede recuperar después."
+      "linkNote": "Copia este enlace ahora. Se muestra una sola vez y no se puede recuperar después.",
+      "startTime": "Hora de inicio",
+      "endTime": "Hora de fin",
+      "startTimeRequired": "Ingresa una hora de inicio si indicas una hora de fin.",
+      "endTimeAfterStart": "La hora de fin debe ser posterior a la de inicio.",
+      "copyLink": "Copiar enlace",
+      "copied": "Copiado",
+      "status": {
+        "DRAFT": "Borrador",
+        "SENT": "Enviada",
+        "ACCEPTED": "Aceptada",
+        "DECLINED": "Rechazada",
+        "EXPIRED": "Vencida"
+      },
+      "generateNewLink": "Generar nuevo enlace",
+      "reissueHint": "Generar un nuevo enlace reemplaza al anterior."
     },
-    "buildProposal": "Crear propuesta"
+    "buildProposal": "Crear propuesta",
+    "pipeline": {
+      "label": "Resumen del pipeline de eventos",
+      "new": "Nuevas ({{count}})",
+      "proposed": "Propuestas ({{count}})",
+      "accepted": "Aceptadas ({{count}})",
+      "total": "Total del pipeline"
+    },
+    "newInquiry": {
+      "button": "+ Nueva solicitud",
+      "title": "Nueva solicitud de evento",
+      "cancel": "Cancelar",
+      "submit": "Agregar solicitud",
+      "submitting": "Agregando…",
+      "partySizeInvalid": "Ingresa un número entero de personas entre 1 y 10,000."
+    }
   },
   "alertTitle": {
     "saveFailed": "No se pudo guardar",

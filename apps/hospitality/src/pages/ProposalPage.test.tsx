@@ -51,6 +51,8 @@ function json(status: number, body: unknown) {
 const proposal = {
   venue: { name: "The Oak Table", slug: "the-oak-table", currencyCode: "USD" },
   date: "2027-01-15",
+  startTime: "18:00",
+  endTime: "22:00",
   status: "SENT",
   seatCount: 16,
   pricePerHeadCents: 9000,
@@ -220,6 +222,94 @@ describe("ProposalPage", () => {
     expect(await screen.findByRole("button", { name: /try again/i })).toBeDefined();
   });
 
+  it("lets a guest decline or request changes with an optional note and reloads declined state", async () => {
+    mockFetch
+      .mockResolvedValueOnce(json(200, { data: proposal }))
+      .mockResolvedValueOnce(json(200, { data: { status: "DECLINED" } }))
+      .mockResolvedValueOnce(
+        json(200, { data: { ...proposal, status: "DECLINED", floorPlan: null, tables: [] } })
+      );
+    renderPage();
+
+    fireEvent.click(await screen.findByRole("button", { name: /decline \/ request changes/i }));
+    fireEvent.change(screen.getByLabelText(/note for the venue/i), {
+      target: { value: "Could we start at 7pm instead?" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /send response/i }));
+
+    await screen.findByText(/this proposal was declined/i);
+    const [url, init] = mockFetch.mock.calls[1]! as [string, RequestInit];
+    expect(new URL(url, "http://localhost").pathname).toBe(
+      `/public/v1/proposals/${"A".repeat(43)}/decline`
+    );
+    expect(init.method).toBe("POST");
+    expect(JSON.parse(String(init.body))).toEqual({ note: "Could we start at 7pm instead?" });
+    expect(screen.queryByText(/confirming your deposit/i)).toBeNull();
+  });
+
+  it("retries decline (and never calls accept) when clicking Retry after a failed decline", async () => {
+    mockFetch
+      .mockResolvedValueOnce(json(200, { data: proposal }))
+      .mockResolvedValueOnce(
+        json(500, { type: "about:blank", title: "Boom", status: 500, detail: "db timeout" })
+      )
+      .mockResolvedValueOnce(json(200, { data: { status: "DECLINED" } }))
+      .mockResolvedValueOnce(
+        json(200, { data: { ...proposal, status: "DECLINED", floorPlan: null, tables: [] } })
+      );
+    renderPage();
+
+    fireEvent.click(await screen.findByRole("button", { name: /decline \/ request changes/i }));
+    fireEvent.change(screen.getByLabelText(/note for the venue/i), {
+      target: { value: "Retry me" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /send response/i }));
+
+    await screen.findByRole("alert");
+    fireEvent.click(screen.getByRole("button", { name: /retry/i }));
+
+    await screen.findByText(/this proposal was declined/i);
+    const paths = mockFetch.mock.calls.map(
+      ([u]) => new URL(String(u), "http://localhost").pathname
+    );
+    expect(paths.some((p) => p.endsWith("/accept"))).toBe(false);
+    expect(paths.filter((p) => p.endsWith("/decline"))).toHaveLength(2);
+  });
+
+  it("reloads into the accepted summary when decline returns 409 (already accepted)", async () => {
+    mockFetch
+      .mockResolvedValueOnce(json(200, { data: proposal }))
+      .mockResolvedValueOnce(
+        json(409, {
+          type: "about:blank",
+          title: "Conflict",
+          status: 409,
+          detail: "already accepted",
+        })
+      )
+      .mockResolvedValueOnce(json(200, { data: { ...proposal, status: "ACCEPTED" } }));
+    renderPage();
+
+    fireEvent.click(await screen.findByRole("button", { name: /decline \/ request changes/i }));
+    fireEvent.click(screen.getByRole("button", { name: /send response/i }));
+
+    expect(await screen.findByText(/this proposal has been accepted/i)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /decline/i })).toBeNull();
+  });
+
+  it("shows a post-acceptance confirmation summary with venue, date, time, seats, and deposit paid", async () => {
+    mockFetch.mockResolvedValueOnce(json(200, { data: { ...proposal, status: "ACCEPTED" } }));
+    renderPage();
+
+    const description = await screen.findByText(/this proposal has been accepted/i);
+    const statusBox = description.closest('[role="status"]');
+    expect(statusBox).toHaveTextContent("The Oak Table");
+    expect(statusBox).toHaveTextContent(/Friday, January 15, 2027/);
+    expect(statusBox).toHaveTextContent(/6:00 PM/);
+    expect(statusBox).toHaveTextContent(/16 seats/);
+    expect(statusBox).toHaveTextContent(/\$500\.00/);
+  });
+
   it("wraps the proposal in VenueThemeScope when the venue has a theme (#12872)", async () => {
     mockFetch.mockResolvedValueOnce(
       json(200, {
@@ -268,7 +358,7 @@ describe("ProposalPage", () => {
     });
     expect(JSON.stringify(capturedProposalElementsOptions.current)).not.toContain("var(");
 
-    fireEvent.click(screen.getByRole("button", { name: /authorize \$500\.00/i }));
+    fireEvent.click(screen.getByRole("button", { name: /pay \$500\.00 deposit/i }));
 
     await screen.findByText(/this proposal has been accepted/i);
     expect(mockConfirmPayment).toHaveBeenCalledWith({
@@ -294,10 +384,10 @@ describe("ProposalPage", () => {
     fireEvent.click(await screen.findByRole("button", { name: /accept & pay deposit/i }));
     await screen.findByTestId("payment-element");
 
-    const payBtn = screen.getByRole("button", { name: /authorize \$500\.00/i });
+    const payBtn = screen.getByRole("button", { name: /pay \$500\.00 deposit/i });
     fireEvent.click(payBtn);
 
     await screen.findByRole("alert");
-    expect(screen.getByRole("button", { name: /authorize \$500\.00/i })).not.toBeDisabled();
+    expect(screen.getByRole("button", { name: /pay \$500\.00 deposit/i })).not.toBeDisabled();
   });
 });
