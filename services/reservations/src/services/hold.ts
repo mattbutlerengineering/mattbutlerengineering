@@ -12,6 +12,7 @@ import { estimateDuration, bookingWindow, isSlotInBookingWindow } from "./slot-r
 import { assertBookable } from "./assert-bookable.js";
 import { bookSlot } from "./book-slot.js";
 import { isTableInVenue, loadTableFitWithPricing } from "./table-venue.js";
+import { tableCombinationService } from "./table-combination.js";
 import { refused, type Refused } from "./booking-refusal.js";
 import { releaseExpiringHolds } from "./hold-expiry.js";
 
@@ -28,6 +29,7 @@ function mapPrismaHold(hold: PrismaHold): ReservationHold {
     id: hold.id,
     venueId: hold.venueId,
     tableId: hold.tableId,
+    ...(hold.combinationId !== undefined ? { combinationId: hold.combinationId } : {}),
     date: toDateString(hold.date),
     startTime: hold.startTime.toISOString(),
     endTime: hold.endTime.toISOString(),
@@ -52,7 +54,7 @@ export const holdService = {
     sessionId: string,
     options: { member?: boolean; waiveUpgradeFee?: boolean } = {}
   ): Promise<CreateHoldResult> {
-    const { venueId, date, time, partySize, tableId, holdDurationMinutes } = data;
+    const { venueId, date, time, partySize, tableId, combinationId, holdDurationMinutes } = data;
 
     // Get venue settings for hold duration
     const venue = await prisma.venue.findUnique({
@@ -116,15 +118,44 @@ export const holdService = {
       return refused({ kind: "table_not_in_venue" });
     }
 
+    let selectedTableId = opening?.tableId ?? tableId;
+    let selectedTableIds: string[] | undefined;
+    let selectedCombinationId: string | undefined = combinationId;
+    if (selectedCombinationId) {
+      const resolvedCombo = await tableCombinationService.resolveActiveCombination(
+        venueId,
+        selectedCombinationId,
+        partySize
+      );
+      if (!resolvedCombo) {
+        return refused({ kind: "table_not_in_venue" });
+      }
+      selectedTableId = resolvedCombo.tableId;
+      selectedTableIds = resolvedCombo.tableIds;
+    }
+
     // Fetch reservations + holds once for both the conflict and pacing pre-checks.
     const { reservations, holds } = await availabilityService.fetchConflictData(venueId, date);
 
-    // Find or validate table (pre-check outside transaction for auto-assign)
-    let selectedTableId = opening?.tableId ?? tableId;
     // Snapshot the upgrade fee ONLY when the guest explicitly requested a table.
     // "Any table" (tableId omitted) is always free (`null`), even if auto-assigned to a priced table (#12876).
     let upgradeFeeCents: number | null = null;
-    if (!selectedTableId) {
+    if (selectedTableIds && selectedTableId) {
+      const bookingError = assertBookable({
+        tableId: selectedTableId,
+        tableIds: selectedTableIds,
+        window: { startTime, endTime },
+        partySize,
+        settings: null,
+        reservations,
+        holds,
+        excludeSessionId: sessionId,
+      });
+
+      if (bookingError) {
+        return unavailable(bookingError.message);
+      }
+    } else if (!selectedTableId) {
       // Auto-assign a table
       const table = await availabilityService.findBestTable(
         venueId,
@@ -134,10 +165,25 @@ export const holdService = {
         partySize
       );
 
-      if (!table) {
+      if (table) {
+        selectedTableId = table.id;
+      } else if (typeof availabilityService.findBestCombination === "function") {
+        const combo = await availabilityService.findBestCombination(
+          venueId,
+          date,
+          startTime,
+          endTime,
+          partySize
+        );
+        if (!combo) {
+          return unavailable("No available tables for this time slot");
+        }
+        selectedTableId = combo.tableId;
+        selectedTableIds = [...combo.tableIds];
+        selectedCombinationId = combo.combinationId;
+      } else {
         return unavailable("No available tables for this time slot");
       }
-      selectedTableId = table.id;
     } else {
       // Pre-check: verify the provided table fits and is free. Pacing is the
       // availability gate's call (judgeBooking below), so `settings: null`
@@ -177,12 +223,10 @@ export const holdService = {
           : null;
     }
 
-    // Route the hold write through the shared bookSlot seam so it acquires the
-    // per-table advisory lock and re-checks conflicting reservations + holds
-    // before inserting — the same double-booking invariant as every other slot
-    // write. Excludes the caller's own session so a re-hold isn't a conflict.
     const result = await bookSlot({
       tableId: selectedTableId,
+      ...(selectedTableIds ? { tableIds: selectedTableIds } : {}),
+      ...(selectedCombinationId ? { combinationId: selectedCombinationId } : {}),
       venueId,
       date: new Date(date),
       window: { startTime, endTime },
@@ -194,12 +238,12 @@ export const holdService = {
         ? (tx) => checkExperience(tx, venueId, opening.experience, startTime, endTime, partySize)
         : undefined,
       write: async (tx) => {
-        // Release any existing holds for this session at this venue, then create.
         await tx.reservationHold.deleteMany({ where: { sessionId, venueId } });
         return tx.reservationHold.create({
           data: {
             venueId,
             tableId: selectedTableId,
+            ...(selectedCombinationId ? { combinationId: selectedCombinationId } : {}),
             date: new Date(date),
             startTime,
             endTime,

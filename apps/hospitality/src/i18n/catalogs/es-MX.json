@@ -918,6 +918,25 @@
       "carpet": "Alfombra",
       "tile": "Azulejo",
       "marble": "Mármol"
+    },
+    "combinations": {
+      "title": "Combinaciones de mesas",
+      "empty": "Aún no hay combinaciones de mesas.",
+      "active": "Activa",
+      "inactive": "Inactiva",
+      "summary": "{{tables}} ({{min}}–{{max}} comensales)",
+      "enable": "Activar",
+      "disable": "Desactivar",
+      "delete": "Eliminar",
+      "nameLabel": "Nombre de la combinación",
+      "tablesLabel": "Mesas a combinar",
+      "minSeats": "Mín. comensales",
+      "maxSeats": "Máx. comensales",
+      "add": "Agregar combinación",
+      "nameRequired": "Ingresa un nombre para la combinación.",
+      "minTablesError": "Selecciona al menos dos mesas para combinar.",
+      "seatRangeError": "El mínimo de comensales debe ser al menos 1 y no mayor que el máximo.",
+      "save": "Guardar combinación"
     }
   },
   "localePicker": {

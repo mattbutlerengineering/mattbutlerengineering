@@ -51,6 +51,10 @@ export const HoldSchema = {
     id: { type: "string", description: "Unique identifier for the hold" },
     venueId: { type: "string", description: "ID of the venue" },
     tableId: { type: "string", description: "ID of the held table" },
+    combinationId: {
+      type: ["string", "null"],
+      description: "ID of the held joinable table combination, if any",
+    },
     date: { type: "string", format: "date", description: "Reservation date" },
     startTime: {
       type: "string",
