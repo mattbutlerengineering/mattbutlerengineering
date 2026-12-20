@@ -197,6 +197,29 @@ describe("applyTransitions", () => {
       expect(tx.reservation.updateMany).not.toHaveBeenCalled();
     });
 
+    it("checks active hold expiry against the caller-supplied now clock", async () => {
+      const tx = makeTx([row("r1")]);
+      tx.reservationHold.findFirst.mockResolvedValue({ id: "hold" });
+      const injectedNow = new Date("2026-12-20T12:00:00Z");
+      const result = await applyTransitions(
+        tx as never,
+        VENUE,
+        ACTOR,
+        SNAPSHOT,
+        [move("r1")],
+        undefined,
+        injectedNow
+      );
+      expect(result).toEqual({ kind: "move_conflict", reservationIds: ["r1"] });
+      expect(tx.reservationHold.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            expiresAt: expect.objectContaining({ gt: injectedNow }),
+          }),
+        })
+      );
+    });
+
     it("lists every conflicting reservation", async () => {
       const tx = makeTx([row("r1"), row("r2", { tableId: "table-2" })]);
       tx.reservation.findFirst.mockResolvedValue({ id: "other" });

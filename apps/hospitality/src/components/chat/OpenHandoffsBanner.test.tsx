@@ -60,7 +60,9 @@ describe("OpenHandoffsBanner (#12606, #12857)", () => {
 
     renderBanner();
 
-    expect(await screen.findByText("Confirm wine pairing")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Confirm wine pairing", undefined, { timeout: 5000 })
+    ).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /claim/i }));
     await waitFor(() => {

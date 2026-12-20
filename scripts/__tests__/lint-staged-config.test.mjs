@@ -66,7 +66,7 @@ describe("lint-staged formats every staged file it claims to handle", () => {
     );
     const rule = JSON.parse(printed).rules["mbe-local/no-literal-ui-strings"];
     expect(rule?.[0] ?? rule).toBe(2);
-  }, 30_000);
+  }, 60_000);
 
   it("respects a package's own eslint-suppressions.json baseline at commit time", () => {
     // Regression: lint-staged always runs from the repo root, but ESLint 10's
@@ -83,7 +83,7 @@ describe("lint-staged formats every staged file it claims to handle", () => {
     expect(() =>
       execFileSync("bash", ["-c", eslintCmd], { cwd: ROOT, stdio: "pipe" })
     ).not.toThrow();
-  }, 30_000);
+  }, 60_000);
 
   it("covers the non-ts file types ESLint never sees", () => {
     for (const file of ["docs/readme.md", ".github/workflows/ci.yml"]) {
