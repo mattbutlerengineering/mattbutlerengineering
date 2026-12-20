@@ -57,6 +57,10 @@ vi.mock("../hooks/useAccessTokens.js", () => ({
   useMintAccessToken: () => vi.fn(),
   useRevokeAccessToken: () => ({ mutateAsync: vi.fn() }),
 }));
+vi.mock("../hooks/useAgentAutonomy.js", () => ({
+  useAgentAutonomy: () => ({ data: undefined, isLoading: false, error: null, refetch: vi.fn() }),
+  useUpdateAgentAutonomy: () => ({ mutateAsync: vi.fn(), isPending: false }),
+}));
 vi.mock("../contexts/VenueContext.js", () => ({
   useVenue: () => ({ selectedVenue: null, selectedVenueId: null }),
 }));

@@ -51,14 +51,21 @@ export interface GenRouteConfig<TSchema extends z.ZodType> {
   readonly streamFormat: "text" | "ndjson";
   readonly maxSteps: number;
   /** Per-request tool scoping (see GenRunnerConfig.getActiveTools). */
-  readonly getActiveTools?: (parsed: z.infer<TSchema>) => ActiveToolSelector;
+  readonly getActiveTools?: (
+    parsed: z.infer<TSchema>,
+    request?: FastifyRequest
+  ) => ActiveToolSelector | Promise<ActiveToolSelector>;
   /** Overrides the catalog prompt (default: catalog.prompt()). */
   readonly systemPrompt?: string;
   /**
    * Per-request system prompt built from the parsed body; receives the catalog
    * prompt to extend. Takes precedence over `systemPrompt`.
    */
-  readonly getSystemPrompt?: (parsed: z.infer<TSchema>, catalogPrompt: string) => string;
+  readonly getSystemPrompt?: (
+    parsed: z.infer<TSchema>,
+    catalogPrompt: string,
+    request?: FastifyRequest
+  ) => string | Promise<string>;
   readonly toolChoice?: GenRunnerConfig["toolChoice"];
   readonly failOnToolError?: boolean;
   /**
@@ -430,7 +437,7 @@ export function createGenRoute<TSchema extends z.ZodType>(
           : (parsed as { messages: GenMessages }).messages;
 
         const systemPrompt = config.getSystemPrompt
-          ? config.getSystemPrompt(parsed, SYSTEM_PROMPT)
+          ? await config.getSystemPrompt(parsed, SYSTEM_PROMPT, request)
           : (config.systemPrompt ?? SYSTEM_PROMPT);
         const cacheKey =
           config.cache && streamFormat === "ndjson"
@@ -486,7 +493,9 @@ export function createGenRoute<TSchema extends z.ZodType>(
         });
 
         const tools = await getTools(request, parsed);
-        const getActiveTools = config.getActiveTools?.(parsed);
+        const getActiveTools = config.getActiveTools
+          ? await config.getActiveTools(parsed, request)
+          : undefined;
         if (getActiveTools) {
           // Chars sent on step 1, so growth shows in the logs beside the cost line (#11378).
           await logGenRequestSize(

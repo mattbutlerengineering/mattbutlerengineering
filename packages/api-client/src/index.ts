@@ -62,6 +62,12 @@ export {
 } from "./feedback.js";
 export { PreServiceNudgesClient } from "./pre-service-nudges.js";
 export {
+  AgentAutonomyClient,
+  type AgentAutonomyTaskType,
+  type AgentAutonomyLevel,
+  type AgentAutonomySettings,
+} from "./agent-autonomy.js";
+export {
   ChatConversationsClient,
   type ChatProposalState,
   type ChatConversationSummary,
@@ -114,6 +120,7 @@ import { HealthClient } from "./health.js";
 import { FeedbackClient } from "./feedback.js";
 import { ChatConversationsClient } from "./chat-conversations.js";
 import { PreServiceNudgesClient } from "./pre-service-nudges.js";
+import { AgentAutonomyClient } from "./agent-autonomy.js";
 /**
  * Create a configured API client for the MBE platform
  */
@@ -161,5 +168,6 @@ export function createApiClient(config: {
     feedback: new FeedbackClient(client),
     chatConversations: new ChatConversationsClient(client),
     preServiceNudges: new PreServiceNudgesClient(client),
+    agentAutonomy: new AgentAutonomyClient(client),
   };
 }
