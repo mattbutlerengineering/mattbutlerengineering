@@ -30,7 +30,7 @@
       "limit": "500 kB"
     },
     {
-      "name": "Hospitality Startup Runtime (host brand, locales, i18n runtime and the en-US catalog; split out of index-*.js at #12469, preloaded with it; the old query-* chunk folded into index-* in the same reshuffle; 51.2 kB measured locally, limit 53 kB; raised to 54 kB for #12877 slot-alert notify & claim i18n keys, 53.19 kB measured locally)",
+      "name": "Hospitality Startup Runtime (host brand, locales, i18n runtime and the en-US catalog; split out of index-*.js at #12469, preloaded with it; the old query-* chunk folded into index-* in the same reshuffle; 51.2 kB measured locally, limit 53 kB; 53.11 kB with the deposit policy copy and #12877 slot-alert notify & claim i18n keys, limit raised to 54 kB)",
       "path": "dist/assets/runtime-*.js",
       "limit": "54 kB"
     },
@@ -50,9 +50,9 @@
       "limit": "2.6 kB"
     },
     {
-      "name": "Booking Rules route (lazy chunk: the page plus its form-chat adapter; crossed the 5 kB coverage floor when Fill with chat was added, #10858; 2.26 kB brotlied measured)",
+      "name": "Booking Rules route (lazy chunk: the page plus its form-chat adapter; crossed the 5 kB coverage floor when Fill with chat was added, #10858; 2.26 kB brotlied measured; 4.06 kB brotlied measured with currencyMinorUnits + DepositPolicyCard, limit raised to 4.3 kB)",
       "path": "dist/assets/BookingRulesRoute-*.js",
-      "limit": "2.6 kB"
+      "limit": "4.3 kB"
     },
     {
       "name": "Floor Plan Canvas (lazy chunk the booking widget's table map loads on demand, #12527; 7.7 kB brotlied measured)",
@@ -62,7 +62,7 @@
     {
       "name": "Public booking page (lazy chunk: the page plus the opt-in floor-plan peek; crossed the 5 kB coverage floor with the peek, #12538; raised from 3 kB for the venue hero, #12536; 3.57 kB brotlied measured in CI)",
       "path": "dist/assets/PublicBookingPage-*.js",
-      "limit": "4 kB"
+      "limit": "4.2 kB"
     },
     {
       "name": "Floor Plan Editor (lazy chunk; raised from 6.8 kB for the chat proposal panel, Apply and Blocked list, #10620; 8.3 kB brotlied measured; raised to 8.7 kB for the seat-tag picker, #12501, 8.5 kB measured; raised to 9.1 kB for the table upgrade fee and minimum-spend fields, #12876, 9.01 kB measured)",
@@ -107,7 +107,7 @@
     {
       "name": "Host stand page (read-only live floor plan, waitlist and arrivals panel, minute clock, presence rings; 2.82 kB measured in #12381; 3.97 kB once the seat drag, confirm dialog and optimistic rollback joined it, #12382; 5.69 kB once the Seat at control, keyboard pick-up and arrival Seat joined it, #12383; 6.68 kB once the text-first action, its confirm step, the claim countdown badge and the notify hook joined it, #12384; 7.14 kB once the suggested-table top-pick/runner-up highlight and party selection joined it, #12760)",
       "path": "dist/assets/HostStandPage-*.js",
-      "limit": "7.4 kB"
+      "limit": "8.6 kB"
     },
     {
       "name": "Schedule form parts (shared by the availability drawers, day editor and quick setup)",

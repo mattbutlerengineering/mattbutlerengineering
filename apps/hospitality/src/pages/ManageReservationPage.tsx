@@ -22,7 +22,11 @@ import { useVenuePolicy } from "../hooks/useVenuePolicy.js";
 import { buildReservationIcs, downloadIcsFile } from "../utils/ics.js";
 import { buildGoogleCalendarUrl, buildOutlookCalendarUrl } from "../utils/calendarLinks.js";
 import { specialRequestsText } from "../utils/reservation-display.js";
-import { WidgetLocaleScope, WidgetLocalePicker } from "../components/booking-widget/index.js";
+import {
+  WidgetLocaleScope,
+  WidgetLocalePicker,
+  VenueThemeScope,
+} from "../components/booking-widget/index.js";
 import { ErrorPage } from "../components/error-page/ErrorPage.js";
 import { isBusyError } from "../components/error-page/is-busy-error.js";
 import styles from "./ManageReservationPage.module.css";
@@ -129,12 +133,6 @@ function ManageReservationPageContent() {
     retry: false,
   });
 
-  // Money is never shown here; the venue only supplies the clock.
-  const format = useVenueFormat({
-    ianaTimezone: data?.venue?.ianaTimezone ?? "",
-    currencyCode: "USD",
-  });
-
   // A guest can be charged a late/no-show fee on self-service cancel (server:
   // reservation-cancellation.ts evaluates one whenever the manage-token route's
   // initiator isn't "staff" — which, reached by manage token rather than a staff
@@ -142,7 +140,16 @@ function ManageReservationPageContent() {
   // TimelinePage shows staff. Reads `useVenuePolicy` directly rather than through
   // `useCancellationQuote`, whose `isAdmin` derivation needs an auth session this
   // guest page doesn't have.
-  const { policy: cancellationPolicy, currencyCode } = useVenuePolicy(data?.venue?.slug);
+  const {
+    policy: cancellationPolicy,
+    currencyCode,
+    theme: venueTheme,
+  } = useVenuePolicy(data?.venue?.slug);
+
+  const format = useVenueFormat({
+    ianaTimezone: data?.venue?.ianaTimezone ?? "",
+    currencyCode: (data?.deposit?.currency ?? currencyCode ?? "USD").toUpperCase(),
+  });
   const cancellationQuote = data?.reservation
     ? evaluateCancellationQuote(
         cancellationPolicy,
@@ -251,10 +258,18 @@ function ManageReservationPageContent() {
     );
   }
 
-  const { reservation, venue } = data;
+  const { reservation, venue, deposit } = data;
   const formattedDate = format.formatLongDateWithYear(reservation.date);
   const formattedStart = format.formatTime(reservation.startTime);
   const formattedEnd = format.formatTime(reservation.endTime);
+  const depositAmountLabel = deposit ? format.formatMoney(deposit.amountCents) : null;
+  const depositStatusLabel = deposit
+    ? deposit.status === "partial_refunded" && deposit.refundAmountCents != null
+      ? t("manageReservation.deposit.status.partial_refundedWithAmount", {
+          refunded: format.formatMoney(deposit.refundAmountCents),
+        })
+      : t(`manageReservation.deposit.status.${deposit.status}`)
+    : null;
   const canCancel = CANCELLABLE_STATUSES.has(reservation.status);
   const requests = specialRequestsText(reservation.notes);
   const cutoffHours = venue?.modificationCutoffHours ?? null;
@@ -275,222 +290,246 @@ function ManageReservationPageContent() {
       venueToday === venueDate(new Date(reservation.startTime), venue.ianaTimezone));
 
   return (
-    <main>
-      <Stack align="center" style={{ minHeight: "100vh", padding: "2rem" }}>
-        <Stack gap="lg" style={{ maxWidth: 600, width: "100%" }}>
-          <WidgetLocalePicker />
-          <PageHeader title={venue ? venue.name : t("manageReservation.fallbackTitle")} />
+    <VenueThemeScope theme={venueTheme}>
+      <main>
+        <Stack align="center" style={{ minHeight: "100vh", padding: "2rem" }}>
+          <Stack gap="lg" style={{ maxWidth: 600, width: "100%" }}>
+            <WidgetLocalePicker />
+            <PageHeader title={venue ? venue.name : t("manageReservation.fallbackTitle")} />
 
-          {venue && data.venueCancellation && (
-            <VenueCancelledCard
-              venue={venue}
-              token={token}
-              cancellation={data.venueCancellation}
-              format={format}
-              preferredOfferId={params.rebook}
-              onRefresh={refetch}
-              onRebooked={(newToken) => setParam("token", newToken)}
-            />
-          )}
+            {venue && data.venueCancellation && (
+              <VenueCancelledCard
+                venue={venue}
+                token={token}
+                cancellation={data.venueCancellation}
+                format={format}
+                preferredOfferId={params.rebook}
+                onRefresh={refetch}
+                onRebooked={(newToken) => setParam("token", newToken)}
+              />
+            )}
 
-          {isNightOf && venue && (
-            <NightOfCard
-              token={token}
-              reservation={reservation}
-              venue={venue}
-              initialSignals={data.guestSignals ?? { late: 0, arrived: 0 }}
-              now={now}
-              formatTime={format.formatTime}
-            />
-          )}
+            {isNightOf && venue && (
+              <NightOfCard
+                token={token}
+                reservation={reservation}
+                venue={venue}
+                initialSignals={data.guestSignals ?? { late: 0, arrived: 0 }}
+                now={now}
+                formatTime={format.formatTime}
+              />
+            )}
 
-          {!isNightOf && (
-            <Card>
-              <Stack gap="md" style={{ padding: "1.5rem" }}>
-                <Text as="h2" variant="label">
-                  {t("manageReservation.detailsTitle")}
-                </Text>
+            {!isNightOf && (
+              <Card>
+                <Stack gap="md" style={{ padding: "1.5rem" }}>
+                  <Text as="h2" variant="label">
+                    {t("manageReservation.detailsTitle")}
+                  </Text>
 
-                <Stack gap="sm">
-                  <Stack direction="row" justify="between">
-                    <Text variant="body" color="secondary">
-                      {t("manageReservation.guest")}
-                    </Text>
-                    <Text variant="body">{reservation.guestName}</Text>
+                  <Stack gap="sm">
+                    <Stack direction="row" justify="between">
+                      <Text variant="body" color="secondary">
+                        {t("manageReservation.guest")}
+                      </Text>
+                      <Text variant="body">{reservation.guestName}</Text>
+                    </Stack>
+
+                    <Stack direction="row" justify="between">
+                      <Text variant="body" color="secondary">
+                        {t("manageReservation.partySize")}
+                      </Text>
+                      <Text variant="body">
+                        {t("bookingWidget.guests", { count: reservation.partySize })}
+                      </Text>
+                    </Stack>
+
+                    <Stack direction="row" justify="between">
+                      <Text variant="body" color="secondary">
+                        {t("manageReservation.date")}
+                      </Text>
+                      <Text variant="body">{formattedDate}</Text>
+                    </Stack>
+
+                    <Stack direction="row" justify="between">
+                      <Text variant="body" color="secondary">
+                        {t("manageReservation.time")}
+                      </Text>
+                      <Text variant="body">
+                        {t("manageReservation.timeRange", {
+                          start: formattedStart,
+                          end: formattedEnd,
+                        })}
+                      </Text>
+                    </Stack>
                   </Stack>
+                </Stack>
+              </Card>
+            )}
 
+            {deposit && depositAmountLabel && depositStatusLabel && (
+              <Card data-testid="manage-deposit-status">
+                <Stack gap="sm" className={styles.cardInset}>
+                  <Text as="h2" variant="label">
+                    {t("manageReservation.deposit.title")}
+                  </Text>
                   <Stack direction="row" justify="between">
                     <Text variant="body" color="secondary">
-                      {t("manageReservation.partySize")}
+                      {t("manageReservation.deposit.amount")}
                     </Text>
-                    <Text variant="body">
-                      {t("bookingWidget.guests", { count: reservation.partySize })}
-                    </Text>
+                    <Text variant="body">{depositAmountLabel}</Text>
                   </Stack>
-
                   <Stack direction="row" justify="between">
                     <Text variant="body" color="secondary">
-                      {t("manageReservation.date")}
+                      {t("manageReservation.deposit.statusLabel")}
                     </Text>
-                    <Text variant="body">{formattedDate}</Text>
+                    <Text variant="body">{depositStatusLabel}</Text>
                   </Stack>
+                </Stack>
+              </Card>
+            )}
 
-                  <Stack direction="row" justify="between">
+            {requests !== null && (
+              <Card role="group" aria-labelledby={specialRequestsId}>
+                <Stack gap="md" className={styles.cardInset}>
+                  <Text as="h2" id={specialRequestsId} variant="label" color="secondary">
+                    {t("bookingWidget.specialRequests.label")}
+                  </Text>
+                  <Stack gap="sm">
                     <Text variant="body" color="secondary">
-                      {t("manageReservation.time")}
+                      {t("bookingWidget.specialRequests.acknowledgement")}
                     </Text>
-                    <Text variant="body">
-                      {t("manageReservation.timeRange", {
-                        start: formattedStart,
-                        end: formattedEnd,
-                      })}
+                    <Text
+                      variant="body"
+                      dir="auto"
+                      data-testid="special-requests-words"
+                      className={styles.requestsText}
+                    >
+                      {requests}
                     </Text>
                   </Stack>
                 </Stack>
-              </Stack>
-            </Card>
-          )}
+              </Card>
+            )}
 
-          {requests !== null && (
-            <Card role="group" aria-labelledby={specialRequestsId}>
-              <Stack gap="md" className={styles.cardInset}>
-                <Text as="h2" id={specialRequestsId} variant="label" color="secondary">
-                  {t("bookingWidget.specialRequests.label")}
-                </Text>
-                <Stack gap="sm">
-                  <Text variant="body" color="secondary">
-                    {t("bookingWidget.specialRequests.acknowledgement")}
+            {canCancel && <PartyInviteCard token={token} />}
+
+            {venue && !isNightOf && reservation.status !== "CANCELLED" && (
+              <Card>
+                <Stack gap="md" style={{ padding: "1.5rem" }}>
+                  <Text as="h2" variant="label">
+                    {t("bookingWidget.calendar.title")}
                   </Text>
-                  <Text
-                    variant="body"
-                    dir="auto"
-                    data-testid="special-requests-words"
-                    className={styles.requestsText}
-                  >
-                    {requests}
-                  </Text>
+                  <div className={styles.calendarActions}>
+                    <Button
+                      variant="secondary"
+                      onClick={() =>
+                        downloadIcsFile(
+                          buildReservationIcs(reservation, venue),
+                          `reservation-${reservation.id.slice(-8)}.ics`
+                        )
+                      }
+                    >
+                      {t("bookingWidget.calendar.downloadIcs")}
+                    </Button>
+                    <a
+                      className={styles.calendarLink}
+                      href={buildGoogleCalendarUrl(reservation, venue)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      {t("bookingWidget.calendar.google")}
+                    </a>
+                    <a
+                      className={styles.calendarLink}
+                      href={buildOutlookCalendarUrl(reservation, venue)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      {t("bookingWidget.calendar.outlook")}
+                    </a>
+                  </div>
                 </Stack>
-              </Stack>
-            </Card>
-          )}
-
-          {canCancel && <PartyInviteCard token={token} />}
-
-          {venue && !isNightOf && reservation.status !== "CANCELLED" && (
-            <Card>
-              <Stack gap="md" style={{ padding: "1.5rem" }}>
-                <Text as="h2" variant="label">
-                  {t("bookingWidget.calendar.title")}
-                </Text>
-                <div className={styles.calendarActions}>
-                  <Button
-                    variant="secondary"
-                    onClick={() =>
-                      downloadIcsFile(
-                        buildReservationIcs(reservation, venue),
-                        `reservation-${reservation.id.slice(-8)}.ics`
-                      )
-                    }
-                  >
-                    {t("bookingWidget.calendar.downloadIcs")}
-                  </Button>
-                  <a
-                    className={styles.calendarLink}
-                    href={buildGoogleCalendarUrl(reservation, venue)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    {t("bookingWidget.calendar.google")}
-                  </a>
-                  <a
-                    className={styles.calendarLink}
-                    href={buildOutlookCalendarUrl(reservation, venue)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    {t("bookingWidget.calendar.outlook")}
-                  </a>
-                </div>
-              </Stack>
-            </Card>
-          )}
-
-          <Stack gap="sm">
-            {venue?.phone && (
-              <a className={styles.callLink} href={`tel:${venue.phone}`}>
-                {t("manageReservation.call", { venue: venue.name })}
-              </a>
+              </Card>
             )}
-            {canChange && (
-              <Button
-                ref={changeTriggerRef}
-                variant="secondary"
-                onClick={() => setShowChangeDialog(true)}
-              >
-                {t("manageReservation.change.action")}
-              </Button>
-            )}
-            {canCancel && venue !== null && pastCutoff && (
-              <Text variant="caption" color="secondary" align="center">
-                {t("manageReservation.change.cutoff", {
-                  hours: cutoffHours,
-                  venue: venue.name,
-                })}
-              </Text>
-            )}
-            {canCancel ? (
-              <Button
-                ref={cancelTriggerRef}
-                variant="ghost"
-                onClick={() => setShowCancelDialog(true)}
-              >
-                {t("manageReservation.cancel")}
-              </Button>
-            ) : (
-              reservation.status === "CANCELLED" &&
-              !data.venueCancellation && (
+
+            <Stack gap="sm">
+              {venue?.phone && (
+                <a className={styles.callLink} href={`tel:${venue.phone}`}>
+                  {t("manageReservation.call", { venue: venue.name })}
+                </a>
+              )}
+              {canChange && (
+                <Button
+                  ref={changeTriggerRef}
+                  variant="secondary"
+                  onClick={() => setShowChangeDialog(true)}
+                >
+                  {t("manageReservation.change.action")}
+                </Button>
+              )}
+              {canCancel && venue !== null && pastCutoff && (
                 <Text variant="caption" color="secondary" align="center">
-                  {t("manageReservation.cancelled")}
+                  {t("manageReservation.change.cutoff", {
+                    hours: cutoffHours,
+                    venue: venue.name,
+                  })}
                 </Text>
-              )
-            )}
+              )}
+              {canCancel ? (
+                <Button
+                  ref={cancelTriggerRef}
+                  variant="ghost"
+                  onClick={() => setShowCancelDialog(true)}
+                >
+                  {t("manageReservation.cancel")}
+                </Button>
+              ) : (
+                reservation.status === "CANCELLED" &&
+                !data.venueCancellation && (
+                  <Text variant="caption" color="secondary" align="center">
+                    {t("manageReservation.cancelled")}
+                  </Text>
+                )
+              )}
+            </Stack>
           </Stack>
+
+          <div role="status">
+            {announcement === "changed"
+              ? t("manageReservation.change.success")
+              : announcement === "cancelled"
+                ? t("manageReservation.cancelled")
+                : null}
+          </div>
+
+          {showChangeDialog && venue && (
+            <ChangeBookingDialog
+              token={token}
+              venue={venue}
+              reservation={reservation}
+              onChanged={() => void handleChanged()}
+              onClose={() => {
+                setShowChangeDialog(false);
+                returnFocusTo(changeTriggerRef.current);
+              }}
+            />
+          )}
+
+          {showCancelDialog && (
+            <CancelReservationDialog
+              reservationId={reservation.id}
+              guestName={reservation.guestName}
+              onConfirm={handleCancelConfirm}
+              onClose={() => {
+                setShowCancelDialog(false);
+                returnFocusTo(cancelTriggerRef.current);
+              }}
+              quote={cancellationQuote}
+            />
+          )}
         </Stack>
-
-        <div role="status">
-          {announcement === "changed"
-            ? t("manageReservation.change.success")
-            : announcement === "cancelled"
-              ? t("manageReservation.cancelled")
-              : null}
-        </div>
-
-        {showChangeDialog && venue && (
-          <ChangeBookingDialog
-            token={token}
-            venue={venue}
-            reservation={reservation}
-            onChanged={() => void handleChanged()}
-            onClose={() => {
-              setShowChangeDialog(false);
-              returnFocusTo(changeTriggerRef.current);
-            }}
-          />
-        )}
-
-        {showCancelDialog && (
-          <CancelReservationDialog
-            reservationId={reservation.id}
-            guestName={reservation.guestName}
-            onConfirm={handleCancelConfirm}
-            onClose={() => {
-              setShowCancelDialog(false);
-              returnFocusTo(cancelTriggerRef.current);
-            }}
-            quote={cancellationQuote}
-          />
-        )}
-      </Stack>
-    </main>
+      </main>
+    </VenueThemeScope>
   );
 }

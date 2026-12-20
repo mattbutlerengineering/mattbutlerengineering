@@ -74,6 +74,7 @@ export type { SystemHealth, ServiceHealth } from "./health.js";
 export { HealthClient } from "./health.js";
 export type {
   ManageReservationData,
+  ManagedDeposit,
   InviteData,
   ProposalData,
   ProposalAcceptResult,

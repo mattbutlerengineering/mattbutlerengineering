@@ -292,7 +292,7 @@ export function ConfirmationView({
             }}
             className={styles.fullWidth}
           >
-            {t("bookingWidget.confirmation.cancel")}
+            {t("bookingWidget.confirmation.manage")}
           </Button>
         )}
         <Button variant="secondary" onClick={onNewBooking} className={styles.fullWidth}>

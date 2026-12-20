@@ -980,6 +980,7 @@
       "alreadyOffered": "{{time}} is already bookable on a {{weekday}}, or no table fits the parties who searched, so adding it would change nothing.",
       "blocked": "A seating at {{time}} on a {{weekday}} would run into another service or break a rule. Change your hours first to try it.",
       "loadFailed": "Couldn't estimate this seating.",
+      "apply": "Apply this seating",
       "note": "An estimate from past searches, not a forecast."
     },
     "deposit": {
@@ -1791,6 +1792,7 @@
       "cardDetails": "Card Details",
       "processing": "Processing...",
       "authorize": "Authorize {{amount}}",
+      "cancel": "Cancel",
       "errorTitle": "Payment didn't go through",
       "sessionExpired": "Your booking session has expired. Please start your booking again.",
       "failed": "Payment failed"
@@ -1813,6 +1815,7 @@
       "cancellationPolicy": "Cancellation Policy",
       "contactLine": "No confirmation email or text is sent for this booking, so save these details. The venue has {{contact}} on your reservation.",
       "cancel": "Cancel Reservation",
+      "manage": "Manage Reservation",
       "another": "Make Another Reservation",
       "checking": "Checking your reservation…",
       "cancelledStamp": "Cancelled",
@@ -1929,6 +1932,9 @@
     "floorPlanSummary_other": "{{count}} tables in the room",
     "venue": {
       "hours": "Hours",
+      "todayHours": "Today · {{hours}}",
+      "showAllHours": "All hours",
+      "hideHours": "Hide hours",
       "closed": "Closed",
       "directions": "Get directions",
       "directionsLabel": "Get directions to {{venue}}",
@@ -1993,6 +1999,21 @@
     "date": "Date",
     "time": "Time",
     "timeRange": "{{start}} – {{end}}",
+    "deposit": {
+      "title": "Deposit",
+      "amount": "Amount",
+      "statusLabel": "Status",
+      "status": {
+        "pending": "Pending authorization",
+        "held": "Held on card",
+        "applied": "Applied to bill",
+        "refunded": "Refunded",
+        "partial_refunded": "Partially refunded",
+        "partial_refundedWithAmount": "Partially refunded ({{refunded}} returned)",
+        "forfeited": "Forfeited",
+        "uncollectable": "Hold expired"
+      }
+    },
     "call": "Call {{venue}}",
     "cancel": "Cancel Reservation",
     "cancelled": "This reservation has been cancelled.",
@@ -3899,6 +3920,46 @@
       "pacingMinutesDefault": "Seating interval",
       "pacingMinutesHint": "Leave empty to use your seating interval."
     },
+    "depositPolicy": {
+      "title": "Deposits & No-Show Protection",
+      "description": "Require a card hold to reduce no-shows and late cancellations.",
+      "enableLabel": "Require a deposit for online bookings",
+      "presetsLabel": "Quick presets",
+      "presets": {
+        "noDeposit": "No Deposit",
+        "noDepositSummary": "Book without a card",
+        "standardPeak": "Standard Peak Protection",
+        "standardPeakSummary": "{{amount}}/person · 24h free cancel · 50% late · 100% no-show",
+        "flatHold": "Flat Table Hold",
+        "flatHoldSummary": "{{amount}} flat · 24h free cancel · 100% late & no-show"
+      },
+      "depositType": "Deposit type",
+      "typePerPerson": "Per person",
+      "typeFlat": "Flat per booking",
+      "amount": "Deposit amount ({{currency}})",
+      "amountHint": "Minimum {{min}} when deposits are enabled.",
+      "freeCancellationHours": "Free cancellation window (hours before)",
+      "freeCancellationHoursHint": "0 to 168 hours before the reservation.",
+      "lateCancellationFeePercent": "Late cancellation fee (%)",
+      "lateCancellationFeePercentHint": "Percentage of the deposit kept if cancelled after the free window (0–100%).",
+      "noShowFeePercent": "No-show fee (%)",
+      "noShowFeePercentHint": "Percentage of the deposit kept if the party does not arrive (0–100%).",
+      "invalid": {
+        "amount": "Enter at least {{min}} when deposits are enabled.",
+        "freeCancellationHours": "Use a whole number of hours from 0 to 168.",
+        "lateCancellationFeePercent": "Use a whole number from 0 to 100.",
+        "noShowFeePercent": "Use a whole number from 0 to 100."
+      },
+      "previewHeading": "What guests will see",
+      "previewDisabled": "No deposit required. Guests can book online without entering a card.",
+      "previewPerPerson": "A {{amount}} per-person deposit hold is required to book. Free cancellation up to {{hours}} hours before; {{latePercent}}% fee for late cancellations; {{noShowPercent}}% fee for no-shows.",
+      "previewFlat": "A {{amount}} flat deposit hold is required to book. Free cancellation up to {{hours}} hours before; {{latePercent}}% fee for late cancellations; {{noShowPercent}}% fee for no-shows.",
+      "previewPerPersonNoFree": "A {{amount}} per-person deposit hold is required to book. {{latePercent}}% fee for cancellations; {{noShowPercent}}% fee for no-shows.",
+      "previewFlatNoFree": "A {{amount}} flat deposit hold is required to book. {{latePercent}}% fee for cancellations; {{noShowPercent}}% fee for no-shows.",
+      "save": "Save deposit policy",
+      "saved": "Deposit policy saved",
+      "saveError": "Couldn't save deposit policy"
+    },
     "holidayNudge": {
       "line": "{{name}} is {{date}} and isn't planned yet.",
       "plan": "Plan holidays"
@@ -4705,20 +4766,15 @@
     "description": "Manage your account settings and preferences",
     "saved": "Settings saved",
     "loadError": "Couldn't load settings.",
-    "partySize_one": "{{count}} guest",
-    "partySize_other": "{{count}} guests",
+    "sections": {
+      "personal": "Personal preferences",
+      "venue": "Venue settings"
+    },
     "theme": {
       "label": "Theme",
       "system": "System",
       "light": "Light",
       "dark": "Dark"
-    },
-    "duration": {
-      "m30": "30 minutes",
-      "m45": "45 minutes",
-      "m60": "1 hour",
-      "m90": "1.5 hours",
-      "m120": "2 hours"
     },
     "appearance": {
       "title": "Appearance",
@@ -4731,24 +4787,6 @@
       "emailHint": "Receive important updates and alerts via email",
       "marketing": "Marketing emails",
       "marketingHint": "Receive news, updates, and promotional content"
-    },
-    "defaults": {
-      "title": "Venue Defaults",
-      "description": "Set default values for new reservations. These are stored locally on this device.",
-      "duration": "Default reservation duration",
-      "partySize": "Default party size",
-      "autoConfirm": "Auto-confirm reservations",
-      "autoConfirmHint": "Automatically confirm new reservations without manual review"
-    },
-    "privacy": {
-      "title": "Data & Privacy",
-      "description": "Manage your data and account privacy settings.",
-      "exportTitle": "Export my data",
-      "exportHint": "Download a copy of all your data",
-      "export": "Export",
-      "deleteTitle": "Delete my account",
-      "deleteHint": "Contact support to delete your account",
-      "delete": "Delete"
     },
     "venue": {
       "title": "Venue",
@@ -4916,12 +4954,24 @@
   },
   "widgetDemo": {
     "title": "Booking Widget",
-    "loading": "Preview the embeddable booking widget",
-    "description": "A design preview of the embeddable booking widget. Embedding it on your own site is coming soon.",
-    "comingSoon": "Coming soon",
-    "banner": "Preview only — the embeddable booking widget is not live yet. Everything on this page is a design preview of what is coming; it cannot be added to your website today.",
+    "loading": "Loading your direct booking kit…",
+    "description": "Share your direct booking page, print a table-tent QR code, or embed reservations on your website.",
     "loadError": "Couldn't load venues.",
     "noVenues": "No venues found. Create a venue in the onboarding flow first.",
+    "share": {
+      "title": "Direct Booking & Share Kit",
+      "liveBadge": "Live",
+      "linkHeading": "Public booking link",
+      "linkDescription": "Link guests directly to your commission-free booking page from social bios, Google, or email.",
+      "copyLink": "Copy link",
+      "linkCopied": "Link copied to clipboard.",
+      "copyFailed": "Couldn't copy automatically. Select the text and copy it.",
+      "openPage": "Open public page",
+      "qrAlt": "Booking QR code for {{venue}}",
+      "qrHint": "Scan to book — ready for table tents and windows.",
+      "qrFailed": "Couldn't generate QR code.",
+      "downloadQr": "Download QR (SVG)"
+    },
     "device": {
       "desktop": "Desktop",
       "tablet": "Tablet",
@@ -4929,33 +4979,18 @@
       "fullWidth": "Full width"
     },
     "preview": {
-      "title": "Widget Preview",
-      "badge": "Preview",
-      "note": "This is how the widget looks and behaves for guests. Embedding it on your own site is coming soon."
+      "title": "Branded Live Preview",
+      "badge": "Live",
+      "note": "This live preview applies your venue's Brand Match theme and checks real-time availability."
     },
     "embed": {
       "title": "Embed Code",
-      "alert": "Embedding the booking widget is coming soon. The snippet below is an example of what you will add to your site once the widget launches — it is not functional yet.",
-      "example": "Example snippet (not functional yet)",
-      "note": "The embeddable widget will allow guests to book directly from your website. Styles will be self-contained and will not conflict with your existing CSS."
-    },
-    "features": {
-      "title": "Widget Features",
-      "availability": {
-        "title": "Real-time Availability",
-        "description": "Shows only available time slots based on current reservations and capacity.",
-        "badge": "Core"
-      },
-      "hold": {
-        "title": "10-Minute Hold",
-        "description": "Selected times are held for 10 minutes while guests complete their booking.",
-        "badge": "Smart"
-      },
-      "confirmation": {
-        "title": "Instant Confirmation",
-        "description": "Guests receive immediate confirmation with their reservation details.",
-        "badge": "UX"
-      }
+      "buttonLabel": "HTML booking button snippet",
+      "buttonText": "Reserve at {{venue}}",
+      "buttonTextFallback": "Reserve a Table",
+      "copy": "Copy embed code",
+      "copied": "Embed code copied to clipboard.",
+      "note": "Paste this self-contained button into Squarespace, Wix, WordPress, or any webpage to open your branded booking page in a new tab."
     }
   },
   "menus": {
@@ -5706,6 +5741,25 @@
       "seat": "Seat",
       "seatLabel": "Seat {{name}}, party of {{size}}",
       "notSeatable": "{{name}} can't be seated: the reservation is no longer active."
+    },
+    "tableDrawer": {
+      "title": "Table {{table}}",
+      "capacity_one": "Seats {{count}} guest",
+      "capacity_other": "Seats {{count}} guests",
+      "partyHeading": "Active reservation",
+      "guest": "Guest",
+      "partySize": "Party size",
+      "time": "Time",
+      "notesHeading": "Notes & allergies",
+      "noReservation": "No active reservation at this table.",
+      "actionsHeading": "Table actions",
+      "seatWalkIn": "Seat walk-in",
+      "markDirty": "Mark dirty",
+      "markReady": "Mark ready",
+      "markAvailable": "Mark available",
+      "close": "Close",
+      "updateFailedTitle": "Couldn't update table status",
+      "statusUpdated": "{{table}} marked {{status}}."
     }
   },
   "suggestedTable": {

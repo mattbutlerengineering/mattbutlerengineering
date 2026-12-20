@@ -39,6 +39,28 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
     />
   ),
   Badge: ({ children }: { children?: React.ReactNode }) => <span>{children}</span>,
+  Select: ({
+    label,
+    value,
+    onChange,
+    options = [],
+  }: {
+    label?: string;
+    value?: string;
+    onChange?: (val: string) => void;
+    options?: Array<{ value: string; label: string }>;
+  }) => (
+    <div>
+      <label>{label}</label>
+      <select aria-label={label} value={value ?? ""} onChange={(e) => onChange?.(e.target.value)}>
+        {options.map((opt) => (
+          <option key={opt.value} value={opt.value}>
+            {opt.label}
+          </option>
+        ))}
+      </select>
+    </div>
+  ),
   Button: ({
     children,
     ...props

@@ -539,11 +539,12 @@ describe("DatePartySelector", () => {
 
     afterEach(() => cleanup());
 
-    it("shows the event request form instead of the call-us copy", () => {
+    it("shows the event request form instead of the call-us copy and hides the disabled Find Available Times CTA (#12869)", () => {
       render(<DatePartySelector {...props} partySize={24} />);
       expect(screen.getByTestId("event-request-form").textContent).toBe("24/10/2026-12-20");
       expect(screen.queryByText(/call us/i)).toBeNull();
       expect(screen.queryByText(/contact the venue directly/i)).toBeNull();
+      expect(screen.queryByText("Find Available Times")).toBeNull();
     });
 
     it("does not show the form at or below the venue maximum", () => {

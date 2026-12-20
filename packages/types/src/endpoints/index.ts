@@ -43,6 +43,7 @@ export { holdEndpoints, HOLDS_PREFIX, HOLD_SESSION_HEADER } from "./holds.js";
 export {
   manageReservationEndpoints,
   MANAGE_RESERVATION_PATH,
+  ManagedDepositViewSchema,
   ManagedReservationViewSchema,
   ManageReservationLookupSchema,
 } from "./manage-reservation.js";

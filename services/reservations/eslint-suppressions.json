@@ -176,7 +176,7 @@
   },
   "src/routes/venues.ts": {
     "mbe-local/no-unvalidated-request-input": {
-      "count": 8
+      "count": 3
     }
   },
   "src/routes/waitlist.ts": {

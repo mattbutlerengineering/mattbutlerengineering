@@ -15,6 +15,7 @@ vi.mock("../components/availability/SpecialDatesTab.js", async () => {
     SpecialDatesTab: (props: {
       isManager: boolean;
       reloadError?: string | null;
+      initialEditDate?: string | null;
       onStale: () => void;
       ref?: Ref<{ openAdd: () => void }>;
     }) => {
@@ -23,6 +24,7 @@ vi.mock("../components/availability/SpecialDatesTab.js", async () => {
         <div>
           Special dates list {props.isManager ? "manager" : "host"}
           <span data-testid="reload-error">{props.reloadError ?? "none"}</span>
+          <span data-testid="initial-edit-date">{props.initialEditDate ?? "none"}</span>
           <button type="button" onClick={props.onStale}>
             Reload
           </button>
@@ -58,7 +60,7 @@ function scopeOf(rest: Partial<ScopeFields> = {}): AvailabilityScope {
   });
 }
 
-function renderPage(scope: AvailabilityScope) {
+function renderPage(scope: AvailabilityScope, path = "/availability/special-dates") {
   const router = createMemoryRouter(
     [
       {
@@ -70,7 +72,7 @@ function renderPage(scope: AvailabilityScope) {
         ],
       },
     ],
-    { initialEntries: ["/availability/special-dates"] }
+    { initialEntries: [path] }
   );
   render(
     <ToastProvider>
@@ -111,6 +113,11 @@ describe("AvailabilitySpecialDatesPage", () => {
   it("passes a Host through as not a manager", () => {
     renderPage(scopeOf({ isManager: false }));
     expect(screen.getByText("Special dates list host")).toBeInTheDocument();
+  });
+
+  it("forwards a valid ?editDate= query param to SpecialDatesTab (#12873)", () => {
+    renderPage(scopeOf(), "/availability/special-dates?editDate=2026-11-20");
+    expect(screen.getByTestId("initial-edit-date")).toHaveTextContent("2026-11-20");
   });
 
   it("tells the list a refresh of the hours on hand failed, and reloads through the scope (#10379)", () => {
