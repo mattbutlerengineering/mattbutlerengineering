@@ -125,11 +125,6 @@ export const CreateReservationBodySchema = z
     endTime: z.iso.datetime({ offset: true }).describe("End time (ISO 8601)"),
     partySize: z.number().int().min(1).describe("Number of guests"),
     tableId: z.string().describe("ID of the table to reserve"),
-    combinationId: z
-      .string()
-      .min(1)
-      .describe("Optional joinable table combination ID (#10483)")
-      .optional(),
     notes: z.string().describe("Special requests or notes").optional(),
     guestName: z.string().describe("Guest name (for unauthenticated reservations)").optional(),
     guestEmail: z.email().describe("Guest email (for unauthenticated reservations)").optional(),
@@ -154,12 +149,6 @@ export const UpdateReservationBodySchema = z
     endTime: z.iso.datetime({ offset: true }).describe("New end time").optional(),
     partySize: z.number().int().min(1).describe("New party size").optional(),
     tableId: z.string().describe("New table ID").optional(),
-    combinationId: z
-      .string()
-      .min(1)
-      .nullable()
-      .describe("Optional joinable table combination ID (#10483), or null to clear")
-      .optional(),
     status: ReservationStatusSchema.describe("New status").optional(),
     notes: z.string().describe("Updated notes").optional(),
     cancellationReason: z
@@ -350,11 +339,6 @@ export const CreateHoldBodySchema = z.object({
   tableId: z
     .string()
     .describe("Optional specific table to hold. If not provided, best available table is assigned.")
-    .optional(),
-  combinationId: z
-    .string()
-    .min(1)
-    .describe("Optional joinable table combination ID to hold (#10483).")
     .optional(),
   holdDurationMinutes: z
     .number()

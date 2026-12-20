@@ -103,9 +103,7 @@ type SnapshotDb = Pick<
   | "table"
   | "reservation"
   | "reservationHold"
-> & {
-  tableCombination?: PrismaClient["tableCombination"];
-};
+>;
 
 export interface LoadSnapshotOptions {
   /** Defaults to the venue-scoped service client; tests inject their own. */
@@ -423,7 +421,6 @@ export async function loadAvailabilitySnapshot(
     tables,
     reservations,
     holds,
-    rawCombinations,
   ] = await Promise.all([
     limit(() =>
       db.venue.findUnique({
@@ -469,14 +466,7 @@ export async function loadAvailabilitySnapshot(
     limit(() =>
       db.reservation.findMany({
         where: { venueId, date: dayWindow, status: { notIn: [...NOT_BOOKED_STATUSES] } },
-        select: {
-          id: true,
-          tableId: true,
-          startTime: true,
-          endTime: true,
-          partySize: true,
-          combination: { select: { members: { select: { tableId: true } } } },
-        },
+        select: { id: true, tableId: true, startTime: true, endTime: true, partySize: true },
       })
     ),
     limit(() =>
@@ -489,55 +479,12 @@ export async function loadAvailabilitySnapshot(
           endTime: true,
           partySize: true,
           expiresAt: true,
-          combination: { select: { members: { select: { tableId: true } } } },
         },
       })
-    ),
-    limit(() =>
-      db.tableCombination
-        ? db.tableCombination.findMany({
-            where: { venueId, isActive: true },
-            include: { members: { select: { tableId: true }, orderBy: { tableId: "asc" } } },
-          })
-        : Promise.resolve([])
     ),
   ]);
 
   if (!venue) throw new VenueNotFoundError(venueId);
-
-  const combinations = rawCombinations.map((c) => ({
-    id: c.id,
-    name: c.name,
-    tableIds: c.members.map((m) => m.tableId),
-    minSeats: c.minSeats,
-    maxSeats: c.maxSeats,
-    isActive: c.isActive,
-  }));
-
-  const normalizedReservations = reservations.map((r) => {
-    const memberIds = r.combination?.members.map((m) => m.tableId);
-    return {
-      id: r.id,
-      tableId: r.tableId,
-      startTime: r.startTime,
-      endTime: r.endTime,
-      partySize: r.partySize,
-      ...(memberIds && memberIds.length > 0 ? { occupiedTableIds: memberIds } : {}),
-    };
-  });
-
-  const normalizedHolds = holds.map((h) => {
-    const memberIds = h.combination?.members.map((m) => m.tableId);
-    return {
-      id: h.id,
-      tableId: h.tableId,
-      startTime: h.startTime,
-      endTime: h.endTime,
-      partySize: h.partySize,
-      expiresAt: h.expiresAt,
-      ...(memberIds && memberIds.length > 0 ? { occupiedTableIds: memberIds } : {}),
-    };
-  });
 
   const warnings: SnapshotWarning[] = [];
 
@@ -566,9 +513,8 @@ export async function loadAvailabilitySnapshot(
       timezone: venue.ianaTimezone,
       config,
       tables,
-      ...(combinations.length > 0 ? { combinations } : {}),
-      reservations: normalizedReservations,
-      holds: normalizedHolds,
+      reservations,
+      holds,
       settings: pickEngineSettings(venueSettings),
     },
     version: venue.availabilityVersion,

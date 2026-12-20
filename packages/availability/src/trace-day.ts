@@ -4,8 +4,6 @@ import { resolveDay, type ResolvedClosure, type ResolvedDay } from "./resolve-da
 import { filterSuitableTables, pacingRefusal } from "./slot-rules.js";
 import {
   closesSeating,
-  filterSuitableCombinations,
-  freeCombinations,
   freeTables,
   overGuestPartyLimit,
   seatingMinutes,
@@ -82,9 +80,7 @@ export function traceDay(
   const { partySize, now, window } = options;
   const channel = options.channel ?? "online";
   const day = resolveDay(snapshot, serviceDate);
-  const suitable =
-    filterSuitableTables(snapshot.tables, partySize).length +
-    filterSuitableCombinations(snapshot.combinations, snapshot.tables, partySize).length;
+  const suitable = filterSuitableTables(snapshot.tables, partySize).length;
   const maxPartySize = snapshot.settings?.maxPartySize;
   const overLimit = overGuestPartyLimit(snapshot.settings, partySize, channel);
 
@@ -114,10 +110,7 @@ export function traceDay(
         ) {
           return { code: "after_latest_date", latestLocalDate: window.latestLocalDate };
         }
-        if (
-          freeTables(snapshot, day, minute, partySize, start, now).length === 0 &&
-          freeCombinations(snapshot, day, minute, partySize, start, now).length === 0
-        ) {
+        if (freeTables(snapshot, day, minute, partySize, start, now).length === 0) {
           return { code: "no_free_table", suitableTables: suitable };
         }
         // After the tables, as the pipeline answers: no table is a hard stop, the limit a soft one.

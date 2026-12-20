@@ -77,12 +77,6 @@ vi.mock("../hooks/useFloorPlans.js", () => ({
 vi.mock("../hooks/useVenueTeam.js", () => ({
   useVenueTeam: () => ({ data: { viewerRole: "host" } }),
 }));
-vi.mock("../hooks/useTableCombinations.js", () => ({
-  useTableCombinations: () => ({ data: [], isLoading: false, error: null, refetch: vi.fn() }),
-  useCreateTableCombination: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useUpdateTableCombination: () => ({ mutate: vi.fn(), isPending: false }),
-  useDeleteTableCombination: () => ({ mutate: vi.fn(), isPending: false }),
-}));
 vi.mock("../hooks/useFloorPlanDraft.js", () => ({
   useFloorPlanDraft: () => ({
     tables: [TABLE],

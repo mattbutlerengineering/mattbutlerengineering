@@ -14,7 +14,6 @@ import type { CreateTableRequest, FloorMaterial, WallLayout } from "@mbe/types";
 import { AddTableDialog, FloorPlanCanvas } from "../components/floor-plan";
 import { TableDetailsForm } from "../components/floor-plan/TableDetailsForm.js";
 import { WallsPanel } from "../components/floor-plan/WallsPanel.js";
-import { TableCombinationsPanel } from "../components/floor-plan/TableCombinationsPanel.js";
 import { useEditorProposal } from "../components/floor-plan/proposal/useEditorProposal.js";
 import { SectionMaterialPicker } from "../components/floor-plan/SectionMaterialPicker.js";
 import { PlanFloorMaterialPicker } from "../components/floor-plan/PlanFloorMaterialPicker.js";
@@ -473,8 +472,6 @@ function LiveFloorPlanEditorPage() {
             planWidth={planWidth}
             planHeight={planHeight}
           />
-
-          {venueId && <TableCombinationsPanel venueId={venueId} tables={tables} />}
 
           {/* Table list */}
           <div className={styles.sidebarBlock}>

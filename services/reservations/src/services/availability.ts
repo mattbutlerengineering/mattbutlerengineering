@@ -17,14 +17,9 @@ import {
   addDays,
   blockedTableIdsAt,
   conflictBufferAt,
-  filterSuitableCombinations,
-  freeCombinations,
-  localDateTimeOf,
-  resolveDay,
   shadowListSlots,
   serviceDayInstant,
   type BookingSnapshot,
-  type ResolvedCombinationMatch,
   type Slot,
 } from "@mbe/availability";
 import type { Table } from "../generated/prisma/index.js";
@@ -144,17 +139,6 @@ function toTimeSlot(
     time: slot.start.toISOString(),
     available: slot.available,
     tables: tables.length > 0 ? tables : undefined,
-    ...(slot.bestCombination
-      ? {
-          combination: {
-            id: slot.bestCombination.combinationId,
-            name: slot.bestCombination.name,
-            tableIds: [...slot.bestCombination.tableIds],
-            minSeats: slot.bestCombination.minSeats,
-            maxSeats: slot.bestCombination.maxSeats,
-          },
-        }
-      : {}),
     ...(name ? { service: { id: slot.venueServiceId, name } } : {}),
     ...(partySizes ? { partySizes } : {}),
   };
@@ -214,10 +198,7 @@ function listDay(
     tally.compared
   );
   // No table could ever seat the party: offer no times at all, as before the engine.
-  if (
-    filterSuitableTables(snapshot.tables, partySize).length === 0 &&
-    filterSuitableCombinations(snapshot.combinations, snapshot.tables, partySize).length === 0
-  ) {
+  if (filterSuitableTables(snapshot.tables, partySize).length === 0) {
     return { seatings, offered: [] };
   }
   const window = bookingWindow(venueSettings, now, snapshot.timezone, { member });
@@ -449,30 +430,6 @@ async function findBestTable(
   return selectBestTable(candidateTables, startTime, endTime, reservations, holds, now, buffer);
 }
 
-async function findBestCombination(
-  venueId: string,
-  date: string,
-  startTime: Date,
-  endTime: Date,
-  partySize: number
-): Promise<ResolvedCombinationMatch | null> {
-  const now = new Date();
-  const loaded = await loadOrNull(venueId, addDays(date, -1), date, now, {});
-  if (!loaded || !loaded.snapshot.combinations?.length) return null;
-  const local = localDateTimeOf(startTime, loaded.snapshot.timezone);
-  const day = resolveDay(loaded.snapshot, local.date);
-  const matches = freeCombinations(
-    loaded.snapshot,
-    day,
-    local.minute,
-    partySize,
-    startTime,
-    now,
-    endTime
-  );
-  return matches[0] ?? null;
-}
-
 // --- Helper functions ---
 
 async function findSuitableTables(venueId: string, partySize: number): Promise<Table[]> {
@@ -507,7 +464,6 @@ export async function fetchConflictData(
         startTime: true,
         endTime: true,
         partySize: true,
-        combination: { select: { members: { select: { tableId: true } } } },
       },
     }),
     prisma.reservationHold.findMany({
@@ -523,36 +479,11 @@ export async function fetchConflictData(
         endTime: true,
         partySize: true,
         expiresAt: true,
-        combination: { select: { members: { select: { tableId: true } } } },
       },
     }),
   ]);
 
-  return {
-    reservations: reservations.map((r) => {
-      const memberIds = r.combination?.members.map((m) => m.tableId);
-      return {
-        id: r.id,
-        tableId: r.tableId,
-        startTime: r.startTime,
-        endTime: r.endTime,
-        partySize: r.partySize,
-        ...(memberIds && memberIds.length > 0 ? { occupiedTableIds: memberIds } : {}),
-      };
-    }),
-    holds: holds.map((h) => {
-      const memberIds = h.combination?.members.map((m) => m.tableId);
-      return {
-        id: h.id,
-        tableId: h.tableId,
-        startTime: h.startTime,
-        endTime: h.endTime,
-        partySize: h.partySize,
-        expiresAt: h.expiresAt,
-        ...(memberIds && memberIds.length > 0 ? { occupiedTableIds: memberIds } : {}),
-      };
-    }),
-  };
+  return { reservations, holds };
 }
 
 // availabilityService only contains IO methods — pure rules live in slot-rules.ts.
@@ -562,6 +493,5 @@ export const availabilityService = {
   getAvailableDates,
   getClosedDates,
   findBestTable,
-  findBestCombination,
   fetchConflictData,
 };

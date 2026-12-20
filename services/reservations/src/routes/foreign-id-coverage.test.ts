@@ -128,21 +128,7 @@ const FOREIGN_ID_GUARDS: Readonly<Record<string, Guard>> = {
     provenBy: "routes/tables.test.ts",
   },
 
-  // Table combinations (#10483).
-  "POST /api/v1/table-combinations body.tableIds": {
-    guard: "tableCombinationService.create: every tableId must belong to venueId",
-    provenBy: "services/table-combination.test.ts",
-  },
-  "PATCH /api/v1/table-combinations/:combinationId body.tableIds": {
-    guard: "tableCombinationService.update: every tableId must belong to venueId",
-    provenBy: "services/table-combination.test.ts",
-  },
-
   // Holds and reservations.
-  "POST /api/v1/holds body.combinationId": {
-    guard: "holdService: resolveActiveCombination scopes by venueId → table_not_in_venue",
-    provenBy: "services/table-combination.test.ts",
-  },
   "POST /api/v1/holds body.tableId": {
     guard: "holdService: isTableInVenue → TABLE_NOT_IN_VENUE",
     provenBy: "routes/holds.test.ts",
@@ -168,16 +154,6 @@ const FOREIGN_ID_GUARDS: Readonly<Record<string, Guard>> = {
   "POST /api/v1/reservations body.guestId": {
     guard: "reservations.ts: resolveGuestLink against the body's venue",
     provenBy: "routes/reservations.test.ts",
-  },
-  "POST /api/v1/reservations body.combinationId": {
-    guard:
-      "reservationService.createWithConflictCheck: resolveActiveCombination scopes by venueId → TABLE_NOT_IN_VENUE",
-    provenBy: "services/table-combination.test.ts",
-  },
-  "PATCH /api/v1/reservations/:id body.combinationId": {
-    guard:
-      "reservationService.updateWithConflictCheck: resolveActiveCombination scopes by venueId → TABLE_NOT_IN_VENUE",
-    provenBy: "services/table-combination.test.ts",
   },
   "POST /api/v1/reservations body.tableId": {
     guard: "reservationService.create: isTableInVenue → TABLE_NOT_IN_VENUE",
@@ -312,7 +288,7 @@ function entityIdFields(spec: OpenApiSpec) {
   return [...new Set(found)].sort();
 }
 
-const EXPECTED_FIELD_COUNT = 58;
+const EXPECTED_FIELD_COUNT = 53;
 
 describe("entityIdFields", () => {
   const spec = {

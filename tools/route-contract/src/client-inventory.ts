@@ -202,7 +202,6 @@ function buildRoster(): { roster: RosterEntry[]; transportClassName: string } {
       prepare: () => api.holds.setSessionId(PLACEHOLDER),
     },
     { name: "briefing", instance: api.briefing },
-    { name: "tableCombinations", instance: api.tableCombinations },
     { name: "deposits", instance: api.deposits },
     { name: "health", instance: api.health },
     { name: "feedback", instance: api.feedback },

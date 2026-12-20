@@ -45,8 +45,6 @@ export type BookableError =
 export interface AssertBookableOptions {
   /** Table being checked for conflict. */
   tableId: string;
-  /** Constituent table IDs when checking a joinable table combination (#10483). */
-  tableIds?: readonly string[];
   /**
    * The table's party-fit fields. Pass it wherever the caller names the table
    * (the server-picked path already filters by fit): the party must satisfy
@@ -114,9 +112,13 @@ export function assertBookable(opts: AssertBookableOptions): BookableError | und
     return true;
   });
 
-  const checkIds = opts.tableIds?.length ? opts.tableIds : [tableId];
-  const hasConflict = checkIds.some((id) =>
-    checkTableConflict(id, startTime, endTime, opts.reservations, filteredHolds, now)
+  const hasConflict = checkTableConflict(
+    tableId,
+    startTime,
+    endTime,
+    opts.reservations,
+    filteredHolds,
+    now
   );
   if (hasConflict) {
     return { code: "CONFLICT", message: "Table is not available for this time slot" };
@@ -165,8 +167,6 @@ export interface GateRequest {
   venueId: string;
   /** Omit to ask whether any table is free (the staff check endpoint). */
   tableId?: string;
-  /** Specific joinable table combination being booked (#10483). */
-  combinationId?: string;
   start: Date;
   /**
    * The date the client sent with `start`. When given, it must be the service
@@ -274,7 +274,6 @@ export async function judgeBooking(
       partySize: request.partySize,
       channel: request.channel,
       tableId: request.tableId,
-      ...(request.combinationId ? { combinationId: request.combinationId } : {}),
       override: request.override,
       movingFrom: request.movingFrom,
       ignoreBuffer: request.ignoreBuffer,

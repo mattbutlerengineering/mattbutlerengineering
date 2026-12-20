@@ -69,8 +69,6 @@ export const ReservationSchema = z.object({
   source: ReservationSourceSchema.nullable().optional(),
   tableId: z.string(),
   table: TableSchema.optional(),
-  combinationId: z.string().nullable().optional(),
-  combinedTableIds: z.array(z.string()).optional(),
   guest: z
     .object({
       visitCount: z.number(),
@@ -96,7 +94,6 @@ export const ReservationHoldSchema = z.object({
   id: z.string(),
   venueId: z.string(),
   tableId: z.string(),
-  combinationId: z.string().nullable().optional(),
   date: z.string(),
   startTime: z.string(),
   endTime: z.string(),

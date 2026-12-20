@@ -2,7 +2,6 @@ export * from "./user.js";
 export * from "./reservation.js";
 export * from "./floor-plan.js";
 export * from "./floor-plan-section.js";
-export * from "./table-combination.js";
 export * from "./floor-plan-proposal.js";
 export * from "./venue-team.js";
 export * from "./access-token.js";

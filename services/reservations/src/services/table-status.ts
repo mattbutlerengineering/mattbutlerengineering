@@ -66,22 +66,14 @@ async function getSnapshot(venueId: string, now: Date = new Date()): Promise<Tab
         date: today,
         status: { notIn: [...NOT_BOOKED_STATUSES] },
       },
-      include: {
-        combination: { select: { members: { select: { tableId: true } } } },
-      },
     }),
   ]);
 
   const reservationsByTable = new Map<string, Reservation[]>();
   for (const row of reservationRows) {
     const reservation = toReservation(row);
-    const occupiedIds = row.combination?.members.length
-      ? row.combination.members.map((m) => m.tableId)
-      : [reservation.tableId];
-    for (const id of occupiedIds) {
-      const existing = reservationsByTable.get(id) ?? [];
-      reservationsByTable.set(id, [...existing, reservation]);
-    }
+    const existing = reservationsByTable.get(reservation.tableId) ?? [];
+    reservationsByTable.set(reservation.tableId, [...existing, reservation]);
   }
 
   return tables.map(({ id: tableId }) => {

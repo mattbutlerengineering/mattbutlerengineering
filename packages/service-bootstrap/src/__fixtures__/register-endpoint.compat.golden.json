@@ -613,54 +613,6 @@
     "requestSha256": "ac8dc43bdd43b4daaf749569d507fea0eb4e41ffc6d4031cd6cee25064d5e018",
     "responseSha256": "c90e291af9a944f8d386295b1850af275fe1669de83b023dc6ffca94ca299002"
   },
-  "tableCombinationEndpoints.list": {
-    "method": "GET",
-    "url": "/api/v1/table-combinations",
-    "request": {
-      "querystring": ["venueId"]
-    },
-    "configAbsent": true,
-    "schemaHeadersAbsent": true,
-    "requestSha256": "56400c018b8eb6775ba3b17f504f6493378e362aa224022b62cea8b6c36a6b42",
-    "responseSha256": "b83604e5856557c506d1c52918b1f0a64fc1393718d09392dbddf7aa442ab4ff"
-  },
-  "tableCombinationEndpoints.create": {
-    "method": "POST",
-    "url": "/api/v1/table-combinations",
-    "request": {
-      "querystring": ["venueId"],
-      "body": ["isActive", "maxSeats", "minSeats", "name", "tableIds"]
-    },
-    "configAbsent": true,
-    "schemaHeadersAbsent": true,
-    "requestSha256": "6b2b7e7dbfa8fd47a084318fb2cc4febc5b548d50554cd85a66e9f4b9e0e80a5",
-    "responseSha256": "66530d2da2fc30114bd5939673f566b3ba73fce1b1e58aac9ea69863c1402adb"
-  },
-  "tableCombinationEndpoints.update": {
-    "method": "PATCH",
-    "url": "/api/v1/table-combinations/:combinationId",
-    "request": {
-      "params": ["combinationId"],
-      "querystring": ["venueId"],
-      "body": ["isActive", "maxSeats", "minSeats", "name", "tableIds"]
-    },
-    "configAbsent": true,
-    "schemaHeadersAbsent": true,
-    "requestSha256": "bbe02d41432135e8d09b06eb41e4bb95125a9402a8c35582d051f1e59169f552",
-    "responseSha256": "936b1bcfe5ead5160cb20ccf78f6b9bef4f79db3787c2e3fe4c209193cfd032d"
-  },
-  "tableCombinationEndpoints.delete": {
-    "method": "DELETE",
-    "url": "/api/v1/table-combinations/:combinationId",
-    "request": {
-      "params": ["combinationId"],
-      "querystring": ["venueId"]
-    },
-    "configAbsent": true,
-    "schemaHeadersAbsent": true,
-    "requestSha256": "72463b1fadabd97bcc5ad94d1a7e17dadc7e840a7e75f24821dc39080e170170",
-    "responseSha256": "d2798e42c95c667bd7033cfb9f2e95ce629a06b2f1ebf591de9191832d3c3e78"
-  },
   "venueTeamEndpoints.get": {
     "method": "GET",
     "url": "/api/v1/venues/:id/team",
@@ -902,7 +854,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "7060bd83f34cecd1960198bbf3b0716d303df20ca7e68607ed9c2c0197d018b7",
-    "responseSha256": "7d95c4e33c177bf9bcec36112728951027e41c215859987995fe129426561b6e"
+    "responseSha256": "0ed161969cd80e3f33fc0d289a238c55712c28642a112b0af001523e1961331f"
   },
   "briefingEndpoints.list": {
     "method": "GET",
@@ -1246,7 +1198,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "5591f980ec043d372dfdcb9a58955cd6112701d715c96f41529ec2167ade4b61",
-    "responseSha256": "dc8c213c404956028f241eefcf95064a0d89c9afcaf32112d57190aa2c494362"
+    "responseSha256": "712f23bd3ca799cc7ebc1e14a036619e1a9af1d5fbd3d9fffa269bdfb180dbc7"
   },
   "availabilityEndpoints.dates": {
     "method": "GET",
@@ -1264,20 +1216,12 @@
     "method": "POST",
     "url": "/api/v1/holds",
     "request": {
-      "body": [
-        "combinationId",
-        "date",
-        "holdDurationMinutes",
-        "partySize",
-        "tableId",
-        "time",
-        "venueId"
-      ],
+      "body": ["date", "holdDurationMinutes", "partySize", "tableId", "time", "venueId"],
       "headers": ["x-session-id"]
     },
     "configAbsent": true,
     "schemaHeadersAbsent": false,
-    "requestSha256": "fb395ad0a102ee3ed082c6db02eac48284238c449ef27d7a9e2e627b0de51d5e",
+    "requestSha256": "6cf51a5b88d99134d3ceefc496141c60834b367a3bdee3fe1761acd76bfdff15",
     "responseSha256": "3d7ee581a347b9f809304b88a5f06dcd07794e5d92a878bea63e20105b9fc1b2"
   },
   "holdEndpoints.get": {
@@ -1406,7 +1350,6 @@
     "url": "/api/v1/reservations",
     "request": {
       "body": [
-        "combinationId",
         "date",
         "endTime",
         "guestEmail",
@@ -1426,7 +1369,7 @@
     },
     "configAbsent": true,
     "schemaHeadersAbsent": true,
-    "requestSha256": "de73a08ff341e6101fe69667c2cd1a811193316a8be897e0e86d9ad92a38f26e",
+    "requestSha256": "ae20626bd66ee152586d628f31869ea8b9b8a098aa4536a67afc2830e98fb8da",
     "responseSha256": "42f3fa5853f63461daa895c96a8950436bc41c33cc2caeee25cae4007a8cecdb"
   },
   "reservationsEndpoints.update": {
@@ -1437,7 +1380,6 @@
       "body": [
         "cancellationNote",
         "cancellationReason",
-        "combinationId",
         "date",
         "endTime",
         "notes",
@@ -1452,7 +1394,7 @@
     },
     "configAbsent": true,
     "schemaHeadersAbsent": true,
-    "requestSha256": "07105f27cf08722f3f4c16acec38d9e921ac23ef8f851168593e341c6a41df68",
+    "requestSha256": "ccda5110b697013b4f19ae70bb8c38c4316062e5274babb9a69650de3260347d",
     "responseSha256": "775e3ae04a0de8150b17823c1526529f0acefaf60e6514dd468880dfd09be337"
   },
   "reservationsEndpoints.cancel": {

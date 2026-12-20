@@ -18,7 +18,6 @@ import {
   AVAILABILITY_CONFIG_PREFIX,
   CURRENT_ACCESS_TOKEN_PATH,
   GUESTS_PREFIX,
-  TABLE_COMBINATIONS_PREFIX,
   TIME_WAITLIST_PREFIX,
 } from "@mbe/types";
 import { availabilityRoutes } from "./routes/availability.js";
@@ -27,7 +26,6 @@ import { eventRoutes } from "./routes/events.js";
 import { floorPlanRoutes } from "./routes/floor-plans.js";
 import { menuRoutes } from "./routes/menus.js";
 import { floorPlanSectionRoutes } from "./routes/floor-plan-sections.js";
-import { tableCombinationRoutes } from "./routes/table-combinations.js";
 import { guestRoutes } from "./routes/guests.js";
 import { publicVenueRoutes } from "./routes/public-venues.js";
 import { publicMenuRoutes } from "./routes/public-menus.js";
@@ -520,7 +518,6 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
   await fastify.register(eventRoutes, { prefix: "/api/v1/events" });
   await fastify.register(floorPlanRoutes, { prefix: "/api/v1/floor-plans" });
   await fastify.register(floorPlanSectionRoutes, { prefix: "/api/v1/floor-plan-sections" });
-  await fastify.register(tableCombinationRoutes, { prefix: TABLE_COMBINATIONS_PREFIX });
   await fastify.register(menuRoutes, { prefix: "/api/v1/menus" });
   await fastify.register(guestRoutes, { prefix: GUESTS_PREFIX });
   await fastify.register(waitlistRoutes, { prefix: "/api/v1/waitlist" });

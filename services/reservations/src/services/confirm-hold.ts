@@ -152,7 +152,6 @@ export async function confirmHold(input: ConfirmHoldInput): Promise<ConfirmHoldR
   // Step 1: Look up hold
   const hold = await prisma.reservationHold.findUnique({
     where: { id: holdId },
-    include: { combination: { select: { members: { select: { tableId: true } } } } },
   });
 
   if (!hold) {
@@ -206,11 +205,8 @@ export async function confirmHold(input: ConfirmHoldInput): Promise<ConfirmHoldR
   };
 
   // Step 3: Atomic slot write under the advisory lock + transaction.
-  const holdTableIds = hold.combination?.members.map((m) => m.tableId);
   const result = await bookSlot({
     tableId: hold.tableId,
-    ...(holdTableIds && holdTableIds.length > 0 ? { tableIds: holdTableIds } : {}),
-    ...(hold.combinationId ? { combinationId: hold.combinationId } : {}),
     venueId: hold.venueId,
     date: hold.date,
     window: { startTime: hold.startTime, endTime: hold.endTime },
@@ -251,7 +247,6 @@ export async function confirmHold(input: ConfirmHoldInput): Promise<ConfirmHoldR
           endTime: hold.endTime,
           partySize: hold.partySize,
           tableId: hold.tableId,
-          ...(hold.combinationId ? { combinationId: hold.combinationId } : {}),
           venueId: hold.venueId,
           guestName: guestDetails.guestName ?? null,
           guestEmail: guestDetails.guestEmail ?? null,

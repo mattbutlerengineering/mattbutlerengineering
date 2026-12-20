@@ -65,29 +65,6 @@ async function tableStillTakes(
   return table !== undefined && table.isActive && partyFitsTable(table, partySize);
 }
 
-async function combinationStillTakes(
-  tx: Prisma.TransactionClient,
-  tableIds: readonly string[],
-  partySize: number,
-  combinationId?: string | null
-): Promise<boolean> {
-  for (const id of tableIds) {
-    const [table] = await tx.$queryRaw<
-      Array<{ isActive: boolean }>
-    >`SELECT is_active AS "isActive" FROM "tables" WHERE id = ${id} FOR SHARE`;
-    if (!table || !table.isActive) return false;
-  }
-  if (combinationId) {
-    const [combo] = await tx.$queryRaw<
-      Array<{ isActive: boolean; minSeats: number; maxSeats: number }>
-    >`SELECT is_active AS "isActive", min_seats AS "minSeats", max_seats AS "maxSeats" FROM "table_combinations" WHERE id = ${combinationId} FOR SHARE`;
-    if (!combo || !combo.isActive || partySize < combo.minSeats || partySize > combo.maxSeats) {
-      return false;
-    }
-  }
-  return true;
-}
-
 /** Why a slot could not be written. */
 export type SlotConflictCode = "CONFLICT" | "EXPIRED" | "NOT_BOOKABLE";
 
@@ -105,10 +82,6 @@ export type SlotWriteResult<T> = { ok: true; value: T } | { ok: false; conflict:
 export interface BookSlotIntent<T> {
   /** Table whose slot is written; keys the advisory lock and conflict re-check. */
   tableId: string;
-  /** Constituent table IDs when booking a joinable table combination (#10483). */
-  tableIds?: readonly string[];
-  /** Joinable table combination ID when booking a combination (#10483). */
-  combinationId?: string | null;
   /** Venue the availability gate judges; null/undefined skips the gate. */
   venueId?: string | null;
   /** Date-only used by the in-transaction conflict queries. */
@@ -182,8 +155,6 @@ export interface BookSlotIntent<T> {
 export async function bookSlot<T>(intent: BookSlotIntent<T>): Promise<SlotWriteResult<T>> {
   const {
     tableId,
-    tableIds,
-    combinationId,
     venueId,
     date,
     window: { startTime, endTime },
@@ -197,25 +168,28 @@ export async function bookSlot<T>(intent: BookSlotIntent<T>): Promise<SlotWriteR
     write,
   } = intent;
   const serviceDays = serviceDayConflictWindow(date);
-  const lockTableIds = [...new Set(tableIds?.length ? tableIds : [tableId])].sort();
-  const isCombination = Boolean(combinationId) || lockTableIds.length > 1;
 
   return inVenueTransaction(prisma, venueId, async (tx): Promise<SlotWriteResult<T>> => {
+    // Scoped to the intent's own (already-resolved) venueId (ADR-026 part 6).
+
+    // Gated writes take the venue row first (share), the order the closure command uses
+    // (venue row, then table locks), so the two can never wait on each other in a cycle.
     if (gate && venueId) await tx.$executeRaw(venueShareLockSql(venueId));
 
-    for (const lockId of lockTableIds) {
-      await tx.$executeRaw(tableAdvisoryLockSql(lockId));
-    }
+    // Serialize conflict-checked writes per table BEFORE any conflict check so
+    // concurrent slot writes cannot both pass and double-book. Released
+    // automatically when the transaction ends.
+    await tx.$executeRaw(tableAdvisoryLockSql(tableId));
 
     const fail = async (conflict: SlotConflict): Promise<SlotWriteResult<T>> => {
       if (onUnbookable) await onUnbookable(tx, conflict);
       return { ok: false, conflict };
     };
 
-    const stillTakes = isCombination
-      ? await combinationStillTakes(tx, lockTableIds, intent.partySize, combinationId)
-      : await tableStillTakes(tx, tableId, intent.partySize);
-    if (!stillTakes) {
+    // A floor plan apply row-locks the tables it changes, so this waits for one in
+    // flight and then judges the table as committed. The checks made before the
+    // transaction opened may predate that change.
+    if (!(await tableStillTakes(tx, tableId, intent.partySize))) {
       return fail({ code: "CONFLICT", message: TABLE_CHANGED_MESSAGE });
     }
 
@@ -224,24 +198,9 @@ export async function bookSlot<T>(intent: BookSlotIntent<T>): Promise<SlotWriteR
       if (guardConflict) return fail(guardConflict);
     }
 
-    const tableConflictWhere =
-      lockTableIds.length === 1
-        ? {
-            OR: [
-              { tableId: lockTableIds[0] },
-              { combination: { members: { some: { tableId: lockTableIds[0] } } } },
-            ],
-          }
-        : {
-            OR: [
-              { tableId: { in: lockTableIds } },
-              { combination: { members: { some: { tableId: { in: lockTableIds } } } } },
-            ],
-          };
-
     const conflictingReservation = await tx.reservation.findFirst({
       where: {
-        ...tableConflictWhere,
+        tableId,
         date: serviceDays,
         status: { notIn: [...NOT_BOOKED_STATUSES] },
         ...overlapWindow(startTime, endTime),
@@ -256,7 +215,7 @@ export async function bookSlot<T>(intent: BookSlotIntent<T>): Promise<SlotWriteR
     if (checkHoldConflict) {
       const conflictingHold = await tx.reservationHold.findFirst({
         where: {
-          ...tableConflictWhere,
+          tableId,
           date: serviceDays,
           expiresAt: activeHoldWindow(new Date()),
           ...overlapWindow(startTime, endTime),
@@ -293,7 +252,6 @@ async function availabilityVerdict(
   const outcome = await judgeBooking(tx, {
     venueId: intent.venueId,
     tableId: intent.tableId,
-    ...(intent.combinationId ? { combinationId: intent.combinationId } : {}),
     start: intent.window.startTime,
     serviceDate: Number.isNaN(intent.date.getTime()) ? "invalid" : toDateString(intent.date),
     end: intent.window.endTime,

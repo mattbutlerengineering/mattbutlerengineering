@@ -918,25 +918,6 @@
       "carpet": "Tapis",
       "tile": "Tuile",
       "marble": "Marbre"
-    },
-    "combinations": {
-      "title": "Combinaisons de tables",
-      "empty": "Aucune combinaison de tables pour le moment.",
-      "active": "Active",
-      "inactive": "Inactive",
-      "summary": "{{tables}} ({{min}}–{{max}} convives)",
-      "enable": "Activer",
-      "disable": "Désactiver",
-      "delete": "Supprimer",
-      "nameLabel": "Nom de la combinaison",
-      "tablesLabel": "Tables à combiner",
-      "minSeats": "Min. convives",
-      "maxSeats": "Max. convives",
-      "add": "Ajouter la combinaison",
-      "nameRequired": "Entrez un nom pour la combinaison.",
-      "minTablesError": "Sélectionnez au moins deux tables à combiner.",
-      "seatRangeError": "Le minimum de convives doit être d’au moins 1 et au plus égal au maximum.",
-      "save": "Enregistrer la combinaison"
     }
   },
   "localePicker": {

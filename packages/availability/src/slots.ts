@@ -34,32 +34,9 @@ export interface EngineTable extends TableFilter {
   priority: number;
 }
 
-/** A configured joinable table group evaluated by Gate 8 when no single table fits (#10483). */
-export interface EngineTableCombination {
-  id: string;
-  name: string;
-  tableIds: readonly string[];
-  minSeats: number;
-  maxSeats: number;
-  isActive?: boolean;
-}
-
-/** A free, bookable table combination matched for a slot (#10483). */
-export interface ResolvedCombinationMatch {
-  combinationId: string;
-  name: string;
-  /** Primary constituent table ID (first table in sorted constituent list). */
-  tableId: string;
-  tableIds: readonly string[];
-  minSeats: number;
-  maxSeats: number;
-}
-
 /** A configuration snapshot plus the inventory and bookings slots are judged against. */
 export interface BookingSnapshot extends AvailabilitySnapshot {
   tables: EngineTable[];
-  /** Active joinable table combinations configured for the venue (#10483). */
-  combinations?: readonly EngineTableCombination[];
   /** Non-cancelled reservations for the range, ±1 day. */
   reservations: ReservationSlim[];
   holds: HoldSlim[];
@@ -74,10 +51,6 @@ export interface Slot {
   venueServiceId: string;
   /** Suitable tables that are free and not blocked, in snapshot order. */
   tables: EngineTable[];
-  /** Free matching combinations when no single table fits (#10483). */
-  combinations?: ResolvedCombinationMatch[];
-  /** Best matching combination when no single table fits (#10483). */
-  bestCombination?: ResolvedCombinationMatch;
   available: boolean;
   reason?: "no_table" | "pacing";
 }
@@ -102,8 +75,6 @@ export interface BookingRequest {
   partySize: number;
   channel: BookingChannel;
   tableId?: string;
-  /** Specific joinable table combination being booked (#10483). */
-  combinationId?: string;
   /** The booking's real end; without it the estimated duration for the party size is used. */
   end?: Date;
   override?: { reason: string };
@@ -232,74 +203,6 @@ export function freeTables(
   );
 }
 
-export function filterSuitableCombinations(
-  combinations: readonly EngineTableCombination[] | undefined,
-  tables: readonly TableFilter[],
-  partySize: number
-): EngineTableCombination[] {
-  if (!combinations || combinations.length === 0) return [];
-  const activeTableIds = new Set(tables.filter((t) => t.isActive).map((t) => t.id));
-  return combinations.filter((c) => {
-    if (c.isActive === false) return false;
-    if (partySize < c.minSeats || partySize > c.maxSeats) return false;
-    const distinctIds = [...new Set(c.tableIds)];
-    if (distinctIds.length < 2) return false;
-    return distinctIds.every((id) => activeTableIds.has(id));
-  });
-}
-
-export function selectBestCombination(
-  matches: readonly ResolvedCombinationMatch[]
-): ResolvedCombinationMatch[] {
-  return [...matches].sort(
-    (a, b) =>
-      a.maxSeats - b.maxSeats ||
-      a.name.localeCompare(b.name) ||
-      a.combinationId.localeCompare(b.combinationId)
-  );
-}
-
-export function freeCombinations(
-  snapshot: BookingSnapshot,
-  day: ResolvedDaySummary,
-  minute: number,
-  partySize: number,
-  start: Date,
-  now: Date,
-  requestedEnd?: Date,
-  skipBuffer = false
-): ResolvedCombinationMatch[] {
-  const suitable = filterSuitableCombinations(snapshot.combinations, snapshot.tables, partySize);
-  if (suitable.length === 0) return [];
-  const end =
-    requestedEnd ??
-    new Date(start.getTime() + estimateDuration(partySize, snapshot.settings) * MS_PER_MINUTE);
-  const blocked = blockedTables(day, minute);
-  const buffer = skipBuffer
-    ? undefined
-    : conflictBufferFor(snapshot, day.services.find(containing(minute)));
-  const matches: ResolvedCombinationMatch[] = [];
-  for (const combo of suitable) {
-    const tableIds = [...new Set(combo.tableIds)].sort();
-    const allFree = tableIds.every(
-      (id) =>
-        !blocked.has(id) &&
-        !checkTableConflict(id, start, end, snapshot.reservations, snapshot.holds, now, buffer)
-    );
-    if (allFree && tableIds[0]) {
-      matches.push({
-        combinationId: combo.id,
-        name: combo.name,
-        tableId: tableIds[0],
-        tableIds,
-        minSeats: combo.minSeats,
-        maxSeats: combo.maxSeats,
-      });
-    }
-  }
-  return selectBestCombination(matches);
-}
-
 function pacingOk(
   snapshot: BookingSnapshot,
   day: ResolvedDaySummary,
@@ -356,9 +259,6 @@ export function listSlots(
         const start = serviceDayInstant(serviceDate, minute, snapshot.timezone);
         if (!start) return [];
         const tables = freeTables(snapshot, day, minute, partySize, start, now);
-        const combos =
-          tables.length === 0 ? freeCombinations(snapshot, day, minute, partySize, start, now) : [];
-        const hasCapacity = tables.length > 0 || combos.length > 0;
         const paced = pacingOk(snapshot, day, service, start, partySize, now);
         return [
           {
@@ -367,10 +267,9 @@ export function listSlots(
             minute,
             venueServiceId: service.venueServiceId,
             tables,
-            ...(combos.length > 0 ? { combinations: combos, bestCombination: combos[0] } : {}),
-            available: hasCapacity && paced,
-            ...(!hasCapacity ? { reason: "no_table" as const } : {}),
-            ...(hasCapacity && !paced ? { reason: "pacing" as const } : {}),
+            available: tables.length > 0 && paced,
+            ...(tables.length === 0 ? { reason: "no_table" as const } : {}),
+            ...(tables.length > 0 && !paced ? { reason: "pacing" as const } : {}),
           },
         ];
       })
@@ -423,27 +322,6 @@ export function tableVerdict(
   request: BookingRequest,
   now: Date
 ): Verdict | null {
-  if (request.combinationId !== undefined) {
-    const combo = snapshot.combinations?.find((c) => c.id === request.combinationId);
-    if (!combo) return hard("table_unavailable");
-    const suitable = filterSuitableCombinations([combo], snapshot.tables, request.partySize);
-    if (suitable.length === 0) return hard("table_unavailable");
-    const blocked = blockedTables(day, minute);
-    if (combo.tableIds.some((id) => blocked.has(id))) return hard("table_blocked");
-    const freeCombos = freeCombinations(
-      snapshot,
-      day,
-      minute,
-      request.partySize,
-      request.start,
-      now,
-      request.end,
-      request.ignoreBuffer
-    );
-    return freeCombos.some((c) => c.combinationId === request.combinationId)
-      ? null
-      : hard("conflict");
-  }
   const free = freeTables(
     snapshot,
     day,
@@ -454,20 +332,7 @@ export function tableVerdict(
     request.end,
     request.ignoreBuffer
   );
-  if (request.tableId === undefined) {
-    if (free.length > 0) return null;
-    const freeCombos = freeCombinations(
-      snapshot,
-      day,
-      minute,
-      request.partySize,
-      request.start,
-      now,
-      request.end,
-      request.ignoreBuffer
-    );
-    return freeCombos.length > 0 ? null : hard("conflict");
-  }
+  if (request.tableId === undefined) return free.length > 0 ? null : hard("conflict");
   // Blocked first: strand checks judge a bare snapshot with no tables and rely on this reason.
   if (blockedTables(day, minute).has(request.tableId)) return hard("table_blocked");
   // Not a clash with another booking: the table is inactive, unknown or does not fit the party.

@@ -13,7 +13,6 @@ import {
   guestsEndpoints,
   lostDemandEndpoints,
   FLOOR_PLANS_PREFIX,
-  TABLE_COMBINATIONS_PREFIX,
   TIME_WAITLIST_PREFIX,
 } from "@mbe/types";
 
@@ -2604,62 +2603,9 @@ const timeWaitlistFixtures: Record<string, RouteFixture> = {
   [`GET ${TIME_WAITLIST_PREFIX}`]: okScopedByQuery(TIME_WAITLIST_PREFIX),
 };
 
-const tableCombinationFixtures: Record<string, RouteFixture> = {
-  [`GET ${TABLE_COMBINATIONS_PREFIX}`]: okScopedByQuery(TABLE_COMBINATIONS_PREFIX),
-  [`POST ${TABLE_COMBINATIONS_PREFIX}`]: ok(async (ctx) => {
-    const create = (venueId: string, tableIds: [string, string]) => ({
-      method: "POST" as const,
-      url: `${TABLE_COMBINATIONS_PREFIX}?venueId=${venueId}`,
-      payload: {
-        name: `Sweep Combo ${randomUUID().slice(0, 8)}`,
-        tableIds,
-        minSeats: 4,
-        maxSeats: 8,
-      },
-    });
-    // Venue A member gets 404 (one table unknown) without firing RLS tripwire;
-    // venue B member is denied before reaching the DB.
-    const own = await asMember(ctx, create(ctx.venueA.id, [ctx.tableA, "unknown-table"]));
-    expect(own.statusCode, `member venue A: expected 404, got ${own.statusCode}`).toBe(404);
-    expect(ctx.lastRlsErrorName, "member venue A: RLS tripwire fired").not.toBe(
-      "RlsUnscopedQueryError"
-    );
-    expectDenied(
-      await asMember(ctx, create(ctx.venueB.id, [ctx.tableB, "unknown-table"])),
-      "member venue B"
-    );
-  }),
-  [`PATCH ${TABLE_COMBINATIONS_PREFIX}/:combinationId`]: ok(async (ctx) => {
-    const req = (venueId: string) => ({
-      method: "PATCH" as const,
-      url: `${TABLE_COMBINATIONS_PREFIX}/unknown-combo?venueId=${venueId}`,
-      payload: { name: "Renamed" },
-    });
-    const own = await asMember(ctx, req(ctx.venueA.id));
-    expect(own.statusCode, `member venue A: expected 404, got ${own.statusCode}`).toBe(404);
-    expect(ctx.lastRlsErrorName, "member venue A: RLS tripwire fired").not.toBe(
-      "RlsUnscopedQueryError"
-    );
-    expectDenied(await asMember(ctx, req(ctx.venueB.id)), "member venue B");
-  }),
-  [`DELETE ${TABLE_COMBINATIONS_PREFIX}/:combinationId`]: ok(async (ctx) => {
-    const req = (venueId: string) => ({
-      method: "DELETE" as const,
-      url: `${TABLE_COMBINATIONS_PREFIX}/unknown-combo?venueId=${venueId}`,
-    });
-    const own = await asMember(ctx, req(ctx.venueA.id));
-    expect(own.statusCode, `member venue A: expected 404, got ${own.statusCode}`).toBe(404);
-    expect(ctx.lastRlsErrorName, "member venue A: RLS tripwire fired").not.toBe(
-      "RlsUnscopedQueryError"
-    );
-    expectDenied(await asMember(ctx, req(ctx.venueB.id)), "member venue B");
-  }),
-};
-
 export const FIXTURES: Record<string, RouteFixture> = {
   ...notRlsFixtures,
   ...tableFixtures,
-  ...tableCombinationFixtures,
   ...venueFixtures,
   ...availabilityFixtures,
   ...floorPlanFixtures,
