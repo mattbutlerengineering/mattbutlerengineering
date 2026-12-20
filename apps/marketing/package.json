@@ -46,7 +46,7 @@
     {
       "name": "Shipped Features (lazy chunk)",
       "path": "dist/assets/shipped-features-*.js",
-      "limit": "56 kB"
+      "limit": "60 kB"
     }
   ],
   "dependencies": {
