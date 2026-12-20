@@ -12,7 +12,7 @@ export function eligible(e: Experience, start: number, size: number) {
   );
 }
 export function configured(settings: VenueSettings | null) {
-  const parsed = experiencesSchema.safeParse(settings?.experiences);
+  const parsed = experiencesSchema.safeParse(settings?.goldenHourExperiences);
   if (!parsed.success || new Set(parsed.data.map((e) => e.id)).size !== parsed.data.length)
     return [];
   return parsed.data;

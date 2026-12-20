@@ -304,7 +304,7 @@ describe("availabilityService.generateTimeSlots", () => {
     vi.mocked(prisma.venue.findUnique).mockResolvedValue(
       makePrismaVenue({
         settings: {
-          experiences: [experience],
+          goldenHourExperiences: [experience],
           durationRules: [{ minPartySize: 1, maxPartySize: 4, durationMinutes: 90 }],
         },
       }) as never

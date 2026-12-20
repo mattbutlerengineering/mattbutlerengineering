@@ -1,9 +1,9 @@
-import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { ExperiencePicker } from "../golden-hour/experience-picker.js";
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
+import type { ReservationSource } from "@mbe/types";
 import { usePublicApiClient } from "../../hooks/usePublicApiClient.js";
-import { Alert, EmptyState, Steps, Text } from "@mattbutlerengineering/rialto";
+import { Alert, Button, EmptyState, Steps, Text } from "@mattbutlerengineering/rialto";
 import type { StepItem } from "@mattbutlerengineering/rialto";
 import { quoteDeposit } from "@mbe/cancellation-policy";
 import { manageReservationUrl } from "../../lib/host-brand.js";
@@ -14,7 +14,8 @@ import { TableChoiceStep } from "./TableChoiceStep";
 import { GuestDetailsForm } from "./GuestDetailsForm";
 import { PaymentStep } from "./PaymentStep";
 import { ConfirmationView } from "./ConfirmationView";
-import { WaitlistJoinView } from "./WaitlistJoinView";
+import { WaitlistJoinView, formatSlotAlertWindow } from "./WaitlistJoinView";
+import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { LiveWaitlistConfirmation } from "./LiveWaitlistConfirmation";
 import { TimeWaitlistJoinView } from "./TimeWaitlistJoinView.js";
 import { TimeWaitlistStatusView } from "./TimeWaitlistStatusView.js";
@@ -82,6 +83,13 @@ export interface BookingWidgetProps {
    * to create a hold and advance directly to the guest-details step.
    */
   waitlistClaimToken?: string;
+  /** Booking channel attribution resolved from `?src=` / `?source=` (#12879). */
+  bookingSource?: ReservationSource;
+  /**
+   * Cancellation backfill claim link (`?claim=...`, #12877). Validated once on mount
+   * to hydrate the pre-held slot and advance directly to guest details.
+   */
+  slotAlertClaimToken?: string;
 }
 
 const STEP_LABEL_KEYS = {
@@ -126,6 +134,8 @@ export function BookingWidget({
   venueTimezone,
   memberToken,
   waitlistClaimToken,
+  bookingSource,
+  slotAlertClaimToken,
 }: BookingWidgetProps) {
   // API client - no auth token for public booking
   const api = usePublicApiClient({ baseUrl: apiBaseUrl, memberToken });
@@ -149,13 +159,15 @@ export function BookingWidget({
     maxDate,
     memberLeadDays: member.kind === "member" ? member.leadDays : 0,
     waitlistClaimToken,
+    bookingSource,
+    slotAlertClaimToken,
   });
 
   // stepKeys/currentStepIndex come from useBookingFlow — the single source
   // of truth for the deposit decision (the venue's policy up front, the server's
   // verdict at confirm). The widget must never recompute this decision separately.
   const { t } = useTranslation();
-  const { formatTime } = useVenueFormat({ ianaTimezone: venueTimezone ?? "", currencyCode: "USD" });
+  const format = useVenueFormat({ ianaTimezone: venueTimezone ?? "", currencyCode: "USD" });
   const bookingSteps: StepItem[] = stepKeys
     .filter((key): key is keyof typeof STEP_LABEL_KEYS => key in STEP_LABEL_KEYS)
     .map((key) => ({ label: t(STEP_LABEL_KEYS[key]) }));
@@ -184,7 +196,9 @@ export function BookingWidget({
     state === "waitlist-join" ||
     state === "waitlist-confirmation" ||
     state === "time-waitlist-join" ||
-    state === "time-waitlist-status";
+    state === "time-waitlist-status" ||
+    state === "slot-alert-join" ||
+    state === "slot-alert-confirmation";
 
   // A step change unmounts the control that was pressed, dropping focus to <body> (#9995):
   // move it to the new step's heading so the change is announced. Back from the time step returns
@@ -265,6 +279,11 @@ export function BookingWidget({
           {data.waitlistClaimError}
         </Alert>
       )}
+      {state === "date-party" && data.slotAlertClaimError && (
+        <Alert variant="warning" title={t("bookingWidget.slotAlert.claimExpiredTitle")}>
+          {data.slotAlertClaimError}
+        </Alert>
+      )}
 
       {state === "date-party" && (hasOperatingHours || audience === "staff") && (
         <DatePartySelector
@@ -322,6 +341,7 @@ export function BookingWidget({
             date={data.selectedDate}
             partySize={data.partySize}
             onJoinWaitlist={venueSlug ? actions.goToWaitlistJoin : undefined}
+            onNotifySlotAlert={venueSlug ? actions.goToSlotAlertJoin : undefined}
             waitlistTimes={data.waitlistTimes}
             onJoinTimeWaitlist={venueSlug ? actions.goToTimeWaitlistJoin : undefined}
             estimatedWaitMinutes={defaultWaitMinutes}
@@ -339,8 +359,14 @@ export function BookingWidget({
       {state !== "time-slot" && data.selectedSlot?.experience && (
         <Text>
           {data.selectedSlot.experience.name} ·{" "}
-          {t("goldenHour.leave", { time: formatTime(data.selectedSlot.experience.end) })}
+          {t("goldenHour.leave", { time: format.formatTime(data.selectedSlot.experience.end) })}
         </Text>
+      )}
+
+      {state === "guest-details" && data.slotAlertClaimBanner && (
+        <Alert variant="info" title={t("bookingWidget.slotAlert.claimBannerTitle")}>
+          {t("bookingWidget.slotAlert.claimBannerBody")}
+        </Alert>
       )}
 
       {state === "guest-details" && data.selectedSlot && data.selectedDate && (
@@ -385,6 +411,11 @@ export function BookingWidget({
                 ? data.paymentIntentSecret.clientSecret
                 : null
             }
+            existingIntentType={
+              data.paymentIntentSecret?.holdId === data.hold.id
+                ? (data.paymentIntentSecret.intentType ?? null)
+                : null
+            }
             onIntentCreated={actions.setPaymentIntentSecret}
             onBack={actions.goToGuestDetails}
             onCancel={actions.goToDateParty}
@@ -422,9 +453,44 @@ export function BookingWidget({
           estimatedWaitMinutes={defaultWaitMinutes}
           venueSlug={venueSlug}
           venueId={venueId}
+          venueTimezone={venueTimezone}
           api={api}
           onJoined={actions.handleWaitlistJoined}
+          onSlotAlertCreated={actions.handleSlotAlertCreated}
           onBack={actions.goToTimeSlot}
+        />
+      )}
+
+      {state === "slot-alert-join" && venueSlug && data.selectedDate && (
+        <WaitlistJoinView
+          requestedDate={data.selectedDate}
+          partySize={data.partySize}
+          venueSlug={venueSlug}
+          venueId={venueId}
+          venueTimezone={venueTimezone}
+          api={api}
+          onJoined={actions.handleWaitlistJoined}
+          onSlotAlertCreated={actions.handleSlotAlertCreated}
+          onBack={actions.goToTimeSlot}
+        />
+      )}
+
+      {state === "slot-alert-confirmation" && data.slotAlertResult && (
+        <EmptyState
+          heading={t("bookingWidget.slotAlert.confirmedHeading")}
+          description={t("bookingWidget.slotAlert.confirmedDetail", {
+            date: format.formatLongDate(data.slotAlertResult.date),
+            window: formatSlotAlertWindow(
+              data.slotAlertResult.windowStartMin,
+              data.slotAlertResult.windowEndMin,
+              t
+            ),
+          })}
+          action={
+            <Button variant="primary" type="button" onClick={actions.resetFlow}>
+              {t("bookingWidget.slotAlert.browseOtherDates")}
+            </Button>
+          }
         />
       )}
 

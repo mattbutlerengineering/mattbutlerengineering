@@ -152,6 +152,7 @@ export async function impactInTransaction(
           currency: true,
           status: true,
           stripePaymentIntentId: true,
+          stripeSetupIntentId: true,
           refundAmountCents: true,
           postCaptureRefundCents: true,
         },

@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { resolveSessionAdapter } from "../adapter-resolution.js";
+import { AgyAdapter } from "../adapters/agy-adapter.js";
 import { ClaudeAdapter } from "../adapters/claude-adapter.js";
 import { ClaudeCliAdapter } from "../adapters/claude-cli-adapter.js";
 import { GrokCliAdapter } from "../adapters/grok-adapter.js";
@@ -16,6 +17,10 @@ describe("resolveSessionAdapter", () => {
     const adapter = resolveSessionAdapter("claude-cli");
     expect(adapter).toBeInstanceOf(ClaudeCliAdapter);
     expect(adapter).not.toBeInstanceOf(ClaudeAdapter);
+  });
+
+  it("resolves 'agy' to an AgyAdapter and keeps it out of auto", () => {
+    expect(resolveSessionAdapter("agy")).toBeInstanceOf(AgyAdapter);
   });
 
   it("resolves 'omp' to an OmpCliAdapter and keeps it out of auto", () => {

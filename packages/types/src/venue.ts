@@ -1,6 +1,5 @@
 import type { Experience } from "./golden-hour.js";
-import type { VenueProfile } from "./schemas/venue.js";
-import type { VenueTheme } from "./schemas/venue.js";
+import type { BookingExperience, VenueProfile, VenueTheme } from "./schemas/venue.js";
 
 export interface VenueGroup {
   id: string;
@@ -87,7 +86,7 @@ export interface DurationRule {
 }
 
 export interface VenueSettings {
-  experiences?: Experience[];
+  goldenHourExperiences?: Experience[];
   defaultReservationDuration?: number; // minutes
   maxPartySize?: number;
   /** Contact phone number shown to guests whose party exceeds maxPartySize (#4979). */
@@ -132,6 +131,10 @@ export interface VenueSettings {
   tonightNote?: string;
   /** Per-venue palette; validate with `VenueThemeSchema` before use. */
   theme?: VenueTheme;
+  /** Opt-in automatic win-back dispatch for lapsing guests (#12879). Off unless explicitly true. */
+  autoWinBackEnabled?: boolean;
+  /** Optional bookable experiences (tasting menus, chef's counter, etc.) with optional prepayCents (#12879). */
+  experiences?: BookingExperience[];
 }
 
 export type DepositType = "flat" | "per_person";
@@ -177,6 +180,8 @@ export interface UpdateVenueRequest {
   operatingHours?: OperatingHours | null;
   settings?: VenueSettings | null;
   guestTableChoice?: boolean;
+  /** Safe top-level toggle merged into `settings.autoWinBackEnabled` without clobbering sibling settings (#12879). */
+  autoWinBackEnabled?: boolean;
   depositEnabled?: boolean;
   depositType?: DepositType | null;
   depositAmountCents?: number | null;
@@ -225,6 +230,8 @@ export interface PublicVenueConfig {
   profile?: VenueProfile;
   /** Allow-listed projection of `settings.theme` via `toPublicVenueTheme`; absent means stock rialto. */
   theme?: VenueTheme;
+  /** Active bookable experiences projected via `toPublicBookingExperiences` (#12879). */
+  experiences?: BookingExperience[];
 }
 
 /** Request body for `POST /public/v1/venues/:slug/deposits/payment-intent`. */
@@ -238,9 +245,14 @@ export interface CreateDepositPaymentIntentRequest {
   guestPhone?: string;
 }
 
+/** Stripe intent kind created for a deposit (`setup` for bookings >6 days out, `payment` otherwise). */
+export type DepositIntentType = "payment" | "setup";
+
 /** Response shape for `POST /public/v1/venues/:slug/deposits/payment-intent`. */
 export interface DepositPaymentIntent {
   clientSecret: string;
+  /** Which Stripe confirmation flow the frontend must invoke (`confirmSetup` vs `confirmPayment`). */
+  intentType?: DepositIntentType;
   depositId: string;
   amountCents: number;
   currency: string;

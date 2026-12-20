@@ -29,6 +29,8 @@ vi.mock("../middleware/venue-context.js", () => ({ setVenueContext: vi.fn() }));
 import {
   DepositService,
   calculateDepositAmount,
+  shouldUseSetupIntent,
+  SETUP_INTENT_THRESHOLD_MS,
   setDepositServiceLogger,
   DepositCaptureAmbiguousError,
   DepositAlreadyCapturedError,
@@ -51,6 +53,7 @@ function createMockStripe() {
   return {
     cancelPaymentIntent: vi.fn(),
     capturePaymentIntent: vi.fn(),
+    chargeOffSession: vi.fn(),
     createPartialRefund: vi.fn(),
     createCustomer: vi.fn(),
     retrievePaymentIntent: vi.fn(),
@@ -82,6 +85,8 @@ function makeDeposit(overrides: Partial<Deposit> = {}): Deposit {
     currency: "usd",
     status: "pending",
     stripePaymentIntentId: null,
+    stripeSetupIntentId: null,
+    stripePaymentMethodId: null,
     stripeCustomerId: null,
     heldAt: null,
     appliedAt: null,
@@ -2553,6 +2558,96 @@ describe("DepositService", () => {
       expect(mockEventDb.create).not.toHaveBeenCalled();
     });
   });
+
+  describe("markCaptured and refundCaptured (#12878)", () => {
+    it("handles concurrent payment_intent.succeeded deliveries cleanly when hold() sees already-applied row", async () => {
+      mockDepositDb.findUnique
+        .mockResolvedValueOnce(makeDeposit({ status: "pending" }))
+        .mockResolvedValueOnce(makeDeposit({ status: "applied" }))
+        .mockResolvedValueOnce(makeDeposit({ status: "applied" }));
+
+      const changed = await depositService.markCaptured("dep-123", "pi_auto_1");
+
+      expect(changed).toBe(false);
+      expect(mockDepositDb.updateMany).not.toHaveBeenCalled();
+    });
+
+    it("refundCaptured returns early when postCaptureRefundCents already covers targetCents", async () => {
+      mockDepositDb.findUnique.mockResolvedValueOnce(
+        makeDeposit({
+          status: "applied",
+          amountCents: 5000,
+          postCaptureRefundCents: 5000,
+          stripePaymentIntentId: "pi_auto_1",
+        })
+      );
+
+      const res = await depositService.refundCaptured("dep-123");
+
+      expect(res).toEqual({ refundedCents: 0 });
+      expect(mockStripe.findDepositRefund).not.toHaveBeenCalled();
+      expect(mockStripe.createPartialRefund).not.toHaveBeenCalled();
+    });
+
+    it("refundCaptured checks Stripe ground truth so redelivered hold-loss webhooks past 24h TTL never double-refund", async () => {
+      const applied = makeDeposit({
+        status: "applied",
+        amountCents: 5000,
+        postCaptureRefundCents: null,
+        stripePaymentIntentId: "pi_auto_1",
+      });
+      mockDepositDb.findUnique
+        .mockResolvedValueOnce(applied)
+        .mockResolvedValueOnce(applied)
+        .mockResolvedValueOnce({ ...applied, postCaptureRefundCents: 5000 });
+      mockStripe.findDepositRefund.mockResolvedValueOnce(null);
+      mockStripe.getChargeAmounts.mockResolvedValueOnce({
+        capturedCents: 5000,
+        refundedCents: 5000,
+      });
+      mockDepositDb.updateMany.mockResolvedValueOnce({ count: 1 });
+
+      const res = await depositService.refundCaptured("dep-123");
+
+      expect(res).toEqual({ refundedCents: 0 });
+      expect(mockStripe.createPartialRefund).not.toHaveBeenCalled();
+    });
+
+    it("refundCaptured caps refund at remaining refundable charge amount and records postCaptureRefundCents", async () => {
+      const applied = makeDeposit({
+        status: "applied",
+        amountCents: 5000,
+        postCaptureRefundCents: null,
+        stripePaymentIntentId: "pi_auto_1",
+      });
+      mockDepositDb.findUnique
+        .mockResolvedValueOnce(applied)
+        .mockResolvedValueOnce(applied)
+        .mockResolvedValueOnce({ ...applied, postCaptureRefundCents: 5000 });
+      mockStripe.findDepositRefund.mockResolvedValueOnce(null);
+      mockStripe.getChargeAmounts.mockResolvedValueOnce({
+        capturedCents: 5000,
+        refundedCents: 0,
+      });
+      mockStripe.countFailedDepositRefunds.mockResolvedValueOnce(0);
+      mockStripe.createPartialRefund.mockResolvedValueOnce({
+        id: "re_auto_1",
+        status: "succeeded",
+        amount: 5000,
+      });
+      mockDepositDb.updateMany.mockResolvedValueOnce({ count: 1 });
+
+      const res = await depositService.refundCaptured("dep-123", 5000, "cancelRefund");
+
+      expect(res).toEqual({ refundedCents: 5000 });
+      expect(mockStripe.createPartialRefund).toHaveBeenCalledWith(
+        "pi_auto_1",
+        5000,
+        "dep-123",
+        "dep-123:cancelRefund:5000"
+      );
+    });
+  });
 });
 
 describe("calculateDepositAmount", () => {
@@ -2643,5 +2738,355 @@ describe("calculateDepositAmount", () => {
         tableUpgradeFeeCents: Number.NaN,
       })
     ).toThrow(/upgrade/i);
+  });
+});
+
+describe("SetupIntent card-on-file deposits (#12870)", () => {
+  let depositService: DepositService;
+  let mockStripe: ReturnType<typeof createMockStripe>;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockDepositDb.findUniqueOrThrow.mockResolvedValue({ reservationId: "res-123" });
+    mockStripe = createMockStripe();
+    depositService = new DepositService(mockStripe);
+    setDepositServiceLogger({ error: vi.fn() });
+  });
+
+  it("shouldUseSetupIntent is true strictly beyond 6 days and false at or within 6 days", () => {
+    const now = new Date("2026-12-20T12:00:00.000Z");
+    const exactlySixDays = new Date(now.getTime() + SETUP_INTENT_THRESHOLD_MS);
+    const fiveDays = new Date(now.getTime() + 5 * 24 * 60 * 60 * 1000);
+    const sixDaysPlusOneMs = new Date(now.getTime() + SETUP_INTENT_THRESHOLD_MS + 1);
+    const tenDays = new Date(now.getTime() + 10 * 24 * 60 * 60 * 1000);
+
+    expect(shouldUseSetupIntent(fiveDays, now)).toBe(false);
+    expect(shouldUseSetupIntent(exactlySixDays, now)).toBe(false);
+    expect(shouldUseSetupIntent(sixDaysPlusOneMs, now)).toBe(true);
+    expect(shouldUseSetupIntent(tenDays, now)).toBe(true);
+  });
+
+  it("holdSetupIntent transitions pending -> held with payment method id and is idempotent on concurrent CAS loss", async () => {
+    const pendingSetup = makeDeposit({
+      status: "pending",
+      stripeSetupIntentId: "seti_123",
+      stripeCustomerId: "cus_123",
+    });
+    mockDepositDb.findUnique.mockResolvedValue(pendingSetup);
+    mockDepositDb.updateMany
+      .mockResolvedValueOnce({ count: 1 })
+      .mockResolvedValueOnce({ count: 0 });
+
+    const first = await runWithVenueContext("venue-1", () =>
+      depositService.holdSetupIntent("dep-123", "seti_123", "pm_saved_1", "cus_123")
+    );
+    const second = await runWithVenueContext("venue-1", () =>
+      depositService.holdSetupIntent("dep-123", "seti_123", "pm_saved_1", "cus_123")
+    );
+
+    expect(first).toBe(true);
+    expect(second).toBe(false);
+    expect(mockDepositDb.updateMany).toHaveBeenCalledWith({
+      where: { id: "dep-123", status: "pending" },
+      data: expect.objectContaining({
+        status: "held",
+        stripeSetupIntentId: "seti_123",
+        stripePaymentMethodId: "pm_saved_1",
+        stripeCustomerId: "cus_123",
+      }),
+    });
+  });
+
+  it("refund releases a SetupIntent-backed deposit cleanly with zero Stripe charge or cancel call", async () => {
+    const heldSetup = makeDeposit({
+      status: "held",
+      stripeSetupIntentId: "seti_123",
+      stripePaymentMethodId: "pm_saved_1",
+      stripeCustomerId: "cus_123",
+    });
+    mockDepositDb.findUnique
+      .mockResolvedValueOnce(heldSetup)
+      .mockResolvedValueOnce({ ...heldSetup, status: "refunded", refundedAt: new Date() });
+    mockDepositDb.updateMany.mockResolvedValueOnce({ count: 1 });
+
+    const refunded = await runWithVenueContext("venue-1", () => depositService.refund("dep-123"));
+
+    expect(refunded.status).toBe("refunded");
+    expect(mockStripe.cancelPaymentIntent).not.toHaveBeenCalled();
+    expect(mockStripe.chargeOffSession).not.toHaveBeenCalled();
+  });
+
+  it("forfeit charges the full deposit off-session with deterministic idempotency key and saves the PI id", async () => {
+    const heldSetup = makeDeposit({
+      status: "held",
+      amountCents: 5000,
+      stripeSetupIntentId: "seti_123",
+      stripePaymentMethodId: "pm_saved_1",
+      stripeCustomerId: "cus_123",
+    });
+    mockDepositDb.findUnique
+      .mockResolvedValueOnce(heldSetup)
+      .mockResolvedValueOnce({ ...heldSetup, status: "forfeited", forfeitedAt: new Date() });
+    mockDepositDb.updateMany.mockResolvedValueOnce({ count: 1 });
+    mockDepositDb.update.mockResolvedValueOnce({
+      ...heldSetup,
+      status: "forfeited",
+      stripePaymentIntentId: "pi_off_1",
+    });
+    mockStripe.chargeOffSession.mockResolvedValueOnce({
+      id: "pi_off_1",
+      status: "succeeded",
+      clientSecret: "pi_off_1_secret",
+    });
+
+    const result = await runWithVenueContext("venue-1", () =>
+      depositService.forfeit("dep-123", "no_show")
+    );
+
+    expect(result.status).toBe("forfeited");
+    expect(result.stripePaymentIntentId).toBe("pi_off_1");
+    expect(mockStripe.capturePaymentIntent).not.toHaveBeenCalled();
+    expect(mockStripe.chargeOffSession).toHaveBeenCalledWith({
+      amountCents: 5000,
+      currency: "usd",
+      customerId: "cus_123",
+      paymentMethodId: "pm_saved_1",
+      reservationId: "res-123",
+      metadata: { depositId: "dep-123", action: "forfeit", forfeitOrigin: "no_show" },
+      idempotencyKey: "dep-123:forfeit:offsession",
+    });
+    expect(mockDepositDb.update).toHaveBeenCalledWith({
+      where: { id: "dep-123" },
+      data: { stripePaymentIntentId: "pi_off_1" },
+    });
+  });
+
+  it("forfeit rolls back to held when off-session charge fails permanently with StripeCardError", async () => {
+    const heldSetup = makeDeposit({
+      status: "held",
+      stripeSetupIntentId: "seti_123",
+      stripePaymentMethodId: "pm_saved_1",
+      stripeCustomerId: "cus_123",
+    });
+    mockDepositDb.findUnique
+      .mockResolvedValueOnce(heldSetup)
+      .mockResolvedValueOnce({ ...heldSetup, status: "forfeited", forfeitedAt: new Date() });
+    mockDepositDb.updateMany.mockResolvedValue({ count: 1 });
+    mockStripe.chargeOffSession.mockRejectedValueOnce(
+      new StripeOperationError(new Error("Card declined"), "StripeCardError", false)
+    );
+
+    await expect(
+      runWithVenueContext("venue-1", () => depositService.forfeit("dep-123", "no_show"))
+    ).rejects.toThrow("Card declined");
+
+    expect(mockDepositDb.updateMany).toHaveBeenLastCalledWith({
+      where: { id: "dep-123", status: "forfeited" },
+      data: expect.objectContaining({ status: "held", forfeitedAt: null }),
+    });
+  });
+
+  it("forfeit leaves row forfeited and throws DepositCaptureAmbiguousError on transient StripeConnectionError", async () => {
+    const heldSetup = makeDeposit({
+      status: "held",
+      stripeSetupIntentId: "seti_123",
+      stripePaymentMethodId: "pm_saved_1",
+      stripeCustomerId: "cus_123",
+    });
+    mockDepositDb.findUnique
+      .mockResolvedValueOnce(heldSetup)
+      .mockResolvedValueOnce({ ...heldSetup, status: "forfeited", forfeitedAt: new Date() });
+    mockDepositDb.updateMany.mockResolvedValueOnce({ count: 1 });
+    mockStripe.chargeOffSession.mockRejectedValueOnce(
+      new StripeOperationError(new Error("Connection reset"), "StripeConnectionError", true)
+    );
+
+    await expect(
+      runWithVenueContext("venue-1", () => depositService.forfeit("dep-123", "no_show"))
+    ).rejects.toBeInstanceOf(DepositCaptureAmbiguousError);
+
+    expect(mockDepositDb.updateMany).toHaveBeenCalledTimes(1);
+  });
+
+  it("refundPartial on a SetupIntent deposit charges ONLY the late fee off-session with no refund leg", async () => {
+    const heldSetup = makeDeposit({
+      status: "held",
+      amountCents: 5000,
+      stripeSetupIntentId: "seti_123",
+      stripePaymentMethodId: "pm_saved_1",
+      stripeCustomerId: "cus_123",
+    });
+    mockDepositDb.findUnique.mockResolvedValueOnce(heldSetup).mockResolvedValueOnce({
+      ...heldSetup,
+      status: "partial_refunded",
+      feeAmountCents: 2000,
+      refundAmountCents: 3000,
+    });
+    mockDepositDb.updateMany.mockResolvedValueOnce({ count: 1 });
+    mockDepositDb.update.mockResolvedValueOnce({
+      ...heldSetup,
+      status: "partial_refunded",
+      stripePaymentIntentId: "pi_off_fee",
+    });
+    mockStripe.chargeOffSession.mockResolvedValueOnce({
+      id: "pi_off_fee",
+      status: "succeeded",
+      clientSecret: "pi_off_fee_secret",
+    });
+
+    // $50 deposit, $30 refunded => $20 fee charged off-session directly
+    const result = await runWithVenueContext("venue-1", () =>
+      depositService.refundPartial("dep-123", 3000)
+    );
+
+    expect(result.status).toBe("partial_refunded");
+    expect(result.stripePaymentIntentId).toBe("pi_off_fee");
+    expect(mockStripe.chargeOffSession).toHaveBeenCalledWith({
+      amountCents: 2000,
+      currency: "usd",
+      customerId: "cus_123",
+      paymentMethodId: "pm_saved_1",
+      reservationId: "res-123",
+      metadata: { depositId: "dep-123", action: "refundPartial" },
+      idempotencyKey: "dep-123:refundPartial:offsession:2000",
+    });
+    expect(mockStripe.capturePaymentIntent).not.toHaveBeenCalled();
+    expect(mockStripe.createPartialRefund).not.toHaveBeenCalled();
+  });
+
+  it("apply charges the full SetupIntent deposit off-session (e.g. >6d paid table upgrade), persists and returns stripePaymentIntentId", async () => {
+    const heldSetup = makeDeposit({
+      status: "held",
+      amountCents: 4000,
+      stripeSetupIntentId: "seti_upgrade_1",
+      stripePaymentMethodId: "pm_saved_1",
+      stripeCustomerId: "cus_123",
+    });
+    mockDepositDb.findUnique
+      .mockResolvedValueOnce(heldSetup)
+      .mockResolvedValueOnce({ ...heldSetup, status: "applied", appliedAt: new Date() });
+    mockDepositDb.updateMany.mockResolvedValueOnce({ count: 1 });
+    mockDepositDb.update.mockResolvedValueOnce({
+      ...heldSetup,
+      status: "applied",
+      stripePaymentIntentId: "pi_off_apply",
+    });
+    mockStripe.chargeOffSession.mockResolvedValueOnce({
+      id: "pi_off_apply",
+      status: "succeeded",
+      clientSecret: "pi_off_apply_secret",
+    });
+
+    const result = await runWithVenueContext("venue-1", () => depositService.apply("dep-123"));
+
+    expect(result.status).toBe("applied");
+    expect(result.stripePaymentIntentId).toBe("pi_off_apply");
+    expect(mockStripe.chargeOffSession).toHaveBeenCalledWith({
+      amountCents: 4000,
+      currency: "usd",
+      customerId: "cus_123",
+      paymentMethodId: "pm_saved_1",
+      reservationId: "res-123",
+      metadata: { depositId: "dep-123", action: "apply" },
+      idempotencyKey: "dep-123:apply:offsession",
+    });
+    expect(mockDepositDb.update).toHaveBeenCalledWith({
+      where: { id: "dep-123" },
+      data: { stripePaymentIntentId: "pi_off_apply" },
+    });
+  });
+
+  it("persists stripePaymentIntentId BEFORE throwing DepositCaptureAmbiguousError when chargeOffSession returns processing", async () => {
+    const heldSetup = makeDeposit({
+      status: "held",
+      amountCents: 5000,
+      stripeSetupIntentId: "seti_123",
+      stripePaymentMethodId: "pm_saved_1",
+      stripeCustomerId: "cus_123",
+    });
+    mockDepositDb.findUnique
+      .mockResolvedValueOnce(heldSetup)
+      .mockResolvedValueOnce({ ...heldSetup, status: "forfeited", forfeitedAt: new Date() });
+    mockDepositDb.updateMany.mockResolvedValueOnce({ count: 1 });
+    mockDepositDb.update.mockResolvedValueOnce({
+      ...heldSetup,
+      status: "forfeited",
+      stripePaymentIntentId: "pi_off_async",
+    });
+    mockStripe.chargeOffSession.mockResolvedValueOnce({
+      id: "pi_off_async",
+      status: "processing",
+      clientSecret: "pi_off_async_secret",
+    });
+
+    await expect(
+      runWithVenueContext("venue-1", () => depositService.forfeit("dep-123", "no_show"))
+    ).rejects.toBeInstanceOf(DepositCaptureAmbiguousError);
+
+    expect(mockDepositDb.update).toHaveBeenCalledWith({
+      where: { id: "dep-123" },
+      data: { stripePaymentIntentId: "pi_off_async" },
+    });
+  });
+
+  it("verifyCaptureCompleted fails closed for a SetupIntent deposit with no PI when allowRecapture is false, replays when true, and verifies persisted async PIs", async () => {
+    const unpersistedSetup = makeDeposit({
+      status: "forfeited",
+      forfeitOrigin: "no_show",
+      amountCents: 5000,
+      stripePaymentIntentId: null,
+      stripeSetupIntentId: "seti_123",
+      stripePaymentMethodId: "pm_saved_1",
+      stripeCustomerId: "cus_123",
+    });
+
+    // allowRecapture: false -> must NOT claim succeeded or charge again
+    mockDepositDb.findUnique.mockResolvedValueOnce(unpersistedSetup);
+    expect(
+      await runWithVenueContext("venue-1", () =>
+        depositService.verifyCaptureCompleted("dep-123", "forfeited", "forfeitedAt", false)
+      )
+    ).toBe("failed");
+    expect(mockStripe.chargeOffSession).not.toHaveBeenCalled();
+
+    // allowRecapture: true on no_show forfeit -> replays deterministic key and persists PI
+    mockDepositDb.findUnique.mockResolvedValueOnce(unpersistedSetup);
+    mockStripe.chargeOffSession.mockResolvedValueOnce({
+      id: "pi_off_replayed",
+      status: "succeeded",
+      clientSecret: "pi_off_replayed_secret",
+    });
+    mockDepositDb.update.mockResolvedValueOnce({
+      ...unpersistedSetup,
+      stripePaymentIntentId: "pi_off_replayed",
+    });
+    expect(
+      await runWithVenueContext("venue-1", () =>
+        depositService.verifyCaptureCompleted("dep-123", "forfeited", "forfeitedAt", true)
+      )
+    ).toBe("recaptured");
+    expect(mockStripe.chargeOffSession).toHaveBeenCalledWith(
+      expect.objectContaining({ idempotencyKey: "dep-123:forfeit:offsession" })
+    );
+    expect(mockDepositDb.update).toHaveBeenCalledWith({
+      where: { id: "dep-123" },
+      data: { stripePaymentIntentId: "pi_off_replayed" },
+    });
+
+    // Persisted async PI from earlier "processing" attempt -> retrieves ground truth
+    mockDepositDb.findUnique.mockResolvedValueOnce({
+      ...unpersistedSetup,
+      stripePaymentIntentId: "pi_off_async",
+    });
+    mockStripe.retrievePaymentIntent.mockResolvedValueOnce({
+      id: "pi_off_async",
+      status: "succeeded",
+    });
+    expect(
+      await runWithVenueContext("venue-1", () =>
+        depositService.verifyCaptureCompleted("dep-123", "forfeited", "forfeitedAt", false)
+      )
+    ).toBe("succeeded");
+    expect(mockStripe.retrievePaymentIntent).toHaveBeenCalledWith("pi_off_async");
   });
 });

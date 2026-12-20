@@ -2,6 +2,7 @@ import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import type {
   ApiResponse,
   Occasion,
+  PublicReservationSource,
   Reservation,
   ReservationHold,
   SeatingPreference,
@@ -292,6 +293,7 @@ export const publicHoldRoutes: FastifyPluginAsync = async (fastify) => {
       occasion?: Occasion;
       seatingPreference?: SeatingPreference;
       locale?: string;
+      source?: PublicReservationSource;
     };
     Reply:
       | (ApiResponse<Reservation> & { manageToken?: string })
@@ -327,8 +329,16 @@ export const publicHoldRoutes: FastifyPluginAsync = async (fastify) => {
         // Fastify leaves unknown properties on `request.body`, so spreading it
         // would let an anonymous caller smuggle a `guestId` and attach its
         // reservation to someone else's guest record.
-        const { guestName, guestEmail, guestPhone, notes, occasion, seatingPreference, locale } =
-          request.body;
+        const {
+          guestName,
+          guestEmail,
+          guestPhone,
+          notes,
+          occasion,
+          seatingPreference,
+          locale,
+          source,
+        } = request.body;
         // Only mint a manage token when an email was actually supplied: a
         // phone-only booking is stored with `guestEmail: null`, and a token
         // signed with "" could never validate against it. Minted once, for the
@@ -343,6 +353,7 @@ export const publicHoldRoutes: FastifyPluginAsync = async (fastify) => {
           guestEmail: guestEmail ?? null,
           guestPhone: guestPhone ?? null,
         });
+        const member = await verifiedMember(request, venueId);
         const result = await fastify.transitions.confirmHold(
           {
             holdId,
@@ -354,11 +365,13 @@ export const publicHoldRoutes: FastifyPluginAsync = async (fastify) => {
             // No guest record exists yet, so the guest actor carries no id.
             actor: guestActor(null),
             // A member-window hold books only for the verified member it was made for (#9625).
-            memberEmail: (await verifiedMember(request, venueId))?.email,
+            memberEmail: member?.email,
             // Captured from the request so later guest emails brand by it (#7892).
             originHost: resolveOriginHost(request.headers.origin),
             // The widget's language, so later notices speak it; unsupported reads as en-US.
             locale: resolveGuestNoticeLocale(locale),
+            // Channel attribution (#12879): verified member token always wins over ?src=; else public ?src= or direct.
+            source: member ? "regulars_club" : (source ?? "direct"),
           },
           {
             door: "public-hold",

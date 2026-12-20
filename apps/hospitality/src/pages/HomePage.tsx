@@ -1,10 +1,10 @@
 import { useVenueFormat } from "../hooks/useVenueFormat.js";
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 import { useAuth } from "@mbe/auth/react";
-import { Button, NeonSign, Skeleton, SkeletonGroup } from "@mattbutlerengineering/rialto";
+import { Button, NeonSign, Skeleton, SkeletonGroup, useToast } from "@mattbutlerengineering/rialto";
 import { PageHeader } from "../components/PageHeader";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner";
 import { describeApiError } from "../lib/describe-api-error.js";
@@ -18,6 +18,8 @@ import {
   AddSeatingWhatIf,
 } from "../components/dashboard";
 import { useVenue } from "../contexts/VenueContext.js";
+import { useUpdateVenue } from "../hooks/useVenues.js";
+import { useVenueTeam } from "../hooks/useVenueTeam.js";
 import { useDashboardStatsQuery } from "../hooks/useDashboardStatsQuery.js";
 import { useLapsingGuests, useSendWinBack } from "../hooks/useGuests.js";
 import { useLostDemand } from "../hooks/useLostDemand.js";
@@ -78,7 +80,9 @@ function StatsLoading() {
 
 export function HomePage() {
   const { t } = useTranslation();
+  const { toast } = useToast();
   const { user } = useAuth();
+  const [autoWinBackError, setAutoWinBackError] = useState<string | null>(null);
   const navigate = useNavigate();
   const { reservations, stats, isLoading, error, refetch } = useDashboardStatsQuery();
   const loadFailure = error ? describeApiError(error) : null;
@@ -87,6 +91,8 @@ export function HomePage() {
   const { isConnected } = useSSEStatus();
   const feedEvents = useSSEEventFeed({ maxItems: 5, ignore: HOME_FEED_IGNORED_EVENTS });
   const { selectedVenue, selectedVenueId } = useVenue();
+  const updateVenue = useUpdateVenue();
+  const venueTeam = useVenueTeam({ venueId: selectedVenueId });
   const fmt = useVenueFormat();
   const {
     data: lapsingGuests = [],
@@ -123,6 +129,24 @@ export function HomePage() {
       sendWinBack.mutate(guestId);
     },
     [sendWinBack]
+  );
+
+  const canManageAutoWinBack = Boolean(selectedVenueId && venueTeam.data?.viewerRole === "manager");
+  const handleToggleAutoWinBack = useCallback(
+    async (enabled: boolean) => {
+      if (!selectedVenueId) return;
+      setAutoWinBackError(null);
+      try {
+        await updateVenue.mutateAsync({
+          venueId: selectedVenueId,
+          data: { autoWinBackEnabled: enabled },
+        });
+        toast({ title: t("home.lapsing.autoWinBackSaved"), variant: "success" });
+      } catch (err) {
+        setAutoWinBackError(describeApiError(err).detail);
+      }
+    },
+    [selectedVenueId, updateVenue, toast, t]
   );
 
   return (
@@ -185,7 +209,18 @@ export function HomePage() {
               onRetry={refetchLapsing}
             />
           ) : (
-            <LapsingGuestsWidget guests={lapsingGuests} onSendWinBack={handleSendWinBack} />
+            <LapsingGuestsWidget
+              guests={lapsingGuests}
+              onSendWinBack={handleSendWinBack}
+              autoWinBackEnabled={Boolean(selectedVenue?.settings?.autoWinBackEnabled)}
+              autoWinBackSaving={updateVenue.isPending}
+              autoWinBackError={autoWinBackError}
+              onToggleAutoWinBack={
+                canManageAutoWinBack
+                  ? (enabled) => void handleToggleAutoWinBack(enabled)
+                  : undefined
+              }
+            />
           )}
           {sendWinBackFailure && (
             <ErrorRetryBanner title={sendWinBackFailure.title} error={sendWinBackFailure.detail} />

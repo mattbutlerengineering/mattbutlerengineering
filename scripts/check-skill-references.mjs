@@ -58,19 +58,25 @@ const DEFAULT_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
  * @type {Readonly<Record<string, string>>}
  */
 export const DECLARED_NON_REPO_REFERENCES = Object.freeze({
-  // --- user-level skill installs (~/.claude/skills/), documented as such in
-  // docs/claude-reference.md § Skills. Not in this repo by design; PR #3323 moved them out.
-  caveman: "user-level skill install, not in this repo (docs/claude-reference.md § Skills)",
-  diagnose: "user-level skill install, not in this repo (docs/claude-reference.md § Skills)",
+  // --- retired user-level skills (PR #3323; not installed anywhere as of
+  // 2026-10-16; documented in CLAUDE.md & docs/claude-reference.md § Skills).
+  caveman:
+    "retired user-level skill (PR #3323, not installed; CLAUDE.md caveman mode is a standing rule)",
+  diagnose: "retired user-level skill (PR #3323, not installed; docs/claude-reference.md § Skills)",
   "grill-with-docs":
-    "user-level skill install, not in this repo (docs/claude-reference.md § Skills)",
-  improve: "user-level skill install, not in this repo (docs/claude-reference.md § Skills)",
+    "retired user-level skill (PR #3323, not installed; docs/claude-reference.md § Skills)",
+  improve: "retired user-level skill (PR #3323, not installed; docs/claude-reference.md § Skills)",
   "improve-codebase-architecture":
-    "user-level skill install, not in this repo (docs/claude-reference.md § Skills)",
-  tdd: "user-level skill install, not in this repo (docs/claude-reference.md § Skills)",
-  "to-issues": "user-level skill install, not in this repo (docs/claude-reference.md § Skills)",
-  triage: "user-level skill install, not in this repo (docs/claude-reference.md § Skills)",
-  "write-a-skill": "user-level skill install, not in this repo (docs/claude-reference.md § Skills)",
+    "retired user-level skill (PR #3323, not installed; docs/claude-reference.md § Skills)",
+  tdd: "retired user-level skill (PR #3323, not installed; follow TDD steps directly per CLAUDE.md)",
+  "to-issues":
+    "retired user-level skill (PR #3323, not installed; docs/claude-reference.md § Skills)",
+  triage: "retired user-level skill (PR #3323, not installed; docs/claude-reference.md § Skills)",
+  "write-a-skill":
+    "retired user-level skill (PR #3323, not installed; docs/claude-reference.md § Skills)",
+
+  // --- Claude Code built-in commands referenced in docs/scheduled-tasks.md
+  loop: "Claude Code built-in recurring interval command, not a repo skill",
 
   // --- claude-mem commands, documented as unavailable until `npx claude-mem
   // install` is run. CLAUDE.md already says so at the point of use.
@@ -111,20 +117,17 @@ export const DECLARED_NON_REPO_REFERENCES = Object.freeze({
  * Skills provided by an enabled plugin and invoked as `/plugin:skill`. Pure
  * data — no network. Must be kept in step with the plugin by hand.
  *
- * idea-to-prod@skills: read from github.com/mattbutlerengineering/skills at
- * commit 90126239059c50a0d4f44fa6634f3d6c3f6ee1d0, plugin 0.9.2 (`skills/*`
- * directories).
- * Plus implement-queue, added by skills#720 (plugin 0.9.5, ADR-0087).
+ * idea-to-prod@skills: synced from github.com/mattbutlerengineering/skills
+ * plugin 0.31.0 (`skills/*` directories, 31 skills).
  * Enabled for project sessions in .claude/settings.json (#6332).
  *
  * @type {Readonly<Record<string, readonly string[]>>}
  */
 export const PLUGIN_PROVIDED_SKILLS = Object.freeze({
   "idea-to-prod": Object.freeze([
-    "address-pr-review",
     "animated-diagram",
     "architect",
-    "architecture-diagram",
+    "assembly-line",
     "audit",
     "automate",
     "autorun",
@@ -134,14 +137,13 @@ export const PLUGIN_PROVIDED_SKILLS = Object.freeze({
     "deepen",
     "doctor",
     "factory-init",
-    "implement-queue",
+    "house-voice",
     "idea",
     "implement",
-    "interactive-architecture-diagram",
+    "implement-queue",
     "knowledge-base",
     "launch-demo",
     "lean",
-    "mermaid",
     "next",
     "operate",
     "pipeline-board",
@@ -154,7 +156,6 @@ export const PLUGIN_PROVIDED_SKILLS = Object.freeze({
     "ux-patterns",
     "ux-writing",
     "verify",
-    "work-queue",
   ]),
 });
 
@@ -271,8 +272,15 @@ export function collectInstructionFiles(root = DEFAULT_ROOT) {
     "docs/claude-reference.md",
     "AGENTS.md",
     "docs/agents-reference.md",
+    "docs/scheduled-tasks.md",
+    ".claude/implement-queue.md",
   ]) {
     if (existsSync(join(root, top))) files.push(top);
+  }
+  for (const routine of existsSync(join(root, "docs/routines"))
+    ? readdirSync(join(root, "docs/routines"))
+    : []) {
+    if (routine.endsWith(".md")) files.push(`docs/routines/${routine}`);
   }
   for (const rule of existsSync(join(root, ".claude/rules"))
     ? readdirSync(join(root, ".claude/rules"))

@@ -144,6 +144,40 @@ export function toPublicVenueTheme(stored: unknown): VenueTheme | undefined {
   return parsed.success ? parsed.data : undefined;
 }
 
+export const BOOKING_EXPERIENCE_NAME_MAX_LENGTH = 80;
+export const BOOKING_EXPERIENCE_DESCRIPTION_MAX_LENGTH = 280;
+export const MAX_BOOKING_EXPERIENCES = 12;
+
+/**
+ * Optional bookable experience configured in `Venue.settings.experiences` (#12879) —
+ * e.g. a tasting menu, chef's counter, or patio seating with optional prepayment in cents.
+ */
+export const BookingExperienceSchema = z.object({
+  id: z.string().trim().min(1).max(64),
+  name: z.string().trim().min(1).max(BOOKING_EXPERIENCE_NAME_MAX_LENGTH),
+  description: z.string().trim().max(BOOKING_EXPERIENCE_DESCRIPTION_MAX_LENGTH).optional(),
+  prepayCents: z.number().int().min(0).max(2_147_483_647).optional(),
+  active: z.boolean().default(true),
+});
+
+export type BookingExperience = z.infer<typeof BookingExperienceSchema>;
+
+export const BookingExperiencesSchema = z
+  .array(BookingExperienceSchema)
+  .max(MAX_BOOKING_EXPERIENCES)
+  .refine((items) => new Set(items.map((item) => item.id)).size === items.length, {
+    message: "Experience IDs must be unique",
+  });
+
+/**
+ * Projects stored `settings.experiences` to active guest-visible experiences.
+ * Fails closed to `[]` on invalid or non-array data.
+ */
+export function toPublicBookingExperiences(stored: unknown): BookingExperience[] {
+  const parsed = BookingExperiencesSchema.safeParse(stored);
+  return parsed.success ? parsed.data.filter((exp) => exp.active !== false) : [];
+}
+
 export const VenueGroupSchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -238,10 +272,15 @@ export const PublicVenueConfigSchema = z.object({
   profile: VenueProfileSchema.optional(),
   /** Venue palette from `settings.theme`, through `toPublicVenueTheme`. Absent means stock rialto. */
   theme: VenueThemeSchema.optional(),
+  /** Active bookable experiences from `settings.experiences`, through `toPublicBookingExperiences`. */
+  experiences: BookingExperiencesSchema.optional(),
 });
+
+const DepositIntentTypeSchema = z.enum(["payment", "setup"]);
 
 export const DepositPaymentIntentSchema = z.object({
   clientSecret: z.string(),
+  intentType: DepositIntentTypeSchema.optional(),
   depositId: z.string(),
   amountCents: z.number(),
   currency: z.string(),

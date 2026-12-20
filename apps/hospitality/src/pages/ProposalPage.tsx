@@ -4,7 +4,12 @@ import { useParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { Alert, Button, Card, EmptyState, Stack, Text } from "@mattbutlerengineering/rialto";
 import type { FloorPlan, FloorPlanLayout, Table, TableShapeMetadata } from "@mbe/types";
-import { ApiClientError, type ProposalAcceptResult, type ProposalData } from "@mbe/api-client";
+import {
+  ApiClientError,
+  type ProposalAcceptResult,
+  type ProposalData,
+  type ProposalDeclineResult,
+} from "@mbe/api-client";
 import { ProposalAccept } from "./ProposalAccept.js";
 import { usePublicApiClient } from "../hooks/usePublicApiClient.js";
 import { useDocumentTitle } from "../hooks/useDocumentTitle.js";
@@ -16,7 +21,11 @@ import {
 } from "../components/booking-widget/index.js";
 import { FloorPlanCanvas } from "../components/floor-plan/index.js";
 import type { TableDisplayStatus } from "../components/floor-plan/table-status.js";
-import { formatCurrencyFromCents, formatLongDateWithYear } from "../utils/format.js";
+import {
+  formatCurrencyFromCents,
+  formatLocalTime,
+  formatLongDateWithYear,
+} from "../utils/format.js";
 import { ErrorPage } from "../components/error-page/ErrorPage.js";
 import { isBusyError } from "../components/error-page/is-busy-error.js";
 import styles from "./ProposalPage.module.css";
@@ -62,6 +71,16 @@ function toTable(table: ProposalData["tables"][number]): Table {
     createdAt: "",
     updatedAt: "",
   };
+}
+
+function formatProposalTimeRange(
+  startTime: string | null | undefined,
+  endTime: string | null | undefined,
+  locale: string
+): string | null {
+  if (!startTime) return null;
+  if (!endTime) return formatLocalTime(startTime, locale);
+  return `${formatLocalTime(startTime, locale)} – ${formatLocalTime(endTime, locale)}`;
 }
 
 function StatePage({
@@ -119,11 +138,15 @@ function ProposalPageContent() {
     },
     enabled: token !== "",
     retry: false,
-    // After paying, the deposit hold arrives by webhook: poll until the proposal turns ACCEPTED.
+    // After paying, the deposit capture arrives by webhook: poll until the proposal turns ACCEPTED.
     refetchInterval: (query) => (awaiting && query.state.data?.status === "SENT" ? 2000 : false),
   });
   const settle = () => {
     setAwaiting(true);
+    void refetch();
+  };
+  const reloadWithoutPolling = () => {
+    setAwaiting(false);
     void refetch();
   };
 
@@ -173,6 +196,7 @@ function ProposalPageContent() {
 
   const money = (cents: number) =>
     formatCurrencyFromCents(cents, data.venue.currencyCode, i18n.language);
+  const timeRange = formatProposalTimeRange(data.startTime, data.endTime, i18n.language);
   const highlight = new Map<string, TableDisplayStatus>(
     data.tables.map((table) => [table.id, "reserved-soon"])
   );
@@ -197,6 +221,11 @@ function ProposalPageContent() {
                 {data.venue.name}
               </Text>
               <Text variant="body">{formatLongDateWithYear(data.date, i18n.language)}</Text>
+              {timeRange ? (
+                <Text variant="body" color="secondary">
+                  {timeRange}
+                </Text>
+              ) : null}
               <Text variant="body" color="secondary">
                 {t("proposalPage.seats", { count: data.seatCount })}
               </Text>
@@ -247,9 +276,14 @@ function ProposalPageContent() {
           </Card>
 
           <ProposalOutcome
-            status={data.status}
+            data={data}
+            timeRange={timeRange}
+            money={money}
+            dateLabel={formatLongDateWithYear(data.date, i18n.language)}
             onAccept={() => api.reservations.acceptProposal(token)}
+            onDecline={(note) => api.reservations.declineProposal(token, note)}
             onSettled={settle}
+            onDeclined={reloadWithoutPolling}
           />
           {awaiting && data.status === "SENT" ? (
             <Alert variant="info" title={t("alertTitle.depositConfirming")}>
@@ -278,44 +312,76 @@ function TermRow({ label, value }: { label: string; value: string }) {
 }
 
 function ProposalOutcome({
-  status,
+  data,
+  timeRange,
+  money,
+  dateLabel,
   onAccept,
+  onDecline,
   onSettled,
+  onDeclined,
 }: {
-  status: ProposalData["status"];
+  data: ProposalData;
+  timeRange: string | null;
+  money: (cents: number) => string;
+  dateLabel: string;
   onAccept: () => Promise<ProposalAcceptResult>;
+  onDecline: (note?: string) => Promise<ProposalDeclineResult>;
   onSettled: () => void;
+  onDeclined: () => void;
 }) {
   const { t } = useTranslation();
-  if (status === "ACCEPTED") {
+  if (data.status === "ACCEPTED") {
     return (
       // A page state, not a save confirmation: the link reads ACCEPTED on every return visit, so a
       // Toast would vanish with the answer (ADR-057 rule 6 exception).
       <Card>
-        <Stack gap="xs" role="status">
+        <Stack gap="sm" role="status" className={styles.cardInset}>
           <Text variant="label" color="success">
             {t("proposalPage.acceptedHeading")}
           </Text>
           <Text variant="body">{t("proposalPage.acceptedDescription")}</Text>
+          <dl className={styles.terms}>
+            <TermRow label={t("proposalPage.summaryVenue")} value={data.venue.name} />
+            <TermRow label={t("proposalPage.summaryDate")} value={dateLabel} />
+            {timeRange ? <TermRow label={t("proposalPage.summaryTime")} value={timeRange} /> : null}
+            <TermRow
+              label={t("proposalPage.summarySeats")}
+              value={t("proposalPage.seats", { count: data.seatCount })}
+            />
+            {data.depositCents > 0 ? (
+              <TermRow
+                label={t("proposalPage.summaryDepositPaid")}
+                value={money(data.depositCents)}
+              />
+            ) : null}
+          </dl>
         </Stack>
       </Card>
     );
   }
-  if (status === "EXPIRED") {
+  if (data.status === "EXPIRED") {
     return (
       <Alert variant="warning" title={t("proposalPage.expiredHeading")}>
         {t("proposalPage.expiredDescription")}
       </Alert>
     );
   }
-  if (status === "DECLINED") {
+  if (data.status === "DECLINED") {
     return (
       <Alert variant="info" title={t("proposalPage.declinedHeading")}>
         {t("proposalPage.declinedDescription")}
       </Alert>
     );
   }
-  return <ProposalAccept onAccept={onAccept} onSettled={onSettled} />;
+  return (
+    <ProposalAccept
+      onAccept={onAccept}
+      onDecline={onDecline}
+      onSettled={onSettled}
+      onDeclined={onDeclined}
+    />
+  );
 }
 
 ProposalPage.displayName = "ProposalPage";

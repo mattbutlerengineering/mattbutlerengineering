@@ -988,7 +988,10 @@
       "overdue_other": "{{count}} days overdue",
       "cadence": "{{every}} · {{overdue}}",
       "sendWinBack": "Send win-back",
-      "sendWinBackTo": "Send win-back to {{name}}"
+      "sendWinBackTo": "Send win-back to {{name}}",
+      "autoWinBackLabel": "Auto win-back",
+      "autoWinBackHint": "Automatically reach out to opted-in lapsing regulars with a direct booking link (respects opt-outs and 7-day cooldown).",
+      "autoWinBackSaved": "Auto win-back updated"
     },
     "turnedAway": {
       "title": "Turned away",
@@ -1762,7 +1765,11 @@
       "rateLimited": "Too many requests right now. Wait a minute, then send it again.",
       "failed": "Your request didn't go through. Check the details and try again.",
       "successHeading": "Request sent",
-      "successBody": "The venue will reply to {{email}} with a proposal."
+      "successBody": "The venue will reply to {{email}} with a proposal.",
+      "startTime": "Start time (optional)",
+      "endTime": "End time (optional)",
+      "startTimeRequired": "Choose a start time when setting an end time.",
+      "endTimeAfterStart": "End time must be after start time."
     },
     "timeSlot": {
       "loading": "One moment",
@@ -1775,6 +1782,7 @@
       "noTimesHeading": "No available times",
       "tryDifferent": "Try a different date or party size.",
       "joinWaitlist": "Join Waitlist",
+      "notifyMe": "Notify me if a table opens",
       "closedHeading": "Closed on {{date}}",
       "seeOtherDates": "See other dates",
       "pausedHeading": "Online booking is paused right now",
@@ -1824,10 +1832,13 @@
       "perPerson_one": "({{count}} guest × {{amount}})",
       "perPerson_other": "({{count}} guests × {{amount}})",
       "authorizeNotice": "Your card will be authorized for {{amount}}. The charge is only captured if you don't cancel within the policy window.",
+      "saveCardNotice": "Your payment method will be saved securely on file. You will only be charged (up to {{amount}}) if you cancel late or don't show up.",
       "cancellationPolicy": "Cancellation Policy",
       "cardDetails": "Card Details",
+      "loadingForm": "Loading payment options...",
       "processing": "Processing...",
       "authorize": "Authorize {{amount}}",
+      "saveCard": "Save Payment Method",
       "cancel": "Cancel",
       "errorTitle": "Payment didn't go through",
       "sessionExpired": "Your booking session has expired. Please start your booking again.",
@@ -1884,6 +1895,31 @@
       "leaveFailedTitle": "Could not leave waitlist",
       "leave": "Leave waitlist",
       "leaving": "Leaving..."
+    },
+    "slotAlert": {
+      "heading": "Notify me if a table opens",
+      "prompt": "Get notified if a cancellation opens up on {{date}}.",
+      "windowLabel": "Preferred time window",
+      "windowEarly": "Early evening (5:00 PM – 7:00 PM)",
+      "windowPrime": "Prime dinner (7:00 PM – 9:00 PM)",
+      "windowLate": "Late evening (9:00 PM – 11:00 PM)",
+      "windowAny": "Any evening time (5:00 PM – 11:00 PM)",
+      "email": "Email",
+      "emailPlaceholder": "you@example.com",
+      "phoneOptional": "Phone (optional)",
+      "contactHint": "Provide an email or phone number so we can send your 15-minute claim link.",
+      "contactRequired": "Enter an email address or phone number so we can notify you.",
+      "invalidEmail": "Please enter a valid email address.",
+      "submitting": "Saving alert...",
+      "submit": "Notify me if a table opens",
+      "failedTitle": "Couldn't save your alert",
+      "confirmedHeading": "You're on the alert list",
+      "confirmedDetail": "We'll notify you if a table opens on {{date}} ({{window}}) with a 15-minute link to claim it.",
+      "browseOtherDates": "Browse other dates",
+      "claimBannerTitle": "Table held for you",
+      "claimBannerBody": "A cancellation just opened! Complete your details below before your 15-minute hold expires.",
+      "claimExpiredTitle": "Claim link expired",
+      "claimExpiredBody": "This cancellation claim link has expired or the table was already claimed. Search below for another time."
     },
     "waitlist": {
       "noTablesHeading": "No tables available",
@@ -2138,7 +2174,21 @@
     "notFoundDescription": "We couldn't find this proposal. Check the link you were sent, or ask the venue to send it again.",
     "errorHeading": "Something went wrong",
     "errorDescription": "We couldn't load this proposal. Check your connection and try again.",
-    "retry": "Try again"
+    "retry": "Try again",
+    "payNotice": "Your card will be charged {{amount}} now to confirm your event deposit.",
+    "payDeposit": "Pay {{amount}} deposit",
+    "declineAction": "Decline / Request changes",
+    "declineFormHeading": "Decline or request changes",
+    "declineNoteLabel": "Note for the venue (optional)",
+    "declineNotePlaceholder": "Let the venue know if you need a different time, date, or setup…",
+    "declineCancel": "Cancel",
+    "declineConfirm": "Send response",
+    "declining": "Sending…",
+    "summaryVenue": "Venue",
+    "summaryDate": "Date",
+    "summaryTime": "Time",
+    "summarySeats": "Seats",
+    "summaryDepositPaid": "Deposit paid"
   },
   "invite": {
     "documentTitle": "You're invited — Hospitality",
@@ -4704,6 +4754,24 @@
     "tableTurns": "Table turns",
     "noShows": "No-shows",
     "turnedAway": "Turned away",
+    "attribution": {
+      "title": "Booking channels & direct revenue",
+      "directCovers": "Direct covers",
+      "directDepositRevenue": "Direct deposit revenue",
+      "channelListLabel": "Covers by booking channel",
+      "coversCount_one": "{{count}} cover",
+      "coversCount_other": "{{count}} covers"
+    },
+    "channels": {
+      "direct": "Direct link",
+      "embed": "Website embed",
+      "qr": "QR code",
+      "waitlist_backfill": "Waitlist backfill",
+      "win_back": "Win-back",
+      "regulars_club": "Regulars Club",
+      "event_proposal": "Event proposal",
+      "staff": "Staff & walk-in"
+    },
     "empty": {
       "heading": "No seatings were completed on {{date}}.",
       "description": "Pick another service date to look back."
@@ -5613,7 +5681,21 @@
       "budget": "Budget",
       "notes": "Notes",
       "received": "Received",
-      "none": "Not given"
+      "none": "Not given",
+      "timeWindow": "Time window",
+      "decline": "Decline",
+      "declineDialogTitle": "Decline event request",
+      "declineDialogDescription": "Decline the event request from {{guest}}? Any open proposals and table holds will be closed.",
+      "declineCancel": "Cancel",
+      "declineConfirm": "Decline request",
+      "declining": "Declining…",
+      "proposalsHeading": "Proposals",
+      "proposalSeats_one": "{{count}} seat",
+      "proposalSeats_other": "{{count}} seats",
+      "proposalPricePerHead": "{{amount}} / guest",
+      "proposalMinimumSpend": "{{amount}} min. spend",
+      "proposalDeposit": "{{amount}} deposit",
+      "guestDeclineNote": "Guest note: {{note}}"
     },
     "proposal": {
       "title": "Build proposal",
@@ -5628,9 +5710,39 @@
       "send": "Send proposal",
       "saved": "Draft saved.",
       "link": "Proposal link",
-      "linkNote": "Copy this link now. It is shown once and cannot be retrieved later."
+      "linkNote": "Copy this link now. It is shown once and cannot be retrieved later.",
+      "startTime": "Start time",
+      "endTime": "End time",
+      "startTimeRequired": "Enter a start time when setting an end time.",
+      "endTimeAfterStart": "End time must be after start time.",
+      "copyLink": "Copy link",
+      "copied": "Copied",
+      "status": {
+        "DRAFT": "Draft",
+        "SENT": "Sent",
+        "ACCEPTED": "Accepted",
+        "DECLINED": "Declined",
+        "EXPIRED": "Expired"
+      },
+      "generateNewLink": "Generate new link",
+      "reissueHint": "Generating a new link replaces the previous one."
     },
-    "buildProposal": "Build proposal"
+    "buildProposal": "Build proposal",
+    "pipeline": {
+      "label": "Events pipeline summary",
+      "new": "New ({{count}})",
+      "proposed": "Proposed ({{count}})",
+      "accepted": "Accepted ({{count}})",
+      "total": "Total pipeline"
+    },
+    "newInquiry": {
+      "button": "+ New Event Inquiry",
+      "title": "New event inquiry",
+      "cancel": "Cancel",
+      "submit": "Add inquiry",
+      "submitting": "Adding…",
+      "partySizeInvalid": "Enter a whole number of guests from 1 to 10,000."
+    }
   },
   "alertTitle": {
     "saveFailed": "Couldn't save",

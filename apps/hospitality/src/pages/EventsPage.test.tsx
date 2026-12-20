@@ -1,12 +1,31 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
-import type { EventRequestList, EventRequestSummary } from "@mbe/types/schemas";
+import type {
+  EventPipelineSummary,
+  EventRequestList,
+  EventRequestSummary,
+} from "@mbe/types/schemas";
 
 const useEventRequests = vi.hoisted(() => vi.fn());
-vi.mock("../hooks/useEventRequests.js", () => ({ useEventRequests }));
+const useEventPipeline = vi.hoisted(() => vi.fn());
+const createRequest = vi.hoisted(() => vi.fn());
+
+vi.mock("../hooks/useEventRequests.js", () => ({
+  useEventRequests,
+  useEventPipeline,
+  useCreateEventRequest: () => ({ mutateAsync: createRequest, isPending: false }),
+}));
 vi.mock("../contexts/VenueContext.js", () => ({
-  useVenue: () => ({ selectedVenueId: "venue-1" }),
+  useVenue: () => ({
+    selectedVenueId: "venue-1",
+    selectedVenue: { id: "venue-1", ianaTimezone: "America/New_York", currencyCode: "USD" },
+  }),
+}));
+vi.mock("../contexts/venue-context-object.js", () => ({
+  useOptionalVenue: () => ({
+    selectedVenue: { ianaTimezone: "America/New_York", currencyCode: "USD" },
+  }),
 }));
 
 import { EventsPage } from "./EventsPage.js";
@@ -18,6 +37,8 @@ const request = (over: Partial<EventRequestSummary> = {}): EventRequestSummary =
   guestPhone: null,
   partySize: 24,
   requestedDate: "2027-03-14",
+  startTime: "18:00",
+  endTime: "22:00",
   occasion: "Birthday",
   budgetBand: "1k_to_2_5k",
   notes: null,
@@ -25,6 +46,16 @@ const request = (over: Partial<EventRequestSummary> = {}): EventRequestSummary =
   createdAt: "2026-12-01T10:00:00.000Z",
   ...over,
 });
+
+const defaultPipeline: EventPipelineSummary = {
+  newCount: 2,
+  newRevenueCents: 350_000,
+  proposedCount: 1,
+  proposedRevenueCents: 240_000,
+  acceptedCount: 1,
+  acceptedRevenueCents: 500_000,
+  totalRevenueCents: 1_090_000,
+};
 
 function page(data: EventRequestSummary[], total = data.length): EventRequestList {
   return { data, meta: { page: 1, pageSize: 25, total } };
@@ -51,9 +82,12 @@ describe("EventsPage", () => {
     // jsdom has no scrollIntoView; the Select listbox calls it when it opens.
     Element.prototype.scrollIntoView = vi.fn();
     useEventRequests.mockReset();
+    useEventPipeline.mockReset();
+    createRequest.mockReset();
+    useEventPipeline.mockReturnValue({ data: defaultPipeline, isLoading: false, error: null });
   });
 
-  it("lists each request with party size, date, occasion and budget band, linking to its detail", () => {
+  it("lists each request with party size, date, time window, occasion and budget band, linking to its detail", () => {
     useEventRequests.mockReturnValue(result(page([request()])));
     renderPage();
 
@@ -61,8 +95,55 @@ describe("EventsPage", () => {
     expect(link).toHaveAttribute("href", "/events/evr-1");
     expect(screen.getByText(/24/)).toBeInTheDocument();
     expect(screen.getByText(/March 14, 2027/)).toBeInTheDocument();
+    expect(screen.getByText(/6:00 PM/)).toBeInTheDocument();
     expect(screen.getByText("Birthday")).toBeInTheDocument();
     expect(screen.getByText("1,000 to 2,500")).toBeInTheDocument();
+  });
+
+  it("shows pipeline revenue summary totals formatted via useVenueFormat", () => {
+    useEventRequests.mockReturnValue(result(page([request()])));
+    renderPage();
+
+    const pipelineRegion = screen.getByRole("region", { name: "Events pipeline summary" });
+    expect(pipelineRegion).toHaveTextContent("New (2)");
+    expect(pipelineRegion).toHaveTextContent("$3,500.00");
+    expect(pipelineRegion).toHaveTextContent("Proposed (1)");
+    expect(pipelineRegion).toHaveTextContent("$2,400.00");
+    expect(pipelineRegion).toHaveTextContent("Accepted (1)");
+    expect(pipelineRegion).toHaveTextContent("$5,000.00");
+    expect(pipelineRegion).toHaveTextContent("$10,900.00");
+  });
+
+  it("creates a new staff event inquiry from the + New Event Inquiry dialog", async () => {
+    useEventRequests.mockReturnValue(result(page([])));
+    createRequest.mockResolvedValueOnce(request());
+    renderPage();
+
+    fireEvent.click(screen.getByRole("button", { name: "+ New Event Inquiry" }));
+    fireEvent.change(screen.getByLabelText(/^Guest/i), { target: { value: "Grace Hopper" } });
+    fireEvent.change(screen.getByLabelText(/^Email/i), { target: { value: "grace@example.com" } });
+    fireEvent.change(screen.getByLabelText(/^Party size/i), { target: { value: "30" } });
+    fireEvent.change(screen.getByLabelText(/^Requested date/i), {
+      target: { value: "2027-06-20" },
+    });
+    fireEvent.change(screen.getByLabelText(/Start time/i), { target: { value: "18:00" } });
+    fireEvent.change(screen.getByLabelText(/End time/i), { target: { value: "22:00" } });
+
+    fireEvent.click(screen.getByRole("button", { name: "Add inquiry" }));
+
+    await waitFor(() =>
+      expect(createRequest).toHaveBeenCalledWith({
+        venueId: "venue-1",
+        body: expect.objectContaining({
+          guestName: "Grace Hopper",
+          guestEmail: "grace@example.com",
+          partySize: 30,
+          requestedDate: "2027-06-20",
+          startTime: "18:00",
+          endTime: "22:00",
+        }),
+      })
+    );
   });
 
   it("explains what a request is when there are none", () => {

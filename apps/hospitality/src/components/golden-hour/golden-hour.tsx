@@ -22,7 +22,7 @@ export function GoldenHour({
   const { t } = useTranslation();
   const { formatTime: time, formatMoney } = useVenueFormat(venue);
   const api = useApiClient();
-  const [size, setSize] = useState(venue.settings?.experiences?.[0]?.minPartySize ?? 2);
+  const [size, setSize] = useState(venue.settings?.goldenHourExperiences?.[0]?.minPartySize ?? 2);
   const [show, setShow] = useState(false);
   const live = !!now;
   const client = useQueryClient();
@@ -36,7 +36,7 @@ export function GoldenHour({
     },
   });
   const { data, error } = useQuery({
-    queryKey: ["golden-hour", venue.id, date, size, live, venue.settings?.experiences],
+    queryKey: ["golden-hour", venue.id, date, size, live, venue.settings?.goldenHourExperiences],
     queryFn: () => api.availability.goldenHour(venue.id, date, size, live),
     refetchInterval: live ? 15000 : 60000,
   });

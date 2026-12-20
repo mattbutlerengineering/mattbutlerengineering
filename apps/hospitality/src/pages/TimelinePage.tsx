@@ -760,7 +760,7 @@ function LiveTimelinePage() {
             onDismissNight={handleDismissAutopilotNight}
           />
           <TimelineClosureNotice venueId={selectedVenueId ?? null} date={selectedDate} />
-          {selectedVenue?.settings?.experiences?.length ? (
+          {selectedVenue?.settings?.goldenHourExperiences?.length ? (
             <GoldenHour
               key={selectedVenue.id}
               venue={selectedVenue}

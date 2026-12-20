@@ -205,9 +205,11 @@ commit sits on a branch that no PR reads.
 (`docs/adr/**`, `docs/design/**`, any `prd.md` or `architecture.md`), so those
 need no extra step.
 
-Use the GitHub MCP tools for comments and labels when a `gh` subcommand
-answers HTTP 403 (load them with ToolSearch). End every comment with the
-hidden marker `<!-- mbe-automation -->` on its own last line.
+Use `gh api` REST (`repos/mattbutlerengineering/mattbutlerengineering/issues/<N>/comments`
+and `.../labels`) for comments and labels whenever a GraphQL-backed `gh`
+subcommand answers HTTP 403 — the built-in GitHub MCP tools are retired in CCR.
+End every comment with the hidden marker `<!-- mbe-automation -->` on its own
+last line.
 
 ## 4. When you file an issue, fix it in the same fire
 

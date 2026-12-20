@@ -24,7 +24,7 @@ Determine today's lens from the UTC day of week (`date -u +%A`):
 - Monday — dependency health: outdated majors, unpatched advisories (`pnpm audit`), risky/stale pnpm.overrides.
 - Tuesday — test-coverage gaps: critical paths in services/* and packages/* with weakest coverage (exported functions/routes without tests; skipped or trivial tests).
 - Wednesday — accessibility: static review of packages/rialto components and apps/hospitality pages (missing labels/roles/alt, focus management, keyboard reachability).
-- Thursday — performance: bundle size vs size-limit baselines (/perf-budget), obvious render hotspots, N+1 query patterns in services.
+- Thursday — performance: bundle size vs size-limit baselines (`local-ci-precheck` Size lane / `pnpm size:check`), obvious render hotspots, N+1 query patterns in services.
 - Friday — docs freshness: CLAUDE.md / AGENTS.md / docs/* claims vs reality (references to deleted files, wrong commands, stale tables).
 - Saturday — architecture drift: dependency-cruiser known-violations growth, ADR compliance spot-checks, module-boundary erosion.
 - Sunday — security review: input validation at service boundaries, authz on routes, secret handling patterns.

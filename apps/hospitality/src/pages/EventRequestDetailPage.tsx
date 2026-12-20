@@ -1,21 +1,61 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useParams } from "react-router";
-import { Button, Card, Skeleton, SkeletonGroup, Text } from "@mattbutlerengineering/rialto";
-import type { EventRequestSummary } from "@mbe/types/schemas";
+import { useParams } from "react-router";
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  Dialog,
+  Heading,
+  Input,
+  Skeleton,
+  SkeletonGroup,
+  Stack,
+  Text,
+} from "@mattbutlerengineering/rialto";
+import type {
+  EventProposalSent,
+  EventProposalStatus,
+  EventProposalSummary,
+  EventRequestSummary,
+} from "@mbe/types/schemas";
 import { ProposalBuilder } from "../components/events/ProposalBuilder.js";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner.js";
 import { PageHeader } from "../components/PageHeader.js";
 import { useVenue } from "../contexts/VenueContext.js";
-import { useEventRequest } from "../hooks/useEventRequests.js";
+import {
+  useDeclineEventRequest,
+  useEventProposals,
+  useEventRequest,
+  useReissueProposalLink,
+} from "../hooks/useEventRequests.js";
 import { useFocusAfter } from "../hooks/useFocusAfter.js";
+import { useVenueFormat } from "../hooks/useVenueFormat.js";
 import { describeApiError } from "../lib/describe-api-error.js";
-import { formatInstant, formatLongDateWithYear } from "../utils/format.js";
 import { EventStatusBadge } from "./EventsPage.js";
 import styles from "./EventRequestDetailPage.module.css";
 
 function isNotFound(error: unknown): boolean {
   return (error as { statusCode?: unknown } | null)?.statusCode === 404;
+}
+
+function isTerminalStatus(status: EventRequestSummary["status"]): boolean {
+  return status === "ACCEPTED" || status === "DECLINED" || status === "EXPIRED";
+}
+
+function proposalBadgeVariant(status: EventProposalStatus): "accent" | "neutral" {
+  return status === "SENT" || status === "ACCEPTED" ? "accent" : "neutral";
+}
+
+function formatTimeRange(
+  startTime: string | null | undefined,
+  endTime: string | null | undefined,
+  formatLocalTime: (hhmm: string) => string
+): string | null {
+  if (!startTime) return null;
+  if (!endTime) return formatLocalTime(startTime);
+  return `${formatLocalTime(startTime)} – ${formatLocalTime(endTime)}`;
 }
 
 function Field({ label, value }: { label: string; value: string }) {
@@ -33,12 +73,15 @@ function Field({ label, value }: { label: string; value: string }) {
 
 function Fields({ request }: { request: EventRequestSummary }) {
   const { t } = useTranslation();
+  const { formatInstant, formatLongDateWithYear, formatLocalTime } = useVenueFormat();
   const none = t("events.detail.none");
   const budget = request.budgetBand
     ? t(`bookingWidget.eventRequest.budgetBands.${request.budgetBand}`, {
         defaultValue: request.budgetBand,
       })
     : none;
+  const timeRange = formatTimeRange(request.startTime, request.endTime, formatLocalTime);
+
   return (
     <Card>
       <dl className={styles.fields}>
@@ -49,6 +92,7 @@ function Fields({ request }: { request: EventRequestSummary }) {
           label={t("events.detail.date")}
           value={formatLongDateWithYear(request.requestedDate)}
         />
+        <Field label={t("events.detail.timeWindow")} value={timeRange ?? none} />
         <Field label={t("events.detail.occasion")} value={request.occasion ?? none} />
         <Field label={t("events.detail.budget")} value={budget} />
         <Field label={t("events.detail.notes")} value={request.notes ?? none} />
@@ -61,7 +105,172 @@ function Fields({ request }: { request: EventRequestSummary }) {
   );
 }
 
-/** One event request, in full (The Big Table owner inbox, #11811). */
+interface ProposalsSectionProps {
+  proposals: EventProposalSummary[];
+  requestId: string;
+  venueId: string;
+  sentLinks: Record<string, string>;
+  /** Hide the readonly link input while ProposalBuilder already renders its own copy. */
+  showLinkInput?: boolean;
+  onLinkMinted: (proposalId: string, link: string) => void;
+}
+
+function ProposalsSection({
+  proposals,
+  requestId,
+  venueId,
+  sentLinks,
+  showLinkInput = true,
+  onLinkMinted,
+}: ProposalsSectionProps) {
+  const { t } = useTranslation();
+  const { formatMoney, formatLocalTime, formatInstant } = useVenueFormat();
+  const reissue = useReissueProposalLink();
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [copyError, setCopyError] = useState<string | null>(null);
+
+  if (proposals.length === 0) return null;
+
+  const handleCopyLink = async (proposal: EventProposalSummary) => {
+    setCopyError(null);
+    setCopiedId(null);
+    try {
+      let link = sentLinks[proposal.id];
+      if (!link) {
+        const reissued = await reissue.mutateAsync({
+          venueId,
+          requestId,
+          proposalId: proposal.id,
+        });
+        link = reissued.link;
+        onLinkMinted(proposal.id, link);
+      }
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(link);
+        setCopiedId(proposal.id);
+      }
+    } catch (err) {
+      setCopyError(describeApiError(err, t).detail);
+    }
+  };
+
+  return (
+    <section className={styles.proposals} aria-labelledby="existing-proposals-heading">
+      <Heading level={2} size={4} id="existing-proposals-heading">
+        {t("events.detail.proposalsHeading")}
+      </Heading>
+      {copyError ? (
+        <Alert variant="error" title={t("alertTitle.proposalLinkFailed")}>
+          {copyError}
+        </Alert>
+      ) : null}
+      <ul className={styles.proposalList}>
+        {proposals.map((proposal) => {
+          const timeRange = formatTimeRange(proposal.startTime, proposal.endTime, formatLocalTime);
+          const cachedLink = sentLinks[proposal.id];
+          return (
+            <li key={proposal.id}>
+              <Card>
+                <div className={styles.proposalCard}>
+                  <div className={styles.proposalHeader}>
+                    <div className={styles.proposalTitleGroup}>
+                      <Badge variant={proposalBadgeVariant(proposal.status)}>
+                        {t(`events.proposal.status.${proposal.status}`)}
+                      </Badge>
+                      <Text variant="caption" color="secondary">
+                        {formatInstant(proposal.createdAt, {
+                          dateStyle: "medium",
+                          timeStyle: "short",
+                        })}
+                      </Text>
+                    </div>
+                    {proposal.status === "SENT" ? (
+                      <div className={styles.proposalActions}>
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          disabled={reissue.isPending}
+                          onClick={() => void handleCopyLink(proposal)}
+                        >
+                          {copiedId === proposal.id
+                            ? t("events.proposal.copied")
+                            : cachedLink
+                              ? t("events.proposal.copyLink")
+                              : t("events.proposal.generateNewLink")}
+                        </Button>
+                        {!cachedLink ? (
+                          <Text variant="caption" color="secondary">
+                            {t("events.proposal.reissueHint")}
+                          </Text>
+                        ) : null}
+                      </div>
+                    ) : null}
+                  </div>
+                  <ul className={styles.proposalFacts}>
+                    <li>
+                      <Text variant="caption" color="secondary">
+                        {t("events.detail.proposalSeats", { count: proposal.seatCount })}
+                      </Text>
+                    </li>
+                    {timeRange ? (
+                      <li>
+                        <Text variant="caption" color="secondary">
+                          {timeRange}
+                        </Text>
+                      </li>
+                    ) : null}
+                    {proposal.pricePerHeadCents !== null ? (
+                      <li>
+                        <Text variant="caption" color="secondary">
+                          {t("events.detail.proposalPricePerHead", {
+                            amount: formatMoney(proposal.pricePerHeadCents),
+                          })}
+                        </Text>
+                      </li>
+                    ) : null}
+                    {proposal.minimumSpendCents !== null ? (
+                      <li>
+                        <Text variant="caption" color="secondary">
+                          {t("events.detail.proposalMinimumSpend", {
+                            amount: formatMoney(proposal.minimumSpendCents),
+                          })}
+                        </Text>
+                      </li>
+                    ) : null}
+                    <li>
+                      <Text variant="caption" color="secondary">
+                        {t("events.detail.proposalDeposit", {
+                          amount: formatMoney(proposal.depositCents),
+                        })}
+                      </Text>
+                    </li>
+                  </ul>
+                  {proposal.declineNote ? (
+                    <div className={styles.declineNote}>
+                      <Text variant="caption" color="secondary">
+                        {t("events.detail.guestDeclineNote", { note: proposal.declineNote })}
+                      </Text>
+                    </div>
+                  ) : null}
+                  {showLinkInput && cachedLink && proposal.status === "SENT" ? (
+                    <Input
+                      label={t("events.proposal.link")}
+                      value={cachedLink}
+                      readOnly
+                      onFocus={(e) => e.currentTarget.select()}
+                    />
+                  ) : null}
+                </div>
+              </Card>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+/** One event request, in full (The Big Table owner inbox, #11811, #12878). Breadcrumb is the way back (ADR-046). */
 export function EventRequestDetailPage() {
   const { t } = useTranslation();
   const { id } = useParams<{ id: string }>();
@@ -69,19 +278,12 @@ export function EventRequestDetailPage() {
   const { focusAfter } = useFocusAfter();
   useEffect(() => focusAfter({ kind: "pageHeading" }), [focusAfter]);
   const { data, isLoading, error, refetch } = useEventRequest({ venueId: selectedVenueId, id });
-  const [building, setBuilding] = useState(false);
-
-  const back = (
-    <Link to="/events" className={styles.back}>
-      {t("events.detail.back")}
-    </Link>
-  );
+  const { data: proposals = [] } = useEventProposals({ venueId: selectedVenueId, requestId: id });
 
   if (error) {
     const failure = describeApiError(error);
     return (
       <div className={styles.page}>
-        {back}
         {isNotFound(error) ? (
           <Text variant="body" color="secondary">
             {t("events.detail.notFound")}
@@ -101,7 +303,6 @@ export function EventRequestDetailPage() {
   if (isLoading || !data) {
     return (
       <div className={styles.page}>
-        {back}
         <SkeletonGroup>
           <Skeleton variant="card" width="100%" height={160} />
         </SkeletonGroup>
@@ -110,25 +311,136 @@ export function EventRequestDetailPage() {
   }
 
   return (
+    <EventRequestDetailContent
+      key={data.id}
+      data={data}
+      proposals={proposals}
+      selectedVenueId={selectedVenueId}
+    />
+  );
+}
+
+function EventRequestDetailContent({
+  data,
+  proposals,
+  selectedVenueId,
+}: {
+  data: EventRequestSummary;
+  proposals: EventProposalSummary[];
+  selectedVenueId: string | null | undefined;
+}) {
+  const { t } = useTranslation();
+  const declineMutation = useDeclineEventRequest();
+  const [building, setBuilding] = useState(false);
+  const [confirmDecline, setConfirmDecline] = useState(false);
+  const [declineError, setDeclineError] = useState<string | null>(null);
+  const [sentLinks, setSentLinks] = useState<Record<string, string>>({});
+
+  const terminal = isTerminalStatus(data.status);
+  const latestProposal = proposals[0] ?? null;
+
+  const handleConfirmDecline = async () => {
+    if (!selectedVenueId) return;
+    setDeclineError(null);
+    try {
+      await declineMutation.mutateAsync({ venueId: selectedVenueId, id: data.id });
+      setConfirmDecline(false);
+      setBuilding(false);
+    } catch (err) {
+      setDeclineError(describeApiError(err, t).detail);
+    }
+  };
+
+  const handleProposalSent = (sent: EventProposalSent) => {
+    setSentLinks((prev) => ({ ...prev, [sent.proposal.id]: sent.link }));
+  };
+
+  return (
     <div className={styles.page}>
-      {back}
       <PageHeader
         title={data.guestName}
         aside={
           <>
             <EventStatusBadge status={data.status} />
-            {building ? null : (
+            {!terminal ? (
+              <Button variant="secondary" onClick={() => setConfirmDecline(true)}>
+                {t("events.detail.decline")}
+              </Button>
+            ) : null}
+            {!terminal && !building ? (
               <Button variant="primary" onClick={() => setBuilding(true)}>
                 {t("events.buildProposal")}
               </Button>
-            )}
+            ) : null}
           </>
         }
       />
       <Fields request={data} />
-      {building && selectedVenueId ? (
-        <ProposalBuilder request={data} venueId={selectedVenueId} />
+      {selectedVenueId ? (
+        <ProposalsSection
+          proposals={proposals}
+          requestId={data.id}
+          venueId={selectedVenueId}
+          sentLinks={sentLinks}
+          showLinkInput={!building}
+          onLinkMinted={(proposalId, link) =>
+            setSentLinks((prev) => ({ ...prev, [proposalId]: link }))
+          }
+        />
       ) : null}
+      {building && !terminal && selectedVenueId ? (
+        <ProposalBuilder
+          key={data.id}
+          request={data}
+          venueId={selectedVenueId}
+          initialProposal={latestProposal}
+          onProposalSent={handleProposalSent}
+        />
+      ) : null}
+      <Dialog
+        open={confirmDecline}
+        onClose={() => {
+          if (!declineMutation.isPending) {
+            setConfirmDecline(false);
+            setDeclineError(null);
+          }
+        }}
+        title={t("events.detail.declineDialogTitle")}
+        footer={
+          <Stack direction="row" gap="sm" justify="end">
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setConfirmDecline(false);
+                setDeclineError(null);
+              }}
+              disabled={declineMutation.isPending}
+            >
+              {t("events.detail.declineCancel")}
+            </Button>
+            <Button
+              variant="primary"
+              onClick={() => void handleConfirmDecline()}
+              disabled={declineMutation.isPending}
+            >
+              {declineMutation.isPending
+                ? t("events.detail.declining")
+                : t("events.detail.declineConfirm")}
+            </Button>
+          </Stack>
+        }
+      >
+        <Stack gap="sm">
+          {declineError ? (
+            <Alert variant="error" title={t("alertTitle.saveFailed")}>
+              {declineError}
+            </Alert>
+          ) : null}
+          <Text variant="body">
+            {t("events.detail.declineDialogDescription", { guest: data.guestName })}
+          </Text>
+        </Stack>
+      </Dialog>
     </div>
   );
 }

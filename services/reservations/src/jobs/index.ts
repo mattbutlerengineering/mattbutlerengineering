@@ -13,5 +13,6 @@ export type {
   PostVisitFollowupPayload,
   WaitlistExpiryPayload,
   TimeWaitlistExpiryPayload,
+  SlotAlertExpiryPayload,
   ClosureRefundPayload,
 } from "./job-types.js";

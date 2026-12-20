@@ -10,7 +10,7 @@ async function reserveExperience(page: Page) {
   const end = date + "T23:15:00.000Z";
   const experience = { id: "show", name: "Pre-show dinner", end };
   const venues = JSON.parse(loadFixture("venues-list"));
-  venues.data[0].settings = { experiences: [{ ...experience, minPartySize: 2 }] };
+  venues.data[0].settings = { goldenHourExperiences: [{ ...experience, minPartySize: 2 }] };
   let booked = false;
   await page.route(/\/api\/v1\/venues(\?|$)/, (r) => r.fulfill({ json: venues }));
   await page.route("**/public/v1/venues/*/availability?*", (r) =>

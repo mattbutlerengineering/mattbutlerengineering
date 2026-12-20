@@ -545,7 +545,7 @@ export function HostStandPage() {
       {header}
       <LiveStatus status={liveStatus} />
       <PageBody>
-        {selectedVenue?.settings?.experiences && (
+        {selectedVenue?.settings?.goldenHourExperiences && (
           <GoldenHour key={selectedVenue.id} venue={selectedVenue} date={today} now={now} />
         )}
         {(reservations.isFromCache || !isConnected) && (

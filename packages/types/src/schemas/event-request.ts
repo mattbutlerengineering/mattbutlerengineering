@@ -1,5 +1,41 @@
 import { z } from "zod";
 
+/** Venue-local wall-clock time in 24-hour `HH:MM` format (`00:00`–`23:59`). */
+export const EVENT_TIME_REGEX = /^([01]\d|2[0-3]):([0-5]\d)$/;
+
+export const EventTimeSchema = z.string().regex(EVENT_TIME_REGEX, "Time must be in HH:MM format");
+
+function hhmmToMinutes(hhmm: string): number {
+  const [hours, minutes] = hhmm.split(":").map(Number);
+  return hours! * 60 + minutes!;
+}
+
+/** Validates an optional `[startTime, endTime]` pair: `endTime` requires `startTime` and must be strictly later. */
+export function validateEventTimeWindow(
+  data: { startTime?: string; endTime?: string },
+  ctx: z.RefinementCtx
+): void {
+  if (data.endTime !== undefined && data.startTime === undefined) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["startTime"],
+      message: "Start time is required when end time is provided",
+    });
+    return;
+  }
+  if (
+    data.startTime !== undefined &&
+    data.endTime !== undefined &&
+    hhmmToMinutes(data.startTime) >= hhmmToMinutes(data.endTime)
+  ) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["endTime"],
+      message: "End time must be after start time",
+    });
+  }
+}
+
 /** Budget bands a guest can pick on the event request form; labels live in the widget catalogs. */
 export const EVENT_REQUEST_BUDGET_BANDS = [
   "under_1k",
@@ -12,16 +48,20 @@ export const EVENT_REQUEST_BUDGET_BANDS = [
  * Body of the public "request an event" form, for a party larger than the venue
  * maximum (The Big Table, #11562). The venue comes from the URL slug, never the body.
  */
-export const EventRequestBodySchema = z.object({
-  guestName: z.string().max(200).regex(/\S/),
-  guestEmail: z.email().max(320),
-  guestPhone: z.string().max(40).optional(),
-  partySize: z.number().int().min(1).max(10_000),
-  requestedDate: z.iso.date(),
-  occasion: z.string().max(100).optional(),
-  budgetBand: z.enum(EVENT_REQUEST_BUDGET_BANDS).optional(),
-  notes: z.string().max(2000).optional(),
-});
+export const EventRequestBodySchema = z
+  .object({
+    guestName: z.string().max(200).regex(/\S/),
+    guestEmail: z.email().max(320),
+    guestPhone: z.string().max(40).optional(),
+    partySize: z.number().int().min(1).max(10_000),
+    requestedDate: z.iso.date(),
+    startTime: EventTimeSchema.optional(),
+    endTime: EventTimeSchema.optional(),
+    occasion: z.string().max(100).optional(),
+    budgetBand: z.enum(EVENT_REQUEST_BUDGET_BANDS).optional(),
+    notes: z.string().max(2000).optional(),
+  })
+  .superRefine(validateEventTimeWindow);
 
 export const EventRequestResultSchema = z.object({
   id: z.string(),
@@ -45,6 +85,10 @@ export const EventRequestSummarySchema = z.object({
   partySize: z.number().int(),
   /** Calendar date, `YYYY-MM-DD`. */
   requestedDate: z.string(),
+  /** Venue-local start time, `HH:MM`, when given. */
+  startTime: z.string().nullable().optional(),
+  /** Venue-local end time, `HH:MM`, when given. */
+  endTime: z.string().nullable().optional(),
   occasion: z.string().nullable(),
   budgetBand: z.string().nullable(),
   notes: z.string().nullable(),
@@ -63,8 +107,20 @@ export const EventRequestListSchema = z.object({
 
 export const EventRequestNewCountSchema = z.object({ count: z.number().int() });
 
+/** Venue-wide Big Table pipeline revenue rollup (`NEW` / `PROPOSED` / `ACCEPTED`) in integer cents. */
+export const EventPipelineSummarySchema = z.object({
+  newCount: z.number().int().min(0),
+  newRevenueCents: z.number().int().min(0),
+  proposedCount: z.number().int().min(0),
+  proposedRevenueCents: z.number().int().min(0),
+  acceptedCount: z.number().int().min(0),
+  acceptedRevenueCents: z.number().int().min(0),
+  totalRevenueCents: z.number().int().min(0),
+});
+
 export type EventRequestStatus = (typeof EVENT_REQUEST_STATUSES)[number];
 export type EventRequestSummary = z.infer<typeof EventRequestSummarySchema>;
 export type EventRequestList = z.infer<typeof EventRequestListSchema>;
 export type EventRequestBody = z.infer<typeof EventRequestBodySchema>;
 export type EventRequestResult = z.infer<typeof EventRequestResultSchema>;
+export type EventPipelineSummary = z.infer<typeof EventPipelineSummarySchema>;

@@ -13,6 +13,10 @@ export interface PublicProposalView {
   venue: { name: string; slug: string; currencyCode: string; theme?: VenueTheme };
   /** The requested event date, YYYY-MM-DD. */
   date: string;
+  /** Venue-local start time, HH:MM, when set on the proposal or request. */
+  startTime: string | null;
+  /** Venue-local end time, HH:MM, when set on the proposal or request. */
+  endTime: string | null;
   status: PublicProposalStatus;
   seatCount: number;
   pricePerHeadCents: number | null;
@@ -74,7 +78,7 @@ export async function getProposalPublicView(
     const row = await tx.eventProposal.findFirst({
       where: { tokenHash, venueId },
       include: {
-        request: { select: { requestedDate: true } },
+        request: { select: { requestedDate: true, startTime: true, endTime: true } },
         venue: { select: { name: true, slug: true, currencyCode: true, settings: true } },
       },
     });
@@ -104,6 +108,10 @@ export async function getProposalPublicView(
         })
       : null;
 
+    const timePair =
+      row.startTime != null
+        ? { startTime: row.startTime, endTime: row.endTime ?? null }
+        : { startTime: row.request.startTime ?? null, endTime: row.request.endTime ?? null };
     const theme = toPublicVenueTheme((row.venue.settings as { theme?: unknown } | null)?.theme);
 
     return {
@@ -116,6 +124,8 @@ export async function getProposalPublicView(
           ...(theme ? { theme } : {}),
         },
         date: row.request.requestedDate.toISOString().slice(0, 10),
+        startTime: timePair.startTime,
+        endTime: timePair.endTime,
         status,
         seatCount: row.seatCount,
         pricePerHeadCents: row.pricePerHeadCents,

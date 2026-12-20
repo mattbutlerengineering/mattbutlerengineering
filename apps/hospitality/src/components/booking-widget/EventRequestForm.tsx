@@ -26,7 +26,8 @@ export interface EventRequestFormProps {
   date: string | null;
 }
 
-type FieldKey = "name" | "email" | "date" | "partySize" | "phone" | "notes";
+type FieldKey =
+  "name" | "email" | "date" | "partySize" | "phone" | "notes" | "startTime" | "endTime";
 type FieldErrors = Partial<Record<FieldKey, string>>;
 type Phase = "editing" | "sending" | "sent";
 
@@ -41,6 +42,8 @@ const SERVER_FIELD: Readonly<Record<string, FieldKey>> = {
   partySize: "partySize",
   guestPhone: "phone",
   notes: "notes",
+  startTime: "startTime",
+  endTime: "endTime",
 };
 
 function serverFieldNames(error: unknown): string[] {
@@ -62,6 +65,8 @@ export function EventRequestForm({
   const [partySizeInput, setPartySizeInput] = useState(String(partySize));
   const [phone, setPhone] = useState("");
   const [dateInput, setDateInput] = useState<string | null>(null);
+  const [startTime, setStartTime] = useState("");
+  const [endTime, setEndTime] = useState("");
   const [occasion, setOccasion] = useState("");
   const [budgetBand, setBudgetBand] = useState("");
   const [notes, setNotes] = useState("");
@@ -73,6 +78,8 @@ export function EventRequestForm({
   const emailRef = useRef<HTMLInputElement>(null);
   const dateRef = useRef<HTMLInputElement>(null);
   const partySizeRef = useRef<HTMLInputElement>(null);
+  const startTimeRef = useRef<HTMLInputElement>(null);
+  const endTimeRef = useRef<HTMLInputElement>(null);
 
   const requestedDate = dateInput ?? date ?? "";
   const minPartySize = maxPartySize + 1;
@@ -82,6 +89,8 @@ export function EventRequestForm({
     const trimmedEmail = email.trim();
     const partySizeOk =
       enteredPartySize >= minPartySize && enteredPartySize <= MAX_EVENT_PARTY_SIZE;
+    const trimmedStart = startTime.trim();
+    const trimmedEnd = endTime.trim();
     return {
       ...(partySizeOk
         ? {}
@@ -98,8 +107,14 @@ export function EventRequestForm({
           ? { email: t("bookingWidget.eventRequest.emailInvalid") }
           : {}),
       ...(requestedDate === "" ? { date: t("bookingWidget.eventRequest.dateRequired") } : {}),
+      ...(trimmedEnd !== "" && trimmedStart === ""
+        ? { startTime: t("bookingWidget.eventRequest.startTimeRequired") }
+        : {}),
+      ...(trimmedStart !== "" && trimmedEnd !== "" && trimmedStart >= trimmedEnd
+        ? { endTime: t("bookingWidget.eventRequest.endTimeAfterStart") }
+        : {}),
     };
-  }, [name, email, requestedDate, enteredPartySize, minPartySize, t]);
+  }, [name, email, requestedDate, enteredPartySize, minPartySize, startTime, endTime, t]);
 
   const handleSubmit = useCallback(
     async (e: React.FormEvent) => {
@@ -112,12 +127,16 @@ export function EventRequestForm({
       if (errors.email) return emailRef.current?.focus();
       if (errors.partySize) return partySizeRef.current?.focus();
       if (errors.date) return dateRef.current?.focus();
+      if (errors.startTime) return startTimeRef.current?.focus();
+      if (errors.endTime) return endTimeRef.current?.focus();
 
       const body: EventRequestBody = {
         guestName: name.trim(),
         guestEmail: email.trim(),
         partySize: enteredPartySize,
         requestedDate,
+        ...(startTime.trim() ? { startTime: startTime.trim() } : {}),
+        ...(endTime.trim() ? { endTime: endTime.trim() } : {}),
         ...(phone.trim() ? { guestPhone: phone.trim() } : {}),
         ...(occasion.trim() ? { occasion: occasion.trim() } : {}),
         ...(budgetBand
@@ -151,6 +170,12 @@ export function EventRequestForm({
           }
           if (key === "phone") serverErrors.phone = t("bookingWidget.eventRequest.phoneInvalid");
           if (key === "notes") serverErrors.notes = t("bookingWidget.eventRequest.notesInvalid");
+          if (key === "startTime") {
+            serverErrors.startTime = t("bookingWidget.eventRequest.startTimeRequired");
+          }
+          if (key === "endTime") {
+            serverErrors.endTime = t("bookingWidget.eventRequest.endTimeAfterStart");
+          }
         }
         setFieldErrors(serverErrors);
         if (Object.keys(serverErrors).length === 0) {
@@ -166,6 +191,8 @@ export function EventRequestForm({
       enteredPartySize,
       minPartySize,
       requestedDate,
+      startTime,
+      endTime,
       phone,
       occasion,
       budgetBand,
@@ -264,6 +291,26 @@ export function EventRequestForm({
               value={requestedDate}
               onChange={(e) => setDateInput(e.target.value)}
             />
+            <div className={styles.timeRow}>
+              <Input
+                ref={startTimeRef}
+                label={t("bookingWidget.eventRequest.startTime")}
+                type="time"
+                error={Boolean(fieldErrors.startTime)}
+                hint={fieldErrors.startTime}
+                value={startTime}
+                onChange={(e) => setStartTime(e.target.value)}
+              />
+              <Input
+                ref={endTimeRef}
+                label={t("bookingWidget.eventRequest.endTime")}
+                type="time"
+                error={Boolean(fieldErrors.endTime)}
+                hint={fieldErrors.endTime}
+                value={endTime}
+                onChange={(e) => setEndTime(e.target.value)}
+              />
+            </div>
             <Input
               label={t("bookingWidget.eventRequest.occasion")}
               placeholder={t("bookingWidget.eventRequest.occasionPlaceholder")}

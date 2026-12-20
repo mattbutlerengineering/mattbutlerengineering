@@ -15,7 +15,7 @@ export function ExperienceSettings() {
 }
 function Editor({ venue }: { venue: Venue }) {
   const { t } = useTranslation();
-  const [items, setItems] = useState<Experience[]>(venue.settings?.experiences ?? []);
+  const [items, setItems] = useState<Experience[]>(venue.settings?.goldenHourExperiences ?? []);
   const [message, setMessage] = useState("");
   const update = useUpdateVenue();
   const fields = {
@@ -51,7 +51,7 @@ function Editor({ venue }: { venue: Venue }) {
           try {
             await update.mutateAsync({
               venueId: venue.id,
-              data: { settings: { ...venue.settings, experiences: parsed.data } },
+              data: { settings: { ...venue.settings, goldenHourExperiences: parsed.data } },
             });
             setMessage(t("goldenHour.saved"));
           } catch {

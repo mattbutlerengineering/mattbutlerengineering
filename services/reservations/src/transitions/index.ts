@@ -75,6 +75,10 @@ export interface ReservationTransitionsDeps {
     serviceDate: string;
     startTime: string;
   }) => Promise<void>;
+  /** Called best-effort inside `cancelReservationWithDeposit` after a cancellation commits (#12877). */
+  onCancelledBackfill?: (reservation: Reservation) => Promise<unknown>;
+  /** Called best-effort after a hold is confirmed into a reservation (#12877). */
+  onHoldConfirmed?: (info: { venueId: string; holdId: string }) => Promise<unknown>;
 }
 
 export interface CancelOptions {
@@ -148,6 +152,8 @@ export function createReservationTransitions(
     logger,
     now = () => new Date(),
     onSlotFreed,
+    onCancelledBackfill,
+    onHoldConfirmed,
   } = deps;
 
   /** Plans and runs a committed transition's effects. */
@@ -171,7 +177,7 @@ export function createReservationTransitions(
       const result = await cancelReservationWithDeposit(
         reservation,
         options.manageToken,
-        { logger: options.log, deposits },
+        { logger: options.log, deposits, onCancelledBackfill },
         {
           initiator: options.initiator,
           cancellationReason: options.reason,
@@ -248,6 +254,19 @@ export function createReservationTransitions(
     async confirmHold(input, options) {
       const result = await confirmHold(input);
       if (result.success) {
+        if (result.reservation.venueId && onHoldConfirmed) {
+          try {
+            await onHoldConfirmed({
+              venueId: result.reservation.venueId,
+              holdId: input.holdId,
+            });
+          } catch (err) {
+            logger.error(
+              { err, venueId: result.reservation.venueId, holdId: input.holdId },
+              "Post-confirm slot-alert claim update failed"
+            );
+          }
+        }
         await settle(
           {
             kind: "hold-confirmed",

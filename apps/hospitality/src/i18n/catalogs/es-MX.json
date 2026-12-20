@@ -1014,7 +1014,10 @@
       "overdue_other": "{{count}} días de retraso",
       "cadence": "{{every}} · {{overdue}}",
       "sendWinBack": "Enviar invitación para volver",
-      "sendWinBackTo": "Enviar invitación para volver a {{name}}"
+      "sendWinBackTo": "Enviar invitación para volver a {{name}}",
+      "autoWinBackLabel": "Reconquista automática",
+      "autoWinBackHint": "Envía automáticamente un enlace directo de reserva a los habituales inactivos que aceptan mensajes (respeta bajas y un periodo de espera de 7 días).",
+      "autoWinBackSaved": "Reconquista automática actualizada"
     },
     "turnedAway": {
       "title": "Sin mesa disponible",
@@ -1805,7 +1808,11 @@
       "rateLimited": "Demasiadas solicitudes en este momento. Espera un minuto y vuelve a enviarla.",
       "failed": "No se envió tu solicitud. Revisa los datos e inténtalo de nuevo.",
       "successHeading": "Solicitud enviada",
-      "successBody": "El restaurante responderá a {{email}} con una propuesta."
+      "successBody": "El restaurante responderá a {{email}} con una propuesta.",
+      "startTime": "Hora de inicio (opcional)",
+      "endTime": "Hora de fin (opcional)",
+      "startTimeRequired": "Elige una hora de inicio si indicas una hora de fin.",
+      "endTimeAfterStart": "La hora de fin debe ser posterior a la de inicio."
     },
     "timeSlot": {
       "loading": "Un momento",
@@ -1818,6 +1825,7 @@
       "noTimesHeading": "No hay horarios disponibles",
       "tryDifferent": "Prueba con otra fecha u otro número de personas.",
       "joinWaitlist": "Unirse a la lista de espera",
+      "notifyMe": "Avísame si se libera una mesa",
       "closedHeading": "Cerrado el {{date}}",
       "seeOtherDates": "Ver otras fechas",
       "pausedHeading": "Las reservas en línea están en pausa por ahora",
@@ -1868,10 +1876,13 @@
       "perPerson_many": "({{count}} de personas × {{amount}})",
       "perPerson_other": "({{count}} personas × {{amount}})",
       "authorizeNotice": "Se autorizará un cargo de {{amount}} en tu tarjeta. Solo se cobra si no cancelas dentro del plazo de la política.",
+      "saveCardNotice": "Tu método de pago se guardará de forma segura. Solo se realizará un cargo (hasta {{amount}}) si cancelas tarde o no te presentas.",
       "cancellationPolicy": "Política de cancelación",
       "cardDetails": "Datos de la tarjeta",
+      "loadingForm": "Cargando opciones de pago...",
       "processing": "Procesando...",
       "authorize": "Autorizar {{amount}}",
+      "saveCard": "Guardar método de pago",
       "cancel": "Cancelar",
       "errorTitle": "No se pudo procesar el pago",
       "sessionExpired": "Tu sesión de reserva expiró. Vuelve a iniciar tu reserva.",
@@ -1930,6 +1941,31 @@
       "leaveFailedTitle": "No se pudo salir de la lista de espera",
       "leave": "Salir de la lista de espera",
       "leaving": "Saliendo..."
+    },
+    "slotAlert": {
+      "heading": "Avísame si se libera una mesa",
+      "prompt": "Recibe un aviso si se libera una cancelación el {{date}}.",
+      "windowLabel": "Horario preferido",
+      "windowEarly": "Temprano (5:00 p. m. – 7:00 p. m.)",
+      "windowPrime": "Hora pico de cena (7:00 p. m. – 9:00 p. m.)",
+      "windowLate": "Noche tarde (9:00 p. m. – 11:00 p. m.)",
+      "windowAny": "Cualquier hora de la noche (5:00 p. m. – 11:00 p. m.)",
+      "email": "Correo electrónico",
+      "emailPlaceholder": "tu@ejemplo.com",
+      "phoneOptional": "Teléfono (opcional)",
+      "contactHint": "Proporciona un correo electrónico o teléfono para enviarte tu enlace de 15 minutos.",
+      "contactRequired": "Ingresa un correo electrónico o un número de teléfono para avisarte.",
+      "invalidEmail": "Ingresa un correo electrónico válido.",
+      "submitting": "Guardando aviso...",
+      "submit": "Avísame si se libera una mesa",
+      "failedTitle": "No se pudo guardar tu aviso",
+      "confirmedHeading": "Estás en la lista de avisos",
+      "confirmedDetail": "Te avisaremos si se libera una mesa el {{date}} ({{window}}) con un enlace de 15 minutos para reclamarla.",
+      "browseOtherDates": "Ver otras fechas",
+      "claimBannerTitle": "Mesa apartada para ti",
+      "claimBannerBody": "¡Se liberó una cancelación! Completa tus datos abajo antes de que venza tu retención de 15 minutos.",
+      "claimExpiredTitle": "El enlace venció",
+      "claimExpiredBody": "Este enlace de cancelación ya venció o la mesa ya fue reclamada. Busca otro horario abajo."
     },
     "waitlist": {
       "noTablesHeading": "No hay mesas disponibles",
@@ -2188,7 +2224,21 @@
     "notFoundDescription": "No encontramos esta propuesta. Revisa el enlace que recibiste o pide al establecimiento que lo envíe de nuevo.",
     "errorHeading": "Algo salió mal",
     "errorDescription": "No pudimos cargar esta propuesta. Revisa tu conexión e inténtalo de nuevo.",
-    "retry": "Reintentar"
+    "retry": "Reintentar",
+    "payNotice": "Se cobrará {{amount}} a tu tarjeta ahora para confirmar el depósito de tu evento.",
+    "payDeposit": "Pagar depósito de {{amount}}",
+    "declineAction": "Rechazar / Pedir cambios",
+    "declineFormHeading": "Rechazar o pedir cambios",
+    "declineNoteLabel": "Nota para el lugar (opcional)",
+    "declineNotePlaceholder": "Cuéntale al lugar si necesitas otra hora, fecha o distribución…",
+    "declineCancel": "Cancelar",
+    "declineConfirm": "Enviar respuesta",
+    "declining": "Enviando…",
+    "summaryVenue": "Lugar",
+    "summaryDate": "Fecha",
+    "summaryTime": "Horario",
+    "summarySeats": "Lugares",
+    "summaryDepositPaid": "Depósito pagado"
   },
   "invite": {
     "documentTitle": "Estás invitado — Hospitality",
@@ -4829,6 +4879,25 @@
     "tableTurns": "Rotaciones de mesa",
     "noShows": "Ausencias",
     "turnedAway": "Rechazados",
+    "attribution": {
+      "title": "Canales de reserva e ingresos directos",
+      "directCovers": "Cubiertos directos",
+      "directDepositRevenue": "Ingresos por depósitos directos",
+      "channelListLabel": "Cubiertos por canal de reserva",
+      "coversCount_one": "{{count}} cubierto",
+      "coversCount_many": "{{count}} de cubiertos",
+      "coversCount_other": "{{count}} cubiertos"
+    },
+    "channels": {
+      "direct": "Enlace directo",
+      "embed": "Sitio web integrado",
+      "qr": "Código QR",
+      "waitlist_backfill": "Lista de espera",
+      "win_back": "Reconquista",
+      "regulars_club": "Club de Habituales",
+      "event_proposal": "Propuesta de evento",
+      "staff": "Personal y sin reserva"
+    },
     "empty": {
       "heading": "No se atendió ninguna mesa el {{date}}.",
       "description": "Elige otra fecha de servicio para mirar atrás."
@@ -5741,7 +5810,22 @@
       "budget": "Presupuesto",
       "notes": "Notas",
       "received": "Recibida",
-      "none": "No indicado"
+      "none": "No indicado",
+      "timeWindow": "Horario",
+      "decline": "Rechazar",
+      "declineDialogTitle": "Rechazar solicitud de evento",
+      "declineDialogDescription": "¿Rechazar la solicitud de evento de {{guest}}? Se cerrarán las propuestas y reservas pendientes.",
+      "declineCancel": "Cancelar",
+      "declineConfirm": "Rechazar solicitud",
+      "declining": "Rechazando…",
+      "proposalsHeading": "Propuestas",
+      "proposalSeats_one": "{{count}} lugar",
+      "proposalSeats_other": "{{count}} lugares",
+      "proposalPricePerHead": "{{amount}} / persona",
+      "proposalMinimumSpend": "{{amount}} consumo mín.",
+      "proposalDeposit": "{{amount}} depósito",
+      "guestDeclineNote": "Nota del cliente: {{note}}",
+      "proposalSeats_many": "{{count}} lugares"
     },
     "proposal": {
       "title": "Crear propuesta",
@@ -5756,9 +5840,39 @@
       "send": "Enviar propuesta",
       "saved": "Borrador guardado.",
       "link": "Enlace de la propuesta",
-      "linkNote": "Copia este enlace ahora. Se muestra una sola vez y no se puede recuperar después."
+      "linkNote": "Copia este enlace ahora. Se muestra una sola vez y no se puede recuperar después.",
+      "startTime": "Hora de inicio",
+      "endTime": "Hora de fin",
+      "startTimeRequired": "Ingresa una hora de inicio si indicas una hora de fin.",
+      "endTimeAfterStart": "La hora de fin debe ser posterior a la de inicio.",
+      "copyLink": "Copiar enlace",
+      "copied": "Copiado",
+      "status": {
+        "DRAFT": "Borrador",
+        "SENT": "Enviada",
+        "ACCEPTED": "Aceptada",
+        "DECLINED": "Rechazada",
+        "EXPIRED": "Vencida"
+      },
+      "generateNewLink": "Generar nuevo enlace",
+      "reissueHint": "Generar un nuevo enlace reemplaza al anterior."
     },
-    "buildProposal": "Crear propuesta"
+    "buildProposal": "Crear propuesta",
+    "pipeline": {
+      "label": "Resumen del pipeline de eventos",
+      "new": "Nuevas ({{count}})",
+      "proposed": "Propuestas ({{count}})",
+      "accepted": "Aceptadas ({{count}})",
+      "total": "Total del pipeline"
+    },
+    "newInquiry": {
+      "button": "+ Nueva solicitud",
+      "title": "Nueva solicitud de evento",
+      "cancel": "Cancelar",
+      "submit": "Agregar solicitud",
+      "submitting": "Agregando…",
+      "partySizeInvalid": "Ingresa un número entero de personas entre 1 y 10,000."
+    }
   },
   "alertTitle": {
     "saveFailed": "No se pudo guardar",

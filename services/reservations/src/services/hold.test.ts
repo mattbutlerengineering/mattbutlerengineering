@@ -339,7 +339,7 @@ describe("holdService", () => {
       const venue = {
         id: "venue-1",
         ianaTimezone: "America/New_York",
-        settings: { experiences: [experience] },
+        settings: { goldenHourExperiences: [experience] },
       };
       const time = "2026-05-05T22:00:00.000Z";
       const end = "2026-05-05T23:00:00.000Z";
@@ -909,6 +909,57 @@ describe("holdService", () => {
       const expiresAt = createArg.data.expiresAt as Date;
       // 5 minutes from NOW
       expect(expiresAt.getTime() - NOW.getTime()).toBe(5 * 60 * 1000);
+    });
+
+    it("snapshots upgradeFeeCents: null when waiveUpgradeFee is true on a priced table (#12877)", async () => {
+      vi.mocked(prisma.venue.findUnique).mockResolvedValueOnce({
+        id: "venue-1",
+        settings: null,
+      } as never);
+      vi.mocked(prisma.table.findUnique)
+        .mockResolvedValueOnce({ venueId: "venue-1" } as never)
+        .mockResolvedValueOnce({
+          capacity: 4,
+          minCovers: 1,
+          maxCovers: 4,
+          upgradeFeeCents: 3500,
+        } as never);
+      vi.mocked(estimateDuration).mockReturnValueOnce(90);
+
+      const createMock = vi.fn().mockResolvedValue(makePrismaHold({ upgradeFeeCents: null }));
+      vi.mocked(prisma.$transaction).mockImplementationOnce(
+        async (fn: (tx: any) => Promise<unknown>) => {
+          const tx = {
+            $executeRawUnsafe: vi.fn().mockResolvedValue(0),
+            $executeRaw: vi.fn().mockResolvedValue(0),
+            $queryRaw: vi.fn().mockResolvedValue([ROOMY_TABLE_ROW]),
+            reservation: { findFirst: vi.fn().mockResolvedValue(null) },
+            reservationHold: {
+              findFirst: vi.fn().mockResolvedValue(null),
+              deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
+              create: createMock,
+            },
+          };
+          return fn(tx);
+        }
+      );
+
+      const result = await holdService.create(
+        {
+          venueId: "venue-1",
+          date: "2026-05-05",
+          time: "2026-05-05T22:00:00Z",
+          partySize: 2,
+          tableId: "table-1",
+          holdDurationMinutes: 15,
+        },
+        "session-backfill",
+        { waiveUpgradeFee: true }
+      );
+
+      expect(result.success).toBe(true);
+      const createArg = createMock.mock.calls[0]?.[0];
+      expect(createArg?.data.upgradeFeeCents).toBeNull();
     });
 
     it("uses venue holdDurationMinutes when request does not specify", async () => {

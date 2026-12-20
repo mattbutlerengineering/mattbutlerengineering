@@ -116,10 +116,14 @@ export class TwilioSmsAdapter implements SmsPort {
     const name = input.guestName ?? "Guest";
     const url = input.manageBaseUrl;
 
-    const body = `${name}, we miss you at ${input.venueName}! Book your next visit: ${url}`;
-    const trimmed = body.length > 160 ? body.slice(0, 160) : body;
-
-    await this.sendWithRetry(input.guestPhone, trimmed);
+    await this.sendWithRetry(
+      input.guestPhone,
+      fitReminderBody([
+        `${name}, we miss you at ${input.venueName}! Book again: ${url}`,
+        `We miss you at ${input.venueName}! Book again: ${url}`,
+        `${input.venueName}: ${url}`,
+      ])
+    );
   }
 
   async sendWaitlistAdded(input: WaitlistAddedInput): Promise<void> {
