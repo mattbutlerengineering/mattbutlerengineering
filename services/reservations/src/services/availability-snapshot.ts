@@ -14,8 +14,12 @@ import type {
   VenueService,
   VenueSettings,
 } from "@mbe/types";
-import { resolveConnectionLimit } from "@mbe/database";
-import { activeHoldWindow, addDays, expandSectionRules } from "@mbe/availability";
+import {
+  activeHoldWindow,
+  addDays,
+  compareResolvedDays,
+  expandSectionRules,
+} from "@mbe/availability";
 import type { BookingSnapshot, EngineSettings, ServiceDate } from "@mbe/availability";
 import type {
   PrismaClient,
@@ -28,33 +32,32 @@ import { planVenueMigration } from "./availability-migration.js";
 import { prisma } from "./database.js";
 import { bookableTableWhere } from "./bookable-tables.js";
 import { NOT_BOOKED_STATUSES } from "./slot-rules.js";
+import {
+  SNAPSHOT_QUERY_CONCURRENCY,
+  VenueNotFoundError,
+  createSnapshotLimiter,
+  type SnapshotLogger,
+  type SnapshotWarning,
+} from "./availability-snapshot-shared.js";
+import {
+  loadAvailabilitySnapshotV2,
+  type LoadSnapshotV2Options,
+  type LoadedSnapshotV2,
+  type SnapshotDbV2,
+} from "./availability-snapshot-v2.js";
 
-/**
- * Snapshot queries in flight at once: the pool cap, so one request cannot queue
- * on itself for a connection (#11131). Read from `@mbe/database`, which sizes the pool.
- */
-export const SNAPSHOT_QUERY_CONCURRENCY = Math.max(1, resolveConnectionLimit());
-
-/** Runs at most `max` tasks at once; each call resolves with its own task's result. */
-function createLimiter(max: number): <T>(task: () => Promise<T>) => Promise<T> {
-  let active = 0;
-  const waiting: Array<() => void> = [];
-  return async <T>(task: () => Promise<T>): Promise<T> => {
-    if (active >= max) {
-      // The finishing task hands its slot straight to us, so `active` never dips.
-      await new Promise<void>((resolve) => waiting.push(resolve));
-    } else {
-      active += 1;
-    }
-    try {
-      return await task();
-    } finally {
-      const next = waiting.shift();
-      if (next) next();
-      else active -= 1;
-    }
-  };
-}
+export {
+  SNAPSHOT_QUERY_CONCURRENCY,
+  VenueNotFoundError,
+  type SnapshotLogger,
+  type SnapshotWarning,
+} from "./availability-snapshot-shared.js";
+export {
+  loadAvailabilitySnapshotV2,
+  type LoadSnapshotV2Options,
+  type LoadedSnapshotV2,
+  type SnapshotDbV2,
+};
 
 /**
  * Loads everything the availability engine needs for a service-date range in a
@@ -82,16 +85,6 @@ function createLimiter(max: number): <T>(task: () => Promise<T>) => Promise<T> {
  * (unknown shape or version) leave the venue closed, with a warning.
  */
 
-export interface SnapshotWarning {
-  table: string;
-  id: string;
-  reason: string;
-}
-
-export interface SnapshotLogger {
-  warn(obj: object, msg: string): void;
-}
-
 type SnapshotDb = Pick<
   PrismaClient,
   | "venue"
@@ -105,7 +98,12 @@ type SnapshotDb = Pick<
   | "reservationHold"
 > & {
   tableCombination?: PrismaClient["tableCombination"];
-};
+} & Partial<
+    Pick<
+      PrismaClient,
+      "weeklySchedule" | "weeklyScheduleService" | "dateException" | "availabilityBlock"
+    >
+  >;
 
 export interface LoadSnapshotOptions {
   /** Defaults to the venue-scoped service client; tests inject their own. */
@@ -131,13 +129,6 @@ export interface LoadedSnapshot {
   unconfigured: boolean;
   /** The venue's full settings (booking window, phone), beyond the engine's subset. */
   venueSettings: VenueSettings | null;
-}
-
-export class VenueNotFoundError extends Error {
-  constructor(venueId: string) {
-    super(`Venue ${venueId} not found`);
-    this.name = "VenueNotFoundError";
-  }
 }
 
 type RowSchema<T> = {
@@ -411,7 +402,7 @@ export async function loadAvailabilitySnapshot(
   const windowStart = new Date(addDays(fromDate, -1));
   const windowEnd = new Date(addDays(toDate, 1));
   const dayWindow = { gte: windowStart, lte: windowEnd };
-  const limit = createLimiter(SNAPSHOT_QUERY_CONCURRENCY);
+  const limit = createSnapshotLimiter(SNAPSHOT_QUERY_CONCURRENCY);
 
   const [
     venue,
@@ -561,7 +552,7 @@ export async function loadAvailabilitySnapshot(
   }
 
   const venueSettings = venue.settings as VenueSettings | null;
-  return {
+  const loaded: LoadedSnapshot = {
     snapshot: {
       timezone: venue.ianaTimezone,
       config,
@@ -577,4 +568,57 @@ export async function loadAvailabilitySnapshot(
     unconfigured: unconfigured ?? false,
     venueSettings,
   };
+
+  // Feature-flagged shadow-read (ADR-041 Stage 3, #12837): compare V1 vs V2 snapshots
+  // and log structured `availability_v2_shadow_mismatch` on discrepancy. Never throws
+  // to callers; logs nothing when V1 and V2 agree.
+  if (process.env.AVAILABILITY_CONFIG_V2_SHADOW === "true") {
+    try {
+      const v2Loaded = await loadAvailabilitySnapshotV2(venueId, fromDate, toDate, now, {
+        db: db as SnapshotDbV2,
+      });
+      const mismatches = compareResolvedDays(
+        loaded.snapshot,
+        v2Loaded.snapshot,
+        fromDate,
+        toDate,
+        now,
+        { pipelineSampleMode: "interesting-dates" }
+      );
+      if (mismatches.length > 0) {
+        const payload = {
+          venueId,
+          fromDate,
+          toDate,
+          version: loaded.version,
+          source: loaded.source,
+          mismatchCount: mismatches.length,
+          mismatches,
+        };
+        if (options.logger) {
+          options.logger.warn(payload, "availability_v2_shadow_mismatch");
+        } else {
+          process.stderr.write(
+            `${JSON.stringify({ level: "warn", msg: "availability_v2_shadow_mismatch", ...payload })}\n`
+          );
+        }
+      }
+    } catch (error) {
+      const payload = {
+        venueId,
+        fromDate,
+        toDate,
+        message: error instanceof Error ? error.message : String(error),
+      };
+      if (options.logger) {
+        options.logger.warn(payload, "availability_v2_shadow_error");
+      } else {
+        process.stderr.write(
+          `${JSON.stringify({ level: "warn", msg: "availability_v2_shadow_error", ...payload })}\n`
+        );
+      }
+    }
+  }
+
+  return loaded;
 }
