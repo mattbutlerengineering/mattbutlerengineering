@@ -39,7 +39,7 @@ vi.mock("@stripe/react-stripe-js", () => ({
   Elements: ({ children }: { children: React.ReactNode }) => (
     <div data-testid="stripe-elements">{children}</div>
   ),
-  CardElement: () => <div data-testid="card-element" />,
+  PaymentElement: () => <div data-testid="payment-element" />,
   useStripe: vi.fn(),
   useElements: vi.fn(),
 }));
@@ -268,6 +268,13 @@ describe("BookingWidget", () => {
     // resetAllMocks wipes the "s1" default; PaymentStep needs the booking
     // session as deposit ownership proof (#6304).
     mockApi.holds.getSessionId.mockReturnValue("s1");
+    mockApi.publicVenue.depositIntent.mockResolvedValue({
+      clientSecret: "pi_secret_default",
+      intentType: "payment",
+      depositId: "dep-default",
+      amountCents: 2500,
+      currency: "usd",
+    });
     mockApi.availability.getClosedDates.mockResolvedValue([]);
     vi.mocked(usePublicApiClient).mockReturnValue(
       mockApi as unknown as ReturnType<typeof usePublicApiClient>
@@ -651,13 +658,11 @@ describe("BookingWidget", () => {
     // base amount.
     const { useStripe, useElements } = await import("@stripe/react-stripe-js");
     vi.mocked(useStripe).mockReturnValue({
-      confirmCardPayment: vi.fn().mockResolvedValue({
+      confirmPayment: vi.fn().mockResolvedValue({
         paymentIntent: { id: "pi_test_total" },
       }),
     } as unknown as ReturnType<typeof useStripe>);
-    vi.mocked(useElements).mockReturnValue({
-      getElement: vi.fn().mockReturnValue({ mount: vi.fn() }),
-    } as unknown as ReturnType<typeof useElements>);
+    vi.mocked(useElements).mockReturnValue({} as unknown as ReturnType<typeof useElements>);
 
     mockApi.venues.getPublicConfig.mockResolvedValue({
       name: "The Oak Table",
@@ -746,13 +751,11 @@ describe("BookingWidget", () => {
     // off whether a deposit was ever configured, not the enabled flag.
     const { useStripe, useElements } = await import("@stripe/react-stripe-js");
     vi.mocked(useStripe).mockReturnValue({
-      confirmCardPayment: vi.fn().mockResolvedValue({
+      confirmPayment: vi.fn().mockResolvedValue({
         paymentIntent: { id: "pi_test_risky_override" },
       }),
     } as unknown as ReturnType<typeof useStripe>);
-    vi.mocked(useElements).mockReturnValue({
-      getElement: vi.fn().mockReturnValue({ mount: vi.fn() }),
-    } as unknown as ReturnType<typeof useElements>);
+    vi.mocked(useElements).mockReturnValue({} as unknown as ReturnType<typeof useElements>);
 
     mockApi.venues.getPublicConfig.mockResolvedValue({
       name: "The Oak Table",

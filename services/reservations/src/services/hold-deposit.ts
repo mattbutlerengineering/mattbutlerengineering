@@ -18,7 +18,8 @@ export interface HoldDepositVoider {
 
 interface HoldDepositVoiderDeps {
   deposits: Pick<DepositService, "getById" | "getByHoldId" | "refund">;
-  payments: Pick<PaymentsPort, "cancelPaymentIntent">;
+  payments: Pick<PaymentsPort, "cancelPaymentIntent"> &
+    Partial<Pick<PaymentsPort, "cancelSetupIntent">>;
   logger: { warn(details: object, msg: string): void };
 }
 
@@ -28,7 +29,8 @@ export function createHoldDepositVoider(deps: HoldDepositVoiderDeps): HoldDeposi
     if (!deposit || deposit.reservationId !== null) return;
 
     if (deposit.status === "held") {
-      // Authorised: refund() cancels the intent and records the row as refunded.
+      // Authorised: refund() cancels the PaymentIntent (or releases a SetupIntent with zero charge)
+      // and records the row as refunded.
       await deps.deposits.refund(depositId);
       return;
     }
@@ -37,6 +39,8 @@ export function createHoldDepositVoider(deps: HoldDepositVoiderDeps): HoldDeposi
     // Never authorised: cancel the intent so a late authorisation cannot land, then drop the row.
     if (deposit.stripePaymentIntentId) {
       await deps.payments.cancelPaymentIntent(deposit.stripePaymentIntentId, `${depositId}:void`);
+    } else if (deposit.stripeSetupIntentId && deps.payments.cancelSetupIntent) {
+      await deps.payments.cancelSetupIntent(deposit.stripeSetupIntentId, `${depositId}:void`);
     }
     await prisma.deposit.deleteMany({
       where: { id: depositId, status: "pending", reservationId: null },

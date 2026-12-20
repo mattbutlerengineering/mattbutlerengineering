@@ -3,6 +3,24 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ProposalPage } from "./ProposalPage.js";
 
+const mockConfirmPayment = vi.fn();
+const mockStripeElements = { submit: vi.fn() };
+const capturedProposalElementsOptions = vi.hoisted(() => ({ current: null as unknown }));
+
+vi.mock("@stripe/react-stripe-js", () => ({
+  Elements: ({ children, options }: { children: React.ReactNode; options?: unknown }) => {
+    capturedProposalElementsOptions.current = options;
+    return <div data-testid="stripe-elements">{children}</div>;
+  },
+  PaymentElement: () => <div data-testid="payment-element" />,
+  useStripe: () => ({ confirmPayment: mockConfirmPayment }),
+  useElements: () => mockStripeElements,
+}));
+
+vi.mock("@stripe/stripe-js/pure", () => ({
+  loadStripe: vi.fn().mockResolvedValue({}),
+}));
+
 const mockParams: { token?: string } = {};
 vi.mock("react-router", () => ({ useParams: () => mockParams }));
 
@@ -313,5 +331,63 @@ describe("ProposalPage", () => {
         "#7a1f3d"
       );
     });
+  });
+
+  it("renders PaymentElement with resolved appearance and confirms via confirmPayment when deposit is required (#12870)", async () => {
+    mockConfirmPayment.mockResolvedValueOnce({ paymentIntent: { id: "pi_prop_1" } });
+    mockFetch
+      .mockResolvedValueOnce(json(200, { data: proposal }))
+      .mockResolvedValueOnce(
+        json(200, {
+          data: {
+            status: "PAYMENT_REQUIRED",
+            clientSecret: "pi_prop_secret",
+            amountCents: 50000,
+            currency: "usd",
+          },
+        })
+      )
+      .mockResolvedValueOnce(json(200, { data: { ...proposal, status: "ACCEPTED" } }));
+    renderPage();
+
+    fireEvent.click(await screen.findByRole("button", { name: /accept & pay deposit/i }));
+
+    await screen.findByTestId("payment-element");
+    expect(capturedProposalElementsOptions.current).toMatchObject({
+      clientSecret: "pi_prop_secret",
+    });
+    expect(JSON.stringify(capturedProposalElementsOptions.current)).not.toContain("var(");
+
+    fireEvent.click(screen.getByRole("button", { name: /pay \$500\.00 deposit/i }));
+
+    await screen.findByText(/this proposal has been accepted/i);
+    expect(mockConfirmPayment).toHaveBeenCalledWith({
+      elements: mockStripeElements,
+      redirect: "if_required",
+    });
+  });
+
+  it("recovers busy state and surfaces error if stripe.confirmPayment rejects unexpectedly (#12870)", async () => {
+    mockConfirmPayment.mockRejectedValueOnce(new Error("Stripe iframe disconnected"));
+    mockFetch.mockResolvedValueOnce(json(200, { data: proposal })).mockResolvedValueOnce(
+      json(200, {
+        data: {
+          status: "PAYMENT_REQUIRED",
+          clientSecret: "pi_prop_secret_err",
+          amountCents: 50000,
+          currency: "usd",
+        },
+      })
+    );
+    renderPage();
+
+    fireEvent.click(await screen.findByRole("button", { name: /accept & pay deposit/i }));
+    await screen.findByTestId("payment-element");
+
+    const payBtn = screen.getByRole("button", { name: /pay \$500\.00 deposit/i });
+    fireEvent.click(payBtn);
+
+    await screen.findByRole("alert");
+    expect(screen.getByRole("button", { name: /pay \$500\.00 deposit/i })).not.toBeDisabled();
   });
 });

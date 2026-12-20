@@ -477,6 +477,11 @@ model Deposit {
   currency              String        @default("usd")
   status                DepositStatus @default(pending)
   stripePaymentIntentId String?       @map("stripe_payment_intent_id")
+  /// Stripe SetupIntent id for advance bookings (>6 days out) that save a payment method off-session
+  /// instead of a 7-day-expiring manual authorization hold (#12870).
+  stripeSetupIntentId   String?       @map("stripe_setup_intent_id")
+  /// Saved Stripe PaymentMethod id captured by `setup_intent.succeeded` for off-session fee charging.
+  stripePaymentMethodId String?       @map("stripe_payment_method_id")
   stripeCustomerId      String?       @map("stripe_customer_id")
   heldAt                DateTime?     @map("held_at")
   appliedAt             DateTime?     @map("applied_at")
@@ -511,6 +516,7 @@ model Deposit {
 
   @@index([reservationId])
   @@index([stripePaymentIntentId])
+  @@index([stripeSetupIntentId])
   @@index([status])
   @@map("deposits")
 }

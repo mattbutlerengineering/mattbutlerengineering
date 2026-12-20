@@ -33,6 +33,15 @@ vi.mock("./database.js", async () => {
             return { count: 1 };
           }
         ),
+        update: vi.fn(
+          async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => {
+            const row = depositRows.get(where.id);
+            if (!row) throw new Error("not found");
+            const next = { ...row, ...data };
+            depositRows.set(where.id, next);
+            return next;
+          }
+        ),
       },
       reservationEvent: { create: vi.fn() },
     },
@@ -853,6 +862,87 @@ describe("cancelReservationWithDeposit", () => {
         expect(depositRows.get("dep_1")?.status).toBe("refunded");
       }
     );
+
+    it("releases a SetupIntent card-on-file deposit with ZERO charge on free cancellation (#12870)", async () => {
+      const setupDeposit = {
+        ...heldDeposit,
+        stripePaymentIntentId: null,
+        stripeSetupIntentId: "seti_adv_1",
+        stripePaymentMethodId: "pm_adv_1",
+        stripeCustomerId: "cus_adv_1",
+      };
+      depositRows.set("dep_1", { ...setupDeposit });
+      const futureReservation = makeReservation({
+        startTime: new Date(Date.now() + 10 * 24 * 60 * 60 * 1000).toISOString(),
+      });
+      vi.mocked(venueService.getPolicyById).mockResolvedValueOnce({
+        ...venuePolicy,
+        freeCancellationHours: 24,
+        lateCancellationFeePercent: 50,
+      });
+      vi.mocked(reservationService.update).mockResolvedValueOnce({
+        ...futureReservation,
+        status: "CANCELLED",
+      } as never);
+      const payments = createInMemoryPayments();
+      const realDeposits = new DepositService(payments);
+      vi.spyOn(realDeposits, "getByReservationId").mockResolvedValue({ ...setupDeposit } as never);
+      const deps = { ...makeDeps(), deposits: realDeposits } as unknown as CancelReservationDeps;
+
+      const result = await cancelReservationWithDeposit(futureReservation, "token123", deps);
+
+      expect(result.success).toBe(true);
+      expect(payments.calls).toHaveLength(0);
+      expect(depositRows.get("dep_1")?.status).toBe("refunded");
+    });
+
+    it("charges only the late-cancellation fee off-session on a SetupIntent deposit (#12870)", async () => {
+      const setupDeposit = {
+        ...heldDeposit,
+        amountCents: 5000,
+        stripePaymentIntentId: null,
+        stripeSetupIntentId: "seti_adv_1",
+        stripePaymentMethodId: "pm_adv_1",
+        stripeCustomerId: "cus_adv_1",
+      };
+      depositRows.set("dep_1", { ...setupDeposit });
+      // Inside 24h free-cancellation window => 50% late fee ($25.00)
+      const soonReservation = makeReservation({
+        startTime: new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString(),
+      });
+      vi.mocked(venueService.getPolicyById).mockResolvedValueOnce({
+        ...venuePolicy,
+        freeCancellationHours: 24,
+        lateCancellationFeePercent: 50,
+      });
+      vi.mocked(reservationService.update).mockResolvedValueOnce({
+        ...soonReservation,
+        status: "CANCELLED",
+      } as never);
+      const payments = createInMemoryPayments();
+      const realDeposits = new DepositService(payments);
+      vi.spyOn(realDeposits, "getByReservationId").mockResolvedValue({ ...setupDeposit } as never);
+      const deps = { ...makeDeps(), deposits: realDeposits } as unknown as CancelReservationDeps;
+
+      const result = await cancelReservationWithDeposit(soonReservation, "token123", deps);
+
+      expect(result.success).toBe(true);
+      expect(payments.calls).toEqual([
+        {
+          op: "chargeOffSession",
+          args: [
+            expect.objectContaining({
+              amountCents: 2500,
+              currency: "usd",
+              customerId: "cus_adv_1",
+              paymentMethodId: "pm_adv_1",
+              idempotencyKey: "dep_1:refundPartial:offsession:2500",
+            }),
+          ],
+        },
+      ]);
+      expect(depositRows.get("dep_1")?.status).toBe("partial_refunded");
+    });
   });
 
   it("revokes the reservation's party invites once the cancel succeeds, and never fails the cancel if revoke throws", async () => {

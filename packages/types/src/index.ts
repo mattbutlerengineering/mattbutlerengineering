@@ -66,6 +66,7 @@ export type {
   PublicVenueSettings,
   PublicVenueConfig,
   CreateDepositPaymentIntentRequest,
+  DepositIntentType,
   DepositPaymentIntent,
   CreateVenueGroupRequest,
   UpdateVenueGroupRequest,

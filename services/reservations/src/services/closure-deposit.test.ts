@@ -18,8 +18,20 @@ describe("owesRefund (does the refund job run)", () => {
     expect(owesRefund(deposit({ status: s }))).toBe(true);
   });
 
-  it("does not run for a pending deposit with no payment intent: the job settled it as none", () => {
+  it("does not run for a pending deposit with no payment intent or setup intent: the job settled it as none", () => {
     expect(owesRefund(deposit({ status: "pending", stripePaymentIntentId: null }))).toBe(false);
+  });
+
+  it("runs for a pending SetupIntent deposit so the closure job cancels the unconfirmed SetupIntent (#12870)", () => {
+    expect(
+      owesRefund(
+        deposit({
+          status: "pending",
+          stripePaymentIntentId: null,
+          stripeSetupIntentId: "seti_adv_1",
+        })
+      )
+    ).toBe(true);
   });
 
   it("still runs for a held deposit with no payment intent", () => {
