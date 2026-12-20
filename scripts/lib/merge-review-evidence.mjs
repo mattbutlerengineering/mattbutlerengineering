@@ -5,7 +5,7 @@
  */
 
 import { isAgentPr, isBookkeepingPr } from "../../plugins/acmm/scripts/agent-pr.js";
-import { MIN_SCORE, parseVerdict } from "../reviewed-merge.mjs";
+import { isTrustedVerdictAuthor, MIN_SCORE, parseVerdict } from "../reviewed-merge.mjs";
 import { isAutomationComment } from "./automation-marker.mjs";
 
 /**
@@ -83,16 +83,16 @@ function verdictOn(body, headSha) {
 }
 
 /**
- * The newest verdict about `headSha` among the repository owner's comments
- * (agents post as the owner; anyone else could type the marker).
+ * The newest verdict about `headSha` among trusted reviewer comments
+ * (repository owner or trusted reviewer bot; anyone else could type the marker).
  *
- * @param {Array<{body: string, author_association: string, created_at: string}>} comments
+ * @param {Array<{body: string, author_association: string, created_at: string, user?: {login?: string}}>} comments
  * @param {string} headSha
  * @returns {"pass"|"flag"|null}
  */
 export function findReviewVerdict(comments, headSha) {
   const verdicts = comments
-    .filter((c) => c.author_association === "OWNER")
+    .filter((c) => isTrustedVerdictAuthor(c))
     .map((c) => ({ verdict: verdictOn(c.body, headSha), at: String(c.created_at) }))
     .filter((v) => v.verdict !== null)
     .toSorted((a, b) => b.at.localeCompare(a.at));

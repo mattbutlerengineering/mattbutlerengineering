@@ -95,6 +95,27 @@ describe("findReviewVerdict", () => {
     expect(find([comment(PASS, { association })])).toBeNull();
   });
 
+  it("trusts github-actions[bot] verdicts (PASS and FLAG) even with author_association NONE", () => {
+    const bot = (body, at = "2026-12-09T01:00:00Z") => ({
+      body,
+      user: { login: "github-actions[bot]" },
+      author_association: "NONE",
+      created_at: at,
+    });
+    expect(find([bot(`reviewed-merge: ${SHA} PASS 8/10`)])).toBe("pass");
+    expect(find([bot(`reviewer-verdict: flag (score 5, threshold 7) at ${SHA}`)])).toBe("flag");
+    expect(
+      find([
+        {
+          body: `reviewed-merge: ${SHA} PASS 9/10`,
+          user: { login: "dependabot[bot]" },
+          author_association: "NONE",
+          created_at: "2026-12-09T01:00:00Z",
+        },
+      ])
+    ).toBeNull();
+  });
+
   it("takes the latest verdict by time, in either direction", () => {
     const early = "2026-12-09T01:00:00Z";
     const late = "2026-12-09T02:00:00Z";

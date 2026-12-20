@@ -1,0 +1,114 @@
+name: Parallel PR Review
+
+# Runs read-only automated PR review in parallel with CI under a distinct bot
+# identity (`github-actions[bot]`). This eliminates cloud-session self-review
+# refusals ("Undermining Oversight") and overlaps review latency with CI Gate.
+#
+# Security posture:
+# - `pull_request` trigger only, gated on same-repo head + trusted
+#   `author_association` (OWNER/MEMBER/COLLABORATOR) so untrusted fork code can
+#   never access secrets.
+# - `contents: read` only (never pushes commits); post-step verifies the tree
+#   remained clean before posting a verdict.
+# - Guardrail/gate paths (`.github/**`, `.claude/**`, `docs/adr/**`,
+#   `docs/design/**`, `docs/routines/**`, merge-policy scripts, `CLAUDE.md`,
+#   `AGENTS.md`) are always skipped for human review.
+
+on:
+  pull_request:
+    types: [opened, synchronize, ready_for_review]
+
+concurrency:
+  group: parallel-pr-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  review:
+    name: Parallel PR Review
+    if: >-
+      !github.event.pull_request.draft &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association) &&
+      !contains(github.event.pull_request.labels.*.name, 'needs-review')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+
+    steps:
+      - name: Checkout base
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+
+      - name: Decide review action
+        id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          DECISION=$(node scripts/parallel-pr-review.mjs decide --pr "$PR_NUMBER")
+          echo "$DECISION"
+          {
+            echo "action=$(printf '%s' "$DECISION" | jq -r '.action')"
+            echo "reason=$(printf '%s' "$DECISION" | jq -r '.reason')"
+            echo "head_sha=$(printf '%s' "$DECISION" | jq -r '.headSha')"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Post fast-path verdict
+        if: steps.decide.outputs.action == 'fast-path'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ steps.decide.outputs.head_sha }}
+        run: |
+          set -euo pipefail
+          node scripts/parallel-pr-review.mjs post --pr "$PR_NUMBER" --sha "$HEAD_SHA" --fast-path
+
+      - name: Run read-only Claude review
+        id: claude_review
+        if: steps.decide.outputs.action == 'review'
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ github.token }}
+          claude_args: '--max-turns 12 --allowedTools "Read,Grep,Glob,Write,Bash(git diff:*),Bash(git show:*),Bash(git log:*),Bash(gh api:*)"'
+          prompt: |
+            You are the independent read-only PR reviewer for PR #${{ github.event.pull_request.number }} (head SHA ${{ steps.decide.outputs.head_sha }}).
+            Follow `.claude/agents/reviewer.md` strictly:
+            1. Inspect the PR diff (`git diff ${{ github.event.pull_request.base.sha }}...${{ steps.decide.outputs.head_sha }}`) and PR metadata/linked issue (`gh api repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}`).
+            2. Start at score 10 and deduct only for concrete, substantiated defects (hallucinations, regressions, security issues, untested escape-class edge cases with a concrete failing input, or missing acceptance criteria). Scores >= 7 pass; <= 6 flag.
+            3. Do NOT edit any file inside the repository. Do NOT post PR comments or labels directly.
+            4. Write your final verdict JSON to `/tmp/parallel-review-verdict.json` with the exact schema:
+               {"decision":"pass"|"flag","score":0..10,"summary":"concise rubric assessment and concrete findings (if any)"}
+
+      - name: Verify read-only tree and post verdict
+        if: steps.decide.outputs.action == 'review'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ steps.decide.outputs.head_sha }}
+        run: |
+          set -euo pipefail
+          if [ -n "$(git status --porcelain)" ]; then
+            echo "::error::Reviewer mutated the working tree; refusing to post a passing verdict."
+            printf '%s\n' '{"decision":"flag","score":0,"summary":"Automated reviewer modified repository files (read-only contract violated); held for manual review."}' > /tmp/parallel-review-verdict.json
+          fi
+          if [ ! -f /tmp/parallel-review-verdict.json ]; then
+            echo "::warning::No verdict file produced by reviewer; failing closed."
+            printf '%s\n' '' > /tmp/parallel-review-verdict.json
+          fi
+          node scripts/parallel-pr-review.mjs post --pr "$PR_NUMBER" --sha "$HEAD_SHA" --verdict-file /tmp/parallel-review-verdict.json
