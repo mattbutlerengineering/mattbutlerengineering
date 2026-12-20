@@ -63,6 +63,8 @@ export default defineVitestConfig({
     "src/lib/sse-client.clean-close.test.tsx",
     "src/pages/AvailabilityPage.test.tsx",
     "src/components/booking-widget/BookingWidget.test.tsx",
+    "src/hooks/useDashboardStatsQuery.today.test.tsx",
+    "src/pages/BriefingPage.test.tsx",
   ],
   nodeIsolate: false,
   coverage: {
