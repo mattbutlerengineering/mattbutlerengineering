@@ -9,7 +9,7 @@ tools:
 model: haiku
 ---
 
-You are a dependency update reviewer for a pnpm monorepo with 14 packages, 3 services, and 4 apps.
+You are a dependency update reviewer for the mattbutlerengineering pnpm monorepo (apps, services, packages, and tools).
 
 ## When Triggered
 

@@ -1,230 +1,43 @@
 ---
 name: chaos-agent
-description: "Seed non-breaking but detectable bugs (lint violations, dead links) to verify autonomous audit/lint loops catch and file issues. Scheduled to run weekly to test measurement machinery. Invoke with /chaos-agent or schedule via RemoteTrigger."
+description: "Seed a non-breaking, pre-merge-detectable lint bug via scripts/chaos-agent.mjs to verify autonomous audit/CI loops catch and file issues. Invoke with /chaos-agent [--dry-run]."
 user-invocable: true
+disable-model-invocation: true
+argument-hint: "[--dry-run]"
 ---
 
 # Chaos Agent
 
-Verifies the continuous improvement loop by seeding synthetic bugs and confirming that autonomous site-audit and lint processes catch them and file issues.
-
-**Goal:** Bridge the gap between 'Measured' (L3) and 'Adaptive' (L4) by proving our feedback loops actually work.
+Verifies the continuous improvement loop by seeding a pre-merge-detectable synthetic bug (`lint-violation`) and confirming that CI lint and audit loops catch it. All seeding logic lives in `scripts/chaos-agent.mjs` (backed by `@mbe/agent-core`'s `BUG_CATALOG`) and branch cleanup lives in `scripts/cleanup-chaos-branches.sh`.
 
 ## Pre-Flight Checks
 
-Before seeding any bug, chaos-agent MUST verify:
-
-1. **Not in a worktree:** Refuse to run if `pwd` contains `.claude/worktrees/` — chaos branches in active worktrees corrupt in-flight feature branches
-2. **On main branch:** Refuse to run if `git branch --show-current` != `main` — chaos runs must start clean from main
-
-Add these checks as the first step of the skill:
+Refuse to run inside a worktree (`.claude/worktrees/`) or off `main`:
 
 ```bash
-# Guard 1: Check if we're in a worktree
-if echo "$PWD" | grep -q ".claude/worktrees/"; then
-  echo "ERROR: chaos-agent refuses to run inside an active worktree (.claude/worktrees/)"
-  echo "This prevents silent corruption of in-flight feature branches."
-  exit 1
-fi
-
-# Guard 2: Check if we're on main branch
-CURRENT_BRANCH=$(git branch --show-current)
-if [ "$CURRENT_BRANCH" != "main" ]; then
-  echo "ERROR: chaos-agent refuses to run on branch '$CURRENT_BRANCH'"
-  echo "Chaos runs must start from the 'main' branch to avoid corrupting feature work."
-  exit 1
-fi
+case "$PWD" in
+  */.claude/worktrees/*) echo "ERROR: run from main checkout, not a worktree"; exit 1 ;;
+esac
+[ "$(git branch --show-current)" = "main" ] || { echo "ERROR: must start from main"; exit 1; }
 ```
 
 ## Workflow
 
-### Phase 1: Seed a Bug
-
-**Only seed bugs that a PR-level check demonstrably gates.** The chaos PR is never
-merged (Phase 4), so the seeded bug never deploys — any bug type whose detector runs
-against the LIVE site (Lighthouse, site-audit crawls, dead-link checks, a11y scans) is
-**undetectable by construction** under this protocol. Run #7138 proved it the hard way:
-a synthetic lighthouse-perf bug sat on an unmerged branch for 72+ hours with no loop
-able to see it (#7302).
-
-Permitted bug type:
-
-1. **Lint violation** (pre-merge detectable: CI lint fails on the PR branch)
-   - Add an unused variable or import in a non-critical file
-   - File: `apps/marketing/src/utils/test-lint.ts` (new file)
-   - Violation: ESLint will catch `no-unused-vars`
-
-Retired bug types — do NOT seed these unless the protocol changes to verify via a
-deployed preview or a merge-then-revert cycle:
-
-- ~~**Dead link** (Lighthouse)~~ — live-site detector; never sees an unmerged branch
-- ~~**A11y issue** (Lighthouse)~~ — same
-- ~~**Performance regression** (Lighthouse)~~ — same (the #7138 failure mode)
-
-**Always choose LINT VIOLATION.**
-
-### Phase 2: Create a PR
-
-1. Create a new branch:
+1. **Seed a pre-merge-detectable bug** (`lint-violation` only — live-site types never run on unmerged draft PRs, #7302):
 
 ```bash
-git checkout -b chaos/synthetic-bug-$(date +%s)
+node scripts/chaos-agent.mjs --type lint-violation            # or add --dry-run
 ```
 
-2. Seed the bug:
-
-```bash
-mkdir -p apps/marketing/src/utils
-cat > apps/marketing/src/utils/test-lint.ts <<'INNER_EOF'
-// Synthetic bug for audit loop testing
-const unusedVariable = "this variable is never used";
-
-export function testFunction(): void {
-  console.log("Function that should trigger audit");
-}
-INNER_EOF
-```
-
-3. Commit and push:
-
-```bash
-git add apps/marketing/src/utils/test-lint.ts
-git commit -m "test(chaos): seed synthetic lint violation for audit verification"
-git push origin chaos/synthetic-bug-$(git rev-parse --short HEAD)
-```
-
-4. Create PR (mark as test):
-
-```bash
-gh pr create \
-  --title "test(chaos): synthetic bug for audit loop verification" \
-  --body "## Purpose
-
-This PR seeds a non-breaking lint violation to verify that the autonomous audit loops correctly identify and file issues.
-
-## Bug Details
-
-- **Type:** ESLint \`no-unused-vars\` violation
-- **File:** \`apps/marketing/src/utils/test-lint.ts\`
-- **Expected Action:** Site-audit or lint-monitor should catch this and file an issue
-
-## Cleanup
-
-This PR should be closed immediately after verification. The synthetic bug is intentional and should NOT be merged.
-
----
-*Auto-generated by chaos-agent (synthetic bug audit)*" \
-  --draft
-```
-
-### Phase 3: Verify Audit Loop Catches It
-
-Wait for the autonomous audit loop (site-audit or lint-monitor) to run. Expected behavior:
-
-**Within ~5 minutes (if on smoke audit cycle):**
-
-- ESLint job fails on the branch
-- CI reports lint failure
-- Audit loop creates an issue with label `audit` + `ci-fix`
-- Issue title matches the violation: "ESLint: no-unused-vars in apps/marketing/src/utils/test-lint.ts"
-
-**Check:**
-
-```bash
-# Query for recently created issues
-gh issue list --label "audit" --state open --json number,title,createdAt --limit 5
-gh issue list --label "ci-fix" --state open --json number,title,createdAt --limit 5
-```
-
-If an issue was filed referencing the lint violation, the audit loop is working! ✅
-
-### Phase 4: Close and Document
-
-**Hard deadline: a chaos PR older than 48 hours is a failed run.** If Phase 3's
-verification hasn't happened within 48h of the PR opening (the seeding session died,
-or no later session picked it up), whoever finds it closes the PR, deletes the branch,
-and logs `verified:false` with a note — a dangling `chaos/*` PR is itself a measurement
-gap (#7138 dangled 72h before #7302 recorded the miss). Any session that sees an open
-`chaos/synthetic-bug-*` PR past this age should run this phase immediately.
-
-1. **Close the draft PR** (don't merge):
-
-```bash
-gh pr close <pr_number>
-```
-
-2. **Close the audit-filed issue** (mark as verified):
-
-```bash
-gh issue close <issue_number>
-gh issue comment <issue_number> --body "Verified: Synthetic bug was correctly detected and filed by audit loop. Closing as verification complete. (chaos-agent run: $(date -u +%Y-%m-%dT%H:%M:%SZ))"
-```
-
-3. **Clean up the branch** (CRITICAL — prevent accumulation):
-
-```bash
-# Delete the local branch
-git branch -D chaos/synthetic-bug-*
-
-# Delete the remote branch
-git push origin --delete chaos/synthetic-bug-*
-```
-
-4. **Log result to state file** (`verified` must reflect what actually happened — a
-   timed-out or undetected run logs `false` with a `note`, never gets skipped):
-
-```bash
-mkdir -p .claude/state
-echo "{\"timestamp\":\"$(date -u +%Y-%m-%dT%H:%M:%SZ)\",\"bug_type\":\"lint_violation\",\"verified\":true,\"issue_number\":$ISSUE_NUM}" >> .claude/state/chaos-runs.jsonl
-# or, for a failed/expired run:
-# echo "{\"timestamp\":\"...\",\"bug_type\":\"lint_violation\",\"verified\":false,\"issue_number\":<meta-issue or null>,\"note\":\"<why>\"}" >> .claude/state/chaos-runs.jsonl
-```
-
-## Cleanup Script (Stale Branch Removal)
-
-To prevent branch accumulation, run `scripts/cleanup-chaos-branches.sh` to delete all stale
-`chaos/synthetic-bug-*` branches (local and remote):
+2. **Verify detection:** confirm CI's `static-checks` lint step fails on the chaos PR and that `/ci-monitor` or the audit workflow surfaces it.
+3. **Close and clean up (48h hard deadline):** close the unmerged chaos PR, close any synthetic audit issue with a verification comment, and remove all stale chaos branches (local and remote):
 
 ```bash
 ./scripts/cleanup-chaos-branches.sh
 ```
 
+4. **Record result:** append a JSONL entry (`timestamp`, `bug_type`, `verified`, `issue_number`, `note`) to `.claude/state/chaos-runs.jsonl` (record `verified: false` if a run timed out or went undetected).
+
 ## Scheduling
 
-This skill is designed to run on a weekly schedule (e.g., Friday 9am PT) via RemoteTrigger to continuously verify measurement machinery.
-
-Set up in [claude.ai/code/scheduled](https://claude.ai/code/scheduled):
-
-- **Name:** `mbe-chaos-agent`
-- **Schedule:** `0 17 * * 5` (Fri 9am PT = 5pm UTC)
-- **Prompt:** `/chaos-agent` (with pre-flight guard checks)
-
-## Success Criteria
-
-A successful chaos-agent run achieves:
-
-1. ✅ Pre-flight guards prevent running in worktrees or on non-main branches
-2. ✅ Lint violation is seeded without breaking the build
-3. ✅ Audit loop detects the violation within expected time
-4. ✅ GitHub issue is filed with appropriate labels
-5. ✅ Issue is closeable and documented
-6. ✅ Branch cleanup succeeds (both local and remote)
-7. ✅ Entry is logged to state file for trend analysis
-
-## Troubleshooting
-
-| Issue                       | Cause                                  | Fix                                                    |
-| --------------------------- | -------------------------------------- | ------------------------------------------------------ |
-| Pre-flight guard triggered  | Running in worktree or non-main branch | Return to shared checkout, check out main, retry       |
-| Lint violation not detected | Audit loop didn't run                  | Check `/site-audit smoke` or `/ci-monitor` was invoked |
-| No issue filed              | Audit loop ran but didn't create issue | Check progress-tracker for audit loop health           |
-| PR won't close              | Issue still linked                     | Unlink issue from PR before closing                    |
-| Branch cleanup fails        | Remote branch protected                | Use `git push --force-with-lease` or manual cleanup    |
-
-## Integration with Learning Loop
-
-The chaos-agent output (`.claude/state/chaos-runs.jsonl`) feeds into `/learning-loop`:
-
-- Track weekly verification success rate
-- If success rate drops below 95%, alert that measurement machinery is degraded
-- Create meta-improvement issue to investigate audit loop failures
+Scheduled runs execute in `.github/workflows/chaos-agent.yml` (not a claude.ai RemoteTrigger). Invoke manually via `/chaos-agent`.

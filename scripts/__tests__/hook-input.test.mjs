@@ -211,11 +211,18 @@ describe("hook seam: an empty file path is a no-op", () => {
     ["a payload with no file_path", payloadFor(undefined)],
     ["completely empty stdin", ""],
   ])(
-    "leaves every hook a silent no-op given %s",
+    "runs no formatter given %s",
     (_label, payload) => {
       for (const command of writeHookCommands()) {
         const result = run(command, payload);
-        expect(result.status, `hook exited non-zero: ${command}\n${result.stderr}`).toBe(0);
+        // Security guards fail closed on an unusable (empty) payload (#12831).
+        const failsClosed =
+          payload === "" &&
+          (command.includes("BLOCK: Do not edit .env files") ||
+            command.includes("secret-scan.mjs"));
+        expect(result.status, `unexpected exit: ${command}\n${result.stderr}`).toBe(
+          failsClosed ? 2 : 0
+        );
       }
 
       expect(existsSync(npxLog), "a formatter ran without an explicit file argument").toBe(false);
@@ -759,6 +766,7 @@ describe("hook seam: Bash hooks read the command from the stdin payload", () => 
       const { tree } = gitFixtureWithPushedWorktree();
       const result = run("pre-bash-guard.sh", bashPayloadFor("pnpm test", tree));
       expect(result.stderr).toContain("node_modules missing");
+      expect(result.stderr).toContain("pnpm bootstrap:worktree");
       expect(result.stderr).toContain("linked");
       expect(result.status).toBe(2);
     },
@@ -846,6 +854,67 @@ describe("hook seam: Bash hooks read the command from the stdin payload", () => 
       expect(result.stderr).toContain("remote 'feature' is BEHIND local");
       expect(result.stderr).not.toContain("local-only-branch");
       expect(result.status).toBe(2);
+    },
+    SEAM_TIMEOUT_MS
+  );
+
+  it(
+    "verify-push-sha parses the git push segment in compound commands (git fetch origin main && git push origin feature)",
+    () => {
+      const { work, tree } = gitFixtureWithUnpushedWorktreeChange();
+      const result = run(
+        "verify-push-sha.sh",
+        bashPayloadFor("git fetch origin main && git push origin feature", tree),
+        work
+      );
+      expect(result.stderr).toContain("remote 'feature' is BEHIND local");
+      expect(result.stderr).not.toContain("'main'");
+      expect(result.status).toBe(2);
+    },
+    SEAM_TIMEOUT_MS
+  );
+
+  it(
+    "pre-bash-guard Check 3 detects inert hooks in a linked worktree even when the main checkout has .husky/_ populated",
+    () => {
+      const { work, tree } = gitFixtureWithPushedWorktree();
+      mkdirSync(join(work, ".husky", "_"), { recursive: true });
+      writeFileSync(join(work, ".husky", "_", "pre-commit"), "#!/bin/sh\n");
+      git(work, "config", "core.hooksPath", ".husky/_");
+      // The linked worktree has NO .husky/_ directory, so relative core.hooksPath is inert there.
+      const result = run("pre-bash-guard.sh", bashPayloadFor("git commit -m test", tree), work);
+      expect(result.status).toBe(0);
+      const output = JSON.parse(result.stdout);
+      expect(output.hookSpecificOutput.additionalContext).toContain("Git hooks are inert");
+    },
+    SEAM_TIMEOUT_MS
+  );
+
+  it(
+    "worktree-bootstrap-hint reads cwd from stdin JSON for linked worktree subagents",
+    () => {
+      const { work, tree } = gitFixtureWithPushedWorktree();
+      mkdirSync(join(tree, "scripts"), { recursive: true });
+      writeFileSync(
+        join(tree, "scripts", "bootstrap-worktree.mjs"),
+        'console.log("bootstrap-worktree: pending");\n'
+      );
+      const payload = JSON.stringify({
+        hook_event_name: "SessionStart",
+        cwd: tree,
+      });
+      const result = spawnSync(
+        "bash",
+        [join(REPO_ROOT, ".claude", "hooks", "worktree-bootstrap-hint.sh")],
+        {
+          cwd: work,
+          env: { ...process.env, CLAUDE_PROJECT_DIR: REPO_ROOT },
+          input: payload,
+          encoding: "utf8",
+        }
+      );
+      expect(result.status).toBe(0);
+      expect(result.stdout).toContain("pnpm bootstrap:worktree");
     },
     SEAM_TIMEOUT_MS
   );
@@ -1217,4 +1286,39 @@ describe("hook seam: path hooks act on the tree the edited file lives in", () =>
     },
     SEAM_TIMEOUT_MS
   );
+});
+
+describe("hook seam: the strict path guard fails closed on an unusable payload", () => {
+  const guard = () => commandContaining("BLOCK: Do not edit .env files");
+  const HELPER = join(REPO_ROOT, ".claude", "hooks", "hook-input.mjs");
+  const runStrict = (input) => spawnSync("node", [HELPER, "--strict"], { input, encoding: "utf8" });
+
+  it.each([
+    ["malformed JSON", "{not json"],
+    ["truncated JSON", '{"tool_name":"Edit","tool_input":{"file_path":'],
+    ["empty stdin", ""],
+  ])("--strict exits 2 with a typed BLOCK on %s", (_label, input) => {
+    const res = runStrict(input);
+    expect(res.status).toBe(2);
+    expect(res.stderr).toMatch(/^BLOCK: /);
+  });
+
+  it("--strict exits 0 and prints nothing for a valid payload missing tool_input", () => {
+    const res = runStrict(JSON.stringify({ tool_name: "Edit" }));
+    expect(res.status).toBe(0);
+    expect(res.stdout).toBe("");
+  });
+
+  it("the settings.json path guard blocks (exit 2) on malformed and empty stdin", () => {
+    for (const input of ["{not json", ""]) {
+      const res = spawnSync("bash", ["-c", guard()], {
+        cwd: REPO_ROOT,
+        env: { ...process.env, CLAUDE_PROJECT_DIR: REPO_ROOT },
+        input,
+        encoding: "utf8",
+      });
+      expect(res.status).toBe(2);
+      expect(res.stderr).toContain("BLOCK:");
+    }
+  });
 });

@@ -2,6 +2,7 @@
 name: langfuse-triage
 description: File GitHub issues for bad chat turns found in Langfuse (tool-error or thumbs-down scores), deduped by trace id, with no chat text in the body. Invoke with /langfuse-triage.
 user-invocable: true
+disable-model-invocation: true
 ---
 
 # Langfuse Triage

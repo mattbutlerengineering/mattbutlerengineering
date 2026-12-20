@@ -1,6 +1,9 @@
 ---
 name: dep-bump
 description: Batch-apply pnpm.overrides for CVE fixes in a single PR. Use when multiple Dependabot/security alerts need dependency overrides — collapses N identical workflows into one operation.
+user-invocable: true
+disable-model-invocation: true
+argument-hint: "[override specs or empty to scan pnpm audit]"
 ---
 
 # Dependency Bump (CVE Override Batch)

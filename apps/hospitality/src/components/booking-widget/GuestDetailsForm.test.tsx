@@ -135,6 +135,36 @@ vi.mock("@mattbutlerengineering/rialto", async () => {
         />
       </div>
     ),
+    Select: ({
+      label,
+      value,
+      onChange,
+      options = [],
+    }: {
+      label?: string;
+      value?: string;
+      onChange?: (value: string) => void;
+      options?: Array<{ value: string; label: string }>;
+    }) => {
+      const id = label?.toLowerCase().replace(/\s/g, "-") ?? "select";
+      return (
+        <div data-testid="select-wrapper">
+          <label htmlFor={id}>{label}</label>
+          <select
+            id={id}
+            data-testid={id}
+            value={value ?? ""}
+            onChange={(e) => onChange?.(e.target.value)}
+          >
+            {options.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+        </div>
+      );
+    },
     Button: ({
       children,
       variant,
@@ -893,6 +923,61 @@ describe("GuestDetailsForm", () => {
         phone: "555-111-2222",
         notes: "",
       });
+    });
+  });
+
+  describe("occasion and seating preference (#12869)", () => {
+    it("renders optional occasion and seating preference selects and submits chosen values", () => {
+      const onSubmit = vi.fn();
+      const onDetailsChange = vi.fn();
+      render(
+        <GuestDetailsForm {...defaultProps} onSubmit={onSubmit} onDetailsChange={onDetailsChange} />
+      );
+
+      fireEvent.change(screen.getByTestId("name"), { target: { value: "Jane Doe" } });
+      fireEvent.change(screen.getByTestId("email"), { target: { value: "jane@example.com" } });
+      fireEvent.change(screen.getByLabelText("Occasion"), { target: { value: "anniversary" } });
+      fireEvent.change(screen.getByLabelText("Seating Preference"), {
+        target: { value: "patio" },
+      });
+
+      expect(onDetailsChange).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          occasion: "anniversary",
+          seatingPreference: "patio",
+        })
+      );
+
+      fireEvent.click(screen.getByTestId("submit-button"));
+      expect(onSubmit).toHaveBeenCalledWith({
+        name: "Jane Doe",
+        email: "jane@example.com",
+        phone: "",
+        notes: "",
+        occasion: "anniversary",
+        seatingPreference: "patio",
+      });
+    });
+
+    it("restores occasion and seatingPreference from initialDetails", () => {
+      render(
+        <GuestDetailsForm
+          {...defaultProps}
+          initialDetails={{
+            name: "Jane Doe",
+            email: "jane@example.com",
+            phone: "",
+            notes: "",
+            occasion: "birthday",
+            seatingPreference: "booth",
+          }}
+        />
+      );
+
+      expect((screen.getByLabelText("Occasion") as HTMLSelectElement).value).toBe("birthday");
+      expect((screen.getByLabelText("Seating Preference") as HTMLSelectElement).value).toBe(
+        "booth"
+      );
     });
   });
 });

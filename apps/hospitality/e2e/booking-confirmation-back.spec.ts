@@ -155,7 +155,7 @@ async function book(page: Page): Promise<void> {
 async function expectNotStaleConfirmation(page: Page): Promise<void> {
   await expect(page).toHaveURL(/\/book\//);
   await expect(page.getByRole("heading", { name: "Reservation Confirmed!" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Cancel Reservation" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Manage Reservation" })).toHaveCount(0);
   await expect(
     cancelledMessage(page)
       .or(page.getByRole("button", { name: "Find Available Times" }))
@@ -174,7 +174,7 @@ test.describe("Back after managing a reservation", () => {
     await mockBooking(directEntryPage, store);
     await book(directEntryPage);
 
-    await directEntryPage.getByRole("button", { name: "Cancel Reservation" }).click();
+    await directEntryPage.getByRole("button", { name: "Manage Reservation" }).click();
     await expect(directEntryPage).toHaveURL(/reservations\/manage/);
     await directEntryPage.getByRole("button", { name: "Cancel Reservation" }).click();
     const dialog = directEntryPage.getByRole("dialog");
@@ -215,7 +215,7 @@ test.describe("Back after managing a reservation", () => {
     }, bookingTimes(UPDATED_START).startTime);
     await expect(directEntryPage.getByText(originalTime, { exact: true })).toBeVisible();
 
-    await directEntryPage.getByRole("button", { name: "Cancel Reservation" }).click();
+    await directEntryPage.getByRole("button", { name: "Manage Reservation" }).click();
     await expect(directEntryPage).toHaveURL(/reservations\/manage/);
     await expect(directEntryPage.getByText(updatedTime)).toBeVisible();
 

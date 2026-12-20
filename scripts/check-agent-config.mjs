@@ -55,7 +55,7 @@ export const ALLOWED_HOOK_SCRIPTS = [
 
 /** SHA-256 of each inline (non-script) hook command allowed: the .env/lockfile/migration guard. */
 export const ALLOWED_INLINE_HOOK_SHA256 = [
-  "99fd252c5772744b97b9f5fecac960127a61b3f499416404925840970c4cb60a",
+  "53b6759e20f1e410fa8890a85d9edb84dc76ed6685ce9159bfce42ef3578dad8",
 ];
 
 /** MCP servers: `npx` on a pinned, named package only. Never a local file path. */

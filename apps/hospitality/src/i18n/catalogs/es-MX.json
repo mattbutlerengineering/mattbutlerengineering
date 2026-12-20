@@ -1854,6 +1854,7 @@
       "cardDetails": "Datos de la tarjeta",
       "processing": "Procesando...",
       "authorize": "Autorizar {{amount}}",
+      "cancel": "Cancelar",
       "errorTitle": "No se pudo procesar el pago",
       "sessionExpired": "Tu sesión de reserva expiró. Vuelve a iniciar tu reserva.",
       "failed": "El pago no se pudo procesar"
@@ -1877,6 +1878,7 @@
       "cancellationPolicy": "Política de cancelación",
       "contactLine": "No se envía ningún correo ni mensaje de confirmación para esta reserva, así que guarda estos datos. El restaurante tiene {{contact}} en tu reserva.",
       "cancel": "Cancelar reserva",
+      "manage": "Administrar reserva",
       "another": "Hacer otra reserva",
       "checking": "Revisando tu reserva…",
       "cancelledStamp": "Cancelada",
@@ -4020,6 +4022,46 @@
       "pacingMinutes": "Ventana (minutos)",
       "pacingMinutesDefault": "Intervalo de asientos",
       "pacingMinutesHint": "Déjalo vacío para usar tu intervalo de asientos."
+    },
+    "depositPolicy": {
+      "title": "Depósitos y protección contra ausencias",
+      "description": "Solicita una retención con tarjeta para reducir ausencias y cancelaciones tardías.",
+      "enableLabel": "Requerir depósito para reservaciones en línea",
+      "presetsLabel": "Ajustes rápidos",
+      "presets": {
+        "noDeposit": "Sin depósito",
+        "noDepositSummary": "Reservar sin tarjeta",
+        "standardPeak": "Protección estándar en hora pico",
+        "standardPeakSummary": "{{amount}}/persona · 24h gratis · 50% tardía · 100% ausencia",
+        "flatHold": "Retención fija por mesa",
+        "flatHoldSummary": "{{amount}} fijo · 24h gratis · 100% tardía y ausencia"
+      },
+      "depositType": "Tipo de depósito",
+      "typePerPerson": "Por persona",
+      "typeFlat": "Fijo por reservación",
+      "amount": "Monto del depósito ({{currency}})",
+      "amountHint": "Mínimo {{min}} cuando los depósitos están activos.",
+      "freeCancellationHours": "Ventana de cancelación gratuita (horas antes)",
+      "freeCancellationHoursHint": "De 0 a 168 horas antes de la reservación.",
+      "lateCancellationFeePercent": "Cargo por cancelación tardía (%)",
+      "lateCancellationFeePercentHint": "Porcentaje del depósito retenido si cancelan fuera de tiempo (0–100%).",
+      "noShowFeePercent": "Cargo por ausencia (%)",
+      "noShowFeePercentHint": "Porcentaje del depósito retenido si el grupo no llega (0–100%).",
+      "invalid": {
+        "amount": "Ingresa al menos {{min}} cuando los depósitos están activos.",
+        "freeCancellationHours": "Usa un número entero de horas de 0 a 168.",
+        "lateCancellationFeePercent": "Usa un número entero de 0 a 100.",
+        "noShowFeePercent": "Usa un número entero de 0 a 100."
+      },
+      "previewHeading": "Lo que verán los clientes",
+      "previewDisabled": "No se requiere depósito. Los clientes pueden reservar en línea sin ingresar tarjeta.",
+      "previewPerPerson": "Se requiere un depósito de {{amount}} por persona para reservar. Cancelación gratuita hasta {{hours}} horas antes; cargo de {{latePercent}}% por cancelación tardía; cargo de {{noShowPercent}}% por ausencia.",
+      "previewFlat": "Se requiere un depósito fijo de {{amount}} para reservar. Cancelación gratuita hasta {{hours}} horas antes; cargo de {{latePercent}}% por cancelación tardía; cargo de {{noShowPercent}}% por ausencia.",
+      "previewPerPersonNoFree": "Se requiere un depósito de {{amount}} por persona para reservar. Cargo de {{latePercent}}% por cancelación; cargo de {{noShowPercent}}% por ausencia.",
+      "previewFlatNoFree": "Se requiere un depósito fijo de {{amount}} para reservar. Cargo de {{latePercent}}% por cancelación; cargo de {{noShowPercent}}% por ausencia.",
+      "save": "Guardar política de depósito",
+      "saved": "Política de depósito guardada",
+      "saveError": "No se pudo guardar la política de depósito"
     },
     "holidayNudge": {
       "line": "{{name}} es el {{date}} y aún no está planeado.",

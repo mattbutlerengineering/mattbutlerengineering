@@ -29,11 +29,26 @@ const SCRIPT_ALLOWLIST = {
 const WORKFLOW_REASON =
   "posts with GITHUB_TOKEN as github-actions[bot], already excluded by isBotActor()";
 
+const COMMENT_EXEMPT_ROUTINES = new Set(["mbe-big-ideas.md"]);
+
+function extractPromptBlock(src) {
+  const match = /^## Prompt\s*$\r?\n+```text\r?\n([\s\S]*?)\r?\n```/m.exec(src);
+  return match ? match[1] : null;
+}
+
 describe("automation comment marker coverage (#9428)", () => {
-  it("every docs/routines/mbe-*.md prompt instructs the routine to add the marker", () => {
+  it("every active docs/routines/mbe-*.md live prompt block instructs the routine to add the marker", () => {
     const files = readdirSync(join(root, "docs/routines")).filter((f) => /^mbe-.*\.md$/.test(f));
     expect(files.length).toBeGreaterThan(0);
-    const missing = files.filter((f) => !read(`docs/routines/${f}`).includes(AUTOMATION_MARKER));
+    const missing = files.filter((f) => {
+      const src = read(`docs/routines/${f}`);
+      if (/^status:\s*retired\s*$/m.test(src)) return false;
+      if (COMMENT_EXEMPT_ROUTINES.has(f)) {
+        return !src.includes(AUTOMATION_MARKER);
+      }
+      const prompt = extractPromptBlock(src);
+      return !prompt || !prompt.includes(AUTOMATION_MARKER);
+    });
     expect(missing).toEqual([]);
   });
 

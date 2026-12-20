@@ -1684,6 +1684,135 @@ describe("Venue Routes", () => {
         expect(body.data.name).toBe("Updated Venue");
       });
 
+      it("updates deposit & cancellation policy fields and returns them (#12867)", async () => {
+        const policy = {
+          depositEnabled: true,
+          depositType: "per_person" as const,
+          depositAmountCents: 2500,
+          freeCancellationHours: 24,
+          lateCancellationFeePercent: 50,
+          noShowFeePercent: 100,
+        };
+        vi.mocked(venueService.getById).mockResolvedValueOnce(mockVenue);
+        vi.mocked(venueService.update).mockResolvedValueOnce({ ...mockVenue, ...policy });
+
+        const response = await app.inject({
+          method: "PATCH",
+          url: `${VENUES_PATH}/venue-123`,
+          headers: { "x-auth-bypass": "true" },
+          payload: policy,
+        });
+
+        expect(response.statusCode).toBe(200);
+        expect(venueService.update).toHaveBeenCalledWith("venue-123", policy);
+        const body = JSON.parse(response.body);
+        expect(body.data).toMatchObject(policy);
+      });
+
+      it.each([
+        [
+          "depositEnabled true with depositAmountCents < 100",
+          { depositEnabled: true, depositAmountCents: 50 },
+        ],
+        [
+          "depositEnabled true with depositAmountCents = null",
+          { depositEnabled: true, depositAmountCents: null },
+        ],
+        [
+          "depositEnabled true with depositType = null",
+          { depositEnabled: true, depositType: null },
+        ],
+        ["INT4 overflow depositAmountCents", { depositAmountCents: 2_147_483_648 }],
+        ["freeCancellationHours > 168", { freeCancellationHours: 200 }],
+        ["lateCancellationFeePercent > 100", { lateCancellationFeePercent: 110 }],
+        ["noShowFeePercent < 0", { noShowFeePercent: -10 }],
+        ["unknown depositType", { depositType: "invalid" }],
+      ])("returns 400 for invalid deposit policy: %s (#12867)", async (_label, payload) => {
+        const response = await app.inject({
+          method: "PATCH",
+          url: `${VENUES_PATH}/venue-123`,
+          headers: { "x-auth-bypass": "true" },
+          payload,
+        });
+
+        expect(response.statusCode).toBe(400);
+        expect(venueService.update).not.toHaveBeenCalled();
+      });
+
+      it.each([
+        [
+          "enabling deposits when stored venue has no type or amount",
+          { ...mockVenue, depositEnabled: false, depositType: null, depositAmountCents: null },
+          { depositEnabled: true },
+        ],
+        [
+          "lowering amount below 100 while deposits stay enabled",
+          {
+            ...mockVenue,
+            depositEnabled: true,
+            depositType: "flat" as const,
+            depositAmountCents: 2500,
+          },
+          { depositAmountCents: 50 },
+        ],
+        [
+          "clearing amount to null while deposits stay enabled",
+          {
+            ...mockVenue,
+            depositEnabled: true,
+            depositType: "flat" as const,
+            depositAmountCents: 2500,
+          },
+          { depositAmountCents: null },
+        ],
+        [
+          "clearing depositType to null while deposits stay enabled",
+          {
+            ...mockVenue,
+            depositEnabled: true,
+            depositType: "flat" as const,
+            depositAmountCents: 2500,
+          },
+          { depositType: null },
+        ],
+      ])(
+        "returns 400 for partial PATCH violating merged deposit invariant: %s (#12867)",
+        async (_label, storedVenue, payload) => {
+          vi.mocked(venueService.getById).mockResolvedValueOnce(storedVenue);
+
+          const response = await app.inject({
+            method: "PATCH",
+            url: `${VENUES_PATH}/venue-123`,
+            headers: { "x-auth-bypass": "true" },
+            payload,
+          });
+
+          expect(response.statusCode).toBe(400);
+          expect(venueService.update).not.toHaveBeenCalled();
+        }
+      );
+
+      it("allows partial PATCH enabling deposits when stored venue already has valid type and amount (#12867)", async () => {
+        const stored = {
+          ...mockVenue,
+          depositEnabled: false,
+          depositType: "flat" as const,
+          depositAmountCents: 2500,
+        };
+        vi.mocked(venueService.getById).mockResolvedValueOnce(stored);
+        vi.mocked(venueService.update).mockResolvedValueOnce({ ...stored, depositEnabled: true });
+
+        const response = await app.inject({
+          method: "PATCH",
+          url: `${VENUES_PATH}/venue-123`,
+          headers: { "x-auth-bypass": "true" },
+          payload: { depositEnabled: true },
+        });
+
+        expect(response.statusCode).toBe(200);
+        expect(venueService.update).toHaveBeenCalledWith("venue-123", { depositEnabled: true });
+      });
+
       it("returns 400 when an open day has an empty time (#7583)", async () => {
         const response = await app.inject({
           method: "PATCH",

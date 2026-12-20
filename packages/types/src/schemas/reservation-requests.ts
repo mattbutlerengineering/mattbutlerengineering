@@ -21,7 +21,7 @@ import { z } from "zod";
 import { OccasionSchema, SeatingPreferenceSchema, ReservationStatusSchema } from "./reservation.js";
 import { TableStatusSchema, TableShapeMetadataSchema, TableFeaturesSchema } from "./floor-plan.js";
 import { FloorMaterialSchema } from "./floor-plan-section.js";
-import { VenueProfileSchema, VenueThemeSchema } from "./venue.js";
+import { DepositTypeSchema, VenueProfileSchema, VenueThemeSchema } from "./venue.js";
 import { ServiceDateSchema } from "./availability-config.js";
 
 /** Arbitrary JSON object payload (derives to a bare `{ type: "object" }`). */
@@ -36,6 +36,9 @@ const JsonObjectSchema = z.record(z.string(), z.unknown());
  * rest of the blob through the parse.
  */
 export const TONIGHT_NOTE_MAX_LENGTH = 200;
+
+/** Upper bound on deposit amount in minor units (safely within Postgres INT4). */
+export const MAX_DEPOSIT_AMOUNT_CENTS = 100_000_000;
 
 const VenueSettingsBodySchema = z.looseObject({
   profile: VenueProfileSchema.optional(),
@@ -527,6 +530,32 @@ export const UpdateVenueBodySchema = z
     operatingHours: JsonObjectSchema.nullable().optional(),
     settings: VenueSettingsBodySchema.nullable().optional(),
     guestTableChoice: z.boolean().optional(),
+    depositEnabled: z.boolean().optional(),
+    depositType: DepositTypeSchema.nullable().optional(),
+    depositAmountCents: z.number().int().min(0).max(MAX_DEPOSIT_AMOUNT_CENTS).nullable().optional(),
+    freeCancellationHours: z.number().int().min(0).max(168).nullable().optional(),
+    lateCancellationFeePercent: z.number().int().min(0).max(100).nullable().optional(),
+    noShowFeePercent: z.number().int().min(0).max(100).nullable().optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.depositEnabled === true && data.depositType === null) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["depositType"],
+        message: "Deposit type is required when deposits are enabled",
+      });
+    }
+    if (
+      data.depositEnabled === true &&
+      data.depositAmountCents !== undefined &&
+      (data.depositAmountCents === null || data.depositAmountCents < 100)
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["depositAmountCents"],
+        message: "Deposit amount must be at least 100 cents when deposits are enabled",
+      });
+    }
   })
   .describe("Fields to update");
 
