@@ -13,6 +13,7 @@ const tx = {
     update: vi.fn(),
     updateMany: vi.fn(),
   },
+  reservation: { findFirst: vi.fn() },
   table: { findMany: vi.fn() },
 };
 
@@ -290,15 +291,17 @@ describe("eventProposalService.reissueLink", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     tx.eventRequest.findFirst.mockResolvedValue({ ...request, status: "PROPOSED" });
-    tx.eventProposal.findFirst.mockResolvedValue(row({ status: "SENT" }));
+    tx.eventProposal.findFirst.mockResolvedValue(row({ status: "SENT", eventId: null }));
     tx.eventProposal.updateMany.mockResolvedValue({ count: 1 });
-    tx.eventProposal.findUniqueOrThrow.mockResolvedValue(row({ status: "SENT" }));
+    tx.eventProposal.findUniqueOrThrow.mockResolvedValue(row({ status: "SENT", eventId: null }));
+    tx.reservation.findFirst.mockResolvedValue(null);
     tx.table.findMany.mockResolvedValue(tables);
   });
 
-  it("rotates tokenHash and returns a fresh link for a SENT proposal", async () => {
+  it("locks the proposal FOR UPDATE, rotates tokenHash, and returns a fresh link for a SENT proposal", async () => {
     const result = await eventProposalService.reissueLink("v1", "evr-1", "evp-1");
     expect(result.ok).toBe(true);
+    expect(tx.$queryRaw).toHaveBeenCalledTimes(1);
     if (!result.ok) return;
     const token = result.link.split("/p/")[1] ?? "";
     expect(token.length).toBeGreaterThanOrEqual(32);
@@ -306,8 +309,21 @@ describe("eventProposalService.reissueLink", () => {
     expect(data.tokenHash).toBe(createHash("sha256").update(token).digest("hex"));
   });
 
+  it("refuses rotation when a guest has an active acceptance hold in flight", async () => {
+    tx.eventProposal.findUniqueOrThrow.mockResolvedValueOnce(
+      row({ status: "SENT", eventId: "evt_live" })
+    );
+    tx.reservation.findFirst.mockResolvedValueOnce({ id: "res-hold-1" });
+
+    expect(await eventProposalService.reissueLink("v1", "evr-1", "evp-1")).toEqual({
+      ok: false,
+      reason: "acceptance_in_progress",
+    });
+    expect(tx.eventProposal.updateMany).not.toHaveBeenCalled();
+  });
+
   it("refuses non-SENT proposals", async () => {
-    tx.eventProposal.findFirst.mockResolvedValue(row({ status: "DRAFT" }));
+    tx.eventProposal.findUniqueOrThrow.mockResolvedValueOnce(row({ status: "DRAFT" }));
     expect(await eventProposalService.reissueLink("v1", "evr-1", "evp-1")).toEqual({
       ok: false,
       reason: "not_sent",

@@ -5731,7 +5731,9 @@
         "ACCEPTED": "Acceptée",
         "DECLINED": "Refusée",
         "EXPIRED": "Expirée"
-      }
+      },
+      "generateNewLink": "Générer un nouveau lien",
+      "reissueHint": "La génération d’un nouveau lien remplace le précédent."
     },
     "buildProposal": "Créer une proposition",
     "pipeline": {

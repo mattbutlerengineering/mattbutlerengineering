@@ -147,4 +147,13 @@ describe("getProposalPublicView", () => {
     const result = await getProposalPublicView(TOKEN, NOW);
     expect(result.kind === "ok" && result.view.status).toBe("ACCEPTED");
   });
+
+  it("never mixes proposal.startTime with request.endTime when proposal.endTime is null", async () => {
+    tx.eventProposal.findFirst.mockResolvedValue(proposal({ startTime: "19:00", endTime: null }));
+    const result = await getProposalPublicView(TOKEN, NOW);
+    expect(result.kind).toBe("ok");
+    if (result.kind !== "ok") return;
+    expect(result.view.startTime).toBe("19:00");
+    expect(result.view.endTime).toBeNull();
+  });
 });

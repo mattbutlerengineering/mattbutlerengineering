@@ -2553,6 +2553,96 @@ describe("DepositService", () => {
       expect(mockEventDb.create).not.toHaveBeenCalled();
     });
   });
+
+  describe("markCaptured and refundCaptured (#12878)", () => {
+    it("handles concurrent payment_intent.succeeded deliveries cleanly when hold() sees already-applied row", async () => {
+      mockDepositDb.findUnique
+        .mockResolvedValueOnce(makeDeposit({ status: "pending" }))
+        .mockResolvedValueOnce(makeDeposit({ status: "applied" }))
+        .mockResolvedValueOnce(makeDeposit({ status: "applied" }));
+
+      const changed = await depositService.markCaptured("dep-123", "pi_auto_1");
+
+      expect(changed).toBe(false);
+      expect(mockDepositDb.updateMany).not.toHaveBeenCalled();
+    });
+
+    it("refundCaptured returns early when postCaptureRefundCents already covers targetCents", async () => {
+      mockDepositDb.findUnique.mockResolvedValueOnce(
+        makeDeposit({
+          status: "applied",
+          amountCents: 5000,
+          postCaptureRefundCents: 5000,
+          stripePaymentIntentId: "pi_auto_1",
+        })
+      );
+
+      const res = await depositService.refundCaptured("dep-123");
+
+      expect(res).toEqual({ refundedCents: 0 });
+      expect(mockStripe.findDepositRefund).not.toHaveBeenCalled();
+      expect(mockStripe.createPartialRefund).not.toHaveBeenCalled();
+    });
+
+    it("refundCaptured checks Stripe ground truth so redelivered hold-loss webhooks past 24h TTL never double-refund", async () => {
+      const applied = makeDeposit({
+        status: "applied",
+        amountCents: 5000,
+        postCaptureRefundCents: null,
+        stripePaymentIntentId: "pi_auto_1",
+      });
+      mockDepositDb.findUnique
+        .mockResolvedValueOnce(applied)
+        .mockResolvedValueOnce(applied)
+        .mockResolvedValueOnce({ ...applied, postCaptureRefundCents: 5000 });
+      mockStripe.findDepositRefund.mockResolvedValueOnce(null);
+      mockStripe.getChargeAmounts.mockResolvedValueOnce({
+        capturedCents: 5000,
+        refundedCents: 5000,
+      });
+      mockDepositDb.updateMany.mockResolvedValueOnce({ count: 1 });
+
+      const res = await depositService.refundCaptured("dep-123");
+
+      expect(res).toEqual({ refundedCents: 0 });
+      expect(mockStripe.createPartialRefund).not.toHaveBeenCalled();
+    });
+
+    it("refundCaptured caps refund at remaining refundable charge amount and records postCaptureRefundCents", async () => {
+      const applied = makeDeposit({
+        status: "applied",
+        amountCents: 5000,
+        postCaptureRefundCents: null,
+        stripePaymentIntentId: "pi_auto_1",
+      });
+      mockDepositDb.findUnique
+        .mockResolvedValueOnce(applied)
+        .mockResolvedValueOnce(applied)
+        .mockResolvedValueOnce({ ...applied, postCaptureRefundCents: 5000 });
+      mockStripe.findDepositRefund.mockResolvedValueOnce(null);
+      mockStripe.getChargeAmounts.mockResolvedValueOnce({
+        capturedCents: 5000,
+        refundedCents: 0,
+      });
+      mockStripe.countFailedDepositRefunds.mockResolvedValueOnce(0);
+      mockStripe.createPartialRefund.mockResolvedValueOnce({
+        id: "re_auto_1",
+        status: "succeeded",
+        amount: 5000,
+      });
+      mockDepositDb.updateMany.mockResolvedValueOnce({ count: 1 });
+
+      const res = await depositService.refundCaptured("dep-123", 5000, "cancelRefund");
+
+      expect(res).toEqual({ refundedCents: 5000 });
+      expect(mockStripe.createPartialRefund).toHaveBeenCalledWith(
+        "pi_auto_1",
+        5000,
+        "dep-123",
+        "dep-123:cancelRefund:5000"
+      );
+    });
+  });
 });
 
 describe("calculateDepositAmount", () => {

@@ -141,6 +141,10 @@ function ProposalPageContent() {
     setAwaiting(true);
     void refetch();
   };
+  const reloadWithoutPolling = () => {
+    setAwaiting(false);
+    void refetch();
+  };
 
   useDocumentTitle(
     data
@@ -274,6 +278,7 @@ function ProposalPageContent() {
           onAccept={() => api.reservations.acceptProposal(token)}
           onDecline={(note) => api.reservations.declineProposal(token, note)}
           onSettled={settle}
+          onDeclined={reloadWithoutPolling}
         />
         {awaiting && data.status === "SENT" ? (
           <Alert variant="info" title={t("alertTitle.depositConfirming")}>
@@ -308,6 +313,7 @@ function ProposalOutcome({
   onAccept,
   onDecline,
   onSettled,
+  onDeclined,
 }: {
   data: ProposalData;
   timeRange: string | null;
@@ -316,6 +322,7 @@ function ProposalOutcome({
   onAccept: () => Promise<ProposalAcceptResult>;
   onDecline: (note?: string) => Promise<ProposalDeclineResult>;
   onSettled: () => void;
+  onDeclined: () => void;
 }) {
   const { t } = useTranslation();
   if (data.status === "ACCEPTED") {
@@ -361,7 +368,14 @@ function ProposalOutcome({
       </Alert>
     );
   }
-  return <ProposalAccept onAccept={onAccept} onDecline={onDecline} onSettled={onSettled} />;
+  return (
+    <ProposalAccept
+      onAccept={onAccept}
+      onDecline={onDecline}
+      onSettled={onSettled}
+      onDeclined={onDeclined}
+    />
+  );
 }
 
 ProposalPage.displayName = "ProposalPage";

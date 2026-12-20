@@ -23,11 +23,12 @@ interface Failure {
   detail: string;
   raw?: string;
   retryable: boolean;
+  action: "accept" | "decline";
 }
 
-function failureOf(err: unknown, t: TFunction): Failure {
+function failureOf(err: unknown, t: TFunction, action: "accept" | "decline"): Failure {
   const { detail, raw, retryable } = describeApiError(err, t);
-  return { detail, raw, retryable };
+  return { detail, raw, retryable, action };
 }
 
 type PaymentDue = Extract<ProposalAcceptResult, { status: "PAYMENT_REQUIRED" }>;
@@ -37,12 +38,19 @@ export interface ProposalAcceptProps {
   onAccept: () => Promise<ProposalAcceptResult>;
   /** Declines or requests changes on the proposal (`api.reservations.declineProposal`). */
   onDecline?: (note?: string) => Promise<ProposalDeclineResult>;
-  /** The proposal may have changed (accepted, declined, expired, deposit sent): reload it. */
+  /** The proposal may have changed via acceptance/payment: reload and poll for webhook settlement. */
   onSettled: () => void;
+  /** The proposal was declined or already settled externally: reload without deposit polling. */
+  onDeclined?: () => void;
 }
 
 /** Accept & pay (or decline / request changes) for a Big Table proposal (#11814, #12878). */
-export function ProposalAccept({ onAccept, onDecline, onSettled }: ProposalAcceptProps) {
+export function ProposalAccept({
+  onAccept,
+  onDecline,
+  onSettled,
+  onDeclined,
+}: ProposalAcceptProps) {
   const { t } = useTranslation();
   const [busy, setBusy] = useState(false);
   const [due, setDue] = useState<PaymentDue | null>(null);
@@ -62,12 +70,14 @@ export function ProposalAccept({ onAccept, onDecline, onSettled }: ProposalAccep
       const status = err instanceof ApiClientError ? err.statusCode : 0;
       if (status === 410) onSettled();
       else if (status === 409) {
-        setError({ detail: t("proposalPage.acceptConflict"), retryable: false });
-      } else setError(failureOf(err, t));
+        setError({ detail: t("proposalPage.acceptConflict"), retryable: false, action: "accept" });
+      } else setError(failureOf(err, t, "accept"));
     } finally {
       setBusy(false);
     }
   }, [onAccept, onSettled, t]);
+
+  const reloadDeclined = onDeclined ?? onSettled;
 
   const submitDecline = useCallback(async () => {
     if (!onDecline) return;
@@ -75,15 +85,15 @@ export function ProposalAccept({ onAccept, onDecline, onSettled }: ProposalAccep
     setError(null);
     try {
       await onDecline(declineNote.trim() || undefined);
-      onSettled();
+      reloadDeclined();
     } catch (err) {
       const status = err instanceof ApiClientError ? err.statusCode : 0;
-      if (status === 410) onSettled();
-      else setError(failureOf(err, t));
+      if (status === 410 || status === 409) reloadDeclined();
+      else setError(failureOf(err, t, "decline"));
     } finally {
       setDeclineBusy(false);
     }
-  }, [onDecline, declineNote, onSettled, t]);
+  }, [onDecline, declineNote, reloadDeclined, t]);
 
   if (due) return <DepositForm due={due} onPaid={onSettled} />;
 
@@ -93,7 +103,11 @@ export function ProposalAccept({ onAccept, onDecline, onSettled }: ProposalAccep
         <ErrorRetryBanner
           error={error.detail}
           details={error.raw}
-          onRetry={error.retryable ? () => void accept() : undefined}
+          onRetry={
+            error.retryable
+              ? () => void (error.action === "decline" ? submitDecline() : accept())
+              : undefined
+          }
         />
       ) : null}
       {declining ? (
@@ -176,7 +190,7 @@ function CardForm({ due, onPaid }: { due: PaymentDue; onPaid: () => void }) {
       payment_method: { card },
     });
     setBusy(false);
-    if (result.error) setError(failureOf(result.error, t));
+    if (result.error) setError(failureOf(result.error, t, "accept"));
     else onPaid();
   }, [stripe, elements, due.clientSecret, onPaid, t]);
 

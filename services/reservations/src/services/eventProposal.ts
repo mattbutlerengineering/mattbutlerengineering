@@ -8,6 +8,7 @@ import type { EventProposal } from "../generated/prisma/index.js";
 import { resolveManageBaseUrl } from "../config/manage-base-url.js";
 import { prisma } from "./database.js";
 import { inVenueTransaction } from "./in-venue-transaction.js";
+import { EVENT_HOLD_MINUTES } from "./eventAccept.js";
 
 /** A sent proposal's link stops working this long after it goes out. */
 const LINK_TTL_MS = 14 * 24 * 60 * 60 * 1000;
@@ -38,7 +39,12 @@ export type ReissueProposalLinkResult =
   | ({ ok: true } & EventProposalSent)
   | {
       ok: false;
-      reason: "proposal_not_found" | "not_sent" | "request_closed" | "invalid_tables";
+      reason:
+        | "proposal_not_found"
+        | "not_sent"
+        | "acceptance_in_progress"
+        | "request_closed"
+        | "invalid_tables";
     };
 
 /** The one place a public token is hashed; only this digest is ever stored. */
@@ -197,7 +203,8 @@ export const eventProposalService = {
 
   /**
    * Rotates the public link token for an already-SENT proposal so staff can copy a working link
-   * after leaving the page without ever persisting plaintext tokens in the database.
+   * after leaving the page without ever persisting plaintext tokens in the database. Serializes
+   * with `FOR UPDATE` and refuses rotation while a guest's active payment hold is in flight.
    */
   async reissueLink(
     venueId: string,
@@ -209,7 +216,24 @@ export const eventProposalService = {
         where: { id: proposalId, requestId, venueId },
       });
       if (!found) return { ok: false, reason: "proposal_not_found" };
-      if (found.status !== "SENT") return { ok: false, reason: "not_sent" };
+
+      await tx.$queryRaw`SELECT id FROM event_proposals WHERE id = ${found.id} FOR UPDATE`;
+      const current = await tx.eventProposal.findUniqueOrThrow({ where: { id: found.id } });
+      if (current.status !== "SENT") return { ok: false, reason: "not_sent" };
+
+      if (current.eventId) {
+        const cutoff = new Date(Date.now() - EVENT_HOLD_MINUTES * 60 * 1000);
+        const activeHold = await tx.reservation.findFirst({
+          where: {
+            venueId,
+            eventId: current.eventId,
+            status: "PENDING",
+            createdAt: { gt: cutoff },
+          },
+          select: { id: true },
+        });
+        if (activeHold) return { ok: false, reason: "acceptance_in_progress" };
+      }
 
       const eventRequest = await tx.eventRequest.findFirst({ where: { id: requestId, venueId } });
       if (!eventRequest) return { ok: false, reason: "proposal_not_found" };
@@ -217,7 +241,7 @@ export const eventProposalService = {
         return { ok: false, reason: "request_closed" };
       }
 
-      const tableIds = tableIdsOf(found.arrangement);
+      const tableIds = tableIdsOf(current.arrangement);
       const activeTables = await tx.table.findMany({
         where: { id: { in: tableIds }, venueId, isActive: true },
         select: { id: true },
@@ -226,14 +250,14 @@ export const eventProposalService = {
 
       const token = randomBytes(32).toString("base64url");
       const updated = await tx.eventProposal.updateMany({
-        where: { id: found.id, venueId, status: "SENT" },
+        where: { id: current.id, venueId, status: "SENT" },
         data: {
           tokenHash: hashToken(token),
           expiresAt: new Date(Date.now() + LINK_TTL_MS),
         },
       });
       if (updated.count === 0) return { ok: false, reason: "not_sent" };
-      const row = await tx.eventProposal.findUniqueOrThrow({ where: { id: found.id } });
+      const row = await tx.eventProposal.findUniqueOrThrow({ where: { id: current.id } });
       const link = `${resolveManageBaseUrl(process.env)}/p/${token}`;
       return { ok: true, proposal: toWire(row), link };
     });

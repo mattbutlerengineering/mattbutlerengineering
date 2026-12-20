@@ -182,16 +182,25 @@ function ProposalsSection({
                       </Text>
                     </div>
                     {proposal.status === "SENT" ? (
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        disabled={reissue.isPending}
-                        onClick={() => void handleCopyLink(proposal)}
-                      >
-                        {copiedId === proposal.id
-                          ? t("events.proposal.copied")
-                          : t("events.proposal.copyLink")}
-                      </Button>
+                      <div className={styles.proposalActions}>
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          disabled={reissue.isPending}
+                          onClick={() => void handleCopyLink(proposal)}
+                        >
+                          {copiedId === proposal.id
+                            ? t("events.proposal.copied")
+                            : cachedLink
+                              ? t("events.proposal.copyLink")
+                              : t("events.proposal.generateNewLink")}
+                        </Button>
+                        {!cachedLink ? (
+                          <Text variant="caption" color="secondary">
+                            {t("events.proposal.reissueHint")}
+                          </Text>
+                        ) : null}
+                      </div>
                     ) : null}
                   </div>
                   <ul className={styles.proposalFacts}>
@@ -267,11 +276,6 @@ export function EventRequestDetailPage() {
   useEffect(() => focusAfter({ kind: "pageHeading" }), [focusAfter]);
   const { data, isLoading, error, refetch } = useEventRequest({ venueId: selectedVenueId, id });
   const { data: proposals = [] } = useEventProposals({ venueId: selectedVenueId, requestId: id });
-  const declineMutation = useDeclineEventRequest();
-  const [building, setBuilding] = useState(false);
-  const [confirmDecline, setConfirmDecline] = useState(false);
-  const [declineError, setDeclineError] = useState<string | null>(null);
-  const [sentLinks, setSentLinks] = useState<Record<string, string>>({});
 
   if (error) {
     const failure = describeApiError(error);
@@ -302,6 +306,32 @@ export function EventRequestDetailPage() {
       </div>
     );
   }
+
+  return (
+    <EventRequestDetailContent
+      key={data.id}
+      data={data}
+      proposals={proposals}
+      selectedVenueId={selectedVenueId}
+    />
+  );
+}
+
+function EventRequestDetailContent({
+  data,
+  proposals,
+  selectedVenueId,
+}: {
+  data: EventRequestSummary;
+  proposals: EventProposalSummary[];
+  selectedVenueId: string | null | undefined;
+}) {
+  const { t } = useTranslation();
+  const declineMutation = useDeclineEventRequest();
+  const [building, setBuilding] = useState(false);
+  const [confirmDecline, setConfirmDecline] = useState(false);
+  const [declineError, setDeclineError] = useState<string | null>(null);
+  const [sentLinks, setSentLinks] = useState<Record<string, string>>({});
 
   const terminal = isTerminalStatus(data.status);
   const latestProposal = proposals[0] ?? null;
@@ -356,6 +386,7 @@ export function EventRequestDetailPage() {
       ) : null}
       {building && !terminal && selectedVenueId ? (
         <ProposalBuilder
+          key={data.id}
           request={data}
           venueId={selectedVenueId}
           initialProposal={latestProposal}
@@ -365,8 +396,10 @@ export function EventRequestDetailPage() {
       <Dialog
         open={confirmDecline}
         onClose={() => {
-          setConfirmDecline(false);
-          setDeclineError(null);
+          if (!declineMutation.isPending) {
+            setConfirmDecline(false);
+            setDeclineError(null);
+          }
         }}
         title={t("events.detail.declineDialogTitle")}
         footer={

@@ -476,6 +476,35 @@ describe("eventWindow and time-windowed holds (#12878)", () => {
     expect(win.endTime.toISOString()).toBe("2027-06-16T03:00:00.000Z");
   });
 
+  it("clamps endTime past startTime on DST spring-forward gap (2027-03-14 America/New_York 02:30-03:15)", () => {
+    const date = new Date("2027-03-14T00:00:00.000Z");
+    const win = eventWindow(date, {
+      startTime: "02:30",
+      endTime: "03:15",
+      ianaTimezone: "America/New_York",
+    });
+
+    expect(win.endTime.getTime()).toBeGreaterThan(win.startTime.getTime());
+    expect(win.endTime.getTime() - win.startTime.getTime()).toBe(45 * 60_000);
+  });
+
+  it("resolves (startTime, endTime) atomically and never mixes proposal.startTime with request.endTime", async () => {
+    seed([proposal("p1", TOKEN_A, ["t1"], { startTime: "19:00", endTime: null })]);
+    state.requests[0]!.startTime = "17:00";
+    state.requests[0]!.endTime = "21:00";
+    const m = makeDeps();
+
+    const out = await acceptProposal(TOKEN_A, m.deps, NOW);
+
+    expect(out.kind).toBe("payment_required");
+    const created = state.reservations.filter((r) => r.eventId !== null);
+    expect(created).toHaveLength(1);
+    // Proposal set startTime=19:00 with null endTime -> 3h default (19:00-22:00 EST = 00:00Z-03:00Z),
+    // NOT 19:00-21:00 mixed with request.endTime.
+    expect(created[0]!.startTime.toISOString()).toBe("2027-01-16T00:00:00.000Z");
+    expect(created[0]!.endTime.toISOString()).toBe("2027-01-16T03:00:00.000Z");
+  });
+
   it("does not conflict with a same-day lunch reservation when the event is 18:00-22:00", async () => {
     seed([proposal("p1", TOKEN_A, ["t1", "t2"], { startTime: "18:00", endTime: "22:00" })]);
     // Existing lunch reservation on t1 (12:00–14:00 EST = 17:00Z–19:00Z on 2027-01-15)

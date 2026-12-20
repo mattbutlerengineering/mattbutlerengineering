@@ -172,4 +172,11 @@ describe("Owner event proposal routes", () => {
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({ data: { proposal: sent.proposal, link: sent.link } });
   });
+
+  it("maps acceptance_in_progress on reissue-link to 409", async () => {
+    signInAs("owner");
+    svc.reissueLink.mockResolvedValueOnce({ ok: false, reason: "acceptance_in_progress" });
+    const res = await post(`${URL_BASE}/evp-1/reissue-link?venueId=${VENUE}`);
+    expect(res.statusCode).toBe(409);
+  });
 });

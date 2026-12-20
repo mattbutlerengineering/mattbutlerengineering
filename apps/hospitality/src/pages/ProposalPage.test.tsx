@@ -226,6 +226,57 @@ describe("ProposalPage", () => {
     );
     expect(init.method).toBe("POST");
     expect(JSON.parse(String(init.body))).toEqual({ note: "Could we start at 7pm instead?" });
+    expect(screen.queryByText(/confirming your deposit/i)).toBeNull();
+  });
+
+  it("retries decline (and never calls accept) when clicking Retry after a failed decline", async () => {
+    mockFetch
+      .mockResolvedValueOnce(json(200, { data: proposal }))
+      .mockResolvedValueOnce(
+        json(500, { type: "about:blank", title: "Boom", status: 500, detail: "db timeout" })
+      )
+      .mockResolvedValueOnce(json(200, { data: { status: "DECLINED" } }))
+      .mockResolvedValueOnce(
+        json(200, { data: { ...proposal, status: "DECLINED", floorPlan: null, tables: [] } })
+      );
+    renderPage();
+
+    fireEvent.click(await screen.findByRole("button", { name: /decline \/ request changes/i }));
+    fireEvent.change(screen.getByLabelText(/note for the venue/i), {
+      target: { value: "Retry me" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /send response/i }));
+
+    await screen.findByRole("alert");
+    fireEvent.click(screen.getByRole("button", { name: /retry/i }));
+
+    await screen.findByText(/this proposal was declined/i);
+    const paths = mockFetch.mock.calls.map(
+      ([u]) => new URL(String(u), "http://localhost").pathname
+    );
+    expect(paths.some((p) => p.endsWith("/accept"))).toBe(false);
+    expect(paths.filter((p) => p.endsWith("/decline"))).toHaveLength(2);
+  });
+
+  it("reloads into the accepted summary when decline returns 409 (already accepted)", async () => {
+    mockFetch
+      .mockResolvedValueOnce(json(200, { data: proposal }))
+      .mockResolvedValueOnce(
+        json(409, {
+          type: "about:blank",
+          title: "Conflict",
+          status: 409,
+          detail: "already accepted",
+        })
+      )
+      .mockResolvedValueOnce(json(200, { data: { ...proposal, status: "ACCEPTED" } }));
+    renderPage();
+
+    fireEvent.click(await screen.findByRole("button", { name: /decline \/ request changes/i }));
+    fireEvent.click(screen.getByRole("button", { name: /send response/i }));
+
+    expect(await screen.findByText(/this proposal has been accepted/i)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /decline/i })).toBeNull();
   });
 
   it("shows a post-acceptance confirmation summary with venue, date, time, seats, and deposit paid", async () => {

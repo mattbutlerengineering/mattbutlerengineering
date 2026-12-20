@@ -62,6 +62,19 @@ function resolveServiceInstant(serviceDate: string, minute: number, tz: string):
  * - When called with neither times nor timezone (1-arg legacy fallback), keeps the 36-hour
  *   conservative span from UTC midnight so cross-timezone callers never under-block.
  */
+/**
+ * Resolves a `(startTime, endTime)` pair atomically: if the proposal specifies its own `startTime`,
+ * both fields come from the proposal (never mixing `proposal.startTime` with `request.endTime`).
+ */
+function resolveEventTimePair(
+  proposal: { startTime: string | null; endTime: string | null },
+  request: { startTime: string | null; endTime: string | null }
+): { startTime: string | null; endTime: string | null } {
+  return proposal.startTime != null
+    ? { startTime: proposal.startTime, endTime: proposal.endTime }
+    : { startTime: request.startTime, endTime: request.endTime };
+}
+
 export function eventWindow(
   date: Date,
   options?: EventWindowOptions
@@ -76,10 +89,13 @@ export function eventWindow(
       endMin !== null && endMin > startMin
         ? endMin
         : startMin + DEFAULT_SINGLE_TIME_DURATION_MINUTES;
-    return {
-      startTime: resolveServiceInstant(serviceDate, startMin, tz),
-      endTime: resolveServiceInstant(serviceDate, resolvedEndMin, tz),
-    };
+    const startInstant = resolveServiceInstant(serviceDate, startMin, tz);
+    let endInstant = resolveServiceInstant(serviceDate, resolvedEndMin, tz);
+    // DST spring-forward can shift a nonexistent start time past an existing end time; clamp duration.
+    if (endInstant.getTime() <= startInstant.getTime()) {
+      endInstant = new Date(startInstant.getTime() + (resolvedEndMin - startMin) * MINUTE_MS);
+    }
+    return { startTime: startInstant, endTime: endInstant };
   }
 
   if (options?.ianaTimezone) {
@@ -302,9 +318,9 @@ async function holdTables(token: string, now: Date): Promise<HoldOutcome> {
     });
     if (tables.length !== tableIds.length) return { kind: "conflict" };
 
+    const timePair = resolveEventTimePair(proposal, proposal.request);
     const window = eventWindow(proposal.request.requestedDate, {
-      startTime: proposal.startTime ?? proposal.request.startTime,
-      endTime: proposal.endTime ?? proposal.request.endTime,
+      ...timePair,
       ianaTimezone: proposal.venue.ianaTimezone,
     });
     if (await anyTableTaken(tx, tableIds, proposal.request.requestedDate, window, now)) {

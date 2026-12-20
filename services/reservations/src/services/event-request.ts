@@ -210,6 +210,9 @@ export const eventRequestService = {
     return inVenueTransaction(prisma, venueId, async (tx): Promise<DeclineRequestResult> => {
       const existing = await tx.eventRequest.findFirst({ where: { id, venueId } });
       if (!existing) return { ok: false, reason: "not_found" };
+      // Lock proposals in id order BEFORE the request row to match declineProposal/finalizeEventAccept
+      // lock ordering and avoid opposite-order deadlocks.
+      await tx.$queryRaw`SELECT id FROM event_proposals WHERE request_id = ${id} AND venue_id = ${venueId} ORDER BY id FOR UPDATE`;
       await tx.$queryRaw`SELECT id FROM event_requests WHERE id = ${id} FOR UPDATE`;
       const current = await tx.eventRequest.findUniqueOrThrow({ where: { id } });
 

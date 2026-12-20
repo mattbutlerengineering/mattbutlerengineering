@@ -107,13 +107,18 @@ export async function getProposalPublicView(
         })
       : null;
 
+    const timePair =
+      row.startTime != null
+        ? { startTime: row.startTime, endTime: row.endTime ?? null }
+        : { startTime: row.request.startTime ?? null, endTime: row.request.endTime ?? null };
+
     return {
       kind: "ok",
       view: {
         venue: { name: row.venue.name, slug: row.venue.slug, currencyCode: row.venue.currencyCode },
         date: row.request.requestedDate.toISOString().slice(0, 10),
-        startTime: row.startTime ?? row.request.startTime ?? null,
-        endTime: row.endTime ?? row.request.endTime ?? null,
+        startTime: timePair.startTime,
+        endTime: timePair.endTime,
         status,
         seatCount: row.seatCount,
         pricePerHeadCents: row.pricePerHeadCents,

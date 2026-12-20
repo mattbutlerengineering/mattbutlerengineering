@@ -459,6 +459,44 @@ describe("POST /api/v1/stripe/webhook", () => {
     );
   });
 
+  it("handles redelivered automatic-capture payment_intent.succeeded idempotently when already applied (#12878)", async () => {
+    const mockEvent = {
+      type: "payment_intent.succeeded",
+      data: { object: { id: "pi_auto_evt_2", capture_method: "automatic" } },
+    };
+    const appliedDeposit = {
+      id: "dep_evt_2",
+      reservationId: "res_evt_2",
+      holdId: null,
+      amountCents: 50000,
+      currency: "usd",
+      status: "applied",
+      stripePaymentIntentId: "pi_auto_evt_2",
+      stripeCustomerId: null,
+      heldAt: new Date(),
+      appliedAt: new Date(),
+      refundedAt: null,
+      forfeitedAt: null,
+      postCaptureRefundCents: null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    mockDepositFindFirst.mockResolvedValueOnce(appliedDeposit);
+
+    const response = await app.inject({
+      method: "POST",
+      url: "/api/v1/stripe/webhook",
+      payload: Buffer.from(JSON.stringify(mockEvent)),
+      headers: {
+        "content-type": "application/json",
+        "stripe-signature": signFor(JSON.stringify(mockEvent)),
+      },
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(mockDepositUpdateMany).not.toHaveBeenCalled();
+  });
+
   it("returns 200 for charge.refunded with payment_intent as string id and calls depositService.refund", async () => {
     const mockEvent = {
       type: "charge.refunded",

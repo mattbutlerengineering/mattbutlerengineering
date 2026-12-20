@@ -119,7 +119,7 @@ describe("EventRequestDetailPage", () => {
     expect(screen.getByText("proposal-builder")).toBeInTheDocument();
   });
 
-  it("displays existing proposals with status badge and lets staff copy a shareable link", async () => {
+  it("displays existing proposals with status badge and lets staff explicitly generate a new shareable link", async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", {
       value: { writeText },
@@ -138,8 +138,11 @@ describe("EventRequestDetailPage", () => {
     expect(screen.getByText("Sent")).toBeInTheDocument();
     expect(screen.getByText(/\$95\.00 \/ guest/)).toBeInTheDocument();
     expect(screen.getByText(/\$500\.00 deposit/)).toBeInTheDocument();
+    expect(
+      screen.getByText("Generating a new link replaces the previous one.")
+    ).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole("button", { name: "Copy link" }));
+    await userEvent.click(screen.getByRole("button", { name: "Generate new link" }));
 
     await waitFor(() =>
       expect(reissueLink).toHaveBeenCalledWith({
@@ -150,6 +153,9 @@ describe("EventRequestDetailPage", () => {
     );
     expect(writeText).toHaveBeenCalledWith("https://x.test/p/reissued-token");
     expect(await screen.findByRole("button", { name: "Copied" })).toBeInTheDocument();
+    expect(
+      screen.queryByText("Generating a new link replaces the previous one.")
+    ).not.toBeInTheDocument();
   });
 
   it("lets staff decline an open request via confirmation dialog", async () => {

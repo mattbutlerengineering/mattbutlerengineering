@@ -72,6 +72,12 @@ const REISSUE_FAILURES = {
     title: "Conflict",
     detail: "Only a sent proposal can have its link reissued",
   },
+  acceptance_in_progress: {
+    code: 409,
+    title: "Conflict",
+    detail:
+      "A guest is currently completing payment on the existing link; try again in a few minutes",
+  },
   request_closed: SEND_FAILURES.request_closed,
   invalid_tables: SAVE_FAILURES.invalid_tables,
 } as const;

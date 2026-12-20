@@ -200,7 +200,9 @@ function NewEventInquiryDialog({ open, venueId, onClose }: NewEventInquiryDialog
   return (
     <Dialog
       open={open}
-      onClose={handleClose}
+      onClose={() => {
+        if (!createRequest.isPending) handleClose();
+      }}
       title={t("events.newInquiry.title")}
       footer={
         <Stack direction="row" gap="sm" justify="end">
