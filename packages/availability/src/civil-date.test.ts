@@ -47,6 +47,8 @@ describe.each(["UTC", "America/Los_Angeles", "Asia/Kolkata"])("civil dates with 
     for (const [date, n, expected] of ADD_DAYS_CASES) {
       expect(addDays(date, n), `${date} + ${n}`).toBe(expected);
     }
+    // Callers rely on addDays(d, 0) === d to reject rolled-over non-calendar dates.
+    expect(addDays("2027-02-29", 0)).toBe("2027-03-01");
   });
 });
 
@@ -69,5 +71,13 @@ describe("weekdayIndexOf", () => {
     expect(weekdayIndexOf("2026-10-25")).toBe(0);
     expect(weekdayIndexOf("2026-10-26")).toBe(1);
     expect(weekdayIndexOf("2026-10-31")).toBe(6);
+  });
+
+  it("agrees with Date.UTC getUTCDay across multi-year leap boundaries", () => {
+    let d = "2020-01-01";
+    for (let i = 0; i < 4000; i += 1) {
+      expect(weekdayIndexOf(d), d).toBe(new Date(`${d}T00:00:00Z`).getUTCDay());
+      d = addDays(d, 1);
+    }
   });
 });

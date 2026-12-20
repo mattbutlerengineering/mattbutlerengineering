@@ -36,12 +36,12 @@ const toMinutes = (time: string): number => {
   return hours! * 60 + minutes!;
 };
 
-function createDateTimeFromMinutes(dateStr: string, minutes: number, timezone: string): Date {
-  const hours = Math.floor(minutes / 60);
-  const mins = minutes % 60;
-  const localIso = `${dateStr}T${String(hours).padStart(2, "0")}:${String(mins).padStart(2, "0")}:00`;
-  const utcGuess = new Date(localIso + "Z");
-  const parts = new Intl.DateTimeFormat("en-US", {
+const oracleFormatters = new Map<string, Intl.DateTimeFormat>();
+
+function oracleFormatterFor(timezone: string): Intl.DateTimeFormat {
+  const cached = oracleFormatters.get(timezone);
+  if (cached) return cached;
+  const created = new Intl.DateTimeFormat("en-US", {
     timeZone: timezone,
     year: "numeric",
     month: "2-digit",
@@ -50,9 +50,25 @@ function createDateTimeFromMinutes(dateStr: string, minutes: number, timezone: s
     minute: "2-digit",
     second: "2-digit",
     hour12: false,
-  }).formatToParts(utcGuess);
-  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? "0";
-  const tzTotalMin = parseInt(get("hour"), 10) * 60 + parseInt(get("minute"), 10);
+  });
+  oracleFormatters.set(timezone, created);
+  return created;
+}
+
+function createDateTimeFromMinutes(dateStr: string, minutes: number, timezone: string): Date {
+  const hours = Math.floor(minutes / 60);
+  const mins = minutes % 60;
+  const localIso = `${dateStr}T${String(hours).padStart(2, "0")}:${String(mins).padStart(2, "0")}:00`;
+  const utcGuess = new Date(localIso + "Z");
+  const parts = oracleFormatterFor(timezone).formatToParts(utcGuess);
+  let hourStr = "0";
+  let minuteStr = "0";
+  for (let i = 0; i < parts.length; i += 1) {
+    const p = parts[i]!;
+    if (p.type === "hour") hourStr = p.value;
+    else if (p.type === "minute") minuteStr = p.value;
+  }
+  const tzTotalMin = parseInt(hourStr, 10) * 60 + parseInt(minuteStr, 10);
   const utcTotalMin = utcGuess.getUTCHours() * 60 + utcGuess.getUTCMinutes();
   let offsetMin = tzTotalMin - utcTotalMin;
   if (offsetMin > 720) offsetMin -= 1440;

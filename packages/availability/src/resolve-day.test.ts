@@ -1,7 +1,12 @@
 import type { AvailabilityConfig, ScheduleAssignment, ScheduleService } from "@mbe/types";
 import { describe, expect, it } from "vitest";
 import { serviceDayInstant } from "./instant.js";
-import { resolveDay, resolveDaySummary, type AvailabilitySnapshot } from "./resolve-day.js";
+import {
+  createDayResolver,
+  resolveDay,
+  resolveDaySummary,
+  type AvailabilitySnapshot,
+} from "./resolve-day.js";
 
 const TZ = "America/Los_Angeles";
 
@@ -238,6 +243,13 @@ describe("resolveDay — DST weekends", () => {
     for (const date of ["2027-03-13", "2027-03-14", "2027-03-15"]) {
       const { explanation: _explanation, ...expected } = resolveDay(late, date);
       expect(resolveDaySummary(late, date)).toEqual(expected);
+    }
+  });
+
+  it("createDayResolver matches resolveDaySummary across dates", () => {
+    const resolve = createDayResolver(late);
+    for (const date of ["2027-03-13", "2027-03-14", "2027-03-15", "2026-10-31"]) {
+      expect(resolve(date)).toEqual(resolveDaySummary(late, date));
     }
   });
 });

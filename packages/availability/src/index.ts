@@ -25,6 +25,7 @@ export type {
   LayerTonight,
 } from "./layer-detail.js";
 export {
+  createDayResolver,
   resolveDay,
   resolveDaySummary,
   type AvailabilitySnapshot,
