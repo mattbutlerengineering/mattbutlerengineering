@@ -30,9 +30,9 @@
       "limit": "500 kB"
     },
     {
-      "name": "Hospitality Startup Runtime (host brand, locales, i18n runtime and the en-US catalog; split out of index-*.js at #12469, preloaded with it; the old query-* chunk folded into index-* in the same reshuffle; 51.2 kB measured locally, limit 53 kB; raised to 54 kB with deposit policy copy, #12877 slot-alert notify & claim i18n keys, and #12879 NightSummary attribution and LapsingGuests auto win-back i18n keys; raised to 54.5 kB with #12870 SetupIntent card-on-file & PaymentElement i18n keys; raised to 55.5 kB after merging Big Table v2 event/proposal lifecycle copy at #12878; raised to 56 kB with #10483 floorPlan.combinations.* i18n keys)",
+      "name": "Hospitality Startup Runtime (host brand, locales, i18n runtime and the en-US catalog; split out of index-*.js at #12469, preloaded with it; the old query-* chunk folded into index-* in the same reshuffle; 51.2 kB measured locally, limit 53 kB; raised to 54 kB with deposit policy copy, #12877 slot-alert notify & claim i18n keys, and #12879 NightSummary attribution and LapsingGuests auto win-back i18n keys; raised to 54.5 kB with #12870 SetupIntent card-on-file & PaymentElement i18n keys; raised to 55.5 kB after merging Big Table v2 event/proposal lifecycle copy at #12878; raised to 56 kB with #10483 floorPlan.combinations.* i18n keys; raised to 56.5 kB with #12957/#12946 Venue Knowledge Base i18n keys, 56.02 kB brotlied measured in CI)",
       "path": "dist/assets/runtime-*.js",
-      "limit": "56 kB"
+      "limit": "56.5 kB"
     },
     {
       "name": "Hospitality App (CSS)",
