@@ -6,13 +6,14 @@ import type {
   Reservation,
   Table,
   TableDisplayStatus,
+  TableStatus,
   WaitlistEntry,
 } from "@mbe/types";
 import { suggestTables } from "@mbe/availability";
 import { EmptyState, Skeleton, SkeletonGroup, Text, useToast } from "@mattbutlerengineering/rialto";
 import { useVenue } from "../contexts/VenueContext.js";
-import { useFloorPlans } from "../hooks/useFloorPlans.js";
-import { useTables } from "../hooks/useTables.js";
+import { useFloorPlanSections, useFloorPlans } from "../hooks/useFloorPlans.js";
+import { useTables, useUpdateTableStatus } from "../hooks/useTables.js";
 import { useWaitlist } from "../hooks/useWaitlist.js";
 import { useReservations } from "../hooks/useReservations.js";
 import { useSSEStatus, useTableStatuses } from "../hooks/useSSESync.js";
@@ -33,6 +34,7 @@ import { presenceName } from "../components/floor-plan/PresenceOverlay.js";
 import { FloorPlanCanvas } from "../components/floor-plan";
 import { HostStandPanel } from "../components/host-stand/HostStandPanel.js";
 import { SeatDialog } from "../components/host-stand/SeatDialog.js";
+import { TableActionDrawer } from "../components/host-stand/TableActionDrawer.js";
 import { usePickUpPlace, type PickUpEvent } from "../components/host-stand/usePickUpPlace.js";
 import { useSeatDrag, type SeatDragCancelReason } from "../components/host-stand/useSeatDrag.js";
 import { useTextGuest, type NotifyOutcome } from "../components/host-stand/useTextGuest.js";
@@ -59,8 +61,38 @@ function useMinuteClock(): Date {
   return now;
 }
 
+const TABLE_STATUS_KEYS = {
+  AVAILABLE: "floorPlan.tableStatus.available",
+  OCCUPIED: "floorPlan.tableStatus.occupied",
+  DIRTY: "floorPlan.tableStatus.dirty",
+  READY: "floorPlan.tableStatus.ready",
+} as const satisfies Record<TableStatus, string>;
+
 function tableLabel(table: Table): string {
   return table.tableNumber || table.name;
+}
+
+/** Finds the seated or closest upcoming active reservation for a table. */
+function activeReservationForTable(
+  reservations: readonly Reservation[] | undefined,
+  tableId: string,
+  now: Date
+): Reservation | null {
+  if (!reservations) return null;
+  const active = reservations.filter(
+    (r) => r.tableId === tableId && (r.status === "CONFIRMED" || r.status === "PENDING")
+  );
+  if (active.length === 0) return null;
+  const nowMs = now.getTime();
+  const current = active.find((r) => {
+    const start = Date.parse(r.startTime);
+    const end = Date.parse(r.endTime);
+    return !Number.isNaN(start) && !Number.isNaN(end) && start <= nowMs && nowMs <= end;
+  });
+  if (current) return current;
+  return [...active].sort(
+    (a, b) => Math.abs(Date.parse(a.startTime) - nowMs) - Math.abs(Date.parse(b.startTime) - nowMs)
+  )[0]!;
 }
 
 /**
@@ -120,9 +152,43 @@ export function HostStandPage() {
 
   // ── Seat by drag ───────────────────────────────────────────────────────────
   const plan = plans.data?.find((p) => p.isActive);
+  const planSections = useFloorPlanSections({
+    venueId: plan?.venueId,
+    floorPlanId: plan?.id,
+  });
+  const sectionZones = useMemo(() => {
+    const rows = new Map((planSections.data ?? []).map((row) => [row.id, row]));
+    return (plan?.layoutJson.sections ?? []).flatMap((rect) => {
+      const row = rows.get(rect.id);
+      if (!row) return [];
+      return [
+        { ...rect, name: row.name, color: row.color, floorMaterial: row.floorMaterial ?? null },
+      ];
+    });
+  }, [plan?.layoutJson.sections, planSections.data]);
+  const sectionNameById = useMemo(
+    () => new Map((planSections.data ?? []).map((row) => [row.id, row.name])),
+    [planSections.data]
+  );
   const planTables = useMemo(
     () => (tables.data ?? []).filter((table) => table.floorPlanId === plan?.id),
     [tables.data, plan?.id]
+  );
+  const updateTableStatus = useUpdateTableStatus();
+  const [selectedTableId, setSelectedTableId] = useState<string | null>(null);
+  const [tableStatusError, setTableStatusError] = useState<string | null>(null);
+  const [updatingTableStatus, setUpdatingTableStatus] = useState(false);
+  const selectedTable = useMemo(
+    () =>
+      selectedTableId
+        ? (planTables.find((candidate) => candidate.id === selectedTableId) ?? null)
+        : null,
+    [planTables, selectedTableId]
+  );
+  const selectedTableReservation = useMemo(
+    () =>
+      selectedTable ? activeReservationForTable(reservations.data, selectedTable.id, now) : null,
+    [selectedTable, reservations.data, now]
   );
   const { seat } = useSeatWaitlistEntry();
   const { text } = useTextGuest();
@@ -155,6 +221,38 @@ export function HostStandPage() {
       toast({ title: text });
     },
     [announce, toast]
+  );
+
+  const handleTableSelect = useCallback((tableId: string | null) => {
+    setTableStatusError(null);
+    setSelectedTableId(tableId);
+  }, []);
+
+  const handleTableStatusChange = useCallback(
+    async (targetTable: Table, targetStatus: TableStatus) => {
+      if (updatingTableStatus) return;
+      setUpdatingTableStatus(true);
+      setTableStatusError(null);
+      try {
+        if (targetTable.status === "DIRTY" && targetStatus === "AVAILABLE") {
+          await updateTableStatus.mutateAsync({ tableId: targetTable.id, status: "READY" });
+          await updateTableStatus.mutateAsync({ tableId: targetTable.id, status: "AVAILABLE" });
+        } else {
+          await updateTableStatus.mutateAsync({ tableId: targetTable.id, status: targetStatus });
+        }
+        tell(
+          t("hostStand.tableDrawer.statusUpdated", {
+            table: tableLabel(targetTable),
+            status: t(TABLE_STATUS_KEYS[targetStatus]),
+          })
+        );
+      } catch (err) {
+        setTableStatusError(describeApiError(err).detail);
+      } finally {
+        setUpdatingTableStatus(false);
+      }
+    },
+    [updatingTableStatus, updateTableStatus, tell, t]
   );
 
   const handleDragCancel = useCallback(
@@ -323,11 +421,14 @@ export function HostStandPage() {
   };
 
   const displayStatuses = useMemo(() => {
-    if (optimistic.size === 0) return statuses;
     const next = new Map<string, TableDisplayStatus>(statuses);
+    for (const candidate of planTables) {
+      if (candidate.status === "OCCUPIED") next.set(candidate.id, "seated");
+      else if (candidate.status === "DIRTY") next.set(candidate.id, "needs-bussing");
+    }
     for (const id of optimistic) next.set(id, "seated");
     return next;
-  }, [statuses, optimistic]);
+  }, [statuses, planTables, optimistic]);
 
   const activeParty = useMemo(() => {
     if (seatDrag.drag) return { kind: "waitlist" as const, entry: seatDrag.drag.entry };
@@ -469,8 +570,8 @@ export function HostStandPage() {
                   floorPlan={plan}
                   tables={planTables}
                   onTableMove={noop}
-                  onTableSelect={noop}
-                  selectedTableId={null}
+                  onTableSelect={handleTableSelect}
+                  selectedTableId={selectedTableId}
                   readOnly
                   tableStatuses={displayStatuses}
                   dragCandidateTableIds={seatDrag.candidateIds ?? pick.candidateIds}
@@ -480,7 +581,7 @@ export function HostStandPage() {
                   presence={presence}
                   onTableFocus={handleTableFocus}
                   isStale={isStale}
-                  sections={[]}
+                  sections={sectionZones}
                   walls={plan.layoutJson.walls}
                   suggestedTables={floorPlanSuggestions}
                 />
@@ -546,6 +647,20 @@ export function HostStandPage() {
           isStale={isStale}
           onConfirm={() => void handleConfirmArrival()}
           onClose={() => setPendingArrival(null)}
+        />
+      )}
+      {selectedTable && (
+        <TableActionDrawer
+          table={selectedTable}
+          sectionName={
+            selectedTable.sectionId ? sectionNameById.get(selectedTable.sectionId) : null
+          }
+          reservation={selectedTableReservation}
+          isUpdating={updatingTableStatus}
+          error={tableStatusError}
+          formatTime={fmt.formatTime}
+          onStatusChange={handleTableStatusChange}
+          onClose={() => handleTableSelect(null)}
         />
       )}
     </>

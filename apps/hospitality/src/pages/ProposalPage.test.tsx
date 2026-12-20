@@ -201,4 +201,27 @@ describe("ProposalPage", () => {
 
     expect(await screen.findByRole("button", { name: /try again/i })).toBeDefined();
   });
+
+  it("wraps the proposal in VenueThemeScope when the venue has a theme (#12872)", async () => {
+    mockFetch.mockResolvedValueOnce(
+      json(200, {
+        data: {
+          ...proposal,
+          venue: {
+            ...proposal.venue,
+            theme: { accent: "#7a1f3d", accentHover: "#8c2a4a", source: "manual" },
+          },
+        },
+      })
+    );
+    renderPage();
+
+    await screen.findByText("The Oak Table");
+    await waitFor(() => {
+      const main = screen.getByRole("main");
+      expect((main.parentElement as HTMLElement).style.getPropertyValue("--rialto-accent")).toBe(
+        "#7a1f3d"
+      );
+    });
+  });
 });

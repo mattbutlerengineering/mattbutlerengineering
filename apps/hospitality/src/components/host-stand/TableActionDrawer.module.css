@@ -1,0 +1,43 @@
+.content {
+  padding-block: var(--rialto-space-xs);
+}
+
+.metaRow {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--rialto-space-md);
+}
+
+.detailRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--rialto-space-md);
+}
+
+.notesBox {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rialto-space-2xs);
+  padding: var(--rialto-space-sm);
+  border-radius: var(--rialto-radius-soft);
+  background: var(--rialto-surface-recessed);
+  border: 1px solid var(--rialto-border);
+}
+
+.notesText {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--rialto-space-sm);
+}
+
+.footer {
+  display: flex;
+  justify-content: flex-end;
+}

@@ -1,26 +1,5 @@
 ## 2026-12-01
 
-**queueEfficiency:** composite 0.933 (baseline n/a) — healthy
-**Difficulty distribution:** size:m:53, size:xs:59, size:xl:14, size:s:93, size:l:22
-**Issues filed:** 0
-
-## 2026-12-01 — mbe-ui-quality
-
-- **State:** `state.mjs checkout` source `main` (ledger branch recreated from `origin/main`, nothing to merge, no conflicts).
-- **Routes:** 35 due / 34 captured / 34 audited (marketing 2, rialto-web 29, hospitality 3). Unreachable: 34 `unreachable:auth` (hospitality), 1 `unreachable:build` (`rialto-web *`, no fixture). All three app builds and capture runs exited 0.
-- **Judge:** 34 routes judged, 0 unjudged, 0 dropped tells. 3 judged findings (rialto-web `demos/auth-flow` and `demos/drivers/:id` gray-card-border, `demos/layouts` generic-hero-copy).
-- **Calibration stamp:** `failed` (claude-opus-5-5, rubric v2: agreement 0.3, 3 inversions vs pass mark 0.8 / 0). Rating pairs and record skipped. Calibration was not re-run. The plan dropped all 3 agent-built findings, as intended.
-- **Mechanical:** 0 findings (two `/gen/` links in marketing are out of inventory, so no finding).
-- **Rubric migration:** `migrate --from 1 --to 2`: nothing re-keyed, nothing retired (every r1 key already closed).
-- **Filing:** plan had 0 actions. Issues created 0 / reopened 0 / commented 0. Seeds 0. 42 ui-quality-labelled issues read, no drift.
-- **Fix PRs:** none (no `fix_pr_candidate`).
-- **P1 SLA:** 0 open P1 issues, 0 escalated.
-- **Coverage before this fire:** 100% (146/146).
-- **Seen outside the rubric (no tell fits it, so nothing was filed; a human should decide):** at 375px, the rialto-web demo cookie-consent banner squeezes its message to one word per line, and the banner overlaps form fields and buttons on `demos/login`, `signup`, `session-expired`, `auth-flow`, `drivers/*`, `teams/new`, `telemetry` and `layouts`. At 375px `components/navbar`, the navbar demo escapes its container and covers the page title.
-- No blockers, no stopped filing, no pipeline bugs.
-
-## 2026-12-01
-
 **Sensors:** 18/19 available (queueEfficiency: query failed — spawnSync ETIMEDOUT, transient; metric itself still fresh at 0.8d per metricsFreshness)
 **Regressions:** 0 detected by sensor-report, 0 issues created — but this fire's own output surfaced 2 root-causable bugs outside the sensor report, fixed per fix-protocol.md rather than ticketed
 **Fix PRs opened (mbe-learning-loop):** 1/2 — PR #10844 "fix(scripts): persist regression-tunables.json across ephemeral checkouts (mbe-learning-loop)". Root cause: `.github/regression-tunables.json` was absent from `DURABLE_OUTSIDE` in `scripts/metrics-store.mjs`, so `persist-metrics.mjs` silently dropped the threshold-tuner's own regression-threshold writes on every ephemeral checkout (same class as #4801's `auto-qa-tuning.json` fix) — found when this fire's own Step 5 tuner run left the file dirty and uncommitted. Reviewed (`reviewer` pass 9/10), handed to `reviewed-merge.yml` via the `reviewed` label; not merged by this routine.
@@ -1257,3 +1236,14 @@ A fix was written TDD (RED confirmed), committed on `fix/mbe-weekly-improve-ai-a
 **context:** median 217k tokens/worker, n=6 (prior 123k, +76%, REGRESSED) · prompt 126 KB
 
 **tooling:** nothing new
+
+## 2026-12-19 — mbe-learning-loop
+
+**Sensors:** 19/20 available (`queueEfficiency` unavailable this run: `gh-client` reports `graphql_unavailable`. Reproduced live: `gh pr list` and a basic `--search merged:>=` call both succeed via the exec→REST latch, but `fetchCommitsBatched` shells out to `gh api graphql` directly, bypassing that latch, and this session's agent-PR count in the 8-day lookback window is above `MAX_SERIAL_FALLBACK_PRS` (60), so `commitReader` deliberately rethrows `GhGraphqlUnavailableError` instead of running the slow per-PR fallback (#6549) — same conclusion as 2026-12-18's entry, confirmed again by re-deriving it from source rather than recalling it. `.metrics-data/process-metrics.jsonl` shows `available: true` every day including today because `metrics-collectors.yml`'s GitHub Actions run of `record-queue-efficiency.mjs` (real GraphQL, no CCR block) writes the authoritative row first and `upsertQueueEfficiencyRow` protects it from this session's failed attempt — so `metricsFreshness` correctly reports healthy; this is a permanent, already-documented environmental constraint, not a code bug, and it did not register as a regression). `metricsFreshness`: 0 unhealthy, every watched metric fresh. `ciHealth` 100% (14/14). `mutationScore` 98.21% PASS. `e2eStability` 0 consecutive failures (11/30 non-frontend). `acmm` L6 (81/83 criteria).
+**Sentry triage (Step 1b):** skipped — `mcp__sentry__whoami` returned "Authorization Expired"; Sentry MCP not authenticated this run.
+**Regressions:** 0 detected (empty `regressions` array in `metrics/sensor-report.json`), 0 issues created, 0 fixes needed — Step 3 and the fix-protocol had nothing to act on.
+**Verifications:** 5 checked, 2 verified (#12813, #12758 — both `ci-fix` E2E flake closures, confirmed via 100% CI pass rate on main), 0 failed/reopened, 3 skipped (#12819 `security` — no automated verifier, needs a manual `cors-audit.mjs` re-run; #12816 `audit`/ACMM — state snapshot predates the fix, cannot judge yet; #12798 `meta-improvement` — no matching verifier for its labels).
+**Skill proposals:** 0 (today is Saturday, not the Friday extraction day).
+**Threshold notes:** `verify-fixes.mjs`'s own threshold-tuner applied 1 adjustment (`ci-fix` 1.297 → 1.327, headroom). Issue-feedback rejection rates (90d, from `collect-ai-issue-feedback.mjs`) all well under the 30% loosen line (max 22% `meta-improvement`, 9 total; `ci-fix` 2%, `feature` 5%, others 0%). Fix effectiveness (last 30d, non-skip verifications) = 68/79 = 86.1% — healthy, no action.
+
+Clean run: sensor report came back healthy with an empty `regressions` array, so Step 3 (triage) and the fix-protocol had nothing to act on — no PR opened, no issue filed. Metrics persisted via `scripts/persist-metrics.mjs --routine learning-loop`.

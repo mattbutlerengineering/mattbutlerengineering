@@ -9,6 +9,9 @@ const holdService = {
   getById: vi.fn(),
   extendForPayment: vi.fn(),
 } as unknown as DomainServices["holdService"];
+const tableService = {
+  getById: vi.fn(),
+} as unknown as DomainServices["tableService"];
 
 vi.mock("../services/database.js", async () => {
   const { createMockDatabaseService } = await import("@mbe/database/testing");
@@ -94,6 +97,7 @@ beforeAll(async () => {
       depositService: depositService as unknown as DepositService,
       venueService,
       holdService,
+      tableService,
     },
     logger: false,
     payments: delegatingPayments(() => payments),
@@ -119,6 +123,7 @@ describe("POST /public/v1/venues/:slug/deposits/payment-intent for a hold", () =
     vi.mocked(rebookRequiresDeposit).mockResolvedValue(true);
     vi.mocked(venueService.getPolicyBySlug).mockResolvedValue(policy);
     vi.mocked(holdService.getById).mockResolvedValue(hold);
+    vi.mocked(tableService.getById).mockResolvedValue(null);
     vi.mocked(holdService.extendForPayment).mockResolvedValue({
       ...hold,
       expiresAt: "2026-07-15T18:10:00.000Z",
@@ -302,5 +307,93 @@ describe("POST /public/v1/venues/:slug/deposits/payment-intent for a hold", () =
 
     expect(neither.statusCode).toBe(400);
     expect(both.statusCode).toBe(400);
+  });
+
+  it("adds snapshotted hold upgradeFeeCents to the venue deposit for a paid table (#12876)", async () => {
+    vi.mocked(holdService.getById).mockResolvedValueOnce({ ...hold, upgradeFeeCents: 1500 });
+    depositService.create.mockResolvedValueOnce({ ...pendingDeposit, amountCents: 4000 });
+
+    const response = await app.inject({
+      method: "POST",
+      url: URL,
+      headers,
+      payload: { holdId: "hold-1", guestEmail: "jane@example.com" },
+    });
+
+    expect(response.statusCode).toBe(201);
+    expect(response.json().data.amountCents).toBe(4000);
+    expect(depositService.create).toHaveBeenCalledWith(
+      expect.objectContaining({ holdId: "hold-1", amountCents: 4000 })
+    );
+  });
+
+  it("charges only hold upgradeFeeCents when base venue deposit is disabled and guest is not risky (#12876)", async () => {
+    vi.mocked(venueService.getPolicyBySlug).mockResolvedValueOnce({
+      ...policy,
+      depositEnabled: false,
+      depositAmountCents: 2500,
+    });
+    vi.mocked(rebookRequiresDeposit).mockResolvedValueOnce(false);
+    vi.mocked(holdService.getById).mockResolvedValueOnce({ ...hold, upgradeFeeCents: 1500 });
+    depositService.create.mockResolvedValueOnce({ ...pendingDeposit, amountCents: 1500 });
+
+    const response = await app.inject({
+      method: "POST",
+      url: URL,
+      headers,
+      payload: { holdId: "hold-1", guestEmail: "jane@example.com" },
+    });
+
+    expect(response.statusCode).toBe(201);
+    expect(response.json().data.amountCents).toBe(1500);
+    expect(depositService.create).toHaveBeenCalledWith(
+      expect.objectContaining({ holdId: "hold-1", amountCents: 1500 })
+    );
+  });
+
+  it("charges hold upgradeFeeCents even when venue has never configured a base deposit (#12876)", async () => {
+    vi.mocked(venueService.getPolicyBySlug).mockResolvedValueOnce({
+      ...policy,
+      depositEnabled: false,
+      depositType: null,
+      depositAmountCents: null,
+    });
+    vi.mocked(rebookRequiresDeposit).mockResolvedValueOnce(false);
+    vi.mocked(holdService.getById).mockResolvedValueOnce({ ...hold, upgradeFeeCents: 2000 });
+    depositService.create.mockResolvedValueOnce({ ...pendingDeposit, amountCents: 2000 });
+
+    const response = await app.inject({
+      method: "POST",
+      url: URL,
+      headers,
+      payload: { holdId: "hold-1" },
+    });
+
+    expect(response.statusCode).toBe(201);
+    expect(response.json().data.amountCents).toBe(2000);
+  });
+
+  it("incurs zero upgrade fee for an 'Any table' hold (upgradeFeeCents: null) even if the table itself carries an upgradeFeeCents (#12876)", async () => {
+    vi.mocked(venueService.getPolicyBySlug).mockResolvedValueOnce({
+      ...policy,
+      depositEnabled: false,
+      depositAmountCents: 2500,
+    });
+    vi.mocked(rebookRequiresDeposit).mockResolvedValueOnce(false);
+    vi.mocked(holdService.getById).mockResolvedValueOnce({ ...hold, upgradeFeeCents: null });
+    vi.mocked(tableService.getById).mockResolvedValueOnce({
+      id: "table-1",
+      upgradeFeeCents: 2500,
+    } as never);
+
+    const response = await app.inject({
+      method: "POST",
+      url: URL,
+      headers,
+      payload: { holdId: "hold-1" },
+    });
+
+    expect(response.statusCode).toBe(422);
+    expect(tableService.getById).not.toHaveBeenCalled();
   });
 });

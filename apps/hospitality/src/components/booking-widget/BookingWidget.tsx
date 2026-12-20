@@ -17,6 +17,7 @@ import { LiveWaitlistConfirmation } from "./LiveWaitlistConfirmation";
 import { TimeWaitlistJoinView } from "./TimeWaitlistJoinView.js";
 import { TimeWaitlistStatusView } from "./TimeWaitlistStatusView.js";
 import { useBookingFlow } from "./useBookingFlow.js";
+import { effectiveDepositPolicy } from "./effectiveDepositPolicy.js";
 import { useMemberStatus } from "./useMemberStatus.js";
 import { useDepositCancellationTerms } from "./formatDepositCancellationTerms.js";
 import styles from "./BookingWidget.module.css";
@@ -156,13 +157,23 @@ export function BookingWidget({
     .filter((key): key is keyof typeof STEP_LABEL_KEYS => key in STEP_LABEL_KEYS)
     .map((key) => ({ label: t(STEP_LABEL_KEYS[key]) }));
 
+  const effectivePaymentConfig = effectiveDepositPolicy({
+    depositConfig: data.depositConfig,
+    venueSlug,
+    stripePublishableKey,
+    serverRequiresDeposit: data.serverRequiresBaseDeposit,
+    tableUpgradeFeeCents: data.selectedTableUpgradeFeeCents,
+    partySize: data.partySize,
+    currency: data.venueConfig?.currencyCode,
+  });
+
   // `data.depositRequired` is the final, risk-aware outcome resolved at
   // confirm time — gating on it (rather than raw depositConfig presence)
   // keeps a "configured then disabled" venue's terms hidden for bookings that
   // never actually required a deposit, while still showing them when the
   // risky-guest override applied.
   const cancellationPolicySummary = useDepositCancellationTerms(
-    data.depositRequired ? data.depositConfig : null,
+    data.depositRequired ? effectivePaymentConfig : null,
     data.partySize
   );
 
@@ -282,6 +293,7 @@ export function BookingWidget({
           partySize={data.partySize}
           notice={data.tableChoice.lostRace ? t("bookingWidget.tableChoice.lostRace") : null}
           busy={data.holdLoading}
+          venue={data.venueConfig}
           onBack={actions.goToTimeSlot}
           onChoose={(tableId) => void actions.chooseTable(tableId)}
         />
@@ -331,13 +343,13 @@ export function BookingWidget({
       )}
 
       {state === "payment" &&
-        data.depositConfig &&
+        effectivePaymentConfig &&
         data.hold &&
         venueSlug &&
         stripePublishableKey && (
           <PaymentStep
             api={api}
-            depositConfig={data.depositConfig}
+            depositConfig={effectivePaymentConfig}
             partySize={data.partySize}
             holdId={data.hold.id}
             guest={{
@@ -358,11 +370,11 @@ export function BookingWidget({
         <ConfirmationView
           reservation={data.reservation}
           depositAmountCents={
-            data.depositPaymentIntentId && data.depositConfig
-              ? quoteDeposit(data.depositConfig, data.partySize)
+            data.depositPaymentIntentId && effectivePaymentConfig
+              ? quoteDeposit(effectivePaymentConfig, data.partySize)
               : null
           }
-          depositCurrency={data.depositConfig?.currency ?? null}
+          depositCurrency={effectivePaymentConfig?.currency ?? null}
           cancellationPolicySummary={cancellationPolicySummary}
           onNewBooking={actions.resetFlow}
           cancellationUrl={

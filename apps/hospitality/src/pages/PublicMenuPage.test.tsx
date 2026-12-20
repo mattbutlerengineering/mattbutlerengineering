@@ -3,14 +3,15 @@ import { render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
-const { mockGetBySlug, mockGetPublic } = vi.hoisted(() => ({
+const { mockGetBySlug, mockGetPublicConfig, mockGetPublic } = vi.hoisted(() => ({
   mockGetBySlug: vi.fn(),
+  mockGetPublicConfig: vi.fn(),
   mockGetPublic: vi.fn(),
 }));
 
 vi.mock("../hooks/usePublicApiClient.js", () => ({
   usePublicApiClient: vi.fn(() => ({
-    venues: { getBySlug: mockGetBySlug },
+    venues: { getBySlug: mockGetBySlug, getPublicConfig: mockGetPublicConfig },
     menus: { getPublic: mockGetPublic },
   })),
 }));
@@ -87,6 +88,22 @@ describe("PublicMenuPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockGetBySlug.mockResolvedValue(venue);
+    mockGetPublicConfig.mockResolvedValue({
+      name: venue.name,
+      slug: venue.slug,
+      ianaTimezone: "America/New_York",
+      currencyCode: "USD",
+      operatingHours: null,
+      settings: {},
+      deposit: {
+        enabled: false,
+        depositType: null,
+        amountCents: null,
+        freeCancellationHours: null,
+        lateCancellationFeePercent: null,
+        noShowFeePercent: null,
+      },
+    });
   });
 
   it("renders sections and items in display order", async () => {
@@ -188,5 +205,34 @@ describe("PublicMenuPage", () => {
     mockGetPublic.mockRejectedValue(new Error("404"));
     renderPage();
     await waitFor(() => expect(screen.getByText("Menu not found")).toBeTruthy());
+  });
+
+  it("wraps the menu page in VenueThemeScope when the venue has a theme (#12872)", async () => {
+    mockGetPublic.mockResolvedValue(menu("USD"));
+    mockGetPublicConfig.mockResolvedValue({
+      name: venue.name,
+      slug: venue.slug,
+      ianaTimezone: "America/New_York",
+      currencyCode: "USD",
+      operatingHours: null,
+      settings: {},
+      deposit: {
+        enabled: false,
+        depositType: null,
+        amountCents: null,
+        freeCancellationHours: null,
+        lateCancellationFeePercent: null,
+        noShowFeePercent: null,
+      },
+      theme: { accent: "#7a1f3d", accentHover: "#8c2a4a", source: "manual" },
+    });
+    renderPage();
+    await screen.findByRole("heading", { level: 1, name: "Dinner" });
+    await waitFor(() => {
+      const main = screen.getByRole("main");
+      expect((main.parentElement as HTMLElement).style.getPropertyValue("--rialto-accent")).toBe(
+        "#7a1f3d"
+      );
+    });
   });
 });

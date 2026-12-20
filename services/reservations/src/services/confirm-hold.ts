@@ -177,7 +177,15 @@ export async function confirmHold(input: ConfirmHoldInput): Promise<ConfirmHoldR
   // guest authorised is always linked or voided, never left authorised against a booking without it.
   const holdDeposit = await prisma.deposit.findUnique({ where: { holdId } });
   const authorised = holdDeposit?.status === "held";
-  if (input.depositRequired && !authorised && hold.expiresAt >= new Date()) {
+  // Read the fee snapshotted on the hold at creation time: "Any table" holds carry null (free),
+  // and mid-checkout table price edits cannot mutate an active hold (#12876).
+  const holdUpgradeFeeCents = (hold as { upgradeFeeCents?: number | null }).upgradeFeeCents ?? 0;
+  // Public callers pass a boolean `depositRequired`; staff callers omit it (`undefined`).
+  // A paid table upgrade requires payment on public confirms even when the venue's base deposit is off (#12876).
+  const paymentRequired =
+    Boolean(input.depositRequired) ||
+    (input.depositRequired !== undefined && holdUpgradeFeeCents > 0);
+  if (paymentRequired && !authorised && hold.expiresAt >= new Date()) {
     return refused({ kind: "payment_required" });
   }
   // The deposit is visible to its venue only through the hold row (RLS), so it is voided BEFORE

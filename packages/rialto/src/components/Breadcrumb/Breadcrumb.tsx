@@ -129,6 +129,12 @@ export const Breadcrumb = forwardRef<HTMLElement, BreadcrumbProps>(
                     {item.icon && <>{item.icon} </>}
                     {item.label}
                   </a>
+                ) : !item.onClick ? (
+                  /* A parent with nowhere to go (e.g. a section): a label, not a dead control */
+                  <span className={styles.current}>
+                    {item.icon && <>{item.icon} </>}
+                    {item.label}
+                  </span>
                 ) : (
                   /* Button-style link (no href) */
                   <button type="button" className={styles.link} onClick={item.onClick}>

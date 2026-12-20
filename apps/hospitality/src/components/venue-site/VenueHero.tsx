@@ -1,10 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Text } from "@mattbutlerengineering/rialto";
+import { Button, Text } from "@mattbutlerengineering/rialto";
 import type { OperatingHours, VenueProfile } from "@mbe/types";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { directionsUrl } from "./directionsUrl.js";
-import { getOpenStatus } from "./openNow.js";
+import { getLocalWeekday, getOpenStatus } from "./openNow.js";
 import styles from "./VenueHero.module.css";
 
 const WEEK = [
@@ -34,6 +34,8 @@ export interface VenueHeroProps {
 export function VenueHero({ profile, name, operatingHours, ianaTimezone, now }: VenueHeroProps) {
   const { t } = useTranslation();
   const [tick, setTick] = useState(() => now ?? new Date());
+  const [hoursExpanded, setHoursExpanded] = useState(false);
+  const hoursListId = useId();
   // A pinned `now` (tests) stays fixed; otherwise keep the open-now chip honest on a long-lived tab.
   useEffect(() => {
     if (now) return;
@@ -86,6 +88,18 @@ export function VenueHero({ profile, name, operatingHours, ianaTimezone, now }: 
     }
   }
 
+  let todayHoursText: string | null = null;
+  if (hasHours) {
+    const today = getLocalWeekday(clock, ianaTimezone);
+    if (today) {
+      const todaySchedule = operatingHours[today];
+      const todayClosed = !todaySchedule || todaySchedule.closed === true;
+      todayHoursText = todayClosed
+        ? t("publicBooking.venue.closed")
+        : `${format.formatLocalTime(todaySchedule.open)} – ${format.formatLocalTime(todaySchedule.close)}`;
+    }
+  }
+
   return (
     <section className={styles.hero} data-testid="venue-hero">
       {identity.length > 0 ? (
@@ -94,29 +108,53 @@ export function VenueHero({ profile, name, operatingHours, ianaTimezone, now }: 
         </Text>
       ) : null}
       {description ? <Text variant="body">{description}</Text> : null}
-      {status ? <Text className={styles.status}>{status}</Text> : null}
 
       {hasHours ? (
-        <div>
-          <Text as="h2" variant="body" className={styles.hoursHeading}>
-            {t("publicBooking.venue.hours")}
-          </Text>
-          <ul className={styles.hours} aria-label={t("publicBooking.venue.hours")}>
-            {WEEK.map((day) => {
-              const d = operatingHours[day];
-              const closed = !d || d.closed === true;
-              return (
-                <li key={day} className={styles.hoursRow}>
-                  <Text>{t(`publicBooking.venue.weekdays.${day}`)}</Text>
-                  <Text>
-                    {closed
-                      ? t("publicBooking.venue.closed")
-                      : `${format.formatLocalTime(d.open)} – ${format.formatLocalTime(d.close)}`}
-                  </Text>
-                </li>
-              );
-            })}
-          </ul>
+        <div className={styles.hoursBlock}>
+          <div className={styles.hoursSummaryBar}>
+            <div className={styles.hoursSummaryText}>
+              {status ? <Text className={styles.status}>{status}</Text> : null}
+              {todayHoursText ? (
+                <Text variant="caption" color="secondary" data-testid="venue-today-hours">
+                  {t("publicBooking.venue.todayHours", { hours: todayHoursText })}
+                </Text>
+              ) : null}
+            </div>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              aria-expanded={hoursExpanded}
+              aria-controls={hoursExpanded ? hoursListId : undefined}
+              onClick={() => setHoursExpanded((prev) => !prev)}
+            >
+              {hoursExpanded
+                ? t("publicBooking.venue.hideHours")
+                : t("publicBooking.venue.showAllHours")}
+            </Button>
+          </div>
+          {hoursExpanded ? (
+            <ul
+              id={hoursListId}
+              className={styles.hours}
+              aria-label={t("publicBooking.venue.hours")}
+            >
+              {WEEK.map((day) => {
+                const d = operatingHours[day];
+                const closed = !d || d.closed === true;
+                return (
+                  <li key={day} className={styles.hoursRow}>
+                    <Text>{t(`publicBooking.venue.weekdays.${day}`)}</Text>
+                    <Text>
+                      {closed
+                        ? t("publicBooking.venue.closed")
+                        : `${format.formatLocalTime(d.open)} – ${format.formatLocalTime(d.close)}`}
+                    </Text>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : null}
         </div>
       ) : null}
 

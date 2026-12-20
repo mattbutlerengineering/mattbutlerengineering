@@ -15,22 +15,34 @@
  * Parsing and the measured payload contract live in scripts/hook-input.mjs,
  * where they are unit-tested.
  *
- * Fails OPEN — a hook helper must never deadlock editing, matching
- * .claude/hooks/secret-scan.mjs.
+ * Fails OPEN by default — a convenience helper must never deadlock editing.
+ * With `--strict` (security guards only, #12831) it fails CLOSED: an
+ * unparseable, empty or timed-out payload exits 2 with a typed BLOCK message,
+ * while a valid payload lacking the field still prints nothing and exits 0.
+ * Callers must propagate it: `FILE=$(node hook-input.mjs --strict) || exit 2`.
  */
-import { extractHookField } from "../../scripts/hook-input.mjs";
+import { extractHookField, parseHookPayload } from "../../scripts/hook-input.mjs";
 
 const STDIN_TIMEOUT_MS = 2000;
-const field = process.argv[2] || "file_path";
+const args = process.argv.slice(2);
+const strict = args.includes("--strict");
+const field = args.find((a) => a !== "--strict") || "file_path";
+
+function bail(reason) {
+  if (!strict) process.exit(0);
+  process.stderr.write(`BLOCK: hook payload unusable (${reason}); failing closed.\n`);
+  process.exit(2);
+}
 
 let input = "";
-const timeout = setTimeout(() => process.exit(0), STDIN_TIMEOUT_MS);
+const timeout = setTimeout(() => bail("stdin timeout"), STDIN_TIMEOUT_MS);
 
 process.stdin.setEncoding("utf8");
 process.stdin.on("data", (chunk) => (input += chunk));
-process.stdin.on("error", () => process.exit(0));
+process.stdin.on("error", () => bail("stdin error"));
 process.stdin.on("end", () => {
   clearTimeout(timeout);
+  if (strict && parseHookPayload(input) === null) bail("unparseable or empty payload");
   const value = extractHookField(input, field);
   if (value) process.stdout.write(value);
   process.exit(0);

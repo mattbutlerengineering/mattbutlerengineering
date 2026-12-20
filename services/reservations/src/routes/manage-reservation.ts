@@ -8,7 +8,7 @@ import { reservationNotFoundProblem } from "./load-reservation-for-manage.js";
 import { generateManageToken } from "./public-reservations.js";
 
 export const manageReservationRoutes: FastifyPluginAsync = async (fastify) => {
-  const { venueService } = fastify.services;
+  const { venueService, depositService } = fastify.services;
 
   fastify.get<{ Querystring: { token?: string } }>(
     "/public/v1/reservations/manage",
@@ -23,6 +23,15 @@ export const manageReservationRoutes: FastifyPluginAsync = async (fastify) => {
       { missing: (reply) => reply.status(404).send(reservationNotFoundProblem()) },
       async (_request, reply, { venueId, reservation }) => {
         const venue = await venueService.getById(venueId);
+        const depositRecord = await depositService.getByReservationId(reservation.id);
+        const deposit = depositRecord
+          ? {
+              status: depositRecord.status,
+              amountCents: depositRecord.amountCents,
+              currency: depositRecord.currency,
+              refundAmountCents: depositRecord.refundAmountCents ?? null,
+            }
+          : null;
         const loaded = await loadVenueCancellation(reservation, venueId);
         // The new booking belongs to the same guest, so the same email signs its
         // token ("" for a phone-only guest, like the closure notice runtime).
@@ -42,6 +51,7 @@ export const manageReservationRoutes: FastifyPluginAsync = async (fastify) => {
         return reply.status(200).send({
           data: {
             reservation: serializeManagedReservation(reservation),
+            deposit,
             venueCancellation,
             // Only a confirmed booking can signal, so only it pays for the history read.
             guestSignals:

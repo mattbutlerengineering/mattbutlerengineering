@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { EmptyState, Text } from "@mattbutlerengineering/rialto";
 import { PageHeader } from "../components/PageHeader.js";
-import { WidgetLocaleScope } from "../components/booking-widget/index.js";
+import { WidgetLocaleScope, VenueThemeScope } from "../components/booking-widget/index.js";
 import { usePublicApiClient } from "../hooks/usePublicApiClient.js";
 import { useDocumentTitle } from "../hooks/useDocumentTitle.js";
 import { PublicMenuDocument } from "./PublicMenuDocument.js";
@@ -38,6 +38,13 @@ function PublicMenusPageContent() {
   const menusQuery = useQuery({
     queryKey: ["publicMenus", venueSlug],
     queryFn: () => publicApiClient.menus.listPublic(venueSlug as string),
+    enabled: !!venueSlug,
+    retry: false,
+  });
+  // Optional extra: a failed config request leaves stock rialto, never breaks the menu page.
+  const { data: venueConfig } = useQuery({
+    queryKey: ["publicVenueConfig", venueSlug],
+    queryFn: () => publicApiClient.venues.getPublicConfig(venueSlug as string),
     enabled: !!venueSlug,
     retry: false,
   });
@@ -101,47 +108,53 @@ function PublicMenusPageContent() {
   }
 
   if (menu) {
-    return <PublicMenuDocument venueName={venue.name} menu={menu} />;
+    return (
+      <VenueThemeScope theme={venueConfig?.theme}>
+        <PublicMenuDocument venueName={venue.name} menu={menu} />
+      </VenueThemeScope>
+    );
   }
 
   return (
-    <main className={styles.page}>
-      <header className={styles.header}>
-        <PageHeader title={venue.name} description={t("publicMenu.menusHeading")} />
-      </header>
+    <VenueThemeScope theme={venueConfig?.theme}>
+      <main className={styles.page}>
+        <header className={styles.header}>
+          <PageHeader title={venue.name} description={t("publicMenu.menusHeading")} />
+        </header>
 
-      <div className={styles.content}>
-        {menus.length === 0 ? (
-          <EmptyState
-            variant="elevated"
-            heading={t("publicMenu.emptyHeading")}
-            description={t("publicMenu.emptyDescription")}
-          />
-        ) : (
-          <ul className={styles.menuList}>
-            {menus.map((listed) => (
-              <li key={listed.id}>
-                <Link className={styles.menuLink} to={`/menu/${venueSlug}/${listed.slug}`}>
-                  <Text variant="label" as="span" color="primary">
-                    {listed.name}
-                  </Text>
-                  {listed.description ? (
-                    <Text variant="body" as="p" color="secondary">
-                      {listed.description}
+        <div className={styles.content}>
+          {menus.length === 0 ? (
+            <EmptyState
+              variant="elevated"
+              heading={t("publicMenu.emptyHeading")}
+              description={t("publicMenu.emptyDescription")}
+            />
+          ) : (
+            <ul className={styles.menuList}>
+              {menus.map((listed) => (
+                <li key={listed.id}>
+                  <Link className={styles.menuLink} to={`/menu/${venueSlug}/${listed.slug}`}>
+                    <Text variant="label" as="span" color="primary">
+                      {listed.name}
                     </Text>
-                  ) : null}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
+                    {listed.description ? (
+                      <Text variant="body" as="p" color="secondary">
+                        {listed.description}
+                      </Text>
+                    ) : null}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
 
-      <footer className={styles.footer}>
-        <Text variant="caption" color="tertiary" align="center">
-          {t("publicBooking.poweredBy")}
-        </Text>
-      </footer>
-    </main>
+        <footer className={styles.footer}>
+          <Text variant="caption" color="tertiary" align="center">
+            {t("publicBooking.poweredBy")}
+          </Text>
+        </footer>
+      </main>
+    </VenueThemeScope>
   );
 }

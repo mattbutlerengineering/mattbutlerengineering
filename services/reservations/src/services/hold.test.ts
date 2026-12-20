@@ -367,6 +367,104 @@ describe("holdService", () => {
       expect(availabilityService.findBestTable).toHaveBeenCalled();
     });
 
+    it("writes upgradeFeeCents: null when auto-assigning 'Any table' even if assigned to a priced table (#12876)", async () => {
+      vi.mocked(prisma.venue.findUnique).mockResolvedValueOnce({
+        id: "venue-1",
+        settings: null,
+      } as never);
+      vi.mocked(estimateDuration).mockReturnValueOnce(90);
+      vi.mocked(availabilityService.findBestTable).mockResolvedValueOnce({
+        ...makePrismaTable(),
+        upgradeFeeCents: 2500,
+      } as never);
+
+      const createSpy = vi.fn().mockResolvedValue(makePrismaHold({ upgradeFeeCents: null }));
+      vi.mocked(prisma.$transaction).mockImplementationOnce(
+        async (fn: (tx: any) => Promise<unknown>) => {
+          const tx = {
+            $executeRawUnsafe: vi.fn().mockResolvedValue(0),
+            $executeRaw: vi.fn().mockResolvedValue(0),
+            $queryRaw: vi.fn().mockResolvedValue([ROOMY_TABLE_ROW]),
+            reservation: { findFirst: vi.fn().mockResolvedValue(null) },
+            reservationHold: {
+              findFirst: vi.fn().mockResolvedValue(null),
+              deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
+              create: createSpy,
+            },
+          };
+          return fn(tx);
+        }
+      );
+
+      const result = await holdService.create(
+        {
+          venueId: "venue-1",
+          date: "2026-05-05",
+          time: "2026-05-05T22:00:00Z",
+          partySize: 2,
+        },
+        "session-abc"
+      );
+
+      expect(result.success).toBe(true);
+      expect(createSpy).toHaveBeenCalledWith({
+        data: expect.objectContaining({ upgradeFeeCents: null }),
+      });
+      expect(ok(result).hold.upgradeFeeCents).toBeUndefined();
+    });
+
+    it("snapshots table upgradeFeeCents on the hold when tableId is explicitly requested (#12876)", async () => {
+      vi.mocked(prisma.venue.findUnique).mockResolvedValueOnce({
+        id: "venue-1",
+        settings: null,
+      } as never);
+      vi.mocked(prisma.table.findUnique)
+        .mockResolvedValueOnce({ venueId: "venue-1" } as never)
+        .mockResolvedValueOnce({
+          capacity: 4,
+          minCovers: 1,
+          maxCovers: 4,
+          upgradeFeeCents: 2500,
+        } as never);
+      vi.mocked(estimateDuration).mockReturnValueOnce(90);
+      vi.mocked(assertBookable).mockReturnValueOnce(undefined);
+
+      const createSpy = vi.fn().mockResolvedValue(makePrismaHold({ upgradeFeeCents: 2500 }));
+      vi.mocked(prisma.$transaction).mockImplementationOnce(
+        async (fn: (tx: any) => Promise<unknown>) => {
+          const tx = {
+            $executeRawUnsafe: vi.fn().mockResolvedValue(0),
+            $executeRaw: vi.fn().mockResolvedValue(0),
+            $queryRaw: vi.fn().mockResolvedValue([ROOMY_TABLE_ROW]),
+            reservation: { findFirst: vi.fn().mockResolvedValue(null) },
+            reservationHold: {
+              findFirst: vi.fn().mockResolvedValue(null),
+              deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
+              create: createSpy,
+            },
+          };
+          return fn(tx);
+        }
+      );
+
+      const result = await holdService.create(
+        {
+          venueId: "venue-1",
+          date: "2026-05-05",
+          time: "2026-05-05T22:00:00Z",
+          partySize: 2,
+          tableId: "table-1",
+        },
+        "session-abc"
+      );
+
+      expect(result.success).toBe(true);
+      expect(createSpy).toHaveBeenCalledWith({
+        data: expect.objectContaining({ upgradeFeeCents: 2500 }),
+      });
+      expect(ok(result).hold.upgradeFeeCents).toBe(2500);
+    });
+
     it("returns error when no tables available for auto-assign", async () => {
       vi.mocked(prisma.venue.findUnique).mockResolvedValueOnce({
         id: "venue-1",
