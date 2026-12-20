@@ -28,10 +28,21 @@
 import { execFileSync } from "node:child_process";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { REGEN_SOURCE_PREFIXES, REGEN_SOURCE_EXCLUDES } from "./regen-manifest.mjs";
+import { affectedFamilies } from "./regen-manifest.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, "..");
+
+/**
+ * Returns the deduplicated list of manifest family ids whose inputs intersect
+ * `changedFiles`.
+ *
+ * @param {string[]} changedFiles - File paths relative to repo root.
+ * @returns {string[]}
+ */
+export function affectedFamilyIds(changedFiles) {
+  return affectedFamilies(changedFiles).map((family) => family.id);
+}
 
 /**
  * Returns true if any file in `changedFiles` is a generated-artifact source:
@@ -39,17 +50,13 @@ const ROOT = resolve(__dirname, "..");
  *
  * Two branches:
  *   empty intersection → returns false → caller should run `pnpm regen --check`
- *   non-empty intersection → returns true → caller should run `pnpm regen` (full)
+ *   non-empty intersection → returns true → caller should run `pnpm regen` (or selective families)
  *
  * @param {string[]} changedFiles - File paths relative to repo root.
  * @returns {boolean}
  */
 export function needsFullRegen(changedFiles) {
-  return changedFiles.some(
-    (f) =>
-      REGEN_SOURCE_PREFIXES.some((prefix) => f.startsWith(prefix)) &&
-      !REGEN_SOURCE_EXCLUDES.some((re) => re.test(f))
-  );
+  return affectedFamilyIds(changedFiles).length > 0;
 }
 
 /**
@@ -86,14 +93,19 @@ export function collectChangedFiles(runGit) {
 
 // Entry point: gather the change set and print the gating decision.
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  let decision;
+  const listFamilies = process.argv.includes("--families");
   try {
     const files = collectChangedFiles((args) =>
       execFileSync("git", args, { cwd: ROOT, encoding: "utf8" })
     );
-    decision = needsFullRegen(files) ? "full" : "check";
+    const ids = affectedFamilyIds(files);
+    if (listFamilies) {
+      process.stdout.write(ids.join(",") + "\n");
+    } else {
+      process.stdout.write((ids.length > 0 ? "full" : "check") + "\n");
+    }
   } catch {
-    decision = "full"; // change set unknowable -> never hand out the fast path
+    // Change set unknowable -> fail closed to full regen.
+    process.stdout.write((listFamilies ? "all" : "full") + "\n");
   }
-  process.stdout.write(decision + "\n");
 }

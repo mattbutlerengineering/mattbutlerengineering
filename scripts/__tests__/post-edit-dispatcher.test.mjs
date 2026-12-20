@@ -263,4 +263,25 @@ describe("post-edit dispatcher behaviour", () => {
     },
     SEAM_TIMEOUT_MS
   );
+
+  it(
+    "prefers local node_modules/.bin/prettier and eslint over npx when present",
+    () => {
+      const localBin = join(sandbox, "node_modules", ".bin");
+      mkdirSync(localBin, { recursive: true });
+      stub(join(localBin, "prettier"), logCall("local-prettier"));
+      stub(join(localBin, "eslint"), logCall("local-eslint"));
+
+      const file = join(sandbox, "fast.ts");
+      writeFileSync(file, "export const x = 1;\n");
+      const result = dispatch(payloadFor(file));
+
+      expect(result.status).toBe(0);
+      const out = calls();
+      expect(out).toContain(`local-prettier --write --ignore-unknown ${file}`);
+      expect(out).toContain(`local-eslint --fix ${file}`);
+      expect(out).not.toContain("npx");
+    },
+    SEAM_TIMEOUT_MS
+  );
 });

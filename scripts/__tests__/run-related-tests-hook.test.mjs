@@ -137,6 +137,26 @@ describe("run-related-tests.sh", () => {
     expect(existsSync(fixture.argvLog)).toBe(false);
   });
 
+  it("skips per-edit vitest inside .claude/worktrees/ unless FORCE_POST_EDIT_TESTS=1", () => {
+    fixture = makeFixture({ pnpmExit: 0 });
+    const wtPkg = join(fixture.root, ".claude", "worktrees", "worker-a", "packages", "demo");
+    mkdirSync(join(wtPkg, "src"), { recursive: true });
+    writeFileSync(join(wtPkg, "package.json"), JSON.stringify({ name: "@mbe/demo" }));
+    writeFileSync(join(wtPkg, "vitest.config.ts"), "export default {};");
+    writeFileSync(join(wtPkg, "src", "foo.ts"), "export const x = 1;");
+    writeFileSync(join(wtPkg, "src", "foo.test.ts"), "// test");
+
+    const skipped = runHook(join(wtPkg, "src", "foo.ts"), fixture.bin);
+    expect(skipped.status).toBe(0);
+    expect(existsSync(fixture.argvLog)).toBe(false);
+
+    const forced = runHook(join(wtPkg, "src", "foo.ts"), fixture.bin, {
+      FORCE_POST_EDIT_TESTS: "1",
+    });
+    expect(forced.status).toBe(0);
+    expect(existsSync(fixture.argvLog)).toBe(true);
+  });
+
   it("runs a matching __tests__/<name>.test.mjs test when a .mjs script is edited", () => {
     fixture = makeFixture({ pnpmExit: 0 });
     mkdirSync(join(fixture.pkg, "__tests__"), { recursive: true });

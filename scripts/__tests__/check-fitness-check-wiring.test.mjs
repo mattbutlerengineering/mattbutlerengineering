@@ -44,6 +44,7 @@ export function collectWiringHaystack(root = ROOT) {
   const texts = [
     readFileSync(join(root, "package.json"), "utf-8"),
     readFileSync(join(root, "scripts", "run-repo-audit.mjs"), "utf-8"),
+    readFileSync(join(root, ".husky", "pre-commit"), "utf-8"),
     readFileSync(join(root, ".husky", "pre-push"), "utf-8"),
   ];
   const workflowsDir = join(root, ".github", "workflows");
