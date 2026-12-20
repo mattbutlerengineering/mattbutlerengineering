@@ -3,6 +3,8 @@ import type { Prisma } from "../generated/prisma/index.js";
 import { prisma } from "./database.js";
 import { assessMemberWindowAccess } from "./guest-reliability.js";
 import { refused, type Refused } from "./booking-refusal.js";
+import { serviceLog } from "./service-log.js";
+import { checkExperience } from "./golden-hour.js";
 import { bookSlot } from "./book-slot.js";
 import { toReservation } from "./serializers.js";
 import {
@@ -209,8 +211,19 @@ export async function confirmHold(input: ConfirmHoldInput): Promise<ConfirmHoldR
     gate: { channel: "online", bookingWindow: { member: hold.memberWindow } },
     // Re-check expiry under the lock so an expired hold never produces a
     // reservation, even if it expired between the lookup and acquiring the lock.
-    guard: async () =>
-      hold.expiresAt < new Date() ? { code: "EXPIRED", message: "Hold has expired" } : undefined,
+    guard: async (tx) => {
+      if (hold.expiresAt <= new Date()) return { code: "EXPIRED", message: "Hold has expired" };
+      if (hold.experience)
+        return checkExperience(
+          tx,
+          hold.venueId,
+          hold.experience,
+          hold.startTime,
+          hold.endTime,
+          hold.partySize
+        );
+      return undefined;
+    },
     // Every unbookable outcome (expired, conflict, gate refusal) consumes the hold.
     // The guest may have authorised a deposit for this hold: release it first, then the hold.
     onUnbookable: async (tx) => {
@@ -220,6 +233,7 @@ export async function confirmHold(input: ConfirmHoldInput): Promise<ConfirmHoldR
     write: async (tx) => {
       const reservation = await tx.reservation.create({
         data: {
+          ...(hold.experience ? { experience: hold.experience } : {}),
           date: hold.date,
           startTime: hold.startTime,
           endTime: hold.endTime,
@@ -294,6 +308,15 @@ export async function confirmHold(input: ConfirmHoldInput): Promise<ConfirmHoldR
     return refused({ kind: "unavailable", detail: "Time slot is no longer available" });
   }
 
+  if (hold.experience)
+    serviceLog().info(
+      {
+        venueId: hold.venueId,
+        time: hold.startTime.toISOString(),
+        id: (hold.experience as { id: string }).id,
+      },
+      "experience_confirmed"
+    );
   // Step 4: Map to domain type
   return { success: true, reservation: toReservation(result.value) };
 }

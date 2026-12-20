@@ -202,3 +202,5 @@ export * from "./schemas/index.js";
 
 // Endpoint definitions (one statement per endpoint's wire contract)
 export * from "./endpoints/index.js";
+
+export * from "./golden-hour.js";

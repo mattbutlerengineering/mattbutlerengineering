@@ -16,6 +16,7 @@
  * - Querystring params keep their previous `type: "string"` (routes coerce),
  *   so no behavioural change.
  */
+import { experiencesSchema } from "../golden-hour.js";
 import { z } from "zod";
 
 import { OccasionSchema, SeatingPreferenceSchema, ReservationStatusSchema } from "./reservation.js";
@@ -41,6 +42,7 @@ export const TONIGHT_NOTE_MAX_LENGTH = 200;
 export const MAX_DEPOSIT_AMOUNT_CENTS = 100_000_000;
 
 const VenueSettingsBodySchema = z.looseObject({
+  experiences: experiencesSchema.optional(),
   profile: VenueProfileSchema.optional(),
   theme: VenueThemeSchema.optional(),
   tonightNote: z
@@ -454,6 +456,7 @@ export const UpdateTableBodySchema = z
 export const UpdateTableStatusBodySchema = z
   .object({
     status: TableStatusSchema.describe("New table status"),
+    reservationId: z.string().min(1).optional(),
   })
   .describe("Table status update payload");
 
@@ -558,6 +561,7 @@ export const ListWaitlistQuerySchema = z.object({
 
 // ── Public booking widget (routes/public-*.ts) ────────────────
 export const PublicAvailabilityQuerySchema = z.object({
+  experienceId: z.string().min(1).max(64).optional(),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   partySize: z.string(),
   /** The wall-clock time the guest asked for (HH:mm). Only the no-slot ledger reads it. */
@@ -584,6 +588,8 @@ export const PublicGuestRecognitionQuerySchema = z.object({
 });
 
 export const PublicHoldBodySchema = z.object({
+  experienceId: z.string().min(1).max(64).optional(),
+  acceptedDeparture: z.string().min(1).optional(),
   date: ServiceDateSchema,
   startTime: z.string().min(1),
   // Optional because the hold's end is always derived server-side from the

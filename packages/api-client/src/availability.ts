@@ -1,5 +1,6 @@
 import type { z } from "zod";
 import type {
+  GoldenHourReport,
   TimeSlot,
   PublicAvailabilityResponse,
   PublicClosedDate,
@@ -43,6 +44,7 @@ import type {
   HolidayDecisionKind,
 } from "@mbe/types";
 import {
+  AVAILABILITY_PREFIX,
   availabilityConfigEndpoints,
   holdEndpoints,
   holidayDecisionEndpoints,
@@ -124,6 +126,13 @@ export interface PublicFloorPlanPeek {
 }
 
 export class AvailabilityClient {
+  goldenHour(venueId: string, date: string, partySize: number, live = false) {
+    return this.client.getOne<GoldenHourReport>(`${AVAILABILITY_PREFIX}/${venueId}/golden-hour`, {
+      date,
+      partySize,
+      live: String(live),
+    });
+  }
   constructor(private client: ApiClient) {}
 
   /**
@@ -171,11 +180,15 @@ export class AvailabilityClient {
    */
   async getPublicAvailability(
     slug: string,
-    params: GetVenueTimeSlotsParams
+    params: GetVenueTimeSlotsParams & { experienceId?: string }
   ): Promise<PublicAvailabilityResponse> {
     return this.client.call(publicAvailabilityEndpoints.list, {
       params: { slug },
-      query: { date: params.date, partySize: String(params.partySize) },
+      query: {
+        date: params.date,
+        partySize: String(params.partySize),
+        ...(params.experienceId ? { experienceId: params.experienceId } : {}),
+      },
     });
   }
 
@@ -628,7 +641,14 @@ export class HoldsClient {
    */
   async createForVenue(
     slug: string,
-    data: { date: string; startTime: string; partySize: number; tableId?: string }
+    data: {
+      date: string;
+      startTime: string;
+      partySize: number;
+      tableId?: string;
+      experienceId?: string;
+      acceptedDeparture?: string;
+    }
   ): Promise<{ hold: ReservationHold; sessionId: string }> {
     const response = await this.client.request<{ data: ReservationHold }>(publicHoldsPath(slug), {
       method: "POST",

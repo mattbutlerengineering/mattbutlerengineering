@@ -339,6 +339,7 @@ model Guest {
 }
 
 model Reservation {
+  experience Json?
   id                 String             @id @default(cuid())
   date               DateTime           @db.Date
   startTime          DateTime           @map("start_time")
@@ -548,6 +549,7 @@ model TimeWaitlistEntry {
 }
 
 model ReservationHold {
+  experience Json?
   id        String   @id @default(cuid())
   venueId   String   @map("venue_id")
   venue     Venue    @relation(fields: [venueId], references: [id])

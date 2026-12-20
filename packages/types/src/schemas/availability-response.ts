@@ -23,6 +23,7 @@ export const SlotServiceSchema = z.object({
 });
 
 export const TimeSlotSchema = z.object({
+  experience: z.object({ id: z.string(), name: z.string(), end: z.string() }).optional(),
   time: z.string(),
   available: z.boolean(),
   tables: z.array(AvailableTableSchema).optional(),
@@ -62,6 +63,7 @@ export const PublicAvailabilityDatesResponseSchema = z.object({
 /** `GET /public/v1/venues/:slug/availability`. */
 export const PublicAvailabilityResponseSchema = z.object({
   data: z.array(TimeSlotSchema),
+  offers: z.array(TimeSlotSchema).optional(),
   closure: AvailabilityClosureSchema.optional(),
   bookingPaused: BookingPausedSchema.optional(),
   /** Full seating times eligible for the time-based waitlist (`no_table` or `pacing`, waitlist open; ADR-042). */

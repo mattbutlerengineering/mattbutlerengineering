@@ -1,5 +1,6 @@
+import { goldenHourReport } from "../services/golden-hour-report.js";
 import type { FastifyPluginAsync } from "fastify";
-import { availabilityEndpoints, createProblemDetails } from "@mbe/types";
+import { goldenHourQuerySchema, availabilityEndpoints, createProblemDetails } from "@mbe/types";
 import { registerEndpoint } from "@mbe/service-bootstrap";
 import { requireAuth } from "@mbe/auth/fastify";
 import { validateDateString, validatePartySize, validateDateRange } from "@mbe/database";
@@ -11,6 +12,45 @@ export const availabilityRoutes: FastifyPluginAsync = async (fastify) => {
   // buildApp({ services }).
   const { availabilityService, venueService } = fastify.services;
 
+  fastify.get<{
+    Params: { venueId: string };
+    Querystring: { date: string; partySize: string; live?: string };
+  }>(
+    "/:venueId/golden-hour",
+    {
+      preHandler: requireAuth,
+      schema: {
+        querystring: {
+          type: "object",
+          required: ["date", "partySize"],
+          properties: {
+            date: { type: "string" },
+            partySize: { type: "string" },
+            live: { type: "string", enum: ["true", "false"] },
+          },
+        },
+      },
+    },
+    venueScoped({ venue: "params" }, async (request, reply, { venueId }) => {
+      const query = goldenHourQuerySchema.safeParse(request.query);
+      if (!query.success)
+        return reply
+          .code(400)
+          .send(createProblemDetails(400, "Bad Request", "Invalid opportunity query"));
+      const { date, partySize, live } = query.data;
+      const size = validatePartySize(partySize);
+      if (!validateDateString(date).valid || !size.valid)
+        return reply
+          .code(400)
+          .send(createProblemDetails(400, "Bad Request", "Invalid date or party size"));
+      const openings =
+        live === "true"
+          ? []
+          : ((await availabilityService.getDayAvailability(venueId, date, size.value)).openings ??
+            []);
+      return { data: await goldenHourReport(venueId, date, openings, live === "true") };
+    })
+  );
   // GET /:venueId - Get available time slots for a date
   registerEndpoint(fastify, availabilityEndpoints.slots, {
     docs: {

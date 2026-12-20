@@ -881,7 +881,7 @@ export function useBookingFlow({
       partySize: flowState.data.partySize,
     });
     return {
-      slots: response.data.filter((slot) => slot.available),
+      slots: [...response.data, ...(response.offers ?? [])].filter((slot) => slot.available),
       closure: response.closure,
       bookingPaused: response.bookingPaused,
       waitlistTimes: response.waitlistTimes,
@@ -1089,6 +1089,9 @@ export function useBookingFlow({
         const { hold } = await api.holds.createForVenue(venueSlug, {
           date: flowState.data.selectedDate,
           startTime: slot.time,
+          ...(slot.experience
+            ? { experienceId: slot.experience.id, acceptedDeparture: slot.experience.end }
+            : {}),
           partySize: flowState.data.partySize,
           ...(tableId ? { tableId } : {}),
         });
@@ -1126,6 +1129,7 @@ export function useBookingFlow({
     async (slot: TimeSlot): Promise<void> => {
       if (!flowState.data.selectedDate) return;
       dispatch({ type: "HOLD_START", slot });
+      if (slot.experience) return holdSlot(slot);
       const tables = await fetchTableChoices(slot);
       const partySize = flowState.data.partySize;
       if (tables?.some((table) => table.available && table.capacity >= partySize)) {

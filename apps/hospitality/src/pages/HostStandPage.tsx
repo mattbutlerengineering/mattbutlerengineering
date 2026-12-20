@@ -1,3 +1,4 @@
+import { GoldenHour } from "../components/golden-hour/golden-hour.js";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
@@ -101,7 +102,7 @@ function activeReservationForTable(
  */
 export function HostStandPage() {
   const { t } = useTranslation();
-  const { selectedVenueId } = useVenue();
+  const { selectedVenueId, selectedVenue } = useVenue();
   const fmt = useVenueFormat();
   const now = useMinuteClock();
   const today = venueDate(now, fmt.timeZone);
@@ -544,6 +545,9 @@ export function HostStandPage() {
       {header}
       <LiveStatus status={liveStatus} />
       <PageBody>
+        {selectedVenue?.settings?.experiences && (
+          <GoldenHour key={selectedVenue.id} venue={selectedVenue} date={today} now={now} />
+        )}
         {(reservations.isFromCache || !isConnected) && (
           <OfflineBanner lastSyncedAt={reservations.lastSyncedAt} />
         )}

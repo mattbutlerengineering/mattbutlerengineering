@@ -80,7 +80,14 @@ export const publicHoldRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.post<{
     Params: { slug: string };
-    Body: { date: string; startTime: string; endTime: string; partySize: number; tableId?: string };
+    Body: {
+      date: string;
+      startTime: string;
+      experienceId?: string;
+      acceptedDeparture?: string;
+      partySize: number;
+      tableId?: string;
+    };
     Reply: ApiResponse<ReservationHold> | ReturnType<typeof createProblemDetails>;
   }>(
     "/:slug/holds",
@@ -116,7 +123,8 @@ export const publicHoldRoutes: FastifyPluginAsync = async (fastify) => {
             : undefined,
       },
       async (request, reply, { venueId }) => {
-        const { date, startTime, partySize, tableId } = request.body;
+        const { date, startTime, partySize, tableId, experienceId, acceptedDeparture } =
+          request.body;
         // `publicHoldBodyJsonSchema`'s `date` is Ajv's shape-only pattern
         // (YYYY-MM-DD), which also matches a day the calendar does not have
         // (e.g. "2026-02-31"). Reject that here, before `holdService.create`
@@ -138,7 +146,15 @@ export const publicHoldRoutes: FastifyPluginAsync = async (fastify) => {
           request.log.warn({ err: error }, "could not release expired holds before a new hold");
         }
         const result = await holdService.create(
-          { venueId, date, time: startTime, partySize, ...(tableId ? { tableId } : {}) },
+          {
+            venueId,
+            date,
+            time: startTime,
+            partySize,
+            experienceId,
+            acceptedDeparture,
+            ...(tableId ? { tableId } : {}),
+          },
           sessionId,
           { member: (await verifiedMember(request, venueId)) !== null }
         );
