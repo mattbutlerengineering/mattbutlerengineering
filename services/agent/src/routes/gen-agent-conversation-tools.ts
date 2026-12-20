@@ -6,9 +6,18 @@
  */
 import { tool } from "ai";
 import type { ToolSet } from "ai";
+import type { FastifyBaseLogger } from "fastify";
 import { z } from "zod";
 import { CHAT_PAGE_NAMES } from "./gen-agent-pages.js";
 import { proposeFormPatch } from "./gen-form-fill-tools.js";
+import { failureLog, localTimeIn, todayIn, type ApiClient } from "./gen-tool-support.js";
+
+export interface ConversationToolsOptions {
+  readonly api?: ApiClient | undefined;
+  readonly venueId?: string | undefined;
+  readonly timeZone?: string | undefined;
+  readonly log?: FastifyBaseLogger | undefined;
+}
 
 export const CONVERSATION_TOOL_NAMES = [
   "suggest_followups",
@@ -79,14 +88,216 @@ const navigationInput = z.object({
   label: text(60),
 });
 
-/** Forms the app can open prefilled from the chat (#12620), and the page each one lives on. */
-const OFFERABLE_FORM_PAGES = { newReservation: "reservations", walkIn: "timeline" } as const;
+const RECORD_ID = /^[\w-]{1,64}$/;
+const CALENDAR_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Forms the app can open prefilled from the chat (#12620, #12942), and the page each one lives on. */
+const OFFERABLE_FORM_PAGES = {
+  newReservation: "reservations",
+  walkIn: "timeline",
+  editReservation: "timeline",
+  guest: "guests",
+} as const;
+
+type OfferableFormId = keyof typeof OFFERABLE_FORM_PAGES;
+
+const OFFERABLE_FORM_FOCUS_KINDS: Partial<Record<OfferableFormId, string>> = {
+  editReservation: "reservation",
+  guest: "guest",
+};
 
 const offerFormInput = z.object({
-  formId: z.enum(["newReservation", "walkIn"]),
+  formId: z.enum(["newReservation", "walkIn", "editReservation", "guest"]),
   patch: z.record(z.string(), z.string()),
   label: text(60),
+  recordId: z.string().regex(RECORD_ID, "recordId must be a valid id").optional(),
+  focusDate: z.string().regex(CALENDAR_DATE, "focusDate must be YYYY-MM-DD").optional(),
 });
+
+function localDateOf(iso: unknown, timeZone: string | undefined): string | undefined {
+  if (typeof iso !== "string") return undefined;
+  const instant = new Date(iso);
+  if (Number.isNaN(instant.getTime())) return undefined;
+  try {
+    return todayIn(timeZone, instant);
+  } catch {
+    return undefined;
+  }
+}
+
+async function listOpenLocalTimes(
+  api: ApiClient,
+  venueId: string,
+  date: string,
+  partySize: number,
+  timeZone: string | undefined,
+  log: FastifyBaseLogger | undefined
+): Promise<{ ok: true; times: string[] } | { ok: false; error: string }> {
+  try {
+    const slots = await api.availability.getTimeSlots({ venueId, date, partySize });
+    const times = slots
+      .filter((s) => s.available)
+      .map((s) => localTimeIn(s.time, timeZone))
+      .filter((t): t is string => t !== undefined);
+    return { ok: true, times };
+  } catch (err) {
+    log?.error({ ...failureLog(err), venueId, date, partySize }, "offer_form slot lookup failed");
+    return { ok: false, error: "Could not check open time slots right now" };
+  }
+}
+
+type GroundResult =
+  { ok: true; data: Record<string, string>; focusDate?: string } | { ok: false; error: string };
+
+async function groundOfferForm(
+  formId: OfferableFormId,
+  data: Record<string, string>,
+  recordId: string | undefined,
+  focusDate: string | undefined,
+  options: ConversationToolsOptions | undefined
+): Promise<GroundResult> {
+  const api = options?.api;
+  const venueId = options?.venueId;
+  if (!api || !venueId) return { ok: true, data, ...(focusDate ? { focusDate } : {}) };
+  const { timeZone, log } = options;
+  const grounded: Record<string, string> = { ...data };
+  let resolvedFocusDate = focusDate;
+
+  // 1. Validate target record ownership when editing an existing reservation or guest.
+  let existingReservation:
+    { venueId: string | null; startTime: string; partySize: number } | undefined;
+  if (formId === "editReservation" && recordId) {
+    try {
+      const found = await api.reservations.get(recordId);
+      if (found.venueId !== venueId) {
+        return { ok: false, error: "Reservation was not found in this venue" };
+      }
+      existingReservation = found;
+      resolvedFocusDate ??= localDateOf(found.startTime, timeZone);
+    } catch (err) {
+      log?.error({ ...failureLog(err), venueId, recordId }, "offer_form reservation lookup failed");
+      return { ok: false, error: "Reservation was not found in this venue" };
+    }
+  }
+
+  if (formId === "guest" && recordId) {
+    try {
+      const found = await api.guests.get(recordId);
+      if (found.venueId !== venueId) {
+        return { ok: false, error: "Guest was not found in this venue" };
+      }
+    } catch (err) {
+      log?.error({ ...failureLog(err), venueId, recordId }, "offer_form guest lookup failed");
+      return { ok: false, error: "Guest was not found in this venue" };
+    }
+  }
+
+  // 2. Pre-ground time slots so offer_form never emits an unbookable startTime.
+  if (formId === "newReservation" && grounded.startTime !== undefined) {
+    const date = grounded.date ?? resolvedFocusDate;
+    const partySize = grounded.partySize ? Number(grounded.partySize) : undefined;
+    if (!date || !partySize) {
+      return {
+        ok: false,
+        error: "Include date and partySize with startTime so availability can be verified",
+      };
+    }
+    const open = await listOpenLocalTimes(api, venueId, date, partySize, timeZone, log);
+    if (!open.ok) return open;
+    if (!open.times.includes(grounded.startTime)) {
+      return {
+        ok: false,
+        error:
+          open.times.length > 0
+            ? `No open slot at ${grounded.startTime} on ${date} for ${partySize}. Open times: ${open.times.join(", ")}`
+            : `No open slots on ${date} for ${partySize}`,
+      };
+    }
+  }
+
+  if (formId === "editReservation" && grounded.startTime !== undefined) {
+    const date = resolvedFocusDate;
+    const partySize = grounded.partySize
+      ? Number(grounded.partySize)
+      : existingReservation?.partySize;
+    if (!date || !partySize) {
+      return {
+        ok: false,
+        error:
+          "Include recordId (or focusDate and partySize) with startTime so availability can be verified",
+      };
+    }
+    const existingLocalTime = existingReservation
+      ? localTimeIn(existingReservation.startTime, timeZone)
+      : undefined;
+    const existingLocalDate = existingReservation
+      ? localDateOf(existingReservation.startTime, timeZone)
+      : undefined;
+    const keepsOwnSlot =
+      existingReservation !== undefined &&
+      existingLocalDate === date &&
+      existingLocalTime === grounded.startTime &&
+      partySize === existingReservation.partySize;
+    if (!keepsOwnSlot) {
+      const open = await listOpenLocalTimes(api, venueId, date, partySize, timeZone, log);
+      if (!open.ok) return open;
+      if (!open.times.includes(grounded.startTime)) {
+        return {
+          ok: false,
+          error:
+            open.times.length > 0
+              ? `No open slot at ${grounded.startTime} on ${date} for ${partySize}. Open times: ${open.times.join(", ")}`
+              : `No open slots on ${date} for ${partySize}`,
+        };
+      }
+    }
+  }
+
+  // 3. Validate explicit guestId and pre-ground guestName when uniquely matched.
+  if (formId === "newReservation" || formId === "walkIn") {
+    if (grounded.guestId !== undefined) {
+      try {
+        const guest = await api.guests.get(grounded.guestId);
+        if (guest.venueId !== venueId) {
+          return {
+            ok: false,
+            error: "That guestId does not belong to this venue. Search guests first",
+          };
+        }
+      } catch (err) {
+        log?.error({ ...failureLog(err), venueId }, "offer_form guestId lookup failed");
+        return {
+          ok: false,
+          error: "That guestId was not found in this venue. Search guests first",
+        };
+      }
+    } else if (grounded.guestName) {
+      try {
+        const { data: matches } = await api.guests.search({
+          venueId,
+          query: grounded.guestName,
+        });
+        if (matches.length === 1 && matches[0]) {
+          grounded.guestId = matches[0].id;
+        } else if (matches.length > 1) {
+          const needle = grounded.guestName.trim().toLowerCase();
+          const exact = matches.filter((g) => g.name.trim().toLowerCase() === needle);
+          if (exact.length === 1 && exact[0]) {
+            grounded.guestId = exact[0].id;
+          }
+        }
+      } catch (err) {
+        log?.warn({ ...failureLog(err), venueId }, "offer_form guestName lookup skipped");
+      }
+    }
+  }
+
+  return {
+    ok: true,
+    data: grounded,
+    ...(resolvedFocusDate ? { focusDate: resolvedFocusDate } : {}),
+  };
+}
 
 const failureText = (what: string, reason: string) => ({
   error: `${what} not shown: ${reason}. Fix the input and call again, or answer in text.`,
@@ -104,7 +315,7 @@ const unique = <T>(items: readonly T[], key: (item: T) => string): T[] => {
   });
 };
 
-export function createConversationTools(): ToolSet {
+export function createConversationTools(options?: ConversationToolsOptions): ToolSet {
   return {
     suggest_followups: tool({
       description:
@@ -180,23 +391,40 @@ export function createConversationTools(): ToolSet {
     }),
     offer_form: tool({
       description:
-        "Offer a button that opens a staff form (newReservation, walkIn) with fields prefilled. Use it for a booking or walk-in instead of a write proposal. Staff review and save in the form; nothing is written here.",
+        "Offer a button opening a prefilled staff form (newReservation, walkIn, editReservation, guest). Pass recordId when editing a booking or guest. Staff review and save there.",
       inputSchema: z.object({
         formId: z.string(),
         patch: z.record(z.string(), z.string()),
         label: z.string(),
+        recordId: z.string().optional(),
+        focusDate: z.string().optional(),
       }),
       execute: async (input) => {
         const parsed = offerFormInput.safeParse(input);
         if (!parsed.success) return failure("Form button", parsed.error);
         const proposal = proposeFormPatch({ form: parsed.data.formId, data: parsed.data.patch });
         if (!proposal.ok) return failureText("Form button", proposal.error);
+        const grounded = await groundOfferForm(
+          parsed.data.formId,
+          proposal.patch.data,
+          parsed.data.recordId,
+          parsed.data.focusDate,
+          options
+        );
+        if (!grounded.ok) return failureText("Form button", grounded.error);
+        const focusKind = OFFERABLE_FORM_FOCUS_KINDS[parsed.data.formId];
+        const focus =
+          parsed.data.recordId && focusKind
+            ? { kind: focusKind, id: parsed.data.recordId }
+            : undefined;
         return {
           event: {
             type: "navigation",
             page: OFFERABLE_FORM_PAGES[parsed.data.formId],
+            ...(focus ? { focus } : {}),
+            ...(grounded.focusDate ? { focusDate: grounded.focusDate } : {}),
             label: parsed.data.label,
-            form: { id: proposal.patch.form, data: proposal.patch.data },
+            form: { id: proposal.patch.form, data: grounded.data },
           },
         };
       },

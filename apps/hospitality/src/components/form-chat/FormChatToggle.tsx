@@ -7,6 +7,7 @@ export function FormChatToggle({ chat }: { chat: FormChat }) {
   const { t } = useTranslation();
   const { available, open, asideReason, toggleRef, toggle } = chat;
   if (!available) return null;
+  const hardDisabled = asideReason === "ceiling";
   return (
     <Button
       ref={toggleRef}
@@ -15,11 +16,11 @@ export function FormChatToggle({ chat }: { chat: FormChat }) {
       size="sm"
       aria-pressed={open}
       data-testid="form-chat-toggle"
-      disabled={asideReason !== undefined}
+      disabled={hardDisabled}
       aria-label={
-        asideReason === undefined
-          ? undefined
-          : t("formChat.toggleUnavailable", { reason: t(`formChat.reason.${asideReason}`) })
+        hardDisabled
+          ? t("formChat.toggleUnavailable", { reason: t("formChat.reason.ceiling") })
+          : undefined
       }
       onClick={toggle}
     >

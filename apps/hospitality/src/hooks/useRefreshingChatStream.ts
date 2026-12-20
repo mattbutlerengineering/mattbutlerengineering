@@ -6,6 +6,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { streamNDJSON } from "@mbe/api-client/streaming";
 import type { ChatStreamFn } from "@mattbutlerengineering/rialto";
 import { chatActionDestination } from "../constants/chatActionDestination.js";
+import { notifyChatThreadUpdated } from "./useChatHandoff.js";
 import { tapProposals, useFloorPlanProposal } from "./useFloorPlanProposal.js";
 
 const CHAT_PATH = "/chat";
@@ -45,6 +46,7 @@ export function refreshAfterConfirm(stream: ChatStreamFn, refresh: () => void): 
       yield* stream(request);
     } finally {
       if (isConfirmedAction(request.body)) refresh();
+      queueMicrotask(notifyChatThreadUpdated);
     }
   };
 }

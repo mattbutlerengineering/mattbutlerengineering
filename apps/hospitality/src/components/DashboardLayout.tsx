@@ -54,6 +54,7 @@ import { LocalePicker } from "./LocalePicker/index.js";
 import { SystemHealthBadge } from "./SystemHealthBadge.js";
 import { availabilityPath } from "./availability/availability-address.js";
 import { OnlinePausedPill } from "./availability/OnlinePausedPill.js";
+import { OpenHandoffsIndicator } from "./chat/OpenHandoffsBanner.js";
 import { RecordCrumbContext, type RecordCrumb } from "./availability/record-crumb.js";
 import { SubnavSlotContext, type SubnavSlot } from "./availability/rail/subnav-slot.js";
 import { VenueSwitcher } from "./VenueSwitcher.js";
@@ -561,6 +562,7 @@ function DashboardLayoutInner() {
                   <UtilityIcon glyph="menu" />
                 </Button>
               </div>
+              <OpenHandoffsIndicator />
               <ErrorBoundary fallback={<BrokenPage />}>
                 <PageIdentityScope
                   resource={pageResource}

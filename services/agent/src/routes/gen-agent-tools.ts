@@ -689,7 +689,7 @@ export function createAgentTools(
       execute: async () => ({ rendered: true }),
     }),
 
-    ...createConversationTools(),
+    ...createConversationTools({ api, venueId, timeZone, log }),
     ...createMemoryTools({
       userId: options.userId,
       venueId,

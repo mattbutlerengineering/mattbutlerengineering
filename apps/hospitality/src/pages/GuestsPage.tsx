@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useInRouterContext, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import {
@@ -171,9 +172,29 @@ export interface GuestsPageProps {
   _useGuestDirectory?: (params: { venueId: string | null | undefined }) => UseGuestDirectoryResult;
 }
 
+/** Syncs `?guest=<id>` URL intent (e.g. from chat `offer_form`) into directory selection once. */
+function GuestIntentSync({ onSelect }: { onSelect: (id: string) => void }) {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const guestId = searchParams.get("guest")?.trim() || null;
+  useEffect(() => {
+    if (!guestId) return;
+    onSelect(guestId);
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete("guest");
+        return next;
+      },
+      { replace: true }
+    );
+  }, [guestId, onSelect, setSearchParams]);
+  return null;
+}
+
 export function GuestsPage({ _useGuestDirectory }: GuestsPageProps = {}) {
   const { t } = useTranslation();
   const { selectedVenueId } = useVenue();
+  const inRouter = useInRouterContext();
 
   const directory = (_useGuestDirectory ?? useGuestDirectory)({
     venueId: selectedVenueId,
@@ -238,6 +259,7 @@ export function GuestsPage({ _useGuestDirectory }: GuestsPageProps = {}) {
 
   return (
     <div className={styles.container}>
+      {inRouter && <GuestIntentSync onSelect={selectGuest} />}
       <PageHeader
         title={t("guests.title")}
         description={t("guests.description")}

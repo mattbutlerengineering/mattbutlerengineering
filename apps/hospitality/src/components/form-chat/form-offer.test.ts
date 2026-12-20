@@ -5,6 +5,8 @@ afterEach(() => {
   // Drain whatever a test left behind so the next one starts clean.
   takeFormOffer("newReservation");
   takeFormOffer("walkIn");
+  takeFormOffer("editReservation");
+  takeFormOffer("guest");
 });
 
 describe("openFormOffer", () => {
@@ -23,9 +25,40 @@ describe("openFormOffer", () => {
     expect(navigate).toHaveBeenCalledWith("/timeline?walkin=true");
   });
 
+  it("opens editReservation on the timeline with selected reservation and edit intent", () => {
+    const navigate = vi.fn();
+    const opened = openFormOffer(
+      {
+        id: "editReservation",
+        data: { startTime: "20:00", notes: "Allergy" },
+        focus: { kind: "reservation", id: "res_1" },
+        focusDate: "2026-12-18",
+      },
+      navigate
+    );
+    expect(opened).toBe(true);
+    expect(navigate).toHaveBeenCalledWith("/timeline?date=2026-12-18&selected=res_1&edit=true");
+    expect(takeFormOffer("editReservation")).toEqual({ startTime: "20:00", notes: "Allergy" });
+  });
+
+  it("opens guest form on the guests page with optional guest focus", () => {
+    const navigate = vi.fn();
+    const opened = openFormOffer(
+      {
+        id: "guest",
+        data: { phone: "555-0142" },
+        focus: { kind: "guest", id: "guest_42" },
+      },
+      navigate
+    );
+    expect(opened).toBe(true);
+    expect(navigate).toHaveBeenCalledWith("/guests?guest=guest_42");
+    expect(takeFormOffer("guest")).toEqual({ phone: "555-0142" });
+  });
+
   it("does nothing for a form that is not registered or not a form at all", () => {
     const navigate = vi.fn();
-    expect(openFormOffer({ id: "guest", data: { name: "Lee" } }, navigate)).toBe(false);
+    expect(openFormOffer({ id: "bookingRules", data: { daysAhead: "14" } }, navigate)).toBe(false);
     expect(openFormOffer({ id: "nope", data: {} }, navigate)).toBe(false);
     expect(navigate).not.toHaveBeenCalled();
   });
