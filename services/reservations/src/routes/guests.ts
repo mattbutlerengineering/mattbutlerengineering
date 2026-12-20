@@ -340,6 +340,7 @@ export const guestRoutes: FastifyPluginAsync = async (fastify) => {
             return {
               guest,
               venueName: venue?.name ?? guest.venueId,
+              venueSlug: venue?.slug,
               timeZone: venue?.ianaTimezone ?? "UTC",
             };
           },
@@ -349,6 +350,7 @@ export const guestRoutes: FastifyPluginAsync = async (fastify) => {
       async (request, reply, { entity }) => {
         const result = await sendWinBack(entity.guest, fastify.notificationPort, entity.venueName, {
           ...defaultWinBackDeps,
+          venueSlug: entity.venueSlug,
           log: request.log,
         });
         const problem = winBackProblem(result, entity.guest.name, entity.timeZone);

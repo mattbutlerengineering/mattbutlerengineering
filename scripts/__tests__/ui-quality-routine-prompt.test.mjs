@@ -342,8 +342,8 @@ describe("docs/scheduled-tasks.md — mbe-ui-quality", () => {
     expect(row).toContain("**opus**");
   });
 
-  it("counts it in the daily plan budget (5 runs since mbe-midday/mbe-night retired, #8920)", () => {
-    expect(catalog).toMatch(/The \*\*daily\*\* baseline is 5 runs/);
+  it("counts it in the daily plan budget (6 runs with mbe-daily-guard, #8920/#12480)", () => {
+    expect(catalog).toMatch(/The \*\*daily\*\* baseline is 6 runs/);
     expect(catalog).toMatch(/`mbe-ui-quality`/);
   });
 });

@@ -1,17 +1,17 @@
-import { useState, useCallback, useMemo, useRef } from "react";
-import { Elements, CardElement, useStripe, useElements } from "@stripe/react-stripe-js";
+import { useState, useCallback, useEffect, useMemo, useRef } from "react";
+import { Elements, PaymentElement, useStripe, useElements } from "@stripe/react-stripe-js";
 // "/pure" does not inject js.stripe.com on import; only loadStripe() does, at the payment step.
 import { loadStripe } from "@stripe/stripe-js/pure";
-import type { Stripe } from "@stripe/stripe-js";
+import type { Stripe, StripeElementsOptions } from "@stripe/stripe-js";
 import type { createApiClient } from "@mbe/api-client";
 import { Button, Alert, Text } from "@mattbutlerengineering/rialto";
-import type { DepositConfig } from "@mbe/types";
+import type { DepositConfig, DepositIntentType } from "@mbe/types";
 import { quoteDeposit } from "@mbe/cancellation-policy";
 import { useTranslation } from "react-i18next";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { useDepositCancellationTerms } from "./formatDepositCancellationTerms.js";
 import { describeApiError } from "../../lib/describe-api-error.js";
-import { buildStripeCardElementOptions } from "../../lib/stripe-card-style.js";
+import { buildStripeAppearance } from "../../lib/stripe-card-style.js";
 import styles from "./PaymentStep.module.css";
 
 export type BookingWidgetApiClient = ReturnType<typeof createApiClient>;
@@ -26,66 +26,166 @@ export interface PaymentStepProps {
   guest: { name: string; email: string; phone: string };
   venueSlug: string;
   stripePublishableKey: string;
-  /** Called once the card is authorised; the booking is confirmed afterwards. */
-  onSuccess: (paymentIntentId: string) => void;
+  /** Called once the card or payment method is confirmed; the booking is confirmed afterwards. */
+  onSuccess: (intentId: string) => void;
   /** Starting payment extends the hold once; called with its new expiry. */
   onHoldExtended: (expiresAt: string) => void;
-  /** Reused PaymentIntent clientSecret hoisted by holdId so Back -> Forward never re-creates the intent. */
+  /** Reused clientSecret hoisted by holdId so Back -> Forward never re-creates the intent. */
   existingClientSecret?: string | null;
-  /** Called once a PaymentIntent is created for this hold so its clientSecret survives unmount. */
-  onIntentCreated?: (holdId: string, clientSecret: string) => void;
+  /** Reused intentType hoisted alongside existingClientSecret (`payment` vs `setup`). */
+  existingIntentType?: DepositIntentType | null;
+  /** Called once an intent is created for this hold so its secret and type survive unmount. */
+  onIntentCreated?: (holdId: string, clientSecret: string, intentType: DepositIntentType) => void;
   /** Returns to guest details so the guest can review/edit details without losing the hold. */
   onBack?: () => void;
   /** Cancels checkout, releasing the hold and returning to the start of the booking flow. */
   onCancel?: () => void;
   /** Confirming the booking after payment is under way. */
   finalizing?: boolean;
-  /** Why confirming after payment failed, shown beside the card. */
+  /** Why confirming after payment failed, shown beside the payment form. */
   finalizeError?: string | null;
 }
 
-interface CardFormProps {
-  api: BookingWidgetApiClient;
-  depositConfig: DepositConfig;
-  partySize: number;
-  holdId: string;
-  guest: PaymentStepProps["guest"];
-  venueSlug: string;
-  onSuccess: (paymentIntentId: string) => void;
-  onHoldExtended: (expiresAt: string) => void;
-  existingClientSecret: string | null;
-  onIntentCreated?: (holdId: string, clientSecret: string) => void;
-  onBack?: () => void;
+interface PaymentFormProps {
+  intentType: DepositIntentType;
+  displayAmount: string;
+  onAuthorized: () => void;
+  onSuccess: (intentId: string) => void;
+  onError: (message: string | null) => void;
+  onProcessingChange: (processing: boolean) => void;
   onCancel?: () => void;
   finalizing: boolean;
-  finalizeError: string | null;
 }
 
-function CardForm({
+function PaymentForm({
+  intentType,
+  displayAmount,
+  onAuthorized,
+  onSuccess,
+  onError,
+  onProcessingChange,
+  onCancel,
+  finalizing,
+}: PaymentFormProps) {
+  const stripe = useStripe();
+  const elements = useElements();
+  const [isProcessing, setIsProcessing] = useState(false);
+  const { t } = useTranslation();
+
+  const handleSubmit = useCallback(async () => {
+    if (!stripe || !elements) return;
+
+    setIsProcessing(true);
+    onProcessingChange(true);
+    onError(null);
+
+    try {
+      if (intentType === "setup") {
+        const result = await stripe.confirmSetup({
+          elements,
+          redirect: "if_required",
+        });
+
+        if (result.error) {
+          onError(result.error.message ?? t("bookingWidget.payment.failed"));
+        } else if (result.setupIntent) {
+          onAuthorized();
+          onSuccess(result.setupIntent.id);
+        }
+      } else {
+        const result = await stripe.confirmPayment({
+          elements,
+          redirect: "if_required",
+        });
+
+        if (result.error) {
+          onError(result.error.message ?? t("bookingWidget.payment.failed"));
+        } else if (result.paymentIntent) {
+          onAuthorized();
+          onSuccess(result.paymentIntent.id);
+        }
+      }
+    } catch (err) {
+      onError(describeApiError(err, t).detail);
+    } finally {
+      setIsProcessing(false);
+      onProcessingChange(false);
+    }
+  }, [stripe, elements, intentType, onAuthorized, onError, onProcessingChange, onSuccess, t]);
+
+  const busy = isProcessing || finalizing;
+
+  return (
+    <>
+      <div className={styles.cardElementWrapper}>
+        <Text variant="label" as="label" id="card-details-label">
+          {t("bookingWidget.payment.cardDetails")}
+        </Text>
+        <div
+          className={styles.cardElement}
+          aria-labelledby="card-details-label"
+          data-testid="card-details-element"
+        >
+          <PaymentElement />
+        </div>
+      </div>
+
+      <div className={styles.actions}>
+        <Button
+          variant="primary"
+          onClick={() => void handleSubmit()}
+          disabled={!stripe || !elements || busy}
+        >
+          {busy
+            ? t("bookingWidget.payment.processing")
+            : intentType === "setup"
+              ? t("bookingWidget.payment.saveCard")
+              : t("bookingWidget.payment.authorize", { amount: displayAmount })}
+        </Button>
+        {onCancel && (
+          <Button variant="secondary" type="button" onClick={onCancel} disabled={busy}>
+            {t("bookingWidget.payment.cancel")}
+          </Button>
+        )}
+      </div>
+    </>
+  );
+}
+
+interface ResolvedIntent {
+  clientSecret: string;
+  intentType: DepositIntentType;
+}
+
+export function PaymentStep({
   api,
   depositConfig,
   partySize,
   holdId,
   guest,
   venueSlug,
+  stripePublishableKey,
   onSuccess,
   onHoldExtended,
-  existingClientSecret,
+  existingClientSecret = null,
+  existingIntentType = null,
   onIntentCreated,
   onBack,
   onCancel,
-  finalizing,
-  finalizeError,
-}: CardFormProps) {
-  const stripe = useStripe();
-  const elements = useElements();
+  finalizing = false,
+  finalizeError = null,
+}: PaymentStepProps) {
+  const [stripePromise] = useState<Promise<Stripe | null>>(() => loadStripe(stripePublishableKey));
+  const [containerEl, setContainerEl] = useState<HTMLDivElement | null>(null);
+  const [fetchState, setFetchState] = useState<{
+    key: string;
+    intent?: ResolvedIntent;
+    error?: string;
+  } | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const [cardAuthorized, setCardAuthorized] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [cardContainer, setCardContainer] = useState<HTMLDivElement | null>(null);
-  // The deposit exists once its intent is made, and the server allows one per hold: a declined
-  // card (or Back -> Forward retry) reuses the same intent instead of asking for a second one.
-  const clientSecretRef = useRef<string | null>(existingClientSecret);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [retryToken, setRetryToken] = useState(0);
 
   const { t } = useTranslation();
   const amountCents = quoteDeposit(depositConfig, partySize);
@@ -94,81 +194,102 @@ function CardForm({
   const displayAmount = formatMoney(amountCents);
   const cancellationTerms = useDepositCancellationTerms(depositConfig, partySize);
 
-  const handleSubmit = useCallback(async () => {
-    if (!stripe || !elements) return;
+  const sessionId = existingClientSecret ? null : api.holds.getSessionId();
+  const sessionMissing = !existingClientSecret && !sessionId;
+  const requestKey = `${venueSlug}:${holdId}:${retryToken}`;
 
-    const cardElement = elements.getElement(CardElement);
-    if (!cardElement) return;
+  // Refs avoid re-triggering depositIntent when parent callbacks or guest object identity change.
+  const onIntentCreatedRef = useRef(onIntentCreated);
+  const onHoldExtendedRef = useRef(onHoldExtended);
+  const guestRef = useRef(guest);
+  const tRef = useRef(t);
+  useEffect(() => {
+    onIntentCreatedRef.current = onIntentCreated;
+    onHoldExtendedRef.current = onHoldExtended;
+    guestRef.current = guest;
+    tRef.current = t;
+  });
 
-    setIsProcessing(true);
-    setError(null);
+  // Deduplicates StrictMode double-mount so depositIntent is requested once per hold/retry.
+  const inFlightRef = useRef<{
+    key: string;
+    promise: ReturnType<BookingWidgetApiClient["publicVenue"]["depositIntent"]>;
+  } | null>(null);
 
-    try {
-      // The booking session that made the hold is the server's proof of ownership (#6304).
-      const sessionId = api.holds.getSessionId();
-      if (!sessionId) {
-        setError(t("bookingWidget.payment.sessionExpired"));
-        return;
-      }
+  useEffect(() => {
+    if (existingClientSecret || !sessionId) return;
 
-      let clientSecret = existingClientSecret ?? clientSecretRef.current;
-      if (clientSecret === null) {
-        const paymentIntent = await api.publicVenue.depositIntent(
-          venueSlug,
-          {
-            holdId,
-            guestEmail: guest.email || undefined,
-            guestName: guest.name || undefined,
-            guestPhone: guest.phone || undefined,
-          },
-          sessionId
-        );
-        clientSecret = paymentIntent.clientSecret;
-        clientSecretRef.current = clientSecret;
-        onIntentCreated?.(holdId, clientSecret);
-        if (paymentIntent.holdExpiresAt) onHoldExtended(paymentIntent.holdExpiresAt);
-      }
+    let cancelled = false;
+    let promise: ReturnType<BookingWidgetApiClient["publicVenue"]["depositIntent"]>;
+    if (inFlightRef.current?.key === requestKey) {
+      promise = inFlightRef.current.promise;
+    } else {
+      const currentGuest = guestRef.current;
+      promise = api.publicVenue.depositIntent(
+        venueSlug,
+        {
+          holdId,
+          guestEmail: currentGuest.email || undefined,
+          guestName: currentGuest.name || undefined,
+          guestPhone: currentGuest.phone || undefined,
+        },
+        sessionId
+      );
+      inFlightRef.current = { key: requestKey, promise };
+    }
 
-      const result = await stripe.confirmCardPayment(clientSecret, {
-        payment_method: { card: cardElement },
+    void promise
+      .then((res) => {
+        if (cancelled) return;
+        const intentType: DepositIntentType = res.intentType ?? "payment";
+        setFetchState({ key: requestKey, intent: { clientSecret: res.clientSecret, intentType } });
+        onIntentCreatedRef.current?.(holdId, res.clientSecret, intentType);
+        if (res.holdExpiresAt) onHoldExtendedRef.current(res.holdExpiresAt);
+      })
+      .catch((err: unknown) => {
+        if (inFlightRef.current?.key === requestKey) {
+          inFlightRef.current = null;
+        }
+        if (cancelled) return;
+        setFetchState({ key: requestKey, error: describeApiError(err, tRef.current).detail });
       });
 
-      if (result.error) {
-        setError(result.error.message ?? t("bookingWidget.payment.failed"));
-      } else if (result.paymentIntent) {
-        setCardAuthorized(true);
-        onSuccess(result.paymentIntent.id);
-      }
-    } catch (err) {
-      setError(describeApiError(err, t).detail);
-    } finally {
-      setIsProcessing(false);
-    }
-  }, [
-    stripe,
-    elements,
-    api,
-    venueSlug,
-    holdId,
-    guest,
-    existingClientSecret,
-    onIntentCreated,
-    onSuccess,
-    onHoldExtended,
-    t,
-  ]);
+    return () => {
+      cancelled = true;
+    };
+  }, [api, venueSlug, holdId, existingClientSecret, sessionId, requestKey]);
 
-  const busy = isProcessing || finalizing;
-  // Once the card has been authorized (including when final confirmation failed),
-  // disable Back so the guest cannot lose track of an already-authorized hold.
-  const backDisabled = busy || cardAuthorized || Boolean(finalizeError);
-  const cardElementOptions = useMemo(
-    () => buildStripeCardElementOptions(cardContainer),
-    [cardContainer]
+  const intent: ResolvedIntent | null = useMemo(() => {
+    if (existingClientSecret) {
+      return { clientSecret: existingClientSecret, intentType: existingIntentType ?? "payment" };
+    }
+    return fetchState?.key === requestKey ? (fetchState.intent ?? null) : null;
+  }, [existingClientSecret, existingIntentType, fetchState, requestKey]);
+
+  const initError = existingClientSecret
+    ? null
+    : sessionMissing
+      ? t("bookingWidget.payment.sessionExpired")
+      : fetchState?.key === requestKey
+        ? (fetchState.error ?? null)
+        : null;
+  const error = submitError ?? initError;
+  const loadingIntent = !existingClientSecret && !sessionMissing && !intent && !initError;
+
+  const appearance = useMemo(() => buildStripeAppearance(containerEl), [containerEl]);
+  const elementsOptions: StripeElementsOptions | undefined = useMemo(
+    () => (intent ? { clientSecret: intent.clientSecret, appearance } : undefined),
+    [intent, appearance]
   );
 
+  const busy = isProcessing || finalizing;
+  // Once the payment method has been confirmed (including when final confirmation failed),
+  // disable Back so the guest cannot lose track of an already-authorized hold.
+  const backDisabled = busy || cardAuthorized || Boolean(finalizeError);
+  const handleAuthorized = useCallback(() => setCardAuthorized(true), []);
+
   return (
-    <div className={styles.container}>
+    <div ref={setContainerEl} className={styles.container}>
       {onBack && (
         <div className={styles.topBar}>
           <Button variant="ghost" size="sm" type="button" onClick={onBack} disabled={backDisabled}>
@@ -195,7 +316,9 @@ function CardForm({
           )}
         </div>
         <Text variant="caption" color="secondary">
-          {t("bookingWidget.payment.authorizeNotice", { amount: displayAmount })}
+          {intent?.intentType === "setup"
+            ? t("bookingWidget.payment.saveCardNotice", { amount: displayAmount })
+            : t("bookingWidget.payment.authorizeNotice", { amount: displayAmount })}
         </Text>
       </div>
 
@@ -214,59 +337,44 @@ function CardForm({
         </Alert>
       )}
 
-      <div className={styles.cardElementWrapper}>
-        <Text variant="label" as="label" id="card-details-label">
-          {t("bookingWidget.payment.cardDetails")}
-        </Text>
-        <div
-          ref={setCardContainer}
-          className={styles.cardElement}
-          aria-labelledby="card-details-label"
-          data-testid="card-details-element"
-        >
-          <CardElement options={cardElementOptions} />
-        </div>
-      </div>
-
-      <div className={styles.actions}>
-        <Button variant="primary" onClick={handleSubmit} disabled={!stripe || busy}>
-          {busy
-            ? t("bookingWidget.payment.processing")
-            : t("bookingWidget.payment.authorize", { amount: displayAmount })}
-        </Button>
-        {onCancel && (
-          <Button variant="secondary" type="button" onClick={onCancel} disabled={busy}>
-            {t("bookingWidget.payment.cancel")}
-          </Button>
-        )}
-      </div>
+      {intent && elementsOptions ? (
+        <Elements key={intent.clientSecret} stripe={stripePromise} options={elementsOptions}>
+          <PaymentForm
+            intentType={intent.intentType}
+            displayAmount={displayAmount}
+            onAuthorized={handleAuthorized}
+            onSuccess={onSuccess}
+            onError={setSubmitError}
+            onProcessingChange={setIsProcessing}
+            onCancel={onCancel}
+            finalizing={finalizing}
+          />
+        </Elements>
+      ) : (
+        <>
+          {loadingIntent && (
+            <Text variant="caption" color="secondary" role="status">
+              {t("bookingWidget.payment.loadingForm")}
+            </Text>
+          )}
+          <div className={styles.actions}>
+            <Button
+              variant="primary"
+              onClick={() => setRetryToken((count) => count + 1)}
+              disabled={loadingIntent || sessionMissing || busy}
+            >
+              {loadingIntent
+                ? t("bookingWidget.payment.processing")
+                : t("bookingWidget.payment.authorize", { amount: displayAmount })}
+            </Button>
+            {onCancel && (
+              <Button variant="secondary" type="button" onClick={onCancel} disabled={busy}>
+                {t("bookingWidget.payment.cancel")}
+              </Button>
+            )}
+          </div>
+        </>
+      )}
     </div>
-  );
-}
-
-export function PaymentStep(props: PaymentStepProps) {
-  const [stripePromise] = useState<Promise<Stripe | null>>(() =>
-    loadStripe(props.stripePublishableKey)
-  );
-
-  return (
-    <Elements stripe={stripePromise}>
-      <CardForm
-        api={props.api}
-        depositConfig={props.depositConfig}
-        partySize={props.partySize}
-        holdId={props.holdId}
-        guest={props.guest}
-        venueSlug={props.venueSlug}
-        onSuccess={props.onSuccess}
-        onHoldExtended={props.onHoldExtended}
-        existingClientSecret={props.existingClientSecret ?? null}
-        onIntentCreated={props.onIntentCreated}
-        onBack={props.onBack}
-        onCancel={props.onCancel}
-        finalizing={props.finalizing ?? false}
-        finalizeError={props.finalizeError ?? null}
-      />
-    </Elements>
   );
 }

@@ -50,17 +50,28 @@ vi.mock("../components/booking-widget/useBookingFlow.js", () => ({
 }));
 vi.mock("@stripe/react-stripe-js", () => ({
   Elements: ({ children }: { children: ReactNode }) => <div>{children}</div>,
-  CardElement: () => <div />,
+  PaymentElement: () => <div />,
   useStripe: () => null,
   useElements: () => null,
 }));
 vi.mock("@stripe/stripe-js/pure", () => ({ loadStripe: vi.fn().mockResolvedValue(null) }));
 
 const api = {
-  publicVenue: { recognizeGuest: vi.fn(), joinWaitlist: vi.fn() },
+  publicVenue: {
+    recognizeGuest: vi.fn(),
+    joinWaitlist: vi.fn(),
+    depositIntent: vi.fn().mockResolvedValue({
+      clientSecret: "pi_secret_locale",
+      intentType: "payment",
+      depositId: "dep-locale",
+      amountCents: 10000,
+      currency: "usd",
+    }),
+  },
   holds: { getSessionId: () => "s1" },
 } as unknown as BookingWidgetApiClient;
 
+const TODAY = new Date().toISOString().slice(0, 10);
 const TOMORROW = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
 const SLOT: TimeSlot = { time: `${TOMORROW}T19:00:00.000Z`, available: true };
 
@@ -116,6 +127,8 @@ describe.each([
     acknowledgement: "Anotado. Ya está en tu reserva para el equipo.",
     waitlistJoin: "Unirse a la lista de espera",
     waitlistAdded: "Agregado a la lista de espera",
+    slotAlertSubmit: "Avísame si se libera una mesa",
+    slotAlertWindow: "Horario preferido",
     tagline: "Reserva tu mesa en línea",
     details: "Detalles de la reserva",
   },
@@ -133,6 +146,8 @@ describe.each([
     acknowledgement: "C’est noté. C’est inscrit à votre réservation pour l’équipe.",
     waitlistJoin: "Rejoindre la liste d’attente",
     waitlistAdded: "Ajouté à la liste d’attente",
+    slotAlertSubmit: "M’avertir si une table se libère",
+    slotAlertWindow: "Plage horaire préférée",
     tagline: "Réservez votre table en ligne",
     details: "Détails de la réservation",
   },
@@ -238,10 +253,11 @@ describe.each([
       c.tag,
       <>
         <WaitlistJoinView
-          requestedDate={TOMORROW}
+          requestedDate={TODAY}
           partySize={2}
           venueSlug="oak"
           venueId="v1"
+          venueTimezone="UTC"
           api={api}
           onJoined={vi.fn()}
           onBack={vi.fn()}
@@ -251,6 +267,24 @@ describe.each([
     );
     expect(await screen.findByRole("button", { name: c.waitlistJoin })).toBeInTheDocument();
     expect(screen.getByText(c.waitlistAdded)).toBeInTheDocument();
+  });
+
+  it("translates the future-date notify alert step (#12877)", async () => {
+    renderIn(
+      c.tag,
+      <WaitlistJoinView
+        requestedDate={TOMORROW}
+        partySize={2}
+        venueSlug="oak"
+        venueId="v1"
+        venueTimezone="UTC"
+        api={api}
+        onJoined={vi.fn()}
+        onBack={vi.fn()}
+      />
+    );
+    expect(await screen.findByRole("button", { name: c.slotAlertSubmit })).toBeInTheDocument();
+    expect(screen.getByLabelText(c.slotAlertWindow)).toBeInTheDocument();
   });
 
   it("translates the public booking page", async () => {

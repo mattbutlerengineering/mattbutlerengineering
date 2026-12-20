@@ -309,4 +309,45 @@ describe("hook seam", () => {
       rmSync(repo, { recursive: true, force: true });
     }
   });
+
+  it("the real hook (shell wrapper) exits 2 for an over-budget .claude/implement-queue.md edit", () => {
+    const repo = mkdtempSync(join(tmpdir(), "ib-hook-queue-over-"));
+    try {
+      const git = (...args) => execFileSync("git", args, { cwd: repo, stdio: "ignore" });
+      git("init", "-q");
+      git("config", "user.email", "t@example.com");
+      git("config", "user.name", "t");
+      mkdirSync(join(repo, ".claude"), { recursive: true });
+      mkdirSync(join(repo, "scripts/lib"), { recursive: true });
+      writeFileSync(join(repo, ".claude/implement-queue.md"), "x".repeat(15_100));
+      for (const rel of [
+        "scripts/check-instruction-budget.mjs",
+        "scripts/instruction-budget-hook.mjs",
+        "scripts/lib/fitness-check.mjs",
+      ]) {
+        writeFileSync(join(repo, rel), readFileSync(join(REPO_ROOT, rel)));
+      }
+      git("add", "-A");
+      git("commit", "-qm", "base");
+
+      let threw = null;
+      let stderr = "";
+      try {
+        execFileSync("bash", [hookPath, join(repo, ".claude/implement-queue.md")], {
+          encoding: "utf-8",
+          env: { ...process.env, CLAUDE_PROJECT_DIR: REPO_ROOT },
+        });
+      } catch (error) {
+        threw = error;
+        stderr = error.stderr?.toString() ?? "";
+      }
+      expect(threw).not.toBeNull();
+      expect(threw.status).toBe(2);
+      expect(stderr).toContain(".claude/implement-queue.md");
+      expect(stderr).toContain("15100");
+      expect(stderr).toContain("14999");
+    } finally {
+      rmSync(repo, { recursive: true, force: true });
+    }
+  });
 });

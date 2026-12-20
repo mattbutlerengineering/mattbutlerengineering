@@ -84,6 +84,7 @@ export type {
   InviteData,
   ProposalData,
   ProposalAcceptResult,
+  ProposalDeclineResult,
   ManagedInviteSummary,
   InviteRsvp,
   ManagedRebookOffer,

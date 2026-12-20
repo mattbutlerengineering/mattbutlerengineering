@@ -47,6 +47,12 @@ export interface CreatePaymentIntentOptions {
   customerId?: string;
   /** Absent for a deposit taken for a hold (ADR-040); the hold id then travels in `metadata`. */
   reservationId?: string;
+  /**
+   * Capture strategy for the PaymentIntent. Defaults to `"manual"` (authorize-only hold)
+   * for standard table deposits; pass `"automatic"` for immediate capture (e.g. Big Table
+   * event deposits booked weeks ahead that would otherwise hit Stripe's 7-day auth expiry).
+   */
+  captureMethod?: "manual" | "automatic";
   metadata?: Record<string, string>;
   /**
    * Idempotency key for the create call. Passing a stable key makes a
@@ -60,6 +66,37 @@ export interface PaymentIntentResult {
   id: string;
   status: string;
   clientSecret: string | null;
+}
+
+export interface CreateSetupIntentOptions {
+  /** Stripe customer id that owns the saved payment method for off-session charges. */
+  customerId: string;
+  /** Absent for a deposit taken for a hold (ADR-040); the hold id then travels in `metadata`. */
+  reservationId?: string;
+  metadata?: Record<string, string>;
+  /**
+   * Stable idempotency key (`hold-<holdId>:setupIntent` or `<reservationId>:setupIntent`)
+   * so retries reuse the same SetupIntent instead of minting duplicates.
+   */
+  idempotencyKey?: string;
+}
+
+export interface SetupIntentResult {
+  id: string;
+  status: string;
+  clientSecret: string | null;
+  paymentMethodId: string | null;
+}
+
+export interface ChargeOffSessionOptions {
+  amountCents: number;
+  currency: string;
+  customerId: string;
+  paymentMethodId: string;
+  reservationId?: string;
+  metadata?: Record<string, string>;
+  /** Deterministic idempotency key so retries never double-charge off-session. */
+  idempotencyKey?: string;
 }
 
 export interface CreateCustomerOptions {
@@ -114,13 +151,17 @@ export class StripeService {
   }
 
   /**
-   * Creates a Stripe PaymentIntent with manual capture (authorize-only hold).
+   * Creates a Stripe PaymentIntent (manual authorize-only hold by default, or
+   * immediate automatic capture when `captureMethod: "automatic"` is requested).
    */
   async createPaymentIntent(options: CreatePaymentIntentOptions): Promise<PaymentIntentResult> {
     const params: Stripe.PaymentIntentCreateParams = {
       amount: options.amountCents,
       currency: options.currency,
-      capture_method: "manual",
+      capture_method: options.captureMethod ?? "manual",
+      // PaymentStep and ProposalAccept confirm inline with `redirect: "if_required"` and no
+      // return_url; Stripe API >= 2023-08-16 rejects confirmation unless redirects are disabled.
+      automatic_payment_methods: { enabled: true, allow_redirects: "never" },
       metadata: {
         ...(options.reservationId ? { reservationId: options.reservationId } : {}),
         ...options.metadata,
@@ -141,6 +182,99 @@ export class StripeService {
       status: intent.status,
       clientSecret: intent.client_secret,
     };
+  }
+
+  /**
+   * Creates a Stripe SetupIntent (`usage: "off_session"`) attached to a Stripe customer
+   * so advance bookings (>6 days out) save a payment method instead of creating a
+   * manual-capture hold that expires after ~7 days (#12870).
+   */
+  async createSetupIntent(options: CreateSetupIntentOptions): Promise<SetupIntentResult> {
+    const params: Stripe.SetupIntentCreateParams = {
+      customer: options.customerId,
+      usage: "off_session",
+      automatic_payment_methods: { enabled: true, allow_redirects: "never" },
+      metadata: {
+        ...(options.reservationId ? { reservationId: options.reservationId } : {}),
+        ...options.metadata,
+      },
+    };
+
+    try {
+      const intent = await this.stripe.setupIntents.create(
+        params,
+        options.idempotencyKey ? { idempotencyKey: options.idempotencyKey } : undefined
+      );
+
+      const paymentMethodId =
+        typeof intent.payment_method === "string"
+          ? intent.payment_method
+          : (intent.payment_method?.id ?? null);
+
+      return {
+        id: intent.id,
+        status: intent.status,
+        clientSecret: intent.client_secret,
+        paymentMethodId,
+      };
+    } catch (err) {
+      wrapStripeError(err);
+    }
+  }
+
+  /**
+   * Cancels an unconfirmed SetupIntent (e.g. when a hold expires or is released before setup completes).
+   */
+  async cancelSetupIntent(
+    setupIntentId: string,
+    idempotencyKey?: string
+  ): Promise<{ id: string; status: string }> {
+    try {
+      const intent = await this.stripe.setupIntents.cancel(
+        setupIntentId,
+        undefined,
+        idempotencyKey ? { idempotencyKey } : undefined
+      );
+      return { id: intent.id, status: intent.status };
+    } catch (err) {
+      wrapStripeError(err);
+    }
+  }
+
+  /**
+   * Charges a previously saved off-session payment method for a late-cancellation
+   * or no-show fee (#12870). Uses `off_session: true, confirm: true` with a
+   * deterministic idempotency key so retries never double-charge.
+   */
+  async chargeOffSession(options: ChargeOffSessionOptions): Promise<PaymentIntentResult> {
+    const params: Stripe.PaymentIntentCreateParams = {
+      amount: options.amountCents,
+      currency: options.currency,
+      customer: options.customerId,
+      payment_method: options.paymentMethodId,
+      off_session: true,
+      confirm: true,
+      automatic_payment_methods: { enabled: true, allow_redirects: "never" },
+      metadata: {
+        ...(options.reservationId ? { reservationId: options.reservationId } : {}),
+        ...options.metadata,
+      },
+    };
+
+    try {
+      const intent = await this.stripe.paymentIntents.create(
+        params,
+        options.idempotencyKey ? { idempotencyKey: options.idempotencyKey } : undefined
+      );
+
+      return {
+        id: intent.id,
+        status: intent.status,
+        clientSecret: intent.client_secret,
+      };
+    } catch (err) {
+      wrapStripeError(err);
+    }
   }
 
   /**

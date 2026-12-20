@@ -4,3 +4,20 @@
   padding: var(--rialto-space-sm) var(--rialto-space-md);
   background: var(--rialto-surface);
 }
+
+.actionRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--rialto-space-sm);
+}
+
+.declineBox {
+  padding: var(--rialto-space-md);
+}
+
+.declineActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--rialto-space-sm);
+}

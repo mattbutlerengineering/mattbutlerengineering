@@ -766,6 +766,7 @@ describe("hook seam: Bash hooks read the command from the stdin payload", () => 
       const { tree } = gitFixtureWithPushedWorktree();
       const result = run("pre-bash-guard.sh", bashPayloadFor("pnpm test", tree));
       expect(result.stderr).toContain("node_modules missing");
+      expect(result.stderr).toContain("pnpm bootstrap:worktree");
       expect(result.stderr).toContain("linked");
       expect(result.status).toBe(2);
     },
@@ -853,6 +854,67 @@ describe("hook seam: Bash hooks read the command from the stdin payload", () => 
       expect(result.stderr).toContain("remote 'feature' is BEHIND local");
       expect(result.stderr).not.toContain("local-only-branch");
       expect(result.status).toBe(2);
+    },
+    SEAM_TIMEOUT_MS
+  );
+
+  it(
+    "verify-push-sha parses the git push segment in compound commands (git fetch origin main && git push origin feature)",
+    () => {
+      const { work, tree } = gitFixtureWithUnpushedWorktreeChange();
+      const result = run(
+        "verify-push-sha.sh",
+        bashPayloadFor("git fetch origin main && git push origin feature", tree),
+        work
+      );
+      expect(result.stderr).toContain("remote 'feature' is BEHIND local");
+      expect(result.stderr).not.toContain("'main'");
+      expect(result.status).toBe(2);
+    },
+    SEAM_TIMEOUT_MS
+  );
+
+  it(
+    "pre-bash-guard Check 3 detects inert hooks in a linked worktree even when the main checkout has .husky/_ populated",
+    () => {
+      const { work, tree } = gitFixtureWithPushedWorktree();
+      mkdirSync(join(work, ".husky", "_"), { recursive: true });
+      writeFileSync(join(work, ".husky", "_", "pre-commit"), "#!/bin/sh\n");
+      git(work, "config", "core.hooksPath", ".husky/_");
+      // The linked worktree has NO .husky/_ directory, so relative core.hooksPath is inert there.
+      const result = run("pre-bash-guard.sh", bashPayloadFor("git commit -m test", tree), work);
+      expect(result.status).toBe(0);
+      const output = JSON.parse(result.stdout);
+      expect(output.hookSpecificOutput.additionalContext).toContain("Git hooks are inert");
+    },
+    SEAM_TIMEOUT_MS
+  );
+
+  it(
+    "worktree-bootstrap-hint reads cwd from stdin JSON for linked worktree subagents",
+    () => {
+      const { work, tree } = gitFixtureWithPushedWorktree();
+      mkdirSync(join(tree, "scripts"), { recursive: true });
+      writeFileSync(
+        join(tree, "scripts", "bootstrap-worktree.mjs"),
+        'console.log("bootstrap-worktree: pending");\n'
+      );
+      const payload = JSON.stringify({
+        hook_event_name: "SessionStart",
+        cwd: tree,
+      });
+      const result = spawnSync(
+        "bash",
+        [join(REPO_ROOT, ".claude", "hooks", "worktree-bootstrap-hint.sh")],
+        {
+          cwd: work,
+          env: { ...process.env, CLAUDE_PROJECT_DIR: REPO_ROOT },
+          input: payload,
+          encoding: "utf8",
+        }
+      );
+      expect(result.status).toBe(0);
+      expect(result.stdout).toContain("pnpm bootstrap:worktree");
     },
     SEAM_TIMEOUT_MS
   );

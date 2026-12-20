@@ -11,6 +11,8 @@ function makeDeposit(overrides: Partial<Deposit> = {}): Deposit {
     currency: "usd",
     status: "pending",
     stripePaymentIntentId: null,
+    stripeSetupIntentId: null,
+    stripePaymentMethodId: null,
     stripeCustomerId: null,
     heldAt: null,
     appliedAt: null,

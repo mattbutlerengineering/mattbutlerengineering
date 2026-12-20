@@ -2,6 +2,7 @@
 name: progress-tracker
 description: "Track loop metrics, trends, improvements. Invoke: /progress-tracker."
 user-invocable: true
+disable-model-invocation: true
 ---
 
 # Progress Tracker
@@ -10,17 +11,19 @@ Queries: metrics, patterns, actions. Daily.
 
 ## Queries (7d)
 
+In Claude Code Remote (CCR) sessions, GraphQL-backed `gh issue list` / `gh pr list` answer HTTP 403 — use `gh api` REST (`repos/mattbutlerengineering/mattbutlerengineering/issues?state=all&labels=<label>&per_page=100` dropping `.pull_request != null`, and `pulls?state=closed&per_page=50`). `gh run list` works everywhere:
+
 ```bash
-gh issue list --label "audit" --state all --json number,title,state,createdAt,closedAt,labels --limit 100
-gh issue list --label "ci-fix" --state all --json number,title,state,createdAt,closedAt,labels --limit 50
-gh issue list --label "ready" --state open --json number,title
-gh issue list --label "in-progress" --state open --json number,title
-gh issue list --label "has-pr" --state open --json number,title
-gh issue list --label "agent-failed" --state open --json number,title
-gh issue list --label "agent-skip" --state open --json number,title,createdAt
-gh pr list --state merged --json number,title,mergedAt,headRefName --limit 50
+gh api 'repos/mattbutlerengineering/mattbutlerengineering/issues?state=all&labels=audit&per_page=100' --jq '[.[] | select(.pull_request == null)]'
+gh api 'repos/mattbutlerengineering/mattbutlerengineering/issues?state=all&labels=ci-fix&per_page=100' --jq '[.[] | select(.pull_request == null)]'
+gh api 'repos/mattbutlerengineering/mattbutlerengineering/issues?state=open&labels=ready&per_page=100' --jq '[.[] | select(.pull_request == null)]'
+gh api 'repos/mattbutlerengineering/mattbutlerengineering/issues?state=open&labels=in-progress&per_page=100' --jq '[.[] | select(.pull_request == null)]'
+gh api 'repos/mattbutlerengineering/mattbutlerengineering/issues?state=open&labels=has-pr&per_page=100' --jq '[.[] | select(.pull_request == null)]'
+gh api 'repos/mattbutlerengineering/mattbutlerengineering/issues?state=open&labels=agent-failed&per_page=100' --jq '[.[] | select(.pull_request == null)]'
+gh api 'repos/mattbutlerengineering/mattbutlerengineering/issues?state=open&labels=agent-skip&per_page=100' --jq '[.[] | select(.pull_request == null)]'
+gh api 'repos/mattbutlerengineering/mattbutlerengineering/pulls?state=closed&sort=updated&direction=desc&per_page=50' --jq '[.[] | select(.merged_at != null)]'
 gh run list --branch main --limit 20 --json conclusion,createdAt
-gh issue list --label "meta-improvement" --state all --json number,title,state
+gh api 'repos/mattbutlerengineering/mattbutlerengineering/issues?state=all&labels=meta-improvement&per_page=100' --jq '[.[] | select(.pull_request == null)]'
 cat .claude/agent-spend/sessions.jsonl 2>/dev/null | tail -100
 ```
 
@@ -28,21 +31,21 @@ Per-issue attribution: `.claude/agent-spend/sessions.jsonl` = `{date,timestamp,c
 
 ## Metrics
 
-| Metric        | Formula                  | Target |
-| ------------- | ------------------------ | ------ |
-| Created (7d)  | audit+ci-fix             | -      |
-| Closed (7d)   | audit+ci-fix             | -      |
-| Closure Rate  | Closed/Created           | >80%   |
-| Time-to-Close | mean(closedAt-createdAt) | <24h   |
-| Agent Success | has-pr/(has-pr+failed)   | >70%   |
-| CI Pass       | success/total main       | >95%   |
-| Queue         | count ready              | <5     |
-| Stale         | ready>7d                 | 0      |
-| Blocked       | agent-failed             | 0      |
-| Skipped       | agent-skip               | 0      |
-| Daily Spend   | Σ costUsd (attributed)   | <$10   |
-| 7d Spend      | Σ costUsd (attributed)   | <$50   |
-| Cost/Issue    | 7d/closed (attributed)   | <$2    |
+| Metric        | Formula                      | Target |
+| ------------- | ---------------------------- | ------ |
+| Created (7d)  | audit+ci-fix                 | -      |
+| Closed (7d)   | audit+ci-fix                 | -      |
+| Closure Rate  | Closed/Created               | >80%   |
+| Time-to-Close | mean(closedAt-createdAt)     | <24h   |
+| Agent Success | has-pr/(has-pr+failed)       | >70%   |
+| CI Pass       | success/(total-skipped) main | >95%   |
+| Queue         | count ready                  | <5     |
+| Stale         | ready>7d                     | 0      |
+| Blocked       | agent-failed                 | 0      |
+| Skipped       | agent-skip                   | 0      |
+| Daily Spend   | Σ costUsd (attributed)       | <$10   |
+| 7d Spend      | Σ costUsd (attributed)       | <$50   |
+| Cost/Issue    | 7d/closed (attributed)       | <$2    |
 
 ## Analysis
 
@@ -91,12 +94,15 @@ ephemeral checkouts, so an uncommitted `log.md` dies with the checkout:
 node scripts/persist-metrics.mjs --routine progress-tracker
 ```
 
-It stages every **durable** path with a diff (never `git add -A`), commits on
-a branch, and opens a PR titled `chore(metrics): progress-tracker <YYYY-MM-DD>`
-labeled `has-pr` — metrics-only diffs auto-merge via the low-risk fast path.
-No diff, no commit, exit 0. `.claude/improvement-loop/log.md` is already
-declared `durable: true` in `scripts/metrics-store.mjs`, so it is covered
-without enumerating anything by hand.
+It pushes telemetry straight to the `metrics-data` branch (no PR) and opens a
+PR titled `chore(metrics): progress-tracker <YYYY-MM-DD>` labeled `has-pr` only
+when a main-located durable file such as `.claude/improvement-loop/log.md`
+changed — metrics-only diffs auto-merge via the low-risk fast path. No diff, no
+commit, exit 0. `.claude/improvement-loop/log.md` is already declared
+`durable: true` in `scripts/metrics-store.mjs`, so it is covered without
+enumerating anything by hand. When invoked inside `mbe-evening` right before
+`/optimize-implement-queue`, skip this separate persist call so step 2 commits
+all evening metrics in one PR.
 
 Run this even when the day's findings are unremarkable. This step is why
 #4378 happened: until it existed, this skill only ever appended, and its

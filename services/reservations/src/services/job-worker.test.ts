@@ -589,3 +589,25 @@ describe("createReservationJobWorker lifecycle", () => {
     expect(bus.workerClosed).toBe(true);
   });
 });
+
+describe("SLOT_ALERT_EXPIRY handler (#12877)", () => {
+  it("runs handleSlotAlertExpiry inside runWithVenueContext carrying payload.venueId", async () => {
+    const observedVenueIds: Array<string | null> = [];
+    const handleSlotAlertExpiry = vi.fn().mockImplementation(async () => {
+      observedVenueIds.push(getCurrentVenueId());
+    });
+    const handlers = createReservationJobHandlers({ ...makeDeps(), handleSlotAlertExpiry });
+
+    await dispatchJob(handlers, {
+      name: JOB_TYPES.SLOT_ALERT_EXPIRY,
+      data: { alertId: "alert_1", venueId: "venue_42" },
+    });
+
+    expect(observedVenueIds).toEqual(["venue_42"]);
+    expect(handleSlotAlertExpiry).toHaveBeenCalledWith({
+      alertId: "alert_1",
+      venueId: "venue_42",
+    });
+    expect(getCurrentVenueId()).toBeNull();
+  });
+});

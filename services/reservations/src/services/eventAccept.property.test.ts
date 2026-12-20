@@ -172,4 +172,67 @@ describe("accepted event vs the availability engine (property)", () => {
       { numRuns: 40 }
     );
   });
+
+  it("keeps lunch and next-day turns bookable when a private event has an evening time window", async () => {
+    const { venue, tables } = await seededDemoRows();
+    const tableRows = tables.map((t, i) => ({
+      id: `t${i}`,
+      isActive: true,
+      status: "AVAILABLE",
+      ...t,
+    }));
+    const eventDate = new Date(EVENT_DATE);
+    const window = eventWindow(eventDate, {
+      startTime: "19:00",
+      endTime: "22:00",
+      ianaTimezone: venue.ianaTimezone as string,
+    });
+    const event = tableRows.map((t) => ({
+      id: `event-${t.id}`,
+      tableId: t.id,
+      venueId: DEMO_VENUE_ID,
+      date: eventDate,
+      status: "CONFIRMED",
+      startTime: window.startTime,
+      endTime: window.endTime,
+      partySize: 2,
+    }));
+
+    vi.mocked(prisma.venue.findUnique).mockResolvedValue({
+      id: DEMO_VENUE_ID,
+      ...venue,
+    } as never);
+    vi.mocked(prisma.table.findMany).mockResolvedValue(tableRows as never);
+    vi.mocked(prisma.reservation.findMany).mockResolvedValue(event as never);
+
+    // 12:00–13:30 local on the same day stays open on all tables!
+    const lunchWindow = eventWindow(eventDate, {
+      startTime: "12:00",
+      endTime: "13:30",
+      ianaTimezone: venue.ianaTimezone as string,
+    });
+    const lunchBest = await availabilityService.findBestTable(
+      DEMO_VENUE_ID,
+      EVENT_DATE,
+      lunchWindow.startTime,
+      lunchWindow.endTime,
+      2
+    );
+    expect(lunchBest).not.toBeNull();
+
+    // 19:30–21:00 local overlaps the event on all tables -> unavailable!
+    const dinnerWindow = eventWindow(eventDate, {
+      startTime: "19:30",
+      endTime: "21:00",
+      ianaTimezone: venue.ianaTimezone as string,
+    });
+    const dinnerBest = await availabilityService.findBestTable(
+      DEMO_VENUE_ID,
+      EVENT_DATE,
+      dinnerWindow.startTime,
+      dinnerWindow.endTime,
+      2
+    );
+    expect(dinnerBest).toBeNull();
+  });
 });

@@ -20,6 +20,12 @@
   list-style: none;
 }
 
+.timeRow {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--rialto-space-sm);
+}
+
 .terms {
   display: grid;
   grid-template-columns: 1fr;
@@ -32,6 +38,17 @@
   gap: var(--rialto-space-xs);
 }
 
+.linkRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--rialto-space-sm);
+}
+
+.linkRow > :first-child {
+  flex: 1 1 16rem;
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;
@@ -41,6 +58,10 @@
 }
 
 @media (min-width: 640px) {
+  .timeRow {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
   .terms {
     grid-template-columns: repeat(3, 1fr);
   }

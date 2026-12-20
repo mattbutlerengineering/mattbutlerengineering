@@ -2,6 +2,8 @@
 name: optimize-implement-queue
 description: "Daily implement-queue optimization: measures efficiency and context spend, scans for new tooling, files de-duplicated issues; never runs eval synchronously. Invoke with /optimize-implement-queue."
 user-invocable: true
+disable-model-invocation: true
+argument-hint: "[--dry-run]"
 ---
 
 # Optimize Implement Queue
@@ -50,18 +52,14 @@ Use the helper to build and append a JSONL entry:
 
 ```javascript
 import { buildQueueEfficiencyProcessEntry } from "./scripts/optimize-implement-queue.mjs";
-import { appendFileSync, mkdirSync } from "node:fs";
-import { dirname } from "node:path";
+import { append } from "./scripts/metrics-store.mjs";
 
 const entry = buildQueueEfficiencyProcessEntry(new Date().toISOString().slice(0, 10), sensorResult);
 // In dry-run mode, log but do not write:
 if (!DRY_RUN) {
-  mkdirSync(dirname(METRICS_PATH), { recursive: true });
-  appendFileSync(METRICS_PATH, JSON.stringify(entry) + "\n");
+  append("process-metrics", entry);
 }
 ```
-
-`METRICS_PATH` = `.metrics-data/process-metrics.jsonl`
 
 ## Step 3: Append Dated Log Entry
 
@@ -86,10 +84,12 @@ Log format (appended to `.claude/improvement-loop/log.md`):
 
 ## Step 3b: Context Budget (always)
 
-Measure what the queue spends on context, and append one line under today's log entry. `SKILL_DIR` is `skills/implement-queue` in the skills-repo clone (`/tmp/skills-plugin` in `mbe-evening`).
+Measure what the queue spends on context, and append one line under today's log entry. `SKILL_DIR` resolves `skills/implement-queue` from `/tmp/skills-plugin` (cloud clone) or the local plugin cache (`~/.claude/plugins/cache/skills/idea-to-prod/*/skills/implement-queue`).
 
 ```bash
-SKILL_DIR=/tmp/skills-plugin/skills/implement-queue node --input-type=module -e '
+SKILL_DIR="${SKILL_DIR:-/tmp/skills-plugin/skills/implement-queue}"
+[ -d "$SKILL_DIR" ] || SKILL_DIR="$(ls -d "$HOME"/.claude/plugins/cache/skills/idea-to-prod/*/skills/implement-queue 2>/dev/null | sort -V | tail -1)"
+SKILL_DIR="$SKILL_DIR" node --input-type=module -e '
 import { readdirSync } from "node:fs";
 import { read } from "./scripts/metrics-store.mjs";
 import * as q from "./scripts/optimize-implement-queue.mjs";
@@ -132,9 +132,11 @@ if (!isRealRegression(sensorResult)) {
 
 ### 4b: Deduplicate against open issues
 
+Use REST `gh api` (works in CCR where `gh issue list` returns HTTP 403):
+
 ```bash
-gh issue list --state open --search "queueEfficiency regression" \
-  --json number,title --limit 10
+gh api 'repos/mattbutlerengineering/mattbutlerengineering/issues?state=open&labels=meta-improvement&per_page=100' \
+  --jq '[.[] | select(.pull_request == null) | {number, title}]'
 ```
 
 Use `scripts/sensor-correlator.mjs` to group and deduplicate:
@@ -157,10 +159,10 @@ const body = buildRegressionIssueBody(regression, sensorResult);
 ```
 
 ```bash
-gh issue create \
-  --title "fix(implement-queue): queueEfficiency <metric> regressed (<delta>)" \
-  --label "ready,meta-improvement" \
-  --body "<body from buildRegressionIssueBody>"
+gh api -X POST repos/mattbutlerengineering/mattbutlerengineering/issues \
+  -f title="fix(implement-queue): queueEfficiency <metric> regressed (<delta>)" \
+  -f 'labels[]=ready' -f 'labels[]=meta-improvement' \
+  -F body=@/tmp/queue-regression-body.md
 ```
 
 **Guardrails:**
@@ -174,9 +176,8 @@ gh issue create \
 When a regression is filed, schedule an async eval to distinguish agent/prompt quality issues from harder-task drift:
 
 ```bash
-# Fire and forget — NEVER await this in the daily slot
-nohup mbe agent run "Run eval suite to diagnose queue efficiency regression — check first-pass-success drop vs baseline" \
-  --model sonnet --max-budget 2.00 --no-pr &
+# Fire and forget — NEVER await this in the daily slot (uses claude-cli subscription login; no ANTHROPIC_API_KEY in CCR)
+nohup node tools/cli/dist/index.js agent eval --adapter claude-cli >/tmp/queue-eval.log 2>&1 &
 ```
 
 **CRITICAL:** Do NOT run `node tools/cli/dist/index.js agent eval --adapter claude-cli` synchronously. The daily slot must complete in under 5 minutes. Eval can take 20–60 minutes. Fire it as a background process or file a separate GitHub issue with label `ready,eval`.
@@ -189,7 +190,11 @@ Cloud routines run in ephemeral checkouts, so appends that aren't committed are 
 node scripts/persist-metrics.mjs --routine optimize-implement-queue
 ```
 
-It stages every **durable** path with a diff (never `git add -A`), commits, pushes, and opens a PR titled `chore(metrics): optimize-implement-queue <YYYY-MM-DD>` labeled `has-pr`. Metrics-only diffs hit the low-risk fast path and auto-merge on green CI. No diff → exits 0 without a commit.
+It pushes telemetry straight to the `metrics-data` branch (no PR) and opens a
+PR titled `chore(metrics): optimize-implement-queue <YYYY-MM-DD>` labeled
+`has-pr` only when a main-located durable file such as
+`.claude/improvement-loop/log.md` changed. Metrics-only diffs hit the low-risk
+fast path and auto-merge on green CI. No diff → exits 0 without a commit.
 
 Do NOT enumerate paths by hand. Durability is declared once as `durable: true` in `scripts/metrics-store.mjs`; `durableManifest()` derives both the `.gitignore` negations and the staged list (#3645).
 
@@ -205,13 +210,7 @@ The guard-railed model-routing tier adjustment pattern lives in `scripts/thresho
 
 ## Scheduling
 
-This skill is designed to run daily. Wire it via a RemoteTrigger (HITL issue #2749):
-
-| Trigger                        | Schedule    | Notes                                   |
-| ------------------------------ | ----------- | --------------------------------------- |
-| `mbe-optimize-implement-queue` | Daily (TBD) | Do NOT schedule until #2749 is approved |
-
-Or invoke manually: `/optimize-implement-queue`
+Runs daily inside `mbe-evening` (`docs/routines/mbe-evening.md`, 5:11pm PT). Invoke manually via `/optimize-implement-queue`.
 
 For `--dry-run` validation:
 

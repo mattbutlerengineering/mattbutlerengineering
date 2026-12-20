@@ -188,6 +188,10 @@ export interface ProposalData {
   venue: { name: string; slug: string; currencyCode: string; theme?: VenueTheme };
   /** Requested event date, YYYY-MM-DD. */
   date: string;
+  /** Venue-local start time, HH:MM, when set. */
+  startTime?: string | null;
+  /** Venue-local end time, HH:MM, when set. */
+  endTime?: string | null;
   status: "SENT" | "ACCEPTED" | "DECLINED" | "EXPIRED";
   seatCount: number;
   pricePerHeadCents: number | null;
@@ -212,6 +216,8 @@ const proposalDataSchema: z.ZodSchema<ProposalData> = z.object({
     theme: VenueThemeSchema.optional(),
   }),
   date: z.string(),
+  startTime: z.string().nullable().optional(),
+  endTime: z.string().nullable().optional(),
   status: z.enum(["SENT", "ACCEPTED", "DECLINED", "EXPIRED"]),
   seatCount: z.number(),
   pricePerHeadCents: z.number().nullable(),
@@ -244,6 +250,15 @@ const proposalAcceptSchema: z.ZodSchema<ProposalAcceptResult> = z.union([
     currency: z.string(),
   }),
 ]);
+
+/** Result of a guest declining or requesting changes on a proposal (#12878). */
+export interface ProposalDeclineResult {
+  status: "DECLINED";
+}
+
+const proposalDeclineSchema: z.ZodSchema<ProposalDeclineResult> = z.object({
+  status: z.literal("DECLINED"),
+});
 
 /** The booker's view of their party invite: RSVP counts only, no names. */
 export interface ManagedInviteSummary {
@@ -467,6 +482,18 @@ export class ReservationsClient {
       `/public/v1/proposals/${encodeURIComponent(token)}/accept`,
       {},
       proposalAcceptSchema
+    );
+  }
+
+  /**
+   * Decline or request changes on a Big Table proposal (#12878). Releases any open table holds
+   * and marks the proposal and request DECLINED with the optional guest note.
+   */
+  async declineProposal(token: string, note?: string): Promise<ProposalDeclineResult> {
+    return this.client.postOne<ProposalDeclineResult>(
+      `/public/v1/proposals/${encodeURIComponent(token)}/decline`,
+      note ? { note } : {},
+      proposalDeclineSchema
     );
   }
 

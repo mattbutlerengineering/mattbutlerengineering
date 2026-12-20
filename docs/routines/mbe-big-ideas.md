@@ -72,13 +72,13 @@ End with a short **Pick of the week**: the single idea you would bet on, and why
 
 ## Output
 
-Write `docs/ideas/YYYY-MM-DD.md` (today's UTC date). If `docs/ideas/README.md` does not exist, create it with a 5-line explanation: one file per week, written by the mbe-big-ideas routine; promote an idea by running the `/idea` skill on it; do not edit old entries.
+Write `docs/ideas/YYYY-MM-DD.md` (today's UTC date). If `docs/ideas/README.md` does not exist, create it with a 5-line explanation: one file per week, written by the mbe-big-ideas routine; promote an idea by running the `/idea-to-prod:idea` skill on it; do not edit old entries.
 
 Format before committing. This repo's docs-only PRs skip CI's prettier check and then fail the next code PR on main, so run `pnpm install --frozen-lockfile` and then `pnpm exec prettier --write docs/ideas/` before you commit.
 
 Stage ONLY the files under `docs/ideas/`. `pnpm install` reflows ~150 tracked files through prettier in this repo, so never `git add -A`; use explicit paths and confirm with `git diff --cached --stat` that nothing else is staged.
 
-Commit on a new branch `ideas/YYYY-MM-DD` with message `docs(ideas): weekly big-ideas YYYY-MM-DD`, push, and open ONE PR with that title. The `gh` CLI may not exist in this cloud session. If `gh` is missing, use the GitHub MCP tools; find them with ToolSearch.
+Commit on a new branch `ideas/YYYY-MM-DD` with message `docs(ideas): weekly big-ideas YYYY-MM-DD`, push, and open ONE PR with that title using `gh api -X POST repos/mattbutlerengineering/mattbutlerengineering/pulls -f title="docs(ideas): weekly big-ideas YYYY-MM-DD" -f head="ideas/YYYY-MM-DD" -f base="main" -F body=@<file>` (use `gh api` REST; GraphQL-backed `gh` subcommands answer HTTP 403 and GitHub MCP tools are retired in CCR).
 
 ## Constraints
 
