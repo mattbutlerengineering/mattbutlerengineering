@@ -1,3 +1,5 @@
+import type { Opening } from "@mbe/types";
+import { GoldenHour } from "../components/golden-hour/golden-hour.js";
 import { useVenueFormat } from "../hooks/useVenueFormat.js";
 import { usePublishChatFocus } from "../hooks/useChatFocus.js";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -562,7 +564,7 @@ function LiveTimelinePage() {
     />
   );
 
-  function renderGridArea() {
+  function renderGridArea(openings?: Opening[]) {
     if (isLoading) return <TimelineSkeleton />;
     if (nothingLoaded && loadFailure) {
       return (
@@ -614,6 +616,7 @@ function LiveTimelinePage() {
         seatedIds={seatedIds}
         guestSignalBadges={guestSignalBadges}
         pendingTableId={pendingTableId}
+        openings={openings}
         ghosts={autopilot.moves}
         bottomInset={
           viewport === "tablet" && selectedReservation
@@ -757,7 +760,16 @@ function LiveTimelinePage() {
             onDismissNight={handleDismissAutopilotNight}
           />
           <TimelineClosureNotice venueId={selectedVenueId ?? null} date={selectedDate} />
-          {renderGridArea()}
+          {selectedVenue?.settings?.goldenHourExperiences?.length ? (
+            <GoldenHour
+              key={selectedVenue.id}
+              venue={selectedVenue}
+              date={selectedDate}
+              renderGrid={renderGridArea}
+            />
+          ) : (
+            renderGridArea()
+          )}
         </div>
 
         {/* Desktop (≥ 1025 px): the detail sidebar */}

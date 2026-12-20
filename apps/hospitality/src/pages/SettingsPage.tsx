@@ -1,3 +1,4 @@
+import { ExperienceSettings } from "../components/golden-hour/experience-settings.js";
 import { useState, useCallback } from "react";
 import { useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
@@ -28,6 +29,7 @@ import { TonightNoteCard } from "../components/venue-tonight-note/TonightNoteCar
 import { VenueThemeCard } from "../components/venue-theme/VenueThemeCard.js";
 import { TeamRolesCard } from "../components/venue-team/TeamRolesCard.js";
 import { AccessTokensCard } from "../components/access-tokens/AccessTokensCard.js";
+import { AgentAutonomyCard } from "../components/agent-autonomy/AgentAutonomyCard.js";
 import { describeApiError } from "../lib/describe-api-error.js";
 import { availabilityPath } from "../components/availability/availability-address.js";
 import styles from "./SettingsPage.module.css";
@@ -216,6 +218,8 @@ export function SettingsPage() {
                 </Card>
 
                 <LanguageRegionCard />
+
+                <AgentAutonomyCard />
               </Stack>
             </section>
 
@@ -237,6 +241,7 @@ export function SettingsPage() {
                 {/* Tonight note — owner-only line shown on the night-of manage page */}
                 <TonightNoteCard />
 
+                <ExperienceSettings />
                 <GuestTableChoiceCard />
 
                 {/* Team — Manager / Host roles and the Host emergency-close grant */}

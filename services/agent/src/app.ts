@@ -16,6 +16,7 @@ import { floorPlanImportRoutes } from "./routes/floor-plan-import-route.js";
 import { feedbackRoutes } from "./routes/feedback.js";
 import { chatConversationRoutes } from "./routes/chat-conversations.js";
 import { chatHandoffRoutes } from "./routes/chat-handoffs.js";
+import { agentAutonomyRoutes } from "./routes/agent-autonomy.js";
 import { preServiceNudgeRoutes } from "./routes/pre-service-nudges.js";
 import { MCP_PATH, mcpRoutes } from "./routes/mcp.js";
 import { db } from "./services/database.js";
@@ -61,6 +62,7 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
   await fastify.register(feedbackRoutes);
   await fastify.register(chatConversationRoutes);
   await fastify.register(chatHandoffRoutes);
+  await fastify.register(agentAutonomyRoutes);
   await fastify.register(preServiceNudgeRoutes);
   await fastify.register(mcpRoutes);
 

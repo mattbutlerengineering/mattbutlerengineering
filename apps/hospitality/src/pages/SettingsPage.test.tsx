@@ -57,6 +57,9 @@ vi.mock("../components/venue-profile/VenueProfileCard.js", () => ({
   VenueProfileCard: () => <div data-testid="venue-profile-card" />,
 }));
 
+vi.mock("../components/golden-hour/experience-settings.js", () => ({
+  ExperienceSettings: () => <div data-testid="experience-settings" />,
+}));
 vi.mock("../components/venue-table-choice/GuestTableChoiceCard.js", () => ({
   GuestTableChoiceCard: () => <div data-testid="guest-table-choice-card" />,
 }));
@@ -72,6 +75,10 @@ vi.mock("../components/venue-team/TeamRolesCard.js", () => ({
 // Settings → Connect an AI assistant has its own suite at components/access-tokens/AccessTokensCard.test.tsx.
 vi.mock("../components/access-tokens/AccessTokensCard.js", () => ({
   AccessTokensCard: () => <div data-testid="access-tokens-card" />,
+}));
+
+vi.mock("../components/agent-autonomy/AgentAutonomyCard.js", () => ({
+  AgentAutonomyCard: () => <div data-testid="agent-autonomy-card" />,
 }));
 
 vi.mock("../components/PageHeader", () => ({

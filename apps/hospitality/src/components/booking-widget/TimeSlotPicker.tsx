@@ -137,7 +137,8 @@ export function TimeSlotPicker({
   // stale while the picker sat open (or a cached response) from being offered.
   const now = useNow();
   const nowMs = now.getTime();
-  const slots = allSlots.filter((slot) => new Date(slot.time).getTime() >= nowMs);
+  const standard = allSlots.filter((slot) => !slot.experience);
+  const slots = standard.filter((slot) => new Date(slot.time).getTime() >= nowMs);
 
   // #4979: a wait estimate ("~30 min") only means anything for a walk-in
   // today — showing it for a date days out promised a wait time that has no
@@ -416,7 +417,11 @@ export function TimeSlotPicker({
       {closedMidBooking ? (
         renderMidBooking(closedMidBooking)
       ) : slots.length === 0 ? (
-        renderEmpty()
+        allSlots.some((s) => s.experience) ? (
+          renderTimeWaitlistSection()
+        ) : (
+          renderEmpty()
+        )
       ) : (
         <>
           {renderGroups()}

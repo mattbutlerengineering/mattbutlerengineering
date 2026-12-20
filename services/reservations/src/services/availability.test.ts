@@ -290,6 +290,47 @@ describe("availabilityService.generateTimeSlots", () => {
     expect(slots).toHaveLength(20);
   });
 
+  it("offers only the shorter gap in venue time and excludes an active hold", async () => {
+    const experience = {
+      id: "show",
+      name: "Show",
+      durationMinutes: 75,
+      minPartySize: 1,
+      maxPartySize: 3,
+      from: "18:00",
+      until: "19:15",
+      spend: 45,
+    };
+    vi.mocked(prisma.venue.findUnique).mockResolvedValue(
+      makePrismaVenue({
+        settings: {
+          goldenHourExperiences: [experience],
+          durationRules: [{ minPartySize: 1, maxPartySize: 4, durationMinutes: 90 }],
+        },
+      }) as never
+    );
+    vi.mocked(prisma.table.findMany).mockResolvedValue([makePrismaTable()] as never);
+    const booking = {
+      id: "later",
+      tableId: "table-1",
+      startTime: new Date("2026-05-05T23:15:00Z"),
+      endTime: new Date("2026-05-06T00:45:00Z"),
+      partySize: 2,
+    };
+    vi.mocked(prisma.reservation.findMany).mockResolvedValue([booking] as never);
+    const list = () => availabilityService.getDayAvailability(VENUE_ID, "2026-05-05", 2);
+    expect((await list()).openings).toMatchObject([
+      { tableId: "table-1", time: "2026-05-05T22:00:00.000Z", end: "2026-05-05T23:15:00.000Z" },
+    ]);
+    vi.mocked(prisma.reservationHold.findMany).mockResolvedValueOnce([
+      {
+        ...booking,
+        startTime: new Date("2026-05-05T22:00:00Z"),
+        expiresAt: new Date("2026-05-01T12:10:00Z"),
+      },
+    ] as never);
+    expect((await list()).openings).toBeUndefined();
+  });
   it("respects durationOverride parameter", async () => {
     vi.mocked(prisma.venue.findUnique).mockResolvedValueOnce(makePrismaVenue() as never);
     vi.mocked(prisma.table.findMany).mockResolvedValueOnce([makePrismaTable()] as never);

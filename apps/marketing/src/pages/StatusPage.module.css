@@ -1,5 +1,5 @@
 .container {
-  max-width: 48rem;
+  max-width: 56rem;
   margin: 0 auto;
   padding: 2rem 1rem;
 }
@@ -35,14 +35,17 @@
 
 .serviceGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
   gap: 0.75rem;
 }
 
-.card {
+.serviceGrid .card {
   padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
   /* Grid items default to min-width: auto, so a nowrap hash widens the column
-     past the card. Allow the track to shrink to the 14rem floor. */
+     past the card. Allow the track to shrink to the 16rem floor. */
   min-width: 0;
 }
 
@@ -53,9 +56,21 @@
   gap: 0.5rem;
 }
 
+.cardHeader > :last-child {
+  flex-shrink: 0;
+}
+
+.statusBadge {
+  flex-shrink: 0;
+}
+
 .serviceName {
   font-weight: 600;
   font-size: 0.9375rem;
+  white-space: nowrap;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .meta {

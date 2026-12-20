@@ -5,6 +5,7 @@ import type { FastifyBaseLogger } from "fastify";
 import { estimateDuration } from "@mbe/availability";
 import { createConversationTools } from "./gen-agent-conversation-tools.js";
 import { GEN_READ_TOOL_NAMES, GEN_WRITE_TOOL_NAMES } from "./gen-runner.js";
+import { isWriteToolAllowed, type AutonomySettingsMap } from "../services/agent-autonomy-policy.js";
 
 const GEN_WRITE_TOOLS: ReadonlySet<string> = new Set(GEN_WRITE_TOOL_NAMES);
 const GEN_READ_TOOLS: ReadonlySet<string> = new Set(GEN_READ_TOOL_NAMES);
@@ -73,6 +74,8 @@ export interface CreateAgentToolsOptions {
   readonly locale?: string | undefined;
   /** The floor plan open in the editor, which floor plan proposals are made against. */
   readonly floorPlanId?: string | undefined;
+  /** Per-task autonomy policy enforced fail-closed in gateWriteTools (#12056). */
+  readonly autonomy?: AutonomySettingsMap | undefined;
 }
 
 /** The reservations API's page-size ceiling. */
@@ -397,7 +400,8 @@ export function gateWriteTools(
   describeProposal: DescribeProposal,
   confirmedAction?: ConfirmedAction,
   runOnce: RunOnce = (_input, execute) => execute(),
-  undoSource?: UndoSource
+  undoSource?: UndoSource,
+  autonomy?: AutonomySettingsMap
 ): ToolSet {
   let consumed = false;
   const gated: ToolSet = { ...tools };
@@ -409,6 +413,14 @@ export function gateWriteTools(
     gated[name] = {
       ...original,
       execute: async (input: never, ctx: never) => {
+        if (autonomy && !isWriteToolAllowed(name, autonomy)) {
+          log.info({ toolName: name }, "write tool blocked by per-task autonomy policy");
+          return {
+            proposalRejected: true,
+            error:
+              "Your autonomy setting for this task does not allow executing changes from chat.",
+          };
+        }
         if (confirmedAction?.toolName !== name) {
           // A rejected proposal has no card (gen-runner), so the model is told why instead.
           const rejected = BOOKING_TOOLS.has(name)
@@ -867,11 +879,19 @@ export function createAgentTools(
     ...(options.confirmedAction ? { confirmedTool: options.confirmedAction.toolName } : {}),
   });
   return withProposalContext(
-    gateWriteTools(tools, log, describeProposal, options.confirmedAction, options.runOnce, {
-      api,
-      venueId,
-      userId: options.userId,
-    }),
+    gateWriteTools(
+      tools,
+      log,
+      describeProposal,
+      options.confirmedAction,
+      options.runOnce,
+      {
+        api,
+        venueId,
+        userId: options.userId,
+      },
+      options.autonomy
+    ),
     describeProposal,
     GEN_WRITE_TOOLS
   );
