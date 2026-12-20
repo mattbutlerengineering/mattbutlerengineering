@@ -276,8 +276,11 @@ export const PublicVenueConfigSchema = z.object({
   experiences: BookingExperiencesSchema.optional(),
 });
 
+const DepositIntentTypeSchema = z.enum(["payment", "setup"]);
+
 export const DepositPaymentIntentSchema = z.object({
   clientSecret: z.string(),
+  intentType: DepositIntentTypeSchema.optional(),
   depositId: z.string(),
   amountCents: z.number(),
   currency: z.string(),

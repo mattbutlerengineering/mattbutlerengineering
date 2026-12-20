@@ -12,6 +12,7 @@ export interface RefundableDeposit {
   amountCents: number;
   status: string;
   stripePaymentIntentId: string | null;
+  stripeSetupIntentId?: string | null;
   refundAmountCents?: number | null;
   postCaptureRefundCents?: number | null;
 }
@@ -52,7 +53,13 @@ export function refundOwedCents(
  * leaving it out changes no refund.
  */
 export function owesRefund(deposit: RefundableDeposit): boolean {
-  if (deposit.status === "pending" && !deposit.stripePaymentIntentId) return false;
+  if (
+    deposit.status === "pending" &&
+    !deposit.stripePaymentIntentId &&
+    !deposit.stripeSetupIntentId
+  ) {
+    return false;
+  }
   return (
     LIVE_DEPOSIT_STATUSES.has(deposit.status) ||
     (CAPTURED_DEPOSIT_STATUSES.has(deposit.status) && Boolean(deposit.stripePaymentIntentId))

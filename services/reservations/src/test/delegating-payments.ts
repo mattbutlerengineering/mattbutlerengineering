@@ -20,6 +20,9 @@ export function delegatingPayments(current: () => PaymentsPort): PaymentsPort {
   return {
     createCustomer: forward("createCustomer"),
     createPaymentIntent: forward("createPaymentIntent"),
+    createSetupIntent: forward("createSetupIntent"),
+    cancelSetupIntent: forward("cancelSetupIntent"),
+    chargeOffSession: forward("chargeOffSession"),
     capturePaymentIntent: forward("capturePaymentIntent"),
     cancelPaymentIntent: forward("cancelPaymentIntent"),
     createPartialRefund: forward("createPartialRefund"),
