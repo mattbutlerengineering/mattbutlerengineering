@@ -206,3 +206,20 @@ model ChatConversationMessage {
   @@unique([conversationId, position])
   @@map("chat_conversation_messages")
 }
+
+/// Per-task chat autonomy preference (#12056). Author- and venue-scoped via repository
+/// `where { userId, venueId }` (no Postgres RLS, matching ChatConversation).
+model AgentAutonomySetting {
+  id        String   @id @default(cuid())
+  userId    String   @map("user_id")
+  venueId   String   @map("venue_id")
+  taskType  String   @map("task_type")
+  level     String
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@unique([userId, venueId, taskType])
+  @@index([userId, venueId])
+  @@index([venueId])
+  @@map("agent_autonomy_settings")
+}

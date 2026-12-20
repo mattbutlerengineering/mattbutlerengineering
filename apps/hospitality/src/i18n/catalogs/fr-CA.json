@@ -5006,6 +5006,39 @@
       "copyFailed": "Copie impossible. Sélectionnez le jeton et copiez-le manuellement.",
       "done": "Terminé",
       "limitReached": "Vous avez atteint la limite de jetons actifs. Révoquez-en un pour en créer un autre."
+    },
+    "autonomy": {
+      "title": "Autonomie de l’assistant",
+      "description": "Choisissez le niveau d’action de l’assistant de clavardage pour chaque type de tâche.",
+      "autonomousDisabledReason": "L’exécution autonome n’est pas encore activée.",
+      "levels": {
+        "observe": "Observer",
+        "propose": "Proposer",
+        "confirm": "Confirmer",
+        "autonomous": "Autonome"
+      },
+      "tasks": {
+        "reservations": {
+          "label": "Réservations",
+          "hint": "Réservations, tables et liste d’attente"
+        },
+        "availability": {
+          "label": "Disponibilités",
+          "hint": "Horaires, fermetures, pauses et cadence"
+        },
+        "menus": {
+          "label": "Menus",
+          "hint": "Articles, prix et ruptures de stock"
+        },
+        "guests": {
+          "label": "Clients",
+          "hint": "Profils, notes et messages de relance"
+        },
+        "settings": {
+          "label": "Paramètres",
+          "hint": "Règles de réservation et profil de l’établissement"
+        }
+      }
     }
   },
   "admin": {

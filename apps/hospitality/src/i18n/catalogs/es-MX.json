@@ -5006,6 +5006,39 @@
       "copyFailed": "No se pudo copiar. Selecciona el token y cópialo a mano.",
       "done": "Listo",
       "limitReached": "Llegaste al límite de tokens activos. Revoca uno para crear otro."
+    },
+    "autonomy": {
+      "title": "Autonomía del asistente",
+      "description": "Elige qué puede hacer el asistente de chat para cada tipo de tarea en este local.",
+      "autonomousDisabledReason": "La ejecución autónoma aún no está habilitada.",
+      "levels": {
+        "observe": "Observar",
+        "propose": "Proponer",
+        "confirm": "Confirmar",
+        "autonomous": "Autónomo"
+      },
+      "tasks": {
+        "reservations": {
+          "label": "Reservaciones",
+          "hint": "Reservas, mesas y lista de espera"
+        },
+        "availability": {
+          "label": "Disponibilidad",
+          "hint": "Horarios, cierres, pausas y ritmo"
+        },
+        "menus": {
+          "label": "Menús",
+          "hint": "Platillos, precios y disponibilidad"
+        },
+        "guests": {
+          "label": "Comensales",
+          "hint": "Perfiles, notas y mensajes de recuperación"
+        },
+        "settings": {
+          "label": "Configuración",
+          "hint": "Reglas de reserva y perfil del local"
+        }
+      }
     }
   },
   "admin": {

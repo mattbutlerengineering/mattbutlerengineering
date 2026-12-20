@@ -9,6 +9,8 @@ import type { ToolSet } from "ai";
 import { z } from "zod";
 import type { ChatPage } from "./gen-agent-pages.js";
 import { CONVERSATION_TOOL_NAMES } from "./gen-agent-conversation-tools.js";
+import { isWriteToolAllowed, type AutonomySettingsMap } from "../services/agent-autonomy-policy.js";
+import { GEN_WRITE_TOOLS } from "./gen-runner.js";
 
 export const LOAD_TOOLS = "load_tools";
 
@@ -214,6 +216,8 @@ export interface ToolContext {
   readonly page?: ChatPage | undefined;
   /** The tool the user just pressed Confirm on: its group must be able to run it. */
   readonly confirmedTool?: string | undefined;
+  /** Per-task autonomy settings; write tools for observe/propose categories are withheld (#12056). */
+  readonly autonomy?: AutonomySettingsMap | undefined;
 }
 
 /** Groups active from step 1: the page's, plus the confirmed tool's. */
@@ -241,7 +245,7 @@ function loadedGroupIds(steps: readonly StepCalls[]): readonly unknown[] {
 /** The tools to offer on the step that follows `steps`. */
 export function activeToolNames(context: ToolContext, steps: readonly StepCalls[]): string[] {
   const ids = new Set<unknown>([...initialGroupIds(context), ...loadedGroupIds(steps)]);
-  return [
+  const all = [
     ...CORE_TOOL_NAMES,
     ...TOOL_GROUPS.filter((g) => ids.has(g.id)).flatMap((g) => g.tools),
     ...(context.confirmedTool && FORM_COVERED_TOOL_NAMES.includes(context.confirmedTool)
@@ -249,6 +253,10 @@ export function activeToolNames(context: ToolContext, steps: readonly StepCalls[
       : []),
     LOAD_TOOLS,
   ];
+  if (!context.autonomy) return all;
+  return all.filter(
+    (name) => !GEN_WRITE_TOOLS.has(name) || isWriteToolAllowed(name, context.autonomy)
+  );
 }
 
 export function guidanceFor(ids: readonly ToolGroupId[]): string[] {

@@ -4881,6 +4881,39 @@
       "copyFailed": "Couldn't copy. Select the token and copy it by hand.",
       "done": "Done",
       "limitReached": "You have reached the limit of active tokens. Revoke one to create another."
+    },
+    "autonomy": {
+      "title": "Assistant autonomy",
+      "description": "Choose how far the chat assistant can go for each kind of task at this venue.",
+      "autonomousDisabledReason": "Autonomous execution is not enabled yet.",
+      "levels": {
+        "observe": "Observe",
+        "propose": "Propose",
+        "confirm": "Confirm",
+        "autonomous": "Autonomous"
+      },
+      "tasks": {
+        "reservations": {
+          "label": "Reservations",
+          "hint": "Bookings, seating, tables, and waitlist"
+        },
+        "availability": {
+          "label": "Availability",
+          "hint": "Hours, closures, pauses, and pacing"
+        },
+        "menus": {
+          "label": "Menus",
+          "hint": "Menu items, prices, and sold-out status"
+        },
+        "guests": {
+          "label": "Guests",
+          "hint": "Guest profiles, notes, and win-back messages"
+        },
+        "settings": {
+          "label": "Venue settings",
+          "hint": "Booking rules and venue profile"
+        }
+      }
     }
   },
   "admin": {
