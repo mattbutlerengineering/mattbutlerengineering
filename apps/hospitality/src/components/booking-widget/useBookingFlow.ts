@@ -68,6 +68,8 @@ export interface BookingFlowData {
   slotAlertResult: SlotAlertResponse | null;
   slotAlertClaimBanner: { date: string; partySize: number; expiresAt: string } | null;
   slotAlertClaimError: string | null;
+  /** True while the active hold came from a claimed cancellation backfill alert (#12877). */
+  isClaimedBackfillHold: boolean;
   selectedSlot: TimeSlot | null;
   slotsLoading: boolean;
   slotsError: string | null;
@@ -215,7 +217,6 @@ type BookingFlowAction =
       type: "SLOT_ALERT_CLAIM_SUCCESS";
       hold: ReservationHold;
       slot: TimeSlot;
-      guestDetails: GuestDetails;
       expiresAt: string;
     }
   | { type: "SLOT_ALERT_CLAIM_ERROR"; error: string }
@@ -234,6 +235,7 @@ const INITIAL_DATA: BookingFlowData = {
   slotAlertResult: null,
   slotAlertClaimBanner: null,
   slotAlertClaimError: null,
+  isClaimedBackfillHold: false,
   selectedSlot: null,
   slotsLoading: false,
   slotsError: null,
@@ -365,6 +367,8 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
           tableChoice: null,
           selectedTableUpgradeFeeCents: null,
           serverRequiresBaseDeposit: false,
+          slotAlertClaimBanner: null,
+          isClaimedBackfillHold: false,
         },
       };
 
@@ -382,6 +386,8 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
           tableChoice: null,
           selectedTableUpgradeFeeCents: null,
           serverRequiresBaseDeposit: false,
+          slotAlertClaimBanner: null,
+          isClaimedBackfillHold: false,
         },
       };
 
@@ -468,6 +474,8 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
           selectedTableUpgradeFeeCents: action.upgradeFeeCents,
           depositRequired: action.depositRequired,
           serverRequiresBaseDeposit: false,
+          slotAlertClaimBanner: null,
+          isClaimedBackfillHold: false,
         },
       };
 
@@ -510,6 +518,8 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
           confirmError: null,
           depositRequired: false,
           serverRequiresBaseDeposit: false,
+          slotAlertClaimBanner: null,
+          isClaimedBackfillHold: false,
         },
       };
 
@@ -546,6 +556,8 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
           confirmLoading: false,
           confirmError: null,
           depositRequired: true,
+          slotAlertClaimBanner: null,
+          isClaimedBackfillHold: false,
         },
       };
 
@@ -595,6 +607,8 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
           holdError: action.error,
           selectedTableUpgradeFeeCents: null,
           serverRequiresBaseDeposit: false,
+          slotAlertClaimBanner: null,
+          isClaimedBackfillHold: false,
           slotsLoading: true,
         },
       };
@@ -686,6 +700,8 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
           tableChoice: null,
           waitlistClaimLoading: false,
           waitlistClaimError: null,
+          slotAlertClaimBanner: null,
+          isClaimedBackfillHold: false,
         },
       };
 
@@ -716,13 +732,13 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
           holdLoading: false,
           holdError: null,
           tableChoice: null,
-          guestDetails: action.guestDetails,
           slotAlertClaimBanner: {
             date: action.hold.date,
             partySize: action.hold.partySize,
             expiresAt: action.expiresAt,
           },
           slotAlertClaimError: null,
+          isClaimedBackfillHold: true,
         },
       };
 
@@ -1001,7 +1017,9 @@ export function useBookingFlow({
 
   const goToTimeSlot = useCallback(() => {
     const holdId = flowState.data.hold?.id;
-    if (holdId) {
+    // Do not release a pre-held claimed backfill hold if the guest steps back;
+    // it remains bound to their 15-minute claim window until confirmed or expired (#12877).
+    if (holdId && !flowState.data.isClaimedBackfillHold) {
       void releaseHold(holdId);
     }
     dispatch({ type: "GO_TO_TIME_SLOT" });
@@ -1014,15 +1032,22 @@ export function useBookingFlow({
       .catch((err: unknown) => {
         dispatch({ type: "SET_SLOTS_ERROR", error: describeApiError(err, i18n.t).detail });
       });
-  }, [flowState.data.hold, releaseHold, fetchSlots, venueSlug, i18n]);
+  }, [
+    flowState.data.hold,
+    flowState.data.isClaimedBackfillHold,
+    releaseHold,
+    fetchSlots,
+    venueSlug,
+    i18n,
+  ]);
 
   const goToDateParty = useCallback(() => {
     const holdId = flowState.data.hold?.id;
-    if (holdId) {
+    if (holdId && !flowState.data.isClaimedBackfillHold) {
       void releaseHold(holdId);
     }
     dispatch({ type: "GO_TO_DATE_PARTY" });
-  }, [flowState.data.hold, releaseHold]);
+  }, [flowState.data.hold, flowState.data.isClaimedBackfillHold, releaseHold]);
 
   /** The venue's free tables that fit the party for `slot`; null when the step should be skipped. */
   const fetchTableChoices = useCallback(
@@ -1349,19 +1374,13 @@ export function useBookingFlow({
     if (hydratedClaimTokenRef.current === slotAlertClaimToken) return;
     hydratedClaimTokenRef.current = slotAlertClaimToken;
     void api.publicVenue
-      .getSlotAlertClaim(venueSlug, slotAlertClaimToken)
+      .claimSlotAlert(venueSlug, slotAlertClaimToken)
       .then((claim) => {
         api.holds.setSessionId?.(claim.sessionId);
         dispatch({
           type: "SLOT_ALERT_CLAIM_SUCCESS",
           hold: claim.hold,
           slot: { time: claim.hold.startTime, available: true },
-          guestDetails: {
-            name: claim.guestName,
-            email: claim.guestEmail ?? "",
-            phone: claim.guestPhone ?? "",
-            notes: "",
-          },
           expiresAt: claim.expiresAt,
         });
       })
@@ -1398,8 +1417,11 @@ export function useBookingFlow({
 
   // Notifies onHoldChange whenever the "releasable" hold changes. The reducer
   // clears `data.hold` once it becomes a reservation, so any hold left is
-  // still releasable.
-  const activeHoldId = flowState.data.hold?.id ?? null;
+  // still releasable — EXCEPT a pre-held cancellation backfill claim hold (#12877),
+  // which must survive a mobile tab switch or page refresh for its 15-minute window.
+  const activeHoldId = flowState.data.isClaimedBackfillHold
+    ? null
+    : (flowState.data.hold?.id ?? null);
   useEffect(() => {
     onHoldChangeRef.current?.(
       activeHoldId ? { holdId: activeHoldId, sessionId: api.holds.getSessionId() } : null

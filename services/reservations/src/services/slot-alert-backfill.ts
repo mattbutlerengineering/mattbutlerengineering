@@ -10,6 +10,7 @@ import {
 import { prisma } from "./database.js";
 import { holdService, type CreateHoldResult } from "./hold.js";
 import { serviceLog } from "./service-log.js";
+import { runWithVenueContext } from "./venue-context-store.js";
 import { buildSlotAlertClaimUrl } from "../notifications/manage-url.js";
 import { escapeHtml } from "../notifications/sanitize.js";
 import type { NotificationDispatcher } from "../notifications/index.js";
@@ -31,6 +32,8 @@ export interface SlotAlertRecord {
   status: SlotAlertStatus;
   claimToken: string | null;
   holdId: string | null;
+  offeredStartTime: Date | null;
+  offeredTableId: string | null;
   notifiedAt: Date | null;
   expiresAt: Date | null;
   createdAt: Date;
@@ -101,15 +104,23 @@ export interface SlotAlertStore {
     input: CreateSlotAlertStoreInput
   ): Promise<SlotAlertRecord | null>;
   create(data: CreateSlotAlertStoreInput): Promise<SlotAlertRecord>;
+  findById(id: string): Promise<SlotAlertRecord | null>;
   findWaitingForDate(venueId: string, date: string): Promise<SlotAlertRecord[]>;
   findByClaimToken(claimToken: string): Promise<SlotAlertRecord | null>;
   markNotified(
     id: string,
-    data: { claimToken: string; holdId: string; notifiedAt: Date; expiresAt: Date }
+    data: {
+      claimToken: string;
+      holdId: string;
+      offeredStartTime: Date;
+      offeredTableId: string;
+      notifiedAt: Date;
+      expiresAt: Date;
+    }
   ): Promise<SlotAlertRecord | null>;
   markClaimedByHoldId(venueId: string, holdId: string): Promise<number>;
   markExpired(id: string): Promise<SlotAlertRecord | null>;
-  findExpiredNotified(now: Date, venueId?: string): Promise<SlotAlertRecord[]>;
+  findExpiredNotified(venueId: string, now: Date): Promise<SlotAlertRecord[]>;
 }
 
 export interface SlotAlertVenueInfo {
@@ -151,17 +162,23 @@ export interface SlotAlertServiceDeps {
       tableId?: string;
       holdDurationMinutes: number;
     },
-    sessionId: string
+    sessionId: string,
+    options?: { waiveUpgradeFee?: boolean }
   ): Promise<CreateHoldResult>;
   getHoldById(holdId: string): Promise<ReservationHold | null>;
   peekHold(holdId: string): Promise<PeekedHoldSlot | null>;
   releaseHold(holdId: string, sessionId: string): Promise<boolean>;
+  scheduleExpiry?: (input: { alertId: string; venueId: string; delayMs: number }) => Promise<void>;
   sendEmail?: (input: { to: string; subject: string; html: string }) => Promise<void>;
   sendSms?: (input: { to: string; body: string }) => Promise<void>;
   claimBaseUrl?: string;
   generateClaimToken?: () => string;
   now?: () => Date;
 }
+
+export type CreateSlotAlertResult =
+  | { ok: true; alert: SlotAlertRecord; deduplicated: boolean }
+  | { ok: false; reason: "past_date" | "venue_not_found" };
 
 export type BackfillSlotResult =
   | { matched: true; alert: SlotAlertRecord; hold: ReservationHold; claimUrl: string }
@@ -170,6 +187,11 @@ export type BackfillSlotResult =
 export type ClaimSlotAlertResult =
   | { ok: true; alert: SlotAlertRecord; hold: ReservationHold }
   | { ok: false; reason: "not_found" | "expired" | "already_claimed" };
+
+export interface HandleAlertExpiryResult {
+  expired: boolean;
+  cascaded: boolean;
+}
 
 export interface ExpireAndCascadeResult {
   expiredCount: number;
@@ -185,9 +207,17 @@ function normalizeEmail(email: string | undefined | null): string | null {
   return trimmed ? trimmed : null;
 }
 
+/**
+ * Normalizes a guest phone number by stripping formatting characters so
+ * visually different formats (`"+1 (555) 234-5678"` vs `"+15552345678"`)
+ * deduplicate identically while preserving a leading `+` for E.164 SMS delivery.
+ */
 function normalizePhone(phone: string | undefined | null): string | null {
   const trimmed = phone?.trim();
-  return trimmed ? trimmed : null;
+  if (!trimmed) return null;
+  const digits = trimmed.replace(/\D/g, "");
+  if (!digits) return null;
+  return trimmed.startsWith("+") ? `+${digits}` : digits;
 }
 
 function createPrismaSlotAlertStore(): SlotAlertStore {
@@ -220,6 +250,10 @@ function createPrismaSlotAlertStore(): SlotAlertStore {
       return prisma.slotAlert.create({ data });
     },
 
+    findById(id) {
+      return prisma.slotAlert.findUnique({ where: { id } });
+    },
+
     findWaitingForDate(venueId, date) {
       return prisma.slotAlert.findMany({
         where: { venueId, date, status: "WAITING" },
@@ -239,6 +273,8 @@ function createPrismaSlotAlertStore(): SlotAlertStore {
             status: "NOTIFIED",
             claimToken: data.claimToken,
             holdId: data.holdId,
+            offeredStartTime: data.offeredStartTime,
+            offeredTableId: data.offeredTableId,
             notifiedAt: data.notifiedAt,
             expiresAt: data.expiresAt,
           },
@@ -269,12 +305,12 @@ function createPrismaSlotAlertStore(): SlotAlertStore {
       }
     },
 
-    findExpiredNotified(now, venueId) {
+    findExpiredNotified(venueId, now) {
       return prisma.slotAlert.findMany({
         where: {
+          venueId,
           status: "NOTIFIED",
           expiresAt: { lte: now },
-          ...(venueId ? { venueId } : {}),
         },
         orderBy: { expiresAt: "asc" },
       });
@@ -312,6 +348,7 @@ export function createSlotAlertService(deps: SlotAlertServiceDeps) {
     getHoldById,
     peekHold,
     releaseHold,
+    scheduleExpiry,
     sendEmail,
     sendSms,
     claimBaseUrl = "",
@@ -352,8 +389,17 @@ export function createSlotAlertService(deps: SlotAlertServiceDeps) {
 
   async function createAlert(
     venueId: string,
-    input: CreateSlotAlertBody
-  ): Promise<{ alert: SlotAlertRecord; deduplicated: boolean }> {
+    input: CreateSlotAlertBody,
+    currentNow: Date = now()
+  ): Promise<CreateSlotAlertResult> {
+    const venue = await getVenue(venueId);
+    if (!venue) return { ok: false, reason: "venue_not_found" };
+
+    const venueToday = localDateTimeOf(currentNow, venue.ianaTimezone).date;
+    if (input.date < venueToday) {
+      return { ok: false, reason: "past_date" };
+    }
+
     const normalized: CreateSlotAlertStoreInput = {
       venueId,
       date: input.date,
@@ -367,11 +413,11 @@ export function createSlotAlertService(deps: SlotAlertServiceDeps) {
 
     const existing = await store.findDuplicateWaiting(venueId, normalized);
     if (existing) {
-      return { alert: existing, deduplicated: true };
+      return { ok: true, alert: existing, deduplicated: true };
     }
 
     const alert = await store.create(normalized);
-    return { alert, deduplicated: false };
+    return { ok: true, alert, deduplicated: false };
   }
 
   async function tryHoldForCandidate(
@@ -380,6 +426,8 @@ export function createSlotAlertService(deps: SlotAlertServiceDeps) {
     sessionId: string
   ): Promise<ReservationHold | null> {
     if (input.tableId) {
+      // Backfill holds are system-assigned; waive any table upgrade fee so claiming
+      // a cancelled priced table never triggers an unchosen upgrade charge (#12877).
       const preferred = await createHold(
         {
           venueId: input.venueId,
@@ -389,7 +437,8 @@ export function createSlotAlertService(deps: SlotAlertServiceDeps) {
           tableId: input.tableId,
           holdDurationMinutes: SLOT_ALERT_HOLD_DURATION_MINUTES,
         },
-        sessionId
+        sessionId,
+        { waiveUpgradeFee: true }
       );
       if (preferred.success) return preferred.hold;
     }
@@ -402,7 +451,8 @@ export function createSlotAlertService(deps: SlotAlertServiceDeps) {
         partySize,
         holdDurationMinutes: SLOT_ALERT_HOLD_DURATION_MINUTES,
       },
-      sessionId
+      sessionId,
+      { waiveUpgradeFee: true }
     );
     return fallback.success ? fallback.hold : null;
   }
@@ -448,6 +498,8 @@ export function createSlotAlertService(deps: SlotAlertServiceDeps) {
       const notified = await store.markNotified(candidate.id, {
         claimToken,
         holdId: hold.id,
+        offeredStartTime: startInstant,
+        offeredTableId: hold.tableId,
         notifiedAt: currentNow,
         expiresAt,
       });
@@ -455,6 +507,22 @@ export function createSlotAlertService(deps: SlotAlertServiceDeps) {
       if (!notified) {
         await releaseHold(hold.id, sessionId).catch(() => false);
         continue;
+      }
+
+      if (scheduleExpiry) {
+        const delayMs = Math.max(0, expiresAt.getTime() - currentNow.getTime());
+        try {
+          await scheduleExpiry({
+            alertId: notified.id,
+            venueId: input.venueId,
+            delayMs,
+          });
+        } catch (err) {
+          serviceLog().warn(
+            { err, alertId: notified.id, venueId: input.venueId },
+            "slot-alert expiry job not scheduled"
+          );
+        }
       }
 
       const claimUrl = buildSlotAlertClaimUrl(claimBaseUrl, venue.slug, claimToken);
@@ -494,7 +562,64 @@ export function createSlotAlertService(deps: SlotAlertServiceDeps) {
     );
   }
 
-  async function getClaim(
+  /**
+   * Atomically expires a single overdue `NOTIFIED` alert, releases its hold if still
+   * present, and immediately cascades to the next matching `WAITING` subscriber using
+   * the persisted `offeredStartTime` + `offeredTableId` (surviving opportunistic
+   * `holdService.cleanupExpired()` sweeps).
+   */
+  async function handleAlertExpiry(
+    venueId: string,
+    alertId: string,
+    currentNow: Date = now()
+  ): Promise<HandleAlertExpiryResult> {
+    const existing = await store.findById(alertId);
+    if (!existing || existing.venueId !== venueId || existing.status !== "NOTIFIED") {
+      return { expired: false, cascaded: false };
+    }
+    if (existing.expiresAt && existing.expiresAt > currentNow) {
+      return { expired: false, cascaded: false };
+    }
+
+    const holdSlot = existing.holdId ? await peekHold(existing.holdId) : null;
+    const expired = await store.markExpired(existing.id);
+    if (!expired) {
+      return { expired: false, cascaded: false };
+    }
+
+    if (holdSlot) {
+      await releaseHold(holdSlot.id, holdSlot.sessionId).catch(() => false);
+    }
+
+    const startTime = existing.offeredStartTime?.toISOString() ?? holdSlot?.startTime;
+    const tableId = existing.offeredTableId ?? holdSlot?.tableId;
+    if (!startTime) {
+      return { expired: true, cascaded: false };
+    }
+
+    const tableCapacity = tableId ? await getTableCapacity(tableId) : null;
+    const capacity = Math.max(tableCapacity ?? 0, holdSlot?.partySize ?? 0, existing.partySize);
+
+    const cascaded = await backfillSlot(
+      {
+        venueId,
+        date: existing.date,
+        startTime,
+        tableId,
+        capacity,
+      },
+      currentNow
+    );
+
+    return { expired: true, cascaded: cascaded.matched };
+  }
+
+  /**
+   * Validates a claim token (`POST /slot-alerts/claim`). If the alert or its hold
+   * has already expired, triggers `handleAlertExpiry` cleanly so the cascade still
+   * fires before returning `expired`.
+   */
+  async function claimByToken(
     venueId: string,
     claimToken: string,
     currentNow: Date = now()
@@ -510,13 +635,13 @@ export function createSlotAlertService(deps: SlotAlertServiceDeps) {
       return { ok: false, reason: "expired" };
     }
     if (!alert.holdId || (alert.expiresAt && alert.expiresAt <= currentNow)) {
-      await store.markExpired(alert.id).catch(() => null);
+      await handleAlertExpiry(venueId, alert.id, currentNow).catch(() => undefined);
       return { ok: false, reason: "expired" };
     }
 
     const hold = await getHoldById(alert.holdId);
     if (!hold || hold.venueId !== venueId || new Date(hold.expiresAt) <= currentNow) {
-      await store.markExpired(alert.id).catch(() => null);
+      await handleAlertExpiry(venueId, alert.id, currentNow).catch(() => undefined);
       return { ok: false, reason: "expired" };
     }
 
@@ -528,39 +653,17 @@ export function createSlotAlertService(deps: SlotAlertServiceDeps) {
   }
 
   async function expireAndCascade(
-    options: { venueId?: string; now?: Date } = {}
+    venueId: string,
+    currentNow: Date = now()
   ): Promise<ExpireAndCascadeResult> {
-    const currentNow = options.now ?? now();
-    const overdue = await store.findExpiredNotified(currentNow, options.venueId);
+    const overdue = await store.findExpiredNotified(venueId, currentNow);
     let expiredCount = 0;
     let cascadedCount = 0;
 
     for (const alert of overdue) {
-      const holdSlot = alert.holdId ? await peekHold(alert.holdId) : null;
-      const expired = await store.markExpired(alert.id);
-      if (!expired) continue;
-      expiredCount += 1;
-
-      if (!holdSlot) continue;
-
-      await releaseHold(holdSlot.id, holdSlot.sessionId).catch(() => false);
-
-      const tableCapacity = await getTableCapacity(holdSlot.tableId);
-      const capacity = Math.max(tableCapacity ?? 0, holdSlot.partySize, alert.partySize);
-
-      const cascaded = await backfillSlot(
-        {
-          venueId: alert.venueId,
-          date: holdSlot.date,
-          startTime: holdSlot.startTime,
-          tableId: holdSlot.tableId,
-          capacity,
-        },
-        currentNow
-      );
-      if (cascaded.matched) {
-        cascadedCount += 1;
-      }
+      const outcome = await handleAlertExpiry(venueId, alert.id, currentNow);
+      if (outcome.expired) expiredCount += 1;
+      if (outcome.cascaded) cascadedCount += 1;
     }
 
     return { expiredCount, cascadedCount };
@@ -570,7 +673,8 @@ export function createSlotAlertService(deps: SlotAlertServiceDeps) {
     createAlert,
     backfillSlot,
     backfillCancelledReservation,
-    getClaim,
+    claimByToken,
+    handleAlertExpiry,
     markClaimedByHoldId,
     expireAndCascade,
   };
@@ -581,17 +685,18 @@ export type SlotAlertService = ReturnType<typeof createSlotAlertService>;
 export interface DefaultSlotAlertServiceOptions {
   dispatcher?: Pick<NotificationDispatcher, "sendClosureEmail" | "sendClosureSms" | "smsEnabled">;
   smsAdapter?: Pick<SmsPort, "sendClosureNotice"> | null;
+  scheduleExpiry?: (input: { alertId: string; venueId: string; delayMs: number }) => Promise<void>;
   claimBaseUrl?: string;
 }
 
 /**
  * Builds the production Prisma-backed SlotAlertService wired to the existing
- * email (Resend via NotificationDispatcher) and SMS (Twilio) adapters.
+ * email (Resend via NotificationDispatcher), SMS (Twilio), and BullMQ scheduler adapters.
  */
 export function createDefaultSlotAlertService(
   options: DefaultSlotAlertServiceOptions = {}
 ): SlotAlertService {
-  const { dispatcher, smsAdapter, claimBaseUrl } = options;
+  const { dispatcher, smsAdapter, scheduleExpiry, claimBaseUrl } = options;
 
   return createSlotAlertService({
     store: createPrismaSlotAlertStore(),
@@ -608,7 +713,8 @@ export function createDefaultSlotAlertService(
       });
       return table?.capacity ?? null;
     },
-    createHold: (input, sessionId) => holdService.create(input, sessionId),
+    createHold: (input, sessionId, holdOptions) =>
+      holdService.create(input, sessionId, holdOptions),
     getHoldById: (holdId) => holdService.getById(holdId),
     async peekHold(holdId) {
       const hold = await prisma.reservationHold.findUnique({
@@ -635,6 +741,7 @@ export function createDefaultSlotAlertService(
       };
     },
     releaseHold: (holdId, sessionId) => holdService.release(holdId, sessionId),
+    scheduleExpiry,
     sendEmail: dispatcher ? (input) => dispatcher.sendClosureEmail(input) : undefined,
     sendSms: smsAdapter
       ? (input) => smsAdapter.sendClosureNotice(input)
@@ -646,12 +753,16 @@ export function createDefaultSlotAlertService(
 }
 
 /**
- * Expires overdue `NOTIFIED` slot alerts and cascades their freed holds cleanly
- * to the next matching `WAITING` subscriber.
+ * Expires overdue `NOTIFIED` slot alerts for a venue inside its RLS venue context
+ * and cascades their freed slots cleanly to the next matching `WAITING` subscriber.
  */
-export async function expireAndCascadeSlotAlerts(
-  options: { venueId?: string; now?: Date; service?: SlotAlertService } = {}
-): Promise<ExpireAndCascadeResult> {
+export async function expireAndCascadeSlotAlerts(options: {
+  venueId: string;
+  now?: Date;
+  service?: SlotAlertService;
+}): Promise<ExpireAndCascadeResult> {
   const service = options.service ?? createDefaultSlotAlertService();
-  return service.expireAndCascade({ venueId: options.venueId, now: options.now });
+  return runWithVenueContext(options.venueId, () =>
+    service.expireAndCascade(options.venueId, options.now)
+  );
 }

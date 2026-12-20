@@ -322,21 +322,18 @@ describe("PublicVenueClient.createSlotAlert", () => {
   });
 });
 
-describe("PublicVenueClient.getSlotAlertClaim", () => {
+describe("PublicVenueClient.claimSlotAlert", () => {
   beforeEach(() => {
     mockFetch.mockReset();
   });
 
-  it("GETs /public/v1/venues/:slug/slot-alerts/claim/:token and returns the validated hold claim", async () => {
+  it("POSTs /public/v1/venues/:slug/slot-alerts/claim with { claimToken } in body and returns the validated hold claim", async () => {
     const expected = {
       alertId: "alert-1",
       date: "2026-07-18",
       partySize: 4,
       expiresAt: "2026-07-10T12:15:00.000Z",
       sessionId: "sess-123",
-      guestName: "Alex Rivera",
-      guestEmail: "alex@example.com",
-      guestPhone: null,
       hold: {
         id: "hold-1",
         venueId: "venue-1",
@@ -352,12 +349,12 @@ describe("PublicVenueClient.getSlotAlertClaim", () => {
     };
     mockFetch.mockResolvedValueOnce(jsonResponse({ data: expected }));
 
-    const result = await makeClient().getSlotAlertClaim("the-oak-table", "tok/abc+1");
+    const result = await makeClient().claimSlotAlert("the-oak-table", "tok/abc+1");
 
-    const [url] = mockFetch.mock.calls[0]!;
-    expect(url).toBe(
-      "https://api.test.com/public/v1/venues/the-oak-table/slot-alerts/claim/tok%2Fabc%2B1"
-    );
+    const [url, options] = mockFetch.mock.calls[0]!;
+    expect(url).toBe("https://api.test.com/public/v1/venues/the-oak-table/slot-alerts/claim");
+    expect(options?.method).toBe("POST");
+    expect(JSON.parse(options?.body as string)).toEqual({ claimToken: "tok/abc+1" });
     expect(result).toEqual(expected);
   });
 
@@ -375,7 +372,7 @@ describe("PublicVenueClient.getSlotAlertClaim", () => {
     );
 
     const err = await makeClient()
-      .getSlotAlertClaim("the-oak-table", "expired-tok")
+      .claimSlotAlert("the-oak-table", "expired-tok")
       .catch((e: unknown) => e as ApiClientError);
     expect(err).toBeInstanceOf(ApiClientError);
     expect((err as ApiClientError).statusCode).toBe(410);

@@ -74,6 +74,10 @@ export const SlotAlertResponseSchema = z.object({
   createdAt: z.string(),
 });
 
+export const ClaimSlotAlertRequestSchema = z.object({
+  claimToken: z.string().trim().min(1).max(256),
+});
+
 export const ClaimSlotAlertResponseSchema = z.object({
   alertId: z.string(),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -81,7 +85,4 @@ export const ClaimSlotAlertResponseSchema = z.object({
   expiresAt: z.string(),
   hold: ReservationHoldSchema,
   sessionId: z.string(),
-  guestName: z.string(),
-  guestEmail: z.string().nullable(),
-  guestPhone: z.string().nullable(),
 });

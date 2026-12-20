@@ -120,6 +120,7 @@ export type {
   SlotAlertStatus,
   CreateSlotAlertBody,
   SlotAlertResponse,
+  ClaimSlotAlertRequest,
   ClaimSlotAlertResponse,
 } from "./slot-alert.js";
 

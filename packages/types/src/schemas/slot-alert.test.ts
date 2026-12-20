@@ -101,16 +101,13 @@ describe("SlotAlertResponseSchema & ClaimSlotAlertResponseSchema", () => {
     expect(parsed.success).toBe(true);
   });
 
-  it("validates a claim response with hold details", () => {
+  it("validates a claim response with hold details and no guest PII", () => {
     const parsed = ClaimSlotAlertResponseSchema.safeParse({
       alertId: "alert-1",
       date: "2026-07-18",
       partySize: 4,
       expiresAt: "2026-07-10T12:15:00.000Z",
       sessionId: "sess-123",
-      guestName: "Alex Rivera",
-      guestEmail: "alex@example.com",
-      guestPhone: null,
       hold: {
         id: "hold-1",
         venueId: "venue-1",

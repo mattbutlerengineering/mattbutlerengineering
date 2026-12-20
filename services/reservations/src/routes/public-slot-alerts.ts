@@ -1,11 +1,14 @@
 import type { FastifyPluginAsync } from "fastify";
 import type {
   ApiResponse,
+  ClaimSlotAlertRequest,
   ClaimSlotAlertResponse,
   CreateSlotAlertBody,
   SlotAlertResponse,
 } from "@mbe/types";
 import {
+  claimSlotAlertBodyJsonSchema,
+  ClaimSlotAlertRequestSchema,
   createProblemDetails,
   CreateSlotAlertBodySchema,
   createSlotAlertBodyJsonSchema,
@@ -56,8 +59,23 @@ export const publicSlotAlertRoutes: FastifyPluginAsync = async (fastify) => {
           return reply.code(400).send(createProblemDetails(400, "Bad Request", dateResult.error));
         }
 
-        const { alert, deduplicated } = await slotAlertService.createAlert(venueId, parsed.data);
+        const result = await slotAlertService.createAlert(venueId, parsed.data);
+        if (!result.ok) {
+          if (result.reason === "past_date") {
+            return reply
+              .code(400)
+              .send(
+                createProblemDetails(
+                  400,
+                  "Invalid Date",
+                  "Cannot create a table alert for a past date."
+                )
+              );
+          }
+          return reply.code(404).send(createProblemDetails(404, "Not Found", "Venue not found."));
+        }
 
+        const { alert, deduplicated } = result;
         return reply.code(deduplicated ? 200 : 201).send({
           data: {
             id: alert.id,
@@ -73,12 +91,15 @@ export const publicSlotAlertRoutes: FastifyPluginAsync = async (fastify) => {
     )
   );
 
-  // GET /public/v1/venues/:slug/slot-alerts/claim/:token
-  fastify.get<{
-    Params: { slug: string; token: string };
+  // POST /public/v1/venues/:slug/slot-alerts/claim
+  // Token travels in the JSON body (never the URL path) and responses carry no guest PII
+  // plus `Cache-Control: no-store`, mirroring `POST /:slug/time-waitlist/claim`.
+  fastify.post<{
+    Params: { slug: string };
+    Body: ClaimSlotAlertRequest;
     Reply: ApiResponse<ClaimSlotAlertResponse> | ReturnType<typeof createProblemDetails>;
   }>(
-    "/:slug/slot-alerts/claim/:token",
+    "/:slug/slot-alerts/claim",
     {
       preHandler: publicRateLimitHook,
       schema: {
@@ -86,19 +107,25 @@ export const publicSlotAlertRoutes: FastifyPluginAsync = async (fastify) => {
         tags: ["Public"],
         params: {
           type: "object",
-          required: ["slug", "token"],
-          properties: {
-            slug: { type: "string" },
-            token: { type: "string", minLength: 1, maxLength: 256 },
-          },
+          required: ["slug"],
+          properties: { slug: { type: "string" } },
         },
+        body: claimSlotAlertBodyJsonSchema,
       },
     },
     publicVenueScoped(
       { slug: (request) => request.params.slug },
       async (request, reply, { venueId }) => {
-        const { token } = request.params;
-        const result = await slotAlertService.getClaim(venueId, token);
+        reply.header("Cache-Control", "no-store");
+
+        const parsed = ClaimSlotAlertRequestSchema.safeParse(request.body);
+        if (!parsed.success) {
+          return reply
+            .code(400)
+            .send(createProblemDetails(400, "Bad Request", "Invalid claim token payload"));
+        }
+
+        const result = await slotAlertService.claimByToken(venueId, parsed.data.claimToken);
 
         if (!result.ok) {
           if (result.reason === "not_found") {
@@ -132,9 +159,6 @@ export const publicSlotAlertRoutes: FastifyPluginAsync = async (fastify) => {
             expiresAt: result.hold.expiresAt,
             hold: result.hold,
             sessionId: result.hold.sessionId,
-            guestName: result.alert.guestName,
-            guestEmail: result.alert.guestEmail,
-            guestPhone: result.alert.guestPhone,
           },
         });
       }

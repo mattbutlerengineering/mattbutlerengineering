@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { ApiClientError } from "@mbe/api-client";
 import { BookingWidget } from "./BookingWidget.js";
 import { usePublicApiClient } from "../../hooks/usePublicApiClient.js";
@@ -149,7 +149,7 @@ function makeMockApi() {
       recognizeGuest: vi.fn().mockResolvedValue({ recognized: false }),
       joinWaitlist: vi.fn(),
       createSlotAlert: vi.fn(),
-      getSlotAlertClaim: vi.fn(),
+      claimSlotAlert: vi.fn(),
     },
   };
 }
@@ -159,18 +159,16 @@ describe("BookingWidget slot-alert ?claim=<token> hydration (#12877)", () => {
     vi.clearAllMocks();
   });
 
-  it("hydrates the pre-held slot, sets sessionId, pre-fills guest details, and shows the claim banner", async () => {
+  it("claims via POST, sets sessionId, shows the claim banner, and skips pagehide hold teardown", async () => {
     const api = makeMockApi();
+    const onHoldChange = vi.fn();
     const futureExpiry = new Date(Date.now() + 15 * 60 * 1000).toISOString();
-    api.publicVenue.getSlotAlertClaim.mockResolvedValueOnce({
+    api.publicVenue.claimSlotAlert.mockResolvedValueOnce({
       alertId: "alert-1",
       date: "2099-07-18",
       partySize: 4,
       expiresAt: futureExpiry,
       sessionId: "sess-claim-1",
-      guestName: "Alex Rivera",
-      guestEmail: "alex@example.com",
-      guestPhone: "+15551234567",
       hold: {
         id: "hold-claim-1",
         venueId: "venue-1",
@@ -192,21 +190,29 @@ describe("BookingWidget slot-alert ?claim=<token> hydration (#12877)", () => {
         venueSlug="the-oak-table"
         venueTimezone="UTC"
         slotAlertClaimToken="claim-tok-1"
+        onHoldChange={onHoldChange}
       />
     );
 
     await waitFor(() => {
       expect(screen.getByText("Table held for you")).toBeDefined();
     });
-    expect(api.publicVenue.getSlotAlertClaim).toHaveBeenCalledWith("the-oak-table", "claim-tok-1");
+    expect(api.publicVenue.claimSlotAlert).toHaveBeenCalledWith("the-oak-table", "claim-tok-1");
     expect(api.holds.setSessionId).toHaveBeenCalledWith("sess-claim-1");
-    expect((screen.getByLabelText("Name") as HTMLInputElement).value).toBe("Alex Rivera");
-    expect((screen.getByLabelText("Email") as HTMLInputElement).value).toBe("alex@example.com");
+    // Pre-held claimed backfill holds must NOT be registered for pagehide DELETE teardown.
+    expect(onHoldChange).toHaveBeenLastCalledWith(null);
+
+    // Stepping back to time-slot clears the claim banner and does not release the pre-held hold.
+    fireEvent.click(screen.getByText(/Back/i));
+    await waitFor(() => {
+      expect(screen.queryByText("Table held for you")).toBeNull();
+    });
+    expect(api.holds.releaseForVenue).not.toHaveBeenCalled();
   });
 
   it("shows a clear expired-claim notice when the claim token is expired (410)", async () => {
     const api = makeMockApi();
-    api.publicVenue.getSlotAlertClaim.mockRejectedValueOnce(
+    api.publicVenue.claimSlotAlert.mockRejectedValueOnce(
       new ApiClientError(
         {
           type: "about:blank",
@@ -214,8 +220,8 @@ describe("BookingWidget slot-alert ?claim=<token> hydration (#12877)", () => {
           status: 410,
           detail: "This claim link has expired.",
         },
-        "GET",
-        "/public/v1/venues/the-oak-table/slot-alerts/claim/expired-tok"
+        "POST",
+        "/public/v1/venues/the-oak-table/slot-alerts/claim"
       )
     );
     vi.mocked(usePublicApiClient).mockReturnValue(api as never);

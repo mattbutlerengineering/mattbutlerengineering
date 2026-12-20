@@ -697,12 +697,13 @@ const publicFunnelFixtures: Record<string, RouteFixture> = {
       );
     },
   },
-  "GET /public/v1/venues/:slug/slot-alerts/claim/:token": {
+  "POST /public/v1/venues/:slug/slot-alerts/claim": {
     kind: "ok",
     run: async (ctx) => {
       const own = await asAdmin(ctx, {
-        method: "GET",
-        url: `/public/v1/venues/${ctx.venueA.slug}/slot-alerts/claim/rls-sweep-unknown-token`,
+        method: "POST",
+        url: `/public/v1/venues/${ctx.venueA.slug}/slot-alerts/claim`,
+        payload: { claimToken: "rls-sweep-unknown-token" },
       });
       expect(own.statusCode, `expected 404 for unknown claim token, got ${own.statusCode}`).toBe(
         404
@@ -711,8 +712,9 @@ const publicFunnelFixtures: Record<string, RouteFixture> = {
 
       expectDenied(
         await asAdmin(ctx, {
-          method: "GET",
-          url: `/public/v1/venues/${UNKNOWN_SLUG}/slot-alerts/claim/rls-sweep-unknown-token`,
+          method: "POST",
+          url: `/public/v1/venues/${UNKNOWN_SLUG}/slot-alerts/claim`,
+          payload: { claimToken: "rls-sweep-unknown-token" },
         }),
         "unknown slug"
       );

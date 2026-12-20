@@ -577,9 +577,13 @@ model SlotAlert {
   /// Cryptographically random token minted on backfill notification; opens `/v/:slug?claim=...`.
   claimToken     String?         @unique @map("claim_token")
   /// Pre-held `ReservationHold.id` reserved for 15 minutes when this alert is notified.
-  holdId         String?         @map("hold_id")
-  notifiedAt     DateTime?       @map("notified_at")
-  expiresAt      DateTime?       @map("expires_at")
+  holdId           String?         @map("hold_id")
+  /// Slot start instant offered to this subscriber; persisted so expiry cascade survives hold cleanup.
+  offeredStartTime DateTime?       @map("offered_start_time")
+  /// Freed table id offered to this subscriber; persisted so expiry cascade survives hold cleanup.
+  offeredTableId   String?         @map("offered_table_id")
+  notifiedAt       DateTime?       @map("notified_at")
+  expiresAt        DateTime?       @map("expires_at")
   createdAt      DateTime        @default(now()) @map("created_at")
   updatedAt      DateTime        @updatedAt @map("updated_at")
 

@@ -20,6 +20,8 @@ CREATE TABLE "slot_alerts" (
     "status" "SlotAlertStatus" NOT NULL DEFAULT 'WAITING',
     "claim_token" TEXT,
     "hold_id" TEXT,
+    "offered_start_time" TIMESTAMP(3),
+    "offered_table_id" TEXT,
     "notified_at" TIMESTAMP(3),
     "expires_at" TIMESTAMP(3),
     "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,

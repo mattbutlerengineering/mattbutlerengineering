@@ -28,7 +28,16 @@ export interface SlotAlertResponse {
   createdAt: string;
 }
 
-/** Public response data for `GET /public/v1/venues/:slug/slot-alerts/claim/:token`. */
+/** Request body for `POST /public/v1/venues/:slug/slot-alerts/claim`. */
+export interface ClaimSlotAlertRequest {
+  claimToken: string;
+}
+
+/**
+ * Public response data for `POST /public/v1/venues/:slug/slot-alerts/claim`.
+ * Deliberately omits guest PII (`guestEmail`, `guestPhone`) so a link never leaks
+ * personal contact details; guests confirm their details on the booking form.
+ */
 export interface ClaimSlotAlertResponse {
   alertId: string;
   date: string;
@@ -36,7 +45,4 @@ export interface ClaimSlotAlertResponse {
   expiresAt: string;
   hold: ReservationHold;
   sessionId: string;
-  guestName: string;
-  guestEmail: string | null;
-  guestPhone: string | null;
 }

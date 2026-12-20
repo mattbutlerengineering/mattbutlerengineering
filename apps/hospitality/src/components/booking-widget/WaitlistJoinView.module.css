@@ -74,8 +74,3 @@
   box-shadow: var(--rialto-shadow-focus);
   border-color: var(--rialto-accent);
 }
-
-.contactHint {
-  font-size: var(--rialto-text-xs);
-  color: var(--rialto-text-secondary);
-}

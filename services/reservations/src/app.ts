@@ -377,6 +377,26 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
       dispatcher: notificationPort,
       smsAdapter: notifierRuntime.smsAdapter,
       claimBaseUrl: resolveManageBaseUrl(process.env),
+      scheduleExpiry: async ({ alertId, venueId, delayMs }) => {
+        const scheduler = options.jobs ?? notifierRuntime.scheduler;
+        try {
+          await scheduler.schedule(
+            JOB_TYPES.SLOT_ALERT_EXPIRY,
+            { alertId, venueId },
+            delayMs,
+            `${JOB_TYPES.SLOT_ALERT_EXPIRY}_${alertId}`
+          );
+        } catch (err) {
+          if (err instanceof JobQueueUnavailableError) {
+            fastify.log.warn(
+              { err, alertId, venueId },
+              "slot-alert expiry job not scheduled: job queue unavailable"
+            );
+            return;
+          }
+          throw err;
+        }
+      },
     });
 
   // The closure and Tonight verbs join below, once their effects exist.
@@ -583,6 +603,9 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
               input.venueId,
               input.timeWaitlistEntryId
             );
+          },
+          handleSlotAlertExpiry: async (input) => {
+            await services.slotAlertService.handleAlertExpiry(input.venueId, input.alertId);
           },
           logger: fastify.log,
           runClosureRefund: (payload, opts) =>

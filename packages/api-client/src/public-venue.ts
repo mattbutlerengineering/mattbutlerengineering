@@ -160,11 +160,11 @@ export class PublicVenueClient {
     );
   }
 
-  /** Validate a slot alert claim token and retrieve the pre-held reservation slot (#12877). */
-  async getSlotAlertClaim(slug: string, token: string): Promise<ClaimSlotAlertResponse> {
-    return this.client.getOne<ClaimSlotAlertResponse>(
-      `/public/v1/venues/${slug}/slot-alerts/claim/${encodeURIComponent(token)}`,
-      undefined,
+  /** Validate a slot alert claim token via POST and retrieve the pre-held reservation slot (#12877). */
+  async claimSlotAlert(slug: string, claimToken: string): Promise<ClaimSlotAlertResponse> {
+    return this.client.postOne<ClaimSlotAlertResponse>(
+      `/public/v1/venues/${slug}/slot-alerts/claim`,
+      { claimToken },
       ClaimSlotAlertResponseSchema
     );
   }

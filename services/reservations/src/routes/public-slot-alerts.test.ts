@@ -8,7 +8,8 @@ const slotAlertService = {
   createAlert: vi.fn(),
   backfillSlot: vi.fn(),
   backfillCancelledReservation: vi.fn(),
-  getClaim: vi.fn(),
+  claimByToken: vi.fn(),
+  handleAlertExpiry: vi.fn(),
   markClaimedByHoldId: vi.fn(),
   expireAndCascade: vi.fn(),
 } as unknown as DomainServices["slotAlertService"];
@@ -37,6 +38,8 @@ const mockAlert = {
   status: "WAITING" as const,
   claimToken: null,
   holdId: null,
+  offeredStartTime: null,
+  offeredTableId: null,
   notifiedAt: null,
   expiresAt: null,
   createdAt: new Date("2026-07-10T12:00:00.000Z"),
@@ -84,6 +87,7 @@ describe("Public slot-alert routes (#12877)", () => {
   describe("POST /public/v1/venues/:slug/slot-alerts", () => {
     it("creates a slot alert and returns 201 with no guest PII", async () => {
       vi.mocked(slotAlertService.createAlert).mockResolvedValueOnce({
+        ok: true,
         alert: mockAlert,
         deduplicated: false,
       });
@@ -110,6 +114,7 @@ describe("Public slot-alert routes (#12877)", () => {
 
     it("returns 200 when an identical WAITING alert already exists (idempotent)", async () => {
       vi.mocked(slotAlertService.createAlert).mockResolvedValueOnce({
+        ok: true,
         alert: mockAlert,
         deduplicated: true,
       });
@@ -128,6 +133,29 @@ describe("Public slot-alert routes (#12877)", () => {
       });
 
       expect(res.statusCode).toBe(200);
+    });
+
+    it("returns 400 RFC-7807 Problem Details for a past date", async () => {
+      vi.mocked(slotAlertService.createAlert).mockResolvedValueOnce({
+        ok: false,
+        reason: "past_date",
+      });
+
+      const res = await app.inject({
+        method: "POST",
+        url: "/public/v1/venues/the-oak-table/slot-alerts",
+        payload: {
+          date: "2020-01-01",
+          windowStartMin: 1080,
+          windowEndMin: 1200,
+          partySize: 4,
+          guestName: "Alex Rivera",
+          guestEmail: "alex@example.com",
+        },
+      });
+
+      expect(res.statusCode).toBe(400);
+      expect(res.json()).toMatchObject({ status: 400, title: "Invalid Date" });
     });
 
     it("returns 400 when neither email nor phone is provided or window is inverted", async () => {
@@ -179,9 +207,9 @@ describe("Public slot-alert routes (#12877)", () => {
     });
   });
 
-  describe("GET /public/v1/venues/:slug/slot-alerts/claim/:token", () => {
-    it("returns 200 with pre-held slot details when the token is valid", async () => {
-      vi.mocked(slotAlertService.getClaim).mockResolvedValueOnce({
+  describe("POST /public/v1/venues/:slug/slot-alerts/claim", () => {
+    it("returns 200 with Cache-Control: no-store, pre-held slot details, and zero guest PII", async () => {
+      vi.mocked(slotAlertService.claimByToken).mockResolvedValueOnce({
         ok: true,
         alert: {
           ...mockAlert,
@@ -194,52 +222,61 @@ describe("Public slot-alert routes (#12877)", () => {
       });
 
       const res = await app.inject({
-        method: "GET",
-        url: "/public/v1/venues/the-oak-table/slot-alerts/claim/valid-token",
+        method: "POST",
+        url: "/public/v1/venues/the-oak-table/slot-alerts/claim",
+        payload: { claimToken: "valid-token" },
       });
 
       expect(res.statusCode).toBe(200);
+      expect(res.headers["cache-control"]).toBe("no-store");
       const body = res.json() as { data: unknown };
       expect(ClaimSlotAlertResponseSchema.safeParse(body.data).success).toBe(true);
+      expect(JSON.stringify(body)).not.toContain("alex@example.com");
+      expect(JSON.stringify(body)).not.toContain("5551234567");
+      expect(JSON.stringify(body)).not.toContain("Alex Rivera");
     });
 
-    it("returns 410 when the claim link has expired", async () => {
-      vi.mocked(slotAlertService.getClaim).mockResolvedValueOnce({
+    it("returns 410 with Cache-Control: no-store when the claim link has expired", async () => {
+      vi.mocked(slotAlertService.claimByToken).mockResolvedValueOnce({
         ok: false,
         reason: "expired",
       });
 
       const res = await app.inject({
-        method: "GET",
-        url: "/public/v1/venues/the-oak-table/slot-alerts/claim/expired-token",
+        method: "POST",
+        url: "/public/v1/venues/the-oak-table/slot-alerts/claim",
+        payload: { claimToken: "expired-token" },
       });
 
       expect(res.statusCode).toBe(410);
+      expect(res.headers["cache-control"]).toBe("no-store");
     });
 
     it("returns 409 when the alert was already claimed", async () => {
-      vi.mocked(slotAlertService.getClaim).mockResolvedValueOnce({
+      vi.mocked(slotAlertService.claimByToken).mockResolvedValueOnce({
         ok: false,
         reason: "already_claimed",
       });
 
       const res = await app.inject({
-        method: "GET",
-        url: "/public/v1/venues/the-oak-table/slot-alerts/claim/claimed-token",
+        method: "POST",
+        url: "/public/v1/venues/the-oak-table/slot-alerts/claim",
+        payload: { claimToken: "claimed-token" },
       });
 
       expect(res.statusCode).toBe(409);
     });
 
     it("returns 404 when the claim token is unknown", async () => {
-      vi.mocked(slotAlertService.getClaim).mockResolvedValueOnce({
+      vi.mocked(slotAlertService.claimByToken).mockResolvedValueOnce({
         ok: false,
         reason: "not_found",
       });
 
       const res = await app.inject({
-        method: "GET",
-        url: "/public/v1/venues/the-oak-table/slot-alerts/claim/unknown-token",
+        method: "POST",
+        url: "/public/v1/venues/the-oak-table/slot-alerts/claim",
+        payload: { claimToken: "unknown-token" },
       });
 
       expect(res.statusCode).toBe(404);
