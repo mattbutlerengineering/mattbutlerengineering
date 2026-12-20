@@ -167,7 +167,10 @@ const realDeps = {
   fetchCheckRuns: fetchHeadShaCheckRuns,
   fetchCommitMessages: (pr) => restRows(`pulls/${pr}/commits`, ".[].commit.message | @json"),
   fetchComments: (pr) =>
-    restRows(`issues/${pr}/comments`, ".[] | {body, author_association, created_at} | @json"),
+    restRows(
+      `issues/${pr}/comments`,
+      ".[] | {body, author_association, created_at, user: {login: .user.login}} | @json"
+    ),
   fetchFiles: makePrReaders(gh).getFiles,
   isFastPath: isFastPathDiff,
 };

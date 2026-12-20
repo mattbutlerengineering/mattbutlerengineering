@@ -113,6 +113,45 @@ describe("decideReviewedMerge", () => {
       decideReviewedMerge(input({ comments: fast, pr: { files: ["docs/design/x.md"] } })).action
     ).toBe("skip");
   });
+
+  it("trusts github-actions[bot] verdicts (even with author_association NONE) while still enforcing score, SHA, and gate paths", () => {
+    const botComment = (body, at = "2026-11-08T07:00:00Z") => ({
+      body,
+      user: { login: "github-actions[bot]" },
+      author_association: "NONE",
+      created_at: at,
+    });
+    expect(
+      decideReviewedMerge(input({ comments: [botComment(`reviewed-merge: ${SHA} PASS 8/10`)] }))
+    ).toMatchObject({ action: "merge", sha: SHA });
+    expect(
+      decideReviewedMerge(input({ comments: [botComment(`reviewed-merge: ${SHA} PASS 6/10`)] }))
+        .action
+    ).toBe("skip");
+    expect(
+      decideReviewedMerge(
+        input({
+          comments: [botComment(`reviewed-merge: ${SHA} PASS 9/10`)],
+          pr: { files: ["docs/adr/0099-x.md"] },
+        })
+      ).action
+    ).toBe("skip");
+    // Unrelated bots are never trusted.
+    expect(
+      decideReviewedMerge(
+        input({
+          comments: [
+            {
+              body: `reviewed-merge: ${SHA} PASS 9/10`,
+              user: { login: "dependabot[bot]" },
+              author_association: "NONE",
+              created_at: "2026-11-08T07:00:00Z",
+            },
+          ],
+        })
+      ).action
+    ).toBe("skip");
+  });
 });
 
 describe("routine prompts hand off in the format the parser accepts", () => {

@@ -28,8 +28,8 @@ describe("reviewed-merge.yml concurrency (#10192)", () => {
     expect(wf.concurrency["cancel-in-progress"]).toBe(false);
   });
 
-  it("keeps the CI-completion arm", () => {
-    expect(wf.on.workflow_run.workflows).toEqual(["CI"]);
+  it("keeps the CI and Parallel PR Review completion arms", () => {
+    expect(wf.on.workflow_run.workflows).toEqual(["CI", "Parallel PR Review"]);
   });
 
   it("a cancelled CI completion cannot displace a queued sweep", () => {
