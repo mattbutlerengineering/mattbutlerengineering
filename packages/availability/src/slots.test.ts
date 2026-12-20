@@ -2,6 +2,7 @@ import type { AvailabilityConfig, DateRule } from "@mbe/types";
 import { describe, expect, it } from "vitest";
 import {
   blockedTableIdsAt,
+  createJudge,
   judge,
   listSlots,
   type BookingSnapshot,
@@ -592,5 +593,20 @@ describe("listSlots ↔ judge agreement (review follow-ups)", () => {
       reason: "booking_closed",
       message: "Call us.",
     });
+  });
+
+  it("createJudge caches per-day resolutions while returning verdicts identical to judge()", () => {
+    const closed = withRules({
+      id: "c",
+      kind: "closure",
+      targetKind: "venue",
+      startsOn: DATE,
+      guestMessage: "Private event",
+    });
+    const cached = createJudge(closed);
+    for (const time of ["17:00", "18:30", "21:00", "03:00"]) {
+      const req = { start: at(time), partySize: 2, channel: "phone" as const };
+      expect(cached(req, NOW)).toEqual(judge(closed, req, NOW));
+    }
   });
 });

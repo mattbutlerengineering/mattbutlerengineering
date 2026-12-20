@@ -102,6 +102,7 @@ export {
 export {
   blockedTableIdsAt,
   conflictBufferAt,
+  createJudge,
   filterSuitableCombinations,
   freeCombinations,
   judge,

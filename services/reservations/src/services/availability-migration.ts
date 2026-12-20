@@ -44,14 +44,25 @@ export type VenueMigrationPlan =
     }
   | { kind: "unrecognised"; reason: string; detail: string };
 
+const civilDateFormatters = new Map<string, Intl.DateTimeFormat>();
+
+function civilDateFormatterFor(timeZone: string): Intl.DateTimeFormat {
+  let formatter = civilDateFormatters.get(timeZone);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat("en-CA", {
+      timeZone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    });
+    civilDateFormatters.set(timeZone, formatter);
+  }
+  return formatter;
+}
+
 /** Today's civil date in a time zone, "YYYY-MM-DD". */
 export function civilDateIn(now: Date, timeZone: string): string {
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(now);
+  return civilDateFormatterFor(timeZone).format(now);
 }
 
 /**

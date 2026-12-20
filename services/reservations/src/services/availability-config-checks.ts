@@ -1,4 +1,4 @@
-import { judge } from "@mbe/availability";
+import { createJudge, judge } from "@mbe/availability";
 import type {
   AvailabilitySnapshot,
   BookingSnapshot,
@@ -35,22 +35,19 @@ const STRANDING: ReadonlySet<string> = new Set<StrandReason>([
   "table_blocked",
 ]);
 
-/** The reason the booking's time is no longer served, or null. Table fit is not re-judged. */
-export function strandReason(
-  snapshot: AvailabilitySnapshot,
+const toBareSnapshot = (snapshot: AvailabilitySnapshot): BookingSnapshot => ({
+  ...snapshot,
+  tables: [],
+  reservations: [],
+  holds: [],
+  settings: null,
+});
+
+function strandReasonWith(
+  judgeFn: (request: Parameters<typeof judge>[1], now: Date) => Verdict,
   booking: BookedReservation
 ): StrandReason | null {
-  // No inventory or other bookings: this asks only "is this time still served?",
-  // so a conflict (no free table) is never mistaken for a stranding.
-  const bare: BookingSnapshot = {
-    ...snapshot,
-    tables: [],
-    reservations: [],
-    holds: [],
-    settings: null,
-  };
-  const verdict: Verdict = judge(
-    bare,
+  const verdict: Verdict = judgeFn(
     {
       start: booking.startTime,
       partySize: booking.partySize,
@@ -64,15 +61,28 @@ export function strandReason(
     : null;
 }
 
+/** The reason the booking's time is no longer served, or null. Table fit is not re-judged. */
+export function strandReason(
+  snapshot: AvailabilitySnapshot,
+  booking: BookedReservation
+): StrandReason | null {
+  // No inventory or other bookings: this asks only "is this time still served?",
+  // so a conflict (no free table) is never mistaken for a stranding.
+  const bare = toBareSnapshot(snapshot);
+  return strandReasonWith((req, now) => judge(bare, req, now), booking);
+}
+
 /** Bookings served before the change and not after it. */
 export function findStrandedReservations(
   before: AvailabilitySnapshot,
   after: AvailabilitySnapshot,
   bookings: readonly BookedReservation[]
 ): StrandedReservation[] {
+  const judgeBefore = createJudge(toBareSnapshot(before));
+  const judgeAfter = createJudge(toBareSnapshot(after));
   return bookings.flatMap((booking) => {
-    const reason = strandReason(after, booking);
-    if (reason === null || strandReason(before, booking) !== null) return [];
+    const reason = strandReasonWith(judgeAfter, booking);
+    if (reason === null || strandReasonWith(judgeBefore, booking) !== null) return [];
     return [
       {
         id: booking.id,
