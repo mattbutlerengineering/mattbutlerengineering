@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  MIN_BASELINE_CLICKS,
   MIN_BASELINE_IMPRESSIONS,
   WEEK_OVER_WEEK_DROP_THRESHOLD,
   evaluateSearchConsoleRegression,
@@ -82,6 +83,22 @@ describe("evaluateSearchConsoleRegression", () => {
     ]);
 
     expect(result.status).toBe("evaluated");
+    expect(result.regressions).toEqual([]);
+  });
+
+  it("does not report a click regression when baseline clicks are below minimum volume (#12931)", () => {
+    const row = rowForWeeks({
+      baselineClicks: 0,
+      currentClicks: 0,
+      baselineImpressions: 28,
+      currentImpressions: 28,
+    });
+    row.daily[0].clicks = MIN_BASELINE_CLICKS - 1;
+    const result = evaluateSearchConsoleRegression([row]);
+
+    expect(result.status).toBe("evaluated");
+    expect(result.previous.clicks).toBe(MIN_BASELINE_CLICKS - 1);
+    expect(result.current.clicks).toBe(0);
     expect(result.regressions).toEqual([]);
   });
 
