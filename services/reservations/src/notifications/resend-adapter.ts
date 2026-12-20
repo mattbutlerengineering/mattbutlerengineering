@@ -7,6 +7,7 @@ import type {
 } from "./port.js";
 import { buildBookingEmailContent } from "./booking-email-content.js";
 import { escapeHtml, sanitizeUrl } from "./email-content.js";
+import { buildVenueBookUrl } from "./manage-url.js";
 import {
   EmailNotConfiguredError,
   InvalidRecipientError,
@@ -207,12 +208,19 @@ export class ResendNotificationAdapter implements NotificationPort {
     if (!this.resend) throw new EmailNotConfiguredError();
     const safeGuestName = escapeHtml(input.guestName);
     const safeVenueName = escapeHtml(input.venueName);
+    const rawBookAgainUrl = input.venueSlug
+      ? buildVenueBookUrl(this.manageBaseUrl, input.venueSlug, "win_back")
+      : null;
+    const safeBookAgainUrl = rawBookAgainUrl ? sanitizeUrl(rawBookAgainUrl) : null;
+    const bookAgainSection = safeBookAgainUrl
+      ? `<p><a href="${escapeHtml(safeBookAgainUrl)}">Book again at ${safeVenueName}</a></p>`
+      : "";
     await this.send(
       {
         from: this.fromAddress,
         to: input.guestEmail,
         subject: `We miss you, ${input.guestName}!`,
-        html: `<p>Hi ${safeGuestName},</p><p>It&apos;s been a while since we&apos;ve seen you at ${safeVenueName}. We&apos;d love to welcome you back — book your next visit any time.</p>`,
+        html: `<p>Hi ${safeGuestName},</p><p>It&apos;s been a while since we&apos;ve seen you at ${safeVenueName}. We&apos;d love to welcome you back — book your next visit any time.</p>${bookAgainSection}`,
       },
       input.idempotencyKey ? { idempotencyKey: input.idempotencyKey } : undefined
     );
@@ -232,9 +240,18 @@ export class ResendNotificationAdapter implements NotificationPort {
       );
     }
 
-    const { guestEmail, guestFirstName, venueName, visitDate, feedbackUrl, unsubscribeToken } =
-      input;
+    const {
+      guestEmail,
+      guestFirstName,
+      venueName,
+      venueSlug,
+      originHost,
+      visitDate,
+      feedbackUrl,
+      unsubscribeToken,
+    } = input;
 
+    const brand = this.brandFor(originHost ?? null);
     const safeName = escapeHtml(guestFirstName ?? "Guest");
     const safeVenueName = escapeHtml(venueName);
     const safeVisitDate = escapeHtml(visitDate);
@@ -247,6 +264,14 @@ export class ResendNotificationAdapter implements NotificationPort {
       ? `<p><a href="${escapeHtml(safeFeedbackUrl)}">Share your feedback</a> — it helps us improve.</p>`
       : "";
 
+    const rawBookAgainUrl = venueSlug
+      ? buildVenueBookUrl(brand.manageBaseUrl, venueSlug, "direct")
+      : null;
+    const safeBookAgainUrl = rawBookAgainUrl ? sanitizeUrl(rawBookAgainUrl) : null;
+    const bookAgainSection = safeBookAgainUrl
+      ? `<p><a href="${escapeHtml(safeBookAgainUrl)}">Book again at ${safeVenueName}</a></p>`
+      : "";
+
     const html = `<!DOCTYPE html>
 <html lang="en">
 <head><meta charset="UTF-8" /><title>Thank you for visiting ${safeVenueName}</title></head>
@@ -254,6 +279,7 @@ export class ResendNotificationAdapter implements NotificationPort {
   <h2>Thank you, ${safeName}!</h2>
   <p>We loved having you at <strong>${safeVenueName}</strong> on ${safeVisitDate}.</p>
   <p>We hope to see you again soon.</p>
+  ${bookAgainSection}
   ${feedbackSection}
   <hr style="margin-top:32px" />
   <p style="font-size:0.8em;color:#888">
@@ -263,7 +289,7 @@ export class ResendNotificationAdapter implements NotificationPort {
 </html>`;
 
     await this.send({
-      from: this.fromAddress,
+      from: brand.fromAddress,
       to: guestEmail,
       subject: `Thank you for visiting ${venueName}!`,
       html,

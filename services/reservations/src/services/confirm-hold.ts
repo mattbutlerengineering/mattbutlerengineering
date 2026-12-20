@@ -1,4 +1,10 @@
-import type { VenueSettings, ConfirmHoldRequest, GuestNoticeLocale, Reservation } from "@mbe/types";
+import type {
+  VenueSettings,
+  ConfirmHoldRequest,
+  GuestNoticeLocale,
+  Reservation,
+  ReservationSource,
+} from "@mbe/types";
 import type { Prisma } from "../generated/prisma/index.js";
 import { prisma } from "./database.js";
 import { assessMemberWindowAccess } from "./guest-reliability.js";
@@ -37,6 +43,8 @@ export interface ConfirmHoldInput {
    * booking widget's locale. Closure notices are written in it; omitted keeps the column's en-US.
    */
   locale?: GuestNoticeLocale;
+  /** Booking channel attribution (#12879); defaults to "regulars_club" for member holds when omitted. */
+  source?: ReservationSource | null;
   /**
    * The email of a verified Regulars Club member token (#9625), resolved by the public route.
    * A hold made in the member window is confirmed only when this equals the guest email.
@@ -240,6 +248,9 @@ export async function confirmHold(input: ConfirmHoldInput): Promise<ConfirmHoldR
           // The host the guest booked on (#7892); null for non-public confirm
           // paths or an unrecognized origin.
           originHost: input.originHost ?? null,
+          ...(input.source !== undefined || hold.memberWindow
+            ? { source: input.source ?? (hold.memberWindow ? "regulars_club" : null) }
+            : {}),
           ...(input.locale ? { locale: input.locale } : {}),
           status: "CONFIRMED",
         },

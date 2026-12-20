@@ -845,6 +845,21 @@ describe("venueService", () => {
 
         expect(result?.profile).toEqual({});
       });
+
+      it("exposes active booking experiences and omits inactive ones (#12879)", async () => {
+        mockVenueWithSettings({
+          experiences: [
+            { id: "chef", name: "Chef's Counter", prepayCents: 12000, active: true },
+            { id: "old", name: "Retired Menu", prepayCents: 5000, active: false },
+          ],
+        });
+
+        const result = await venueService.getPublicConfigBySlug("test-venue");
+
+        expect(result?.experiences).toEqual([
+          { id: "chef", name: "Chef's Counter", prepayCents: 12000, active: true },
+        ]);
+      });
     });
 
     it("returns null when the venue is not found", async () => {
@@ -1258,6 +1273,44 @@ describe("venueService", () => {
         expect.objectContaining({ data: expect.objectContaining({ guestTableChoice: true }) })
       );
       expect(result!.guestTableChoice).toBe(true);
+    });
+
+    it("merges top-level autoWinBackEnabled into stored settings without clobbering theme, profile, experiences, or tonightNote (#12879)", async () => {
+      const storedSettings = {
+        theme: { accent: "#123456", accentHover: "#234567", source: "manual" },
+        experiences: [{ id: "chef", name: "Chef's Counter", prepayCents: 12000, active: true }],
+        tonightNote: "Patio closed for rain.",
+      };
+      const txFindUnique = vi.fn().mockResolvedValue({ settings: storedSettings });
+      const txUpdate = vi.fn().mockResolvedValue(
+        makePrismaVenue({
+          settings: { ...storedSettings, autoWinBackEnabled: true },
+        })
+      );
+      vi.mocked(prisma.$transaction).mockImplementationOnce((async (
+        fn: (tx: unknown) => Promise<unknown>
+      ) =>
+        fn({
+          venue: { findUnique: txFindUnique, update: txUpdate },
+          $executeRawUnsafe: vi.fn().mockResolvedValue(0),
+          $executeRaw: makeTxExecuteRaw(),
+        })) as never);
+
+      const result = await venueService.update("venue-1", { autoWinBackEnabled: true });
+
+      expect(txFindUnique).toHaveBeenCalledWith({
+        where: { id: "venue-1" },
+        select: { settings: true },
+      });
+      expect(txUpdate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: "venue-1" },
+          data: expect.objectContaining({
+            settings: { ...storedSettings, autoWinBackEnabled: true },
+          }),
+        })
+      );
+      expect(result?.settings).toEqual({ ...storedSettings, autoWinBackEnabled: true });
     });
 
     it("persists and maps deposit & cancellation policy fields (#12867)", async () => {
