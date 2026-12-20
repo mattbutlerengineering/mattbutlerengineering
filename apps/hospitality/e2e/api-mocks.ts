@@ -743,6 +743,10 @@ export async function mockApi(page: Page): Promise<SseMock> {
   route(/\/api\/gen\/pre-service-nudges(\?.*)?$/, (route) =>
     jsonOk(route, { serviceKey: null, nudges: [], suppressedSignals: [] })
   );
+  // Teammate shift handoffs (#12606): ChatPage fetches open handoffs on mount.
+  route(/\/api\/gen\/handoffs(\/[^?]*)?(\?.*)?$/, (route) =>
+    route.request().method() === "GET" ? jsonOk(route, []) : route.fulfill({ status: 204 })
+  );
   // The writes a chat turn makes (#12061): start a thread, store each message, store a proposal's
   // state. A GET falls through to the list mock above; no spec opens a stored thread by id.
   route(/\/api\/gen\/conversations(\/[^?]*)?(\?.*)?$/, (route) => {
