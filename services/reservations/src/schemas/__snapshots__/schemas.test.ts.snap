@@ -688,6 +688,18 @@ exports[`Reservation service schemas > ReservationSchema matches snapshot 1`] = 
         "null",
       ],
     },
+    "combinationId": {
+      "type": [
+        "string",
+        "null",
+      ],
+    },
+    "combinedTableIds": {
+      "items": {
+        "type": "string",
+      },
+      "type": "array",
+    },
     "createdAt": {
       "type": "string",
     },

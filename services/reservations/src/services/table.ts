@@ -241,6 +241,12 @@ export const tableService = {
 
   async delete(id: string): Promise<boolean> {
     try {
+      if (prisma.tableCombination) {
+        await prisma.tableCombination.updateMany({
+          where: { members: { some: { tableId: id } } },
+          data: { isActive: false },
+        });
+      }
       await prisma.table.delete({ where: { id } });
       return true;
     } catch (err: unknown) {

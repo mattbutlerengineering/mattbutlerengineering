@@ -854,6 +854,25 @@
       "carpet": "Carpet",
       "tile": "Tile",
       "marble": "Marble"
+    },
+    "combinations": {
+      "title": "Table combinations",
+      "empty": "No joinable table combinations yet.",
+      "active": "Active",
+      "inactive": "Inactive",
+      "summary": "{{tables}} ({{min}}–{{max}} guests)",
+      "enable": "Enable",
+      "disable": "Disable",
+      "delete": "Delete",
+      "nameLabel": "Combination name",
+      "tablesLabel": "Tables to combine",
+      "minSeats": "Min guests",
+      "maxSeats": "Max guests",
+      "add": "Add combination",
+      "nameRequired": "Enter a combination name.",
+      "minTablesError": "Select at least two tables to combine.",
+      "seatRangeError": "Min guests must be at least 1 and no greater than max guests.",
+      "save": "Save combination"
     }
   },
   "localePicker": {

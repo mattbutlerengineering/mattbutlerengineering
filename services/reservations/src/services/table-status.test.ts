@@ -173,6 +173,7 @@ describe("tableStatusService.getSnapshot", () => {
         date: new Date("2026-05-05"),
         status: { notIn: ["CANCELLED", "NO_SHOW"] },
       },
+      include: { combination: { select: { members: { select: { tableId: true } } } } },
     });
   });
 
@@ -195,6 +196,7 @@ describe("tableStatusService.getSnapshot", () => {
         date: new Date("2026-05-04"),
         status: { notIn: ["CANCELLED", "NO_SHOW"] },
       },
+      include: { combination: { select: { members: { select: { tableId: true } } } } },
     });
   });
 });
