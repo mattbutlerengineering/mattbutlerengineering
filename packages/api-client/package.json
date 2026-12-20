@@ -42,9 +42,9 @@
   },
   "size-limit": [
     {
-      "name": "index (subpath)",
+      "name": "index (subpath; +table-combinations & autonomy clients #10483/#12056)",
       "path": "dist/index.js",
-      "limit": "850 B"
+      "limit": "950 B"
     },
     {
       "name": "users (subpath)",
