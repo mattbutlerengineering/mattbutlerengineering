@@ -77,9 +77,30 @@ jobs:
           set -euo pipefail
           node scripts/parallel-pr-review.mjs post --pr "$PR_NUMBER" --sha "$HEAD_SHA" --fast-path
 
+      - name: Check for an agent credential
+        id: auth
+        if: steps.decide.outputs.action == 'review'
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -n "${ANTHROPIC_API_KEY:-}" ] || [ -n "${CLAUDE_CODE_OAUTH_TOKEN:-}" ]; then
+            echo "has_key=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_key=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Neither ANTHROPIC_API_KEY nor CLAUDE_CODE_OAUTH_TOKEN is configured (#3585); skipping automated Claude review."
+            {
+              echo "### Automated Claude review skipped"
+              echo
+              echo "Neither \`ANTHROPIC_API_KEY\` nor \`CLAUDE_CODE_OAUTH_TOKEN\` is configured in GitHub Actions secrets (#3585)."
+              echo "Fast-path PRs still receive an automated verdict; standard PRs defer to external/manual review."
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
       - name: Run read-only Claude review
         id: claude_review
-        if: steps.decide.outputs.action == 'review'
+        if: steps.decide.outputs.action == 'review' && steps.auth.outputs.has_key == 'true'
         uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
@@ -96,7 +117,7 @@ jobs:
                {"decision":"pass"|"flag","score":0..10,"summary":"concise rubric assessment and concrete findings (if any)"}
 
       - name: Verify read-only tree and post verdict
-        if: steps.decide.outputs.action == 'review'
+        if: steps.decide.outputs.action == 'review' && steps.auth.outputs.has_key == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
