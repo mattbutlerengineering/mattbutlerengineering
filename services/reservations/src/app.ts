@@ -114,6 +114,11 @@ import { setRlsTripwireLogger } from "./services/rls-context-mode.js";
 import { setDepositServiceLogger } from "./services/deposit.js";
 import { setEventAcceptLogger } from "./services/eventAccept.js";
 import { setServiceLogger } from "./services/service-log.js";
+import {
+  createPrismaShadowRollupPersister,
+  flushShadowTallies,
+  setShadowRollupPersister,
+} from "./services/shadow-summary.js";
 import { createReservationTransitions, type ReservationTransitions } from "./transitions/index.js";
 import { createDispatcherMessaging } from "./transitions/adapters/dispatcher-messaging.js";
 import { createEmitterEvents } from "./transitions/adapters/emitter-events.js";
@@ -271,6 +276,16 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
   setStripeWebhookLogger(fastify.log);
   setEventAcceptLogger(fastify.log);
   setServiceLogger(fastify.log);
+
+  // Durable Postgres shadow-summary rollups (#12769, #10476, #12838).
+  // Guarded for partial database mocks in unit tests; flushed on graceful close
+  // before `db.shutdown()` tears down the pool.
+  if (typeof prisma.$executeRaw === "function") {
+    setShadowRollupPersister(createPrismaShadowRollupPersister(prisma));
+  }
+  fastify.addHook("onClose", async () => {
+    await flushShadowTallies();
+  });
 
   // Wire notification port (injected or default Resend-backed)
   const notificationPort = options.notificationPort ?? createNotificationPort();
