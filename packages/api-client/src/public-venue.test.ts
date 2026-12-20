@@ -277,3 +277,104 @@ describe("PublicVenueClient.requestEvent", () => {
     expect(result).toEqual({ id: "evr-1", status: "NEW" });
   });
 });
+
+describe("PublicVenueClient.createSlotAlert", () => {
+  beforeEach(() => {
+    mockFetch.mockReset();
+  });
+
+  const payload = {
+    date: "2026-07-18",
+    windowStartMin: 1080,
+    windowEndMin: 1200,
+    partySize: 4,
+    guestName: "Alex Rivera",
+    guestEmail: "alex@example.com",
+  };
+
+  it("POSTs to /public/v1/venues/:slug/slot-alerts and returns the validated alert", async () => {
+    const expected = {
+      id: "alert-1",
+      date: "2026-07-18",
+      windowStartMin: 1080,
+      windowEndMin: 1200,
+      partySize: 4,
+      status: "WAITING",
+      createdAt: "2026-07-10T12:00:00.000Z",
+    };
+    mockFetch.mockResolvedValueOnce(jsonResponse({ data: expected }, 201));
+
+    const result = await makeClient().createSlotAlert("the-oak-table", payload);
+
+    const [url, options] = mockFetch.mock.calls[0]!;
+    expect(url).toBe("https://api.test.com/public/v1/venues/the-oak-table/slot-alerts");
+    expect(options?.method).toBe("POST");
+    expect(JSON.parse(options?.body as string)).toEqual(payload);
+    expect(result).toEqual(expected);
+  });
+
+  it("throws ApiValidationError when the slot-alert response is malformed", async () => {
+    mockFetch.mockResolvedValueOnce(jsonResponse({ data: { id: "alert-1" } }, 201));
+
+    await expect(makeClient().createSlotAlert("the-oak-table", payload)).rejects.toBeInstanceOf(
+      ApiValidationError
+    );
+  });
+});
+
+describe("PublicVenueClient.claimSlotAlert", () => {
+  beforeEach(() => {
+    mockFetch.mockReset();
+  });
+
+  it("POSTs /public/v1/venues/:slug/slot-alerts/claim with { claimToken } in body and returns the validated hold claim", async () => {
+    const expected = {
+      alertId: "alert-1",
+      date: "2026-07-18",
+      partySize: 4,
+      expiresAt: "2026-07-10T12:15:00.000Z",
+      sessionId: "sess-123",
+      hold: {
+        id: "hold-1",
+        venueId: "venue-1",
+        tableId: "table-1",
+        date: "2026-07-18",
+        startTime: "2026-07-18T19:00:00.000Z",
+        endTime: "2026-07-18T21:00:00.000Z",
+        partySize: 4,
+        sessionId: "sess-123",
+        expiresAt: "2026-07-10T12:15:00.000Z",
+        createdAt: "2026-07-10T12:00:00.000Z",
+      },
+    };
+    mockFetch.mockResolvedValueOnce(jsonResponse({ data: expected }));
+
+    const result = await makeClient().claimSlotAlert("the-oak-table", "tok/abc+1");
+
+    const [url, options] = mockFetch.mock.calls[0]!;
+    expect(url).toBe("https://api.test.com/public/v1/venues/the-oak-table/slot-alerts/claim");
+    expect(options?.method).toBe("POST");
+    expect(JSON.parse(options?.body as string)).toEqual({ claimToken: "tok/abc+1" });
+    expect(result).toEqual(expected);
+  });
+
+  it("propagates 410 expired claim errors cleanly", async () => {
+    mockFetch.mockResolvedValueOnce(
+      jsonResponse(
+        {
+          type: "about:blank",
+          title: "Claim Expired",
+          status: 410,
+          detail: "This claim link has expired.",
+        },
+        410
+      )
+    );
+
+    const err = await makeClient()
+      .claimSlotAlert("the-oak-table", "expired-tok")
+      .catch((e: unknown) => e as ApiClientError);
+    expect(err).toBeInstanceOf(ApiClientError);
+    expect((err as ApiClientError).statusCode).toBe(410);
+  });
+});

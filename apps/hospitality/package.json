@@ -30,7 +30,7 @@
       "limit": "500 kB"
     },
     {
-      "name": "Hospitality Startup Runtime (host brand, locales, i18n runtime and the en-US catalog; split out of index-*.js at #12469, preloaded with it; the old query-* chunk folded into index-* in the same reshuffle; 51.2 kB measured locally, limit 53 kB; 53.11 kB with the deposit policy copy, limit 54 kB; 53.86 kB brotlied measured after merging deposit policy copy with Big Table v2 event/proposal lifecycle copy at #12878, limit raised to 54.5 kB)",
+      "name": "Hospitality Startup Runtime (host brand, locales, i18n runtime and the en-US catalog; split out of index-*.js at #12469, preloaded with it; the old query-* chunk folded into index-* in the same reshuffle; 51.2 kB measured locally, limit 53 kB; 53.11 kB with the deposit policy copy and #12877 slot-alert notify & claim i18n keys, limit 54 kB; raised to 54.5 kB after merging Big Table v2 event/proposal lifecycle copy at #12878)",
       "path": "dist/assets/runtime-*.js",
       "limit": "54.5 kB"
     },

@@ -43,6 +43,7 @@ export const RLS_MODELS: ReadonlySet<string> = new Set([
   "eventRequest",
   "eventProposal",
   "timeWaitlistEntry",
+  "slotAlert",
 ]);
 
 /** A Prisma model delegate — its query methods, keyed by name. */

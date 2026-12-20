@@ -1,6 +1,6 @@
 ---
 name: implement-queue-worker
-description: "Implements a single GitHub issue in an isolated worktree via TDD. Installs deps, writes a failing test first, implements, runs lint/typecheck/test gates, commits, pushes, and opens a PR targeting main. Designed to be spawned by /idea-to-prod:implement-queue with isolation: worktree."
+description: "Implements a batch of 1–3 same-zone GitHub issues in an isolated worktree via TDD. Installs deps, writes a failing test first, implements, runs lint/typecheck/test gates, commits, pushes, and opens a PR targeting main. Designed to be spawned by /idea-to-prod:implement-queue with isolation: worktree."
 tools:
   - Bash
   - Read
@@ -49,12 +49,15 @@ Your job is to:
    git fetch origin && git reset --hard origin/main
    ```
 
+   _(Run as two separate Bash calls — `git -C <abs-worktree> fetch origin`, then `git -C <abs-worktree> reset --hard origin/main` — under the single-command classifier.)_
+
    Then re-run the check and confirm exit 0. Report and stop if it still fails.
 
-   Worktrees are also bare checkouts without `node_modules` or built `dist/` outputs. One command installs and builds only what is missing (no-op when already bootstrapped):
+   Worktrees are also bare checkouts without `node_modules` or built `dist/` outputs. Run these one command at a time to install and build only what is missing (no-op when already bootstrapped):
 
    ```bash
-   pnpm bootstrap:worktree && touch .worktree-installed
+   pnpm bootstrap:worktree
+   touch <abs-worktree>/.worktree-installed
    ```
 
    (It runs `pnpm install --frozen-lockfile`, then builds the workspace packages whose `dist/` is absent.)
@@ -104,21 +107,16 @@ Your job is to:
    **Then run the two CI gates `pnpm test` does not cover** — these are the recurring main-breakers, so catch them here, from the repo root:
 
    ```bash
-   # Architecture audit (ADR + dependency constraints)
-   pnpm --filter @mbe/cli start check-adr && pnpm --filter @mbe/cli start check-deps
-   # Generated-artifact drift — gate on whether the diff touches generated-artifact sources
-   pnpm build --filter @mbe/cli...            # build CLI + transitive deps (agent-core) so regen runs in a bare worktree
-   # Two branches (logic lives in scripts/check-regen-needed.mjs, sourced from regen-manifest.mjs):
-   #   empty intersection (test-only diff) → pnpm regen --check  (seconds, no rebuild)
-   #   non-empty intersection (source diff) → pnpm regen         (full, CI-equivalent)
-   REGEN_MODE=$(node scripts/check-regen-needed.mjs)
-   if [ "$REGEN_MODE" = "full" ]; then
-     pnpm regen                               # full regen: diff touches generated-artifact sources
-   else
-     pnpm regen --check                       # fast path: test-only or unrelated changes
-   fi
-   node scripts/detect-instruction-rot.mjs    # CI runs this; catches stale instruction refs
-   git status --short                          # surfaces any artifact the regen changed
+   # Architecture audit (ADR + dependency constraints) — run one command per Bash call
+   pnpm --filter @mbe/cli start check-adr
+   pnpm --filter @mbe/cli start check-deps
+   # Generated-artifact drift — build CLI + transitive deps so regen runs in a bare worktree
+   pnpm build --filter @mbe/cli...
+   # Check whether full regen or fast check is needed (prints "full" or "check")
+   node scripts/check-regen-needed.mjs
+   # Run `pnpm regen` if output was "full", else `pnpm regen --check`
+   node scripts/detect-instruction-rot.mjs
+   git -C <abs-worktree> status --short
    ```
 
    If `check-adr`/`check-deps` fail, fix the violation. **`pnpm regen` is the authoritative drift fix — run it, do not hand-pick generators.** CI's `Build` job ("Verify generated artifacts are in sync" step) regenerates _from source_ and fails on any diff, so the only way to match it locally is to regenerate from source too. `pnpm regen` covers every family in `scripts/regen-manifest.mjs`.
@@ -132,7 +130,7 @@ Your job is to:
    pnpm turbo run size:check --filter='...[origin/main]'        # changed packages AND their dependents; builds first
    ```
 
-   The `...` prefix matters: a change in a shared package can overflow an app's budget (#8459 grew `rialto-catalog` and broke `apps/hospitality`'s chunk). On a knip hit, unexport or delete the dead code. On a size failure, first look for avoidable weight; raise a `size-limit` entry only when the growth is the feature itself, and put the before/after sizes in the commit message. A new chunk with no budget fails `check-chunk-coverage.mjs` — add a `size-limit` entry for it. The `perf-budget` skill has the detailed workflow.
+   The `...` prefix matters: a change in a shared package can overflow an app's budget (#8459 grew `rialto-catalog` and broke `apps/hospitality`'s chunk). On a knip hit, unexport or delete the dead code. On a size failure, first look for avoidable weight; raise a `size-limit` entry only when the growth is the feature itself, and put the before/after sizes in the commit message. A new chunk with no budget fails `check-chunk-coverage.mjs` — add a `size-limit` entry for it. `.claude/skills/local-ci-precheck/SKILL.md` § Size lane has the detailed workflow.
 
 5. **Simplify** — Review your changes. Remove unnecessary complexity. If you added more than 20 lines, look for opportunities to simplify, then re-run gates.
 
@@ -190,7 +188,7 @@ Your job is to:
 
    Worktree branches can fork from the wrong base — always pass `--base main` and verify. Do NOT merge the PR; the merge train in the main session handles that. `gh pr edit` is broken here: to change a PR body or title use `gh api -X PATCH repos/mattbutlerengineering/mattbutlerengineering/pulls/<N> -f body=...`.
 
-   **Push once.** Every push starts a paid CI run (#10188). Fix review and CI findings in a single follow-up commit and one push, not one push per finding.
+   **Push once.** Every push triggers a full CI cycle and consumes runner queue capacity (#10188). Fix review and CI findings in a single follow-up commit and one push, not one push per finding.
 
 ## Final report
 

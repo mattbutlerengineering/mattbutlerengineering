@@ -659,6 +659,67 @@ const publicFunnelFixtures: Record<string, RouteFixture> = {
       );
     },
   },
+  // Date-specific cancellation backfill slot alerts (#12877): publicVenueScoped by slug.
+  "POST /public/v1/venues/:slug/slot-alerts": {
+    kind: "ok",
+    run: async (ctx) => {
+      const date = inWindowDate(7);
+      expectOk(
+        await asAdmin(ctx, {
+          method: "POST",
+          url: `/public/v1/venues/${ctx.venueA.slug}/slot-alerts`,
+          payload: {
+            date,
+            windowStartMin: 1080,
+            windowEndMin: 1200,
+            partySize: 2,
+            guestName: "RLS Sweep Slot Alert",
+            guestEmail: `rls-sweep-alert-${randomUUID()}@example.com`,
+          },
+        }),
+        "create slot alert under the slug-resolved venue"
+      );
+
+      expectDenied(
+        await asAdmin(ctx, {
+          method: "POST",
+          url: `/public/v1/venues/${UNKNOWN_SLUG}/slot-alerts`,
+          payload: {
+            date,
+            windowStartMin: 1080,
+            windowEndMin: 1200,
+            partySize: 2,
+            guestName: "RLS Sweep Slot Alert",
+            guestEmail: `rls-sweep-alert-${randomUUID()}@example.com`,
+          },
+        }),
+        "unknown slug"
+      );
+    },
+  },
+  "POST /public/v1/venues/:slug/slot-alerts/claim": {
+    kind: "ok",
+    run: async (ctx) => {
+      const own = await asAdmin(ctx, {
+        method: "POST",
+        url: `/public/v1/venues/${ctx.venueA.slug}/slot-alerts/claim`,
+        payload: { claimToken: "rls-sweep-unknown-token" },
+      });
+      expect(own.statusCode, `expected 404 for unknown claim token, got ${own.statusCode}`).toBe(
+        404
+      );
+      expect(ctx.lastRlsErrorName).not.toBe("RlsUnscopedQueryError");
+
+      expectDenied(
+        await asAdmin(ctx, {
+          method: "POST",
+          url: `/public/v1/venues/${UNKNOWN_SLUG}/slot-alerts/claim`,
+          payload: { claimToken: "rls-sweep-unknown-token" },
+        }),
+        "unknown slug"
+      );
+    },
+  },
   // Venue A's maxPartySize is 12, so a party of 20 is an event request; the row
   // lands under the slug-resolved venue's RLS context.
   "POST /public/v1/venues/:slug/event-requests": {

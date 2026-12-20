@@ -2,6 +2,7 @@
 name: sentry-triage
 description: Query Sentry for production errors, filter by severity/frequency, deduplicate against existing GitHub issues, and create actionable issues for the implement-queue. Invoke with /sentry-triage.
 user-invocable: true
+disable-model-invocation: true
 ---
 
 # Sentry Triage
@@ -17,7 +18,7 @@ Automated production error to GitHub issue pipeline. Queries Sentry MCP for acti
 ## Running Triage
 
 ```bash
-SENTRY_ACCESS_TOKEN=<token> node .claude/skills/sentry-triage/scripts/triage.mjs
+SENTRY_ACCESS_TOKEN=<token> GH_TOKEN=<gh-token> node .claude/skills/sentry-triage/scripts/triage.mjs
 ```
 
 ## Workflow
@@ -29,7 +30,7 @@ Run `fetch-issues.mjs` or `triage.mjs` to get production errors.
 ### Step 2: Filter Issues
 
 - Only `error` or `fatal` level
-- > 5 occurrences in 14 days
+- > = 5 occurrences in 14 days
 - Max 3 issues per run
 
 ### Step 3: Deduplicate
@@ -43,7 +44,3 @@ skip filing rather than risk a duplicate (`scripts/sentry-triage-dedup.mjs`).
 ### Step 4: Create Issues
 
 Create `ready,sentry,bug` issues for implement-queue pickup.
-
-## Current Status
-
-Pipeline active — 0 production errors across 2 projects.

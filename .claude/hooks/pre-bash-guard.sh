@@ -115,7 +115,7 @@ case "$cmd" in
     if [[ $needs -eq 2 ]]; then
       cat >&2 <<EOF
 BLOCK: node_modules missing at $root — this looks like a bare worktree checkout.
-Run 'pnpm install --frozen-lockfile' first (gotchas.md #1 recurring CI failure).
+Run 'pnpm bootstrap:worktree' first (installs deps + builds missing workspace dist; gotchas.md #1 recurring CI failure).
 Set SKIP_BASH_GUARD=1 to bypass if node_modules lives elsewhere.
 EOF
       exit 2
@@ -129,7 +129,12 @@ esac
 # ---------------------------------------------------------------------------
 case "$cmd" in
   *"git commit"*|*"git push"*)
-    hooks_json=$(node "$CLAUDE_PROJECT_DIR/scripts/check-hooks-active.mjs" --hook-json)
+    tree=$(printf '%s' "$payload" | node "$CLAUDE_PROJECT_DIR/.claude/hooks/hook-input.mjs" cwd)
+    if [[ -n "$tree" && -d "$tree" ]]; then
+      hooks_json=$(node "$CLAUDE_PROJECT_DIR/scripts/check-hooks-active.mjs" --hook-json --cwd "$tree")
+    else
+      hooks_json=$(node "$CLAUDE_PROJECT_DIR/scripts/check-hooks-active.mjs" --hook-json)
+    fi
     if [[ -n "$hooks_json" ]]; then
       hooks_msg=$(printf '%s' "$hooks_json" | node -e 'let d="";process.stdin.on("data",(c)=>(d+=c)).on("end",()=>{try{process.stdout.write(JSON.parse(d).hookSpecificOutput.additionalContext||"")}catch{}})')
       [[ -n "$hooks_msg" ]] && add_warning "$hooks_msg"

@@ -31,7 +31,7 @@ from conductor import (BLOCK, COMPLETED, TERMINAL, answers, append,
                        parsed_at, stamp, view)
 from conductor_spend import LOST
 from knowledge_plane import parse_row, unfenced
-from protocol import read_frontmatter
+from protocol import open_box, read_frontmatter
 
 STEPS = ("spec", "build", "verify", "review", "ship")
 SEQUENCE = ("planned", "spec", "awaiting-gate", "build", "verify",
@@ -877,16 +877,14 @@ def gate_blobs(git, branch):
             if GATE_PATH.fullmatch(path)}, []
 
 
-def _unchecked(row):
-    return row is not None and not row["done"]
-
-
 def unchecked_rows(git, branch):
-    """(unchecked top-level breakdown rows, problems) from the
-    breakdown.md or defect.md the item branch changes. A row is
-    knowledge_plane.parse_row's — any of `-`, `*`, `+` bullets, as
-    protocol counts boxes — so a build the protocol still calls
-    implement is never routed to verify here."""
+    """(rows still needing work, problems) from the breakdown.md or
+    defect.md the item branch changes: each unchecked top-level row, and
+    each checked one with an open box under it (#2367), in order. Boxes
+    are protocol.open_box's — nested and bare ones count, as
+    checkbox_progress counts them — so a build the protocol still calls
+    implement is never routed to verify here. One entry per row prices
+    one build run (_build_usd) and briefs it (conductor_run)."""
     changed, problems = changed_files(git, branch)
     if problems:
         return None, problems
@@ -901,9 +899,56 @@ def unchecked_rows(git, branch):
         # A row quoted in a fence (a defect's evidence) is not work:
         # protocol.checkbox_progress skips it too, so the protocol and
         # this routing agree on implement vs verify.
-        rows += [line for _, line in unfenced(out.splitlines())
-                 if not line[:1].isspace() and _unchecked(parse_row(line))]
+        lines = out.splitlines()
+        rows += _pending(unfenced(lines), lines)
     return rows, []
+
+
+_LIST_MARKER = re.compile(r"^\s*(?:[-*+]|\d{1,9}[.)])[ \t]+")
+
+
+def _pending(numbered, lines):
+    """The rows in NUMBERED ((lineno, line) outside fences) that still
+    need work: a top-level open box (a row, or a bare `- [ ]`), or the
+    top-level row an open box nested under it sits in, listed once; a
+    nested open box under no row is listed itself, since protocol counts
+    it all the same. A line indented less than the parent row's content
+    is a sibling, not a sub-task; a loose list's blank line keeps the
+    parent, and so does a fence indented into the row's content, while
+    one below that column ends it. LINES is the whole text, for the
+    skipped fence's opener (NUMBERED counts from 1)."""
+    rows, parent, last = [], None, None
+    for lineno, line in numbered:
+        if (last is not None and lineno != last + 1 and parent is not None
+                and _indent(lines[last]) < _content_indent(parent)):
+            parent = None  # a fence below the row's content ended it
+        last = lineno
+        if not line.strip():
+            continue
+        width = _indent(line)
+        nested = parent is not None and width >= _content_indent(parent)
+        if not nested and (width == 0 or parent is not None):
+            parent = line if parse_row(line) else None
+            if open_box(line):
+                rows.append(line)
+        elif open_box(line):
+            pending = parent if parent is not None else line.strip()
+            if pending not in rows:
+                rows.append(pending)
+    return rows
+
+
+def _indent(line):
+    """LINE's leading whitespace in columns, a tab to the next stop of 4
+    (CommonMark)."""
+    expanded = line.expandtabs(4)
+    return len(expanded) - len(expanded.lstrip())
+
+
+def _content_indent(row):
+    """The column a row's own content starts at: past its bullet."""
+    marker = _LIST_MARKER.match(row)
+    return len(marker.group(0)) if marker else 2
 
 
 def branch_facts(git, batch, items):

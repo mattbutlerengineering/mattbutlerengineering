@@ -72,6 +72,7 @@ add_context() {
 if [ -f "$FILE" ]; then
   npx prettier --write --ignore-unknown "$FILE" </dev/null >/dev/null || true
   case "$FILE" in
+    */generated-schemas.ts | */dist/* | */node_modules/* | */coverage/* | */.next/*) ;;
     *.ts | *.tsx | *.js | *.jsx | *.mjs) npx eslint --fix "$FILE" </dev/null >/dev/null || true ;;
   esac
 fi

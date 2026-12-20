@@ -110,6 +110,8 @@ interface ProposalsSectionProps {
   requestId: string;
   venueId: string;
   sentLinks: Record<string, string>;
+  /** Hide the readonly link input while ProposalBuilder already renders its own copy. */
+  showLinkInput?: boolean;
   onLinkMinted: (proposalId: string, link: string) => void;
 }
 
@@ -118,6 +120,7 @@ function ProposalsSection({
   requestId,
   venueId,
   sentLinks,
+  showLinkInput = true,
   onLinkMinted,
 }: ProposalsSectionProps) {
   const { t } = useTranslation();
@@ -249,7 +252,7 @@ function ProposalsSection({
                       </Text>
                     </div>
                   ) : null}
-                  {cachedLink && proposal.status === "SENT" ? (
+                  {showLinkInput && cachedLink && proposal.status === "SENT" ? (
                     <Input
                       label={t("events.proposal.link")}
                       value={cachedLink}
@@ -379,6 +382,7 @@ function EventRequestDetailContent({
           requestId={data.id}
           venueId={selectedVenueId}
           sentLinks={sentLinks}
+          showLinkInput={!building}
           onLinkMinted={(proposalId, link) =>
             setSentLinks((prev) => ({ ...prev, [proposalId]: link }))
           }
