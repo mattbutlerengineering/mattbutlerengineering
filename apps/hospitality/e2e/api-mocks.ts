@@ -735,6 +735,10 @@ export async function mockApi(page: Page): Promise<SseMock> {
   );
   // Saved chat threads (#12340): the chat panel lists the newest one on load. None stored.
   route("**/api/gen/conversations?*", (route) => jsonOk(route, []));
+  // Pre-service nudges (#12054): BriefingPage fetches these on mount; none upcoming by default.
+  route(/\/api\/gen\/pre-service-nudges(\?.*)?$/, (route) =>
+    jsonOk(route, { serviceKey: null, nudges: [], suppressedSignals: [] })
+  );
   // The writes a chat turn makes (#12061): start a thread, store each message, store a proposal's
   // state. A GET falls through to the list mock above; no spec opens a stored thread by id.
   route(/\/api\/gen\/conversations(\/[^?]*)?(\?.*)?$/, (route) => {
