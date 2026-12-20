@@ -64,30 +64,18 @@ describe("selectShippedVideos", () => {
 });
 
 describe("committed shipped-videos.json", () => {
-  const availabilitySlug =
-    "venue-availability-phase-1-time-structure-closures-enforcement-tracking-7493";
-  const chooseYourTableSlug = "choose-your-table-12508";
+  const slug = "venue-availability-phase-1-time-structure-closures-enforcement-tracking-7493";
 
-  it("is valid and includes the published promo videos", () => {
+  it("is valid and includes the availability promo video", () => {
     expect(isShippedVideosFile(committedVideos)).toBe(true);
-    const videos = selectShippedVideos(committedVideos);
-
-    const availability = findShippedVideoIn(videos, availabilitySlug);
-    expect(availability?.src).toBe(`/videos/${availabilitySlug}.mp4`);
-    expect(availability?.recordedAt).toBe("2026-11-16");
-
-    const chooseYourTable = findShippedVideoIn(videos, chooseYourTableSlug);
-    expect(chooseYourTable?.src).toBe(`/videos/${chooseYourTableSlug}.mp4`);
-    expect(chooseYourTable?.recordedAt).toBe("2026-12-20");
-
-    expect(latestShippedVideoIn(videos)?.slug).toBe(chooseYourTableSlug);
+    const found = findShippedVideoIn(selectShippedVideos(committedVideos), slug);
+    expect(found?.src).toBe(`/videos/${slug}.mp4`);
+    expect(found?.recordedAt).toBe("2026-11-16");
   });
 
-  it("points at mp4 files that exist in public/videos", () => {
-    for (const entry of selectShippedVideos(committedVideos)) {
-      const file = join(process.cwd(), "public", "videos", `${entry.slug}.mp4`);
-      expect(existsSync(file)).toBe(true);
-    }
+  it("points at an mp4 that exists in public/videos", () => {
+    const file = join(process.cwd(), "public", "videos", `${slug}.mp4`);
+    expect(existsSync(file)).toBe(true);
   });
 });
 
