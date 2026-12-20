@@ -942,6 +942,11 @@ export async function mockApi(page: Page): Promise<SseMock> {
   // Venue Groups
   route("**/api/v1/venues/groups*", (route) => emptyPaginated(route));
 
+  // Table combinations (#10483): FloorPlanEditor fetches these on mount.
+  route(/\/api\/v1\/table-combinations(\/[^?]*)?(\?.*)?$/, (route) =>
+    route.request().method() === "GET" ? jsonOk(route, []) : route.fulfill({ status: 204 })
+  );
+
   // Tables
   // Stateful create sequence (#4762): POST /api/v1/tables (bare, no query,
   // no id segment) appends the new table to a per-context list — mirrors
