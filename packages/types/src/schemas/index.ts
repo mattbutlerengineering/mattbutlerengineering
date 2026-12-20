@@ -25,6 +25,7 @@ export * from "./reservation-requests.js";
 export * from "./common.js";
 export * from "./json-schema.js";
 export * from "./availability-config.js";
+export * from "./availability-config-v2.js";
 export * from "./availability-response.js";
 export * from "./availability-config-api.js";
 export * from "./availability-walk.js";
