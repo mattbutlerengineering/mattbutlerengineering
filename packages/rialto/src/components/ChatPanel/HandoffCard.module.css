@@ -81,3 +81,33 @@
   opacity: 0.5;
   cursor: not-allowed;
 }
+
+.fieldLabel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rialto-space-2xs);
+  color: var(--rialto-text-secondary);
+  font-size: var(--rialto-text-xs);
+}
+
+.select,
+.noteInput {
+  padding: var(--rialto-space-xs);
+  border: 1px solid var(--rialto-border);
+  border-radius: var(--rialto-radius-default);
+  background: var(--rialto-surface);
+  color: var(--rialto-text-primary);
+  font: inherit;
+  font-size: var(--rialto-text-sm);
+}
+
+.select:focus-visible,
+.noteInput:focus-visible {
+  outline: var(--rialto-focus-ring-width) solid transparent;
+  box-shadow: var(--rialto-shadow-focus);
+}
+
+.pendingList {
+  margin: 0;
+  padding-inline-start: var(--rialto-space-md);
+}

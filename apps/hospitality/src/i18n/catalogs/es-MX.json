@@ -2393,6 +2393,17 @@
         "busy": "El asistente está ocupado en este momento. Espera un minuto y vuelve a intentarlo.",
         "failed": "No pude terminar esa respuesta. Vuelve a intentarlo o pide menos de una sola vez."
       }
+    },
+    "handoff": {
+      "openQueue": "Cola de turno abierta",
+      "defaultReason": "Cambio de turno",
+      "defaultSummary": "Pasando esta conversación activa al equipo de turno.",
+      "defaultNextStep": "Revisa la nota y da seguimiento con el comensal o el equipo de piso.",
+      "queueTitle": "Relevos de turno ({{count}})",
+      "statusOpen": "Abierto",
+      "statusClaimed": "Tomado",
+      "claim": "Tomar",
+      "resolve": "Resolver"
     }
   },
   "availabilitySpecial": {

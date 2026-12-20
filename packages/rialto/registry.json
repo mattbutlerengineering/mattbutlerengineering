@@ -3868,7 +3868,7 @@
     },
     {
       "name": "HandoffCard",
-      "description": "Shows exactly what a manager will receive, then the wait once it is sent.",
+      "description": "Shows exactly what a teammate or manager will receive, then the wait once it is sent.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [
         {
@@ -3889,7 +3889,7 @@
         },
         {
           "name": "onConfirm",
-          "type": "() => void",
+          "type": "(overrides?: HandoffConfirmOverrides | undefined) => void",
           "required": true
         },
         {
@@ -3916,7 +3916,7 @@
     },
     {
       "name": "HandoffRequest",
-      "description": "What a manager receives when staff hand a conversation off. Never holds transcript text.",
+      "description": "What a teammate/manager receives when staff hand a conversation off. Never holds transcript text.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
       "slots": []

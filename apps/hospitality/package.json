@@ -325,9 +325,9 @@
       "limit": "8 kB"
     },
     {
-      "name": "Copilot context + catalog registry (shared by dashboard drawer and chat page; 19.9 kB at #12472 (19.81 kB measured, over the old 19.8 kB); 19.80 kB (19,803 B) at #12558, 3 B over 19.8 kB, so the limit stays; the sticker registry is bundled in the ResourceChip chunk, not this one; 17.5 kB since #9521 added MasterOverride, ImageUpload and Tree adapters (over 16.5 kB by 204 B in CI), 16.5 kB since #9519 widened it by 5 more, 15.5 kB since #9518 widened it by 4 more, 14.5 kB since #9516 widened the catalog by 5 more components, 13.5 kB after #8455 widened it by 8, 11.24 kB before)",
+      "name": "Copilot context + catalog registry (shared by dashboard drawer and chat page; 19.9 kB at #12472 (19.81 kB measured, over the old 19.8 kB); 19.80 kB (19,803 B) at #12558, 3 B over 19.8 kB, so the limit stays; raised to 20.5 kB at #12606 for teammate handoff hook + updated ChatPanel catalog schema, 20.31 kB measured locally; the sticker registry is bundled in the ResourceChip chunk, not this one; 17.5 kB since #9521 added MasterOverride, ImageUpload and Tree adapters (over 16.5 kB by 204 B in CI), 16.5 kB since #9519 widened it by 5 more, 15.5 kB since #9518 widened it by 4 more, 14.5 kB since #9516 widened the catalog by 5 more components, 13.5 kB after #8455 widened it by 8, 11.24 kB before)",
       "path": "dist/assets/chat-resource-icon-*.js",
-      "limit": "19.9 kB"
+      "limit": "20.5 kB"
     },
     {
       "name": "Regular week line + superseded schedules (shared by the availability page and the Availability map, hoisted; the bundler names the chunk after superseded-schedules since #8864)",

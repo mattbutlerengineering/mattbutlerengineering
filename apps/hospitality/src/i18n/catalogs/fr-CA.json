@@ -2393,6 +2393,17 @@
         "busy": "L'assistant est occupé en ce moment. Attendez une minute, puis réessayez.",
         "failed": "Je n'ai pas pu terminer cette réponse. Réessayez ou demandez-en moins à la fois."
       }
+    },
+    "handoff": {
+      "openQueue": "File de quart ouverte",
+      "defaultReason": "Relève de quart",
+      "defaultSummary": "Transfert de cette conversation active à l’équipe de quart.",
+      "defaultNextStep": "Consultez la note et assurez le suivi auprès du client ou de l’équipe.",
+      "queueTitle": "Relèves de quart ({{count}})",
+      "statusOpen": "Ouverte",
+      "statusClaimed": "Prise en charge",
+      "claim": "Prendre en charge",
+      "resolve": "Résoudre"
     }
   },
   "availabilitySpecial": {

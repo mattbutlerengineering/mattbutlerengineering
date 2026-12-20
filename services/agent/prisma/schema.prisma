@@ -206,3 +206,25 @@ model ChatConversationMessage {
   @@unique([conversationId, position])
   @@map("chat_conversation_messages")
 }
+
+/// Staff-to-staff chat handoff (#12606, #12857). Venue-scoped via repository + readsVenue check.
+/// Never logs reason, summary, note, or pendingActions.
+model ChatHandoff {
+  id                String   @id @default(cuid())
+  venueId           String   @map("venue_id")
+  fromUserId        String   @map("from_user_id")
+  toUserId          String?  @map("to_user_id")
+  toLabel           String?  @map("to_label")
+  reason            String
+  summary           String   @db.Text
+  suggestedNextStep String   @map("suggested_next_step")
+  note              String?  @db.Text
+  pendingActions    Json?    @map("pending_actions")
+  status            String   @default("open")
+  claimedByUserId   String?  @map("claimed_by_user_id")
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  @@index([venueId, status, createdAt])
+  @@map("chat_handoffs")
+}

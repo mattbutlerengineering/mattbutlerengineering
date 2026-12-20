@@ -16,6 +16,8 @@ import { useDescribeChatTool } from "../constants/chatToolLabel.js";
 import { useRefreshingChatStream } from "../hooks/useRefreshingChatStream.js";
 import { useChatFeedback } from "../hooks/useChatFeedback.js";
 import { chatResourceIcon } from "../resource-identity/chat-resource-icon.js";
+import { useChatHandoffPanel } from "../hooks/useChatHandoff.js";
+import { OpenHandoffsBanner } from "../components/chat/OpenHandoffsBanner.js";
 import { LoadingPage } from "./LoadingPage.js";
 import styles from "./ChatPage.module.css";
 
@@ -35,12 +37,14 @@ export function ChatPage() {
   const remote = useChatRemote();
   const chatStream = useRefreshingChatStream();
   const sendFeedback = useChatFeedback();
+  const { handoffDraft, onHandoff } = useChatHandoffPanel();
 
   const getAccessToken = useCallback(() => accessToken, [accessToken]);
 
   return (
     <div className={styles.container}>
       <PageHeader title={t("chat.title")} />
+      <OpenHandoffsBanner />
       {/* The panel remounts when its key changes: wait, so nothing typed before is lost. */}
       {storageKey ? (
         <ChatPanel
@@ -61,6 +65,9 @@ export function ChatPage() {
           resourceIcon={chatResourceIcon}
           describeTool={describeTool}
           onFeedback={sendFeedback}
+          voiceInput
+          handoffDraft={handoffDraft}
+          onHandoff={onHandoff}
         />
       ) : (
         <LoadingPage />
