@@ -30,7 +30,9 @@
 }
 
 .independentLink {
-  color: var(--rialto-accent);
+  /* --rialto-accent is UI-control-only (3:1); --rialto-warning is the
+     AA-verified warm-gold text token (see HomePage.module.css). */
+  color: var(--rialto-warning);
   text-decoration: underline;
   text-underline-offset: 2px;
 }

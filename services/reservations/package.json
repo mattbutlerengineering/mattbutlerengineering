@@ -25,7 +25,8 @@
     "db:seed-demo-venue": "tsx src/scripts/seed-demo-venue.ts",
     "db:collapse-day-named-schedules": "tsx src/scripts/collapse-day-named-schedules.ts",
     "db:fold-availability": "tsx src/scripts/fold-availability-config.ts",
-    "db:fold-rollback-to-v1": "tsx src/scripts/fold-rollback-to-v1.ts"
+    "db:fold-rollback-to-v1": "tsx src/scripts/fold-rollback-to-v1.ts",
+    "db:check-shadow-gate": "tsx src/scripts/check-shadow-gate.ts"
   },
   "dependencies": {
     "@fastify/rate-limit": "^11.3.0",
