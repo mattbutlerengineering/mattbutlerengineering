@@ -59,24 +59,32 @@ test.describe("Booking Widget demo page", () => {
     });
   });
 
-  test("renders embed code section", async ({ directEntryPage }) => {
+  test("renders Direct Booking Share Kit, QR code, and HTML booking button snippet", async ({
+    directEntryPage,
+  }) => {
     await directEntryPage.goto("booking-widget");
+
+    const shareKit = directEntryPage.getByTestId("direct-booking-share-kit");
+    await expect(shareKit).toBeVisible();
+    await expect(directEntryPage.getByTestId("booking-qr-section")).toBeVisible();
 
     const codeBlock = directEntryPage.getByTestId("embed-code");
     await expect(codeBlock).toBeVisible();
 
     const codeText = await codeBlock.textContent();
-    expect(codeText).toContain("BookingWidget");
+    expect(codeText).toContain("<a");
+    expect(codeText).toContain("/v/");
+    expect(codeText).toContain('rel="noopener noreferrer"');
     await directEntryPage.screenshot({
       path: "e2e/screenshots/booking-widget-embed.png",
       fullPage: true,
     });
   });
 
-  test("shows venue selector or widget preview area", async ({ directEntryPage }) => {
+  test("shows branded live preview area", async ({ directEntryPage }) => {
     await directEntryPage.goto("booking-widget");
 
-    const previewArea = directEntryPage.getByText("Widget Preview");
+    const previewArea = directEntryPage.getByText("Branded Live Preview");
     await expect(previewArea).toBeVisible();
   });
 });

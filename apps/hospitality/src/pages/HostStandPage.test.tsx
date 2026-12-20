@@ -7,7 +7,9 @@ import { HostStandPage } from "./HostStandPage.js";
 
 const h = vi.hoisted(() => ({
   floorPlans: vi.fn(),
+  floorPlanSections: vi.fn(),
   tables: vi.fn(),
+  updateTableStatus: vi.fn(),
   waitlist: vi.fn(),
   reservations: vi.fn(),
   statuses: vi.fn(),
@@ -41,8 +43,14 @@ vi.mock("../hooks/useSeatWaitlistEntry.js", () => ({
 vi.mock("../hooks/useSeatReservation.js", () => ({
   useSeatReservation: () => ({ seat: h.seatReservation }),
 }));
-vi.mock("../hooks/useFloorPlans.js", () => ({ useFloorPlans: h.floorPlans }));
-vi.mock("../hooks/useTables.js", () => ({ useTables: h.tables }));
+vi.mock("../hooks/useFloorPlans.js", () => ({
+  useFloorPlans: h.floorPlans,
+  useFloorPlanSections: h.floorPlanSections,
+}));
+vi.mock("../hooks/useTables.js", () => ({
+  useTables: h.tables,
+  useUpdateTableStatus: () => ({ mutateAsync: h.updateTableStatus, isPending: false }),
+}));
 vi.mock("../hooks/useWaitlist.js", () => ({
   useWaitlist: h.waitlist,
   useNotifyWaitlistEntry: () => ({ mutateAsync: h.notify }),
@@ -65,6 +73,9 @@ vi.mock("../components/floor-plan", () => ({
     readOnly,
     presence,
     onTableFocus,
+    onTableSelect,
+    selectedTableId,
+    sections,
     dragCandidateTableIds,
     onTableDrop,
     tableStatuses,
@@ -76,6 +87,9 @@ vi.mock("../components/floor-plan", () => ({
     onCandidateKey?: (action: "next" | "prev" | "place" | "cancel") => void;
     dragCandidateTableIds?: ReadonlySet<string>;
     onTableDrop?: (id: string | null) => void;
+    onTableSelect?: (id: string | null) => void;
+    selectedTableId?: string | null;
+    sections?: readonly { id: string; name: string; color: string }[];
     tableStatuses?: ReadonlyMap<string, string>;
     isStale?: boolean;
     readOnly?: boolean;
@@ -88,6 +102,8 @@ vi.mock("../components/floor-plan", () => ({
       data-stale={String(!!isStale)}
       data-readonly={String(!!readOnly)}
       data-presence={presence ? String(presence.size) : "none"}
+      data-selected-table={selectedTableId ?? "none"}
+      data-sections={sections ? sections.map((s) => `${s.name}:${s.color}`).join(",") : "none"}
       data-candidates={dragCandidateTableIds ? [...dragCandidateTableIds].join(",") : "none"}
       data-suggested={
         suggestedTables && suggestedTables.length > 0
@@ -98,6 +114,9 @@ vi.mock("../components/floor-plan", () => ({
       data-focus={focusTableId ?? "none"}
       data-keys={onCandidateKey ? "on" : "off"}
     >
+      <button type="button" onClick={() => onTableSelect?.("t1")}>
+        select-t1
+      </button>
       <button type="button" onClick={() => onCandidateKey?.("next")}>
         key-next
       </button>
@@ -157,7 +176,10 @@ const ok = <T,>(data: T) => ({ data, isLoading: false, error: null, refetch: vi.
 
 beforeEach(() => {
   h.floorPlans.mockReturnValue(ok([plan]));
+  h.floorPlanSections.mockReturnValue(ok([]));
   h.tables.mockReturnValue(ok([table]));
+  h.updateTableStatus.mockReset();
+  h.updateTableStatus.mockResolvedValue({ ...table, status: "DIRTY" });
   h.waitlist.mockReturnValue(ok([]));
   h.reservations.mockReturnValue({ ...ok([]), isFromCache: false, lastSyncedAt: undefined });
   h.statuses.mockReturnValue({ statuses: new Map(), isStale: false });
@@ -591,6 +613,116 @@ describe("HostStandPage", () => {
       expect(screen.getByTestId("canvas").dataset.suggested).toBe("1:t4,2:t6");
       await userEvent.click(screen.getByTestId("waitlist-row-w2"));
       expect(screen.getByTestId("canvas").dataset.suggested).toBe("1:t2,2:t4");
+    });
+  });
+
+  describe("floor sections and interactive table taps (#12874)", () => {
+    it("loads real floor-plan sections and passes them to FloorPlanCanvas", () => {
+      h.floorPlans.mockReturnValue(
+        ok([
+          {
+            ...plan,
+            layoutJson: {
+              walls: [],
+              sections: [{ id: "sec-patio", x: 0, y: 0, width: 300, height: 200 }],
+            },
+          } as unknown as FloorPlan,
+        ])
+      );
+      h.floorPlanSections.mockReturnValue(
+        ok([{ id: "sec-patio", name: "Patio", color: "#3b82f6", floorMaterial: "tile" }])
+      );
+
+      renderPage();
+      expect(screen.getByTestId("canvas").dataset.sections).toBe("Patio:#3b82f6");
+    });
+
+    it("opens the interactive table drawer on table tap, displays seated guest notes, and cycles status", async () => {
+      const occupiedTable = {
+        ...table,
+        status: "OCCUPIED" as const,
+        sectionId: "sec-patio",
+      };
+      h.tables.mockReturnValue(ok([occupiedTable]));
+      h.floorPlanSections.mockReturnValue(
+        ok([{ id: "sec-patio", name: "Patio", color: "#3b82f6", floorMaterial: null }])
+      );
+      h.reservations.mockReturnValue({
+        ...ok([
+          {
+            id: "r1",
+            tableId: "t1",
+            status: "CONFIRMED",
+            guestName: "Elena Rostova",
+            partySize: 4,
+            date: "2026-06-15",
+            startTime: "2026-06-15T18:00:00.000Z",
+            endTime: "2026-06-15T20:00:00.000Z",
+            notes: "Nut allergy",
+          },
+        ]),
+        isFromCache: false,
+        lastSyncedAt: undefined,
+      });
+
+      renderPage();
+      await userEvent.click(screen.getByRole("button", { name: "select-t1" }));
+
+      expect(screen.getByTestId("canvas").dataset.selectedTable).toBe("t1");
+      expect(screen.getByText("Elena Rostova")).toBeInTheDocument();
+      expect(screen.getByText(/Nut allergy/)).toBeInTheDocument();
+      expect(screen.getByText("Patio")).toBeInTheDocument();
+
+      await userEvent.click(screen.getByRole("button", { name: /mark dirty/i }));
+      expect(h.updateTableStatus).toHaveBeenCalledWith({ tableId: "t1", status: "DIRTY" });
+    });
+
+    it("steps DIRTY -> READY -> AVAILABLE in one tap when Mark available is clicked", async () => {
+      const dirtyTable = { ...table, status: "DIRTY" as const };
+      h.tables.mockReturnValue(ok([dirtyTable]));
+
+      renderPage();
+      await userEvent.click(screen.getByRole("button", { name: "select-t1" }));
+      await userEvent.click(screen.getByRole("button", { name: /mark available/i }));
+
+      await waitFor(() => {
+        expect(h.updateTableStatus).toHaveBeenNthCalledWith(1, { tableId: "t1", status: "READY" });
+        expect(h.updateTableStatus).toHaveBeenNthCalledWith(2, {
+          tableId: "t1",
+          status: "AVAILABLE",
+        });
+      });
+    });
+
+    it("syncs FloorPlanCanvas status color from table operational status after Seat walk-in and Mark dirty", async () => {
+      h.tables.mockReturnValue(ok([{ ...table, status: "AVAILABLE" as const }]));
+      const view = renderPage();
+      expect(screen.getByTestId("canvas").dataset.t1Status).toBe("none");
+
+      await userEvent.click(screen.getByRole("button", { name: "select-t1" }));
+      await userEvent.click(screen.getByRole("button", { name: /seat walk-in/i }));
+      expect(h.updateTableStatus).toHaveBeenCalledWith({ tableId: "t1", status: "OCCUPIED" });
+
+      // Simulate useTables refetch returning OCCUPIED
+      h.tables.mockReturnValue(ok([{ ...table, status: "OCCUPIED" as const }]));
+      view.rerender(
+        <MemoryRouter>
+          <HostStandPage />
+        </MemoryRouter>
+      );
+      expect(screen.getByTestId("canvas").dataset.t1Status).toBe("seated");
+
+      await userEvent.click(screen.getByRole("button", { name: /mark dirty/i }));
+      expect(h.updateTableStatus).toHaveBeenCalledWith({ tableId: "t1", status: "DIRTY" });
+
+      // Simulate useTables refetch returning DIRTY
+      h.tables.mockReturnValue(ok([{ ...table, status: "DIRTY" as const }]));
+      view.rerender(
+        <MemoryRouter>
+          <HostStandPage />
+        </MemoryRouter>
+      );
+      expect(screen.getByTestId("canvas").dataset.t1Status).toBe("needs-bussing");
     });
   });
 });

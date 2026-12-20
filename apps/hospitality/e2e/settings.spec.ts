@@ -6,7 +6,7 @@ test.describe("CF-10: Settings page and preferences persistence", () => {
   test("page loads with heading and appearance card", async ({ mockedPage }) => {
     await mockedPage.goto("settings");
 
-    await expect(mockedPage.getByRole("heading", { name: "Settings" })).toBeVisible();
+    await expect(mockedPage.getByRole("heading", { name: "Settings", exact: true })).toBeVisible();
     await expect(mockedPage.getByText("Appearance")).toBeVisible();
     await mockedPage.screenshot({ path: "e2e/screenshots/settings-loaded.png", fullPage: true });
   });
@@ -20,12 +20,12 @@ test.describe("CF-10: Settings page and preferences persistence", () => {
   test("settings page persists across navigation", async ({ mockedPage }) => {
     await mockedPage.goto("settings");
 
-    await expect(mockedPage.getByRole("heading", { name: "Settings" })).toBeVisible();
+    await expect(mockedPage.getByRole("heading", { name: "Settings", exact: true })).toBeVisible();
 
     await mockedPage.goto("");
     await mockedPage.goto("settings");
 
-    await expect(mockedPage.getByRole("heading", { name: "Settings" })).toBeVisible();
+    await expect(mockedPage.getByRole("heading", { name: "Settings", exact: true })).toBeVisible();
     await expect(mockedPage.getByText("Appearance")).toBeVisible();
   });
 
@@ -45,7 +45,7 @@ test.describe("Staff locale switcher", () => {
     mockedPage,
   }) => {
     await mockedPage.goto("settings");
-    await expect(mockedPage.getByRole("heading", { name: "Settings" })).toBeVisible();
+    await expect(mockedPage.getByRole("heading", { name: "Settings", exact: true })).toBeVisible();
 
     await mockedPage
       .getByRole("navigation")

@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { EmptyState } from "@mattbutlerengineering/rialto";
 import { PageHeader } from "../components/PageHeader.js";
-import { WidgetLocaleScope } from "../components/booking-widget/index.js";
+import { WidgetLocaleScope, VenueThemeScope } from "../components/booking-widget/index.js";
 import { usePublicApiClient } from "../hooks/usePublicApiClient.js";
 import { useDocumentTitle } from "../hooks/useDocumentTitle.js";
 import { PublicMenuDocument } from "./PublicMenuDocument.js";
@@ -35,6 +35,12 @@ function PublicMenuPageContent() {
     queryKey: ["publicMenu", venueSlug, menuSlug],
     queryFn: () => publicApiClient.menus.getPublic(venueSlug as string, menuSlug as string),
     enabled: !!venueSlug && !!menuSlug,
+    retry: false,
+  });
+  const { data: venueConfig } = useQuery({
+    queryKey: ["publicVenueConfig", venueSlug],
+    queryFn: () => publicApiClient.venues.getPublicConfig(venueSlug as string),
+    enabled: !!venueSlug,
     retry: false,
   });
 
@@ -82,5 +88,9 @@ function PublicMenuPageContent() {
     );
   }
 
-  return <PublicMenuDocument venueName={venue.name} menu={menu} />;
+  return (
+    <VenueThemeScope theme={venueConfig?.theme}>
+      <PublicMenuDocument venueName={venue.name} menu={menu} />
+    </VenueThemeScope>
+  );
 }

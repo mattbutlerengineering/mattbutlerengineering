@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { Elements, CardElement, useStripe, useElements } from "@stripe/react-stripe-js";
 // "/pure" does not inject js.stripe.com on import; only loadStripe() does, at the payment step.
 import { loadStripe } from "@stripe/stripe-js/pure";
@@ -13,6 +13,7 @@ import {
 } from "@mbe/api-client";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner.js";
 import { describeApiError } from "../lib/describe-api-error.js";
+import { buildStripeCardElementOptions } from "../lib/stripe-card-style.js";
 import { formatCurrencyFromCents } from "../utils/format.js";
 import styles from "./ProposalAccept.module.css";
 
@@ -175,6 +176,8 @@ function CardForm({ due, onPaid }: { due: PaymentDue; onPaid: () => void }) {
   const elements = useElements();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Failure | null>(null);
+  const [cardContainer, setCardContainer] = useState<HTMLDivElement | null>(null);
+  const cardOptions = useMemo(() => buildStripeCardElementOptions(cardContainer), [cardContainer]);
   const amount = formatCurrencyFromCents(
     due.amountCents,
     due.currency.toUpperCase(),
@@ -203,18 +206,8 @@ function CardForm({ due, onPaid }: { due: PaymentDue; onPaid: () => void }) {
       <Text variant="label" as="label" id="proposal-card-label">
         {t("bookingWidget.payment.cardDetails")}
       </Text>
-      <div className={styles.card} aria-labelledby="proposal-card-label">
-        <CardElement
-          options={{
-            style: {
-              base: {
-                fontSize: "16px",
-                color: "var(--rialto-text-primary)",
-                "::placeholder": { color: "var(--rialto-text-tertiary)" },
-              },
-            },
-          }}
-        />
+      <div ref={setCardContainer} className={styles.card} aria-labelledby="proposal-card-label">
+        <CardElement options={cardOptions} />
       </div>
       <Button onClick={() => void pay()} disabled={!stripe || busy}>
         {busy ? t("bookingWidget.payment.processing") : t("proposalPage.payDeposit", { amount })}

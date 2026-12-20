@@ -1,4 +1,5 @@
 import { createHash, timingSafeEqual } from "node:crypto";
+import { toPublicVenueTheme, type VenueTheme } from "@mbe/types";
 import { prisma } from "./database.js";
 import { assumeAppRole } from "./assume-app-role.js";
 import { inVenueTransaction } from "./in-venue-transaction.js";
@@ -9,7 +10,7 @@ export const TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 export type PublicProposalStatus = "SENT" | "ACCEPTED" | "DECLINED" | "EXPIRED";
 
 export interface PublicProposalView {
-  venue: { name: string; slug: string; currencyCode: string };
+  venue: { name: string; slug: string; currencyCode: string; theme?: VenueTheme };
   /** The requested event date, YYYY-MM-DD. */
   date: string;
   /** Venue-local start time, HH:MM, when set on the proposal or request. */
@@ -78,7 +79,7 @@ export async function getProposalPublicView(
       where: { tokenHash, venueId },
       include: {
         request: { select: { requestedDate: true, startTime: true, endTime: true } },
-        venue: { select: { name: true, slug: true, currencyCode: true } },
+        venue: { select: { name: true, slug: true, currencyCode: true, settings: true } },
       },
     });
     if (!row || !sameHash(row.tokenHash, tokenHash)) return { kind: "missing" };
@@ -111,11 +112,17 @@ export async function getProposalPublicView(
       row.startTime != null
         ? { startTime: row.startTime, endTime: row.endTime ?? null }
         : { startTime: row.request.startTime ?? null, endTime: row.request.endTime ?? null };
+    const theme = toPublicVenueTheme((row.venue.settings as { theme?: unknown } | null)?.theme);
 
     return {
       kind: "ok",
       view: {
-        venue: { name: row.venue.name, slug: row.venue.slug, currencyCode: row.venue.currencyCode },
+        venue: {
+          name: row.venue.name,
+          slug: row.venue.slug,
+          currencyCode: row.venue.currencyCode,
+          ...(theme ? { theme } : {}),
+        },
         date: row.request.requestedDate.toISOString().slice(0, 10),
         startTime: timePair.startTime,
         endTime: timePair.endTime,

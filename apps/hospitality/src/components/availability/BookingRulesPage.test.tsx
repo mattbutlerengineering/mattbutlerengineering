@@ -153,4 +153,13 @@ describe("BookingRulesPage", () => {
     expect(screen.getByText("Set a cap to use a window.")).toBeInTheDocument();
     expect(save()).toBeDisabled();
   });
+
+  it("renders the Deposits & No-Show Protection policy card without colliding with Cancel button accessible names (#12868)", () => {
+    renderPage(null);
+    expect(
+      screen.getByRole("heading", { name: /deposits & no-show protection/i })
+    ).toBeInTheDocument();
+    // Playwright's non-exact getByRole('button', { name: 'Cancel' }) must resolve uniquely to the page's Cancel button.
+    expect(screen.getAllByRole("button", { name: /cancel/i })).toHaveLength(1);
+  });
 });

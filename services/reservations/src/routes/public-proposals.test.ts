@@ -96,6 +96,17 @@ describe("GET /public/v1/proposals/:token", () => {
     expect(getProposalPublicView).toHaveBeenCalledWith(TOKEN);
   });
 
+  it("forwards venue.theme when present on the proposal view (#12872)", async () => {
+    const theme = { accent: "#7a1f3d", accentHover: "#8c2a4a", source: "manual" as const };
+    vi.mocked(getProposalPublicView).mockResolvedValue({
+      kind: "ok",
+      view: { ...VIEW, venue: { ...VIEW.venue, theme } },
+    });
+    const res = await get(TOKEN);
+    expect(res.statusCode).toBe(200);
+    expect(res.json().data.venue.theme).toEqual(theme);
+  });
+
   it("answers 404 for an unknown or malformed token", async () => {
     vi.mocked(getProposalPublicView).mockResolvedValue({ kind: "missing" });
     const res = await get("nope");

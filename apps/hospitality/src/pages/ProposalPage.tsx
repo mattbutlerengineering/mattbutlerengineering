@@ -14,7 +14,11 @@ import { ProposalAccept } from "./ProposalAccept.js";
 import { usePublicApiClient } from "../hooks/usePublicApiClient.js";
 import { useDocumentTitle } from "../hooks/useDocumentTitle.js";
 import { PageHeader } from "../components/PageHeader.js";
-import { WidgetLocaleScope, WidgetLocalePicker } from "../components/booking-widget/index.js";
+import {
+  WidgetLocaleScope,
+  WidgetLocalePicker,
+  VenueThemeScope,
+} from "../components/booking-widget/index.js";
 import { FloorPlanCanvas } from "../components/floor-plan/index.js";
 import type { TableDisplayStatus } from "../components/floor-plan/table-status.js";
 import {
@@ -198,95 +202,97 @@ function ProposalPageContent() {
   );
 
   return (
-    <main className={styles.page}>
-      <Stack gap="lg" className={styles.column}>
-        <Stack direction="row" justify="end">
-          <WidgetLocalePicker />
-        </Stack>
+    <VenueThemeScope theme={data.venue.theme}>
+      <main className={styles.page}>
+        <Stack gap="lg" className={styles.column}>
+          <Stack direction="row" justify="end">
+            <WidgetLocalePicker />
+          </Stack>
 
-        <PageHeader title={t("proposalPage.heading")} />
+          <PageHeader title={t("proposalPage.heading")} />
 
-        <Card
-          role="group"
-          aria-label={t("proposalPage.cardLabel", { venue: data.venue.name })}
-          data-testid="proposal-card"
-        >
-          <Stack gap="sm" className={styles.cardInset}>
-            <Text as="p" variant="display">
-              {data.venue.name}
-            </Text>
-            <Text variant="body">{formatLongDateWithYear(data.date, i18n.language)}</Text>
-            {timeRange ? (
-              <Text variant="body" color="secondary">
-                {timeRange}
+          <Card
+            role="group"
+            aria-label={t("proposalPage.cardLabel", { venue: data.venue.name })}
+            data-testid="proposal-card"
+          >
+            <Stack gap="sm" className={styles.cardInset}>
+              <Text as="p" variant="display">
+                {data.venue.name}
               </Text>
-            ) : null}
-            <Text variant="body" color="secondary">
-              {t("proposalPage.seats", { count: data.seatCount })}
-            </Text>
-          </Stack>
-        </Card>
-
-        {data.floorPlan ? (
-          <Card>
-            <div
-              className={styles.canvas}
-              role="group"
-              aria-label={t("proposalPage.arrangementLabel")}
-            >
-              <FloorPlanCanvas
-                floorPlan={toFloorPlan(data.floorPlan)}
-                tables={data.tables.map(toTable)}
-                tableStatuses={highlight}
-                onTableMove={NO_OP}
-                onTableSelect={NO_OP}
-                selectedTableId={null}
-                readOnly
-              />
-            </div>
+              <Text variant="body">{formatLongDateWithYear(data.date, i18n.language)}</Text>
+              {timeRange ? (
+                <Text variant="body" color="secondary">
+                  {timeRange}
+                </Text>
+              ) : null}
+              <Text variant="body" color="secondary">
+                {t("proposalPage.seats", { count: data.seatCount })}
+              </Text>
+            </Stack>
           </Card>
-        ) : null}
 
-        <Card>
-          <Stack gap="sm" className={styles.cardInset}>
-            <Text as="h2" variant="label">
-              {t("proposalPage.termsTitle")}
-            </Text>
-            <dl className={styles.terms}>
-              {data.pricePerHeadCents !== null ? (
-                <TermRow
-                  label={t("proposalPage.pricePerHead")}
-                  value={money(data.pricePerHeadCents)}
+          {data.floorPlan ? (
+            <Card>
+              <div
+                className={styles.canvas}
+                role="group"
+                aria-label={t("proposalPage.arrangementLabel")}
+              >
+                <FloorPlanCanvas
+                  floorPlan={toFloorPlan(data.floorPlan)}
+                  tables={data.tables.map(toTable)}
+                  tableStatuses={highlight}
+                  onTableMove={NO_OP}
+                  onTableSelect={NO_OP}
+                  selectedTableId={null}
+                  readOnly
                 />
-              ) : null}
-              {data.minimumSpendCents !== null ? (
-                <TermRow
-                  label={t("proposalPage.minimumSpend")}
-                  value={money(data.minimumSpendCents)}
-                />
-              ) : null}
-              <TermRow label={t("proposalPage.deposit")} value={money(data.depositCents)} />
-            </dl>
-          </Stack>
-        </Card>
+              </div>
+            </Card>
+          ) : null}
 
-        <ProposalOutcome
-          data={data}
-          timeRange={timeRange}
-          money={money}
-          dateLabel={formatLongDateWithYear(data.date, i18n.language)}
-          onAccept={() => api.reservations.acceptProposal(token)}
-          onDecline={(note) => api.reservations.declineProposal(token, note)}
-          onSettled={settle}
-          onDeclined={reloadWithoutPolling}
-        />
-        {awaiting && data.status === "SENT" ? (
-          <Alert variant="info" title={t("alertTitle.depositConfirming")}>
-            {t("proposalPage.confirmingDeposit")}
-          </Alert>
-        ) : null}
-      </Stack>
-    </main>
+          <Card>
+            <Stack gap="sm" className={styles.cardInset}>
+              <Text as="h2" variant="label">
+                {t("proposalPage.termsTitle")}
+              </Text>
+              <dl className={styles.terms}>
+                {data.pricePerHeadCents !== null ? (
+                  <TermRow
+                    label={t("proposalPage.pricePerHead")}
+                    value={money(data.pricePerHeadCents)}
+                  />
+                ) : null}
+                {data.minimumSpendCents !== null ? (
+                  <TermRow
+                    label={t("proposalPage.minimumSpend")}
+                    value={money(data.minimumSpendCents)}
+                  />
+                ) : null}
+                <TermRow label={t("proposalPage.deposit")} value={money(data.depositCents)} />
+              </dl>
+            </Stack>
+          </Card>
+
+          <ProposalOutcome
+            data={data}
+            timeRange={timeRange}
+            money={money}
+            dateLabel={formatLongDateWithYear(data.date, i18n.language)}
+            onAccept={() => api.reservations.acceptProposal(token)}
+            onDecline={(note) => api.reservations.declineProposal(token, note)}
+            onSettled={settle}
+            onDeclined={reloadWithoutPolling}
+          />
+          {awaiting && data.status === "SENT" ? (
+            <Alert variant="info" title={t("alertTitle.depositConfirming")}>
+              {t("proposalPage.confirmingDeposit")}
+            </Alert>
+          ) : null}
+        </Stack>
+      </main>
+    </VenueThemeScope>
   );
 }
 

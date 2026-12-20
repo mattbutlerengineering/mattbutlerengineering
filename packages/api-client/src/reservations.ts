@@ -3,6 +3,8 @@ import type {
   PaginatedResponse,
   Reservation,
   ReservationStatus,
+  DepositStatus,
+  VenueTheme,
   CreateReservationRequest,
   UpdateReservationRequest,
   WalkInRequest,
@@ -14,6 +16,7 @@ import type {
 import {
   ReservationSchema,
   ReservationStatusSchema,
+  VenueThemeSchema,
   ManageReservationLookupSchema,
   autopilotProposalsEndpoints,
   endOfServiceEndpoints,
@@ -124,10 +127,20 @@ export interface RebookedReservation {
   manageToken: string;
 }
 
+/** Guest-safe deposit status returned by GET /public/v1/reservations/manage (#12872). */
+export interface ManagedDeposit {
+  status: DepositStatus;
+  amountCents: number;
+  currency: string;
+  refundAmountCents?: number | null;
+}
+
 export interface ManageReservationData {
   reservation: ManagedReservation;
   venue: ManagedReservationVenue | null;
   venueCancellation?: ManagedVenueCancellation | null;
+  /** Guest-safe deposit status when the reservation has a deposit; absent from an older API. */
+  deposit?: ManagedDeposit | null;
   /** Night-of signals this booking has already sent (caps: 3 late, 1 arrived); absent from an older API. */
   guestSignals?: { late: number; arrived: number };
 }
@@ -172,7 +185,7 @@ const inviteDataSchema: z.ZodSchema<InviteData> = z.object({
 
 /** Guest-safe Big Table proposal view (#11813). No requester identity, notes or ids. */
 export interface ProposalData {
-  venue: { name: string; slug: string; currencyCode: string };
+  venue: { name: string; slug: string; currencyCode: string; theme?: VenueTheme };
   /** Requested event date, YYYY-MM-DD. */
   date: string;
   /** Venue-local start time, HH:MM, when set. */
@@ -196,7 +209,12 @@ export interface ProposalData {
 }
 
 const proposalDataSchema: z.ZodSchema<ProposalData> = z.object({
-  venue: z.object({ name: z.string(), slug: z.string(), currencyCode: z.string() }),
+  venue: z.object({
+    name: z.string(),
+    slug: z.string(),
+    currencyCode: z.string(),
+    theme: VenueThemeSchema.optional(),
+  }),
   date: z.string(),
   startTime: z.string().nullable().optional(),
   endTime: z.string().nullable().optional(),
