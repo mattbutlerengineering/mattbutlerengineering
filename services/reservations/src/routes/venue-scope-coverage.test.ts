@@ -240,6 +240,7 @@ describe("venue-scope coverage (no database)", () => {
       "GET /api/v1/venues/by-slug/:slug": "slug/public",
       "GET /public/v1/venues/:slug": "slug/public",
       "GET /public/v1/venues/:slug/availability": "slug/public",
+      "GET /public/v1/venues/:slug/sections": "slug/public",
       "POST /public/v1/venues/:slug/deposits/payment-intent": "slug/public",
       "POST /public/v1/venues/:slug/holds": "slug/public",
       "DELETE /public/v1/venues/:slug/holds/:holdId": "slug/public",

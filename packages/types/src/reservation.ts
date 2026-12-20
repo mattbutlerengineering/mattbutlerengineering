@@ -101,6 +101,8 @@ export interface Reservation {
   combinationId?: string | null;
   /** Constituent table IDs occupied by this reservation when booked via a combination (#10483). */
   combinedTableIds?: string[];
+  /** Guest's chosen floor-plan section ID, persisted from hold creation (#10485). */
+  preferredSectionId?: string | null;
   guest?: {
     visitCount: number;
     communicationPreference: string | null;

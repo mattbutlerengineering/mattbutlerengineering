@@ -9,6 +9,7 @@ import {
   Skeleton,
   SkeletonGroup,
   Text,
+  Toggle,
 } from "@mattbutlerengineering/rialto";
 import type { CreateTableRequest, FloorMaterial, WallLayout } from "@mbe/types";
 import { AddTableDialog, FloorPlanCanvas } from "../components/floor-plan";
@@ -117,6 +118,19 @@ function LiveFloorPlanEditorPage() {
       setActionError(null);
       try {
         await sectionMutation.mutateAsync({ venueId, sectionId, data: { floorMaterial } });
+      } catch (err) {
+        setActionError(describeApiError(err, t).detail);
+      }
+    },
+    [venueId, sectionMutation, t]
+  );
+
+  const handleGuestSelectableChange = useCallback(
+    async (sectionId: string, guestSelectable: boolean) => {
+      if (!venueId) return;
+      setActionError(null);
+      try {
+        await sectionMutation.mutateAsync({ venueId, sectionId, data: { guestSelectable } });
       } catch (err) {
         setActionError(describeApiError(err, t).detail);
       }
@@ -458,6 +472,15 @@ function LiveFloorPlanEditorPage() {
                       section={row}
                       disabled={sectionMutation.isPending}
                       onChange={(material) => handleMaterialChange(row.id, material)}
+                    />
+                    <Toggle
+                      label={t("floorPlan.sections.guestSelectable")}
+                      aria-label={t("floorPlan.sections.guestSelectableFor", { name: row.name })}
+                      checked={row.guestSelectable ?? false}
+                      disabled={sectionMutation.isPending}
+                      onCheckedChange={(checked) =>
+                        void handleGuestSelectableChange(row.id, checked)
+                      }
                     />
                   </li>
                 ))}

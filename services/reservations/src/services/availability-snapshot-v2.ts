@@ -28,7 +28,7 @@ import type {
   WeeklyScheduleService as WeeklyScheduleServiceRow,
 } from "../generated/prisma/index.js";
 import { civilDateIn, planVenueMigration } from "./availability-migration.js";
-import { bookableTableWhere } from "./bookable-tables.js";
+import { bookableTableWhere, ENGINE_TABLE_SELECT } from "./bookable-tables.js";
 import { prisma } from "./database.js";
 import { NOT_BOOKED_STATUSES } from "./slot-rules.js";
 import {
@@ -487,15 +487,7 @@ export async function loadAvailabilitySnapshotV2(
       db.table.findMany({
         where: bookableTableWhere(venueId),
         orderBy: [{ priority: "desc" }, { capacity: "asc" }],
-        select: {
-          id: true,
-          name: true,
-          capacity: true,
-          minCovers: true,
-          maxCovers: true,
-          isActive: true,
-          priority: true,
-        },
+        select: ENGINE_TABLE_SELECT,
       })
     ),
     limit(() =>

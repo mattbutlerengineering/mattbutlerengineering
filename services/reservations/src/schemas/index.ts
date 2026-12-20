@@ -55,6 +55,10 @@ export const HoldSchema = {
       type: ["string", "null"],
       description: "ID of the held joinable table combination, if any",
     },
+    preferredSectionId: {
+      type: ["string", "null"],
+      description: "ID of the guest's preferred floor-plan section, if any",
+    },
     date: { type: "string", format: "date", description: "Reservation date" },
     startTime: {
       type: "string",

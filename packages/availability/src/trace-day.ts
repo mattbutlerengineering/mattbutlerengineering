@@ -35,6 +35,8 @@ export interface TraceOptions {
   /** Defaults to `online`, the guest-facing listing. */
   channel?: BookingChannel;
   window?: TraceWindow;
+  /** Preferred floor-plan section; when set, only tables/combinations in this section count (#10485). */
+  sectionId?: string | null;
 }
 
 export type TraceReason =
@@ -79,12 +81,12 @@ export function traceDay(
   serviceDate: ServiceDate,
   options: TraceOptions
 ): DayTrace {
-  const { partySize, now, window } = options;
+  const { partySize, now, window, sectionId } = options;
   const channel = options.channel ?? "online";
   const day = resolveDay(snapshot, serviceDate);
   const suitable =
-    filterSuitableTables(snapshot.tables, partySize).length +
-    filterSuitableCombinations(snapshot.combinations, snapshot.tables, partySize).length;
+    filterSuitableTables(snapshot.tables, partySize, sectionId).length +
+    filterSuitableCombinations(snapshot.combinations, snapshot.tables, partySize, sectionId).length;
   const maxPartySize = snapshot.settings?.maxPartySize;
   const overLimit = overGuestPartyLimit(snapshot.settings, partySize, channel);
 
@@ -115,8 +117,19 @@ export function traceDay(
           return { code: "after_latest_date", latestLocalDate: window.latestLocalDate };
         }
         if (
-          freeTables(snapshot, day, minute, partySize, start, now).length === 0 &&
-          freeCombinations(snapshot, day, minute, partySize, start, now).length === 0
+          freeTables(snapshot, day, minute, partySize, start, now, undefined, false, sectionId)
+            .length === 0 &&
+          freeCombinations(
+            snapshot,
+            day,
+            minute,
+            partySize,
+            start,
+            now,
+            undefined,
+            false,
+            sectionId
+          ).length === 0
         ) {
           return { code: "no_free_table", suitableTables: suitable };
         }

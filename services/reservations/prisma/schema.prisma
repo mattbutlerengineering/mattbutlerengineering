@@ -276,9 +276,13 @@ model FloorPlanSection {
   displayOrder Int       @default(0) @map("display_order")
   /// Null means no floor finish: the zone renders as it did before materials existed.
   floorMaterial FloorMaterial? @map("floor_material")
+  /// Whether guests may pick this section in the public booking widget (#10485).
+  guestSelectable Boolean @default(false) @map("guest_selectable")
   tables       Table[]
   dateRules    DateRule[]
   availabilityBlocks AvailabilityBlock[]
+  preferredReservations Reservation[] @relation("ReservationPreferredSection")
+  preferredHolds ReservationHold[] @relation("HoldPreferredSection")
   createdAt    DateTime  @default(now()) @map("created_at")
   updatedAt    DateTime  @updatedAt @map("updated_at")
 
@@ -412,6 +416,9 @@ model Reservation {
   source             String?
   combinationId      String?            @map("combination_id")
   combination        TableCombination?  @relation(fields: [combinationId], references: [id], onDelete: SetNull)
+  /// Guest's preferred floor-plan section (#10485), carried from ReservationHold.
+  preferredSectionId String?            @map("preferred_section_id")
+  preferredSection   FloorPlanSection?  @relation("ReservationPreferredSection", fields: [preferredSectionId], references: [id], onDelete: SetNull)
   closureOutcomes       ClosureOutcome[] @relation("ClosureOutcomeReservation")
   rebookedFromOutcomes   ClosureOutcome[] @relation("ClosureOutcomeRebooked")
   createdAt         DateTime           @default(now()) @map("created_at")
@@ -424,6 +431,7 @@ model Reservation {
   @@index([guestId])
   @@index([eventId])
   @@index([combinationId])
+  @@index([preferredSectionId])
   @@map("reservations")
 }
 
@@ -633,12 +641,16 @@ model ReservationHold {
   memberWindow Boolean @default(false) @map("member_window")
   combinationId String?           @map("combination_id")
   combination   TableCombination? @relation(fields: [combinationId], references: [id], onDelete: SetNull)
+  /// Guest's preferred floor-plan section (#10485), re-checked at confirm and persisted on Reservation.
+  preferredSectionId String?            @map("preferred_section_id")
+  preferredSection   FloorPlanSection?  @relation("HoldPreferredSection", fields: [preferredSectionId], references: [id], onDelete: SetNull)
   /// Snapshotted table upgrade fee in cents when a guest explicitly chose a priced table; null for "Any table" (#12876).
   upgradeFeeCents Int? @map("upgrade_fee_cents")
 
   @@index([venueId, date])
   @@index([tableId, date])
   @@index([combinationId])
+  @@index([preferredSectionId])
   @@index([expiresAt])
   @@index([sessionId])
   @@map("reservation_holds")
@@ -1407,4 +1419,23 @@ model EventProposal {
   @@index([venueId])
   @@index([requestId])
   @@map("event_proposals")
+}
+
+/// Durable daily rollup of availability shadow-mode comparison counts
+/// (ADR-037 #10476, ADR-041 #12838, #12769). System-level non-PII counter table
+/// keyed by (day, pipeline, caller), not venue-scoped, so like
+/// `personal_access_tokens` and `access_token_write_audit` it carries no RLS policy.
+model AvailabilityShadowRollup {
+  /// UTC calendar day (YYYY-MM-DD).
+  day        String
+  /// Shadow pipeline ("pipeline_v1" | "config_v2").
+  pipeline   String
+  /// Shadow caller ("list_day" | "assert_bookable" | "availability_trace" | "snapshot_v2").
+  caller     String
+  compared   Int      @default(0)
+  mismatched Int      @default(0)
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  @@id([day, pipeline, caller])
+  @@map("availability_shadow_rollups")
 }

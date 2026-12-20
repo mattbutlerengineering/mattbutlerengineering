@@ -67,6 +67,7 @@ export interface PrismaReservationRow {
   table?: PrismaTableRow | null;
   combinationId?: string | null;
   combination?: { members: { tableId: string }[] } | null;
+  preferredSectionId?: string | null;
   guest?: {
     visitCount: number;
     communicationPreference: string | null;
@@ -173,6 +174,7 @@ export function toReservation(row: PrismaReservationRow): Reservation {
     ...(row.combination?.members.length
       ? { combinedTableIds: row.combination.members.map((m) => m.tableId) }
       : {}),
+    ...(row.preferredSectionId !== undefined ? { preferredSectionId: row.preferredSectionId } : {}),
     guest: row.guest ?? null,
     inviteRsvp: toInviteRsvp(row),
     venueId: row.venueId,

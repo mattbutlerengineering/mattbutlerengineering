@@ -204,13 +204,18 @@ export function shadowListSlots(
     now: Date,
     facts?: PipelineFacts
   ) => PipelineResult = runPipeline,
-  onCompared?: () => void
+  onCompared?: () => void,
+  sectionId?: string | null
 ): Slot[] {
-  const slots = listSlots(snapshot, serviceDate, partySize, channel, now);
+  const slots = listSlots(snapshot, serviceDate, partySize, channel, now, sectionId);
   for (const slot of slots) {
     onCompared?.();
     try {
-      const pipeline = run(snapshot, { start: slot.start, partySize, channel }, now);
+      const pipeline = run(
+        snapshot,
+        { start: slot.start, partySize, channel, ...(sectionId ? { sectionId } : {}) },
+        now
+      );
       const reason = slotDisagreement(slot, pipeline);
       if (reason) onMismatch({ slot, pipeline, reason });
     } catch (error) {
@@ -284,7 +289,12 @@ export function shadowTraceDay(
     try {
       const pipeline = run(
         snapshot,
-        { start: new Date(time.startsAt), partySize: options.partySize, channel },
+        {
+          start: new Date(time.startsAt),
+          partySize: options.partySize,
+          channel,
+          ...(options.sectionId ? { sectionId: options.sectionId } : {}),
+        },
         options.now,
         { window: options.window }
       );

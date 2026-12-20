@@ -821,7 +821,9 @@
       "tableCount_other": "{{count}} tables",
       "material": "Floor",
       "materialFor": "Floor material for {{name}}",
-      "materialNone": "None"
+      "materialNone": "None",
+      "guestSelectable": "Guests can choose",
+      "guestSelectableFor": "Guests can choose {{name}}"
     },
     "planFloor": {
       "label": "Room floor"
@@ -1159,6 +1161,7 @@
       "time": "Time",
       "partySize": "Party Size",
       "table": "Table",
+      "preferredSection": "Preferred Section",
       "status": "Status",
       "seatFailed": "Guest not seated.",
       "edit": "Edit Reservation",
@@ -1818,7 +1821,11 @@
       "tablesAvailable_one": "{{count}} table available",
       "tablesAvailable_other": "{{count}} tables available",
       "waitlistTimesHeading": "Join waitlist for a full time",
-      "waitlistTimesDescription": "We’ll text you if a table opens for your exact time."
+      "waitlistTimesDescription": "We’ll text you if a table opens for your exact time.",
+      "sectionLabel": "Seating section",
+      "anySection": "Any section",
+      "noTimesInSectionHeading": "No available times in {{section}}",
+      "noTimesInSectionDescription": "Try any section to see all available times."
     },
     "details": {
       "holdExpires": "Hold expires in: {{time}}",

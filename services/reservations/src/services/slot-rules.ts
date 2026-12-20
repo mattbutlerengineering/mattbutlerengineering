@@ -1,4 +1,3 @@
-import { partyFitsTable } from "@mbe/types";
 import type {
   VenueSettings,
   OperatingHours,
@@ -35,14 +34,6 @@ function scheduleForDay(operatingHours: OperatingHours, dayIndex: number): DaySc
 }
 
 // --- Interfaces ---
-
-export interface TableFilter {
-  id: string;
-  capacity: number;
-  minCovers: number;
-  maxCovers: number | null;
-  isActive: boolean;
-}
 
 export interface TableCandidate {
   id: string;
@@ -85,10 +76,6 @@ export function estimateDuration(partySize: number, venueSettings?: VenueSetting
   const extraGuests = partySize - largestRule.maxPartySize;
   const extraTime = Math.ceil(extraGuests / 2) * 15;
   return largestRule.durationMinutes + extraTime;
-}
-
-export function filterSuitableTables<T extends TableFilter>(tables: T[], partySize: number): T[] {
-  return tables.filter((t) => t.isActive && partyFitsTable(t, partySize));
 }
 
 export function parseOperatingHours(
@@ -257,5 +244,7 @@ export {
   activeHoldWindow,
   checkTableConflict,
   checkPacingForSlot,
+  filterSuitableTables,
   selectBestTable,
+  type TableFilter,
 } from "@mbe/availability";

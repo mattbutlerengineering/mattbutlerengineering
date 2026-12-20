@@ -741,7 +741,8 @@ export function freeTablesV2(
   start: Date,
   now: Date,
   requestedEnd?: Date,
-  skipBuffer = false
+  skipBuffer = false,
+  sectionId?: string | null
 ): EngineTable[] {
   const end =
     requestedEnd ??
@@ -750,7 +751,7 @@ export function freeTablesV2(
   const buffer = skipBuffer
     ? undefined
     : conflictBufferForV2(snapshot, day.services.find(containing(minute)));
-  return filterSuitableTables(snapshot.tables, partySize).filter(
+  return filterSuitableTables(snapshot.tables, partySize, sectionId).filter(
     (t) =>
       !blocked.has(t.id) &&
       !checkTableConflict(t.id, start, end, snapshot.reservations, snapshot.holds, now, buffer)
@@ -765,9 +766,15 @@ export function freeCombinationsV2(
   start: Date,
   now: Date,
   requestedEnd?: Date,
-  skipBuffer = false
+  skipBuffer = false,
+  sectionId?: string | null
 ): ResolvedCombinationMatch[] {
-  const suitable = filterSuitableCombinations(snapshot.combinations, snapshot.tables, partySize);
+  const suitable = filterSuitableCombinations(
+    snapshot.combinations,
+    snapshot.tables,
+    partySize,
+    sectionId
+  );
   if (suitable.length === 0) return [];
   const end =
     requestedEnd ??
@@ -805,10 +812,14 @@ function tableIssueV2(
   request: BookingRequest,
   now: Date
 ): string | null {
+  const sectionId = request.sectionId ?? undefined;
   if (request.combinationId !== undefined) {
     const combo = snapshot.combinations?.find((c) => c.id === request.combinationId);
     if (!combo) return "table_unavailable";
-    if (filterSuitableCombinations([combo], snapshot.tables, request.partySize).length === 0) {
+    if (
+      filterSuitableCombinations([combo], snapshot.tables, request.partySize, sectionId).length ===
+      0
+    ) {
       return "table_unavailable";
     }
     const blocked = blockedTablesFromDay(day, minute);
@@ -821,7 +832,8 @@ function tableIssueV2(
       request.start,
       now,
       request.end,
-      request.ignoreBuffer
+      request.ignoreBuffer,
+      sectionId
     );
     return freeCombos.some((c) => c.combinationId === request.combinationId) ? null : "conflict";
   }
@@ -834,7 +846,8 @@ function tableIssueV2(
     request.start,
     now,
     request.end,
-    request.ignoreBuffer
+    request.ignoreBuffer,
+    sectionId
   );
   if (request.tableId === undefined) {
     if (free.length > 0) return null;
@@ -846,12 +859,13 @@ function tableIssueV2(
       request.start,
       now,
       request.end,
-      request.ignoreBuffer
+      request.ignoreBuffer,
+      sectionId
     );
     return freeCombos.length > 0 ? null : "conflict";
   }
   if (blockedTablesFromDay(day, minute).has(request.tableId)) return "table_blocked";
-  const suitable = filterSuitableTables(snapshot.tables, request.partySize);
+  const suitable = filterSuitableTables(snapshot.tables, request.partySize, sectionId);
   if (!suitable.some((t) => t.id === request.tableId)) return "table_unavailable";
   return free.some((t) => t.id === request.tableId) ? null : "conflict";
 }
@@ -985,8 +999,9 @@ const RUN_V2: Record<GateId, (context: PipelineContextV2) => GateOutcome> = {
     return guest.underCap ? pass({ ...guest }) : stop("guest_cap", { ...guest });
   },
   capacity({ snapshot, day, minute, request, now, service }) {
+    const sectionFact: GateFacts = request.sectionId ? { sectionId: request.sectionId } : {};
     const issue = tableIssueV2(snapshot, day, minute, request, now);
-    if (issue !== null) return stop("no_table", { tableIssue: issue });
+    if (issue !== null) return stop("no_table", { tableIssue: issue, ...sectionFact });
     const refusal = pacingRefusal(
       request.start,
       request.partySize,
@@ -997,9 +1012,10 @@ const RUN_V2: Record<GateId, (context: PipelineContextV2) => GateOutcome> = {
       day.pacingCovers,
       service?.pacing
     );
-    if (!refusal) return pass({ partySize: request.partySize });
+    if (!refusal) return pass({ partySize: request.partySize, ...sectionFact });
     return soft("pacing", {
       partySize: request.partySize,
+      ...sectionFact,
       pacingScope: refusal.scope,
       pacingLimit: refusal.limit,
       pacingWindowMinutes: refusal.windowMinutes,

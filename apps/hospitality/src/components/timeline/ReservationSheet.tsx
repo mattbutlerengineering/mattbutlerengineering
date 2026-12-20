@@ -32,6 +32,8 @@ export interface ReservationSheetProps {
   reservation: Reservation;
   /** The authoritative table list — the reservation's own `table` snapshot may be stale. */
   tables: Table[];
+  /** Venue section names keyed by section id, for displaying guest preferred section (#10485). */
+  sectionNames?: ReadonlyMap<string, string>;
   /** Computed by the page from `seatedReservationIds` (ux Decision a). */
   seated: boolean;
   /** The page's clock — lets `occupiedCaption` tell an overrun party from a different one (#5270). */
@@ -63,6 +65,7 @@ export interface ReservationSheetProps {
 export function ReservationSheet({
   reservation,
   tables,
+  sectionNames,
   seated,
   now,
   open,
@@ -80,6 +83,9 @@ export function ReservationSheet({
   const detailId = useId();
 
   const table = findReservationTable(reservation, tables);
+  const preferredSectionName = reservation.preferredSectionId
+    ? sectionNames?.get(reservation.preferredSectionId)
+    : undefined;
   const caption = occupiedCaption(reservation, table, now, t);
   const { seating, failure, seatRef, seat } = useSeatGuest(reservation.id, onSeat, seatFlights);
   const { data: guest } = useGuest(reservation.guestId);
@@ -222,6 +228,16 @@ export function ReservationSheet({
         {expanded && (
           <Stack id={detailId} gap="md">
             {reservation.guestId && <GuestCard guestId={reservation.guestId} />}
+            {preferredSectionName && (
+              <div>
+                <Text variant="label" color="secondary">
+                  {t("timeline.details.preferredSection")}
+                </Text>
+                <Text variant="body" as="div">
+                  {preferredSectionName}
+                </Text>
+              </div>
+            )}
             {reservation.guestEmail && (
               <div>
                 <Text variant="label" color="secondary">

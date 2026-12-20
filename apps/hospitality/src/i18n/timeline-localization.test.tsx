@@ -66,6 +66,9 @@ vi.mock("../hooks/useAvailability.js", () => ({
   useAvailabilityConfig: () => ({ data: null }),
   useAvailabilityDays: () => ({ data: undefined }),
 }));
+vi.mock("../hooks/useSectionNames.js", () => ({
+  useSectionNames: () => new Map(),
+}));
 vi.mock("../hooks/useGuests.js", () => ({
   useLapsingGuests: () => ({ data: [] }),
   useSendWinBack: () => ({ mutate: vi.fn() }),

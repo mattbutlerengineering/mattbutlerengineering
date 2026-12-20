@@ -196,8 +196,11 @@ function guestAccess({ facts }: Context): GateOutcome {
 }
 
 function capacity({ snapshot, day, minute, request, now, service }: Context): GateOutcome {
+  const sectionFact: GateFacts = request.sectionId ? { sectionId: request.sectionId } : {};
   const tableIssue = tableVerdict(snapshot, day, minute, request, now);
-  if (tableIssue?.kind === "hard") return stop("no_table", { tableIssue: tableIssue.reason });
+  if (tableIssue?.kind === "hard") {
+    return stop("no_table", { tableIssue: tableIssue.reason, ...sectionFact });
+  }
   const refusal = pacingRefusal(
     request.start,
     request.partySize,
@@ -208,9 +211,10 @@ function capacity({ snapshot, day, minute, request, now, service }: Context): Ga
     day.pacingCovers,
     service?.pacing
   );
-  if (!refusal) return pass({ partySize: request.partySize });
+  if (!refusal) return pass({ partySize: request.partySize, ...sectionFact });
   return soft("pacing", {
     partySize: request.partySize,
+    ...sectionFact,
     pacingScope: refusal.scope,
     pacingLimit: refusal.limit,
     pacingWindowMinutes: refusal.windowMinutes,

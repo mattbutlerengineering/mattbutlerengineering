@@ -174,7 +174,7 @@ Dispatch `subagent_type: "reviewer"`, model `haiku` (`sonnet` if security-sensit
 
 **On timeout/error:** record `reviewer_verdict: "error"`, re-dispatch once; a second error **holds the PR for a human, do not enqueue**.
 
-**Specialists:** dispatch each name in `fast-path`'s `reviewers` (never call `reviewersForDiff` by hand). For `apps/hospitality/` PRs, also run `scripts/orchestrate.mjs` (`hospitality-specialist-reviewer`) and `agents/fabric/impact.mjs` per `.claude/skills/ship-pr/SKILL.md`. **A `block` verdict holds the PR.**
+**Specialists:** dispatch `fast-path`'s `reviewers` (`patch-only-security-reviewer` runs first, blind — diff+files only, per contract). For `apps/hospitality/` PRs, also run `scripts/orchestrate.mjs` (`hospitality-specialist-reviewer`) and `agents/fabric/impact.mjs` per `ship-pr`. **A `block` verdict holds.**
 
 ## merge-command
 

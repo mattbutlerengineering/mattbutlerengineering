@@ -165,7 +165,8 @@ export function listSlotsV2(
   serviceDate: ServiceDate,
   partySize: number,
   channel: BookingChannel,
-  now: Date
+  now: Date,
+  sectionId?: string | null
 ): Slot[] {
   const day = resolveDaySummaryV2(snapshot, serviceDate);
   if (!day.bookingOpen[channel]) return [];
@@ -179,10 +180,30 @@ export function listSlotsV2(
         }
         const start = serviceDayInstant(serviceDate, minute, snapshot.timezone);
         if (!start) return [];
-        const tables = freeTablesV2(snapshot, day, minute, partySize, start, now);
+        const tables = freeTablesV2(
+          snapshot,
+          day,
+          minute,
+          partySize,
+          start,
+          now,
+          undefined,
+          false,
+          sectionId
+        );
         const combos =
           tables.length === 0
-            ? freeCombinationsV2(snapshot, day, minute, partySize, start, now)
+            ? freeCombinationsV2(
+                snapshot,
+                day,
+                minute,
+                partySize,
+                start,
+                now,
+                undefined,
+                false,
+                sectionId
+              )
             : [];
         const hasCapacity = tables.length > 0 || combos.length > 0;
         const paced = pacingOkV2(snapshot, day, service, start, partySize, now);
@@ -257,10 +278,14 @@ function tableVerdictV2(
   request: BookingRequest,
   now: Date
 ): Verdict | null {
+  const sectionId = request.sectionId ?? undefined;
   if (request.combinationId !== undefined) {
     const combo = snapshot.combinations?.find((c) => c.id === request.combinationId);
     if (!combo) return hard("table_unavailable");
-    if (filterSuitableCombinations([combo], snapshot.tables, request.partySize).length === 0) {
+    if (
+      filterSuitableCombinations([combo], snapshot.tables, request.partySize, sectionId).length ===
+      0
+    ) {
       return hard("table_unavailable");
     }
     const blocked = blockedTablesFromResolved(day, minute);
@@ -273,7 +298,8 @@ function tableVerdictV2(
       request.start,
       now,
       request.end,
-      request.ignoreBuffer
+      request.ignoreBuffer,
+      sectionId
     );
     return freeCombos.some((c) => c.combinationId === request.combinationId)
       ? null
@@ -282,7 +308,7 @@ function tableVerdictV2(
   if (request.tableId !== undefined) {
     if (blockedTablesFromResolved(day, minute).has(request.tableId)) return hard("table_blocked");
     if (snapshot.tables.length === 0) return null;
-    const suitable = filterSuitableTables(snapshot.tables, request.partySize);
+    const suitable = filterSuitableTables(snapshot.tables, request.partySize, sectionId);
     if (!suitable.some((t) => t.id === request.tableId)) return hard("table_unavailable");
     const free = freeTablesV2(
       snapshot,
@@ -292,7 +318,8 @@ function tableVerdictV2(
       request.start,
       now,
       request.end,
-      request.ignoreBuffer
+      request.ignoreBuffer,
+      sectionId
     );
     return free.some((t) => t.id === request.tableId) ? null : hard("conflict");
   }
@@ -305,7 +332,8 @@ function tableVerdictV2(
     request.start,
     now,
     request.end,
-    request.ignoreBuffer
+    request.ignoreBuffer,
+    sectionId
   );
   if (free.length > 0) return null;
   const freeCombos = freeCombinationsV2(
@@ -316,7 +344,8 @@ function tableVerdictV2(
     request.start,
     now,
     request.end,
-    request.ignoreBuffer
+    request.ignoreBuffer,
+    sectionId
   );
   return freeCombos.length > 0 ? null : hard("conflict");
 }
@@ -465,7 +494,7 @@ export function traceDayV2(
   serviceDate: ServiceDate,
   options: TraceOptions
 ): DayTrace {
-  const { partySize, now, window } = options;
+  const { partySize, now, window, sectionId } = options;
   const channel = options.channel ?? "online";
   const resolved = resolveDayV2(snapshot, serviceDate);
   const emptyFallback: ResolvedDaySummary = {
@@ -487,8 +516,8 @@ export function traceDayV2(
   };
 
   const suitable =
-    filterSuitableTables(snapshot.tables, partySize).length +
-    filterSuitableCombinations(snapshot.combinations, snapshot.tables, partySize).length;
+    filterSuitableTables(snapshot.tables, partySize, sectionId).length +
+    filterSuitableCombinations(snapshot.combinations, snapshot.tables, partySize, sectionId).length;
   const maxPartySize = snapshot.settings?.maxPartySize;
   const overLimit = overGuestPartyLimit(snapshot.settings, partySize, channel);
 
@@ -519,8 +548,19 @@ export function traceDayV2(
           return { code: "after_latest_date", latestLocalDate: window.latestLocalDate };
         }
         if (
-          freeTablesV2(snapshot, day, minute, partySize, start, now).length === 0 &&
-          freeCombinationsV2(snapshot, day, minute, partySize, start, now).length === 0
+          freeTablesV2(snapshot, day, minute, partySize, start, now, undefined, false, sectionId)
+            .length === 0 &&
+          freeCombinationsV2(
+            snapshot,
+            day,
+            minute,
+            partySize,
+            start,
+            now,
+            undefined,
+            false,
+            sectionId
+          ).length === 0
         ) {
           return { code: "no_free_table", suitableTables: suitable };
         }

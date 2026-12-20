@@ -68,6 +68,7 @@ export interface ReservationHold {
   venueId: string;
   tableId: string;
   combinationId?: string | null;
+  preferredSectionId?: string | null;
   date: string; // YYYY-MM-DD
   startTime: string; // ISO 8601 datetime
   endTime: string; // ISO 8601 datetime
@@ -88,6 +89,7 @@ export interface CreateHoldRequest {
   partySize: number;
   tableId?: string; // optional, auto-assign if not provided
   combinationId?: string; // optional joinable table combination (#10483)
+  sectionId?: string; // optional preferred floor-plan section (#10485)
   holdDurationMinutes?: number; // optional, venue default if not provided
 }
 

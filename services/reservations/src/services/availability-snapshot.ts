@@ -35,7 +35,8 @@ import type {
 } from "../generated/prisma/index.js";
 import { planVenueMigration } from "./availability-migration.js";
 import { prisma } from "./database.js";
-import { bookableTableWhere } from "./bookable-tables.js";
+import { bookableTableWhere, ENGINE_TABLE_SELECT } from "./bookable-tables.js";
+import { shadowTally } from "./shadow-summary.js";
 import { NOT_BOOKED_STATUSES } from "./slot-rules.js";
 import {
   SNAPSHOT_QUERY_CONCURRENCY,
@@ -495,15 +496,7 @@ export async function loadAvailabilitySnapshot(
       db.table.findMany({
         where: bookableTableWhere(venueId),
         orderBy: [{ priority: "desc" }, { capacity: "asc" }],
-        select: {
-          id: true,
-          name: true,
-          capacity: true,
-          minCovers: true,
-          maxCovers: true,
-          isActive: true,
-          priority: true,
-        },
+        select: ENGINE_TABLE_SELECT,
       })
     ),
     limit(() =>
@@ -618,10 +611,11 @@ export async function loadAvailabilitySnapshot(
     venueSettings,
   };
 
-  // Feature-flagged shadow-read (ADR-041 Stage 3, #12837): compare V1 vs V2 snapshots
-  // and log structured `availability_v2_shadow_mismatch` on discrepancy. Never throws
-  // to callers; logs nothing when V1 and V2 agree.
+  // Feature-flagged shadow-read (ADR-041 Stage 3, #12837): compare V1 vs V2 snapshots,
+  // record durable shadow rollup totals (#12769), and log structured
+  // `availability_v2_shadow_mismatch` on discrepancy. Never throws to callers.
   if (process.env.AVAILABILITY_CONFIG_V2_SHADOW === "true") {
+    const tally = shadowTally("snapshot_v2", "config_v2");
     try {
       const v2Loaded = await loadAvailabilitySnapshotV2(venueId, fromDate, toDate, now, {
         db: db as SnapshotDbV2,
@@ -634,7 +628,9 @@ export async function loadAvailabilitySnapshot(
         now,
         { pipelineSampleMode: "interesting-dates" }
       );
+      tally.compared();
       if (mismatches.length > 0) {
+        tally.mismatched();
         const payload = {
           venueId,
           fromDate,
@@ -653,6 +649,8 @@ export async function loadAvailabilitySnapshot(
         }
       }
     } catch (error) {
+      tally.compared();
+      tally.mismatched();
       const payload = {
         venueId,
         fromDate,
