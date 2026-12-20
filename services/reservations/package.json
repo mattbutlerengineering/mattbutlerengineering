@@ -23,7 +23,9 @@
     "db:studio": "prisma studio",
     "db:backfill-availability": "tsx src/scripts/backfill-availability.ts",
     "db:seed-demo-venue": "tsx src/scripts/seed-demo-venue.ts",
-    "db:collapse-day-named-schedules": "tsx src/scripts/collapse-day-named-schedules.ts"
+    "db:collapse-day-named-schedules": "tsx src/scripts/collapse-day-named-schedules.ts",
+    "db:fold-availability": "tsx src/scripts/fold-availability-config.ts",
+    "db:fold-rollback-to-v1": "tsx src/scripts/fold-rollback-to-v1.ts"
   },
   "dependencies": {
     "@fastify/rate-limit": "^11.3.0",

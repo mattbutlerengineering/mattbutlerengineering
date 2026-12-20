@@ -43,6 +43,7 @@ import { onActivePlanWhere } from "./bookable-tables.js";
 import { loadDateRuleIds } from "./date-rule-ids.js";
 import { loadSectionIndex, type SectionIndex } from "./section-index.js";
 import { NOT_BOOKED_STATUSES } from "./slot-rules.js";
+import type { V2RowDb } from "./availability-fold-migration.js";
 
 /**
  * The availability config store (docs/features/venue-availability/
@@ -73,7 +74,8 @@ export type StoreDb = ConfigRowDb &
     | "floorPlanSection"
     | "closureOutcome"
     | "$executeRaw"
-  >;
+  > &
+  Partial<V2RowDb>;
 export type StoreClient = Pick<PrismaClient, "$transaction">;
 
 export type { ConfigState, LegacyNotes } from "./availability-config-state.js";

@@ -20,6 +20,10 @@ import type { ActedVia } from "./reservation-events.js";
 import { loadDateRuleIds } from "./date-rule-ids.js";
 import { loadSectionIndex } from "./section-index.js";
 import {
+  isV2DualWriteEnabled,
+  syncVenueV1ToV2InTransaction,
+} from "./availability-fold-migration.js";
+import {
   conflictIssue,
   detailData,
   futureBookings,
@@ -248,6 +252,12 @@ export async function commitSave(
     where: { id: venueId },
     data: { operatingHours: request.operatingHours ?? projectLegacyOperatingHours(plan.next) },
   });
+  // Feature-flagged dual-write (ADR-041 Stage 3, #12837): mirror post-mutation V1 state
+  // (covering config saves, closures, reopen, tonight, section materialisation, and revert)
+  // into V2 tables in the same transaction. Zero overhead when disabled (default).
+  if (isV2DualWriteEnabled()) {
+    await syncVenueV1ToV2InTransaction(tx, venueId, now, actorId);
+  }
   return { kind: "saved", version, changeId: change.id };
 }
 
