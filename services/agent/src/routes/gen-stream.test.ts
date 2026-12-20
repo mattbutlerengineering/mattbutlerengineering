@@ -18,6 +18,38 @@ describe("gen-stream", () => {
         providerOptions: { anthropic: { cacheControl: { type: "ephemeral" } } },
       });
     });
+
+    it("attaches ephemeral cacheControl exclusively to the static prefix when split (#12941)", () => {
+      expect(
+        genSystemInstructions({
+          staticPrefix: "STATIC",
+          dynamicContext: "Today is Saturday.",
+        })
+      ).toEqual([
+        {
+          role: "system",
+          content: "STATIC",
+          providerOptions: { anthropic: { cacheControl: { type: "ephemeral" } } },
+        },
+        {
+          role: "system",
+          content: "Today is Saturday.",
+        },
+      ]);
+    });
+
+    it("omits the trailing system block when dynamicContext is empty", () => {
+      expect(
+        genSystemInstructions({
+          staticPrefix: "STATIC",
+          dynamicContext: "",
+        })
+      ).toEqual({
+        role: "system",
+        content: "STATIC",
+        providerOptions: { anthropic: { cacheControl: { type: "ephemeral" } } },
+      });
+    });
   });
 
   describe("logGenCost", () => {

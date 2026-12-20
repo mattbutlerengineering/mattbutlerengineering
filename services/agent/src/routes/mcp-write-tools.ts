@@ -305,30 +305,37 @@ async function handle(name: WriteToolName, deps: WriteToolDeps, args: Record<str
   });
 }
 
+const WRITE_TOOL_ANNOTATIONS = {
+  readOnlyHint: false,
+  destructiveHint: true,
+  idempotentHint: false,
+  openWorldHint: false,
+} as const;
+
+const WRITE_TOOL_REGISTRATIONS = WRITE_TOOL_NAMES.map((name) => {
+  const tool = TOOLS[name];
+  return {
+    name,
+    config: {
+      title: mcpToolTitle(name),
+      description: `${tool.description} Takes the venueId from list_venues.`,
+      inputSchema: z
+        .object({
+          venueId: z.string().min(1).max(64),
+          ...tool.shape,
+          confirmToken: z.string().max(4096).optional(),
+        })
+        .strict(),
+      annotations: WRITE_TOOL_ANNOTATIONS,
+    },
+  };
+});
+
 /** Registers the three write tools; call only for a write-scoped token. */
 export function registerWriteTools(server: McpServer, deps: WriteToolDeps): void {
-  for (const name of WRITE_TOOL_NAMES) {
-    const tool = TOOLS[name];
-    server.registerTool(
-      name,
-      {
-        title: mcpToolTitle(name),
-        description: `${tool.description} Takes the venueId from list_venues.`,
-        inputSchema: z
-          .object({
-            venueId: z.string().min(1).max(64),
-            ...tool.shape,
-            confirmToken: z.string().max(4096).optional(),
-          })
-          .strict(),
-        annotations: {
-          readOnlyHint: false,
-          destructiveHint: true,
-          idempotentHint: false,
-          openWorldHint: false,
-        },
-      },
-      async (args: Record<string, unknown>) => handle(name, deps, args)
+  for (const { name, config } of WRITE_TOOL_REGISTRATIONS) {
+    server.registerTool(name, config, async (args: Record<string, unknown>) =>
+      handle(name, deps, args)
     );
   }
 }
