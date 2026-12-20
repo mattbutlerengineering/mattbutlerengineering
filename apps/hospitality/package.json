@@ -12,6 +12,8 @@
     "typecheck:build": "tsc -b",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
+    "test:coverage:shard1": "vitest run --coverage --shard=1/2 --coverage.reportsDirectory=coverage/shard-1 --coverage.thresholds.lines=0 --coverage.thresholds.branches=0 --coverage.thresholds.functions=0 --coverage.thresholds.statements=0",
+    "test:coverage:shard2": "vitest run --coverage --shard=2/2 --coverage.reportsDirectory=coverage/shard-2 --coverage.thresholds.lines=0 --coverage.thresholds.branches=0 --coverage.thresholds.functions=0 --coverage.thresholds.statements=0",
     "test:watch": "vitest",
     "test:e2e": "playwright test --config playwright.config.ts",
     "test:journey": "playwright test --config playwright.journey.config.ts",
