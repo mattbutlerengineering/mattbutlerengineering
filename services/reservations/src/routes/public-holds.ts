@@ -2,9 +2,9 @@ import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import type {
   ApiResponse,
   Occasion,
+  PublicReservationSource,
   Reservation,
   ReservationHold,
-  ReservationSource,
   SeatingPreference,
 } from "@mbe/types";
 import {
@@ -277,7 +277,7 @@ export const publicHoldRoutes: FastifyPluginAsync = async (fastify) => {
       occasion?: Occasion;
       seatingPreference?: SeatingPreference;
       locale?: string;
-      source?: ReservationSource;
+      source?: PublicReservationSource;
     };
     Reply:
       | (ApiResponse<Reservation> & { manageToken?: string })
@@ -354,8 +354,8 @@ export const publicHoldRoutes: FastifyPluginAsync = async (fastify) => {
             originHost: resolveOriginHost(request.headers.origin),
             // The widget's language, so later notices speak it; unsupported reads as en-US.
             locale: resolveGuestNoticeLocale(locale),
-            // Channel attribution (#12879): explicit ?src= wins; else regulars_club for member links, else direct.
-            source: source ?? (member ? "regulars_club" : "direct"),
+            // Channel attribution (#12879): verified member token always wins over ?src=; else public ?src= or direct.
+            source: member ? "regulars_club" : (source ?? "direct"),
           },
           {
             door: "public-hold",

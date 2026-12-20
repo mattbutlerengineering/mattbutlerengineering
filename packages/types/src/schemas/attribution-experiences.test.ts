@@ -1,7 +1,9 @@
 import { describe, it, expect } from "vitest";
 import {
   RESERVATION_SOURCES,
+  PUBLIC_RESERVATION_SOURCES,
   ReservationSourceSchema,
+  PublicReservationSourceSchema,
   ReservationSchema,
   PublicHoldConfirmBodySchema,
   PublicReservationBodySchema,
@@ -33,6 +35,27 @@ describe("ReservationSourceSchema (#12879)", () => {
   it("rejects unknown booking sources", () => {
     expect(ReservationSourceSchema.safeParse("opentable").success).toBe(false);
     expect(ReservationSourceSchema.safeParse("").success).toBe(false);
+  });
+
+  it("restricts PublicReservationSourceSchema and public routes to non-privileged channels", () => {
+    expect(PUBLIC_RESERVATION_SOURCES).toEqual(["direct", "embed", "qr", "win_back"]);
+    for (const source of PUBLIC_RESERVATION_SOURCES) {
+      expect(PublicReservationSourceSchema.parse(source)).toBe(source);
+    }
+    for (const forbidden of ["staff", "event_proposal", "regulars_club", "waitlist_backfill"]) {
+      expect(PublicReservationSourceSchema.safeParse(forbidden).success).toBe(false);
+      expect(
+        PublicHoldConfirmBodySchema.safeParse({ guestName: "Ada", source: forbidden }).success
+      ).toBe(false);
+      expect(
+        PublicReservationBodySchema.safeParse({
+          holdId: "h1",
+          guestName: "Ada",
+          guestEmail: "ada@example.com",
+          source: forbidden,
+        }).success
+      ).toBe(false);
+    }
   });
 
   it("allows optional source on public confirm, public reservation, and staff create bodies", () => {
@@ -125,9 +148,17 @@ describe("BookingExperienceSchema & Venue.settings validation (#12879)", () => {
         .success
     ).toBe(false);
     expect(BookingExperienceSchema.safeParse({ id: "x", name: "   " }).success).toBe(false);
+    expect(BookingExperienceSchema.safeParse({ id: "   ", name: "Valid" }).success).toBe(false);
+    expect(BookingExperienceSchema.parse({ id: "  chef  ", name: "Chef" }).id).toBe("chef");
   });
 
-  it("enforces max 12 experiences", () => {
+  it("rejects duplicate experience IDs and enforces max 12 experiences", () => {
+    expect(
+      BookingExperiencesSchema.safeParse([
+        { id: "tasting", name: "First" },
+        { id: " tasting ", name: "Duplicate after trim" },
+      ]).success
+    ).toBe(false);
     const thirteen = Array.from({ length: 13 }, (_, i) => ({ id: `e-${i}`, name: `Exp ${i}` }));
     expect(BookingExperiencesSchema.safeParse(thirteen).success).toBe(false);
   });
@@ -140,7 +171,9 @@ describe("BookingExperienceSchema & Venue.settings validation (#12879)", () => {
     expect(toPublicBookingExperiences([{ id: "bad", name: "" }])).toEqual([]);
   });
 
-  it("validates settings.autoWinBackEnabled and settings.experiences on UpdateVenueBodySchema", () => {
+  it("validates settings.autoWinBackEnabled, top-level autoWinBackEnabled, and settings.experiences on UpdateVenueBodySchema", () => {
+    expect(UpdateVenueBodySchema.parse({ autoWinBackEnabled: true }).autoWinBackEnabled).toBe(true);
+    expect(UpdateVenueBodySchema.safeParse({ autoWinBackEnabled: "yes" }).success).toBe(false);
     expect(
       UpdateVenueBodySchema.parse({
         settings: {

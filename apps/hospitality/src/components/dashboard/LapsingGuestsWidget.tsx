@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { Button, Card, Divider, Text, Toggle } from "@mattbutlerengineering/rialto";
+import { Alert, Button, Card, Divider, Text, Toggle } from "@mattbutlerengineering/rialto";
 import type { LapsingGuest } from "@mbe/types";
 import styles from "./LapsingGuestsWidget.module.css";
 
@@ -9,6 +9,7 @@ interface LapsingGuestsWidgetProps {
   /** Opt-in automatic win-back state for managers (#12879). */
   readonly autoWinBackEnabled?: boolean;
   readonly autoWinBackSaving?: boolean;
+  readonly autoWinBackError?: string | null;
   readonly onToggleAutoWinBack?: (enabled: boolean) => void;
 }
 
@@ -17,6 +18,7 @@ export function LapsingGuestsWidget({
   onSendWinBack,
   autoWinBackEnabled = false,
   autoWinBackSaving = false,
+  autoWinBackError = null,
   onToggleAutoWinBack,
 }: LapsingGuestsWidgetProps) {
   const { t } = useTranslation();
@@ -24,6 +26,11 @@ export function LapsingGuestsWidget({
     <Card title={t("home.lapsing.title")}>
       {onToggleAutoWinBack && (
         <div className={styles.autoToggle}>
+          {autoWinBackError && (
+            <Alert variant="error" title={t("alertTitle.saveFailed")}>
+              {autoWinBackError}
+            </Alert>
+          )}
           <Toggle
             label={t("home.lapsing.autoWinBackLabel")}
             checked={autoWinBackEnabled}

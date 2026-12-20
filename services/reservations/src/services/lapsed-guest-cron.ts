@@ -154,7 +154,9 @@ export async function dispatchAutoWinBacksForVenue(
   if (lapsing.length === 0) return summary;
 
   const maxPerRun = options.maxPerRun ?? DEFAULT_MAX_AUTO_WIN_BACK_PER_RUN;
-  const candidateIds = lapsing.slice(0, maxPerRun).map((g) => g.guestId);
+  // Bound the DB read separately from the send cap so skipped / cooldown guests ahead in the
+  // list do not starve eligible guests later in the same scan (#12879).
+  const candidateIds = lapsing.slice(0, maxPerRun * 4).map((g) => g.guestId);
 
   const loaded = await inVenueTransaction(prisma, venueId, async (tx) => {
     const venue = await tx.venue.findUnique({
@@ -200,7 +202,9 @@ export async function dispatchAutoWinBacksForVenue(
     log,
   };
 
+  let attempted = 0;
   for (const row of loaded.guests) {
+    if (attempted >= maxPerRun) break;
     const guest: Guest = {
       id: row.id,
       venueId: row.venueId,
@@ -225,8 +229,16 @@ export async function dispatchAutoWinBacksForVenue(
     try {
       const outcome = await sendWinBack(guest, notificationPort, loaded.venue.name, baseDeps);
       summary[outcome.status] += 1;
+      if (
+        outcome.status === "sent" ||
+        outcome.status === "failed" ||
+        outcome.status === "unavailable"
+      ) {
+        attempted += 1;
+      }
     } catch (err) {
       summary.failed += 1;
+      attempted += 1;
       log?.error(
         { err, venueId, guestId: row.id },
         "auto win-back: unexpected error dispatching message"

@@ -770,10 +770,33 @@ describe("PublicBookingPage venue details layout (#12584)", () => {
     }
   });
 
-  it("falls back to direct when ?src= is absent or invalid (#12879)", async () => {
+  it("falls back to direct when ?src= is absent, invalid, or privileged (staff/event_proposal) (#12879)", async () => {
+    const { useSearchParams } = await import("react-router");
+    for (const forbidden of ["not_a_real_channel", "staff", "event_proposal"]) {
+      vi.mocked(useSearchParams).mockReturnValue([
+        new URLSearchParams(`src=${forbidden}`),
+        vi.fn(),
+      ]);
+      try {
+        mockUseParams.mockReturnValue({ venueSlug: "the-grand-table" });
+        mockGetBySlug.mockResolvedValue(mockVenue);
+        mockListPublicMenus.mockResolvedValue([]);
+        mockGetPublicConfig.mockResolvedValue(mockVenueConfig);
+
+        const { unmount } = renderPage();
+        const widget = await screen.findByTestId("booking-widget");
+        expect(widget).toHaveAttribute("data-booking-source", "direct");
+        unmount();
+      } finally {
+        vi.mocked(useSearchParams).mockReturnValue([new URLSearchParams(), vi.fn()]);
+      }
+    }
+  });
+
+  it("gives ?member= precedence over ?src= so member links resolve to regulars_club (#12879)", async () => {
     const { useSearchParams } = await import("react-router");
     vi.mocked(useSearchParams).mockReturnValue([
-      new URLSearchParams("src=not_a_real_channel"),
+      new URLSearchParams("member=signed-token&src=direct"),
       vi.fn(),
     ]);
     try {
@@ -784,7 +807,7 @@ describe("PublicBookingPage venue details layout (#12584)", () => {
 
       renderPage();
       const widget = await screen.findByTestId("booking-widget");
-      expect(widget).toHaveAttribute("data-booking-source", "direct");
+      expect(widget).toHaveAttribute("data-booking-source", "regulars_club");
     } finally {
       vi.mocked(useSearchParams).mockReturnValue([new URLSearchParams(), vi.fn()]);
     }

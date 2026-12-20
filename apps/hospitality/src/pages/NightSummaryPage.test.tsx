@@ -225,13 +225,13 @@ describe("NightSummaryPage", () => {
     expect(screen.getByText("Staff & walk-in")).toBeInTheDocument();
   });
 
-  it("omits the channel attribution section when attribution has no attributed bookings", async () => {
+  it("omits the channel attribution section when attribution has no attributed bookings (even if legacy deposits exist)", async () => {
     api.getEndOfServiceSummary.mockResolvedValue(
       summary({
         attribution: {
           directCovers: 0,
           directDepositCents: 0,
-          totalDepositCents: 0,
+          totalDepositCents: 5000,
           bySource: [],
         },
       })

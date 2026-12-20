@@ -58,6 +58,15 @@ export const RESERVATION_SOURCES = [
 
 export type ReservationSource = (typeof RESERVATION_SOURCES)[number];
 
+/**
+ * Client-suppliable public booking sources (#12879). Excludes `"staff"` and
+ * `"event_proposal"`, as well as `"regulars_club"` and `"waitlist_backfill"`
+ * which are derived from verified member/waitlist tokens rather than untrusted `?src=`.
+ */
+export const PUBLIC_RESERVATION_SOURCES = ["direct", "embed", "qr", "win_back"] as const;
+
+export type PublicReservationSource = (typeof PUBLIC_RESERVATION_SOURCES)[number];
+
 export interface Reservation {
   id: string;
   date: string;

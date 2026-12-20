@@ -5,6 +5,12 @@ import { LapsingGuestsWidget } from "./LapsingGuestsWidget.js";
 import type { LapsingGuest } from "@mbe/types";
 
 vi.mock("@mattbutlerengineering/rialto", () => ({
+  Alert: ({ children, title }: { children?: React.ReactNode; title?: string }) => (
+    <div role="alert">
+      {title && <strong>{title}</strong>}
+      {children}
+    </div>
+  ),
   Card: ({ children, title }: { children: React.ReactNode; title?: string }) => (
     <div data-testid="card">
       {title && <h2>{title}</h2>}
@@ -130,5 +136,18 @@ describe("LapsingGuestsWidget", () => {
   it("hides auto win-back toggle when onToggleAutoWinBack is omitted", () => {
     render(<LapsingGuestsWidget guests={[mockGuest]} onSendWinBack={onSendWinBack} />);
     expect(screen.queryByRole("switch", { name: /auto win-back/i })).not.toBeInTheDocument();
+  });
+
+  it("renders an error alert when autoWinBackError is set (ADR-057)", () => {
+    render(
+      <LapsingGuestsWidget
+        guests={[mockGuest]}
+        onSendWinBack={onSendWinBack}
+        autoWinBackEnabled={false}
+        autoWinBackError="Could not save setting"
+        onToggleAutoWinBack={vi.fn()}
+      />
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent("Could not save setting");
   });
 });

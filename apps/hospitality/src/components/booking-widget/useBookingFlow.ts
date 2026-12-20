@@ -1,16 +1,17 @@
 import { useReducer, useCallback, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import enUS from "../../i18n/catalogs/en-US.json";
-import type {
-  TimeSlot,
-  ReservationHold,
-  Reservation,
-  ReservationSource,
-  DepositConfig,
-  PublicVenueConfig,
-  BookingPaused,
-  TimeWaitlistEligibleSlot,
-  TimeWaitlistJoinResult,
+import {
+  PublicReservationSourceSchema,
+  type TimeSlot,
+  type ReservationHold,
+  type Reservation,
+  type ReservationSource,
+  type DepositConfig,
+  type PublicVenueConfig,
+  type BookingPaused,
+  type TimeWaitlistEligibleSlot,
+  type TimeWaitlistJoinResult,
 } from "@mbe/types";
 import { ApiClientError, type ManagedReservation, type PublicTableMapTable } from "@mbe/api-client";
 import type { BookingWidgetApiClient } from "./PaymentStep.js";
@@ -131,6 +132,8 @@ export interface BookingFlowData {
    */
   serverRequiresBaseDeposit: boolean;
   depositPaymentIntentId: string | null;
+  /** Hoisted clientSecret keyed by holdId so Back -> Forward reuses the same PaymentIntent (ADR-040). */
+  paymentIntentSecret: { holdId: string; clientSecret: string } | null;
   waitlistResult: WaitlistResult | null;
   /**
    * The venue's full public config (name + ianaTimezone, among other fields),
@@ -160,8 +163,8 @@ type BookingFlowAction =
   | { type: "SET_DATE"; date: string | null }
   | { type: "SET_END_DATE"; date: string | null }
   | { type: "SET_PARTY_SIZE"; size: number }
-  | { type: "GO_TO_TIME_SLOT" }
-  | { type: "GO_TO_DATE_PARTY" }
+  | { type: "GO_TO_TIME_SLOT"; depositRequired: boolean }
+  | { type: "GO_TO_DATE_PARTY"; depositRequired: boolean }
   | { type: "SET_SLOTS"; listing: SlotListing }
   | { type: "CLOSED_MID_BOOKING"; message: string }
   | { type: "CLOSED_DATES_REQUESTED" }
@@ -181,6 +184,10 @@ type BookingFlowAction =
   | { type: "CONFIRM_SUCCESS_NO_DEPOSIT"; reservation: Reservation; manageToken: string | null }
   /** Payment comes before confirmation (ADR-040): the hold is kept while the deposit is taken. */
   | { type: "GO_TO_PAYMENT"; serverRequiresBaseDeposit: boolean }
+  /** Return from payment to guest details while keeping the hold and details intact, resetting depositRequired to provisional policy. */
+  | { type: "GO_TO_GUEST_DETAILS"; depositRequired: boolean }
+  /** Record the PaymentIntent clientSecret created for a hold so it survives PaymentStep unmount. */
+  | { type: "SET_PAYMENT_INTENT_SECRET"; holdId: string; clientSecret: string }
   /** Starting payment extends the hold once; the server answers with its new expiry. */
   | { type: "HOLD_EXTENDED"; expiresAt: string }
   | {
@@ -238,6 +245,7 @@ const INITIAL_DATA: BookingFlowData = {
   depositRequired: false,
   serverRequiresBaseDeposit: false,
   depositPaymentIntentId: null,
+  paymentIntentSecret: null,
   waitlistResult: null,
   venueConfig: null,
   venueConfigSettled: false,
@@ -294,13 +302,16 @@ export function deriveStepKeys(depositRequired: boolean): BookingStep[] {
 const PAYMENT_CONFIRM_DELAYS_MS = [0, 500, 1000, 2000, 3000] as const;
 
 function confirmBody(details: GuestDetails, locale: string, source?: ReservationSource) {
+  const publicSource = source ? PublicReservationSourceSchema.safeParse(source) : null;
   return {
     guestName: details.name,
     guestEmail: details.email || undefined,
     guestPhone: details.phone || undefined,
     notes: details.notes || undefined,
+    ...(details.occasion ? { occasion: details.occasion } : {}),
+    ...(details.seatingPreference ? { seatingPreference: details.seatingPreference } : {}),
     locale,
-    ...(source ? { source } : {}),
+    ...(publicSource?.success ? { source: publicSource.data } : {}),
   };
 }
 
@@ -341,6 +352,8 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
           ...state.data,
           selectedSlot: null,
           hold: null,
+          paymentIntentSecret: null,
+          depositRequired: action.depositRequired,
           slotsLoading: true,
           slotsError: null,
           holdError: null,
@@ -361,6 +374,8 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
           waitlistTimes: [],
           selectedWaitlistSlot: null,
           hold: null,
+          paymentIntentSecret: null,
+          depositRequired: action.depositRequired,
           closedMidBooking: null,
           tableChoice: null,
           selectedTableUpgradeFeeCents: null,
@@ -415,6 +430,7 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
         data: {
           ...state.data,
           hold: null,
+          paymentIntentSecret: null,
           selectedSlot: null,
           confirmLoading: false,
           confirmError: null,
@@ -444,6 +460,7 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
         data: {
           ...state.data,
           hold: action.hold,
+          paymentIntentSecret: null,
           selectedSlot: action.slot,
           holdLoading: false,
           holdError: null,
@@ -487,6 +504,7 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
           // a hold that no longer protects anything — payment and confirmation
           // both come after creation.
           hold: null,
+          paymentIntentSecret: null,
           reservation: action.reservation,
           manageToken: action.manageToken,
           confirmLoading: false,
@@ -509,6 +527,27 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
         },
       };
 
+    case "GO_TO_GUEST_DETAILS":
+      return {
+        step: "guest-details",
+        data: {
+          ...state.data,
+          confirmLoading: false,
+          confirmError: null,
+          depositRequired: action.depositRequired,
+          serverRequiresBaseDeposit: false,
+        },
+      };
+
+    case "SET_PAYMENT_INTENT_SECRET":
+      return {
+        ...state,
+        data: {
+          ...state.data,
+          paymentIntentSecret: { holdId: action.holdId, clientSecret: action.clientSecret },
+        },
+      };
+
     case "HOLD_EXTENDED":
       if (!state.data.hold) return state;
       return {
@@ -523,6 +562,7 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
           ...state.data,
           // The server turned the paid hold into this reservation, so the hold is consumed.
           hold: null,
+          paymentIntentSecret: null,
           reservation: action.reservation,
           manageToken: action.manageToken,
           depositPaymentIntentId: action.paymentIntentId,
@@ -575,6 +615,7 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
         data: {
           ...state.data,
           hold: null,
+          paymentIntentSecret: null,
           holdError: action.error,
           selectedTableUpgradeFeeCents: null,
           serverRequiresBaseDeposit: false,
@@ -663,6 +704,7 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
           selectedDate: action.hold.date,
           partySize: action.hold.partySize,
           hold: action.hold,
+          paymentIntentSecret: null,
           selectedSlot: action.slot,
           holdLoading: false,
           holdError: null,
@@ -695,6 +737,7 @@ export interface BookingFlowActions {
   setPartySize: (size: number) => void;
   goToTimeSlot: () => void;
   goToDateParty: () => void;
+  goToGuestDetails: () => void;
   selectSlotAndHold: (slot: TimeSlot) => Promise<void>;
   /** Hold the table picked on the Choose Your Table step; `null` is "Any table". */
   chooseTable: (tableId: string | null) => Promise<void>;
@@ -703,6 +746,8 @@ export interface BookingFlowActions {
   handleDepositSuccess: (paymentIntentId: string) => Promise<void>;
   /** The payment step started a payment, which extended the hold once to `expiresAt`. */
   handleHoldExtended: (expiresAt: string) => void;
+  /** Record the PaymentIntent clientSecret created for a hold so it survives step navigation. */
+  setPaymentIntentSecret: (holdId: string, clientSecret: string) => void;
   resetFlow: () => void;
   goToWaitlistJoin: () => void;
   handleWaitlistJoined: (result: WaitlistResult) => void;
@@ -944,7 +989,14 @@ export function useBookingFlow({
     if (holdId) {
       void releaseHold(holdId);
     }
-    dispatch({ type: "GO_TO_TIME_SLOT" });
+    dispatch({
+      type: "GO_TO_TIME_SLOT",
+      depositRequired: provisionalDepositRequired(
+        flowState.data.depositConfig,
+        venueSlug,
+        stripePublishableKey
+      ),
+    });
     if (!venueSlug) {
       dispatch({ type: "SET_SLOTS_ERROR", error: i18n.t("bookingWidget.errors.missingVenueSlug") });
       return;
@@ -954,15 +1006,57 @@ export function useBookingFlow({
       .catch((err: unknown) => {
         dispatch({ type: "SET_SLOTS_ERROR", error: describeApiError(err, i18n.t).detail });
       });
-  }, [flowState.data.hold, releaseHold, fetchSlots, venueSlug, i18n]);
+  }, [
+    flowState.data.hold,
+    flowState.data.depositConfig,
+    releaseHold,
+    fetchSlots,
+    venueSlug,
+    stripePublishableKey,
+    i18n,
+  ]);
 
   const goToDateParty = useCallback(() => {
     const holdId = flowState.data.hold?.id;
     if (holdId) {
       void releaseHold(holdId);
     }
-    dispatch({ type: "GO_TO_DATE_PARTY" });
-  }, [flowState.data.hold, releaseHold]);
+    dispatch({
+      type: "GO_TO_DATE_PARTY",
+      depositRequired: provisionalDepositRequired(
+        flowState.data.depositConfig,
+        venueSlug,
+        stripePublishableKey
+      ),
+    });
+  }, [
+    flowState.data.hold,
+    flowState.data.depositConfig,
+    releaseHold,
+    venueSlug,
+    stripePublishableKey,
+  ]);
+
+  const goToGuestDetails = useCallback(() => {
+    dispatch({
+      type: "GO_TO_GUEST_DETAILS",
+      depositRequired: provisionalDepositRequired(
+        flowState.data.depositConfig,
+        venueSlug,
+        stripePublishableKey,
+        flowState.data.selectedTableUpgradeFeeCents
+      ),
+    });
+  }, [
+    flowState.data.depositConfig,
+    flowState.data.selectedTableUpgradeFeeCents,
+    venueSlug,
+    stripePublishableKey,
+  ]);
+
+  const setPaymentIntentSecret = useCallback((holdId: string, clientSecret: string) => {
+    dispatch({ type: "SET_PAYMENT_INTENT_SECRET", holdId, clientSecret });
+  }, []);
 
   /** The venue's free tables that fit the party for `slot`; null when the step should be skipped. */
   const fetchTableChoices = useCallback(
@@ -1380,11 +1474,13 @@ export function useBookingFlow({
       setPartySize,
       goToTimeSlot,
       goToDateParty,
+      goToGuestDetails,
       selectSlotAndHold,
       chooseTable,
       confirmReservation,
       handleDepositSuccess,
       handleHoldExtended,
+      setPaymentIntentSecret,
       resetFlow,
       goToWaitlistJoin,
       handleWaitlistJoined,

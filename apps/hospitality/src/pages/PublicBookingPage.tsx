@@ -2,7 +2,7 @@ import { useRef, useEffect } from "react";
 import { useParams, useSearchParams, Link } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { ReservationSourceSchema, type ReservationSource } from "@mbe/types";
+import { PublicReservationSourceSchema, type ReservationSource } from "@mbe/types";
 import { EmptyState, Button, Text } from "@mattbutlerengineering/rialto";
 import {
   BookingWidget,
@@ -50,13 +50,14 @@ function PublicBookingPageContent() {
   const memberToken = searchParams.get("member") || undefined;
   const waitlistClaimToken = searchParams.get("waitlistClaim") || undefined;
   const rawSource = searchParams.get("src") ?? searchParams.get("source");
-  const parsedSource = rawSource ? ReservationSourceSchema.safeParse(rawSource) : null;
-  const bookingSource: ReservationSource = parsedSource?.success
-    ? parsedSource.data
-    : waitlistClaimToken
-      ? "waitlist_backfill"
-      : memberToken
-        ? "regulars_club"
+  const parsedSource = rawSource ? PublicReservationSourceSchema.safeParse(rawSource) : null;
+  // Verified token flows take precedence over untrusted ?src= query params (#12879).
+  const bookingSource: ReservationSource = waitlistClaimToken
+    ? "waitlist_backfill"
+    : memberToken
+      ? "regulars_club"
+      : parsedSource?.success
+        ? parsedSource.data
         : "direct";
   // Guests resolve the venue through the unauthenticated by-slug read
   // (getBySlug -> /api/v1/venues/by-slug/:slug), the endpoint dedicated to

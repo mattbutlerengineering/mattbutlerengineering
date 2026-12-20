@@ -155,8 +155,18 @@ describe("secret-scan hook wrapper", () => {
     expect(res.status).toBe(0);
   });
 
-  it("fails open (exit 0) on malformed stdin", () => {
-    const res = spawnSync("node", [HOOK], { input: "not-json{", encoding: "utf-8" });
+  it.each([
+    ["malformed JSON", "not-json{"],
+    ["truncated JSON", '{"tool_name":"Write","tool_input":{"content":'],
+    ["empty stdin", ""],
+  ])("fails closed (exit 2, typed BLOCK) on %s", (_label, input) => {
+    const res = spawnSync("node", [HOOK], { input, encoding: "utf-8" });
+    expect(res.status).toBe(2);
+    expect(res.stderr).toMatch(/^BLOCK: /);
+  });
+
+  it("exits 0 on a valid payload missing tool_input", () => {
+    const res = runHook({ tool_name: "Write" });
     expect(res.status).toBe(0);
   });
 });

@@ -120,6 +120,12 @@ interface CrossVenueVenueRow {
   currency_code: string;
   operating_hours: unknown;
   settings: unknown;
+  deposit_enabled?: boolean;
+  deposit_type?: DepositType | null;
+  deposit_amount_cents?: number | null;
+  free_cancellation_hours?: number | null;
+  late_cancellation_fee_percent?: number | null;
+  no_show_fee_percent?: number | null;
   created_at: Date;
   updated_at: Date;
   group_id: string | null;
@@ -156,6 +162,12 @@ function mapCrossVenueRow(row: CrossVenueVenueRow): Venue {
     currencyCode: row.currency_code,
     operatingHours: row.operating_hours,
     settings: row.settings,
+    depositEnabled: row.deposit_enabled,
+    depositType: row.deposit_type,
+    depositAmountCents: row.deposit_amount_cents,
+    freeCancellationHours: row.free_cancellation_hours,
+    lateCancellationFeePercent: row.late_cancellation_fee_percent,
+    noShowFeePercent: row.no_show_fee_percent,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   });
@@ -178,6 +190,12 @@ function mapPrismaVenue(venue: {
   operatingHours: unknown;
   settings: unknown;
   guestTableChoice?: boolean;
+  depositEnabled?: boolean;
+  depositType?: DepositType | null;
+  depositAmountCents?: number | null;
+  freeCancellationHours?: number | null;
+  lateCancellationFeePercent?: number | null;
+  noShowFeePercent?: number | null;
   createdAt: Date;
   updatedAt: Date;
 }): Venue {
@@ -192,6 +210,18 @@ function mapPrismaVenue(venue: {
     operatingHours: venue.operatingHours as Venue["operatingHours"],
     settings: venue.settings as Venue["settings"],
     ...(venue.guestTableChoice === undefined ? {} : { guestTableChoice: venue.guestTableChoice }),
+    ...(venue.depositEnabled === undefined ? {} : { depositEnabled: venue.depositEnabled }),
+    ...(venue.depositType === undefined ? {} : { depositType: venue.depositType }),
+    ...(venue.depositAmountCents === undefined
+      ? {}
+      : { depositAmountCents: venue.depositAmountCents }),
+    ...(venue.freeCancellationHours === undefined
+      ? {}
+      : { freeCancellationHours: venue.freeCancellationHours }),
+    ...(venue.lateCancellationFeePercent === undefined
+      ? {}
+      : { lateCancellationFeePercent: venue.lateCancellationFeePercent }),
+    ...(venue.noShowFeePercent === undefined ? {} : { noShowFeePercent: venue.noShowFeePercent }),
     createdAt: venue.createdAt.toISOString(),
     updatedAt: venue.updatedAt.toISOString(),
   };
@@ -659,10 +689,57 @@ export const venueService = {
         updateData.operatingHours = data.operatingHours as Prisma.InputJsonValue | undefined;
       }
       if (data.settings !== undefined) {
-        updateData.settings = data.settings as Prisma.InputJsonValue | undefined;
+        updateData.settings = (
+          data.autoWinBackEnabled !== undefined
+            ? { ...(data.settings ?? {}), autoWinBackEnabled: data.autoWinBackEnabled }
+            : data.settings
+        ) as Prisma.InputJsonValue | undefined;
       }
 
       if (data.guestTableChoice !== undefined) updateData.guestTableChoice = data.guestTableChoice;
+      if (data.depositEnabled !== undefined) updateData.depositEnabled = data.depositEnabled;
+      if (data.depositType !== undefined) updateData.depositType = data.depositType;
+      if (data.depositAmountCents !== undefined) {
+        updateData.depositAmountCents = data.depositAmountCents;
+      }
+      if (data.freeCancellationHours !== undefined) {
+        updateData.freeCancellationHours = data.freeCancellationHours;
+      }
+      if (data.lateCancellationFeePercent !== undefined) {
+        updateData.lateCancellationFeePercent = data.lateCancellationFeePercent;
+      }
+      if (data.noShowFeePercent !== undefined) updateData.noShowFeePercent = data.noShowFeePercent;
+
+      // Safe top-level autoWinBackEnabled merge (#12879): read-modify-write inside a
+      // venue-scoped transaction so toggling auto win-back never clobbers concurrent edits
+      // to settings.theme, settings.profile, settings.experiences, or settings.tonightNote.
+      if (data.autoWinBackEnabled !== undefined && data.settings === undefined) {
+        const mergedVenue = await inVenueTransaction(prisma, id, async (tx) => {
+          const existing = await tx.venue.findUnique({
+            where: { id },
+            select: { settings: true },
+          });
+          if (!existing) return null;
+          const stored: Prisma.JsonObject =
+            existing.settings &&
+            typeof existing.settings === "object" &&
+            !Array.isArray(existing.settings)
+              ? existing.settings
+              : {};
+          return tx.venue.update({
+            where: { id },
+            data: {
+              ...updateData,
+              settings: {
+                ...stored,
+                autoWinBackEnabled: data.autoWinBackEnabled,
+              },
+            },
+            include: { venueGroup: true },
+          });
+        });
+        return mergedVenue ? mapPrismaVenue(mergedVenue) : null;
+      }
 
       const venue = await prisma.venue.update({
         where: { id },

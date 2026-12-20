@@ -140,6 +140,7 @@ export function DatePartySelector({
   // a typed (or pasted) past date is still accepted, so canProceed must
   // reject it explicitly rather than trusting the browser.
   const isDateBeforeMin = selectedDate !== null && selectedDate < effectiveMinDate;
+  const showingEventRequestForm = Boolean(isOverflowSelected && api && venueSlug);
   const canProceed =
     selectedDate !== null &&
     !isDateBeforeMin &&
@@ -279,15 +280,17 @@ export function DatePartySelector({
         )}
       </div>
 
-      <Button
-        ref={findTimesRef}
-        variant="primary"
-        onClick={onNext}
-        disabled={!canProceed}
-        className={styles.ctaButton}
-      >
-        {t("bookingWidget.dateParty.findTimes")}
-      </Button>
+      {!showingEventRequestForm && (
+        <Button
+          ref={findTimesRef}
+          variant="primary"
+          onClick={onNext}
+          disabled={!canProceed}
+          className={styles.ctaButton}
+        >
+          {t("bookingWidget.dateParty.findTimes")}
+        </Button>
+      )}
       {!canProceed && !isOverflowSelected && (
         <p className={styles.ctaHint}>{t("bookingWidget.dateParty.dateHint")}</p>
       )}

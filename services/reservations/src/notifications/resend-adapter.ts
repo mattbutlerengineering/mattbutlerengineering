@@ -208,11 +208,12 @@ export class ResendNotificationAdapter implements NotificationPort {
     if (!this.resend) throw new EmailNotConfiguredError();
     const safeGuestName = escapeHtml(input.guestName);
     const safeVenueName = escapeHtml(input.venueName);
-    const bookAgainUrl = input.venueSlug
+    const rawBookAgainUrl = input.venueSlug
       ? buildVenueBookUrl(this.manageBaseUrl, input.venueSlug, "win_back")
       : null;
-    const bookAgainSection = bookAgainUrl
-      ? `<p><a href="${escapeHtml(bookAgainUrl)}">Book again at ${safeVenueName}</a></p>`
+    const safeBookAgainUrl = rawBookAgainUrl ? sanitizeUrl(rawBookAgainUrl) : null;
+    const bookAgainSection = safeBookAgainUrl
+      ? `<p><a href="${escapeHtml(safeBookAgainUrl)}">Book again at ${safeVenueName}</a></p>`
       : "";
     await this.send(
       {
@@ -263,11 +264,12 @@ export class ResendNotificationAdapter implements NotificationPort {
       ? `<p><a href="${escapeHtml(safeFeedbackUrl)}">Share your feedback</a> — it helps us improve.</p>`
       : "";
 
-    const bookAgainUrl = venueSlug
+    const rawBookAgainUrl = venueSlug
       ? buildVenueBookUrl(brand.manageBaseUrl, venueSlug, "direct")
       : null;
-    const bookAgainSection = bookAgainUrl
-      ? `<p><a href="${escapeHtml(bookAgainUrl)}">Book again at ${safeVenueName}</a></p>`
+    const safeBookAgainUrl = rawBookAgainUrl ? sanitizeUrl(rawBookAgainUrl) : null;
+    const bookAgainSection = safeBookAgainUrl
+      ? `<p><a href="${escapeHtml(safeBookAgainUrl)}">Book again at ${safeVenueName}</a></p>`
       : "";
 
     const html = `<!DOCTYPE html>

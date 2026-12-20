@@ -153,7 +153,7 @@ export const MAX_BOOKING_EXPERIENCES = 12;
  * e.g. a tasting menu, chef's counter, or patio seating with optional prepayment in cents.
  */
 export const BookingExperienceSchema = z.object({
-  id: z.string().min(1).max(64),
+  id: z.string().trim().min(1).max(64),
   name: z.string().trim().min(1).max(BOOKING_EXPERIENCE_NAME_MAX_LENGTH),
   description: z.string().trim().max(BOOKING_EXPERIENCE_DESCRIPTION_MAX_LENGTH).optional(),
   prepayCents: z.number().int().min(0).max(2_147_483_647).optional(),
@@ -164,7 +164,10 @@ export type BookingExperience = z.infer<typeof BookingExperienceSchema>;
 
 export const BookingExperiencesSchema = z
   .array(BookingExperienceSchema)
-  .max(MAX_BOOKING_EXPERIENCES);
+  .max(MAX_BOOKING_EXPERIENCES)
+  .refine((items) => new Set(items.map((item) => item.id)).size === items.length, {
+    message: "Experience IDs must be unique",
+  });
 
 /**
  * Projects stored `settings.experiences` to active guest-visible experiences.
@@ -182,6 +185,14 @@ export const VenueGroupSchema = z.object({
   settings: z.record(z.string(), z.unknown()).nullable(),
   createdAt: z.string(),
 });
+
+/**
+ * Mirrors the Prisma `DepositType` enum. Exported under this name so the
+ * prisma-enum-drift guard (scripts/prisma-enum-drift.mjs) pairs it with the
+ * database enum — the inline copy it replaces was invisible to that check
+ * and drifted silently by construction (#7310).
+ */
+export const DepositTypeSchema = z.enum(["flat", "per_person"]);
 
 export const VenueSchema = z.object({
   id: z.string(),
@@ -205,6 +216,12 @@ export const VenueSchema = z.object({
   settings: z.record(z.string(), z.unknown()).nullable(),
   /** Guests may pick a specific table while booking. Absent means off. */
   guestTableChoice: z.boolean().optional(),
+  depositEnabled: z.boolean().optional(),
+  depositType: DepositTypeSchema.nullable().optional(),
+  depositAmountCents: z.number().int().nullable().optional(),
+  freeCancellationHours: z.number().int().nullable().optional(),
+  lateCancellationFeePercent: z.number().int().nullable().optional(),
+  noShowFeePercent: z.number().int().nullable().optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
 });
@@ -224,14 +241,6 @@ export const PublicVenueSchema = z.object({
   settings: z.object({ maxPartySize: z.number().optional() }).nullable().optional(),
   phone: z.string().optional(),
 });
-
-/**
- * Mirrors the Prisma `DepositType` enum. Exported under this name so the
- * prisma-enum-drift guard (scripts/prisma-enum-drift.mjs) pairs it with the
- * database enum — the inline copy it replaces was invisible to that check
- * and drifted silently by construction (#7310).
- */
-export const DepositTypeSchema = z.enum(["flat", "per_person"]);
 
 export const PublicVenueDepositSchema = z.object({
   enabled: z.boolean(),

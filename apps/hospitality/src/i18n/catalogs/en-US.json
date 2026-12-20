@@ -953,7 +953,8 @@
       "sendWinBack": "Send win-back",
       "sendWinBackTo": "Send win-back to {{name}}",
       "autoWinBackLabel": "Auto win-back",
-      "autoWinBackHint": "Automatically reach out to opted-in lapsing regulars with a direct booking link (respects opt-outs and 7-day cooldown)."
+      "autoWinBackHint": "Automatically reach out to opted-in lapsing regulars with a direct booking link (respects opt-outs and 7-day cooldown).",
+      "autoWinBackSaved": "Auto win-back updated"
     },
     "turnedAway": {
       "title": "Turned away",
@@ -1793,6 +1794,7 @@
       "cardDetails": "Card Details",
       "processing": "Processing...",
       "authorize": "Authorize {{amount}}",
+      "cancel": "Cancel",
       "errorTitle": "Payment didn't go through",
       "sessionExpired": "Your booking session has expired. Please start your booking again.",
       "failed": "Payment failed"
@@ -1815,6 +1817,7 @@
       "cancellationPolicy": "Cancellation Policy",
       "contactLine": "No confirmation email or text is sent for this booking, so save these details. The venue has {{contact}} on your reservation.",
       "cancel": "Cancel Reservation",
+      "manage": "Manage Reservation",
       "another": "Make Another Reservation",
       "checking": "Checking your reservation…",
       "cancelledStamp": "Cancelled",
@@ -3893,6 +3896,46 @@
       "pacingMinutes": "Window (minutes)",
       "pacingMinutesDefault": "Seating interval",
       "pacingMinutesHint": "Leave empty to use your seating interval."
+    },
+    "depositPolicy": {
+      "title": "Deposits & No-Show Protection",
+      "description": "Require a card hold to reduce no-shows and late cancellations.",
+      "enableLabel": "Require a deposit for online bookings",
+      "presetsLabel": "Quick presets",
+      "presets": {
+        "noDeposit": "No Deposit",
+        "noDepositSummary": "Book without a card",
+        "standardPeak": "Standard Peak Protection",
+        "standardPeakSummary": "{{amount}}/person · 24h free cancel · 50% late · 100% no-show",
+        "flatHold": "Flat Table Hold",
+        "flatHoldSummary": "{{amount}} flat · 24h free cancel · 100% late & no-show"
+      },
+      "depositType": "Deposit type",
+      "typePerPerson": "Per person",
+      "typeFlat": "Flat per booking",
+      "amount": "Deposit amount ({{currency}})",
+      "amountHint": "Minimum {{min}} when deposits are enabled.",
+      "freeCancellationHours": "Free cancellation window (hours before)",
+      "freeCancellationHoursHint": "0 to 168 hours before the reservation.",
+      "lateCancellationFeePercent": "Late cancellation fee (%)",
+      "lateCancellationFeePercentHint": "Percentage of the deposit kept if cancelled after the free window (0–100%).",
+      "noShowFeePercent": "No-show fee (%)",
+      "noShowFeePercentHint": "Percentage of the deposit kept if the party does not arrive (0–100%).",
+      "invalid": {
+        "amount": "Enter at least {{min}} when deposits are enabled.",
+        "freeCancellationHours": "Use a whole number of hours from 0 to 168.",
+        "lateCancellationFeePercent": "Use a whole number from 0 to 100.",
+        "noShowFeePercent": "Use a whole number from 0 to 100."
+      },
+      "previewHeading": "What guests will see",
+      "previewDisabled": "No deposit required. Guests can book online without entering a card.",
+      "previewPerPerson": "A {{amount}} per-person deposit hold is required to book. Free cancellation up to {{hours}} hours before; {{latePercent}}% fee for late cancellations; {{noShowPercent}}% fee for no-shows.",
+      "previewFlat": "A {{amount}} flat deposit hold is required to book. Free cancellation up to {{hours}} hours before; {{latePercent}}% fee for late cancellations; {{noShowPercent}}% fee for no-shows.",
+      "previewPerPersonNoFree": "A {{amount}} per-person deposit hold is required to book. {{latePercent}}% fee for cancellations; {{noShowPercent}}% fee for no-shows.",
+      "previewFlatNoFree": "A {{amount}} flat deposit hold is required to book. {{latePercent}}% fee for cancellations; {{noShowPercent}}% fee for no-shows.",
+      "save": "Save deposit policy",
+      "saved": "Deposit policy saved",
+      "saveError": "Couldn't save deposit policy"
     },
     "holidayNudge": {
       "line": "{{name}} is {{date}} and isn't planned yet.",

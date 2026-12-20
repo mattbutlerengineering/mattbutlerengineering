@@ -979,7 +979,8 @@
       "sendWinBack": "Envoyer une invitation de retour",
       "sendWinBackTo": "Envoyer une invitation de retour à {{name}}",
       "autoWinBackLabel": "Reconquête automatique",
-      "autoWinBackHint": "Contacte automatiquement les habitués inactifs abonnés avec un lien de réservation direct (respecte les désabonnements et un délai de 7 jours)."
+      "autoWinBackHint": "Contacte automatiquement les habitués inactifs abonnés avec un lien de réservation direct (respecte les désabonnements et un délai de 7 jours).",
+      "autoWinBackSaved": "Reconquête automatique mise à jour"
     },
     "turnedAway": {
       "title": "Clients refusés",
@@ -1837,6 +1838,7 @@
       "cardDetails": "Renseignements de la carte",
       "processing": "Traitement...",
       "authorize": "Autoriser {{amount}}",
+      "cancel": "Annuler",
       "errorTitle": "Le paiement n’a pas abouti",
       "sessionExpired": "Votre session de réservation a expiré. Veuillez recommencer votre réservation.",
       "failed": "Le paiement a échoué"
@@ -1860,6 +1862,7 @@
       "cancellationPolicy": "Politique d’annulation",
       "contactLine": "Aucun courriel ni texto de confirmation n’est envoyé pour cette réservation, alors conservez ces détails. L’établissement a {{contact}} à votre réservation.",
       "cancel": "Annuler la réservation",
+      "manage": "Gérer la réservation",
       "another": "Faire une autre réservation",
       "checking": "Vérification de votre réservation…",
       "cancelledStamp": "Annulée",
@@ -4003,6 +4006,46 @@
       "pacingMinutes": "Plage (minutes)",
       "pacingMinutesDefault": "Intervalle de service",
       "pacingMinutesHint": "Laissez vide pour utiliser votre intervalle de service."
+    },
+    "depositPolicy": {
+      "title": "Dépôts et protection contre les absences",
+      "description": "Exigez une retenue sur carte pour réduire les absences et les annulations tardives.",
+      "enableLabel": "Exiger un dépôt pour les réservations en ligne",
+      "presetsLabel": "Préréglages rapides",
+      "presets": {
+        "noDeposit": "Sans dépôt",
+        "noDepositSummary": "Réserver sans carte",
+        "standardPeak": "Protection standard aux heures de pointe",
+        "standardPeakSummary": "{{amount}}/personne · 24 h gratuit · 50 % tardive · 100 % absence",
+        "flatHold": "Retenue fixe par table",
+        "flatHoldSummary": "{{amount}} fixe · 24 h gratuit · 100 % tardive et absence"
+      },
+      "depositType": "Type de dépôt",
+      "typePerPerson": "Par personne",
+      "typeFlat": "Fixe par réservation",
+      "amount": "Montant du dépôt ({{currency}})",
+      "amountHint": "Minimum {{min}} lorsque les dépôts sont activés.",
+      "freeCancellationHours": "Délai d’annulation gratuite (heures avant)",
+      "freeCancellationHoursHint": "De 0 à 168 heures avant la réservation.",
+      "lateCancellationFeePercent": "Frais d’annulation tardive (%)",
+      "lateCancellationFeePercentHint": "Pourcentage du dépôt retenu en cas d’annulation tardive (0 à 100 %).",
+      "noShowFeePercent": "Frais d’absence (%)",
+      "noShowFeePercentHint": "Pourcentage du dépôt retenu si le groupe ne se présente pas (0 à 100 %).",
+      "invalid": {
+        "amount": "Entrez au moins {{min}} lorsque les dépôts sont activés.",
+        "freeCancellationHours": "Indiquez un nombre entier d’heures entre 0 et 168.",
+        "lateCancellationFeePercent": "Indiquez un nombre entier entre 0 et 100.",
+        "noShowFeePercent": "Indiquez un nombre entier entre 0 et 100."
+      },
+      "previewHeading": "Ce que les clients verront",
+      "previewDisabled": "Aucun dépôt requis. Les clients peuvent réserver en ligne sans saisir de carte.",
+      "previewPerPerson": "Une retenue de {{amount}} par personne est requise pour réserver. Annulation gratuite jusqu’à {{hours}} heures avant ; frais de {{latePercent}} % pour annulation tardive ; frais de {{noShowPercent}} % en cas d’absence.",
+      "previewFlat": "Une retenue fixe de {{amount}} est requise pour réserver. Annulation gratuite jusqu’à {{hours}} heures avant ; frais de {{latePercent}} % pour annulation tardive ; frais de {{noShowPercent}} % en cas d’absence.",
+      "previewPerPersonNoFree": "Une retenue de {{amount}} par personne est requise pour réserver. Frais de {{latePercent}} % pour annulation ; frais de {{noShowPercent}} % en cas d’absence.",
+      "previewFlatNoFree": "Une retenue fixe de {{amount}} est requise pour réserver. Frais de {{latePercent}} % pour annulation ; frais de {{noShowPercent}} % en cas d’absence.",
+      "save": "Enregistrer la politique de dépôt",
+      "saved": "Politique de dépôt enregistrée",
+      "saveError": "Impossible d’enregistrer la politique de dépôt"
     },
     "holidayNudge": {
       "line": "{{name}} tombe le {{date}} et n’est pas encore planifié.",

@@ -1,5 +1,5 @@
 import type { FastifyPluginAsync } from "fastify";
-import type { ApiResponse, ProblemDetails, Reservation, ReservationSource } from "@mbe/types";
+import type { ApiResponse, ProblemDetails, PublicReservationSource, Reservation } from "@mbe/types";
 import { AppError, publicReservationBodyJsonSchema, resolveGuestNoticeLocale } from "@mbe/types";
 import { createHmac } from "crypto";
 import { secureCompareHex } from "../lib/secure-compare.js";
@@ -85,7 +85,7 @@ export const publicReservationRoutes: FastifyPluginAsync = async (fastify) => {
       guestPhone?: string;
       specialRequests?: string;
       locale?: string;
-      source?: ReservationSource;
+      source?: PublicReservationSource;
     };
     Reply: ApiResponse<PublicReservationResponse> | ProblemDetails;
   }>(

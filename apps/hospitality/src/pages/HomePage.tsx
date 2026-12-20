@@ -1,10 +1,10 @@
 import { useVenueFormat } from "../hooks/useVenueFormat.js";
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 import { useAuth } from "@mbe/auth/react";
-import { Button, NeonSign, Skeleton, SkeletonGroup } from "@mattbutlerengineering/rialto";
+import { Button, NeonSign, Skeleton, SkeletonGroup, useToast } from "@mattbutlerengineering/rialto";
 import { PageHeader } from "../components/PageHeader";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner";
 import { describeApiError } from "../lib/describe-api-error.js";
@@ -80,7 +80,9 @@ function StatsLoading() {
 
 export function HomePage() {
   const { t } = useTranslation();
+  const { toast } = useToast();
   const { user } = useAuth();
+  const [autoWinBackError, setAutoWinBackError] = useState<string | null>(null);
   const navigate = useNavigate();
   const { reservations, stats, isLoading, error, refetch } = useDashboardStatsQuery();
   const loadFailure = error ? describeApiError(error) : null;
@@ -131,19 +133,20 @@ export function HomePage() {
 
   const canManageAutoWinBack = Boolean(selectedVenueId && venueTeam.data?.viewerRole === "manager");
   const handleToggleAutoWinBack = useCallback(
-    (enabled: boolean) => {
+    async (enabled: boolean) => {
       if (!selectedVenueId) return;
-      updateVenue.mutate({
-        venueId: selectedVenueId,
-        data: {
-          settings: {
-            ...(selectedVenue?.settings ?? {}),
-            autoWinBackEnabled: enabled,
-          },
-        },
-      });
+      setAutoWinBackError(null);
+      try {
+        await updateVenue.mutateAsync({
+          venueId: selectedVenueId,
+          data: { autoWinBackEnabled: enabled },
+        });
+        toast({ title: t("home.lapsing.autoWinBackSaved"), variant: "success" });
+      } catch (err) {
+        setAutoWinBackError(describeApiError(err).detail);
+      }
     },
-    [selectedVenueId, selectedVenue?.settings, updateVenue]
+    [selectedVenueId, updateVenue, toast, t]
   );
 
   return (
@@ -211,7 +214,12 @@ export function HomePage() {
               onSendWinBack={handleSendWinBack}
               autoWinBackEnabled={Boolean(selectedVenue?.settings?.autoWinBackEnabled)}
               autoWinBackSaving={updateVenue.isPending}
-              onToggleAutoWinBack={canManageAutoWinBack ? handleToggleAutoWinBack : undefined}
+              autoWinBackError={autoWinBackError}
+              onToggleAutoWinBack={
+                canManageAutoWinBack
+                  ? (enabled) => void handleToggleAutoWinBack(enabled)
+                  : undefined
+              }
             />
           )}
           {sendWinBackFailure && (

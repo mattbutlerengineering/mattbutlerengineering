@@ -47,6 +47,12 @@ export interface Venue {
   settings: VenueSettings | null;
   /** Guests may pick a specific table while booking. Absent means off. */
   guestTableChoice?: boolean;
+  depositEnabled?: boolean;
+  depositType?: DepositType | null;
+  depositAmountCents?: number | null;
+  freeCancellationHours?: number | null;
+  lateCancellationFeePercent?: number | null;
+  noShowFeePercent?: number | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -172,6 +178,14 @@ export interface UpdateVenueRequest {
   operatingHours?: OperatingHours | null;
   settings?: VenueSettings | null;
   guestTableChoice?: boolean;
+  /** Safe top-level toggle merged into `settings.autoWinBackEnabled` without clobbering sibling settings (#12879). */
+  autoWinBackEnabled?: boolean;
+  depositEnabled?: boolean;
+  depositType?: DepositType | null;
+  depositAmountCents?: number | null;
+  freeCancellationHours?: number | null;
+  lateCancellationFeePercent?: number | null;
+  noShowFeePercent?: number | null;
 }
 
 /**

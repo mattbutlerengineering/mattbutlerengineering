@@ -28,6 +28,7 @@ export type { TableFeature } from "./table.js";
 export type {
   ReservationStatus,
   ReservationSource,
+  PublicReservationSource,
   DepositStatus,
   Deposit,
   Table,
@@ -43,7 +44,11 @@ export type {
   UpdateTableStatusRequest,
   WalkInRequest,
 } from "./reservation.js";
-export { TABLE_VALID_TRANSITIONS, RESERVATION_SOURCES } from "./reservation.js";
+export {
+  TABLE_VALID_TRANSITIONS,
+  RESERVATION_SOURCES,
+  PUBLIC_RESERVATION_SOURCES,
+} from "./reservation.js";
 
 // Venue types
 export type {

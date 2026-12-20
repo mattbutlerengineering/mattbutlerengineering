@@ -366,6 +366,14 @@ export function BookingWidget({
             stripePublishableKey={stripePublishableKey}
             onSuccess={actions.handleDepositSuccess}
             onHoldExtended={actions.handleHoldExtended}
+            existingClientSecret={
+              data.paymentIntentSecret?.holdId === data.hold.id
+                ? data.paymentIntentSecret.clientSecret
+                : null
+            }
+            onIntentCreated={actions.setPaymentIntentSecret}
+            onBack={actions.goToGuestDetails}
+            onCancel={actions.goToDateParty}
             finalizing={data.confirmLoading}
             finalizeError={data.confirmError}
           />

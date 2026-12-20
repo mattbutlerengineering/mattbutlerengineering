@@ -241,15 +241,13 @@ export function NightSummaryPage() {
               {dateLabel}
             </Heading>
             <NightFigures summary={summary} locale={fmt.locale} />
-            {summary.attribution &&
-              (summary.attribution.bySource.length > 0 ||
-                summary.attribution.totalDepositCents > 0) && (
-                <NightAttribution
-                  attribution={summary.attribution}
-                  locale={fmt.locale}
-                  formatMoney={fmt.formatMoney}
-                />
-              )}
+            {summary.attribution && summary.attribution.bySource.length > 0 && (
+              <NightAttribution
+                attribution={summary.attribution}
+                locale={fmt.locale}
+                formatMoney={fmt.formatMoney}
+              />
+            )}
           </div>
         </PaperReceipt>
       )}

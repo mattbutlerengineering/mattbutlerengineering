@@ -544,9 +544,31 @@ describe("dispatchAutoWinBacksForVenue (#12879)", () => {
     expect(port.sendWinBack).not.toHaveBeenCalled();
   });
 
-  it("dispatches email + SMS fallback when opted in, respecting unsubscribed, cooldown, and per-run cap", async () => {
+  it("dispatches email + SMS fallback when opted in, respecting unsubscribed, cooldown, and send-attempt cap", async () => {
     const now = new Date("2026-12-20T12:00:00Z");
     const guests = [
+      {
+        id: "g-unsub",
+        venueId: "v1",
+        name: "Cara",
+        email: "cara@example.com",
+        phone: null,
+        communicationPreference: "both",
+        unsubscribed: true,
+        visitCount: 4,
+        noShowCount: 0,
+      },
+      {
+        id: "g-cool",
+        venueId: "v1",
+        name: "Dan",
+        email: "dan@example.com",
+        phone: null,
+        communicationPreference: "both",
+        unsubscribed: false,
+        visitCount: 4,
+        noShowCount: 0,
+      },
       {
         id: "g-email",
         venueId: "v1",
@@ -570,29 +592,18 @@ describe("dispatchAutoWinBacksForVenue (#12879)", () => {
         noShowCount: 0,
       },
       {
-        id: "g-unsub",
+        id: "g-capped-out",
         venueId: "v1",
-        name: "Cara",
-        email: "cara@example.com",
-        phone: null,
-        communicationPreference: "both",
-        unsubscribed: true,
-        visitCount: 4,
-        noShowCount: 0,
-      },
-      {
-        id: "g-cool",
-        venueId: "v1",
-        name: "Dan",
-        email: "dan@example.com",
+        name: "Eve",
+        email: "eve@example.com",
         phone: null,
         communicationPreference: "both",
         unsubscribed: false,
-        visitCount: 4,
+        visitCount: 5,
         noShowCount: 0,
       },
     ];
-    const { client, guestFindMany } = makeAutoPrisma(
+    const { client } = makeAutoPrisma(
       { name: "The Oak Table", slug: "the-oak-table", settings: { autoWinBackEnabled: true } },
       guests
     );
@@ -614,23 +625,19 @@ describe("dispatchAutoWinBacksForVenue (#12879)", () => {
       client,
       "v1",
       [
-        makeLapsing("g-email"),
-        makeLapsing("g-phone"),
         makeLapsing("g-unsub"),
         makeLapsing("g-cool"),
+        makeLapsing("g-email"),
+        makeLapsing("g-phone"),
         makeLapsing("g-capped-out"),
       ],
       port,
       makeLogger(),
-      { maxPerRun: 4, winBackDeps: { claim, markSent, release: vi.fn(), now: () => now } }
+      { maxPerRun: 2, winBackDeps: { claim, markSent, release: vi.fn(), now: () => now } }
     );
 
-    // Per-run cap only loaded first 4 candidate IDs
-    expect(guestFindMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: { venueId: "v1", id: { in: ["g-email", "g-phone", "g-unsub", "g-cool"] } },
-      })
-    );
+    // Skipped (g-unsub) and cooldown (g-cool) do NOT consume the 2-send budget, so g-email and g-phone
+    // both send while g-capped-out is stopped by maxPerRun: 2.
     expect(result).toEqual({
       enabled: true,
       sent: 2,
