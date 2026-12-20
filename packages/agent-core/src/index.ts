@@ -462,6 +462,7 @@ export type {
 
 // Reviewer contract (multi-agent quality gates)
 export type {
+  PatchOnlySecurityReviewInput,
   ReviewInput,
   ReviewIssue,
   ReviewIssueCategory,
@@ -472,7 +473,12 @@ export type {
   ReviewRetryPolicy,
 } from "./reviewer-contract.js";
 
-export { PASS_THRESHOLD, DEFAULT_REVIEW_RETRY_POLICY } from "./reviewer-contract.js";
+export {
+  PASS_THRESHOLD,
+  DEFAULT_REVIEW_RETRY_POLICY,
+  PATCH_ONLY_SECURITY_FORBIDDEN_FIELDS,
+  buildPatchOnlySecurityReviewInput,
+} from "./reviewer-contract.js";
 
 // The Reviewer itself is a Claude Code sub-agent, declared at
 // .claude/agents/reviewer.md and dispatched by implement-queue's merge train.

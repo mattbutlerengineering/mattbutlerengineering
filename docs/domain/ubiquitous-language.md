@@ -230,7 +230,7 @@ Context covers `packages/agent-core`, `services/agent`, `apps/gen`, `tools/` (mb
 
 **Default model:** haiku (fast + cheap; sonnet for security-sensitive changes — see the `reviewers` hook in `.claude/implement-queue.md`)
 
-**Named diff-matched reviewers:** `migration-reviewer`, `adr-compliance-reviewer`, `dependency-update-reviewer`, `stripe-flow-reviewer`, `generated-artifact-determinism-reviewer` (source: `packages/agent-core/src/pr-risk-classifier.ts`)
+**Named diff-matched reviewers:** `patch-only-security-reviewer`, `migration-reviewer`, `adr-compliance-reviewer`, `dependency-update-reviewer`, `stripe-flow-reviewer`, `generated-artifact-determinism-reviewer` (source: `packages/agent-core/src/pr-risk-classifier.ts`)
 
 **Synonyms to avoid:** _judge_, _evaluator_ (evaluator is a separate `success-evaluator.ts` concept) — use **Reviewer** for the pre-PR gate role.
 
