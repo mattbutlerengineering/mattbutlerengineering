@@ -1,0 +1,87 @@
+import { z } from "zod";
+import { isValidGuestPhone } from "./guest-phone.js";
+import { ReservationHoldSchema } from "./reservation.js";
+
+/** Longest guest name accepted when creating a date-specific slot alert. */
+export const SLOT_ALERT_GUEST_NAME_MAX_LENGTH = 200;
+
+/** Longest guest email accepted when creating a date-specific slot alert. */
+export const SLOT_ALERT_GUEST_EMAIL_MAX_LENGTH = 254;
+
+/** Longest guest phone accepted when creating a date-specific slot alert. */
+export const SLOT_ALERT_GUEST_PHONE_MAX_LENGTH = 40;
+
+/** Maximum party size accepted for a slot alert. */
+export const SLOT_ALERT_MAX_PARTY_SIZE = 50;
+
+export const SlotAlertStatusSchema = z.enum([
+  "WAITING",
+  "NOTIFIED",
+  "CLAIMED",
+  "EXPIRED",
+  "CANCELLED",
+]);
+
+function isRealCalendarDate(value: string): boolean {
+  const parts = value.split("-").map(Number);
+  const year = parts[0];
+  const month = parts[1];
+  const day = parts[2];
+  if (year === undefined || month === undefined || day === undefined) return false;
+  const candidate = new Date(Date.UTC(year, month - 1, day));
+  return (
+    candidate.getUTCFullYear() === year &&
+    candidate.getUTCMonth() === month - 1 &&
+    candidate.getUTCDate() === day
+  );
+}
+
+export const CreateSlotAlertBodySchema = z
+  .object({
+    date: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/, "Date must be in YYYY-MM-DD format")
+      .refine(isRealCalendarDate, "Date must be a valid calendar date"),
+    windowStartMin: z.number().int().min(0).max(1439),
+    windowEndMin: z.number().int().min(1).max(1440),
+    partySize: z.number().int().min(1).max(SLOT_ALERT_MAX_PARTY_SIZE),
+    guestName: z.string().trim().min(1).max(SLOT_ALERT_GUEST_NAME_MAX_LENGTH),
+    guestPhone: z
+      .string()
+      .trim()
+      .min(1)
+      .max(SLOT_ALERT_GUEST_PHONE_MAX_LENGTH)
+      .refine(isValidGuestPhone, "Invalid phone number")
+      .optional(),
+    guestEmail: z.string().trim().email().max(SLOT_ALERT_GUEST_EMAIL_MAX_LENGTH).optional(),
+  })
+  .refine((data) => data.windowStartMin < data.windowEndMin, {
+    message: "windowStartMin must be less than windowEndMin",
+    path: ["windowEndMin"],
+  })
+  .refine((data) => Boolean(data.guestEmail?.trim() || data.guestPhone?.trim()), {
+    message: "At least one of guestEmail or guestPhone is required",
+    path: ["guestEmail"],
+  });
+
+export const SlotAlertResponseSchema = z.object({
+  id: z.string(),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  windowStartMin: z.number().int().min(0).max(1439),
+  windowEndMin: z.number().int().min(1).max(1440),
+  partySize: z.number().int().min(1),
+  status: SlotAlertStatusSchema,
+  createdAt: z.string(),
+});
+
+export const ClaimSlotAlertResponseSchema = z.object({
+  alertId: z.string(),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  partySize: z.number().int().min(1),
+  expiresAt: z.string(),
+  hold: ReservationHoldSchema,
+  sessionId: z.string(),
+  guestName: z.string(),
+  guestEmail: z.string().nullable(),
+  guestPhone: z.string().nullable(),
+});

@@ -37,6 +37,7 @@ import { publicReservationRoutes } from "./routes/public-reservations.js";
 import { publicGuestRecognitionRoutes } from "./routes/public-guest-recognition.js";
 import { publicWaitlistRoutes } from "./routes/public-waitlist.js";
 import { publicTimeWaitlistRoutes } from "./routes/public-time-waitlist.js";
+import { publicSlotAlertRoutes } from "./routes/public-slot-alerts.js";
 import { eventRequestRoutes } from "./routes/event-requests.js";
 import { publicEventRequestRoutes } from "./routes/public-event-requests.js";
 import { confirmAttendanceRoutes } from "./routes/confirm-attendance.js";
@@ -64,6 +65,7 @@ import {
   type WaitlistNotifier,
 } from "./services/waitlist-notifier.js";
 import { createDefaultTimeWaitlistService } from "./services/time-waitlist.js";
+import { createDefaultSlotAlertService } from "./services/slot-alert-backfill.js";
 import { runWithVenueContext } from "./services/venue-context-store.js";
 import { JOB_TYPES } from "./jobs/index.js";
 import { JobQueueUnavailableError } from "./services/notifier-runtime.js";
@@ -369,11 +371,20 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
       },
     });
 
+  const slotAlertService =
+    options.services?.slotAlertService ??
+    createDefaultSlotAlertService({
+      dispatcher: notificationPort,
+      smsAdapter: notifierRuntime.smsAdapter,
+      claimBaseUrl: resolveManageBaseUrl(process.env),
+    });
+
   // The closure and Tonight verbs join below, once their effects exist.
   const baseServices = {
     ...defaultDomainServices,
     ...options.services,
     timeWaitlistService,
+    slotAlertService,
     depositService: options.services?.depositService ?? new DepositService(payments),
     closureNoticeService:
       options.services?.closureNoticeService ??
@@ -410,6 +421,16 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
           serviceDate
         );
       }),
+    onCancelledBackfill: (reservation) =>
+      reservation.venueId
+        ? runWithVenueContext(reservation.venueId, () =>
+            baseServices.slotAlertService.backfillCancelledReservation(reservation)
+          )
+        : Promise.resolve(),
+    onHoldConfirmed: ({ venueId, holdId }) =>
+      runWithVenueContext(venueId, () =>
+        baseServices.slotAlertService.markClaimedByHoldId(venueId, holdId)
+      ),
   });
   fastify.decorate("transitions", transitions);
 
@@ -502,6 +523,7 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
   });
   await fastify.register(publicWaitlistRoutes, { prefix: "/public/v1/venues" });
   await fastify.register(publicTimeWaitlistRoutes, { prefix: "/public/v1/venues" });
+  await fastify.register(publicSlotAlertRoutes, { prefix: "/public/v1/venues" });
   await fastify.register(publicEventRequestRoutes, { prefix: "/public/v1/venues" });
   await fastify.register(confirmAttendanceRoutes);
   await fastify.register(manageReservationRoutes);

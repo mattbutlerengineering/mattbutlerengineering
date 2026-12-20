@@ -11,6 +11,9 @@ import type {
   CreateDepositPaymentIntentRequest,
   DepositPaymentIntent,
   PublicMemberStatus,
+  CreateSlotAlertBody,
+  SlotAlertResponse,
+  ClaimSlotAlertResponse,
 } from "@mbe/types";
 import type { EventRequestBody, EventRequestResult } from "@mbe/types/schemas";
 import {
@@ -23,6 +26,8 @@ import {
   DepositPaymentIntentSchema,
   PublicMemberStatusSchema,
   EventRequestResultSchema,
+  SlotAlertResponseSchema,
+  ClaimSlotAlertResponseSchema,
 } from "@mbe/types";
 import { z } from "zod";
 import type { ApiClient } from "./client.js";
@@ -143,6 +148,24 @@ export class PublicVenueClient {
     return this.client.postOne<{ hold: ReservationHold; sessionId: string }>(
       `/public/v1/venues/${slug}/time-waitlist/claim`,
       { claimToken }
+    );
+  }
+
+  /** Subscribe to a date-specific cancellation backfill alert (#12877). */
+  async createSlotAlert(slug: string, data: CreateSlotAlertBody): Promise<SlotAlertResponse> {
+    return this.client.postOne<SlotAlertResponse>(
+      `/public/v1/venues/${slug}/slot-alerts`,
+      data,
+      SlotAlertResponseSchema
+    );
+  }
+
+  /** Validate a slot alert claim token and retrieve the pre-held reservation slot (#12877). */
+  async getSlotAlertClaim(slug: string, token: string): Promise<ClaimSlotAlertResponse> {
+    return this.client.getOne<ClaimSlotAlertResponse>(
+      `/public/v1/venues/${slug}/slot-alerts/claim/${encodeURIComponent(token)}`,
+      undefined,
+      ClaimSlotAlertResponseSchema
     );
   }
 

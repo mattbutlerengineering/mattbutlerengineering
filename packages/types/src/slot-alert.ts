@@ -1,0 +1,42 @@
+import type { ReservationHold } from "./availability.js";
+
+/** Lifecycle status of a date-specific slot alert (#12877). */
+export type SlotAlertStatus = "WAITING" | "NOTIFIED" | "CLAIMED" | "EXPIRED" | "CANCELLED";
+
+/** Request body for `POST /public/v1/venues/:slug/slot-alerts`. */
+export interface CreateSlotAlertBody {
+  /** Venue-local service date (`YYYY-MM-DD`). */
+  date: string;
+  /** Inclusive start of desired time window, in minutes since midnight (0..1439). */
+  windowStartMin: number;
+  /** Inclusive end of desired time window, in minutes since midnight (1..1440). */
+  windowEndMin: number;
+  partySize: number;
+  guestName: string;
+  guestPhone?: string;
+  guestEmail?: string;
+}
+
+/** Public response data for `POST /public/v1/venues/:slug/slot-alerts` (no guest PII). */
+export interface SlotAlertResponse {
+  id: string;
+  date: string;
+  windowStartMin: number;
+  windowEndMin: number;
+  partySize: number;
+  status: SlotAlertStatus;
+  createdAt: string;
+}
+
+/** Public response data for `GET /public/v1/venues/:slug/slot-alerts/claim/:token`. */
+export interface ClaimSlotAlertResponse {
+  alertId: string;
+  date: string;
+  partySize: number;
+  expiresAt: string;
+  hold: ReservationHold;
+  sessionId: string;
+  guestName: string;
+  guestEmail: string | null;
+  guestPhone: string | null;
+}

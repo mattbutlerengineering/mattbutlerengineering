@@ -10,6 +10,7 @@ import type {
   BookingPaused,
   TimeWaitlistEligibleSlot,
   TimeWaitlistJoinResult,
+  SlotAlertResponse,
 } from "@mbe/types";
 import { ApiClientError, type ManagedReservation, type PublicTableMapTable } from "@mbe/api-client";
 import type { BookingWidgetApiClient } from "./PaymentStep.js";
@@ -27,7 +28,9 @@ export type BookingStep =
   | "waitlist-join"
   | "waitlist-confirmation"
   | "time-waitlist-join"
-  | "time-waitlist-status";
+  | "time-waitlist-status"
+  | "slot-alert-join"
+  | "slot-alert-confirmation";
 
 export interface WaitlistResult {
   statusToken: string;
@@ -62,6 +65,9 @@ export interface BookingFlowData {
   timeWaitlistResult: TimeWaitlistJoinResult | null;
   waitlistClaimLoading: boolean;
   waitlistClaimError: string | null;
+  slotAlertResult: SlotAlertResponse | null;
+  slotAlertClaimBanner: { date: string; partySize: number; expiresAt: string } | null;
+  slotAlertClaimError: string | null;
   selectedSlot: TimeSlot | null;
   slotsLoading: boolean;
   slotsError: string | null;
@@ -203,6 +209,16 @@ type BookingFlowAction =
   | { type: "TIME_WAITLIST_CLAIM_START" }
   | { type: "TIME_WAITLIST_CLAIM_SUCCESS"; hold: ReservationHold; slot: TimeSlot }
   | { type: "TIME_WAITLIST_CLAIM_ERROR"; error: string }
+  | { type: "GO_TO_SLOT_ALERT_JOIN" }
+  | { type: "SLOT_ALERT_CREATED"; result: SlotAlertResponse }
+  | {
+      type: "SLOT_ALERT_CLAIM_SUCCESS";
+      hold: ReservationHold;
+      slot: TimeSlot;
+      guestDetails: GuestDetails;
+      expiresAt: string;
+    }
+  | { type: "SLOT_ALERT_CLAIM_ERROR"; error: string }
   | { type: "SET_GUEST_DETAILS"; details: GuestDetails };
 
 const INITIAL_DATA: BookingFlowData = {
@@ -215,6 +231,9 @@ const INITIAL_DATA: BookingFlowData = {
   timeWaitlistResult: null,
   waitlistClaimLoading: false,
   waitlistClaimError: null,
+  slotAlertResult: null,
+  slotAlertClaimBanner: null,
+  slotAlertClaimError: null,
   selectedSlot: null,
   slotsLoading: false,
   slotsError: null,
@@ -676,6 +695,47 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
         data: { ...state.data, waitlistClaimLoading: false, waitlistClaimError: action.error },
       };
 
+    case "GO_TO_SLOT_ALERT_JOIN":
+      return { ...state, step: "slot-alert-join" };
+
+    case "SLOT_ALERT_CREATED":
+      return {
+        step: "slot-alert-confirmation",
+        data: { ...state.data, slotAlertResult: action.result },
+      };
+
+    case "SLOT_ALERT_CLAIM_SUCCESS":
+      return {
+        step: "guest-details",
+        data: {
+          ...state.data,
+          selectedDate: action.hold.date,
+          partySize: action.hold.partySize,
+          hold: action.hold,
+          selectedSlot: action.slot,
+          holdLoading: false,
+          holdError: null,
+          tableChoice: null,
+          guestDetails: action.guestDetails,
+          slotAlertClaimBanner: {
+            date: action.hold.date,
+            partySize: action.hold.partySize,
+            expiresAt: action.expiresAt,
+          },
+          slotAlertClaimError: null,
+        },
+      };
+
+    case "SLOT_ALERT_CLAIM_ERROR":
+      return {
+        ...state,
+        data: {
+          ...state.data,
+          slotAlertClaimBanner: null,
+          slotAlertClaimError: action.error,
+        },
+      };
+
     case "SET_GUEST_DETAILS":
       return {
         ...state,
@@ -707,6 +767,8 @@ export interface BookingFlowActions {
   goToTimeWaitlistJoin: (slot: TimeWaitlistEligibleSlot) => void;
   handleTimeWaitlistJoined: (result: TimeWaitlistJoinResult) => void;
   claimTimeWaitlist: (claimToken: string) => Promise<void>;
+  goToSlotAlertJoin: () => void;
+  handleSlotAlertCreated: (result: SlotAlertResponse) => void;
   setGuestDetails: (details: GuestDetails) => void;
 }
 
@@ -764,6 +826,8 @@ export interface UseBookingFlowDeps {
   initialDraft?: { date: string; partySize: number };
   /** One-shot claim token from a time-based waitlist SMS offer link (`?waitlistClaim=...`, ADR-042). */
   waitlistClaimToken?: string;
+  /** One-shot claim token from a cancellation backfill alert link (`?claim=...`, #12877). */
+  slotAlertClaimToken?: string;
 }
 
 export function useBookingFlow({
@@ -777,6 +841,7 @@ export function useBookingFlow({
   memberLeadDays = 0,
   initialDraft,
   waitlistClaimToken,
+  slotAlertClaimToken,
 }: UseBookingFlowDeps): BookingFlowResult {
   const [flowState, dispatch] = useReducer(
     reducer,
@@ -1269,6 +1334,50 @@ export function useBookingFlow({
     void claimTimeWaitlist(waitlistClaimToken);
   }, [waitlistClaimToken, venueSlug, claimTimeWaitlist]);
 
+  const goToSlotAlertJoin = useCallback(() => {
+    dispatch({ type: "GO_TO_SLOT_ALERT_JOIN" });
+  }, []);
+
+  const handleSlotAlertCreated = useCallback((result: SlotAlertResponse) => {
+    dispatch({ type: "SLOT_ALERT_CREATED", result });
+  }, []);
+
+  // Hydrate a `?claim=` token from a cancellation backfill alert link once on arrival (#12877).
+  const hydratedClaimTokenRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!slotAlertClaimToken || !venueSlug) return;
+    if (hydratedClaimTokenRef.current === slotAlertClaimToken) return;
+    hydratedClaimTokenRef.current = slotAlertClaimToken;
+    void api.publicVenue
+      .getSlotAlertClaim(venueSlug, slotAlertClaimToken)
+      .then((claim) => {
+        api.holds.setSessionId?.(claim.sessionId);
+        dispatch({
+          type: "SLOT_ALERT_CLAIM_SUCCESS",
+          hold: claim.hold,
+          slot: { time: claim.hold.startTime, available: true },
+          guestDetails: {
+            name: claim.guestName,
+            email: claim.guestEmail ?? "",
+            phone: claim.guestPhone ?? "",
+            notes: "",
+          },
+          expiresAt: claim.expiresAt,
+        });
+      })
+      .catch((err: unknown) => {
+        const isExpiredOrGone =
+          err instanceof ApiClientError &&
+          (err.statusCode === 410 || err.statusCode === 404 || err.statusCode === 409);
+        dispatch({
+          type: "SLOT_ALERT_CLAIM_ERROR",
+          error: isExpiredOrGone
+            ? i18n.t("bookingWidget.slotAlert.claimExpiredBody")
+            : describeApiError(err, i18n.t).detail,
+        });
+      });
+  }, [slotAlertClaimToken, venueSlug, api, i18n]);
+
   const setGuestDetails = useCallback((details: GuestDetails) => {
     dispatch({ type: "SET_GUEST_DETAILS", details });
   }, []);
@@ -1385,6 +1494,8 @@ export function useBookingFlow({
       goToTimeWaitlistJoin,
       handleTimeWaitlistJoined,
       claimTimeWaitlist,
+      goToSlotAlertJoin,
+      handleSlotAlertCreated,
       setGuestDetails,
     },
   };

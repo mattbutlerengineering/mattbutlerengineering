@@ -62,6 +62,7 @@ import {
   TimeWaitlistClaimRequestSchema,
   ListTimeWaitlistQuerySchema,
 } from "./waitlist.js";
+import { CreateSlotAlertBodySchema } from "./slot-alert.js";
 import { EventRequestBodySchema, EventRequestResultSchema } from "./event-request.js";
 import { ProblemDetailsSchema } from "./api.js";
 import { PaginationSchema } from "./common.js";
@@ -526,3 +527,4 @@ export const timeWaitlistJoinBodyJsonSchema = toRequestJsonSchema(TimeWaitlistJo
 export const timeWaitlistLeaveBodyJsonSchema = toRequestJsonSchema(TimeWaitlistLeaveRequestSchema);
 export const timeWaitlistClaimBodyJsonSchema = toRequestJsonSchema(TimeWaitlistClaimRequestSchema);
 export const listTimeWaitlistQueryJsonSchema = toRequestJsonSchema(ListTimeWaitlistQuerySchema);
+export const createSlotAlertBodyJsonSchema = toRequestJsonSchema(CreateSlotAlertBodySchema);

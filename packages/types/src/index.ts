@@ -115,6 +115,14 @@ export type {
   TimeWaitlistEntry,
 } from "./waitlist.js";
 
+// Slot alert types (automated cancellation backfill, #12877)
+export type {
+  SlotAlertStatus,
+  CreateSlotAlertBody,
+  SlotAlertResponse,
+  ClaimSlotAlertResponse,
+} from "./slot-alert.js";
+
 // Agent types
 export type {
   AgentSessionStatus,
