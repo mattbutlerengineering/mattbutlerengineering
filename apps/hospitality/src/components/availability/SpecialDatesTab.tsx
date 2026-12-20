@@ -59,6 +59,8 @@ export interface SpecialDatesTabProps {
   readonly sectionNames?: ReadonlyMap<string, string>;
   /** Opens a date in the day drawer (Calendar): where a holiday decided by a rule this tab does not own is changed. */
   readonly onOpenDay?: (date: string) => void;
+  /** Optional service date to open the special-hours editor on immediately (e.g. from AddSeatingWhatIf, #12873). */
+  readonly initialEditDate?: string | null;
   /** The page header's Add special dates button opens the sheet through this (ADR-046: one primary, in the header). */
   readonly ref?: Ref<SpecialDatesTabHandle>;
 }
@@ -242,7 +244,7 @@ function SpecialDateItem(props: RowProps) {
  */
 export function SpecialDatesTab(props: SpecialDatesTabProps) {
   const { venueId, state, timezone, today, onStale, reloadError, isManager, onOpenDay } = props;
-  const { sectionNames, ref } = props;
+  const { sectionNames, initialEditDate, ref } = props;
   const rules = state.config.dateRules;
   const { t } = useTranslation();
   const format = useVenueFormat();
@@ -278,7 +280,9 @@ export function SpecialDatesTab(props: SpecialDatesTabProps) {
     holiday?: HolidaySheetRequest;
     /** Open straight on the date's rows: a holiday's "Special hours…" or the Add sheet's. */
     startEditing?: boolean;
-  } | null>(null);
+  } | null>(() =>
+    initialEditDate && isManager ? { date: initialEditDate, startEditing: true } : null
+  );
   const [scopingHours, setScopingHours] = useState<{ ruleId: string; date: string } | null>(null);
   const [removingHours, setRemovingHours] = useState<SpecialDateRule | null>(null);
   const offerUndo = useAvailabilityUndo();

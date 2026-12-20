@@ -1,8 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { createMemoryRouter, RouterProvider } from "react-router";
 import type { LostDemand, LostDemandWhatIf } from "@mbe/types";
 import { AddSeatingWhatIf } from "./AddSeatingWhatIf.js";
+import { nextDateForWeekday } from "./seating-draft-date.js";
 import { useLostDemandWhatIf } from "../../hooks/useLostDemandWhatIf.js";
 
 vi.mock("../../hooks/useLostDemandWhatIf.js", () => ({ useLostDemandWhatIf: vi.fn() }));
@@ -105,6 +107,46 @@ describe("AddSeatingWhatIf", () => {
     expect(screen.getByText(sentence)).toBeInTheDocument();
     expect(screen.queryByText(/^Estimate:/)).toBeNull();
     expect(screen.queryByText(/named no time/)).toBeNull();
+    expect(screen.queryByRole("button", { name: /apply this seating/i })).toBeNull();
+  });
+
+  it("computes the next upcoming date for a weekday", () => {
+    // 2026-11-01 is Sunday (0); Friday (5) is 2026-11-06; Sunday (0) stays 2026-11-01.
+    expect(nextDateForWeekday(5, "2026-11-01")).toBe("2026-11-06");
+    expect(nextDateForWeekday(0, "2026-11-01")).toBe("2026-11-01");
+    expect(nextDateForWeekday(6, "2026-11-06")).toBe("2026-11-07");
+  });
+
+  it("wires a 1-click Apply this seating CTA calling onApplySeating with the seating draft (#12873)", async () => {
+    const onApplySeating = vi.fn();
+    render(<AddSeatingWhatIf venueId="v1" demand={demand} onApplySeating={onApplySeating} />);
+
+    const btn = screen.getByRole("button", { name: /apply this seating/i });
+    await userEvent.click(btn);
+    expect(onApplySeating).toHaveBeenCalledWith(
+      expect.objectContaining({
+        weekday: 5,
+        minute: 21 * 60,
+        time: "21:00",
+        date: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+      })
+    );
+  });
+
+  it("navigates to Availability Special Dates pre-filled with editDate when inside a Router (#12873)", async () => {
+    const router = createMemoryRouter(
+      [
+        { path: "/", element: <AddSeatingWhatIf venueId="v1" demand={demand} /> },
+        { path: "/availability/special-dates", element: <div data-testid="special-dates-dest" /> },
+      ],
+      { initialEntries: ["/"] }
+    );
+    render(<RouterProvider router={router} />);
+
+    await userEvent.click(screen.getByRole("button", { name: /apply this seating/i }));
+    expect(await screen.findByTestId("special-dates-dest")).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/availability/special-dates");
+    expect(router.state.location.search).toMatch(/editDate=\d{4}-\d{2}-\d{2}/);
   });
 
   it("shows a skeleton while the answer loads", () => {

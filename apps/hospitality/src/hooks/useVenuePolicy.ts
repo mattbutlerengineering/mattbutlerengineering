@@ -14,6 +14,7 @@ import { reportHandledError } from "@mbe/sentry/react";
 import { ApiClientError } from "@mbe/api-client";
 import { usePublicApiClient } from "./usePublicApiClient.js";
 import type { CancellationPolicy } from "@mbe/cancellation-policy";
+import type { VenueTheme } from "@mbe/types";
 
 const VENUE_POLICY_QUERY_KEY = "venue-policy" as const;
 
@@ -21,9 +22,11 @@ interface VenuePolicyResult {
   policy: CancellationPolicy | null;
   /** The venue's currency, read from the same fetch — lets a caller format a fee without a second request. */
   currencyCode: string | null;
+  /** Brand Match palette from the same fetch, or null when stock rialto applies (#12872). */
+  theme?: VenueTheme | null;
 }
 
-const NO_POLICY: VenuePolicyResult = { policy: null, currencyCode: null };
+const NO_POLICY: VenuePolicyResult = { policy: null, currencyCode: null, theme: null };
 
 /**
  * Returns the cancellation policy for a venue by slug.
@@ -42,7 +45,11 @@ export function useVenuePolicy(slug: string | undefined): VenuePolicyResult & {
         const config = await api.venues.getPublicConfig(slug);
         const { deposit } = config;
         if (!deposit.enabled || deposit.amountCents == null) {
-          return { policy: null, currencyCode: config.currencyCode };
+          return {
+            policy: null,
+            currencyCode: config.currencyCode,
+            theme: config.theme ?? null,
+          };
         }
         return {
           policy: {
@@ -52,6 +59,7 @@ export function useVenuePolicy(slug: string | undefined): VenuePolicyResult & {
             noShowFeePercent: deposit.noShowFeePercent,
           },
           currencyCode: config.currencyCode,
+          theme: config.theme ?? null,
         };
       } catch (error) {
         // An unknown slug is a guest typo or stale link, not a fault (#10945).
@@ -68,6 +76,7 @@ export function useVenuePolicy(slug: string | undefined): VenuePolicyResult & {
   return {
     policy: query.data?.policy ?? null,
     currencyCode: query.data?.currencyCode ?? null,
+    theme: query.data?.theme ?? null,
     isLoading: query.isLoading,
   };
 }
