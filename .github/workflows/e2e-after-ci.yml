@@ -1,9 +1,8 @@
 name: E2E After CI
 
-# Starts the E2E suites (e2e.yml) only after a push's CI run, and so
-# its `CI Gate`, has passed (#10025, parent #10009: PR CI p90 under 15 min).
-# Before this, e2e.yml started shards on every push and took runner slots the
-# required ci.yml jobs were queued for.
+# Starts the E2E suites (e2e.yml) in parallel with CI as soon as a pull_request
+# CI run is requested (not after CI completes), cutting ~8-10 min of serial
+# wait from every app/service PR while runner queue wait is ~0.1m.
 #
 # Security: `workflow_run` workflows run from the DEFAULT branch with secrets
 # and a write token, so this one must never check out, build or run PR code.
@@ -12,23 +11,23 @@ name: E2E After CI
 # secrets context as a push to a branch in this repo. Fork PRs are skipped
 # (`head_repository` must be this repo): e2e.yml has no `pull_request` trigger,
 # so a fork PR gets no advisory E2E. Dependabot PRs are skipped too: the
-# Dependabot secret scope is empty here (#5623).
+# Dependabot secret scope is empty here (#5623). Draft PRs are skipped via the
+# `/pulls` lookup so batching commits on a `--draft` spends zero E2E runners.
 #
 # The `exempt` job gives fork and Dependabot PRs a success `Hospitality E2E`
-# status, so that status can become required on main (#9834, pending the
-# Owner's branch-protection change in #11259) without blocking them.
+# status, so that required status never blocks them (#9834, #11259).
 #
 # Only `pull_request` CI runs are handled here. A CI run dispatched by
 # `GITHUB_TOKEN` (automation PRs such as changeset-release, drift-fix, revert)
 # fires no `workflow_run` at all, so ci.yml's own `e2e-dispatch` job starts
 # E2E for every dispatched CI run instead.
 #
-# No job here waits for CI: the trigger fires when CI has already completed.
+# No job here waits for CI: the trigger fires when CI is requested.
 
 on:
   workflow_run:
     workflows: [CI]
-    types: [completed]
+    types: [requested]
 
 permissions: {}
 
@@ -36,7 +35,6 @@ jobs:
   dispatch:
     name: Dispatch advisory E2E
     if: >-
-      github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.event == 'pull_request' &&
       github.event.workflow_run.head_repository.full_name == github.repository &&
       github.event.workflow_run.actor.login != 'dependabot[bot]'
@@ -55,7 +53,7 @@ jobs:
       # Re-running an old CI run fires this again with that run's old SHA. The
       # dispatch would run the branch tip, report on the old SHA, and cancel the
       # current head's E2E (one concurrency group per PR), so only the SHA that
-      # is still an open PR's head is dispatched (#11280).
+      # is still an open, non-draft PR's head is dispatched (#11280).
       - name: Dispatch e2e.yml on the PR branch
         env:
           GH_TOKEN: ${{ github.token }}
@@ -67,11 +65,16 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
-          PR_HEAD=$(gh api -X GET "/repos/$REPO/pulls" \
+          PR_INFO=$(gh api -X GET "/repos/$REPO/pulls" \
             -f state=open -f head="$OWNER:$HEAD_BRANCH" \
-            --jq '.[0].head.sha // empty')
+            --jq '.[0] // empty | "\(.head.sha) \(.draft // false)"')
+          read -r PR_HEAD PR_DRAFT <<< "$PR_INFO"
           if [ "$PR_HEAD" != "$HEAD_SHA" ]; then
             echo "::notice::$HEAD_SHA is no longer an open PR's head; not dispatching E2E."
+            exit 0
+          fi
+          if [ "$PR_DRAFT" = "true" ]; then
+            echo "::notice::PR #$PR_NUMBER is a draft; skipping E2E until ready for review."
             exit 0
           fi
 
@@ -161,7 +164,6 @@ jobs:
   exempt:
     name: Publish exempt Hospitality E2E status
     if: >-
-      github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.event == 'pull_request' &&
       (github.event.workflow_run.head_repository.full_name != github.repository ||
       github.event.workflow_run.actor.login == 'dependabot[bot]')

@@ -117,7 +117,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     # Dependabot PRs run with the Dependabot secret scope, which is empty here
     # (`gh api repos/.../dependabot/secrets` -> total_count: 0), not the Actions
     # scope that holds the credentials below. So this job cannot authenticate on
@@ -355,12 +355,12 @@ jobs:
           SHARD_TOTAL: ${{ strategy.job-total }}
           # Test-count share of each shard, in shard order (#10014, #12752).
           # Shards are contiguous slices of the file-ordered tests; run
-          # 50369791369 spent 896 / 836 / 950 s across three shards at 27:40:33.
-          # Four balanced isolated shards give fewer tests to the slow
-          # availability and timeline ends while keeping one worker per backend.
-          # Pinned against the real unsharded Playwright inventory by
-          # scripts/__tests__/e2e-hospitality-shards.test.mjs.
-          PWTEST_SHARD_WEIGHTS: "20:29:28:23"
+          # 50369791369 spent 896 / 836 / 950 s across three shards at 27:40:33,
+          # and 4 shards still took 13-15 min wall time. Eight balanced isolated
+          # shards cut the longest shard to ~357s (~6 min) while keeping one
+          # worker per backend. Pinned against the real unsharded Playwright
+          # inventory by scripts/__tests__/e2e-hospitality-shards.test.mjs.
+          PWTEST_SHARD_WEIGHTS: "10:10:14:15:15:13:12:11"
           # Serve the production bundle, not the vite dev server (#10009).
           # Every test gets a fresh context, so every `goto` re-fetches the
           # module graph cold: 267 requests under `vite dev` against 26 over

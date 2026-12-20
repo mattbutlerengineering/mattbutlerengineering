@@ -100,7 +100,13 @@ describe("a re-run of an old pull_request CI run (#11280)", () => {
   });
 
   it("dispatches when the run's SHA is still the PR head", () => {
-    expect(calls([{ number: 7, head: { sha: "new" } }])).toContain("workflow run e2e.yml");
+    expect(calls([{ number: 7, draft: false, head: { sha: "new" } }])).toContain(
+      "workflow run e2e.yml"
+    );
+  });
+
+  it("skips draft PRs so batching commits on a draft spends zero E2E runners", () => {
+    expect(calls([{ number: 7, draft: true, head: { sha: "new" } }])).not.toContain("workflow run");
   });
 
   it("dispatches nothing when the PR head has moved", () => {

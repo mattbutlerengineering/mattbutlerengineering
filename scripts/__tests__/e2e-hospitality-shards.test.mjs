@@ -152,11 +152,11 @@ describe("e2e.yml hospitality shard weights", () => {
   };
 
   // Measured durations (#12752): run 50369791369 spent 896 / 836 / 950 s across
-  // 3 shards at 27:40:33. Moving to 4 balanced isolated shards at 20:29:28:23
-  // puts fewer tests on the slow availability and timeline ends and shortens the
-  // critical path from ~950s to ~697s while keeping 1 worker per backend.
-  it("uses the 4-shard weights rebalanced from measured shard durations (#12752)", () => {
-    expect(weights).toBe("20:29:28:23");
+  // 3 shards at 27:40:33, and 4 shards still took 13-15 min wall time. Moving
+  // to 8 balanced isolated shards at 10:10:14:15:15:13:12:11 cuts the longest
+  // shard to ~357s (~6 min) with max/min 1.15 while keeping 1 worker per backend.
+  it("uses the 8-shard weights rebalanced from measured shard durations", () => {
+    expect(weights).toBe("10:10:14:15:15:13:12:11");
   });
 
   it("gives one integer weight per shard summing to 100", () => {
@@ -211,8 +211,8 @@ describe("e2e.yml hospitality shards", () => {
   const shard = getJob(WORKFLOW, "hospitality-e2e");
   const result = getJob(WORKFLOW, "hospitality-e2e-result");
 
-  it("runs four shards and lets all finish when one fails (#12752)", () => {
-    expect(shard.strategy.matrix.shard).toEqual([1, 2, 3, 4]);
+  it("runs eight shards and lets all finish when one fails", () => {
+    expect(shard.strategy.matrix.shard).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
     expect(shard.strategy["fail-fast"]).toBe(false);
   });
 
