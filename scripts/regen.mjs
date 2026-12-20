@@ -83,9 +83,26 @@ function runCheck() {
   process.exit(1);
 }
 
-async function runRegen() {
-  console.log("Regenerating all generated artifacts...\n");
-  const results = await Promise.all(FAMILIES.map(regenFamily));
+async function runRegen(familyIds = null) {
+  let selected = FAMILIES;
+  if (Array.isArray(familyIds)) {
+    const byId = new Map(FAMILIES.map((f) => [f.id, f]));
+    const unknown = familyIds.filter((id) => !byId.has(id));
+    if (unknown.length > 0) {
+      throw new Error(`Unknown regen family id(s): ${unknown.join(", ")}`);
+    }
+    selected = familyIds.map((id) => byId.get(id));
+  }
+  if (selected.length === 0) {
+    process.stdout.write("No affected generated artifacts to regenerate.\n");
+    return;
+  }
+  console.log(
+    selected.length === FAMILIES.length
+      ? "Regenerating all generated artifacts...\n"
+      : `Regenerating ${selected.length} affected artifact famil${selected.length === 1 ? "y" : "ies"} (${selected.map((f) => f.id).join(", ")})...\n`
+  );
+  const results = await Promise.all(selected.map(regenFamily));
   for (const { family, code, stdout, stderr } of results) {
     console.log(`\n[${family.id}] ${family.label}...`);
     if (stdout) process.stdout.write(stdout);
@@ -97,12 +114,32 @@ async function runRegen() {
   console.log("\nDone. All artifacts regenerated.");
 }
 
+function parseFamiliesFlag(argv) {
+  const eq = argv.find((a) => a.startsWith("--families="));
+  if (eq) {
+    return eq
+      .slice("--families=".length)
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+  }
+  const idx = argv.indexOf("--families");
+  if (idx !== -1 && argv[idx + 1]) {
+    return argv[idx + 1]
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+  }
+  return null;
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (process.argv.includes("--check")) {
     runCheck();
   } else {
     try {
-      await runRegen();
+      const requested = parseFamiliesFlag(process.argv.slice(2));
+      await runRegen(requested);
     } catch (err) {
       console.error(err.message);
       process.exit(1);

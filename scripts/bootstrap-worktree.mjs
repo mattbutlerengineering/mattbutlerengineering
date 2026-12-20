@@ -53,6 +53,72 @@ export function distConsumedPackages(workspacePkgs) {
     .map(({ name, dir }) => ({ name, dir }));
 }
 
+const DEP_FIELDS = ["dependencies", "devDependencies", "peerDependencies"];
+
+/**
+ * Pure filter: given all workspace packages and one or more target package
+ * names, returns the subset of `distConsumedPackages` in the transitive
+ * workspace dependency closure of those targets (inclusive).
+ *
+ * Fails closed: if `targets` is empty, returns all dist-consumed packages;
+ * if any target name is not found in `workspacePkgs`, returns all
+ * dist-consumed packages so a typo or renamed package never leaves a consumer
+ * missing its dist.
+ */
+export function filterDistPackagesForTargets(workspacePkgs, targets = []) {
+  const allDist = distConsumedPackages(workspacePkgs);
+  if (!Array.isArray(targets) || targets.length === 0) return allDist;
+
+  const byName = new Map(workspacePkgs.map((pkg) => [pkg.name, pkg]));
+  if (targets.some((name) => !byName.has(name))) return allDist;
+
+  const closure = new Set();
+  const queue = [...targets];
+  while (queue.length > 0) {
+    const current = queue.pop();
+    if (closure.has(current)) continue;
+    closure.add(current);
+    const pkg = byName.get(current);
+    if (!pkg?.json) continue;
+    for (const field of DEP_FIELDS) {
+      const deps = pkg.json[field];
+      if (!deps || typeof deps !== "object") continue;
+      for (const depName of Object.keys(deps)) {
+        if (byName.has(depName) && !closure.has(depName)) {
+          queue.push(depName);
+        }
+      }
+    }
+  }
+  return allDist.filter(({ name }) => closure.has(name));
+}
+
+/**
+ * Parse CLI flags for bootstrap-worktree.
+ * Supports `--check` and repeatable `--filter <pkg>` / `--filter=<pkg1>,<pkg2>`.
+ */
+export function parseBootstrapArgs(argv = []) {
+  let checkOnly = false;
+  const filters = [];
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    if (arg === "--check") {
+      checkOnly = true;
+    } else if (arg === "--filter" && argv[i + 1]) {
+      for (const item of argv[++i].split(",")) {
+        const trimmed = item.trim();
+        if (trimmed) filters.push(trimmed);
+      }
+    } else if (arg.startsWith("--filter=")) {
+      for (const item of arg.slice("--filter=".length).split(",")) {
+        const trimmed = item.trim();
+        if (trimmed) filters.push(trimmed);
+      }
+    }
+  }
+  return { checkOnly, filters };
+}
+
 /**
  * Pure decision: ordered bootstrap steps from three probed facts. Install
  * is decided by `!hasNodeModules || lockNewer`; build by
@@ -129,20 +195,22 @@ export function listWorkspacePackagesProbe(repoRoot = REPO_ROOT) {
 /**
  * Names of dist-consuming workspace packages whose `dist/` directory is
  * missing — the `missingDists` input `decideBootstrapSteps` expects.
+ * When `filters` is non-empty, restricts to the transitive workspace
+ * dependencies of those target package names (failing closed if unknown).
  */
-export function missingDistsProbe(repoRoot = REPO_ROOT) {
-  const consumers = distConsumedPackages(listWorkspacePackagesProbe(repoRoot));
+export function missingDistsProbe(repoRoot = REPO_ROOT, filters = []) {
+  const consumers = filterDistPackagesForTargets(listWorkspacePackagesProbe(repoRoot), filters);
   return consumers
     .filter(({ dir }) => !existsSync(join(repoRoot, dir, "dist")))
     .map(({ name }) => name);
 }
 
 /** Runs the three probes above and decides the bootstrap steps for `repoRoot`. */
-export function probeBootstrapSteps(repoRoot = REPO_ROOT) {
+export function probeBootstrapSteps(repoRoot = REPO_ROOT, filters = []) {
   return decideBootstrapSteps({
     hasNodeModules: hasNodeModulesProbe(repoRoot),
     lockNewer: isLockNewerProbe(repoRoot),
-    missingDists: missingDistsProbe(repoRoot),
+    missingDists: missingDistsProbe(repoRoot, filters),
   });
 }
 
@@ -284,8 +352,8 @@ export function hooksActive(repoRoot = REPO_ROOT) {
 }
 
 export function runBootstrap(argv = [], { repoRoot = REPO_ROOT, exec = execFileSync } = {}) {
-  const checkOnly = argv.includes("--check");
-  const steps = probeBootstrapSteps(repoRoot);
+  const { checkOnly, filters } = parseBootstrapArgs(argv);
+  const steps = probeBootstrapSteps(repoRoot, filters);
 
   process.stdout.write(`${formatBootstrapDecision(steps)}\n`);
   if (checkOnly) return;

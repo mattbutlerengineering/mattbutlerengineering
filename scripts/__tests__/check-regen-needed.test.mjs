@@ -31,37 +31,37 @@ describe("needsFullRegen", () => {
     expect(needsFullRegen(["services/users/src/generated/prisma/index.d.ts"])).toBe(false);
   });
 
-  it("returns true for a non-test TypeScript source file in packages/", () => {
-    expect(needsFullRegen(["packages/auth/src/index.ts"])).toBe(true);
+  it("returns false for unrelated non-test source files in packages/apps/services/tools/infrastructure", () => {
+    expect(needsFullRegen(["packages/auth/src/index.ts"])).toBe(false);
+    expect(needsFullRegen(["apps/hospitality/src/components/BookingWidget.tsx"])).toBe(false);
+    expect(needsFullRegen(["infrastructure/pulumi/index.ts"])).toBe(false);
+    expect(needsFullRegen(["services/users/src/routes/users.ts"])).toBe(false);
+    expect(needsFullRegen(["tools/cli/src/commands/agent.ts"])).toBe(false);
+    expect(needsFullRegen(["packages/types/src/schemas/venue.ts"])).toBe(false);
   });
 
-  it("returns true for a non-test source file in apps/", () => {
-    expect(needsFullRegen(["apps/hospitality/src/components/BookingWidget.tsx"])).toBe(true);
-  });
-
-  it("returns true for a non-test source file in infrastructure/ ", () => {
-    expect(needsFullRegen(["infrastructure/pulumi/index.ts"])).toBe(true);
-  });
-
-  it("returns true for a non-test source file in services/", () => {
-    expect(needsFullRegen(["services/users/src/routes/users.ts"])).toBe(true);
-  });
-
-  it("returns true for a non-test source file in tools/", () => {
-    expect(needsFullRegen(["tools/cli/src/commands/agent.ts"])).toBe(true);
-  });
-
-  it("returns true when rialto generated source files change", () => {
+  it("returns true when rialto or rialto-catalog source files change", () => {
     expect(needsFullRegen(["packages/rialto/src/components/Button/Button.ts"])).toBe(true);
+    expect(needsFullRegen(["packages/rialto-catalog/src/catalog.ts"])).toBe(true);
+  });
+
+  it("returns true when router files, shipped-features, or generator scripts change", () => {
+    expect(needsFullRegen(["apps/marketing/src/App.tsx"])).toBe(true);
+    expect(needsFullRegen(["apps/marketing/src/data/shipped-features.json"])).toBe(true);
+    expect(needsFullRegen(["scripts/generate-sitemap.mjs"])).toBe(true);
+    expect(needsFullRegen(["tools/cli/src/commands/sync-rules.ts"])).toBe(true);
   });
 
   it("returns true when pnpm-workspace.yaml changes (dep-graph trigger)", () => {
     expect(needsFullRegen(["pnpm-workspace.yaml"])).toBe(true);
   });
 
-  it("returns true when mix of test and source files", () => {
+  it("returns true when mix of test and regen-source files", () => {
     expect(
-      needsFullRegen(["packages/auth/src/__tests__/auth.test.ts", "packages/auth/src/index.ts"])
+      needsFullRegen([
+        "packages/auth/src/__tests__/auth.test.ts",
+        "packages/rialto/src/components/Button/Button.tsx",
+      ])
     ).toBe(true);
   });
 
@@ -100,13 +100,13 @@ describe("collectChangedFiles (#7263)", () => {
     expect(CHANGE_SET_GIT_ARGS).toHaveLength(4);
   });
 
-  it("an uncommitted packages/ source edit reaches the decision — the #7263 shape", async () => {
+  it("an uncommitted regen-source edit reaches the decision — the #7263 shape", async () => {
     const { collectChangedFiles } = await import("../check-regen-needed.mjs");
     const { needsFullRegen } = await import("../check-regen-needed.mjs");
     // Committed range empty (worker has not committed yet); the edit is unstaged.
     const files = collectChangedFiles((args) =>
       args.join(" ") === "diff --name-only --no-renames"
-        ? "packages/types/src/schemas/venue.ts\n"
+        ? "packages/rialto/src/components/Button/Button.tsx\n"
         : ""
     );
     expect(needsFullRegen(files)).toBe(true);
@@ -135,9 +135,25 @@ describe("rename visibility (#7313 review)", () => {
     // With --no-renames, the committed range lists both sides of the rename.
     const files = collectChangedFiles((args) =>
       args.includes("origin/main...HEAD")
-        ? "packages/types/src/schemas/old.ts\ndocs/old-moved.md\n"
+        ? "packages/rialto/src/components/OldButton.tsx\ndocs/old-moved.md\n"
         : ""
     );
     expect(needsFullRegen(files)).toBe(true);
+  });
+});
+
+describe("affectedFamilyIds", () => {
+  it("returns only the exact family ids whose inputs changed", async () => {
+    const { affectedFamilyIds } = await import("../check-regen-needed.mjs");
+    expect(affectedFamilyIds(["services/reservations/src/services/hold.ts"])).toEqual([]);
+    expect(affectedFamilyIds(["AGENTS.md"])).toEqual(["cursorrules"]);
+    expect(affectedFamilyIds(["packages/auth/package.json"])).toEqual([
+      "dep-graph-md",
+      "dep-graph-json",
+    ]);
+    expect(affectedFamilyIds(["packages/rialto/src/components/Button/Button.tsx"])).toEqual([
+      "rialto-registry",
+      "rialto-catalog-schemas",
+    ]);
   });
 });

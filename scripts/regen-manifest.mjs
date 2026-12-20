@@ -35,7 +35,6 @@
 import { execFileSync } from "node:child_process";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { WORKSPACE_ROOTS } from "./zone-vocabulary.mjs";
 import { ROUTER_FILES } from "./ui-quality/routes.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -61,13 +60,21 @@ function run(cmd, { silent = false } = {}) {
 // Manifest — add new families here
 // ---------------------------------------------------------------------------
 
-/** @type {Array<{id: string, label: string, command: string, outputs: string[]}>} */
+/** @type {Array<{id: string, label: string, command: string, outputs: string[], changedBy?: (path: string) => {command: string, outputs: string[]} | null, affects?: (path: string) => boolean}>} */
 export const FAMILIES = [
   {
     id: "rialto-registry",
     label: "packages/rialto/registry.json",
     command: "pnpm --filter @mattbutlerengineering/rialto build:registry",
     outputs: ["packages/rialto/registry.json"],
+    affects(path) {
+      return (
+        !isRegenExcluded(path) &&
+        (path.startsWith("packages/rialto/src/") ||
+          path.startsWith("packages/rialto/scripts/") ||
+          path === "packages/rialto/package.json")
+      );
+    },
   },
   {
     id: "rialto-catalog-schemas",
@@ -77,6 +84,22 @@ export const FAMILIES = [
       "packages/rialto-catalog/src/generated-schemas.ts",
       "packages/rialto-catalog/src/generated-catalog.ts",
     ],
+    affects(path) {
+      if (isRegenExcluded(path)) return false;
+      if (
+        path === "packages/rialto-catalog/src/generated-schemas.ts" ||
+        path === "packages/rialto-catalog/src/generated-catalog.ts"
+      ) {
+        return false;
+      }
+      return (
+        path.startsWith("packages/rialto/src/") ||
+        path.startsWith("packages/rialto/scripts/") ||
+        path === "packages/rialto/registry.json" ||
+        path.startsWith("packages/rialto-catalog/src/") ||
+        path.startsWith("packages/rialto-catalog/scripts/")
+      );
+    },
   },
   {
     id: "rialto-color-tokens",
@@ -103,6 +126,13 @@ export const FAMILIES = [
         ? { command: this.command, outputs: this.outputs }
         : null;
     },
+    affects(path) {
+      return (
+        isDependencyManifestChange(path) ||
+        path === "scripts/generate-dep-graph.js" ||
+        path === "scripts/dep-graph-discovery.mjs"
+      );
+    },
   },
   {
     id: "dep-graph-json",
@@ -113,6 +143,13 @@ export const FAMILIES = [
       return isDependencyManifestChange(path)
         ? { command: this.command, outputs: this.outputs }
         : null;
+    },
+    affects(path) {
+      return (
+        isDependencyManifestChange(path) ||
+        path === "scripts/generate-dep-graph.mjs" ||
+        path === "scripts/dep-graph-discovery.mjs"
+      );
     },
   },
   {
@@ -128,6 +165,13 @@ export const FAMILIES = [
         path === "apps/marketing/src/data/shipped-features.json"
         ? { command: this.command, outputs: this.outputs }
         : null;
+    },
+    affects(path) {
+      return (
+        Boolean(this.changedBy(path)) ||
+        path === "scripts/generate-sitemap.mjs" ||
+        path === "scripts/ui-quality/routes.mjs"
+      );
     },
   },
   {
@@ -155,6 +199,13 @@ export const FAMILIES = [
         ? { command: this.command, outputs: this.outputs }
         : null;
     },
+    affects(path) {
+      return (
+        Boolean(this.changedBy(path)) ||
+        path === "scripts/ui-quality/routes.mjs" ||
+        (path.startsWith("apps/rialto-web/src/pages/") && path.endsWith("Page.tsx"))
+      );
+    },
   },
   {
     id: "ui-quality-ledger",
@@ -168,6 +219,15 @@ export const FAMILIES = [
         ? { command: this.command, outputs: this.outputs }
         : null;
     },
+    affects(path) {
+      return (
+        Boolean(this.changedBy(path)) ||
+        path === "scripts/ui-quality/routes.mjs" ||
+        path === "scripts/ui-quality/derive-path.mjs" ||
+        path === "scripts/ui-quality/ledger.mjs" ||
+        (path.startsWith("apps/rialto-web/src/pages/") && path.endsWith("Page.tsx"))
+      );
+    },
   },
   {
     id: "cursorrules",
@@ -179,31 +239,25 @@ export const FAMILIES = [
     changedBy(path) {
       return path === "AGENTS.md" ? { command: this.command, outputs: this.outputs } : null;
     },
+    affects(path) {
+      return Boolean(this.changedBy(path)) || path === "tools/cli/src/commands/sync-rules.ts";
+    },
   },
 ];
 
 // ---------------------------------------------------------------------------
-// Regen-gating: source paths that trigger full regen vs. --check fast path
+// Regen-gating: source paths that trigger regen vs. --check fast path
 // ---------------------------------------------------------------------------
 
 /**
- * Path prefixes: a changed file starting with any of these may affect one or
- * more generated artifact families and therefore requires `pnpm regen` (full).
- * Used by scripts/check-regen-needed.mjs to gate the regen step in the
- * implement-queue worker.
- *
- * Mirrors the workspace directories and package.json paths read by the
- * generators.
- *
- * The apps/packages/services trio comes from zone-vocabulary's
- * WORKSPACE_ROOTS (the tree-vocabulary this list mirrors); tools/,
- * infrastructure/, and pnpm-workspace.yaml are regen-specific extras that
- * aren't part of that shared vocabulary.
+ * Narrow source roots that feed committed generated artifacts directly.
+ * Exact per-family matching lives in `affectedFamilies()` below so unrelated
+ * changes in apps/, services/, packages/, tools/, or infrastructure/ never pay
+ * for a full CLI build + 10-family regen.
  */
 export const REGEN_SOURCE_PREFIXES = [
-  ...WORKSPACE_ROOTS.map((rootDir) => `${rootDir}/`),
-  "tools/",
-  "infrastructure/",
+  "packages/rialto/",
+  "packages/rialto-catalog/",
   "pnpm-workspace.yaml",
   "AGENTS.md",
 ];
@@ -269,6 +323,31 @@ function isDependencyManifestChange(path) {
  * @param {Array<{id: string, label: string, changedBy?: (path: string) => {command: string, outputs: string[]} | null}>} [families]
  * @returns {Array<{id: string, label: string, command: string, outputs: string[]}>}
  */
+/**
+ * Returns the subset of manifest families whose inputs intersect `changedFiles`,
+ * preserving manifest order and deduplicating by family id.
+ *
+ * @param {readonly string[]} changedFiles
+ * @param {typeof FAMILIES} [families]
+ */
+export function affectedFamilies(changedFiles, families = FAMILIES) {
+  if (!changedFiles || changedFiles.length === 0) return [];
+  const matched = [];
+  for (const family of families) {
+    const predicate =
+      typeof family.affects === "function"
+        ? (p) => family.affects(p)
+        : typeof family.changedBy === "function"
+          ? (p) => Boolean(family.changedBy(p))
+          : null;
+    if (!predicate) continue;
+    if (changedFiles.some((file) => predicate(file))) {
+      matched.push(family);
+    }
+  }
+  return matched;
+}
+
 export function familiesForChangedFile(path, families = FAMILIES, hookMode = null) {
   const matches = [];
   for (const family of families) {

@@ -25,10 +25,10 @@ if command -v semgrep >/dev/null 2>&1; then
   fi
 fi
 
-# AI antipattern ratchet — catches the same push-time regression at commit
-# time instead, so it's found one commit later, not two (#6633). Pre-push
-# keeps its own copy as a backstop, and CI runs it too.
-if ! node scripts/check-ai-antipatterns.mjs; then
+# AI antipattern ratchet — fast staged-delta scan at commit time (compares HEAD
+# vs. index on staged files only, falling back to full scan on unborn HEAD); CI
+# still runs the full-repo baseline check (`scripts/check-ai-antipatterns.mjs`).
+if ! node scripts/check-ai-antipatterns-staged.mjs; then
   echo ""
   echo "ERROR: AI antipattern ratchet failed — one or more pattern counts increased above baseline."
   echo "Fix the regression or run 'node scripts/check-ai-antipatterns.mjs --update' to accept it."

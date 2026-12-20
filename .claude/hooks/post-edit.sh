@@ -70,10 +70,24 @@ add_context() {
 }
 
 if [ -f "$FILE" ]; then
-  npx prettier --write --ignore-unknown "$FILE" </dev/null >/dev/null || true
+  # Prefer direct node_modules/.bin shims over npx to avoid ~0.5-1s npx
+  # wrapper overhead on every edit; fall back to npx when absent.
+  PRETTIER_BIN="${PRETTIER_BIN:-$PROJECT_DIR/node_modules/.bin/prettier}"
+  ESLINT_BIN="${ESLINT_BIN:-$PROJECT_DIR/node_modules/.bin/eslint}"
+  if [ -x "$PRETTIER_BIN" ]; then
+    "$PRETTIER_BIN" --write --ignore-unknown "$FILE" </dev/null >/dev/null || true
+  else
+    npx prettier --write --ignore-unknown "$FILE" </dev/null >/dev/null || true
+  fi
   case "$FILE" in
     */generated-schemas.ts | */dist/* | */node_modules/* | */coverage/* | */.next/*) ;;
-    *.ts | *.tsx | *.js | *.jsx | *.mjs) npx eslint --fix "$FILE" </dev/null >/dev/null || true ;;
+    *.ts | *.tsx | *.js | *.jsx | *.mjs)
+      if [ -x "$ESLINT_BIN" ]; then
+        "$ESLINT_BIN" --fix "$FILE" </dev/null >/dev/null || true
+      else
+        npx eslint --fix "$FILE" </dev/null >/dev/null || true
+      fi
+      ;;
   esac
 fi
 

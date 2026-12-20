@@ -12,6 +12,8 @@
  */
 
 import { spawn, spawnSync } from "node:child_process";
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 
@@ -104,6 +106,40 @@ function runLane({ name, cmd }) {
   });
 }
 
+/**
+ * Records `<HEAD>|<origin/main>` in `<git-dir>/precheck-pass-sha` when a
+ * precheck run passed all lanes that `.claude/hooks/pre-push-typecheck.sh`
+ * checks (`lint+typecheck`, `repo-audit`, and `tests` or `targeted-tests`) on
+ * a clean working tree, so the subsequent `git push` skips duplicating them.
+ */
+function recordPrecheckPassStamp(lanes) {
+  const names = new Set(lanes.map((l) => l.name));
+  const coversPushHook =
+    names.has("lint+typecheck") &&
+    names.has("repo-audit") &&
+    (names.has("tests") || names.has("targeted-tests"));
+  if (!coversPushHook) return;
+
+  const git = (...args) =>
+    spawnSync("git", args, { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+  const dirty = git("status", "--porcelain");
+  if (dirty.status !== 0 || dirty.stdout.trim() !== "") return;
+
+  const gitDir = git("rev-parse", "--path-format=absolute", "--git-dir");
+  const head = git("rev-parse", "HEAD");
+  const base = git("rev-parse", "--verify", "origin/main");
+  if (gitDir.status !== 0 || head.status !== 0 || base.status !== 0) return;
+
+  try {
+    writeFileSync(
+      join(gitDir.stdout.trim(), "precheck-pass-sha"),
+      `${head.stdout.trim()}|${base.stdout.trim()}\n`
+    );
+  } catch (err) {
+    process.stderr.write(`[precheck] warning: could not write pass stamp: ${err.message}\n`);
+  }
+}
+
 async function main() {
   const flags = parseArgs(process.argv.slice(2));
   const only = ["--typecheck-only", "--lint-only", "--drift-only"].some((f) => flags.has(f));
@@ -118,12 +154,14 @@ async function main() {
     const r = spawnSync("bash", ["-c", BUILD_CLI], { cwd: ROOT, stdio: "inherit" });
     if (r.status !== 0) process.exit(1);
   }
-  const results = await Promise.all(buildLanes(flags).map(runLane));
+  const lanes = buildLanes(flags);
+  const results = await Promise.all(lanes.map(runLane));
   const failed = results.filter((r) => !r.ok).map((r) => r.name);
   if (failed.length > 0) {
     out(`\n✗ precheck: failed lanes: ${failed.join(", ")}. CI would block this.`);
     process.exit(1);
   }
+  recordPrecheckPassStamp(lanes);
   out("\n✓ precheck: all CI-blocking lanes pass.");
 }
 
