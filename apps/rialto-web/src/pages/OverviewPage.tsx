@@ -55,7 +55,11 @@ export function OverviewPage() {
             <Button variant="primary" onClick={scrollToGetStarted}>
               Get started
             </Button>
-            <Button variant="secondary" onClick={() => navigate(FIRST_COMPONENT_PATH)}>
+            <Button
+              variant="secondary"
+              className={styles.browseCta}
+              onClick={() => navigate(FIRST_COMPONENT_PATH)}
+            >
               Browse components
             </Button>
           </>

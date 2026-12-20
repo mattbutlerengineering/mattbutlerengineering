@@ -36,8 +36,8 @@ export function LoginLanding() {
   const { theme } = useUIEnvironment();
 
   return (
-    <RialtoProvider vibe="transacting" theme={theme}>
-      <SiteChrome>
+    <SiteChrome>
+      <RialtoProvider vibe="transacting" theme={theme}>
         <main {...mainContentProps} className={styles.landing}>
           <Hero
             eyebrow="Generative UI"
@@ -90,7 +90,7 @@ export function LoginLanding() {
             </figure>
           </section>
         </main>
-      </SiteChrome>
-    </RialtoProvider>
+      </RialtoProvider>
+    </SiteChrome>
   );
 }
