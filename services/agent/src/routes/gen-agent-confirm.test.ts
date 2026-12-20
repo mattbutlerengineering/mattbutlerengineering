@@ -33,7 +33,7 @@ import { CONFIRM_PATH, CONFIRM_RATE_LIMIT, genAgentConfirmRoutes } from "./gen-a
 import { genAgentUndoRoutes } from "./gen-agent-undo.js";
 import { GEN_WRITE_TOOL_NAMES } from "./gen-runner.js";
 import { createMemoryUndoTokenStore } from "../lib/gen-undo-store.js";
-import { formatConfirmSummary } from "../lib/gen-confirm-summary.js";
+import { formatConfirmSummary } from "./gen-confirm-summary.js";
 import { createMemoryChatConversationRepository } from "../services/chat-conversation-repository.js";
 import type { ConfirmedRunStore, StoredRun } from "../lib/gen-confirmed-run-types.js";
 import type { AutonomySettingsMap } from "../services/agent-autonomy-policy.js";

@@ -18,7 +18,7 @@ import {
 export const UNDO_WINDOW_MS = 10 * 60 * 1000;
 
 /** Availability tools backed by `AvailabilityChange` history in reservations-api. */
-export const AVAILABILITY_UNDOABLE_TOOLS: ReadonlySet<string> = new Set([
+const AVAILABILITY_UNDOABLE_TOOLS: ReadonlySet<string> = new Set([
   "change_tonight_availability",
   "end_tonight_change",
   "close_dates",
@@ -33,7 +33,7 @@ export const AVAILABILITY_UNDOABLE_TOOLS: ReadonlySet<string> = new Set([
 ]);
 
 /** Non-availability tools backed by pre-mutation snapshots in `UndoTokenStore` (#12940). */
-export const SNAPSHOT_UNDOABLE_TOOLS: ReadonlySet<string> = new Set([
+const SNAPSHOT_UNDOABLE_TOOLS: ReadonlySet<string> = new Set([
   "update_table_status",
   "modify_reservation",
 ]);
@@ -44,7 +44,7 @@ export const UNDOABLE_WRITE_TOOLS: ReadonlySet<string> = new Set([
 ]);
 
 /** Internal marker carrying a tool's pre-mutation snapshot for `withUndoReport`. Stripped before returning. */
-export const UNDO_SNAPSHOT = Symbol("genUndoSnapshot");
+const UNDO_SNAPSHOT = Symbol("genUndoSnapshot");
 
 export function withUndoSnapshot<T extends object>(
   result: T,

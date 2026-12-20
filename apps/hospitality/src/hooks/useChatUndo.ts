@@ -41,7 +41,7 @@ export function clearChatUndoTokens(): void {
   undoTokens.clear();
 }
 
-export function undoErrorKey(
+function undoErrorKey(
   error: unknown
 ): "chat.undo.expired" | "chat.undo.alreadyUndone" | "chat.undo.notUndoable" | "chat.undo.failed" {
   if (error instanceof ApiClientError) {

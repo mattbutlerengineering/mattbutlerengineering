@@ -1,12 +1,12 @@
-import type { GEN_WRITE_TOOL_NAMES } from "../routes/gen-runner.js";
-import type { WriteOutcome } from "../routes/gen-write-outcome.js";
+import type { GEN_WRITE_TOOL_NAMES } from "./gen-runner.js";
+import type { WriteOutcome } from "./gen-write-outcome.js";
 
-export type ConfirmSummaryLocale = "en-US" | "es-MX" | "fr-CA";
+type ConfirmSummaryLocale = "en-US" | "es-MX" | "fr-CA";
 
 type WriteToolName = (typeof GEN_WRITE_TOOL_NAMES)[number];
 
 /** Normalizes any BCP 47 locale tag to one of the three supported summary locales. */
-export function resolveConfirmLocale(locale: string | undefined): ConfirmSummaryLocale {
+function resolveConfirmLocale(locale: string | undefined): ConfirmSummaryLocale {
   if (!locale) return "en-US";
   const lower = locale.toLowerCase();
   if (lower.startsWith("es")) return "es-MX";

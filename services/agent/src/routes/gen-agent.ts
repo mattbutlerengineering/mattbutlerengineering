@@ -34,7 +34,7 @@ import { outcomeOfResult } from "./gen-write-outcome.js";
 import type { UndoReport } from "./gen-undo-window.js";
 import type { ApiClient, SavedSteps } from "./gen-tool-support.js";
 import type { UndoTokenStore } from "../lib/gen-undo-store.js";
-import { formatConfirmSummary } from "../lib/gen-confirm-summary.js";
+import { formatConfirmSummary } from "./gen-confirm-summary.js";
 import { prismaAgentMemoryRepository } from "../services/agent-memory-repository.js";
 import { isWriteToolAllowed, type AutonomySettingsMap } from "../services/agent-autonomy-policy.js";
 import {
