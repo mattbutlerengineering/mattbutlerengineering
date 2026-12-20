@@ -29,6 +29,7 @@ import { TonightNoteCard } from "../components/venue-tonight-note/TonightNoteCar
 import { VenueThemeCard } from "../components/venue-theme/VenueThemeCard.js";
 import { TeamRolesCard } from "../components/venue-team/TeamRolesCard.js";
 import { AccessTokensCard } from "../components/access-tokens/AccessTokensCard.js";
+import { AgentMemoryCard } from "../components/agent-memory/AgentMemoryCard.js";
 import { AgentAutonomyCard } from "../components/agent-autonomy/AgentAutonomyCard.js";
 import { describeApiError } from "../lib/describe-api-error.js";
 import { availabilityPath } from "../components/availability/availability-address.js";
@@ -219,6 +220,7 @@ export function SettingsPage() {
 
                 <LanguageRegionCard />
 
+                <AgentMemoryCard />
                 <AgentAutonomyCard />
               </Stack>
             </section>

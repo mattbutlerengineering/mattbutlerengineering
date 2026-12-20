@@ -18,6 +18,11 @@ import {
   conversationEventOfResult,
   type ConversationEvent,
 } from "./gen-agent-conversation-tools.js";
+import {
+  MEMORY_TOOL_NAMES,
+  memoryEventOfResult,
+  type MemoryUpdatedEvent,
+} from "./gen-agent-memory-tools.js";
 import { genTelemetryOptions } from "./gen-telemetry.js";
 import type { SavedSteps } from "./gen-tool-support.js";
 import { outcomeOfResult } from "./gen-write-outcome.js";
@@ -129,6 +134,7 @@ export type GenStreamEvent =
   | Readonly<ResourceCardEvent>
   | FloorPlanProposalEvent
   | ConversationEvent
+  | MemoryUpdatedEvent
   | {
       readonly type: "tool_status";
       readonly tool: string;
@@ -264,6 +270,7 @@ export const GEN_READ_TOOL_NAMES = [
   "list_today_reservations",
   "render_component",
   ...CONVERSATION_TOOL_NAMES,
+  ...MEMORY_TOOL_NAMES,
   "list_tonight_changes",
   "list_upcoming_changes",
   "explain_availability",
@@ -487,6 +494,8 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
           }
           const conversationEvent = conversationEventOfResult(event.toolName, event.output);
           if (conversationEvent) await onEvent(conversationEvent);
+          const memoryEvent = memoryEventOfResult(event.toolName, event.output);
+          if (memoryEvent) await onEvent(memoryEvent);
           if (event.toolName === "load_tools") continue;
           const saved = savedOfResult(event.output);
           const savedSteps = savedStepsOfResult(event.output);

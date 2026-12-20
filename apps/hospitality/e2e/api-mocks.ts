@@ -743,6 +743,10 @@ export async function mockApi(page: Page): Promise<SseMock> {
   route(/\/api\/gen\/pre-service-nudges(\?.*)?$/, (route) =>
     jsonOk(route, { serviceKey: null, nudges: [], suppressedSignals: [] })
   );
+  // Staff chat memory notes (#12055): SettingsPage fetches these on mount.
+  route(/\/api\/gen\/memory(\/[^?]*)?(\?.*)?$/, (route) =>
+    route.request().method() === "GET" ? jsonOk(route, []) : route.fulfill({ status: 204 })
+  );
   // Per-task chat autonomy preferences (#12056): SettingsPage fetches these on mount.
   route(/\/api\/gen\/autonomy(\?.*)?$/, (route) =>
     jsonOk(route, {

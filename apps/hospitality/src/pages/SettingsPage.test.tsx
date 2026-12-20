@@ -77,6 +77,9 @@ vi.mock("../components/access-tokens/AccessTokensCard.js", () => ({
   AccessTokensCard: () => <div data-testid="access-tokens-card" />,
 }));
 
+vi.mock("../components/agent-memory/AgentMemoryCard.js", () => ({
+  AgentMemoryCard: () => <div data-testid="agent-memory-card" />,
+}));
 vi.mock("../components/agent-autonomy/AgentAutonomyCard.js", () => ({
   AgentAutonomyCard: () => <div data-testid="agent-autonomy-card" />,
 }));

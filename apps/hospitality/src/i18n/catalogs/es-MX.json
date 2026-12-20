@@ -5132,6 +5132,20 @@
       "done": "Listo",
       "limitReached": "Llegaste al límite de tokens activos. Revoca uno para crear otro."
     },
+    "memory": {
+      "title": "Memoria del chat",
+      "description": "Notas que el asistente recuerda para ti en este local. Activa el modo incógnito en el chat para pausar la memoria y el historial.",
+      "empty": "Aún no hay notas guardadas.",
+      "addLabel": "Agregar una nota de memoria",
+      "add": "Guardar nota",
+      "editLabel": "Editar nota de memoria",
+      "edit": "Editar",
+      "save": "Guardar",
+      "cancel": "Cancelar",
+      "delete": "Eliminar",
+      "deleteTitle": "¿Eliminar nota de memoria?",
+      "deleteDescription": "El asistente ya no usará esta nota en futuras conversaciones."
+    },
     "autonomy": {
       "title": "Autonomía del asistente",
       "description": "Elige qué puede hacer el asistente de chat para cada tipo de tarea en este local.",

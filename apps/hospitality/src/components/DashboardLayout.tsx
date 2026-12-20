@@ -205,6 +205,7 @@ function DashboardLayoutInner() {
   useArrivalAlerts();
 
   const [chatOpen, setChatOpen] = useState(false);
+  const [chatIncognito, setChatIncognito] = useState(false);
   const [chatMounted, setChatMounted] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
@@ -572,7 +573,7 @@ function DashboardLayoutInner() {
           {chatMounted && (
             <div data-chat-wrapper="" style={{ zIndex: "var(--rialto-z-overlay)" }}>
               <ChatPanel
-                key={chatStorageKey}
+                key={chatIncognito ? `${chatStorageKey}:incognito` : chatStorageKey}
                 storageKey={chatStorageKey}
                 drawerResize={{
                   storageKey: "hospitality-chat-width",
@@ -593,6 +594,12 @@ function DashboardLayoutInner() {
                 onFeedback={sendChatFeedback}
                 resourceIcon={chatResourceIcon}
                 onNavigate={onChatNavigate}
+                incognito={chatIncognito}
+                onIncognitoChange={setChatIncognito}
+                onManageMemory={() => {
+                  setChatOpen(false);
+                  navigate("/settings#chat-memory");
+                }}
               />
             </div>
           )}
