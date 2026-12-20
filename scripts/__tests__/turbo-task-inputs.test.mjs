@@ -46,6 +46,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const TURBO_BIN = join(ROOT, "node_modules", ".bin", "turbo");
 const PLAYWRIGHT_CONFIG = join(ROOT, "apps/rialto-web/playwright.config.ts");
 const OWN_SOURCE = join(ROOT, "scripts/visual-tolerance.mjs");
+const OWN_README = join(ROOT, "scripts/README.md");
 // typecheck-covers-tests.test.mjs reads every package's tsconfig*.json.
 const PACKAGE_TSCONFIG = join(ROOT, "packages/cancellation-policy/tsconfig.test.json");
 
@@ -575,6 +576,35 @@ describe("@mbe/scripts turbo task hashes see the suite's real inputs", () => {
     expect(mutated.coverage).not.toBe(baseline.coverage);
     expect(withTurboProbeLock(taskHashes)).toEqual(baseline);
   });
+
+  /**
+   * `scripts/README.md` is the only `.md` file directly under `scripts/`
+   * (`find scripts -maxdepth 2 -iname '*.md'`), and no test or check script in
+   * this package ever reads it (verified:
+   * `grep -rn "scripts/README" scripts/__tests__ scripts/*.mjs scripts/*.js`
+   * is empty). Unlike the rest of this suite — which genuinely reads dozens of
+   * `.md` files OUTSIDE the package (`docs/routines/*.md`,
+   * `.claude/agents/*.md`, `docs/scheduled-tasks.md`, ...), which is why
+   * `@mbe/scripts` is excluded from `MD_INPUT_PACKAGES`'s blanket check below
+   * — this one in-package file is a pure doc-freshness edit with nothing in
+   * the 548-file suite asserting on it. Root `tasks.test(:coverage).inputs`
+   * being `$TURBO_DEFAULT$` means it is hashed anyway: measured, a one-line
+   * append moved the dry-run hash (`ab26c7e17496301b` -> `66e2718e839bad20`)
+   * and would replay the whole suite on a README typo fix with no code
+   * change. Fix: a package-relative `!README.md` negation, not the blanket
+   * `MD_INPUT_PACKAGES` shape, since this package's other `.md` reads must
+   * keep busting the cache.
+   */
+  it(
+    "test and test:coverage ignore scripts/README.md (unread by the suite)",
+    { timeout: 120_000 },
+    () => {
+      const mutated = withAppendedProbe(OWN_README, taskHashes);
+      expect(mutated.test).toBe(baseline.test);
+      expect(mutated.coverage).toBe(baseline.coverage);
+      expect(withTurboProbeLock(taskHashes)).toEqual(baseline);
+    }
+  );
 });
 
 /**
