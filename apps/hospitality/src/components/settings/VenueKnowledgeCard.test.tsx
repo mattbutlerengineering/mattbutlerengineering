@@ -1,0 +1,171 @@
+import { describe, it, expect, vi, beforeEach, afterAll } from "vitest";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { VenueKnowledgeEntry } from "@mbe/api-client";
+import { localeRuntime } from "../../i18n/runtime.js";
+import esMX from "../../i18n/catalogs/es-MX.json";
+import frCA from "../../i18n/catalogs/fr-CA.json";
+import { VenueKnowledgeCard } from "./VenueKnowledgeCard.js";
+
+const mockList = vi.fn();
+const mockCreate = vi.fn();
+const mockUpdate = vi.fn();
+const mockDelete = vi.fn();
+
+vi.mock("../../contexts/VenueContext.js", () => ({
+  useVenue: () => ({ selectedVenueId: "venue-1" }),
+}));
+
+vi.mock("../../hooks/useApiClient.js", () => ({
+  useApiClient: () => ({
+    venueKnowledge: {
+      list: mockList,
+      create: mockCreate,
+      update: mockUpdate,
+      delete: mockDelete,
+    },
+  }),
+}));
+
+const ENTRY_PUBLIC: VenueKnowledgeEntry = {
+  id: "vk_1",
+  venueId: "venue-1",
+  audience: "guest_public",
+  category: "policy",
+  title: "Patio dog policy",
+  content: "Leashed dogs are welcome on the outdoor patio.",
+  pinned: false,
+  createdBySub: "user-1",
+  createdAt: "2026-12-20T00:00:00.000Z",
+  updatedAt: "2026-12-20T00:00:00.000Z",
+};
+
+const ENTRY_STAFF: VenueKnowledgeEntry = {
+  id: "vk_2",
+  venueId: "venue-1",
+  audience: "staff_only",
+  category: "playbook",
+  title: "Rain plan",
+  content: "Move patio tables to the private room when rain starts.",
+  pinned: true,
+  createdBySub: "user-1",
+  createdAt: "2026-12-20T00:00:00.000Z",
+  updatedAt: "2026-12-20T00:00:00.000Z",
+};
+
+function renderCard() {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={qc}>
+      <VenueKnowledgeCard />
+    </QueryClientProvider>
+  );
+}
+
+describe("VenueKnowledgeCard (#12946)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  afterAll(async () => {
+    await localeRuntime.i18n.changeLanguage("en-US");
+  });
+
+  it("lists entries with audience badges and supports create, pin, edit, and delete", async () => {
+    mockList.mockResolvedValue([ENTRY_PUBLIC, ENTRY_STAFF]);
+    mockCreate.mockResolvedValue({
+      ...ENTRY_PUBLIC,
+      id: "vk_3",
+      title: "Corkage",
+      content: "$35 per bottle.",
+    });
+    mockUpdate.mockResolvedValue({ ...ENTRY_PUBLIC, pinned: true });
+    mockDelete.mockResolvedValue(undefined);
+
+    renderCard();
+
+    expect(await screen.findByText("Patio dog policy")).toBeInTheDocument();
+    const list = screen.getByRole("list");
+    expect(within(list).getByText("Guest-visible")).toBeInTheDocument();
+    expect(within(list).getByText("Staff-only")).toBeInTheDocument();
+    expect(within(list).getByText("Pinned")).toBeInTheDocument();
+
+    // Create
+    fireEvent.change(screen.getByLabelText(/entry title/i), {
+      target: { value: "Corkage" },
+    });
+    fireEvent.change(screen.getByLabelText(/details/i), {
+      target: { value: "$35 per bottle." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /add entry/i }));
+    await waitFor(() => {
+      expect(mockCreate).toHaveBeenCalledWith({
+        venueId: "venue-1",
+        title: "Corkage",
+        content: "$35 per bottle.",
+        category: "policy",
+        audience: "staff_only",
+        pinned: false,
+      });
+    });
+
+    // Pin unpinned entry
+    fireEvent.click(screen.getByRole("button", { name: /^pin$/i }));
+    await waitFor(() => {
+      expect(mockUpdate).toHaveBeenCalledWith("venue-1", "vk_1", { pinned: true });
+    });
+
+    // Edit first entry
+    const editButtons = screen.getAllByRole("button", { name: /^edit$/i });
+    fireEvent.click(editButtons[0]!);
+    fireEvent.change(screen.getByLabelText(/edit title/i), {
+      target: { value: "Patio pets" },
+    });
+    fireEvent.change(screen.getByLabelText(/edit details/i), {
+      target: { value: "Leashed dogs welcome on patio only." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /^save$/i }));
+    await waitFor(() => {
+      expect(mockUpdate).toHaveBeenCalledWith("venue-1", "vk_1", {
+        title: "Patio pets",
+        content: "Leashed dogs welcome on patio only.",
+        category: "policy",
+        audience: "guest_public",
+        pinned: false,
+      });
+    });
+
+    // Delete first entry with confirmation
+    const deleteButtons = screen.getAllByRole("button", { name: /^delete$/i });
+    fireEvent.click(deleteButtons[0]!);
+    const confirmButtons = screen.getAllByRole("button", { name: /^delete$/i });
+    fireEvent.click(confirmButtons[confirmButtons.length - 1]!);
+    await waitFor(() => {
+      expect(mockDelete).toHaveBeenCalledWith("venue-1", "vk_1");
+    });
+  });
+
+  it.each([
+    {
+      tag: "es-MX" as const,
+      catalog: esMX,
+      title: "Base de conocimiento del local",
+      guestBadge: "Visible para clientes",
+    },
+    {
+      tag: "fr-CA" as const,
+      catalog: frCA,
+      title: "Base de connaissances de l’établissement",
+      guestBadge: "Visible pour les clients",
+    },
+  ])("renders localized copy in $tag", async ({ tag, catalog, title, guestBadge }) => {
+    localeRuntime.i18n.addResourceBundle(tag, "translation", catalog, true, true);
+    await localeRuntime.i18n.changeLanguage(tag);
+    mockList.mockResolvedValue([ENTRY_PUBLIC]);
+
+    renderCard();
+
+    expect(await screen.findByText(title)).toBeInTheDocument();
+    expect(await screen.findByText(guestBadge)).toBeInTheDocument();
+  });
+});

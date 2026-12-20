@@ -6,7 +6,9 @@ import {
   buildStaticAgentPrompt,
   CHAT_COMPONENTS,
   chatComponentReference,
+  formatMemoryNotesBlock,
 } from "./gen-agent-prompt.js";
+import { MAX_PROMPT_MEMORY_CHARS } from "../services/venue-knowledge.js";
 import { defaultAutonomySettings } from "../services/agent-autonomy-policy.js";
 import { TOOL_GROUP_IDS } from "./gen-agent-tool-groups.js";
 import { genAgentSystemPrompt } from "./gen-agent.js";
@@ -489,6 +491,40 @@ describe("buildStaticAgentPrompt and buildDynamicAgentContext (#12941)", () => {
     expect(dynamicContext).toContain("2026-10-30");
     expect(dynamicContext).toContain("VIP prefers booth 4");
     expect(dynamicContext).toContain("Autonomy policy");
+  });
+
+  it("caps injected memory notes at <=1,500 chars even with 50 saved notes, selecting pinned + top lexical matches (#12946)", () => {
+    const fiftyNotes = Array.from({ length: 50 }, (_, i) => ({
+      content:
+        i === 0
+          ? "Pinned: alert chef immediately on any severe nut allergy."
+          : i === 42
+            ? "Corkage fee is $35 per bottle, waived for wine club members."
+            : `Operational note ${i}: ${"z".repeat(400)}`,
+      pinned: i === 0,
+    }));
+
+    const block = formatMemoryNotesBlock(fiftyNotes, "What is our corkage policy for wine?");
+    expect(block.length).toBeLessThanOrEqual(MAX_PROMPT_MEMORY_CHARS);
+    expect(block).toContain("Pinned: alert chef immediately");
+    expect(block).toContain("Corkage fee is $35");
+
+    const dynamic = buildDynamicAgentContext({
+      venueId: "venue-1",
+      timeZone: "America/Los_Angeles",
+      now: NOW,
+      memoryNotes: fiftyNotes,
+      latestUserMessage: "What is our corkage policy for wine?",
+    });
+    const baseline = buildDynamicAgentContext({
+      venueId: "venue-1",
+      timeZone: "America/Los_Angeles",
+      now: NOW,
+    });
+    // Total memory injection delta stays strictly <= 1,500 chars (plus 1 newline separator).
+    expect(dynamic.length - baseline.length).toBeLessThanOrEqual(MAX_PROMPT_MEMORY_CHARS + 1);
+    expect(dynamic).toContain("Pinned: alert chef immediately");
+    expect(dynamic).toContain("Corkage fee is $35");
   });
 });
 

@@ -212,7 +212,15 @@ export interface GenAgentConfirmOptions {
 
 type GenAgentPromptInput = Pick<
   AgentPromptContext,
-  "venueId" | "timeZone" | "page" | "focus" | "focusDate" | "memoryNotes" | "incognito" | "autonomy"
+  | "venueId"
+  | "timeZone"
+  | "page"
+  | "focus"
+  | "focusDate"
+  | "memoryNotes"
+  | "latestUserMessage"
+  | "incognito"
+  | "autonomy"
 > & {
   readonly actionConfirm?: { readonly toolName: string } | undefined;
 };
@@ -228,6 +236,7 @@ function agentPromptContext(
     focus: parsed.focus,
     focusDate: parsed.focusDate,
     memoryNotes: parsed.memoryNotes,
+    latestUserMessage: parsed.latestUserMessage,
     incognito: parsed.incognito,
     autonomy: parsed.autonomy,
     confirmedTool: parsed.actionConfirm?.toolName,
@@ -610,7 +619,13 @@ export const genAgentRoutes = createGenRoute({
       }
     }
     const autonomy = await loadRequestAutonomy(request, parsed.venueId);
-    return genAgentSystemPromptParts({ ...parsed, memoryNotes, autonomy }, catalogPrompt);
+    const latestUserMessage = [...parsed.messages]
+      .reverse()
+      .find((m) => m.role === "user")?.content;
+    return genAgentSystemPromptParts(
+      { ...parsed, memoryNotes, latestUserMessage, autonomy },
+      catalogPrompt
+    );
   },
   getActiveTools: async (parsed, request) => {
     const autonomy = await loadRequestAutonomy(request, parsed.venueId);

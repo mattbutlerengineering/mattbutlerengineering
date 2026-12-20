@@ -5,7 +5,9 @@ import type { FastifyBaseLogger } from "fastify";
 import { estimateDuration } from "@mbe/availability";
 import { createConversationTools } from "./gen-agent-conversation-tools.js";
 import { createMemoryTools } from "./gen-agent-memory-tools.js";
+import { createKnowledgeTools } from "./gen-agent-knowledge-tools.js";
 import type { AgentMemoryRepository } from "../services/agent-memory-repository.js";
+import type { VenueKnowledgeRepository } from "../services/venue-knowledge.js";
 import { GEN_READ_TOOL_NAMES, GEN_WRITE_TOOL_NAMES } from "./gen-runner.js";
 import { isWriteToolAllowed, type AutonomySettingsMap } from "../services/agent-autonomy-policy.js";
 
@@ -82,6 +84,8 @@ export interface CreateAgentToolsOptions {
   readonly incognito?: boolean | undefined;
   /** Test seam for memory tool persistence. */
   readonly memoryRepository?: AgentMemoryRepository | undefined;
+  /** Test seam for venue knowledge search persistence (#12946). */
+  readonly knowledgeRepository?: VenueKnowledgeRepository | undefined;
   /** Per-task autonomy policy enforced fail-closed in gateWriteTools (#12056). */
   readonly autonomy?: AutonomySettingsMap | undefined;
   /** Test seam for snapshot-backed undo token storage (#12940). */
@@ -712,6 +716,10 @@ export function createAgentTools(
       venueId,
       incognito: options.incognito,
       repository: options.memoryRepository,
+    }),
+    ...createKnowledgeTools({
+      venueId,
+      repository: options.knowledgeRepository,
     }),
 
     // ── Write tools (require confirmation) ─────────────────

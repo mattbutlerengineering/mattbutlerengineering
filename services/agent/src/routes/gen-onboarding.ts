@@ -93,11 +93,11 @@ export const genOnboardingRoutes = createGenRoute({
   maxSteps: 2,
   getSystemPrompt: (parsed) => onboardingSystemPrompt(parsed),
   // A "continue with the form" answer, not an error: the client falls back to the plain form.
-  preflight: (request) => {
+  preflight: async (request) => {
     const userId = request.user?.id;
     const ceiling = getOnboardingCeilingMicroUsd();
     if (!userId) return undefined;
-    if (isOnboardingCeilingReached(userId, ceiling)) {
+    if (await isOnboardingCeilingReached(userId, ceiling)) {
       request.log.info({ userId, ceilingMicroUsd: ceiling }, "gen-onboarding ceiling reached");
       return [{ type: "onboarding_ceiling", fallback: "form", ceilingUsd: ceiling / 1_000_000 }];
     }
@@ -105,15 +105,15 @@ export const genOnboardingRoutes = createGenRoute({
     // onRunCost swaps the reservation for the real cost.
     const reservation = failedGenCostMicroUsd();
     reservations.set(request, reservation);
-    addOnboardingSpend(userId, reservation);
+    await addOnboardingSpend(userId, reservation);
     return undefined;
   },
-  onRunCost: (request, costMicroUsd) => {
+  onRunCost: async (request, costMicroUsd) => {
     const userId = request.user?.id;
     if (!userId) return;
     const reserved = reservations.get(request) ?? 0;
     reservations.delete(request);
-    addOnboardingSpend(userId, costMicroUsd - reserved);
+    await addOnboardingSpend(userId, costMicroUsd - reserved);
     request.log.info({ userId, costMicroUsd }, "gen-onboarding spend");
   },
   getTools: () => createOnboardingTools(),

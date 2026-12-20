@@ -1622,6 +1622,45 @@ deposits: A booking's deposit status",
     ],
   },
   {
+    "description": "Search the venue's shared knowledge base (house policies, FAQs, dietary/menu notes, shift playbooks).",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {
+        "category": {
+          "description": "Optional category",
+          "enum": [
+            "policy",
+            "faq",
+            "menu_note",
+            "playbook",
+          ],
+          "type": "string",
+        },
+        "limit": {
+          "description": "Max passages (default 5)",
+          "maximum": 10,
+          "minimum": 1,
+          "type": "integer",
+        },
+        "query": {
+          "description": "Topic or keywords to look up",
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string",
+        },
+      },
+      "required": [
+        "query",
+      ],
+      "type": "object",
+    },
+    "name": "search_venue_knowledge",
+    "placement": [
+      "core",
+    ],
+  },
+  {
     "description": "Seat a booked party that has arrived: at its booked table, or at the table staff name. Marks the table occupied, as the timeline's Seat button does. For a walk-in with no booking, use offer_form with walkIn. Requires confirmation.",
     "inputSchema": {
       "$schema": "http://json-schema.org/draft-07/schema#",
