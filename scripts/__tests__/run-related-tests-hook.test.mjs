@@ -50,10 +50,10 @@ function makeFixture({ withTest = true, pnpmExit = 0, pnpmOutput = "" } = {}) {
   return { root, pkg, bin, argvLog };
 }
 
-function runHook(filePath, bin) {
+function runHook(filePath, bin, extraEnv = {}) {
   return spawnSync("bash", [HOOK, filePath], {
     encoding: "utf8",
-    env: { ...process.env, PATH: `${bin}:${process.env.PATH}` },
+    env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, ...extraEnv },
   });
 }
 
@@ -123,6 +123,18 @@ describe("run-related-tests.sh", () => {
       "Test failure in related file: src/foo.test.ts"
     );
     expect(payload.hookSpecificOutput.additionalContext).toContain('expected 1 to be 2 "quoted"');
+  });
+
+  it("skips running vitest when SKIP_POST_EDIT_TESTS=1 is set", () => {
+    fixture = makeFixture({ pnpmExit: 1 });
+
+    const result = runHook(join(fixture.pkg, "src", "foo.ts"), fixture.bin, {
+      SKIP_POST_EDIT_TESTS: "1",
+    });
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toBe("");
+    expect(existsSync(fixture.argvLog)).toBe(false);
   });
 
   it("runs a matching __tests__/<name>.test.mjs test when a .mjs script is edited", () => {

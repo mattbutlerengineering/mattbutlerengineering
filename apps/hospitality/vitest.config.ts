@@ -46,6 +46,26 @@ export default defineVitestConfig({
   // vCPU as on the runner), with workers spawned 654 -> 420. The dom project keeps
   // per-file isolation: without it the i18next locale, jsdom globals and the mounted DOM
   // leak between its 411 files and 2,381 assertions fail (#10009).
+  // jsdom is built once per test file under the default pool; vmThreads builds it once per
+  // worker while keeping per-file isolation (#10009, #11082). The 6 files excluded below rely
+  // on host-realm WebIDL/VM semantics that differ inside a vmThreads VM context:
+  //   - AuthConfigError.test.tsx, ConfirmationView.test.tsx: redefine `window.location`
+  //     (`[LegacyUnforgeable]` in a VM window).
+  //   - sse-client.clean-close.test.tsx: crosses VM/host realms with `ReadableStream`/`Response`.
+  //   - DashboardLayout.test.tsx, AvailabilityPage.test.tsx, BookingWidget.test.tsx: module/timer
+  //     realm interactions under vmThreads (#11082).
+  // All 6 keep the default pool and their assertions unchanged; the other 454 DOM files run pooled.
+  domPool: "vmThreads",
+  domPoolExclude: [
+    "src/components/AuthConfigError.test.tsx",
+    "src/components/booking-widget/ConfirmationView.test.tsx",
+    "src/components/DashboardLayout.test.tsx",
+    "src/lib/sse-client.clean-close.test.tsx",
+    "src/pages/AvailabilityPage.test.tsx",
+    "src/components/booking-widget/BookingWidget.test.tsx",
+    "src/hooks/useDashboardStatsQuery.today.test.tsx",
+    "src/pages/BriefingPage.test.tsx",
+  ],
   nodeIsolate: false,
   coverage: {
     include: ["src/**/*.ts", "src/**/*.tsx"],

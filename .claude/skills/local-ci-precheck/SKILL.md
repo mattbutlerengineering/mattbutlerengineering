@@ -3,7 +3,7 @@ name: local-ci-precheck
 description: "Runs CI's static-checks (lint, typecheck, architecture audit), drift and bundle-size checks locally in parallel, catching workspace-package issues and stale generated artifacts (dep-graph) in 30 seconds instead of 5 minutes. Use before opening or pushing to a PR."
 user-invocable: true
 disable-model-invocation: true
-argument-hint: "[--typecheck-only|--lint-only|--drift-only|--skip-install|--skip-size|--skip-knip|--include-tests]"
+argument-hint: "[--typecheck-only|--lint-only|--drift-only|--affected|--skip-install|--skip-size|--skip-knip|--targeted-tests|--include-tests]"
 ---
 
 # /local-ci-precheck
@@ -62,6 +62,9 @@ Run it as one plain command: `node scripts/precheck.mjs [flags]` (same flags as 
 
 # Skip the knip lane (memory-heavy locally; a chained run was killed with exit 137 on 2026-10-25)
 /local-ci-precheck --skip-knip
+
+# Fast affected-only check + path-matched pin tests (~20–35s)
+node scripts/precheck.mjs --skip-install --affected --targeted-tests
 
 # Also run the tests CI runs (repo-wide pin tests + affected packages; ~5 min)
 /local-ci-precheck --include-tests

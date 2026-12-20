@@ -42,7 +42,7 @@
   },
   "size-limit": [
     {
-      "name": "index (subpath; +autonomy & chat-handoffs clients #12056/#12606)",
+      "name": "index (subpath; +table-combinations, autonomy & chat-handoffs clients #10483/#12056/#12606)",
       "path": "dist/index.js",
       "limit": "950 B"
     },

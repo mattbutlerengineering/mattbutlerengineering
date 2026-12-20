@@ -167,6 +167,11 @@ model Venue {
   slotAlerts                SlotAlert[]
   tableCombinations         TableCombination[]
   tableCombinationMembers   TableCombinationMember[]
+  weeklySchedules           WeeklySchedule[]
+  weeklyScheduleServices    WeeklyScheduleService[]
+  dateExceptions            DateException[]
+  availabilityBlocks        AvailabilityBlock[]
+  availabilityBlockTables   AvailabilityBlockTable[]
   /// Per-venue compare-and-set counter for availability config saves (ADR-030).
   availabilityVersion       Int               @default(0) @map("availability_version")
   /// Host "stop all online bookings" switch.
@@ -273,6 +278,7 @@ model FloorPlanSection {
   floorMaterial FloorMaterial? @map("floor_material")
   tables       Table[]
   dateRules    DateRule[]
+  availabilityBlocks AvailabilityBlock[]
   createdAt    DateTime  @default(now()) @map("created_at")
   updatedAt    DateTime  @updatedAt @map("updated_at")
 
@@ -304,6 +310,7 @@ model Table {
   minimumSpendCents  Int?                     @map("minimum_spend_cents")
   dateRuleTables     DateRuleTable[]
   combinationMembers TableCombinationMember[]
+  availabilityBlockTables AvailabilityBlockTable[]
   createdAt     DateTime          @default(now()) @map("created_at")
   updatedAt     DateTime          @updatedAt @map("updated_at")
   reservations  Reservation[]
@@ -825,6 +832,8 @@ model VenueService {
   archivedAt       DateTime? @map("archived_at")
   scheduleServices ScheduleService[]
   dateRules        DateRule[]
+  weeklyScheduleServices WeeklyScheduleService[]
+  availabilityBlocks     AvailabilityBlock[]
 
   @@index([venueId, position])
   @@map("venue_services")
@@ -1048,6 +1057,10 @@ model ClosureOutcome {
   venue                  Venue               @relation(fields: [venueId], references: [id])
   dateRuleId             String              @map("date_rule_id")
   dateRule               DateRule            @relation(fields: [dateRuleId], references: [id])
+  dateExceptionId        String?             @map("date_exception_id")
+  dateException          DateException?      @relation(fields: [dateExceptionId], references: [id], onDelete: Restrict)
+  availabilityBlockId    String?             @map("availability_block_id")
+  availabilityBlock      AvailabilityBlock?  @relation(fields: [availabilityBlockId], references: [id], onDelete: Restrict)
   reservationId          String              @map("reservation_id")
   reservation            Reservation         @relation("ClosureOutcomeReservation", fields: [reservationId], references: [id])
   action                 ClosureAction
@@ -1070,7 +1083,190 @@ model ClosureOutcome {
   @@index([venueId])
   @@index([reservationId])
   @@index([rebookedReservationId])
+  @@index([dateExceptionId])
+  @@index([availabilityBlockId])
   @@map("closure_outcomes")
+}
+
+// ── Folded venue availability (ADR-041, #12835) ─────────────────────────────
+// Additive V2 schema folding the 6 V1 tables into 3 concepts: WeeklySchedule
+// (+ WeeklyScheduleService), DateException, and AvailabilityBlock
+// (+ AvailabilityBlockTable). Every table is venue-scoped (`venue_id` NOT NULL)
+// with ENABLE + FORCE RLS (ADR-026) and paired Zod schemas in @mbe/types.
+
+enum DateExceptionKind {
+  closed
+  different_hours
+  use_schedule
+}
+
+enum DateExceptionSource {
+  manual
+  holiday
+  tonight
+}
+
+enum AvailabilityBlockTarget {
+  venue
+  service
+  channel
+  section
+  table
+}
+
+enum AvailabilityBlockSource {
+  manual
+  holiday
+  tonight
+  pause
+}
+
+/// Concept 1: A named 7-day template of services (ADR-041).
+/// Exactly one non-archived `isDefault` schedule per venue via partial unique index.
+/// Alternate schedules (`isDefault = false`) never apply by weekday assignment; they take
+/// effect only when referenced by a `DateException(kind: use_schedule)`.
+model WeeklySchedule {
+  id             String                  @id @default(cuid())
+  venueId        String                  @map("venue_id")
+  venue          Venue                   @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  name           String
+  isDefault      Boolean                 @default(false) @map("is_default")
+  archivedAt     DateTime?               @map("archived_at")
+  services       WeeklyScheduleService[]
+  dateExceptions DateException[]
+  createdAt      DateTime                @default(now()) @map("created_at")
+  updatedAt      DateTime                @updatedAt @map("updated_at")
+
+  @@index([venueId])
+  @@unique([venueId], where: raw("\"is_default\" AND \"archived_at\" IS NULL"), map: "weekly_schedules_one_default_per_venue_key")
+  @@map("weekly_schedules")
+}
+
+/// One service's hours and rules on one weekday (0 = Sunday … 6 = Saturday) inside a WeeklySchedule.
+/// Replaces ADR-031's base-hours + `weekdays` + `dayHours` sets with explicit per-weekday rows.
+model WeeklyScheduleService {
+  id               String         @id @default(cuid())
+  venueId          String         @map("venue_id")
+  venue            Venue          @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  weeklyScheduleId String         @map("weekly_schedule_id")
+  weeklySchedule   WeeklySchedule @relation(fields: [weeklyScheduleId], references: [id], onDelete: Cascade)
+  venueServiceId   String         @map("venue_service_id")
+  venueService     VenueService   @relation(fields: [venueServiceId], references: [id])
+  /// 0 = Sunday … 6 = Saturday.
+  weekday          Int
+  opensAt          Int            @map("opens_at")
+  lastSeatingAt    Int            @map("last_seating_at")
+  closesAt         Int            @map("closes_at")
+  /// { version: 1, interval } | { version: 1, fixed: [minutes] }
+  seating          Json
+  /// Subset of { online, phone }; empty = walk-in only.
+  bookingTypes     String[]       @default([]) @map("booking_types")
+  /// Versioned value bundle: { version: 1, pacing?: { covers, windowMinutes }, bufferMinutes?: 0..120 }.
+  rules            Json           @default("{}")
+
+  @@unique([weeklyScheduleId, venueServiceId, weekday])
+  @@index([venueId])
+  @@index([weeklyScheduleId])
+  @@index([venueServiceId])
+  @@map("weekly_schedule_services")
+}
+
+/// Concept 2: One record for a date or date range overriding the default weekly schedule (ADR-041).
+/// Live rows (`deletedAt IS NULL`) form a laminar interval family: narrowest interval wins;
+/// identical or partially overlapping intervals are refused on save.
+model DateException {
+  id              String              @id @default(cuid())
+  venueId         String              @map("venue_id")
+  venue           Venue               @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  kind            DateExceptionKind
+  startsOn        DateTime            @map("starts_on") @db.Date
+  /// Non-null for `closed` and `different_hours` (single date: `endsOn = startsOn`).
+  /// Null permitted ONLY on `use_schedule` (future regular-hours switch; at most one open-ended per venue).
+  endsOn          DateTime?           @map("ends_on") @db.Date
+  /// Non-null iff `kind = use_schedule`.
+  scheduleId      String?             @map("schedule_id")
+  schedule        WeeklySchedule?     @relation(fields: [scheduleId], references: [id], onDelete: Restrict)
+  /// Versioned bundle `{ version: 1, services: [{ venueServiceId, opensAt, lastSeatingAt, closesAt, seating, bookingTypes, rules? }] }`.
+  /// Valid ONLY on `kind = different_hours`. Null on `different_hours` means "inherit baseline schedule hours"
+  /// (permitted only when `pacingCap` or `bookingOpensAt` is set).
+  services        Json?
+  /// Tonight lower-pacing cap (covers per venue pacing window). Valid ONLY when `kind = different_hours`
+  /// and `startsOn = endsOn` (single date). Can only lower venue pacing, never raise.
+  pacingCap       Int?                @map("pacing_cap")
+  /// #10481 release schedule (UTC instant). Valid on `different_hours` or `use_schedule`.
+  bookingOpensAt  DateTime?           @map("booking_opens_at") @db.Timestamptz(3)
+  source          DateExceptionSource @default(manual)
+  holidayKey      String?             @map("holiday_key")
+  guestMessage    String?             @map("guest_message") @db.VarChar(200)
+  staffNote       String?             @map("staff_note")
+  /// Set ONLY when `source = tonight` (service-day boundary, informational/UI).
+  expiresAt       DateTime?           @map("expires_at") @db.Timestamptz(3)
+  createdBy       String              @map("created_by")
+  createdAt       DateTime            @default(now()) @map("created_at")
+  deletedAt       DateTime?           @map("deleted_at")
+  closureOutcomes ClosureOutcome[]
+
+  @@index([venueId, startsOn])
+  @@index([scheduleId])
+  @@map("date_exceptions")
+}
+
+/// Concept 3: Closes a time window (or whole service day) for a venue, service, channel, section or table.
+/// Tonight closures are blocks with `source = tonight` and `expiresAt` set (engine enforces `startsOn = serviceDate`).
+/// Same-target blocks overlapping on any covered date and time window are refused on save.
+model AvailabilityBlock {
+  id              String                   @id @default(cuid())
+  venueId         String                   @map("venue_id")
+  venue           Venue                    @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  targetKind      AvailabilityBlockTarget  @map("target_kind")
+  /// Non-null iff `targetKind = service`.
+  venueServiceId  String?                  @map("venue_service_id")
+  venueService    VenueService?            @relation(fields: [venueServiceId], references: [id], onDelete: Restrict)
+  /// Subset of { online, phone, waitlist }; non-empty iff `targetKind = channel`.
+  channels        String[]                 @default([])
+  /// Non-null iff `targetKind = section` (live membership expanded before Gate 8; materialised to `table` on section delete).
+  sectionId       String?                  @map("section_id")
+  section         FloorPlanSection?        @relation(fields: [sectionId], references: [id], onDelete: SetNull)
+  /// Join rows present iff `targetKind = table`.
+  tables          AvailabilityBlockTable[]
+  startsOn        DateTime                 @map("starts_on") @db.Date
+  /// Null = "until I reopen".
+  endsOn          DateTime?                @map("ends_on") @db.Date
+  /// Empty = every day in `[startsOn, endsOn]`; non-empty = only these weekdays (0 = Sunday … 6 = Saturday).
+  repeatWeekdays  Int[]                    @default([]) @map("repeat_weekdays")
+  /// Specific service dates skipped out of a repeating/range block (replaces `DateRule.kind = skip` + `seriesId`).
+  excludedDates   DateTime[]               @default([]) @map("excluded_dates") @db.Date
+  /// `{ version: 1, from, to }` minutes past local midnight; null = whole service day (0..2880).
+  window          Json?
+  source          AvailabilityBlockSource  @default(manual)
+  guestMessage    String?                  @map("guest_message") @db.VarChar(200)
+  staffNote       String?                  @map("staff_note")
+  /// Tonight blocks only: service-day boundary, set at write time.
+  expiresAt       DateTime?                @map("expires_at") @db.Timestamptz(3)
+  createdBy       String                   @map("created_by")
+  createdAt       DateTime                 @default(now()) @map("created_at")
+  deletedAt       DateTime?                @map("deleted_at")
+  closureOutcomes ClosureOutcome[]
+
+  @@index([venueId, startsOn])
+  @@index([venueServiceId])
+  @@index([sectionId])
+  @@map("availability_blocks")
+}
+
+/// FK join rows for `AvailabilityBlock.targetKind = table`.
+model AvailabilityBlockTable {
+  blockId String            @map("block_id")
+  block   AvailabilityBlock @relation(fields: [blockId], references: [id], onDelete: Cascade)
+  tableId String            @map("table_id")
+  table   Table             @relation(fields: [tableId], references: [id], onDelete: Cascade)
+  venueId String            @map("venue_id")
+  venue   Venue             @relation(fields: [venueId], references: [id], onDelete: Cascade)
+
+  @@id([blockId, tableId])
+  @@index([tableId])
+  @@index([venueId])
+  @@map("availability_block_tables")
 }
 
 /// One row per guest. `claimedAt` is when a send was claimed, written BEFORE the provider call;

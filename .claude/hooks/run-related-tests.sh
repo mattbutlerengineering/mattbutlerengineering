@@ -7,6 +7,10 @@
 # no one; #5766, #8518). Always exits 0: advisory, never blocking.
 set -uo pipefail
 
+# Allow rapid multi-file edit bursts to skip per-edit vitest startup; the
+# pre-push hook still enforces lint, typecheck, repo-audit, and targeted pins.
+[[ "${SKIP_POST_EDIT_TESTS:-}" == "1" ]] && exit 0
+
 file_path="${1:-}"
 [[ -z "$file_path" ]] && exit 0
 

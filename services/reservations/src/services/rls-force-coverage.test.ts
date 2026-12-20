@@ -107,8 +107,11 @@ describe("committed reservations migrations (ADR-026 / #5369)", () => {
 
   it("enables RLS on exactly the venue-scoped tables ADR-026 §1 lists plus reservation_events, table_events, the menus tables, floor_plan_sections and the availability tables", () => {
     expect([...declarations.enabled].sort()).toEqual([
+      "availability_block_tables",
+      "availability_blocks",
       "availability_changes",
       "closure_outcomes",
+      "date_exceptions",
       "date_rule_tables",
       "date_rules",
       "deposits",
@@ -140,6 +143,8 @@ describe("committed reservations migrations (ADR-026 / #5369)", () => {
       "venue_services",
       "venues",
       "waitlist_entries",
+      "weekly_schedule_services",
+      "weekly_schedules",
     ]);
   });
 

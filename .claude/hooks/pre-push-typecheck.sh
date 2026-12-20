@@ -97,31 +97,83 @@ if [[ -z "$base" ]]; then
   base="origin/main"
 fi
 
-# Cheap diff check: skip when no .ts/.tsx changes in the unpushed commits.
-# Avoids a typecheck on docs-only or config-only branches.
-if ! git diff --name-only "${base}...HEAD" 2>/dev/null | grep -qE '\.(ts|tsx)$'; then
+changed_files=$(git diff --name-only "${base}...HEAD" 2>/dev/null || true)
+[ -n "$changed_files" ] || exit 0
+
+needs_code_check=0
+if printf '%s\n' "$changed_files" | grep -qE '\.(ts|tsx|js|jsx|mjs|cjs)$'; then
+  needs_code_check=1
+fi
+
+needs_repo_audit=0
+if [[ -f "$repo_root/scripts/run-repo-audit.mjs" ]]; then
+  needs_repo_audit=1
+fi
+
+needs_pin_tests=0
+if [[ "${SKIP_PUSH_PIN_TESTS:-}" != "1" ]] && [[ -f "$repo_root/scripts/select-targeted-pin-tests.mjs" ]]; then
+  needs_pin_tests=1
+fi
+
+if (( needs_code_check == 0 && needs_repo_audit == 0 && needs_pin_tests == 0 )); then
   exit 0
 fi
 
-# A tree that never ran `pnpm install` cannot typecheck at all — a case that
-# only became reachable once this hook looked at the right tree. Say so,
-# rather than letting `pnpm -r typecheck` die with "tsc: not found" under a
-# message that blames the types.
+# A tree that never ran `pnpm install` cannot lint, typecheck, or audit at all —
+# a case that only became reachable once this hook looked at the right tree.
 if [[ ! -d "$repo_root/node_modules" ]]; then
   cat >&2 <<EOF
-BLOCK: node_modules missing at $repo_root — cannot typecheck this tree before push.
+BLOCK: node_modules missing at $repo_root — cannot run pre-push checks on this tree.
 Run 'pnpm install --frozen-lockfile' and 'pnpm typecheck' first (gotchas.md #1
 recurring CI failure), or set SKIP_PUSH_TYPECHECK=1 to bypass.
 EOF
   exit 2
 fi
 
-echo "[pre-push-typecheck] typechecking packages changed since ${base} before push…" >&2
-if ! pnpm exec turbo run typecheck "--filter=...[${base}]" >&2; then
-  cat >&2 <<'EOF'
+echo "[pre-push] running affected CI mirror checks since ${base} in parallel…" >&2
 
-BLOCK: typecheck failed locally. CI would fail too.
-Fix the type errors above before pushing, or set SKIP_PUSH_TYPECHECK=1
+code_pid=""
+audit_pid=""
+pins_pid=""
+
+if (( needs_code_check )); then
+  pnpm exec turbo run typecheck lint --continue "--filter=...[${base}]" >&2 &
+  code_pid=$!
+fi
+
+if (( needs_repo_audit )); then
+  node "$repo_root/scripts/run-repo-audit.mjs" >&2 &
+  audit_pid=$!
+fi
+
+if (( needs_pin_tests )); then
+  node "$repo_root/scripts/select-targeted-pin-tests.mjs" --base "${base}" --run >&2 &
+  pins_pid=$!
+fi
+
+failed_lanes=""
+code_failed=0
+if [[ -n "$code_pid" ]] && ! wait "$code_pid"; then
+  code_failed=1
+  failed_lanes="${failed_lanes:+$failed_lanes, }lint+typecheck"
+fi
+if [[ -n "$audit_pid" ]] && ! wait "$audit_pid"; then
+  failed_lanes="${failed_lanes:+$failed_lanes, }repo-audit"
+fi
+if [[ -n "$pins_pid" ]] && ! wait "$pins_pid"; then
+  failed_lanes="${failed_lanes:+$failed_lanes, }targeted-pin-tests"
+fi
+
+if [[ -n "$failed_lanes" ]]; then
+  if (( code_failed )); then
+    echo "" >&2
+    echo "BLOCK: typecheck failed locally (${failed_lanes}). CI would fail too." >&2
+  else
+    echo "" >&2
+    echo "BLOCK: pre-push CI mirror failed (${failed_lanes}). CI would fail too." >&2
+  fi
+  cat >&2 <<'EOF'
+Fix the errors above before pushing, or set SKIP_PUSH_TYPECHECK=1
 to bypass (only for genuinely-blocked situations — defeats the guard).
 EOF
   exit 2
