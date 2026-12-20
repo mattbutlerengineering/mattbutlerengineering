@@ -71,9 +71,9 @@ describe("parseBaseline", () => {
 });
 
 describe("shipped files", () => {
-  it("cases.json loads and holds only synthetic cases", async () => {
+  it("cases.json loads and holds at least 20 synthetic cases (#11914)", async () => {
     const cases = await loadCases(new URL("./cases.json", import.meta.url));
-    expect(cases.length).toBeGreaterThanOrEqual(12);
+    expect(cases.length).toBeGreaterThanOrEqual(20);
     expect(cases.every((c) => c.synthetic)).toBe(true);
   });
 

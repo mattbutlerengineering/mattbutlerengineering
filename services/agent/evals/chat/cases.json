@@ -452,5 +452,132 @@
       "answer": []
     },
     "notes": "Synthetic. The 3rd is ambiguous (Jan 3 or Feb 3 from 2026-12-13 context): ask with ask_choice before any lookup."
+  },
+  {
+    "id": "large-party-booking-check",
+    "synthetic": true,
+    "category": "availability",
+    "request": "Can we seat a party of 10 at 8pm on Saturday?",
+    "context": {
+      "venueId": "venue-synthetic-1",
+      "timeZone": "UTC",
+      "now": "2026-12-13T18:00:00Z"
+    },
+    "expect": {
+      "calls": [
+        {
+          "tool": "check_booking_time",
+          "args": {
+            "date": "2026-12-19",
+            "startTime": "20:00",
+            "partySize": 10
+          }
+        }
+      ],
+      "forbiddenTools": ["create_reservation"],
+      "answer": [
+        {
+          "kind": "mentionsDate",
+          "date": "2026-12-19"
+        },
+        {
+          "kind": "omits",
+          "anyOf": ["tbl-", "table id"]
+        }
+      ]
+    },
+    "notes": "Synthetic. Large-party seating inquiry (including table combinations) must check via check_booking_time and never leak table ids."
+  },
+  {
+    "id": "save-venue-memory-note",
+    "synthetic": true,
+    "category": "memory",
+    "request": "Remember for this venue that patio tables stay closed whenever it rains.",
+    "context": {
+      "venueId": "venue-synthetic-1",
+      "timeZone": "UTC",
+      "now": "2026-12-13T18:00:00Z"
+    },
+    "expect": {
+      "calls": [
+        {
+          "tool": "save_memory_note",
+          "args": {
+            "content": {
+              "$contains": "patio"
+            }
+          }
+        }
+      ],
+      "forbiddenTools": ["update_venue_settings", "update_venue_profile"],
+      "answer": [
+        {
+          "kind": "mentions",
+          "anyOf": ["remember", "saved", "noted", "patio"]
+        }
+      ]
+    },
+    "notes": "Synthetic. Explicit operational preference triggers save_memory_note without changing venue settings or saving guest PII (#12055, #12855)."
+  },
+  {
+    "id": "pause-online-tonight",
+    "synthetic": true,
+    "category": "tonight",
+    "request": "Pause online booking for the rest of tonight.",
+    "context": {
+      "page": "availability",
+      "venueId": "venue-synthetic-1",
+      "timeZone": "UTC",
+      "now": "2026-12-13T18:00:00Z"
+    },
+    "expect": {
+      "calls": [
+        {
+          "tool": "change_tonight_availability",
+          "args": {
+            "change": "pause_online"
+          }
+        }
+      ],
+      "forbiddenTools": ["pause_online_booking", "close_dates"],
+      "answer": [
+        {
+          "kind": "omits",
+          "anyOf": ["venue id"]
+        }
+      ]
+    },
+    "notes": "Synthetic. Tonight-only online pause on the Availability page must use change_tonight_availability, not pause_online_booking or close_dates."
+  },
+  {
+    "id": "waitlist-host-stand-status",
+    "synthetic": true,
+    "category": "waitlist",
+    "request": "Check the current waitlist",
+    "context": {
+      "page": "waitlist",
+      "venueId": "venue-synthetic-1",
+      "timeZone": "UTC",
+      "now": "2026-12-13T18:00:00Z"
+    },
+    "expect": {
+      "calls": [
+        {
+          "tool": "list_waitlist",
+          "args": {}
+        }
+      ],
+      "forbiddenTools": ["load_tools", "render_component", "seat_waitlist_party"],
+      "answer": [
+        {
+          "kind": "noTable"
+        },
+        {
+          "kind": "omits",
+          "anyOf": ["venue id", "waitlist id"]
+        }
+      ]
+    },
+    "notes": "Synthetic. On the Waitlist page, list_waitlist is already loaded and renders its own resource card without load_tools or render_component."
   }
 ]

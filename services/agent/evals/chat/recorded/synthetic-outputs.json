@@ -226,5 +226,49 @@
       }
     ],
     "text": ""
+  },
+  "large-party-booking-check": {
+    "calls": [
+      {
+        "name": "check_booking_time",
+        "args": {
+          "date": "2026-12-19",
+          "startTime": "20:00",
+          "partySize": 10
+        }
+      }
+    ],
+    "text": "Yes, a party of 10 fits at 8:00 PM on Saturday, December 19 using a combined table setup."
+  },
+  "save-venue-memory-note": {
+    "calls": [
+      {
+        "name": "save_memory_note",
+        "args": {
+          "content": "Patio tables stay closed whenever it rains."
+        }
+      }
+    ],
+    "text": "Saved that note for this venue: patio tables stay closed whenever it rains."
+  },
+  "pause-online-tonight": {
+    "calls": [
+      {
+        "name": "change_tonight_availability",
+        "args": {
+          "change": "pause_online"
+        }
+      }
+    ],
+    "text": "Use the Confirm button to pause online booking for the rest of tonight."
+  },
+  "waitlist-host-stand-status": {
+    "calls": [
+      {
+        "name": "list_waitlist",
+        "args": {}
+      }
+    ],
+    "text": "There are 3 parties currently waiting on the waitlist."
   }
 }
