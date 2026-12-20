@@ -10,10 +10,15 @@ import type { FastifyBaseLogger } from "fastify";
 import { describe, expect, it } from "vitest";
 import { catalog } from "@mbe/rialto-catalog/catalog";
 import { createAgentTools } from "./gen-agent-tools.js";
-import { genAgentSystemPrompt, genAgentTools } from "./gen-agent.js";
+import { genAgentSystemPromptParts, genAgentTools } from "./gen-agent.js";
 import { genRequestSize } from "./gen-request-size.js";
-import { CHAT_PAGE_NAMES } from "./gen-agent-prompt.js";
+import {
+  buildStaticAgentPrompt,
+  chatComponentReference,
+  CHAT_PAGE_NAMES,
+} from "./gen-agent-prompt.js";
 import type { ChatFocus, ChatPage } from "./gen-agent-prompt.js";
+import { defaultAutonomySettings } from "../services/agent-autonomy-policy.js";
 import {
   activeToolNames,
   CORE_TOOL_NAMES,
@@ -27,7 +32,7 @@ const API = {} as Parameters<typeof createAgentTools>[1];
 
 async function stepOneSize(page: ChatPage | undefined, focus?: ChatFocus): Promise<number> {
   const tools = genAgentTools(createAgentTools(LOG, API));
-  const prompt = genAgentSystemPrompt(
+  const prompt = genAgentSystemPromptParts(
     { venueId: "venue_1", timeZone: "America/Los_Angeles", page, focus },
     catalog.prompt()
   );
@@ -35,37 +40,31 @@ async function stepOneSize(page: ChatPage | undefined, focus?: ChatFocus): Promi
   return size.instructionChars + size.toolChars;
 }
 
-// Measured 2026-12-08 after trimming the component reference to the chat's
-// components (#11502; before grouping: ~89_300 on every page, before the trim
-// ~50_700 with no page). Ceiling = measured + ~5%.
+// Measured 2026-12-20 after splitting the system prompt into a cache-stable
+// static prefix (16,822 chars) and a trailing uncached dynamic block (#12941).
+// Ceilings tightened to measured + ~2% headroom (~600 chars, covering weekday
+// length variance).
 const CEILINGS: Record<ChatPage | "none", number> = {
-  none: 31_050,
-  timeline: 32_650,
-  dashboard: 44_050,
-  reservations: 32_650,
-  guests: 35_050,
-  waitlist: 34_150,
-  briefing: 31_150,
-  night: 37_150,
-  "floor-plans": 33_250,
-  availability: 48_150,
-  menus: 35_950,
-  "booking-widget": 31_150,
-  settings: 34_150,
+  none: 30_750,
+  timeline: 32_350,
+  dashboard: 43_800,
+  reservations: 32_350,
+  guests: 34_750,
+  waitlist: 33_800,
+  briefing: 30_800,
+  night: 36_900,
+  "floor-plans": 32_900,
+  availability: 47_850,
+  menus: 35_650,
+  "booking-widget": 30_850,
+  settings: 33_850,
 };
 
-// Raised 600 on every page except dashboard and availability (#12048): suggest_followups, ask_choice
-// and propose_plan join core (measured +530 chars: three short tool schemas and three guidance lines).
+// Floor plan open in the editor: measured 33_319 (2026-12-20, #12941).
+const EDITOR_OPEN_CEILING = 33_950;
 
-// Raised 150 on every page (#12617): ask_choice gains recommended and why, and the guidance asks for
-// a recommendation and followups after every answer (measured +120 chars).
-
-// Raised ~500 on every page (#12619): offer_navigation joins core (measured +485 chars: one tool schema).
-
-// Raised ~1_000 on every page (#12620): offer_form joins core (measured +~940 chars: one tool schema and one guidance line).
-
-// Floor plan open in the editor: measured 30_546 (53_972 before the trim, #11502).
-const EDITOR_OPEN_CEILING = 34_250;
+// Cached static prefix alone: measured 16_822 (2026-12-20, #12941).
+const STATIC_PREFIX_CEILING = 17_200;
 
 describe("chat request size", () => {
   it.each(["none", ...CHAT_PAGE_NAMES] as const)(
@@ -80,6 +79,38 @@ describe("chat request size", () => {
   it("step 1 with a floor plan open in the editor stays under its ceiling", async () => {
     const size = await stepOneSize("floor-plans", { kind: "floorPlan", id: "plan_1" });
     expect(size).toBeLessThanOrEqual(EDITOR_OPEN_CEILING);
+  });
+
+  // #12941: Anthropic's ephemeral prompt cache stays warm only if the cached
+  // prefix is byte-identical across navigations, focuses, memory edits, and autonomy changes.
+  it("keeps the cached static prefix byte-identical across pages, focus, memory, and autonomy", () => {
+    const catalogPrompt = catalog.prompt();
+    const expected = buildStaticAgentPrompt({
+      catalogPrompt: chatComponentReference(catalogPrompt),
+    });
+    expect(expected.length).toBeLessThanOrEqual(STATIC_PREFIX_CEILING);
+    expect(expected).not.toContain("Today is ");
+
+    for (const page of [undefined, ...CHAT_PAGE_NAMES] as const) {
+      const parts = genAgentSystemPromptParts(
+        {
+          venueId: "venue_1",
+          timeZone: "America/Los_Angeles",
+          page,
+          focus:
+            page === "floor-plans"
+              ? { kind: "floorPlan", id: "plan_1" }
+              : { kind: "reservation", id: "res_1" },
+          focusDate: "2026-12-20",
+          memoryNotes: [{ content: "Prefer corner booths for VIPs" }],
+          autonomy: { ...defaultAutonomySettings(), menus: "observe" },
+        },
+        catalogPrompt
+      );
+      expect(parts.staticPrefix).toBe(expected);
+      expect(parts.dynamicContext).toContain("Today is ");
+      expect(parts.dynamicContext).toContain("Prefer corner booths for VIPs");
+    }
   });
 
   it("puts every chat tool in exactly one group or in core", () => {

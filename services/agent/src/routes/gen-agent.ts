@@ -9,9 +9,12 @@ import {
   CHAT_FOCUS_KINDS,
   CHAT_PAGE_NAMES,
   buildAgentSystemPrompt,
+  buildDynamicAgentContext,
+  buildStaticAgentPrompt,
   chatComponentReference,
   type AgentPromptContext,
 } from "./gen-agent-prompt.js";
+import type { SplitSystemPrompt } from "./gen-stream.js";
 import { createAgentTools } from "./gen-agent-tools.js";
 import { prismaConfirmedRunStore } from "../services/gen-confirmed-run-store.js";
 import { createConfirmedRuns } from "./gen-confirmed-runs.js";
@@ -120,24 +123,18 @@ const GenAgentBodySchema = z.object({
     .optional(),
 });
 
-/** The chat's system prompt: assistant guidance plus the component list only. */
-export function genAgentSystemPrompt(
-  parsed: Pick<
-    AgentPromptContext,
-    | "venueId"
-    | "timeZone"
-    | "page"
-    | "focus"
-    | "focusDate"
-    | "memoryNotes"
-    | "incognito"
-    | "autonomy"
-  > & {
-    readonly actionConfirm?: { readonly toolName: string } | undefined;
-  },
+type GenAgentPromptInput = Pick<
+  AgentPromptContext,
+  "venueId" | "timeZone" | "page" | "focus" | "focusDate" | "memoryNotes" | "incognito" | "autonomy"
+> & {
+  readonly actionConfirm?: { readonly toolName: string } | undefined;
+};
+
+function agentPromptContext(
+  parsed: GenAgentPromptInput,
   catalogPrompt: string
-): string {
-  return buildAgentSystemPrompt({
+): AgentPromptContext {
+  return {
     venueId: parsed.venueId,
     timeZone: parsed.timeZone,
     page: parsed.page,
@@ -149,7 +146,27 @@ export function genAgentSystemPrompt(
     confirmedTool: parsed.actionConfirm?.toolName,
     now: new Date(),
     catalogPrompt: chatComponentReference(catalogPrompt),
-  });
+  };
+}
+
+/**
+ * The chat's system prompt split into a cache-stable static prefix and a
+ * volatile per-request dynamic suffix (#12941).
+ */
+export function genAgentSystemPromptParts(
+  parsed: GenAgentPromptInput,
+  catalogPrompt: string
+): SplitSystemPrompt {
+  const ctx = agentPromptContext(parsed, catalogPrompt);
+  return {
+    staticPrefix: buildStaticAgentPrompt(ctx),
+    dynamicContext: buildDynamicAgentContext(ctx),
+  };
+}
+
+/** The chat's system prompt: assistant guidance plus the component list only. */
+export function genAgentSystemPrompt(parsed: GenAgentPromptInput, catalogPrompt: string): string {
+  return buildAgentSystemPrompt(agentPromptContext(parsed, catalogPrompt));
 }
 
 /** The chat's tool set: every domain tool plus load_tools (chat only, not MCP). */
@@ -204,7 +221,7 @@ export const genAgentRoutes = createGenRoute({
       }
     }
     const autonomy = await loadRequestAutonomy(request, parsed.venueId);
-    return genAgentSystemPrompt({ ...parsed, memoryNotes, autonomy }, catalogPrompt);
+    return genAgentSystemPromptParts({ ...parsed, memoryNotes, autonomy }, catalogPrompt);
   },
   getActiveTools: async (parsed, request) => {
     const autonomy = await loadRequestAutonomy(request, parsed.venueId);

@@ -5,6 +5,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { GEN_WRITE_TOOL_NAMES } from "./gen-runner.js";
 import { captureHandledError } from "@mbe/sentry/node";
+import * as genAgentToolsModule from "./gen-agent-tools.js";
 import { mcpRoutes, MCP_TOOL_NAMES, type McpApiFactory } from "./mcp.js";
 import { unwrapMcpResult } from "./mcp-result.js";
 
@@ -422,6 +423,45 @@ describe("remote MCP endpoint", () => {
 
       expect(codes).toEqual(Array(10).fill(401));
     });
+  });
+
+  it("instantiates createAgentTools at most once per MCP POST after warmup (#12941)", async () => {
+    const client = await connect(pat("ok"));
+    // Warm up the read-only schema templates via listTools.
+    await client.listTools();
+
+    const spy = vi.spyOn(genAgentToolsModule, "createAgentTools");
+    try {
+      // Subsequent tools/list needs zero createAgentTools calls (schemas are hoisted).
+      await client.listTools();
+      expect(spy).toHaveBeenCalledTimes(0);
+
+      // list_venues needs zero createAgentTools calls.
+      await client.callTool({ name: "list_venues", arguments: {} });
+      expect(spy).toHaveBeenCalledTimes(0);
+
+      // A venue tool call instantiates createAgentTools exactly once (down from 2)
+      // and passes the per-request venueId + timeZone.
+      await client.callTool({
+        name: "search_guests",
+        arguments: { venueId: "v1", query: "ana" },
+      });
+      expect(spy).toHaveBeenCalledTimes(1);
+      expect(spy.mock.calls[0]?.[2]).toEqual({
+        venueId: "v1",
+        timeZone: "America/New_York",
+      });
+
+      spy.mockClear();
+      await client.callTool({
+        name: "lookup_reservation",
+        arguments: { venueId: "v1", date: "2026-12-01" },
+      });
+      expect(spy).toHaveBeenCalledTimes(1);
+    } finally {
+      spy.mockRestore();
+      await client.close();
+    }
   });
 
   it("sends no CORS headers to a foreign origin", async () => {
