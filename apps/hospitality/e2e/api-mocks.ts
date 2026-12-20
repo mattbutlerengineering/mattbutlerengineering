@@ -747,6 +747,10 @@ export async function mockApi(page: Page): Promise<SseMock> {
   route(/\/api\/gen\/handoffs(\/[^?]*)?(\?.*)?$/, (route) =>
     route.request().method() === "GET" ? jsonOk(route, []) : route.fulfill({ status: 204 })
   );
+  // Settings lists venue knowledge on mount. Leave writes to individual specs.
+  route("**/api/gen/knowledge?*", (route) =>
+    route.request().method() === "GET" ? jsonOk(route, []) : route.fallback()
+  );
   // Staff chat memory notes (#12055): SettingsPage fetches these on mount.
   route(/\/api\/gen\/memory(\/[^?]*)?(\?.*)?$/, (route) =>
     route.request().method() === "GET" ? jsonOk(route, []) : route.fulfill({ status: 204 })
