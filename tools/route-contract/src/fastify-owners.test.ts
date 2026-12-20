@@ -34,7 +34,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await owners?.close();
-});
+}, 60_000);
 
 describe("countRegisteredRoutes", () => {
   it("sums the methods on every route node", () => {
