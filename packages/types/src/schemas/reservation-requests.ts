@@ -600,6 +600,8 @@ export const PublicAvailabilityQuerySchema = z.object({
     .string()
     .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
     .optional(),
+  /** Preferred guest-selectable section on the active floor plan (#10485). */
+  sectionId: z.string().min(1).optional(),
 });
 
 /** Guest table map (#12503): `time` is the slot's ISO start, exactly as the availability route lists it. */
@@ -637,6 +639,8 @@ export const PublicHoldBodySchema = z.object({
   partySize: z.number().int().min(1).max(100),
   // A guest-chosen table (Choose Your Table). Omitted, the hold auto-picks as before.
   tableId: z.string().min(1).optional(),
+  // A guest-chosen section on the active floor plan (#10485).
+  sectionId: z.string().min(1).optional(),
 });
 
 /**

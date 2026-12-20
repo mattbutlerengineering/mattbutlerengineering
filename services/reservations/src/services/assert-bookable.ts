@@ -167,6 +167,8 @@ export interface GateRequest {
   tableId?: string;
   /** Specific joinable table combination being booked (#10483). */
   combinationId?: string;
+  /** Preferred floor-plan section; enforced by Gate 8 (#10485). */
+  sectionId?: string | null;
   start: Date;
   /**
    * The date the client sent with `start`. When given, it must be the service
@@ -275,6 +277,7 @@ export async function judgeBooking(
       channel: request.channel,
       tableId: request.tableId,
       ...(request.combinationId ? { combinationId: request.combinationId } : {}),
+      ...(request.sectionId ? { sectionId: request.sectionId } : {}),
       override: request.override,
       movingFrom: request.movingFrom,
       ignoreBuffer: request.ignoreBuffer,

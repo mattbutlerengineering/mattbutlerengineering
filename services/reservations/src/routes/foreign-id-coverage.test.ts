@@ -238,6 +238,16 @@ const FOREIGN_ID_GUARDS: Readonly<Record<string, Guard>> = {
 
   // Public rebook.
   "POST /public/v1/reservations/manage/rebook body.offerId": { none: "derived slot id" },
+
+  // Section preference in table fit (#10485).
+  "GET /public/v1/venues/:slug/availability query.sectionId": {
+    guard: "public-availability.ts: isPublicSelectableSection(venue.id, sectionId) → 404",
+    provenBy: "routes/public-sections.test.ts",
+  },
+  "POST /public/v1/venues/:slug/holds body.sectionId": {
+    guard: "public-holds.ts: isPublicSelectableSection(venueId, sectionId) → 404",
+    provenBy: "routes/public-sections.test.ts",
+  },
 };
 
 interface Schema {
@@ -312,7 +322,7 @@ function entityIdFields(spec: OpenApiSpec) {
   return [...new Set(found)].sort();
 }
 
-const EXPECTED_FIELD_COUNT = 58;
+const EXPECTED_FIELD_COUNT = 60;
 
 describe("entityIdFields", () => {
   const spec = {

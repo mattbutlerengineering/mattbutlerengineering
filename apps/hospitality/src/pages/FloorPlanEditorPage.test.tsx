@@ -309,6 +309,31 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
       {description && <span>{description}</span>}
     </label>
   ),
+  Toggle: ({
+    label,
+    checked,
+    onCheckedChange,
+    disabled,
+    "aria-label": ariaLabel,
+  }: {
+    label?: string;
+    checked?: boolean;
+    onCheckedChange?: (checked: boolean) => void;
+    disabled?: boolean;
+    "aria-label"?: string;
+  }) => (
+    <label>
+      <input
+        type="checkbox"
+        role="switch"
+        aria-label={ariaLabel}
+        checked={checked ?? false}
+        disabled={disabled}
+        onChange={(e) => onCheckedChange?.(e.target.checked)}
+      />
+      {label}
+    </label>
+  ),
   ConfirmDialog: ({
     open,
     title,
@@ -1403,6 +1428,51 @@ describe("FloorPlanEditorPage", () => {
       fireEvent.click(screen.getByText("Retry"));
 
       await waitFor(() => expect(screen.queryByText(ERROR_COPY.unknown.detail)).toBeNull());
+    });
+  });
+
+  describe("section guest-selectable toggle (#10485)", () => {
+    it("defaults to off and updates guestSelectable via floorPlanSections.update", async () => {
+      mockGetById.mockResolvedValue({ ...FLOOR_PLAN, tables: [TABLE_A] });
+      mockSectionsList.mockResolvedValue([
+        {
+          id: "sec-patio",
+          venueId: FLOOR_PLAN.venueId,
+          floorPlanId: FLOOR_PLAN.id,
+          name: "Patio",
+          color: "#2d8659",
+          displayOrder: 0,
+          floorMaterial: null,
+          guestSelectable: false,
+          createdAt: "2026-01-01T00:00:00Z",
+          updatedAt: "2026-01-01T00:00:00Z",
+        },
+      ]);
+      mockSectionsUpdate.mockResolvedValue({
+        id: "sec-patio",
+        venueId: FLOOR_PLAN.venueId,
+        floorPlanId: FLOOR_PLAN.id,
+        name: "Patio",
+        color: "#2d8659",
+        displayOrder: 0,
+        floorMaterial: null,
+        guestSelectable: true,
+        createdAt: "2026-01-01T00:00:00Z",
+        updatedAt: "2026-01-01T00:00:00Z",
+      });
+
+      renderPage();
+
+      const toggle = await screen.findByRole("switch", { name: "Guests can choose Patio" });
+      expect((toggle as HTMLInputElement).checked).toBe(false);
+
+      fireEvent.click(toggle);
+
+      await waitFor(() => {
+        expect(mockSectionsUpdate).toHaveBeenCalledWith(FLOOR_PLAN.venueId, "sec-patio", {
+          guestSelectable: true,
+        });
+      });
     });
   });
 });

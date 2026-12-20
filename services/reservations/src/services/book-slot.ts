@@ -140,6 +140,8 @@ export interface BookSlotIntent<T> {
     priorOverride?: { limits: readonly SoftLimit[] };
     /** Time and table are unchanged: the service buffer does not refuse an old back-to-back pair. */
     ignoreBuffer?: boolean;
+    /** Preferred floor-plan section; enforced by Gate 8 (#10485). */
+    sectionId?: string | null;
   };
   /**
    * Runs immediately after the lock, before the conflict re-check. Returning a
@@ -294,6 +296,7 @@ async function availabilityVerdict(
     venueId: intent.venueId,
     tableId: intent.tableId,
     ...(intent.combinationId ? { combinationId: intent.combinationId } : {}),
+    ...(gate.sectionId ? { sectionId: gate.sectionId } : {}),
     start: intent.window.startTime,
     serviceDate: Number.isNaN(intent.date.getTime()) ? "invalid" : toDateString(intent.date),
     end: intent.window.endTime,

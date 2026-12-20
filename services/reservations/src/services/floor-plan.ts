@@ -236,6 +236,7 @@ export const floorPlanService = {
             color: section.color,
             displayOrder: section.displayOrder,
             floorMaterial: section.floorMaterial,
+            guestSelectable: section.guestSelectable,
           },
         });
         sectionIdMap.set(section.id, newSection.id);

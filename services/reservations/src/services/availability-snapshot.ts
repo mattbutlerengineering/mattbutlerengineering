@@ -30,7 +30,7 @@ import type {
 } from "../generated/prisma/index.js";
 import { planVenueMigration } from "./availability-migration.js";
 import { prisma } from "./database.js";
-import { bookableTableWhere } from "./bookable-tables.js";
+import { bookableTableWhere, ENGINE_TABLE_SELECT } from "./bookable-tables.js";
 import { NOT_BOOKED_STATUSES } from "./slot-rules.js";
 import {
   SNAPSHOT_QUERY_CONCURRENCY,
@@ -435,15 +435,7 @@ export async function loadAvailabilitySnapshot(
       db.table.findMany({
         where: bookableTableWhere(venueId),
         orderBy: [{ priority: "desc" }, { capacity: "asc" }],
-        select: {
-          id: true,
-          name: true,
-          capacity: true,
-          minCovers: true,
-          maxCovers: true,
-          isActive: true,
-          priority: true,
-        },
+        select: ENGINE_TABLE_SELECT,
       })
     ),
     limit(() =>

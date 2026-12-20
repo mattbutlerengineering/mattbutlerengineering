@@ -23,6 +23,8 @@ export interface ReservationDetailsProps {
   reservation: Reservation;
   /** The authoritative table list — the reservation's own `table` snapshot may be stale. */
   tables: Table[];
+  /** Venue section names keyed by section id, for displaying guest preferred section (#10485). */
+  sectionNames?: ReadonlyMap<string, string>;
   /** Computed by the page from `seatedReservationIds` (ux Decision a). */
   seated: boolean;
   /** The page's clock — lets `occupiedCaption` tell an overrun party from a different one (#5270). */
@@ -63,6 +65,7 @@ function getStatusBadgeClass(reservation: Reservation, seated: boolean): string 
 export function ReservationDetails({
   reservation,
   tables,
+  sectionNames,
   seated,
   now,
   onEdit,
@@ -74,6 +77,9 @@ export function ReservationDetails({
   const fmt = useVenueFormat();
   const { t } = useTranslation();
   const table = findReservationTable(reservation, tables);
+  const preferredSectionName = reservation.preferredSectionId
+    ? sectionNames?.get(reservation.preferredSectionId)
+    : undefined;
   const caption = occupiedCaption(reservation, table, now, t);
   const { seating, failure, seatRef, seat } = useSeatGuest(reservation.id, onSeat, seatFlights);
   const {
@@ -162,6 +168,17 @@ export function ReservationDetails({
           )}
         </Text>
       </div>
+
+      {preferredSectionName && (
+        <div>
+          <Text variant="label" color="secondary">
+            {t("timeline.details.preferredSection")}
+          </Text>
+          <Text variant="body" as="div">
+            {preferredSectionName}
+          </Text>
+        </div>
+      )}
 
       <div>
         <Text variant="label" color="secondary">

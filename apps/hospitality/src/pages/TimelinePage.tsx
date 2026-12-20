@@ -56,6 +56,7 @@ import { SETTLE_AFTER_RESTORE, UNLESS_COVERED, useFocusAfter } from "../hooks/us
 import { useNow } from "../hooks/useNow.js";
 import { useStaffTonight } from "../hooks/useStaffTonight.js";
 import { useAvailabilityConfig } from "../hooks/useAvailability.js";
+import { useSectionNames } from "../hooks/useSectionNames.js";
 import { useStatusMessage } from "../hooks/useStatusMessage.js";
 import { useViewport } from "../hooks/useViewport.js";
 import { describeApiError, type ApiErrorDescription } from "../lib/describe-api-error.js";
@@ -550,10 +551,13 @@ function LiveTimelinePage() {
   // An empty book is only a quiet night when the fetch succeeded (ux.md Screen 7).
   const quietNight = reservations.length === 0 && fetchError === null;
 
+  const sectionNames = useSectionNames(selectedVenueId ?? null);
+
   const detailSurface = selectedReservation && (
     <ReservationDetails
       reservation={selectedReservation}
       tables={tables}
+      sectionNames={sectionNames}
       seated={seatedIds.has(selectedReservation.id)}
       now={now}
       onEdit={openEditDrawer}
@@ -804,6 +808,7 @@ function LiveTimelinePage() {
           <ReservationSheet
             reservation={sheetReservation}
             tables={tables}
+            sectionNames={sectionNames}
             seated={seatedIds.has(sheetReservation.id)}
             now={now}
             open={selectedReservation !== null}

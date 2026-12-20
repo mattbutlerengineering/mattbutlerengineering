@@ -839,7 +839,9 @@
       "tableCount_other": "{{count}} mesas",
       "material": "Piso",
       "materialFor": "Material del piso de {{name}}",
-      "materialNone": "Ninguno"
+      "materialNone": "Ninguno",
+      "guestSelectable": "Los comensales pueden elegir",
+      "guestSelectableFor": "Los comensales pueden elegir {{name}}"
     },
     "planFloor": {
       "label": "Piso del salón"
@@ -1198,7 +1200,8 @@
       "seating": "Sentando…",
       "cancel": "Cancelar reservación",
       "noShow": "Marcar inasistencia",
-      "occupied": "{{table}} sigue ocupada: libérala o cambia de mesa al grupo."
+      "occupied": "{{table}} sigue ocupada: libérala o cambia de mesa al grupo.",
+      "preferredSection": "Sección preferida"
     },
     "sheet": {
       "allergy": "Alergia: {{restriction}}",
@@ -1862,7 +1865,11 @@
       "tablesAvailable_many": "{{count}} de mesas disponibles",
       "tablesAvailable_other": "{{count}} mesas disponibles",
       "waitlistTimesHeading": "Únete a la lista de espera para un horario lleno",
-      "waitlistTimesDescription": "Te enviaremos un SMS si se libera una mesa para tu horario exacto."
+      "waitlistTimesDescription": "Te enviaremos un SMS si se libera una mesa para tu horario exacto.",
+      "sectionLabel": "Sección",
+      "anySection": "Cualquier sección",
+      "noTimesInSectionHeading": "No hay horarios disponibles en {{section}}",
+      "noTimesInSectionDescription": "Prueba cualquier sección para ver todos los horarios disponibles."
     },
     "details": {
       "holdExpires": "La reserva temporal vence en: {{time}}",

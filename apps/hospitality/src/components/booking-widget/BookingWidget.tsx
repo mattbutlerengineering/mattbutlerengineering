@@ -353,6 +353,9 @@ export function BookingWidget({
             bookingPaused={data.bookingPaused}
             closedMidBooking={data.closedMidBooking}
             phone={phone}
+            sections={data.publicSections}
+            selectedSectionId={data.selectedSectionId}
+            onSelectSection={actions.setSelectedSectionId}
           />
         </>
       )}

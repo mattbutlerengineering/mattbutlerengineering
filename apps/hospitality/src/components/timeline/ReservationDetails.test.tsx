@@ -323,4 +323,23 @@ describe("ReservationDetails", () => {
       expect(screen.queryByText(label)).toBeNull();
     });
   });
+
+  describe("Preferred Section (#10485)", () => {
+    it("displays the chosen section name when preferredSectionId is set", () => {
+      renderDetails({
+        reservation: makeReservation({ preferredSectionId: "sec-patio" }),
+        sectionNames: new Map([["sec-patio", "Patio"]]),
+      });
+      expect(screen.getByText("Preferred Section")).toBeDefined();
+      expect(screen.getByText("Patio")).toBeDefined();
+    });
+
+    it("omits Preferred Section when preferredSectionId is unset", () => {
+      renderDetails({
+        reservation: makeReservation({ preferredSectionId: null }),
+        sectionNames: new Map([["sec-patio", "Patio"]]),
+      });
+      expect(screen.queryByText("Preferred Section")).toBeNull();
+    });
+  });
 });

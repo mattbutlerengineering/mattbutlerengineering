@@ -35,7 +35,8 @@ function missedMinute(open: ReadonlyArray<{ time: string }>, time: string | unde
 }
 
 export const publicAvailabilityRoutes: FastifyPluginAsync = async (fastify) => {
-  const { availabilityService, venueService, lostDemandService } = fastify.services;
+  const { availabilityService, venueService, lostDemandService, floorPlanSectionService } =
+    fastify.services;
 
   /** Never slows or fails the guest's response: errors are logged, not thrown. */
   function recordLostDemand(search: NoSlotSearchKey, request: FastifyRequest): void {
@@ -119,7 +120,7 @@ export const publicAvailabilityRoutes: FastifyPluginAsync = async (fastify) => {
       },
       async (request, reply) => {
         const { slug } = request.params;
-        const { date, partySize, time, experienceId } = request.query;
+        const { date, partySize, time, experienceId, sectionId } = request.query;
 
         // ADR-026 §3.3 item 3: resolve via the SECURITY DEFINER function, then
         // run the rest of the lookup (venue re-fetch + slot generation) inside
@@ -148,6 +149,24 @@ export const publicAvailabilityRoutes: FastifyPluginAsync = async (fastify) => {
             .send(createProblemDetails(400, "Invalid Party Size", partySizeResult.error));
         }
 
+        if (sectionId) {
+          const selectable = await floorPlanSectionService.isPublicSelectableSection(
+            venue.id,
+            sectionId
+          );
+          if (!selectable) {
+            return reply
+              .status(404)
+              .send(
+                createProblemDetails(
+                  404,
+                  "Section Not Found",
+                  "The requested section is not available for booking."
+                )
+              );
+          }
+        }
+
         const {
           slots,
           demand,
@@ -159,7 +178,11 @@ export const publicAvailabilityRoutes: FastifyPluginAsync = async (fastify) => {
           date,
           partySizeResult.value,
           undefined,
-          { logger: request.log, member: (await verifiedMember(request, venue.id)) !== null }
+          {
+            logger: request.log,
+            member: (await verifiedMember(request, venue.id)) !== null,
+            ...(sectionId ? { sectionId } : {}),
+          }
         );
 
         const open = slots.filter((s) => s.available);
