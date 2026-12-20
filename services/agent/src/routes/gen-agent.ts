@@ -1,27 +1,56 @@
-import type { FastifyRequest } from "fastify";
+import type { FastifyPluginAsync, FastifyRequest } from "fastify";
 import type { ToolSet } from "ai";
 import { activeToolNames, createLoadToolsTool, LOAD_TOOLS } from "./gen-agent-tool-groups.js";
 /// <reference types="@fastify/rate-limit" />
 // eslint-disable-next-line no-restricted-imports -- agent tools call reservation API on behalf of authenticated user
 import { createApiClient } from "@mbe/api-client";
+import { requireAuth } from "@mbe/auth/fastify";
+import { createProblemDetails } from "@mbe/types";
 import { z } from "zod";
 import {
   CHAT_FOCUS_KINDS,
   CHAT_PAGE_NAMES,
   buildAgentSystemPrompt,
+  buildDynamicAgentContext,
+  buildStaticAgentPrompt,
   chatComponentReference,
   type AgentPromptContext,
 } from "./gen-agent-prompt.js";
+import type { SplitSystemPrompt } from "./gen-stream.js";
 import { createAgentTools } from "./gen-agent-tools.js";
+import { describeFields, type ProposalContext } from "./gen-field-descriptors.js";
+import type { DescribeProposal } from "./gen-proposal-context.js";
 import { prismaConfirmedRunStore } from "../services/gen-confirmed-run-store.js";
-import { createConfirmedRuns } from "./gen-confirmed-runs.js";
+import { createConfirmedRuns, type ConfirmedRunStore } from "./gen-confirmed-runs.js";
 import { createGenRoute } from "./gen-route-factory.js";
-import { GEN_WRITE_TOOL_NAMES } from "./gen-runner.js";
+import {
+  GEN_WRITE_TOOL_NAMES,
+  resultReportsFailure,
+  resultReportsUnsureSave,
+  resultReportsWontResend,
+  savedOfResult,
+} from "./gen-runner.js";
+import { outcomeOfResult } from "./gen-write-outcome.js";
+import type { UndoReport } from "./gen-undo-window.js";
+import type { ApiClient, SavedSteps } from "./gen-tool-support.js";
+import type { UndoTokenStore } from "../lib/gen-undo-store.js";
+import { formatConfirmSummary } from "./gen-confirm-summary.js";
 import { prismaAgentMemoryRepository } from "../services/agent-memory-repository.js";
-import type { AutonomySettingsMap } from "../services/agent-autonomy-policy.js";
-import { prismaAgentAutonomyRepository } from "../services/agent-autonomy-repository.js";
+import { isWriteToolAllowed, type AutonomySettingsMap } from "../services/agent-autonomy-policy.js";
+import {
+  prismaAgentAutonomyRepository,
+  type AgentAutonomyRepository,
+} from "../services/agent-autonomy-repository.js";
+import {
+  prismaChatConversationRepository,
+  type ChatConversationRepository,
+} from "../services/chat-conversation-repository.js";
 
 const LOCAL_API_ORIGIN = "http://localhost:3000";
+const API_PREFIX = "/api";
+export const CONFIRM_PATH = `${API_PREFIX}/gen/agent/confirm`;
+/** Direct confirm is fast and user-triggered; cap per user. */
+export const CONFIRM_RATE_LIMIT = { max: 60, timeWindow: "1 minute" } as const;
 
 /**
  * The origin the agent's api-client calls. api-client paths are absolute
@@ -68,6 +97,12 @@ function isLocale(value: string): boolean {
   }
 }
 
+const ActionConfirmSchema = z.object({
+  actionId: z.string().min(1).max(128),
+  toolName: z.enum(GEN_WRITE_TOOL_NAMES),
+  toolInput: z.record(z.string(), z.unknown()),
+});
+
 const GenAgentBodySchema = z.object({
   messages: z.array(
     z.object({
@@ -111,45 +146,123 @@ const GenAgentBodySchema = z.object({
    * Carries the exact toolName + toolInput the user saw: the confirmation gate
    * (gen-agent-tools.ts) executes that input verbatim, at most once.
    */
-  actionConfirm: z
-    .object({
-      actionId: z.string().max(128),
-      toolName: z.enum(GEN_WRITE_TOOL_NAMES),
-      toolInput: z.record(z.string(), z.unknown()),
-    })
-    .optional(),
+  actionConfirm: ActionConfirmSchema.optional(),
 });
 
-/** The chat's system prompt: assistant guidance plus the component list only. */
-export function genAgentSystemPrompt(
-  parsed: Pick<
-    AgentPromptContext,
-    | "venueId"
-    | "timeZone"
-    | "page"
-    | "focus"
-    | "focusDate"
-    | "memoryNotes"
-    | "incognito"
-    | "autonomy"
-  > & {
-    readonly actionConfirm?: { readonly toolName: string } | undefined;
+const GenConfirmBodySchema = z.object({
+  actionConfirm: ActionConfirmSchema,
+  venueId: z.string().min(1).max(64).optional(),
+  timeZone: z
+    .string()
+    .max(64)
+    .refine(isTimeZone, { message: "timeZone must be an IANA time zone" })
+    .optional(),
+  locale: z.string().max(16).refine(isLocale).optional().catch(undefined),
+  focus: z
+    .object({ kind: z.enum(CHAT_FOCUS_KINDS), id: z.string().regex(/^[\w-]{1,64}$/) })
+    .optional()
+    .catch(undefined),
+  conversationId: z.string().min(1).max(128).optional().catch(undefined),
+  incognito: z.boolean().optional(),
+});
+
+/** Declared for the route contract (ADR-068); Zod enforces full validation and fieldErrors. */
+const CONFIRM_BODY_JSON_SCHEMA = {
+  type: "object",
+  properties: {
+    actionConfirm: {
+      type: "object",
+      properties: {
+        actionId: { type: "string", minLength: 1, maxLength: 128 },
+        toolName: { type: "string", minLength: 1 },
+        toolInput: { type: "object", additionalProperties: true },
+      },
+      required: ["actionId", "toolName", "toolInput"],
+    },
+    venueId: { type: "string", minLength: 1, maxLength: 64 },
+    timeZone: { type: "string", maxLength: 64 },
+    locale: { type: "string", maxLength: 16 },
+    focus: {
+      type: "object",
+      properties: {
+        kind: { type: "string" },
+        id: { type: "string" },
+      },
+      additionalProperties: true,
+    },
+    conversationId: { type: "string", minLength: 1, maxLength: 128 },
+    incognito: { type: "boolean" },
   },
+  required: ["actionConfirm"],
+  additionalProperties: true,
+} as const;
+
+export interface GenAgentConfirmOptions {
+  /** Test seam: api-client factory for the caller's token. */
+  readonly createApi?: (token: string | null) => ApiClient;
+  /** Test seam: durable idempotency store (defaults to prismaConfirmedRunStore). */
+  readonly confirmedRunStore?: ConfirmedRunStore | undefined;
+  /** Test seam: per-task autonomy repository. */
+  readonly autonomyRepository?: Pick<AgentAutonomyRepository, "get">;
+  /** Test seam: conversation repository for recording confirmed outcomes. */
+  readonly conversationRepository?: Pick<ChatConversationRepository, "append">;
+  /** Test seam: snapshot-backed undo token store. */
+  readonly undoStore?: UndoTokenStore;
+}
+
+type GenAgentPromptInput = Pick<
+  AgentPromptContext,
+  | "venueId"
+  | "timeZone"
+  | "page"
+  | "focus"
+  | "focusDate"
+  | "memoryNotes"
+  | "latestUserMessage"
+  | "incognito"
+  | "autonomy"
+> & {
+  readonly actionConfirm?: { readonly toolName: string } | undefined;
+};
+
+function agentPromptContext(
+  parsed: GenAgentPromptInput,
   catalogPrompt: string
-): string {
-  return buildAgentSystemPrompt({
+): AgentPromptContext {
+  return {
     venueId: parsed.venueId,
     timeZone: parsed.timeZone,
     page: parsed.page,
     focus: parsed.focus,
     focusDate: parsed.focusDate,
     memoryNotes: parsed.memoryNotes,
+    latestUserMessage: parsed.latestUserMessage,
     incognito: parsed.incognito,
     autonomy: parsed.autonomy,
     confirmedTool: parsed.actionConfirm?.toolName,
     now: new Date(),
     catalogPrompt: chatComponentReference(catalogPrompt),
-  });
+  };
+}
+
+/**
+ * The chat's system prompt split into a cache-stable static prefix and a
+ * volatile per-request dynamic suffix (#12941).
+ */
+export function genAgentSystemPromptParts(
+  parsed: GenAgentPromptInput,
+  catalogPrompt: string
+): SplitSystemPrompt {
+  const ctx = agentPromptContext(parsed, catalogPrompt);
+  return {
+    staticPrefix: buildStaticAgentPrompt(ctx),
+    dynamicContext: buildDynamicAgentContext(ctx),
+  };
+}
+
+/** The chat's system prompt: assistant guidance plus the component list only. */
+export function genAgentSystemPrompt(parsed: GenAgentPromptInput, catalogPrompt: string): string {
+  return buildAgentSystemPrompt(agentPromptContext(parsed, catalogPrompt));
 }
 
 /** The chat's tool set: every domain tool plus load_tools (chat only, not MCP). */
@@ -178,6 +291,308 @@ function loadRequestAutonomy(
   return promise;
 }
 
+function extractFieldErrors(output: unknown): Record<string, string> | undefined {
+  const errors = (output as { fieldErrors?: unknown } | null | undefined)?.fieldErrors;
+  if (typeof errors !== "object" || errors === null) return undefined;
+  const entries = Object.entries(errors as Record<string, unknown>).filter(
+    (entry): entry is [string, string] => typeof entry[1] === "string"
+  );
+  return entries.length > 0 ? Object.fromEntries(entries) : undefined;
+}
+
+function extractSavedSteps(output: unknown): SavedSteps | undefined {
+  if (savedOfResult(output) === undefined) return undefined;
+  const steps = (output as { savedSteps?: unknown } | null | undefined)?.savedSteps;
+  return typeof steps === "object" && steps !== null ? steps : undefined;
+}
+
+function extractUndo(output: unknown): UndoReport | undefined {
+  const undo = (output as { undo?: unknown } | null | undefined)?.undo;
+  return typeof undo === "object" && undo !== null ? (undo as UndoReport) : undefined;
+}
+
+async function lookupProposalContext(
+  toolDef: unknown,
+  toolName: string,
+  input: unknown
+): Promise<ProposalContext | undefined> {
+  const describe = (toolDef as { describeProposal?: DescribeProposal } | undefined)
+    ?.describeProposal;
+  if (!describe) return undefined;
+  try {
+    return await describe(toolName, input);
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Direct confirmation endpoint (`POST /api/gen/agent/confirm`, #12940).
+ * Executes a user-confirmed ProposalCard action directly with **0 LLM invocations**,
+ * enforcing auth (caller JWT forwarding), per-task autonomy, Zod schema validation
+ * (returning RFC 7807 Problem Details + `fieldErrors` on invalid user edits), and
+ * `GenConfirmedRun` idempotency.
+ */
+export const genAgentConfirmRoutes: FastifyPluginAsync<GenAgentConfirmOptions> = async (
+  fastify,
+  options
+) => {
+  const createApi = options.createApi ?? createAgentApiClient;
+  const runOnceFactory =
+    "confirmedRunStore" in options
+      ? createConfirmedRuns(undefined, options.confirmedRunStore)
+      : confirmedRuns;
+  const autonomyRepo = options.autonomyRepository ?? prismaAgentAutonomyRepository;
+  const hasCustomAutonomy = options.autonomyRepository !== undefined;
+  const conversationRepo = options.conversationRepository ?? prismaChatConversationRepository;
+  const hasCustomConversations = options.conversationRepository !== undefined;
+
+  const limiter = fastify.createRateLimit({
+    ...CONFIRM_RATE_LIMIT,
+    keyGenerator: (request: FastifyRequest) => request.user?.id ?? request.ip,
+  });
+
+  fastify.post(
+    CONFIRM_PATH,
+    {
+      schema: { body: CONFIRM_BODY_JSON_SCHEMA },
+      preHandler: [
+        requireAuth,
+        async (request, reply) => {
+          const limit = await limiter(request);
+          if (limit.isAllowed || !limit.isExceeded) return;
+          reply.header("Retry-After", limit.ttlInSeconds);
+          return reply
+            .code(429)
+            .type("application/problem+json")
+            .send(
+              createProblemDetails(
+                429,
+                "Too Many Requests",
+                "Too many confirmation requests. Wait a moment."
+              )
+            );
+        },
+      ],
+    },
+    async (request, reply) => {
+      const parseResult = GenConfirmBodySchema.safeParse(request.body);
+      if (!parseResult.success) {
+        return reply
+          .code(400)
+          .type("application/problem+json")
+          .send(
+            createProblemDetails(
+              400,
+              "Bad Request",
+              parseResult.error.issues.map((i) => i.message).join(", "),
+              request.url
+            )
+          );
+      }
+
+      const authHeader = request.headers.authorization;
+      const token = authHeader?.startsWith("Bearer ") ? authHeader.slice(7) : null;
+      if (!token) {
+        return reply
+          .code(401)
+          .type("application/problem+json")
+          .send(createProblemDetails(401, "Unauthorized", "Authentication required.", request.url));
+      }
+
+      const parsed = parseResult.data;
+      const confirmed = parsed.actionConfirm;
+      const userId = request.user?.id;
+
+      let autonomy: AutonomySettingsMap | undefined;
+      if (parsed.venueId && userId && (hasCustomAutonomy || process.env.DATABASE_URL)) {
+        try {
+          autonomy = await autonomyRepo.get(userId, parsed.venueId);
+        } catch (err) {
+          request.log.warn({ err }, "failed to load agent autonomy settings");
+        }
+      }
+
+      if (autonomy && !isWriteToolAllowed(confirmed.toolName, autonomy)) {
+        request.log.info(
+          { toolName: confirmed.toolName, venueId: parsed.venueId },
+          "direct confirm blocked by per-task autonomy policy"
+        );
+        return reply
+          .code(403)
+          .type("application/problem+json")
+          .send(
+            createProblemDetails(
+              403,
+              "Forbidden",
+              "Your autonomy setting for this task does not allow executing changes from chat.",
+              "/errors/permission-denied"
+            )
+          );
+      }
+
+      const api = createApi(token);
+      const runOnce = runOnceFactory(
+        JSON.stringify([userId, parsed.venueId, confirmed.toolName, confirmed.actionId])
+      );
+
+      const tools = createAgentTools(request.log, api, {
+        confirmedAction: confirmed,
+        runOnce,
+        venueId: parsed.venueId,
+        userId,
+        timeZone: parsed.timeZone,
+        locale: parsed.locale,
+        floorPlanId: parsed.focus?.kind === "floorPlan" ? parsed.focus.id : undefined,
+        incognito: parsed.incognito,
+        autonomy,
+        undoStore: options.undoStore,
+      });
+
+      const writeTool = tools[confirmed.toolName];
+      if (!writeTool?.execute) {
+        return reply
+          .code(400)
+          .type("application/problem+json")
+          .send(
+            createProblemDetails(
+              400,
+              "Bad Request",
+              `Unknown write tool "${confirmed.toolName}".`,
+              request.url
+            )
+          );
+      }
+
+      const result = await writeTool.execute(confirmed.toolInput as never, {
+        toolCallId: confirmed.actionId,
+        messages: [],
+        abortSignal: undefined,
+        context: undefined as never,
+      });
+
+      const fieldErrors = extractFieldErrors(result);
+      if (fieldErrors) {
+        const proposalContext = await lookupProposalContext(
+          writeTool,
+          confirmed.toolName,
+          confirmed.toolInput
+        );
+        const fields = describeFields(
+          confirmed.toolName,
+          (writeTool as { inputSchema?: unknown }).inputSchema,
+          confirmed.toolInput,
+          undefined,
+          fieldErrors,
+          proposalContext
+        );
+        const detail =
+          typeof (result as { error?: unknown }).error === "string"
+            ? (result as { error: string }).error
+            : "The confirmed action's parameters are invalid. Nothing was changed.";
+        return reply
+          .code(400)
+          .type("application/problem+json")
+          .send({
+            ...createProblemDetails(
+              400,
+              "Invalid Action Parameters",
+              detail,
+              "/errors/invalid-action-input"
+            ),
+            fieldErrors,
+            ...(fields ? { fields } : {}),
+            toolInput: confirmed.toolInput,
+          });
+      }
+
+      const failed = resultReportsFailure(result);
+      const unsure = resultReportsUnsureSave(result);
+      const wontResend = resultReportsWontResend(result);
+      const saved = savedOfResult(result);
+      const savedSteps = extractSavedSteps(result);
+      const unchanged = (result as { unchanged?: unknown } | null)?.unchanged === true;
+      const outcome = outcomeOfResult(result) ?? (failed ? "refused" : "saved");
+      const undo = extractUndo(result);
+      const undoToken = undo && "changeId" in undo ? undo.changeId : undefined;
+      const undoableUntil = undo && "expiresAt" in undo ? undo.expiresAt : undefined;
+
+      const summary = formatConfirmSummary({
+        toolName: confirmed.toolName,
+        toolInput: confirmed.toolInput,
+        result,
+        locale: parsed.locale,
+        outcome,
+        failed,
+        unsure,
+        unchanged,
+      });
+
+      if (
+        parsed.conversationId &&
+        parsed.venueId &&
+        userId &&
+        !parsed.incognito &&
+        (hasCustomConversations || process.env.DATABASE_URL)
+      ) {
+        try {
+          await conversationRepo.append(
+            { id: parsed.conversationId, userId, venueId: parsed.venueId },
+            `confirm:${confirmed.actionId}`,
+            {
+              role: "assistant",
+              content: summary,
+              toolState: {
+                confirmedAction: {
+                  actionId: confirmed.actionId,
+                  toolName: confirmed.toolName,
+                  outcome,
+                  ...(undoToken ? { undoToken } : {}),
+                  ...(undoableUntil ? { undoableUntil } : {}),
+                },
+              },
+            }
+          );
+        } catch (err) {
+          request.log.warn(
+            { err, conversationId: parsed.conversationId, actionId: confirmed.actionId },
+            "failed to record confirmed action in conversation history"
+          );
+        }
+      }
+
+      request.log.info(
+        {
+          toolName: confirmed.toolName,
+          actionId: confirmed.actionId,
+          venueId: parsed.venueId,
+          outcome,
+          undoable: Boolean(undoToken),
+        },
+        "direct confirm completed"
+      );
+
+      return {
+        ok: !failed,
+        outcome,
+        toolName: confirmed.toolName,
+        actionId: confirmed.actionId,
+        summary,
+        result,
+        ...(undoToken ? { undoToken } : {}),
+        ...(undoableUntil ? { undoableUntil } : {}),
+        ...(undo ? { undo } : {}),
+        ...(failed ? { failed: true as const } : {}),
+        ...(unsure ? { unsure: true as const } : {}),
+        ...(wontResend ? { wontResend: true as const } : {}),
+        ...(unchanged ? { unchanged: true as const } : {}),
+        ...(saved !== undefined ? { saved } : {}),
+        ...(savedSteps ? { savedSteps } : {}),
+      };
+    }
+  );
+};
+
 export const genAgentRoutes = createGenRoute({
   path: "/api/gen/agent",
   costLogLabel: "gen-agent cost log",
@@ -204,7 +619,13 @@ export const genAgentRoutes = createGenRoute({
       }
     }
     const autonomy = await loadRequestAutonomy(request, parsed.venueId);
-    return genAgentSystemPrompt({ ...parsed, memoryNotes, autonomy }, catalogPrompt);
+    const latestUserMessage = [...parsed.messages]
+      .reverse()
+      .find((m) => m.role === "user")?.content;
+    return genAgentSystemPromptParts(
+      { ...parsed, memoryNotes, latestUserMessage, autonomy },
+      catalogPrompt
+    );
   },
   getActiveTools: async (parsed, request) => {
     const autonomy = await loadRequestAutonomy(request, parsed.venueId);

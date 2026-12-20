@@ -142,7 +142,7 @@ export type AvailabilityRowWriter = Pick<
 >;
 
 /** Inserts a built config's rows for a venue. The caller owns the transaction and RLS context. */
-export async function writeAvailabilityConfig(
+async function writeAvailabilityConfig(
   tx: AvailabilityRowWriter,
   venueId: string,
   config: AvailabilityConfig

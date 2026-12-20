@@ -100,6 +100,22 @@ fi
 changed_files=$(git diff --name-only "${base}...HEAD" 2>/dev/null || true)
 [ -n "$changed_files" ] || exit 0
 
+# Skip duplicating the exact same lanes when `scripts/precheck.mjs` already
+# passed them on this clean HEAD + base commit. Any edit or new commit misses
+# the stamp and runs the full pre-push check below (fail closed).
+git_dir=$(git rev-parse --path-format=absolute --git-dir 2>/dev/null || true)
+if [[ -n "$git_dir" && -f "$git_dir/precheck-pass-sha" ]]; then
+  if [[ -z "$(git status --porcelain 2>/dev/null)" ]]; then
+    head_sha=$(git rev-parse HEAD 2>/dev/null || true)
+    base_sha=$(git rev-parse "${base}" 2>/dev/null || true)
+    stamped=$(cat "$git_dir/precheck-pass-sha" 2>/dev/null || true)
+    if [[ -n "$head_sha" && -n "$base_sha" && "$stamped" == "${head_sha}|${base_sha}" ]]; then
+      echo "[pre-push] already verified by precheck at ${head_sha:0:9} — skipping duplicate run" >&2
+      exit 0
+    fi
+  fi
+fi
+
 needs_code_check=0
 if printf '%s\n' "$changed_files" | grep -qE '\.(ts|tsx|js|jsx|mjs|cjs)$'; then
   needs_code_check=1

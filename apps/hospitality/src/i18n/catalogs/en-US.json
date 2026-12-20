@@ -67,6 +67,7 @@
       "ceiling": "Chat is paused for today. You can finish the form by hand.",
       "error": "Chat could not connect. You can finish the form by hand."
     },
+    "tryAgain": "Try again",
     "example": {
       "newReservation": "6 for the Garcias Friday at 7, window",
       "walkIn": "Party of 4, no name",
@@ -2465,7 +2466,23 @@
       "statusOpen": "Open",
       "statusClaimed": "Claimed",
       "claim": "Claim",
-      "resolve": "Resolve"
+      "resolve": "Resolve",
+      "recipientWithRole": "{{name}} ({{role}})",
+      "numberedRole": "{{role}} #{{index}}",
+      "speakerStaff": "Staff",
+      "speakerAssistant": "Assistant",
+      "followUpRequest": "Follow up on: {{request}}",
+      "indicatorRegion": "Open shift handoffs",
+      "indicatorLabel_one": "{{count}} shift handoff",
+      "indicatorLabel_other": "{{count}} shift handoffs",
+      "indicatorDetail": "{{recipient}}: {{detail}}",
+      "openChat": "Open chat"
+    },
+    "undo": {
+      "failed": "Couldn't undo that change. Try again.",
+      "expired": "The time to undo this change has passed.",
+      "alreadyUndone": "That change was already undone.",
+      "notUndoable": "This change can't be undone from chat."
     }
   },
   "availabilitySpecial": {
@@ -5037,6 +5054,38 @@
       "delete": "Delete",
       "deleteTitle": "Delete memory note?",
       "deleteDescription": "The assistant will no longer use this note in future chats."
+    },
+    "knowledge": {
+      "title": "Venue knowledge base",
+      "description": "Shared policies, FAQs, menu notes, and shift playbooks for this venue. Entries marked Guest-visible may be shared with guests; Staff-only entries stay internal.",
+      "empty": "No venue knowledge entries yet.",
+      "titleLabel": "Entry title",
+      "contentLabel": "Details",
+      "editTitleLabel": "Edit title",
+      "editContentLabel": "Edit details",
+      "categoryLabel": "Category",
+      "audienceLabel": "Visibility",
+      "pinToggleLabel": "Pin entry",
+      "pinnedBadge": "Pinned",
+      "pin": "Pin",
+      "unpin": "Unpin",
+      "add": "Add entry",
+      "edit": "Edit",
+      "save": "Save",
+      "cancel": "Cancel",
+      "delete": "Delete",
+      "deleteTitle": "Delete knowledge entry?",
+      "deleteDescription": "Staff and the assistant will no longer see this entry.",
+      "categories": {
+        "policy": "Policy",
+        "faq": "FAQ",
+        "menu_note": "Menu note",
+        "playbook": "Playbook"
+      },
+      "audiences": {
+        "guest_public": "Guest-visible",
+        "staff_only": "Staff-only"
+      }
     },
     "autonomy": {
       "title": "Assistant autonomy",

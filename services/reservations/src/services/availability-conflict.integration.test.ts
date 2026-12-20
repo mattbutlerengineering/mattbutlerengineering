@@ -71,24 +71,22 @@ describe.skipIf(!DATABASE_URL)(
             availabilityVersion: 4,
           },
         });
-        const schedule = await tx.schedule.create({
-          data: { venueId, name: "Regular", kind: "regular", isRegular: true },
+        const weekly = await tx.weeklySchedule.create({
+          data: { venueId, name: "Regular", isDefault: true },
         });
         const service = await tx.venueService.create({ data: { venueId, name: "Dinner" } });
-        await tx.scheduleService.create({
-          data: {
+        await tx.weeklyScheduleService.createMany({
+          data: [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
             venueId,
-            scheduleId: schedule.id,
+            weeklyScheduleId: weekly.id,
             venueServiceId: service.id,
+            weekday,
             opensAt: 1020,
             lastSeatingAt: 1260,
             closesAt: 1320,
             seating: { version: 1, interval: 15 },
             bookingTypes: ["online", "phone"],
-          },
-        });
-        await tx.scheduleAssignment.create({
-          data: { venueId, scheduleId: schedule.id, weekdays: [0, 1, 2, 3, 4, 5, 6] },
+          })),
         });
       });
     });

@@ -197,6 +197,7 @@
         "routine-manifest.mjs",
         "routines/run.mjs",
         "secret-scan.mjs",
+        "select-targeted-pin-tests.mjs",
         "sensor-correlator.mjs",
         "sensor-report.mjs",
         "sensors-registry.mjs",

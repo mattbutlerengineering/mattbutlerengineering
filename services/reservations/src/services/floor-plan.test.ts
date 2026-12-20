@@ -27,7 +27,9 @@ vi.mock("./database.js", async () => {
 });
 
 const { materialise } = vi.hoisted(() => ({ materialise: vi.fn() }));
-vi.mock("./section-closure-materialise.js", () => ({ materialiseSectionClosures: materialise }));
+vi.mock("./section-closure-materialise.js", () => ({
+  materialiseSectionBlocks: materialise,
+}));
 
 import { floorPlanService } from "./floor-plan.js";
 import { prisma } from "./database.js";

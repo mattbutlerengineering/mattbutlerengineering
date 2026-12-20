@@ -101,6 +101,8 @@ describe("defaultRebookDeps.findCancelOutcome", () => {
         id: true,
         refund: true,
         rebookedReservationId: true,
+        dateException: { select: { guestMessage: true } },
+        availabilityBlock: { select: { guestMessage: true } },
         dateRule: { select: { guestMessage: true } },
       },
     });

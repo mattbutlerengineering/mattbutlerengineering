@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Prisma } from "../generated/prisma/index.js";
 import { storeClientOf } from "../test/store-client.js";
 
@@ -21,7 +21,7 @@ const row = (over: Record<string, unknown>) => ({
   affectedTo: null,
   notifiedGuests: false,
   revertedById: null,
-  inverse: null,
+  inverse: { version: 2 },
   ...over,
 });
 
@@ -33,6 +33,7 @@ const inForce = (r: ReturnType<typeof row>) => ({
   kind: r.kind,
   summary: r.summary,
   notifiedGuests: r.notifiedGuests,
+  inverse: r.inverse,
 });
 
 describe("listAvailabilityChanges", () => {
@@ -252,16 +253,21 @@ describe("listAvailabilityChanges", () => {
   });
 
   it("stamps the revert row with acted_via when the undo came through the agent", async () => {
-    const tx = revertingTx({});
+    process.env.AVAILABILITY_CONFIG_V2_READ = "false";
+    try {
+      const tx = revertingTx({});
 
-    await revertAvailabilityChange(
-      { ...request, actedVia: "agent", expectedVersion: 5 },
-      storeClientOf(tx)
-    );
+      await revertAvailabilityChange(
+        { ...request, actedVia: "agent", expectedVersion: 5 },
+        storeClientOf(tx)
+      );
 
-    expect(tx.availabilityChange.create).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ actedVia: "agent" }) })
-    );
+      expect(tx.availabilityChange.create).toHaveBeenCalledWith(
+        expect.objectContaining({ data: expect.objectContaining({ actedVia: "agent" }) })
+      );
+    } finally {
+      delete process.env.AVAILABILITY_CONFIG_V2_READ;
+    }
   });
 
   it("filters by made-on dates as the venue's local days, person and type", async () => {
@@ -468,7 +474,14 @@ function revertingTx(options: {
 
 const request = { venueId: "venue-1", changeId: "chg-5", actorId: "auth0|ben", now: NOW };
 
-describe("revertAvailabilityChange", () => {
+describe("revertAvailabilityChange (V1 rollback mode)", () => {
+  beforeEach(() => {
+    process.env.AVAILABILITY_CONFIG_V2_READ = "false";
+  });
+  afterEach(() => {
+    delete process.env.AVAILABILITY_CONFIG_V2_READ;
+  });
+
   it("snapshots the reverting person's name on the revert row", async () => {
     const tx = revertingTx({});
 
@@ -831,5 +844,214 @@ describe("revertAvailabilityChange", () => {
 
     expect(outcome).toEqual({ kind: "saved", version: 6, changeId: "chg-6" });
     for (const fn of Object.values(closureOutcome)) expect(fn).not.toHaveBeenCalled();
+  });
+});
+
+describe("ADR-041 Stage 4 V2 history & revert (version = 1 read-only, version = 2 revertible)", () => {
+  afterEach(() => {
+    delete process.env.AVAILABILITY_CONFIG_V2_READ;
+  });
+
+  const CURRENT_WSS = {
+    id: "wss-1",
+    weeklyScheduleId: "ws-1",
+    venueServiceId: "vs-dinner",
+    weekday: 5,
+    opensAt: 1080,
+    lastSeatingAt: 1260,
+    closesAt: 1320,
+    seating: { version: 1 as const, interval: 15 },
+    bookingTypes: ["online", "phone"] as ("online" | "phone")[],
+    rules: {},
+  };
+  const PRIOR_WSS = { ...CURRENT_WSS, opensAt: 1020 };
+
+  const inverseV2 = (over: Record<string, unknown> = {}) => ({
+    version: 2,
+    restore: {
+      venueServices: [],
+      weeklySchedules: [],
+      weeklyScheduleServices: [PRIOR_WSS],
+      dateExceptions: [],
+      availabilityBlocks: [],
+    },
+    remove: {
+      venueServices: [],
+      weeklySchedules: [],
+      weeklyScheduleServices: [],
+      dateExceptions: [],
+      availabilityBlocks: [],
+    },
+    operatingHours: { friday: { open: "17:00", close: "22:00" } },
+    ...over,
+  });
+
+  function revertingTxV2(options: { change: Record<string, unknown>; newest?: string }) {
+    return {
+      venueService: {
+        findMany: vi.fn(async () => [
+          { id: "vs-dinner", name: "Dinner", position: 0, archivedAt: null },
+        ]),
+        update: vi.fn(async () => ({})),
+        create: vi.fn(async () => ({})),
+      },
+      weeklySchedule: {
+        findMany: vi.fn(async () => [
+          { id: "ws-1", name: "Regular", isDefault: true, archivedAt: null },
+        ]),
+        update: vi.fn(async () => ({})),
+        create: vi.fn(async () => ({})),
+      },
+      weeklyScheduleService: {
+        findMany: vi.fn(async () => [CURRENT_WSS]),
+        update: vi.fn(async () => ({})),
+        create: vi.fn(async () => ({})),
+        deleteMany: vi.fn(async () => ({})),
+      },
+      dateException: {
+        findMany: vi.fn(async () => []),
+        update: vi.fn(async () => ({})),
+        updateMany: vi.fn(async () => ({})),
+        create: vi.fn(async () => ({})),
+      },
+      availabilityBlock: {
+        findMany: vi.fn(async () => []),
+        update: vi.fn(async () => ({})),
+        updateMany: vi.fn(async () => ({})),
+        create: vi.fn(async () => ({})),
+      },
+      availabilityBlockTable: {
+        createMany: vi.fn(async () => ({})),
+        deleteMany: vi.fn(async () => ({})),
+      },
+      venue: {
+        findUnique: vi.fn(async () => ({
+          ianaTimezone: TZ,
+          settings: {},
+          operatingHours: null,
+          availabilityVersion: 6,
+        })),
+        updateMany: vi.fn(async () => ({ count: 1 })),
+        update: vi.fn(async () => ({})),
+      },
+      reservation: { findMany: vi.fn(async () => []) },
+      table: { findMany: vi.fn(async (): Promise<{ id: string }[]> => []) },
+      floorPlanSection: { findMany: vi.fn(async () => []) },
+      availabilityChange: {
+        findFirst: vi.fn(async (args: { where: { id?: string } }) =>
+          args.where.id
+            ? options.change
+            : { id: options.newest ?? "chg-5", inverse: options.change.inverse }
+        ),
+        create: vi.fn(async () => ({ id: "chg-6" })),
+        update: vi.fn(async () => ({})),
+      },
+    };
+  }
+
+  it("marks pre-fold inverse.version = 1 entries as revertible: false and undoable: null", async () => {
+    const preFold = row({ id: "chg-v1", inverse: inverse() });
+    const client = storeClientOf({
+      venue: { findUnique: vi.fn(async () => ({ id: "venue-1", ianaTimezone: TZ })) },
+      availabilityChange: {
+        findMany: vi.fn(async () => [preFold]),
+        count: vi.fn(async () => 1),
+        findFirst: vi.fn(async () => inForce(preFold)),
+      },
+    });
+
+    const page = await listAvailabilityChanges("venue-1", { limit: 25, offset: 0 }, client);
+    expect(page?.items[0]?.revertible).toBe(false);
+    expect(page?.undoable).toBeNull();
+  });
+
+  it("refuses revert on a pre-fold inverse.version = 1 entry with not_revertable (409 not-revertable)", async () => {
+    const tx = revertingTxV2({ change: row({ id: "chg-5", inverse: inverse() }) });
+    const outcome = await revertAvailabilityChange(
+      { ...request, expectedVersion: 5 },
+      storeClientOf(tx)
+    );
+    expect(outcome).toEqual({ kind: "refused", reason: "not_revertable" });
+    expect(tx.availabilityChange.create).not.toHaveBeenCalled();
+  });
+
+  it("reverts a post-fold inverse.version = 2 entry cleanly and writes a version = 2 revert audit row", async () => {
+    const tx = revertingTxV2({ change: row({ id: "chg-5", inverse: inverseV2() }) });
+    const outcome = await revertAvailabilityChange(
+      { ...request, expectedVersion: 5 },
+      storeClientOf(tx)
+    );
+
+    expect(outcome).toEqual({ kind: "saved", version: 6, changeId: "chg-6" });
+    expect(tx.weeklyScheduleService.update).toHaveBeenCalledWith({
+      where: { id: "wss-1" },
+      data: expect.objectContaining({ opensAt: 1020 }),
+    });
+    expect(tx.availabilityChange.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          kind: "revert",
+          inverse: expect.objectContaining({ version: 2 }),
+        }),
+      })
+    );
+    expect(tx.availabilityChange.update).toHaveBeenCalledWith({
+      where: { id: "chg-5" },
+      data: { revertedById: "chg-6" },
+    });
+  });
+
+  it("revives soft-deleted DateException and AvailabilityBlock rows during a version = 2 revert", async () => {
+    const revivedExc = {
+      id: "exc-gone",
+      kind: "closed",
+      startsOn: "2026-12-25",
+      endsOn: "2026-12-25",
+      source: "manual",
+    };
+    const revivedBlk = {
+      id: "blk-gone",
+      targetKind: "table",
+      tableIds: ["t-1"],
+      startsOn: "2026-12-26",
+      endsOn: "2026-12-26",
+      repeatWeekdays: [],
+      excludedDates: [],
+      window: null,
+      source: "manual",
+    };
+    const tx = revertingTxV2({
+      change: row({
+        id: "chg-5",
+        inverse: inverseV2({
+          restore: {
+            venueServices: [],
+            weeklySchedules: [],
+            weeklyScheduleServices: [],
+            dateExceptions: [revivedExc],
+            availabilityBlocks: [revivedBlk],
+          },
+        }),
+      }),
+    });
+    tx.table.findMany.mockResolvedValueOnce([{ id: "t-1" }]);
+
+    const outcome = await revertAvailabilityChange(
+      { ...request, expectedVersion: 5 },
+      storeClientOf(tx)
+    );
+
+    expect(outcome).toEqual({ kind: "saved", version: 6, changeId: "chg-6" });
+    expect(tx.dateException.update).toHaveBeenCalledWith({
+      where: { id: "exc-gone" },
+      data: expect.objectContaining({ kind: "closed", deletedAt: null }),
+    });
+    expect(tx.availabilityBlock.update).toHaveBeenCalledWith({
+      where: { id: "blk-gone" },
+      data: expect.objectContaining({ targetKind: "table", deletedAt: null }),
+    });
+    expect(tx.availabilityBlockTable.createMany).toHaveBeenCalledWith({
+      data: [{ blockId: "blk-gone", tableId: "t-1", venueId: "venue-1" }],
+    });
   });
 });

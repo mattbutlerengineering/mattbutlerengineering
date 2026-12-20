@@ -17,10 +17,7 @@ import {
 import { Prisma } from "../generated/prisma/index.js";
 import { prisma } from "./database.js";
 import { toTable } from "./serializers.js";
-import {
-  materialiseSectionClosures,
-  type AvailabilityActor,
-} from "./section-closure-materialise.js";
+import { materialiseSectionBlocks, type AvailabilityActor } from "./section-closure-materialise.js";
 import { inVenueTransaction } from "./in-venue-transaction.js";
 import { upcomingReservationWhere } from "./upcoming-reservation.js";
 
@@ -362,7 +359,7 @@ export const floorPlanService = {
             where: { floorPlanId: id },
             select: { id: true },
           });
-          await materialiseSectionClosures(tx, {
+          await materialiseSectionBlocks(tx, {
             venueId,
             sectionIds: sections.map((s) => s.id),
             now: new Date(),

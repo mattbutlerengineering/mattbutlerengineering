@@ -1,5 +1,11 @@
 import { randomUUID } from "node:crypto";
-import { addDays, rebookOfferId, rebookOffers, REBOOK_WINDOW_DAYS } from "@mbe/availability";
+import {
+  addDays,
+  rebookOfferId,
+  rebookOffers,
+  rebookOffersV2,
+  REBOOK_WINDOW_DAYS,
+} from "@mbe/availability";
 import type { Reservation } from "@mbe/types";
 import { bookingWindow } from "./slot-rules.js";
 import type { GateRejection } from "./assert-bookable.js";
@@ -53,19 +59,18 @@ async function currentOffers(
 ): Promise<RebookOffer[]> {
   // Probe the timezone-free window generously; the engine applies the exact 14-day rule.
   const today = now.toISOString().slice(0, 10);
-  const { snapshot, venueSettings } = await deps.loadSnapshot(
+  const { snapshot, snapshotV2, venueSettings } = await deps.loadSnapshot(
     venueId,
     addDays(today, -1),
     addDays(today, REBOOK_WINDOW_DAYS + 1),
     now
   );
-  const { earliest, latestLocalDate } = bookingWindow(venueSettings, now, snapshot.timezone);
-  const result = rebookOffers(
-    snapshot,
-    { startTime: new Date(reservation.startTime), partySize: reservation.partySize },
-    now,
-    { earliest, latestLocalDate }
-  );
+  const timezone = snapshotV2 ? snapshotV2.timezone : snapshot.timezone;
+  const { earliest, latestLocalDate } = bookingWindow(venueSettings, now, timezone);
+  const req = { startTime: new Date(reservation.startTime), partySize: reservation.partySize };
+  const result = snapshotV2
+    ? rebookOffersV2(snapshotV2, req, now, { earliest, latestLocalDate })
+    : rebookOffers(snapshot, req, now, { earliest, latestLocalDate });
   return result.kind === "offers"
     ? result.slots.map((slot) => ({
         id: rebookOfferId(slot.start),

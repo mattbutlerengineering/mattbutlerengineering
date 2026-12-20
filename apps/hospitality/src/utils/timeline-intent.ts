@@ -8,6 +8,7 @@
 
 const WALK_IN_PARAM = "walkin";
 export const SELECTED_PARAM = "selected";
+const EDIT_PARAM = "edit";
 /** Exactly `rehearsal=true` shows the Dress Rehearsal simulation instead of the live book. */
 export const REHEARSAL_PARAM = "rehearsal";
 
@@ -16,6 +17,8 @@ export interface TimelineIntent {
   readonly walkIn: boolean;
   /** `selected=<id>`, trimmed; blank or absent is `null`. */
   readonly selectedId: string | null;
+  /** Exactly `edit=true` — opens the edit drawer for `selectedId`. */
+  readonly edit: boolean;
 }
 
 export function parseTimelineIntent(params: URLSearchParams): TimelineIntent {
@@ -23,14 +26,16 @@ export function parseTimelineIntent(params: URLSearchParams): TimelineIntent {
   return {
     walkIn: params.get(WALK_IN_PARAM) === "true",
     selectedId: selected === "" ? null : selected,
+    edit: params.get(EDIT_PARAM) === "true",
   };
 }
 
-/** A new `URLSearchParams` with both intent keys removed; every other key (e.g. `date`) is kept. */
+/** A new `URLSearchParams` with intent keys removed; every other key (e.g. `date`) is kept. */
 export function stripTimelineIntent(params: URLSearchParams): URLSearchParams {
   const next = new URLSearchParams(params);
   next.delete(WALK_IN_PARAM);
   next.delete(SELECTED_PARAM);
+  next.delete(EDIT_PARAM);
   return next;
 }
 

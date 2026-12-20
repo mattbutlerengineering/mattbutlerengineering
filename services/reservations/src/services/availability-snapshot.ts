@@ -20,7 +20,12 @@ import {
   compareResolvedDays,
   expandSectionRules,
 } from "@mbe/availability";
-import type { BookingSnapshot, EngineSettings, ServiceDate } from "@mbe/availability";
+import type {
+  BookingSnapshot,
+  BookingSnapshotV2,
+  EngineSettings,
+  ServiceDate,
+} from "@mbe/availability";
 import type {
   PrismaClient,
   Schedule as ScheduleRow,
@@ -37,10 +42,13 @@ import {
   SNAPSHOT_QUERY_CONCURRENCY,
   VenueNotFoundError,
   createSnapshotLimiter,
+  hasV2SnapshotDelegates,
+  isV2ReadEnabled,
   type SnapshotLogger,
   type SnapshotWarning,
 } from "./availability-snapshot-shared.js";
 import { loadAvailabilitySnapshotV2, type SnapshotDbV2 } from "./availability-snapshot-v2.js";
+import { projectV2ToV1 } from "./availability-project-v2-to-v1.js";
 
 export {
   SNAPSHOT_QUERY_CONCURRENCY,
@@ -107,6 +115,8 @@ export type SnapshotSource = "rows" | "legacy" | "none";
 
 export interface LoadedSnapshot {
   snapshot: BookingSnapshot;
+  /** Present when loaded from the V2 folded tables (`AVAILABILITY_CONFIG_V2_READ !== "false"`). */
+  snapshotV2?: BookingSnapshotV2;
   /** `Venue.availabilityVersion` at read time. */
   version: number;
   warnings: SnapshotWarning[];
@@ -388,6 +398,56 @@ export async function loadAvailabilitySnapshot(
   options: LoadSnapshotOptions = {}
 ): Promise<LoadedSnapshot> {
   const db = options.db ?? prisma;
+
+  // ADR-041 Stage 4 (#12838): V2 tables are the default source of truth.
+  // Emergency rollback: set AVAILABILITY_CONFIG_V2_READ=false to read V1 tables.
+  if (isV2ReadEnabled() && hasV2SnapshotDelegates(db)) {
+    const v2Loaded = await loadAvailabilitySnapshotV2(venueId, fromDate, toDate, now, {
+      db: db as SnapshotDbV2,
+      ...(options.logger ? { logger: options.logger } : {}),
+    });
+    let cachedV1: BookingSnapshot | undefined;
+    const loaded: LoadedSnapshot = {
+      get snapshot(): BookingSnapshot {
+        if (!cachedV1) {
+          const v1Config = projectV2ToV1({
+            venueServices: v2Loaded.snapshot.config.venueServices,
+            weeklySchedules: v2Loaded.snapshot.config.weeklySchedules,
+            weeklyScheduleServices: v2Loaded.snapshot.config.weeklyScheduleServices,
+            dateExceptions: v2Loaded.snapshot.config.dateExceptions,
+            availabilityBlocks: [...v2Loaded.snapshot.config.availabilityBlocks],
+            availabilityBlockTables: v2Loaded.snapshot.config.availabilityBlockTables,
+          });
+          cachedV1 = {
+            timezone: v2Loaded.snapshot.timezone,
+            config: {
+              ...v1Config,
+              dateRules: expandSectionRules(
+                v1Config.dateRules,
+                v2Loaded.snapshot.sectionMembership ?? new Map()
+              ),
+            },
+            tables: v2Loaded.snapshot.tables,
+            ...(v2Loaded.snapshot.combinations
+              ? { combinations: v2Loaded.snapshot.combinations }
+              : {}),
+            reservations: v2Loaded.snapshot.reservations,
+            holds: v2Loaded.snapshot.holds,
+            settings: v2Loaded.snapshot.settings,
+          };
+        }
+        return cachedV1;
+      },
+      snapshotV2: v2Loaded.snapshot,
+      version: v2Loaded.version,
+      warnings: v2Loaded.warnings,
+      source: v2Loaded.source,
+      unconfigured: v2Loaded.unconfigured,
+      venueSettings: v2Loaded.venueSettings,
+    };
+    return loaded;
+  }
+
   // ±1 day: a service that runs past midnight belongs to the day it opens on.
   const windowStart = new Date(addDays(fromDate, -1));
   const windowEnd = new Date(addDays(toDate, 1));

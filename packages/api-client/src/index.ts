@@ -64,6 +64,15 @@ export {
 export { PreServiceNudgesClient } from "./pre-service-nudges.js";
 export { AgentMemoryClient, type AgentMemoryNote } from "./agent-memory.js";
 export {
+  VenueKnowledgeClient,
+  type VenueKnowledgeAudience,
+  type VenueKnowledgeCategory,
+  type VenueKnowledgeEntry,
+  type ListVenueKnowledgeParams,
+  type CreateVenueKnowledgeRequest,
+  type UpdateVenueKnowledgeRequest,
+} from "./venue-knowledge.js";
+export {
   ChatHandoffsClient,
   type ChatHandoff,
   type ChatHandoffStatus,
@@ -131,6 +140,7 @@ import { ChatConversationsClient } from "./chat-conversations.js";
 import { PreServiceNudgesClient } from "./pre-service-nudges.js";
 import { ChatHandoffsClient } from "./chat-handoffs.js";
 import { AgentMemoryClient } from "./agent-memory.js";
+import { VenueKnowledgeClient } from "./venue-knowledge.js";
 import { AgentAutonomyClient } from "./agent-autonomy.js";
 /**
  * Create a configured API client for the MBE platform
@@ -182,6 +192,7 @@ export function createApiClient(config: {
     preServiceNudges: new PreServiceNudgesClient(client),
     chatHandoffs: new ChatHandoffsClient(client),
     agentMemory: new AgentMemoryClient(client),
+    venueKnowledge: new VenueKnowledgeClient(client),
     agentAutonomy: new AgentAutonomyClient(client),
   };
 }

@@ -1,20 +1,33 @@
 import { addDays, serviceDayInstant } from "@mbe/availability";
 import {
+  AvailabilityBlockSchema,
+  DateExceptionSchema,
   ScheduleServiceSchema,
+  VenueServiceSchema,
+  WeeklyScheduleSchema,
+  WeeklyScheduleServiceSchema,
+  type AvailabilityBlock,
   type AvailabilityChangeEntry,
   type AvailabilityChangeOutcome,
   type AvailabilityChangesPage,
   type AvailabilityChangesParsed,
+  type DateException,
   type ScheduleService,
+  type VenueService,
+  type WeeklySchedule,
+  type WeeklyScheduleService,
 } from "@mbe/types";
 import { Prisma, type PrismaClient } from "../generated/prisma/index.js";
 import { inVenueTransaction } from "./in-venue-transaction.js";
 import { toSummary, type SaveOutcome, type StoreClient } from "./availability-config.js";
 import { commitSave } from "./availability-commit.js";
+import { commitSaveV2, hasV2WriteDelegates } from "./availability-config-v2.js";
+import { CONFIG_TABLES_V2, type ConfigInverseV2 } from "./availability-config-plan-v2.js";
 import { inAvailabilityTransaction, refuse } from "./availability-refusal.js";
 import { revertedDetail } from "./availability-change-detail.js";
 import { returnCarriedOutcomes } from "./closure-carry-outcomes.js";
 import { CONFIG_TABLES, type ConfigInverse } from "./availability-config-plan.js";
+import { isV2ReadEnabled } from "./availability-snapshot-shared.js";
 import { prisma } from "./database.js";
 import { actedViaFrom, type ActedVia } from "./reservation-events.js";
 import { SECTION_CLOSURE_MATERIALISED_KIND } from "./section-closure-materialise.js";
@@ -104,8 +117,20 @@ function newestInForce(db: Pick<StoreTx, "availabilityChange">, venueId: string)
       summary: true,
       summaryDetail: true,
       notifiedGuests: true,
+      inverse: true,
     },
   });
+}
+
+/**
+ * ADR-041 §6 (Owner default #3): after V2 cutover (`isV2ReadEnabled()`), only
+ * `inverse.version === 2` rows are revertible; pre-fold `version === 1` rows
+ * stay read-only history (`revertible: false`). When rolled back to V1
+ * (`AVAILABILITY_CONFIG_V2_READ=false`), `version === 1` rows remain revertible.
+ */
+function hasRevertibleInverseVersion(inverse: unknown): boolean {
+  const version = (inverse as { version?: unknown } | null | undefined)?.version;
+  return isV2ReadEnabled() ? version === 2 : version === 1;
 }
 
 type StoreTx = Pick<PrismaClient, "venue" | "availabilityChange">;
@@ -146,12 +171,16 @@ export async function listAvailabilityChanges(
         r.id === newest?.id &&
         !r.notifiedGuests &&
         r.revertedById == null &&
-        !NOT_REVERTABLE_KINDS.has(r.kind),
+        !NOT_REVERTABLE_KINDS.has(r.kind) &&
+        hasRevertibleInverseVersion(r.inverse),
     }));
     // The change Undo is on, whatever this page holds: a caller reading one row (the agent) would
     // otherwise see the newest by `at`, which after a lock-wait race is not the one in force.
     const undoable =
-      newest && !newest.notifiedGuests && !NOT_REVERTABLE_KINDS.has(newest.kind)
+      newest &&
+      !newest.notifiedGuests &&
+      !NOT_REVERTABLE_KINDS.has(newest.kind) &&
+      hasRevertibleInverseVersion(newest.inverse)
         ? toSummary(newest)
         : null;
     return { total, offset: query.offset, items, undoable };
@@ -189,6 +218,66 @@ function readInverse(value: unknown): ConfigInverse | null {
   return { ...v, restore: { ...v.restore, scheduleServices } } as ConfigInverse;
 }
 
+/** Reads a V2 inverse (`version === 2`); returns `null` for pre-fold `version === 1` rows. */
+function readInverseV2(value: unknown): ConfigInverseV2 | null {
+  if (typeof value !== "object" || value === null) return null;
+  const v = value as Partial<ConfigInverseV2>;
+  if (v.version !== 2 || typeof v.restore !== "object" || typeof v.remove !== "object") {
+    return null;
+  }
+  const tablesOk = CONFIG_TABLES_V2.every(
+    (t) => Array.isArray(v.restore?.[t]) && Array.isArray(v.remove?.[t])
+  );
+  if (!tablesOk) return null;
+
+  const parseList = <T>(
+    items: unknown[],
+    schema: { safeParse(x: unknown): { success: true; data: T } | { success: false } }
+  ): T[] | null => {
+    const out: T[] = [];
+    for (const item of items) {
+      const parsed = schema.safeParse(item);
+      if (!parsed.success) return null;
+      out.push(parsed.data);
+    }
+    return out;
+  };
+
+  const restore = v.restore;
+  const venueServices = parseList<VenueService>(restore.venueServices, VenueServiceSchema);
+  const weeklySchedules = parseList<WeeklySchedule>(restore.weeklySchedules, WeeklyScheduleSchema);
+  const weeklyScheduleServices = parseList<WeeklyScheduleService>(
+    restore.weeklyScheduleServices,
+    WeeklyScheduleServiceSchema
+  );
+  const dateExceptions = parseList<DateException>(restore.dateExceptions, DateExceptionSchema);
+  const availabilityBlocks = parseList<AvailabilityBlock>(
+    restore.availabilityBlocks,
+    AvailabilityBlockSchema
+  );
+  if (
+    !venueServices ||
+    !weeklySchedules ||
+    !weeklyScheduleServices ||
+    !dateExceptions ||
+    !availabilityBlocks
+  ) {
+    return null;
+  }
+  return {
+    version: 2,
+    restore: {
+      venueServices,
+      weeklySchedules,
+      weeklyScheduleServices,
+      dateExceptions,
+      availabilityBlocks,
+    },
+    remove: v.remove,
+    operatingHours: v.operatingHours ?? null,
+  };
+}
+
 export async function revertAvailabilityChange(
   input: {
     venueId: string;
@@ -202,8 +291,53 @@ export async function revertAvailabilityChange(
   client: StoreClient = prisma
 ): Promise<RevertOutcome> {
   const { venueId, changeId, actorId, actorName, actedVia, expectedVersion, now } = input;
-  return inAvailabilityTransaction<SaveOutcome, RevertOutcome>(client, venueId, (tx) =>
-    commitSave(
+  return inAvailabilityTransaction<SaveOutcome, RevertOutcome>(client, venueId, (tx) => {
+    if (isV2ReadEnabled() && hasV2WriteDelegates(tx)) {
+      return commitSaveV2(
+        tx,
+        { venueId, actorId, actorName, actedVia, version: { expected: expectedVersion }, now },
+        async (state) => {
+          const change = await tx.availabilityChange.findFirst({
+            where: { id: changeId, venueId },
+          });
+          if (!change) return refuse({ kind: "change_not_found" });
+          if (change.revertedById) return refuse(refused("already_reverted"));
+          if (NOT_REVERTABLE_KINDS.has(change.kind)) return refuse(refused("not_revertable"));
+          if (change.notifiedGuests) return refuse(refused("guests_notified"));
+          const newest = await newestInForce(tx, venueId);
+          if (newest?.id !== change.id) return refuse(refused("superseded"));
+          const inverse = readInverseV2(change.inverse);
+          if (!inverse) return refuse(refused("not_revertable"));
+
+          const storedExc = new Set(state.stored.dateExceptions.map((e) => e.id));
+          const storedBlk = new Set(state.stored.availabilityBlocks.map((b) => b.id));
+          const restore = inverse.restore;
+          return {
+            changes: { upsert: restore, remove: inverse.remove },
+            kind: REVERT_KIND,
+            summary: `Reverted: ${change.summary}`,
+            detail: revertedDetail(change.summaryDetail),
+            operatingHours: inverse.operatingHours == null ? Prisma.DbNull : inverse.operatingHours,
+            allowNoHours: true,
+            reviveExceptions: new Set(
+              restore.dateExceptions.map((e) => e.id).filter((id) => !storedExc.has(id))
+            ),
+            reviveBlocks: new Set(
+              restore.availabilityBlocks.map((b) => b.id).filter((id) => !storedBlk.has(id))
+            ),
+            afterChange: async (db, revertId) => {
+              await db.availabilityChange.update({
+                where: { id: changeId },
+                data: { revertedById: revertId },
+              });
+              await returnCarriedOutcomes(db, change.inverse);
+            },
+          };
+        }
+      );
+    }
+
+    return commitSave(
       tx,
       { venueId, actorId, actorName, actedVia, version: { expected: expectedVersion }, now },
       async (state) => {
@@ -214,6 +348,8 @@ export async function revertAvailabilityChange(
         if (change.notifiedGuests) return refuse(refused("guests_notified"));
         const newest = await newestInForce(tx, venueId);
         if (newest?.id !== change.id) return refuse(refused("superseded"));
+        // Even on V1-only mock DBs when V2 read is enabled, refuse pre-fold version 1 inverses.
+        if (isV2ReadEnabled()) return refuse(refused("not_revertable"));
         const inverse = readInverse(change.inverse);
         if (!inverse) return refuse(refused("not_revertable"));
 
@@ -242,8 +378,8 @@ export async function revertAvailabilityChange(
           },
         };
       }
-    )
-  );
+    );
+  });
 }
 
 /** The store as a domain-service record, for the `buildApp({ services })` seam. */

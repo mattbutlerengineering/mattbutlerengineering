@@ -105,9 +105,14 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
   ChatPanel: (props: {
     onClose: () => void;
     open?: boolean;
+    onUndo?: (actionId: string) => Promise<void>;
     resourceIcon?: (action: { toolName: string }) => React.ReactNode;
   }) => (
-    <div data-testid="chat-panel" data-open={String(props.open)}>
+    <div
+      data-testid="chat-panel"
+      data-open={String(props.open)}
+      data-has-undo={String(typeof props.onUndo === "function")}
+    >
       {props.resourceIcon?.({ toolName: "create_reservation" })}
       <button onClick={props.onClose}>Close chat</button>
       Chat Panel Content
@@ -700,6 +705,7 @@ describe("DashboardLayout", () => {
     const wrapper = screen.getByTestId("chat-panel").closest("[data-chat-wrapper]") as HTMLElement;
     expect(wrapper).not.toBeNull();
     expect(wrapper.style.zIndex).toBeTruthy();
+    expect(screen.getByTestId("chat-panel")).toHaveAttribute("data-has-undo", "true");
   });
 
   describe("session refresh banner", () => {

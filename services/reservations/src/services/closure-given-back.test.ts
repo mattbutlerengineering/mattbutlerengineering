@@ -66,7 +66,7 @@ describe("givenBackGuests", () => {
     expect(found).toEqual({ ruleId: "old", outcomeIds: ["o2", "o1"], from: "2026-12-25" });
     expect(findMany.mock.calls[0]![0].where).toMatchObject({
       venueId: "v1",
-      dateRuleId: "old",
+      OR: [{ dateExceptionId: "old" }, { availabilityBlockId: "old" }, { dateRuleId: "old" }],
       action: "cancel",
       reservation: {
         startTime: { gt: new Date("2026-12-01T12:00:00Z") },

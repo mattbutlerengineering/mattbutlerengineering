@@ -1,6 +1,7 @@
 import type { PrismaClient } from "../generated/prisma/index.js";
 import { inVenueTransaction } from "./in-venue-transaction.js";
-import { planVenueMigration, writeAvailabilityConfig } from "./availability-migration.js";
+import { planVenueMigration } from "./availability-migration.js";
+import { writeInitialV2Config } from "./availability-config-rows-v2.js";
 import { SEED_VENUES } from "../data/seed-venues.js";
 
 /** Canonical public demo venue: `GET /api/v1/venues/by-slug/demo-bistro` must resolve in production (#9334). */
@@ -169,8 +170,10 @@ export async function ensureDemoVenue(prisma: PrismaClient): Promise<{ venueId: 
         data: { settings: { ...current, phone: DEMO_PHONE } },
       });
     }
-    const rows = await tx.schedule.count({ where: { venueId: DEMO_VENUE_ID, isRegular: true } });
-    if (rows === 0) await writeAvailabilityConfig(tx, DEMO_VENUE_ID, plan.config);
+    const rows = await tx.weeklySchedule.count({
+      where: { venueId: DEMO_VENUE_ID, isDefault: true, archivedAt: null },
+    });
+    if (rows === 0) await writeInitialV2Config(tx, DEMO_VENUE_ID, plan.config);
 
     const floor =
       (await tx.floorPlan.findFirst({

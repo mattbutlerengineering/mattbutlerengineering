@@ -14,6 +14,12 @@ set -uo pipefail
 file_path="${1:-}"
 [[ -z "$file_path" ]] && exit 0
 
+# Isolated queue workers under .claude/worktrees/ run targeted vitest explicitly
+# during TDD; skip duplicate per-edit vitest cold starts unless forced.
+if [[ "${FORCE_POST_EDIT_TESTS:-}" != "1" && "$file_path" == *"/.claude/worktrees/"* ]]; then
+  exit 0
+fi
+
 # Only run for TypeScript/JavaScript source files
 case "$file_path" in
   *.test.ts|*.test.tsx|*.spec.ts|*.spec.tsx|*.test.mjs|*.spec.mjs|*.test.js|*.spec.js) exit 0 ;;  # skip test files themselves

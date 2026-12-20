@@ -13,10 +13,7 @@ import {
 import { Prisma } from "../generated/prisma/index.js";
 import { prisma } from "./database.js";
 import { toTable } from "./serializers.js";
-import {
-  materialiseSectionClosures,
-  type AvailabilityActor,
-} from "./section-closure-materialise.js";
+import { materialiseSectionBlocks, type AvailabilityActor } from "./section-closure-materialise.js";
 import { inVenueTransaction } from "./in-venue-transaction.js";
 
 interface PrismaFloorPlanSection {
@@ -145,7 +142,7 @@ export const floorPlanSectionService = {
     return inVenueTransaction(prisma, venueId, async (tx) => {
       const owned = await tx.floorPlanSection.count({ where: { id: sectionId, venueId } });
       if (owned === 0) return false;
-      await materialiseSectionClosures(tx, { venueId, sectionIds: [sectionId], now, actor });
+      await materialiseSectionBlocks(tx, { venueId, sectionIds: [sectionId], now, actor });
       const { count } = await tx.floorPlanSection.deleteMany({ where: { id: sectionId, venueId } });
       return count > 0;
     });

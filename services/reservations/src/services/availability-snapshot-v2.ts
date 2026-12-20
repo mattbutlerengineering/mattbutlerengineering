@@ -14,7 +14,7 @@ import type {
   WeeklySchedule,
   WeeklyScheduleService,
 } from "@mbe/types";
-import { activeHoldWindow, addDays, expandSectionBlocks } from "@mbe/availability";
+import { activeHoldWindow, addDays, expandSectionBlocks, foldV1ToV2 } from "@mbe/availability";
 import type {
   AvailabilityConfigV2WithExpandedBlocks,
   BookingSnapshotV2,
@@ -27,6 +27,7 @@ import type {
   WeeklySchedule as WeeklyScheduleRow,
   WeeklyScheduleService as WeeklyScheduleServiceRow,
 } from "../generated/prisma/index.js";
+import { civilDateIn, planVenueMigration } from "./availability-migration.js";
 import { bookableTableWhere, ENGINE_TABLE_SELECT } from "./bookable-tables.js";
 import { prisma } from "./database.js";
 import { NOT_BOOKED_STATUSES } from "./slot-rules.js";
@@ -83,6 +84,8 @@ export interface LoadedSnapshotV2 {
   version: number;
   warnings: SnapshotWarning[];
   hasDefaultSchedule: boolean;
+  source: "rows" | "legacy" | "none";
+  unconfigured: boolean;
   venueSettings: VenueSettings | null;
 }
 
@@ -449,6 +452,7 @@ export async function loadAvailabilitySnapshotV2(
         select: {
           ianaTimezone: true,
           settings: true,
+          operatingHours: true,
           availabilityVersion: true,
         },
       })
@@ -560,10 +564,71 @@ export async function loadAvailabilitySnapshotV2(
   });
 
   const warnings: SnapshotWarning[] = [];
-  const { config, sectionMembership } = parseConfigRowsV2(
+  const { config: rowConfig, sectionMembership } = parseConfigRowsV2(
     { venueServices, weeklySchedules, weeklyScheduleServices, dateExceptions, availabilityBlocks },
     warnings
   );
+
+  const hasDefaultSchedule = rowConfig.weeklySchedules.some((s) => s.isDefault && !s.archivedAt);
+  let config = rowConfig;
+  let source: "rows" | "legacy" | "none" = "rows";
+  let unconfigured = false;
+
+  if (!hasDefaultSchedule) {
+    const plan = planVenueMigration(
+      {
+        operatingHours: venue.operatingHours,
+        settings: venue.settings,
+        ianaTimezone: venue.ianaTimezone,
+      },
+      now,
+      undefined,
+      { lenient: true }
+    );
+    if (plan.kind === "migrate") {
+      for (const day of plan.notes.unreadableDays ?? []) {
+        warnings.push({
+          table: "venues",
+          id: venueId,
+          reason: `legacy operatingHours, day closed: ${day}`,
+        });
+      }
+      for (const coercion of plan.notes.coercions ?? []) {
+        warnings.push({
+          table: "venues",
+          id: venueId,
+          reason: `legacy hours coerced: ${coercion}`,
+        });
+      }
+      const today = civilDateIn(now, venue.ianaTimezone);
+      const folded = foldV1ToV2(plan.config, { today, horizonEnd: addDays(today, 366) }).config;
+      config = {
+        venueServices: [...folded.venueServices, ...rowConfig.venueServices],
+        weeklySchedules: [...folded.weeklySchedules, ...rowConfig.weeklySchedules],
+        weeklyScheduleServices: [
+          ...folded.weeklyScheduleServices,
+          ...rowConfig.weeklyScheduleServices,
+        ],
+        dateExceptions: [...folded.dateExceptions, ...rowConfig.dateExceptions],
+        availabilityBlocks: [
+          ...expandSectionBlocks(folded.availabilityBlocks, sectionMembership),
+          ...rowConfig.availabilityBlocks,
+        ],
+        availabilityBlockTables: [
+          ...folded.availabilityBlockTables,
+          ...rowConfig.availabilityBlockTables,
+        ],
+      };
+      source = "legacy";
+    } else if (plan.reason === "no_hours") {
+      source = "none";
+      unconfigured = true;
+    } else {
+      const reason = `legacy operatingHours ${plan.reason}${plan.detail ? `: ${plan.detail}` : ""}`;
+      warnings.push({ table: "venues", id: venueId, reason });
+      source = "none";
+    }
+  }
 
   if (options.logger) {
     for (const warning of warnings) {
@@ -572,7 +637,6 @@ export async function loadAvailabilitySnapshotV2(
   }
 
   const venueSettings = venue.settings as VenueSettings | null;
-  const hasDefaultSchedule = config.weeklySchedules.some((s) => s.isDefault && !s.archivedAt);
 
   return {
     snapshot: {
@@ -588,6 +652,8 @@ export async function loadAvailabilitySnapshotV2(
     version: venue.availabilityVersion,
     warnings,
     hasDefaultSchedule,
+    source,
+    unconfigured,
     venueSettings,
   };
 }

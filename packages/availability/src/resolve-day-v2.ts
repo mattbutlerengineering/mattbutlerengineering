@@ -34,6 +34,8 @@ import {
   closesSeating,
   containing,
   filterSuitableCombinations,
+  keptThroughClosureWith,
+  owningServiceDayWith,
   seatingMinutes,
   selectBestCombination,
   type BookingRequest,
@@ -633,11 +635,8 @@ export function resolveDayV2(
 
 // ── Planned day, service-day ownership, buffers & 8-gate pipeline (V2) ──────
 
-/** The day as planned, before closures/blocks and Tonight changes. */
-export function plannedDayV2(
-  snapshot: AvailabilitySnapshotV2,
-  serviceDate: ServiceDate
-): ResolvedDaySummaryV2 {
+/** The snapshot as planned, before closures/blocks and Tonight pacing/meta changes. */
+function plannedSnapshotV2(snapshot: AvailabilitySnapshotV2): AvailabilitySnapshotV2 {
   const dateExceptions: DateException[] = snapshot.config.dateExceptions.flatMap(
     (e): DateException[] => {
       if (e.deletedAt != null) return [];
@@ -649,17 +648,22 @@ export function plannedDayV2(
       return [e];
     }
   );
-  return resolveDaySummaryV2(
-    {
-      ...snapshot,
-      config: {
-        ...snapshot.config,
-        dateExceptions,
-        availabilityBlocks: [],
-      },
+  return {
+    ...snapshot,
+    config: {
+      ...snapshot.config,
+      dateExceptions,
+      availabilityBlocks: [],
     },
-    serviceDate
-  );
+  };
+}
+
+/** The day as planned, before closures/blocks and Tonight changes. */
+export function plannedDayV2(
+  snapshot: AvailabilitySnapshotV2,
+  serviceDate: ServiceDate
+): ResolvedDaySummaryV2 {
+  return resolveDaySummaryV2(plannedSnapshotV2(snapshot), serviceDate);
 }
 
 /** The service day that owns an instant in V2 (own date, or previous day for past-midnight service). */
@@ -733,7 +737,7 @@ export function conflictBufferAtV2(
   return conflictBufferForV2(snapshot, owningServiceDayV2(snapshot, start)?.planned);
 }
 
-function freeTablesV2(
+export function freeTablesV2(
   snapshot: BookingSnapshotV2,
   day: ResolvedDaySummary,
   minute: number,
@@ -758,7 +762,7 @@ function freeTablesV2(
   );
 }
 
-function freeCombinationsV2(
+export function freeCombinationsV2(
   snapshot: BookingSnapshotV2,
   day: ResolvedDaySummary,
   minute: number,
@@ -868,19 +872,6 @@ function tableIssueV2(
   const suitable = filterSuitableTables(snapshot.tables, request.partySize, sectionId);
   if (!suitable.some((t) => t.id === request.tableId)) return "table_unavailable";
   return free.some((t) => t.id === request.tableId) ? null : "conflict";
-}
-
-function keptThroughClosureV2(
-  snapshot: AvailabilitySnapshotV2,
-  request: BookingRequest,
-  serviceDate: ServiceDate
-): boolean {
-  if (!request.movingFrom) return false;
-  const from = owningServiceDayV2(snapshot, request.movingFrom);
-  if (!from || from.serviceDate !== serviceDate) return false;
-  return resolveDaySummaryV2(snapshot, serviceDate).closures.some((b) =>
-    closesSeating(b, from.minute, from.planned.venueServiceId, request.channel)
-  );
 }
 
 type GateOutcome = Omit<GateStep, "gate" | "index">;
@@ -1026,20 +1017,31 @@ const RUN_V2: Record<GateId, (context: PipelineContextV2) => GateOutcome> = {
 
 const isSoft = (step: GateStep): step is GateStep & { code: SoftCode } => step.status === "soft";
 
-/** Run one request through the eight ADR-037 gates against a V2 snapshot. */
-export function runPipelineV2(
+type DayResolverV2 = (serviceDate: ServiceDate) => ResolvedDaySummaryV2;
+
+function evaluatePipelineV2(
   snapshot: BookingSnapshotV2,
   request: BookingRequest,
   now: Date,
-  facts: PipelineFacts = {}
+  facts: PipelineFacts,
+  resolveResolved: DayResolverV2,
+  resolvePlanned: DayResolverV2
 ): PipelineResult {
-  const owner = owningServiceDayV2(snapshot, request.start);
+  const owner = owningServiceDayWith(snapshot.timezone, request.start, resolvePlanned);
   const local = localDateTimeOf(request.start, snapshot.timezone);
   const serviceDate = owner?.serviceDate ?? local.date;
   const minute = owner?.minute ?? local.minute;
-  const resolved = resolveDaySummaryV2(snapshot, serviceDate);
-  const kept = owner !== undefined && keptThroughClosureV2(snapshot, request, serviceDate);
-  const planned = kept ? plannedDayV2(snapshot, serviceDate) : undefined;
+  const resolved = resolveResolved(serviceDate);
+  const kept =
+    owner !== undefined &&
+    keptThroughClosureWith(
+      snapshot.timezone,
+      request,
+      serviceDate,
+      resolveResolved,
+      resolvePlanned
+    );
+  const planned = kept ? resolvePlanned(serviceDate) : undefined;
   const day: ResolvedDaySummaryV2 = planned
     ? { ...resolved, services: planned.services, bookingOpen: planned.bookingOpen }
     : resolved;
@@ -1099,4 +1101,53 @@ export function runPipelineV2(
     code: firstSoft.code,
     stoppedAt: firstSoft.index,
   };
+}
+
+/**
+ * Returns a snapshot-scoped V2 pipeline runner that pre-indexes and caches
+ * per-service-day resolved and planned summaries across many requests against
+ * the same immutable V2 snapshot.
+ */
+export function createPipelineV2(
+  snapshot: BookingSnapshotV2
+): (request: BookingRequest, now: Date, facts?: PipelineFacts) => PipelineResult {
+  const resolveRaw = createDayResolverV2(snapshot);
+  const plannedRaw = createDayResolverV2(plannedSnapshotV2(snapshot));
+  const resolvedCache = new Map<ServiceDate, ResolvedDaySummaryV2>();
+  const plannedCache = new Map<ServiceDate, ResolvedDaySummaryV2>();
+  const resolveResolved: DayResolverV2 = (d) => {
+    let hit = resolvedCache.get(d);
+    if (!hit) {
+      hit = resolveRaw(d);
+      resolvedCache.set(d, hit);
+    }
+    return hit;
+  };
+  const resolvePlanned: DayResolverV2 = (d) => {
+    let hit = plannedCache.get(d);
+    if (!hit) {
+      hit = plannedRaw(d);
+      plannedCache.set(d, hit);
+    }
+    return hit;
+  };
+  return (request, now, facts = {}) =>
+    evaluatePipelineV2(snapshot, request, now, facts, resolveResolved, resolvePlanned);
+}
+
+/** Run one request through the eight ADR-037 gates against a V2 snapshot. */
+export function runPipelineV2(
+  snapshot: BookingSnapshotV2,
+  request: BookingRequest,
+  now: Date,
+  facts: PipelineFacts = {}
+): PipelineResult {
+  return evaluatePipelineV2(
+    snapshot,
+    request,
+    now,
+    facts,
+    (d) => resolveDaySummaryV2(snapshot, d),
+    (d) => plannedDayV2(snapshot, d)
+  );
 }

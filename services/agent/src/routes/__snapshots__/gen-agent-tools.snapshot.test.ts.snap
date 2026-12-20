@@ -1094,11 +1094,14 @@ deposits: A booking's deposit status",
     ],
   },
   {
-    "description": "Offer a button that opens a staff form (newReservation, walkIn) with fields prefilled. Use it for a booking or walk-in instead of a write proposal. Staff review and save in the form; nothing is written here.",
+    "description": "Offer a button opening a prefilled staff form (newReservation, walkIn, editReservation, guest). Pass recordId when editing a booking or guest. Staff review and save there.",
     "inputSchema": {
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false,
       "properties": {
+        "focusDate": {
+          "type": "string",
+        },
         "formId": {
           "type": "string",
         },
@@ -1113,6 +1116,9 @@ deposits: A booking's deposit status",
             "type": "string",
           },
           "type": "object",
+        },
+        "recordId": {
+          "type": "string",
         },
       },
       "required": [
@@ -1611,6 +1617,45 @@ deposits: A booking's deposit status",
       "type": "object",
     },
     "name": "search_guests",
+    "placement": [
+      "core",
+    ],
+  },
+  {
+    "description": "Search the venue's shared knowledge base (house policies, FAQs, dietary/menu notes, shift playbooks).",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {
+        "category": {
+          "description": "Optional category",
+          "enum": [
+            "policy",
+            "faq",
+            "menu_note",
+            "playbook",
+          ],
+          "type": "string",
+        },
+        "limit": {
+          "description": "Max passages (default 5)",
+          "maximum": 10,
+          "minimum": 1,
+          "type": "integer",
+        },
+        "query": {
+          "description": "Topic or keywords to look up",
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string",
+        },
+      },
+      "required": [
+        "query",
+      ],
+      "type": "object",
+    },
+    "name": "search_venue_knowledge",
     "placement": [
       "core",
     ],

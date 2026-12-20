@@ -127,4 +127,21 @@ describe("regen", () => {
 
     expect(live.peak).toBe(FAMILIES.length);
   });
+
+  it("runs only the requested family ids when given a subset", async () => {
+    mockExecFile.mockImplementation((_cmd, _args, _options, callback) => callback(null, "", ""));
+    const { runRegen } = await import("../regen.mjs");
+
+    await runRegen(["dep-graph-md", "cursorrules"]);
+
+    expect(mockExecFile).toHaveBeenCalledTimes(2);
+    const cmds = mockExecFile.mock.calls.map(([cmd, args]) => [cmd, ...args].join(" "));
+    expect(cmds).toContain("pnpm graph");
+    expect(cmds).toContain("pnpm --filter @mbe/cli start sync-rules");
+  });
+
+  it("throws on an unknown family id", async () => {
+    const { runRegen } = await import("../regen.mjs");
+    await expect(runRegen(["does-not-exist"])).rejects.toThrow(/unknown regen family/i);
+  });
 });

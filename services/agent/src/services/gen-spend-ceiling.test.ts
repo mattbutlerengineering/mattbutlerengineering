@@ -8,11 +8,15 @@ vi.mock("./database.js", () => ({ prisma: prismaMock }));
 
 import {
   GEN_DAILY_CEILING_DEFAULT_USD,
+  GEN_VENUE_DAILY_CEILING_DEFAULT_USD,
   resolveGenDailyCeilingUsd,
+  resolveGenVenueDailyCeilingUsd,
   genCostMicroUsd,
   secondsUntilNextWindow,
   getGenSpendToday,
+  getGenVenueSpendToday,
   recordGenSpend,
+  recordGenVenueSpend,
   trackGenSpend,
   isSpendTrackingDegraded,
   resetSpendTrackingForTests,
@@ -141,5 +145,50 @@ describe("degraded recovery (half-open probe)", () => {
 describe("failedGenCostMicroUsd", () => {
   it("charges the worst-case output cap for a generation that never reached onFinish", () => {
     expect(failedGenCostMicroUsd()).toBe(Math.round(GEN_MAX_OUTPUT_TOKENS * 0.5));
+  });
+});
+
+describe("per-venue daily spend ceiling (#12946)", () => {
+  it("defaults to $0.25/venue/day and honors valid overrides", () => {
+    expect(GEN_VENUE_DAILY_CEILING_DEFAULT_USD).toBe(0.25);
+    expect(resolveGenVenueDailyCeilingUsd(undefined)).toBe(0.25);
+    expect(resolveGenVenueDailyCeilingUsd("bad")).toBe(0.25);
+    expect(resolveGenVenueDailyCeilingUsd("-1")).toBe(0.25);
+    expect(resolveGenVenueDailyCeilingUsd("0.75")).toBe(0.75);
+    expect(resolveGenVenueDailyCeilingUsd("0")).toBe(0);
+  });
+
+  it("reads and upserts per-venue spend in gen_scoped_spend_windows", async () => {
+    prismaMock.$queryRaw.mockResolvedValueOnce([{ generations: 4, cost_micro_usd: 250_000n }]);
+    await expect(
+      getGenVenueSpendToday("venue-a", new Date("2026-12-20T10:00:00Z"))
+    ).resolves.toEqual({ generations: 4, costMicroUsd: 250_000 });
+
+    prismaMock.$queryRaw.mockResolvedValueOnce([]);
+    await expect(getGenVenueSpendToday("venue-b")).resolves.toEqual({
+      generations: 0,
+      costMicroUsd: 0,
+    });
+
+    prismaMock.$executeRaw.mockResolvedValueOnce(1);
+    await recordGenVenueSpend("venue-a", 12_500, new Date("2026-12-20T10:00:00Z"));
+    const [strings, venueId, date, cost] = prismaMock.$executeRaw.mock.calls[0] as [
+      TemplateStringsArray,
+      string,
+      string,
+      number,
+    ];
+    expect(strings.join("?")).toContain("gen_scoped_spend_windows");
+    expect(strings.join("?")).toMatch(/ON CONFLICT/i);
+    expect(venueId).toBe("venue-a");
+    expect(date).toBe("2026-12-20");
+    expect(cost).toBe(12_500);
+  });
+
+  it("records both global and per-venue spend when trackGenSpend is given a venueId", async () => {
+    prismaMock.$executeRaw.mockResolvedValue(1);
+    const log = { error: vi.fn() };
+    await trackGenSpend(5_000, log as never, "venue-a");
+    expect(prismaMock.$executeRaw).toHaveBeenCalledTimes(2);
   });
 });

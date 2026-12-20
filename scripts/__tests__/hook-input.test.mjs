@@ -187,7 +187,7 @@ describe("hook seam: an empty file path is a no-op", () => {
     writeFileSync(join(sandbox, "a.js"), UGLY_JS);
     writeFileSync(join(sandbox, ".prettierrc"), UGLY_RC);
 
-    // Stub `npx` so a formatter fan-out is observable without touching the network.
+    // Stub `npx`, `prettier`, and `eslint` so a formatter fan-out is observable without touching the network.
     const bin = join(sandbox, "bin");
     mkdirSync(bin);
     const stub = join(bin, "npx");
@@ -196,8 +196,26 @@ describe("hook seam: an empty file path is a no-op", () => {
       `#!/usr/bin/env bash\nprintf '%s\\n' "$*" >> ${JSON.stringify(npxLog)}\nexit 0\n`
     );
     chmodSync(stub, 0o755);
+    const prettierStub = join(bin, "prettier");
+    writeFileSync(
+      prettierStub,
+      `#!/usr/bin/env bash\nprintf 'prettier %s\\n' "$*" >> ${JSON.stringify(npxLog)}\nexit 0\n`
+    );
+    chmodSync(prettierStub, 0o755);
+    const eslintStub = join(bin, "eslint");
+    writeFileSync(
+      eslintStub,
+      `#!/usr/bin/env bash\nprintf 'eslint %s\\n' "$*" >> ${JSON.stringify(npxLog)}\nexit 0\n`
+    );
+    chmodSync(eslintStub, 0o755);
 
-    env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, CLAUDE_PROJECT_DIR: REPO_ROOT };
+    env = {
+      ...process.env,
+      PATH: `${bin}:${process.env.PATH}`,
+      CLAUDE_PROJECT_DIR: REPO_ROOT,
+      PRETTIER_BIN: prettierStub,
+      ESLINT_BIN: eslintStub,
+    };
   });
 
   afterEach(() => {

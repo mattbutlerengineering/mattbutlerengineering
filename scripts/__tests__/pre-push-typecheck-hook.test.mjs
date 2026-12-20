@@ -236,4 +236,23 @@ describe("pre-push-typecheck.sh target tree (#12008)", () => {
     expect(result.status).toBe(2);
     expect(result.stderr).toContain("repo-audit");
   });
+
+  it("skips duplicate checks when a matching clean-tree precheck pass stamp exists for HEAD+base", () => {
+    fixture = makeFixture({ worktreeFails: true });
+    const wt = fixture.worktree;
+    const gitDir = git(wt, "rev-parse", "--path-format=absolute", "--git-dir");
+    const headSha = git(wt, "rev-parse", "HEAD");
+    const baseSha = git(wt, "rev-parse", "origin/main");
+    writeFileSync(join(gitDir, "precheck-pass-sha"), `${headSha}|${baseSha}\n`);
+
+    const skipped = runHook(fixture, `cd ${wt} && git push origin HEAD`);
+    expect(skipped.status).toBe(0);
+    expect(ranIn(fixture)).toEqual([]);
+
+    // Dirty tree invalidates the stamp and re-runs the full check (which fails on worktreeFails)
+    writeFileSync(join(wt, "src", "dirty.ts"), "export const d = 1;\n");
+    const dirty = runHook(fixture, `cd ${wt} && git push origin HEAD`);
+    expect(dirty.status).toBe(2);
+    expect(ranIn(fixture)).toEqual([wt]);
+  });
 });

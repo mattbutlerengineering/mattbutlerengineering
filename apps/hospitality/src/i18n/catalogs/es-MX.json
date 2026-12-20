@@ -68,6 +68,7 @@
       "ceiling": "El chat está en pausa por hoy. Puedes terminar el formulario a mano.",
       "error": "El chat no pudo conectarse. Puedes terminar el formulario a mano."
     },
+    "tryAgain": "Intentar de nuevo",
     "example": {
       "newReservation": "6 personas, los García, el viernes a las 7, junto a la ventana",
       "walkIn": "Grupo de 4, sin nombre",
@@ -2516,7 +2517,24 @@
       "statusOpen": "Abierto",
       "statusClaimed": "Tomado",
       "claim": "Tomar",
-      "resolve": "Resolver"
+      "resolve": "Resolver",
+      "recipientWithRole": "{{name}} ({{role}})",
+      "numberedRole": "{{role}} #{{index}}",
+      "speakerStaff": "Personal",
+      "speakerAssistant": "Asistente",
+      "followUpRequest": "Dar seguimiento a: {{request}}",
+      "indicatorRegion": "Relevos de turno abiertos",
+      "indicatorLabel_one": "{{count}} relevo de turno",
+      "indicatorLabel_many": "{{count}} relevos de turno",
+      "indicatorLabel_other": "{{count}} relevos de turno",
+      "indicatorDetail": "{{recipient}}: {{detail}}",
+      "openChat": "Abrir chat"
+    },
+    "undo": {
+      "failed": "No se pudo deshacer ese cambio. Inténtalo de nuevo.",
+      "expired": "Ya pasó el tiempo para deshacer este cambio.",
+      "alreadyUndone": "Ese cambio ya se deshizo.",
+      "notUndoable": "Este cambio no se puede deshacer desde el chat."
     }
   },
   "availabilitySpecial": {
@@ -5163,6 +5181,38 @@
       "delete": "Eliminar",
       "deleteTitle": "¿Eliminar nota de memoria?",
       "deleteDescription": "El asistente ya no usará esta nota en futuras conversaciones."
+    },
+    "knowledge": {
+      "title": "Base de conocimiento del local",
+      "description": "Políticas compartidas, preguntas frecuentes, notas del menú y guías de turno para este local. Las entradas marcadas como Visible para clientes pueden compartirse con los comensales; Solo personal permanece interno.",
+      "empty": "Aún no hay entradas en la base de conocimiento.",
+      "titleLabel": "Título de la entrada",
+      "contentLabel": "Detalles",
+      "editTitleLabel": "Editar título",
+      "editContentLabel": "Editar detalles",
+      "categoryLabel": "Categoría",
+      "audienceLabel": "Visibilidad",
+      "pinToggleLabel": "Fijar entrada",
+      "pinnedBadge": "Fijada",
+      "pin": "Fijar",
+      "unpin": "Desfijar",
+      "add": "Agregar entrada",
+      "edit": "Editar",
+      "save": "Guardar",
+      "cancel": "Cancelar",
+      "delete": "Eliminar",
+      "deleteTitle": "¿Eliminar entrada de conocimiento?",
+      "deleteDescription": "El personal y el asistente ya no verán esta entrada.",
+      "categories": {
+        "policy": "Política",
+        "faq": "Preguntas frecuentes",
+        "menu_note": "Nota del menú",
+        "playbook": "Guía de turno"
+      },
+      "audiences": {
+        "guest_public": "Visible para clientes",
+        "staff_only": "Solo personal"
+      }
     },
     "autonomy": {
       "title": "Autonomía del asistente",

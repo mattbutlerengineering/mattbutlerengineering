@@ -10,6 +10,7 @@ import { z } from "zod";
 import type { ChatPage } from "./gen-agent-pages.js";
 import { CONVERSATION_TOOL_NAMES } from "./gen-agent-conversation-tools.js";
 import { MEMORY_TOOL_NAMES } from "./gen-agent-memory-tools.js";
+import { KNOWLEDGE_TOOL_NAMES } from "./gen-agent-knowledge-tools.js";
 import { isWriteToolAllowed, type AutonomySettingsMap } from "../services/agent-autonomy-policy.js";
 import { GEN_WRITE_TOOLS } from "./gen-runner.js";
 
@@ -33,6 +34,7 @@ export const CORE_TOOL_NAMES: readonly string[] = [
   "render_component",
   ...CONVERSATION_TOOL_NAMES,
   ...MEMORY_TOOL_NAMES,
+  ...KNOWLEDGE_TOOL_NAMES,
 ];
 
 /**

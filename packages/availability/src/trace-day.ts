@@ -83,7 +83,7 @@ function pacingReason(step: GateStep | undefined, partySize: number): TraceReaso
   };
 }
 
-function reasonFromPipeline(
+export function reasonFromPipeline(
   result: PipelineResult,
   day: ResolvedDay,
   channel: BookingChannel,

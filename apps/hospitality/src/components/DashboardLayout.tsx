@@ -27,6 +27,7 @@ import { openChatNavigation } from "../constants/chatNavigationPath.js";
 import { useDescribeChatTool } from "../constants/chatToolLabel.js";
 import { useRefreshingChatStream } from "../hooks/useRefreshingChatStream.js";
 import { useChatFeedback } from "../hooks/useChatFeedback.js";
+import { useChatUndo } from "../hooks/useChatUndo.js";
 import { useChatHandoffPanel } from "../hooks/useChatHandoff.js";
 import { FloorPlanProposalProvider, useFloorPlanProposal } from "../hooks/useFloorPlanProposal.js";
 import { getSessionLapseCopy } from "../constants/session-lapse-copy.js";
@@ -54,6 +55,7 @@ import { LocalePicker } from "./LocalePicker/index.js";
 import { SystemHealthBadge } from "./SystemHealthBadge.js";
 import { availabilityPath } from "./availability/availability-address.js";
 import { OnlinePausedPill } from "./availability/OnlinePausedPill.js";
+import { OpenHandoffsIndicator } from "./chat/OpenHandoffsBanner.js";
 import { RecordCrumbContext, type RecordCrumb } from "./availability/record-crumb.js";
 import { SubnavSlotContext, type SubnavSlot } from "./availability/rail/subnav-slot.js";
 import { VenueSwitcher } from "./VenueSwitcher.js";
@@ -202,6 +204,7 @@ function DashboardLayoutInner() {
   const chatRemote = useChatRemote();
   const chatStream = useRefreshingChatStream();
   const sendChatFeedback = useChatFeedback();
+  const onChatUndo = useChatUndo();
   const { handoffDraft: chatHandoffDraft, onHandoff: onChatHandoff } = useChatHandoffPanel();
   useSSESync();
   useArrivalAlerts();
@@ -561,6 +564,7 @@ function DashboardLayoutInner() {
                   <UtilityIcon glyph="menu" />
                 </Button>
               </div>
+              <OpenHandoffsIndicator />
               <ErrorBoundary fallback={<BrokenPage />}>
                 <PageIdentityScope
                   resource={pageResource}
@@ -594,6 +598,7 @@ function DashboardLayoutInner() {
                 describeAction={describeChatAction}
                 describeTool={describeChatTool}
                 onFeedback={sendChatFeedback}
+                onUndo={onChatUndo}
                 resourceIcon={chatResourceIcon}
                 onNavigate={onChatNavigate}
                 voiceInput

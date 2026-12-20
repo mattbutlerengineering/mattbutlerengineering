@@ -1,12 +1,16 @@
-import { createPipeline, runPipeline } from "@mbe/availability";
+import { createPipeline, createPipelineV2, runPipeline, runPipelineV2 } from "@mbe/availability";
 import type {
   AvailabilitySnapshot,
+  AvailabilitySnapshotV2,
   BookingSnapshot,
+  BookingSnapshotV2,
   PipelineResult,
   ResolvedDay,
+  ResolvedDayV2,
 } from "@mbe/availability";
 import type {
   AvailabilityConfig,
+  AvailabilityConfigV2,
   AvailabilityDaySummary,
   DaySummaryService,
   StrandedReservation,
@@ -31,6 +35,14 @@ export interface BookedReservation {
 type StrandReason = StrandedReservation["reason"];
 
 const toBareSnapshot = (snapshot: AvailabilitySnapshot): BookingSnapshot => ({
+  ...snapshot,
+  tables: [],
+  reservations: [],
+  holds: [],
+  settings: null,
+});
+
+const toBareSnapshotV2 = (snapshot: AvailabilitySnapshotV2): BookingSnapshotV2 => ({
   ...snapshot,
   tables: [],
   reservations: [],
@@ -106,6 +118,39 @@ export function findStrandedReservations(
   });
 }
 
+/** V2 counterpart of {@link strandReason}. */
+export function strandReasonV2(
+  snapshot: AvailabilitySnapshotV2,
+  booking: BookedReservation
+): StrandReason | null {
+  const bare = toBareSnapshotV2(snapshot);
+  return strandReasonWith((req, now) => runPipelineV2(bare, req, now), booking);
+}
+
+/** V2 counterpart of {@link findStrandedReservations}. */
+export function findStrandedReservationsV2(
+  before: AvailabilitySnapshotV2,
+  after: AvailabilitySnapshotV2,
+  bookings: readonly BookedReservation[]
+): StrandedReservation[] {
+  const pipelineBefore = createPipelineV2(toBareSnapshotV2(before));
+  const pipelineAfter = createPipelineV2(toBareSnapshotV2(after));
+  return bookings.flatMap((booking) => {
+    const reason = strandReasonWith(pipelineAfter, booking);
+    if (reason === null || strandReasonWith(pipelineBefore, booking) !== null) return [];
+    return [
+      {
+        id: booking.id,
+        startTime: booking.startTime.toISOString(),
+        partySize: booking.partySize,
+        reason,
+        ...(booking.guestName ? { guestName: booking.guestName } : {}),
+        ...(booking.date ? { serviceDate: booking.date.toISOString().slice(0, 10) } : {}),
+      },
+    ];
+  });
+}
+
 const WHOLE_DAY_MINUTES = 2880;
 
 function isDayClosed(day: ResolvedDay): boolean {
@@ -157,6 +202,59 @@ export function summarizeDay(config: AvailabilityConfig, day: ResolvedDay): Avai
     ),
     bookingOpen: day.bookingOpen,
     services: isDayClosed(day) ? [] : daySummaryServices(names, day),
+    ...(day.guestMessage ? { guestMessage: day.guestMessage } : {}),
+  };
+}
+
+function isDayClosedV2(day: ResolvedDayV2): boolean {
+  const closedAllDay = day.closures.some(
+    (c) => c.targetKind === "venue" && c.from <= 0 && c.to >= WHOLE_DAY_MINUTES
+  );
+  return closedAllDay || day.services.length === 0;
+}
+
+function dayLabelV2(config: AvailabilityConfigV2, day: ResolvedDayV2): string {
+  if (isDayClosedV2(day)) return "Closed";
+  if (day.exceptionId) {
+    const exc = config.dateExceptions.find((e) => e.id === day.exceptionId);
+    if (exc?.kind === "different_hours" && exc.services != null) return "Special hours";
+  }
+  return config.weeklySchedules.find((s) => s.id === day.scheduleId)?.name ?? "Open";
+}
+
+/** V2 counterpart of {@link summarizeDay}. */
+export function summarizeDayV2(
+  config: AvailabilityConfigV2,
+  day: ResolvedDayV2
+): AvailabilityDaySummary {
+  const label = dayLabelV2(config, day);
+  const names = new Map(config.venueServices.map((s) => [s.id, s.name]));
+  return {
+    serviceDate: day.serviceDate,
+    label,
+    scheduleId: day.scheduleId,
+    serviceCount: day.services.length,
+    closures: day.closures.map(
+      ({ ruleId, targetKind, from, to, bookingTypes, venueServiceId, sectionId }) => ({
+        ruleId,
+        targetKind,
+        from,
+        to,
+        ...(targetKind === "booking" && bookingTypes ? { bookingTypes } : {}),
+        ...(targetKind === "service" && venueServiceId ? { venueServiceId } : {}),
+        ...(targetKind === "tables" && sectionId ? { sectionId } : {}),
+      })
+    ),
+    bookingOpen: day.bookingOpen,
+    services: isDayClosedV2(day)
+      ? []
+      : day.services.map((s) => ({
+          venueServiceId: s.venueServiceId,
+          name: names.get(s.venueServiceId) ?? s.name,
+          opensAt: s.opensAt,
+          lastSeatingAt: s.lastSeatingAt,
+          closesAt: s.closesAt,
+        })),
     ...(day.guestMessage ? { guestMessage: day.guestMessage } : {}),
   };
 }

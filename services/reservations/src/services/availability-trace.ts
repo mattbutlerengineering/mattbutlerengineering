@@ -1,4 +1,4 @@
-import { localDateTimeOf, traceDay } from "@mbe/availability";
+import { localDateTimeOf, traceDay, traceDayV2 } from "@mbe/availability";
 import type { DayTraceResult } from "@mbe/types";
 import { bookingWindow } from "./slot-rules.js";
 import { VenueNotFoundError, loadAvailabilitySnapshot } from "./availability-snapshot.js";
@@ -24,14 +24,17 @@ export async function traceAvailabilityDay(
     if (error instanceof VenueNotFoundError) return null;
     throw error;
   }
-  const { snapshot, venueSettings } = loaded;
-  const isPast = date < localDateTimeOf(now, snapshot.timezone).date;
+  const { snapshot, snapshotV2, venueSettings } = loaded;
+  const timezone = snapshotV2 ? snapshotV2.timezone : snapshot.timezone;
+  const isPast = date < localDateTimeOf(now, timezone).date;
   const window = isPast
     ? undefined
     : (({ earliest, latestLocalDate }) => ({ earliest, latestLocalDate }))(
-        bookingWindow(venueSettings, now, snapshot.timezone)
+        bookingWindow(venueSettings, now, timezone)
       );
-  const { day, times } = traceDay(snapshot, date, { partySize, now, channel: "online", window });
+  const { day, times } = snapshotV2
+    ? traceDayV2(snapshotV2, date, { partySize, now, channel: "online", window })
+    : traceDay(snapshot, date, { partySize, now, channel: "online", window });
   return {
     serviceDate: date,
     partySize,

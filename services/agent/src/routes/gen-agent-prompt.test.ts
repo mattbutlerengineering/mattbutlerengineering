@@ -2,9 +2,14 @@ import { describe, it, expect } from "vitest";
 import { catalog } from "@mbe/rialto-catalog/catalog";
 import {
   buildAgentSystemPrompt as buildScopedPrompt,
+  buildDynamicAgentContext,
+  buildStaticAgentPrompt,
   CHAT_COMPONENTS,
   chatComponentReference,
+  formatMemoryNotesBlock,
 } from "./gen-agent-prompt.js";
+import { MAX_PROMPT_MEMORY_CHARS } from "../services/venue-knowledge.js";
+import { defaultAutonomySettings } from "../services/agent-autonomy-policy.js";
 import { TOOL_GROUP_IDS } from "./gen-agent-tool-groups.js";
 import { genAgentSystemPrompt } from "./gen-agent.js";
 
@@ -392,10 +397,134 @@ describe("buildAgentSystemPrompt", () => {
     });
   });
 
-  it("keeps the catalog's component rules, after the assistant guidance", () => {
+  it("keeps the catalog's component rules after the static assistant guidance and before dynamic context", () => {
+    const staticPrefix = buildStaticAgentPrompt({ catalogPrompt: "CATALOG" });
     const prompt = buildAgentSystemPrompt({ venueId: "v", now: NOW, catalogPrompt: "CATALOG" });
 
-    expect(prompt.endsWith("CATALOG")).toBe(true);
+    expect(staticPrefix.endsWith("CATALOG")).toBe(true);
+    expect(prompt.startsWith(staticPrefix)).toBe(true);
+    expect(prompt.indexOf("CATALOG")).toBeLessThan(prompt.indexOf("Today is "));
+  });
+});
+
+describe("buildStaticAgentPrompt and buildDynamicAgentContext (#12941)", () => {
+  it("produces byte-identical static prefix when page, focus, focusDate, now, memoryNotes, and autonomy change", () => {
+    const baseline = buildStaticAgentPrompt({
+      catalogPrompt: "CATALOG",
+    });
+
+    const variants = [
+      {
+        venueId: "venue-a",
+        timeZone: "America/Los_Angeles",
+        page: "timeline" as const,
+        focus: { kind: "reservation" as const, id: "res-1" },
+        focusDate: "2026-10-24",
+        now: new Date("2026-10-25T02:00:00Z"),
+        memoryNotes: [{ content: "Prefer patio tables for VIPs" }],
+        autonomy: defaultAutonomySettings(),
+        catalogPrompt: "CATALOG",
+      },
+      {
+        venueId: "venue-b",
+        timeZone: "America/New_York",
+        page: "floor-plans" as const,
+        focus: { kind: "floorPlan" as const, id: "fp-9" },
+        focusDate: "2026-10-25",
+        now: new Date("2026-10-25T05:30:00Z"),
+        memoryNotes: [
+          { content: "Never seat table 12 for groups under 6" },
+          { content: "Hold bar seats for walk-ins" },
+        ],
+        autonomy: {
+          ...defaultAutonomySettings(),
+          menus: "observe" as const,
+          guests: "propose" as const,
+        },
+        catalogPrompt: "CATALOG",
+      },
+      {
+        page: "availability" as const,
+        incognito: true,
+        confirmedTool: "send_win_back",
+        now: new Date("2026-12-31T23:59:59Z"),
+        catalogPrompt: "CATALOG",
+      },
+    ];
+
+    for (const ctx of variants) {
+      expect(buildStaticAgentPrompt(ctx)).toBe(baseline);
+    }
+
+    // No volatile context leaks into the cached static prefix.
+    expect(baseline).not.toContain("Today is ");
+    expect(baseline).not.toContain("chat open on");
+    expect(baseline).not.toContain("Saved notes");
+    expect(baseline).not.toContain("Autonomy policy");
+    expect(baseline).not.toContain("venue is already selected");
+  });
+
+  it("places all dynamic context after the static prefix in buildAgentSystemPrompt", () => {
+    const ctx = {
+      venueId: "venue-1",
+      timeZone: "America/Los_Angeles",
+      page: "timeline" as const,
+      focus: { kind: "reservation" as const, id: "res-42" },
+      focusDate: "2026-10-30",
+      now: NOW,
+      memoryNotes: [{ content: "VIP prefers booth 4" }],
+      autonomy: { ...defaultAutonomySettings(), menus: "observe" as const },
+      catalogPrompt: "CATALOG",
+    };
+
+    const staticPrefix = buildStaticAgentPrompt(ctx);
+    const dynamicContext = buildDynamicAgentContext(ctx);
+    const composed = buildScopedPrompt(ctx);
+
+    expect(composed.startsWith(staticPrefix)).toBe(true);
+    expect(composed.endsWith(dynamicContext)).toBe(true);
+    expect(composed.indexOf(dynamicContext)).toBeGreaterThanOrEqual(staticPrefix.length);
+
+    expect(dynamicContext).toContain("Today is Saturday, 2026-10-24 (America/Los_Angeles).");
+    expect(dynamicContext).toContain("Timeline page");
+    expect(dynamicContext).toContain("res-42");
+    expect(dynamicContext).toContain("2026-10-30");
+    expect(dynamicContext).toContain("VIP prefers booth 4");
+    expect(dynamicContext).toContain("Autonomy policy");
+  });
+
+  it("caps injected memory notes at <=1,500 chars even with 50 saved notes, selecting pinned + top lexical matches (#12946)", () => {
+    const fiftyNotes = Array.from({ length: 50 }, (_, i) => ({
+      content:
+        i === 0
+          ? "Pinned: alert chef immediately on any severe nut allergy."
+          : i === 42
+            ? "Corkage fee is $35 per bottle, waived for wine club members."
+            : `Operational note ${i}: ${"z".repeat(400)}`,
+      pinned: i === 0,
+    }));
+
+    const block = formatMemoryNotesBlock(fiftyNotes, "What is our corkage policy for wine?");
+    expect(block.length).toBeLessThanOrEqual(MAX_PROMPT_MEMORY_CHARS);
+    expect(block).toContain("Pinned: alert chef immediately");
+    expect(block).toContain("Corkage fee is $35");
+
+    const dynamic = buildDynamicAgentContext({
+      venueId: "venue-1",
+      timeZone: "America/Los_Angeles",
+      now: NOW,
+      memoryNotes: fiftyNotes,
+      latestUserMessage: "What is our corkage policy for wine?",
+    });
+    const baseline = buildDynamicAgentContext({
+      venueId: "venue-1",
+      timeZone: "America/Los_Angeles",
+      now: NOW,
+    });
+    // Total memory injection delta stays strictly <= 1,500 chars (plus 1 newline separator).
+    expect(dynamic.length - baseline.length).toBeLessThanOrEqual(MAX_PROMPT_MEMORY_CHARS + 1);
+    expect(dynamic).toContain("Pinned: alert chef immediately");
+    expect(dynamic).toContain("Corkage fee is $35");
   });
 });
 

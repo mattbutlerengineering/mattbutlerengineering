@@ -1,6 +1,9 @@
 import type { FastifyPluginAsync } from "fastify";
 import {
   AVAILABILITY_DAYS_MAX_RANGE,
+  ClosureImpactV2BodySchema,
+  PreviewAvailabilityV2BodySchema,
+  PutAvailabilityConfigV2BodySchema,
   availabilityConfigEndpoints,
   createProblemDetails,
   type AvailabilityConfigProblem,
@@ -287,5 +290,142 @@ export const availabilityConfigRoutes: FastifyPluginAsync = async (fastify) => {
     handler: venueScoped(VENUE_FROM_ID, async (request, _reply, { venueId }) => ({
       data: await availabilityConfigService.check(venueId, request.body, new Date()),
     })),
+  });
+
+  // ── ADR-041 V2 endpoints (Stage 4, #12838) ─────────────────────────────────
+
+  registerEndpoint(fastify, availabilityConfigEndpoints.getConfigV2, {
+    docs: {
+      summary: "Get a venue's V2 folded availability config",
+      operationId: "getAvailabilityConfigV2",
+      description:
+        "Weekly schedules, per-weekday services, date exceptions and availability blocks, with the version a save must send back.",
+      tags: ["Availability"],
+      security: [{ bearerAuth: [] }],
+    },
+    preHandler: requireAuth,
+    handler: venueScoped(VENUE_FROM_ID, async (_request, reply, { venueId }) => {
+      const state = await availabilityConfigService.getV2(venueId, new Date());
+      if (!state) {
+        return reply.code(404).send(createProblemDetails(404, "Not Found", VENUE_NOT_FOUND));
+      }
+      return { data: state };
+    }),
+  });
+
+  registerEndpoint(fastify, availabilityConfigEndpoints.putConfigV2, {
+    docs: {
+      summary: "Save V2 availability config changes",
+      operationId: "putAvailabilityConfigV2",
+      description:
+        "Applies V2 row upserts and removals with an `expectedVersion` compare-and-set, enforcing laminar date exceptions (`exception_conflict`) and non-overlapping same-target blocks (`block_conflict`). Manager only.",
+      tags: ["Availability"],
+      security: [{ bearerAuth: [] }],
+    },
+    preHandler: requireAuth,
+    handler: venueScoped(
+      { ...VENUE_FROM_ID, access: "manager" },
+      async (request, reply, { venueId }) => {
+        const body = PutAvailabilityConfigV2BodySchema.parse(request.body);
+        const outcome = await availabilityConfigService.saveV2({
+          venueId,
+          actorId: request.user?.id ?? "unknown",
+          actorName: actorNameOf(request.user),
+          actedVia: request.actedVia,
+          body,
+          now: new Date(),
+        });
+        if (outcome.kind !== "saved") {
+          return sendAvailabilityRefusal(reply, outcome, CONFIG_REFUSAL_COPY);
+        }
+        return { data: { version: outcome.version, changeId: outcome.changeId } };
+      }
+    ),
+  });
+
+  registerEndpoint(fastify, availabilityConfigEndpoints.previewAvailabilityV2, {
+    docs: {
+      summary: "Preview an unsaved V2 availability draft",
+      operationId: "previewAvailabilityV2",
+      description:
+        "Read-only preview of a V2 draft over 30 days from `focusDate`, returning added/removed times, the focus day summary, and stranded bookings. Manager only.",
+      tags: ["Availability"],
+      security: [{ bearerAuth: [] }],
+    },
+    preHandler: requireAuth,
+    handler: venueScoped(
+      { ...VENUE_FROM_ID, access: "manager" },
+      async (request, reply, { venueId }) => {
+        const body = PreviewAvailabilityV2BodySchema.parse(request.body);
+        const outcome = await availabilityConfigService.previewV2({
+          venueId,
+          body,
+          now: new Date(),
+        });
+        if (outcome.kind !== "ok") {
+          return sendAvailabilityRefusal(reply, outcome, CONFIG_REFUSAL_COPY);
+        }
+        return { data: outcome.result };
+      }
+    ),
+  });
+
+  registerEndpoint(fastify, availabilityConfigEndpoints.closureImpactV2, {
+    docs: {
+      summary: "Preview which bookings a V2 date exception or block would affect",
+      operationId: "getClosureImpactV2",
+      description:
+        "Read-only impact preview for a draft V2 DateException or AvailabilityBlock, returning `422 invalid-config` on `exception_conflict` / `block_conflict`.",
+      tags: ["Availability"],
+      security: [{ bearerAuth: [] }],
+    },
+    preHandler: requireAuth,
+    handler: venueScoped(VENUE_FROM_ID, async (request, reply, { venueId, isAdmin }) => {
+      const body = ClosureImpactV2BodySchema.parse(request.body);
+      const caller = await closureCaller(request, venueId, isAdmin);
+      const now = new Date();
+      const allowed = await closureCommandService.mayCloseV2(
+        venueId,
+        caller.isManager,
+        body.target,
+        now
+      );
+      if (allowed === null) {
+        return reply.code(404).send(createProblemDetails(404, "Not Found", VENUE_NOT_FOUND));
+      }
+      if (!allowed || (body.alongside && !caller.isManager)) {
+        return reply.code(403).send(createProblemDetails(403, "Forbidden", CLOSURE_FORBIDDEN));
+      }
+      const outcome = await closureImpactService.impactV2(
+        venueId,
+        body.target,
+        now,
+        undefined,
+        body.alongside
+      );
+      switch (outcome.kind) {
+        case "not_found":
+          return reply.code(404).send(createProblemDetails(404, "Not Found", VENUE_NOT_FOUND));
+        case "too_long":
+          return reply
+            .code(400)
+            .send(
+              createProblemDetails(
+                400,
+                "Bad Request",
+                `A closure's dates can span at most ${SCOPE_HORIZON_DAYS} days; use "until I reopen" for an open end.`
+              )
+            );
+        case "invalid":
+          return reply.code(422).send(
+            configProblem(422, "Unprocessable Entity", "The closure is not valid.", {
+              code: "invalid-config",
+              issues: outcome.issues,
+            })
+          );
+        case "ok":
+          return { data: outcome.impact };
+      }
+    }),
   });
 };

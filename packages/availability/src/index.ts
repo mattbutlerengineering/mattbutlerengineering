@@ -162,6 +162,7 @@ export {
   blockedTableIdsAtV2,
   conflictBufferAtV2,
   createDayResolverV2,
+  createPipelineV2,
   owningServiceDateV2,
   owningServiceDayV2,
   plannedDayV2,
@@ -203,3 +204,13 @@ export {
   type AssertResolvedDayEqualityOptions,
   type EqualityMismatch,
 } from "./config-fold-equality.js";
+export {
+  ARCHIVED_ON_REMOVE_V2,
+  applyChangesV2,
+  currentServiceDateV2,
+  diffDaysV2,
+  listSlotsV2,
+  rebookOffersV2,
+  stillClosedAfterReopenV2,
+  traceDayV2,
+} from "./engine-v2.js";

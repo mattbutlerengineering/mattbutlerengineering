@@ -129,6 +129,81 @@ describe("distConsumedPackages", () => {
   });
 });
 
+describe("filterDistPackagesForTargets", () => {
+  const workspace = [
+    {
+      name: "@mbe/hospitality",
+      dir: "apps/hospitality",
+      json: {
+        dependencies: {
+          "@mattbutlerengineering/rialto": "workspace:*",
+          "@mbe/api-client": "workspace:*",
+        },
+      },
+    },
+    {
+      name: "@mbe/api-client",
+      dir: "packages/api-client",
+      json: {
+        main: "dist/index.js",
+        dependencies: { "@mbe/types": "workspace:*" },
+      },
+    },
+    {
+      name: "@mbe/types",
+      dir: "packages/types",
+      json: { main: "dist/index.js" },
+    },
+    {
+      name: "@mattbutlerengineering/rialto",
+      dir: "packages/rialto",
+      json: { main: "dist/lib/rialto.js" },
+    },
+    {
+      name: "@mbe/agent-core",
+      dir: "packages/agent-core",
+      json: { main: "dist/index.js" },
+    },
+  ];
+
+  test("returns only transitive dist-consumed workspace dependencies of the target", async () => {
+    const { filterDistPackagesForTargets } = await import("../bootstrap-worktree.mjs");
+    const result = filterDistPackagesForTargets(workspace, ["@mbe/hospitality"]);
+    expect(result.map((p) => p.name).sort()).toEqual([
+      "@mattbutlerengineering/rialto",
+      "@mbe/api-client",
+      "@mbe/types",
+    ]);
+  });
+
+  test("includes the target itself when it is dist-consumed", async () => {
+    const { filterDistPackagesForTargets } = await import("../bootstrap-worktree.mjs");
+    const result = filterDistPackagesForTargets(workspace, ["@mbe/api-client"]);
+    expect(result.map((p) => p.name).sort()).toEqual(["@mbe/api-client", "@mbe/types"]);
+  });
+
+  test("fails closed to all dist-consumed packages when an unknown target is named", async () => {
+    const { filterDistPackagesForTargets } = await import("../bootstrap-worktree.mjs");
+    const result = filterDistPackagesForTargets(workspace, ["@mbe/does-not-exist"]);
+    expect(result.map((p) => p.name).sort()).toEqual([
+      "@mattbutlerengineering/rialto",
+      "@mbe/agent-core",
+      "@mbe/api-client",
+      "@mbe/types",
+    ]);
+  });
+
+  test("parseBootstrapArgs collects --filter flags (both space and = forms)", async () => {
+    const { parseBootstrapArgs } = await import("../bootstrap-worktree.mjs");
+    expect(parseBootstrapArgs(["--check", "--filter", "@mbe/a", "--filter=@mbe/b,@mbe/c"])).toEqual(
+      {
+        checkOnly: true,
+        filters: ["@mbe/a", "@mbe/b", "@mbe/c"],
+      }
+    );
+  });
+});
+
 // ---------------------------------------------------------------------------
 // Probes (WO-7) — thin fs.statSync/existsSync wrappers over the real repo
 // tree (architecture.md §1: "exposed for tests but not unit-tested beyond

@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../generated/prisma/index.js";
-import { readStoredConfig, type ConfigRowDb } from "./availability-config-rows.js";
+import { loadConfigStateV2, type StoreDbV2 } from "./availability-config-v2.js";
 import { floorPlanSectionService } from "./floor-plan-section.js";
 import { floorPlanService } from "./floor-plan.js";
 import { runWithVenueContext } from "./venue-context-store.js";
@@ -64,21 +64,21 @@ describe.skipIf(!DATABASE_URL)(
             })
           )
         );
-        const rule = await tx.dateRule.create({
+        const block = await tx.availabilityBlock.create({
           data: {
             venueId,
-            kind: "closure",
-            targetKind: "tables",
+            targetKind: "section",
             sectionId: section.id,
             startsOn: new Date("2026-11-01T00:00:00Z"),
             endsOn: endsOn ? new Date(`${endsOn}T00:00:00Z`) : null,
+            source: "manual",
             createdBy: "it",
           },
         });
         return {
           planId: plan.id,
           sectionId: section.id,
-          ruleId: rule.id,
+          ruleId: block.id,
           tableIds: tables.map((t) => t.id).sort(),
         };
       });
@@ -86,14 +86,14 @@ describe.skipIf(!DATABASE_URL)(
 
     const ruleState = (ruleId: string) =>
       inVenue(async (tx) => {
-        const rule = await tx.dateRule.findUniqueOrThrow({
+        const block = await tx.availabilityBlock.findUniqueOrThrow({
           where: { id: ruleId },
           include: { tables: { select: { tableId: true } } },
         });
         return {
-          sectionId: rule.sectionId,
-          tableIds: rule.tables.map((t) => t.tableId).sort(),
-          deletedAt: rule.deletedAt,
+          sectionId: block.sectionId,
+          tableIds: block.tables.map((t) => t.tableId).sort(),
+          deletedAt: block.deletedAt,
         };
       });
 
@@ -113,7 +113,9 @@ describe.skipIf(!DATABASE_URL)(
 
     afterAll(async () => {
       await inVenue(async (tx) => {
-        await tx.dateRule.deleteMany({ where: { venueId } });
+        await tx.availabilityBlockTable.deleteMany({ where: { venueId } });
+        await tx.availabilityBlock.deleteMany({ where: { venueId } });
+        await tx.availabilityChange.deleteMany({ where: { venueId } });
         await tx.reservation.deleteMany({ where: { venueId } });
         await tx.table.deleteMany({ where: { venueId } });
         await tx.floorPlan.deleteMany({ where: { venueId } });
@@ -129,13 +131,14 @@ describe.skipIf(!DATABASE_URL)(
       const { sectionId, ruleId, tableIds, planId } = await seed(null);
       const read = async () =>
         (
-          await inVenue(async (tx) => readStoredConfig(tx as unknown as ConfigRowDb, venueId))
-        ).config.dateRules
-          .find((r) => r.id === ruleId)
-          ?.tableIds?.slice()
+          await inVenue(async (tx) => loadConfigStateV2(tx as unknown as StoreDbV2, venueId, now))
+        )?.sectionMembership
+          .get(sectionId)
+          ?.slice()
           .sort();
 
       expect(await read()).toEqual(tableIds);
+      expect(ruleId).toBeTruthy();
 
       // Move one table out of the section: the closure stops blocking it, with no rule edit.
       const [moved, kept] = tableIds as [string, string];
@@ -170,10 +173,12 @@ describe.skipIf(!DATABASE_URL)(
         })
       );
       expect(after.availabilityVersion).toBe(before.availabilityVersion + 1);
-      const read = await inVenue((tx) => readStoredConfig(tx as unknown as ConfigRowDb, venueId));
-      expect(read.config.dateRules.find((r) => r.id === ruleId)).toMatchObject({
-        targetKind: "tables",
-        tableIds,
+      const read = await inVenue((tx) =>
+        loadConfigStateV2(tx as unknown as StoreDbV2, venueId, now)
+      );
+      expect(read?.stored.availabilityBlocks.find((b) => b.id === ruleId)).toMatchObject({
+        targetKind: "table",
+        tableIds: expect.arrayContaining(tableIds),
       });
     });
 

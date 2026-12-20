@@ -24,7 +24,7 @@ import { read, write, resolvePath } from "./metrics-store.mjs";
 const BASELINE_PATH = resolvePath("ai-antipattern-baselines", { root: process.cwd() });
 
 /** File extensions to scan. */
-const SCAN_EXTENSIONS = new Set([".ts", ".tsx", ".js", ".mjs", ".cjs"]);
+export const SCAN_EXTENSIONS = new Set([".ts", ".tsx", ".js", ".mjs", ".cjs"]);
 
 /**
  * Descriptions for each pattern — stored in the baseline JSON for humans.
@@ -491,6 +491,23 @@ export function scanOccurrences(root) {
   const cache = new Map();
   return Object.fromEntries(
     Object.entries(SCANNERS).map(([name, scan]) => [name, scan(files, cache)])
+  );
+}
+
+/**
+ * Scan all patterns over an in-memory map of `{ filePath -> content }`.
+ * Used by staged-delta pre-commit checks so HEAD vs. index content can be
+ * scored with the exact same scanners without touching the filesystem or
+ * adding git calls to this blobless-CI script.
+ *
+ * @param {Map<string, string>} contentMap
+ * @returns {Record<string, number>}
+ */
+export function scanContents(contentMap) {
+  const files = [...contentMap.keys()];
+  const cache = new Map(contentMap);
+  return Object.fromEntries(
+    Object.entries(SCANNERS).map(([name, scan]) => [name, scan(files, cache).length])
   );
 }
 

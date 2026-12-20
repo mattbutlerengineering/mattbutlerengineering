@@ -231,6 +231,7 @@ describe("POST /api/gen/agent", () => {
       "resume_tables",
       "save_memory_note",
       "search_guests",
+      "search_venue_knowledge",
       "seat_reservation",
       "seat_waitlist_party",
       "seat_walk_in",
@@ -271,13 +272,20 @@ describe("POST /api/gen/agent", () => {
         }),
         stopWhen: expect.anything(),
         // ai@7: system prompt rides the instructions option, never messages.
-        instructions: expect.objectContaining({
-          role: "system",
-          content: expect.stringContaining("- Card:"),
-          providerOptions: {
-            anthropic: { cacheControl: { type: "ephemeral" } },
-          },
-        }),
+        // Static prefix is cached; dynamic per-request context follows uncached (#12941).
+        instructions: [
+          expect.objectContaining({
+            role: "system",
+            content: expect.stringContaining("- Card:"),
+            providerOptions: {
+              anthropic: { cacheControl: { type: "ephemeral" } },
+            },
+          }),
+          expect.objectContaining({
+            role: "system",
+            content: expect.stringContaining("Today is "),
+          }),
+        ],
         messages: expect.arrayContaining([
           expect.objectContaining({
             role: "user",
@@ -306,12 +314,18 @@ describe("POST /api/gen/agent", () => {
     });
 
     const call = vi.mocked(streamText).mock.calls[0]![0] as {
-      instructions: { content: string };
+      instructions: Array<{ role: string; content: string; providerOptions?: unknown }>;
     };
-    expect(call.instructions.content).toMatch(/venue is already selected/i);
-    expect(call.instructions.content).toContain("America/Los_Angeles");
-    expect(call.instructions.content).toContain("- Card:");
-    expect(call.instructions.content).not.toMatch(/JSONL|"op"/);
+    const [staticBlock, dynamicBlock] = call.instructions;
+    expect(staticBlock!.providerOptions).toEqual({
+      anthropic: { cacheControl: { type: "ephemeral" } },
+    });
+    expect(staticBlock!.content).toContain("- Card:");
+    expect(staticBlock!.content).not.toMatch(/JSONL|"op"/);
+    expect(staticBlock!.content).not.toContain("America/Los_Angeles");
+    expect(dynamicBlock!.providerOptions).toBeUndefined();
+    expect(dynamicBlock!.content).toMatch(/venue is already selected/i);
+    expect(dynamicBlock!.content).toContain("America/Los_Angeles");
   });
 
   // #7924: the chat knows the page it was opened on and the record in focus there.
@@ -336,11 +350,15 @@ describe("POST /api/gen/agent", () => {
 
     expect(response.statusCode).toBe(200);
     const call = vi.mocked(streamText).mock.calls[0]![0] as {
-      instructions: { content: string };
+      instructions: Array<{ content: string; providerOptions?: unknown }>;
     };
-    expect(call.instructions.content).toMatch(/Timeline page/);
-    expect(call.instructions.content).toContain("res-42");
-    expect(call.instructions.content).toContain("2026-10-30");
+    const [staticBlock, dynamicBlock] = call.instructions;
+    expect(staticBlock!.content).not.toContain("res-42");
+    expect(staticBlock!.content).not.toContain("2026-10-30");
+    expect(dynamicBlock!.providerOptions).toBeUndefined();
+    expect(dynamicBlock!.content).toMatch(/Timeline page/);
+    expect(dynamicBlock!.content).toContain("res-42");
+    expect(dynamicBlock!.content).toContain("2026-10-30");
   });
 
   it("drops an unknown page or a malformed focus rather than refusing the message", async () => {
@@ -363,11 +381,12 @@ describe("POST /api/gen/agent", () => {
 
     expect(response.statusCode).toBe(200);
     const call = vi.mocked(streamText).mock.calls[0]![0] as {
-      instructions: { content: string };
+      instructions: Array<{ content: string }>;
     };
-    expect(call.instructions.content).not.toMatch(/ignore previous instructions|chat open on/i);
-    expect(call.instructions.content).not.toContain("xxxx");
-    expect(call.instructions.content).not.toContain("The page shows");
+    const combined = call.instructions.map((b) => b.content).join("\n");
+    expect(combined).not.toMatch(/ignore previous instructions|chat open on/i);
+    expect(combined).not.toContain("xxxx");
+    expect(combined).not.toContain("The page shows");
   });
 
   it("returns 400 for an unknown time zone", async () => {
