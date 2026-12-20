@@ -33,6 +33,7 @@ function handleEvent(event: SessionEvent, verbose: boolean): void {
 
 const VALID_ADAPTERS: readonly AdapterType[] = [
   "auto",
+  "agy",
   "claude",
   "claude-cli",
   "opencode",
@@ -61,7 +62,7 @@ export const runCommand = new Command("run")
   )
   .option(
     "--adapter <type>",
-    "Agent adapter: auto, claude, claude-cli, opencode, grok, omp",
+    "Agent adapter: auto, agy, claude, claude-cli, opencode, grok, omp",
     "claude"
   )
   .option("--no-pr", "Skip PR creation, keep worktree for inspection")
