@@ -23,6 +23,18 @@
   color: var(--rialto-text-secondary);
 }
 
+.independentNote {
+  margin-top: 0.375rem;
+  font-size: 0.8125rem;
+  color: var(--rialto-text-secondary);
+}
+
+.independentLink {
+  color: var(--rialto-accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 .section {
   margin-bottom: 2rem;
 }
