@@ -35,7 +35,7 @@ import { useTheme } from "../hooks/use-theme.js";
 import { useVenueReadiness } from "../hooks/useVenueReadiness.js";
 import { useIsManager } from "../hooks/useIsManager.js";
 import { useEventRequestNewCount } from "../hooks/useEventRequests.js";
-import { buildNavSections, ACCOUNT_SECTION_ID } from "../nav-sections.js";
+import { buildNavSections, sectionLabelForSegment, ACCOUNT_SECTION_ID } from "../nav-sections.js";
 import { runNavAction } from "../nav-actions.js";
 import type { NavAction } from "../nav-actions.js";
 import { VenueProvider, useVenue } from "../contexts/VenueContext.js";
@@ -388,15 +388,19 @@ function DashboardLayoutInner() {
     const path = pathname.replace(/^\/hospitality/, "").replace(/^\//, "");
     const segments = path.split("/").filter(Boolean);
 
-    // On root or timeline page, show "Home" as the sole current-page crumb
-    if (segments.length === 0 || (segments.length === 1 && segments[0] === "timeline")) {
+    // On the root or the dashboard, "Home" is the sole current-page crumb
+    if (segments.length === 0 || (segments.length === 1 && segments[0] === "dashboard")) {
       return [{ label: t("layout.home") }];
     }
 
-    // Always start with a clickable "Home" linking to /timeline
+    // Always start with a clickable "Home" linking to /dashboard, the canonical Home
     const items: BreadcrumbItem[] = [
-      { label: t("layout.home"), onClick: () => navigate("/timeline") },
+      { label: t("layout.home"), onClick: () => navigate("/dashboard") },
     ];
+
+    // The owning sidebar section, as a label (not a link: a section has no page of its own)
+    const sectionLabel = sectionLabelForSegment(sections, segments[0]!);
+    if (sectionLabel) items.push({ label: sectionLabel });
 
     // Build intermediate + final crumbs
     let accumulated = "";
@@ -425,7 +429,7 @@ function DashboardLayoutInner() {
     }
 
     return items;
-  }, [location.pathname, navigate, t, recordLabel]);
+  }, [location.pathname, navigate, t, recordLabel, sections]);
 
   // Render-time gate: decide before painting any dashboard chrome, instead of
   // in a post-commit effect (#3889). All hooks above must still run

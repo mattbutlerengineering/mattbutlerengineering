@@ -287,9 +287,11 @@ model Table {
   floorPlan     FloorPlan?        @relation(fields: [floorPlanId], references: [id])
   sectionId     String?           @map("section_id")
   section       FloorPlanSection? @relation(fields: [sectionId], references: [id], onDelete: SetNull)
-  shapeMetadata Json?             @map("shape_metadata")
-  features      String[]          @default([])
-  dateRuleTables DateRuleTable[]
+  shapeMetadata     Json?             @map("shape_metadata")
+  features          String[]          @default([])
+  upgradeFeeCents   Int?              @map("upgrade_fee_cents")
+  minimumSpendCents Int?              @map("minimum_spend_cents")
+  dateRuleTables    DateRuleTable[]
   createdAt     DateTime          @default(now()) @map("created_at")
   updatedAt     DateTime          @updatedAt @map("updated_at")
   reservations  Reservation[]
@@ -560,6 +562,8 @@ model ReservationHold {
   createdAt DateTime @default(now()) @map("created_at")
   /// Made past the public booking window on a verified member token (#9625); confirm re-checks the member.
   memberWindow Boolean @default(false) @map("member_window")
+  /// Snapshotted table upgrade fee in cents when a guest explicitly chose a priced table; null for "Any table" (#12876).
+  upgradeFeeCents Int? @map("upgrade_fee_cents")
 
   @@index([venueId, date])
   @@index([tableId, date])

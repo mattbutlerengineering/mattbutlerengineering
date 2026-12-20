@@ -200,12 +200,15 @@ export abstract class CliAdapterBase implements AgentAdapter, CliAdapterContract
     timeout: number
   ): Promise<{ stdout: string; stderr: string; exitedSuccessfully: boolean }> {
     try {
-      const result = await execFileAsync(this.cliBinary, [...args], {
+      const pending = execFileAsync(this.cliBinary, [...args], {
         cwd,
         env: buildCliEnv(process.env, this.authEnv),
         timeout,
         maxBuffer: 10 * 1024 * 1024, // 10 MB
       });
+      // Close stdin so `claude -p` does not stall 3s waiting for piped input (#11776).
+      pending.child?.stdin?.end();
+      const result = await pending;
       return { stdout: result.stdout, stderr: result.stderr, exitedSuccessfully: true };
     } catch (err: unknown) {
       const execError = err as { stdout?: string; stderr?: string };

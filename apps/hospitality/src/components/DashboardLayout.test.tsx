@@ -398,7 +398,13 @@ describe("DashboardLayout", () => {
     it("names the Explain page then the walk page in the breadcrumb of the walk address", () => {
       renderLayout("/availability/explain/walk");
       const crumbs = screen.getAllByTestId(/^breadcrumb-item-/).map((item) => item.textContent);
-      expect(crumbs).toEqual(["Home", "Availability", "Explain this day", "Walk a request"]);
+      expect(crumbs).toEqual([
+        "Home",
+        "Manage",
+        "Availability",
+        "Explain this day",
+        "Walk a request",
+      ]);
     });
 
     it("titles the Explain page by its own name, not as details", () => {
@@ -508,21 +514,37 @@ describe("DashboardLayout", () => {
       });
     });
 
-    it("shows Home as current page on the timeline route", () => {
-      renderLayout("/timeline");
+    it("shows Home as the sole current-page crumb on the dashboard route", () => {
+      renderLayout("/dashboard");
       const items = screen.getAllByTestId(/^breadcrumb-item-/);
       expect(items).toHaveLength(1);
       expect(items[0]).toHaveTextContent("Home");
+      expect(items[0]!.querySelector("[aria-current='page']")).not.toBeNull();
     });
 
-    it("shows Home > Guests on the guests route", () => {
+    it("shows Home > Tonight > Timeline on the timeline route, Home linking to /dashboard", async () => {
+      renderLayout("/timeline");
+      const items = screen.getAllByTestId(/^breadcrumb-item-/);
+      expect(items.map((item) => item.textContent)).toEqual(["Home", "Tonight", "Timeline"]);
+      // The section crumb is a label, not a link.
+      expect(items[1]!.querySelector("button")).toBeNull();
+      expect(items[1]!.querySelector("a")).toBeNull();
+      const home = items[0]!.querySelector("button");
+      expect(home).not.toBeNull();
+      await userEvent.click(home!);
+      expect(screen.getByText("Dashboard Content")).toBeInTheDocument();
+    });
+
+    it("shows Home > Guests & insights > Guests on the guests route", () => {
       renderLayout("/guests");
       const items = screen.getAllByTestId(/^breadcrumb-item-/);
-      expect(items).toHaveLength(2);
-      expect(items[0]).toHaveTextContent("Home");
-      expect(items[1]).toHaveTextContent("Guests");
+      expect(items.map((item) => item.textContent)).toEqual([
+        "Home",
+        "Guests & insights",
+        "Guests",
+      ]);
       // Last item is current page (no onClick)
-      expect(items[1]!.querySelector("[aria-current='page']")).not.toBeNull();
+      expect(items[2]!.querySelector("[aria-current='page']")).not.toBeNull();
     });
 
     it("shows Home > Floor Plan on the floor-plans route", () => {
@@ -578,25 +600,25 @@ describe("DashboardLayout", () => {
     ] as const)("never reads Details on %s", (path, labels) => {
       renderLayout(path);
       const items = screen.getAllByTestId(/^breadcrumb-item-/);
-      expect(items.map((item) => item.textContent)).toEqual(["Home", ...labels]);
+      expect(items.map((item) => item.textContent)).toEqual(["Home", "Manage", ...labels]);
       expect(document.title).toContain(labels.at(-1));
     });
 
-    it("shows Home > Tonight's Service on the briefing route (A10.4)", () => {
+    it("shows Home > Tonight > Tonight's Service on the briefing route (A10.4)", () => {
       renderLayout("/briefing");
       const items = screen.getAllByTestId(/^breadcrumb-item-/);
-      expect(items).toHaveLength(2);
-      expect(items[0]).toHaveTextContent("Home");
-      expect(items[1]).toHaveTextContent("Tonight's Service");
-      expect(items[1]!.querySelector("[aria-current='page']")).not.toBeNull();
+      expect(items.map((item) => item.textContent)).toEqual([
+        "Home",
+        "Tonight",
+        "Tonight's Service",
+      ]);
+      expect(items[2]!.querySelector("[aria-current='page']")).not.toBeNull();
     });
 
-    it("shows Home > Settings on the settings route", () => {
+    it("shows Home > Account > Settings on the settings route", () => {
       renderLayout("/settings");
       const items = screen.getAllByTestId(/^breadcrumb-item-/);
-      expect(items).toHaveLength(2);
-      expect(items[0]).toHaveTextContent("Home");
-      expect(items[1]).toHaveTextContent("Settings");
+      expect(items.map((item) => item.textContent)).toEqual(["Home", "Account", "Settings"]);
     });
 
     it("shows Home > Events on the events route, not Page not found (#12429)", () => {
@@ -619,9 +641,7 @@ describe("DashboardLayout", () => {
     it("shows Home > Host stand on the host route, not Page not found (#12429)", () => {
       renderLayout("/host");
       const items = screen.getAllByTestId(/^breadcrumb-item-/);
-      expect(items).toHaveLength(2);
-      expect(items[0]).toHaveTextContent("Home");
-      expect(items[1]).toHaveTextContent("Host stand");
+      expect(items.map((item) => item.textContent)).toEqual(["Home", "Tonight", "Host stand"]);
       expect(document.title).toContain("Host stand");
     });
 

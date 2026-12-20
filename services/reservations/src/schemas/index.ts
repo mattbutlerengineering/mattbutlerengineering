@@ -70,6 +70,13 @@ export const HoldSchema = {
       format: "date-time",
       description: "When the hold was created",
     },
+    upgradeFeeCents: {
+      type: ["integer", "null"],
+      minimum: 0,
+      maximum: 2_147_483_647,
+      description:
+        "Snapshotted seat-selection upgrade fee in cents when a paid table was explicitly chosen",
+    },
   },
 } as const;
 

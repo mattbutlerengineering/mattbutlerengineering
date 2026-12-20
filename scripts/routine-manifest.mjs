@@ -124,26 +124,14 @@ const BUILTIN_ROUTINES = [
     name: "mbe-evening",
     triggerId: "trig_01PHwfbFQcFveYajVPaTrbZk",
     periodDays: 1,
-    // Step 3's "optimize-implement-queue" PR is the title unique to
-    // mbe-evening (step 1's "queue telemetry" title is not).
-    //
-    // #5603: the daily checker flagged this routine `dark`. The signature
-    // below was never the problem — it has been a real, matching pr-title
-    // signature since this manifest's inception (#5557), and has repeatedly
-    // been observed producing real PRs (e.g. #5718's "chore(metrics):
-    // optimize-implement-queue 2026-09-24"). The actual cause was a genuine
-    // one-day operational skip: `.claude/improvement-loop/log.md` has no
-    // 2026-09-26 entry, so the most recent matching artifact aged past this
-    // `periodDays: 1` routine's 2-day dark threshold. No manifest change was
-    // needed — this comment (and the pinning tests in
-    // scripts/__tests__/routine-liveness.test.mjs) exist so a future reader
-    // doesn't re-diagnose this as the "no signature declared" gap #5344/#5373
-    // closed for other routines; that gap does not apply here.
-    signature: {
-      type: "pr-title",
-      pattern: String.raw`chore\(metrics\): optimize-implement-queue \d{4}-\d{2}-\d{2}`,
-      searchTerm: "optimize-implement-queue",
-    },
+    // #12865: switched from a conditional `pr-title` signature
+    // (`optimize-implement-queue`, which only opens a PR when a main-located
+    // file changes — reading dark for 70.2h on clean/metrics-only fires) to an
+    // unconditional `#6211` heartbeat, matching mbe-auditor/mbe-daily-issue/
+    // mbe-morning/mbe-doc-rot.
+    // activatedAt: grace until the live prompt gains the heartbeat step.
+    activatedAt: "2026-12-19",
+    signature: { type: "heartbeat" },
   },
   {
     name: "mbe-auditor",

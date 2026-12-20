@@ -1,9 +1,24 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 // Mock child_process before imports
-vi.mock("node:child_process", () => ({
-  execFile: vi.fn(),
-}));
+// execFile gets a `util.promisify.custom` twin (as the real one has) that
+// exposes the child on the returned promise, so stdin handling is observable.
+vi.mock("node:child_process", async () => {
+  const { promisify } = await import("node:util");
+  const execFile = vi.fn() as unknown as Record<symbol, unknown>;
+  execFile[promisify.custom] = (...a: unknown[]) => {
+    let child: unknown;
+    const p = new Promise((resolve, reject) => {
+      child = (execFile as unknown as (...x: unknown[]) => unknown)(
+        ...a,
+        (err: Error | null, r: unknown) => (err ? reject(err) : resolve(r))
+      );
+    }) as Promise<unknown> & { child?: unknown };
+    p.child = child;
+    return p;
+  };
+  return { execFile };
+});
 
 import { execFile } from "node:child_process";
 import { ClaudeCliAdapter } from "../claude-cli-adapter.js";
@@ -81,6 +96,8 @@ describe("ClaudeCliAdapter", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    // Pin a non-root uid; the sandbox these tests run in is root (#11776).
+    vi.spyOn(process, "getuid").mockReturnValue(1000);
     adapter = new ClaudeCliAdapter();
   });
 
@@ -112,6 +129,54 @@ describe("ClaudeCliAdapter", () => {
       const result = await adapter.isAvailable();
 
       expect(result).toBe(false);
+    });
+  });
+
+  // ── run — root sandbox + stdin (#11776) ──────────────────────────
+
+  describe("root sandbox (#11776)", () => {
+    function claudeArgs(): string[] {
+      const call = vi.mocked(execFile).mock.calls.find((c) => c[0] === "claude");
+      return call![1] as string[];
+    }
+
+    it("as root: acceptEdits + --allowedTools, never bypassPermissions", async () => {
+      vi.spyOn(process, "getuid").mockReturnValue(0);
+      setupExecFileMock({ claude: [{ stdout: "" }], "git-status": [{ stdout: "" }] });
+
+      await adapter.dispatch(makeConfig());
+
+      const args = claudeArgs();
+      expect(args).not.toContain("bypassPermissions");
+      expect(args[args.indexOf("--permission-mode") + 1]).toBe("acceptEdits");
+      const tools = args[args.indexOf("--allowedTools") + 1];
+      expect(tools).toContain("Read");
+      expect(tools).toContain("Edit");
+    });
+
+    it("as non-root: keeps bypassPermissions and passes no --allowedTools", async () => {
+      setupExecFileMock({ claude: [{ stdout: "" }], "git-status": [{ stdout: "" }] });
+
+      await adapter.dispatch(makeConfig());
+
+      const args = claudeArgs();
+      expect(args[args.indexOf("--permission-mode") + 1]).toBe("bypassPermissions");
+      expect(args).not.toContain("--allowedTools");
+    });
+
+    it("closes the child's stdin so the CLI does not wait 3s for input", async () => {
+      const end = vi.fn();
+      setupExecFileMock({ claude: [{ stdout: "" }], "git-status": [{ stdout: "" }] });
+      const impl = vi.mocked(execFile).getMockImplementation()!;
+      vi.mocked(execFile).mockImplementation(((...a: unknown[]) => {
+        const child = impl(...(a as Parameters<typeof execFile>));
+        if (a[0] === "claude") return { stdin: { end } } as unknown as typeof child;
+        return child;
+      }) as typeof execFile);
+
+      await adapter.dispatch(makeConfig());
+
+      expect(end).toHaveBeenCalledTimes(1);
     });
   });
 

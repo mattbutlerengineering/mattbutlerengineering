@@ -34,6 +34,11 @@ vi.mock("react-router", async (importOriginal) => {
 vi.mock("../contexts/VenueContext.js", () => ({ useVenue: vi.fn() }));
 vi.mock("../hooks/useBriefing.js", () => ({ useBriefing: vi.fn() }));
 vi.mock("../hooks/useStaffTonight.js", () => ({ useStaffTonight: vi.fn() }));
+vi.mock("../components/PreServiceNudges.js", () => ({
+  PreServiceNudges: ({ venueId }: { venueId: string }) => (
+    <div data-testid="pre-service-nudges">{venueId}</div>
+  ),
+}));
 const viewport = vi.hoisted(() => ({ value: "desktop" as "phone" | "tablet" | "desktop" }));
 vi.mock("../hooks/useViewport.js", () => ({ useViewport: () => viewport.value }));
 
