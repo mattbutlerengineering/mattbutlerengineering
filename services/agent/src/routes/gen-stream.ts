@@ -20,20 +20,59 @@ export {
 } from "../lib/gen-config.js";
 
 /**
+ * System prompt split into a cache-stable static prefix and a volatile
+ * per-request trailing context (#12941). Keeping volatile lines (date, page,
+ * focus, memory notes, autonomy) out of the cached prefix preserves Anthropic
+ * ephemeral prompt cache hits across navigations and turns.
+ */
+export interface SplitSystemPrompt {
+  readonly staticPrefix: string;
+  readonly dynamicContext: string;
+}
+
+export type GenSystemPromptInput = string | SplitSystemPrompt;
+
+/** Flattens a single or split system prompt into one string (e.g. for cache keys). */
+export function flattenSystemPrompt(systemPrompt: GenSystemPromptInput): string {
+  if (typeof systemPrompt === "string") return systemPrompt;
+  return systemPrompt.dynamicContext
+    ? `${systemPrompt.staticPrefix}\n\n${systemPrompt.dynamicContext}`
+    : systemPrompt.staticPrefix;
+}
+
+/**
  * The cache-controlled system prompt for `streamText`'s `instructions` option.
  * ai@7 rejects system-role entries inside `messages` (AI_InvalidPromptError:
  * "Use the instructions option instead") — caught by the first live prod
  * generation, invisible to every test that mocks `ai`. `instructions` accepts
- * a full SystemModelMessage, so the ephemeral cacheControl on the catalog
- * prompt is preserved. Contract pinned by gen-runner.prompt-contract.test.ts
+ * a `SystemModelMessage` or `SystemModelMessage[]`, so ephemeral cacheControl
+ * is attached exclusively to the static prefix while dynamic per-request
+ * context trails uncached. Contract pinned by gen-runner.prompt-contract.test.ts
  * against the real package.
  */
-export function genSystemInstructions(systemPrompt: string) {
-  return {
+export function genSystemInstructions(systemPrompt: GenSystemPromptInput) {
+  if (typeof systemPrompt === "string") {
+    return {
+      role: "system" as const,
+      content: systemPrompt,
+      providerOptions: { anthropic: { cacheControl: { type: "ephemeral" as const } } },
+    };
+  }
+  const cachedPrefix = {
     role: "system" as const,
-    content: systemPrompt,
+    content: systemPrompt.staticPrefix,
     providerOptions: { anthropic: { cacheControl: { type: "ephemeral" as const } } },
   };
+  if (!systemPrompt.dynamicContext) {
+    return cachedPrefix;
+  }
+  return [
+    cachedPrefix,
+    {
+      role: "system" as const,
+      content: systemPrompt.dynamicContext,
+    },
+  ];
 }
 
 /** Per-run timings and output size, logged on the cost line. Zeroed when unmeasurable. */

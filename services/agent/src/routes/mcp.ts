@@ -87,6 +87,50 @@ const defaultCreateApi: McpApiFactory = (token, headers) =>
 
 const text = mcpResult;
 
+const LIST_VENUES_TOOL_CONFIG = {
+  title: mcpToolTitle("list_venues"),
+  description: "List the venues you belong to. Use a venue's id as venueId in the other tools.",
+  inputSchema: z.object({}).strict(),
+  annotations: READ_ONLY,
+} as const;
+
+interface VenueToolTemplate {
+  readonly name: (typeof VENUE_TOOL_NAMES)[number];
+  readonly config: {
+    readonly title: string;
+    readonly description: string;
+    readonly inputSchema: z.ZodObject<z.ZodRawShape>;
+    readonly annotations: typeof READ_ONLY;
+  };
+}
+
+// Hoisted once per process (lazily so importing this route has no side effect
+// on ai.tool()): schemas still come from the chat's own tools so the two
+// surfaces cannot drift, while MCP POSTs never re-instantiate all ~65 chat
+// tools just to register the 5 read-only definitions (#12941).
+let cachedVenueToolTemplates: readonly VenueToolTemplate[] | undefined;
+
+function getVenueToolTemplates(): readonly VenueToolTemplate[] {
+  if (!cachedVenueToolTemplates) {
+    const templates = createAgentTools(SILENT_LOG, {} as ApiClient);
+    cachedVenueToolTemplates = VENUE_TOOL_NAMES.map((name) => {
+      const template = templates[name];
+      const shape = (template?.inputSchema as z.ZodObject<z.ZodRawShape> | undefined)?.shape;
+      if (!template || !shape) throw new Error(`MCP tool ${name} has no input schema`);
+      return {
+        name,
+        config: {
+          title: mcpToolTitle(name),
+          description: `${template.description ?? name} ${NEEDS_STAFF_CHECK_CAVEAT.has(name) ? `${STAFF_CHECK_CAVEAT} ` : ""}Takes the venueId from list_venues.`,
+          inputSchema: z.object({ venueId: z.string().min(1).max(64), ...shape }).strict(),
+          annotations: READ_ONLY,
+        },
+      };
+    });
+  }
+  return cachedVenueToolTemplates;
+}
+
 /** A fresh MCP server over `api`: the six read tools, plus the write tools when `write` is given. */
 function createMcpServer(
   api: ApiClient,
@@ -96,80 +140,53 @@ function createMcpServer(
 ): McpServer {
   const server = new McpServer({ name: "mbe-venues", version: "1.0.0" });
 
-  server.registerTool(
-    "list_venues",
-    {
-      title: mcpToolTitle("list_venues"),
-      description: "List the venues you belong to. Use a venue's id as venueId in the other tools.",
-      inputSchema: z.object({}).strict(),
-      annotations: READ_ONLY,
-    },
-    async () => {
-      const call = startMcpCall(log, { tool: "list_venues", tokenId });
+  server.registerTool("list_venues", LIST_VENUES_TOOL_CONFIG, async () => {
+    const call = startMcpCall(log, { tool: "list_venues", tokenId });
+    try {
+      const { data } = await api.venues.list({ limit: 100 });
+      call.end("ok");
+      return text({
+        venues: data.map((v) => ({ id: v.id, name: v.name, ianaTimezone: v.ianaTimezone })),
+      });
+    } catch (err) {
+      captureMcpToolError(err, "list_venues");
+      const refusal = refusalOf(err);
+      call.end(refusal ? "refused" : "error");
+      return text({ error: refusal?.detail ?? "Couldn't read your venues right now." }, true);
+    }
+  });
+
+  for (const { name, config } of getVenueToolTemplates()) {
+    server.registerTool(name, config, async (args: Record<string, unknown>) => {
+      const { venueId, ...input } = args as { venueId: string } & Record<string, unknown>;
+      const call = startMcpCall(log, { tool: name, tokenId, venueId });
+      let timeZone: string;
       try {
-        const { data } = await api.venues.list({ limit: 100 });
-        call.end("ok");
-        return text({
-          venues: data.map((v) => ({ id: v.id, name: v.name, ianaTimezone: v.ianaTimezone })),
-        });
+        timeZone = (await api.venues.get(venueId)).ianaTimezone;
       } catch (err) {
-        captureMcpToolError(err, "list_venues");
+        captureMcpToolError(err, name, venueId);
         const refusal = refusalOf(err);
         call.end(refusal ? "refused" : "error");
-        return text({ error: refusal?.detail ?? "Couldn't read your venues right now." }, true);
+        if (refusal) return text({ error: refusal.detail }, true);
+        return text({ error: "Couldn't reach the venue right now. Try again shortly." }, true);
       }
-    }
-  );
-
-  // Schemas come from the chat's own tools, so the two surfaces cannot drift.
-  const templates = createAgentTools(SILENT_LOG, api);
-  for (const name of VENUE_TOOL_NAMES) {
-    const template = templates[name];
-    const shape = (template?.inputSchema as z.ZodObject<z.ZodRawShape> | undefined)?.shape;
-    if (!template || !shape) throw new Error(`MCP tool ${name} has no input schema`);
-    server.registerTool(
-      name,
-      {
-        title: mcpToolTitle(name),
-        description: `${template.description ?? name} ${NEEDS_STAFF_CHECK_CAVEAT.has(name) ? `${STAFF_CHECK_CAVEAT} ` : ""}Takes the venueId from list_venues.`,
-        inputSchema: z.object({ venueId: z.string().min(1).max(64), ...shape }).strict(),
-        annotations: READ_ONLY,
-      },
-      async (args: Record<string, unknown>) => {
-        const { venueId, ...input } = args as { venueId: string } & Record<string, unknown>;
-        const call = startMcpCall(log, { tool: name, tokenId, venueId });
-        let timeZone: string;
-        try {
-          timeZone = (await api.venues.get(venueId)).ianaTimezone;
-        } catch (err) {
-          captureMcpToolError(err, name, venueId);
-          const refusal = refusalOf(err);
-          call.end(refusal ? "refused" : "error");
-          if (refusal) return text({ error: refusal.detail }, true);
-          return text({ error: "Couldn't reach the venue right now. Try again shortly." }, true);
-        }
-        try {
-          const tool = createAgentTools(withoutErrorObjects(log), api, { venueId, timeZone })[name];
-          const result = await (
-            tool?.execute as ((i: unknown, o: unknown) => Promise<unknown>) | undefined
-          )?.(input, { toolCallId: `mcp-${name}`, messages: [], context: undefined });
-          // A tool answers a failure as `{ error }`; `refused: true` marks the API's own refusal, so an
-          // error without it is an outage and must not be logged as a refusal.
-          const failed = typeof result === "object" && result !== null && "error" in result;
-          call.end(
-            failed
-              ? (result as { refused?: unknown }).refused === true
-                ? "refused"
-                : "error"
-              : "ok"
-          );
-          return text(projectMcpResult(name, result));
-        } catch (err) {
-          call.end("error");
-          throw err;
-        }
+      try {
+        const tool = createAgentTools(withoutErrorObjects(log), api, { venueId, timeZone })[name];
+        const result = await (
+          tool?.execute as ((i: unknown, o: unknown) => Promise<unknown>) | undefined
+        )?.(input, { toolCallId: `mcp-${name}`, messages: [], context: undefined });
+        // A tool answers a failure as `{ error }`; `refused: true` marks the API's own refusal, so an
+        // error without it is an outage and must not be logged as a refusal.
+        const failed = typeof result === "object" && result !== null && "error" in result;
+        call.end(
+          failed ? ((result as { refused?: unknown }).refused === true ? "refused" : "error") : "ok"
+        );
+        return text(projectMcpResult(name, result));
+      } catch (err) {
+        call.end("error");
+        throw err;
       }
-    );
+    });
   }
   if (write) {
     registerWriteTools(server, {
