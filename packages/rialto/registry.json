@@ -1236,13 +1236,6 @@
       "slots": []
     },
     {
-      "name": "ChatMemoryUpdate",
-      "description": "A memory note saved during this reply (the `memory_updated` event).",
-      "importPath": "@mattbutlerengineering/rialto",
-      "props": [],
-      "slots": []
-    },
-    {
       "name": "ChatMessage",
       "description": "One turn of a `ChatPanel` conversation, from the user or the assistant.",
       "importPath": "@mattbutlerengineering/rialto",

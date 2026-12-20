@@ -218,5 +218,6 @@ model AgentMemoryNote {
   updatedAt DateTime @updatedAt @map("updated_at")
 
   @@index([userId, venueId, updatedAt])
+  @@index([venueId])
   @@map("agent_memory_notes")
 }
