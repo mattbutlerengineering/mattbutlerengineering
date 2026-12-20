@@ -2,6 +2,7 @@
 name: learning-loop
 description: Sensor-driven continuous improvement loop. Collects metrics from all sensors, detects regressions, creates issues, verifies past fixes, and self-tunes thresholds. Invoke with /learning-loop.
 user-invocable: true
+disable-model-invocation: true
 ---
 
 # Learning Loop
@@ -18,7 +19,7 @@ Run the unified sensor report to gather metrics from all available sensors:
 node scripts/sensor-report.mjs
 ```
 
-Read the output. The script queries every sensor registered in `scripts/sensors-registry.mjs` (the list-of-record — check there for the current count and coverage) and persists the report to `metrics/sensor-report.json`. It also detects regressions by comparing against the previous report.
+Read the output. The script queries every sensor registered in `scripts/sensors-registry.mjs` (the list-of-record — check there for the current count and coverage) and persists the report to `.metrics-data/sensor-report.json`. It also detects regressions by comparing against the previous report.
 
 If the script exits with code 1, regressions were detected. Note them for Step 3.
 
@@ -64,25 +65,26 @@ This queries closed AI-created issues, classifies each as accepted/rejected/wont
 
 ### Step 3: Triage Regressions
 
-Read the sensor report from `metrics/sensor-report.json` and the issue feedback budgets from `.metrics-data/ai-issue-feedback.json`. For each regression in the `regressions` array:
+Read the sensor report from `.metrics-data/sensor-report.json` and the issue feedback budgets from `.metrics-data/ai-issue-feedback.json`. For each regression in the `regressions` array:
 
 1. **Check category budget** — read `budgets.<category>` from the feedback file. If the budget for that regression's label category is 0, skip. Default budget is 3 if no feedback data exists.
 
-2. **Check for duplicates** — search open issues for the same sensor + metric combination:
+2. **Check for duplicates** — search open issues via REST `gh api` (GraphQL-backed `gh issue list` answers HTTP 403 in CCR):
 
    ```bash
-   gh issue list --state open --search "<sensor> <metric>" --json number,title --limit 5
+   gh api 'repos/mattbutlerengineering/mattbutlerengineering/issues?state=open&per_page=100' \
+     --jq '[.[] | select(.pull_request == null) | {number, title, labels: [.labels[].name]}]'
    ```
 
 3. **Skip if duplicate exists** — don't create noise.
 
-4. **Create issue** if novel — use this format:
+4. **Create issue** if novel — via REST `gh api` (write body to `/tmp/regression-body.md`):
 
    ```bash
-   gh issue create \
-     --title "fix(<sensor>): <metric> regressed (<delta>)" \
-     --label "ready,<sensor-label>,bug" \
-     --body "## Regression Detected\n\n**Sensor:** <sensor>\n**Metric:** <metric>\n**Current:** <value>\n**Previous:** <value>\n**Delta:** <delta>\n**Severity:** <high|medium>\n\n## Acceptance Criteria\n\n- [ ] <metric> returns to previous level or better\n- [ ] Verified by next learning loop run\n\n_Detected by [learning-loop](../.claude/skills/learning-loop/SKILL.md) sensor report_"
+   gh api -X POST repos/mattbutlerengineering/mattbutlerengineering/issues \
+     -f title="fix(<sensor>): <metric> regressed (<delta>)" \
+     -f 'labels[]=ready' -f 'labels[]=<sensor-label>' -f 'labels[]=bug' \
+     -F body=@/tmp/regression-body.md
    ```
 
 5. **Max issues per run** — use the per-category budget from `.metrics-data/ai-issue-feedback.json` (default 3). Prioritize high severity over medium. Never exceed the budget for any single category.
@@ -138,28 +140,36 @@ Then persist this run's state — cloud routines run in ephemeral checkouts, so 
 node scripts/persist-metrics.mjs --routine learning-loop
 ```
 
-It stages every **durable** path with a diff, commits them on a branch, and opens a PR titled `chore(metrics): learning-loop <YYYY-MM-DD>` labeled `has-pr` (metrics-only diffs auto-merge via the low-risk fast path). It exits 0 without a commit when nothing changed.
+It pushes telemetry straight to the `metrics-data` branch (no PR) and opens a
+PR titled `chore(metrics): learning-loop <YYYY-MM-DD>` labeled `has-pr` only
+when a main-located durable file such as `.claude/improvement-loop/log.md`
+changed (metrics-only diffs auto-merge via the low-risk fast path). It exits 0
+without a commit when nothing changed.
 
 Do NOT enumerate paths by hand. Durability is declared once, as `durable: true` in `METRICS` (plus `DURABLE_OUTSIDE` / `EXTERNAL`) in `scripts/metrics-store.mjs`, and `durableManifest()` derives both the `.gitignore` negations and the list this script stages (#3645). An enumerated list drifts; a derived one cannot.
 
 ## Sensor Label Map
 
-| Sensor            | Issue Label | What It Checks               |
-| ----------------- | ----------- | ---------------------------- |
-| CI Health         | `ci-fix`    | Pass rate on main branch     |
-| ACMM              | `acmm`      | Maturity criteria met        |
-| Lighthouse        | `audit`     | Performance/a11y scores      |
-| Sentry            | `sentry`    | Error rates (needs MCP auth) |
-| Metrics Freshness | `ci-fix`    | review-burden stale or empty |
-| General           | `bug`       | CI pass after fix            |
+Canonical list lives in `scripts/sensors-registry.mjs`; common mappings:
+
+| Sensor             | Issue Label        | What It Checks                           |
+| ------------------ | ------------------ | ---------------------------------------- |
+| CI Health          | `ci-fix`           | Pass rate on main branch                 |
+| ACMM               | `acmm`             | Maturity criteria met                    |
+| Lighthouse / Audit | `audit`            | Performance/a11y scores & audit coverage |
+| Sentry             | `sentry`           | Error rates (needs Sentry token)         |
+| Queue Efficiency   | `meta-improvement` | Composite queue efficiency & coverage    |
+| Mutation Score     | `ci-fix`           | Stryker mutation threshold               |
+| Metrics Freshness  | `ci-fix`           | Collector staleness / empty metrics      |
+| General            | `bug`              | CI pass after fix                        |
 
 ## Scheduling
 
-This skill is designed to run daily. Add a RemoteTrigger:
+Runs daily via RemoteTrigger:
 
-| Trigger             | Schedule         | Notes                   |
-| ------------------- | ---------------- | ----------------------- |
-| `mbe-learning-loop` | Daily 11:00am PT | After ACMM audit (10am) |
+| Trigger             | Schedule         | Notes                                   |
+| ------------------- | ---------------- | --------------------------------------- |
+| `mbe-learning-loop` | Daily 11:00am PT | After `acmm-regression.yml` (04:00 UTC) |
 
 Or invoke manually: `/learning-loop`
 

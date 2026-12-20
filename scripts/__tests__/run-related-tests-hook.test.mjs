@@ -124,6 +124,29 @@ describe("run-related-tests.sh", () => {
     );
     expect(payload.hookSpecificOutput.additionalContext).toContain('expected 1 to be 2 "quoted"');
   });
+
+  it("runs a matching __tests__/<name>.test.mjs test when a .mjs script is edited", () => {
+    fixture = makeFixture({ pnpmExit: 0 });
+    mkdirSync(join(fixture.pkg, "__tests__"), { recursive: true });
+    writeFileSync(join(fixture.pkg, "vitest.config.mjs"), "export default {};");
+    writeFileSync(join(fixture.pkg, "bar.mjs"), "export const bar = 1;");
+    writeFileSync(join(fixture.pkg, "__tests__", "bar.test.mjs"), "// test");
+
+    const result = runHook(join(fixture.pkg, "bar.mjs"), fixture.bin);
+
+    expect(result.status).toBe(0);
+    expect(existsSync(fixture.argvLog)).toBe(true);
+    const argv = readFileSync(fixture.argvLog, "utf8").trim().split("\n");
+    expect(argv).toEqual([
+      "--dir",
+      fixture.pkg,
+      "exec",
+      "vitest",
+      "run",
+      "__tests__/bar.test.mjs",
+      "--reporter=dot",
+    ]);
+  });
 });
 
 describe("run-related-tests.sh wiring", () => {

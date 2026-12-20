@@ -357,13 +357,13 @@ describe("ConfirmationView", () => {
         cancellationUrl="https://example.com/cancel"
       />
     );
-    fireEvent.click(screen.getByText("Cancel Reservation"));
+    fireEvent.click(screen.getByText("Manage Reservation"));
     expect(window.location.href).toBe("https://example.com/cancel");
   });
 
-  it("does not show the cancel button when cancellationUrl is not provided (#4978)", () => {
+  it("does not show the manage button when cancellationUrl is not provided (#4978)", () => {
     render(<ConfirmationView reservation={makeReservation()} onNewBooking={mockOnNewBooking} />);
-    expect(screen.queryByText("Cancel Reservation")).toBeNull();
+    expect(screen.queryByText("Manage Reservation")).toBeNull();
   });
 
   it("hides the confirmed stamp while the restored page is rechecking the reservation", () => {
@@ -378,7 +378,7 @@ describe("ConfirmationView", () => {
     expect(screen.getByRole("status").textContent).toBe("Checking your reservation…");
     expect(screen.queryByText("Reservation Confirmed!")).toBeNull();
     expect(screen.queryByText("Confirmed")).toBeNull();
-    expect(screen.queryByText("Cancel Reservation")).toBeNull();
+    expect(screen.queryByText("Manage Reservation")).toBeNull();
   });
 
   it("shows a cancelled reservation instead of the confirmed stamp", () => {
@@ -400,7 +400,7 @@ describe("ConfirmationView", () => {
     expect(screen.getByText("Cancelled")).toBeDefined();
     expect(screen.queryByText("Reservation Confirmed!")).toBeNull();
     expect(screen.queryByText("Confirmed")).toBeNull();
-    expect(screen.queryByText("Cancel Reservation")).toBeNull();
+    expect(screen.queryByText("Manage Reservation")).toBeNull();
     expect(screen.queryByText("Add to Calendar")).toBeNull();
     expect(screen.queryByTestId("party-invite")).toBeNull();
     expect(screen.getByText("Make Another Reservation")).toBeDefined();
@@ -418,7 +418,7 @@ describe("ConfirmationView", () => {
       screen.getByRole("heading", { name: "This reservation is no longer confirmed." })
     ).toBeDefined();
     expect(screen.queryByText("Reservation Confirmed!")).toBeNull();
-    expect(screen.queryByText("Cancel Reservation")).toBeNull();
+    expect(screen.queryByText("Manage Reservation")).toBeNull();
   });
 
   it("displays table info when reservation has a table", () => {

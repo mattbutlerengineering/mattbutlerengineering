@@ -2,6 +2,7 @@
 name: claude-md-improver
 description: "Audits CLAUDE.md, AGENTS.md and .claude/rules/* for dangling paths, table drift, unresolvable mandates and undocumented surfaces; proposes, never writes silently. Use when instructions feel stale, after a big refactor or extraction, or from the monthly mbe-monthly-meta-audit routine."
 user-invocable: true
+argument-hint: "[--file <path>] [--apply] [--dry-run]"
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash, AskUserQuestion, TodoWrite
 ---
 
@@ -74,7 +75,7 @@ ls ~/.claude/skills/ 2>/dev/null   # user-level install?
 
 If it moved, the table entry needs to say so. If it is simply gone, the row should go.
 
-Apply the same both-directions diff to the GitHub label table and the `mbe` CLI command list (against `tools/cli/src/index.ts`). Read the live labels over REST — `gh label list` is GraphQL-backed and answers HTTP 403 in a cloud session:
+Apply the same both-directions diff to the GitHub label table and the `mbe` CLI command list (against `tools/cli/src/command-loaders.ts`). Read the live labels over REST — `gh label list` is GraphQL-backed and answers HTTP 403 in a cloud session:
 
 ```bash
 gh api 'repos/mattbutlerengineering/mattbutlerengineering/labels?per_page=100&page=1' --jq '.[].name' | sort -u

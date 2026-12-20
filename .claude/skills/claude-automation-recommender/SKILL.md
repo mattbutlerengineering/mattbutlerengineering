@@ -2,6 +2,7 @@
 name: claude-automation-recommender
 description: "Audits .claude/hooks, agents, skills and .github/workflows for guards that never fire, fire wrongly, or are missing; proposes, never writes silently. Use when a failure keeps recurring, after adding a hook or agent, or from the monthly mbe-monthly-meta-audit routine."
 user-invocable: true
+argument-hint: "[--surface hooks|agents|skills|workflows] [--apply] [--dry-run]"
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash, AskUserQuestion, TodoWrite
 ---
 
@@ -56,7 +57,7 @@ Two traps to check on any hook that _looks_ wired:
 
 > Real finding (2026-08): `.claude/hooks/verify-push-sha.sh` had existed complete and executable, with a header reading _"Wired via .claude/settings.json PostToolUse Bash matcher"_ — but `git log -S` on that config returned nothing. It had never been referenced, so it had never fired. It guards silent push failure (push fails, the tool call still "succeeds", the remote stays at the old SHA, auto-merge arms on stale code) — the exact class that had repeatedly wedged the merge train. Wired in #3605.
 
-Apply the same reachability question to the other surfaces: a subagent no instruction file mentions will not be invoked, and a skill absent from `CLAUDE.md`'s tables will not be discovered.
+Apply the same reachability question to the other surfaces: a subagent no instruction file mentions will not be invoked, and a skill absent from `docs/claude-reference.md`'s tables will not be discovered.
 
 ### Step 2: Correctness — guards that fire wrongly
 

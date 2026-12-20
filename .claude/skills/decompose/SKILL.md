@@ -2,6 +2,7 @@
 name: decompose
 description: Create ready-labeled GitHub issues from a feature description so /idea-to-prod:implement-queue can drain them — analyzes the codebase and files a dependency-ordered chain of child issues plus a tracking issue. Produces GitHub issues, not a design document. Invoke with /decompose.
 user-invocable: true
+argument-hint: "<feature description>"
 ---
 
 # Decompose
@@ -115,10 +116,10 @@ Run these after implementation to confirm the work is correct:
 
 ```bash
 # Type-check and test affected packages
-pnpm turbo typecheck test --filter=...[HEAD~1]
+pnpm turbo run typecheck test --filter='...[origin/main]'
 
 # <Add task-specific verification, e.g.:>
-# curl -s https://localhost:3001/api/v1/users | jq '.data | length'
+# curl -s http://localhost:3001/api/v1/users | jq '.data | length'
 # npx vitest run src/routes/users.test.ts --grep "GET /api/v1/users"
 ```
 
@@ -142,7 +143,6 @@ _Created by /decompose for feature: <feature name>_
 
 ```yaml agent
 model: sonnet  # feature slices touch multiple layers — sonnet by default
-budget: 1.00
 ```
 EOF
 )"
@@ -215,9 +215,8 @@ gh label create tracking --color "C5DEF5" --description "Tracking issue for mult
 
 The implement-queue picks the **oldest ready issue** first. Since we create issues in order, dependencies are naturally respected. For explicit dependencies:
 
-1. Only the first issue (and parallel-safe issues) get the `ready` label immediately
-2. Dependent issues get created with `ready` label too, but include "Depends on: #N" in the body
-3. The implement-queue worker should check: if an issue says "Depends on: #N", verify #N is closed before starting work. If not, skip and try the next issue.
+1. Every child issue gets the `ready` label at creation time (the queue filters dependencies at claim time), and any dependent issue includes `Depends on: #<N>` in its body
+2. Before claiming an issue that declares `Depends on: #<N>`, the queue/worker verifies `#N` is closed; if `#N` is still open, it skips to the next independent issue.
 
 ## Example Decomposition
 

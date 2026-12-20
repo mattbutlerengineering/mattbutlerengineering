@@ -51,7 +51,7 @@ not a new row in the catalog below and not an edit of the builtin array in
 | `mbe-deep-audit`             | — (disabled; runs in GH Actions)        | —                                                                            | Mon 9:23am           | `23 16 * * 1`                             | —        | issues                                              | Weekly live-site availability sweep — **runs in GitHub Actions** (`audit-sweep.yml`), not claude.ai (see note)                                                        |
 | `drift-fix` _(new)_          | — (runs in GH Actions)                  | —                                                                            | Daily 6:17am         | `17 13 * * *`                             | — (none) | PR when drifted                                     | Generated-artifact drift — **runs in GitHub Actions** (`drift-fix.yml`), no agent (see note)                                                                          |
 | `metrics-collectors` _(new)_ | — (runs in GH Actions)                  | —                                                                            | Daily 4:29am         | `29 11 * * *`                             | — (none) | PR with metrics; `ci-fix` issue when stale          | Runs the review-burden collector where `gh` exists — **GitHub Actions** (`metrics-collectors.yml`), no agent (see note)                                               |
-| `mbe-evening`                | `trig_01PHwfbFQcFveYajVPaTrbZk`         | [`routines/mbe-evening.md`](./routines/mbe-evening.md)                       | Daily 5:11pm         | `CRON_TZ=America/Los_Angeles 11 17 * * *` | sonnet   | PRs / metrics                                       | `/idea-to-prod:implement-queue` (batch ≤3) + progress-tracker + optimize-implement-queue (+ context budget)                                                           |
+| `mbe-evening`                | `trig_01PHwfbFQcFveYajVPaTrbZk`         | [`routines/mbe-evening.md`](./routines/mbe-evening.md)                       | Daily 5:11pm         | `CRON_TZ=America/Los_Angeles 11 17 * * *` | sonnet   | PRs / metrics                                       | progress-tracker + optimize-implement-queue (+ context budget, single metrics persist)                                                                                |
 | `mbe-auditor` _(new)_        | `trig_019cUkf16QbqTL7RrVXXqXsw`         | [`routines/mbe-auditor.md`](./routines/mbe-auditor.md)                       | Daily 2:37am         | `CRON_TZ=America/Los_Angeles 37 2 * * *`  | sonnet   | PRs + issues                                        | Rotating 7-lens audit that fixes what it finds (see lens table below)                                                                                                 |
 | `mbe-daily-issue` _(new)_    | `trig_01Df3XFeJnGYeH33NeqE1Mp3`         | [`routines/mbe-daily-issue.md`](./routines/mbe-daily-issue.md)               | Daily 7:21am         | `CRON_TZ=America/Los_Angeles 21 7 * * *`  | sonnet   | 1 merged PR                                         | One `ready` issue taken all the way to CLOSED — review gate, `CI Gate`, squash merge (see note)                                                                       |
 | `mbe-morning`                | `trig_01QYoHCMjUgJybAoXUvjjrWX`         | [`routines/mbe-morning.md`](./routines/mbe-morning.md)                       | Daily 9:03am         | `CRON_TZ=America/Los_Angeles 3 9 * * *`   | sonnet   | issues                                              | `/ideate` (cycle-check + ideation) — ACMM audit step retired (#5955), see prompt file                                                                                 |
@@ -270,18 +270,15 @@ days (zero action = consent) → un-vetoed proposals decompose into
 every proposal is vetoed, deferred, or shipped, the batch closes with a
 scorecard and the next batch is generated automatically.
 
-## Cloud drain (`/idea-to-prod:implement-queue` in `mbe-evening`)
+## Cloud drain (retired from `mbe-evening`; owned by `mbe-feature-drain`)
 
-The evening routine (and, until 2026-11-15, the midday routine) runs the full implement-queue (parallel TDD
-worktree agents + auto-merge train) instead of the serial `/issue-worker`, so
-the backlog drains ~6-9 issues/day without Matt's laptop.
-
-The `/idea-to-prod:implement-queue` step (replacing the old issue-worker step) is in the
-live prompt — see [`routines/mbe-evening.md`](./routines/mbe-evening.md) for the exact text.
-
-If cloud worktree agents prove unreliable (validation run pending), fall back
-to a single worker without worktree isolation in cloud and keep the local
-`/loop 30m /idea-to-prod:implement-queue` as the heavy drain.
+`mbe-evening` previously ran `/idea-to-prod:implement-queue` alongside
+`progress-tracker` and `optimize-implement-queue`, but CCR's auto-mode
+classifier blocks self-authored review verdicts and GraphQL-backed queue hooks
+return HTTP 403 there. Hourly `mbe-feature-drain` owns the cloud drain (via
+REST + `reviewed-merge.yml`), while `mbe-evening` focuses on daily metrics and
+queue-efficiency optimization in one persist PR. Keep the local
+`/loop 30m /idea-to-prod:implement-queue` as the interactive heavy drain.
 
 ## `metrics-collectors` (GitHub Actions)
 
@@ -664,11 +661,22 @@ new weekday schedule slot** (see Plan budget below).
 - **Guardrails:** never merges, files issues or applies `ready`; the Owner
   promotes an idea by hand.
 
+## `mbe-daily-guard`
+
+> **Prompt:** [`routines/mbe-daily-guard.md`](./routines/mbe-daily-guard.md).
+> This section describes intent; the file is the prompt. Manifest:
+> `scripts/routines/mbe-daily-guard.json` (heartbeat signature, `periodDays: 1`).
+
+- **When:** daily 10:30am PT (`CRON_TZ=America/Los_Angeles 30 10 * * *`). Trigger:
+  `trig_014DV4n8BqzFcQj4JaTAStJu`. Model: sonnet (`claude-sonnet-5-5`).
+- **What it does:** daily CI/guardrail watch — checks recent workflow/gate health
+  and ships at most 1 reviewed fix PR per fire (plus heartbeat on #6211, #12480).
+
 ## Plan budget (Max 20x)
 
 The Max 20x plan has far more scheduled-run headroom than Max 5x, shared with
-interactive use. The **daily** baseline is 5 runs (`mbe-evening`,
-`mbe-auditor`, `mbe-morning`, `mbe-learning-loop`,
+interactive use. The **daily** baseline is 6 runs (`mbe-evening`,
+`mbe-auditor`, `mbe-morning`, `mbe-daily-guard`, `mbe-learning-loop`,
 `mbe-ui-quality`). Weekly/monthly triggers add runs on their day (`mbe-deep-audit` runs in GitHub Actions, so
 it does **not** count against the claude.ai plan quota):
 
