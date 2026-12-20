@@ -6,13 +6,9 @@ export const MAX_MEMORY_NOTES_PER_SCOPE = 50;
 /** Maximum characters in a single saved memory note. */
 export const MAX_MEMORY_CONTENT_CHARS = 500;
 
-export const AGENT_MEMORY_SCOPES = ["personal", "venue_shared"] as const;
-export type AgentMemoryScope = (typeof AGENT_MEMORY_SCOPES)[number];
-
 export interface AgentMemoryNoteRecord {
   readonly id: string;
   readonly venueId: string;
-  readonly scope: AgentMemoryScope;
   readonly content: string;
   readonly createdAt: string;
   readonly updatedAt: string;
@@ -24,12 +20,7 @@ export type CreateMemoryNoteResult =
 
 export interface AgentMemoryRepository {
   list(userId: string, venueId: string): Promise<AgentMemoryNoteRecord[]>;
-  create(
-    userId: string,
-    venueId: string,
-    content: string,
-    scope?: AgentMemoryScope
-  ): Promise<CreateMemoryNoteResult>;
+  create(userId: string, venueId: string, content: string): Promise<CreateMemoryNoteResult>;
   update(
     userId: string,
     venueId: string,
@@ -43,14 +34,9 @@ function normalizeContent(raw: string): string {
   return raw.trim().slice(0, MAX_MEMORY_CONTENT_CHARS);
 }
 
-function toScope(raw: string | undefined): AgentMemoryScope {
-  return raw === "venue_shared" ? "venue_shared" : "personal";
-}
-
 function toRecord(row: {
   id: string;
   venueId: string;
-  scope?: string;
   content: string;
   createdAt: Date;
   updatedAt: Date;
@@ -58,7 +44,6 @@ function toRecord(row: {
   return {
     id: row.id,
     venueId: row.venueId,
-    scope: toScope(row.scope),
     content: row.content,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
@@ -68,19 +53,14 @@ function toRecord(row: {
 export const prismaAgentMemoryRepository: AgentMemoryRepository = {
   async list(userId, venueId) {
     const rows = await prisma.agentMemoryNote.findMany({
-      where: {
-        OR: [
-          { userId, venueId },
-          { venueId, scope: "venue_shared" },
-        ],
-      },
+      where: { userId, venueId },
       orderBy: [{ updatedAt: "desc" }, { createdAt: "desc" }],
       take: MAX_MEMORY_NOTES_PER_SCOPE,
     });
     return rows.map(toRecord);
   },
 
-  async create(userId, venueId, rawContent, scope = "personal") {
+  async create(userId, venueId, rawContent) {
     const content = normalizeContent(rawContent);
     if (!content) return { ok: false, error: "empty" };
     const existingCount = await prisma.agentMemoryNote.count({ where: { userId, venueId } });
@@ -88,7 +68,7 @@ export const prismaAgentMemoryRepository: AgentMemoryRepository = {
       return { ok: false, error: "limit_reached" };
     }
     const created = await prisma.agentMemoryNote.create({
-      data: { userId, venueId, scope, content },
+      data: { userId, venueId, content },
     });
     return { ok: true, note: toRecord(created) };
   },
@@ -124,13 +104,13 @@ export function createMemoryAgentMemoryRepository(): AgentMemoryRepository {
   return {
     async list(userId, venueId) {
       return [...rows.values()]
-        .filter((r) => r.venueId === venueId && (r.userId === userId || r.scope === "venue_shared"))
+        .filter((r) => r.userId === userId && r.venueId === venueId)
         .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
         .slice(0, MAX_MEMORY_NOTES_PER_SCOPE)
         .map(({ userId: _u, ...rest }) => rest);
     },
 
-    async create(userId, venueId, rawContent, scope = "personal") {
+    async create(userId, venueId, rawContent) {
       const content = normalizeContent(rawContent);
       if (!content) return { ok: false, error: "empty" };
       const count = [...rows.values()].filter(
@@ -145,7 +125,6 @@ export function createMemoryAgentMemoryRepository(): AgentMemoryRepository {
         id,
         userId,
         venueId,
-        scope,
         content,
         createdAt: now,
         updatedAt: now,

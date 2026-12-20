@@ -67,12 +67,6 @@ vi.mock("../hooks/useAgentAutonomy.js", () => ({
   useAgentAutonomy: () => ({ data: undefined, isLoading: false, error: null, refetch: vi.fn() }),
   useUpdateAgentAutonomy: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
-vi.mock("../hooks/useVenueKnowledge.js", () => ({
-  useVenueKnowledgeEntries: () => ({ data: [], isLoading: false, error: null, refetch: vi.fn() }),
-  useCreateVenueKnowledgeEntry: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useUpdateVenueKnowledgeEntry: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useDeleteVenueKnowledgeEntry: () => ({ mutateAsync: vi.fn(), isPending: false }),
-}));
 vi.mock("../contexts/VenueContext.js", () => ({
   useVenue: () => ({ selectedVenue: null, selectedVenueId: null }),
 }));

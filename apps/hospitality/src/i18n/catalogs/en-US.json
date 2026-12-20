@@ -5055,38 +5055,6 @@
       "deleteTitle": "Delete memory note?",
       "deleteDescription": "The assistant will no longer use this note in future chats."
     },
-    "knowledge": {
-      "title": "Venue knowledge base",
-      "description": "Shared policies, FAQs, menu notes, and shift playbooks for this venue. Entries marked Guest-visible may be shared with guests; Staff-only entries stay internal.",
-      "empty": "No venue knowledge entries yet.",
-      "titleLabel": "Entry title",
-      "contentLabel": "Details",
-      "editTitleLabel": "Edit title",
-      "editContentLabel": "Edit details",
-      "categoryLabel": "Category",
-      "audienceLabel": "Visibility",
-      "pinToggleLabel": "Pin entry",
-      "pinnedBadge": "Pinned",
-      "pin": "Pin",
-      "unpin": "Unpin",
-      "add": "Add entry",
-      "edit": "Edit",
-      "save": "Save",
-      "cancel": "Cancel",
-      "delete": "Delete",
-      "deleteTitle": "Delete knowledge entry?",
-      "deleteDescription": "Staff and the assistant will no longer see this entry.",
-      "categories": {
-        "policy": "Policy",
-        "faq": "FAQ",
-        "menu_note": "Menu note",
-        "playbook": "Playbook"
-      },
-      "audiences": {
-        "guest_public": "Guest-visible",
-        "staff_only": "Staff-only"
-      }
-    },
     "autonomy": {
       "title": "Assistant autonomy",
       "description": "Choose how far the chat assistant can go for each kind of task at this venue.",

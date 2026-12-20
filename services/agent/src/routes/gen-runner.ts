@@ -27,7 +27,6 @@ import {
   memoryEventOfResult,
   type MemoryUpdatedEvent,
 } from "./gen-agent-memory-tools.js";
-import { KNOWLEDGE_TOOL_NAMES } from "./gen-agent-knowledge-tools.js";
 import { genTelemetryOptions } from "./gen-telemetry.js";
 import type { SavedSteps } from "./gen-tool-support.js";
 import { outcomeOfResult } from "./gen-write-outcome.js";
@@ -278,7 +277,6 @@ export const GEN_READ_TOOL_NAMES = [
   "render_component",
   ...CONVERSATION_TOOL_NAMES,
   ...MEMORY_TOOL_NAMES,
-  ...KNOWLEDGE_TOOL_NAMES,
   "list_tonight_changes",
   "list_upcoming_changes",
   "explain_availability",

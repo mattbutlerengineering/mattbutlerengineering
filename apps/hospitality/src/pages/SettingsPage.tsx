@@ -31,7 +31,6 @@ import { TeamRolesCard } from "../components/venue-team/TeamRolesCard.js";
 import { AccessTokensCard } from "../components/access-tokens/AccessTokensCard.js";
 import { AgentMemoryCard } from "../components/agent-memory/AgentMemoryCard.js";
 import { AgentAutonomyCard } from "../components/agent-autonomy/AgentAutonomyCard.js";
-import { VenueKnowledgeCard } from "../components/settings/VenueKnowledgeCard.js";
 import { describeApiError } from "../lib/describe-api-error.js";
 import { availabilityPath } from "../components/availability/availability-address.js";
 import styles from "./SettingsPage.module.css";
@@ -243,9 +242,6 @@ export function SettingsPage() {
 
                 {/* Tonight note — owner-only line shown on the night-of manage page */}
                 <TonightNoteCard />
-
-                {/* Shared Venue Knowledge Base — policies, FAQs, dietary notes, shift playbooks */}
-                <VenueKnowledgeCard />
 
                 <ExperienceSettings />
                 <GuestTableChoiceCard />

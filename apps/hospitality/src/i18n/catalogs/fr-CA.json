@@ -5182,38 +5182,6 @@
       "deleteTitle": "Supprimer la note de mémoire?",
       "deleteDescription": "L’assistant n’utilisera plus cette note lors des prochaines conversations."
     },
-    "knowledge": {
-      "title": "Base de connaissances de l’établissement",
-      "description": "Politiques partagées, FAQ, notes sur le menu et guides de quart pour cet établissement. Les entrées marquées Visible pour les clients peuvent être partagées avec les clients; Personnel seulement demeure interne.",
-      "empty": "Aucune entrée dans la base de connaissances pour le moment.",
-      "titleLabel": "Titre de l’entrée",
-      "contentLabel": "Détails",
-      "editTitleLabel": "Modifier le titre",
-      "editContentLabel": "Modifier les détails",
-      "categoryLabel": "Catégorie",
-      "audienceLabel": "Visibilité",
-      "pinToggleLabel": "Épingler l’entrée",
-      "pinnedBadge": "Épinglée",
-      "pin": "Épingler",
-      "unpin": "Désépingler",
-      "add": "Ajouter une entrée",
-      "edit": "Modifier",
-      "save": "Enregistrer",
-      "cancel": "Annuler",
-      "delete": "Supprimer",
-      "deleteTitle": "Supprimer l’entrée de connaissances?",
-      "deleteDescription": "Le personnel et l’assistant ne verront plus cette entrée.",
-      "categories": {
-        "policy": "Politique",
-        "faq": "FAQ",
-        "menu_note": "Note sur le menu",
-        "playbook": "Guide de quart"
-      },
-      "audiences": {
-        "guest_public": "Visible pour les clients",
-        "staff_only": "Personnel seulement"
-      }
-    },
     "autonomy": {
       "title": "Autonomie de l’assistant",
       "description": "Choisissez le niveau d’action de l’assistant de clavardage pour chaque type de tâche.",

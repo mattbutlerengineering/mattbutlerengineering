@@ -83,9 +83,6 @@ vi.mock("../components/agent-memory/AgentMemoryCard.js", () => ({
 vi.mock("../components/agent-autonomy/AgentAutonomyCard.js", () => ({
   AgentAutonomyCard: () => <div data-testid="agent-autonomy-card" />,
 }));
-vi.mock("../components/settings/VenueKnowledgeCard.js", () => ({
-  VenueKnowledgeCard: () => <div data-testid="venue-knowledge-card" />,
-}));
 
 vi.mock("../components/PageHeader", () => ({
   PageHeader: ({ title, description }: { title: string; description?: string }) => (
