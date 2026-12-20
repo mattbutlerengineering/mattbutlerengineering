@@ -210,6 +210,7 @@ function buildRoster(): { roster: RosterEntry[]; transportClassName: string } {
     { name: "preServiceNudges", instance: api.preServiceNudges },
     { name: "chatHandoffs", instance: api.chatHandoffs },
     { name: "agentMemory", instance: api.agentMemory },
+    { name: "venueKnowledge", instance: api.venueKnowledge },
     { name: "agentAutonomy", instance: api.agentAutonomy },
     { name: "events", instance: api.events },
     // NOT in createApiClient (index.ts:81-97 omits it) — it extends ApiClient
