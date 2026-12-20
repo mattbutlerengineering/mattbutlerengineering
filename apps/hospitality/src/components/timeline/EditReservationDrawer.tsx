@@ -9,6 +9,7 @@ import {
   TextArea,
   Stack,
   Divider,
+  Text,
 } from "@mattbutlerengineering/rialto";
 import type {
   AvailabilityConfig,
@@ -32,6 +33,7 @@ import drawerLayout from "../form-chat/FormChatDrawerLayout.module.css";
 import { FormChatPanel } from "../form-chat/FormChatPanel.js";
 import { FormChatToggle } from "../form-chat/FormChatToggle.js";
 import { useFormChat } from "../form-chat/useFormChat.js";
+import { useFormOffer } from "../form-chat/useFormOffer.js";
 import { createEditReservationChatAdapter } from "./edit-reservation-chat-adapter.js";
 import { endTimeError, partySizeError } from "./edit-reservation-rules.js";
 import {
@@ -215,6 +217,7 @@ export function EditReservationDrawer({
     setSeatingPreference,
   });
   const chat = useFormChat(chatAdapter, venueId);
+  const offerNote = useFormOffer(chatAdapter, chat);
   const filled = chat.marks.isFilled;
   const showChat = chat.open || chat.asideReason !== undefined;
 
@@ -287,6 +290,11 @@ export function EditReservationDrawer({
                 tables={activeTables}
                 date={serviceDate}
               />
+            )}
+            {offerNote && (
+              <Text variant="caption" color="secondary" role="status">
+                {offerNote}
+              </Text>
             )}
           </div>
         )}

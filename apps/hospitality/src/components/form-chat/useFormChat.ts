@@ -8,7 +8,7 @@ export interface FormChat {
   /** False when signed out or with no venue: the toggle and panel render nothing. */
   available: boolean;
   open: boolean;
-  /** Why the chat stepped aside; the toggle is disabled for the rest of the form's life. */
+  /** Why the chat stepped aside; `"ceiling"` disables the toggle, `"error"` allows retrying. */
   asideReason: FallbackReason | undefined;
   accessToken: string | null;
   /** Callback ref for the toggle button, so closing the chat can return focus to it. */
@@ -17,6 +17,8 @@ export interface FormChat {
   /** Closes the chat and returns focus to the toggle. */
   close: () => void;
   stepAside: (reason: FallbackReason) => void;
+  /** Clears a transient `"error"` step-aside and re-opens the chat panel. */
+  retry: () => void;
   marks: ReturnType<typeof useFilledMarks>;
 }
 
@@ -41,10 +43,20 @@ export function useFormChat(
     setOpen(false);
     toggleElementRef.current?.focus();
   }, []);
+  const retry = useCallback(() => {
+    setAsideReason(undefined);
+    setOpen(true);
+  }, []);
   const toggle = useCallback(() => {
+    if (asideReason === "ceiling") return;
+    if (asideReason === "error") {
+      setAsideReason(undefined);
+      setOpen(true);
+      return;
+    }
     if (open) close();
     else setOpen(true);
-  }, [open, close]);
+  }, [asideReason, open, close]);
   const stepAside = useCallback((reason: FallbackReason) => {
     setAsideReason(reason);
     setOpen(false);
@@ -59,6 +71,7 @@ export function useFormChat(
     toggle,
     close,
     stepAside,
+    retry,
     marks,
   };
 }

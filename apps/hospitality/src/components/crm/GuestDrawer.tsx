@@ -20,6 +20,7 @@ import drawerLayout from "../form-chat/FormChatDrawerLayout.module.css";
 import { FormChatPanel } from "../form-chat/FormChatPanel.js";
 import { FormChatToggle } from "../form-chat/FormChatToggle.js";
 import { useFormChat } from "../form-chat/useFormChat.js";
+import { useFormOffer } from "../form-chat/useFormOffer.js";
 import { GuestCard } from "./GuestCard.js";
 import { createGuestDrawerChatAdapter } from "./guest-drawer-chat-adapter.js";
 import { createGuestFormSchema, DIETARY_RESTRICTION_OPTIONS } from "./guest-form-schema.js";
@@ -191,8 +192,13 @@ export function GuestDrawer({
     setExtras: (next) => dispatch({ type: "set_extras", extras: { ...extras, ...next } }),
   });
   const chat = useFormChat(chatAdapter, guest?.venueId);
+  const offerNote = useFormOffer(chatAdapter, chat);
   const filled = chat.marks.isFilled;
   const showChat = chat.open || chat.asideReason !== undefined;
+  // When chat `offer_form` lands a prefilled patch on open, switch into edit mode automatically.
+  useEffect(() => {
+    if (offerNote && !isEditing) dispatch({ type: "set_editing", isEditing: true });
+  }, [offerNote, isEditing]);
   // A line the drawer adds to the chat when Cancel edit throws the chat's fills away.
   const [discardedNotice, setDiscardedNotice] = useState<string | undefined>(undefined);
   const chatOpen = chat.open;
@@ -278,6 +284,11 @@ export function GuestDrawer({
                 tables={[]}
                 notice={discardedNotice}
               />
+            )}
+            {offerNote && (
+              <Text variant="caption" color="secondary" role="status">
+                {offerNote}
+              </Text>
             )}
           </Stack>
         )}

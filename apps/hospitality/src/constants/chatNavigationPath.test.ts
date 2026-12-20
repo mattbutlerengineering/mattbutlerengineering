@@ -87,10 +87,40 @@ describe("openChatNavigation (#12620)", () => {
     expect(takeFormOffer("newReservation")).toEqual({ guestName: "Lee" });
   });
 
+  it("opens editReservation and guest forms prefilled with focus", () => {
+    const navigate = vi.fn();
+    openChatNavigation(
+      {
+        page: "timeline",
+        focus: { kind: "reservation", id: "res_9" },
+        focusDate: "2026-12-18",
+        form: { id: "editReservation", data: { startTime: "20:00" } },
+      },
+      navigate
+    );
+    expect(navigate).toHaveBeenCalledWith("/timeline?date=2026-12-18&selected=res_9&edit=true");
+    expect(takeFormOffer("editReservation")).toEqual({ startTime: "20:00" });
+
+    navigate.mockClear();
+    openChatNavigation(
+      {
+        page: "guests",
+        focus: { kind: "guest", id: "g_7" },
+        form: { id: "guest", data: { notes: "VIP" } },
+      },
+      navigate
+    );
+    expect(navigate).toHaveBeenCalledWith("/guests?guest=g_7");
+    expect(takeFormOffer("guest")).toEqual({ notes: "VIP" });
+  });
+
   it("falls back to the page when the form is not registered", () => {
     const navigate = vi.fn();
-    openChatNavigation({ page: "guests", form: { id: "guest", data: { name: "Lee" } } }, navigate);
-    expect(navigate).toHaveBeenCalledWith("/guests");
+    openChatNavigation(
+      { page: "availability", form: { id: "bookingRules", data: { daysAhead: "14" } } },
+      navigate
+    );
+    expect(navigate).toHaveBeenCalledWith("/availability");
   });
 
   it("does nothing for an unknown page", () => {

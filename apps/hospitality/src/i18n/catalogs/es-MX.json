@@ -68,6 +68,7 @@
       "ceiling": "El chat está en pausa por hoy. Puedes terminar el formulario a mano.",
       "error": "El chat no pudo conectarse. Puedes terminar el formulario a mano."
     },
+    "tryAgain": "Intentar de nuevo",
     "example": {
       "newReservation": "6 personas, los García, el viernes a las 7, junto a la ventana",
       "walkIn": "Grupo de 4, sin nombre",
@@ -2516,7 +2517,18 @@
       "statusOpen": "Abierto",
       "statusClaimed": "Tomado",
       "claim": "Tomar",
-      "resolve": "Resolver"
+      "resolve": "Resolver",
+      "recipientWithRole": "{{name}} ({{role}})",
+      "numberedRole": "{{role}} #{{index}}",
+      "speakerStaff": "Personal",
+      "speakerAssistant": "Asistente",
+      "followUpRequest": "Dar seguimiento a: {{request}}",
+      "indicatorRegion": "Relevos de turno abiertos",
+      "indicatorLabel_one": "{{count}} relevo de turno",
+      "indicatorLabel_many": "{{count}} relevos de turno",
+      "indicatorLabel_other": "{{count}} relevos de turno",
+      "indicatorDetail": "{{recipient}}: {{detail}}",
+      "openChat": "Abrir chat"
     }
   },
   "availabilitySpecial": {

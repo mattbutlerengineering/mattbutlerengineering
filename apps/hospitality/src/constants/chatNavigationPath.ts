@@ -62,7 +62,12 @@ export function openChatNavigation(
   target: ChatNavigationInput,
   navigate: (path: string) => void
 ): void {
-  if (target.form && openFormOffer(target.form, navigate)) return;
+  if (
+    target.form &&
+    openFormOffer({ ...target.form, focus: target.focus, focusDate: target.focusDate }, navigate)
+  ) {
+    return;
+  }
   const path = chatNavigationPath(target);
   if (path) navigate(path);
 }

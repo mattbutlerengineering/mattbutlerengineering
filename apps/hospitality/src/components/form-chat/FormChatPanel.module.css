@@ -13,6 +13,13 @@
   gap: var(--rialto-space-sm);
 }
 
+.fallback {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--rialto-space-sm);
+}
+
 /* A bounded box so the log scrolls inside it: on a phone the form stays directly below. */
 .panel {
   display: flex;

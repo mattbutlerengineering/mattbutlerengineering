@@ -232,6 +232,7 @@ function LiveTimelinePage() {
       if (button) focusAfter({ kind: "element", element: button }, UNLESS_COVERED);
     };
   }, [walkInDialogOpen, focusAfter]);
+  const editDrawerOpen = (intent.edit || showEditDrawer) && selectedReservation !== null;
   const { surfaceViewport, sheetReservation, surfaceRef } = useDetailsSurface({
     dialogEpoch,
     viewport,
@@ -239,7 +240,7 @@ function LiveTimelinePage() {
     selectedReservation,
     dialogOpen:
       walkInDialogOpen ||
-      (selectedReservation !== null && (showCancelDialog || showNoShowDialog || showEditDrawer)),
+      (selectedReservation !== null && (showCancelDialog || showNoShowDialog || editDrawerOpen)),
   });
   const sheetExpanded = selectedReservation !== null && sheetExpandedFor === selectedReservation.id;
   const toggleSheetExpanded = () =>
@@ -465,7 +466,13 @@ function LiveTimelinePage() {
   const handleEdit = async (id: string, data: UpdateReservationRequest) => {
     if (!selectedReservation) return;
     const updated = await sendFromDialog(selectedReservation, () => updateReservation(id, data));
-    closeHoldingFocus(() => setShowEditDrawer(false));
+    closeHoldingFocus(() => {
+      setShowEditDrawer(false);
+      if (intent.edit) {
+        setSelectedIdState(id);
+        stripIntent();
+      }
+    });
     announce(savedSentence(updated, t));
     const target = returnFocusTarget(surfaceRef.current, editOpenerRef.current, blockTarget(id));
     if (target) focusAfter(target, UNLESS_COVERED);
@@ -854,13 +861,16 @@ function LiveTimelinePage() {
           onClose={() => dismissConfirmDialog(setShowNoShowDialog, selectedReservation)}
         />
       )}
-      {showEditDrawer && selectedReservation && (
+      {editDrawerOpen && selectedReservation && (
         <EditReservationDrawer
           reservation={selectedReservation}
           tables={tables}
           config={availabilityConfig?.config ?? null}
           onSave={handleEdit}
-          onClose={() => setShowEditDrawer(false)}
+          onClose={() => {
+            setShowEditDrawer(false);
+            if (intent.edit) stripIntent();
+          }}
         />
       )}
       {walkInDialogOpen && selectedVenueId && (
