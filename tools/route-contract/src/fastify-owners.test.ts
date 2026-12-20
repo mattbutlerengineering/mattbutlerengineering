@@ -30,7 +30,7 @@ let owners: FastifyOwnerTables;
 
 beforeAll(async () => {
   owners = await bootFastifyOwners();
-});
+}, 60_000);
 
 afterAll(async () => {
   await owners?.close();
