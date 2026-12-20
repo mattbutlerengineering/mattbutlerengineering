@@ -922,4 +922,28 @@ describe("agent eval command", () => {
       expect(errOut).toMatch(/cost regression/i);
     });
   });
+
+  describe("agy adapter no-run diagnostic and cost basis", () => {
+    it("exits 2 with agy-specific diagnostic when every task reports 0 turns", async () => {
+      mockLoadSuite.mockResolvedValue([task]);
+      mockRunAgentSession.mockResolvedValue(fakeSession({ numTurns: 0, costUsd: 0, errors: [] }));
+
+      await agentEvalCommand.parseAsync(["--adapter", "agy"], { from: "user" });
+
+      expect(process.exitCode).toBe(2);
+      expect(errSpy.mock.calls.flat().join("\n")).toContain("agy");
+    });
+
+    it("quotes session errors when agy reports them on a 0-turn non-run", async () => {
+      mockLoadSuite.mockResolvedValue([task]);
+      mockRunAgentSession.mockResolvedValue(
+        fakeSession({ numTurns: 0, costUsd: 0, errors: ["auth expired"] })
+      );
+
+      await agentEvalCommand.parseAsync(["--adapter", "agy"], { from: "user" });
+
+      expect(process.exitCode).toBe(2);
+      expect(errSpy.mock.calls.flat().join("\n")).toContain("auth expired");
+    });
+  });
 });

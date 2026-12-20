@@ -258,13 +258,13 @@ function buildPathEnv(homeDir) {
   return [...new Set([...candidates, ...existing])].join(":");
 }
 
-function bootoutIfLoaded(uid, label, plistPath) {
+function bootoutIfLoaded(uid, label, plistPath, execLaunchctl) {
   try {
-    execFileSync("launchctl", ["bootout", `gui/${uid}/${label}`], { stdio: "ignore" });
+    execLaunchctl(["bootout", `gui/${uid}/${label}`], { stdio: "ignore" });
   } catch (err) {
     if (existsSync(plistPath)) {
       try {
-        execFileSync("launchctl", ["unload", plistPath], { stdio: "ignore" });
+        execLaunchctl(["unload", plistPath], { stdio: "ignore" });
       } catch (unloadErr) {
         if (!unloadErr) throw err;
       }
@@ -272,12 +272,19 @@ function bootoutIfLoaded(uid, label, plistPath) {
   }
 }
 
-function main() {
-  const opts = parseInstallerArgs(process.argv.slice(2));
-  const homeDir = homedir();
+export function runInstaller(
+  argv,
+  {
+    homeDir = homedir(),
+    nodeBin = process.execPath,
+    uid = process.getuid?.(),
+    execLaunchctl = (args, options) => execFileSync("launchctl", args, options),
+    write = (line) => process.stdout.write(line),
+  } = {}
+) {
+  const opts = parseInstallerArgs(argv);
   const agentsDir = join(homeDir, "Library", "LaunchAgents");
   const logsDir = join(homeDir, "Library", "Logs", "mbe-routines");
-  const uid = process.getuid?.();
 
   if (opts.uninstall) {
     if (!existsSync(agentsDir)) return 0;
@@ -288,11 +295,11 @@ function main() {
       const label = file.replace(/\.plist$/, "");
       const plistPath = join(agentsDir, file);
       if (opts.dryRun) {
-        process.stdout.write(`[dry-run] would uninstall ${plistPath}\n`);
+        write(`[dry-run] would uninstall ${plistPath}\n`);
       } else {
-        if (uid !== undefined) bootoutIfLoaded(uid, label, plistPath);
+        if (uid !== undefined) bootoutIfLoaded(uid, label, plistPath, execLaunchctl);
         rmSync(plistPath, { force: true });
-        process.stdout.write(`uninstalled ${label}\n`);
+        write(`uninstalled ${label}\n`);
       }
     }
     return 0;
@@ -314,28 +321,26 @@ function main() {
       name: routine.name,
       cron: routine.cron,
       agent: opts.agent,
-      nodeBin: process.execPath,
+      nodeBin,
       repoRoot: opts.repoRoot,
       homeDir,
       pathEnv,
     });
 
     if (opts.dryRun) {
-      process.stdout.write(
-        `[dry-run] ${label} (${routine.cadence ?? routine.cron}) -> ${plistPath}\n`
-      );
+      write(`[dry-run] ${label} (${routine.cadence ?? routine.cron}) -> ${plistPath}\n`);
       continue;
     }
 
-    if (uid !== undefined) bootoutIfLoaded(uid, label, plistPath);
+    if (uid !== undefined) bootoutIfLoaded(uid, label, plistPath, execLaunchctl);
     writeFileSync(plistPath, xml, "utf8");
     if (uid !== undefined) {
-      execFileSync("launchctl", ["bootstrap", `gui/${uid}`, plistPath], { stdio: "inherit" });
+      execLaunchctl(["bootstrap", `gui/${uid}`, plistPath], { stdio: "inherit" });
     }
-    process.stdout.write(`installed ${label} (${routine.cadence ?? routine.cron})\n`);
+    write(`installed ${label} (${routine.cadence ?? routine.cron})\n`);
   }
 
-  process.stdout.write(
+  write(
     `${opts.dryRun ? "[dry-run] " : ""}${selected.length} routine(s) configured for agent=${opts.agent} (profile=${opts.profile}).\n`
   );
   return 0;
@@ -343,7 +348,7 @@ function main() {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
-    process.exit(main());
+    process.exit(runInstaller(process.argv.slice(2)));
   } catch (err) {
     console.error(`install-launchd: ${err.message}`);
     process.exit(2);

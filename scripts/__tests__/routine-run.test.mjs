@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync, writeFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import {
   AGENTS,
   acquireRoutineLock,
@@ -9,6 +9,7 @@ import {
   buildStub,
   parseFrontmatter,
   parseArgs,
+  runRoutine,
   tierFor,
 } from "../routines/run.mjs";
 
@@ -236,5 +237,60 @@ describe("acquireRoutineLock", () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe("runRoutine", () => {
+  it("prints dry-run plan JSON without creating a worktree", () => {
+    const out = [];
+    const code = runRoutine(
+      ["mbe-doc-rot", "--agent", "agy", "--dry-run", "--unattended", "--cleanup", "--lock"],
+      { writeOut: (s) => out.push(s) }
+    );
+    expect(code).toBe(0);
+    const plan = JSON.parse(out.join(""));
+    expect(plan).toMatchObject({ routine: "mbe-doc-rot", bin: "agy", cleanup: true, lock: true });
+  });
+
+  it("runs with lock + cleanup and skips cleanly on lock contention", () => {
+    const lockDir = mkdtempSync(join(tmpdir(), "mbe-routine-run-test-"));
+    try {
+      const removed = [];
+      const spawnFn = vi.fn(() => ({ status: 0 }));
+      const code = runRoutine(["mbe-doc-rot", "--agent", "agy", "--cleanup", "--lock"], {
+        lockDir,
+        createWorktreeFn: () => "/tmp/fake-wt",
+        removeWorktreeFn: (p) => removed.push(p),
+        spawnFn,
+        writeErr: () => {},
+      });
+      expect(code).toBe(0);
+      expect(spawnFn).toHaveBeenCalledWith(
+        "agy",
+        expect.any(Array),
+        expect.objectContaining({ cwd: "/tmp/fake-wt" })
+      );
+      expect(removed).toEqual(["/tmp/fake-wt"]);
+
+      // Hold the lock and confirm second invocation skips cleanly with exit 0
+      const held = acquireRoutineLock("mbe-doc-rot", lockDir);
+      const errs = [];
+      const skipped = runRoutine(["mbe-doc-rot", "--agent", "agy", "--lock"], {
+        lockDir,
+        createWorktreeFn: () => {
+          throw new Error("should not create worktree while locked");
+        },
+        writeErr: (s) => errs.push(s),
+      });
+      held.release();
+      expect(skipped).toBe(0);
+      expect(errs.join("\n")).toContain("skipped — already running");
+    } finally {
+      rmSync(lockDir, { recursive: true, force: true });
+    }
+  });
+
+  it("rejects retired routines", () => {
+    expect(() => runRoutine(["mbe-prune", "--agent", "agy", "--dry-run"])).toThrow(/retired/);
   });
 });

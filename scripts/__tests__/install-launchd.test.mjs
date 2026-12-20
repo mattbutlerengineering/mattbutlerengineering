@@ -1,9 +1,13 @@
-import { describe, it, expect } from "vitest";
+import { existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, it, expect, vi } from "vitest";
 import {
   parseCronToCalendarIntervals,
   buildLaunchdPlist,
   selectRoutines,
   parseInstallerArgs,
+  runInstaller,
 } from "../routines/install-launchd.mjs";
 
 describe("parseCronToCalendarIntervals", () => {
@@ -138,5 +142,83 @@ describe("parseInstallerArgs", () => {
       only: ["mbe-morning", "mbe-evening"],
       dryRun: true,
     });
+  });
+
+  it("rejects unknown agent, profile, and options", () => {
+    expect(() => parseInstallerArgs(["--agent", "unknown"])).toThrow(/unknown agent/);
+    expect(() => parseInstallerArgs(["--profile", "hourly"])).toThrow(/unknown profile/);
+    expect(() => parseInstallerArgs(["--bogus"])).toThrow(/unknown option/);
+  });
+});
+
+describe("runInstaller", () => {
+  it("supports dry-run, install, and uninstall against an isolated home dir", () => {
+    const fakeHome = mkdtempSync(join(tmpdir(), "mbe-launchd-test-"));
+    const launchctlCalls = [];
+    const execLaunchctl = vi.fn((args) => {
+      launchctlCalls.push(args);
+      if (args[0] === "bootout") throw new Error("not loaded");
+    });
+    const out = [];
+    const write = (s) => out.push(s);
+
+    try {
+      // Dry-run writes nothing
+      expect(
+        runInstaller(["--agent", "agy", "--profile", "daily", "--dry-run"], {
+          homeDir: fakeHome,
+          uid: 501,
+          execLaunchctl,
+          write,
+        })
+      ).toBe(0);
+      expect(out.join("")).toContain("[dry-run] com.mbe.routine.mbe-morning");
+      expect(existsSync(join(fakeHome, "Library", "LaunchAgents"))).toBe(false);
+
+      // Install a subset (including a multi-interval cron like mbe-dev-speed)
+      out.length = 0;
+      expect(
+        runInstaller(["--agent", "agy", "--only", "mbe-morning,mbe-dev-speed"], {
+          homeDir: fakeHome,
+          uid: 501,
+          execLaunchctl,
+          write,
+        })
+      ).toBe(0);
+      const agentsDir = join(fakeHome, "Library", "LaunchAgents");
+      expect(readdirSync(agentsDir).sort()).toEqual([
+        "com.mbe.routine.mbe-dev-speed.plist",
+        "com.mbe.routine.mbe-morning.plist",
+      ]);
+      expect(launchctlCalls.some((c) => c[0] === "bootstrap")).toBe(true);
+
+      // Dry-run uninstall reports files without deleting
+      out.length = 0;
+      expect(
+        runInstaller(["--uninstall", "--dry-run"], {
+          homeDir: fakeHome,
+          uid: 501,
+          execLaunchctl,
+          write,
+        })
+      ).toBe(0);
+      expect(out.join("")).toContain("[dry-run] would uninstall");
+      expect(readdirSync(agentsDir)).toHaveLength(2);
+
+      // Real uninstall removes plists
+      out.length = 0;
+      expect(
+        runInstaller(["--uninstall"], {
+          homeDir: fakeHome,
+          uid: 501,
+          execLaunchctl,
+          write,
+        })
+      ).toBe(0);
+      expect(readdirSync(agentsDir)).toEqual([]);
+      expect(out.join("")).toContain("uninstalled com.mbe.routine.mbe-morning");
+    } finally {
+      rmSync(fakeHome, { recursive: true, force: true });
+    }
   });
 });

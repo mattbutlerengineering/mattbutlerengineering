@@ -227,8 +227,19 @@ function removeRoutineWorktree(cwd) {
   }
 }
 
-function main() {
-  const opts = parseArgs(process.argv.slice(2));
+export function runRoutine(
+  argv,
+  {
+    env = process.env,
+    lockDir,
+    createWorktreeFn = createWorktree,
+    removeWorktreeFn = removeRoutineWorktree,
+    spawnFn = spawnSync,
+    writeOut = (s) => process.stdout.write(s),
+    writeErr = (s) => console.error(s),
+  } = {}
+) {
+  const opts = parseArgs(argv);
   const fm = loadRoutine(opts.name);
   const stub = buildStub(opts.name);
   const tier = tierFor(fm.model);
@@ -240,7 +251,7 @@ function main() {
       cwd: "<fresh worktree>",
       unattended: opts.unattended,
       timeout: opts.timeout,
-      env: process.env,
+      env,
     });
     const plan = {
       routine: opts.name,
@@ -251,15 +262,15 @@ function main() {
       cleanup: opts.cleanup,
       lock: opts.lock,
     };
-    process.stdout.write(`${JSON.stringify(plan, null, 2)}\n`);
+    writeOut(`${JSON.stringify(plan, null, 2)}\n`);
     return 0;
   }
 
   let lock;
   if (opts.lock) {
-    lock = acquireRoutineLock(opts.name);
+    lock = acquireRoutineLock(opts.name, lockDir);
     if (!lock.acquired) {
-      console.error(
+      writeErr(
         `routine ${opts.name}: skipped — already running (pid ${lock.existingPid ?? "unknown"})`
       );
       return 0;
@@ -268,24 +279,24 @@ function main() {
 
   let cwd;
   try {
-    cwd = createWorktree(opts.name);
+    cwd = createWorktreeFn(opts.name);
     const { bin, args } = buildCommand(opts.agent, {
       stub,
       tier,
       cwd,
       unattended: opts.unattended,
       timeout: opts.timeout,
-      env: process.env,
+      env,
     });
-    console.error(`routine ${opts.name}: ${bin} in ${cwd}`);
-    const result = spawnSync(bin, args, { cwd, stdio: "inherit" });
+    writeErr(`routine ${opts.name}: ${bin} in ${cwd}`);
+    const result = spawnFn(bin, args, { cwd, stdio: "inherit" });
     return result.status ?? 1;
   } finally {
     if (cwd) {
       if (opts.cleanup) {
-        removeRoutineWorktree(cwd);
+        removeWorktreeFn(cwd);
       } else {
-        console.error(`worktree left at ${cwd}; remove with: git worktree remove --force ${cwd}`);
+        writeErr(`worktree left at ${cwd}; remove with: git worktree remove --force ${cwd}`);
       }
     }
     lock?.release();
@@ -294,7 +305,7 @@ function main() {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
-    process.exit(main());
+    process.exit(runRoutine(process.argv.slice(2)));
   } catch (err) {
     console.error(`routine runner: ${err.message}`);
     process.exit(2);
