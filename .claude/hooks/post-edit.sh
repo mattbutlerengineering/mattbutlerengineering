@@ -80,12 +80,12 @@ if [ -f "$FILE" ]; then
     npx prettier --write --ignore-unknown "$FILE" </dev/null >/dev/null || true
   fi
   case "$FILE" in
-    */generated-schemas.ts | */dist/* | */node_modules/* | */coverage/* | */.next/*) ;;
+    */generated-schemas.ts | */dist/* | */node_modules/* | */coverage/* | */.next/* | */.claude/worktrees/* | */.agent-worktrees/*) ;;
     *.ts | *.tsx | *.js | *.jsx | *.mjs)
       if [ -x "$ESLINT_BIN" ]; then
-        "$ESLINT_BIN" --fix "$FILE" </dev/null >/dev/null || true
+        "$ESLINT_BIN" --fix --cache --cache-strategy content "$FILE" </dev/null >/dev/null || true
       else
-        npx eslint --fix "$FILE" </dev/null >/dev/null || true
+        npx eslint --fix --cache --cache-strategy content "$FILE" </dev/null >/dev/null || true
       fi
       ;;
   esac

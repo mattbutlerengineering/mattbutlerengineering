@@ -84,29 +84,15 @@ Your job is to:
    - kebab-case files, camelCase functions, PascalCase types, UPPER_SNAKE constants
    - UI changes (`apps/**/*.{tsx,css}`, `packages/rialto/**`): follow `.claude/rules/ui-quality.md` — the tells the ui-quality loop files
 
-4. **Run gates** — "affected" means the packages your diff changed **and every package that depends on them** (CI runs the dependents too; a worker that tested only the changed packages shipped a red `@mbe/service-bootstrap` route golden after a response-schema change, #12117). Turbo already knows the graph and caches green results:
-
-   ```bash
-   pnpm turbo run lint typecheck test --filter='...[origin/main]' --filter='!@mbe/scripts' --concurrency=2 --output-logs=errors-only
-   ```
-
-   Vitest does NOT typecheck — tests can pass with wrong types, so `typecheck` stays in that one call. Fix any failures; do not skip or disable tests. `--output-logs=errors-only` prints only failing tasks, so read the failure and fix it; do not re-run to "see more".
-
-   **Batches:** for each issue before the last, run only the targeted tests (step 3) and `pnpm --dir <abs-package> typecheck` for the package you touched, then commit. Run the full gate set below **once at the batch head**, after the last issue's commit. If it is red, fix it in one follow-up commit, or drop the issue that caused it (see the drop rule above).
-
-   **Then targeted pin tests (seconds instead of ~5 min for the full scripts suite).** `@mbe/scripts` tests read the whole repo as data, so turbo's graph cannot see them, and they pin counts and lists that move with the code (the marketing component count fallback, `ui-quality-routes` row counts, template coverage pins, catalog and registry counts, per-locale size budgets). Run the path-matched pin selector first; reserve the full `pnpm --dir <abs-worktree>/scripts test` suite only for shared script infrastructure changes:
-
-   ```bash
-   node scripts/select-targeted-pin-tests.mjs --run
-   ```
-
-   **Cross-package pins that failed after push in past runs** (grep for the changed name before you push, so you know which to update): `packages/service-bootstrap` route response golden (run `UPDATE_REGISTER_ENDPOINT_GOLDEN=1` then format and read the diff: it must be only the route you changed), `packages/rialto-catalog` registry adapter for any new catalog entry, `apps/gen` template-coverage pins and audit doc, `apps/marketing/src/data/rialto-component-count.fallback.json` (equal to the rialto manifest count), `scripts/__tests__/ui-quality-routes.test.mjs`, and the es-MX and fr-CA `size-limit` budgets in `packages/rialto/package.json` (raise by the measured minimum only, with a changelog clause).
-
-   **Then run the remaining CI-blocking gates in ONE parallel command** (replaces running `check-adr`, `check-deps`, `knip`, `size:check`, `repo-audit`, and targeted pin tests as separate turns, and records a clean-tree pass stamp so `pre-push-typecheck.sh` does not repeat them on `git push`):
+4. **Run gates** — "affected" means the packages your diff changed **and every package that depends on them** (`--filter='...[origin/main]'`; CI runs the dependents too; a worker that tested only the changed packages shipped a red `@mbe/service-bootstrap` route golden after a response-schema change, #12117). Run ALL CI-blocking gates in **ONE** parallel command — it wraps the single `turbo run lint typecheck test --filter='...[origin/main]' --output-logs=errors-only` + `node scripts/select-targeted-pin-tests.mjs --run` pass together with `check-adr`, `check-deps`, `knip`, `size:check`, and `repo-audit`, and writes a working-tree pass stamp (`tree:<hash>|<origin/main>`) so `pre-push-typecheck.sh` does not repeat them on `git push` (do NOT run those commands a second time beforehand):
 
    ```bash
    node scripts/precheck.mjs --skip-install --affected --targeted-tests
    ```
+
+   **Batches:** for each issue before the last, run only the targeted tests (step 3) and `pnpm --dir <abs-package> typecheck` for the package you touched, then commit. Run the `precheck.mjs` command above **once at the batch head**, after the last issue's edits. If it is red, fix it in one follow-up commit, or drop the issue that caused it (see the drop rule above). Reserve the full `pnpm --dir <abs-worktree>/scripts test` suite only for shared script infrastructure changes.
+
+   **Cross-package pins that failed after push in past runs** (grep for the changed name before you push, so you know which to update): `packages/service-bootstrap` route response golden (run `UPDATE_REGISTER_ENDPOINT_GOLDEN=1` then format and read the diff: it must be only the route you changed), `packages/rialto-catalog` registry adapter for any new catalog entry, `apps/gen` template-coverage pins and audit doc, `apps/marketing/src/data/rialto-component-count.fallback.json` (component count equal to the rialto manifest), `scripts/__tests__/ui-quality-routes.test.mjs`, and the es-MX and fr-CA `size-limit` budgets in `packages/rialto/package.json` (raise by the measured minimum only, with a changelog clause).
 
    **And check generated-artifact drift selectively** (prints comma-separated affected family IDs, or empty when no regen source changed):
 
