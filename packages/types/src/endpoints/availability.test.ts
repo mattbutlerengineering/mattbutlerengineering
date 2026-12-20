@@ -44,6 +44,7 @@ describe("availabilityEndpoints", () => {
     const item = schema.properties.data.items;
     expect(Object.keys(item.properties).sort()).toEqual([
       "available",
+      "combination",
       "partySizes",
       "tables",
       "time",

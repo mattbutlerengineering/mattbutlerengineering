@@ -1,6 +1,7 @@
 import type {
   ChatRemote,
   ChatMessage,
+  ChatMemoryUpdate,
   ChatNavigation,
   ChatQuestion,
   ChatMessageElement,
@@ -42,7 +43,8 @@ export interface NDJSONLine {
     | "suggestions"
     | "question"
     | "navigation"
-    | "plan";
+    | "plan"
+    | "memory_updated";
   traceId?: string;
   /** With `plan`: the plan staff answer by id. */
   planId?: string;
@@ -115,6 +117,12 @@ export function toNavigation(line: NDJSONLine): ChatNavigation | null {
       ...(typeof line.focusDate === "string" ? { focusDate: line.focusDate } : {}),
     },
   };
+}
+
+/** A `memory_updated` event carrying a saved note's id and text, else null. */
+export function toMemoryUpdate(line: NDJSONLine): ChatMemoryUpdate | null {
+  if (line.type !== "memory_updated" || !line.id || !line.content) return null;
+  return { id: line.id, content: line.content };
 }
 
 /** The text of a `suggestions` event: the non-empty strings, or none if malformed. */

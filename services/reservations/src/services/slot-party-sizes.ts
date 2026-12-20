@@ -26,7 +26,8 @@ export function partySizeBoundsBySlot(
   const base = snapshotFor(1);
   const tableCeiling = Math.max(
     0,
-    ...base.tables.filter((table) => table.isActive).map(tableMaxCovers)
+    ...base.tables.filter((table) => table.isActive).map(tableMaxCovers),
+    ...(base.combinations ?? []).filter((c) => c.isActive !== false).map((c) => c.maxSeats)
   );
   const ceiling = Math.min(tableCeiling, base.settings?.maxPartySize ?? tableCeiling);
 

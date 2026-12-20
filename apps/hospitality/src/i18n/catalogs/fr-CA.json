@@ -918,6 +918,25 @@
       "carpet": "Tapis",
       "tile": "Tuile",
       "marble": "Marbre"
+    },
+    "combinations": {
+      "title": "Combinaisons de tables",
+      "empty": "Aucune combinaison de tables pour le moment.",
+      "active": "Active",
+      "inactive": "Inactive",
+      "summary": "{{tables}} ({{min}}–{{max}} convives)",
+      "enable": "Activer",
+      "disable": "Désactiver",
+      "delete": "Supprimer",
+      "nameLabel": "Nom de la combinaison",
+      "tablesLabel": "Tables à combiner",
+      "minSeats": "Min. convives",
+      "maxSeats": "Max. convives",
+      "add": "Ajouter la combinaison",
+      "nameRequired": "Entrez un nom pour la combinaison.",
+      "minTablesError": "Sélectionnez au moins deux tables à combiner.",
+      "seatRangeError": "Le minimum de convives doit être d’au moins 1 et au plus égal au maximum.",
+      "save": "Enregistrer la combinaison"
     }
   },
   "localePicker": {
@@ -5123,6 +5142,20 @@
       "copyFailed": "Copie impossible. Sélectionnez le jeton et copiez-le manuellement.",
       "done": "Terminé",
       "limitReached": "Vous avez atteint la limite de jetons actifs. Révoquez-en un pour en créer un autre."
+    },
+    "memory": {
+      "title": "Mémoire du clavardage",
+      "description": "Notes que l’assistant retient pour vous dans cet établissement. Activez la navigation privée dans le clavardage pour suspendre la mémoire et l’historique.",
+      "empty": "Aucune note enregistrée pour le moment.",
+      "addLabel": "Ajouter une note de mémoire",
+      "add": "Enregistrer la note",
+      "editLabel": "Modifier la note de mémoire",
+      "edit": "Modifier",
+      "save": "Enregistrer",
+      "cancel": "Annuler",
+      "delete": "Supprimer",
+      "deleteTitle": "Supprimer la note de mémoire?",
+      "deleteDescription": "L’assistant n’utilisera plus cette note lors des prochaines conversations."
     },
     "autonomy": {
       "title": "Autonomie de l’assistant",

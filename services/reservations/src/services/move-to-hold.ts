@@ -55,7 +55,10 @@ export type MoveToHoldResult =
 export async function moveReservationToHold(input: MoveToHoldInput): Promise<MoveToHoldResult> {
   const { reservation, holdId, sessionId, venueId, notes, actor = SYSTEM_ACTOR } = input;
 
-  const hold = await prisma.reservationHold.findUnique({ where: { id: holdId } });
+  const hold = await prisma.reservationHold.findUnique({
+    where: { id: holdId },
+    include: { combination: { select: { members: { select: { tableId: true } } } } },
+  });
   if (!hold || hold.venueId !== venueId) {
     return { success: false, error: "Hold not found", errorCode: "NOT_FOUND" };
   }
@@ -67,8 +70,11 @@ export async function moveReservationToHold(input: MoveToHoldInput): Promise<Mov
     };
   }
 
+  const holdTableIds = hold.combination?.members.map((m) => m.tableId);
   const result = await bookSlot({
     tableId: hold.tableId,
+    ...(holdTableIds && holdTableIds.length > 0 ? { tableIds: holdTableIds } : {}),
+    ...(hold.combinationId ? { combinationId: hold.combinationId } : {}),
     venueId: hold.venueId,
     date: hold.date,
     window: { startTime: hold.startTime, endTime: hold.endTime },
@@ -99,6 +105,7 @@ export async function moveReservationToHold(input: MoveToHoldInput): Promise<Mov
           startTime: hold.startTime,
           endTime: hold.endTime,
           tableId: hold.tableId,
+          combinationId: hold.combinationId ?? null,
           partySize: hold.partySize,
           ...(notes !== undefined && { notes }),
         },

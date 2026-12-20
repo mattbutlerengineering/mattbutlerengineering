@@ -13,6 +13,7 @@ import { floorPlanService } from "./floor-plan.js";
 import { floorPlanProposalService } from "./floor-plan-proposal.js";
 import { menuService } from "./menu.js";
 import { floorPlanSectionService } from "./floor-plan-section.js";
+import { tableCombinationService } from "./table-combination.js";
 import { holdService } from "./hold.js";
 import type { DepositService } from "./deposit.js";
 import { waitlistService } from "./waitlist.js";
@@ -67,6 +68,7 @@ export interface DomainServices {
   floorPlanProposalService: typeof floorPlanProposalService;
   menuService: typeof menuService;
   floorPlanSectionService: typeof floorPlanSectionService;
+  tableCombinationService: typeof tableCombinationService;
   holdService: typeof holdService;
   /** Built in `buildApp` over the one payments adapter — never a module singleton. */
   depositService: DepositService;
@@ -113,6 +115,7 @@ export const defaultDomainServices: Omit<DomainServices, BuiltInApp> = {
   floorPlanProposalService,
   menuService,
   floorPlanSectionService,
+  tableCombinationService,
   holdService,
   waitlistService,
   briefingService,

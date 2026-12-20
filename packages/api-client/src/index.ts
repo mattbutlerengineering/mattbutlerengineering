@@ -19,6 +19,7 @@ export {
 } from "./guests.js";
 export { FloorPlansClient } from "./floor-plans.js";
 export { FloorPlanSectionsClient } from "./floor-plan-sections.js";
+export { TableCombinationsClient } from "./table-combinations.js";
 export { MenusClient } from "./menus.js";
 export type { MenuWithSections } from "./menus.js";
 export { DepositsClient, type CreateDepositRequest, type DepositTransition } from "./deposits.js";
@@ -61,6 +62,7 @@ export {
   type ChatReplyRating,
 } from "./feedback.js";
 export { PreServiceNudgesClient } from "./pre-service-nudges.js";
+export { AgentMemoryClient, type AgentMemoryNote } from "./agent-memory.js";
 export {
   ChatHandoffsClient,
   type ChatHandoff,
@@ -114,6 +116,7 @@ import { TablesClient } from "./tables.js";
 import { GuestsClient } from "./guests.js";
 import { FloorPlansClient } from "./floor-plans.js";
 import { FloorPlanSectionsClient } from "./floor-plan-sections.js";
+import { TableCombinationsClient } from "./table-combinations.js";
 import { MenusClient } from "./menus.js";
 import { PublicVenueClient } from "./public-venue.js";
 import { WaitlistClient } from "./waitlist.js";
@@ -127,6 +130,7 @@ import { FeedbackClient } from "./feedback.js";
 import { ChatConversationsClient } from "./chat-conversations.js";
 import { PreServiceNudgesClient } from "./pre-service-nudges.js";
 import { ChatHandoffsClient } from "./chat-handoffs.js";
+import { AgentMemoryClient } from "./agent-memory.js";
 import { AgentAutonomyClient } from "./agent-autonomy.js";
 /**
  * Create a configured API client for the MBE platform
@@ -162,6 +166,7 @@ export function createApiClient(config: {
     guests: new GuestsClient(client),
     floorPlans: new FloorPlansClient(client),
     floorPlanSections: new FloorPlanSectionsClient(client),
+    tableCombinations: new TableCombinationsClient(client),
     menus: new MenusClient(client),
     publicVenue: new PublicVenueClient(client),
     waitlist: new WaitlistClient(client),
@@ -176,6 +181,7 @@ export function createApiClient(config: {
     chatConversations: new ChatConversationsClient(client),
     preServiceNudges: new PreServiceNudgesClient(client),
     chatHandoffs: new ChatHandoffsClient(client),
+    agentMemory: new AgentMemoryClient(client),
     agentAutonomy: new AgentAutonomyClient(client),
   };
 }

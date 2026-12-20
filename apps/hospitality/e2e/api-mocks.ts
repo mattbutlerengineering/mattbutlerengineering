@@ -747,6 +747,10 @@ export async function mockApi(page: Page): Promise<SseMock> {
   route(/\/api\/gen\/handoffs(\/[^?]*)?(\?.*)?$/, (route) =>
     route.request().method() === "GET" ? jsonOk(route, []) : route.fulfill({ status: 204 })
   );
+  // Staff chat memory notes (#12055): SettingsPage fetches these on mount.
+  route(/\/api\/gen\/memory(\/[^?]*)?(\?.*)?$/, (route) =>
+    route.request().method() === "GET" ? jsonOk(route, []) : route.fulfill({ status: 204 })
+  );
   // Per-task chat autonomy preferences (#12056): SettingsPage fetches these on mount.
   route(/\/api\/gen\/autonomy(\?.*)?$/, (route) =>
     jsonOk(route, {
@@ -955,6 +959,11 @@ export async function mockApi(page: Page): Promise<SseMock> {
 
   // Venue Groups
   route("**/api/v1/venues/groups*", (route) => emptyPaginated(route));
+
+  // Table combinations (#10483): FloorPlanEditor fetches these on mount.
+  route(/\/api\/v1\/table-combinations(\/[^?]*)?(\?.*)?$/, (route) =>
+    route.request().method() === "GET" ? jsonOk(route, []) : route.fulfill({ status: 204 })
+  );
 
   // Tables
   // Stateful create sequence (#4762): POST /api/v1/tables (bare, no query,

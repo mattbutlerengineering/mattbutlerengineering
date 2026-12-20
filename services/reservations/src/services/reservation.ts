@@ -34,9 +34,14 @@ import {
   type ReservationEventActor,
 } from "./reservation-events.js";
 import { isTableInVenue, loadTableFit } from "./table-venue.js";
+import { tableCombinationService } from "./table-combination.js";
 import { refused, type Refused } from "./booking-refusal.js";
 
 export { ReservationTransitionError };
+
+const COMBINATION_SELECT = {
+  select: { members: { select: { tableId: true } } },
+} as const;
 
 /** What the staff reservation payload needs of an invite: whether it is live and its RSVP statuses (#8667). */
 const INVITE_RSVP_SELECT = {
@@ -79,7 +84,8 @@ function isSlotMove(data: UpdateReservationRequest): boolean {
     data.date !== undefined ||
     data.startTime !== undefined ||
     data.endTime !== undefined ||
-    data.tableId !== undefined
+    data.tableId !== undefined ||
+    data.combinationId !== undefined
   );
 }
 
@@ -151,6 +157,7 @@ export const reservationService = {
         orderBy: [{ date: "asc" }, { startTime: "asc" }],
         include: {
           table: true,
+          combination: COMBINATION_SELECT,
           guest: {
             select: { visitCount: true, communicationPreference: true, unsubscribed: true },
           },
@@ -199,6 +206,7 @@ export const reservationService = {
             orderBy: [{ date: "desc" }, { startTime: "desc" }],
             include: {
               table: true,
+              combination: COMBINATION_SELECT,
               guest: {
                 select: { visitCount: true, communicationPreference: true, unsubscribed: true },
               },
@@ -222,6 +230,7 @@ export const reservationService = {
       where: { id },
       include: {
         table: true,
+        combination: COMBINATION_SELECT,
         guest: { select: { visitCount: true, communicationPreference: true, unsubscribed: true } },
         invites: INVITE_RSVP_SELECT,
       },
@@ -259,6 +268,7 @@ export const reservationService = {
           endTime: new Date(data.endTime),
           partySize: data.partySize,
           tableId: data.tableId,
+          ...(data.combinationId ? { combinationId: data.combinationId } : {}),
           notes: data.notes ?? null,
           occasion: data.occasion ?? null,
           seatingPreference: data.seatingPreference ?? null,
@@ -316,6 +326,21 @@ export const reservationService = {
         ?.venueId ??
       null;
 
+    let selectedTableId = data.tableId;
+    let selectedTableIds: string[] | undefined;
+    const selectedCombinationId = data.combinationId ?? null;
+    if (selectedCombinationId) {
+      if (!venueId) return TABLE_NOT_IN_VENUE;
+      const resolvedCombo = await tableCombinationService.resolveActiveCombination(
+        venueId,
+        selectedCombinationId,
+        data.partySize
+      );
+      if (!resolvedCombo) return TABLE_NOT_IN_VENUE;
+      selectedTableId = resolvedCombo.tableId;
+      selectedTableIds = resolvedCombo.tableIds;
+    }
+
     if (venueId) {
       // Fetch venue settings + conflict slices once, then evaluate the single
       // canonical booking invariant (party fit + conflict) through assertBookable —
@@ -328,8 +353,10 @@ export const reservationService = {
       );
 
       const bookingError = assertBookable({
-        tableId: data.tableId,
-        table: await loadTableFit(data.tableId),
+        tableId: selectedTableId,
+        ...(selectedTableIds
+          ? { tableIds: selectedTableIds }
+          : { table: await loadTableFit(selectedTableId) }),
         window: { startTime, endTime },
         partySize: data.partySize,
         settings: null,
@@ -349,7 +376,9 @@ export const reservationService = {
     // dropped: re-check conflicts under the per-table lock before committing so
     // two concurrent bookings of the same slot cannot both insert (#3113).
     const result = await bookSlot({
-      tableId: data.tableId,
+      tableId: selectedTableId,
+      ...(selectedTableIds ? { tableIds: selectedTableIds } : {}),
+      ...(selectedCombinationId ? { combinationId: selectedCombinationId } : {}),
       venueId,
       date: new Date(data.date),
       window: { startTime, endTime },
@@ -363,7 +392,8 @@ export const reservationService = {
             startTime,
             endTime,
             partySize: data.partySize,
-            tableId: data.tableId,
+            tableId: selectedTableId,
+            ...(selectedCombinationId ? { combinationId: selectedCombinationId } : {}),
             notes: data.notes ?? null,
             occasion: data.occasion ?? null,
             seatingPreference: data.seatingPreference ?? null,
@@ -378,6 +408,7 @@ export const reservationService = {
           },
           include: {
             table: true,
+            combination: COMBINATION_SELECT,
             guest: {
               select: { visitCount: true, communicationPreference: true, unsubscribed: true },
             },
@@ -617,13 +648,44 @@ export const reservationService = {
       return TABLE_NOT_IN_VENUE;
     }
 
+    const nextPartySize = data.partySize ?? existing.partySize;
+    // Resolve next combinationId: explicit patch wins, moving to a single table clears any prior combination.
+    const nextCombinationId =
+      data.combinationId !== undefined
+        ? data.combinationId
+        : data.tableId !== undefined
+          ? null
+          : (existing.combinationId ?? null);
+
+    let resolvedComboTableId: string | undefined;
+    let resolvedComboTableIds: string[] | undefined;
+    if (nextCombinationId) {
+      const comboVenueId = existing.venueId;
+      if (!comboVenueId) return TABLE_NOT_IN_VENUE;
+      const resolvedCombo = await tableCombinationService.resolveActiveCombination(
+        comboVenueId,
+        nextCombinationId,
+        nextPartySize
+      );
+      if (!resolvedCombo) {
+        return data.combinationId !== undefined
+          ? TABLE_NOT_IN_VENUE
+          : refused({
+              kind: "party_does_not_fit",
+              detail: `Party size ${nextPartySize} does not fit this table combination`,
+            });
+      }
+      resolvedComboTableId = resolvedCombo.tableId;
+      resolvedComboTableIds = resolvedCombo.tableIds;
+    }
+
     // The shared party-fit rule runs whenever partySize OR tableId changes,
     // independent of timeOrTableChanged below — a partySize-only edit is not a
     // slot move, and a table-only move keeps the old party, but either must
     // leave a party that fits the (possibly unchanged) assigned table (#5807,
     // #6559).
-    if (data.partySize !== undefined || data.tableId !== undefined) {
-      const partySize = data.partySize ?? existing.partySize;
+    if (!nextCombinationId && (data.partySize !== undefined || data.tableId !== undefined)) {
+      const partySize = nextPartySize;
       const table = await loadTableFit(data.tableId ?? existing.tableId);
       if (table && !partyFitsTable(table, partySize)) {
         const ceiling = tableMaxCovers(table);
@@ -659,7 +721,7 @@ export const reservationService = {
     const date = data.date ?? toDateString(existing.date);
     const startTime = data.startTime ? new Date(data.startTime) : existing.startTime;
     const endTime = data.endTime ? new Date(data.endTime) : existing.endTime;
-    const tableId = data.tableId ?? existing.tableId;
+    const tableId = resolvedComboTableId ?? data.tableId ?? existing.tableId;
 
     // Resolve venueId — prefer the reservation's own venueId, fall back to
     // the table's venueId if the reservation was created without one.
@@ -681,8 +743,9 @@ export const reservationService = {
 
       const bookingError = assertBookable({
         tableId,
+        ...(resolvedComboTableIds ? { tableIds: resolvedComboTableIds } : {}),
         window: { startTime, endTime },
-        partySize: data.partySize ?? existing.partySize,
+        partySize: nextPartySize,
         settings: null,
         reservations: filteredReservations,
         holds,
@@ -711,7 +774,12 @@ export const reservationService = {
       ...(data.startTime !== undefined && { startTime: new Date(data.startTime) }),
       ...(data.endTime !== undefined && { endTime: new Date(data.endTime) }),
       ...(data.partySize !== undefined && { partySize: data.partySize }),
-      ...(data.tableId !== undefined && { tableId: data.tableId }),
+      ...(resolvedComboTableId !== undefined
+        ? { tableId: resolvedComboTableId }
+        : data.tableId !== undefined && { tableId: data.tableId }),
+      ...(data.combinationId !== undefined || data.tableId !== undefined
+        ? { combinationId: nextCombinationId }
+        : {}),
       ...(data.notes !== undefined && { notes: data.notes }),
       ...(data.occasion !== undefined && { occasion: data.occasion }),
       ...(data.seatingPreference !== undefined && { seatingPreference: data.seatingPreference }),
@@ -725,10 +793,12 @@ export const reservationService = {
 
     const result = await bookSlot({
       tableId,
+      ...(resolvedComboTableIds ? { tableIds: resolvedComboTableIds } : {}),
+      ...(nextCombinationId ? { combinationId: nextCombinationId } : {}),
       venueId,
       date: new Date(date),
       window: { startTime, endTime },
-      partySize: data.partySize ?? existing.partySize,
+      partySize: nextPartySize,
       excludeReservationId: id,
       checkHoldConflict: true,
       gate: {
@@ -739,7 +809,8 @@ export const reservationService = {
         ignoreBuffer:
           startTime.getTime() === existing.startTime.getTime() &&
           endTime.getTime() === existing.endTime.getTime() &&
-          tableId === existing.tableId,
+          tableId === existing.tableId &&
+          nextCombinationId === (existing.combinationId ?? null),
         ...(priorOverride && { priorOverride: { limits: priorOverride.limits } }),
       },
       write: async (tx, gated) => {
@@ -757,7 +828,7 @@ export const reservationService = {
               overrideLimits: [],
               ...overrideColumns(data.override ?? priorOverride, gated.overrideLimits),
             },
-            include: { table: true },
+            include: { table: true, combination: COMBINATION_SELECT },
           });
           await recordReservationEvent(tx, {
             reservationId: id,

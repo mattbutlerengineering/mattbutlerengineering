@@ -349,6 +349,12 @@
   align-items: center;
   padding: 5.5% var(--rialto-space-lg) 0;
   text-align: center;
+  background: radial-gradient(
+    ellipse 78% 52% at 50% 18%,
+    var(--rialto-overlay) 0%,
+    color-mix(in srgb, var(--rialto-overlay) 65%, transparent) 55%,
+    transparent 100%
+  );
   pointer-events: none;
   animation: fade calc(var(--rialto-duration-cinematic) * 1.2) var(--rialto-ease-smooth)
     calc(var(--rialto-duration-cinematic) * 1.2) both;
@@ -403,18 +409,22 @@
   letter-spacing: var(--rialto-tracking-tight);
   line-height: var(--rialto-leading-tight);
   text-wrap: balance;
-  text-shadow: 0 2px 28px color-mix(in srgb, var(--pn-shadow) 70%, transparent);
+  text-shadow:
+    0 2px 24px color-mix(in srgb, var(--pn-shadow) 88%, transparent),
+    0 1px 4px color-mix(in srgb, var(--pn-shadow) 80%, transparent);
 }
 
 .copy .sub {
   max-width: 36em;
   margin: 0;
-  color: color-mix(in srgb, var(--pn-cream) 92%, transparent);
+  color: var(--pn-cream);
   font-family: var(--rialto-font-sans);
   font-size: var(--rialto-text-base);
   line-height: var(--rialto-leading-normal);
   text-wrap: balance;
-  text-shadow: 0 2px 14px color-mix(in srgb, var(--pn-shadow) 75%, transparent);
+  text-shadow:
+    0 1px 16px color-mix(in srgb, var(--pn-shadow) 90%, transparent),
+    0 1px 3px color-mix(in srgb, var(--pn-shadow) 85%, transparent);
 }
 
 /* Under the caption on narrower screens; in the top-right corner of clear sky on wide ones.

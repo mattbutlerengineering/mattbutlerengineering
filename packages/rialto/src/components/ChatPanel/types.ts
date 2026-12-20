@@ -51,6 +51,12 @@ export interface ChatNavigation {
   target: ChatNavigationTarget;
 }
 
+/** A memory note saved during this reply (the `memory_updated` event). */
+export interface ChatMemoryUpdate {
+  id: string;
+  content: string;
+}
+
 /**
  * One turn of a `ChatPanel` conversation, from the user or the assistant.
  */
@@ -68,6 +74,8 @@ export interface ChatMessage {
   question?: ChatQuestion;
   /** A button that opens a page, offered with this reply (the `navigation` event). */
   navigation?: ChatNavigation;
+  /** Saved memory notes recorded during this reply (`memory_updated` events). Never sent back. */
+  memoryUpdates?: ChatMemoryUpdate[];
   /** A local outcome shown under the message (e.g. a cancelled action). */
   note?: string;
   /** Records the reply cites. `[^1]` in `content` is the first entry, `[^2]` the second. Never sent back. */

@@ -275,6 +275,14 @@ export interface RialtoMessages {
   readonly chatHeldElsewhere: string;
   /** ChatPanel button that starts handing the conversation to a manager. */
   readonly handoffAction: string;
+  /** ChatPanel toolbar toggle for incognito mode (pauses memory and persistence). */
+  readonly chatIncognito: string;
+  /** ChatPanel status bar shown while incognito mode is active. */
+  readonly chatIncognitoNotice: string;
+  /** ChatPanel pill label when the agent saves a memory note during a reply. */
+  readonly chatMemoryUpdated: string;
+  /** ChatPanel action beside the memory pill to open memory settings. */
+  readonly chatManageMemory: string;
   /** ChatPanel handoff card title, asking staff to confirm. */
   readonly handoffTitle: string;
   /** ChatPanel handoff card label for why the conversation is handed off. */
@@ -643,6 +651,10 @@ export const enUS: RialtoMessages = {
   chatSavingElsewhere: "Another chat is saving a change. Send once it finishes.",
   chatHeldElsewhere: "Another chat is saving a change. Wait for it to finish.",
   handoffAction: "Hand off to manager",
+  chatIncognito: "Incognito",
+  chatIncognitoNotice: "Incognito is on — memory and chat history are paused.",
+  chatMemoryUpdated: "Memory updated",
+  chatManageMemory: "Manage",
   handoffTitle: "Hand off to a manager?",
   handoffReason: "Reason",
   handoffRecipient: "Hand off to",

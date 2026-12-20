@@ -229,6 +229,7 @@ describe("POST /api/gen/agent", () => {
       "reorder_menu_sections",
       "resume_online_booking",
       "resume_tables",
+      "save_memory_note",
       "search_guests",
       "seat_reservation",
       "seat_waitlist_party",

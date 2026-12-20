@@ -5,6 +5,14 @@ export interface TimeSlot {
   time: string; // ISO 8601 datetime
   available: boolean;
   tables?: AvailableTable[];
+  /** Best matching joinable table combination when no single table fits (#10483). */
+  combination?: {
+    id: string;
+    name: string;
+    tableIds: string[];
+    minSeats: number;
+    maxSeats: number;
+  };
   /** The venue service the slot belongs to; absent for legacy-hours venues. See `TimeSlotSchema`. */
   service?: { id: string; name: string };
   /**
@@ -59,6 +67,7 @@ export interface ReservationHold {
   id: string;
   venueId: string;
   tableId: string;
+  combinationId?: string | null;
   date: string; // YYYY-MM-DD
   startTime: string; // ISO 8601 datetime
   endTime: string; // ISO 8601 datetime
@@ -78,6 +87,7 @@ export interface CreateHoldRequest {
   time: string; // ISO 8601 datetime
   partySize: number;
   tableId?: string; // optional, auto-assign if not provided
+  combinationId?: string; // optional joinable table combination (#10483)
   holdDurationMinutes?: number; // optional, venue default if not provided
 }
 

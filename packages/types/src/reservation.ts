@@ -97,6 +97,10 @@ export interface Reservation {
   source?: ReservationSource | null;
   tableId: string;
   table?: Table;
+  /** Joinable table combination ID when this reservation seats across multiple tables (#10483). */
+  combinationId?: string | null;
+  /** Constituent table IDs occupied by this reservation when booked via a combination (#10483). */
+  combinedTableIds?: string[];
   guest?: {
     visitCount: number;
     communicationPreference: string | null;
@@ -124,6 +128,8 @@ export interface CreateReservationRequest {
   endTime: string;
   partySize: number;
   tableId: string;
+  /** Optional joinable table combination ID (#10483). */
+  combinationId?: string;
   notes?: string;
   occasion?: Occasion;
   seatingPreference?: SeatingPreference;
@@ -144,6 +150,8 @@ export interface UpdateReservationRequest {
   endTime?: string;
   partySize?: number;
   tableId?: string;
+  /** Optional joinable table combination ID (#10483); null clears it when moving to a single table. */
+  combinationId?: string | null;
   status?: ReservationStatus;
   notes?: string;
   occasion?: Occasion;

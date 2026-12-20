@@ -9,6 +9,7 @@ import type { ToolSet } from "ai";
 import { z } from "zod";
 import type { ChatPage } from "./gen-agent-pages.js";
 import { CONVERSATION_TOOL_NAMES } from "./gen-agent-conversation-tools.js";
+import { MEMORY_TOOL_NAMES } from "./gen-agent-memory-tools.js";
 import { isWriteToolAllowed, type AutonomySettingsMap } from "../services/agent-autonomy-policy.js";
 import { GEN_WRITE_TOOLS } from "./gen-runner.js";
 
@@ -31,6 +32,7 @@ export const CORE_TOOL_NAMES: readonly string[] = [
   "get_briefing",
   "render_component",
   ...CONVERSATION_TOOL_NAMES,
+  ...MEMORY_TOOL_NAMES,
 ];
 
 /**
@@ -216,6 +218,8 @@ export interface ToolContext {
   readonly page?: ChatPage | undefined;
   /** The tool the user just pressed Confirm on: its group must be able to run it. */
   readonly confirmedTool?: string | undefined;
+  /** When true, memory-saving tools are withheld from the model (#12055). */
+  readonly incognito?: boolean | undefined;
   /** Per-task autonomy settings; write tools for observe/propose categories are withheld (#12056). */
   readonly autonomy?: AutonomySettingsMap | undefined;
 }
@@ -245,8 +249,11 @@ function loadedGroupIds(steps: readonly StepCalls[]): readonly unknown[] {
 /** The tools to offer on the step that follows `steps`. */
 export function activeToolNames(context: ToolContext, steps: readonly StepCalls[]): string[] {
   const ids = new Set<unknown>([...initialGroupIds(context), ...loadedGroupIds(steps)]);
+  const core = context.incognito
+    ? CORE_TOOL_NAMES.filter((name) => !(MEMORY_TOOL_NAMES as readonly string[]).includes(name))
+    : CORE_TOOL_NAMES;
   const all = [
-    ...CORE_TOOL_NAMES,
+    ...core,
     ...TOOL_GROUPS.filter((g) => ids.has(g.id)).flatMap((g) => g.tools),
     ...(context.confirmedTool && FORM_COVERED_TOOL_NAMES.includes(context.confirmedTool)
       ? [context.confirmedTool]

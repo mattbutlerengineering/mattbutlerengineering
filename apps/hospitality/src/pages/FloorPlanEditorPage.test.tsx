@@ -32,6 +32,10 @@ const mockTablesCreate = vi.fn();
 const mockTablesDelete = vi.fn();
 const mockTablesUpdate = vi.fn();
 const mockTeamGet = vi.fn();
+const mockTableCombinationsList = vi.fn().mockResolvedValue([]);
+const mockTableCombinationsCreate = vi.fn();
+const mockTableCombinationsUpdate = vi.fn();
+const mockTableCombinationsDelete = vi.fn();
 
 vi.mock("../hooks/useApiClient.js", () => ({
   useApiClient: vi.fn(() => ({
@@ -48,6 +52,12 @@ vi.mock("../hooks/useApiClient.js", () => ({
       update: mockTablesUpdate,
     },
     venueTeam: { get: mockTeamGet },
+    tableCombinations: {
+      list: mockTableCombinationsList,
+      create: mockTableCombinationsCreate,
+      update: mockTableCombinationsUpdate,
+      delete: mockTableCombinationsDelete,
+    },
   })),
 }));
 

@@ -481,3 +481,48 @@
   outline: var(--rialto-focus-ring-width) solid transparent;
   box-shadow: var(--rialto-shadow-focus);
 }
+
+.incognitoToggle {
+  composes: newChat;
+}
+
+.incognitoToggle[aria-pressed="true"] {
+  background: var(--rialto-surface-recessed);
+  color: var(--rialto-text-primary);
+  font-weight: var(--rialto-weight-medium);
+}
+
+.incognitoBar {
+  padding: var(--rialto-space-2xs) var(--rialto-space-sm);
+  border-radius: var(--rialto-radius-default);
+  background: var(--rialto-surface-recessed);
+  color: var(--rialto-text-secondary);
+  font-size: var(--rialto-text-xs);
+}
+
+.memoryPill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--rialto-space-xs);
+  align-self: flex-start;
+  padding: var(--rialto-space-2xs) var(--rialto-space-xs);
+  border-radius: var(--rialto-radius-default);
+  background: var(--rialto-surface-recessed);
+  color: var(--rialto-text-secondary);
+  font-size: var(--rialto-text-xs);
+}
+
+.memoryLink {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: var(--rialto-accent);
+  font: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.memoryLink:focus-visible {
+  outline: var(--rialto-focus-ring-width) solid transparent;
+  box-shadow: var(--rialto-shadow-focus);
+}

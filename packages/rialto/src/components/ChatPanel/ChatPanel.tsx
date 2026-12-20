@@ -248,6 +248,15 @@ export interface ChatPanelProps {
    * itself. Without it no button shows.
    */
   onNavigate?: (target: ChatNavigationTarget) => void;
+  /**
+   * When true, pauses chat memory reads/writes and skips conversation persistence (#12055).
+   * Pass with a distinct React `key` (or remount) when toggling to start a fresh ephemeral thread.
+   */
+  incognito?: boolean;
+  /** Called when staff toggle incognito mode in the toolbar (#12055). */
+  onIncognitoChange?: (incognito: boolean) => void;
+  /** Called when staff click Manage on a "Memory updated" pill (#12055). */
+  onManageMemory?: () => void;
 }
 
 export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function ChatPanel(
@@ -278,6 +287,9 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
     handoffDraft,
     onNavigate,
     voiceInput = false,
+    incognito = false,
+    onIncognitoChange,
+    onManageMemory,
   },
   ref
 ) {
@@ -296,10 +308,11 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
   // Keyed by label: moving to another record shares that screen afresh.
   const [removedLabel, setRemovedLabel] = useState<string | null>(null);
   const contextOn = contextLabel !== undefined && removedLabel !== contextLabel;
-  const sentContext = useMemo(
-    () => (contextOn && screenContext ? { ...requestContext, ...screenContext } : requestContext),
-    [contextOn, screenContext, requestContext]
-  );
+  const sentContext = useMemo(() => {
+    const base =
+      contextOn && screenContext ? { ...requestContext, ...screenContext } : requestContext;
+    return incognito ? { ...base, incognito: true } : base;
+  }, [contextOn, screenContext, requestContext, incognito]);
   // A queued message that was not sent goes back above anything typed since.
   const handleQueueReturned = useCallback((content: string) => {
     setInputValue((current) => (current.trim() ? `${content}\n${current}` : content));
@@ -335,8 +348,8 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
     getAccessToken,
     requestContext: sentContext,
     onQueueReturned: handleQueueReturned,
-    storageKey,
-    remote,
+    storageKey: incognito ? undefined : storageKey,
+    remote: incognito ? undefined : remote,
   });
 
   // Held here because a closed drawer unmounts the proposal cards.
@@ -521,24 +534,38 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
 
   const content = (
     <div className={styles.body}>
-      {storageKey && messages.length > 0 && (
+      {((!incognito && storageKey && messages.length > 0) || onIncognitoChange) && (
         <div className={styles.toolbar}>
+          {onIncognitoChange && (
+            <button
+              type="button"
+              className={styles.incognitoToggle}
+              aria-pressed={incognito}
+              disabled={isStreaming || isConfirming}
+              onClick={() => onIncognitoChange(!incognito)}
+            >
+              {t.chatIncognito}
+            </button>
+          )}
           {isConfirming && (
             <span id={savingId} className={styles.savingNote}>
               {t.chatSaving}
             </span>
           )}
-          <button
-            type="button"
-            className={styles.newChat}
-            onClick={handleNewChat}
-            disabled={isConfirming}
-            aria-describedby={isConfirming ? savingId : undefined}
-          >
-            {t.newChat}
-          </button>
+          {!incognito && storageKey && messages.length > 0 && (
+            <button
+              type="button"
+              className={styles.newChat}
+              onClick={handleNewChat}
+              disabled={isConfirming}
+              aria-describedby={isConfirming ? savingId : undefined}
+            >
+              {t.newChat}
+            </button>
+          )}
         </div>
       )}
+      {incognito && <div className={styles.incognitoBar}>{t.chatIncognitoNotice}</div>}
       {/* The only live region: streamed text is never announced chunk by chunk. */}
       <VisuallyHidden role="status">{announcement}</VisuallyHidden>
       <div
@@ -598,6 +625,16 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
                   <span className={styles.messageText}>{msg.content}</span>
                 ))}
               {msg.note && <span className={styles.messageNote}>{noteText(msg.note, locale)}</span>}
+              {msg.memoryUpdates && msg.memoryUpdates.length > 0 && (
+                <div className={styles.memoryPill}>
+                  <span>{t.chatMemoryUpdated}</span>
+                  {onManageMemory && (
+                    <button type="button" className={styles.memoryLink} onClick={onManageMemory}>
+                      {t.chatManageMemory}
+                    </button>
+                  )}
+                </div>
+              )}
               {msg.elements && msg.elements.length > 0 && (
                 <div className={styles.elements} data-testid="chat-elements">
                   {renderElements(msg.elements, registry)}

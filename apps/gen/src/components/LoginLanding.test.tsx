@@ -117,12 +117,19 @@ describe("LoginLanding", () => {
     expect(signIn).toHaveBeenCalledTimes(2);
   });
 
-  it("scopes the transacting vibe to the auth surface", () => {
+  it("scopes the transacting vibe to main content, keeping site chrome outside it", () => {
     render(<LoginLanding />);
     const provider = screen.getByTestId("rialto-provider");
     expect(provider.getAttribute("data-vibe")).toBe("transacting");
     // Inherits the ambient theme instead of resetting it.
     expect(provider.getAttribute("data-theme")).toBe("light");
+
+    const main = screen.getByRole("main");
+    const nav = screen.getByRole("navigation");
+    const footer = screen.getByRole("contentinfo");
+    expect(provider.contains(main)).toBe(true);
+    expect(provider.contains(nav)).toBe(false);
+    expect(provider.contains(footer)).toBe(false);
   });
 
   it("keeps a correct heading hierarchy (no heading above h1, section headings at h2)", () => {

@@ -898,6 +898,25 @@
       "carpet": "Carpet",
       "tile": "Tile",
       "marble": "Marble"
+    },
+    "combinations": {
+      "title": "Table combinations",
+      "empty": "No joinable table combinations yet.",
+      "active": "Active",
+      "inactive": "Inactive",
+      "summary": "{{tables}} ({{min}}–{{max}} guests)",
+      "enable": "Enable",
+      "disable": "Disable",
+      "delete": "Delete",
+      "nameLabel": "Combination name",
+      "tablesLabel": "Tables to combine",
+      "minSeats": "Min guests",
+      "maxSeats": "Max guests",
+      "add": "Add combination",
+      "nameRequired": "Enter a combination name.",
+      "minTablesError": "Select at least two tables to combine.",
+      "seatRangeError": "Min guests must be at least 1 and no greater than max guests.",
+      "save": "Save combination"
     }
   },
   "localePicker": {
@@ -4997,6 +5016,20 @@
       "copyFailed": "Couldn't copy. Select the token and copy it by hand.",
       "done": "Done",
       "limitReached": "You have reached the limit of active tokens. Revoke one to create another."
+    },
+    "memory": {
+      "title": "Chat memory",
+      "description": "Notes the assistant remembers for you at this venue. Turn on Incognito in chat to pause memory and history for a session.",
+      "empty": "No saved memory notes yet.",
+      "addLabel": "Add a memory note",
+      "add": "Save note",
+      "editLabel": "Edit memory note",
+      "edit": "Edit",
+      "save": "Save",
+      "cancel": "Cancel",
+      "delete": "Delete",
+      "deleteTitle": "Delete memory note?",
+      "deleteDescription": "The assistant will no longer use this note in future chats."
     },
     "autonomy": {
       "title": "Assistant autonomy",

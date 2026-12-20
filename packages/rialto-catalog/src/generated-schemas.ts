@@ -94,6 +94,7 @@ export const generatedSchemas = {
     storageKey: z.string().optional(),
     contextLabel: z.string().optional(),
     voiceInput: z.boolean().optional(),
+    incognito: z.boolean().optional(),
   }),
   Checkbox: z.object({
     label: z.string().max(80).optional(),

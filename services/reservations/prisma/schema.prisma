@@ -165,6 +165,8 @@ model Venue {
   eventProposals            EventProposal[]
   timeWaitlistEntries       TimeWaitlistEntry[]
   slotAlerts                SlotAlert[]
+  tableCombinations         TableCombination[]
+  tableCombinationMembers   TableCombinationMember[]
   /// Per-venue compare-and-set counter for availability config saves (ADR-030).
   availabilityVersion       Int               @default(0) @map("availability_version")
   /// Host "stop all online bookings" switch.
@@ -296,11 +298,12 @@ model Table {
   floorPlan     FloorPlan?        @relation(fields: [floorPlanId], references: [id])
   sectionId     String?           @map("section_id")
   section       FloorPlanSection? @relation(fields: [sectionId], references: [id], onDelete: SetNull)
-  shapeMetadata     Json?             @map("shape_metadata")
-  features          String[]          @default([])
-  upgradeFeeCents   Int?              @map("upgrade_fee_cents")
-  minimumSpendCents Int?              @map("minimum_spend_cents")
-  dateRuleTables    DateRuleTable[]
+  shapeMetadata      Json?                    @map("shape_metadata")
+  features           String[]                 @default([])
+  upgradeFeeCents    Int?                     @map("upgrade_fee_cents")
+  minimumSpendCents  Int?                     @map("minimum_spend_cents")
+  dateRuleTables     DateRuleTable[]
+  combinationMembers TableCombinationMember[]
   createdAt     DateTime          @default(now()) @map("created_at")
   updatedAt     DateTime          @updatedAt @map("updated_at")
   reservations  Reservation[]
@@ -400,6 +403,8 @@ model Reservation {
   /// Booking channel attribution (#12879): direct, embed, qr, waitlist_backfill, win_back,
   /// regulars_club, event_proposal, staff. NULL for legacy rows.
   source             String?
+  combinationId      String?            @map("combination_id")
+  combination        TableCombination?  @relation(fields: [combinationId], references: [id], onDelete: SetNull)
   closureOutcomes       ClosureOutcome[] @relation("ClosureOutcomeReservation")
   rebookedFromOutcomes   ClosureOutcome[] @relation("ClosureOutcomeRebooked")
   createdAt         DateTime           @default(now()) @map("created_at")
@@ -411,6 +416,7 @@ model Reservation {
   @@index([venueId, date])
   @@index([guestId])
   @@index([eventId])
+  @@index([combinationId])
   @@map("reservations")
 }
 
@@ -618,14 +624,57 @@ model ReservationHold {
   createdAt DateTime @default(now()) @map("created_at")
   /// Made past the public booking window on a verified member token (#9625); confirm re-checks the member.
   memberWindow Boolean @default(false) @map("member_window")
+  combinationId String?           @map("combination_id")
+  combination   TableCombination? @relation(fields: [combinationId], references: [id], onDelete: SetNull)
   /// Snapshotted table upgrade fee in cents when a guest explicitly chose a priced table; null for "Any table" (#12876).
   upgradeFeeCents Int? @map("upgrade_fee_cents")
 
   @@index([venueId, date])
   @@index([tableId, date])
+  @@index([combinationId])
   @@index([expiresAt])
   @@index([sessionId])
   @@map("reservation_holds")
+}
+
+/// Named joinable table group configured by a venue manager (#10483).
+/// Venue-scoped with ENABLE + FORCE RLS (ADR-026).
+model TableCombination {
+  id           String                   @id @default(cuid())
+  venueId      String                   @map("venue_id")
+  venue        Venue                    @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  name         String
+  minSeats     Int                      @map("min_seats")
+  maxSeats     Int                      @map("max_seats")
+  isActive     Boolean                  @default(true) @map("is_active")
+  members      TableCombinationMember[]
+  reservations Reservation[]
+  holds        ReservationHold[]
+  createdAt    DateTime                 @default(now()) @map("created_at")
+  updatedAt    DateTime                 @updatedAt @map("updated_at")
+
+  @@unique([venueId, name])
+  @@index([venueId])
+  @@index([venueId, isActive])
+  @@map("table_combinations")
+}
+
+/// Join table linking a TableCombination to its constituent Tables (#10483).
+/// Venue-scoped with ENABLE + FORCE RLS (ADR-026).
+model TableCombinationMember {
+  id            String           @id @default(cuid())
+  venueId       String           @map("venue_id")
+  venue         Venue            @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  combinationId String           @map("combination_id")
+  combination   TableCombination @relation(fields: [combinationId], references: [id], onDelete: Cascade)
+  tableId       String           @map("table_id")
+  table         Table            @relation(fields: [tableId], references: [id], onDelete: Cascade)
+
+  @@unique([combinationId, tableId])
+  @@index([venueId])
+  @@index([combinationId])
+  @@index([tableId])
+  @@map("table_combination_members")
 }
 
 /// Fine-grained operator ↔ venue authorization (ADR-020). Keyed to the Auth0

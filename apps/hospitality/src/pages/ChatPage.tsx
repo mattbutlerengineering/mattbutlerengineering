@@ -1,4 +1,5 @@
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
+import { useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "@mbe/auth/react";
 import { ChatPanel } from "@mattbutlerengineering/rialto";
@@ -29,6 +30,8 @@ const NOOP = () => {};
 export function ChatPage() {
   const { accessToken } = useAuth();
   const { t } = useTranslation();
+  const navigate = useNavigate();
+  const [incognito, setIncognito] = useState(false);
   const requestContext = useChatRequestContext();
   const suggestions = useChatSuggestions();
   const describeAction = useDescribeChatAction();
@@ -40,6 +43,7 @@ export function ChatPage() {
   const { handoffDraft, onHandoff } = useChatHandoffPanel();
 
   const getAccessToken = useCallback(() => accessToken, [accessToken]);
+  const handleManageMemory = useCallback(() => navigate("/settings#chat-memory"), [navigate]);
 
   return (
     <div className={styles.container}>
@@ -48,7 +52,7 @@ export function ChatPage() {
       {/* The panel remounts when its key changes: wait, so nothing typed before is lost. */}
       {storageKey ? (
         <ChatPanel
-          key={storageKey}
+          key={incognito ? `${storageKey}:incognito` : storageKey}
           storageKey={storageKey}
           remote={remote}
           standalone
@@ -68,6 +72,9 @@ export function ChatPage() {
           voiceInput
           handoffDraft={handoffDraft}
           onHandoff={onHandoff}
+          incognito={incognito}
+          onIncognitoChange={setIncognito}
+          onManageMemory={handleManageMemory}
         />
       ) : (
         <LoadingPage />

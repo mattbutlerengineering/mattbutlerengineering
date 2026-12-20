@@ -130,6 +130,7 @@ describe("moveReservationToHold", () => {
       startTime: hold.startTime,
       endTime: hold.endTime,
       tableId: "table-2",
+      combinationId: null,
       partySize: 4,
     });
     expect(arg.data).not.toHaveProperty("status");
@@ -157,7 +158,10 @@ describe("moveReservationToHold", () => {
 
     await moveReservationToHold(input);
 
-    expect(tx.reservation.findFirst.mock.calls[0]![0].where.tableId).toBe("table-2");
+    expect(tx.reservation.findFirst.mock.calls[0]![0].where.OR).toEqual([
+      { tableId: "table-2" },
+      { combination: { members: { some: { tableId: "table-2" } } } },
+    ]);
     expect(tx.reservation.findFirst.mock.calls[0]![0].where.id).toEqual({ not: "res-1" });
     expect(tx.reservationHold.findFirst.mock.calls[0]![0].where.id).toEqual({ not: "hold-1" });
   });
