@@ -59,6 +59,20 @@ export function buildVenueBookUrl(baseUrl: string, venueSlug: string, source?: s
 }
 
 /**
+ * Claim link for a cancellation backfill slot alert (#12877): the venue's short booking page
+ * (`/v/:venueSlug?claim=<token>`). Mirrors {@link buildMemberUrl}'s `/hospitality` vs root split.
+ */
+export function buildSlotAlertClaimUrl(
+  baseUrl: string,
+  venueSlug: string,
+  claimToken: string
+): string {
+  const origin = baseUrl.replace(/\/+$/, "");
+  const prefix = managePathFor(origin) === EAT_SHEET_MANAGE_PATH ? "" : "/hospitality";
+  return `${origin}${prefix}/v/${encodeURIComponent(venueSlug)}?claim=${encodeURIComponent(claimToken)}`;
+}
+
+/**
  * The only place a guest manage link is built. `baseUrl` is the web origin
  * (MANAGE_BASE_URL, or eat-sheet.com's own origin for a booking made there);
  * `rebook` is an optional slot id for one-tap rebooking.

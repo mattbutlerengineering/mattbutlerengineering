@@ -19,6 +19,12 @@ import type { CancelInitiator } from "../transitions/ports.js";
 export interface CancelReservationDeps {
   logger: FastifyBaseLogger;
   deposits: DepositService;
+  /**
+   * Best-effort automated cancellation backfill hook (#12877). Runs only after
+   * the reservation is committed as CANCELLED; failures are logged and never
+   * fail the cancellation.
+   */
+  onCancelledBackfill?: (reservation: Reservation) => Promise<unknown>;
 }
 
 /**
@@ -499,6 +505,20 @@ export async function cancelReservationWithDeposit(
       });
     } catch (err) {
       deps.logger.warn({ err, reservationId: reservation.id }, "Could not revoke party invites");
+    }
+
+    // Automated cancellation backfill (#12877): notify the earliest matching
+    // date-specific SlotAlert subscriber with a 15-minute pre-held claim link.
+    // Best effort: never fail a committed cancellation if backfill throws.
+    if (deps.onCancelledBackfill) {
+      try {
+        await deps.onCancelledBackfill(updated);
+      } catch (err) {
+        deps.logger.warn(
+          { err, reservationId: reservation.id, venueId: reservation.venueId },
+          "Could not run slot-alert cancellation backfill"
+        );
+      }
     }
   }
 

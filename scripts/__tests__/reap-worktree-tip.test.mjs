@@ -52,6 +52,12 @@ describe.each(["agent-abc", "hand-made"])("decideWorktreeReap tip check: %s", (l
     expect(decideWorktreeReap({ ...worktree, tipOid: MERGED_OID }).eligible).toBe(true);
   });
 
+  test("reaps when the tip is an ancestor of a merged PR head (e.g. GitHub update-branch)", () => {
+    expect(
+      decideWorktreeReap({ ...worktree, tipOid: LATER_OID, tipInMergedHead: true }).eligible
+    ).toBe(true);
+  });
+
   test("retains when the tip moved past the merged head", () => {
     expect(decideWorktreeReap({ ...worktree, tipOid: LATER_OID })).toEqual(RETAINED);
   });
