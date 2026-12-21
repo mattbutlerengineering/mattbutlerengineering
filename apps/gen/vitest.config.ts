@@ -11,6 +11,8 @@ export default defineVitestConfig({
   // near zero in a fresh VM context (#10566), so it stays on the default pool.
   domPool: "vmThreads",
   domPoolExclude: ["src/components/PromptBar.test.tsx"],
+  // Reuse node workers across pure-node test files (matches hospitality/rialto-web/marketing).
+  nodeIsolate: false,
   coverage: {
     include: ["src/**/*.ts", "src/**/*.tsx"],
     exclude: ["src/**/*.test.{ts,tsx}", "src/main.tsx"],
@@ -34,6 +36,7 @@ export default defineVitestConfig({
     },
     test: {
       maxWorkers: 6,
+      server: { deps: { external: [/^@mbe\/types($|\/)/, /\/packages\/types\/dist\//] } },
       css: {
         modules: {
           classNameStrategy: "non-scoped",
