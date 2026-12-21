@@ -75,4 +75,33 @@ describe("createDefaultWaitlistNotifier wiring", () => {
 
     expect(sendWaitlistPositionUpdate).not.toHaveBeenCalled();
   });
+
+  it("sends no position-update SMS when table-ready SMS fails and the party is reverted (#12989)", async () => {
+    const sendWaitlistPositionUpdate = vi.fn().mockResolvedValue(undefined);
+    const sendWaitlistTableReady = vi.fn().mockRejectedValue(new Error("twilio down"));
+    markNotified.mockImplementation(async (_id: string, onImproved: (c: unknown[]) => void) => {
+      onImproved([
+        {
+          id: "b",
+          venueId: "venue-1",
+          guestPhone: "+2",
+          guestName: "B",
+          previousPosition: 2,
+          newPosition: 1,
+          estimatedWaitMinutes: 10,
+        },
+      ]);
+      return { id: "a" };
+    });
+    const notifier = createDefaultWaitlistNotifier({
+      smsAdapter: { sendWaitlistPositionUpdate, sendWaitlistTableReady },
+      scheduler: { schedule: vi.fn().mockResolvedValue("job") },
+    } as never);
+
+    await expect(
+      notifier.notifyTableReady({ id: "a", guestPhone: "+1", guestName: "A", venueId: "venue-1" })
+    ).rejects.toMatchObject({ code: "sms-delivery-failed" });
+
+    expect(sendWaitlistPositionUpdate).not.toHaveBeenCalled();
+  });
 });

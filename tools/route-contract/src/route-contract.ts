@@ -16,7 +16,7 @@
  * which is the condition this run exists to end.
  */
 import { bootFastifyOwners, FASTIFY_OWNERS } from "./fastify-owners.js";
-import type { FastifyOwner } from "./fastify-owners.js";
+import type { FastifyOwner, FastifyOwnerTables } from "./fastify-owners.js";
 import { createEdgeOwner, EDGE_TERMINAL_PATHS } from "./edge-owner.js";
 import { driveClient } from "./client-inventory.js";
 import type { ClientInventory } from "./client-inventory.js";
@@ -49,9 +49,12 @@ export interface RouteContractReport {
  * Fastify apps down again. Everything happens in one process, in one test run;
  * nothing settles later.
  */
-export async function buildRouteContractReport(): Promise<RouteContractReport> {
+export async function buildRouteContractReport(options?: {
+  fastify?: FastifyOwnerTables;
+}): Promise<RouteContractReport> {
   const inventory = await driveClient();
-  const fastify = await bootFastifyOwners();
+  const ownsFastify = options?.fastify === undefined;
+  const fastify = options?.fastify ?? (await bootFastifyOwners());
   const edge = createEdgeOwner();
 
   try {
@@ -84,7 +87,9 @@ export async function buildRouteContractReport(): Promise<RouteContractReport> {
       openApiDocuments,
     };
   } finally {
-    await fastify.close();
+    if (ownsFastify) {
+      await fastify.close();
+    }
   }
 }
 
@@ -153,7 +158,116 @@ export function vacuityInputFromReport(report: RouteContractReport): VacuityInpu
  * when it is guarded, and the list only grows. Every listed domain is owned by
  * the reservations service today.
  */
-export const PARITY_DOMAINS = ["guests"] as const;
+/**
+ * Sub-client domains whose body / query / response schemas are compared with
+ * the owning route's. Every `reservations`-owned sub-client using
+ * `ApiClient.call` (plus `holds`, `publicVenue`, and `venueGroups`) is listed
+ * here so CI guards body, query, and response parity going forward.
+ *
+ * Fully clean (zero allowlist entries): `accessTokens`, `briefing`, `deposits`,
+ * `floorPlanSections`, `floorPlans`, `guests`, `menus`, `tableCombinations`,
+ * `tables`, `venueGroups`, `venueTeam`.
+ */
+export const PARITY_DOMAINS = [
+  "accessTokens",
+  "availability",
+  "briefing",
+  "deposits",
+  "floorPlanSections",
+  "floorPlans",
+  "guests",
+  "holds",
+  "menus",
+  "publicVenue",
+  "reservations",
+  "tableCombinations",
+  "tables",
+  "venueGroups",
+  "venueTeam",
+  "venues",
+  "waitlist",
+] as const;
+
+/**
+ * Shrinking allowlist of pre-existing parity gaps in partially-migrated
+ * domains (legacy methods not yet calling `ApiClient.call(def, ...)` or
+ * routes not yet registering OpenAPI schemas). Both directions fail the suite:
+ * a new gap fails, and fixing a listed gap requires removing it here.
+ */
+export const PARITY_GAP_ALLOWLIST: readonly string[] = [
+  // availability — legacy read methods not yet on ApiClient.call
+  "availability.getClosedDates query",
+  "availability.getClosedDates response",
+  "availability.getDates query",
+  "availability.getDates response",
+  "availability.getPublicFloorPlanPeek response",
+  "availability.getPublicSections response",
+  "availability.getPublicTableMap query",
+  "availability.getPublicTableMap response",
+  "availability.getTimeSlots query",
+  "availability.getTimeSlots response",
+  "availability.getTimeSlotsForVenue query",
+  "availability.getTimeSlotsForVenue response",
+  "availability.getVenueAvailability query",
+  "availability.getVenueAvailability response",
+  "availability.goldenHour query",
+  // holds — legacy methods not yet on ApiClient.call
+  "holds.confirmForVenue body",
+  "holds.createForVenue body",
+  // publicVenue — legacy methods / un-schematized public routes
+  "publicVenue.claimSlotAlert body",
+  "publicVenue.claimSlotAlert response",
+  "publicVenue.claimTimeWaitlist body",
+  "publicVenue.createSlotAlert body",
+  "publicVenue.createSlotAlert response",
+  "publicVenue.depositIntent body",
+  "publicVenue.depositIntent response",
+  "publicVenue.joinTimeWaitlist body",
+  "publicVenue.joinTimeWaitlist response",
+  "publicVenue.joinWaitlist body",
+  "publicVenue.leaveTimeWaitlist body",
+  "publicVenue.memberStatus response",
+  "publicVenue.recognizeGuest query",
+  "publicVenue.timeWaitlistEligibility query",
+  "publicVenue.timeWaitlistEligibility response",
+  "publicVenue.timeWaitlistStatus query",
+  "publicVenue.timeWaitlistStatus response",
+  "publicVenue.waitlistEstimate query",
+  // reservations — legacy methods / un-schematized public routes
+  "reservations.acceptProposal response",
+  "reservations.cancelManaged body",
+  "reservations.cancelWithReason body",
+  "reservations.cancelWithReason response",
+  "reservations.create body",
+  "reservations.createManagedInvite response",
+  "reservations.declineProposal body",
+  "reservations.declineProposal response",
+  "reservations.getInvite response",
+  "reservations.getManagedInviteSummary response",
+  "reservations.getProposal response",
+  "reservations.list query",
+  "reservations.manageReservation response",
+  "reservations.markNoShow body",
+  "reservations.me query",
+  "reservations.modifyManaged body",
+  "reservations.modifyManaged response",
+  "reservations.rebookManaged body",
+  "reservations.rebookManaged response",
+  "reservations.rsvpInvite body",
+  "reservations.rsvpInvite response",
+  "reservations.signalManaged body",
+  "reservations.signalManaged response",
+  "reservations.update body",
+  "reservations.update response",
+  "reservations.walkIn body",
+  // venues — legacy methods not yet on ApiClient.call
+  "venues.create body",
+  "venues.list query",
+  "venues.update body",
+  // waitlist — legacy time-based method (all 7 core waitlist methods are clean)
+  "waitlist.listTimeBased query",
+  "waitlist.listTimeBased response",
+];
 
 const PARITY_OWNER: FastifyOwner = "reservations";
 

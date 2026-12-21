@@ -325,6 +325,15 @@ export function runAllChecks(checks, runCheck) {
 }
 
 /**
+ * Long-pole checks dispatched first by `runAllChecksParallel` (Longest
+ * Processing Time first): `boundaries` (depcruise, ~13.5s on CI) sat at index
+ * 49 of 61, leaving 7 workers idle at the tail after all fast checks finished.
+ * Starting these at t=0 overlaps the fast checks inside their window while
+ * preserving `REPO_AUDIT_CHECKS` result ordering.
+ */
+export const PRIORITY_CHECKS = ["boundaries", "prettier"];
+
+/**
  * Same contract as `runAllChecks`, but runs up to `concurrency` checks at
  * once instead of one at a time (#11822: the checks are independent — see
  * this file's top comment — so nothing needs the previous check's process to
@@ -334,15 +343,30 @@ export function runAllChecks(checks, runCheck) {
  * @param {ReadonlyArray<{ name: string, command: string, args: string[] }>} checks
  * @param {(check: { name: string, command: string, args: string[] }) => Promise<{ ok: boolean, detail?: string }>} runCheckAsync
  * @param {number} concurrency
+ * @param {ReadonlyArray<string>} [priorityNames]
  * @returns {Promise<{ name: string, ok: boolean, detail: string, blocked?: true, unverified?: true }[]>}
  */
-export async function runAllChecksParallel(checks, runCheckAsync, concurrency = checks.length) {
+export async function runAllChecksParallel(
+  checks,
+  runCheckAsync,
+  concurrency = checks.length,
+  priorityNames = []
+) {
   const results = new Array(checks.length);
+  const prioritySet = new Set(priorityNames);
+  const dispatchOrder = [];
+  for (let i = 0; i < checks.length; i++) {
+    if (prioritySet.has(checks[i].name)) dispatchOrder.push(i);
+  }
+  for (let i = 0; i < checks.length; i++) {
+    if (!prioritySet.has(checks[i].name)) dispatchOrder.push(i);
+  }
+
   let next = 0;
 
   async function worker() {
-    while (next < checks.length) {
-      const i = next++;
+    while (next < dispatchOrder.length) {
+      const i = dispatchOrder[next++];
       const check = checks[i];
       try {
         results[i] = classifyResult(check, await runCheckAsync(check));
@@ -447,7 +471,12 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   // core count still overlaps usefully; capped well below 37 to avoid
   // thrashing a small runner.
   const concurrency = Math.min(REPO_AUDIT_CHECKS.length, Math.max(4, os.cpus().length * 2));
-  const results = await runAllChecksParallel(REPO_AUDIT_CHECKS, spawnCheckAsync, concurrency);
+  const results = await runAllChecksParallel(
+    REPO_AUDIT_CHECKS,
+    spawnCheckAsync,
+    concurrency,
+    PRIORITY_CHECKS
+  );
   process.stdout.write(`\n${formatSummary(results)}\n`);
   process.exit(exitCodeFor(results));
 }

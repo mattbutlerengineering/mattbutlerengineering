@@ -14,11 +14,13 @@ import type {
   Reservation,
   PublicReservationSource,
   AvailabilityConfigState,
+  AvailabilityConfigV2State,
   AvailabilityConfigSaveResult,
   AvailabilityChangesPage,
   AvailabilityChangesQuery,
   AvailabilityDaySummary,
   ClosureAlongside,
+  ClosureAlongsideV2,
   ClosureImpact,
   ClosureNoticePreview,
   ClosureNoticePreviewBody,
@@ -26,9 +28,12 @@ import type {
   ClosuresResult,
   ClosureSummary,
   ClosureCallListEntry,
+  ClosureTargetV2,
   RetryRefundsResult,
   CreateClosureBodySchema,
   CreateClosuresBodySchema,
+  CreateClosureV2BodySchema,
+  CreateClosuresV2BodySchema,
   DateRule,
   ReopenResult,
   ReopenSeen,
@@ -40,8 +45,10 @@ import type {
   WalkQuery,
   WalkResult,
   PreviewAvailabilityBody,
+  PreviewAvailabilityV2Body,
   PreviewResult,
   PutAvailabilityConfigBodySchema,
+  PutAvailabilityConfigV2BodySchema,
   HolidayDecision,
   HolidayDecisionKind,
 } from "@mbe/types";
@@ -76,11 +83,20 @@ export interface GetDatesParams {
 /** What `saveConfig` sends; `scopeConflicts` defaults to `keep`. */
 export type SaveAvailabilityConfigRequest = z.input<typeof PutAvailabilityConfigBodySchema>;
 
+/** What `saveConfigV2` sends. */
+export type SaveAvailabilityConfigV2Request = z.input<typeof PutAvailabilityConfigV2BodySchema>;
+
 /** What `createClosure` sends; `decisions` defaults to none. */
 export type CreateClosureRequest = z.input<typeof CreateClosureBodySchema>;
 
+/** What `createClosureV2` sends; `decisions` defaults to none. */
+export type CreateClosureV2Request = z.input<typeof CreateClosureV2BodySchema>;
+
 /** What `createClosures` sends; each item's `decisions` defaults to none. */
 export type CreateClosuresRequest = z.input<typeof CreateClosuresBodySchema>;
+
+/** What `createClosuresV2` sends; each item's `decisions` defaults to none. */
+export type CreateClosuresV2Request = z.input<typeof CreateClosuresV2BodySchema>;
 
 /** What `setTonight` sends; `decisions` defaults to none. */
 export type SetTonightRequest = z.input<typeof SetTonightBodySchema>;
@@ -554,6 +570,99 @@ export class AvailabilityClient {
       params: { id: venueId },
       body,
     });
+    return response.data;
+  }
+
+  // ── ADR-041 V2 endpoints (Stage 4/5, #12838 / #12839) ────────────────────
+
+  /** A venue's V2 folded availability config and the `version` a save must send back. */
+  async getConfigV2(venueId: string): Promise<AvailabilityConfigV2State> {
+    const response = await this.client.call(availabilityConfigEndpoints.getConfigV2, {
+      params: { id: venueId },
+    });
+    return response.data;
+  }
+
+  /** Save V2 availability config changes with compare-and-set on `expectedVersion`. */
+  async saveConfigV2(
+    venueId: string,
+    body: SaveAvailabilityConfigV2Request
+  ): Promise<AvailabilityConfigSaveResult> {
+    const response = await this.client.call(availabilityConfigEndpoints.putConfigV2, {
+      params: { id: venueId },
+      body,
+    });
+    return response.data;
+  }
+
+  /** Read-only preview of an unsaved V2 availability draft. */
+  async previewConfigV2(venueId: string, body: PreviewAvailabilityV2Body): Promise<PreviewResult> {
+    const response = await this.client.call(
+      availabilityConfigEndpoints.previewAvailabilityV2,
+      { params: { id: venueId }, body },
+      { idempotentRetry: true }
+    );
+    return response.data;
+  }
+
+  /** Read-only impact preview for a draft V2 DateException or AvailabilityBlock. */
+  async getClosureImpactV2(
+    venueId: string,
+    target: ClosureTargetV2,
+    alongside?: ClosureAlongsideV2
+  ): Promise<ClosureImpact> {
+    const response = await this.client.call(availabilityConfigEndpoints.closureImpactV2, {
+      params: { id: venueId },
+      body: alongside ? { target, alongside } : { target },
+    });
+    return response.data;
+  }
+
+  /** Saves a V2 DateException or AvailabilityBlock with Step 2 decisions and Idempotency-Key. */
+  async createClosureV2(
+    venueId: string,
+    body: CreateClosureV2Request,
+    idempotencyKey: string
+  ): Promise<ClosureResult> {
+    const response = await this.client.call(
+      availabilityConfigEndpoints.createClosureV2,
+      { params: { id: venueId }, body },
+      { headers: { "Idempotency-Key": idempotencyKey }, idempotentRetry: true }
+    );
+    return response.data;
+  }
+
+  /** Saves several V2 date exceptions or blocks in one transaction. */
+  async createClosuresV2(
+    venueId: string,
+    body: CreateClosuresV2Request,
+    idempotencyKey: string
+  ): Promise<ClosuresResult> {
+    const response = await this.client.call(
+      availabilityConfigEndpoints.createClosuresV2,
+      { params: { id: venueId }, body },
+      { headers: { "Idempotency-Key": idempotencyKey }, idempotentRetry: true }
+    );
+    return response.data;
+  }
+
+  /** Reopens a V2 DateException or AvailabilityBlock; optional `seen` guards concurrent edits. */
+  async reopenClosureV2(
+    venueId: string,
+    ruleId: string,
+    tellCancelledGuests: boolean,
+    override?: PerRequestOptions,
+    seen?: ClosureTargetV2,
+    date?: string
+  ): Promise<ReopenResult> {
+    const response = await this.client.call(
+      availabilityConfigEndpoints.reopenClosureV2,
+      {
+        params: { id: venueId, ruleId },
+        body: { tellCancelledGuests, ...(seen ? { seen } : {}), ...(date ? { date } : {}) },
+      },
+      override
+    );
     return response.data;
   }
 }

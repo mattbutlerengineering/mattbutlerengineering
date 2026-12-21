@@ -81,7 +81,7 @@ function readAllTaskInputsSnapshot() {
   delete env.TURBO_TEAM;
   const stdout = execFileSync(
     TURBO_BIN,
-    ["run", "build", "lint", "typecheck", "test", "test:coverage", "--dry-run=json"],
+    ["run", "build", "size:check", "lint", "typecheck", "test", "test:coverage", "--dry-run=json"],
     { cwd: ROOT, encoding: "utf8", env, maxBuffer: 256 * 1024 * 1024 }
   );
   const parsed = JSON.parse(stdout);
@@ -91,7 +91,9 @@ function readAllTaskInputsSnapshot() {
   );
   const hashesByTaskId = Object.fromEntries(parsed.tasks.map((t) => [t.taskId, t.hash]));
   allTaskInputsCache = {
-    tasks: parsed.tasks.map((t) => ({ taskId: t.taskId, inputs: Object.keys(t.inputs ?? {}) })),
+    tasks: parsed.tasks
+      .filter((t) => !t.taskId.endsWith("#size:check"))
+      .map((t) => ({ taskId: t.taskId, inputs: Object.keys(t.inputs ?? {}) })),
     byTaskId,
     hashesByTaskId,
     globalFiles: Object.keys(parsed.globalCacheInputs?.files ?? {}),
@@ -360,11 +362,64 @@ const PACKAGE_SOURCE_BATCHES = {
 const UNREAD_SPEC = join(ROOT, "apps/hospitality/e2e/rehearsal.spec.ts");
 const HOSPITALITY_E2E_CHECK = "scripts/check-hospitality-e2e-specs.mjs";
 
+const CONFIG_COVERAGE_PROBE = join(ROOT, "packages/config/coverage/turbo-input-probe.css");
+// Stands in for @mbe/config's own coverage-final.json, written by a
+// concurrent `test:coverage` task into this same directory on CI's "rest"
+// leg (ci.yml runs `turbo test:coverage` over several packages' tasks in
+// one invocation). Teardown must survive it (#10750 follow-up).
+const CONFIG_COVERAGE_SIBLING = join(ROOT, "packages/config/coverage/sibling-coverage-output.json");
+const MARKETING_GENERATED_PROBE = join(
+  ROOT,
+  `apps/marketing/src/data/generated/turbo-input-probe-${process.pid}.json`
+);
+const MARKETING_WATCHED_TASKS = [
+  "@mbe/marketing#build",
+  "@mbe/marketing#size:check",
+  "@mbe/marketing#lint",
+  "@mbe/marketing#typecheck",
+  "@mbe/scripts#test",
+  "@mbe/scripts#test:coverage",
+];
+
+function marketingAndScriptsDryRun() {
+  const env = { ...process.env, TURBO_TELEMETRY_DISABLED: "1" };
+  delete env.TURBO_TOKEN;
+  delete env.TURBO_TEAM;
+  const stdout = execFileSync(
+    TURBO_BIN,
+    [
+      "run",
+      "build",
+      "size:check",
+      "lint",
+      "typecheck",
+      "test",
+      "test:coverage",
+      "--filter=@mbe/marketing",
+      "--filter=@mbe/scripts",
+      "--dry-run=json",
+    ],
+    { cwd: ROOT, encoding: "utf8", env, maxBuffer: 128 * 1024 * 1024 }
+  );
+  const parsed = JSON.parse(stdout);
+  const tasks = Object.fromEntries(
+    parsed.tasks
+      .filter((t) => MARKETING_WATCHED_TASKS.includes(t.taskId))
+      .map((t) => [t.taskId, { hash: t.hash, inputs: Object.keys(t.inputs ?? {}) }])
+  );
+  return {
+    tasks,
+    globalFiles: Object.keys(parsed.globalCacheInputs?.files ?? {}),
+  };
+}
+
 /**
  * Single-lock snapshot covering unread-doc exclusions, the hospitality
  * Playwright spec exclusion, all 12 real-source probes, all 3 read-doc probes,
- * and the 4 `@mbe/scripts` probes, plus one shared baseline (also seeding
- * `allTaskInputsCache`) and one final A/B/A restore read.
+ * the 4 `@mbe/scripts` probes, the rialto/rialto-plugin build probes, the
+ * app-typecheck probes, and the gitignored runtime-output exclusion probes,
+ * plus one shared baseline (also seeding `allTaskInputsCache`) and one final
+ * A/B/A restore read.
  */
 function readPackageTestProbeSnapshot() {
   const unreadDocTargets = [
@@ -386,10 +441,13 @@ function readPackageTestProbeSnapshot() {
       )
     );
     const unreadDocs = appendProbes(unreadDocTargets, allTestTaskHashes);
-    const leafSources = appendProbes(
-      batchTargets(PACKAGE_SOURCE_BATCHES.leafSources),
-      allTestTaskHashes
+    // `@mbe/rialto-plugin` is a leaf package independent of the 7 leaf apps/services,
+    // so probing its build generator in this same batch saves a dedicated dry-run.
+    const leafSourcesFull = appendProbes(
+      [...batchTargets(PACKAGE_SOURCE_BATCHES.leafSources), RIALTO_PLUGIN_GENERATOR],
+      allBuildAndTestTaskHashes
     );
+    const leafSources = leafSourcesFull;
     const leafReadDocs = appendProbes(
       batchTargets(PACKAGE_SOURCE_BATCHES.leafReadDocs),
       allTestTaskHashes
@@ -418,7 +476,28 @@ function readPackageTestProbeSnapshot() {
     };
     const readBuilds = () => buildHashes(BUILD_PROBE_PACKAGES);
     const rialtoMutated = appendProbe(RIALTO_GENERATOR, readBuilds);
-    const pluginMutated = appendProbe(RIALTO_PLUGIN_GENERATOR, readBuilds);
+    const pluginMutated = {
+      "@mattbutlerengineering/rialto": leafSourcesFull["@mattbutlerengineering/rialto#build"],
+      "@mbe/rialto-plugin": leafSourcesFull["@mbe/rialto-plugin#build"],
+    };
+
+    // Plant both gitignored runtime-output probes (`packages/config/coverage/` and
+    // `apps/marketing/src/data/generated/`) together against the shared `fullBaseline`:
+    // both assert zero hash movement and zero resolved paths, so any leak fails loudly.
+    mkdirSync(dirname(CONFIG_COVERAGE_PROBE), { recursive: true });
+    writeFileSync(CONFIG_COVERAGE_PROBE, "body{color:red}");
+    writeFileSync(CONFIG_COVERAGE_SIBLING, "{}");
+    mkdirSync(dirname(MARKETING_GENERATED_PROBE), { recursive: true });
+    writeFileSync(MARKETING_GENERATED_PROBE, '{"rialtoComponents":238}\n');
+    let runtimeOutputProbe;
+    try {
+      runtimeOutputProbe = marketingAndScriptsDryRun();
+    } finally {
+      rmSync(CONFIG_COVERAGE_PROBE, { force: true });
+      rmSync(MARKETING_GENERATED_PROBE, { force: true });
+    }
+    const configCoverageSiblingSurvived = existsSync(CONFIG_COVERAGE_SIBLING);
+    rmSync(CONFIG_COVERAGE_SIBLING, { force: true });
 
     // Group typecheck probes by index within each independent leaf app so each
     // round mutates <=1 file per app, sharing fullBaseline and restoredFull under
@@ -468,12 +547,18 @@ function readPackageTestProbeSnapshot() {
     };
     return {
       baseline,
+      fullBaseline,
       unreadDocs,
       unreadHospitalitySpec: unreadDocs,
       batches: { leafSources, leafReadDocs, midSources, baseSources },
       scripts,
       builds,
       typecheck,
+      runtimeOutputs: {
+        tasks: runtimeOutputProbe.tasks,
+        globalFiles: runtimeOutputProbe.globalFiles,
+        configCoverageSiblingSurvived,
+      },
       restored,
     };
   });
@@ -701,25 +786,6 @@ describe("@mbe/scripts turbo task hashes see the suite's real inputs", () => {
 });
 
 /**
- * Root `globalCacheInputs.files` resolved from one dry-run (nothing executes,
- * nothing caches). Unlike a task's own `inputs`, `globalDependencies` is an
- * explicit glob with no `$TURBO_DEFAULT$` .gitignore respect, so a path a
- * build/test tool writes under it at runtime gets hashed into EVERY task in
- * the workspace once it exists on disk.
- */
-function globalCacheInputFiles() {
-  const env = { ...process.env, TURBO_TELEMETRY_DISABLED: "1" };
-  delete env.TURBO_TOKEN;
-  delete env.TURBO_TEAM;
-  const stdout = execFileSync(
-    TURBO_BIN,
-    ["run", "test", "--filter=@mbe/scripts", "--dry-run=json"],
-    { cwd: ROOT, encoding: "utf8", env, maxBuffer: 64 * 1024 * 1024 }
-  );
-  return Object.keys(JSON.parse(stdout).globalCacheInputs.files);
-}
-
-/**
  * `packages/config/**` in root `globalDependencies` (turbo.json) is an
  * explicit glob and does not respect `.gitignore` -- the same hole #4644
  * fixed for task-level `inputs` (rule 7's shape, generalised to the global
@@ -732,29 +798,15 @@ function globalCacheInputFiles() {
  * and moves `@mbe/scripts#test`'s hash.
  */
 describe("global dependency inputs ignore paths packages/config writes at runtime", () => {
-  const PLANTED = join(ROOT, "packages/config/coverage/turbo-input-probe.css");
-  // Stands in for @mbe/config's own coverage-final.json, written by a
-  // concurrent `test:coverage` task into this same directory on CI's "rest"
-  // leg (ci.yml runs `turbo test:coverage` over several packages' tasks in
-  // one invocation). Teardown must survive it (#10750 follow-up).
-  const SIBLING = join(ROOT, "packages/config/coverage/sibling-coverage-output.json");
-
   it("resolves no runtime-written packages/config paths into the global hash, without deleting a concurrent writer's output", () => {
-    mkdirSync(dirname(PLANTED), { recursive: true });
-    writeFileSync(PLANTED, "body{color:red}");
-    writeFileSync(SIBLING, "{}");
-    try {
-      const offenders = globalCacheInputFiles().filter(
-        (p) => p.startsWith("packages/config/") && RUNTIME_WRITTEN_PATH.test(p)
-      );
-      expect(offenders).toEqual([]);
-    } finally {
-      rmSync(PLANTED, { force: true });
-    }
-    // The teardown above must remove only the file this test planted, never
+    const { runtimeOutputs } = packageTestProbes();
+    const offenders = runtimeOutputs.globalFiles.filter(
+      (p) => p.startsWith("packages/config/") && RUNTIME_WRITTEN_PATH.test(p)
+    );
+    expect(offenders).toEqual([]);
+    // The teardown must remove only the file the probe planted, never
     // the shared `coverage/` directory `@mbe/config`'s own task writes into.
-    expect(existsSync(SIBLING)).toBe(true);
-    rmSync(SIBLING, { force: true });
+    expect(runtimeOutputs.configCoverageSiblingSurvived).toBe(true);
   });
 
   it("still resolves packages/config's own tracked source into the global hash", () => {
@@ -1183,66 +1235,16 @@ describe.each(MD_INPUT_PACKAGES)("%s test/test:coverage inputs ignore markdown",
  * `@mbe/scripts#{test,test:coverage}`.
  */
 describe("@mbe/marketing build-generated src/data/generated files do not poison task hashes", () => {
-  const PROBE_FILE = join(
-    ROOT,
-    `apps/marketing/src/data/generated/turbo-input-probe-${process.pid}.json`
-  );
-  const WATCHED_TASKS = [
-    "@mbe/marketing#build",
-    "@mbe/marketing#size:check",
-    "@mbe/marketing#lint",
-    "@mbe/marketing#typecheck",
-    "@mbe/scripts#test",
-    "@mbe/scripts#test:coverage",
-  ];
-
-  function marketingAndScriptsDryRun() {
-    const env = { ...process.env, TURBO_TELEMETRY_DISABLED: "1" };
-    delete env.TURBO_TOKEN;
-    delete env.TURBO_TEAM;
-    const stdout = execFileSync(
-      TURBO_BIN,
-      [
-        "run",
-        "build",
-        "size:check",
-        "lint",
-        "typecheck",
-        "test",
-        "test:coverage",
-        "--filter=@mbe/marketing",
-        "--filter=@mbe/scripts",
-        "--dry-run=json",
-      ],
-      { cwd: ROOT, encoding: "utf8", env, maxBuffer: 128 * 1024 * 1024 }
-    );
-    const { tasks } = JSON.parse(stdout);
-    return Object.fromEntries(
-      tasks
-        .filter((t) => WATCHED_TASKS.includes(t.taskId))
-        .map((t) => [t.taskId, { hash: t.hash, inputs: Object.keys(t.inputs ?? {}) }])
-    );
-  }
-
   it(
     "keeps marketing and scripts task hashes identical when src/data/generated/* is created",
     { timeout: 120_000 },
     () => {
-      const { before, after } = withTurboProbeLock(() => {
-        const beforeSnap = marketingAndScriptsDryRun();
-        mkdirSync(dirname(PROBE_FILE), { recursive: true });
-        writeFileSync(PROBE_FILE, '{"rialtoComponents":238}\n');
-        try {
-          const afterSnap = marketingAndScriptsDryRun();
-          return { before: beforeSnap, after: afterSnap };
-        } finally {
-          rmSync(PROBE_FILE, { force: true });
-        }
-      });
+      const { fullBaseline, runtimeOutputs } = packageTestProbes();
+      const after = runtimeOutputs.tasks;
 
-      for (const taskId of WATCHED_TASKS) {
+      for (const taskId of MARKETING_WATCHED_TASKS) {
         expect(after[taskId]?.hash, `${taskId} hash rotated on src/data/generated write`).toBe(
-          before[taskId]?.hash
+          fullBaseline[taskId]
         );
         const offenders = (after[taskId]?.inputs ?? []).filter((p) =>
           p.includes("src/data/generated/")

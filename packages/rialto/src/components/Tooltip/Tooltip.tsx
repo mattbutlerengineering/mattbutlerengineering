@@ -12,7 +12,7 @@ import {
   type ReactNode,
 } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { useMotionPreset } from "../../providers/useMotionPreset";
+import { useMotionPreset, useStaticReducedMotion } from "../../providers/useMotionPreset";
 import { useEscapeKey } from "../../hooks/useEscapeKey";
 import { shiftIntoViewport } from "../../hooks/floating-position";
 import { cn } from "../../utils/class-composer";
@@ -54,6 +54,7 @@ export const Tooltip = forwardRef<HTMLDivElement, TooltipProps>(
     const [open, setOpen] = useState(false);
     const timeoutRef = useRef<ReturnType<typeof setTimeout>>(undefined);
     const { precision, reduced: shouldReduceMotion } = useMotionPreset();
+    const useStatic = useStaticReducedMotion(shouldReduceMotion);
     const tooltipId = useId();
     const bubbleRef = useRef<HTMLDivElement>(null);
 
@@ -151,23 +152,37 @@ export const Tooltip = forwardRef<HTMLDivElement, TooltipProps>(
         onBlur={showOnFocus ? hide : undefined}
       >
         {trigger}
-        <AnimatePresence>
-          {open && (
-            <motion.div
+        {useStatic ? (
+          open ? (
+            <div
               ref={bubbleRef}
               id={tooltipId}
               className={cn(styles.tooltip, styles[placement])}
               role="tooltip"
               style={{ translate: translateMap[placement] }}
-              initial={shouldReduceMotion ? { opacity: 0 } : initial}
-              animate={shouldReduceMotion ? { opacity: 1 } : animate}
-              exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.95 }}
-              transition={precision}
             >
               {content}
-            </motion.div>
-          )}
-        </AnimatePresence>
+            </div>
+          ) : null
+        ) : (
+          <AnimatePresence>
+            {open && (
+              <motion.div
+                ref={bubbleRef}
+                id={tooltipId}
+                className={cn(styles.tooltip, styles[placement])}
+                role="tooltip"
+                style={{ translate: translateMap[placement] }}
+                initial={shouldReduceMotion ? { opacity: 0 } : initial}
+                animate={shouldReduceMotion ? { opacity: 1 } : animate}
+                exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.95 }}
+                transition={precision}
+              >
+                {content}
+              </motion.div>
+            )}
+          </AnimatePresence>
+        )}
       </div>
     );
   }

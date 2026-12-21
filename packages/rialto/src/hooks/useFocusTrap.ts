@@ -14,23 +14,53 @@ export const FOCUSABLE_SELECTOR = [
 ].join(", ");
 
 /**
+ * True when `node` or an ancestor up to (excluding) `panel` has `display: none`.
+ * Results are memoized per `queryTabbable` / `findInitialFocus` scan so shared
+ * ancestors are styled once instead of once per focusable descendant.
+ */
+function hasHiddenDisplay(
+  el: HTMLElement,
+  panel: HTMLElement,
+  cache: Map<HTMLElement, boolean>
+): boolean {
+  const path: HTMLElement[] = [];
+  let hidden = false;
+  for (let node: HTMLElement | null = el; node && node !== panel; node = node.parentElement) {
+    const cached = cache.get(node);
+    if (cached !== undefined) {
+      hidden = cached;
+      break;
+    }
+    path.push(node);
+    if (getComputedStyle(node).display === "none") {
+      hidden = true;
+      break;
+    }
+  }
+  for (const node of path) cache.set(node, hidden);
+  return hidden;
+}
+
+/**
  * True when the element is rendered and reachable: not inside a `hidden` or
  * `inert` subtree and not `display: none` / `visibility: hidden`. Hidden
  * controls match {@link FOCUSABLE_SELECTOR} but swallow `focus()`, which would
  * let a Tab wrap land on nothing and focus escape the panel.
  */
-function isReachable(el: HTMLElement, panel: HTMLElement): boolean {
+function isReachable(
+  el: HTMLElement,
+  panel: HTMLElement,
+  displayCache: Map<HTMLElement, boolean>
+): boolean {
   if (el.closest("[hidden], [inert]")) return false;
   if (getComputedStyle(el).visibility === "hidden") return false;
-  for (let node: HTMLElement | null = el; node && node !== panel; node = node.parentElement) {
-    if (getComputedStyle(node).display === "none") return false;
-  }
-  return true;
+  return !hasHiddenDisplay(el, panel, displayCache);
 }
 
 function queryTabbable(panel: HTMLElement): HTMLElement[] {
+  const displayCache = new Map<HTMLElement, boolean>();
   return Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter((el) =>
-    isReachable(el, panel)
+    isReachable(el, panel, displayCache)
   );
 }
 
@@ -45,14 +75,24 @@ export interface UseFocusTrapOptions {
   initialFocus?: RefObject<HTMLElement | null>;
 }
 
-function resolveInitialFocus(
-  focusable: HTMLElement[],
-  first: HTMLElement | undefined,
+/**
+ * Finds the initial focus target without computing styles for every candidate
+ * in the panel: stops at the first reachable element without
+ * `data-focus-trap-skip-initial`, falling back to the first reachable element.
+ */
+function findInitialFocus(
+  panel: HTMLElement,
   initialFocus?: RefObject<HTMLElement | null>
 ): HTMLElement | undefined {
   if (initialFocus?.current) return initialFocus.current;
-  const defaultTarget = focusable.find((el) => !el.hasAttribute(FOCUS_TRAP_SKIP_INITIAL_ATTR));
-  return defaultTarget ?? first;
+  const displayCache = new Map<HTMLElement, boolean>();
+  let fallback: HTMLElement | undefined;
+  for (const el of panel.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)) {
+    if (!isReachable(el, panel, displayCache)) continue;
+    if (!el.hasAttribute(FOCUS_TRAP_SKIP_INITIAL_ATTR)) return el;
+    fallback ??= el;
+  }
+  return fallback;
 }
 
 /**
@@ -91,8 +131,7 @@ export function useFocusTrap(
     const panel = panelRef.current;
     if (!panel) return;
 
-    const initialCandidates = queryTabbable(panel);
-    resolveInitialFocus(initialCandidates, initialCandidates[0], initialFocus)?.focus();
+    findInitialFocus(panel, initialFocus)?.focus();
 
     activePanels.push(panel);
 

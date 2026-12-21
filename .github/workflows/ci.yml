@@ -427,6 +427,16 @@ jobs:
         # no pipe: a pipe here would mask a failed build (no pipefail default).
         run: pnpm turbo run build --filter='./packages/*' --filter='./services/*' --filter=@mbe/edge-worker
 
+      - name: Prune turbo local cache
+        if: steps.filter.outputs.has_code == 'true'
+        # Bound `.turbo/cache` before actions/cache saves the snapshot: without
+        # GC, the lockfile-independent fallback grew each tarball to ~723 MB
+        # (~8.7 GB across 12 refs), overflowing GitHub's 10 GB cache quota and
+        # evicting per-task `turbogha_*` remote caches (driving Static Checks
+        # from ~2m to 7m+). Pins 100% of HEAD's live turbo hashes first, then
+        # retains newest recent hashes up to 96 MB.
+        run: node scripts/prune-turbo-cache.mjs
+
   # Docs-only PRs skip the entire Build chain (which is where `pnpm repo-audit`
   # runs `prettier --check .`) because it is gated on `has_code == 'true'`, and
   # the push trigger's `paths-ignore` lists `docs/**` / `**.md` so a docs-only
@@ -611,17 +621,12 @@ jobs:
         # and every same-lockfile run behaves exactly as before; only the
         # runs that used to start cold reach the fallback.
         #
-        # Honest bound on growth: the save key still carries the lockfile
-        # hash, so each generation keeps its own ENTRY — but not its own
-        # contents. The first run of a generation now restores the previous
-        # generation's directory and saves the union, and nothing prunes
-        # `.turbo/cache` (turbo has no local-cache GC and no workflow runs
-        # one), so the lockfile change WAS the de facto reset and this
-        # removes it. The directory now grows monotonically, bounded only by
-        # GitHub's 10 GB / 7-day-unused cache LRU and by the restore and save
-        # steps' own runtime (2-3s each at present, worth watching). If that
-        # becomes the cost, add an epoch to the fallback prefix so the chain
-        # resets on a schedule; tracked on the #10009 ledger.
+        # Bound on growth: `prepare` runs `node scripts/prune-turbo-cache.mjs`
+        # after building library packages, pinning 100% of HEAD's live task
+        # hashes from `turbo --dry-run=json` and trimming dead historical
+        # hashes to a 96 MB cap before `actions/cache` saves the tarball. That
+        # keeps total repo cache well under GitHub's 10 GB LRU quota so
+        # per-task `turbogha_*` remote caches are not evicted.
         #
         # Staleness is impossible either way: `.turbo/cache` is content-
         # addressed by turbo's own task hash, and turbo replays an entry only
@@ -1045,12 +1050,17 @@ jobs:
         # Single manifest-driven staleness check (scripts/regen-manifest.mjs is
         # the source of truth), replacing five separate regenerate+git-diff
         # stanzas: registry.json, dep-graph.json, generated-schemas.ts,
-        # and dependency-graph.md. `pnpm regen` regenerates every committed
-        # artifact; `pnpm regen --check` then fails if any drifted, naming the
-        # stale artifact and the exact fix command. Add new artifacts to the
-        # manifest, not here.
+        # and dependency-graph.md. On pull requests, scope regeneration to
+        # families whose inputs or outputs changed since origin/main (failing
+        # closed to all families if git diff errors), saving ~10s of untouched
+        # rialto-registry TS introspection; push to main still regenerates all
+        # families. `pnpm regen --check` always verifies every committed output.
         run: |
-          pnpm regen
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            pnpm regen --changed-since origin/main
+          else
+            pnpm regen
+          fi
           pnpm regen --check
 
       - name: Check bundle size budgets

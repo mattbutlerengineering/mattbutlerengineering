@@ -76,11 +76,21 @@ function unifyNullable(schema: JsonSchema): JsonSchema {
   return schema;
 }
 
+/** OpenAPI 3.0 has no `const`; `@fastify/swagger` rewrites `{ const: x }` to `{ enum: [x] }`. */
+function unifyConst(schema: JsonSchema): JsonSchema {
+  if ("const" in schema) {
+    const { const: value, ...rest } = schema;
+    return { ...rest, enum: [value] };
+  }
+  return schema;
+}
+
 /**
  * Canonical form for comparison: refs resolved, documentation dropped,
- * nullable spelled one way, `required` sorted — and dropped on the response
- * side, where routes never declare it (the OpenAPI constraint keeps it that
- * way, and emitting it would make fast-json-stringify 500 on a missing field).
+ * nullable and `const` spelled one way, `required` sorted — and dropped on
+ * the response side, where routes never declare it (the OpenAPI constraint
+ * keeps it that way, and emitting it would make fast-json-stringify 500 on a
+ * missing field).
  */
 export function normalize(schema: unknown, facet: Facet, refs: RefTable, depth = 0): unknown {
   if (Array.isArray(schema)) return schema.map((item) => normalize(item, facet, refs, depth));
@@ -92,7 +102,7 @@ export function normalize(schema: unknown, facet: Facet, refs: RefTable, depth =
     return normalize(target, facet, refs, depth + 1);
   }
 
-  const unified = unifyNullable(schema);
+  const unified = unifyConst(unifyNullable(schema));
   const result: JsonSchema = {};
   for (const [key, value] of Object.entries(unified)) {
     if (DOC_KEYS.has(key) || STRIPPED_KEYS.has(key)) continue;

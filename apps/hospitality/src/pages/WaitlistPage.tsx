@@ -46,6 +46,7 @@ import { useFocusAfter } from "../hooks/useFocusAfter.js";
 import { describeApiError } from "../lib/describe-api-error.js";
 import { deviceDate } from "../utils/service-day.js";
 import { tablesThatFit } from "../utils/seating.js";
+import { classifySmsFailure } from "../components/host-stand/useTextGuest.js";
 import { ChipBeside } from "../resource-identity/ChipBeside.js";
 import { identityOf } from "../resource-identity/registry.js";
 import styles from "./WaitlistPage.module.css";
@@ -340,6 +341,15 @@ function WaitlistRow({
       if (err instanceof ApiClientError && err.statusCode === 409) {
         if (err.problemDetails.code === "not-waiting") onGone(entry);
         else onAlreadyNotified(entry);
+        return;
+      }
+      const smsFailure = classifySmsFailure(err);
+      if (smsFailure) {
+        setFailure({
+          title: t("waitlist.row.notNotified"),
+          detail: t(smsFailure.key),
+          raw: describeApiError(err).raw,
+        });
         return;
       }
       setFailure(actionFailure(t("waitlist.row.notNotified"), err));

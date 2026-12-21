@@ -1,7 +1,7 @@
 import { forwardRef, useMemo, useRef, useEffect, useLayoutEffect, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { useMotionPreset } from "../../providers/useMotionPreset";
+import { useMotionPreset, useStaticReducedMotion } from "../../providers/useMotionPreset";
 import { Lock } from "lucide-react";
 import { cn } from "../../utils/class-composer";
 import { DisabledTooltip } from "../DisabledTooltip/DisabledTooltip";
@@ -119,6 +119,7 @@ export const Select = forwardRef<HTMLDivElement, SelectProps>(
     const listRef = useRef<HTMLDivElement>(null);
     const motionPreset = useMotionPreset();
     const shouldReduceMotion = motionPreset.reduced;
+    const useStatic = useStaticReducedMotion(shouldReduceMotion);
 
     const comboboxItems = useMemo(
       () =>
@@ -195,6 +196,74 @@ export const Select = forwardRef<HTMLDivElement, SelectProps>(
       else if (ref) ref.current = node;
     };
 
+    const optionNodes = options.map((option, index) => (
+      <div
+        key={option.value}
+        id={optionId(index)}
+        className={styles.option}
+        role="option"
+        tabIndex={-1}
+        aria-selected={option.value === value}
+        aria-disabled={option.disabled || undefined}
+        data-selected={option.value === value}
+        data-focused={index === focusedIndex}
+        data-disabled={option.disabled || undefined}
+        onClick={option.disabled ? undefined : () => select(option.value)}
+        onKeyDown={handleKeyDown}
+        onMouseEnter={() => setFocusedIndex(index)}
+      >
+        <svg
+          className={styles.check}
+          width="14"
+          height="14"
+          viewBox="0 0 14 14"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M2.5 7.5l3 3 6-7" />
+        </svg>
+        {option.label}
+      </div>
+    ));
+
+    const listboxPortal = useStatic ? (
+      open ? (
+        <div
+          ref={listRef}
+          id={listboxId}
+          className={styles.dropdown}
+          role="listbox"
+          aria-label={label ?? ariaLabel}
+          aria-labelledby={label ? undefined : ariaLabelledBy}
+        >
+          {optionNodes}
+        </div>
+      ) : null
+    ) : (
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            ref={listRef}
+            id={listboxId}
+            className={styles.dropdown}
+            role="listbox"
+            aria-label={label ?? ariaLabel}
+            aria-labelledby={label ? undefined : ariaLabelledBy}
+            initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scaleY: 0.95, y: -4 }}
+            animate={{ opacity: 1, scaleY: 1, y: 0 }}
+            exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scaleY: 0.95, y: -4 }}
+            transition={motionPreset.springGentle}
+          >
+            {optionNodes}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    );
+
     return (
       <div ref={mergeRef} className={cn(styles.wrapper, error && styles.error, className)}>
         {label && (
@@ -231,77 +300,42 @@ export const Select = forwardRef<HTMLDivElement, SelectProps>(
             {disabled && disabledReason && (
               <Lock size={12} aria-hidden className={styles.lockIcon} />
             )}
-            <motion.svg
-              className={styles.chevron}
-              width="12"
-              height="12"
-              viewBox="0 0 12 12"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              strokeLinecap="round"
-              aria-hidden="true"
-              animate={{ rotate: open ? 180 : 0 }}
-              transition={motionPreset.springGentle}
-            >
-              <path d="M2.5 4.5l3.5 3.5 3.5-3.5" />
-            </motion.svg>
+            {useStatic ? (
+              <svg
+                className={styles.chevron}
+                width="12"
+                height="12"
+                viewBox="0 0 12 12"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+                aria-hidden="true"
+                style={open ? { transform: "rotate(180deg)" } : undefined}
+              >
+                <path d="M2.5 4.5l3.5 3.5 3.5-3.5" />
+              </svg>
+            ) : (
+              <motion.svg
+                className={styles.chevron}
+                width="12"
+                height="12"
+                viewBox="0 0 12 12"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+                aria-hidden="true"
+                animate={{ rotate: open ? 180 : 0 }}
+                transition={motionPreset.springGentle}
+              >
+                <path d="M2.5 4.5l3.5 3.5 3.5-3.5" />
+              </motion.svg>
+            )}
           </button>
         </DisabledTooltip>
 
-        {createPortal(
-          <AnimatePresence>
-            {open && (
-              <motion.div
-                ref={listRef}
-                id={listboxId}
-                className={styles.dropdown}
-                role="listbox"
-                aria-label={label ?? ariaLabel}
-                aria-labelledby={label ? undefined : ariaLabelledBy}
-                initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scaleY: 0.95, y: -4 }}
-                animate={{ opacity: 1, scaleY: 1, y: 0 }}
-                exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scaleY: 0.95, y: -4 }}
-                transition={motionPreset.springGentle}
-              >
-                {options.map((option, index) => (
-                  <div
-                    key={option.value}
-                    id={optionId(index)}
-                    className={styles.option}
-                    role="option"
-                    tabIndex={-1}
-                    aria-selected={option.value === value}
-                    aria-disabled={option.disabled || undefined}
-                    data-selected={option.value === value}
-                    data-focused={index === focusedIndex}
-                    data-disabled={option.disabled || undefined}
-                    onClick={option.disabled ? undefined : () => select(option.value)}
-                    onKeyDown={handleKeyDown}
-                    onMouseEnter={() => setFocusedIndex(index)}
-                  >
-                    <svg
-                      className={styles.check}
-                      width="14"
-                      height="14"
-                      viewBox="0 0 14 14"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      aria-hidden="true"
-                    >
-                      <path d="M2.5 7.5l3 3 6-7" />
-                    </svg>
-                    {option.label}
-                  </div>
-                ))}
-              </motion.div>
-            )}
-          </AnimatePresence>,
-          document.body
-        )}
+        {createPortal(listboxPortal, document.body)}
 
         {hint &&
           (error ? (
