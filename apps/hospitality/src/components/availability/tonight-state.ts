@@ -1,5 +1,5 @@
 import type { TFunction } from "i18next";
-import { resolveDay } from "@mbe/availability";
+import { resolveDaySummary } from "@mbe/availability";
 import type { AvailabilityConfig, DateRule } from "@mbe/types";
 import type { VenueFormat } from "../../hooks/useVenueFormat.js";
 import { minuteText } from "./closure-band.js";
@@ -59,7 +59,7 @@ export function tonightTimeMinutes(
   timezone: string,
   serviceDate: string
 ): readonly number[] {
-  const { services } = resolveDay(
+  const { services } = resolveDaySummary(
     {
       timezone,
       config: { ...config, dateRules: config.dateRules.filter((r) => r.kind !== "tonight") },

@@ -1,4 +1,4 @@
-import { addDays, resolveDay } from "@mbe/availability";
+import { addDays, resolveDaySummary } from "@mbe/availability";
 import type { AvailabilityConfig, DateRule } from "@mbe/types";
 import { isPauseInForce } from "../close-draft.js";
 import { upcomingRules } from "../rule-summaries.js";
@@ -97,7 +97,7 @@ export function clockOf(input: ClosuresRowInput): Clock {
   const yesterday = addDays(today, -1);
   const lastClose = Math.max(
     0,
-    ...resolveDay({ timezone, config }, yesterday).services.map((s) => s.closesAt)
+    ...resolveDaySummary({ timezone, config }, yesterday).services.map((s) => s.closesAt)
   );
   const late = nowMinute + MINUTES_PER_DAY;
   return {

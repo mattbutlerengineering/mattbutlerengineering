@@ -153,6 +153,10 @@ interface WeekInfoLike {
   readonly firstDay: number;
 }
 
+const weekStartCache = new Map<string, number>();
+const weekdayLabelsCache = new Map<string, readonly { short: string; long: string }[]>();
+const monthFormatters = new Map<string, Intl.DateTimeFormat>();
+
 /** Resolve the first day of the week (0 = Sunday) from an explicit prop or the locale. */
 export function resolveWeekStart(
   locale: string | undefined,
@@ -160,8 +164,13 @@ export function resolveWeekStart(
 ): number {
   if (weekStartsOn !== undefined) return weekStartsOn;
 
+  const key = locale ?? "en-US";
+  const cached = weekStartCache.get(key);
+  if (cached !== undefined) return cached;
+
+  let firstDay = 1; // Monday
   try {
-    const resolved = new Intl.Locale(locale ?? "en-US") as Intl.Locale & {
+    const resolved = new Intl.Locale(key) as Intl.Locale & {
       readonly weekInfo?: WeekInfoLike;
       readonly getWeekInfo?: () => WeekInfoLike;
     };
@@ -169,13 +178,14 @@ export function resolveWeekStart(
       typeof resolved.getWeekInfo === "function" ? resolved.getWeekInfo() : resolved.weekInfo;
     if (info && typeof info.firstDay === "number") {
       // Intl reports 1 (Monday) … 7 (Sunday); normalise to 0 (Sunday) … 6.
-      return info.firstDay % 7;
+      firstDay = info.firstDay % 7;
     }
   } catch {
     // Fall through to the Monday default for unsupported locales/runtimes.
   }
 
-  return 1; // Monday
+  weekStartCache.set(key, firstDay);
+  return firstDay;
 }
 
 // A known Sunday, used purely to derive locale-aware weekday labels.
@@ -185,14 +195,20 @@ export function weekdayLabels(
   locale: string | undefined,
   weekStartsOn: number
 ): { short: string; long: string }[] {
-  const shortFmt = new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "UTC" });
-  const longFmt = new Intl.DateTimeFormat(locale, { weekday: "long", timeZone: "UTC" });
-  const day = 24 * 60 * 60 * 1000;
+  const key = `${locale ?? ""}\0${weekStartsOn}`;
+  let cached = weekdayLabelsCache.get(key);
+  if (!cached) {
+    const shortFmt = new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "UTC" });
+    const longFmt = new Intl.DateTimeFormat(locale, { weekday: "long", timeZone: "UTC" });
+    const day = 24 * 60 * 60 * 1000;
 
-  return Array.from({ length: 7 }, (_, index) => {
-    const date = new Date(WEEKDAY_REFERENCE + ((weekStartsOn + index) % 7) * day);
-    return { short: shortFmt.format(date), long: longFmt.format(date) };
-  });
+    cached = Array.from({ length: 7 }, (_, index) => {
+      const date = new Date(WEEKDAY_REFERENCE + ((weekStartsOn + index) % 7) * day);
+      return { short: shortFmt.format(date), long: longFmt.format(date) };
+    });
+    weekdayLabelsCache.set(key, cached);
+  }
+  return cached.slice();
 }
 
 export function localToday(): string {
@@ -202,9 +218,15 @@ export function localToday(): string {
 
 /** Format an ISO date's owning month as a locale-aware "Month YYYY" label. */
 export function monthLabel(month: CalendarMonth, locale: string | undefined): string {
-  return new Intl.DateTimeFormat(locale, {
-    month: "long",
-    year: "numeric",
-    timeZone: "UTC",
-  }).format(new Date(Date.UTC(month.year, month.month, 1)));
+  const key = locale ?? "";
+  let formatter = monthFormatters.get(key);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat(locale, {
+      month: "long",
+      year: "numeric",
+      timeZone: "UTC",
+    });
+    monthFormatters.set(key, formatter);
+  }
+  return formatter.format(new Date(Date.UTC(month.year, month.month, 1)));
 }

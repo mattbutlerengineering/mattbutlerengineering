@@ -1,5 +1,11 @@
-import { addDays, applyChanges, resolveDay, weekdayIndexOf } from "@mbe/availability";
-import type { ResolvedDay } from "@mbe/availability";
+import {
+  addDays,
+  applyChanges,
+  createDayResolver,
+  resolveDay,
+  weekdayIndexOf,
+} from "@mbe/availability";
+import type { ResolvedDay, ResolvedDaySummary } from "@mbe/availability";
 import type { AvailabilityConfig, AvailabilityConfigChanges } from "@mbe/types";
 import { buildDraftChanges, seedServices } from "./draft-changes.js";
 import { closedAllDay } from "./closed-all-day.js";
@@ -17,8 +23,11 @@ const serviceKey = (s: Service): string =>
  * Seating and booking types are not compared (PRD 8 names services, times and last seating), so a
  * day that differs only there counts as the same and is skipped, not rewritten.
  */
-export function sameHoursAs(source: ResolvedDay, target: ResolvedDay): boolean {
-  const keys = (day: ResolvedDay) => day.services.map(serviceKey).sort();
+export function sameHoursAs(
+  source: Pick<ResolvedDaySummary, "services">,
+  target: Pick<ResolvedDaySummary, "services">
+): boolean {
+  const keys = (day: Pick<ResolvedDaySummary, "services">) => day.services.map(serviceKey).sort();
   const a = keys(source);
   const b = keys(target);
   return a.length === b.length && a.every((key, i) => key === b[i]);
@@ -107,11 +116,12 @@ export function regularSameWeekdays(
       assignments: config.assignments.filter((a) => a.scheduleId === regular?.id),
     },
   };
+  const resolveWeek = createDayResolver(week);
   return weekdays.filter((weekday) => {
     const first = Array.from({ length: 7 }, (_, i) => addDays(from, i)).find(
       (d) => weekdayIndexOf(d) === weekday
     )!;
-    return sameHoursAs(source, resolveDay(week, first));
+    return sameHoursAs(source, resolveWeek(first));
   });
 }
 

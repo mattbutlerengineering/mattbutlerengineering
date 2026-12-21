@@ -39,6 +39,22 @@ export function buildTimeSlots(stepMinutes: number): string[] {
   return slots;
 }
 
+const timeFormatters = new Map<string, Intl.DateTimeFormat>();
+
+function timeFormatter(locale?: string): Intl.DateTimeFormat {
+  const key = locale ?? "";
+  let formatter = timeFormatters.get(key);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat(locale, {
+      hour: "numeric",
+      minute: "2-digit",
+      timeZone: "UTC",
+    });
+    timeFormatters.set(key, formatter);
+  }
+  return formatter;
+}
+
 /**
  * Locale-aware display of an `HH:mm` string via `Intl`. Storage always stays
  * `HH:mm`; this is presentation only. Returns `""` for an invalid value.
@@ -47,11 +63,7 @@ export function formatTimeDisplay(value: string, locale?: string): string {
   const minutes = parseTime(value);
   if (minutes === null) return "";
   const date = new Date(Date.UTC(1970, 0, 1, Math.floor(minutes / 60), minutes % 60));
-  return new Intl.DateTimeFormat(locale, {
-    hour: "numeric",
-    minute: "2-digit",
-    timeZone: "UTC",
-  }).format(date);
+  return timeFormatter(locale).format(date);
 }
 
 /** Bounds/predicate inputs shared by the slot-disabled check. */
