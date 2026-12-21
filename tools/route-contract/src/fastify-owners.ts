@@ -34,19 +34,20 @@ export type FastifyOwner = (typeof FASTIFY_OWNERS)[number];
 type App = Awaited<ReturnType<typeof buildUsersApp>>;
 
 /**
- * Each builder imports its service through {@link importFresh}, never
- * statically, so the service's module scope is evaluated under the boot's own
- * `NODE_ENV` — see {@link bootFastifyOwners}.
+ * Each builder dynamically imports its service's `app.ts` rather than
+ * statically importing it, so a single `vi.resetModules()` at the start of
+ * each `NODE_ENV` phase causes every service and its workspace closure to
+ * re-evaluate fresh under that phase's `NODE_ENV` — without resetting and
+ * re-importing shared workspace packages (`@mbe/types`, `@mbe/service-bootstrap`,
+ * `@mbe/availability`, etc.) three times inside the same phase.
  */
 const BUILDERS: Readonly<Record<FastifyOwner, () => Promise<App>>> = {
   reservations: async () =>
-    (await importFresh(() => import("@mbe/reservations-service/src/app.js"))).buildApp({
+    (await import("@mbe/reservations-service/src/app.js")).buildApp({
       logger: false,
     }),
-  users: async () =>
-    (await importFresh(() => import("@mbe/users-service/src/app.js"))).buildApp({ logger: false }),
-  agent: async () =>
-    (await importFresh(() => import("@mbe/agent-service/src/app.js"))).buildApp({ logger: false }),
+  users: async () => (await import("@mbe/users-service/src/app.js")).buildApp({ logger: false }),
+  agent: async () => (await import("@mbe/agent-service/src/app.js")).buildApp({ logger: false }),
 };
 
 export interface FastifyOwnerTables {
@@ -301,8 +302,15 @@ export async function bootFastifyOwners(): Promise<FastifyOwnerTables> {
 
   const restoreEnv = overrideEnv(process.env, PRODUCTION_BOOT_ENV);
   try {
-    for (const owner of FASTIFY_OWNERS) {
-      const app = await BUILDERS[owner]();
+    // One module-registry reset per NODE_ENV phase (2 resets total instead of 6)
+    // evaluates every service and its workspace closure fresh under `production`
+    // while letting the three independent services share already-evaluated
+    // workspace packages and boot concurrently.
+    vi.resetModules();
+    const booted = await Promise.all(
+      FASTIFY_OWNERS.map(async (owner) => [owner, await BUILDERS[owner]()] as const)
+    );
+    for (const [owner, app] of booted) {
       production[owner] = app;
       productionEntries[owner] = printedRouteEntries(app.printRoutes({ commonPrefix: false }));
     }
@@ -316,9 +324,15 @@ export async function bootFastifyOwners(): Promise<FastifyOwnerTables> {
   const testEntries = {} as Record<FastifyOwner, readonly string[]>;
   const counts = {} as Record<FastifyOwner, number>;
 
-  for (const owner of FASTIFY_OWNERS) {
-    const app = await BUILDERS[owner]();
-    await app.ready();
+  vi.resetModules();
+  const testBooted = await Promise.all(
+    FASTIFY_OWNERS.map(async (owner) => {
+      const app = await BUILDERS[owner]();
+      await app.ready();
+      return [owner, app] as const;
+    })
+  );
+  for (const [owner, app] of testBooted) {
     apps[owner] = app;
     testEntries[owner] = printedRouteEntries(app.printRoutes({ commonPrefix: false }));
     const registeredInProduction = new Set(productionEntries[owner]);
