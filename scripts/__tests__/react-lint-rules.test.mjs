@@ -73,16 +73,16 @@ export function Fixture() {
   function readLintCounts() {
     if (lintCounts) return lintCounts;
     const dir = mkdtempSync(join(tmpdir(), "react-rule-"));
-    const relFresh = "src/__react-rule-fixture__.tsx";
+    const rel = "src/__react-rule-fixture__.tsx";
     const relSuppressed = "src/__react-rule-suppressed__.tsx";
     const relExceeded = "src/__react-rule-exceeded__.tsx";
-    const freshFile = join(cwd, relFresh);
+    const file = join(cwd, rel);
     const suppressedFile = join(cwd, relSuppressed);
     const exceededFile = join(cwd, relExceeded);
     const suppressions = join(dir, "eslint-suppressions.json");
     lintCounts = withTurboProbeLock(() => {
       try {
-        writeFileSync(freshFile, source(effect(1)));
+        writeFileSync(file, source(effect(1)));
         writeFileSync(suppressedFile, source(effect(1)));
         writeFileSync(exceededFile, source(effect(1) + effect(2)));
         writeFileSync(
@@ -95,15 +95,7 @@ export function Fixture() {
 
         const result = spawnSync(
           resolveWorkspaceBin("eslint", cwd),
-          [
-            relFresh,
-            relSuppressed,
-            relExceeded,
-            "--suppressions-location",
-            suppressions,
-            "-f",
-            "json",
-          ],
+          [rel, relSuppressed, relExceeded, "--suppressions-location", suppressions, "-f", "json"],
           { cwd, encoding: "utf8" }
         );
         const reports = JSON.parse(result.stdout);
@@ -115,12 +107,12 @@ export function Fixture() {
         };
 
         return {
-          fresh: errorCountFor(freshFile, "react-hooks/set-state-in-effect"),
+          fresh: errorCountFor(file, "react-hooks/set-state-in-effect"),
           suppressed: errorCountFor(suppressedFile),
           exceeded: errorCountFor(exceededFile),
         };
       } finally {
-        rmSync(freshFile, { force: true });
+        rmSync(file, { force: true });
         rmSync(suppressedFile, { force: true });
         rmSync(exceededFile, { force: true });
         rmSync(dir, { recursive: true, force: true });
