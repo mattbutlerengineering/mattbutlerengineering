@@ -14,7 +14,15 @@
  * here.
  */
 
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  symlinkSync,
+} from "node:fs";
 import { execFileSync, spawnSync } from "node:child_process";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -351,12 +359,58 @@ export function hooksActive(repoRoot = REPO_ROOT) {
   }
 }
 
+/**
+ * Symlink `<worktree>/.turbo/cache` to the main checkout's `.turbo/cache` so
+ * fresh linked worktrees inherit a warm Turborepo cache instead of running cold
+ * builds/lints/typechecks/tests. Content-addressed tarballs in `.turbo/cache`
+ * are safe to share across worktrees, and removing a worktree only removes the
+ * symlink. Returns `true` when it created the symlink; `false` in the main
+ * checkout, when `.turbo/cache` already exists locally, or outside git.
+ */
+export function ensureSharedTurboCache(repoRoot = REPO_ROOT) {
+  let gitDir;
+  let commonDir;
+  try {
+    gitDir = runGit(repoRoot, ["rev-parse", "--path-format=absolute", "--git-dir"]);
+    commonDir = runGit(repoRoot, ["rev-parse", "--path-format=absolute", "--git-common-dir"]);
+  } catch {
+    return false;
+  }
+  if (!gitDir || !commonDir || gitDir === commonDir) return false;
+
+  const mainRoot = dirname(commonDir);
+  const sharedCache = join(mainRoot, ".turbo", "cache");
+  const localTurbo = join(repoRoot, ".turbo");
+  const localCache = join(localTurbo, "cache");
+
+  try {
+    lstatSync(localCache);
+    return false;
+  } catch (err) {
+    if (err?.code !== "ENOENT") return false;
+  }
+
+  try {
+    mkdirSync(sharedCache, { recursive: true });
+    mkdirSync(localTurbo, { recursive: true });
+    symlinkSync(sharedCache, localCache, "dir");
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function runBootstrap(argv = [], { repoRoot = REPO_ROOT, exec = execFileSync } = {}) {
   const { checkOnly, filters } = parseBootstrapArgs(argv);
   const steps = probeBootstrapSteps(repoRoot, filters);
 
   process.stdout.write(`${formatBootstrapDecision(steps)}\n`);
   if (checkOnly) return;
+
+  // Link shared .turbo/cache BEFORE build steps so turbo run build gets instant cache hits.
+  if (ensureSharedTurboCache(repoRoot)) {
+    process.stdout.write("bootstrap-worktree: linked shared .turbo/cache from main checkout.\n");
+  }
 
   for (const step of steps) {
     runBootstrapStep(step, repoRoot, exec);

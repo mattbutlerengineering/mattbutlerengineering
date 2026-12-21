@@ -352,10 +352,9 @@ export async function bootFastifyOwners(): Promise<FastifyOwnerTables> {
     envConditionalRoutes,
     openApiDocument: (owner) => apps[owner].swagger(),
     close: async () => {
-      for (const owner of FASTIFY_OWNERS) {
-        await apps[owner].close();
-        await production[owner].close();
-      }
+      await Promise.all(
+        FASTIFY_OWNERS.flatMap((owner) => [apps[owner].close(), production[owner].close()])
+      );
     },
   };
 }
