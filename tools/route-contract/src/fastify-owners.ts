@@ -373,3 +373,48 @@ export async function bootFastifyOwners(): Promise<FastifyOwnerTables> {
     },
   };
 }
+
+const SHARED_OWNERS_KEY = Symbol.for("mbe.route-contract.sharedFastifyOwners");
+
+interface SharedOwnersState {
+  promise: Promise<FastifyOwnerTables> | null;
+  cleanupRegistered: boolean;
+}
+
+function sharedOwnersState(): SharedOwnersState {
+  const g = globalThis as Record<symbol, SharedOwnersState | undefined>;
+  let state = g[SHARED_OWNERS_KEY];
+  if (!state) {
+    state = { promise: null, cleanupRegistered: false };
+    g[SHARED_OWNERS_KEY] = state;
+  }
+  return state;
+}
+
+/**
+ * Returns a worker-scoped shared `FastifyOwnerTables` instance so
+ * `fastify-owners.test.ts` and `route-contract.test.ts` share one 6-app boot
+ * instead of each booting all three services twice under `isolate: false`.
+ * Stored on `globalThis` via `Symbol.for` so it survives `vi.resetModules()`
+ * (such as `importFresh()`). Closes automatically when the worker drains.
+ */
+export function acquireSharedFastifyOwners(): Promise<FastifyOwnerTables> {
+  const state = sharedOwnersState();
+  if (!state.promise) {
+    state.promise = bootFastifyOwners().catch((error: unknown) => {
+      state.promise = null;
+      throw error;
+    });
+    if (!state.cleanupRegistered) {
+      state.cleanupRegistered = true;
+      process.once("beforeExit", () => {
+        const current = state.promise;
+        state.promise = null;
+        if (current) {
+          void current.then((tables) => tables.close());
+        }
+      });
+    }
+  }
+  return state.promise;
+}

@@ -13,11 +13,32 @@ export default defineVitestConfig({
       statements: 80,
     },
   },
-  // The guard boots three Fastify apps and drives the whole @mbe/api-client
-  // surface. Adding a workspace package changes pnpm-lock.yaml — a turbo
-  // `globalDependencies` entry — so this run's CI executes every task cold and
-  // fully parallel, and that load has twice tipped default-5s suites over and
-  // broken main (.claude/rules/gotchas.md § CI). Boot costs here are real, not
-  // marginal, so the raise is not speculative.
-  extend: { test: { testTimeout: 30_000, hookTimeout: 30_000 } },
+  // Single warm worker with `isolate: false` lets `fastify-owners.test.ts` and
+  // `route-contract.test.ts` share one 6-app Fastify boot via
+  // `acquireSharedFastifyOwners()` instead of booting all 3 services × 2
+  // NODE_ENV phases twice across competing forks (eliminating ~50% of CPU and
+  // contention in CI's `Test (Node 22, rest)` leg). Pure pre-built workspace
+  // libraries that register zero Fastify routes stay external so Vite does not
+  // re-transform them on both `vi.resetModules()` phases. Pinned leak-free by
+  // `scripts/__tests__/vitest-node-isolate-safety.test.mjs`.
+  extend: {
+    test: {
+      isolate: false,
+      maxWorkers: 1,
+      testTimeout: 30_000,
+      hookTimeout: 30_000,
+      server: {
+        deps: {
+          external: [
+            /^@mbe\/types($|\/)/,
+            /\/packages\/types\/dist\//,
+            /^@mbe\/availability($|\/)/,
+            /\/packages\/availability\/dist\//,
+            /^@mbe\/cancellation-policy($|\/)/,
+            /\/packages\/cancellation-policy\/dist\//,
+          ],
+        },
+      },
+    },
+  },
 });

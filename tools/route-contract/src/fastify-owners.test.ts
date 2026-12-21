@@ -12,10 +12,10 @@
  * This is NOT the end-to-end proof — that is the scratch-edit run in
  * `docs/fixes/api-client-route-contract/verification.md`. Do not collapse them.
  */
-import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { describe, it, expect, beforeAll } from "vitest";
 
 import {
-  bootFastifyOwners,
+  acquireSharedFastifyOwners,
   countRegisteredRoutes,
   ENV_CONDITIONAL_ROUTES,
   FASTIFY_OWNERS,
@@ -29,11 +29,7 @@ import { PLACEHOLDER } from "./types.js";
 let owners: FastifyOwnerTables;
 
 beforeAll(async () => {
-  owners = await bootFastifyOwners();
-}, 60_000);
-
-afterAll(async () => {
-  await owners?.close();
+  owners = await acquireSharedFastifyOwners();
 }, 60_000);
 
 describe("countRegisteredRoutes", () => {
@@ -208,6 +204,14 @@ describe("bootFastifyOwners", () => {
         "recorded set. Either the route should not be env-gated, or add it to " +
         "ENV_CONDITIONAL_ROUTES in fastify-owners.ts with a reason. Do not widen it silently."
     ).toEqual(ENV_CONDITIONAL_ROUTES);
+  });
+
+  it("reuses the same shared boot across calls and module-registry resets", async () => {
+    const again = await acquireSharedFastifyOwners();
+    expect(again).toBe(owners);
+
+    const freshMod = await importFresh(() => import("./fastify-owners.js"));
+    expect(await freshMod.acquireSharedFastifyOwners()).toBe(owners);
   });
 
   it("counts the effective table — what both boots register — not the test boot's", () => {

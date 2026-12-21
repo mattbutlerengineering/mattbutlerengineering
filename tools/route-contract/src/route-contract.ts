@@ -16,7 +16,7 @@
  * which is the condition this run exists to end.
  */
 import { bootFastifyOwners, FASTIFY_OWNERS } from "./fastify-owners.js";
-import type { FastifyOwner } from "./fastify-owners.js";
+import type { FastifyOwner, FastifyOwnerTables } from "./fastify-owners.js";
 import { createEdgeOwner, EDGE_TERMINAL_PATHS } from "./edge-owner.js";
 import { driveClient } from "./client-inventory.js";
 import type { ClientInventory } from "./client-inventory.js";
@@ -49,9 +49,12 @@ export interface RouteContractReport {
  * Fastify apps down again. Everything happens in one process, in one test run;
  * nothing settles later.
  */
-export async function buildRouteContractReport(): Promise<RouteContractReport> {
+export async function buildRouteContractReport(options?: {
+  fastify?: FastifyOwnerTables;
+}): Promise<RouteContractReport> {
   const inventory = await driveClient();
-  const fastify = await bootFastifyOwners();
+  const ownsFastify = options?.fastify === undefined;
+  const fastify = options?.fastify ?? (await bootFastifyOwners());
   const edge = createEdgeOwner();
 
   try {
@@ -84,7 +87,9 @@ export async function buildRouteContractReport(): Promise<RouteContractReport> {
       openApiDocuments,
     };
   } finally {
-    await fastify.close();
+    if (ownsFastify) {
+      await fastify.close();
+    }
   }
 }
 
