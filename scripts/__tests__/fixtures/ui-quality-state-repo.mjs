@@ -128,11 +128,7 @@ function ensureStateTemplate(routesJson) {
 
 process.on("exit", () => {
   for (const { tplBase } of stateTemplates.values()) {
-    try {
-      rmSync(tplBase, { recursive: true, force: true });
-    } catch {
-      // Best-effort temp cleanup on worker exit.
-    }
+    rmSync(tplBase, { recursive: true, force: true });
   }
 });
 
