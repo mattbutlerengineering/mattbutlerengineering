@@ -20,7 +20,7 @@ function createMockLogger(): FastifyBaseLogger {
 function createMockApiClient() {
   return {
     availability: {
-      getConfig: vi.fn(),
+      getConfigV2: vi.fn(),
       setTonight: vi.fn(),
       endTonight: vi.fn(),
       listChanges: vi.fn(),
@@ -31,7 +31,6 @@ function createMockApiClient() {
   };
 }
 
-/** What `ApiClientError` looks like to the tools: a status-bearing ProblemDetails. */
 function problem(status: number, extra: Record<string, unknown> = {}) {
   return Object.assign(new Error(`${status} refused`), {
     problemDetails: { type: "about:blank", title: "Refused", status, detail: "Refused.", ...extra },
@@ -40,49 +39,71 @@ function problem(status: number, extra: Record<string, unknown> = {}) {
 
 const NOW = new Date("2026-10-28T20:00:00Z");
 const TODAY = "2026-10-28";
-const NO_SCOPE = { weekdays: [], dayHours: { version: 1, sets: [] } };
+const ALL_DAYS = [0, 1, 2, 3, 4, 5, 6];
+const SEATING = { version: 1 as const, interval: 15 };
 
-/** Lunch opens 11:30 and dinner runs to midnight, so 01:00 is after midnight (minute 1500). */
-function configState(dateRules: unknown[] = []) {
+function configState(
+  overrides: {
+    dateExceptions?: unknown[];
+    availabilityBlocks?: unknown[];
+    weeklySchedules?: unknown[];
+    weeklyScheduleServices?: unknown[];
+    venueServices?: unknown[];
+  } = {}
+) {
+  const defaultRows = [
+    ...ALL_DAYS.map((weekday) => ({
+      id: `wss-l-${weekday}`,
+      weeklyScheduleId: "ws1",
+      venueServiceId: "svc-lunch",
+      weekday,
+      opensAt: 690,
+      lastSeatingAt: 840,
+      closesAt: 900,
+      seating: SEATING,
+      bookingTypes: ["online"],
+    })),
+    ...ALL_DAYS.map((weekday) => ({
+      id: `wss-d-${weekday}`,
+      weeklyScheduleId: "ws1",
+      venueServiceId: "svc-dinner",
+      weekday,
+      opensAt: 1020,
+      lastSeatingAt: 1380,
+      closesAt: 1440,
+      seating: SEATING,
+      bookingTypes: ["online", "phone"],
+    })),
+  ];
   return {
     version: 7,
     source: "rows",
     config: {
-      schedules: [],
-      venueServices: [
+      venueServices: overrides.venueServices ?? [
         { id: "svc-lunch", name: "Lunch", position: 0 },
         { id: "svc-dinner", name: "Dinner", position: 1 },
       ],
-      scheduleServices: [
-        {
-          id: "ss1",
-          scheduleId: "s1",
-          venueServiceId: "svc-lunch",
-          opensAt: 690,
-          closesAt: 900,
-          ...NO_SCOPE,
-        },
-        {
-          id: "ss2",
-          scheduleId: "s1",
-          venueServiceId: "svc-dinner",
-          opensAt: 1020,
-          closesAt: 1440,
-          ...NO_SCOPE,
-        },
+      weeklySchedules: overrides.weeklySchedules ?? [
+        { id: "ws1", name: "Default", isDefault: true },
       ],
-      assignments: [],
-      dateRules,
+      weeklyScheduleServices: overrides.weeklyScheduleServices ?? defaultRows,
+      dateExceptions: overrides.dateExceptions ?? [],
+      availabilityBlocks: overrides.availabilityBlocks ?? [],
+      availabilityBlockTables: [],
     },
   };
 }
 
-function tonightRule(id: string, fields: Record<string, unknown>) {
+function tonightBlock(id: string, fields: Record<string, unknown>) {
   return {
     id,
-    kind: "tonight",
     targetKind: "venue",
     startsOn: TODAY,
+    endsOn: TODAY,
+    repeatWeekdays: [],
+    excludedDates: [],
+    window: null,
+    source: "tonight",
     expiresAt: "2026-10-29T10:00:00Z",
     ...fields,
   };
@@ -95,7 +116,7 @@ const toolCtx = {
   context: undefined as never,
 };
 
-describe("availability chat tools", () => {
+describe("availability chat tools (ADR-041 V2)", () => {
   let log: FastifyBaseLogger;
   let api: ReturnType<typeof createMockApiClient>;
 
@@ -103,7 +124,7 @@ describe("availability chat tools", () => {
     vi.useFakeTimers({ toFake: ["Date"], now: NOW });
     log = createMockLogger();
     api = createMockApiClient();
-    api.availability.getConfig.mockResolvedValue(configState());
+    api.availability.getConfigV2.mockResolvedValue(configState());
     api.availability.listChanges.mockResolvedValue({ total: 0, offset: 0, items: [] });
   });
 
@@ -129,7 +150,7 @@ describe("availability chat tools", () => {
     }
 
     it("says the user can't see tonight's availability on a 403, rather than to try again", async () => {
-      api.availability.getConfig.mockRejectedValue(problem(403));
+      api.availability.getConfigV2.mockRejectedValue(problem(403));
 
       await expect(list()).resolves.toEqual({
         refused: true,
@@ -137,25 +158,35 @@ describe("availability chat tools", () => {
       });
     });
 
-    it("describes each Tonight change in force in venue-local terms", async () => {
-      api.availability.getConfig.mockResolvedValue(
-        configState([
-          tonightRule("r1", {
-            targetKind: "booking",
-            payload: { version: 1, stop: { from: 0, to: 2880 } },
-          }),
-          tonightRule("r2", {
-            venueServiceId: "svc-dinner",
-            payload: { version: 1, closeAt: 1500 },
-          }),
-          tonightRule("r3", { payload: { version: 1, stop: { from: 1170, to: 1200 } } }),
-          tonightRule("r4", { payload: { version: 1, pacing: { covers: 20 } } }),
-          tonightRule("r5", {
-            targetKind: "tables",
-            tableIds: ["t1"],
-            payload: { version: 1, stop: { from: 0, to: 2880 } },
-          }),
-        ])
+    it("describes each V2 Tonight change (blocks + pacing DateException) in venue-local terms", async () => {
+      api.availability.getConfigV2.mockResolvedValue(
+        configState({
+          availabilityBlocks: [
+            tonightBlock("b1", { targetKind: "channel", channels: ["online"], window: null }),
+            tonightBlock("b2", {
+              targetKind: "service",
+              venueServiceId: "svc-dinner",
+              window: { version: 1, from: 1500, to: 2880 },
+            }),
+            tonightBlock("b3", {
+              targetKind: "venue",
+              window: { version: 1, from: 1170, to: 1200 },
+            }),
+            tonightBlock("b5", { targetKind: "table", tableIds: ["t1"], window: null }),
+          ],
+          dateExceptions: [
+            {
+              id: "e4",
+              kind: "different_hours",
+              startsOn: TODAY,
+              endsOn: TODAY,
+              services: null,
+              pacingCap: 20,
+              source: "tonight",
+              expiresAt: "2026-10-29T10:00:00Z",
+            },
+          ],
+        })
       );
       api.tables.list.mockResolvedValue({
         data: [{ id: "t1", name: "Patio 2", tableNumber: "12" }],
@@ -168,23 +199,31 @@ describe("availability chat tools", () => {
           { change: "pause_online" },
           { change: "close_early", closeAt: "01:00", service: "Dinner" },
           { change: "stop_window", from: "19:30", to: "20:00" },
-          { change: "pacing", covers: 20 },
           { change: "block_tables", tables: ["Patio 2"] },
+          { change: "pacing", covers: 20 },
         ],
       });
-      // "Rest of tonight" is the whole two-day scale: no times to state.
-      expect((result as { changes: object[] }).changes[4]).not.toHaveProperty("from");
+      expect((result as { changes: object[] }).changes[3]).not.toHaveProperty("from");
     });
 
-    it("leaves out expired Tonight changes and other date rules", async () => {
-      api.availability.getConfig.mockResolvedValue(
-        configState([
-          tonightRule("old", {
-            expiresAt: "2026-10-28T10:00:00Z",
-            payload: { version: 1, pacing: { covers: 9 } },
-          }),
-          { id: "c1", kind: "closure", targetKind: "venue", startsOn: TODAY },
-        ])
+    it("leaves out expired Tonight changes and non-tonight closures", async () => {
+      api.availability.getConfigV2.mockResolvedValue(
+        configState({
+          dateExceptions: [
+            {
+              id: "old",
+              kind: "different_hours",
+              startsOn: TODAY,
+              endsOn: TODAY,
+              services: null,
+              pacingCap: 9,
+              source: "tonight",
+              expiresAt: "2026-10-28T10:00:00Z",
+            },
+            { id: "c1", kind: "closed", startsOn: TODAY, endsOn: TODAY, source: "manual" },
+          ],
+          availabilityBlocks: [tonightBlock("expired-blk", { expiresAt: "2026-10-28T10:00:00Z" })],
+        })
       );
 
       await expect(list()).resolves.toMatchObject({ changes: [] });
@@ -211,7 +250,6 @@ describe("availability chat tools", () => {
     });
 
     it("offers the change the server names as undoable, not the newest row of the page (#8120)", async () => {
-      // After a lock-wait race the newest row by time is the save; Undo is on the reopen.
       api.availability.listChanges.mockResolvedValue({
         total: 2,
         offset: 0,
@@ -260,24 +298,6 @@ describe("availability chat tools", () => {
       return tools.list_upcoming_changes!.execute!({} as never, toolCtx);
     }
 
-    function withRules(dateRules: unknown[]) {
-      const state = configState(dateRules);
-      return {
-        ...state,
-        config: {
-          ...state.config,
-          schedules: [{ id: "s-winter", name: "Winter", kind: "alternate", isRegular: false }],
-        },
-      };
-    }
-
-    const closure = (id: string, fields: Record<string, unknown>) => ({
-      id,
-      kind: "closure",
-      targetKind: "venue",
-      ...fields,
-    });
-
     it("reads the seven days after the current service day, and says when nothing changes", async () => {
       await expect(upcoming()).resolves.toEqual({
         from: "2026-10-29",
@@ -288,33 +308,61 @@ describe("availability chat tools", () => {
     });
 
     it("lists closures, one reopening per date, and a schedule start, by name", async () => {
-      api.availability.getConfig.mockResolvedValue(
-        withRules([
-          // Back-to-back venue closures: each yields a reopen row on 11-01.
-          closure("c1", { startsOn: "2026-10-30", endsOn: "2026-10-30" }),
-          closure("c2", { startsOn: "2026-10-31", endsOn: "2026-10-31" }),
-          {
-            id: "u1",
-            kind: "use_schedule",
-            targetKind: "venue",
-            startsOn: "2026-11-02",
-            endsOn: "2026-11-20",
-            useScheduleId: "s-winter",
-          },
-          closure("c3", {
-            targetKind: "service",
-            venueServiceId: "svc-dinner",
-            startsOn: "2026-11-03",
-            endsOn: "2026-11-03",
-          }),
-          closure("c4", {
-            targetKind: "tables",
-            sectionId: "sec1",
-            startsOn: "2026-11-04",
-            endsOn: "2026-11-04",
-            window: { version: 1, from: 1080, to: 1260 },
-          }),
-        ])
+      api.availability.getConfigV2.mockResolvedValue(
+        configState({
+          weeklySchedules: [
+            { id: "ws1", name: "Default", isDefault: true },
+            { id: "ws-winter", name: "Winter", isDefault: false },
+          ],
+          dateExceptions: [
+            {
+              id: "c1",
+              kind: "closed",
+              startsOn: "2026-10-30",
+              endsOn: "2026-10-30",
+              source: "manual",
+            },
+            {
+              id: "c2",
+              kind: "closed",
+              startsOn: "2026-10-31",
+              endsOn: "2026-10-31",
+              source: "manual",
+            },
+            {
+              id: "u1",
+              kind: "use_schedule",
+              startsOn: "2026-11-02",
+              endsOn: "2026-11-20",
+              scheduleId: "ws-winter",
+              source: "manual",
+            },
+          ],
+          availabilityBlocks: [
+            {
+              id: "c3",
+              targetKind: "service",
+              venueServiceId: "svc-dinner",
+              startsOn: "2026-11-03",
+              endsOn: "2026-11-03",
+              repeatWeekdays: [],
+              excludedDates: [],
+              window: null,
+              source: "manual",
+            },
+            {
+              id: "c4",
+              targetKind: "section",
+              sectionId: "sec1",
+              startsOn: "2026-11-04",
+              endsOn: "2026-11-04",
+              repeatWeekdays: [],
+              excludedDates: [],
+              window: { version: 1, from: 1080, to: 1260 },
+              source: "manual",
+            },
+          ],
+        })
       );
       api.floorPlanSections.list.mockResolvedValue([{ id: "sec1", name: "Patio" }]);
 
@@ -341,29 +389,31 @@ describe("availability chat tools", () => {
     });
 
     it("lists special hours with each service's times", async () => {
-      api.availability.getConfig.mockResolvedValue(
-        withRules([
-          {
-            id: "sh1",
-            kind: "special_hours",
-            targetKind: "venue",
-            startsOn: "2026-10-30",
-            endsOn: "2026-10-30",
-            payload: {
-              version: 1,
-              services: [
-                {
-                  venueServiceId: "svc-dinner",
-                  opensAt: 960,
-                  lastSeatingAt: 1260,
-                  closesAt: 1320,
-                  seating: { version: 1, intervalMinutes: 15 },
-                  bookingTypes: ["online"],
-                },
-              ],
+      api.availability.getConfigV2.mockResolvedValue(
+        configState({
+          dateExceptions: [
+            {
+              id: "sh1",
+              kind: "different_hours",
+              startsOn: "2026-10-30",
+              endsOn: "2026-10-30",
+              services: {
+                version: 1,
+                services: [
+                  {
+                    venueServiceId: "svc-dinner",
+                    opensAt: 960,
+                    lastSeatingAt: 1260,
+                    closesAt: 1320,
+                    seating: SEATING,
+                    bookingTypes: ["online"],
+                  },
+                ],
+              },
+              source: "manual",
             },
-          },
-        ])
+          ],
+        })
       );
 
       await expect(upcoming()).resolves.toMatchObject({
@@ -378,7 +428,7 @@ describe("availability chat tools", () => {
     });
 
     it("never reports an empty week when the read failed", async () => {
-      api.availability.getConfig.mockRejectedValue(problem(500));
+      api.availability.getConfigV2.mockRejectedValue(problem(500));
 
       const result = await upcoming();
 
@@ -390,15 +440,22 @@ describe("availability chat tools", () => {
     });
 
     it("never reports an empty week when the section names can't be read", async () => {
-      api.availability.getConfig.mockResolvedValue(
-        withRules([
-          closure("c4", {
-            targetKind: "tables",
-            sectionId: "sec1",
-            startsOn: "2026-11-04",
-            endsOn: "2026-11-04",
-          }),
-        ])
+      api.availability.getConfigV2.mockResolvedValue(
+        configState({
+          availabilityBlocks: [
+            {
+              id: "c4",
+              targetKind: "section",
+              sectionId: "sec1",
+              startsOn: "2026-11-04",
+              endsOn: "2026-11-04",
+              repeatWeekdays: [],
+              excludedDates: [],
+              window: null,
+              source: "manual",
+            },
+          ],
+        })
       );
       api.floorPlanSections.list.mockRejectedValue(problem(500));
 
@@ -411,30 +468,21 @@ describe("availability chat tools", () => {
     it("starts the day after a service still open past midnight, not the day after tomorrow", async () => {
       // 01:00 on Oct 29 in New York; Dinner runs 17:00 to 02:00, so it is still Oct 28's service.
       vi.setSystemTime(new Date("2026-10-29T05:00:00Z"));
-      const state = configState();
-      api.availability.getConfig.mockResolvedValue({
-        ...state,
-        config: {
-          ...state.config,
-          schedules: [{ id: "s1", name: "Regular", kind: "regular", isRegular: true }],
-          assignments: [
-            { id: "a1", scheduleId: "s1", weekdays: [0, 1, 2, 3, 4, 5, 6], precedence: 0 },
-          ],
-          scheduleServices: [
-            {
-              id: "ss2",
-              scheduleId: "s1",
-              venueServiceId: "svc-dinner",
-              opensAt: 1020,
-              lastSeatingAt: 1500,
-              closesAt: 1560,
-              seating: { kind: "interval", minutes: 15 },
-              bookingTypes: ["online"],
-              ...NO_SCOPE,
-            },
-          ],
-        },
-      });
+      api.availability.getConfigV2.mockResolvedValue(
+        configState({
+          weeklyScheduleServices: ALL_DAYS.map((weekday) => ({
+            id: `wss-d-${weekday}`,
+            weeklyScheduleId: "ws1",
+            venueServiceId: "svc-dinner",
+            weekday,
+            opensAt: 1020,
+            lastSeatingAt: 1500,
+            closesAt: 1560,
+            seating: SEATING,
+            bookingTypes: ["online"],
+          })),
+        })
+      );
       const tools = createAgentTools(log, api as never, {
         venueId: "v1",
         timeZone: "America/New_York",
@@ -505,44 +553,43 @@ describe("availability chat tools", () => {
     });
 
     describe("on a varied week", () => {
-      /** Brunch opens 10:00 on Sat-Sun only; Lunch opens 11:30 Mon-Fri. */
       function variedState() {
-        const hours = (opensAt: number, closesAt: number) => ({ opensAt, closesAt });
-        return {
-          version: 7,
-          source: "rows",
-          config: {
-            ...configState().config,
-            venueServices: [
-              { id: "svc-lunch", name: "Lunch", position: 0 },
-              { id: "svc-brunch", name: "Brunch", position: 1 },
-            ],
-            scheduleServices: [
-              {
-                id: "ss-lunch",
-                scheduleId: "s1",
-                venueServiceId: "svc-lunch",
-                ...hours(690, 900),
-                weekdays: [1, 2, 3, 4, 5],
-                dayHours: { version: 1, sets: [] },
-              },
-              {
-                id: "ss-brunch",
-                scheduleId: "s1",
-                venueServiceId: "svc-brunch",
-                ...hours(600, 840),
-                weekdays: [6, 0],
-                dayHours: { version: 1, sets: [] },
-              },
-            ],
-          },
-        };
+        return configState({
+          venueServices: [
+            { id: "svc-lunch", name: "Lunch", position: 0 },
+            { id: "svc-brunch", name: "Brunch", position: 1 },
+          ],
+          weeklyScheduleServices: [
+            ...[1, 2, 3, 4, 5].map((weekday) => ({
+              id: `wss-lunch-${weekday}`,
+              weeklyScheduleId: "ws1",
+              venueServiceId: "svc-lunch",
+              weekday,
+              opensAt: 690,
+              lastSeatingAt: 840,
+              closesAt: 900,
+              seating: SEATING,
+              bookingTypes: ["online"],
+            })),
+            ...[6, 0].map((weekday) => ({
+              id: `wss-brunch-${weekday}`,
+              weeklyScheduleId: "ws1",
+              venueServiceId: "svc-brunch",
+              weekday,
+              opensAt: 600,
+              lastSeatingAt: 780,
+              closesAt: 840,
+              seating: SEATING,
+              bookingTypes: ["online"],
+            })),
+          ],
+        });
       }
       const window = { change: "stop_window", from: "10:30", to: "11:15" };
 
       it("reads a time before the earliest opening that runs today as after midnight", async () => {
-        api.availability.getConfig.mockResolvedValue(variedState());
-        vi.setSystemTime(new Date("2026-11-02T20:00:00Z")); // a Monday: Brunch does not run
+        api.availability.getConfigV2.mockResolvedValue(variedState());
+        vi.setSystemTime(new Date("2026-11-02T20:00:00Z")); // Monday: Brunch does not run
 
         await run("change_tonight_availability", window);
 
@@ -554,8 +601,8 @@ describe("availability chat tools", () => {
       });
 
       it("reads the same times on the day Brunch runs as that day's own hours", async () => {
-        api.availability.getConfig.mockResolvedValue(variedState());
-        vi.setSystemTime(new Date("2026-11-07T20:00:00Z")); // a Saturday: Brunch opens at 10:00
+        api.availability.getConfigV2.mockResolvedValue(variedState());
+        vi.setSystemTime(new Date("2026-11-07T20:00:00Z")); // Saturday: Brunch opens at 10:00
 
         await run("change_tonight_availability", window);
 
@@ -685,7 +732,7 @@ describe("availability chat tools", () => {
     );
 
     it("says to try again when the read before the write fails", async () => {
-      api.availability.getConfig.mockRejectedValue(problem(502));
+      api.availability.getConfigV2.mockRejectedValue(problem(502));
 
       const result = await run("change_tonight_availability", { change: "pause_online" });
 
@@ -700,13 +747,12 @@ describe("availability chat tools", () => {
     });
 
     it("after no answer, may have saved: says to check list_tonight_changes first", async () => {
-      api.availability.getConfig.mockResolvedValue(
-        configState([
-          tonightRule("r1", {
-            targetKind: "booking",
-            payload: { version: 1, stop: { from: 0, to: 2880 } },
-          }),
-        ])
+      api.availability.getConfigV2.mockResolvedValue(
+        configState({
+          availabilityBlocks: [
+            tonightBlock("b1", { targetKind: "channel", channels: ["online"], window: null }),
+          ],
+        })
       );
       api.availability.endTonight.mockRejectedValue(problem(502));
 
@@ -721,41 +767,55 @@ describe("availability chat tools", () => {
     });
 
     it("ends the one Tonight change of that kind", async () => {
-      api.availability.getConfig.mockResolvedValue(
-        configState([
-          tonightRule("r1", {
-            targetKind: "booking",
-            payload: { version: 1, stop: { from: 0, to: 2880 } },
-          }),
-          tonightRule("r2", { payload: { version: 1, pacing: { covers: 20 } } }),
-        ])
+      api.availability.getConfigV2.mockResolvedValue(
+        configState({
+          availabilityBlocks: [
+            tonightBlock("b1", { targetKind: "channel", channels: ["online"], window: null }),
+          ],
+          dateExceptions: [
+            {
+              id: "e2",
+              kind: "different_hours",
+              startsOn: TODAY,
+              endsOn: TODAY,
+              services: null,
+              pacingCap: 20,
+              source: "tonight",
+              expiresAt: "2026-10-29T10:00:00Z",
+            },
+          ],
+        })
       );
 
       const result = await run("end_tonight_change", { change: "pause_online" });
 
-      expect(api.availability.endTonight).toHaveBeenCalledWith("v1", "r1", { maxRetries: 0 });
+      expect(api.availability.endTonight).toHaveBeenCalledWith("v1", "b1", { maxRetries: 0 });
       expect(result).toMatchObject({ ended: true });
     });
 
     it("picks a stop window by its start time when there are several", async () => {
-      api.availability.getConfig.mockResolvedValue(
-        configState([
-          tonightRule("r1", { payload: { version: 1, stop: { from: 1080, to: 1110 } } }),
-          tonightRule("r2", { payload: { version: 1, stop: { from: 1170, to: 1200 } } }),
-        ])
+      api.availability.getConfigV2.mockResolvedValue(
+        configState({
+          availabilityBlocks: [
+            tonightBlock("b1", { window: { version: 1, from: 1080, to: 1110 } }),
+            tonightBlock("b2", { window: { version: 1, from: 1170, to: 1200 } }),
+          ],
+        })
       );
 
       await run("end_tonight_change", { change: "stop_window", from: "19:30" });
 
-      expect(api.availability.endTonight).toHaveBeenCalledWith("v1", "r2", { maxRetries: 0 });
+      expect(api.availability.endTonight).toHaveBeenCalledWith("v1", "b2", { maxRetries: 0 });
     });
 
     it("asks which one when several match", async () => {
-      api.availability.getConfig.mockResolvedValue(
-        configState([
-          tonightRule("r1", { payload: { version: 1, stop: { from: 1080, to: 1110 } } }),
-          tonightRule("r2", { payload: { version: 1, stop: { from: 1170, to: 1200 } } }),
-        ])
+      api.availability.getConfigV2.mockResolvedValue(
+        configState({
+          availabilityBlocks: [
+            tonightBlock("b1", { window: { version: 1, from: 1080, to: 1110 } }),
+            tonightBlock("b2", { window: { version: 1, from: 1170, to: 1200 } }),
+          ],
+        })
       );
 
       const result = await run("end_tonight_change", { change: "stop_window" });
@@ -874,6 +934,19 @@ describe("availability chat tools", () => {
       expect(result).toMatchObject({ refused: true, error: expect.stringMatching(/guests/i) });
     });
 
+    it("explains pre-fold read-only rows on not-revertable", async () => {
+      api.availability.listChanges.mockResolvedValue({ total: 1, offset: 0, items: [entry] });
+      api.availability.revertChange.mockRejectedValue(problem(409, { code: "not-revertable" }));
+
+      const result = await run("undo_availability_change", { summary: entry.summary });
+
+      expect(result).toMatchObject({
+        refused: true,
+        code: "not-revertable",
+        error: expect.stringMatching(/before the schedule fold/),
+      });
+    });
+
     it("keeps a stranded guest's name out of the log and the model's answer", async () => {
       api.availability.listChanges.mockResolvedValue({ total: 1, offset: 0, items: [entry] });
       api.availability.revertChange.mockRejectedValue(
@@ -885,7 +958,6 @@ describe("availability chat tools", () => {
 
       const result = await run("undo_availability_change", { summary: entry.summary });
 
-      // What pino writes: an error's enumerable fields, `problemDetails` among them.
       const logged = JSON.stringify(vi.mocked(log.error).mock.calls);
       expect(logged).not.toContain("Okafor");
       expect(logged).toContain("stranded-bookings");
@@ -895,7 +967,7 @@ describe("availability chat tools", () => {
   });
 
   it("logs a server failure without its problem details, whatever they carry", async () => {
-    api.availability.getConfig.mockRejectedValue(
+    api.availability.getConfigV2.mockRejectedValue(
       problem(500, { code: "boom", reservations: [{ guestName: "Okafor" }] })
     );
 

@@ -6139,6 +6139,8 @@
       "alreadyTexted": "Ya se envió el mensaje",
       "gone": "{{name}} ya no está en espera.",
       "failed": "No se envió el mensaje a {{name}}. {{detail}}",
+      "smsNotConfigured": "Los mensajes de texto no están configurados en este momento. Avísales en persona.",
+      "smsDeliveryFailed": "No se pudo enviar el mensaje de texto.",
       "texted": "Mensaje enviado",
       "textedAt": "Mensaje enviado a las {{time}}",
       "countdown": "Quedan {{time}} para reclamar",

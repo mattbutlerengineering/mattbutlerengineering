@@ -375,5 +375,62 @@ describe("useFocusTrap", () => {
       expect(e.defaultPrevented).toBe(true);
       expect(document.activeElement).toBe(first);
     });
+
+    it("falls back to a skipped element when every reachable control is marked skip-initial", () => {
+      const panel = makePanel("button", "button");
+      const [first, second] = Array.from(panel.querySelectorAll<HTMLElement>("button"));
+      first!.setAttribute("data-focus-trap-skip-initial", "true");
+      second!.hidden = true;
+
+      renderHook(() => useFocusTrap(makeRef(panel), true));
+
+      expect(document.activeElement).toBe(first);
+    });
+
+    it("skips scanning sibling controls on mount when explicit initialFocus is provided", () => {
+      const panel = makePanel("button", "button", "button");
+      const buttons = Array.from(panel.querySelectorAll<HTMLElement>("button"));
+      const spy = vi.spyOn(window, "getComputedStyle");
+      try {
+        renderHook(() =>
+          useFocusTrap(makeRef(panel), true, {
+            initialFocus: { current: buttons[2]! },
+          })
+        );
+        expect(document.activeElement).toBe(buttons[2]);
+        expect(spy).not.toHaveBeenCalled();
+      } finally {
+        spy.mockRestore();
+      }
+    });
+
+    it("caches shared ancestor display checks across focusable controls on Tab", () => {
+      const panel = document.createElement("div");
+      const container = document.createElement("div");
+      const inner = document.createElement("div");
+      const buttons: HTMLElement[] = [];
+      for (let i = 0; i < 6; i += 1) {
+        const btn = document.createElement("button");
+        inner.appendChild(btn);
+        buttons.push(btn);
+      }
+      container.appendChild(inner);
+      panel.appendChild(container);
+      document.body.appendChild(panel);
+
+      renderHook(() => useFocusTrap(makeRef(panel), true));
+
+      const spy = vi.spyOn(window, "getComputedStyle");
+      try {
+        buttons[buttons.length - 1]!.focus();
+        tabKeyDown(false);
+        const containerCalls = spy.mock.calls.filter(([el]) => el === container).length;
+        const innerCalls = spy.mock.calls.filter(([el]) => el === inner).length;
+        expect(containerCalls).toBe(1);
+        expect(innerCalls).toBe(1);
+      } finally {
+        spy.mockRestore();
+      }
+    });
   });
 });

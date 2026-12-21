@@ -434,7 +434,13 @@ export function HostStandPage() {
     else if (outcome.kind === "already-texted")
       tell(t("hostStand.text.announce.alreadyTexted", { name }));
     else if (outcome.kind === "gone") tell(t("hostStand.text.announce.gone", { name }));
-    else if (outcome.kind === "failed") tell(t("hostStand.text.announce.failed", { name }));
+    else if (outcome.kind === "failed") {
+      tell(
+        outcome.reason
+          ? t("hostStand.text.failed", { name, detail: outcome.detail })
+          : t("hostStand.text.announce.failed", { name })
+      );
+    }
     if (outcome.kind === "already-texted" || outcome.kind === "gone") void waitlist.refetch();
     return outcome;
   };

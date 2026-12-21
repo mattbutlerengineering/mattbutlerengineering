@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
+import { ApiClientError } from "@mbe/api-client";
 import type { FloorPlan, Table } from "@mbe/types";
 import { HostStandPage } from "./HostStandPage.js";
 import { useChatFocus } from "../hooks/useChatFocus.js";
@@ -475,6 +476,82 @@ describe("HostStandPage", () => {
         )
       );
       expect(screen.getByRole("dialog")).toBeTruthy();
+      expect(h.seat).not.toHaveBeenCalled();
+    });
+
+    it("surfaces sms-not-configured honestly and never toasts sent on 503 (#12989)", async () => {
+      const withPhone = { ...maya, guestPhone: "5551234567" };
+      h.notify.mockRejectedValue(
+        new ApiClientError(
+          {
+            type: "about:blank",
+            title: "Service Unavailable",
+            status: 503,
+            detail:
+              "SMS notifications are not configured for this environment; the guest was not texted.",
+            code: "sms-not-configured",
+          },
+          "PUT",
+          "/api/v1/waitlist/w1/notify"
+        )
+      );
+      startDrag(withPhone);
+      fireEvent.click(screen.getByText("drop-t1"));
+      await userEvent.click(screen.getByRole("button", { name: "Text them first" }));
+      await userEvent.click(screen.getByRole("button", { name: "Send text" }));
+      await waitFor(() =>
+        expect(h.toast).toHaveBeenCalledWith(
+          expect.objectContaining({
+            title:
+              "Maya was not texted. Text messaging is not set up right now. Let them know in person.",
+          })
+        )
+      );
+      expect(h.toast).not.toHaveBeenCalledWith(
+        expect.objectContaining({ title: expect.stringMatching(/^Texted /) })
+      );
+      const dialog = screen.getByRole("dialog");
+      expect(
+        within(dialog).getByText(
+          "Maya was not texted. Text messaging is not set up right now. Let them know in person."
+        )
+      ).toBeVisible();
+      expect(h.seat).not.toHaveBeenCalled();
+    });
+
+    it("surfaces sms-delivery-failed honestly and never toasts sent on 502 (#12989)", async () => {
+      const withPhone = { ...maya, guestPhone: "5551234567" };
+      h.notify.mockRejectedValue(
+        new ApiClientError(
+          {
+            type: "about:blank",
+            title: "Bad Gateway",
+            status: 502,
+            detail: "Could not deliver the table-ready SMS; the guest was not texted.",
+            code: "sms-delivery-failed",
+          },
+          "PUT",
+          "/api/v1/waitlist/w1/notify"
+        )
+      );
+      startDrag(withPhone);
+      fireEvent.click(screen.getByText("drop-t1"));
+      await userEvent.click(screen.getByRole("button", { name: "Text them first" }));
+      await userEvent.click(screen.getByRole("button", { name: "Send text" }));
+      await waitFor(() =>
+        expect(h.toast).toHaveBeenCalledWith(
+          expect.objectContaining({
+            title: "Maya was not texted. The text message could not be sent.",
+          })
+        )
+      );
+      expect(h.toast).not.toHaveBeenCalledWith(
+        expect.objectContaining({ title: expect.stringMatching(/^Texted /) })
+      );
+      const dialog = screen.getByRole("dialog");
+      expect(
+        within(dialog).getByText("Maya was not texted. The text message could not be sent.")
+      ).toBeVisible();
       expect(h.seat).not.toHaveBeenCalled();
     });
 
