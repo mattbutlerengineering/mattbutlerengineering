@@ -1,11 +1,15 @@
+import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { defineVitestConfig } from "@mbe/config/vitest/node";
+import { defineVitestConfig, partitionPureVitestFiles } from "@mbe/config/vitest/node";
 
 // The CI integration step names its files explicitly. They share one Postgres
 // instance and time out during setup with the unit suite's six workers.
 const integrationRun = process.argv.some((arg) => arg.endsWith(".integration.test.ts"));
 
-export default defineVitestConfig({
+const ROOT_DIR = dirname(fileURLToPath(import.meta.url));
+const SETUP_FILE = fileURLToPath(new URL("./vitest.setup.ts", import.meta.url));
+
+const base = defineVitestConfig({
   include: ["src/**/*.test.ts"],
   coverage: {
     include: ["src/**/*.ts"],
@@ -21,7 +25,7 @@ export default defineVitestConfig({
     test: {
       // Absolute: Stryker runs vitest from a sandbox copy and would resolve a
       // relative path against the wrong root (#9616).
-      setupFiles: [fileURLToPath(new URL("./vitest.setup.ts", import.meta.url))],
+      setupFiles: [SETUP_FILE],
       // Vitest's default worker budget is `availableParallelism() - 1` = 3 on the
       // 4-vCPU runner, and at 3 this pool waits rather than computes: `import` is
       // 48% of its tracked time (814 modules evaluated 1,712 times across 362
@@ -47,3 +51,57 @@ export default defineVitestConfig({
     },
   },
 });
+
+let config = base;
+
+if (!integrationRun) {
+  const { shared: sharedFiles, isolated: isolatedFiles } = partitionPureVitestFiles(ROOT_DIR, [
+    "src",
+  ]);
+  const { test: baseTest, ...vite } = base;
+  const {
+    coverage,
+    reporters,
+    outputFile,
+    include: _include,
+    setupFiles: _setupFiles,
+    ...projectBase
+  } = baseTest ?? {};
+
+  config = {
+    ...vite,
+    test: {
+      ...projectBase,
+      coverage,
+      reporters,
+      outputFile,
+      setupFiles: [SETUP_FILE],
+      maxWorkers: 6,
+      projects: [
+        {
+          ...vite,
+          extends: false,
+          test: {
+            ...projectBase,
+            name: "isolated",
+            isolate: true,
+            setupFiles: [SETUP_FILE],
+            include: isolatedFiles,
+          },
+        },
+        {
+          ...vite,
+          extends: false,
+          test: {
+            ...projectBase,
+            name: "shared",
+            isolate: false,
+            include: sharedFiles,
+          },
+        },
+      ],
+    },
+  };
+}
+
+export default config;

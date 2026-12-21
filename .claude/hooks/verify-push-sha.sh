@@ -22,10 +22,22 @@
 # visible so Claude re-pushes instead of arming auto-merge on stale code.
 set -uo pipefail
 
-# Read the payload once — stdin can only be consumed once, and the adapter is
-# asked for two fields: the command now, the tree it ran in further down.
+# Fast-path exit in pure bash when the payload cannot contain a `git push`
+# (avoids spawning Node on 99% of Bash tool calls). Keep `\u` on the slow path
+# so JSON unicode escapes still go through the real parser.
 payload=$(cat)
-cmd=$(printf '%s' "$payload" | node "$CLAUDE_PROJECT_DIR/.claude/hooks/hook-input.mjs" command)
+case "$payload" in
+  *push*|*\\u*) ;;
+  *) exit 0 ;;
+esac
+
+# Parse both `command` and `cwd` in a single Node invocation (NUL-delimited so
+# multiline commands survive intact under bash 3.2 and 5.x).
+cmd=""
+tree=""
+{ IFS= read -r -d '' cmd; IFS= read -r -d '' tree; } < <(
+  printf '%s' "$payload" | node "$CLAUDE_PROJECT_DIR/.claude/hooks/hook-input.mjs" --nul command cwd
+)
 [ -n "$cmd" ] || exit 0
 
 # Only intercept git push; skip non-pushing / destructive / dry forms.
@@ -51,7 +63,6 @@ esac
 # The tree the push came from is the payload's `cwd`. This hook's own CWD is
 # $CLAUDE_PROJECT_DIR (the main checkout) even for a worktree-isolated
 # subagent — the branch-resolution note below records how that misfired.
-tree=$(printf '%s' "$payload" | node "$CLAUDE_PROJECT_DIR/.claude/hooks/hook-input.mjs" cwd)
 [[ -n "$tree" && -d "$tree" ]] || tree=$(pwd)
 git -C "$tree" rev-parse --is-inside-work-tree >/dev/null 2>&1 || exit 0
 

@@ -31,7 +31,9 @@ function renderPanel(props: Partial<ChatPanelProps> = {}) {
 
 async function ask() {
   const user = userEvent.setup();
-  await user.type(screen.getByRole("textbox", { name: /chat input/i }), "Tonight?{Enter}");
+  await user.click(screen.getByRole("textbox", { name: /chat input/i }));
+  await user.paste("Tonight?");
+  await user.keyboard("{Enter}");
   await screen.findByText("Four covers at seven.");
   return user;
 }
@@ -82,7 +84,8 @@ describe("ChatPanel reply rating (#11650)", () => {
 
     const send = screen.getByRole("button", { name: "Send comment" });
     expect(send).toBeDisabled();
-    await user.type(commentBox()!, "  Wrong date. ");
+    await user.click(commentBox()!);
+    await user.paste("  Wrong date. ");
     await user.click(send);
 
     await waitFor(() =>
@@ -161,7 +164,8 @@ describe("ChatPanel reply rating (#11650)", () => {
     renderPanel({ onFeedback });
     const user = await ask();
     await user.click(bad());
-    await user.type(commentBox()!, "Wrong date.");
+    await user.click(commentBox()!);
+    await user.paste("Wrong date.");
     await user.click(screen.getByRole("button", { name: "Send comment" }));
 
     fail();
@@ -183,7 +187,8 @@ describe("ChatPanel reply rating (#11650)", () => {
     renderPanel({ onFeedback });
     const user = await ask();
     await user.click(bad());
-    await user.type(commentBox()!, "Wrong date.");
+    await user.click(commentBox()!);
+    await user.paste("Wrong date.");
     await user.click(screen.getByRole("button", { name: "Send comment" }));
     await user.click(good());
 

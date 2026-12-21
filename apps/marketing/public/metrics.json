@@ -1,22 +1,22 @@
 {
   "schema": "acmm-metrics/v1",
-  "generatedAt": "2026-12-20T10:03:22.825Z",
+  "generatedAt": "2026-12-21T11:39:13.914Z",
   "level": 6,
   "levelName": "Fully Autonomous",
   "role": "Strategist",
   "summary": {
-    "detected": 82,
+    "detected": 81,
     "total": 83,
-    "coverage": 0.9879518072289156
+    "coverage": 0.9759036144578314
   },
   "prerequisites": {
     "met": 8,
     "total": 8
   },
   "behavioral": {
-    "ciFlakeRate": 0.046,
-    "agentPrAcceptanceRate": 0.9490084985835694,
-    "agentPrRevertRate": 0.0029850746268656717,
+    "ciFlakeRate": 0.047,
+    "agentPrAcceptanceRate": 0.9487554904831625,
+    "agentPrRevertRate": 0.0030864197530864196,
     "evalPassRate": 0.8,
     "evalsStale": false,
     "evalsLastRun": "2026-11-28T05:41:11.853Z",
@@ -880,9 +880,57 @@
       "level": 6,
       "detected": 82,
       "total": 83
+    },
+    {
+      "date": "2026-12-21",
+      "level": 6,
+      "detected": 81,
+      "total": 83
     }
   ],
   "recentAgentChanges": [
+    {
+      "number": 12990,
+      "title": "fix(hospitality): wire Host Stand seating presence and clear sticky touch focus (#12988)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12990",
+      "mergedAt": "2026-12-21T08:04:20Z"
+    },
+    {
+      "number": 12956,
+      "title": "feat(bot): add composite read tools, deterministic Cmd-K commands, and entity ledger (#12945)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12956",
+      "mergedAt": "2026-12-21T00:59:21Z"
+    },
+    {
+      "number": 12963,
+      "title": "fix(hospitality): raise Hospitality Startup Runtime budget to 56.5 kB (#12960)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12963",
+      "mergedAt": "2026-12-20T21:38:13Z"
+    },
+    {
+      "number": 12957,
+      "title": "feat(bot): add shared Venue Knowledge Base with Neon Postgres tsvector/RLS retrieval and per-venue spend budgets (#12946)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12957",
+      "mergedAt": "2026-12-20T21:01:36Z"
+    },
+    {
+      "number": 12952,
+      "title": "fix(hospitality): fix shift handoff names/banner and FormChatPanel retry & voice (#12942)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12952",
+      "mergedAt": "2026-12-20T20:39:27Z"
+    },
+    {
+      "number": 12951,
+      "title": "perf(bot): fix prompt-cache prefix invalidation and trim static MCP payload (#12941)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12951",
+      "mergedAt": "2026-12-20T20:07:59Z"
+    },
+    {
+      "number": 12938,
+      "title": "feat(security): add issue-blind patch-only security review pass (#12932)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12938",
+      "mergedAt": "2026-12-20T19:21:37Z"
+    },
     {
       "number": 12901,
       "title": "feat(deposits,hospitality): SetupIntent card-on-file for >6d bookings & PaymentElement express wallets",
@@ -960,48 +1008,6 @@
       "title": "fix(agent-core): let claude-cli adapter run as root and close child stdin (mbe-feature-drain #11776)",
       "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12854",
       "mergedAt": "2026-12-19T20:12:38Z"
-    },
-    {
-      "number": 12834,
-      "title": "test(marketing): remove guessed-duration real-clock wait in lazy-page test (mbe-hourly-fix)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12834",
-      "mergedAt": "2026-12-19T18:46:42Z"
-    },
-    {
-      "number": 12829,
-      "title": "perf(reservations): give the rest leg's longest test task the workers the runner has (mbe-dev-speed)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12829",
-      "mergedAt": "2026-12-19T18:11:59Z"
-    },
-    {
-      "number": 12822,
-      "title": "perf(deploy-static): skip the production deploy a test-only push cannot change (mbe-dev-speed)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12822",
-      "mergedAt": "2026-12-19T18:08:59Z"
-    },
-    {
-      "number": 12820,
-      "title": "fix(deps): floor semver at 6.3.2/7.8.6 for the ReDoS advisory (mbe-auditor)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12820",
-      "mergedAt": "2026-12-19T18:05:27Z"
-    },
-    {
-      "number": 12830,
-      "title": "test(hospitality): cover describeErrors' rejected-message formatting (mbe-hourly-fix)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12830",
-      "mergedAt": "2026-12-19T17:48:52Z"
-    },
-    {
-      "number": 12828,
-      "title": "perf(service-bootstrap): share one default-config app across 6 static checks (mbe-hourly-fix)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12828",
-      "mergedAt": "2026-12-19T16:50:48Z"
-    },
-    {
-      "number": 12827,
-      "title": "fix(hospitality): cap waitlist guest name/phone to the server's accepted length (mbe-hourly-fix)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12827",
-      "mergedAt": "2026-12-19T16:00:13Z"
     }
   ],
   "detectedByLevel": {
@@ -1016,14 +1022,14 @@
       "level": 3,
       "name": "ci-flake-rate",
       "passed": true,
-      "value": 0.046,
+      "value": 0.047,
       "threshold": 0.2
     },
     {
       "level": 4,
       "name": "agent-pr-acceptance",
       "passed": true,
-      "value": 0.9490084985835694,
+      "value": 0.9487554904831625,
       "threshold": 0.5
     },
     {
@@ -1037,14 +1043,14 @@
       "level": 6,
       "name": "agent-pr-revert-rate",
       "passed": true,
-      "value": 0.0029850746268656717,
+      "value": 0.0030864197530864196,
       "threshold": 0.1
     },
     {
       "level": 6,
       "name": "human-touch-ratio",
       "passed": true,
-      "value": 0.03582089552238806,
+      "value": 0.047839506172839504,
       "threshold": 0.5
     }
   ]

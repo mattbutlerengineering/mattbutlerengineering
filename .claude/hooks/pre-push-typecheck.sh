@@ -22,10 +22,25 @@
 #   - --no-verify in the git command → bypass (matches git's own convention)
 set -uo pipefail
 
-# Read the payload once — stdin can only be consumed once, and the adapter is
-# asked for two fields: the command now, the tree it ran in further down.
+# Skip on explicit env bypass before spawning Node.
+[[ "${SKIP_PUSH_TYPECHECK:-}" == "1" ]] && exit 0
+
+# Fast-path exit in pure bash when the payload cannot contain a `git push`
+# (avoids spawning Node on 99% of Bash tool calls). Keep `\u` on the slow path
+# so JSON unicode escapes still go through the real parser.
 payload=$(cat)
-cmd=$(printf '%s' "$payload" | node "$CLAUDE_PROJECT_DIR/.claude/hooks/hook-input.mjs" command)
+case "$payload" in
+  *push*|*\\u*) ;;
+  *) exit 0 ;;
+esac
+
+# Parse both `command` and `cwd` in a single Node invocation (NUL-delimited so
+# multiline commands survive intact under bash 3.2 and 5.x).
+cmd=""
+tree=""
+{ IFS= read -r -d '' cmd; IFS= read -r -d '' tree; } < <(
+  printf '%s' "$payload" | node "$CLAUDE_PROJECT_DIR/.claude/hooks/hook-input.mjs" --nul command cwd
+)
 [ -n "$cmd" ] || exit 0
 
 # Only intercept a push in COMMAND position — at the start of the command or
@@ -38,8 +53,8 @@ target_re='("[^"]+"|'"'"'[^'"'"']+'"'"'|[^[:space:];&|]+)'
 push_re=$'(^|[;&|(){}\n])[[:space:]]*git([[:space:]]+-C[[:space:]]+'"$target_re"$')?[[:space:]]+push([[:space:]]|$)'
 [[ "$cmd" =~ $push_re ]] || exit 0
 
-# Skip on explicit bypass (env or --no-verify in the command).
-if [[ "${SKIP_PUSH_TYPECHECK:-}" == "1" ]] || [[ "$cmd" == *"--no-verify"* ]]; then
+# Skip on explicit --no-verify bypass in the command.
+if [[ "$cmd" == *"--no-verify"* ]]; then
   exit 0
 fi
 
@@ -51,7 +66,6 @@ fi
 # push, so the guard silently skipped exactly the worker pushes it exists for
 # (measured 2026-10-15; the same defect verify-push-sha.sh records for branch
 # resolution). The hook's CWD is only the fallback for a payload naming none.
-tree=$(printf '%s' "$payload" | node "$CLAUDE_PROJECT_DIR/.claude/hooks/hook-input.mjs" cwd)
 [[ -n "$tree" && -d "$tree" ]] || tree=$(pwd)
 
 # The payload cwd is only where the SESSION is. The command can aim the push at

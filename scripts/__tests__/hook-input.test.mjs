@@ -1404,4 +1404,18 @@ describe("hook seam: the strict path guard fails closed on an unusable payload",
       expect(res.stderr).toContain("BLOCK:");
     }
   });
+
+  it("--nul prints multiple NUL-delimited fields in one invocation, preserving newlines", () => {
+    const payload = JSON.stringify({
+      tool_name: "Bash",
+      cwd: "/tmp/worktree",
+      tool_input: { command: "echo hi\ngit push origin HEAD" },
+    });
+    const res = spawnSync("node", [HELPER, "--nul", "command", "cwd", "missing"], {
+      input: payload,
+      encoding: "utf8",
+    });
+    expect(res.status).toBe(0);
+    expect(res.stdout).toBe("echo hi\ngit push origin HEAD\0/tmp/worktree\0\0");
+  });
 });

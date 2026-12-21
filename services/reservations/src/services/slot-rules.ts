@@ -1,3 +1,4 @@
+import { localDateTimeOf } from "@mbe/availability";
 import type {
   VenueSettings,
   OperatingHours,
@@ -204,15 +205,8 @@ export const NOT_BOOKED_STATUSES: readonly ReservationStatus[] = ["CANCELLED", "
  * applied directly to `now` for a venue west of UTC near local midnight —
  * `now`'s UTC calendar day can already be tomorrow relative to the venue.
  */
-const venueDateFormatters = new Map<string, Intl.DateTimeFormat>();
-
 export function venueLocalDateString(instant: Date, ianaTimezone: string): string {
-  let formatter = venueDateFormatters.get(ianaTimezone);
-  if (!formatter) {
-    formatter = new Intl.DateTimeFormat("en-CA", { timeZone: ianaTimezone });
-    venueDateFormatters.set(ianaTimezone, formatter);
-  }
-  return formatter.format(instant);
+  return localDateTimeOf(instant, ianaTimezone).date;
 }
 
 const MS_PER_DAY = 86_400_000;
