@@ -2,7 +2,13 @@ import { tool } from "ai";
 import type { ToolSet } from "ai";
 import { z } from "zod";
 import type { FastifyBaseLogger } from "fastify";
-import { lastServiceDate } from "@mbe/availability";
+import {
+  addDays,
+  currentServiceDateV2,
+  expandSectionBlocks,
+  localDateTimeOf,
+  resolveDaySummaryV2,
+} from "@mbe/availability";
 import {
   NO_VENUE,
   failureLog,
@@ -42,7 +48,7 @@ const INACTIVE_BOOKING_STATUSES: ReadonlySet<string> = new Set(["CANCELLED", "NO
 type ReservationRow = Awaited<ReturnType<ApiClient["reservations"]["list"]>>["data"][number];
 type TableRow = Awaited<ReturnType<ApiClient["tables"]["list"]>>["data"][number];
 type WaitlistRow = Awaited<ReturnType<ApiClient["waitlist"]["list"]>>[number];
-type AvailabilityState = Awaited<ReturnType<ApiClient["availability"]["getConfig"]>>;
+type AvailabilityState = Awaited<ReturnType<ApiClient["availability"]["getConfigV2"]>>;
 
 function summarizeBookings(rows: readonly ReservationRow[]) {
   const byStatus: Record<string, number> = {};
@@ -164,10 +170,12 @@ function seatingOf(entry: BriefingEntry, timeZone: string | undefined) {
   };
 }
 
+const LAST_SERVICE_LOOKBACK_DAYS = 7;
+
 /**
  * The service day "tonight" or "last night" means: the one that last opened, from the venue's own
- * hours. After midnight that is still yesterday's. Throws when the hours or the time zone are
- * unavailable: the caller must report that, never fall back to the calendar day.
+ * ADR-041 V2 hours. After midnight that is still yesterday's. Throws when the hours or the time zone
+ * are unavailable: the caller must report that, never fall back to the calendar day.
  */
 async function lastNightOf(
   api: ApiClient,
@@ -175,8 +183,26 @@ async function lastNightOf(
   timeZone: string | undefined
 ): Promise<string> {
   if (!timeZone) throw new Error("The venue's time zone is unknown");
-  const { config } = await api.availability.getConfig(venueId);
-  return lastServiceDate({ timezone: timeZone, config }, new Date());
+  const { config } = await api.availability.getConfigV2(venueId);
+  const snapshot = {
+    timezone: timeZone,
+    config: {
+      ...config,
+      availabilityBlocks: expandSectionBlocks(config.availabilityBlocks, new Map()),
+    },
+    sectionMembership: new Map(),
+  };
+  const now = new Date();
+  const local = localDateTimeOf(now, timeZone);
+  const opensAts = resolveDaySummaryV2(snapshot, local.date).services.map((s) => s.opensAt);
+  if (opensAts.length > 0 && local.minute >= Math.min(...opensAts)) {
+    return currentServiceDateV2(snapshot, now);
+  }
+  for (let back = 1; back <= LAST_SERVICE_LOOKBACK_DAYS; back += 1) {
+    const date = addDays(local.date, -back);
+    if (resolveDaySummaryV2(snapshot, date).services.length > 0) return date;
+  }
+  return addDays(local.date, -1);
 }
 
 export function createBriefingTools(
@@ -430,7 +456,7 @@ export function createBriefingTools(
             api.reservations.list({ venueId, date: day, limit: OVERVIEW_LIST_LIMIT }),
             api.tables.list({ venueId, limit: OVERVIEW_LIST_LIMIT, activeOnly: true }),
             api.waitlist.list(venueId),
-            api.availability.getConfig(venueId),
+            api.availability.getConfigV2(venueId),
           ]);
         const settled = [
           ["briefing", briefingRes],

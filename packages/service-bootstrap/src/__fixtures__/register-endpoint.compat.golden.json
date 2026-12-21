@@ -1296,7 +1296,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "a4a89ce827b400216d16afe4601c0b6d3fbf29023185bc6afafee032345f5bff",
-    "responseSha256": "75c6c9bf46b76ad67a2bc9827c3770546e067cd80f74f0c0262715938a40c5fa"
+    "responseSha256": "94177843cc0d59177f3bbcfbfcb55a429defaf42922faef2904f9847f16f042c"
   },
   "waitlistEndpoints.seat": {
     "method": "PUT",

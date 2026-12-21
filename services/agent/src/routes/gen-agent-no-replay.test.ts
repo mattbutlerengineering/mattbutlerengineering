@@ -50,35 +50,42 @@ const NO_ANSWER = [
 const unsure = (read: string) =>
   `Couldn't confirm the change was saved. Check ${read} before trying again.`;
 
-function configState(dateRules: unknown[]) {
+function configState(
+  overrides: { dateExceptions?: unknown[]; availabilityBlocks?: unknown[] } = {}
+) {
   return {
     version: 7,
     source: "rows",
     config: {
-      schedules: [],
       venueServices: [],
-      scheduleServices: [],
-      assignments: [],
-      dateRules,
+      weeklySchedules: [],
+      weeklyScheduleServices: [],
+      dateExceptions: overrides.dateExceptions ?? [],
+      availabilityBlocks: overrides.availabilityBlocks ?? [],
+      availabilityBlockTables: [],
     },
   };
 }
 
-const TONIGHT_RULE = {
+const TONIGHT_BLOCK = {
   id: "r1",
-  kind: "tonight",
-  targetKind: "booking",
+  targetKind: "channel" as const,
+  channels: ["online" as const],
   startsOn: "2026-10-28",
+  endsOn: "2026-10-28",
+  repeatWeekdays: [] as number[],
+  excludedDates: [] as string[],
+  window: null,
+  source: "tonight" as const,
   expiresAt: "2026-10-29T10:00:00Z",
-  payload: { version: 1, stop: { from: 0, to: 2880 } },
 };
 
 const CLOSURE = {
   id: "c1",
-  kind: "closure",
-  targetKind: "venue",
+  kind: "closed" as const,
   startsOn: "2026-12-24",
   endsOn: "2026-12-26",
+  source: "manual" as const,
 };
 
 describe("write tools the api-client would replay", () => {
@@ -141,8 +148,8 @@ describe("write tools the api-client would replay", () => {
     });
 
     it("end_tonight_change doesn't turn a committed end into a refusal", async () => {
-      vi.spyOn(api.availability, "getConfig").mockResolvedValue(
-        configState([TONIGHT_RULE]) as never
+      vi.spyOn(api.availability, "getConfigV2").mockResolvedValue(
+        configState({ availabilityBlocks: [TONIGHT_BLOCK] }) as never
       );
       fetchMock
         .mockImplementationOnce(noAnswer)
@@ -159,7 +166,9 @@ describe("write tools the api-client would replay", () => {
     });
 
     it("reopen_closure doesn't turn a committed reopen into a refusal", async () => {
-      vi.spyOn(api.availability, "getConfig").mockResolvedValue(configState([CLOSURE]) as never);
+      vi.spyOn(api.availability, "getConfigV2").mockResolvedValue(
+        configState({ dateExceptions: [CLOSURE] }) as never
+      );
       vi.spyOn(api.availability, "listClosures").mockResolvedValue([]);
       fetchMock
         .mockImplementationOnce(noAnswer)
@@ -170,7 +179,7 @@ describe("write tools the api-client would replay", () => {
         to: "2026-12-26",
         scope: "whole_venue",
         tellCancelledGuests: false,
-        readAs: closureReadToken(CLOSURE as never, []),
+        readAs: closureReadToken({ kind: "exception", exception: CLOSURE }),
       });
 
       expect(fetchMock).toHaveBeenCalledTimes(1);

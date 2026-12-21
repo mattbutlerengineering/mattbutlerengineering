@@ -25,16 +25,20 @@ const timeWaitlistService = {
   listForVenue: vi.fn(),
 } as unknown as DomainServices["timeWaitlistService"];
 
-vi.mock("../services/waitlist-notifier.js", () => ({
-  createDefaultWaitlistNotifier: vi.fn(() => ({
-    notifyAdded: vi.fn().mockResolvedValue(undefined),
-    notifyPositionUpdate: vi.fn().mockResolvedValue(undefined),
-    notifyTableReady: vi.fn().mockResolvedValue(undefined),
-    notifyTimeWaitlistOffer: vi.fn().mockResolvedValue(undefined),
-    handleExpiry: vi.fn().mockResolvedValue(undefined),
-  })),
-  validatePhone: vi.fn().mockReturnValue(true),
-}));
+vi.mock("../services/waitlist-notifier.js", async (importOriginal) => {
+  const actual = await importOriginal<Record<string, unknown>>();
+  return {
+    ...actual,
+    createDefaultWaitlistNotifier: vi.fn(() => ({
+      notifyAdded: vi.fn().mockResolvedValue(undefined),
+      notifyPositionUpdate: vi.fn().mockResolvedValue(undefined),
+      notifyTableReady: vi.fn().mockResolvedValue(undefined),
+      notifyTimeWaitlistOffer: vi.fn().mockResolvedValue(undefined),
+      handleExpiry: vi.fn().mockResolvedValue(undefined),
+    })),
+    validatePhone: vi.fn().mockReturnValue(true),
+  };
+});
 
 vi.mock("../services/database.js", async () => {
   const { createMockDatabaseService } = await import("@mbe/database/testing");

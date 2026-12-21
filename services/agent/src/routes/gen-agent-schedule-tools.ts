@@ -3,7 +3,7 @@ import { tool } from "ai";
 import type { ToolSet } from "ai";
 import { z } from "zod";
 import type { FastifyBaseLogger } from "fastify";
-import type { AvailabilityConfig, ScheduleService } from "@mbe/types";
+import type { AvailabilityConfigV2, ClosureTargetV2, WeeklyScheduleService } from "@mbe/types";
 import { AVAILABILITY_PAGE, ClockSchema, resolveService } from "./gen-agent-availability-tools.js";
 import { closureWrite, writeIfNoBookings } from "./gen-agent-closure-tools.js";
 import {
@@ -15,18 +15,15 @@ import {
   closureReadFailure,
   dayNumber,
   scopeNeedsService,
-  scopeOf,
-  type ClosureRule,
+  scopeOfTarget,
 } from "./gen-agent-closure-support.js";
 import { NO_VENUE, failureLog, refusalOf, todayIn, type ApiClient } from "./gen-tool-support.js";
 import { runWrite } from "./gen-write-outcome.js";
 
 /**
  * Chat tools for repeating closures ("close every Monday in January") and a
- * service's regular hours. Like the closure tools, neither saves a change that
- * would touch an existing booking: those need a decision per booking, which
- * stays on the Availability page. Each input is flat, so what the confirm bar
- * shows is what runs.
+ * service's regular hours on ADR-041 V2 (`AvailabilityBlock` and per-weekday
+ * `WeeklyScheduleService` rows).
  */
 
 const MS_PER_DAY = 86_400_000;
@@ -103,27 +100,32 @@ function closeRepeating({ log, api, venueId, timeZone }: ToolContext) {
               error: `No ${listDays(days.map((d) => WEEKDAYS[d]!))} falls between ${span.from} and ${span.to}, so nothing would close. Nothing was changed.`,
             };
           }
-          const state = await api.availability.getConfig(venueId);
-          const target = scope === "service" ? resolveService(state.config, service!) : undefined;
-          if (target && "error" in target) return target;
-          const rule: ClosureRule = {
+          const state = await api.availability.getConfigV2(venueId);
+          const svc = scope === "service" ? resolveService(state.config, service!) : undefined;
+          if (svc && "error" in svc) return svc;
+          const baseBlock = {
             id: randomUUID(),
-            kind: "closure",
-            targetKind: target ? "service" : "venue",
-            ...(target ? { venueServiceId: target.id } : {}),
             startsOn: span.from,
             endsOn: span.to,
-            repeat: { version: 1, weekdays: days },
+            repeatWeekdays: days,
+            excludedDates: [] as string[],
             window: null,
+            source: "manual" as const,
           };
-          const outcome = await writeIfNoBookings(api, venueId, rule, state.version, () =>
+          const target: ClosureTargetV2 = {
+            kind: "block",
+            block: svc
+              ? { ...baseBlock, targetKind: "service", venueServiceId: svc.id }
+              : { ...baseBlock, targetKind: "venue" },
+          };
+          const outcome = await writeIfNoBookings(api, venueId, target, state.version, () =>
             steps.sending("list_closures")
           );
           if (!("saved" in outcome)) return outcome;
           const names = listDays(days.map((d) => WEEKDAYS[d]!));
           return {
             saved: true,
-            scope: scopeOf(rule, state.config),
+            scope: scopeOfTarget(target, state.config),
             summary: `Closed every ${names} from ${span.from} to ${span.to}`,
             note: "No booking was affected, so no guest was told.",
           };
@@ -132,12 +134,18 @@ function closeRepeating({ log, api, venueId, timeZone }: ToolContext) {
   });
 }
 
-/** The regular schedule's row for a service, with the schedule it sits on. */
-function regularRow(config: AvailabilityConfig, serviceId: string): ScheduleService | undefined {
-  const regular = config.schedules.find((s) => s.isRegular && !s.archivedAt);
-  return config.scheduleServices.find(
-    (row) => row.scheduleId === regular?.id && row.venueServiceId === serviceId
-  );
+/** All per-weekday rows for `serviceId` on the default weekly schedule. */
+function defaultServiceRows(
+  config: AvailabilityConfigV2,
+  serviceId: string
+): WeeklyScheduleService[] {
+  const defaultSchedule = config.weeklySchedules.find((s) => s.isDefault && !s.archivedAt);
+  if (!defaultSchedule) return [];
+  return config.weeklyScheduleServices
+    .filter(
+      (row) => row.weeklyScheduleId === defaultSchedule.id && row.venueServiceId === serviceId
+    )
+    .sort((a, b) => a.weekday - b.weekday);
 }
 
 type Hours = { opensAt: number; lastSeatingAt: number; closesAt: number };
@@ -146,54 +154,6 @@ const sameHours = (row: Hours, hours: Hours): boolean =>
   row.opensAt === hours.opensAt &&
   row.lastSeatingAt === hours.lastSeatingAt &&
   row.closesAt === hours.closesAt;
-
-/** The weekdays the regular schedule's assignments cover: the days any service can run. */
-function coveredDays(config: AvailabilityConfig): number[] {
-  const regular = config.schedules.find((s) => s.isRegular && !s.archivedAt);
-  const days = config.assignments
-    .filter((a) => a.scheduleId === regular?.id)
-    .flatMap((a) => a.weekdays);
-  return [...new Set(days)].sort((a, b) => a - b);
-}
-
-const sameDays = (a: readonly number[], b: readonly number[]): boolean =>
-  a.length === b.length && a.every((d) => b.includes(d));
-
-/**
- * The row with `hours` applied: to every day it runs (no weekdays), or to just
- * `days`. A day set takes its days out of the row's own weekdays, because the
- * server allows one set of hours per day. A service already varied by day, or
- * a day it can't run on, is left to the page.
- */
-function withHours(
-  row: ScheduleService,
-  hours: Hours,
-  days: number[] | undefined,
-  covered: readonly number[]
-): { row: ScheduleService } | { error: string } {
-  if (row.dayHours.sets.length > 0) {
-    return {
-      error: `This service already has different hours on some days. ${AVAILABILITY_PAGE} Nothing was changed.`,
-    };
-  }
-  if (!days) return { row: { ...row, ...hours } };
-  const runs = row.weekdays.length > 0 ? row.weekdays : covered;
-  const outside = days.filter((d) => !runs.includes(d));
-  if (outside.length > 0) {
-    return {
-      error: `This service doesn't run on ${listDays(outside.map((d) => WEEKDAYS[d]!))}. ${AVAILABILITY_PAGE} Nothing was changed.`,
-    };
-  }
-  if (sameDays(days, runs)) return { row: { ...row, ...hours } };
-  const set = { weekdays: days, ...hours, seating: row.seating, bookingTypes: row.bookingTypes };
-  return {
-    row: {
-      ...row,
-      weekdays: row.weekdays.filter((d) => !days.includes(d)),
-      dayHours: { version: 1, sets: [set] },
-    },
-  };
-}
 
 /** A refused hours save, in words the model can pass on. */
 function hoursFailure(err: unknown) {
@@ -211,7 +171,7 @@ function hoursFailure(err: unknown) {
 function setRegularHours({ log, api, venueId }: ToolContext) {
   return tool({
     description:
-      "Change one service's regular opening hours, for every day it runs or for chosen weekdays only. Requires confirmation. It saves only when no existing booking is affected; otherwise it refuses and the user finishes it on the Availability page. A service that already has different hours on some days, adding or removing a service, and the seating pattern are changed on the Availability page. For one date use set_special_hours; for tonight use change_tonight_availability.",
+      "Change one service's regular opening hours, for every day it runs or for chosen weekdays only (including services whose hours already differ across weekdays). Requires confirmation. It saves only when no existing booking is affected; otherwise it refuses and the user finishes it on the Availability page. Adding or removing a service and changing the seating pattern stay on the Availability page. For one date use set_special_hours; for tonight use change_tonight_availability.",
     inputSchema: z.object({
       service: z.string().min(1).describe("The service whose hours change, by name"),
       weekdays: z
@@ -237,24 +197,36 @@ function setRegularHours({ log, api, venueId }: ToolContext) {
           log.info({ venueId }, "set_regular_hours tool called");
           const hours = checkHours(times);
           if ("error" in hours) return hours;
-          const state = await api.availability.getConfig(venueId);
-          const target = resolveService(state.config, service);
-          if ("error" in target) return target;
-          const current = regularRow(state.config, target.id);
-          if (!current) {
+          const state = await api.availability.getConfigV2(venueId);
+          const svc = resolveService(state.config, service);
+          if ("error" in svc) return svc;
+          const rows = defaultServiceRows(state.config, svc.id);
+          if (rows.length === 0) {
             return { error: `${service} isn't on the regular schedule. ${AVAILABILITY_PAGE}` };
           }
-          if (!weekdays && sameHours(current, hours) && current.dayHours.sets.length === 0) {
+          const days = weekdays ? weekdayIndexes(weekdays) : undefined;
+          let targetRows = rows;
+          if (days) {
+            const runs = new Set(rows.map((r) => r.weekday));
+            const outside = days.filter((d) => !runs.has(d));
+            if (outside.length > 0) {
+              return {
+                error: `This service doesn't run on ${listDays(outside.map((d) => WEEKDAYS[d]!))}. ${AVAILABILITY_PAGE} Nothing was changed.`,
+              };
+            }
+            targetRows = rows.filter((r) => days.includes(r.weekday));
+          }
+          if (targetRows.every((r) => sameHours(r, hours))) {
             return { error: `${service} already has those hours. Nothing was changed.` };
           }
-          const days = weekdays ? weekdayIndexes(weekdays) : undefined;
-          const built = withHours(current, hours, days, coveredDays(state.config));
-          if ("error" in built) return built;
+          const updated: WeeklyScheduleService[] = targetRows.map((row) => ({
+            ...row,
+            ...hours,
+          }));
           steps.sending("the Availability page");
-          await api.availability.saveConfig(venueId, {
+          await api.availability.saveConfigV2(venueId, {
             expectedVersion: state.version,
-            changes: { upsert: { scheduleServices: [built.row] }, remove: {} },
-            scopeConflicts: "keep",
+            changes: { upsert: { weeklyScheduleServices: updated }, remove: {} },
           });
           return {
             saved: true,

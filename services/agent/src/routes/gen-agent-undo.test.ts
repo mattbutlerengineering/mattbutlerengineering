@@ -52,7 +52,7 @@ function mockApi(items: object[] | Error = [entry()]) {
         if (items instanceof Error) throw items;
         return { total: items.length, offset: 0, items };
       }),
-      getConfig: vi.fn().mockResolvedValue({ version: 7 }),
+      getConfigV2: vi.fn().mockResolvedValue({ version: 7 }),
       revertChange: vi.fn().mockResolvedValue({ version: 8, changeId: "chg_2" }),
     },
     tables: {
@@ -138,8 +138,49 @@ describe("POST /api/gen/agent/undo", () => {
     const res = await post();
 
     expect(res.statusCode).toBe(409);
-    expect(res.json()).toMatchObject({ type: "/errors/not-undoable" });
+    expect(res.json()).toMatchObject({
+      type: "/errors/not-undoable",
+      detail: "A newer change was made, so this one can't be undone.",
+    });
     expect(api.availability.revertChange).not.toHaveBeenCalled();
+  });
+
+  it("answers 409 not-undoable with pre-fold copy for a non-revertable newest row", async () => {
+    api = {
+      availability: {
+        listChanges: vi.fn(async () => ({
+          total: 1,
+          offset: 0,
+          items: [entry({ revertible: false })],
+          undoable: null,
+        })),
+        getConfigV2: vi.fn().mockResolvedValue({ version: 7 }),
+        revertChange: vi.fn(),
+      },
+      tables: { updateStatus: vi.fn() },
+      reservations: { update: vi.fn() },
+    };
+    await build();
+    const res = await post();
+
+    expect(res.statusCode).toBe(409);
+    expect(res.json()).toMatchObject({
+      type: "/errors/not-undoable",
+      detail: "This change was saved before the schedule fold and can't be undone.",
+    });
+    expect(api.availability.revertChange).not.toHaveBeenCalled();
+  });
+
+  it("maps a server-side not-revertable refusal to pre-fold copy, not superseded", async () => {
+    api.availability.revertChange.mockRejectedValue(problem(409, "not-revertable"));
+    await build();
+    const res = await post();
+
+    expect(res.statusCode).toBe(409);
+    expect(res.json()).toMatchObject({
+      type: "/errors/not-undoable",
+      detail: "This change was saved before the schedule fold and can't be undone.",
+    });
   });
 
   it("answers 404 for a changeId that is not in the venue's history", async () => {

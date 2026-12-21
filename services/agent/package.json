@@ -52,6 +52,7 @@
     "ai": "^7.1.0",
     "fastify": "catalog:",
     "pg": "^8.23.1",
+    "quickjs-emscripten": "^0.32.0",
     "zod": "catalog:"
   },
   "prisma": {

@@ -4,15 +4,9 @@ import type { ToolSet } from "ai";
 import { z } from "zod";
 import type { FastifyBaseLogger } from "fastify";
 import { GUEST_MESSAGE_MAX_LENGTH } from "@mbe/types";
-import type { AvailabilityConfig } from "@mbe/types";
+import type { AvailabilityBlock, AvailabilityConfigV2, ClosureTargetV2 } from "@mbe/types";
 import { closureWrite, writeIfNoBookings } from "./gen-agent-closure-tools.js";
-import {
-  UNTIL_REOPENED,
-  childrenOf,
-  dayNumber,
-  spanText,
-  type ClosureRule,
-} from "./gen-agent-closure-support.js";
+import { UNTIL_REOPENED, dayNumber, spanText } from "./gen-agent-closure-support.js";
 import {
   NO_REPLAY,
   NO_VENUE,
@@ -24,9 +18,8 @@ import {
 import { runWrite, type WriteSteps } from "./gen-write-outcome.js";
 
 /**
- * Chat tools for booking pauses and table pauses (#9479). A pause starts today and
- * runs until a date or until it is resumed. Resuming is the undo: it reopens the
- * pause's own closure, the same call the Availability page's Resume makes.
+ * Chat tools for booking pauses and table pauses, targeting ADR-041 V2
+ * `AvailabilityBlock` endpoints (compatible with PAT write-scope allowlist).
  */
 
 const TABLES_LIMIT = 100;
@@ -45,19 +38,15 @@ type ToolContext = {
   readonly timeZone: string | undefined;
 };
 
-const closureRules = (config: AvailabilityConfig, today: string): ClosureRule[] =>
-  config.dateRules.filter(
-    (r): r is ClosureRule =>
-      r.kind === "closure" && !r.seriesId && (r.endsOn == null || r.endsOn >= today)
+const liveBlocks = (config: AvailabilityConfigV2, today: string): AvailabilityBlock[] =>
+  config.availabilityBlocks.filter(
+    (b) => b.deletedAt == null && b.source !== "tonight" && (b.endsOn == null || b.endsOn >= today)
   );
 
 /** The pause the Pause dialog or `pause_online_booking` made, still in force. */
-const onlinePauses = (config: AvailabilityConfig, today: string): ClosureRule[] =>
-  closureRules(config, today).filter(
-    (r) =>
-      r.targetKind === "booking" &&
-      r.origin === "pause" &&
-      (r.bookingTypes ?? []).includes("online")
+const onlinePauses = (config: AvailabilityConfigV2, today: string): AvailabilityBlock[] =>
+  liveBlocks(config, today).filter(
+    (b) => b.targetKind === "channel" && b.source === "pause" && b.channels.includes("online")
   );
 
 /** `endsOn` of a pause: null when it has no end, else a real date that is not in the past. */
@@ -78,18 +67,17 @@ export function checkUntil(
   return { endsOn: until.trim() };
 }
 
-/** Reopens one pause's closure. It sends the closure as read, so a change in the gap is refused. */
-async function resumeRule(
+/** Reopens one pause block. Sends the block as read as `seen`, so a change in the gap is refused. */
+async function resumeBlock(
   { api, venueId }: ToolContext,
   steps: WriteSteps,
-  config: AvailabilityConfig,
-  rule: ClosureRule,
+  block: AvailabilityBlock,
   fields: Record<string, unknown>
 ) {
   steps.sending("list_closures");
-  const saved = await api.availability.reopenClosure(venueId!, rule.id, false, NO_REPLAY, {
-    rule,
-    children: childrenOf(config, rule.id),
+  const saved = await api.availability.reopenClosureV2(venueId!, block.id, false, NO_REPLAY, {
+    kind: "block",
+    block,
   });
   if (saved.stillClosed?.everyDate) {
     return {
@@ -99,7 +87,7 @@ async function resumeRule(
       note: "The pause was removed, but another closure still keeps those dates shut, so nothing can be booked yet.",
     };
   }
-  return { resumed: true, ...fields, was: spanText(rule) };
+  return { resumed: true, ...fields, was: spanText(block) };
 }
 
 function pauseOnlineBooking(ctx: ToolContext) {
@@ -133,28 +121,32 @@ function pauseOnlineBooking(ctx: ToolContext) {
           const today = todayIn(timeZone);
           const end = checkUntil(until, today);
           if ("error" in end) return end;
-          const state = await api.availability.getConfig(venueId);
+          const state = await api.availability.getConfigV2(venueId);
           const existing = onlinePauses(state.config, today)[0];
           if (existing) {
             return {
               error: `Online booking is already paused (${spanText(existing)}). Resume it first to change when it ends. Nothing was changed.`,
             };
           }
-          const rule: ClosureRule = {
-            id: randomUUID(),
-            kind: "closure",
-            targetKind: "booking",
-            bookingTypes: ["online"],
-            origin: "pause",
-            startsOn: today,
-            endsOn: end.endsOn,
-            window: null,
-            ...(message ? { guestMessage: message } : {}),
+          const target: ClosureTargetV2 = {
+            kind: "block",
+            block: {
+              id: randomUUID(),
+              targetKind: "channel",
+              channels: ["online"],
+              source: "pause",
+              startsOn: today,
+              endsOn: end.endsOn,
+              repeatWeekdays: [],
+              excludedDates: [],
+              window: null,
+              ...(message ? { guestMessage: message } : {}),
+            },
           };
           steps.sending("list_closures");
-          await api.availability.createClosure(
+          await api.availability.createClosureV2(
             venueId,
-            { expectedVersion: state.version, rule, decisions: [] },
+            { expectedVersion: state.version, target, decisions: [] },
             randomUUID()
           );
           return {
@@ -188,7 +180,7 @@ function resumeOnlineBooking(ctx: ToolContext) {
         async (steps) => {
           if (!venueId) return NO_VENUE;
           log.info({ venueId }, "resume_online_booking tool called");
-          const state = await api.availability.getConfig(venueId);
+          const state = await api.availability.getConfigV2(venueId);
           const pauses = onlinePauses(state.config, todayIn(timeZone));
           if (pauses.length !== 1) {
             return {
@@ -198,7 +190,7 @@ function resumeOnlineBooking(ctx: ToolContext) {
                   : "More than one online pause is in force, so they can't be told apart here. Use the Availability page. Nothing was changed.",
             };
           }
-          return resumeRule(ctx, steps, state.config, pauses[0]!, { booking: "online" });
+          return resumeBlock(ctx, steps, pauses[0]!, { booking: "online" });
         }
       ),
   });
@@ -219,19 +211,27 @@ export async function namedTableIds(
   return { ids: [...found.keys()], names: [...found.values()] };
 }
 
-/** The rule a table pause saves: these tables, whole service days, from `today`. */
-export const tablePauseRule = (
+/**
+ * The V2 `AvailabilityBlock` target a table pause saves. Uses only the keys
+ * allowed by `pat-write-scope.ts`'s `TABLE_PAUSE_BLOCK_V2_FIELDS`.
+ */
+export const tablePauseTarget = (
   tableIds: readonly string[],
   today: string,
   endsOn: string | null
-): ClosureRule => ({
-  id: randomUUID(),
-  kind: "closure",
-  targetKind: "tables",
-  tableIds: [...tableIds],
-  startsOn: today,
-  endsOn,
-  window: null,
+): ClosureTargetV2 => ({
+  kind: "block",
+  block: {
+    id: randomUUID(),
+    targetKind: "table",
+    tableIds: [...tableIds],
+    startsOn: today,
+    endsOn,
+    repeatWeekdays: [],
+    excludedDates: [],
+    window: null,
+    source: "pause",
+  },
 });
 
 export const TablesField = z
@@ -258,9 +258,9 @@ function pauseTables(ctx: ToolContext) {
           if ("error" in end) return end;
           const named = await namedTableIds(api, venueId, tables);
           if ("error" in named) return named;
-          const state = await api.availability.getConfig(venueId);
-          const rule = tablePauseRule(named.ids, today, end.endsOn);
-          const outcome = await writeIfNoBookings(api, venueId, rule, state.version, () =>
+          const state = await api.availability.getConfigV2(venueId);
+          const target = tablePauseTarget(named.ids, today, end.endsOn);
+          const outcome = await writeIfNoBookings(api, venueId, target, state.version, () =>
             steps.sending("list_closures")
           );
           if (!("saved" in outcome)) return outcome;
@@ -275,7 +275,7 @@ function pauseTables(ctx: ToolContext) {
   });
 }
 
-/** The one table pause that holds exactly `tables`, or why there is not exactly one. */
+/** The one V2 table pause block that holds exactly `tables`, or why there is not exactly one. */
 export async function findTablePause(
   api: ApiClient,
   venueId: string,
@@ -284,13 +284,14 @@ export async function findTablePause(
 ) {
   const named = await namedTableIds(api, venueId, tables);
   if ("error" in named) return named;
-  const state = await api.availability.getConfig(venueId);
+  const state = await api.availability.getConfigV2(venueId);
   const wanted = [...named.ids].sort().join(",");
-  const matches = closureRules(state.config, todayIn(timeZone)).filter(
-    (r) =>
-      r.targetKind === "tables" &&
-      !r.sectionId &&
-      [...(r.tableIds ?? [])].sort().join(",") === wanted
+  const matches = liveBlocks(state.config, todayIn(timeZone)).filter(
+    (b) =>
+      b.targetKind === "table" &&
+      b.window == null &&
+      b.repeatWeekdays.length === 0 &&
+      [...b.tableIds].sort().join(",") === wanted
   );
   if (matches.length !== 1) {
     return {
@@ -300,7 +301,7 @@ export async function findTablePause(
           : "More than one pause holds those tables, so they can't be told apart here. Use the Availability page. Nothing was changed.",
     };
   }
-  return { state, named, rule: matches[0]! };
+  return { state, named, block: matches[0]! };
 }
 
 function resumeTables(ctx: ToolContext) {
@@ -325,8 +326,8 @@ function resumeTables(ctx: ToolContext) {
           log.info({ venueId }, "resume_tables tool called");
           const found = await findTablePause(api, venueId, tables, timeZone);
           if ("error" in found) return found;
-          const { state, named, rule } = found;
-          return resumeRule(ctx, steps, state.config, rule, { tables: named.names });
+          const { named, block } = found;
+          return resumeBlock(ctx, steps, block, { tables: named.names });
         }
       ),
   });

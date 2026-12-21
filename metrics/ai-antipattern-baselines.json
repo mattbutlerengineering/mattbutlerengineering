@@ -31,6 +31,10 @@
     "mockShapeMismatch": {
       "count": 17,
       "description": "Test mocks using .mockResolvedValue({}) or .mockReturnValue({}) with empty objects (likely missing required fields)"
+    },
+    "handRegisteredRoutes": {
+      "count": 103,
+      "description": "Hand-registered Fastify routes (fastify/app/instance/server .get/.post/.put/.patch/.delete/.route) outside registerEndpoint; excludes documented raw/transport exceptions (webhooks, MCP, SSE)"
     }
   }
 }

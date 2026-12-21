@@ -106,6 +106,15 @@ describe("waitlistEndpoints", () => {
     expect(conflict.body.shape.code.options).toEqual(["already-notified", "not-waiting"]);
   });
 
+  it("answers coded RFC 7807 problems when waitlist SMS is unconfigured or fails (#12989)", () => {
+    const failed = e.notify.responses[502];
+    const unconfigured = e.notify.responses[503];
+    expect(isProblemResponse(failed as never)).toBe(false);
+    expect(isProblemResponse(unconfigured as never)).toBe(false);
+    expect(failed.body.shape.code.value).toBe("sms-delivery-failed");
+    expect(unconfigured.body.shape.code.value).toBe("sms-not-configured");
+  });
+
   it("derives a response allowlist naming every field the entry carries", () => {
     const schema = toResponseJsonSchema(e.get.responses[200].body) as {
       properties: { data: { properties: Record<string, unknown> } };

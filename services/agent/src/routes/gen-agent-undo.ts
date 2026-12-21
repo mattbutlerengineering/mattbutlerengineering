@@ -54,7 +54,8 @@ function refuseRevert(reply: FastifyReply, err: unknown) {
   if (status === 403 || status === 404) return notFound(reply);
   if (code === "already-reverted") return alreadyUndone(reply);
   if (code === "guests-notified") return notUndoable(reply, GUESTS_TOLD_REASON);
-  if (code === "superseded" || code === "not-revertable") return supersededReply(reply);
+  if (code === "not-revertable") return notRevertableReply(reply);
+  if (code === "superseded") return supersededReply(reply);
   if (status === 409) {
     return conflict(
       reply,
@@ -74,6 +75,8 @@ const notUndoable = (reply: FastifyReply, detail: string) =>
   conflict(reply, "not-undoable", "Not Undoable", detail);
 const supersededReply = (reply: FastifyReply) =>
   notUndoable(reply, "A newer change was made, so this one can't be undone.");
+const notRevertableReply = (reply: FastifyReply) =>
+  notUndoable(reply, "This change was saved before the schedule fold and can't be undone.");
 
 export const genAgentUndoRoutes: FastifyPluginAsync<GenAgentUndoOptions> = async (
   fastify,
@@ -190,8 +193,11 @@ export const genAgentUndoRoutes: FastifyPluginAsync<GenAgentUndoOptions> = async
             "The time to undo this change has passed."
           );
         }
-        if (!change.revertible) return supersededReply(reply);
-        version = (await api.availability.getConfig(venueId)).version;
+        if (!change.revertible) {
+          const isPreFoldNewest = history.undoable === null && history.items[0]?.id === changeId;
+          return isPreFoldNewest ? notRevertableReply(reply) : supersededReply(reply);
+        }
+        version = (await api.availability.getConfigV2(venueId)).version;
         const result = await api.availability.revertChange(venueId, changeId, version);
         request.log.info({ venueId, changeId, newChangeId: result.changeId }, "agent undo");
         return { data: result };

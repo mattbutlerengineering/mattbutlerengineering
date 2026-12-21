@@ -1,7 +1,7 @@
 import { renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { RialtoProvider } from "../RialtoProvider";
-import { useMotionPreset } from "../useMotionPreset";
+import { useMotionPreset, useStaticReducedMotion } from "../useMotionPreset";
 import { useDeviceContext, type DeviceContext } from "../useDeviceContext";
 import { boop, precision, spring, springGentle } from "../../tokens/motion";
 import { vibes } from "../vibes";
@@ -121,5 +121,27 @@ describe("useMotionPreset — the JS motion channel", () => {
     const { result } = renderHook(() => useMotionPreset());
     expect(result.current.reduced).toBe(false);
     expect(result.current.boop).toEqual({ scale: boop.scale, transition: boop.transition });
+  });
+});
+
+describe("useStaticReducedMotion", () => {
+  it("stays true only while reduced motion was active at mount and remains active", () => {
+    const { result, rerender } = renderHook(({ reduced }) => useStaticReducedMotion(reduced), {
+      initialProps: { reduced: true },
+    });
+    expect(result.current).toBe(true);
+    rerender({ reduced: false });
+    expect(result.current).toBe(false);
+    rerender({ reduced: true });
+    expect(result.current).toBe(true);
+  });
+
+  it("never activates mid-mount when motion was enabled at mount", () => {
+    const { result, rerender } = renderHook(({ reduced }) => useStaticReducedMotion(reduced), {
+      initialProps: { reduced: false },
+    });
+    expect(result.current).toBe(false);
+    rerender({ reduced: true });
+    expect(result.current).toBe(false);
   });
 });
