@@ -1,4 +1,6 @@
 import { useQuery, type Query, type UseQueryOptions } from "@tanstack/react-query";
+import type { AnyEndpointDefinition, EndpointInput, EndpointSuccess } from "@mbe/types";
+import type { ApiClient } from "@mbe/api-client";
 import { useApiClient } from "./useApiClient.js";
 
 /* ── Types ───────────────────────────────────────────── */
@@ -92,6 +94,36 @@ export function buildQueryKey<TParams>(
 ): readonly unknown[] {
   const queryParams = stripEnabled(params);
   return queryParams !== undefined ? [key, queryParams] : [key];
+}
+
+/**
+ * Deterministic React Query key derived from an endpoint definition:
+ * `[method, path, input]` (or `[method, path]` when `input` is omitted).
+ */
+export function endpointQueryKey<D extends AnyEndpointDefinition>(
+  def: D,
+  input?: EndpointInput<D>
+): readonly unknown[] {
+  return input !== undefined ? [def.method, def.path, input] : [def.method, def.path];
+}
+
+/**
+ * Builds typed React Query options directly from an `EndpointDefinition` and
+ * `ApiClient.call`, inferring `EndpointSuccess<D>` with zero hand-written
+ * keys or fetcher wrappers.
+ */
+export function endpointQueryOptions<D extends AnyEndpointDefinition>(
+  api: Pick<ApiClient, "call">,
+  def: D,
+  input: EndpointInput<D>
+): {
+  queryKey: readonly unknown[];
+  queryFn: () => Promise<EndpointSuccess<D>>;
+} {
+  return {
+    queryKey: endpointQueryKey(def, input),
+    queryFn: () => api.call(def, input),
+  };
 }
 
 /* ── Private helpers ─────────────────────────────────── */
