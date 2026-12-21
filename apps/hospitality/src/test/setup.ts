@@ -4,9 +4,41 @@ import * as jestDomMatchers from "@testing-library/jest-dom/matchers";
 
 expect.extend(jestDomMatchers);
 
+// Default matchMedia for jsdom: `prefers-reduced-motion: reduce` matches, matching
+// packages/rialto/src/test/setup.ts, so Rialto's `useMotionPreset().reduced` collapses
+// Framer Motion Dialog/Drawer/Sheet springs to a single frame instead of running ~500-750ms
+// exit animations on every close. Configurable/writable so tests exercising normal motion
+// or viewport queries can override it cleanly.
+function defaultMatchMedia(query: string): MediaQueryList {
+  return {
+    matches: query === "(prefers-reduced-motion: reduce)",
+    media: query,
+    onchange: null,
+    addListener: () => {},
+    removeListener: () => {},
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    dispatchEvent: () => false,
+  };
+}
+
+function installDefaultMatchMedia(): void {
+  if (typeof window !== "undefined" && typeof window.matchMedia !== "function") {
+    Object.defineProperty(window, "matchMedia", {
+      writable: true,
+      configurable: true,
+      value: defaultMatchMedia,
+    });
+  }
+}
+
+installDefaultMatchMedia();
+
 // Anything persisted to localStorage (the onboarding draft, #10567) must not leak into the next test.
+// Also restore default reduced-motion matchMedia if a test deleted window.matchMedia in afterEach.
 afterEach(() => {
   if (typeof window !== "undefined") window.localStorage.clear();
+  installDefaultMatchMedia();
 });
 
 // axe's label-content-name-mismatch (WCAG 2.5.3) measures glyphs on a 2D canvas to skip
