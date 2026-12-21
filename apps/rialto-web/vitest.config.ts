@@ -38,6 +38,8 @@ export default defineVitestConfig({
   // zero-initialised ref cannot use this — each VM context restarts that clock near
   // zero (apps/gen's PromptBar double-click guard; see #10566).
   domPool: "vmThreads",
+  // Reuse workers across the 40 pure-node test files (matches hospitality/rialto/marketing).
+  nodeIsolate: false,
   coverage: {
     include: ["src/**/*.ts", "src/**/*.tsx"],
     exclude: [
@@ -87,6 +89,7 @@ export default defineVitestConfig({
       // timeout tipping over under contention rather than a real assertion
       // failure. 15s matches the repo's established tier for this class.
       testTimeout: 15000,
+      maxWorkers: 6,
       css: {
         modules: {
           classNameStrategy: "non-scoped",

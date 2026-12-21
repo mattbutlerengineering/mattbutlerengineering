@@ -6,7 +6,8 @@ import React from "react";
 import { MetricsPage } from "./MetricsPage.js";
 import { formatDate } from "../utils/formatters.js";
 
-vi.mock("@mattbutlerengineering/rialto", () => ({
+vi.mock("@mattbutlerengineering/rialto", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
   Card: ({ children, className }: any) => <div className={className}>{children}</div>,
   Badge: ({ children, variant }: any) => <span data-variant={variant}>{children}</span>,
   Heading: ({ children }: any) => <h2>{children}</h2>,

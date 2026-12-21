@@ -5,7 +5,8 @@ import { join } from "node:path";
 import type { ElementType, ReactNode } from "react";
 import { StatusPage } from "./StatusPage.js";
 
-vi.mock("@mattbutlerengineering/rialto", () => ({
+vi.mock("@mattbutlerengineering/rialto", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
   Heading: ({ children }: { children?: ReactNode }) => <h1>{children}</h1>,
   Text: ({
     as: Tag = "p",
