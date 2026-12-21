@@ -1,5 +1,11 @@
 # @mattbutlerengineering/rialto
 
+## 3.10.0
+
+### Minor Changes
+
+- [#12956](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12956) [`38cf0ce`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/38cf0ce2b33f64c146c44b61e04f9555df0005ac) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Add optional `alwaysShow` to `CommandPalette` `CommandItem` so parsed quick commands stay visible at top rank, and send the synced `remoteId` as `conversationId` from `useChatStream` so server-side recent entities resolve across turns ([#12945](https://github.com/mattbutlerengineering/mattbutlerengineering/issues/12945)).
+
 ## 3.9.1
 
 ### Patch Changes
