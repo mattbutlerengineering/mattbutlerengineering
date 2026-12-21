@@ -56,9 +56,11 @@ describe("turbo-task-inputs probes read baseline and mutation under one lock", (
    * the whole matrix is consistent and no reader can interleave.
    */
   it("defines a single-lock snapshot helper for the app-typecheck probes", () => {
-    expect(SOURCE).toMatch(/function readTypecheckProbeSnapshot\(\)/);
+    expect(SOURCE).toMatch(/function readPackageTestProbeSnapshot\(\)/);
     expect(SOURCE).toMatch(
-      /return withTurboProbeLock\(\(\) => \{\s*const baseline = allTypecheckHashes\(\);/
+      /function typecheckProbes\(\)\s*\{\s*return packageTestProbes\(\)\.typecheck;\s*\}/
     );
+    expect(SOURCE).toMatch(/const hashes = appendProbes\([\s\S]*allTypecheckHashes[\s\S]*\);/);
+    expect(SOURCE).toMatch(/const typecheck = \{\s*baseline: fullBaseline,/);
   });
 });
