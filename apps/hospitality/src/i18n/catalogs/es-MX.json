@@ -2,11 +2,12 @@
   "guestBot": {
     "ask": "Preguntar al local",
     "title": "Conserje",
-    "close": "Cerrar",
     "placeholder": "Pregunta por mesas o menú…",
     "send": "Preguntar",
     "thinking": "Consultando…",
     "error": "No se pudo responder.",
+    "errorTitle": "Error",
+    "allergenTitle": "Alergias",
     "empty": "Pregunta por mesas, menú o políticas."
   },
   "goldenHour": {

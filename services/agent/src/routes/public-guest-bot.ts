@@ -2,11 +2,13 @@
 import type { FastifyPluginAsync, FastifyRequest, preHandlerAsyncHookHandler } from "fastify";
 import { generateText, stepCountIs, tool, type ToolSet } from "ai";
 import { z } from "zod";
+import { registerEndpoint } from "@mbe/service-bootstrap";
 import {
   PUBLIC_GUEST_BOT_ALLERGEN_DISCLAIMER,
-  PUBLIC_GUEST_BOT_PATH,
+  PUBLIC_GUEST_BOT_INTERNAL_PATH,
   PublicGuestBotRequestSchema,
   createProblemDetails,
+  publicGuestBotEndpoints,
   type PublicGuestBotCitation,
   type PublicGuestBotResponse,
   type PublicGuestBotSlotChip,
@@ -21,6 +23,7 @@ import {
   genCostMicroUsd,
   getGenGuestVenueDailyCeilingUsd,
   getGenGuestVenueSpendToday,
+  isSpendTrackingDegraded,
   secondsUntilNextWindow,
   trackGenGuestVenueSpend,
 } from "../services/gen-spend-ceiling.js";
@@ -32,11 +35,14 @@ import {
 import { genLanguageModel, genProviderOptions } from "./gen-provider.js";
 import { agentApiOrigin } from "./venue-access.js";
 
-/** Prefix excluded from JWT auth in `app.ts` (unauthenticated guest route). */
-export const PUBLIC_GUEST_BOT_AUTH_EXCLUDE = "/public/venues/";
+/** Narrow prefix excluded from JWT auth in `app.ts` (derived from internal endpoint path). */
+export const PUBLIC_GUEST_BOT_AUTH_EXCLUDE = PUBLIC_GUEST_BOT_INTERNAL_PATH.slice(
+  0,
+  PUBLIC_GUEST_BOT_INTERNAL_PATH.indexOf(":slug")
+);
 export const PUBLIC_GUEST_BOT_MAX_STEPS = 2;
 export const PUBLIC_GUEST_BOT_MAX_OUTPUT_TOKENS = 512;
-const PUBLIC_GUEST_BOT_RATE_LIMIT = { max: 20, timeWindow: "1 minute" } as const;
+export const PUBLIC_GUEST_BOT_RATE_LIMIT = { max: 20, timeWindow: "1 minute" } as const;
 const MAX_SLOT_CHIPS = 6;
 const MAX_FETCHED_MENUS = 3;
 const SLUG_PATTERN = /^[a-z0-9-]+$/i;
@@ -113,74 +119,6 @@ export interface PublicGuestBotDeps {
   readonly fetchPublicMenus?: (slug: string) => Promise<PublicMenuDetail[]>;
   readonly generateTextFn?: PublicGuestBotGenerateFn;
 }
-
-const PARAMS_JSON_SCHEMA = {
-  type: "object",
-  properties: {
-    slug: { type: "string", minLength: 1, maxLength: 100 },
-  },
-  required: ["slug"],
-} as const;
-
-const BODY_JSON_SCHEMA = {
-  type: "object",
-  properties: {
-    messages: {
-      type: "array",
-      minItems: 1,
-      maxItems: 8,
-      items: {
-        type: "object",
-        properties: {
-          role: { type: "string", enum: ["user", "assistant"] },
-          content: { type: "string", minLength: 1, maxLength: 500 },
-        },
-        required: ["role", "content"],
-      },
-    },
-    locale: { type: "string", maxLength: 16 },
-    date: { type: "string", pattern: "^\\d{4}-\\d{2}-\\d{2}$" },
-    partySize: { type: "integer", minimum: 1, maximum: 20 },
-  },
-  required: ["messages"],
-} as const;
-
-const RESPONSE_200_JSON_SCHEMA = {
-  type: "object",
-  properties: {
-    reply: { type: "string" },
-    slotChips: {
-      type: "array",
-      items: {
-        type: "object",
-        properties: {
-          date: { type: "string" },
-          timeSlot: { type: "string" },
-          partySize: { type: "integer" },
-          sectionId: { type: "string" },
-          sectionName: { type: "string" },
-          tableId: { type: "string" },
-          label: { type: "string" },
-        },
-        required: ["date", "timeSlot", "partySize", "label"],
-      },
-    },
-    citations: {
-      type: "array",
-      items: {
-        type: "object",
-        properties: {
-          kind: { type: "string", enum: ["menu", "knowledge"] },
-          title: { type: "string" },
-          category: { type: "string" },
-        },
-        required: ["kind", "title"],
-      },
-    },
-    allergenDisclaimer: { type: ["string", "null"] },
-  },
-  required: ["reply", "slotChips", "citations", "allergenDisclaimer"],
-} as const;
 
 function mentionsDietaryTopic(text: string): boolean {
   const lower = text.toLowerCase();
@@ -317,12 +255,10 @@ export const publicGuestBotRoutes: FastifyPluginAsync<PublicGuestBotDeps> = asyn
     deps.generateTextFn ??
     ((args) => generateText(args as unknown as Parameters<typeof generateText>[0]));
 
+  // Keyed strictly by IP (never slug) so cycling slugs cannot bypass the limiter.
   const limiter = fastify.createRateLimit({
     ...PUBLIC_GUEST_BOT_RATE_LIMIT,
-    keyGenerator: (request: FastifyRequest) => {
-      const slug = (request.params as { slug?: string } | undefined)?.slug ?? "unknown";
-      return `${request.ip}:${slug}`;
-    },
+    keyGenerator: (request: FastifyRequest) => request.ip,
   });
 
   const enforceIpLimit: preHandlerAsyncHookHandler = async (request, reply) => {
@@ -342,19 +278,15 @@ export const publicGuestBotRoutes: FastifyPluginAsync<PublicGuestBotDeps> = asyn
       );
   };
 
-  fastify.post<{ Params: { slug: string } }>(
-    PUBLIC_GUEST_BOT_PATH,
-    {
-      preHandler: [enforceIpLimit],
-      schema: {
-        summary: "Read-only public Guest Concierge Bot for booking widget and menus",
-        tags: ["Public"],
-        params: PARAMS_JSON_SCHEMA,
-        body: BODY_JSON_SCHEMA,
-        response: { 200: RESPONSE_200_JSON_SCHEMA },
-      },
+  registerEndpoint(fastify, publicGuestBotEndpoints.ask, {
+    docs: {
+      summary: "Read-only public Guest Concierge Bot for booking widget and menus",
+      operationId: "askPublicGuestBot",
+      tags: ["Public"],
     },
-    async (request, reply) => {
+    config: { public: true },
+    preHandler: [enforceIpLimit],
+    handler: async (request, reply) => {
       const rawSlug = request.params.slug?.trim() ?? "";
       if (!isValidSlug(rawSlug)) {
         return reply
@@ -406,6 +338,21 @@ export const publicGuestBotRoutes: FastifyPluginAsync<PublicGuestBotDeps> = asyn
               "Forbidden",
               "Guest concierge is not enabled for this venue.",
               "about:blank",
+              request.url
+            )
+          );
+      }
+
+      // Fail closed when repeated spend-write failures degrade tracking health.
+      if (isSpendTrackingDegraded()) {
+        return reply
+          .code(503)
+          .send(
+            createProblemDetails(
+              503,
+              "Service Unavailable",
+              "Guest concierge is temporarily unavailable.",
+              "urn:mbe:problem:gen-spend-ceiling-unavailable",
               request.url
             )
           );
@@ -620,6 +567,6 @@ export const publicGuestBotRoutes: FastifyPluginAsync<PublicGuestBotDeps> = asyn
         allergenDisclaimer,
       };
       return reply.code(200).send(response);
-    }
-  );
+    },
+  });
 };

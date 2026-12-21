@@ -62,7 +62,7 @@ describe("public guest bot edge routing (#12949)", () => {
     expect(cbGetCalls).not.toContain(`${CIRCUIT_BREAKER_KEY_PREFIX}reservations`);
 
     const forwarded = globalThis.fetch.mock.calls[0][0];
-    expect(new URL(forwarded.url).pathname).toBe("/public/venues/the-oak/bot");
+    expect(new URL(forwarded.url).pathname).toBe("/api/gen/public/venues/the-oak/bot");
   });
 
   it("keeps /public/v1/venues/:slug/* on the reservations circuit breaker", async () => {

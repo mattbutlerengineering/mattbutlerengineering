@@ -183,7 +183,10 @@ export async function recordGenGuestVenueSpend(
         updated_at = NOW()`;
 }
 
-/** Records public guest bot spend without letting a logging failure break the response. */
+/**
+ * Records public guest bot spend and updates shared write-health tracking so
+ * persistent DB write failures latch `isSpendTrackingDegraded()` and fail closed.
+ */
 export async function trackGenGuestVenueSpend(
   venueId: string,
   costMicroUsd: number,
@@ -191,8 +194,14 @@ export async function trackGenGuestVenueSpend(
 ): Promise<void> {
   try {
     await recordGenGuestVenueSpend(venueId, costMicroUsd);
+    consecutiveWriteFailures = 0;
+    lastProbeAt = 0;
   } catch (err) {
-    log.error({ err, venueId }, "guest bot spend ceiling: failed to record usage");
+    consecutiveWriteFailures++;
+    log.error(
+      { err, venueId, consecutiveWriteFailures },
+      "guest bot spend ceiling: failed to record usage"
+    );
   }
 }
 

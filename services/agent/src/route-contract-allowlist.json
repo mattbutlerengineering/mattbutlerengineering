@@ -84,10 +84,6 @@
     "gaps": ["schema"]
   },
   {
-    "key": "POST /public/venues/:slug/bot",
-    "gaps": ["auth"]
-  },
-  {
     "key": "POST /v1/sessions/:id/cancel",
     "gaps": ["schema"]
   },

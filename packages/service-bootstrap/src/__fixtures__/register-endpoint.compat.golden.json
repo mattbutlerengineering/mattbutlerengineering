@@ -987,6 +987,18 @@
     "requestSha256": "cb5a110696b1dc5c61dcd41d9eace2cbd0e8bed1b450b45d7189cd14e5634083",
     "responseSha256": "7d95c4e33c177bf9bcec36112728951027e41c215859987995fe129426561b6e"
   },
+  "publicGuestBotEndpoints.ask": {
+    "method": "POST",
+    "url": "/api/gen/public/venues/:slug/bot",
+    "request": {
+      "params": ["slug"],
+      "body": ["date", "locale", "messages", "partySize"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "0bc80452b90524d74c3d6c2c5f35caecb8a4896c072ed3ced71575a3ec20d4dd",
+    "responseSha256": "84cf1d81edbf47e6ddc7a0ffe1ba1788a7d8b60b790ce1b13fe8f88d05dde39d"
+  },
   "briefingEndpoints.list": {
     "method": "GET",
     "url": "/api/v1/briefing",

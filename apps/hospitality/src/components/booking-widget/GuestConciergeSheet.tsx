@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { Alert, Badge, Button, Input, Stack, Text } from "@mattbutlerengineering/rialto";
+import { Alert, Badge, Button, Drawer, Input, Text } from "@mattbutlerengineering/rialto";
 import type { PublicGuestBotResponse, PublicGuestBotSlotChip } from "@mbe/types";
 import styles from "./GuestConciergeSheet.module.css";
 
@@ -45,8 +45,6 @@ export function GuestConciergeSheet({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  if (!open) return null;
-
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     const question = input.trim();
@@ -66,9 +64,10 @@ export function GuestConciergeSheet({
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            messages: nextTurns
-              .slice(-8)
-              .map((turn) => ({ role: turn.role, content: turn.content })),
+            messages: nextTurns.slice(-8).map((turn) => ({
+              role: turn.role,
+              content: turn.content,
+            })),
             locale: i18n.language,
             ...(defaultDate ? { date: defaultDate } : {}),
             ...(defaultPartySize ? { partySize: defaultPartySize } : {}),
@@ -99,83 +98,13 @@ export function GuestConciergeSheet({
   };
 
   return (
-    <div
-      className={styles.backdrop}
-      role="dialog"
-      aria-modal="true"
-      aria-label={t("guestBot.title")}
-    >
-      <section className={styles.sheet}>
-        <div className={styles.header}>
-          <Stack gap="xs">
-            <Text variant="label" as="h2" color="primary">
-              {t("guestBot.title")}
-            </Text>
-            <Text variant="caption" color="secondary">
-              {venueName}
-            </Text>
-          </Stack>
-          <Button variant="secondary" size="sm" onClick={onClose}>
-            {t("guestBot.close")}
-          </Button>
-        </div>
-
-        <div className={styles.thread} aria-live="polite">
-          {turns.length === 0 ? (
-            <Text variant="caption" color="secondary">
-              {t("guestBot.empty")}
-            </Text>
-          ) : null}
-
-          {turns.map((turn) => (
-            <div
-              key={turn.id}
-              className={`${styles.message} ${turn.role === "user" ? styles.userMessage : ""}`}
-            >
-              <Text variant="body" color={turn.role === "user" ? "on-accent" : "primary"}>
-                {turn.content}
-              </Text>
-
-              {turn.allergenDisclaimer ? (
-                <Alert variant="warning">{turn.allergenDisclaimer}</Alert>
-              ) : null}
-
-              {turn.citations && turn.citations.length > 0 ? (
-                <div className={styles.chips}>
-                  {turn.citations.map((citation) => (
-                    <Badge key={`${citation.kind}:${citation.title}`} variant="neutral">
-                      {citation.title}
-                    </Badge>
-                  ))}
-                </div>
-              ) : null}
-
-              {turn.slotChips && turn.slotChips.length > 0 ? (
-                <div className={styles.chips}>
-                  {turn.slotChips.map((chip) => (
-                    <Button
-                      key={`${chip.date}-${chip.timeSlot}-${chip.sectionId ?? "any"}`}
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => onSelectSlotChip?.(chip)}
-                    >
-                      {chip.label}
-                    </Button>
-                  ))}
-                </div>
-              ) : null}
-            </div>
-          ))}
-
-          {loading ? (
-            <Text variant="caption" color="secondary">
-              {t("guestBot.thinking")}
-            </Text>
-          ) : null}
-        </div>
-
-        {error ? <Alert variant="error">{error}</Alert> : null}
-
+    <Drawer
+      open={open}
+      onClose={onClose}
+      title={t("guestBot.title")}
+      description={venueName}
+      side="right"
+      footer={
         <form className={styles.composer} onSubmit={(e) => void handleSubmit(e)}>
           <div className={styles.inputWrap}>
             <Input
@@ -190,9 +119,69 @@ export function GuestConciergeSheet({
             {t("guestBot.send")}
           </Button>
         </form>
-      </section>
-    </div>
+      }
+    >
+      <div className={styles.thread} aria-live="polite">
+        {turns.length === 0 ? (
+          <Text variant="caption" color="secondary">
+            {t("guestBot.empty")}
+          </Text>
+        ) : null}
+
+        {turns.map((turn) => (
+          <div
+            key={turn.id}
+            className={`${styles.message} ${turn.role === "user" ? styles.userMessage : ""}`}
+          >
+            <Text variant="body" color={turn.role === "user" ? "on-accent" : "primary"}>
+              {turn.content}
+            </Text>
+
+            {turn.allergenDisclaimer ? (
+              <Alert variant="warning" title={t("guestBot.allergenTitle")}>
+                {turn.allergenDisclaimer}
+              </Alert>
+            ) : null}
+
+            {turn.citations && turn.citations.length > 0 ? (
+              <div className={styles.chips}>
+                {turn.citations.map((citation) => (
+                  <Badge key={`${citation.kind}:${citation.title}`} variant="neutral">
+                    {citation.title}
+                  </Badge>
+                ))}
+              </div>
+            ) : null}
+
+            {turn.slotChips && turn.slotChips.length > 0 ? (
+              <div className={styles.chips}>
+                {turn.slotChips.map((chip) => (
+                  <Button
+                    key={`${chip.date}-${chip.timeSlot}-${chip.sectionId ?? "any"}`}
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => onSelectSlotChip?.(chip)}
+                  >
+                    {chip.label}
+                  </Button>
+                ))}
+              </div>
+            ) : null}
+          </div>
+        ))}
+
+        {loading ? (
+          <Text variant="caption" color="secondary">
+            {t("guestBot.thinking")}
+          </Text>
+        ) : null}
+
+        {error ? (
+          <Alert variant="error" title={t("guestBot.errorTitle")}>
+            {error}
+          </Alert>
+        ) : null}
+      </div>
+    </Drawer>
   );
 }
-
-export default GuestConciergeSheet;

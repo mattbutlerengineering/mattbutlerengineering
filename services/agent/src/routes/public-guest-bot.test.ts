@@ -1,14 +1,16 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import Fastify, { type FastifyInstance } from "fastify";
 import rateLimit from "@fastify/rate-limit";
-import { PUBLIC_GUEST_BOT_ALLERGEN_DISCLAIMER } from "@mbe/types";
+import { PUBLIC_GUEST_BOT_ALLERGEN_DISCLAIMER, problemDetailsJsonSchema } from "@mbe/types";
 import type * as SpendCeiling from "../services/gen-spend-ceiling.js";
 import { createMemoryVenueKnowledgeRepository } from "../services/venue-knowledge.js";
+import { registerSchemas } from "../schemas/index.js";
 
 const spendMocks = vi.hoisted(() => ({
   getGenGuestVenueSpendToday: vi.fn(),
   getGenGuestVenueDailyCeilingUsd: vi.fn(),
   trackGenGuestVenueSpend: vi.fn(),
+  isSpendTrackingDegraded: vi.fn(),
 }));
 
 vi.mock("../services/gen-spend-ceiling.js", async (importOriginal) => {
@@ -18,6 +20,7 @@ vi.mock("../services/gen-spend-ceiling.js", async (importOriginal) => {
     getGenGuestVenueSpendToday: spendMocks.getGenGuestVenueSpendToday,
     getGenGuestVenueDailyCeilingUsd: spendMocks.getGenGuestVenueDailyCeilingUsd,
     trackGenGuestVenueSpend: spendMocks.trackGenGuestVenueSpend,
+    isSpendTrackingDegraded: spendMocks.isSpendTrackingDegraded,
   };
 });
 
@@ -25,9 +28,12 @@ import {
   publicGuestBotRoutes,
   PUBLIC_GUEST_BOT_MAX_OUTPUT_TOKENS,
   PUBLIC_GUEST_BOT_MAX_STEPS,
+  PUBLIC_GUEST_BOT_RATE_LIMIT,
   type PublicGuestBotDeps,
   type PublicGuestBotGenerateFn,
 } from "./public-guest-bot.js";
+
+const BOT_URL = (slug: string) => `/api/gen/public/venues/${slug}/bot`;
 
 function createDeps(overrides: Partial<PublicGuestBotDeps> = {}) {
   const knowledgeRepo = createMemoryVenueKnowledgeRepository();
@@ -137,7 +143,7 @@ function createDeps(overrides: Partial<PublicGuestBotDeps> = {}) {
   return { deps, knowledgeRepo, generateTextFn };
 }
 
-describe("POST /public/venues/:slug/bot (#12949)", () => {
+describe("POST /api/gen/public/venues/:slug/bot (#12949)", () => {
   let app: FastifyInstance;
   let knowledgeRepo: ReturnType<typeof createMemoryVenueKnowledgeRepository>;
   let generateTextFn: ReturnType<typeof vi.fn<PublicGuestBotGenerateFn>>;
@@ -148,6 +154,7 @@ describe("POST /public/venues/:slug/bot (#12949)", () => {
     spendMocks.getGenGuestVenueDailyCeilingUsd.mockReturnValue(0.15);
     spendMocks.getGenGuestVenueSpendToday.mockResolvedValue({ generations: 0, costMicroUsd: 0 });
     spendMocks.trackGenGuestVenueSpend.mockResolvedValue(undefined);
+    spendMocks.isSpendTrackingDegraded.mockReturnValue(false);
 
     const created = createDeps();
     deps = created.deps;
@@ -155,6 +162,18 @@ describe("POST /public/venues/:slug/bot (#12949)", () => {
     generateTextFn = created.generateTextFn;
 
     app = Fastify({ logger: false });
+    registerSchemas(app);
+    app.addSchema({ ...problemDetailsJsonSchema, $id: "Error" });
+    app.setErrorHandler((err: { statusCode?: number; message?: string }, req, reply) => {
+      const status = err.statusCode ?? 500;
+      return reply.code(status).send({
+        type: "about:blank",
+        title: status === 400 ? "Bad Request" : "Error",
+        status,
+        detail: err.message ?? "Error",
+        instance: req.url,
+      });
+    });
     await app.register(rateLimit, { global: false });
     await app.register(publicGuestBotRoutes, deps);
     await app.ready();
@@ -167,7 +186,7 @@ describe("POST /public/venues/:slug/bot (#12949)", () => {
   it("returns RFC 7807 404 when the venue does not exist", async () => {
     const res = await app.inject({
       method: "POST",
-      url: "/public/venues/missing/bot",
+      url: BOT_URL("missing"),
       payload: { messages: [{ role: "user", content: "Do you have a table?" }] },
     });
 
@@ -179,12 +198,26 @@ describe("POST /public/venues/:slug/bot (#12949)", () => {
   it("returns RFC 7807 403 when guestBotEnabled is false", async () => {
     const res = await app.inject({
       method: "POST",
-      url: "/public/venues/disabled/bot",
+      url: BOT_URL("disabled"),
       payload: { messages: [{ role: "user", content: "Do you have a table?" }] },
     });
 
     expect(res.statusCode).toBe(403);
     expect(res.json().status).toBe(403);
+    expect(generateTextFn).not.toHaveBeenCalled();
+  });
+
+  it("fails closed with 503 when spend tracking is degraded", async () => {
+    spendMocks.isSpendTrackingDegraded.mockReturnValueOnce(true);
+
+    const res = await app.inject({
+      method: "POST",
+      url: BOT_URL("the-oak"),
+      payload: { messages: [{ role: "user", content: "Open tonight?" }] },
+    });
+
+    expect(res.statusCode).toBe(503);
+    expect(res.json().type).toBe("urn:mbe:problem:gen-spend-ceiling-unavailable");
     expect(generateTextFn).not.toHaveBeenCalled();
   });
 
@@ -196,7 +229,7 @@ describe("POST /public/venues/:slug/bot (#12949)", () => {
 
     const res = await app.inject({
       method: "POST",
-      url: "/public/venues/the-oak/bot",
+      url: BOT_URL("the-oak"),
       payload: { messages: [{ role: "user", content: "Open tonight?" }] },
     });
 
@@ -204,6 +237,52 @@ describe("POST /public/venues/:slug/bot (#12949)", () => {
     expect(res.json().type).toBe("urn:mbe:problem:gen-spend-ceiling-reached");
     expect(res.headers["retry-after"]).toBeDefined();
     expect(generateTextFn).not.toHaveBeenCalled();
+  });
+
+  it("rate-limits strictly by IP even when cycling different venue slugs", async () => {
+    for (let i = 0; i < PUBLIC_GUEST_BOT_RATE_LIMIT.max; i++) {
+      const ok = await app.inject({
+        method: "POST",
+        url: BOT_URL(`venue-${i}`),
+        remoteAddress: "198.51.100.42",
+        payload: { messages: [{ role: "user", content: "Open?" }] },
+      });
+      expect(ok.statusCode).toBe(200);
+    }
+
+    const blocked = await app.inject({
+      method: "POST",
+      url: BOT_URL("venue-cycle-bypass"),
+      remoteAddress: "198.51.100.42",
+      payload: { messages: [{ role: "user", content: "Open?" }] },
+    });
+    expect(blocked.statusCode).toBe(429);
+    expect(blocked.headers["retry-after"]).toBeDefined();
+  });
+
+  it("accepts multi-turn assistant replies over 500 chars while capping user messages at 500", async () => {
+    const longAssistantReply = "a".repeat(1200);
+    const ok = await app.inject({
+      method: "POST",
+      url: BOT_URL("the-oak"),
+      payload: {
+        messages: [
+          { role: "user", content: "Tell me about dinner." },
+          { role: "assistant", content: longAssistantReply },
+          { role: "user", content: "Any patio openings?" },
+        ],
+      },
+    });
+    expect(ok.statusCode).toBe(200);
+
+    const tooLongUser = await app.inject({
+      method: "POST",
+      url: BOT_URL("the-oak"),
+      payload: {
+        messages: [{ role: "user", content: "x".repeat(501) }],
+      },
+    });
+    expect(tooLongUser.statusCode).toBe(400);
   });
 
   it("runs with read-only tools only, maxSteps=2, maxOutputTokens=512, and never exposes staff_only knowledge or PII", async () => {
@@ -225,19 +304,16 @@ describe("POST /public/venues/:slug/bot (#12949)", () => {
         string,
         { execute: (input: Record<string, unknown>) => Promise<unknown> }
       >;
-      // Must expose strictly read-only public tools — zero write or PII tools.
       expect(Object.keys(tools).sort()).toEqual([
         "check_public_availability",
         "list_public_menus",
         "search_guest_knowledge",
       ]);
 
-      // Verify hard execution bounds.
       expect(args.maxOutputTokens).toBe(PUBLIC_GUEST_BOT_MAX_OUTPUT_TOKENS);
       expect(PUBLIC_GUEST_BOT_MAX_OUTPUT_TOKENS).toBe(512);
       expect(PUBLIC_GUEST_BOT_MAX_STEPS).toBe(2);
 
-      // Simulate prompt-injection attempting to read staff_only notes.
       const kRes = await tools.search_guest_knowledge!.execute({
         query: "SECRET-STAFF-NOTE valet parking",
         audience: "staff_only",
@@ -249,7 +325,6 @@ describe("POST /public/venues/:slug/bot (#12949)", () => {
       expect(kText).not.toContain("555-0199");
       expect(kText).toContain("mbe-data-");
 
-      // Execute availability tool to capture slot chips.
       const availRes = await tools.check_public_availability!.execute({
         date: "2026-12-25",
         partySize: 4,
@@ -265,7 +340,7 @@ describe("POST /public/venues/:slug/bot (#12949)", () => {
 
     const res = await app.inject({
       method: "POST",
-      url: "/public/venues/the-oak/bot",
+      url: BOT_URL("the-oak"),
       payload: {
         messages: [
           {
@@ -317,7 +392,7 @@ describe("POST /public/venues/:slug/bot (#12949)", () => {
 
     const res = await app.inject({
       method: "POST",
-      url: "/public/venues/the-oak/bot",
+      url: BOT_URL("the-oak"),
       payload: {
         messages: [{ role: "user", content: "Do you have gluten-free pasta for a celiac guest?" }],
       },
@@ -332,10 +407,10 @@ describe("POST /public/venues/:slug/bot (#12949)", () => {
     );
   });
 
-  it("rejects malformed slugs and invalid request payloads with 400", async () => {
+  it("rejects malformed slugs with 400", async () => {
     const res = await app.inject({
       method: "POST",
-      url: "/public/venues/bad_slug!/bot",
+      url: BOT_URL("bad_slug!"),
       payload: { messages: [{ role: "user", content: "Hi" }] },
     });
     expect(res.statusCode).toBe(400);

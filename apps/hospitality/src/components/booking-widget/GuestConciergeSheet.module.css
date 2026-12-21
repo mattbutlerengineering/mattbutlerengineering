@@ -1,41 +1,7 @@
-.backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 50;
-  display: flex;
-  align-items: flex-end;
-  justify-content: flex-end;
-  padding: var(--rialto-space-md);
-  background: color-mix(in srgb, var(--rialto-text-primary) 28%, transparent);
-}
-
-.sheet {
-  display: flex;
-  flex-direction: column;
-  gap: var(--rialto-space-sm);
-  inline-size: min(100%, 26rem);
-  max-block-size: min(82dvh, 36rem);
-  padding: var(--rialto-space-md);
-  border: 1px solid var(--rialto-border);
-  border-radius: var(--rialto-radius-lg);
-  background: var(--rialto-surface-elevated);
-  box-shadow: var(--rialto-shadow-lg);
-}
-
-.header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--rialto-space-sm);
-}
-
 .thread {
   display: flex;
   flex-direction: column;
   gap: var(--rialto-space-sm);
-  overflow-y: auto;
-  min-block-size: 6rem;
-  flex: 1 1 auto;
 }
 
 .message {
@@ -43,7 +9,7 @@
   flex-direction: column;
   gap: var(--rialto-space-xs);
   padding: var(--rialto-space-sm);
-  border-radius: var(--rialto-radius-default);
+  border-radius: var(--rialto-radius-soft);
   background: var(--rialto-surface);
   border: 1px solid var(--rialto-border);
 }
@@ -65,6 +31,7 @@
   display: flex;
   gap: var(--rialto-space-xs);
   align-items: flex-end;
+  inline-size: 100%;
 }
 
 .inputWrap {

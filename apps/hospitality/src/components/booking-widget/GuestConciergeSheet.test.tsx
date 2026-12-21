@@ -109,8 +109,8 @@ describe("GuestConciergeSheet (#12949)", () => {
     });
   });
 
-  it("renders nothing when closed", () => {
-    const { container } = render(
+  it("renders no dialog when closed", () => {
+    render(
       <GuestConciergeSheet
         venueSlug="the-oak"
         venueName="The Oak Table"
@@ -119,6 +119,6 @@ describe("GuestConciergeSheet (#12949)", () => {
         onClose={vi.fn()}
       />
     );
-    expect(container.firstChild).toBeNull();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 });

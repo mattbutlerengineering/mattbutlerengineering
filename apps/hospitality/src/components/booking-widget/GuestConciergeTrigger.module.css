@@ -3,6 +3,6 @@
   inset-block-end: var(--rialto-space-lg);
   inset-inline-end: var(--rialto-space-lg);
   z-index: 40;
-  border-radius: var(--rialto-radius-full);
+  border-radius: var(--rialto-radius-round);
   box-shadow: var(--rialto-shadow-lg);
 }

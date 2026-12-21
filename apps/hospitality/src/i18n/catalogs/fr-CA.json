@@ -2,11 +2,12 @@
   "guestBot": {
     "ask": "Poser une question",
     "title": "Concierge",
-    "close": "Fermer",
     "placeholder": "Tables ou menu…",
     "send": "Envoyer",
     "thinking": "Vérification…",
     "error": "Impossible de répondre.",
+    "errorTitle": "Erreur",
+    "allergenTitle": "Allergies",
     "empty": "Disponibilités, menu ou politiques."
   },
   "goldenHour": {

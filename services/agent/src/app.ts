@@ -76,3 +76,10 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
 
   return fastify;
 }
+
+declare module "fastify" {
+  interface FastifyContextConfig {
+    /** Explicit marker for intentionally unauthenticated routes (ADR-068). */
+    public?: boolean;
+  }
+}

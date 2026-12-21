@@ -17,7 +17,7 @@ export interface BookingPrefill {
   readonly tableId?: string | null;
 }
 
-export function readBookingPrefill(searchParams: URLSearchParams): BookingPrefill | null {
+function readBookingPrefill(searchParams: URLSearchParams): BookingPrefill | null {
   const date = searchParams.get("date");
   if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
   const party = Number(searchParams.get("partySize"));
@@ -30,7 +30,7 @@ export function readBookingPrefill(searchParams: URLSearchParams): BookingPrefil
   };
 }
 
-export function slotChipToPrefill(chip: PublicGuestBotSlotChip): BookingPrefill {
+function slotChipToPrefill(chip: PublicGuestBotSlotChip): BookingPrefill {
   return { ...chip, key: `${chip.date}:${chip.timeSlot}:${Date.now()}` };
 }
 

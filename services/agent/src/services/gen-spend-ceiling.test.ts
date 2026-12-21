@@ -22,6 +22,7 @@ import {
   recordGenVenueSpend,
   recordGenGuestVenueSpend,
   trackGenSpend,
+  trackGenGuestVenueSpend,
   isSpendTrackingDegraded,
   resetSpendTrackingForTests,
   failedGenCostMicroUsd,
@@ -182,6 +183,19 @@ describe("guest venue spend cap (#12949)", () => {
     await recordGenGuestVenueSpend("venue-1", 4_000, new Date("2026-12-21T12:00:00Z"));
     const [eStrings] = prismaMock.$executeRaw.mock.calls[0] as [TemplateStringsArray];
     expect(eStrings.join("?")).toContain("guest_venue");
+  });
+
+  it("latches isSpendTrackingDegraded after repeated guest spend write failures and heals on success", async () => {
+    const log = { error: vi.fn() };
+    prismaMock.$executeRaw.mockRejectedValue(new Error("db down"));
+    for (let i = 0; i < GEN_WRITE_FAILURE_LIMIT; i++) {
+      await trackGenGuestVenueSpend("venue-1", 1_000, log);
+    }
+    expect(isSpendTrackingDegraded(1_000_000)).toBe(true);
+
+    prismaMock.$executeRaw.mockResolvedValueOnce(1);
+    await trackGenGuestVenueSpend("venue-1", 1_000, log);
+    expect(isSpendTrackingDegraded(1_000_001)).toBe(false);
   });
 });
 

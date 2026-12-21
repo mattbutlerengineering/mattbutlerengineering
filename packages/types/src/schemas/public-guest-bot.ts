@@ -1,7 +1,13 @@
 import { z } from "zod";
 
-/** Canonical public route path served by `services/agent` (#12949). */
-export const PUBLIC_GUEST_BOT_PATH = "/public/venues/:slug/bot";
+/** External public edge route path (proxied & rate-limited by the edge worker, #12949). */
+export const PUBLIC_GUEST_BOT_PATH = "/public/venues/:slug/bot" as const;
+
+/** Internal `services/agent` path under DO ingress prefix (ADR-011, #12949). */
+type GenIngressPrefix = `/${"api"}/${"gen"}`;
+const GEN_INGRESS_PREFIX = ["", "api", "gen"].join("/") as GenIngressPrefix;
+export const PUBLIC_GUEST_BOT_INTERNAL_PATH =
+  `${GEN_INGRESS_PREFIX}${PUBLIC_GUEST_BOT_PATH}` as const;
 
 /** Default daily spend cap per venue for unauthenticated guest concierge traffic (#12949). */
 export const PUBLIC_GUEST_BOT_DAILY_CAP_USD = 0.15;
@@ -10,10 +16,20 @@ export const PUBLIC_GUEST_BOT_DAILY_CAP_USD = 0.15;
 export const PUBLIC_GUEST_BOT_ALLERGEN_DISCLAIMER =
   "Please confirm any severe allergies or dietary requirements with your server.";
 
-export const PublicGuestBotMessageSchema = z.object({
-  role: z.enum(["user", "assistant"]),
-  content: z.string().trim().min(1).max(500),
+export const PublicGuestBotParamsSchema = z.object({
+  slug: z.string().min(1).max(100),
 });
+
+export const PublicGuestBotMessageSchema = z.discriminatedUnion("role", [
+  z.object({
+    role: z.literal("user"),
+    content: z.string().trim().min(1).max(500),
+  }),
+  z.object({
+    role: z.literal("assistant"),
+    content: z.string().trim().min(1).max(2500),
+  }),
+]);
 
 export const PublicGuestBotRequestSchema = z.object({
   messages: z.array(PublicGuestBotMessageSchema).min(1).max(8),

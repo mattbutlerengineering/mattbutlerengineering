@@ -2,11 +2,12 @@
   "guestBot": {
     "ask": "Ask the venue",
     "title": "Concierge",
-    "close": "Close",
     "placeholder": "Ask about tables or menu…",
     "send": "Ask",
     "thinking": "Checking…",
     "error": "Couldn't answer now.",
+    "errorTitle": "Error",
+    "allergenTitle": "Allergy note",
     "empty": "Ask about tables, menu, or policies."
   },
   "goldenHour": {
