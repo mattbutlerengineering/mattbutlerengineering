@@ -559,6 +559,7 @@ export const venueService = {
         maxPartySize: settings?.maxPartySize,
         maxAdvanceBooking: settings?.maxAdvanceBooking,
         slotIntervalMinutes: settings?.slotIntervalMinutes,
+        ...(settings?.guestBotEnabled === true ? { guestBotEnabled: true } : {}),
       },
       deposit: {
         enabled: venue.depositEnabled,
@@ -689,9 +690,16 @@ export const venueService = {
         updateData.operatingHours = data.operatingHours as Prisma.InputJsonValue | undefined;
       }
       if (data.settings !== undefined) {
+        const mergedSettings: Record<string, unknown> = { ...(data.settings ?? {}) };
+        if (data.autoWinBackEnabled !== undefined) {
+          mergedSettings.autoWinBackEnabled = data.autoWinBackEnabled;
+        }
+        if (data.guestBotEnabled !== undefined) {
+          mergedSettings.guestBotEnabled = data.guestBotEnabled;
+        }
         updateData.settings = (
-          data.autoWinBackEnabled !== undefined
-            ? { ...(data.settings ?? {}), autoWinBackEnabled: data.autoWinBackEnabled }
+          data.autoWinBackEnabled !== undefined || data.guestBotEnabled !== undefined
+            ? mergedSettings
             : data.settings
         ) as Prisma.InputJsonValue | undefined;
       }
@@ -710,10 +718,14 @@ export const venueService = {
       }
       if (data.noShowFeePercent !== undefined) updateData.noShowFeePercent = data.noShowFeePercent;
 
-      // Safe top-level autoWinBackEnabled merge (#12879): read-modify-write inside a
-      // venue-scoped transaction so toggling auto win-back never clobbers concurrent edits
-      // to settings.theme, settings.profile, settings.experiences, or settings.tonightNote.
-      if (data.autoWinBackEnabled !== undefined && data.settings === undefined) {
+      // Safe top-level flag merges (autoWinBackEnabled #12879, guestBotEnabled #12949):
+      // read-modify-write inside a venue-scoped transaction so toggling either flag never
+      // clobbers concurrent edits to settings.theme, settings.profile, settings.experiences,
+      // or settings.tonightNote.
+      if (
+        (data.autoWinBackEnabled !== undefined || data.guestBotEnabled !== undefined) &&
+        data.settings === undefined
+      ) {
         const mergedVenue = await inVenueTransaction(prisma, id, async (tx) => {
           const existing = await tx.venue.findUnique({
             where: { id },
@@ -732,7 +744,12 @@ export const venueService = {
               ...updateData,
               settings: {
                 ...stored,
-                autoWinBackEnabled: data.autoWinBackEnabled,
+                ...(data.autoWinBackEnabled !== undefined
+                  ? { autoWinBackEnabled: data.autoWinBackEnabled }
+                  : {}),
+                ...(data.guestBotEnabled !== undefined
+                  ? { guestBotEnabled: data.guestBotEnabled }
+                  : {}),
               },
             },
             include: { venueGroup: true },

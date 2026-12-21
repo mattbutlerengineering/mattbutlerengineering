@@ -860,6 +860,28 @@ describe("venueService", () => {
           { id: "chef", name: "Chef's Counter", prepayCents: 12000, active: true },
         ]);
       });
+      it("exposes guestBotEnabled only when explicitly true (#12949)", async () => {
+        vi.mocked(prisma.venue.findFirst).mockResolvedValueOnce(
+          makePrismaVenue({ settings: { guestBotEnabled: true } }) as never
+        );
+        expect(
+          (await venueService.getPublicConfigBySlug("test-venue"))?.settings.guestBotEnabled
+        ).toBe(true);
+
+        vi.mocked(prisma.venue.findFirst).mockResolvedValueOnce(
+          makePrismaVenue({ settings: { guestBotEnabled: false } }) as never
+        );
+        expect(
+          (await venueService.getPublicConfigBySlug("test-venue"))?.settings.guestBotEnabled
+        ).toBeUndefined();
+
+        vi.mocked(prisma.venue.findFirst).mockResolvedValueOnce(
+          makePrismaVenue({ settings: null }) as never
+        );
+        expect(
+          (await venueService.getPublicConfigBySlug("test-venue"))?.settings.guestBotEnabled
+        ).toBeUndefined();
+      });
     });
 
     it("returns null when the venue is not found", async () => {
@@ -1311,6 +1333,44 @@ describe("venueService", () => {
         })
       );
       expect(result?.settings).toEqual({ ...storedSettings, autoWinBackEnabled: true });
+    });
+
+    it("merges top-level guestBotEnabled into stored settings without clobbering sibling keys (#12949)", async () => {
+      const storedSettings = {
+        theme: { accent: "#123456", accentHover: "#234567", source: "manual" },
+        experiences: [{ id: "chef", name: "Chef's Counter", prepayCents: 12000, active: true }],
+        tonightNote: "Patio closed for rain.",
+      };
+      const txFindUnique = vi.fn().mockResolvedValue({ settings: storedSettings });
+      const txUpdate = vi.fn().mockResolvedValue(
+        makePrismaVenue({
+          settings: { ...storedSettings, guestBotEnabled: true },
+        })
+      );
+      vi.mocked(prisma.$transaction).mockImplementationOnce((async (
+        fn: (tx: unknown) => Promise<unknown>
+      ) =>
+        fn({
+          venue: { findUnique: txFindUnique, update: txUpdate },
+          $executeRawUnsafe: vi.fn().mockResolvedValue(0),
+          $executeRaw: makeTxExecuteRaw(),
+        })) as never);
+
+      const result = await venueService.update("venue-1", { guestBotEnabled: true });
+
+      expect(txFindUnique).toHaveBeenCalledWith({
+        where: { id: "venue-1" },
+        select: { settings: true },
+      });
+      expect(txUpdate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: "venue-1" },
+          data: expect.objectContaining({
+            settings: { ...storedSettings, guestBotEnabled: true },
+          }),
+        })
+      );
+      expect(result?.settings).toEqual({ ...storedSettings, guestBotEnabled: true });
     });
 
     it("persists and maps deposit & cancellation policy fields (#12867)", async () => {

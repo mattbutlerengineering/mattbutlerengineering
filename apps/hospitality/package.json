@@ -32,9 +32,9 @@
       "limit": "500 kB"
     },
     {
-      "name": "Hospitality Startup Runtime (host brand, locales, i18n runtime and the en-US catalog; split out of index-*.js at #12469, preloaded with it; the old query-* chunk folded into index-* in the same reshuffle; 51.2 kB measured locally, limit 53 kB; raised to 54 kB with deposit policy copy, #12877 slot-alert notify & claim i18n keys, and #12879 NightSummary attribution and LapsingGuests auto win-back i18n keys; raised to 54.5 kB with #12870 SetupIntent card-on-file & PaymentElement i18n keys; raised to 55.5 kB after merging Big Table v2 event/proposal lifecycle copy at #12878; raised to 56 kB with #10483 floorPlan.combinations.* i18n keys; raised to 56.5 kB after #12940 and #12946 i18n keys pushed CI to 56.02 kB, +21 B over 56 kB, #12960; raised to 57.2 kB for #12944 page-specific chat suggestions, ContextChip labels, and PreServiceNudges actions/indicator i18n keys, 56.77 kB brotlied measured locally)",
+      "name": "Hospitality Startup Runtime (host brand, locales, i18n runtime and the en-US catalog; split out of index-*.js at #12469, preloaded with it; the old query-* chunk folded into index-* in the same reshuffle; 51.2 kB measured locally, limit 53 kB; raised to 54 kB with deposit policy copy, #12877 slot-alert notify & claim i18n keys, and #12879 NightSummary attribution and LapsingGuests auto win-back i18n keys; raised to 54.5 kB with #12870 SetupIntent card-on-file & PaymentElement i18n keys; raised to 55.5 kB after merging Big Table v2 event/proposal lifecycle copy at #12878; raised to 56 kB with #10483 floorPlan.combinations.* i18n keys; raised to 56.5 kB after #12940 and #12946 i18n keys pushed CI to 56.02 kB, +21 B over 56 kB, #12960; raised to 57.2 kB for #12944 page-specific chat suggestions, ContextChip labels, and PreServiceNudges actions/indicator i18n keys, 56.77 kB brotlied measured locally; raised to 57.7 kB after merging #12944 and #12949 guest concierge i18n keys)",
       "path": "dist/assets/runtime-*.js",
-      "limit": "57.2 kB"
+      "limit": "57.7 kB"
     },
     {
       "name": "Hospitality App (CSS)",
@@ -62,9 +62,9 @@
       "limit": "8.2 kB"
     },
     {
-      "name": "Public booking page (lazy chunk: the page plus the opt-in floor-plan peek; crossed the 5 kB coverage floor with the peek, #12538; raised from 3 kB for the venue hero, #12536; 3.57 kB brotlied measured in CI)",
+      "name": "Public booking page (lazy chunk: the page plus the opt-in floor-plan peek; crossed the 5 kB coverage floor with the peek, #12538; raised from 3 kB for the venue hero, #12536; 3.57 kB brotlied measured in CI; raised to 4.5 kB at #12949 for lazy GuestConciergeTrigger pill + BookingWidget prefill hook, 4.24 kB measured locally)",
       "path": "dist/assets/PublicBookingPage-*.js",
-      "limit": "4.2 kB"
+      "limit": "4.5 kB"
     },
     {
       "name": "Floor Plan Editor (lazy chunk; raised from 6.8 kB for the chat proposal panel, Apply and Blocked list, #10620; 8.3 kB brotlied measured; raised to 8.7 kB for the seat-tag picker, #12501, 8.5 kB measured; raised to 9.1 kB for the table upgrade fee and minimum-spend fields, #12876, 9.01 kB measured; raised to 10.3 kB for TableCombinationsPanel and useTableCombinations, #10483)",

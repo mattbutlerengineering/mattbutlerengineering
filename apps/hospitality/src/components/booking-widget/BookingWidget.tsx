@@ -86,6 +86,18 @@ export interface BookingWidgetProps {
   /** Booking channel attribution resolved from `?src=` / `?source=` (#12879). */
   bookingSource?: ReservationSource;
   /**
+   * Optional prefill passed from the Guest Concierge Bot when a guest taps a
+   * suggested time slot (#12949). Advances to the time step without writing.
+   */
+  prefill?: {
+    key: string;
+    date: string;
+    partySize: number;
+    timeSlot?: string;
+    sectionId?: string | null;
+    tableId?: string | null;
+  } | null;
+  /**
    * Cancellation backfill claim link (`?claim=...`, #12877). Validated once on mount
    * to hydrate the pre-held slot and advance directly to guest details.
    */
@@ -136,6 +148,7 @@ export function BookingWidget({
   waitlistClaimToken,
   bookingSource,
   slotAlertClaimToken,
+  prefill,
 }: BookingWidgetProps) {
   // API client - no auth token for public booking
   const api = usePublicApiClient({ baseUrl: apiBaseUrl, memberToken });
@@ -161,6 +174,7 @@ export function BookingWidget({
     waitlistClaimToken,
     bookingSource,
     slotAlertClaimToken,
+    prefill,
   });
 
   // stepKeys/currentStepIndex come from useBookingFlow — the single source

@@ -59,6 +59,7 @@ vi.mock("../components/booking-widget/index.js", async () => {
       memberToken,
       bookingSource,
       slotAlertClaimToken,
+      prefill,
       onHoldChange,
     }: {
       venueId: string;
@@ -68,6 +69,12 @@ vi.mock("../components/booking-widget/index.js", async () => {
       memberToken?: string;
       bookingSource?: string;
       slotAlertClaimToken?: string;
+      prefill?: {
+        date: string;
+        partySize: number;
+        timeSlot?: string;
+        sectionId?: string | null;
+      } | null;
       onHoldChange?: (info: { holdId: string; sessionId: string | null } | null) => void;
     }) => (
       <div
@@ -79,6 +86,8 @@ vi.mock("../components/booking-widget/index.js", async () => {
         data-member-token={memberToken ?? ""}
         data-booking-source={bookingSource ?? ""}
         data-slot-alert-claim-token={slotAlertClaimToken ?? ""}
+        data-prefill-date={prefill?.date ?? ""}
+        data-prefill-party={prefill?.partySize ?? ""}
       >
         <button
           data-testid="trigger-hold-change"
@@ -830,6 +839,50 @@ describe("PublicBookingPage venue details layout (#12584)", () => {
       renderPage();
       const widget = await screen.findByTestId("booking-widget");
       expect(widget.getAttribute("data-slot-alert-claim-token")).toBe("claim-abc-123");
+    } finally {
+      vi.mocked(useSearchParams).mockReturnValue([new URLSearchParams(), vi.fn()]);
+    }
+  });
+
+  it("shows Ask the venue pill only when guestBotEnabled is true (#12949)", async () => {
+    mockUseParams.mockReturnValue({ venueSlug: "the-grand-table" });
+    mockGetBySlug.mockResolvedValue(mockVenue);
+    mockListPublicMenus.mockResolvedValue([]);
+    mockGetPublicConfig.mockResolvedValue({
+      ...mockVenueConfig,
+      settings: { ...mockVenueConfig.settings, guestBotEnabled: false },
+    });
+
+    const { unmount } = renderPage();
+    await screen.findByTestId("booking-widget");
+    expect(screen.queryByRole("button", { name: "Ask the venue" })).not.toBeInTheDocument();
+    unmount();
+
+    mockGetPublicConfig.mockResolvedValue({
+      ...mockVenueConfig,
+      settings: { ...mockVenueConfig.settings, guestBotEnabled: true },
+    });
+    renderPage();
+    await screen.findByTestId("booking-widget");
+    expect(await screen.findByRole("button", { name: "Ask the venue" })).toBeInTheDocument();
+  });
+
+  it("forwards ?date= and ?partySize= URL params into BookingWidget prefill (#12949)", async () => {
+    const { useSearchParams } = await import("react-router");
+    vi.mocked(useSearchParams).mockReturnValue([
+      new URLSearchParams("date=2026-12-25&partySize=4&timeSlot=2026-12-25T19:00:00"),
+      vi.fn(),
+    ]);
+    mockUseParams.mockReturnValue({ venueSlug: "the-grand-table" });
+    mockGetBySlug.mockResolvedValue(mockVenue);
+    mockListPublicMenus.mockResolvedValue([]);
+    mockGetPublicConfig.mockResolvedValue(mockVenueConfig);
+
+    try {
+      renderPage();
+      const widget = await screen.findByTestId("booking-widget");
+      expect(widget).toHaveAttribute("data-prefill-date", "2026-12-25");
+      expect(widget).toHaveAttribute("data-prefill-party", "4");
     } finally {
       vi.mocked(useSearchParams).mockReturnValue([new URLSearchParams(), vi.fn()]);
     }

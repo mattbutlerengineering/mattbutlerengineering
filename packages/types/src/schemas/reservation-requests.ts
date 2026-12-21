@@ -57,6 +57,7 @@ const VenueSettingsBodySchema = z.looseObject({
   profile: VenueProfileSchema.optional(),
   theme: VenueThemeSchema.optional(),
   autoWinBackEnabled: z.boolean().optional(),
+  guestBotEnabled: z.boolean().optional(),
   experiences: BookingExperiencesSchema.optional(),
   tonightNote: z
     .string()
@@ -548,6 +549,7 @@ export const UpdateVenueBodySchema = z
     settings: VenueSettingsBodySchema.nullable().optional(),
     guestTableChoice: z.boolean().optional(),
     autoWinBackEnabled: z.boolean().optional(),
+    guestBotEnabled: z.boolean().optional(),
     depositEnabled: z.boolean().optional(),
     depositType: DepositTypeSchema.nullable().optional(),
     depositAmountCents: z.number().int().min(0).max(MAX_DEPOSIT_AMOUNT_CENTS).nullable().optional(),
