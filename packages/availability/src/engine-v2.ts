@@ -19,9 +19,9 @@ import {
 } from "./rebook.js";
 import type { Layer, ResolvedDay, ResolvedDaySummary } from "./resolve-day.js";
 import {
+  createPipelineV2,
   freeCombinationsV2,
   freeTablesV2,
-  plannedDayV2,
   resolveDaySummaryV2,
   resolveDayV2,
   type AvailabilityConfigV2WithExpandedBlocks,
@@ -29,28 +29,28 @@ import {
   type BookingSnapshotV2,
   type LayerV2,
 } from "./resolve-day-v2.js";
-import { checkPacingForSlot, filterSuitableTables, pacingRefusal } from "./slot-rules.js";
+import type { PipelineFacts, TraceWindow } from "./pipeline/run-pipeline.js";
+import { filterSuitableTables } from "./slot-rules.js";
 import {
-  closesSeating,
-  containing,
   filterSuitableCombinations,
-  overGuestPartyLimit,
   seatingMinutes,
   type BookingChannel,
-  type BookingRequest,
-  type HardReason,
   type Slot,
-  type SoftLimit,
-  type Verdict,
 } from "./slots.js";
-import type { DayTrace, TraceOptions, TraceReason, TracedTime } from "./trace-day.js";
-import { MINUTES_PER_DAY, type ResolvedService, type ServiceDate } from "./types.js";
+import {
+  reasonFromPipeline,
+  type DayTrace,
+  type TraceOptions,
+  type TraceReason,
+  type TracedTime,
+} from "./trace-day.js";
+import { MINUTES_PER_DAY, type ServiceDate } from "./types.js";
 import { blockCoversDate } from "./validate-config-v2.js";
 
 /**
  * Pure V2 engine helpers (ADR-041 Stage 4, #12838):
- *   - `listSlotsV2`, `judgeV2`, `createJudgeV2`
- *   - `traceDayV2`
+ *   - `listSlotsV2` (backed by `createPipelineV2`, ADR-037)
+ *   - `traceDayV2` (backed by `createPipelineV2`, ADR-037)
  *   - `currentServiceDateV2`
  *   - `diffDaysV2`
  *   - `rebookOffersV2`
@@ -138,27 +138,7 @@ export function currentServiceDateV2(snapshot: AvailabilitySnapshotV2, now: Date
   return isOpen(yesterday, local.minute + MINUTES_PER_DAY) ? yesterday : local.date;
 }
 
-// ── Slot listing & judging ───────────────────────────────────────────────────
-
-function pacingOkV2(
-  snapshot: BookingSnapshotV2,
-  day: ResolvedDaySummary,
-  service: ResolvedService,
-  start: Date,
-  partySize: number,
-  now: Date
-): boolean {
-  return checkPacingForSlot(
-    start,
-    partySize,
-    snapshot.settings,
-    snapshot.reservations,
-    snapshot.holds,
-    now,
-    day.pacingCovers,
-    service.pacing
-  );
-}
+// ── Slot listing (8-gate pipeline, ADR-037) ──────────────────────────────────
 
 export function listSlotsV2(
   snapshot: BookingSnapshotV2,
@@ -166,295 +146,84 @@ export function listSlotsV2(
   partySize: number,
   channel: BookingChannel,
   now: Date,
-  sectionId?: string | null
+  sectionId?: string | null,
+  facts?: PipelineFacts
 ): Slot[] {
   const day = resolveDaySummaryV2(snapshot, serviceDate);
-  if (!day.bookingOpen[channel]) return [];
-  if (overGuestPartyLimit(snapshot.settings, partySize, channel)) return [];
-  return day.services
-    .filter((service) => service.bookingTypes.includes(channel))
-    .flatMap((service) =>
-      seatingMinutes(service).flatMap((minute): Slot[] => {
-        if (day.closures.some((b) => closesSeating(b, minute, service.venueServiceId, channel))) {
-          return [];
-        }
-        const start = serviceDayInstant(serviceDate, minute, snapshot.timezone);
-        if (!start) return [];
-        const tables = freeTablesV2(
-          snapshot,
-          day,
-          minute,
-          partySize,
-          start,
-          now,
-          undefined,
-          false,
-          sectionId
-        );
-        const combos =
-          tables.length === 0
-            ? freeCombinationsV2(
-                snapshot,
-                day,
-                minute,
-                partySize,
-                start,
-                now,
-                undefined,
-                false,
-                sectionId
-              )
-            : [];
-        const hasCapacity = tables.length > 0 || combos.length > 0;
-        const paced = pacingOkV2(snapshot, day, service, start, partySize, now);
+  const evaluate = createPipelineV2(snapshot);
+  return day.services.flatMap((service) =>
+    seatingMinutes(service).flatMap((minute): Slot[] => {
+      const start = serviceDayInstant(serviceDate, minute, snapshot.timezone);
+      if (!start) return [];
+      const result = evaluate(
+        { start, partySize, channel, ...(sectionId ? { sectionId } : {}) },
+        now,
+        facts
+      );
+      if (
+        result.outcome === "unavailable" &&
+        result.stoppedAt !== undefined &&
+        result.stoppedAt < 8
+      ) {
+        return [];
+      }
+      // Online guests are never offered seatings over maxPartySize (ADR-039),
+      // even when gate 8 also hits no_table.
+      if (channel === "online" && result.softLimits.includes("party_size")) {
+        return [];
+      }
+      if (result.outcome === "unavailable" && result.code === "no_table") {
         return [
           {
             start,
             serviceDate,
             minute,
             venueServiceId: service.venueServiceId,
-            tables,
-            ...(combos.length > 0 ? { combinations: combos, bestCombination: combos[0] } : {}),
-            available: hasCapacity && paced,
-            ...(!hasCapacity ? { reason: "no_table" as const } : {}),
-            ...(hasCapacity && !paced ? { reason: "pacing" as const } : {}),
+            tables: [],
+            available: false,
+            reason: "no_table",
           },
         ];
-      })
-    );
-}
-
-type DayResolverV2 = (serviceDate: ServiceDate) => ResolvedDaySummary;
-
-const hard = (reason: HardReason, message?: string): Verdict => ({
-  kind: "hard",
-  reason,
-  ...(message ? { message } : {}),
-});
-
-function blockedTablesFromResolved(day: ResolvedDaySummary, minute: number): Set<string> {
-  const blocked = new Set<string>();
-  for (const b of day.closures) {
-    if (b.targetKind === "tables" && b.from <= minute && minute < b.to) {
-      for (const id of b.tableIds ?? []) blocked.add(id);
-    }
-  }
-  return blocked;
-}
-
-function owningServiceDayWithV2(timezone: string, start: Date, resolvePlanned: DayResolverV2) {
-  const local = localDateTimeOf(start, timezone);
-  const todayPlanned = resolvePlanned(local.date).services.find(containing(local.minute));
-  if (todayPlanned) {
-    return { serviceDate: local.date, minute: local.minute, planned: todayPlanned };
-  }
-  const prevDate = addDays(local.date, -1);
-  const prevMinute = local.minute + MINUTES_PER_DAY;
-  const prevPlanned = resolvePlanned(prevDate).services.find(containing(prevMinute));
-  return prevPlanned
-    ? { serviceDate: prevDate, minute: prevMinute, planned: prevPlanned }
-    : undefined;
-}
-
-function keptThroughClosureWithV2(
-  timezone: string,
-  request: BookingRequest,
-  serviceDate: ServiceDate,
-  resolveResolved: DayResolverV2,
-  resolvePlanned: DayResolverV2
-): boolean {
-  if (!request.movingFrom) return false;
-  const from = owningServiceDayWithV2(timezone, request.movingFrom, resolvePlanned);
-  if (!from || from.serviceDate !== serviceDate) return false;
-  return resolveResolved(serviceDate).closures.some((b) =>
-    closesSeating(b, from.minute, from.planned.venueServiceId, request.channel)
-  );
-}
-
-function tableVerdictV2(
-  snapshot: BookingSnapshotV2,
-  day: ResolvedDaySummary,
-  minute: number,
-  request: BookingRequest,
-  now: Date
-): Verdict | null {
-  const sectionId = request.sectionId ?? undefined;
-  if (request.combinationId !== undefined) {
-    const combo = snapshot.combinations?.find((c) => c.id === request.combinationId);
-    if (!combo) return hard("table_unavailable");
-    if (
-      filterSuitableCombinations([combo], snapshot.tables, request.partySize, sectionId).length ===
-      0
-    ) {
-      return hard("table_unavailable");
-    }
-    const blocked = blockedTablesFromResolved(day, minute);
-    if (combo.tableIds.some((id) => blocked.has(id))) return hard("table_blocked");
-    const freeCombos = freeCombinationsV2(
-      snapshot,
-      day,
-      minute,
-      request.partySize,
-      request.start,
-      now,
-      request.end,
-      request.ignoreBuffer,
-      sectionId
-    );
-    return freeCombos.some((c) => c.combinationId === request.combinationId)
-      ? null
-      : hard("conflict");
-  }
-  if (request.tableId !== undefined) {
-    if (blockedTablesFromResolved(day, minute).has(request.tableId)) return hard("table_blocked");
-    if (snapshot.tables.length === 0) return null;
-    const suitable = filterSuitableTables(snapshot.tables, request.partySize, sectionId);
-    if (!suitable.some((t) => t.id === request.tableId)) return hard("table_unavailable");
-    const free = freeTablesV2(
-      snapshot,
-      day,
-      minute,
-      request.partySize,
-      request.start,
-      now,
-      request.end,
-      request.ignoreBuffer,
-      sectionId
-    );
-    return free.some((t) => t.id === request.tableId) ? null : hard("conflict");
-  }
-  if (snapshot.tables.length === 0) return null;
-  const free = freeTablesV2(
-    snapshot,
-    day,
-    minute,
-    request.partySize,
-    request.start,
-    now,
-    request.end,
-    request.ignoreBuffer,
-    sectionId
-  );
-  if (free.length > 0) return null;
-  const freeCombos = freeCombinationsV2(
-    snapshot,
-    day,
-    minute,
-    request.partySize,
-    request.start,
-    now,
-    request.end,
-    request.ignoreBuffer,
-    sectionId
-  );
-  return freeCombos.length > 0 ? null : hard("conflict");
-}
-
-function softLimitsV2(
-  snapshot: BookingSnapshotV2,
-  day: ResolvedDaySummary,
-  service: ResolvedService,
-  minute: number,
-  request: BookingRequest,
-  now: Date
-): SoftLimit[] {
-  const maxParty = snapshot.settings?.maxPartySize;
-  return [
-    ...(minute > service.lastSeatingAt ? ["after_last_seating" as const] : []),
-    ...(pacingOkV2(snapshot, day, service, request.start, request.partySize, now)
-      ? []
-      : ["pacing" as const]),
-    ...(maxParty !== undefined && request.partySize > maxParty ? ["party_size" as const] : []),
-  ];
-}
-
-function judgeWithV2(
-  snapshot: BookingSnapshotV2,
-  request: BookingRequest,
-  now: Date,
-  resolveResolved: DayResolverV2,
-  resolvePlanned: DayResolverV2
-): Verdict {
-  const owner = owningServiceDayWithV2(snapshot.timezone, request.start, resolvePlanned);
-  if (!owner) return hard("outside_service");
-  const { serviceDate, minute, planned } = owner;
-  const resolved = resolveResolved(serviceDate);
-  const message = resolved.guestMessage;
-
-  const kept = keptThroughClosureWithV2(
-    snapshot.timezone,
-    request,
-    serviceDate,
-    resolveResolved,
-    resolvePlanned
-  );
-  const day = kept
-    ? {
-        ...resolved,
-        services: resolvePlanned(serviceDate).services,
-        bookingOpen: resolvePlanned(serviceDate).bookingOpen,
       }
-    : resolved;
-  const band = kept
-    ? undefined
-    : day.closures.find((b) => closesSeating(b, minute, planned.venueServiceId, request.channel));
-  if (band) return hard(band.targetKind === "booking" ? "booking_closed" : "closed", message);
-  if (!day.bookingOpen[request.channel]) return hard("booking_closed", message);
-  const service = day.services
-    .filter((s) => s.venueServiceId === planned.venueServiceId)
-    .find(containing(minute));
-  if (!service) return hard("closed", message);
-  if (!service.bookingTypes.includes(request.channel)) return hard("booking_closed", message);
-  if (request.channel === "online") {
-    const offered = serviceDayInstant(serviceDate, minute, snapshot.timezone);
-    if (
-      !seatingMinutes(service).includes(minute) ||
-      offered?.getTime() !== request.start.getTime()
-    ) {
-      return hard("outside_service");
-    }
-  }
-
-  const tableIssue = tableVerdictV2(snapshot, day, minute, request, now);
-  if (tableIssue) return tableIssue;
-
-  const limits = softLimitsV2(snapshot, day, service, minute, request, now);
-  if (limits.length === 0) return { kind: "ok" };
-  const overridden = request.channel === "phone" && (request.override?.reason.trim() ?? "") !== "";
-  return overridden ? { kind: "ok_with_override", limits } : { kind: "soft", limits };
-}
-
-export function createJudgeV2(
-  snapshot: BookingSnapshotV2
-): (request: BookingRequest, now: Date) => Verdict {
-  const resolvedCache = new Map<ServiceDate, ResolvedDaySummary>();
-  const plannedCache = new Map<ServiceDate, ResolvedDaySummary>();
-  const resolveResolved: DayResolverV2 = (d) => {
-    let hit = resolvedCache.get(d);
-    if (!hit) {
-      hit = resolveDaySummaryV2(snapshot, d);
-      resolvedCache.set(d, hit);
-    }
-    return hit;
-  };
-  const resolvePlanned: DayResolverV2 = (d) => {
-    let hit = plannedCache.get(d);
-    if (!hit) {
-      hit = plannedDayV2(snapshot, d);
-      plannedCache.set(d, hit);
-    }
-    return hit;
-  };
-  return (request, now) => judgeWithV2(snapshot, request, now, resolveResolved, resolvePlanned);
-}
-
-export function judgeV2(snapshot: BookingSnapshotV2, request: BookingRequest, now: Date): Verdict {
-  return judgeWithV2(
-    snapshot,
-    request,
-    now,
-    (d) => resolveDaySummaryV2(snapshot, d),
-    (d) => plannedDayV2(snapshot, d)
+      const tables = freeTablesV2(
+        snapshot,
+        day,
+        minute,
+        partySize,
+        start,
+        now,
+        undefined,
+        false,
+        sectionId
+      );
+      const combos =
+        tables.length === 0
+          ? freeCombinationsV2(
+              snapshot,
+              day,
+              minute,
+              partySize,
+              start,
+              now,
+              undefined,
+              false,
+              sectionId
+            )
+          : [];
+      const paced = !result.softLimits.includes("pacing");
+      return [
+        {
+          start,
+          serviceDate,
+          minute,
+          venueServiceId: service.venueServiceId,
+          tables,
+          ...(combos.length > 0 ? { combinations: combos, bestCombination: combos[0] } : {}),
+          available: paced,
+          ...(!paced ? { reason: "pacing" as const } : {}),
+        },
+      ];
+    })
   );
 }
 
@@ -515,70 +284,27 @@ export function traceDayV2(
     explanation: resolved.explanation.map((l) => toWireLayer(l, snapshot.config, emptyFallback)),
   };
 
+  const evaluate = createPipelineV2(snapshot);
   const suitable =
     filterSuitableTables(snapshot.tables, partySize, sectionId).length +
     filterSuitableCombinations(snapshot.combinations, snapshot.tables, partySize, sectionId).length;
-  const maxPartySize = snapshot.settings?.maxPartySize;
-  const overLimit = overGuestPartyLimit(snapshot.settings, partySize, channel);
 
   const times = day.services.flatMap((service) =>
     seatingMinutes(service).map((minute): TracedTime => {
       const start = serviceDayInstant(serviceDate, minute, snapshot.timezone);
-      const reason = ((): TraceReason | undefined => {
-        if (!day.bookingOpen[channel]) return { code: "booking_paused", channel };
-        if (!service.bookingTypes.includes(channel)) {
-          return { code: "channel_not_offered", channel };
-        }
-        const band = day.closures.find((b) =>
-          closesSeating(b, minute, service.venueServiceId, channel)
-        );
-        if (band) {
-          const { ruleId, targetKind, from, to } = band;
-          return { code: "closure", ruleId, targetKind, from, to };
-        }
-        if (!start) return { code: "nonexistent_local_time" };
-        if (suitable === 0) return { code: "no_suitable_table", partySize };
-        if (window && start < window.earliest) {
-          return { code: "before_earliest", earliest: window.earliest.toISOString() };
-        }
-        if (
-          window?.latestLocalDate != null &&
-          localDateTimeOf(start, snapshot.timezone).date > window.latestLocalDate
-        ) {
-          return { code: "after_latest_date", latestLocalDate: window.latestLocalDate };
-        }
-        if (
-          freeTablesV2(snapshot, day, minute, partySize, start, now, undefined, false, sectionId)
-            .length === 0 &&
-          freeCombinationsV2(
-            snapshot,
+      const reason: TraceReason | undefined = !start
+        ? { code: "nonexistent_local_time" }
+        : reasonFromPipeline(
+            evaluate(
+              { start, partySize, channel, ...(sectionId ? { sectionId } : {}) },
+              now,
+              window ? { window } : {}
+            ),
             day,
-            minute,
+            channel,
             partySize,
-            start,
-            now,
-            undefined,
-            false,
-            sectionId
-          ).length === 0
-        ) {
-          return { code: "no_free_table", suitableTables: suitable };
-        }
-        if (overLimit && maxPartySize !== undefined) {
-          return { code: "party_size", partySize, maxPartySize };
-        }
-        const refusal = pacingRefusal(
-          start,
-          partySize,
-          snapshot.settings,
-          snapshot.reservations,
-          snapshot.holds,
-          now,
-          day.pacingCovers,
-          service.pacing
-        );
-        return refusal ? { code: "pacing", ...refusal, partySize } : undefined;
-      })();
+            suitable
+          );
       return {
         serviceId: service.venueServiceId,
         serviceName: service.name,
@@ -643,22 +369,28 @@ export function rebookOffersV2(
   snapshot: BookingSnapshotV2,
   reservation: RebookReservation,
   now: Date,
-  isBookable: (start: Date) => boolean = () => true
+  window?: TraceWindow
 ): RebookResult {
   const { timezone } = snapshot;
   const originalMinute = localDateTimeOf(reservation.startTime, timezone).minute;
   const today = localDateTimeOf(now, timezone).date;
+  const facts = window ? { window } : undefined;
   const isOffer = (s: Slot) =>
     s.available &&
     s.start.getTime() > now.getTime() &&
-    isBookable(s.start) &&
     s.start.getTime() !== reservation.startTime.getTime();
 
   const chosen = Array.from({ length: REBOOK_WINDOW_DAYS + 1 }, (_, i) => addDays(today, i - 1))
     .flatMap((date) => {
-      const open = listSlotsV2(snapshot, date, reservation.partySize, "online", now).filter(
-        isOffer
-      );
+      const open = listSlotsV2(
+        snapshot,
+        date,
+        reservation.partySize,
+        "online",
+        now,
+        undefined,
+        facts
+      ).filter(isOffer);
       return open
         .map((slot) => ({
           slot,

@@ -256,6 +256,22 @@ describe("setTonight", () => {
     });
   });
 
+  it("pauses online booking for a specific ADR-029 window without blocking phone bookings", async () => {
+    const w = world();
+    const outcome = await run(w, body({ type: "pause_online", from: 1470, to: 1500 }));
+
+    expect(outcome).toMatchObject({ kind: "saved", postCommit: null });
+    expect(w.dateRules).toHaveLength(1);
+    expect(w.dateRules[0]).toMatchObject({
+      id: "t-new",
+      kind: "tonight",
+      source: "tonight",
+      targetKind: "booking",
+      bookingTypes: ["online"],
+      payload: { version: 1, stop: { from: 1470, to: 1500 } },
+    });
+  });
+
   it("blocks tables for the rest of tonight through DateRuleTable", async () => {
     const w = world();
     const outcome = await run(w, body({ type: "block_tables", tableIds: ["t-1", "t-2"] }), {
@@ -1353,5 +1369,30 @@ describe("Tonight V2 (ADR-041 Stage 4)", () => {
       }),
       client
     );
+  });
+
+  it("writes a windowed channel AvailabilityBlock for pause_online with ADR-029 from/to on V2", async () => {
+    const w = worldV2();
+    const { client } = fakeClientV2(w);
+
+    const outcome = await setTonight(
+      {
+        venueId: "v",
+        caller: HOST,
+        body: body({ type: "pause_online", from: 1470, to: 1500 }, { ruleId: "t-pause-win" }),
+        now: NOW,
+      },
+      client
+    );
+
+    expect(outcome).toMatchObject({ kind: "saved", postCommit: null });
+    expect(w.availabilityBlocks).toHaveLength(1);
+    expect(w.availabilityBlocks[0]).toMatchObject({
+      id: "t-pause-win",
+      targetKind: "channel",
+      channels: ["online"],
+      source: "tonight",
+      window: { version: 1, from: 1470, to: 1500 },
+    });
   });
 });

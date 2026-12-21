@@ -183,9 +183,9 @@ describe("e2e.yml runs after CI Gate, by dispatch", () => {
     expect(E2E.on.workflow_dispatch).toBeDefined();
   });
 
-  it("takes the PR number and head SHA as dispatch inputs", () => {
+  it("takes the PR number, head SHA, and optional full_suite override as dispatch inputs", () => {
     const { inputs } = E2E.on.workflow_dispatch;
-    expect(Object.keys(inputs)).toEqual(["pr_number", "head_sha"]);
+    expect(Object.keys(inputs)).toEqual(["pr_number", "head_sha", "full_suite"]);
     for (const input of Object.values(inputs)) expect(input.required).toBe(false);
   });
 
@@ -285,7 +285,16 @@ describe("e2e-commit-status", () => {
 
   it("describes skipped suites as skipped, not passed", () => {
     expect(describeResult("Gen", "skipped")).toBe("Gen E2E skipped: no relevant changes");
+    expect(describeResult("Gen", "skipped", "subset: 3/8 specs")).toBe(
+      "Gen E2E skipped: no relevant changes"
+    );
     expect(describeResult("Gen", "failure")).toBe("Gen E2E failed");
+    expect(describeResult("Hospitality", "success", "subset: 17/90 specs")).toBe(
+      "Hospitality E2E passed (subset: 17/90 specs)"
+    );
+    expect(describeResult("Hospitality", "success", "x".repeat(200)).length).toBeLessThanOrEqual(
+      140
+    );
   });
 });
 

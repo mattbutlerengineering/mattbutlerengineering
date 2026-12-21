@@ -7,7 +7,7 @@ import {
   REBOOK_WINDOW_DAYS,
 } from "@mbe/availability";
 import type { Reservation } from "@mbe/types";
-import { bookingWindow, isSlotInBookingWindow } from "./slot-rules.js";
+import { bookingWindow } from "./slot-rules.js";
 import type { GateRejection } from "./assert-bookable.js";
 import type { BookingRefusal } from "./booking-refusal.js";
 import { defaultRebookDeps } from "./manage-rebook-deps.js";
@@ -66,12 +66,11 @@ async function currentOffers(
     now
   );
   const timezone = snapshotV2 ? snapshotV2.timezone : snapshot.timezone;
-  const window = bookingWindow(venueSettings, now, timezone);
+  const { earliest, latestLocalDate } = bookingWindow(venueSettings, now, timezone);
   const req = { startTime: new Date(reservation.startTime), partySize: reservation.partySize };
-  const isBookable = (start: Date) => isSlotInBookingWindow(start, window);
   const result = snapshotV2
-    ? rebookOffersV2(snapshotV2, req, now, isBookable)
-    : rebookOffers(snapshot, req, now, isBookable);
+    ? rebookOffersV2(snapshotV2, req, now, { earliest, latestLocalDate })
+    : rebookOffers(snapshot, req, now, { earliest, latestLocalDate });
   return result.kind === "offers"
     ? result.slots.map((slot) => ({
         id: rebookOfferId(slot.start),

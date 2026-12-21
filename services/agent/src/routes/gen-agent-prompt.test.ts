@@ -791,3 +791,37 @@ describe("timeline actions in the prompt", () => {
     expect(prompt).toMatch(/deposits/i);
   });
 });
+
+describe("recentEntities in dynamic prompt suffix (#12945)", () => {
+  it("injects recentEntities into buildDynamicAgentContext without changing buildStaticAgentPrompt", () => {
+    const staticBefore = buildStaticAgentPrompt({ catalogPrompt: "CATALOG" });
+    const dynamic = buildDynamicAgentContext({
+      venueId: "v1",
+      now: NOW,
+      recentEntities: [
+        { kind: "guest", id: "g42", label: "Maria Garcia" },
+        { kind: "reservation", id: "r99", label: "Maria Garcia (19:30)" },
+      ],
+    });
+    const staticAfter = buildStaticAgentPrompt({ catalogPrompt: "CATALOG" });
+
+    expect(staticAfter).toBe(staticBefore);
+    expect(staticAfter).not.toContain("g42");
+    expect(staticAfter).not.toContain("Maria Garcia");
+    expect(dynamic).toContain("guest: id=g42");
+    expect(dynamic).toContain("Maria Garcia");
+    expect(dynamic).toContain("reservation: id=r99");
+  });
+
+  it("omits recentEntities when incognito mode is enabled", () => {
+    const dynamic = buildDynamicAgentContext({
+      venueId: "v1",
+      now: NOW,
+      incognito: true,
+      recentEntities: [{ kind: "guest", id: "g42", label: "Maria Garcia" }],
+    });
+
+    expect(dynamic).not.toContain("g42");
+    expect(dynamic).not.toContain("Maria Garcia");
+  });
+});

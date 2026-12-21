@@ -95,8 +95,8 @@ const MS_PER_HOUR = 60 * 60 * 1000;
 /**
  * The span of time a guest may book into: `now + minAdvanceBooking` hours up
  * to the end of the venue-local day `maxAdvanceBooking` days from today.
- * Built once by {@link bookingWindow}; slot generation, availability dates and
- * hold creation all evaluate it through {@link isSlotInBookingWindow}.
+ * Built once by {@link bookingWindow} and passed as a plain fact into Gate 2
+ * of the availability pipeline (`@mbe/availability` `runPipeline`).
  */
 export interface BookingWindow {
   /** Earliest bookable instant (inclusive). */
@@ -137,12 +137,6 @@ export function bookingWindow(
         : addCalendarDays(venueLocalDateString(now, ianaTimezone), maxDays),
     ianaTimezone,
   };
-}
-
-export function isSlotInBookingWindow(slotStart: Date, window: BookingWindow): boolean {
-  if (slotStart < window.earliest) return false;
-  if (window.latestLocalDate === null) return true;
-  return venueLocalDateString(slotStart, window.ianaTimezone) <= window.latestLocalDate;
 }
 
 // --- Guest self-service modification policy ---

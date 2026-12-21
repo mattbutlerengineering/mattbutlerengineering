@@ -714,6 +714,36 @@ exports[`gen-agent tool definitions (#12070) > serializes every tool's name, des
     ],
   },
   {
+    "description": "Get a guest's full dossier in one call: profile, tags, dietary restrictions, notes, visit/risk stats, and upcoming/recent reservations. Prefer guestId when known.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {
+        "contact": {
+          "description": "Only when two guests share a name: phone or email",
+          "minLength": 1,
+          "type": "string",
+        },
+        "guestId": {
+          "description": "Guest ID when already known (e.g. from recent entities)",
+          "maxLength": 64,
+          "minLength": 1,
+          "type": "string",
+        },
+        "guestName": {
+          "description": "Guest name to look up",
+          "minLength": 1,
+          "type": "string",
+        },
+      },
+      "type": "object",
+    },
+    "name": "get_guest_dossier",
+    "placement": [
+      "core",
+    ],
+  },
+  {
     "description": "Show one menu's sections and items: each item's name, price, description and status (AVAILABLE, SOLD_OUT, HIDDEN).",
     "inputSchema": {
       "$schema": "http://json-schema.org/draft-07/schema#",
@@ -767,6 +797,24 @@ exports[`gen-agent tool definitions (#12070) > serializes every tool's name, des
       "type": "object",
     },
     "name": "get_table_status",
+    "placement": [
+      "core",
+    ],
+  },
+  {
+    "description": "Get a complete snapshot of tonight in one call: briefing highlights, active booking and cover counts, table status counts, waitlist summary, and active Tonight changes. Use first for "how is tonight going?".",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {
+        "date": {
+          "description": "Service date YYYY-MM-DD; defaults to today",
+          "type": "string",
+        },
+      },
+      "type": "object",
+    },
+    "name": "get_tonight_overview",
     "placement": [
       "core",
     ],

@@ -167,61 +167,7 @@ describe("holdService", () => {
       });
     }
 
-    describe("booking window", () => {
-      const request = (time: string, date = "2026-05-05") => ({
-        venueId: "venue-1",
-        date,
-        time,
-        partySize: 2,
-        tableId: "table-1",
-      });
-
-      it("rejects a hold for a slot already past, before reading conflict data", async () => {
-        vi.mocked(prisma.venue.findUnique).mockResolvedValueOnce({
-          id: "venue-1",
-          ianaTimezone: "America/New_York",
-          settings: null,
-        } as never);
-
-        const result = await holdService.create(request("2026-05-05T17:30:00Z"), "session-abc"); // NOW - 30min
-
-        expect(result.success).toBe(false);
-        expect(detailOf(result)).toMatch(/booking window/i);
-        expect(availabilityService.fetchConflictData).not.toHaveBeenCalled();
-        expect(prisma.$transaction).not.toHaveBeenCalled();
-      });
-
-      it("rejects a slot inside minAdvanceBooking", async () => {
-        vi.mocked(prisma.venue.findUnique).mockResolvedValueOnce({
-          id: "venue-1",
-          ianaTimezone: "America/New_York",
-          settings: { minAdvanceBooking: 2 },
-        } as never);
-
-        const result = await holdService.create(request("2026-05-05T19:00:00Z"), "session-abc");
-
-        expect(result.success).toBe(false);
-        expect(detailOf(result)).toMatch(/booking window/i);
-      });
-
-      it("rejects a slot beyond maxAdvanceBooking", async () => {
-        vi.mocked(prisma.venue.findUnique).mockResolvedValueOnce({
-          id: "venue-1",
-          ianaTimezone: "America/New_York",
-          settings: { maxAdvanceBooking: 3 },
-        } as never);
-
-        const result = await holdService.create(
-          request("2026-05-20T22:00:00Z", "2026-05-20"),
-          "session-abc"
-        );
-
-        expect(result.success).toBe(false);
-        expect(detailOf(result)).toMatch(/booking window/i);
-      });
-    });
-
-    describe("member window (#9625)", () => {
+    describe("booking window (ADR-037 gate 2)", () => {
       const settings = { maxAdvanceBooking: 3, memberLeadDays: 4 }; // NOW 05-05 -> public 05-08, member 05-12
       const request = (date: string) => ({
         venueId: "venue-1",
@@ -231,14 +177,14 @@ describe("holdService", () => {
         tableId: "table-1",
       });
 
-      function stubCreate() {
+      function stubCreate(memberWindow: boolean) {
         vi.mocked(prisma.venue.findUnique).mockResolvedValueOnce({
           id: "venue-1",
           ianaTimezone: "America/New_York",
           settings,
         } as never);
         vi.mocked(estimateDuration).mockReturnValueOnce(90);
-        const create = vi.fn().mockResolvedValue(makePrismaHold({ memberWindow: true }));
+        const create = vi.fn().mockResolvedValue(makePrismaHold({ memberWindow }));
         vi.mocked(prisma.$transaction).mockImplementationOnce(
           async (fn: (tx: any) => Promise<unknown>) =>
             fn({
@@ -256,21 +202,28 @@ describe("holdService", () => {
         return create;
       }
 
-      it("lets a member hold past the public window and records it on the hold", async () => {
-        const create = stubCreate();
+      it("passes bookingWindow to the availability gate and flags memberWindow for a member past the public window (#9625)", async () => {
+        const create = stubCreate(true);
 
         const result = await holdService.create(request("2026-05-10"), "session-abc", {
           member: true,
         });
 
         expect(result.success).toBe(true);
+        expect(judgeBooking).toHaveBeenCalledWith(
+          expect.anything(),
+          expect.objectContaining({
+            channel: "online",
+            bookingWindow: { member: true },
+          })
+        );
         expect(create).toHaveBeenCalledWith({
           data: expect.objectContaining({ memberWindow: true }),
         });
       });
 
       it("does not flag a member's hold that is inside the public window", async () => {
-        const create = stubCreate();
+        const create = stubCreate(false);
 
         await holdService.create(request("2026-05-07"), "session-abc", { member: true });
 
@@ -279,32 +232,28 @@ describe("holdService", () => {
         });
       });
 
-      it("refuses the same slot without a member token", async () => {
-        vi.mocked(prisma.venue.findUnique).mockResolvedValueOnce({
-          id: "venue-1",
-          ianaTimezone: "America/New_York",
-          settings,
-        } as never);
+      it("forwards a Gate 2 booking-window refusal from judgeBooking as gate_rejected", async () => {
+        stubCreate(false);
+        const rejection = {
+          code: "outside-availability" as const,
+          reason: "booking_closed" as const,
+          message: "Requested time is outside the venue's booking window",
+        };
+        vi.mocked(judgeBooking).mockResolvedValueOnce({ kind: "rejected", rejection });
 
         const result = await holdService.create(request("2026-05-10"), "session-abc");
 
-        expect(result.success).toBe(false);
-        expect(detailOf(result)).toMatch(/booking window/i);
-      });
-
-      it("refuses a member slot past memberLeadDays", async () => {
-        vi.mocked(prisma.venue.findUnique).mockResolvedValueOnce({
-          id: "venue-1",
-          ianaTimezone: "America/New_York",
-          settings,
-        } as never);
-
-        const result = await holdService.create(request("2026-05-20"), "session-abc", {
-          member: true,
+        expect(result).toEqual({
+          success: false,
+          refusal: { kind: "gate_rejected", rejection },
         });
-
-        expect(result.success).toBe(false);
-        expect(detailOf(result)).toMatch(/booking window/i);
+        expect(judgeBooking).toHaveBeenCalledWith(
+          expect.anything(),
+          expect.objectContaining({
+            channel: "online",
+            bookingWindow: { member: false },
+          })
+        );
       });
     });
 

@@ -256,6 +256,7 @@ describe("moveReservationToHold", () => {
       tx,
       expect.objectContaining({
         channel: "online",
+        bookingWindow: { member: undefined },
         excludeReservationId: "res-1",
         excludeHoldId: "hold-1",
       })

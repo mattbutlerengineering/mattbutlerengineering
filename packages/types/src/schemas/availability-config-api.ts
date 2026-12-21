@@ -967,7 +967,11 @@ const TonightIdSchema = z.string().min(1);
  * (to the end of tonight when `to` is omitted).
  */
 export const TonightChangeSchema = z.discriminatedUnion("type", [
-  z.strictObject({ type: z.literal("pause_online") }),
+  z.strictObject({
+    type: z.literal("pause_online"),
+    from: MinuteSchema.optional(),
+    to: MinuteSchema.optional(),
+  }),
   z.strictObject({
     type: z.literal("close_early"),
     closeAt: MinuteSchema,

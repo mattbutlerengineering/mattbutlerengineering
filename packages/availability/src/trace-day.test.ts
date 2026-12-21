@@ -1,6 +1,7 @@
 import type { AvailabilityConfig, DateRule } from "@mbe/types";
 import { describe, expect, it } from "vitest";
-import { listSlots, type BookingSnapshot, type EngineTable } from "./slots.js";
+import { listSlots } from "./pipeline/list-slots.js";
+import type { BookingSnapshot, EngineTable } from "./slots.js";
 import { traceDay, type TraceReason } from "./trace-day.js";
 
 const TZ = "America/Los_Angeles";
@@ -228,6 +229,31 @@ describe("traceDay", () => {
       code: "after_latest_date",
       latestLocalDate: "2026-11-05",
     });
+  });
+
+  it("evaluates the booking window (gate 2) before table fit (gate 8) and skips it for phone (ADR-037/038)", () => {
+    const earliest = at("17:15");
+    const online = traceDay(snapshot(), DATE, {
+      partySize: 9,
+      now: NOW,
+      window: { earliest, latestLocalDate: null },
+    });
+    expect(reasonAt(online, "vs-dinner", 1020)).toEqual({
+      code: "before_earliest",
+      earliest: earliest.toISOString(),
+    });
+    expect(reasonAt(online, "vs-dinner", 1050)).toEqual({
+      code: "no_suitable_table",
+      partySize: 9,
+    });
+
+    const phone = traceDay(snapshot(), DATE, {
+      partySize: 2,
+      now: NOW,
+      channel: "phone",
+      window: { earliest, latestLocalDate: null },
+    });
+    expect(phone.times.find((t) => t.minute === 1020)?.outcome).toBe("bookable");
   });
 
   it("reports no_free_table with the number of suitable tables", () => {

@@ -19,12 +19,16 @@ function createMockLogger(): FastifyBaseLogger {
 function createMockApiClient() {
   return {
     guests: {
+      get: vi.fn(),
       search: vi.fn(),
       findOrCreate: vi.fn(),
       update: vi.fn(),
       addNote: vi.fn(),
       getLapsing: vi.fn(),
       sendWinBack: vi.fn(),
+    },
+    reservations: {
+      list: vi.fn(),
     },
   };
 }
@@ -553,6 +557,144 @@ describe("guest chat tools", () => {
       const result = await run(toolName, input);
 
       expect(result).toMatchObject({ refused: true, error: expect.stringMatching(/permission/i) });
+    });
+  });
+
+  describe("get_guest_dossier (#12945)", () => {
+    const richGuest = guest({
+      id: "g1",
+      venueId: "v1",
+      name: "Ana Lopez",
+      visitCount: 8,
+      noShowCount: 1,
+      riskScore: "trusted",
+      lastVisit: "2026-11-01",
+      tags: ["VIP", "Wine"],
+      dietaryRestrictions: ["gluten-free"],
+      notes: "Prefers corner booth",
+      staffNotes: [{ text: "Celebrated anniversary in Oct", createdBy: "u1", createdAt: "" }],
+    });
+
+    const reservations = [
+      {
+        id: "res-upcoming",
+        venueId: "v1",
+        guestId: "g1",
+        guestName: "Ana Lopez",
+        date: "2099-05-10",
+        startTime: "2099-05-10T19:00:00.000Z",
+        partySize: 4,
+        status: "CONFIRMED",
+        occasion: "Birthday",
+        notes: "Window seat",
+        table: { name: "Booth 2" },
+      },
+      {
+        id: "res-past",
+        venueId: "v1",
+        guestId: "g1",
+        guestName: "Ana Lopez",
+        date: "2025-10-01",
+        startTime: "2025-10-01T19:00:00.000Z",
+        partySize: 2,
+        status: "COMPLETED",
+      },
+    ];
+
+    function runDossier(
+      input: Record<string, unknown>,
+      opts: { venueId?: string; timeZone?: string; locale?: string } = {
+        venueId: "v1",
+        timeZone: "UTC",
+        locale: "en-US",
+      }
+    ) {
+      const tools = createAgentTools(log, api as never, opts);
+      return tools.get_guest_dossier!.execute!(input as never, toolCtx);
+    }
+
+    it("loads profile, notes/allergies, stats, and reservations in parallel by guestId without exposing contact PII", async () => {
+      api.guests.get.mockResolvedValue(richGuest);
+      api.reservations.list.mockResolvedValue({ data: reservations });
+
+      const result = (await runDossier({ guestId: "g1" })) as Record<string, unknown>;
+
+      expect(api.guests.get).toHaveBeenCalledWith("g1");
+      expect(api.reservations.list).toHaveBeenCalledWith({
+        venueId: "v1",
+        guestId: "g1",
+        limit: 25,
+      });
+      expect(result).toMatchObject({
+        guest: {
+          id: "g1",
+          name: "Ana Lopez",
+          tags: ["VIP", "Wine"],
+          dietaryRestrictions: ["gluten-free"],
+          notes: "Prefers corner booth",
+          staffNotes: ["Celebrated anniversary in Oct"],
+          stats: {
+            visitCount: 8,
+            noShowCount: 1,
+            riskScore: "trusted",
+            lastVisit: "2026-11-01",
+          },
+        },
+        upcomingReservations: [
+          expect.objectContaining({ id: "res-upcoming", partySize: 4, status: "CONFIRMED" }),
+        ],
+        recentReservations: [
+          expect.objectContaining({ id: "res-past", partySize: 2, status: "COMPLETED" }),
+        ],
+      });
+      // Never returns email or phone.
+      expect(JSON.stringify(result)).not.toContain("ana@example.com");
+      expect(JSON.stringify(result)).not.toContain("+15555550100");
+    });
+
+    it("enforces venue isolation and returns not found when guestId belongs to another venue", async () => {
+      api.guests.get.mockResolvedValue({ ...richGuest, venueId: "v-other" });
+      api.reservations.list.mockResolvedValue({ data: reservations });
+
+      const result = await runDossier({ guestId: "g1" });
+
+      expect(result).toEqual({ error: "No guest was found." });
+    });
+
+    it("resolves by guestName and degrades gracefully when reservations fail", async () => {
+      api.guests.search.mockResolvedValue({ data: [richGuest] });
+      api.guests.get.mockResolvedValue(richGuest);
+      api.reservations.list.mockRejectedValue(new Error("reservations down"));
+
+      const result = (await runDossier({ guestName: "Ana Lopez" })) as Record<string, unknown>;
+
+      expect(api.guests.search).toHaveBeenCalledWith({ venueId: "v1", query: "Ana Lopez" });
+      expect(result).toMatchObject({
+        guest: { id: "g1", name: "Ana Lopez" },
+        unavailable: ["reservations"],
+      });
+      expect(result).not.toHaveProperty("upcomingReservations");
+    });
+
+    it("asks for disambiguation when multiple guests share a name without leaking contact details", async () => {
+      api.guests.search.mockResolvedValue({
+        data: [
+          guest({ id: "g1", name: "Ana Lopez", email: "a1@example.com" }),
+          guest({ id: "g2", name: "Ana Lopez", email: "a2@example.com" }),
+        ],
+      });
+
+      const result = await runDossier({ guestName: "Ana Lopez" });
+
+      expect(result).toMatchObject({ error: expect.stringMatching(/2 guests/i) });
+      expect(JSON.stringify(result)).not.toContain("a1@example.com");
+      expect(JSON.stringify(result)).not.toContain("a2@example.com");
+    });
+
+    it("requires a selected venue", async () => {
+      const result = await runDossier({ guestId: "g1" }, {});
+      expect(result).toMatchObject({ error: expect.stringContaining("No venue") });
+      expect(api.guests.get).not.toHaveBeenCalled();
     });
   });
 });

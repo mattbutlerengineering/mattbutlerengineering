@@ -198,6 +198,43 @@ describe("useChatStream with a remote", () => {
     expect(body.messages).toEqual([{ role: "user", content: "hi" }]);
   });
 
+  it("sends the server remoteId as conversationId on turn 1 and turn 2 so server recentEntities resolves", async () => {
+    stream
+      .mockReturnValueOnce(lines([{ type: "text", content: "Found Maria." }]))
+      .mockReturnValueOnce(lines([{ type: "text", content: "Moved her." }]));
+    const remote = remoteWith({ create: vi.fn(async () => "srv-conv-42") });
+    const { result } = renderHook(() => useChatStream(options(remote)));
+
+    await act(() => result.current.send("Find Maria"));
+    await waitFor(() => expect(remote.putMessage).toHaveBeenCalledTimes(2));
+
+    await act(() => result.current.send("Move her to 8:15"));
+
+    const turn1Body = stream.mock.calls[0]![0].body as Record<string, unknown>;
+    const turn2Body = stream.mock.calls[1]![0].body as Record<string, unknown>;
+    expect(remote.create).toHaveBeenCalledTimes(1);
+    expect(turn1Body.conversationId).toBe("srv-conv-42");
+    expect(turn2Body.conversationId).toBe("srv-conv-42");
+  });
+
+  it("sends the loaded remoteId as conversationId when resuming an existing synced conversation", async () => {
+    stream.mockReturnValueOnce(lines([{ type: "text", content: "Moved." }]));
+    const remote = remoteWith({
+      load: vi.fn(async () => ({
+        conversationId: "srv-existing-9",
+        messages: [stored(0, "user", "hi"), stored(1, "assistant", "hello")],
+      })),
+    });
+    const { result } = renderHook(() => useChatStream(options(remote)));
+    await waitFor(() => expect(result.current.messages).toHaveLength(2));
+
+    await act(() => result.current.send("follow up"));
+
+    const body = stream.mock.calls[0]![0].body as Record<string, unknown>;
+    expect(body.conversationId).toBe("srv-existing-9");
+    expect(remote.create).not.toHaveBeenCalled();
+  });
+
   it("pages back: loads earlier messages ahead of the latest page", async () => {
     const remote = remoteWith({
       load: vi.fn(async () => ({

@@ -82,7 +82,7 @@ export async function moveReservationToHold(input: MoveToHoldInput): Promise<Mov
     excludeReservationId: reservation.id,
     excludeHoldId: holdId,
     checkHoldConflict: true,
-    gate: { channel: "online" },
+    gate: { channel: "online", bookingWindow: { member: hold.memberWindow } },
     guard: async (tx) => {
       if (hold.expiresAt <= new Date()) return { code: "EXPIRED", message: "Hold has expired" };
       if (hold.experience)

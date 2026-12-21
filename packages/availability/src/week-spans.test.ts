@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 import { addDays } from "./civil-date.js";
 import { encodeWeek, type ServiceHours, type Week } from "./service-days.js";
 import { regularWeekView, weekSpans } from "./week-spans.js";
-import { listSlots, type EngineTable } from "./slots.js";
+import { listSlots } from "./pipeline/list-slots.js";
+import type { EngineTable } from "./slots.js";
 
 const TZ = "America/Los_Angeles";
 const NOW = new Date("2026-01-01T00:00:00Z");

@@ -45,27 +45,18 @@ import {
   prismaChatConversationRepository,
   type ChatConversationRepository,
 } from "../services/chat-conversation-repository.js";
+import {
+  extractEntitiesFromToolResult,
+  type RecentEntity,
+} from "../services/chat-recent-entities.js";
+import { agentApiOrigin, readsVenue } from "./venue-access.js";
 
-const LOCAL_API_ORIGIN = "http://localhost:3000";
 const API_PREFIX = "/api";
 export const CONFIRM_PATH = `${API_PREFIX}/gen/agent/confirm`;
 /** Direct confirm is fast and user-triggered; cap per user. */
 export const CONFIRM_RATE_LIMIT = { max: 60, timeWindow: "1 minute" } as const;
 
-/**
- * The origin the agent's api-client calls. api-client paths are absolute
- * (`/api/v1/...`) but prod's API_BASE_URL carries an `/api` suffix, so using it
- * verbatim requested `/api/api/v1/...` and every tool call 404'd. Same rule as
- * service-bootstrap's Swagger server URL: only the origin is used.
- */
-export function agentApiOrigin(apiBaseUrl: string | undefined): string {
-  if (!apiBaseUrl) return LOCAL_API_ORIGIN;
-  try {
-    return new URL(apiBaseUrl).origin;
-  } catch {
-    return LOCAL_API_ORIGIN;
-  }
-}
+export { agentApiOrigin };
 
 /**
  * The api-client the chat tools write through: the caller's own token, plus
@@ -139,8 +130,14 @@ const GenAgentBodySchema = z.object({
     .regex(/^\d{4}-\d{2}-\d{2}$/)
     .optional()
     .catch(undefined),
-  /** When true, skips loading and saving chat memory notes (#12055). */
+  /** When true, skips loading and saving chat memory notes and recent entities (#12055, #12945). */
   incognito: z.boolean().optional(),
+  /** Optional saved conversation id for reading/updating recentEntities (#12945). */
+  conversationId: z
+    .string()
+    .regex(/^[\w-]{1,64}$/)
+    .optional()
+    .catch(undefined),
   /**
    * Present on the resend after the user clicks Confirm on an action_request.
    * Carries the exact toolName + toolInput the user saw: the confirmation gate
@@ -221,6 +218,7 @@ type GenAgentPromptInput = Pick<
   | "latestUserMessage"
   | "incognito"
   | "autonomy"
+  | "recentEntities"
 > & {
   readonly actionConfirm?: { readonly toolName: string } | undefined;
 };
@@ -239,6 +237,7 @@ function agentPromptContext(
     latestUserMessage: parsed.latestUserMessage,
     incognito: parsed.incognito,
     autonomy: parsed.autonomy,
+    recentEntities: parsed.recentEntities,
     confirmedTool: parsed.actionConfirm?.toolName,
     now: new Date(),
     catalogPrompt: chatComponentReference(catalogPrompt),
@@ -270,8 +269,64 @@ export function genAgentTools(tools: ToolSet): ToolSet {
   return { ...tools, [LOAD_TOOLS]: createLoadToolsTool() };
 }
 
+/** Wraps tool execute handlers to persist extracted entities onto the conversation ledger (#12945). */
+export function withEntityLedger(
+  tools: ToolSet,
+  onEntities: (entities: readonly RecentEntity[]) => Promise<void>
+): ToolSet {
+  // Serialize merges per request so parallel tool calls never lose updates under concurrent writes.
+  let queue: Promise<void> = Promise.resolve();
+  const enqueue = (entities: readonly RecentEntity[]): Promise<void> => {
+    const next = queue.then(() => onEntities(entities));
+    queue = next.catch(() => {});
+    return next;
+  };
+  const wrapped: ToolSet = {};
+  for (const [name, definition] of Object.entries(tools)) {
+    const originalExecute = definition?.execute;
+    if (!definition || !originalExecute) {
+      wrapped[name] = definition!;
+      continue;
+    }
+    wrapped[name] = {
+      ...definition,
+      execute: async (input: never, ctx: never) => {
+        const result = await originalExecute(input, ctx);
+        const extracted = extractEntitiesFromToolResult(name, result);
+        if (extracted.length > 0) {
+          await enqueue(extracted);
+        }
+        return result;
+      },
+    } as ToolSet[string];
+  }
+  return wrapped;
+}
+
 const confirmedRuns = createConfirmedRuns(undefined, prismaConfirmedRunStore);
 const autonomyPerRequest = new WeakMap<FastifyRequest, Promise<AutonomySettingsMap | undefined>>();
+const venueAccessPerRequest = new WeakMap<FastifyRequest, Promise<boolean>>();
+
+function bearerToken(request: FastifyRequest | undefined): string | null {
+  const authHeader = request?.headers.authorization;
+  return authHeader?.startsWith("Bearer ") ? authHeader.slice(7) : null;
+}
+
+function loadRequestVenueAccess(
+  request: FastifyRequest | undefined,
+  venueId: string | undefined
+): Promise<boolean> {
+  const token = bearerToken(request);
+  if (!request || !venueId || !token) return Promise.resolve(false);
+  const existing = venueAccessPerRequest.get(request);
+  if (existing) return existing;
+  const promise = readsVenue(token, venueId).catch((err: unknown) => {
+    request.log.warn({ err, venueId }, "failed to verify venue access for recent entities");
+    return false;
+  });
+  venueAccessPerRequest.set(request, promise);
+  return promise;
+}
 
 function loadRequestAutonomy(
   request: FastifyRequest | undefined,
@@ -611,11 +666,23 @@ export const genAgentRoutes = createGenRoute({
   failureMessage: "I couldn't finish that reply. Try again, or ask for less at once.",
   getSystemPrompt: async (parsed, catalogPrompt, request) => {
     let memoryNotes: readonly { readonly content: string }[] | undefined;
+    let recentEntities: readonly RecentEntity[] | undefined;
     if (!parsed.incognito && parsed.venueId && request?.user?.id) {
       try {
         memoryNotes = await prismaAgentMemoryRepository.list(request.user.id, parsed.venueId);
       } catch (err) {
         request.log.warn({ err }, "failed to load agent memory notes");
+      }
+      if (parsed.conversationId && (await loadRequestVenueAccess(request, parsed.venueId))) {
+        try {
+          recentEntities = await prismaChatConversationRepository.getRecentEntities({
+            id: parsed.conversationId,
+            userId: request.user.id,
+            venueId: parsed.venueId,
+          });
+        } catch (err) {
+          request.log.warn({ err }, "failed to load conversation recent entities");
+        }
       }
     }
     const autonomy = await loadRequestAutonomy(request, parsed.venueId);
@@ -623,7 +690,7 @@ export const genAgentRoutes = createGenRoute({
       .reverse()
       .find((m) => m.role === "user")?.content;
     return genAgentSystemPromptParts(
-      { ...parsed, memoryNotes, latestUserMessage, autonomy },
+      { ...parsed, memoryNotes, latestUserMessage, recentEntities, autonomy },
       catalogPrompt
     );
   },
@@ -681,6 +748,26 @@ export const genAgentRoutes = createGenRoute({
       incognito: parsed.incognito,
       autonomy: await loadRequestAutonomy(request, parsed.venueId),
     });
-    return genAgentTools(tools);
+    const canUseEntityLedger =
+      !parsed.incognito &&
+      Boolean(parsed.conversationId && parsed.venueId && request.user?.id) &&
+      (await loadRequestVenueAccess(request, parsed.venueId));
+    const scopedTools = canUseEntityLedger
+      ? withEntityLedger(tools, async (entities) => {
+          try {
+            await prismaChatConversationRepository.mergeRecentEntities(
+              {
+                id: parsed.conversationId!,
+                userId: request.user!.id,
+                venueId: parsed.venueId!,
+              },
+              entities
+            );
+          } catch (err) {
+            request.log.warn({ err }, "failed to persist conversation recent entities");
+          }
+        })
+      : tools;
+    return genAgentTools(scopedTools);
   },
 });

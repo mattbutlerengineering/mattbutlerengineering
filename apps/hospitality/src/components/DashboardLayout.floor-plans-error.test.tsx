@@ -8,6 +8,7 @@ import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Routes, Route } from "react-router";
 import type { ReactNode } from "react";
+import { ToastProvider } from "@mattbutlerengineering/rialto";
 import { DashboardLayout } from "./DashboardLayout.js";
 
 const list = vi.fn();
@@ -67,13 +68,15 @@ function renderLayout() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={["/waitlist"]}>
-        <Routes>
-          <Route path="/" element={<DashboardLayout />}>
-            <Route path="waitlist" element={<input aria-label="Guest name" />} />
-          </Route>
-        </Routes>
-      </MemoryRouter>
+      <ToastProvider>
+        <MemoryRouter initialEntries={["/waitlist"]}>
+          <Routes>
+            <Route path="/" element={<DashboardLayout />}>
+              <Route path="waitlist" element={<input aria-label="Guest name" />} />
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      </ToastProvider>
     </QueryClientProvider>
   );
   return client;

@@ -2,7 +2,7 @@ import { resolve } from "path";
 import { defineVitestConfig } from "@mbe/config/vitest/react";
 
 export default defineVitestConfig({
-  include: ["src/**/*.test.{ts,tsx}", "e2e/fixtures/**/*.test.ts"],
+  include: ["src/**/*.test.{ts,tsx}", "playwright-webserver.test.ts", "e2e/fixtures/**/*.test.ts"],
   // Everything not named here runs under node with no setup file (#10158). A `.test.ts`
   // that needs the DOM fails there at once with "document is not defined": name it here.
   domInclude: ["src/**/*.test.tsx", "src/**/use*.test.ts", "src/utils/downloadJson.test.ts"],

@@ -6042,5 +6042,33 @@
       "bestFit_other": "Smallest fit (+{{count}} seats)",
       "tightTurn": "Tight turn — next booking in {{minutes}} min"
     }
+  },
+  "commandPalette": {
+    "quickGroup": "Quick commands",
+    "tonightLabel": "Tonight — view service summary",
+    "pauseOnlineLabel": "Pause online {{minutes}} min",
+    "cleanTableLabel": "Clean {{table}} — mark table ready",
+    "eightySixLabel": "86 {{item}} — mark sold out",
+    "noVenue": "Pick a venue first.",
+    "tonightTitle": "Tonight's service",
+    "covers": "Covers",
+    "bookings": "Bookings",
+    "openTables": "Open tables",
+    "waiting": "Waiting",
+    "openBriefing": "Open briefing",
+    "close": "Close",
+    "pauseConfirmTitle": "Pause online bookings",
+    "pauseConfirmBody": "Stop new online bookings for the next {{minutes}} minutes?",
+    "confirm": "Confirm",
+    "cancel": "Cancel",
+    "pausedStatus": "Online booking paused for {{minutes}} min.",
+    "tableCleanedStatus": "Table {{table}} marked ready.",
+    "tableNotFound": "Table {{table}} wasn't found. Check Floor plans or type its exact name or number.",
+    "tableAmbiguous": "More than one table matches {{table}}. Type its exact name or number, or check Floor plans.",
+    "item86Status": "Marked {{item}} sold out.",
+    "itemNotFound": "{{item}} wasn't found on your menus. Check Menus or type the exact item name.",
+    "itemHidden": "{{item}} is hidden on Menus and wasn't changed. Unhide it on Menus first if you want to mark it sold out.",
+    "itemAmbiguous": "More than one menu item matches {{item}}. Update the right one on Menus.",
+    "commandFailed": "Could not run that command. Try again."
   }
 }

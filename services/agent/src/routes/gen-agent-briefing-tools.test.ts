@@ -521,3 +521,199 @@ describe("get_briefing chat tool", () => {
     expect(result).not.toHaveProperty("count");
   });
 });
+
+describe("get_tonight_overview chat tool (#12945)", () => {
+  let log: FastifyBaseLogger;
+  let api: {
+    briefing: { list: ReturnType<typeof vi.fn> };
+    reservations: { list: ReturnType<typeof vi.fn> };
+    tables: { list: ReturnType<typeof vi.fn> };
+    waitlist: { list: ReturnType<typeof vi.fn> };
+    availability: { getConfig: ReturnType<typeof vi.fn> };
+  };
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    // Nov 1 19:00 PST (2026-11-02T03:00:00Z).
+    vi.setSystemTime(new Date("2026-11-02T03:00:00.000Z"));
+    log = createMockLogger();
+    api = {
+      briefing: {
+        list: vi.fn().mockResolvedValue([entry({ id: "r1", partySize: 4 })]),
+      },
+      reservations: {
+        list: vi.fn().mockResolvedValue({
+          data: [
+            {
+              id: "r1",
+              venueId: "v1",
+              guestId: "g1",
+              guestName: "Ada Lovelace",
+              startTime: "2026-11-02T02:30:00.000Z",
+              partySize: 4,
+              status: "CONFIRMED",
+            },
+            {
+              id: "r2",
+              venueId: "v1",
+              guestName: "Walk In",
+              startTime: "2026-11-02T03:00:00.000Z",
+              partySize: 2,
+              status: "PENDING",
+            },
+            {
+              id: "r3",
+              venueId: "v1",
+              guestName: "Cancelled Guest",
+              startTime: "2026-11-02T01:00:00.000Z",
+              partySize: 6,
+              status: "CANCELLED",
+            },
+          ],
+        }),
+      },
+      tables: {
+        list: vi.fn().mockResolvedValue({
+          data: [
+            { id: "t1", name: "T1", tableNumber: "1", capacity: 4, status: "AVAILABLE" },
+            { id: "t2", name: "T2", tableNumber: "2", capacity: 2, status: "OCCUPIED" },
+            { id: "t3", name: "T3", tableNumber: "3", capacity: 4, status: "DIRTY" },
+            { id: "t4", name: "T4", tableNumber: "4", capacity: 6, status: "READY" },
+          ],
+        }),
+      },
+      waitlist: {
+        list: vi.fn().mockResolvedValue([
+          {
+            id: "w1",
+            guestName: "Grace Hopper",
+            guestPhone: "+15555550199",
+            partySize: 3,
+            position: 1,
+            estimatedWaitMinutes: 25,
+            status: "waiting",
+            createdAt: "2026-11-02T02:45:00.000Z",
+          },
+          {
+            id: "w2",
+            guestName: "Already Seated",
+            guestPhone: "+15555550188",
+            partySize: 2,
+            position: 2,
+            estimatedWaitMinutes: 10,
+            status: "seated",
+            createdAt: "2026-11-02T02:00:00.000Z",
+          },
+        ]),
+      },
+      availability: {
+        getConfig: vi.fn().mockResolvedValue({
+          version: 1,
+          config: {
+            ...lateConfig,
+            dateRules: [
+              {
+                id: "rule-1",
+                kind: "tonight",
+                startsOn: "2026-11-01",
+                targetKind: "booking",
+                payload: { stop: { from: 0, to: 2880 } },
+              },
+            ],
+          },
+        }),
+      },
+    };
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  function run(
+    input: Record<string, unknown>,
+    opts: { venueId?: string; timeZone?: string } = {
+      venueId: "v1",
+      timeZone: "America/Los_Angeles",
+    }
+  ) {
+    const tools = createAgentTools(log, api as never, opts);
+    return tools.get_tonight_overview!.execute!(input as never, toolCtx);
+  }
+
+  it("aggregates briefing, active bookings, table counts, waitlist, and tonight changes in one parallel call", async () => {
+    const result = (await run({})) as Record<string, unknown>;
+
+    expect(api.briefing.list).toHaveBeenCalledWith({ venueId: "v1", date: "2026-11-01" });
+    expect(api.reservations.list).toHaveBeenCalledWith({
+      venueId: "v1",
+      date: "2026-11-01",
+      limit: 100,
+    });
+    expect(api.tables.list).toHaveBeenCalledWith({ venueId: "v1", limit: 100, activeOnly: true });
+    expect(api.waitlist.list).toHaveBeenCalledWith("v1");
+    expect(api.availability.getConfig).toHaveBeenCalledWith("v1");
+
+    expect(result).toMatchObject({
+      date: "2026-11-01",
+      bookings: {
+        activeCount: 2,
+        activeCovers: 6,
+        byStatus: { CONFIRMED: 1, PENDING: 1, CANCELLED: 1 },
+      },
+      tables: {
+        total: 4,
+        totalCapacity: 16,
+        byStatus: { AVAILABLE: 1, OCCUPIED: 1, DIRTY: 1, READY: 1 },
+      },
+      waitlist: {
+        waitingCount: 1,
+        waitingCovers: 3,
+        longestWaitMinutes: 25,
+      },
+      tonightChanges: [{ change: "pause_online" }],
+    });
+    // Never exposes contact PII (phone/email).
+    expect(JSON.stringify(result)).not.toContain("+15555550199");
+    expect(JSON.stringify(result)).not.toContain("email");
+    expect(result).not.toHaveProperty("unavailable");
+  });
+
+  it("handles partial upstream failures gracefully without fabricating zeros", async () => {
+    api.waitlist.list.mockRejectedValue(new Error("waitlist down"));
+    api.availability.getConfig.mockRejectedValue(new Error("avail down"));
+
+    const result = (await run({})) as Record<string, unknown>;
+
+    expect(result).toMatchObject({
+      date: "2026-11-01",
+      bookings: { activeCount: 2, activeCovers: 6 },
+      tables: { total: 4 },
+      unavailable: ["waitlist", "tonightChanges"],
+    });
+    expect(result).not.toHaveProperty("waitlist");
+    expect(result).not.toHaveProperty("tonightChanges");
+  });
+
+  it("returns a read failure when every upstream source fails", async () => {
+    api.briefing.list.mockRejectedValue(new Error("down"));
+    api.reservations.list.mockRejectedValue(new Error("down"));
+    api.tables.list.mockRejectedValue(new Error("down"));
+    api.waitlist.list.mockRejectedValue(new Error("down"));
+    api.availability.getConfig.mockRejectedValue(new Error("down"));
+
+    const result = await run({});
+
+    expect(result).toMatchObject({ error: expect.stringMatching(/couldn't/i) });
+  });
+
+  it("requires a selected venue and rejects invalid dates without calling any API", async () => {
+    const noVenue = await run({}, {});
+    expect(noVenue).toMatchObject({ error: expect.stringContaining("No venue") });
+
+    const badDate = await run({ date: "2026-02-30" });
+    expect(badDate).toMatchObject({ rejected: true });
+    expect(api.briefing.list).not.toHaveBeenCalled();
+    expect(api.reservations.list).not.toHaveBeenCalled();
+  });
+});

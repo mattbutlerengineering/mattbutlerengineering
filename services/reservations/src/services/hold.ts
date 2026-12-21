@@ -8,7 +8,7 @@ import {
 import type { ReservationHold as PrismaHold } from "../generated/prisma/index.js";
 import { prisma } from "./database.js";
 import { availabilityService } from "./availability.js";
-import { estimateDuration, bookingWindow, isSlotInBookingWindow } from "./slot-rules.js";
+import { estimateDuration, bookingWindow, venueLocalDateString } from "./slot-rules.js";
 import { assertBookable } from "./assert-bookable.js";
 import { bookSlot } from "./book-slot.js";
 import { isTableInVenue, loadTableFitWithPricing } from "./table-venue.js";
@@ -16,9 +16,6 @@ import { tableCombinationService } from "./table-combination.js";
 import { refused, type Refused } from "./booking-refusal.js";
 import { releaseExpiringHolds } from "./hold-expiry.js";
 
-const BOOKING_WINDOW_ERROR = "Requested time is outside the venue's booking window";
-
-// Default hold duration in minutes
 const DEFAULT_HOLD_DURATION = 10;
 
 /** Expired holds released per sweep. */
@@ -85,26 +82,15 @@ export const holdService = {
     // Calculate times
     const startTime = new Date(time);
 
-    // Guests may only hold a slot inside the venue's booking window (not in
-    // the past, within min/max advance) - the same rule generateTimeSlots
-    // applies when listing slots, so a hand-crafted request can't bypass it.
+    // A verified member (#9625) holding past the public window gets flagged so
+    // confirm re-checks the member token and a leaked hold id cannot widen public access.
+    // The booking window itself is enforced by Gate 2 of the availability pipeline inside bookSlot.
     const now = new Date();
-    const inPublicWindow = isSlotInBookingWindow(
-      startTime,
-      bookingWindow(settings, now, venue.ianaTimezone)
-    );
-    // A verified member (#9625) may hold past the public limit; the hold is flagged so confirm
-    // re-checks the member and a leaked hold id cannot turn the early window into a public one.
+    const publicLatest = bookingWindow(settings, now, venue.ianaTimezone).latestLocalDate;
     const memberWindow =
-      !inPublicWindow &&
       options.member === true &&
-      isSlotInBookingWindow(
-        startTime,
-        bookingWindow(settings, now, venue.ianaTimezone, { member: true })
-      );
-    if (!inPublicWindow && !memberWindow) {
-      return unavailable(BOOKING_WINDOW_ERROR);
-    }
+      publicLatest !== null &&
+      venueLocalDateString(startTime, venue.ianaTimezone) > publicLatest;
     const opening = data.experienceId
       ? (
           await availabilityService.getDayAvailability(venueId, date, partySize, undefined, options)
@@ -247,7 +233,11 @@ export const holdService = {
       partySize,
       excludeSessionId: sessionId,
       checkHoldConflict: true,
-      gate: { channel: "online", ...(sectionId ? { sectionId } : {}) },
+      gate: {
+        channel: "online",
+        bookingWindow: { member: options.member === true },
+        ...(sectionId ? { sectionId } : {}),
+      },
       guard: opening
         ? (tx) => checkExperience(tx, venueId, opening.experience, startTime, endTime, partySize)
         : undefined,

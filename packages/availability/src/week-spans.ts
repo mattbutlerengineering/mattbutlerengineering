@@ -1,6 +1,7 @@
 import type { AvailabilityConfig } from "@mbe/types";
 import { addDays } from "./civil-date.js";
-import { listSlots, type BookingChannel, type EngineTable } from "./slots.js";
+import { listSlots } from "./pipeline/list-slots.js";
+import type { BookingChannel, EngineTable } from "./slots.js";
 import type { ServiceDate } from "./types.js";
 
 // ── The regular week as a guest sees it ──────────────────────────────────────────────────────

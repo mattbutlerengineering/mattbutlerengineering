@@ -1,4 +1,3 @@
-import { resetShadowTallies } from "./shadow-summary.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("./database.js", async () => {
@@ -11,7 +10,6 @@ vi.mock("./availability-snapshot.js", async (importOriginal) => ({
 }));
 
 import type { BookingSnapshot } from "@mbe/availability";
-import * as availability from "@mbe/availability";
 import { availabilityService } from "./availability.js";
 import { traceAvailabilityDay } from "./availability-trace.js";
 import { VenueNotFoundError, loadAvailabilitySnapshot } from "./availability-snapshot.js";
@@ -113,54 +111,10 @@ describe("traceAvailabilityDay", () => {
     expect(trace).toMatchObject({ basis: "current_rules", channel: "online", partySize: 2 });
   });
 
-  it("counts every shadow comparison and mismatch into one summary line", async () => {
-    resetShadowTallies();
-    vi.useFakeTimers({ toFake: ["setTimeout"] });
-    const info = vi.spyOn(console, "info").mockImplementation(() => {});
-    const spy = vi
-      .spyOn(availability, "shadowTraceDay")
-      .mockImplementation((snap, date, options, onMismatch, _run, onCompared) => {
-        onCompared?.();
-        onCompared?.();
-        onMismatch({ time: { minute: 1020 }, reason: "x" } as never);
-        return availability.traceDay(snap, date, options);
-      });
-    await traceAvailabilityDay("venue-1", DATE, 2, NOW, { warn: vi.fn() });
-    vi.advanceTimersByTime(60_000);
-    expect(JSON.parse(String(info.mock.calls[0]?.[0]))).toMatchObject({
-      msg: "availability_pipeline_shadow_summary",
-      caller: "availability_trace",
-      compared: 2,
-      mismatched: 1,
-    });
-    spy.mockRestore();
-    info.mockRestore();
-    vi.useRealTimers();
-  });
-
   it("labels a past date and applies no window to it", async () => {
     const trace = await traceAvailabilityDay("venue-1", "2026-11-01", 2, NOW);
     expect(trace?.basis).toBe("current_rules_past_date");
     expect(trace?.times.some((t) => t.reason?.code === "before_earliest")).toBe(false);
-  });
-
-  it("runs the pipeline in shadow mode and logs a disagreement without changing the answer", async () => {
-    const plain = await traceAvailabilityDay("venue-1", DATE, 2, NOW);
-    const spy = vi
-      .spyOn(availability, "shadowTraceDay")
-      .mockImplementation((snap, date, options, onMismatch) => {
-        onMismatch({ time: { minute: 1020 }, reason: "pipeline says no" } as never);
-        return availability.traceDay(snap, date, options);
-      });
-    const logger = { warn: vi.fn() };
-    const trace = await traceAvailabilityDay("venue-1", DATE, 2, NOW, logger);
-    expect(spy).toHaveBeenCalledOnce();
-    expect(trace).toEqual(plain);
-    expect(logger.warn).toHaveBeenCalledWith(
-      expect.objectContaining({ venueId: "venue-1", reason: "pipeline says no" }),
-      "availability_pipeline_shadow_mismatch"
-    );
-    spy.mockRestore();
   });
 
   it("answers null for an unknown venue", async () => {

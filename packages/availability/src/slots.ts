@@ -1,5 +1,5 @@
 import { addDays } from "./civil-date.js";
-import { localDateTimeOf, serviceDayInstant } from "./instant.js";
+import { localDateTimeOf } from "./instant.js";
 import {
   resolveDaySummary,
   type AvailabilitySnapshot,
@@ -7,7 +7,6 @@ import {
   type ResolvedDaySummary,
 } from "./resolve-day.js";
 import {
-  checkPacingForSlot,
   checkTableConflict,
   type ConflictBuffer,
   estimateDuration,
@@ -20,9 +19,8 @@ import {
 import { MINUTES_PER_DAY, type ResolvedService, type ServiceDate } from "./types.js";
 
 /**
- * Slot listing and the booking verdict — the two questions every booking path
- * asks, answered from one snapshot (ADR-030). Closures are always hard; soft
- * limits yield to a staff override with a reason.
+ * Capacity, service-day ownership, and booking-request primitives shared by the
+ * eight-gate availability pipeline (ADR-037).
  */
 
 const MS_PER_MINUTE = 60_000;
@@ -91,11 +89,8 @@ export type HardReason =
   | "table_unavailable"
   | "conflict";
 
-export type Verdict =
-  | { kind: "ok" }
-  | { kind: "ok_with_override"; limits: SoftLimit[] }
-  | { kind: "soft"; limits: SoftLimit[] }
-  | { kind: "hard"; reason: HardReason; message?: string };
+/** Capacity-gate table refusal detail recorded in Gate 8 facts. */
+export type TableIssue = "table_blocked" | "table_unavailable" | "conflict";
 
 export interface BookingRequest {
   start: Date;
@@ -314,106 +309,6 @@ export function freeCombinations(
   return selectBestCombination(matches);
 }
 
-function pacingOk(
-  snapshot: BookingSnapshot,
-  day: ResolvedDaySummary,
-  service: ResolvedService,
-  start: Date,
-  partySize: number,
-  now: Date
-): boolean {
-  return checkPacingForSlot(
-    start,
-    partySize,
-    snapshot.settings,
-    snapshot.reservations,
-    snapshot.holds,
-    now,
-    day.pacingCovers,
-    service.pacing
-  );
-}
-
-/** A guest cannot book past the party limit (ADR-039); staff may with a reason. */
-export function overGuestPartyLimit(
-  settings: EngineSettings | null,
-  partySize: number,
-  channel: BookingChannel
-): boolean {
-  const maxParty = settings?.maxPartySize;
-  return channel === "online" && maxParty !== undefined && partySize > maxParty;
-}
-
-/**
- * Every seating of `serviceDate` open to `channel`, with its free tables. A
- * seating inside a closure band, or in a spring-forward gap, is left out.
- * The booking window (advance limits) stays with the caller.
- */
-export function listSlots(
-  snapshot: BookingSnapshot,
-  serviceDate: ServiceDate,
-  partySize: number,
-  channel: BookingChannel,
-  now: Date,
-  sectionId?: string | null
-): Slot[] {
-  const day = resolveDaySummary(snapshot, serviceDate);
-  if (!day.bookingOpen[channel]) return [];
-  // Offer a guest no time over the party limit.
-  if (overGuestPartyLimit(snapshot.settings, partySize, channel)) return [];
-  return day.services
-    .filter((service) => service.bookingTypes.includes(channel))
-    .flatMap((service) =>
-      seatingMinutes(service).flatMap((minute): Slot[] => {
-        if (day.closures.some((b) => closesSeating(b, minute, service.venueServiceId, channel))) {
-          return [];
-        }
-        const start = serviceDayInstant(serviceDate, minute, snapshot.timezone);
-        if (!start) return [];
-        const tables = freeTables(
-          snapshot,
-          day,
-          minute,
-          partySize,
-          start,
-          now,
-          undefined,
-          false,
-          sectionId
-        );
-        const combos =
-          tables.length === 0
-            ? freeCombinations(
-                snapshot,
-                day,
-                minute,
-                partySize,
-                start,
-                now,
-                undefined,
-                false,
-                sectionId
-              )
-            : [];
-        const hasCapacity = tables.length > 0 || combos.length > 0;
-        const paced = pacingOk(snapshot, day, service, start, partySize, now);
-        return [
-          {
-            start,
-            serviceDate,
-            minute,
-            venueServiceId: service.venueServiceId,
-            tables,
-            ...(combos.length > 0 ? { combinations: combos, bestCombination: combos[0] } : {}),
-            available: hasCapacity && paced,
-            ...(!hasCapacity ? { reason: "no_table" as const } : {}),
-            ...(hasCapacity && !paced ? { reason: "pacing" as const } : {}),
-          },
-        ];
-      })
-    );
-}
-
 export const containing = (minute: number) => (s: ResolvedService) =>
   s.opensAt <= minute && minute < s.closesAt;
 
@@ -425,9 +320,9 @@ export function plannedDay(snapshot: AvailabilitySnapshot, serviceDate: ServiceD
   return resolveDaySummary({ ...snapshot, config: { ...snapshot.config, dateRules } }, serviceDate);
 }
 
-type DayResolver = (serviceDate: ServiceDate) => ResolvedDaySummary;
+export type DayResolver = (serviceDate: ServiceDate) => ResolvedDaySummary;
 
-function owningServiceDayWith(timezone: string, start: Date, resolvePlanned: DayResolver) {
+export function owningServiceDayWith(timezone: string, start: Date, resolvePlanned: DayResolver) {
   const local = localDateTimeOf(start, timezone);
   const todayPlanned = resolvePlanned(local.date).services.find(containing(local.minute));
   if (todayPlanned) {
@@ -445,7 +340,7 @@ function owningServiceDayWith(timezone: string, start: Date, resolvePlanned: Day
  * The service day that owns an instant: its own calendar date, or the day
  * before when a past-midnight service is running (ADR-029).
  */
-export function owningServiceDay(snapshot: AvailabilitySnapshot, start: Date) {
+function owningServiceDay(snapshot: AvailabilitySnapshot, start: Date) {
   return owningServiceDayWith(snapshot.timezone, start, (d) => plannedDay(snapshot, d));
 }
 
@@ -457,30 +352,26 @@ export function owningServiceDate(
   return owningServiceDay(snapshot, start)?.serviceDate;
 }
 
-function hard(reason: HardReason, message?: string): Verdict {
-  return message ? { kind: "hard", reason, message } : { kind: "hard", reason };
-}
-
 export function tableVerdict(
   snapshot: BookingSnapshot,
   day: ResolvedDaySummary,
   minute: number,
   request: BookingRequest,
   now: Date
-): Verdict | null {
+): TableIssue | null {
   const sectionId = request.sectionId ?? undefined;
   if (request.combinationId !== undefined) {
     const combo = snapshot.combinations?.find((c) => c.id === request.combinationId);
-    if (!combo) return hard("table_unavailable");
+    if (!combo) return "table_unavailable";
     const suitable = filterSuitableCombinations(
       [combo],
       snapshot.tables,
       request.partySize,
       sectionId
     );
-    if (suitable.length === 0) return hard("table_unavailable");
+    if (suitable.length === 0) return "table_unavailable";
     const blocked = blockedTables(day, minute);
-    if (combo.tableIds.some((id) => blocked.has(id))) return hard("table_blocked");
+    if (combo.tableIds.some((id) => blocked.has(id))) return "table_blocked";
     const freeCombos = freeCombinations(
       snapshot,
       day,
@@ -492,9 +383,7 @@ export function tableVerdict(
       request.ignoreBuffer,
       sectionId
     );
-    return freeCombos.some((c) => c.combinationId === request.combinationId)
-      ? null
-      : hard("conflict");
+    return freeCombos.some((c) => c.combinationId === request.combinationId) ? null : "conflict";
   }
   const free = freeTables(
     snapshot,
@@ -520,35 +409,17 @@ export function tableVerdict(
       request.ignoreBuffer,
       sectionId
     );
-    return freeCombos.length > 0 ? null : hard("conflict");
+    return freeCombos.length > 0 ? null : "conflict";
   }
   // Blocked first: strand checks judge a bare snapshot with no tables and rely on this reason.
-  if (blockedTables(day, minute).has(request.tableId)) return hard("table_blocked");
+  if (blockedTables(day, minute).has(request.tableId)) return "table_blocked";
   // Not a clash with another booking: the table is inactive, unknown, outside the preferred section, or does not fit the party.
   const suitable = filterSuitableTables(snapshot.tables, request.partySize, sectionId);
-  if (!suitable.some((t) => t.id === request.tableId)) return hard("table_unavailable");
-  return free.some((t) => t.id === request.tableId) ? null : hard("conflict");
+  if (!suitable.some((t) => t.id === request.tableId)) return "table_unavailable";
+  return free.some((t) => t.id === request.tableId) ? null : "conflict";
 }
 
-function softLimits(
-  snapshot: BookingSnapshot,
-  day: ResolvedDaySummary,
-  service: ResolvedService,
-  minute: number,
-  request: BookingRequest,
-  now: Date
-): SoftLimit[] {
-  const maxParty = snapshot.settings?.maxPartySize;
-  return [
-    ...(minute > service.lastSeatingAt ? ["after_last_seating" as const] : []),
-    ...(pacingOk(snapshot, day, service, request.start, request.partySize, now)
-      ? []
-      : ["pacing" as const]),
-    ...(maxParty !== undefined && request.partySize > maxParty ? ["party_size" as const] : []),
-  ];
-}
-
-function keptThroughClosureWith(
+export function keptThroughClosureWith(
   timezone: string,
   request: BookingRequest,
   serviceDate: ServiceDate,
@@ -560,126 +431,5 @@ function keptThroughClosureWith(
   if (!from || from.serviceDate !== serviceDate) return false;
   return resolveResolved(serviceDate).closures.some((b) =>
     closesSeating(b, from.minute, from.planned.venueServiceId, request.channel)
-  );
-}
-
-/** Is the booking being moved already inside a closure on the service date it moves within? */
-export function keptThroughClosure(
-  snapshot: BookingSnapshot,
-  request: BookingRequest,
-  serviceDate: ServiceDate
-): boolean {
-  return keptThroughClosureWith(
-    snapshot.timezone,
-    request,
-    serviceDate,
-    (d) => resolveDaySummary(snapshot, d),
-    (d) => plannedDay(snapshot, d)
-  );
-}
-
-const pick = ({ services, bookingOpen }: ResolvedDaySummary) => ({ services, bookingOpen });
-
-function judgeWith(
-  snapshot: BookingSnapshot,
-  request: BookingRequest,
-  now: Date,
-  resolveResolved: DayResolver,
-  resolvePlanned: DayResolver
-): Verdict {
-  const owner = owningServiceDayWith(snapshot.timezone, request.start, resolvePlanned);
-  if (!owner) return hard("outside_service");
-  const { serviceDate, minute, planned } = owner;
-  const resolved = resolveResolved(serviceDate);
-  const message = resolved.guestMessage;
-
-  // A kept booking is judged against the day as planned: the closure took its service and
-  // channels away, and that is exactly what it was kept through. Table blocks stay.
-  const kept = keptThroughClosureWith(
-    snapshot.timezone,
-    request,
-    serviceDate,
-    resolveResolved,
-    resolvePlanned
-  );
-  const day = kept ? { ...resolved, ...pick(resolvePlanned(serviceDate)) } : resolved;
-  const band = kept
-    ? undefined
-    : day.closures.find((b) => closesSeating(b, minute, planned.venueServiceId, request.channel));
-  if (band) return hard(band.targetKind === "booking" ? "booking_closed" : "closed", message);
-  if (!day.bookingOpen[request.channel]) return hard("booking_closed", message);
-  const service = day.services
-    .filter((s) => s.venueServiceId === planned.venueServiceId)
-    .find(containing(minute));
-  if (!service) return hard("closed", message);
-  if (!service.bookingTypes.includes(request.channel)) return hard("booking_closed", message);
-  // Online guests only book the exact instants listSlots offers (a seating minute, at
-  // second 0, first occurrence of a repeated hour); staff on the phone may book off-grid.
-  if (request.channel === "online") {
-    const offered = serviceDayInstant(serviceDate, minute, snapshot.timezone);
-    if (
-      !seatingMinutes(service).includes(minute) ||
-      offered?.getTime() !== request.start.getTime()
-    ) {
-      return hard("outside_service");
-    }
-  }
-
-  const tableIssue = tableVerdict(snapshot, day, minute, request, now);
-  if (tableIssue) return tableIssue;
-
-  const limits = softLimits(snapshot, day, service, minute, request, now);
-  if (limits.length === 0) return { kind: "ok" };
-  const overridden = request.channel === "phone" && (request.override?.reason.trim() ?? "") !== "";
-  return overridden ? { kind: "ok_with_override", limits } : { kind: "soft", limits };
-}
-
-/**
- * Returns a snapshot-scoped `judge` function that caches per-service-day
- * resolved and planned summaries across many requests against the same
- * immutable snapshot (e.g. previewing stranding across thousands of future
- * bookings). Cache lifetime is strictly the returned closure.
- */
-export function createJudge(
-  snapshot: BookingSnapshot
-): (request: BookingRequest, now: Date) => Verdict {
-  const plannedSnapshot: AvailabilitySnapshot = {
-    ...snapshot,
-    config: {
-      ...snapshot.config,
-      dateRules: snapshot.config.dateRules.filter(
-        (r) => r.kind !== "closure" && r.kind !== "tonight"
-      ),
-    },
-  };
-  const resolvedCache = new Map<ServiceDate, ResolvedDaySummary>();
-  const plannedCache = new Map<ServiceDate, ResolvedDaySummary>();
-  const resolveResolved: DayResolver = (d) => {
-    let hit = resolvedCache.get(d);
-    if (!hit) {
-      hit = resolveDaySummary(snapshot, d);
-      resolvedCache.set(d, hit);
-    }
-    return hit;
-  };
-  const resolvePlanned: DayResolver = (d) => {
-    let hit = plannedCache.get(d);
-    if (!hit) {
-      hit = resolveDaySummary(plannedSnapshot, d);
-      plannedCache.set(d, hit);
-    }
-    return hit;
-  };
-  return (request, now) => judgeWith(snapshot, request, now, resolveResolved, resolvePlanned);
-}
-
-/** Can this booking be made? Closures and missing tables are hard; limits are soft. */
-export function judge(snapshot: BookingSnapshot, request: BookingRequest, now: Date): Verdict {
-  return judgeWith(
-    snapshot,
-    request,
-    now,
-    (d) => resolveDaySummary(snapshot, d),
-    (d) => plannedDay(snapshot, d)
   );
 }

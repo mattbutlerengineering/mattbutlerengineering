@@ -5,7 +5,7 @@ import { expandSectionRules } from "./expand-section-rules.js";
 import { serviceDayInstant } from "./instant.js";
 import { runPipeline } from "./pipeline/run-pipeline.js";
 import {
-  resolveDaySummary,
+  createDayResolver,
   type AvailabilitySnapshot,
   type ResolvedClosure,
   type ResolvedDaySummary,
@@ -386,10 +386,11 @@ export function compareResolvedDays(
       : selectPipelineDates(v1Snap, dateList, fromDate, toDate, pipelineMode);
   const denseSampling = pipelineMode === "all-dates";
 
+  const resolveV1 = createDayResolver(v1Snap);
   const resolveV2 = createDayResolverV2(v2Snap);
 
   for (const d of dateList) {
-    const v1Day = resolveDaySummary(v1Snap, d);
+    const v1Day = resolveV1(d);
     const v2Day = resolveV2(d);
     const closeEarlys = activeCloseEarlyRules(v1Snap, d);
 

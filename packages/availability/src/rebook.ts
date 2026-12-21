@@ -1,6 +1,8 @@
 import { addDays } from "./civil-date.js";
 import { localDateTimeOf } from "./instant.js";
-import { listSlots, type BookingSnapshot, type Slot } from "./slots.js";
+import { listSlots } from "./pipeline/list-slots.js";
+import type { TraceWindow } from "./pipeline/run-pipeline.js";
+import type { BookingSnapshot, Slot } from "./slots.js";
 import { MINUTES_PER_DAY } from "./types.js";
 
 /**
@@ -17,8 +19,8 @@ import { MINUTES_PER_DAY } from "./types.js";
  * The chosen offers are returned in chronological order. The 14-day window is
  * the 14 service dates starting at `now`'s venue-local date, plus the day
  * before it, whose past-midnight seatings may still be ahead (ADR-029); only
- * slots strictly after `now` count. Advance-booking limits stay with the caller, which passes
- * `isBookable` so a slot outside the booking window is dropped before ranking.
+ * slots strictly after `now` count. When the caller supplies the venue's
+ * booking window, Gate 2 of the pipeline drops slots outside it before ranking.
  */
 
 export const MAX_REBOOK_OFFERS = 3;
@@ -76,20 +78,28 @@ export function rebookOffers(
   snapshot: BookingSnapshot,
   reservation: RebookReservation,
   now: Date,
-  isBookable: (start: Date) => boolean = () => true
+  window?: TraceWindow
 ): RebookResult {
   const { timezone } = snapshot;
   const originalMinute = localDateTimeOf(reservation.startTime, timezone).minute;
   const today = localDateTimeOf(now, timezone).date;
+  const facts = window ? { window } : undefined;
   const isOffer = (s: Slot) =>
     s.available &&
     s.start.getTime() > now.getTime() &&
-    isBookable(s.start) &&
     s.start.getTime() !== reservation.startTime.getTime();
 
   const chosen = Array.from({ length: REBOOK_WINDOW_DAYS + 1 }, (_, i) => addDays(today, i - 1))
     .flatMap((date) => {
-      const open = listSlots(snapshot, date, reservation.partySize, "online", now).filter(isOffer);
+      const open = listSlots(
+        snapshot,
+        date,
+        reservation.partySize,
+        "online",
+        now,
+        undefined,
+        facts
+      ).filter(isOffer);
       return rankDay(open, originalMinute, timezone);
     })
     .sort(compareRanked)

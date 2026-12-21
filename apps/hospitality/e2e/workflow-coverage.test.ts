@@ -74,7 +74,7 @@ describe("hospitality e2e workflow coverage", () => {
     }
   );
 
-  it("every hospitality e2e workflow step runs the bare test:e2e script, not a narrowed file list", () => {
+  it("every hospitality e2e workflow step runs bare test:e2e in full mode and never hardcodes a narrowed file list", () => {
     for (const workflowPath of WORKFLOW_PATHS) {
       const workflow = readFileSync(workflowPath, "utf8");
       const invocationLines = workflow
@@ -86,17 +86,32 @@ describe("hospitality e2e workflow coverage", () => {
         `expected at least one "pnpm --dir apps/hospitality test:e2e" step in ${workflowPath}`
       ).toBeGreaterThan(0);
 
+      // Full-suite auto-discovery invocation must always exist in every workflow.
+      const barePattern =
+        /^(?:run:\s*)?pnpm --dir apps\/hospitality test:e2e(\s+--shard="\$\{SHARD\}\/\$\{SHARD_TOTAL\}")?\s*$/;
+      expect(
+        invocationLines.some((line) => barePattern.test(line.trim())),
+        `${workflowPath} must preserve a bare test:e2e invocation for full runs`
+      ).toBe(true);
+
       for (const line of invocationLines) {
-        // Sharding is the one allowed argument, and only this form: the total
-        // comes from the matrix, so the shards still add up to the whole suite.
+        // Sharding and the dynamic PR subset array `"${specs[@]}"` (populated by
+        // scripts/e2e-select-specs.mjs, which is bidirectionally pinned against
+        // disk and fails open) are the only allowed arguments — never literal
+        // spec filenames hardcoded in YAML.
         expect(
           line.trim(),
-          `${workflowPath} must invoke the bare test:e2e script (relying on Playwright's testDir ` +
-            `auto-discovery) — a narrowed invocation silently drops every spec not explicitly listed, ` +
-            `including offline-shell.spec.ts and any future spec. Line: "${line.trim()}"`
+          `${workflowPath} must invoke bare test:e2e (or dynamic PR subset "\${specs[@]}") — ` +
+            `a hardcoded file list silently drops unlisted specs (#3955). Line: "${line.trim()}"`
         ).toMatch(
-          /^run:\s*pnpm --dir apps\/hospitality test:e2e(\s+--shard="\$\{SHARD\}\/\$\{SHARD_TOTAL\}")?\s*$/
+          /^(?:run:\s*)?pnpm --dir apps\/hospitality test:e2e(\s+--shard="\$\{SHARD\}\/\$\{SHARD_TOTAL\}")?(\s+"\$\{specs\[@\]\}")?\s*$/
         );
+      }
+
+      // Dynamic subset arms must be wired to scripts/e2e-select-specs.mjs.
+      if (invocationLines.some((line) => line.includes('"${specs[@]}"'))) {
+        expect(workflow).toContain("scripts/e2e-select-specs.mjs");
+        expect(workflow).toContain("needs.changes.outputs.hospitality_specs");
       }
 
       // The env vars must come from the matrix, or the shards stop adding up to the suite.
