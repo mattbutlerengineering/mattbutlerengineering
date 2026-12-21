@@ -9,10 +9,10 @@ vi.mock("@mbe/sentry/node", () => ({
 }));
 
 // Compile each route schema once per worker instead of once per buildApp()
-// (see src/test/shared-schema-compilers.ts for the profile behind this).
+// (see @mbe/service-bootstrap/testing for the profile behind this).
 vi.mock("fastify", async (importOriginal) => {
   const actual = await importOriginal<typeof FastifyModule>();
-  const { withSharedSchemaCompilers } = await import("./src/test/shared-schema-compilers.js");
+  const { withSharedSchemaCompilers } = await import("@mbe/service-bootstrap/testing");
   const shared = Object.assign(
     (opts?: Parameters<typeof actual.default>[0]) =>
       actual.default(withSharedSchemaCompilers(opts)),

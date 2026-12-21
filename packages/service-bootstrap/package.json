@@ -8,6 +8,11 @@
       "types": "./src/index.ts",
       "production": "./dist/index.js",
       "default": "./src/index.ts"
+    },
+    "./testing": {
+      "types": "./src/testing.ts",
+      "production": "./dist/testing.js",
+      "default": "./src/testing.ts"
     }
   },
   "scripts": {

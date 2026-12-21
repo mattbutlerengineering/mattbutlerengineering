@@ -22,6 +22,7 @@
  * Do not substitute any of them.
  */
 import type { buildApp as buildUsersApp } from "@mbe/users-service/src/app.js";
+import { withSharedSchemaCompilers } from "@mbe/service-bootstrap/testing";
 import { vi } from "vitest";
 
 import type { HttpMethod } from "./types.js";
@@ -41,13 +42,13 @@ type App = Awaited<ReturnType<typeof buildUsersApp>>;
  * re-importing shared workspace packages (`@mbe/types`, `@mbe/service-bootstrap`,
  * `@mbe/availability`, etc.) three times inside the same phase.
  */
+const BOOT_OPTIONS = withSharedSchemaCompilers({ logger: false });
+
 const BUILDERS: Readonly<Record<FastifyOwner, () => Promise<App>>> = {
   reservations: async () =>
-    (await import("@mbe/reservations-service/src/app.js")).buildApp({
-      logger: false,
-    }),
-  users: async () => (await import("@mbe/users-service/src/app.js")).buildApp({ logger: false }),
-  agent: async () => (await import("@mbe/agent-service/src/app.js")).buildApp({ logger: false }),
+    (await import("@mbe/reservations-service/src/app.js")).buildApp(BOOT_OPTIONS),
+  users: async () => (await import("@mbe/users-service/src/app.js")).buildApp(BOOT_OPTIONS),
+  agent: async () => (await import("@mbe/agent-service/src/app.js")).buildApp(BOOT_OPTIONS),
 };
 
 export interface FastifyOwnerTables {

@@ -137,6 +137,7 @@ flowchart TD
   route_contract --> api_client
   route_contract --> config
   route_contract --> reservations_service
+  route_contract --> service_bootstrap
   route_contract --> types
   route_contract --> users_service
   scripts --> agent_core
