@@ -57,13 +57,19 @@ jobs:
         # that path, so we nest the dist under it; the audited URL then matches
         # the deployed URL and assets resolve (no NO_FCP). Root-base apps
         # (base "") copy straight to lh-dist.
+        #
+        # Strip deliberate `noindex` visual-test screenshot fixtures (matching
+        # NOINDEX_PATHS in apps/rialto-web/src/data/route-head-data.ts) from the
+        # staged audit tree so Lighthouse does not report an expected 0.63 SEO
+        # score from `is-crawlable` failing on `noindex` (#12671).
         run: |
           mkdir -p lh-dist/${{ matrix.app.base }}
           cp -r apps/${{ matrix.app.dir }}/dist/. lh-dist/${{ matrix.app.base }}/
+          rm -f lh-dist/rialto/visual-test.html lh-dist/rialto/demos/visual-test.html
 
       - name: Run Lighthouse
         id: lh
-        uses: treosh/lighthouse-ci-action@f7e634c1119b73c70851271c2182a2be93d762a1 # v13.8.0
+        uses: treosh/lighthouse-ci-action@f7fbad214a576787230bb9581f4137bc3cbef008 # v13.9.0
         with:
           # `staticDistDir` is NOT a valid input for this action (it silently
           # produced "No URLs provided to collect" on every run). Feed the dir

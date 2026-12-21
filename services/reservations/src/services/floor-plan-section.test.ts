@@ -23,7 +23,9 @@ vi.mock("./database.js", async () => {
 vi.mock("../middleware/venue-context.js", () => ({ setVenueContext: vi.fn() }));
 
 const { materialise } = vi.hoisted(() => ({ materialise: vi.fn() }));
-vi.mock("./section-closure-materialise.js", () => ({ materialiseSectionClosures: materialise }));
+vi.mock("./section-closure-materialise.js", () => ({
+  materialiseSectionBlocks: materialise,
+}));
 
 import { floorPlanSectionService } from "./floor-plan-section.js";
 import { prisma } from "./database.js";

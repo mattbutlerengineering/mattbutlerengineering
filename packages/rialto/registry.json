@@ -1,5 +1,5 @@
 {
-  "version": "3.7.0",
+  "version": "3.10.1",
   "components": [
     {
       "name": "Accordion",
@@ -1407,6 +1407,25 @@
           "type": "((target: ChatNavigationTarget) => void) | undefined",
           "required": false,
           "description": "Called when staff tap a button the agent offered to open a page (the `navigation` event).\nThe host builds the path from the target and moves the router; the panel never navigates\nitself. Without it no button shows."
+        },
+        {
+          "name": "incognito",
+          "type": "boolean | undefined",
+          "required": false,
+          "description": "When true, pauses chat memory reads/writes and skips conversation persistence (#12055).\nPass with a distinct React `key` (or remount) when toggling to start a fresh ephemeral thread.",
+          "default": "false"
+        },
+        {
+          "name": "onIncognitoChange",
+          "type": "((incognito: boolean) => void) | undefined",
+          "required": false,
+          "description": "Called when staff toggle incognito mode in the toolbar (#12055)."
+        },
+        {
+          "name": "onManageMemory",
+          "type": "(() => void) | undefined",
+          "required": false,
+          "description": "Called when staff click Manage on a \"Memory updated\" pill (#12055)."
         }
       ],
       "slots": [],
@@ -1579,6 +1598,18 @@
           "required": false,
           "description": "Add an Other option with a text field.",
           "default": "false"
+        },
+        {
+          "name": "recommended",
+          "type": "string | undefined",
+          "required": false,
+          "description": "`value` of the option the agent recommends: listed first, with a Recommended tag."
+        },
+        {
+          "name": "recommendedReason",
+          "type": "string | undefined",
+          "required": false,
+          "description": "One line on why it is recommended, shown with that option."
         },
         {
           "name": "onAnswer",
@@ -3856,7 +3887,7 @@
     },
     {
       "name": "HandoffCard",
-      "description": "Shows exactly what a manager will receive, then the wait once it is sent.",
+      "description": "Shows exactly what a teammate or manager will receive, then the wait once it is sent.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [
         {
@@ -3877,7 +3908,7 @@
         },
         {
           "name": "onConfirm",
-          "type": "() => void",
+          "type": "(overrides?: HandoffConfirmOverrides | undefined) => void",
           "required": true
         },
         {
@@ -3904,7 +3935,7 @@
     },
     {
       "name": "HandoffRequest",
-      "description": "What a manager receives when staff hand a conversation off. Never holds transcript text.",
+      "description": "What a teammate/manager receives when staff hand a conversation off. Never holds transcript text.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
       "slots": []

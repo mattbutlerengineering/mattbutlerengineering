@@ -90,7 +90,7 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
       - name: Install Playwright browsers
-        run: pnpm --dir packages/rialto exec playwright install --with-deps chromium
+        run: pnpm --dir packages/rialto exec playwright install --with-deps --only-shell chromium
       - name: Fetch the main-derived baseline
         # PRs compare against the screenshots main itself produced at the
         # nearest ancestor (scripts/visual-baselines.mjs). With no

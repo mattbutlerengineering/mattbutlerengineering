@@ -6,7 +6,7 @@ import { test, expect } from "./fixtures.js";
 /**
  * Chat in light and dark with no serious or critical axe violation (#11645), on the full page and
  * in the drawer, with messages, a proposal card and the saved card on screen.
- * `POST /api/gen/agent` is mocked; no model is called.
+ * `POST /api/gen/agent` and its confirm endpoint are mocked; no model is called.
  */
 
 const PROPOSAL_TITLE = "Book a reservation";
@@ -38,31 +38,33 @@ function ndjson(...lines: unknown[]): string {
 }
 
 async function mockAgent(page: Page) {
+  await page.route("**/api/gen/agent/confirm", (route) =>
+    route.fulfill({ json: { summary: "Booked." } })
+  );
   await page.route("**/api/gen/agent", (route) => {
-    const confirmed = Boolean(
-      (route.request().postDataJSON() as Record<string, unknown>).actionConfirm
-    );
     return route.fulfill({
       status: 200,
       contentType: "application/x-ndjson",
-      body: confirmed
-        ? ndjson(
-            { type: "tool_status", tool: "create_reservation", status: "running" },
-            { type: "tool_status", tool: "create_reservation", status: "complete" },
-            { type: "text", content: "Booked." }
-          )
-        : ndjson(
-            { type: "text", content: REPLY },
-            {
-              type: "action_request",
-              actionId: "act-create-1",
-              toolName: "create_reservation",
-              toolInput: PROPOSED_INPUT,
-              fields: PROPOSED_FIELDS,
-            }
-          ),
+      body: ndjson(
+        { type: "text", content: REPLY },
+        {
+          type: "action_request",
+          actionId: "act-create-1",
+          toolName: "create_reservation",
+          toolInput: PROPOSED_INPUT,
+          fields: PROPOSED_FIELDS,
+        }
+      ),
     });
   });
+  // Direct confirm endpoint (#12940): ProposalCard confirm posts directly to `/api/gen/agent/confirm`.
+  await page.route("**/api/gen/agent/confirm", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ summary: "Booked." }),
+    })
+  );
 }
 
 const SURFACES = {

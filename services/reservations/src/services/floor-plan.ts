@@ -17,10 +17,7 @@ import {
 import { Prisma } from "../generated/prisma/index.js";
 import { prisma } from "./database.js";
 import { toTable } from "./serializers.js";
-import {
-  materialiseSectionClosures,
-  type AvailabilityActor,
-} from "./section-closure-materialise.js";
+import { materialiseSectionBlocks, type AvailabilityActor } from "./section-closure-materialise.js";
 import { inVenueTransaction } from "./in-venue-transaction.js";
 import { upcomingReservationWhere } from "./upcoming-reservation.js";
 
@@ -48,6 +45,8 @@ type PrismaTable = {
   status: string;
   venueId: string | null;
   floorPlanId: string | null;
+  upgradeFeeCents?: number | null;
+  minimumSpendCents?: number | null;
   shapeMetadata: unknown;
   createdAt: Date;
   updatedAt: Date;
@@ -234,6 +233,7 @@ export const floorPlanService = {
             color: section.color,
             displayOrder: section.displayOrder,
             floorMaterial: section.floorMaterial,
+            guestSelectable: section.guestSelectable,
           },
         });
         sectionIdMap.set(section.id, newSection.id);
@@ -269,6 +269,8 @@ export const floorPlanService = {
             floorPlanId: newFloorPlan.id,
             sectionId: t.sectionId ? (sectionIdMap.get(t.sectionId) ?? null) : null,
             features: t.features,
+            upgradeFeeCents: t.upgradeFeeCents,
+            minimumSpendCents: t.minimumSpendCents,
             shapeMetadata: t.shapeMetadata as Prisma.InputJsonValue,
           })),
         });
@@ -357,7 +359,7 @@ export const floorPlanService = {
             where: { floorPlanId: id },
             select: { id: true },
           });
-          await materialiseSectionClosures(tx, {
+          await materialiseSectionBlocks(tx, {
             venueId,
             sectionIds: sections.map((s) => s.id),
             now: new Date(),
@@ -488,6 +490,8 @@ export const floorPlanService = {
           t.venue_id AS "venueId",
           t.floor_plan_id AS "floorPlanId",
           t.section_id AS "sectionId",
+          t.upgrade_fee_cents AS "upgradeFeeCents",
+          t.minimum_spend_cents AS "minimumSpendCents",
           t.shape_metadata AS "shapeMetadata",
           t.created_at AS "createdAt",
           t.updated_at AS "updatedAt"

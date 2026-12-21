@@ -1,4 +1,5 @@
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
+import { useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "@mbe/auth/react";
 import { ChatPanel } from "@mattbutlerengineering/rialto";
@@ -15,7 +16,10 @@ import { useChatRemote } from "../hooks/useChatRemote.js";
 import { useDescribeChatTool } from "../constants/chatToolLabel.js";
 import { useRefreshingChatStream } from "../hooks/useRefreshingChatStream.js";
 import { useChatFeedback } from "../hooks/useChatFeedback.js";
+import { useChatUndo } from "../hooks/useChatUndo.js";
 import { chatResourceIcon } from "../resource-identity/chat-resource-icon.js";
+import { useChatHandoffPanel } from "../hooks/useChatHandoff.js";
+import { OpenHandoffsBanner } from "../components/chat/OpenHandoffsBanner.js";
 import { LoadingPage } from "./LoadingPage.js";
 import styles from "./ChatPage.module.css";
 
@@ -27,6 +31,8 @@ const NOOP = () => {};
 export function ChatPage() {
   const { accessToken } = useAuth();
   const { t } = useTranslation();
+  const navigate = useNavigate();
+  const [incognito, setIncognito] = useState(false);
   const requestContext = useChatRequestContext();
   const suggestions = useChatSuggestions();
   const describeAction = useDescribeChatAction();
@@ -35,16 +41,20 @@ export function ChatPage() {
   const remote = useChatRemote();
   const chatStream = useRefreshingChatStream();
   const sendFeedback = useChatFeedback();
+  const onUndo = useChatUndo();
+  const { handoffDraft, onHandoff } = useChatHandoffPanel();
 
   const getAccessToken = useCallback(() => accessToken, [accessToken]);
+  const handleManageMemory = useCallback(() => navigate("/settings#chat-memory"), [navigate]);
 
   return (
     <div className={styles.container}>
       <PageHeader title={t("chat.title")} />
+      <OpenHandoffsBanner />
       {/* The panel remounts when its key changes: wait, so nothing typed before is lost. */}
       {storageKey ? (
         <ChatPanel
-          key={storageKey}
+          key={incognito ? `${storageKey}:incognito` : storageKey}
           storageKey={storageKey}
           remote={remote}
           standalone
@@ -61,6 +71,13 @@ export function ChatPage() {
           resourceIcon={chatResourceIcon}
           describeTool={describeTool}
           onFeedback={sendFeedback}
+          onUndo={onUndo}
+          voiceInput
+          handoffDraft={handoffDraft}
+          onHandoff={onHandoff}
+          incognito={incognito}
+          onIncognitoChange={setIncognito}
+          onManageMemory={handleManageMemory}
         />
       ) : (
         <LoadingPage />

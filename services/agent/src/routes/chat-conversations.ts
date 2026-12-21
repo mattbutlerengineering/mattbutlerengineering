@@ -9,7 +9,10 @@ import {
   prismaChatConversationRepository,
   type ChatConversationRepository,
 } from "../services/chat-conversation-repository.js";
-import { agentApiOrigin } from "./gen-agent.js";
+import { MAX_RECENT_ENTITIES, RecentEntitySchema } from "../services/chat-recent-entities.js";
+import { agentApiOrigin, readsVenue } from "./venue-access.js";
+
+export { readsVenue };
 
 /**
  * Saved chat threads (#12061). Author-only: another user's, another venue's or an unknown
@@ -50,25 +53,12 @@ const messageBody = z.object({
   content: z.string().max(MAX_CONTENT_BYTES),
   toolState: z.unknown().optional(),
   proposalState: z.literal("pending").optional(),
+  recentEntities: z.array(RecentEntitySchema).max(MAX_RECENT_ENTITIES).optional(),
 });
 const proposalBody = z.object({
   venueId,
   state: z.enum(["confirmed", "cancelled", "unconfirmed"]),
 });
-
-async function readsVenue(token: string | null, id: string): Promise<boolean> {
-  if (!token) return false;
-  const api = createApiClient({
-    baseUrl: agentApiOrigin(process.env.API_BASE_URL),
-    getAccessToken: () => token,
-  });
-  try {
-    await api.venues.get(id);
-    return true;
-  } catch {
-    return false;
-  }
-}
 
 /** Declared for the route contract (ADR-068); the handler still parses with zod. */
 const PURGE_SCHEMA = {

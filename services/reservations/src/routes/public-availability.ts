@@ -8,7 +8,7 @@ import {
   publicAvailabilityEndpoints,
 } from "@mbe/types";
 import { registerEndpoint } from "@mbe/service-bootstrap";
-import { validateDateRange, validatePartySize } from "@mbe/database";
+import { validateDateRange, validateDateString, validatePartySize } from "@mbe/database";
 import { publicRateLimitHook } from "../middleware/public-rate-limit.js";
 import { publicVenueScoped } from "./public-venue-scope.js";
 import { verifiedMember } from "./public-member.js";
@@ -35,7 +35,8 @@ function missedMinute(open: ReadonlyArray<{ time: string }>, time: string | unde
 }
 
 export const publicAvailabilityRoutes: FastifyPluginAsync = async (fastify) => {
-  const { availabilityService, venueService, lostDemandService } = fastify.services;
+  const { availabilityService, venueService, lostDemandService, floorPlanSectionService } =
+    fastify.services;
 
   /** Never slows or fails the guest's response: errors are logged, not thrown. */
   function recordLostDemand(search: NoSlotSearchKey, request: FastifyRequest): void {
@@ -119,7 +120,7 @@ export const publicAvailabilityRoutes: FastifyPluginAsync = async (fastify) => {
       },
       async (request, reply) => {
         const { slug } = request.params;
-        const { date, partySize, time } = request.query;
+        const { date, partySize, time, experienceId, sectionId } = request.query;
 
         // ADR-026 §3.3 item 3: resolve via the SECURITY DEFINER function, then
         // run the rest of the lookup (venue re-fetch + slot generation) inside
@@ -134,6 +135,13 @@ export const publicAvailabilityRoutes: FastifyPluginAsync = async (fastify) => {
             );
         }
 
+        const dateResult = validateDateString(date);
+        if (!dateResult.valid) {
+          return reply
+            .status(400)
+            .send(createProblemDetails(400, "Invalid Date", dateResult.error));
+        }
+
         const partySizeResult = validatePartySize(partySize);
         if (!partySizeResult.valid) {
           return reply
@@ -141,12 +149,40 @@ export const publicAvailabilityRoutes: FastifyPluginAsync = async (fastify) => {
             .send(createProblemDetails(400, "Invalid Party Size", partySizeResult.error));
         }
 
-        const { slots, demand, ...notices } = await availabilityService.getDayAvailability(
+        if (sectionId) {
+          const selectable = await floorPlanSectionService.isPublicSelectableSection(
+            venue.id,
+            sectionId
+          );
+          if (!selectable) {
+            return reply
+              .status(404)
+              .send(
+                createProblemDetails(
+                  404,
+                  "Section Not Found",
+                  "The requested section is not available for booking."
+                )
+              );
+          }
+        }
+
+        const {
+          slots,
+          demand,
+          openings = [],
+          waitlistTimes,
+          ...notices
+        } = await availabilityService.getDayAvailability(
           venue.id,
           date,
           partySizeResult.value,
           undefined,
-          { logger: request.log, member: (await verifiedMember(request, venue.id)) !== null }
+          {
+            logger: request.log,
+            member: (await verifiedMember(request, venue.id)) !== null,
+            ...(sectionId ? { sectionId } : {}),
+          }
         );
 
         const open = slots.filter((s) => s.available);
@@ -172,7 +208,30 @@ export const publicAvailabilityRoutes: FastifyPluginAsync = async (fastify) => {
           }
         }
 
-        return { data: open, ...notices };
+        // Count one impression per distinct offer, regardless of how many tables fit.
+        const offers = new Map(
+          openings
+            .filter((o) => !experienceId || o.experience.id === experienceId)
+            .map(({ time, end, experience: { id, name } }) => [
+              JSON.stringify([id, time]),
+              { time, available: true, experience: { id, name, end } },
+            ])
+        );
+        if (offers.size)
+          request.log.info(
+            {
+              venueId: venue.id,
+              date,
+              offers: [...offers.values()].map((o) => ({ id: o.experience.id, time: o.time })),
+            },
+            "experience_offers"
+          );
+        return {
+          data: experienceId ? [] : open,
+          ...(offers.size ? { offers: [...offers.values()] } : {}),
+          ...notices,
+          ...(waitlistTimes?.length ? { waitlistTimes } : {}),
+        };
       }
     ),
   });

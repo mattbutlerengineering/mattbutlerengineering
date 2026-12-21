@@ -1,5 +1,5 @@
-import { describe, it, expect, vi } from "vitest";
-import { render, screen, fireEvent, within, waitFor } from "@testing-library/react";
+import { afterEach, describe, it, expect, vi } from "vitest";
+import { act, render, screen, fireEvent, within } from "@testing-library/react";
 import type { ChangeEvent, ElementType, ReactNode, Ref } from "react";
 import {
   CheckoutExamplePage,
@@ -172,6 +172,12 @@ function submit() {
   fireEvent.click(button);
   return button;
 }
+
+const SIMULATED_SUBMIT_DELAY_MS = 600;
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 /* ── Pure helpers ────────────────────────────── */
 
@@ -424,7 +430,8 @@ describe("CheckoutExamplePage — validation", () => {
     expect(screen.getByText(/name on card is required/i)).toBeInTheDocument();
   });
 
-  it("accepts a security code and expiry padded with spaces", async () => {
+  it("accepts a security code and expiry padded with spaces", () => {
+    vi.useFakeTimers();
     render(<CheckoutExamplePage />);
     setField("Name on card", "Ann");
     setField("Card number", "4242 4242 4242 4242");
@@ -434,29 +441,40 @@ describe("CheckoutExamplePage — validation", () => {
 
     expect(screen.queryByText(/3 or 4-digit security code/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/expiry as mm\/yy/i)).not.toBeInTheDocument();
-    expect(await screen.findByRole("heading", { name: /you.re all set/i })).toBeInTheDocument();
+    act(() => {
+      vi.advanceTimersByTime(SIMULATED_SUBMIT_DELAY_MS);
+    });
+    expect(screen.getByRole("heading", { name: /you.re all set/i })).toBeInTheDocument();
   });
 });
 
 /* ── Submit flow ─────────────────────────────── */
 
 describe("CheckoutExamplePage — submit flow", () => {
-  it("transitions through pending to the success state on a valid submit", async () => {
+  it("transitions through pending to the success state on a valid submit", () => {
+    vi.useFakeTimers();
     render(<CheckoutExamplePage />);
     fillValidPayment();
     const button = submit();
 
     expect(button).toHaveAttribute("aria-busy", "true");
 
-    expect(await screen.findByText(/you.re all set/i)).toBeInTheDocument();
+    act(() => {
+      vi.advanceTimersByTime(SIMULATED_SUBMIT_DELAY_MS);
+    });
+    expect(screen.getByText(/you.re all set/i)).toBeInTheDocument();
   });
 
-  it("reaches the error state when the demo decline card is used", async () => {
+  it("reaches the error state when the demo decline card is used", () => {
+    vi.useFakeTimers();
     render(<CheckoutExamplePage />);
     fillValidPayment(DECLINE_CARD_NUMBER);
     submit();
 
-    const alert = await screen.findByRole("alert");
+    act(() => {
+      vi.advanceTimersByTime(SIMULATED_SUBMIT_DELAY_MS);
+    });
+    const alert = screen.getByRole("alert");
     expect(within(alert).getByText(/payment declined/i)).toBeInTheDocument();
   });
 });
@@ -469,7 +487,8 @@ describe("CheckoutExamplePage — result focus", () => {
     expect(document.body).toHaveFocus();
   });
 
-  it("moves focus to the success heading when payment is received", async () => {
+  it("moves focus to the success heading when payment is received", () => {
+    vi.useFakeTimers();
     const focus = vi.spyOn(HTMLElement.prototype, "focus");
     render(<CheckoutExamplePage />);
     fillValidPayment();
@@ -477,9 +496,11 @@ describe("CheckoutExamplePage — result focus", () => {
     pay.focus();
     fireEvent.click(pay);
 
-    const heading = await screen.findByRole("heading", { name: /you.re all set/i });
-    // Focus lands in an effect after the heading mounts; wait for it (#11399).
-    await waitFor(() => expect(heading).toHaveFocus());
+    act(() => {
+      vi.advanceTimersByTime(SIMULATED_SUBMIT_DELAY_MS);
+    });
+    const heading = screen.getByRole("heading", { name: /you.re all set/i });
+    expect(heading).toHaveFocus();
     expect(heading).toHaveAttribute("tabindex", "-1");
     expect(document.body).not.toHaveFocus();
     expect(screen.queryByRole("button", { name: /^pay /i })).not.toBeInTheDocument();
@@ -487,7 +508,8 @@ describe("CheckoutExamplePage — result focus", () => {
     focus.mockRestore();
   });
 
-  it("moves focus to the decline panel when the decline card is used", async () => {
+  it("moves focus to the decline panel when the decline card is used", () => {
+    vi.useFakeTimers();
     const focus = vi.spyOn(HTMLElement.prototype, "focus");
     render(<CheckoutExamplePage />);
     fillValidPayment(DECLINE_CARD_NUMBER);
@@ -495,11 +517,12 @@ describe("CheckoutExamplePage — result focus", () => {
     pay.focus();
     fireEvent.click(pay);
 
-    const alert = await screen.findByRole("alert");
+    act(() => {
+      vi.advanceTimersByTime(SIMULATED_SUBMIT_DELAY_MS);
+    });
+    const alert = screen.getByRole("alert");
     expect(within(alert).getByText(/payment declined/i)).toBeInTheDocument();
-    // Focus lands in an effect after the alert mounts; wait for it so a
-    // loaded CI runner cannot observe the gap (#11382).
-    await waitFor(() => expect(alert.parentElement).toHaveFocus());
+    expect(alert.parentElement).toHaveFocus();
     expect(alert.parentElement).toHaveAttribute("tabindex", "-1");
     expect(document.body).not.toHaveFocus();
     expect(pay).not.toHaveFocus();

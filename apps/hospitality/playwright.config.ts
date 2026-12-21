@@ -14,15 +14,13 @@ process.env.TZ = "UTC";
  * Two workflows share this config with opposite isolation guarantees, so the
  * count cannot be a constant:
  *
- * - `e2e.yml` runs it against a REAL backend, three shards on three runners,
+ * - `e2e.yml` runs it against a REAL backend, four shards on four runners,
  *   each with its own postgres and services. Two workers there would put two
  *   specs in one database, mutating the same venue's reservations. It sets
  *   nothing, so it keeps one worker.
- * - `e2e-screenshots.yml` runs it with NO backend, unsharded, on ONE runner:
- *   its dev server answers `/api/v1/*` with ECONNREFUSED, so the specs are
- *   `page.route`-mocked and share no database. There `871 tests using 1
- *   worker` cost 47.8 minutes serially (run 47785241486) and, being a single
- *   job, its runner minutes are its wall minutes.
+ * - `e2e-screenshots.yml` runs it with NO backend across two isolated runners:
+ *   its preview server answers `/api/v1/*` with 502, so the specs are
+ *   `page.route`-mocked and share no database, allowing two workers per runner.
  *
  * Anything that is not a positive integer falls back to one worker: Playwright
  * reads a `NaN` as "use every core", which would starve the dev server.
@@ -119,6 +117,7 @@ export default defineConfig({
     "**/journeys/**",
     "**/mid-month-clock.test.ts",
     "**/workflow-coverage.test.ts",
+    "**/cancelled-message-locator.test.ts",
     "**/ui-quality-invite-mock.test.ts",
     "**/ui-quality-proposal-mock.test.ts",
     "**/launch-demo/*.test.ts",

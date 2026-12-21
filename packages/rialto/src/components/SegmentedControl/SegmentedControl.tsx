@@ -177,7 +177,7 @@ export const SegmentedControl = forwardRef<HTMLDivElement, SegmentedControlProps
           {/* Sliding indicator */}
           {indicator.width > 0 && (
             <motion.div
-              layout={shouldReduceMotion ? false : true}
+              layout={!shouldReduceMotion}
               className={styles.indicator}
               style={{
                 insetInlineStart: indicator.offset,

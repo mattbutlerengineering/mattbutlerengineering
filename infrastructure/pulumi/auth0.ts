@@ -55,7 +55,7 @@ export const hospitalityApp = new auth0.Client("mattbutlerengineering-hospitalit
   appType: "spa",
   callbacks: callbackUrls,
   allowedLogoutUrls: logoutUrls,
-  webOrigins: webOrigins,
+  webOrigins,
   allowedOrigins: webOrigins,
   oidcConformant: true,
   // Matches the live prod tenant's `sso: true`. Left undeclared, Pulumi reads

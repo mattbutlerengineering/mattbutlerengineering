@@ -2,6 +2,7 @@
 name: adr-compliance-reviewer
 description: "Reviews a change against active ADRs (`docs/adr/*.md`, status=active) for semantic violations that `check-adr`'s regex prohibited_patterns miss. Use when a commit or PR touches code that might violate an active ADR."
 tools: Read, Grep, Glob, Bash
+model: sonnet
 ---
 
 ## Background
@@ -50,7 +51,7 @@ Do NOT hard-code this list in the review — always `ls docs/adr/ADR-*.md` and r
 
 - Regex-matchable violations (the script already runs at commit time — don't duplicate).
 - Non-ADR style preferences. If it's not codified in an active ADR, it's not your call.
-- Plain bugs. That's `code-reviewer`'s job.
+- Plain bugs. That's `reviewer`'s job.
 
 ## Read-only contract
 

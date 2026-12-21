@@ -1,4 +1,8 @@
-// post-deploy-check.yml probes the deployed surface with THREE jobs of 2-60
+// post-deploy-check.yml probes the deployed surface with TWO jobs of 26-80
+// seconds (it was three until the two single-shot probes merged into one job
+// to pay one billing floor; the 2026-12-13 measurement below is from the
+// three-job shape and is kept verbatim as the reason for the choice, not as a
+// current price). It probed with THREE jobs of 2-60
 // seconds each, so every job it starts bills GitHub's 1-minute floor. With
 // `cancel-in-progress: true` a newer deploy killed the probe already holding
 // those three runners: measured 2026-12-13 over the workflow's own 7-day

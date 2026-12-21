@@ -202,10 +202,16 @@ function buildRoster(): { roster: RosterEntry[]; transportClassName: string } {
       prepare: () => api.holds.setSessionId(PLACEHOLDER),
     },
     { name: "briefing", instance: api.briefing },
+    { name: "tableCombinations", instance: api.tableCombinations },
     { name: "deposits", instance: api.deposits },
     { name: "health", instance: api.health },
     { name: "feedback", instance: api.feedback },
     { name: "chatConversations", instance: api.chatConversations },
+    { name: "preServiceNudges", instance: api.preServiceNudges },
+    { name: "chatHandoffs", instance: api.chatHandoffs },
+    { name: "agentMemory", instance: api.agentMemory },
+    { name: "venueKnowledge", instance: api.venueKnowledge },
+    { name: "agentAutonomy", instance: api.agentAutonomy },
     { name: "events", instance: api.events },
     // NOT in createApiClient (index.ts:81-97 omits it) — it extends ApiClient
     // and takes a ClientConfig directly (agent-sessions.ts:38-41). Missed

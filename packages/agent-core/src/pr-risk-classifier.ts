@@ -37,6 +37,21 @@ export function isLowRiskPR(files: readonly string[]): boolean {
  */
 const DIFF_REVIEWERS: ReadonlyArray<{ name: string; matches: (file: string) => boolean }> = [
   {
+    // Blind patch-only security pass (#12932, AgentTrickster arXiv:2612.26660):
+    // runs FIRST and independently of criteria-aware reviewers, receiving ONLY
+    // diff + changedFiles (never issue body, taskDescription, acceptanceCriteria,
+    // or commitMessage) so plausible narratives cannot mask induced server-side
+    // JS/TS vulnerabilities. Excludes tests, fixtures, and generated clients.
+    name: "patch-only-security-reviewer",
+    matches: (f) =>
+      (/^services\/[^/]+\/src\//.test(f) || /^infrastructure\/worker\//.test(f)) &&
+      /\.[cm]?[tj]sx?$/.test(f) &&
+      !/\.(test|spec)\.[cm]?[tj]sx?$/.test(f) &&
+      !/(?:^|\/)__(?:tests|fixtures)__\//.test(f) &&
+      !f.includes("/generated/") &&
+      !f.endsWith(".generated.js"),
+  },
+  {
     // Prisma schema or migration SQL — destructive/semantic migration review.
     name: "migration-reviewer",
     matches: (f) => /\.prisma$/.test(f) || /(?:^|\/)migrations?\/.*\.sql$/i.test(f),

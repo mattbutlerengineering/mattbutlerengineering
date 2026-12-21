@@ -80,13 +80,15 @@ async function pickSlot() {
 describe("ChangeBookingDialog", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockGetAvailability.mockResolvedValue({ data: [slot] });
-    mockCreateForVenue.mockResolvedValue({ hold: { id: "h1" }, sessionId: "s1" });
-    mockReleaseForVenue.mockResolvedValue(undefined);
-    mockGetSessionId.mockReturnValue("s1");
-    mockModifyManaged.mockResolvedValue({ ...reservation, partySize: 4 });
-    mockGetPublicConfig.mockRejectedValue(new Error("no config"));
-    mockGetClosedDates.mockResolvedValue([]);
+    // Reset any unconsumed mockRejectedValueOnce/mockResolvedValueOnce queues
+    // so an interrupted test can never leak a queued error into the next test.
+    mockGetAvailability.mockReset().mockResolvedValue({ data: [slot] });
+    mockCreateForVenue.mockReset().mockResolvedValue({ hold: { id: "h1" }, sessionId: "s1" });
+    mockReleaseForVenue.mockReset().mockResolvedValue(undefined);
+    mockGetSessionId.mockReset().mockReturnValue("s1");
+    mockModifyManaged.mockReset().mockResolvedValue({ ...reservation, partySize: 4 });
+    mockGetPublicConfig.mockReset().mockRejectedValue(new Error("no config"));
+    mockGetClosedDates.mockReset().mockResolvedValue([]);
   });
 
   describe("closure reason from the time listing (#11659)", () => {

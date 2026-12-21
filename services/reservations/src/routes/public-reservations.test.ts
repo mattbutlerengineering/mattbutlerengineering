@@ -35,6 +35,10 @@ vi.mock("../services/hold.js", () => ({
 vi.mock("../services/confirm-hold.js", () => ({
   confirmHold: vi.fn(),
 }));
+vi.mock("../services/manage-rebook-deps.js", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  rebookRequiresDeposit: vi.fn().mockResolvedValue(false),
+}));
 vi.mock("../services/availability.js", () => ({
   availabilityService: { getTimeSlots: vi.fn(), getDateAvailability: vi.fn() },
 }));
@@ -104,6 +108,7 @@ import { venueService } from "../services/venue.js";
 import { confirmHold } from "../services/confirm-hold.js";
 import { guestService } from "../services/guest.js";
 import { resolveVenueId } from "../services/resolve-venue.js";
+import { rebookRequiresDeposit } from "../services/manage-rebook-deps.js";
 import { resetRateLimitState } from "../middleware/public-rate-limit.js";
 
 /** A syntactically valid email of exactly `length` characters. */
@@ -250,6 +255,51 @@ describe("POST /public/v1/venues/:slug/reservations", () => {
     });
 
     expect(vi.mocked(confirmHold).mock.calls.at(-1)?.[0].originHost).toBeNull();
+  });
+
+  // ADR-040 (#10479): this door must not let a booking that owes a deposit skip payment.
+  it("tells confirm whether a deposit is owed, decided from the submitted contact", async () => {
+    vi.mocked(venueService.getBySlug).mockResolvedValueOnce(mockVenue);
+    vi.mocked(rebookRequiresDeposit).mockResolvedValueOnce(true);
+    vi.mocked(confirmHold).mockResolvedValueOnce({ success: true, reservation: mockReservation });
+
+    await app.inject({
+      method: "POST",
+      url: "/public/v1/venues/the-oak-table/reservations",
+      headers: SESSION_HEADERS,
+      payload: {
+        holdId: "hold_1",
+        guestName: "Jane",
+        guestEmail: "jane@example.com",
+        guestPhone: "+1555123456",
+      },
+    });
+
+    expect(rebookRequiresDeposit).toHaveBeenCalledWith("venue_1", {
+      guestEmail: "jane@example.com",
+      guestPhone: "+1555123456",
+    });
+    expect(confirmHold).toHaveBeenLastCalledWith(
+      expect.objectContaining({ depositRequired: true, voidDeposit: expect.any(Function) })
+    );
+  });
+
+  it("answers 402 PAYMENT_REQUIRED when the deposit is not authorised yet", async () => {
+    vi.mocked(venueService.getBySlug).mockResolvedValueOnce(mockVenue);
+    vi.mocked(confirmHold).mockResolvedValueOnce({
+      success: false,
+      refusal: { kind: "payment_required" },
+    });
+
+    const response = await app.inject({
+      method: "POST",
+      url: "/public/v1/venues/the-oak-table/reservations",
+      headers: SESSION_HEADERS,
+      payload: { holdId: "hold_1", guestName: "Jane", guestEmail: "jane@example.com" },
+    });
+
+    expect(response.statusCode).toBe(402);
+    expect(response.json().code).toBe("PAYMENT_REQUIRED");
   });
 
   it("returns 410 when hold is expired", async () => {
@@ -855,5 +905,23 @@ describe("hold ownership on the public confirm (x-session-id)", () => {
     const body = response.json();
     expect(body.data.reservation.id).toBe("res_1");
     expect(body.data.manageToken).toBeDefined();
+  });
+
+  it("rejects privileged source values (staff, event_proposal) on public reservation create with 400 (#12879)", async () => {
+    for (const forbidden of ["staff", "event_proposal", "regulars_club", "waitlist_backfill"]) {
+      const response = await app.inject({
+        method: "POST",
+        url: "/public/v1/venues/the-oak-table/reservations",
+        headers: { "x-session-id": OWNER_SESSION },
+        payload: {
+          holdId: "hold_1",
+          guestName: "Ada Lovelace",
+          guestEmail: "ada@example.com",
+          source: forbidden,
+        },
+      });
+      expect(response.statusCode).toBe(400);
+    }
+    expect(confirmHold).not.toHaveBeenCalled();
   });
 });

@@ -26,8 +26,11 @@ function setup(turns: unknown[][], props: Partial<ChatPanelProps> = {}) {
     />
   );
   const user = userEvent.setup();
-  const say = (text: string) =>
-    user.type(screen.getByRole("textbox", { name: /chat input/i }), `${text}{Enter}`);
+  const say = async (text: string) => {
+    await user.click(screen.getByRole("textbox", { name: /chat input/i }));
+    await user.paste(text);
+    await user.keyboard("{Enter}");
+  };
   const lastUserTurn = () => {
     const body = stream.mock.calls.at(-1)![0].body as {
       messages: { role: string; content: string }[];
@@ -135,7 +138,8 @@ describe("ChatPanel choice questions (#12014)", () => {
     const { say, user, lastUserTurn } = setup([[question], [{ type: "text", content: "ok" }]]);
     await say("book");
     await user.click(await screen.findByRole("radio", { name: "Other" }));
-    await user.type(screen.getByRole("textbox", { name: "Your answer" }), "Brunch");
+    await user.click(screen.getByRole("textbox", { name: "Your answer" }));
+    await user.paste("Brunch");
     await user.click(screen.getByRole("button", { name: "Send answer" }));
     await waitFor(() => expect(lastUserTurn().content).toBe("Brunch"));
   });
@@ -209,5 +213,47 @@ describe("ChatPanel navigation button (#12619)", () => {
     await say("hello");
     await screen.findByText("Hi");
     expect(screen.queryByRole("button", { name: /open/i })).not.toBeInTheDocument();
+  });
+});
+
+describe("ChatPanel form offer (#12620)", () => {
+  const offer = [
+    { type: "text", content: "Here is the form." },
+    {
+      type: "navigation",
+      page: "reservations",
+      label: "Open new reservation, prefilled",
+      form: { id: "newReservation", data: { guestName: "Lee", partySize: "4" } },
+    },
+  ];
+
+  it("hands the form id and its patch to onNavigate on tap", async () => {
+    const onNavigate = vi.fn();
+    const { say, user } = setup([offer], { onNavigate });
+    await say("book Lee for 4");
+    await user.click(
+      await screen.findByRole("button", { name: "Open new reservation, prefilled" })
+    );
+    expect(onNavigate).toHaveBeenCalledWith({
+      page: "reservations",
+      form: { id: "newReservation", data: { guestName: "Lee", partySize: "4" } },
+    });
+  });
+
+  it("drops a form whose data is not all strings", async () => {
+    const onNavigate = vi.fn();
+    const bad = [
+      { type: "text", content: "Hm." },
+      {
+        type: "navigation",
+        page: "reservations",
+        label: "Open",
+        form: { id: "newReservation", data: { partySize: 4 } },
+      },
+    ];
+    const { say, user } = setup([bad], { onNavigate });
+    await say("book");
+    await user.click(await screen.findByRole("button", { name: "Open" }));
+    expect(onNavigate).toHaveBeenCalledWith({ page: "reservations" });
   });
 });

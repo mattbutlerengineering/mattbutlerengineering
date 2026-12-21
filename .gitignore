@@ -116,6 +116,7 @@ test-results/
 .stryker-tmp/
 reports/mutation/
 reports/mutation-reservations/
+reports/mutation-agent/
 # Durable runtime telemetry (#3645). The block below is DERIVED from the
 # `durable` flags in scripts/metrics-store.mjs — edit the registry, then run
 # `node scripts/metrics-store.mjs --sync-gitignore`. Drift is a test failure

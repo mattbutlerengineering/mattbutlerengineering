@@ -2,6 +2,7 @@
 name: migration-reviewer
 description: "Reviews Prisma migrations for destructive operations, scope creep, and semantic mismatches with the code change they accompany. Use when a Prisma migration SQL file or a Prisma schema is added or modified."
 tools: Read, Grep, Glob, Bash
+model: sonnet
 ---
 
 ## Background

@@ -1,12 +1,16 @@
-import { judge } from "@mbe/availability";
+import { createPipeline, createPipelineV2, runPipeline, runPipelineV2 } from "@mbe/availability";
 import type {
   AvailabilitySnapshot,
+  AvailabilitySnapshotV2,
   BookingSnapshot,
+  BookingSnapshotV2,
+  PipelineResult,
   ResolvedDay,
-  Verdict,
+  ResolvedDayV2,
 } from "@mbe/availability";
 import type {
   AvailabilityConfig,
+  AvailabilityConfigV2,
   AvailabilityDaySummary,
   DaySummaryService,
   StrandedReservation,
@@ -29,28 +33,45 @@ export interface BookedReservation {
 }
 
 type StrandReason = StrandedReservation["reason"];
-const STRANDING: ReadonlySet<string> = new Set<StrandReason>([
-  "closed",
-  "outside_service",
-  "table_blocked",
-]);
 
-/** The reason the booking's time is no longer served, or null. Table fit is not re-judged. */
-export function strandReason(
-  snapshot: AvailabilitySnapshot,
+const toBareSnapshot = (snapshot: AvailabilitySnapshot): BookingSnapshot => ({
+  ...snapshot,
+  tables: [],
+  reservations: [],
+  holds: [],
+  settings: null,
+});
+
+const toBareSnapshotV2 = (snapshot: AvailabilitySnapshotV2): BookingSnapshotV2 => ({
+  ...snapshot,
+  tables: [],
+  reservations: [],
+  holds: [],
+  settings: null,
+});
+
+function strandReasonOf(result: PipelineResult): StrandReason | null {
+  const hardStop = result.steps.find((s) => s.status === "stop");
+  if (!hardStop) return null;
+  switch (hardStop.code) {
+    case "closed":
+      return "closed";
+    case "outside_service":
+      return "outside_service";
+    case "blocked":
+      return hardStop.facts.targetKind === "booking" ? null : "closed";
+    case "no_table":
+      return hardStop.facts.tableIssue === "table_blocked" ? "table_blocked" : null;
+    default:
+      return null;
+  }
+}
+
+function strandReasonWith(
+  evaluate: (request: Parameters<typeof runPipeline>[1], now: Date) => PipelineResult,
   booking: BookedReservation
 ): StrandReason | null {
-  // No inventory or other bookings: this asks only "is this time still served?",
-  // so a conflict (no free table) is never mistaken for a stranding.
-  const bare: BookingSnapshot = {
-    ...snapshot,
-    tables: [],
-    reservations: [],
-    holds: [],
-    settings: null,
-  };
-  const verdict: Verdict = judge(
-    bare,
+  const result = evaluate(
     {
       start: booking.startTime,
       partySize: booking.partySize,
@@ -59,9 +80,18 @@ export function strandReason(
     },
     booking.startTime
   );
-  return verdict.kind === "hard" && STRANDING.has(verdict.reason)
-    ? (verdict.reason as StrandReason)
-    : null;
+  return strandReasonOf(result);
+}
+
+/** The reason the booking's time is no longer served, or null. Table fit is not re-judged. */
+export function strandReason(
+  snapshot: AvailabilitySnapshot,
+  booking: BookedReservation
+): StrandReason | null {
+  // No inventory or other bookings: this asks only "is this time still served?",
+  // so a conflict (no free table) is never mistaken for a stranding.
+  const bare = toBareSnapshot(snapshot);
+  return strandReasonWith((req, now) => runPipeline(bare, req, now), booking);
 }
 
 /** Bookings served before the change and not after it. */
@@ -70,9 +100,44 @@ export function findStrandedReservations(
   after: AvailabilitySnapshot,
   bookings: readonly BookedReservation[]
 ): StrandedReservation[] {
+  const pipelineBefore = createPipeline(toBareSnapshot(before));
+  const pipelineAfter = createPipeline(toBareSnapshot(after));
   return bookings.flatMap((booking) => {
-    const reason = strandReason(after, booking);
-    if (reason === null || strandReason(before, booking) !== null) return [];
+    const reason = strandReasonWith(pipelineAfter, booking);
+    if (reason === null || strandReasonWith(pipelineBefore, booking) !== null) return [];
+    return [
+      {
+        id: booking.id,
+        startTime: booking.startTime.toISOString(),
+        partySize: booking.partySize,
+        reason,
+        ...(booking.guestName ? { guestName: booking.guestName } : {}),
+        ...(booking.date ? { serviceDate: booking.date.toISOString().slice(0, 10) } : {}),
+      },
+    ];
+  });
+}
+
+/** V2 counterpart of {@link strandReason}. */
+export function strandReasonV2(
+  snapshot: AvailabilitySnapshotV2,
+  booking: BookedReservation
+): StrandReason | null {
+  const bare = toBareSnapshotV2(snapshot);
+  return strandReasonWith((req, now) => runPipelineV2(bare, req, now), booking);
+}
+
+/** V2 counterpart of {@link findStrandedReservations}. */
+export function findStrandedReservationsV2(
+  before: AvailabilitySnapshotV2,
+  after: AvailabilitySnapshotV2,
+  bookings: readonly BookedReservation[]
+): StrandedReservation[] {
+  const pipelineBefore = createPipelineV2(toBareSnapshotV2(before));
+  const pipelineAfter = createPipelineV2(toBareSnapshotV2(after));
+  return bookings.flatMap((booking) => {
+    const reason = strandReasonWith(pipelineAfter, booking);
+    if (reason === null || strandReasonWith(pipelineBefore, booking) !== null) return [];
     return [
       {
         id: booking.id,
@@ -137,6 +202,59 @@ export function summarizeDay(config: AvailabilityConfig, day: ResolvedDay): Avai
     ),
     bookingOpen: day.bookingOpen,
     services: isDayClosed(day) ? [] : daySummaryServices(names, day),
+    ...(day.guestMessage ? { guestMessage: day.guestMessage } : {}),
+  };
+}
+
+function isDayClosedV2(day: ResolvedDayV2): boolean {
+  const closedAllDay = day.closures.some(
+    (c) => c.targetKind === "venue" && c.from <= 0 && c.to >= WHOLE_DAY_MINUTES
+  );
+  return closedAllDay || day.services.length === 0;
+}
+
+function dayLabelV2(config: AvailabilityConfigV2, day: ResolvedDayV2): string {
+  if (isDayClosedV2(day)) return "Closed";
+  if (day.exceptionId) {
+    const exc = config.dateExceptions.find((e) => e.id === day.exceptionId);
+    if (exc?.kind === "different_hours" && exc.services != null) return "Special hours";
+  }
+  return config.weeklySchedules.find((s) => s.id === day.scheduleId)?.name ?? "Open";
+}
+
+/** V2 counterpart of {@link summarizeDay}. */
+export function summarizeDayV2(
+  config: AvailabilityConfigV2,
+  day: ResolvedDayV2
+): AvailabilityDaySummary {
+  const label = dayLabelV2(config, day);
+  const names = new Map(config.venueServices.map((s) => [s.id, s.name]));
+  return {
+    serviceDate: day.serviceDate,
+    label,
+    scheduleId: day.scheduleId,
+    serviceCount: day.services.length,
+    closures: day.closures.map(
+      ({ ruleId, targetKind, from, to, bookingTypes, venueServiceId, sectionId }) => ({
+        ruleId,
+        targetKind,
+        from,
+        to,
+        ...(targetKind === "booking" && bookingTypes ? { bookingTypes } : {}),
+        ...(targetKind === "service" && venueServiceId ? { venueServiceId } : {}),
+        ...(targetKind === "tables" && sectionId ? { sectionId } : {}),
+      })
+    ),
+    bookingOpen: day.bookingOpen,
+    services: isDayClosedV2(day)
+      ? []
+      : day.services.map((s) => ({
+          venueServiceId: s.venueServiceId,
+          name: names.get(s.venueServiceId) ?? s.name,
+          opensAt: s.opensAt,
+          lastSeatingAt: s.lastSeatingAt,
+          closesAt: s.closesAt,
+        })),
     ...(day.guestMessage ? { guestMessage: day.guestMessage } : {}),
   };
 }

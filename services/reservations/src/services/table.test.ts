@@ -13,6 +13,7 @@ vi.mock("./database.js", async () => {
         delete: vi.fn(),
         count: vi.fn(),
       },
+      reservation: { findFirst: vi.fn() },
       tableEvent: { create: vi.fn() },
     },
   });
@@ -230,8 +231,31 @@ describe("tableService", () => {
           maxCovers: null,
           location: null,
           priority: 0,
+          upgradeFeeCents: null,
+          minimumSpendCents: null,
         }),
       });
+    });
+
+    it("persists optional upgradeFeeCents and minimumSpendCents on create (#12876)", async () => {
+      const dbTable = makePrismaTable({ upgradeFeeCents: 2500, minimumSpendCents: 15000 });
+      vi.mocked(prisma.table.create).mockResolvedValueOnce(dbTable as never);
+
+      const result = await tableService.create({
+        name: "Chef Counter",
+        capacity: 4,
+        upgradeFeeCents: 2500,
+        minimumSpendCents: 15000,
+      });
+
+      expect(prisma.table.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          upgradeFeeCents: 2500,
+          minimumSpendCents: 15000,
+        }),
+      });
+      expect(result.upgradeFeeCents).toBe(2500);
+      expect(result.minimumSpendCents).toBe(15000);
     });
   });
 
@@ -258,6 +282,40 @@ describe("tableService", () => {
         set: ["window"],
       });
       expect(result!.features).toEqual(["window"]);
+    });
+
+    it("updates and clears upgradeFeeCents and minimumSpendCents (#12876)", async () => {
+      vi.mocked(prisma.table.update).mockResolvedValueOnce(
+        makePrismaTable({ upgradeFeeCents: 3000, minimumSpendCents: 20000 }) as never
+      );
+
+      const updated = await tableService.update("table-1", {
+        upgradeFeeCents: 3000,
+        minimumSpendCents: 20000,
+      });
+
+      expect(prisma.table.update).toHaveBeenCalledWith({
+        where: { id: "table-1" },
+        data: { upgradeFeeCents: 3000, minimumSpendCents: 20000 },
+      });
+      expect(updated!.upgradeFeeCents).toBe(3000);
+      expect(updated!.minimumSpendCents).toBe(20000);
+
+      vi.mocked(prisma.table.update).mockResolvedValueOnce(
+        makePrismaTable({ upgradeFeeCents: null, minimumSpendCents: null }) as never
+      );
+
+      const cleared = await tableService.update("table-1", {
+        upgradeFeeCents: null,
+        minimumSpendCents: null,
+      });
+
+      expect(prisma.table.update).toHaveBeenLastCalledWith({
+        where: { id: "table-1" },
+        data: { upgradeFeeCents: null, minimumSpendCents: null },
+      });
+      expect(cleared!.upgradeFeeCents).toBeNull();
+      expect(cleared!.minimumSpendCents).toBeNull();
     });
 
     it("connects the section when sectionId is a string", async () => {
@@ -449,6 +507,20 @@ describe("tableService", () => {
   });
 
   describe("updateStatus", () => {
+    it("rejects a reservationId from another venue before changing the table", async () => {
+      const reservationId = "other-venue-booking";
+      vi.mocked(prisma.table.findUnique).mockResolvedValueOnce(makePrismaTable() as never);
+      vi.mocked(prisma.reservation.findFirst).mockResolvedValueOnce(null);
+      await expect(
+        tableService.updateStatus("table-1", "OCCUPIED", "user-9", null, reservationId)
+      ).rejects.toThrow(TableConcurrentUpdateError);
+      expect(prisma.reservation.findFirst).toHaveBeenCalledWith({
+        where: { id: reservationId, tableId: "table-1", venueId: "venue-1", status: "CONFIRMED" },
+        select: { id: true },
+      });
+      expect(prisma.table.updateMany).not.toHaveBeenCalled();
+      expect(prisma.tableEvent.create).not.toHaveBeenCalled();
+    });
     it("throws TableConcurrentUpdateError when the compare-and-set loses the race", async () => {
       vi.mocked(prisma.table.findUnique).mockResolvedValueOnce(
         makePrismaTable({ status: "AVAILABLE" }) as never

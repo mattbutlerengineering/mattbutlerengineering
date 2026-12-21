@@ -1,18 +1,25 @@
 import { useReducer, useCallback, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import enUS from "../../i18n/catalogs/en-US.json";
-import type {
-  TimeSlot,
-  ReservationHold,
-  Reservation,
-  DepositConfig,
-  PublicVenueConfig,
-  BookingPaused,
+import {
+  PublicReservationSourceSchema,
+  type TimeSlot,
+  type ReservationHold,
+  type Reservation,
+  type ReservationSource,
+  type DepositConfig,
+  type DepositIntentType,
+  type PublicSection,
+  type PublicVenueConfig,
+  type BookingPaused,
+  type TimeWaitlistEligibleSlot,
+  type TimeWaitlistJoinResult,
+  type SlotAlertResponse,
 } from "@mbe/types";
 import { ApiClientError, type ManagedReservation, type PublicTableMapTable } from "@mbe/api-client";
 import type { BookingWidgetApiClient } from "./PaymentStep.js";
 import type { GuestDetails } from "./GuestDetailsForm.js";
-import { provisionalDepositRequired, effectiveDepositPolicy } from "./effectiveDepositPolicy.js";
+import { effectiveDepositPolicy, provisionalDepositRequired } from "./effectiveDepositPolicy.js";
 import { describeApiError } from "../../lib/describe-api-error.js";
 import { addDays, venueDate } from "../../utils/service-day.js";
 
@@ -23,7 +30,11 @@ export type BookingStep =
   | "payment"
   | "confirmation"
   | "waitlist-join"
-  | "waitlist-confirmation";
+  | "waitlist-confirmation"
+  | "time-waitlist-join"
+  | "time-waitlist-status"
+  | "slot-alert-join"
+  | "slot-alert-confirmation";
 
 export interface WaitlistResult {
   statusToken: string;
@@ -39,18 +50,34 @@ export interface ClosedMidBooking {
   lostTime: string;
 }
 
-/** One listing: the open times plus the engine's closure and pause notices. */
+/** One listing: the open times plus the engine's closure, pause, and eligible waitlist times. */
 export interface SlotListing {
   slots: TimeSlot[];
   closure?: { message: string };
   bookingPaused?: BookingPaused;
+  waitlistTimes?: TimeWaitlistEligibleSlot[];
 }
 
 export interface BookingFlowData {
   selectedDate: string | null;
   selectedEndDate: string | null;
   partySize: number;
+  /** Guest-selectable sections on the venue's active floor plan (#10485). */
+  publicSections: PublicSection[];
+  /** Chosen section ID, or null for "Any section" (#10485). */
+  selectedSectionId: string | null;
   slots: TimeSlot[];
+  /** Full times eligible for the time-based waitlist (`no_table` or `pacing`, waitlist open; ADR-042). */
+  waitlistTimes: TimeWaitlistEligibleSlot[];
+  selectedWaitlistSlot: TimeWaitlistEligibleSlot | null;
+  timeWaitlistResult: TimeWaitlistJoinResult | null;
+  waitlistClaimLoading: boolean;
+  waitlistClaimError: string | null;
+  slotAlertResult: SlotAlertResponse | null;
+  slotAlertClaimBanner: { date: string; partySize: number; expiresAt: string } | null;
+  slotAlertClaimError: string | null;
+  /** True while the active hold came from a claimed cancellation backfill alert (#12877). */
+  isClaimedBackfillHold: boolean;
   selectedSlot: TimeSlot | null;
   slotsLoading: boolean;
   slotsError: string | null;
@@ -82,6 +109,8 @@ export interface BookingFlowData {
    * `lostRace` is true when the last pick was taken first and the map was refreshed.
    */
   tableChoice: { slot: TimeSlot; tables: PublicTableMapTable[]; lostRace: boolean } | null;
+  /** Upgrade fee in cents for the table chosen on Choose Your Table; null for "Any table" or free tables (#12876). */
+  selectedTableUpgradeFeeCents: number | null;
   hold: ReservationHold | null;
   holdLoading: boolean;
   holdError: string | null;
@@ -109,7 +138,20 @@ export interface BookingFlowData {
    * truth the step set and indicator derive from.
    */
   depositRequired: boolean;
+  /**
+   * True ONLY when the server answered 402 for a booking on a venue whose general
+   * deposit policy is disabled (e.g. risky-guest override). Distinct from
+   * `depositRequired`, which is also true when a paid table upgrade triggers
+   * payment without the disabled venue base deposit applying (#12876).
+   */
+  serverRequiresBaseDeposit: boolean;
   depositPaymentIntentId: string | null;
+  /** Hoisted clientSecret + intentType keyed by holdId so Back -> Forward reuses the same intent (ADR-040, #12870). */
+  paymentIntentSecret: {
+    holdId: string;
+    clientSecret: string;
+    intentType?: DepositIntentType;
+  } | null;
   waitlistResult: WaitlistResult | null;
   /**
    * The venue's full public config (name + ianaTimezone, among other fields),
@@ -139,24 +181,50 @@ type BookingFlowAction =
   | { type: "SET_DATE"; date: string | null }
   | { type: "SET_END_DATE"; date: string | null }
   | { type: "SET_PARTY_SIZE"; size: number }
-  | { type: "GO_TO_TIME_SLOT" }
-  | { type: "GO_TO_DATE_PARTY" }
+  | { type: "SET_PUBLIC_SECTIONS"; sections: PublicSection[] }
+  | { type: "SET_SECTION"; sectionId: string | null; reloadSlots: boolean }
+  | { type: "GO_TO_TIME_SLOT"; depositRequired: boolean }
+  | { type: "GO_TO_DATE_PARTY"; depositRequired: boolean }
   | { type: "SET_SLOTS"; listing: SlotListing }
+  | { type: "SELECT_SLOT"; slot: TimeSlot }
   | { type: "CLOSED_MID_BOOKING"; message: string }
   | { type: "CLOSED_DATES_REQUESTED" }
   | { type: "SET_CLOSED_DATES"; closures: Record<string, string>; through: string }
   | { type: "SET_SLOTS_ERROR"; error: string }
   | { type: "HOLD_START"; slot: TimeSlot }
   | { type: "TABLE_CHOICE_OPEN"; slot: TimeSlot; tables: PublicTableMapTable[]; lostRace: boolean }
-  | { type: "HOLD_SUCCESS"; hold: ReservationHold; slot: TimeSlot }
+  | {
+      type: "HOLD_SUCCESS";
+      hold: ReservationHold;
+      slot: TimeSlot;
+      upgradeFeeCents: number | null;
+      depositRequired: boolean;
+    }
   | { type: "HOLD_ERROR"; error: string }
   | { type: "CONFIRM_START" }
   | { type: "CONFIRM_SUCCESS_NO_DEPOSIT"; reservation: Reservation; manageToken: string | null }
-  | { type: "CONFIRM_SUCCESS_WITH_DEPOSIT"; reservation: Reservation; manageToken: string | null }
+  /** Payment comes before confirmation (ADR-040): the hold is kept while the deposit is taken. */
+  | { type: "GO_TO_PAYMENT"; serverRequiresBaseDeposit: boolean }
+  /** Return from payment to guest details while keeping the hold and details intact, resetting depositRequired to provisional policy. */
+  | { type: "GO_TO_GUEST_DETAILS"; depositRequired: boolean }
+  /** Record the intent clientSecret + type created for a hold so it survives PaymentStep unmount. */
+  | {
+      type: "SET_PAYMENT_INTENT_SECRET";
+      holdId: string;
+      clientSecret: string;
+      intentType?: DepositIntentType;
+    }
+  /** Starting payment extends the hold once; the server answers with its new expiry. */
+  | { type: "HOLD_EXTENDED"; expiresAt: string }
+  | {
+      type: "PAID_CONFIRM_SUCCESS";
+      reservation: Reservation;
+      manageToken: string | null;
+      paymentIntentId: string;
+    }
   | { type: "CONFIRMATION_REVALIDATE_START" }
   | { type: "CONFIRMATION_REFRESHED"; reservation: ManagedReservation }
   | { type: "CONFIRM_ERROR"; error: string }
-  | { type: "DEPOSIT_SUCCESS"; paymentIntentId: string }
   | { type: "EXPIRE_HOLD"; error: string }
   | { type: "RESET"; selectedDate: string; depositRequired: boolean }
   | { type: "SET_DEPOSIT_CONFIG"; config: DepositConfig | null; depositRequired: boolean }
@@ -164,13 +232,38 @@ type BookingFlowAction =
   | { type: "VENUE_CONFIG_FAILED" }
   | { type: "GO_TO_WAITLIST_JOIN" }
   | { type: "WAITLIST_JOINED"; result: WaitlistResult }
+  | { type: "GO_TO_TIME_WAITLIST_JOIN"; slot: TimeWaitlistEligibleSlot }
+  | { type: "TIME_WAITLIST_JOINED"; result: TimeWaitlistJoinResult }
+  | { type: "TIME_WAITLIST_CLAIM_START" }
+  | { type: "TIME_WAITLIST_CLAIM_SUCCESS"; hold: ReservationHold; slot: TimeSlot }
+  | { type: "TIME_WAITLIST_CLAIM_ERROR"; error: string }
+  | { type: "GO_TO_SLOT_ALERT_JOIN" }
+  | { type: "SLOT_ALERT_CREATED"; result: SlotAlertResponse }
+  | {
+      type: "SLOT_ALERT_CLAIM_SUCCESS";
+      hold: ReservationHold;
+      slot: TimeSlot;
+      expiresAt: string;
+    }
+  | { type: "SLOT_ALERT_CLAIM_ERROR"; error: string }
   | { type: "SET_GUEST_DETAILS"; details: GuestDetails };
 
 const INITIAL_DATA: BookingFlowData = {
   selectedDate: null,
   selectedEndDate: null,
   partySize: 2,
+  publicSections: [],
+  selectedSectionId: null,
   slots: [],
+  waitlistTimes: [],
+  selectedWaitlistSlot: null,
+  timeWaitlistResult: null,
+  waitlistClaimLoading: false,
+  waitlistClaimError: null,
+  slotAlertResult: null,
+  slotAlertClaimBanner: null,
+  slotAlertClaimError: null,
+  isClaimedBackfillHold: false,
   selectedSlot: null,
   slotsLoading: false,
   slotsError: null,
@@ -180,6 +273,7 @@ const INITIAL_DATA: BookingFlowData = {
   bookingPaused: null,
   closedMidBooking: null,
   tableChoice: null,
+  selectedTableUpgradeFeeCents: null,
   hold: null,
   holdLoading: false,
   holdError: null,
@@ -190,7 +284,9 @@ const INITIAL_DATA: BookingFlowData = {
   confirmError: null,
   depositConfig: null,
   depositRequired: false,
+  serverRequiresBaseDeposit: false,
   depositPaymentIntentId: null,
+  paymentIntentSecret: null,
   waitlistResult: null,
   venueConfig: null,
   venueConfigSettled: false,
@@ -243,6 +339,23 @@ export function deriveStepKeys(depositRequired: boolean): BookingStep[] {
   return depositRequired ? STEP_KEYS_WITH_DEPOSIT : STEP_KEYS_NO_DEPOSIT;
 }
 
+/** Waits before each confirm attempt after paying, to outlast the webhook that marks the deposit held. */
+const PAYMENT_CONFIRM_DELAYS_MS = [0, 500, 1000, 2000, 3000] as const;
+
+function confirmBody(details: GuestDetails, locale: string, source?: ReservationSource) {
+  const publicSource = source ? PublicReservationSourceSchema.safeParse(source) : null;
+  return {
+    guestName: details.name,
+    guestEmail: details.email || undefined,
+    guestPhone: details.phone || undefined,
+    notes: details.notes || undefined,
+    ...(details.occasion ? { occasion: details.occasion } : {}),
+    ...(details.seatingPreference ? { seatingPreference: details.seatingPreference } : {}),
+    locale,
+    ...(publicSource?.success ? { source: publicSource.data } : {}),
+  };
+}
+
 /** Gate refusal reasons that mean the venue is not open at the chosen time. */
 const CLOSURE_REASONS: ReadonlySet<string> = new Set(["closed", "outside_service"]);
 
@@ -273,6 +386,22 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
     case "SET_PARTY_SIZE":
       return { ...state, data: { ...state.data, partySize: action.size, tableChoice: null } };
 
+    case "SET_PUBLIC_SECTIONS":
+      return { ...state, data: { ...state.data, publicSections: action.sections } };
+
+    case "SET_SECTION":
+      return {
+        ...state,
+        data: {
+          ...state.data,
+          selectedSectionId: action.sectionId,
+          selectedSlot: null,
+          tableChoice: null,
+          holdError: null,
+          ...(action.reloadSlots ? { slotsLoading: true, slotsError: null } : {}),
+        },
+      };
+
     case "GO_TO_TIME_SLOT":
       return {
         step: "time-slot",
@@ -280,11 +409,17 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
           ...state.data,
           selectedSlot: null,
           hold: null,
+          paymentIntentSecret: null,
+          depositRequired: action.depositRequired,
           slotsLoading: true,
           slotsError: null,
           holdError: null,
           closedMidBooking: null,
           tableChoice: null,
+          selectedTableUpgradeFeeCents: null,
+          serverRequiresBaseDeposit: false,
+          slotAlertClaimBanner: null,
+          isClaimedBackfillHold: false,
         },
       };
 
@@ -295,9 +430,17 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
           ...state.data,
           selectedSlot: null,
           slots: [],
+          waitlistTimes: [],
+          selectedWaitlistSlot: null,
           hold: null,
+          paymentIntentSecret: null,
+          depositRequired: action.depositRequired,
           closedMidBooking: null,
           tableChoice: null,
+          selectedTableUpgradeFeeCents: null,
+          serverRequiresBaseDeposit: false,
+          slotAlertClaimBanner: null,
+          isClaimedBackfillHold: false,
         },
       };
 
@@ -314,6 +457,7 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
         data: {
           ...state.data,
           slots: listing.slots,
+          waitlistTimes: listing.waitlistTimes ?? [],
           closures,
           bookingPaused: listing.bookingPaused ?? null,
           slotsLoading: false,
@@ -321,6 +465,9 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
         },
       };
     }
+
+    case "SELECT_SLOT":
+      return { ...state, data: { ...state.data, selectedSlot: action.slot } };
 
     case "CLOSED_DATES_REQUESTED":
       // A new (wider) window is loading: the weekly fallback covers it until it lands.
@@ -347,6 +494,7 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
         data: {
           ...state.data,
           hold: null,
+          paymentIntentSecret: null,
           selectedSlot: null,
           confirmLoading: false,
           confirmError: null,
@@ -376,10 +524,16 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
         data: {
           ...state.data,
           hold: action.hold,
+          paymentIntentSecret: null,
           selectedSlot: action.slot,
           holdLoading: false,
           holdError: null,
           tableChoice: null,
+          selectedTableUpgradeFeeCents: action.upgradeFeeCents,
+          depositRequired: action.depositRequired,
+          serverRequiresBaseDeposit: false,
+          slotAlertClaimBanner: null,
+          isClaimedBackfillHold: false,
         },
       };
 
@@ -416,29 +570,79 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
           // a hold that no longer protects anything — payment and confirmation
           // both come after creation.
           hold: null,
+          paymentIntentSecret: null,
           reservation: action.reservation,
           manageToken: action.manageToken,
           confirmLoading: false,
           confirmError: null,
           depositRequired: false,
+          serverRequiresBaseDeposit: false,
+          slotAlertClaimBanner: null,
+          isClaimedBackfillHold: false,
         },
       };
 
-    case "CONFIRM_SUCCESS_WITH_DEPOSIT":
+    case "GO_TO_PAYMENT":
+      // The hold stays: it is what keeps the table while the guest pays (ADR-040).
       return {
         step: "payment",
         data: {
           ...state.data,
-          // The server turned the hold into this reservation, so it is consumed:
-          // clearing it keeps the expiry timer (and onHoldChange) from acting on
-          // a hold that no longer protects anything — payment and confirmation
-          // both come after creation.
-          hold: null,
-          reservation: action.reservation,
-          manageToken: action.manageToken,
           confirmLoading: false,
           confirmError: null,
           depositRequired: true,
+          serverRequiresBaseDeposit: action.serverRequiresBaseDeposit,
+        },
+      };
+
+    case "GO_TO_GUEST_DETAILS":
+      return {
+        step: "guest-details",
+        data: {
+          ...state.data,
+          confirmLoading: false,
+          confirmError: null,
+          depositRequired: action.depositRequired,
+          serverRequiresBaseDeposit: false,
+        },
+      };
+
+    case "SET_PAYMENT_INTENT_SECRET":
+      return {
+        ...state,
+        data: {
+          ...state.data,
+          paymentIntentSecret: {
+            holdId: action.holdId,
+            clientSecret: action.clientSecret,
+            ...(action.intentType ? { intentType: action.intentType } : {}),
+          },
+        },
+      };
+
+    case "HOLD_EXTENDED":
+      if (!state.data.hold) return state;
+      return {
+        ...state,
+        data: { ...state.data, hold: { ...state.data.hold, expiresAt: action.expiresAt } },
+      };
+
+    case "PAID_CONFIRM_SUCCESS":
+      return {
+        step: "confirmation",
+        data: {
+          ...state.data,
+          // The server turned the paid hold into this reservation, so the hold is consumed.
+          hold: null,
+          paymentIntentSecret: null,
+          reservation: action.reservation,
+          manageToken: action.manageToken,
+          depositPaymentIntentId: action.paymentIntentId,
+          confirmLoading: false,
+          confirmError: null,
+          depositRequired: true,
+          slotAlertClaimBanner: null,
+          isClaimedBackfillHold: false,
         },
       };
 
@@ -446,12 +650,6 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
       return {
         ...state,
         data: { ...state.data, confirmError: action.error, confirmLoading: false },
-      };
-
-    case "DEPOSIT_SUCCESS":
-      return {
-        step: "confirmation",
-        data: { ...state.data, depositPaymentIntentId: action.paymentIntentId },
       };
 
     case "CONFIRMATION_REVALIDATE_START":
@@ -491,7 +689,12 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
         data: {
           ...state.data,
           hold: null,
+          paymentIntentSecret: null,
           holdError: action.error,
+          selectedTableUpgradeFeeCents: null,
+          serverRequiresBaseDeposit: false,
+          slotAlertClaimBanner: null,
+          isClaimedBackfillHold: false,
           slotsLoading: true,
         },
       };
@@ -511,6 +714,7 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
           depositConfig: state.data.depositConfig,
           venueConfig: state.data.venueConfig,
           venueConfigSettled: state.data.venueConfigSettled,
+          publicSections: state.data.publicSections,
           closures: state.data.closures,
           closedDatesLoaded: state.data.closedDatesLoaded,
           closedDatesCoverageEnd: state.data.closedDatesCoverageEnd,
@@ -551,6 +755,91 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
         data: { ...state.data, waitlistResult: action.result },
       };
 
+    case "GO_TO_TIME_WAITLIST_JOIN":
+      return {
+        step: "time-waitlist-join",
+        data: { ...state.data, selectedWaitlistSlot: action.slot },
+      };
+
+    case "TIME_WAITLIST_JOINED":
+      return {
+        step: "time-waitlist-status",
+        data: { ...state.data, timeWaitlistResult: action.result, waitlistClaimError: null },
+      };
+
+    case "TIME_WAITLIST_CLAIM_START":
+      return {
+        ...state,
+        data: { ...state.data, waitlistClaimLoading: true, waitlistClaimError: null },
+      };
+
+    case "TIME_WAITLIST_CLAIM_SUCCESS":
+      return {
+        step: "guest-details",
+        data: {
+          ...state.data,
+          selectedDate: action.hold.date,
+          partySize: action.hold.partySize,
+          hold: action.hold,
+          paymentIntentSecret: null,
+          selectedSlot: action.slot,
+          holdLoading: false,
+          holdError: null,
+          tableChoice: null,
+          waitlistClaimLoading: false,
+          waitlistClaimError: null,
+          slotAlertClaimBanner: null,
+          isClaimedBackfillHold: false,
+        },
+      };
+
+    case "TIME_WAITLIST_CLAIM_ERROR":
+      return {
+        ...state,
+        data: { ...state.data, waitlistClaimLoading: false, waitlistClaimError: action.error },
+      };
+
+    case "GO_TO_SLOT_ALERT_JOIN":
+      return { ...state, step: "slot-alert-join" };
+
+    case "SLOT_ALERT_CREATED":
+      return {
+        step: "slot-alert-confirmation",
+        data: { ...state.data, slotAlertResult: action.result },
+      };
+
+    case "SLOT_ALERT_CLAIM_SUCCESS":
+      return {
+        step: "guest-details",
+        data: {
+          ...state.data,
+          selectedDate: action.hold.date,
+          partySize: action.hold.partySize,
+          hold: action.hold,
+          selectedSlot: action.slot,
+          holdLoading: false,
+          holdError: null,
+          tableChoice: null,
+          slotAlertClaimBanner: {
+            date: action.hold.date,
+            partySize: action.hold.partySize,
+            expiresAt: action.expiresAt,
+          },
+          slotAlertClaimError: null,
+          isClaimedBackfillHold: true,
+        },
+      };
+
+    case "SLOT_ALERT_CLAIM_ERROR":
+      return {
+        ...state,
+        data: {
+          ...state.data,
+          slotAlertClaimBanner: null,
+          slotAlertClaimError: action.error,
+        },
+      };
+
     case "SET_GUEST_DETAILS":
       return {
         ...state,
@@ -566,16 +855,33 @@ export interface BookingFlowActions {
   setSelectedDate: (date: string | null) => void;
   setSelectedEndDate: (date: string | null) => void;
   setPartySize: (size: number) => void;
+  /** Choose a seating section (or null for "Any section") and refresh slots (#10485). */
+  setSelectedSectionId: (sectionId: string | null) => void;
   goToTimeSlot: () => void;
   goToDateParty: () => void;
+  goToGuestDetails: () => void;
   selectSlotAndHold: (slot: TimeSlot) => Promise<void>;
   /** Hold the table picked on the Choose Your Table step; `null` is "Any table". */
   chooseTable: (tableId: string | null) => Promise<void>;
   confirmReservation: (details: GuestDetails) => Promise<void>;
-  handleDepositSuccess: (paymentIntentId: string) => void;
+  /** The card is authorised: confirm the held booking, waiting out the webhook if it is slow. */
+  handleDepositSuccess: (paymentIntentId: string) => Promise<void>;
+  /** The payment step started a payment, which extended the hold once to `expiresAt`. */
+  handleHoldExtended: (expiresAt: string) => void;
+  /** Record the intent clientSecret + type created for a hold so it survives step navigation. */
+  setPaymentIntentSecret: (
+    holdId: string,
+    clientSecret: string,
+    intentType?: DepositIntentType
+  ) => void;
   resetFlow: () => void;
   goToWaitlistJoin: () => void;
   handleWaitlistJoined: (result: WaitlistResult) => void;
+  goToTimeWaitlistJoin: (slot: TimeWaitlistEligibleSlot) => void;
+  handleTimeWaitlistJoined: (result: TimeWaitlistJoinResult) => void;
+  claimTimeWaitlist: (claimToken: string) => Promise<void>;
+  goToSlotAlertJoin: () => void;
+  handleSlotAlertCreated: (result: SlotAlertResponse) => void;
   setGuestDetails: (details: GuestDetails) => void;
 }
 
@@ -625,10 +931,27 @@ export interface UseBookingFlowDeps {
   venueTimezone?: string;
   /** An explicit last bookable date (YYYY-MM-DD); wins over the venue's `maxAdvanceBooking`. */
   maxDate?: string;
+  /** The venue's phone number, shown when a deposit is owed but cannot be taken online. */
+  venuePhone?: string;
   /** Extra days a verified member may book beyond the public window (#9627). */
   memberLeadDays?: number;
   /** The date and party size to start from, e.g. those of a booking being changed. Read once. */
   initialDraft?: { date: string; partySize: number };
+  /** Optional prefill handed off from the read-only Guest Concierge Bot (#12949). */
+  prefill?: {
+    key: string;
+    date: string;
+    partySize: number;
+    timeSlot?: string;
+    sectionId?: string | null;
+    tableId?: string | null;
+  } | null;
+  /** One-shot claim token from a time-based waitlist SMS offer link (`?waitlistClaim=...`, ADR-042). */
+  waitlistClaimToken?: string;
+  /** Booking channel attribution resolved from `?src=` / `?source=` (#12879). */
+  bookingSource?: ReservationSource;
+  /** One-shot claim token from a cancellation backfill alert link (`?claim=...`, #12877). */
+  slotAlertClaimToken?: string;
 }
 
 export function useBookingFlow({
@@ -636,10 +959,15 @@ export function useBookingFlow({
   venueSlug,
   stripePublishableKey,
   onHoldChange,
+  venuePhone,
   venueTimezone,
   maxDate,
   memberLeadDays = 0,
   initialDraft,
+  prefill,
+  waitlistClaimToken,
+  bookingSource,
+  slotAlertClaimToken,
 }: UseBookingFlowDeps): BookingFlowResult {
   const [flowState, dispatch] = useReducer(
     reducer,
@@ -662,6 +990,8 @@ export function useBookingFlow({
   // Bumped when the guest leaves the confirmation for a new booking, so a
   // manage-token refetch that resolves afterwards cannot restore it.
   const refreshGenerationRef = useRef(0);
+  // Bumped on every slot fetch so rapid section switches never paint stale times.
+  const slotsGenerationRef = useRef(0);
   const flowRef = useRef(flowState);
   useEffect(() => {
     flowRef.current = flowState;
@@ -694,18 +1024,47 @@ export function useBookingFlow({
   // tokenless, so the staff /api/v1/availability route would 401 every guest.
   // goToTimeSlot reports the missing-slug dead end before calling this, so the
   // slug guard is just for the type.
-  const fetchSlots = useCallback(async (): Promise<SlotListing> => {
-    if (!flowState.data.selectedDate || !venueSlug) return { slots: [] };
-    const response = await api.availability.getPublicAvailability(venueSlug, {
-      date: flowState.data.selectedDate,
-      partySize: flowState.data.partySize,
-    });
-    return {
-      slots: response.data.filter((slot) => slot.available),
-      closure: response.closure,
-      bookingPaused: response.bookingPaused,
-    };
-  }, [api, venueSlug, flowState.data.selectedDate, flowState.data.partySize]);
+  const fetchSlots = useCallback(
+    async (sectionIdOverride?: string | null): Promise<SlotListing> => {
+      if (!flowState.data.selectedDate || !venueSlug) return { slots: [] };
+      const sectionId =
+        sectionIdOverride !== undefined
+          ? sectionIdOverride
+          : flowRef.current.data.selectedSectionId;
+      const response = await api.availability.getPublicAvailability(venueSlug, {
+        date: flowState.data.selectedDate,
+        partySize: flowState.data.partySize,
+        ...(sectionId ? { sectionId } : {}),
+      });
+      return {
+        slots: [...response.data, ...(response.offers ?? [])].filter((slot) => slot.available),
+        closure: response.closure,
+        bookingPaused: response.bookingPaused,
+        waitlistTimes: response.waitlistTimes,
+      };
+    },
+    [api, venueSlug, flowState.data.selectedDate, flowState.data.partySize]
+  );
+
+  const setSelectedSectionId = useCallback(
+    (sectionId: string | null) => {
+      const shouldReload =
+        flowRef.current.step === "time-slot" && Boolean(venueSlug && flowState.data.selectedDate);
+      dispatch({ type: "SET_SECTION", sectionId, reloadSlots: shouldReload });
+      if (!shouldReload) return;
+      const generation = ++slotsGenerationRef.current;
+      fetchSlots(sectionId)
+        .then((listing) => {
+          if (slotsGenerationRef.current !== generation) return;
+          dispatch({ type: "SET_SLOTS", listing });
+        })
+        .catch((err: unknown) => {
+          if (slotsGenerationRef.current !== generation) return;
+          dispatch({ type: "SET_SLOTS_ERROR", error: describeApiError(err, i18n.t).detail });
+        });
+    },
+    [venueSlug, flowState.data.selectedDate, fetchSlots, i18n]
+  );
 
   // Release a hold by ID — errors are ignored, the hold expires anyway.
   // Goes through the slug-scoped public route (#4487); a hold can only exist
@@ -766,6 +1125,22 @@ export function useBookingFlow({
     void fetchDepositConfig();
   }, [venueSlug, stripePublishableKey, api]);
 
+  // Fetch guest-selectable sections once when venueSlug is present (#10485).
+  // Non-fatal: a failure leaves the selector hidden ("Any section").
+  useEffect(() => {
+    if (!venueSlug || typeof api.availability.getPublicSections !== "function") return;
+    let cancelled = false;
+    api.availability
+      .getPublicSections(venueSlug)
+      .then((sections) => {
+        if (!cancelled) dispatch({ type: "SET_PUBLIC_SECTIONS", sections });
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [api, venueSlug]);
+
   // Closed dates for the booking window, fetched once so the calendar can
   // disable and name them before a guest picks one. A failure is non-fatal:
   // `closedDatesLoaded` stays false, so the calendar keeps disabling the
@@ -798,28 +1173,154 @@ export function useBookingFlow({
 
   const goToTimeSlot = useCallback(() => {
     const holdId = flowState.data.hold?.id;
-    if (holdId) {
+    // Do not release a pre-held claimed backfill hold if the guest steps back;
+    // it remains bound to their 15-minute claim window until confirmed or expired (#12877).
+    if (holdId && !flowState.data.isClaimedBackfillHold) {
       void releaseHold(holdId);
     }
-    dispatch({ type: "GO_TO_TIME_SLOT" });
+    dispatch({
+      type: "GO_TO_TIME_SLOT",
+      depositRequired: provisionalDepositRequired(
+        flowState.data.depositConfig,
+        venueSlug,
+        stripePublishableKey
+      ),
+    });
     if (!venueSlug) {
       dispatch({ type: "SET_SLOTS_ERROR", error: i18n.t("bookingWidget.errors.missingVenueSlug") });
       return;
     }
+    const generation = ++slotsGenerationRef.current;
     fetchSlots()
-      .then((listing) => dispatch({ type: "SET_SLOTS", listing }))
+      .then((listing) => {
+        if (slotsGenerationRef.current !== generation) return;
+        dispatch({ type: "SET_SLOTS", listing });
+      })
       .catch((err: unknown) => {
+        if (slotsGenerationRef.current !== generation) return;
         dispatch({ type: "SET_SLOTS_ERROR", error: describeApiError(err, i18n.t).detail });
       });
-  }, [flowState.data.hold, releaseHold, fetchSlots, venueSlug, i18n]);
+  }, [
+    flowState.data.hold,
+    flowState.data.isClaimedBackfillHold,
+    flowState.data.depositConfig,
+    releaseHold,
+    fetchSlots,
+    venueSlug,
+    stripePublishableKey,
+    i18n,
+  ]);
+
+  const appliedPrefillRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!prefill || appliedPrefillRef.current === prefill.key) return;
+    if (flowRef.current.data.isClaimedBackfillHold) return;
+    appliedPrefillRef.current = prefill.key;
+    const holdId = flowRef.current.data.hold?.id;
+    if (holdId && !flowRef.current.data.isClaimedBackfillHold) {
+      void releaseHold(holdId);
+    }
+    dispatch({ type: "SET_DATE", date: prefill.date });
+    dispatch({ type: "SET_PARTY_SIZE", size: prefill.partySize });
+    if (prefill.sectionId !== undefined) {
+      dispatch({ type: "SET_SECTION", sectionId: prefill.sectionId, reloadSlots: false });
+    }
+    dispatch({
+      type: "GO_TO_TIME_SLOT",
+      depositRequired: provisionalDepositRequired(
+        flowRef.current.data.depositConfig,
+        venueSlug,
+        stripePublishableKey
+      ),
+    });
+    if (!venueSlug) return;
+    const generation = ++slotsGenerationRef.current;
+    api.availability
+      .getPublicAvailability(venueSlug, {
+        date: prefill.date,
+        partySize: prefill.partySize,
+        ...(prefill.sectionId ? { sectionId: prefill.sectionId } : {}),
+      })
+      .then((response) => {
+        if (slotsGenerationRef.current !== generation) return;
+        const slots = [...response.data, ...(response.offers ?? [])].filter(
+          (slot) => slot.available
+        );
+        dispatch({
+          type: "SET_SLOTS",
+          listing: {
+            slots,
+            closure: response.closure,
+            bookingPaused: response.bookingPaused,
+            waitlistTimes: response.waitlistTimes,
+          },
+        });
+        if (prefill.timeSlot) {
+          const target = prefill.timeSlot;
+          const targetTime =
+            /T(\d{2}:\d{2})/.exec(target)?.[1] ?? (/^\d{2}:\d{2}$/.test(target) ? target : null);
+          const matched =
+            slots.find((slot) => slot.time === target) ??
+            (targetTime
+              ? slots.find((slot) => {
+                  const slotTime = /T(\d{2}:\d{2})/.exec(slot.time)?.[1] ?? slot.time.slice(0, 5);
+                  return slotTime === targetTime;
+                })
+              : undefined);
+          if (matched) dispatch({ type: "SELECT_SLOT", slot: matched });
+        }
+      })
+      .catch((err: unknown) => {
+        if (slotsGenerationRef.current !== generation) return;
+        dispatch({ type: "SET_SLOTS_ERROR", error: describeApiError(err, i18n.t).detail });
+      });
+  }, [prefill, api, venueSlug, stripePublishableKey, releaseHold, i18n]);
 
   const goToDateParty = useCallback(() => {
     const holdId = flowState.data.hold?.id;
-    if (holdId) {
+    if (holdId && !flowState.data.isClaimedBackfillHold) {
       void releaseHold(holdId);
     }
-    dispatch({ type: "GO_TO_DATE_PARTY" });
-  }, [flowState.data.hold, releaseHold]);
+    dispatch({
+      type: "GO_TO_DATE_PARTY",
+      depositRequired: provisionalDepositRequired(
+        flowState.data.depositConfig,
+        venueSlug,
+        stripePublishableKey
+      ),
+    });
+  }, [
+    flowState.data.hold,
+    flowState.data.isClaimedBackfillHold,
+    flowState.data.depositConfig,
+    releaseHold,
+    venueSlug,
+    stripePublishableKey,
+  ]);
+
+  const goToGuestDetails = useCallback(() => {
+    dispatch({
+      type: "GO_TO_GUEST_DETAILS",
+      depositRequired: provisionalDepositRequired(
+        flowState.data.depositConfig,
+        venueSlug,
+        stripePublishableKey,
+        flowState.data.selectedTableUpgradeFeeCents
+      ),
+    });
+  }, [
+    flowState.data.depositConfig,
+    flowState.data.selectedTableUpgradeFeeCents,
+    venueSlug,
+    stripePublishableKey,
+  ]);
+
+  const setPaymentIntentSecret = useCallback(
+    (holdId: string, clientSecret: string, intentType?: DepositIntentType) => {
+      dispatch({ type: "SET_PAYMENT_INTENT_SECRET", holdId, clientSecret, intentType });
+    },
+    []
+  );
 
   /** The venue's free tables that fit the party for `slot`; null when the step should be skipped. */
   const fetchTableChoices = useCallback(
@@ -841,7 +1342,11 @@ export function useBookingFlow({
   );
 
   const holdSlot = useCallback(
-    async (slot: TimeSlot, tableId?: string): Promise<void> => {
+    async (
+      slot: TimeSlot,
+      tableId?: string,
+      upgradeFeeCents: number | null = null
+    ): Promise<void> => {
       if (!flowState.data.selectedDate) return;
       dispatch({ type: "HOLD_START", slot });
       if (!venueSlug) {
@@ -852,13 +1357,24 @@ export function useBookingFlow({
         // Slug-scoped public route (#4487): the server resolves the venue from
         // the slug and derives the hold's end time and duration from the
         // venue's own settings, so neither is sent from here.
+        const sectionId = flowRef.current.data.selectedSectionId;
         const { hold } = await api.holds.createForVenue(venueSlug, {
           date: flowState.data.selectedDate,
           startTime: slot.time,
+          ...(slot.experience
+            ? { experienceId: slot.experience.id, acceptedDeparture: slot.experience.end }
+            : {}),
           partySize: flowState.data.partySize,
           ...(tableId ? { tableId } : {}),
+          ...(sectionId ? { sectionId } : {}),
         });
-        dispatch({ type: "HOLD_SUCCESS", hold, slot });
+        const depositRequired = provisionalDepositRequired(
+          flowRef.current.data.depositConfig,
+          venueSlug,
+          stripePublishableKey,
+          upgradeFeeCents
+        );
+        dispatch({ type: "HOLD_SUCCESS", hold, slot, upgradeFeeCents, depositRequired });
       } catch (err) {
         if (tableId && err instanceof ApiClientError && err.statusCode === 409) {
           // Someone took that table first: refresh the map and let the guest pick again.
@@ -871,13 +1387,22 @@ export function useBookingFlow({
         dispatch({ type: "HOLD_ERROR", error: describeApiError(err, i18n.t).detail });
       }
     },
-    [api, venueSlug, flowState.data.selectedDate, flowState.data.partySize, i18n, fetchTableChoices]
+    [
+      api,
+      venueSlug,
+      stripePublishableKey,
+      flowState.data.selectedDate,
+      flowState.data.partySize,
+      i18n,
+      fetchTableChoices,
+    ]
   );
 
   const selectSlotAndHold = useCallback(
     async (slot: TimeSlot): Promise<void> => {
       if (!flowState.data.selectedDate) return;
       dispatch({ type: "HOLD_START", slot });
+      if (slot.experience) return holdSlot(slot);
       const tables = await fetchTableChoices(slot);
       const partySize = flowState.data.partySize;
       if (tables?.some((table) => table.available && table.capacity >= partySize)) {
@@ -893,66 +1418,88 @@ export function useBookingFlow({
     async (tableId: string | null): Promise<void> => {
       const choice = flowState.data.tableChoice;
       if (!choice) return;
-      await holdSlot(choice.slot, tableId ?? undefined);
+      const chosen = tableId ? choice.tables.find((table) => table.id === tableId) : undefined;
+      const upgradeFeeCents =
+        chosen?.upgradeFeeCents && chosen.upgradeFeeCents > 0 ? chosen.upgradeFeeCents : null;
+      await holdSlot(choice.slot, tableId ?? undefined, upgradeFeeCents);
     },
     [flowState.data.tableChoice, holdSlot]
   );
+
+  /** The hold ran out while the guest was deciding or paying: end the flow, show fresh times. */
+  const endExpiredHold = useCallback(() => {
+    dispatch({ type: "EXPIRE_HOLD", error: i18n.t("bookingWidget.errors.holdExpired") });
+    fetchSlots()
+      .then((listing) => dispatch({ type: "SET_SLOTS", listing }))
+      .catch(() =>
+        dispatch({ type: "SET_SLOTS_ERROR", error: i18n.t("bookingWidget.errors.reloadFailed") })
+      );
+  }, [fetchSlots, i18n]);
 
   const confirmReservation = useCallback(
     async (details: GuestDetails): Promise<void> => {
       // A hold can only exist when venueSlug is set (selectSlotAndHold refuses
       // otherwise), so the slug guard here is just for the type.
       if (!flowState.data.hold || !venueSlug) return;
+      const holdId = flowState.data.hold.id;
+
+      // Payment comes before confirmation (ADR-040). When the venue's own policy already says a
+      // deposit is due (or a paid table upgrade was chosen), take it on the hold: nothing is
+      // confirmed until it is authorised.
+      if (flowState.data.depositRequired) {
+        dispatch({ type: "SET_GUEST_DETAILS", details });
+        dispatch({ type: "GO_TO_PAYMENT", serverRequiresBaseDeposit: false });
+        return;
+      }
 
       dispatch({ type: "CONFIRM_START" });
       try {
-        const { reservation, manageToken, depositRequired } = await api.holds.confirmForVenue(
+        const { reservation, manageToken } = await api.holds.confirmForVenue(
           venueSlug,
-          flowState.data.hold.id,
-          {
-            guestName: details.name,
-            guestEmail: details.email || undefined,
-            guestPhone: details.phone || undefined,
-            notes: details.notes || undefined,
-            locale: i18n.language,
-          }
+          holdId,
+          confirmBody(details, i18n.language, bookingSource)
         );
-        // The server decides, from the contact just submitted, whether this
-        // booking needs a deposit (a guest the venue requires one from
-        // included); the widget never asks beforehand.
-        const depositConfig = effectiveDepositPolicy({
-          depositConfig: flowState.data.depositConfig,
-          venueSlug,
-          stripePublishableKey,
-          serverRequiresDeposit: depositRequired,
+        dispatch({
+          type: "CONFIRM_SUCCESS_NO_DEPOSIT",
+          reservation,
+          manageToken: manageToken ?? null,
         });
-        // `depositConfig` is the resolved output of effectiveDepositPolicy —
-        // per its contract, a non-null result (which may itself carry
-        // `enabled: false` on the risky-guest override path) means a deposit
-        // is required. Checking `.enabled` here would silently drop that
-        // override.
-        if (depositConfig) {
-          dispatch({
-            type: "CONFIRM_SUCCESS_WITH_DEPOSIT",
-            reservation,
-            manageToken: manageToken ?? null,
-          });
-        } else {
-          dispatch({
-            type: "CONFIRM_SUCCESS_NO_DEPOSIT",
-            reservation,
-            manageToken: manageToken ?? null,
-          });
-        }
       } catch (err) {
+        // The server's verdict, from the contact just submitted (a guest the venue requires a
+        // deposit from included): 402 says a deposit is owed and not yet authorised.
+        if (err instanceof ApiClientError && err.statusCode === 402) {
+          const canPay =
+            effectiveDepositPolicy({
+              depositConfig: flowState.data.depositConfig,
+              venueSlug,
+              stripePublishableKey,
+              serverRequiresDeposit: true,
+              tableUpgradeFeeCents: flowState.data.selectedTableUpgradeFeeCents,
+              partySize: flowState.data.partySize,
+              currency: flowState.data.venueConfig?.currencyCode,
+            }) !== null;
+          if (!canPay) {
+            // Owed but payments are not set up for this widget: refuse online, offer the phone.
+            dispatch({
+              type: "CONFIRM_ERROR",
+              error: venuePhone
+                ? i18n.t("bookingWidget.errors.paymentUnavailableCall", { phone: venuePhone })
+                : i18n.t("bookingWidget.errors.paymentUnavailable"),
+            });
+            return;
+          }
+          dispatch({ type: "SET_GUEST_DETAILS", details });
+          dispatch({ type: "GO_TO_PAYMENT", serverRequiresBaseDeposit: true });
+          return;
+        }
         const closure = outsideAvailabilityMessage(err);
         if (closure === null) {
           dispatch({ type: "CONFIRM_ERROR", error: describeApiError(err, i18n.t).detail });
           return;
         }
-        // A closure saved after the hold was made (ux.md F9.5): the hold is
-        // dead, so release it and show what is still open that day.
-        void releaseHold(flowState.data.hold.id);
+        // A closure saved after the hold was made (ux.md F9.5): the hold is dead, so release it
+        // and show what is still open that day.
+        void releaseHold(holdId);
         dispatch({ type: "CLOSED_MID_BOOKING", message: closure });
         fetchSlots()
           .then((listing) => dispatch({ type: "SET_SLOTS", listing }))
@@ -971,14 +1518,62 @@ export function useBookingFlow({
       i18n,
       flowState.data.hold,
       flowState.data.depositConfig,
+      flowState.data.depositRequired,
+      flowState.data.selectedTableUpgradeFeeCents,
+      flowState.data.partySize,
+      flowState.data.venueConfig?.currencyCode,
       venueSlug,
       stripePublishableKey,
+      venuePhone,
+      bookingSource,
     ]
   );
 
-  const handleDepositSuccess = useCallback((paymentIntentId: string) => {
-    dispatch({ type: "DEPOSIT_SUCCESS", paymentIntentId });
+  const handleHoldExtended = useCallback((expiresAt: string) => {
+    dispatch({ type: "HOLD_EXTENDED", expiresAt });
   }, []);
+
+  // The card is authorised (ADR-040): confirm the held booking. Stripe answers the guest's browser
+  // before its webhook marks the deposit held, so a 402 right after paying is retried briefly.
+  const handleDepositSuccess = useCallback(
+    async (paymentIntentId: string): Promise<void> => {
+      const { hold, guestDetails: details } = flowRef.current.data;
+      if (!hold || !venueSlug) return;
+
+      dispatch({ type: "CONFIRM_START" });
+      for (const delayMs of PAYMENT_CONFIRM_DELAYS_MS) {
+        if (delayMs > 0) await new Promise((resolve) => setTimeout(resolve, delayMs));
+        try {
+          const { reservation, manageToken } = await api.holds.confirmForVenue(
+            venueSlug,
+            hold.id,
+            confirmBody(details, i18n.language, bookingSource)
+          );
+          dispatch({
+            type: "PAID_CONFIRM_SUCCESS",
+            reservation,
+            manageToken: manageToken ?? null,
+            paymentIntentId,
+          });
+          return;
+        } catch (err) {
+          if (err instanceof ApiClientError && err.statusCode === 402) continue;
+          if (err instanceof ApiClientError && err.statusCode === 410) {
+            // The hold ran out before the booking could confirm: the server voided the payment.
+            endExpiredHold();
+            return;
+          }
+          dispatch({ type: "CONFIRM_ERROR", error: describeApiError(err, i18n.t).detail });
+          return;
+        }
+      }
+      dispatch({
+        type: "CONFIRM_ERROR",
+        error: i18n.t("bookingWidget.errors.paymentNotConfirmed"),
+      });
+    },
+    [api, venueSlug, i18n, endExpiredHold, bookingSource]
+  );
 
   const resetFlow = useCallback(() => {
     // A refetch started by Back must not paint over a booking the guest already restarted.
@@ -1002,6 +1597,86 @@ export function useBookingFlow({
     dispatch({ type: "WAITLIST_JOINED", result });
   }, []);
 
+  const goToTimeWaitlistJoin = useCallback((slot: TimeWaitlistEligibleSlot) => {
+    dispatch({ type: "GO_TO_TIME_WAITLIST_JOIN", slot });
+  }, []);
+
+  const handleTimeWaitlistJoined = useCallback((result: TimeWaitlistJoinResult) => {
+    dispatch({ type: "TIME_WAITLIST_JOINED", result });
+  }, []);
+
+  const claimTimeWaitlist = useCallback(
+    async (claimToken: string): Promise<void> => {
+      if (!venueSlug) {
+        dispatch({ type: "TIME_WAITLIST_CLAIM_ERROR", error: MISSING_VENUE_SLUG_ERROR });
+        return;
+      }
+      dispatch({ type: "TIME_WAITLIST_CLAIM_START" });
+      try {
+        const { hold, sessionId } = await api.publicVenue.claimTimeWaitlist(venueSlug, claimToken);
+        api.holds.setSessionId?.(sessionId);
+        dispatch({
+          type: "TIME_WAITLIST_CLAIM_SUCCESS",
+          hold,
+          slot: { time: hold.startTime, available: true },
+        });
+      } catch (err) {
+        dispatch({
+          type: "TIME_WAITLIST_CLAIM_ERROR",
+          error: describeApiError(err, i18n.t).detail,
+        });
+      }
+    },
+    [api, venueSlug, i18n]
+  );
+
+  // Claim a `?waitlistClaim=` token from an SMS offer link once on arrival.
+  const claimedTokenRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!waitlistClaimToken || !venueSlug) return;
+    if (claimedTokenRef.current === waitlistClaimToken) return;
+    claimedTokenRef.current = waitlistClaimToken;
+    void claimTimeWaitlist(waitlistClaimToken);
+  }, [waitlistClaimToken, venueSlug, claimTimeWaitlist]);
+
+  const goToSlotAlertJoin = useCallback(() => {
+    dispatch({ type: "GO_TO_SLOT_ALERT_JOIN" });
+  }, []);
+
+  const handleSlotAlertCreated = useCallback((result: SlotAlertResponse) => {
+    dispatch({ type: "SLOT_ALERT_CREATED", result });
+  }, []);
+
+  // Hydrate a `?claim=` token from a cancellation backfill alert link once on arrival (#12877).
+  const hydratedClaimTokenRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!slotAlertClaimToken || !venueSlug) return;
+    if (hydratedClaimTokenRef.current === slotAlertClaimToken) return;
+    hydratedClaimTokenRef.current = slotAlertClaimToken;
+    void api.publicVenue
+      .claimSlotAlert(venueSlug, slotAlertClaimToken)
+      .then((claim) => {
+        api.holds.setSessionId?.(claim.sessionId);
+        dispatch({
+          type: "SLOT_ALERT_CLAIM_SUCCESS",
+          hold: claim.hold,
+          slot: { time: claim.hold.startTime, available: true },
+          expiresAt: claim.expiresAt,
+        });
+      })
+      .catch((err: unknown) => {
+        const isExpiredOrGone =
+          err instanceof ApiClientError &&
+          (err.statusCode === 410 || err.statusCode === 404 || err.statusCode === 409);
+        dispatch({
+          type: "SLOT_ALERT_CLAIM_ERROR",
+          error: isExpiredOrGone
+            ? i18n.t("bookingWidget.slotAlert.claimExpiredBody")
+            : describeApiError(err, i18n.t).detail,
+        });
+      });
+  }, [slotAlertClaimToken, venueSlug, api, i18n]);
+
   const setGuestDetails = useCallback((details: GuestDetails) => {
     dispatch({ type: "SET_GUEST_DETAILS", details });
   }, []);
@@ -1014,26 +1689,19 @@ export function useBookingFlow({
     const capturedHold = flowState.data.hold;
 
     const interval = setInterval(() => {
-      if (new Date() >= new Date(capturedHold.expiresAt)) {
-        dispatch({ type: "EXPIRE_HOLD", error: i18n.t("bookingWidget.errors.holdExpired") });
-        fetchSlots()
-          .then((listing) => dispatch({ type: "SET_SLOTS", listing }))
-          .catch(() =>
-            dispatch({
-              type: "SET_SLOTS_ERROR",
-              error: i18n.t("bookingWidget.errors.reloadFailed"),
-            })
-          );
-      }
+      if (new Date() >= new Date(capturedHold.expiresAt)) endExpiredHold();
     }, 1000);
 
     return () => clearInterval(interval);
-  }, [flowState.data.hold, fetchSlots, i18n]);
+  }, [flowState.data.hold, endExpiredHold]);
 
   // Notifies onHoldChange whenever the "releasable" hold changes. The reducer
   // clears `data.hold` once it becomes a reservation, so any hold left is
-  // still releasable.
-  const activeHoldId = flowState.data.hold?.id ?? null;
+  // still releasable — EXCEPT a pre-held cancellation backfill claim hold (#12877),
+  // which must survive a mobile tab switch or page refresh for its 15-minute window.
+  const activeHoldId = flowState.data.isClaimedBackfillHold
+    ? null
+    : (flowState.data.hold?.id ?? null);
   useEffect(() => {
     onHoldChangeRef.current?.(
       activeHoldId ? { holdId: activeHoldId, sessionId: api.holds.getSessionId() } : null
@@ -1115,15 +1783,24 @@ export function useBookingFlow({
       setSelectedDate,
       setSelectedEndDate,
       setPartySize,
+      setSelectedSectionId,
       goToTimeSlot,
       goToDateParty,
+      goToGuestDetails,
       selectSlotAndHold,
       chooseTable,
       confirmReservation,
       handleDepositSuccess,
+      handleHoldExtended,
+      setPaymentIntentSecret,
       resetFlow,
       goToWaitlistJoin,
       handleWaitlistJoined,
+      goToTimeWaitlistJoin,
+      handleTimeWaitlistJoined,
+      claimTimeWaitlist,
+      goToSlotAlertJoin,
+      handleSlotAlertCreated,
       setGuestDetails,
     },
   };

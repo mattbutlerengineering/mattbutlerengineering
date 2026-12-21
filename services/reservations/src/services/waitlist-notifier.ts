@@ -1,5 +1,7 @@
-import { JOB_TYPES } from "../jobs/index.js";
+import { isValidGuestPhone } from "@mbe/types";
+import { JOB_TYPES } from "../jobs/job-types.js";
 import type { SmsPort } from "../notifications/index.js";
+import { buildTimeWaitlistClaimUrl } from "../notifications/manage-url.js";
 import { waitlistService } from "./waitlist.js";
 import { JobQueueUnavailableError } from "./notifier-runtime.js";
 import type { NotifierRuntime, NotifierScheduler } from "./notifier-runtime.js";
@@ -82,11 +84,27 @@ export interface HandleExpiryInput {
   waitlistEntryId: string;
 }
 
+export interface NotifyTimeWaitlistOfferInput {
+  id: string;
+  venueId: string;
+  venueName: string;
+  venueSlug: string;
+  guestPhone: string;
+  guestName: string | null;
+  serviceDate: string;
+  requestedTime: string;
+  partySize: number;
+  claimToken: string;
+  claimBaseUrl?: string;
+}
+
 export interface WaitlistNotifier {
   notifyAdded(input: NotifyAddedInput): Promise<void>;
   notifyPositionUpdate(input: NotifyPositionUpdateInput): Promise<void>;
   /** Resolves false when the entry was no longer waiting: nothing was sent (#12443). */
   notifyTableReady(input: NotifyTableReadyInput): Promise<boolean>;
+  /** Sends SMS offer for a freed time-based waitlist slot (ADR-042). */
+  notifyTimeWaitlistOffer?(input: NotifyTimeWaitlistOfferInput): Promise<void>;
   handleExpiry(input: HandleExpiryInput): Promise<void>;
 }
 
@@ -96,12 +114,39 @@ const FIVE_MINUTES_MS = 5 * 60 * 1000;
 const POSITION_UPDATE_THRESHOLD = 1;
 
 /**
- * Validates that a phone string contains at least 7 digits.
- * Accepts E.164, 10-digit US, or formatted numbers (dashes/spaces).
+ * Thrown when `notifyTableReady` is called without a configured SMS adapter
+ * (e.g. Twilio env vars missing). The entry is never marked `notified` (#12989).
  */
+export class SmsNotConfiguredError extends Error {
+  readonly code = "sms-not-configured" as const;
+
+  constructor(
+    message = "SMS notifications are not configured for this environment; the guest was not texted."
+  ) {
+    super(message);
+    this.name = "SmsNotConfiguredError";
+  }
+}
+
+/**
+ * Thrown when `smsAdapter.sendWaitlistTableReady` rejects. The entry is
+ * reverted to `waiting` so the host knows no text went out and can retry (#12989).
+ */
+export class SmsDeliveryFailedError extends Error {
+  readonly code = "sms-delivery-failed" as const;
+
+  constructor(
+    message = "Could not deliver the table-ready SMS; the guest was not texted.",
+    options?: { cause?: unknown }
+  ) {
+    super(message, options);
+    this.name = "SmsDeliveryFailedError";
+  }
+}
+
+/** The single guest-phone validity check; see `@mbe/types`'s `isValidGuestPhone`. */
 export function validatePhone(phone: string): boolean {
-  const digits = phone.replace(/\D/g, "");
-  return digits.length >= 7;
+  return isValidGuestPhone(phone);
 }
 
 export function createWaitlistNotifier(deps: WaitlistNotifierDeps): WaitlistNotifier {
@@ -147,25 +192,30 @@ export function createWaitlistNotifier(deps: WaitlistNotifierDeps): WaitlistNoti
   }
 
   async function notifyTableReady(input: NotifyTableReadyInput): Promise<boolean> {
+    // Fail honestly before mutating the row when SMS is not configured (#12989).
+    if (!smsAdapter) {
+      throw new SmsNotConfiguredError();
+    }
+
     // Record notified state first: a party that was seated/cancelled in the
     // meantime gets no SMS and no expiry job.
     const marked = await markNotified(input.id);
     if (!marked) return false;
 
-    if (smsAdapter) {
-      try {
-        await smsAdapter.sendWaitlistTableReady({
-          guestPhone: input.guestPhone,
-          guestName: input.guestName,
-        });
-      } catch (err) {
-        logger.error({ err }, "waitlist SMS failed: table-ready");
-      }
+    try {
+      await smsAdapter.sendWaitlistTableReady({
+        guestPhone: input.guestPhone,
+        guestName: input.guestName,
+      });
+    } catch (err) {
+      logger.error({ err }, "waitlist SMS failed: table-ready");
+      await revertNotified(input.id);
+      throw new SmsDeliveryFailedError(undefined, { cause: err });
     }
 
-    // Always schedule expiry regardless of SMS outcome. If scheduling fails the
-    // row would stay notified forever (host can't retry, next guest never
-    // notified), so roll it back to waiting and surface the error.
+    // Schedule expiry only after the SMS was accepted by the provider. If
+    // scheduling fails the row would stay notified forever (host can't retry,
+    // next guest never notified), so roll it back to waiting and surface the error.
     //
     // Exception (#8257): with no job queue configured at all (production has
     // no Redis, #3763) the row stays notified — the guest has been texted and
@@ -219,7 +269,42 @@ export function createWaitlistNotifier(deps: WaitlistNotifierDeps): WaitlistNoti
     });
   }
 
-  return { notifyAdded, notifyPositionUpdate, notifyTableReady, handleExpiry };
+  async function notifyTimeWaitlistOffer(input: NotifyTimeWaitlistOfferInput): Promise<void> {
+    if (!smsAdapter) return;
+    const claimUrl = buildTimeWaitlistClaimUrl(
+      input.claimBaseUrl ?? "",
+      input.venueSlug,
+      input.claimToken
+    );
+    try {
+      if (smsAdapter.sendTimeWaitlistOffer) {
+        await smsAdapter.sendTimeWaitlistOffer({
+          guestPhone: input.guestPhone,
+          guestName: input.guestName,
+          venueName: input.venueName,
+          serviceDate: input.serviceDate,
+          requestedTime: input.requestedTime,
+          partySize: input.partySize,
+          claimUrl,
+        });
+      } else {
+        await smsAdapter.sendWaitlistTableReady({
+          guestPhone: input.guestPhone,
+          guestName: input.guestName,
+        });
+      }
+    } catch (err) {
+      logger.error({ err, timeWaitlistEntryId: input.id }, "waitlist SMS failed: time-offer");
+    }
+  }
+
+  return {
+    notifyAdded,
+    notifyPositionUpdate,
+    notifyTableReady,
+    notifyTimeWaitlistOffer,
+    handleExpiry,
+  };
 }
 
 const consoleLogger: WaitlistNotifierLogger = {

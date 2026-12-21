@@ -41,7 +41,9 @@ import { atLocal, localDay } from "./local-day.js";
 import { buildBriefingTableFixture, mockWalk, buildPublicVenueConfigFixture } from "./api-mocks.js";
 import { test, expect } from "./fixtures.js";
 import { pickBookingDate } from "./booking-date.js";
+import { memoizeBy, typedValueMasker } from "./fixtures/locale-sweep-cache.js";
 import { hasReadableLiteral, matcherFor } from "./fixtures/locale-sweep-readable.js";
+import { toolbarProblems } from "./fixtures/toolbar-checks.js";
 
 // A third of the suite, so CI's shards would come out 241 and 115 tests if it
 // stayed whole (#8038). `e2e.yml` runs one worker per shard, but
@@ -72,10 +74,13 @@ function flatten(node: unknown, prefix = ""): Flat {
   );
 }
 
-const loadCatalog = (tag: string): Flat =>
-  flatten(
-    JSON.parse(readFileSync(new URL(`../src/i18n/catalogs/${tag}.json`, import.meta.url), "utf8"))
-  );
+const loadCatalog = memoizeBy(
+  (tag: string): Flat =>
+    flatten(
+      JSON.parse(readFileSync(new URL(`../src/i18n/catalogs/${tag}.json`, import.meta.url), "utf8"))
+    ),
+  (tag) => tag
+);
 
 /** Rialto's messages are plain strings and functions; only the strings are statically comparable. */
 const rialtoStrings = (messages: RialtoMessages): Flat =>
@@ -115,7 +120,13 @@ const SAME_AS_EN_US: Record<Locale, ReadonlySet<string>> = {
 const normalize = (text: string) => text.replace(/\s+/g, " ").trim();
 
 /** en-US values the locale must not show: translated differently, or reverted without an acknowledgement. */
-function forbiddenEnglish(
+const forbiddenEnglish = memoizeBy(
+  buildForbiddenEnglish,
+  (locale, revertScope = PUBLIC_NAMESPACE) =>
+    `${locale}|${revertScope?.source ?? ""}|${revertScope?.flags ?? ""}`
+);
+
+function buildForbiddenEnglish(
   locale: Locale,
   revertScope: RegExp | null = PUBLIC_NAMESPACE
 ): Array<{ key: string; value: string; literal: boolean; match: RegExp }> {
@@ -244,6 +255,7 @@ async function sweep(
   // Settle a pending locale load / step transition before reading the page.
   await page.waitForLoadState("networkidle");
   const forbidden = forbiddenEnglish(locale, revertScope);
+  const maskTyped = typedValueMasker(userData);
   const untranslated = (await visibleStrings(page))
     .map(normalize)
     .filter(Boolean)
@@ -253,7 +265,7 @@ async function sweep(
     .flatMap((text) => {
       // Literal values are matched against what is on screen; templates against the text
       // with typed values masked, where their `.+?` still matches the token.
-      const masked = withTypedValuesMasked(text, userData);
+      const masked = maskTyped(text, TYPED);
       return forbidden
         .filter((f) => f.match.test(f.literal ? text : masked))
         .map((f) => `"${text}" is en-US ${f.key}`);
@@ -282,10 +294,8 @@ async function trackUnmocked(page: Page, unmocked: string[]): Promise<void> {
 
 /** Answers what the steps act on; installed after mockApi so it wins over its defaults. */
 async function mockPublicRoutes(page: Page): Promise<void> {
-  // The venue's table map (#12527). Off, so the walk keeps the date, time, details flow.
-  await page.route("**/public/v1/venues/*/table-map*", (route) =>
-    route.fulfill(ok({ enabled: false, tables: [] }))
-  );
+  // The venue's table map is off by default in mockApi (#12719), so the walk keeps the date, time,
+  // details flow.
   await page.route("**/public/v1/venues/*/guests/recognize*", (route) =>
     route.fulfill(ok({ recognized: false, firstName: null, visitCount: 0, hasPreferences: false }))
   );
@@ -350,8 +360,9 @@ const sweepTest = test.extend<{ unmocked: string[] }>({
   unmocked: async ({}, use) => {
     await use([]);
   },
-  // Runs before `mockedPage` (which depends on `page`) installs mockApi, so this
-  // handler is the lowest-priority one.
+  // Runs before `directEntryPage` (which depends on `page`) installs mockApi, so this
+  // handler is the lowest-priority one. Every test below navigates to its own route, so none
+  // pays for a dashboard load first (#12712).
   page: async ({ page, unmocked }, use) => {
     await trackUnmocked(page, unmocked);
     await use(page);
@@ -360,7 +371,7 @@ const sweepTest = test.extend<{ unmocked: string[] }>({
 
 for (const locale of LOCALES) {
   sweepTest.describe(`locale sweep — ${locale}`, () => {
-    sweepTest.beforeEach(async ({ mockedPage: page }) => {
+    sweepTest.beforeEach(async ({ directEntryPage: page }) => {
       await mockPublicRoutes(page);
       await page.setViewportSize(PHONE);
       await page.addInitScript(([key, tag]) => localStorage.setItem(key, tag), [
@@ -371,7 +382,7 @@ for (const locale of LOCALES) {
 
     sweepTest(
       "book/:venueSlug — date, time, details and confirmation steps",
-      async ({ mockedPage: page, unmocked }) => {
+      async ({ directEntryPage: page, unmocked }) => {
         await page.goto(`book/${VENUE_SLUG}`);
         await expect(page.getByRole("heading", { name: VENUE_NAME })).toBeVisible();
         await sweep(page, locale, "date-party step");
@@ -412,7 +423,7 @@ for (const locale of LOCALES) {
 
     sweepTest(
       "book/:venueSlug — a 280-character unbroken venue description wraps",
-      async ({ mockedPage: page }) => {
+      async ({ directEntryPage: page }) => {
         const description = "a".repeat(280);
         await page.route("**/public/v1/venues/*", (route) =>
           route.fulfill(ok({ ...buildPublicVenueConfigFixture(), profile: { description } }))
@@ -425,7 +436,7 @@ for (const locale of LOCALES) {
 
     sweepTest(
       "reservations/manage — details and cancel dialog",
-      async ({ mockedPage: page, unmocked }) => {
+      async ({ directEntryPage: page, unmocked }) => {
         await page.goto(`reservations/manage?token=${MANAGE_TOKEN}`);
         await expect(page.getByRole("heading", { name: VENUE_NAME })).toBeVisible();
         await sweep(page, locale, "manage details");
@@ -487,24 +498,8 @@ function userEnteredText(): string[] {
   return Array.from(new Set([...values, ...MOCK_SERVICE_NAMES].map(normalize)));
 }
 
-const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-
 /** Stands in for a typed value; a private-use character, so no catalog value contains it. */
 const TYPED = "";
-
-/**
- * The visible string with each typed value (whole, on letter/number boundaries, longest
- * first) replaced by one token. The string is never cut: it is still judged whole, so
- * "New reservation" or "e.g. Table 1" is as visible to the check as before, while
- * "Table 1: Disponible" (a template's argument) no longer reads as the word "Table".
- */
-function withTypedValuesMasked(text: string, userData: readonly string[]): string {
-  const boundary = (value: string) =>
-    new RegExp(`(?<![\\p{L}\\p{N}])${escapeRegExp(value)}(?![\\p{L}\\p{N}])`, "gu");
-  return [...userData]
-    .sort((a, b) => b.length - a.length)
-    .reduce((rest, value) => rest.replace(boundary(value), TYPED), text);
-}
 
 /** The dashboard's own key (LOCALE_STORAGE_KEY in src/i18n/runtime.tsx) — never the widget's. */
 const STAFF_STORAGE_KEY = "mbe-hospitality-locale";
@@ -876,142 +871,6 @@ async function placeholderFit(input: Locator): Promise<PlaceholderFit> {
   });
 }
 
-/**
- * The controls beside a search field that its basis can squeeze out of the toolbar (#10262: the
- * Admin status filter shrank from 190px to 110px under a 19rem search field and lost "Unverified").
- * The toolbar is the nearest ancestor of the input that is a flex container with another child.
- * Each other child is checked two ways: every button or radio inside it ends inside the
- * toolbar's content box, and nothing inside it is clipped by its own overflow (a segment track
- * that shrank reports `scrollWidth > clientWidth`). Returns one message per failure.
- */
-async function siblingsClipped(input: Locator): Promise<string[]> {
-  return input.evaluate((el: HTMLInputElement) => {
-    let toolbar: HTMLElement | null = el.parentElement;
-    while (toolbar) {
-      const hasOther = Array.from(toolbar.children).some((child) => !child.contains(el));
-      if (hasOther && getComputedStyle(toolbar).display.includes("flex")) break;
-      toolbar = toolbar.parentElement;
-    }
-    if (!toolbar) throw new Error("search field has no flex toolbar with a sibling control");
-    const box = toolbar.getBoundingClientRect();
-    const style = getComputedStyle(toolbar);
-    const px = (property: string) => Number.parseFloat(style.getPropertyValue(property)) || 0;
-    const left = box.left + px("border-left-width") + px("padding-left");
-    const right = box.right - px("border-right-width") - px("padding-right");
-    const slack = 0.5; // sub-pixel layout rounding
-    const failures: string[] = [];
-    const name = (node: Element) => (node.textContent ?? "").trim().slice(0, 24) || node.tagName;
-    for (const sibling of Array.from(toolbar.children)) {
-      if (sibling.contains(el)) continue;
-      // The sibling itself counts: Guests' "Add Guest" is a direct child of its toolbar, and
-      // `querySelectorAll` never matches the element it is called on (#10283 review).
-      const controls = [sibling, ...Array.from(sibling.querySelectorAll("*"))].filter((node) =>
-        node.matches("button, [role=radio]")
-      );
-      for (const control of controls) {
-        const rect = control.getBoundingClientRect();
-        if (rect.right > right + slack || rect.left < left - slack) {
-          failures.push(
-            `"${name(control)}" spans ${rect.left.toFixed(1)}-${rect.right.toFixed(1)}px, toolbar content box ${left.toFixed(1)}-${right.toFixed(1)}px`
-          );
-        }
-      }
-      for (const node of [sibling, ...Array.from(sibling.querySelectorAll("*"))]) {
-        // Buttons are checked like any other node: measured at 1px steps, "Add Guest" reports
-        // 0px of excess at every width where it keeps its natural width, and 7px only where a
-        // sibling's flex basis squeezes it (#10283).
-        const overflowX = getComputedStyle(node).overflowX;
-        if (overflowX !== "visible" && node.scrollWidth > node.clientWidth + 1) {
-          failures.push(
-            `"${name(node)}" clips its content: scrollWidth ${node.scrollWidth} > clientWidth ${node.clientWidth}`
-          );
-        }
-      }
-    }
-    return failures;
-  });
-}
-
-/**
- * Routes whose page header and search toolbar row are checked: every element in them must end
- * inside the page's content box, and `<main>` must not scroll sideways (#10283: on Guests the
- * result-count caption was pushed past the edge at 769 to 829px). Reservations and Admin are not
- * listed; only the controls beside their search field are checked.
- */
-const PAGE_HEADER_ROUTES: ReadonlySet<string> = new Set(["guests"]);
-
-/** One message per header child outside the header's content box, and one if `<main>` scrolls. */
-async function headerOverflow(input: Locator): Promise<string[]> {
-  return input.evaluate((el: HTMLInputElement) => {
-    let toolbar: HTMLElement | null = el.parentElement;
-    while (toolbar) {
-      const hasOther = Array.from(toolbar.children).some((child) => !child.contains(el));
-      if (hasOther && getComputedStyle(toolbar).display.includes("flex")) break;
-      toolbar = toolbar.parentElement;
-    }
-    const header = toolbar?.parentElement;
-    if (!header) throw new Error("search toolbar has no page header row");
-    const box = header.getBoundingClientRect();
-    const style = getComputedStyle(header);
-    const px = (property: string) => Number.parseFloat(style.getPropertyValue(property)) || 0;
-    const left = box.left + px("border-left-width") + px("padding-left");
-    const right = box.right - px("border-right-width") - px("padding-right");
-    const slack = 0.5; // sub-pixel layout rounding
-    const failures: string[] = [];
-    // Every element in the header, not only its children: a control can overhang a container
-    // that is itself inside the header (#10283: "Add Guest" ended 14px past it).
-    // Only the page header and the search row: what follows the row (the table) is not in scope.
-    const rows = Array.from(header.children);
-    const nodes = rows
-      .slice(0, rows.indexOf(toolbar as HTMLElement) + 1)
-      .flatMap((row) => [row, ...Array.from(row.querySelectorAll("*"))]);
-    for (const node of nodes) {
-      const rect = node.getBoundingClientRect();
-      if (rect.width === 0 && rect.height === 0) continue;
-      if (rect.right > right + slack || rect.left < left - slack) {
-        const text = (node.textContent ?? "").trim().slice(0, 24) || node.tagName;
-        failures.push(
-          `"${text}" spans ${rect.left.toFixed(1)}-${rect.right.toFixed(1)}px, header content box ${left.toFixed(1)}-${right.toFixed(1)}px`
-        );
-      }
-    }
-    // The controls are one row of controls, or a column of them: wrapping onto a second row of
-    // its own leaves dead space (#10283: 85px against 39px at 481 to 768px).
-    // Outer heights: a child's own block margin makes its row taller without a second row.
-    const kids = Array.from(toolbar?.children ?? []).map((c) => {
-      const margins = getComputedStyle(c);
-      return (
-        c.getBoundingClientRect().height +
-        Number.parseFloat(margins.marginTop) +
-        Number.parseFloat(margins.marginBottom)
-      );
-    });
-    const tall = Math.max(...kids);
-    const stacked = getComputedStyle(toolbar as HTMLElement).flexDirection.startsWith("column");
-    const rowGap = Number.parseFloat(getComputedStyle(toolbar as HTMLElement).rowGap) || 0;
-    const allowed = stacked ? kids.reduce((a, b) => a + b, 0) + rowGap * (kids.length - 1) : tall;
-    const controlsHeight = (toolbar as HTMLElement).getBoundingClientRect().height;
-    if (controlsHeight > allowed + 1) {
-      failures.push(
-        `controls are ${controlsHeight.toFixed(1)}px tall, one ${stacked ? "column" : "row"} is ${allowed.toFixed(1)}px`
-      );
-    }
-    const main = document.querySelector("main");
-    if (main && main.scrollWidth > main.clientWidth) {
-      failures.push(
-        `<main> scrolls sideways: scrollWidth ${main.scrollWidth} > clientWidth ${main.clientWidth}`
-      );
-    }
-    return failures;
-  });
-}
-
-/** Both toolbar checks for one width: controls beside the search field, then the header row. */
-async function toolbarProblems(input: Locator, route: SearchRoute): Promise<string[]> {
-  const beside = await siblingsClipped(input);
-  return PAGE_HEADER_ROUTES.has(route) ? [...beside, ...(await headerOverflow(input))] : beside;
-}
-
 /** Gated routes whose search placeholder is checked, with the catalog keys of that field. */
 const SEARCH_FIELDS = {
   reservations: {
@@ -1136,7 +995,7 @@ async function openGatedRoute(
   await stageStaffSession(page, locale, route);
   await page.setViewportSize(viewport);
   await page.emulateMedia({ reducedMotion: "reduce" });
-  // The fixture's own load of the app root answered before these mocks existed.
+  // No fixture load of the app root precedes this one (#12712); keep the list to this route's own.
   unmocked.splice(0);
   const path = gatedPath(route);
   await page.goto(path);
@@ -1164,7 +1023,7 @@ for (const locale of LOCALES) {
       for (const viewport of VIEWPORTS) {
         sweepTest(
           `${route} @ ${viewport.width}x${viewport.height}`,
-          async ({ mockedPage: page, unmocked }) => {
+          async ({ directEntryPage: page, unmocked }) => {
             // The desktop search-field scan resizes the page about 60 times and refines near
             // clips at 1px, which on a shared runner outlasts the 30s default (fr-CA guests
             // @ 1280x720 timed out inside `evaluate` on three main runs, #12459).
@@ -1201,7 +1060,7 @@ sweepTest.describe("Search placeholders — en-US", () => {
     for (const viewport of VIEWPORTS) {
       sweepTest(
         `${route} @ ${viewport.width}x${viewport.height}`,
-        async ({ mockedPage: page, unmocked }) => {
+        async ({ directEntryPage: page, unmocked }) => {
           await openGatedRoute(page, unmocked, "en-US", route, viewport);
           await expect.poll(() => page.evaluate(() => document.documentElement.lang)).toBe("en-US");
           await expectSearchPlaceholderFits(page, "en-US", route, viewport);

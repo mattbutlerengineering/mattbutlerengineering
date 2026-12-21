@@ -18,6 +18,12 @@ export const STATUS_SITES = [
  */
 export const STATUS_SENSOR_REPORT_URL = "/sensor-report.json";
 
+/**
+ * Independent Upptime status page hosted on GitHub Pages (outside both
+ * DigitalOcean and Cloudflare failure domains, #12910).
+ */
+export const INDEPENDENT_STATUS_URL = "https://mattbutlerengineering.github.io/status/";
+
 export interface ProbeFixture {
   status: number;
   contentType?: string;

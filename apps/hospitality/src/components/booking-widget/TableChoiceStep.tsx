@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button } from "@mattbutlerengineering/rialto";
+import { Button, Text } from "@mattbutlerengineering/rialto";
 import type { PublicTableMapTable } from "@mbe/api-client";
+import { useVenueFormat, type VenueFormatSource } from "../../hooks/useVenueFormat.js";
 import { TableMap } from "./TableMap";
 import styles from "./TableChoiceStep.module.css";
 
@@ -10,19 +11,25 @@ export interface TableChoiceStepProps {
   partySize: number;
   /** Lost-race message shown above the list; null when there is none. */
   notice: string | null;
-  /** A tapped table's id, or null for "Any table". */
+  /** A confirmed table's id, or null for "Any table". */
   onChoose: (tableId: string | null) => void;
   /** Disables choices while the hold request is in flight. */
   busy?: boolean;
   /** Back to the time list; omitted = no back button. */
   onBack?: () => void;
+  /** Venue currency/timezone source for formatting upgrade fees and minimum spends. */
+  venue?: VenueFormatSource | null;
 }
 
 const clamp = (index: number, length: number) => Math.min(Math.max(index, 0), length - 1);
 
+const hasUpgradeFee = (table: PublicTableMapTable) => (table.upgradeFeeCents ?? 0) > 0;
+const hasMinimumSpend = (table: PublicTableMapTable) => (table.minimumSpendCents ?? 0) > 0;
+
 /**
- * Optional "Choose your table" step: "Any table" is one tap away, and free tables that fit the
- * party are an ARIA APG roving-tabindex listbox (same pattern as TimeSlotListbox).
+ * Optional "Choose your table" step: "Any table" is explicitly free and one tap away, while
+ * free tables that fit the party are previewed (seat tags, upgrade fee, minimum spend) before
+ * locking a hold via "Confirm this table".
  */
 export function TableChoiceStep({
   tables,
@@ -31,27 +38,39 @@ export function TableChoiceStep({
   onChoose,
   busy,
   onBack,
+  venue,
 }: TableChoiceStepProps) {
   const { t } = useTranslation();
+  const { formatMoney } = useVenueFormat(venue);
   const fits = useCallback(
     (table: PublicTableMapTable) => table.available && table.capacity >= partySize,
     [partySize]
   );
-  const choices = tables.filter(fits);
-  const itemRefs = useRef<Map<number, HTMLButtonElement>>(new Map());
+  const choices = useMemo(() => tables.filter(fits), [tables, fits]);
+  const anyTablePriced = choices.some((table) => hasUpgradeFee(table) || hasMinimumSpend(table));
+  const itemRefsRef = useRef<Map<number, HTMLButtonElement>>(new Map());
   const pendingFocusRef = useRef(false);
   const [activeIndex, setActiveIndex] = useState(0);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+
+  const selectedTable = choices.find((table) => table.id === selectedId) ?? null;
 
   useEffect(() => {
     if (!pendingFocusRef.current) return;
     pendingFocusRef.current = false;
-    itemRefs.current.get(activeIndex)?.focus();
+    itemRefsRef.current.get(activeIndex)?.focus();
   }, [activeIndex]);
 
-  const move = useCallback((next: number) => {
+  const move = (next: number) => {
     pendingFocusRef.current = true;
     setActiveIndex(next);
-  }, []);
+  };
+
+  const previewTable = (tableId: string) => {
+    const idx = choices.findIndex((table) => table.id === tableId);
+    if (idx >= 0) setActiveIndex(idx);
+    setSelectedId(tableId);
+  };
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
     switch (event.key) {
@@ -75,8 +94,10 @@ export function TableChoiceStep({
       case " ": {
         event.preventDefault();
         const choice = choices[activeIndex];
-        if (choice) onChoose(choice.id);
-        return;
+        if (choice) {
+          setSelectedId(choice.id);
+        }
+        break;
       }
       default:
     }
@@ -84,47 +105,150 @@ export function TableChoiceStep({
 
   return (
     <div className={styles.container}>
-      <p className={styles.title}>{t("bookingWidget.tableChoice.title")}</p>
+      <Text as="p" className={styles.title}>
+        {t("bookingWidget.tableChoice.title")}
+      </Text>
       {notice && (
-        <p role="alert" className={styles.notice}>
+        <Text as="p" role="alert" className={styles.notice}>
           {notice}
-        </p>
+        </Text>
       )}
       <Button className={styles.anyTable} disabled={busy} onClick={() => onChoose(null)}>
-        {t("bookingWidget.tableChoice.anyTable")}
+        <Text as="span">{t("bookingWidget.tableChoice.anyTable")}</Text>
+        <Text as="span" className={styles.freeBadge}>
+          {t("bookingWidget.tableChoice.free")}
+        </Text>
       </Button>
-      <TableMap tables={tables} fits={fits} onChoose={busy ? () => {} : onChoose} />
+      <TableMap
+        tables={tables}
+        fits={fits}
+        selectedTableId={selectedTable?.id ?? null}
+        onChoose={busy ? () => {} : previewTable}
+      />
+      {selectedTable && (
+        <div
+          role="region"
+          aria-label={t("bookingWidget.tableChoice.previewLabel")}
+          data-testid="table-selection-preview"
+          className={styles.preview}
+        >
+          <div className={styles.previewHeader}>
+            <Text as="span" className={styles.previewName}>
+              {selectedTable.name}
+            </Text>
+            <Text as="span" className={styles.meta}>
+              {t("bookingWidget.tableChoice.seats", { count: selectedTable.capacity })}
+            </Text>
+          </div>
+          {selectedTable.features.length > 0 && (
+            <div className={styles.featureTags}>
+              {selectedTable.features.map((feature) => (
+                <Text as="span" key={feature} className={styles.featureTag}>
+                  {t(`floorPlan.editor.feature.${feature}`, { defaultValue: feature })}
+                </Text>
+              ))}
+            </div>
+          )}
+          <div className={styles.previewPricing}>
+            {hasUpgradeFee(selectedTable) && (
+              <Text as="p" className={styles.previewPricingLine}>
+                {t("bookingWidget.tableChoice.previewUpgradeFee", {
+                  amount: formatMoney(selectedTable.upgradeFeeCents!),
+                })}
+              </Text>
+            )}
+            {hasMinimumSpend(selectedTable) && (
+              <Text as="p" className={styles.previewPricingLine}>
+                {t("bookingWidget.tableChoice.previewMinimumSpend", {
+                  amount: formatMoney(selectedTable.minimumSpendCents!),
+                })}
+              </Text>
+            )}
+            {!hasUpgradeFee(selectedTable) && !hasMinimumSpend(selectedTable) && (
+              <Text as="p" className={styles.meta}>
+                {t("bookingWidget.tableChoice.previewNoFee")}
+              </Text>
+            )}
+          </div>
+          <Button
+            variant="primary"
+            className={styles.confirmButton}
+            disabled={busy}
+            onClick={() => onChoose(selectedTable.id)}
+          >
+            {t("bookingWidget.tableChoice.confirmTable")}
+          </Button>
+        </div>
+      )}
       {choices.length > 0 && (
         <div
           className={styles.list}
           role="listbox"
           aria-label={t("bookingWidget.tableChoice.listLabel")}
         >
-          {choices.map((table, index) => (
-            <Button
-              key={table.id}
-              ref={(el) => {
-                if (el) itemRefs.current.set(index, el);
-                else itemRefs.current.delete(index);
-              }}
-              role="option"
-              aria-selected={false}
-              disabled={busy}
-              tabIndex={activeIndex === index ? 0 : -1}
-              className={styles.option}
-              onClick={() => {
-                setActiveIndex(index);
-                onChoose(table.id);
-              }}
-              onKeyDown={handleKeyDown}
-            >
-              <span className={styles.name}>{table.name}</span>
-              <span className={styles.meta}>
-                {t("bookingWidget.tableChoice.seats", { count: table.capacity })}
-                {table.features.length > 0 ? ` · ${table.features.join(", ")}` : ""}
-              </span>
-            </Button>
-          ))}
+          {choices.map((table, index) => {
+            const upgrade = hasUpgradeFee(table);
+            const minSpend = hasMinimumSpend(table);
+            return (
+              <Button
+                key={table.id}
+                ref={(el) => {
+                  if (el) itemRefsRef.current.set(index, el);
+                  else itemRefsRef.current.delete(index);
+                }}
+                role="option"
+                aria-selected={selectedTable?.id === table.id}
+                disabled={busy}
+                tabIndex={activeIndex === index ? 0 : -1}
+                className={[
+                  styles.option,
+                  selectedTable?.id === table.id ? styles.optionSelected : "",
+                ].join(" ")}
+                onClick={() => {
+                  setActiveIndex(index);
+                  setSelectedId(table.id);
+                }}
+                onKeyDown={handleKeyDown}
+              >
+                <Text as="span" className={styles.name}>
+                  {table.name}
+                </Text>
+                <Text as="span" className={styles.meta}>
+                  {t("bookingWidget.tableChoice.seats", { count: table.capacity })}
+                  {table.features.length > 0
+                    ? ` · ${table.features
+                        .map((feature) =>
+                          t(`floorPlan.editor.feature.${feature}`, { defaultValue: feature })
+                        )
+                        .join(", ")}`
+                    : ""}
+                </Text>
+                {(upgrade || minSpend || anyTablePriced) && (
+                  <Text as="span" className={styles.badges}>
+                    {upgrade && (
+                      <Text as="span" className={styles.upgradeBadge}>
+                        {t("bookingWidget.tableChoice.upgradeFeeBadge", {
+                          amount: formatMoney(table.upgradeFeeCents!),
+                        })}
+                      </Text>
+                    )}
+                    {minSpend && (
+                      <Text as="span" className={styles.minSpendBadge}>
+                        {t("bookingWidget.tableChoice.minimumSpendBadge", {
+                          amount: formatMoney(table.minimumSpendCents!),
+                        })}
+                      </Text>
+                    )}
+                    {!upgrade && !minSpend && (
+                      <Text as="span" className={styles.freeBadge}>
+                        {t("bookingWidget.tableChoice.free")}
+                      </Text>
+                    )}
+                  </Text>
+                )}
+              </Button>
+            );
+          })}
         </div>
       )}
       {onBack && (

@@ -1,4 +1,4 @@
-import type { TimeSlot, BookingPaused } from "@mbe/types";
+import type { TimeSlot, BookingPaused, PublicSection, TimeWaitlistEligibleSlot } from "@mbe/types";
 import {
   Button,
   Alert,
@@ -24,8 +24,14 @@ export interface TimeSlotPickerProps {
   onBack: () => void;
   date: string;
   partySize: number;
-  /** When provided and slots are empty, shows a "Join Waitlist" option */
+  /** When provided and slots are empty on today's date, shows a walk-in "Join Waitlist" option */
   onJoinWaitlist?: () => void;
+  /** When provided and slots are empty on a future date, shows "Notify me if a table opens" (#12877) */
+  onNotifySlotAlert?: () => void;
+  /** Full times eligible for the time-based waitlist (`no_table` or `pacing`, waitlist open; ADR-042). */
+  waitlistTimes?: TimeWaitlistEligibleSlot[];
+  /** Called when the guest picks an eligible full time to join the time-based waitlist. */
+  onJoinTimeWaitlist?: (slot: TimeWaitlistEligibleSlot) => void;
   /** Estimated wait minutes to display in the no-availability state */
   estimatedWaitMinutes?: number;
   /**
@@ -53,6 +59,12 @@ export interface TimeSlotPickerProps {
   closedMidBooking?: ClosedMidBooking | null;
   /** Venue contact phone, offered when nothing is configured online. */
   phone?: string;
+  /** Guest-selectable seating sections on the active floor plan (#10485). */
+  sections?: PublicSection[];
+  /** Currently chosen section ID, or null for "Any section" (#10485). */
+  selectedSectionId?: string | null;
+  /** Called when the guest selects a section or resets to "Any section" (#10485). */
+  onSelectSection?: (sectionId: string | null) => void;
 }
 
 /** How many nearby times a mid-booking closure offers (ux.md F9.5). */
@@ -110,6 +122,9 @@ export function TimeSlotPicker({
   date,
   partySize,
   onJoinWaitlist,
+  onNotifySlotAlert,
+  waitlistTimes,
+  onJoinTimeWaitlist,
   estimatedWaitMinutes,
   hasOperatingHours = true,
   audience = "guest",
@@ -119,6 +134,9 @@ export function TimeSlotPicker({
   bookingPaused,
   closedMidBooking,
   phone,
+  sections,
+  selectedSectionId = null,
+  onSelectSection,
 }: TimeSlotPickerProps) {
   const { t } = useTranslation();
   const format = useVenueFormat({ ianaTimezone: venueTimezone ?? "", currencyCode: "USD" });
@@ -128,7 +146,8 @@ export function TimeSlotPicker({
   // stale while the picker sat open (or a cached response) from being offered.
   const now = useNow();
   const nowMs = now.getTime();
-  const slots = allSlots.filter((slot) => new Date(slot.time).getTime() >= nowMs);
+  const standard = allSlots.filter((slot) => !slot.experience);
+  const slots = standard.filter((slot) => new Date(slot.time).getTime() >= nowMs);
 
   // #4979: a wait estimate ("~30 min") only means anything for a walk-in
   // today — showing it for a date days out promised a wait time that has no
@@ -182,6 +201,92 @@ export function TimeSlotPicker({
     />
   );
 
+  const eligibleWaitlistTimes =
+    !closure && !bookingPaused && hasOperatingHours && onJoinTimeWaitlist
+      ? (waitlistTimes ?? []).filter((slot) => new Date(slot.start).getTime() >= nowMs)
+      : [];
+
+  const renderTimeWaitlistSection = () => {
+    if (eligibleWaitlistTimes.length === 0 || !onJoinTimeWaitlist) return null;
+    return (
+      <div className={styles.waitlistTimesSection}>
+        <Heading level={4} className={styles.periodLabel}>
+          {t("bookingWidget.timeSlot.waitlistTimesHeading")}
+        </Heading>
+        <Text variant="caption" color="secondary">
+          {t("bookingWidget.timeSlot.waitlistTimesDescription")}
+        </Text>
+        <div className={styles.slotGrid}>
+          {eligibleWaitlistTimes.map((slot) => (
+            <Button
+              key={slot.start}
+              variant="secondary"
+              size="sm"
+              type="button"
+              onClick={() => onJoinTimeWaitlist(slot)}
+            >
+              {format.formatTime(slot.start)}
+            </Button>
+          ))}
+        </div>
+      </div>
+    );
+  };
+
+  const selectedSection =
+    selectedSectionId && sections ? sections.find((s) => s.id === selectedSectionId) : undefined;
+  const showSectionSelector =
+    Boolean(sections && sections.length > 0 && onSelectSection) &&
+    !closure &&
+    !bookingPaused &&
+    hasOperatingHours;
+
+  const renderSectionSelector = () => {
+    if (!showSectionSelector || !sections || !onSelectSection) return null;
+    return (
+      <div className={styles.sectionPicker}>
+        <Text variant="caption" color="secondary" as="div" className={styles.sectionLabel}>
+          {t("bookingWidget.timeSlot.sectionLabel")}
+        </Text>
+        <div
+          className={styles.sectionChips}
+          role="group"
+          aria-label={t("bookingWidget.timeSlot.sectionLabel")}
+        >
+          <Button
+            type="button"
+            size="sm"
+            variant={selectedSectionId == null ? "primary" : "secondary"}
+            aria-pressed={selectedSectionId == null}
+            onClick={() => onSelectSection(null)}
+          >
+            {t("bookingWidget.timeSlot.anySection")}
+          </Button>
+          {sections.map((section) => {
+            const active = selectedSectionId === section.id;
+            return (
+              <Button
+                key={section.id}
+                type="button"
+                size="sm"
+                variant={active ? "primary" : "secondary"}
+                aria-pressed={active}
+                onClick={() => onSelectSection(section.id)}
+              >
+                <Text
+                  className={styles.sectionDot}
+                  style={{ backgroundColor: section.color }}
+                  aria-hidden="true"
+                />
+                {section.name}
+              </Button>
+            );
+          })}
+        </div>
+      </div>
+    );
+  };
+
   const renderEmpty = () => {
     if (bookingPaused) {
       return (
@@ -230,19 +335,68 @@ export function TimeSlotPicker({
         />
       );
     }
-    if (onJoinWaitlist) {
+    if (selectedSection && onSelectSection) {
+      return (
+        <EmptyState
+          heading={t("bookingWidget.timeSlot.noTimesInSectionHeading", {
+            section: selectedSection.name,
+          })}
+          description={t("bookingWidget.timeSlot.noTimesInSectionDescription")}
+          action={
+            <Button variant="primary" onClick={() => onSelectSection(null)} type="button">
+              {t("bookingWidget.timeSlot.anySection")}
+            </Button>
+          }
+        />
+      );
+    }
+    if (eligibleWaitlistTimes.length > 0) {
+      return (
+        <div className={styles.noAvailabilityContainer}>
+          <EmptyState
+            heading={t("bookingWidget.timeSlot.noTimesHeading")}
+            description={t("bookingWidget.timeSlot.tryDifferent")}
+          />
+          {renderTimeWaitlistSection()}
+          {onJoinWaitlist && !isFutureDate && (
+            <Button variant="secondary" onClick={onJoinWaitlist} type="button">
+              {t("bookingWidget.timeSlot.joinWaitlist")}
+            </Button>
+          )}
+          {onNotifySlotAlert && isFutureDate && (
+            <Button variant="secondary" onClick={onNotifySlotAlert} type="button">
+              {t("bookingWidget.timeSlot.notifyMe")}
+            </Button>
+          )}
+        </div>
+      );
+    }
+    if (onJoinWaitlist && !isFutureDate) {
       return (
         <div className={styles.noAvailabilityContainer}>
           <EmptyState
             heading={t("bookingWidget.timeSlot.noTimesHeading")}
             description={
-              estimatedWaitMinutes != null && !isFutureDate
+              estimatedWaitMinutes != null
                 ? t("bookingWidget.estimatedWait", { minutes: estimatedWaitMinutes })
                 : t("bookingWidget.timeSlot.tryDifferent")
             }
           />
           <Button variant="primary" onClick={onJoinWaitlist} type="button">
             {t("bookingWidget.timeSlot.joinWaitlist")}
+          </Button>
+        </div>
+      );
+    }
+    if (onNotifySlotAlert && isFutureDate) {
+      return (
+        <div className={styles.noAvailabilityContainer}>
+          <EmptyState
+            heading={t("bookingWidget.timeSlot.noTimesHeading")}
+            description={t("bookingWidget.timeSlot.tryDifferent")}
+          />
+          <Button variant="primary" onClick={onNotifySlotAlert} type="button">
+            {t("bookingWidget.timeSlot.notifyMe")}
           </Button>
         </div>
       );
@@ -338,11 +492,22 @@ export function TimeSlotPicker({
         </div>
       </div>
 
-      {closedMidBooking
-        ? renderMidBooking(closedMidBooking)
-        : slots.length === 0
-          ? renderEmpty()
-          : renderGroups()}
+      {renderSectionSelector()}
+
+      {closedMidBooking ? (
+        renderMidBooking(closedMidBooking)
+      ) : slots.length === 0 ? (
+        allSlots.some((s) => s.experience) ? (
+          renderTimeWaitlistSection()
+        ) : (
+          renderEmpty()
+        )
+      ) : (
+        <>
+          {renderGroups()}
+          {renderTimeWaitlistSection()}
+        </>
+      )}
 
       {selectedSlot && (
         <div className={styles.selectedSummary}>

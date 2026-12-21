@@ -98,6 +98,43 @@ describe("manageReservationEndpoints", () => {
     if (parsed.success) expect(parsed.data.venue?.tonightNote).toBeUndefined();
   });
 
+  it("accepts a guest-safe deposit projection on the lookup body", () => {
+    const parsed = ManageReservationLookupSchema.safeParse({
+      reservation: {
+        id: "r1",
+        date: "2026-12-20",
+        startTime: "2026-12-20T23:00:00.000Z",
+        endTime: "2026-12-21T00:15:00.000Z",
+        partySize: 2,
+        guestName: "Jane Doe",
+        guestEmail: "jane@example.com",
+        status: "CONFIRMED",
+        notes: null,
+      },
+      venue: {
+        id: "v",
+        name: "V",
+        slug: "v",
+        ianaTimezone: "UTC",
+      },
+      deposit: {
+        status: "held",
+        amountCents: 5000,
+        currency: "usd",
+        refundAmountCents: null,
+      },
+    });
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      expect(parsed.data.deposit).toEqual({
+        status: "held",
+        amountCents: 5000,
+        currency: "usd",
+        refundAmountCents: null,
+      });
+    }
+  });
+
   it("allows an empty cancel body", () => {
     expect(manageReservationEndpoints.cancel.body.safeParse({}).success).toBe(true);
   });

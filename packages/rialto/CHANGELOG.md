@@ -1,5 +1,63 @@
 # @mattbutlerengineering/rialto
 
+## 3.10.1
+
+### Patch Changes
+
+- [#13002](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13002) [`506da70`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/506da70ff7fd6782f462571f9489a0159670d2e7) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Render plain static dot elements instead of Framer Motion `motion.div` nodes in `FlipDot` when `prefers-reduced-motion` is active, avoiding per-dot animation overhead on large boards.
+
+- [#12982](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12982) [`3d96ab3`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/3d96ab3ecce3991e51b714e5d36227b6fcf87e76) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Cache `Intl.DateTimeFormat` instances in Calendar, DatePicker, and TimePicker date/time helpers to avoid repeated formatter construction.
+
+## 3.10.0
+
+### Minor Changes
+
+- [#12956](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12956) [`38cf0ce`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/38cf0ce2b33f64c146c44b61e04f9555df0005ac) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Add optional `alwaysShow` to `CommandPalette` `CommandItem` so parsed quick commands stay visible at top rank, and send the synced `remoteId` as `conversationId` from `useChatStream` so server-side recent entities resolve across turns ([#12945](https://github.com/mattbutlerengineering/mattbutlerengineering/issues/12945)).
+
+## 3.9.1
+
+### Patch Changes
+
+- [#12891](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12891) [`0e11076`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/0e11076efd1fc3c97042903c9b7fccb6d62af5c2) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Breadcrumb renders a parent item with neither `href` nor `onClick` as a plain label instead of a focusable button that does nothing.
+
+- [#12902](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12902) [`352be41`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/352be41794f9d0d58e86ee8fcf6553af708e214d) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Add incognito mode controls and `memory_updated` signal pill to `ChatPanel` ([#12055](https://github.com/mattbutlerengineering/mattbutlerengineering/issues/12055)).
+
+- [#12906](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12906) [`414a269`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/414a26912d3be0ef87fd383a3bf3ce56923f9359) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Pass locale to Web Speech API voice input, add focus-visible ring on voice button, and extend `HandoffCard` with optional teammate recipient picker, shift note, and pending actions ([#12606](https://github.com/mattbutlerengineering/mattbutlerengineering/issues/12606), [#12856](https://github.com/mattbutlerengineering/mattbutlerengineering/issues/12856), [#12857](https://github.com/mattbutlerengineering/mattbutlerengineering/issues/12857)).
+
+- [#12909](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12909) [`baabe46`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/baabe46bd9011b53533da186931d44431515242a) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - GlobalNav pins its canonical cross-app header typography, font weights, spacing, and corner radii so page-level Rialto vibes cannot shift the site header across apps.
+
+## 3.9.0
+
+### Minor Changes
+
+- [#12767](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12767) [`c14ada3`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/c14ada3b6fac213a9476f9e9d438c0c782977378) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - ChatPanel collapses a very long reply behind "Show more", shows only the first 10 items of a long list with a count and an expand control, and wraps long unbroken tokens ([#12756](https://github.com/mattbutlerengineering/mattbutlerengineering/issues/12756)).
+
+- [#12625](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12625) [`2ffba8b`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/2ffba8b8613764a8fc5c5d0bf2c74d4c23706616) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - ChoiceCard can mark one option as recommended: it is listed first with a Recommended tag and a one-line reason.
+
+### Patch Changes
+
+- [#12648](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12648) [`e810fb2`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/e810fb26a98c92c1c1a559d4e89a7ecf951a17b9) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - A `navigation` stream event can carry a `form` (id and string field values). It reaches `onNavigate` as `target.form`; the host opens the form and applies the values.
+
+## 3.8.0
+
+### Minor Changes
+
+- [#12569](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12569) [`832d182`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/832d182aafd80506aab94aa437a14dcc5002ad1e) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - `FeedbackButton` takes an `icon`, for a control line glyph next to the label ([#12558](https://github.com/mattbutlerengineering/mattbutlerengineering/issues/12558)).
+
+- [#12626](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12626) [`e58cf60`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/e58cf60e2dc2eaeb57e880163eb25363dd10d9ff) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Add opt-in resizing to the standard end-side Drawer and ChatPanel, with pointer and keyboard controls and a saved browser preference.
+
+### Patch Changes
+
+- [#12632](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12632) [`73bc288`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/73bc2883a6c95bb8b7d544feae68c3c69017f868) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - ChatPanel shows a button when the agent offers to open a page (the `navigation` stream event). The host handles the tap through the new `onNavigate` prop; the panel never navigates by itself.
+
+- [#12629](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12629) [`e6d8af1`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/e6d8af1e6aec3b7476b281a70d1f07d13b7ee195) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Combobox and Autocomplete lists flip above the field when there is no room below, stay within the viewport, and follow scroll. This includes multi-select fields whose chips make the control taller, and fields that are not inside a dialog.
+
+- [#12611](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12611) [`225f957`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/225f95703a57f6451ed2f4aa0e3c71158c9a1847) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - MasterOverride: split-flap labels too long to read in the bezel now use the fade label.
+
+- [#12565](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12565) [`7cf6cd2`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/7cf6cd2be3e519ffc046df2a6272a3d78910ba8d) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - MasterOverride: the safety cover is now a solid hinged lid with an underside and a shadow that moves as it lifts, the control under it is a push button, and the hold-progress ring is fully visible at every size. The split-flap label now fits inside the bezel.
+
+- [#12662](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12662) [`00a52f7`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/00a52f7c4cc32172784ed00e903bfc1a85e7808d) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - `ToastProvider` now memoizes its context value, so a re-render elsewhere in the app no longer reconstructs a new `{ toast, dismiss }` object and re-renders every `useToast()` consumer.
+
 ## 3.7.0
 
 ### Minor Changes

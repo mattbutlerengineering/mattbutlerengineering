@@ -2,7 +2,7 @@
   "$schema": "https://json.schemastore.org/specs/auto-qa-tuning",
   "$comment": "Self-tuning thresholds for the agent QA loop. These thresholds are consumed by agent dispatch (mbe agent run) and reviewer agents. Run `node plugins/acmm/scripts/auto-qa-tune.js` to read PR-acceptance metrics from metrics/pr-acceptance.json and write back adjusted thresholds. See docs/review-criteria.md for the rubric the QA loop applies.",
   "version": 1,
-  "lastTunedAt": "2026-12-13",
+  "lastTunedAt": "2026-12-20",
   "thresholds": {
     "acceptanceRateFloor": 0.85,
     "acceptanceRateFloor.$comment": "Minimum acceptance rate before the loop tightens budgets. Below this, max-budget halves and review specialists are added by default.",
@@ -532,10 +532,25 @@
         "Acceptance rate 97% meets or exceeds the 85% floor (648 merged, 17 rejected). No adjustments needed."
       ],
       "note": "Reviewed PR acceptance data from 2026-12-07. All metrics within acceptable ranges."
+    },
+    {
+      "date": "2026-12-19",
+      "trigger": "threshold-auto-tuner",
+      "adjustments": ["ci-fix: 1.297 → 1.327 (headroom)"],
+      "note": "Auto-tuned 1 sensor threshold(s) from verification results: ci-fix."
+    },
+    {
+      "date": "2026-12-20",
+      "trigger": "auto-qa-tune",
+      "snapshotDate": "2026-12-15",
+      "adjustments": [
+        "Acceptance rate 98% meets or exceeds the 85% floor (943 merged, 22 rejected). No adjustments needed."
+      ],
+      "note": "Reviewed PR acceptance data from 2026-12-15. All metrics within acceptable ranges."
     }
   ],
   "sensorSensitivity": {
-    "ci-fix": 1.297,
+    "ci-fix": 1.327,
     "acmm": 2,
     "bug": 0.853
   }

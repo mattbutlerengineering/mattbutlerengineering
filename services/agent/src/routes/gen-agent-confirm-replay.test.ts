@@ -23,7 +23,7 @@ const INPUT = { table: "3", status: "DIRTY" };
 const SAVED = {
   table: { id: "t1", status: "DIRTY" },
   outcome: "saved",
-  undo: { undoable: false, reason: expect.any(String) },
+  undo: { changeId: expect.stringMatching(/^undo_/), expiresAt: expect.any(String) },
 };
 const log = { info: vi.fn(), error: vi.fn(), warn: vi.fn() };
 

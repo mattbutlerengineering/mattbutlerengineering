@@ -29,7 +29,7 @@ import {
 } from "@mbe/availability";
 import type { AvailabilityConfig, TimeSlot } from "@mbe/types";
 import { legacyTimeSlots } from "../test/legacy-slot-oracle.js";
-import { SEED_VENUES } from "../test/seed-venues.js";
+import { SEED_VENUES } from "../data/seed-venues.js";
 import { availabilityService } from "./availability.js";
 import { planVenueMigration } from "./availability-migration.js";
 import { prisma } from "./database.js";
@@ -208,6 +208,14 @@ function rowsOf(config: AvailabilityConfig) {
 
 const NO_ROWS = { schedules: [], venueServices: [], scheduleServices: [], assignments: [] };
 
+/** Configure the static Prisma mocks that never vary across golden cases. */
+function resetStaticListingMocks() {
+  vi.mocked(prisma.table.findMany).mockResolvedValue(TABLES as never);
+  vi.mocked(prisma.reservation.findMany).mockResolvedValue([]);
+  vi.mocked(prisma.reservationHold.findMany).mockResolvedValue([]);
+  vi.mocked(prisma.dateRule.findMany).mockResolvedValue([]);
+}
+
 /** The real listing, through the snapshot loader, over the given availability rows. */
 async function listedSlots(
   venue: object,
@@ -219,14 +227,10 @@ async function listedSlots(
     ...venue,
     availabilityVersion: 0,
   } as never);
-  vi.mocked(prisma.table.findMany).mockResolvedValue(TABLES as never);
-  vi.mocked(prisma.reservation.findMany).mockResolvedValue([]);
-  vi.mocked(prisma.reservationHold.findMany).mockResolvedValue([]);
   vi.mocked(prisma.schedule.findMany).mockResolvedValue(rows.schedules as never);
   vi.mocked(prisma.venueService.findMany).mockResolvedValue(rows.venueServices as never);
   vi.mocked(prisma.scheduleService.findMany).mockResolvedValue(rows.scheduleServices as never);
   vi.mocked(prisma.scheduleAssignment.findMany).mockResolvedValue(rows.assignments as never);
-  vi.mocked(prisma.dateRule.findMany).mockResolvedValue([]);
   return fromTimeSlots(await availabilityService.generateTimeSlots("v1", date, partySize));
 }
 
@@ -284,6 +288,7 @@ describe("legacy -> availability rows: slots are identical before and after", ()
   let clock: Date;
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ["Date"] });
+    resetStaticListingMocks();
   });
   afterEach(() => {
     vi.useRealTimers();
@@ -452,6 +457,7 @@ describe("legacy hours the backfill refuses: listing matches legacy day by day",
 
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ["Date"] });
+    resetStaticListingMocks();
   });
   afterEach(() => {
     vi.useRealTimers();

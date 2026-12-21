@@ -46,6 +46,7 @@ describe.skipIf(!DATABASE_URL)("collapse-day-named-schedules (real Postgres)", (
   let pool: pg.Pool;
   let client: PrismaClient;
   let scoped: PrismaClient;
+  let previousV2Read: string | undefined;
 
   function inVenue<T>(work: (tx: PrismaClient) => Promise<T>): Promise<T> {
     return client.$transaction(async (tx) => {
@@ -75,6 +76,9 @@ describe.skipIf(!DATABASE_URL)("collapse-day-named-schedules (real Postgres)", (
   });
 
   beforeAll(async () => {
+    // This suite exercises the legacy V1 day-named schedule collapse script.
+    previousV2Read = process.env.AVAILABILITY_CONFIG_V2_READ;
+    process.env.AVAILABILITY_CONFIG_V2_READ = "false";
     lockClient = new pg.Client({ connectionString: DATABASE_URL! });
     await lockClient.connect();
     await lockClient.query("SELECT pg_advisory_lock($1)", [RLS_SUITE_LOCK_KEY]);
@@ -116,6 +120,8 @@ describe.skipIf(!DATABASE_URL)("collapse-day-named-schedules (real Postgres)", (
   });
 
   afterAll(async () => {
+    if (previousV2Read === undefined) delete process.env.AVAILABILITY_CONFIG_V2_READ;
+    else process.env.AVAILABILITY_CONFIG_V2_READ = previousV2Read;
     await inVenue(async (tx) => {
       await tx.scheduleAssignment.deleteMany({ where: { venueId } });
       await tx.scheduleService.deleteMany({ where: { venueId } });

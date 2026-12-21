@@ -23,6 +23,7 @@ const holdService = {
   confirm: vi.fn(),
   getById: vi.fn(),
   maybeCleanup: vi.fn(),
+  cleanupExpired: vi.fn(),
 } as unknown as DomainServices["holdService"];
 
 vi.mock("../services/venue.js", () => ({
@@ -134,6 +135,36 @@ describe("POST /public/v1/venues/:slug/holds", () => {
 
     expect(response.statusCode).toBe(201);
     expect(response.json().data.id).toBe("hold_1");
+  });
+
+  it("releases holds that ran out, and their deposits, before taking a new one", async () => {
+    vi.mocked(venueService.getBySlug).mockResolvedValueOnce(mockVenue);
+    vi.mocked(holdService.create).mockResolvedValueOnce({ success: true, hold: mockHold });
+
+    await app.inject({
+      method: "POST",
+      url: "/public/v1/venues/the-oak-table/holds",
+      payload: { date: "2026-06-15", startTime: "19:00", partySize: 4 },
+    });
+
+    expect(holdService.cleanupExpired).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(holdService.cleanupExpired).mock.invocationCallOrder[0]).toBeLessThan(
+      vi.mocked(holdService.create).mock.invocationCallOrder[0]!
+    );
+  });
+
+  it("still takes the hold when releasing the expired ones fails", async () => {
+    vi.mocked(venueService.getBySlug).mockResolvedValueOnce(mockVenue);
+    vi.mocked(holdService.cleanupExpired).mockRejectedValueOnce(new Error("stripe down"));
+    vi.mocked(holdService.create).mockResolvedValueOnce({ success: true, hold: mockHold });
+
+    const response = await app.inject({
+      method: "POST",
+      url: "/public/v1/venues/the-oak-table/holds",
+      payload: { date: "2026-06-15", startTime: "19:00", partySize: 4 },
+    });
+
+    expect(response.statusCode).toBe(201);
   });
 
   it("forwards a chosen tableId to the hold service", async () => {
@@ -361,10 +392,21 @@ describe("POST /public/v1/venues/:slug/holds", () => {
 
 describe("DELETE /public/v1/venues/:slug/holds/:holdId", () => {
   let app: FastifyInstance;
+  const depositService = {
+    getByHoldId: vi.fn().mockResolvedValue(null),
+    getById: vi.fn(),
+    refund: vi.fn(),
+  };
 
   beforeAll(async () => {
     process.env.AUTH_BYPASS_IN_TESTS = "true";
-    app = await buildApp({ logger: false, services: { holdService } });
+    app = await buildApp({
+      logger: false,
+      services: {
+        holdService,
+        depositService: depositService as unknown as DomainServices["depositService"],
+      },
+    });
     await app.ready();
   });
 
@@ -376,6 +418,7 @@ describe("DELETE /public/v1/venues/:slug/holds/:holdId", () => {
   beforeEach(() => {
     resetRateLimitState();
     vi.clearAllMocks();
+    depositService.getByHoldId.mockResolvedValue(null);
   });
 
   it("returns 401 when the x-session-id header is missing (no ID-only release)", async () => {
@@ -390,6 +433,7 @@ describe("DELETE /public/v1/venues/:slug/holds/:holdId", () => {
   });
 
   it("releases a hold by session ownership and returns 204", async () => {
+    vi.mocked(holdService.getById).mockResolvedValueOnce(mockHold);
     vi.mocked(holdService.release).mockResolvedValueOnce(true);
 
     const response = await app.inject({
@@ -422,6 +466,7 @@ describe("DELETE /public/v1/venues/:slug/holds/:holdId", () => {
   // rather than throwing, so the response stays the family's idempotent 204,
   // but the hold itself is never actually released.
   it("still fails to release when the session id does not match the hold", async () => {
+    vi.mocked(holdService.getById).mockResolvedValueOnce(mockHold);
     vi.mocked(holdService.release).mockResolvedValueOnce(false);
 
     const response = await app.inject({
@@ -440,6 +485,7 @@ describe("DELETE /public/v1/venues/:slug/holds/:holdId", () => {
   // the happy path for a legitimate owning session. Wrapping in
   // publicVenueScoped is a consistency fix, not a new venue filter.
   it("releases via a mismatched but resolvable slug (no regression)", async () => {
+    vi.mocked(holdService.getById).mockResolvedValueOnce(mockHold);
     vi.mocked(holdService.release).mockResolvedValueOnce(true);
 
     const response = await app.inject({
@@ -475,6 +521,7 @@ describe("DELETE /public/v1/venues/:slug/holds/:holdId", () => {
     expect(blocked.statusCode).toBe(429);
 
     // Releasing a hold with a valid session decrements the counter.
+    vi.mocked(holdService.getById).mockResolvedValueOnce(mockHold);
     vi.mocked(holdService.release).mockResolvedValueOnce(true);
     const released = await app.inject({
       method: "DELETE",
@@ -669,7 +716,49 @@ describe("POST /public/v1/venues/:slug/holds/:holdId/confirm", () => {
       actor: { type: "guest", id: null },
       originHost: null,
       locale: "en-US",
+      source: "direct",
+      depositRequired: false,
+      voidDeposit: expect.any(Function),
     });
+  });
+
+  it("propagates explicit booking source attribution (e.g. win_back) to confirmHold (#12879)", async () => {
+    vi.mocked(venueService.getBySlug).mockResolvedValueOnce(mockVenue);
+    vi.mocked(confirmHold).mockResolvedValueOnce({
+      success: true,
+      reservation: mockReservation,
+    });
+
+    const response = await app.inject({
+      method: "POST",
+      url: CONFIRM_URL,
+      headers: { "x-session-id": "sess_1" },
+      payload: {
+        guestName: "Ada Lovelace",
+        guestEmail: "ada@example.com",
+        source: "win_back",
+      },
+    });
+
+    expect(response.statusCode).toBe(201);
+    expect(confirmHold).toHaveBeenCalledWith(expect.objectContaining({ source: "win_back" }));
+  });
+
+  it("rejects privileged source values (staff, event_proposal) on public confirm with 400 (#12879)", async () => {
+    for (const forbidden of ["staff", "event_proposal", "regulars_club", "waitlist_backfill"]) {
+      const response = await app.inject({
+        method: "POST",
+        url: CONFIRM_URL,
+        headers: { "x-session-id": "sess_1" },
+        payload: {
+          guestName: "Ada Lovelace",
+          guestEmail: "ada@example.com",
+          source: forbidden,
+        },
+      });
+      expect(response.statusCode).toBe(400);
+    }
+    expect(confirmHold).not.toHaveBeenCalled();
   });
 
   it("rejects a guestName past the public cap with 400", async () => {
@@ -799,35 +888,58 @@ describe("POST /public/v1/venues/:slug/holds/:holdId/confirm", () => {
   it.each([
     [true, "a risky or deposit-policy booking"],
     [false, "an ordinary booking"],
-  ])("answers depositRequired=%s for %s, decided from the submitted contact", async (verdict) => {
+  ])(
+    "tells confirm depositRequired=%s for %s, decided from the submitted contact",
+    async (verdict) => {
+      vi.mocked(venueService.getBySlug).mockResolvedValueOnce(mockVenue);
+      vi.mocked(confirmHold).mockResolvedValueOnce({ success: true, reservation: mockReservation });
+      vi.mocked(rebookRequiresDeposit).mockResolvedValueOnce(verdict);
+
+      const response = await app.inject({
+        method: "POST",
+        url: CONFIRM_URL,
+        headers: { "x-session-id": "sess_1" },
+        payload: {
+          guestName: "Ada Lovelace",
+          guestEmail: "ada@example.com",
+          guestPhone: "+15550001",
+        },
+      });
+
+      expect(response.statusCode).toBe(201);
+      // Payment came first (ADR-040): a confirmed booking has nothing left to pay.
+      expect(response.json().depositRequired).toBe(false);
+      expect(rebookRequiresDeposit).toHaveBeenCalledWith("venue_1", {
+        guestEmail: "ada@example.com",
+        guestPhone: "+15550001",
+      });
+      expect(confirmHold).toHaveBeenCalledWith(
+        expect.objectContaining({ depositRequired: verdict, voidDeposit: expect.any(Function) })
+      );
+    }
+  );
+
+  it("answers 402 and keeps the hold when the deposit is not authorised yet", async () => {
     vi.mocked(venueService.getBySlug).mockResolvedValueOnce(mockVenue);
-    vi.mocked(confirmHold).mockResolvedValueOnce({ success: true, reservation: mockReservation });
-    vi.mocked(rebookRequiresDeposit).mockResolvedValueOnce(verdict);
+    vi.mocked(rebookRequiresDeposit).mockResolvedValueOnce(true);
+    vi.mocked(confirmHold).mockResolvedValueOnce({
+      success: false,
+      refusal: { kind: "payment_required" },
+    });
 
     const response = await app.inject({
       method: "POST",
       url: CONFIRM_URL,
       headers: { "x-session-id": "sess_1" },
-      payload: {
-        guestName: "Ada Lovelace",
-        guestEmail: "ada@example.com",
-        guestPhone: "+15550001",
-      },
+      payload: { guestName: "Ada Lovelace", guestEmail: "ada@example.com" },
     });
 
-    expect(response.statusCode).toBe(201);
-    expect(response.json().depositRequired).toBe(verdict);
-    expect(rebookRequiresDeposit).toHaveBeenCalledWith("venue_1", {
-      guestEmail: "ada@example.com",
-      guestPhone: "+15550001",
-    });
+    expect(response.statusCode).toBe(402);
+    expect(response.json().detail).toContain("deposit");
   });
 
-  it("still confirms with depositRequired=false when the deposit check fails after booking", async () => {
-    // The reservation is committed and its email queued before the check runs, so a failed read
-    // must not turn a real booking into an error the guest cannot retry (the hold is consumed).
+  it("does not confirm when the deposit check fails: a booking that owes a deposit must not slip through", async () => {
     vi.mocked(venueService.getBySlug).mockResolvedValueOnce(mockVenue);
-    vi.mocked(confirmHold).mockResolvedValueOnce({ success: true, reservation: mockReservation });
     vi.mocked(rebookRequiresDeposit).mockRejectedValueOnce(new Error("pool exhausted"));
 
     const response = await app.inject({
@@ -837,25 +949,8 @@ describe("POST /public/v1/venues/:slug/holds/:holdId/confirm", () => {
       payload: { guestName: "Ada Lovelace", guestEmail: "ada@example.com" },
     });
 
-    expect(response.statusCode).toBe(201);
-    expect(response.json().depositRequired).toBe(false);
-  });
-
-  it("does not evaluate the deposit when the booking is refused", async () => {
-    vi.mocked(venueService.getBySlug).mockResolvedValueOnce(mockVenue);
-    vi.mocked(confirmHold).mockResolvedValueOnce({
-      success: false,
-      refusal: { kind: "hold_not_found" },
-    });
-
-    await app.inject({
-      method: "POST",
-      url: CONFIRM_URL,
-      headers: { "x-session-id": "sess_1" },
-      payload: { guestName: "Ada Lovelace", guestEmail: "ada@example.com" },
-    });
-
-    expect(rebookRequiresDeposit).not.toHaveBeenCalled();
+    expect(response.statusCode).toBe(500);
+    expect(confirmHold).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -1193,14 +1288,22 @@ describe("member early window on holds (#9625)", () => {
       payload: { guestName: "Ada Lovelace", guestEmail: "ada@example.com" },
     });
 
-  it("passes the verified member email to confirmHold", async () => {
+  it("passes the verified member email to confirmHold and attributes source as regulars_club even if body passes direct (#12879)", async () => {
     vi.mocked(verifyMemberToken).mockResolvedValueOnce(memberOk);
     vi.mocked(confirmHold).mockResolvedValueOnce({ success: true, reservation: mockReservation });
 
-    const response = await confirm({ "x-member-token": "t" });
+    const response = await app.inject({
+      method: "POST",
+      url: `/public/v1/venues/the-oak-table/holds/hold_1/confirm`,
+      headers: { "x-session-id": "sess_1", "x-member-token": "t" },
+      payload: { guestName: "Ada Lovelace", guestEmail: "ada@example.com", source: "direct" },
+    });
 
     expect(response.statusCode).toBe(201);
-    expect(vi.mocked(confirmHold).mock.calls.at(-1)?.[0].memberEmail).toBe("ada@example.com");
+    expect(vi.mocked(confirmHold).mock.calls.at(-1)?.[0]).toMatchObject({
+      memberEmail: "ada@example.com",
+      source: "regulars_club",
+    });
   });
 
   it("passes no member email without a valid token", async () => {
@@ -1221,5 +1324,101 @@ describe("member early window on holds (#9625)", () => {
 
     expect(response.statusCode).toBe(403);
     expect(response.json().title).toBe("Member Link Required");
+  });
+});
+
+// ADR-040 (#10479): a guest who walks away from a hold releases what they authorised for it.
+describe("DELETE /public/v1/venues/:slug/holds/:holdId releases the hold's deposit", () => {
+  let app: FastifyInstance;
+  const depositService = {
+    getByHoldId: vi.fn(),
+    getById: vi.fn(),
+    refund: vi.fn(),
+  };
+
+  beforeAll(async () => {
+    process.env.AUTH_BYPASS_IN_TESTS = "true";
+    app = await buildApp({
+      logger: false,
+      services: {
+        holdService,
+        depositService: depositService as unknown as DomainServices["depositService"],
+      },
+    });
+    await app.ready();
+  });
+
+  afterAll(async () => {
+    await app.close();
+    delete process.env.AUTH_BYPASS_IN_TESTS;
+  });
+
+  beforeEach(() => {
+    resetRateLimitState();
+    vi.clearAllMocks();
+  });
+
+  it("voids an authorised deposit of the caller's own hold before releasing it", async () => {
+    vi.mocked(holdService.getById).mockResolvedValueOnce(mockHold);
+    vi.mocked(holdService.release).mockResolvedValueOnce(true);
+    depositService.getByHoldId.mockResolvedValueOnce({ id: "dep_1" });
+    depositService.getById.mockResolvedValueOnce({
+      id: "dep_1",
+      status: "held",
+      reservationId: null,
+    });
+
+    const response = await app.inject({
+      method: "DELETE",
+      url: "/public/v1/venues/the-oak-table/holds/hold_1",
+      headers: { "x-session-id": "sess_1" },
+    });
+
+    expect(response.statusCode).toBe(204);
+    expect(depositService.refund).toHaveBeenCalledWith("dep_1");
+    expect(holdService.release).toHaveBeenCalledWith("hold_1", "sess_1");
+  });
+
+  it("keeps the hold, and so the deposit's only door, when the deposit could not be released", async () => {
+    vi.mocked(holdService.getById).mockResolvedValueOnce(mockHold);
+    depositService.getByHoldId.mockRejectedValueOnce(new Error("stripe down"));
+
+    const response = await app.inject({
+      method: "DELETE",
+      url: "/public/v1/venues/the-oak-table/holds/hold_1",
+      headers: { "x-session-id": "sess_1" },
+    });
+
+    expect(response.statusCode).toBe(204);
+    expect(holdService.release).not.toHaveBeenCalled();
+  });
+
+  it("does not fall through to release when getById returns null (expired hold kept after void failure)", async () => {
+    vi.mocked(holdService.getById).mockResolvedValueOnce(null);
+
+    const response = await app.inject({
+      method: "DELETE",
+      url: "/public/v1/venues/the-oak-table/holds/hold_1",
+      headers: { "x-session-id": "sess_1" },
+    });
+
+    expect(response.statusCode).toBe(204);
+    expect(depositService.getByHoldId).not.toHaveBeenCalled();
+    expect(holdService.release).not.toHaveBeenCalled();
+  });
+
+  it("leaves another session's hold deposit alone", async () => {
+    vi.mocked(holdService.getById).mockResolvedValueOnce(mockHold);
+    vi.mocked(holdService.release).mockResolvedValueOnce(false);
+
+    const response = await app.inject({
+      method: "DELETE",
+      url: "/public/v1/venues/the-oak-table/holds/hold_1",
+      headers: { "x-session-id": "not-my-session" },
+    });
+
+    expect(response.statusCode).toBe(204);
+    expect(depositService.getByHoldId).not.toHaveBeenCalled();
+    expect(depositService.refund).not.toHaveBeenCalled();
   });
 });

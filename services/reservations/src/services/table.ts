@@ -155,6 +155,8 @@ export const tableService = {
         venueId: data.venueId ?? null,
         floorPlanId: data.floorPlanId ?? null,
         features: [...new Set(data.features ?? [])],
+        upgradeFeeCents: data.upgradeFeeCents ?? null,
+        minimumSpendCents: data.minimumSpendCents ?? null,
         shapeMetadata: data.shapeMetadata
           ? (data.shapeMetadata as unknown as Prisma.InputJsonValue)
           : Prisma.DbNull,
@@ -175,6 +177,10 @@ export const tableService = {
       if (data.isActive !== undefined) updateData.isActive = data.isActive;
       if (data.priority !== undefined) updateData.priority = data.priority;
       if (data.features !== undefined) updateData.features = { set: [...new Set(data.features)] };
+      if (data.upgradeFeeCents !== undefined) updateData.upgradeFeeCents = data.upgradeFeeCents;
+      if (data.minimumSpendCents !== undefined) {
+        updateData.minimumSpendCents = data.minimumSpendCents;
+      }
       if (data.floorPlanId !== undefined) {
         updateData.floorPlan = data.floorPlanId
           ? { connect: { id: data.floorPlanId } }
@@ -210,7 +216,8 @@ export const tableService = {
     id: string,
     status: string,
     userId?: string,
-    actedVia?: ActedVia | null
+    actedVia?: ActedVia | null,
+    reservationId?: string
   ): Promise<Table | null> {
     if (!VALID_TABLE_STATUSES.includes(status as TableStatus)) {
       return null;
@@ -221,6 +228,20 @@ export const tableService = {
     return inVenueTransaction(prisma, getCurrentVenueId(), async (tx) => {
       const current = await tx.table.findUnique({ where: { id } });
       if (!current) return null;
+      if (
+        reservationId &&
+        (status !== "OCCUPIED" ||
+          !(await tx.reservation.findFirst({
+            where: {
+              id: reservationId,
+              tableId: id,
+              venueId: current.venueId,
+              status: "CONFIRMED",
+            },
+            select: { id: true },
+          })))
+      )
+        throw new TableConcurrentUpdateError(id, status);
       transitionTable(current.status, status as TableStatus);
       const { count } = await tx.table.updateMany({
         where: { id, status: current.status },
@@ -232,6 +253,7 @@ export const tableService = {
         venueId: current.venueId,
         fromStatus: current.status,
         toStatus: status as TableStatus,
+        reservationId,
         actor: staffTableActor(userId, actedVia),
       });
       const table = await tx.table.findUnique({ where: { id } });
@@ -241,6 +263,12 @@ export const tableService = {
 
   async delete(id: string): Promise<boolean> {
     try {
+      if (prisma.tableCombination) {
+        await prisma.tableCombination.updateMany({
+          where: { members: { some: { tableId: id } } },
+          data: { isActive: false },
+        });
+      }
       await prisma.table.delete({ where: { id } });
       return true;
     } catch (err: unknown) {

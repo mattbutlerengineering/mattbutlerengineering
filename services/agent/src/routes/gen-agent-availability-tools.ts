@@ -6,15 +6,15 @@ import type { FastifyBaseLogger } from "fastify";
 import {
   WEEK_CHANGES_DAYS,
   addDays,
-  currentServiceDate,
-  servicesOn,
-  weekChanges,
+  currentServiceDateV2,
+  expandSectionBlocks,
   weekdayIndexOf,
 } from "@mbe/availability";
 import type {
+  AvailabilityBlock,
   AvailabilityChangesPage,
-  AvailabilityConfig,
-  DateRule,
+  AvailabilityConfigV2,
+  DateException,
   TonightChange,
 } from "@mbe/types";
 import {
@@ -31,13 +31,13 @@ import {
   type ApiClient,
 } from "./gen-tool-support.js";
 import { runWrite, type WriteSpec } from "./gen-write-outcome.js";
-import { describeWeekChanges, sectionIdsOf } from "./gen-agent-week-changes.js";
+import { describeWeekChanges, sectionIdsOf, weekChangesV2 } from "./gen-agent-week-changes.js";
 
 /**
- * Chat tools for Tonight changes (ux.md F7) and undo. Every input is a flat
- * value, because the chat's confirm bar shows each one as text and what the
- * user confirms is what runs. Closures, special hours and regular hours have
- * their own tools (gen-agent-closure-tools, gen-agent-schedule-tools).
+ * Chat tools for Tonight changes (ux.md F7) and undo, targeting ADR-041 V2
+ * config (`AvailabilityBlock` + `DateException`). Every input is a flat value,
+ * because the chat's confirm bar shows each one as text and what the user
+ * confirms is what runs.
  */
 
 const TONIGHT_CHANGE_TYPES = [
@@ -124,7 +124,15 @@ const ChangeTonightInputSchema = z
   });
 
 type ChangeTonightInput = z.infer<typeof ChangeTonightInputSchema>;
-type TonightRule = Extract<DateRule, { kind: "tonight" }>;
+type DifferentHoursException = Extract<DateException, { kind: "different_hours" }>;
+
+/** One active Tonight entry in the ADR-041 V2 model. */
+export type TonightEntry =
+  | { kind: "exception"; exception: DifferentHoursException }
+  | { kind: "block"; block: AvailabilityBlock };
+
+const entryId = (entry: TonightEntry): string =>
+  entry.kind === "exception" ? entry.exception.id : entry.block.id;
 
 export function clockToMinute(clock: string): number {
   const [hours, minutes] = clock.split(":").map(Number);
@@ -136,15 +144,12 @@ export function clockToMinute(clock: string): number {
  * venue's earliest opening belongs to the night that started the day before
  * (01:00 after a late dinner is minute 1500).
  */
-function serviceDayMinute(clock: string, config: AvailabilityConfig, date: string): number {
+function serviceDayMinute(clock: string, config: AvailabilityConfigV2, date: string): number {
   const minute = clockToMinute(clock);
-  // Every schedule's rows that run on `date`'s weekday, each with that weekday's hours, over all
-  // venue services (archived ones too): not only the schedule that covers `date`. Pre-existing; a
-  // holiday schedule opening earlier than the regular day moves the cutoff for every date.
-  const venueServices = new Map(config.venueServices.map((v) => [v.id, v]));
-  const opens = servicesOn(config.scheduleServices, venueServices, weekdayIndexOf(date)).map(
-    (s) => s.opensAt
-  );
+  const weekday = weekdayIndexOf(date);
+  const opens = config.weeklyScheduleServices
+    .filter((s) => s.weekday === weekday)
+    .map((s) => s.opensAt);
   const earliest = opens.length ? Math.min(...opens) : 0;
   return minute < earliest ? minute + MINUTES_IN_DAY : minute;
 }
@@ -155,54 +160,82 @@ export function minuteToClock(minute: number): string {
   return `${pad(Math.floor(wall / 60))}:${pad(wall % 60)}`;
 }
 
-/** The Tonight rules still in force: unexpired, or for today when no end was stored. */
-function activeTonightRules(config: AvailabilityConfig, today: string, now: Date): TonightRule[] {
-  return config.dateRules.filter(
-    (rule): rule is TonightRule =>
-      rule.kind === "tonight" &&
-      (rule.expiresAt ? Date.parse(rule.expiresAt) > now.getTime() : rule.startsOn === today)
-  );
+const isUnexpired = (
+  row: { readonly startsOn: string; readonly expiresAt?: string | null },
+  today: string,
+  now: Date
+): boolean => (row.expiresAt ? Date.parse(row.expiresAt) > now.getTime() : row.startsOn === today);
+
+/** The Tonight changes still in force: blocks with `source: "tonight"` and single-date pacing overlays. */
+export function activeTonightRules(
+  config: AvailabilityConfigV2,
+  today: string,
+  now: Date
+): TonightEntry[] {
+  const blocks: TonightEntry[] = config.availabilityBlocks
+    .filter((b) => b.deletedAt == null && b.source === "tonight" && isUnexpired(b, today, now))
+    .map((block) => ({ kind: "block", block }));
+
+  const pacing: TonightEntry[] = config.dateExceptions
+    .filter(
+      (e): e is DifferentHoursException =>
+        e.deletedAt == null &&
+        e.kind === "different_hours" &&
+        e.startsOn === today &&
+        e.endsOn === today &&
+        e.pacingCap != null &&
+        isUnexpired(e, today, now)
+    )
+    .map((exception) => ({ kind: "exception", exception }));
+
+  return [...blocks, ...pacing];
 }
 
-/** Same reading as the Availability page's Tonight chips (`tonight-state.ts`). */
-function changeTypeOf(rule: TonightRule): TonightChangeType {
-  const { payload } = rule;
-  if ("closeAt" in payload) return "close_early";
-  if ("pacing" in payload) return "pacing";
-  if (rule.targetKind === "booking") return "pause_online";
-  if (rule.targetKind === "tables") return "block_tables";
+function changeTypeOf(entry: TonightEntry): TonightChangeType {
+  if (entry.kind === "exception") return "pacing";
+  const { block } = entry;
+  if (block.targetKind === "channel") return "pause_online";
+  if (block.targetKind === "table") return "block_tables";
+  if (block.targetKind === "service") return "close_early";
+  if (block.window && block.window.to >= MINUTES_IN_TWO_DAYS) return "close_early";
   return "stop_window";
 }
 
-/** A stop window as staff say it; "rest of tonight" (the whole scale) has no times. */
-function stopTimes(stop: { from: number; to: number }) {
-  return stop.from === 0 && stop.to === MINUTES_IN_TWO_DAYS
-    ? {}
-    : { from: minuteToClock(stop.from), to: minuteToClock(stop.to) };
+/** A stop window as staff say it; "rest of tonight" (whole day / null) has no times. */
+function stopTimes(window: { from: number; to: number } | null | undefined) {
+  if (!window || (window.from === 0 && window.to === MINUTES_IN_TWO_DAYS)) return {};
+  return { from: minuteToClock(window.from), to: minuteToClock(window.to) };
 }
 
-function describeRule(
-  rule: TonightRule,
+export function describeTonightRule(
+  entry: TonightEntry,
   serviceName: (id: string) => string | undefined,
   tableName: (id: string) => string
 ) {
-  const change = changeTypeOf(rule);
-  const { payload } = rule;
-  if ("closeAt" in payload) {
-    const service = rule.venueServiceId ? serviceName(rule.venueServiceId) : undefined;
-    return { change, closeAt: minuteToClock(payload.closeAt), ...(service ? { service } : {}) };
+  const change = changeTypeOf(entry);
+  if (entry.kind === "exception") {
+    return { change, covers: entry.exception.pacingCap! };
   }
-  if ("pacing" in payload) return { change, covers: payload.pacing.covers };
+  const { block } = entry;
+  if (change === "close_early") {
+    const service = block.targetKind === "service" ? serviceName(block.venueServiceId) : undefined;
+    return {
+      change,
+      closeAt: minuteToClock(block.window?.from ?? 0),
+      ...(service ? { service } : {}),
+    };
+  }
   if (change === "pause_online") return { change };
   if (change === "block_tables") {
-    return { change, tables: (rule.tableIds ?? []).map(tableName), ...stopTimes(payload.stop) };
+    const tableIds = block.targetKind === "table" ? block.tableIds : [];
+    return { change, tables: tableIds.map(tableName), ...stopTimes(block.window) };
   }
-  return { change, ...stopTimes(payload.stop) };
+  return { change, ...stopTimes(block.window) };
 }
 
 /** `service` as a venue service id, by exact then case-insensitive name. */
 export function resolveService(
-  config: AvailabilityConfig,
+  config: Pick<AvailabilityConfigV2, "venueServices">,
   name: string
 ): { id: string } | { error: string } {
   const live = config.venueServices.filter((s) => !s.archivedAt);
@@ -238,7 +271,7 @@ async function resolveTableIds(
 /** The API's Tonight change for a checked input, or why it can't be built. */
 async function buildChange(
   input: ChangeTonightInput,
-  config: AvailabilityConfig,
+  config: AvailabilityConfigV2,
   api: ApiClient,
   venueId: string,
   today: string
@@ -257,8 +290,9 @@ async function buildChange(
     case "stop_window":
       return { change: { type: "stop_window", ...window! } };
     case "close_early": {
-      if (!input.service)
+      if (!input.service) {
         return { change: { type: "close_early", closeAt: minute(input.closeAt!) } };
+      }
       const service = resolveService(config, input.service);
       if ("error" in service) return service;
       return {
@@ -329,6 +363,12 @@ function availabilityWriteFailure(err: unknown, action: string, unsure: string |
         ...base,
         error: "That change already told guests, so it can't be undone. Nothing was changed.",
       };
+    case "not-revertable":
+      return {
+        ...base,
+        error:
+          "That change was saved before the schedule fold and can't be undone. Nothing was changed.",
+      };
     case "forbidden":
       return {
         ...base,
@@ -358,9 +398,9 @@ export function createAvailabilityTools(
     timeZone,
   }: { readonly venueId?: string | undefined; readonly timeZone?: string | undefined }
 ): ToolSet {
-  /** The Tonight rules in force, with the config they came from. */
+  /** The Tonight entries in force, with the V2 config they came from. */
   async function readTonight() {
-    const state = await api.availability.getConfig(venueId!);
+    const state = await api.availability.getConfigV2(venueId!);
     const rules = activeTonightRules(state.config, todayIn(timeZone), new Date());
     return { state, rules };
   }
@@ -376,7 +416,9 @@ export function createAvailabilityTools(
         log.info({ venueId }, "list_tonight_changes tool called");
         try {
           const { state, rules } = await readTonight();
-          const needsTables = rules.some((r) => r.tableIds?.length);
+          const needsTables = rules.some(
+            (r) => r.kind === "block" && r.block.targetKind === "table" && r.block.tableIds.length
+          );
           const tables = needsTables
             ? (await api.tables.list({ venueId, limit: TABLES_LIMIT })).data
             : [];
@@ -388,7 +430,7 @@ export function createAvailabilityTools(
           };
           const undoable = undoableOf(await api.availability.listChanges(venueId, { limit: 1 }));
           return {
-            changes: rules.map((rule) => describeRule(rule, serviceName, tableName)),
+            changes: rules.map((rule) => describeTonightRule(rule, serviceName, tableName)),
             undoable: undoable ? { summary: undoable.summary, at: undoable.at } : null,
           };
         } catch (err) {
@@ -406,10 +448,20 @@ export function createAvailabilityTools(
         if (!venueId) return NO_VENUE;
         log.info({ venueId }, "list_upcoming_changes tool called");
         try {
-          const { config } = await api.availability.getConfig(venueId);
-          const today = currentServiceDate({ timezone: timeZone ?? "UTC", config }, new Date());
+          const { config } = await api.availability.getConfigV2(venueId);
+          const today = currentServiceDateV2(
+            {
+              timezone: timeZone ?? "UTC",
+              config: {
+                ...config,
+                availabilityBlocks: expandSectionBlocks(config.availabilityBlocks, new Map()),
+              },
+              sectionMembership: new Map(),
+            },
+            new Date()
+          );
           const from = addDays(today, 1);
-          const rows = weekChanges(config, from);
+          const rows = weekChangesV2(config, from);
           const sectionIds = sectionIdsOf(rows, config);
           const sections = sectionIds.length ? await api.floorPlanSections.list(venueId) : [];
           return {
@@ -446,7 +498,7 @@ export function createAvailabilityTools(
           async (steps) => {
             if (!venueId) return NO_VENUE;
             log.info({ venueId, change: input.change }, "change_tonight_availability tool called");
-            const state = await api.availability.getConfig(venueId);
+            const state = await api.availability.getConfigV2(venueId);
             const built = await buildChange(input, state.config, api, venueId, todayIn(timeZone));
             if ("error" in built) return built;
             steps.sending("list_tonight_changes");
@@ -483,10 +535,13 @@ export function createAvailabilityTools(
             if (!venueId) return NO_VENUE;
             log.info({ venueId, change }, "end_tonight_change tool called");
             const { rules } = await readTonight();
-            const ofKind = rules.filter((rule) => changeTypeOf(rule) === change);
+            const ofKind = rules.filter((entry) => changeTypeOf(entry) === change);
             const matches = from
               ? ofKind.filter(
-                  (rule) => "stop" in rule.payload && minuteToClock(rule.payload.stop.from) === from
+                  (entry) =>
+                    entry.kind === "block" &&
+                    entry.block.window != null &&
+                    minuteToClock(entry.block.window.from) === from
                 )
               : ofKind;
             if (matches.length === 0) {
@@ -498,7 +553,7 @@ export function createAvailabilityTools(
               };
             }
             steps.sending("list_tonight_changes");
-            await api.availability.endTonight(venueId, matches[0]!.id, NO_REPLAY);
+            await api.availability.endTonight(venueId, entryId(matches[0]!), NO_REPLAY);
             return { ended: true, change };
           }
         ),
@@ -530,7 +585,7 @@ export function createAvailabilityTools(
                 error: `The newest change is now "${newest.summary}", not the one confirmed. Nothing was changed; ask the user again.`,
               };
             }
-            const { version } = await api.availability.getConfig(venueId);
+            const { version } = await api.availability.getConfigV2(venueId);
             steps.sending("list_tonight_changes");
             await api.availability.revertChange(venueId, newest.id, version);
             return { undone: true, summary };

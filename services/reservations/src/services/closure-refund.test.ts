@@ -166,6 +166,22 @@ describe("settleClosureRefund", () => {
     expect(state.row.refund).toBe("none");
   });
 
+  it("cancels a pending SetupIntent on venue closure with deterministic idempotency key and settles as none (#12870)", async () => {
+    seedDeposit({
+      status: "pending",
+      stripePaymentIntentId: null,
+      stripeSetupIntentId: "seti_closure_1",
+    });
+    const { deps, payments, state } = setup();
+
+    await settleClosureRefund(deps, PAYLOAD);
+
+    expect(stripeOps(payments)).toEqual([
+      { op: "cancelSetupIntent", args: ["seti_closure_1", "dep-1:refund"] },
+    ]);
+    expect(state.row.refund).toBe("none");
+  });
+
   it("voids the intent of a pending deposit the guest never authorized; nothing was charged", async () => {
     seedDeposit({ status: "pending" });
     const { deps, payments, state } = setup();

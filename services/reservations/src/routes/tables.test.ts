@@ -901,25 +901,35 @@ describe("Table Routes — venue-scoped staff authorization (#4865)", () => {
     vi.mocked(jwtVerify).mockReset();
   });
 
-  afterEach(async () => {
-    await app?.close();
-    vi.clearAllMocks();
-    process.env = originalEnv;
-  });
+  let activeLookup: VenueMembershipLookup = async () => false;
 
-  async function buildAppWithMembership(lookup: VenueMembershipLookup): Promise<FastifyInstance> {
+  beforeAll(async () => {
     process.env = {
       ...originalEnv,
       AUTH_AUTHORITY: "https://test.auth0.com",
       AUTH_AUDIENCE: "https://api.example.com",
     };
-    const built = await buildApp({
+    app = await buildApp({
       logger: false,
       services: { tableService, floorPlanService },
-      venueMembershipLookup: lookup,
+      venueMembershipLookup: (sub, venueId) => activeLookup(sub, venueId),
     });
-    await built.ready();
-    return built;
+    await app.ready();
+  });
+
+  afterAll(async () => {
+    await app?.close();
+    process.env = originalEnv;
+  });
+
+  afterEach(() => {
+    activeLookup = async () => false;
+    vi.clearAllMocks();
+  });
+
+  async function buildAppWithMembership(lookup: VenueMembershipLookup): Promise<FastifyInstance> {
+    activeLookup = lookup;
+    return app;
   }
 
   it("returns 403 for a non-admin operator who is not a member of the requested venue", async () => {
@@ -1000,33 +1010,39 @@ describe("Table Routes — cross-venue floor-plan reassignment (#5514)", () => {
     vi.mocked(resolveVenueId).mockResolvedValue("venue-own");
   });
 
-  afterEach(async () => {
-    await app?.close();
-    vi.clearAllMocks();
-    process.env = originalEnv;
-  });
-
-  /** A staff caller who is a member of "venue-own" and nothing else. */
-  async function buildAppAsVenueOwnStaff(): Promise<FastifyInstance> {
+  beforeAll(async () => {
     process.env = {
       ...originalEnv,
       AUTH_AUTHORITY: "https://test.auth0.com",
       AUTH_AUDIENCE: "https://api.example.com",
     };
-    vi.mocked(jwtVerify).mockResolvedValue({
-      payload: { ...mockJWTPayload, sub: "auth0|venue-own-staff", permissions: ["staff"] },
-      protectedHeader: { alg: "RS256" },
-    } as never);
     const lookup = vi
       .fn<VenueMembershipLookup>()
       .mockImplementation(async (_sub, venueId) => venueId === "venue-own");
-    const built = await buildApp({
+    app = await buildApp({
       logger: false,
       services: { tableService, floorPlanService, floorPlanSectionService },
       venueMembershipLookup: lookup,
     });
-    await built.ready();
-    return built;
+    await app.ready();
+  });
+
+  afterAll(async () => {
+    await app?.close();
+    process.env = originalEnv;
+  });
+
+  afterEach(() => {
+    vi.clearAllMocks();
+  });
+
+  /** A staff caller who is a member of "venue-own" and nothing else. */
+  async function buildAppAsVenueOwnStaff(): Promise<FastifyInstance> {
+    vi.mocked(jwtVerify).mockResolvedValue({
+      payload: { ...mockJWTPayload, sub: "auth0|venue-own-staff", permissions: ["staff"] },
+      protectedHeader: { alg: "RS256" },
+    } as never);
+    return app;
   }
 
   it("returns 403 when floorPlanId belongs to a venue other than the table's", async () => {
@@ -1286,36 +1302,46 @@ describe("Table Routes — venue authorization pins (ADR-020)", () => {
     detail: "You do not have access to this venue",
   };
 
-  async function buildAs(permissions: string[], lookup: VenueMembershipLookup) {
+  let activeLookup: VenueMembershipLookup = async () => false;
+
+  beforeAll(async () => {
     process.env = {
       ...originalEnv,
       AUTH_AUTHORITY: "https://test.auth0.com",
       AUTH_AUDIENCE: "https://api.example.com",
     };
+    app = await buildApp({
+      logger: false,
+      services: { tableService, floorPlanService },
+      venueMembershipLookup: (sub, venueId) => activeLookup(sub, venueId),
+    });
+    await app.ready();
+  });
+
+  afterAll(async () => {
+    await app?.close();
+    process.env = originalEnv;
+  });
+
+  function buildAs(permissions: string[], lookup: VenueMembershipLookup) {
+    activeLookup = lookup;
     vi.mocked(jwtVerify).mockResolvedValue({
       payload: { ...mockJWTPayload, sub: "auth0|operator", permissions },
       protectedHeader: { alg: "RS256" },
     } as never);
-    app = await buildApp({
-      logger: false,
-      services: { tableService, floorPlanService },
-      venueMembershipLookup: lookup,
-    });
-    await app.ready();
   }
 
   const memberOf = (venue: string) =>
     vi.fn<VenueMembershipLookup>().mockImplementation(async (_sub, venueId) => venueId === venue);
 
   beforeEach(() => {
+    activeLookup = async () => false;
     vi.mocked(jwtVerify).mockReset();
     vi.mocked(resolveVenueId).mockResolvedValue("venue-1");
   });
 
-  afterEach(async () => {
-    await app?.close();
+  afterEach(() => {
     vi.clearAllMocks();
-    process.env = originalEnv;
   });
 
   const BY_ID_ROUTES = [

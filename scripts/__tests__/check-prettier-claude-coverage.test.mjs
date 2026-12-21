@@ -68,7 +68,7 @@ describe("check:prettier covers .claude/** markdown explicitly", () => {
     // which prettier can legitimately preserve for list-separation reasons).
     writeFileSync(PROBE_PATH, "# Probe\n\nTrailing whitespace.   \n");
 
-    const result = spawnSync(PRETTIER_BIN, ["--check", claudeGlob], {
+    const result = spawnSync(PRETTIER_BIN, ["--experimental-cli", "--check", claudeGlob], {
       cwd: ROOT,
       encoding: "utf8",
     });
@@ -117,20 +117,15 @@ describe("check:prettier skips shipped pipeline runs only (#9078)", () => {
     mkdirSync(resolve(ROOT, LIVE_DIR), { recursive: true });
     for (const p of probes) writeFileSync(p, BAD);
 
-    // All three probes live under docs/features, so scoping the wrapper's scan
-    // to that one target (instead of the whole-repo default) still covers the
-    // assertions below while avoiding a full-repo prettier pass per run —
-    // that pass alone measured 143s in CI, over this test's own 120s budget
-    // under concurrent-worker load (#10381).
-    //
-    // `docs/features`, not `docs`: the wrapper's `--cache` is cold in the
-    // `Test (Node 22, rest)` leg, which restores no node_modules/.cache/prettier
-    // (only ci.yml's Build and docs-format jobs do), so this spawn pays a full
-    // cold pass every run — measured 12,719 ms of the file's 16,783 ms in CI
-    // (job 153704379199), not the ~250 ms a warm cache would cost. Cold, the
-    // scanned file count is the whole cost: 789 markdown files under docs/
-    // against 310 under docs/features, measured locally at 6.26s → 1.76s.
-    const result = spawnSync("node", [resolve(ROOT, WRAPPER), "docs/features"], {
+    // Scope the wrapper's scan to the three probe targets (the shipped run
+    // directory, the live run directory, and the non-run markdown file) rather
+    // than all 310 markdown files under `docs/features`: the wrapper's `--cache`
+    // is cold in `Test (Node 22, rest)` (only Build and docs-format restore
+    // node_modules/.cache/prettier), so scanning all of `docs/features` paid a
+    // full 310-file cold pass (~22s in CI) to test 3 files. Passing `SHIPPED_DIR`
+    // still verifies that the generated `.check-prettier.ignore` skips
+    // `__probe_shipped.md` while flagging `__probe_live.md` and `__probe_plain.md`.
+    const result = spawnSync("node", [resolve(ROOT, WRAPPER), SHIPPED_DIR, LIVE_DIR, PLAIN], {
       cwd: ROOT,
       encoding: "utf8",
     });

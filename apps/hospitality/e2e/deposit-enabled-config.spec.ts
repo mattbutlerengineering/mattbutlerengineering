@@ -27,10 +27,10 @@ test.describe("CancelReservationDialog fee banner — deposit-enabled venue", ()
   const RESERVATION_END = "2026-05-17T19:30:00.000Z";
   const RESERVATION_DATE = "2026-05-17";
 
-  test("renders the staff fee banner: no fee, full deposit refund", async ({ mockedPage }) => {
-    await mockedPage.clock.setFixedTime(FROZEN_NOW);
+  test("renders the staff fee banner: no fee, full deposit refund", async ({ directEntryPage }) => {
+    await directEntryPage.clock.setFixedTime(FROZEN_NOW);
 
-    await mockedPage.route("**/public/v1/venues/*", (route) =>
+    await directEntryPage.route("**/public/v1/venues/*", (route) =>
       route.fulfill({
         status: 200,
         contentType: "application/json",
@@ -41,7 +41,7 @@ test.describe("CancelReservationDialog fee banner — deposit-enabled venue", ()
     // Single controlled reservation — same shape as the shared
     // reservations-list.json fixture, with date/startTime/endTime pinned to
     // the frozen "now" above so the fee bucket is deterministic.
-    await mockedPage.route("**/api/v1/reservations?*", (route) =>
+    await directEntryPage.route("**/api/v1/reservations?*", (route) =>
       route.fulfill({
         status: 200,
         contentType: "application/json",
@@ -99,18 +99,18 @@ test.describe("CancelReservationDialog fee banner — deposit-enabled venue", ()
       })
     );
 
-    await mockedPage.goto("timeline");
+    await directEntryPage.goto("timeline");
 
-    const reservationBlock = mockedPage.getByTestId(/^reservation-block-/).first();
+    const reservationBlock = directEntryPage.getByTestId(/^reservation-block-/).first();
     await expect(reservationBlock).toBeVisible();
     await reservationBlock.click();
 
-    const sidebar = mockedPage.getByTestId("reservation-detail-sidebar");
+    const sidebar = directEntryPage.getByTestId("reservation-detail-sidebar");
     await expect(sidebar).toBeVisible();
 
     await sidebar.getByRole("button", { name: "Cancel Reservation" }).click();
 
-    const dialog = mockedPage.getByRole("dialog");
+    const dialog = directEntryPage.getByRole("dialog");
     await expect(dialog).toBeVisible();
 
     const feeBanner = dialog.getByTestId("cancellation-fee-banner");
@@ -127,9 +127,9 @@ test.describe("CancelReservationDialog fee banner — deposit-enabled venue", ()
 
 test.describe("Booking widget deposit step — deposit-enabled venue", () => {
   test("reaches the Payment step and renders Stripe Elements once a Stripe key is configured (#4111)", async ({
-    mockedPage,
+    directEntryPage,
   }) => {
-    await mockedPage.route("**/public/v1/venues/*", (route) =>
+    await directEntryPage.route("**/public/v1/venues/*", (route) =>
       route.fulfill({
         status: 200,
         contentType: "application/json",
@@ -141,7 +141,7 @@ test.describe("Booking widget deposit step — deposit-enabled venue", () => {
     // path the single-segment glob above doesn't match. Stub it so it
     // resolves instead of hitting the real network (see
     // booking-widget-calendar.spec.ts, which needs the same stub).
-    await mockedPage.route("**/public/v1/venues/*/guests/recognize*", (route) =>
+    await directEntryPage.route("**/public/v1/venues/*/guests/recognize*", (route) =>
       route.fulfill({
         status: 200,
         contentType: "application/json",
@@ -157,7 +157,7 @@ test.describe("Booking widget deposit step — deposit-enabled venue", () => {
     // flow back to time-slot before the Elements assertions below run (same
     // fix as booking-widget-calendar.spec.ts). Override with a future expiry
     // scoped to this test only.
-    await mockedPage.route("**/public/v1/venues/*/holds", (route) =>
+    await directEntryPage.route("**/public/v1/venues/*/holds", (route) =>
       route.fulfill({
         status: 200,
         contentType: "application/json",
@@ -180,7 +180,7 @@ test.describe("Booking widget deposit step — deposit-enabled venue", () => {
 
     // The server decides the deposit at confirm time and says so in the
     // confirm response; this venue's policy requires one.
-    await mockedPage.route("**/public/v1/venues/*/holds/*/confirm", (route) =>
+    await directEntryPage.route("**/public/v1/venues/*/holds/*/confirm", (route) =>
       route.fulfill({
         status: 200,
         contentType: "application/json",
@@ -191,20 +191,110 @@ test.describe("Booking widget deposit step — deposit-enabled venue", () => {
       })
     );
 
-    await mockedPage.goto(`book/${VENUE_SLUG}`);
-    await expect(mockedPage.getByRole("heading", { name: VENUE_NAME })).toBeVisible();
+    // PaymentStep (<PaymentElement>) fetches a clientSecret on mount before
+    // rendering <Elements options={{ clientSecret }}> (#12870). Stub the
+    // backend intent endpoint so PaymentStep mounts Elements without needing
+    // STRIPE_SECRET_KEY in this E2E job. Stripe.js validates the clientSecret
+    // shape (`${id}_secret_${secret}` with alphanumeric id/secret segments).
+    await directEntryPage.route("**/public/v1/venues/*/deposits/payment-intent", (route) =>
+      route.fulfill({
+        status: 201,
+        contentType: "application/json",
+        body: JSON.stringify({
+          data: {
+            clientSecret: "pi_3E2eDepositPayment001_secret_e2eTestSecret001",
+            intentType: "payment",
+            depositId: "dep_e2e_deposit_payment_001",
+            amountCents: 2500,
+            currency: "usd",
+          },
+        }),
+      })
+    );
+
+    // Real js.stripe.com still loads over the CDN with the bundled
+    // VITE_STRIPE_PUBLISHABLE_KEY (preserving the #4111 key-wiring check).
+    // Because the synthetic clientSecret above does not exist in Stripe's
+    // test account, stub only Stripe's elements/sessions bootstrap call so
+    // <PaymentElement> renders its input iframe instead of unmounting on 404.
+    await directEntryPage.route("https://api.stripe.com/v1/elements/sessions*", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        headers: { "access-control-allow-origin": "*" },
+        body: JSON.stringify({
+          session_id: "elements_session_e2e_001",
+          config_id: "cfg_e2e_001",
+          account_id: "acct_e2e_001",
+          business_name: VENUE_NAME,
+          merchant_country: "US",
+          merchant_currency: "usd",
+          merchant_id: "acct_e2e_001",
+          merchant_logo_url: null,
+          ordered_payment_method_types_and_wallets: ["card"],
+          payment_method_preference: {
+            object: "payment_method_preference",
+            country_code: "US",
+            ordered_payment_method_types: ["card"],
+            type: "payment_intent",
+            payment_intent: {
+              id: "pi_3E2eDepositPayment001",
+              object: "payment_intent",
+              amount: 2500,
+              capture_method: "manual",
+              client_secret: "pi_3E2eDepositPayment001_secret_e2eTestSecret001",
+              confirmation_method: "automatic",
+              created: 1700000000,
+              currency: "usd",
+              livemode: false,
+              payment_method: null,
+              payment_method_types: ["card"],
+              status: "requires_payment_method",
+              automatic_payment_methods: { allow_redirects: "never", enabled: true },
+            },
+          },
+          payment_method_specs: [{ type: "card", async: false, fields: [] }],
+          card_brand_choice: { eligible: false, preferred_networks: [] },
+          apple_pay_preference: { country_code: "US", type: "none" },
+          google_pay_preference: { country_code: "US", type: "none" },
+          link_settings: {
+            link_authenticated_change_event_enabled: false,
+            link_bank_incentives_enabled: false,
+            link_bank_onboarding_enabled: false,
+            link_email_verification_login_enabled: false,
+            link_financial_incentives_experiment_enabled: false,
+            link_funding_sources: [],
+            link_mode: null,
+            link_passthrough_mode_enabled: false,
+          },
+          experiments_data: {
+            arb_id: "arb_e2e_001",
+            experiment_assignments: {},
+          },
+          external_payment_method_data: [],
+          custom_payment_methods_data: [],
+          flags: {},
+          unactivated_payment_method_types: [],
+          shipping_address_settings: { autocomplete_allowed: false },
+          elements_settings: {},
+        }),
+      })
+    );
+
+    await directEntryPage.goto(`book/${VENUE_SLUG}`);
+    await expect(directEntryPage.getByRole("heading", { name: VENUE_NAME })).toBeVisible();
 
     // Step 1: Date & Party
-    await pickBookingDate(mockedPage, localDay(3));
-    await mockedPage.getByRole("button", { name: "Find Available Times" }).click();
+    await pickBookingDate(directEntryPage, localDay(3));
+    await directEntryPage.getByRole("button", { name: "Find Available Times" }).click();
 
     // Step 2: Time — pick the first available slot.
-    await mockedPage.getByRole("option").first().click();
+    await directEntryPage.getByRole("option").first().click();
 
     // Step 3: Guest details
-    await mockedPage.getByLabel("Name").fill("Deposit Payment E2E Guest");
-    await mockedPage.getByLabel("Email").fill("deposit-payment-e2e@example.com");
-    await mockedPage.getByRole("button", { name: "Complete Reservation" }).click();
+    await directEntryPage.getByLabel("Name").fill("Deposit Payment E2E Guest");
+    await directEntryPage.getByLabel("Email").fill("deposit-payment-e2e@example.com");
+    await directEntryPage.getByRole("button", { name: "Complete Reservation" }).click();
 
     // BookingWidget derives its step list purely from useBookingFlow's
     // `depositRequired`, resolved at confirm time by `effectiveDepositPolicy`
@@ -215,7 +305,7 @@ test.describe("Booking widget deposit step — deposit-enabled venue", () => {
     // wired into this job's env, the verdict flips and the flow lands on
     // Payment instead — this assertion would fail loudly (not silently pass)
     // if the key stopped reaching the client bundle.
-    const stepsList = mockedPage.getByRole("list", { name: "Progress steps" });
+    const stepsList = directEntryPage.getByRole("list", { name: "Progress steps" });
     await expect(stepsList.getByText("Payment")).toBeVisible();
 
     // Stripe Elements (PaymentStep.tsx) mounts a real iframe once
@@ -224,17 +314,16 @@ test.describe("Booking widget deposit step — deposit-enabled venue", () => {
     // Scoped to the labelled card-input container so it can't collide with
     // any other iframe on the page. Given a longer timeout than the default
     // 5s: this is a real network round trip to js.stripe.com, not a mock.
-    const cardElementContainer = mockedPage.getByTestId("card-details-element");
+    const cardElementContainer = directEntryPage.getByTestId("card-details-element");
     await expect(cardElementContainer).toBeVisible();
     await expect(cardElementContainer.getByTitle(/input frame/)).toBeVisible({ timeout: 15_000 });
 
-    // Deliberately stops here. Submitting the card form calls
-    // POST /public/v1/venues/:slug/deposit-intent to create a real Stripe
-    // PaymentIntent, which requires the reservations-api backend to hold its
-    // OWN Stripe secret key (STRIPE_SECRET_KEY — a different credential from
-    // VITE_STRIPE_PUBLISHABLE_KEY, see services/reservations/src/config/stripe.ts).
-    // This E2E job's env does not provision that secret, so driving an actual
-    // card submission would fail on the backend, not the frontend this test
-    // is exercising — "Elements rendered" is the honest stopping point.
+    // Deliberately stops here. PaymentStep (<PaymentElement>, #12870) calls
+    // POST /public/v1/venues/:slug/deposits/payment-intent on mount to obtain a
+    // clientSecret, which is stubbed above (along with Stripe's elements/sessions
+    // lookup) because this E2E job does not provision STRIPE_SECRET_KEY on the
+    // reservations-api backend. Driving an actual card submission would still
+    // require a real server-minted PaymentIntent — "Elements rendered" is the
+    // honest stopping point.
   });
 });

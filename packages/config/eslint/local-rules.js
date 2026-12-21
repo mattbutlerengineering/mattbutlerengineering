@@ -719,5 +719,163 @@ export default {
         };
       },
     },
+    "require-unicode-normalize-before-ascii-strip": {
+      meta: {
+        type: "problem",
+        docs: {
+          description:
+            "A .replace() against an ASCII-only negated character class (e.g. [^a-z0-9]) must be preceded by .normalize() in the same chain, or accented letters vanish instead of transliterating",
+        },
+        schema: [],
+      },
+      create(context) {
+        function chainHasNormalize(node) {
+          let current = node;
+          while (current) {
+            if (
+              current.type === "CallExpression" &&
+              current.callee.type === "MemberExpression" &&
+              current.callee.property.type === "Identifier" &&
+              current.callee.property.name === "normalize"
+            ) {
+              return true;
+            }
+            if (current.type === "CallExpression" && current.callee.type === "MemberExpression") {
+              current = current.callee.object;
+            } else if (current.type === "MemberExpression") {
+              current = current.object;
+            } else {
+              current = null;
+            }
+          }
+          return false;
+        }
+
+        return {
+          CallExpression(node) {
+            if (
+              node.callee.type !== "MemberExpression" ||
+              node.callee.property.type !== "Identifier" ||
+              node.callee.property.name !== "replace" ||
+              node.arguments[0]?.type !== "Literal" ||
+              !node.arguments[0].regex
+            ) {
+              return;
+            }
+            const pattern = node.arguments[0].regex.pattern;
+            if (!pattern.startsWith("[^") || !/a-z.{0,3}0-9/i.test(pattern)) return;
+            if (chainHasNormalize(node.callee.object)) return;
+            context.report({
+              node,
+              message:
+                'This strips everything outside an ASCII character class, which silently deletes accented letters. Call .normalize("NFD").replace(/[\\u0300-\\u036f]/g, "") earlier in the chain so they transliterate instead.',
+            });
+          },
+        };
+      },
+    },
+    "no-static-aria-selected": {
+      meta: {
+        type: "problem",
+        docs: {
+          description:
+            "Disallow a literal true/false on aria-selected — it must track which option is actually selected",
+        },
+        schema: [],
+      },
+      create(context) {
+        // A static "false" is the established way to mark a non-choosable
+        // placeholder row (a loading/empty/"more" <li role="option">,
+        // see GuestLookup.tsx, rialto's Autocomplete/Combobox/Listbox): that
+        // row is also aria-disabled, so it is exempt. Anything else statically
+        // declaring aria-selected can never reflect which option a user picked.
+        const isStaticBoolean = (value) => {
+          // A bare `aria-selected` (no value) is JSX shorthand for `aria-selected={true}`.
+          if (!value) return true;
+          if (value.type === "Literal") return typeof value.value === "boolean";
+          if (value.type === "JSXExpressionContainer") {
+            return (
+              value.expression.type === "Literal" && typeof value.expression.value === "boolean"
+            );
+          }
+          return false;
+        };
+
+        return {
+          JSXAttribute(node) {
+            if (node.name.name !== "aria-selected" || !isStaticBoolean(node.value)) return;
+            const element = node.parent;
+            const hasAriaDisabled = element.attributes.some(
+              (attribute) =>
+                attribute.type === "JSXAttribute" && attribute.name.name === "aria-disabled"
+            );
+            if (hasAriaDisabled) return;
+            context.report({
+              node,
+              message:
+                "aria-selected is a literal true/false, so it can never reflect which option is selected. Derive it from the selected item's state, or add aria-disabled if this option can never be chosen.",
+            });
+          },
+        };
+      },
+    },
+    "no-nameless-role-filter": {
+      meta: {
+        type: "problem",
+        docs: {
+          description:
+            "Disallow getByRole(<role>, { name }) for an ARIA role whose accessible name is " +
+            "prohibited (WAI-ARIA 1.2 §5.2.8.6) — the name filter can never match real " +
+            "content, so the locator silently finds nothing (#12725/#12774)",
+        },
+        schema: [],
+      },
+      create(context) {
+        // The exact "Name prohibited" role list from WAI-ARIA 1.2 §5.2.8.6 (author-
+        // and content-based naming are both disallowed for these, so a `name`
+        // option on getByRole never matches, whatever the element's text content
+        // is), plus "none" as "presentation"'s documented legacy synonym (§5.3.3).
+        // "time" and "definition" are deliberately NOT here: §5.2.8.4 lists both
+        // as author-nameable, so a `name` filter on them is legitimate.
+        const NAMELESS_ROLES = new Set([
+          "caption",
+          "code",
+          "deletion",
+          "emphasis",
+          "generic",
+          "insertion",
+          "none",
+          "paragraph",
+          "presentation",
+          "strong",
+          "subscript",
+          "superscript",
+        ]);
+
+        return {
+          CallExpression(node) {
+            const callee = node.callee;
+            if (
+              callee.type !== "MemberExpression" ||
+              callee.computed ||
+              callee.property.name !== "getByRole"
+            ) {
+              return;
+            }
+            const [roleArg, optionsArg] = node.arguments;
+            if (roleArg?.type !== "Literal" || !NAMELESS_ROLES.has(roleArg.value)) return;
+            if (optionsArg?.type !== "ObjectExpression") return;
+            const hasNameOption = optionsArg.properties.some(
+              (p) => p.type === "Property" && !p.computed && p.key.name === "name"
+            );
+            if (!hasNameOption) return;
+            context.report({
+              node,
+              message: `getByRole("${roleArg.value}", { name }) can never match: the "${roleArg.value}" role's accessible name is prohibited by WAI-ARIA 1.2, so this filters on a name that is always empty. Use .filter({ hasText }) instead.`,
+            });
+          },
+        };
+      },
+    },
   },
 };

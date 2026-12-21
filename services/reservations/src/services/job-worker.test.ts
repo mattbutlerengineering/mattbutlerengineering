@@ -16,7 +16,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { FastifyBaseLogger } from "fastify";
 import type { Reservation, Venue } from "@mbe/types";
 import { UnrecoverableError } from "bullmq";
-import { PartialDeliveryError } from "../notifications/index.js";
+import { InvalidRecipientError, PartialDeliveryError } from "../notifications/index.js";
 import { ClosureRefundPermanentError } from "./closure-refund.js";
 
 interface JobsModuleShape {
@@ -397,6 +397,25 @@ describe("reservations JobWorker wiring — schedule → dequeue → deliver", (
     });
   });
 
+  it("reminder with an invalid recipient fails permanently (UnrecoverableError), so BullMQ does not retry", async () => {
+    const deps = makeDeps();
+    deps.dispatcher.sendBookingReminder.mockRejectedValue(
+      new InvalidRecipientError("Resend send failed (validation_error): Invalid `to` field.")
+    );
+    new JobWorker({
+      redisUrl: "redis://localhost:6379",
+      handlers: createReservationJobHandlers(deps),
+    });
+
+    await expect(
+      bus.processor!({ name: JOB_TYPES.BOOKING_REMINDER, data: { ...reminderPayload } })
+    ).rejects.toBeInstanceOf(UnrecoverableError);
+    expect(deps.logger.warn).toHaveBeenCalledWith(
+      expect.objectContaining({ reservationId: "res_1", venueId: "venue_1" }),
+      expect.any(String)
+    );
+  });
+
   it("reminder handler skips delivery when the reservation is gone (no pointless retry)", async () => {
     const deps = makeDeps();
     deps.getReservation.mockResolvedValueOnce(null);
@@ -568,5 +587,27 @@ describe("createReservationJobWorker lifecycle", () => {
 
     await runtime.stop();
     expect(bus.workerClosed).toBe(true);
+  });
+});
+
+describe("SLOT_ALERT_EXPIRY handler (#12877)", () => {
+  it("runs handleSlotAlertExpiry inside runWithVenueContext carrying payload.venueId", async () => {
+    const observedVenueIds: Array<string | null> = [];
+    const handleSlotAlertExpiry = vi.fn().mockImplementation(async () => {
+      observedVenueIds.push(getCurrentVenueId());
+    });
+    const handlers = createReservationJobHandlers({ ...makeDeps(), handleSlotAlertExpiry });
+
+    await dispatchJob(handlers, {
+      name: JOB_TYPES.SLOT_ALERT_EXPIRY,
+      data: { alertId: "alert_1", venueId: "venue_42" },
+    });
+
+    expect(observedVenueIds).toEqual(["venue_42"]);
+    expect(handleSlotAlertExpiry).toHaveBeenCalledWith({
+      alertId: "alert_1",
+      venueId: "venue_42",
+    });
+    expect(getCurrentVenueId()).toBeNull();
   });
 });

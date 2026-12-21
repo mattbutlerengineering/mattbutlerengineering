@@ -3,6 +3,7 @@ name: local-ci-precheck
 description: "Runs CI's static-checks (lint, typecheck, architecture audit), drift and bundle-size checks locally in parallel, catching workspace-package issues and stale generated artifacts (dep-graph) in 30 seconds instead of 5 minutes. Use before opening or pushing to a PR."
 user-invocable: true
 disable-model-invocation: true
+argument-hint: "[--typecheck-only|--lint-only|--drift-only|--affected|--skip-install|--skip-size|--skip-knip|--targeted-tests|--include-tests]"
 ---
 
 # /local-ci-precheck
@@ -62,6 +63,9 @@ Run it as one plain command: `node scripts/precheck.mjs [flags]` (same flags as 
 # Skip the knip lane (memory-heavy locally; a chained run was killed with exit 137 on 2026-10-25)
 /local-ci-precheck --skip-knip
 
+# Fast affected-only check + path-matched pin tests (~20–35s)
+node scripts/precheck.mjs --skip-install --affected --targeted-tests
+
 # Also run the tests CI runs (repo-wide pin tests + affected packages; ~5 min)
 /local-ci-precheck --include-tests
 ```
@@ -79,6 +83,11 @@ if [[ "${1:-}" != "--skip-install" ]]; then
   pnpm install --frozen-lockfile
 fi
 
+# arch-audit and drift both need @mbe/cli built; build it once, synchronously,
+# before the lanes start, so the two never run a second concurrent cache-miss
+# tsc build of the same package (#12763 — doubled CPU time for duplicated work).
+pnpm build --filter @mbe/cli... >/dev/null
+
 # Run the three blocking checks in parallel; fail-fast on any.
 fail=0
 {
@@ -94,13 +103,11 @@ fail=0
     knip_pid=$!
   fi
   ( pnpm check:mcp-servers && \
-    pnpm build --filter @mbe/cli... && \
     pnpm --filter @mbe/cli start check-adr && \
     pnpm --filter @mbe/cli start check-deps ) 2>&1 | sed 's/^/[arch-audit] /' &
   arch_pid=$!
 
   ( set -e
-    pnpm build --filter "@mbe/cli..." >/dev/null
     pnpm graph >/dev/null
     pnpm generate:dep-graph >/dev/null
     git diff --exit-code --stat -- \
@@ -180,6 +187,13 @@ CI's Build job regenerates `infrastructure/worker/dep-graph.json`; it fails the 
 
 `--filter='...[origin/main]'` limits it to packages changed since `origin/main` plus their dependents, so a rialto change also checks the apps that consume it. Fix a chunk-coverage failure by adding a `size-limit` entry in the app's `package.json` (preferred) or an allowlist entry with a reason.
 
+**Common fixes for budget overruns** (run `pnpm size` in the failing package for a breakdown):
+
+- **Large dependency added:** check for a lighter alternative (e.g. `date-fns` vs `moment`) or tree-shakeable import.
+- **Rialto component growth:** verify tree-shaking and the package exports map.
+- **App bundle growth:** use lazy loading or route-based code splitting.
+- **Unchanged code exceeds budget:** check `git diff` for accidental imports before raising a `size-limit` entry.
+
 ## Test lane
 
 Opt-in, because the scripts suite alone takes ~5 min locally. Use it when a change could break a test that pins repo state elsewhere. A 12-08..12-12 audit of 25 failed `ci.yml` runs found 5 such failures (`resource-audit`, `ui-quality-routes`, `prisma-enum-drift`, `phantom-tokens`, hospitality `public-venue-config*-mock`). The scripts suite runs every time under `--include-tests`; affected packages run through turbo.
@@ -199,8 +213,3 @@ Local noise: on a clean worktree 3 scripts test files failed locally (`check-dep
 - The `pre-push-typecheck.sh` Bash hook in `.claude/settings.json` — it auto-fires on `git push`, but only the typecheck lane (changed packages only); it doesn't run lint, architecture-audit, drift, or bundle-size. Run `/local-ci-precheck` manually for the full set anytime mid-iteration without committing.
 - `/site-audit` — covers the runtime/UX dimension; this covers the build-time/types dimension.
 - `/ci-monitor` — for after the push, when you need to check what CI is doing on the remote.
-
-## Future enhancements
-
-- **Smart filtering** — only run the workspaces affected by HEAD vs. origin/main.
-- **Coverage delta** — flag PR-level coverage drops once a coverage gate workflow exists.

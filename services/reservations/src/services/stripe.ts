@@ -1,4 +1,4 @@
-import Stripe from "stripe";
+import type Stripe from "stripe";
 
 /**
  * Typed wrapper for Stripe errors, enriched with `isRetriable` so callers can
@@ -45,7 +45,14 @@ export interface CreatePaymentIntentOptions {
   amountCents: number;
   currency: string;
   customerId?: string;
-  reservationId: string;
+  /** Absent for a deposit taken for a hold (ADR-040); the hold id then travels in `metadata`. */
+  reservationId?: string;
+  /**
+   * Capture strategy for the PaymentIntent. Defaults to `"manual"` (authorize-only hold)
+   * for standard table deposits; pass `"automatic"` for immediate capture (e.g. Big Table
+   * event deposits booked weeks ahead that would otherwise hit Stripe's 7-day auth expiry).
+   */
+  captureMethod?: "manual" | "automatic";
   metadata?: Record<string, string>;
   /**
    * Idempotency key for the create call. Passing a stable key makes a
@@ -59,6 +66,37 @@ export interface PaymentIntentResult {
   id: string;
   status: string;
   clientSecret: string | null;
+}
+
+export interface CreateSetupIntentOptions {
+  /** Stripe customer id that owns the saved payment method for off-session charges. */
+  customerId: string;
+  /** Absent for a deposit taken for a hold (ADR-040); the hold id then travels in `metadata`. */
+  reservationId?: string;
+  metadata?: Record<string, string>;
+  /**
+   * Stable idempotency key (`hold-<holdId>:setupIntent` or `<reservationId>:setupIntent`)
+   * so retries reuse the same SetupIntent instead of minting duplicates.
+   */
+  idempotencyKey?: string;
+}
+
+export interface SetupIntentResult {
+  id: string;
+  status: string;
+  clientSecret: string | null;
+  paymentMethodId: string | null;
+}
+
+export interface ChargeOffSessionOptions {
+  amountCents: number;
+  currency: string;
+  customerId: string;
+  paymentMethodId: string;
+  reservationId?: string;
+  metadata?: Record<string, string>;
+  /** Deterministic idempotency key so retries never double-charge off-session. */
+  idempotencyKey?: string;
 }
 
 export interface CreateCustomerOptions {
@@ -81,19 +119,6 @@ export interface CustomerResult {
 }
 
 /**
- * Verifies a Stripe webhook's signature and returns the parsed event. Pure
- * local HMAC over the raw body — needs no API key or client, so it is not on
- * `PaymentsPort`. Throws on a missing or invalid signature.
- */
-export function verifyStripeWebhookSignature(
-  rawBody: Buffer,
-  signature: string,
-  webhookSecret: string
-): Stripe.Event {
-  return Stripe.webhooks.constructEvent(rawBody, signature, webhookSecret);
-}
-
-/**
  * Adapter around the Stripe SDK.
  * All Stripe API calls go through this class so tests can mock it cleanly.
  */
@@ -106,22 +131,44 @@ export function verifyStripeWebhookSignature(
 export type DepositRefundLeg = "refundPartial" | "closureRefund";
 
 export class StripeService {
-  private readonly stripe: Stripe;
+  private readonly apiKey: string;
+  private stripePromise: Promise<Stripe> | null = null;
 
   constructor(apiKey: string) {
-    this.stripe = new Stripe(apiKey);
+    this.apiKey = apiKey;
   }
 
   /**
-   * Creates a Stripe PaymentIntent with manual capture (authorize-only hold).
+   * Lazily imports and constructs the Stripe SDK client on first payment call
+   * so building the Fastify app (or importing `StripeOperationError`) never
+   * loads the Stripe SDK eagerly.
+   */
+  private getClient(): Promise<Stripe> {
+    if (!this.stripePromise) {
+      this.stripePromise = import("stripe")
+        .then(({ default: StripeCtor }) => new StripeCtor(this.apiKey))
+        .catch((err) => {
+          this.stripePromise = null;
+          throw err;
+        });
+    }
+    return this.stripePromise;
+  }
+
+  /**
+   * Creates a Stripe PaymentIntent (manual authorize-only hold by default, or
+   * immediate automatic capture when `captureMethod: "automatic"` is requested).
    */
   async createPaymentIntent(options: CreatePaymentIntentOptions): Promise<PaymentIntentResult> {
     const params: Stripe.PaymentIntentCreateParams = {
       amount: options.amountCents,
       currency: options.currency,
-      capture_method: "manual",
+      capture_method: options.captureMethod ?? "manual",
+      // PaymentStep and ProposalAccept confirm inline with `redirect: "if_required"` and no
+      // return_url; Stripe API >= 2023-08-16 rejects confirmation unless redirects are disabled.
+      automatic_payment_methods: { enabled: true, allow_redirects: "never" },
       metadata: {
-        reservationId: options.reservationId,
+        ...(options.reservationId ? { reservationId: options.reservationId } : {}),
         ...options.metadata,
       },
     };
@@ -130,7 +177,8 @@ export class StripeService {
       params.customer = options.customerId;
     }
 
-    const intent = await this.stripe.paymentIntents.create(
+    const stripe = await this.getClient();
+    const intent = await stripe.paymentIntents.create(
       params,
       options.idempotencyKey ? { idempotencyKey: options.idempotencyKey } : undefined
     );
@@ -143,6 +191,102 @@ export class StripeService {
   }
 
   /**
+   * Creates a Stripe SetupIntent (`usage: "off_session"`) attached to a Stripe customer
+   * so advance bookings (>6 days out) save a payment method instead of creating a
+   * manual-capture hold that expires after ~7 days (#12870).
+   */
+  async createSetupIntent(options: CreateSetupIntentOptions): Promise<SetupIntentResult> {
+    const params: Stripe.SetupIntentCreateParams = {
+      customer: options.customerId,
+      usage: "off_session",
+      automatic_payment_methods: { enabled: true, allow_redirects: "never" },
+      metadata: {
+        ...(options.reservationId ? { reservationId: options.reservationId } : {}),
+        ...options.metadata,
+      },
+    };
+
+    try {
+      const stripe = await this.getClient();
+      const intent = await stripe.setupIntents.create(
+        params,
+        options.idempotencyKey ? { idempotencyKey: options.idempotencyKey } : undefined
+      );
+
+      const paymentMethodId =
+        typeof intent.payment_method === "string"
+          ? intent.payment_method
+          : (intent.payment_method?.id ?? null);
+
+      return {
+        id: intent.id,
+        status: intent.status,
+        clientSecret: intent.client_secret,
+        paymentMethodId,
+      };
+    } catch (err) {
+      wrapStripeError(err);
+    }
+  }
+
+  /**
+   * Cancels an unconfirmed SetupIntent (e.g. when a hold expires or is released before setup completes).
+   */
+  async cancelSetupIntent(
+    setupIntentId: string,
+    idempotencyKey?: string
+  ): Promise<{ id: string; status: string }> {
+    try {
+      const stripe = await this.getClient();
+      const intent = await stripe.setupIntents.cancel(
+        setupIntentId,
+        undefined,
+        idempotencyKey ? { idempotencyKey } : undefined
+      );
+      return { id: intent.id, status: intent.status };
+    } catch (err) {
+      wrapStripeError(err);
+    }
+  }
+
+  /**
+   * Charges a previously saved off-session payment method for a late-cancellation
+   * or no-show fee (#12870). Uses `off_session: true, confirm: true` with a
+   * deterministic idempotency key so retries never double-charge.
+   */
+  async chargeOffSession(options: ChargeOffSessionOptions): Promise<PaymentIntentResult> {
+    const params: Stripe.PaymentIntentCreateParams = {
+      amount: options.amountCents,
+      currency: options.currency,
+      customer: options.customerId,
+      payment_method: options.paymentMethodId,
+      off_session: true,
+      confirm: true,
+      automatic_payment_methods: { enabled: true, allow_redirects: "never" },
+      metadata: {
+        ...(options.reservationId ? { reservationId: options.reservationId } : {}),
+        ...options.metadata,
+      },
+    };
+
+    try {
+      const stripe = await this.getClient();
+      const intent = await stripe.paymentIntents.create(
+        params,
+        options.idempotencyKey ? { idempotencyKey: options.idempotencyKey } : undefined
+      );
+
+      return {
+        id: intent.id,
+        status: intent.status,
+        clientSecret: intent.client_secret,
+      };
+    } catch (err) {
+      wrapStripeError(err);
+    }
+  }
+
+  /**
    * Captures a previously authorized PaymentIntent (authorize → charge).
    * An optional idempotency key makes safe retries — Stripe returns the
    * original result instead of double-charging.
@@ -152,7 +296,8 @@ export class StripeService {
     idempotencyKey?: string
   ): Promise<{ id: string; status: string }> {
     try {
-      const intent = await this.stripe.paymentIntents.capture(
+      const stripe = await this.getClient();
+      const intent = await stripe.paymentIntents.capture(
         paymentIntentId,
         undefined,
         idempotencyKey ? { idempotencyKey } : undefined
@@ -173,7 +318,8 @@ export class StripeService {
     idempotencyKey?: string
   ): Promise<{ id: string; status: string }> {
     try {
-      const intent = await this.stripe.paymentIntents.cancel(
+      const stripe = await this.getClient();
+      const intent = await stripe.paymentIntents.cancel(
         paymentIntentId,
         undefined,
         idempotencyKey ? { idempotencyKey } : undefined
@@ -198,7 +344,8 @@ export class StripeService {
     leg: DepositRefundLeg = "refundPartial"
   ): Promise<{ id: string; status: string; amount: number }> {
     try {
-      const intent = await this.stripe.paymentIntents.retrieve(paymentIntentId);
+      const stripe = await this.getClient();
+      const intent = await stripe.paymentIntents.retrieve(paymentIntentId);
       const chargeId =
         typeof intent.latest_charge === "string"
           ? intent.latest_charge
@@ -210,7 +357,7 @@ export class StripeService {
         );
       }
 
-      const refund = await this.stripe.refunds.create(
+      const refund = await stripe.refunds.create(
         {
           charge: chargeId,
           amount: refundAmountCents,
@@ -237,7 +384,8 @@ export class StripeService {
    */
   async retrievePaymentIntent(paymentIntentId: string): Promise<{ id: string; status: string }> {
     try {
-      const intent = await this.stripe.paymentIntents.retrieve(paymentIntentId);
+      const stripe = await this.getClient();
+      const intent = await stripe.paymentIntents.retrieve(paymentIntentId);
       return { id: intent.id, status: intent.status };
     } catch (err) {
       wrapStripeError(err);
@@ -256,7 +404,8 @@ export class StripeService {
     paymentIntentId: string
   ): Promise<{ capturedCents: number; refundedCents: number }> {
     try {
-      const intent = await this.stripe.paymentIntents.retrieve(paymentIntentId, {
+      const stripe = await this.getClient();
+      const intent = await stripe.paymentIntents.retrieve(paymentIntentId, {
         expand: ["latest_charge"],
       });
       const charge = intent.latest_charge;
@@ -280,7 +429,8 @@ export class StripeService {
     leg: DepositRefundLeg
   ): Promise<number> {
     try {
-      const refunds = await this.stripe.refunds.list({
+      const stripe = await this.getClient();
+      const refunds = await stripe.refunds.list({
         payment_intent: paymentIntentId,
         limit: 100,
       });
@@ -321,7 +471,8 @@ export class StripeService {
     leg: DepositRefundLeg = "refundPartial"
   ): Promise<{ id: string; amount: number } | null> {
     try {
-      const refunds = await this.stripe.refunds.list({
+      const stripe = await this.getClient();
+      const refunds = await stripe.refunds.list({
         payment_intent: paymentIntentId,
         limit: 100,
       });
@@ -355,7 +506,8 @@ export class StripeService {
     }
 
     try {
-      const customer = await this.stripe.customers.create(
+      const stripe = await this.getClient();
+      const customer = await stripe.customers.create(
         params,
         options.idempotencyKey ? { idempotencyKey: options.idempotencyKey } : undefined
       );

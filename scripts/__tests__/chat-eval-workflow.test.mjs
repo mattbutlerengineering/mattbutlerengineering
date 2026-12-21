@@ -69,6 +69,7 @@ describe("chat-eval.yml wiring", () => {
       "services/agent/src/routes/gen-agent-tools.ts",
       "services/agent/src/routes/gen-agent-tool-groups.ts",
       "services/agent/src/routes/gen-stream.ts",
+      "services/agent/src/lib/gen-config.ts",
       "services/agent/evals/chat/**",
     ]) {
       expect(paths).toContain(must);

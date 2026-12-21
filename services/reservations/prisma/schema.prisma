@@ -81,6 +81,22 @@ enum WaitlistStatus {
   cancelled
 }
 
+enum TimeWaitlistStatus {
+  WAITING
+  OFFERED
+  CLAIMED
+  EXPIRED
+  CANCELLED
+}
+
+enum SlotAlertStatus {
+  WAITING
+  NOTIFIED
+  CLAIMED
+  EXPIRED
+  CANCELLED
+}
+
 enum EmailStatus {
   PENDING
   SENT
@@ -147,6 +163,15 @@ model Venue {
   guestMemberships          GuestMembership[]
   eventRequests             EventRequest[]
   eventProposals            EventProposal[]
+  timeWaitlistEntries       TimeWaitlistEntry[]
+  slotAlerts                SlotAlert[]
+  tableCombinations         TableCombination[]
+  tableCombinationMembers   TableCombinationMember[]
+  weeklySchedules           WeeklySchedule[]
+  weeklyScheduleServices    WeeklyScheduleService[]
+  dateExceptions            DateException[]
+  availabilityBlocks        AvailabilityBlock[]
+  availabilityBlockTables   AvailabilityBlockTable[]
   /// Per-venue compare-and-set counter for availability config saves (ADR-030).
   availabilityVersion       Int               @default(0) @map("availability_version")
   /// Host "stop all online bookings" switch.
@@ -251,8 +276,13 @@ model FloorPlanSection {
   displayOrder Int       @default(0) @map("display_order")
   /// Null means no floor finish: the zone renders as it did before materials existed.
   floorMaterial FloorMaterial? @map("floor_material")
+  /// Whether guests may pick this section in the public booking widget (#10485).
+  guestSelectable Boolean @default(false) @map("guest_selectable")
   tables       Table[]
   dateRules    DateRule[]
+  availabilityBlocks AvailabilityBlock[]
+  preferredReservations Reservation[] @relation("ReservationPreferredSection")
+  preferredHolds ReservationHold[] @relation("HoldPreferredSection")
   createdAt    DateTime  @default(now()) @map("created_at")
   updatedAt    DateTime  @updatedAt @map("updated_at")
 
@@ -278,9 +308,13 @@ model Table {
   floorPlan     FloorPlan?        @relation(fields: [floorPlanId], references: [id])
   sectionId     String?           @map("section_id")
   section       FloorPlanSection? @relation(fields: [sectionId], references: [id], onDelete: SetNull)
-  shapeMetadata Json?             @map("shape_metadata")
-  features      String[]          @default([])
-  dateRuleTables DateRuleTable[]
+  shapeMetadata      Json?                    @map("shape_metadata")
+  features           String[]                 @default([])
+  upgradeFeeCents    Int?                     @map("upgrade_fee_cents")
+  minimumSpendCents  Int?                     @map("minimum_spend_cents")
+  dateRuleTables     DateRuleTable[]
+  combinationMembers TableCombinationMember[]
+  availabilityBlockTables AvailabilityBlockTable[]
   createdAt     DateTime          @default(now()) @map("created_at")
   updatedAt     DateTime          @updatedAt @map("updated_at")
   reservations  Reservation[]
@@ -328,6 +362,7 @@ model Guest {
 }
 
 model Reservation {
+  experience Json?
   id                 String             @id @default(cuid())
   date               DateTime           @db.Date
   startTime          DateTime           @map("start_time")
@@ -376,6 +411,14 @@ model Reservation {
   /// Big Table (#11814): the accepted-proposal attempt this reservation belongs to. Every table of
   /// one event shares it. NULL for every ordinary reservation.
   eventId            String?            @map("event_id")
+  /// Booking channel attribution (#12879): direct, embed, qr, waitlist_backfill, win_back,
+  /// regulars_club, event_proposal, staff. NULL for legacy rows.
+  source             String?
+  combinationId      String?            @map("combination_id")
+  combination        TableCombination?  @relation(fields: [combinationId], references: [id], onDelete: SetNull)
+  /// Guest's preferred floor-plan section (#10485), carried from ReservationHold.
+  preferredSectionId String?            @map("preferred_section_id")
+  preferredSection   FloorPlanSection?  @relation("ReservationPreferredSection", fields: [preferredSectionId], references: [id], onDelete: SetNull)
   closureOutcomes       ClosureOutcome[] @relation("ClosureOutcomeReservation")
   rebookedFromOutcomes   ClosureOutcome[] @relation("ClosureOutcomeRebooked")
   createdAt         DateTime           @default(now()) @map("created_at")
@@ -387,6 +430,8 @@ model Reservation {
   @@index([venueId, date])
   @@index([guestId])
   @@index([eventId])
+  @@index([combinationId])
+  @@index([preferredSectionId])
   @@map("reservations")
 }
 
@@ -442,12 +487,23 @@ model TableEvent {
 
 model Deposit {
   id                    String        @id @default(cuid())
-  reservationId         String        @unique @map("reservation_id")
-  reservation           Reservation   @relation(fields: [reservationId], references: [id])
+  /// Null while the deposit belongs to a hold (taken before the booking confirms, ADR-040,
+  /// #10479); set in the confirm transaction.
+  reservationId         String?       @unique @map("reservation_id")
+  reservation           Reservation?  @relation(fields: [reservationId], references: [id])
+  /// The hold this deposit was taken for. Deliberately no FK: the hold row is deleted on confirm
+  /// and on expiry, and the deposit must outlive it. Unique, so a hold gets one deposit, which is
+  /// what makes the one-time hold extension safe.
+  holdId                String?       @unique @map("hold_id")
   amountCents           Int           @map("amount_cents")
   currency              String        @default("usd")
   status                DepositStatus @default(pending)
   stripePaymentIntentId String?       @map("stripe_payment_intent_id")
+  /// Stripe SetupIntent id for advance bookings (>6 days out) that save a payment method off-session
+  /// instead of a 7-day-expiring manual authorization hold (#12870).
+  stripeSetupIntentId   String?       @map("stripe_setup_intent_id")
+  /// Saved Stripe PaymentMethod id captured by `setup_intent.succeeded` for off-session fee charging.
+  stripePaymentMethodId String?       @map("stripe_payment_method_id")
   stripeCustomerId      String?       @map("stripe_customer_id")
   heldAt                DateTime?     @map("held_at")
   appliedAt             DateTime?     @map("applied_at")
@@ -482,6 +538,7 @@ model Deposit {
 
   @@index([reservationId])
   @@index([stripePaymentIntentId])
+  @@index([stripeSetupIntentId])
   @@index([status])
   @@map("deposits")
 }
@@ -504,7 +561,70 @@ model WaitlistEntry {
   @@map("waitlist_entries")
 }
 
+/// Time-based waitlist entry tied to a specific service date and requested time (ADR-042).
+/// Venue-scoped with ENABLE + FORCE RLS (ADR-026). Walk-in `WaitlistEntry` stays unchanged.
+model TimeWaitlistEntry {
+  id             String             @id @default(cuid())
+  venueId        String             @map("venue_id")
+  venue          Venue              @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  /// Service date (YYYY-MM-DD, venue-local).
+  serviceDate    String             @map("service_date")
+  /// Exact requested seating time (HH:mm, venue-local).
+  requestedTime  String             @map("requested_time")
+  partySize      Int                @map("party_size")
+  guestName      String             @map("guest_name")
+  guestPhone     String             @map("guest_phone")
+  status         TimeWaitlistStatus @default(WAITING)
+  /// High-entropy token minted when an offer is made; used to open the claim link and create a hold.
+  claimToken     String?            @unique @map("claim_token")
+  offerExpiresAt DateTime?          @map("offer_expires_at")
+  createdAt      DateTime           @default(now()) @map("created_at")
+  updatedAt      DateTime           @updatedAt @map("updated_at")
+
+  @@index([venueId, serviceDate, requestedTime, status, createdAt])
+  @@index([venueId, serviceDate, status])
+  @@index([status, offerExpiresAt])
+  @@map("time_waitlist_entries")
+}
+
+/// Date-specific cancellation backfill alert (#12877): notifies a guest when a table opens
+/// within their requested date and time window (`windowStartMin`..`windowEndMin`), holding
+/// the slot for 15 minutes via a claim link. Venue-scoped with ENABLE + FORCE RLS (ADR-026).
+model SlotAlert {
+  id             String          @id @default(cuid())
+  venueId        String          @map("venue_id")
+  venue          Venue           @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  /// Service date (YYYY-MM-DD, venue-local).
+  date           String
+  /// Inclusive start of preferred time window in minutes since venue-local midnight (0..1439).
+  windowStartMin Int             @map("window_start_min")
+  /// Inclusive end of preferred time window in minutes since venue-local midnight (1..1440).
+  windowEndMin   Int             @map("window_end_min")
+  partySize      Int             @map("party_size")
+  guestName      String          @map("guest_name")
+  guestPhone     String?         @map("guest_phone")
+  guestEmail     String?         @map("guest_email")
+  status         SlotAlertStatus @default(WAITING)
+  /// Cryptographically random token minted on backfill notification; opens `/v/:slug?claim=...`.
+  claimToken     String?         @unique @map("claim_token")
+  /// Pre-held `ReservationHold.id` reserved for 15 minutes when this alert is notified.
+  holdId           String?         @map("hold_id")
+  /// Slot start instant offered to this subscriber; persisted so expiry cascade survives hold cleanup.
+  offeredStartTime DateTime?       @map("offered_start_time")
+  /// Freed table id offered to this subscriber; persisted so expiry cascade survives hold cleanup.
+  offeredTableId   String?         @map("offered_table_id")
+  notifiedAt       DateTime?       @map("notified_at")
+  expiresAt        DateTime?       @map("expires_at")
+  createdAt      DateTime        @default(now()) @map("created_at")
+  updatedAt      DateTime        @updatedAt @map("updated_at")
+
+  @@index([venueId, date, status])
+  @@index([status, expiresAt])
+  @@map("slot_alerts")
+}
+
 model ReservationHold {
+  experience Json?
   id        String   @id @default(cuid())
   venueId   String   @map("venue_id")
   venue     Venue    @relation(fields: [venueId], references: [id])
@@ -519,12 +639,61 @@ model ReservationHold {
   createdAt DateTime @default(now()) @map("created_at")
   /// Made past the public booking window on a verified member token (#9625); confirm re-checks the member.
   memberWindow Boolean @default(false) @map("member_window")
+  combinationId String?           @map("combination_id")
+  combination   TableCombination? @relation(fields: [combinationId], references: [id], onDelete: SetNull)
+  /// Guest's preferred floor-plan section (#10485), re-checked at confirm and persisted on Reservation.
+  preferredSectionId String?            @map("preferred_section_id")
+  preferredSection   FloorPlanSection?  @relation("HoldPreferredSection", fields: [preferredSectionId], references: [id], onDelete: SetNull)
+  /// Snapshotted table upgrade fee in cents when a guest explicitly chose a priced table; null for "Any table" (#12876).
+  upgradeFeeCents Int? @map("upgrade_fee_cents")
 
   @@index([venueId, date])
   @@index([tableId, date])
+  @@index([combinationId])
+  @@index([preferredSectionId])
   @@index([expiresAt])
   @@index([sessionId])
   @@map("reservation_holds")
+}
+
+/// Named joinable table group configured by a venue manager (#10483).
+/// Venue-scoped with ENABLE + FORCE RLS (ADR-026).
+model TableCombination {
+  id           String                   @id @default(cuid())
+  venueId      String                   @map("venue_id")
+  venue        Venue                    @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  name         String
+  minSeats     Int                      @map("min_seats")
+  maxSeats     Int                      @map("max_seats")
+  isActive     Boolean                  @default(true) @map("is_active")
+  members      TableCombinationMember[]
+  reservations Reservation[]
+  holds        ReservationHold[]
+  createdAt    DateTime                 @default(now()) @map("created_at")
+  updatedAt    DateTime                 @updatedAt @map("updated_at")
+
+  @@unique([venueId, name])
+  @@index([venueId])
+  @@index([venueId, isActive])
+  @@map("table_combinations")
+}
+
+/// Join table linking a TableCombination to its constituent Tables (#10483).
+/// Venue-scoped with ENABLE + FORCE RLS (ADR-026).
+model TableCombinationMember {
+  id            String           @id @default(cuid())
+  venueId       String           @map("venue_id")
+  venue         Venue            @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  combinationId String           @map("combination_id")
+  combination   TableCombination @relation(fields: [combinationId], references: [id], onDelete: Cascade)
+  tableId       String           @map("table_id")
+  table         Table            @relation(fields: [tableId], references: [id], onDelete: Cascade)
+
+  @@unique([combinationId, tableId])
+  @@index([venueId])
+  @@index([combinationId])
+  @@index([tableId])
+  @@map("table_combination_members")
 }
 
 /// Fine-grained operator ↔ venue authorization (ADR-020). Keyed to the Auth0
@@ -675,6 +844,8 @@ model VenueService {
   archivedAt       DateTime? @map("archived_at")
   scheduleServices ScheduleService[]
   dateRules        DateRule[]
+  weeklyScheduleServices WeeklyScheduleService[]
+  availabilityBlocks     AvailabilityBlock[]
 
   @@index([venueId, position])
   @@map("venue_services")
@@ -896,8 +1067,12 @@ model ClosureOutcome {
   id                     String              @id @default(cuid())
   venueId                String              @map("venue_id")
   venue                  Venue               @relation(fields: [venueId], references: [id])
-  dateRuleId             String              @map("date_rule_id")
-  dateRule               DateRule            @relation(fields: [dateRuleId], references: [id])
+  dateRuleId             String?             @map("date_rule_id")
+  dateRule               DateRule?           @relation(fields: [dateRuleId], references: [id])
+  dateExceptionId        String?             @map("date_exception_id")
+  dateException          DateException?      @relation(fields: [dateExceptionId], references: [id], onDelete: Restrict)
+  availabilityBlockId    String?             @map("availability_block_id")
+  availabilityBlock      AvailabilityBlock?  @relation(fields: [availabilityBlockId], references: [id], onDelete: Restrict)
   reservationId          String              @map("reservation_id")
   reservation            Reservation         @relation("ClosureOutcomeReservation", fields: [reservationId], references: [id])
   action                 ClosureAction
@@ -920,7 +1095,190 @@ model ClosureOutcome {
   @@index([venueId])
   @@index([reservationId])
   @@index([rebookedReservationId])
+  @@index([dateExceptionId])
+  @@index([availabilityBlockId])
   @@map("closure_outcomes")
+}
+
+// ── Folded venue availability (ADR-041, #12835) ─────────────────────────────
+// Additive V2 schema folding the 6 V1 tables into 3 concepts: WeeklySchedule
+// (+ WeeklyScheduleService), DateException, and AvailabilityBlock
+// (+ AvailabilityBlockTable). Every table is venue-scoped (`venue_id` NOT NULL)
+// with ENABLE + FORCE RLS (ADR-026) and paired Zod schemas in @mbe/types.
+
+enum DateExceptionKind {
+  closed
+  different_hours
+  use_schedule
+}
+
+enum DateExceptionSource {
+  manual
+  holiday
+  tonight
+}
+
+enum AvailabilityBlockTarget {
+  venue
+  service
+  channel
+  section
+  table
+}
+
+enum AvailabilityBlockSource {
+  manual
+  holiday
+  tonight
+  pause
+}
+
+/// Concept 1: A named 7-day template of services (ADR-041).
+/// Exactly one non-archived `isDefault` schedule per venue via partial unique index.
+/// Alternate schedules (`isDefault = false`) never apply by weekday assignment; they take
+/// effect only when referenced by a `DateException(kind: use_schedule)`.
+model WeeklySchedule {
+  id             String                  @id @default(cuid())
+  venueId        String                  @map("venue_id")
+  venue          Venue                   @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  name           String
+  isDefault      Boolean                 @default(false) @map("is_default")
+  archivedAt     DateTime?               @map("archived_at")
+  services       WeeklyScheduleService[]
+  dateExceptions DateException[]
+  createdAt      DateTime                @default(now()) @map("created_at")
+  updatedAt      DateTime                @updatedAt @map("updated_at")
+
+  @@index([venueId])
+  @@unique([venueId], where: raw("\"is_default\" AND \"archived_at\" IS NULL"), map: "weekly_schedules_one_default_per_venue_key")
+  @@map("weekly_schedules")
+}
+
+/// One service's hours and rules on one weekday (0 = Sunday … 6 = Saturday) inside a WeeklySchedule.
+/// Replaces ADR-031's base-hours + `weekdays` + `dayHours` sets with explicit per-weekday rows.
+model WeeklyScheduleService {
+  id               String         @id @default(cuid())
+  venueId          String         @map("venue_id")
+  venue            Venue          @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  weeklyScheduleId String         @map("weekly_schedule_id")
+  weeklySchedule   WeeklySchedule @relation(fields: [weeklyScheduleId], references: [id], onDelete: Cascade)
+  venueServiceId   String         @map("venue_service_id")
+  venueService     VenueService   @relation(fields: [venueServiceId], references: [id])
+  /// 0 = Sunday … 6 = Saturday.
+  weekday          Int
+  opensAt          Int            @map("opens_at")
+  lastSeatingAt    Int            @map("last_seating_at")
+  closesAt         Int            @map("closes_at")
+  /// { version: 1, interval } | { version: 1, fixed: [minutes] }
+  seating          Json
+  /// Subset of { online, phone }; empty = walk-in only.
+  bookingTypes     String[]       @default([]) @map("booking_types")
+  /// Versioned value bundle: { version: 1, pacing?: { covers, windowMinutes }, bufferMinutes?: 0..120 }.
+  rules            Json           @default("{}")
+
+  @@unique([weeklyScheduleId, venueServiceId, weekday])
+  @@index([venueId])
+  @@index([weeklyScheduleId])
+  @@index([venueServiceId])
+  @@map("weekly_schedule_services")
+}
+
+/// Concept 2: One record for a date or date range overriding the default weekly schedule (ADR-041).
+/// Live rows (`deletedAt IS NULL`) form a laminar interval family: narrowest interval wins;
+/// identical or partially overlapping intervals are refused on save.
+model DateException {
+  id              String              @id @default(cuid())
+  venueId         String              @map("venue_id")
+  venue           Venue               @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  kind            DateExceptionKind
+  startsOn        DateTime            @map("starts_on") @db.Date
+  /// Non-null for `closed` and `different_hours` (single date: `endsOn = startsOn`).
+  /// Null permitted ONLY on `use_schedule` (future regular-hours switch; at most one open-ended per venue).
+  endsOn          DateTime?           @map("ends_on") @db.Date
+  /// Non-null iff `kind = use_schedule`.
+  scheduleId      String?             @map("schedule_id")
+  schedule        WeeklySchedule?     @relation(fields: [scheduleId], references: [id], onDelete: Restrict)
+  /// Versioned bundle `{ version: 1, services: [{ venueServiceId, opensAt, lastSeatingAt, closesAt, seating, bookingTypes, rules? }] }`.
+  /// Valid ONLY on `kind = different_hours`. Null on `different_hours` means "inherit baseline schedule hours"
+  /// (permitted only when `pacingCap` or `bookingOpensAt` is set).
+  services        Json?
+  /// Tonight lower-pacing cap (covers per venue pacing window). Valid ONLY when `kind = different_hours`
+  /// and `startsOn = endsOn` (single date). Can only lower venue pacing, never raise.
+  pacingCap       Int?                @map("pacing_cap")
+  /// #10481 release schedule (UTC instant). Valid on `different_hours` or `use_schedule`.
+  bookingOpensAt  DateTime?           @map("booking_opens_at") @db.Timestamptz(3)
+  source          DateExceptionSource @default(manual)
+  holidayKey      String?             @map("holiday_key")
+  guestMessage    String?             @map("guest_message") @db.VarChar(200)
+  staffNote       String?             @map("staff_note")
+  /// Set ONLY when `source = tonight` (service-day boundary, informational/UI).
+  expiresAt       DateTime?           @map("expires_at") @db.Timestamptz(3)
+  createdBy       String              @map("created_by")
+  createdAt       DateTime            @default(now()) @map("created_at")
+  deletedAt       DateTime?           @map("deleted_at")
+  closureOutcomes ClosureOutcome[]
+
+  @@index([venueId, startsOn])
+  @@index([scheduleId])
+  @@map("date_exceptions")
+}
+
+/// Concept 3: Closes a time window (or whole service day) for a venue, service, channel, section or table.
+/// Tonight closures are blocks with `source = tonight` and `expiresAt` set (engine enforces `startsOn = serviceDate`).
+/// Same-target blocks overlapping on any covered date and time window are refused on save.
+model AvailabilityBlock {
+  id              String                   @id @default(cuid())
+  venueId         String                   @map("venue_id")
+  venue           Venue                    @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  targetKind      AvailabilityBlockTarget  @map("target_kind")
+  /// Non-null iff `targetKind = service`.
+  venueServiceId  String?                  @map("venue_service_id")
+  venueService    VenueService?            @relation(fields: [venueServiceId], references: [id], onDelete: Restrict)
+  /// Subset of { online, phone, waitlist }; non-empty iff `targetKind = channel`.
+  channels        String[]                 @default([])
+  /// Non-null iff `targetKind = section` (live membership expanded before Gate 8; materialised to `table` on section delete).
+  sectionId       String?                  @map("section_id")
+  section         FloorPlanSection?        @relation(fields: [sectionId], references: [id], onDelete: SetNull)
+  /// Join rows present iff `targetKind = table`.
+  tables          AvailabilityBlockTable[]
+  startsOn        DateTime                 @map("starts_on") @db.Date
+  /// Null = "until I reopen".
+  endsOn          DateTime?                @map("ends_on") @db.Date
+  /// Empty = every day in `[startsOn, endsOn]`; non-empty = only these weekdays (0 = Sunday … 6 = Saturday).
+  repeatWeekdays  Int[]                    @default([]) @map("repeat_weekdays")
+  /// Specific service dates skipped out of a repeating/range block (replaces `DateRule.kind = skip` + `seriesId`).
+  excludedDates   DateTime[]               @default([]) @map("excluded_dates") @db.Date
+  /// `{ version: 1, from, to }` minutes past local midnight; null = whole service day (0..2880).
+  window          Json?
+  source          AvailabilityBlockSource  @default(manual)
+  guestMessage    String?                  @map("guest_message") @db.VarChar(200)
+  staffNote       String?                  @map("staff_note")
+  /// Tonight blocks only: service-day boundary, set at write time.
+  expiresAt       DateTime?                @map("expires_at") @db.Timestamptz(3)
+  createdBy       String                   @map("created_by")
+  createdAt       DateTime                 @default(now()) @map("created_at")
+  deletedAt       DateTime?                @map("deleted_at")
+  closureOutcomes ClosureOutcome[]
+
+  @@index([venueId, startsOn])
+  @@index([venueServiceId])
+  @@index([sectionId])
+  @@map("availability_blocks")
+}
+
+/// FK join rows for `AvailabilityBlock.targetKind = table`.
+model AvailabilityBlockTable {
+  blockId String            @map("block_id")
+  block   AvailabilityBlock @relation(fields: [blockId], references: [id], onDelete: Cascade)
+  tableId String            @map("table_id")
+  table   Table             @relation(fields: [tableId], references: [id], onDelete: Cascade)
+  venueId String            @map("venue_id")
+  venue   Venue             @relation(fields: [venueId], references: [id], onDelete: Cascade)
+
+  @@id([blockId, tableId])
+  @@index([tableId])
+  @@index([venueId])
+  @@map("availability_block_tables")
 }
 
 /// One row per guest. `claimedAt` is when a send was claimed, written BEFORE the provider call;
@@ -1020,6 +1378,8 @@ model EventRequest {
   guestPhone    String?            @map("guest_phone")
   partySize     Int                @map("party_size")
   requestedDate DateTime           @map("requested_date") @db.Date
+  startTime     String?            @map("start_time")
+  endTime       String?            @map("end_time")
   occasion      String?
   budgetBand    String?            @map("budget_band")
   notes         String?
@@ -1041,6 +1401,9 @@ model EventProposal {
   request           EventRequest        @relation(fields: [requestId], references: [id], onDelete: Cascade)
   arrangement       Json
   seatCount         Int                 @map("seat_count")
+  startTime         String?             @map("start_time")
+  endTime           String?             @map("end_time")
+  menuId            String?             @map("menu_id")
   pricePerHeadCents Int?                @map("price_per_head_cents")
   minimumSpendCents Int?                @map("minimum_spend_cents")
   depositCents      Int                 @default(0) @map("deposit_cents")
@@ -1048,6 +1411,7 @@ model EventProposal {
   expiresAt         DateTime?           @map("expires_at")
   status            EventProposalStatus @default(DRAFT)
   acceptedAt        DateTime?           @map("accepted_at")
+  declineNote       String?             @map("decline_note")
   eventId           String?             @map("event_id")
   createdAt         DateTime            @default(now()) @map("created_at")
   updatedAt         DateTime            @updatedAt @map("updated_at")
@@ -1055,4 +1419,23 @@ model EventProposal {
   @@index([venueId])
   @@index([requestId])
   @@map("event_proposals")
+}
+
+/// Durable daily rollup of availability shadow-mode comparison counts
+/// (ADR-037 #10476, ADR-041 #12838, #12769). System-level non-PII counter table
+/// keyed by (day, pipeline, caller), not venue-scoped, so like
+/// `personal_access_tokens` and `access_token_write_audit` it carries no RLS policy.
+model AvailabilityShadowRollup {
+  /// UTC calendar day (YYYY-MM-DD).
+  day        String
+  /// Shadow pipeline ("pipeline_v1" | "config_v2").
+  pipeline   String
+  /// Shadow caller ("list_day" | "assert_bookable" | "availability_trace" | "snapshot_v2").
+  caller     String
+  compared   Int      @default(0)
+  mismatched Int      @default(0)
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  @@id([day, pipeline, caller])
+  @@map("availability_shadow_rollups")
 }

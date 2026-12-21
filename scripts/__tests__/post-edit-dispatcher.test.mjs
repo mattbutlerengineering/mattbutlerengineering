@@ -138,7 +138,7 @@ describe("post-edit dispatcher behaviour", () => {
       expect(result.status).toBe(0);
       const out = calls();
       expect(out).toContain(`npx prettier --write --ignore-unknown ${file}`);
-      expect(out).toContain(`npx eslint --fix ${file}`);
+      expect(out).toContain(`npx eslint --fix --cache --cache-strategy content ${file}`);
       for (const name of PATH_HOOKS)
         expect(out, `${name} not reached`).toContain(`${name} ${file}`);
       expect(out).not.toContain("migrations");
@@ -246,6 +246,71 @@ describe("post-edit dispatcher behaviour", () => {
       const result = dispatch(payloadFor(join(sandbox, "gone.ts")));
       expect(result.status).toBe(0);
       expect(Date.now() - started).toBeLessThan(15_000);
+    },
+    SEAM_TIMEOUT_MS
+  );
+
+  it(
+    "runs independent post-edit checks in parallel rather than serially",
+    () => {
+      // Deterministic rendezvous barrier instead of a wall-clock sleep threshold:
+      // each hook creates its own start marker and polls briefly for the sibling's
+      // marker while still running, proving live overlap without flaking under CI load.
+      const startedTests = join(sandbox, "started.tests");
+      const startedDep = join(sandbox, "started.dep");
+      const overlapped = join(sandbox, "overlapped");
+      const rendezvous = (mine, peer) =>
+        [
+          `touch "${mine}"`,
+          `for _ in $(seq 1 40); do`,
+          `  if [ -f "${peer}" ]; then echo "yes" >> "${overlapped}"; exit 0; fi`,
+          `  sleep 0.05`,
+          `done`,
+        ].join("\n");
+      stub(hookPath("run-related-tests.sh"), rendezvous(startedTests, startedDep));
+      stub(hookPath("regen-dep-graph.sh"), rendezvous(startedDep, startedTests));
+
+      const result = dispatch(payloadFor(join(sandbox, "gone.ts")));
+      expect(result.status).toBe(0);
+      expect(readFileSync(overlapped, "utf8").trim().split("\n")).toEqual(["yes", "yes"]);
+    },
+    SEAM_TIMEOUT_MS
+  );
+
+  it(
+    "prefers local node_modules/.bin/prettier and eslint over npx when present",
+    () => {
+      const localBin = join(sandbox, "node_modules", ".bin");
+      mkdirSync(localBin, { recursive: true });
+      stub(join(localBin, "prettier"), logCall("local-prettier"));
+      stub(join(localBin, "eslint"), logCall("local-eslint"));
+
+      const file = join(sandbox, "fast.ts");
+      writeFileSync(file, "export const x = 1;\n");
+      const result = dispatch(payloadFor(file));
+
+      expect(result.status).toBe(0);
+      const out = calls();
+      expect(out).toContain(`local-prettier --write --ignore-unknown ${file}`);
+      expect(out).toContain(`local-eslint --fix --cache --cache-strategy content ${file}`);
+      expect(out).not.toContain("npx");
+    },
+    SEAM_TIMEOUT_MS
+  );
+
+  it(
+    "skips synchronous eslint inside worker worktrees while still formatting with prettier",
+    () => {
+      const wtDir = join(sandbox, ".claude", "worktrees", "issue-123");
+      mkdirSync(wtDir, { recursive: true });
+      const file = join(wtDir, "worker.ts");
+      writeFileSync(file, "export const y = 1;\n");
+
+      const result = dispatch(payloadFor(file));
+      expect(result.status).toBe(0);
+      const out = calls();
+      expect(out).toContain(`npx prettier --write --ignore-unknown ${file}`);
+      expect(out).not.toContain("eslint");
     },
     SEAM_TIMEOUT_MS
   );

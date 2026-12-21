@@ -9,15 +9,18 @@ function fakePrisma(existingSchedules = 0, existingPlan = false, existingMenus =
     $executeRawUnsafe: vi.fn().mockResolvedValue(0),
     venueGroup: { upsert: vi.fn().mockResolvedValue({ id: "g1" }) },
     venue: { upsert: vi.fn().mockResolvedValue({ id: DEMO_VENUE_ID }), update: vi.fn() },
-    schedule: {
+    weeklySchedule: {
       count: vi.fn().mockResolvedValue(existingSchedules),
-      createMany: vi.fn(),
-      create: vi.fn().mockResolvedValue({ id: "s" }),
+      create: vi.fn().mockResolvedValue({ id: "ws" }),
     },
     venueService: { createMany: vi.fn(), create: vi.fn().mockResolvedValue({ id: "v" }) },
-    scheduleService: { createMany: vi.fn() },
-    scheduleAssignment: { createMany: vi.fn() },
-    dateRule: { createMany: vi.fn() },
+    weeklyScheduleService: {
+      create: vi.fn().mockResolvedValue({ id: "wss" }),
+      deleteMany: vi.fn(),
+    },
+    dateException: { create: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
+    availabilityBlock: { create: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
+    availabilityBlockTable: { createMany: vi.fn(), deleteMany: vi.fn() },
     floorPlan: {
       findFirst: vi.fn().mockResolvedValue(existingPlan ? { id: "fp1", isActive: true } : null),
       create: vi.fn().mockResolvedValue({ id: "fp1" }),
@@ -77,15 +80,12 @@ describe("ensureDemoVenue", () => {
   it("writes availability rows once and skips them when already present", async () => {
     const first = fakePrisma(0);
     await ensureDemoVenue(first.prisma);
-    expect(first.tx.schedule.count).toHaveBeenCalled();
-    expect(
-      first.tx.schedule.createMany.mock.calls.length + first.tx.schedule.create.mock.calls.length
-    ).toBeGreaterThan(0);
+    expect(first.tx.weeklySchedule.count).toHaveBeenCalled();
+    expect(first.tx.weeklySchedule.create.mock.calls.length).toBeGreaterThan(0);
 
     const again = fakePrisma(1);
     await ensureDemoVenue(again.prisma);
-    expect(again.tx.schedule.createMany).not.toHaveBeenCalled();
-    expect(again.tx.schedule.create).not.toHaveBeenCalled();
+    expect(again.tx.weeklySchedule.create).not.toHaveBeenCalled();
   });
 
   it("creates one active floor plan and attaches every table to it", async () => {

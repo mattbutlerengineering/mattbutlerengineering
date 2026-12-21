@@ -2,10 +2,13 @@ import { useState, useCallback, useEffect, useId, useMemo, useRef } from "react"
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { Button, Dialog, Input, Select, Stack, Text } from "@mattbutlerengineering/rialto";
+import { inferGuestUsualTableId, suggestTables } from "@mbe/availability";
+import { isValidGuestPhone } from "@mbe/types";
 import type {
   CreateReservationRequest,
   Guest,
   Occasion,
+  Reservation,
   SeatingPreference,
   Table,
 } from "@mbe/types";
@@ -29,16 +32,21 @@ import { FilledField } from "../form-chat/FilledField.js";
 import { FormChatPanel } from "../form-chat/FormChatPanel.js";
 import { FormChatToggle } from "../form-chat/FormChatToggle.js";
 import { useFormChat } from "../form-chat/useFormChat.js";
+import { useFormOffer } from "../form-chat/useFormOffer.js";
 import { createNewReservationChatAdapter } from "./new-reservation-chat-adapter.js";
 import { OccasionSeatingFields } from "./OccasionSeatingFields.js";
 import { OpenTimesStrip } from "./OpenTimesStrip.js";
 import { StaffCheckNotice } from "./StaffCheckNotice.js";
+import { TableSuggestionList } from "../seating/TableSuggestionList.js";
+import { toSuggestBookings } from "../seating/suggestion-reason.js";
 import styles from "./NewReservationDialog.module.css";
 
 interface NewReservationDialogProps {
   tables: Table[];
   venueId: string;
   defaultDate: string;
+  /** Existing reservations for booking-fit and section-balance table suggestions. */
+  reservations?: readonly Reservation[];
   /**
    * `defaultDate` is only a stand-in for the current service day: once the venue's config says
    * which day that is, an untouched date field moves to it. False when the date was chosen.
@@ -68,17 +76,6 @@ interface GuestLink {
 // walk-in route's server-side default (see reservationRoutes "/walk-in").
 const DEFAULT_DURATION_MINUTES = 90;
 
-/**
- * Mirrors the booking widget's `isValidPhone` (GuestDetailsForm.tsx,
- * WaitlistJoinView.tsx) and the server-side `validatePhone` in
- * services/reservations/src/services/waitlist-notifier.ts — at least 7
- * digits, ignoring formatting characters.
- */
-function isValidPhone(value: string): boolean {
-  const digits = value.replace(/\D/g, "");
-  return digits.length >= 7;
-}
-
 const NO_BLOCKED: ReadonlySet<string> = new Set();
 
 function findBestTable(tables: Table[], partySize: number): string {
@@ -92,6 +89,7 @@ export function NewReservationDialog({
   tables,
   venueId,
   defaultDate,
+  reservations,
   followServiceDay = false,
   onConfirm,
   onClose,
@@ -99,6 +97,7 @@ export function NewReservationDialog({
   const { t } = useTranslation();
   const { timeZone, formatCalendarDate, formatLocalTime } = useVenueFormat();
   const api = useApiClient();
+  const [openedAt] = useState(() => new Date());
   // Guests the chat's validation resolved, so its commit can hand the same one to `handlePick`.
   const [chatGuestCache] = useState(() => new Map<string, Guest>());
   const [partySize, setPartySize] = useState(2);
@@ -240,6 +239,38 @@ export function NewReservationDialog({
   );
   const isTableBlocked = blockedIds.has(tableId);
 
+  const suggestBookings = useMemo(
+    () => (bookingWindow ? toSuggestBookings(reservations) : []),
+    [bookingWindow, reservations]
+  );
+  const usualTableId = useMemo(
+    () => inferGuestUsualTableId(link?.guest.reservations),
+    [link?.guest.reservations]
+  );
+  const suggestions = useMemo(
+    () =>
+      suggestTables({
+        tables,
+        partySize,
+        at: bookingWindow ? new Date(bookingWindow.start) : openedAt,
+        durationMinutes: DEFAULT_DURATION_MINUTES,
+        bookings: suggestBookings,
+        blockedTableIds: blockedIds,
+        requireAvailableStatus: false,
+        preference: { seatingPreference, preferredTableId: usualTableId },
+      }),
+    [
+      tables,
+      partySize,
+      bookingWindow,
+      openedAt,
+      suggestBookings,
+      blockedIds,
+      seatingPreference,
+      usualTableId,
+    ]
+  );
+
   const tableOptions = availableTables.map((table) => ({
     value: table.id,
     label: t(
@@ -286,6 +317,7 @@ export function NewReservationDialog({
     handlePick,
   });
   const chat = useFormChat(chatAdapter, venueId);
+  const offerNote = useFormOffer(chatAdapter, chat);
   const filled = chat.marks.isFilled;
   const showChat = chat.open || chat.asideReason !== undefined;
 
@@ -309,7 +341,7 @@ export function NewReservationDialog({
     }
     // Same gap as the email check above, for phone (#9996-shaped: catch it here
     // instead of a silently undeliverable confirmation/cancellation SMS).
-    if (guestPhone && !isValidPhone(guestPhone)) {
+    if (guestPhone && !isValidGuestPhone(guestPhone)) {
       setError(t("newReservation.phoneInvalid"));
       return;
     }
@@ -406,6 +438,11 @@ export function NewReservationDialog({
             <div className={styles.header}>
               <FormChatToggle chat={chat} />
             </div>
+            {offerNote && (
+              <Text role="status" variant="caption" color="secondary">
+                {offerNote}
+              </Text>
+            )}
 
             {validationError && (
               <div role="alert" aria-live="assertive" className={styles.errorBanner}>
@@ -558,17 +595,26 @@ export function NewReservationDialog({
               {availableTables.length === 0 ? (
                 <Text color="secondary">{t("newReservation.noTables", { size: partySize })}</Text>
               ) : (
-                <FilledField filled={filled("tableId")} label={t("newReservation.table")}>
-                  <div ref={tableFieldRef}>
-                    <Select
-                      label={t("newReservation.table")}
-                      value={tableId}
-                      onChange={setTableId}
-                      disabled={isLoading}
-                      options={tableOptions}
-                    />
-                  </div>
-                </FilledField>
+                <>
+                  <FilledField filled={filled("tableId")} label={t("newReservation.table")}>
+                    <div ref={tableFieldRef}>
+                      <Select
+                        label={t("newReservation.table")}
+                        value={tableId}
+                        onChange={setTableId}
+                        disabled={isLoading}
+                        options={tableOptions}
+                      />
+                    </div>
+                  </FilledField>
+                  <TableSuggestionList
+                    suggestions={suggestions}
+                    tables={tables}
+                    selectedTableId={tableId}
+                    disabled={isLoading}
+                    onSelect={(chosen) => setTableId(chosen.id)}
+                  />
+                </>
               )}
 
               <OccasionSeatingFields

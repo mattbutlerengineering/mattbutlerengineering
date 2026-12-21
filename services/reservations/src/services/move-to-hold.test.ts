@@ -1,3 +1,4 @@
+import { Prisma } from "../generated/prisma/index.js";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 vi.mock("./database.js", async () => {
@@ -124,10 +125,12 @@ describe("moveReservationToHold", () => {
     const arg = tx.reservation.update.mock.calls[0]![0];
     expect(arg.where).toEqual({ id: "res-1" });
     expect(arg.data).toEqual({
+      experience: Prisma.DbNull,
       date: hold.date,
       startTime: hold.startTime,
       endTime: hold.endTime,
       tableId: "table-2",
+      combinationId: null,
       partySize: 4,
     });
     expect(arg.data).not.toHaveProperty("status");
@@ -155,7 +158,10 @@ describe("moveReservationToHold", () => {
 
     await moveReservationToHold(input);
 
-    expect(tx.reservation.findFirst.mock.calls[0]![0].where.tableId).toBe("table-2");
+    expect(tx.reservation.findFirst.mock.calls[0]![0].where.OR).toEqual([
+      { tableId: "table-2" },
+      { combination: { members: { some: { tableId: "table-2" } } } },
+    ]);
     expect(tx.reservation.findFirst.mock.calls[0]![0].where.id).toEqual({ not: "res-1" });
     expect(tx.reservationHold.findFirst.mock.calls[0]![0].where.id).toEqual({ not: "hold-1" });
   });
@@ -250,6 +256,7 @@ describe("moveReservationToHold", () => {
       tx,
       expect.objectContaining({
         channel: "online",
+        bookingWindow: { member: undefined },
         excludeReservationId: "res-1",
         excludeHoldId: "hold-1",
       })

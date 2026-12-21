@@ -31,3 +31,15 @@
   gap: var(--rialto-space-md);
   min-width: 0;
 }
+
+.timeRow {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--rialto-space-sm);
+}
+
+@media (min-width: 640px) {
+  .timeRow {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}

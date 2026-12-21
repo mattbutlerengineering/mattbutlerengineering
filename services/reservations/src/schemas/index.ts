@@ -51,6 +51,14 @@ export const HoldSchema = {
     id: { type: "string", description: "Unique identifier for the hold" },
     venueId: { type: "string", description: "ID of the venue" },
     tableId: { type: "string", description: "ID of the held table" },
+    combinationId: {
+      type: ["string", "null"],
+      description: "ID of the held joinable table combination, if any",
+    },
+    preferredSectionId: {
+      type: ["string", "null"],
+      description: "ID of the guest's preferred floor-plan section, if any",
+    },
     date: { type: "string", format: "date", description: "Reservation date" },
     startTime: {
       type: "string",
@@ -69,6 +77,13 @@ export const HoldSchema = {
       type: "string",
       format: "date-time",
       description: "When the hold was created",
+    },
+    upgradeFeeCents: {
+      type: ["integer", "null"],
+      minimum: 0,
+      maximum: 2_147_483_647,
+      description:
+        "Snapshotted seat-selection upgrade fee in cents when a paid table was explicitly chosen",
     },
   },
 } as const;

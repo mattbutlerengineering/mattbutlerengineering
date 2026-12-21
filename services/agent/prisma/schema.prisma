@@ -116,6 +116,21 @@ model GenSpendWindow {
   @@map("gen_spend_windows")
 }
 
+/// Per-venue daily spend caps and per-user onboarding spend windows (#12946).
+/// Complements global `gen_spend_windows` without mutating its primary key.
+model GenScopedSpendWindow {
+  scope        String
+  scopeKey     String   @map("scope_key")
+  windowDate   DateTime @map("window_date") @db.Date
+  generations  Int      @default(0)
+  costMicroUsd BigInt   @default(0) @map("cost_micro_usd")
+  updatedAt    DateTime @default(now()) @updatedAt @map("updated_at")
+
+  @@id([scope, scopeKey, windowDate])
+  @@index([windowDate])
+  @@map("gen_scoped_spend_windows")
+}
+
 model GenSpecCache {
   key       String   @id
   lines     Json
@@ -139,12 +154,13 @@ model GenConfirmedRun {
 
 /// A saved chat thread (#12061). No RLS, like gen_confirmed_runs: the agent service has no tenant context, so isolation is the repository `where { id, userId, venueId }`; no query runs without both.
 model ChatConversation {
-  id        String   @id @default(cuid())
-  userId    String   @map("user_id")
-  venueId   String   @map("venue_id")
-  title     String   @default("")
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @default(now()) @map("updated_at")
+  id             String   @id @default(cuid())
+  userId         String   @map("user_id")
+  venueId        String   @map("venue_id")
+  title          String   @default("")
+  recentEntities Json?    @map("recent_entities")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @default(now()) @map("updated_at")
 
   messages ChatConversationMessage[]
 
@@ -166,6 +182,29 @@ model ChatPurgeAudit {
   @@map("chat_purge_audits")
 }
 
+/// A pre-service nudge shown for one service, and whether the venue dismissed it (#12054). Venue-scoped with RLS (app.venue_id).
+model PreServiceNudgeDismissal {
+  id          String    @id @default(cuid())
+  venueId     String    @map("venue_id")
+  signal      String
+  serviceKey  String    @map("service_key")
+  dismissedAt DateTime? @map("dismissed_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  @@unique([venueId, signal, serviceKey])
+  @@map("pre_service_nudge_dismissals")
+}
+
+/// A signal type a venue stopped seeing after three dismissed services in a row (#12054). Venue-scoped with RLS.
+model PreServiceNudgeSuppression {
+  venueId   String   @map("venue_id")
+  signal    String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@id([venueId, signal])
+  @@map("pre_service_nudge_suppressions")
+}
+
 model ChatConversationMessage {
   id             String   @id @default(cuid())
   conversationId String   @map("conversation_id")
@@ -182,4 +221,79 @@ model ChatConversationMessage {
   @@unique([conversationId, idempotencyKey])
   @@unique([conversationId, position])
   @@map("chat_conversation_messages")
+}
+
+/// Staff-to-staff chat handoff (#12606, #12857). Venue-scoped via repository + readsVenue check.
+/// Never logs reason, summary, note, or pendingActions.
+model ChatHandoff {
+  id                String   @id @default(cuid())
+  venueId           String   @map("venue_id")
+  fromUserId        String   @map("from_user_id")
+  toUserId          String?  @map("to_user_id")
+  toLabel           String?  @map("to_label")
+  reason            String
+  summary           String   @db.Text
+  suggestedNextStep String   @map("suggested_next_step")
+  note              String?  @db.Text
+  pendingActions    Json?    @map("pending_actions")
+  status            String   @default("open")
+  claimedByUserId   String?  @map("claimed_by_user_id")
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  @@index([venueId, status, createdAt])
+  @@map("chat_handoffs")
+}
+
+/// A saved staff chat memory note (#12055, #12855, #12946). Author- and venue-scoped via repository
+/// `where { userId, venueId }` (or `scope = "venue_shared"` for venue-wide notes). Never logged.
+model AgentMemoryNote {
+  id        String                   @id @default(cuid())
+  userId    String                   @map("user_id")
+  venueId   String                   @map("venue_id")
+  scope     String                   @default("personal")
+  content   String                   @db.Text
+  fts       Unsupported("tsvector")?
+  createdAt DateTime                 @default(now()) @map("created_at")
+  updatedAt DateTime                 @updatedAt @map("updated_at")
+
+  @@index([userId, venueId, updatedAt])
+  @@index([venueId])
+  @@map("agent_memory_notes")
+}
+
+/// Shared venue knowledge entry (policies, FAQs, menu notes, shift playbooks) (#12946).
+/// Venue-scoped with ADR-026 Postgres FORCE ROW LEVEL SECURITY (`app.venue_id`).
+model VenueKnowledgeEntry {
+  id           String                   @id @default(cuid())
+  venueId      String                   @map("venue_id")
+  audience     String                   @default("staff_only")
+  category     String                   @default("policy")
+  title        String
+  content      String                   @db.Text
+  pinned       Boolean                  @default(false)
+  createdBySub String                   @map("created_by_sub")
+  fts          Unsupported("tsvector")?
+  createdAt    DateTime                 @default(now()) @map("created_at")
+  updatedAt    DateTime                 @updatedAt @map("updated_at")
+
+  @@index([venueId, audience, pinned])
+  @@map("venue_knowledge_entries")
+}
+
+/// Per-task chat autonomy preference (#12056). Author- and venue-scoped via repository
+/// `where { userId, venueId }` (no Postgres RLS, matching ChatConversation).
+model AgentAutonomySetting {
+  id        String   @id @default(cuid())
+  userId    String   @map("user_id")
+  venueId   String   @map("venue_id")
+  taskType  String   @map("task_type")
+  level     String
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@unique([userId, venueId, taskType])
+  @@index([userId, venueId])
+  @@index([venueId])
+  @@map("agent_autonomy_settings")
 }

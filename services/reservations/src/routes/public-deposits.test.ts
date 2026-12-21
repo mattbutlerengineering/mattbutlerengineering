@@ -21,6 +21,9 @@ const reservationService = {
   listByUserId: vi.fn(),
   getOriginSessionId: vi.fn(),
 } as unknown as DomainServices["reservationService"];
+const tableService = {
+  getById: vi.fn(),
+} as unknown as DomainServices["tableService"];
 
 vi.mock("../services/database.js", async () => {
   const { createMockDatabaseService } = await import("@mbe/database/testing");
@@ -107,10 +110,13 @@ const mockReservation: Reservation = {
 const mockDeposit: Deposit = {
   id: "dep-1",
   reservationId: "res-1",
+  holdId: null,
   amountCents: 2500,
   currency: "usd",
   status: "pending",
   stripePaymentIntentId: null,
+  stripeSetupIntentId: null,
+  stripePaymentMethodId: null,
   stripeCustomerId: null,
   heldAt: null,
   appliedAt: null,
@@ -142,7 +148,7 @@ let nextTest: () => void;
 
 beforeAll(async () => {
   app = await buildApp({
-    services: { depositService: injectedDeposits, venueService, reservationService },
+    services: { depositService: injectedDeposits, venueService, reservationService, tableService },
     logger: false,
     payments: delegatingPayments(() => payments),
   });
@@ -167,6 +173,7 @@ describe("POST /public/v1/venues/:slug/deposits/payment-intent", () => {
     vi.mocked(resolveVenueId).mockReset();
     vi.mocked(resolveVenueId).mockResolvedValue("venue-1");
     vi.mocked(reservationService.getOriginSessionId).mockResolvedValue(SESSION_ID);
+    vi.mocked(tableService.getById).mockResolvedValue(null);
   });
 
   it("returns 404 when venue is not found", async () => {
@@ -222,6 +229,52 @@ describe("POST /public/v1/venues/:slug/deposits/payment-intent", () => {
 
     expect(response.statusCode).toBe(201);
     expect(rebookRequiresDeposit).toHaveBeenCalledWith("venue-1", mockReservation);
+  });
+
+  it("adds table upgradeFeeCents to the reservation deposit amount (#12876)", async () => {
+    vi.mocked(venueService.getPolicyBySlug).mockResolvedValueOnce(mockVenuePolicy);
+    vi.mocked(reservationService.getById).mockResolvedValueOnce(mockReservation);
+    vi.mocked(tableService.getById).mockResolvedValueOnce({
+      id: "table-1",
+      upgradeFeeCents: 1500,
+    } as never);
+    vi.mocked(depositService.getByReservationId).mockResolvedValueOnce(null);
+    vi.mocked(depositService.create).mockResolvedValueOnce({ ...mockDeposit, amountCents: 4000 });
+
+    const response = await app.inject({
+      method: "POST",
+      url: TEST_URL,
+      headers,
+      payload: { reservationId: "res-1" },
+    });
+
+    expect(response.statusCode).toBe(201);
+    expect(response.json().data.amountCents).toBe(4000);
+  });
+
+  it("takes only table upgradeFeeCents when venue deposits are disabled (#12876)", async () => {
+    vi.mocked(venueService.getPolicyBySlug).mockResolvedValueOnce({
+      ...mockVenuePolicy,
+      depositEnabled: false,
+    });
+    vi.mocked(reservationService.getById).mockResolvedValueOnce(mockReservation);
+    vi.mocked(rebookRequiresDeposit).mockResolvedValueOnce(false);
+    vi.mocked(tableService.getById).mockResolvedValueOnce({
+      id: "table-1",
+      upgradeFeeCents: 1500,
+    } as never);
+    vi.mocked(depositService.getByReservationId).mockResolvedValueOnce(null);
+    vi.mocked(depositService.create).mockResolvedValueOnce({ ...mockDeposit, amountCents: 1500 });
+
+    const response = await app.inject({
+      method: "POST",
+      url: TEST_URL,
+      headers,
+      payload: { reservationId: "res-1" },
+    });
+
+    expect(response.statusCode).toBe(201);
+    expect(response.json().data.amountCents).toBe(1500);
   });
 
   it("returns 404 when reservation does not belong to the venue", async () => {

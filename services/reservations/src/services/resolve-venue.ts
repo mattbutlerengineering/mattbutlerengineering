@@ -16,6 +16,7 @@ export type EntityKind =
   | "waitlist_entry"
   | "deposit"
   | "payment_intent"
+  | "setup_intent"
   | "venue"
   | "venue_slug";
 

@@ -69,6 +69,16 @@ export interface ReservationTransitionsDeps {
   deposits: DepositService;
   logger: EffectLogger;
   now?: () => Date;
+  /** Called after a reservation cancellation commits, so the time-based waitlist can re-run the pipeline (ADR-042). */
+  onSlotFreed?: (info: {
+    venueId: string;
+    serviceDate: string;
+    startTime: string;
+  }) => Promise<void>;
+  /** Called best-effort inside `cancelReservationWithDeposit` after a cancellation commits (#12877). */
+  onCancelledBackfill?: (reservation: Reservation) => Promise<unknown>;
+  /** Called best-effort after a hold is confirmed into a reservation (#12877). */
+  onHoldConfirmed?: (info: { venueId: string; holdId: string }) => Promise<unknown>;
 }
 
 export interface CancelOptions {
@@ -134,7 +144,17 @@ export interface ReservationTransitions {
 export function createReservationTransitions(
   deps: ReservationTransitionsDeps
 ): ReservationTransitions {
-  const { ports, policy, reservationService, deposits, logger, now = () => new Date() } = deps;
+  const {
+    ports,
+    policy,
+    reservationService,
+    deposits,
+    logger,
+    now = () => new Date(),
+    onSlotFreed,
+    onCancelledBackfill,
+    onHoldConfirmed,
+  } = deps;
 
   /** Plans and runs a committed transition's effects. */
   async function settle(fact: TransitionFact, venueId: string | null | undefined): Promise<void> {
@@ -157,7 +177,7 @@ export function createReservationTransitions(
       const result = await cancelReservationWithDeposit(
         reservation,
         options.manageToken,
-        { logger: options.log, deposits },
+        { logger: options.log, deposits, onCancelledBackfill },
         {
           initiator: options.initiator,
           cancellationReason: options.reason,
@@ -177,6 +197,20 @@ export function createReservationTransitions(
           },
           reservation.venueId
         );
+        if (reservation.venueId && onSlotFreed) {
+          try {
+            await onSlotFreed({
+              venueId: reservation.venueId,
+              serviceDate: reservation.date,
+              startTime: reservation.startTime,
+            });
+          } catch (err) {
+            logger.error(
+              { err, venueId: reservation.venueId, reservationId: reservation.id },
+              "Time-based waitlist check after cancellation failed"
+            );
+          }
+        }
       }
       return result;
     },
@@ -220,6 +254,19 @@ export function createReservationTransitions(
     async confirmHold(input, options) {
       const result = await confirmHold(input);
       if (result.success) {
+        if (result.reservation.venueId && onHoldConfirmed) {
+          try {
+            await onHoldConfirmed({
+              venueId: result.reservation.venueId,
+              holdId: input.holdId,
+            });
+          } catch (err) {
+            logger.error(
+              { err, venueId: result.reservation.venueId, holdId: input.holdId },
+              "Post-confirm slot-alert claim update failed"
+            );
+          }
+        }
         await settle(
           {
             kind: "hold-confirmed",

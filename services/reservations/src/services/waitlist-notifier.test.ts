@@ -1,5 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { createWaitlistNotifier, validatePhone } from "./waitlist-notifier.js";
+import {
+  createWaitlistNotifier,
+  SmsDeliveryFailedError,
+  SmsNotConfiguredError,
+  validatePhone,
+} from "./waitlist-notifier.js";
 import type { WaitlistNotifierDeps } from "./waitlist-notifier.js";
 import { JobQueueUnavailableError } from "./notifier-runtime.js";
 
@@ -233,9 +238,23 @@ describe("WaitlistNotifier.notifyTableReady", () => {
     );
   });
 
-  it("logs but does not throw when SMS send fails, still schedules expiry", async () => {
+  it("logs, reverts to waiting, skips expiry/position updates, and throws SmsDeliveryFailedError when SMS send fails (#12989)", async () => {
     const logger = { error: vi.fn(), info: vi.fn(), warn: vi.fn() };
-    mockSendWaitlistTableReady.mockRejectedValueOnce(new Error("Twilio down"));
+    const providerError = new Error("Twilio down");
+    mockSendWaitlistTableReady.mockRejectedValueOnce(providerError);
+    mockMarkNotified.mockResolvedValueOnce({
+      id: "entry-1",
+      positionChanges: [
+        {
+          id: "entry-2",
+          guestPhone: "+15550000002",
+          guestName: "Bob",
+          previousPosition: 2,
+          newPosition: 1,
+          estimatedWaitMinutes: null,
+        },
+      ],
+    });
     const notifier = createWaitlistNotifier(buildDeps({ logger }));
 
     await expect(
@@ -245,28 +264,47 @@ describe("WaitlistNotifier.notifyTableReady", () => {
         guestName: "Alice",
         venueId: "venue-1",
       })
-    ).resolves.toBe(true);
+    ).rejects.toMatchObject({
+      name: "SmsDeliveryFailedError",
+      code: "sms-delivery-failed",
+      cause: providerError,
+    });
+    // Also verify instanceof
+    mockSendWaitlistTableReady.mockRejectedValueOnce(providerError);
+    await expect(
+      notifier.notifyTableReady({
+        id: "entry-1",
+        guestPhone: "+15551234567",
+        guestName: "Alice",
+        venueId: "venue-1",
+      })
+    ).rejects.toBeInstanceOf(SmsDeliveryFailedError);
 
     expect(logger.error).toHaveBeenCalledWith(
-      expect.objectContaining({ err: expect.any(Error) }),
+      expect.objectContaining({ err: providerError }),
       "waitlist SMS failed: table-ready"
     );
-    // expiry job must still be scheduled even if SMS failed
-    expect(mockSchedule).toHaveBeenCalledOnce();
+    expect(mockRevertNotified).toHaveBeenCalledWith("entry-1");
+    expect(mockSchedule).not.toHaveBeenCalled();
+    expect(mockSendWaitlistPositionUpdate).not.toHaveBeenCalled();
   });
 
-  it("no-ops SMS when smsAdapter is null, but still schedules expiry", async () => {
+  it("throws SmsNotConfiguredError without marking notified or scheduling expiry when smsAdapter is null (#12989)", async () => {
     const notifier = createWaitlistNotifier(buildDeps({ smsAdapter: null }));
 
-    await notifier.notifyTableReady({
-      id: "entry-1",
-      guestPhone: "+15551234567",
-      guestName: "Alice",
-      venueId: "venue-1",
-    });
+    await expect(
+      notifier.notifyTableReady({
+        id: "entry-1",
+        guestPhone: "+15551234567",
+        guestName: "Alice",
+        venueId: "venue-1",
+      })
+    ).rejects.toBeInstanceOf(SmsNotConfiguredError);
 
+    expect(mockMarkNotified).not.toHaveBeenCalled();
     expect(mockSendWaitlistTableReady).not.toHaveBeenCalled();
-    expect(mockSchedule).toHaveBeenCalledOnce();
+    expect(mockSchedule).not.toHaveBeenCalled();
+    expect(mockRevertNotified).not.toHaveBeenCalled();
   });
 });
 
@@ -412,5 +450,66 @@ describe("WaitlistNotifier.notifyTableReady records notified state", () => {
     await notifier.handleExpiry({ waitlistEntryId: "entry-1" });
     expect(mockListWaiting).not.toHaveBeenCalled();
     expect(mockNotifyTableReady).not.toHaveBeenCalled();
+  });
+});
+
+describe("WaitlistNotifier.notifyTimeWaitlistOffer", () => {
+  it("builds a /hospitality/book claim URL for non-eat-sheet origins", async () => {
+    const sendTimeWaitlistOffer = vi.fn().mockResolvedValue(undefined);
+    const deps = buildDeps();
+    const notifier = createWaitlistNotifier({
+      ...deps,
+      smsAdapter: { ...deps.smsAdapter!, sendTimeWaitlistOffer },
+    });
+
+    await notifier.notifyTimeWaitlistOffer!({
+      id: "tw-1",
+      venueId: "venue-1",
+      venueName: "The Oak Table",
+      venueSlug: "the-oak-table",
+      guestPhone: "+15551234567",
+      guestName: "Alice",
+      serviceDate: "2026-06-15",
+      requestedTime: "19:00",
+      partySize: 2,
+      claimToken: "tok_abc",
+      claimBaseUrl: "https://mattbutlerengineering.com",
+    });
+
+    expect(sendTimeWaitlistOffer).toHaveBeenCalledWith(
+      expect.objectContaining({
+        claimUrl:
+          "https://mattbutlerengineering.com/hospitality/book/the-oak-table?waitlistClaim=tok_abc",
+      })
+    );
+  });
+
+  it("drops /hospitality for eat-sheet.com origins", async () => {
+    const sendTimeWaitlistOffer = vi.fn().mockResolvedValue(undefined);
+    const deps = buildDeps();
+    const notifier = createWaitlistNotifier({
+      ...deps,
+      smsAdapter: { ...deps.smsAdapter!, sendTimeWaitlistOffer },
+    });
+
+    await notifier.notifyTimeWaitlistOffer!({
+      id: "tw-2",
+      venueId: "venue-1",
+      venueName: "The Oak Table",
+      venueSlug: "the-oak-table",
+      guestPhone: "+15551234567",
+      guestName: "Alice",
+      serviceDate: "2026-06-15",
+      requestedTime: "19:00",
+      partySize: 2,
+      claimToken: "tok_xyz",
+      claimBaseUrl: "https://eat-sheet.com",
+    });
+
+    expect(sendTimeWaitlistOffer).toHaveBeenCalledWith(
+      expect.objectContaining({
+        claimUrl: "https://eat-sheet.com/book/the-oak-table?waitlistClaim=tok_xyz",
+      })
+    );
   });
 });

@@ -29,6 +29,20 @@ export const SeatingPreferenceSchema = z.enum([
   "no_preference",
 ]);
 
+export const ReservationSourceSchema = z.enum([
+  "direct",
+  "embed",
+  "qr",
+  "waitlist_backfill",
+  "win_back",
+  "regulars_club",
+  "event_proposal",
+  "staff",
+]);
+
+/** Allowlisted booking sources accepted from unauthenticated public booking callers (#12879). */
+export const PublicReservationSourceSchema = z.enum(["direct", "embed", "qr", "win_back"]);
+
 export const ReservationSchema = z.object({
   id: z.string(),
   date: z.string(),
@@ -51,8 +65,13 @@ export const ReservationSchema = z.object({
   overrideReason: z.string().nullable().optional(),
   /** The host the guest booked on (#7892); absent or null for a staff/walk-in booking. */
   originHost: z.string().nullable().optional(),
+  /** Booking channel attribution (#12879); absent or null for legacy rows. */
+  source: ReservationSourceSchema.nullable().optional(),
   tableId: z.string(),
   table: TableSchema.optional(),
+  combinationId: z.string().nullable().optional(),
+  combinedTableIds: z.array(z.string()).optional(),
+  preferredSectionId: z.string().nullable().optional(),
   guest: z
     .object({
       visitCount: z.number(),
@@ -78,6 +97,8 @@ export const ReservationHoldSchema = z.object({
   id: z.string(),
   venueId: z.string(),
   tableId: z.string(),
+  combinationId: z.string().nullable().optional(),
+  preferredSectionId: z.string().nullable().optional(),
   date: z.string(),
   startTime: z.string(),
   endTime: z.string(),
@@ -85,6 +106,7 @@ export const ReservationHoldSchema = z.object({
   sessionId: z.string(),
   expiresAt: z.string(),
   createdAt: z.string(),
+  upgradeFeeCents: z.number().int().min(0).max(2_147_483_647).nullable().optional(),
 });
 
 export const DepositStatusSchema = z.enum([

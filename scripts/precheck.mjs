@@ -7,10 +7,14 @@
  * `.claude/skills/local-ci-precheck/SKILL.md` documents the lanes.
  *
  * Usage: node scripts/precheck.mjs [--skip-install] [--skip-knip] [--skip-size]
- *          [--include-tests] [--typecheck-only] [--lint-only] [--drift-only]
+ *          [--affected] [--targeted-tests] [--include-tests]
+ *          [--typecheck-only] [--lint-only] [--drift-only]
  */
 
 import { spawn, spawnSync } from "node:child_process";
+import { rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 
@@ -18,6 +22,8 @@ const FLAGS = new Set([
   "--skip-install",
   "--skip-knip",
   "--skip-size",
+  "--affected",
+  "--targeted-tests",
   "--include-tests",
   "--typecheck-only",
   "--lint-only",
@@ -30,21 +36,31 @@ export function parseArgs(argv) {
   return new Set(argv);
 }
 
+// arch-audit and drift both need @mbe/cli built; main() builds it once, up
+// front, so the two lanes never run a second concurrent cache-miss tsc build
+// of the same packages (#12763 — doubled CPU time for duplicated work).
+const BUILD_CLI = "pnpm build --filter '@mbe/cli...'";
+
 const DRIFT =
-  "pnpm build --filter '@mbe/cli...' >/dev/null && pnpm graph >/dev/null && pnpm generate:dep-graph >/dev/null && git diff --exit-code --stat -- docs/architecture/dependency-graph.md infrastructure/worker/dep-graph.json";
+  "pnpm graph >/dev/null && pnpm generate:dep-graph >/dev/null && git diff --exit-code --stat -- docs/architecture/dependency-graph.md infrastructure/worker/dep-graph.json";
 
 export function buildLanes(flags) {
+  const affectedFilter = flags.has("--affected") ? " --filter='...[origin/main]'" : "";
+
   if (flags.has("--typecheck-only"))
-    return [{ name: "typecheck", cmd: "pnpm turbo run typecheck --continue" }];
-  if (flags.has("--lint-only")) return [{ name: "lint", cmd: "pnpm turbo run lint --continue" }];
+    return [{ name: "typecheck", cmd: `pnpm turbo run typecheck --continue${affectedFilter}` }];
+  if (flags.has("--lint-only"))
+    return [{ name: "lint", cmd: `pnpm turbo run lint --continue${affectedFilter}` }];
   if (flags.has("--drift-only")) return [{ name: "drift", cmd: DRIFT }];
 
-  const lanes = [{ name: "lint+typecheck", cmd: "pnpm turbo run lint typecheck --continue" }];
+  const lanes = [
+    { name: "lint+typecheck", cmd: `pnpm turbo run lint typecheck --continue${affectedFilter}` },
+  ];
   if (!flags.has("--skip-knip")) lanes.push({ name: "knip", cmd: "pnpm check:knip" });
   lanes.push(
     {
       name: "arch-audit",
-      cmd: "pnpm check:mcp-servers && pnpm build --filter '@mbe/cli...' && pnpm --filter @mbe/cli start check-adr && pnpm --filter @mbe/cli start check-deps",
+      cmd: "pnpm check:mcp-servers && pnpm --filter @mbe/cli start check-adr && pnpm --filter @mbe/cli start check-deps",
     },
     { name: "drift", cmd: DRIFT }
   );
@@ -54,12 +70,23 @@ export function buildLanes(flags) {
       cmd: "pnpm turbo run size:check --filter='...[origin/main]'",
     });
   lanes.push({ name: "repo-audit", cmd: "pnpm repo-audit" });
-  if (flags.has("--include-tests"))
+  if (flags.has("--include-tests")) {
     lanes.push({
       name: "tests",
       cmd: "s1=0; s2=0; pnpm --dir scripts test || s1=$?; pnpm turbo test:coverage --concurrency=2 --filter='...[origin/main]' --filter='!@mbe/scripts' || s2=$?; exit $((s1 || s2))",
     });
+  } else if (flags.has("--targeted-tests")) {
+    lanes.push({
+      name: "targeted-tests",
+      cmd: "s1=0; s2=0; node scripts/select-targeted-pin-tests.mjs --run || s1=$?; pnpm turbo test:coverage --concurrency=2 --filter='...[origin/main]' --filter='!@mbe/scripts' || s2=$?; exit $((s1 || s2))",
+    });
+  }
   return lanes;
+}
+
+/** True when any lane this run will fire (arch-audit, drift) needs @mbe/cli built first. */
+export function needsCliBuild(flags) {
+  return buildLanes(flags).some((l) => l.name === "arch-audit" || l.name === "drift");
 }
 
 // Lanes use repo-relative paths, so always run from the repo root (the Bash
@@ -68,16 +95,126 @@ const ROOT = fileURLToPath(new URL("..", import.meta.url));
 
 const out = (line) => process.stdout.write(`${line}\n`);
 
-function runLane({ name, cmd }) {
+const KNIP_MAX_OLD_SPACE_FLAG = "--max-old-space-size=4096";
+
+/**
+ * Returns the environment for a precheck lane. `knip` runs across the full
+ * monorepo and can OOM (exit 137) under Node's default heap limit, so bump its
+ * heap unless the caller already supplied `--max-old-space-size`.
+ */
+export function envForLane(lane, baseEnv = process.env) {
+  if (lane.name !== "knip") return baseEnv;
+  const existing = baseEnv.NODE_OPTIONS ?? "";
+  if (existing.includes("--max-old-space-size")) return baseEnv;
+  const nodeOptions = existing.trim()
+    ? `${existing.trim()} ${KNIP_MAX_OLD_SPACE_FLAG}`
+    : KNIP_MAX_OLD_SPACE_FLAG;
+  return { ...baseEnv, NODE_OPTIONS: nodeOptions };
+}
+
+/**
+ * Runs lanes in parallel, except when both `lint+typecheck` and `size` are
+ * present: `size` waits until `lint+typecheck` settles so concurrent Turbo
+ * tasks do not race on workspace `dist/*.d.ts` files. Results preserve the
+ * input `lanes` order.
+ */
+export async function runLanes(lanes, runner = runLane) {
+  const lintIdx = lanes.findIndex((l) => l.name === "lint+typecheck");
+  const sizeIdx = lanes.findIndex((l) => l.name === "size");
+  if (lintIdx === -1 || sizeIdx === -1) {
+    return Promise.all(lanes.map(runner));
+  }
+
+  const promises = new Array(lanes.length);
+  for (let i = 0; i < lanes.length; i += 1) {
+    if (i === sizeIdx) continue;
+    promises[i] = runner(lanes[i]);
+  }
+  promises[sizeIdx] = promises[lintIdx].then(
+    () => runner(lanes[sizeIdx]),
+    () => runner(lanes[sizeIdx])
+  );
+  return Promise.all(promises);
+}
+
+function runLane(lane) {
+  const { name, cmd } = lane;
   return new Promise((resolve) => {
     const child = spawn("bash", ["-c", cmd], {
       cwd: ROOT,
+      env: envForLane(lane),
       stdio: ["ignore", "pipe", "pipe"],
     });
     for (const stream of [child.stdout, child.stderr])
       createInterface({ input: stream }).on("line", (l) => out(`[${name}] ${l}`));
     child.on("close", (code) => resolve({ name, ok: code === 0 }));
   });
+}
+
+/**
+ * Computes the git tree SHA of the current working tree (including unstaged and
+ * untracked non-ignored files) using a temporary index file so the repository's
+ * real index is never touched. Returns null if git fails.
+ */
+export function computeWorkingTreeHash(cwd = ROOT) {
+  const tmpIndex = join(tmpdir(), `mbe-precheck-idx-${process.pid}-${Date.now()}`);
+  const env = { ...process.env, GIT_INDEX_FILE: tmpIndex };
+  const git = (...args) =>
+    spawnSync("git", args, { cwd, env, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+  try {
+    const read = git("read-tree", "HEAD");
+    if (read.status !== 0) return null;
+    const add = git("add", "-A");
+    if (add.status !== 0) return null;
+    const tree = git("write-tree");
+    if (tree.status !== 0) return null;
+    const hash = tree.stdout.trim();
+    return /^[0-9a-f]{40}$/.test(hash) ? hash : null;
+  } finally {
+    rmSync(tmpIndex, { force: true });
+  }
+}
+
+/**
+ * Records pass stamps in `<git-dir>/precheck-pass-sha` when a precheck run
+ * passed all lanes that `.claude/hooks/pre-push-typecheck.sh` checks
+ * (`lint+typecheck`, `repo-audit`, and `tests` or `targeted-tests`):
+ *   - `tree:<working-tree-hash>|<origin/main>` — survives a clean `git commit`
+ *     of the exact verified working tree so workers running precheck before
+ *     commit still hit the cache on `git push` (and fail closed on any edit).
+ *   - `<HEAD>|<origin/main>` — written too when the working tree is clean.
+ */
+export function recordPrecheckPassStamp(lanes, cwd = ROOT) {
+  const names = new Set(lanes.map((l) => l.name));
+  const coversPushHook =
+    names.has("lint+typecheck") &&
+    names.has("repo-audit") &&
+    (names.has("tests") || names.has("targeted-tests"));
+  if (!coversPushHook) return;
+
+  const git = (...args) =>
+    spawnSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+  const gitDir = git("rev-parse", "--path-format=absolute", "--git-dir");
+  const head = git("rev-parse", "HEAD");
+  const base = git("rev-parse", "--verify", "origin/main");
+  if (gitDir.status !== 0 || head.status !== 0 || base.status !== 0) return;
+
+  const baseSha = base.stdout.trim();
+  const lines = [];
+  const treeHash = computeWorkingTreeHash(cwd);
+  if (treeHash) lines.push(`tree:${treeHash}|${baseSha}`);
+
+  const dirty = git("status", "--porcelain");
+  if (dirty.status === 0 && dirty.stdout.trim() === "") {
+    lines.push(`${head.stdout.trim()}|${baseSha}`);
+  }
+  if (lines.length === 0) return;
+
+  try {
+    writeFileSync(join(gitDir.stdout.trim(), "precheck-pass-sha"), `${lines.join("\n")}\n`);
+  } catch (err) {
+    process.stderr.write(`[precheck] warning: could not write pass stamp: ${err.message}\n`);
+  }
 }
 
 async function main() {
@@ -90,12 +227,18 @@ async function main() {
     });
     if (r.status !== 0) process.exit(1);
   }
-  const results = await Promise.all(buildLanes(flags).map(runLane));
+  if (needsCliBuild(flags)) {
+    const r = spawnSync("bash", ["-c", BUILD_CLI], { cwd: ROOT, stdio: "inherit" });
+    if (r.status !== 0) process.exit(1);
+  }
+  const lanes = buildLanes(flags);
+  const results = await runLanes(lanes, runLane);
   const failed = results.filter((r) => !r.ok).map((r) => r.name);
   if (failed.length > 0) {
     out(`\n✗ precheck: failed lanes: ${failed.join(", ")}. CI would block this.`);
     process.exit(1);
   }
+  recordPrecheckPassStamp(lanes);
   out("\n✓ precheck: all CI-blocking lanes pass.");
 }
 

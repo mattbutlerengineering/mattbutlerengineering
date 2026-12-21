@@ -1,13 +1,17 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
+import { ApiClientError } from "@mbe/api-client";
 import type { FloorPlan, Table } from "@mbe/types";
 import { HostStandPage } from "./HostStandPage.js";
+import { useChatFocus } from "../hooks/useChatFocus.js";
 
 const h = vi.hoisted(() => ({
   floorPlans: vi.fn(),
+  floorPlanSections: vi.fn(),
   tables: vi.fn(),
+  updateTableStatus: vi.fn(),
   waitlist: vi.fn(),
   reservations: vi.fn(),
   statuses: vi.fn(),
@@ -41,8 +45,14 @@ vi.mock("../hooks/useSeatWaitlistEntry.js", () => ({
 vi.mock("../hooks/useSeatReservation.js", () => ({
   useSeatReservation: () => ({ seat: h.seatReservation }),
 }));
-vi.mock("../hooks/useFloorPlans.js", () => ({ useFloorPlans: h.floorPlans }));
-vi.mock("../hooks/useTables.js", () => ({ useTables: h.tables }));
+vi.mock("../hooks/useFloorPlans.js", () => ({
+  useFloorPlans: h.floorPlans,
+  useFloorPlanSections: h.floorPlanSections,
+}));
+vi.mock("../hooks/useTables.js", () => ({
+  useTables: h.tables,
+  useUpdateTableStatus: () => ({ mutateAsync: h.updateTableStatus, isPending: false }),
+}));
 vi.mock("../hooks/useWaitlist.js", () => ({
   useWaitlist: h.waitlist,
   useNotifyWaitlistEntry: () => ({ mutateAsync: h.notify }),
@@ -65,32 +75,50 @@ vi.mock("../components/floor-plan", () => ({
     readOnly,
     presence,
     onTableFocus,
+    onTableSelect,
+    selectedTableId,
+    sections,
     dragCandidateTableIds,
     onTableDrop,
     tableStatuses,
     focusTableId,
     onCandidateKey,
+    suggestedTables,
   }: {
     focusTableId?: string | null;
     onCandidateKey?: (action: "next" | "prev" | "place" | "cancel") => void;
     dragCandidateTableIds?: ReadonlySet<string>;
     onTableDrop?: (id: string | null) => void;
+    onTableSelect?: (id: string | null) => void;
+    selectedTableId?: string | null;
+    sections?: readonly { id: string; name: string; color: string }[];
     tableStatuses?: ReadonlyMap<string, string>;
     isStale?: boolean;
     readOnly?: boolean;
     presence?: ReadonlyMap<string, unknown>;
     onTableFocus?: (id: string | null) => void;
+    suggestedTables?: readonly { tableId: string; rank: number; reason: string }[];
   }) => (
     <div
       data-testid="canvas"
       data-stale={String(!!isStale)}
       data-readonly={String(!!readOnly)}
       data-presence={presence ? String(presence.size) : "none"}
+      data-selected-table={selectedTableId ?? "none"}
+      data-sections={sections ? sections.map((s) => `${s.name}:${s.color}`).join(",") : "none"}
       data-candidates={dragCandidateTableIds ? [...dragCandidateTableIds].join(",") : "none"}
+      data-suggested={
+        suggestedTables && suggestedTables.length > 0
+          ? suggestedTables.map((s) => `${s.rank}:${s.tableId}`).join(",")
+          : "none"
+      }
       data-t1-status={tableStatuses?.get("t1") ?? "none"}
       data-focus={focusTableId ?? "none"}
       data-keys={onCandidateKey ? "on" : "off"}
     >
+      <button type="button" onClick={() => onTableSelect?.("t1")}>
+        select-t1
+      </button>
       <button type="button" onClick={() => onCandidateKey?.("next")}>
         key-next
       </button>
@@ -150,7 +178,10 @@ const ok = <T,>(data: T) => ({ data, isLoading: false, error: null, refetch: vi.
 
 beforeEach(() => {
   h.floorPlans.mockReturnValue(ok([plan]));
+  h.floorPlanSections.mockReturnValue(ok([]));
   h.tables.mockReturnValue(ok([table]));
+  h.updateTableStatus.mockReset();
+  h.updateTableStatus.mockResolvedValue({ ...table, status: "DIRTY" });
   h.waitlist.mockReturnValue(ok([]));
   h.reservations.mockReturnValue({ ...ok([]), isFromCache: false, lastSyncedAt: undefined });
   h.statuses.mockReturnValue({ statuses: new Map(), isStale: false });
@@ -243,6 +274,64 @@ describe("HostStandPage", () => {
     expect(h.setFocus).toHaveBeenLastCalledWith({ kind: "table", id: "t1" }, "viewing");
     act(() => screen.getByRole("button", { name: "blur" }).click());
     expect(h.setFocus).toHaveBeenLastCalledWith(null, "viewing");
+  });
+
+  describe("seating presence", () => {
+    const arrival = {
+      id: "r1",
+      date: "2026-12-15",
+      startTime: new Date(Date.now() + 10 * 60_000).toISOString(),
+      endTime: new Date(Date.now() + 90 * 60_000).toISOString(),
+      partySize: 2,
+      status: "PENDING",
+      guestName: "Grace",
+      tableId: "t1",
+    };
+
+    it("sends seating presence while waitlist SeatDialog is open, ignores blur, and clears on cancel", async () => {
+      h.waitlist.mockReturnValue(ok([maya]));
+      renderPage();
+      await userEvent.click(screen.getByRole("combobox", { name: /seat maya/i }));
+      await userEvent.click(screen.getByRole("option", { name: "T12 (seats 4)" }));
+      expect(h.setFocus).toHaveBeenLastCalledWith({ kind: "table", id: "t1" }, "seating");
+
+      const callsBeforeBlur = h.setFocus.mock.calls.length;
+      act(() => screen.getByRole("button", { name: "blur" }).click());
+      expect(h.setFocus).toHaveBeenCalledTimes(callsBeforeBlur);
+
+      await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+      expect(h.setFocus).toHaveBeenLastCalledWith(null, "viewing");
+    });
+
+    it("clears seating presence when waitlist seating completes", async () => {
+      h.seat.mockResolvedValue({ kind: "seated", reservation: { id: "r1" } });
+      h.waitlist.mockReturnValue(ok([maya]));
+      renderPage();
+      await userEvent.click(screen.getByRole("combobox", { name: /seat maya/i }));
+      await userEvent.click(screen.getByRole("option", { name: "T12 (seats 4)" }));
+      expect(h.setFocus).toHaveBeenLastCalledWith({ kind: "table", id: "t1" }, "seating");
+
+      await userEvent.click(screen.getByRole("button", { name: "Seat now" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      expect(h.setFocus).toHaveBeenLastCalledWith(null, "viewing");
+    });
+
+    it("sends seating presence while arrival SeatDialog is open and reverts on close", async () => {
+      h.reservations.mockReturnValue({
+        ...ok([arrival]),
+        isFromCache: false,
+        lastSyncedAt: undefined,
+      });
+      renderPage();
+      act(() => screen.getByRole("button", { name: "focus-t1" }).click());
+      expect(h.setFocus).toHaveBeenLastCalledWith({ kind: "table", id: "t1" }, "viewing");
+
+      await userEvent.click(screen.getByRole("button", { name: "Seat Grace, party of 2" }));
+      expect(h.setFocus).toHaveBeenLastCalledWith({ kind: "table", id: "t1" }, "seating");
+
+      await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+      expect(h.setFocus).toHaveBeenLastCalledWith({ kind: "table", id: "t1" }, "viewing");
+    });
   });
 
   describe("seating notices", () => {
@@ -390,6 +479,82 @@ describe("HostStandPage", () => {
       expect(h.seat).not.toHaveBeenCalled();
     });
 
+    it("surfaces sms-not-configured honestly and never toasts sent on 503 (#12989)", async () => {
+      const withPhone = { ...maya, guestPhone: "5551234567" };
+      h.notify.mockRejectedValue(
+        new ApiClientError(
+          {
+            type: "about:blank",
+            title: "Service Unavailable",
+            status: 503,
+            detail:
+              "SMS notifications are not configured for this environment; the guest was not texted.",
+            code: "sms-not-configured",
+          },
+          "PUT",
+          "/api/v1/waitlist/w1/notify"
+        )
+      );
+      startDrag(withPhone);
+      fireEvent.click(screen.getByText("drop-t1"));
+      await userEvent.click(screen.getByRole("button", { name: "Text them first" }));
+      await userEvent.click(screen.getByRole("button", { name: "Send text" }));
+      await waitFor(() =>
+        expect(h.toast).toHaveBeenCalledWith(
+          expect.objectContaining({
+            title:
+              "Maya was not texted. Text messaging is not set up right now. Let them know in person.",
+          })
+        )
+      );
+      expect(h.toast).not.toHaveBeenCalledWith(
+        expect.objectContaining({ title: expect.stringMatching(/^Texted /) })
+      );
+      const dialog = screen.getByRole("dialog");
+      expect(
+        within(dialog).getByText(
+          "Maya was not texted. Text messaging is not set up right now. Let them know in person."
+        )
+      ).toBeVisible();
+      expect(h.seat).not.toHaveBeenCalled();
+    });
+
+    it("surfaces sms-delivery-failed honestly and never toasts sent on 502 (#12989)", async () => {
+      const withPhone = { ...maya, guestPhone: "5551234567" };
+      h.notify.mockRejectedValue(
+        new ApiClientError(
+          {
+            type: "about:blank",
+            title: "Bad Gateway",
+            status: 502,
+            detail: "Could not deliver the table-ready SMS; the guest was not texted.",
+            code: "sms-delivery-failed",
+          },
+          "PUT",
+          "/api/v1/waitlist/w1/notify"
+        )
+      );
+      startDrag(withPhone);
+      fireEvent.click(screen.getByText("drop-t1"));
+      await userEvent.click(screen.getByRole("button", { name: "Text them first" }));
+      await userEvent.click(screen.getByRole("button", { name: "Send text" }));
+      await waitFor(() =>
+        expect(h.toast).toHaveBeenCalledWith(
+          expect.objectContaining({
+            title: "Maya was not texted. The text message could not be sent.",
+          })
+        )
+      );
+      expect(h.toast).not.toHaveBeenCalledWith(
+        expect.objectContaining({ title: expect.stringMatching(/^Texted /) })
+      );
+      const dialog = screen.getByRole("dialog");
+      expect(
+        within(dialog).getByText("Maya was not texted. The text message could not be sent.")
+      ).toBeVisible();
+      expect(h.seat).not.toHaveBeenCalled();
+    });
+
     it("cancels with an explanation and no dialog when dropped on empty floor", () => {
       startDrag();
       fireEvent.click(screen.getByText("drop-floor"));
@@ -524,6 +689,203 @@ describe("HostStandPage", () => {
         )
       );
       expect(h.seatReservation).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe("suggested tables", () => {
+    const t4 = {
+      ...table,
+      id: "t4",
+      name: "T4",
+      tableNumber: "T4",
+      capacity: 4,
+      minCovers: 1,
+      maxCovers: 4,
+      sectionId: "sec-quiet",
+    } as Table;
+    const t6 = {
+      ...table,
+      id: "t6",
+      name: "T6",
+      tableNumber: "T6",
+      capacity: 6,
+      minCovers: 1,
+      maxCovers: 6,
+      sectionId: "sec-busy",
+    } as Table;
+    const t2 = {
+      ...table,
+      id: "t2",
+      name: "T2",
+      tableNumber: "T2",
+      capacity: 2,
+      minCovers: 1,
+      maxCovers: 2,
+      sectionId: "sec-quiet",
+    } as Table;
+
+    it("highlights top pick and runner-up on the floor plan with one-line reasons and seats on click", async () => {
+      h.tables.mockReturnValue(ok([t6, t4, t2]));
+      h.waitlist.mockReturnValue(ok([maya]));
+      renderPage();
+
+      expect(screen.getByTestId("canvas").dataset.suggested).toBe("1:t4,2:t6");
+      const strip = screen.getByTestId("suggested-tables");
+      expect(strip).toHaveTextContent("T4");
+      expect(strip).toHaveTextContent("T6");
+      expect(strip).toHaveTextContent(/exact fit/i);
+
+      // Clicking the runner-up opens the same SeatDialog (host can pick runner-up or any other table)
+      await userEvent.click(screen.getByRole("radio", { name: /T6/ }));
+      expect(screen.getByRole("dialog", { name: "Seat Maya, party of 4, at T6" })).toBeTruthy();
+    });
+
+    it("updates suggestions when the host selects another waiting party", async () => {
+      const couple = { ...maya, id: "w2", guestName: "Sam", partySize: 2, position: 2 };
+      h.tables.mockReturnValue(ok([t6, t4, t2]));
+      h.waitlist.mockReturnValue(ok([maya, couple]));
+      renderPage();
+
+      expect(screen.getByTestId("canvas").dataset.suggested).toBe("1:t4,2:t6");
+      await userEvent.click(screen.getByTestId("waitlist-row-w2"));
+      expect(screen.getByTestId("canvas").dataset.suggested).toBe("1:t2,2:t4");
+    });
+  });
+
+  describe("floor sections and interactive table taps (#12874)", () => {
+    it("loads real floor-plan sections and passes them to FloorPlanCanvas", () => {
+      h.floorPlans.mockReturnValue(
+        ok([
+          {
+            ...plan,
+            layoutJson: {
+              walls: [],
+              sections: [{ id: "sec-patio", x: 0, y: 0, width: 300, height: 200 }],
+            },
+          } as unknown as FloorPlan,
+        ])
+      );
+      h.floorPlanSections.mockReturnValue(
+        ok([{ id: "sec-patio", name: "Patio", color: "#3b82f6", floorMaterial: "tile" }])
+      );
+
+      renderPage();
+      expect(screen.getByTestId("canvas").dataset.sections).toBe("Patio:#3b82f6");
+    });
+
+    it("opens the interactive table drawer on table tap, displays seated guest notes, and cycles status", async () => {
+      const occupiedTable = {
+        ...table,
+        status: "OCCUPIED" as const,
+        sectionId: "sec-patio",
+      };
+      h.tables.mockReturnValue(ok([occupiedTable]));
+      h.floorPlanSections.mockReturnValue(
+        ok([{ id: "sec-patio", name: "Patio", color: "#3b82f6", floorMaterial: null }])
+      );
+      h.reservations.mockReturnValue({
+        ...ok([
+          {
+            id: "r1",
+            tableId: "t1",
+            status: "CONFIRMED",
+            guestName: "Elena Rostova",
+            partySize: 4,
+            date: "2026-06-15",
+            startTime: "2026-06-15T18:00:00.000Z",
+            endTime: "2026-06-15T20:00:00.000Z",
+            notes: "Nut allergy",
+          },
+        ]),
+        isFromCache: false,
+        lastSyncedAt: undefined,
+      });
+
+      renderPage();
+      await userEvent.click(screen.getByRole("button", { name: "select-t1" }));
+
+      expect(screen.getByTestId("canvas").dataset.selectedTable).toBe("t1");
+      expect(screen.getByText("Elena Rostova")).toBeInTheDocument();
+      expect(screen.getByText(/Nut allergy/)).toBeInTheDocument();
+      expect(screen.getByText("Patio")).toBeInTheDocument();
+
+      await userEvent.click(screen.getByRole("button", { name: /mark dirty/i }));
+      expect(h.updateTableStatus).toHaveBeenCalledWith({ tableId: "t1", status: "DIRTY" });
+    });
+
+    it("steps DIRTY -> READY -> AVAILABLE in one tap when Mark available is clicked", async () => {
+      const dirtyTable = { ...table, status: "DIRTY" as const };
+      h.tables.mockReturnValue(ok([dirtyTable]));
+
+      renderPage();
+      await userEvent.click(screen.getByRole("button", { name: "select-t1" }));
+      await userEvent.click(screen.getByRole("button", { name: /mark available/i }));
+
+      await waitFor(() => {
+        expect(h.updateTableStatus).toHaveBeenNthCalledWith(1, { tableId: "t1", status: "READY" });
+        expect(h.updateTableStatus).toHaveBeenNthCalledWith(2, {
+          tableId: "t1",
+          status: "AVAILABLE",
+        });
+      });
+    });
+
+    it("syncs FloorPlanCanvas status color from table operational status after Seat walk-in and Mark dirty", async () => {
+      h.tables.mockReturnValue(ok([{ ...table, status: "AVAILABLE" as const }]));
+      const view = renderPage();
+      expect(screen.getByTestId("canvas").dataset.t1Status).toBe("none");
+
+      await userEvent.click(screen.getByRole("button", { name: "select-t1" }));
+      await userEvent.click(screen.getByRole("button", { name: /seat walk-in/i }));
+      expect(h.updateTableStatus).toHaveBeenCalledWith({ tableId: "t1", status: "OCCUPIED" });
+
+      // Simulate useTables refetch returning OCCUPIED
+      h.tables.mockReturnValue(ok([{ ...table, status: "OCCUPIED" as const }]));
+      view.rerender(
+        <MemoryRouter>
+          <HostStandPage />
+        </MemoryRouter>
+      );
+      expect(screen.getByTestId("canvas").dataset.t1Status).toBe("seated");
+
+      await userEvent.click(screen.getByRole("button", { name: /mark dirty/i }));
+      expect(h.updateTableStatus).toHaveBeenCalledWith({ tableId: "t1", status: "DIRTY" });
+
+      // Simulate useTables refetch returning DIRTY
+      h.tables.mockReturnValue(ok([{ ...table, status: "DIRTY" as const }]));
+      view.rerender(
+        <MemoryRouter>
+          <HostStandPage />
+        </MemoryRouter>
+      );
+      expect(screen.getByTestId("canvas").dataset.t1Status).toBe("needs-bussing");
+    });
+  });
+
+  describe("chat focus publishing (#12944)", () => {
+    function ChatFocusProbe() {
+      const focus = useChatFocus();
+      return <div data-testid="chat-focus">{focus ? JSON.stringify(focus) : "none"}</div>;
+    }
+
+    it("publishes the selected table and selected waitlist entry to chat focus", async () => {
+      h.waitlist.mockReturnValue(ok([maya]));
+      render(
+        <MemoryRouter>
+          <ChatFocusProbe />
+          <HostStandPage />
+        </MemoryRouter>
+      );
+
+      await userEvent.click(screen.getByTestId("waitlist-row-w1"));
+      expect(screen.getByTestId("chat-focus").textContent).toBe(
+        JSON.stringify({ kind: "waitlistEntry", id: "w1", label: "Maya" })
+      );
+
+      await userEvent.click(screen.getByRole("button", { name: "select-t1" }));
+      expect(screen.getByTestId("chat-focus").textContent).toBe(
+        JSON.stringify({ kind: "table", id: "t1", label: "Table T12" })
+      );
     });
   });
 });

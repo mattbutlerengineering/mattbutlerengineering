@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { TimeWaitlistEligibleSlotSchema } from "./waitlist.js";
 
 /**
  * Response shapes of the availability listing routes, computed by the
@@ -21,10 +22,21 @@ export const SlotServiceSchema = z.object({
   name: z.string().min(1),
 });
 
+export const SlotCombinationSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  tableIds: z.array(z.string()),
+  minSeats: z.number().int(),
+  maxSeats: z.number().int(),
+});
+
 export const TimeSlotSchema = z.object({
+  experience: z.object({ id: z.string(), name: z.string(), end: z.string() }).optional(),
   time: z.string(),
   available: z.boolean(),
   tables: z.array(AvailableTableSchema).optional(),
+  /** Best matching joinable table combination when no single table fits (#10483). */
+  combination: SlotCombinationSchema.optional(),
   /** Absent for venues still on legacy hours, whose service ids are not stable across reads. */
   service: SlotServiceSchema.optional(),
 });
@@ -61,8 +73,11 @@ export const PublicAvailabilityDatesResponseSchema = z.object({
 /** `GET /public/v1/venues/:slug/availability`. */
 export const PublicAvailabilityResponseSchema = z.object({
   data: z.array(TimeSlotSchema),
+  offers: z.array(TimeSlotSchema).optional(),
   closure: AvailabilityClosureSchema.optional(),
   bookingPaused: BookingPausedSchema.optional(),
+  /** Full seating times eligible for the time-based waitlist (`no_table` or `pacing`, waitlist open; ADR-042). */
+  waitlistTimes: z.array(TimeWaitlistEligibleSlotSchema).optional(),
 });
 
 export type PublicClosedDate = z.infer<typeof PublicClosedDateSchema>;

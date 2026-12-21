@@ -16,6 +16,9 @@ import { WaitlistEntrySchema } from "../schemas/waitlist.js";
 
 export const WAITLIST_PREFIX = "/api/v1/waitlist";
 
+/** Staff-facing time-based waitlist route prefix (ADR-042), sharing the API version root. */
+export const TIME_WAITLIST_PREFIX = `${WAITLIST_PREFIX.slice(0, -"/waitlist".length)}/time-waitlist`;
+
 const ENTRY_PATH = `${WAITLIST_PREFIX}/:id` as const;
 
 const entryParams = z.object({ id: z.string() });
@@ -44,6 +47,21 @@ const notifyConflictBody = z.object({
   instance: z.string().optional(),
   code: z.enum(["already-notified", "not-waiting"]),
 });
+
+/**
+ * notify's 502 / 503 RFC 7807 problem bodies (#12989): distinguish missing SMS
+ * configuration (nothing mutated or sent) from a provider delivery failure
+ * (entry reverted to `waiting`).
+ */
+const notifySmsErrorBody = <Code extends string>(code: Code) =>
+  z.object({
+    type: z.string(),
+    title: z.string(),
+    status: z.number().int(),
+    detail: z.string(),
+    instance: z.string().optional(),
+    code: z.literal(code),
+  });
 
 export const waitlistEndpoints = {
   create: defineEndpoint({
@@ -86,6 +104,14 @@ export const waitlistEndpoints = {
       409: {
         description: "Entry is no longer waiting; nothing was sent",
         body: notifyConflictBody,
+      },
+      502: {
+        description: "SMS delivery failed; entry reverted to waiting",
+        body: notifySmsErrorBody("sms-delivery-failed"),
+      },
+      503: {
+        description: "SMS notifications are not configured; nothing was sent",
+        body: notifySmsErrorBody("sms-not-configured"),
       },
     },
   }),

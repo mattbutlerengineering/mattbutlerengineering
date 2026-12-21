@@ -96,6 +96,8 @@ export interface ServiceAppConfig {
 
 export interface AppOptions {
   logger?: boolean | object;
+  /** Optional Fastify schema controller override (e.g. deferred compilers in test harnesses). */
+  schemaController?: FastifyServerOptions["schemaController"];
 }
 
 /**
@@ -224,6 +226,7 @@ export async function createServiceApp(
 
   const fastify = Fastify({
     logger: options.logger ?? true,
+    ...(options.schemaController ? { schemaController: options.schemaController } : {}),
     disableRequestLogging: true,
     // Production path is client -> Cloudflare edge worker -> DO ingress ->
     // container. The worker overwrites X-Forwarded-For with CF-Connecting-IP

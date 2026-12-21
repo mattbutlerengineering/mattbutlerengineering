@@ -15,16 +15,15 @@ const E2E = loadWorkflow("e2e.yml");
 const dispatch = getJob(DISPATCHER, "dispatch");
 
 describe("e2e-after-ci.yml dispatcher", () => {
-  it("triggers only on completed CI runs", () => {
+  it("triggers when CI runs are requested so E2E overlaps CI instead of running serially", () => {
     expect(Object.keys(DISPATCHER.on)).toEqual(["workflow_run"]);
     expect(DISPATCHER.on.workflow_run.workflows).toEqual(["CI"]);
-    expect(DISPATCHER.on.workflow_run.types).toEqual(["completed"]);
+    expect(DISPATCHER.on.workflow_run.types).toEqual(["requested"]);
   });
 
-  it("runs only for a successful pull_request CI run from this repo", () => {
+  it("runs only for a pull_request CI run from this repo (non-Dependabot)", () => {
     expect(normalise(dispatch.if)).toBe(
-      "github.event.workflow_run.conclusion == 'success' && " +
-        "github.event.workflow_run.event == 'pull_request' && " +
+      "github.event.workflow_run.event == 'pull_request' && " +
         "github.event.workflow_run.head_repository.full_name == github.repository && " +
         "github.event.workflow_run.actor.login != 'dependabot[bot]'"
     );
@@ -37,9 +36,17 @@ describe("e2e-after-ci.yml dispatcher", () => {
     expect(jobRunText(dispatch)).not.toMatch(/git (checkout|clone|fetch)|pnpm|npm |npx/);
   });
 
-  it("needs actions: write and nothing else writable", () => {
-    // pull-requests: read is the stale-head lookup (#11280).
-    expect(dispatch.permissions).toEqual({ actions: "write", "pull-requests": "read" });
+  it("needs actions + statuses write and nothing else writable", () => {
+    // pull-requests: read is the stale-head lookup (#11280). statuses: write is
+    // the no-relevant-changes skip path, which publishes the suite statuses
+    // e2e.yml's `changes` job would have published (#10009); the same write
+    // `changes` and `exempt` already hold. Exact-match on purpose: any further
+    // widening of this job's token has to change this line.
+    expect(dispatch.permissions).toEqual({
+      actions: "write",
+      "pull-requests": "read",
+      statuses: "write",
+    });
     expect(DISPATCHER.permissions).toEqual({});
   });
 
@@ -66,8 +73,7 @@ describe("e2e-after-ci.yml exempt job (required Hospitality E2E status, #9834)",
 
   it("covers exactly the PRs the dispatcher skips: forks and Dependabot", () => {
     expect(normalise(exempt.if)).toBe(
-      "github.event.workflow_run.conclusion == 'success' && " +
-        "github.event.workflow_run.event == 'pull_request' && " +
+      "github.event.workflow_run.event == 'pull_request' && " +
         "(github.event.workflow_run.head_repository.full_name != github.repository || " +
         "github.event.workflow_run.actor.login == 'dependabot[bot]')"
     );
@@ -177,9 +183,9 @@ describe("e2e.yml runs after CI Gate, by dispatch", () => {
     expect(E2E.on.workflow_dispatch).toBeDefined();
   });
 
-  it("takes the PR number and head SHA as dispatch inputs", () => {
+  it("takes the PR number, head SHA, and optional full_suite override as dispatch inputs", () => {
     const { inputs } = E2E.on.workflow_dispatch;
-    expect(Object.keys(inputs)).toEqual(["pr_number", "head_sha"]);
+    expect(Object.keys(inputs)).toEqual(["pr_number", "head_sha", "full_suite"]);
     for (const input of Object.values(inputs)) expect(input.required).toBe(false);
   });
 
@@ -279,7 +285,16 @@ describe("e2e-commit-status", () => {
 
   it("describes skipped suites as skipped, not passed", () => {
     expect(describeResult("Gen", "skipped")).toBe("Gen E2E skipped: no relevant changes");
+    expect(describeResult("Gen", "skipped", "subset: 3/8 specs")).toBe(
+      "Gen E2E skipped: no relevant changes"
+    );
     expect(describeResult("Gen", "failure")).toBe("Gen E2E failed");
+    expect(describeResult("Hospitality", "success", "subset: 17/90 specs")).toBe(
+      "Hospitality E2E passed (subset: 17/90 specs)"
+    );
+    expect(describeResult("Hospitality", "success", "x".repeat(200)).length).toBeLessThanOrEqual(
+      140
+    );
   });
 });
 

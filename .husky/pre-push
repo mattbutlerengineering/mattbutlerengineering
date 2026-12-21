@@ -20,46 +20,61 @@ fi
 # (#9069): pre-commit runs the ratchet, CI runs both, and `--no-verify` skips
 # every hook anyway, so a pre-push copy only repeated work.
 
-# Gate the expensive CLI-build + full-regen path on whether this branch's diff
-# actually touches generated-artifact sources (scripts/check-regen-needed.mjs,
-# backed by REGEN_SOURCE_PREFIXES in regen-manifest.mjs — the same gate the
-# implement-queue worker uses). Docs-only / test-only / workflow-only pushes
-# skip ~2 minutes of build + regen.
+# A `merge=union` path is the one thing lint-staged never formats: git skips
+# `pre-commit` for an automatic merge commit, and union is the only strategy
+# that synthesizes lines neither side ever formatted (it drops the blank line
+# markdown needs before a heading). ~1.2s, and it runs BEFORE the regen path
+# below so the answer arrives in a second rather than after a 2-minute build.
+# Reads no stdin — the direct-push guard above owns it.
+if ! node scripts/check-union-merge-format.mjs; then
+  exit 1
+fi
+
+# Gate the expensive CLI-build + regen path on which generated-artifact families
+# this branch's diff actually affects (scripts/check-regen-needed.mjs --families,
+# backed by regen-manifest.mjs). Unrelated diffs skip build + regen completely;
+# diffs touching one family (e.g. package.json or AGENTS.md) regenerate only
+# that family and only build @mbe/cli when `cursorrules` (or fail-closed `all`)
+# needs it.
 #
 # Safety: CI's build job still runs the authoritative `pnpm regen && pnpm regen
-# --check --git-only` on every PR and main push, so a wrong "check" verdict here can only
-# delay drift detection to CI — never let it land. If the gating script itself
-# fails (missing origin/main, etc.), fail safe to the full path.
-REGEN_MODE=$(node scripts/check-regen-needed.mjs 2>/dev/null) || REGEN_MODE=full
+# --check --git-only` on every PR and main push, so a wrong fast-path verdict
+# here can only delay drift detection to CI — never let it land. If the gating
+# script itself fails (missing origin/main, etc.), fail safe to `all`.
+REGEN_FAMILIES=$(node scripts/check-regen-needed.mjs --families 2>/dev/null) || REGEN_FAMILIES=all
 
-# Fail-safe direction: anything other than an explicit "check" verdict
-# (including unexpected output) takes the full path.
-if [ "$REGEN_MODE" != "check" ]; then
-  # Build CLI and its transitive deps before running regen, matching the order
-  # CI uses (`pnpm build && pnpm regen`). Turbo caches the build so this is
-  # near-instant when CLI source is unchanged.
-  echo "pre-push: building CLI for regen..."
-  if ! pnpm build --filter @mbe/cli...; then
-    echo ""
-    echo "ERROR: CLI build failed — fix the TypeScript errors above before pushing."
-    echo "Emergency bypass: git push --no-verify"
-    echo ""
-    exit 1
-  fi
+if [ -n "$REGEN_FAMILIES" ]; then
+  case ",$REGEN_FAMILIES," in
+    *,all,* | *,cursorrules,*)
+      echo "pre-push: building CLI for regen..."
+      if ! pnpm build --filter @mbe/cli...; then
+        echo ""
+        echo "ERROR: CLI build failed — fix the TypeScript errors above before pushing."
+        echo "Emergency bypass: git push --no-verify"
+        echo ""
+        exit 1
+      fi
+      ;;
+  esac
 
-  # Run the full artifact regeneration before checking. This mirrors what CI does:
-  # `pnpm regen` (regenerate) then `pnpm regen --check` (verify the regen was
-  # a no-op vs the working tree). Running only --check on a diff that touches
-  # regen sources was the prior bug: it compared working-tree vs index, passing
-  # even when the committed artifacts were stale relative to what CI would
-  # generate from scratch.
-  echo "pre-push: regenerating generated artifacts..."
-  if ! pnpm regen; then
-    echo ""
-    echo "ERROR: artifact regeneration failed — fix the error above before pushing."
-    echo "Emergency bypass: git push --no-verify"
-    echo ""
-    exit 1
+  if [ "$REGEN_FAMILIES" = "all" ]; then
+    echo "pre-push: regenerating all generated artifacts..."
+    if ! pnpm regen; then
+      echo ""
+      echo "ERROR: artifact regeneration failed — fix the error above before pushing."
+      echo "Emergency bypass: git push --no-verify"
+      echo ""
+      exit 1
+    fi
+  else
+    echo "pre-push: regenerating affected artifact families ($REGEN_FAMILIES)..."
+    if ! node scripts/regen.mjs --families="$REGEN_FAMILIES"; then
+      echo ""
+      echo "ERROR: artifact regeneration failed — fix the error above before pushing."
+      echo "Emergency bypass: git push --no-verify"
+      echo ""
+      exit 1
+    fi
   fi
 else
   echo "pre-push: no generated-artifact sources changed — skipping CLI build + regen (fast path)"

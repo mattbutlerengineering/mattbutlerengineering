@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach, afterAll } from "vitest";
 import type { FastifyInstance } from "fastify";
 import fp from "fastify-plugin";
 import type * as ObservabilityModule from "./observability/index.js";
@@ -118,23 +118,6 @@ describe("createServiceApp", () => {
     vi.clearAllMocks();
   });
 
-  it("returns a Fastify instance", async () => {
-    app = await createServiceApp(createTestConfig());
-    expect(app).toBeDefined();
-    expect(typeof app.inject).toBe("function");
-  });
-
-  it("disables request logging by default", async () => {
-    app = await createServiceApp(createTestConfig());
-    expect(app.initialConfig.disableRequestLogging).toBe(true);
-  });
-
-  it("uses strict false for AJV", async () => {
-    app = await createServiceApp(createTestConfig());
-    await app.ready();
-    expect(app).toBeDefined();
-  });
-
   it("registers CORS plugin", async () => {
     const cors = await import("@fastify/cors");
     app = await createServiceApp(createTestConfig());
@@ -153,24 +136,30 @@ describe("createServiceApp", () => {
     expect(obs.errorRatePlugin_).toHaveBeenCalled();
   });
 
-  it("decorates with rateLimitMonitor", async () => {
-    app = await createServiceApp(createTestConfig());
-    await app.ready();
-    expect(app.hasDecorator("rateLimitMonitor")).toBe(true);
-  });
-
-  it("decorates with latencyTracker for DB ping anomaly detection", async () => {
-    app = await createServiceApp(createTestConfig());
-    await app.ready();
-    expect(app.hasDecorator("latencyTracker")).toBe(true);
-    expect(typeof app.latencyTracker.record).toBe("function");
-    expect(typeof app.latencyTracker.checkAnomaly).toBe("function");
-  });
-
   it("registers rate limit plugin", async () => {
     const rateLimit = await import("@fastify/rate-limit");
     app = await createServiceApp(createTestConfig());
     expect(rateLimit.default).toHaveBeenCalled();
+  });
+
+  it("registers swagger-ui at /docs", async () => {
+    const swaggerUi = await import("@fastify/swagger-ui");
+    app = await createServiceApp(createTestConfig());
+    const opts = getPluginOpts(vi.mocked(swaggerUi.default)) as { routePrefix: string };
+    expect(opts.routePrefix).toBe("/docs");
+  });
+
+  it("registers Scalar API reference at /reference", async () => {
+    const scalar = await import("@scalar/fastify-api-reference");
+    app = await createServiceApp(createTestConfig());
+    const opts = getPluginOpts(vi.mocked(scalar.default)) as { routePrefix: string };
+    expect(opts.routePrefix).toBe("/reference");
+  });
+
+  it("registers Sentry plugin", async () => {
+    const sentry = await import("@mbe/sentry/node");
+    app = await createServiceApp(createTestConfig());
+    expect(sentry.sentryFastifyPlugin).toHaveBeenCalled();
   });
 
   it("registers swagger with config from ServiceAppConfig", async () => {
@@ -257,20 +246,6 @@ describe("createServiceApp", () => {
     expect(opts.openapi.servers).toEqual([{ url: "http://localhost:4000" }]);
   });
 
-  it("registers swagger-ui at /docs", async () => {
-    const swaggerUi = await import("@fastify/swagger-ui");
-    app = await createServiceApp(createTestConfig());
-    const opts = getPluginOpts(vi.mocked(swaggerUi.default)) as { routePrefix: string };
-    expect(opts.routePrefix).toBe("/docs");
-  });
-
-  it("registers Scalar API reference at /reference", async () => {
-    const scalar = await import("@scalar/fastify-api-reference");
-    app = await createServiceApp(createTestConfig());
-    const opts = getPluginOpts(vi.mocked(scalar.default)) as { routePrefix: string };
-    expect(opts.routePrefix).toBe("/reference");
-  });
-
   it("registers auth plugin when AUTH_AUTHORITY and AUTH_AUDIENCE are set", async () => {
     process.env.AUTH_AUTHORITY = "https://auth.example.com";
     process.env.AUTH_AUDIENCE = "https://api.example.com";
@@ -324,12 +299,6 @@ describe("createServiceApp", () => {
     process.env.AUTH_AUDIENCE = "https://api.example.com";
     app = await createServiceApp(createTestConfig());
     expect(app).toBeDefined();
-  });
-
-  it("registers Sentry plugin", async () => {
-    const sentry = await import("@mbe/sentry/node");
-    app = await createServiceApp(createTestConfig());
-    expect(sentry.sentryFastifyPlugin).toHaveBeenCalled();
   });
 
   it("adds API-Version header to responses (inlined versioning)", async () => {
@@ -459,11 +428,6 @@ describe("createServiceApp", () => {
     expect(typeof calledWith.addSchema).toBe("function");
   });
 
-  it("does not fail when registerSchemas is not provided", async () => {
-    app = await createServiceApp(createTestConfig());
-    expect(app).toBeDefined();
-  });
-
   it("rate limit onExceeded logs and records hit", async () => {
     const rateLimit = await import("@fastify/rate-limit");
     const obs = await import("./observability/index.js");
@@ -487,6 +451,70 @@ describe("createServiceApp", () => {
     const monitor = vi.mocked(obs.createRateLimitMonitor).mock.results[0]?.value;
     expect(monitor.recordHit).toHaveBeenCalledWith("127.0.0.1", "/test");
     expect(mockReq.log.warn).toHaveBeenCalled();
+  });
+});
+
+// These 6 checks only read the built app's own state (instance type,
+// initialConfig, decorators) rather than a plugin mock's call history, and
+// none vary env or config from createTestConfig()'s bare default, so one app
+// build serves all of them instead of paying createServiceApp's ~10 plugin
+// registrations on every single test (#12829). A sibling top-level describe,
+// not nested, keeps the outer suite's per-test env reset and
+// vi.clearAllMocks() from touching this block.
+//
+// The equivalent consolidation for the "registers X plugin"
+// toHaveBeenCalled()/mock.calls[0] checks below was tried and reverted: this
+// repo's vitest config clears all mock call history before the first test
+// in a file runs, even one recorded in a `beforeAll` that ran moments
+// earlier (confirmed with a minimal repro using a bare `vi.fn()`, no
+// `vi.mock` involved) — so a mock call made during a shared `beforeAll`
+// build is invisible to every `it()`, and each of those checks still needs
+// its own createServiceApp() call inside the test that reads it.
+describe("createServiceApp (default config, built once)", () => {
+  let app: FastifyInstance;
+  const originalEnv = { ...process.env };
+
+  beforeAll(async () => {
+    delete process.env.AUTH_AUTHORITY;
+    delete process.env.AUTH_AUDIENCE;
+    delete process.env.CORS_ORIGINS;
+    delete process.env.NODE_ENV;
+    delete process.env.API_BASE_URL;
+    delete process.env.SENTRY_DSN;
+    app = await createServiceApp(createTestConfig());
+    await app.ready();
+  });
+
+  afterAll(async () => {
+    await app.close();
+    process.env = { ...originalEnv };
+  });
+
+  it("returns a Fastify instance", () => {
+    expect(app).toBeDefined();
+    expect(typeof app.inject).toBe("function");
+  });
+
+  it("disables request logging by default", () => {
+    expect(app.initialConfig.disableRequestLogging).toBe(true);
+  });
+
+  it("uses strict false for AJV", () => {
+    expect(app).toBeDefined();
+  });
+
+  it("decorates with rateLimitMonitor", () => {
+    expect(app.hasDecorator("rateLimitMonitor")).toBe(true);
+  });
+
+  it("decorates with latencyTracker for DB ping anomaly detection", () => {
+    expect(app.hasDecorator("latencyTracker")).toBe(true);
+    expect(typeof app.latencyTracker.record).toBe("function");
+    expect(typeof app.latencyTracker.checkAnomaly).toBe("function");
+  });
+
+  it("does not fail when registerSchemas is not provided", () => {
+    expect(app).toBeDefined();
   });
 });
 

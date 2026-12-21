@@ -18,25 +18,62 @@ import config from "./playwright.config.js";
 // supplies its own text for it in memory.
 const FIXTURE_PATH = join(import.meta.dirname, "e2e/__rule-fixture__.ts");
 
-async function ruleIds(source: string): Promise<string[]> {
-  // With CI=true typescript-estree infers a "single run": it builds the program
-  // from the file on disk (the empty placeholder) once and caches it, so the
-  // in-memory text no longer matches the program and the type checker crashes
-  // or reports nothing. Opt out so the supplied text is what gets checked.
-  const eslint = new ESLint({
-    cwd: import.meta.dirname,
-    overrideConfig: {
-      languageOptions: { parserOptions: { disallowAutomaticSingleRunInference: true } },
-    },
-  });
-  const [result] = await eslint.lintText(source, { filePath: FIXTURE_PATH });
-  return (result?.messages ?? [])
-    .map((m) => m.ruleId ?? `parse-error: ${m.message}`)
-    .filter((id) => id !== "@typescript-eslint/no-unused-vars");
-}
+// With CI=true typescript-estree infers a "single run": it builds the program
+// from the file on disk (the empty placeholder) once and caches it, so the
+// in-memory text no longer matches the program and the type checker crashes
+// or reports nothing. Opt out so the supplied text is what gets checked.
+// Reuse one ESLint instance across all cases so config loading and the
+// tsconfig.e2e.json program are initialized once instead of per call.
+const eslint = new ESLint({
+  cwd: import.meta.dirname,
+  overrideConfig: {
+    languageOptions: { parserOptions: { disallowAutomaticSingleRunInference: true } },
+  },
+});
 
 const HEADER = `import { test, expect } from "@playwright/test";\n`;
-const wrap = (body: string) => `${HEADER}test("x", async ({ page }) => {\n${body}\n});\n`;
+const wrap = (name: string, body: string) =>
+  `test("${name}", async ({ page }) => {\n${body}\n});\n`;
+
+const FIXTURE_CASES = [
+  ["fixed-sleeps", wrap("fixed-sleeps", `  await page.waitForTimeout(500);`)],
+  ["css-locators", wrap("css-locators", `  await expect(page.locator(".card")).toBeVisible();`)],
+  ["floating-promises", wrap("floating-promises", `  page.getByRole("button").click();`)],
+  ["focused-tests", `test.only("focused-tests", async () => {});\n`],
+  [
+    "clean-spec",
+    wrap("clean-spec", `  await expect(page.getByRole("button", { name: "Save" })).toBeVisible();`),
+  ],
+  [
+    "nameless-role-filter",
+    wrap("nameless-role-filter", `  page.getByRole("paragraph", { name: "Cancelled" });`),
+  ],
+  [
+    "nameless-role-text-filter",
+    wrap(
+      "nameless-role-text-filter",
+      `  page.getByRole("paragraph").filter({ hasText: "Cancelled" });`
+    ),
+  ],
+] as const;
+
+type FixtureCaseName = (typeof FIXTURE_CASES)[number][0];
+
+function buildCombinedFixture(): {
+  source: string;
+  ranges: Record<FixtureCaseName, readonly [number, number]>;
+} {
+  let source = HEADER;
+  let line = HEADER.split("\n").length;
+  const ranges = {} as Record<FixtureCaseName, readonly [number, number]>;
+  for (const [name, snippet] of FIXTURE_CASES) {
+    const startLine = line;
+    source += snippet;
+    line = source.split("\n").length;
+    ranges[name] = [startLine, line - 1];
+  }
+  return { source, ranges };
+}
 
 describe("playwright config", () => {
   // Retries are 0, so `on-first-retry` would never record (#12341).
@@ -63,39 +100,65 @@ describe("vitest-only e2e files stay out of Playwright", () => {
 });
 
 describe("e2e lint rules reject new violations", () => {
-  // #12647: the first type-aware lint builds the whole tsconfig.e2e.json program (~4s idle, far
-  // more under CI load with shared workers). Pay it here, under a hook timeout sized for it,
-  // so no individual assertion carries the cold start.
+  const { source: combinedFixture, ranges } = buildCombinedFixture();
+  let messages: Array<{ line: number; ruleId: string }> = [];
+
+  // #12647: type-aware linting builds the whole tsconfig.e2e.json program (~4s idle, far more
+  // under CI load with shared workers). Lint all fixture snippets in a single pass here so the
+  // program is only constructed once instead of rebuilt per test case.
   beforeAll(async () => {
-    await ruleIds(wrap(`await expect(page.getByRole("button")).toBeVisible();`));
+    const [result] = await eslint.lintText(combinedFixture, { filePath: FIXTURE_PATH });
+    messages = (result?.messages ?? [])
+      .map((m) => ({
+        line: m.line,
+        ruleId: m.ruleId ?? `parse-error: ${m.message}`,
+      }))
+      .filter((m) => m.ruleId !== "@typescript-eslint/no-unused-vars");
   }, 120_000);
 
-  it("fixed sleeps", async () => {
-    expect(await ruleIds(wrap(`await page.waitForTimeout(500);`))).toContain(
-      "playwright/no-wait-for-timeout"
+  const ruleIdsFor = (name: FixtureCaseName): string[] => {
+    const [startLine, endLine] = ranges[name];
+    return messages.filter((m) => m.line >= startLine && m.line <= endLine).map((m) => m.ruleId);
+  };
+
+  it("reports no parse or file-level errors outside the fixture cases", () => {
+    const outside = messages.filter(
+      (m) =>
+        !Object.values(ranges).some(
+          ([startLine, endLine]) => m.line >= startLine && m.line <= endLine
+        )
     );
+    expect(outside).toEqual([]);
   });
 
-  it("CSS locators", async () => {
-    expect(await ruleIds(wrap(`await expect(page.locator(".card")).toBeVisible();`))).toContain(
-      "playwright/no-raw-locators"
-    );
+  it("fixed sleeps", () => {
+    expect(ruleIdsFor("fixed-sleeps")).toContain("playwright/no-wait-for-timeout");
   });
 
-  it("missing await on a Playwright call", async () => {
-    expect(await ruleIds(wrap(`page.getByRole("button").click();`))).toContain(
-      "@typescript-eslint/no-floating-promises"
-    );
+  it("CSS locators", () => {
+    expect(ruleIdsFor("css-locators")).toContain("playwright/no-raw-locators");
   });
 
-  it("focused tests", async () => {
-    const src = `${HEADER}test.only("x", async () => {});\n`;
-    expect(await ruleIds(src)).toContain("playwright/no-focused-test");
+  it("missing await on a Playwright call", () => {
+    expect(ruleIdsFor("floating-promises")).toContain("@typescript-eslint/no-floating-promises");
   });
 
-  it("accepts a clean spec", async () => {
-    const clean = wrap(`await expect(page.getByRole("button", { name: "Save" })).toBeVisible();`);
-    expect(await ruleIds(clean)).toEqual([]);
+  it("focused tests", () => {
+    expect(ruleIdsFor("focused-tests")).toContain("playwright/no-focused-test");
+  });
+
+  it("accepts a clean spec", () => {
+    expect(ruleIdsFor("clean-spec")).toEqual([]);
+  });
+
+  // #12725/#12774: shipped, then had to be re-fixed, because "paragraph" has
+  // no accessible name for { name } to filter on.
+  it("getByRole on a nameless role filtered by name", () => {
+    expect(ruleIdsFor("nameless-role-filter")).toContain("mbe-local/no-nameless-role-filter");
+  });
+
+  it("accepts filtering a nameless role by text instead", () => {
+    expect(ruleIdsFor("nameless-role-text-filter")).toEqual([]);
   });
 });
 

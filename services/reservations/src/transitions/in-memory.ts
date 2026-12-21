@@ -99,7 +99,7 @@ export interface InMemoryPayments extends PaymentsPort {
  */
 export function createInMemoryPayments(): InMemoryPayments {
   const calls: { op: PaymentsOp; args: unknown[] }[] = [];
-  const counters = { cus: 0, pi: 0, re: 0 };
+  const counters = { cus: 0, pi: 0, seti: 0, re: 0 };
   const nextId = (kind: keyof typeof counters) => `${kind}_mem_${++counters[kind]}`;
   const failures = new Map<PaymentsOp, { stripeType: string; code?: string }>();
 
@@ -122,6 +122,20 @@ export function createInMemoryPayments(): InMemoryPayments {
     createPaymentIntent: () => {
       const id = nextId("pi");
       return { id, status: "requires_payment_method", clientSecret: `${id}_secret` };
+    },
+    createSetupIntent: () => {
+      const id = nextId("seti");
+      return {
+        id,
+        status: "requires_payment_method",
+        clientSecret: `${id}_secret`,
+        paymentMethodId: null,
+      };
+    },
+    cancelSetupIntent: (id) => ({ id, status: "canceled" }),
+    chargeOffSession: () => {
+      const id = nextId("pi");
+      return { id, status: "succeeded", clientSecret: `${id}_secret` };
     },
     capturePaymentIntent: (id) => ({ id, status: "succeeded" }),
     cancelPaymentIntent: (id) => ({ id, status: "canceled" }),
@@ -162,6 +176,9 @@ export function createInMemoryPayments(): InMemoryPayments {
     },
     createCustomer: call("createCustomer"),
     createPaymentIntent: call("createPaymentIntent"),
+    createSetupIntent: call("createSetupIntent"),
+    cancelSetupIntent: call("cancelSetupIntent"),
+    chargeOffSession: call("chargeOffSession"),
     capturePaymentIntent: call("capturePaymentIntent"),
     cancelPaymentIntent: call("cancelPaymentIntent"),
     createPartialRefund: call("createPartialRefund"),

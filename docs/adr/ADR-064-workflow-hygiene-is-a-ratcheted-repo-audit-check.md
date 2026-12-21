@@ -66,9 +66,32 @@ is 2, `archived-uses` is gone). What remains is blocked for a reason per rule:
   from auto-merging; zizmor's `user.login` rewrite would drop that.
 - `github-env` (1): `pulumi-up.yml` adds the pinned Pulumi CLI to `GITHUB_PATH`.
 
-Re-evaluate once `artipacked`, `dangerous-triggers` and `self-repository` —
-the three largest rules — are each burned down to only their risk-accepted
-residual, and record the next decision here rather than opening a new ADR.
+**Owner decision, 2026-12-18 (#12766, from #12421).** The 63 remaining
+entries are permanent exceptions, and zizmor stays advisory; it is not a
+`CI Gate` need. The reason per rule:
+
+- `self-repository` (24): the finding is the `$/` `uses:` form, which
+  actionlint, itself a gate, requires. Fixing it for zizmor would fail the gate.
+- `artipacked` (18): each job pushes with the credential `actions/checkout`
+  persisted. Removing the credential would break the push.
+- `dangerous-triggers` (17): the privileged trigger is the workflow's design.
+- `adhoc-packages` (2): the two jobs install tools that are not in the lockfile.
+- `bot-conditions` (1): `github.actor` is deliberate; see above.
+- `github-env` (1): `pulumi-up.yml` adds the pinned Pulumi CLI to `GITHUB_PATH`.
+
+The cap pin test (`MAX_ZIZMOR_IGNORE_ENTRIES` in
+`scripts/__tests__/workflow-lint-pin.test.mjs`) stays as is: the list may
+shrink but never grow.
+
+**Owner amendment, 2026-12-19 (#12819).** To stop billing two runner-minutes
+per PR for ~18 s of total work (saving ~101 billed min/day / ~710
+runner-min/week), `zizmor` is merged as steps into the single required
+`actionlint` job of `.github/workflows/workflow-lint.yml`. A new,
+un-allowlisted zizmor finding now fails the required `actionlint` check. The
+63 permanent exceptions in `.github/zizmor.yml` remain allowlisted and
+ratcheted, `--offline` prevents newly published advisories from turning
+unrelated PRs red, and `!cancelled()` step guards ensure an `actionlint`
+failure still runs the `zizmor` audit.
 
 ## Alternatives
 
@@ -83,5 +106,5 @@ residual, and record the next decision here rather than opening a new ADR.
 - Ratchet allowlist: `scripts/workflow-hygiene-allowlist.json`
 - Pattern followed: ADR-063, `scripts/check-action-pins.mjs`
 - Also enforced by: actionlint 1.7.12 (#12089), pinned by version and sha256 in `.github/workflows/workflow-lint.yml`, run on every PR to `main` so it can be a required check (#12509); ignore list `.github/actionlint.yaml` burned down to zero (#12411; test: `scripts/__tests__/workflow-lint-pin.test.mjs`, fails if any entry returns)
-- Also enforced by: zizmor 1.33.1 (#12412), pinned by version and sha256 in the `zizmor` job of `.github/workflows/workflow-lint.yml`, run `--offline` and advisory (not a `CI Gate` need); ratcheted allowlist `.github/zizmor.yml` of rule plus workflow-file entries (same test, fails if the list grows)
+- Also enforced by: zizmor 1.33.1 (#12412, #12819), pinned by version and sha256 inside the required `actionlint` job of `.github/workflows/workflow-lint.yml`, run `--offline` so new un-allowlisted findings fail `actionlint`; ratcheted allowlist `.github/zizmor.yml` of rule plus workflow-file entries (same test, fails if the list grows)
 - Also enforced by: `scripts/check-adr-index.mjs` (test: `scripts/__tests__/check-adr-index.test.mjs`), the same ratchet applied to `docs/adr/README.md` against the ADR files; allowlist `scripts/adr-index-allowlist.json`

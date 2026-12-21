@@ -1,3 +1,5 @@
+import type { Opening } from "@mbe/types";
+import { GoldenHour } from "../components/golden-hour/golden-hour.js";
 import { useVenueFormat } from "../hooks/useVenueFormat.js";
 import { usePublishChatFocus } from "../hooks/useChatFocus.js";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -54,6 +56,7 @@ import { SETTLE_AFTER_RESTORE, UNLESS_COVERED, useFocusAfter } from "../hooks/us
 import { useNow } from "../hooks/useNow.js";
 import { useStaffTonight } from "../hooks/useStaffTonight.js";
 import { useAvailabilityConfig } from "../hooks/useAvailability.js";
+import { useSectionNames } from "../hooks/useSectionNames.js";
 import { useStatusMessage } from "../hooks/useStatusMessage.js";
 import { useViewport } from "../hooks/useViewport.js";
 import { describeApiError, type ApiErrorDescription } from "../lib/describe-api-error.js";
@@ -229,6 +232,7 @@ function LiveTimelinePage() {
       if (button) focusAfter({ kind: "element", element: button }, UNLESS_COVERED);
     };
   }, [walkInDialogOpen, focusAfter]);
+  const editDrawerOpen = (intent.edit || showEditDrawer) && selectedReservation !== null;
   const { surfaceViewport, sheetReservation, surfaceRef } = useDetailsSurface({
     dialogEpoch,
     viewport,
@@ -236,7 +240,7 @@ function LiveTimelinePage() {
     selectedReservation,
     dialogOpen:
       walkInDialogOpen ||
-      (selectedReservation !== null && (showCancelDialog || showNoShowDialog || showEditDrawer)),
+      (selectedReservation !== null && (showCancelDialog || showNoShowDialog || editDrawerOpen)),
   });
   const sheetExpanded = selectedReservation !== null && sheetExpandedFor === selectedReservation.id;
   const toggleSheetExpanded = () =>
@@ -462,7 +466,13 @@ function LiveTimelinePage() {
   const handleEdit = async (id: string, data: UpdateReservationRequest) => {
     if (!selectedReservation) return;
     const updated = await sendFromDialog(selectedReservation, () => updateReservation(id, data));
-    closeHoldingFocus(() => setShowEditDrawer(false));
+    closeHoldingFocus(() => {
+      setShowEditDrawer(false);
+      if (intent.edit) {
+        setSelectedIdState(id);
+        stripIntent();
+      }
+    });
     announce(savedSentence(updated, t));
     const target = returnFocusTarget(surfaceRef.current, editOpenerRef.current, blockTarget(id));
     if (target) focusAfter(target, UNLESS_COVERED);
@@ -548,10 +558,13 @@ function LiveTimelinePage() {
   // An empty book is only a quiet night when the fetch succeeded (ux.md Screen 7).
   const quietNight = reservations.length === 0 && fetchError === null;
 
+  const sectionNames = useSectionNames(selectedVenueId ?? null);
+
   const detailSurface = selectedReservation && (
     <ReservationDetails
       reservation={selectedReservation}
       tables={tables}
+      sectionNames={sectionNames}
       seated={seatedIds.has(selectedReservation.id)}
       now={now}
       onEdit={openEditDrawer}
@@ -562,7 +575,7 @@ function LiveTimelinePage() {
     />
   );
 
-  function renderGridArea() {
+  function renderGridArea(openings?: Opening[]) {
     if (isLoading) return <TimelineSkeleton />;
     if (nothingLoaded && loadFailure) {
       return (
@@ -614,6 +627,7 @@ function LiveTimelinePage() {
         seatedIds={seatedIds}
         guestSignalBadges={guestSignalBadges}
         pendingTableId={pendingTableId}
+        openings={openings}
         ghosts={autopilot.moves}
         bottomInset={
           viewport === "tablet" && selectedReservation
@@ -757,7 +771,16 @@ function LiveTimelinePage() {
             onDismissNight={handleDismissAutopilotNight}
           />
           <TimelineClosureNotice venueId={selectedVenueId ?? null} date={selectedDate} />
-          {renderGridArea()}
+          {selectedVenue?.settings?.goldenHourExperiences?.length ? (
+            <GoldenHour
+              key={selectedVenue.id}
+              venue={selectedVenue}
+              date={selectedDate}
+              renderGrid={renderGridArea}
+            />
+          ) : (
+            renderGridArea()
+          )}
         </div>
 
         {/* Desktop (≥ 1025 px): the detail sidebar */}
@@ -792,6 +815,7 @@ function LiveTimelinePage() {
           <ReservationSheet
             reservation={sheetReservation}
             tables={tables}
+            sectionNames={sectionNames}
             seated={seatedIds.has(sheetReservation.id)}
             now={now}
             open={selectedReservation !== null}
@@ -837,19 +861,23 @@ function LiveTimelinePage() {
           onClose={() => dismissConfirmDialog(setShowNoShowDialog, selectedReservation)}
         />
       )}
-      {showEditDrawer && selectedReservation && (
+      {editDrawerOpen && selectedReservation && (
         <EditReservationDrawer
           reservation={selectedReservation}
           tables={tables}
           config={availabilityConfig?.config ?? null}
           onSave={handleEdit}
-          onClose={() => setShowEditDrawer(false)}
+          onClose={() => {
+            setShowEditDrawer(false);
+            if (intent.edit) stripIntent();
+          }}
         />
       )}
       {walkInDialogOpen && selectedVenueId && (
         <WalkInDialog
           tables={tables}
           venueId={selectedVenueId}
+          reservations={reservations}
           onConfirm={handleWalkIn}
           onClose={handleWalkInClose}
         />

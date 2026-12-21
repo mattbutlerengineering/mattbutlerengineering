@@ -68,6 +68,152 @@ module.exports = {
       to: { path: "^(services/|packages/database/)" },
     },
     {
+      name: "no-cross-app",
+      severity: "error",
+      comment:
+        "Apps are independent deployables — share code via packages/*, never import a sibling app. Tests and e2e harnesses may reach across.",
+      from: { path: "^apps/([^/]+)/", pathNot: TEST_PATHS },
+      to: { path: "^apps/", pathNot: "^apps/$1/" },
+    },
+    {
+      name: "not-to-test",
+      severity: "error",
+      comment:
+        "Runtime code must not import test code (src/test/, __tests__, e2e). Data the product needs at runtime belongs in src/data/ or a package.",
+      from: {
+        path: "^(apps|services|packages|tools)/",
+        pathNot: [
+          ...TEST_PATHS,
+          "(^|/)prisma/seed\\.ts$",
+          "(^|/)vitest\\.setup\\.",
+          "(^|/)src/stories/",
+        ],
+      },
+      to: { path: TEST_PATHS },
+    },
+    {
+      name: "pure-domain-engines",
+      severity: "error",
+      comment:
+        "ADR-030: availability and cancellation-policy are pure engines — no I/O, framework, node core or third-party runtime deps, and only @mbe/types from the workspace.",
+      from: {
+        path: "^packages/(availability|cancellation-policy)/src/",
+        pathNot: TEST_PATHS,
+      },
+      to: {
+        dependencyTypes: ["core", "npm", "npm-dev", "npm-peer", "npm-optional"],
+        dependencyTypesNot: ["type-only"],
+        pathNot: "^packages/types/",
+      },
+    },
+    {
+      name: "pure-domain-engines-workspace",
+      severity: "error",
+      comment:
+        "ADR-030: the pure engines may import only themselves and @mbe/types from the workspace. Workspace packages resolve to source paths, so the npm check above does not see them.",
+      from: {
+        path: "^packages/(availability|cancellation-policy)/src/",
+        pathNot: TEST_PATHS,
+      },
+      to: {
+        path: "^(apps|services|packages|tools|plugins)/",
+        pathNot: ["^packages/types/", "^packages/$1/"],
+      },
+    },
+    {
+      name: "service-lib-is-below-routes",
+      severity: "error",
+      comment:
+        "Inside a service, src/lib is a utility layer — it may not import src/routes or src/services.",
+      from: { path: "^services/([^/]+)/src/lib/", pathNot: TEST_PATHS },
+      to: { path: "^services/$1/src/(routes|services)/" },
+    },
+    {
+      name: "services-not-to-routes",
+      severity: "error",
+      comment:
+        "Routes are the top layer of a service (HTTP adapters). Business logic in src/services must not import from src/routes — move the shared helper down into src/lib or src/services.",
+      from: { path: "^services/([^/]+)/src/services/", pathNot: TEST_PATHS },
+      to: { path: "^services/$1/src/routes/" },
+    },
+    {
+      name: "types-is-leaf",
+      severity: "error",
+      comment: "@mbe/types is the dependency root — it may not import any other workspace package.",
+      from: { path: "^packages/types/src/" },
+      to: { path: "^(apps|services|packages|tools|plugins)/", pathNot: "^packages/types/" },
+    },
+    {
+      name: "services-no-ui-packages",
+      severity: "error",
+      comment:
+        "Services run on Node and render no UI — keep React/browser packages out (rialto-catalog is data and stays allowed).",
+      from: { path: "^services/", pathNot: TEST_PATHS },
+      to: {
+        path: "^packages/(rialto|site-nav|hospitality-sidenav)/|^packages/auth/src/react/",
+      },
+    },
+    {
+      name: "apps-no-server-packages",
+      severity: "error",
+      comment:
+        "Apps ship to the browser — server-only packages and services are reached over HTTP via @mbe/api-client.",
+      from: { path: "^apps/", pathNot: TEST_PATHS },
+      to: { path: "^(services/|packages/(database|service-bootstrap|jobs)/)" },
+    },
+    {
+      name: "packages-not-to-tooling",
+      severity: "error",
+      comment:
+        "Shipped packages and services must not depend on repo tooling (tools/, plugins/, scripts/).",
+      from: { path: "^(packages|services)/", pathNot: TEST_PATHS },
+      to: { path: "^(tools|plugins|scripts)/" },
+    },
+    {
+      name: "browser-no-node-core",
+      severity: "error",
+      comment:
+        "Browser source must not import node core modules (fs, path, url...) — they break the Vite bundle.",
+      from: {
+        path: "^(apps/(hospitality|marketing|rialto-web|shell|gen)|packages/(rialto|site-nav|hospitality-sidenav|api-client))/src/",
+        pathNot: [
+          ...TEST_PATHS,
+          // Imported only by *.test.ts style-scale tests; reads source files from disk.
+          "(^|/)apps/hospitality/src/style-scan\\.ts$",
+        ],
+      },
+      to: { dependencyTypes: ["core"] },
+    },
+    {
+      name: "no-non-package-json",
+      severity: "error",
+      comment: "Import of an npm package that package.json does not declare.",
+      from: {},
+      to: { dependencyTypes: ["npm-no-pkg", "npm-unknown"] },
+    },
+    {
+      name: "no-duplicate-dep-types",
+      severity: "error",
+      comment:
+        "A package declared as more than one dependency type (e.g. dependencies and devDependencies).",
+      from: {},
+      to: { moreThanOneDependencyType: true, dependencyTypesNot: ["type-only"] },
+    },
+    {
+      name: "not-to-deprecated",
+      severity: "error",
+      comment: "Import of a deprecated npm package.",
+      from: {},
+      to: { dependencyTypes: ["deprecated"] },
+    },
+    {
+      name: "not-to-unresolvable",
+      severity: "error",
+      comment: "Import that cannot be resolved — a typo, missing install or deleted file.",
+      from: {},
+      to: { couldNotResolve: true },
+    },
+    {
       name: "not-to-dev-dep",
       severity: "error",
       comment:
@@ -116,7 +262,7 @@ module.exports = {
         "(^|/)test-results/",
         "(^|/)node_modules/",
         "src/generated/",
-        "\\.d\\.ts$",
+        "\\.d\\.m?ts$",
       ],
     },
     tsPreCompilationDeps: true,

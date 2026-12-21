@@ -8,7 +8,7 @@ import {
   checkUntil,
   findTablePause,
   namedTableIds,
-  tablePauseRule,
+  tablePauseTarget,
 } from "./gen-agent-pause-tools.js";
 import {
   CHECK_FAILED,
@@ -123,9 +123,9 @@ async function previewPause({ api, venueId, timeZone }: Ctx, input: Input): Prom
   try {
     const named = await namedTableIds(api, venueId, input["tables"] as string[]);
     if ("error" in named) return { ...named, refused: true };
-    const impact = await api.availability.getClosureImpact(
+    const impact = await api.availability.getClosureImpactV2(
       venueId,
-      tablePauseRule(named.ids, today, end.endsOn)
+      tablePauseTarget(named.ids, today, end.endsOn)
     );
     if (typeof impact?.reservations !== "number" || !Array.isArray(impact.groups)) {
       return { error: CHECK_FAILED };
@@ -155,7 +155,7 @@ async function previewResume({ api, venueId, timeZone }: Ctx, input: Input): Pro
       preview: {
         action: "Resume tables",
         tables: found.named.names,
-        endsPause: spanText(found.rule),
+        endsPause: spanText(found.block),
         note: "Reopens the whole pause for booking. No guest is told.",
       },
     };
@@ -169,7 +169,7 @@ async function previewResume({ api, venueId, timeZone }: Ctx, input: Input): Pro
 const pauseWriter = (toolApi: ApiClient, writer: ApiClient): ApiClient => ({
   ...toolApi,
   availability: Object.create(toolApi.availability, {
-    createClosure: { value: writer.availability.createClosure.bind(writer.availability) },
+    createClosureV2: { value: writer.availability.createClosureV2.bind(writer.availability) },
   }) as ApiClient["availability"],
 });
 
@@ -305,30 +305,37 @@ async function handle(name: WriteToolName, deps: WriteToolDeps, args: Record<str
   });
 }
 
+const WRITE_TOOL_ANNOTATIONS = {
+  readOnlyHint: false,
+  destructiveHint: true,
+  idempotentHint: false,
+  openWorldHint: false,
+} as const;
+
+const WRITE_TOOL_REGISTRATIONS = WRITE_TOOL_NAMES.map((name) => {
+  const tool = TOOLS[name];
+  return {
+    name,
+    config: {
+      title: mcpToolTitle(name),
+      description: `${tool.description} Takes the venueId from list_venues.`,
+      inputSchema: z
+        .object({
+          venueId: z.string().min(1).max(64),
+          ...tool.shape,
+          confirmToken: z.string().max(4096).optional(),
+        })
+        .strict(),
+      annotations: WRITE_TOOL_ANNOTATIONS,
+    },
+  };
+});
+
 /** Registers the three write tools; call only for a write-scoped token. */
 export function registerWriteTools(server: McpServer, deps: WriteToolDeps): void {
-  for (const name of WRITE_TOOL_NAMES) {
-    const tool = TOOLS[name];
-    server.registerTool(
-      name,
-      {
-        title: mcpToolTitle(name),
-        description: `${tool.description} Takes the venueId from list_venues.`,
-        inputSchema: z
-          .object({
-            venueId: z.string().min(1).max(64),
-            ...tool.shape,
-            confirmToken: z.string().max(4096).optional(),
-          })
-          .strict(),
-        annotations: {
-          readOnlyHint: false,
-          destructiveHint: true,
-          idempotentHint: false,
-          openWorldHint: false,
-        },
-      },
-      async (args: Record<string, unknown>) => handle(name, deps, args)
+  for (const { name, config } of WRITE_TOOL_REGISTRATIONS) {
+    server.registerTool(name, config, async (args: Record<string, unknown>) =>
+      handle(name, deps, args)
     );
   }
 }

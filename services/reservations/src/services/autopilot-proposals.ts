@@ -1,8 +1,10 @@
 import type { AutopilotMove, AutopilotProposals } from "@mbe/types";
-import { currentServiceDate } from "@mbe/availability";
+import { currentServiceDate, currentServiceDateV2, expandSectionBlocks } from "@mbe/availability";
 import { buildLiveSnapshot } from "../autopilot/live-snapshot.js";
 import { proposeMoves, type Proposal } from "../autopilot/proposal-engine.js";
 import { loadConfigState } from "./availability-config.js";
+import { hasV2WriteDelegates, loadConfigStateV2 } from "./availability-config-v2.js";
+import { isV2ReadEnabled } from "./availability-snapshot-shared.js";
 import { prisma } from "./database.js";
 import { venueLocalDateString } from "./slot-rules.js";
 
@@ -41,8 +43,29 @@ async function arrivedReservationIds(venueId: string, ids: readonly string[]): P
  * calendar date is not. A venue whose hours cannot be read falls back to its calendar date.
  */
 async function currentServiceDay(venueId: string, now: Date): Promise<string> {
-  const state = await loadConfigState(prisma, venueId, now);
-  if (state) return currentServiceDate({ timezone: state.timezone, config: state.effective }, now);
+  if (isV2ReadEnabled() && hasV2WriteDelegates(prisma)) {
+    const stateV2 = await loadConfigStateV2(prisma, venueId, now);
+    if (stateV2) {
+      return currentServiceDateV2(
+        {
+          timezone: stateV2.timezone,
+          config: {
+            ...stateV2.effective,
+            availabilityBlocks: expandSectionBlocks(
+              stateV2.effective.availabilityBlocks,
+              stateV2.sectionMembership
+            ),
+          },
+          sectionMembership: stateV2.sectionMembership,
+        },
+        now
+      );
+    }
+  } else {
+    const state = await loadConfigState(prisma, venueId, now);
+    if (state)
+      return currentServiceDate({ timezone: state.timezone, config: state.effective }, now);
+  }
   const venue = await prisma.venue.findUnique({
     where: { id: venueId },
     select: { ianaTimezone: true },

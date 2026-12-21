@@ -50,10 +50,10 @@ function makeFixture({ withTest = true, pnpmExit = 0, pnpmOutput = "" } = {}) {
   return { root, pkg, bin, argvLog };
 }
 
-function runHook(filePath, bin) {
+function runHook(filePath, bin, extraEnv = {}) {
   return spawnSync("bash", [HOOK, filePath], {
     encoding: "utf8",
-    env: { ...process.env, PATH: `${bin}:${process.env.PATH}` },
+    env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, ...extraEnv },
   });
 }
 
@@ -123,6 +123,61 @@ describe("run-related-tests.sh", () => {
       "Test failure in related file: src/foo.test.ts"
     );
     expect(payload.hookSpecificOutput.additionalContext).toContain('expected 1 to be 2 "quoted"');
+  });
+
+  it("skips running vitest when SKIP_POST_EDIT_TESTS=1 is set", () => {
+    fixture = makeFixture({ pnpmExit: 1 });
+
+    const result = runHook(join(fixture.pkg, "src", "foo.ts"), fixture.bin, {
+      SKIP_POST_EDIT_TESTS: "1",
+    });
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toBe("");
+    expect(existsSync(fixture.argvLog)).toBe(false);
+  });
+
+  it("skips per-edit vitest inside .claude/worktrees/ unless FORCE_POST_EDIT_TESTS=1", () => {
+    fixture = makeFixture({ pnpmExit: 0 });
+    const wtPkg = join(fixture.root, ".claude", "worktrees", "worker-a", "packages", "demo");
+    mkdirSync(join(wtPkg, "src"), { recursive: true });
+    writeFileSync(join(wtPkg, "package.json"), JSON.stringify({ name: "@mbe/demo" }));
+    writeFileSync(join(wtPkg, "vitest.config.ts"), "export default {};");
+    writeFileSync(join(wtPkg, "src", "foo.ts"), "export const x = 1;");
+    writeFileSync(join(wtPkg, "src", "foo.test.ts"), "// test");
+
+    const skipped = runHook(join(wtPkg, "src", "foo.ts"), fixture.bin);
+    expect(skipped.status).toBe(0);
+    expect(existsSync(fixture.argvLog)).toBe(false);
+
+    const forced = runHook(join(wtPkg, "src", "foo.ts"), fixture.bin, {
+      FORCE_POST_EDIT_TESTS: "1",
+    });
+    expect(forced.status).toBe(0);
+    expect(existsSync(fixture.argvLog)).toBe(true);
+  });
+
+  it("runs a matching __tests__/<name>.test.mjs test when a .mjs script is edited", () => {
+    fixture = makeFixture({ pnpmExit: 0 });
+    mkdirSync(join(fixture.pkg, "__tests__"), { recursive: true });
+    writeFileSync(join(fixture.pkg, "vitest.config.mjs"), "export default {};");
+    writeFileSync(join(fixture.pkg, "bar.mjs"), "export const bar = 1;");
+    writeFileSync(join(fixture.pkg, "__tests__", "bar.test.mjs"), "// test");
+
+    const result = runHook(join(fixture.pkg, "bar.mjs"), fixture.bin);
+
+    expect(result.status).toBe(0);
+    expect(existsSync(fixture.argvLog)).toBe(true);
+    const argv = readFileSync(fixture.argvLog, "utf8").trim().split("\n");
+    expect(argv).toEqual([
+      "--dir",
+      fixture.pkg,
+      "exec",
+      "vitest",
+      "run",
+      "__tests__/bar.test.mjs",
+      "--reporter=dot",
+    ]);
   });
 });
 

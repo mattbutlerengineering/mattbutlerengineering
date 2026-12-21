@@ -108,7 +108,7 @@ export const Collapsible = forwardRef<HTMLDivElement, CollapsibleProps>(
       <motion.div
         ref={ref}
         className={cn(styles.collapsible, className)}
-        layout={shouldReduceMotion ? false : true}
+        layout={!shouldReduceMotion}
         transition={motionPreset.springGentle}
       >
         {HeadingTag ? (

@@ -85,29 +85,6 @@ interface Resolution {
 
 const ALL_OPEN: BookingOpen = { online: true, phone: true, waitlist: true };
 
-function coversDate(assignment: ScheduleAssignment, serviceDate: ServiceDate): boolean {
-  // "YYYY-MM-DD" strings order chronologically; open ends are unbounded.
-  return (
-    assignment.weekdays.includes(weekdayIndexOf(serviceDate)) &&
-    (assignment.startsOn == null || assignment.startsOn <= serviceDate) &&
-    (assignment.endsOn == null || serviceDate <= assignment.endsOn)
-  );
-}
-
-/** The covering assignment with the highest precedence; the first listed wins a tie. */
-function assignmentFor(
-  config: AvailabilityConfig,
-  serviceDate: ServiceDate
-): ScheduleAssignment | null {
-  const live = new Set(config.schedules.filter((s) => !s.archivedAt).map((s) => s.id));
-  return config.assignments
-    .filter((a) => live.has(a.scheduleId) && coversDate(a, serviceDate))
-    .reduce<ScheduleAssignment | null>(
-      (best, a) => (best === null || a.precedence > best.precedence ? a : best),
-      null
-    );
-}
-
 function closureOf(rule: DateRule, band: { from: number; to: number }): ResolvedClosure {
   return {
     ruleId: rule.id,
@@ -196,25 +173,166 @@ function withMessage(day: ResolvedDaySummary, rule: DateRule): ResolvedDaySummar
   return rule.guestMessage ? { ...day, guestMessage: rule.guestMessage } : day;
 }
 
-function resolveLayers(config: AvailabilityConfig, serviceDate: ServiceDate): Resolution {
-  const schedules = new Map(config.schedules.map((s) => [s.id, s]));
-  const venueServices = new Map(
-    config.venueServices.filter((v) => !v.archivedAt).map((v) => [v.id, v])
-  );
-  const rules = activeRules(config.dateRules, serviceDate);
+interface IndexedConfigV1 {
+  schedules: Map<string, AvailabilityConfig["schedules"][number]>;
+  venueServices: Map<string, AvailabilityConfig["venueServices"][number]>;
+  liveAssignments: ScheduleAssignment[];
+  rowsBySchedule: Map<string, AvailabilityConfig["scheduleServices"]>;
+  servicesByScheduleAndWeekday: Map<string, ResolvedService[]>;
+  dateRules: AvailabilityConfig["dateRules"];
+}
+
+function indexConfigV1(config: AvailabilityConfig): IndexedConfigV1 {
+  const schedules = new Map<string, AvailabilityConfig["schedules"][number]>();
+  for (let i = 0; i < config.schedules.length; i += 1) {
+    const s = config.schedules[i]!;
+    schedules.set(s.id, s);
+  }
+  const venueServices = new Map<string, AvailabilityConfig["venueServices"][number]>();
+  for (let i = 0; i < config.venueServices.length; i += 1) {
+    const v = config.venueServices[i]!;
+    if (!v.archivedAt) venueServices.set(v.id, v);
+  }
+  const liveAssignments: ScheduleAssignment[] = [];
+  for (let i = 0; i < config.assignments.length; i += 1) {
+    const a = config.assignments[i]!;
+    if (schedules.get(a.scheduleId)?.archivedAt == null) liveAssignments.push(a);
+  }
+  const rowsBySchedule = new Map<string, AvailabilityConfig["scheduleServices"]>();
+  for (let i = 0; i < config.scheduleServices.length; i += 1) {
+    const row = config.scheduleServices[i]!;
+    const list = rowsBySchedule.get(row.scheduleId);
+    if (list) list.push(row);
+    else rowsBySchedule.set(row.scheduleId, [row]);
+  }
+  return {
+    schedules,
+    venueServices,
+    liveAssignments,
+    rowsBySchedule,
+    servicesByScheduleAndWeekday: new Map<string, ResolvedService[]>(),
+    dateRules: config.dateRules,
+  };
+}
+
+function servicesForScheduleWeekday(
+  indexed: IndexedConfigV1,
+  scheduleId: string | null,
+  weekday: number
+): ResolvedService[] {
+  if (scheduleId == null) return [];
+  const key = `${scheduleId}:${weekday}`;
+  const cached = indexed.servicesByScheduleAndWeekday.get(key);
+  if (cached !== undefined) return cached;
+  const rows = indexed.rowsBySchedule.get(scheduleId);
+  const resolved = rows ? servicesOn(rows, indexed.venueServices, weekday) : [];
+  indexed.servicesByScheduleAndWeekday.set(key, resolved);
+  return resolved;
+}
+
+function assignmentForIndexed(
+  liveAssignments: readonly ScheduleAssignment[],
+  serviceDate: ServiceDate,
+  weekday: number
+): ScheduleAssignment | null {
+  let best: ScheduleAssignment | null = null;
+  for (let i = 0; i < liveAssignments.length; i += 1) {
+    const a = liveAssignments[i]!;
+    if (
+      a.weekdays.includes(weekday) &&
+      (a.startsOn == null || a.startsOn <= serviceDate) &&
+      (a.endsOn == null || serviceDate <= a.endsOn) &&
+      (best === null || a.precedence > best.precedence)
+    ) {
+      best = a;
+    }
+  }
+  return best;
+}
+
+function resolveDayIndexed(indexed: IndexedConfigV1, serviceDate: ServiceDate) {
+  const rules = activeRules(indexed.dateRules, serviceDate);
   const weekday = weekdayIndexOf(serviceDate);
-  const servicesOf = (scheduleId: string | null) =>
-    servicesOn(
-      config.scheduleServices.filter((s) => s.scheduleId === scheduleId),
-      venueServices,
-      weekday
-    );
+  const servicesOf = (scheduleId: string | null): ResolvedService[] =>
+    servicesForScheduleWeekday(indexed, scheduleId, weekday);
+
+  const assignment = assignmentForIndexed(indexed.liveAssignments, serviceDate, weekday);
+  let useSchedule: RuleOf<"use_schedule"> | undefined;
+  let special: RuleOf<"special_hours"> | undefined;
+  const closures: RuleOf<"closure">[] = [];
+  const tonights: RuleOf<"tonight">[] = [];
+  for (let i = 0; i < rules.length; i += 1) {
+    const r = rules[i]!;
+    if (r.kind === "use_schedule") {
+      if (indexed.schedules.get(r.useScheduleId)?.archivedAt == null) useSchedule = r;
+    } else if (r.kind === "special_hours") {
+      special = r;
+    } else if (r.kind === "closure") {
+      closures.push(r);
+    } else if (r.kind === "tonight") {
+      tonights.push(r);
+    }
+  }
+  const scheduleId = useSchedule?.useScheduleId ?? assignment?.scheduleId ?? null;
+  const services = special
+    ? liveServices(special.payload.services, indexed.venueServices)
+    : servicesOf(scheduleId);
+
+  const base: ResolvedDaySummary = {
+    serviceDate,
+    scheduleId,
+    services,
+    closures: [],
+    bookingOpen: ALL_OPEN,
+  };
+  let day = special ? withMessage(base, special) : base;
+  for (let i = 0; i < closures.length; i += 1) {
+    const rule = closures[i]!;
+    day = withMessage(applyClosure(day, rule), rule);
+  }
+  for (let i = 0; i < tonights.length; i += 1) {
+    const rule = tonights[i]!;
+    day = withMessage(applyTonight(day, rule), rule);
+  }
+
+  return {
+    day,
+    schedules: indexed.schedules,
+    venueServices: indexed.venueServices,
+    rules,
+    servicesOf,
+    assignment,
+    useSchedule,
+    special,
+    services,
+    closures,
+    tonights,
+  };
+}
+
+function resolveLayersIndexed(indexed: IndexedConfigV1, serviceDate: ServiceDate): Resolution {
+  const {
+    day,
+    schedules,
+    venueServices,
+    rules,
+    servicesOf,
+    assignment,
+    useSchedule,
+    special,
+    services,
+    closures,
+    tonights,
+  } = resolveDayIndexed(indexed, serviceDate);
+
+  const serviceName = (rule: DateRule) =>
+    rule.venueServiceId ? venueServices.get(rule.venueServiceId)?.name : undefined;
   const skippedLabel = (skip: DateRule) => {
-    const series = config.dateRules.find((r) => r.id === skip.seriesId);
+    const series = indexed.dateRules.find((r) => r.id === skip.seriesId);
     return series ? `Skipped from: ${seriesLabel(series, serviceName(series))}` : "Skipped date";
   };
   const skippedFromOf = (skip: DateRule): Pick<LayerDetail, "skippedFrom"> => {
-    const series = config.dateRules.find((r) => r.id === skip.seriesId);
+    const series = indexed.dateRules.find((r) => r.id === skip.seriesId);
     return series ? { skippedFrom: seriesOf(series, serviceName(series)) } : {};
   };
   const scheduleName = (id: string) => schedules.get(id)?.name ?? "Schedule";
@@ -226,33 +344,6 @@ function resolveLayers(config: AvailabilityConfig, serviceDate: ServiceDate): Re
       hours: hoursOf(inForce),
     };
   };
-
-  const assignment = assignmentFor(config, serviceDate);
-  const useSchedule = ofKind(rules, "use_schedule")
-    .filter((r) => schedules.get(r.useScheduleId)?.archivedAt == null)
-    .at(-1);
-  const scheduleId = useSchedule?.useScheduleId ?? assignment?.scheduleId ?? null;
-  const special = ofKind(rules, "special_hours").at(-1);
-  const services = special
-    ? liveServices(special.payload.services, venueServices)
-    : servicesOf(scheduleId);
-  const closures = ofKind(rules, "closure");
-  const tonights = ofKind(rules, "tonight");
-  const serviceName = (rule: DateRule) =>
-    rule.venueServiceId ? venueServices.get(rule.venueServiceId)?.name : undefined;
-
-  const base: ResolvedDaySummary = {
-    serviceDate,
-    scheduleId,
-    services,
-    closures: [],
-    bookingOpen: ALL_OPEN,
-  };
-  const afterClosures = closures.reduce(
-    (day, rule) => withMessage(applyClosure(day, rule), rule),
-    special ? withMessage(base, special) : base
-  );
-  const day = tonights.reduce((d, rule) => withMessage(applyTonight(d, rule), rule), afterClosures);
 
   const layers: PendingLayer[] = [
     ...(assignment
@@ -316,22 +407,42 @@ function resolveLayers(config: AvailabilityConfig, serviceDate: ServiceDate): Re
   return { day, layers };
 }
 
-function withoutRow(config: AvailabilityConfig, id: string): AvailabilityConfig {
+function withoutRowIndexed(indexed: IndexedConfigV1, id: string): IndexedConfigV1 {
   return {
-    ...config,
-    assignments: config.assignments.filter((a) => a.id !== id),
-    dateRules: config.dateRules.filter((r) => r.id !== id),
+    ...indexed,
+    liveAssignments: indexed.liveAssignments.filter((a) => a.id !== id),
+    dateRules: indexed.dateRules.filter((r) => r.id !== id),
   };
 }
 
+/** Pre-indexed resolver for fast multi-day scans (counterpart to `createDayResolverV2`). */
+export function createDayResolver(
+  snapshot: AvailabilitySnapshot
+): (serviceDate: ServiceDate) => ResolvedDaySummary {
+  const indexed = indexConfigV1(snapshot.config);
+  return (serviceDate) => resolveDayIndexed(indexed, serviceDate).day;
+}
+
+/**
+ * Fast summary-only resolution for callers that never inspect `explanation`
+ * (slot listing, judging, pipeline gates, current-service-date). Skips layer
+ * label formatting and per-layer `removalResult` re-resolutions.
+ */
+export function resolveDaySummary(
+  snapshot: AvailabilitySnapshot,
+  serviceDate: ServiceDate
+): ResolvedDaySummary {
+  return resolveDayIndexed(indexConfigV1(snapshot.config), serviceDate).day;
+}
+
 export function resolveDay(snapshot: AvailabilitySnapshot, serviceDate: ServiceDate): ResolvedDay {
-  const { config } = snapshot;
-  const { day, layers } = resolveLayers(config, serviceDate);
+  const indexed = indexConfigV1(snapshot.config);
+  const { day, layers } = resolveLayersIndexed(indexed, serviceDate);
   return {
     ...day,
     explanation: layers.map((layer) => ({
       ...layer,
-      removalResult: resolveLayers(withoutRow(config, layer.id), serviceDate).day,
+      removalResult: resolveDayIndexed(withoutRowIndexed(indexed, layer.id), serviceDate).day,
     })),
   };
 }

@@ -11,6 +11,8 @@ export const JOB_TYPES = {
   DAY_OF_REMINDER: "day-of-reminder",
   POST_VISIT_FOLLOWUP: "post-visit-followup",
   WAITLIST_EXPIRY: "waitlist-expiry",
+  TIME_WAITLIST_EXPIRY: "time-waitlist-expiry",
+  SLOT_ALERT_EXPIRY: "slot-alert-expiry",
   CLOSURE_REFUND: "closure-refund",
 } as const;
 
@@ -113,12 +115,26 @@ export interface ClosureRefundPayload {
   venueId: string;
 }
 
+/** Expires an unclaimed time-based waitlist offer and advances to the next waiting party (ADR-042). */
+export interface TimeWaitlistExpiryPayload {
+  timeWaitlistEntryId: string;
+  venueId: string;
+}
+
+/** Expires an unclaimed cancellation-backfill slot alert and cascades to the next waiting subscriber (#12877). */
+export interface SlotAlertExpiryPayload {
+  alertId: string;
+  venueId: string;
+}
+
 export type JobPayloadMap = {
   [JOB_TYPES.CLOSURE_NOTICE]: ClosureNoticePayload;
   [JOB_TYPES.BOOKING_REMINDER]: ReminderPayload;
   [JOB_TYPES.DAY_OF_REMINDER]: ReminderPayload;
   [JOB_TYPES.POST_VISIT_FOLLOWUP]: PostVisitFollowupPayload;
   [JOB_TYPES.WAITLIST_EXPIRY]: WaitlistExpiryPayload;
+  [JOB_TYPES.TIME_WAITLIST_EXPIRY]: TimeWaitlistExpiryPayload;
+  [JOB_TYPES.SLOT_ALERT_EXPIRY]: SlotAlertExpiryPayload;
   [JOB_TYPES.CLOSURE_REFUND]: ClosureRefundPayload;
 };
 

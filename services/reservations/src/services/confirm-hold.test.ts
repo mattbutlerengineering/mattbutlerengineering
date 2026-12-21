@@ -23,6 +23,7 @@ vi.mock("./database.js", async () => {
       guest: {
         findFirst: vi.fn(),
       },
+      deposit: { findUnique: vi.fn().mockResolvedValue(null) },
       $transaction: vi.fn(),
     },
   });
@@ -164,6 +165,45 @@ describe("confirmHold", () => {
     vi.useRealTimers();
   });
 
+  it.each([90, 60])(
+    "rechecks the accepted stay against a current %i minute experience",
+    async (durationMinutes) => {
+      const experience = {
+        id: "show",
+        name: "Show",
+        from: "18:00",
+        until: "20:00",
+        durationMinutes: 90,
+        minPartySize: 1,
+        maxPartySize: 4,
+        spend: 45,
+      };
+      const hold = makePrismaHold({ experience });
+      vi.mocked(prisma.reservationHold.findUnique).mockResolvedValueOnce(hold as never);
+      const create = vi.fn().mockResolvedValue(makeReservationResult(hold));
+      const tx = makeTxMock({
+        venue: {
+          findUniqueOrThrow: vi.fn().mockResolvedValue({
+            ianaTimezone: "America/New_York",
+            settings: { goldenHourExperiences: [{ ...experience, durationMinutes }] },
+          }),
+        },
+        reservation: { ...makeTxMock().reservation, create },
+      });
+      vi.mocked(prisma.$transaction).mockImplementationOnce(async (fn) => fn(tx as never));
+      const result = await confirmHold({
+        holdId: "hold-1",
+        sessionId: "session-abc",
+        guestDetails: {},
+      });
+      expect(result.success).toBe(durationMinutes === 90);
+      if (durationMinutes === 90)
+        expect(create).toHaveBeenCalledWith(
+          expect.objectContaining({ data: expect.objectContaining({ experience }) })
+        );
+      else expect(create).not.toHaveBeenCalled();
+    }
+  );
   describe("Slice 1: Happy path", () => {
     it("converts a valid hold to a reservation and emits hold:confirmed event", async () => {
       const hold = makePrismaHold();
@@ -870,6 +910,42 @@ describe("confirmHold", () => {
       });
 
       expect(result.success).toBe(true);
+    });
+
+    it("persists booking channel attribution source on the created reservation (#12879)", async () => {
+      const hold = makePrismaHold({ partySize: 2 });
+      vi.mocked(prisma.reservationHold.findUnique).mockResolvedValueOnce(hold as never);
+      const createMock = vi
+        .fn()
+        .mockResolvedValue({ ...makeReservationResult(hold), source: "qr" });
+      vi.mocked(prisma.$transaction).mockImplementationOnce(
+        async (fn: (tx: any) => Promise<unknown>) => {
+          const tx = makeTxMock({
+            reservation: {
+              ...makeTxMock().reservation,
+              create: createMock,
+            },
+          });
+          return fn(tx);
+        }
+      );
+
+      const result = await confirmHold({
+        holdId: "hold-1",
+        sessionId: "session-abc",
+        guestDetails: { guestName: "Jane Doe" },
+        source: "qr",
+      });
+
+      expect(result.success).toBe(true);
+      if (result.success) {
+        expect(result.reservation.source).toBe("qr");
+      }
+      expect(createMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ source: "qr" }),
+        })
+      );
     });
   });
 });

@@ -39,26 +39,41 @@ function normalise(word: string, locale: string | undefined): string {
   return word.toLocaleLowerCase(locale).replace(/\.$/, "");
 }
 
+const monthNameCache = new Map<string, Map<string, number>>();
+const dayFirstCache = new Map<string, boolean>();
+
 /** 1-12 for a short or long month name in `locale`, or `null`. */
 function monthFromName(word: string, locale: string | undefined): number | null {
-  const wanted = normalise(word, locale);
-  const formats = (["short", "long"] as const).map(
-    (month) => new Intl.DateTimeFormat(locale, { month, timeZone: "UTC" })
-  );
-  for (let month = 0; month < 12; month += 1) {
-    const date = new Date(Date.UTC(2023, month, 1));
-    if (formats.some((format) => normalise(format.format(date), locale) === wanted))
-      return month + 1;
+  const key = locale ?? "";
+  let byName = monthNameCache.get(key);
+  if (!byName) {
+    byName = new Map<string, number>();
+    const formats = (["short", "long"] as const).map(
+      (month) => new Intl.DateTimeFormat(locale, { month, timeZone: "UTC" })
+    );
+    for (let month = 0; month < 12; month += 1) {
+      const date = new Date(Date.UTC(2023, month, 1));
+      for (const format of formats) {
+        const name = normalise(format.format(date), locale);
+        if (!byName.has(name)) byName.set(name, month + 1);
+      }
+    }
+    monthNameCache.set(key, byName);
   }
-  return null;
+  return byName.get(normalise(word, locale)) ?? null;
 }
 
 /** Whether `locale` writes the day before the month in a numeric date. */
 function dayComesFirst(locale: string | undefined): boolean {
+  const key = locale ?? "";
+  const cached = dayFirstCache.get(key);
+  if (cached !== undefined) return cached;
   const parts = new Intl.DateTimeFormat(locale, { month: "numeric", day: "numeric" })
     .formatToParts(new Date(Date.UTC(2023, 0, 2)))
     .map((part) => part.type);
-  return parts.indexOf("day") < parts.indexOf("month");
+  const result = parts.indexOf("day") < parts.indexOf("month");
+  dayFirstCache.set(key, result);
+  return result;
 }
 
 /**

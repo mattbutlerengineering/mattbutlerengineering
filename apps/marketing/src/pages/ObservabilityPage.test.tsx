@@ -5,10 +5,11 @@ import { describe, it, expect, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 
-vi.mock("@mattbutlerengineering/rialto", () => ({
-  Heading: ({ level, children }: { level: number; children: ReactNode }) => {
+vi.mock("@mattbutlerengineering/rialto", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  Heading: ({ level, size, children }: { level: number; size?: number; children: ReactNode }) => {
     const Tag = `h${level}` as "h1";
-    return <Tag>{children}</Tag>;
+    return <Tag data-size={size}>{children}</Tag>;
   },
   Text: ({ children }: { children: ReactNode }) => <p>{children}</p>,
   Card: ({ children }: { children: ReactNode }) => <section>{children}</section>,
@@ -68,34 +69,28 @@ describe("ObservabilityPage", () => {
     expect(narrow).toMatch(/h1\.heading\s*\{[^}]*font-size:\s*var\(--rialto-text-3xl\)/);
   });
 
-  it("steps tool titles down below 375px so OpenTelemetry fits the card", () => {
-    // Heading size 2 is text-3xl (~47.8px, Bricolage). "OpenTelemetry" paints
-    // ~311px wide inside a ~254px heading box at 320px and runs past the card.
-    // The 480px rule only steps the h1. This step-down stays under the 375px
-    // visual baseline, where the word already sits inside the card.
+  it("sizes tool card headings at size 4 inside a 2x2 desktop / 1-col mobile grid (#12886)", () => {
+    renderPage();
+    for (const tool of ["Sentry", "Langfuse", "Grafana", "OpenTelemetry"]) {
+      const heading = screen.getByRole("heading", { level: 2, name: tool });
+      expect(heading.getAttribute("data-size")).toBe("4");
+    }
+
     const css = readFileSync(join(__dirname, "ObservabilityPage.module.css"), "utf8");
-    const narrow = narrowToolNameRule(css);
-    expect(narrow, "expected a max-width query under 375px covering h2.toolName").not.toBe("");
-    // h2.toolName beats Heading's .size2 whichever stylesheet order wins.
-    expect(narrow).toMatch(/h2\.toolName\s*\{[^}]*font-size:\s*var\(--rialto-text-2xl\)/);
-    expect(narrow).toMatch(/overflow-wrap:\s*anywhere/);
-    const aboveTheFold = css.replace(
-      /@media\s*\([^)]*max-width:\s*(?:3[0-6]\d|37[0-4])px[^)]*\)\s*\{[\s\S]*?\n\}/g,
-      ""
+    const toolsRule = css.match(/\.tools\s*\{([^}]*)\}/)?.[1] ?? "";
+    expect(toolsRule).toMatch(/grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/);
+
+    const mobileToolsBody = [...css.matchAll(/@media\s*\(max-width:\s*\d+px\)\s*\{([\s\S]*?)\n\}/g)]
+      .map(([, body]) => body ?? "")
+      .find((body) => body.includes(".tools"));
+    expect(mobileToolsBody ?? "").toMatch(
+      /\.tools\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/
     );
-    expect(aboveTheFold).not.toMatch(/h2\.toolName[\s\S]*font-size:\s*var\(--rialto-text-2xl\)/);
+
+    const cardRule = css.match(/\.card\s*\{([^}]*)\}/)?.[1] ?? "";
+    expect(cardRule).toMatch(/min-width:\s*0/);
+
+    const toolNameRule = css.match(/\.toolName\s*\{([^}]*)\}/)?.[1] ?? "";
+    expect(toolNameRule).toMatch(/overflow-wrap:\s*anywhere/);
   });
 });
-
-/** Body of a max-width query at 320–374px that restyles `h2.toolName`. */
-function narrowToolNameRule(css: string): string {
-  const blocks = css.matchAll(/@media\s*\(([^)]*)\)\s*\{([\s\S]*?)\n\}/g);
-  for (const [, condition, body] of blocks) {
-    const max = condition?.match(/max-width:\s*(\d+)px/);
-    if (max === null || max === undefined) continue;
-    const width = Number(max[1]);
-    if (width < 320 || width > 374) continue;
-    if (body?.includes("h2.toolName")) return body;
-  }
-  return "";
-}

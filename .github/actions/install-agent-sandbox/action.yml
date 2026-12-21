@@ -3,27 +3,65 @@ description: >-
   Installs what the Claude Agent SDK sandbox needs on an ubuntu runner
   (bubblewrap, socat, unprivileged user namespaces). agent-core's integration
   test starts a real SDK session, and sessions fail when the sandbox is missing.
+inputs:
+  phase:
+    description: >-
+      `start` launches the install in the background and returns at once;
+      `finish` collects it, then asserts both binaries and relaxes the namespace
+      restrictions. Call `start` before the job's workspace setup and `finish`
+      immediately before the step that needs the sandbox, so the install runs
+      while the job does work that does not need it. A caller that names no
+      phase gets the whole install synchronously in one step, as before.
+    required: false
+    default: finish
 runs:
   using: composite
   steps:
-    - name: Install bubblewrap and socat, allow user namespaces
+    - name: Start the bubblewrap and socat install
+      if: ${{ inputs.phase == 'start' }}
       shell: bash
       run: |
-        # The runner image already carries populated apt indices, and usually
-        # bubblewrap itself: on job 153052310965 only `socat` was unpacked,
-        # while the unconditional `apt-get update -qq` ahead of it cost 11.9 s
-        # of the step's 19.9 s. Try the install against the cached index first
-        # and refresh only when that cannot resolve the packages.
-        if ! command -v bwrap >/dev/null 2>&1 || ! command -v socat >/dev/null 2>&1; then
-          sudo apt-get install -y -qq bubblewrap socat \
-            || {
-              sudo apt-get update -qq
-              sudo apt-get install -y -qq bubblewrap socat
-            }
+        pidfile="$RUNNER_TEMP/agent-sandbox-install.pid"
+        log="$RUNNER_TEMP/agent-sandbox-install.log"
+        rm -f "$pidfile" "$log"
+        # Detached, with both streams redirected to a file the finish phase
+        # prints: the runner waits on a step's own file descriptors, so an
+        # unredirected background child hangs the job. The install's outcome is
+        # asserted there, not here — asserting it here would block, which is
+        # the whole cost this phase exists to move off the critical path.
+        nohup bash "$GITHUB_ACTION_PATH/install.sh" >"$log" 2>&1 &
+        pid=$!
+        echo "$pid" >"$pidfile"
+        echo "started the agent sandbox install as pid $pid"
+
+    - name: Install bubblewrap and socat, allow user namespaces
+      if: ${{ inputs.phase == 'finish' }}
+      shell: bash
+      run: |
+        pidfile="$RUNNER_TEMP/agent-sandbox-install.pid"
+        log="$RUNNER_TEMP/agent-sandbox-install.log"
+        if [ -f "$pidfile" ]; then
+          # `wait` only sees the calling shell's own children, and the install
+          # belongs to an earlier step's shell, so poll the pid. The bound keeps
+          # a wedged install from eating the job's whole timeout; the assertions
+          # below then fail the step, which is the same loud failure as before.
+          pid=$(cat "$pidfile")
+          waited=0
+          while kill -0 "$pid" 2>/dev/null && [ "$waited" -lt 300 ]; do
+            sleep 1
+            waited=$((waited + 1))
+          done
+          echo "waited ${waited}s for the background install"
+          if [ -f "$log" ]; then cat "$log"; fi
+        else
+          # No start phase ran (nightly-compliance.yml, acmm-cold-start.yml):
+          # do the whole install here.
+          bash "$GITHUB_ACTION_PATH/install.sh"
         fi
         # `shell: bash` runs with `-e -o pipefail`, so these fail the step when
         # either tool is missing rather than letting the SDK session start
-        # without a sandbox.
+        # without a sandbox. They are the protection, and they hold whether the
+        # install ran in the background or right above.
         command -v bwrap
         command -v socat
         sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0

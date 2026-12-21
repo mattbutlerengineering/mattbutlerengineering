@@ -1,4 +1,10 @@
-import { resolveDay, type BookingSnapshot, type ServiceDate } from "@mbe/availability";
+import {
+  resolveDay,
+  resolveDayV2,
+  type BookingSnapshot,
+  type BookingSnapshotV2,
+  type ServiceDate,
+} from "@mbe/availability";
 import type { AvailabilityClosure, BookingPaused } from "@mbe/types";
 
 /**
@@ -63,6 +69,48 @@ export function dayNotices(
     day.closures.some((band) => band.targetKind !== "tables");
   if (!closedByRule) return {};
   // Any seating left on the online channel means the date is open, if shorter.
+  const seatings = typeof seatingCount === "function" ? seatingCount() : seatingCount;
+  if (seatings > 0) return {};
+  return { closure: { message: day.guestMessage ?? DEFAULT_CLOSURE_MESSAGE } };
+}
+
+/** V2 counterpart of {@link dayNotices}: reads folded `AvailabilityBlock`s and `DateException`s. */
+export function dayNoticesV2(
+  snapshot: BookingSnapshotV2,
+  serviceDate: ServiceDate,
+  phone: string | null,
+  seatingCount: number | (() => number),
+  unconfigured = false
+): DayNotices {
+  const day = resolveDayV2(snapshot, serviceDate);
+  const pausedRuleIds = new Set(
+    day.closures
+      .filter((band) => band.targetKind === "booking" && band.bookingTypes?.includes("online"))
+      .map((band) => band.ruleId)
+  );
+  const pause = snapshot.config.availabilityBlocks.find(
+    (block) =>
+      pausedRuleIds.has(block.id) &&
+      block.targetKind === "channel" &&
+      block.endsOn == null &&
+      block.window == null
+  );
+  if (pause) {
+    const phoneOpen =
+      day.bookingOpen.phone && day.services.some((s) => s.bookingTypes.includes("phone"));
+    const callable = phoneOpen && phone ? phone : undefined;
+    const fallback = callable ? PAUSED_CALL_MESSAGE : PAUSED_MESSAGE;
+    return {
+      bookingPaused: {
+        message: pause.guestMessage ?? fallback,
+        ...(callable ? { phone: callable } : {}),
+      },
+    };
+  }
+  const closedByRule =
+    (day.services.length === 0 && !unconfigured) ||
+    day.closures.some((band) => band.targetKind !== "tables");
+  if (!closedByRule) return {};
   const seatings = typeof seatingCount === "function" ? seatingCount() : seatingCount;
   if (seatings > 0) return {};
   return { closure: { message: day.guestMessage ?? DEFAULT_CLOSURE_MESSAGE } };

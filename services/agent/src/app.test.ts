@@ -61,4 +61,20 @@ describe("App factory", () => {
     expect(mcp.statusCode).not.toBe(401);
     await app.close();
   });
+
+  it("lets /api/gen/public/venues/:slug/bot bypass the global JWT hook (#12949)", async () => {
+    process.env.AUTH_AUTHORITY = "https://auth.example.com";
+    process.env.AUTH_AUDIENCE = "https://api.example.com";
+    process.env.API_BASE_URL = "http://127.0.0.1:1";
+    const app = await buildApp({ logger: false });
+    // Invalid slug reaches the route handler (400), never the JWT hook (401).
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/gen/public/venues/bad_slug!/bot",
+      payload: { messages: [{ role: "user", content: "Hi" }] },
+    });
+    expect(res.statusCode).not.toBe(401);
+    expect(res.statusCode).toBe(400);
+    await app.close();
+  });
 });

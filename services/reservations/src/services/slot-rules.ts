@@ -1,4 +1,4 @@
-import { partyFitsTable } from "@mbe/types";
+import { localDateTimeOf } from "@mbe/availability";
 import type {
   VenueSettings,
   OperatingHours,
@@ -35,14 +35,6 @@ function scheduleForDay(operatingHours: OperatingHours, dayIndex: number): DaySc
 }
 
 // --- Interfaces ---
-
-export interface TableFilter {
-  id: string;
-  capacity: number;
-  minCovers: number;
-  maxCovers: number | null;
-  isActive: boolean;
-}
 
 export interface TableCandidate {
   id: string;
@@ -87,10 +79,6 @@ export function estimateDuration(partySize: number, venueSettings?: VenueSetting
   return largestRule.durationMinutes + extraTime;
 }
 
-export function filterSuitableTables<T extends TableFilter>(tables: T[], partySize: number): T[] {
-  return tables.filter((t) => t.isActive && partyFitsTable(t, partySize));
-}
-
 export function parseOperatingHours(
   operatingHours: OperatingHours | null,
   date: string
@@ -108,8 +96,8 @@ const MS_PER_HOUR = 60 * 60 * 1000;
 /**
  * The span of time a guest may book into: `now + minAdvanceBooking` hours up
  * to the end of the venue-local day `maxAdvanceBooking` days from today.
- * Built once by {@link bookingWindow}; slot generation, availability dates and
- * hold creation all evaluate it through {@link isSlotInBookingWindow}.
+ * Built once by {@link bookingWindow} and passed as a plain fact into Gate 2
+ * of the availability pipeline (`@mbe/availability` `runPipeline`).
  */
 export interface BookingWindow {
   /** Earliest bookable instant (inclusive). */
@@ -150,12 +138,6 @@ export function bookingWindow(
         : addCalendarDays(venueLocalDateString(now, ianaTimezone), maxDays),
     ianaTimezone,
   };
-}
-
-export function isSlotInBookingWindow(slotStart: Date, window: BookingWindow): boolean {
-  if (slotStart < window.earliest) return false;
-  if (window.latestLocalDate === null) return true;
-  return venueLocalDateString(slotStart, window.ianaTimezone) <= window.latestLocalDate;
 }
 
 // --- Guest self-service modification policy ---
@@ -224,7 +206,7 @@ export const NOT_BOOKED_STATUSES: readonly ReservationStatus[] = ["CANCELLED", "
  * `now`'s UTC calendar day can already be tomorrow relative to the venue.
  */
 export function venueLocalDateString(instant: Date, ianaTimezone: string): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: ianaTimezone }).format(instant);
+  return localDateTimeOf(instant, ianaTimezone).date;
 }
 
 const MS_PER_DAY = 86_400_000;
@@ -250,5 +232,7 @@ export {
   activeHoldWindow,
   checkTableConflict,
   checkPacingForSlot,
+  filterSuitableTables,
   selectBestTable,
+  type TableFilter,
 } from "@mbe/availability";

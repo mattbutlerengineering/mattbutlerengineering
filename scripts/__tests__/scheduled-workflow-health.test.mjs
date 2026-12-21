@@ -2268,6 +2268,45 @@ describe("classifyFailureRate", () => {
   });
 });
 
+// #8066's own doc comment calls this axis "the structural sibling of #5815
+// (recency)" -- but only the streak (#4287/#4290) and recency (#12328) axes
+// ever got the workflowModifiedAt guard. A workflow fixed by editing its
+// file still shows its pre-fix failures in the newest-minSample window until
+// minSample fresh runs accumulate, so the rate axis could file a brand-new
+// `ci-fix: ... is flapping` issue the run right after the fix landed.
+describe("classifyFailureRate — workflowModifiedAt (fix-vs-failure ordering, #8066)", () => {
+  const runsOf = (conclusion, length) => Array.from({ length }, () => ({ conclusion }));
+
+  it("reports awaiting-rerun, not flapping, when every failure in the newest window predates the fix", () => {
+    const stale = runsOf("failure", DEFAULT_FLAPPING_MIN_SAMPLE).map((run, i) => ({
+      ...run,
+      createdAt: new Date(Date.UTC(2026, 7, 1 + i)).toISOString(),
+    }));
+    const rate = classifyFailureRate({
+      runs: stale,
+      workflowModifiedAt: "2026-08-25T00:00:00Z",
+    });
+    expect(rate.status).toBe("awaiting-rerun");
+  });
+
+  it("still reports flapping when a failure in the newest window postdates the fix", () => {
+    const runs = [
+      { conclusion: "failure", createdAt: "2026-08-26T00:00:00Z" },
+      ...runsOf("failure", DEFAULT_FLAPPING_MIN_SAMPLE - 1).map((run, i) => ({
+        ...run,
+        createdAt: new Date(Date.UTC(2026, 7, 1 + i)).toISOString(),
+      })),
+    ];
+    const rate = classifyFailureRate({ runs, workflowModifiedAt: "2026-08-25T00:00:00Z" });
+    expect(rate.status).toBe("flapping");
+  });
+
+  it("keeps the default flapping behavior when workflowModifiedAt is absent", () => {
+    const rate = classifyFailureRate({ runs: runsOf("failure", DEFAULT_FLAPPING_MIN_SAMPLE) });
+    expect(rate.status).toBe("flapping");
+  });
+});
+
 // #11109: the sample is the last N runs however old they are, so a workflow
 // that was red for days and then fixed stays above the rate for as long as the
 // red block is in the window, and the daily check reopens the closed issue.
@@ -2522,6 +2561,31 @@ describe("runWorkflowFailureRateCheck", () => {
     expect(createCalled).toBe(false);
     expect(results).toEqual([{ workflow: "new.yml", status: "insufficient-sample" }]);
   });
+
+  it("files no issue, and logs why, for a flapping rate whose failures all predate the workflow's last change", () => {
+    const workflow = { name: "chaos-agent.yml", path: ".github/workflows/chaos-agent.yml" };
+    const stale = Array.from({ length: DEFAULT_FLAPPING_MIN_SAMPLE }, (_, i) => ({
+      conclusion: "failure",
+      createdAt: new Date(Date.UTC(2026, 7, 1 + i)).toISOString(),
+    }));
+    const logs = [];
+    let createCalled = false;
+
+    const results = runWorkflowFailureRateCheck({
+      workflows: [workflow],
+      getRuns: () => stale,
+      getWorkflowModifiedAt: () => "2026-08-25T00:00:00Z",
+      createIssue: () => {
+        createCalled = true;
+        return 1;
+      },
+      log: (msg) => logs.push(msg),
+    });
+
+    expect(createCalled).toBe(false);
+    expect(results).toEqual([{ workflow: "chaos-agent.yml", status: "awaiting-rerun" }]);
+    expect(logs.some((m) => m.includes("awaiting"))).toBe(true);
+  });
 });
 
 describe("cancelled-as-failure workflows (#8376)", () => {
@@ -2658,6 +2722,38 @@ describe("runScheduledWorkflowHealthCheck cadence scaling", () => {
       createIssue: () => 1,
     });
     expect(results[0].status).toBe("insufficient-history");
+  });
+});
+
+// Mechanism (fix-protocol.md §4b): closes the class behind the
+// classifyFailureRate fix above. Two of these three axes already needed
+// their own dedicated fix (and issue) to gain the workflowModifiedAt guard
+// after shipping without it (#4287/#4290 streak, #12328 recency) before this
+// PR closed the third (#8066 rate). A fourth axis -- or an edit to these
+// three -- that drops the parameter would reach main with no automated
+// signal; this fails loudly on that instead. Exempt an axis here only with a
+// written reason, never silently.
+describe("every classify* axis function carries the workflowModifiedAt freshness guard", () => {
+  const WORKFLOW_MODIFIED_AT_EXEMPT = {};
+
+  const axisClassifiers = {
+    classifyScheduledWorkflowHealth,
+    classifyRunRecency,
+    classifyFailureRate,
+  };
+
+  for (const [name, fn] of Object.entries(axisClassifiers)) {
+    if (name in WORKFLOW_MODIFIED_AT_EXEMPT) continue;
+    it(`${name} accepts a workflowModifiedAt parameter`, () => {
+      expect(fn.toString()).toContain("workflowModifiedAt");
+    });
+  }
+
+  it("never exempts an axis without a written reason", () => {
+    for (const reason of Object.values(WORKFLOW_MODIFIED_AT_EXEMPT)) {
+      expect(typeof reason).toBe("string");
+      expect(reason.length).toBeGreaterThan(0);
+    }
   });
 });
 

@@ -66,37 +66,66 @@ function specifiers(source) {
 }
 
 const HELPER_MODULE = /-test-(helpers|fixtures)(\.[cm]?[jt]sx?)?$/;
-const VITEST_CONFIG = /(^|\/)vitest\.config(\.[cm]?[jt]s)?$/;
+const VITEST_FILE = /(^|\/)vitest\.[^/]+(\.[cm]?[jt]s)?$/;
+const STORY_MODULE = /\.stories(\.[cm]?[jt]sx?)?$/;
 
-/** A vitest config may import another vitest config: `vitest.stryker.config.ts` does. */
-const VITEST_CONFIG_FILE = /(^|\/)vitest[.\w-]*\.config\.[cm]?[jt]s$/;
+/** Vitest config/helper files may import sibling vitest files (e.g. shard sequencer, stryker config). */
+const VITEST_OWNED_FILE = /(^|\/)vitest\.[^/]+\.[cm]?[jt]s$/;
+const STORY_FILE = /\.stories\.[cm]?[jt]sx?$/;
 const TEST_FILE = /\.test\.[cm]?[jt]sx?$/;
 
-function sourceFiles() {
-  return SOURCE_GLOBS.flatMap((pattern) =>
-    globSync(pattern, {
-      cwd: repoRoot,
-      exclude: (path) => IGNORED_DIRECTORIES.some((part) => path.split("/").includes(part)),
-    })
-  );
+const excludeIgnored = (path) => IGNORED_DIRECTORIES.some((part) => path.split("/").includes(part));
+
+/** @type {Map<string, string[]> | undefined} */
+let filesByGlobCache;
+function filesByGlob() {
+  if (!filesByGlobCache) {
+    filesByGlobCache = new Map(
+      SOURCE_GLOBS.map((pattern) => [
+        pattern,
+        globSync(pattern, { cwd: repoRoot, exclude: excludeIgnored }),
+      ])
+    );
+  }
+  return filesByGlobCache;
 }
 
-/** A file that only vitest ever loads, so importing a helper from it is fine. */
+/** @type {string[] | undefined} */
+let sourceFilesCache;
+function sourceFiles() {
+  sourceFilesCache ??= Array.from(filesByGlob().values()).flat();
+  return sourceFilesCache;
+}
+
+/** @type {Array<{ relative: string, testOnly: boolean, imports: { helper: string[], vitestConfig: string[], story: string[] } }> | undefined} */
+let scannedFilesCache;
+function scannedFiles() {
+  scannedFilesCache ??= sourceFiles().map((relative) => ({
+    relative,
+    testOnly: isTestOnly(relative),
+    imports: forbiddenImports(readFileSync(join(repoRoot, relative), "utf8")),
+  }));
+  return scannedFilesCache;
+}
+
+/** A file that only vitest or Storybook ever loads, so importing a test/story helper from it is fine. */
 function isTestOnly(path) {
   return (
     TEST_FILE.test(path) ||
-    VITEST_CONFIG_FILE.test(path) ||
+    VITEST_OWNED_FILE.test(path) ||
+    STORY_FILE.test(path) ||
     HELPER_MODULE.test(basename(path)) ||
     path.split("/").includes("__tests__")
   );
 }
 
-/** @returns {{ helper: string[], vitestConfig: string[] }} the offending specifiers. */
+/** @returns {{ helper: string[], vitestConfig: string[], story: string[] }} the offending specifiers. */
 export function forbiddenImports(source) {
   const found = specifiers(source);
   return {
     helper: found.filter((specifier) => HELPER_MODULE.test(specifier)),
-    vitestConfig: found.filter((specifier) => VITEST_CONFIG.test(specifier)),
+    vitestConfig: found.filter((specifier) => VITEST_FILE.test(specifier)),
+    story: found.filter((specifier) => STORY_MODULE.test(specifier)),
   };
 }
 
@@ -114,8 +143,18 @@ describe("forbiddenImports", () => {
     expect(forbiddenImports('vi.mock("./x-test-fixtures.js");').helper).toHaveLength(1);
   });
 
-  it("finds a vitest config import", () => {
+  it("finds a vitest config or helper import", () => {
     expect(forbiddenImports('import c from "./vitest.config.ts";').vitestConfig).toHaveLength(1);
+    expect(
+      forbiddenImports('import { BalancedShardSequencer } from "./vitest.shard-sequencer.js";')
+        .vitestConfig
+    ).toHaveLength(1);
+  });
+
+  it("finds a story module import", () => {
+    expect(forbiddenImports('import * as stories from "./Button.stories.js";').story).toHaveLength(
+      1
+    );
   });
 
   it("sees through a vite query suffix, a template literal and a bare config name", () => {
@@ -130,21 +169,19 @@ describe("forbiddenImports", () => {
       'import { b } from "./test-helpers-doc.js";',
       'import { c } from "./vite.config.ts";',
       'import { d } from "./fixtures.js";',
+      'import { e } from "./stories.js";',
     ].join("\n");
-    expect(forbiddenImports(source)).toEqual({ helper: [], vitestConfig: [] });
+    expect(forbiddenImports(source)).toEqual({ helper: [], vitestConfig: [], story: [] });
   });
 });
 
-describe("only vitest reads the files the E2E gate now ignores", () => {
-  it("no shipped module imports a test-helper module or a vitest config", () => {
-    const offenders = sourceFiles()
-      .filter((relative) => !isTestOnly(relative))
-      .flatMap((relative) => {
-        const { helper, vitestConfig } = forbiddenImports(
-          readFileSync(join(repoRoot, relative), "utf8")
-        );
-        return [...helper, ...vitestConfig].map((specifier) => `${relative} -> ${specifier}`);
-      })
+describe("only vitest or Storybook reads the files the E2E gate now ignores", () => {
+  it("no shipped module imports a test-helper, vitest file, or story module", () => {
+    const offenders = scannedFiles()
+      .filter(({ testOnly }) => !testOnly)
+      .flatMap(({ relative, imports: { helper, vitestConfig, story } }) =>
+        [...helper, ...vitestConfig, ...story].map((specifier) => `${relative} -> ${specifier}`)
+      )
       .sort();
 
     expect(offenders).toEqual([]);
@@ -154,12 +191,7 @@ describe("only vitest reads the files the E2E gate now ignores", () => {
   // still return thousands of paths, and an offender in the silent glob's tree would go
   // unseen. Assert each glob separately, then the floor.
   it.each(SOURCE_GLOBS)("scans the files matched by %s", (pattern) => {
-    expect(
-      globSync(pattern, {
-        cwd: repoRoot,
-        exclude: (path) => IGNORED_DIRECTORIES.some((part) => path.split("/").includes(part)),
-      }).length
-    ).toBeGreaterThan(0);
+    expect((filesByGlob().get(pattern) ?? []).length).toBeGreaterThan(0);
   });
 
   it("finds the sources it is meant to scan", () => {
@@ -172,21 +204,16 @@ describe("only vitest reads the files the E2E gate now ignores", () => {
     const helpers = sourceFiles().filter((relative) => HELPER_MODULE.test(basename(relative)));
     expect(helpers.length).toBeGreaterThan(0);
 
-    const importers = sourceFiles().filter(
-      (relative) =>
-        isTestOnly(relative) &&
-        forbiddenImports(readFileSync(join(repoRoot, relative), "utf8")).helper.length > 0
+    const importers = scannedFiles().filter(
+      ({ testOnly, imports }) => testOnly && imports.helper.length > 0
     );
     expect(importers.length).toBeGreaterThan(0);
-    expect(importers.every((relative) => isTestOnly(relative))).toBe(true);
+    expect(importers.every(({ testOnly }) => testOnly)).toBe(true);
   });
 
-  it("the one vitest config that imports another is itself a vitest config", () => {
-    const importers = sourceFiles().filter(
-      (relative) =>
-        forbiddenImports(readFileSync(join(repoRoot, relative), "utf8")).vitestConfig.length > 0
-    );
+  it("every file importing a vitest file is itself a vitest file or test", () => {
+    const importers = scannedFiles().filter(({ imports }) => imports.vitestConfig.length > 0);
     expect(importers.length).toBeGreaterThan(0);
-    expect(importers.filter((relative) => !VITEST_CONFIG_FILE.test(relative))).toEqual([]);
+    expect(importers.filter(({ testOnly }) => !testOnly)).toEqual([]);
   });
 });

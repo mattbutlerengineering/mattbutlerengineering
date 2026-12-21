@@ -85,6 +85,16 @@ export default [
     rules: { "mbe-local/no-bare-error-alert": "error" },
   },
   {
+    // The venue slug feeds a guest-facing booking URL: stripping non-ASCII
+    // characters without normalizing first silently drops accented letters
+    // (e.g. "Café" -> "caf"). Scoped to this file only — the same pre-existing
+    // pattern appears elsewhere in the repo (packages/agent-core, services/agent,
+    // floor-plan/room-templates.ts, MenusPage.tsx, e2e/journeys) but fixing those
+    // is out of scope for this change.
+    files: ["src/components/venue-onboarding/generate-slug.ts"],
+    rules: { "mbe-local/require-unicode-normalize-before-ascii-strip": "error" },
+  },
+  {
     // Playwright spec rules (#11913, ADR-056). Existing violations are
     // recorded in eslint-suppressions.json (per-file, per-rule counts that
     // can only shrink: `eslint --prune-suppressions` after fixing some); a new
@@ -106,6 +116,9 @@ export default [
       "playwright/no-focused-test": "error",
       "playwright/no-skipped-test": "error",
       "@typescript-eslint/no-floating-promises": "error",
+      // #12725/#12774: getByRole("paragraph", { name }) shipped, then had to be
+      // re-fixed because "paragraph" has no accessible name to filter on.
+      "mbe-local/no-nameless-role-filter": "error",
     },
   },
 ];

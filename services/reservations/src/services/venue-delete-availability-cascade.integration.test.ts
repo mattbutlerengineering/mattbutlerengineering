@@ -70,13 +70,29 @@ describe.skipIf(!DATABASE_URL)("venue delete vs. availability config rows (real 
     // Exactly what `runHoursStage` leaves behind for a "Dinner, Weekdays"
     // quick-setup save — one row in each of the five config/audit tables.
     const scheduleId = randomUUID();
+    const weeklyScheduleId = randomUUID();
     const venueServiceId = randomUUID();
     await inVenue(venueId, async (tx) => {
       await tx.schedule.create({
         data: { id: scheduleId, venueId, name: "Regular week", kind: "regular", isRegular: true },
       });
+      await tx.weeklySchedule.create({
+        data: { id: weeklyScheduleId, venueId, name: "Regular week", isDefault: true },
+      });
       await tx.venueService.create({
         data: { id: venueServiceId, venueId, name: "Dinner" },
+      });
+      await tx.weeklyScheduleService.createMany({
+        data: [1, 2, 3, 4, 5].map((weekday) => ({
+          venueId,
+          weeklyScheduleId,
+          venueServiceId,
+          weekday,
+          opensAt: 17 * 60,
+          lastSeatingAt: 21 * 60,
+          closesAt: 22 * 60,
+          seating: { version: 1, interval: 15 },
+        })),
       });
       await tx.scheduleService.create({
         data: {
@@ -110,6 +126,8 @@ describe.skipIf(!DATABASE_URL)("venue delete vs. availability config rows (real 
     const left = await inVenue(venueId, async (tx) => ({
       venue: await tx.venue.findUnique({ where: { id: venueId } }),
       schedules: await tx.schedule.count({ where: { venueId } }),
+      weeklySchedules: await tx.weeklySchedule.count({ where: { venueId } }),
+      weeklyScheduleServices: await tx.weeklyScheduleService.count({ where: { venueId } }),
       venueServices: await tx.venueService.count({ where: { venueId } }),
       scheduleServices: await tx.scheduleService.count({ where: { venueId } }),
       scheduleAssignments: await tx.scheduleAssignment.count({ where: { venueId } }),
@@ -118,6 +136,8 @@ describe.skipIf(!DATABASE_URL)("venue delete vs. availability config rows (real 
     expect(left).toEqual({
       venue: null,
       schedules: 0,
+      weeklySchedules: 0,
+      weeklyScheduleServices: 0,
       venueServices: 0,
       scheduleServices: 0,
       scheduleAssignments: 0,

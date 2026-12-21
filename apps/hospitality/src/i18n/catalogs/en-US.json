@@ -1,4 +1,52 @@
 {
+  "guestBot": {
+    "ask": "Ask the venue",
+    "title": "Concierge",
+    "placeholder": "Ask about tables or menu…",
+    "send": "Ask",
+    "thinking": "Checking…",
+    "error": "Couldn't answer now.",
+    "errorTitle": "Error",
+    "allergenTitle": "Allergy note",
+    "empty": "Ask about tables, menu, or policies."
+  },
+  "goldenHour": {
+    "title": "Dining experiences",
+    "by": "I need to leave by (optional, venue time)",
+    "none": "No experiences finish by then.",
+    "accept": "I agree to leave by {{time}}",
+    "leave": "Leave by {{time}}",
+    "name": "Name",
+    "minutes": "Minutes",
+    "min": "Minimum party",
+    "max": "Maximum party",
+    "from": "Earliest start",
+    "until": "Latest departure",
+    "spend": "Average spend per guest",
+    "intro": "Offer shorter stays when a standard booking won’t fit. Use venue time. Remove all experiences to turn off new offers.",
+    "invalid": "Check the name, party limits and hours. Allow 15–240 minutes within one day.",
+    "saved": "Experiences saved.",
+    "failed": "Could not save experiences. Try again.",
+    "item": "Experience {{number}}",
+    "remove": "Remove",
+    "example": "Pre-show dinner",
+    "add": "Add experience",
+    "save": "Save experiences",
+    "error": "Couldn’t load dining experiences.",
+    "due": "Departure due",
+    "check": "Offer the check",
+    "visit": "Check on the table",
+    "confirm": "Confirm departure · {{table}}",
+    "retry": "Departure was not recorded. Try again.",
+    "summary": "Hidden Opportunities · {{openings}} openings · {{covers}} covers · {{amount}} estimated",
+    "size": "Party size",
+    "note": "Independent table estimates for the selected day. Pacing may limit simultaneous bookings.",
+    "range": "30 days ending {{date}} · all party sizes",
+    "stats": "{{covers}} recovered covers · {{amount}} estimated · {{completed}}/{{bookings}} bookings completed · {{onTime}}/{{completed}} on time · {{delayed}}/{{following}} following parties seated late.",
+    "review": "Review timing before offering more.",
+    "more": "Consider more openings at this duration.",
+    "wait": "Awaiting completed visits."
+  },
   "shell": {
     "skipToMain": "Skip to main content",
     "skipToContent": "Skip to content",
@@ -30,6 +78,7 @@
       "ceiling": "Chat is paused for today. You can finish the form by hand.",
       "error": "Chat could not connect. You can finish the form by hand."
     },
+    "tryAgain": "Try again",
     "example": {
       "newReservation": "6 for the Garcias Friday at 7, window",
       "walkIn": "Party of 4, no name",
@@ -690,6 +739,13 @@
       "maxCoversExceedsMin": "Max covers cannot be less than min covers.",
       "saveTable": "Save Table",
       "saveTableFailed": "Failed to save table.",
+      "upgradeFee": "Upgrade Fee ({{currency}})",
+      "upgradeFeePlaceholder": "0.00",
+      "upgradeFeeHint": "Optional fee charged when a guest picks this table.",
+      "minimumSpend": "Minimum Spend ({{currency}})",
+      "minimumSpendPlaceholder": "0.00",
+      "minimumSpendHint": "Optional minimum-spend guarantee shown before booking.",
+      "pricingInvalid": "Enter a valid non-negative amount (up to 2 decimal places).",
       "features": "Seat tags",
       "feature": {
         "window": "Window",
@@ -777,7 +833,9 @@
       "tableCount_other": "{{count}} tables",
       "material": "Floor",
       "materialFor": "Floor material for {{name}}",
-      "materialNone": "None"
+      "materialNone": "None",
+      "guestSelectable": "Guests can choose",
+      "guestSelectableFor": "Guests can choose {{name}}"
     },
     "planFloor": {
       "label": "Room floor"
@@ -854,6 +912,25 @@
       "carpet": "Carpet",
       "tile": "Tile",
       "marble": "Marble"
+    },
+    "combinations": {
+      "title": "Table combinations",
+      "empty": "No joinable table combinations yet.",
+      "active": "Active",
+      "inactive": "Inactive",
+      "summary": "{{tables}} ({{min}}–{{max}} guests)",
+      "enable": "Enable",
+      "disable": "Disable",
+      "delete": "Delete",
+      "nameLabel": "Combination name",
+      "tablesLabel": "Tables to combine",
+      "minSeats": "Min guests",
+      "maxSeats": "Max guests",
+      "add": "Add combination",
+      "nameRequired": "Enter a combination name.",
+      "minTablesError": "Select at least two tables to combine.",
+      "seatRangeError": "Min guests must be at least 1 and no greater than max guests.",
+      "save": "Save combination"
     }
   },
   "localePicker": {
@@ -944,7 +1021,10 @@
       "overdue_other": "{{count}} days overdue",
       "cadence": "{{every}} · {{overdue}}",
       "sendWinBack": "Send win-back",
-      "sendWinBackTo": "Send win-back to {{name}}"
+      "sendWinBackTo": "Send win-back to {{name}}",
+      "autoWinBackLabel": "Auto win-back",
+      "autoWinBackHint": "Automatically reach out to opted-in lapsing regulars with a direct booking link (respects opt-outs and 7-day cooldown).",
+      "autoWinBackSaved": "Auto win-back updated"
     },
     "turnedAway": {
       "title": "Turned away",
@@ -973,6 +1053,7 @@
       "alreadyOffered": "{{time}} is already bookable on a {{weekday}}, or no table fits the parties who searched, so adding it would change nothing.",
       "blocked": "A seating at {{time}} on a {{weekday}} would run into another service or break a rule. Change your hours first to try it.",
       "loadFailed": "Couldn't estimate this seating.",
+      "apply": "Apply this seating",
       "note": "An estimate from past searches, not a forecast."
     },
     "deposit": {
@@ -1092,6 +1173,7 @@
       "time": "Time",
       "partySize": "Party Size",
       "table": "Table",
+      "preferredSection": "Preferred Section",
       "status": "Status",
       "seatFailed": "Guest not seated.",
       "edit": "Edit Reservation",
@@ -1641,9 +1723,18 @@
       "back": "Back to times",
       "title": "Choose your table",
       "anyTable": "Any table",
+      "free": "Free",
       "listLabel": "Available tables",
       "seats": "Seats {{count}}",
-      "lostRace": "Someone just grabbed that one. Pick another table or any table."
+      "lostRace": "Someone just grabbed that one. Pick another table or any table.",
+      "upgradeFeeBadge": "+{{amount}} upgrade",
+      "minimumSpendBadge": "{{amount}} min. spend",
+      "previewLabel": "Selected table details",
+      "previewUpgradeFee": "Seat upgrade fee: +{{amount}}",
+      "previewMinimumSpend": "Minimum spend: {{amount}}",
+      "previewNoFee": "Included at no extra charge",
+      "confirmTable": "Confirm this table",
+      "mapPricingLegend": "Select a table on the map to preview features and pricing."
     },
     "title": "Make a Reservation",
     "subtitle": {
@@ -1708,7 +1799,11 @@
       "rateLimited": "Too many requests right now. Wait a minute, then send it again.",
       "failed": "Your request didn't go through. Check the details and try again.",
       "successHeading": "Request sent",
-      "successBody": "The venue will reply to {{email}} with a proposal."
+      "successBody": "The venue will reply to {{email}} with a proposal.",
+      "startTime": "Start time (optional)",
+      "endTime": "End time (optional)",
+      "startTimeRequired": "Choose a start time when setting an end time.",
+      "endTimeAfterStart": "End time must be after start time."
     },
     "timeSlot": {
       "loading": "One moment",
@@ -1721,6 +1816,7 @@
       "noTimesHeading": "No available times",
       "tryDifferent": "Try a different date or party size.",
       "joinWaitlist": "Join Waitlist",
+      "notifyMe": "Notify me if a table opens",
       "closedHeading": "Closed on {{date}}",
       "seeOtherDates": "See other dates",
       "pausedHeading": "Online booking is paused right now",
@@ -1735,7 +1831,13 @@
       "availableTimesAfterMidnight": "Available times, after midnight on {{date}}",
       "selected": "Selected:",
       "tablesAvailable_one": "{{count}} table available",
-      "tablesAvailable_other": "{{count}} tables available"
+      "tablesAvailable_other": "{{count}} tables available",
+      "waitlistTimesHeading": "Join waitlist for a full time",
+      "waitlistTimesDescription": "We’ll text you if a table opens for your exact time.",
+      "sectionLabel": "Seating section",
+      "anySection": "Any section",
+      "noTimesInSectionHeading": "No available times in {{section}}",
+      "noTimesInSectionDescription": "Try any section to see all available times."
     },
     "details": {
       "holdExpires": "Hold expires in: {{time}}",
@@ -1768,10 +1870,14 @@
       "perPerson_one": "({{count}} guest × {{amount}})",
       "perPerson_other": "({{count}} guests × {{amount}})",
       "authorizeNotice": "Your card will be authorized for {{amount}}. The charge is only captured if you don't cancel within the policy window.",
+      "saveCardNotice": "Your payment method will be saved securely on file. You will only be charged (up to {{amount}}) if you cancel late or don't show up.",
       "cancellationPolicy": "Cancellation Policy",
       "cardDetails": "Card Details",
+      "loadingForm": "Loading payment options...",
       "processing": "Processing...",
       "authorize": "Authorize {{amount}}",
+      "saveCard": "Save Payment Method",
+      "cancel": "Cancel",
       "errorTitle": "Payment didn't go through",
       "sessionExpired": "Your booking session has expired. Please start your booking again.",
       "failed": "Payment failed"
@@ -1794,6 +1900,7 @@
       "cancellationPolicy": "Cancellation Policy",
       "contactLine": "No confirmation email or text is sent for this booking, so save these details. The venue has {{contact}} on your reservation.",
       "cancel": "Cancel Reservation",
+      "manage": "Manage Reservation",
       "another": "Make Another Reservation",
       "checking": "Checking your reservation…",
       "cancelledStamp": "Cancelled",
@@ -1809,6 +1916,48 @@
       "downloadIcs": "Download .ics",
       "google": "Google Calendar",
       "outlook": "Outlook"
+    },
+    "timeWaitlist": {
+      "heading": "Join the waitlist",
+      "detail_one": "{{date}} at {{time}} for {{count}} guest",
+      "detail_other": "{{date}} at {{time}} for {{count}} guests",
+      "smsNotice": "If a table opens for this exact time, we’ll text you a link valid for 30 minutes.",
+      "addedHeading": "You’re on the waitlist",
+      "offeredHeading": "A table opened for your time",
+      "expiredHeading": "This waitlist entry has expired",
+      "cancelledHeading": "You left the waitlist",
+      "claimedHeading": "Table claimed",
+      "claim": "Claim table",
+      "claiming": "Claiming...",
+      "claimFailedTitle": "Offer unavailable",
+      "leaveFailedTitle": "Could not leave waitlist",
+      "leave": "Leave waitlist",
+      "leaving": "Leaving..."
+    },
+    "slotAlert": {
+      "heading": "Notify me if a table opens",
+      "prompt": "Get notified if a cancellation opens up on {{date}}.",
+      "windowLabel": "Preferred time window",
+      "windowEarly": "Early evening (5:00 PM – 7:00 PM)",
+      "windowPrime": "Prime dinner (7:00 PM – 9:00 PM)",
+      "windowLate": "Late evening (9:00 PM – 11:00 PM)",
+      "windowAny": "Any evening time (5:00 PM – 11:00 PM)",
+      "email": "Email",
+      "emailPlaceholder": "you@example.com",
+      "phoneOptional": "Phone (optional)",
+      "contactHint": "Provide an email or phone number so we can send your 15-minute claim link.",
+      "contactRequired": "Enter an email address or phone number so we can notify you.",
+      "invalidEmail": "Please enter a valid email address.",
+      "submitting": "Saving alert...",
+      "submit": "Notify me if a table opens",
+      "failedTitle": "Couldn't save your alert",
+      "confirmedHeading": "You're on the alert list",
+      "confirmedDetail": "We'll notify you if a table opens on {{date}} ({{window}}) with a 15-minute link to claim it.",
+      "browseOtherDates": "Browse other dates",
+      "claimBannerTitle": "Table held for you",
+      "claimBannerBody": "A cancellation just opened! Complete your details below before your 15-minute hold expires.",
+      "claimExpiredTitle": "Claim link expired",
+      "claimExpiredBody": "This cancellation claim link has expired or the table was already claimed. Search below for another time."
     },
     "waitlist": {
       "noTablesHeading": "No tables available",
@@ -1846,7 +1995,10 @@
     "errors": {
       "missingVenueSlug": "Online booking isn't available here. Please contact the venue directly to reserve.",
       "holdExpired": "Your hold has expired. Please select a new time.",
-      "reloadFailed": "Failed to reload availability"
+      "reloadFailed": "Failed to reload availability",
+      "paymentUnavailable": "This booking needs a deposit that can't be taken online. Please contact the venue to reserve.",
+      "paymentUnavailableCall": "This booking needs a deposit that can't be taken online. Please call {{phone}} to reserve.",
+      "paymentNotConfirmed": "Your card was authorized, but we couldn't confirm the booking yet. Please try again in a moment."
     }
   },
   "publicBooking": {
@@ -1865,6 +2017,9 @@
     "floorPlanSummary_other": "{{count}} tables in the room",
     "venue": {
       "hours": "Hours",
+      "todayHours": "Today · {{hours}}",
+      "showAllHours": "All hours",
+      "hideHours": "Hide hours",
       "closed": "Closed",
       "directions": "Get directions",
       "directionsLabel": "Get directions to {{venue}}",
@@ -1929,6 +2084,21 @@
     "date": "Date",
     "time": "Time",
     "timeRange": "{{start}} – {{end}}",
+    "deposit": {
+      "title": "Deposit",
+      "amount": "Amount",
+      "statusLabel": "Status",
+      "status": {
+        "pending": "Pending authorization",
+        "held": "Held on card",
+        "applied": "Applied to bill",
+        "refunded": "Refunded",
+        "partial_refunded": "Partially refunded",
+        "partial_refundedWithAmount": "Partially refunded ({{refunded}} returned)",
+        "forfeited": "Forfeited",
+        "uncollectable": "Hold expired"
+      }
+    },
     "call": "Call {{venue}}",
     "cancel": "Cancel Reservation",
     "cancelled": "This reservation has been cancelled.",
@@ -2042,7 +2212,21 @@
     "notFoundDescription": "We couldn't find this proposal. Check the link you were sent, or ask the venue to send it again.",
     "errorHeading": "Something went wrong",
     "errorDescription": "We couldn't load this proposal. Check your connection and try again.",
-    "retry": "Try again"
+    "retry": "Try again",
+    "payNotice": "Your card will be charged {{amount}} now to confirm your event deposit.",
+    "payDeposit": "Pay {{amount}} deposit",
+    "declineAction": "Decline / Request changes",
+    "declineFormHeading": "Decline or request changes",
+    "declineNoteLabel": "Note for the venue (optional)",
+    "declineNotePlaceholder": "Let the venue know if you need a different time, date, or setup…",
+    "declineCancel": "Cancel",
+    "declineConfirm": "Send response",
+    "declining": "Sending…",
+    "summaryVenue": "Venue",
+    "summaryDate": "Date",
+    "summaryTime": "Time",
+    "summarySeats": "Seats",
+    "summaryDepositPaid": "Deposit paid"
   },
   "invite": {
     "documentTitle": "You're invited — Hospitality",
@@ -2141,7 +2325,35 @@
       "availability": "Do we have a table for 4 at 7 tonight?",
       "walkIn": "Party of 2 just walked in. Where can I seat them?",
       "tonightChanges": "What have we changed for tonight?",
-      "stopOnline": "Stop online bookings for the rest of tonight"
+      "stopOnline": "Stop online bookings for the rest of tonight",
+      "waitlistNext": "Who is next on the waitlist?",
+      "hostMoves": "Anything I should move on the floor tonight?",
+      "timelineGaps": "Where are the tightest gaps on tonight's timeline?",
+      "reservationsUpcoming": "Which reservations arrive in the next hour?",
+      "reservationsDeposits": "Any upcoming bookings missing a deposit?",
+      "guestsVips": "Which VIP guests are coming in tonight?",
+      "guestsLapsing": "Which regular guests haven't visited lately?",
+      "guestsNotes": "Show recent dietary and seating notes for tonight",
+      "menusSoldOut": "Which menu items are 86'd right now?",
+      "menusMarkSoldOut": "Mark an item sold out on tonight's menu",
+      "menusList": "Show our active menus and sections",
+      "menusUpdatePrice": "Update a menu item's price or description",
+      "floorPlansActive": "Which floor plan is active right now?",
+      "floorPlansCapacity": "How many total seats are on this floor plan?",
+      "briefingOverview": "Give me tonight's pre-shift briefing summary"
+    },
+    "context": {
+      "pages": {
+        "host": "Host Stand"
+      },
+      "tableLabel": "Table {{name}}",
+      "focus": {
+        "reservation": "Reservation {{id}}",
+        "floorPlan": "Floor plan {{id}}",
+        "menu": "Menu {{id}}",
+        "table": "Table {{id}}",
+        "waitlistEntry": "Waitlist {{id}}"
+      }
     },
     "actions": {
       "create_reservation": "Book a reservation",
@@ -2283,6 +2495,33 @@
         "busy": "The assistant is busy right now. Wait a minute, then try again.",
         "failed": "I couldn't finish that reply. Try again, or ask for less at once."
       }
+    },
+    "handoff": {
+      "openQueue": "Open shift queue",
+      "defaultReason": "Shift handoff",
+      "defaultSummary": "Handing off this active chat thread to the shift team.",
+      "defaultNextStep": "Review the note and follow up with the guest or floor team.",
+      "queueTitle": "Shift handoffs ({{count}})",
+      "statusOpen": "Open",
+      "statusClaimed": "Claimed",
+      "claim": "Claim",
+      "resolve": "Resolve",
+      "recipientWithRole": "{{name}} ({{role}})",
+      "numberedRole": "{{role}} #{{index}}",
+      "speakerStaff": "Staff",
+      "speakerAssistant": "Assistant",
+      "followUpRequest": "Follow up on: {{request}}",
+      "indicatorRegion": "Open shift handoffs",
+      "indicatorLabel_one": "{{count}} shift handoff",
+      "indicatorLabel_other": "{{count}} shift handoffs",
+      "indicatorDetail": "{{recipient}}: {{detail}}",
+      "openChat": "Open chat"
+    },
+    "undo": {
+      "failed": "Couldn't undo that change. Try again.",
+      "expired": "The time to undo this change has passed.",
+      "alreadyUndone": "That change was already undone.",
+      "notUndoable": "This change can't be undone from chat."
     }
   },
   "availabilitySpecial": {
@@ -3835,6 +4074,46 @@
       "pacingMinutesDefault": "Seating interval",
       "pacingMinutesHint": "Leave empty to use your seating interval."
     },
+    "depositPolicy": {
+      "title": "Deposits & No-Show Protection",
+      "description": "Require a card hold to reduce no-shows and late cancellations.",
+      "enableLabel": "Require a deposit for online bookings",
+      "presetsLabel": "Quick presets",
+      "presets": {
+        "noDeposit": "No Deposit",
+        "noDepositSummary": "Book without a card",
+        "standardPeak": "Standard Peak Protection",
+        "standardPeakSummary": "{{amount}}/person · 24h free cancel · 50% late · 100% no-show",
+        "flatHold": "Flat Table Hold",
+        "flatHoldSummary": "{{amount}} flat · 24h free cancel · 100% late & no-show"
+      },
+      "depositType": "Deposit type",
+      "typePerPerson": "Per person",
+      "typeFlat": "Flat per booking",
+      "amount": "Deposit amount ({{currency}})",
+      "amountHint": "Minimum {{min}} when deposits are enabled.",
+      "freeCancellationHours": "Free cancellation window (hours before)",
+      "freeCancellationHoursHint": "0 to 168 hours before the reservation.",
+      "lateCancellationFeePercent": "Late cancellation fee (%)",
+      "lateCancellationFeePercentHint": "Percentage of the deposit kept if cancelled after the free window (0–100%).",
+      "noShowFeePercent": "No-show fee (%)",
+      "noShowFeePercentHint": "Percentage of the deposit kept if the party does not arrive (0–100%).",
+      "invalid": {
+        "amount": "Enter at least {{min}} when deposits are enabled.",
+        "freeCancellationHours": "Use a whole number of hours from 0 to 168.",
+        "lateCancellationFeePercent": "Use a whole number from 0 to 100.",
+        "noShowFeePercent": "Use a whole number from 0 to 100."
+      },
+      "previewHeading": "What guests will see",
+      "previewDisabled": "No deposit required. Guests can book online without entering a card.",
+      "previewPerPerson": "A {{amount}} per-person deposit hold is required to book. Free cancellation up to {{hours}} hours before; {{latePercent}}% fee for late cancellations; {{noShowPercent}}% fee for no-shows.",
+      "previewFlat": "A {{amount}} flat deposit hold is required to book. Free cancellation up to {{hours}} hours before; {{latePercent}}% fee for late cancellations; {{noShowPercent}}% fee for no-shows.",
+      "previewPerPersonNoFree": "A {{amount}} per-person deposit hold is required to book. {{latePercent}}% fee for cancellations; {{noShowPercent}}% fee for no-shows.",
+      "previewFlatNoFree": "A {{amount}} flat deposit hold is required to book. {{latePercent}}% fee for cancellations; {{noShowPercent}}% fee for no-shows.",
+      "save": "Save deposit policy",
+      "saved": "Deposit policy saved",
+      "saveError": "Couldn't save deposit policy"
+    },
     "holidayNudge": {
       "line": "{{name}} is {{date}} and isn't planned yet.",
       "plan": "Plan holidays"
@@ -4503,6 +4782,35 @@
     "title": "Tonight's Service",
     "description": "Service briefing for your team",
     "loading": "Loading tonight's briefing…",
+    "nudges": {
+      "title": "Before service",
+      "quiet": "Nothing needs a heads-up before service.",
+      "dismiss": "Dismiss",
+      "dismissLabel": "Dismiss {{signal}}",
+      "hidden": "{{signal}} heads-ups are hidden after repeated dismissals.",
+      "reenable": "Show {{signal}} again",
+      "signal": {
+        "overbooking": "overbooking",
+        "vip_arrivals": "VIP arrivals",
+        "eighty_sixed_items": "86'd items"
+      },
+      "message": {
+        "overbooking_one": "{{count}} cover over your pacing cap",
+        "overbooking_other": "{{count}} covers over your pacing cap",
+        "vip_arrivals_one": "{{count}} VIP guest arriving",
+        "vip_arrivals_other": "{{count}} VIP guests arriving",
+        "eighty_sixed_items_one": "{{count}} menu item is 86'd",
+        "eighty_sixed_items_other": "{{count}} menu items are 86'd"
+      },
+      "action": {
+        "pause_online_booking": "Pause online booking",
+        "view_vip_arrivals": "View VIP arrivals",
+        "open_menu_items": "Review 86'd items"
+      },
+      "indicatorRegion": "Pre-service heads-up",
+      "indicatorBadge_one": "Before service · {{count}}",
+      "indicatorBadge_other": "Before service · {{count}}"
+    },
     "guest": "Guest",
     "covers_one": "{{count}} cover",
     "covers_other": "{{count}} covers",
@@ -4547,6 +4855,24 @@
     "tableTurns": "Table turns",
     "noShows": "No-shows",
     "turnedAway": "Turned away",
+    "attribution": {
+      "title": "Booking channels & direct revenue",
+      "directCovers": "Direct covers",
+      "directDepositRevenue": "Direct deposit revenue",
+      "channelListLabel": "Covers by booking channel",
+      "coversCount_one": "{{count}} cover",
+      "coversCount_other": "{{count}} covers"
+    },
+    "channels": {
+      "direct": "Direct link",
+      "embed": "Website embed",
+      "qr": "QR code",
+      "waitlist_backfill": "Waitlist backfill",
+      "win_back": "Win-back",
+      "regulars_club": "Regulars Club",
+      "event_proposal": "Event proposal",
+      "staff": "Staff & walk-in"
+    },
     "empty": {
       "heading": "No seatings were completed on {{date}}.",
       "description": "Pick another service date to look back."
@@ -4620,20 +4946,15 @@
     "description": "Manage your account settings and preferences",
     "saved": "Settings saved",
     "loadError": "Couldn't load settings.",
-    "partySize_one": "{{count}} guest",
-    "partySize_other": "{{count}} guests",
+    "sections": {
+      "personal": "Personal preferences",
+      "venue": "Venue settings"
+    },
     "theme": {
       "label": "Theme",
       "system": "System",
       "light": "Light",
       "dark": "Dark"
-    },
-    "duration": {
-      "m30": "30 minutes",
-      "m45": "45 minutes",
-      "m60": "1 hour",
-      "m90": "1.5 hours",
-      "m120": "2 hours"
     },
     "appearance": {
       "title": "Appearance",
@@ -4646,24 +4967,6 @@
       "emailHint": "Receive important updates and alerts via email",
       "marketing": "Marketing emails",
       "marketingHint": "Receive news, updates, and promotional content"
-    },
-    "defaults": {
-      "title": "Venue Defaults",
-      "description": "Set default values for new reservations. These are stored locally on this device.",
-      "duration": "Default reservation duration",
-      "partySize": "Default party size",
-      "autoConfirm": "Auto-confirm reservations",
-      "autoConfirmHint": "Automatically confirm new reservations without manual review"
-    },
-    "privacy": {
-      "title": "Data & Privacy",
-      "description": "Manage your data and account privacy settings.",
-      "exportTitle": "Export my data",
-      "exportHint": "Download a copy of all your data",
-      "export": "Export",
-      "deleteTitle": "Delete my account",
-      "deleteHint": "Contact support to delete your account",
-      "delete": "Delete"
     },
     "venue": {
       "title": "Venue",
@@ -4694,6 +4997,12 @@
       "label": "Let guests choose their table",
       "hint": "Off by default. When on, guests booking online can pick a table on your floor plan, or leave it to you. Tag tables with seat features in the floor plan editor.",
       "saved": "Guest table choice saved."
+    },
+    "guestBot": {
+      "title": "Guest Concierge",
+      "label": "Enable Guest Concierge",
+      "hint": "Read-only slots, menu, and public FAQs.",
+      "saved": "Saved."
     },
     "tonightNote": {
       "title": "Tonight Note",
@@ -4784,6 +5093,85 @@
       "copyFailed": "Couldn't copy. Select the token and copy it by hand.",
       "done": "Done",
       "limitReached": "You have reached the limit of active tokens. Revoke one to create another."
+    },
+    "memory": {
+      "title": "Chat memory",
+      "description": "Notes the assistant remembers for you at this venue. Turn on Incognito in chat to pause memory and history for a session.",
+      "empty": "No saved memory notes yet.",
+      "addLabel": "Add a memory note",
+      "add": "Save note",
+      "editLabel": "Edit memory note",
+      "edit": "Edit",
+      "save": "Save",
+      "cancel": "Cancel",
+      "delete": "Delete",
+      "deleteTitle": "Delete memory note?",
+      "deleteDescription": "The assistant will no longer use this note in future chats."
+    },
+    "knowledge": {
+      "title": "Venue knowledge base",
+      "description": "Shared policies, FAQs, menu notes, and shift playbooks for this venue. Entries marked Guest-visible may be shared with guests; Staff-only entries stay internal.",
+      "empty": "No venue knowledge entries yet.",
+      "titleLabel": "Entry title",
+      "contentLabel": "Details",
+      "editTitleLabel": "Edit title",
+      "editContentLabel": "Edit details",
+      "categoryLabel": "Category",
+      "audienceLabel": "Visibility",
+      "pinToggleLabel": "Pin entry",
+      "pinnedBadge": "Pinned",
+      "pin": "Pin",
+      "unpin": "Unpin",
+      "add": "Add entry",
+      "edit": "Edit",
+      "save": "Save",
+      "cancel": "Cancel",
+      "delete": "Delete",
+      "deleteTitle": "Delete knowledge entry?",
+      "deleteDescription": "Staff and the assistant will no longer see this entry.",
+      "categories": {
+        "policy": "Policy",
+        "faq": "FAQ",
+        "menu_note": "Menu note",
+        "playbook": "Playbook"
+      },
+      "audiences": {
+        "guest_public": "Guest-visible",
+        "staff_only": "Staff-only"
+      }
+    },
+    "autonomy": {
+      "title": "Assistant autonomy",
+      "description": "Choose how far the chat assistant can go for each kind of task at this venue.",
+      "autonomousDisabledReason": "Autonomous execution is not enabled yet.",
+      "levels": {
+        "observe": "Observe",
+        "propose": "Propose",
+        "confirm": "Confirm",
+        "autonomous": "Autonomous"
+      },
+      "tasks": {
+        "reservations": {
+          "label": "Reservations",
+          "hint": "Bookings, seating, tables, and waitlist"
+        },
+        "availability": {
+          "label": "Availability",
+          "hint": "Hours, closures, pauses, and pacing"
+        },
+        "menus": {
+          "label": "Menus",
+          "hint": "Menu items, prices, and sold-out status"
+        },
+        "guests": {
+          "label": "Guests",
+          "hint": "Guest profiles, notes, and win-back messages"
+        },
+        "settings": {
+          "label": "Venue settings",
+          "hint": "Booking rules and venue profile"
+        }
+      }
     }
   },
   "admin": {
@@ -4831,12 +5219,24 @@
   },
   "widgetDemo": {
     "title": "Booking Widget",
-    "loading": "Preview the embeddable booking widget",
-    "description": "A design preview of the embeddable booking widget. Embedding it on your own site is coming soon.",
-    "comingSoon": "Coming soon",
-    "banner": "Preview only — the embeddable booking widget is not live yet. Everything on this page is a design preview of what is coming; it cannot be added to your website today.",
+    "loading": "Loading your direct booking kit…",
+    "description": "Share your direct booking page, print a table-tent QR code, or embed reservations on your website.",
     "loadError": "Couldn't load venues.",
     "noVenues": "No venues found. Create a venue in the onboarding flow first.",
+    "share": {
+      "title": "Direct Booking & Share Kit",
+      "liveBadge": "Live",
+      "linkHeading": "Public booking link",
+      "linkDescription": "Link guests directly to your commission-free booking page from social bios, Google, or email.",
+      "copyLink": "Copy link",
+      "linkCopied": "Link copied to clipboard.",
+      "copyFailed": "Couldn't copy automatically. Select the text and copy it.",
+      "openPage": "Open public page",
+      "qrAlt": "Booking QR code for {{venue}}",
+      "qrHint": "Scan to book — ready for table tents and windows.",
+      "qrFailed": "Couldn't generate QR code.",
+      "downloadQr": "Download QR (SVG)"
+    },
     "device": {
       "desktop": "Desktop",
       "tablet": "Tablet",
@@ -4844,33 +5244,18 @@
       "fullWidth": "Full width"
     },
     "preview": {
-      "title": "Widget Preview",
-      "badge": "Preview",
-      "note": "This is how the widget looks and behaves for guests. Embedding it on your own site is coming soon."
+      "title": "Branded Live Preview",
+      "badge": "Live",
+      "note": "This live preview applies your venue's Brand Match theme and checks real-time availability."
     },
     "embed": {
       "title": "Embed Code",
-      "alert": "Embedding the booking widget is coming soon. The snippet below is an example of what you will add to your site once the widget launches — it is not functional yet.",
-      "example": "Example snippet (not functional yet)",
-      "note": "The embeddable widget will allow guests to book directly from your website. Styles will be self-contained and will not conflict with your existing CSS."
-    },
-    "features": {
-      "title": "Widget Features",
-      "availability": {
-        "title": "Real-time Availability",
-        "description": "Shows only available time slots based on current reservations and capacity.",
-        "badge": "Core"
-      },
-      "hold": {
-        "title": "10-Minute Hold",
-        "description": "Selected times are held for 10 minutes while guests complete their booking.",
-        "badge": "Smart"
-      },
-      "confirmation": {
-        "title": "Instant Confirmation",
-        "description": "Guests receive immediate confirmation with their reservation details.",
-        "badge": "UX"
-      }
+      "buttonLabel": "HTML booking button snippet",
+      "buttonText": "Reserve at {{venue}}",
+      "buttonTextFallback": "Reserve a Table",
+      "copy": "Copy embed code",
+      "copied": "Embed code copied to clipboard.",
+      "note": "Paste this self-contained button into Squarespace, Wix, WordPress, or any webpage to open your branded booking page in a new tab."
     }
   },
   "menus": {
@@ -5482,7 +5867,21 @@
       "budget": "Budget",
       "notes": "Notes",
       "received": "Received",
-      "none": "Not given"
+      "none": "Not given",
+      "timeWindow": "Time window",
+      "decline": "Decline",
+      "declineDialogTitle": "Decline event request",
+      "declineDialogDescription": "Decline the event request from {{guest}}? Any open proposals and table holds will be closed.",
+      "declineCancel": "Cancel",
+      "declineConfirm": "Decline request",
+      "declining": "Declining…",
+      "proposalsHeading": "Proposals",
+      "proposalSeats_one": "{{count}} seat",
+      "proposalSeats_other": "{{count}} seats",
+      "proposalPricePerHead": "{{amount}} / guest",
+      "proposalMinimumSpend": "{{amount}} min. spend",
+      "proposalDeposit": "{{amount}} deposit",
+      "guestDeclineNote": "Guest note: {{note}}"
     },
     "proposal": {
       "title": "Build proposal",
@@ -5497,9 +5896,39 @@
       "send": "Send proposal",
       "saved": "Draft saved.",
       "link": "Proposal link",
-      "linkNote": "Copy this link now. It is shown once and cannot be retrieved later."
+      "linkNote": "Copy this link now. It is shown once and cannot be retrieved later.",
+      "startTime": "Start time",
+      "endTime": "End time",
+      "startTimeRequired": "Enter a start time when setting an end time.",
+      "endTimeAfterStart": "End time must be after start time.",
+      "copyLink": "Copy link",
+      "copied": "Copied",
+      "status": {
+        "DRAFT": "Draft",
+        "SENT": "Sent",
+        "ACCEPTED": "Accepted",
+        "DECLINED": "Declined",
+        "EXPIRED": "Expired"
+      },
+      "generateNewLink": "Generate new link",
+      "reissueHint": "Generating a new link replaces the previous one."
     },
-    "buildProposal": "Build proposal"
+    "buildProposal": "Build proposal",
+    "pipeline": {
+      "label": "Events pipeline summary",
+      "new": "New ({{count}})",
+      "proposed": "Proposed ({{count}})",
+      "accepted": "Accepted ({{count}})",
+      "total": "Total pipeline"
+    },
+    "newInquiry": {
+      "button": "+ New Event Inquiry",
+      "title": "New event inquiry",
+      "cancel": "Cancel",
+      "submit": "Add inquiry",
+      "submitting": "Adding…",
+      "partySizeInvalid": "Enter a whole number of guests from 1 to 10,000."
+    }
   },
   "alertTitle": {
     "saveFailed": "Couldn't save",
@@ -5594,6 +6023,8 @@
       "alreadyTexted": "Already texted",
       "gone": "{{name}} is no longer waiting.",
       "failed": "{{name}} was not texted. {{detail}}",
+      "smsNotConfigured": "Text messaging is not set up right now. Let them know in person.",
+      "smsDeliveryFailed": "The text message could not be sent.",
       "texted": "Texted",
       "textedAt": "Texted at {{time}}",
       "countdown": "{{time}} left to claim",
@@ -5621,6 +6052,78 @@
       "seat": "Seat",
       "seatLabel": "Seat {{name}}, party of {{size}}",
       "notSeatable": "{{name}} can't be seated: the reservation is no longer active."
+    },
+    "tableDrawer": {
+      "title": "Table {{table}}",
+      "capacity_one": "Seats {{count}} guest",
+      "capacity_other": "Seats {{count}} guests",
+      "partyHeading": "Active reservation",
+      "guest": "Guest",
+      "partySize": "Party size",
+      "time": "Time",
+      "notesHeading": "Notes & allergies",
+      "noReservation": "No active reservation at this table.",
+      "actionsHeading": "Table actions",
+      "seatWalkIn": "Seat walk-in",
+      "markDirty": "Mark dirty",
+      "markReady": "Mark ready",
+      "markAvailable": "Mark available",
+      "close": "Close",
+      "updateFailedTitle": "Couldn't update table status",
+      "statusUpdated": "{{table}} marked {{status}}."
     }
+  },
+  "suggestedTable": {
+    "heading": "Suggested tables",
+    "forParty": "Suggested for {{name}} ({{size}})",
+    "topPick": "Top pick",
+    "runnerUp": "Runner-up",
+    "selectAria": "{{rank}}: {{table}} — {{reason}}",
+    "reason": {
+      "usualTable": "Guest's usual table",
+      "matchesPreference": "Matches {{preference}} preference",
+      "preferredSection": "In preferred section",
+      "exactFitQuietSection": "Exact fit · quieter section",
+      "exactFitClear": "Exact fit · open after",
+      "exactFitBeforeNext": "Exact fit · free {{minutes}} min before next booking",
+      "exactFit": "Exact fit",
+      "bestFitQuietSection_one": "Smallest fit (+{{count}} seat) · quieter section",
+      "bestFitQuietSection_other": "Smallest fit (+{{count}} seats) · quieter section",
+      "bestFitClear_one": "Smallest fit (+{{count}} seat) · open after",
+      "bestFitClear_other": "Smallest fit (+{{count}} seats) · open after",
+      "bestFitBeforeNext_one": "Smallest fit (+{{count}} seat) · {{minutes}} min before next booking",
+      "bestFitBeforeNext_other": "Smallest fit (+{{count}} seats) · {{minutes}} min before next booking",
+      "bestFit_one": "Smallest fit (+{{count}} seat)",
+      "bestFit_other": "Smallest fit (+{{count}} seats)",
+      "tightTurn": "Tight turn — next booking in {{minutes}} min"
+    }
+  },
+  "commandPalette": {
+    "quickGroup": "Quick commands",
+    "tonightLabel": "Tonight — view service summary",
+    "pauseOnlineLabel": "Pause online {{minutes}} min",
+    "cleanTableLabel": "Clean {{table}} — mark table ready",
+    "eightySixLabel": "86 {{item}} — mark sold out",
+    "noVenue": "Pick a venue first.",
+    "tonightTitle": "Tonight's service",
+    "covers": "Covers",
+    "bookings": "Bookings",
+    "openTables": "Open tables",
+    "waiting": "Waiting",
+    "openBriefing": "Open briefing",
+    "close": "Close",
+    "pauseConfirmTitle": "Pause online bookings",
+    "pauseConfirmBody": "Stop new online bookings for the next {{minutes}} minutes?",
+    "confirm": "Confirm",
+    "cancel": "Cancel",
+    "pausedStatus": "Online booking paused for {{minutes}} min.",
+    "tableCleanedStatus": "Table {{table}} marked ready.",
+    "tableNotFound": "Table {{table}} wasn't found. Check Floor plans or type its exact name or number.",
+    "tableAmbiguous": "More than one table matches {{table}}. Type its exact name or number, or check Floor plans.",
+    "item86Status": "Marked {{item}} sold out.",
+    "itemNotFound": "{{item}} wasn't found on your menus. Check Menus or type the exact item name.",
+    "itemHidden": "{{item}} is hidden on Menus and wasn't changed. Unhide it on Menus first if you want to mark it sold out.",
+    "itemAmbiguous": "More than one menu item matches {{item}}. Update the right one on Menus.",
+    "commandFailed": "Could not run that command. Try again."
   }
 }

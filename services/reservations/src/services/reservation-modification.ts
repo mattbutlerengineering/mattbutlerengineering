@@ -4,11 +4,7 @@ import { refusalDetail } from "./booking-refusal.js";
 import { venueService } from "./venue.js";
 import { prisma } from "./database.js";
 import { moveReservationToHold } from "./move-to-hold.js";
-import {
-  bookingWindow,
-  checkGuestModificationPolicy,
-  isSlotInBookingWindow,
-} from "./slot-rules.js";
+import { checkGuestModificationPolicy } from "./slot-rules.js";
 import type { DepositService } from "./deposit.js";
 import type { GateRejection } from "./assert-bookable.js";
 import type { ReservationEventActor } from "./reservation-events.js";
@@ -145,38 +141,7 @@ async function checkPartySizeDepositGuard(
   return blocked ? PARTY_SIZE_DEPOSIT_BLOCKED_RESULT : null;
 }
 
-const BOOKING_WINDOW_RESULT: ModifyReservationResult = {
-  success: false,
-  status: 422,
-  title: "Outside Booking Window",
-  detail: "The requested time is outside the venue's booking window",
-  code: "BOOKING_WINDOW_VIOLATION",
-};
-
 type ModifyVenue = NonNullable<Awaited<ReturnType<typeof venueService.getById>>>;
-
-/**
- * A guest moving their own booking is bound by the same booking window as
- * availability and hold creation (#6560): not in the past, within the venue's
- * min/max advance. Only a change to the start (startTime or date) is checked,
- * so an unrelated edit to an imminent booking is never blocked by minAdvance.
- * Returns a blocking 422 result, or `null` when the change may proceed.
- */
-function checkBookingWindow(
-  venue: ModifyVenue,
-  reservation: Reservation,
-  changes: ReservationChanges
-): ModifyReservationResult | null {
-  if (changes.startTime === undefined && changes.date === undefined) return null;
-
-  const newStart = new Date(changes.startTime ?? reservation.startTime);
-  // The route's body schema guarantees a date-time; an unparseable value
-  // cannot be placed in the window, so leave it to the conflict check.
-  if (Number.isNaN(newStart.getTime())) return null;
-
-  const window = bookingWindow(venue.settings, new Date(), venue.ianaTimezone);
-  return isSlotInBookingWindow(newStart, window) ? null : BOOKING_WINDOW_RESULT;
-}
 
 const GUEST_POLICY_RESULTS = {
   MODIFICATION_CUTOFF: {
@@ -302,9 +267,7 @@ async function modifyViaHold(
 
   const venue = await venueService.getById(venueId);
   if (venue) {
-    const blocked =
-      checkGuestPolicy(venue, reservation, heldChanges) ??
-      checkBookingWindow(venue, reservation, heldChanges);
+    const blocked = checkGuestPolicy(venue, reservation, heldChanges);
     if (blocked) return blocked;
   }
 
@@ -312,7 +275,7 @@ async function modifyViaHold(
     reservation,
     holdId,
     sessionId,
-    venueId: venueId,
+    venueId,
     notes: changes.specialRequests,
     actor,
   });

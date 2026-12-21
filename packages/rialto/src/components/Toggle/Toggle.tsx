@@ -1,6 +1,6 @@
 import { forwardRef, useId, useRef, type InputHTMLAttributes } from "react";
 import { motion } from "framer-motion";
-import { useMotionPreset } from "../../providers/useMotionPreset";
+import { useMotionPreset, useStaticReducedMotion } from "../../providers/useMotionPreset";
 import { Lock } from "lucide-react";
 import { cn } from "../../utils/class-composer";
 import { useDirection } from "../../hooks/useDirection";
@@ -31,6 +31,7 @@ export const Toggle = forwardRef<HTMLInputElement, ToggleProps>(
     const autoId = useId();
     const id = props.id ?? autoId;
     const motionPreset = useMotionPreset();
+    const useStatic = useStaticReducedMotion(motionPreset.reduced);
     const wrapperRef = useRef<HTMLDivElement>(null);
     const dir = useDirection(wrapperRef);
 
@@ -54,18 +55,29 @@ export const Toggle = forwardRef<HTMLInputElement, ToggleProps>(
             {...inputProps}
             {...props}
           />
-          {/* eslint-disable-next-line jsx-a11y/label-has-associated-control -- visual track label, hidden from AT */}
+          {}
           <label
             htmlFor={id}
             className={styles.track}
             data-checked={checked ?? false}
             aria-hidden="true"
           >
-            <motion.div
-              className={styles.knob}
-              animate={{ x: (checked ?? false) ? (dir === "rtl" ? -20 : 20) : 0 }}
-              transition={motionPreset.spring}
-            />
+            {useStatic ? (
+              <div
+                className={styles.knob}
+                style={
+                  (checked ?? false)
+                    ? { transform: `translateX(${dir === "rtl" ? -20 : 20}px)` }
+                    : undefined
+                }
+              />
+            ) : (
+              <motion.div
+                className={styles.knob}
+                animate={{ x: (checked ?? false) ? (dir === "rtl" ? -20 : 20) : 0 }}
+                transition={motionPreset.spring}
+              />
+            )}
           </label>
           {label && (
             <label htmlFor={id} className={styles.label}>

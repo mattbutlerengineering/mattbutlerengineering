@@ -1,7 +1,12 @@
 import type { AvailabilityConfig, ScheduleAssignment, ScheduleService } from "@mbe/types";
 import { describe, expect, it } from "vitest";
 import { serviceDayInstant } from "./instant.js";
-import { resolveDay, type AvailabilitySnapshot } from "./resolve-day.js";
+import {
+  createDayResolver,
+  resolveDay,
+  resolveDaySummary,
+  type AvailabilitySnapshot,
+} from "./resolve-day.js";
 
 const TZ = "America/Los_Angeles";
 
@@ -232,5 +237,44 @@ describe("resolveDay — DST weekends", () => {
     // 23:00 PST → 02:00 on spring-forward night; 02:00 doesn't exist, so it is null.
     expect(closes).toBeNull();
     expect(opens.toISOString()).toBe("2027-03-14T07:00:00.000Z");
+  });
+
+  it("resolveDaySummary matches resolveDay without explanation across dates", () => {
+    for (const date of ["2027-03-13", "2027-03-14", "2027-03-15"]) {
+      const { explanation: _explanation, ...expected } = resolveDay(late, date);
+      expect(resolveDaySummary(late, date)).toEqual(expected);
+    }
+  });
+
+  it("createDayResolver matches resolveDaySummary across dates", () => {
+    const resolve = createDayResolver(late);
+    for (const date of ["2027-03-13", "2027-03-14", "2027-03-15", "2026-10-31", "2027-03-20"]) {
+      expect(resolve(date)).toEqual(resolveDaySummary(late, date));
+    }
+  });
+
+  it("resolveDay preserves removalResult across stacked schedule and closure layers", () => {
+    const baseline = resolveDay(late, "2027-03-13");
+    const stacked: AvailabilitySnapshot = {
+      timezone: TZ,
+      config: {
+        ...late.config,
+        dateRules: [
+          {
+            id: "close-sat",
+            kind: "closure",
+            targetKind: "venue",
+            startsOn: "2027-03-13",
+            endsOn: "2027-03-13",
+          },
+        ],
+      },
+    };
+    const resolved = resolveDay(stacked, "2027-03-13");
+    expect(resolved.services).toEqual([]);
+    const closureLayer = resolved.explanation.find((l) => l.id === "close-sat");
+    expect(closureLayer?.removalResult.services).toEqual(baseline.services);
+    const scheduleLayer = resolved.explanation.find((l) => l.kind === "schedule");
+    expect(scheduleLayer?.removalResult.scheduleId).toBeNull();
   });
 });

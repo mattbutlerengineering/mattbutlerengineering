@@ -9,10 +9,14 @@ import type { ToolSet } from "ai";
 import { z } from "zod";
 import type { ChatPage } from "./gen-agent-pages.js";
 import { CONVERSATION_TOOL_NAMES } from "./gen-agent-conversation-tools.js";
+import { MEMORY_TOOL_NAMES } from "./gen-agent-memory-tools.js";
+import { KNOWLEDGE_TOOL_NAMES } from "./gen-agent-knowledge-tools.js";
+import { isWriteToolAllowed, type AutonomySettingsMap } from "../services/agent-autonomy-policy.js";
+import { GEN_WRITE_TOOLS } from "./gen-runner.js";
 
 export const LOAD_TOOLS = "load_tools";
 
-/** Always active: reservation read and write, availability, rendering, guest lookup, briefing. */
+/** Always active: reservation read and write (a booking or walk-in opens a form instead), availability, rendering, guest lookup, briefing. */
 export const CORE_TOOL_NAMES: readonly string[] = [
   "check_availability",
   "check_booking_time",
@@ -20,18 +24,28 @@ export const CORE_TOOL_NAMES: readonly string[] = [
   "lookup_reservation",
   "list_today_reservations",
   "get_table_status",
-  "create_reservation",
   "modify_reservation",
   "cancel_reservation",
   "seat_reservation",
-  "seat_walk_in",
   "mark_no_show",
   "update_table_status",
   "search_guests",
+  "get_guest_dossier",
   "get_briefing",
+  "get_tonight_overview",
   "render_component",
   ...CONVERSATION_TOOL_NAMES,
+  ...MEMORY_TOOL_NAMES,
+  ...KNOWLEDGE_TOOL_NAMES,
 ];
+
+/**
+ * Write tools whose staff form `offer_form` opens prefilled (#12620): the model is never offered
+ * them, so no write proposal duplicates the form (#12621). They stay defined only so a Confirm
+ * pressed on a proposal made before this change still runs (ADR-052's two-step write); the
+ * confirmed tool is offered for that one request in `activeToolNames`.
+ */
+export const FORM_COVERED_TOOL_NAMES: readonly string[] = ["create_reservation", "seat_walk_in"];
 
 export const TOOL_GROUP_IDS = [
   "tonight",
@@ -190,6 +204,7 @@ export const TOOL_GROUPS: readonly ToolGroup[] = [
 
 /** The groups each page preloads: what staff are most likely to ask about there. */
 const PAGE_GROUPS: Record<ChatPage, readonly ToolGroupId[]> = {
+  host: ["waitlist"],
   timeline: ["deposits"],
   dashboard: ["insights", "waitlist", "guests"],
   reservations: ["deposits"],
@@ -208,6 +223,12 @@ export interface ToolContext {
   readonly page?: ChatPage | undefined;
   /** The tool the user just pressed Confirm on: its group must be able to run it. */
   readonly confirmedTool?: string | undefined;
+  /** When true, memory-saving tools are withheld from the model (#12055). */
+  readonly incognito?: boolean | undefined;
+  /** Per-task autonomy settings; write tools for observe/propose categories are withheld (#12056). */
+  readonly autonomy?: AutonomySettingsMap | undefined;
+  /** When true, exposes the Tier 2 read-only QuickJS Code Mode tool (`run_venue_query`, #12948). */
+  readonly codeModeEnabled?: boolean | undefined;
 }
 
 /** Groups active from step 1: the page's, plus the confirmed tool's. */
@@ -235,11 +256,22 @@ function loadedGroupIds(steps: readonly StepCalls[]): readonly unknown[] {
 /** The tools to offer on the step that follows `steps`. */
 export function activeToolNames(context: ToolContext, steps: readonly StepCalls[]): string[] {
   const ids = new Set<unknown>([...initialGroupIds(context), ...loadedGroupIds(steps)]);
-  return [
-    ...CORE_TOOL_NAMES,
+  const core = context.incognito
+    ? CORE_TOOL_NAMES.filter((name) => !(MEMORY_TOOL_NAMES as readonly string[]).includes(name))
+    : CORE_TOOL_NAMES;
+  const all = [
+    ...core,
     ...TOOL_GROUPS.filter((g) => ids.has(g.id)).flatMap((g) => g.tools),
+    ...(context.confirmedTool && FORM_COVERED_TOOL_NAMES.includes(context.confirmedTool)
+      ? [context.confirmedTool]
+      : []),
+    ...(context.codeModeEnabled ? ["run_venue_query"] : []),
     LOAD_TOOLS,
   ];
+  if (!context.autonomy) return all;
+  return all.filter(
+    (name) => !GEN_WRITE_TOOLS.has(name) || isWriteToolAllowed(name, context.autonomy)
+  );
 }
 
 export function guidanceFor(ids: readonly ToolGroupId[]): string[] {

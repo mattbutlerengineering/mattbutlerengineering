@@ -191,6 +191,8 @@ describe("dispatcher messaging adapter (send halves moved verbatim)", () => {
       guestFirstName: "John",
       unsubscribed: false,
       venueName: "The Oak Table",
+      venueSlug: null,
+      originHost: null,
       venuePostVisitEmailEnabled: true,
       visitDate: "2030-06-04",
       feedbackUrl: "https://example.com/fb",

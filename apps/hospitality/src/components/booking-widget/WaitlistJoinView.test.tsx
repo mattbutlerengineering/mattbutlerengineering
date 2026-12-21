@@ -2,6 +2,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { ApiClientError } from "@mbe/api-client";
+import { GUEST_NAME_MAX_LENGTH, GUEST_PHONE_MAX_LENGTH } from "@mbe/types";
 import { WaitlistJoinView } from "./WaitlistJoinView.js";
 import { ERROR_COPY } from "../../lib/describe-api-error.js";
 import enUS from "../../i18n/catalogs/en-US.json";
@@ -23,6 +24,7 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
     required,
     ref,
     autoComplete,
+    maxLength,
   }: any) => (
     <div>
       <label>{label}</label>
@@ -34,6 +36,7 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
         onChange={onChange}
         placeholder={placeholder}
         required={required}
+        maxLength={maxLength}
         data-testid={`input-${label?.toLowerCase().replace(/\s/g, "-")}`}
         aria-invalid={Boolean(error)}
       />
@@ -59,6 +62,7 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
 const mockApi = {
   publicVenue: {
     joinWaitlist: vi.fn(),
+    createSlotAlert: vi.fn(),
   },
 };
 
@@ -205,6 +209,16 @@ describe("WaitlistJoinView", () => {
     );
   });
 
+  it("caps name and phone input length to what the server's waitlist schema accepts (#9996 class)", () => {
+    render(<WaitlistJoinView {...DEFAULT_PROPS} />);
+    expect((screen.getByTestId("input-name") as HTMLInputElement).maxLength).toBe(
+      GUEST_NAME_MAX_LENGTH
+    );
+    expect((screen.getByTestId("input-phone") as HTMLInputElement).maxLength).toBe(
+      GUEST_PHONE_MAX_LENGTH
+    );
+  });
+
   it("calls onBack when back button is clicked", () => {
     const onBack = vi.fn();
     render(<WaitlistJoinView {...DEFAULT_PROPS} onBack={onBack} />);
@@ -280,5 +294,94 @@ describe("WaitlistJoinView", () => {
     });
 
     resolveJoin({ position: 1, estimatedWaitMinutes: 15 });
+  });
+
+  describe("future-date Notify Me slot alert flow (#12877)", () => {
+    const FUTURE_PROPS = {
+      ...DEFAULT_PROPS,
+      requestedDate: "2099-07-18",
+      venueTimezone: "UTC",
+    };
+
+    it("renders 'Notify me if a table opens' with time window selector and never calls walk-in joinWaitlist", async () => {
+      const onSlotAlertCreated = vi.fn();
+      const created = {
+        id: "alert-1",
+        date: "2099-07-18",
+        windowStartMin: 17 * 60,
+        windowEndMin: 19 * 60,
+        partySize: 2,
+        status: "WAITING" as const,
+        createdAt: "2026-12-20T00:00:00.000Z",
+      };
+      mockApi.publicVenue.createSlotAlert.mockResolvedValueOnce(created);
+
+      render(<WaitlistJoinView {...FUTURE_PROPS} onSlotAlertCreated={onSlotAlertCreated} />);
+
+      expect(screen.getByRole("heading", { name: "Notify me if a table opens" })).toBeDefined();
+      expect(screen.queryByText("Join Waitlist")).toBeNull();
+
+      fireEvent.change(screen.getByLabelText("Preferred time window"), {
+        target: { value: "early" },
+      });
+      fireEvent.change(screen.getByTestId("input-name"), { target: { value: "Alex Rivera" } });
+      fireEvent.change(screen.getByTestId("input-email"), {
+        target: { value: "alex@example.com" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Notify me if a table opens" }));
+
+      await waitFor(() => {
+        expect(onSlotAlertCreated).toHaveBeenCalledWith(created);
+      });
+      expect(mockApi.publicVenue.createSlotAlert).toHaveBeenCalledWith("test-venue", {
+        date: "2099-07-18",
+        windowStartMin: 1020,
+        windowEndMin: 1140,
+        partySize: 2,
+        guestName: "Alex Rivera",
+        guestEmail: "alex@example.com",
+      });
+      expect(mockApi.publicVenue.joinWaitlist).not.toHaveBeenCalled();
+    });
+
+    it("allows submitting a future-date alert with phone only and shows inline confirmation if no callback", async () => {
+      mockApi.publicVenue.createSlotAlert.mockResolvedValueOnce({
+        id: "alert-2",
+        date: "2099-07-18",
+        windowStartMin: 1140,
+        windowEndMin: 1260,
+        partySize: 2,
+        status: "WAITING",
+        createdAt: "2026-12-20T00:00:00.000Z",
+      });
+
+      render(<WaitlistJoinView {...FUTURE_PROPS} />);
+      fireEvent.change(screen.getByTestId("input-name"), { target: { value: "Alex Rivera" } });
+      fireEvent.change(screen.getByTestId("input-phone-(optional)"), {
+        target: { value: "+15551234567" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Notify me if a table opens" }));
+
+      await waitFor(() => {
+        expect(screen.getByText("You're on the alert list")).toBeDefined();
+      });
+      expect(mockApi.publicVenue.createSlotAlert).toHaveBeenCalledWith("test-venue", {
+        date: "2099-07-18",
+        windowStartMin: 1140,
+        windowEndMin: 1260,
+        partySize: 2,
+        guestName: "Alex Rivera",
+        guestPhone: "+15551234567",
+      });
+    });
+
+    it("requires at least email or phone before submitting a future-date alert", () => {
+      render(<WaitlistJoinView {...FUTURE_PROPS} />);
+      fireEvent.change(screen.getByTestId("input-name"), { target: { value: "Alex Rivera" } });
+      fireEvent.click(screen.getByRole("button", { name: "Notify me if a table opens" }));
+
+      expect(screen.getByTestId("input-error")).toBeDefined();
+      expect(mockApi.publicVenue.createSlotAlert).not.toHaveBeenCalled();
+    });
   });
 });

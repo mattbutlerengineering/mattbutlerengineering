@@ -41,20 +41,12 @@ const PAGES = [
 ] as const;
 
 describe.each(PAGES)("$name page", ({ name, Page }) => {
-  it("renders its title as the single h1", () => {
+  it("renders its single h1 and required documentation sections", () => {
     render(<Page />);
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
     expect(screen.getByRole("heading", { level: 1, name })).toBeInTheDocument();
-  });
-
-  it("has Best practices and Anti-patterns sections", () => {
-    render(<Page />);
     expect(screen.getByText("Best practices")).toBeInTheDocument();
     expect(screen.getByText("Anti-patterns")).toBeInTheDocument();
-  });
-
-  it("has an Accessibility section", () => {
-    render(<Page />);
     expect(screen.getByText("Accessibility")).toBeInTheDocument();
   });
 });

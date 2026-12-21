@@ -1,5 +1,6 @@
 /** The dashboard pages the chat can be opened on, and what each one shows staff. */
 export const CHAT_PAGES = {
+  host: "Host stand page (live floor plan, waitlist and incoming arrivals)",
   timeline: "Timeline page (the day's bookings on the floor, table by table)",
   dashboard: "Dashboard page (today's covers, waitlist and lapsing guests)",
   reservations: "Reservations page (the booking list)",

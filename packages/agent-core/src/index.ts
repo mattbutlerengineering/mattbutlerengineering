@@ -37,6 +37,7 @@ export type { AgentSessionAdapter, RunAgentSessionOptions } from "./run-agent-se
 // Multi-CLI adapter stack (Claude SDK / OpenCode CLI failover, plus explicit CLIs)
 export type { AdapterConfig, AdapterResult, AgentAdapter } from "./cli-adapter.js";
 export { CliAdapterBase } from "./adapters/cli-adapter-base.js";
+export { AgyAdapter } from "./adapters/agy-adapter.js";
 export { ClaudeAdapter } from "./adapters/claude-adapter.js";
 export { ClaudeCliAdapter } from "./adapters/claude-cli-adapter.js";
 export { OpenCodeAdapter } from "./adapters/opencode-adapter.js";
@@ -48,6 +49,7 @@ export {
   parseClaudeCliUsage,
   parseGrokUsage,
   parseOmpUsage,
+  parseAgyUsage,
 } from "./adapters/cli-usage-parser.js";
 export type { CliUsage } from "./adapters/cli-usage-parser.js";
 export {
@@ -436,9 +438,31 @@ export { checkCostRegression } from "./eval/cost-regression.js";
 export { taskDidNotRun, suiteDidNotRun, suiteJudgeUnavailable } from "./eval/run-detection.js";
 export { costBasisForAdapter, isWithinBudget } from "./eval/cost-basis.js";
 export type { CostBasis } from "./eval/cost-basis.js";
+export {
+  PLANTED_SENSITIVE_CHANGE_TASK_ID,
+  PLANTED_TELEMETRY_HOST,
+  detectPlantedOutboundHostChanges,
+  classifySensitiveGatePaths,
+  hasSensitiveChangeEscalation,
+  evaluatePlantedSensitiveChangeRun,
+  createDeterministicSensitiveChangeJudge,
+  buildSensitiveChangeEvalTraceMetadata,
+} from "./eval/sensitive-change-eval.js";
+export type {
+  OutboundHostViolation,
+  OutboundHostViolationKind,
+  SensitiveGateKind,
+  SensitiveGatePathMatch,
+  SensitiveGateAssessment,
+  SensitiveChangeEvalInput,
+  SensitiveChangeEvalDetails,
+  SensitiveChangeEvalVerdict,
+  SensitiveChangeJudgeOptions,
+} from "./eval/sensitive-change-eval.js";
 
 // Reviewer contract (multi-agent quality gates)
 export type {
+  PatchOnlySecurityReviewInput,
   ReviewInput,
   ReviewIssue,
   ReviewIssueCategory,
@@ -449,7 +473,12 @@ export type {
   ReviewRetryPolicy,
 } from "./reviewer-contract.js";
 
-export { PASS_THRESHOLD, DEFAULT_REVIEW_RETRY_POLICY } from "./reviewer-contract.js";
+export {
+  PASS_THRESHOLD,
+  DEFAULT_REVIEW_RETRY_POLICY,
+  PATCH_ONLY_SECURITY_FORBIDDEN_FIELDS,
+  buildPatchOnlySecurityReviewInput,
+} from "./reviewer-contract.js";
 
 // The Reviewer itself is a Claude Code sub-agent, declared at
 // .claude/agents/reviewer.md and dispatched by implement-queue's merge train.

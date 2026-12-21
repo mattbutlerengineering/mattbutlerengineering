@@ -3,17 +3,19 @@ import { test, expect } from "./fixtures.js";
 // The submit is mocked at the API boundary (`mockApi` in api-mocks.ts):
 // nothing here can send a real Sentry event.
 test.describe("In-app feedback", () => {
-  test("a signed-in user sends feedback and sees the thanks message", async ({ mockedPage }) => {
+  test("a signed-in user sends feedback and sees the thanks message", async ({
+    directEntryPage,
+  }) => {
     let submitted: Record<string, unknown> | undefined;
-    await mockedPage.route("**/api/gen/feedback", async (route) => {
+    await directEntryPage.route("**/api/gen/feedback", async (route) => {
       submitted = route.request().postDataJSON() as Record<string, unknown>;
       await route.fallback();
     });
 
-    await mockedPage.goto("timeline");
-    await mockedPage.getByRole("button", { name: "Send feedback" }).click();
+    await directEntryPage.goto("timeline");
+    await directEntryPage.getByRole("button", { name: "Send feedback" }).click();
 
-    const dialog = mockedPage.getByRole("dialog");
+    const dialog = directEntryPage.getByRole("dialog");
     await expect(dialog).toBeVisible();
 
     await dialog.getByRole("radio", { name: "Idea" }).click();
@@ -31,8 +33,8 @@ test.describe("In-app feedback", () => {
     await expect(dialog).toBeHidden();
   });
 
-  test("a failed send keeps the draft and offers a retry", async ({ mockedPage }) => {
-    await mockedPage.route("**/api/gen/feedback", (route) =>
+  test("a failed send keeps the draft and offers a retry", async ({ directEntryPage }) => {
+    await directEntryPage.route("**/api/gen/feedback", (route) =>
       route.fulfill({
         status: 502,
         contentType: "application/problem+json",
@@ -45,9 +47,9 @@ test.describe("In-app feedback", () => {
       })
     );
 
-    await mockedPage.goto("timeline");
-    await mockedPage.getByRole("button", { name: "Send feedback" }).click();
-    const dialog = mockedPage.getByRole("dialog");
+    await directEntryPage.goto("timeline");
+    await directEntryPage.getByRole("button", { name: "Send feedback" }).click();
+    const dialog = directEntryPage.getByRole("dialog");
     await dialog.getByLabel(/Your message/).fill("The seat button does nothing.");
     await dialog.getByRole("button", { name: "Send", exact: true }).click();
 
@@ -57,9 +59,9 @@ test.describe("In-app feedback", () => {
   });
 
   test("the control is hidden when the server reports feedback unavailable", async ({
-    mockedPage,
+    directEntryPage,
   }) => {
-    await mockedPage.route("**/api/gen/feedback/status", (route) =>
+    await directEntryPage.route("**/api/gen/feedback/status", (route) =>
       route.fulfill({
         status: 200,
         contentType: "application/json",
@@ -68,10 +70,10 @@ test.describe("In-app feedback", () => {
     );
 
     // Wait for the probe to answer: before it does the control is also absent.
-    const probed = mockedPage.waitForResponse("**/api/gen/feedback/status");
-    await mockedPage.goto("timeline");
+    const probed = directEntryPage.waitForResponse("**/api/gen/feedback/status");
+    await directEntryPage.goto("timeline");
     await probed;
-    await expect(mockedPage.getByTestId("dashboard-layout")).toBeVisible();
-    await expect(mockedPage.getByRole("button", { name: "Send feedback" })).toHaveCount(0);
+    await expect(directEntryPage.getByTestId("dashboard-layout")).toBeVisible();
+    await expect(directEntryPage.getByRole("button", { name: "Send feedback" })).toHaveCount(0);
   });
 });

@@ -10,6 +10,30 @@ describe("defineVitestConfig (react preset)", () => {
     expect(config.test?.environment).toBe("jsdom");
   });
 
+  it("defaults testTimeout to 15000 and propagates it into domInclude split projects", () => {
+    const unsplit = defineVitestConfig({
+      coverage: { include: ["src/**/*.tsx"], exclude: [], thresholds: { lines: 70 } },
+    });
+    expect(unsplit.test?.testTimeout).toBe(15000);
+
+    const overridden = defineVitestConfig({
+      coverage: { include: ["src/**/*.tsx"], exclude: [], thresholds: { lines: 70 } },
+      extend: { test: { testTimeout: 30000 } },
+    });
+    expect(overridden.test?.testTimeout).toBe(30000);
+
+    const splitDefault = defineVitestConfig({
+      include: ["src/**/*.test.{ts,tsx}"],
+      domInclude: ["src/**/*.test.tsx"],
+      coverage: { include: ["src/**/*.tsx"], exclude: [], thresholds: { lines: 70 } },
+    });
+    for (const entry of splitDefault.test?.projects ?? []) {
+      if (typeof entry === "object" && "test" in entry) {
+        expect(entry.test?.testTimeout).toBe(15000);
+      }
+    }
+  });
+
   it("includes the react plugin", () => {
     const config = defineVitestConfig({
       coverage: { include: ["src/**/*.tsx"], exclude: [], thresholds: { lines: 70 } },

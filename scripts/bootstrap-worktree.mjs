@@ -14,7 +14,15 @@
  * here.
  */
 
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  symlinkSync,
+} from "node:fs";
 import { execFileSync, spawnSync } from "node:child_process";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -40,6 +48,31 @@ function resolvesUnderDist(value) {
 }
 
 /**
+ * Collects concrete relative `dist/...` entrypoint paths declared by a
+ * package.json's `main`, `module`, `types`, and nested `exports` fields.
+ * Wildcard patterns (containing `*`) and non-`dist/` paths are skipped;
+ * leading `./` is stripped and results are deduplicated in declaration order.
+ */
+export function distEntrypointPaths(json) {
+  if (!json || typeof json !== "object") return [];
+  const seen = new Set();
+  const collect = (value) => {
+    if (typeof value === "string") {
+      const normalized = value.replace(/^\.\//, "");
+      if (normalized.startsWith("dist/") && !normalized.includes("*")) {
+        seen.add(normalized);
+      }
+      return;
+    }
+    if (value && typeof value === "object") {
+      for (const child of Object.values(value)) collect(child);
+    }
+  };
+  for (const key of DIST_ENTRYPOINT_KEYS) collect(json[key]);
+  return [...seen];
+}
+
+/**
  * Pure filter over parsed workspace package.json descriptors
  * (`{ name, dir, json }`) → the subset that consume their own `dist/`
  * build output via main/module/types/exports. Returns `{ name, dir }`.
@@ -51,6 +84,72 @@ export function distConsumedPackages(workspacePkgs) {
   return workspacePkgs
     .filter(({ json }) => DIST_ENTRYPOINT_KEYS.some((key) => resolvesUnderDist(json?.[key])))
     .map(({ name, dir }) => ({ name, dir }));
+}
+
+const DEP_FIELDS = ["dependencies", "devDependencies", "peerDependencies"];
+
+/**
+ * Pure filter: given all workspace packages and one or more target package
+ * names, returns the subset of `distConsumedPackages` in the transitive
+ * workspace dependency closure of those targets (inclusive).
+ *
+ * Fails closed: if `targets` is empty, returns all dist-consumed packages;
+ * if any target name is not found in `workspacePkgs`, returns all
+ * dist-consumed packages so a typo or renamed package never leaves a consumer
+ * missing its dist.
+ */
+export function filterDistPackagesForTargets(workspacePkgs, targets = []) {
+  const allDist = distConsumedPackages(workspacePkgs);
+  if (!Array.isArray(targets) || targets.length === 0) return allDist;
+
+  const byName = new Map(workspacePkgs.map((pkg) => [pkg.name, pkg]));
+  if (targets.some((name) => !byName.has(name))) return allDist;
+
+  const closure = new Set();
+  const queue = [...targets];
+  while (queue.length > 0) {
+    const current = queue.pop();
+    if (closure.has(current)) continue;
+    closure.add(current);
+    const pkg = byName.get(current);
+    if (!pkg?.json) continue;
+    for (const field of DEP_FIELDS) {
+      const deps = pkg.json[field];
+      if (!deps || typeof deps !== "object") continue;
+      for (const depName of Object.keys(deps)) {
+        if (byName.has(depName) && !closure.has(depName)) {
+          queue.push(depName);
+        }
+      }
+    }
+  }
+  return allDist.filter(({ name }) => closure.has(name));
+}
+
+/**
+ * Parse CLI flags for bootstrap-worktree.
+ * Supports `--check` and repeatable `--filter <pkg>` / `--filter=<pkg1>,<pkg2>`.
+ */
+export function parseBootstrapArgs(argv = []) {
+  let checkOnly = false;
+  const filters = [];
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    if (arg === "--check") {
+      checkOnly = true;
+    } else if (arg === "--filter" && argv[i + 1]) {
+      for (const item of argv[++i].split(",")) {
+        const trimmed = item.trim();
+        if (trimmed) filters.push(trimmed);
+      }
+    } else if (arg.startsWith("--filter=")) {
+      for (const item of arg.slice("--filter=".length).split(",")) {
+        const trimmed = item.trim();
+        if (trimmed) filters.push(trimmed);
+      }
+    }
+  }
+  return { checkOnly, filters };
 }
 
 /**
@@ -129,20 +228,28 @@ export function listWorkspacePackagesProbe(repoRoot = REPO_ROOT) {
 /**
  * Names of dist-consuming workspace packages whose `dist/` directory is
  * missing — the `missingDists` input `decideBootstrapSteps` expects.
+ * When `filters` is non-empty, restricts to the transitive workspace
+ * dependencies of those target package names (failing closed if unknown).
  */
-export function missingDistsProbe(repoRoot = REPO_ROOT) {
-  const consumers = distConsumedPackages(listWorkspacePackagesProbe(repoRoot));
+export function missingDistsProbe(repoRoot = REPO_ROOT, filters = []) {
+  const workspacePkgs = listWorkspacePackagesProbe(repoRoot);
+  const jsonByName = new Map(workspacePkgs.map((pkg) => [pkg.name, pkg.json]));
+  const consumers = filterDistPackagesForTargets(workspacePkgs, filters);
   return consumers
-    .filter(({ dir }) => !existsSync(join(repoRoot, dir, "dist")))
+    .filter(({ name, dir }) => {
+      if (!existsSync(join(repoRoot, dir, "dist"))) return true;
+      const entrypoints = distEntrypointPaths(jsonByName.get(name));
+      return entrypoints.some((entry) => !existsSync(join(repoRoot, dir, entry)));
+    })
     .map(({ name }) => name);
 }
 
 /** Runs the three probes above and decides the bootstrap steps for `repoRoot`. */
-export function probeBootstrapSteps(repoRoot = REPO_ROOT) {
+export function probeBootstrapSteps(repoRoot = REPO_ROOT, filters = []) {
   return decideBootstrapSteps({
     hasNodeModules: hasNodeModulesProbe(repoRoot),
     lockNewer: isLockNewerProbe(repoRoot),
-    missingDists: missingDistsProbe(repoRoot),
+    missingDists: missingDistsProbe(repoRoot, filters),
   });
 }
 
@@ -283,12 +390,58 @@ export function hooksActive(repoRoot = REPO_ROOT) {
   }
 }
 
+/**
+ * Symlink `<worktree>/.turbo/cache` to the main checkout's `.turbo/cache` so
+ * fresh linked worktrees inherit a warm Turborepo cache instead of running cold
+ * builds/lints/typechecks/tests. Content-addressed tarballs in `.turbo/cache`
+ * are safe to share across worktrees, and removing a worktree only removes the
+ * symlink. Returns `true` when it created the symlink; `false` in the main
+ * checkout, when `.turbo/cache` already exists locally, or outside git.
+ */
+export function ensureSharedTurboCache(repoRoot = REPO_ROOT) {
+  let gitDir;
+  let commonDir;
+  try {
+    gitDir = runGit(repoRoot, ["rev-parse", "--path-format=absolute", "--git-dir"]);
+    commonDir = runGit(repoRoot, ["rev-parse", "--path-format=absolute", "--git-common-dir"]);
+  } catch {
+    return false;
+  }
+  if (!gitDir || !commonDir || gitDir === commonDir) return false;
+
+  const mainRoot = dirname(commonDir);
+  const sharedCache = join(mainRoot, ".turbo", "cache");
+  const localTurbo = join(repoRoot, ".turbo");
+  const localCache = join(localTurbo, "cache");
+
+  try {
+    lstatSync(localCache);
+    return false;
+  } catch (err) {
+    if (err?.code !== "ENOENT") return false;
+  }
+
+  try {
+    mkdirSync(sharedCache, { recursive: true });
+    mkdirSync(localTurbo, { recursive: true });
+    symlinkSync(sharedCache, localCache, "dir");
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function runBootstrap(argv = [], { repoRoot = REPO_ROOT, exec = execFileSync } = {}) {
-  const checkOnly = argv.includes("--check");
-  const steps = probeBootstrapSteps(repoRoot);
+  const { checkOnly, filters } = parseBootstrapArgs(argv);
+  const steps = probeBootstrapSteps(repoRoot, filters);
 
   process.stdout.write(`${formatBootstrapDecision(steps)}\n`);
   if (checkOnly) return;
+
+  // Link shared .turbo/cache BEFORE build steps so turbo run build gets instant cache hits.
+  if (ensureSharedTurboCache(repoRoot)) {
+    process.stdout.write("bootstrap-worktree: linked shared .turbo/cache from main checkout.\n");
+  }
 
   for (const step of steps) {
     runBootstrapStep(step, repoRoot, exec);

@@ -144,6 +144,40 @@ export function toPublicVenueTheme(stored: unknown): VenueTheme | undefined {
   return parsed.success ? parsed.data : undefined;
 }
 
+export const BOOKING_EXPERIENCE_NAME_MAX_LENGTH = 80;
+export const BOOKING_EXPERIENCE_DESCRIPTION_MAX_LENGTH = 280;
+export const MAX_BOOKING_EXPERIENCES = 12;
+
+/**
+ * Optional bookable experience configured in `Venue.settings.experiences` (#12879) —
+ * e.g. a tasting menu, chef's counter, or patio seating with optional prepayment in cents.
+ */
+export const BookingExperienceSchema = z.object({
+  id: z.string().trim().min(1).max(64),
+  name: z.string().trim().min(1).max(BOOKING_EXPERIENCE_NAME_MAX_LENGTH),
+  description: z.string().trim().max(BOOKING_EXPERIENCE_DESCRIPTION_MAX_LENGTH).optional(),
+  prepayCents: z.number().int().min(0).max(2_147_483_647).optional(),
+  active: z.boolean().default(true),
+});
+
+export type BookingExperience = z.infer<typeof BookingExperienceSchema>;
+
+export const BookingExperiencesSchema = z
+  .array(BookingExperienceSchema)
+  .max(MAX_BOOKING_EXPERIENCES)
+  .refine((items) => new Set(items.map((item) => item.id)).size === items.length, {
+    message: "Experience IDs must be unique",
+  });
+
+/**
+ * Projects stored `settings.experiences` to active guest-visible experiences.
+ * Fails closed to `[]` on invalid or non-array data.
+ */
+export function toPublicBookingExperiences(stored: unknown): BookingExperience[] {
+  const parsed = BookingExperiencesSchema.safeParse(stored);
+  return parsed.success ? parsed.data.filter((exp) => exp.active !== false) : [];
+}
+
 export const VenueGroupSchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -151,6 +185,14 @@ export const VenueGroupSchema = z.object({
   settings: z.record(z.string(), z.unknown()).nullable(),
   createdAt: z.string(),
 });
+
+/**
+ * Mirrors the Prisma `DepositType` enum. Exported under this name so the
+ * prisma-enum-drift guard (scripts/prisma-enum-drift.mjs) pairs it with the
+ * database enum — the inline copy it replaces was invisible to that check
+ * and drifted silently by construction (#7310).
+ */
+export const DepositTypeSchema = z.enum(["flat", "per_person"]);
 
 export const VenueSchema = z.object({
   id: z.string(),
@@ -174,6 +216,12 @@ export const VenueSchema = z.object({
   settings: z.record(z.string(), z.unknown()).nullable(),
   /** Guests may pick a specific table while booking. Absent means off. */
   guestTableChoice: z.boolean().optional(),
+  depositEnabled: z.boolean().optional(),
+  depositType: DepositTypeSchema.nullable().optional(),
+  depositAmountCents: z.number().int().nullable().optional(),
+  freeCancellationHours: z.number().int().nullable().optional(),
+  lateCancellationFeePercent: z.number().int().nullable().optional(),
+  noShowFeePercent: z.number().int().nullable().optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
 });
@@ -193,14 +241,6 @@ export const PublicVenueSchema = z.object({
   settings: z.object({ maxPartySize: z.number().optional() }).nullable().optional(),
   phone: z.string().optional(),
 });
-
-/**
- * Mirrors the Prisma `DepositType` enum. Exported under this name so the
- * prisma-enum-drift guard (scripts/prisma-enum-drift.mjs) pairs it with the
- * database enum — the inline copy it replaces was invisible to that check
- * and drifted silently by construction (#7310).
- */
-export const DepositTypeSchema = z.enum(["flat", "per_person"]);
 
 export const PublicVenueDepositSchema = z.object({
   enabled: z.boolean(),
@@ -222,6 +262,7 @@ export const PublicVenueConfigSchema = z.object({
     maxPartySize: z.number().optional(),
     maxAdvanceBooking: z.number().optional(),
     slotIntervalMinutes: z.number().optional(),
+    guestBotEnabled: z.boolean().optional(),
   }),
   deposit: PublicVenueDepositSchema,
   /**
@@ -232,13 +273,19 @@ export const PublicVenueConfigSchema = z.object({
   profile: VenueProfileSchema.optional(),
   /** Venue palette from `settings.theme`, through `toPublicVenueTheme`. Absent means stock rialto. */
   theme: VenueThemeSchema.optional(),
+  /** Active bookable experiences from `settings.experiences`, through `toPublicBookingExperiences`. */
+  experiences: BookingExperiencesSchema.optional(),
 });
+
+const DepositIntentTypeSchema = z.enum(["payment", "setup"]);
 
 export const DepositPaymentIntentSchema = z.object({
   clientSecret: z.string(),
+  intentType: DepositIntentTypeSchema.optional(),
   depositId: z.string(),
   amountCents: z.number(),
   currency: z.string(),
+  holdExpiresAt: z.string().optional(),
 });
 
 /** Body of `POST /api/v1/venues/:id/theme/extract`: the venue's own website. */

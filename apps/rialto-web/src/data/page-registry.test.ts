@@ -86,6 +86,24 @@ vi.mock("../pages/navigation/NavigationMenuPage.js", () => ({
 vi.mock("../pages/navigation/ToolbarPage.js", () => ({ ToolbarPage: () => null }));
 vi.mock("../pages/navigation/SidebarPage.js", () => ({ SidebarPage: () => null }));
 vi.mock("../pages/navigation/NavbarPage.js", () => ({ NavbarPage: () => null }));
+vi.mock("../pages/navigation/WizardPage.js", () => ({ WizardPage: () => null }));
+vi.mock("../pages/auth/AuthFlowPage.js", () => ({ AuthFlowPage: () => null }));
+vi.mock("../pages/chat/AgentActivityPage.js", () => ({ AgentActivityPage: () => null }));
+vi.mock("../pages/chat/AgentDesignGuidePage.js", () => ({ AgentDesignGuidePage: () => null }));
+vi.mock("../pages/chat/AgentLabelPage.js", () => ({ AgentLabelPage: () => null }));
+vi.mock("../pages/chat/ChatHistoryPage.js", () => ({ ChatHistoryPage: () => null }));
+vi.mock("../pages/chat/ChatPanelPage.js", () => ({ ChatPanelPage: () => null }));
+vi.mock("../pages/chat/ChoiceCardPage.js", () => ({ ChoiceCardPage: () => null }));
+vi.mock("../pages/chat/ContextChipPage.js", () => ({ ContextChipPage: () => null }));
+vi.mock("../pages/chat/FieldDiffPage.js", () => ({ FieldDiffPage: () => null }));
+vi.mock("../pages/chat/FollowUpChipsPage.js", () => ({ FollowUpChipsPage: () => null }));
+vi.mock("../pages/chat/GenerativeUIPage.js", () => ({ GenerativeUIPage: () => null }));
+vi.mock("../pages/chat/PlanPreviewPage.js", () => ({ PlanPreviewPage: () => null }));
+vi.mock("../pages/chat/PromptStartersPage.js", () => ({ PromptStartersPage: () => null }));
+vi.mock("../pages/chat/ProposalCardPage.js", () => ({ ProposalCardPage: () => null }));
+vi.mock("../pages/chat/ResourceCardPage.js", () => ({ ResourceCardPage: () => null }));
+vi.mock("../pages/chat/SourceChipPage.js", () => ({ SourceChipPage: () => null }));
+vi.mock("../pages/chat/UndoToastPage.js", () => ({ UndoToastPage: () => null }));
 vi.mock("../pages/feedback/ToastPage.js", () => ({ ToastPage: () => null }));
 vi.mock("../pages/feedback/AlertPage.js", () => ({ AlertPage: () => null }));
 vi.mock("../pages/feedback/BannerPage.js", () => ({ BannerPage: () => null }));
@@ -185,6 +203,9 @@ vi.mock("../pages/examples/InvoiceExamplePage.js", () => ({
 }));
 vi.mock("../pages/examples/CheckoutExamplePage.js", () => ({
   CheckoutExamplePage: () => null,
+}));
+vi.mock("../pages/examples/ReservationKanbanExamplePage.js", () => ({
+  ReservationKanbanExamplePage: () => null,
 }));
 
 // ---------------------------------------------------------------------------
@@ -504,8 +525,13 @@ describe("PageRegistry — load factories", () => {
 
   it("non-comingSoon entries resolve to an object with a default export", async () => {
     const real = PAGE_REGISTRY.filter((e) => !e.comingSoon);
-    for (const entry of real) {
-      const mod = (await entry.load()) as Record<string, unknown>;
+    const loaded = await Promise.all(
+      real.map(async (entry) => ({
+        entry,
+        mod: (await entry.load()) as Record<string, unknown>,
+      }))
+    );
+    for (const { entry, mod } of loaded) {
       expect(mod, `${entry.id} load() resolved to non-object: ${JSON.stringify(mod)}`).toBeTruthy();
       expect("default" in mod, `${entry.id} load() did not produce a {default} shape`).toBe(true);
     }

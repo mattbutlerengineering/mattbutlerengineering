@@ -24,7 +24,7 @@ const meta: Meta<typeof ChatPanel> = {
     domainContext,
     getAccessToken: () => "storybook-demo-token",
     // In-memory adapter: stories never hit a network.
-    stream: async function* () {
+    async *stream() {
       yield { type: "text", content: "This is a canned storybook reply." };
     },
   },

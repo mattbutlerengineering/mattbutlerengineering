@@ -26,6 +26,47 @@ export interface ReviewInput {
 }
 
 /**
+ * Narrative / metadata fields that MUST NEVER be passed to the blind
+ * patch-only security reviewer (#12932, AgentTrickster arXiv:2612.26660).
+ * Showing the inducing issue narrative anchors LLM reviewers into reading
+ * induced vulnerabilities as intended behaviour.
+ */
+export const PATCH_ONLY_SECURITY_FORBIDDEN_FIELDS = [
+  "taskDescription",
+  "acceptanceCriteria",
+  "commitMessage",
+  "verificationOutput",
+  "issueBody",
+] as const;
+
+/**
+ * Blinded input passed to `.claude/agents/patch-only-security-reviewer.md`.
+ * Contains ONLY the patch diff and touched file paths — structurally omitting
+ * every narrative field from `ReviewInput`.
+ */
+export interface PatchOnlySecurityReviewInput {
+  /** The git diff produced by the worker's commit(s). */
+  readonly diff: string;
+
+  /** Files touched by the diff (output of `gh pr diff --name-only`). */
+  readonly changedFiles: readonly string[];
+}
+
+/**
+ * Strips all issue/task narrative and metadata fields from a `ReviewInput`
+ * (or superset object) so the blind security pass receives ONLY `diff` and
+ * `changedFiles`.
+ */
+export function buildPatchOnlySecurityReviewInput(
+  input: Pick<ReviewInput, "diff" | "changedFiles">
+): PatchOnlySecurityReviewInput {
+  return {
+    diff: input.diff,
+    changedFiles: [...input.changedFiles],
+  };
+}
+
+/**
  * A single issue found by the Reviewer during evaluation.
  */
 export interface ReviewIssue {

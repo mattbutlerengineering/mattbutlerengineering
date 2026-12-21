@@ -99,7 +99,7 @@ describe("GET /public/v1/venues/:slug/table-map", () => {
       isActive: true,
       layoutJson: { secret: "layout" },
       tables: [
-        planTable("t1"),
+        planTable("t1", { upgradeFeeCents: 2500, minimumSpendCents: 15000 }),
         planTable("t2", { features: [] }),
         planTable("t3", { isActive: false }),
       ],
@@ -120,6 +120,8 @@ describe("GET /public/v1/venues/:slug/table-map", () => {
             shapeMetadata: shape,
             capacity: 4,
             features: ["window"],
+            upgradeFeeCents: 2500,
+            minimumSpendCents: 15000,
             available: true,
           },
           {
@@ -128,6 +130,8 @@ describe("GET /public/v1/venues/:slug/table-map", () => {
             shapeMetadata: shape,
             capacity: 4,
             features: [],
+            upgradeFeeCents: null,
+            minimumSpendCents: null,
             available: false,
           },
         ],
@@ -192,7 +196,7 @@ describe("GET /public/v1/venues/:slug/table-map", () => {
 
   it.each([
     ["partySize 0", `date=2026-06-15&time=${SLOT}&partySize=0`],
-    ["partySize 100", `date=2026-06-15&time=${SLOT}&partySize=100`],
+    ["partySize 101", `date=2026-06-15&time=${SLOT}&partySize=101`],
     ["bad date", `date=June&time=${SLOT}&partySize=2`],
     ["bad time", "date=2026-06-15&time=noon&partySize=2"],
     ["missing time", "date=2026-06-15&partySize=2"],
@@ -202,6 +206,28 @@ describe("GET /public/v1/venues/:slug/table-map", () => {
       url: `/public/v1/venues/the-oak-table/table-map?${query}`,
     });
     expect(res.statusCode).toBe(400);
+  });
+
+  // #12657-class defect: this route's own party size ceiling (MAX_PARTY_SIZE)
+  // drifted below the venue-configurable ceiling of 100 (largestParty.max,
+  // apps/hospitality/src/components/availability/booking-rules.ts), so a
+  // guest previewing tables for the largest size a venue allows online got a
+  // 400 the booking routes themselves never raise.
+  it("accepts partySize 100, the venue's own online-booking ceiling", async () => {
+    const res = await app.inject({
+      method: "GET",
+      url: `/public/v1/venues/the-oak-table/table-map?date=2026-06-15&time=${SLOT}&partySize=100`,
+    });
+    expect(res.statusCode).toBe(200);
+  });
+
+  it("rejects an impossible calendar date instead of silently rolling it over", async () => {
+    const res = await app.inject({
+      method: "GET",
+      url: `/public/v1/venues/the-oak-table/table-map?date=2026-02-31&time=${SLOT}&partySize=2`,
+    });
+    expect(res.statusCode).toBe(400);
+    expect(availabilityService.getDayAvailability).not.toHaveBeenCalled();
   });
 
   it("applies the per-IP public rate limit", async () => {

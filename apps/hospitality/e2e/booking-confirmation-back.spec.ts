@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures.js";
 import { pickBookingDate } from "./booking-date.js";
 import { localDay } from "./local-day.js";
+import { cancelledMessage } from "./manage-reservation-messages.js";
 
 // Back from manage must not restore the confirmation frozen at booking time.
 // The confirmation step does not change the URL, and Cancel Reservation leaves
@@ -38,13 +39,6 @@ function bookingTimes(startTime: string) {
 
 async function mockBooking(page: Page, store: ReservationStore): Promise<void> {
   const { date, startTime, endTime } = bookingTimes(ORIGINAL_START);
-  await page.route("**/public/v1/venues/*/table-map*", (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: jsonBody({ enabled: false, tables: [] }),
-    })
-  );
   await page.route("**/public/v1/venues/*/guests/recognize*", (route) =>
     route.fulfill({
       status: 200,
@@ -161,84 +155,85 @@ async function book(page: Page): Promise<void> {
 async function expectNotStaleConfirmation(page: Page): Promise<void> {
   await expect(page).toHaveURL(/\/book\//);
   await expect(page.getByRole("heading", { name: "Reservation Confirmed!" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Cancel Reservation" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Manage Reservation" })).toHaveCount(0);
   await expect(
-    page
-      .getByText("This reservation has been cancelled.")
+    cancelledMessage(page)
       .or(page.getByRole("button", { name: "Find Available Times" }))
       .or(page.getByText("Checking your reservation…"))
   ).toBeVisible();
   await expect(
-    page
-      .getByText("This reservation has been cancelled.")
-      .or(page.getByRole("button", { name: "Find Available Times" }))
+    cancelledMessage(page).or(page.getByRole("button", { name: "Find Available Times" }))
   ).toBeVisible();
 }
 
 test.describe("Back after managing a reservation", () => {
   test("does not restore a stale CONFIRMED screen after the guest cancels", async ({
-    mockedPage,
+    directEntryPage,
   }) => {
     const store: ReservationStore = { status: "CONFIRMED", startTime: ORIGINAL_START };
-    await mockBooking(mockedPage, store);
-    await book(mockedPage);
+    await mockBooking(directEntryPage, store);
+    await book(directEntryPage);
 
-    await mockedPage.getByRole("button", { name: "Cancel Reservation" }).click();
-    await expect(mockedPage).toHaveURL(/reservations\/manage/);
-    await mockedPage.getByRole("button", { name: "Cancel Reservation" }).click();
-    const dialog = mockedPage.getByRole("dialog");
+    await directEntryPage.getByRole("button", { name: "Manage Reservation" }).click();
+    await expect(directEntryPage).toHaveURL(/reservations\/manage/);
+    await directEntryPage.getByRole("button", { name: "Cancel Reservation" }).click();
+    const dialog = directEntryPage.getByRole("dialog");
     await dialog.getByRole("button", { name: "Cancel Reservation" }).click();
-    await expect(mockedPage.getByText("This reservation has been cancelled.")).toBeVisible();
+    await expect(cancelledMessage(directEntryPage)).toBeVisible();
 
-    await mockedPage.goBack();
-    await expectNotStaleConfirmation(mockedPage);
+    await directEntryPage.goBack();
+    await expectNotStaleConfirmation(directEntryPage);
 
-    await mockedPage.goForward();
-    await expect(mockedPage).toHaveURL(/reservations\/manage/);
-    await expect(mockedPage.getByText("This reservation has been cancelled.")).toBeVisible();
-    await expect(mockedPage.getByRole("button", { name: "Cancel Reservation" })).toHaveCount(0);
+    await directEntryPage.goForward();
+    await expect(directEntryPage).toHaveURL(/reservations\/manage/);
+    await expect(cancelledMessage(directEntryPage)).toBeVisible();
+    await expect(directEntryPage.getByRole("button", { name: "Cancel Reservation" })).toHaveCount(
+      0
+    );
   });
 
   test("does not restore the original time after the reservation was moved", async ({
-    mockedPage,
+    directEntryPage,
   }) => {
     const store: ReservationStore = { status: "CONFIRMED", startTime: UPDATED_START };
-    await mockBooking(mockedPage, store);
-    await book(mockedPage);
+    await mockBooking(directEntryPage, store);
+    await book(directEntryPage);
 
-    const originalTime = await mockedPage.evaluate((iso) => {
+    const originalTime = await directEntryPage.evaluate((iso) => {
       return new Date(iso).toLocaleTimeString("en-US", {
         hour: "numeric",
         minute: "2-digit",
         timeZone: "America/New_York",
       });
     }, bookingTimes(ORIGINAL_START).startTime);
-    const updatedTime = await mockedPage.evaluate((iso) => {
+    const updatedTime = await directEntryPage.evaluate((iso) => {
       return new Date(iso).toLocaleTimeString("en-US", {
         hour: "numeric",
         minute: "2-digit",
         timeZone: "America/New_York",
       });
     }, bookingTimes(UPDATED_START).startTime);
-    await expect(mockedPage.getByText(originalTime, { exact: true })).toBeVisible();
+    await expect(directEntryPage.getByText(originalTime, { exact: true })).toBeVisible();
 
-    await mockedPage.getByRole("button", { name: "Cancel Reservation" }).click();
-    await expect(mockedPage).toHaveURL(/reservations\/manage/);
-    await expect(mockedPage.getByText(updatedTime)).toBeVisible();
+    await directEntryPage.getByRole("button", { name: "Manage Reservation" }).click();
+    await expect(directEntryPage).toHaveURL(/reservations\/manage/);
+    await expect(directEntryPage.getByText(updatedTime)).toBeVisible();
 
-    await mockedPage.goBack();
-    await expect(mockedPage).toHaveURL(/\/book\//);
-    const confirmed = mockedPage.getByRole("heading", { name: "Reservation Confirmed!" });
+    await directEntryPage.goBack();
+    await expect(directEntryPage).toHaveURL(/\/book\//);
+    const confirmed = directEntryPage.getByRole("heading", { name: "Reservation Confirmed!" });
     if ((await confirmed.count()) > 0) {
-      await expect(mockedPage.getByText(updatedTime, { exact: true })).toBeVisible();
-      await expect(mockedPage.getByText(originalTime, { exact: true })).toHaveCount(0);
+      await expect(directEntryPage.getByText(updatedTime, { exact: true })).toBeVisible();
+      await expect(directEntryPage.getByText(originalTime, { exact: true })).toHaveCount(0);
     } else {
-      await expect(mockedPage.getByRole("button", { name: "Find Available Times" })).toBeVisible();
+      await expect(
+        directEntryPage.getByRole("button", { name: "Find Available Times" })
+      ).toBeVisible();
     }
 
-    await mockedPage.goForward();
-    await expect(mockedPage).toHaveURL(/reservations\/manage/);
-    await expect(mockedPage.getByText(updatedTime)).toBeVisible();
-    await expect(mockedPage.getByRole("button", { name: "Change booking" })).toBeVisible();
+    await directEntryPage.goForward();
+    await expect(directEntryPage).toHaveURL(/reservations\/manage/);
+    await expect(directEntryPage.getByText(updatedTime)).toBeVisible();
+    await expect(directEntryPage.getByRole("button", { name: "Change booking" })).toBeVisible();
   });
 });

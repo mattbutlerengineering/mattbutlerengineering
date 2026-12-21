@@ -122,6 +122,7 @@ describe("EditReservationDrawer valid-only inputs", () => {
     renderDrawer();
     await openStartTime();
     fireEvent.click(screen.getByRole("option", { name: "17:00" }));
+    await openStartTime();
     fireEvent.click(screen.getByRole("option", { name: "18:00" }));
     fireEvent.click(screen.getByRole("combobox", { name: /assign table/i }));
     expect(screen.getByRole("option", { name: /Table 1/ })).toBeDefined();

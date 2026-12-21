@@ -1,22 +1,22 @@
 {
   "schema": "acmm-metrics/v1",
-  "generatedAt": "2026-12-16T15:13:05.572Z",
-  "level": 5,
-  "levelName": "Semi-Automated",
-  "role": "Operator",
+  "generatedAt": "2026-12-21T11:39:13.914Z",
+  "level": 6,
+  "levelName": "Fully Autonomous",
+  "role": "Strategist",
   "summary": {
-    "detected": 74,
+    "detected": 81,
     "total": 83,
-    "coverage": 0.891566265060241
+    "coverage": 0.9759036144578314
   },
   "prerequisites": {
     "met": 8,
     "total": 8
   },
   "behavioral": {
-    "ciFlakeRate": 0.03403403403403404,
-    "agentPrAcceptanceRate": 0.9521604938271605,
-    "agentPrRevertRate": 0.0032414910858995136,
+    "ciFlakeRate": 0.047,
+    "agentPrAcceptanceRate": 0.9487554904831625,
+    "agentPrRevertRate": 0.0030864197530864196,
     "evalPassRate": 0.8,
     "evalsStale": false,
     "evalsLastRun": "2026-11-28T05:41:11.853Z",
@@ -856,171 +856,201 @@
       "level": 5,
       "detected": 74,
       "total": 83
+    },
+    {
+      "date": "2026-12-17",
+      "level": 5,
+      "detected": 74,
+      "total": 83
+    },
+    {
+      "date": "2026-12-18",
+      "level": 6,
+      "detected": 82,
+      "total": 83
+    },
+    {
+      "date": "2026-12-19",
+      "level": 6,
+      "detected": 81,
+      "total": 83
+    },
+    {
+      "date": "2026-12-20",
+      "level": 6,
+      "detected": 82,
+      "total": 83
+    },
+    {
+      "date": "2026-12-21",
+      "level": 6,
+      "detected": 81,
+      "total": 83
     }
   ],
   "recentAgentChanges": [
     {
-      "number": 12542,
-      "title": "feat(hospitality): open-now status for the venue page (mbe-feature-drain #12535)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12542",
-      "mergedAt": "2026-12-16T15:06:44Z"
+      "number": 12990,
+      "title": "fix(hospitality): wire Host Stand seating presence and clear sticky touch focus (#12988)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12990",
+      "mergedAt": "2026-12-21T08:04:20Z"
     },
     {
-      "number": 12552,
-      "title": "test(reservations): close the clone-drops-a-column class in floor-plan clone (mbe-hourly-fix)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12552",
-      "mergedAt": "2026-12-16T14:51:01Z"
+      "number": 12956,
+      "title": "feat(bot): add composite read tools, deterministic Cmd-K commands, and entity ledger (#12945)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12956",
+      "mergedAt": "2026-12-21T00:59:21Z"
     },
     {
-      "number": 12546,
-      "title": "feat(hospitality): add /v/:venueSlug share alias for the public venue page (mbe-feature-drain #12537)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12546",
-      "mergedAt": "2026-12-16T14:28:49Z"
+      "number": 12963,
+      "title": "fix(hospitality): raise Hospitality Startup Runtime budget to 56.5 kB (#12960)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12963",
+      "mergedAt": "2026-12-20T21:38:13Z"
     },
     {
-      "number": 12543,
-      "title": "test(hospitality): mock the table map in the public booking locale sweep",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12543",
-      "mergedAt": "2026-12-16T14:22:52Z"
+      "number": 12957,
+      "title": "feat(bot): add shared Venue Knowledge Base with Neon Postgres tsvector/RLS retrieval and per-venue spend budgets (#12946)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12957",
+      "mergedAt": "2026-12-20T21:01:36Z"
     },
     {
-      "number": 12534,
-      "title": "test(hospitality): E2E for choosing a table while booking (mbe-feature-drain #12507)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12534",
-      "mergedAt": "2026-12-16T13:20:17Z"
+      "number": 12952,
+      "title": "fix(hospitality): fix shift handoff names/banner and FormChatPanel retry & voice (#12942)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12952",
+      "mergedAt": "2026-12-20T20:39:27Z"
     },
     {
-      "number": 12533,
-      "title": "fix(types): remove 17 dead *JsonSchema wrapper exports (mbe-hourly-fix)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12533",
-      "mergedAt": "2026-12-16T13:14:59Z"
+      "number": 12951,
+      "title": "perf(bot): fix prompt-cache prefix invalidation and trim static MCP payload (#12941)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12951",
+      "mergedAt": "2026-12-20T20:07:59Z"
     },
     {
-      "number": 12532,
-      "title": "feat(hospitality): floor-plan map on the choose-table step (mbe-feature-drain #12527)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12532",
-      "mergedAt": "2026-12-16T13:05:48Z"
+      "number": 12938,
+      "title": "feat(security): add issue-blind patch-only security review pass (#12932)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12938",
+      "mergedAt": "2026-12-20T19:21:37Z"
     },
     {
-      "number": 12528,
-      "title": "fix(reservations): floor plan clone copies sections and repoints tables (mbe-hourly-fix)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12528",
-      "mergedAt": "2026-12-16T12:02:45Z"
+      "number": 12901,
+      "title": "feat(deposits,hospitality): SetupIntent card-on-file for >6d bookings & PaymentElement express wallets",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12901",
+      "mergedAt": "2026-12-20T03:26:37Z"
     },
     {
-      "number": 12526,
-      "title": "feat(hospitality): guest chooses a table while booking (mbe-feature-drain #12506)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12526",
-      "mergedAt": "2026-12-16T11:58:46Z"
+      "number": 12894,
+      "title": "feat(reservations,hospitality): automated cancellation backfill & date-specific notify alerts (#12877)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12894",
+      "mergedAt": "2026-12-20T02:01:12Z"
     },
     {
-      "number": 12523,
-      "title": "fix(reservations): copy each table's features when cloning a floor plan",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12523",
-      "mergedAt": "2026-12-16T11:58:04Z"
+      "number": 12889,
+      "title": "feat(deposits,hospitality): self-serve deposit policy API, operator UI presets & BookingWidget checkout fixes",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12889",
+      "mergedAt": "2026-12-20T01:28:12Z"
     },
     {
-      "number": 12525,
-      "title": "fix(reservations): floor plan clone copies each table's features (mbe-feature-drain #12516)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12525",
-      "mergedAt": "2026-12-16T11:46:38Z"
+      "number": 12860,
+      "title": "fix(security): make security PreToolUse hooks fail closed on malformed payloads (mbe-feature-drain #12831)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12860",
+      "mergedAt": "2026-12-20T01:00:47Z"
     },
     {
-      "number": 12521,
-      "title": "perf(reservations): batch anyTableTaken's per-table conflict check into two queries (mbe-auditor)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12521",
-      "mergedAt": "2026-12-16T11:33:17Z"
+      "number": 12853,
+      "title": "perf(scripts): exclude scripts/README.md from the test turbo cache key (mbe-hourly-fix)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12853",
+      "mergedAt": "2026-12-20T00:42:57Z"
     },
     {
-      "number": 12522,
-      "title": "feat(reservations): per-venue toggle for guest table choice (mbe-feature-drain #12505)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12522",
-      "mergedAt": "2026-12-16T11:30:42Z"
+      "number": 12892,
+      "title": "feat(hospitality): Direct Booking Share Kit, public venue polish, and Host Stand table drawer",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12892",
+      "mergedAt": "2026-12-20T00:06:01Z"
     },
     {
-      "number": 12519,
-      "title": "test(hospitality): drop exact: true where no other name collides",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12519",
-      "mergedAt": "2026-12-16T11:24:49Z"
+      "number": 12890,
+      "title": "feat(reservations,hospitality): paid table upgrades and minimum-spend seating",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12890",
+      "mergedAt": "2026-12-19T23:18:19Z"
     },
     {
-      "number": 12518,
-      "title": "fix(marketing): keep the localized 404 title when the page chunk is already loaded",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12518",
-      "mergedAt": "2026-12-16T11:24:44Z"
+      "number": 12885,
+      "title": "fix(scripts): unblock chained issues and add human triage digest",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12885",
+      "mergedAt": "2026-12-19T21:49:34Z"
     },
     {
-      "number": 12517,
-      "title": "feat(reservations): public table-map route for guest table choice (mbe-feature-drain #12503)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12517",
-      "mergedAt": "2026-12-16T10:53:40Z"
+      "number": 12888,
+      "title": "fix(ci,routines): dispatch tier-classifier in release.yml and switch mbe-evening to heartbeat",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12888",
+      "mergedAt": "2026-12-19T21:47:03Z"
     },
     {
-      "number": 12515,
-      "title": "feat: localized, focused 404 pages on the static sites",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12515",
-      "mergedAt": "2026-12-16T10:50:14Z"
+      "number": 12891,
+      "title": "feat(hospitality): section crumbs and /dashboard Home root in breadcrumbs (mbe-feature-drain #12846)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12891",
+      "mergedAt": "2026-12-19T21:30:29Z"
     },
     {
-      "number": 12514,
-      "title": "perf(scripts): read markdown-input probes from one turbo dry-run (mbe-dev-speed)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12514",
-      "mergedAt": "2026-12-16T10:38:01Z"
+      "number": 12859,
+      "title": "feat: pre-service nudges for overbooking, VIP arrivals and 86'd items (mbe-feature-drain #12054)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12859",
+      "mergedAt": "2026-12-19T20:54:52Z"
     },
     {
-      "number": 12513,
-      "title": "feat(reservations): public hold accepts an optional tableId (mbe-feature-drain #12504)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12513",
-      "mergedAt": "2026-12-16T10:37:27Z"
+      "number": 12852,
+      "title": "perf(ci): skip the E2E dispatch a diff with no app change cannot use (mbe-dev-speed)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12852",
+      "mergedAt": "2026-12-19T20:43:12Z"
     },
     {
-      "number": 12511,
-      "title": "test(hospitality): replace the last raw e2e locators",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12511",
-      "mergedAt": "2026-12-16T10:26:45Z"
+      "number": 12854,
+      "title": "fix(agent-core): let claude-cli adapter run as root and close child stdin (mbe-feature-drain #11776)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12854",
+      "mergedAt": "2026-12-19T20:12:38Z"
     }
   ],
   "detectedByLevel": {
-    "2": 2,
+    "2": 3,
     "3": 5,
     "4": 7,
-    "5": 6,
-    "6": 4
+    "5": 7,
+    "6": 6
   },
   "behavioralGates": [
     {
       "level": 3,
       "name": "ci-flake-rate",
       "passed": true,
-      "value": 0.03403403403403404,
+      "value": 0.047,
       "threshold": 0.2
     },
     {
       "level": 4,
       "name": "agent-pr-acceptance",
       "passed": true,
-      "value": 0.9521604938271605,
+      "value": 0.9487554904831625,
       "threshold": 0.5
     },
     {
       "level": 5,
       "name": "auto-qa-tuning-history",
       "passed": true,
-      "value": 75,
+      "value": 77,
       "threshold": 1
     },
     {
       "level": 6,
       "name": "agent-pr-revert-rate",
       "passed": true,
-      "value": 0.0032414910858995136,
+      "value": 0.0030864197530864196,
       "threshold": 0.1
     },
     {
       "level": 6,
       "name": "human-touch-ratio",
       "passed": true,
-      "value": 0.009724473257698542,
+      "value": 0.047839506172839504,
       "threshold": 0.5
     }
   ]

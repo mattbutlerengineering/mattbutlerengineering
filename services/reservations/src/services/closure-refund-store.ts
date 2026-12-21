@@ -1,21 +1,34 @@
+import { outcomeOwnerId, outcomeOwnerWhere } from "./closure-outcome-link.js";
 import { prisma } from "./database.js";
 import type { ClosureRefundStore } from "./closure-refund.js";
 
 /** Prisma-backed store; runs inside the venue's RLS context (the scoped client). */
 export function createPrismaClosureRefundStore(): ClosureRefundStore {
   return {
-    load: (outcomeId) =>
-      prisma.closureOutcome.findUnique({
+    load: async (outcomeId) => {
+      const row = await prisma.closureOutcome.findUnique({
         where: { id: outcomeId },
         select: {
           id: true,
           venueId: true,
           reservationId: true,
           dateRuleId: true,
+          dateExceptionId: true,
+          availabilityBlockId: true,
           refund: true,
           reservation: { select: { status: true, cancellationReason: true } },
         },
-      }),
+      });
+      if (!row) return null;
+      return {
+        id: row.id,
+        venueId: row.venueId,
+        reservationId: row.reservationId,
+        dateRuleId: outcomeOwnerId(row),
+        refund: row.refund,
+        reservation: row.reservation,
+      };
+    },
     setRefund: async (outcomeId, refund) => {
       await prisma.closureOutcome.update({ where: { id: outcomeId }, data: { refund } });
     },
@@ -39,7 +52,7 @@ export function createPrismaClosureRefundStore(): ClosureRefundStore {
     },
     listByRule: (venueId, ruleId, statuses) =>
       prisma.closureOutcome.findMany({
-        where: { venueId, dateRuleId: ruleId, refund: { in: [...statuses] } },
+        where: { ...outcomeOwnerWhere(venueId, ruleId), refund: { in: [...statuses] } },
         select: { id: true, reservationId: true, refund: true },
       }),
   };

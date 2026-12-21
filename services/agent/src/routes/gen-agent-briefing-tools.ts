@@ -2,7 +2,13 @@ import { tool } from "ai";
 import type { ToolSet } from "ai";
 import { z } from "zod";
 import type { FastifyBaseLogger } from "fastify";
-import { lastServiceDate } from "@mbe/availability";
+import {
+  addDays,
+  currentServiceDateV2,
+  expandSectionBlocks,
+  localDateTimeOf,
+  resolveDaySummaryV2,
+} from "@mbe/availability";
 import {
   NO_VENUE,
   failureLog,
@@ -11,6 +17,7 @@ import {
   todayIn,
   type ApiClient,
 } from "./gen-tool-support.js";
+import { activeTonightRules, describeTonightRule } from "./gen-agent-availability-tools.js";
 import { runWrite } from "./gen-write-outcome.js";
 
 /**
@@ -32,6 +39,95 @@ const WEEKDAYS = [
 ] as const;
 /** How many weekday-and-hour slots the chat gets: enough to answer, few enough to read. */
 const BUSIEST_LIMIT = 10;
+const OVERVIEW_LIST_LIMIT = 100;
+const OVERVIEW_HIGHLIGHT_LIMIT = 12;
+const OVERVIEW_WAITLIST_LIMIT = 8;
+const ACTIVE_WAITLIST_STATUSES: ReadonlySet<string> = new Set(["waiting", "notified"]);
+const INACTIVE_BOOKING_STATUSES: ReadonlySet<string> = new Set(["CANCELLED", "NO_SHOW"]);
+
+type ReservationRow = Awaited<ReturnType<ApiClient["reservations"]["list"]>>["data"][number];
+type TableRow = Awaited<ReturnType<ApiClient["tables"]["list"]>>["data"][number];
+type WaitlistRow = Awaited<ReturnType<ApiClient["waitlist"]["list"]>>[number];
+type AvailabilityState = Awaited<ReturnType<ApiClient["availability"]["getConfigV2"]>>;
+
+function summarizeBookings(rows: readonly ReservationRow[]) {
+  const byStatus: Record<string, number> = {};
+  let activeCount = 0;
+  let activeCovers = 0;
+  for (const row of rows) {
+    byStatus[row.status] = (byStatus[row.status] ?? 0) + 1;
+    if (!INACTIVE_BOOKING_STATUSES.has(row.status)) {
+      activeCount += 1;
+      activeCovers += row.partySize;
+    }
+  }
+  return { total: rows.length, activeCount, activeCovers, byStatus };
+}
+
+function summarizeTables(rows: readonly TableRow[]) {
+  const byStatus: Record<string, number> = {};
+  let totalCapacity = 0;
+  for (const row of rows) {
+    byStatus[row.status] = (byStatus[row.status] ?? 0) + 1;
+    totalCapacity += row.capacity;
+  }
+  return { total: rows.length, totalCapacity, byStatus };
+}
+
+function summarizeWaitlist(rows: readonly WaitlistRow[], timeZone: string | undefined) {
+  const active = rows
+    .filter((entry) => ACTIVE_WAITLIST_STATUSES.has(entry.status))
+    .sort((a, b) => a.position - b.position);
+  const longestWaitMinutes = active.reduce(
+    (max, entry) => Math.max(max, entry.estimatedWaitMinutes ?? 0),
+    0
+  );
+  return {
+    waitingCount: active.length,
+    waitingCovers: active.reduce((sum, entry) => sum + entry.partySize, 0),
+    ...(active.length > 0 ? { longestWaitMinutes } : {}),
+    parties: active.slice(0, OVERVIEW_WAITLIST_LIMIT).map((entry) => ({
+      id: entry.id,
+      guestName: entry.guestName,
+      partySize: entry.partySize,
+      status: entry.status,
+      quotedWaitMinutes: entry.estimatedWaitMinutes,
+      ...(localTimeIn(entry.createdAt, timeZone)
+        ? { joinedAt: localTimeIn(entry.createdAt, timeZone) }
+        : {}),
+    })),
+  };
+}
+
+function summarizeBriefing(rows: readonly BriefingEntry[], timeZone: string | undefined) {
+  const sorted = [...rows].sort((a, b) => a.startTime.localeCompare(b.startTime));
+  return {
+    count: sorted.length,
+    covers: sorted.reduce((sum, row) => sum + row.partySize, 0),
+    seatings: sorted.slice(0, OVERVIEW_HIGHLIGHT_LIMIT).map((row) => ({
+      id: row.id,
+      ...(row.guest?.id ? { guestId: row.guest.id } : {}),
+      ...seatingOf(row, timeZone),
+    })),
+    ...(sorted.length > OVERVIEW_HIGHLIGHT_LIMIT
+      ? { truncatedCount: sorted.length - OVERVIEW_HIGHLIGHT_LIMIT }
+      : {}),
+  };
+}
+
+function summarizeTonightChanges(
+  state: AvailabilityState,
+  tables: readonly TableRow[],
+  day: string
+) {
+  const rules = activeTonightRules(state.config, day, new Date());
+  const serviceName = (id: string) => state.config.venueServices.find((s) => s.id === id)?.name;
+  const tableName = (id: string) => {
+    const table = tables.find((t) => t.id === id);
+    return table?.name ?? table?.tableNumber ?? id;
+  };
+  return rules.map((rule) => describeTonightRule(rule, serviceName, tableName));
+}
 
 const sameText = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
@@ -74,10 +170,12 @@ function seatingOf(entry: BriefingEntry, timeZone: string | undefined) {
   };
 }
 
+const LAST_SERVICE_LOOKBACK_DAYS = 7;
+
 /**
  * The service day "tonight" or "last night" means: the one that last opened, from the venue's own
- * hours. After midnight that is still yesterday's. Throws when the hours or the time zone are
- * unavailable: the caller must report that, never fall back to the calendar day.
+ * ADR-041 V2 hours. After midnight that is still yesterday's. Throws when the hours or the time zone
+ * are unavailable: the caller must report that, never fall back to the calendar day.
  */
 async function lastNightOf(
   api: ApiClient,
@@ -85,8 +183,26 @@ async function lastNightOf(
   timeZone: string | undefined
 ): Promise<string> {
   if (!timeZone) throw new Error("The venue's time zone is unknown");
-  const { config } = await api.availability.getConfig(venueId);
-  return lastServiceDate({ timezone: timeZone, config }, new Date());
+  const { config } = await api.availability.getConfigV2(venueId);
+  const snapshot = {
+    timezone: timeZone,
+    config: {
+      ...config,
+      availabilityBlocks: expandSectionBlocks(config.availabilityBlocks, new Map()),
+    },
+    sectionMembership: new Map(),
+  };
+  const now = new Date();
+  const local = localDateTimeOf(now, timeZone);
+  const opensAts = resolveDaySummaryV2(snapshot, local.date).services.map((s) => s.opensAt);
+  if (opensAts.length > 0 && local.minute >= Math.min(...opensAts)) {
+    return currentServiceDateV2(snapshot, now);
+  }
+  for (let back = 1; back <= LAST_SERVICE_LOOKBACK_DAYS; back += 1) {
+    const date = addDays(local.date, -back);
+    if (resolveDaySummaryV2(snapshot, date).services.length > 0) return date;
+  }
+  return addDays(local.date, -1);
 }
 
 export function createBriefingTools(
@@ -321,6 +437,67 @@ export function createBriefingTools(
             notEmpty: "nobody was turned away",
           });
         }
+      },
+    }),
+    get_tonight_overview: tool({
+      description:
+        'Get a complete snapshot of tonight in one call: briefing highlights, active booking and cover counts, table status counts, waitlist summary, and active Tonight changes. Use first for "how is tonight going?".',
+      inputSchema: z.object({
+        date: z.string().optional().describe("Service date YYYY-MM-DD; defaults to today"),
+      }),
+      execute: async ({ date }) => {
+        if (!venueId) return NO_VENUE;
+        const day = date ?? todayIn(timeZone);
+        if (!isRealDate(day)) return { rejected: true, error: UNREADABLE_DATE };
+        log.info({ venueId, date: day }, "get_tonight_overview tool called");
+        const [briefingRes, bookingsRes, tablesRes, waitlistRes, configRes] =
+          await Promise.allSettled([
+            api.briefing.list({ venueId, date: day }),
+            api.reservations.list({ venueId, date: day, limit: OVERVIEW_LIST_LIMIT }),
+            api.tables.list({ venueId, limit: OVERVIEW_LIST_LIMIT, activeOnly: true }),
+            api.waitlist.list(venueId),
+            api.availability.getConfigV2(venueId),
+          ]);
+        const settled = [
+          ["briefing", briefingRes],
+          ["bookings", bookingsRes],
+          ["tables", tablesRes],
+          ["waitlist", waitlistRes],
+          ["tonightChanges", configRes],
+        ] as const;
+        const unavailable: string[] = [];
+        let firstError: unknown;
+        for (const [section, res] of settled) {
+          if (res.status === "rejected") {
+            unavailable.push(section);
+            firstError ??= res.reason;
+            log.error(
+              { ...failureLog(res.reason), venueId, date: day, section },
+              "get_tonight_overview partial failure"
+            );
+          }
+        }
+        if (unavailable.length === settled.length) {
+          return readFailure(firstError, "tonight's overview");
+        }
+        const tablesData = tablesRes.status === "fulfilled" ? tablesRes.value.data : [];
+        return {
+          date: day,
+          ...(briefingRes.status === "fulfilled"
+            ? { briefing: summarizeBriefing(briefingRes.value, timeZone) }
+            : {}),
+          ...(bookingsRes.status === "fulfilled"
+            ? { bookings: summarizeBookings(bookingsRes.value.data) }
+            : {}),
+          ...(tablesRes.status === "fulfilled" ? { tables: summarizeTables(tablesData) } : {}),
+          ...(waitlistRes.status === "fulfilled"
+            ? { waitlist: summarizeWaitlist(waitlistRes.value, timeZone) }
+            : {}),
+          ...(configRes.status === "fulfilled"
+            ? { tonightChanges: summarizeTonightChanges(configRes.value, tablesData, day) }
+            : {}),
+          ...(unavailable.length > 0 ? { unavailable } : {}),
+        };
       },
     }),
     get_briefing: tool({

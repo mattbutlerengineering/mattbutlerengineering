@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import Stripe from "stripe";
-import { verifyStripeWebhookSignature } from "./stripe.js";
+import { verifyStripeWebhookSignature } from "./stripe-webhook-signature.js";
 
 /**
  * Real HMAC signatures, generated with Stripe's own test helper — the SDK

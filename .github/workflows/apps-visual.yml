@@ -12,8 +12,10 @@ name: Apps Visual Regression
 #     enumerates the coverage ledger's `page` rows, so a new route fails here
 #     with a missing snapshot. Baselines are captured on pushes to
 #     main and fetched on PRs (scripts/visual-baselines.mjs), never tracked.
-#   - publish-<app>-visual-diffs: pull requests only; one sticky comment per
-#     suite (`VISUAL_SUITE`), exactly as rialto-web-e2e.yml's publisher.
+#   - publish-visual: ONE job for both suites and both events (GitHub's per-job
+#     1-minute billing floor, #10009) — baselines on push, diffs on pull
+#     requests, still one sticky comment per suite (`VISUAL_SUITE`), as
+#     rialto-web-e2e.yml's publisher does for its own.
 #
 # Advisory: no ci.yml job needs this workflow, so it never moves CI Gate.
 # Hospitality signs in through its `setup` project with the E2E Auth0
@@ -225,7 +227,7 @@ jobs:
       - name: Build the workspace dependencies marketing imports (dist exports)
         run: pnpm build --filter '@mbe/marketing^...'
       - name: Install Playwright browsers
-        run: pnpm --dir apps/marketing exec playwright install --with-deps chromium
+        run: pnpm --dir apps/marketing exec playwright install --with-deps --only-shell chromium
       - name: Fetch the main-derived baseline
         # PRs compare against the screenshots main itself produced at the
         # nearest ancestor (scripts/visual-baselines.mjs). With no
@@ -268,85 +270,6 @@ jobs:
           path: visual-report/report.json
           retention-days: 14
           if-no-files-found: ignore
-
-  publish-marketing-visual-baseline:
-    name: Publish Visual Baseline (marketing)
-    needs: [marketing-visual]
-    # Main pushes only, and only a capture that finished. Writes one new ref,
-    # visual-baselines/marketing/<sha>; never overwrites, never --force.
-    if: github.event_name == 'push' && needs.marketing-visual.result == 'success'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
-      - name: Download the captured baseline
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: marketing-visual-baseline
-          path: ${{ runner.temp }}/baseline
-      - name: Publish the baseline ref
-        run: node scripts/visual-baselines.mjs publish --suite marketing --dir "$RUNNER_TEMP/baseline" --sha "$GITHUB_SHA"
-
-  publish-marketing-visual-diffs:
-    name: Publish Visual Diffs (marketing)
-    needs: [marketing-visual]
-    # always() so a passing run can retract a stale failure comment; a skipped
-    # suite (its app untouched) has nothing to say.
-    if: always() && github.event_name == 'pull_request' && needs.marketing-visual.result != 'skipped'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    permissions:
-      contents: write
-      pull-requests: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
-      - name: Decline on pull requests from forks
-        id: fork-check
-        env:
-          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
-          THIS_REPO: ${{ github.repository }}
-        run: |
-          set -o pipefail
-          if [ "$HEAD_REPO" = "$THIS_REPO" ]; then
-            echo "declined=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          # A fork's GITHUB_TOKEN is read-only, so the push would 403.
-          echo "declined=true" >> "$GITHUB_OUTPUT"
-          {
-            echo "## Visual diff publisher (marketing)"
-            echo
-            echo "- Declined: this pull request's head is \`$HEAD_REPO\`, not \`$THIS_REPO\`."
-          } >> "$GITHUB_STEP_SUMMARY"
-      - name: Download the JSON report
-        if: steps.fork-check.outputs.declined == 'false'
-        continue-on-error: true
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: marketing-visual-report
-          path: visual-report
-      - name: Download the diff images
-        if: steps.fork-check.outputs.declined == 'false'
-        continue-on-error: true
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: marketing-visual-diffs
-          path: visual-diffs
-      - name: Publish the diffs and upsert the comment
-        if: steps.fork-check.outputs.declined == 'false'
-        timeout-minutes: 10
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          VISUAL_OUTCOME: ${{ needs.marketing-visual.result }}
-          REPORT_FILE: ${{ github.workspace }}/visual-report/report.json
-          DIFF_ARTIFACT_DIR: ${{ github.workspace }}/visual-diffs
-          VISUAL_SUITE: marketing
-        run: |
-          set -o pipefail
-          node scripts/publish-visual-diffs.mjs
 
   hospitality-visual:
     name: Visual Regression (hospitality)
@@ -394,7 +317,7 @@ jobs:
       - name: Build hospitality's workspace dependencies (dist exports)
         run: pnpm build --filter '@mbe/hospitality^...'
       - name: Install Playwright browsers
-        run: pnpm --dir apps/hospitality exec playwright install --with-deps chromium
+        run: pnpm --dir apps/hospitality exec playwright install --with-deps --only-shell chromium
       - name: Fetch the main-derived baseline
         # PRs compare against the screenshots main itself produced at the
         # nearest ancestor (scripts/visual-baselines.mjs). With no
@@ -447,39 +370,50 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
 
-  publish-hospitality-visual-baseline:
-    name: Publish Visual Baseline (hospitality)
-    needs: [hospitality-visual]
-    # Main pushes only, and only a capture that finished. Writes one new ref,
-    # visual-baselines/hospitality/<sha>; never overwrites, never --force.
-    if: github.event_name == 'push' && needs.hospitality-visual.result == 'success'
+  # ONE publisher job for both suites and both events, because GitHub bills every
+  # job that reaches a runner at a 1-minute floor. As four jobs
+  # (publish-{marketing,hospitality}-visual-{baseline,diffs}) they measured 5-11s
+  # each and billed a whole minute each: a run where both apps changed bought two
+  # minutes for ~18 seconds of work. Measured over the 40 newest runs to
+  # 2026-12-19: 1.425 billed min/run across the four against 0.975 as one job,
+  # 0.45 saved per run at 71.5 runs/day (#10180 row 167, parent #10009).
+  # The two events are disjoint (baselines on push, diffs on pull_request) and the
+  # two suites are independent, so every step below carries its own suite gate and
+  # its own event gate; nothing here depends on a sibling suite having run.
+  # Every PER-SUITE step also opens with `!cancelled()`, because a step `if:` with
+  # no status function implies `success()`: without it the FIRST suite's publisher
+  # failing would SKIP the second suite's steps, and the four jobs this replaces
+  # were independent. Same reason and same form as ci.yml's merged `repo-checks`
+  # steps (#10012) — a red publisher must not hide the other suite's comment.
+  # The fork check deliberately keeps the implied `success()`: it is the only step
+  # that must not outlive a failed checkout, and every step that reads its output
+  # treats an empty `declined` as "not cleared to publish".
+  # Permissions are the UNION of the four it replaces, which is exactly the diffs
+  # publisher's pair — no job gains an access it did not already hold, and this job
+  # still never builds or runs pull-request code.
+  # Pinned by scripts/__tests__/apps-visual-workflow.test.mjs.
+  publish-visual:
+    name: Publish Visual Results
+    needs: [marketing-visual, hospitality-visual]
+    if: >-
+      always() &&
+      ((github.event_name == 'push' &&
+        (needs.marketing-visual.result == 'success' ||
+         needs.hospitality-visual.result == 'success')) ||
+       (github.event_name == 'pull_request' &&
+        (needs.marketing-visual.result != 'skipped' ||
+         needs.hospitality-visual.result != 'skipped')))
     runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
-      - name: Download the captured baseline
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: hospitality-visual-baseline
-          path: ${{ runner.temp }}/baseline
-      - name: Publish the baseline ref
-        run: node scripts/visual-baselines.mjs publish --suite hospitality --dir "$RUNNER_TEMP/baseline" --sha "$GITHUB_SHA"
-
-  publish-hospitality-visual-diffs:
-    name: Publish Visual Diffs (hospitality)
-    needs: [hospitality-visual]
-    if: always() && github.event_name == 'pull_request' && needs.hospitality-visual.result != 'skipped'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     permissions:
       contents: write
       pull-requests: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
+
       - name: Decline on pull requests from forks
         id: fork-check
+        if: github.event_name == 'pull_request'
         env:
           HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
           THIS_REPO: ${{ github.repository }}
@@ -492,33 +426,94 @@ jobs:
           # A fork's GITHUB_TOKEN is read-only, so the push would 403.
           echo "declined=true" >> "$GITHUB_OUTPUT"
           {
-            echo "## Visual diff publisher (hospitality)"
+            echo "## Visual diff publisher"
             echo
             echo "- Declined: this pull request's head is \`$HEAD_REPO\`, not \`$THIS_REPO\`."
           } >> "$GITHUB_STEP_SUMMARY"
-      - name: Download the JSON report
-        if: steps.fork-check.outputs.declined == 'false'
+
+      # ---- marketing ----
+      # Main pushes only, and only a capture that finished. Writes one new ref,
+      # visual-baselines/marketing/<sha>; never overwrites, never --force.
+      - name: Download the captured marketing baseline
+        if: ${{ !cancelled() && github.event_name == 'push' && needs.marketing-visual.result == 'success' }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: marketing-visual-baseline
+          path: ${{ runner.temp }}/baseline-marketing
+      - name: Publish the marketing baseline ref
+        if: ${{ !cancelled() && github.event_name == 'push' && needs.marketing-visual.result == 'success' }}
+        run: node scripts/visual-baselines.mjs publish --suite marketing --dir "$RUNNER_TEMP/baseline-marketing" --sha "$GITHUB_SHA"
+
+      # Pull requests only, and `result != 'skipped'` rather than a success gate so
+      # a passing run can retract a stale failure comment; a skipped suite (its app
+      # untouched) has nothing to say.
+      - name: Download the marketing JSON report
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && steps.fork-check.outputs.declined == 'false' && needs.marketing-visual.result != 'skipped' }}
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: marketing-visual-report
+          path: visual-report-marketing
+      - name: Download the marketing diff images
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && steps.fork-check.outputs.declined == 'false' && needs.marketing-visual.result != 'skipped' }}
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: marketing-visual-diffs
+          path: visual-diffs-marketing
+      - name: Publish the marketing diffs and upsert its comment
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && steps.fork-check.outputs.declined == 'false' && needs.marketing-visual.result != 'skipped' }}
+        timeout-minutes: 10
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          VISUAL_OUTCOME: ${{ needs.marketing-visual.result }}
+          REPORT_FILE: ${{ github.workspace }}/visual-report-marketing/report.json
+          DIFF_ARTIFACT_DIR: ${{ github.workspace }}/visual-diffs-marketing
+          VISUAL_SUITE: marketing
+        run: |
+          set -o pipefail
+          node scripts/publish-visual-diffs.mjs
+
+      # ---- hospitality ----
+      # Main pushes only, and only a capture that finished. Writes one new ref,
+      # visual-baselines/hospitality/<sha>; never overwrites, never --force.
+      - name: Download the captured hospitality baseline
+        if: ${{ !cancelled() && github.event_name == 'push' && needs.hospitality-visual.result == 'success' }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: hospitality-visual-baseline
+          path: ${{ runner.temp }}/baseline-hospitality
+      - name: Publish the hospitality baseline ref
+        if: ${{ !cancelled() && github.event_name == 'push' && needs.hospitality-visual.result == 'success' }}
+        run: node scripts/visual-baselines.mjs publish --suite hospitality --dir "$RUNNER_TEMP/baseline-hospitality" --sha "$GITHUB_SHA"
+
+      # Pull requests only, and `result != 'skipped'` rather than a success gate so
+      # a passing run can retract a stale failure comment; a skipped suite (its app
+      # untouched) has nothing to say.
+      - name: Download the hospitality JSON report
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && steps.fork-check.outputs.declined == 'false' && needs.hospitality-visual.result != 'skipped' }}
         continue-on-error: true
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: hospitality-visual-report
-          path: visual-report
-      - name: Download the diff images
-        if: steps.fork-check.outputs.declined == 'false'
+          path: visual-report-hospitality
+      - name: Download the hospitality diff images
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && steps.fork-check.outputs.declined == 'false' && needs.hospitality-visual.result != 'skipped' }}
         continue-on-error: true
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: hospitality-visual-diffs
-          path: visual-diffs
-      - name: Publish the diffs and upsert the comment
-        if: steps.fork-check.outputs.declined == 'false'
+          path: visual-diffs-hospitality
+      - name: Publish the hospitality diffs and upsert its comment
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && steps.fork-check.outputs.declined == 'false' && needs.hospitality-visual.result != 'skipped' }}
         timeout-minutes: 10
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           VISUAL_OUTCOME: ${{ needs.hospitality-visual.result }}
-          REPORT_FILE: ${{ github.workspace }}/visual-report/report.json
-          DIFF_ARTIFACT_DIR: ${{ github.workspace }}/visual-diffs
+          REPORT_FILE: ${{ github.workspace }}/visual-report-hospitality/report.json
+          DIFF_ARTIFACT_DIR: ${{ github.workspace }}/visual-diffs-hospitality
           VISUAL_SUITE: hospitality
         run: |
           set -o pipefail

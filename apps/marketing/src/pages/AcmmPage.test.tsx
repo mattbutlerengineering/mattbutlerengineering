@@ -1,9 +1,12 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor, fireEvent } from "@testing-library/react";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { AcmmPage } from "./AcmmPage.js";
 
-vi.mock("@mattbutlerengineering/rialto", () => ({
+vi.mock("@mattbutlerengineering/rialto", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
   Badge: ({ children, variant }: any) => <span data-variant={variant}>{children}</span>,
   Button: ({ children, onClick, "aria-expanded": expanded, "aria-label": label }: any) => (
     <button type="button" onClick={onClick} aria-expanded={expanded} aria-label={label}>
@@ -26,7 +29,9 @@ vi.mock("./AcmmPage.module.css", () => ({
     loading: "loading",
     wsCard: "wsCard",
     wsHeader: "wsHeader",
-    wsTitle: "wsTitle",
+    levelDisplay: "levelDisplay",
+    levelNumber: "levelNumber",
+    levelInfo: "levelInfo",
     wsName: "wsName",
     wsLevel: "wsLevel",
     wsCoverage: "wsCoverage",
@@ -179,12 +184,36 @@ describe("AcmmPage", () => {
     });
   });
 
-  it("maps a high level (L6) to the Badge success variant", async () => {
+  it("renders a prominent level display matching MetricsPage and a centered header (#12881)", async () => {
     mockFetch.mockResolvedValue({ ok: true, json: async () => STALE_EVALS_REPORT });
     render(<AcmmPage />);
     await waitFor(() => {
-      expect(screen.getByText("L6")).toHaveAttribute("data-variant", "success");
+      const level = screen.getByText("L6");
+      expect(level).toHaveClass("levelNumber");
+      expect(level).not.toHaveAttribute("data-variant");
+      expect(screen.getByText("Fully Autonomous")).toHaveClass("wsName");
     });
+
+    const css = readFileSync(join(__dirname, "AcmmPage.module.css"), "utf8");
+    const containerRule = css.match(/\.container\s*\{([^}]*)\}/)?.[1] ?? "";
+    expect(containerRule).toMatch(/max-width:\s*56rem/);
+    expect(containerRule).toMatch(/padding:\s*2rem\s+1rem/);
+
+    const headerRule = css.match(/\.header\s*\{([^}]*)\}/)?.[1] ?? "";
+    expect(headerRule).toMatch(/text-align:\s*center/);
+    expect(headerRule).toMatch(/margin-bottom:\s*2\.5rem/);
+
+    const h1Rule = css.match(/\.container\s+h1\s*\{([^}]*)\}/)?.[1] ?? "";
+    expect(h1Rule).toMatch(/font-size:\s*1\.75rem/);
+
+    const levelNumberRule = css.match(/\.levelNumber\s*\{([^}]*)\}/)?.[1] ?? "";
+    expect(levelNumberRule).toMatch(/font-size:\s*3rem/);
+    expect(levelNumberRule).toMatch(/font-weight:\s*800/);
+    expect(levelNumberRule).toMatch(/color:\s*var\(--rialto-accent\)/);
+
+    const wsNameRule = css.match(/\.wsName\s*\{([^}]*)\}/)?.[1] ?? "";
+    expect(wsNameRule).toMatch(/font-size:\s*1\.25rem/);
+    expect(wsNameRule).toMatch(/font-weight:\s*600/);
   });
 
   it("shows criteria met/total and coverage percent", async () => {

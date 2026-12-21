@@ -1,0 +1,211 @@
+import { useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { Badge, Button, Heading, Input, Stack, Text } from "@mattbutlerengineering/rialto";
+import type { Table } from "@mbe/types";
+import {
+  useCreateTableCombination,
+  useDeleteTableCombination,
+  useTableCombinations,
+  useUpdateTableCombination,
+} from "../../hooks/useTableCombinations.js";
+import { describeApiError } from "../../lib/describe-api-error.js";
+import styles from "./TableCombinationsPanel.module.css";
+
+export interface TableCombinationsPanelProps {
+  venueId: string;
+  tables: readonly Table[];
+}
+
+export function TableCombinationsPanel({ venueId, tables }: TableCombinationsPanelProps) {
+  const { t } = useTranslation();
+  const { data: combinations = [] } = useTableCombinations({ venueId });
+  const createMutation = useCreateTableCombination();
+  const updateMutation = useUpdateTableCombination();
+  const deleteMutation = useDeleteTableCombination();
+
+  const [isAdding, setIsAdding] = useState(false);
+  const [name, setName] = useState("");
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [minSeats, setMinSeats] = useState("5");
+  const [maxSeats, setMaxSeats] = useState("8");
+  const [error, setError] = useState<string | null>(null);
+
+  const tableLabelById = useMemo(
+    () => new Map(tables.map((tbl) => [tbl.id, tbl.tableNumber || tbl.name])),
+    [tables]
+  );
+
+  const toggleTable = (tableId: string) => {
+    setSelectedIds((prev) =>
+      prev.includes(tableId) ? prev.filter((id) => id !== tableId) : [...prev, tableId]
+    );
+  };
+
+  const handleCreate = async () => {
+    const trimmed = name.trim();
+    const min = Number(minSeats);
+    const max = Number(maxSeats);
+    if (!trimmed) {
+      setError(t("floorPlan.combinations.nameRequired"));
+      return;
+    }
+    if (selectedIds.length < 2) {
+      setError(t("floorPlan.combinations.minTablesError"));
+      return;
+    }
+    if (!Number.isInteger(min) || !Number.isInteger(max) || min < 1 || min > max) {
+      setError(t("floorPlan.combinations.seatRangeError"));
+      return;
+    }
+    setError(null);
+    try {
+      await createMutation.mutateAsync({
+        venueId,
+        data: { name: trimmed, tableIds: selectedIds, minSeats: min, maxSeats: max },
+      });
+      setName("");
+      setSelectedIds([]);
+      setIsAdding(false);
+    } catch (err) {
+      setError(describeApiError(err, t).detail);
+    }
+  };
+
+  return (
+    <section className={styles.panel} aria-labelledby="table-combinations-title">
+      <Heading id="table-combinations-title" className={styles.title}>
+        {t("floorPlan.combinations.title")}
+      </Heading>
+
+      {combinations.length === 0 ? (
+        <Text variant="caption" color="secondary">
+          {t("floorPlan.combinations.empty")}
+        </Text>
+      ) : (
+        <ul className={styles.list}>
+          {combinations.map((combo) => (
+            <li key={combo.id} className={styles.row}>
+              <div className={styles.rowHeader}>
+                <Text variant="body">{combo.name}</Text>
+                <Badge variant={combo.isActive ? "success" : "neutral"}>
+                  {t(
+                    combo.isActive
+                      ? "floorPlan.combinations.active"
+                      : "floorPlan.combinations.inactive"
+                  )}
+                </Badge>
+              </div>
+              <Text variant="caption" color="secondary">
+                {t("floorPlan.combinations.summary", {
+                  tables: combo.tableIds.map((id) => tableLabelById.get(id) ?? id).join(" + "),
+                  min: combo.minSeats,
+                  max: combo.maxSeats,
+                })}
+              </Text>
+              <Stack direction="row" gap="xs">
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={updateMutation.isPending}
+                  onClick={() =>
+                    updateMutation.mutate({
+                      venueId,
+                      combinationId: combo.id,
+                      data: { isActive: !combo.isActive },
+                    })
+                  }
+                >
+                  {t(
+                    combo.isActive
+                      ? "floorPlan.combinations.disable"
+                      : "floorPlan.combinations.enable"
+                  )}
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  disabled={deleteMutation.isPending}
+                  onClick={() => deleteMutation.mutate({ venueId, combinationId: combo.id })}
+                >
+                  {t("floorPlan.combinations.delete")}
+                </Button>
+              </Stack>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {isAdding ? (
+        <Stack gap="sm">
+          <Input
+            label={t("floorPlan.combinations.nameLabel")}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
+          <div
+            className={styles.tablePicker}
+            role="group"
+            aria-label={t("floorPlan.combinations.tablesLabel")}
+          >
+            {tables.map((table) => {
+              const pressed = selectedIds.includes(table.id);
+              return (
+                <Button
+                  key={table.id}
+                  size="sm"
+                  variant={pressed ? "primary" : "secondary"}
+                  aria-pressed={pressed}
+                  className={styles.tableChip}
+                  onClick={() => toggleTable(table.id)}
+                >
+                  {table.tableNumber || table.name}
+                </Button>
+              );
+            })}
+          </div>
+          <div className={styles.seatRow}>
+            <Input
+              label={t("floorPlan.combinations.minSeats")}
+              type="number"
+              value={minSeats}
+              onChange={(e) => setMinSeats(e.target.value)}
+            />
+            <Input
+              label={t("floorPlan.combinations.maxSeats")}
+              type="number"
+              value={maxSeats}
+              onChange={(e) => setMaxSeats(e.target.value)}
+            />
+          </div>
+          {error && (
+            <Text role="alert" className={styles.error}>
+              {error}
+            </Text>
+          )}
+          <Stack direction="row" gap="xs">
+            <Button
+              variant="primary"
+              disabled={createMutation.isPending || tables.length < 2}
+              onClick={handleCreate}
+            >
+              {t("floorPlan.combinations.save")}
+            </Button>
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setIsAdding(false);
+                setError(null);
+              }}
+            >
+              {t("floorPlan.editor.cancel")}
+            </Button>
+          </Stack>
+        </Stack>
+      ) : (
+        <Button variant="secondary" disabled={tables.length < 2} onClick={() => setIsAdding(true)}>
+          {t("floorPlan.combinations.add")}
+        </Button>
+      )}
+    </section>
+  );
+}

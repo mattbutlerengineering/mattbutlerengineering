@@ -402,6 +402,101 @@ describe("POST /api/v1/stripe/webhook", () => {
     );
   });
 
+  it("marks automatic-capture Big Table deposits as applied on payment_intent.succeeded (#12878)", async () => {
+    const mockEvent = {
+      type: "payment_intent.succeeded",
+      data: {
+        object: {
+          id: "pi_auto_evt_1",
+          capture_method: "automatic",
+        },
+      },
+    };
+    const pendingDeposit = {
+      id: "dep_evt_1",
+      reservationId: "res_evt_1",
+      holdId: null,
+      amountCents: 50000,
+      currency: "usd",
+      status: "pending",
+      stripePaymentIntentId: "pi_auto_evt_1",
+      stripeCustomerId: null,
+      heldAt: null,
+      appliedAt: null,
+      refundedAt: null,
+      forfeitedAt: null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    const heldDeposit = { ...pendingDeposit, status: "held", heldAt: new Date() };
+    mockDepositFindFirst.mockResolvedValueOnce(pendingDeposit);
+    // markCaptured: _requireDeposit (pending) -> hold()._requireDeposit (pending) -> _requireDeposit (held)
+    mockDepositFindUnique
+      .mockResolvedValueOnce(pendingDeposit)
+      .mockResolvedValueOnce(pendingDeposit)
+      .mockResolvedValueOnce(heldDeposit);
+    mockDepositUpdateMany.mockResolvedValueOnce({ count: 1 }).mockResolvedValueOnce({ count: 1 });
+
+    const response = await app.inject({
+      method: "POST",
+      url: "/api/v1/stripe/webhook",
+      payload: Buffer.from(JSON.stringify(mockEvent)),
+      headers: {
+        "content-type": "application/json",
+        "stripe-signature": signFor(JSON.stringify(mockEvent)),
+      },
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(mockDepositUpdateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: "dep_evt_1", status: "held" },
+        data: expect.objectContaining({
+          status: "applied",
+          stripePaymentIntentId: "pi_auto_evt_1",
+        }),
+      })
+    );
+  });
+
+  it("handles redelivered automatic-capture payment_intent.succeeded idempotently when already applied (#12878)", async () => {
+    const mockEvent = {
+      type: "payment_intent.succeeded",
+      data: { object: { id: "pi_auto_evt_2", capture_method: "automatic" } },
+    };
+    const appliedDeposit = {
+      id: "dep_evt_2",
+      reservationId: "res_evt_2",
+      holdId: null,
+      amountCents: 50000,
+      currency: "usd",
+      status: "applied",
+      stripePaymentIntentId: "pi_auto_evt_2",
+      stripeCustomerId: null,
+      heldAt: new Date(),
+      appliedAt: new Date(),
+      refundedAt: null,
+      forfeitedAt: null,
+      postCaptureRefundCents: null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    mockDepositFindFirst.mockResolvedValueOnce(appliedDeposit);
+
+    const response = await app.inject({
+      method: "POST",
+      url: "/api/v1/stripe/webhook",
+      payload: Buffer.from(JSON.stringify(mockEvent)),
+      headers: {
+        "content-type": "application/json",
+        "stripe-signature": signFor(JSON.stringify(mockEvent)),
+      },
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(mockDepositUpdateMany).not.toHaveBeenCalled();
+  });
+
   it("returns 200 for charge.refunded with payment_intent as string id and calls depositService.refund", async () => {
     const mockEvent = {
       type: "charge.refunded",
@@ -1114,5 +1209,36 @@ describe("POST /api/v1/stripe/webhook", () => {
 
       expect((await post(ours)).statusCode).toBe(200);
     });
+  });
+
+  it("returns 500 without leaking error text when loading the signature verifier fails", async () => {
+    vi.resetModules();
+    vi.doMock("../services/stripe-webhook-signature.js", () => {
+      throw new Error("Cannot resolve /internal/path/stripe-webhook-signature");
+    });
+
+    let failingApp: FastifyInstance | undefined;
+    try {
+      const { buildApp: buildFreshApp } = await import("../app.js");
+      failingApp = await buildFreshApp({ logger: false, payments });
+      await failingApp.ready();
+
+      const response = await failingApp.inject({
+        method: "POST",
+        url: "/api/v1/stripe/webhook",
+        payload: Buffer.from("{}"),
+        headers: {
+          "content-type": "application/json",
+          "stripe-signature": "t=1,v1=abc",
+        },
+      });
+
+      expect(response.statusCode).toBe(500);
+      expect(response.body).not.toContain("/internal/path/stripe-webhook-signature");
+    } finally {
+      await failingApp?.close();
+      vi.doUnmock("../services/stripe-webhook-signature.js");
+      vi.resetModules();
+    }
   });
 });

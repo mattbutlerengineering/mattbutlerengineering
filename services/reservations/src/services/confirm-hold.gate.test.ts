@@ -14,6 +14,8 @@ vi.mock("./database.js", async () => {
       venue: { findUnique: vi.fn() },
       table: { findUnique: vi.fn() },
       reservationHold: { findUnique: vi.fn() },
+      // A hold with no deposit: the confirm looks one up whether or not it is required (ADR-040).
+      deposit: { findUnique: vi.fn().mockResolvedValue(null) },
       $transaction: vi.fn(),
     },
   });
@@ -267,5 +269,30 @@ describe("booking gate on the hold path", () => {
       },
     });
     expect(world.holds).toEqual([]);
+  });
+
+  it("refuses a hold outside the booking window through Gate 2, and opens memberLeadDays for members (ADR-037)", async () => {
+    world.settings = { maxAdvanceBooking: 2, memberLeadDays: 5 };
+    vi.mocked(prisma.venue.findUnique).mockResolvedValue({
+      ...VENUE,
+      settings: world.settings,
+    } as never);
+
+    const publicResult = await createHold();
+    expect(publicResult).toMatchObject({
+      success: false,
+      refusal: {
+        kind: "gate_rejected",
+        rejection: { code: "outside-availability", reason: "booking_closed" },
+      },
+    });
+    expect(world.holds).toEqual([]);
+
+    const memberResult = await holdService.create(
+      { venueId: "v1", date: "2026-11-05", time: SLOT, partySize: 2, tableId: "t1" },
+      "session-1",
+      { member: true }
+    );
+    expect(memberResult.success).toBe(true);
   });
 });

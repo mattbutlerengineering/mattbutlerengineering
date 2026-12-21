@@ -3,7 +3,8 @@ import { render, screen, fireEvent } from "@testing-library/react";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { FactoryFloor } from "./FactoryFloor.js";
 
-vi.mock("@mattbutlerengineering/rialto", () => ({
+vi.mock("@mattbutlerengineering/rialto", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
   Heading: ({ level, children }: { level: number; children: ReactNode }) => {
     const Tag = `h${level}` as "h2";
     return <Tag>{children}</Tag>;

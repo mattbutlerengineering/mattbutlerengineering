@@ -57,12 +57,26 @@ const CLOSURE_REFERENCES = {
 } as const;
 
 const FOREIGN_ID_GUARDS: Readonly<Record<string, Guard>> = {
+  "GET /public/v1/venues/:slug/availability query.experienceId": { none: "filter only" },
+  "POST /public/v1/venues/:slug/holds body.experienceId": {
+    guard: "holdService.create selects only offers calculated for the slug's venue",
+    provenBy: "services/hold.test.ts",
+  },
+  "PATCH /api/v1/tables/:id/status body.reservationId": {
+    guard:
+      "tableService.updateStatus checks the confirmed reservation against the table and its venue before seating",
+    provenBy: "services/table.test.ts",
+  },
   // Deposits: the venue is resolved from the reservation itself.
   "GET /api/v1/deposits query.reservationId": { none: "is the scope" },
   "POST /api/v1/deposits body.reservationId": { none: "is the scope" },
   "POST /public/v1/venues/:slug/deposits/payment-intent body.reservationId": {
     guard: "public-deposits.ts: reservation.venueId !== policy.id → 404",
     provenBy: "routes/public-deposits.test.ts",
+  },
+  "POST /public/v1/venues/:slug/deposits/payment-intent body.holdId": {
+    guard: "public-deposits.ts: hold.venueId !== policy.id → 404 (same answer as a missing hold)",
+    provenBy: "routes/public-deposits-hold.test.ts",
   },
 
   // Floor plans, sections, tables.
@@ -114,7 +128,21 @@ const FOREIGN_ID_GUARDS: Readonly<Record<string, Guard>> = {
     provenBy: "routes/tables.test.ts",
   },
 
+  // Table combinations (#10483).
+  "POST /api/v1/table-combinations body.tableIds": {
+    guard: "tableCombinationService.create: every tableId must belong to venueId",
+    provenBy: "services/table-combination.test.ts",
+  },
+  "PATCH /api/v1/table-combinations/:combinationId body.tableIds": {
+    guard: "tableCombinationService.update: every tableId must belong to venueId",
+    provenBy: "services/table-combination.test.ts",
+  },
+
   // Holds and reservations.
+  "POST /api/v1/holds body.combinationId": {
+    guard: "holdService: resolveActiveCombination scopes by venueId → table_not_in_venue",
+    provenBy: "services/table-combination.test.ts",
+  },
   "POST /api/v1/holds body.tableId": {
     guard: "holdService: isTableInVenue → TABLE_NOT_IN_VENUE",
     provenBy: "routes/holds.test.ts",
@@ -140,6 +168,16 @@ const FOREIGN_ID_GUARDS: Readonly<Record<string, Guard>> = {
   "POST /api/v1/reservations body.guestId": {
     guard: "reservations.ts: resolveGuestLink against the body's venue",
     provenBy: "routes/reservations.test.ts",
+  },
+  "POST /api/v1/reservations body.combinationId": {
+    guard:
+      "reservationService.createWithConflictCheck: resolveActiveCombination scopes by venueId → TABLE_NOT_IN_VENUE",
+    provenBy: "services/table-combination.test.ts",
+  },
+  "PATCH /api/v1/reservations/:id body.combinationId": {
+    guard:
+      "reservationService.updateWithConflictCheck: resolveActiveCombination scopes by venueId → TABLE_NOT_IN_VENUE",
+    provenBy: "services/table-combination.test.ts",
   },
   "POST /api/v1/reservations body.tableId": {
     guard: "reservationService.create: isTableInVenue → TABLE_NOT_IN_VENUE",
@@ -187,6 +225,9 @@ const FOREIGN_ID_GUARDS: Readonly<Record<string, Guard>> = {
   },
   "POST /api/v1/venues/:id/tonight body.decisions[].reservationIds": { none: "filter only" },
   "POST /api/v1/venues/:id/closures body.decisions[].reservationIds": { none: "filter only" },
+  "POST /api/v1/venues/:id/availability/v2/closures body.decisions[].reservationIds": {
+    none: "filter only",
+  },
   "POST /api/v1/venues/:id/closures body.rule.sectionId": CLOSURE_REFERENCES,
   "POST /api/v1/venues/:id/closures body.rule.seriesId": CLOSURE_REFERENCES,
   "POST /api/v1/venues/:id/closures body.rule.tableIds": CLOSURE_REFERENCES,
@@ -200,6 +241,16 @@ const FOREIGN_ID_GUARDS: Readonly<Record<string, Guard>> = {
 
   // Public rebook.
   "POST /public/v1/reservations/manage/rebook body.offerId": { none: "derived slot id" },
+
+  // Section preference in table fit (#10485).
+  "GET /public/v1/venues/:slug/availability query.sectionId": {
+    guard: "public-availability.ts: isPublicSelectableSection(venue.id, sectionId) → 404",
+    provenBy: "routes/public-sections.test.ts",
+  },
+  "POST /public/v1/venues/:slug/holds body.sectionId": {
+    guard: "public-holds.ts: isPublicSelectableSection(venueId, sectionId) → 404",
+    provenBy: "routes/public-sections.test.ts",
+  },
 };
 
 interface Schema {
@@ -274,7 +325,7 @@ function entityIdFields(spec: OpenApiSpec) {
   return [...new Set(found)].sort();
 }
 
-const EXPECTED_FIELD_COUNT = 49;
+const EXPECTED_FIELD_COUNT = 61;
 
 describe("entityIdFields", () => {
   const spec = {

@@ -57,6 +57,9 @@ vi.mock("../components/venue-profile/VenueProfileCard.js", () => ({
   VenueProfileCard: () => <div data-testid="venue-profile-card" />,
 }));
 
+vi.mock("../components/golden-hour/experience-settings.js", () => ({
+  ExperienceSettings: () => <div data-testid="experience-settings" />,
+}));
 vi.mock("../components/venue-table-choice/GuestTableChoiceCard.js", () => ({
   GuestTableChoiceCard: () => <div data-testid="guest-table-choice-card" />,
 }));
@@ -72,6 +75,19 @@ vi.mock("../components/venue-team/TeamRolesCard.js", () => ({
 // Settings → Connect an AI assistant has its own suite at components/access-tokens/AccessTokensCard.test.tsx.
 vi.mock("../components/access-tokens/AccessTokensCard.js", () => ({
   AccessTokensCard: () => <div data-testid="access-tokens-card" />,
+}));
+
+vi.mock("../components/agent-memory/AgentMemoryCard.js", () => ({
+  AgentMemoryCard: () => <div data-testid="agent-memory-card" />,
+}));
+vi.mock("../components/agent-autonomy/AgentAutonomyCard.js", () => ({
+  AgentAutonomyCard: () => <div data-testid="agent-autonomy-card" />,
+}));
+vi.mock("../components/settings/VenueKnowledgeCard.js", () => ({
+  VenueKnowledgeCard: () => <div data-testid="venue-knowledge-card" />,
+}));
+vi.mock("../components/settings/GuestBotSettingsCard.js", () => ({
+  GuestBotSettingsCard: () => <div data-testid="guest-bot-settings-card" />,
 }));
 
 vi.mock("../components/PageHeader", () => ({
@@ -325,11 +341,18 @@ describe("SettingsPage", () => {
     expect(mockNavigate).toHaveBeenCalledWith("/terminology");
   });
 
-  it("renders venue defaults card after loading", async () => {
+  it("removes the placebo Venue Defaults and disabled Data & Privacy cards (#12874)", async () => {
     renderPage();
     await waitFor(() => {
-      expect(screen.getByText("Venue Defaults")).toBeDefined();
+      expect(screen.getByText("Appearance")).toBeDefined();
     });
+    expect(screen.queryByText("Venue Defaults")).toBeNull();
+    expect(screen.queryByText("Data & Privacy")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Export" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
+    expect(localStorage.getItem("mbe-hospitality-default-duration")).toBeNull();
+    expect(localStorage.getItem("mbe-hospitality-default-party-size")).toBeNull();
+    expect(localStorage.getItem("mbe-hospitality-auto-confirm")).toBeNull();
   });
 
   it("renders the venue profile editor after loading (#7250)", async () => {
@@ -521,83 +544,6 @@ describe("SettingsPage", () => {
     });
   });
 
-  describe("venue defaults (localStorage)", () => {
-    it("reads default duration from localStorage", async () => {
-      localStorage.setItem("mbe-hospitality-default-duration", "90");
-
-      renderPage();
-
-      await waitFor(() => {
-        const select = screen.getByTestId(
-          "select-Default reservation duration"
-        ) as HTMLSelectElement;
-        expect(select.value).toBe("90");
-      });
-    });
-
-    it("writes duration to localStorage on change", async () => {
-      renderPage();
-
-      await waitFor(() => {
-        expect(screen.getByTestId("select-Default reservation duration")).toBeDefined();
-      });
-
-      fireEvent.change(screen.getByTestId("select-Default reservation duration"), {
-        target: { value: "45" },
-      });
-
-      expect(localStorage.getItem("mbe-hospitality-default-duration")).toBe("45");
-    });
-
-    it("reads default party size from localStorage", async () => {
-      localStorage.setItem("mbe-hospitality-default-party-size", "6");
-
-      renderPage();
-
-      await waitFor(() => {
-        const select = screen.getByTestId("select-Default party size") as HTMLSelectElement;
-        expect(select.value).toBe("6");
-      });
-    });
-
-    it("writes party size to localStorage on change", async () => {
-      renderPage();
-
-      await waitFor(() => {
-        expect(screen.getByTestId("select-Default party size")).toBeDefined();
-      });
-
-      fireEvent.change(screen.getByTestId("select-Default party size"), {
-        target: { value: "8" },
-      });
-
-      expect(localStorage.getItem("mbe-hospitality-default-party-size")).toBe("8");
-    });
-
-    it("reads auto-confirm from localStorage", async () => {
-      localStorage.setItem("mbe-hospitality-auto-confirm", "true");
-
-      renderPage();
-
-      await waitFor(() => {
-        const toggle = screen.getByTestId("toggle-Auto-confirm reservations") as HTMLInputElement;
-        expect(toggle.checked).toBe(true);
-      });
-    });
-
-    it("writes auto-confirm to localStorage on change", async () => {
-      renderPage();
-
-      await waitFor(() => {
-        expect(screen.getByTestId("toggle-Auto-confirm reservations")).toBeDefined();
-      });
-
-      fireEvent.click(screen.getByTestId("toggle-Auto-confirm reservations"));
-
-      expect(localStorage.getItem("mbe-hospitality-auto-confirm")).toBe("true");
-    });
-  });
-
   describe("save success and error alerts", () => {
     it("confirms with a success toast after saving preferences", async () => {
       mockApiClient.users.updatePreferences.mockResolvedValue({
@@ -655,22 +601,12 @@ describe("SettingsPage", () => {
       });
     });
 
-    it("renders Data & Privacy card", async () => {
+    it("groups personal settings separately from venue settings (#12874)", async () => {
       renderPage();
 
       await waitFor(() => {
-        expect(screen.getByText("Data & Privacy")).toBeDefined();
-      });
-    });
-
-    it("renders export and delete buttons as disabled", async () => {
-      renderPage();
-
-      await waitFor(() => {
-        const exportBtn = screen.getByText("Export") as HTMLButtonElement;
-        const deleteBtn = screen.getByText("Delete") as HTMLButtonElement;
-        expect(exportBtn.disabled).toBe(true);
-        expect(deleteBtn.disabled).toBe(true);
+        expect(screen.getByText("Personal preferences")).toBeDefined();
+        expect(screen.getByText("Venue settings")).toBeDefined();
       });
     });
   });

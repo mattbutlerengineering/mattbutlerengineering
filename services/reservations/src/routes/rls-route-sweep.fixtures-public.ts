@@ -198,6 +198,26 @@ const publicFunnelFixtures: Record<string, RouteFixture> = {
       );
     },
   },
+  "GET /public/v1/venues/:slug/sections": {
+    kind: "ok",
+    run: async (ctx) => {
+      expectOk(
+        await asAdmin(ctx, {
+          method: "GET",
+          url: `/public/v1/venues/${ctx.venueA.slug}/sections`,
+        }),
+        "list guest-selectable sections under the slug-resolved venue"
+      );
+
+      expectDenied(
+        await asAdmin(ctx, {
+          method: "GET",
+          url: `/public/v1/venues/${UNKNOWN_SLUG}/sections`,
+        }),
+        "unknown slug"
+      );
+    },
+  },
   "GET /public/v1/venues/:slug/table-map": {
     kind: "ok",
     run: async (ctx) => {
@@ -522,6 +542,204 @@ const publicFunnelFixtures: Record<string, RouteFixture> = {
       );
     },
   },
+  // Time-based waitlist (ADR-042): every public route resolves venue by slug via publicVenueScoped.
+  "GET /public/v1/venues/:slug/time-waitlist/eligibility": {
+    kind: "ok",
+    run: async (ctx) => {
+      const date = inWindowDate(5);
+      expectOk(
+        await asAdmin(ctx, {
+          method: "GET",
+          url: `/public/v1/venues/${ctx.venueA.slug}/time-waitlist/eligibility?date=${date}&time=18:00&partySize=2`,
+        }),
+        "check time-waitlist eligibility under the slug-resolved venue"
+      );
+
+      expectDenied(
+        await asAdmin(ctx, {
+          method: "GET",
+          url: `/public/v1/venues/${UNKNOWN_SLUG}/time-waitlist/eligibility?date=${date}&time=18:00&partySize=2`,
+        }),
+        "unknown slug"
+      );
+    },
+  },
+  "POST /public/v1/venues/:slug/time-waitlist": {
+    kind: "ok",
+    run: async (ctx) => {
+      const date = inWindowDate(5);
+      // Venue A has an open table at 18:00, so reaching the 409 business-rule refusal
+      // (rather than 500 from the RLS tripwire) proves the full pipeline ran inside venue A's RLS context.
+      const res = await asAdmin(ctx, {
+        method: "POST",
+        url: `/public/v1/venues/${ctx.venueA.slug}/time-waitlist`,
+        payload: {
+          serviceDate: date,
+          requestedTime: "18:00",
+          partySize: 2,
+          guestName: "RLS Sweep",
+          guestPhone: "+15550003333",
+        },
+      });
+      expect(
+        [201, 409],
+        `expected 201 or 409 business refusal, got ${res.statusCode}: ${res.body}`
+      ).toContain(res.statusCode);
+      expect(ctx.lastRlsErrorName).not.toBe("RlsUnscopedQueryError");
+
+      expectDenied(
+        await asAdmin(ctx, {
+          method: "POST",
+          url: `/public/v1/venues/${UNKNOWN_SLUG}/time-waitlist`,
+          payload: {
+            serviceDate: date,
+            requestedTime: "18:00",
+            partySize: 2,
+            guestName: "RLS Sweep",
+            guestPhone: "+15550003333",
+          },
+        }),
+        "unknown slug"
+      );
+    },
+  },
+  "GET /public/v1/venues/:slug/time-waitlist/status": {
+    kind: "ok",
+    run: async (ctx) => {
+      const { generateTimeWaitlistStatusToken } =
+        await import("../services/waitlist-status-token.js");
+      const token = generateTimeWaitlistStatusToken("tw-rls-sweep-missing", ctx.venueA.id);
+      const own = await asAdmin(ctx, {
+        method: "GET",
+        url: `/public/v1/venues/${ctx.venueA.slug}/time-waitlist/status?token=${encodeURIComponent(token)}`,
+      });
+      expect(own.statusCode, `expected 404 for unknown entry, got ${own.statusCode}`).toBe(404);
+      expect(ctx.lastRlsErrorName).not.toBe("RlsUnscopedQueryError");
+
+      expectDenied(
+        await asAdmin(ctx, {
+          method: "GET",
+          url: `/public/v1/venues/${ctx.venueB.slug}/time-waitlist/status?token=${encodeURIComponent(token)}`,
+        }),
+        "token addressed through another venue's slug"
+      );
+      expectDenied(
+        await asAdmin(ctx, {
+          method: "GET",
+          url: `/public/v1/venues/${UNKNOWN_SLUG}/time-waitlist/status?token=${encodeURIComponent(token)}`,
+        }),
+        "unknown slug"
+      );
+    },
+  },
+  "POST /public/v1/venues/:slug/time-waitlist/leave": {
+    kind: "ok",
+    run: async (ctx) => {
+      const { generateTimeWaitlistStatusToken } =
+        await import("../services/waitlist-status-token.js");
+      const token = generateTimeWaitlistStatusToken("tw-rls-sweep-missing", ctx.venueA.id);
+      const own = await asAdmin(ctx, {
+        method: "POST",
+        url: `/public/v1/venues/${ctx.venueA.slug}/time-waitlist/leave`,
+        payload: { token },
+      });
+      expect(own.statusCode, `expected 404 for unknown entry, got ${own.statusCode}`).toBe(404);
+      expect(ctx.lastRlsErrorName).not.toBe("RlsUnscopedQueryError");
+
+      expectDenied(
+        await asAdmin(ctx, {
+          method: "POST",
+          url: `/public/v1/venues/${UNKNOWN_SLUG}/time-waitlist/leave`,
+          payload: { token },
+        }),
+        "unknown slug"
+      );
+    },
+  },
+  "POST /public/v1/venues/:slug/time-waitlist/claim": {
+    kind: "ok",
+    run: async (ctx) => {
+      const own = await asAdmin(ctx, {
+        method: "POST",
+        url: `/public/v1/venues/${ctx.venueA.slug}/time-waitlist/claim`,
+        payload: { claimToken: "rls-sweep-nonexistent-claim-token" },
+      });
+      expect(own.statusCode, `expected 404 for unknown claim token, got ${own.statusCode}`).toBe(
+        404
+      );
+      expect(ctx.lastRlsErrorName).not.toBe("RlsUnscopedQueryError");
+
+      expectDenied(
+        await asAdmin(ctx, {
+          method: "POST",
+          url: `/public/v1/venues/${UNKNOWN_SLUG}/time-waitlist/claim`,
+          payload: { claimToken: "rls-sweep-nonexistent-claim-token" },
+        }),
+        "unknown slug"
+      );
+    },
+  },
+  // Date-specific cancellation backfill slot alerts (#12877): publicVenueScoped by slug.
+  "POST /public/v1/venues/:slug/slot-alerts": {
+    kind: "ok",
+    run: async (ctx) => {
+      const date = inWindowDate(7);
+      expectOk(
+        await asAdmin(ctx, {
+          method: "POST",
+          url: `/public/v1/venues/${ctx.venueA.slug}/slot-alerts`,
+          payload: {
+            date,
+            windowStartMin: 1080,
+            windowEndMin: 1200,
+            partySize: 2,
+            guestName: "RLS Sweep Slot Alert",
+            guestEmail: `rls-sweep-alert-${randomUUID()}@example.com`,
+          },
+        }),
+        "create slot alert under the slug-resolved venue"
+      );
+
+      expectDenied(
+        await asAdmin(ctx, {
+          method: "POST",
+          url: `/public/v1/venues/${UNKNOWN_SLUG}/slot-alerts`,
+          payload: {
+            date,
+            windowStartMin: 1080,
+            windowEndMin: 1200,
+            partySize: 2,
+            guestName: "RLS Sweep Slot Alert",
+            guestEmail: `rls-sweep-alert-${randomUUID()}@example.com`,
+          },
+        }),
+        "unknown slug"
+      );
+    },
+  },
+  "POST /public/v1/venues/:slug/slot-alerts/claim": {
+    kind: "ok",
+    run: async (ctx) => {
+      const own = await asAdmin(ctx, {
+        method: "POST",
+        url: `/public/v1/venues/${ctx.venueA.slug}/slot-alerts/claim`,
+        payload: { claimToken: "rls-sweep-unknown-token" },
+      });
+      expect(own.statusCode, `expected 404 for unknown claim token, got ${own.statusCode}`).toBe(
+        404
+      );
+      expect(ctx.lastRlsErrorName).not.toBe("RlsUnscopedQueryError");
+
+      expectDenied(
+        await asAdmin(ctx, {
+          method: "POST",
+          url: `/public/v1/venues/${UNKNOWN_SLUG}/slot-alerts/claim`,
+          payload: { claimToken: "rls-sweep-unknown-token" },
+        }),
+        "unknown slug"
+      );
+    },
+  },
   // Venue A's maxPartySize is 12, so a party of 20 is an event request; the row
   // lands under the slug-resolved venue's RLS context.
   "POST /public/v1/venues/:slug/event-requests": {
@@ -743,6 +961,17 @@ const tokenRouteFixtures: Record<string, RouteFixture> = {
       const denied = await asAdmin(ctx, {
         method: "POST",
         url: `/public/v1/proposals/${"Z".repeat(43)}/accept`,
+      });
+      expect(denied.statusCode, `expected 404, got ${denied.statusCode}: ${denied.body}`).toBe(404);
+    },
+  },
+  "POST /public/v1/proposals/:token/decline": {
+    kind: "ok",
+    run: async (ctx) => {
+      const denied = await asAdmin(ctx, {
+        method: "POST",
+        url: `/public/v1/proposals/${"Z".repeat(43)}/decline`,
+        payload: { note: "Need another date" },
       });
       expect(denied.statusCode, `expected 404, got ${denied.statusCode}: ${denied.body}`).toBe(404);
     },

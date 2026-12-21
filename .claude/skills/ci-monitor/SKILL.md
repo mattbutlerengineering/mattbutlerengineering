@@ -2,6 +2,7 @@
 name: ci-monitor
 description: "Self-healing CI loop: checks CI on main and open PRs, spawns `mbe agent run` fixes, validates them via the Reviewer Agent Contract, auto-merges green fix PRs, files issues for the rest. Circuit breaker after 3 failed fix PRs. Invoke with /ci-monitor."
 user-invocable: true
+disable-model-invocation: true
 ---
 
 # CI Monitor
@@ -168,28 +169,28 @@ PR_TITLE=$(gh pr view <PR_NUMBER> --json title --jq .title)
 
 Dispatch the Reviewer (per the [Reviewer Contract](../../../docs/agents/reviewer-contract.md)):
 
-- `subagent_type: "reviewer"`, `isolation: "none"`, model: `haiku`, budget: `$0.05`
+- `subagent_type: "reviewer"`, model: `haiku` (runs in main checkout; omit `isolation`)
 - Include: the full Reviewer Contract, the diff, changed files, task description (`"Fix CI failure: <type> on main"`)
 - Acceptance criteria: `["CI passes on fix PR", "No tests skipped or disabled", "Root cause addressed, not symptom masked"]`
 
 **On Reviewer `"pass"` (score ≥ 7):**
 
-First post the verdict on the PR, since the guard refuses an unreviewed fix PR (#11232):
+Record the reviewed head SHA (`HEAD_SHA=$(gh pr view <PR_NUMBER> --json headRefOid --jq .headRefOid)`). First post the verdict on the PR, since the guard refuses an unreviewed fix PR (#11232):
 
 ```bash
 gh pr comment <PR_NUMBER> --body "reviewer-verdict: pass (score <N>, threshold 7) at <head SHA>"
 ```
 
-Then run the guard as its own step (#10168):
+Then run the guard pinned to that head SHA as its own step (#10168):
 
 ```bash
-node scripts/merge-guard.mjs check --pr <PR_NUMBER>
+node scripts/merge-guard.mjs check --pr <PR_NUMBER> --sha <head SHA>
 ```
 
 Exit 1 means do not run the merge below: `CI Gate` is not green on the current head, no `tier:*` label exists, or there is no passing verdict on a non-fast-path diff. Only on exit 0:
 
 ```bash
-gh pr merge <PR_NUMBER> --squash --delete-branch
+gh pr merge <PR_NUMBER> --squash --delete-branch --match-head-commit <head SHA>
 CONSECUTIVE_FAILURES=0  # reset on successful fix
 ```
 
@@ -308,12 +309,15 @@ If everything is green: "CI is healthy. All recent runs passing, no PR check fai
 
 The CI pipeline (`.github/workflows/ci.yml`) has these jobs:
 
-| Job             | What It Checks                                                                                                                                                      | Failure Type                |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
-| `static-checks` | Steps: Lint, knip, Typecheck, Architecture Audit (`@mbe/cli`), Dependency Sync, instruction rot, doc freshness, antipattern ratchet, visual tolerance               | `lint`/`typecheck`/escalate |
-| `containers`    | Dockerfile lint and Trivy scans; runs only when a Dockerfile, lockfile or image build manifest changed                                                              | escalate                    |
-| `build`         | Full monorepo build, registry.json validation, catalog drift; also Prisma migrations against test PostgreSQL (PR-only dry-run steps) and the RLS integration suites | `build`/`drift`             |
-| `test`          | Vitest test suite with coverage                                                                                                                                     | `test`                      |
+| Job               | What It Checks                                                                                                                                                      | Failure Type                |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
+| `static-checks`   | Steps: Lint, knip, Typecheck, Architecture Audit (`@mbe/cli`), Dependency Sync, instruction rot, doc freshness, antipattern ratchet, visual tolerance               | `lint`/`typecheck`/escalate |
+| `docs-format`     | Prettier formatting gate on docs-only PRs                                                                                                                           | `lint`                      |
+| `containers`      | Dockerfile lint and Trivy scans; runs only when a Dockerfile, lockfile or image build manifest changed                                                              | escalate                    |
+| `build`           | Full monorepo build, registry.json validation, catalog drift; also Prisma migrations against test PostgreSQL (PR-only dry-run steps) and the RLS integration suites | `build`/`drift`             |
+| `test`            | Vitest test suite with coverage                                                                                                                                     | `test`                      |
+| `CI Gate`         | Required rollup check on `main` gating all `ci.yml` jobs                                                                                                            | check upstream failed job   |
+| `Hospitality E2E` | Required Playwright E2E check on `main` (`e2e.yml`) for hospitality user journeys                                                                                   | `test`                      |
 
 Common failure patterns:
 

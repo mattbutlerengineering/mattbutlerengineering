@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BookingWidget } from "./BookingWidget.js";
+import { ApiClientError } from "@mbe/api-client";
 import { MISSING_VENUE_SLUG_ERROR } from "./useBookingFlow.js";
 import { ERROR_COPY } from "../../lib/describe-api-error.js";
 import { usePublicApiClient } from "../../hooks/usePublicApiClient.js";
@@ -38,7 +39,7 @@ vi.mock("@stripe/react-stripe-js", () => ({
   Elements: ({ children }: { children: React.ReactNode }) => (
     <div data-testid="stripe-elements">{children}</div>
   ),
-  CardElement: () => <div data-testid="card-element" />,
+  PaymentElement: () => <div data-testid="payment-element" />,
   useStripe: vi.fn(),
   useElements: vi.fn(),
 }));
@@ -191,6 +192,31 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
       </div>
     );
   },
+  Select: ({
+    label,
+    value,
+    onChange,
+    options = [],
+  }: {
+    label?: string;
+    value?: string;
+    onChange?: (value: string) => void;
+    options?: Array<{ value: string; label: string }>;
+  }) => {
+    const id = label?.replace(/\s+/g, "-").toLowerCase() || "select";
+    return (
+      <div>
+        <label htmlFor={id}>{label}</label>
+        <select id={id} value={value ?? ""} onChange={(e) => onChange?.(e.target.value)}>
+          {options.map((opt) => (
+            <option key={opt.value} value={opt.value}>
+              {opt.label}
+            </option>
+          ))}
+        </select>
+      </div>
+    );
+  },
   Icon: () => <div />,
 }));
 
@@ -201,6 +227,8 @@ describe("BookingWidget", () => {
       getTimeSlots: vi.fn(),
       // Public slug-scoped route — what the widget calls for slots.
       getPublicAvailability: vi.fn().mockResolvedValue({ data: [] }),
+      // Public table map — off by default unless a test turns Choose Your Table on.
+      getPublicTableMap: vi.fn().mockResolvedValue({ enabled: false, tables: [] }),
       // Public closed-dates listing — read once on mount for the calendar.
       getClosedDates: vi.fn(),
     },
@@ -213,6 +241,7 @@ describe("BookingWidget", () => {
       confirmForVenue: vi.fn(),
       releaseForVenue: vi.fn().mockResolvedValue(undefined),
       getSessionId: vi.fn().mockReturnValue("s1"),
+      setSessionId: vi.fn(),
     },
     venues: {
       getPublicConfig: vi.fn(),
@@ -222,6 +251,10 @@ describe("BookingWidget", () => {
       memberStatus: vi.fn(),
       joinWaitlist: vi.fn(),
       waitlistEstimate: vi.fn(),
+      joinTimeWaitlist: vi.fn(),
+      timeWaitlistStatus: vi.fn(),
+      leaveTimeWaitlist: vi.fn(),
+      claimTimeWaitlist: vi.fn(),
     },
     reservations: {
       manageReservation: vi.fn(),
@@ -235,6 +268,13 @@ describe("BookingWidget", () => {
     // resetAllMocks wipes the "s1" default; PaymentStep needs the booking
     // session as deposit ownership proof (#6304).
     mockApi.holds.getSessionId.mockReturnValue("s1");
+    mockApi.publicVenue.depositIntent.mockResolvedValue({
+      clientSecret: "pi_secret_default",
+      intentType: "payment",
+      depositId: "dep-default",
+      amountCents: 2500,
+      currency: "usd",
+    });
     mockApi.availability.getClosedDates.mockResolvedValue([]);
     vi.mocked(usePublicApiClient).mockReturnValue(
       mockApi as unknown as ReturnType<typeof usePublicApiClient>
@@ -597,17 +637,14 @@ describe("BookingWidget", () => {
       target: { value: "risky@example.com" },
     });
 
-    mockApi.holds.confirmForVenue.mockResolvedValue({
-      reservation: {
-        id: "res-456",
-        status: "CONFIRMED",
-        date: "2026-05-20",
-        startTime: "18:00",
-        partySize: 2,
-      },
-      manageToken: "tok_test123",
-      depositRequired: true,
-    });
+    // The deposit is owed and not yet authorised: the server keeps the hold and says 402 (ADR-040).
+    mockApi.holds.confirmForVenue.mockRejectedValue(
+      new ApiClientError(
+        { type: "about:blank", title: "Payment Required", status: 402, detail: "Deposit needed" },
+        "POST",
+        "/public/v1/venues/the-oak-table/holds/hold-1/confirm"
+      )
+    );
 
     fireEvent.click(screen.getByText("Complete Reservation"));
 
@@ -621,13 +658,11 @@ describe("BookingWidget", () => {
     // base amount.
     const { useStripe, useElements } = await import("@stripe/react-stripe-js");
     vi.mocked(useStripe).mockReturnValue({
-      confirmCardPayment: vi.fn().mockResolvedValue({
+      confirmPayment: vi.fn().mockResolvedValue({
         paymentIntent: { id: "pi_test_total" },
       }),
     } as unknown as ReturnType<typeof useStripe>);
-    vi.mocked(useElements).mockReturnValue({
-      getElement: vi.fn().mockReturnValue({ mount: vi.fn() }),
-    } as unknown as ReturnType<typeof useElements>);
+    vi.mocked(useElements).mockReturnValue({} as unknown as ReturnType<typeof useElements>);
 
     mockApi.venues.getPublicConfig.mockResolvedValue({
       name: "The Oak Table",
@@ -716,13 +751,11 @@ describe("BookingWidget", () => {
     // off whether a deposit was ever configured, not the enabled flag.
     const { useStripe, useElements } = await import("@stripe/react-stripe-js");
     vi.mocked(useStripe).mockReturnValue({
-      confirmCardPayment: vi.fn().mockResolvedValue({
+      confirmPayment: vi.fn().mockResolvedValue({
         paymentIntent: { id: "pi_test_risky_override" },
       }),
     } as unknown as ReturnType<typeof useStripe>);
-    vi.mocked(useElements).mockReturnValue({
-      getElement: vi.fn().mockReturnValue({ mount: vi.fn() }),
-    } as unknown as ReturnType<typeof useElements>);
+    vi.mocked(useElements).mockReturnValue({} as unknown as ReturnType<typeof useElements>);
 
     mockApi.venues.getPublicConfig.mockResolvedValue({
       name: "The Oak Table",
@@ -771,6 +804,22 @@ describe("BookingWidget", () => {
       target: { value: "risky@example.com" },
     });
 
+    // The deposit is owed and not yet authorised: the server keeps the hold and says 402 (ADR-040).
+    mockApi.holds.confirmForVenue.mockRejectedValue(
+      new ApiClientError(
+        { type: "about:blank", title: "Payment Required", status: 402, detail: "Deposit needed" },
+        "POST",
+        "/public/v1/venues/the-oak-table/holds/hold-1/confirm"
+      )
+    );
+
+    fireEvent.click(screen.getByText("Complete Reservation"));
+
+    // Venue's general policy is disabled — the risky-guest override must
+    // still route to the payment step.
+    await waitFor(() => expect(screen.getByText(/Authorize \$50\.00/)).toBeDefined());
+    // Payment came first: the booking confirms only once the card is authorised.
+    expect(mockApi.holds.confirmForVenue).toHaveBeenCalledTimes(1);
     mockApi.holds.confirmForVenue.mockResolvedValue({
       reservation: {
         id: "res-risky-override",
@@ -781,14 +830,8 @@ describe("BookingWidget", () => {
         partySize: 2,
       },
       manageToken: "tok_test123",
-      depositRequired: true,
+      depositRequired: false,
     });
-
-    fireEvent.click(screen.getByText("Complete Reservation"));
-
-    // Venue's general policy is disabled — the risky-guest override must
-    // still route to the payment step.
-    await waitFor(() => expect(screen.getByText(/Authorize \$50\.00/)).toBeDefined());
     fireEvent.click(screen.getByText(/Authorize \$50\.00/));
 
     // Confirmation must show the correct cancellation terms for the deposit
@@ -1118,7 +1161,7 @@ describe("BookingWidget", () => {
       });
       expect(screen.queryByRole("heading", { name: "Reservation Confirmed!" })).toBeNull();
       expect(screen.getByText("Checking your reservation…")).toBeDefined();
-      expect(screen.queryByText("Cancel Reservation")).toBeNull();
+      expect(screen.queryByText("Manage Reservation")).toBeNull();
 
       showPage(true);
 
@@ -1126,7 +1169,7 @@ describe("BookingWidget", () => {
         await screen.findByRole("heading", { name: "This reservation has been cancelled." })
       ).toBeDefined();
       expect(screen.queryByRole("heading", { name: "Reservation Confirmed!" })).toBeNull();
-      expect(screen.queryByText("Cancel Reservation")).toBeNull();
+      expect(screen.queryByText("Manage Reservation")).toBeNull();
       expect(screen.getByText("Make Another Reservation")).toBeDefined();
     });
 
@@ -1151,7 +1194,7 @@ describe("BookingWidget", () => {
       expect(await screen.findByRole("heading", { name: "Reservation Confirmed!" })).toBeDefined();
       expect(screen.getByText(/7:30\s*PM/)).toBeDefined();
       expect(screen.queryByText(/6:00\s*PM/)).toBeNull();
-      expect(screen.getByText("Cancel Reservation")).toBeDefined();
+      expect(screen.getByText("Manage Reservation")).toBeDefined();
     });
   });
 
@@ -1163,8 +1206,10 @@ describe("BookingWidget", () => {
       { time: "2026-05-20T19:00:00", available: true },
     ];
 
-    function findTimes() {
-      fireEvent.change(screen.getByLabelText("Date"), { target: { value: FUTURE_DATE } });
+    const TODAY_DATE = FIXED_NOW.toISOString().slice(0, 10);
+
+    function findTimes(date: string = FUTURE_DATE) {
+      fireEvent.change(screen.getByLabelText("Date"), { target: { value: date } });
       fireEvent.click(screen.getByText("Find Available Times"));
     }
 
@@ -1231,7 +1276,7 @@ describe("BookingWidget", () => {
     it("moves focus to the waitlist heading after Join Waitlist", async () => {
       mockApi.availability.getPublicAvailability.mockResolvedValue({ data: [] });
       renderWidget();
-      findTimes();
+      findTimes(TODAY_DATE);
 
       fireEvent.click(await screen.findByText("Join Waitlist"));
 
@@ -1242,7 +1287,7 @@ describe("BookingWidget", () => {
     it("returns focus to the time step's heading when the guest goes Back from the waitlist", async () => {
       mockApi.availability.getPublicAvailability.mockResolvedValue({ data: [] });
       renderWidget();
-      findTimes();
+      findTimes(TODAY_DATE);
       fireEvent.click(await screen.findByText("Join Waitlist"));
       await screen.findByRole("heading", { name: "No tables available" });
 
@@ -1266,7 +1311,7 @@ describe("BookingWidget", () => {
           <BookingWidget venueId="v1" venueSlug="the-oak-table" />
         </QueryClientProvider>
       );
-      findTimes();
+      findTimes(TODAY_DATE);
       fireEvent.click(await screen.findByText("Join Waitlist"));
       await screen.findByRole("heading", { name: "No tables available" });
 
@@ -1276,6 +1321,46 @@ describe("BookingWidget", () => {
 
       const heading = await screen.findByRole("heading", { name: "Added to Waitlist" });
       await waitFor(() => expect(heading).toHaveFocus());
+    });
+
+    it("completes the time-based waitlist join and status flow on a future date (ADR-042)", async () => {
+      mockApi.availability.getPublicAvailability.mockResolvedValue({
+        data: [],
+        waitlistTimes: [
+          { time: "19:00", start: `${FUTURE_DATE}T19:00:00.000Z`, reason: "no_table" },
+        ],
+      });
+      mockApi.publicVenue.joinTimeWaitlist.mockResolvedValue({
+        statusToken: "tw-token",
+        serviceDate: FUTURE_DATE,
+        requestedTime: "19:00",
+        partySize: 2,
+        status: "WAITING",
+      });
+      mockApi.publicVenue.timeWaitlistStatus.mockReturnValue(new Promise(() => undefined));
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      render(
+        <QueryClientProvider client={client}>
+          <BookingWidget venueId="v1" venueSlug="the-oak-table" venueTimezone="UTC" />
+        </QueryClientProvider>
+      );
+      findTimes(FUTURE_DATE);
+      fireEvent.click(await screen.findByRole("button", { name: /7:00 PM/ }));
+      await screen.findByRole("heading", { name: "Join the waitlist" });
+
+      fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Ada Guest" } });
+      fireEvent.change(screen.getByLabelText("Phone"), { target: { value: "(555) 123-4567" } });
+      fireEvent.click(screen.getByRole("button", { name: "Join Waitlist" }));
+
+      const heading = await screen.findByRole("heading", { name: /You’re on the waitlist/ });
+      await waitFor(() => expect(heading).toHaveFocus());
+      expect(mockApi.publicVenue.joinTimeWaitlist).toHaveBeenCalledWith("the-oak-table", {
+        serviceDate: FUTURE_DATE,
+        requestedTime: "19:00",
+        partySize: 2,
+        guestName: "Ada Guest",
+        guestPhone: "(555) 123-4567",
+      });
     });
 
     it("moves focus to the confirmation heading after Complete Reservation", async () => {
@@ -1319,6 +1404,218 @@ describe("BookingWidget", () => {
         { timeout: 3000 }
       );
       await waitFor(() => expect(heading).toHaveFocus());
+    });
+  });
+
+  describe("time-based waitlist claim and status error handling (#10480)", () => {
+    it("claims a waitlistClaimToken on mount, sets sessionId, and opens guest details", async () => {
+      const claimedHold = {
+        id: "hold-claimed-1",
+        venueId: "v1",
+        tableId: "t1",
+        date: FUTURE_DATE,
+        startTime: `${FUTURE_DATE}T19:00:00.000Z`,
+        endTime: `${FUTURE_DATE}T20:30:00.000Z`,
+        partySize: 4,
+        sessionId: "sess-claimed-1",
+        expiresAt: new Date(FIXED_NOW.getTime() + 10 * 60_000).toISOString(),
+        createdAt: FIXED_NOW.toISOString(),
+      };
+      mockApi.publicVenue.claimTimeWaitlist.mockResolvedValueOnce({
+        hold: claimedHold,
+        sessionId: "sess-claimed-1",
+      });
+
+      render(
+        <BookingWidget
+          venueId="v1"
+          venueSlug="the-oak-table"
+          venueTimezone="UTC"
+          waitlistClaimToken="tok-claim-1"
+        />
+      );
+
+      await screen.findByRole("heading", { name: "Enter your details to confirm" });
+      expect(mockApi.publicVenue.claimTimeWaitlist).toHaveBeenCalledWith(
+        "the-oak-table",
+        "tok-claim-1"
+      );
+      expect(mockApi.holds.setSessionId).toHaveBeenCalledWith("sess-claimed-1");
+    });
+
+    it("surfaces an error alert when a waitlistClaimToken is expired or unavailable", async () => {
+      mockApi.publicVenue.claimTimeWaitlist.mockRejectedValueOnce(new Error("Offer expired"));
+
+      render(
+        <BookingWidget
+          venueId="v1"
+          venueSlug="the-oak-table"
+          venueTimezone="UTC"
+          waitlistClaimToken="tok-expired"
+        />
+      );
+
+      const alert = await screen.findByTestId("alert");
+      expect(alert).toHaveTextContent(/Offer unavailable/i);
+    });
+
+    it("offers a Claim button when status is OFFERED and surfaces an error if leaving fails", async () => {
+      mockApi.availability.getPublicAvailability.mockResolvedValue({
+        data: [],
+        waitlistTimes: [
+          { time: "19:00", start: `${FUTURE_DATE}T19:00:00.000Z`, reason: "no_table" },
+        ],
+      });
+      mockApi.publicVenue.joinTimeWaitlist.mockResolvedValue({
+        statusToken: "tw-token",
+        serviceDate: FUTURE_DATE,
+        requestedTime: "19:00",
+        partySize: 2,
+        status: "WAITING",
+      });
+      mockApi.publicVenue.timeWaitlistStatus.mockResolvedValue({
+        serviceDate: FUTURE_DATE,
+        requestedTime: "19:00",
+        partySize: 2,
+        status: "OFFERED",
+        offerExpiresAt: new Date(FIXED_NOW.getTime() + 30 * 60_000).toISOString(),
+        claimToken: "tok-live-claim",
+      });
+      mockApi.publicVenue.leaveTimeWaitlist.mockRejectedValueOnce(new Error("network down"));
+
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      render(
+        <QueryClientProvider client={client}>
+          <BookingWidget venueId="v1" venueSlug="the-oak-table" venueTimezone="UTC" />
+        </QueryClientProvider>
+      );
+      fireEvent.change(screen.getByLabelText("Date"), { target: { value: FUTURE_DATE } });
+      fireEvent.click(screen.getByText("Find Available Times"));
+      fireEvent.click(await screen.findByRole("button", { name: /7:00 PM/ }));
+      await screen.findByRole("heading", { name: "Join the waitlist" });
+
+      fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Ada Guest" } });
+      fireEvent.change(screen.getByLabelText("Phone"), { target: { value: "(555) 123-4567" } });
+      fireEvent.click(screen.getByRole("button", { name: "Join Waitlist" }));
+
+      const claimBtn = await screen.findByRole("button", { name: "Claim table" });
+      expect(claimBtn).toBeInTheDocument();
+
+      // Failing to leave surfaces an error alert instead of swallowing the rejection
+      fireEvent.click(screen.getByRole("button", { name: "Leave waitlist" }));
+      const alert = await screen.findByTestId("alert");
+      expect(alert).toHaveTextContent(/Could not leave waitlist/i);
+
+      // Clicking Claim claims the offer and advances to guest details
+      mockApi.publicVenue.claimTimeWaitlist.mockResolvedValueOnce({
+        hold: {
+          id: "hold-from-status",
+          venueId: "v1",
+          tableId: "t1",
+          date: FUTURE_DATE,
+          startTime: `${FUTURE_DATE}T19:00:00.000Z`,
+          endTime: `${FUTURE_DATE}T20:30:00.000Z`,
+          partySize: 2,
+          sessionId: "sess-from-status",
+          expiresAt: new Date(FIXED_NOW.getTime() + 10 * 60_000).toISOString(),
+          createdAt: FIXED_NOW.toISOString(),
+        },
+        sessionId: "sess-from-status",
+      });
+      fireEvent.click(claimBtn);
+      await screen.findByRole("heading", { name: "Enter your details to confirm" });
+      expect(mockApi.publicVenue.claimTimeWaitlist).toHaveBeenCalledWith(
+        "the-oak-table",
+        "tok-live-claim"
+      );
+      expect(mockApi.holds.setSessionId).toHaveBeenCalledWith("sess-from-status");
+    });
+  });
+
+  describe("paid table upgrades with configured-but-disabled venue deposit (#12876)", () => {
+    it("shows only the $15.00 table upgrade fee (not $40.00) when venue deposit is disabled", async () => {
+      mockApi.venues.getPublicConfig.mockResolvedValue({
+        name: "The Oak Table",
+        slug: "the-oak-table",
+        ianaTimezone: "UTC",
+        currencyCode: "USD",
+        operatingHours: null,
+        settings: {},
+        deposit: {
+          enabled: false,
+          depositType: "flat",
+          amountCents: 2500,
+          freeCancellationHours: 24,
+          lateCancellationFeePercent: 50,
+          noShowFeePercent: 100,
+        },
+      });
+      mockApi.availability.getPublicAvailability.mockResolvedValue({
+        data: [{ time: `${FUTURE_DATE}T19:00:00.000Z`, available: true }],
+      });
+      mockApi.availability.getPublicTableMap.mockResolvedValue({
+        enabled: true,
+        tables: [
+          {
+            id: "tbl-window",
+            name: "Window 1",
+            shapeMetadata: null,
+            capacity: 4,
+            features: ["window"],
+            upgradeFeeCents: 1500,
+            minimumSpendCents: null,
+            available: true,
+          },
+        ],
+      });
+      mockApi.holds.createForVenue.mockResolvedValue({
+        hold: {
+          id: "hold-upgrade-1",
+          venueId: "v1",
+          tableId: "tbl-window",
+          date: FUTURE_DATE,
+          startTime: `${FUTURE_DATE}T19:00:00.000Z`,
+          endTime: `${FUTURE_DATE}T20:30:00.000Z`,
+          partySize: 2,
+          sessionId: "sess-upgrade",
+          expiresAt: new Date(FIXED_NOW.getTime() + 10 * 60_000).toISOString(),
+          createdAt: FIXED_NOW.toISOString(),
+          upgradeFeeCents: 1500,
+        },
+        sessionId: "sess-upgrade",
+      });
+
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      render(
+        <QueryClientProvider client={client}>
+          <BookingWidget
+            venueId="v1"
+            venueSlug="the-oak-table"
+            venueTimezone="UTC"
+            stripePublishableKey="pk_test_123"
+          />
+        </QueryClientProvider>
+      );
+
+      fireEvent.change(screen.getByLabelText("Date"), { target: { value: FUTURE_DATE } });
+      fireEvent.click(screen.getByText("Find Available Times"));
+      fireEvent.click(await screen.findByRole("button", { name: /7:00 PM/ }));
+
+      // Select Window 1 in Choose Your Table and confirm
+      const tableOption = await screen.findByRole("button", { name: /Window 1/ });
+      fireEvent.click(tableOption);
+      fireEvent.click(screen.getByRole("button", { name: "Confirm this table" }));
+
+      // Fill guest details and proceed to PaymentStep
+      await screen.findByLabelText("Name");
+      fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Ada Guest" } });
+      fireEvent.change(screen.getByLabelText("Email"), { target: { value: "ada@example.com" } });
+      fireEvent.click(screen.getByRole("button", { name: "Complete Reservation" }));
+
+      // PaymentStep must display $15.00 (upgrade fee only), NEVER $40.00 ($25 disabled base + $15 upgrade)
+      await screen.findByTestId("stripe-elements");
+      expect(screen.getByRole("button", { name: /\$15\.00/ })).toBeInTheDocument();
+      expect(screen.queryByText(/\$40\.00/)).toBeNull();
     });
   });
 });

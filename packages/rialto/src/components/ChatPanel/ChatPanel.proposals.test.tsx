@@ -50,7 +50,9 @@ function renderPanel(resourceIcon?: (action: PendingAction) => React.ReactNode) 
 
 async function say(text: string) {
   const user = userEvent.setup();
-  await user.type(screen.getByRole("textbox", { name: /chat input/i }), `${text}{Enter}`);
+  await user.click(screen.getByRole("textbox", { name: /chat input/i }));
+  await user.paste(text);
+  await user.keyboard("{Enter}");
   return user;
 }
 
@@ -69,7 +71,7 @@ describe("ChatPanel proposals", () => {
     const user = await say("book Ada");
 
     await user.clear(guestInput());
-    await user.type(guestInput(), "Grace");
+    await user.paste("Grace");
     await user.click(confirmButton());
 
     expect(bodyOf(1).actionConfirm).toEqual({
@@ -86,7 +88,7 @@ describe("ChatPanel proposals", () => {
     expect(screen.getByTestId("sticker")).toBeInTheDocument();
 
     await user.clear(guestInput());
-    await user.type(guestInput(), "Grace");
+    await user.paste("Grace");
     await user.click(confirmButton());
 
     const card = screen.getByRole("region", { name: "Create reservation" });
@@ -102,7 +104,7 @@ describe("ChatPanel proposals", () => {
     const user = await say("book Ada");
 
     await user.clear(guestInput());
-    await user.type(guestInput(), "Grace");
+    await user.paste("Grace");
     await user.click(confirmButton());
 
     expect(guestInput()).toHaveValue("Grace");

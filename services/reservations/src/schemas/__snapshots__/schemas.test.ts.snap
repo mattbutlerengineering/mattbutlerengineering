@@ -341,6 +341,18 @@ exports[`Reservation service schemas > FloorPlanSchema matches snapshot 1`] = `
           "minCovers": {
             "type": "number",
           },
+          "minimumSpendCents": {
+            "anyOf": [
+              {
+                "maximum": 2147483647,
+                "minimum": 0,
+                "type": "integer",
+              },
+              {
+                "type": "null",
+              },
+            ],
+          },
           "name": {
             "type": "string",
           },
@@ -415,6 +427,18 @@ exports[`Reservation service schemas > FloorPlanSchema matches snapshot 1`] = `
           },
           "updatedAt": {
             "type": "string",
+          },
+          "upgradeFeeCents": {
+            "anyOf": [
+              {
+                "maximum": 2147483647,
+                "minimum": 0,
+                "type": "integer",
+              },
+              {
+                "type": "null",
+              },
+            ],
           },
           "venueId": {
             "type": [
@@ -688,6 +712,18 @@ exports[`Reservation service schemas > ReservationSchema matches snapshot 1`] = 
         "null",
       ],
     },
+    "combinationId": {
+      "type": [
+        "string",
+        "null",
+      ],
+    },
+    "combinedTableIds": {
+      "items": {
+        "type": "string",
+      },
+      "type": "array",
+    },
     "createdAt": {
       "type": "string",
     },
@@ -816,6 +852,12 @@ exports[`Reservation service schemas > ReservationSchema matches snapshot 1`] = 
     "partySize": {
       "type": "number",
     },
+    "preferredSectionId": {
+      "type": [
+        "string",
+        "null",
+      ],
+    },
     "seatingPreference": {
       "anyOf": [
         {
@@ -826,6 +868,26 @@ exports[`Reservation service schemas > ReservationSchema matches snapshot 1`] = 
             "window",
             "quiet",
             "no_preference",
+          ],
+          "type": "string",
+        },
+        {
+          "type": "null",
+        },
+      ],
+    },
+    "source": {
+      "anyOf": [
+        {
+          "enum": [
+            "direct",
+            "embed",
+            "qr",
+            "waitlist_backfill",
+            "win_back",
+            "regulars_club",
+            "event_proposal",
+            "staff",
           ],
           "type": "string",
         },
@@ -895,6 +957,18 @@ exports[`Reservation service schemas > ReservationSchema matches snapshot 1`] = 
         },
         "minCovers": {
           "type": "number",
+        },
+        "minimumSpendCents": {
+          "anyOf": [
+            {
+              "maximum": 2147483647,
+              "minimum": 0,
+              "type": "integer",
+            },
+            {
+              "type": "null",
+            },
+          ],
         },
         "name": {
           "type": "string",
@@ -970,6 +1044,18 @@ exports[`Reservation service schemas > ReservationSchema matches snapshot 1`] = 
         },
         "updatedAt": {
           "type": "string",
+        },
+        "upgradeFeeCents": {
+          "anyOf": [
+            {
+              "maximum": 2147483647,
+              "minimum": 0,
+              "type": "integer",
+            },
+            {
+              "type": "null",
+            },
+          ],
         },
         "venueId": {
           "type": [
@@ -1093,6 +1179,18 @@ exports[`Reservation service schemas > TableSchema matches snapshot 1`] = `
     "minCovers": {
       "type": "number",
     },
+    "minimumSpendCents": {
+      "anyOf": [
+        {
+          "maximum": 2147483647,
+          "minimum": 0,
+          "type": "integer",
+        },
+        {
+          "type": "null",
+        },
+      ],
+    },
     "name": {
       "type": "string",
     },
@@ -1167,6 +1265,18 @@ exports[`Reservation service schemas > TableSchema matches snapshot 1`] = `
     },
     "updatedAt": {
       "type": "string",
+    },
+    "upgradeFeeCents": {
+      "anyOf": [
+        {
+          "maximum": 2147483647,
+          "minimum": 0,
+          "type": "integer",
+        },
+        {
+          "type": "null",
+        },
+      ],
     },
     "venueId": {
       "type": [
@@ -1287,6 +1397,47 @@ exports[`Reservation service schemas > VenueSchema matches snapshot 1`] = `
     "currencyCode": {
       "type": "string",
     },
+    "depositAmountCents": {
+      "anyOf": [
+        {
+          "maximum": 9007199254740991,
+          "minimum": -9007199254740991,
+          "type": "integer",
+        },
+        {
+          "type": "null",
+        },
+      ],
+    },
+    "depositEnabled": {
+      "type": "boolean",
+    },
+    "depositType": {
+      "anyOf": [
+        {
+          "enum": [
+            "flat",
+            "per_person",
+          ],
+          "type": "string",
+        },
+        {
+          "type": "null",
+        },
+      ],
+    },
+    "freeCancellationHours": {
+      "anyOf": [
+        {
+          "maximum": 9007199254740991,
+          "minimum": -9007199254740991,
+          "type": "integer",
+        },
+        {
+          "type": "null",
+        },
+      ],
+    },
     "guestTableChoice": {
       "type": "boolean",
     },
@@ -1296,8 +1447,32 @@ exports[`Reservation service schemas > VenueSchema matches snapshot 1`] = `
     "id": {
       "type": "string",
     },
+    "lateCancellationFeePercent": {
+      "anyOf": [
+        {
+          "maximum": 9007199254740991,
+          "minimum": -9007199254740991,
+          "type": "integer",
+        },
+        {
+          "type": "null",
+        },
+      ],
+    },
     "name": {
       "type": "string",
+    },
+    "noShowFeePercent": {
+      "anyOf": [
+        {
+          "maximum": 9007199254740991,
+          "minimum": -9007199254740991,
+          "type": "integer",
+        },
+        {
+          "type": "null",
+        },
+      ],
     },
     "operatingHours": {
       "anyOf": [

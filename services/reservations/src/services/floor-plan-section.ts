@@ -1,6 +1,7 @@
 import type {
   FloorMaterial,
   FloorPlanSection,
+  PublicSection,
   CreateFloorPlanSectionRequest,
   UpdateFloorPlanSectionRequest,
   Table,
@@ -12,10 +13,7 @@ import {
 import { Prisma } from "../generated/prisma/index.js";
 import { prisma } from "./database.js";
 import { toTable } from "./serializers.js";
-import {
-  materialiseSectionClosures,
-  type AvailabilityActor,
-} from "./section-closure-materialise.js";
+import { materialiseSectionBlocks, type AvailabilityActor } from "./section-closure-materialise.js";
 import { inVenueTransaction } from "./in-venue-transaction.js";
 
 interface PrismaFloorPlanSection {
@@ -26,6 +24,7 @@ interface PrismaFloorPlanSection {
   color: string;
   displayOrder: number;
   floorMaterial: FloorMaterial | null;
+  guestSelectable?: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -41,6 +40,7 @@ function mapSection(section: PrismaFloorPlanSection): FloorPlanSection {
     // `?? null` so a row read before the column existed still serialises as an
     // explicit "no floor finish" rather than dropping the key off the wire.
     floorMaterial: section.floorMaterial ?? null,
+    guestSelectable: section.guestSelectable ?? false,
     createdAt: section.createdAt.toISOString(),
     updatedAt: section.updatedAt.toISOString(),
   };
@@ -61,6 +61,39 @@ export const floorPlanSectionService = {
       orderBy: BY_ORDER,
     });
     return sections.map(mapSection);
+  },
+
+  /** Guest-selectable sections on the venue's active non-archived floor plan (#10485). */
+  async listPublicSelectable(venueId: string): Promise<PublicSection[]> {
+    const sections = await prisma.floorPlanSection.findMany({
+      where: {
+        venueId,
+        guestSelectable: true,
+        floorPlan: { isActive: true, archivedAt: null },
+      },
+      orderBy: BY_ORDER,
+      select: { id: true, name: true, color: true, displayOrder: true },
+    });
+    return sections.map((s) => ({
+      id: s.id,
+      name: s.name,
+      color: s.color,
+      sortOrder: s.displayOrder,
+    }));
+  },
+
+  /** Whether `sectionId` is a guest-selectable section on this venue's active floor plan (#10485). */
+  async isPublicSelectableSection(venueId: string, sectionId: string): Promise<boolean> {
+    const section = await prisma.floorPlanSection.findFirst({
+      where: {
+        id: sectionId,
+        venueId,
+        guestSelectable: true,
+        floorPlan: { isActive: true, archivedAt: null },
+      },
+      select: { id: true },
+    });
+    return section !== null;
   },
 
   /** `null` when the floor plan is not this venue's. */
@@ -109,7 +142,7 @@ export const floorPlanSectionService = {
     return inVenueTransaction(prisma, venueId, async (tx) => {
       const owned = await tx.floorPlanSection.count({ where: { id: sectionId, venueId } });
       if (owned === 0) return false;
-      await materialiseSectionClosures(tx, { venueId, sectionIds: [sectionId], now, actor });
+      await materialiseSectionBlocks(tx, { venueId, sectionIds: [sectionId], now, actor });
       const { count } = await tx.floorPlanSection.deleteMany({ where: { id: sectionId, venueId } });
       return count > 0;
     });

@@ -635,6 +635,11 @@
     },
     {
       "from": "@mbe/route-contract",
+      "to": "@mbe/service-bootstrap",
+      "type": "devDependency"
+    },
+    {
+      "from": "@mbe/route-contract",
       "to": "@mbe/types",
       "type": "devDependency"
     },

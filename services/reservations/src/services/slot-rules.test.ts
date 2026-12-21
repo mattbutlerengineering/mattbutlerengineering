@@ -3,7 +3,6 @@ import {
   estimateDuration,
   filterSuitableTables,
   bookingWindow,
-  isSlotInBookingWindow,
   checkGuestModificationPolicy,
   parseOperatingHours,
   selectBestTable,
@@ -465,68 +464,51 @@ describe("selectBestTable (pure)", () => {
   });
 });
 
-describe("bookingWindow / isSlotInBookingWindow", () => {
+describe("bookingWindow", () => {
   const NOW = new Date("2026-05-05T22:00:00Z"); // 18:00 ET (UTC-4)
   const TZ = "America/New_York";
 
-  it("excludes a slot already past (now - 30min)", () => {
+  it("defaults earliest to now and leaves latestLocalDate unbounded when unset", () => {
     const window = bookingWindow(null, NOW, TZ);
-    expect(isSlotInBookingWindow(new Date("2026-05-05T21:30:00Z"), window)).toBe(false);
-    expect(isSlotInBookingWindow(new Date("2026-05-05T22:00:00Z"), window)).toBe(true);
+    expect(window).toEqual({ earliest: NOW, latestLocalDate: null, ianaTimezone: TZ });
   });
 
-  it("excludes slots before now + minAdvanceBooking hours", () => {
+  it("shifts earliest forward by minAdvanceBooking hours", () => {
     const window = bookingWindow({ minAdvanceBooking: 2 }, NOW, TZ);
-    expect(isSlotInBookingWindow(new Date("2026-05-05T23:45:00Z"), window)).toBe(false);
-    expect(isSlotInBookingWindow(new Date("2026-05-06T00:00:00Z"), window)).toBe(true);
+    expect(window.earliest).toEqual(new Date("2026-05-06T00:00:00Z"));
+    expect(window.latestLocalDate).toBeNull();
   });
 
-  it("excludes slots beyond maxAdvanceBooking days (venue-local date)", () => {
+  it("sets latestLocalDate to maxAdvanceBooking local calendar days ahead", () => {
     const window = bookingWindow({ maxAdvanceBooking: 14 }, NOW, TZ);
-    // 2026-05-19 23:30 ET is still local day +14 (UTC already May 20)
-    expect(isSlotInBookingWindow(new Date("2026-05-20T03:30:00Z"), window)).toBe(true);
-    // 2026-05-20 00:00 ET is day +15
-    expect(isSlotInBookingWindow(new Date("2026-05-20T04:00:00Z"), window)).toBe(false);
+    expect(window.latestLocalDate).toBe("2026-05-19");
   });
 
-  it("extends the last bookable day by memberLeadDays for a member only", () => {
+  it("extends latestLocalDate by memberLeadDays for a member only", () => {
     const settings = { maxAdvanceBooking: 14, memberLeadDays: 7 };
-    const day21 = new Date("2026-05-26T03:30:00Z"); // local 05-25 23:30 ET = day +20
-    const day22 = new Date("2026-05-27T04:00:00Z"); // local 05-27 00:00 ET = day +22
-    const publicWindow = bookingWindow(settings, NOW, TZ);
-    const memberWindow = bookingWindow(settings, NOW, TZ, { member: true });
-    expect(isSlotInBookingWindow(day21, publicWindow)).toBe(false);
-    expect(isSlotInBookingWindow(day21, memberWindow)).toBe(true);
-    expect(isSlotInBookingWindow(day22, memberWindow)).toBe(false);
+    expect(bookingWindow(settings, NOW, TZ).latestLocalDate).toBe("2026-05-19");
+    expect(bookingWindow(settings, NOW, TZ, { member: true }).latestLocalDate).toBe("2026-05-26");
   });
 
   it("memberLeadDays changes nothing for a member when unset, or when the venue has no max", () => {
-    const day30 = new Date("2026-06-05T16:00:00Z");
     expect(
-      isSlotInBookingWindow(
-        day30,
-        bookingWindow({ maxAdvanceBooking: 14 }, NOW, TZ, { member: true })
-      )
-    ).toBe(false);
-    expect(
-      isSlotInBookingWindow(day30, bookingWindow({ memberLeadDays: 7 }, NOW, TZ, { member: true }))
-    ).toBe(true);
+      bookingWindow({ maxAdvanceBooking: 14 }, NOW, TZ, { member: true }).latestLocalDate
+    ).toBe("2026-05-19");
+    expect(bookingWindow({ memberLeadDays: 7 }, NOW, TZ, { member: true }).latestLocalDate).toBe(
+      null
+    );
   });
 
   it("is DST-safe: max window counts local calendar days across spring-forward", () => {
     const now = new Date("2026-03-07T17:00:00Z"); // 12:00 EST, day before DST
-    const window = bookingWindow({ maxAdvanceBooking: 2 }, now, TZ);
-    // local 2026-03-09 23:30 EDT = 2026-03-10T03:30Z -> day +2, allowed
-    expect(isSlotInBookingWindow(new Date("2026-03-10T03:30:00Z"), window)).toBe(true);
-    // local 2026-03-10 00:00 EDT = 04:00Z -> day +3, rejected
-    expect(isSlotInBookingWindow(new Date("2026-03-10T04:00:00Z"), window)).toBe(false);
+    expect(bookingWindow({ maxAdvanceBooking: 2 }, now, TZ).latestLocalDate).toBe("2026-03-09");
   });
 
   it("works for a venue ahead of UTC (Tokyo)", () => {
     const now = new Date("2026-05-05T16:00:00Z"); // 01:00 on 05-06 JST
-    const window = bookingWindow({ maxAdvanceBooking: 0 }, now, "Asia/Tokyo");
-    expect(isSlotInBookingWindow(new Date("2026-05-06T10:00:00Z"), window)).toBe(true);
-    expect(isSlotInBookingWindow(new Date("2026-05-06T15:00:00Z"), window)).toBe(false);
+    expect(bookingWindow({ maxAdvanceBooking: 0 }, now, "Asia/Tokyo").latestLocalDate).toBe(
+      "2026-05-06"
+    );
   });
 });
 

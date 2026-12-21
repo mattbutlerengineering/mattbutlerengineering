@@ -1,6 +1,4 @@
 import { serviceLog } from "./service-log.js";
-
-import { shadowTally } from "./shadow-summary.js";
 import {
   createProblemDetails,
   partyFitsTable,
@@ -13,15 +11,19 @@ import {
   addDays,
   localDateTimeOf,
   owningServiceDate,
+  owningServiceDateV2,
   resolveDay,
-  shadowJudge,
+  resolveDayV2,
+  runPipeline,
+  runPipelineV2,
 } from "@mbe/availability";
 import type {
   BookingChannel,
   BookingSnapshot,
+  BookingSnapshotV2,
   HardReason,
+  PipelineResult,
   SoftLimit,
-  Verdict,
 } from "@mbe/availability";
 import {
   loadAvailabilitySnapshot,
@@ -30,7 +32,6 @@ import {
 } from "./availability-snapshot.js";
 import {
   bookingWindow,
-  isSlotInBookingWindow,
   checkTableConflict,
   checkPacingForSlot,
   type ReservationSlim,
@@ -45,6 +46,8 @@ export type BookableError =
 export interface AssertBookableOptions {
   /** Table being checked for conflict. */
   tableId: string;
+  /** Constituent table IDs when checking a joinable table combination (#10483). */
+  tableIds?: readonly string[];
   /**
    * The table's party-fit fields. Pass it wherever the caller names the table
    * (the server-picked path already filters by fit): the party must satisfy
@@ -112,13 +115,9 @@ export function assertBookable(opts: AssertBookableOptions): BookableError | und
     return true;
   });
 
-  const hasConflict = checkTableConflict(
-    tableId,
-    startTime,
-    endTime,
-    opts.reservations,
-    filteredHolds,
-    now
+  const checkIds = opts.tableIds?.length ? opts.tableIds : [tableId];
+  const hasConflict = checkIds.some((id) =>
+    checkTableConflict(id, startTime, endTime, opts.reservations, filteredHolds, now)
   );
   if (hasConflict) {
     return { code: "CONFLICT", message: "Table is not available for this time slot" };
@@ -167,6 +166,10 @@ export interface GateRequest {
   venueId: string;
   /** Omit to ask whether any table is free (the staff check endpoint). */
   tableId?: string;
+  /** Specific joinable table combination being booked (#10483). */
+  combinationId?: string;
+  /** Preferred floor-plan section; enforced by Gate 8 (#10485). */
+  sectionId?: string | null;
   start: Date;
   /**
    * The date the client sent with `start`. When given, it must be the service
@@ -219,11 +222,11 @@ async function excludedHoldIds(db: GateDb, request: GateRequest): Promise<Set<st
   return new Set([...ids, ...own.map((h) => h.id)]);
 }
 
-function withoutExcluded(
-  snapshot: BookingSnapshot,
+function withoutExcluded<S extends Pick<BookingSnapshot, "reservations" | "holds">>(
+  snapshot: S,
   reservationId: string | undefined,
   holdIds: Set<string>
-): BookingSnapshot {
+): S {
   return {
     ...snapshot,
     reservations: snapshot.reservations.filter((r) => r.id !== reservationId),
@@ -257,48 +260,63 @@ export async function judgeBooking(
     loadAvailabilitySnapshot(request.venueId, addDays(day, -1), day, now, { db }),
     excludedHoldIds(db, request),
   ]);
+  const bookingReq = {
+    start: request.start,
+    end: request.end,
+    partySize: request.partySize,
+    channel: request.channel,
+    tableId: request.tableId,
+    ...(request.combinationId ? { combinationId: request.combinationId } : {}),
+    ...(request.sectionId ? { sectionId: request.sectionId } : {}),
+    override: request.override,
+    movingFrom: request.movingFrom,
+    ignoreBuffer: request.ignoreBuffer,
+  };
+  if (loaded.snapshotV2) {
+    const snapshotV2 = withoutExcluded(loaded.snapshotV2, request.excludeReservationId, holdIds);
+    const window =
+      request.bookingWindow && request.channel === "online"
+        ? bookingWindow(loaded.venueSettings, now, snapshotV2.timezone, request.bookingWindow)
+        : undefined;
+    const result = runPipelineV2(
+      snapshotV2,
+      bookingReq,
+      now,
+      window
+        ? { window: { earliest: window.earliest, latestLocalDate: window.latestLocalDate } }
+        : {}
+    );
+    const staffOnUnsetHours =
+      loaded.unconfigured &&
+      request.channel === "phone" &&
+      result.outcome === "unavailable" &&
+      (result.code === "closed" || result.code === "outside_service");
+    const outcome = staffOnUnsetHours
+      ? unsetHoursStaffOutcomeV2(snapshotV2, request, logger)
+      : carryPriorOverride(outcomeOf(result), request);
+    if (outcome.kind === "rejected") return outcome;
+    return dateMismatchV2(snapshotV2, request) ?? outcome;
+  }
+
   const snapshot = withoutExcluded(loaded.snapshot, request.excludeReservationId, holdIds);
   const window =
     request.bookingWindow && request.channel === "online"
       ? bookingWindow(loaded.venueSettings, now, snapshot.timezone, request.bookingWindow)
       : undefined;
-  if (window && !isSlotInBookingWindow(request.start, window)) {
-    return outsideAvailability("booking_closed", BOOKING_WINDOW_DETAIL);
-  }
-  const tally = shadowTally("assert_bookable");
-  const verdict = shadowJudge(
+  const result = runPipeline(
     snapshot,
-    {
-      start: request.start,
-      end: request.end,
-      partySize: request.partySize,
-      channel: request.channel,
-      tableId: request.tableId,
-      override: request.override,
-      movingFrom: request.movingFrom,
-      ignoreBuffer: request.ignoreBuffer,
-    },
+    bookingReq,
     now,
-    // Shadow mode (ADR-037): judge's answer stands; the pipeline's disagreements are logged.
-    (mismatch) => {
-      tally.mismatched();
-      logger.warn(
-        { venueId: request.venueId, channel: request.channel, ...mismatch },
-        "availability_pipeline_shadow_mismatch"
-      );
-    },
-    undefined,
-    window && { window: { earliest: window.earliest, latestLocalDate: window.latestLocalDate } },
-    tally.compared
+    window ? { window: { earliest: window.earliest, latestLocalDate: window.latestLocalDate } } : {}
   );
   const staffOnUnsetHours =
     loaded.unconfigured &&
     request.channel === "phone" &&
-    verdict.kind === "hard" &&
-    verdict.reason === "outside_service";
+    result.outcome === "unavailable" &&
+    (result.code === "closed" || result.code === "outside_service");
   const outcome = staffOnUnsetHours
     ? unsetHoursStaffOutcome(snapshot, request, logger)
-    : carryPriorOverride(outcomeOf(verdict), request);
+    : carryPriorOverride(outcomeOf(result), request);
   if (outcome.kind === "rejected") return outcome;
   return dateMismatch(snapshot, request) ?? outcome;
 }
@@ -330,17 +348,59 @@ function dateMismatch(snapshot: BookingSnapshot, request: GateRequest): GateOutc
   return { kind: "rejected", rejection: { code: "date-mismatch", serviceDate: owner ?? local } };
 }
 
-function outcomeOf(verdict: Verdict): GateOutcome {
-  switch (verdict.kind) {
-    case "ok":
-      return { kind: "ok" };
-    case "ok_with_override":
-      return { kind: "ok", overrideLimits: verdict.limits };
-    case "soft":
-      return { kind: "rejected", rejection: { code: "soft-limit", limits: verdict.limits } };
-    case "hard":
-      if (verdict.reason === "conflict") return { kind: "conflict" };
-      return outsideAvailability(verdict.reason, verdict.message);
+function dateMismatchV2(snapshot: BookingSnapshotV2, request: GateRequest): GateOutcome | null {
+  if (request.serviceDate === undefined) return null;
+  const local = localDateTimeOf(request.start, snapshot.timezone).date;
+  const owner = owningServiceDateV2(snapshot, request.start);
+  const accepted = owner === undefined ? [local, addDays(local, -1)] : [owner];
+  if (accepted.includes(request.serviceDate)) return null;
+  return { kind: "rejected", rejection: { code: "date-mismatch", serviceDate: owner ?? local } };
+}
+
+function outcomeOf(result: PipelineResult): GateOutcome {
+  if (result.outcome === "available") {
+    return result.overridden && result.overridden.length > 0
+      ? { kind: "ok", overrideLimits: result.overridden }
+      : { kind: "ok" };
+  }
+  if (result.outcome === "needs_override") {
+    return { kind: "rejected", rejection: { code: "soft-limit", limits: result.softLimits } };
+  }
+  const hardStop = result.steps.find((s) => s.status === "stop");
+  // An online guest hitting only soft limits (party_size, pacing) has no hard stop.
+  if (!hardStop) {
+    return { kind: "rejected", rejection: { code: "soft-limit", limits: result.softLimits } };
+  }
+  switch (hardStop.code) {
+    case "not_released":
+    case "too_soon":
+    case "too_far":
+      return outsideAvailability("booking_closed", BOOKING_WINDOW_DETAIL);
+    case "booking_off":
+    case "channel_not_offered":
+    case "members_only":
+    case "guest_cap":
+      return outsideAvailability("booking_closed", result.guestMessage);
+    case "closed":
+      return outsideAvailability("closed", result.guestMessage);
+    case "outside_service":
+    case "after_last_seating":
+      return outsideAvailability("outside_service");
+    case "blocked":
+      return outsideAvailability(
+        hardStop.facts.targetKind === "booking" ? "booking_closed" : "closed",
+        result.guestMessage
+      );
+    case "no_table":
+      if (hardStop.facts.tableIssue === "table_blocked") {
+        return outsideAvailability("table_blocked");
+      }
+      if (hardStop.facts.tableIssue === "table_unavailable") {
+        return outsideAvailability("table_unavailable");
+      }
+      return { kind: "conflict" };
+    default:
+      return outsideAvailability("outside_service");
   }
 }
 
@@ -398,6 +458,55 @@ function unsetHoursStaffOutcome(
   const block =
     blockingBand(snapshot, local.date, local.minute, request.tableId) ??
     blockingBand(
+      snapshot,
+      addDays(local.date, -1),
+      local.minute + MINUTES_PER_DAY,
+      request.tableId
+    );
+  if (block) return outsideAvailability(block.reason, block.message);
+  logger.warn(
+    { venueId: request.venueId, tableId: request.tableId, start: request.start.toISOString() },
+    "booking_gate_no_hours_staff_allowed"
+  );
+  return { kind: "ok" };
+}
+
+function blockingBandV2(
+  snapshot: BookingSnapshotV2,
+  serviceDate: string,
+  minute: number,
+  tableId: string | undefined
+): { reason: HardReason; message?: string } | null {
+  const day = resolveDayV2(snapshot, serviceDate);
+  const band = day.closures.find(
+    (b) =>
+      b.from <= minute &&
+      minute < b.to &&
+      (b.targetKind === "venue" ||
+        (b.targetKind === "booking" && (b.bookingTypes ?? []).includes("phone")) ||
+        (b.targetKind === "tables" &&
+          tableId !== undefined &&
+          (b.tableIds ?? []).includes(tableId)))
+  );
+  if (!band) return null;
+  const reason: HardReason =
+    band.targetKind === "venue"
+      ? "closed"
+      : band.targetKind === "booking"
+        ? "booking_closed"
+        : "table_blocked";
+  return { reason, ...(day.guestMessage ? { message: day.guestMessage } : {}) };
+}
+
+function unsetHoursStaffOutcomeV2(
+  snapshot: BookingSnapshotV2,
+  request: GateRequest,
+  logger: SnapshotLogger
+): GateOutcome {
+  const local = localDateTimeOf(request.start, snapshot.timezone);
+  const block =
+    blockingBandV2(snapshot, local.date, local.minute, request.tableId) ??
+    blockingBandV2(
       snapshot,
       addDays(local.date, -1),
       local.minute + MINUTES_PER_DAY,

@@ -30,6 +30,10 @@ export interface ChatQuestion {
   multi?: boolean;
   /** Offer an Other text field. */
   allowOther?: boolean;
+  /** `value` of the option the agent recommends. */
+  recommended?: string;
+  /** One line on why it is recommended. */
+  recommendedReason?: string;
 }
 
 /** Where a navigation button goes. The host turns it into a path; rialto never navigates. */
@@ -37,12 +41,20 @@ export interface ChatNavigationTarget {
   page: string;
   focus?: { kind: string; id: string };
   focusDate?: string;
+  /** A form to open prefilled (`offer_form`): the host applies `data` and the user saves there. */
+  form?: { id: string; data: Record<string, string> };
 }
 
 /** A button the agent offers (the `navigation` event). Staff tap it; nothing moves on its own. */
 export interface ChatNavigation {
   label: string;
   target: ChatNavigationTarget;
+}
+
+/** A memory note saved during this reply (the `memory_updated` event). */
+export interface ChatMemoryUpdate {
+  id: string;
+  content: string;
 }
 
 /**
@@ -62,6 +74,8 @@ export interface ChatMessage {
   question?: ChatQuestion;
   /** A button that opens a page, offered with this reply (the `navigation` event). */
   navigation?: ChatNavigation;
+  /** Saved memory notes recorded during this reply (`memory_updated` events). Never sent back. */
+  memoryUpdates?: ChatMemoryUpdate[];
   /** A local outcome shown under the message (e.g. a cancelled action). */
   note?: string;
   /** Records the reply cites. `[^1]` in `content` is the first entry, `[^2]` the second. Never sent back. */
@@ -205,12 +219,26 @@ export interface SentState {
   saved: boolean;
 }
 
-/** What a manager receives when staff hand a conversation off. Never holds transcript text. */
+/** What a teammate/manager receives when staff hand a conversation off. Never holds transcript text. */
 export interface HandoffRequest {
   reason: string;
   /** AI summary, written by the host. */
   summary: string;
   suggestedNextStep: string;
+  /** Chosen recipient id when a recipient list was offered (#12606). */
+  recipientId?: string;
+  /** Chosen recipient display label (#12606). */
+  recipientLabel?: string;
+  /** Optional shift note entered by staff before confirming (#12606). */
+  note?: string;
+  /** Pending actions attached to the handoff (#12606). */
+  pendingActions?: readonly string[];
+}
+
+/** A selectable teammate or shift queue for handoff (#12606). */
+export interface HandoffRecipient {
+  id: string;
+  label: string;
 }
 
 /** The handoff the host offers: what the manager gets, plus how to name and reach them. */
@@ -219,4 +247,10 @@ export interface HandoffDraft extends HandoffRequest {
   manager?: string;
   /** Same-origin relative path or https URL to the transcript; anything else shows no link. */
   transcriptHref?: string;
+  /** Optional teammate / shift queue choices (#12606). */
+  recipients?: readonly HandoffRecipient[];
+  /** Preselected recipient id when `recipients` is provided (#12606). */
+  defaultRecipientId?: string;
+  /** Shows an editable shift note field before confirming (#12606). */
+  editableNote?: boolean;
 }

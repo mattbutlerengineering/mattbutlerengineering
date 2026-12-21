@@ -337,6 +337,7 @@ describe("SetTonightBodySchema", () => {
   it("takes each Tonight change and defaults decisions to none", () => {
     const changes = [
       { type: "pause_online" },
+      { type: "pause_online", from: 1140, to: 1170 },
       { type: "close_early", closeAt: 1260 },
       { type: "stop_window", from: 1170, to: 1200 },
       { type: "block_tables", tableIds: ["t-1"] },

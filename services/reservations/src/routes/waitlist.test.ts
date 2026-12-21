@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeAll, beforeEach, afterAll, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeAll, beforeEach, afterAll } from "vitest";
 import { buildApp } from "../app.js";
 import { perTestClientIp } from "../test/per-test-client-ip.js";
 import type { DomainServices } from "../services/domain-services.js";
@@ -22,15 +22,19 @@ const waitlistService = {
 } as unknown as DomainServices["waitlistService"];
 
 // Mock the waitlist notifier
-vi.mock("../services/waitlist-notifier.js", () => ({
-  createDefaultWaitlistNotifier: vi.fn(() => ({
-    notifyAdded: vi.fn().mockResolvedValue(undefined),
-    notifyPositionUpdate: vi.fn().mockResolvedValue(undefined),
-    notifyTableReady: vi.fn().mockResolvedValue(true),
-    handleExpiry: vi.fn().mockResolvedValue(undefined),
-  })),
-  validatePhone: vi.fn().mockReturnValue(true),
-}));
+vi.mock("../services/waitlist-notifier.js", async (importOriginal) => {
+  const actual = await importOriginal<Record<string, unknown>>();
+  return {
+    ...actual,
+    createDefaultWaitlistNotifier: vi.fn(() => ({
+      notifyAdded: vi.fn().mockResolvedValue(undefined),
+      notifyPositionUpdate: vi.fn().mockResolvedValue(undefined),
+      notifyTableReady: vi.fn().mockResolvedValue(true),
+      handleExpiry: vi.fn().mockResolvedValue(undefined),
+    })),
+    validatePhone: vi.fn().mockReturnValue(true),
+  };
+});
 
 // Mock the database
 vi.mock("../services/database.js", async () => {
@@ -662,6 +666,53 @@ describe("Waitlist Routes", () => {
       const body = JSON.parse(response.body);
       expect(body.code).toBe("not-waiting");
     });
+
+    it("returns 503 coded sms-not-configured when SMS adapter is missing (#12989)", async () => {
+      const { SmsNotConfiguredError } = await import("../services/waitlist-notifier.js");
+      vi.mocked(waitlistService.getById).mockResolvedValue(mockEntry as never);
+      vi.mocked(app.waitlistNotifier.notifyTableReady).mockRejectedValueOnce(
+        new SmsNotConfiguredError()
+      );
+
+      const response = await app.inject({
+        method: "PUT",
+        url: `${WAITLIST_URL}/entry-1/notify`,
+        headers: AUTH_HEADERS,
+      });
+
+      expect(response.statusCode).toBe(503);
+      expect(response.json()).toEqual({
+        type: "about:blank",
+        title: "Service Unavailable",
+        status: 503,
+        detail:
+          "SMS notifications are not configured for this environment; the guest was not texted.",
+        code: "sms-not-configured",
+      });
+    });
+
+    it("returns 502 coded sms-delivery-failed when SMS delivery throws (#12989)", async () => {
+      const { SmsDeliveryFailedError } = await import("../services/waitlist-notifier.js");
+      vi.mocked(waitlistService.getById).mockResolvedValue(mockEntry as never);
+      vi.mocked(app.waitlistNotifier.notifyTableReady).mockRejectedValueOnce(
+        new SmsDeliveryFailedError()
+      );
+
+      const response = await app.inject({
+        method: "PUT",
+        url: `${WAITLIST_URL}/entry-1/notify`,
+        headers: AUTH_HEADERS,
+      });
+
+      expect(response.statusCode).toBe(502);
+      expect(response.json()).toEqual({
+        type: "about:blank",
+        title: "Bad Gateway",
+        status: 502,
+        detail: "Could not deliver the table-ready SMS; the guest was not texted.",
+        code: "sms-delivery-failed",
+      });
+    });
   });
 
   describe("POST /api/v1/waitlist — phone validation", () => {
@@ -905,32 +956,39 @@ describe("Waitlist Routes — venue authorization (ADR-020)", () => {
     detail: "You do not have access to this venue",
   };
 
-  async function buildAs(permissions: string[], lookup: VenueMembershipLookup) {
+  let activeLookup: VenueMembershipLookup = async () => false;
+
+  beforeAll(async () => {
     process.env = {
       ...originalEnv,
       AUTH_AUTHORITY: "https://test.auth0.com",
       AUTH_AUDIENCE: "https://api.example.com",
     };
+    app = await buildApp({
+      logger: false,
+      venueMembershipLookup: (sub, venueId) => activeLookup(sub, venueId),
+      services: { waitlistService },
+    });
+    await app.ready();
+  });
+
+  afterAll(async () => {
+    await app?.close();
+    process.env = originalEnv;
+  });
+
+  function buildAs(permissions: string[], lookup: VenueMembershipLookup) {
+    activeLookup = lookup;
     vi.mocked(jwtVerify).mockResolvedValue({
       payload: createMockJWTPayload({ sub: "auth0|operator", permissions }),
       protectedHeader: { alg: "RS256" },
     } as never);
-    app = await buildApp({
-      logger: false,
-      venueMembershipLookup: lookup,
-      services: { waitlistService },
-    });
-    await app.ready();
   }
 
   beforeEach(() => {
+    activeLookup = async () => false;
     vi.clearAllMocks();
     vi.mocked(holdService.maybeCleanup).mockResolvedValue(false);
-  });
-
-  afterEach(async () => {
-    await app?.close();
-    process.env = originalEnv;
   });
 
   it("returns 403 with requireVenueAccess's body when a non-member lists a venue's waitlist", async () => {

@@ -25,6 +25,8 @@ export const FloorPlanSectionSchema = z.object({
    * the service still parses a response from before the column existed.
    */
   floorMaterial: FloorMaterialSchema.nullish(),
+  /** Whether guests may pick this section in the public booking widget (#10485). Off by default. */
+  guestSelectable: z.boolean().optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
 });
@@ -36,6 +38,8 @@ export const CreateFloorPlanSectionRequestSchema = z.object({
   displayOrder: z.number().int().optional(),
   /** Explicit `null` clears the floor finish; omitted leaves it untouched. */
   floorMaterial: FloorMaterialSchema.nullable().optional(),
+  /** Whether guests may choose this section in the booking widget (#10485). */
+  guestSelectable: z.boolean().optional(),
 });
 
 /** Rename, recolour or move one section. `floorPlanId` is deliberately absent: a section never re-parents. */
@@ -60,8 +64,17 @@ export const FloorPlanSectionListQuerySchema = z.object({
 
 export const FloorPlanSectionVenueQuerySchema = z.object({ venueId: z.string().min(1) });
 
+/** Guest-facing view of a selectable section on the active floor plan (#10485). */
+export const PublicSectionSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  color: z.string(),
+  sortOrder: z.number().int(),
+});
+
 export type FloorMaterial = z.infer<typeof FloorMaterialSchema>;
 export type FloorPlanSection = z.infer<typeof FloorPlanSectionSchema>;
+export type PublicSection = z.infer<typeof PublicSectionSchema>;
 export type CreateFloorPlanSectionRequest = z.infer<typeof CreateFloorPlanSectionRequestSchema>;
 export type UpdateFloorPlanSectionRequest = z.infer<typeof UpdateFloorPlanSectionRequestSchema>;
 export type ReorderFloorPlanSectionsRequest = z.infer<typeof ReorderFloorPlanSectionsRequestSchema>;

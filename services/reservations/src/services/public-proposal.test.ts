@@ -29,11 +29,15 @@ function proposal(over: Record<string, unknown> = {}) {
     expiresAt: new Date("2026-12-20T12:00:00Z"),
     arrangement: { tableIds: ["t1", "t2"] },
     seatCount: 16,
+    startTime: "18:00",
+    endTime: "22:00",
     pricePerHeadCents: 9000,
     minimumSpendCents: null,
     depositCents: 50_000,
     request: {
       requestedDate: new Date("2027-01-15T00:00:00Z"),
+      startTime: "17:30",
+      endTime: "21:30",
       guestName: "Jane Doe",
       guestEmail: "jane@example.com",
       notes: "internal",
@@ -70,15 +74,19 @@ describe("getProposalPublicView", () => {
       "arrangement",
       "date",
       "depositCents",
+      "endTime",
       "floorPlan",
       "minimumSpendCents",
       "pricePerHeadCents",
       "seatCount",
+      "startTime",
       "status",
       "tables",
       "venue",
     ]);
     expect(result.view.date).toBe("2027-01-15");
+    expect(result.view.startTime).toBe("18:00");
+    expect(result.view.endTime).toBe("22:00");
     expect(result.view.venue).toEqual({
       name: "The Oak Table",
       slug: "the-oak-table",
@@ -138,5 +146,55 @@ describe("getProposalPublicView", () => {
     );
     const result = await getProposalPublicView(TOKEN, NOW);
     expect(result.kind === "ok" && result.view.status).toBe("ACCEPTED");
+  });
+
+  it("never mixes proposal.startTime with request.endTime when proposal.endTime is null", async () => {
+    tx.eventProposal.findFirst.mockResolvedValue(proposal({ startTime: "19:00", endTime: null }));
+    const result = await getProposalPublicView(TOKEN, NOW);
+    expect(result.kind).toBe("ok");
+    if (result.kind !== "ok") return;
+    expect(result.view.startTime).toBe("19:00");
+    expect(result.view.endTime).toBeNull();
+  });
+
+  it("projects a valid venue theme and strips undeclared keys (#12872)", async () => {
+    const validTheme = { accent: "#7a1f3d", accentHover: "#8c2a4a", source: "manual" };
+    tx.eventProposal.findFirst.mockResolvedValue(
+      proposal({
+        venue: {
+          name: "The Oak Table",
+          slug: "the-oak-table",
+          currencyCode: "USD",
+          settings: {
+            theme: { ...validTheme, internalSecret: "staff-only" },
+            ownerNotificationEmail: "owner@example.com",
+          },
+        },
+      })
+    );
+    const result = await getProposalPublicView(TOKEN, NOW);
+    expect(result.kind).toBe("ok");
+    if (result.kind !== "ok") return;
+    expect(result.view.venue.theme).toEqual(validTheme);
+    expect(JSON.stringify(result.view)).not.toMatch(/internalSecret|owner@example\.com/);
+  });
+
+  it("omits venue.theme when settings.theme is invalid (#12872)", async () => {
+    tx.eventProposal.findFirst.mockResolvedValue(
+      proposal({
+        venue: {
+          name: "The Oak Table",
+          slug: "the-oak-table",
+          currencyCode: "USD",
+          settings: {
+            theme: { accent: "not-a-hex", source: "manual" },
+          },
+        },
+      })
+    );
+    const result = await getProposalPublicView(TOKEN, NOW);
+    expect(result.kind).toBe("ok");
+    if (result.kind !== "ok") return;
+    expect(result.view.venue.theme).toBeUndefined();
   });
 });

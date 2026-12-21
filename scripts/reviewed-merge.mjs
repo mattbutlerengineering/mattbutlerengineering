@@ -31,8 +31,30 @@ import { GATE_PATH_MATCHERS, NEEDS_REVIEW_LABEL } from "./fast-path-decision.mjs
 
 export const REVIEWED_LABEL = "reviewed";
 export const MIN_SCORE = 7;
+/**
+ * Trusted non-owner reviewer bot identities (distinct from the repo owner so
+ * Actions-based PR reviews never trigger self-review refusals). External users
+ * cannot spoof GitHub App bot logins.
+ */
+export const TRUSTED_REVIEWER_BOTS = new Set(["github-actions[bot]"]);
 const CI_GATE = "CI Gate";
 const VERDICT_RE = /^reviewed-merge: ([0-9a-f]{40}) PASS (?:(\d{1,2})\/10|(fast-path))\s*$/;
+
+/**
+ * True when a PR comment came from an identity allowed to post review verdicts:
+ * the repository owner or a trusted automated reviewer bot.
+ *
+ * @param {{ user?: { login?: string } | null, author_association?: string }} comment
+ * @param {string} [ownerLogin]
+ */
+export function isTrustedVerdictAuthor(comment, ownerLogin) {
+  const login = comment?.user?.login;
+  if (typeof login === "string" && TRUSTED_REVIEWER_BOTS.has(login)) return true;
+  if (ownerLogin !== undefined) {
+    return login === ownerLogin && comment?.author_association === "OWNER";
+  }
+  return comment?.author_association === "OWNER";
+}
 
 /** Parse the first line of a comment body; null when it is not a verdict. */
 export function parseVerdict(body) {
@@ -66,7 +88,7 @@ export function decideReviewedMerge({ pr, comments, ownerLogin, ciGate }) {
   if (gate) return skip(`gate path needs a human merge: ${gate}`);
 
   const verdicts = comments
-    .filter((c) => c.user?.login === ownerLogin && c.author_association === "OWNER")
+    .filter((c) => isTrustedVerdictAuthor(c, ownerLogin))
     .map((c) => ({ ...parseVerdict(c.body), at: c.created_at, ok: parseVerdict(c.body) !== null }))
     .filter((v) => v.ok && v.sha === pr.headSha)
     .sort((a, b) => String(b.at).localeCompare(String(a.at)));

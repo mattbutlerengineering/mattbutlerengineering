@@ -27,6 +27,8 @@ export { TABLE_FEATURES } from "./table.js";
 export type { TableFeature } from "./table.js";
 export type {
   ReservationStatus,
+  ReservationSource,
+  PublicReservationSource,
   DepositStatus,
   Deposit,
   Table,
@@ -42,7 +44,11 @@ export type {
   UpdateTableStatusRequest,
   WalkInRequest,
 } from "./reservation.js";
-export { TABLE_VALID_TRANSITIONS } from "./reservation.js";
+export {
+  TABLE_VALID_TRANSITIONS,
+  RESERVATION_SOURCES,
+  PUBLIC_RESERVATION_SOURCES,
+} from "./reservation.js";
 
 // Venue types
 export type {
@@ -60,13 +66,14 @@ export type {
   PublicVenueSettings,
   PublicVenueConfig,
   CreateDepositPaymentIntentRequest,
+  DepositIntentType,
   DepositPaymentIntent,
   CreateVenueGroupRequest,
   UpdateVenueGroupRequest,
   CreateVenueRequest,
   UpdateVenueRequest,
 } from "./venue.js";
-export type { VenueProfile } from "./schemas/venue.js";
+export type { BookingExperience, VenueProfile } from "./schemas/venue.js";
 
 // Availability types
 export type {
@@ -105,7 +112,24 @@ export type {
   WaitlistStatus,
   WaitlistEntry,
   CreateWaitlistEntryRequest,
+  TimeWaitlistStatus,
+  TimeWaitlistEligibleReason,
+  TimeWaitlistEligibleSlot,
+  TimeWaitlistEligibility,
+  TimeWaitlistJoinRequest,
+  TimeWaitlistJoinResult,
+  TimeWaitlistStatusView,
+  TimeWaitlistEntry,
 } from "./waitlist.js";
+
+// Slot alert types (automated cancellation backfill, #12877)
+export type {
+  SlotAlertStatus,
+  CreateSlotAlertBody,
+  SlotAlertResponse,
+  ClaimSlotAlertRequest,
+  ClaimSlotAlertResponse,
+} from "./slot-alert.js";
 
 // Agent types
 export type {
@@ -194,3 +218,5 @@ export * from "./schemas/index.js";
 
 // Endpoint definitions (one statement per endpoint's wire contract)
 export * from "./endpoints/index.js";
+
+export * from "./golden-hour.js";

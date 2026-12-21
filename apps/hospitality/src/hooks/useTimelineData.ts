@@ -143,7 +143,7 @@ export function useTimelineData({ venueId, date }: UseTimelineDataParams): UseTi
       reservation.status === "CONFIRMED"
         ? reservation
         : await api.reservations.update(reservation.id, { status: "CONFIRMED" });
-    await api.tables.updateStatus(reservation.tableId, "OCCUPIED");
+    await api.tables.updateStatus(reservation.tableId, "OCCUPIED", reservation.id);
     invalidateAll();
     return updated;
   };

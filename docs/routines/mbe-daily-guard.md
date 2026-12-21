@@ -2,7 +2,7 @@
 trigger_id: trig_014DV4n8BqzFcQj4JaTAStJu
 environment_id: env_012GDG167Tpz55u8MEpDkL2y
 cron: "CRON_TZ=America/Los_Angeles 30 10 * * *"
-model: claude-opus-5
+model: claude-sonnet-5-5
 cadence: Daily 10:30am PT
 ---
 
@@ -20,6 +20,7 @@ recurring delay into a mechanism that stops it: an ESLint rule, a test, a
 
 ```text
 You are the daily mbe-daily-guard routine for the mattbutlerengineering monorepo. You run in an isolated cloud checkout; never commit directly to main. Use `gh api` (REST) for GitHub: the GraphQL subcommands answer 403 here.
+Read docs/routines/agent-neutral.md first: it says how to read skill, reviewer and tool names in this prompt on any agent.
 
 Goal: land at most ONE small deterministic guard per fire that raises code quality or speeds development. No guard is a good result when nothing qualifies.
 

@@ -14,7 +14,7 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "lint": "eslint src/ evals/ --cache --cache-strategy content",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.eval.json",
+    "typecheck": "tsc --noEmit -p tsconfig.eval.json",
     "eval:mcp": "tsx --env-file=.env evals/mcp/run.ts",
     "postinstall": "prisma generate",
     "db:generate": "prisma generate",
@@ -24,7 +24,9 @@
     "db:migrate:status": "prisma migrate status",
     "db:studio": "prisma studio",
     "eval:chat": "tsx --env-file=.env evals/chat/run.ts",
-    "eval:chat:check": "vitest run evals/chat"
+    "eval:chat:check": "vitest run evals/chat",
+    "eval:retrieval": "tsx evals/retrieval/run.ts",
+    "eval:record-baselines": "tsx --env-file=.env evals/chat/run.ts --live --record-baseline --write-baseline && tsx --env-file=.env evals/mcp/run.ts --record-baseline && tsx --env-file=.env evals/mcp/run.ts --holdout --record-baseline"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.114",
@@ -50,6 +52,7 @@
     "ai": "^7.1.0",
     "fastify": "catalog:",
     "pg": "^8.23.1",
+    "quickjs-emscripten": "^0.32.0",
     "zod": "catalog:"
   },
   "prisma": {

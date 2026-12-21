@@ -1,5 +1,14 @@
 {
   "originRoutes": ["/api", "/public"],
+  "serviceRoutes": [
+    { "prefix": "/api/v1/users", "service": "users" },
+    { "prefix": "/api/gen", "service": "agent" },
+    {
+      "pattern": "^/public/venues/[^/]+/bot$",
+      "service": "agent",
+      "rewritePrefix": "/api/gen"
+    }
+  ],
   "staticRoutes": [
     {
       "prefix": "/hospitality",

@@ -21,23 +21,29 @@ describe("parseTimelineIntent", () => {
     expect(parseTimelineIntent(new URLSearchParams("date=2026-09-04")).selectedId).toBeNull();
   });
 
-  it("reads both intents together", () => {
+  it("reads walkin, selected, and edit intents together", () => {
     expect(parseTimelineIntent(new URLSearchParams("walkin=true&selected=res_1"))).toEqual({
       walkIn: true,
       selectedId: "res_1",
+      edit: false,
+    });
+    expect(parseTimelineIntent(new URLSearchParams("selected=res_1&edit=true"))).toEqual({
+      walkIn: false,
+      selectedId: "res_1",
+      edit: true,
     });
   });
 });
 
 describe("stripTimelineIntent", () => {
-  it("returns a new instance with both intent keys removed and the date kept", () => {
-    const params = new URLSearchParams("date=2026-09-04&walkin=true&selected=res_1");
+  it("returns a new instance with intent keys removed and the date kept", () => {
+    const params = new URLSearchParams("date=2026-09-04&walkin=true&selected=res_1&edit=true");
 
     const stripped = stripTimelineIntent(params);
 
     expect(stripped).not.toBe(params);
     expect(stripped.toString()).toBe("date=2026-09-04");
-    expect(params.toString()).toBe("date=2026-09-04&walkin=true&selected=res_1");
+    expect(params.toString()).toBe("date=2026-09-04&walkin=true&selected=res_1&edit=true");
   });
 
   it("is a no-op copy when no intent is present", () => {

@@ -14,9 +14,18 @@ import type {
   VenueService,
   VenueSettings,
 } from "@mbe/types";
-import { resolveConnectionLimit } from "@mbe/database";
-import { activeHoldWindow, addDays, expandSectionRules } from "@mbe/availability";
-import type { BookingSnapshot, EngineSettings, ServiceDate } from "@mbe/availability";
+import {
+  activeHoldWindow,
+  addDays,
+  compareResolvedDays,
+  expandSectionRules,
+} from "@mbe/availability";
+import type {
+  BookingSnapshot,
+  BookingSnapshotV2,
+  EngineSettings,
+  ServiceDate,
+} from "@mbe/availability";
 import type {
   PrismaClient,
   Schedule as ScheduleRow,
@@ -26,35 +35,27 @@ import type {
 } from "../generated/prisma/index.js";
 import { planVenueMigration } from "./availability-migration.js";
 import { prisma } from "./database.js";
-import { bookableTableWhere } from "./bookable-tables.js";
+import { bookableTableWhere, ENGINE_TABLE_SELECT } from "./bookable-tables.js";
+import { shadowTally } from "./shadow-summary.js";
 import { NOT_BOOKED_STATUSES } from "./slot-rules.js";
+import {
+  SNAPSHOT_QUERY_CONCURRENCY,
+  VenueNotFoundError,
+  createSnapshotLimiter,
+  hasV2SnapshotDelegates,
+  isV2ReadEnabled,
+  type SnapshotLogger,
+  type SnapshotWarning,
+} from "./availability-snapshot-shared.js";
+import { loadAvailabilitySnapshotV2, type SnapshotDbV2 } from "./availability-snapshot-v2.js";
+import { projectV2ToV1 } from "./availability-project-v2-to-v1.js";
 
-/**
- * Snapshot queries in flight at once: the pool cap, so one request cannot queue
- * on itself for a connection (#11131). Read from `@mbe/database`, which sizes the pool.
- */
-export const SNAPSHOT_QUERY_CONCURRENCY = Math.max(1, resolveConnectionLimit());
-
-/** Runs at most `max` tasks at once; each call resolves with its own task's result. */
-function createLimiter(max: number): <T>(task: () => Promise<T>) => Promise<T> {
-  let active = 0;
-  const waiting: Array<() => void> = [];
-  return async <T>(task: () => Promise<T>): Promise<T> => {
-    if (active >= max) {
-      // The finishing task hands its slot straight to us, so `active` never dips.
-      await new Promise<void>((resolve) => waiting.push(resolve));
-    } else {
-      active += 1;
-    }
-    try {
-      return await task();
-    } finally {
-      const next = waiting.shift();
-      if (next) next();
-      else active -= 1;
-    }
-  };
-}
+export {
+  SNAPSHOT_QUERY_CONCURRENCY,
+  VenueNotFoundError,
+  type SnapshotLogger,
+  type SnapshotWarning,
+} from "./availability-snapshot-shared.js";
 
 /**
  * Loads everything the availability engine needs for a service-date range in a
@@ -82,16 +83,6 @@ function createLimiter(max: number): <T>(task: () => Promise<T>) => Promise<T> {
  * (unknown shape or version) leave the venue closed, with a warning.
  */
 
-export interface SnapshotWarning {
-  table: string;
-  id: string;
-  reason: string;
-}
-
-export interface SnapshotLogger {
-  warn(obj: object, msg: string): void;
-}
-
 type SnapshotDb = Pick<
   PrismaClient,
   | "venue"
@@ -103,7 +94,14 @@ type SnapshotDb = Pick<
   | "table"
   | "reservation"
   | "reservationHold"
->;
+> & {
+  tableCombination?: PrismaClient["tableCombination"];
+} & Partial<
+    Pick<
+      PrismaClient,
+      "weeklySchedule" | "weeklyScheduleService" | "dateException" | "availabilityBlock"
+    >
+  >;
 
 export interface LoadSnapshotOptions {
   /** Defaults to the venue-scoped service client; tests inject their own. */
@@ -117,6 +115,8 @@ export type SnapshotSource = "rows" | "legacy" | "none";
 
 export interface LoadedSnapshot {
   snapshot: BookingSnapshot;
+  /** Present when loaded from the V2 folded tables (`AVAILABILITY_CONFIG_V2_READ !== "false"`). */
+  snapshotV2?: BookingSnapshotV2;
   /** `Venue.availabilityVersion` at read time. */
   version: number;
   warnings: SnapshotWarning[];
@@ -129,13 +129,6 @@ export interface LoadedSnapshot {
   unconfigured: boolean;
   /** The venue's full settings (booking window, phone), beyond the engine's subset. */
   venueSettings: VenueSettings | null;
-}
-
-export class VenueNotFoundError extends Error {
-  constructor(venueId: string) {
-    super(`Venue ${venueId} not found`);
-    this.name = "VenueNotFoundError";
-  }
 }
 
 type RowSchema<T> = {
@@ -405,11 +398,61 @@ export async function loadAvailabilitySnapshot(
   options: LoadSnapshotOptions = {}
 ): Promise<LoadedSnapshot> {
   const db = options.db ?? prisma;
+
+  // ADR-041 Stage 4 (#12838): V2 tables are the default source of truth.
+  // Emergency rollback: set AVAILABILITY_CONFIG_V2_READ=false to read V1 tables.
+  if (isV2ReadEnabled() && hasV2SnapshotDelegates(db)) {
+    const v2Loaded = await loadAvailabilitySnapshotV2(venueId, fromDate, toDate, now, {
+      db: db as SnapshotDbV2,
+      ...(options.logger ? { logger: options.logger } : {}),
+    });
+    let cachedV1: BookingSnapshot | undefined;
+    const loaded: LoadedSnapshot = {
+      get snapshot(): BookingSnapshot {
+        if (!cachedV1) {
+          const v1Config = projectV2ToV1({
+            venueServices: v2Loaded.snapshot.config.venueServices,
+            weeklySchedules: v2Loaded.snapshot.config.weeklySchedules,
+            weeklyScheduleServices: v2Loaded.snapshot.config.weeklyScheduleServices,
+            dateExceptions: v2Loaded.snapshot.config.dateExceptions,
+            availabilityBlocks: [...v2Loaded.snapshot.config.availabilityBlocks],
+            availabilityBlockTables: v2Loaded.snapshot.config.availabilityBlockTables,
+          });
+          cachedV1 = {
+            timezone: v2Loaded.snapshot.timezone,
+            config: {
+              ...v1Config,
+              dateRules: expandSectionRules(
+                v1Config.dateRules,
+                v2Loaded.snapshot.sectionMembership ?? new Map()
+              ),
+            },
+            tables: v2Loaded.snapshot.tables,
+            ...(v2Loaded.snapshot.combinations
+              ? { combinations: v2Loaded.snapshot.combinations }
+              : {}),
+            reservations: v2Loaded.snapshot.reservations,
+            holds: v2Loaded.snapshot.holds,
+            settings: v2Loaded.snapshot.settings,
+          };
+        }
+        return cachedV1;
+      },
+      snapshotV2: v2Loaded.snapshot,
+      version: v2Loaded.version,
+      warnings: v2Loaded.warnings,
+      source: v2Loaded.source,
+      unconfigured: v2Loaded.unconfigured,
+      venueSettings: v2Loaded.venueSettings,
+    };
+    return loaded;
+  }
+
   // ±1 day: a service that runs past midnight belongs to the day it opens on.
   const windowStart = new Date(addDays(fromDate, -1));
   const windowEnd = new Date(addDays(toDate, 1));
   const dayWindow = { gte: windowStart, lte: windowEnd };
-  const limit = createLimiter(SNAPSHOT_QUERY_CONCURRENCY);
+  const limit = createSnapshotLimiter(SNAPSHOT_QUERY_CONCURRENCY);
 
   const [
     venue,
@@ -421,6 +464,7 @@ export async function loadAvailabilitySnapshot(
     tables,
     reservations,
     holds,
+    rawCombinations,
   ] = await Promise.all([
     limit(() =>
       db.venue.findUnique({
@@ -452,21 +496,20 @@ export async function loadAvailabilitySnapshot(
       db.table.findMany({
         where: bookableTableWhere(venueId),
         orderBy: [{ priority: "desc" }, { capacity: "asc" }],
-        select: {
-          id: true,
-          name: true,
-          capacity: true,
-          minCovers: true,
-          maxCovers: true,
-          isActive: true,
-          priority: true,
-        },
+        select: ENGINE_TABLE_SELECT,
       })
     ),
     limit(() =>
       db.reservation.findMany({
         where: { venueId, date: dayWindow, status: { notIn: [...NOT_BOOKED_STATUSES] } },
-        select: { id: true, tableId: true, startTime: true, endTime: true, partySize: true },
+        select: {
+          id: true,
+          tableId: true,
+          startTime: true,
+          endTime: true,
+          partySize: true,
+          combination: { select: { members: { select: { tableId: true } } } },
+        },
       })
     ),
     limit(() =>
@@ -479,12 +522,55 @@ export async function loadAvailabilitySnapshot(
           endTime: true,
           partySize: true,
           expiresAt: true,
+          combination: { select: { members: { select: { tableId: true } } } },
         },
       })
+    ),
+    limit(() =>
+      db.tableCombination
+        ? db.tableCombination.findMany({
+            where: { venueId, isActive: true },
+            include: { members: { select: { tableId: true }, orderBy: { tableId: "asc" } } },
+          })
+        : Promise.resolve([])
     ),
   ]);
 
   if (!venue) throw new VenueNotFoundError(venueId);
+
+  const combinations = rawCombinations.map((c) => ({
+    id: c.id,
+    name: c.name,
+    tableIds: c.members.map((m) => m.tableId),
+    minSeats: c.minSeats,
+    maxSeats: c.maxSeats,
+    isActive: c.isActive,
+  }));
+
+  const normalizedReservations = reservations.map((r) => {
+    const memberIds = r.combination?.members.map((m) => m.tableId);
+    return {
+      id: r.id,
+      tableId: r.tableId,
+      startTime: r.startTime,
+      endTime: r.endTime,
+      partySize: r.partySize,
+      ...(memberIds && memberIds.length > 0 ? { occupiedTableIds: memberIds } : {}),
+    };
+  });
+
+  const normalizedHolds = holds.map((h) => {
+    const memberIds = h.combination?.members.map((m) => m.tableId);
+    return {
+      id: h.id,
+      tableId: h.tableId,
+      startTime: h.startTime,
+      endTime: h.endTime,
+      partySize: h.partySize,
+      expiresAt: h.expiresAt,
+      ...(memberIds && memberIds.length > 0 ? { occupiedTableIds: memberIds } : {}),
+    };
+  });
 
   const warnings: SnapshotWarning[] = [];
 
@@ -508,13 +594,14 @@ export async function loadAvailabilitySnapshot(
   }
 
   const venueSettings = venue.settings as VenueSettings | null;
-  return {
+  const loaded: LoadedSnapshot = {
     snapshot: {
       timezone: venue.ianaTimezone,
       config,
       tables,
-      reservations,
-      holds,
+      ...(combinations.length > 0 ? { combinations } : {}),
+      reservations: normalizedReservations,
+      holds: normalizedHolds,
       settings: pickEngineSettings(venueSettings),
     },
     version: venue.availabilityVersion,
@@ -523,4 +610,62 @@ export async function loadAvailabilitySnapshot(
     unconfigured: unconfigured ?? false,
     venueSettings,
   };
+
+  // Feature-flagged shadow-read (ADR-041 Stage 3, #12837): compare V1 vs V2 snapshots,
+  // record durable shadow rollup totals (#12769), and log structured
+  // `availability_v2_shadow_mismatch` on discrepancy. Never throws to callers.
+  if (process.env.AVAILABILITY_CONFIG_V2_SHADOW === "true") {
+    const tally = shadowTally("snapshot_v2", "config_v2");
+    try {
+      const v2Loaded = await loadAvailabilitySnapshotV2(venueId, fromDate, toDate, now, {
+        db: db as SnapshotDbV2,
+      });
+      const mismatches = compareResolvedDays(
+        loaded.snapshot,
+        v2Loaded.snapshot,
+        fromDate,
+        toDate,
+        now,
+        { pipelineSampleMode: "interesting-dates" }
+      );
+      tally.compared();
+      if (mismatches.length > 0) {
+        tally.mismatched();
+        const payload = {
+          venueId,
+          fromDate,
+          toDate,
+          version: loaded.version,
+          source: loaded.source,
+          mismatchCount: mismatches.length,
+          mismatches,
+        };
+        if (options.logger) {
+          options.logger.warn(payload, "availability_v2_shadow_mismatch");
+        } else {
+          process.stderr.write(
+            `${JSON.stringify({ level: "warn", msg: "availability_v2_shadow_mismatch", ...payload })}\n`
+          );
+        }
+      }
+    } catch (error) {
+      tally.compared();
+      tally.mismatched();
+      const payload = {
+        venueId,
+        fromDate,
+        toDate,
+        message: error instanceof Error ? error.message : String(error),
+      };
+      if (options.logger) {
+        options.logger.warn(payload, "availability_v2_shadow_error");
+      } else {
+        process.stderr.write(
+          `${JSON.stringify({ level: "warn", msg: "availability_v2_shadow_error", ...payload })}\n`
+        );
+      }
+    }
+  }
+
+  return loaded;
 }

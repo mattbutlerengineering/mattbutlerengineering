@@ -1,4 +1,4 @@
-import { resolveDay, type ResolvedClosure, type ResolvedService } from "@mbe/availability";
+import { resolveDaySummary, type ResolvedClosure, type ResolvedService } from "@mbe/availability";
 import type { AvailabilityConfig } from "@mbe/types";
 
 function seatingMinutes({ opensAt, lastSeatingAt, closesAt, seating }: ResolvedService): number[] {
@@ -30,7 +30,7 @@ export function onlineSeatingLeft(
   date: string,
   nowMinute: number
 ): boolean {
-  const day = resolveDay({ timezone, config }, date);
+  const day = resolveDaySummary({ timezone, config }, date);
   if (!day.bookingOpen.online) return false;
   return day.services.some(
     (service) =>

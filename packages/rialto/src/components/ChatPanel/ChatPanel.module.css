@@ -441,3 +441,88 @@
   outline: var(--rialto-focus-ring-width) solid transparent;
   box-shadow: var(--rialto-shadow-focus);
 }
+
+/* A long reply keeps a bounded height until the reader expands it; long unbroken tokens
+   (ids, URLs) wrap instead of forcing horizontal scroll. */
+.markdownWrap {
+  display: flex;
+  flex-direction: column;
+}
+
+.markdown {
+  overflow-wrap: anywhere;
+}
+
+.markdown[data-collapsed="true"] {
+  max-block-size: 16rem;
+  overflow: hidden;
+  mask-image: linear-gradient(to bottom, black calc(100% - 3rem), transparent);
+}
+
+.showMore {
+  align-self: flex-start;
+  min-block-size: 2.75rem;
+  padding: 0 var(--rialto-space-xs);
+  background: none;
+  border: 0;
+  color: var(--rialto-accent);
+  font: inherit;
+  font-size: var(--rialto-text-sm);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.showMore:focus-visible {
+  outline: var(--rialto-focus-ring-width) solid transparent;
+  box-shadow: var(--rialto-shadow-focus);
+}
+
+.voiceButton:focus-visible {
+  outline: var(--rialto-focus-ring-width) solid transparent;
+  box-shadow: var(--rialto-shadow-focus);
+}
+
+.incognitoToggle {
+  composes: newChat;
+}
+
+.incognitoToggle[aria-pressed="true"] {
+  background: var(--rialto-surface-recessed);
+  color: var(--rialto-text-primary);
+  font-weight: var(--rialto-weight-medium);
+}
+
+.incognitoBar {
+  padding: var(--rialto-space-2xs) var(--rialto-space-sm);
+  border-radius: var(--rialto-radius-default);
+  background: var(--rialto-surface-recessed);
+  color: var(--rialto-text-secondary);
+  font-size: var(--rialto-text-xs);
+}
+
+.memoryPill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--rialto-space-xs);
+  align-self: flex-start;
+  padding: var(--rialto-space-2xs) var(--rialto-space-xs);
+  border-radius: var(--rialto-radius-default);
+  background: var(--rialto-surface-recessed);
+  color: var(--rialto-text-secondary);
+  font-size: var(--rialto-text-xs);
+}
+
+.memoryLink {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: var(--rialto-accent);
+  font: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.memoryLink:focus-visible {
+  outline: var(--rialto-focus-ring-width) solid transparent;
+  box-shadow: var(--rialto-shadow-focus);
+}

@@ -1,3 +1,8 @@
 {
-  "baseline": null
+  "baseline": {
+    "model": "gemini-3.1-flash-lite",
+    "recordedAt": "2026-12-21",
+    "passRate": 0.6818181818181818,
+    "cases": 22
+  }
 }

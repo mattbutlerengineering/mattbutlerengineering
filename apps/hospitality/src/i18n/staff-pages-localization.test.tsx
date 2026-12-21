@@ -57,12 +57,29 @@ vi.mock("../hooks/useAccessTokens.js", () => ({
   useMintAccessToken: () => vi.fn(),
   useRevokeAccessToken: () => ({ mutateAsync: vi.fn() }),
 }));
+vi.mock("../hooks/useAgentMemory.js", () => ({
+  useAgentMemoryNotes: () => ({ data: [], isLoading: false, error: null, refetch: vi.fn() }),
+  useCreateAgentMemoryNote: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useUpdateAgentMemoryNote: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useDeleteAgentMemoryNote: () => ({ mutateAsync: vi.fn(), isPending: false }),
+}));
+vi.mock("../hooks/useAgentAutonomy.js", () => ({
+  useAgentAutonomy: () => ({ data: undefined, isLoading: false, error: null, refetch: vi.fn() }),
+  useUpdateAgentAutonomy: () => ({ mutateAsync: vi.fn(), isPending: false }),
+}));
+vi.mock("../hooks/useVenueKnowledge.js", () => ({
+  useVenueKnowledgeEntries: () => ({ data: [], isLoading: false, error: null, refetch: vi.fn() }),
+  useCreateVenueKnowledgeEntry: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useUpdateVenueKnowledgeEntry: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useDeleteVenueKnowledgeEntry: () => ({ mutateAsync: vi.fn(), isPending: false }),
+}));
 vi.mock("../contexts/VenueContext.js", () => ({
   useVenue: () => ({ selectedVenue: null, selectedVenueId: null }),
 }));
 vi.mock("../components/booking-widget", () => ({
   BookingWidget: () => null,
   WidgetLocaleScope: ({ children }: { children: unknown }) => children,
+  VenueThemeScope: ({ children }: { children: unknown }) => children,
   hasOperatingHours: () => false,
 }));
 
@@ -104,7 +121,7 @@ const CASES: readonly Expected[] = [
     adminUsers: "Usuarios totales",
     adminShown: "1 usuario mostrado",
     widgetTitle: "Widget de reservas",
-    widgetFeature: "Confirmación instantánea",
+    widgetFeature: "Código para integrar",
     notFoundBack: "Volver al servicio de esta noche",
     offline: "Mostrando datos en caché de la última sincronización",
     lateFee: "Cargo por cancelación tardía:",
@@ -120,7 +137,7 @@ const CASES: readonly Expected[] = [
     adminUsers: "Total des utilisateurs",
     adminShown: "1 utilisateur affiché",
     widgetTitle: "Widget de réservation",
-    widgetFeature: "Confirmation instantanée",
+    widgetFeature: "Code d'intégration",
     notFoundBack: "Retour au service de ce soir",
     offline: "Affichage des données en cache de la dernière synchronisation",
     lateFee: "Frais d'annulation tardive :",

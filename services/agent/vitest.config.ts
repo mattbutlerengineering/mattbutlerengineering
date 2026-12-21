@@ -1,7 +1,17 @@
-import { defineVitestConfig } from "@mbe/config/vitest/node";
+import { dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+import { defineVitestConfig, partitionPureVitestFiles } from "@mbe/config/vitest/node";
 
-export default defineVitestConfig({
-  include: ["src/**/*.test.ts", "evals/**/*.test.ts"],
+const ROOT_DIR = dirname(fileURLToPath(import.meta.url));
+const SETUP_FILE = fileURLToPath(new URL("./vitest.setup.ts", import.meta.url));
+const { shared: sharedFiles, isolated: isolatedFiles } = partitionPureVitestFiles(ROOT_DIR, [
+  "src",
+  "evals",
+]);
+
+const EXTERNAL_WORKSPACE_DEPS = [/^@mbe\/types($|\/)/, /\/packages\/types\/dist\//];
+
+const base = defineVitestConfig({
   coverage: {
     include: ["src/**/*.ts"],
     exclude: ["src/**/*.test.ts", "src/index.ts"],
@@ -21,6 +31,10 @@ export default defineVitestConfig({
       // buildApp(). Same class as services/reservations and tools/cli.
       testTimeout: 15000,
       hookTimeout: 15000,
+      // Workers spend ~70% of wall time in module import/transform under default 3
+      // workers on 4-vCPU runners; oversubscribing to 6 matches hospitality/rialto (#10009).
+      maxWorkers: 6,
+      server: { deps: { external: EXTERNAL_WORKSPACE_DEPS } },
       env: {
         AUTH_AUTHORITY: "https://test.auth0.com/",
         AUTH_AUDIENCE: "https://api.test.com",
@@ -29,3 +43,39 @@ export default defineVitestConfig({
     },
   },
 });
+
+const { test: baseTest, ...vite } = base;
+const { coverage, reporters, outputFile, ...projectBase } = baseTest ?? {};
+
+export default {
+  ...vite,
+  test: {
+    coverage,
+    reporters,
+    outputFile,
+    maxWorkers: 6,
+    projects: [
+      {
+        ...vite,
+        extends: false,
+        test: {
+          ...projectBase,
+          name: "isolated",
+          isolate: true,
+          setupFiles: [SETUP_FILE],
+          include: isolatedFiles,
+        },
+      },
+      {
+        ...vite,
+        extends: false,
+        test: {
+          ...projectBase,
+          name: "shared",
+          isolate: false,
+          include: sharedFiles,
+        },
+      },
+    ],
+  },
+};

@@ -10,13 +10,19 @@ import type { FastifyBaseLogger } from "fastify";
 import { describe, expect, it } from "vitest";
 import { catalog } from "@mbe/rialto-catalog/catalog";
 import { createAgentTools } from "./gen-agent-tools.js";
-import { genAgentSystemPrompt, genAgentTools } from "./gen-agent.js";
+import { genAgentSystemPromptParts, genAgentTools } from "./gen-agent.js";
 import { genRequestSize } from "./gen-request-size.js";
-import { CHAT_PAGE_NAMES } from "./gen-agent-prompt.js";
+import {
+  buildStaticAgentPrompt,
+  chatComponentReference,
+  CHAT_PAGE_NAMES,
+} from "./gen-agent-prompt.js";
 import type { ChatFocus, ChatPage } from "./gen-agent-prompt.js";
+import { defaultAutonomySettings } from "../services/agent-autonomy-policy.js";
 import {
   activeToolNames,
   CORE_TOOL_NAMES,
+  FORM_COVERED_TOOL_NAMES,
   LOAD_TOOLS,
   TOOL_GROUPS,
 } from "./gen-agent-tool-groups.js";
@@ -26,7 +32,7 @@ const API = {} as Parameters<typeof createAgentTools>[1];
 
 async function stepOneSize(page: ChatPage | undefined, focus?: ChatFocus): Promise<number> {
   const tools = genAgentTools(createAgentTools(LOG, API));
-  const prompt = genAgentSystemPrompt(
+  const prompt = genAgentSystemPromptParts(
     { venueId: "venue_1", timeZone: "America/Los_Angeles", page, focus },
     catalog.prompt()
   );
@@ -34,32 +40,32 @@ async function stepOneSize(page: ChatPage | undefined, focus?: ChatFocus): Promi
   return size.instructionChars + size.toolChars;
 }
 
-// Measured 2026-12-08 after trimming the component reference to the chat's
-// components (#11502; before grouping: ~89_300 on every page, before the trim
-// ~50_700 with no page). Ceiling = measured + ~5%.
+// Measured 2026-12-20 after adding core composite read tools get_tonight_overview
+// and get_guest_dossier (#12945, ~1,150 chars total in step 1 to collapse 3-6
+// sequential LLM turns into 1) on top of #12940/#12946/#12954 on main.
+// Ceilings set to measured + ~2% headroom (~600 chars, covering weekday length variance).
 const CEILINGS: Record<ChatPage | "none", number> = {
-  none: 29_800,
-  timeline: 31_500,
-  dashboard: 42_900,
-  reservations: 31_500,
-  guests: 33_900,
-  waitlist: 33_000,
-  briefing: 29_900,
-  night: 36_000,
-  "floor-plans": 32_100,
-  availability: 47_000,
-  menus: 34_800,
-  "booking-widget": 29_900,
-  settings: 33_000,
+  none: 32_600,
+  host: 35_700,
+  timeline: 34_250,
+  dashboard: 45_650,
+  reservations: 34_200,
+  guests: 36_600,
+  waitlist: 35_650,
+  briefing: 32_650,
+  night: 38_750,
+  "floor-plans": 34_750,
+  availability: 49_700,
+  menus: 37_500,
+  "booking-widget": 32_700,
+  settings: 35_650,
 };
 
-// Raised 600 on every page except dashboard and availability (#12048): suggest_followups, ask_choice
-// and propose_plan join core (measured +530 chars: three short tool schemas and three guidance lines).
+// Floor plan open in the editor: measured 35_198 (2026-12-20, #12945 on main).
+const EDITOR_OPEN_CEILING = 35_800;
 
-// Raised ~500 on every page (#12619): offer_navigation joins core (measured +485 chars: one tool schema).
-
-// Floor plan open in the editor: measured 30_546 (53_972 before the trim, #11502).
-const EDITOR_OPEN_CEILING = 33_100;
+// Cached static prefix alone: measured 16_822 (2026-12-20, #12941).
+const STATIC_PREFIX_CEILING = 17_200;
 
 describe("chat request size", () => {
   it.each(["none", ...CHAT_PAGE_NAMES] as const)(
@@ -76,8 +82,50 @@ describe("chat request size", () => {
     expect(size).toBeLessThanOrEqual(EDITOR_OPEN_CEILING);
   });
 
+  // #12941: Anthropic's ephemeral prompt cache stays warm only if the cached
+  // prefix is byte-identical across navigations, focuses, memory edits, and autonomy changes.
+  it("keeps the cached static prefix byte-identical across pages, focus, memory, and autonomy", () => {
+    const catalogPrompt = catalog.prompt();
+    const expected = buildStaticAgentPrompt({
+      catalogPrompt: chatComponentReference(catalogPrompt),
+    });
+    expect(expected.length).toBeLessThanOrEqual(STATIC_PREFIX_CEILING);
+    expect(expected).not.toContain("Today is ");
+
+    for (const page of [undefined, ...CHAT_PAGE_NAMES] as const) {
+      const parts = genAgentSystemPromptParts(
+        {
+          venueId: "venue_1",
+          timeZone: "America/Los_Angeles",
+          page,
+          focus:
+            page === "floor-plans"
+              ? { kind: "floorPlan", id: "plan_1" }
+              : { kind: "reservation", id: "res_1" },
+          focusDate: "2026-12-20",
+          memoryNotes: [{ content: "Prefer corner booths for VIPs" }],
+          recentEntities: [
+            { kind: "guest", id: "g42", label: "Maria Garcia" },
+            { kind: "reservation", id: "r99", label: "Maria Garcia (19:30)" },
+          ],
+          autonomy: { ...defaultAutonomySettings(), menus: "observe" },
+        },
+        catalogPrompt
+      );
+      expect(parts.staticPrefix).toBe(expected);
+      expect(parts.dynamicContext).toContain("Today is ");
+      expect(parts.dynamicContext).toContain("Prefer corner booths for VIPs");
+      expect(parts.dynamicContext).toContain("guest: id=g42");
+      expect(parts.staticPrefix).not.toContain("g42");
+    }
+  });
+
   it("puts every chat tool in exactly one group or in core", () => {
-    const owned = [...CORE_TOOL_NAMES, ...TOOL_GROUPS.flatMap((g) => g.tools)];
+    const owned = [
+      ...CORE_TOOL_NAMES,
+      ...FORM_COVERED_TOOL_NAMES,
+      ...TOOL_GROUPS.flatMap((g) => g.tools),
+    ];
     expect([...owned].sort()).toEqual(Object.keys(createAgentTools(LOG, API)).sort());
     expect(new Set(owned).size).toBe(owned.length);
     expect(owned).not.toContain(LOAD_TOOLS);

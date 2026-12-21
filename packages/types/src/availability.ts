@@ -1,9 +1,18 @@
 import type { Occasion, SeatingPreference } from "./reservation.js";
 
 export interface TimeSlot {
+  experience?: { id: string; name: string; end: string };
   time: string; // ISO 8601 datetime
   available: boolean;
   tables?: AvailableTable[];
+  /** Best matching joinable table combination when no single table fits (#10483). */
+  combination?: {
+    id: string;
+    name: string;
+    tableIds: string[];
+    minSeats: number;
+    maxSeats: number;
+  };
   /** The venue service the slot belongs to; absent for legacy-hours venues. See `TimeSlotSchema`. */
   service?: { id: string; name: string };
   /**
@@ -58,6 +67,8 @@ export interface ReservationHold {
   id: string;
   venueId: string;
   tableId: string;
+  combinationId?: string | null;
+  preferredSectionId?: string | null;
   date: string; // YYYY-MM-DD
   startTime: string; // ISO 8601 datetime
   endTime: string; // ISO 8601 datetime
@@ -65,14 +76,20 @@ export interface ReservationHold {
   sessionId: string;
   expiresAt: string; // ISO 8601 datetime
   createdAt: string;
+  /** Snapshotted table upgrade fee in cents when a paid table was explicitly chosen; null/absent for "Any table". */
+  upgradeFeeCents?: number | null;
 }
 
 export interface CreateHoldRequest {
+  experienceId?: string;
+  acceptedDeparture?: string;
   venueId: string;
   date: string; // YYYY-MM-DD
   time: string; // ISO 8601 datetime
   partySize: number;
   tableId?: string; // optional, auto-assign if not provided
+  combinationId?: string; // optional joinable table combination (#10483)
+  sectionId?: string; // optional preferred floor-plan section (#10485)
   holdDurationMinutes?: number; // optional, venue default if not provided
 }
 

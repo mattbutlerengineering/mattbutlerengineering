@@ -5,6 +5,7 @@ import type { FastifyInstance, InjectOptions, LightMyRequestResponse } from "fas
 import {
   ACCESS_TOKENS_PREFIX,
   CURRENT_ACCESS_TOKEN_PATH,
+  AVAILABILITY_PREFIX,
   AVAILABILITY_CONFIG_PREFIX,
   ClosureSummariesSchema,
   autopilotProposalsEndpoints,
@@ -12,6 +13,8 @@ import {
   guestsEndpoints,
   lostDemandEndpoints,
   FLOOR_PLANS_PREFIX,
+  TABLE_COMBINATIONS_PREFIX,
+  TIME_WAITLIST_PREFIX,
 } from "@mbe/types";
 
 /**
@@ -1086,6 +1089,9 @@ const HOLIDAY_DECISIONS_BASE = (venueId: string): string =>
   `${AVAILABILITY_CONFIG_PREFIX}/${venueId}/availability/holiday-decisions`;
 
 const availabilityFixtures: Record<string, RouteFixture> = {
+  "GET /api/v1/availability/:venueId/golden-hour": okAvailabilityByParam(
+    (venueId) => `${AVAILABILITY_PREFIX}/${venueId}/golden-hour?date=2026-10-01&partySize=2`
+  ),
   "GET /api/v1/availability/:venueId": okAvailabilityByParam(
     (venueId) => `/api/v1/availability/${venueId}?date=2026-10-01&partySize=2`
   ),
@@ -1545,6 +1551,202 @@ const availabilityFixtures: Record<string, RouteFixture> = {
     }
     expect(JSON.parse((await asAdmin(ctx, read(ctx.venueB.id))).body).data).toEqual([]);
     expect((await asMember(ctx, remove(ctx.venueA.id))).statusCode).toBe(204);
+  }),
+  // ── ADR-041 V2 availability routes (Stage 4, #12838) ─────────────────────
+  "GET /api/v1/venues/:id/availability/v2/config": okAvailabilityByParam(
+    (venueId) => `${AVAILABILITY_CONFIG_PREFIX}/${venueId}/availability/v2/config`
+  ),
+  "PUT /api/v1/venues/:id/availability/v2/config": ok(async (ctx) => {
+    const { base, version } = await sharedAvailabilityVenue(ctx);
+    const url = `${base}/availability/v2/config`;
+    const excId = `rls-sweep-v2-exc-${randomUUID()}`;
+    const saved = await asAdmin(ctx, {
+      method: "PUT",
+      url,
+      payload: {
+        expectedVersion: version,
+        changes: {
+          upsert: {
+            dateExceptions: [
+              {
+                id: excId,
+                kind: "closed",
+                startsOn: "2027-01-15",
+                endsOn: "2027-01-15",
+                source: "manual",
+              },
+            ],
+          },
+          remove: {},
+        },
+      },
+    });
+    expectOk(saved, "admin v2 config save");
+    expectDenied(
+      await asMember(ctx, {
+        method: "PUT",
+        url: `${AVAILABILITY_CONFIG_PREFIX}/${ctx.venueB.id}/availability/v2/config`,
+        payload: { expectedVersion: 0, changes: { upsert: {}, remove: {} } },
+      }),
+      "member venue B"
+    );
+  }),
+  "POST /api/v1/venues/:id/availability/v2/preview": ok(async (ctx) => {
+    const req = (venueId: string) => ({
+      method: "POST" as const,
+      url: `${AVAILABILITY_CONFIG_PREFIX}/${venueId}/availability/v2/preview`,
+      payload: {
+        draft: { changes: { upsert: {}, remove: {} } },
+        scope: { from: "2026-10-01" },
+        focusDate: "2026-10-01",
+      },
+    });
+    expectOk(await asAdmin(ctx, req(ctx.venueA.id)), "admin venue A");
+    expectOk(await asAdmin(ctx, req(ctx.venueB.id)), "admin venue B");
+    expectDenied(await asMember(ctx, req(ctx.venueB.id)), "member venue B");
+  }),
+  "POST /api/v1/venues/:id/availability/v2/closures/impact": ok(async (ctx) => {
+    const req = (venueId: string) => ({
+      method: "POST" as const,
+      url: `${AVAILABILITY_CONFIG_PREFIX}/${venueId}/availability/v2/closures/impact`,
+      payload: {
+        target: {
+          kind: "exception",
+          exception: {
+            id: "rls-sweep-v2-impact",
+            kind: "closed",
+            startsOn: "2027-02-01",
+            endsOn: "2027-02-01",
+            source: "manual",
+          },
+        },
+      },
+    });
+    expectOk(await asAdmin(ctx, req(ctx.venueA.id)), "admin venue A");
+    expectOk(await asAdmin(ctx, req(ctx.venueB.id)), "admin venue B");
+    expectDenied(await asMember(ctx, req(ctx.venueB.id)), "member venue B");
+  }),
+  "POST /api/v1/venues/:id/availability/v2/closures": ok(async (ctx) => {
+    const { base, version } = await sharedAvailabilityVenue(ctx);
+    const id = `rls-sweep-v2-closure-${randomUUID()}`;
+    const payload = {
+      expectedVersion: version,
+      target: {
+        kind: "exception",
+        exception: {
+          id,
+          kind: "closed",
+          startsOn: "2027-02-10",
+          endsOn: "2027-02-10",
+          source: "manual",
+        },
+      },
+      decisions: [],
+    };
+    const key = `rls-sweep-v2-c-${randomUUID()}`;
+    expectOk(
+      await asAdmin(ctx, {
+        method: "POST",
+        url: `${base}/availability/v2/closures`,
+        headers: { "idempotency-key": key },
+        payload,
+      }),
+      "admin v2 closure"
+    );
+    expectDenied(
+      await asMember(ctx, {
+        method: "POST",
+        url: `${AVAILABILITY_CONFIG_PREFIX}/${ctx.venueB.id}/availability/v2/closures`,
+        headers: { "idempotency-key": `${key}-b` },
+        payload,
+      }),
+      "member venue B"
+    );
+  }),
+  "POST /api/v1/venues/:id/availability/v2/closures/batch": ok(async (ctx) => {
+    const { base, version } = await sharedAvailabilityVenue(ctx);
+    const payload = {
+      expectedVersion: version,
+      items: [
+        {
+          target: {
+            kind: "exception",
+            exception: {
+              id: `rls-sweep-v2-b1-${randomUUID()}`,
+              kind: "closed",
+              startsOn: "2027-02-12",
+              endsOn: "2027-02-12",
+              source: "manual",
+            },
+          },
+          decisions: [],
+        },
+      ],
+    };
+    const key = `rls-sweep-v2-batch-${randomUUID()}`;
+    expectOk(
+      await asAdmin(ctx, {
+        method: "POST",
+        url: `${base}/availability/v2/closures/batch`,
+        headers: { "idempotency-key": key },
+        payload,
+      }),
+      "admin v2 batch"
+    );
+    expectDenied(
+      await asMember(ctx, {
+        method: "POST",
+        url: `${AVAILABILITY_CONFIG_PREFIX}/${ctx.venueB.id}/availability/v2/closures/batch`,
+        headers: { "idempotency-key": `${key}-b` },
+        payload,
+      }),
+      "member venue B"
+    );
+  }),
+  "DELETE /api/v1/venues/:id/availability/v2/closures/:ruleId": ok(async (ctx) => {
+    const { base, version } = await sharedAvailabilityVenue(ctx);
+    const id = `rls-sweep-v2-reopen-${randomUUID()}`;
+    expectOk(
+      await asAdmin(ctx, {
+        method: "POST",
+        url: `${base}/availability/v2/closures`,
+        headers: { "idempotency-key": `rls-sweep-v2-r-${randomUUID()}` },
+        payload: {
+          expectedVersion: version,
+          target: {
+            kind: "block",
+            block: {
+              id,
+              targetKind: "venue",
+              startsOn: "2027-02-14",
+              endsOn: "2027-02-14",
+              repeatWeekdays: [],
+              excludedDates: [],
+              window: { version: 1, from: 1080, to: 1140 },
+              source: "manual",
+            },
+          },
+          decisions: [],
+        },
+      }),
+      "admin v2 create block"
+    );
+    expectOk(
+      await asAdmin(ctx, {
+        method: "DELETE",
+        url: `${base}/availability/v2/closures/${id}`,
+        payload: { tellCancelledGuests: false },
+      }),
+      "admin v2 reopen block"
+    );
+    expectDenied(
+      await asMember(ctx, {
+        method: "DELETE",
+        url: `${AVAILABILITY_CONFIG_PREFIX}/${ctx.venueB.id}/availability/v2/closures/${id}`,
+        payload: { tellCancelledGuests: false },
+      }),
+      "member venue B"
+    );
   }),
 };
 
@@ -2333,12 +2535,53 @@ const waitlistFixtures: Record<string, RouteFixture> = {
   // sweep seeds no event request, so the by-id read proves the venue resolves
   // (an own-venue unknown id is a 404 from the handler, not a 403 or tripwire).
   "GET /api/v1/event-requests": okScopedByQuery(EVENT_REQUESTS_URL),
+  "POST /api/v1/event-requests": ok(async (ctx) => {
+    const payload = {
+      guestName: "RLS Sweep Inquiry",
+      guestEmail: `sweep-${randomUUID()}@example.invalid`,
+      partySize: 18,
+      requestedDate: inWindowDate(14),
+      startTime: "18:00",
+      endTime: "22:00",
+    };
+    expectOk(
+      await asMember(ctx, {
+        method: "POST",
+        url: `${EVENT_REQUESTS_URL}?venueId=${ctx.venueA.id}`,
+        payload,
+      }),
+      "member venue A"
+    );
+    expectDenied(
+      await asMember(ctx, {
+        method: "POST",
+        url: `${EVENT_REQUESTS_URL}?venueId=${ctx.venueB.id}`,
+        payload,
+      }),
+      "member venue B"
+    );
+  }),
   "GET /api/v1/event-requests/new-count": okScopedByQuery(`${EVENT_REQUESTS_URL}/new-count`),
+  "GET /api/v1/event-requests/pipeline": okScopedByQuery(`${EVENT_REQUESTS_URL}/pipeline`),
   // The sweep seeds no event request, so own-venue writes prove the venue resolves
   // (an unknown request or proposal id is a 404 from the service, not a 403 or tripwire).
+  "POST /api/v1/event-requests/:id/decline": okProposalWrite("unknown-id/decline"),
+  "GET /api/v1/event-requests/:id/proposals": ok(async (ctx) => {
+    const url = (venueId: string) =>
+      `${EVENT_REQUESTS_URL}/unknown-id/proposals?venueId=${venueId}`;
+    const own = await asMember(ctx, { method: "GET", url: url(ctx.venueA.id) });
+    expect(own.statusCode, `member venue A: expected 404, got ${own.statusCode}`).toBe(404);
+    expect(ctx.lastRlsErrorName, "member venue A: RLS tripwire fired").not.toBe(
+      "RlsUnscopedQueryError"
+    );
+    expectDenied(await asMember(ctx, { method: "GET", url: url(ctx.venueB.id) }), "member venue B");
+  }),
   "POST /api/v1/event-requests/:id/proposals": okProposalWrite("unknown-id/proposals"),
   "POST /api/v1/event-requests/:id/proposals/:proposalId/send": okProposalWrite(
     "unknown-id/proposals/unknown-proposal/send"
+  ),
+  "POST /api/v1/event-requests/:id/proposals/:proposalId/reissue-link": okProposalWrite(
+    "unknown-id/proposals/unknown-proposal/reissue-link"
   ),
   "GET /api/v1/event-requests/:id": ok(async (ctx) => {
     const url = (venueId: string) => `${EVENT_REQUESTS_URL}/unknown-id?venueId=${venueId}`;
@@ -2553,9 +2796,66 @@ const accessTokenFixtures: Record<string, RouteFixture> = {
   }),
 };
 
+const timeWaitlistFixtures: Record<string, RouteFixture> = {
+  [`GET ${TIME_WAITLIST_PREFIX}`]: okScopedByQuery(TIME_WAITLIST_PREFIX),
+};
+
+const tableCombinationFixtures: Record<string, RouteFixture> = {
+  [`GET ${TABLE_COMBINATIONS_PREFIX}`]: okScopedByQuery(TABLE_COMBINATIONS_PREFIX),
+  [`POST ${TABLE_COMBINATIONS_PREFIX}`]: ok(async (ctx) => {
+    const create = (venueId: string, tableIds: [string, string]) => ({
+      method: "POST" as const,
+      url: `${TABLE_COMBINATIONS_PREFIX}?venueId=${venueId}`,
+      payload: {
+        name: `Sweep Combo ${randomUUID().slice(0, 8)}`,
+        tableIds,
+        minSeats: 4,
+        maxSeats: 8,
+      },
+    });
+    // Venue A member gets 404 (one table unknown) without firing RLS tripwire;
+    // venue B member is denied before reaching the DB.
+    const own = await asMember(ctx, create(ctx.venueA.id, [ctx.tableA, "unknown-table"]));
+    expect(own.statusCode, `member venue A: expected 404, got ${own.statusCode}`).toBe(404);
+    expect(ctx.lastRlsErrorName, "member venue A: RLS tripwire fired").not.toBe(
+      "RlsUnscopedQueryError"
+    );
+    expectDenied(
+      await asMember(ctx, create(ctx.venueB.id, [ctx.tableB, "unknown-table"])),
+      "member venue B"
+    );
+  }),
+  [`PATCH ${TABLE_COMBINATIONS_PREFIX}/:combinationId`]: ok(async (ctx) => {
+    const req = (venueId: string) => ({
+      method: "PATCH" as const,
+      url: `${TABLE_COMBINATIONS_PREFIX}/unknown-combo?venueId=${venueId}`,
+      payload: { name: "Renamed" },
+    });
+    const own = await asMember(ctx, req(ctx.venueA.id));
+    expect(own.statusCode, `member venue A: expected 404, got ${own.statusCode}`).toBe(404);
+    expect(ctx.lastRlsErrorName, "member venue A: RLS tripwire fired").not.toBe(
+      "RlsUnscopedQueryError"
+    );
+    expectDenied(await asMember(ctx, req(ctx.venueB.id)), "member venue B");
+  }),
+  [`DELETE ${TABLE_COMBINATIONS_PREFIX}/:combinationId`]: ok(async (ctx) => {
+    const req = (venueId: string) => ({
+      method: "DELETE" as const,
+      url: `${TABLE_COMBINATIONS_PREFIX}/unknown-combo?venueId=${venueId}`,
+    });
+    const own = await asMember(ctx, req(ctx.venueA.id));
+    expect(own.statusCode, `member venue A: expected 404, got ${own.statusCode}`).toBe(404);
+    expect(ctx.lastRlsErrorName, "member venue A: RLS tripwire fired").not.toBe(
+      "RlsUnscopedQueryError"
+    );
+    expectDenied(await asMember(ctx, req(ctx.venueB.id)), "member venue B");
+  }),
+};
+
 export const FIXTURES: Record<string, RouteFixture> = {
   ...notRlsFixtures,
   ...tableFixtures,
+  ...tableCombinationFixtures,
   ...venueFixtures,
   ...availabilityFixtures,
   ...floorPlanFixtures,
@@ -2564,6 +2864,7 @@ export const FIXTURES: Record<string, RouteFixture> = {
   ...guestFixtures,
   ...reservationFixtures,
   ...waitlistFixtures,
+  ...timeWaitlistFixtures,
   ...briefingFixtures,
   ...bookingMetricsFixtures,
   ...reservationEventFixtures,

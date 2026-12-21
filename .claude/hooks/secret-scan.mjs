@@ -8,15 +8,26 @@
  * stderr and exits 2 (which Claude Code surfaces as a tool-call block). Clean
  * content exits 0 silently.
  *
- * Fails OPEN: any parse/read error exits 0 so a hook bug can never deadlock
- * normal editing. Detection logic lives in scripts/secret-scan.mjs (unit-tested).
+ * Fails CLOSED (security hook, #12831): an unparseable, truncated or empty
+ * payload, a stdin error or a stdin timeout exits 2 with a typed BLOCK message.
+ * A valid payload for a non-edit tool, or without tool_input, still exits 0.
+ * Cost/context guards (pre-bash-guard.sh) stay fail-open by design.
+ * Detection logic lives in scripts/secret-scan.mjs (unit-tested).
  */
 import { scanForSecrets } from "../../scripts/secret-scan.mjs";
 
+function failClosed(reason) {
+  process.stderr.write(
+    `BLOCK: secret-scan hook could not read the tool payload (${reason}); refusing the edit rather than skipping the secret check.\n`
+  );
+  process.exit(2);
+}
+
 let input = "";
-const timeout = setTimeout(() => process.exit(0), 3000);
+const timeout = setTimeout(() => failClosed("stdin timeout"), 3000);
 process.stdin.setEncoding("utf8");
 process.stdin.on("data", (chunk) => (input += chunk));
+process.stdin.on("error", () => failClosed("stdin error"));
 process.stdin.on("end", () => {
   clearTimeout(timeout);
   try {
@@ -48,7 +59,6 @@ process.stdin.on("end", () => {
     }
     process.exit(0);
   } catch {
-    // Fail open: never block editing because of a hook error.
-    process.exit(0);
+    failClosed("unparseable payload");
   }
 });

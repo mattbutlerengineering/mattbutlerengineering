@@ -22,6 +22,7 @@
  * Do not substitute any of them.
  */
 import type { buildApp as buildUsersApp } from "@mbe/users-service/src/app.js";
+import { withSharedSchemaCompilers } from "@mbe/service-bootstrap/testing";
 import { vi } from "vitest";
 
 import type { HttpMethod } from "./types.js";
@@ -34,19 +35,20 @@ export type FastifyOwner = (typeof FASTIFY_OWNERS)[number];
 type App = Awaited<ReturnType<typeof buildUsersApp>>;
 
 /**
- * Each builder imports its service through {@link importFresh}, never
- * statically, so the service's module scope is evaluated under the boot's own
- * `NODE_ENV` — see {@link bootFastifyOwners}.
+ * Each builder dynamically imports its service's `app.ts` rather than
+ * statically importing it, so a single `vi.resetModules()` at the start of
+ * each `NODE_ENV` phase causes every service and its workspace closure to
+ * re-evaluate fresh under that phase's `NODE_ENV` — without resetting and
+ * re-importing shared workspace packages (`@mbe/types`, `@mbe/service-bootstrap`,
+ * `@mbe/availability`, etc.) three times inside the same phase.
  */
+const BOOT_OPTIONS = withSharedSchemaCompilers({ logger: false });
+
 const BUILDERS: Readonly<Record<FastifyOwner, () => Promise<App>>> = {
   reservations: async () =>
-    (await importFresh(() => import("@mbe/reservations-service/src/app.js"))).buildApp({
-      logger: false,
-    }),
-  users: async () =>
-    (await importFresh(() => import("@mbe/users-service/src/app.js"))).buildApp({ logger: false }),
-  agent: async () =>
-    (await importFresh(() => import("@mbe/agent-service/src/app.js"))).buildApp({ logger: false }),
+    (await import("@mbe/reservations-service/src/app.js")).buildApp(BOOT_OPTIONS),
+  users: async () => (await import("@mbe/users-service/src/app.js")).buildApp(BOOT_OPTIONS),
+  agent: async () => (await import("@mbe/agent-service/src/app.js")).buildApp(BOOT_OPTIONS),
 };
 
 export interface FastifyOwnerTables {
@@ -301,8 +303,15 @@ export async function bootFastifyOwners(): Promise<FastifyOwnerTables> {
 
   const restoreEnv = overrideEnv(process.env, PRODUCTION_BOOT_ENV);
   try {
-    for (const owner of FASTIFY_OWNERS) {
-      const app = await BUILDERS[owner]();
+    // One module-registry reset per NODE_ENV phase (2 resets total instead of 6)
+    // evaluates every service and its workspace closure fresh under `production`
+    // while letting the three independent services share already-evaluated
+    // workspace packages and boot concurrently.
+    vi.resetModules();
+    const booted = await Promise.all(
+      FASTIFY_OWNERS.map(async (owner) => [owner, await BUILDERS[owner]()] as const)
+    );
+    for (const [owner, app] of booted) {
       production[owner] = app;
       productionEntries[owner] = printedRouteEntries(app.printRoutes({ commonPrefix: false }));
     }
@@ -316,9 +325,15 @@ export async function bootFastifyOwners(): Promise<FastifyOwnerTables> {
   const testEntries = {} as Record<FastifyOwner, readonly string[]>;
   const counts = {} as Record<FastifyOwner, number>;
 
-  for (const owner of FASTIFY_OWNERS) {
-    const app = await BUILDERS[owner]();
-    await app.ready();
+  vi.resetModules();
+  const testBooted = await Promise.all(
+    FASTIFY_OWNERS.map(async (owner) => {
+      const app = await BUILDERS[owner]();
+      await app.ready();
+      return [owner, app] as const;
+    })
+  );
+  for (const [owner, app] of testBooted) {
     apps[owner] = app;
     testEntries[owner] = printedRouteEntries(app.printRoutes({ commonPrefix: false }));
     const registeredInProduction = new Set(productionEntries[owner]);
@@ -352,10 +367,54 @@ export async function bootFastifyOwners(): Promise<FastifyOwnerTables> {
     envConditionalRoutes,
     openApiDocument: (owner) => apps[owner].swagger(),
     close: async () => {
-      for (const owner of FASTIFY_OWNERS) {
-        await apps[owner].close();
-        await production[owner].close();
-      }
+      await Promise.all(
+        FASTIFY_OWNERS.flatMap((owner) => [apps[owner].close(), production[owner].close()])
+      );
     },
   };
+}
+
+const SHARED_OWNERS_KEY = Symbol.for("mbe.route-contract.sharedFastifyOwners");
+
+interface SharedOwnersState {
+  promise: Promise<FastifyOwnerTables> | null;
+  cleanupRegistered: boolean;
+}
+
+function sharedOwnersState(): SharedOwnersState {
+  const g = globalThis as Record<symbol, SharedOwnersState | undefined>;
+  let state = g[SHARED_OWNERS_KEY];
+  if (!state) {
+    state = { promise: null, cleanupRegistered: false };
+    g[SHARED_OWNERS_KEY] = state;
+  }
+  return state;
+}
+
+/**
+ * Returns a worker-scoped shared `FastifyOwnerTables` instance so
+ * `fastify-owners.test.ts` and `route-contract.test.ts` share one 6-app boot
+ * instead of each booting all three services twice under `isolate: false`.
+ * Stored on `globalThis` via `Symbol.for` so it survives `vi.resetModules()`
+ * (such as `importFresh()`). Closes automatically when the worker drains.
+ */
+export function acquireSharedFastifyOwners(): Promise<FastifyOwnerTables> {
+  const state = sharedOwnersState();
+  if (!state.promise) {
+    state.promise = bootFastifyOwners().catch((error: unknown) => {
+      state.promise = null;
+      throw error;
+    });
+    if (!state.cleanupRegistered) {
+      state.cleanupRegistered = true;
+      process.once("beforeExit", () => {
+        const current = state.promise;
+        state.promise = null;
+        if (current) {
+          void current.then((tables) => tables.close());
+        }
+      });
+    }
+  }
+  return state.promise;
 }

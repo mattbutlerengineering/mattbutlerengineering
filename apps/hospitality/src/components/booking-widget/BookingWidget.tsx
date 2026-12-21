@@ -1,7 +1,9 @@
+import { ExperiencePicker } from "../golden-hour/experience-picker.js";
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
+import type { ReservationSource } from "@mbe/types";
 import { usePublicApiClient } from "../../hooks/usePublicApiClient.js";
-import { Alert, EmptyState, Steps, Text } from "@mattbutlerengineering/rialto";
+import { Alert, Button, EmptyState, Steps, Text } from "@mattbutlerengineering/rialto";
 import type { StepItem } from "@mattbutlerengineering/rialto";
 import { quoteDeposit } from "@mbe/cancellation-policy";
 import { manageReservationUrl } from "../../lib/host-brand.js";
@@ -12,9 +14,13 @@ import { TableChoiceStep } from "./TableChoiceStep";
 import { GuestDetailsForm } from "./GuestDetailsForm";
 import { PaymentStep } from "./PaymentStep";
 import { ConfirmationView } from "./ConfirmationView";
-import { WaitlistJoinView } from "./WaitlistJoinView";
+import { WaitlistJoinView, formatSlotAlertWindow } from "./WaitlistJoinView";
+import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { LiveWaitlistConfirmation } from "./LiveWaitlistConfirmation";
+import { TimeWaitlistJoinView } from "./TimeWaitlistJoinView.js";
+import { TimeWaitlistStatusView } from "./TimeWaitlistStatusView.js";
 import { useBookingFlow } from "./useBookingFlow.js";
+import { effectiveDepositPolicy } from "./effectiveDepositPolicy.js";
 import { useMemberStatus } from "./useMemberStatus.js";
 import { useDepositCancellationTerms } from "./formatDepositCancellationTerms.js";
 import styles from "./BookingWidget.module.css";
@@ -72,6 +78,30 @@ export interface BookingWidgetProps {
    * confirm calls; the venue decides whether it is valid.
    */
   memberToken?: string;
+  /**
+   * Time-based waitlist SMS claim link (`?waitlistClaim=...`, ADR-042). Claimed once on mount
+   * to create a hold and advance directly to the guest-details step.
+   */
+  waitlistClaimToken?: string;
+  /** Booking channel attribution resolved from `?src=` / `?source=` (#12879). */
+  bookingSource?: ReservationSource;
+  /**
+   * Optional prefill passed from the Guest Concierge Bot when a guest taps a
+   * suggested time slot (#12949). Advances to the time step without writing.
+   */
+  prefill?: {
+    key: string;
+    date: string;
+    partySize: number;
+    timeSlot?: string;
+    sectionId?: string | null;
+    tableId?: string | null;
+  } | null;
+  /**
+   * Cancellation backfill claim link (`?claim=...`, #12877). Validated once on mount
+   * to hydrate the pre-held slot and advance directly to guest details.
+   */
+  slotAlertClaimToken?: string;
 }
 
 const STEP_LABEL_KEYS = {
@@ -115,6 +145,10 @@ export function BookingWidget({
   onSetHours,
   venueTimezone,
   memberToken,
+  waitlistClaimToken,
+  bookingSource,
+  slotAlertClaimToken,
+  prefill,
 }: BookingWidgetProps) {
   // API client - no auth token for public booking
   const api = usePublicApiClient({ baseUrl: apiBaseUrl, memberToken });
@@ -133,19 +167,34 @@ export function BookingWidget({
     venueSlug,
     stripePublishableKey,
     onHoldChange,
+    venuePhone: phone,
     venueTimezone,
     maxDate,
     memberLeadDays: member.kind === "member" ? member.leadDays : 0,
+    waitlistClaimToken,
+    bookingSource,
+    slotAlertClaimToken,
+    prefill,
   });
 
   // stepKeys/currentStepIndex come from useBookingFlow — the single source
-  // of truth for the deposit decision (resolved once, at confirm, inside the
-  // hook's own effectiveDepositPolicy call). The widget must never recompute
-  // this decision separately.
+  // of truth for the deposit decision (the venue's policy up front, the server's
+  // verdict at confirm). The widget must never recompute this decision separately.
   const { t } = useTranslation();
+  const format = useVenueFormat({ ianaTimezone: venueTimezone ?? "", currencyCode: "USD" });
   const bookingSteps: StepItem[] = stepKeys
     .filter((key): key is keyof typeof STEP_LABEL_KEYS => key in STEP_LABEL_KEYS)
     .map((key) => ({ label: t(STEP_LABEL_KEYS[key]) }));
+
+  const effectivePaymentConfig = effectiveDepositPolicy({
+    depositConfig: data.depositConfig,
+    venueSlug,
+    stripePublishableKey,
+    serverRequiresDeposit: data.serverRequiresBaseDeposit,
+    tableUpgradeFeeCents: data.selectedTableUpgradeFeeCents,
+    partySize: data.partySize,
+    currency: data.venueConfig?.currencyCode,
+  });
 
   // `data.depositRequired` is the final, risk-aware outcome resolved at
   // confirm time — gating on it (rather than raw depositConfig presence)
@@ -153,11 +202,17 @@ export function BookingWidget({
   // never actually required a deposit, while still showing them when the
   // risky-guest override applied.
   const cancellationPolicySummary = useDepositCancellationTerms(
-    data.depositRequired ? data.depositConfig : null,
+    data.depositRequired ? effectivePaymentConfig : null,
     data.partySize
   );
 
-  const isWaitlistState = state === "waitlist-join" || state === "waitlist-confirmation";
+  const isWaitlistState =
+    state === "waitlist-join" ||
+    state === "waitlist-confirmation" ||
+    state === "time-waitlist-join" ||
+    state === "time-waitlist-status" ||
+    state === "slot-alert-join" ||
+    state === "slot-alert-confirmation";
 
   // A step change unmounts the control that was pressed, dropping focus to <body> (#9995):
   // move it to the new step's heading so the change is announced. Back from the time step returns
@@ -233,6 +288,16 @@ export function BookingWidget({
           {t("bookingWidget.member_invalid")}
         </Alert>
       )}
+      {state === "date-party" && data.waitlistClaimError && (
+        <Alert variant="error" title={t("bookingWidget.timeWaitlist.claimFailedTitle")}>
+          {data.waitlistClaimError}
+        </Alert>
+      )}
+      {state === "date-party" && data.slotAlertClaimError && (
+        <Alert variant="warning" title={t("bookingWidget.slotAlert.claimExpiredTitle")}>
+          {data.slotAlertClaimError}
+        </Alert>
+      )}
 
       {state === "date-party" && (hasOperatingHours || audience === "staff") && (
         <DatePartySelector
@@ -264,32 +329,61 @@ export function BookingWidget({
           partySize={data.partySize}
           notice={data.tableChoice.lostRace ? t("bookingWidget.tableChoice.lostRace") : null}
           busy={data.holdLoading}
+          venue={data.venueConfig}
           onBack={actions.goToTimeSlot}
           onChoose={(tableId) => void actions.chooseTable(tableId)}
         />
       )}
 
       {state === "time-slot" && data.selectedDate && !data.tableChoice && (
-        <TimeSlotPicker
-          slots={data.slots}
-          selectedSlot={data.selectedSlot}
-          isLoading={data.slotsLoading || data.holdLoading}
-          error={data.slotsError || data.holdError}
-          onSelectSlot={actions.selectSlotAndHold}
-          onBack={actions.goToDateParty}
-          date={data.selectedDate}
-          partySize={data.partySize}
-          onJoinWaitlist={venueSlug ? actions.goToWaitlistJoin : undefined}
-          estimatedWaitMinutes={defaultWaitMinutes}
-          hasOperatingHours={hasOperatingHours}
-          audience={audience}
-          onSetHours={onSetHours}
-          venueTimezone={venueTimezone}
-          closure={data.closures[data.selectedDate]}
-          bookingPaused={data.bookingPaused}
-          closedMidBooking={data.closedMidBooking}
-          phone={phone}
-        />
+        <>
+          {!data.slotsLoading && data.slots.some((s) => s.experience) && (
+            <ExperiencePicker
+              slots={data.slots}
+              select={actions.selectSlotAndHold}
+              busy={data.holdLoading}
+              timeZone={venueTimezone}
+            />
+          )}
+          <TimeSlotPicker
+            slots={data.slots}
+            selectedSlot={data.selectedSlot}
+            isLoading={data.slotsLoading || data.holdLoading}
+            error={data.slotsError || data.holdError}
+            onSelectSlot={actions.selectSlotAndHold}
+            onBack={actions.goToDateParty}
+            date={data.selectedDate}
+            partySize={data.partySize}
+            onJoinWaitlist={venueSlug ? actions.goToWaitlistJoin : undefined}
+            onNotifySlotAlert={venueSlug ? actions.goToSlotAlertJoin : undefined}
+            waitlistTimes={data.waitlistTimes}
+            onJoinTimeWaitlist={venueSlug ? actions.goToTimeWaitlistJoin : undefined}
+            estimatedWaitMinutes={defaultWaitMinutes}
+            hasOperatingHours={hasOperatingHours}
+            audience={audience}
+            onSetHours={onSetHours}
+            venueTimezone={venueTimezone}
+            closure={data.closures[data.selectedDate]}
+            bookingPaused={data.bookingPaused}
+            closedMidBooking={data.closedMidBooking}
+            phone={phone}
+            sections={data.publicSections}
+            selectedSectionId={data.selectedSectionId}
+            onSelectSection={actions.setSelectedSectionId}
+          />
+        </>
+      )}
+      {state !== "time-slot" && data.selectedSlot?.experience && (
+        <Text>
+          {data.selectedSlot.experience.name} ·{" "}
+          {t("goldenHour.leave", { time: format.formatTime(data.selectedSlot.experience.end) })}
+        </Text>
+      )}
+
+      {state === "guest-details" && data.slotAlertClaimBanner && (
+        <Alert variant="info" title={t("bookingWidget.slotAlert.claimBannerTitle")}>
+          {t("bookingWidget.slotAlert.claimBannerBody")}
+        </Alert>
       )}
 
       {state === "guest-details" && data.selectedSlot && data.selectedDate && (
@@ -310,27 +404,52 @@ export function BookingWidget({
         />
       )}
 
-      {state === "payment" && data.depositConfig && data.reservation && venueSlug && (
-        <PaymentStep
-          api={api}
-          depositConfig={data.depositConfig}
-          partySize={data.partySize}
-          reservationId={data.reservation.id}
-          venueSlug={venueSlug}
-          stripePublishableKey={stripePublishableKey}
-          onSuccess={actions.handleDepositSuccess}
-        />
-      )}
+      {state === "payment" &&
+        effectivePaymentConfig &&
+        data.hold &&
+        venueSlug &&
+        stripePublishableKey && (
+          <PaymentStep
+            api={api}
+            depositConfig={effectivePaymentConfig}
+            partySize={data.partySize}
+            holdId={data.hold.id}
+            guest={{
+              name: data.guestDetails.name,
+              email: data.guestDetails.email,
+              phone: data.guestDetails.phone,
+            }}
+            venueSlug={venueSlug}
+            stripePublishableKey={stripePublishableKey}
+            onSuccess={actions.handleDepositSuccess}
+            onHoldExtended={actions.handleHoldExtended}
+            existingClientSecret={
+              data.paymentIntentSecret?.holdId === data.hold.id
+                ? data.paymentIntentSecret.clientSecret
+                : null
+            }
+            existingIntentType={
+              data.paymentIntentSecret?.holdId === data.hold.id
+                ? (data.paymentIntentSecret.intentType ?? null)
+                : null
+            }
+            onIntentCreated={actions.setPaymentIntentSecret}
+            onBack={actions.goToGuestDetails}
+            onCancel={actions.goToDateParty}
+            finalizing={data.confirmLoading}
+            finalizeError={data.confirmError}
+          />
+        )}
 
       {state === "confirmation" && data.reservation && (
         <ConfirmationView
           reservation={data.reservation}
           depositAmountCents={
-            data.depositPaymentIntentId && data.depositConfig
-              ? quoteDeposit(data.depositConfig, data.partySize)
+            data.depositPaymentIntentId && effectivePaymentConfig
+              ? quoteDeposit(effectivePaymentConfig, data.partySize)
               : null
           }
-          depositCurrency={data.depositConfig?.currency ?? null}
+          depositCurrency={effectivePaymentConfig?.currency ?? null}
           cancellationPolicySummary={cancellationPolicySummary}
           onNewBooking={actions.resetFlow}
           cancellationUrl={
@@ -351,9 +470,44 @@ export function BookingWidget({
           estimatedWaitMinutes={defaultWaitMinutes}
           venueSlug={venueSlug}
           venueId={venueId}
+          venueTimezone={venueTimezone}
           api={api}
           onJoined={actions.handleWaitlistJoined}
+          onSlotAlertCreated={actions.handleSlotAlertCreated}
           onBack={actions.goToTimeSlot}
+        />
+      )}
+
+      {state === "slot-alert-join" && venueSlug && data.selectedDate && (
+        <WaitlistJoinView
+          requestedDate={data.selectedDate}
+          partySize={data.partySize}
+          venueSlug={venueSlug}
+          venueId={venueId}
+          venueTimezone={venueTimezone}
+          api={api}
+          onJoined={actions.handleWaitlistJoined}
+          onSlotAlertCreated={actions.handleSlotAlertCreated}
+          onBack={actions.goToTimeSlot}
+        />
+      )}
+
+      {state === "slot-alert-confirmation" && data.slotAlertResult && (
+        <EmptyState
+          heading={t("bookingWidget.slotAlert.confirmedHeading")}
+          description={t("bookingWidget.slotAlert.confirmedDetail", {
+            date: format.formatLongDate(data.slotAlertResult.date),
+            window: formatSlotAlertWindow(
+              data.slotAlertResult.windowStartMin,
+              data.slotAlertResult.windowEndMin,
+              t
+            ),
+          })}
+          action={
+            <Button variant="primary" type="button" onClick={actions.resetFlow}>
+              {t("bookingWidget.slotAlert.browseOtherDates")}
+            </Button>
+          }
         />
       )}
 
@@ -362,6 +516,35 @@ export function BookingWidget({
           api={api}
           venueSlug={venueSlug}
           joined={data.waitlistResult}
+          onNewBooking={actions.resetFlow}
+        />
+      )}
+
+      {state === "time-waitlist-join" &&
+        venueSlug &&
+        data.selectedDate &&
+        data.selectedWaitlistSlot && (
+          <TimeWaitlistJoinView
+            requestedDate={data.selectedDate}
+            slot={data.selectedWaitlistSlot}
+            partySize={data.partySize}
+            venueSlug={venueSlug}
+            venueTimezone={venueTimezone}
+            api={api}
+            onJoined={actions.handleTimeWaitlistJoined}
+            onBack={actions.goToTimeSlot}
+          />
+        )}
+
+      {state === "time-waitlist-status" && data.timeWaitlistResult && venueSlug && (
+        <TimeWaitlistStatusView
+          api={api}
+          venueSlug={venueSlug}
+          joined={data.timeWaitlistResult}
+          venueTimezone={venueTimezone}
+          onClaim={actions.claimTimeWaitlist}
+          claiming={data.waitlistClaimLoading}
+          claimError={data.waitlistClaimError}
           onNewBooking={actions.resetFlow}
         />
       )}

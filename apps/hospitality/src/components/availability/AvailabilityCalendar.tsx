@@ -86,7 +86,12 @@ function Cell(props: CellProps) {
   const { t } = useTranslation();
   const { format, serviceFilter, sectionNames } = props;
 
-  const view = presentDay(date, summary, detailed, t, format, serviceFilter, sectionNames);
+  // A selection change re-renders every cell; the description only depends on the summary, so
+  // it is computed again only when one of these inputs changes.
+  const view = useMemo(
+    () => presentDay(date, summary, detailed, t, format, serviceFilter, sectionNames),
+    [date, summary, detailed, t, format, serviceFilter, sectionNames]
+  );
 
   // A month cell shows its date, holiday and chip; the name starts with exactly that text, then
   // the full description (WCAG 2.5.3: the name contains the visible label, in order).

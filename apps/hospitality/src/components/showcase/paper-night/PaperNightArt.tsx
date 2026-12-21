@@ -112,8 +112,10 @@ function Defs() {
           <stop offset="1" stopColor={ART.vignette} stopOpacity=".5" />
         </radialGradient>
         <linearGradient id="pn-scrim" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor={ART.vignette} stopOpacity=".5" />
-          <stop offset=".55" stopColor={ART.vignette} stopOpacity="0" />
+          <stop offset="0" stopColor={ART.vignette} stopOpacity=".86" />
+          <stop offset=".42" stopColor={ART.vignette} stopOpacity=".74" />
+          <stop offset=".58" stopColor={ART.vignette} stopOpacity=".36" />
+          <stop offset=".74" stopColor={ART.vignette} stopOpacity="0" />
         </linearGradient>
       </defs>
     </svg>

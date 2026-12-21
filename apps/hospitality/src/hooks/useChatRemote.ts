@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { ApiClientError, type ChatConversationsClient } from "@mbe/api-client";
 import type { ChatPanelProps } from "@mattbutlerengineering/rialto";
 import { useVenue } from "../contexts/VenueContext.js";
+import { notifyChatThreadUpdated } from "./useChatHandoff.js";
 import { useApiClient } from "./useApiClient.js";
 
 type ChatRemote = NonNullable<ChatPanelProps["remote"]>;
@@ -51,8 +52,10 @@ export function createChatRemote(client: ChatConversationsClient, venueId: strin
     },
     loadEarlier: (conversationId, beforePosition) => read(conversationId, beforePosition),
     create: async () => (await client.create(venueId)).id,
-    putMessage: (conversationId, key, message) =>
-      client.putMessage(conversationId, key, { venueId, ...message }),
+    putMessage: async (conversationId, key, message) => {
+      await client.putMessage(conversationId, key, { venueId, ...message });
+      notifyChatThreadUpdated();
+    },
     async setProposal(conversationId, key, state) {
       try {
         await client.setProposal(conversationId, key, { venueId, state });

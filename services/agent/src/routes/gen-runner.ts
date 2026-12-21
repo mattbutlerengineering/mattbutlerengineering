@@ -3,9 +3,17 @@ import type { UndoReport } from "./gen-undo-window.js";
 import { createDeadEndConfirmGuard, NOTHING_PROPOSED_NOTICE } from "./gen-dead-end-confirm.js";
 import type { ActionRequestEvent, FloorPlanProposalEvent, ResourceCardEvent } from "@mbe/types";
 import { genLanguageModel, genProviderOptions, type GenProviderId } from "./gen-provider.js";
-// Permission policy sourced from agent-core — not duplicated here (security requirement)
-import { GEN_BLOCKED_TOOLS, genIsBashCommandBlocked } from "@mbe/agent-core";
-import { genSystemInstructions } from "./gen-stream.js";
+// Permission policy sourced from agent-core — not duplicated here (security requirement).
+// Import the dedicated subpath so gen-agent route tests do not pull in the full agent runtime.
+import {
+  BLOCKED_TOOLS as GEN_BLOCKED_TOOLS,
+  isBashCommandBlocked as genIsBashCommandBlocked,
+} from "@mbe/agent-core/gen-permissions";
+import {
+  flattenSystemPrompt,
+  genSystemInstructions,
+  type GenSystemPromptInput,
+} from "./gen-stream.js";
 import { PROPOSE_PATCH_TOOL } from "./gen-onboarding-tools.js";
 import { PROPOSE_FLOOR_PLAN_TOOL } from "./gen-agent-floor-plan-proposal.js";
 import { completeJsonElements } from "./gen-json-elements.js";
@@ -18,6 +26,12 @@ import {
   conversationEventOfResult,
   type ConversationEvent,
 } from "./gen-agent-conversation-tools.js";
+import {
+  MEMORY_TOOL_NAMES,
+  memoryEventOfResult,
+  type MemoryUpdatedEvent,
+} from "./gen-agent-memory-tools.js";
+import { KNOWLEDGE_TOOL_NAMES } from "./gen-agent-knowledge-tools.js";
 import { genTelemetryOptions } from "./gen-telemetry.js";
 import type { SavedSteps } from "./gen-tool-support.js";
 import { outcomeOfResult } from "./gen-write-outcome.js";
@@ -129,6 +143,7 @@ export type GenStreamEvent =
   | Readonly<ResourceCardEvent>
   | FloorPlanProposalEvent
   | ConversationEvent
+  | MemoryUpdatedEvent
   | {
       readonly type: "tool_status";
       readonly tool: string;
@@ -149,6 +164,8 @@ export type GenStreamEvent =
       readonly unchanged?: true;
       /** Set on `complete` when a write saved: the change to undo and when that closes, or why it can't be undone. */
       readonly undo?: UndoReport;
+      /** Flat ISO expiry matching Rialto `useChatStream` when `undo` is reversible. */
+      readonly undoableUntil?: string;
     }
   | {
       /** A validated, client-applied onboarding patch (no server write); `patch` is `{ step, data }`. */
@@ -179,7 +196,7 @@ export type ActiveToolSelector = (
 ) => readonly string[];
 
 export interface GenRunnerConfig {
-  readonly systemPrompt: string;
+  readonly systemPrompt: GenSystemPromptInput;
   /** Vendor that serves `modelId`. Omit for Anthropic. */
   readonly provider?: GenProviderId;
   readonly modelId: string;
@@ -264,6 +281,8 @@ export const GEN_READ_TOOL_NAMES = [
   "list_today_reservations",
   "render_component",
   ...CONVERSATION_TOOL_NAMES,
+  ...MEMORY_TOOL_NAMES,
+  ...KNOWLEDGE_TOOL_NAMES,
   "list_tonight_changes",
   "list_upcoming_changes",
   "explain_availability",
@@ -282,6 +301,8 @@ export const GEN_READ_TOOL_NAMES = [
   "get_turned_away_demand",
   "estimate_added_seating",
   "get_briefing",
+  "get_tonight_overview",
+  "get_guest_dossier",
 ] as const;
 
 /** Set form of {@link GEN_WRITE_TOOL_NAMES}, shared so callers never build their own copy. */
@@ -326,7 +347,7 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
         abortSignal: signal,
         // System prompt goes through `instructions` — ai@7 rejects system-role
         // entries inside `messages` (see genSystemInstructions).
-        instructions: genSystemInstructions(genRunnerSystemPrompt(config)),
+        instructions: genSystemInstructions(genRunnerSystemPromptInput(config)),
         messages: [...messages],
         tools: jsonRender ? undefined : (tools as Parameters<typeof streamText>[0]["tools"]),
         toolChoice: jsonRender ? undefined : config.toolChoice,
@@ -487,9 +508,13 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
           }
           const conversationEvent = conversationEventOfResult(event.toolName, event.output);
           if (conversationEvent) await onEvent(conversationEvent);
+          const memoryEvent = memoryEventOfResult(event.toolName, event.output);
+          if (memoryEvent) await onEvent(memoryEvent);
           if (event.toolName === "load_tools") continue;
           const saved = savedOfResult(event.output);
           const savedSteps = savedStepsOfResult(event.output);
+          const undo = undoOfResult(event.output);
+          const undoableUntil = undo && "expiresAt" in undo ? undo.expiresAt : undefined;
           await onEvent({
             type: "tool_status",
             tool: event.toolName,
@@ -501,7 +526,8 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
             ...(savedSteps ? { savedSteps } : {}),
             ...(resultAwaitsConfirmation(event.output) ? { pending: true as const } : {}),
             ...(resultReportsUnchanged(event.output) ? { unchanged: true as const } : {}),
-            ...(undoOfResult(event.output) ? { undo: undoOfResult(event.output) } : {}),
+            ...(undo ? { undo } : {}),
+            ...(undoableUntil ? { undoableUntil } : {}),
           });
         } else if (
           (event.type === "finish-step" || event.type === "finish") &&
@@ -583,16 +609,28 @@ function isJsonRender(config: Pick<GenRunnerConfig, "provider" | "toolChoice">):
   return config.toolChoice?.toolName === "render_component" && config.provider === "google";
 }
 
+function genRunnerSystemPromptInput(
+  config: Pick<GenRunnerConfig, "systemPrompt" | "provider" | "toolChoice">
+): GenSystemPromptInput {
+  if (!isJsonRender(config)) return config.systemPrompt;
+  if (typeof config.systemPrompt === "string") {
+    return `${config.systemPrompt}\n\n${JSON_RENDER_INSTRUCTIONS}`;
+  }
+  return {
+    ...config.systemPrompt,
+    staticPrefix: `${config.systemPrompt.staticPrefix}\n\n${JSON_RENDER_INSTRUCTIONS}`,
+  };
+}
+
 /**
- * The system prompt the runner sends for `config`. The spec cache keys on it,
- * so a spec generated under one render mode is never served for another.
+ * The system prompt the runner sends for `config`, flattened to a single string.
+ * The spec cache keys on it, so a spec generated under one render mode is never
+ * served for another.
  */
 export function genRunnerSystemPrompt(
   config: Pick<GenRunnerConfig, "systemPrompt" | "provider" | "toolChoice">
 ): string {
-  return isJsonRender(config)
-    ? `${config.systemPrompt}\n\n${JSON_RENDER_INSTRUCTIONS}`
-    : config.systemPrompt;
+  return flattenSystemPrompt(genRunnerSystemPromptInput(config));
 }
 
 function isCompleteRender(json: string, emitted: number): boolean {

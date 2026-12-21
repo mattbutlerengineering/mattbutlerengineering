@@ -11,23 +11,17 @@ const START = "<!-- shared-fonts:start -->";
 const END = "<!-- shared-fonts:end -->";
 
 /**
- * Vite HTML entries have no include mechanism, so the web-font setup is
- * copy-pasted. This guard keeps the copies identical ("fixed in one place, not
- * the other" left rialto-web with zero web fonts for nine weeks, #4330).
- * Apps are discovered, not listed, as in app-html-inline-handlers.test.mjs.
+ * Every app HTML entry point must carry the shared web-font block so cross-app
+ * chrome (GlobalNav, Footer) renders in the same web fonts on every route
+ * (#4330, #12884). Apps are discovered, not listed, as in
+ * app-html-inline-handlers.test.mjs.
  */
 function appHtmlEntries() {
   return readdirSync(APPS_DIR, { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
     .map((entry) => ({ app: entry.name, path: resolve(APPS_DIR, entry.name, "index.html") }))
-    .filter((entry) => existsSync(entry.path));
-}
-
-/** Entries that carry the shared web-font block (by font stylesheet or marker). */
-function fontEntries() {
-  return appHtmlEntries()
-    .map((entry) => ({ ...entry, html: readFileSync(entry.path, "utf8") }))
-    .filter(({ html }) => html.includes("data-font-stylesheet") || html.includes(START));
+    .filter((entry) => existsSync(entry.path))
+    .map((entry) => ({ ...entry, html: readFileSync(entry.path, "utf8") }));
 }
 
 function block(html) {
@@ -38,10 +32,11 @@ function block(html) {
 }
 
 describe("shared web-font block in app index.html files", () => {
-  const entries = fontEntries();
+  const entries = appHtmlEntries();
 
-  it("finds at least two apps carrying the block", () => {
-    expect(entries.length).toBeGreaterThanOrEqual(2);
+  it("discovers every app HTML entry including gen", () => {
+    expect(entries.length).toBeGreaterThanOrEqual(4);
+    expect(entries.map((e) => e.app)).toContain("gen");
   });
 
   it.each(entries.map((e) => [e.app, e]))("%s wraps the block in both markers", (_app, entry) => {

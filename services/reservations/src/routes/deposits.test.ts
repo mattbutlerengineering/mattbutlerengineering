@@ -110,10 +110,13 @@ function makeDeposit(overrides: Partial<Deposit> = {}): Deposit {
   return {
     id: "dep-123",
     reservationId: "res-123",
+    holdId: null,
     amountCents: 5000,
     currency: "usd",
     status: "pending",
     stripePaymentIntentId: null,
+    stripeSetupIntentId: null,
+    stripePaymentMethodId: null,
     stripeCustomerId: null,
     heldAt: null,
     appliedAt: null,

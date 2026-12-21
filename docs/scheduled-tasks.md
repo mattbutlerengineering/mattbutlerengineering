@@ -51,7 +51,7 @@ not a new row in the catalog below and not an edit of the builtin array in
 | `mbe-deep-audit`             | — (disabled; runs in GH Actions)        | —                                                                            | Mon 9:23am           | `23 16 * * 1`                             | —        | issues                                              | Weekly live-site availability sweep — **runs in GitHub Actions** (`audit-sweep.yml`), not claude.ai (see note)                                                        |
 | `drift-fix` _(new)_          | — (runs in GH Actions)                  | —                                                                            | Daily 6:17am         | `17 13 * * *`                             | — (none) | PR when drifted                                     | Generated-artifact drift — **runs in GitHub Actions** (`drift-fix.yml`), no agent (see note)                                                                          |
 | `metrics-collectors` _(new)_ | — (runs in GH Actions)                  | —                                                                            | Daily 4:29am         | `29 11 * * *`                             | — (none) | PR with metrics; `ci-fix` issue when stale          | Runs the review-burden collector where `gh` exists — **GitHub Actions** (`metrics-collectors.yml`), no agent (see note)                                               |
-| `mbe-evening`                | `trig_01PHwfbFQcFveYajVPaTrbZk`         | [`routines/mbe-evening.md`](./routines/mbe-evening.md)                       | Daily 5:11pm         | `CRON_TZ=America/Los_Angeles 11 17 * * *` | sonnet   | PRs / metrics                                       | `/idea-to-prod:implement-queue` (batch ≤3) + progress-tracker + optimize-implement-queue (+ context budget)                                                           |
+| `mbe-evening`                | `trig_01PHwfbFQcFveYajVPaTrbZk`         | [`routines/mbe-evening.md`](./routines/mbe-evening.md)                       | Daily 5:11pm         | `CRON_TZ=America/Los_Angeles 11 17 * * *` | sonnet   | PRs / metrics                                       | progress-tracker + optimize-implement-queue (+ context budget, single metrics persist)                                                                                |
 | `mbe-auditor` _(new)_        | `trig_019cUkf16QbqTL7RrVXXqXsw`         | [`routines/mbe-auditor.md`](./routines/mbe-auditor.md)                       | Daily 2:37am         | `CRON_TZ=America/Los_Angeles 37 2 * * *`  | sonnet   | PRs + issues                                        | Rotating 7-lens audit that fixes what it finds (see lens table below)                                                                                                 |
 | `mbe-daily-issue` _(new)_    | `trig_01Df3XFeJnGYeH33NeqE1Mp3`         | [`routines/mbe-daily-issue.md`](./routines/mbe-daily-issue.md)               | Daily 7:21am         | `CRON_TZ=America/Los_Angeles 21 7 * * *`  | sonnet   | 1 merged PR                                         | One `ready` issue taken all the way to CLOSED — review gate, `CI Gate`, squash merge (see note)                                                                       |
 | `mbe-morning`                | `trig_01QYoHCMjUgJybAoXUvjjrWX`         | [`routines/mbe-morning.md`](./routines/mbe-morning.md)                       | Daily 9:03am         | `CRON_TZ=America/Los_Angeles 3 9 * * *`   | sonnet   | issues                                              | `/ideate` (cycle-check + ideation) — ACMM audit step retired (#5955), see prompt file                                                                                 |
@@ -60,7 +60,7 @@ not a new row in the catalog below and not an edit of the builtin array in
 | `mbe-feature-drain` _(new)_  | `trig_01RT7JnCPWyxw4fcKKVmCTb8` (`:03`) | [`routines/mbe-feature-drain.md`](./routines/mbe-feature-drain.md)           | Hourly               | `3 * * * *`                               | sonnet   | merged PRs (`… (mbe-feature-drain #N)`) + heartbeat | Finish in-flight user-facing work (red main → open PRs → orphaned issues → `ready`), then decompose one post-veto proposal; parks PRs after a merge denial (see note) |
 | `mbe-weekly-improve`         | `trig_01G12wULcCweXSb2jmVkChPW`         | [`routines/mbe-weekly-improve.md`](./routines/mbe-weekly-improve.md)         | Fri 7:00am           | `CRON_TZ=America/Los_Angeles 0 7 * * 5`   | **opus** | 1 PR (`weekly improve <date>`) + `ready` issues     | Codebase improvement survey → implement the best change (see note)                                                                                                    |
 | `mbe-doc-rot` _(new)_        | `trig_0176gF6ty4Jg8oyyXYApKWyi`         | [`routines/mbe-doc-rot.md`](./routines/mbe-doc-rot.md)                       | Fri 8:00am           | `CRON_TZ=America/Los_Angeles 0 8 * * 5`   | sonnet   | 1 PR                                                | Documentation drift — dead links, stale refs, and false claims in docs (see note)                                                                                     |
-| `mbe-weekly-retro` _(new)_   | `trig_01VczFFpZUHi1vTdrfTauMkh`         | [`routines/mbe-weekly-retro.md`](./routines/mbe-weekly-retro.md)             | Sun 4:00pm           | `CRON_TZ=America/Los_Angeles 0 16 * * 0`  | **opus** | 1 PR + ≤3 issues                                    | Process retro — what blocked flow last week and what to change (see note)                                                                                             |
+| `mbe-weekly-retro` _(new)_   | `trig_01VczFFpZUHi1vTdrfTauMkh`         | [`routines/mbe-weekly-retro.md`](./routines/mbe-weekly-retro.md)             | Sun 4:00pm           | `CRON_TZ=America/Los_Angeles 0 16 * * 0`  | sonnet   | 1 PR + ≤3 issues                                    | Process retro — what blocked flow last week and what to change (see note)                                                                                             |
 | `mbe-monthly-meta-audit`     | `trig_01SoWm7jxBGnJHxiyTMEKX1i`         | [`routines/mbe-monthly-meta-audit.md`](./routines/mbe-monthly-meta-audit.md) | 1st of month 7:00am  | `CRON_TZ=America/Los_Angeles 0 7 1 * *`   | **opus** | 1 PR + `ready` issues + optional promo-video issue  | Claude Code config + docs/automation health                                                                                                                           |
 | `mbe-test-prune` _(new)_     | `trig_01KmWCe6dQ1BZZxXHrBzD4ic`         | [`routines/mbe-test-prune.md`](./routines/mbe-test-prune.md)                 | 15th of month 9:00am | `CRON_TZ=America/Los_Angeles 0 9 15 * *`  | sonnet   | ≤3 PRs (`prune redundant tests <date>`)             | Prunes or combines redundant and low-value tests on coverage and timing evidence; zero changes is success                                                             |
 
@@ -270,18 +270,15 @@ days (zero action = consent) → un-vetoed proposals decompose into
 every proposal is vetoed, deferred, or shipped, the batch closes with a
 scorecard and the next batch is generated automatically.
 
-## Cloud drain (`/idea-to-prod:implement-queue` in `mbe-evening`)
+## Cloud drain (retired from `mbe-evening`; owned by `mbe-feature-drain`)
 
-The evening routine (and, until 2026-11-15, the midday routine) runs the full implement-queue (parallel TDD
-worktree agents + auto-merge train) instead of the serial `/issue-worker`, so
-the backlog drains ~6-9 issues/day without Matt's laptop.
-
-The `/idea-to-prod:implement-queue` step (replacing the old issue-worker step) is in the
-live prompt — see [`routines/mbe-evening.md`](./routines/mbe-evening.md) for the exact text.
-
-If cloud worktree agents prove unreliable (validation run pending), fall back
-to a single worker without worktree isolation in cloud and keep the local
-`/loop 30m /idea-to-prod:implement-queue` as the heavy drain.
+`mbe-evening` previously ran `/idea-to-prod:implement-queue` alongside
+`progress-tracker` and `optimize-implement-queue`, but CCR's auto-mode
+classifier blocks self-authored review verdicts and GraphQL-backed queue hooks
+return HTTP 403 there. Hourly `mbe-feature-drain` owns the cloud drain (via
+REST + `reviewed-merge.yml`), while `mbe-evening` focuses on daily metrics and
+queue-efficiency optimization in one persist PR. Keep the local
+`/loop 30m /idea-to-prod:implement-queue` as the interactive heavy drain.
 
 ## `metrics-collectors` (GitHub Actions)
 
@@ -617,7 +614,7 @@ new weekday schedule slot** (see Plan budget below).
 > This section describes intent; the file is the prompt. Manifest:
 > `scripts/routines/mbe-dev-speed.json` (heartbeat signature, `periodDays: 1`).
 
-- **When:** every 3 hours at :57 (`57 */3 * * *`; Owner, 2026-11-28, #10448; was hourly, #10162). Model: opus.
+- **When:** every 3 hours at :57 (`57 */3 * * *`; Owner, 2026-11-28, #10448; was hourly, #10162). Model: sonnet.
 - **What it does:** runs `scripts/dev-speed-report.mjs` over 7 days (push to
   `CI Gate` p50/p90, per-job queue wait and run time, merge to deployed), then
   rewrites its ledger, the body of #10180: the current bottlenecks, and every
@@ -664,18 +661,29 @@ new weekday schedule slot** (see Plan budget below).
 - **Guardrails:** never merges, files issues or applies `ready`; the Owner
   promotes an idea by hand.
 
+## `mbe-daily-guard`
+
+> **Prompt:** [`routines/mbe-daily-guard.md`](./routines/mbe-daily-guard.md).
+> This section describes intent; the file is the prompt. Manifest:
+> `scripts/routines/mbe-daily-guard.json` (heartbeat signature, `periodDays: 1`).
+
+- **When:** daily 10:30am PT (`CRON_TZ=America/Los_Angeles 30 10 * * *`). Trigger:
+  `trig_014DV4n8BqzFcQj4JaTAStJu`. Model: sonnet (`claude-sonnet-5-5`).
+- **What it does:** daily CI/guardrail watch — checks recent workflow/gate health
+  and ships at most 1 reviewed fix PR per fire (plus heartbeat on #6211, #12480).
+
 ## Plan budget (Max 20x)
 
 The Max 20x plan has far more scheduled-run headroom than Max 5x, shared with
-interactive use. The **daily** baseline is 5 runs (`mbe-evening`,
-`mbe-auditor`, `mbe-morning`, `mbe-learning-loop`,
+interactive use. The **daily** baseline is 6 runs (`mbe-evening`,
+`mbe-auditor`, `mbe-morning`, `mbe-daily-guard`, `mbe-learning-loop`,
 `mbe-ui-quality`). Weekly/monthly triggers add runs on their day (`mbe-deep-audit` runs in GitHub Actions, so
 it does **not** count against the claude.ai plan quota):
 
 - Fri: + `mbe-weekly-improve` (opus) + `mbe-doc-rot` (sonnet) → 7
-- Sun: + `mbe-weekly-retro` (opus) → 6
+- Sun: + `mbe-weekly-retro` (sonnet) → 6
 - 1st of month: + `mbe-monthly-meta-audit` (opus) → 6 (or briefly 8 if the 1st is a Fri)
-- Every 3 hours: + `mbe-dev-speed` (opus) → up to 8 more runs a day; most refresh the ledger and open nothing
+- Every 3 hours: + `mbe-dev-speed` (sonnet) → up to 8 more runs a day; most refresh the ledger and open nothing
 
 `mbe-hourly-fix` (added 2026-11-28, #10151) adds up to 24 sonnet fires a day; a fire whose PR is still open exits after one heartbeat.
 
@@ -689,10 +697,10 @@ before any sub-hourly routine existed, so the Friday-morning stack is the hour
 to watch.
 
 5-8 runs/day is well within the Max 20x plan's headroom, even alongside Matt's
-interactive local sessions. The two weekly opus routines are deliberately split
-across different days — `mbe-weekly-improve` on Friday, `mbe-weekly-retro` on
-Sunday — so the heaviest runs never stack. `mbe-monthly-meta-audit` is the one
-exception: it lands on whatever weekday the 1st falls on, occasionally Friday.
+interactive local sessions. The weekly opus runs (`mbe-big-ideas` on Monday,
+`mbe-weekly-improve` on Friday) are split across different days so the heaviest
+runs never stack. `mbe-monthly-meta-audit` is the one exception: it lands on
+whatever weekday the 1st falls on, occasionally Friday.
 
 > **`optimize-implement-queue` consumes no new slot.** It is folded into the
 > existing `mbe-evening` run (an extra skill invocation at the tail of one run),
@@ -762,6 +770,49 @@ daily jobs starting 5 to 10 hours late. Treat every Actions cron as best-effort.
   window (`late` before `dark`) and `scheduled-workflow-health.mjs` tolerates
   12 h of lateness for the same reason.
 
+## Run a routine on any agent CLI
+
+The prompt of record for every routine is the fenced block under `## Prompt` in
+`docs/routines/<name>.md`. A schedule does not hold a copy. It sends this stub
+(`buildStub` in `scripts/routines/run.mjs`), with only the name changed:
+
+```text
+You are running the repo routine <name>. Read docs/routines/<name>.md from this
+checkout, then execute the fenced block under its "## Prompt" heading exactly as
+written. That file is the whole instruction. Nothing else in this message adds to it.
+```
+
+Prompts follow [`docs/routines/agent-neutral.md`](./routines/agent-neutral.md), so
+the same file runs on Antigravity (`agy`), Claude Code, Codex, Gemini CLI and
+omp. To run one by hand or from a local scheduler:
+
+```bash
+node scripts/routines/run.mjs mbe-doc-rot --agent agy --dry-run   # print the command
+node scripts/routines/run.mjs mbe-doc-rot --agent agy --unattended --cleanup --lock
+```
+
+The runner makes a fresh worktree off `origin/main`, runs `pnpm bootstrap:worktree`
+and starts the CLI there. `--unattended` adds that CLI's no-approval flag
+(`omp` has none); use it only for scheduled runs. `--cleanup` removes the
+detached worktree after exit, and `--lock` prevents overlapping runs of the same
+routine via a PID lockfile. Models map from the frontmatter `model:` (opus is
+the deep tier, anything else standard); override with
+`ROUTINE_MODEL_<AGENT>_<STANDARD|DEEP>`, for example
+`ROUTINE_MODEL_AGY_DEEP=claude-opus-5-5-high`. Codex and Gemini use their own
+default model unless you set it. Retired routines refuse to run.
+
+To schedule routines locally on macOS via `launchd` (instead of claude.ai
+RemoteTriggers):
+
+```bash
+node scripts/routines/install-launchd.mjs --agent agy --profile daily --dry-run
+node scripts/routines/install-launchd.mjs --agent agy --profile daily
+# Include hourly/3-hourly routines too:
+node scripts/routines/install-launchd.mjs --agent agy --profile all
+# Remove all com.mbe.routine.* LaunchAgents:
+node scripts/routines/install-launchd.mjs --uninstall
+```
+
 ## Editing a routine
 
 Call the discrete Claude Code Remote MCP trigger tools directly, e.g.
@@ -773,8 +824,10 @@ list_triggers                                    # find trigger_id for mbe-weekl
 update_trigger trigger_id=trig_... prompt="..."   # apply the change
 ```
 
-Each routine's prompt is self-contained — the cloud agent starts with **zero
-context**, so any behavior change must be made in the prompt itself.
+A live trigger should hold only the stub above, so a prompt edit is a merged PR to
+`docs/routines/<name>.md` with no `update_trigger` step. Change a live trigger only
+for its `cron`, model or environment. A trigger that still holds a full copy of its
+prompt keeps the copy-sync steps below until it is switched to the stub.
 
 1. Edit `docs/routines/<name>.md` first, in a reviewable PR — it is the
    authoritative copy.

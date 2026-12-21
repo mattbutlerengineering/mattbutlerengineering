@@ -5,7 +5,8 @@ import { join } from "node:path";
 import type { ElementType, ReactNode } from "react";
 import { StatusPage } from "./StatusPage.js";
 
-vi.mock("@mattbutlerengineering/rialto", () => ({
+vi.mock("@mattbutlerengineering/rialto", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
   Heading: ({ children }: { children?: ReactNode }) => <h1>{children}</h1>,
   Text: ({
     as: Tag = "p",
@@ -118,6 +119,28 @@ describe("StatusPage", () => {
     expect(metaRule).toMatch(/min-width:\s*0/);
   });
 
+  it("keeps card titles single-line and cards evenly aligned across rows (#12882)", () => {
+    const css = readFileSync(join(__dirname, "StatusPage.module.css"), "utf8");
+    const containerRule = css.match(/\.container\s*\{([^}]*)\}/)?.[1] ?? "";
+    expect(containerRule).toMatch(/max-width:\s*56rem/);
+
+    const gridRule = css.match(/\.serviceGrid\s*\{([^}]*)\}/)?.[1] ?? "";
+    expect(gridRule).toMatch(/minmax\(16rem,\s*1fr\)/);
+
+    const cardRule = css.match(/\.serviceGrid\s+\.card\s*\{([^}]*)\}/)?.[1] ?? "";
+    expect(cardRule).toMatch(/padding:\s*1rem/);
+    expect(cardRule).toMatch(/display:\s*flex/);
+    expect(cardRule).toMatch(/flex-direction:\s*column/);
+    expect(cardRule).toMatch(/justify-content:\s*space-between/);
+    expect(cardRule).toMatch(/min-width:\s*0/);
+
+    const nameRule = css.match(/\.serviceName\s*\{([^}]*)\}/)?.[1] ?? "";
+    expect(nameRule).toMatch(/white-space:\s*nowrap/);
+
+    const badgeRule = css.match(/\.statusBadge\s*\{([^}]*)\}/)?.[1] ?? "";
+    expect(badgeRule).toMatch(/flex-shrink:\s*0/);
+  });
+
   it("renders healthy state", async () => {
     mockFetch.mockResolvedValue({
       ok: true,
@@ -220,5 +243,18 @@ describe("StatusPage", () => {
       const overall = screen.getByTestId("overall-status");
       expect(within(overall).getByText("Checking...")).toHaveAttribute("data-variant", "neutral");
     });
+  });
+
+  it("links to the independent GitHub Pages Upptime status monitor (#12910)", () => {
+    mockFetch.mockImplementation(() => new Promise(() => {}));
+    render(<StatusPage />);
+    const link = screen.getByRole("link", { name: /independent status page/i });
+    expect(link).toHaveAttribute("href", "https://mattbutlerengineering.github.io/status/");
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(link).toHaveAttribute("rel", "noopener noreferrer");
+
+    const css = readFileSync(join(__dirname, "StatusPage.module.css"), "utf8");
+    const linkRule = css.match(/\.independentLink\s*\{([^}]*)\}/)?.[1] ?? "";
+    expect(linkRule).toMatch(/color:\s*var\(--rialto-warning\)/);
   });
 });

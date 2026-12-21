@@ -13,9 +13,12 @@ import { floorPlanService } from "./floor-plan.js";
 import { floorPlanProposalService } from "./floor-plan-proposal.js";
 import { menuService } from "./menu.js";
 import { floorPlanSectionService } from "./floor-plan-section.js";
+import { tableCombinationService } from "./table-combination.js";
 import { holdService } from "./hold.js";
 import type { DepositService } from "./deposit.js";
 import { waitlistService } from "./waitlist.js";
+import type { TimeWaitlistService } from "./time-waitlist.js";
+import type { SlotAlertService } from "./slot-alert-backfill.js";
 import { briefingService } from "./briefing.js";
 import { venueTeamService } from "./venue-team.js";
 import { lostDemandService } from "./lost-demand.js";
@@ -65,10 +68,15 @@ export interface DomainServices {
   floorPlanProposalService: typeof floorPlanProposalService;
   menuService: typeof menuService;
   floorPlanSectionService: typeof floorPlanSectionService;
+  tableCombinationService: typeof tableCombinationService;
   holdService: typeof holdService;
   /** Built in `buildApp` over the one payments adapter — never a module singleton. */
   depositService: DepositService;
   waitlistService: typeof waitlistService;
+  /** Built in `buildApp` over the waitlist notifier and scheduler — never a module singleton. */
+  timeWaitlistService: TimeWaitlistService;
+  /** Built in `buildApp` over the email/SMS adapters — never a module singleton. */
+  slotAlertService: SlotAlertService;
   briefingService: typeof briefingService;
   venueTeamService: typeof venueTeamService;
   lostDemandService: typeof lostDemandService;
@@ -80,7 +88,12 @@ export interface DomainServices {
 
 /** The members with no module singleton: `buildApp` builds each over its adapters. */
 type BuiltInApp =
-  "depositService" | "closureNoticeService" | "closureCommandService" | "tonightCommandService";
+  | "depositService"
+  | "closureNoticeService"
+  | "closureCommandService"
+  | "tonightCommandService"
+  | "timeWaitlistService"
+  | "slotAlertService";
 
 /**
  * Production wiring: the existing Prisma-backed module singletons. `buildApp`
@@ -102,6 +115,7 @@ export const defaultDomainServices: Omit<DomainServices, BuiltInApp> = {
   floorPlanProposalService,
   menuService,
   floorPlanSectionService,
+  tableCombinationService,
   holdService,
   waitlistService,
   briefingService,

@@ -1,3 +1,4 @@
+import { GoldenHour } from "../components/golden-hour/golden-hour.js";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
@@ -6,16 +7,20 @@ import type {
   Reservation,
   Table,
   TableDisplayStatus,
+  TableStatus,
   WaitlistEntry,
 } from "@mbe/types";
+import { suggestTables } from "@mbe/availability";
 import { EmptyState, Skeleton, SkeletonGroup, Text, useToast } from "@mattbutlerengineering/rialto";
 import { useVenue } from "../contexts/VenueContext.js";
-import { useFloorPlans } from "../hooks/useFloorPlans.js";
-import { useTables } from "../hooks/useTables.js";
+import { useFloorPlanSections, useFloorPlans } from "../hooks/useFloorPlans.js";
+import { useTables, useUpdateTableStatus } from "../hooks/useTables.js";
 import { useWaitlist } from "../hooks/useWaitlist.js";
 import { useReservations } from "../hooks/useReservations.js";
 import { useSSEStatus, useTableStatuses } from "../hooks/useSSESync.js";
 import { usePresence } from "../hooks/usePresence.js";
+import { usePublishChatFocus } from "../hooks/useChatFocus.js";
+import type { ChatFocus } from "../constants/chatPageContext.js";
 import { useStatusMessage } from "../hooks/useStatusMessage.js";
 import { useSeatWaitlistEntry, type SeatOutcome } from "../hooks/useSeatWaitlistEntry.js";
 import { useSeatReservation } from "../hooks/useSeatReservation.js";
@@ -32,9 +37,15 @@ import { presenceName } from "../components/floor-plan/PresenceOverlay.js";
 import { FloorPlanCanvas } from "../components/floor-plan";
 import { HostStandPanel } from "../components/host-stand/HostStandPanel.js";
 import { SeatDialog } from "../components/host-stand/SeatDialog.js";
+import { TableActionDrawer } from "../components/host-stand/TableActionDrawer.js";
 import { usePickUpPlace, type PickUpEvent } from "../components/host-stand/usePickUpPlace.js";
 import { useSeatDrag, type SeatDragCancelReason } from "../components/host-stand/useSeatDrag.js";
 import { useTextGuest, type NotifyOutcome } from "../components/host-stand/useTextGuest.js";
+import { TableSuggestionList } from "../components/seating/TableSuggestionList.js";
+import {
+  formatSuggestionReason,
+  toSuggestBookings,
+} from "../components/seating/suggestion-reason.js";
 import styles from "./HostStandPage.module.css";
 
 const MINUTE_MS = 60_000;
@@ -53,8 +64,38 @@ function useMinuteClock(): Date {
   return now;
 }
 
+const TABLE_STATUS_KEYS = {
+  AVAILABLE: "floorPlan.tableStatus.available",
+  OCCUPIED: "floorPlan.tableStatus.occupied",
+  DIRTY: "floorPlan.tableStatus.dirty",
+  READY: "floorPlan.tableStatus.ready",
+} as const satisfies Record<TableStatus, string>;
+
 function tableLabel(table: Table): string {
   return table.tableNumber || table.name;
+}
+
+/** Finds the seated or closest upcoming active reservation for a table. */
+function activeReservationForTable(
+  reservations: readonly Reservation[] | undefined,
+  tableId: string,
+  now: Date
+): Reservation | null {
+  if (!reservations) return null;
+  const active = reservations.filter(
+    (r) => r.tableId === tableId && (r.status === "CONFIRMED" || r.status === "PENDING")
+  );
+  if (active.length === 0) return null;
+  const nowMs = now.getTime();
+  const current = active.find((r) => {
+    const start = Date.parse(r.startTime);
+    const end = Date.parse(r.endTime);
+    return !Number.isNaN(start) && !Number.isNaN(end) && start <= nowMs && nowMs <= end;
+  });
+  if (current) return current;
+  return [...active].sort(
+    (a, b) => Math.abs(Date.parse(a.startTime) - nowMs) - Math.abs(Date.parse(b.startTime) - nowMs)
+  )[0]!;
 }
 
 /**
@@ -63,7 +104,7 @@ function tableLabel(table: Table): string {
  */
 export function HostStandPage() {
   const { t } = useTranslation();
-  const { selectedVenueId } = useVenue();
+  const { selectedVenueId, selectedVenue } = useVenue();
   const fmt = useVenueFormat();
   const now = useMinuteClock();
   const today = venueDate(now, fmt.timeZone);
@@ -106,17 +147,46 @@ export function HostStandPage() {
     [t, announce, toast]
   );
   const { presence, setFocus } = usePresence({ venueId: selectedVenueId, onSeating });
-  const handleTableFocus = useCallback(
-    (tableId: string | null) =>
-      setFocus(tableId ? { kind: "table", id: tableId } : null, "viewing"),
-    [setFocus]
-  );
 
   // ── Seat by drag ───────────────────────────────────────────────────────────
   const plan = plans.data?.find((p) => p.isActive);
+  const planSections = useFloorPlanSections({
+    venueId: plan?.venueId,
+    floorPlanId: plan?.id,
+  });
+  const sectionZones = useMemo(() => {
+    const rows = new Map((planSections.data ?? []).map((row) => [row.id, row]));
+    return (plan?.layoutJson.sections ?? []).flatMap((rect) => {
+      const row = rows.get(rect.id);
+      if (!row) return [];
+      return [
+        { ...rect, name: row.name, color: row.color, floorMaterial: row.floorMaterial ?? null },
+      ];
+    });
+  }, [plan?.layoutJson.sections, planSections.data]);
+  const sectionNameById = useMemo(
+    () => new Map((planSections.data ?? []).map((row) => [row.id, row.name])),
+    [planSections.data]
+  );
   const planTables = useMemo(
     () => (tables.data ?? []).filter((table) => table.floorPlanId === plan?.id),
     [tables.data, plan?.id]
+  );
+  const updateTableStatus = useUpdateTableStatus();
+  const [selectedTableId, setSelectedTableId] = useState<string | null>(null);
+  const [tableStatusError, setTableStatusError] = useState<string | null>(null);
+  const [updatingTableStatus, setUpdatingTableStatus] = useState(false);
+  const selectedTable = useMemo(
+    () =>
+      selectedTableId
+        ? (planTables.find((candidate) => candidate.id === selectedTableId) ?? null)
+        : null,
+    [planTables, selectedTableId]
+  );
+  const selectedTableReservation = useMemo(
+    () =>
+      selectedTable ? activeReservationForTable(reservations.data, selectedTable.id, now) : null,
+    [selectedTable, reservations.data, now]
   );
   const { seat } = useSeatWaitlistEntry();
   const { text } = useTextGuest();
@@ -127,8 +197,33 @@ export function HostStandPage() {
     reservation: Reservation;
     table: Table;
   } | null>(null);
+  const seatingTableId = pending?.table.id ?? pendingArrival?.table.id ?? null;
+  const hoveredTableIdRef = useRef<string | null>(null);
+  const wasSeatingRef = useRef(false);
+  const handleTableFocus = useCallback(
+    (tableId: string | null) => {
+      hoveredTableIdRef.current = tableId;
+      if (seatingTableId !== null) return;
+      setFocus(tableId ? { kind: "table", id: tableId } : null, "viewing");
+    },
+    [seatingTableId, setFocus]
+  );
+  useEffect(() => {
+    if (seatingTableId !== null) {
+      wasSeatingRef.current = true;
+      setFocus({ kind: "table", id: seatingTableId }, "seating");
+    } else if (wasSeatingRef.current) {
+      wasSeatingRef.current = false;
+      const hovered = hoveredTableIdRef.current;
+      setFocus(hovered ? { kind: "table", id: hovered } : null, "viewing");
+    }
+  }, [seatingTableId, setFocus]);
   const [isSeating, setIsSeating] = useState(false);
   const [optimistic, setOptimistic] = useState<ReadonlySet<string>>(new Set());
+  const [selectedParty, setSelectedParty] = useState<{
+    kind: "waitlist" | "arrival";
+    id: string;
+  } | null>(null);
 
   const setOptimisticSeated = useCallback((tableId: string, seated: boolean) => {
     setOptimistic((current) => {
@@ -145,6 +240,38 @@ export function HostStandPage() {
       toast({ title: text });
     },
     [announce, toast]
+  );
+
+  const handleTableSelect = useCallback((tableId: string | null) => {
+    setTableStatusError(null);
+    setSelectedTableId(tableId);
+  }, []);
+
+  const handleTableStatusChange = useCallback(
+    async (targetTable: Table, targetStatus: TableStatus) => {
+      if (updatingTableStatus) return;
+      setUpdatingTableStatus(true);
+      setTableStatusError(null);
+      try {
+        if (targetTable.status === "DIRTY" && targetStatus === "AVAILABLE") {
+          await updateTableStatus.mutateAsync({ tableId: targetTable.id, status: "READY" });
+          await updateTableStatus.mutateAsync({ tableId: targetTable.id, status: "AVAILABLE" });
+        } else {
+          await updateTableStatus.mutateAsync({ tableId: targetTable.id, status: targetStatus });
+        }
+        tell(
+          t("hostStand.tableDrawer.statusUpdated", {
+            table: tableLabel(targetTable),
+            status: t(TABLE_STATUS_KEYS[targetStatus]),
+          })
+        );
+      } catch (err) {
+        setTableStatusError(describeApiError(err).detail);
+      } finally {
+        setUpdatingTableStatus(false);
+      }
+    },
+    [updatingTableStatus, updateTableStatus, tell, t]
   );
 
   const handleDragCancel = useCallback(
@@ -168,7 +295,10 @@ export function HostStandPage() {
 
   // Keyboard pick-up: every outcome goes through the page's one live region.
   const waiting = useMemo(
-    () => (waitlist.data ?? []).filter((e) => e.status === "waiting" || e.status === "notified"),
+    () =>
+      (waitlist.data ?? [])
+        .filter((e) => e.status === "waiting" || e.status === "notified")
+        .sort((a, b) => a.position - b.position),
     [waitlist.data]
   );
   const focusRow = useCallback(
@@ -209,7 +339,6 @@ export function HostStandPage() {
         case "table-taken":
           announce(t("hostStand.seat.taken", { table: tableLabel(event.table) }));
           focusRow(event.entry.id);
-          return;
       }
     },
     [t, announce, focusRow, focusWaitlist]
@@ -305,17 +434,139 @@ export function HostStandPage() {
     else if (outcome.kind === "already-texted")
       tell(t("hostStand.text.announce.alreadyTexted", { name }));
     else if (outcome.kind === "gone") tell(t("hostStand.text.announce.gone", { name }));
-    else if (outcome.kind === "failed") tell(t("hostStand.text.announce.failed", { name }));
+    else if (outcome.kind === "failed") {
+      tell(
+        outcome.reason
+          ? t("hostStand.text.failed", { name, detail: outcome.detail })
+          : t("hostStand.text.announce.failed", { name })
+      );
+    }
     if (outcome.kind === "already-texted" || outcome.kind === "gone") void waitlist.refetch();
     return outcome;
   };
 
   const displayStatuses = useMemo(() => {
-    if (optimistic.size === 0) return statuses;
     const next = new Map<string, TableDisplayStatus>(statuses);
+    for (const candidate of planTables) {
+      if (candidate.status === "OCCUPIED") next.set(candidate.id, "seated");
+      else if (candidate.status === "DIRTY") next.set(candidate.id, "needs-bussing");
+    }
     for (const id of optimistic) next.set(id, "seated");
     return next;
-  }, [statuses, optimistic]);
+  }, [statuses, planTables, optimistic]);
+
+  const activeParty = useMemo(() => {
+    if (seatDrag.drag) return { kind: "waitlist" as const, entry: seatDrag.drag.entry };
+    if (pick.picked) return { kind: "waitlist" as const, entry: pick.picked.entry };
+    if (selectedParty?.kind === "waitlist") {
+      const found = waiting.find((e) => e.id === selectedParty.id);
+      if (found) return { kind: "waitlist" as const, entry: found };
+    }
+    if (selectedParty?.kind === "arrival") {
+      const found = (reservations.data ?? []).find(
+        (r) => r.id === selectedParty.id && (r.status === "CONFIRMED" || r.status === "PENDING")
+      );
+      if (found) return { kind: "arrival" as const, reservation: found };
+    }
+    if (waiting[0]) return { kind: "waitlist" as const, entry: waiting[0] };
+    return null;
+  }, [seatDrag.drag, pick.picked, selectedParty, waiting, reservations.data]);
+
+  const activePartyId = activeParty
+    ? activeParty.kind === "waitlist"
+      ? activeParty.entry.id
+      : activeParty.reservation.id
+    : undefined;
+
+  // Publish active Host Stand table / waitlist entry / arrival focus for the chat ContextChip (#12944).
+  const chatFocus = useMemo((): ChatFocus | undefined => {
+    const focusedTable = pending?.table ?? pendingArrival?.table ?? selectedTable;
+    if (focusedTable) {
+      return {
+        kind: "table",
+        id: focusedTable.id,
+        label: t("chat.context.tableLabel", { name: tableLabel(focusedTable) }),
+      };
+    }
+    if (selectedParty?.kind === "waitlist") {
+      const entry = waiting.find((e) => e.id === selectedParty.id);
+      if (entry) return { kind: "waitlistEntry", id: entry.id, label: entry.guestName };
+    }
+    if (selectedParty?.kind === "arrival") {
+      const res = (reservations.data ?? []).find((r) => r.id === selectedParty.id);
+      if (res) {
+        return {
+          kind: "reservation",
+          id: res.id,
+          label: res.guestName ?? undefined,
+        };
+      }
+    }
+    return undefined;
+  }, [
+    pending?.table,
+    pendingArrival?.table,
+    selectedTable,
+    selectedParty,
+    waiting,
+    reservations.data,
+    t,
+  ]);
+  usePublishChatFocus(chatFocus);
+
+  const suggestions = useMemo(() => {
+    if (!activeParty || planTables.length === 0) return [];
+    const partySize =
+      activeParty.kind === "waitlist"
+        ? activeParty.entry.partySize
+        : activeParty.reservation.partySize;
+    const bookings = toSuggestBookings(
+      reservations.data,
+      activeParty.kind === "arrival" ? activeParty.reservation.id : undefined
+    );
+    return suggestTables({
+      tables: planTables,
+      partySize,
+      at: now,
+      bookings,
+      preference:
+        activeParty.kind === "arrival"
+          ? {
+              preferredTableId: activeParty.reservation.tableId,
+              seatingPreference: activeParty.reservation.seatingPreference,
+            }
+          : undefined,
+    });
+  }, [activeParty, planTables, reservations.data, now]);
+
+  const floorPlanSuggestions = useMemo(
+    () =>
+      suggestions.map((s) => ({
+        tableId: s.tableId,
+        rank: s.rank,
+        reason: formatSuggestionReason(t, s),
+      })),
+    [suggestions, t]
+  );
+
+  const suggestionHeading = activeParty
+    ? t("suggestedTable.forParty", {
+        name:
+          activeParty.kind === "waitlist"
+            ? activeParty.entry.guestName
+            : (activeParty.reservation.guestName ?? t("hostStand.panel.unnamed")),
+        size:
+          activeParty.kind === "waitlist"
+            ? activeParty.entry.partySize
+            : activeParty.reservation.partySize,
+      })
+    : undefined;
+
+  const handleSelectSuggestion = (chosen: Table) => {
+    if (!activeParty) return;
+    if (activeParty.kind === "waitlist") handleDrop(activeParty.entry, chosen);
+    else setPendingArrival({ reservation: activeParty.reservation, table: chosen });
+  };
 
   const queries = [plans, tables, waitlist, reservations];
   const failed = queries.find((q) => q.error);
@@ -354,6 +605,9 @@ export function HostStandPage() {
       {header}
       <LiveStatus status={liveStatus} />
       <PageBody>
+        {selectedVenue?.settings?.goldenHourExperiences && (
+          <GoldenHour key={selectedVenue.id} venue={selectedVenue} date={today} now={now} />
+        )}
         {(reservations.isFromCache || !isConnected) && (
           <OfflineBanner lastSyncedAt={reservations.lastSyncedAt} />
         )}
@@ -368,24 +622,34 @@ export function HostStandPage() {
         <div className={styles.layout}>
           <div className={styles.plan}>
             {plan && planTables.length > 0 ? (
-              <FloorPlanCanvas
-                floorPlan={plan}
-                tables={planTables}
-                onTableMove={noop}
-                onTableSelect={noop}
-                selectedTableId={null}
-                readOnly
-                tableStatuses={displayStatuses}
-                dragCandidateTableIds={seatDrag.candidateIds ?? pick.candidateIds}
-                focusTableId={pick.focusedTableId}
-                onCandidateKey={pick.picked ? handleCandidateKey : undefined}
-                onTableDrop={seatDrag.drop}
-                presence={presence}
-                onTableFocus={handleTableFocus}
-                isStale={isStale}
-                sections={[]}
-                walls={plan.layoutJson.walls}
-              />
+              <>
+                <TableSuggestionList
+                  suggestions={suggestions}
+                  tables={planTables}
+                  heading={suggestionHeading}
+                  formatTableLabel={tableLabel}
+                  onSelect={handleSelectSuggestion}
+                />
+                <FloorPlanCanvas
+                  floorPlan={plan}
+                  tables={planTables}
+                  onTableMove={noop}
+                  onTableSelect={handleTableSelect}
+                  selectedTableId={selectedTableId}
+                  readOnly
+                  tableStatuses={displayStatuses}
+                  dragCandidateTableIds={seatDrag.candidateIds ?? pick.candidateIds}
+                  focusTableId={pick.focusedTableId}
+                  onCandidateKey={pick.picked ? handleCandidateKey : undefined}
+                  onTableDrop={seatDrag.drop}
+                  presence={presence}
+                  onTableFocus={handleTableFocus}
+                  isStale={isStale}
+                  sections={sectionZones}
+                  walls={plan.layoutJson.walls}
+                  suggestedTables={floorPlanSuggestions}
+                />
+              </>
             ) : (
               <EmptyState
                 heading={t("hostStand.noPlan.heading")}
@@ -407,6 +671,8 @@ export function HostStandPage() {
             onSeatAt={handleDrop}
             onPickUp={pick.pickUp}
             pickedEntryId={pick.pickedEntryId}
+            selectedPartyId={activePartyId}
+            onSelectParty={setSelectedParty}
             onSeatArrival={(reservation, table) =>
               table && setPendingArrival({ reservation, table })
             }
@@ -445,6 +711,20 @@ export function HostStandPage() {
           isStale={isStale}
           onConfirm={() => void handleConfirmArrival()}
           onClose={() => setPendingArrival(null)}
+        />
+      )}
+      {selectedTable && (
+        <TableActionDrawer
+          table={selectedTable}
+          sectionName={
+            selectedTable.sectionId ? sectionNameById.get(selectedTable.sectionId) : null
+          }
+          reservation={selectedTableReservation}
+          isUpdating={updatingTableStatus}
+          error={tableStatusError}
+          formatTime={fmt.formatTime}
+          onStatusChange={handleTableStatusChange}
+          onClose={() => handleTableSelect(null)}
         />
       )}
     </>

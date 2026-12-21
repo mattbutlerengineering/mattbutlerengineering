@@ -1,4 +1,3 @@
-import { resetShadowTallies } from "./shadow-summary.js";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 vi.mock("./database.js", async () => {
@@ -32,7 +31,6 @@ vi.mock("./database.js", async () => {
   });
 });
 
-import * as availability from "@mbe/availability";
 import { availabilityService, availableTablesAt, fetchConflictData } from "./availability.js";
 import { prisma } from "./database.js";
 import { bookableTableWhere } from "./bookable-tables.js";
@@ -290,6 +288,47 @@ describe("availabilityService.generateTimeSlots", () => {
     expect(slots).toHaveLength(20);
   });
 
+  it("offers only the shorter gap in venue time and excludes an active hold", async () => {
+    const experience = {
+      id: "show",
+      name: "Show",
+      durationMinutes: 75,
+      minPartySize: 1,
+      maxPartySize: 3,
+      from: "18:00",
+      until: "19:15",
+      spend: 45,
+    };
+    vi.mocked(prisma.venue.findUnique).mockResolvedValue(
+      makePrismaVenue({
+        settings: {
+          goldenHourExperiences: [experience],
+          durationRules: [{ minPartySize: 1, maxPartySize: 4, durationMinutes: 90 }],
+        },
+      }) as never
+    );
+    vi.mocked(prisma.table.findMany).mockResolvedValue([makePrismaTable()] as never);
+    const booking = {
+      id: "later",
+      tableId: "table-1",
+      startTime: new Date("2026-05-05T23:15:00Z"),
+      endTime: new Date("2026-05-06T00:45:00Z"),
+      partySize: 2,
+    };
+    vi.mocked(prisma.reservation.findMany).mockResolvedValue([booking] as never);
+    const list = () => availabilityService.getDayAvailability(VENUE_ID, "2026-05-05", 2);
+    expect((await list()).openings).toMatchObject([
+      { tableId: "table-1", time: "2026-05-05T22:00:00.000Z", end: "2026-05-05T23:15:00.000Z" },
+    ]);
+    vi.mocked(prisma.reservationHold.findMany).mockResolvedValueOnce([
+      {
+        ...booking,
+        startTime: new Date("2026-05-05T22:00:00Z"),
+        expiresAt: new Date("2026-05-01T12:10:00Z"),
+      },
+    ] as never);
+    expect((await list()).openings).toBeUndefined();
+  });
   it("respects durationOverride parameter", async () => {
     vi.mocked(prisma.venue.findUnique).mockResolvedValueOnce(makePrismaVenue() as never);
     vi.mocked(prisma.table.findMany).mockResolvedValueOnce([makePrismaTable()] as never);
@@ -923,60 +962,6 @@ describe("availabilityService.getDayAvailability", () => {
     expect(day).not.toHaveProperty("closure");
   });
 
-  it("runs listSlots' pipeline in shadow mode and logs a disagreement without changing the answer", async () => {
-    stubOpenVenue();
-    const plain = await availabilityService.getDayAvailability(VENUE_ID, "2026-05-05", 2);
-    stubOpenVenue();
-    const spy = vi
-      .spyOn(availability, "shadowListSlots")
-      .mockImplementation((snap, date, party, channel, now, onMismatch) => {
-        onMismatch({ slot: { minute: 1020 }, reason: "pipeline says no" } as never);
-        return availability.listSlots(snap, date, party, channel, now);
-      });
-    const logger = { warn: vi.fn() };
-
-    const day = await availabilityService.getDayAvailability(VENUE_ID, "2026-05-05", 2, undefined, {
-      logger,
-    });
-
-    expect(spy).toHaveBeenCalled();
-    expect(day.slots).toEqual(plain.slots);
-    expect(logger.warn).toHaveBeenCalledWith(
-      expect.objectContaining({ venueId: VENUE_ID, reason: "pipeline says no" }),
-      "availability_pipeline_shadow_mismatch"
-    );
-    spy.mockRestore();
-  });
-
-  it("counts every listSlots shadow comparison and mismatch into one summary line", async () => {
-    stubOpenVenue();
-    resetShadowTallies();
-    vi.useFakeTimers({ toFake: ["setTimeout"] });
-    const info = vi.spyOn(console, "info").mockImplementation(() => {});
-    const spy = vi
-      .spyOn(availability, "shadowListSlots")
-      .mockImplementation((snap, date, party, channel, now, onMismatch, _run, onCompared) => {
-        onCompared?.();
-        onCompared?.();
-        onCompared?.();
-        onMismatch({ slot: { minute: 1020 }, reason: "x" } as never);
-        return availability.listSlots(snap, date, party, channel, now);
-      });
-    await availabilityService.getDayAvailability(VENUE_ID, "2026-05-05", 2, undefined, {
-      logger: { warn: vi.fn() },
-    });
-    vi.advanceTimersByTime(60_000);
-    expect(JSON.parse(String(info.mock.calls[0]?.[0]))).toMatchObject({
-      msg: "availability_pipeline_shadow_summary",
-      caller: "list_day",
-      compared: 3,
-      mismatched: 1,
-    });
-    spy.mockRestore();
-    info.mockRestore();
-    vi.useRealTimers();
-  });
-
   it("is closed, and logs a warning, when the legacy hours cannot be read", async () => {
     stubOpenVenue({ operatingHours: { version: 7 } });
     const logger = { warn: vi.fn() };
@@ -1175,6 +1160,42 @@ describe("availabilityService.findBestTable", () => {
     const result = await availabilityService.findBestTable(VENUE_ID, "2026-05-05", start, end, 2);
 
     expect(result).toBeNull();
+  });
+
+  it("prefers unpriced tables over paid-upgrade tables when auto-assigning, falling back when unpriced are taken (#12876)", async () => {
+    const paid = makePrismaTable({ id: "t-paid", priority: 10, upgradeFeeCents: 2500 });
+    const free = makePrismaTable({ id: "t-free", priority: 1, upgradeFeeCents: null });
+    const start = new Date("2026-05-05T18:00:00Z");
+    const end = new Date("2026-05-05T19:15:00Z");
+
+    vi.mocked(prisma.table.findMany).mockResolvedValueOnce([paid, free] as never);
+    vi.mocked(prisma.reservation.findMany).mockResolvedValueOnce([] as never);
+    vi.mocked(prisma.reservationHold.findMany).mockResolvedValueOnce([] as never);
+
+    const preferred = await availabilityService.findBestTable(
+      VENUE_ID,
+      "2026-05-05",
+      start,
+      end,
+      2
+    );
+    expect(preferred?.id).toBe("t-free");
+
+    // When the unpriced table is booked, auto-assign falls back to the priced table.
+    vi.mocked(prisma.table.findMany).mockResolvedValueOnce([paid, free] as never);
+    vi.mocked(prisma.reservation.findMany).mockResolvedValueOnce([
+      {
+        id: "res-1",
+        tableId: "t-free",
+        startTime: start,
+        endTime: end,
+        partySize: 2,
+      },
+    ] as never);
+    vi.mocked(prisma.reservationHold.findMany).mockResolvedValueOnce([] as never);
+
+    const fallback = await availabilityService.findBestTable(VENUE_ID, "2026-05-05", start, end, 2);
+    expect(fallback?.id).toBe("t-paid");
   });
 });
 

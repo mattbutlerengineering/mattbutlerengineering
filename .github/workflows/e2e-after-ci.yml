@@ -1,9 +1,8 @@
 name: E2E After CI
 
-# Starts the E2E suites (e2e.yml) only after a push's CI run, and so
-# its `CI Gate`, has passed (#10025, parent #10009: PR CI p90 under 15 min).
-# Before this, e2e.yml started shards on every push and took runner slots the
-# required ci.yml jobs were queued for.
+# Starts the E2E suites (e2e.yml) in parallel with CI as soon as a pull_request
+# CI run is requested (not after CI completes), cutting ~8-10 min of serial
+# wait from every app/service PR while runner queue wait is ~0.1m.
 #
 # Security: `workflow_run` workflows run from the DEFAULT branch with secrets
 # and a write token, so this one must never check out, build or run PR code.
@@ -12,23 +11,23 @@ name: E2E After CI
 # secrets context as a push to a branch in this repo. Fork PRs are skipped
 # (`head_repository` must be this repo): e2e.yml has no `pull_request` trigger,
 # so a fork PR gets no advisory E2E. Dependabot PRs are skipped too: the
-# Dependabot secret scope is empty here (#5623).
+# Dependabot secret scope is empty here (#5623). Draft PRs are skipped via the
+# `/pulls` lookup so batching commits on a `--draft` spends zero E2E runners.
 #
 # The `exempt` job gives fork and Dependabot PRs a success `Hospitality E2E`
-# status, so that status can become required on main (#9834, pending the
-# Owner's branch-protection change in #11259) without blocking them.
+# status, so that required status never blocks them (#9834, #11259).
 #
 # Only `pull_request` CI runs are handled here. A CI run dispatched by
 # `GITHUB_TOKEN` (automation PRs such as changeset-release, drift-fix, revert)
 # fires no `workflow_run` at all, so ci.yml's own `e2e-dispatch` job starts
 # E2E for every dispatched CI run instead.
 #
-# No job here waits for CI: the trigger fires when CI has already completed.
+# No job here waits for CI: the trigger fires when CI is requested.
 
 on:
   workflow_run:
     workflows: [CI]
-    types: [completed]
+    types: [requested]
 
 permissions: {}
 
@@ -36,7 +35,6 @@ jobs:
   dispatch:
     name: Dispatch advisory E2E
     if: >-
-      github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.event == 'pull_request' &&
       github.event.workflow_run.head_repository.full_name == github.repository &&
       github.event.workflow_run.actor.login != 'dependabot[bot]'
@@ -45,6 +43,9 @@ jobs:
     permissions:
       actions: write
       pull-requests: read
+      # The skip path below publishes the suite statuses e2e.yml's `changes`
+      # job would have published, so it needs the same write that job has.
+      statuses: write
     steps:
       # The branch name and PR fields are attacker-influenced strings: they reach
       # the shell through env vars only, never interpolated into the script.
@@ -52,7 +53,7 @@ jobs:
       # Re-running an old CI run fires this again with that run's old SHA. The
       # dispatch would run the branch tip, report on the old SHA, and cancel the
       # current head's E2E (one concurrency group per PR), so only the SHA that
-      # is still an open PR's head is dispatched (#11280).
+      # is still an open, non-draft PR's head is dispatched (#11280).
       - name: Dispatch e2e.yml on the PR branch
         env:
           GH_TOKEN: ${{ github.token }}
@@ -61,15 +62,86 @@ jobs:
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
           PR_NUMBER: ${{ github.event.workflow_run.pull_requests[0].number }}
           OWNER: ${{ github.repository_owner }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
-          PR_HEAD=$(gh api -X GET "/repos/$REPO/pulls" \
+          PR_INFO=$(gh api -X GET "/repos/$REPO/pulls" \
             -f state=open -f head="$OWNER:$HEAD_BRANCH" \
-            --jq '.[0].head.sha // empty')
+            --jq '.[0] // empty | "\(.head.sha) \(.draft // false)"')
+          read -r PR_HEAD PR_DRAFT <<< "$PR_INFO"
           if [ "$PR_HEAD" != "$HEAD_SHA" ]; then
             echo "::notice::$HEAD_SHA is no longer an open PR's head; not dispatching E2E."
             exit 0
           fi
+          if [ "$PR_DRAFT" = "true" ]; then
+            echo "::notice::PR #$PR_NUMBER is a draft; skipping E2E until ready for review."
+            exit 0
+          fi
+
+          # 13 of 25 sampled dispatches over 2026-12-18/19 started a runner only
+          # for `Detect changed apps` to find nothing to test — a billed minute
+          # each at GitHub's job minimum (#10009). Decide it here instead, where
+          # a runner is already billed, and dispatch nothing.
+          #
+          # A COPY of E2E_SUITE_FILTERS in scripts/e2e-changed-suites.mjs, held
+          # to it by scripts/__tests__/e2e-after-ci-empty-diff-skip.test.mjs: this
+          # job has no checkout (that is the security property in the header), so
+          # it cannot run the matcher itself. A trailing "/" is a directory
+          # prefix; any other entry is an exact file.
+          #
+          # The suite trees ALONE, without the script's E2E_IRRELEVANT_PATTERNS:
+          # that makes this a strict subset of the full matcher, so it skips only
+          # dispatches e2e.yml would have no-opped and can never skip a suite that
+          # was needed. It under-skips by one run of the 25 sampled, and that is
+          # the direction this gate is allowed to be wrong in (#9834).
+          SUITE_PATHS=".github/workflows/e2e-after-ci.yml .github/workflows/e2e.yml apps/gen/ apps/hospitality/ apps/marketing/ packages/api-client/ packages/auth/ packages/database/ packages/rialto-catalog/ packages/rialto/ scripts/check-endpoint.mjs scripts/e2e-auth-preflight.mjs scripts/e2e-changed-suites.mjs scripts/e2e-commit-status.mjs scripts/e2e-cross-branch-red.mjs scripts/e2e-failure-rate.mjs scripts/e2e-select-specs.mjs services/reservations/ services/users/"
+
+          # Three-dot, from the merge base, exactly the comparison e2e.yml's
+          # `changes` job makes with `origin/main...HEAD` — read over the API, so
+          # still no checkout and no fetch of PR code.
+          CHANGED=$(gh api "/repos/$REPO/compare/main...$HEAD_SHA?per_page=300" \
+            --jq '.files[]?.filename') && COMPARE_OK=1 || COMPARE_OK=0
+
+          RELEVANT=1
+          if [ "$COMPARE_OK" = "1" ]; then
+            CHANGED_COUNT=$(printf '%s\n' "$CHANGED" | grep -c . || true)
+            # The compare API caps `files` at 300. A capped list is a short list,
+            # which would under-detect, so treat the cap as "cannot tell" and run.
+            if [ "$CHANGED_COUNT" -lt 300 ]; then
+              RELEVANT=0
+              # `IFS= read -r`, not a `for` word split: a path holding a space is
+              # then one path, so it is matched rather than silently halved.
+              while IFS= read -r path; do
+                [ -n "$path" ] || continue
+                while IFS= read -r entry; do
+                  [ -n "$entry" ] || continue
+                  case "$entry" in
+                    */)
+                      case "$path" in
+                        "$entry"*) RELEVANT=1 ;;
+                      esac
+                      ;;
+                    *)
+                      if [ "$path" = "$entry" ]; then RELEVANT=1; fi
+                      ;;
+                  esac
+                done <<< "$(printf '%s' "$SUITE_PATHS" | tr ' ' '\n')"
+              done <<< "$CHANGED"
+            fi
+          fi
+
+          if [ "$RELEVANT" = "0" ]; then
+            echo "::notice::main...$HEAD_SHA touches no E2E suite; publishing skipped statuses without dispatching."
+            for suite in Hospitality Marketing Gen; do
+              gh api -X POST "/repos/$REPO/statuses/$HEAD_SHA" \
+                -f state=success \
+                -f context="$suite E2E" \
+                -f description="$suite E2E skipped: no relevant changes" \
+                -f target_url="$RUN_URL"
+            done
+            exit 0
+          fi
+
           if gh workflow run e2e.yml --repo "$REPO" --ref "$HEAD_BRANCH" \
             -f pr_number="$PR_NUMBER" -f head_sha="$HEAD_SHA"; then
             echo "Dispatched e2e.yml on $HEAD_BRANCH @ $HEAD_SHA"
@@ -92,7 +164,6 @@ jobs:
   exempt:
     name: Publish exempt Hospitality E2E status
     if: >-
-      github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.event == 'pull_request' &&
       (github.event.workflow_run.head_repository.full_name != github.repository ||
       github.event.workflow_run.actor.login == 'dependabot[bot]')

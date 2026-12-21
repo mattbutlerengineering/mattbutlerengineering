@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 interface Recognition {
   continuous: boolean;
   interimResults: boolean;
+  lang?: string;
   onresult: ((event: RecognitionResultEvent) => void) | null;
   onerror: ((event: { error: string }) => void) | null;
   onend: (() => void) | null;
@@ -52,7 +53,8 @@ const QUIET = new Set(["no-speech", "aborted"]);
 export function useSpeechInput(
   enabled: boolean,
   onPhrase: (phrase: string) => void,
-  suspended = false
+  suspended = false,
+  lang?: string
 ): SpeechInput {
   const Ctor = enabled ? recognitionCtor() : undefined;
   const [listening, setListening] = useState(false);
@@ -91,6 +93,7 @@ export function useSpeechInput(
     const recognition = new Ctor();
     recognition.continuous = true;
     recognition.interimResults = true;
+    if (lang) recognition.lang = lang;
     recognition.onresult = (event) => {
       for (let i = event.resultIndex; i < event.results.length; i++) {
         const result = event.results[i];
@@ -112,7 +115,7 @@ export function useSpeechInput(
     activeRef.current = recognition;
     setListening(true);
     recognition.start();
-  }, [Ctor]);
+  }, [Ctor, lang]);
 
   return { supported: Ctor !== undefined, listening, error, toggle };
 }

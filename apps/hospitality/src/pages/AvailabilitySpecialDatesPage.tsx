@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useRef, type Ref } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 import { Button, Skeleton, SkeletonGroup, Text } from "@mattbutlerengineering/rialto";
-import { availabilityPath } from "../components/availability/availability-address.js";
+import {
+  availabilityPath,
+  readSpecialDatesEditDate,
+} from "../components/availability/availability-address.js";
 import {
   SpecialDatesTab,
   type SpecialDatesTabHandle,
@@ -65,6 +68,8 @@ function SpecialDatesBody({
     [sections.data]
   );
   const navigate = useNavigate();
+  const location = useLocation();
+  const initialEditDate = readSpecialDatesEditDate(location);
   if (load === "noVenue") {
     return (
       <Text variant="body" color="secondary">
@@ -101,6 +106,7 @@ function SpecialDatesBody({
       reloadError={refreshError}
       isManager={scope.isManager}
       sectionNames={sectionNames}
+      initialEditDate={initialEditDate}
       onOpenDay={(date) => void navigate(availabilityPath({ view: "calendar", date }))}
     />
   );

@@ -16,6 +16,7 @@ const nullSafe = (expr) =>
 
 export function evaluateTemplate(template, github) {
   return template.replace(/\$\{\{([\s\S]*?)\}\}/g, (_, expr) =>
+    // eslint-disable-next-line no-new-func -- evaluates trusted, in-repo workflow expressions
     String(new Function("github", "format", `return (${nullSafe(expr)});`)(github, format))
   );
 }

@@ -17,6 +17,7 @@ import {
   Text,
   useToast,
 } from "@mattbutlerengineering/rialto";
+import { isValidGuestPhone } from "@mbe/types";
 import type { Guest, Reservation, Table, WaitlistEntry } from "@mbe/types";
 import { ApiClientError } from "@mbe/api-client";
 import { useVenue } from "../contexts/VenueContext.js";
@@ -45,6 +46,7 @@ import { useFocusAfter } from "../hooks/useFocusAfter.js";
 import { describeApiError } from "../lib/describe-api-error.js";
 import { deviceDate } from "../utils/service-day.js";
 import { tablesThatFit } from "../utils/seating.js";
+import { classifySmsFailure } from "../components/host-stand/useTextGuest.js";
 import { ChipBeside } from "../resource-identity/ChipBeside.js";
 import { identityOf } from "../resource-identity/registry.js";
 import styles from "./WaitlistPage.module.css";
@@ -88,17 +90,6 @@ function WaitlistLoadingSkeleton() {
 
 function formatWait(minutes: number | null, t: TFunction): string {
   return minutes === null ? t("waitlist.row.waitUnavailable") : t("waitlist.row.wait", { minutes });
-}
-
-/**
- * Mirrors the server-side check in
- * services/reservations/src/services/waitlist-notifier.ts's `validatePhone` —
- * at least 7 digits, ignoring formatting characters — so a bad phone number
- * fails fast instead of round-tripping a 400.
- */
-function isValidGuestPhone(phone: string): boolean {
-  const digits = phone.replace(/\D/g, "");
-  return digits.length >= 7;
 }
 
 /* ── Add-to-waitlist form ────────────────────────────── */
@@ -350,6 +341,15 @@ function WaitlistRow({
       if (err instanceof ApiClientError && err.statusCode === 409) {
         if (err.problemDetails.code === "not-waiting") onGone(entry);
         else onAlreadyNotified(entry);
+        return;
+      }
+      const smsFailure = classifySmsFailure(err);
+      if (smsFailure) {
+        setFailure({
+          title: t("waitlist.row.notNotified"),
+          detail: t(smsFailure.key),
+          raw: describeApiError(err).raw,
+        });
         return;
       }
       setFailure(actionFailure(t("waitlist.row.notNotified"), err));

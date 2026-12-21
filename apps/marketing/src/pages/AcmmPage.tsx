@@ -40,21 +40,6 @@ interface AcmmReport {
   readonly repo: RepoEntry;
 }
 
-type BadgeVariant = "neutral" | "accent" | "success" | "warning" | "error";
-
-const LEVEL_VARIANTS: Record<number, BadgeVariant> = {
-  6: "success",
-  5: "success",
-  4: "accent",
-  3: "accent",
-  2: "warning",
-  1: "neutral",
-};
-
-function levelVariant(level: number): BadgeVariant {
-  return LEVEL_VARIANTS[level] ?? "neutral";
-}
-
 const SOURCE_PREFIX = /^(?:acmm|fullsend|aef|claude-reflect|meta|local):/;
 
 // Drop the source prefix, except where two sources share a name (#9085).
@@ -175,11 +160,12 @@ export function AcmmPage() {
 
       <Card className={styles.wsCard}>
         <div className={styles.wsHeader}>
-          <div className={styles.wsTitle}>
-            <Badge variant={levelVariant(repo.currentLevel)} size="sm">
-              L{repo.currentLevel}
-            </Badge>
-            <Text className={styles.wsName}>{repo.levelName}</Text>
+          <div className={styles.levelDisplay}>
+            <Text className={styles.levelNumber}>L{repo.currentLevel}</Text>
+            <div className={styles.levelInfo}>
+              <Text className={styles.wsName}>{repo.levelName}</Text>
+              {repo.role && <Text className={styles.wsLevel}>{repo.role}</Text>}
+            </div>
           </div>
           <Button
             variant="ghost"
@@ -193,7 +179,6 @@ export function AcmmPage() {
             </Text>
           </Button>
         </div>
-        {repo.role && <Text className={styles.wsLevel}>{repo.role}</Text>}
         <div className={styles.wsCoverage}>
           <div className={styles.coverageLabel}>
             <Text>

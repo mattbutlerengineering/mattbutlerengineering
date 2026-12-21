@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeAll, afterAll, beforeEach, afterEach } from "vitest";
 import type { FastifyInstance } from "fastify";
 import type { Reservation } from "@mbe/types";
 import type { VenueMembershipLookup } from "@mbe/auth/fastify";
@@ -37,25 +37,17 @@ const { jwtVerify } = await import("jose");
 describe("SSE Event Stream Integration", () => {
   let app: FastifyInstance;
 
-  // Keeps buildApp() per test — do not hoist to beforeAll (#10190's
-  // one-app-per-file direction). Several tests below assert an exact
-  // app.reservationEvents.getConnectionCount(), and the route's cleanup
-  // (events.ts's request.raw.on("close", ...)) never fires under
-  // app.inject(): light-my-request's mocked request never emits "close",
-  // so nothing ever decrements that counter. Sharing one app leaks every
-  // test's connection into the next one's count, and its
-  // vi.waitFor(() => ...toBe(1)) then hangs — confirmed locally: 5 of 9
-  // tests here fail deterministically (not flakily) on a beforeAll
-  // conversion, with or without an afterEach drain, because the
-  // decrement this needs structurally cannot run.
-  beforeEach(async () => {
+  // One app for the block: events.ts's idempotent disconnect cleanup fires on
+  // testClose as well as request close, so every stream releases its listener
+  // and decrements getConnectionCount() back to 0 before inject() resolves.
+  beforeAll(async () => {
     process.env.AUTH_AUTHORITY = "https://test.auth0.com";
     process.env.AUTH_AUDIENCE = "https://api.test.com";
     app = await buildApp({ logger: false });
     await app.ready();
   });
 
-  afterEach(async () => {
+  afterAll(async () => {
     await app.close();
   });
 
@@ -276,6 +268,7 @@ describe("SSE Event Stream Integration", () => {
 
 describe("SSE stream venue authorization (issue #4016)", () => {
   let app: FastifyInstance;
+  let activeLookup: VenueMembershipLookup = async () => false;
 
   const SCOPED_STREAM_URL = "/api/v1/events/stream?venueId=venue-1&testClose=100";
   const UNSCOPED_STREAM_URL = "/api/v1/events/stream?testClose=100";
@@ -288,16 +281,25 @@ describe("SSE stream venue authorization (issue #4016)", () => {
     iat: Math.floor(Date.now() / 1000),
   });
 
-  beforeEach(() => {
+  beforeAll(async () => {
     process.env.AUTH_AUTHORITY = "https://test.auth0.com";
     process.env.AUTH_AUDIENCE = "https://api.test.com";
+    app = await buildApp({
+      logger: false,
+      venueMembershipLookup: (sub, venueId) => activeLookup(sub, venueId),
+    });
+    await app.ready();
+  });
+
+  afterAll(async () => {
+    await app?.close();
+  });
+
+  beforeEach(() => {
+    activeLookup = async () => false;
     // The file-level jose mock above defaults jwtVerify to an admin payload —
     // reset so each test here controls the caller's identity/role explicitly.
     vi.mocked(jwtVerify).mockReset();
-  });
-
-  afterEach(async () => {
-    await app?.close();
   });
 
   it("returns 403 when a non-admin caller is not a member of the requested venue", async () => {
@@ -306,8 +308,7 @@ describe("SSE stream venue authorization (issue #4016)", () => {
       protectedHeader: { alg: "RS256" },
     } as never);
     const lookup = vi.fn<VenueMembershipLookup>().mockResolvedValue(false);
-    app = await buildApp({ logger: false, venueMembershipLookup: lookup });
-    await app.ready();
+    activeLookup = lookup;
 
     const response = await app.inject({
       method: "GET",
@@ -327,8 +328,7 @@ describe("SSE stream venue authorization (issue #4016)", () => {
     const lookup = vi
       .fn<VenueMembershipLookup>()
       .mockImplementation(async (_sub, venueId) => venueId === "venue-1");
-    app = await buildApp({ logger: false, venueMembershipLookup: lookup });
-    await app.ready();
+    activeLookup = lookup;
 
     const response = await app.inject({
       method: "GET",
@@ -347,8 +347,7 @@ describe("SSE stream venue authorization (issue #4016)", () => {
       protectedHeader: { alg: "RS256" },
     } as never);
     const lookup = vi.fn<VenueMembershipLookup>().mockResolvedValue(true);
-    app = await buildApp({ logger: false, venueMembershipLookup: lookup });
-    await app.ready();
+    activeLookup = lookup;
 
     const response = await app.inject({
       method: "GET",
@@ -372,8 +371,7 @@ describe("SSE stream venue authorization (issue #4016)", () => {
       protectedHeader: { alg: "RS256" },
     } as never);
     const lookup = vi.fn<VenueMembershipLookup>().mockResolvedValue(false);
-    app = await buildApp({ logger: false, venueMembershipLookup: lookup });
-    await app.ready();
+    activeLookup = lookup;
 
     const response = await app.inject({
       method: "GET",
@@ -390,6 +388,9 @@ const PAST_DEBOUNCE_MS = 400;
 
 describe("POST /api/v1/events/presence (Host Stand presence)", () => {
   let app: FastifyInstance;
+  let activeLookup: VenueMembershipLookup = async () => false;
+  const activeListeners: Array<(event: { type: string; venueId: string; data: never }) => void> =
+    [];
 
   const staffPayload = (sub: string, extra: Record<string, unknown> = {}) => ({
     sub,
@@ -418,13 +419,16 @@ describe("POST /api/v1/events/presence (Host Stand presence)", () => {
       payload: body as object,
     });
 
-  /** Collects every presence:changed event the emitter fires. */
-  const collectPresence = () => {
+  /** Collects every presence:changed event the emitter fires for `venueId` (cleaned up in afterEach). */
+  const collectPresence = (venueId?: string) => {
     const seen: Array<{ venueId: string; data: { users: Array<Record<string, unknown>> } }> = [];
-    app.reservationEvents.on("change", (event: { type: string; venueId: string; data: never }) => {
-      if (event.type === "presence:changed")
+    const listener = (event: { type: string; venueId: string; data: never }) => {
+      if (event.type === "presence:changed" && (!venueId || event.venueId === venueId)) {
         seen.push({ venueId: event.venueId, data: event.data });
-    });
+      }
+    };
+    app.reservationEvents.on("change", listener);
+    activeListeners.push(listener);
     return seen;
   };
 
@@ -433,31 +437,41 @@ describe("POST /api/v1/events/presence (Host Stand presence)", () => {
       .fn<VenueMembershipLookup>()
       .mockImplementation(async (_sub, venueId) => venues.includes(venueId));
 
-  const startApp = async (lookup: VenueMembershipLookup) => {
-    app = await buildApp({ logger: false, venueMembershipLookup: lookup });
-    await app.ready();
-  };
-
-  beforeEach(() => {
+  beforeAll(async () => {
     process.env.AUTH_AUTHORITY = "https://test.auth0.com";
     process.env.AUTH_AUDIENCE = "https://api.test.com";
-    vi.mocked(jwtVerify).mockReset();
+    app = await buildApp({
+      logger: false,
+      venueMembershipLookup: (sub, venueId) => activeLookup(sub, venueId),
+    });
+    await app.ready();
   });
 
-  afterEach(async () => {
+  afterAll(async () => {
     await app?.close();
   });
 
+  beforeEach(() => {
+    activeLookup = async () => false;
+    vi.mocked(jwtVerify).mockReset();
+  });
+
+  afterEach(() => {
+    for (const listener of activeListeners.splice(0)) {
+      app.reservationEvents.off("change", listener);
+    }
+  });
+
   it("replies 204 and emits one snapshot listing both users, never an email", async () => {
-    await startApp(memberOf("venue-1"));
-    const seen = collectPresence();
+    activeLookup = memberOf("venue-p1");
+    const seen = collectPresence("venue-p1");
 
     asUser("auth0|ana", { name: "Ana" });
     expect(
-      (await post({ venueId: "venue-1", focus: { kind: "table", id: "t1" } })).statusCode
+      (await post({ venueId: "venue-p1", focus: { kind: "table", id: "t1" } })).statusCode
     ).toBe(204);
     asUser("auth0|bo");
-    expect((await post({ venueId: "venue-1" })).statusCode).toBe(204);
+    expect((await post({ venueId: "venue-p1" })).statusCode).toBe(204);
 
     await vi.waitFor(() => expect(seen).toHaveLength(1));
     const users = seen[0]?.data.users ?? [];
@@ -474,33 +488,33 @@ describe("POST /api/v1/events/presence (Host Stand presence)", () => {
     expect(JSON.stringify(seen)).not.toContain("secret.example.com");
   });
 
-  it.each([["ana@secret.example.com"], ["Ana at ana@home"]])(
-    "reports name null when the name claim contains an @ (%s)",
-    async (claim) => {
-      await startApp(memberOf("venue-1"));
-      const seen = collectPresence();
-      asUser("auth0|ana", { name: claim });
-      await post({ venueId: "venue-1" });
-      await vi.waitFor(() => expect(seen).toHaveLength(1));
-      expect(seen[0]?.data.users[0]?.name).toBeNull();
-      expect(JSON.stringify(seen)).not.toContain("@");
-    }
-  );
+  it.each([
+    ["ana@secret.example.com", "venue-p2a"],
+    ["Ana at ana@home", "venue-p2b"],
+  ])("reports name null when the name claim contains an @ (%s)", async (claim, venueId) => {
+    activeLookup = memberOf(venueId);
+    const seen = collectPresence(venueId);
+    asUser("auth0|ana", { name: claim });
+    await post({ venueId });
+    await vi.waitFor(() => expect(seen).toHaveLength(1));
+    expect(seen[0]?.data.users[0]?.name).toBeNull();
+    expect(JSON.stringify(seen)).not.toContain("@");
+  });
 
   it("emits one snapshot for the same heartbeat delivered twice", async () => {
-    await startApp(memberOf("venue-1"));
-    const seen = collectPresence();
+    activeLookup = memberOf("venue-p3");
+    const seen = collectPresence("venue-p3");
     asUser("auth0|ana");
-    await post({ venueId: "venue-1" });
-    await post({ venueId: "venue-1" });
+    await post({ venueId: "venue-p3" });
+    await post({ venueId: "venue-p3" });
     await vi.waitFor(() => expect(seen).toHaveLength(1));
     await pastDebounce();
     expect(seen).toHaveLength(1);
   });
 
   it("returns 403 for a non-member, touching nothing and emitting nothing", async () => {
-    await startApp(memberOf("venue-1"));
-    const seen = collectPresence();
+    activeLookup = memberOf("venue-p4");
+    const seen = collectPresence("venue-B");
     asUser("auth0|outsider");
     const response = await post({ venueId: "venue-B" });
     expect(response.statusCode).toBe(403);
@@ -509,20 +523,23 @@ describe("POST /api/v1/events/presence (Host Stand presence)", () => {
   });
 
   it("returns 401 when unauthenticated", async () => {
-    await startApp(memberOf("venue-1"));
+    activeLookup = memberOf("venue-p5");
     const response = await app.inject({
       method: "POST",
       url: "/api/v1/events/presence",
-      payload: { venueId: "venue-1" },
+      payload: { venueId: "venue-p5" },
     });
     expect(response.statusCode).toBe(401);
   });
 
   it("returns 400 for an unknown focus kind or an id over 64 characters", async () => {
-    await startApp(memberOf("venue-1"));
+    activeLookup = memberOf("venue-p6");
     asUser("auth0|ana");
-    const badKind = await post({ venueId: "venue-1", focus: { kind: "chair", id: "x" } });
-    const longId = await post({ venueId: "venue-1", focus: { kind: "table", id: "x".repeat(65) } });
+    const badKind = await post({ venueId: "venue-p6", focus: { kind: "chair", id: "x" } });
+    const longId = await post({
+      venueId: "venue-p6",
+      focus: { kind: "table", id: "x".repeat(65) },
+    });
     expect(badKind.statusCode).toBe(400);
     expect(longId.statusCode).toBe(400);
   });
@@ -530,19 +547,19 @@ describe("POST /api/v1/events/presence (Host Stand presence)", () => {
   // The two-stream venue-boundary test lives in events.presence-stream.integration.test.ts:
   // the module-level SSE per-IP cap (10) is already used up by this file's streams.
   it("returns 429 with Retry-After on the 31st request in a minute, other users unaffected", async () => {
-    await startApp(memberOf("venue-1"));
-    asUser("auth0|ana");
+    activeLookup = memberOf("venue-p7");
+    asUser("auth0|ana-rl");
     const codes: number[] = [];
     let last: Awaited<ReturnType<typeof post>> | undefined;
     for (let i = 0; i < 31; i += 1) {
-      last = await post({ venueId: "venue-1" });
+      last = await post({ venueId: "venue-p7" });
       codes.push(last.statusCode);
     }
     expect(codes.slice(0, 30).every((code) => code === 204)).toBe(true);
     expect(codes[30]).toBe(429);
     expect(last?.headers["retry-after"]).toBeDefined();
 
-    asUser("auth0|bo");
-    expect((await post({ venueId: "venue-1" })).statusCode).toBe(204);
+    asUser("auth0|bo-rl");
+    expect((await post({ venueId: "venue-p7" })).statusCode).toBe(204);
   });
 });

@@ -2,17 +2,29 @@ import { describe, test, expect, beforeEach, afterEach } from "vitest";
 import {
   decideBootstrapSteps,
   distConsumedPackages,
+  distEntrypointPaths,
   hasNodeModulesProbe,
   isLockNewerProbe,
   listWorkspacePackagesProbe,
   missingDistsProbe,
   probeBootstrapSteps,
   formatBootstrapDecision,
+  ensureSharedTurboCache,
   ensureWorktreeHooksPath,
   hooksActive,
 } from "../bootstrap-worktree.mjs";
 import { spawnSync } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, existsSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  existsSync,
+  readlinkSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -126,6 +138,131 @@ describe("distConsumedPackages", () => {
   test("a package with no main/module/types/exports does not qualify", () => {
     const pkgs = [{ name: "@mbe/scratch", dir: "tools/scratch", json: {} }];
     expect(distConsumedPackages(pkgs)).toEqual([]);
+  });
+});
+
+describe("distEntrypointPaths", () => {
+  test("collects concrete deduplicated dist/ paths across main/module/types/exports and skips wildcards", () => {
+    expect(
+      distEntrypointPaths({
+        main: "./dist/index.js",
+        module: "dist/index.mjs",
+        types: "./dist/index.d.ts",
+        exports: {
+          ".": {
+            import: "./dist/index.mjs",
+            types: "./dist/index.d.ts",
+          },
+          "./*": "./dist/*.js",
+          "./src": "./src/raw.ts",
+          "./styles.css": "dist/styles.css",
+        },
+      })
+    ).toEqual(["dist/index.js", "dist/index.mjs", "dist/index.d.ts", "dist/styles.css"]);
+  });
+
+  test("returns [] when no concrete dist/ entrypoints exist", () => {
+    expect(distEntrypointPaths({ main: "src/index.ts" })).toEqual([]);
+    expect(distEntrypointPaths(null)).toEqual([]);
+  });
+});
+
+describe("missingDistsProbe partial dist detection", () => {
+  let sandbox;
+
+  beforeEach(() => {
+    sandbox = mkdtempSync(join(tmpdir(), "wt-partial-dist-"));
+  });
+  afterEach(() => rmSync(sandbox, { recursive: true, force: true }));
+
+  test("flags a package whose dist/ directory exists but declared entrypoint file is missing", () => {
+    writeFileSync(join(sandbox, "pnpm-workspace.yaml"), 'packages:\n  - "packages/*"\n');
+    const pkgDir = join(sandbox, "packages", "foo");
+    mkdirSync(join(pkgDir, "dist"), { recursive: true });
+    writeFileSync(
+      join(pkgDir, "package.json"),
+      JSON.stringify({ name: "@mbe/foo", main: "dist/index.js" })
+    );
+
+    expect(missingDistsProbe(sandbox)).toEqual(["@mbe/foo"]);
+
+    writeFileSync(join(pkgDir, "dist", "index.js"), "export {};\n");
+    expect(missingDistsProbe(sandbox)).toEqual([]);
+  });
+});
+
+describe("filterDistPackagesForTargets", () => {
+  const workspace = [
+    {
+      name: "@mbe/hospitality",
+      dir: "apps/hospitality",
+      json: {
+        dependencies: {
+          "@mattbutlerengineering/rialto": "workspace:*",
+          "@mbe/api-client": "workspace:*",
+        },
+      },
+    },
+    {
+      name: "@mbe/api-client",
+      dir: "packages/api-client",
+      json: {
+        main: "dist/index.js",
+        dependencies: { "@mbe/types": "workspace:*" },
+      },
+    },
+    {
+      name: "@mbe/types",
+      dir: "packages/types",
+      json: { main: "dist/index.js" },
+    },
+    {
+      name: "@mattbutlerengineering/rialto",
+      dir: "packages/rialto",
+      json: { main: "dist/lib/rialto.js" },
+    },
+    {
+      name: "@mbe/agent-core",
+      dir: "packages/agent-core",
+      json: { main: "dist/index.js" },
+    },
+  ];
+
+  test("returns only transitive dist-consumed workspace dependencies of the target", async () => {
+    const { filterDistPackagesForTargets } = await import("../bootstrap-worktree.mjs");
+    const result = filterDistPackagesForTargets(workspace, ["@mbe/hospitality"]);
+    expect(result.map((p) => p.name).sort()).toEqual([
+      "@mattbutlerengineering/rialto",
+      "@mbe/api-client",
+      "@mbe/types",
+    ]);
+  });
+
+  test("includes the target itself when it is dist-consumed", async () => {
+    const { filterDistPackagesForTargets } = await import("../bootstrap-worktree.mjs");
+    const result = filterDistPackagesForTargets(workspace, ["@mbe/api-client"]);
+    expect(result.map((p) => p.name).sort()).toEqual(["@mbe/api-client", "@mbe/types"]);
+  });
+
+  test("fails closed to all dist-consumed packages when an unknown target is named", async () => {
+    const { filterDistPackagesForTargets } = await import("../bootstrap-worktree.mjs");
+    const result = filterDistPackagesForTargets(workspace, ["@mbe/does-not-exist"]);
+    expect(result.map((p) => p.name).sort()).toEqual([
+      "@mattbutlerengineering/rialto",
+      "@mbe/agent-core",
+      "@mbe/api-client",
+      "@mbe/types",
+    ]);
+  });
+
+  test("parseBootstrapArgs collects --filter flags (both space and = forms)", async () => {
+    const { parseBootstrapArgs } = await import("../bootstrap-worktree.mjs");
+    expect(parseBootstrapArgs(["--check", "--filter", "@mbe/a", "--filter=@mbe/b,@mbe/c"])).toEqual(
+      {
+        checkOnly: true,
+        filters: ["@mbe/a", "@mbe/b", "@mbe/c"],
+      }
+    );
   });
 });
 
@@ -406,5 +543,59 @@ describe("hooksActive", () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe("ensureSharedTurboCache", () => {
+  let sandbox;
+  const git = (cwd, ...args) =>
+    spawnSync(
+      "git",
+      [
+        "-c",
+        "user.email=t@example.com",
+        "-c",
+        "user.name=t",
+        "-c",
+        "commit.gpgsign=false",
+        ...args,
+      ],
+      { cwd, encoding: "utf8" }
+    );
+
+  beforeEach(() => {
+    sandbox = mkdtempSync(join(tmpdir(), "wt-turbo-cache-"));
+  });
+  afterEach(() => rmSync(sandbox, { recursive: true, force: true }));
+
+  function fixture() {
+    const main = join(sandbox, "main");
+    const wt = join(sandbox, "wt");
+    git(sandbox, "init", "-q", "-b", "main", main);
+    writeFileSync(join(main, "a.txt"), "a\n");
+    git(main, "add", "a.txt");
+    git(main, "commit", "-qm", "init");
+    git(main, "worktree", "add", "-q", "-b", "feat", wt);
+    return { main, wt };
+  }
+
+  test("symlinks <worktree>/.turbo/cache to <main>/.turbo/cache and is idempotent", () => {
+    const { main, wt } = fixture();
+    expect(ensureSharedTurboCache(wt)).toBe(true);
+    const localCache = join(wt, ".turbo", "cache");
+    expect(lstatSync(localCache).isSymbolicLink()).toBe(true);
+    expect(realpathSync(readlinkSync(localCache))).toBe(
+      realpathSync(join(main, ".turbo", "cache"))
+    );
+    // Second call is a no-op.
+    expect(ensureSharedTurboCache(wt)).toBe(false);
+  });
+
+  test("does nothing in the main checkout or when a local .turbo/cache already exists", () => {
+    const { main, wt } = fixture();
+    expect(ensureSharedTurboCache(main)).toBe(false);
+    mkdirSync(join(wt, ".turbo", "cache"), { recursive: true });
+    expect(ensureSharedTurboCache(wt)).toBe(false);
+    expect(lstatSync(join(wt, ".turbo", "cache")).isSymbolicLink()).toBe(false);
   });
 });

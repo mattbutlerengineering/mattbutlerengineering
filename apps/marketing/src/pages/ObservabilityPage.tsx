@@ -57,7 +57,7 @@ export function ObservabilityPage() {
       <div className={styles.tools}>
         {TOOLS.map((tool) => (
           <Card key={tool.name} className={styles.card}>
-            <Heading level={2} className={styles.toolName}>
+            <Heading level={2} size={4} className={styles.toolName}>
               {tool.name}
             </Heading>
             <Text className={styles.collects}>{tool.collects}</Text>

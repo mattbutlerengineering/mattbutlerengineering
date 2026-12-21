@@ -302,7 +302,11 @@ describe("listNotifiable", () => {
     await listNotifiable("v1", "r1", "closure", now, db as never);
     expect(db.closureOutcome.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { venueId: "v1", dateRuleId: "r1", action: { not: "keep_silent" } },
+        where: {
+          venueId: "v1",
+          OR: [{ dateExceptionId: "r1" }, { availabilityBlockId: "r1" }, { dateRuleId: "r1" }],
+          action: { not: "keep_silent" },
+        },
       })
     );
   });

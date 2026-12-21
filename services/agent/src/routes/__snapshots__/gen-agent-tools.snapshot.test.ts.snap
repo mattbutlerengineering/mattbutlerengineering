@@ -169,7 +169,7 @@ exports[`gen-agent tool definitions (#12070) > serializes every tool's name, des
     ],
   },
   {
-    "description": "Ask one clarifying question with 2 to 6 options when a missing detail blocks a write.",
+    "description": "Ask one clarifying question with 2 to 6 options when a detail is missing.",
     "inputSchema": {
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false,
@@ -200,6 +200,12 @@ exports[`gen-agent tool definitions (#12070) > serializes every tool's name, des
           "type": "array",
         },
         "prompt": {
+          "type": "string",
+        },
+        "recommended": {
+          "type": "number",
+        },
+        "why": {
           "type": "string",
         },
       },
@@ -557,7 +563,7 @@ exports[`gen-agent tool definitions (#12070) > serializes every tool's name, des
     },
     "name": "create_reservation",
     "placement": [
-      "core",
+      "form_covered",
     ],
   },
   {
@@ -708,6 +714,36 @@ exports[`gen-agent tool definitions (#12070) > serializes every tool's name, des
     ],
   },
   {
+    "description": "Get a guest's full dossier in one call: profile, tags, dietary restrictions, notes, visit/risk stats, and upcoming/recent reservations. Prefer guestId when known.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {
+        "contact": {
+          "description": "Only when two guests share a name: phone or email",
+          "minLength": 1,
+          "type": "string",
+        },
+        "guestId": {
+          "description": "Guest ID when already known (e.g. from recent entities)",
+          "maxLength": 64,
+          "minLength": 1,
+          "type": "string",
+        },
+        "guestName": {
+          "description": "Guest name to look up",
+          "minLength": 1,
+          "type": "string",
+        },
+      },
+      "type": "object",
+    },
+    "name": "get_guest_dossier",
+    "placement": [
+      "core",
+    ],
+  },
+  {
     "description": "Show one menu's sections and items: each item's name, price, description and status (AVAILABLE, SOLD_OUT, HIDDEN).",
     "inputSchema": {
       "$schema": "http://json-schema.org/draft-07/schema#",
@@ -761,6 +797,24 @@ exports[`gen-agent tool definitions (#12070) > serializes every tool's name, des
       "type": "object",
     },
     "name": "get_table_status",
+    "placement": [
+      "core",
+    ],
+  },
+  {
+    "description": "Get a complete snapshot of tonight in one call: briefing highlights, active booking and cover counts, table status counts, waitlist summary, and active Tonight changes. Use first for "how is tonight going?".",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {
+        "date": {
+          "description": "Service date YYYY-MM-DD; defaults to today",
+          "type": "string",
+        },
+      },
+      "type": "object",
+    },
+    "name": "get_tonight_overview",
     "placement": [
       "core",
     ],
@@ -1085,6 +1139,46 @@ deposits: A booking's deposit status",
     "name": "notify_waitlist_party",
     "placement": [
       "waitlist",
+    ],
+  },
+  {
+    "description": "Offer a button opening a prefilled staff form (newReservation, walkIn, editReservation, guest). Pass recordId when editing a booking or guest. Staff review and save there.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {
+        "focusDate": {
+          "type": "string",
+        },
+        "formId": {
+          "type": "string",
+        },
+        "label": {
+          "type": "string",
+        },
+        "patch": {
+          "additionalProperties": {
+            "type": "string",
+          },
+          "propertyNames": {
+            "type": "string",
+          },
+          "type": "object",
+        },
+        "recordId": {
+          "type": "string",
+        },
+      },
+      "required": [
+        "formId",
+        "patch",
+        "label",
+      ],
+      "type": "object",
+    },
+    "name": "offer_form",
+    "placement": [
+      "core",
     ],
   },
   {
@@ -1534,6 +1628,27 @@ deposits: A booking's deposit status",
     ],
   },
   {
+    "description": "Save a short operational preference or note for this user at this venue ONLY when they explicitly ask you to remember it.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {
+        "content": {
+          "description": "Short plain-text note to remember (max 500 characters, no sensitive PII)",
+          "type": "string",
+        },
+      },
+      "required": [
+        "content",
+      ],
+      "type": "object",
+    },
+    "name": "save_memory_note",
+    "placement": [
+      "core",
+    ],
+  },
+  {
     "description": "Search guest directory by name, email, or phone",
     "inputSchema": {
       "$schema": "http://json-schema.org/draft-07/schema#",
@@ -1555,7 +1670,46 @@ deposits: A booking's deposit status",
     ],
   },
   {
-    "description": "Seat a booked party that has arrived: at its booked table, or at the table staff name. Marks the table occupied, as the timeline's Seat button does. For a walk-in with no booking, use seat_walk_in. Requires confirmation.",
+    "description": "Search the venue's shared knowledge base (house policies, FAQs, dietary/menu notes, shift playbooks).",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false,
+      "properties": {
+        "category": {
+          "description": "Optional category",
+          "enum": [
+            "policy",
+            "faq",
+            "menu_note",
+            "playbook",
+          ],
+          "type": "string",
+        },
+        "limit": {
+          "description": "Max passages (default 5)",
+          "maximum": 10,
+          "minimum": 1,
+          "type": "integer",
+        },
+        "query": {
+          "description": "Topic or keywords to look up",
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string",
+        },
+      },
+      "required": [
+        "query",
+      ],
+      "type": "object",
+    },
+    "name": "search_venue_knowledge",
+    "placement": [
+      "core",
+    ],
+  },
+  {
+    "description": "Seat a booked party that has arrived: at its booked table, or at the table staff name. Marks the table occupied, as the timeline's Seat button does. For a walk-in with no booking, use offer_form with walkIn. Requires confirmation.",
     "inputSchema": {
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false,
@@ -1641,7 +1795,7 @@ deposits: A booking's deposit status",
     },
     "name": "seat_walk_in",
     "placement": [
-      "core",
+      "form_covered",
     ],
   },
   {
@@ -1709,7 +1863,7 @@ deposits: A booking's deposit status",
     ],
   },
   {
-    "description": "Change one service's regular opening hours, for every day it runs or for chosen weekdays only. Requires confirmation. It saves only when no existing booking is affected; otherwise it refuses and the user finishes it on the Availability page. A service that already has different hours on some days, adding or removing a service, and the seating pattern are changed on the Availability page. For one date use set_special_hours; for tonight use change_tonight_availability.",
+    "description": "Change one service's regular opening hours, for every day it runs or for chosen weekdays only (including services whose hours already differ across weekdays). Requires confirmation. It saves only when no existing booking is affected; otherwise it refuses and the user finishes it on the Availability page. Adding or removing a service and changing the seating pattern stay on the Availability page. For one date use set_special_hours; for tonight use change_tonight_availability.",
     "inputSchema": {
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false,

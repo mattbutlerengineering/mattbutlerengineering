@@ -1,5 +1,6 @@
-import type { WaitlistEntry, CreateWaitlistEntryRequest } from "@mbe/types";
-import { waitlistEndpoints } from "@mbe/types";
+import type { WaitlistEntry, CreateWaitlistEntryRequest, TimeWaitlistEntry } from "@mbe/types";
+import { TIME_WAITLIST_PREFIX, waitlistEndpoints, TimeWaitlistEntrySchema } from "@mbe/types";
+import { z } from "zod";
 import type { ApiClient } from "./client.js";
 
 /**
@@ -58,5 +59,16 @@ export class WaitlistClient {
    */
   async expire(id: string): Promise<WaitlistEntry> {
     return (await this.client.call(waitlistEndpoints.expire, { params: { id } })).data;
+  }
+
+  /**
+   * List time-based waitlist entries for a venue (optionally filtered by serviceDate YYYY-MM-DD).
+   */
+  async listTimeBased(venueId: string, serviceDate?: string): Promise<TimeWaitlistEntry[]> {
+    return this.client.getOne<TimeWaitlistEntry[]>(
+      TIME_WAITLIST_PREFIX,
+      serviceDate ? { venueId, serviceDate } : { venueId },
+      z.array(TimeWaitlistEntrySchema)
+    );
   }
 }

@@ -22,11 +22,13 @@ export { accessTokenEndpoints } from "./access-tokens.js";
 export { depositEndpoints, DEPOSITS_PREFIX } from "./deposits.js";
 export { depositStatusEndpoints, RESERVATION_DEPOSIT_STATUS_PATH } from "./deposit-status.js";
 export { floorPlanSectionEndpoints, FLOOR_PLAN_SECTIONS_PREFIX } from "./floor-plan-sections.js";
+export { tableCombinationEndpoints, TABLE_COMBINATIONS_PREFIX } from "./table-combinations.js";
 export { venueTeamEndpoints } from "./venue-team.js";
 export { venueThemeEndpoints } from "./venue-theme.js";
 export { menuEndpoints, MENUS_PREFIX } from "./menus.js";
 export { publicMenuEndpoints, PUBLIC_MENUS_PATH } from "./public-menus.js";
 export { publicAvailabilityEndpoints, PUBLIC_AVAILABILITY_PATH } from "./public-availability.js";
+export { publicGuestBotEndpoints } from "./public-guest-bot.js";
 export { briefingEndpoints, BRIEFING_PATH } from "./briefing.js";
 export {
   reservationEventEndpoints,
@@ -37,12 +39,13 @@ export {
 } from "./reservation-events.js";
 export { floorPlanEndpoints, FLOOR_PLANS_PREFIX } from "./floor-plans.js";
 export { tableEndpoints, TABLES_PREFIX } from "./tables.js";
-export { waitlistEndpoints, WAITLIST_PREFIX } from "./waitlist.js";
+export { waitlistEndpoints, WAITLIST_PREFIX, TIME_WAITLIST_PREFIX } from "./waitlist.js";
 export { availabilityEndpoints, AVAILABILITY_PREFIX } from "./availability.js";
 export { holdEndpoints, HOLDS_PREFIX, HOLD_SESSION_HEADER } from "./holds.js";
 export {
   manageReservationEndpoints,
   MANAGE_RESERVATION_PATH,
+  ManagedDepositViewSchema,
   ManagedReservationViewSchema,
   ManageReservationLookupSchema,
 } from "./manage-reservation.js";
@@ -54,6 +57,10 @@ export {
   END_OF_SERVICE_PATH,
   EndOfServiceQuerySchema,
   EndOfServiceSummarySchema,
+  ChannelAttributionEntrySchema,
+  ChannelAttributionSummarySchema,
+  type ChannelAttributionEntry,
+  type ChannelAttributionSummary,
   type EndOfServiceSummary,
 } from "./end-of-service.js";
 export {

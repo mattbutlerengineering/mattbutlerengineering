@@ -1,9 +1,15 @@
 import { execFile } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { promisify } from "node:util";
 import { describe, it, expect, beforeAll } from "vitest";
+import { FULL_HOSPITALITY_SHARDS, FULL_HOSPITALITY_SHARD_WEIGHTS } from "../e2e-select-specs.mjs";
 import { ensureWorkspaceBuild } from "../lib/ensure-workspace-build.mjs";
-import { listAllShards, shardListKey } from "../lib/playwright-shard-list.mjs";
+import {
+  listAllShards,
+  partitionWeightedShards,
+  shardListKey,
+} from "../lib/playwright-shard-list.mjs";
 import { getJob, getStep, loadWorkflow } from "../lib/workflow.mjs";
 import { resolveWorkspaceBin } from "../lib/workspace-bin.mjs";
 
@@ -52,30 +58,38 @@ describe("e2e.yml always reports Hospitality E2E", () => {
 });
 
 /**
- * Balance by duration, not test count (#10014). Playwright slices the file-ordered
- * tests into contiguous shards by test count, weighted by PWTEST_SHARD_WEIGHTS. At
- * 1:1:1 the shards held 252 / 251 / 251 tests but ran 22.4 / 11.8 / 15.2 minutes
- * (run 46069938962, shard 1 = the slow availability specs; its 22.4 includes four
- * failing tests and their retries). Each test is costed at its baseline shard's
- * minutes per test, then the real `playwright test --list --shard` split under the
- * workflow's weights is summed per shard.
+ * Balance by duration, not test count (#10014, #12752). Playwright slices the
+ * file-ordered tests into contiguous shards by test count, weighted by
+ * PWTEST_SHARD_WEIGHTS. Measured across two full 8-shard runs (50769461736 and
+ * 50751284410) at 10:10:14:15:15:13:12:11, `Run E2E tests` averaged
+ * 387 / 253 / 396 / 367 / 220 / 253 / 274 / 289 s (1.80x max/min skew).
+ * Recalibrating via contiguous cumulative-duration inversion to
+ * 8:10:11:12:16:17:14:12 cuts the critical-path shard from ~396s to ~327s
+ * (~1.25x max/min, bounded by whole-file sharding) while keeping one worker
+ * per backend. Each test is costed from its measured 8-shard baseline seconds
+ * per test, then the real `playwright test --list --shard` split under the
+ * workflow's weights is summed per shard and checked against the real
+ * unsharded Playwright `--list` output.
  */
 describe("e2e.yml hospitality shard weights", () => {
-  const BASELINE_MINUTES = [22.4, 11.8, 15.2];
-  const MAX_TO_MIN = 1.5;
-  const total = getJob(WORKFLOW, "hospitality-e2e").strategy.matrix.shard.length;
-  const weights = getStep(getJob(WORKFLOW, "hospitality-e2e"), "Run E2E tests").env
-    .PWTEST_SHARD_WEIGHTS;
+  const BASELINE_WEIGHTS = "10:10:14:15:15:13:12:11";
+  const BASELINE_SECONDS = [387, 253, 396, 367, 220, 253, 274, 289];
+  const MAX_TO_MIN = 1.3;
+  const total = FULL_HOSPITALITY_SHARDS.length;
+  const weights = FULL_HOSPITALITY_SHARD_WEIGHTS;
 
   const shardNumbers = Array.from({ length: total }, (_, i) => i + 1);
-  // Every listing both tests below read: each shard weighted, and each shard unweighted
-  // for the per-test baseline cost. One priming pass covers both.
-  const listings = shardNumbers.flatMap((shard) => [
-    { shard, weights },
-    { shard, weights: undefined },
-  ]);
+  // Every real Playwright CLI listing needed: the workflow's 8 weighted shards plus
+  // the unsharded inventory (total: 1). The historical baseline shard split is derived
+  // from the unsharded inventory via `partitionWeightedShards`, which is cross-checked
+  // below against the 8 real weighted Playwright shard listings so any sharding drift
+  // fails loudly without spawning 8 extra Playwright processes.
+  const listings = [
+    { shard: 1, total: 1, weights: undefined },
+    ...shardNumbers.map((shard) => ({ shard, total, weights })),
+  ];
 
-  const listOne = async ({ shard: current, weights: shardWeights }) => {
+  const listOne = async ({ shard: current, total: shardTotal, weights: shardWeights }) => {
     const env = {
       ...process.env,
       // auth.setup.ts throws on load without these, which drops the setup test.
@@ -87,85 +101,160 @@ describe("e2e.yml hospitality shard weights", () => {
     };
     if (shardWeights) env.PWTEST_SHARD_WEIGHTS = shardWeights;
     else delete env.PWTEST_SHARD_WEIGHTS;
+    const args = ["test", "--list", "--reporter=json"];
+    if (shardTotal > 1) args.push(`--shard=${current}/${shardTotal}`);
     let stdout;
     try {
-      ({ stdout } = await execFileAsync(
-        resolveWorkspaceBin("playwright", HOSPITALITY),
-        ["test", "--list", "--reporter=json", `--shard=${current}/${total}`],
-        { cwd: HOSPITALITY, env, encoding: "utf8", maxBuffer: 1 << 28 }
-      ));
+      ({ stdout } = await execFileAsync(resolveWorkspaceBin("playwright", HOSPITALITY), args, {
+        cwd: HOSPITALITY,
+        env,
+        encoding: "utf8",
+        maxBuffer: 1 << 28,
+      }));
     } catch (error) {
       throw new Error(
-        `playwright --list --shard=${current}/${total} exited ${error.code}: ` +
+        `playwright --list (${current}/${shardTotal}) exited ${error.code}: ` +
           `${error.message}\n${error.stderr ?? ""}`,
         { cause: error }
       );
     }
     const json = JSON.parse(stdout.slice(stdout.indexOf("{")));
     expect(json.errors).toEqual([]);
-    const ids = [];
+    const entries = [];
     const walk = (suite) => {
       for (const spec of suite.specs ?? []) {
-        for (const t of spec.tests)
-          ids.push(`${spec.file}:${spec.line}:${spec.title}:${t.projectName}`);
+        for (const t of spec.tests) {
+          entries.push({
+            id: `${spec.file}:${spec.line}:${spec.title}:${t.projectName}`,
+            file: spec.file,
+            projectName: t.projectName,
+            skipped: t.expectedStatus === "skipped",
+          });
+        }
       }
       (suite.suites ?? []).forEach(walk);
     };
     json.suites.forEach(walk);
-    return ids;
+    return entries;
   };
 
-  /** @type {Map<string, string[]>} */
+  /** @type {Map<string, Array<{ id: string, file: string, projectName: string, skipped: boolean }>>} */
   let lists = new Map();
 
   // The specs import rialto's dist/, absent in a fresh cloud session (#10179).
   // Builds only when missing or dev-mode, so CI (which builds first) pays nothing; throws,
   // never skips, if the artifact is still absent.
   //
-  // The six listings then run together rather than one per test: each one transpiles the
-  // whole spec tree (2.1s warm, 4.6s cold), they share no state and write nothing, and
-  // run serially they were this file's whole 54.6s in CI's `Test (Node 22, rest)` leg.
+  // Listings run together after priming the transpile cache rather than serially.
   beforeAll(async () => {
     ensureWorkspaceBuild({ root: REPO_ROOT });
     lists = await listAllShards(listings, listOne);
   }, 300_000);
 
-  const listShard = (current, shardWeights) => {
-    const list = lists.get(shardListKey({ shard: current, weights: shardWeights }));
+  const listShardEntries = (current, shardTotal, shardWeights) => {
+    const list = lists.get(
+      shardListKey({ shard: current, total: shardTotal, weights: shardWeights })
+    );
     // A listing the priming pass did not cover would otherwise read as an empty shard,
     // which both assertions below would happily accept.
-    if (!list) throw new Error(`no listing primed for shard ${current}/${total} (${shardWeights})`);
+    if (!list) {
+      throw new Error(`no listing primed for shard ${current}/${shardTotal} (${shardWeights})`);
+    }
     return list;
   };
 
-  it("gives one integer weight per shard", () => {
-    const parts = weights.split(":");
-    expect(parts).toHaveLength(total);
-    for (const part of parts) expect(part).toMatch(/^[1-9]\d*$/);
+  const listShard = (current, shardTotal, shardWeights) =>
+    listShardEntries(current, shardTotal, shardWeights).map((entry) => entry.id);
+
+  const parallelSpecFiles = (entries) => {
+    const seen = new Set();
+    const parallel = new Set();
+    for (const entry of entries) {
+      if (seen.has(entry.file)) continue;
+      seen.add(entry.file);
+      const source = readFileSync(join(HOSPITALITY, "e2e", entry.file), "utf8");
+      if (/^test\.describe\.configure\(\{\s*mode:\s*["']parallel["']\s*\}\);?$/m.test(source)) {
+        parallel.add(entry.file);
+      }
+    }
+    return parallel;
+  };
+
+  // Measured durations across full 8-shard runs 50769461736 and 50751284410:
+  // 10:10:14:15:15:13:12:11 averaged 387 / 253 / 396 / 367 / 220 / 253 / 274 / 289 s
+  // (1.80x skew). Recalibrating to 8:10:11:12:16:17:14:12 balances 7 of 8 shards
+  // into 302-327s (max 327s vs 396s, 1.25x max/min) while keeping 1 worker per backend.
+  it("uses the 8-shard weights rebalanced from measured shard durations", () => {
+    expect(weights).toBe("8:10:11:12:16:17:14:12");
   });
 
-  // Ids repeat for parameterised tests, so compare the sorted lists, not sets.
-  it("keeps every test in exactly one shard, so none is dropped", () => {
-    const all = shardNumbers.flatMap((n) => listShard(n, weights));
-    const unsharded = shardNumbers.flatMap((n) => listShard(n, undefined));
-    expect(all.toSorted()).toEqual(unsharded.toSorted());
+  it("gives one integer weight per shard summing to 100", () => {
+    const parts = weights.split(":");
+    expect(parts).toHaveLength(total);
+    let sum = 0;
+    for (const part of parts) {
+      expect(part).toMatch(/^[1-9]\d*$/);
+      sum += Number(part);
+    }
+    expect(sum).toBe(100);
+  });
+
+  // Ids repeat for parameterised tests, so compare sorted lists, not sets.
+  // `setup` (auth.setup.ts) intentionally runs once per shard; every chromium test
+  // must appear in exactly one shard and match the real unsharded `--list` output.
+  it("keeps every test in exactly one shard and matches unsharded Playwright output", () => {
+    const unsharded = listShard(1, 1, undefined);
+    const unshardedSetup = unsharded.filter((id) => id.endsWith(":setup"));
+    const unshardedTests = unsharded.filter((id) => !id.endsWith(":setup"));
+
+    for (const n of shardNumbers) {
+      const shardSetup = listShard(n, total, weights).filter((id) => id.endsWith(":setup"));
+      expect(shardSetup.toSorted()).toEqual(unshardedSetup.toSorted());
+    }
+
+    const shardedTests = shardNumbers.flatMap((n) =>
+      listShard(n, total, weights).filter((id) => !id.endsWith(":setup"))
+    );
+    expect(shardedTests.toSorted()).toEqual(unshardedTests.toSorted());
   }, 240_000);
 
-  it("estimates the longest shard within 1.5x of the shortest", () => {
-    expect(BASELINE_MINUTES).toHaveLength(total);
-    const cost = new Map();
-    shardNumbers.forEach((n) => {
-      const ids = listShard(n, undefined);
-      ids.forEach((id) => cost.set(id, (cost.get(id) ?? 0) + BASELINE_MINUTES[n - 1] / ids.length));
-    });
-    const count = new Map();
-    for (const id of shardNumbers.flatMap((n) => listShard(n, undefined))) {
-      count.set(id, (count.get(id) ?? 0) + 1);
-    }
-    const minutes = shardNumbers.map((n) =>
-      listShard(n, weights).reduce((sum, id) => sum + cost.get(id) / count.get(id), 0)
+  it("estimates the longest shard within 1.3x of the shortest and faster than the old 8-shard baseline", () => {
+    const unshardedEntries = listShardEntries(1, 1, undefined);
+    const setupIds = unshardedEntries
+      .filter((entry) => entry.projectName === "setup")
+      .map((entry) => entry.id);
+    const chromiumEntries = unshardedEntries.filter((entry) => entry.projectName !== "setup");
+    const parallelFiles = parallelSpecFiles(chromiumEntries);
+
+    // Cross-check the pure partitioner against Playwright's real weighted shard output
+    // before using it to reconstruct the historical baseline shards.
+    const predictedWeighted = partitionWeightedShards(chromiumEntries, parallelFiles, weights);
+    const realWeighted = shardNumbers.map((n) =>
+      listShardEntries(n, total, weights)
+        .filter((entry) => entry.projectName !== "setup")
+        .map((entry) => entry.id)
     );
-    expect(Math.max(...minutes) / Math.min(...minutes)).toBeLessThanOrEqual(MAX_TO_MIN);
+    expect(predictedWeighted).toEqual(realWeighted);
+
+    const baselinePartitions = partitionWeightedShards(
+      chromiumEntries,
+      parallelFiles,
+      BASELINE_WEIGHTS
+    ).map((ids) => [...setupIds, ...ids]);
+
+    const cost = new Map();
+    const count = new Map();
+    baselinePartitions.forEach((ids, index) => {
+      ids.forEach((id) => {
+        cost.set(id, (cost.get(id) ?? 0) + BASELINE_SECONDS[index] / ids.length);
+        count.set(id, (count.get(id) ?? 0) + 1);
+      });
+    });
+    const seconds = shardNumbers.map((n) =>
+      listShard(n, total, weights).reduce((sum, id) => sum + cost.get(id) / count.get(id), 0)
+    );
+    expect(Math.max(...seconds) / Math.min(...seconds)).toBeLessThanOrEqual(MAX_TO_MIN);
+    expect(Math.max(...seconds)).toBeLessThan(Math.max(...BASELINE_SECONDS));
   }, 240_000);
 });
 
@@ -173,17 +262,25 @@ describe("e2e.yml hospitality shards", () => {
   const shard = getJob(WORKFLOW, "hospitality-e2e");
   const result = getJob(WORKFLOW, "hospitality-e2e-result");
 
-  it("runs three shards and lets all finish when one fails", () => {
-    expect(shard.strategy.matrix.shard).toEqual([1, 2, 3]);
+  it("scales shards dynamically from changes (8 shards on full runs) and lets all finish when one fails (#12958)", () => {
+    expect(shard.strategy.matrix.shard).toBe(
+      "${{ fromJson(needs.changes.outputs.hospitality_shards || '[1]') }}"
+    );
+    expect(FULL_HOSPITALITY_SHARDS).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
     expect(shard.strategy["fail-fast"]).toBe(false);
   });
 
   it("takes the shard total from the matrix, so no shard can be left out", () => {
     const run = getStep(shard, "Run E2E tests");
-    expect(run.run).toBe('pnpm --dir apps/hospitality test:e2e --shard="${SHARD}/${SHARD_TOTAL}"');
+    expect(run.run).toContain(
+      'pnpm --dir apps/hospitality test:e2e --shard="${SHARD}/${SHARD_TOTAL}"'
+    );
     expect(run.env).toMatchObject({
       SHARD: "${{ matrix.shard }}",
       SHARD_TOTAL: "${{ strategy.job-total }}",
+      PWTEST_SHARD_WEIGHTS: "${{ needs.changes.outputs.hospitality_shard_weights }}",
+      SPEC_MODE: "${{ needs.changes.outputs.hospitality_mode }}",
+      SPEC_FILES: "${{ needs.changes.outputs.hospitality_specs }}",
     });
   });
 
@@ -208,7 +305,7 @@ describe("e2e.yml hospitality shards", () => {
 
   it("reports one combined result under the original check name", () => {
     expect(result.name).toBe("Hospitality E2E");
-    expect(result.needs).toEqual(["hospitality-e2e"]);
+    expect(result.needs).toEqual(["changes", "hospitality-e2e"]);
     // always(), so a cancelled run still publishes an `error` status (#10025).
     expect(result.if).toContain("always()");
     expect(result.if).toContain("needs.hospitality-e2e.result != 'skipped'");

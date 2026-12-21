@@ -1,13 +1,5 @@
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  type KeyboardEvent,
-} from "react";
+import { useCallback, useEffect, useMemo, useRef, type KeyboardEvent } from "react";
 import { flushSync } from "react-dom";
-import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { streamNDJSON } from "@mbe/api-client/streaming";
 import { reportHandledError } from "@mbe/sentry/react";
@@ -18,7 +10,9 @@ import { useDescribeChatTool } from "../../constants/chatToolLabel.js";
 import { useChatFeedback } from "../../hooks/useChatFeedback.js";
 import { applyFormPatch } from "./apply-form-patch.js";
 import type { FormChatAdapter } from "./form-chat-adapter.js";
-import { createFormChatStream, type RejectedOutcome } from "./form-chat-stream.js";
+import { createFormChatStream } from "./form-chat-stream.js";
+import { describeErrors } from "./describe-errors.js";
+import { useLatest } from "./useLatest.js";
 import type { FormChat } from "./useFormChat.js";
 import styles from "./FormChatPanel.module.css";
 
@@ -46,67 +40,6 @@ interface FormChatPanelProps {
   date?: string;
   /** A line from the form itself, shown in the chat (e.g. that its changes were discarded). */
   notice?: string;
-}
-
-const FIELD_LABEL_KEYS = {
-  guestId: "formChat.fields.guestId",
-  guestName: "formChat.fields.guestName",
-  guestEmail: "formChat.fields.guestEmail",
-  guestPhone: "formChat.fields.guestPhone",
-  partySize: "formChat.fields.partySize",
-  date: "formChat.fields.date",
-  startTime: "formChat.fields.startTime",
-  endTime: "formChat.fields.endTime",
-  tableId: "formChat.fields.tableId",
-  occasion: "formChat.fields.occasion",
-  seatingPreference: "formChat.fields.seatingPreference",
-  notes: "formChat.fields.notes",
-  name: "formChat.fields.name",
-  email: "formChat.fields.email",
-  phone: "formChat.fields.phone",
-  tags: "formChat.fields.tags",
-  dietaryRestrictions: "formChat.fields.dietaryRestrictions",
-  daysAhead: "formChat.fields.daysAhead",
-  noticeHours: "formChat.fields.noticeHours",
-  largestParty: "formChat.fields.largestParty",
-  pacingCovers: "formChat.fields.pacingCovers",
-  pacingMinutes: "formChat.fields.pacingMinutes",
-  service: "formChat.fields.service",
-  services: "formChat.fields.services",
-  opens: "formChat.fields.opens",
-  lastSeating: "formChat.fields.lastSeating",
-  closes: "formChat.fields.closes",
-  days: "formChat.fields.days",
-  startsOn: "formChat.fields.startsOn",
-  endsOn: "formChat.fields.endsOn",
-  dates: "formChat.fields.dates",
-  message: "formChat.fields.message",
-  what: "formChat.fields.what",
-  channels: "formChat.fields.channels",
-  when: "formChat.fields.when",
-  from: "formChat.fields.from",
-  to: "formChat.fields.to",
-  staffNote: "formChat.fields.staffNote",
-  guestMessage: "formChat.fields.guestMessage",
-} as const;
-
-/** A stable getter for the newest `value`, safe to call from callbacks that outlive a render. */
-function useLatest<T>(value: T): () => T {
-  const ref = useRef(value);
-  useLayoutEffect(() => {
-    ref.current = value;
-  }, [value]);
-  return useCallback(() => ref.current, []);
-}
-
-/** "Party size: must be a whole number" when the field has a label, else the message alone. */
-function describeErrors(errors: RejectedOutcome["errors"], t: TFunction): string {
-  return Object.entries(errors)
-    .map(([field, message]) => {
-      const labelKey = FIELD_LABEL_KEYS[field as keyof typeof FIELD_LABEL_KEYS];
-      return labelKey ? `${t(labelKey)}: ${message}` : message;
-    })
-    .join("; ");
 }
 
 /**
@@ -189,9 +122,16 @@ export function FormChatPanel({
 
   if (chat.asideReason !== undefined) {
     return (
-      <Text role="status" variant="caption" color="secondary">
-        {t(`formChat.stepAside.${chat.asideReason}`)}
-      </Text>
+      <div className={styles.fallback} data-testid="form-chat-fallback">
+        <Text role="status" variant="caption" color="secondary">
+          {t(`formChat.stepAside.${chat.asideReason}`)}
+        </Text>
+        {chat.asideReason === "error" && (
+          <Button type="button" variant="secondary" size="sm" onClick={chat.retry}>
+            {t("formChat.tryAgain")}
+          </Button>
+        )}
+      </div>
     );
   }
   if (!open) return null;
@@ -228,6 +168,7 @@ export function FormChatPanel({
           suggestions={suggestions}
           describeTool={describeTool}
           onFeedback={sendFeedback}
+          voiceInput
         />
       </div>
       {notice && (

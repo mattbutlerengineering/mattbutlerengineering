@@ -2,13 +2,12 @@
 id: ADR-042
 title: A Time-Based Waitlist Opens Only on no_table or pacing and Re-Runs the Check
 status: active
-provisional: true
 date: 2026-11-28
 ---
 
 # ADR-042: A Time-Based Waitlist Opens Only on no_table or pacing and Re-Runs the Check
 
-> **Status: provisional** (`status: active` with `provisional: true`, because the ADR structural check accepts only `active`, `superseded` and `deprecated`). The Owner agreed the rule on 2026-11-28. It is not built and is tracked in #10480. Confirm or supersede it when that work is designed.
+> **Status: active** (accepted by the Owner on 2026-12-18; implemented in #10480).
 
 ## Context
 
@@ -22,6 +21,15 @@ Today's waitlist is a walk-in queue. An entry has no date or time, staff notify 
 4. A waitlist entry ends when the guest leaves it or the date passes.
 
 The walk-in queue stays as it is.
+
+### Confirmed Operating Defaults (#10480)
+
+1. **Freed time:** automatic SMS notification, first come first served (`createdAt ASC`), with a hold created only when the guest opens the claim link.
+2. **Claim window for a future date:** 30 minutes (`TIME_WAITLIST_CLAIM_WINDOW_MS = 30 * 60 * 1000`).
+3. **Time matching:** exact requested time only (no nearby times).
+4. **Notification channel:** SMS only, reusing the existing waitlist notifier (`waitlist-notifier.ts`).
+5. **Unseatable parties:** do not offer the waitlist to a party that no bookable table at the venue could ever seat.
+6. **Widget walk-in button:** the walk-in "Join waitlist" button stays for today only; future dates use time-based waitlist eligibility.
 
 ## Consequences
 

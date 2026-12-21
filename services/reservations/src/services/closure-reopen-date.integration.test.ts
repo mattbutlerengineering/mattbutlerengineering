@@ -53,26 +53,24 @@ describe.skipIf(!DATABASE_URL)("reopening one date of a range (real Postgres)", 
           hostEmergencyClose: opts.hostGrant ?? false,
         },
       });
-      const schedule = await tx.schedule.create({
-        data: { venueId, name: "Regular", kind: "regular", isRegular: true },
+      const weekly = await tx.weeklySchedule.create({
+        data: { venueId, name: "Regular", isDefault: true },
       });
       const service = await tx.venueService.create({
         data: { id: serviceId, venueId, name: "Dinner" },
       });
-      await tx.scheduleService.create({
-        data: {
+      await tx.weeklyScheduleService.createMany({
+        data: [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
           venueId,
-          scheduleId: schedule.id,
+          weeklyScheduleId: weekly.id,
           venueServiceId: service.id,
+          weekday,
           opensAt: 1020,
           lastSeatingAt: 1260,
           closesAt: 1380,
           seating: { version: 1, interval: 15 },
           bookingTypes: ["online", "phone"],
-        },
-      });
-      await tx.scheduleAssignment.create({
-        data: { venueId, scheduleId: schedule.id, weekdays: [0, 1, 2, 3, 4, 5, 6] },
+        })),
       });
       tableId = (await tx.table.create({ data: { venueId, name: "T1", capacity: 4 } })).id;
     });
@@ -178,10 +176,12 @@ describe.skipIf(!DATABASE_URL)("reopening one date of a range (real Postgres)", 
     };
     const ruleOfOutcome = async (reservationId: string) =>
       (await inVenue((tx) => tx.closureOutcome.findMany({ where: { venueId, reservationId } })))
-        .map((o) => o.dateRuleId)
+        .map((o) => o.dateExceptionId ?? o.availabilityBlockId ?? o.dateRuleId)
         .sort();
     const rules = () =>
-      inVenue((tx) => tx.dateRule.findMany({ where: { venueId }, orderBy: { startsOn: "asc" } }));
+      inVenue((tx) =>
+        tx.dateException.findMany({ where: { venueId }, orderBy: { startsOn: "asc" } })
+      );
     const activeRules = async () => (await rules()).filter((r) => r.deletedAt === null);
     const totalOf = async (ruleId: string) =>
       (await inVenue((tx) => listSummaries(venueId, NOW, tx))).find((s) => s.ruleId === ruleId)
@@ -234,6 +234,11 @@ describe.skipIf(!DATABASE_URL)("reopening one date of a range (real Postgres)", 
           await tx.reservationEvent.deleteMany({ where });
           await tx.reservation.deleteMany({ where });
           await tx.table.deleteMany({ where });
+          await tx.availabilityBlockTable.deleteMany({ where });
+          await tx.availabilityBlock.deleteMany({ where });
+          await tx.dateException.deleteMany({ where });
+          await tx.weeklyScheduleService.deleteMany({ where });
+          await tx.weeklySchedule.deleteMany({ where });
           await tx.dateRule.deleteMany({ where });
           await tx.scheduleAssignment.deleteMany({ where });
           await tx.scheduleService.deleteMany({ where });
@@ -345,7 +350,7 @@ describe.skipIf(!DATABASE_URL)("reopening one date of a range (real Postgres)", 
       const range = w.rangeOf(DAYS[0], DAYS[2]);
       await w.cancelAll(range);
       await w.inVenue((tx) =>
-        tx.dateRule.update({
+        tx.dateException.update({
           where: { id: range.id },
           data: { endsOn: new Date(`${DAYS[1]}T00:00:00Z`) },
         })
@@ -409,7 +414,7 @@ describe.skipIf(!DATABASE_URL)("reopening one date of a range (real Postgres)", 
 
     // A teammate shortens the range after this caller read it.
     await w.inVenue((tx) =>
-      tx.dateRule.update({
+      tx.dateException.update({
         where: { id: range.id },
         data: { endsOn: new Date(`${DAYS[1]}T00:00:00Z`) },
       })
@@ -531,15 +536,15 @@ describe.skipIf(!DATABASE_URL)("reopening one date of a range (real Postgres)", 
       const split = w.rangeOf(DAYS[0], DAYS[2]);
       await w.cancelAll(whole);
       await w.cancelAll(split);
-      // An unrelated rule that ends before it starts, as an earlier bug left behind.
+      // An unrelated exception that ends before it starts, as an earlier bug left behind.
       await w.inVenue((tx) =>
-        tx.dateRule.create({
+        tx.dateException.create({
           data: {
             id: `bad-${randomUUID()}`,
             venueId: w.venueId,
             createdBy: "auth0|legacy",
-            kind: "closure",
-            targetKind: "venue",
+            kind: "closed",
+            source: "manual",
             startsOn: new Date("2027-03-04T00:00:00Z"),
             endsOn: new Date("2027-03-02T00:00:00Z"),
           },

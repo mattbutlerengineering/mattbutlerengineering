@@ -1,4 +1,6 @@
 import { Component, Suspense, lazy, useMemo, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
+import { Text } from "@mattbutlerengineering/rialto";
 import type { FloorPlan, Table, TableDisplayStatus } from "@mbe/types";
 import type { PublicTableMapTable } from "@mbe/api-client";
 import styles from "./TableChoiceStep.module.css";
@@ -46,6 +48,8 @@ function toFloorPlan(placed: PlacedTable[], fits: (table: PublicTableMapTable) =
       status: "AVAILABLE",
       venueId: null,
       floorPlanId: "table-map",
+      upgradeFeeCents: t.upgradeFeeCents ?? null,
+      minimumSpendCents: t.minimumSpendCents ?? null,
       shapeMetadata: {
         x: m.x ?? 0,
         y: m.y ?? 0,
@@ -89,33 +93,49 @@ class MapBoundary extends Component<{ children: ReactNode }, { failed: boolean }
 export interface TableMapProps {
   tables: PublicTableMapTable[];
   fits: (table: PublicTableMapTable) => boolean;
+  /** Currently previewed table id on the map, or null when none is selected. */
+  selectedTableId?: string | null;
   onChoose: (tableId: string) => void;
 }
 
 /**
- * Read-only floor-plan map: free fitting tables are highlighted and a tap chooses one. Renders
+ * Read-only floor-plan map: free fitting tables are highlighted and a tap previews one. Renders
  * nothing when no table has a position or when the canvas fails, leaving the listbox as the
  * fallback.
  */
-export function TableMap({ tables, fits, onChoose }: TableMapProps) {
+export function TableMap({ tables, fits, selectedTableId = null, onChoose }: TableMapProps) {
+  const { t } = useTranslation();
   const built = useMemo(() => {
     const placed = tables.filter(isPlaced);
     return placed.some(fits) ? toFloorPlan(placed, fits) : null;
   }, [tables, fits]);
+  const hasPricedTable = useMemo(
+    () =>
+      tables.some(
+        (table) =>
+          fits(table) && ((table.upgradeFeeCents ?? 0) > 0 || (table.minimumSpendCents ?? 0) > 0)
+      ),
+    [tables, fits]
+  );
   if (!built) return null;
   return (
     <MapBoundary>
       <div className={styles.map}>
+        {hasPricedTable && (
+          <Text as="p" className={styles.mapLegend}>
+            {t("bookingWidget.tableChoice.mapPricingLegend")}
+          </Text>
+        )}
         <Suspense fallback={null}>
           <FloorPlanCanvas
             floorPlan={built.floorPlan}
             tables={built.tables}
             onTableMove={NOOP}
             onTableSelect={(id) => {
-              const table = tables.find((t) => t.id === id);
+              const table = tables.find((tableItem) => tableItem.id === id);
               if (id && table && fits(table)) onChoose(id);
             }}
-            selectedTableId={null}
+            selectedTableId={selectedTableId}
             readOnly
             tableStatuses={built.statuses}
           />

@@ -58,7 +58,7 @@ interface SessionConfig {
   taskDescription: string; // What the agent should do
   repoPath: string; // Absolute path to the git repo
   baseBranch: string; // Default: "main"
-  model: string; // Default: "claude-sonnet-5"
+  model: string; // Default: "claude-sonnet-5-5"
   maxTurns: number; // Default: 50
   maxBudgetUsd: number; // Default: 1.00
   allowedTools: string[]; // Default: Read, Write, Edit, Glob, Grep, Bash, NotebookEdit

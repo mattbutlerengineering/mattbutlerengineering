@@ -161,3 +161,104 @@ ruleTester.run("scroll-to-anchor-moves-focus", scrollToAnchorMovesFocus, {
     },
   ],
 });
+
+const requireUnicodeNormalizeBeforeAsciiStrip =
+  localRules.rules["require-unicode-normalize-before-ascii-strip"];
+if (!requireUnicodeNormalizeBeforeAsciiStrip) {
+  throw new Error("require-unicode-normalize-before-ascii-strip rule not found");
+}
+
+ruleTester.run(
+  "require-unicode-normalize-before-ascii-strip",
+  requireUnicodeNormalizeBeforeAsciiStrip,
+  {
+    valid: [
+      // A .normalize() call earlier in the chain lets accented letters transliterate first.
+      {
+        code: 'name.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase().replace(/[^a-z0-9\\s-]/g, "");',
+      },
+      // A char class that isn't an ASCII alnum strip is unaffected.
+      { code: 'name.replace(/[^\\w-]/g, "");' },
+      // Not a .replace() call at all.
+      { code: "name.toLowerCase();" },
+    ],
+    invalid: [
+      // The exact shape fixed in generate-slug.ts: strips non-ASCII without normalizing first.
+      {
+        code: 'name.toLowerCase().replace(/[^a-z0-9\\s-]/g, "");',
+        errors: 1,
+      },
+      {
+        code: 'name.replace(/[^a-zA-Z0-9-]/g, "-");',
+        errors: 1,
+      },
+    ],
+  }
+);
+
+const noNamelessRoleFilter = localRules.rules["no-nameless-role-filter"];
+if (!noNamelessRoleFilter) throw new Error("no-nameless-role-filter rule not found");
+
+// #12725/#12774: cancelledMessage() used getByRole("paragraph", { name }) to
+// match a <p> by its text. The "paragraph" role has "Accessible Name:
+// prohibited" in WAI-ARIA 1.2, so the `name` filter can never match real
+// content and the locator silently finds nothing — exactly the regression
+// #12774 had to re-fix after #12725 shipped it. This rule catches any
+// getByRole(<nameless role>, { name }) call before it ships again.
+ruleTester.run("no-nameless-role-filter", noNamelessRoleFilter, {
+  valid: [
+    // A role that DOES support an accessible name: fine.
+    { code: 'page.getByRole("button", { name: "Save" });' },
+    { code: 'page.getByRole("paragraph")' },
+    // Filtering by text instead of the (nonexistent) accessible name: the #12774 fix shape.
+    { code: 'page.getByRole("paragraph").filter({ hasText: "x" });' },
+    // A `name` option on a nameless role, but not a locator-name filter (different `name` key use).
+    { code: 'something.getByRole("paragraph", { exact: true });' },
+    // "time" and "definition" are author-nameable per WAI-ARIA 1.2 §5.2.8.4 — a
+    // `name` filter on them is legitimate and must not be flagged.
+    { code: 'page.getByRole("time", { name: "Posted today" });' },
+    { code: 'page.getByRole("definition", { name: "Opening hours" });' },
+  ],
+  invalid: [
+    {
+      code: 'page.getByRole("paragraph", { name: "This reservation has been cancelled." });',
+      errors: 1,
+    },
+    { code: 'page.getByRole("generic", { name: "x" });', errors: 1 },
+    { code: 'page.getByRole("presentation", { name: "x" });', errors: 1 },
+    { code: 'page.getByRole("none", { name: "x" });', errors: 1 },
+    { code: 'page.getByRole("strong", { name: "x" });', errors: 1 },
+  ],
+});
+
+const noStaticAriaSelected = localRules.rules["no-static-aria-selected"];
+if (!noStaticAriaSelected) throw new Error("no-static-aria-selected rule not found");
+
+ruleTester.run("no-static-aria-selected", noStaticAriaSelected, {
+  valid: [
+    // Tracks a selected item's state — exactly what aria-selected must do.
+    { code: 'const x = () => <li role="option" aria-selected={selectedId === id} />;' },
+    // A non-choosable placeholder row (loading/empty/"more") is legitimately
+    // never selected, as long as aria-disabled says so too.
+    {
+      code: 'const x = () => <li role="option" aria-selected={false} aria-disabled="true" />;',
+    },
+    { code: 'const x = () => <li role="option" aria-selected aria-disabled="true" />;' },
+  ],
+  invalid: [
+    // The TableChoiceStep.tsx bug: a real, choosable option whose aria-selected
+    // can never become true.
+    {
+      code: 'const x = () => <li role="option" aria-selected={false} />;',
+      errors: 1,
+    },
+    {
+      code: 'const x = () => <li role="option" aria-selected={true} />;',
+      errors: 1,
+    },
+    {
+      code: 'const x = () => <li role="option" aria-selected />;',
+      errors: 1,
+    },
+  ],
+});

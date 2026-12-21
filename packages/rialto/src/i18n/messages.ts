@@ -261,6 +261,12 @@ export interface RialtoMessages {
   readonly newChat: string;
   /** ChatPanel button above the first message when older stored messages can be loaded. */
   readonly earlierMessages: string;
+  /** ChatPanel: expands a long reply collapsed to a bounded height. */
+  readonly chatShowMore: string;
+  /** ChatPanel: collapses an expanded long reply or long list. */
+  readonly chatShowLess: string;
+  /** ChatPanel: reveals the rest of a long list in a reply; `count` items are hidden. */
+  readonly chatShowMoreItems: (count: number) => string;
   /** ChatPanel: why New chat is disabled while a confirmed write is in flight. */
   readonly chatSaving: string;
   /** ChatPanel: why Send is disabled while another chat's confirmed write is in flight. */
@@ -269,10 +275,26 @@ export interface RialtoMessages {
   readonly chatHeldElsewhere: string;
   /** ChatPanel button that starts handing the conversation to a manager. */
   readonly handoffAction: string;
+  /** ChatPanel toolbar toggle for incognito mode (pauses memory and persistence). */
+  readonly chatIncognito: string;
+  /** ChatPanel status bar shown while incognito mode is active. */
+  readonly chatIncognitoNotice: string;
+  /** ChatPanel pill label when the agent saves a memory note during a reply. */
+  readonly chatMemoryUpdated: string;
+  /** ChatPanel action beside the memory pill to open memory settings. */
+  readonly chatManageMemory: string;
   /** ChatPanel handoff card title, asking staff to confirm. */
   readonly handoffTitle: string;
   /** ChatPanel handoff card label for why the conversation is handed off. */
   readonly handoffReason: string;
+  /** ChatPanel handoff card label for recipient selector. */
+  readonly handoffRecipient: string;
+  /** ChatPanel handoff card label for optional shift note. */
+  readonly handoffNote: string;
+  /** ChatPanel handoff card placeholder for optional shift note. */
+  readonly handoffNotePlaceholder: string;
+  /** ChatPanel handoff card label for pending actions list. */
+  readonly handoffPendingActions: string;
   /** ChatPanel handoff card label for the AI summary. */
   readonly handoffSummary: string;
   /** ChatPanel handoff card label for the suggested next step. */
@@ -343,6 +365,8 @@ export interface RialtoMessages {
   readonly choiceSend: string;
   /** ChoiceCard button that declines to answer; also the text sent for it. */
   readonly choiceSkip: string;
+  /** ChoiceCard tag on the option the agent recommends. */
+  readonly choiceRecommended: string;
   /** ChatPanel accessible name for the thumbs under a reply. */
   readonly chatRateReply: string;
   /** ChatPanel thumbs up name. */
@@ -619,13 +643,24 @@ export const enUS: RialtoMessages = {
   voiceFailed: "Voice input stopped. Try again.",
   newChat: "New chat",
   earlierMessages: "Show earlier messages",
+  chatShowMore: "Show more",
+  chatShowLess: "Show less",
+  chatShowMoreItems: (count) => `Show ${count} more`,
   chatSaving:
     "Saving a change. Start a new chat once it finishes. If it does not, reload and check that it saved.",
   chatSavingElsewhere: "Another chat is saving a change. Send once it finishes.",
   chatHeldElsewhere: "Another chat is saving a change. Wait for it to finish.",
   handoffAction: "Hand off to manager",
+  chatIncognito: "Incognito",
+  chatIncognitoNotice: "Incognito is on — memory and chat history are paused.",
+  chatMemoryUpdated: "Memory updated",
+  chatManageMemory: "Manage",
   handoffTitle: "Hand off to a manager?",
   handoffReason: "Reason",
+  handoffRecipient: "Hand off to",
+  handoffNote: "Shift note (optional)",
+  handoffNotePlaceholder: "Add context for your teammate…",
+  handoffPendingActions: "Pending actions",
   handoffSummary: "Summary",
   handoffNextStep: "Suggested next step",
   handoffConfirm: "Hand off",
@@ -661,6 +696,7 @@ export const enUS: RialtoMessages = {
   choiceOtherInput: "Your answer",
   choiceSend: "Send answer",
   choiceSkip: "Skip",
+  choiceRecommended: "Recommended",
   chatRateReply: "Rate this answer",
   chatGoodReply: "Good answer",
   chatBadReply: "Bad answer",

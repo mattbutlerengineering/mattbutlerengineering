@@ -6,7 +6,6 @@ import { useAuth, useAccessToken } from "@mbe/auth/react";
 import {
   Banner,
   Breadcrumb,
-  CommandPalette,
   ErrorBoundary,
   ChatPanel,
   Kbd,
@@ -17,16 +16,18 @@ import type { BreadcrumbItem } from "@mattbutlerengineering/rialto";
 import { registry } from "@mbe/rialto-catalog";
 import {
   HOSPITALITY_DOMAIN_CONTEXT,
-  useChatRequestContext,
+  useChatScreenContext,
   useChatSuggestions,
   useDescribeChatAction,
 } from "../constants/copilotContext.js";
 import { useChatStorageKey } from "../hooks/useChatStorageKey.js";
 import { useChatRemote } from "../hooks/useChatRemote.js";
-import { chatNavigationPath } from "../constants/chatNavigationPath.js";
+import { openChatNavigation } from "../constants/chatNavigationPath.js";
 import { useDescribeChatTool } from "../constants/chatToolLabel.js";
 import { useRefreshingChatStream } from "../hooks/useRefreshingChatStream.js";
 import { useChatFeedback } from "../hooks/useChatFeedback.js";
+import { useChatUndo } from "../hooks/useChatUndo.js";
+import { useChatHandoffPanel } from "../hooks/useChatHandoff.js";
 import { FloorPlanProposalProvider, useFloorPlanProposal } from "../hooks/useFloorPlanProposal.js";
 import { getSessionLapseCopy } from "../constants/session-lapse-copy.js";
 import { useCommandPalette } from "../hooks/use-command-palette.js";
@@ -35,7 +36,7 @@ import { useTheme } from "../hooks/use-theme.js";
 import { useVenueReadiness } from "../hooks/useVenueReadiness.js";
 import { useIsManager } from "../hooks/useIsManager.js";
 import { useEventRequestNewCount } from "../hooks/useEventRequests.js";
-import { buildNavSections, ACCOUNT_SECTION_ID } from "../nav-sections.js";
+import { buildNavSections, sectionLabelForSegment, ACCOUNT_SECTION_ID } from "../nav-sections.js";
 import { runNavAction } from "../nav-actions.js";
 import type { NavAction } from "../nav-actions.js";
 import { VenueProvider, useVenue } from "../contexts/VenueContext.js";
@@ -48,11 +49,14 @@ import { describeApiError } from "../lib/describe-api-error.js";
 import { ErrorRetryBanner } from "./ErrorRetryBanner.js";
 import { BrokenPage } from "./error-page/BrokenPage.js";
 import { DashboardSidebar } from "./DashboardSidebar.js";
+import { CommandPalette } from "./CommandPalette.js";
 import { FeedbackControl } from "./FeedbackControl.js";
 import { LocalePicker } from "./LocalePicker/index.js";
 import { SystemHealthBadge } from "./SystemHealthBadge.js";
 import { availabilityPath } from "./availability/availability-address.js";
 import { OnlinePausedPill } from "./availability/OnlinePausedPill.js";
+import { OpenHandoffsIndicator } from "./chat/OpenHandoffsBanner.js";
+import { PreServiceNudgesIndicator } from "./PreServiceNudges.js";
 import { RecordCrumbContext, type RecordCrumb } from "./availability/record-crumb.js";
 import { SubnavSlotContext, type SubnavSlot } from "./availability/rail/subnav-slot.js";
 import { VenueSwitcher } from "./VenueSwitcher.js";
@@ -171,11 +175,8 @@ function DashboardLayoutInner() {
   const sessionCopy = getSessionLapseCopy(t);
   const navigate = useNavigate();
   // The agent offers; staff tap. Nothing here moves the page on its own (#12619).
-  const openChatNavigation = useCallback(
-    (target: Parameters<typeof chatNavigationPath>[0]) => {
-      const path = chatNavigationPath(target);
-      if (path) navigate(path);
-    },
+  const onChatNavigate = useCallback(
+    (target: Parameters<typeof openChatNavigation>[0]) => openChatNavigation(target, navigate),
     [navigate]
   );
   const location = useLocation();
@@ -196,7 +197,11 @@ function DashboardLayoutInner() {
     () => (canSeeEvents ? { events: { newCount: newEventCount } } : {}),
     [canSeeEvents, newEventCount]
   );
-  const chatRequestContext = useChatRequestContext();
+  const {
+    baseContext: chatBaseContext,
+    contextLabel: chatContextLabel,
+    screenContext: chatScreenContext,
+  } = useChatScreenContext();
   const chatSuggestions = useChatSuggestions();
   const describeChatAction = useDescribeChatAction();
   const describeChatTool = useDescribeChatTool();
@@ -204,10 +209,13 @@ function DashboardLayoutInner() {
   const chatRemote = useChatRemote();
   const chatStream = useRefreshingChatStream();
   const sendChatFeedback = useChatFeedback();
+  const onChatUndo = useChatUndo();
+  const { handoffDraft: chatHandoffDraft, onHandoff: onChatHandoff } = useChatHandoffPanel();
   useSSESync();
   useArrivalAlerts();
 
   const [chatOpen, setChatOpen] = useState(false);
+  const [chatIncognito, setChatIncognito] = useState(false);
   const [chatMounted, setChatMounted] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
@@ -391,15 +399,19 @@ function DashboardLayoutInner() {
     const path = pathname.replace(/^\/hospitality/, "").replace(/^\//, "");
     const segments = path.split("/").filter(Boolean);
 
-    // On root or timeline page, show "Home" as the sole current-page crumb
-    if (segments.length === 0 || (segments.length === 1 && segments[0] === "timeline")) {
+    // On the root or the dashboard, "Home" is the sole current-page crumb
+    if (segments.length === 0 || (segments.length === 1 && segments[0] === "dashboard")) {
       return [{ label: t("layout.home") }];
     }
 
-    // Always start with a clickable "Home" linking to /timeline
+    // Always start with a clickable "Home" linking to /dashboard, the canonical Home
     const items: BreadcrumbItem[] = [
-      { label: t("layout.home"), onClick: () => navigate("/timeline") },
+      { label: t("layout.home"), onClick: () => navigate("/dashboard") },
     ];
+
+    // The owning sidebar section, as a label (not a link: a section has no page of its own)
+    const sectionLabel = sectionLabelForSegment(sections, segments[0]!);
+    if (sectionLabel) items.push({ label: sectionLabel });
 
     // Build intermediate + final crumbs
     let accumulated = "";
@@ -428,7 +440,7 @@ function DashboardLayoutInner() {
     }
 
     return items;
-  }, [location.pathname, navigate, t, recordLabel]);
+  }, [location.pathname, navigate, t, recordLabel, sections]);
 
   // Render-time gate: decide before painting any dashboard chrome, instead of
   // in a post-commit effect (#3889). All hooks above must still run
@@ -557,6 +569,8 @@ function DashboardLayoutInner() {
                   <UtilityIcon glyph="menu" />
                 </Button>
               </div>
+              <OpenHandoffsIndicator />
+              {selectedVenue && <PreServiceNudgesIndicator venueId={selectedVenue.id} />}
               <ErrorBoundary fallback={<BrokenPage />}>
                 <PageIdentityScope
                   resource={pageResource}
@@ -571,7 +585,7 @@ function DashboardLayoutInner() {
           {chatMounted && (
             <div data-chat-wrapper="" style={{ zIndex: "var(--rialto-z-overlay)" }}>
               <ChatPanel
-                key={chatStorageKey}
+                key={chatIncognito ? `${chatStorageKey}:incognito` : chatStorageKey}
                 storageKey={chatStorageKey}
                 drawerResize={{
                   storageKey: "hospitality-chat-width",
@@ -585,13 +599,25 @@ function DashboardLayoutInner() {
                 domainContext={HOSPITALITY_DOMAIN_CONTEXT}
                 getAccessToken={getAccessToken}
                 registry={registry}
-                requestContext={chatRequestContext}
+                requestContext={chatBaseContext}
+                contextLabel={chatContextLabel}
+                screenContext={chatScreenContext}
                 suggestions={chatSuggestions}
                 describeAction={describeChatAction}
                 describeTool={describeChatTool}
                 onFeedback={sendChatFeedback}
+                onUndo={onChatUndo}
                 resourceIcon={chatResourceIcon}
-                onNavigate={openChatNavigation}
+                onNavigate={onChatNavigate}
+                voiceInput
+                handoffDraft={chatHandoffDraft}
+                onHandoff={onChatHandoff}
+                incognito={chatIncognito}
+                onIncognitoChange={setChatIncognito}
+                onManageMemory={() => {
+                  setChatOpen(false);
+                  navigate("/settings#chat-memory");
+                }}
               />
             </div>
           )}

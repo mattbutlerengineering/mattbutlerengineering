@@ -315,6 +315,7 @@ describe("git usage of the scripts a blobless job runs", () => {
     "scripts/lib/ratchet.mjs",
     "scripts/lib/repo-scan.mjs",
     "scripts/metrics-store.mjs",
+    "scripts/prune-turbo-cache.mjs",
   ];
 
   it("scans exactly the files those jobs reach, naming each one", () => {

@@ -6,9 +6,11 @@ import type {
   JobContext,
   JobHandlerMap,
   ReminderPayload,
+  SlotAlertExpiryPayload,
+  TimeWaitlistExpiryPayload,
   WaitlistExpiryPayload,
 } from "../jobs/index.js";
-import { PartialDeliveryError } from "../notifications/index.js";
+import { InvalidRecipientError, PartialDeliveryError } from "../notifications/index.js";
 import type {
   BookingNotificationInput,
   ReminderChannel,
@@ -57,6 +59,10 @@ export interface ReservationJobHandlerDeps {
   generateManageToken(reservationId: string, guestEmail: string): string;
   /** Waitlist re-notify path — expires the entry and notifies the next guest. */
   handleWaitlistExpiry(input: { waitlistEntryId: string }): Promise<void>;
+  /** Time-based waitlist offer expiry — expires the offer and advances to the next eligible party. */
+  handleTimeWaitlistExpiry?(input: TimeWaitlistExpiryPayload): Promise<void>;
+  /** Cancellation-backfill slot alert expiry — expires the alert and cascades to the next waiting subscriber (#12877). */
+  handleSlotAlertExpiry?(input: SlotAlertExpiryPayload): Promise<void>;
   /** CLOSURE_NOTICE delivery; the job type is registered only when given. */
   closureNotice?: ClosureNoticeDeps;
   /** Logs the WAITLIST_EXPIRY legacy-payload fallback (see handleWaitlistExpiryJob below). */
@@ -139,6 +145,14 @@ export function createReservationJobHandlers(deps: ReservationJobHandlerDeps): J
             deliveredChannels: [...new Set([...alreadyDelivered, ...err.deliveredChannels])],
           });
         }
+        if (err instanceof InvalidRecipientError) {
+          // The provider refused the address itself; every retry would fail the same way.
+          deps.logger.warn(
+            { reservationId: payload.reservationId, venueId: payload.venueId },
+            "Reminder not sent: provider rejected the recipient address; not retrying"
+          );
+          throw new UnrecoverableError(err.message);
+        }
         throw err;
       }
     });
@@ -190,10 +204,25 @@ export function createReservationJobHandlers(deps: ReservationJobHandlerDeps): J
     });
   }
 
+  const { handleTimeWaitlistExpiry, handleSlotAlertExpiry } = deps;
+  async function handleTimeWaitlistExpiryJob(payload: TimeWaitlistExpiryPayload): Promise<void> {
+    if (!handleTimeWaitlistExpiry) return;
+    return runWithVenueContext(payload.venueId, () => handleTimeWaitlistExpiry(payload));
+  }
+
+  async function handleSlotAlertExpiryJob(payload: SlotAlertExpiryPayload): Promise<void> {
+    if (!handleSlotAlertExpiry) return;
+    return runWithVenueContext(payload.venueId, () => handleSlotAlertExpiry(payload));
+  }
+
   return {
     [JOB_TYPES.BOOKING_REMINDER]: deliverReminder,
     [JOB_TYPES.DAY_OF_REMINDER]: deliverReminder,
     [JOB_TYPES.WAITLIST_EXPIRY]: handleWaitlistExpiryJob,
+    ...(handleTimeWaitlistExpiry
+      ? { [JOB_TYPES.TIME_WAITLIST_EXPIRY]: handleTimeWaitlistExpiryJob }
+      : {}),
+    ...(handleSlotAlertExpiry ? { [JOB_TYPES.SLOT_ALERT_EXPIRY]: handleSlotAlertExpiryJob } : {}),
     ...(deps.closureNotice
       ? { [JOB_TYPES.CLOSURE_NOTICE]: createClosureNoticeHandler(deps.closureNotice) }
       : {}),

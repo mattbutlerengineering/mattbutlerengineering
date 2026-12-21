@@ -16,22 +16,41 @@ import {
   recordFailure,
 } from "./circuit-breaker.js";
 import { addHeaders } from "./response-formatter.js";
+import topologyConfig from "./routes-config.json";
 
 const PROBLEM_JSON = "application/problem+json";
 
-// Mirrors the DO ingress order in infrastructure/pulumi/index.ts: the more
-// specific prefixes win, everything else (/api, /public) is reservations.
-const SERVICE_PREFIXES = [
-  { prefix: "/api/v1/users", service: "users" },
-  { prefix: "/api/gen", service: "agent" },
-];
+// Mirrors the DO ingress order in infrastructure/pulumi/index.ts and
+// routes-config.json: more specific routes win, everything else (/api, /public)
+// falls through to reservations.
 const DEFAULT_SERVICE = "reservations";
+const SERVICE_ROUTES = (topologyConfig.serviceRoutes ?? []).map((entry) =>
+  entry.pattern
+    ? {
+        matcher: new RegExp(entry.pattern),
+        service: entry.service,
+        rewritePrefix: entry.rewritePrefix,
+      }
+    : { prefix: entry.prefix, service: entry.service, rewritePrefix: entry.rewritePrefix }
+);
+
+function matchServiceRoute(pathname) {
+  return (
+    SERVICE_ROUTES.find((route) =>
+      route.matcher
+        ? route.matcher.test(pathname)
+        : pathname === route.prefix || pathname.startsWith(`${route.prefix}/`)
+    ) ?? null
+  );
+}
 
 function serviceFor(pathname) {
-  const match = SERVICE_PREFIXES.find(
-    ({ prefix }) => pathname === prefix || pathname.startsWith(`${prefix}/`)
-  );
-  return match ? match.service : DEFAULT_SERVICE;
+  return matchServiceRoute(pathname)?.service ?? DEFAULT_SERVICE;
+}
+
+function upstreamPathname(pathname) {
+  const match = matchServiceRoute(pathname);
+  return match?.rewritePrefix ? `${match.rewritePrefix}${pathname}` : pathname;
 }
 
 function problemResponse(status, title, requestId) {
@@ -42,7 +61,7 @@ function problemResponse(status, title, requestId) {
 }
 
 function buildForwardRequest(request, url, env, requestId) {
-  const target = new URL(url.pathname + url.search, env.API_ORIGIN);
+  const target = new URL(upstreamPathname(url.pathname) + url.search, env.API_ORIGIN);
   const headers = new Headers(request.headers);
   headers.set("Host", target.host);
   headers.set("X-Forwarded-Host", url.host);
@@ -57,6 +76,7 @@ function buildForwardRequest(request, url, env, requestId) {
     headers,
     body: request.body,
     redirect: "manual",
+    ...(request.body ? { duplex: "half" } : {}),
   });
 }
 

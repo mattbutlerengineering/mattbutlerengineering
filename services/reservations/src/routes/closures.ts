@@ -1,5 +1,8 @@
 import type { FastifyPluginAsync } from "fastify";
 import {
+  CreateClosureV2BodySchema,
+  CreateClosuresV2BodySchema,
+  ReopenClosureV2BodySchema,
   availabilityConfigEndpoints,
   createProblemDetails,
   DEFAULT_GUEST_NOTICE_LOCALE,
@@ -229,6 +232,110 @@ export const closureRoutes: FastifyPluginAsync = async (fastify) => {
         tellCancelledGuests: request.body.tellCancelledGuests,
         seen: request.body.seen,
         date: request.body.date,
+        now: new Date(),
+        log: request.log,
+      });
+      if (outcome.kind === "reopened") return { data: outcome.result };
+      return sendAvailabilityRefusal(reply, outcome, CLOSURE_REFUSAL_COPY);
+    }),
+  });
+
+  // ── ADR-041 V2 closure endpoints (Stage 4, #12838) ─────────────────────────
+
+  registerEndpoint(fastify, availabilityConfigEndpoints.createClosureV2, {
+    docs: {
+      summary: "Save a V2 date exception or block with Step 2 decisions",
+      operationId: "createClosureV2",
+      description:
+        "Writes a V2 DateException or AvailabilityBlock atomically with ClosureOutcomes (linked via dateExceptionId/availabilityBlockId), cancels/moves, and an inverse.version=2 audit row. Enforces `exception_conflict` and `block_conflict`.",
+      tags: ["Availability"],
+      security: [{ bearerAuth: [] }],
+    },
+    preHandler: requireAuth,
+    handler: venueScoped(VENUE_FROM_ID, async (request, reply, { venueId, isAdmin }) => {
+      const key = request.headers["idempotency-key"];
+      if (typeof key !== "string" || key.trim() === "") {
+        return reply
+          .code(400)
+          .send(createProblemDetails(400, "Bad Request", "Idempotency-Key header is required"));
+      }
+      const body = CreateClosureV2BodySchema.parse(request.body);
+      const caller = await closureCaller(request, venueId, isAdmin);
+      const outcome = await closureCommandService.createV2({
+        venueId,
+        caller,
+        body,
+        idempotencyKey: key,
+        now: new Date(),
+        log: request.log,
+      });
+      if (outcome.kind !== "saved") {
+        return sendAvailabilityRefusal(reply, outcome, CLOSURE_REFUSAL_COPY);
+      }
+      return { data: outcome.result };
+    }),
+  });
+
+  registerEndpoint(fastify, availabilityConfigEndpoints.createClosuresV2, {
+    docs: {
+      summary: "Save several V2 date exceptions or blocks in one transaction",
+      operationId: "createClosuresV2",
+      description:
+        "Commits every V2 closure item in order inside one transaction. Requires an `Idempotency-Key` header. Manager only.",
+      tags: ["Availability"],
+      security: [{ bearerAuth: [] }],
+    },
+    preHandler: requireAuth,
+    handler: venueScoped(VENUE_FROM_ID, async (request, reply, { venueId, isAdmin }) => {
+      const key = request.headers["idempotency-key"];
+      if (typeof key !== "string" || key.trim() === "") {
+        return reply
+          .code(400)
+          .send(createProblemDetails(400, "Bad Request", "Idempotency-Key header is required"));
+      }
+      const body = CreateClosuresV2BodySchema.parse(request.body);
+      const caller = await closureCaller(request, venueId, isAdmin);
+      const outcome = await closureCommandService.createManyV2({
+        venueId,
+        caller,
+        body,
+        idempotencyKey: key,
+        now: new Date(),
+        log: request.log,
+      });
+      if (outcome.kind !== "saved") {
+        return sendAvailabilityRefusal(reply, outcome, CLOSURE_REFUSAL_COPY);
+      }
+      return { data: outcome.result };
+    }),
+  });
+
+  registerEndpoint(fastify, availabilityConfigEndpoints.reopenClosureV2, {
+    docs: {
+      summary: "Reopen a V2 date exception or block",
+      operationId: "reopenClosureV2",
+      description:
+        "Soft-deletes a V2 DateException or AvailabilityBlock (or splits a bounded range around `date`), carrying outcomes by date.",
+      tags: ["Availability"],
+      security: [{ bearerAuth: [] }],
+    },
+    preHandler: requireAuth,
+    handler: venueScoped(VENUE_FROM_ID, async (request, reply, { venueId, isAdmin }) => {
+      if (
+        isPatRequest(request) &&
+        !(await closureCommandService.isTablePause(venueId, request.params.ruleId))
+      ) {
+        return forbidTokenChange(reply);
+      }
+      const body = ReopenClosureV2BodySchema.parse(request.body);
+      const caller = await closureCaller(request, venueId, isAdmin);
+      const outcome = await closureCommandService.reopenV2({
+        venueId,
+        ruleId: request.params.ruleId,
+        caller,
+        tellCancelledGuests: body.tellCancelledGuests,
+        seen: body.seen,
+        date: body.date,
         now: new Date(),
         log: request.log,
       });

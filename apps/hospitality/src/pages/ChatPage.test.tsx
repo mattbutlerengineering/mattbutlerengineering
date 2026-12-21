@@ -28,6 +28,22 @@ vi.mock("../hooks/useRefreshingChatStream.js", () => ({
   useRefreshingChatStream: () => vi.fn(),
 }));
 
+const mockOnUndo = vi.fn();
+vi.mock("../hooks/useChatUndo.js", () => ({
+  useChatUndo: () => mockOnUndo,
+}));
+
+vi.mock("../hooks/useChatHandoff.js", () => ({
+  useChatHandoffPanel: () => ({
+    handoffDraft: { recipients: [] },
+    onHandoff: vi.fn(),
+  }),
+}));
+
+vi.mock("../components/chat/OpenHandoffsBanner.js", () => ({
+  OpenHandoffsBanner: () => null,
+}));
+
 vi.mock("@mattbutlerengineering/rialto", () => ({
   StickerPeel: ({ children }: { children: React.ReactNode }) => <span>{children}</span>,
   ChatPanel: ({
@@ -39,6 +55,7 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
     storageKey,
     remote: storedCopy,
     describeTool,
+    onUndo,
   }: {
     standalone?: boolean;
     registry?: object;
@@ -48,6 +65,7 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
     storageKey?: string;
     remote?: unknown;
     describeTool?: (toolName: string) => string;
+    onUndo?: (actionId: string) => Promise<void>;
   }) => (
     <div
       data-testid="chat-panel"
@@ -57,6 +75,7 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
       data-suggestions={JSON.stringify(suggestions)}
       data-storage-key={storageKey}
       data-has-remote={String(storedCopy === remote)}
+      data-has-undo={String(onUndo === mockOnUndo)}
       data-tool-label={describeTool?.("list_today_reservations")}
     >
       Chat Panel
@@ -199,5 +218,15 @@ describe("ChatPage", () => {
       "data-tool-label",
       "Checking reservations"
     );
+  });
+
+  it("wires onUndo to ChatPanel for 1-tap UndoToast (#12940)", () => {
+    render(
+      <MemoryRouter>
+        <ChatPage />
+      </MemoryRouter>
+    );
+
+    expect(screen.getByTestId("chat-panel")).toHaveAttribute("data-has-undo", "true");
   });
 });

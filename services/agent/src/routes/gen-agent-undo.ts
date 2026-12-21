@@ -6,6 +6,7 @@ import { createProblemDetails } from "@mbe/types";
 import { createAgentApiClient } from "./gen-agent.js";
 import type { ApiClient } from "./gen-tool-support.js";
 import { GUESTS_TOLD_REASON, undoWindowOpen } from "./gen-undo-window.js";
+import { defaultUndoTokenStore, type UndoTokenStore } from "../lib/gen-undo-store.js";
 
 /** Same prefix as the chat route, so the ingress already sends it to agent-api. */
 const API_PREFIX = "/api";
@@ -15,16 +16,23 @@ export const UNDO_RATE_LIMIT = { max: 20, timeWindow: "1 minute" } as const;
 /** The API's page-size ceiling; the undoable change is always among the newest. */
 const HISTORY_LIMIT = 100;
 
-const UndoBodySchema = z.object({
-  venueId: z.string().min(1).max(128),
-  changeId: z.string().min(1).max(128),
-});
+const UndoBodySchema = z
+  .object({
+    venueId: z.string().min(1).max(128),
+    changeId: z.string().min(1).max(128).optional(),
+    undoToken: z.string().min(1).max(128).optional(),
+  })
+  .refine((data) => Boolean(data.changeId || data.undoToken), {
+    message: "venueId and changeId (or undoToken) are required.",
+  });
 
 export interface GenAgentUndoOptions {
   /** Test seam: the api-client for the caller's token. */
   readonly createApi?: (token: string) => ApiClient;
   /** Test seam: the clock. */
   readonly now?: () => number;
+  /** Test seam: store for snapshot-backed undo tokens (`update_table_status`, `modify_reservation`). */
+  readonly undoStore?: UndoTokenStore;
 }
 
 const conflict = (reply: FastifyReply, slug: string, title: string, detail: string) =>
@@ -46,7 +54,8 @@ function refuseRevert(reply: FastifyReply, err: unknown) {
   if (status === 403 || status === 404) return notFound(reply);
   if (code === "already-reverted") return alreadyUndone(reply);
   if (code === "guests-notified") return notUndoable(reply, GUESTS_TOLD_REASON);
-  if (code === "superseded" || code === "not-revertable") return supersededReply(reply);
+  if (code === "not-revertable") return notRevertableReply(reply);
+  if (code === "superseded") return supersededReply(reply);
   if (status === 409) {
     return conflict(
       reply,
@@ -66,6 +75,8 @@ const notUndoable = (reply: FastifyReply, detail: string) =>
   conflict(reply, "not-undoable", "Not Undoable", detail);
 const supersededReply = (reply: FastifyReply) =>
   notUndoable(reply, "A newer change was made, so this one can't be undone.");
+const notRevertableReply = (reply: FastifyReply) =>
+  notUndoable(reply, "This change was saved before the schedule fold and can't be undone.");
 
 export const genAgentUndoRoutes: FastifyPluginAsync<GenAgentUndoOptions> = async (
   fastify,
@@ -73,6 +84,7 @@ export const genAgentUndoRoutes: FastifyPluginAsync<GenAgentUndoOptions> = async
 ) => {
   const createApi = options.createApi ?? createAgentApiClient;
   const now = options.now ?? Date.now;
+  const undoStore = options.undoStore ?? defaultUndoTokenStore;
 
   // Per-user cap by hand after requireAuth: a route-level config.rateLimit would
   // run before request.user exists and key on the IP (gotchas-fastify.md).
@@ -110,10 +122,62 @@ export const genAgentUndoRoutes: FastifyPluginAsync<GenAgentUndoOptions> = async
           .code(401)
           .send(createProblemDetails(401, "Unauthorized", "Authentication required."));
       }
-      const { venueId, changeId } = parsed.data;
+      const { venueId } = parsed.data;
+      const changeId = parsed.data.undoToken ?? parsed.data.changeId!;
       // Venue isolation is the caller's own token on every call: the API answers
       // 403/404 for a venue they cannot see, and that is all this route reveals.
       const api = createApi(token);
+
+      // Snapshot-backed undo tokens (`update_table_status`, `modify_reservation`, #12940).
+      const snapshotRecord = undoStore.get(changeId);
+      if (snapshotRecord) {
+        if (snapshotRecord.venueId !== venueId || snapshotRecord.userId !== request.user?.id) {
+          return notFound(reply);
+        }
+        if (snapshotRecord.reverted) return alreadyUndone(reply);
+        if (!undoWindowOpen(snapshotRecord.createdAt, now())) {
+          return conflict(
+            reply,
+            "undo-window-closed",
+            "Undo Window Closed",
+            "The time to undo this change has passed."
+          );
+        }
+        const claimed = undoStore.claimRevert(changeId);
+        if (claimed === "not-found") return notFound(reply);
+        if (claimed === "already-reverted") return alreadyUndone(reply);
+
+        try {
+          const { snapshot } = snapshotRecord;
+          if (snapshot.kind === "table_status") {
+            const table = await api.tables.updateStatus(snapshot.tableId, snapshot.previousStatus);
+            undoStore.completeRevert(changeId);
+            request.log.info(
+              { venueId, changeId, kind: snapshot.kind, tableId: snapshot.tableId },
+              "agent undo"
+            );
+            return { data: { undone: true, kind: snapshot.kind, table } };
+          }
+          const reservation = await api.reservations.update(
+            snapshot.reservationId,
+            snapshot.previous
+          );
+          undoStore.completeRevert(changeId);
+          request.log.info(
+            { venueId, changeId, kind: snapshot.kind, reservationId: snapshot.reservationId },
+            "agent undo"
+          );
+          return { data: { undone: true, kind: snapshot.kind, reservation } };
+        } catch (err) {
+          undoStore.releaseRevert(changeId);
+          request.log.warn(
+            { venueId, changeId, status: problemOf(err).status },
+            "agent undo failed"
+          );
+          return refuseRevert(reply, err);
+        }
+      }
+
       let version: number;
       try {
         const history = await api.availability.listChanges(venueId, { limit: HISTORY_LIMIT });
@@ -129,8 +193,11 @@ export const genAgentUndoRoutes: FastifyPluginAsync<GenAgentUndoOptions> = async
             "The time to undo this change has passed."
           );
         }
-        if (!change.revertible) return supersededReply(reply);
-        version = (await api.availability.getConfig(venueId)).version;
+        if (!change.revertible) {
+          const isPreFoldNewest = history.undoable === null && history.items[0]?.id === changeId;
+          return isPreFoldNewest ? notRevertableReply(reply) : supersededReply(reply);
+        }
+        version = (await api.availability.getConfigV2(venueId)).version;
         const result = await api.availability.revertChange(venueId, changeId, version);
         request.log.info({ venueId, changeId, newChangeId: result.changeId }, "agent undo");
         return { data: result };

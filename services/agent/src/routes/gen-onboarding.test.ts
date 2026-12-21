@@ -46,9 +46,33 @@ vi.mock("../services/session-executor.js", () => ({
   cancelSession: vi.fn(),
   getActiveSessionCount: vi.fn().mockReturnValue(0),
 }));
+const onboardingSpendStore = vi.hoisted(() => new Map<string, number>());
+
 vi.mock("../services/database.js", async () => {
   const { createMockDatabaseService } = await import("@mbe/database/testing");
-  return createMockDatabaseService();
+  return createMockDatabaseService({
+    prisma: {
+      $queryRaw: vi.fn(async (_strings: TemplateStringsArray, userId: string, date: string) => {
+        const val = onboardingSpendStore.get(`${userId}:${date}`);
+        return val === undefined ? [] : [{ cost_micro_usd: BigInt(val) }];
+      }),
+      $executeRaw: vi.fn(
+        async (
+          _strings: TemplateStringsArray,
+          userId: string,
+          date: string,
+          _genDelta: number,
+          _initialCost: number,
+          delta: number
+        ) => {
+          const key = `${userId}:${date}`;
+          const current = onboardingSpendStore.get(key) ?? 0;
+          onboardingSpendStore.set(key, Math.max(0, current + delta));
+          return 1;
+        }
+      ),
+    },
+  });
 });
 vi.mock("../services/orchestrator.js", () => ({ orchestratorService: { decompose: vi.fn() } }));
 vi.mock("@mbe/agent-core", () => ({
@@ -58,18 +82,12 @@ vi.mock("@mbe/agent-core", () => ({
   resolveBudget: vi.fn(),
   resolveModel: vi.fn(),
   routeModelWithReason: vi.fn(),
-  createSanitizedStream: vi.fn((stream: unknown) => stream),
-  GEN_BLOCKED_TOOLS: new Set<string>(),
-  genIsBashCommandBlocked: vi.fn(() => null),
 }));
 
 import { streamText } from "ai";
 import { buildApp } from "../app.js";
 import { failedGenCostMicroUsd } from "../services/gen-spend-ceiling.js";
-import {
-  addOnboardingSpend,
-  resetOnboardingSpendForTests,
-} from "../services/gen-onboarding-ceiling.js";
+import { addOnboardingSpend } from "../services/gen-onboarding-ceiling.js";
 
 async function* iter<T>(items: T[]): AsyncGenerator<T> {
   for (const item of items) yield item;
@@ -98,7 +116,7 @@ describe("POST /api/gen/onboarding", () => {
   });
 
   beforeEach(() => {
-    resetOnboardingSpendForTests();
+    onboardingSpendStore.clear();
   });
 
   afterEach(() => {
@@ -276,7 +294,7 @@ describe("POST /api/gen/onboarding", () => {
   });
 
   it("answers with a form-fallback line, no model call, once the ceiling is hit", async () => {
-    addOnboardingSpend("owner-1", 60_000);
+    await addOnboardingSpend("owner-1", 60_000);
     const res = await app.inject({ method: "POST", url: URL_, payload: body });
     expect(res.statusCode).toBe(200);
     expect(ndjson(res.body)).toEqual([
@@ -287,7 +305,7 @@ describe("POST /api/gen/onboarding", () => {
 
   it("honours GEN_ONBOARDING_CEILING_USD", async () => {
     vi.stubEnv("GEN_ONBOARDING_CEILING_USD", "0.5");
-    addOnboardingSpend("owner-1", 60_000);
+    await addOnboardingSpend("owner-1", 60_000);
     vi.mocked(streamText).mockReturnValueOnce({ fullStream: iter([]) } as never);
     await app.inject({ method: "POST", url: URL_, payload: body });
     expect(streamText).toHaveBeenCalledTimes(1);

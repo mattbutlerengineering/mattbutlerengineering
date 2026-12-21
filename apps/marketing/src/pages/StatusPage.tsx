@@ -6,6 +6,7 @@ import {
   STATUS_SERVICES as SERVICES,
   STATUS_SITES as STATIC_SITES,
   STATUS_SENSOR_REPORT_URL,
+  INDEPENDENT_STATUS_URL,
 } from "../data/status-probes.js";
 import { describeSensorGap } from "../data/ai-health.js";
 import styles from "./StatusPage.module.css";
@@ -159,6 +160,18 @@ export function StatusPage() {
             ? `Last checked: ${new Date(lastRefresh).toLocaleTimeString(undefined, { timeZoneName: "short" })} · Refreshes every 30s`
             : "Checking services…"}
         </Text>
+        <Text className={styles.independentNote}>
+          Hosted on Cloudflare &amp; DigitalOcean — for outage-independent history, see the{" "}
+          <a
+            href={INDEPENDENT_STATUS_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={styles.independentLink}
+          >
+            independent status page
+          </a>
+          .
+        </Text>
       </header>
 
       <section className={styles.section}>
@@ -171,7 +184,7 @@ export function StatusPage() {
                 {service.status === "loading" ? (
                   <Spinner size="sm" />
                 ) : (
-                  <Badge variant={statusVariant(service.status)}>
+                  <Badge variant={statusVariant(service.status)} className={styles.statusBadge}>
                     {statusLabel(service.status)}
                   </Badge>
                 )}
@@ -203,7 +216,9 @@ export function StatusPage() {
                 {site.status === "loading" ? (
                   <Spinner size="sm" />
                 ) : (
-                  <Badge variant={statusVariant(site.status)}>{statusLabel(site.status)}</Badge>
+                  <Badge variant={statusVariant(site.status)} className={styles.statusBadge}>
+                    {statusLabel(site.status)}
+                  </Badge>
                 )}
               </div>
               <Text className={styles.meta}>{latencyLabel(site)}</Text>
@@ -221,7 +236,7 @@ export function StatusPage() {
               {e2eSensor.status === "loading" ? (
                 <Spinner size="sm" />
               ) : (
-                <Badge variant={statusVariant(e2eSensor.status)}>
+                <Badge variant={statusVariant(e2eSensor.status)} className={styles.statusBadge}>
                   {statusLabel(e2eSensor.status)}
                 </Badge>
               )}

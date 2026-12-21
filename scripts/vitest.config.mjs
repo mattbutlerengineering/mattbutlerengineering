@@ -12,6 +12,9 @@ export default defineConfig({
     // Independent static/repo-audit tests: per-file isolation is pure startup
     // overhead (#10788). CI-side A/B decides; revert if flat or worse (ledger #10180).
     isolate: false,
+    // Most slow scripts tests wait on child subprocesses (git/eslint/prettier/turbo),
+    // leaving 4-vCPU runners idle at vitest's default 3 workers (#10009).
+    maxWorkers: 6,
     // This config runs vitest directly, not through turbo's ^build, so fail
     // fast naming any unbuilt workspace dist instead of a bare resolver error
     // (#6840).

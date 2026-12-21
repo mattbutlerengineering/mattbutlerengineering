@@ -7,10 +7,13 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
-    "lint": "eslint src/ e2e/ --cache --cache-strategy content",
-    "typecheck": "tsc --noEmit -p tsconfig.test.json && tsc --noEmit -p tsconfig.e2e.json",
+    "lint": "eslint src/ e2e/ --cache --cache-strategy content --concurrency 2",
+    "typecheck": "node ../../scripts/run-typecheck.mjs tsconfig.test.json tsconfig.e2e.json",
+    "typecheck:build": "tsc -b",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
+    "test:coverage:shard1": "vitest run --coverage --shard=1/2 --coverage.reportsDirectory=coverage/shard-1 --coverage.thresholds.lines=0 --coverage.thresholds.branches=0 --coverage.thresholds.functions=0 --coverage.thresholds.statements=0",
+    "test:coverage:shard2": "vitest run --coverage --shard=2/2 --coverage.reportsDirectory=coverage/shard-2 --coverage.thresholds.lines=0 --coverage.thresholds.branches=0 --coverage.thresholds.functions=0 --coverage.thresholds.statements=0",
     "test:watch": "vitest",
     "test:e2e": "playwright test --config playwright.config.ts",
     "test:journey": "playwright test --config playwright.journey.config.ts",
@@ -29,9 +32,9 @@
       "limit": "500 kB"
     },
     {
-      "name": "Hospitality Startup Runtime (host brand, locales, i18n runtime and the en-US catalog; split out of index-*.js at #12469, preloaded with it; the old query-* chunk folded into index-* in the same reshuffle; 51.2 kB measured locally, limit 53 kB)",
+      "name": "Hospitality Startup Runtime (host brand, locales, i18n runtime and the en-US catalog; split out of index-*.js at #12469, preloaded with it; the old query-* chunk folded into index-* in the same reshuffle; 51.2 kB measured locally, limit 53 kB; raised to 54 kB with deposit policy copy, #12877 slot-alert notify & claim i18n keys, and #12879 NightSummary attribution and LapsingGuests auto win-back i18n keys; raised to 54.5 kB with #12870 SetupIntent card-on-file & PaymentElement i18n keys; raised to 55.5 kB after merging Big Table v2 event/proposal lifecycle copy at #12878; raised to 56 kB with #10483 floorPlan.combinations.* i18n keys; raised to 56.5 kB after #12940 and #12946 i18n keys pushed CI to 56.02 kB, +21 B over 56 kB, #12960; raised to 57.2 kB for #12944 page-specific chat suggestions, ContextChip labels, and PreServiceNudges actions/indicator i18n keys, 56.77 kB brotlied measured locally; raised to 57.7 kB after merging #12944 and #12949 guest concierge i18n keys)",
       "path": "dist/assets/runtime-*.js",
-      "limit": "53 kB"
+      "limit": "57.7 kB"
     },
     {
       "name": "Hospitality App (CSS)",
@@ -39,19 +42,19 @@
       "limit": "150 kB"
     },
     {
-      "name": "Public proposal route (lazy chunk: view plus Accept & pay; crossed the 5 kB coverage floor when the accept flow landed, #11814; ~2.7 kB gzipped, 7.2 kB raw)",
+      "name": "Public proposal route (lazy chunk: view plus Accept & pay; crossed the 5 kB coverage floor when the accept flow landed, #11814; ~2.7 kB gzipped, 7.2 kB raw; 3.12 kB brotlied measured with VenueThemeScope + guest decline flow and post-acceptance summary at #12878, limit raised to 3.5 kB)",
       "path": "dist/assets/ProposalPage-*.js",
-      "limit": "3.2 kB"
+      "limit": "3.5 kB"
     },
     {
-      "name": "Event request detail route (lazy chunk: the page plus the proposal builder; crossed the 5 kB coverage floor when Build proposal was added, #11812; 2.19 kB brotlied measured)",
+      "name": "Event request detail route (lazy chunk: the page plus the proposal builder; crossed the 5 kB coverage floor when Build proposal was added, #11812; 2.19 kB brotlied measured; raised to 4 kB at #12878 for sent proposals list, copy-link, decline dialog, and time-window fields, 3.54 kB measured)",
       "path": "dist/assets/EventRequestDetailPage-*.js",
-      "limit": "2.6 kB"
+      "limit": "4 kB"
     },
     {
-      "name": "Booking Rules route (lazy chunk: the page plus its form-chat adapter; crossed the 5 kB coverage floor when Fill with chat was added, #10858; 2.26 kB brotlied measured)",
+      "name": "Booking Rules route (lazy chunk: the page plus its form-chat adapter; crossed the 5 kB coverage floor when Fill with chat was added, #10858; 2.26 kB brotlied measured; 4.06 kB brotlied measured with currencyMinorUnits + DepositPolicyCard, limit raised to 4.3 kB)",
       "path": "dist/assets/BookingRulesRoute-*.js",
-      "limit": "2.6 kB"
+      "limit": "4.3 kB"
     },
     {
       "name": "Floor Plan Canvas (lazy chunk the booking widget's table map loads on demand, #12527; 7.7 kB brotlied measured)",
@@ -59,14 +62,14 @@
       "limit": "8.2 kB"
     },
     {
-      "name": "Public booking page (lazy chunk: the page plus the opt-in floor-plan peek; crossed the 5 kB coverage floor with the peek, #12538; raised from 3 kB for the venue hero, #12536; 3.57 kB brotlied measured in CI)",
+      "name": "Public booking page (lazy chunk: the page plus the opt-in floor-plan peek; crossed the 5 kB coverage floor with the peek, #12538; raised from 3 kB for the venue hero, #12536; 3.57 kB brotlied measured in CI; raised to 4.5 kB at #12949 for lazy GuestConciergeTrigger pill + BookingWidget prefill hook, 4.24 kB measured locally)",
       "path": "dist/assets/PublicBookingPage-*.js",
-      "limit": "4 kB"
+      "limit": "4.5 kB"
     },
     {
-      "name": "Floor Plan Editor (lazy chunk; raised from 6.8 kB for the chat proposal panel, Apply and Blocked list, #10620; 8.3 kB brotlied measured; raised to 8.7 kB for the seat-tag picker, #12501, 8.5 kB measured)",
+      "name": "Floor Plan Editor (lazy chunk; raised from 6.8 kB for the chat proposal panel, Apply and Blocked list, #10620; 8.3 kB brotlied measured; raised to 8.7 kB for the seat-tag picker, #12501, 8.5 kB measured; raised to 9.1 kB for the table upgrade fee and minimum-spend fields, #12876, 9.01 kB measured; raised to 10.3 kB for TableCombinationsPanel and useTableCombinations, #10483)",
       "path": "dist/assets/FloorPlanEditorPage-*.js",
-      "limit": "8.7 kB"
+      "limit": "10.3 kB"
     },
     {
       "name": "Floor Plan Shared (floor-plan-* incl. any geometry split, lazy chunks; 9.2 kB before the On My Way badge: +0.13 kB for the held-through-ETA status and the badge on the table overlay, 9.33 kB measured; raised to 11 kB at #12383 for the keyboard pick-up focus target and candidate key mapping, 10.84 kB measured)",
@@ -104,9 +107,9 @@
       "limit": "3.4 kB"
     },
     {
-      "name": "Host stand page (read-only live floor plan, waitlist and arrivals panel, minute clock, presence rings; 2.82 kB measured in #12381; 3.97 kB once the seat drag, confirm dialog and optimistic rollback joined it, #12382; 5.69 kB once the Seat at control, keyboard pick-up and arrival Seat joined it, #12383; 6.68 kB once the text-first action, its confirm step, the claim countdown badge and the notify hook joined it, #12384)",
+      "name": "Host stand page (read-only live floor plan, waitlist and arrivals panel, minute clock, presence rings; 2.82 kB measured in #12381; 3.97 kB once the seat drag, confirm dialog and optimistic rollback joined it, #12382; 5.69 kB once the Seat at control, keyboard pick-up and arrival Seat joined it, #12383; 6.68 kB once the text-first action, its confirm step, the claim countdown badge and the notify hook joined it, #12384; 7.14 kB once the suggested-table top-pick/runner-up highlight and party selection joined it, #12760; raised to 9 kB at #12944 for usePublishChatFocus table/waitlist/arrival focus publishing, 8.63 kB brotlied measured locally)",
       "path": "dist/assets/HostStandPage-*.js",
-      "limit": "6.8 kB"
+      "limit": "9 kB"
     },
     {
       "name": "Schedule form parts (shared by the availability drawers, day editor and quick setup)",
@@ -279,6 +282,11 @@
       "limit": "3 kB"
     },
     {
+      "name": "Night summary page (lazy chunk: end-of-service covers/turns/no-shows and channel attribution breakdown, #12879; 5,714 B raw)",
+      "path": "dist/assets/NightSummaryPage-*.js",
+      "limit": "2.6 kB"
+    },
+    {
       "name": "Venue Onboarding (lazy chunk; 9.2 kB (9,198 B) measured at #9475 for the hours and floor plan chat patches and their validators; limit 9.5 kB)",
       "path": "dist/assets/VenueOnboardingPage-*.js",
       "limit": "10.6 kB"
@@ -324,9 +332,9 @@
       "limit": "8 kB"
     },
     {
-      "name": "Copilot context + catalog registry (shared by dashboard drawer and chat page; 19.9 kB at #12472 (19.81 kB measured, over the old 19.8 kB); 19.80 kB (19,803 B) at #12558, 3 B over 19.8 kB, so the limit stays; the sticker registry is bundled in the ResourceChip chunk, not this one; 17.5 kB since #9521 added MasterOverride, ImageUpload and Tree adapters (over 16.5 kB by 204 B in CI), 16.5 kB since #9519 widened it by 5 more, 15.5 kB since #9518 widened it by 4 more, 14.5 kB since #9516 widened the catalog by 5 more components, 13.5 kB after #8455 widened it by 8, 11.24 kB before)",
+      "name": "Copilot context + catalog registry (shared by dashboard drawer and chat page; raised to 23.5 kB at #12944 for useChatScreenContext ContextChip label/screenContext, page-specific chat suggestions, and PreServiceNudgesIndicator, 23.02 kB brotlied measured locally; raised to 23 kB at #12940 for directConfirmStream + useChatUndo hook on top of #12942, 22.57 kB brotlied measured locally; raised to 22 kB at #12942 for OpenHandoffsIndicator + staff name/email resolution and 4-turn thread summary derivation in useChatHandoff, 21.65 kB brotlied measured in CI; 19.9 kB at #12472 (19.81 kB measured, over the old 19.8 kB); 19.80 kB (19,803 B) at #12558, 3 B over 19.8 kB, so the limit stays; raised to 20.5 kB at #12606 for teammate handoff hook + updated ChatPanel catalog schema, 20.31 kB measured locally; the sticker registry is bundled in the ResourceChip chunk, not this one; 17.5 kB since #9521 added MasterOverride, ImageUpload and Tree adapters (over 16.5 kB by 204 B in CI), 16.5 kB since #9519 widened it by 5 more, 15.5 kB since #9518 widened it by 4 more, 14.5 kB since #9516 widened the catalog by 5 more components, 13.5 kB after #8455 widened it by 8, 11.24 kB before)",
       "path": "dist/assets/chat-resource-icon-*.js",
-      "limit": "19.9 kB"
+      "limit": "23.5 kB"
     },
     {
       "name": "Regular week line + superseded schedules (shared by the availability page and the Availability map, hoisted; the bundler names the chunk after superseded-schedules since #8864)",
@@ -357,6 +365,11 @@
       "name": "Resource Chip + stickers (shared lazy chunk; raised from 2.7 kB to 3.7 kB at #12472 for the 12 concept stickers and the concept ids, 3.62 kB measured)",
       "path": "dist/assets/ResourceChip-*.js",
       "limit": "3.7 kB"
+    },
+    {
+      "name": "Events page (lazy chunk: owner Big Table inbox, pipeline revenue summary, and + New Event Inquiry dialog; crossed the 5 kB raw coverage floor at #12878, 2.48 kB brotlied measured)",
+      "path": "dist/assets/EventsPage-*.js",
+      "limit": "3.2 kB"
     }
   ],
   "dependencies": {

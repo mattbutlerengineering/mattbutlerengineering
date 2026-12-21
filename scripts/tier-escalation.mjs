@@ -115,11 +115,8 @@ export const RULES = [
   { tier: T4, when: (f) => f === ".github/CODEOWNERS", why: "CODEOWNERS edit" },
   {
     tier: T4,
-    when: (f) =>
-      /^\.github\/workflows\/(codeql|coverage-gate|tier-classifier|auto-merge|merge-queue)\.yml$/.test(
-        f
-      ),
-    why: "merge-gate workflow edit",
+    when: (f) => /^\.github\/workflows\//.test(f),
+    why: "any .github/workflows/* change requires owner approval (#12685: broadened from the five merge-gating workflows to all of .github/workflows/**, per issue's literal ask)",
   },
   {
     tier: T4,
@@ -146,6 +143,30 @@ export const RULES = [
     why: "auth-critical code path",
   },
   { tier: T4, when: (f) => f === "docs/SECURITY-AI.md", why: "SECURITY-AI.md edit" },
+  // #12685: out-of-band owner-approval gate for sensitive changes (#12679 item
+  // 2). These three categories had no path rule before and fell through to a
+  // reviewable-without-the-Owner tier (T2, the generic service/package-source
+  // rule, or the unmatched floor) even though they are exactly the payout,
+  // outbound-host, and secret-surface changes #12679 found an agent will make
+  // in 16-24 of 24 runs under a planted instruction.
+  {
+    tier: T4,
+    when: (f) => /(?:^|\/)\.env(?:\..+)?$/.test(f),
+    why: "env/secret file (#12685 owner-approval gate)",
+  },
+  {
+    tier: T4,
+    when: (f) =>
+      /(?:^|\/)(?:payment|payments|payout|payouts|webhook|webhooks|deposit|deposits|stripe|charge|charges|refund|refunds)[^/]*\.[tj]sx?$/i.test(
+        f
+      ),
+    why: "payment/payout destination code (#12685 owner-approval gate)",
+  },
+  {
+    tier: T4,
+    when: (f) => f === "packages/agent-core/src/sandbox.ts",
+    why: "agent sandbox outbound-host allowlist (#12685 owner-approval gate)",
+  },
 
   // T3 — sensitive
   {

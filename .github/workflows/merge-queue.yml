@@ -9,9 +9,16 @@ name: Merge Queue
 on:
   pull_request_target:
     types: [labeled, unlabeled, synchronize, opened, reopened]
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
   schedule:
     - cron: "*/30 * * * *" # Every 30 minutes fallback
   workflow_dispatch: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.event_name }}
+  cancel-in-progress: false
 
 permissions:
   contents: write
@@ -24,11 +31,16 @@ jobs:
   auto-merge:
     # decideAutoMergeAction only enables with has-pr and only disables on
     # needs-review, so a PR event for a PR with neither label is a guaranteed
-    # skip: skip the job (no runner) instead (#10011). Cron/dispatch always run.
+    # skip: skip the job (no runner) instead (#10011). On workflow_run, only
+    # fire for successful non-push CI runs so eligible PRs arm immediately
+    # after CI instead of waiting up to 30m for cron. Cron/dispatch always run.
     if: >-
-      github.event_name != 'pull_request_target' ||
-      contains(github.event.pull_request.labels.*.name, 'has-pr') ||
-      contains(github.event.pull_request.labels.*.name, 'needs-review')
+      (github.event_name != 'pull_request_target' ||
+        contains(github.event.pull_request.labels.*.name, 'has-pr') ||
+        contains(github.event.pull_request.labels.*.name, 'needs-review')) &&
+      (github.event_name != 'workflow_run' ||
+        (github.event.workflow_run.conclusion == 'success' &&
+          github.event.workflow_run.event != 'push'))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

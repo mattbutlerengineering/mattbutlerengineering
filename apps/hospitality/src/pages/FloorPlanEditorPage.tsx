@@ -9,11 +9,13 @@ import {
   Skeleton,
   SkeletonGroup,
   Text,
+  Toggle,
 } from "@mattbutlerengineering/rialto";
 import type { CreateTableRequest, FloorMaterial, WallLayout } from "@mbe/types";
 import { AddTableDialog, FloorPlanCanvas } from "../components/floor-plan";
 import { TableDetailsForm } from "../components/floor-plan/TableDetailsForm.js";
 import { WallsPanel } from "../components/floor-plan/WallsPanel.js";
+import { TableCombinationsPanel } from "../components/floor-plan/TableCombinationsPanel.js";
 import { useEditorProposal } from "../components/floor-plan/proposal/useEditorProposal.js";
 import { SectionMaterialPicker } from "../components/floor-plan/SectionMaterialPicker.js";
 import { PlanFloorMaterialPicker } from "../components/floor-plan/PlanFloorMaterialPicker.js";
@@ -116,6 +118,19 @@ function LiveFloorPlanEditorPage() {
       setActionError(null);
       try {
         await sectionMutation.mutateAsync({ venueId, sectionId, data: { floorMaterial } });
+      } catch (err) {
+        setActionError(describeApiError(err, t).detail);
+      }
+    },
+    [venueId, sectionMutation, t]
+  );
+
+  const handleGuestSelectableChange = useCallback(
+    async (sectionId: string, guestSelectable: boolean) => {
+      if (!venueId) return;
+      setActionError(null);
+      try {
+        await sectionMutation.mutateAsync({ venueId, sectionId, data: { guestSelectable } });
       } catch (err) {
         setActionError(describeApiError(err, t).detail);
       }
@@ -458,6 +473,15 @@ function LiveFloorPlanEditorPage() {
                       disabled={sectionMutation.isPending}
                       onChange={(material) => handleMaterialChange(row.id, material)}
                     />
+                    <Toggle
+                      label={t("floorPlan.sections.guestSelectable")}
+                      aria-label={t("floorPlan.sections.guestSelectableFor", { name: row.name })}
+                      checked={row.guestSelectable ?? false}
+                      disabled={sectionMutation.isPending}
+                      onCheckedChange={(checked) =>
+                        void handleGuestSelectableChange(row.id, checked)
+                      }
+                    />
                   </li>
                 ))}
               </ul>
@@ -472,6 +496,8 @@ function LiveFloorPlanEditorPage() {
             planWidth={planWidth}
             planHeight={planHeight}
           />
+
+          {venueId && <TableCombinationsPanel venueId={venueId} tables={tables} />}
 
           {/* Table list */}
           <div className={styles.sidebarBlock}>

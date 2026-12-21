@@ -1,8 +1,17 @@
 import { useState, useCallback, useRef } from "react";
+import {
+  GUEST_NAME_MAX_LENGTH,
+  GUEST_PHONE_MAX_LENGTH,
+  SLOT_ALERT_GUEST_EMAIL_MAX_LENGTH,
+  isValidGuestPhone,
+  type SlotAlertResponse,
+} from "@mbe/types";
 import { Button, Input, Alert, Text, Heading } from "@mattbutlerengineering/rialto";
 import { describeApiError } from "../../lib/describe-api-error.js";
 import { useTranslation } from "react-i18next";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
+import { useNow } from "../../hooks/useNow.js";
+import { venueDate } from "../../utils/service-day.js";
 import type { BookingWidgetApiClient } from "./PaymentStep.js";
 import styles from "./WaitlistJoinView.module.css";
 
@@ -20,20 +29,58 @@ export interface WaitlistJoinViewProps {
   estimatedWaitMinutes?: number;
   venueSlug: string;
   venueId: string;
+  /** Venue IANA timezone so future-date detection matches the venue's calendar day (#12877). */
+  venueTimezone?: string;
   api: BookingWidgetApiClient;
   onJoined: (result: WaitlistJoinedResult) => void;
+  /** Called when a future-date SlotAlert subscription succeeds (#12877). */
+  onSlotAlertCreated?: (result: SlotAlertResponse) => void;
   onBack: () => void;
 }
 
-/**
- * Mirrors the server-side check in
- * services/reservations/src/services/waitlist-notifier.ts's `validatePhone` —
- * at least 7 digits, ignoring formatting characters — so a valid short number
- * the server accepts isn't blocked on the client first.
- */
-function isValidPhone(value: string): boolean {
-  const digits = value.replace(/\D/g, "");
-  return digits.length >= 7;
+const SLOT_ALERT_WINDOWS = [
+  {
+    id: "early",
+    startMin: 17 * 60,
+    endMin: 19 * 60,
+    labelKey: "bookingWidget.slotAlert.windowEarly",
+  },
+  {
+    id: "prime",
+    startMin: 19 * 60,
+    endMin: 21 * 60,
+    labelKey: "bookingWidget.slotAlert.windowPrime",
+  },
+  {
+    id: "late",
+    startMin: 21 * 60,
+    endMin: 23 * 60,
+    labelKey: "bookingWidget.slotAlert.windowLate",
+  },
+  { id: "any", startMin: 17 * 60, endMin: 23 * 60, labelKey: "bookingWidget.slotAlert.windowAny" },
+] as const;
+
+type SlotAlertWindowLabelKey = (typeof SLOT_ALERT_WINDOWS)[number]["labelKey"];
+
+const SIMPLE_EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export function formatSlotAlertWindow(
+  windowStartMin: number,
+  windowEndMin: number,
+  t: (key: SlotAlertWindowLabelKey) => string
+): string {
+  const preset = SLOT_ALERT_WINDOWS.find(
+    (w) => w.startMin === windowStartMin && w.endMin === windowEndMin
+  );
+  if (preset) return t(preset.labelKey);
+  const formatMin = (min: number) => {
+    const h24 = Math.floor(min / 60);
+    const m = min % 60;
+    const suffix = h24 >= 12 ? "PM" : "AM";
+    const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+    return `${h12}:${String(m).padStart(2, "0")} ${suffix}`;
+  };
+  return `${formatMin(windowStartMin)} – ${formatMin(windowEndMin)}`;
 }
 
 export function WaitlistJoinView({
@@ -42,32 +89,62 @@ export function WaitlistJoinView({
   estimatedWaitMinutes,
   venueSlug,
   venueId,
+  venueTimezone,
   api,
   onJoined,
+  onSlotAlertCreated,
   onBack,
 }: WaitlistJoinViewProps) {
   const { t } = useTranslation();
-  const format = useVenueFormat({ ianaTimezone: "", currencyCode: "USD" });
+  const format = useVenueFormat({ ianaTimezone: venueTimezone ?? "", currencyCode: "USD" });
+  const now = useNow();
+  // #12877 P0 fix: future dates must NEVER enroll a guest into tonight's walk-in WaitlistEntry
+  // queue. Switch to date-specific SlotAlert ("Notify me if a table opens") when requestedDate
+  // is after today in the venue's timezone.
+  const isFutureDate = requestedDate > venueDate(now, venueTimezone);
+
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
+  const [email, setEmail] = useState("");
+  const [windowId, setWindowId] = useState<(typeof SLOT_ALERT_WINDOWS)[number]["id"]>("prime");
   const [submitAttempted, setSubmitAttempted] = useState(false);
   const nameRef = useRef<HTMLInputElement>(null);
+  const emailRef = useRef<HTMLInputElement>(null);
   const phoneRef = useRef<HTMLInputElement>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [createdAlert, setCreatedAlert] = useState<SlotAlertResponse | null>(null);
 
-  // Errors show only after a submit attempt, then track the fields live.
+  const formattedDate = format.formatLongDate(requestedDate);
+
+  // Walk-in waitlist validation (today only)
   const nameError =
     submitAttempted && name.trim().length === 0 ? t("bookingWidget.waitlist.nameRequired") : null;
-  const phoneError = !submitAttempted
+  const walkInPhoneError = !submitAttempted
     ? null
     : phone.trim().length === 0
       ? t("bookingWidget.waitlist.phoneRequired")
-      : !isValidPhone(phone)
+      : !isValidGuestPhone(phone)
         ? t("bookingWidget.waitlist.invalidPhone")
         : null;
 
-  const handleSubmit = useCallback(
+  // Future-date SlotAlert validation (email or phone required)
+  const trimmedEmail = email.trim();
+  const trimmedPhone = phone.trim();
+  const hasAnyContact = trimmedEmail.length > 0 || trimmedPhone.length > 0;
+  const alertEmailError = !submitAttempted
+    ? null
+    : !hasAnyContact
+      ? t("bookingWidget.slotAlert.contactRequired")
+      : trimmedEmail.length > 0 && !SIMPLE_EMAIL_RE.test(trimmedEmail)
+        ? t("bookingWidget.slotAlert.invalidEmail")
+        : null;
+  const alertPhoneError =
+    submitAttempted && trimmedPhone.length > 0 && !isValidGuestPhone(trimmedPhone)
+      ? t("bookingWidget.waitlist.invalidPhone")
+      : null;
+
+  const handleWalkInSubmit = useCallback(
     async (e: React.FormEvent) => {
       e.preventDefault();
       setSubmitAttempted(true);
@@ -77,7 +154,7 @@ export function WaitlistJoinView({
         nameRef.current?.focus();
         return;
       }
-      if (!isValidPhone(phone)) {
+      if (!isValidGuestPhone(phone)) {
         phoneRef.current?.focus();
         return;
       }
@@ -100,7 +177,182 @@ export function WaitlistJoinView({
     [name, phone, venueId, venueSlug, partySize, api, onJoined, t]
   );
 
-  const formattedDate = format.formatLongDate(requestedDate);
+  const handleSlotAlertSubmit = useCallback(
+    async (e: React.FormEvent) => {
+      e.preventDefault();
+      setSubmitAttempted(true);
+      setSubmitError(null);
+
+      if (name.trim().length === 0) {
+        nameRef.current?.focus();
+        return;
+      }
+      const cleanEmail = email.trim();
+      const cleanPhone = phone.trim();
+      if (!cleanEmail && !cleanPhone) {
+        emailRef.current?.focus();
+        return;
+      }
+      if (cleanEmail && !SIMPLE_EMAIL_RE.test(cleanEmail)) {
+        emailRef.current?.focus();
+        return;
+      }
+      if (cleanPhone && !isValidGuestPhone(cleanPhone)) {
+        phoneRef.current?.focus();
+        return;
+      }
+
+      const chosenWindow =
+        SLOT_ALERT_WINDOWS.find((w) => w.id === windowId) ?? SLOT_ALERT_WINDOWS[1];
+
+      setIsLoading(true);
+      try {
+        const result = await api.publicVenue.createSlotAlert(venueSlug, {
+          date: requestedDate,
+          windowStartMin: chosenWindow.startMin,
+          windowEndMin: chosenWindow.endMin,
+          partySize,
+          guestName: name.trim(),
+          ...(cleanEmail ? { guestEmail: cleanEmail } : {}),
+          ...(cleanPhone ? { guestPhone: cleanPhone } : {}),
+        });
+        if (onSlotAlertCreated) {
+          onSlotAlertCreated(result);
+        } else {
+          setCreatedAlert(result);
+        }
+      } catch (err) {
+        setSubmitError(describeApiError(err, t).detail);
+      } finally {
+        setIsLoading(false);
+      }
+    },
+    [name, email, phone, windowId, requestedDate, venueSlug, partySize, api, onSlotAlertCreated, t]
+  );
+
+  if (isFutureDate && createdAlert) {
+    const windowLabel = formatSlotAlertWindow(
+      createdAlert.windowStartMin,
+      createdAlert.windowEndMin,
+      t
+    );
+    return (
+      <div className={styles.container}>
+        <div className={styles.noAvailability}>
+          <Heading level={3} size={5} className={styles.noAvailabilityHeading}>
+            {t("bookingWidget.slotAlert.confirmedHeading")}
+          </Heading>
+          <Text className={styles.noAvailabilityDetail}>
+            {t("bookingWidget.slotAlert.confirmedDetail", {
+              date: formattedDate,
+              window: windowLabel,
+            })}
+          </Text>
+        </div>
+        <Button variant="primary" type="button" onClick={onBack}>
+          {t("bookingWidget.slotAlert.browseOtherDates")}
+        </Button>
+      </div>
+    );
+  }
+
+  if (isFutureDate) {
+    return (
+      <div className={styles.container}>
+        <div className={styles.topBar}>
+          <Button variant="ghost" size="sm" onClick={onBack} type="button">
+            {t("bookingWidget.back")}
+          </Button>
+        </div>
+
+        <div className={styles.noAvailability}>
+          <Heading level={3} size={5} className={styles.noAvailabilityHeading}>
+            {t("bookingWidget.slotAlert.heading")}
+          </Heading>
+          <Text className={styles.noAvailabilityDetail}>
+            {t("bookingWidget.waitlist.noTablesDetail", { date: formattedDate, count: partySize })}
+          </Text>
+        </div>
+
+        {submitError && (
+          <Alert variant="error" title={t("bookingWidget.slotAlert.failedTitle")}>
+            {submitError}
+          </Alert>
+        )}
+
+        <form noValidate onSubmit={handleSlotAlertSubmit} className={styles.form}>
+          <Text className={styles.formHeading}>
+            {t("bookingWidget.slotAlert.prompt", { date: formattedDate })}
+          </Text>
+
+          <div className={styles.fieldGroup}>
+            <label htmlFor="slot-alert-window" className={styles.fieldLabel}>
+              {t("bookingWidget.slotAlert.windowLabel")}
+            </label>
+            <select
+              id="slot-alert-window"
+              className={styles.windowSelect}
+              value={windowId}
+              onChange={(e) =>
+                setWindowId(e.target.value as (typeof SLOT_ALERT_WINDOWS)[number]["id"])
+              }
+            >
+              {SLOT_ALERT_WINDOWS.map((option) => (
+                <option key={option.id} value={option.id}>
+                  {t(option.labelKey)}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <Input
+            ref={nameRef}
+            label={t("bookingWidget.waitlist.name")}
+            required
+            error={Boolean(nameError)}
+            hint={nameError ?? undefined}
+            maxLength={GUEST_NAME_MAX_LENGTH}
+            value={name}
+            onChange={(e: React.ChangeEvent<HTMLInputElement>) => setName(e.target.value)}
+            placeholder={t("bookingWidget.waitlist.namePlaceholder")}
+            autoComplete="name"
+          />
+
+          <Input
+            ref={emailRef}
+            label={t("bookingWidget.slotAlert.email")}
+            type="email"
+            autoComplete="email"
+            maxLength={SLOT_ALERT_GUEST_EMAIL_MAX_LENGTH}
+            value={email}
+            onChange={(e: React.ChangeEvent<HTMLInputElement>) => setEmail(e.target.value)}
+            placeholder={t("bookingWidget.slotAlert.emailPlaceholder")}
+            error={Boolean(alertEmailError)}
+            hint={alertEmailError ?? t("bookingWidget.slotAlert.contactHint")}
+          />
+
+          <Input
+            ref={phoneRef}
+            label={t("bookingWidget.slotAlert.phoneOptional")}
+            type="tel"
+            autoComplete="tel"
+            maxLength={GUEST_PHONE_MAX_LENGTH}
+            value={phone}
+            onChange={(e: React.ChangeEvent<HTMLInputElement>) => setPhone(e.target.value)}
+            placeholder={t("bookingWidget.waitlist.phonePlaceholder")}
+            error={Boolean(alertPhoneError)}
+            hint={alertPhoneError ?? undefined}
+          />
+
+          <Button variant="primary" type="submit" disabled={isLoading}>
+            {isLoading
+              ? t("bookingWidget.slotAlert.submitting")
+              : t("bookingWidget.slotAlert.submit")}
+          </Button>
+        </form>
+      </div>
+    );
+  }
 
   return (
     <div className={styles.container}>
@@ -130,7 +382,7 @@ export function WaitlistJoinView({
         </Alert>
       )}
 
-      <form noValidate onSubmit={handleSubmit} className={styles.form}>
+      <form noValidate onSubmit={handleWalkInSubmit} className={styles.form}>
         <Text className={styles.formHeading}>{t("bookingWidget.waitlist.joinPrompt")}</Text>
 
         <Input
@@ -139,6 +391,7 @@ export function WaitlistJoinView({
           required
           error={Boolean(nameError)}
           hint={nameError ?? undefined}
+          maxLength={GUEST_NAME_MAX_LENGTH}
           value={name}
           onChange={(e: React.ChangeEvent<HTMLInputElement>) => setName(e.target.value)}
           placeholder={t("bookingWidget.waitlist.namePlaceholder")}
@@ -151,11 +404,12 @@ export function WaitlistJoinView({
           required
           type="tel"
           autoComplete="tel"
+          maxLength={GUEST_PHONE_MAX_LENGTH}
           value={phone}
           onChange={(e: React.ChangeEvent<HTMLInputElement>) => setPhone(e.target.value)}
           placeholder={t("bookingWidget.waitlist.phonePlaceholder")}
-          error={Boolean(phoneError)}
-          hint={phoneError ?? t("bookingWidget.waitlist.phoneHint")}
+          error={Boolean(walkInPhoneError)}
+          hint={walkInPhoneError ?? t("bookingWidget.waitlist.phoneHint")}
         />
 
         <Button variant="primary" type="submit" disabled={isLoading}>

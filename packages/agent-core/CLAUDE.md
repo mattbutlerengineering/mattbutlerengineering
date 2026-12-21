@@ -47,11 +47,11 @@ SDK sessions that run Bash also run inside the SDK sandbox (`src/sandbox.ts`): c
 
 `routeModel(issue, ctx?)` (`src/model-router.ts`) selects tier based on issue metadata and optional runtime context (first match wins):
 
-| Tier   | When                                                                                                                                                                                               | Model                     |
-| ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
-| haiku  | Title matches `chore(deps):`, `chore(deps-*):`, `fix(security):`, `docs:`, `test:`, `chore(lint):`, or `chore(style):` — **or** the task's resolved source paths are all test/docs files, ≤2 paths | claude-haiku-4-5-20251001 |
-| sonnet | `ci-fix` label; `feature` label with no complexity signal; default when nothing else matches                                                                                                       | claude-sonnet-5           |
-| opus   | `feature` label + complexity keywords (architect, refactor, migration, breaking change, schema change, multi-service) — **or** `feature` label touching >15 source files                           | claude-opus-4-8           |
+| Tier   | When                                                                                                                                                                                               | Model             |
+| ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
+| haiku  | Title matches `chore(deps):`, `chore(deps-*):`, `fix(security):`, `docs:`, `test:`, `chore(lint):`, or `chore(style):` — **or** the task's resolved source paths are all test/docs files, ≤2 paths | claude-haiku-5-5  |
+| sonnet | `ci-fix` label; `feature` label with no complexity signal; default when nothing else matches                                                                                                       | claude-sonnet-5-5 |
+| opus   | `feature` label + complexity keywords (architect, refactor, migration, breaking change, schema change, multi-service) — **or** `feature` label touching >15 source files                           | claude-opus-5-5   |
 
 **Post-processing** (`applyContextAdjustments`, runs after the base tier above): a `haiku` result is escalated to `sonnet` if `ctx.pastFailureTier` shows a prior haiku attempt failed on a similar task; an `opus` result is downgraded to `sonnet` if `ctx.remainingBudgetUsd` is below $0.30.
 

@@ -34,12 +34,16 @@ const tokens = {
 };
 const commandSvc = {
   mayClose: vi.fn(async () => true),
+  mayCloseV2: vi.fn(async () => true),
   create: vi.fn(),
+  createV2: vi.fn(),
   createMany: vi.fn(),
+  createManyV2: vi.fn(),
   reopen: vi.fn(),
+  reopenV2: vi.fn(),
   isTablePause: vi.fn(),
 };
-const impactSvc = { impact: vi.fn() };
+const impactSvc = { impact: vi.fn(), impactV2: vi.fn() };
 const auditSvc = { record: vi.fn(), recordStatus: vi.fn() };
 
 const tablePause = {
@@ -115,8 +119,11 @@ describe("write-scoped token on the closure routes (#9778)", () => {
     auditSvc.record.mockResolvedValue("audit-1");
     auditSvc.recordStatus.mockResolvedValue(undefined);
     commandSvc.mayClose.mockResolvedValue(true);
+    commandSvc.mayCloseV2.mockResolvedValue(true);
     commandSvc.create.mockResolvedValue(SAVED);
+    commandSvc.createV2.mockResolvedValue(SAVED);
     commandSvc.reopen.mockResolvedValue(REOPENED);
+    commandSvc.reopenV2.mockResolvedValue(REOPENED);
   });
 
   afterEach(() => {
@@ -263,5 +270,141 @@ describe("write-scoped token on the closure routes (#9778)", () => {
     expect(commandSvc.create).not.toHaveBeenCalled();
     expect(commandSvc.createMany).not.toHaveBeenCalled();
     expect(commandSvc.reopen).not.toHaveBeenCalled();
+  });
+
+  describe("V2 table pause routes (/availability/v2/closures, ADR-041 Stage 4)", () => {
+    const V2_URL = `${AVAILABILITY_CONFIG_PREFIX}/venue-1/availability/v2/closures`;
+    const tableBlockV2 = {
+      id: "blk-pause",
+      targetKind: "table",
+      tableIds: ["t-patio-1", "t-patio-2"],
+      startsOn: "2026-12-01",
+      endsOn: "2026-12-03",
+      repeatWeekdays: [],
+      excludedDates: [],
+      window: null,
+      source: "manual",
+    };
+
+    it("allows a write-scoped PAT to create a non-windowed, non-repeating table block", async () => {
+      const res = await app.inject({
+        method: "POST",
+        url: V2_URL,
+        headers: WRITER,
+        payload: {
+          expectedVersion: 4,
+          target: { kind: "block", block: tableBlockV2 },
+          decisions: [],
+        },
+      });
+      expect(res.statusCode).toBe(200);
+      expect(commandSvc.createV2).toHaveBeenCalledOnce();
+    });
+
+    it.each([
+      [
+        "a windowed table block",
+        {
+          kind: "block",
+          block: { ...tableBlockV2, window: { version: 1, from: 1080, to: 1200 } },
+        },
+      ],
+      [
+        "a repeating table block",
+        { kind: "block", block: { ...tableBlockV2, repeatWeekdays: [5] } },
+      ],
+      [
+        "a section block",
+        {
+          kind: "block",
+          block: {
+            id: "blk-sec",
+            targetKind: "section",
+            sectionId: "sec-1",
+            startsOn: "2026-12-01",
+            endsOn: "2026-12-01",
+            repeatWeekdays: [],
+            excludedDates: [],
+            source: "manual",
+          },
+        },
+      ],
+      [
+        "a venue block",
+        {
+          kind: "block",
+          block: {
+            id: "blk-v",
+            targetKind: "venue",
+            startsOn: "2026-12-01",
+            endsOn: "2026-12-01",
+            repeatWeekdays: [],
+            excludedDates: [],
+            source: "manual",
+          },
+        },
+      ],
+      [
+        "a channel block",
+        {
+          kind: "block",
+          block: {
+            id: "blk-c",
+            targetKind: "channel",
+            channels: ["online"],
+            startsOn: "2026-12-01",
+            endsOn: "2026-12-01",
+            repeatWeekdays: [],
+            excludedDates: [],
+            source: "manual",
+          },
+        },
+      ],
+      [
+        "a DateException",
+        {
+          kind: "exception",
+          exception: {
+            id: "exc-1",
+            kind: "closed",
+            startsOn: "2026-12-01",
+            endsOn: "2026-12-01",
+            source: "manual",
+          },
+        },
+      ],
+    ])("rejects %s from a write-scoped PAT with 403", async (_label, target) => {
+      const res = await app.inject({
+        method: "POST",
+        url: V2_URL,
+        headers: WRITER,
+        payload: { expectedVersion: 4, target, decisions: [] },
+      });
+      expect(res.statusCode).toBe(403);
+      expect(res.json().type).toBe(READ_ONLY_TYPE);
+      expect(commandSvc.createV2).not.toHaveBeenCalled();
+    });
+
+    it("allows resuming a stored V2 table block and rejects non-table blocks", async () => {
+      commandSvc.isTablePause.mockResolvedValueOnce(true);
+      const ok = await app.inject({
+        method: "DELETE",
+        url: `${V2_URL}/blk-pause`,
+        headers: WRITER,
+        payload: { tellCancelledGuests: false },
+      });
+      expect(ok.statusCode).toBe(200);
+      expect(commandSvc.reopenV2).toHaveBeenCalledOnce();
+
+      commandSvc.isTablePause.mockResolvedValueOnce(false);
+      const denied = await app.inject({
+        method: "DELETE",
+        url: `${V2_URL}/blk-venue`,
+        headers: WRITER,
+        payload: { tellCancelledGuests: false },
+      });
+      expect(denied.statusCode).toBe(403);
+      expect(denied.json().type).toBe(READ_ONLY_TYPE);
+    });
   });
 });

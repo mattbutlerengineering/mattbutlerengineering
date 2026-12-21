@@ -11,7 +11,7 @@ import { PlanFloor } from "./PlanFloor.js";
 import { SectionZone, type SectionZoneData } from "./SectionZone.js";
 import { useSectionLabelTheme } from "./section-label-theme.js";
 import { useFloorTextures } from "../../hooks/useFloorTextures.js";
-import { TableSelectionOverlay } from "./TableSelectionOverlay.js";
+import { TableSelectionOverlay, type FloorPlanTableSuggestion } from "./TableSelectionOverlay.js";
 import { PresenceOverlay } from "./PresenceOverlay.js";
 import {
   CANVAS_WIDTH,
@@ -138,6 +138,8 @@ export interface FloorPlanCanvasProps {
    * their usual meaning. Tab is never handled, so focus cannot get trapped.
    */
   onCandidateKey?: (action: CandidateKeyAction) => void;
+  /** Ranked suggested tables (top pick + runner-up) to highlight on the plan (#12760). */
+  suggestedTables?: readonly FloorPlanTableSuggestion[];
 }
 
 export type CandidateKeyAction = "next" | "prev" | "place" | "cancel";
@@ -175,6 +177,7 @@ export function FloorPlanCanvas({
   onTableDrop,
   focusTableId,
   onCandidateKey,
+  suggestedTables,
 }: FloorPlanCanvasProps) {
   const { t } = useTranslation();
   const instructionsId = useId();
@@ -259,7 +262,7 @@ export function FloorPlanCanvas({
         const { width } = containerRef.current.getBoundingClientRect();
         const aspectRatio = planHeight / planWidth;
         setDimensions({
-          width: width,
+          width,
           height: width * aspectRatio,
         });
         setScale(width / planWidth);
@@ -513,6 +516,7 @@ export function FloorPlanCanvas({
           onSelect={handleSelect}
           tableStatuses={displayStatuses}
           guestSignalBadges={guestSignalBadges}
+          suggestedTables={suggestedTables}
           onTableFocus={onTableFocus}
         />
 

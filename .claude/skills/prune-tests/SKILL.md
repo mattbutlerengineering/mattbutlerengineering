@@ -1,7 +1,9 @@
 ---
 name: prune-tests
 description: Review one test file for practical value and pruning opportunities. Use when the user asks to prune tests, assess test usefulness, find low-value redundancy, reduce internal mocking, or detect out-of-sync tests. Read-only; returns categorized findings with a conservative must-keep group. Invoke with /prune-tests <test file>.
+user-invocable: true
 disable-model-invocation: true
+argument-hint: "<test-file>"
 ---
 
 # Prune Tests

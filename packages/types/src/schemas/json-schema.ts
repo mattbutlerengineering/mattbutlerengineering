@@ -54,7 +54,15 @@ import {
   UpdateMenuItemRequestSchema,
   ReorderMenuRequestSchema,
 } from "./menu.js";
-import { WaitlistJoinResultSchema, WaitlistEstimateSchema } from "./waitlist.js";
+import {
+  WaitlistJoinResultSchema,
+  WaitlistEstimateSchema,
+  TimeWaitlistJoinRequestSchema,
+  TimeWaitlistLeaveRequestSchema,
+  TimeWaitlistClaimRequestSchema,
+  ListTimeWaitlistQuerySchema,
+} from "./waitlist.js";
+import { ClaimSlotAlertRequestSchema, CreateSlotAlertBodySchema } from "./slot-alert.js";
 import { EventRequestBodySchema, EventRequestResultSchema } from "./event-request.js";
 import { ProblemDetailsSchema } from "./api.js";
 import { PaginationSchema } from "./common.js";
@@ -515,3 +523,9 @@ export const publicHoldConfirmBodyJsonSchema = toRequestJsonSchema(PublicHoldCon
 export const publicReservationBodyJsonSchema = toRequestJsonSchema(PublicReservationBodySchema);
 export const publicUnsubscribeQueryJsonSchema = toRequestJsonSchema(PublicUnsubscribeQuerySchema);
 export const publicWaitlistBodyJsonSchema = toRequestJsonSchema(PublicWaitlistBodySchema);
+export const timeWaitlistJoinBodyJsonSchema = toRequestJsonSchema(TimeWaitlistJoinRequestSchema);
+export const timeWaitlistLeaveBodyJsonSchema = toRequestJsonSchema(TimeWaitlistLeaveRequestSchema);
+export const timeWaitlistClaimBodyJsonSchema = toRequestJsonSchema(TimeWaitlistClaimRequestSchema);
+export const listTimeWaitlistQueryJsonSchema = toRequestJsonSchema(ListTimeWaitlistQuerySchema);
+export const createSlotAlertBodyJsonSchema = toRequestJsonSchema(CreateSlotAlertBodySchema);
+export const claimSlotAlertBodyJsonSchema = toRequestJsonSchema(ClaimSlotAlertRequestSchema);

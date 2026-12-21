@@ -1,7 +1,9 @@
-import { projectLegacyOperatingHours } from "@mbe/availability";
+import { randomUUID } from "node:crypto";
+import { addDays, foldV1ToV2, projectLegacyOperatingHours } from "@mbe/availability";
 import type {
   AvailabilityChangeDetail,
   AvailabilityConfig,
+  AvailabilityConfigV2,
   PutAvailabilityConfigBody,
 } from "@mbe/types";
 import type { Prisma } from "../generated/prisma/index.js";
@@ -20,24 +22,43 @@ import type { ActedVia } from "./reservation-events.js";
 import { loadDateRuleIds } from "./date-rule-ids.js";
 import { loadSectionIndex } from "./section-index.js";
 import {
-  conflictIssue,
+  isV2DualWriteEnabled,
+  syncVenueV1ToV2InTransaction,
+} from "./availability-fold-migration.js";
+import { isV2ReadEnabled } from "./availability-snapshot-shared.js";
+import { projectV2ToV1 } from "./availability-project-v2-to-v1.js";
+import {
+  commitSaveV2,
+  getAvailabilityConfigV2,
+  hasV2WriteDelegates,
+  previewAvailabilityConfigV2,
+  saveAvailabilityConfigV2,
+} from "./availability-config-v2.js";
+import {
   detailData,
   futureBookings,
+  refuseStale,
+  toDbDate,
+  type SavedChange,
+  type SaveOutcome,
+  type SavePrepared,
+  type SaveVersion,
+  type StoreClient,
+  type StoreDb,
+} from "./availability-config-shared.js";
+import {
+  conflictIssue,
   getAvailabilityConfig,
   listAvailabilityDays,
   loadConfigState,
   planSave,
   previewAvailabilityConfig,
-  refuseStale,
-  toDbDate,
   writePlan,
   type ConfigState,
-  type SavedChange,
-  type SaveOutcome,
   type SavePlan,
-  type StoreClient,
-  type StoreDb,
 } from "./availability-config.js";
+
+export type { SaveVersion };
 
 /**
  * The one save path of the availability store (docs/features/venue-availability/
@@ -71,18 +92,6 @@ type SaveSource =
 /** What a save commits: the row operations, and how its audit row reads. */
 export type SaveRequest = SaveSource & SaveRequestFields;
 
-/** What a request's `prepare` adds to the audit row once the plan is known. */
-export interface SavePrepared {
-  /** Merged into the audit row's `inverse` (a Tonight change's replay key). */
-  inverseMeta?: Record<string, unknown>;
-  summary?: string;
-  detail?: AvailabilityChangeDetail | null;
-  /** Replaces the plan's affected dates (a one-date reopen links to its day). */
-  range?: { from: string | null; to: string | null };
-  /** Whether guests were told; the column's default when absent. */
-  notifiedGuests?: boolean;
-}
-
 type WritePlan = Extract<SavePlan, { kind: "write" }>;
 
 interface SaveRequestFields {
@@ -113,12 +122,6 @@ interface SaveRequestFields {
   /** Runs in the save transaction once the audit row exists. */
   afterChange?: (tx: StoreDb, changeId: string) => Promise<void>;
 }
-
-/**
- * `{ expected }` is a compare-and-set a stale draft is refused at; `{ current: true }` bumps
- * unconditionally, for a command that takes no `expectedVersion` (ending Tonight, #8121).
- */
-export type SaveVersion = { expected: number } | { current: true };
 
 /** Takes the venue row lock by bumping `availabilityVersion`; answers the version it reached. */
 async function bumpVersion(tx: StoreDb, venueId: string, version: SaveVersion) {
@@ -248,6 +251,12 @@ export async function commitSave(
     where: { id: venueId },
     data: { operatingHours: request.operatingHours ?? projectLegacyOperatingHours(plan.next) },
   });
+  // Feature-flagged dual-write (ADR-041 Stage 3, #12837): mirror post-mutation V1 state
+  // (covering config saves, closures, reopen, tonight, section materialisation, and revert)
+  // into V2 tables in the same transaction. Zero overhead when disabled (default).
+  if (isV2DualWriteEnabled()) {
+    await syncVenueV1ToV2InTransaction(tx, venueId, now, actorId);
+  }
   return { kind: "saved", version, changeId: change.id };
 }
 
@@ -263,17 +272,101 @@ export async function saveAvailabilityConfig(
   client: StoreClient = prisma
 ): Promise<SaveOutcome> {
   const { venueId, actorId, actorName, actedVia, body, now } = input;
-  return inAvailabilityTransaction<SavedChange, SaveOutcome>(client, venueId, (tx) =>
-    commitSave(
-      tx,
-      { venueId, actorId, actorName, actedVia, version: { expected: body.expectedVersion }, now },
-      async () => ({
-        changes: body.changes,
-        scopeConflicts: body.scopeConflicts,
-        kind: "config",
-      })
-    )
+  const outcome = await inAvailabilityTransaction<SavedChange, SaveOutcome>(
+    client,
+    venueId,
+    (tx) => {
+      if (isV2ReadEnabled() && hasV2WriteDelegates(tx)) {
+        return commitSaveV2(
+          tx,
+          {
+            venueId,
+            actorId,
+            actorName,
+            actedVia,
+            version: { expected: body.expectedVersion },
+            now,
+          },
+          async (stateV2) => {
+            const [tables, sections, ruleIds] = await Promise.all([
+              tx.table.findMany({ where: { venueId }, select: { id: true } }),
+              loadSectionIndex(tx, venueId),
+              loadDateRuleIds(tx, venueId),
+            ]);
+            const today = civilDateIn(now, stateV2.timezone);
+            const bookings = await futureBookings(tx, venueId, today, now);
+            const projectedState: ConfigState = {
+              stored: projectV2ToV1(stateV2.stored),
+              effective: projectV2ToV1(stateV2.effective),
+              source: stateV2.source,
+              version: stateV2.version,
+              timezone: stateV2.timezone,
+              operatingHours: stateV2.operatingHours,
+            };
+            const v1Plan = planSave({
+              state: projectedState,
+              body,
+              bookings,
+              tableIds: new Set(tables.map((t) => t.id)),
+              sections,
+              ruleIds,
+              now,
+            });
+            if (v1Plan.kind !== "write") return refuse(v1Plan);
+            const existingWssByKey = new Map(
+              stateV2.stored.weeklyScheduleServices.map((r) => [
+                `${r.weeklyScheduleId}:${r.venueServiceId}:${r.weekday}`,
+                r.id,
+              ])
+            );
+            const foldedRaw = foldV1ToV2(v1Plan.next, {
+              today,
+              horizonEnd: addDays(today, 366),
+              newId: (prefix) => `${prefix}_${randomUUID()}`,
+              nowIso: now.toISOString(),
+            }).config;
+            const folded: AvailabilityConfigV2 = {
+              ...foldedRaw,
+              weeklyScheduleServices: foldedRaw.weeklyScheduleServices.map((r) => {
+                const existingId = existingWssByKey.get(
+                  `${r.weeklyScheduleId}:${r.venueServiceId}:${r.weekday}`
+                );
+                return existingId ? { ...r, id: existingId } : r;
+              }),
+            };
+            return {
+              next: folded,
+              kind: "config",
+              validate: "full",
+              // Stranding was checked above on the exact V1 draft.
+              stranded: "caller",
+            };
+          }
+        );
+      }
+      return commitSave(
+        tx,
+        { venueId, actorId, actorName, actedVia, version: { expected: body.expectedVersion }, now },
+        async () => ({
+          changes: body.changes,
+          scopeConflicts: body.scopeConflicts,
+          kind: "config",
+        })
+      );
+    }
   );
+  // V1 wire adapter compatibility: map V2 table names in id_taken issues back to V1 path names.
+  if (outcome.kind === "invalid") {
+    return {
+      kind: "invalid",
+      issues: outcome.issues.map((issue) =>
+        issue.code === "id_taken" && issue.path.startsWith("weeklySchedules[")
+          ? { ...issue, path: issue.path.replace(/^weeklySchedules\[/, "schedules[") }
+          : issue
+      ),
+    };
+  }
+  return outcome;
 }
 
 /** The store as a domain-service record, for the `buildApp({ services })` seam. */
@@ -282,7 +375,10 @@ export const availabilityConfigService = {
   traceDay: traceAvailabilityDay,
   walkRequest: walkAvailabilityRequest,
   get: getAvailabilityConfig,
+  getV2: getAvailabilityConfigV2,
   listDays: listAvailabilityDays,
   save: saveAvailabilityConfig,
+  saveV2: saveAvailabilityConfigV2,
   preview: previewAvailabilityConfig,
+  previewV2: previewAvailabilityConfigV2,
 };

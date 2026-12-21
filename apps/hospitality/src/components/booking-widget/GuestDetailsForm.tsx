@@ -5,10 +5,22 @@ import {
   GUEST_NAME_MAX_LENGTH,
   GUEST_NOTES_MAX_LENGTH,
   GUEST_PHONE_MAX_LENGTH,
+  isValidGuestPhone,
+  type Occasion,
+  type SeatingPreference,
   type TimeSlot,
   type ReservationHold,
 } from "@mbe/types";
-import { Input, TextArea, Button, Alert, Text, Banner, Badge } from "@mattbutlerengineering/rialto";
+import {
+  Input,
+  Select,
+  TextArea,
+  Button,
+  Alert,
+  Text,
+  Banner,
+  Badge,
+} from "@mattbutlerengineering/rialto";
 import { fieldHintId } from "@mattbutlerengineering/rialto/hooks";
 import { useTranslation } from "react-i18next";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
@@ -22,6 +34,34 @@ export interface GuestDetails {
   email: string;
   phone: string;
   notes: string;
+  occasion?: Occasion;
+  seatingPreference?: SeatingPreference;
+}
+
+const OCCASION_VALUES: readonly Occasion[] = [
+  "none",
+  "birthday",
+  "anniversary",
+  "date_night",
+  "business",
+  "other",
+];
+
+const SEATING_PREFERENCE_VALUES: readonly SeatingPreference[] = [
+  "no_preference",
+  "booth",
+  "patio",
+  "bar",
+  "window",
+  "quiet",
+];
+
+function normalizedOccasion(value: Occasion): Occasion | undefined {
+  return value === "none" ? undefined : value;
+}
+
+function normalizedSeatingPreference(value: SeatingPreference): SeatingPreference | undefined {
+  return value === "no_preference" ? undefined : value;
 }
 
 export interface GuestDetailsFormProps {
@@ -76,17 +116,6 @@ function computeHoldThreshold(hold: ReservationHold): "warning" | "expired" | nu
   return null;
 }
 
-/**
- * Mirrors the server-side check in
- * services/reservations/src/services/waitlist-notifier.ts's `validatePhone` —
- * at least 7 digits, ignoring formatting characters — so a valid short number
- * the server accepts isn't blocked on the client first.
- */
-function isValidPhone(value: string): boolean {
-  const digits = value.replace(/\D/g, "");
-  return digits.length >= 7;
-}
-
 export function GuestDetailsForm({
   slot,
   hold,
@@ -106,6 +135,10 @@ export function GuestDetailsForm({
   const [email, setEmail] = useState(initialDetails?.email ?? "");
   const [phoneInput, setPhoneInput] = useState(initialDetails?.phone ?? "");
   const [notes, setNotes] = useState(initialDetails?.notes ?? "");
+  const [occasion, setOccasion] = useState<Occasion>(initialDetails?.occasion ?? "none");
+  const [seatingPreference, setSeatingPreference] = useState<SeatingPreference>(
+    initialDetails?.seatingPreference ?? "no_preference"
+  );
   const [nameEdited, setNameEdited] = useState(Boolean(initialDetails?.name));
   const [submitAttempted, setSubmitAttempted] = useState(false);
   const [emailBlurred, setEmailBlurred] = useState(false);
@@ -155,9 +188,22 @@ export function GuestDetailsForm({
   // from the latest render's values.
   const notifyDetailsChange = useCallback(
     (patch: Partial<GuestDetails>) => {
-      onDetailsChange?.({ name, email, phone, notes, ...patch });
+      const nextOccasion = "occasion" in patch ? patch.occasion : normalizedOccasion(occasion);
+      const nextSeating =
+        "seatingPreference" in patch
+          ? patch.seatingPreference
+          : normalizedSeatingPreference(seatingPreference);
+      onDetailsChange?.({
+        name,
+        email,
+        phone,
+        notes,
+        ...patch,
+        ...(nextOccasion ? { occasion: nextOccasion } : {}),
+        ...(nextSeating ? { seatingPreference: nextSeating } : {}),
+      });
     },
-    [name, email, phone, notes, onDetailsChange]
+    [name, email, phone, notes, occasion, seatingPreference, onDetailsChange]
   );
 
   const formattedDate = format.formatLongDate(date);
@@ -186,7 +232,7 @@ export function GuestDetailsForm({
       ? t("bookingWidget.details.emailInvalid")
       : undefined;
   // Same timing as the email check above.
-  const phoneMalformed = trimmedPhone.length > 0 && !isValidPhone(trimmedPhone);
+  const phoneMalformed = trimmedPhone.length > 0 && !isValidGuestPhone(trimmedPhone);
   const phoneFormatError = (phoneBlurred || submitAttempted) && phoneMalformed;
 
   const handleSubmit = useCallback(
@@ -205,9 +251,28 @@ export function GuestDetailsForm({
         phoneRef.current?.focus();
         return;
       }
-      onSubmit({ name, email: trimmedEmail, phone: trimmedPhone, notes });
+      const chosenOccasion = normalizedOccasion(occasion);
+      const chosenSeating = normalizedSeatingPreference(seatingPreference);
+      onSubmit({
+        name,
+        email: trimmedEmail,
+        phone: trimmedPhone,
+        notes,
+        ...(chosenOccasion ? { occasion: chosenOccasion } : {}),
+        ...(chosenSeating ? { seatingPreference: chosenSeating } : {}),
+      });
     },
-    [name, trimmedEmail, trimmedPhone, notes, emailMalformed, phoneMalformed, onSubmit]
+    [
+      name,
+      trimmedEmail,
+      trimmedPhone,
+      notes,
+      occasion,
+      seatingPreference,
+      emailMalformed,
+      phoneMalformed,
+      onSubmit,
+    ]
   );
 
   const handleEmailBlur = useCallback(
@@ -342,6 +407,36 @@ export function GuestDetailsForm({
           }}
           onBlur={() => setPhoneBlurred(true)}
           placeholder={t("bookingWidget.details.phonePlaceholder")}
+        />
+
+        <Select
+          label={t("reservations.occasion.label")}
+          showOptional
+          value={occasion}
+          options={OCCASION_VALUES.map((value) => ({
+            value,
+            label: t(`reservations.occasion.${value}`),
+          }))}
+          onChange={(value) => {
+            const next = value as Occasion;
+            setOccasion(next);
+            notifyDetailsChange({ occasion: normalizedOccasion(next) });
+          }}
+        />
+
+        <Select
+          label={t("reservations.seating.label")}
+          showOptional
+          value={seatingPreference}
+          options={SEATING_PREFERENCE_VALUES.map((value) => ({
+            value,
+            label: t(`reservations.seating.${value}`),
+          }))}
+          onChange={(value) => {
+            const next = value as SeatingPreference;
+            setSeatingPreference(next);
+            notifyDetailsChange({ seatingPreference: normalizedSeatingPreference(next) });
+          }}
         />
 
         <TextArea

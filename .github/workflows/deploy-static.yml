@@ -18,6 +18,35 @@ on:
       - "packages/availability/**"
       - "packages/sentry/**"
       - "packages/site-nav/**"
+      # #10009: this workflow builds and deploys; it runs no tests. A push to
+      # main whose only diff is Playwright specs or vitest tests used to start a
+      # runner, rebuild an app and deploy a Worker byte-for-byte the one already
+      # live. Verified against the built output 2026-12-19, not argued: for the
+      # two apps these pushes actually deploy, deleting every file of these
+      # classes and rebuilding leaves `dist/` byte-identical (hospitality 185
+      # e2e + 723 app tests + 330 rialto src tests deleted -> same sha256 over
+      # 290 files; rialto-web the same classes -> same sha256 over 469 files).
+      #
+      # Measured over the 313 push dispatches in the 7 days to 2026-12-19
+      # (6.98 d, 44.9 runs/day): 44 have an app-relevant diff that is entirely
+      # these classes (30 specs, 12 vitest tests, 2 mixed), each billing 5.00
+      # min, so 31.5 billed min/day, spread over the whole window.
+      #
+      # Negations come last because GitHub lets the LAST matching pattern
+      # decide, and both extensions are spelled out because `**.test.ts` does
+      # not match `.test.tsx`. No protection is dropped: `ci.yml` runs
+      # `pnpm turbo run lint typecheck` unconditionally and turbo's typecheck
+      # inputs cover `src/**` and `e2e/**`, while the specs still execute in
+      # `e2e.yml`, `e2e-screenshots.yml`, `rialto-web-e2e.yml` and
+      # `apps-visual.yml` as before. A wider `packages/*/src/**` negation was
+      # measured on the same sample and removes 0 further runs, so it is absent.
+      # Same change as #11546 on `preview-deploy.yml`; pinned by
+      # scripts/__tests__/deploy-static-trigger-paths.test.mjs.
+      - "!apps/**/e2e/**"
+      - "!apps/**/*.test.ts"
+      - "!apps/**/*.test.tsx"
+      - "!packages/rialto/src/**/*.test.ts"
+      - "!packages/rialto/src/**/*.test.tsx"
   workflow_dispatch:
 
 concurrency:

@@ -7,8 +7,10 @@
  * every cycle (#10758).
  *
  * A `ready` issue is non-actionable when it carries `tracking` or
- * `deferred`, or when its body states a precondition that has not been met
- * yet ("Not started; needs the Owner's go before it is labelled `ready`").
+ * `deferred`, when its body states an unmet precondition ("Not started;
+ * needs the Owner's go before it is labelled `ready`"), or when its body
+ * marks it as an undecomposed proposal needing decomposition or open
+ * questions answered before any build (#12798).
  *
  * Usage:
  *   node scripts/filter-actionable-ready.mjs check
@@ -24,10 +26,38 @@ const NON_ACTIONABLE_LABELS = ["tracking", "deferred"];
 /** "... needs the Owner's go ..." (e.g. "Not started; needs the Owner's go before it is labelled `ready`"). */
 const PRECONDITION_RE = /needs the owner'?s go/i;
 
+/** Decompose prerequisite phrase on a single line (e.g. "Decompose after the open decisions are answered"). */
+const DECOMPOSE_PREREQUISITE_RE = /\bdecompose\b[^\r\n]*\b(?:after|once|first)\b/i;
+
+/** Markdown heading starting a "Done when" section (any `#` level, case-insensitive). */
+const DONE_WHEN_HEADING_RE = /^(#{1,6})\s+done\s+when\b/im;
+
+/** Matches "decompose" inside a `## Done when` section (#10620, #12798). */
+const DECOMPOSE_WORD_RE = /\bdecompose\b/i;
+
+/** Markdown heading flagging open questions that block any build (#12760, #12798). */
+const OPEN_QUESTIONS_BEFORE_BUILD_RE = /^#{1,6}\s+open\s+questions\s+before\s+any\s+build\b/im;
+
 /** True if `issue` carries `labelName` (supports `["x"]` or `[{name:"x"}]`). */
 function hasLabel(issue, labelName) {
   const labels = issue?.labels ?? [];
   return labels.some((label) => (typeof label === "string" ? label : label?.name) === labelName);
+}
+
+/** True if `body` has a `Done when` markdown section that mentions `decompose`. */
+function hasDoneWhenDecompose(body) {
+  const match = DONE_WHEN_HEADING_RE.exec(body);
+  if (!match) return false;
+  const level = match[1].length;
+  const lines = body.slice(match.index + match[0].length).split(/\r?\n/);
+  for (const [index, line] of lines.entries()) {
+    if (index > 0) {
+      const heading = /^(#{1,6})\s+/.exec(line);
+      if (heading && heading[1].length <= level) break;
+    }
+    if (DECOMPOSE_WORD_RE.test(line)) return true;
+  }
+  return false;
 }
 
 /**
@@ -41,8 +71,16 @@ export function nonActionableReason(issue) {
   for (const labelName of NON_ACTIONABLE_LABELS) {
     if (hasLabel(issue, labelName)) return `carries '${labelName}' label`;
   }
-  if (typeof issue?.body === "string" && PRECONDITION_RE.test(issue.body)) {
-    return "body states an unmet precondition";
+  if (typeof issue?.body === "string") {
+    if (PRECONDITION_RE.test(issue.body)) {
+      return "body states an unmet precondition";
+    }
+    if (DECOMPOSE_PREREQUISITE_RE.test(issue.body) || hasDoneWhenDecompose(issue.body)) {
+      return "body requires decomposition before implementation";
+    }
+    if (OPEN_QUESTIONS_BEFORE_BUILD_RE.test(issue.body)) {
+      return "body has open questions before any build";
+    }
   }
   return null;
 }

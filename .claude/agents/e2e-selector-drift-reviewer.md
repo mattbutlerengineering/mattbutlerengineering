@@ -2,6 +2,7 @@
 name: e2e-selector-drift-reviewer
 description: "Reviews Playwright E2E specs for flake CI can't catch: strict-mode selector collisions, volatile-text locators, stateful-mock gaps. Use when spec files under `apps/*/e2e/**` (e.g. `apps/hospitality/e2e/*.spec.ts`) are added or modified."
 tools: Read, Grep, Glob, Bash
+model: haiku
 ---
 
 ## Background

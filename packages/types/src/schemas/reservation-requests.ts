@@ -16,12 +16,24 @@
  * - Querystring params keep their previous `type: "string"` (routes coerce),
  *   so no behavioural change.
  */
+import { experiencesSchema } from "../golden-hour.js";
 import { z } from "zod";
 
-import { OccasionSchema, SeatingPreferenceSchema, ReservationStatusSchema } from "./reservation.js";
+import {
+  OccasionSchema,
+  SeatingPreferenceSchema,
+  ReservationStatusSchema,
+  ReservationSourceSchema,
+  PublicReservationSourceSchema,
+} from "./reservation.js";
 import { TableStatusSchema, TableShapeMetadataSchema, TableFeaturesSchema } from "./floor-plan.js";
 import { FloorMaterialSchema } from "./floor-plan-section.js";
-import { VenueProfileSchema, VenueThemeSchema } from "./venue.js";
+import {
+  BookingExperiencesSchema,
+  DepositTypeSchema,
+  VenueProfileSchema,
+  VenueThemeSchema,
+} from "./venue.js";
 import { ServiceDateSchema } from "./availability-config.js";
 
 /** Arbitrary JSON object payload (derives to a bare `{ type: "object" }`). */
@@ -37,9 +49,16 @@ const JsonObjectSchema = z.record(z.string(), z.unknown());
  */
 export const TONIGHT_NOTE_MAX_LENGTH = 200;
 
+/** Upper bound on deposit amount in minor units (safely within Postgres INT4). */
+export const MAX_DEPOSIT_AMOUNT_CENTS = 100_000_000;
+
 const VenueSettingsBodySchema = z.looseObject({
+  goldenHourExperiences: experiencesSchema.optional(),
   profile: VenueProfileSchema.optional(),
   theme: VenueThemeSchema.optional(),
+  autoWinBackEnabled: z.boolean().optional(),
+  guestBotEnabled: z.boolean().optional(),
+  experiences: BookingExperiencesSchema.optional(),
   tonightNote: z
     .string()
     .max(
@@ -107,6 +126,11 @@ export const CreateReservationBodySchema = z
     endTime: z.iso.datetime({ offset: true }).describe("End time (ISO 8601)"),
     partySize: z.number().int().min(1).describe("Number of guests"),
     tableId: z.string().describe("ID of the table to reserve"),
+    combinationId: z
+      .string()
+      .min(1)
+      .describe("Optional joinable table combination ID (#10483)")
+      .optional(),
     notes: z.string().describe("Special requests or notes").optional(),
     guestName: z.string().describe("Guest name (for unauthenticated reservations)").optional(),
     guestEmail: z.email().describe("Guest email (for unauthenticated reservations)").optional(),
@@ -117,6 +141,7 @@ export const CreateReservationBodySchema = z
       .describe("ID of an existing guest at this venue to link the reservation to")
       .optional(),
     venueId: z.string().describe("ID of the venue for this reservation").optional(),
+    source: ReservationSourceSchema.describe("Booking channel attribution").optional(),
     occasion: OccasionSchema.describe("Occasion for the reservation").optional(),
     seatingPreference: SeatingPreferenceSchema.describe("Guest seating preference").optional(),
     override: StaffOverrideSchema.optional(),
@@ -130,6 +155,12 @@ export const UpdateReservationBodySchema = z
     endTime: z.iso.datetime({ offset: true }).describe("New end time").optional(),
     partySize: z.number().int().min(1).describe("New party size").optional(),
     tableId: z.string().describe("New table ID").optional(),
+    combinationId: z
+      .string()
+      .min(1)
+      .nullable()
+      .describe("Optional joinable table combination ID (#10483), or null to clear")
+      .optional(),
     status: ReservationStatusSchema.describe("New status").optional(),
     notes: z.string().describe("Updated notes").optional(),
     cancellationReason: z
@@ -313,10 +344,18 @@ export const CreateHoldBodySchema = z.object({
   venueId: z.string().describe("Venue ID"),
   date: z.iso.date().describe("Reservation date (YYYY-MM-DD)"),
   time: z.iso.datetime({ offset: true }).describe("Start time in ISO 8601 format"),
-  partySize: z.number().int().min(1).max(20).describe("Number of guests"),
+  // Must track the same venue-configurable ceiling as the sibling PublicHoldBodySchema
+  // (#10510, booking-rules.ts LIMITS.largestParty, up to 100): a lower cap here 400s a staff
+  // dashboard or API caller creating a hold for a party size the venue itself allows.
+  partySize: z.number().int().min(1).max(100).describe("Number of guests"),
   tableId: z
     .string()
     .describe("Optional specific table to hold. If not provided, best available table is assigned.")
+    .optional(),
+  combinationId: z
+    .string()
+    .min(1)
+    .describe("Optional joinable table combination ID to hold (#10483).")
     .optional(),
   holdDurationMinutes: z
     .number()
@@ -375,6 +414,22 @@ export const CreateTableBodySchema = z
     floorPlanId: z.string().describe("Floor plan to place the table on").optional(),
     shapeMetadata: TableShapeMetadataSchema.describe("Canvas shape and position").optional(),
     features: TableFeaturesSchema.describe("Seat tags (window, booth, ...)").optional(),
+    upgradeFeeCents: z
+      .number()
+      .int()
+      .min(0)
+      .max(2_147_483_647)
+      .nullable()
+      .describe("Optional seat-selection upgrade fee in cents, or null for free")
+      .optional(),
+    minimumSpendCents: z
+      .number()
+      .int()
+      .min(0)
+      .max(2_147_483_647)
+      .nullable()
+      .describe("Optional minimum-spend guarantee in cents, or null for none")
+      .optional(),
   })
   .describe("Table creation payload");
 
@@ -410,12 +465,29 @@ export const UpdateTableBodySchema = z
       .describe("Canvas shape/position, or null to clear")
       .optional(),
     features: TableFeaturesSchema.describe("Seat tags; replaces the current set").optional(),
+    upgradeFeeCents: z
+      .number()
+      .int()
+      .min(0)
+      .max(2_147_483_647)
+      .nullable()
+      .describe("Optional seat-selection upgrade fee in cents, or null to clear")
+      .optional(),
+    minimumSpendCents: z
+      .number()
+      .int()
+      .min(0)
+      .max(2_147_483_647)
+      .nullable()
+      .describe("Optional minimum-spend guarantee in cents, or null to clear")
+      .optional(),
   })
   .describe("Fields to update");
 
 export const UpdateTableStatusBodySchema = z
   .object({
     status: TableStatusSchema.describe("New table status"),
+    reservationId: z.string().min(1).optional(),
   })
   .describe("Table status update payload");
 
@@ -476,6 +548,34 @@ export const UpdateVenueBodySchema = z
     operatingHours: JsonObjectSchema.nullable().optional(),
     settings: VenueSettingsBodySchema.nullable().optional(),
     guestTableChoice: z.boolean().optional(),
+    autoWinBackEnabled: z.boolean().optional(),
+    guestBotEnabled: z.boolean().optional(),
+    depositEnabled: z.boolean().optional(),
+    depositType: DepositTypeSchema.nullable().optional(),
+    depositAmountCents: z.number().int().min(0).max(MAX_DEPOSIT_AMOUNT_CENTS).nullable().optional(),
+    freeCancellationHours: z.number().int().min(0).max(168).nullable().optional(),
+    lateCancellationFeePercent: z.number().int().min(0).max(100).nullable().optional(),
+    noShowFeePercent: z.number().int().min(0).max(100).nullable().optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.depositEnabled === true && data.depositType === null) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["depositType"],
+        message: "Deposit type is required when deposits are enabled",
+      });
+    }
+    if (
+      data.depositEnabled === true &&
+      data.depositAmountCents !== undefined &&
+      (data.depositAmountCents === null || data.depositAmountCents < 100)
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["depositAmountCents"],
+        message: "Deposit amount must be at least 100 cents when deposits are enabled",
+      });
+    }
   })
   .describe("Fields to update");
 
@@ -494,6 +594,7 @@ export const ListWaitlistQuerySchema = z.object({
 
 // ── Public booking widget (routes/public-*.ts) ────────────────
 export const PublicAvailabilityQuerySchema = z.object({
+  experienceId: z.string().min(1).max(64).optional(),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   partySize: z.string(),
   /** The wall-clock time the guest asked for (HH:mm). Only the no-slot ledger reads it. */
@@ -501,6 +602,8 @@ export const PublicAvailabilityQuerySchema = z.object({
     .string()
     .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
     .optional(),
+  /** Preferred guest-selectable section on the active floor plan (#10485). */
+  sectionId: z.string().min(1).optional(),
 });
 
 /** Guest table map (#12503): `time` is the slot's ISO start, exactly as the availability route lists it. */
@@ -520,6 +623,8 @@ export const PublicGuestRecognitionQuerySchema = z.object({
 });
 
 export const PublicHoldBodySchema = z.object({
+  experienceId: z.string().min(1).max(64).optional(),
+  acceptedDeparture: z.string().min(1).optional(),
   date: ServiceDateSchema,
   startTime: z.string().min(1),
   // Optional because the hold's end is always derived server-side from the
@@ -536,6 +641,8 @@ export const PublicHoldBodySchema = z.object({
   partySize: z.number().int().min(1).max(100),
   // A guest-chosen table (Choose Your Table). Omitted, the hold auto-picks as before.
   tableId: z.string().min(1).optional(),
+  // A guest-chosen section on the active floor plan (#10485).
+  sectionId: z.string().min(1).optional(),
 });
 
 /**
@@ -565,10 +672,16 @@ export const GUEST_PHONE_MAX_LENGTH = 32;
  */
 export const GUEST_NOTES_MAX_LENGTH = 500;
 
+/**
+ * Names what the deposit is for: a live `holdId` (the deposit is taken before the booking
+ * confirms, ADR-040) or an existing `reservationId` (legacy order). The route requires exactly one.
+ */
 export const PublicDepositBodySchema = z.object({
-  reservationId: z.string().min(1),
+  reservationId: z.string().min(1).optional(),
+  holdId: z.string().min(1).optional(),
   guestEmail: z.email().max(GUEST_EMAIL_MAX_LENGTH).optional(),
   guestName: z.string().max(GUEST_NAME_MAX_LENGTH).optional(),
+  guestPhone: z.string().max(GUEST_PHONE_MAX_LENGTH).optional(),
 });
 
 /**
@@ -587,6 +700,8 @@ export const PublicHoldConfirmBodySchema = z.object({
   seatingPreference: SeatingPreferenceSchema.describe("Guest seating preference").optional(),
   /** The booking widget's locale tag; stored as the language of the guest's later notices. Unsupported tags read as en-US. */
   locale: z.string().max(35).optional(),
+  /** Booking channel attribution from ?src= / ?source= (#12879); restricted to public channels. */
+  source: PublicReservationSourceSchema.optional(),
 });
 
 export const PublicReservationBodySchema = z.object({
@@ -597,6 +712,8 @@ export const PublicReservationBodySchema = z.object({
   specialRequests: z.string().max(500).optional(),
   /** The booking widget's locale tag; stored as the language of the guest's later notices. Unsupported tags read as en-US. */
   locale: z.string().max(35).optional(),
+  /** Booking channel attribution from ?src= / ?source= (#12879); restricted to public channels. */
+  source: PublicReservationSourceSchema.optional(),
 });
 
 export const ModifyReservationBodySchema = z

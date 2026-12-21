@@ -39,7 +39,13 @@ describe("PublicAvailabilityResponseSchema", () => {
   it("derives a response JSON schema that lists every field, so none is stripped", () => {
     const props = (publicAvailabilityResponseJsonSchema as { properties: Record<string, unknown> })
       .properties;
-    expect(Object.keys(props).sort()).toEqual(["bookingPaused", "closure", "data"]);
+    expect(Object.keys(props).sort()).toEqual([
+      "bookingPaused",
+      "closure",
+      "data",
+      "offers",
+      "waitlistTimes",
+    ]);
   });
 });
 

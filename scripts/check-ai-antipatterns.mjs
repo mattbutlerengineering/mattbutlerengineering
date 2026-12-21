@@ -24,7 +24,7 @@ import { read, write, resolvePath } from "./metrics-store.mjs";
 const BASELINE_PATH = resolvePath("ai-antipattern-baselines", { root: process.cwd() });
 
 /** File extensions to scan. */
-const SCAN_EXTENSIONS = new Set([".ts", ".tsx", ".js", ".mjs", ".cjs"]);
+export const SCAN_EXTENSIONS = new Set([".ts", ".tsx", ".js", ".mjs", ".cjs"]);
 
 /**
  * Descriptions for each pattern — stored in the baseline JSON for humans.
@@ -42,7 +42,52 @@ const PATTERN_DESCRIPTIONS = {
   unusedParams: "Function parameters that look unused (not prefixed with _)",
   mockShapeMismatch:
     "Test mocks using .mockResolvedValue({}) or .mockReturnValue({}) with empty objects (likely missing required fields)",
+  handRegisteredRoutes:
+    "Hand-registered Fastify routes (fastify/app/instance/server .get/.post/.put/.patch/.delete/.route) outside registerEndpoint; excludes documented raw/transport exceptions (webhooks, MCP, SSE)",
 };
+
+/**
+ * Documented pure raw/transport route files intentionally registered directly
+ * on Fastify rather than through `registerEndpoint`:
+ * - HMAC raw-body webhook receivers (`stripe-webhook.ts`, `webhooks.ts`, `remediation.ts`)
+ * - MCP HTTP SDK transport using `reply.hijack()` (`mcp.ts`)
+ * - SSE stream (`session-events.ts`)
+ *
+ * `services/reservations/src/routes/events.ts` stays counted because it also
+ * defines REST `POST /presence` alongside its SSE `GET /stream` handler.
+ */
+const RAW_TRANSPORT_ROUTE_FILES = new Set([
+  "services/reservations/src/routes/stripe-webhook.ts",
+  "services/agent/src/routes/webhooks.ts",
+  "services/agent/src/routes/remediation.ts",
+  "services/agent/src/routes/mcp.ts",
+  "services/agent/src/routes/session-events.ts",
+]);
+
+const HAND_REGISTERED_ROUTE_RE =
+  /\b(?:fastify|app|instance|server)\.(?:get|post|put|patch|delete|route)\s*(?:<|\()/g;
+
+const JS_COMMENT_OR_STRING_RE =
+  /"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`|\/\*[\s\S]*?\*\/|\/\/[^\n]*/g;
+
+function stripCommentsPreservingOffsets(content) {
+  return content.replace(JS_COMMENT_OR_STRING_RE, (token) => {
+    if (token.startsWith("/*") || token.startsWith("//")) {
+      return token.replace(/[^\n]/g, " ");
+    }
+    return token;
+  });
+}
+
+function isServiceRouteSourceFile(filePath) {
+  const normalized = filePath.replace(/\\/g, "/");
+  if (!/(?:^|\/)services\/[^/]+\/src\/.+\.ts$/.test(normalized)) return false;
+  if (isTestFile(normalized)) return false;
+  for (const exempt of RAW_TRANSPORT_ROUTE_FILES) {
+    if (normalized === exempt || normalized.endsWith(`/${exempt}`)) return false;
+  }
+  return true;
+}
 
 /**
  * Walk a directory tree, yielding absolute file paths that match SCAN_EXTENSIONS.
@@ -457,6 +502,18 @@ const SCANNERS = {
       cache
     );
   },
+
+  handRegisteredRoutes(files, cache) {
+    const found = [];
+    for (const f of files.filter(isServiceRouteSourceFile)) {
+      const content = readCached(f, cache);
+      const stripped = stripCommentsPreservingOffsets(content);
+      for (const m of stripped.matchAll(HAND_REGISTERED_ROUTE_RE)) {
+        found.push(occurrenceAt(f, content, m.index));
+      }
+    }
+    return found;
+  },
 };
 
 /** Valid pattern names, in report order. */
@@ -491,6 +548,23 @@ export function scanOccurrences(root) {
   const cache = new Map();
   return Object.fromEntries(
     Object.entries(SCANNERS).map(([name, scan]) => [name, scan(files, cache)])
+  );
+}
+
+/**
+ * Scan all patterns over an in-memory map of `{ filePath -> content }`.
+ * Used by staged-delta pre-commit checks so HEAD vs. index content can be
+ * scored with the exact same scanners without touching the filesystem or
+ * adding git calls to this blobless-CI script.
+ *
+ * @param {Map<string, string>} contentMap
+ * @returns {Record<string, number>}
+ */
+export function scanContents(contentMap) {
+  const files = [...contentMap.keys()];
+  const cache = new Map(contentMap);
+  return Object.fromEntries(
+    Object.entries(SCANNERS).map(([name, scan]) => [name, scan(files, cache).length])
   );
 }
 

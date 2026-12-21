@@ -27,6 +27,8 @@ export interface PrismaTableRow {
   floorPlanId: string | null;
   sectionId?: string | null;
   features?: string[];
+  upgradeFeeCents?: number | null;
+  minimumSpendCents?: number | null;
   shapeMetadata: unknown;
   createdAt: Date;
   updatedAt: Date;
@@ -59,8 +61,13 @@ export interface PrismaReservationRow {
   overrideReason?: string | null;
   /** The host the guest booked on (#7892); selected rows predating the column omit it. */
   originHost?: string | null;
+  /** Booking channel attribution (#12879); selected rows predating the column omit it. */
+  source?: string | null;
   tableId: string;
   table?: PrismaTableRow | null;
+  combinationId?: string | null;
+  combination?: { members: { tableId: string }[] } | null;
+  preferredSectionId?: string | null;
   guest?: {
     visitCount: number;
     communicationPreference: string | null;
@@ -88,6 +95,8 @@ export function toTable(row: PrismaTableRow): Table {
     floorPlanId: row.floorPlanId,
     sectionId: row.sectionId ?? null,
     features: (row.features ?? []) as TableFeature[],
+    upgradeFeeCents: row.upgradeFeeCents ?? null,
+    minimumSpendCents: row.minimumSpendCents ?? null,
     shapeMetadata: row.shapeMetadata as TableShapeMetadata | null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
@@ -158,8 +167,14 @@ export function toReservation(row: PrismaReservationRow): Reservation {
     userId: row.userId,
     overrideReason: row.overrideReason ?? null,
     originHost: row.originHost ?? null,
+    source: (row.source as Reservation["source"]) ?? null,
     tableId: row.tableId,
     table: row.table ? toTable(row.table) : undefined,
+    ...(row.combinationId !== undefined ? { combinationId: row.combinationId } : {}),
+    ...(row.combination?.members.length
+      ? { combinedTableIds: row.combination.members.map((m) => m.tableId) }
+      : {}),
+    ...(row.preferredSectionId !== undefined ? { preferredSectionId: row.preferredSectionId } : {}),
     guest: row.guest ?? null,
     inviteRsvp: toInviteRsvp(row),
     venueId: row.venueId,

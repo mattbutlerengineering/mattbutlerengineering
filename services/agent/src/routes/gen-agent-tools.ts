@@ -4,7 +4,12 @@ import { z } from "zod";
 import type { FastifyBaseLogger } from "fastify";
 import { estimateDuration } from "@mbe/availability";
 import { createConversationTools } from "./gen-agent-conversation-tools.js";
+import { createMemoryTools } from "./gen-agent-memory-tools.js";
+import { createKnowledgeTools } from "./gen-agent-knowledge-tools.js";
+import type { AgentMemoryRepository } from "../services/agent-memory-repository.js";
+import type { VenueKnowledgeRepository } from "../services/venue-knowledge.js";
 import { GEN_READ_TOOL_NAMES, GEN_WRITE_TOOL_NAMES } from "./gen-runner.js";
+import { isWriteToolAllowed, type AutonomySettingsMap } from "../services/agent-autonomy-policy.js";
 
 const GEN_WRITE_TOOLS: ReadonlySet<string> = new Set(GEN_WRITE_TOOL_NAMES);
 const GEN_READ_TOOLS: ReadonlySet<string> = new Set(GEN_READ_TOOL_NAMES);
@@ -46,7 +51,9 @@ import {
   type Refusal,
 } from "./gen-tool-support.js";
 import { runWrite } from "./gen-write-outcome.js";
-import { withUndoReport, type UndoSource } from "./gen-undo-window.js";
+import { withUndoReport, withUndoSnapshot, type UndoSource } from "./gen-undo-window.js";
+import type { UndoTokenStore } from "../lib/gen-undo-store.js";
+import type { TableStatus } from "@mbe/types";
 import type { RunOnce } from "./gen-confirmed-runs.js";
 
 export { todayIn } from "./gen-tool-support.js";
@@ -73,6 +80,29 @@ export interface CreateAgentToolsOptions {
   readonly locale?: string | undefined;
   /** The floor plan open in the editor, which floor plan proposals are made against. */
   readonly floorPlanId?: string | undefined;
+  /** When true, memory-saving tools refuse writes (#12055). */
+  readonly incognito?: boolean | undefined;
+  /** Test seam for memory tool persistence. */
+  readonly memoryRepository?: AgentMemoryRepository | undefined;
+  /** Test seam for venue knowledge search persistence (#12946). */
+  readonly knowledgeRepository?: VenueKnowledgeRepository | undefined;
+  /** Per-task autonomy policy enforced fail-closed in gateWriteTools (#12056). */
+  readonly autonomy?: AutonomySettingsMap | undefined;
+  /** Test seam for snapshot-backed undo token storage (#12940). */
+  readonly undoStore?: UndoTokenStore | undefined;
+}
+
+const VALID_TABLE_STATUSES: ReadonlySet<string> = new Set([
+  "AVAILABLE",
+  "OCCUPIED",
+  "DIRTY",
+  "READY",
+]);
+
+function asTableStatus(value: unknown): TableStatus | undefined {
+  return typeof value === "string" && VALID_TABLE_STATUSES.has(value)
+    ? (value as TableStatus)
+    : undefined;
 }
 
 /** The reservations API's page-size ceiling. */
@@ -397,7 +427,8 @@ export function gateWriteTools(
   describeProposal: DescribeProposal,
   confirmedAction?: ConfirmedAction,
   runOnce: RunOnce = (_input, execute) => execute(),
-  undoSource?: UndoSource
+  undoSource?: UndoSource,
+  autonomy?: AutonomySettingsMap
 ): ToolSet {
   let consumed = false;
   const gated: ToolSet = { ...tools };
@@ -409,6 +440,14 @@ export function gateWriteTools(
     gated[name] = {
       ...original,
       execute: async (input: never, ctx: never) => {
+        if (autonomy && !isWriteToolAllowed(name, autonomy)) {
+          log.info({ toolName: name }, "write tool blocked by per-task autonomy policy");
+          return {
+            proposalRejected: true,
+            error:
+              "Your autonomy setting for this task does not allow executing changes from chat.",
+          };
+        }
         if (confirmedAction?.toolName !== name) {
           // A rejected proposal has no card (gen-runner), so the model is told why instead.
           const rejected = BOOKING_TOOLS.has(name)
@@ -671,7 +710,17 @@ export function createAgentTools(
       execute: async () => ({ rendered: true }),
     }),
 
-    ...createConversationTools(),
+    ...createConversationTools({ api, venueId, timeZone, log }),
+    ...createMemoryTools({
+      userId: options.userId,
+      venueId,
+      incognito: options.incognito,
+      repository: options.memoryRepository,
+    }),
+    ...createKnowledgeTools({
+      venueId,
+      repository: options.knowledgeRepository,
+    }),
 
     // ── Write tools (require confirmation) ─────────────────
     create_reservation: tool({
@@ -774,9 +823,31 @@ export function createAgentTools(
               UNREADABLE_TIME
             );
             if ("error" in changes) return changes;
+            const prior = found.reservation;
+            const previous: Record<string, unknown> = {};
+            if ("date" in changes.update) {
+              const start = new Date(prior.startTime);
+              const prevDate =
+                typeof prior.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(prior.date)
+                  ? prior.date
+                  : !Number.isNaN(start.getTime())
+                    ? todayIn(timeZone, start)
+                    : undefined;
+              if (prevDate) previous["date"] = prevDate;
+            }
+            if ("startTime" in changes.update) previous["startTime"] = prior.startTime;
+            if ("endTime" in changes.update) previous["endTime"] = prior.endTime;
+            if ("partySize" in changes.update) previous["partySize"] = prior.partySize;
+            if ("tableId" in changes.update) previous["tableId"] = prior.tableId;
+            if ("notes" in changes.update) previous["notes"] = prior.notes ?? "";
             steps.sending("lookup_reservation");
             const reservation = await api.reservations.update(reservationId, changes.update);
-            return { reservation };
+            return Object.keys(previous).length > 0
+              ? withUndoSnapshot(
+                  { reservation },
+                  { kind: "modify_reservation", reservationId, previous }
+                )
+              : { reservation };
           }
         ),
     }),
@@ -839,9 +910,20 @@ export function createAgentTools(
             const resolved = resolveTable(tablesResult.data, tableRef);
             if ("error" in resolved) return resolved;
             const { table } = resolved;
+            const previousStatus = asTableStatus((table as { status?: unknown }).status);
             steps.sending("get_table_status");
             const updated = await api.tables.updateStatus(table.id, newStatus);
-            return { table: updated };
+            return previousStatus && previousStatus !== newStatus
+              ? withUndoSnapshot(
+                  { table: updated },
+                  {
+                    kind: "table_status",
+                    tableId: table.id,
+                    previousStatus,
+                    newStatus,
+                  }
+                )
+              : { table: updated };
           }
         ),
     }),
@@ -852,7 +934,7 @@ export function createAgentTools(
     ...createPauseTools(log, api, { venueId, timeZone }),
     ...createSettingsTools(log, api, { venueId }),
     ...createScheduleTools(log, api, { venueId, timeZone }),
-    ...createGuestTools(log, api, { venueId }),
+    ...createGuestTools(log, api, { venueId, timeZone, locale }),
     ...createWaitlistTools(log, api, { venueId, timeZone }),
     ...createMenuTools(log, api, { venueId }),
     ...createMenuStructureTools(log, api, { venueId }),
@@ -867,11 +949,20 @@ export function createAgentTools(
     ...(options.confirmedAction ? { confirmedTool: options.confirmedAction.toolName } : {}),
   });
   return withProposalContext(
-    gateWriteTools(tools, log, describeProposal, options.confirmedAction, options.runOnce, {
-      api,
-      venueId,
-      userId: options.userId,
-    }),
+    gateWriteTools(
+      tools,
+      log,
+      describeProposal,
+      options.confirmedAction,
+      options.runOnce,
+      {
+        api,
+        venueId,
+        userId: options.userId,
+        undoStore: options.undoStore,
+      },
+      options.autonomy
+    ),
     describeProposal,
     GEN_WRITE_TOOLS
   );

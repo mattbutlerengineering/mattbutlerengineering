@@ -1,5 +1,19 @@
 import { defineConfig, devices } from "@playwright/test";
 
+// `ubuntu-latest` is 4 vCPU on this public repo, shared with `vite preview`.
+const MAX_WORKERS = 4;
+
+/**
+ * Marketing is a static `vite preview` site with no backend and `fullyParallel: true`,
+ * so CI can safely run multiple workers (`MARKETING_E2E_WORKERS=2`) to cut wall time
+ * roughly in half while local runs keep one worker by default.
+ */
+export function resolveMarketingE2eWorkers(): number {
+  const raw = process.env.MARKETING_E2E_WORKERS ?? "";
+  if (!/^\d+$/.test(raw)) return 1;
+  return Math.min(Math.max(Number(raw), 1), MAX_WORKERS);
+}
+
 export default defineConfig({
   testDir: "./e2e",
   // visual.spec.ts belongs to playwright.visual.config.ts (Linux-only
@@ -11,7 +25,7 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: 0,
-  workers: 1,
+  workers: resolveMarketingE2eWorkers(),
   reporter: process.env.CI ? "github" : "list",
 
   use: {

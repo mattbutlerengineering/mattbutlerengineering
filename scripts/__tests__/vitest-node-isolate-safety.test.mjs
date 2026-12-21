@@ -17,7 +17,11 @@ const ROOT = resolve(__dirname, "../..");
  * (`hasUnsafeIsolatePattern`); this list is deliberately not "every eligible
  * package" (unaudited ones stay on the safe default).
  */
-const SAFE_ISOLATE_OFF_PACKAGES = ["packages/types"];
+const SAFE_ISOLATE_OFF_PACKAGES = [
+  "packages/types",
+  "packages/availability",
+  "tools/route-contract",
+];
 
 function listTestFiles(dir) {
   const out = [];

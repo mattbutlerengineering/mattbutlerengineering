@@ -28,8 +28,13 @@ describe("reviewed-merge.yml concurrency (#10192)", () => {
     expect(wf.concurrency["cancel-in-progress"]).toBe(false);
   });
 
-  it("keeps the CI-completion arm", () => {
-    expect(wf.on.workflow_run.workflows).toEqual(["CI"]);
+  it("keeps the CI, Parallel PR Review, and E2E Tests completion arms", () => {
+    expect(wf.on.workflow_run.workflows).toEqual(["CI", "Parallel PR Review", "E2E Tests"]);
+  });
+
+  it("arms auto-merge when immediate PUT /merge is blocked by pending required checks", () => {
+    const mergeStep = wf.jobs.merge.steps.find((s) => s.name === "Merge");
+    expect(mergeStep.run).toContain('gh pr merge "$pr" --auto --squash --match-head-commit "$sha"');
   });
 
   it("a cancelled CI completion cannot displace a queued sweep", () => {

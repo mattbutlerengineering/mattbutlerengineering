@@ -30,7 +30,9 @@ COPY services/agent/package.json ./services/agent/
 # before the Prisma schema is copied (below), and fail with "Could not find
 # Prisma Schema". The client is generated explicitly via `db:generate` in the
 # build step after the schema is copied. (postinstall still runs for local/CI.)
-RUN pnpm install --frozen-lockfile --ignore-scripts
+# The store is pruned in the same RUN so the layer does not carry every package twice (#12699).
+RUN pnpm install --frozen-lockfile --ignore-scripts && \
+    rm -rf "$(pnpm store path)"
 
 # Copy tsconfig files (needed for build, changes rarely)
 COPY packages/types/tsconfig.json ./packages/types/
@@ -109,8 +111,11 @@ COPY packages/service-bootstrap/package.json ./packages/service-bootstrap/
 COPY services/agent/package.json ./services/agent/
 
 # Install production dependencies only (Prisma client is copied from builder)
+# quickjs-emscripten ships prebuilt WASM (@jitl/quickjs-wasmfile-*) — zero native compilation.
 ENV NODE_ENV=production
-RUN pnpm install --frozen-lockfile --prod --ignore-scripts
+RUN pnpm install --frozen-lockfile --prod --ignore-scripts && \
+    rm -rf "$(pnpm store path)" && \
+    node --input-type=module -e "import { createRequire } from 'node:module'; import { dirname, join } from 'node:path'; import { existsSync } from 'node:fs'; const req = createRequire('/app/services/agent/package.json'); const qjsReq = createRequire(req.resolve('quickjs-emscripten/package.json')); const entry = qjsReq.resolve('@jitl/quickjs-wasmfile-release-sync'); const wasm = join(dirname(entry), 'emscripten-module.wasm'); if (!existsSync(wasm)) throw new Error('Missing QuickJS WASM asset: ' + wasm);"
 
 # Copy compiled workspace packages
 COPY --from=builder /app/packages/types/dist ./packages/types/dist

@@ -24,3 +24,11 @@
   display: flex;
   flex-direction: column;
 }
+
+/* Let a nested RialtoProvider scope inside the body fill the remaining
+   viewport height so centered pages (like LoginLanding) stay vertically balanced. */
+.body > [data-theme] {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}

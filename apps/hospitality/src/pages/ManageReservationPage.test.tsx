@@ -292,6 +292,59 @@ describe("ManageReservationPage", () => {
       const headers = (cancelCall![1] as RequestInit).headers as Record<string, string>;
       expect(headers.Authorization).toBe("Bearer valid-token-abc");
     });
+
+    it("after a cancel: announces the cancellation (WCAG 4.1.3)", async () => {
+      mockSearchParams.set("token", "valid-token-abc");
+      mockFetch.mockResolvedValueOnce(makeOkResponse(makeManagedPayload()));
+
+      renderPage();
+      await waitFor(() => expect(screen.getByText("Jane Doe")).toBeDefined());
+
+      fireEvent.click(screen.getByRole("button", { name: /cancel reservation/i }));
+
+      const dialog = await screen.findByRole("dialog");
+      mockFetch.mockResolvedValueOnce(makeOkResponse({ data: { status: "CANCELLED" } }));
+      mockFetch.mockResolvedValueOnce(
+        makeOkResponse(makeManagedPayload({ reservation: { status: "CANCELLED" } }))
+      );
+
+      fireEvent.click(within(dialog).getByRole("button", { name: /^cancel reservation$/i }));
+
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+      const status = await screen.findByRole("status");
+      expect(status.textContent).toMatch(/this reservation has been cancelled/i);
+    });
+
+    it("a change then a cancel in the same session announces the cancellation, not the stale change text", async () => {
+      mockSearchParams.set("token", "valid-token-abc");
+      mockFetch.mockResolvedValueOnce(makeOkResponse(makeManagedPayload()));
+
+      renderPage();
+      await waitFor(() => expect(screen.getByText("Jane Doe")).toBeDefined());
+
+      fireEvent.click(screen.getByRole("button", { name: /change booking/i }));
+      mockFetch.mockResolvedValueOnce(makeOkResponse(makeManagedPayload()));
+      fireEvent.click(screen.getByRole("button", { name: "mock-change-done" }));
+
+      await waitFor(() => {
+        expect(screen.getByRole("status").textContent).toMatch(/your booking has been updated/i);
+      });
+
+      fireEvent.click(screen.getByRole("button", { name: /cancel reservation/i }));
+      const dialog = await screen.findByRole("dialog");
+      mockFetch.mockResolvedValueOnce(makeOkResponse({ data: { status: "CANCELLED" } }));
+      mockFetch.mockResolvedValueOnce(
+        makeOkResponse(makeManagedPayload({ reservation: { status: "CANCELLED" } }))
+      );
+      fireEvent.click(within(dialog).getByRole("button", { name: /^cancel reservation$/i }));
+
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+      const status = await screen.findByRole("status");
+      expect(status.textContent).toMatch(/this reservation has been cancelled/i);
+      expect(status.textContent).not.toMatch(/your booking has been updated/i);
+    });
   });
 
   describe("cancellation fee disclosure (guest cancel never showed a charged fee)", () => {
@@ -1159,5 +1212,108 @@ describe("ManageReservationPage night-of layout", () => {
     expect(screen.getByRole("button", { name: "We're here" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Running 15 min late" })).toBeDisabled();
     expect(screen.getByText(/open 3 hours before/)).toBeDefined();
+  });
+});
+
+describe("ManageReservationPage brand match & deposit status (#12872)", () => {
+  it("wraps the page in VenueThemeScope when the venue has a theme", async () => {
+    mockUseVenuePolicy.mockReturnValue({
+      policy: null,
+      currencyCode: "USD",
+      theme: { accent: "#7a1f3d", accentHover: "#8c2a4a", source: "manual" },
+      isLoading: false,
+    });
+    mockSearchParams.set("token", "valid-token-abc");
+    mockFetch.mockResolvedValueOnce(makeOkResponse(makeManagedPayload()));
+
+    renderPage();
+    await screen.findByText("Jane Doe");
+    await waitFor(() => {
+      const main = screen.getByRole("main");
+      expect((main.parentElement as HTMLElement).style.getPropertyValue("--rialto-accent")).toBe(
+        "#7a1f3d"
+      );
+    });
+  });
+
+  it("displays deposit amount and hold status clearly before opening Cancel", async () => {
+    mockSearchParams.set("token", "valid-token-abc");
+    const base = makeManagedPayload();
+    mockFetch.mockResolvedValueOnce(
+      makeOkResponse({
+        data: {
+          ...base.data,
+          deposit: {
+            status: "held",
+            amountCents: 5000,
+            currency: "usd",
+            refundAmountCents: null,
+          },
+        },
+      })
+    );
+
+    renderPage();
+    await screen.findByText("Jane Doe");
+    const card = screen.getByTestId("manage-deposit-status");
+    expect(card).toHaveTextContent("$50.00");
+    expect(card).toHaveTextContent(/held/i);
+  });
+
+  it("shows refunded deposit status clearly in the deposit currency", async () => {
+    mockSearchParams.set("token", "valid-token-abc");
+    const base = makeManagedPayload({ reservation: { status: "CANCELLED" } });
+    mockFetch.mockResolvedValueOnce(
+      makeOkResponse({
+        data: {
+          ...base.data,
+          deposit: {
+            status: "refunded",
+            amountCents: 7500,
+            currency: "cad",
+            refundAmountCents: null,
+          },
+        },
+      })
+    );
+
+    renderPage();
+    await screen.findByText("Jane Doe");
+    const card = screen.getByTestId("manage-deposit-status");
+    expect(card).toHaveTextContent(/CA\$75\.00/);
+    expect(card).toHaveTextContent(/refunded/i);
+  });
+
+  it("shows partial refund amount when deposit is partially refunded", async () => {
+    mockSearchParams.set("token", "valid-token-abc");
+    const base = makeManagedPayload({ reservation: { status: "CANCELLED" } });
+    mockFetch.mockResolvedValueOnce(
+      makeOkResponse({
+        data: {
+          ...base.data,
+          deposit: {
+            status: "partial_refunded",
+            amountCents: 5000,
+            currency: "usd",
+            refundAmountCents: 2500,
+          },
+        },
+      })
+    );
+
+    renderPage();
+    await screen.findByText("Jane Doe");
+    const card = screen.getByTestId("manage-deposit-status");
+    expect(card).toHaveTextContent("$50.00");
+    expect(card).toHaveTextContent("$25.00");
+  });
+
+  it("omits the deposit section when no deposit is attached", async () => {
+    mockSearchParams.set("token", "valid-token-abc");
+    mockFetch.mockResolvedValueOnce(makeOkResponse(makeManagedPayload()));
+
+    renderPage();
+    await screen.findByText("Jane Doe");
+    expect(screen.queryByTestId("manage-deposit-status")).toBeNull();
   });
 });

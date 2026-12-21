@@ -33,6 +33,11 @@ const CONTEXT = [
 
 const LONG_ENOUGH = "The timeline freezes on drag.";
 
+async function fill(user: ReturnType<typeof userEvent.setup>, el: HTMLElement, value: string) {
+  await user.click(el);
+  await user.paste(value);
+}
+
 function setup(onSubmit = vi.fn().mockResolvedValue({ issueNumber: 42 })) {
   const onClose = vi.fn();
   render(
@@ -59,17 +64,17 @@ describe("FeedbackDialog", () => {
     const { user } = setup();
     const send = screen.getByRole("button", { name: "Send" });
     expect(send).toBeDisabled();
-    await user.type(screen.getByLabelText(/Your message/), "short");
+    await fill(user, screen.getByLabelText(/Your message/), "short");
     expect(send).toBeDisabled();
-    await user.type(screen.getByLabelText(/Your message/), " enough now");
+    await user.paste(" enough now");
     expect(send).toBeEnabled();
   });
 
   it("submits the type, trimmed message and optional email, then shows the issue number", async () => {
     const { user, onSubmit } = setup();
     await user.click(screen.getByRole("radio", { name: "Idea" }));
-    await user.type(screen.getByLabelText(/Your message/), `  ${LONG_ENOUGH}  `);
-    await user.type(screen.getByLabelText(/Email for follow-up/), "me@example.com");
+    await fill(user, screen.getByLabelText(/Your message/), `  ${LONG_ENOUGH}  `);
+    await fill(user, screen.getByLabelText(/Email for follow-up/), "me@example.com");
     await user.click(screen.getByRole("button", { name: "Send" }));
 
     expect(onSubmit).toHaveBeenCalledWith({
@@ -82,7 +87,7 @@ describe("FeedbackDialog", () => {
 
   it("omits the email when left blank", async () => {
     const { user, onSubmit } = setup();
-    await user.type(screen.getByLabelText(/Your message/), LONG_ENOUGH);
+    await fill(user, screen.getByLabelText(/Your message/), LONG_ENOUGH);
     await user.click(screen.getByRole("button", { name: "Send" }));
 
     await waitFor(() => expect(onSubmit).toHaveBeenCalled());
@@ -91,8 +96,8 @@ describe("FeedbackDialog", () => {
 
   it("refuses a malformed email without submitting", async () => {
     const { user, onSubmit } = setup();
-    await user.type(screen.getByLabelText(/Your message/), LONG_ENOUGH);
-    await user.type(screen.getByLabelText(/Email for follow-up/), "not-an-email");
+    await fill(user, screen.getByLabelText(/Your message/), LONG_ENOUGH);
+    await fill(user, screen.getByLabelText(/Email for follow-up/), "not-an-email");
     await user.click(screen.getByRole("button", { name: "Send" }));
 
     expect(onSubmit).not.toHaveBeenCalled();
@@ -105,7 +110,7 @@ describe("FeedbackDialog", () => {
       .mockRejectedValueOnce(new Error("boom"))
       .mockResolvedValueOnce({ issueNumber: 7 });
     const { user } = setup(onSubmit);
-    await user.type(screen.getByLabelText(/Your message/), LONG_ENOUGH);
+    await fill(user, screen.getByLabelText(/Your message/), LONG_ENOUGH);
     await user.click(screen.getByRole("button", { name: "Send" }));
 
     expect(await screen.findByText("Your message is still here.")).toBeInTheDocument();
@@ -130,7 +135,7 @@ describe("FeedbackDialog", () => {
         describeError={(err) => (err instanceof Error ? err.message : LABELS.errorBody)}
       />
     );
-    await user.type(screen.getByLabelText(/Your message/), LONG_ENOUGH);
+    await fill(user, screen.getByLabelText(/Your message/), LONG_ENOUGH);
     await user.click(screen.getByRole("button", { name: "Send" }));
 
     expect(await screen.findByText("Please write more.")).toBeInTheDocument();

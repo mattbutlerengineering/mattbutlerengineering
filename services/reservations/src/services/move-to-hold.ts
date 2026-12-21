@@ -1,3 +1,5 @@
+import { Prisma } from "../generated/prisma/index.js";
+import { checkExperience } from "./golden-hour.js";
 import type { Reservation } from "@mbe/types";
 import { prisma } from "./database.js";
 import { bookSlot } from "./book-slot.js";
@@ -53,7 +55,10 @@ export type MoveToHoldResult =
 export async function moveReservationToHold(input: MoveToHoldInput): Promise<MoveToHoldResult> {
   const { reservation, holdId, sessionId, venueId, notes, actor = SYSTEM_ACTOR } = input;
 
-  const hold = await prisma.reservationHold.findUnique({ where: { id: holdId } });
+  const hold = await prisma.reservationHold.findUnique({
+    where: { id: holdId },
+    include: { combination: { select: { members: { select: { tableId: true } } } } },
+  });
   if (!hold || hold.venueId !== venueId) {
     return { success: false, error: "Hold not found", errorCode: "NOT_FOUND" };
   }
@@ -65,8 +70,11 @@ export async function moveReservationToHold(input: MoveToHoldInput): Promise<Mov
     };
   }
 
+  const holdTableIds = hold.combination?.members.map((m) => m.tableId);
   const result = await bookSlot({
     tableId: hold.tableId,
+    ...(holdTableIds && holdTableIds.length > 0 ? { tableIds: holdTableIds } : {}),
+    ...(hold.combinationId ? { combinationId: hold.combinationId } : {}),
     venueId: hold.venueId,
     date: hold.date,
     window: { startTime: hold.startTime, endTime: hold.endTime },
@@ -74,17 +82,30 @@ export async function moveReservationToHold(input: MoveToHoldInput): Promise<Mov
     excludeReservationId: reservation.id,
     excludeHoldId: holdId,
     checkHoldConflict: true,
-    gate: { channel: "online" },
-    guard: async () =>
-      hold.expiresAt < new Date() ? { code: "EXPIRED", message: "Hold has expired" } : undefined,
+    gate: { channel: "online", bookingWindow: { member: hold.memberWindow } },
+    guard: async (tx) => {
+      if (hold.expiresAt <= new Date()) return { code: "EXPIRED", message: "Hold has expired" };
+      if (hold.experience)
+        return checkExperience(
+          tx,
+          venueId,
+          hold.experience,
+          hold.startTime,
+          hold.endTime,
+          hold.partySize
+        );
+      return undefined;
+    },
     write: async (tx) => {
       const updated = await tx.reservation.update({
         where: { id: reservation.id },
         data: {
+          experience: hold.experience ?? Prisma.DbNull,
           date: hold.date,
           startTime: hold.startTime,
           endTime: hold.endTime,
           tableId: hold.tableId,
+          combinationId: hold.combinationId ?? null,
           partySize: hold.partySize,
           ...(notes !== undefined && { notes }),
         },

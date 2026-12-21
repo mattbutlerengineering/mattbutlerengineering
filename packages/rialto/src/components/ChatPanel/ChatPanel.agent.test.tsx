@@ -44,7 +44,7 @@ const props = {
   onClose: vi.fn(),
   api: "/api/agent",
   getAccessToken: () => "token",
-  stream: async function* () {},
+  async *stream() {},
   domainContext: { schemas: [] },
   standalone: true,
 };

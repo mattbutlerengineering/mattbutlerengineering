@@ -24,3 +24,18 @@ export function onActivePlanWhere(): Prisma.TableWhereInput {
 export function bookableTableWhere(venueId: string): Prisma.TableWhereInput {
   return { venueId, isActive: true, ...onActivePlanWhere() };
 }
+
+/**
+ * Canonical Prisma `select` for projecting a bookable `Table` row into an
+ * `@mbe/availability` `EngineTable` (including `sectionId`, #10485).
+ */
+export const ENGINE_TABLE_SELECT = {
+  id: true,
+  name: true,
+  capacity: true,
+  minCovers: true,
+  maxCovers: true,
+  isActive: true,
+  priority: true,
+  sectionId: true,
+} as const satisfies Prisma.TableSelect;

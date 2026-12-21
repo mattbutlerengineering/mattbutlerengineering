@@ -1,6 +1,6 @@
 {
   "name": "@mattbutlerengineering/rialto",
-  "version": "3.7.0",
+  "version": "3.10.1",
   "type": "module",
   "main": "./dist/lib/rialto.js",
   "module": "./dist/lib/rialto.js",
@@ -544,7 +544,7 @@
   ],
   "scripts": {
     "build": "vite build --config vite.config.lib.ts && pnpm exec tsx scripts/generate-all.ts",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json && tsc --noEmit -p tsconfig.showcase.json",
+    "typecheck": "node ../../scripts/run-typecheck.mjs tsconfig.json tsconfig.test.json tsconfig.showcase.json",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "test:watch": "vitest",
@@ -627,12 +627,12 @@
     {
       "name": "Locale es-MX (subpath)",
       "path": "dist/lib/i18n/locales/es-MX.js",
-      "limit": "3.7 kB"
+      "limit": "4 kB"
     },
     {
       "name": "Locale fr-CA (subpath)",
       "path": "dist/lib/i18n/locales/fr-CA.js",
-      "limit": "3.9 kB"
+      "limit": "4.3 kB"
     },
     {
       "name": "Button (subpath)",

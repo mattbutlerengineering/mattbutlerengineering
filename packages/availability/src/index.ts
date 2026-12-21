@@ -25,7 +25,9 @@ export type {
   LayerTonight,
 } from "./layer-detail.js";
 export {
+  createDayResolver,
   resolveDay,
+  resolveDaySummary,
   type AvailabilitySnapshot,
   type BookingOpen,
   type Layer,
@@ -101,17 +103,19 @@ export {
 export {
   blockedTableIdsAt,
   conflictBufferAt,
-  judge,
-  listSlots,
+  filterSuitableCombinations,
+  freeCombinations,
   owningServiceDate,
+  selectBestCombination,
   type BookingChannel,
   type BookingRequest,
   type BookingSnapshot,
   type EngineTable,
+  type EngineTableCombination,
   type HardReason,
+  type ResolvedCombinationMatch,
   type Slot,
   type SoftLimit,
-  type Verdict,
 } from "./slots.js";
 export {
   GATES,
@@ -122,6 +126,7 @@ export {
   type SoftCode,
 } from "./pipeline/reason-codes.js";
 export {
+  createPipeline,
   runPipeline,
   type GateFacts,
   type GateStep,
@@ -129,17 +134,7 @@ export {
   type PipelineResult,
   type StepStatus,
 } from "./pipeline/run-pipeline.js";
-export {
-  pipelineDisagreement,
-  shadowJudge,
-  shadowListSlots,
-  shadowTraceDay,
-  slotDisagreement,
-  traceDisagreement,
-  type ShadowMismatch,
-  type SlotShadowMismatch,
-  type TraceShadowMismatch,
-} from "./pipeline/shadow.js";
+export { listSlots } from "./pipeline/list-slots.js";
 export { WEEK_CHANGES_DAYS, weekChanges, type WeekChange } from "./week-changes.js";
 export {
   MAX_REBOOK_OFFERS,
@@ -149,3 +144,74 @@ export {
   type RebookReservation,
   type RebookResult,
 } from "./rebook.js";
+export {
+  DEFAULT_SUGGESTION_LIMIT,
+  DEFAULT_TURN_BUFFER_MINUTES,
+  inferGuestUsualTableId,
+  suggestTables,
+  type SectionLoad,
+  type SuggestBooking,
+  type SuggestGuestPreference,
+  type SuggestTableCandidate,
+  type SuggestTablesInput,
+  type SuggestionReason,
+  type SuggestionReasonCode,
+  type TableSuggestion,
+} from "./suggest-table.js";
+export { expandSectionBlocks, type ExpandedAvailabilityBlock } from "./expand-section-blocks.js";
+export {
+  blockedTableIdsAtV2,
+  conflictBufferAtV2,
+  createDayResolverV2,
+  createPipelineV2,
+  owningServiceDateV2,
+  owningServiceDayV2,
+  plannedDayV2,
+  resolveDaySummaryV2,
+  resolveDayV2,
+  runPipelineV2,
+  type AvailabilityConfigV2WithExpandedBlocks,
+  type AvailabilitySnapshotV2,
+  type BookingSnapshotV2,
+  type LayerKindV2,
+  type LayerV2,
+  type ResolvedDaySummaryV2,
+  type ResolvedDayV2,
+} from "./resolve-day-v2.js";
+export {
+  blockCoversDate,
+  blockOverlapWindow,
+  firstSharedBlockDate,
+  intervalStrictlyContains,
+  sharedBlockTarget,
+  validateConfigV2,
+  type ConfigIssueCodeV2,
+  type ConfigIssueV2,
+  type SharedBlockTarget,
+} from "./validate-config-v2.js";
+export {
+  foldV1ToV2,
+  type FoldReconciliation,
+  type FoldV1ToV2Options,
+  type FoldV1ToV2Result,
+  type FoldedRuleMapping,
+  type SoftDeletedV1DateRule,
+  type V1DateRuleMetadata,
+} from "./fold-v1-to-v2.js";
+export { projectLegacyOperatingHoursV2 } from "./legacy-projection-v2.js";
+export {
+  assertResolvedDayEquality,
+  compareResolvedDays,
+  type AssertResolvedDayEqualityOptions,
+  type EqualityMismatch,
+} from "./config-fold-equality.js";
+export {
+  ARCHIVED_ON_REMOVE_V2,
+  applyChangesV2,
+  currentServiceDateV2,
+  diffDaysV2,
+  listSlotsV2,
+  rebookOffersV2,
+  stillClosedAfterReopenV2,
+  traceDayV2,
+} from "./engine-v2.js";

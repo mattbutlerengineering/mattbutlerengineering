@@ -85,11 +85,12 @@ const EMPTY_CONFIG = {
   version: 3,
   source: "rows",
   config: {
-    schedules: [],
     venueServices: [],
-    scheduleServices: [],
-    assignments: [],
-    dateRules: [],
+    weeklySchedules: [],
+    weeklyScheduleServices: [],
+    dateExceptions: [],
+    availabilityBlocks: [],
+    availabilityBlockTables: [],
   },
 };
 
@@ -138,13 +139,13 @@ const CASES: readonly Case[] = [
   {
     tool: "change_tonight_availability",
     input: { change: "pause_online" },
-    arrange: (api) => api.availability!.getConfig!.mockRejectedValue(new Error("down")),
+    arrange: (api) => api.availability!.getConfigV2!.mockRejectedValue(new Error("down")),
     writes: (api) => [api.availability!.setTonight!],
   },
   {
     tool: "end_tonight_change",
     input: { change: "pause_online" },
-    arrange: (api) => api.availability!.getConfig!.mockResolvedValue(EMPTY_CONFIG),
+    arrange: (api) => api.availability!.getConfigV2!.mockResolvedValue(EMPTY_CONFIG),
     writes: (api) => [api.availability!.endTonight!],
   },
   {
@@ -158,7 +159,7 @@ const CASES: readonly Case[] = [
     tool: "close_dates",
     input: { scope: "whole_venue", date: "nope" },
     arrange: () => undefined,
-    writes: (api) => [api.availability!.createClosure!],
+    writes: (api) => [api.availability!.createClosureV2!],
   },
   {
     tool: "set_special_hours",
@@ -170,19 +171,19 @@ const CASES: readonly Case[] = [
       closesAt: "23:00",
     },
     arrange: () => undefined,
-    writes: (api) => [api.availability!.createClosure!],
+    writes: (api) => [api.availability!.createClosureV2!],
   },
   {
     tool: "close_repeating_days",
     input: { scope: "whole_venue", weekdays: ["Monday"], from: "nope", to: "nope" },
     arrange: () => undefined,
-    writes: (api) => [api.availability!.createClosure!],
+    writes: (api) => [api.availability!.createClosureV2!],
   },
   {
     tool: "set_regular_hours",
     input: { service: "Dinner", opensAt: "17:00", lastSeating: "21:00", closesAt: "17:00" },
     arrange: () => undefined,
-    writes: (api) => [api.availability!.saveConfig!],
+    writes: (api) => [api.availability!.saveConfigV2!],
   },
   {
     tool: "reopen_closure",
@@ -194,7 +195,7 @@ const CASES: readonly Case[] = [
       readAs: "x",
     },
     arrange: () => undefined,
-    writes: (api) => [api.availability!.reopenClosure!],
+    writes: (api) => [api.availability!.reopenClosureV2!],
   },
   {
     tool: "update_guest",
@@ -309,27 +310,27 @@ describe("write tools that state nothing was written release the confirmed actio
 describe("reopen_closure: a server version-conflict wrote nothing (#8134)", () => {
   const closure = {
     id: "c1",
-    kind: "closure",
-    targetKind: "venue",
+    kind: "closed" as const,
     startsOn: "2026-12-24",
     endsOn: "2026-12-26",
+    source: "manual" as const,
   };
   const input = {
     from: "2026-12-24",
     to: "2026-12-26",
     scope: "whole_venue",
     tellCancelledGuests: false,
-    readAs: closureReadToken(closure as never, []),
+    readAs: closureReadToken({ kind: "exception", exception: closure }),
   };
 
   function arranged(reopen: ReturnType<typeof vi.fn>) {
     const api = lazyApi();
-    api.availability!.getConfig!.mockResolvedValue({
+    api.availability!.getConfigV2!.mockResolvedValue({
       ...EMPTY_CONFIG,
-      config: { ...EMPTY_CONFIG.config, dateRules: [closure] },
+      config: { ...EMPTY_CONFIG.config, dateExceptions: [closure] },
     });
     api.availability!.listClosures!.mockResolvedValue([]);
-    api.availability!.reopenClosure = reopen;
+    api.availability!.reopenClosureV2 = reopen;
     return api;
   }
 
@@ -424,11 +425,15 @@ const SOUP_MENU = {
 };
 const TONIGHT_PAUSE = {
   id: "rule-1",
-  kind: "tonight",
-  targetKind: "booking",
+  targetKind: "channel",
+  channels: ["online"],
   startsOn: "2099-01-01",
+  endsOn: "2099-01-01",
+  repeatWeekdays: [],
+  excludedDates: [],
+  window: null,
+  source: "tonight",
   expiresAt: "2099-01-02T00:00:00Z",
-  payload: {},
 };
 
 interface SentCase {
@@ -511,7 +516,7 @@ const SENT: readonly SentCase[] = [
     tool: "change_tonight_availability",
     input: { change: "pause_online" },
     arrange: (api, fail) => {
-      api.availability!.getConfig!.mockResolvedValue(EMPTY_CONFIG);
+      api.availability!.getConfigV2!.mockResolvedValue(EMPTY_CONFIG);
       api.availability!.setTonight!.mockRejectedValue(fail);
     },
     write: (api) => api.availability!.setTonight!,
@@ -520,9 +525,9 @@ const SENT: readonly SentCase[] = [
     tool: "end_tonight_change",
     input: { change: "pause_online" },
     arrange: (api, fail) => {
-      api.availability!.getConfig!.mockResolvedValue({
+      api.availability!.getConfigV2!.mockResolvedValue({
         ...EMPTY_CONFIG,
-        config: { ...EMPTY_CONFIG.config, dateRules: [TONIGHT_PAUSE] },
+        config: { ...EMPTY_CONFIG.config, availabilityBlocks: [TONIGHT_PAUSE] },
       });
       api.availability!.endTonight!.mockRejectedValue(fail);
     },
@@ -540,7 +545,7 @@ const SENT: readonly SentCase[] = [
           at: "2099-01-01T00:00:00Z",
         },
       });
-      api.availability!.getConfig!.mockResolvedValue(EMPTY_CONFIG);
+      api.availability!.getConfigV2!.mockResolvedValue(EMPTY_CONFIG);
       api.availability!.revertChange!.mockRejectedValue(fail);
     },
     write: (api) => api.availability!.revertChange!,
@@ -549,16 +554,16 @@ const SENT: readonly SentCase[] = [
     tool: "close_dates",
     input: { scope: "whole_venue", date: "2099-01-05" },
     arrange: (api, fail) => {
-      api.availability!.getConfig!.mockResolvedValue(EMPTY_CONFIG);
-      api.availability!.getClosureImpact!.mockResolvedValue({
+      api.availability!.getConfigV2!.mockResolvedValue(EMPTY_CONFIG);
+      api.availability!.getClosureImpactV2!.mockResolvedValue({
         reservations: 0,
         covers: 0,
         depositsHeld: 0,
         groups: [],
       });
-      api.availability!.createClosure!.mockRejectedValue(fail);
+      api.availability!.createClosureV2!.mockRejectedValue(fail);
     },
-    write: (api) => api.availability!.createClosure!,
+    write: (api) => api.availability!.createClosureV2!,
   },
   {
     tool: "add_guest",

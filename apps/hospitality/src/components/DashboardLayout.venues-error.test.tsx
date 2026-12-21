@@ -54,6 +54,9 @@ vi.mock("../hooks/useTables.js", () => ({ useTables: () => ({ data: undefined })
 vi.mock("../hooks/useRefreshingChatStream.js", () => ({
   useRefreshingChatStream: () => vi.fn(),
 }));
+vi.mock("../hooks/useChatHandoff.js", () => ({
+  useChatHandoffPanel: () => ({ handoffDraft: undefined, onHandoff: undefined }),
+}));
 
 describe("DashboardLayout when the venues fetch fails", () => {
   it("does not redirect to /onboarding and shows an error with a Retry action", async () => {

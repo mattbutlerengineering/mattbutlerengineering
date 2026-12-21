@@ -45,6 +45,28 @@ export type Occasion = "birthday" | "anniversary" | "business" | "date_night" | 
 
 export type SeatingPreference = "booth" | "patio" | "bar" | "window" | "quiet" | "no_preference";
 
+export const RESERVATION_SOURCES = [
+  "direct",
+  "embed",
+  "qr",
+  "waitlist_backfill",
+  "win_back",
+  "regulars_club",
+  "event_proposal",
+  "staff",
+] as const;
+
+export type ReservationSource = (typeof RESERVATION_SOURCES)[number];
+
+/**
+ * Client-suppliable public booking sources (#12879). Excludes `"staff"` and
+ * `"event_proposal"`, as well as `"regulars_club"` and `"waitlist_backfill"`
+ * which are derived from verified member/waitlist tokens rather than untrusted `?src=`.
+ */
+export const PUBLIC_RESERVATION_SOURCES = ["direct", "embed", "qr", "win_back"] as const;
+
+export type PublicReservationSource = (typeof PUBLIC_RESERVATION_SOURCES)[number];
+
 export interface Reservation {
   id: string;
   date: string;
@@ -71,8 +93,16 @@ export interface Reservation {
    * unrecognized origin — those keep the mattbutlerengineering.com brand.
    */
   originHost?: string | null;
+  /** Booking channel attribution (#12879); null or absent for legacy rows. */
+  source?: ReservationSource | null;
   tableId: string;
   table?: Table;
+  /** Joinable table combination ID when this reservation seats across multiple tables (#10483). */
+  combinationId?: string | null;
+  /** Constituent table IDs occupied by this reservation when booked via a combination (#10483). */
+  combinedTableIds?: string[];
+  /** Guest's chosen floor-plan section ID, persisted from hold creation (#10485). */
+  preferredSectionId?: string | null;
   guest?: {
     visitCount: number;
     communicationPreference: string | null;
@@ -100,6 +130,8 @@ export interface CreateReservationRequest {
   endTime: string;
   partySize: number;
   tableId: string;
+  /** Optional joinable table combination ID (#10483). */
+  combinationId?: string;
   notes?: string;
   occasion?: Occasion;
   seatingPreference?: SeatingPreference;
@@ -108,6 +140,8 @@ export interface CreateReservationRequest {
   guestPhone?: string;
   guestId?: string;
   venueId?: string;
+  /** Booking channel attribution (#12879); defaults to "staff" for staff-created bookings. */
+  source?: ReservationSource;
   /** Staff override of a soft availability limit; stored with the booking. */
   override?: { reason: string };
 }
@@ -118,6 +152,8 @@ export interface UpdateReservationRequest {
   endTime?: string;
   partySize?: number;
   tableId?: string;
+  /** Optional joinable table combination ID (#10483); null clears it when moving to a single table. */
+  combinationId?: string | null;
   status?: ReservationStatus;
   notes?: string;
   occasion?: Occasion;
@@ -157,6 +193,8 @@ export interface CreateTableRequest {
   floorPlanId?: string;
   shapeMetadata?: TableShapeMetadata;
   features?: TableFeature[];
+  upgradeFeeCents?: number | null;
+  minimumSpendCents?: number | null;
 }
 
 export interface UpdateTableRequest {
@@ -173,4 +211,6 @@ export interface UpdateTableRequest {
   sectionId?: string | null;
   shapeMetadata?: TableShapeMetadata | null;
   features?: TableFeature[];
+  upgradeFeeCents?: number | null;
+  minimumSpendCents?: number | null;
 }

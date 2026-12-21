@@ -14,7 +14,7 @@ on:
   pull_request_target:
     types: [labeled]
   workflow_run:
-    workflows: [CI]
+    workflows: [CI, Parallel PR Review, E2E Tests]
     types: [completed]
   schedule:
     - cron: "15,45 * * * *"
@@ -121,6 +121,14 @@ jobs:
             fi
             echo "$d" | jq '{merge_method: "squash", sha, commit_title: .commitTitle}' > "merge-$pr.json"
             if ! GH_TOKEN="$MERGE_TOKEN" gh api -X PUT "repos/$GITHUB_REPOSITORY/pulls/$pr/merge" --input "merge-$pr.json" --jq '"merged #'"$pr"' as \(.sha)"'; then
-              echo "::warning::#$pr merge refused (head moved, conflict, or branch rules)"
+              # Immediate merge can fail while a required check (e.g. Hospitality E2E)
+              # is still pending. Both decideReviewedMerge() and merge-guard.mjs already
+              # passed on this head SHA, so arm GitHub auto-merge for 0s merge latency
+              # the instant the final required status turns green.
+              if GH_TOKEN="$MERGE_TOKEN" gh pr merge "$pr" --auto --squash --match-head-commit "$sha"; then
+                echo "armed auto-merge on #$pr at ${sha:0:9} (waiting on remaining required checks)"
+              else
+                echo "::warning::#$pr merge refused (head moved, conflict, or branch rules)"
+              fi
             fi
           done

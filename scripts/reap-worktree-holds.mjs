@@ -134,6 +134,37 @@ export function isMergedHead(tipOid, mergedHeadOids) {
 }
 
 /**
+ * Side effect: true when `tipOid` equals a merged PR head OR is an ancestor of
+ * one (`git merge-base --is-ancestor`). Handles PRs that received a GitHub
+ * `update-branch` merge commit before landing while still retaining any local
+ * commit made after the merge. Fails closed to `false` on any git error.
+ *
+ * @param {string|null|undefined} tipOid
+ * @param {string[]|undefined} mergedHeadOids
+ * @param {{cwd?: string, exec?: Function}} [opts]
+ * @returns {boolean}
+ */
+export function isTipInMergedHead(tipOid, mergedHeadOids, { cwd, exec = execFileSync } = {}) {
+  if (!tipOid || !Array.isArray(mergedHeadOids) || mergedHeadOids.length === 0) return false;
+  if (isMergedHead(tipOid, mergedHeadOids)) return true;
+  for (const mergedOid of mergedHeadOids) {
+    if (!mergedOid) continue;
+    try {
+      const out = exec("git", ["merge-base", "--is-ancestor", tipOid, mergedOid], {
+        cwd,
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "ignore"],
+      });
+      if (String(out ?? "").trim() === "") return true;
+    } catch {
+      // Not an ancestor (or object not fetched locally) — fail closed on this head.
+      continue;
+    }
+  }
+  return false;
+}
+
+/**
  * Side effect: the hold signals for one in-tree, non-agent worktree.
  *
  * @param {string} worktreePath

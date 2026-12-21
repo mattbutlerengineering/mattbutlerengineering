@@ -1,8 +1,16 @@
-import type { VenueSettings, ConfirmHoldRequest, GuestNoticeLocale, Reservation } from "@mbe/types";
+import type {
+  VenueSettings,
+  ConfirmHoldRequest,
+  GuestNoticeLocale,
+  Reservation,
+  ReservationSource,
+} from "@mbe/types";
 import type { Prisma } from "../generated/prisma/index.js";
 import { prisma } from "./database.js";
 import { assessMemberWindowAccess } from "./guest-reliability.js";
 import { refused, type Refused } from "./booking-refusal.js";
+import { serviceLog } from "./service-log.js";
+import { checkExperience } from "./golden-hour.js";
 import { bookSlot } from "./book-slot.js";
 import { toReservation } from "./serializers.js";
 import {
@@ -37,11 +45,24 @@ export interface ConfirmHoldInput {
    * booking widget's locale. Closure notices are written in it; omitted keeps the column's en-US.
    */
   locale?: GuestNoticeLocale;
+  /** Booking channel attribution (#12879); defaults to "regulars_club" for member holds when omitted. */
+  source?: ReservationSource | null;
   /**
    * The email of a verified Regulars Club member token (#9625), resolved by the public route.
    * A hold made in the member window is confirmed only when this equals the guest email.
    */
   memberEmail?: string | null;
+  /**
+   * The venue requires a deposit for this booking (ADR-040): the reservation is created only once
+   * the hold's deposit is authorised (`held`), and is then linked to it. Otherwise the confirm
+   * refuses with `payment_required` and the hold survives for the guest to pay and retry.
+   */
+  depositRequired?: boolean;
+  /**
+   * Cancels a hold deposit's PaymentIntent when the hold cannot become a reservation after the
+   * guest authorised it (expired, or the re-check failed). Nothing is captured.
+   */
+  voidDeposit?: (depositId: string) => Promise<void>;
   /** Who confirmed; recorded on the `created` event. Defaults to {@link SYSTEM_ACTOR}. */
   actor?: ReservationEventActor;
   /**
@@ -131,6 +152,7 @@ export async function confirmHold(input: ConfirmHoldInput): Promise<ConfirmHoldR
   // Step 1: Look up hold
   const hold = await prisma.reservationHold.findUnique({
     where: { id: holdId },
+    include: { combination: { select: { members: { select: { tableId: true } } } } },
   });
 
   if (!hold) {
@@ -159,9 +181,36 @@ export async function confirmHold(input: ConfirmHoldInput): Promise<ConfirmHoldR
     if (refusal) return refusal;
   }
 
+  // Step 2.7: Payment comes before confirmation (ADR-040). Without an authorised deposit the
+  // hold stays and no reservation is made. An expired hold falls through to the expiry guard
+  // below, which ends the flow and voids whatever the guest authorised.
+  // The hold's deposit is looked up whether or not the caller says one is required: a deposit the
+  // guest authorised is always linked or voided, never left authorised against a booking without it.
+  const holdDeposit = await prisma.deposit.findUnique({ where: { holdId } });
+  const authorised = holdDeposit?.status === "held";
+  // Read the fee snapshotted on the hold at creation time: "Any table" holds carry null (free),
+  // and mid-checkout table price edits cannot mutate an active hold (#12876).
+  const holdUpgradeFeeCents = (hold as { upgradeFeeCents?: number | null }).upgradeFeeCents ?? 0;
+  // Public callers pass a boolean `depositRequired`; staff callers omit it (`undefined`).
+  // A paid table upgrade requires payment on public confirms even when the venue's base deposit is off (#12876).
+  const paymentRequired =
+    Boolean(input.depositRequired) ||
+    (input.depositRequired !== undefined && holdUpgradeFeeCents > 0);
+  if (paymentRequired && !authorised && hold.expiresAt >= new Date()) {
+    return refused({ kind: "payment_required" });
+  }
+  // The deposit is visible to its venue only through the hold row (RLS), so it is voided BEFORE
+  // that row is deleted: after the delete the deposit could no longer be read, let alone cancelled.
+  const voidHoldDeposit = async () => {
+    if (holdDeposit) await input.voidDeposit?.(holdDeposit.id);
+  };
+
   // Step 3: Atomic slot write under the advisory lock + transaction.
+  const holdTableIds = hold.combination?.members.map((m) => m.tableId);
   const result = await bookSlot({
     tableId: hold.tableId,
+    ...(holdTableIds && holdTableIds.length > 0 ? { tableIds: holdTableIds } : {}),
+    ...(hold.combinationId ? { combinationId: hold.combinationId } : {}),
     venueId: hold.venueId,
     date: hold.date,
     window: { startTime: hold.startTime, endTime: hold.endTime },
@@ -171,23 +220,43 @@ export async function confirmHold(input: ConfirmHoldInput): Promise<ConfirmHoldR
     // Re-judge the slot against the committed availability, so a closure saved
     // after the hold was created wins over the hold.
     // The booking window is checked here too: it can close on the slot while the hold is held.
-    gate: { channel: "online", bookingWindow: { member: hold.memberWindow } },
+    gate: {
+      channel: "online",
+      bookingWindow: { member: hold.memberWindow },
+      ...(hold.preferredSectionId ? { sectionId: hold.preferredSectionId } : {}),
+    },
     // Re-check expiry under the lock so an expired hold never produces a
     // reservation, even if it expired between the lookup and acquiring the lock.
-    guard: async () =>
-      hold.expiresAt < new Date() ? { code: "EXPIRED", message: "Hold has expired" } : undefined,
+    guard: async (tx) => {
+      if (hold.expiresAt <= new Date()) return { code: "EXPIRED", message: "Hold has expired" };
+      if (hold.experience)
+        return checkExperience(
+          tx,
+          hold.venueId,
+          hold.experience,
+          hold.startTime,
+          hold.endTime,
+          hold.partySize
+        );
+      return undefined;
+    },
     // Every unbookable outcome (expired, conflict, gate refusal) consumes the hold.
+    // The guest may have authorised a deposit for this hold: release it first, then the hold.
     onUnbookable: async (tx) => {
+      await voidHoldDeposit();
       await tx.reservationHold.delete({ where: { id: holdId } });
     },
     write: async (tx) => {
       const reservation = await tx.reservation.create({
         data: {
+          ...(hold.experience ? { experience: hold.experience } : {}),
           date: hold.date,
           startTime: hold.startTime,
           endTime: hold.endTime,
           partySize: hold.partySize,
           tableId: hold.tableId,
+          ...(hold.combinationId ? { combinationId: hold.combinationId } : {}),
+          ...(hold.preferredSectionId ? { preferredSectionId: hold.preferredSectionId } : {}),
           venueId: hold.venueId,
           guestName: guestDetails.guestName ?? null,
           guestEmail: guestDetails.guestEmail ?? null,
@@ -203,6 +272,9 @@ export async function confirmHold(input: ConfirmHoldInput): Promise<ConfirmHoldR
           // The host the guest booked on (#7892); null for non-public confirm
           // paths or an unrecognized origin.
           originHost: input.originHost ?? null,
+          ...(input.source !== undefined || hold.memberWindow
+            ? { source: input.source ?? (hold.memberWindow ? "regulars_club" : null) }
+            : {}),
           ...(input.locale ? { locale: input.locale } : {}),
           status: "CONFIRMED",
         },
@@ -220,6 +292,22 @@ export async function confirmHold(input: ConfirmHoldInput): Promise<ConfirmHoldR
         from: null,
         to: toEventState(reservation),
       });
+
+      // The authorised deposit follows the hold into the reservation, in the same transaction.
+      if (holdDeposit && authorised) {
+        const linked = await tx.deposit.updateMany({
+          where: { id: holdDeposit.id, reservationId: null, status: "held" },
+          // holdId is cleared: the hold row is deleted next, and the RLS policy needs every id a
+          // deposit carries to resolve to its venue.
+          data: { reservationId: reservation.id, holdId: null },
+        });
+        if (linked.count !== 1) {
+          throw new Error(`deposit ${holdDeposit.id} is no longer held and unlinked`);
+        }
+      } else {
+        // Not required of this guest and never authorised: cancel it rather than orphan it.
+        await voidHoldDeposit();
+      }
 
       // Delete the hold in the same transaction as the reservation insert.
       await tx.reservationHold.delete({ where: { id: holdId } });
@@ -241,6 +329,15 @@ export async function confirmHold(input: ConfirmHoldInput): Promise<ConfirmHoldR
     return refused({ kind: "unavailable", detail: "Time slot is no longer available" });
   }
 
+  if (hold.experience)
+    serviceLog().info(
+      {
+        venueId: hold.venueId,
+        time: hold.startTime.toISOString(),
+        id: (hold.experience as { id: string }).id,
+      },
+      "experience_confirmed"
+    );
   // Step 4: Map to domain type
   return { success: true, reservation: toReservation(result.value) };
 }

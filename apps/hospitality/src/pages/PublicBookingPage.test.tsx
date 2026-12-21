@@ -57,6 +57,9 @@ vi.mock("../components/booking-widget/index.js", async () => {
       maxPartySize,
       phone,
       memberToken,
+      bookingSource,
+      slotAlertClaimToken,
+      prefill,
       onHoldChange,
     }: {
       venueId: string;
@@ -64,6 +67,14 @@ vi.mock("../components/booking-widget/index.js", async () => {
       maxPartySize?: number;
       phone?: string;
       memberToken?: string;
+      bookingSource?: string;
+      slotAlertClaimToken?: string;
+      prefill?: {
+        date: string;
+        partySize: number;
+        timeSlot?: string;
+        sectionId?: string | null;
+      } | null;
       onHoldChange?: (info: { holdId: string; sessionId: string | null } | null) => void;
     }) => (
       <div
@@ -73,6 +84,10 @@ vi.mock("../components/booking-widget/index.js", async () => {
         data-max-party-size={maxPartySize ?? ""}
         data-phone={phone ?? ""}
         data-member-token={memberToken ?? ""}
+        data-booking-source={bookingSource ?? ""}
+        data-slot-alert-claim-token={slotAlertClaimToken ?? ""}
+        data-prefill-date={prefill?.date ?? ""}
+        data-prefill-party={prefill?.partySize ?? ""}
       >
         <button
           data-testid="trigger-hold-change"
@@ -101,8 +116,20 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
     <As>{children}</As>
   ),
   Stack: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
-  Button: ({ children, onClick }: { children?: ReactNode; onClick?: () => void }) => (
-    <button onClick={onClick}>{children}</button>
+  Button: ({
+    children,
+    onClick,
+    "aria-expanded": ariaExpanded,
+    "aria-controls": ariaControls,
+  }: {
+    children?: ReactNode;
+    onClick?: () => void;
+    "aria-expanded"?: boolean;
+    "aria-controls"?: string;
+  }) => (
+    <button onClick={onClick} aria-expanded={ariaExpanded} aria-controls={ariaControls}>
+      {children}
+    </button>
   ),
   EmptyState: ({
     heading,
@@ -536,29 +563,38 @@ describe("PublicBookingPage", () => {
     });
   });
 
-  describe("venue theme (#11823)", () => {
-    it("applies the venue's theme vars around the booking widget", async () => {
-      mockGetBySlug.mockResolvedValue(mockVenue);
+  describe("venue theme (#11823, #12872)", () => {
+    it("applies the venue's theme vars around the entire public page (header, hero, and widget)", async () => {
+      mockGetBySlug.mockResolvedValue({
+        ...mockVenue,
+        operatingHours: { monday: { open: "17:00", close: "22:00" } },
+      });
       mockGetPublicConfig.mockResolvedValue({
         ...mockVenueConfig,
+        profile: { description: "Handmade pasta." },
         theme: { accent: "#7a1f3d", accentHover: "#8c2a4a", source: "manual" },
       });
       renderPage();
 
-      const widget = await screen.findByTestId("booking-widget");
+      await screen.findByTestId("booking-widget");
+      const main = screen.getByRole("main");
       await waitFor(() => {
-        expect(
-          (widget.parentElement as HTMLElement).style.getPropertyValue("--rialto-accent")
-        ).toBe("#7a1f3d");
+        expect((main.parentElement as HTMLElement).style.getPropertyValue("--rialto-accent")).toBe(
+          "#7a1f3d"
+        );
       });
+      expect(main.contains(screen.getByRole("heading", { level: 1 }))).toBe(true);
+      expect(main.contains(screen.getByTestId("venue-hero"))).toBe(true);
+      expect(main.contains(screen.getByTestId("booking-widget"))).toBe(true);
     });
 
-    it("leaves stock rialto around the widget when the venue has no theme", async () => {
+    it("leaves stock rialto around the page when the venue has no theme", async () => {
       mockGetBySlug.mockResolvedValue(mockVenue);
       renderPage();
 
-      const widget = await screen.findByTestId("booking-widget");
-      expect((widget.parentElement as HTMLElement).style.getPropertyValue("--rialto-accent")).toBe(
+      await screen.findByTestId("booking-widget");
+      const main = screen.getByRole("main");
+      expect((main.parentElement as HTMLElement).style.getPropertyValue("--rialto-accent")).toBe(
         ""
       );
     });
@@ -570,7 +606,7 @@ describe("PublicBookingPage", () => {
       tuesday: { open: "17:00", close: "22:00" },
     };
 
-    it("shows the venue's profile and hours above the booking widget", async () => {
+    it("shows the venue's profile and collapsed hours disclosure above the booking widget", async () => {
       mockGetBySlug.mockResolvedValue({ ...mockVenue, operatingHours: hours });
       mockGetPublicConfig.mockResolvedValue({
         ...mockVenueConfig,
@@ -592,6 +628,8 @@ describe("PublicBookingPage", () => {
       });
       expect(screen.getByRole("link", { name: /Get directions/ })).toBeInTheDocument();
       expect(screen.getByRole("link", { name: /Visit website/ })).toBeInTheDocument();
+      expect(screen.queryByRole("list", { name: "Hours" })).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: /all hours/i }));
       expect(screen.getByRole("list", { name: "Hours" })).toBeInTheDocument();
       expect(screen.getByTestId("booking-widget")).toBeInTheDocument();
     });
@@ -724,6 +762,129 @@ describe("PublicBookingPage venue details layout (#12584)", () => {
       expect(screen.getByTestId("booking-widget")).toBe(widget);
     } finally {
       onlineManager.setOnline(true);
+    }
+  });
+
+  it("propagates validated ?src= query parameter as bookingSource to BookingWidget (#12879)", async () => {
+    const { useSearchParams } = await import("react-router");
+    vi.mocked(useSearchParams).mockReturnValue([new URLSearchParams("src=win_back"), vi.fn()]);
+    try {
+      mockUseParams.mockReturnValue({ venueSlug: "the-grand-table" });
+      mockGetBySlug.mockResolvedValue(mockVenue);
+      mockListPublicMenus.mockResolvedValue([]);
+      mockGetPublicConfig.mockResolvedValue(mockVenueConfig);
+
+      renderPage();
+      const widget = await screen.findByTestId("booking-widget");
+      expect(widget).toHaveAttribute("data-booking-source", "win_back");
+    } finally {
+      vi.mocked(useSearchParams).mockReturnValue([new URLSearchParams(), vi.fn()]);
+    }
+  });
+
+  it("falls back to direct when ?src= is absent, invalid, or privileged (staff/event_proposal) (#12879)", async () => {
+    const { useSearchParams } = await import("react-router");
+    for (const forbidden of ["not_a_real_channel", "staff", "event_proposal"]) {
+      vi.mocked(useSearchParams).mockReturnValue([
+        new URLSearchParams(`src=${forbidden}`),
+        vi.fn(),
+      ]);
+      try {
+        mockUseParams.mockReturnValue({ venueSlug: "the-grand-table" });
+        mockGetBySlug.mockResolvedValue(mockVenue);
+        mockListPublicMenus.mockResolvedValue([]);
+        mockGetPublicConfig.mockResolvedValue(mockVenueConfig);
+
+        const { unmount } = renderPage();
+        const widget = await screen.findByTestId("booking-widget");
+        expect(widget).toHaveAttribute("data-booking-source", "direct");
+        unmount();
+      } finally {
+        vi.mocked(useSearchParams).mockReturnValue([new URLSearchParams(), vi.fn()]);
+      }
+    }
+  });
+
+  it("gives ?member= precedence over ?src= so member links resolve to regulars_club (#12879)", async () => {
+    const { useSearchParams } = await import("react-router");
+    vi.mocked(useSearchParams).mockReturnValue([
+      new URLSearchParams("member=signed-token&src=direct"),
+      vi.fn(),
+    ]);
+    try {
+      mockUseParams.mockReturnValue({ venueSlug: "the-grand-table" });
+      mockGetBySlug.mockResolvedValue(mockVenue);
+      mockListPublicMenus.mockResolvedValue([]);
+      mockGetPublicConfig.mockResolvedValue(mockVenueConfig);
+
+      renderPage();
+      const widget = await screen.findByTestId("booking-widget");
+      expect(widget).toHaveAttribute("data-booking-source", "regulars_club");
+    } finally {
+      vi.mocked(useSearchParams).mockReturnValue([new URLSearchParams(), vi.fn()]);
+    }
+  });
+
+  it("forwards ?claim=<token> from the URL to BookingWidget (#12877)", async () => {
+    mockUseParams.mockReturnValue({ venueSlug: "the-grand-table" });
+    vi.mocked(useSearchParams).mockReturnValue([
+      new URLSearchParams("claim=claim-abc-123"),
+      vi.fn(),
+    ]);
+    mockGetBySlug.mockResolvedValue(mockVenue);
+    mockListPublicMenus.mockResolvedValue([]);
+    mockGetPublicConfig.mockResolvedValue(mockVenueConfig);
+
+    try {
+      renderPage();
+      const widget = await screen.findByTestId("booking-widget");
+      expect(widget.getAttribute("data-slot-alert-claim-token")).toBe("claim-abc-123");
+    } finally {
+      vi.mocked(useSearchParams).mockReturnValue([new URLSearchParams(), vi.fn()]);
+    }
+  });
+
+  it("shows Ask the venue pill only when guestBotEnabled is true (#12949)", async () => {
+    mockUseParams.mockReturnValue({ venueSlug: "the-grand-table" });
+    mockGetBySlug.mockResolvedValue(mockVenue);
+    mockListPublicMenus.mockResolvedValue([]);
+    mockGetPublicConfig.mockResolvedValue({
+      ...mockVenueConfig,
+      settings: { ...mockVenueConfig.settings, guestBotEnabled: false },
+    });
+
+    const { unmount } = renderPage();
+    await screen.findByTestId("booking-widget");
+    expect(screen.queryByRole("button", { name: "Ask the venue" })).not.toBeInTheDocument();
+    unmount();
+
+    mockGetPublicConfig.mockResolvedValue({
+      ...mockVenueConfig,
+      settings: { ...mockVenueConfig.settings, guestBotEnabled: true },
+    });
+    renderPage();
+    await screen.findByTestId("booking-widget");
+    expect(await screen.findByRole("button", { name: "Ask the venue" })).toBeInTheDocument();
+  });
+
+  it("forwards ?date= and ?partySize= URL params into BookingWidget prefill (#12949)", async () => {
+    const { useSearchParams } = await import("react-router");
+    vi.mocked(useSearchParams).mockReturnValue([
+      new URLSearchParams("date=2026-12-25&partySize=4&timeSlot=2026-12-25T19:00:00"),
+      vi.fn(),
+    ]);
+    mockUseParams.mockReturnValue({ venueSlug: "the-grand-table" });
+    mockGetBySlug.mockResolvedValue(mockVenue);
+    mockListPublicMenus.mockResolvedValue([]);
+    mockGetPublicConfig.mockResolvedValue(mockVenueConfig);
+
+    try {
+      renderPage();
+      const widget = await screen.findByTestId("booking-widget");
+      expect(widget).toHaveAttribute("data-prefill-date", "2026-12-25");
+      expect(widget).toHaveAttribute("data-prefill-party", "4");
+    } finally {
+      vi.mocked(useSearchParams).mockReturnValue([new URLSearchParams(), vi.fn()]);
     }
   });
 });

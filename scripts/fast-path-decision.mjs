@@ -48,6 +48,7 @@ export const NEEDS_REVIEW_LABEL = "needs-review";
  * this list follows.
  */
 export const ALL_SPECIALIST_REVIEWERS = Object.freeze([
+  "patch-only-security-reviewer",
   "migration-reviewer",
   "adr-compliance-reviewer",
   "rialto-prop-drift-detector",

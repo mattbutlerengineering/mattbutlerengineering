@@ -1,6 +1,538 @@
 {
-  "generatedAt": "2026-12-16T16:40:56.000Z",
+  "generatedAt": "2026-12-21T00:56:04.000Z",
   "features": [
+    {
+      "slug": "tracking-availability-pipeline-adrs-and-the-passage-walkthrough-10486",
+      "title": "tracking: availability pipeline, ADRs and the Passage walkthrough",
+      "trackingIssue": 10486,
+      "proposalIssue": null,
+      "proposalEvidence": null,
+      "proposedAt": null,
+      "firstMergedAt": "2026-11-29T01:04:03.000Z",
+      "lastMergedAt": "2026-12-21T00:56:04.000Z",
+      "wallClockHours": 530.8,
+      "liveUrl": "/hospitality/booking-widget",
+      "children": [
+        {
+          "issue": 10471,
+          "title": "docs(adr): ADR-037 to ADR-043 for the availability pipeline",
+          "prs": [
+            {
+              "number": 10487,
+              "title": "docs(adr): record the availability pipeline decisions as ADR-037 to ADR-043",
+              "mergedAt": "2026-11-29T01:04:03.000Z",
+              "mergeCommit": "3cc946675f69fee71cde2cd30cda4338d6750c4d",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 10472,
+          "title": "feat(availability): eight-gate pipeline module with reason codes, behind shadow mode",
+          "prs": [
+            {
+              "number": 10561,
+              "title": "feat(availability): wire the listSlots shadow into the guest listing (mbe-feature-drain #10472)",
+              "mergedAt": "2026-11-29T06:51:45.000Z",
+              "mergeCommit": "3e07700eb83595ef8eab5c7f0a6bf9b30b41d91f",
+              "reviewVerdict": null,
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 10473,
+          "title": "feat(reservations): booking window and guest facts in the pipeline, behaviour fixes, walk endpoint",
+          "prs": [
+            {
+              "number": 10565,
+              "title": "feat(reservations): booking window at confirm, behaviour fixes and walk endpoint",
+              "mergedAt": "2026-11-29T07:30:10.000Z",
+              "mergeCommit": "fac9f38f67f4dcfdb27bd9e95ae0f9626f882e51",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 10474,
+          "title": "feat(hospitality): availability walkthrough page (stepper, summary, gate panel, fallback)",
+          "prs": [
+            {
+              "number": 10573,
+              "title": "feat(hospitality): availability walkthrough page (stepper, summary, gate panel, fallback)",
+              "mergedAt": "2026-11-29T08:30:18.000Z",
+              "mergeCommit": "de47ee37c126d104047d451f93ccb1935794c8da",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 10476,
+          "title": "refactor(availability): switch callers to the pipeline and delete the legacy orderings",
+          "prs": [
+            {
+              "number": 12943,
+              "title": "refactor(availability): switch callers to 8-gate pipeline and delete legacy orderings (#10476)",
+              "mergedAt": "2026-12-21T00:56:04.000Z",
+              "mergeCommit": "1b810402bc6ed41490342d947e59e0d478894520",
+              "reviewVerdict": null,
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 10478,
+          "title": "feat(availability): fold venue config into weekly schedule, date exception and block (ADR-041)",
+          "prs": [
+            {
+              "number": 12845,
+              "title": "docs(availability): ADR-041 venue config fold architecture and child issues (#10478)",
+              "mergedAt": "2026-12-19T19:02:52.000Z",
+              "mergeCommit": "8255fcdb8f97a411b0ac89a63544536fa128904c",
+              "reviewVerdict": null,
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 10479,
+          "title": "feat(reservations): take the deposit before a booking confirms, hold extended once (ADR-040)",
+          "prs": [
+            {
+              "number": 12778,
+              "title": "feat(reservations): take the deposit before a booking confirms (mbe-feature-drain #10479)",
+              "mergedAt": "2026-12-19T06:51:44.000Z",
+              "mergeCommit": "a188bcda35696328aaafaa90dbddf8593bc9d522",
+              "reviewVerdict": "flag",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 10480,
+          "title": "feat(reservations): time-based waitlist that opens on no_table or pacing and re-runs the check (ADR-042)",
+          "prs": [
+            {
+              "number": 12811,
+              "title": "feat(reservations): time-based waitlist on no_table or pacing (ADR-042)",
+              "mergedAt": "2026-12-19T09:27:54.000Z",
+              "mergeCommit": "ea29767b8c830186f23c4291241e8a0082aa7378",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 10482,
+          "title": "feat(availability): buffer between seatings, per service",
+          "prs": [
+            {
+              "number": 12627,
+              "title": "feat(availability): buffer between seatings, per service",
+              "mergedAt": "2026-12-17T04:29:50.000Z",
+              "mergeCommit": "34a670340fd159803a919ffaa844479914a7a30f",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 10483,
+          "title": "feat(availability): table combinations (joinable table groups)",
+          "prs": [
+            {
+              "number": 12898,
+              "title": "feat(reservations,availability,hospitality): joinable table combinations (#10483)",
+              "mergedAt": "2026-12-20T05:38:17.000Z",
+              "mergeCommit": "e0c2696462c9f2b27529292c2e677fc831577659",
+              "reviewVerdict": null,
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 10485,
+          "title": "feat(availability): section preference in table fit",
+          "prs": [
+            {
+              "number": 12924,
+              "title": "feat(availability): section preference in table fit (#10485)",
+              "mergedAt": "2026-12-20T19:20:35.000Z",
+              "mergeCommit": "df18a844124c1c0f44a6fb45f936c74d6ae204ec",
+              "reviewVerdict": null,
+              "ciGate": "success"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "high-margin-revenue-suite-paid-table-upgrades-cancellation-backfill-big-table-v2-experiences-tracking-12875",
+      "title": "High-Margin Revenue Suite: Paid Table Upgrades, Cancellation Backfill, Big Table v2 & Experiences (Tracking)",
+      "trackingIssue": 12875,
+      "proposalIssue": null,
+      "proposalEvidence": null,
+      "proposedAt": null,
+      "firstMergedAt": "2026-12-19T23:18:19.000Z",
+      "lastMergedAt": "2026-12-20T04:04:14.000Z",
+      "wallClockHours": 7.4,
+      "liveUrl": "/hospitality/booking-widget",
+      "children": [
+        {
+          "issue": 12876,
+          "title": "[Feature] Revenue Suite [1/4]: Paid Table Upgrades & Minimum-Spend Seating on Choose Your Table",
+          "prs": [
+            {
+              "number": 12890,
+              "title": "feat(reservations,hospitality): paid table upgrades and minimum-spend seating",
+              "mergedAt": "2026-12-19T23:18:19.000Z",
+              "mergeCommit": "2a6d9de56c66fbd2b0d6a506496a66dcc74d534b",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 12877,
+          "title": "[Feature] Revenue Suite [2/4]: Automated Cancellation Backfill & Date-Specific Notify Alerts (fixes future-date waitlist bug)",
+          "prs": [
+            {
+              "number": 12894,
+              "title": "feat(reservations,hospitality): automated cancellation backfill & date-specific notify alerts (#12877)",
+              "mergedAt": "2026-12-20T02:01:12.000Z",
+              "mergeCommit": "95d6b489b2c08d9a150a7de19936f7f804a8bae4",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 12878,
+          "title": "[Feature] Revenue Suite [3/4]: Production-Grade Big Table — time-windowed holds, immediate capture & proposal lifecycle UI",
+          "prs": [
+            {
+              "number": 12895,
+              "title": "feat(reservations,hospitality): production-grade Big Table — time-windowed holds, immediate capture & proposal lifecycle UI",
+              "mergedAt": "2026-12-20T04:04:14.000Z",
+              "mergeCommit": "b162250be1e81ad50969e4077d1fea75ce35787d",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 12879,
+          "title": "[Feature] Revenue Suite [4/4]: Prepaid Experiences (Rialto Golden Hour rebuild) + Attribution & Auto Win-Back",
+          "prs": [
+            {
+              "number": 12899,
+              "title": "feat(reservations,hospitality): booking channel attribution, experience config, and auto win-back (#12879)",
+              "mergedAt": "2026-12-20T02:44:47.000Z",
+              "mergeCommit": "009ac0fb5c1d0fb72dc291bc72acdb443ba36eb7",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "self-serve-deposits-no-show-protection-frictionless-checkout-tracking-12866",
+      "title": "Self-Serve Deposits, No-Show Protection & Frictionless Checkout (Tracking)",
+      "trackingIssue": 12866,
+      "proposalIssue": null,
+      "proposalEvidence": null,
+      "proposedAt": null,
+      "firstMergedAt": "2026-12-20T01:28:12.000Z",
+      "lastMergedAt": "2026-12-20T03:26:37.000Z",
+      "wallClockHours": 6.8,
+      "liveUrl": "/hospitality/booking-widget",
+      "children": [
+        {
+          "issue": 12867,
+          "title": "[Feature] Deposits & No-Show Policy [1/4]: expose deposit and cancellation policy fields on venue update API",
+          "prs": [
+            {
+              "number": 12889,
+              "title": "feat(deposits,hospitality): self-serve deposit policy API, operator UI presets & BookingWidget checkout fixes",
+              "mergedAt": "2026-12-20T01:28:12.000Z",
+              "mergeCommit": "214c8503a73ed726c746e0499f2e737898c1a502",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 12870,
+          "title": "[Feature] Deposits & No-Show Policy [4/4]: Stripe SetupIntent card-on-file for bookings >7 days out & PaymentElement express wallets",
+          "prs": [
+            {
+              "number": 12901,
+              "title": "feat(deposits,hospitality): SetupIntent card-on-file for >6d bookings & PaymentElement express wallets",
+              "mergedAt": "2026-12-20T03:26:37.000Z",
+              "mergeCommit": "9178bf7719112b31ccf47cff05865c3d13cafd82",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "direct-booking-growth-kit-public-venue-polish-host-stand-usability-tracking-12871",
+      "title": "Direct-Booking Growth Kit, Public Venue Polish & Host Stand Usability (Tracking)",
+      "trackingIssue": 12871,
+      "proposalIssue": null,
+      "proposalEvidence": null,
+      "proposedAt": null,
+      "firstMergedAt": "2026-12-20T00:06:01.000Z",
+      "lastMergedAt": "2026-12-20T00:06:01.000Z",
+      "wallClockHours": 3.4,
+      "liveUrl": "/hospitality/dashboard",
+      "children": [
+        {
+          "issue": 12872,
+          "title": "[Feature] Direct Booking Polish [1/3]: collapse mobile hours above fold, full Brand Match scope, and deposit status on Manage page",
+          "prs": [
+            {
+              "number": 12892,
+              "title": "feat(hospitality): Direct Booking Share Kit, public venue polish, and Host Stand table drawer",
+              "mergedAt": "2026-12-20T00:06:01.000Z",
+              "mergeCommit": "671845ea1661a4c3162b67e7aacdc33e8e61d574",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "factory-flow-human-unblock-bottlenecks-tracking-12861",
+      "title": "Factory Flow & Human-Unblock Bottlenecks (Tracking)",
+      "trackingIssue": 12861,
+      "proposalIssue": null,
+      "proposalEvidence": null,
+      "proposedAt": null,
+      "firstMergedAt": "2026-12-19T21:47:03.000Z",
+      "lastMergedAt": "2026-12-19T21:49:34.000Z",
+      "wallClockHours": 1.2,
+      "liveUrl": null,
+      "children": [
+        {
+          "issue": 12862,
+          "title": "fix(scripts): promote-unblocked-issues recognizes Blocked on: and clears blocked label",
+          "prs": [
+            {
+              "number": 12885,
+              "title": "fix(scripts): unblock chained issues and add human triage digest",
+              "mergedAt": "2026-12-19T21:49:34.000Z",
+              "mergeCommit": "00268b24890af225d04cef1f1f8f8983b1f66a77",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 12864,
+          "title": "fix(ci): dispatch tier-classifier from release.yml to eliminate 30h version-packages stalls",
+          "prs": [
+            {
+              "number": 12888,
+              "title": "fix(ci,routines): dispatch tier-classifier in release.yml and switch mbe-evening to heartbeat",
+              "mergedAt": "2026-12-19T21:47:03.000Z",
+              "mergeCommit": "bba572fc23e274c3e0e597d562fc8efef13a80bf",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "ideation-batch-2026-12-17-12672",
+      "title": "[Ideation] Batch 2026-12-17",
+      "trackingIssue": 12672,
+      "proposalIssue": null,
+      "proposalEvidence": null,
+      "proposedAt": null,
+      "firstMergedAt": "2026-12-19T01:16:31.000Z",
+      "lastMergedAt": "2026-12-19T18:56:59.000Z",
+      "wallClockHours": 49.7,
+      "liveUrl": null,
+      "children": [
+        {
+          "issue": 12668,
+          "title": "[Proposal] services: close services/agent's zero mutation-testing coverage",
+          "prs": [
+            {
+              "number": 12807,
+              "title": "feat(agent): add Stryker mutation-testing scope and CI wiring (#12668)",
+              "mergedAt": "2026-12-19T06:54:46.000Z",
+              "mergeCommit": "65e3d23e30377f334de1704dbb6bab3022b6f6ed",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 12670,
+          "title": "[Proposal] gen: close the Template Gallery's last unreached component, SourceChip",
+          "prs": [
+            {
+              "number": 12782,
+              "title": "feat(gen): add cited-answer template so SourceChip is reached (mbe-feature-drain #12670)",
+              "mergedAt": "2026-12-19T01:16:31.000Z",
+              "mergeCommit": "18a06d5ba6c0f43b34f1d28bf1475aafd622860e",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 12671,
+          "title": "[Proposal] rialto-web: close the last SEO-0.63 straggler at /rialto/visual-test.html",
+          "prs": [
+            {
+              "number": 12843,
+              "title": "fix(ci): exclude noindex visual-test fixtures from Lighthouse CI (#12671)",
+              "mergedAt": "2026-12-19T18:56:59.000Z",
+              "mergeCommit": "b03a4b1fe8525a51ec830cf1623eb6a149dcf834",
+              "reviewVerdict": null,
+              "ciGate": "success"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "feat-chat-guide-with-choices-open-the-real-form-prefilled-resizable-panel-12616",
+      "title": "feat(chat): guide with choices, open the real form prefilled, resizable panel",
+      "trackingIssue": 12616,
+      "proposalIssue": null,
+      "proposalEvidence": null,
+      "proposedAt": null,
+      "firstMergedAt": "2026-12-17T03:13:14.000Z",
+      "lastMergedAt": "2026-12-19T02:36:31.000Z",
+      "wallClockHours": 48.9,
+      "liveUrl": "/rialto/components/chat-panel",
+      "children": [
+        {
+          "issue": 12617,
+          "title": "feat(agent): prefer choices over free text, and mark a recommended option",
+          "prs": [
+            {
+              "number": 12625,
+              "title": "feat(chat): prefer choices over free text, mark a recommended option (mbe-feature-drain #12617)",
+              "mergedAt": "2026-12-18T23:17:27.000Z",
+              "mergeCommit": "2ffba8b8613764a8fc5c5d0bf2c74d4c23706616",
+              "reviewVerdict": "flag",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 12618,
+          "title": "feat(rialto): resizable chat panel width",
+          "prs": [
+            {
+              "number": 12626,
+              "title": "feat(chat): let staff resize the chat drawer",
+              "mergedAt": "2026-12-17T04:28:49.000Z",
+              "mergeCommit": "e58cf60e2dc2eaeb57e880163eb25363dd10d9ff",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 12619,
+          "title": "feat(chat): \"Go to\" action button (agent offers, user taps)",
+          "prs": [
+            {
+              "number": 12632,
+              "title": "feat(chat): \"Go to\" action button, the agent offers and staff tap (mbe-feature-drain #12619)",
+              "mergedAt": "2026-12-17T03:13:14.000Z",
+              "mergeCommit": "73bc2883a6c95bb8b7d544feae68c3c69017f868",
+              "reviewVerdict": null,
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 12621,
+          "title": "chore(chat): retire ProposalCard writes for tools now covered by a form",
+          "prs": [
+            {
+              "number": 12791,
+              "title": "feat(agent): stop offering form-covered write tools to the chat (#12621)",
+              "mergedAt": "2026-12-19T02:36:31.000Z",
+              "mergeCommit": "c4ac6b09231d5798fa5cbdcbee13c188ab2c2b3d",
+              "reviewVerdict": null,
+              "ciGate": "success"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "template-gallery-coverage-gap-12583",
+      "title": "Template Gallery coverage gap",
+      "trackingIssue": 12583,
+      "proposalIssue": null,
+      "proposalEvidence": null,
+      "proposedAt": null,
+      "firstMergedAt": "2026-12-16T18:06:55.000Z",
+      "lastMergedAt": "2026-12-16T19:06:48.000Z",
+      "wallClockHours": 2,
+      "liveUrl": null,
+      "children": [
+        {
+          "issue": 12579,
+          "title": "[Feature] Template Gallery coverage gap [1/4]: close ErrorBoundary, GlobalNav, SplitScreenExit",
+          "prs": [
+            {
+              "number": 12588,
+              "title": "feat(gen): gallery prompts name ErrorBoundary, GlobalNav and SplitScreenExit (mbe-feature-drain #12579)",
+              "mergedAt": "2026-12-16T18:06:55.000Z",
+              "mergeCommit": "6aa0d2fd43e93dd3990bb622c9f6db988a810d31",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 12580,
+          "title": "[Feature] Template Gallery coverage gap [2/4]: close GuestCards, ReservationList, Navbar",
+          "prs": [
+            {
+              "number": 12590,
+              "title": "feat(gen): gallery prompts name GuestCards, ReservationList and Navbar (mbe-feature-drain #12580)",
+              "mergedAt": "2026-12-16T18:23:36.000Z",
+              "mergeCommit": "b0194546308278ddf27aa3ad49f50e76849a1c32",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 12581,
+          "title": "[Feature] Template Gallery coverage gap [3/4]: update coverage test fixture",
+          "prs": [
+            {
+              "number": 12595,
+              "title": "test(gen): pin coverage fixture and audit doc to 77 of 78 reached components (mbe-feature-drain #12581)",
+              "mergedAt": "2026-12-16T19:06:48.000Z",
+              "mergeCommit": "0255964b4eb9561b96b51bfc24d3f2df8251da03",
+              "reviewVerdict": null,
+              "ciGate": "success"
+            }
+          ]
+        }
+      ]
+    },
     {
       "slug": "the-marquee-12541",
       "title": "The Marquee",

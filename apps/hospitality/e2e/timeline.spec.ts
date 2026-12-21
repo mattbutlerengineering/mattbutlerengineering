@@ -7,44 +7,49 @@ import { SERVER_ERROR_BODY } from "./problem-details.js";
 
 /** ux.md Screen 2: the skeleton, never a spinner, inside a second of arriving. */
 const SKELETON_DEADLINE_MS = 1_000;
-/** Long enough that the skeleton is unmistakably the loading state, not a flash. */
-const TABLES_DELAY_MS = 5_000;
-const GRID_DEADLINE_MS = TABLES_DELAY_MS + 5_000;
+/** Generous for a fetch the test itself releases once it is done observing the skeleton. */
+const GRID_DEADLINE_MS = 2_000;
 
 test.describe("CF-2: Timeline loads and displays reservations", () => {
-  test("timeline page loads with grid", async ({ mockedPage }) => {
-    await mockedPage.goto("timeline");
+  test("timeline page loads with grid", async ({ directEntryPage }) => {
+    await directEntryPage.goto("timeline");
 
-    await expect(mockedPage.getByRole("heading", { name: "Timeline" })).toBeVisible();
+    await expect(directEntryPage.getByRole("heading", { name: "Timeline" })).toBeVisible();
     // Scoped to the stats row and exact: a bare `getByText("Live")` is a case-insensitive
     // *substring* match, so any guest whose name contains "live" (Oliver, Clive, Olivera) makes
     // it resolve to two nodes and strict-mode-fail on a spec that has nothing to do with them.
     await expect(
-      mockedPage.getByTestId("timeline-stats").getByText("Live", { exact: true })
+      directEntryPage.getByTestId("timeline-stats").getByText("Live", { exact: true })
     ).toBeVisible();
-    await mockedPage.screenshot({ path: "e2e/screenshots/timeline-loaded.png", fullPage: true });
+    await directEntryPage.screenshot({
+      path: "e2e/screenshots/timeline-loaded.png",
+      fullPage: true,
+    });
   });
 
-  test("timeline shows date navigation", async ({ mockedPage }) => {
-    await mockedPage.goto("timeline");
+  test("timeline shows date navigation", async ({ directEntryPage }) => {
+    await directEntryPage.goto("timeline");
 
-    await expect(mockedPage.getByRole("button", { name: /Previous day/i })).toBeVisible();
-    await expect(mockedPage.getByRole("button", { name: /Next day/i })).toBeVisible();
-    await mockedPage.screenshot({ path: "e2e/screenshots/timeline-date-nav.png", fullPage: true });
+    await expect(directEntryPage.getByRole("button", { name: /Previous day/i })).toBeVisible();
+    await expect(directEntryPage.getByRole("button", { name: /Next day/i })).toBeVisible();
+    await directEntryPage.screenshot({
+      path: "e2e/screenshots/timeline-date-nav.png",
+      fullPage: true,
+    });
   });
 
   test("late-evening clock (23:30 local) still shows today's fixture reservations", async ({
-    mockedPage,
+    directEntryPage,
   }) => {
     // The mock re-dates fixtures to the runner's local day and the app filters on the
     // browser-local day; both must agree at 23:30, when the UTC date has already rolled
     // over west of Greenwich (P01 mock half, audit A1). Fix the browser clock before load.
     // `pinClock`, not `setFixedTime`: past midnight, 23:30 today is past the session's expiry.
-    await pinClock(mockedPage, new Date(`${localDay()}T23:30:00`));
-    await mockedPage.goto("timeline");
+    await pinClock(directEntryPage, new Date(`${localDay()}T23:30:00`));
+    await directEntryPage.goto("timeline");
 
-    await expect(mockedPage.getByTestId("timeline-grid")).toBeVisible();
-    await expect(mockedPage.getByTestId("reservation-block-res_e2e_001")).toBeVisible();
+    await expect(directEntryPage.getByTestId("timeline-grid")).toBeVisible();
+    await expect(directEntryPage.getByTestId("reservation-block-res_e2e_001")).toBeVisible();
   });
 });
 
@@ -52,20 +57,27 @@ test.describe("CF-2: Timeline loads and displays reservations", () => {
 // honest about not knowing ("—", "<label>, unavailable") without moving.
 test.describe("Timeline load axis: skeleton, fetch failure, and no tables are three different screens", () => {
   test("shows the skeleton within 1 s while /tables is slow, and the stats row does not move when the numbers arrive", async ({
-    mockedPage,
+    directEntryPage,
   }) => {
-    await mockedPage.route("**/api/v1/tables?*", async (route) => {
-      await new Promise((resolve) => setTimeout(resolve, TABLES_DELAY_MS));
+    // Held open until the assertions below have actually observed the skeleton as the loading
+    // state, rather than hoping a fixed delay was long enough — deterministic, and as fast as
+    // the real assertions allow instead of paying a fixed 5 s wall-clock tax every run.
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await directEntryPage.route("**/api/v1/tables?*", async (route) => {
+      await gate;
       await route.fallback();
     });
-    await mockedPage.goto("timeline");
+    await directEntryPage.goto("timeline");
 
     // The budget is the page's, not the chunk waterfall's: start it once the page has mounted.
-    await expect(mockedPage.getByTestId("date-navigation")).toBeVisible();
-    await expect(mockedPage.getByTestId("timeline-skeleton")).toBeVisible({
+    await expect(directEntryPage.getByTestId("date-navigation")).toBeVisible();
+    await expect(directEntryPage.getByTestId("timeline-skeleton")).toBeVisible({
       timeout: SKELETON_DEADLINE_MS,
     });
-    const stats = mockedPage.getByTestId("timeline-stats");
+    const stats = directEntryPage.getByTestId("timeline-stats");
     await expect(
       stats.getByRole("group", { name: "Reservations, unavailable", exact: true })
     ).toBeVisible();
@@ -73,45 +85,47 @@ test.describe("Timeline load axis: skeleton, fetch failure, and no tables are th
     await expect(stats.getByText("Live", { exact: true })).toBeVisible();
     const before = await stats.boundingBox();
 
-    await expect(mockedPage.getByTestId("timeline-grid")).toBeVisible({
+    release();
+
+    await expect(directEntryPage.getByTestId("timeline-grid")).toBeVisible({
       timeout: GRID_DEADLINE_MS,
     });
-    await expect(mockedPage.getByTestId("timeline-skeleton")).toHaveCount(0);
+    await expect(directEntryPage.getByTestId("timeline-skeleton")).toHaveCount(0);
     await expect(stats.getByRole("group", { name: "Reservations", exact: true })).toBeVisible();
     const after = await stats.boundingBox();
     expect(after).toEqual(before);
   });
 
   test('tables 500 → "Couldn\'t load tonight." with Retry, Walk-in disabled and described, no grid', async ({
-    mockedPage,
+    directEntryPage,
   }) => {
-    await mockedPage.route("**/api/v1/tables?*", (route) =>
+    await directEntryPage.route("**/api/v1/tables?*", (route) =>
       route.fulfill({ status: 500, contentType: "application/json", body: SERVER_ERROR_BODY })
     );
-    await mockedPage.goto("timeline");
+    await directEntryPage.goto("timeline");
 
     await expect(
-      mockedPage.getByRole("heading", { name: "Couldn't load tonight.", exact: true })
+      directEntryPage.getByRole("heading", { name: "Couldn't load tonight.", exact: true })
     ).toBeVisible();
-    await expect(mockedPage.getByRole("button", { name: "Retry", exact: true })).toBeVisible();
-    const walkIn = mockedPage
+    await expect(directEntryPage.getByRole("button", { name: "Retry", exact: true })).toBeVisible();
+    const walkIn = directEntryPage
       .getByTestId("date-navigation")
       .getByRole("button", { name: "Walk-in", exact: true });
     await expect(walkIn).toBeDisabled();
     await expect(walkIn).toHaveAccessibleDescription(
       "Walk-ins need the tables loaded — Retry above."
     );
-    await expect(mockedPage.getByTestId("timeline-grid")).toHaveCount(0);
-    await expect(mockedPage.getByTestId("timeline-empty-night")).toHaveCount(0);
+    await expect(directEntryPage.getByTestId("timeline-grid")).toHaveCount(0);
+    await expect(directEntryPage.getByTestId("timeline-empty-night")).toHaveCount(0);
     await expect(
-      mockedPage.getByRole("heading", { name: "No tables yet.", exact: true })
+      directEntryPage.getByRole("heading", { name: "No tables yet.", exact: true })
     ).toHaveCount(0);
   });
 
   test('tables empty → "No tables yet." with the Floor Plan link, Walk-in enabled, no error surface', async ({
-    mockedPage,
+    directEntryPage,
   }) => {
-    await mockedPage.route("**/api/v1/tables?*", (route) =>
+    await directEntryPage.route("**/api/v1/tables?*", (route) =>
       route.fulfill({
         status: 200,
         contentType: "application/json",
@@ -128,21 +142,25 @@ test.describe("Timeline load axis: skeleton, fetch failure, and no tables are th
         }),
       })
     );
-    await mockedPage.goto("timeline");
+    await directEntryPage.goto("timeline");
 
     await expect(
-      mockedPage.getByRole("heading", { name: "No tables yet.", exact: true })
+      directEntryPage.getByRole("heading", { name: "No tables yet.", exact: true })
     ).toBeVisible();
-    await expect(mockedPage.getByRole("link", { name: "Floor Plan", exact: true })).toBeVisible();
     await expect(
-      mockedPage
+      directEntryPage.getByRole("link", { name: "Floor Plan", exact: true })
+    ).toBeVisible();
+    await expect(
+      directEntryPage
         .getByTestId("date-navigation")
         .getByRole("button", { name: "Walk-in", exact: true })
     ).toBeEnabled();
-    await expect(mockedPage.getByTestId("timeline-empty-night")).toHaveCount(0);
-    await expect(mockedPage.getByRole("button", { name: "Retry", exact: true })).toHaveCount(0);
+    await expect(directEntryPage.getByTestId("timeline-empty-night")).toHaveCount(0);
+    await expect(directEntryPage.getByRole("button", { name: "Retry", exact: true })).toHaveCount(
+      0
+    );
     await expect(
-      mockedPage.getByRole("heading", { name: "Couldn't load tonight.", exact: true })
+      directEntryPage.getByRole("heading", { name: "Couldn't load tonight.", exact: true })
     ).toHaveCount(0);
   });
 });
@@ -176,29 +194,31 @@ test.describe("Item 16: the now-line, scroll-to-now, and the quiet night", () =>
   };
 
   test("P01: at 20:00 local the now-line reads 8:00 PM and the grid scrolls to it", async ({
-    mockedPage,
+    directEntryPage,
   }) => {
-    await mockedPage.clock.setFixedTime(new Date(`${localDay()}T20:00:00`));
-    await mockedPage.goto("timeline");
+    await directEntryPage.clock.setFixedTime(new Date(`${localDay()}T20:00:00`));
+    await directEntryPage.goto("timeline");
 
-    const nowLine = mockedPage.getByTestId("now-line");
+    const nowLine = directEntryPage.getByTestId("now-line");
     await expect(nowLine).toBeVisible();
     await expect(nowLine).toContainText("8:00 PM");
     // Still today's page: no Today button, the fixture's blocks in place.
     await expect(
-      mockedPage.getByTestId("date-navigation").getByRole("button", { name: "Today", exact: true })
+      directEntryPage
+        .getByTestId("date-navigation")
+        .getByRole("button", { name: "Today", exact: true })
     ).toHaveCount(0);
-    await expect(mockedPage.getByTestId("reservation-block-res_e2e_001")).toBeVisible();
-    await expectScrolledToNow(mockedPage.getByTestId("timeline-grid"));
+    await expect(directEntryPage.getByTestId("reservation-block-res_e2e_001")).toBeVisible();
+    await expectScrolledToNow(directEntryPage.getByTestId("timeline-grid"));
   });
 
   test("P01: at 14:00 local the now-line reads 2:00 PM, six hours to the left of 8:00 PM", async ({
-    mockedPage,
+    directEntryPage,
   }) => {
-    await mockedPage.clock.setFixedTime(new Date(`${localDay()}T14:00:00`));
-    await mockedPage.goto("timeline");
+    await directEntryPage.clock.setFixedTime(new Date(`${localDay()}T14:00:00`));
+    await directEntryPage.goto("timeline");
 
-    const nowLine = mockedPage.getByTestId("now-line");
+    const nowLine = directEntryPage.getByTestId("now-line");
     await expect(nowLine).toBeVisible();
     await expect(nowLine).toContainText("2:00 PM");
     // Desktop grid: 120 px table column + 3 hours × 120 px since the 11 AM column.
@@ -206,57 +226,57 @@ test.describe("Item 16: the now-line, scroll-to-now, and the quiet night", () =>
   });
 
   test("no now-line on another date; Today brings it back and re-scrolls to it", async ({
-    mockedPage,
+    directEntryPage,
   }) => {
     const today = localDay();
-    await mockedPage.clock.setFixedTime(new Date(`${today}T20:00:00`));
-    await mockedPage.goto(`timeline?date=${localDay(1)}`);
+    await directEntryPage.clock.setFixedTime(new Date(`${today}T20:00:00`));
+    await directEntryPage.goto(`timeline?date=${localDay(1)}`);
 
-    const grid = mockedPage.getByTestId("timeline-grid");
+    const grid = directEntryPage.getByTestId("timeline-grid");
     await expect(grid).toBeVisible();
-    await expect(mockedPage.getByTestId("now-line")).toHaveCount(0);
+    await expect(directEntryPage.getByTestId("now-line")).toHaveCount(0);
 
-    await mockedPage
+    await directEntryPage
       .getByTestId("date-navigation")
       .getByRole("button", { name: "Today", exact: true })
       .click();
-    await expect(mockedPage).toHaveURL(new RegExp(`[?&]date=${today}`));
-    await expect(mockedPage.getByTestId("now-line")).toBeVisible();
+    await expect(directEntryPage).toHaveURL(new RegExp(`[?&]date=${today}`));
+    await expect(directEntryPage.getByTestId("now-line")).toBeVisible();
     await expectScrolledToNow(grid);
   });
 
   test("tonight with tables and no reservations: the quiet night over the rows, its Walk-in opens the dialog", async ({
-    mockedPage,
+    directEntryPage,
   }) => {
-    await mockedPage.route("**/api/v1/reservations?*", (route) =>
+    await directEntryPage.route("**/api/v1/reservations?*", (route) =>
       route.fulfill({ status: 200, contentType: "application/json", body: EMPTY_RESERVATIONS_BODY })
     );
-    await mockedPage.goto("timeline");
+    await directEntryPage.goto("timeline");
 
-    const quietNight = mockedPage.getByTestId("timeline-empty-night");
+    const quietNight = directEntryPage.getByTestId("timeline-empty-night");
     await expect(quietNight).toBeVisible();
     await expect(
       quietNight.getByRole("heading", { name: "Quiet so far.", exact: true })
     ).toBeVisible();
     // The rows stay underneath — the Host can still read the floor.
-    await expect(mockedPage.getByTestId("table-row-tbl_e2e_001")).toBeVisible();
+    await expect(directEntryPage.getByTestId("table-row-tbl_e2e_001")).toBeVisible();
     // Filtered by title: DashboardLayout's session Banner is also role=alert in CI.
-    const noAlert = mockedPage
+    const noAlert = directEntryPage
       .getByRole("alert")
       .filter({ hasText: "Couldn't load tonight's reservations." });
     await expect(noAlert).toHaveCount(0);
 
     await quietNight.getByRole("button", { name: "Walk-in", exact: true }).click();
-    await expect(mockedPage.getByRole("dialog", { name: "Seat walk-in" })).toBeVisible();
+    await expect(directEntryPage.getByRole("dialog", { name: "Seat walk-in" })).toBeVisible();
   });
 
   test("another date with no reservations: the other-date quiet night, Back to today returns to today", async ({
-    mockedPage,
+    directEntryPage,
   }) => {
     const today = localDay();
-    await mockedPage.goto(`timeline?date=${localDay(1)}`);
+    await directEntryPage.goto(`timeline?date=${localDay(1)}`);
 
-    const quietNight = mockedPage.getByTestId("timeline-empty-night");
+    const quietNight = directEntryPage.getByTestId("timeline-empty-night");
     await expect(quietNight).toBeVisible();
     await expect(
       quietNight.getByRole("heading", { name: /^Nothing on the book for / })
@@ -264,25 +284,25 @@ test.describe("Item 16: the now-line, scroll-to-now, and the quiet night", () =>
     await expect(quietNight.getByRole("button", { name: "Walk-in", exact: true })).toHaveCount(0);
 
     await quietNight.getByRole("button", { name: "Back to today" }).click();
-    await expect(mockedPage).toHaveURL(new RegExp(`[?&]date=${today}`));
-    await expect(mockedPage.getByTestId("reservation-block-res_e2e_001")).toBeVisible();
+    await expect(directEntryPage).toHaveURL(new RegExp(`[?&]date=${today}`));
+    await expect(directEntryPage.getByTestId("reservation-block-res_e2e_001")).toBeVisible();
     await expect(quietNight).toHaveCount(0);
   });
 
   test("reservations 500 with tables loaded: the load banner beside the grid, never a quiet night", async ({
-    mockedPage,
+    directEntryPage,
   }) => {
-    await mockedPage.route("**/api/v1/reservations?*", (route) =>
+    await directEntryPage.route("**/api/v1/reservations?*", (route) =>
       route.fulfill({ status: 500, contentType: "application/json", body: SERVER_ERROR_BODY })
     );
-    await mockedPage.goto("timeline");
+    await directEntryPage.goto("timeline");
 
-    await expect(mockedPage.getByTestId("timeline-grid")).toBeVisible();
+    await expect(directEntryPage.getByTestId("timeline-grid")).toBeVisible();
     // Filtered by title: DashboardLayout's session Banner is also role=alert in CI.
-    const alert = mockedPage
+    const alert = directEntryPage
       .getByRole("alert")
       .filter({ hasText: "Couldn't load tonight's reservations." });
     await expect(alert).toContainText("Couldn't load tonight's reservations.");
-    await expect(mockedPage.getByTestId("timeline-empty-night")).toHaveCount(0);
+    await expect(directEntryPage.getByTestId("timeline-empty-night")).toHaveCount(0);
   });
 });

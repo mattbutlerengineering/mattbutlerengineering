@@ -2,6 +2,8 @@
 name: revert-rca-loop
 description: "Run the revert root-cause analysis for a reverted PR: delegates to scripts/revert-rca.mjs. Use when a revert merged and no RCA issue exists. Invoke with /revert-rca-loop <PR>."
 user-invocable: true
+disable-model-invocation: true
+argument-hint: "<PR>"
 ---
 
 # Revert RCA Loop

@@ -147,9 +147,9 @@ async function openChangeDialogAndPickNewTime(page: Page) {
 }
 
 test.describe("Guest change booking", () => {
-  test("happy path: the booking moves and the guest is told", async ({ mockedPage }) => {
-    const mocks = await mockManageFlow(mockedPage, false);
-    const dialog = await openChangeDialogAndPickNewTime(mockedPage);
+  test("happy path: the booking moves and the guest is told", async ({ directEntryPage }) => {
+    const mocks = await mockManageFlow(directEntryPage, false);
+    const dialog = await openChangeDialogAndPickNewTime(directEntryPage);
 
     const confirm = dialog.getByRole("button", { name: "Confirm change" });
     await expect(confirm).toBeEnabled();
@@ -159,10 +159,12 @@ test.describe("Guest change booking", () => {
     // one (#8717), so the announcement is looked for by its words: exactly one region says it,
     // and says nothing else.
     await expect(
-      mockedPage.getByRole("status").filter({ hasText: /^Your booking has been updated\.$/ })
+      directEntryPage.getByRole("status").filter({ hasText: /^Your booking has been updated\.$/ })
     ).toHaveCount(1);
-    await expect(mockedPage.getByRole("status").filter({ hasText: "Link copied" })).toHaveCount(0);
-    await expect(mockedPage.getByText("2:30 PM – 4:00 PM")).toBeVisible();
+    await expect(
+      directEntryPage.getByRole("status").filter({ hasText: "Link copied" })
+    ).toHaveCount(0);
+    await expect(directEntryPage.getByText("2:30 PM – 4:00 PM")).toBeVisible();
     expect(mocks.patchBodies).toHaveLength(1);
     expect(mocks.patchBodies[0]).toMatchObject({ holdId: HOLD_ID });
     expect(mocks.patchSessionIds).toEqual([SESSION_ID]);
@@ -170,10 +172,10 @@ test.describe("Guest change booking", () => {
   });
 
   test("race lost: the original booking stays and the hold is released on close", async ({
-    mockedPage,
+    directEntryPage,
   }) => {
-    const mocks = await mockManageFlow(mockedPage, true);
-    const dialog = await openChangeDialogAndPickNewTime(mockedPage);
+    const mocks = await mockManageFlow(directEntryPage, true);
+    const dialog = await openChangeDialogAndPickNewTime(directEntryPage);
 
     await dialog.getByRole("button", { name: "Confirm change" }).click();
 
@@ -182,16 +184,16 @@ test.describe("Guest change booking", () => {
 
     await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
     await expect(dialog).toBeHidden();
-    await expect(mockedPage.getByText("2:00 PM – 3:30 PM")).toBeVisible();
+    await expect(directEntryPage.getByText("2:00 PM – 3:30 PM")).toBeVisible();
     await expect.poll(() => mocks.holdReleases).toHaveLength(1);
     expect(mocks.holdReleases[0]).toContain(HOLD_ID);
   });
 
   test("abandon: closing after picking a slot releases the hold and sends no PATCH", async ({
-    mockedPage,
+    directEntryPage,
   }) => {
-    const mocks = await mockManageFlow(mockedPage, false);
-    const dialog = await openChangeDialogAndPickNewTime(mockedPage);
+    const mocks = await mockManageFlow(directEntryPage, false);
+    const dialog = await openChangeDialogAndPickNewTime(directEntryPage);
 
     await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
     await expect(dialog).toBeHidden();
@@ -199,6 +201,6 @@ test.describe("Guest change booking", () => {
     await expect.poll(() => mocks.holdReleases).toHaveLength(1);
     expect(mocks.holdReleases[0]).toContain(HOLD_ID);
     expect(mocks.patchBodies).toHaveLength(0);
-    await expect(mockedPage.getByText("2:00 PM – 3:30 PM")).toBeVisible();
+    await expect(directEntryPage.getByText("2:00 PM – 3:30 PM")).toBeVisible();
   });
 });

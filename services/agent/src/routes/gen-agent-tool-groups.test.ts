@@ -17,6 +17,7 @@ import {
   activeToolNames,
   CORE_TOOL_NAMES,
   createLoadToolsTool,
+  FORM_COVERED_TOOL_NAMES,
   guidanceFor,
   LOAD_TOOLS,
   TOOL_GROUPS,
@@ -36,6 +37,8 @@ describe("activeToolNames", () => {
   it("offers the page's group from step 1", () => {
     expect(activeToolNames({ page: "menus" }, [])).toContain("update_menu_item");
     expect(activeToolNames({ page: "menus" }, [])).not.toContain("list_waitlist");
+    expect(activeToolNames({ page: "host" }, [])).toContain("list_waitlist");
+    expect(activeToolNames({ page: "host" }, [])).toContain("seat_waitlist_party");
   });
 
   it("adds the groups loaded in earlier steps", () => {
@@ -52,6 +55,20 @@ describe("activeToolNames", () => {
   it.each(GEN_WRITE_TOOL_NAMES)("can run a confirmed %s from any page", (confirmedTool) => {
     expect(activeToolNames({ confirmedTool }, [])).toContain(confirmedTool);
     expect(activeToolNames({ page: "night", confirmedTool }, [])).toContain(confirmedTool);
+  });
+
+  it.each(FORM_COVERED_TOOL_NAMES)(
+    "never offers %s as a write proposal, since offer_form opens its form (#12621)",
+    (name) => {
+      expect(activeToolNames({}, [])).not.toContain(name);
+      expect(activeToolNames({ page: "timeline" }, [])).not.toContain(name);
+      expect(activeToolNames({}, [load(...TOOL_GROUPS.map((g) => g.id))])).not.toContain(name);
+      expect(activeToolNames({}, [])).toContain("offer_form");
+    }
+  );
+
+  it("covers exactly the forms offer_form can open", () => {
+    expect([...FORM_COVERED_TOOL_NAMES].sort()).toEqual(["create_reservation", "seat_walk_in"]);
   });
 
   it("puts the confirmed tool's guidance in the prompt", () => {
@@ -87,7 +104,7 @@ describe("chat system prompt", () => {
   it.each([undefined, ...CHAT_PAGE_NAMES])("keeps cross-group rules on page %s", (page) => {
     const prompt = genAgentSystemPrompt({ page }, CATALOG);
     expect(prompt).toMatch(
-      /seat_waitlist_party \(load the waitlist group first\), not seat_walk_in/
+      /seat_waitlist_party \(load the waitlist group first\), not the walkIn form/
     );
     expect(prompt).toContain("Never list a card's fields.");
     expect(prompt).toContain("Never repeat a guest's email or phone.");

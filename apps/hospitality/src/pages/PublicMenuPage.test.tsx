@@ -1,16 +1,18 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter, Route, Routes } from "react-router";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
-const { mockGetBySlug, mockGetPublic } = vi.hoisted(() => ({
+const { mockGetBySlug, mockGetPublicConfig, mockGetPublic } = vi.hoisted(() => ({
   mockGetBySlug: vi.fn(),
+  mockGetPublicConfig: vi.fn(),
   mockGetPublic: vi.fn(),
 }));
 
 vi.mock("../hooks/usePublicApiClient.js", () => ({
   usePublicApiClient: vi.fn(() => ({
-    venues: { getBySlug: mockGetBySlug },
+    venues: { getBySlug: mockGetBySlug, getPublicConfig: mockGetPublicConfig },
     menus: { getPublic: mockGetPublic },
   })),
 }));
@@ -70,6 +72,16 @@ function menu(currencyCode: string) {
   };
 }
 
+function BookRouteSpy() {
+  const location = useLocation();
+  return (
+    <div data-testid="book-route">
+      {location.pathname}
+      {location.search}
+    </div>
+  );
+}
+
 function renderPage(path = "/menu/grand/dinner") {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
@@ -77,6 +89,7 @@ function renderPage(path = "/menu/grand/dinner") {
       <MemoryRouter initialEntries={[path]}>
         <Routes>
           <Route path="menu/:venueSlug/:menuSlug" element={<PublicMenuPage />} />
+          <Route path="book/:venueSlug" element={<BookRouteSpy />} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>
@@ -87,6 +100,22 @@ describe("PublicMenuPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockGetBySlug.mockResolvedValue(venue);
+    mockGetPublicConfig.mockResolvedValue({
+      name: venue.name,
+      slug: venue.slug,
+      ianaTimezone: "America/New_York",
+      currencyCode: "USD",
+      operatingHours: null,
+      settings: {},
+      deposit: {
+        enabled: false,
+        depositType: null,
+        amountCents: null,
+        freeCancellationHours: null,
+        lateCancellationFeePercent: null,
+        noShowFeePercent: null,
+      },
+    });
   });
 
   it("renders sections and items in display order", async () => {
@@ -188,5 +217,157 @@ describe("PublicMenuPage", () => {
     mockGetPublic.mockRejectedValue(new Error("404"));
     renderPage();
     await waitFor(() => expect(screen.getByText("Menu not found")).toBeTruthy());
+  });
+
+  it("wraps the menu page in VenueThemeScope when the venue has a theme (#12872)", async () => {
+    mockGetPublic.mockResolvedValue(menu("USD"));
+    mockGetPublicConfig.mockResolvedValue({
+      name: venue.name,
+      slug: venue.slug,
+      ianaTimezone: "America/New_York",
+      currencyCode: "USD",
+      operatingHours: null,
+      settings: {},
+      deposit: {
+        enabled: false,
+        depositType: null,
+        amountCents: null,
+        freeCancellationHours: null,
+        lateCancellationFeePercent: null,
+        noShowFeePercent: null,
+      },
+      theme: { accent: "#7a1f3d", accentHover: "#8c2a4a", source: "manual" },
+    });
+    renderPage();
+    await screen.findByRole("heading", { level: 1, name: "Dinner" });
+    await waitFor(() => {
+      const main = screen.getByRole("main");
+      expect((main.parentElement as HTMLElement).style.getPropertyValue("--rialto-accent")).toBe(
+        "#7a1f3d"
+      );
+    });
+  });
+
+  it("shows Ask the venue pill only when guestBotEnabled is true (#12949)", async () => {
+    mockGetPublic.mockResolvedValue(menu("USD"));
+    mockGetPublicConfig.mockResolvedValue({
+      name: venue.name,
+      slug: venue.slug,
+      ianaTimezone: "America/New_York",
+      currencyCode: "USD",
+      operatingHours: null,
+      settings: { guestBotEnabled: false },
+      deposit: {
+        enabled: false,
+        depositType: null,
+        amountCents: null,
+        freeCancellationHours: null,
+        lateCancellationFeePercent: null,
+        noShowFeePercent: null,
+      },
+    });
+    const { unmount } = renderPage();
+    await screen.findByRole("heading", { level: 1, name: "Dinner" });
+    expect(screen.queryByRole("button", { name: "Ask the venue" })).not.toBeInTheDocument();
+    unmount();
+
+    mockGetPublicConfig.mockResolvedValue({
+      name: venue.name,
+      slug: venue.slug,
+      ianaTimezone: "America/New_York",
+      currencyCode: "USD",
+      operatingHours: null,
+      settings: { guestBotEnabled: true },
+      deposit: {
+        enabled: false,
+        depositType: null,
+        amountCents: null,
+        freeCancellationHours: null,
+        lateCancellationFeePercent: null,
+        noShowFeePercent: null,
+      },
+    });
+    renderPage();
+    await screen.findByRole("heading", { level: 1, name: "Dinner" });
+    expect(await screen.findByRole("button", { name: "Ask the venue" })).toBeInTheDocument();
+  });
+
+  it("hides Ask the venue pill when legacy config omits guestBotEnabled and navigates on slot chip (#12949)", async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            reply: "We have 7:00 PM on the patio.",
+            slotChips: [
+              {
+                date: "2026-12-25",
+                timeSlot: "2026-12-25T19:00:00",
+                partySize: 4,
+                sectionId: "sec-patio",
+                label: "7:00 PM · Patio · 4",
+              },
+            ],
+            citations: [],
+            allergenDisclaimer: null,
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        )
+      )
+    );
+    try {
+      mockGetPublic.mockResolvedValue(menu("USD"));
+      mockGetPublicConfig.mockResolvedValue({
+        name: venue.name,
+        slug: venue.slug,
+        ianaTimezone: "America/New_York",
+        currencyCode: "USD",
+        operatingHours: null,
+        settings: {},
+        deposit: {
+          enabled: false,
+          depositType: null,
+          amountCents: null,
+          freeCancellationHours: null,
+          lateCancellationFeePercent: null,
+          noShowFeePercent: null,
+        },
+      });
+      const { unmount } = renderPage();
+      await screen.findByRole("heading", { level: 1, name: "Dinner" });
+      expect(screen.queryByRole("button", { name: "Ask the venue" })).not.toBeInTheDocument();
+      unmount();
+
+      mockGetPublicConfig.mockResolvedValue({
+        name: venue.name,
+        slug: venue.slug,
+        ianaTimezone: "America/New_York",
+        currencyCode: "USD",
+        operatingHours: null,
+        settings: { guestBotEnabled: true },
+        deposit: {
+          enabled: false,
+          depositType: null,
+          amountCents: null,
+          freeCancellationHours: null,
+          lateCancellationFeePercent: null,
+          noShowFeePercent: null,
+        },
+      });
+      renderPage();
+      await user.click(await screen.findByRole("button", { name: "Ask the venue" }));
+      const input = await screen.findByPlaceholderText("Ask about tables or menu…");
+      await user.type(input, "Patio for 4?");
+      await user.click(screen.getByRole("button", { name: "Ask" }));
+      await user.click(await screen.findByRole("button", { name: "7:00 PM · Patio · 4" }));
+
+      const route = await screen.findByTestId("book-route");
+      expect(route.textContent).toBe(
+        "/book/grand?date=2026-12-25&partySize=4&timeSlot=2026-12-25T19%3A00%3A00&sectionId=sec-patio"
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

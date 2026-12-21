@@ -192,7 +192,7 @@ describe("createOnboardingChatStream", () => {
   it("steps aside on a stream error instead of surfacing it", async () => {
     const onFallback = vi.fn();
     const stream = createOnboardingChatStream({
-      base: async function* () {
+      async *base() {
         yield { type: "text", content: "Hel" };
         throw new Error("This UI is too large");
       },
@@ -209,7 +209,7 @@ describe("createOnboardingChatStream", () => {
 
   it("rethrows an abort so Stop still works", async () => {
     const stream = createOnboardingChatStream({
-      base: async function* () {
+      async *base() {
         yield* [];
         throw new DOMException("aborted", "AbortError");
       },
@@ -232,7 +232,7 @@ describe("createOnboardingChatStream", () => {
   it("sends only the last 6 messages, each capped at 600 characters, starting on a user turn", async () => {
     const seen: ChatStreamRequest[] = [];
     const stream = createOnboardingChatStream({
-      base: async function* (req) {
+      async *base(req) {
         seen.push(req);
         yield* [];
       },

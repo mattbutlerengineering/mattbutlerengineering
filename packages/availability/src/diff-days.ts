@@ -1,4 +1,5 @@
-import { listSlots, type BookingChannel, type BookingSnapshot } from "./slots.js";
+import { listSlots } from "./pipeline/list-slots.js";
+import type { BookingChannel, BookingSnapshot } from "./slots.js";
 import type { ServiceDate } from "./types.js";
 
 export interface DayDiff {

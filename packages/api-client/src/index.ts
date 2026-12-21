@@ -19,6 +19,7 @@ export {
 } from "./guests.js";
 export { FloorPlansClient } from "./floor-plans.js";
 export { FloorPlanSectionsClient } from "./floor-plan-sections.js";
+export { TableCombinationsClient } from "./table-combinations.js";
 export { MenusClient } from "./menus.js";
 export type { MenuWithSections } from "./menus.js";
 export { DepositsClient, type CreateDepositRequest, type DepositTransition } from "./deposits.js";
@@ -60,6 +61,29 @@ export {
   type SubmittedFeedback,
   type ChatReplyRating,
 } from "./feedback.js";
+export { PreServiceNudgesClient } from "./pre-service-nudges.js";
+export { AgentMemoryClient, type AgentMemoryNote } from "./agent-memory.js";
+export {
+  VenueKnowledgeClient,
+  type VenueKnowledgeAudience,
+  type VenueKnowledgeCategory,
+  type VenueKnowledgeEntry,
+  type ListVenueKnowledgeParams,
+  type CreateVenueKnowledgeRequest,
+  type UpdateVenueKnowledgeRequest,
+} from "./venue-knowledge.js";
+export {
+  ChatHandoffsClient,
+  type ChatHandoff,
+  type ChatHandoffStatus,
+  type CreateChatHandoffRequest,
+} from "./chat-handoffs.js";
+export {
+  AgentAutonomyClient,
+  type AgentAutonomyTaskType,
+  type AgentAutonomyLevel,
+  type AgentAutonomySettings,
+} from "./agent-autonomy.js";
 export {
   ChatConversationsClient,
   type ChatProposalState,
@@ -73,9 +97,11 @@ export type { SystemHealth, ServiceHealth } from "./health.js";
 export { HealthClient } from "./health.js";
 export type {
   ManageReservationData,
+  ManagedDeposit,
   InviteData,
   ProposalData,
   ProposalAcceptResult,
+  ProposalDeclineResult,
   ManagedInviteSummary,
   InviteRsvp,
   ManagedRebookOffer,
@@ -99,6 +125,7 @@ import { TablesClient } from "./tables.js";
 import { GuestsClient } from "./guests.js";
 import { FloorPlansClient } from "./floor-plans.js";
 import { FloorPlanSectionsClient } from "./floor-plan-sections.js";
+import { TableCombinationsClient } from "./table-combinations.js";
 import { MenusClient } from "./menus.js";
 import { PublicVenueClient } from "./public-venue.js";
 import { WaitlistClient } from "./waitlist.js";
@@ -110,6 +137,11 @@ import { DepositsClient } from "./deposits.js";
 import { HealthClient } from "./health.js";
 import { FeedbackClient } from "./feedback.js";
 import { ChatConversationsClient } from "./chat-conversations.js";
+import { PreServiceNudgesClient } from "./pre-service-nudges.js";
+import { ChatHandoffsClient } from "./chat-handoffs.js";
+import { AgentMemoryClient } from "./agent-memory.js";
+import { VenueKnowledgeClient } from "./venue-knowledge.js";
+import { AgentAutonomyClient } from "./agent-autonomy.js";
 /**
  * Create a configured API client for the MBE platform
  */
@@ -144,6 +176,7 @@ export function createApiClient(config: {
     guests: new GuestsClient(client),
     floorPlans: new FloorPlansClient(client),
     floorPlanSections: new FloorPlanSectionsClient(client),
+    tableCombinations: new TableCombinationsClient(client),
     menus: new MenusClient(client),
     publicVenue: new PublicVenueClient(client),
     waitlist: new WaitlistClient(client),
@@ -156,5 +189,10 @@ export function createApiClient(config: {
     health: new HealthClient(client),
     feedback: new FeedbackClient(client),
     chatConversations: new ChatConversationsClient(client),
+    preServiceNudges: new PreServiceNudgesClient(client),
+    chatHandoffs: new ChatHandoffsClient(client),
+    agentMemory: new AgentMemoryClient(client),
+    venueKnowledge: new VenueKnowledgeClient(client),
+    agentAutonomy: new AgentAutonomyClient(client),
   };
 }

@@ -139,78 +139,82 @@ async function finishBooking(page: Page): Promise<void> {
 
 test.describe("Booking widget: choose your table (#12507)", () => {
   test("picking a table sends its id on the hold and confirms that hold", async ({
-    mockedPage,
+    directEntryPage,
   }) => {
-    const recorded = await mockChooseTable(mockedPage, { mapEnabled: true });
-    await findTimes(mockedPage);
+    const recorded = await mockChooseTable(directEntryPage, { mapEnabled: true });
+    await findTimes(directEntryPage);
 
-    await expect(mockedPage.getByText("Choose your table")).toBeVisible();
-    await expect(mockedPage.getByRole("group", { name: "Floor plan canvas" })).toBeVisible();
-    const tables = mockedPage.getByRole("listbox", { name: "Available tables" });
+    await expect(directEntryPage.getByText("Choose your table")).toBeVisible();
+    await expect(directEntryPage.getByRole("group", { name: "Floor plan canvas" })).toBeVisible();
+    const tables = directEntryPage.getByRole("listbox", { name: "Available tables" });
     await expect(tables.getByRole("option")).toHaveCount(2);
-    await expect(mockedPage.getByRole("option", { name: /Taken 3/ })).toHaveCount(0);
+    await expect(directEntryPage.getByRole("option", { name: /Taken 3/ })).toHaveCount(0);
 
     await tables.getByRole("option", { name: /Booth 2/ }).click();
-    await finishBooking(mockedPage);
+    await directEntryPage.getByRole("button", { name: "Confirm this table" }).click();
+    await finishBooking(directEntryPage);
 
     expect(recorded.holdBodies.at(-1)?.tableId).toBe("tbl_booth");
     expect(recorded.confirmedHoldIds).toEqual(["hold_tbl_booth"]);
   });
 
-  test('"Any table" sends no tableId', async ({ mockedPage }) => {
-    const recorded = await mockChooseTable(mockedPage, { mapEnabled: true });
-    await findTimes(mockedPage);
+  test('"Any table" sends no tableId', async ({ directEntryPage }) => {
+    const recorded = await mockChooseTable(directEntryPage, { mapEnabled: true });
+    await findTimes(directEntryPage);
 
-    await mockedPage.getByRole("button", { name: "Any table" }).click();
-    await finishBooking(mockedPage);
+    await directEntryPage.getByRole("button", { name: /Any table/ }).click();
+    await finishBooking(directEntryPage);
 
     expect(recorded.holdBodies).toHaveLength(1);
     expect(recorded.holdBodies[0]).not.toHaveProperty("tableId");
     expect(recorded.confirmedHoldIds).toEqual(["hold_any"]);
   });
 
-  test("with the toggle off there is no table step", async ({ mockedPage }) => {
-    const recorded = await mockChooseTable(mockedPage, { mapEnabled: false });
-    await findTimes(mockedPage);
+  test("with the toggle off there is no table step", async ({ directEntryPage }) => {
+    const recorded = await mockChooseTable(directEntryPage, { mapEnabled: false });
+    await findTimes(directEntryPage);
 
     // The time option goes straight to the guest form.
-    await expect(mockedPage.getByLabel("Name")).toBeVisible();
-    await expect(mockedPage.getByText("Choose your table")).toHaveCount(0);
-    await finishBooking(mockedPage);
+    await expect(directEntryPage.getByLabel("Name")).toBeVisible();
+    await expect(directEntryPage.getByText("Choose your table")).toHaveCount(0);
+    await finishBooking(directEntryPage);
 
     expect(recorded.holdBodies[0]).not.toHaveProperty("tableId");
   });
 
   test("a lost race shows a message and the guest can pick another table", async ({
-    mockedPage,
+    directEntryPage,
   }) => {
-    const recorded = await mockChooseTable(mockedPage, {
+    const recorded = await mockChooseTable(directEntryPage, {
       mapEnabled: true,
       loseRaceOn: "tbl_booth",
     });
-    await findTimes(mockedPage);
+    await findTimes(directEntryPage);
 
-    const tables = mockedPage.getByRole("listbox", { name: "Available tables" });
+    const tables = directEntryPage.getByRole("listbox", { name: "Available tables" });
     await tables.getByRole("option", { name: /Booth 2/ }).click();
-    await expect(mockedPage.getByRole("alert")).toContainText("Someone just grabbed that one");
+    await directEntryPage.getByRole("button", { name: "Confirm this table" }).click();
+    await expect(directEntryPage.getByRole("alert")).toContainText("Someone just grabbed that one");
 
     await tables.getByRole("option", { name: /Window 1/ }).click();
-    await finishBooking(mockedPage);
+    await directEntryPage.getByRole("button", { name: "Confirm this table" }).click();
+    await finishBooking(directEntryPage);
 
     expect(recorded.holdBodies.map((body) => body.tableId)).toEqual(["tbl_booth", "tbl_window"]);
     expect(recorded.confirmedHoldIds).toEqual(["hold_tbl_window"]);
   });
 
-  test("the listbox works from the keyboard alone", async ({ mockedPage }) => {
-    const recorded = await mockChooseTable(mockedPage, { mapEnabled: true });
-    await findTimes(mockedPage);
+  test("the listbox works from the keyboard alone", async ({ directEntryPage }) => {
+    const recorded = await mockChooseTable(directEntryPage, { mapEnabled: true });
+    await findTimes(directEntryPage);
 
-    const tables = mockedPage.getByRole("listbox", { name: "Available tables" });
+    const tables = directEntryPage.getByRole("listbox", { name: "Available tables" });
     await tables.getByRole("option", { name: /Window 1/ }).focus();
-    await mockedPage.keyboard.press("ArrowDown");
+    await directEntryPage.keyboard.press("ArrowDown");
     await expect(tables.getByRole("option", { name: /Booth 2/ })).toBeFocused();
-    await mockedPage.keyboard.press("Enter");
-    await finishBooking(mockedPage);
+    await directEntryPage.keyboard.press("Enter");
+    await directEntryPage.getByRole("button", { name: "Confirm this table" }).click();
+    await finishBooking(directEntryPage);
 
     expect(recorded.holdBodies.at(-1)?.tableId).toBe("tbl_booth");
   });

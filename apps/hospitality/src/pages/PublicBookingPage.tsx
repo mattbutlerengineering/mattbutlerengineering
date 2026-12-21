@@ -2,6 +2,7 @@ import { useRef, useEffect } from "react";
 import { useParams, useSearchParams, Link } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+import { PublicReservationSourceSchema, type ReservationSource } from "@mbe/types";
 import { EmptyState, Button, Text } from "@mattbutlerengineering/rialto";
 import {
   BookingWidget,
@@ -9,6 +10,10 @@ import {
   VenueThemeScope,
   hasOperatingHours,
 } from "../components/booking-widget/index.js";
+import {
+  GuestConciergeTrigger,
+  useBookingPrefill,
+} from "../components/booking-widget/GuestConciergeTrigger.js";
 import { usePublicApiClient } from "../hooks/usePublicApiClient.js";
 import { useDocumentTitle } from "../hooks/useDocumentTitle.js";
 import styles from "./PublicBookingPage.module.css";
@@ -43,9 +48,24 @@ export function PublicBookingPage() {
 function PublicBookingPageContent() {
   const { t } = useTranslation();
   const { venueSlug } = useParams<{ venueSlug: string }>();
-  // The Regulars Club invite links here with `?member=<signed token>` (#9627).
+  // The Regulars Club invite links here with `?member=<signed token>` (#9627);
+  // time-based waitlist SMS offers link here with `?waitlistClaim=<token>` (#10480);
+  // cancellation backfill alerts link here with `?claim=<token>` (#12877).
   const [searchParams] = useSearchParams();
   const memberToken = searchParams.get("member") || undefined;
+  const waitlistClaimToken = searchParams.get("waitlistClaim") || undefined;
+  const slotAlertClaimToken = searchParams.get("claim") || undefined;
+  const rawSource = searchParams.get("src") ?? searchParams.get("source");
+  const parsedSource = rawSource ? PublicReservationSourceSchema.safeParse(rawSource) : null;
+  // Verified token flows take precedence over untrusted ?src= query params (#12879).
+  const bookingSource: ReservationSource =
+    waitlistClaimToken || slotAlertClaimToken
+      ? "waitlist_backfill"
+      : memberToken
+        ? "regulars_club"
+        : parsedSource?.success
+          ? parsedSource.data
+          : "direct";
   // Guests resolve the venue through the unauthenticated by-slug read
   // (getBySlug -> /api/v1/venues/by-slug/:slug), the endpoint dedicated to
   // public booking URLs. It returns a curated PublicVenue projection —
@@ -57,6 +77,7 @@ function PublicBookingPageContent() {
   // Tracks the widget's currently-held (not yet confirmed) reservation slot,
   // updated via BookingWidget's onHoldChange — see the pagehide handler below.
   const activeHoldRef = useRef<{ holdId: string; sessionId: string | null } | null>(null);
+  const { prefill, applySlotChip } = useBookingPrefill(searchParams);
 
   const {
     data: venue,
@@ -186,36 +207,36 @@ function PublicBookingPageContent() {
   if (error || !venue) return renderNotFound();
 
   return (
-    <main className={styles.page}>
-      <header className={styles.header}>
-        <PageHeader
-          title={venue.name}
-          description={
-            <>
-              <Text variant="body" color="secondary">
-                {t("publicBooking.tagline")}
-              </Text>
-              {menus && menus.length > 0 ? (
-                <Text variant="body">
-                  <Link className={styles.menuLink} to={`/menu/${venueSlug}`}>
-                    {t("publicMenu.viewMenu")}
-                  </Link>
+    <VenueThemeScope theme={venueConfig?.theme}>
+      <main className={styles.page}>
+        <header className={styles.header}>
+          <PageHeader
+            title={venue.name}
+            description={
+              <>
+                <Text variant="body" color="secondary">
+                  {t("publicBooking.tagline")}
                 </Text>
-              ) : null}
-            </>
-          }
+                {menus && menus.length > 0 ? (
+                  <Text variant="body">
+                    <Link className={styles.menuLink} to={`/menu/${venueSlug}`}>
+                      {t("publicMenu.viewMenu")}
+                    </Link>
+                  </Text>
+                ) : null}
+              </>
+            }
+          />
+        </header>
+
+        <VenueHero
+          name={venue.name}
+          profile={venueConfig?.profile}
+          operatingHours={venue.operatingHours}
+          ianaTimezone={venue.ianaTimezone}
         />
-      </header>
 
-      <VenueHero
-        name={venue.name}
-        profile={venueConfig?.profile}
-        operatingHours={venue.operatingHours}
-        ianaTimezone={venue.ianaTimezone}
-      />
-
-      <div className={styles.widgetWrapper}>
-        <VenueThemeScope theme={venueConfig?.theme}>
+        <div className={styles.widgetWrapper}>
           <BookingWidget
             venueId={venue.id}
             venueSlug={venue.slug}
@@ -225,24 +246,38 @@ function PublicBookingPageContent() {
             phone={venue.phone}
             venueTimezone={venue.ianaTimezone}
             memberToken={memberToken}
+            waitlistClaimToken={waitlistClaimToken}
+            bookingSource={bookingSource}
+            slotAlertClaimToken={slotAlertClaimToken}
+            prefill={prefill}
             onHoldChange={(info) => {
               activeHoldRef.current = info;
             }}
           />
-        </VenueThemeScope>
-      </div>
-
-      {floorPlanPeek?.enabled && floorPlanPeek.tables.length > 0 ? (
-        <div className={styles.widgetWrapper}>
-          <FloorPlanPeek tables={floorPlanPeek.tables} />
         </div>
-      ) : null}
 
-      <footer className={styles.footer}>
-        <Text variant="caption" color="tertiary" align="center">
-          {t("publicBooking.poweredBy")}
-        </Text>
-      </footer>
-    </main>
+        {floorPlanPeek?.enabled && floorPlanPeek.tables.length > 0 ? (
+          <div className={styles.widgetWrapper}>
+            <FloorPlanPeek tables={floorPlanPeek.tables} />
+          </div>
+        ) : null}
+
+        <footer className={styles.footer}>
+          <Text variant="caption" color="tertiary" align="center">
+            {t("publicBooking.poweredBy")}
+          </Text>
+        </footer>
+
+        <GuestConciergeTrigger
+          enabled={venueConfig?.settings?.guestBotEnabled === true}
+          venueSlug={venue.slug}
+          venueName={venue.name}
+          apiBaseUrl={BASE_URL}
+          onSelectSlotChip={applySlotChip}
+          defaultDate={prefill?.date}
+          defaultPartySize={prefill?.partySize}
+        />
+      </main>
+    </VenueThemeScope>
   );
 }

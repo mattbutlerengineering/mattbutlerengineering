@@ -477,15 +477,154 @@ describe("AvailabilityClient config API", () => {
   });
 
   it("previewConfig retries a gateway failure, since a preview writes nothing", async () => {
-    mockFetch
-      .mockResolvedValueOnce(jsonResponse({ title: "Bad Gateway", status: 502 }, 502))
-      .mockResolvedValueOnce(jsonResponse({ data: PREVIEW_RESULT }));
-    const retrying = new AvailabilityClient(
-      new ApiClient({ baseUrl: "https://api.test.com", maxRetries: 1 })
+    const setTimeoutSpy = vi.spyOn(globalThis, "setTimeout").mockImplementation((fn) => {
+      queueMicrotask(fn as () => void);
+      return 0 as unknown as ReturnType<typeof setTimeout>;
+    });
+    try {
+      mockFetch
+        .mockResolvedValueOnce(jsonResponse({ title: "Bad Gateway", status: 502 }, 502))
+        .mockResolvedValueOnce(jsonResponse({ data: PREVIEW_RESULT }));
+      const retrying = new AvailabilityClient(
+        new ApiClient({ baseUrl: "https://api.test.com", maxRetries: 1 })
+      );
+
+      await retrying.previewConfig("v1", {} as never);
+
+      expect(mockFetch).toHaveBeenCalledTimes(2);
+    } finally {
+      setTimeoutSpy.mockRestore();
+    }
+  });
+});
+
+describe("AvailabilityClient V2 config & closure API (ADR-041)", () => {
+  const CONFIG_V2 = {
+    venueServices: [],
+    weeklySchedules: [{ id: "ws-1", name: "Default", isDefault: true }],
+    weeklyScheduleServices: [],
+    dateExceptions: [],
+    availabilityBlocks: [],
+    availabilityBlockTables: [],
+  };
+
+  beforeEach(() => mockFetch.mockReset());
+
+  it("getConfigV2 reads /api/v1/venues/:id/availability/v2/config", async () => {
+    mockFetch.mockResolvedValueOnce(
+      jsonResponse({ data: { config: CONFIG_V2, version: 4, source: "rows" } })
     );
 
-    await retrying.previewConfig("v1", {} as never);
+    const state = await client().getConfigV2("v1");
 
-    expect(mockFetch).toHaveBeenCalledTimes(2);
+    expect(state).toEqual({ config: CONFIG_V2, version: 4, source: "rows" });
+    expect(mockFetch.mock.calls[0]?.[0]).toBe(
+      "https://api.test.com/api/v1/venues/v1/availability/v2/config"
+    );
+  });
+
+  it("saveConfigV2 PUTs /api/v1/venues/:id/availability/v2/config", async () => {
+    mockFetch.mockResolvedValueOnce(jsonResponse({ data: { version: 5, changeId: "chg-2" } }));
+    const body = {
+      expectedVersion: 4,
+      changes: { upsert: { weeklySchedules: CONFIG_V2.weeklySchedules }, remove: {} },
+    };
+
+    const result = await client().saveConfigV2("v1", body);
+
+    expect(result).toEqual({ version: 5, changeId: "chg-2" });
+    expect(mockFetch.mock.calls[0]?.[0]).toBe(
+      "https://api.test.com/api/v1/venues/v1/availability/v2/config"
+    );
+    const [, init] = mockFetch.mock.calls[0]!;
+    expect(init?.method).toBe("PUT");
+    expect(JSON.parse(String(init?.body))).toEqual(body);
+  });
+
+  it("getClosureImpactV2 POSTs target to /availability/v2/closures/impact", async () => {
+    const impact = { reservations: 0, covers: 0, depositsHeld: 0, groups: [] };
+    mockFetch.mockResolvedValueOnce(jsonResponse({ data: impact }));
+    const target = {
+      kind: "block" as const,
+      block: {
+        id: "b1",
+        targetKind: "table" as const,
+        tableIds: ["t1"],
+        startsOn: "2026-12-01",
+        endsOn: null,
+        repeatWeekdays: [],
+        excludedDates: [],
+        window: null,
+        source: "manual" as const,
+      },
+    };
+
+    const res = await client().getClosureImpactV2("v1", target);
+
+    expect(res).toEqual(impact);
+    expect(mockFetch.mock.calls[0]?.[0]).toBe(
+      "https://api.test.com/api/v1/venues/v1/availability/v2/closures/impact"
+    );
+    expect(JSON.parse(String(mockFetch.mock.calls[0]?.[1]?.body))).toEqual({ target });
+  });
+
+  it("createClosureV2 POSTs with Idempotency-Key to /availability/v2/closures", async () => {
+    mockFetch.mockResolvedValueOnce(
+      jsonResponse({
+        data: {
+          ruleId: "b1",
+          version: 5,
+          changeId: "chg-3",
+          outcomes: { cancel: 0, move: 0, keep_notify: 0, keep_silent: 0 },
+        },
+      })
+    );
+    const body = {
+      expectedVersion: 4,
+      target: {
+        kind: "exception" as const,
+        exception: {
+          id: "e1",
+          kind: "closed" as const,
+          startsOn: "2026-12-25",
+          endsOn: "2026-12-25",
+          source: "manual" as const,
+        },
+      },
+      decisions: [],
+    };
+
+    const res = await client().createClosureV2("v1", body, "idem-1");
+
+    expect(res.version).toBe(5);
+    expect(mockFetch.mock.calls[0]?.[0]).toBe(
+      "https://api.test.com/api/v1/venues/v1/availability/v2/closures"
+    );
+    const headers = mockFetch.mock.calls[0]?.[1]?.headers as Record<string, string>;
+    expect(headers["Idempotency-Key"]).toBe("idem-1");
+  });
+
+  it("reopenClosureV2 DELETEs /availability/v2/closures/:ruleId with optional seen target", async () => {
+    mockFetch.mockResolvedValueOnce(jsonResponse({ data: { version: 6, changeId: "chg-4" } }));
+    const seen = {
+      kind: "exception" as const,
+      exception: {
+        id: "e1",
+        kind: "closed" as const,
+        startsOn: "2026-12-25",
+        endsOn: "2026-12-25",
+        source: "manual" as const,
+      },
+    };
+
+    const res = await client().reopenClosureV2("v1", "e1", false, { maxRetries: 0 }, seen);
+
+    expect(res).toEqual({ version: 6, changeId: "chg-4" });
+    expect(mockFetch.mock.calls[0]?.[0]).toBe(
+      "https://api.test.com/api/v1/venues/v1/availability/v2/closures/e1"
+    );
+    const [, init] = mockFetch.mock.calls[0]!;
+    expect(init?.method).toBe("DELETE");
+    expect(JSON.parse(String(init?.body))).toEqual({ tellCancelledGuests: false, seen });
   });
 });

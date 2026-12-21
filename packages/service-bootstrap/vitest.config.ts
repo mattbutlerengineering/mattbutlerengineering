@@ -1,6 +1,13 @@
-import { defineVitestConfig } from "@mbe/config/vitest/node";
+import { dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+import { defineVitestConfig, partitionPureVitestFiles } from "@mbe/config/vitest/node";
 
-export default defineVitestConfig({
+const ROOT_DIR = dirname(fileURLToPath(import.meta.url));
+const { shared: sharedFiles, isolated: isolatedFiles } = partitionPureVitestFiles(ROOT_DIR, [
+  "src",
+]);
+
+const base = defineVitestConfig({
   coverage: {
     reporter: ["text", "json", "json-summary"],
     include: ["src/**/*.ts"],
@@ -24,6 +31,45 @@ export default defineVitestConfig({
       // is the repo's established tier for this failure class (gotchas.md)
       // and sits ~85x over the measured slowest test.
       testTimeout: 15000,
+      // Workers spend 58% of CI wall time in module import/transform under default 3
+      // workers on 4-vCPU runners; oversubscribing to 6 matches agent/reservations (#10009).
+      maxWorkers: 6,
     },
   },
 });
+
+const { test: baseTest, ...vite } = base;
+const { coverage, reporters, outputFile, include: _include, ...projectBase } = baseTest ?? {};
+
+export default {
+  ...vite,
+  test: {
+    ...projectBase,
+    coverage,
+    reporters,
+    outputFile,
+    maxWorkers: 6,
+    projects: [
+      {
+        ...vite,
+        extends: false,
+        test: {
+          ...projectBase,
+          name: "isolated",
+          isolate: true,
+          include: isolatedFiles,
+        },
+      },
+      {
+        ...vite,
+        extends: false,
+        test: {
+          ...projectBase,
+          name: "shared",
+          isolate: false,
+          include: sharedFiles,
+        },
+      },
+    ],
+  },
+};

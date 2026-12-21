@@ -1,10 +1,8 @@
 import type { Prisma } from "../src/generated/prisma/index.js";
 import { PrismaClient } from "../src/generated/prisma/index.js";
-import {
-  planVenueMigration,
-  writeAvailabilityConfig,
-} from "../src/services/availability-migration.js";
-import { SEED_VENUES, type SeedVenue } from "../src/test/seed-venues.js";
+import { planVenueMigration } from "../src/services/availability-migration.js";
+import { writeInitialV2Config } from "../src/services/availability-config-rows-v2.js";
+import { SEED_VENUES, type SeedVenue } from "../src/data/seed-venues.js";
 import { SEED_TABLE_SHAPES_A, SEED_TABLE_SHAPES_B } from "../src/test/seed-table-shapes.js";
 
 const prisma = new PrismaClient();
@@ -49,10 +47,10 @@ async function upsertSeedVenue(venueGroupId: string, seed: SeedVenue) {
         settings: seed.settings,
       },
     });
-    const hasRows = await tx.schedule.count({
-      where: { venueId: upserted.id, isRegular: true },
+    const hasRows = await tx.weeklySchedule.count({
+      where: { venueId: upserted.id, isDefault: true, archivedAt: null },
     });
-    if (hasRows === 0) await writeAvailabilityConfig(tx, upserted.id, plan.config);
+    if (hasRows === 0) await writeInitialV2Config(tx, upserted.id, plan.config);
     return upserted;
   });
   return venue;

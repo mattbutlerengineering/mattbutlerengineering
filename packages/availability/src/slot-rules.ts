@@ -33,6 +33,8 @@ export interface TableFilter {
   minCovers: number;
   maxCovers: number | null;
   isActive: boolean;
+  /** Floor-plan section this table belongs to, when assigned (#10485). */
+  sectionId?: string | null;
 }
 
 export interface TableCandidate {
@@ -44,6 +46,8 @@ export interface TableCandidate {
 export interface ReservationSlim {
   id: string;
   tableId: string;
+  /** All constituent table IDs occupied when booked via a joinable combination (#10483). */
+  occupiedTableIds?: readonly string[];
   startTime: Date;
   endTime: Date;
   partySize: number;
@@ -52,10 +56,19 @@ export interface ReservationSlim {
 export interface HoldSlim {
   id: string;
   tableId: string;
+  /** All constituent table IDs held when booked via a joinable combination (#10483). */
+  occupiedTableIds?: readonly string[];
   startTime: Date;
   endTime: Date;
   partySize: number;
   expiresAt: Date;
+}
+
+function occupiesTable(
+  entry: { tableId: string; occupiedTableIds?: readonly string[] },
+  tableId: string
+): boolean {
+  return entry.tableId === tableId || (entry.occupiedTableIds?.includes(tableId) ?? false);
 }
 
 type DateThreshold = { lt: Date } | { gt: Date };
@@ -82,8 +95,15 @@ export function estimateDuration(partySize: number, settings?: EngineSettings | 
   return largestRule.durationMinutes + extraTime;
 }
 
-export function filterSuitableTables<T extends TableFilter>(tables: T[], partySize: number): T[] {
-  return tables.filter((t) => t.isActive && partyFitsTable(t, partySize));
+export function filterSuitableTables<T extends TableFilter>(
+  tables: T[],
+  partySize: number,
+  sectionId?: string | null
+): T[] {
+  return tables.filter(
+    (t) =>
+      t.isActive && partyFitsTable(t, partySize) && (sectionId == null || t.sectionId === sectionId)
+  );
 }
 
 /** The double-booking overlap rule, declared once as a half-open window `[startTime, endTime)`. */
@@ -145,7 +165,7 @@ export function checkTableConflict(
   const window = overlapWindow(startTime, endTime);
 
   const hasReservationConflict = reservations.some(
-    (r) => r.tableId === tableId && conflictsWith(startTime, endTime, r, buffer, window)
+    (r) => occupiesTable(r, tableId) && conflictsWith(startTime, endTime, r, buffer, window)
   );
 
   if (hasReservationConflict) return true;
@@ -153,7 +173,7 @@ export function checkTableConflict(
   const activeWindow = activeHoldWindow(now);
   return holds.some(
     (h) =>
-      h.tableId === tableId &&
+      occupiesTable(h, tableId) &&
       passesThreshold(h.expiresAt, activeWindow) &&
       conflictsWith(startTime, endTime, h, buffer, window)
   );

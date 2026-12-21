@@ -1,3 +1,4 @@
+import { checkExperience } from "./golden-hour.js";
 import {
   toDateString,
   type ReservationHold,
@@ -7,22 +8,28 @@ import {
 import type { ReservationHold as PrismaHold } from "../generated/prisma/index.js";
 import { prisma } from "./database.js";
 import { availabilityService } from "./availability.js";
-import { estimateDuration, bookingWindow, isSlotInBookingWindow } from "./slot-rules.js";
+import { estimateDuration, bookingWindow, venueLocalDateString } from "./slot-rules.js";
 import { assertBookable } from "./assert-bookable.js";
 import { bookSlot } from "./book-slot.js";
-import { isTableInVenue, loadTableFit } from "./table-venue.js";
+import { isTableInVenue, loadTableFitWithPricing } from "./table-venue.js";
+import { tableCombinationService } from "./table-combination.js";
 import { refused, type Refused } from "./booking-refusal.js";
+import { releaseExpiringHolds } from "./hold-expiry.js";
 
-const BOOKING_WINDOW_ERROR = "Requested time is outside the venue's booking window";
-
-// Default hold duration in minutes
 const DEFAULT_HOLD_DURATION = 10;
+
+/** Expired holds released per sweep. */
+const CLEANUP_BATCH_SIZE = 50;
 
 function mapPrismaHold(hold: PrismaHold): ReservationHold {
   return {
     id: hold.id,
     venueId: hold.venueId,
     tableId: hold.tableId,
+    ...(hold.combinationId !== undefined ? { combinationId: hold.combinationId } : {}),
+    ...(hold.preferredSectionId !== undefined
+      ? { preferredSectionId: hold.preferredSectionId }
+      : {}),
     date: toDateString(hold.date),
     startTime: hold.startTime.toISOString(),
     endTime: hold.endTime.toISOString(),
@@ -30,6 +37,7 @@ function mapPrismaHold(hold: PrismaHold): ReservationHold {
     sessionId: hold.sessionId,
     expiresAt: hold.expiresAt.toISOString(),
     createdAt: hold.createdAt.toISOString(),
+    ...(hold.upgradeFeeCents != null ? { upgradeFeeCents: hold.upgradeFeeCents } : {}),
   };
 }
 
@@ -44,9 +52,18 @@ export const holdService = {
   async create(
     data: CreateHoldRequest,
     sessionId: string,
-    options: { member?: boolean } = {}
+    options: { member?: boolean; waiveUpgradeFee?: boolean } = {}
   ): Promise<CreateHoldResult> {
-    const { venueId, date, time, partySize, tableId, holdDurationMinutes } = data;
+    const {
+      venueId,
+      date,
+      time,
+      partySize,
+      tableId,
+      combinationId,
+      sectionId,
+      holdDurationMinutes,
+    } = data;
 
     // Get venue settings for hold duration
     const venue = await prisma.venue.findUnique({
@@ -65,27 +82,29 @@ export const holdService = {
     // Calculate times
     const startTime = new Date(time);
 
-    // Guests may only hold a slot inside the venue's booking window (not in
-    // the past, within min/max advance) - the same rule generateTimeSlots
-    // applies when listing slots, so a hand-crafted request can't bypass it.
+    // A verified member (#9625) holding past the public window gets flagged so
+    // confirm re-checks the member token and a leaked hold id cannot widen public access.
+    // The booking window itself is enforced by Gate 2 of the availability pipeline inside bookSlot.
     const now = new Date();
-    const inPublicWindow = isSlotInBookingWindow(
-      startTime,
-      bookingWindow(settings, now, venue.ianaTimezone)
-    );
-    // A verified member (#9625) may hold past the public limit; the hold is flagged so confirm
-    // re-checks the member and a leaked hold id cannot turn the early window into a public one.
+    const publicLatest = bookingWindow(settings, now, venue.ianaTimezone).latestLocalDate;
     const memberWindow =
-      !inPublicWindow &&
       options.member === true &&
-      isSlotInBookingWindow(
-        startTime,
-        bookingWindow(settings, now, venue.ianaTimezone, { member: true })
-      );
-    if (!inPublicWindow && !memberWindow) {
-      return unavailable(BOOKING_WINDOW_ERROR);
-    }
-    const duration = estimateDuration(partySize, settings);
+      publicLatest !== null &&
+      venueLocalDateString(startTime, venue.ianaTimezone) > publicLatest;
+    const opening = data.experienceId
+      ? (
+          await availabilityService.getDayAvailability(venueId, date, partySize, undefined, options)
+        ).openings?.find(
+          (o) =>
+            o.experience.id === data.experienceId &&
+            o.time === time &&
+            o.end === data.acceptedDeparture &&
+            (!tableId || o.tableId === tableId)
+        )
+      : undefined;
+    if ((data.experienceId || data.acceptedDeparture) && !opening)
+      return unavailable("Experience or departure time unavailable");
+    const duration = opening?.experience.durationMinutes ?? estimateDuration(partySize, settings);
     const endTime = new Date(startTime.getTime() + duration * 60 * 1000);
     const expiresAt = new Date(Date.now() + holdDuration * 60 * 1000);
 
@@ -97,32 +116,88 @@ export const holdService = {
       return refused({ kind: "table_not_in_venue" });
     }
 
+    let selectedTableId = opening?.tableId ?? tableId;
+    let selectedTableIds: string[] | undefined;
+    let selectedCombinationId: string | undefined = combinationId;
+    if (selectedCombinationId) {
+      const resolvedCombo = await tableCombinationService.resolveActiveCombination(
+        venueId,
+        selectedCombinationId,
+        partySize
+      );
+      if (!resolvedCombo) {
+        return refused({ kind: "table_not_in_venue" });
+      }
+      selectedTableId = resolvedCombo.tableId;
+      selectedTableIds = resolvedCombo.tableIds;
+    }
+
     // Fetch reservations + holds once for both the conflict and pacing pre-checks.
     const { reservations, holds } = await availabilityService.fetchConflictData(venueId, date);
 
-    // Find or validate table (pre-check outside transaction for auto-assign)
-    let selectedTableId = tableId;
-    if (!selectedTableId) {
-      // Auto-assign a table
+    // Snapshot the upgrade fee ONLY when the guest explicitly requested a table.
+    // "Any table" (tableId omitted) is always free (`null`), even if auto-assigned to a priced table (#12876).
+    let upgradeFeeCents: number | null = null;
+    if (selectedTableIds && selectedTableId) {
+      const bookingError = assertBookable({
+        tableId: selectedTableId,
+        tableIds: selectedTableIds,
+        window: { startTime, endTime },
+        partySize,
+        settings: null,
+        reservations,
+        holds,
+        excludeSessionId: sessionId,
+      });
+
+      if (bookingError) {
+        return unavailable(bookingError.message);
+      }
+    } else if (!selectedTableId) {
+      // Auto-assign a table (scoped to sectionId when the guest picked a section, #10485)
       const table = await availabilityService.findBestTable(
         venueId,
         date,
         startTime,
         endTime,
-        partySize
+        partySize,
+        sectionId
       );
 
-      if (!table) {
+      if (table) {
+        selectedTableId = table.id;
+      } else if (typeof availabilityService.findBestCombination === "function") {
+        const combo = await availabilityService.findBestCombination(
+          venueId,
+          date,
+          startTime,
+          endTime,
+          partySize,
+          sectionId
+        );
+        if (!combo) {
+          return unavailable("No available tables for this time slot");
+        }
+        selectedTableId = combo.tableId;
+        selectedTableIds = [...combo.tableIds];
+        selectedCombinationId = combo.combinationId;
+      } else {
         return unavailable("No available tables for this time slot");
       }
-      selectedTableId = table.id;
     } else {
       // Pre-check: verify the provided table fits and is free. Pacing is the
       // availability gate's call (judgeBooking below), so `settings: null`
       // skips the legacy pacing rule here.
+      const tableFit = await loadTableFitWithPricing(selectedTableId);
       const bookingError = assertBookable({
         tableId: selectedTableId,
-        table: await loadTableFit(selectedTableId),
+        table: tableFit
+          ? {
+              capacity: tableFit.capacity,
+              minCovers: tableFit.minCovers,
+              maxCovers: tableFit.maxCovers,
+            }
+          : undefined,
         window: { startTime, endTime },
         partySize,
         settings: null,
@@ -136,28 +211,44 @@ export const holdService = {
           ? refused({ kind: "party_does_not_fit", detail: bookingError.message })
           : unavailable(bookingError.message);
       }
+
+      // Waive the upgrade fee for system-assigned holds (e.g. cancellation backfill, #12877)
+      // so guests claiming an alert never inherit an unchosen table upgrade fee.
+      upgradeFeeCents =
+        !options.waiveUpgradeFee &&
+        tableId &&
+        tableFit?.upgradeFeeCents &&
+        tableFit.upgradeFeeCents > 0
+          ? tableFit.upgradeFeeCents
+          : null;
     }
 
-    // Route the hold write through the shared bookSlot seam so it acquires the
-    // per-table advisory lock and re-checks conflicting reservations + holds
-    // before inserting — the same double-booking invariant as every other slot
-    // write. Excludes the caller's own session so a re-hold isn't a conflict.
     const result = await bookSlot({
       tableId: selectedTableId,
+      ...(selectedTableIds ? { tableIds: selectedTableIds } : {}),
+      ...(selectedCombinationId ? { combinationId: selectedCombinationId } : {}),
       venueId,
       date: new Date(date),
       window: { startTime, endTime },
       partySize,
       excludeSessionId: sessionId,
       checkHoldConflict: true,
-      gate: { channel: "online" },
+      gate: {
+        channel: "online",
+        bookingWindow: { member: options.member === true },
+        ...(sectionId ? { sectionId } : {}),
+      },
+      guard: opening
+        ? (tx) => checkExperience(tx, venueId, opening.experience, startTime, endTime, partySize)
+        : undefined,
       write: async (tx) => {
-        // Release any existing holds for this session at this venue, then create.
         await tx.reservationHold.deleteMany({ where: { sessionId, venueId } });
         return tx.reservationHold.create({
           data: {
             venueId,
             tableId: selectedTableId,
+            ...(selectedCombinationId ? { combinationId: selectedCombinationId } : {}),
+            ...(sectionId ? { preferredSectionId: sectionId } : {}),
             date: new Date(date),
             startTime,
             endTime,
@@ -165,6 +256,8 @@ export const holdService = {
             sessionId,
             expiresAt,
             memberWindow,
+            upgradeFeeCents,
+            ...(opening ? { experience: opening.experience } : {}),
           },
         });
       },
@@ -180,6 +273,27 @@ export const holdService = {
   },
 
   /**
+   * Moves a live hold's expiry forward to `until` (the one extension, ADR-040) for the session
+   * that owns it. Returns the hold, or null when it is gone, not the caller's, or already ran out.
+   */
+  async extendForPayment(
+    id: string,
+    sessionId: string,
+    until: Date
+  ): Promise<ReservationHold | null> {
+    const now = new Date();
+    // Idempotent: it only ever moves the expiry forward to `until`, a time the caller derives from
+    // the deposit row (not from now), so a repeat or a retry changes nothing.
+    await prisma.reservationHold.updateMany({
+      where: { id, sessionId, expiresAt: { gt: now, lt: until } },
+      data: { expiresAt: until },
+    });
+    const hold = await prisma.reservationHold.findUnique({ where: { id } });
+    if (!hold || hold.sessionId !== sessionId || hold.expiresAt <= now) return null;
+    return mapPrismaHold(hold);
+  },
+
+  /**
    * Gets a hold by ID.
    */
   async getById(id: string): Promise<ReservationHold | null> {
@@ -191,8 +305,11 @@ export const holdService = {
 
     // Check if expired
     if (hold.expiresAt < new Date()) {
-      // Clean up expired hold
-      await prisma.reservationHold.delete({ where: { id } });
+      // Release any deposit the guest authorised, then clean up the expired hold
+      // The row stays when the release failed: the deposit is only visible through it, so the
+      // next read retries instead of stranding an authorised intent.
+      const released = await releaseExpiringHolds([{ id, venueId: hold.venueId }]);
+      if (released.includes(id)) await prisma.reservationHold.delete({ where: { id } });
       return null;
     }
 
@@ -229,6 +346,23 @@ export const holdService = {
   },
 
   /**
+   * Non-destructively peeks the venueId, stored serviceDate (ADR-029), and startTime of a hold
+   * owned by `sessionId` so release callers can notify the time-based waitlist after deletion (ADR-042).
+   */
+  async peekSlot(
+    id: string,
+    sessionId: string
+  ): Promise<{ venueId: string; serviceDate: string; startTime: Date } | null> {
+    const hold = await prisma.reservationHold.findFirst({
+      where: { id, sessionId },
+      select: { venueId: true, date: true, startTime: true },
+    });
+    return hold
+      ? { venueId: hold.venueId, serviceDate: toDateString(hold.date), startTime: hold.startTime }
+      : null;
+  },
+
+  /**
    * Releases a hold, requiring the caller to prove ownership via the sessionId
    * (the high-entropy token returned at creation). Used by both authenticated
    * and public callers — the sessionId in the WHERE clause is what stops one
@@ -250,10 +384,18 @@ export const holdService = {
    * Called opportunistically on ~1% of requests.
    */
   async cleanupExpired(): Promise<number> {
+    // A capped, oldest-first batch: each hold may cost a Stripe call, and the rest wait for the
+    // next sweep. Only holds whose release succeeded are deleted, by id, so a hold that expired
+    // after this read (and was never released) is not swept away with its deposit still live.
+    const expired = await prisma.reservationHold.findMany({
+      where: { expiresAt: { lt: new Date() } },
+      select: { id: true, venueId: true },
+      orderBy: { expiresAt: "asc" },
+      take: CLEANUP_BATCH_SIZE,
+    });
+    const released = expired.length > 0 ? await releaseExpiringHolds(expired) : [];
     const result = await prisma.reservationHold.deleteMany({
-      where: {
-        expiresAt: { lt: new Date() },
-      },
+      where: { id: { in: released } },
     });
     return result.count;
   },

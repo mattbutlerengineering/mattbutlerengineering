@@ -52,14 +52,18 @@ vi.mock("../services/gen-spend-ceiling.js", async (importActual) => {
   return {
     ...actual,
     getGenSpendToday: vi.fn(async () => ({ generations: 0, costMicroUsd: 0 })),
+    getGenVenueSpendToday: vi.fn(async () => ({ generations: 0, costMicroUsd: 0 })),
     recordGenSpend: vi.fn(async () => {}),
+    recordGenVenueSpend: vi.fn(async () => {}),
     // Real trackGenSpend would call the module-internal recordGenSpend, not the mock.
-    trackGenSpend: vi.fn(async (cost: number) => {
+    trackGenSpend: vi.fn(async (cost: number, _log: unknown, venueId?: string) => {
       const mod = await import("../services/gen-spend-ceiling.js");
       await mod.recordGenSpend(cost);
+      if (venueId) await mod.recordGenVenueSpend(venueId, cost);
     }),
     isSpendTrackingDegraded: vi.fn(() => false),
     getGenDailyCeilingUsd: vi.fn(() => 2),
+    getGenVenueDailyCeilingUsd: vi.fn(() => 0.25),
   };
 });
 
@@ -124,9 +128,6 @@ vi.mock("@mbe/agent-core", () => ({
   resolveBudget: vi.fn(),
   resolveModel: vi.fn(),
   routeModelWithReason: vi.fn(),
-  createSanitizedStream: vi.fn((stream: unknown) => stream),
-  GEN_BLOCKED_TOOLS: new Set(["WebSearch", "WebFetch", "AskUserQuestion"]),
-  genIsBashCommandBlocked: vi.fn(() => null),
 }));
 
 import { streamText } from "ai";
@@ -141,7 +142,9 @@ import { withGenRunSpan } from "./gen-telemetry.js";
 import { getCachedSpec, putCachedSpec } from "../services/gen-spec-cache.js";
 import {
   getGenSpendToday,
+  getGenVenueSpendToday,
   recordGenSpend,
+  recordGenVenueSpend,
   isSpendTrackingDegraded,
   failedGenCostMicroUsd,
 } from "../services/gen-spend-ceiling.js";
@@ -1712,6 +1715,44 @@ describe("aggregate spend ceiling", () => {
     await post();
 
     expect(vi.mocked(recordGenSpend)).toHaveBeenCalledWith(failedGenCostMicroUsd());
+  });
+
+  it("enforces per-venue daily spend cap independently so Venue A hits 503 while Venue B continues (#12946)", async () => {
+    vi.mocked(getGenVenueSpendToday).mockImplementation(async (venueId: string) =>
+      venueId === "venue-a"
+        ? { generations: 40, costMicroUsd: 250_000 }
+        : { generations: 2, costMicroUsd: 10_000 }
+    );
+    vi.mocked(streamText).mockReturnValueOnce({
+      fullStream: mockStream([{ type: "text-delta", text: "ok" }]),
+    } as never);
+
+    const resA = await app.inject({
+      method: "POST",
+      url: TEST_PATH.chat,
+      payload: { venueId: "venue-a", messages: [{ role: "user", content: "hi" }] },
+    });
+    expect(resA.statusCode).toBe(503);
+    expect(resA.headers["retry-after"]).toBeDefined();
+    expect(resA.json().type).toBe("urn:mbe:problem:gen-spend-ceiling-reached");
+    expect(vi.mocked(streamText)).not.toHaveBeenCalled();
+
+    const resB = await app.inject({
+      method: "POST",
+      url: TEST_PATH.chat,
+      payload: { venueId: "venue-b", messages: [{ role: "user", content: "hi" }] },
+    });
+    expect(resB.statusCode).toBe(200);
+    expect(vi.mocked(streamText)).toHaveBeenCalledTimes(1);
+
+    const call = vi.mocked(streamText).mock.calls[0]![0] as unknown as {
+      onFinish: (a: { usage: unknown; providerMetadata: unknown }) => Promise<void>;
+    };
+    await call.onFinish({
+      usage: { inputTokens: 1_000_000, outputTokens: 0 },
+      providerMetadata: { anthropic: { cacheReadInputTokens: 1_000_000 } },
+    });
+    expect(vi.mocked(recordGenVenueSpend)).toHaveBeenCalledWith("venue-b", 10_000);
   });
 });
 

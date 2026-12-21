@@ -9,7 +9,7 @@
  */
 
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -82,16 +82,18 @@ export function ledgerRunner(root, overrides = {}) {
     });
 }
 
-/**
- * A bare `origin` whose `main` holds the seeded state, and a clone factory.
- * @returns {{ base: string, remote: string, clone: (name: string, mode?: "full"|"single-branch"|"shallow") => string }}
- */
-export function createStateRemote({ routes = pageRoutes(45) } = {}) {
-  const base = mkdtempSync(join(tmpdir(), "ui-quality-state-"));
-  const remote = join(base, "origin.git");
-  git(base, ["init", "--bare", "--initial-branch=main", remote]);
-  const seed = join(base, "seed");
-  git(base, ["clone", "--quiet", remote, seed]);
+/** Cached seeded bare remote + configured full clone per unique routes payload. */
+const stateTemplates = new Map();
+
+function ensureStateTemplate(routesJson) {
+  const cached = stateTemplates.get(routesJson);
+  if (cached) return cached;
+
+  const tplBase = mkdtempSync(join(tmpdir(), "ui-quality-state-tpl-"));
+  const tplRemote = join(tplBase, "origin.git");
+  git(tplBase, ["init", "--bare", "--initial-branch=main", tplRemote]);
+  const seed = join(tplBase, "seed");
+  git(tplBase, ["clone", "--quiet", tplRemote, seed]);
   writeRel(seed, ".gitattributes", readFileSync(join(REPO, ".gitattributes"), "utf8"));
   writeRel(seed, "docs/ui-quality/rubric.json", readRel(REPO, "docs/ui-quality/rubric.json"));
   writeRel(
@@ -105,7 +107,7 @@ export function createStateRemote({ routes = pageRoutes(45) } = {}) {
     "# Seed backlog\n\n- a seed already on main (from: session:2026-09-01)\n"
   );
   writeRel(seed, "README.md", "fixture\n");
-  writeRel(seed, "routes.json", JSON.stringify(routes, null, 2) + "\n");
+  writeRel(seed, "routes.json", routesJson);
   writeRel(seed, FINDINGS, "{}\n");
   for (const metric of ["calibrations", "ratings", "runs"]) {
     writeRel(seed, `metrics/ui-quality-${metric}.jsonl`, "");
@@ -115,6 +117,32 @@ export function createStateRemote({ routes = pageRoutes(45) } = {}) {
   git(seed, ["add", "-A"]);
   git(seed, ["commit", "--quiet", "-m", "seed"]);
   git(seed, ["push", "--quiet", "origin", "main"]);
+  // state.mjs runs plain `git` (no -c identity), as the sandbox does.
+  git(seed, ["config", "user.name", "Fixture"]);
+  git(seed, ["config", "user.email", "fixture@example.invalid"]);
+
+  const entry = { tplBase, tplRemote, tplFullClone: seed };
+  stateTemplates.set(routesJson, entry);
+  return entry;
+}
+
+process.on("exit", () => {
+  for (const { tplBase } of stateTemplates.values()) {
+    rmSync(tplBase, { recursive: true, force: true });
+  }
+});
+
+/**
+ * A bare `origin` whose `main` holds the seeded state, and a clone factory.
+ * @returns {{ base: string, remote: string, clone: (name: string, mode?: "full"|"single-branch"|"shallow") => string }}
+ */
+export function createStateRemote({ routes = pageRoutes(45) } = {}) {
+  const routesJson = JSON.stringify(routes, null, 2) + "\n";
+  const { tplRemote, tplFullClone } = ensureStateTemplate(routesJson);
+  const base = mkdtempSync(join(tmpdir(), "ui-quality-state-"));
+  const remote = join(base, "origin.git");
+  cpSync(tplRemote, remote, { recursive: true });
+  let remoteMutated = false;
   /**
    * `mode`: "full" (default), "single-branch" (`--single-branch` of main), or
    * "shallow" (`--depth 1` over `file://`, which also implies single-branch —
@@ -122,6 +150,19 @@ export function createStateRemote({ routes = pageRoutes(45) } = {}) {
    */
   const clone = (name, mode = "full") => {
     const dir = join(base, name);
+    // When origin hasn't been mutated yet, copy the pre-built full clone and
+    // repoint origin — identical git state, zero subprocess spawns. Once any
+    // second clone is requested (often after commits/pushes to origin), run a
+    // real git clone so it sees the live remote refs.
+    if (mode === "full" && !remoteMutated) {
+      remoteMutated = true;
+      cpSync(tplFullClone, dir, { recursive: true });
+      const cfgPath = join(dir, ".git", "config");
+      const cfg = readFileSync(cfgPath, "utf8").replaceAll(tplRemote, remote);
+      writeFileSync(cfgPath, cfg);
+      return dir;
+    }
+    remoteMutated = true;
     const args = {
       full: [remote],
       "single-branch": ["--single-branch", "--branch", "main", remote],

@@ -207,6 +207,7 @@ describe("GET /public/v1/venues/:slug", () => {
         ...mockPublicConfig,
         profile: PROFILE,
         theme: { accent: "#7a1f3d", accentHover: "#8c2a4a", source: "manual" },
+        experiences: [{ id: "chef", name: "Chef's Counter", prepayCents: 9500, active: true }],
         // Everything below is an unlisted key a leak would surface.
         depositEnabled: true,
         id: "venue-1",

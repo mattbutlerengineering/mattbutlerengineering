@@ -70,7 +70,7 @@ describe("toTable", () => {
 });
 
 describe("toTable characterization", () => {
-  it("emits all 17 fields with ISO timestamps and passes nullable and JSON fields through", () => {
+  it("emits all 19 fields with ISO timestamps and passes nullable and JSON fields through", () => {
     const shapeMetadata = { shape: "round", x: 10, y: 20, width: 80, height: 80, rotation: 0 };
     const row = makePrismaTable({
       tableNumber: "12",
@@ -80,6 +80,8 @@ describe("toTable characterization", () => {
       priority: 3,
       status: "DIRTY",
       floorPlanId: "fp-1",
+      upgradeFeeCents: 2500,
+      minimumSpendCents: 15000,
       shapeMetadata,
     });
 
@@ -98,11 +100,13 @@ describe("toTable characterization", () => {
       floorPlanId: "fp-1",
       sectionId: null,
       features: [],
+      upgradeFeeCents: 2500,
+      minimumSpendCents: 15000,
       shapeMetadata,
       createdAt: NOW.toISOString(),
       updatedAt: NOW.toISOString(),
     });
-    expect(Object.keys(toTable(row))).toHaveLength(17);
+    expect(Object.keys(toTable(row))).toHaveLength(19);
   });
 
   it("keeps nulls as null", () => {

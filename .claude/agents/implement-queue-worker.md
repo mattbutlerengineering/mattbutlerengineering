@@ -1,6 +1,6 @@
 ---
 name: implement-queue-worker
-description: "Implements a single GitHub issue in an isolated worktree via TDD. Installs deps, writes a failing test first, implements, runs lint/typecheck/test gates, commits, pushes, and opens a PR targeting main. Designed to be spawned by /idea-to-prod:implement-queue with isolation: worktree."
+description: "Implements a batch of 1–3 same-zone GitHub issues in an isolated worktree via TDD. Installs deps, writes a failing test first, implements, runs lint/typecheck/test gates, commits, pushes, and opens a PR targeting main. Designed to be spawned by /idea-to-prod:implement-queue with isolation: worktree."
 tools:
   - Bash
   - Read
@@ -49,12 +49,15 @@ Your job is to:
    git fetch origin && git reset --hard origin/main
    ```
 
+   _(Run as two separate Bash calls — `git -C <abs-worktree> fetch origin`, then `git -C <abs-worktree> reset --hard origin/main` — under the single-command classifier.)_
+
    Then re-run the check and confirm exit 0. Report and stop if it still fails.
 
-   Worktrees are also bare checkouts without `node_modules` or built `dist/` outputs. One command installs and builds only what is missing (no-op when already bootstrapped):
+   Worktrees are also bare checkouts without `node_modules` or built `dist/` outputs. Run these one command at a time to install and build only what is missing (no-op when already bootstrapped; pass `--filter <pkg>` when the batch targets a known package so unrelated dist packages are skipped):
 
    ```bash
-   pnpm bootstrap:worktree && touch .worktree-installed
+   pnpm bootstrap:worktree
+   touch <abs-worktree>/.worktree-installed
    ```
 
    (It runs `pnpm install --frozen-lockfile`, then builds the workspace packages whose `dist/` is absent.)
@@ -81,58 +84,25 @@ Your job is to:
    - kebab-case files, camelCase functions, PascalCase types, UPPER_SNAKE constants
    - UI changes (`apps/**/*.{tsx,css}`, `packages/rialto/**`): follow `.claude/rules/ui-quality.md` — the tells the ui-quality loop files
 
-4. **Run gates** — "affected" means the packages your diff changed **and every package that depends on them** (CI runs the dependents too; a worker that tested only the changed packages shipped a red `@mbe/service-bootstrap` route golden after a response-schema change, #12117). Turbo already knows the graph and caches green results:
+4. **Run gates** — "affected" means the packages your diff changed **and every package that depends on them** (`--filter='...[origin/main]'`; CI runs the dependents too; a worker that tested only the changed packages shipped a red `@mbe/service-bootstrap` route golden after a response-schema change, #12117). Run ALL CI-blocking gates in **ONE** parallel command — it wraps the single `turbo run lint typecheck test --filter='...[origin/main]' --output-logs=errors-only` + `node scripts/select-targeted-pin-tests.mjs --run` pass together with `check-adr`, `check-deps`, `knip`, `size:check`, and `repo-audit`, and writes a working-tree pass stamp (`tree:<hash>|<origin/main>`) so `pre-push-typecheck.sh` does not repeat them on `git push` (do NOT run those commands a second time beforehand):
 
    ```bash
-   pnpm turbo run lint typecheck test --filter='...[origin/main]' --filter='!@mbe/scripts' --concurrency=2 --output-logs=errors-only
+   node scripts/precheck.mjs --skip-install --affected --targeted-tests
    ```
 
-   Vitest does NOT typecheck — tests can pass with wrong types, so `typecheck` stays in that one call. Fix any failures; do not skip or disable tests. `--output-logs=errors-only` prints only failing tasks, so read the failure and fix it; do not re-run to "see more".
+   **Batches:** for each issue before the last, run only the targeted tests (step 3) and `pnpm --dir <abs-package> typecheck` for the package you touched, then commit. Run the `precheck.mjs` command above **once at the batch head**, after the last issue's edits. If it is red, fix it in one follow-up commit, or drop the issue that caused it (see the drop rule above). Reserve the full `pnpm --dir <abs-worktree>/scripts test` suite only for shared script infrastructure changes.
 
-   **Batches:** for each issue before the last, run only the targeted tests (step 3) and `pnpm --dir <abs-package> typecheck` for the package you touched, then commit. Run the full gate set below **once at the batch head**, after the last issue's commit. If it is red, fix it in one follow-up commit, or drop the issue that caused it (see the drop rule above).
+   **Cross-package pins that failed after push in past runs** (grep for the changed name before you push, so you know which to update): `packages/service-bootstrap` route response golden (run `UPDATE_REGISTER_ENDPOINT_GOLDEN=1` then format and read the diff: it must be only the route you changed), `packages/rialto-catalog` registry adapter for any new catalog entry, `apps/gen` template-coverage pins and audit doc, `apps/marketing/src/data/rialto-component-count.fallback.json` (component count equal to the rialto manifest), `scripts/__tests__/ui-quality-routes.test.mjs`, and the es-MX and fr-CA `size-limit` budgets in `packages/rialto/package.json` (raise by the measured minimum only, with a changelog clause).
 
-   **Then the scripts suite, only when a pin test could read your change.** `@mbe/scripts` tests read the whole repo as data, so turbo's graph cannot see them, and they pin counts and lists that move with the code (the marketing component count fallback, `ui-quality-routes` row counts, template coverage pins, catalog and registry counts, per-locale size budgets). Run it when the diff adds, renames or removes a component, route, endpoint response field, message key, catalog entry, size budget, count, doc, ADR or workflow, or touches `scripts/`. Skip it for a pure internal behaviour fix:
+   **And check generated-artifact drift selectively** (prints comma-separated affected family IDs, or empty when no regen source changed):
 
    ```bash
-   pnpm --dir <abs-worktree>/scripts test
+   node scripts/check-regen-needed.mjs --families
    ```
 
-   About 5 minutes. A few scripts test files fail on a clean tree locally (git, locks, turbo hashing). Before treating a failure as yours, check that its file is not in your diff and that it fails on `origin/main`; say so in the report.
+   If non-empty, run `node scripts/regen.mjs --families=<ids>` (only the matched families; CI runs the full `pnpm regen` backstop) and stage any changed generated artifacts by path before committing. If empty, `pnpm regen --check` confirms zero stale artifacts in milliseconds.
 
-   **Cross-package pins that failed after push in past runs** (grep for the changed name before you push, so you know which to update): `packages/service-bootstrap` route response golden (run `UPDATE_REGISTER_ENDPOINT_GOLDEN=1` then format and read the diff: it must be only the route you changed), `packages/rialto-catalog` registry adapter for any new catalog entry, `apps/gen` template-coverage pins and audit doc, `apps/marketing/src/data/rialto-component-count.fallback.json` (equal to the rialto manifest count), `scripts/__tests__/ui-quality-routes.test.mjs`, and the es-MX and fr-CA `size-limit` budgets in `packages/rialto/package.json` (raise by the measured minimum only, with a changelog clause).
-
-   **Then run the two CI gates `pnpm test` does not cover** — these are the recurring main-breakers, so catch them here, from the repo root:
-
-   ```bash
-   # Architecture audit (ADR + dependency constraints)
-   pnpm --filter @mbe/cli start check-adr && pnpm --filter @mbe/cli start check-deps
-   # Generated-artifact drift — gate on whether the diff touches generated-artifact sources
-   pnpm build --filter @mbe/cli...            # build CLI + transitive deps (agent-core) so regen runs in a bare worktree
-   # Two branches (logic lives in scripts/check-regen-needed.mjs, sourced from regen-manifest.mjs):
-   #   empty intersection (test-only diff) → pnpm regen --check  (seconds, no rebuild)
-   #   non-empty intersection (source diff) → pnpm regen         (full, CI-equivalent)
-   REGEN_MODE=$(node scripts/check-regen-needed.mjs)
-   if [ "$REGEN_MODE" = "full" ]; then
-     pnpm regen                               # full regen: diff touches generated-artifact sources
-   else
-     pnpm regen --check                       # fast path: test-only or unrelated changes
-   fi
-   node scripts/detect-instruction-rot.mjs    # CI runs this; catches stale instruction refs
-   git status --short                          # surfaces any artifact the regen changed
-   ```
-
-   If `check-adr`/`check-deps` fail, fix the violation. **`pnpm regen` is the authoritative drift fix — run it, do not hand-pick generators.** CI's `Build` job ("Verify generated artifacts are in sync" step) regenerates _from source_ and fails on any diff, so the only way to match it locally is to regenerate from source too. `pnpm regen` covers every family in `scripts/regen-manifest.mjs`.
-
-   If `pnpm regen` changed any artifact (`docs/architecture/dependency-graph.md`, `registry.json`, `generated-schemas.ts`), stage **those specific files** alongside your change (never `git add -A`). Re-run `git status --short` and confirm it is clean of generated files before committing — do not push until it is.
-
-   **Then the two Build-job gates that otherwise only fail after a push** — dead exports and bundle budgets were the most frequent post-push CI fixes (#8397, #8406, #8441, #8459), each costing a full CI round. From the repo root:
-
-   ```bash
-   pnpm check:knip                                              # unused exports/files/deps (CI Lint job)
-   pnpm turbo run size:check --filter='...[origin/main]'        # changed packages AND their dependents; builds first
-   ```
-
-   The `...` prefix matters: a change in a shared package can overflow an app's budget (#8459 grew `rialto-catalog` and broke `apps/hospitality`'s chunk). On a knip hit, unexport or delete the dead code. On a size failure, first look for avoidable weight; raise a `size-limit` entry only when the growth is the feature itself, and put the before/after sizes in the commit message. A new chunk with no budget fails `check-chunk-coverage.mjs` — add a `size-limit` entry for it. The `perf-budget` skill has the detailed workflow.
+   If a `size:check` lane fails on a shared package change (e.g. `#8459`), look for avoidable weight first; raise a `size-limit` entry only when the growth is the feature itself, and put before/after sizes in the commit message. `.claude/skills/local-ci-precheck/SKILL.md` § Size lane has the detailed workflow.
 
 5. **Simplify** — Review your changes. Remove unnecessary complexity. If you added more than 20 lines, look for opportunities to simplify, then re-run gates.
 
@@ -190,7 +160,7 @@ Your job is to:
 
    Worktree branches can fork from the wrong base — always pass `--base main` and verify. Do NOT merge the PR; the merge train in the main session handles that. `gh pr edit` is broken here: to change a PR body or title use `gh api -X PATCH repos/mattbutlerengineering/mattbutlerengineering/pulls/<N> -f body=...`.
 
-   **Push once.** Every push starts a paid CI run (#10188). Fix review and CI findings in a single follow-up commit and one push, not one push per finding.
+   **Push once.** Every push triggers a full CI cycle and consumes runner queue capacity (#10188). Fix review and CI findings in a single follow-up commit and one push, not one push per finding.
 
 ## Final report
 

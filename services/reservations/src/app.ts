@@ -18,6 +18,8 @@ import {
   AVAILABILITY_CONFIG_PREFIX,
   CURRENT_ACCESS_TOKEN_PATH,
   GUESTS_PREFIX,
+  TABLE_COMBINATIONS_PREFIX,
+  TIME_WAITLIST_PREFIX,
 } from "@mbe/types";
 import { availabilityRoutes } from "./routes/availability.js";
 import { holdRoutes } from "./routes/holds.js";
@@ -25,16 +27,20 @@ import { eventRoutes } from "./routes/events.js";
 import { floorPlanRoutes } from "./routes/floor-plans.js";
 import { menuRoutes } from "./routes/menus.js";
 import { floorPlanSectionRoutes } from "./routes/floor-plan-sections.js";
+import { tableCombinationRoutes } from "./routes/table-combinations.js";
 import { guestRoutes } from "./routes/guests.js";
 import { publicVenueRoutes } from "./routes/public-venues.js";
 import { publicMenuRoutes } from "./routes/public-menus.js";
 import { publicAvailabilityRoutes } from "./routes/public-availability.js";
+import { publicSectionsRoutes } from "./routes/public-sections.js";
 import { publicHoldRoutes } from "./routes/public-holds.js";
 import { publicTableMapRoutes } from "./routes/public-table-map.js";
 import { publicFloorPlanPeekRoutes } from "./routes/public-floor-plan-peek.js";
 import { publicReservationRoutes } from "./routes/public-reservations.js";
 import { publicGuestRecognitionRoutes } from "./routes/public-guest-recognition.js";
 import { publicWaitlistRoutes } from "./routes/public-waitlist.js";
+import { publicTimeWaitlistRoutes } from "./routes/public-time-waitlist.js";
+import { publicSlotAlertRoutes } from "./routes/public-slot-alerts.js";
 import { eventRequestRoutes } from "./routes/event-requests.js";
 import { publicEventRequestRoutes } from "./routes/public-event-requests.js";
 import { confirmAttendanceRoutes } from "./routes/confirm-attendance.js";
@@ -50,6 +56,7 @@ import { depositRoutes } from "./routes/deposits.js";
 import { publicDepositRoutes } from "./routes/public-deposits.js";
 import { stripeWebhookRoutes, setStripeWebhookLogger } from "./routes/stripe-webhook.js";
 import { waitlistRoutes } from "./routes/waitlist.js";
+import { timeWaitlistRoutes } from "./routes/time-waitlist.js";
 import { publicUnsubscribeRoutes } from "./routes/public-unsubscribe.js";
 import { briefingRoutes } from "./routes/briefing.js";
 import { bookingMetricsRoutes } from "./routes/booking-metrics.js";
@@ -60,6 +67,11 @@ import {
   createDefaultWaitlistNotifier,
   type WaitlistNotifier,
 } from "./services/waitlist-notifier.js";
+import { createDefaultTimeWaitlistService } from "./services/time-waitlist.js";
+import { createDefaultSlotAlertService } from "./services/slot-alert-backfill.js";
+import { runWithVenueContext } from "./services/venue-context-store.js";
+import { JOB_TYPES } from "./jobs/job-types.js";
+import { JobQueueUnavailableError } from "./services/notifier-runtime.js";
 import { createDefaultPostVisitNotifier } from "./services/post-visit-notifier.js";
 import { createNotifierRuntime } from "./services/notifier-runtime.js";
 import { createLapsedGuestMonitor, getAllVenueIds } from "./services/lapsed-guest-cron.js";
@@ -72,7 +84,6 @@ import {
   createTonightCommandService,
 } from "./services/closure-verbs.js";
 import { createClosureNoticeDeps } from "./services/closure-notice-runtime.js";
-import { createReservationJobHandlers, createReservationJobWorker } from "./services/job-worker.js";
 import {
   createClosureRefunds,
   runClosureRefundJob,
@@ -103,6 +114,11 @@ import { setRlsTripwireLogger } from "./services/rls-context-mode.js";
 import { setDepositServiceLogger } from "./services/deposit.js";
 import { setEventAcceptLogger } from "./services/eventAccept.js";
 import { setServiceLogger } from "./services/service-log.js";
+import {
+  createPrismaShadowRollupPersister,
+  flushShadowTallies,
+  setShadowRollupPersister,
+} from "./services/shadow-summary.js";
 import { createReservationTransitions, type ReservationTransitions } from "./transitions/index.js";
 import { createDispatcherMessaging } from "./transitions/adapters/dispatcher-messaging.js";
 import { createEmitterEvents } from "./transitions/adapters/emitter-events.js";
@@ -110,6 +126,8 @@ import { allOutboundLive } from "./transitions/venue-policy.js";
 import type { JobsPort, PaymentsPort } from "./transitions/ports.js";
 import { StripeService } from "./services/stripe.js";
 import { DepositService } from "./services/deposit.js";
+import { createHoldDepositVoider } from "./services/hold-deposit.js";
+import { setHoldExpiryHandler } from "./services/hold-expiry.js";
 import { registerPatWriteAudit } from "./middleware/pat-audit.js";
 import { registerActedVia } from "./middleware/acted-via.js";
 import { createPatAwareVerifier, registerPatReadOnlyGuard } from "./middleware/pat-auth.js";
@@ -259,6 +277,16 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
   setEventAcceptLogger(fastify.log);
   setServiceLogger(fastify.log);
 
+  // Durable Postgres shadow-summary rollups (#12769, #10476, #12838).
+  // Guarded for partial database mocks in unit tests; flushed on graceful close
+  // before `db.shutdown()` tears down the pool.
+  if (typeof prisma.$executeRaw === "function") {
+    setShadowRollupPersister(createPrismaShadowRollupPersister(prisma));
+  }
+  fastify.addHook("onClose", async () => {
+    await flushShadowTallies();
+  });
+
   // Wire notification port (injected or default Resend-backed)
   const notificationPort = options.notificationPort ?? createNotificationPort();
   fastify.decorate("notificationPort", notificationPort);
@@ -319,10 +347,81 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
   const payments: PaymentsPort =
     options.payments ?? new StripeService(process.env.STRIPE_SECRET_KEY ?? "sk_test_placeholder");
   fastify.decorate("payments", payments);
+  const timeWaitlistService =
+    options.services?.timeWaitlistService ??
+    createDefaultTimeWaitlistService({
+      notifyOffer: async (offer) => {
+        if (!waitlistNotifier.notifyTimeWaitlistOffer) return;
+        await waitlistNotifier.notifyTimeWaitlistOffer({
+          id: offer.id,
+          venueId: offer.venueId,
+          venueName: offer.venueName,
+          venueSlug: offer.venueSlug,
+          guestPhone: offer.guestPhone,
+          guestName: offer.guestName,
+          serviceDate: offer.serviceDate,
+          requestedTime: offer.requestedTime,
+          partySize: offer.partySize,
+          claimToken: offer.claimToken,
+          claimBaseUrl: resolveManageBaseUrl(process.env),
+        });
+      },
+      scheduleExpiry: async ({ timeWaitlistEntryId, venueId, delayMs }) => {
+        const scheduler = options.jobs ?? notifierRuntime.scheduler;
+        try {
+          await scheduler.schedule(
+            JOB_TYPES.TIME_WAITLIST_EXPIRY,
+            { timeWaitlistEntryId, venueId },
+            delayMs,
+            `${JOB_TYPES.TIME_WAITLIST_EXPIRY}_${timeWaitlistEntryId}`
+          );
+        } catch (err) {
+          if (err instanceof JobQueueUnavailableError) {
+            fastify.log.warn(
+              { err, timeWaitlistEntryId, venueId },
+              "time-waitlist expiry job not scheduled: job queue unavailable"
+            );
+            return;
+          }
+          throw err;
+        }
+      },
+    });
+
+  const slotAlertService =
+    options.services?.slotAlertService ??
+    createDefaultSlotAlertService({
+      dispatcher: notificationPort,
+      smsAdapter: notifierRuntime.smsAdapter,
+      claimBaseUrl: resolveManageBaseUrl(process.env),
+      scheduleExpiry: async ({ alertId, venueId, delayMs }) => {
+        const scheduler = options.jobs ?? notifierRuntime.scheduler;
+        try {
+          await scheduler.schedule(
+            JOB_TYPES.SLOT_ALERT_EXPIRY,
+            { alertId, venueId },
+            delayMs,
+            `${JOB_TYPES.SLOT_ALERT_EXPIRY}_${alertId}`
+          );
+        } catch (err) {
+          if (err instanceof JobQueueUnavailableError) {
+            fastify.log.warn(
+              { err, alertId, venueId },
+              "slot-alert expiry job not scheduled: job queue unavailable"
+            );
+            return;
+          }
+          throw err;
+        }
+      },
+    });
+
   // The closure and Tonight verbs join below, once their effects exist.
   const baseServices = {
     ...defaultDomainServices,
     ...options.services,
+    timeWaitlistService,
+    slotAlertService,
     depositService: options.services?.depositService ?? new DepositService(payments),
     closureNoticeService:
       options.services?.closureNoticeService ??
@@ -351,8 +450,37 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
     reservationService: baseServices.reservationService,
     deposits: baseServices.depositService,
     logger: fastify.log,
+    onSlotFreed: ({ venueId, serviceDate, startTime }) =>
+      runWithVenueContext(venueId, async () => {
+        await baseServices.timeWaitlistService.onInstantFreed(
+          venueId,
+          new Date(startTime),
+          serviceDate
+        );
+      }),
+    onCancelledBackfill: (reservation) =>
+      reservation.venueId
+        ? runWithVenueContext(reservation.venueId, () =>
+            baseServices.slotAlertService.backfillCancelledReservation(reservation)
+          )
+        : Promise.resolve(),
+    onHoldConfirmed: ({ venueId, holdId }) =>
+      runWithVenueContext(venueId, () =>
+        baseServices.slotAlertService.markClaimedByHoldId(venueId, holdId)
+      ),
   });
   fastify.decorate("transitions", transitions);
+
+  // A hold that runs out releases the deposit its guest authorised (ADR-040, #10479): the intent is
+  // cancelled and nothing is captured. The hold module stays free of the payments port, so the
+  // handler is wired here, where both exist.
+  setHoldExpiryHandler(
+    createHoldDepositVoider({
+      deposits: baseServices.depositService,
+      payments,
+      logger: fastify.log,
+    }).onHoldsExpiring
+  );
 
   // CLOSURE_REFUND (#7524): the closure verbs enqueue after commit; the worker
   // below settles each deposit through DepositService.
@@ -407,9 +535,11 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
   await fastify.register(eventRoutes, { prefix: "/api/v1/events" });
   await fastify.register(floorPlanRoutes, { prefix: "/api/v1/floor-plans" });
   await fastify.register(floorPlanSectionRoutes, { prefix: "/api/v1/floor-plan-sections" });
+  await fastify.register(tableCombinationRoutes, { prefix: TABLE_COMBINATIONS_PREFIX });
   await fastify.register(menuRoutes, { prefix: "/api/v1/menus" });
   await fastify.register(guestRoutes, { prefix: GUESTS_PREFIX });
   await fastify.register(waitlistRoutes, { prefix: "/api/v1/waitlist" });
+  await fastify.register(timeWaitlistRoutes, { prefix: TIME_WAITLIST_PREFIX });
   await fastify.register(eventRequestRoutes, { prefix: `${API_ROOT}/v1/event-requests` });
   await fastify.register(briefingRoutes, { prefix: "/api/v1/briefing" });
   await fastify.register(bookingMetricsRoutes, { prefix: "/api/v1/reservations/metrics" });
@@ -420,6 +550,7 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
   await fastify.register(publicAvailabilityRoutes, {
     prefix: "/public/v1/venues",
   });
+  await fastify.register(publicSectionsRoutes, { prefix: "/public/v1/venues" });
   await fastify.register(publicHoldRoutes, { prefix: "/public/v1/venues" });
   await fastify.register(publicTableMapRoutes, { prefix: "/public/v1/venues" });
   await fastify.register(publicFloorPlanPeekRoutes, { prefix: "/public/v1/venues" });
@@ -430,6 +561,8 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
     prefix: "/public/v1/venues",
   });
   await fastify.register(publicWaitlistRoutes, { prefix: "/public/v1/venues" });
+  await fastify.register(publicTimeWaitlistRoutes, { prefix: "/public/v1/venues" });
+  await fastify.register(publicSlotAlertRoutes, { prefix: "/public/v1/venues" });
   await fastify.register(publicEventRequestRoutes, { prefix: "/public/v1/venues" });
   await fastify.register(confirmAttendanceRoutes);
   await fastify.register(manageReservationRoutes);
@@ -451,6 +584,7 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
   const lapsedGuestMonitor = createLapsedGuestMonitor({
     prisma,
     emitLapsingGuests: (venueId, guests) => reservationEvents.emitLapsingGuests(venueId, guests),
+    notificationPort,
   });
 
   if (process.env.NODE_ENV !== "test") {
@@ -468,6 +602,8 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
     // is unset (#4172) — starting the worker against a bogus URL would
     // silently fail to consume anything, so skip it entirely instead.
     if (notifierRuntime.redisUrl) {
+      const { createReservationJobHandlers, createReservationJobWorker } =
+        await import("./services/job-worker.js");
       const jobWorker = createReservationJobWorker({
         redisUrl: notifierRuntime.redisUrl,
         handlers: createReservationJobHandlers({
@@ -484,6 +620,15 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
             logger: fastify.log,
           }),
           handleWaitlistExpiry: (input) => waitlistNotifier.handleExpiry(input),
+          handleTimeWaitlistExpiry: async (input) => {
+            await services.timeWaitlistService.handleOfferExpiry(
+              input.venueId,
+              input.timeWaitlistEntryId
+            );
+          },
+          handleSlotAlertExpiry: async (input) => {
+            await services.slotAlertService.handleAlertExpiry(input.venueId, input.alertId);
+          },
           logger: fastify.log,
           runClosureRefund: (payload, opts) =>
             runClosureRefundJob(
@@ -543,6 +688,11 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
 }
 
 declare module "fastify" {
+  interface FastifyContextConfig {
+    /** Explicit marker for intentionally unauthenticated (e.g. token-gated) routes (ADR-068). */
+    public?: boolean;
+  }
+
   interface FastifyInstance {
     notificationPort: NotificationDispatcher;
     waitlistNotifier: WaitlistNotifier;

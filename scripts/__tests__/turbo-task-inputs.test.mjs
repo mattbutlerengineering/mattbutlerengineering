@@ -46,6 +46,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const TURBO_BIN = join(ROOT, "node_modules", ".bin", "turbo");
 const PLAYWRIGHT_CONFIG = join(ROOT, "apps/rialto-web/playwright.config.ts");
 const OWN_SOURCE = join(ROOT, "scripts/visual-tolerance.mjs");
+const OWN_README = join(ROOT, "scripts/README.md");
 // typecheck-covers-tests.test.mjs reads every package's tsconfig*.json.
 const PACKAGE_TSCONFIG = join(ROOT, "packages/cancellation-policy/tsconfig.test.json");
 
@@ -53,11 +54,11 @@ const PACKAGE_TSCONFIG = join(ROOT, "packages/cancellation-policy/tsconfig.test.
  * Paths that build/test tooling writes into while a concurrent `turbo run` is
  * executing (all gitignored, all hashed anyway when an explicit glob matches
  * them): turbo's own per-task logs, package installs, coverage/junit output,
- * build dist, Storybook builds, Prisma client generation, Playwright
- * artifacts.
+ * build dist, Storybook builds, Prisma client generation, marketing prebuild
+ * count output (`src/data/generated/`), Playwright artifacts.
  */
 const RUNTIME_WRITTEN_PATH =
-  /(^|\/)(\.turbo|node_modules|coverage|test-results|dist|playwright-report|storybook-static)\/|src\/generated\//;
+  /(^|\/)(\.turbo|node_modules|coverage|test-results|dist|playwright-report|storybook-static)\/|src\/(?:data\/)?generated\//;
 
 /**
  * Every task in the workspace, with its resolved input paths.
@@ -71,18 +72,37 @@ const RUNTIME_WRITTEN_PATH =
  * sibling task it never looks at (the #10679 lesson), so this one is derived
  * from the dry-run itself and covers whatever tasks exist.
  */
-function allTaskInputPaths() {
+let allTaskInputsCache;
+
+function readAllTaskInputsSnapshot() {
+  if (allTaskInputsCache) return allTaskInputsCache;
   const env = { ...process.env, TURBO_TELEMETRY_DISABLED: "1" };
   delete env.TURBO_TOKEN;
   delete env.TURBO_TEAM;
   const stdout = execFileSync(
     TURBO_BIN,
-    ["run", "build", "lint", "typecheck", "test", "test:coverage", "--dry-run=json"],
+    ["run", "build", "size:check", "lint", "typecheck", "test", "test:coverage", "--dry-run=json"],
     { cwd: ROOT, encoding: "utf8", env, maxBuffer: 256 * 1024 * 1024 }
   );
-  const { tasks } = JSON.parse(stdout);
-  if (tasks.length === 0) throw new Error("dry-run resolved no tasks");
-  return tasks.map((t) => ({ taskId: t.taskId, inputs: Object.keys(t.inputs ?? {}) }));
+  const parsed = JSON.parse(stdout);
+  if (parsed.tasks.length === 0) throw new Error("dry-run resolved no tasks");
+  const byTaskId = Object.fromEntries(
+    parsed.tasks.map((t) => [t.taskId, Object.keys(t.inputs ?? {})])
+  );
+  const hashesByTaskId = Object.fromEntries(parsed.tasks.map((t) => [t.taskId, t.hash]));
+  allTaskInputsCache = {
+    tasks: parsed.tasks
+      .filter((t) => !t.taskId.endsWith("#size:check"))
+      .map((t) => ({ taskId: t.taskId, inputs: Object.keys(t.inputs ?? {}) })),
+    byTaskId,
+    hashesByTaskId,
+    globalFiles: Object.keys(parsed.globalCacheInputs?.files ?? {}),
+  };
+  return allTaskInputsCache;
+}
+
+function allTaskInputPaths() {
+  return readAllTaskInputsSnapshot().tasks;
 }
 
 /** One dry-run returns both task hashes; nothing executes and nothing caches. */
@@ -108,20 +128,11 @@ function taskHashes() {
   };
 }
 
-/** Resolved input file list of `@mbe/scripts#test` from one extra dry-run. */
+/** Resolved input file list of `@mbe/scripts#test` from the shared unfiltered snapshot. */
 function testTaskInputPaths() {
-  const env = { ...process.env, TURBO_TELEMETRY_DISABLED: "1" };
-  delete env.TURBO_TOKEN;
-  delete env.TURBO_TEAM;
-  const stdout = execFileSync(
-    TURBO_BIN,
-    ["run", "test", "--filter=@mbe/scripts", "--dry-run=json"],
-    { cwd: ROOT, encoding: "utf8", env, maxBuffer: 64 * 1024 * 1024 }
-  );
-  const { tasks } = JSON.parse(stdout);
-  const task = tasks.find((t) => t.taskId === "@mbe/scripts#test");
-  if (!task) throw new Error("dry-run has no task @mbe/scripts#test");
-  return Object.keys(task.inputs);
+  const inputs = readAllTaskInputsSnapshot().byTaskId["@mbe/scripts#test"];
+  if (!inputs) throw new Error("dry-run has no task @mbe/scripts#test");
+  return inputs;
 }
 
 /**
@@ -133,19 +144,6 @@ function atomicWrite(target, contents) {
   const tmp = join(dirname(target), `.turbo-input-probe-${process.pid}`);
   writeFileSync(tmp, contents);
   renameSync(tmp, target);
-}
-
-/**
- * Append a semantically inert comment to `target`, run `fn`, restore byte-identically.
- *
- * Under the probe lock, because `app-lint-covers-e2e.test.mjs` runs in a
- * parallel worker and appends to `apps/<app>/e2e/<n>.spec.ts`, which
- * `scripts/turbo.json` hashes through `$TURBO_ROOT$/apps/**`: an overlap makes
- * the restore check below compare against a tree this probe never touched.
- * See `scripts/lib/turbo-probe-lock.mjs` for the measured hash moves.
- */
-function withAppendedProbe(target, fn) {
-  return withTurboProbeLock(() => appendProbe(target, fn));
 }
 
 function appendProbe(target, fn) {
@@ -182,29 +180,10 @@ function appendProbe(target, fn) {
  * baseline taken at describe time and compared with a later hash races any
  * worker that edits a hashed input in between (#12229, release PR #12196).
  */
-function probeAgainstBaseline(target, fn) {
+export function probeAgainstBaseline(target, fn) {
   return withTurboProbeLock(() => ({
     baseline: fn(),
     mutated: appendProbe(target, fn),
-  }));
-}
-
-/**
- * Same, plus the A/B/A read taken after the byte-checked restore — still one
- * lock, and the same three dry-runs the callers below already paid for.
- *
- * The build probes that use it need the restore read for a reason the hash
- * probes above do not: `turbo-lockfile-global-dependency.test.mjs` mutates
- * `pnpm-lock.yaml` from a parallel worker, and its resolved dependencies are a
- * GLOBAL hash input, so that window moves a `#build` hash too. Reading the
- * restore under the SAME lock as the baseline is what makes "the hash came
- * back" evidence about this probe rather than about whatever else ran.
- */
-function probeWithRestore(target, fn) {
-  return withTurboProbeLock(() => ({
-    baseline: fn(),
-    mutated: appendProbe(target, fn),
-    restored: fn(),
   }));
 }
 
@@ -226,13 +205,10 @@ function appendProbes(targets, fn) {
     for (const target of targets) {
       const original = readFileSync(target);
       originals.set(target, original);
-      atomicWrite(
-        target,
-        Buffer.concat([
-          original,
-          Buffer.from(`\n<!-- turbo-input-hash-probe ${process.pid}-${Date.now()} -->\n`),
-        ])
-      );
+      const comment = target.endsWith(".md")
+        ? `\n<!-- turbo-input-hash-probe ${process.pid}-${Date.now()} -->\n`
+        : `\n// turbo-input-hash-probe ${process.pid}-${Date.now()}\n`;
+      atomicWrite(target, Buffer.concat([original, Buffer.from(comment)]));
     }
     result = fn();
   } catch (error) {
@@ -295,6 +271,25 @@ const UNREAD_DOCS = {
  * dry-run report identical hashes (0 missing ids, 0 input-set mismatches), so
  * one unfiltered read replaces the per-package filtered reads it supersedes.
  */
+function allBuildAndTestTaskHashes() {
+  const env = { ...process.env, TURBO_TELEMETRY_DISABLED: "1" };
+  delete env.TURBO_TOKEN;
+  delete env.TURBO_TEAM;
+  const stdout = execFileSync(
+    TURBO_BIN,
+    ["run", "build", "typecheck", "test", "test:coverage", "--dry-run=json"],
+    {
+      cwd: ROOT,
+      encoding: "utf8",
+      env,
+      maxBuffer: 64 * 1024 * 1024,
+    }
+  );
+  const { tasks } = JSON.parse(stdout);
+  if (tasks.length === 0) throw new Error("dry-run resolved no tasks");
+  return Object.fromEntries(tasks.map((task) => [task.taskId, task.hash]));
+}
+
 function allTestTaskHashes() {
   const env = { ...process.env, TURBO_TELEMETRY_DISABLED: "1" };
   delete env.TURBO_TOKEN;
@@ -327,29 +322,271 @@ function allTestTaskHashes() {
  * test hash, that test reddens and the coupling has to be explained before
  * this probe can keep batching.
  */
-function readUnreadDocsSnapshot() {
-  const targets = Object.values(UNREAD_DOCS)
-    .flat()
-    .map((relative) => join(ROOT, relative));
-  return withTurboProbeLock(() => ({
-    baseline: allTestTaskHashes(),
-    mutated: appendProbes(targets, allTestTaskHashes),
-  }));
+/**
+ * Dependency-independent batches for the real-source and read-doc mutation
+ * probes across the 12 packages in `UNREAD_DOCS`.
+ *
+ * No two packages inside the same batch depend on each other in the workspace
+ * graph (verified against each package's `package.json`), so mutating every
+ * file in a batch simultaneously and reading one unfiltered `allTestTaskHashes`
+ * proves each package's own file moved its `#test` and `#test:coverage` hashes
+ * without cross-package confounding — cutting 35 filtered dry-runs across 17
+ * locks down to 8 unfiltered dry-runs under ONE lock.
+ */
+const PACKAGE_SOURCE_BATCHES = {
+  leafSources: [
+    ["@mbe/users-service", "services/users/src/app.ts"],
+    ["@mbe/agent-service", "services/agent/src/index.ts"],
+    ["@mbe/reservations-service", "services/reservations/src/index.ts"],
+    ["@mbe/marketing", "apps/marketing/src/App.tsx"],
+    ["@mbe/hospitality", "apps/hospitality/src/sse-events-docs.test.ts"],
+    ["@mbe/rialto-web", "apps/rialto-web/src/ThemeContext.tsx"],
+    ["@mbe/gen", "apps/gen/src/App.tsx"],
+  ],
+  leafReadDocs: [
+    ["@mbe/reservations-service", "services/reservations/CLAUDE.md"],
+    ["@mbe/hospitality", "apps/hospitality/docs/ARCHITECTURE.md"],
+    ["@mbe/gen", "apps/gen/docs/template-coverage-audit.md"],
+  ],
+  midSources: [
+    ["@mbe/agent-core", "packages/agent-core/src/index.ts"],
+    ["@mbe/service-bootstrap", "packages/service-bootstrap/src/index.ts"],
+    ["@mattbutlerengineering/rialto", "packages/rialto/src/components/index.ts"],
+  ],
+  baseSources: [
+    ["@mbe/database", "packages/database/src/index.ts"],
+    ["@mbe/types", "packages/types/src/index.ts"],
+  ],
+};
+
+const UNREAD_SPEC = join(ROOT, "apps/hospitality/e2e/rehearsal.spec.ts");
+const HOSPITALITY_E2E_CHECK = "scripts/check-hospitality-e2e-specs.mjs";
+
+const CONFIG_COVERAGE_PROBE = join(ROOT, "packages/config/coverage/turbo-input-probe.css");
+// Stands in for @mbe/config's own coverage-final.json, written by a
+// concurrent `test:coverage` task into this same directory on CI's "rest"
+// leg (ci.yml runs `turbo test:coverage` over several packages' tasks in
+// one invocation). Teardown must survive it (#10750 follow-up).
+const CONFIG_COVERAGE_SIBLING = join(ROOT, "packages/config/coverage/sibling-coverage-output.json");
+const MARKETING_GENERATED_PROBE = join(
+  ROOT,
+  `apps/marketing/src/data/generated/turbo-input-probe-${process.pid}.json`
+);
+const MARKETING_WATCHED_TASKS = [
+  "@mbe/marketing#build",
+  "@mbe/marketing#size:check",
+  "@mbe/marketing#lint",
+  "@mbe/marketing#typecheck",
+  "@mbe/scripts#test",
+  "@mbe/scripts#test:coverage",
+];
+
+function marketingAndScriptsDryRun() {
+  const env = { ...process.env, TURBO_TELEMETRY_DISABLED: "1" };
+  delete env.TURBO_TOKEN;
+  delete env.TURBO_TEAM;
+  const stdout = execFileSync(
+    TURBO_BIN,
+    [
+      "run",
+      "build",
+      "size:check",
+      "lint",
+      "typecheck",
+      "test",
+      "test:coverage",
+      "--filter=@mbe/marketing",
+      "--filter=@mbe/scripts",
+      "--dry-run=json",
+    ],
+    { cwd: ROOT, encoding: "utf8", env, maxBuffer: 128 * 1024 * 1024 }
+  );
+  const parsed = JSON.parse(stdout);
+  const tasks = Object.fromEntries(
+    parsed.tasks
+      .filter((t) => MARKETING_WATCHED_TASKS.includes(t.taskId))
+      .map((t) => [t.taskId, { hash: t.hash, inputs: Object.keys(t.inputs ?? {}) }])
+  );
+  return {
+    tasks,
+    globalFiles: Object.keys(parsed.globalCacheInputs?.files ?? {}),
+  };
 }
 
-/** Memoised across the describes below: the probe costs two dry-runs. */
-let unreadDocsSnapshot;
-function unreadDocs() {
-  unreadDocsSnapshot ??= readUnreadDocsSnapshot();
-  return unreadDocsSnapshot;
+/**
+ * Single-lock snapshot covering unread-doc exclusions, the hospitality
+ * Playwright spec exclusion, all 12 real-source probes, all 3 read-doc probes,
+ * the 4 `@mbe/scripts` probes, the rialto/rialto-plugin build probes, the
+ * app-typecheck probes, and the gitignored runtime-output exclusion probes,
+ * plus one shared baseline (also seeding `allTaskInputsCache`) and one final
+ * A/B/A restore read.
+ */
+function readPackageTestProbeSnapshot() {
+  const unreadDocTargets = [
+    ...Object.values(UNREAD_DOCS)
+      .flat()
+      .map((relative) => join(ROOT, relative)),
+    UNREAD_SPEC,
+  ];
+  const batchTargets = (entries) => entries.map(([, relative]) => join(ROOT, relative));
+
+  return withTurboProbeLock(() => {
+    // Capture a fresh baseline inside the lock (so no concurrent probe can
+    // interleave — #12229) and populate `allTaskInputsCache` in the same call.
+    allTaskInputsCache = undefined;
+    const fullBaseline = readAllTaskInputsSnapshot().hashesByTaskId;
+    const baseline = Object.fromEntries(
+      Object.entries(fullBaseline).filter(
+        ([id]) => id.endsWith("#test") || id.endsWith("#test:coverage")
+      )
+    );
+    const unreadDocs = appendProbes(unreadDocTargets, allTestTaskHashes);
+    // `@mbe/rialto-plugin` is a leaf package independent of the 7 leaf apps/services,
+    // so probing its build generator in this same batch saves a dedicated dry-run.
+    const leafSourcesFull = appendProbes(
+      [...batchTargets(PACKAGE_SOURCE_BATCHES.leafSources), RIALTO_PLUGIN_GENERATOR],
+      allBuildAndTestTaskHashes
+    );
+    const leafSources = leafSourcesFull;
+    const leafReadDocs = appendProbes(
+      batchTargets(PACKAGE_SOURCE_BATCHES.leafReadDocs),
+      allTestTaskHashes
+    );
+    const midSources = appendProbes(
+      batchTargets(PACKAGE_SOURCE_BATCHES.midSources),
+      allTestTaskHashes
+    );
+    const baseSources = appendProbes(
+      batchTargets(PACKAGE_SOURCE_BATCHES.baseSources),
+      allTestTaskHashes
+    );
+    const scripts = {
+      baseline: {
+        test: baseline["@mbe/scripts#test"],
+        coverage: baseline["@mbe/scripts#test:coverage"],
+      },
+      playwrightConfig: appendProbe(PLAYWRIGHT_CONFIG, taskHashes),
+      packageTsconfig: appendProbe(PACKAGE_TSCONFIG, taskHashes),
+      ownSource: appendProbe(OWN_SOURCE, taskHashes),
+      ownReadme: appendProbe(OWN_README, taskHashes),
+    };
+    const buildBaseline = {
+      "@mattbutlerengineering/rialto": fullBaseline["@mattbutlerengineering/rialto#build"],
+      "@mbe/rialto-plugin": fullBaseline["@mbe/rialto-plugin#build"],
+    };
+    const readBuilds = () => buildHashes(BUILD_PROBE_PACKAGES);
+    const rialtoMutated = appendProbe(RIALTO_GENERATOR, readBuilds);
+    const pluginMutated = {
+      "@mattbutlerengineering/rialto": leafSourcesFull["@mattbutlerengineering/rialto#build"],
+      "@mbe/rialto-plugin": leafSourcesFull["@mbe/rialto-plugin#build"],
+    };
+
+    // Plant both gitignored runtime-output probes (`packages/config/coverage/` and
+    // `apps/marketing/src/data/generated/`) together against the shared `fullBaseline`:
+    // both assert zero hash movement and zero resolved paths, so any leak fails loudly.
+    mkdirSync(dirname(CONFIG_COVERAGE_PROBE), { recursive: true });
+    writeFileSync(CONFIG_COVERAGE_PROBE, "body{color:red}");
+    writeFileSync(CONFIG_COVERAGE_SIBLING, "{}");
+    mkdirSync(dirname(MARKETING_GENERATED_PROBE), { recursive: true });
+    writeFileSync(MARKETING_GENERATED_PROBE, '{"rialtoComponents":238}\n');
+    let runtimeOutputProbe;
+    try {
+      runtimeOutputProbe = marketingAndScriptsDryRun();
+    } finally {
+      rmSync(CONFIG_COVERAGE_PROBE, { force: true });
+      rmSync(MARKETING_GENERATED_PROBE, { force: true });
+    }
+    const configCoverageSiblingSurvived = existsSync(CONFIG_COVERAGE_SIBLING);
+    rmSync(CONFIG_COVERAGE_SIBLING, { force: true });
+
+    // Group typecheck probes by index within each independent leaf app so each
+    // round mutates <=1 file per app, sharing fullBaseline and restoredFull under
+    // this single lock (saves 2 extra turbo --dry-run spawns and a second lock).
+    const typecheckByPkg = new Map();
+    for (const [pkg, file] of TYPECHECK_PROBES) {
+      if (!typecheckByPkg.has(pkg)) typecheckByPkg.set(pkg, []);
+      typecheckByPkg.get(pkg).push(file);
+    }
+    const maxTypecheckRounds = Math.max(...[...typecheckByPkg.values()].map((list) => list.length));
+    const typecheckMutated = new Map();
+    for (let round = 0; round < maxTypecheckRounds; round += 1) {
+      const roundFiles = [];
+      for (const list of typecheckByPkg.values()) {
+        if (round < list.length) roundFiles.push(list[round]);
+      }
+      const hashes = appendProbes(
+        roundFiles.map((file) => join(ROOT, file)),
+        allTypecheckHashes
+      );
+      for (const file of roundFiles) typecheckMutated.set(file, hashes);
+    }
+
+    const restoredFull = allBuildAndTestTaskHashes();
+    const restored = Object.fromEntries(
+      Object.entries(restoredFull).filter(
+        ([id]) => id.endsWith("#test") || id.endsWith("#test:coverage")
+      )
+    );
+    scripts.restored = {
+      test: restored["@mbe/scripts#test"],
+      coverage: restored["@mbe/scripts#test:coverage"],
+    };
+    const builds = {
+      baseline: buildBaseline,
+      rialtoMutated,
+      pluginMutated,
+      restored: {
+        "@mattbutlerengineering/rialto": restoredFull["@mattbutlerengineering/rialto#build"],
+        "@mbe/rialto-plugin": restoredFull["@mbe/rialto-plugin#build"],
+      },
+    };
+    const typecheck = {
+      baseline: fullBaseline,
+      mutated: typecheckMutated,
+      restored: restoredFull,
+    };
+    return {
+      baseline,
+      fullBaseline,
+      unreadDocs,
+      unreadHospitalitySpec: unreadDocs,
+      batches: { leafSources, leafReadDocs, midSources, baseSources },
+      scripts,
+      builds,
+      typecheck,
+      runtimeOutputs: {
+        tasks: runtimeOutputProbe.tasks,
+        globalFiles: runtimeOutputProbe.globalFiles,
+        configCoverageSiblingSurvived,
+      },
+      restored,
+    };
+  });
 }
 
-/** Assert `pkg`'s own two task hashes are byte-identical across the probe. */
+let packageTestProbeSnapshot;
+function packageTestProbes() {
+  packageTestProbeSnapshot ??= readPackageTestProbeSnapshot();
+  return packageTestProbeSnapshot;
+}
+
+/** Assert `pkg`'s own two task hashes are byte-identical across the unread-docs probe. */
 function expectUnreadDocsIgnored(pkg) {
-  const { baseline, mutated } = unreadDocs();
+  const { baseline, unreadDocs } = packageTestProbes();
   for (const taskId of [`${pkg}#test`, `${pkg}#test:coverage`]) {
     if (!(taskId in baseline)) throw new Error(`dry-run has no task ${taskId}`);
-    expect({ [taskId]: mutated[taskId] }).toEqual({ [taskId]: baseline[taskId] });
+    expect({ [taskId]: unreadDocs[taskId] }).toEqual({ [taskId]: baseline[taskId] });
+  }
+}
+
+/** Assert `pkg`'s own two task hashes moved in `batchName` and restored cleanly. */
+function expectPackageProbeMoved(pkg, batchName) {
+  const { baseline, batches, restored } = packageTestProbes();
+  const mutated = batches[batchName];
+  for (const taskId of [`${pkg}#test`, `${pkg}#test:coverage`]) {
+    if (!(taskId in baseline)) throw new Error(`dry-run has no task ${taskId}`);
+    expect(mutated[taskId], `${taskId} did not move in ${batchName}`).not.toBe(baseline[taskId]);
+    expect(restored[taskId], `${taskId} did not restore after ${batchName}`).toBe(baseline[taskId]);
   }
 }
 
@@ -358,11 +595,43 @@ describe("one batched probe answers every unread-doc exclusion", () => {
     "no package's unread-doc edit moves any other package's test hash",
     { timeout: 180_000 },
     () => {
-      const { baseline, mutated } = unreadDocs();
-      const moved = Object.keys(baseline).filter((id) => baseline[id] !== mutated[id]);
+      const { baseline, unreadDocs } = packageTestProbes();
+      const moved = Object.keys(baseline).filter((id) => baseline[id] !== unreadDocs[id]);
       expect(moved.sort()).toEqual(["@mbe/scripts#test", "@mbe/scripts#test:coverage"]);
     }
   );
+});
+
+/**
+ * Hospitality's vitest suite must not re-run because a Playwright spec changed.
+ *
+ * Measured 2026-12-18 (mbe-dev-speed, #10180): `@mbe/hospitality#test:coverage`
+ * resolved 1,843 inputs, 91 of them `e2e/*.spec.ts`, because root
+ * `turbo.json` gives `test`/`test:coverage` a bare `$TURBO_DEFAULT$`.
+ */
+describe("a Playwright spec edit does not invalidate hospitality's vitest suite", () => {
+  it("leaves both hospitality test hashes byte-identical", { timeout: 180_000 }, () => {
+    const { baseline, unreadHospitalitySpec, restored } = packageTestProbes();
+    for (const taskId of ["@mbe/hospitality#test", "@mbe/hospitality#test:coverage"]) {
+      if (!(taskId in baseline)) throw new Error(`dry-run has no task ${taskId}`);
+      expect(unreadHospitalitySpec[taskId]).toBe(baseline[taskId]);
+      expect(restored[taskId]).toBe(baseline[taskId]);
+    }
+  });
+
+  it("keeps both spec-reading protections running, outside the suite", () => {
+    const audit = readFileSync(join(ROOT, "scripts/run-repo-audit.mjs"), "utf8");
+    expect(audit).toContain(HOSPITALITY_E2E_CHECK);
+    // The sweeps must not ALSO stay in the suite: a copy left behind would
+    // keep the specs in the hash through the file that reads them.
+    const utcToday = readFileSync(join(ROOT, "apps/hospitality/src/no-utc-today.test.ts"), "utf8");
+    expect(utcToday).not.toMatch(/e2eFiles\s*\(/);
+    const coverage = readFileSync(
+      join(ROOT, "apps/hospitality/e2e/workflow-coverage.test.ts"),
+      "utf8"
+    );
+    expect(coverage).not.toMatch(/readdirSync/);
+  });
 });
 
 /**
@@ -428,11 +697,11 @@ function expectedPrismaClientInputTasks() {
     .flatMap(({ pkg }) => [`${pkg}#build`, `${pkg}#lint`, `${pkg}#typecheck`]);
 }
 
-describe("@mbe/scripts turbo task hashes see the suite's real inputs", () => {
-  // Locked like the probes: a bare read here can still land inside another
-  // worker's mutation window, and every later comparison is against it.
-  const baseline = withTurboProbeLock(taskHashes);
+function scriptsProbes() {
+  return packageTestProbes().scripts;
+}
 
+describe("@mbe/scripts turbo task hashes see the suite's real inputs", () => {
   it("resolves no runtime-written paths into the hash (determinism under concurrent runs)", () => {
     // If this fails, an input glob in scripts/turbo.json matches a tree that
     // tooling writes into mid-run -- the hash will flap under an unfiltered
@@ -472,12 +741,12 @@ describe("@mbe/scripts turbo task hashes see the suite's real inputs", () => {
     "test:coverage and test respond to apps/rialto-web/playwright.config.ts",
     { timeout: 120_000 },
     () => {
-      const mutated = withAppendedProbe(PLAYWRIGHT_CONFIG, taskHashes);
-      expect(mutated.coverage).not.toBe(baseline.coverage);
-      expect(mutated.test).not.toBe(baseline.test);
+      const { baseline, playwrightConfig, restored } = scriptsProbes();
+      expect(playwrightConfig.coverage).not.toBe(baseline.coverage);
+      expect(playwrightConfig.test).not.toBe(baseline.test);
       // A/B/A: after the byte-checked restore the hash must return to baseline,
       // proving the difference above came from the probe, not ambient churn.
-      expect(withTurboProbeLock(taskHashes)).toEqual(baseline);
+      expect(restored).toEqual(baseline);
     }
   );
 
@@ -485,39 +754,36 @@ describe("@mbe/scripts turbo task hashes see the suite's real inputs", () => {
     "test and test:coverage respond to a package tsconfig (typecheck-covers-tests reads them)",
     { timeout: 120_000 },
     () => {
-      const mutated = withAppendedProbe(PACKAGE_TSCONFIG, taskHashes);
-      expect(mutated.test).not.toBe(baseline.test);
-      expect(mutated.coverage).not.toBe(baseline.coverage);
-      expect(withTurboProbeLock(taskHashes)).toEqual(baseline);
+      const { baseline, packageTsconfig, restored } = scriptsProbes();
+      expect(packageTsconfig.test).not.toBe(baseline.test);
+      expect(packageTsconfig.coverage).not.toBe(baseline.coverage);
+      expect(restored).toEqual(baseline);
     }
   );
 
   it("test and test:coverage respond to the package's own sources", { timeout: 120_000 }, () => {
-    const mutated = withAppendedProbe(OWN_SOURCE, taskHashes);
-    expect(mutated.test).not.toBe(baseline.test);
-    expect(mutated.coverage).not.toBe(baseline.coverage);
-    expect(withTurboProbeLock(taskHashes)).toEqual(baseline);
+    const { baseline, ownSource, restored } = scriptsProbes();
+    expect(ownSource.test).not.toBe(baseline.test);
+    expect(ownSource.coverage).not.toBe(baseline.coverage);
+    expect(restored).toEqual(baseline);
   });
-});
 
-/**
- * Root `globalCacheInputs.files` resolved from one dry-run (nothing executes,
- * nothing caches). Unlike a task's own `inputs`, `globalDependencies` is an
- * explicit glob with no `$TURBO_DEFAULT$` .gitignore respect, so a path a
- * build/test tool writes under it at runtime gets hashed into EVERY task in
- * the workspace once it exists on disk.
- */
-function globalCacheInputFiles() {
-  const env = { ...process.env, TURBO_TELEMETRY_DISABLED: "1" };
-  delete env.TURBO_TOKEN;
-  delete env.TURBO_TEAM;
-  const stdout = execFileSync(
-    TURBO_BIN,
-    ["run", "test", "--filter=@mbe/scripts", "--dry-run=json"],
-    { cwd: ROOT, encoding: "utf8", env, maxBuffer: 64 * 1024 * 1024 }
+  /**
+   * `scripts/README.md` is the only `.md` file directly under `scripts/`
+   * (`find scripts -maxdepth 2 -iname '*.md'`), and no test or check script in
+   * this package ever reads it. Fix: package-relative `!README.md` negation.
+   */
+  it(
+    "test and test:coverage ignore scripts/README.md (unread by the suite)",
+    { timeout: 120_000 },
+    () => {
+      const { baseline, ownReadme, restored } = scriptsProbes();
+      expect(ownReadme.test).toBe(baseline.test);
+      expect(ownReadme.coverage).toBe(baseline.coverage);
+      expect(restored).toEqual(baseline);
+    }
   );
-  return Object.keys(JSON.parse(stdout).globalCacheInputs.files);
-}
+});
 
 /**
  * `packages/config/**` in root `globalDependencies` (turbo.json) is an
@@ -532,33 +798,19 @@ function globalCacheInputFiles() {
  * and moves `@mbe/scripts#test`'s hash.
  */
 describe("global dependency inputs ignore paths packages/config writes at runtime", () => {
-  const PLANTED = join(ROOT, "packages/config/coverage/turbo-input-probe.css");
-  // Stands in for @mbe/config's own coverage-final.json, written by a
-  // concurrent `test:coverage` task into this same directory on CI's "rest"
-  // leg (ci.yml runs `turbo test:coverage` over several packages' tasks in
-  // one invocation). Teardown must survive it (#10750 follow-up).
-  const SIBLING = join(ROOT, "packages/config/coverage/sibling-coverage-output.json");
-
   it("resolves no runtime-written packages/config paths into the global hash, without deleting a concurrent writer's output", () => {
-    mkdirSync(dirname(PLANTED), { recursive: true });
-    writeFileSync(PLANTED, "body{color:red}");
-    writeFileSync(SIBLING, "{}");
-    try {
-      const offenders = globalCacheInputFiles().filter(
-        (p) => p.startsWith("packages/config/") && RUNTIME_WRITTEN_PATH.test(p)
-      );
-      expect(offenders).toEqual([]);
-    } finally {
-      rmSync(PLANTED, { force: true });
-    }
-    // The teardown above must remove only the file this test planted, never
+    const { runtimeOutputs } = packageTestProbes();
+    const offenders = runtimeOutputs.globalFiles.filter(
+      (p) => p.startsWith("packages/config/") && RUNTIME_WRITTEN_PATH.test(p)
+    );
+    expect(offenders).toEqual([]);
+    // The teardown must remove only the file the probe planted, never
     // the shared `coverage/` directory `@mbe/config`'s own task writes into.
-    expect(existsSync(SIBLING)).toBe(true);
-    rmSync(SIBLING, { force: true });
+    expect(runtimeOutputs.configCoverageSiblingSurvived).toBe(true);
   });
 
   it("still resolves packages/config's own tracked source into the global hash", () => {
-    const files = globalCacheInputFiles();
+    const files = readAllTaskInputsSnapshot().globalFiles;
     expect(files).toContain("packages/config/package.json");
   });
 });
@@ -568,22 +820,30 @@ describe("global dependency inputs ignore paths packages/config writes at runtim
  *
  * turbo reports every task's hash whether or not a `--filter` names it, which
  * is what lets one read answer all three app packages the probes below assert
- * on. Measured 2026-12-17 on this 4-vCPU box: `--filter=@mbe/hospitality`
- * 144 ms, `--filter=@mbe/rialto-web` 114 ms, unfiltered 179 ms — so one
- * unfiltered read is cheaper than the two filtered reads it replaces, and the
- * seven probes drop from 21 dry-runs to 9.
+ * on.
  */
 function allTypecheckHashes() {
   const env = { ...process.env, TURBO_TELEMETRY_DISABLED: "1" };
   // Never let the probe talk to a remote cache, even if CI has one configured.
   delete env.TURBO_TOKEN;
   delete env.TURBO_TEAM;
-  const stdout = execFileSync(TURBO_BIN, ["run", "typecheck", "--dry-run=json"], {
-    cwd: ROOT,
-    encoding: "utf8",
-    env,
-    maxBuffer: 256 * 1024 * 1024,
-  });
+  const stdout = execFileSync(
+    TURBO_BIN,
+    [
+      "run",
+      "typecheck",
+      "--filter=@mbe/gen",
+      "--filter=@mbe/hospitality",
+      "--filter=@mbe/rialto-web",
+      "--dry-run=json",
+    ],
+    {
+      cwd: ROOT,
+      encoding: "utf8",
+      env,
+      maxBuffer: 64 * 1024 * 1024,
+    }
+  );
   const { tasks } = JSON.parse(stdout);
   if (tasks.length === 0) throw new Error("dry-run resolved no tasks");
   return Object.fromEntries(tasks.map((task) => [task.taskId, task.hash]));
@@ -608,39 +868,9 @@ const TYPECHECK_PROBES = [
   ["@mbe/rialto-web", "infrastructure/worker/csp.js"],
 ];
 
-/**
- * Baseline, one mutation per probe file, and the A/B/A restore read — all
- * inside ONE lock.
- *
- * Each file is still appended to, hashed and restored ON ITS OWN, so a hash
- * move is attributable to exactly that file; what the single lock adds is
- * that no other worker can edit a hashed input between the baseline and any
- * of the readings taken against it. Two of these targets
- * (`apps/<app>/e2e/<name>.spec.ts`) are the very file class `app-lint-covers-e2e.test.mjs`
- * appends to from a parallel worker, which is the race #12229 was filed for:
- * before this helper the baseline and the mutated read each took their own
- * lock, so that worker could land in between and the assertion would hold or
- * break for a reason the probe never caused.
- *
- * The final `restored` read is the A/B/A: after `appendProbe`'s byte-checked
- * restore every hash must be back at baseline, proving the moves above came
- * from the probes and not from ambient churn.
- */
-function readTypecheckProbeSnapshot() {
-  return withTurboProbeLock(() => {
-    const baseline = allTypecheckHashes();
-    const mutated = new Map(
-      TYPECHECK_PROBES.map(([, file]) => [file, appendProbe(join(ROOT, file), allTypecheckHashes)])
-    );
-    return { baseline, mutated, restored: allTypecheckHashes() };
-  });
-}
-
-/** Memoised across the probes below: the snapshot costs nine dry-runs. */
-let typecheckProbeSnapshot;
+/** Shared with `packageTestProbes()` so baseline and restore dry-runs are not repeated. */
 function typecheckProbes() {
-  typecheckProbeSnapshot ??= readTypecheckProbeSnapshot();
-  return typecheckProbeSnapshot;
+  return packageTestProbes().typecheck;
 }
 
 describe("app typecheck hashes see e2e/, root-level tests, and allowJs imports", () => {
@@ -655,20 +885,43 @@ describe("app typecheck hashes see e2e/, root-level tests, and allowJs imports",
   });
 });
 
-/** `<pkg>#build`'s dry-run hash (nothing executes, nothing caches). */
-function buildHash(pkg) {
+/** `<pkg>#build` dry-run hashes for one or more packages (nothing executes, nothing caches). */
+function buildHashes(pkgs) {
   const env = { ...process.env, TURBO_TELEMETRY_DISABLED: "1" };
   delete env.TURBO_TOKEN;
   delete env.TURBO_TEAM;
-  const stdout = execFileSync(TURBO_BIN, ["run", "build", `--filter=${pkg}`, "--dry-run=json"], {
-    cwd: ROOT,
-    encoding: "utf8",
-    env,
-    maxBuffer: 64 * 1024 * 1024,
-  });
-  const task = JSON.parse(stdout).tasks.find((t) => t.taskId === `${pkg}#build`);
-  if (!task) throw new Error(`dry-run has no task ${pkg}#build`);
-  return task.hash;
+  const stdout = execFileSync(
+    TURBO_BIN,
+    ["run", "build", ...pkgs.map((pkg) => `--filter=${pkg}`), "--dry-run=json"],
+    {
+      cwd: ROOT,
+      encoding: "utf8",
+      env,
+      maxBuffer: 64 * 1024 * 1024,
+    }
+  );
+  const { tasks } = JSON.parse(stdout);
+  return Object.fromEntries(
+    pkgs.map((pkg) => {
+      const task = tasks.find((t) => t.taskId === `${pkg}#build`);
+      if (!task) throw new Error(`dry-run has no task ${pkg}#build`);
+      return [pkg, task.hash];
+    })
+  );
+}
+
+const BUILD_PROBE_PACKAGES = ["@mattbutlerengineering/rialto", "@mbe/rialto-plugin"];
+const RIALTO_GENERATOR = join(ROOT, "packages/rialto/scripts/generate-all.ts");
+const RIALTO_PLUGIN_GENERATOR = join(ROOT, "packages/rialto-plugin/scripts/generate-reference.ts");
+
+/**
+ * Single-lock snapshot covering both build-generator probes against one shared
+ * baseline and one A/B/A restore read (4 filtered dry-runs under 1 lock instead
+ * of 6 under 2 locks). The two files are probed separately because
+ * `@mbe/rialto-plugin` depends on `@mattbutlerengineering/rialto`.
+ */
+function buildProbes() {
+  return packageTestProbes().builds;
 }
 
 /**
@@ -682,12 +935,10 @@ describe("rialto build hash sees its generator scripts", () => {
     "@mattbutlerengineering/rialto#build responds to scripts/generate-all.ts",
     { timeout: 120_000 },
     () => {
-      const file = join(ROOT, "packages/rialto/scripts/generate-all.ts");
-      const { baseline, mutated, restored } = probeWithRestore(file, () =>
-        buildHash("@mattbutlerengineering/rialto")
-      );
-      expect(mutated).not.toBe(baseline);
-      expect(restored).toBe(baseline);
+      const { baseline, rialtoMutated, restored } = buildProbes();
+      const pkg = "@mattbutlerengineering/rialto";
+      expect(rialtoMutated[pkg]).not.toBe(baseline[pkg]);
+      expect(restored[pkg]).toBe(baseline[pkg]);
     }
   );
 });
@@ -705,12 +956,10 @@ describe("rialto-plugin build hash sees its generator script", () => {
     "@mbe/rialto-plugin#build responds to scripts/generate-reference.ts",
     { timeout: 120_000 },
     () => {
-      const file = join(ROOT, "packages/rialto-plugin/scripts/generate-reference.ts");
-      const { baseline, mutated, restored } = probeWithRestore(file, () =>
-        buildHash("@mbe/rialto-plugin")
-      );
-      expect(mutated).not.toBe(baseline);
-      expect(restored).toBe(baseline);
+      const { baseline, pluginMutated, restored } = buildProbes();
+      const pkg = "@mbe/rialto-plugin";
+      expect(pluginMutated[pkg]).not.toBe(baseline[pkg]);
+      expect(restored[pkg]).toBe(baseline[pkg]);
     }
   );
 });
@@ -751,716 +1000,103 @@ describe("package-level typecheck inputs extend the root list", () => {
 });
 
 /**
- * `@mbe/users-service` has no vitest file that reads a `.md` file (verified by
- * `grep -rl '\.md' --include='*.test.ts' services/users/src`, empty): its
- * `CLAUDE.md`, `README.md`, `AGENTS.md`, `docs/reference.md`, `docs/RUNBOOK.md`
- * and `.claude/**` notes cannot change what the suite asserts. Root
- * `tasks.test.inputs` is bare `$TURBO_DEFAULT$`, so a docs-only edit still
- * replayed a full `test`/`test:coverage` run with no code change (measured:
- * dry-run hash moved from a one-line append to `docs/reference.md`).
- * `services/users/turbo.json` narrows both tasks' inputs with a
- * package-relative negation, not a blanket content exclusion (the second test
- * below pins that a real source edit still reddens the cache).
+ * Per-package unread-doc, read-doc, and real-source hash coverage for the 12
+ * packages in `UNREAD_DOCS`. All 12 packages share the single-lock anti-chain
+ * snapshot (`readPackageTestProbeSnapshot`) above instead of running 30
+ * separate filtered `turbo --dry-run=json` spawns.
  */
-function usersTestHashes() {
-  const env = { ...process.env, TURBO_TELEMETRY_DISABLED: "1" };
-  delete env.TURBO_TOKEN;
-  delete env.TURBO_TEAM;
-  const stdout = execFileSync(
-    TURBO_BIN,
-    ["run", "test", "test:coverage", "--filter=@mbe/users-service", "--dry-run=json"],
-    { cwd: ROOT, encoding: "utf8", env, maxBuffer: 64 * 1024 * 1024 }
-  );
-  const { tasks } = JSON.parse(stdout);
-  const hashOf = (taskId) => {
-    const task = tasks.find((t) => t.taskId === taskId);
-    if (!task) throw new Error(`dry-run has no task ${taskId}`);
-    return task.hash;
-  };
-  return {
-    test: hashOf("@mbe/users-service#test"),
-    coverage: hashOf("@mbe/users-service#test:coverage"),
-  };
-}
+const PACKAGE_DOC_AND_SOURCE_SPECS = [
+  {
+    pkg: "@mbe/users-service",
+    unreadLabel: "docs/reference.md",
+    sourceBatch: "leafSources",
+  },
+  {
+    pkg: "@mbe/database",
+    unreadLabel: "CLAUDE.md",
+    sourceBatch: "baseSources",
+  },
+  {
+    pkg: "@mbe/agent-core",
+    unreadLabel: "CLAUDE.md, README.md",
+    sourceBatch: "midSources",
+  },
+  {
+    pkg: "@mbe/agent-service",
+    unreadLabel: "CLAUDE.md, README.md",
+    sourceBatch: "leafSources",
+  },
+  {
+    pkg: "@mbe/reservations-service",
+    unreadLabel: "README.md, docs/reference.md",
+    sourceBatch: "leafSources",
+    readDocLabel: "CLAUDE.md (rls-force-coverage.test.ts reads it)",
+  },
+  {
+    pkg: "@mbe/marketing",
+    unreadLabel: "CLAUDE.md, docs/reference.md",
+    sourceBatch: "leafSources",
+  },
+  {
+    pkg: "@mbe/hospitality",
+    unreadLabel: "README.md, docs/reference.md",
+    sourceBatch: "leafSources",
+    readDocLabel: "docs/ARCHITECTURE.md (sse-events-docs.test.ts reads it)",
+  },
+  {
+    pkg: "@mbe/rialto-web",
+    unreadLabel: "CLAUDE.md, README.md",
+    sourceBatch: "leafSources",
+  },
+  {
+    pkg: "@mbe/gen",
+    unreadLabel: "README.md, CLAUDE.md",
+    sourceBatch: "leafSources",
+    readDocLabel: "docs/template-coverage-audit.md (TemplateGallery.coverage.test.tsx reads it)",
+  },
+  {
+    pkg: "@mattbutlerengineering/rialto",
+    unreadLabel: "CLAUDE.md, specs/badge.spec.md",
+    sourceBatch: "midSources",
+  },
+  {
+    pkg: "@mbe/types",
+    unreadLabel: "CLAUDE.md, README.md",
+    sourceBatch: "baseSources",
+  },
+  {
+    pkg: "@mbe/service-bootstrap",
+    unreadLabel: "CLAUDE.md, docs/reference.md",
+    sourceBatch: "midSources",
+  },
+];
 
-describe("@mbe/users-service test/test:coverage hashes ignore its own docs", () => {
-  it(
-    "markdown-only edits to its unread docs leave the hash unchanged (docs/reference.md)",
-    { timeout: 120_000 },
-    () => {
-      expectUnreadDocsIgnored("@mbe/users-service");
+describe.each(PACKAGE_DOC_AND_SOURCE_SPECS)(
+  "$pkg test/test:coverage hashes ignore unread docs",
+  ({ pkg, unreadLabel, sourceBatch, readDocLabel }) => {
+    it(
+      `markdown-only edits to its unread docs leave the hash unchanged (${unreadLabel})`,
+      { timeout: 120_000 },
+      () => {
+        expectUnreadDocsIgnored(pkg);
+      }
+    );
+
+    if (readDocLabel) {
+      it(`an edit to ${readDocLabel} still moves the hash`, { timeout: 120_000 }, () => {
+        expectPackageProbeMoved(pkg, "leafReadDocs");
+      });
     }
-  );
 
-  it(
-    "a real source change still moves the hash (the exclusion is not a blanket one)",
-    { timeout: 120_000 },
-    () => {
-      const target = join(ROOT, "services/users/src/app.ts");
-      const { baseline, mutated } = probeAgainstBaseline(target, usersTestHashes);
-      expect(mutated.test).not.toBe(baseline.test);
-      expect(mutated.coverage).not.toBe(baseline.coverage);
-    }
-  );
-});
-
-/**
- * `@mbe/database` has no vitest file that reads a `.md` file (verified by
- * `grep -rl '\.md' --include='*.test.ts' packages/database/src`, empty): its
- * only `.md` file, `CLAUDE.md`, cannot change what the suite asserts. Root
- * `tasks.test.inputs` is bare `$TURBO_DEFAULT$`, so a docs-only edit still
- * replayed a full `test`/`test:coverage` run with no code change (measured:
- * dry-run hash moved from a one-line append to `CLAUDE.md`). Same defect and
- * same fix shape as `@mbe/users-service` above: `packages/database/turbo.json`
- * narrows both tasks' inputs with a package-relative negation, not a blanket
- * content exclusion (the second test below pins that a real source edit
- * still reddens the cache).
- */
-function databaseTestHashes() {
-  const env = { ...process.env, TURBO_TELEMETRY_DISABLED: "1" };
-  delete env.TURBO_TOKEN;
-  delete env.TURBO_TEAM;
-  const stdout = execFileSync(
-    TURBO_BIN,
-    ["run", "test", "test:coverage", "--filter=@mbe/database", "--dry-run=json"],
-    { cwd: ROOT, encoding: "utf8", env, maxBuffer: 64 * 1024 * 1024 }
-  );
-  const { tasks } = JSON.parse(stdout);
-  const hashOf = (taskId) => {
-    const task = tasks.find((t) => t.taskId === taskId);
-    if (!task) throw new Error(`dry-run has no task ${taskId}`);
-    return task.hash;
-  };
-  return {
-    test: hashOf("@mbe/database#test"),
-    coverage: hashOf("@mbe/database#test:coverage"),
-  };
-}
-
-describe("@mbe/database test/test:coverage hashes ignore its own docs", () => {
-  it(
-    "markdown-only edits to its unread docs leave the hash unchanged (CLAUDE.md)",
-    { timeout: 120_000 },
-    () => {
-      expectUnreadDocsIgnored("@mbe/database");
-    }
-  );
-
-  it(
-    "a real source change still moves the hash (the exclusion is not a blanket one)",
-    { timeout: 120_000 },
-    () => {
-      const target = join(ROOT, "packages/database/src/index.ts");
-      const { baseline, mutated } = probeAgainstBaseline(target, databaseTestHashes);
-      expect(mutated.test).not.toBe(baseline.test);
-      expect(mutated.coverage).not.toBe(baseline.coverage);
-    }
-  );
-});
-
-/**
- * `@mbe/agent-core` has no vitest file that reads either of its own `.md`
- * files from disk (verified: no `readFileSync`/`readFile` call anywhere under
- * `packages/agent-core/src` resolves to its own `CLAUDE.md` or `README.md` —
- * `prompt-builder.test.ts`'s "returns file content when CLAUDE.md exists"
- * mocks `node:fs`/`node:fs/promises` wholesale, and every other `.md` hit in
- * the suite is a filename string handed to a classifier as fixture data, not
- * a real file read). Root `tasks.test(:coverage).inputs` is bare
- * `$TURBO_DEFAULT$`, so a docs-only edit to either file still replayed the
- * full suite with no code change (measured: dry-run hash moved from a
- * one-line append to `CLAUDE.md`). Same defect and same fix shape as
- * `@mbe/database` and `@mbe/users-service` above: `packages/agent-core/turbo.json`
- * narrows both tasks' inputs with a package-relative negation, not a blanket
- * content exclusion (the second test below pins that a real source edit
- * still reddens the cache).
- */
-function agentCoreTestHashes() {
-  const env = { ...process.env, TURBO_TELEMETRY_DISABLED: "1" };
-  delete env.TURBO_TOKEN;
-  delete env.TURBO_TEAM;
-  const stdout = execFileSync(
-    TURBO_BIN,
-    ["run", "test", "test:coverage", "--filter=@mbe/agent-core", "--dry-run=json"],
-    { cwd: ROOT, encoding: "utf8", env, maxBuffer: 64 * 1024 * 1024 }
-  );
-  const { tasks } = JSON.parse(stdout);
-  const hashOf = (taskId) => {
-    const task = tasks.find((t) => t.taskId === taskId);
-    if (!task) throw new Error(`dry-run has no task ${taskId}`);
-    return task.hash;
-  };
-  return {
-    test: hashOf("@mbe/agent-core#test"),
-    coverage: hashOf("@mbe/agent-core#test:coverage"),
-  };
-}
-
-describe("@mbe/agent-core test/test:coverage hashes ignore its own docs", () => {
-  it(
-    "markdown-only edits to its unread docs leave the hash unchanged (CLAUDE.md, README.md)",
-    { timeout: 120_000 },
-    () => {
-      expectUnreadDocsIgnored("@mbe/agent-core");
-    }
-  );
-
-  it(
-    "a real source change still moves the hash (the exclusion is not a blanket one)",
-    { timeout: 120_000 },
-    () => {
-      const target = join(ROOT, "packages/agent-core/src/index.ts");
-      const { baseline, mutated } = probeAgainstBaseline(target, agentCoreTestHashes);
-      expect(mutated.test).not.toBe(baseline.test);
-      expect(mutated.coverage).not.toBe(baseline.coverage);
-    }
-  );
-});
-
-/**
- * `@mbe/agent-service` has no vitest file that reads any of its own `.md`
- * files from disk (verified: no `readFileSync`/`readFile` call anywhere under
- * `services/agent/src` resolves to a `.md` path — every `.md` hit in the
- * suite, e.g. `gen-text-scrub.test.ts`'s and
- * `gen-onboarding-kill-test.live.test.ts`'s, is a path named in a comment,
- * not a real file read). Root `tasks.test(:coverage).inputs` is bare
- * `$TURBO_DEFAULT$`, so a docs-only edit to `CLAUDE.md`, `README.md`,
- * `AGENTS.md`, `docs/reference.md`, `docs/RUNBOOK.md` or `.claude/**` still
- * replayed the full suite with no code change (measured: dry-run hash moved
- * from a one-line append to `README.md`). Same defect and same fix shape as
- * `@mbe/database`, `@mbe/users-service` and `@mbe/agent-core` above:
- * `services/agent/turbo.json` narrows both tasks' inputs with a
- * package-relative negation, not a blanket content exclusion (the second test
- * below pins that a real source edit still reddens the cache).
- */
-function agentServiceTestHashes() {
-  const env = { ...process.env, TURBO_TELEMETRY_DISABLED: "1" };
-  delete env.TURBO_TOKEN;
-  delete env.TURBO_TEAM;
-  const stdout = execFileSync(
-    TURBO_BIN,
-    ["run", "test", "test:coverage", "--filter=@mbe/agent-service", "--dry-run=json"],
-    { cwd: ROOT, encoding: "utf8", env, maxBuffer: 64 * 1024 * 1024 }
-  );
-  const { tasks } = JSON.parse(stdout);
-  const hashOf = (taskId) => {
-    const task = tasks.find((t) => t.taskId === taskId);
-    if (!task) throw new Error(`dry-run has no task ${taskId}`);
-    return task.hash;
-  };
-  return {
-    test: hashOf("@mbe/agent-service#test"),
-    coverage: hashOf("@mbe/agent-service#test:coverage"),
-  };
-}
-
-describe("@mbe/agent-service test/test:coverage hashes ignore its own docs", () => {
-  it(
-    "markdown-only edits to its unread docs leave the hash unchanged (CLAUDE.md, README.md)",
-    { timeout: 120_000 },
-    () => {
-      expectUnreadDocsIgnored("@mbe/agent-service");
-    }
-  );
-
-  it(
-    "a real source change still moves the hash (the exclusion is not a blanket one)",
-    { timeout: 120_000 },
-    () => {
-      const target = join(ROOT, "services/agent/src/index.ts");
-      const { baseline, mutated } = probeAgainstBaseline(target, agentServiceTestHashes);
-      expect(mutated.test).not.toBe(baseline.test);
-      expect(mutated.coverage).not.toBe(baseline.coverage);
-    }
-  );
-});
-
-/**
- * `@mbe/reservations-service` is NOT a blanket case: unlike the packages
- * above, `src/services/rls-force-coverage.test.ts` genuinely
- * `readFileSync`s this package's own `CLAUDE.md` (and an out-of-package ADR
- * file) to assert its content, so a `CLAUDE.md` edit must keep busting the
- * cache. But `grep -rn readFileSync services/reservations/src | grep -i
- * '\.md'` shows that is the ONLY `.md` file any test reads — `README.md`,
- * `AGENTS.md`, `docs/reference.md`, `docs/RUNBOOK.md` and
- * `.claude/skills/**`/`.claude/memory/**` are all comment-only hits, never a
- * real read. Root `tasks.test(:coverage).inputs` is bare `$TURBO_DEFAULT$`,
- * so a docs-only edit to any of THOSE files still replayed the full suite
- * with no code change (measured: dry-run hash moved from a one-line append
- * to `README.md`). Fix: `services/reservations/turbo.json` narrows both
- * tasks' inputs with package-relative negations naming only the files no
- * test reads, leaving `CLAUDE.md` un-negated so its own coverage test keeps
- * working.
- */
-function reservationsTestHashes() {
-  const env = { ...process.env, TURBO_TELEMETRY_DISABLED: "1" };
-  delete env.TURBO_TOKEN;
-  delete env.TURBO_TEAM;
-  const stdout = execFileSync(
-    TURBO_BIN,
-    ["run", "test", "test:coverage", "--filter=@mbe/reservations-service", "--dry-run=json"],
-    { cwd: ROOT, encoding: "utf8", env, maxBuffer: 64 * 1024 * 1024 }
-  );
-  const { tasks } = JSON.parse(stdout);
-  const hashOf = (taskId) => {
-    const task = tasks.find((t) => t.taskId === taskId);
-    if (!task) throw new Error(`dry-run has no task ${taskId}`);
-    return task.hash;
-  };
-  return {
-    test: hashOf("@mbe/reservations-service#test"),
-    coverage: hashOf("@mbe/reservations-service#test:coverage"),
-  };
-}
-
-describe("@mbe/reservations-service test/test:coverage hashes ignore unread docs", () => {
-  it(
-    "markdown-only edits to its unread docs leave the hash unchanged (README.md, docs/reference.md)",
-    { timeout: 120_000 },
-    () => {
-      expectUnreadDocsIgnored("@mbe/reservations-service");
-    }
-  );
-
-  it(
-    "an edit to CLAUDE.md still moves the hash (rls-force-coverage.test.ts reads it)",
-    { timeout: 120_000 },
-    () => {
-      const target = join(ROOT, "services/reservations/CLAUDE.md");
-      const { baseline, mutated } = probeAgainstBaseline(target, reservationsTestHashes);
-      expect(mutated.test).not.toBe(baseline.test);
-      expect(mutated.coverage).not.toBe(baseline.coverage);
-    }
-  );
-
-  it(
-    "a real source change still moves the hash (the exclusion is not a blanket one)",
-    { timeout: 120_000 },
-    () => {
-      const target = join(ROOT, "services/reservations/src/index.ts");
-      const { baseline, mutated } = probeAgainstBaseline(target, reservationsTestHashes);
-      expect(mutated.test).not.toBe(baseline.test);
-      expect(mutated.coverage).not.toBe(baseline.coverage);
-    }
-  );
-});
-
-/**
- * `@mbe/marketing` has no vitest file that reads a `.md` file from disk
- * (verified: `grep -rn "readFileSync\|\.md['\"]" --include="*.test.ts*"
- * apps/marketing/src` finds one hit, `FactorySection.test.tsx` asserting a
- * GitHub URL *string* that contains `AGENTS.md`, never a real file read).
- * `apps/marketing/turbo.json`'s `test`/`test:coverage` inputs extend root's
- * `$TURBO_DEFAULT$`, so a docs-only edit to `CLAUDE.md`, `README.md` or
- * `docs/reference.md` still replayed the full suite with no code change.
- * Same defect and fix shape as `@mbe/database`, `@mbe/users-service`,
- * `@mbe/agent-core` and `@mbe/agent-service` above: a blanket markdown
- * content exclusion (the second test below pins that a real source edit
- * still reddens the cache).
- */
-function marketingTestHashes() {
-  const env = { ...process.env, TURBO_TELEMETRY_DISABLED: "1" };
-  delete env.TURBO_TOKEN;
-  delete env.TURBO_TEAM;
-  const stdout = execFileSync(
-    TURBO_BIN,
-    ["run", "test", "test:coverage", "--filter=@mbe/marketing", "--dry-run=json"],
-    { cwd: ROOT, encoding: "utf8", env, maxBuffer: 64 * 1024 * 1024 }
-  );
-  const { tasks } = JSON.parse(stdout);
-  const hashOf = (taskId) => {
-    const task = tasks.find((t) => t.taskId === taskId);
-    if (!task) throw new Error(`dry-run has no task ${taskId}`);
-    return task.hash;
-  };
-  return {
-    test: hashOf("@mbe/marketing#test"),
-    coverage: hashOf("@mbe/marketing#test:coverage"),
-  };
-}
-
-describe("@mbe/marketing test/test:coverage hashes ignore its own docs", () => {
-  it(
-    "markdown-only edits to its unread docs leave the hash unchanged (CLAUDE.md, docs/reference.md)",
-    { timeout: 120_000 },
-    () => {
-      expectUnreadDocsIgnored("@mbe/marketing");
-    }
-  );
-
-  it(
-    "a real source change still moves the hash (the exclusion is not a blanket one)",
-    { timeout: 120_000 },
-    () => {
-      const target = join(ROOT, "apps/marketing/src/App.tsx");
-      const { baseline, mutated } = probeAgainstBaseline(target, marketingTestHashes);
-      expect(mutated.test).not.toBe(baseline.test);
-      expect(mutated.coverage).not.toBe(baseline.coverage);
-    }
-  );
-});
-
-/**
- * `@mbe/hospitality` is NOT a blanket case: unlike `@mbe/rialto-web` below,
- * `src/sse-events-docs.test.ts` genuinely `readFileSync`s this package's own
- * `docs/ARCHITECTURE.md` to assert its "Event Types Reference" table matches
- * `SSE_EVENT_NAMES`, so an `ARCHITECTURE.md` edit must keep busting the
- * cache. But `grep -rln readFileSync apps/hospitality --include="*.ts"
- * --include="*.tsx" | xargs grep -l "\.md"` shows every other `.md` hit
- * across its test files is a comment referencing a doc (`ux.md`,
- * `architecture.md`, `ui-quality.md`) in prose, never a real file read.
- * Root `tasks.test(:coverage).inputs` is bare `$TURBO_DEFAULT$`, so a
- * docs-only edit to `README.md`, `CLAUDE.md`, `AGENTS.md` or any other doc
- * under `docs/` still replayed the full suite with no code change
- * (measured: dry-run hash moved from a one-line append to `README.md`). Fix:
- * `apps/hospitality/turbo.json` narrows both tasks' inputs with a blanket
- * markdown negation, then re-adds `docs/ARCHITECTURE.md` so its own coverage
- * test keeps working. Same shape as `@mbe/reservations-service` above.
- */
-function hospitalityTestHashes() {
-  const env = { ...process.env, TURBO_TELEMETRY_DISABLED: "1" };
-  delete env.TURBO_TOKEN;
-  delete env.TURBO_TEAM;
-  const stdout = execFileSync(
-    TURBO_BIN,
-    ["run", "test", "test:coverage", "--filter=@mbe/hospitality", "--dry-run=json"],
-    { cwd: ROOT, encoding: "utf8", env, maxBuffer: 64 * 1024 * 1024 }
-  );
-  const { tasks } = JSON.parse(stdout);
-  const hashOf = (taskId) => {
-    const task = tasks.find((t) => t.taskId === taskId);
-    if (!task) throw new Error(`dry-run has no task ${taskId}`);
-    return task.hash;
-  };
-  return {
-    test: hashOf("@mbe/hospitality#test"),
-    coverage: hashOf("@mbe/hospitality#test:coverage"),
-  };
-}
-
-describe("@mbe/hospitality test/test:coverage hashes ignore unread docs", () => {
-  it(
-    "markdown-only edits to its unread docs leave the hash unchanged (README.md, docs/reference.md)",
-    { timeout: 120_000 },
-    () => {
-      expectUnreadDocsIgnored("@mbe/hospitality");
-    }
-  );
-
-  it(
-    "an edit to docs/ARCHITECTURE.md still moves the hash (sse-events-docs.test.ts reads it)",
-    { timeout: 120_000 },
-    () => {
-      const target = join(ROOT, "apps/hospitality/docs/ARCHITECTURE.md");
-      const { baseline, mutated } = probeAgainstBaseline(target, hospitalityTestHashes);
-      expect(mutated.test).not.toBe(baseline.test);
-      expect(mutated.coverage).not.toBe(baseline.coverage);
-    }
-  );
-
-  it(
-    "a real source change still moves the hash (the exclusion is not a blanket one)",
-    { timeout: 120_000 },
-    () => {
-      const target = join(ROOT, "apps/hospitality/src/sse-events-docs.test.ts");
-      const { baseline, mutated } = probeAgainstBaseline(target, hospitalityTestHashes);
-      expect(mutated.test).not.toBe(baseline.test);
-      expect(mutated.coverage).not.toBe(baseline.coverage);
-    }
-  );
-});
-
-/**
- * `@mbe/rialto-web` has no vitest file that reads a `.md` file from disk
- * (verified: `grep -rn "readFileSync\|\.md['\"]" --include="*.test.ts*"
- * apps/rialto-web/src` finds nothing). `apps/rialto-web/turbo.json`'s
- * `test`/`test:coverage` inputs extend root's `$TURBO_DEFAULT$` plus two
- * out-of-package files, so a docs-only edit to `CLAUDE.md`, `README.md` or
- * `AGENTS.md` still replayed the full suite with no code change. Same defect
- * and fix shape as `@mbe/marketing` above: a blanket markdown content
- * exclusion (the second test below pins that a real source edit still
- * reddens the cache).
- */
-function rialtoWebTestHashes() {
-  const env = { ...process.env, TURBO_TELEMETRY_DISABLED: "1" };
-  delete env.TURBO_TOKEN;
-  delete env.TURBO_TEAM;
-  const stdout = execFileSync(
-    TURBO_BIN,
-    ["run", "test", "test:coverage", "--filter=@mbe/rialto-web", "--dry-run=json"],
-    { cwd: ROOT, encoding: "utf8", env, maxBuffer: 64 * 1024 * 1024 }
-  );
-  const { tasks } = JSON.parse(stdout);
-  const hashOf = (taskId) => {
-    const task = tasks.find((t) => t.taskId === taskId);
-    if (!task) throw new Error(`dry-run has no task ${taskId}`);
-    return task.hash;
-  };
-  return {
-    test: hashOf("@mbe/rialto-web#test"),
-    coverage: hashOf("@mbe/rialto-web#test:coverage"),
-  };
-}
-
-describe("@mbe/rialto-web test/test:coverage hashes ignore its own docs", () => {
-  it(
-    "markdown-only edits to its unread docs leave the hash unchanged (CLAUDE.md, README.md)",
-    { timeout: 120_000 },
-    () => {
-      expectUnreadDocsIgnored("@mbe/rialto-web");
-    }
-  );
-
-  it(
-    "a real source change still moves the hash (the exclusion is not a blanket one)",
-    { timeout: 120_000 },
-    () => {
-      const target = join(ROOT, "apps/rialto-web/src/ThemeContext.tsx");
-      const { baseline, mutated } = probeAgainstBaseline(target, rialtoWebTestHashes);
-      expect(mutated.test).not.toBe(baseline.test);
-      expect(mutated.coverage).not.toBe(baseline.coverage);
-    }
-  );
-});
-
-/**
- * `@mbe/gen` is NOT a blanket case: unlike `@mbe/rialto-web` above,
- * `src/components/TemplateGallery.coverage.test.tsx` genuinely `readFileSync`s
- * this package's own `docs/template-coverage-audit.md` to assert every
- * claim's phrase is still present in the template prompt it names, so a
- * `template-coverage-audit.md` edit must keep busting the cache. But `grep -rn
- * readFileSync apps/gen/src | grep -i '\.md'` shows that is the only `.md`
- * file any test reads — `README.md` and `CLAUDE.md` are never read. Root
- * `tasks.test(:coverage).inputs` is bare `$TURBO_DEFAULT$`, so a docs-only
- * edit to either of those still replayed the full suite with no code change
- * (measured: dry-run hash moved from a one-line append to `README.md`,
- * mbe-hourly-fix 2026-12-15). Fix: `apps/gen/turbo.json` narrows both tasks'
- * inputs with package-relative negations naming only the two files no test
- * reads, leaving `docs/template-coverage-audit.md` un-negated so its own
- * coverage test keeps working. Same shape as `@mbe/reservations-service` and
- * `@mbe/hospitality` above.
- */
-function genTestHashes() {
-  const env = { ...process.env, TURBO_TELEMETRY_DISABLED: "1" };
-  delete env.TURBO_TOKEN;
-  delete env.TURBO_TEAM;
-  const stdout = execFileSync(
-    TURBO_BIN,
-    ["run", "test", "test:coverage", "--filter=@mbe/gen", "--dry-run=json"],
-    { cwd: ROOT, encoding: "utf8", env, maxBuffer: 64 * 1024 * 1024 }
-  );
-  const { tasks } = JSON.parse(stdout);
-  const hashOf = (taskId) => {
-    const task = tasks.find((t) => t.taskId === taskId);
-    if (!task) throw new Error(`dry-run has no task ${taskId}`);
-    return task.hash;
-  };
-  return {
-    test: hashOf("@mbe/gen#test"),
-    coverage: hashOf("@mbe/gen#test:coverage"),
-  };
-}
-
-describe("@mbe/gen test/test:coverage hashes ignore unread docs", () => {
-  it(
-    "markdown-only edits to its unread docs leave the hash unchanged (README.md, CLAUDE.md)",
-    { timeout: 120_000 },
-    () => {
-      expectUnreadDocsIgnored("@mbe/gen");
-    }
-  );
-
-  it(
-    "an edit to docs/template-coverage-audit.md still moves the hash (TemplateGallery.coverage.test.tsx reads it)",
-    { timeout: 120_000 },
-    () => {
-      const target = join(ROOT, "apps/gen/docs/template-coverage-audit.md");
-      const { baseline, mutated } = probeAgainstBaseline(target, genTestHashes);
-      expect(mutated.test).not.toBe(baseline.test);
-      expect(mutated.coverage).not.toBe(baseline.coverage);
-    }
-  );
-
-  it(
-    "a real source change still moves the hash (the exclusion is not a blanket one)",
-    { timeout: 120_000 },
-    () => {
-      const target = join(ROOT, "apps/gen/src/App.tsx");
-      const { baseline, mutated } = probeAgainstBaseline(target, genTestHashes);
-      expect(mutated.test).not.toBe(baseline.test);
-      expect(mutated.coverage).not.toBe(baseline.coverage);
-    }
-  );
-});
-
-/**
- * `@mattbutlerengineering/rialto` has no vitest file that reads a `.md` file
- * from disk (verified: every `readFileSync`/`readFile(` call under
- * `packages/rialto/src` whose line also mentions `.md` reads a `.css` or
- * `.ts` fixture — `verification.md`/`ux.md`/`defect.md` are comment
- * citations, not read paths — and `noise-floor-coverage.test.ts`'s
- * `SPEC_PATH` resolves to `visual.spec.ts`, not a spec markdown file).
- * `packages/rialto/turbo.json` only overrode the `build` task, so `test`/
- * `test:coverage` fell through to root's bare `$TURBO_DEFAULT$`, hashing all
- * 44 of the package's markdown files (`CLAUDE.md`, `README.md`,
- * `CHANGELOG.md`, `docs/**`, 20 unread `specs/*.spec.md` files) into every
- * run of its 293 test files. Same defect and same fix shape as
- * `@mbe/rialto-web` above: the package `turbo.json` narrows both tasks'
- * inputs with a markdown-negation glob (the second test below pins that a
- * real source edit still reddens the cache).
- */
-function rialtoTestHashes() {
-  const env = { ...process.env, TURBO_TELEMETRY_DISABLED: "1" };
-  delete env.TURBO_TOKEN;
-  delete env.TURBO_TEAM;
-  const stdout = execFileSync(
-    TURBO_BIN,
-    ["run", "test", "test:coverage", "--filter=@mattbutlerengineering/rialto", "--dry-run=json"],
-    { cwd: ROOT, encoding: "utf8", env, maxBuffer: 64 * 1024 * 1024 }
-  );
-  const { tasks } = JSON.parse(stdout);
-  const hashOf = (taskId) => {
-    const task = tasks.find((t) => t.taskId === taskId);
-    if (!task) throw new Error(`dry-run has no task ${taskId}`);
-    return task.hash;
-  };
-  return {
-    test: hashOf("@mattbutlerengineering/rialto#test"),
-    coverage: hashOf("@mattbutlerengineering/rialto#test:coverage"),
-  };
-}
-
-describe("@mattbutlerengineering/rialto test/test:coverage hashes ignore its own docs", () => {
-  it(
-    "markdown-only edits to its unread docs leave the hash unchanged (CLAUDE.md, specs/badge.spec.md)",
-    { timeout: 120_000 },
-    () => {
-      expectUnreadDocsIgnored("@mattbutlerengineering/rialto");
-    }
-  );
-
-  it(
-    "a real source change still moves the hash (the exclusion is not a blanket one)",
-    { timeout: 120_000 },
-    () => {
-      const target = join(ROOT, "packages/rialto/src/components/index.ts");
-      const { baseline, mutated } = probeAgainstBaseline(target, rialtoTestHashes);
-      expect(mutated.test).not.toBe(baseline.test);
-      expect(mutated.coverage).not.toBe(baseline.coverage);
-    }
-  );
-});
-
-/**
- * `@mbe/types` has no vitest file that reads a `.md` file (verified by
- * `grep -rl '\.md' --include='*.test.ts' packages/types/src`: the one hit,
- * `endpoints/guests.test.ts:8`, is a comment naming `defect.md`, not a file
- * read). Root `tasks.test(:coverage).inputs` is bare `$TURBO_DEFAULT$`, so a
- * docs-only edit to either `CLAUDE.md` or `README.md` still replayed all 58
- * test files with no code change (measured: dry-run hash moved from a
- * one-line append to `CLAUDE.md`). Same defect and same fix shape as
- * `@mbe/database` and `@mbe/agent-core` above: `packages/types/turbo.json`
- * narrows both tasks' inputs with a package-relative negation, not a blanket
- * content exclusion (the second test below pins that a real source edit
- * still reddens the cache).
- */
-function typesTestHashes() {
-  const env = { ...process.env, TURBO_TELEMETRY_DISABLED: "1" };
-  delete env.TURBO_TOKEN;
-  delete env.TURBO_TEAM;
-  const stdout = execFileSync(
-    TURBO_BIN,
-    ["run", "test", "test:coverage", "--filter=@mbe/types", "--dry-run=json"],
-    { cwd: ROOT, encoding: "utf8", env, maxBuffer: 64 * 1024 * 1024 }
-  );
-  const { tasks } = JSON.parse(stdout);
-  const hashOf = (taskId) => {
-    const task = tasks.find((t) => t.taskId === taskId);
-    if (!task) throw new Error(`dry-run has no task ${taskId}`);
-    return task.hash;
-  };
-  return {
-    test: hashOf("@mbe/types#test"),
-    coverage: hashOf("@mbe/types#test:coverage"),
-  };
-}
-
-describe("@mbe/types test/test:coverage hashes ignore its own docs", () => {
-  it(
-    "markdown-only edits to its unread docs leave the hash unchanged (CLAUDE.md, README.md)",
-    { timeout: 120_000 },
-    () => {
-      expectUnreadDocsIgnored("@mbe/types");
-    }
-  );
-
-  it(
-    "a real source change still moves the hash (the exclusion is not a blanket one)",
-    { timeout: 120_000 },
-    () => {
-      const target = join(ROOT, "packages/types/src/index.ts");
-      const { baseline, mutated } = probeAgainstBaseline(target, typesTestHashes);
-      expect(mutated.test).not.toBe(baseline.test);
-      expect(mutated.coverage).not.toBe(baseline.coverage);
-    }
-  );
-});
-
-/**
- * `@mbe/service-bootstrap` has no vitest file that reads either of its own
- * `.md` files from disk (verified: `grep -rln "readFileSync.*\.md\|\.md['\"]"
- * --include="*.test.*" packages/service-bootstrap/src` is empty). Root
- * `tasks.test(:coverage).inputs` is bare `$TURBO_DEFAULT$`, so a docs-only
- * edit to `CLAUDE.md` or `docs/reference.md` still replayed all 32 test
- * files with no code change (measured: dry-run hash moved from a one-line
- * append to `CLAUDE.md`). This package is a shared dependency of all three
- * services (agent, reservations, users), so every docs edit here busts its
- * own 32-file suite for nothing. Same defect and same fix shape as
- * `@mbe/agent-core` and `@mbe/agent-service` above: `packages/service-bootstrap/turbo.json`
- * narrows both tasks' inputs with a package-relative negation, not a blanket
- * content exclusion (the second test below pins that a real source edit
- * still reddens the cache).
- */
-function serviceBootstrapTestHashes() {
-  const env = { ...process.env, TURBO_TELEMETRY_DISABLED: "1" };
-  delete env.TURBO_TOKEN;
-  delete env.TURBO_TEAM;
-  const stdout = execFileSync(
-    TURBO_BIN,
-    ["run", "test", "test:coverage", "--filter=@mbe/service-bootstrap", "--dry-run=json"],
-    { cwd: ROOT, encoding: "utf8", env, maxBuffer: 64 * 1024 * 1024 }
-  );
-  const { tasks } = JSON.parse(stdout);
-  const hashOf = (taskId) => {
-    const task = tasks.find((t) => t.taskId === taskId);
-    if (!task) throw new Error(`dry-run has no task ${taskId}`);
-    return task.hash;
-  };
-  return {
-    test: hashOf("@mbe/service-bootstrap#test"),
-    coverage: hashOf("@mbe/service-bootstrap#test:coverage"),
-  };
-}
-
-describe("@mbe/service-bootstrap test/test:coverage hashes ignore its own docs", () => {
-  it(
-    "markdown-only edits to its unread docs leave the hash unchanged (CLAUDE.md, docs/reference.md)",
-    { timeout: 120_000 },
-    () => {
-      expectUnreadDocsIgnored("@mbe/service-bootstrap");
-    }
-  );
-
-  it(
-    "a real source change still moves the hash (the exclusion is not a blanket one)",
-    { timeout: 120_000 },
-    () => {
-      const target = join(ROOT, "packages/service-bootstrap/src/index.ts");
-      const { baseline, mutated } = probeAgainstBaseline(target, serviceBootstrapTestHashes);
-      expect(mutated.test).not.toBe(baseline.test);
-      expect(mutated.coverage).not.toBe(baseline.coverage);
-    }
-  );
-});
+    it(
+      "a real source change still moves the hash (the exclusion is not a blanket one)",
+      { timeout: 120_000 },
+      () => {
+        expectPackageProbeMoved(pkg, sourceBatch);
+      }
+    );
+  }
+);
 
 /**
  * Ten more packages had the same defect as the ones above: root `test` /
@@ -1571,25 +1207,8 @@ const MD_INPUT_PACKAGES = [
  * are already tracked, so no concurrent worker can add or remove a `.md` input
  * while this snapshot is in hand.
  */
-let testTaskInputsByTaskId;
-
 function mdInputPaths(taskId) {
-  if (!testTaskInputsByTaskId) {
-    const env = { ...process.env, TURBO_TELEMETRY_DISABLED: "1" };
-    delete env.TURBO_TOKEN;
-    delete env.TURBO_TEAM;
-    const stdout = execFileSync(TURBO_BIN, ["run", "test", "test:coverage", "--dry-run=json"], {
-      cwd: ROOT,
-      encoding: "utf8",
-      env,
-      maxBuffer: 256 * 1024 * 1024,
-    });
-    const { tasks } = JSON.parse(stdout);
-    testTaskInputsByTaskId = Object.fromEntries(
-      tasks.map((t) => [t.taskId, Object.keys(t.inputs ?? {})])
-    );
-  }
-  const inputs = testTaskInputsByTaskId[taskId];
+  const inputs = readAllTaskInputsSnapshot().byTaskId[taskId];
   // Never fall back to an empty list: the assertion below ("no .md path
   // resolves") is vacuously true of one, so a package whose task id vanished
   // would silently stop being guarded.
@@ -1602,4 +1221,36 @@ describe.each(MD_INPUT_PACKAGES)("%s test/test:coverage inputs ignore markdown",
     expect(mdInputPaths(`${pkg}#test`).filter((p) => p.endsWith(".md"))).toEqual([]);
     expect(mdInputPaths(`${pkg}#test:coverage`).filter((p) => p.endsWith(".md"))).toEqual([]);
   });
+});
+
+/**
+ * `apps/marketing`'s `build` script runs `write-rialto-component-count.mjs`,
+ * writing the gitignored `apps/marketing/src/data/generated/rialto-component-count.json`.
+ * Because root `turbo.json`'s `build`/`lint`/`typecheck` and `scripts/turbo.json`'s
+ * `test`/`test:coverage` use explicit globs (`src/**`, `$TURBO_ROOT$/apps/**`)
+ * that do not respect `.gitignore`, creating that file during `pnpm build`
+ * rotated `@mbe/marketing#build` (causing `pnpm size:check` 60s later in CI's
+ * Build job to cache-miss and rebuild marketing from scratch for ~18s while all
+ * 26 sibling builds hit), plus `@mbe/marketing#{lint,typecheck,size:check}` and
+ * `@mbe/scripts#{test,test:coverage}`.
+ */
+describe("@mbe/marketing build-generated src/data/generated files do not poison task hashes", () => {
+  it(
+    "keeps marketing and scripts task hashes identical when src/data/generated/* is created",
+    { timeout: 120_000 },
+    () => {
+      const { fullBaseline, runtimeOutputs } = packageTestProbes();
+      const after = runtimeOutputs.tasks;
+
+      for (const taskId of MARKETING_WATCHED_TASKS) {
+        expect(after[taskId]?.hash, `${taskId} hash rotated on src/data/generated write`).toBe(
+          fullBaseline[taskId]
+        );
+        const offenders = (after[taskId]?.inputs ?? []).filter((p) =>
+          p.includes("src/data/generated/")
+        );
+        expect(offenders, `${taskId} hashed src/data/generated/*`).toEqual([]);
+      }
+    }
+  );
 });

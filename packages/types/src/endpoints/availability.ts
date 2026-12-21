@@ -25,11 +25,11 @@ export const AVAILABILITY_PREFIX = "/api/v1/availability";
 const venueParams = z.object({ venueId: z.string().describe("The venue ID") });
 
 /**
- * The slot as these routes put it on the wire: no `service` member. The
+ * The slot as these routes put it on the wire: no `service` or `experience` member. The
  * routes' response schema never carried it, so serialization has always
  * dropped it here (the public widget route is where it is exposed).
  */
-const SlotWireSchema = TimeSlotSchema.omit({ service: true }).extend({
+const SlotWireSchema = TimeSlotSchema.omit({ service: true, experience: true }).extend({
   tables: z.array(AvailableTableSchema).optional(),
   /**
    * The smallest and largest party the slot takes (#11537), on an available slot; staff only,

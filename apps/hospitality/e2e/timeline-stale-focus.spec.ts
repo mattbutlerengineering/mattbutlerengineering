@@ -57,6 +57,24 @@ async function holdWrite(page: Page, url: RegExp, method: string) {
   return { release, sent: () => sent };
 }
 
+/**
+ * Holds every reservation-list GET from here on until `release`, then lets it through. Replaces a
+ * fixed real-time delay: the test decides when the refetch lands instead of waiting for a timer.
+ */
+async function holdReservationList(page: Page) {
+  let release = () => {};
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let held = 0;
+  await page.route(/\/api\/v1\/reservations\?/, async (route) => {
+    held += 1;
+    await gate;
+    await route.fallback();
+  });
+  return { release, held: () => held };
+}
+
 test.describe("A focus request the Host has moved on from (#8047 item 1)", () => {
   async function seatFromTomorrow(page: Page) {
     await loadTimeline(page);
@@ -98,14 +116,19 @@ test.describe("A focus request the Host has moved on from (#8047 item 1)", () =>
   });
 
   test("a Host who touched nothing still gets an 11 s refetch landing", async ({ mockedPage }) => {
-    test.setTimeout(60_000);
     await loadTimeline(mockedPage);
-    await mockedPage.route(/\/api\/v1\/reservations\?/, async (route) => {
-      await new Promise((resolve) => setTimeout(resolve, 11_000));
-      await route.fallback();
-    });
+    const list = await holdReservationList(mockedPage);
     await new TimelinePage(mockedPage).seatWalkInNow();
-    await expect(walkInBlock(mockedPage)).toBeFocused({ timeout: 20_000 });
+    // The refetch is in flight, so the focus request has been made and is waiting for its block.
+    await expect.poll(list.held).toBeGreaterThan(0);
+    // Move the page's performance clock past the request's 10 s lifetime instead of waiting it out;
+    // the request is judged against `performance.now()` when the refetch lands.
+    await mockedPage.evaluate((skipMs) => {
+      const real = performance.now.bind(performance);
+      performance.now = () => real() + skipMs;
+    }, 11_000);
+    list.release();
+    await expect(walkInBlock(mockedPage)).toBeFocused();
   });
 });
 
@@ -188,13 +211,12 @@ test.describe("The walk-in's block arriving behind the palette (#8047 item 3)", 
     mockedPage,
   }) => {
     await loadTimeline(mockedPage);
-    await mockedPage.route(/\/api\/v1\/reservations\?/, async (route) => {
-      await new Promise((resolve) => setTimeout(resolve, 3_000));
-      await route.fallback();
-    });
+    const list = await holdReservationList(mockedPage);
     await new TimelinePage(mockedPage).seatWalkInNow();
     await expect(mockedPage.getByRole("dialog", { name: "Seat walk-in" })).toHaveCount(0);
     await openPaletteAndClickItsIcon(mockedPage);
+    // The palette is up with focus loose in it; only now may the refetch land.
+    list.release();
 
     await expectBlockLeftAlone(mockedPage);
   });

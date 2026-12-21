@@ -26,6 +26,8 @@ export default defineVitestConfig({
   // `[LegacyUnforgeable]`), so `defineProperty`, assignment and `vi.spyOn` all throw.
   // It keeps the default pool and its assertion unchanged; everything else is pooled.
   domPoolExclude: ["src/components/ErrorBoundary/ErrorBoundary.test.tsx"],
+  // Reuse workers across node-only files instead of spawning one per file.
+  nodeIsolate: false,
   coverage: {
     include: ["src/**/*.{ts,tsx}"],
     exclude: [
@@ -49,6 +51,7 @@ export default defineVitestConfig({
       },
     },
     test: {
+      globalSetup: ["./vitest.global-setup.ts"],
       setupFiles: ["./src/test/setup.ts"],
       // Vitest's default worker budget is `availableParallelism() - 1` = 3 on the 4-vCPU
       // runner, and at 3 this suite's pool waits rather than computes: its own CI log reads
@@ -89,7 +92,10 @@ export default defineVitestConfig({
       // #5052 — the prior fix in #4956 bumped testTimeout only, missing this
       // separate budget entirely). 30s matches the generous per-test override
       // already used for the subprocess-based drift test below.
-      hookTimeout: 30000,
+      // Raised 30s -> 90s: the changeset-release PR (#12655) hit the 30s wall in
+      // 5 straight CI runs on 2026-12-18 once rialto files changed and these
+      // suites ran uncached, while the same tests pass in about 1s locally.
+      hookTimeout: 90000,
       css: {
         modules: {
           classNameStrategy: "non-scoped",

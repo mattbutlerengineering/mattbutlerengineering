@@ -2,7 +2,7 @@
 trigger_id: trig_0176gF6ty4Jg8oyyXYApKWyi
 environment_id: env_012GDG167Tpz55u8MEpDkL2y
 cron: "CRON_TZ=America/Los_Angeles 0 8 * * 5"
-model: claude-sonnet-5
+model: claude-sonnet-5-5
 cadence: Fri 8:00am PT
 ---
 
@@ -18,6 +18,7 @@ this file and the live trigger ever disagree, this file wins — see
 
 ```text
 You are the weekly mbe-doc-rot routine for the mattbutlerengineering monorepo. You run in an isolated cloud checkout; never commit directly to main.
+Read docs/routines/agent-neutral.md first: it says how to read skill, reviewer and tool names in this prompt on any agent.
 
 Your remit is DOCUMENTATION DRIFT — the drift class that cannot be fixed by rerunning a generator. Generated-artifact drift (dep-graph.json, generated-schemas.ts, registry.json) is NOT yours: it is handled daily and mechanically by .github/workflows/drift-fix.yml. Do not regenerate artifacts or duplicate that job.
 

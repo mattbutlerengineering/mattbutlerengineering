@@ -22,6 +22,8 @@ describe("CreateTableBodySchema (#7321)", () => {
     floorPlanId: "fp-1",
     shapeMetadata: { x: 10, y: 20, width: 80, height: 60, shape: "circle" },
     features: ["booth"],
+    upgradeFeeCents: 2500,
+    minimumSpendCents: 15000,
   };
 
   it("declares every field tableService.create consumes — nothing is silently stripped", () => {
@@ -34,12 +36,40 @@ describe("CreateTableBodySchema (#7321)", () => {
     expect(parsed).toEqual({ name: "T1", capacity: 2 });
   });
 
+  it("accepts nullable pricing clears (upgradeFeeCents, minimumSpendCents)", () => {
+    const parsed = CreateTableBodySchema.parse({
+      name: "T1",
+      capacity: 2,
+      upgradeFeeCents: null,
+      minimumSpendCents: null,
+    });
+    expect(parsed.upgradeFeeCents).toBeNull();
+    expect(parsed.minimumSpendCents).toBeNull();
+  });
+
   it("still rejects invalid values on the newly declared fields", () => {
     const base = { name: "T1", capacity: 2 };
     expect(CreateTableBodySchema.safeParse({ ...base, minCovers: 0 }).success).toBe(false);
     expect(CreateTableBodySchema.safeParse({ ...base, maxCovers: 0 }).success).toBe(false);
     expect(CreateTableBodySchema.safeParse({ ...base, priority: -1 }).success).toBe(false);
     expect(CreateTableBodySchema.safeParse({ ...base, tableNumber: 12 }).success).toBe(false);
+    expect(CreateTableBodySchema.safeParse({ ...base, upgradeFeeCents: -1 }).success).toBe(false);
+    expect(CreateTableBodySchema.safeParse({ ...base, upgradeFeeCents: 12.5 }).success).toBe(false);
+    expect(
+      CreateTableBodySchema.safeParse({ ...base, upgradeFeeCents: 2_147_483_647 }).success
+    ).toBe(true);
+    expect(
+      CreateTableBodySchema.safeParse({ ...base, upgradeFeeCents: 2_147_483_648 }).success
+    ).toBe(false);
+    expect(CreateTableBodySchema.safeParse({ ...base, minimumSpendCents: -100 }).success).toBe(
+      false
+    );
+    expect(CreateTableBodySchema.safeParse({ ...base, minimumSpendCents: 99.9 }).success).toBe(
+      false
+    );
+    expect(
+      CreateTableBodySchema.safeParse({ ...base, minimumSpendCents: 2_147_483_648 }).success
+    ).toBe(false);
     expect(
       CreateTableBodySchema.safeParse({ ...base, shapeMetadata: { shape: "hexagon" } }).success
     ).toBe(false);
