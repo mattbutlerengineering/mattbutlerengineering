@@ -90,19 +90,20 @@ function appsWithE2eSpecs() {
   });
 }
 
-/** One dry-run hash for an app's lint task; nothing executes and nothing caches. */
-function lintHash(packageName) {
+/** Unfiltered `#lint` task hashes for every workspace package; nothing executes or caches. */
+function allLintHashes() {
   const env = { ...process.env, TURBO_TELEMETRY_DISABLED: "1" };
   delete env.TURBO_TOKEN;
   delete env.TURBO_TEAM;
-  const stdout = execFileSync(
-    TURBO_BIN,
-    ["run", "lint", `--filter=${packageName}`, "--dry-run=json"],
-    { cwd: ROOT, encoding: "utf8", env, maxBuffer: 64 * 1024 * 1024 }
-  );
-  const task = JSON.parse(stdout).tasks.find((t) => t.taskId === `${packageName}#lint`);
-  if (!task) throw new Error(`dry-run has no task ${packageName}#lint`);
-  return task.hash;
+  const stdout = execFileSync(TURBO_BIN, ["run", "lint", "--dry-run=json"], {
+    cwd: ROOT,
+    encoding: "utf8",
+    env,
+    maxBuffer: 256 * 1024 * 1024,
+  });
+  const { tasks } = JSON.parse(stdout);
+  if (tasks.length === 0) throw new Error("dry-run resolved no lint tasks");
+  return Object.fromEntries(tasks.map((t) => [t.taskId, t.hash]));
 }
 
 describe("app lint covers e2e", () => {
@@ -124,34 +125,61 @@ describe("app lint covers e2e", () => {
     expect(uncovered, `not linted by \`${lint}\``).toEqual([]);
   });
 
-  // Under the probe lock, because `turbo-task-inputs.test.mjs` runs in a
-  // parallel worker and appends to a tracked baseline PNG, which root
-  // `tasks.lint.inputs` hashes through `e2e/**`: an overlap makes the
-  // restore assertion below compare against a tree this probe never touched.
-  // See `scripts/lib/turbo-probe-lock.mjs` for the measured hash moves.
-  it.each(apps)("$name lint hash responds to an e2e edit", ({ name, specPaths }) =>
-    withTurboProbeLock(() => {
-      const probe = join(ROOT, specPaths[0]);
-      // The backup lives OUTSIDE the repo: an untracked file beside the spec
-      // is itself hashed by `scripts/turbo.json`'s explicit `apps/**` globs
-      // (#4644), so a sibling copy moved `@mbe/scripts#test`'s hash — 5534 ->
-      // 5535 resolved inputs — for as long as this test held it.
+  // Under ONE probe lock for all apps: every app in `apps/*` is a leaf package
+  // (no app depends on another app), so mutating one e2e spec per app at once
+  // and reading a single unfiltered `turbo run lint --dry-run=json` gives an
+  // exact per-app move while cutting 3*N filtered spawns + N locks down to 3
+  // spawns + 1 lock. Backups live OUTSIDE the repo so scripts/turbo.json's
+  // explicit `apps/**` glob never hashes a sibling copy (#4644).
+  let lintProbeSnapshot;
+  const getLintProbeSnapshot = () => {
+    if (lintProbeSnapshot) return lintProbeSnapshot;
+    lintProbeSnapshot = withTurboProbeLock(() => {
       const scratch = mkdtempSync(join(tmpdir(), "lint-input-probe-"));
-      const backup = join(scratch, basename(probe));
-      const before = lintHash(name);
-
-      copyFileSync(probe, backup);
+      const entries = apps.map(({ name, specPaths }, idx) => ({
+        name,
+        probe: join(ROOT, specPaths[0]),
+        backup: join(scratch, `${idx}-${basename(specPaths[0])}`),
+      }));
+      const before = allLintHashes();
+      let after;
+      let probeError;
+      let restoreError;
       try {
-        appendFileSync(probe, "\n// turbo lint input probe\n");
-        expect(lintHash(name), "turbo.json tasks.lint.inputs must include e2e/**").not.toBe(before);
+        for (const { probe, backup } of entries) {
+          copyFileSync(probe, backup);
+          appendFileSync(probe, "\n// turbo lint input probe\n");
+        }
+        after = allLintHashes();
+      } catch (err) {
+        probeError = err;
       } finally {
         // copy, not rename: `renameSync` across filesystems throws EXDEV, and
         // the temp dir need not share a device with the checkout.
-        copyFileSync(backup, probe);
+        for (const { probe, backup } of entries) {
+          try {
+            copyFileSync(backup, probe);
+          } catch (err) {
+            if (err?.code !== "ENOENT" && !restoreError) restoreError = err;
+          }
+        }
         rmSync(scratch, { recursive: true, force: true });
       }
+      if (restoreError) throw restoreError;
+      if (probeError) throw probeError;
+      const restored = allLintHashes();
+      return { before, after, restored };
+    });
+    return lintProbeSnapshot;
+  };
 
-      expect(lintHash(name)).toBe(before);
-    })
-  );
+  it.each(apps)("$name lint hash responds to an e2e edit", ({ name }) => {
+    const { before, after, restored } = getLintProbeSnapshot();
+    const taskId = `${name}#lint`;
+    if (!(taskId in before)) throw new Error(`dry-run has no task ${taskId}`);
+    expect(after[taskId], "turbo.json tasks.lint.inputs must include e2e/**").not.toBe(
+      before[taskId]
+    );
+    expect(restored[taskId]).toBe(before[taskId]);
+  });
 });
