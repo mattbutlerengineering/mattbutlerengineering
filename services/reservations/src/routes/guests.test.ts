@@ -830,28 +830,38 @@ describe("Guest Routes — staff authorization (issue #3101)", () => {
     vi.mocked(jwtVerify).mockReset();
   });
 
-  afterEach(async () => {
+  let activeLookup: VenueMembershipLookup = async () => false;
+
+  beforeAll(async () => {
+    process.env = {
+      ...originalEnv,
+      AUTH_AUTHORITY: "https://test.auth0.com",
+      AUTH_AUDIENCE: "https://api.example.com",
+    };
+    app = await buildApp({
+      logger: false,
+      venueMembershipLookup: (sub, venueId) => activeLookup(sub, venueId),
+      services: { guestService, venueService },
+    });
+    await app.ready();
+  });
+
+  afterAll(async () => {
     await app?.close();
-    vi.clearAllMocks();
     process.env = originalEnv;
+  });
+
+  afterEach(() => {
+    activeLookup = async () => false;
+    vi.clearAllMocks();
   });
 
   // Builds the app WITHOUT the test auth bypass so we authenticate through a
   // real (mocked jose) JWT and can control the caller's coarse role, and with
   // an injected membership lookup so we control fine-grained venue grants.
   async function buildAppWithMembership(lookup: VenueMembershipLookup): Promise<FastifyInstance> {
-    process.env = {
-      ...originalEnv,
-      AUTH_AUTHORITY: "https://test.auth0.com",
-      AUTH_AUDIENCE: "https://api.example.com",
-    };
-    const built = await buildApp({
-      logger: false,
-      venueMembershipLookup: lookup,
-      services: { guestService, venueService },
-    });
-    await built.ready();
-    return built;
+    activeLookup = lookup;
+    return app;
   }
 
   it("returns 403 when a signed-in booking-widget guest lists guests for any venue", async () => {
@@ -938,29 +948,39 @@ describe("Guest Routes — venue-scope pins", () => {
     detail: "You do not have access to this venue",
   };
 
-  async function buildAs(permissions: string[], lookup: VenueMembershipLookup) {
+  let activeLookup: VenueMembershipLookup = async () => false;
+
+  beforeAll(async () => {
     process.env = {
       ...originalEnv,
       AUTH_AUTHORITY: "https://test.auth0.com",
       AUTH_AUDIENCE: "https://api.example.com",
     };
+    app = await buildApp({
+      logger: false,
+      venueMembershipLookup: (sub, venueId) => activeLookup(sub, venueId),
+      services: { guestService, venueService },
+    });
+    await app.ready();
+  });
+
+  afterAll(async () => {
+    await app?.close();
+    process.env = originalEnv;
+  });
+
+  function buildAs(permissions: string[], lookup: VenueMembershipLookup) {
+    activeLookup = lookup;
     vi.mocked(jwtVerify).mockReset();
     vi.mocked(jwtVerify).mockResolvedValue({
       payload: { ...mockJWTPayload, sub: "auth0|operator", permissions },
       protectedHeader: { alg: "RS256" },
     } as never);
-    app = await buildApp({
-      logger: false,
-      venueMembershipLookup: lookup,
-      services: { guestService, venueService },
-    });
-    await app.ready();
   }
 
-  afterEach(async () => {
-    await app?.close();
+  afterEach(() => {
+    activeLookup = async () => false;
     vi.clearAllMocks();
-    process.env = originalEnv;
   });
 
   it("returns 403 to a non-member addressing a guest, scoped to the guest's venue", async () => {

@@ -3220,20 +3220,15 @@ describe("PATCH /v1/reservations/:id — venue member access (#9866)", () => {
     vi.mocked(jwtVerify).mockReset();
   });
 
-  afterEach(async () => {
-    await app?.close();
-    vi.clearAllMocks();
-    vi.mocked(resolveVenueId).mockResolvedValue("venue-1");
-    process.env = originalEnv;
-  });
+  let activeLookup: VenueMembershipLookup = async () => false;
 
-  async function buildAppWithMembership(lookup: VenueMembershipLookup): Promise<FastifyInstance> {
+  beforeAll(async () => {
     process.env = {
       ...originalEnv,
       AUTH_AUTHORITY: "https://test.auth0.com",
       AUTH_AUDIENCE: "https://api.example.com",
     };
-    const built = await buildApp({
+    app = await buildApp({
       services: {
         reservationService,
         guestService,
@@ -3241,10 +3236,25 @@ describe("PATCH /v1/reservations/:id — venue member access (#9866)", () => {
         depositService: injectedDeposits,
       },
       logger: false,
-      venueMembershipLookup: lookup,
+      venueMembershipLookup: (sub, venueId) => activeLookup(sub, venueId),
     });
-    await built.ready();
-    return built;
+    await app.ready();
+  });
+
+  afterAll(async () => {
+    await app?.close();
+    process.env = originalEnv;
+  });
+
+  afterEach(() => {
+    activeLookup = async () => false;
+    vi.clearAllMocks();
+    vi.mocked(resolveVenueId).mockResolvedValue("venue-1");
+  });
+
+  async function buildAppWithMembership(lookup: VenueMembershipLookup): Promise<FastifyInstance> {
+    activeLookup = lookup;
+    return app;
   }
 
   function asStaff(emailVerified = false): void {

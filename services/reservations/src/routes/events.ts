@@ -224,8 +224,12 @@ export async function eventRoutes(fastify: FastifyInstance): Promise<void> {
         "SSE client connected"
       );
 
-      // Unsubscribe and log on disconnect
-      request.raw.on("close", () => {
+      // Unsubscribe and log on disconnect (idempotent: both request close and
+      // the test-only auto-close timer release the listener and counter).
+      let cleanedUp = false;
+      const cleanup = () => {
+        if (cleanedUp) return;
+        cleanedUp = true;
         fastify.reservationEvents.offChange(handleEvent);
         fastify.log.info(
           {
@@ -235,7 +239,8 @@ export async function eventRoutes(fastify: FastifyInstance): Promise<void> {
           },
           "SSE client disconnected"
         );
-      });
+      };
+      request.raw.on("close", cleanup);
 
       // TEST-ONLY: automatically close after a fixed delay to allow app.inject to complete.
       // The testClose param is a boolean flag — its value is ignored to prevent
@@ -243,6 +248,7 @@ export async function eventRoutes(fastify: FastifyInstance): Promise<void> {
       if (process.env.NODE_ENV === "test" && testClose) {
         const TEST_CLOSE_TIMEOUT_MS = 50;
         setTimeout(() => {
+          cleanup();
           if (!reply.raw.writableEnded) {
             reply.raw.end();
           }
