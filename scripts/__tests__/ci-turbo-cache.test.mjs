@@ -108,6 +108,17 @@ describe("ci.yml turbo caching (local + remote)", () => {
     });
   }
 
+  it("prepare prunes .turbo/cache after building library packages so the saved tarball stays bounded", () => {
+    const prepareJob = jobOf("prepare");
+    const buildIdx = prepareJob.steps.findIndex((s) => s.name === "Build library packages");
+    const pruneIdx = prepareJob.steps.findIndex((s) =>
+      String(s.run ?? "").includes("scripts/prune-turbo-cache.mjs")
+    );
+    expect(buildIdx).toBeGreaterThan(-1);
+    expect(pruneIdx).toBeGreaterThan(buildIdx);
+    expect(prepareJob.steps[pruneIdx].if).toBe("steps.filter.outputs.has_code == 'true'");
+  });
+
   it("removes the dead Vercel TURBO_TOKEN login/link guards", () => {
     // #3388 replaced the always-inert (TURBO_TOKEN secret never set)
     // Vercel-token remote-cache path with rharkor/caching-for-turbo below.
