@@ -114,12 +114,23 @@ const FlipDotDot = memo(function FlipDotDot({
     }
   }, [on, onFlip]);
 
+  if (reduceMotion) {
+    return (
+      <div className={styles.dot}>
+        <div className={styles.dotInner} style={on ? { transform: "rotateX(180deg)" } : undefined}>
+          <div className={styles.dotOff} />
+          <div className={styles.dotOn} />
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className={styles.dot}>
       <motion.div
         className={styles.dotInner}
         animate={{ rotateX: on ? 180 : 0 }}
-        transition={reduceMotion ? spring : { ...spring, delay }}
+        transition={{ ...spring, delay }}
       >
         <div className={styles.dotOff} />
         <div className={styles.dotOn} />
@@ -204,15 +215,19 @@ export const FlipDot = forwardRef<HTMLDivElement, FlipDotProps>(
             <FlipDotDot
               key={`${r}-${c}`}
               on={on}
-              delay={computeDelay(
-                r,
-                c,
-                effectiveRows,
-                effectiveCols,
-                staggerDirection,
-                staggerDelay,
-                staggerJitter
-              )}
+              delay={
+                shouldReduceMotion
+                  ? 0
+                  : computeDelay(
+                      r,
+                      c,
+                      effectiveRows,
+                      effectiveCols,
+                      staggerDirection,
+                      staggerDelay,
+                      staggerJitter
+                    )
+              }
               reduceMotion={shouldReduceMotion}
               spring={motionPreset.spring}
               onFlip={enableSound ? handleFlip : undefined}
