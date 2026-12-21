@@ -390,7 +390,38 @@ export async function runGateMissingPass({
 export const TIER_LABEL_PREFIX = "tier:";
 
 /** `gh pr list --json` field set `runTierLabelPass` needs. */
-export const TIER_PR_JSON_FIELDS = "number,isDraft,labels";
+export const TIER_PR_JSON_FIELDS = "number,isDraft,labels,statusCheckRollup";
+
+const IN_FLIGHT_CHECK_STATUSES = new Set([
+  "QUEUED",
+  "IN_PROGRESS",
+  "PENDING",
+  "WAITING",
+  "REQUESTED",
+]);
+
+/**
+ * True when the PR already has an in-flight `tier-classifier` / `classify`
+ * check run on its head SHA (e.g. the automatic `pull_request_target` run
+ * triggered on PR open). Dispatching `workflow_dispatch` while that run is
+ * active cancels it via `tier-classifier.yml`'s `cancel-in-progress: true`
+ * concurrency group, leaving the PR's `classify` check permanently `CANCELLED`
+ * (`mergeStateStatus: UNSTABLE`) and wasting a duplicate runner.
+ *
+ * Completed failures (`STARTUP_FAILURE`, `FAILURE`, `CANCELLED`, `TIMED_OUT`)
+ * return false so the #10950 outage fallback still dispatches immediately.
+ *
+ * @param {{ statusCheckRollup?: Array<{ name?: string, workflowName?: string, status?: string }> }} pr
+ * @returns {boolean}
+ */
+export function hasInFlightTierClassifier(pr) {
+  return (pr?.statusCheckRollup ?? []).some((run) => {
+    if (!run) return false;
+    const isClassifier = run.workflowName === "tier-classifier" || run.name === "classify";
+    if (!isClassifier) return false;
+    return IN_FLIGHT_CHECK_STATUSES.has(String(run.status ?? "").toUpperCase());
+  });
+}
 
 /**
  * Per-pass dispatch cap.
@@ -429,7 +460,10 @@ export function selectPrsNeedingTierLabel(prs) {
   return (prs ?? []).filter(
     (pr) =>
       pr?.isDraft !== true &&
-      !(pr?.labels ?? []).some((label) => String(label?.name ?? "").startsWith(TIER_LABEL_PREFIX))
+      !(pr?.labels ?? []).some((label) =>
+        String(label?.name ?? "").startsWith(TIER_LABEL_PREFIX)
+      ) &&
+      !hasInFlightTierClassifier(pr)
   );
 }
 
