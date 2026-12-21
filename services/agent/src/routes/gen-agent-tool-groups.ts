@@ -226,6 +226,8 @@ export interface ToolContext {
   readonly incognito?: boolean | undefined;
   /** Per-task autonomy settings; write tools for observe/propose categories are withheld (#12056). */
   readonly autonomy?: AutonomySettingsMap | undefined;
+  /** When true, exposes the Tier 2 read-only QuickJS Code Mode tool (`run_venue_query`, #12948). */
+  readonly codeModeEnabled?: boolean | undefined;
 }
 
 /** Groups active from step 1: the page's, plus the confirmed tool's. */
@@ -262,6 +264,7 @@ export function activeToolNames(context: ToolContext, steps: readonly StepCalls[
     ...(context.confirmedTool && FORM_COVERED_TOOL_NAMES.includes(context.confirmedTool)
       ? [context.confirmedTool]
       : []),
+    ...(context.codeModeEnabled ? ["run_venue_query"] : []),
     LOAD_TOOLS,
   ];
   if (!context.autonomy) return all;

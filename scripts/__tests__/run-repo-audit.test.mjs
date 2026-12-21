@@ -14,6 +14,7 @@ import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   REPO_AUDIT_CHECKS,
+  PRIORITY_CHECKS,
   runAllChecks,
   runAllChecksParallel,
   formatSummary,
@@ -426,6 +427,31 @@ describe("REPO_AUDIT_CHECKS is the audit's source of truth", () => {
 
     expect(flattened).not.toContain("audit --audit-level");
     expect(pkg.scripts["audit:security"]).toContain("pnpm audit --audit-level=high");
+  });
+
+  it("dispatches priority checks first while keeping result order matching checks", async () => {
+    const started = [];
+    const results = await runAllChecksParallel(
+      CHECKS,
+      async (check) => {
+        started.push(check.name);
+        return { ok: true };
+      },
+      1,
+      ["gamma"]
+    );
+
+    expect(started).toEqual(["gamma", "alpha", "beta"]);
+    expect(results.map((r) => r.name)).toEqual(["alpha", "beta", "gamma"]);
+  });
+
+  it("prioritizes boundaries and prettier in PRIORITY_CHECKS so depcruise starts at t=0", () => {
+    const names = REPO_AUDIT_CHECKS.map((c) => c.name);
+    expect(PRIORITY_CHECKS).toContain("boundaries");
+    expect(PRIORITY_CHECKS).toContain("prettier");
+    for (const name of PRIORITY_CHECKS) {
+      expect(names).toContain(name);
+    }
   });
 
   it("gives every check a unique name and a runnable command", () => {
