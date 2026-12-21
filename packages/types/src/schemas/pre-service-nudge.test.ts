@@ -32,6 +32,18 @@ describe("pre-service nudge schemas", () => {
         action: { kind: "unknown_action", path: "/briefing" },
       }).success
     ).toBe(false);
+    expect(
+      PreServiceNudgeSchema.safeParse({
+        ...nudge,
+        action: { kind: "view_vip_arrivals", path: "" },
+      }).success
+    ).toBe(false);
+    expect(
+      PreServiceNudgeSchema.safeParse({
+        ...nudge,
+        action: { kind: "view_vip_arrivals", path: "/" + "a".repeat(200) },
+      }).success
+    ).toBe(false);
     expect(PreServiceNudgeSchema.safeParse({ ...nudge, signal: "weather" }).success).toBe(false);
   });
 

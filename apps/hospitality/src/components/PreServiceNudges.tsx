@@ -7,6 +7,7 @@ import {
   usePreServiceNudges,
   useReenablePreServiceNudge,
 } from "../hooks/usePreServiceNudges.js";
+import { useIsManager } from "../hooks/useIsManager.js";
 import { availabilityPath } from "./availability/availability-address.js";
 import styles from "./PreServiceNudges.module.css";
 
@@ -48,6 +49,7 @@ function isIndicatorPath(pathname: string): boolean {
 export function PreServiceNudges({ venueId }: { readonly venueId: string }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const isManager = useIsManager();
   const { data } = usePreServiceNudges({ venueId, enabled: Boolean(venueId) });
   const dismiss = useDismissPreServiceNudge();
   const reenable = useReenablePreServiceNudge();
@@ -71,15 +73,18 @@ export function PreServiceNudges({ venueId }: { readonly venueId: string }) {
             <ul className={styles.list}>
               {nudges.map((nudge) => {
                 const action = resolveAction(nudge);
+                const canAct = action.kind !== "pause_online_booking" || isManager;
                 return (
                   <li key={nudge.signal} className={styles.row}>
                     <Text variant="body" color="primary">
                       {t(`briefing.nudges.message.${nudge.signal}`, { count: nudge.count })}
                     </Text>
                     <div className={styles.actions}>
-                      <Button variant="secondary" size="sm" onClick={() => navigate(action.path)}>
-                        {t(ACTION_LABEL_KEYS[action.kind])}
-                      </Button>
+                      {canAct && (
+                        <Button variant="secondary" size="sm" onClick={() => navigate(action.path)}>
+                          {t(ACTION_LABEL_KEYS[action.kind])}
+                        </Button>
+                      )}
                       <Button
                         variant="ghost"
                         size="sm"
@@ -134,6 +139,7 @@ export function PreServiceNudgesIndicator({ venueId }: { readonly venueId: strin
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { pathname } = useLocation();
+  const isManager = useIsManager();
   const onTargetRoute = isIndicatorPath(pathname);
   const { data } = usePreServiceNudges({
     venueId,
@@ -147,6 +153,7 @@ export function PreServiceNudgesIndicator({ venueId }: { readonly venueId: strin
 
   const top = data.nudges[0]!;
   const action = resolveAction(top);
+  const canAct = action.kind !== "pause_online_booking" || isManager;
   const serviceKey = data.serviceKey;
 
   return (
@@ -164,9 +171,11 @@ export function PreServiceNudgesIndicator({ venueId }: { readonly venueId: strin
         </Text>
       </div>
       <div className={styles.actions}>
-        <Button variant="secondary" size="sm" onClick={() => navigate(action.path)}>
-          {t(ACTION_LABEL_KEYS[action.kind])}
-        </Button>
+        {canAct && (
+          <Button variant="secondary" size="sm" onClick={() => navigate(action.path)}>
+            {t(ACTION_LABEL_KEYS[action.kind])}
+          </Button>
+        )}
         <Button
           variant="ghost"
           size="sm"

@@ -75,7 +75,7 @@ const REENABLE_SCHEMA = {
   },
 } as const;
 
-async function loadSourceAsCaller(
+export async function loadSourceAsCaller(
   token: string | null,
   venueId: string,
   now: Date
