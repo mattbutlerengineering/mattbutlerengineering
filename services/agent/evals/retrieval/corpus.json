@@ -1,0 +1,236 @@
+[
+  {
+    "id": "doc-corkage",
+    "venueId": "venue-a",
+    "audience": "guest_public",
+    "category": "policy",
+    "title": "Corkage fee",
+    "content": "Guests bringing their own wine bottle pay a $35 corkage fee per 750ml bottle, waived on one bottle when ordering another from the list.",
+    "pinned": true
+  },
+  {
+    "id": "doc-patio-dogs",
+    "venueId": "venue-a",
+    "audience": "guest_public",
+    "category": "policy",
+    "title": "Outdoor patio dogs",
+    "content": "Leashed dogs are welcome on the outdoor patio during lunch and dinner weather permitting. Service animals are welcome indoors.",
+    "pinned": true
+  },
+  {
+    "id": "doc-parking",
+    "venueId": "venue-a",
+    "audience": "guest_public",
+    "category": "faq",
+    "title": "Parking validation",
+    "content": "Validated parking is available in the Pine Street garage across from the entrance for up to three hours with a dinner receipt.",
+    "pinned": false
+  },
+  {
+    "id": "doc-dress-code",
+    "venueId": "venue-a",
+    "audience": "guest_public",
+    "category": "policy",
+    "title": "Attire policy",
+    "content": "Smart evening attire is encouraged in the dining room. Sleeveless athletic tops and beach sandals are not permitted after 5pm.",
+    "pinned": false
+  },
+  {
+    "id": "doc-cancellation",
+    "venueId": "venue-a",
+    "audience": "guest_public",
+    "category": "policy",
+    "title": "No-show fee",
+    "content": "Tables held past 15 minutes without notice are released. Missing a reservation within 24 hours incurs a $25 per person fee.",
+    "pinned": true
+  },
+  {
+    "id": "doc-gluten-free",
+    "venueId": "venue-a",
+    "audience": "guest_public",
+    "category": "menu_note",
+    "title": "Gluten-free pasta",
+    "content": "House penne and rigatoni can be prepared gluten-free in dedicated boiling water for celiac guests upon request.",
+    "pinned": false
+  },
+  {
+    "id": "doc-dairy-free",
+    "venueId": "venue-a",
+    "audience": "guest_public",
+    "category": "menu_note",
+    "title": "Lactose and vegan risotto",
+    "content": "Mushroom risotto is finished with olive oil and oat butter upon request, making it completely vegan and free of lactose.",
+    "pinned": false
+  },
+  {
+    "id": "doc-nut-allergen",
+    "venueId": "venue-a",
+    "audience": "guest_public",
+    "category": "menu_note",
+    "title": "Tree nut and peanut allergen note",
+    "content": "Pesto contains pine nuts. Pistachio tiramisu is prepped on a separate pastry station. Always verify severe nut allergies with the kitchen.",
+    "pinned": false
+  },
+  {
+    "id": "doc-shellfish-allergen",
+    "venueId": "venue-a",
+    "audience": "guest_public",
+    "category": "menu_note",
+    "title": "Shellfish fryer separation",
+    "content": "Calamari shares a fryer with soft-shell crab. French fries and seasonal vegetables use a dedicated shellfish-free fryer.",
+    "pinned": false
+  },
+  {
+    "id": "doc-celebration-cake",
+    "venueId": "venue-a",
+    "audience": "guest_public",
+    "category": "policy",
+    "title": "Outside dessert plating",
+    "content": "Outside celebration cakes are welcome with a $4 per guest plating charge. Pastry candles are provided on request.",
+    "pinned": false
+  },
+  {
+    "id": "doc-ada-access",
+    "venueId": "venue-a",
+    "audience": "guest_public",
+    "category": "faq",
+    "title": "Step-free accessibility",
+    "content": "The main entrance has an automatic ramp for wheelchair and mobility access. Accessible restrooms are located on the ground floor.",
+    "pinned": false
+  },
+  {
+    "id": "doc-high-chairs",
+    "venueId": "venue-a",
+    "audience": "guest_public",
+    "category": "faq",
+    "title": "Family seating and high chairs",
+    "content": "Six wooden high chairs and booster seats are kept near the host stand. Booth aisles fit compact folding baby carriers.",
+    "pinned": false
+  },
+  {
+    "id": "doc-acoustics",
+    "venueId": "venue-a",
+    "audience": "guest_public",
+    "category": "faq",
+    "title": "Corner tables and sound level",
+    "content": "Tables 14 and 15 sit inside the acoustic alcove away from the bar speakers for guests preferring low conversation volume.",
+    "pinned": false
+  },
+  {
+    "id": "doc-patio-heaters",
+    "venueId": "venue-a",
+    "audience": "staff_only",
+    "category": "playbook",
+    "title": "Patio heaters opening checklist",
+    "content": "Switch on patio heaters 30 minutes before dinner service whenever temperatures dip below 60F. Close umbrellas during high winds.",
+    "pinned": false
+  },
+  {
+    "id": "doc-private-dining",
+    "venueId": "venue-a",
+    "audience": "guest_public",
+    "category": "faq",
+    "title": "Private dining room capacity",
+    "content": "The cedar salon seats up to 18 guests at a single long table with a minimum spend of $1,500 on Fridays and Saturdays.",
+    "pinned": false
+  },
+  {
+    "id": "doc-happy-hour",
+    "venueId": "venue-a",
+    "audience": "guest_public",
+    "category": "menu_note",
+    "title": "Aperitivo hour at the bar",
+    "content": "Bar-only aperitivo runs Tuesday through Friday from 4pm to 6pm featuring spritzes, house olives, and focaccia.",
+    "pinned": false
+  },
+  {
+    "id": "doc-gift-cards",
+    "venueId": "venue-a",
+    "audience": "guest_public",
+    "category": "faq",
+    "title": "Gift cards",
+    "content": "Physical and digital gift cards are sold at the host stand or online and never expire. Lost cards require the purchase receipt.",
+    "pinned": false
+  },
+  {
+    "id": "doc-large-party-gratuity",
+    "venueId": "venue-a",
+    "audience": "guest_public",
+    "category": "policy",
+    "title": "Auto-gratuity for large parties",
+    "content": "An automatic 20% service gratuity is applied to groups of six or more guests. Split checks are limited to four cards.",
+    "pinned": false
+  },
+  {
+    "id": "doc-wine-pairing",
+    "venueId": "venue-a",
+    "audience": "guest_public",
+    "category": "menu_note",
+    "title": "Tasting menu wine pairing",
+    "content": "The five-course tasting menu offers a classic wine pairing at $65 and a zero-proof botanical pairing at $40.",
+    "pinned": false
+  },
+  {
+    "id": "doc-hours-sunday",
+    "venueId": "venue-a",
+    "audience": "guest_public",
+    "category": "faq",
+    "title": "Sunday brunch and dinner hours",
+    "content": "Sunday brunch serves from 10am to 2:30pm and dinner service runs from 5pm to 9pm. Closed on Mondays.",
+    "pinned": false
+  },
+  {
+    "id": "doc-guest-note-window",
+    "venueId": "venue-a",
+    "audience": "staff_only",
+    "category": "playbook",
+    "title": "Guest note: anniversary corner table",
+    "content": "When a reservation note mentions a milestone anniversary, prioritize window tables 2 or 3 and alert pastry for complimentary truffles.",
+    "pinned": false
+  },
+  {
+    "id": "doc-guest-note-vegan-vip",
+    "venueId": "venue-a",
+    "audience": "staff_only",
+    "category": "playbook",
+    "title": "Guest note: VIP escort and door code",
+    "content": "Staff-only valet escort playbook: use service entrance code 4821 when VIP guests request discreet arrival.",
+    "pinned": true
+  },
+  {
+    "id": "doc-guest-note-regulars",
+    "venueId": "venue-a",
+    "audience": "staff_only",
+    "category": "playbook",
+    "title": "Guest note: table 9 regular preference",
+    "content": "Table 9 is kept off early online release for neighborhood regulars until 5:30pm.",
+    "pinned": false
+  },
+  {
+    "id": "doc-staff-rain-plan",
+    "venueId": "venue-a",
+    "audience": "staff_only",
+    "category": "playbook",
+    "title": "Rain contingency seating plan",
+    "content": "If rain starts mid-service, pause online patio bookings immediately and reassign outdoor four-tops to lounge booths 10 and 11.",
+    "pinned": false
+  },
+  {
+    "id": "doc-venue-b-secret-patio",
+    "venueId": "venue-b",
+    "audience": "guest_public",
+    "category": "policy",
+    "title": "Venue B patio dog policy",
+    "content": "Venue B complimentary water bowls and dog biscuits are provided at every outdoor patio table.",
+    "pinned": true
+  },
+  {
+    "id": "doc-venue-b-corkage",
+    "venueId": "venue-b",
+    "audience": "guest_public",
+    "category": "policy",
+    "title": "Venue B corkage fee",
+    "content": "Venue B charges $60 corkage per bottle and forbids magnum bottles.",
+    "pinned": true
+  }
+]

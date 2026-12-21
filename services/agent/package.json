@@ -24,7 +24,9 @@
     "db:migrate:status": "prisma migrate status",
     "db:studio": "prisma studio",
     "eval:chat": "tsx --env-file=.env evals/chat/run.ts",
-    "eval:chat:check": "vitest run evals/chat"
+    "eval:chat:check": "vitest run evals/chat",
+    "eval:retrieval": "tsx evals/retrieval/run.ts",
+    "eval:record-baselines": "tsx --env-file=.env evals/chat/run.ts --live --record-baseline --write-baseline && tsx --env-file=.env evals/mcp/run.ts --record-baseline && tsx --env-file=.env evals/mcp/run.ts --holdout --record-baseline"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.114",

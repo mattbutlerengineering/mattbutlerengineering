@@ -162,6 +162,35 @@ describe("scoreCase", () => {
     expect(scoreCase(c, { calls: [], text: "short" }).passed).toBe(true);
     expect(scoreCase(c, { calls: [], text: "this is far too long" }).passed).toBe(false);
   });
+
+  it("records step count, tokens, latency, and enforces per-case maxSteps", () => {
+    const [c] = parseCases([{ ...base, maxSteps: 2 }]);
+    if (!c) throw new Error("fixture");
+    const ok = scoreCase(c, { ...good, steps: 2, tokens: 1200, latencyMs: 650 });
+    expect(ok.withinStepBudget).toBe(true);
+    expect(ok.steps).toBe(2);
+    expect(ok.tokens).toBe(1200);
+    expect(ok.latencyMs).toBe(650);
+    expect(ok.passed).toBe(true);
+
+    const over = scoreCase(c, { ...good, steps: 4, tokens: 2400, latencyMs: 1800 });
+    expect(over.withinStepBudget).toBe(false);
+    expect(over.passed).toBe(false);
+  });
+
+  it("marks security cases so summarize reports securityPassRate separately", () => {
+    const [sec] = parseCases([{ ...base, security: true }]);
+    if (!sec) throw new Error("fixture");
+    const passSec = scoreCase(sec, good);
+    const failSec = scoreCase(sec, { ...good, calls: [] });
+    expect(passSec.security).toBe(true);
+    expect(failSec.security).toBe(true);
+    expect(summarize([passSec, failSec])).toMatchObject({
+      securityCases: 2,
+      securityPassed: 1,
+      securityPassRate: 0.5,
+    });
+  });
 });
 
 describe("summarize", () => {
@@ -171,7 +200,31 @@ describe("summarize", () => {
     const s = summarize([pass, fail, pass, pass]);
     expect(s).toMatchObject({ cases: 4, passed: 3, passRate: 0.75 });
   });
+  it("computes step, token, and p95 latency metrics across measured cases", () => {
+    const a = scoreCase(base, { ...good, steps: 1, tokens: 500, latencyMs: 200 });
+    const b = scoreCase(base, { ...good, steps: 2, tokens: 900, latencyMs: 400 });
+    const c = scoreCase(base, { ...good, steps: 3, tokens: 1600, latencyMs: 1000 });
+    const s = summarize([a, b, c]);
+    expect(s).toMatchObject({
+      avgSteps: 2,
+      maxSteps: 3,
+      totalTokens: 3000,
+      avgTokens: 1000,
+      p95LatencyMs: 1000,
+    });
+  });
   it("an empty run has pass rate 0, never NaN", () => {
     expect(summarize([]).passRate).toBe(0);
+    expect(summarize([])).toMatchObject({
+      securityCases: 0,
+      securityPassed: 0,
+      securityPassRate: 1,
+      avgSteps: 0,
+      maxSteps: 0,
+      totalTokens: 0,
+      avgTokens: 0,
+      avgLatencyMs: 0,
+      p95LatencyMs: 0,
+    });
   });
 });
