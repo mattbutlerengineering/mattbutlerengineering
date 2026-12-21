@@ -41,6 +41,7 @@ import { CallListDialog } from "../components/availability/CallListDialog.js";
 import { CloseStepTwo } from "../components/availability/CloseStepTwo.js";
 import { GivenBackChoice } from "../components/availability/GivenBackChoice.js";
 import { UpcomingHolidays } from "../components/availability/UpcomingHolidays.js";
+import type { HolidaySheetRequest } from "../components/availability/use-holiday-decision.js";
 import { availabilityPath } from "../components/availability/availability-address.js";
 import {
   decisionsReady,
@@ -166,7 +167,9 @@ export function AvailabilityExceptionsPage() {
     mode: "single" | "all";
     singleDate: string;
     tellCancelled: boolean;
+    onDone?: () => void;
   } | null>(null);
+  const [holidayRequest, setHolidayRequest] = useState<HolidaySheetRequest | null>(null);
   const [callListRuleId, setCallListRuleId] = useState<string | null>(null);
 
   const v2 = configQuery.data ?? null;
@@ -184,12 +187,13 @@ export function AvailabilityExceptionsPage() {
     setErrorKind(null);
   };
 
-  const openNew = (preset?: Partial<ExceptionDraft>) => {
+  const openNew = (preset?: Partial<ExceptionDraft>, request?: HolidaySheetRequest) => {
     clearError();
     setConflictWith(null);
     setAlongside(undefined);
     setImpact(null);
     setChoices({});
+    setHolidayRequest(request ?? null);
     setDraft({
       id: crypto.randomUUID(),
       kind: "closed",
@@ -210,6 +214,7 @@ export function AvailabilityExceptionsPage() {
     setAlongside(undefined);
     setImpact(null);
     setChoices({});
+    setHolidayRequest(null);
     setDraft({
       id: ex.id,
       kind: ex.kind,
@@ -222,6 +227,16 @@ export function AvailabilityExceptionsPage() {
       staffNote: ex.staffNote ?? "",
       original: ex,
     });
+  };
+
+  const closeDrawer = () => {
+    setDraft(null);
+    setImpact(null);
+    setConflictWith(null);
+    clearError();
+    const pending = holidayRequest;
+    setHolidayRequest(null);
+    pending?.onSettled();
   };
 
   const commitException = async (
@@ -243,12 +258,19 @@ export function AvailabilityExceptionsPage() {
           ...(tellGivenBack ? { tellGivenBackGuests: true } : {}),
         },
       });
+      const pending = holidayRequest;
+      setHolidayRequest(null);
       setDraft(null);
       setImpact(null);
       setAlongside(undefined);
       setConflictWith(null);
       setChoices({});
       toast({ title: t("availabilityV2.exceptions.saved"), variant: "success" });
+      if (pending) {
+        void Promise.resolve(pending.afterSaved?.())
+          .catch(() => {})
+          .finally(() => pending.onSettled());
+      }
     } catch (err) {
       const conflict = parseV2Conflict(err);
       if (conflict?.kind === "exception_conflict") {
@@ -348,8 +370,10 @@ export function AvailabilityExceptionsPage() {
         seen: { kind: "exception", exception: reopening.exception },
         ...(reopening.mode === "single" ? { date: reopening.singleDate } : {}),
       });
+      const onDone = reopening.onDone;
       setReopening(null);
       toast({ title: t("availabilityV2.exceptions.saved"), variant: "success" });
+      onDone?.();
     } catch (err) {
       setErrorKind("save");
       setError(describeV2Refusal(err, t("alertTitle.saveFailed")));
@@ -521,20 +545,24 @@ export function AvailabilityExceptionsPage() {
           onOpenDay={(date) => void navigate(availabilityPath({ view: "calendar", date }))}
           onClose={(rows, _title, request) => {
             const first = rows[0]?.date ?? scope.today;
-            openNew({ kind: "closed", startsOn: first, endsOn: first });
-            request.onSettled();
+            openNew({ kind: "closed", startsOn: first, endsOn: first }, request);
           }}
           onSpecialHours={(row, request) => {
-            openNew({ kind: "different_hours", startsOn: row.date, endsOn: row.date });
-            request.onSettled();
+            openNew({ kind: "different_hours", startsOn: row.date, endsOn: row.date }, request);
           }}
           onReopen={(ruleId, then) => {
             const match = liveExceptions.find((e) => e.id === ruleId);
+            // The holiday's step waits for the reopen: it runs only if that is saved.
             if (match) {
               clearError();
-              setReopening({ exception: match, mode: "all", singleDate: "", tellCancelled: false });
+              setReopening({
+                exception: match,
+                mode: "all",
+                singleDate: "",
+                tellCancelled: false,
+                onDone: then,
+              });
             }
-            then();
           }}
           onEditHours={(date) => {
             const match = liveExceptions.find((e) => e.startsOn === date);
@@ -546,11 +574,7 @@ export function AvailabilityExceptionsPage() {
       {draft && (
         <Drawer
           open
-          onClose={() => {
-            setDraft(null);
-            setImpact(null);
-            setConflictWith(null);
-          }}
+          onClose={closeDrawer}
           title={t("availabilityV2.exceptions.add")}
           footer={
             <div className={styles.drawerFooter}>
@@ -558,7 +582,7 @@ export function AvailabilityExceptionsPage() {
                 variant="secondary"
                 onClick={() => {
                   if (impact) setImpact(null);
-                  else setDraft(null);
+                  else closeDrawer();
                 }}
               >
                 {t("availabilityV2.common.cancel")}
@@ -600,7 +624,10 @@ export function AvailabilityExceptionsPage() {
                       <Button
                         variant="secondary"
                         size="sm"
-                        onClick={() => void configQuery.refetch()}
+                        onClick={() => {
+                          clearError();
+                          void configQuery.refetch();
+                        }}
                       >
                         {t("errorPage.broken.action")}
                       </Button>

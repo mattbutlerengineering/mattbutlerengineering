@@ -607,6 +607,7 @@ export function AvailabilityBlocksPage() {
             setDraft(null);
             setImpact(null);
             setConflictBlock(null);
+            clearError();
           }}
           title={t("availabilityV2.blocks.add")}
           footer={
@@ -615,7 +616,10 @@ export function AvailabilityBlocksPage() {
                 variant="secondary"
                 onClick={() => {
                   if (impact) setImpact(null);
-                  else setDraft(null);
+                  else {
+                    setDraft(null);
+                    clearError();
+                  }
                 }}
               >
                 {t("availabilityV2.common.cancel")}
@@ -653,7 +657,10 @@ export function AvailabilityBlocksPage() {
                       <Button
                         variant="secondary"
                         size="sm"
-                        onClick={() => void configQuery.refetch()}
+                        onClick={() => {
+                          clearError();
+                          void configQuery.refetch();
+                        }}
                       >
                         {t("errorPage.broken.action")}
                       </Button>

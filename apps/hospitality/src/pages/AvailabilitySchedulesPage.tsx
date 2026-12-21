@@ -320,6 +320,7 @@ export function AvailabilitySchedulesPage() {
 
   const handleDuplicate = async (schedule: WeeklySchedule) => {
     if (!scope.venueId || !v2) return;
+    setError(null);
     const dup = duplicateWeeklySchedule(
       v2.config,
       schedule.id,
@@ -349,6 +350,7 @@ export function AvailabilitySchedulesPage() {
 
   const handleDeleteAlternate = async (schedule: WeeklySchedule) => {
     if (!scope.venueId || !v2) return;
+    setError(null);
     try {
       await saveConfig.mutateAsync({
         venueId: scope.venueId,

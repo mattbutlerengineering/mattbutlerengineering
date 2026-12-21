@@ -26,23 +26,45 @@ vi.mock("../hooks/useClosures.js", () => ({
   useClosureNoticePreview: () => ({ data: null, isLoading: false, error: null }),
 }));
 
+const useAvailabilityScopeMock = vi.fn(() => ({
+  venueId: "venue-1",
+  timezone: "America/New_York",
+  today: "2027-07-01",
+  isManager: true,
+  rolePending: false,
+  load: "ready",
+  state: null as Record<string, unknown> | null,
+  serviceDate: "2027-07-01",
+  loadError: null,
+  refreshError: null,
+  refresh: vi.fn(),
+  offerUndo: vi.fn(),
+  openClose: vi.fn(),
+  openPause: vi.fn(),
+}));
+
 vi.mock("../hooks/useAvailabilityScope.js", () => ({
-  useAvailabilityScope: () => ({
-    venueId: "venue-1",
-    timezone: "America/New_York",
-    today: "2027-07-01",
-    isManager: true,
-    rolePending: false,
-    load: "ready",
-    state: null,
-    serviceDate: "2027-07-01",
-    loadError: null,
-    refreshError: null,
-    refresh: vi.fn(),
-    offerUndo: vi.fn(),
-    openClose: vi.fn(),
-    openPause: vi.fn(),
-  }),
+  useAvailabilityScope: () => useAvailabilityScopeMock(),
+}));
+
+const upcomingHolidaysMock = vi.fn(
+  (_props: {
+    onClose: (
+      rows: Array<{ date: string; name: string }>,
+      title: string,
+      request: { afterSaved?: () => Promise<void>; onSettled: () => void }
+    ) => void;
+    onSpecialHours: (
+      row: { date: string; name: string },
+      request: { afterSaved?: () => Promise<void>; onSettled: () => void }
+    ) => void;
+    onReopen: (ruleId: string, then: () => void) => void;
+  }) => null
+);
+
+vi.mock("../components/availability/UpcomingHolidays.js", () => ({
+  UpcomingHolidays: (props: Parameters<typeof upcomingHolidaysMock>[0]) =>
+    upcomingHolidaysMock(props),
 }));
 
 vi.mock("../hooks/useVenueFormat.js", () => ({
@@ -102,6 +124,23 @@ describe("AvailabilityExceptionsPage", () => {
   beforeEach(() => {
     useConfigV2.mockReturnValue({ data: BASE_V2, isLoading: false, error: null, refetch: vi.fn() });
     useClosureSummariesMock.mockReturnValue({ data: [], isLoading: false, error: null });
+    useAvailabilityScopeMock.mockReturnValue({
+      venueId: "venue-1",
+      timezone: "America/New_York",
+      today: "2027-07-01",
+      isManager: true,
+      rolePending: false,
+      load: "ready",
+      state: null,
+      serviceDate: "2027-07-01",
+      loadError: null,
+      refreshError: null,
+      refresh: vi.fn(),
+      offerUndo: vi.fn(),
+      openClose: vi.fn(),
+      openPause: vi.fn(),
+    });
+    upcomingHolidaysMock.mockReset().mockReturnValue(null);
     previewImpact.mockReset().mockResolvedValue({
       reservations: 0,
       covers: 0,
@@ -310,5 +349,86 @@ describe("AvailabilityExceptionsPage", () => {
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("Couldn't save");
     expect(alert).toHaveTextContent("Refund queue unavailable.");
+  });
+
+  it("defers holiday onReopen callback until reopen confirmation succeeds", async () => {
+    useAvailabilityScopeMock.mockReturnValue({
+      ...useAvailabilityScopeMock(),
+      state: { version: 1, source: "rows", config: {} },
+    });
+    let capturedReopen: ((ruleId: string, then: () => void) => void) | undefined;
+    upcomingHolidaysMock.mockImplementation((props) => {
+      capturedReopen = props.onReopen;
+      return <button onClick={() => capturedReopen?.("ex-jul4", thenFn)}>Trigger reopen</button>;
+    });
+    const thenFn = vi.fn();
+    reopenClosure.mockResolvedValue({ ruleId: "ex-jul4", cancelled: 0 });
+    renderPage();
+
+    fireEvent.click(screen.getByRole("button", { name: "Trigger reopen" }));
+    expect(thenFn).not.toHaveBeenCalled();
+
+    // Cancelling the dialog must not invoke `then`.
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(thenFn).not.toHaveBeenCalled();
+
+    // Confirming after reopening invokes `then` once saved.
+    fireEvent.click(screen.getByRole("button", { name: "Trigger reopen" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+    await waitFor(() => expect(reopenClosure).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(thenFn).toHaveBeenCalledTimes(1));
+  });
+
+  it("runs holiday afterSaved and onSettled only after save, and only onSettled on cancel", async () => {
+    useAvailabilityScopeMock.mockReturnValue({
+      ...useAvailabilityScopeMock(),
+      state: { version: 1, source: "rows", config: {} },
+    });
+    const afterSaved = vi.fn().mockResolvedValue(undefined);
+    const onSettled = vi.fn();
+    upcomingHolidaysMock.mockImplementation((props) => (
+      <button
+        onClick={() =>
+          props.onClose([{ date: "2027-08-01", name: "Holiday" }], "Close", {
+            afterSaved,
+            onSettled,
+          })
+        }
+      >
+        Trigger close
+      </button>
+    ));
+    createClosure.mockResolvedValue({ ruleId: "ex-new", outcomes: [] });
+    renderPage();
+
+    // Cancel path: settles without running afterSaved.
+    fireEvent.click(screen.getByRole("button", { name: "Trigger close" }));
+    expect(onSettled).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(onSettled).toHaveBeenCalledTimes(1);
+    expect(afterSaved).not.toHaveBeenCalled();
+
+    // Save path: runs afterSaved then onSettled.
+    onSettled.mockClear();
+    fireEvent.click(screen.getByRole("button", { name: "Trigger close" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save exception" }));
+    await waitFor(() => expect(createClosure).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(afterSaved).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(onSettled).toHaveBeenCalledTimes(1));
+  });
+
+  it("clears drawer error when closing the drawer", async () => {
+    createClosure.mockRejectedValue({
+      problemDetails: { detail: "Unexpected server error." },
+    });
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "Add date exception" }));
+    fireEvent.change(screen.getByLabelText("Starts on"), { target: { value: "2027-08-01" } });
+    fireEvent.change(screen.getByLabelText("Ends on"), { target: { value: "2027-08-02" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save exception" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Unexpected server error.");
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 });
