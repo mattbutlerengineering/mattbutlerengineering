@@ -1,15 +1,7 @@
 import { serviceDayInstant } from "../instant.js";
-import { resolveDaySummary } from "../resolve-day.js";
-import {
-  freeCombinations,
-  freeTables,
-  seatingMinutes,
-  type BookingChannel,
-  type BookingSnapshot,
-  type Slot,
-} from "../slots.js";
+import { seatingMinutes, type BookingChannel, type BookingSnapshot, type Slot } from "../slots.js";
 import type { ServiceDate } from "../types.js";
-import { createPipeline, type PipelineFacts } from "./run-pipeline.js";
+import { createSlotPipeline, type PipelineFacts } from "./run-pipeline.js";
 
 /**
  * Every seating of `serviceDate` open to `channel`, with its free tables and
@@ -29,17 +21,17 @@ export function listSlots(
   sectionId?: string | null,
   facts?: PipelineFacts
 ): Slot[] {
-  const day = resolveDaySummary(snapshot, serviceDate);
-  const evaluate = createPipeline(snapshot);
+  const { resolveDay, evaluate } = createSlotPipeline(snapshot);
+  const day = resolveDay(serviceDate);
   return day.services.flatMap((service) =>
     seatingMinutes(service).flatMap((minute): Slot[] => {
       const start = serviceDayInstant(serviceDate, minute, snapshot.timezone);
       if (!start) return [];
-      const result = evaluate(
-        { start, partySize, channel, ...(sectionId ? { sectionId } : {}) },
-        now,
-        facts
-      );
+      const {
+        result,
+        tables,
+        combinations: combos,
+      } = evaluate({ start, partySize, channel, ...(sectionId ? { sectionId } : {}) }, now, facts);
       if (
         result.outcome === "unavailable" &&
         result.stoppedAt !== undefined &&
@@ -65,31 +57,6 @@ export function listSlots(
           },
         ];
       }
-      const tables = freeTables(
-        snapshot,
-        day,
-        minute,
-        partySize,
-        start,
-        now,
-        undefined,
-        false,
-        sectionId
-      );
-      const combos =
-        tables.length === 0
-          ? freeCombinations(
-              snapshot,
-              day,
-              minute,
-              partySize,
-              start,
-              now,
-              undefined,
-              false,
-              sectionId
-            )
-          : [];
       const paced = !result.softLimits.includes("pacing");
       return [
         {
