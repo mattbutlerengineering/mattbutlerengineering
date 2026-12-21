@@ -76,12 +76,14 @@ export function liveServices(
   services: readonly (ScheduleService | SpecialHoursService)[],
   venueServices: ReadonlyMap<string, VenueService>
 ): ResolvedService[] {
-  return services
-    .flatMap((s) => {
-      const venueService = venueServices.get(s.venueServiceId);
-      return venueService ? [toResolved(s, venueService)] : [];
-    })
-    .sort((a, b) => a.opensAt - b.opensAt);
+  const result: ResolvedService[] = [];
+  for (let i = 0; i < services.length; i += 1) {
+    const s = services[i]!;
+    const venueService = venueServices.get(s.venueServiceId);
+    if (venueService) result.push(toResolved(s, venueService));
+  }
+  if (result.length > 1) result.sort((a, b) => a.opensAt - b.opensAt);
+  return result;
 }
 
 /** The live services of a schedule's rows that run on `weekday`, with that day's hours, in opening order. */
@@ -90,13 +92,28 @@ export function servicesOn(
   venueServices: ReadonlyMap<string, VenueService>,
   weekday: number
 ): ResolvedService[] {
-  return liveServices(
-    rows.flatMap((row) => {
-      const hours = hoursOn(row, weekday);
-      return hours ? [{ ...row, ...hours }] : [];
-    }),
-    venueServices
-  );
+  const result: ResolvedService[] = [];
+  for (let i = 0; i < rows.length; i += 1) {
+    const row = rows[i]!;
+    const venueService = venueServices.get(row.venueServiceId);
+    if (!venueService) continue;
+    const hours = hoursOn(row, weekday);
+    if (!hours) continue;
+    result.push({
+      scheduleServiceId: row.id,
+      venueServiceId: row.venueServiceId,
+      name: venueService.name,
+      opensAt: hours.opensAt,
+      lastSeatingAt: hours.lastSeatingAt,
+      closesAt: hours.closesAt,
+      seating: hours.seating,
+      bookingTypes: hours.bookingTypes,
+      ...(row.rules?.pacing ? { pacing: row.rules.pacing } : {}),
+      ...(row.rules?.bufferMinutes ? { bufferMinutes: row.rules.bufferMinutes } : {}),
+    });
+  }
+  if (result.length > 1) result.sort((a, b) => a.opensAt - b.opensAt);
+  return result;
 }
 
 // ── The week as an editor sees it, and the canonical rows it is stored as ─────────────────────

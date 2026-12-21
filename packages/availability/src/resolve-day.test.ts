@@ -248,8 +248,33 @@ describe("resolveDay — DST weekends", () => {
 
   it("createDayResolver matches resolveDaySummary across dates", () => {
     const resolve = createDayResolver(late);
-    for (const date of ["2027-03-13", "2027-03-14", "2027-03-15", "2026-10-31"]) {
+    for (const date of ["2027-03-13", "2027-03-14", "2027-03-15", "2026-10-31", "2027-03-20"]) {
       expect(resolve(date)).toEqual(resolveDaySummary(late, date));
     }
+  });
+
+  it("resolveDay preserves removalResult across stacked schedule and closure layers", () => {
+    const baseline = resolveDay(late, "2027-03-13");
+    const stacked: AvailabilitySnapshot = {
+      timezone: TZ,
+      config: {
+        ...late.config,
+        dateRules: [
+          {
+            id: "close-sat",
+            kind: "closure",
+            targetKind: "venue",
+            startsOn: "2027-03-13",
+            endsOn: "2027-03-13",
+          },
+        ],
+      },
+    };
+    const resolved = resolveDay(stacked, "2027-03-13");
+    expect(resolved.services).toEqual([]);
+    const closureLayer = resolved.explanation.find((l) => l.id === "close-sat");
+    expect(closureLayer?.removalResult.services).toEqual(baseline.services);
+    const scheduleLayer = resolved.explanation.find((l) => l.kind === "schedule");
+    expect(scheduleLayer?.removalResult.scheduleId).toBeNull();
   });
 });

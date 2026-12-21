@@ -3,16 +3,24 @@ import type { RialtoMessages } from "../../i18n/messages";
 import { localToday, parseIsoDate } from "../Calendar/date-grid";
 import { parseTypedDate } from "./parse-typed-date";
 
+const dateFormatters = new Map<string, Intl.DateTimeFormat>();
+
 /** The field's display format; also what {@link parseTypedDate} reads back. */
 function formatDate(iso: string | null | undefined, locale: string | undefined): string {
   const parsed = iso ? parseIsoDate(iso) : null;
   if (!parsed) return "";
-  return new Intl.DateTimeFormat(locale, {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-    timeZone: "UTC",
-  }).format(new Date(Date.UTC(parsed.year, parsed.month - 1, parsed.day)));
+  const key = locale ?? "";
+  let formatter = dateFormatters.get(key);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat(locale, {
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+      timeZone: "UTC",
+    });
+    dateFormatters.set(key, formatter);
+  }
+  return formatter.format(new Date(Date.UTC(parsed.year, parsed.month - 1, parsed.day)));
 }
 
 interface Draft {
