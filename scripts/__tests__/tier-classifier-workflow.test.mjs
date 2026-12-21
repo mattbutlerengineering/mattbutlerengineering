@@ -1,9 +1,12 @@
 import { describe, it, expect, afterEach } from "vitest";
 import { readFileSync, writeFileSync, rmSync, mkdtempSync, mkdirSync } from "node:fs";
+import { createRequire } from "node:module";
 import { resolve, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { tmpdir } from "node:os";
 import { spawnSync } from "node:child_process";
+import vm from "node:vm";
+import * as localEscalation from "../tier-escalation.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, "../..");
@@ -14,6 +17,7 @@ const PR_TEMPLATE = readFileSync(resolve(ROOT, ".github/PULL_REQUEST_TEMPLATE.md
 const POLICY_DIR = "/tmp/tier-policy";
 const POLICY_PATH = `${POLICY_DIR}/tier-escalation.mjs`;
 const LOCAL_POLICY = resolve(ROOT, "scripts/tier-escalation.mjs");
+const cjsRequire = createRequire(import.meta.url);
 
 /**
  * Pull the `node - <<'NODE' ... NODE` heredoc body out of the workflow's
@@ -33,6 +37,34 @@ function extractClassifierScript(source) {
   return lines.slice(start + 1, end).join("\n");
 }
 
+const RAW_CLASSIFIER_SCRIPT = extractClassifierScript(WORKFLOW);
+const DYNAMIC_IMPORT_STMT =
+  "await import(pathToFileURL('/tmp/tier-policy/tier-escalation.mjs').href)";
+if (!RAW_CLASSIFIER_SCRIPT.includes(DYNAMIC_IMPORT_STMT)) {
+  throw new Error("tier-classifier.yml Classify script no longer matches expected dynamic import");
+}
+
+/**
+ * Compiled in-process runner for the extracted workflow `NODE` heredoc.
+ *
+ * The heredoc is synchronous apart from the single `await import(...)` that
+ * loads `tier-escalation.mjs`. Substituting that one expression with the
+ * already-loaded local policy module lets `main()` run synchronously to
+ * completion inside the test worker, avoiding ~75 `node -e` child-process
+ * spawns while executing the exact extracted script logic against real temp
+ * input/output files. Real child-process execution of the unmodified heredoc
+ * is still covered by the subprocess smoke & fail-closed tests below.
+ */
+const CLASSIFIER_VM_SCRIPT = new vm.Script(
+  RAW_CLASSIFIER_SCRIPT.replace("'/tmp/deleted-files.txt'", "__paths__.deleted")
+    .replace("'/tmp/changed-files.txt'", "__paths__.changed")
+    .replace("'/tmp/numstat.txt'", "__paths__.numstat")
+    .replace(DYNAMIC_IMPORT_STMT, "__escalation__"),
+  { filename: "tier-classifier-workflow-heredoc.cjs" }
+);
+
+const SILENT_CONSOLE = { log: () => {}, error: () => {}, warn: () => {} };
+
 const tmpDirs = [];
 
 afterEach(() => {
@@ -42,14 +74,10 @@ afterEach(() => {
 });
 
 /**
- * Execute the real classifier script (extracted from the workflow file) in a
- * child Node process, wired up the same way the Classify step wires it: a
- * changed-files list on disk, PR_TITLE / PR_BODY / ADDED_LINES / PR_IS_FORK
- * env vars, and a GITHUB_OUTPUT file to capture `tier=` / `label=` / `reasons=`.
- *
- * The script's own `/tmp/changed-files.txt` literal is substituted for a
- * per-test temp path so parallel test runs cannot collide — this is the only
- * deviation from the committed script text.
+ * Execute the real classifier script (extracted from the workflow file), wired
+ * up the same way the Classify step wires it: a changed-files list on disk,
+ * PR_TITLE / PR_BODY / PR_IS_FORK env vars, and a GITHUB_OUTPUT file to
+ * capture `tier=` / `label=` / `reasons=`.
  */
 function runClassifier({
   title = "",
@@ -60,6 +88,7 @@ function runClassifier({
   deleted = [],
   isFork = false,
   rawInputs = null,
+  subprocess = false,
 }) {
   const dir = mkdtempSync(join(tmpdir(), "tier-classifier-test-"));
   tmpDirs.push(dir);
@@ -82,26 +111,55 @@ function runClassifier({
   const deletedFilesPath = join(dir, "deleted-files.txt");
   writeFileSync(deletedFilesPath, deleted.map((f) => `${f}\0`).join(""));
 
-  const script = extractClassifierScript(WORKFLOW)
-    .replace("/tmp/deleted-files.txt", deletedFilesPath)
-    .replace("/tmp/changed-files.txt", changedFilesPath)
-    .replace("/tmp/numstat.txt", numstatPath)
-    .replace(POLICY_PATH, LOCAL_POLICY);
+  const env = {
+    ...process.env,
+    PR_TITLE: title,
+    PR_BODY: body,
+    PR_IS_FORK: String(isFork),
+    GITHUB_OUTPUT: outputPath,
+  };
 
-  const result = spawnSync(process.execPath, ["-e", script], {
-    env: {
-      ...process.env,
-      PR_TITLE: title,
-      PR_BODY: body,
-      PR_IS_FORK: String(isFork),
-      GITHUB_OUTPUT: outputPath,
-    },
-    encoding: "utf8",
-    cwd: ROOT,
-  });
-
-  if (result.status !== 0) {
-    throw new Error(`classifier script exited ${result.status}: ${result.stderr}`);
+  if (subprocess) {
+    const script = RAW_CLASSIFIER_SCRIPT.replace("/tmp/deleted-files.txt", deletedFilesPath)
+      .replace("/tmp/changed-files.txt", changedFilesPath)
+      .replace("/tmp/numstat.txt", numstatPath)
+      .replace(POLICY_PATH, LOCAL_POLICY);
+    const result = spawnSync(process.execPath, ["-e", script], {
+      env,
+      encoding: "utf8",
+      cwd: ROOT,
+    });
+    if (result.status !== 0) {
+      throw new Error(`classifier script exited ${result.status}: ${result.stderr}`);
+    }
+  } else {
+    let exitCode = 0;
+    const errors = [];
+    const mockProcess = {
+      ...process,
+      env,
+      exit: (code = 0) => {
+        exitCode = code;
+      },
+    };
+    const mockConsole = {
+      ...SILENT_CONSOLE,
+      error: (...args) => errors.push(args.map(String).join(" ")),
+    };
+    CLASSIFIER_VM_SCRIPT.runInNewContext({
+      require: cjsRequire,
+      process: mockProcess,
+      console: mockConsole,
+      __escalation__: localEscalation,
+      __paths__: {
+        deleted: deletedFilesPath,
+        changed: changedFilesPath,
+        numstat: numstatPath,
+      },
+    });
+    if (exitCode !== 0) {
+      throw new Error(`classifier script exited ${exitCode}: ${errors.join("\n")}`);
+    }
   }
 
   const output = readFileSync(outputPath, "utf8");
@@ -112,6 +170,18 @@ function runClassifier({
 }
 
 describe("tier-classifier keyword escalation vs. the PR template", () => {
+  it("runs unmodified under a real child Node process with dynamic ESM import", () => {
+    const { tier, label } = runClassifier({
+      title: "docs: fix typo in onboarding guide",
+      body: PR_TEMPLATE,
+      files: ["docs/onboarding.md"],
+      subprocess: true,
+    });
+
+    expect(tier).toBe(1);
+    expect(label).toBe("tier:trivial");
+  });
+
   it("does not escalate to T4 when the body is the unmodified PR template", () => {
     // .github/PULL_REQUEST_TEMPLATE.md's own checklist contains the line
     // "- [ ] **No hardcoded secrets or credentials**", which matches

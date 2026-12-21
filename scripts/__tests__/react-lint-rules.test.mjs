@@ -86,29 +86,42 @@ export function Fixture() {
     // The Node API does not apply bulk suppressions; the CLI does, from a real file.
     const dir = mkdtempSync(join(tmpdir(), "react-rule-"));
     const rel = "src/__react-rule-suppressed__.tsx";
+    const relExceeded = "src/__react-rule-exceeded__.tsx";
     const file = join(cwd, rel);
+    const exceededFile = join(cwd, relExceeded);
     const suppressions = join(dir, "eslint-suppressions.json");
-    const run = () =>
-      spawnSync(
-        resolveWorkspaceBin("eslint", cwd),
-        [rel, "--suppressions-location", suppressions, "-f", "json"],
-        { cwd, encoding: "utf8" }
-      );
-    const errorCount = () =>
-      JSON.parse(run().stdout)[0].messages.filter((m) => m.severity === 2).length;
     withTurboProbeLock(() => {
       try {
+        // Lint both states (at-count and exceeded) in one ESLint CLI startup
+        // instead of paying cold startup twice while holding the probe lock.
         writeFileSync(file, source(effect(1)));
+        writeFileSync(exceededFile, source(effect(1) + effect(2)));
         writeFileSync(
           suppressions,
-          JSON.stringify({ [rel]: { "react-hooks/set-state-in-effect": { count: 1 } } })
+          JSON.stringify({
+            [rel]: { "react-hooks/set-state-in-effect": { count: 1 } },
+            [relExceeded]: { "react-hooks/set-state-in-effect": { count: 1 } },
+          })
         );
-        expect(errorCount()).toBe(0);
-        writeFileSync(file, source(effect(1) + effect(2)));
+
+        const result = spawnSync(
+          resolveWorkspaceBin("eslint", cwd),
+          [rel, relExceeded, "--suppressions-location", suppressions, "-f", "json"],
+          { cwd, encoding: "utf8" }
+        );
+        const reports = JSON.parse(result.stdout);
+        const errorCountFor = (targetPath) => {
+          const entry = reports.find((r) => r.filePath === targetPath);
+          if (!entry) throw new Error(`ESLint returned no report for ${targetPath}`);
+          return entry.messages.filter((m) => m.severity === 2).length;
+        };
+
+        expect(errorCountFor(file)).toBe(0);
         // ESLint reports every violation of the rule once the count is exceeded.
-        expect(errorCount()).toBeGreaterThan(0);
+        expect(errorCountFor(exceededFile)).toBeGreaterThan(0);
       } finally {
         rmSync(file, { force: true });
+        rmSync(exceededFile, { force: true });
         rmSync(dir, { recursive: true, force: true });
       }
     });
