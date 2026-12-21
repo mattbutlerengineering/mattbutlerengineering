@@ -5,6 +5,8 @@ updates:
     schedule:
       interval: "weekly"
       day: "monday"
+    cooldown:
+      default-days: 7
     groups:
       # `vitest*` does NOT match `@vitest/coverage-v8` — dependabot patterns are
       # matched against the full package name, and a scoped name starts with
@@ -81,6 +83,8 @@ updates:
     schedule:
       interval: "weekly"
       day: "monday"
+    cooldown:
+      default-days: 7
     groups:
       # Official actions auto-merge on green CI (patch/minor only, #6650).
       # Third-party actions (e.g. hadolint/*) match no group and stay manual.

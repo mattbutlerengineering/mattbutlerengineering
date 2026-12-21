@@ -45,7 +45,6 @@ jobs:
       - name: Delete branches merged into main
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # Scheduled runs always dry-run; workflow_dispatch honors the input
-          # (default "true" if the operator leaves it unset).
-          DRY_RUN: ${{ github.event_name != 'workflow_dispatch' && 'true' || inputs.dry_run }}
+          # Scheduled runs are live; manual workflow_dispatch honors the input (default "true").
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || 'false' }}
         run: node scripts/branch-cleanup.mjs
