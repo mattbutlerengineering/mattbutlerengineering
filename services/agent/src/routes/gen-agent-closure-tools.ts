@@ -3,8 +3,13 @@ import { tool } from "ai";
 import type { ToolSet } from "ai";
 import { z } from "zod";
 import type { FastifyBaseLogger } from "fastify";
-import { servicesOn, weekdayIndexOf } from "@mbe/availability";
-import type { AvailabilityConfig, DateRule, ReopenResult, SpecialHoursService } from "@mbe/types";
+import { weekdayIndexOf } from "@mbe/availability";
+import type {
+  AvailabilityConfigV2,
+  ClosureTargetV2,
+  DateExceptionServiceV2,
+  ReopenResult,
+} from "@mbe/types";
 import {
   AVAILABILITY_PAGE,
   ClockSchema,
@@ -22,25 +27,23 @@ import {
   affectedResult,
   checkHours,
   checkSpan,
-  childrenOf,
   closedDays,
   closureFailure,
-  closureReadToken,
   closureOnDay,
   closureReadFailure,
+  closureReadToken,
   dayNumber,
   findReopenable,
   hasSpecialHours,
-  isDated,
+  isLiveDatedException,
+  isLiveManualBlock,
   scopeNeedsService,
-  scopeOf,
+  scopeOfClosedBy,
+  scopeOfTarget,
   serviceName,
   spanOf,
   spanText,
-  type ClosureRule,
-  type DatedRule,
   type Impact,
-  type SpecialHoursRule,
 } from "./gen-agent-closure-support.js";
 import {
   failureLog,
@@ -55,33 +58,27 @@ import {
 import { runWrite, type WriteSpec } from "./gen-write-outcome.js";
 
 /**
- * Chat tools for closures and special hours on dates after tonight (#7929):
- * close the venue or one service, set a date's hours, list what is set, and
- * reopen a plain closure. A change that would touch existing bookings is never
- * saved here: each booking needs its own decision (cancel, move or keep), which
- * stays on the Availability page. So do regular schedules, service hours,
- * special hours' removal and repeating closures.
+ * Chat tools for closures and special hours on dates after tonight, targeting
+ * ADR-041 V2 `DateException` and `AvailabilityBlock` endpoints.
  */
 
 // ── Saving ──────────────────────────────────────────────────
 
 /**
- * Saves `rule` only when it touches no booking. The impact is read here, in the
+ * Saves `target` only when it touches no booking. The impact is read here, in the
  * confirmed call, so a booking made after the user confirmed still refuses; a
- * failed or unreadable check never falls through to the save. The save sends no
- * decisions, so the server also refuses a booking that lands in between. A
- * refusal to save is returned; a save that failed throws, after `sending`.
+ * failed or unreadable check never falls through to the save.
  */
 export async function writeIfNoBookings(
   api: ApiClient,
   venueId: string,
-  rule: DateRule,
+  target: ClosureTargetV2,
   expectedVersion: number,
   sending: () => void
 ): Promise<{ saved: true } | Record<string, unknown>> {
   let impact: Impact;
   try {
-    impact = await api.availability.getClosureImpact(venueId, rule);
+    impact = await api.availability.getClosureImpactV2(venueId, target);
   } catch (err) {
     return notExecuted(closureReadFailure(err, CHECK_FAILED));
   }
@@ -92,9 +89,9 @@ export async function writeIfNoBookings(
     return notExecuted(affectedResult(impact));
   }
   sending();
-  await api.availability.createClosure(
+  await api.availability.createClosureV2(
     venueId,
-    { expectedVersion, rule, decisions: [] },
+    { expectedVersion, target, decisions: [] },
     randomUUID()
   );
   return { saved: true };
@@ -103,25 +100,26 @@ export async function writeIfNoBookings(
 // ── Special hours ───────────────────────────────────────────
 
 /**
- * The services running on the day (its schedule's rows that run on its weekday, with that
- * weekday's hours) with `serviceId`'s hours replaced.
+ * The services running on `date`, read directly from `WeeklyScheduleService`
+ * weekday rows (ADR-041 — no `servicesOn` or `dayHours` sets), with
+ * `serviceId`'s hours replaced and per-service `rules` preserved.
  */
 async function specialServices(
   api: ApiClient,
   venueId: string,
-  config: AvailabilityConfig,
+  config: AvailabilityConfigV2,
   date: string,
   serviceId: string,
   hours: { opensAt: number; lastSeatingAt: number; closesAt: number }
-): Promise<{ services: SpecialHoursService[] } | { error: string }> {
+): Promise<{ services: DateExceptionServiceV2[] } | { error: string }> {
   const days = await api.availability.listDays(venueId, { from: date, to: date });
   const scheduleId = days.find((d) => d.serviceDate === date)?.scheduleId;
   if (!scheduleId) return { error: NO_REGULAR_HOURS };
-  const live = new Map(config.venueServices.filter((s) => !s.archivedAt).map((s) => [s.id, s]));
-  const rows = servicesOn(
-    config.scheduleServices.filter((row) => row.scheduleId === scheduleId),
-    live,
-    weekdayIndexOf(date)
+  const live = new Set(config.venueServices.filter((s) => !s.archivedAt).map((s) => s.id));
+  const weekday = weekdayIndexOf(date);
+  const rows = config.weeklyScheduleServices.filter(
+    (row) =>
+      row.weeklyScheduleId === scheduleId && row.weekday === weekday && live.has(row.venueServiceId)
   );
   if (!rows.some((row) => row.venueServiceId === serviceId)) {
     return {
@@ -136,6 +134,7 @@ async function specialServices(
         : { opensAt: row.opensAt, lastSeatingAt: row.lastSeatingAt, closesAt: row.closesAt }),
       seating: row.seating,
       bookingTypes: [...row.bookingTypes],
+      ...(row.rules ? { rules: row.rules } : {}),
     })),
   };
 }
@@ -143,31 +142,48 @@ async function specialServices(
 // ── Listing ─────────────────────────────────────────────────
 
 /** `cancelled` is undefined when the counts could not be read: unknown is never shown as zero. */
-function describeRule(rule: DatedRule, config: AvailabilityConfig, cancelled: number | undefined) {
-  const repeats = rule.repeat ? { repeatsOn: rule.repeat.weekdays.map((d) => WEEKDAYS[d]) } : {};
+function describeTarget(
+  target: ClosureTargetV2,
+  config: AvailabilityConfigV2,
+  cancelled: number | undefined
+) {
   const guests = cancelled === undefined ? {} : { cancelledGuests: cancelled };
-  if (rule.kind === "special_hours") {
+  if (target.kind === "exception") {
+    const { exception } = target;
+    if (exception.kind === "different_hours") {
+      return {
+        type: "special hours",
+        ...spanOf(exception),
+        ...guests,
+        hours: (exception.services?.services ?? []).map((s) => ({
+          service: serviceName(config, s.venueServiceId),
+          opensAt: minuteToClock(s.opensAt),
+          lastSeating: minuteToClock(s.lastSeatingAt),
+          closesAt: minuteToClock(s.closesAt),
+        })),
+      };
+    }
     return {
-      type: "special hours",
-      ...spanOf(rule),
-      ...repeats,
+      type: "closed",
+      ...spanOf(exception),
+      scope: scopeOfTarget(target, config),
       ...guests,
-      hours: rule.payload.services.map((s) => ({
-        service: serviceName(config, s.venueServiceId),
-        opensAt: minuteToClock(s.opensAt),
-        lastSeating: minuteToClock(s.lastSeatingAt),
-        closesAt: minuteToClock(s.closesAt),
-      })),
+      readAs: closureReadToken(target),
     };
   }
+  const { block } = target;
+  const repeats =
+    block.repeatWeekdays.length > 0
+      ? { repeatsOn: block.repeatWeekdays.map((d) => WEEKDAYS[d]) }
+      : {};
   return {
     type: "closed",
-    ...spanOf(rule),
+    ...spanOf(block),
     ...repeats,
-    scope: scopeOf(rule, config),
-    ...(rule.window ? { fromTime: minuteToClock(rule.window.from) } : {}),
+    scope: scopeOfTarget(target, config),
+    ...(block.window ? { fromTime: minuteToClock(block.window.from) } : {}),
     ...guests,
-    readAs: closureReadToken(rule, childrenOf(config, rule.id)),
+    readAs: closureReadToken(target),
   };
 }
 
@@ -226,38 +242,55 @@ function closeDates({ log, api, venueId, timeZone }: ToolContext) {
           log.info({ venueId, scope }, "close_dates tool called");
           const span = checkSpan(date, endDate, todayIn(timeZone));
           if ("error" in span) return span;
-          const state = await api.availability.getConfig(venueId);
-          const target = scope === "service" ? resolveService(state.config, service!) : undefined;
-          if (target && "error" in target) return target;
-          const closed = closedDays(state.config, target?.id, span.from, span.to);
-          const named = (rule: ClosureRule) => `${scopeOf(rule, state.config)} ${spanText(rule)}`;
+          const state = await api.availability.getConfigV2(venueId);
+          const svc = scope === "service" ? resolveService(state.config, service!) : undefined;
+          if (svc && "error" in svc) return svc;
+          const closed = closedDays(state.config, svc?.id, span.from, span.to);
+          const named = (t: ClosureTargetV2) =>
+            `${scopeOfTarget(t, state.config)} ${spanText(t.kind === "exception" ? t.exception : t.block)}`;
           if (closed.length === dayNumber(span.to)! - dayNumber(span.from)! + 1) {
-            const closures = [...new Set(closed.map((c) => named(c.rule)))].join("; ");
+            const closures = [...new Set(closed.map((c) => named(c.target)))].join("; ");
             return {
               error: `This is already closed (${closures}), which covers those dates. Nothing was changed.`,
             };
           }
-          const rule: ClosureRule = {
-            id: randomUUID(),
-            kind: "closure",
-            targetKind: target ? "service" : "venue",
-            ...(target ? { venueServiceId: target.id } : {}),
-            startsOn: span.from,
-            endsOn: span.to,
-            window: null,
-          };
-          const outcome = await writeIfNoBookings(api, venueId, rule, state.version, () =>
+          const target: ClosureTargetV2 = svc
+            ? {
+                kind: "block",
+                block: {
+                  id: randomUUID(),
+                  targetKind: "service",
+                  venueServiceId: svc.id,
+                  startsOn: span.from,
+                  endsOn: span.to,
+                  repeatWeekdays: [],
+                  excludedDates: [],
+                  window: null,
+                  source: "manual",
+                },
+              }
+            : {
+                kind: "exception",
+                exception: {
+                  id: randomUUID(),
+                  kind: "closed",
+                  startsOn: span.from,
+                  endsOn: span.to,
+                  source: "manual",
+                },
+              };
+          const outcome = await writeIfNoBookings(api, venueId, target, state.version, () =>
             steps.sending("list_closures")
           );
           if (!("saved" in outcome)) return outcome;
           return {
             saved: true,
-            ...spanOf(rule),
+            ...spanOf({ startsOn: span.from, endsOn: span.to }),
             to: span.to,
-            scope: scopeOf(rule, state.config),
-            note: `No booking was affected, so no guest was told.${closed.map((c) => ` ${c.date} was already closed (${named(c.rule)}): it stays closed until that closure is reopened too.`).join("")}`,
+            scope: scopeOfTarget(target, state.config),
+            note: `No booking was affected, so no guest was told.${closed.map((c) => ` ${c.date} was already closed (${named(c.target)}): it stays closed until that closure is reopened too.`).join("")}`,
             ...(closed.length > 0
-              ? { alreadyClosed: closed.map((c) => ({ date: c.date, by: named(c.rule) })) }
+              ? { alreadyClosed: closed.map((c) => ({ date: c.date, by: named(c.target) })) }
               : {}),
           };
         }
@@ -290,45 +323,41 @@ function setSpecialHours({ log, api, venueId, timeZone }: ToolContext) {
           if ("error" in span) return span;
           const hours = checkHours(times);
           if ("error" in hours) return hours;
-          const state = await api.availability.getConfig(venueId);
+          const state = await api.availability.getConfigV2(venueId);
           if (hasSpecialHours(state.config, span.from)) {
             return {
               error: `${span.from} already has special hours. Change or remove them on the Availability page.`,
             };
           }
-          const target = resolveService(state.config, service);
-          if ("error" in target) return target;
-          const closed = closureOnDay(state.config, target.id, span.from);
+          const svc = resolveService(state.config, service);
+          if ("error" in svc) return svc;
+          const closed = closureOnDay(state.config, svc.id, span.from);
           if (closed) {
             return {
-              error: `${serviceName(state.config, target.id)} is closed on ${span.from} by an existing closure (${scopeOf(closed, state.config)}), so special hours would change nothing guests can see. Change or remove that closure on the Availability page first.`,
+              error: `${serviceName(state.config, svc.id)} is closed on ${span.from} by an existing closure (${scopeOfTarget(closed, state.config)}), so special hours would change nothing guests can see. Change or remove that closure on the Availability page first.`,
             };
           }
-          const built = await specialServices(
-            api,
-            venueId,
-            state.config,
-            span.from,
-            target.id,
-            hours
-          );
+          const built = await specialServices(api, venueId, state.config, span.from, svc.id, hours);
           if ("error" in built) return built;
-          const rule: SpecialHoursRule = {
-            id: randomUUID(),
-            kind: "special_hours",
-            targetKind: "venue",
-            startsOn: span.from,
-            endsOn: span.from,
-            payload: { version: 1, services: built.services },
+          const target: ClosureTargetV2 = {
+            kind: "exception",
+            exception: {
+              id: randomUUID(),
+              kind: "different_hours",
+              startsOn: span.from,
+              endsOn: span.from,
+              services: { version: 1, services: built.services },
+              source: "manual",
+            },
           };
-          const outcome = await writeIfNoBookings(api, venueId, rule, state.version, () =>
+          const outcome = await writeIfNoBookings(api, venueId, target, state.version, () =>
             steps.sending("list_closures")
           );
           if (!("saved" in outcome)) return outcome;
           return {
             saved: true,
             date: span.from,
-            service: serviceName(state.config, target.id),
+            service: serviceName(state.config, svc.id),
             ...times,
           };
         }
@@ -350,18 +379,17 @@ function reopenNote(cancelled: number, notified: number, datesPassed: boolean): 
         : "";
     return `Asked to notify the ${guestsOf(notified)} the closure cancelled that it has reopened; delivery isn't confirmed here. They stay cancelled.${rest}`;
   }
-  // `datesPassed`: a notice was wanted but every cancelled booking has already started.
   const why = datesPassed ? ": their booking dates have passed" : "";
   return `The ${guestsOf(cancelled)} the closure cancelled ${cancelled === 1 ? "was" : "were"} not asked to be notified that it has reopened${why}. They stay cancelled.`;
 }
 
-/** Each closure that keeps some of the reopened dates closed, in words; an older API says none. */
-function stillClosedFields(saved: ReopenResult, config: AvailabilityConfig) {
+/** Each closure that keeps some of the reopened dates closed, in words. */
+function stillClosedFields(saved: ReopenResult, config: AvailabilityConfigV2) {
   const by = saved.stillClosed?.by ?? [];
   if (by.length === 0) return { stillClosed: undefined, note: "" };
   const stillClosed = by.map((rule) => {
     const from = rule.window ? ` from ${minuteToClock(rule.window.from)}` : "";
-    return { dates: rule.dates, by: `${scopeOf(rule, config)}${from} ${spanText(rule)}` };
+    return { dates: rule.dates, by: `${scopeOfClosedBy(rule, config)}${from} ${spanText(rule)}` };
   });
   return {
     stillClosed,
@@ -371,12 +399,6 @@ function stillClosedFields(saved: ReopenResult, config: AvailabilityConfig) {
   };
 }
 
-/**
- * A recoverable refusal: nothing was reopened, and the same call must not be repeated.
- * Both ways to reach it write nothing: the token mismatch is found before any request,
- * and the server's version-conflict rolls its transaction back (and is the first
- * attempt's answer, because the reopen is sent with NO_REPLAY).
- */
 const CLOSURE_CHANGED = notExecuted({
   refused: true as const,
   changed: true,
@@ -434,23 +456,20 @@ function reopenClosure({ log, api, venueId }: ToolContext) {
           if (end !== null && end < start) {
             return { error: `The last date (${to}) is before the first (${from}).` };
           }
-          const state = await api.availability.getConfig(venueId);
-          const target = scope === "service" ? resolveService(state.config, service!) : undefined;
-          if (target && "error" in target) return target;
+          const state = await api.availability.getConfigV2(venueId);
+          const svc = scope === "service" ? resolveService(state.config, service!) : undefined;
+          if (svc && "error" in svc) return svc;
           const found = findReopenable(state.config, {
             from: from.trim(),
             to: end === null ? null : to.trim(),
             scope,
-            serviceId: target?.id,
+            serviceId: svc?.id,
           });
           if ("error" in found) return { refused: true, ...found };
-          const rule = found.rule;
-          const children = childrenOf(state.config, rule.id);
-          // The Host confirmed what the list showed. Reading the closure now is not that: if it
-          // differs from what that list gave, it changed since (or the token was not from a list).
-          if (closureReadToken(rule, children) !== readAs) return CLOSURE_CHANGED;
+          const { target, id } = found;
+          if (closureReadToken(target) !== readAs) return CLOSURE_CHANGED;
           const config = state.config;
-          const scopeText = scopeOf(rule, state.config);
+          const scopeText = scopeOfTarget(target, config);
           const counts = await api.availability.listClosures(venueId).catch((err: unknown) => {
             log.error({ ...failureLog(err), venueId }, "reopen_closure counts failed");
             return undefined;
@@ -461,29 +480,28 @@ function reopenClosure({ log, api, venueId }: ToolContext) {
                 "Couldn't read how many guests this closure cancelled, so it can't decide whether to tell them. Nothing was changed. Ask the user to try again shortly.",
             };
           }
-          const summary = counts.find((c) => c.ruleId === rule.id);
+          const summary = counts.find((c) => c.ruleId === id);
           const cancelled = summary?.cancelled ?? 0;
-          // The guests a notice can still reach: those whose booking has not started.
           const reachable = summary?.upcomingCancelled ?? cancelled;
           const told = tellCancelledGuests && reachable > 0;
-          // `seen` is the closure the Host confirmed (matched above), so a change in the gap before
-          // the write is refused by the server rather than deleted. NO_REPLAY: a refusal is final.
           steps.sending("list_closures");
-          const saved = await api.availability.reopenClosure(venueId, rule.id, told, NO_REPLAY, {
-            rule,
-            children,
-          });
-          // The server counts who the notice really reached; an older one does not say.
+          const saved = await api.availability.reopenClosureV2(
+            venueId,
+            id,
+            told,
+            NO_REPLAY,
+            target
+          );
           const notified = told ? (saved.notified ?? reachable) : 0;
           const stays = stillClosedFields(saved, config);
+          const span = target.kind === "exception" ? target.exception : target.block;
           const shared = {
-            ...spanOf(rule),
+            ...spanOf(span),
             scope: scopeText,
             guestsCancelled: cancelled,
             noticeRequested: notified > 0,
             ...(stays.stillClosed ? { stillClosed: stays.stillClosed } : {}),
           };
-          // Every date stays shut: the rule is gone, but saying "reopened" would be false (#8006).
           if (saved.stillClosed?.everyDate) {
             return {
               reopened: false,
@@ -512,23 +530,39 @@ function listClosures({ log, api, venueId, timeZone }: ToolContext) {
       log.info({ venueId }, "list_closures tool called");
       try {
         const [state, counts] = await Promise.all([
-          api.availability.getConfig(venueId),
-          // The closures are still worth showing, but without counts: never as zero.
+          api.availability.getConfigV2(venueId),
           api.availability.listClosures(venueId).catch((err: unknown) => {
             log.error({ ...failureLog(err), venueId }, "list_closures counts failed");
             return undefined;
           }),
         ]);
         const today = todayIn(timeZone);
-        const closures = state.config.dateRules
-          .filter(isDated)
-          .filter((r) => r.endsOn == null || r.endsOn >= today)
+        const targets: Array<{ id: string; startsOn: string; target: ClosureTargetV2 }> = [
+          ...state.config.dateExceptions
+            .filter(isLiveDatedException)
+            .filter((e) => e.kind === "closed" || e.services != null)
+            .filter((e) => e.endsOn >= today)
+            .map((exception) => ({
+              id: exception.id,
+              startsOn: exception.startsOn,
+              target: { kind: "exception" as const, exception },
+            })),
+          ...state.config.availabilityBlocks
+            .filter(isLiveManualBlock)
+            .filter((b) => b.endsOn == null || b.endsOn >= today)
+            .map((block) => ({
+              id: block.id,
+              startsOn: block.startsOn,
+              target: { kind: "block" as const, block },
+            })),
+        ];
+        const closures = targets
           .sort((a, b) => a.startsOn.localeCompare(b.startsOn))
-          .map((r) =>
-            describeRule(
-              r,
+          .map(({ id, target }) =>
+            describeTarget(
+              target,
               state.config,
-              counts ? (counts.find((c) => c.ruleId === r.id)?.cancelled ?? 0) : undefined
+              counts ? (counts.find((c) => c.ruleId === id)?.cancelled ?? 0) : undefined
             )
           );
         return { closures, ...(counts ? {} : { countsUnavailable: true }) };

@@ -126,6 +126,8 @@ async function reportFor(
     // for undo when this write recorded nothing. A missing actor fails closed.
     if (!source.userId || newest.actorId !== source.userId) return notUndoable(NO_CHANGE_REASON);
     if (newest.notifiedGuests) return notUndoable(GUESTS_TOLD_REASON);
+    // ADR-041 Owner default #3: pre-fold version 1 rows return `revertible: false`.
+    if (newest.revertible === false) return notUndoable(NOT_UNDOABLE_REASON);
     return {
       changeId: newest.id,
       expiresAt: new Date(Date.parse(newest.at) + UNDO_WINDOW_MS).toISOString(),

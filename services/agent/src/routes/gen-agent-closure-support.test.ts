@@ -1,12 +1,13 @@
 import { describe, it, expect, vi } from "vitest";
 import type { z } from "zod";
-import type { AvailabilityConfig, DateRule } from "@mbe/types";
+import type { AvailabilityConfigV2, ClosureTargetV2, DateException } from "@mbe/types";
 import {
   dayNumber,
   checkSpan,
   spanOf,
   spanText,
-  scopeOf,
+  scopeOfTarget,
+  scopeOfClosedBy,
   scopeNeedsService,
   affectedResult,
   closureFailure,
@@ -14,25 +15,26 @@ import {
   closureOnDay,
   hasSpecialHours,
   findReopenable,
+  closureReadToken,
   checkHours,
   UNTIL_REOPENED,
-  type ClosureRule,
 } from "./gen-agent-closure-support.js";
 
-/** What `ApiClientError` looks like to the tools: a status-bearing ProblemDetails. */
 function problem(status: number, extra: Record<string, unknown> = {}) {
   return Object.assign(new Error(`${status} refused`), {
     problemDetails: { type: "about:blank", title: "Refused", status, detail: "Refused.", ...extra },
   });
 }
 
-function config(dateRules: unknown[] = [], venueServices: unknown[] = []): AvailabilityConfig {
+function config(overrides: Partial<AvailabilityConfigV2> = {}): AvailabilityConfigV2 {
   return {
-    schedules: [],
-    venueServices: venueServices as AvailabilityConfig["venueServices"],
-    scheduleServices: [],
-    assignments: [],
-    dateRules: dateRules as DateRule[],
+    venueServices: [],
+    weeklySchedules: [],
+    weeklyScheduleServices: [],
+    dateExceptions: [],
+    availabilityBlocks: [],
+    availabilityBlockTables: [],
+    ...overrides,
   };
 }
 
@@ -106,66 +108,91 @@ describe("checkSpan", () => {
   });
 });
 
-describe("spanOf", () => {
-  it("reads a rule's real end date", () => {
-    const rule = { startsOn: "2026-12-24", endsOn: "2026-12-26" } as ClosureRule;
-    expect(spanOf(rule)).toEqual({ from: "2026-12-24", to: "2026-12-26" });
+describe("spanOf / spanText", () => {
+  it("reads a real end date", () => {
+    const item = { startsOn: "2026-12-24", endsOn: "2026-12-26" };
+    expect(spanOf(item)).toEqual({ from: "2026-12-24", to: "2026-12-26" });
+    expect(spanText(item)).toBe("from 2026-12-24 to 2026-12-26");
   });
 
-  it("reads a rule with no end as until reopened", () => {
-    const rule = { startsOn: "2026-12-24", endsOn: null } as ClosureRule;
-    expect(spanOf(rule)).toEqual({ from: "2026-12-24", to: UNTIL_REOPENED });
-  });
-});
-
-describe("spanText", () => {
-  it("renders a rule's real span", () => {
-    expect(spanText({ startsOn: "2026-12-24", endsOn: "2026-12-26" })).toBe(
-      "from 2026-12-24 to 2026-12-26"
-    );
-  });
-
-  it("renders a rule with no end as until reopened", () => {
-    expect(spanText({ startsOn: "2026-12-24", endsOn: null })).toBe(
-      "from 2026-12-24 until reopened"
-    );
+  it("reads no end date as until reopened", () => {
+    const item = { startsOn: "2026-12-24", endsOn: null };
+    expect(spanOf(item)).toEqual({ from: "2026-12-24", to: UNTIL_REOPENED });
+    expect(spanText(item)).toBe("from 2026-12-24 until reopened");
   });
 });
 
-describe("scopeOf", () => {
-  const cfg = config([], [{ id: "svc-dinner", name: "Dinner", position: 0 }]);
+describe("scopeOfTarget / scopeOfClosedBy (ADR-041 V2)", () => {
+  const cfg = config({ venueServices: [{ id: "svc-dinner", name: "Dinner", position: 0 }] });
 
-  it("names a service by its id", () => {
+  it("names a DateException as the whole venue", () => {
+    const target: ClosureTargetV2 = {
+      kind: "exception",
+      exception: {
+        id: "e1",
+        kind: "closed",
+        startsOn: "2026-12-24",
+        endsOn: "2026-12-24",
+        source: "manual",
+      },
+    };
+    expect(scopeOfTarget(target, cfg)).toBe("the whole venue");
+  });
+
+  it("names a service, channel, section, table, and venue block", () => {
+    const base = {
+      id: "b1",
+      startsOn: "2026-12-24",
+      endsOn: "2026-12-24",
+      repeatWeekdays: [] as number[],
+      excludedDates: [] as string[],
+      window: null,
+      source: "manual" as const,
+    };
     expect(
-      scopeOf({ targetKind: "service", venueServiceId: "svc-dinner", bookingTypes: undefined }, cfg)
+      scopeOfTarget(
+        { kind: "block", block: { ...base, targetKind: "service", venueServiceId: "svc-dinner" } },
+        cfg
+      )
     ).toBe("Dinner");
-  });
-
-  it("falls back when a service target has no known service", () => {
     expect(
-      scopeOf({ targetKind: "service", venueServiceId: "missing", bookingTypes: undefined }, cfg)
+      scopeOfTarget(
+        { kind: "block", block: { ...base, targetKind: "service", venueServiceId: "missing" } },
+        cfg
+      )
     ).toBe("a service");
-  });
-
-  it("names a booking-type scope", () => {
     expect(
-      scopeOf(
-        { targetKind: "booking", venueServiceId: undefined, bookingTypes: ["online", "phone"] },
+      scopeOfTarget(
+        { kind: "block", block: { ...base, targetKind: "channel", channels: ["online", "phone"] } },
         cfg
       )
     ).toBe("online and phone booking");
-  });
-
-  it("names a tables scope", () => {
     expect(
-      scopeOf({ targetKind: "tables", venueServiceId: undefined, bookingTypes: undefined }, cfg)
+      scopeOfTarget(
+        { kind: "block", block: { ...base, targetKind: "section", sectionId: "sec-1" } },
+        cfg
+      )
     ).toBe("some tables");
+    expect(
+      scopeOfTarget(
+        { kind: "block", block: { ...base, targetKind: "table", tableIds: ["t1"] } },
+        cfg
+      )
+    ).toBe("some tables");
+    expect(scopeOfTarget({ kind: "block", block: { ...base, targetKind: "venue" } }, cfg)).toBe(
+      "the whole venue"
+    );
   });
 
-  it("names the whole venue by default", () => {
-    expect(
-      scopeOf({ targetKind: "venue", venueServiceId: undefined, bookingTypes: undefined }, cfg)
-    ).toBe("the whole venue");
+  it("names ClosedByRule entries from ReopenResult", () => {
+    expect(scopeOfClosedBy({ targetKind: "service", venueServiceId: "svc-dinner" }, cfg)).toBe(
+      "Dinner"
+    );
+    expect(scopeOfClosedBy({ targetKind: "booking", bookingTypes: ["online", "phone"] }, cfg)).toBe(
+      "online and phone booking"
+    );
+    expect(scopeOfClosedBy({ targetKind: "tables" }, cfg)).toBe("some tables");
+    expect(scopeOfClosedBy({ targetKind: "venue" }, cfg)).toBe("the whole venue");
   });
 });
 
@@ -275,91 +302,118 @@ describe("closureFailure", () => {
     const err = problem(422, {
       code: "invalid-config",
       detail: "The rule is invalid.",
-      issues: [{ message: "Dinner overlaps Lunch." }],
+      issues: [{ message: "exception_conflict on 2026-12-24." }],
     });
 
     expect(closureFailure(err, UNSURE)).toMatchObject({
       refused: true,
       code: "invalid-config",
-      error: "The rule is invalid. Dinner overlaps Lunch. Nothing was changed.",
+      error: "The rule is invalid. exception_conflict on 2026-12-24. Nothing was changed.",
     });
   });
 });
 
-describe("closedDays / closureOnDay", () => {
-  const closure = {
-    id: "c1",
-    kind: "closure",
-    targetKind: "venue",
+describe("closedDays / closureOnDay (ADR-041 V2)", () => {
+  const closedExc: DateException = {
+    id: "e1",
+    kind: "closed",
     startsOn: "2026-12-24",
     endsOn: "2026-12-26",
+    source: "manual",
   };
 
-  it("finds the whole-venue closure covering each day in a span", () => {
-    const cfg = config([closure]);
+  it("finds the closed exception covering each day in a span", () => {
+    const cfg = config({ dateExceptions: [closedExc] });
     expect(closedDays(cfg, undefined, "2026-12-24", "2026-12-26")).toEqual([
-      { date: "2026-12-24", rule: closure },
-      { date: "2026-12-25", rule: closure },
-      { date: "2026-12-26", rule: closure },
+      { date: "2026-12-24", target: { kind: "exception", exception: closedExc } },
+      { date: "2026-12-25", target: { kind: "exception", exception: closedExc } },
+      { date: "2026-12-26", target: { kind: "exception", exception: closedExc } },
     ]);
   });
 
   it("returns nothing when no closure covers the span", () => {
-    const cfg = config([closure]);
+    const cfg = config({ dateExceptions: [closedExc] });
     expect(closedDays(cfg, undefined, "2026-12-27", "2026-12-28")).toEqual([]);
   });
 
-  it("does not read a from-time closure as closing the whole day", () => {
-    const fromSix = { ...closure, window: { version: 1, from: 1080, to: 2880 } };
-    const cfg = config([fromSix]);
+  it("does not read a windowed venue block as closing the whole day", () => {
+    const cfg = config({
+      availabilityBlocks: [
+        {
+          id: "b1",
+          targetKind: "venue",
+          startsOn: "2026-12-24",
+          endsOn: "2026-12-24",
+          repeatWeekdays: [],
+          excludedDates: [],
+          window: { version: 1, from: 1080, to: 2880 },
+          source: "manual",
+        },
+      ],
+    });
     expect(closureOnDay(cfg, undefined, "2026-12-24")).toBeUndefined();
   });
 
-  it("does not read a service closure as closing the whole venue", () => {
-    const dinner = { ...closure, targetKind: "service", venueServiceId: "svc-dinner" };
-    const cfg = config([dinner]);
+  it("does not read a service block as closing the whole venue", () => {
+    const cfg = config({
+      availabilityBlocks: [
+        {
+          id: "b-dinner",
+          targetKind: "service",
+          venueServiceId: "svc-dinner",
+          startsOn: "2026-12-24",
+          endsOn: "2026-12-26",
+          repeatWeekdays: [],
+          excludedDates: [],
+          window: null,
+          source: "manual",
+        },
+      ],
+    });
     expect(closureOnDay(cfg, undefined, "2026-12-24")).toBeUndefined();
-    expect(closureOnDay(cfg, "svc-dinner", "2026-12-24")).toMatchObject({ id: "c1" });
+    expect(closureOnDay(cfg, "svc-dinner", "2026-12-24")).toMatchObject({
+      kind: "block",
+      block: { id: "b-dinner" },
+    });
   });
 });
 
-describe("hasSpecialHours", () => {
-  it("finds special hours on a date", () => {
-    const cfg = config([
-      {
-        id: "sh1",
-        kind: "special_hours",
-        targetKind: "venue",
-        startsOn: "2026-12-24",
-        endsOn: "2026-12-24",
-        payload: { version: 1, services: [] },
-      },
-    ]);
-    expect(hasSpecialHours(cfg, "2026-12-24")).toBe(true);
+describe("hasSpecialHours (ADR-041 V2)", () => {
+  const sh: DateException = {
+    id: "sh1",
+    kind: "different_hours",
+    startsOn: "2026-12-24",
+    endsOn: "2026-12-24",
+    services: { version: 1, services: [] },
+    source: "manual",
+  };
+
+  it("finds different_hours exception with custom services on a date", () => {
+    expect(hasSpecialHours(config({ dateExceptions: [sh] }), "2026-12-24")).toBe(true);
+    expect(hasSpecialHours(config({ dateExceptions: [sh] }), "2026-12-27")).toBe(false);
   });
 
-  it("says no when nothing covers the date", () => {
-    const cfg = config([
-      {
-        id: "sh1",
-        kind: "special_hours",
-        targetKind: "venue",
-        startsOn: "2026-12-24",
-        endsOn: "2026-12-24",
-        payload: { version: 1, services: [] },
-      },
-    ]);
-    expect(hasSpecialHours(cfg, "2026-12-27")).toBe(false);
+  it("ignores pacing-only different_hours exceptions with services: null", () => {
+    const pacingOnly: DateException = {
+      id: "p1",
+      kind: "different_hours",
+      startsOn: "2026-12-24",
+      endsOn: "2026-12-24",
+      services: null,
+      pacingCap: 10,
+      source: "tonight",
+    };
+    expect(hasSpecialHours(config({ dateExceptions: [pacingOnly] }), "2026-12-24")).toBe(false);
   });
 });
 
-describe("findReopenable", () => {
-  const closure = {
+describe("findReopenable (ADR-041 V2)", () => {
+  const closedExc: DateException = {
     id: "c1",
-    kind: "closure",
-    targetKind: "venue",
+    kind: "closed",
     startsOn: "2026-12-24",
     endsOn: "2026-12-26",
+    source: "manual",
   };
   const want = {
     from: "2026-12-24",
@@ -368,53 +422,97 @@ describe("findReopenable", () => {
     serviceId: undefined,
   };
 
-  it("finds the one closure whose scope and span match exactly", () => {
-    const cfg = config([closure]);
-    expect(findReopenable(cfg, want)).toEqual({ rule: closure });
+  it("finds the one closed exception whose scope and span match exactly", () => {
+    expect(findReopenable(config({ dateExceptions: [closedExc] }), want)).toEqual({
+      target: { kind: "exception", exception: closedExc },
+      id: "c1",
+    });
   });
 
   it("refuses when no closed rules are there", () => {
-    const cfg = config([]);
-    expect(findReopenable(cfg, want)).toEqual({
+    expect(findReopenable(config(), want)).toEqual({
       error: expect.stringMatching(/No closure or special hours cover 2026-12-24/),
     });
   });
 
-  it("refuses when a closure covers the dates but not that scope", () => {
-    const cfg = config([{ ...closure, targetKind: "service", venueServiceId: "svc-dinner" }]);
+  it("refuses when a block covers the dates but not that scope", () => {
+    const cfg = config({
+      availabilityBlocks: [
+        {
+          id: "b1",
+          targetKind: "service",
+          venueServiceId: "svc-dinner",
+          startsOn: "2026-12-24",
+          endsOn: "2026-12-26",
+          repeatWeekdays: [],
+          excludedDates: [],
+          window: null,
+          source: "manual",
+        },
+      ],
+    });
     expect(findReopenable(cfg, want)).toEqual({
       error: expect.stringMatching(/not for that scope/),
     });
   });
 
   it("refuses when only part of the span matches", () => {
-    const cfg = config([closure]);
-    expect(findReopenable(cfg, { ...want, to: "2026-12-25" })).toEqual({
+    expect(
+      findReopenable(config({ dateExceptions: [closedExc] }), { ...want, to: "2026-12-25" })
+    ).toEqual({
       error: expect.stringMatching(/runs from 2026-12-24 to 2026-12-26/),
     });
   });
 
   it("refuses when more than one closure shares the scope and span", () => {
-    const cfg = config([closure, { ...closure, id: "c2" }]);
-    expect(findReopenable(cfg, want)).toEqual({
+    expect(
+      findReopenable(config({ dateExceptions: [closedExc, { ...closedExc, id: "c2" }] }), want)
+    ).toEqual({
       error: expect.stringMatching(/can't be told apart/),
     });
   });
 
   it("refuses special hours, which can't be reopened from the chat", () => {
-    const cfg = config([
-      { ...closure, kind: "special_hours", payload: { version: 1, services: [] } },
-    ]);
-    expect(findReopenable(cfg, want)).toEqual({
+    const sh: DateException = {
+      id: "sh1",
+      kind: "different_hours",
+      startsOn: "2026-12-24",
+      endsOn: "2026-12-26",
+      services: { version: 1, services: [] },
+      source: "manual",
+    };
+    expect(findReopenable(config({ dateExceptions: [sh] }), want)).toEqual({
       error: expect.stringMatching(/Special hours can't be removed from the chat/),
     });
   });
 
-  it("refuses a closure that belongs to a repeating series", () => {
-    const cfg = config([{ ...closure, seriesId: "series-1" }]);
-    expect(findReopenable(cfg, want)).toEqual({
-      error: expect.stringMatching(/repeats or belongs to a repeating series/),
+  it("refuses a repeating block", () => {
+    const cfg = config({
+      availabilityBlocks: [
+        {
+          id: "b-rep",
+          targetKind: "venue",
+          startsOn: "2026-12-24",
+          endsOn: "2026-12-26",
+          repeatWeekdays: [4],
+          excludedDates: [],
+          window: null,
+          source: "manual",
+        },
+      ],
     });
+    expect(findReopenable(cfg, want)).toEqual({
+      error: expect.stringMatching(/repeats/),
+    });
+  });
+
+  it("produces stable read tokens that change on mutation", () => {
+    const t1: ClosureTargetV2 = { kind: "exception", exception: closedExc };
+    const t2: ClosureTargetV2 = { kind: "exception", exception: { ...closedExc, staffNote: "x" } };
+    expect(closureReadToken(t1)).toBe(
+      closureReadToken({ kind: "exception", exception: { ...closedExc } })
+    );
+    expect(closureReadToken(t1)).not.toBe(closureReadToken(t2));
   });
 });
 

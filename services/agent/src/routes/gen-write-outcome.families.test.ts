@@ -62,13 +62,23 @@ function expectNothingChanged(result: unknown) {
 }
 
 describe("availability tools", () => {
-  const state = { config: { venueServices: [], dateRules: [] }, version: 3 };
+  const state = {
+    config: {
+      venueServices: [],
+      weeklySchedules: [],
+      weeklyScheduleServices: [],
+      dateExceptions: [],
+      availabilityBlocks: [],
+      availabilityBlockTables: [],
+    },
+    version: 3,
+  };
   const undoable = { id: "change-1", summary: "Paused online booking", at: "2026-01-01T00:00:00Z" };
 
   const tools = (availability: object) =>
     createAvailabilityTools(
       log,
-      asApi({ availability: { getConfig: resolves(state), ...availability } }),
+      asApi({ availability: { getConfigV2: resolves(state), ...availability } }),
       context
     );
   const pause = (availability: object) =>
@@ -117,12 +127,12 @@ describe("availability tools", () => {
   });
 
   it("keeps the wording of a read that failed before any write", async () => {
-    expect(await pause({ getConfig: rejects(timedOut()) })).toEqual({
+    expect(await pause({ getConfigV2: rejects(timedOut()) })).toEqual({
       error: "Couldn't make the change right now. Ask the user to try again shortly.",
       outcome: "not-executed",
       [NOT_EXECUTED]: true,
     });
-    expect(await pause({ getConfig: rejects(problem(404, "No venue.")) })).toEqual({
+    expect(await pause({ getConfigV2: rejects(problem(404, "No venue.")) })).toEqual({
       refused: true,
       error: "No venue. Nothing was changed.",
       outcome: "refused",
@@ -200,21 +210,30 @@ describe("briefing tools", () => {
 describe("closure tools", () => {
   const closure = {
     id: "rule-1",
-    kind: "closure",
-    targetKind: "venue",
+    kind: "closed",
     startsOn: "2099-01-05",
     endsOn: "2099-01-05",
-    window: null,
+    source: "manual",
   };
   const noImpact = { reservations: 0, covers: 0, groups: [] };
 
-  const tools = (availability: object, dateRules: readonly object[] = []) =>
+  const tools = (availability: object, dateExceptions: readonly object[] = []) =>
     createClosureTools(
       log,
       asApi({
         availability: {
-          getConfig: resolves({ config: { venueServices: [], dateRules }, version: 3 }),
-          getClosureImpact: resolves(noImpact),
+          getConfigV2: resolves({
+            config: {
+              venueServices: [],
+              weeklySchedules: [],
+              weeklyScheduleServices: [],
+              dateExceptions,
+              availabilityBlocks: [],
+              availabilityBlockTables: [],
+            },
+            version: 3,
+          }),
+          getClosureImpactV2: resolves(noImpact),
           listClosures: resolves([]),
           ...availability,
         },
@@ -239,11 +258,11 @@ describe("closure tools", () => {
   }
 
   it("types a closure or reopen that went through as saved", async () => {
-    expect(await close({ createClosure: resolves({}) })).toMatchObject({
+    expect(await close({ createClosureV2: resolves({}) })).toMatchObject({
       saved: true,
       outcome: "saved",
     });
-    expect(await reopen({ reopenClosure: resolves({}) })).toMatchObject({
+    expect(await reopen({ reopenClosureV2: resolves({}) })).toMatchObject({
       reopened: true,
       outcome: "saved",
     });
@@ -251,8 +270,8 @@ describe("closure tools", () => {
 
   it("types a write the server never answered as unsure", async () => {
     const unsure = { unsure: true, outcome: "unsure" };
-    const closed = await close({ createClosure: rejects(timedOut()) });
-    const reopened = await reopen({ reopenClosure: rejects(timedOut()) });
+    const closed = await close({ createClosureV2: rejects(timedOut()) });
+    const reopened = await reopen({ reopenClosureV2: rejects(timedOut()) });
 
     for (const result of [closed, reopened]) {
       expect(result).toMatchObject(unsure);
@@ -261,7 +280,7 @@ describe("closure tools", () => {
   });
 
   it("types a refused write as refused", async () => {
-    const result = await close({ createClosure: rejects(problem(409, "Nope.")) });
+    const result = await close({ createClosureV2: rejects(problem(409, "Nope.")) });
 
     expect(result).toEqual({
       refused: true,
@@ -272,7 +291,7 @@ describe("closure tools", () => {
 
   it("releases a reopen the server answered with a version conflict", async () => {
     const result = await reopen({
-      reopenClosure: rejects(problem(409, "Stale.", { code: "version-conflict" })),
+      reopenClosureV2: rejects(problem(409, "Stale.", { code: "version-conflict" })),
     });
 
     expect(result).toMatchObject({ changed: true, outcome: "refused", [NOT_EXECUTED]: true });
@@ -281,7 +300,7 @@ describe("closure tools", () => {
   it("types an answer given without writing as not-executed", async () => {
     const affected = { reservations: 1, covers: 2, groups: [{ date: "2099-01-05" }] };
 
-    expect(await close({ getClosureImpact: resolves(affected) })).toMatchObject({
+    expect(await close({ getClosureImpactV2: resolves(affected) })).toMatchObject({
       needsDecisions: true,
       outcome: "not-executed",
       [NOT_EXECUTED]: true,
@@ -289,8 +308,8 @@ describe("closure tools", () => {
   });
 
   it("types a check or read that failed before the write as nothing changed", async () => {
-    const createClosure = vi.fn();
-    const reopenClosure = vi.fn();
+    const createClosureV2 = vi.fn();
+    const reopenClosureV2 = vi.fn();
     const down = rejects(timedOut());
     const special = {
       date: "2099-01-05",
@@ -308,15 +327,15 @@ describe("closure tools", () => {
     };
 
     const results = [
-      await close({ getClosureImpact: down, createClosure }),
-      await close({ getConfig: down, createClosure }),
-      await run(tools({ getConfig: down, createClosure }), "set_special_hours", special),
-      await run(tools({ getConfig: down, reopenClosure }), "reopen_closure", reopenInput),
+      await close({ getClosureImpactV2: down, createClosureV2 }),
+      await close({ getConfigV2: down, createClosureV2 }),
+      await run(tools({ getConfigV2: down, createClosureV2 }), "set_special_hours", special),
+      await run(tools({ getConfigV2: down, reopenClosureV2 }), "reopen_closure", reopenInput),
     ];
 
     for (const result of results) expectNothingChanged(result);
-    expect(createClosure).not.toHaveBeenCalled();
-    expect(reopenClosure).not.toHaveBeenCalled();
+    expect(createClosureV2).not.toHaveBeenCalled();
+    expect(reopenClosureV2).not.toHaveBeenCalled();
   });
 });
 
@@ -484,31 +503,45 @@ describe("menu structure tools", () => {
 describe("pause tools", () => {
   const online = {
     id: "rule-1",
-    kind: "closure",
-    targetKind: "booking",
-    bookingTypes: ["online"],
-    origin: "pause",
+    targetKind: "channel",
+    channels: ["online"],
+    source: "pause",
     startsOn: "2026-01-01",
     endsOn: null,
+    repeatWeekdays: [],
+    excludedDates: [],
     window: null,
   };
   const tablePause = {
     id: "rule-2",
-    kind: "closure",
-    targetKind: "tables",
+    targetKind: "table",
     tableIds: ["t1"],
+    source: "pause",
     startsOn: "2026-01-01",
     endsOn: null,
+    repeatWeekdays: [],
+    excludedDates: [],
     window: null,
   };
-  const config = (...dateRules: object[]) => resolves({ config: { dateRules }, version: 3 });
+  const config = (...availabilityBlocks: object[]) =>
+    resolves({
+      config: {
+        venueServices: [],
+        weeklySchedules: [],
+        weeklyScheduleServices: [],
+        dateExceptions: [],
+        availabilityBlocks,
+        availabilityBlockTables: [],
+      },
+      version: 3,
+    });
   const tools = (availability: object) =>
     createPauseTools(
       log,
       asApi({
         availability: {
-          getConfig: config(),
-          getClosureImpact: resolves({ reservations: 0, covers: 0, groups: [] }),
+          getConfigV2: config(),
+          getClosureImpactV2: resolves({ reservations: 0, covers: 0, groups: [] }),
           ...availability,
         },
         tables: { list: resolves({ data: [{ id: "t1", tableNumber: "12" }] }) },
@@ -516,23 +549,25 @@ describe("pause tools", () => {
       context
     );
   const writes = [
-    ["pause_online_booking", { until: "until reopened" }, "createClosure", config()],
-    ["resume_online_booking", {}, "reopenClosure", config(online)],
-    ["pause_tables", { tables: ["12"], until: "until reopened" }, "createClosure", config()],
-    ["resume_tables", { tables: ["12"] }, "reopenClosure", config(tablePause)],
+    ["pause_online_booking", { until: "until reopened" }, "createClosureV2", config()],
+    ["resume_online_booking", {}, "reopenClosureV2", config(online)],
+    ["pause_tables", { tables: ["12"], until: "until reopened" }, "createClosureV2", config()],
+    ["resume_tables", { tables: ["12"] }, "reopenClosureV2", config(tablePause)],
   ] as const;
 
   it.each(writes)(
     "types %s as saved, refused or unsure",
-    async (name, input, method, getConfig) => {
-      await expectSentOutcomes((write) => run(tools({ getConfig, [method]: write }), name, input));
+    async (name, input, method, getConfigV2) => {
+      await expectSentOutcomes((write) =>
+        run(tools({ getConfigV2, [method]: write }), name, input)
+      );
     }
   );
 
   it.each(writes)("types %s's failed read as nothing changed", async (name, input, method) => {
     const write = vi.fn();
     const result = await run(
-      tools({ getConfig: rejects(timedOut()), [method]: write }),
+      tools({ getConfigV2: rejects(timedOut()), [method]: write }),
       name,
       input
     );
@@ -542,44 +577,45 @@ describe("pause tools", () => {
   });
 
   it("types a table pause's failed booking check as nothing changed", async () => {
-    const createClosure = vi.fn();
+    const createClosureV2 = vi.fn();
     const result = await run(
-      tools({ getClosureImpact: rejects(timedOut()), createClosure }),
+      tools({ getClosureImpactV2: rejects(timedOut()), createClosureV2 }),
       "pause_tables",
       { tables: ["12"], until: "until reopened" }
     );
 
     expectNothingChanged(result);
-    expect(createClosure).not.toHaveBeenCalled();
+    expect(createClosureV2).not.toHaveBeenCalled();
   });
 });
 
 describe("schedule tools", () => {
   const row = {
-    scheduleId: "sch-1",
+    id: "wss-1",
+    weeklyScheduleId: "sch-1",
     venueServiceId: "dinner",
+    weekday: 1,
     opensAt: 1020,
     lastSeatingAt: 1260,
     closesAt: 1320,
-    weekdays: [],
-    dayHours: { version: 1, sets: [] },
-    seating: {},
+    seating: { version: 1, interval: 15 },
     bookingTypes: [],
   };
   const config = {
     venueServices: [{ id: "dinner", name: "Dinner" }],
-    schedules: [{ id: "sch-1", isRegular: true }],
-    scheduleServices: [row],
-    assignments: [],
-    dateRules: [],
+    weeklySchedules: [{ id: "sch-1", name: "Default", isDefault: true }],
+    weeklyScheduleServices: [row],
+    dateExceptions: [],
+    availabilityBlocks: [],
+    availabilityBlockTables: [],
   };
   const tools = (availability: object) =>
     createScheduleTools(
       log,
       asApi({
         availability: {
-          getConfig: resolves({ config, version: 3 }),
-          getClosureImpact: resolves({ reservations: 0, covers: 0, groups: [] }),
+          getConfigV2: resolves({ config, version: 3 }),
+          getClosureImpactV2: resolves({ reservations: 0, covers: 0, groups: [] }),
           ...availability,
         },
       }),
@@ -593,8 +629,8 @@ describe("schedule tools", () => {
     to: "2099-01-31",
   };
   const writes: readonly WriteCase[] = [
-    ["close_repeating_days", closeMondays, "createClosure"],
-    ["set_regular_hours", hours, "saveConfig"],
+    ["close_repeating_days", closeMondays, "createClosureV2"],
+    ["set_regular_hours", hours, "saveConfigV2"],
   ];
 
   it.each(writes)("types %s as saved, refused or unsure", async (name, input, method) => {
@@ -603,7 +639,7 @@ describe("schedule tools", () => {
 
   it("keeps the hours wording for a save the server never answered", async () => {
     const result = await run(
-      tools({ saveConfig: rejects(timedOut()) }),
+      tools({ saveConfigV2: rejects(timedOut()) }),
       "set_regular_hours",
       hours
     );
@@ -619,7 +655,7 @@ describe("schedule tools", () => {
   it.each(writes)("types %s's failed read as nothing changed", async (name, input, method) => {
     const write = vi.fn();
     const result = await run(
-      tools({ getConfig: rejects(timedOut()), [method]: write }),
+      tools({ getConfigV2: rejects(timedOut()), [method]: write }),
       name,
       input
     );
@@ -629,15 +665,15 @@ describe("schedule tools", () => {
   });
 
   it("types a repeating closure's failed booking check as nothing changed", async () => {
-    const createClosure = vi.fn();
+    const createClosureV2 = vi.fn();
     const result = await run(
-      tools({ getClosureImpact: rejects(timedOut()), createClosure }),
+      tools({ getClosureImpactV2: rejects(timedOut()), createClosureV2 }),
       "close_repeating_days",
       closeMondays
     );
 
     expectNothingChanged(result);
-    expect(createClosure).not.toHaveBeenCalled();
+    expect(createClosureV2).not.toHaveBeenCalled();
   });
 });
 
