@@ -10,7 +10,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { useMotionPreset } from "../../providers/useMotionPreset";
+import { useMotionPreset, useStaticReducedMotion } from "../../providers/useMotionPreset";
 import { useReturnFocus } from "../../hooks/useReturnFocus";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
 import { useEscapeKey } from "../../hooks/useEscapeKey";
@@ -84,6 +84,7 @@ export const Dialog = forwardRef<HTMLDivElement, DialogProps>(
     const { messages } = useRialtoLocale();
     const motionPreset = useMotionPreset();
     const shouldReduceMotion = motionPreset.reduced;
+    const useStatic = useStaticReducedMotion(shouldReduceMotion);
     const panelRef = useRef<HTMLDivElement>(null);
     const bodyRef = useRef<HTMLDivElement>(null);
     const titleId = useId();
@@ -126,15 +127,81 @@ export const Dialog = forwardRef<HTMLDivElement, DialogProps>(
       };
     }, [open, messages.scrollableContent]);
 
-    const motionProps = shouldReduceMotion
-      ? {}
-      : {
-          initial: { opacity: 0, y: 12, scale: 0.97 },
-          animate: { opacity: 1, y: 0, scale: 1 },
-          exit: { opacity: 0, y: 8, scale: 0.98 },
-        };
+    const attachPanelRef = (node: HTMLDivElement | null) => {
+      (panelRef as React.MutableRefObject<HTMLDivElement | null>).current = node;
+      if (typeof ref === "function") ref(node);
+      else if (ref) ref.current = node;
+    };
 
-    const dialog = (
+    const panelContent = (
+      <>
+        <div className={styles.header}>
+          {title && (
+            <Heading level={2} size={6} id={titleId} className={styles.title}>
+              {title}
+            </Heading>
+          )}
+          <button
+            type="button"
+            className={styles.close}
+            onClick={onClose}
+            aria-label={messages.closeDialog}
+            data-focus-trap-skip-initial="true"
+          >
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 14 14"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+              aria-hidden="true"
+            >
+              <path d="M1 1l12 12M13 1L1 13" />
+            </svg>
+          </button>
+        </div>
+        {/* The description lives in the scroller so a long one scrolls instead of
+            pushing the footer off-screen; aria-describedby still resolves by id.
+            The body is never the initial focus. */}
+        <div ref={bodyRef} className={styles.body} data-focus-trap-skip-initial="true">
+          {description && (
+            <p id={descriptionId} className={styles.description}>
+              {description}
+            </p>
+          )}
+          <DialogLayerContext.Provider value={layer}>{children}</DialogLayerContext.Provider>
+        </div>
+        {footer && <div className={styles.footer}>{footer}</div>}
+      </>
+    );
+
+    const dialog = useStatic ? (
+      open ? (
+        <div
+          ref={attachLayer}
+          role="presentation"
+          className={styles.overlay}
+          data-rialto-dialog-overlay=""
+          onClick={(e) => {
+            if (e.target === e.currentTarget) onClose();
+          }}
+        >
+          <div
+            ref={attachPanelRef}
+            className={cn(styles.panel, className)}
+            role={role}
+            aria-modal
+            aria-labelledby={title ? titleId : undefined}
+            aria-label={title ? undefined : messages.dialog}
+            aria-describedby={description ? descriptionId : undefined}
+          >
+            {panelContent}
+          </div>
+        </div>
+      ) : null
+    ) : (
       <AnimatePresence>
         {open && (
           <motion.div
@@ -154,11 +221,7 @@ export const Dialog = forwardRef<HTMLDivElement, DialogProps>(
             }}
           >
             <motion.div
-              ref={(node) => {
-                (panelRef as React.MutableRefObject<HTMLDivElement | null>).current = node;
-                if (typeof ref === "function") ref(node);
-                else if (ref) ref.current = node;
-              }}
+              ref={attachPanelRef}
               className={cn(styles.panel, className)}
               role={role}
               aria-modal
@@ -166,47 +229,11 @@ export const Dialog = forwardRef<HTMLDivElement, DialogProps>(
               aria-label={title ? undefined : messages.dialog}
               aria-describedby={description ? descriptionId : undefined}
               transition={motionPreset.springGentle}
-              {...motionProps}
+              initial={shouldReduceMotion ? undefined : { opacity: 0, y: 12, scale: 0.97 }}
+              animate={shouldReduceMotion ? undefined : { opacity: 1, y: 0, scale: 1 }}
+              exit={shouldReduceMotion ? undefined : { opacity: 0, y: 8, scale: 0.98 }}
             >
-              <div className={styles.header}>
-                {title && (
-                  <Heading level={2} size={6} id={titleId} className={styles.title}>
-                    {title}
-                  </Heading>
-                )}
-                <button
-                  type="button"
-                  className={styles.close}
-                  onClick={onClose}
-                  aria-label={messages.closeDialog}
-                  data-focus-trap-skip-initial="true"
-                >
-                  <svg
-                    width="14"
-                    height="14"
-                    viewBox="0 0 14 14"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.5"
-                    strokeLinecap="round"
-                    aria-hidden="true"
-                  >
-                    <path d="M1 1l12 12M13 1L1 13" />
-                  </svg>
-                </button>
-              </div>
-              {/* The description lives in the scroller so a long one scrolls instead of
-                  pushing the footer off-screen; aria-describedby still resolves by id.
-                  The body is never the initial focus. */}
-              <div ref={bodyRef} className={styles.body} data-focus-trap-skip-initial="true">
-                {description && (
-                  <p id={descriptionId} className={styles.description}>
-                    {description}
-                  </p>
-                )}
-                <DialogLayerContext.Provider value={layer}>{children}</DialogLayerContext.Provider>
-              </div>
-              {footer && <div className={styles.footer}>{footer}</div>}
+              {panelContent}
             </motion.div>
           </motion.div>
         )}

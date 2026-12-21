@@ -1,6 +1,6 @@
 import { forwardRef, useState, type MouseEvent, type ReactNode } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { useMotionPreset } from "../../providers/useMotionPreset";
+import { useMotionPreset, useStaticReducedMotion } from "../../providers/useMotionPreset";
 import { cn } from "../../utils/class-composer";
 import { focusAfterRemoval } from "../../utils/focus-after-removal";
 import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
@@ -109,6 +109,7 @@ export const Alert = forwardRef<HTMLDivElement, AlertProps>(
     const { messages } = useRialtoLocale();
     const [visible, setVisible] = useState(true);
     const { precision, reduced: shouldReduceMotion } = useMotionPreset();
+    const useStatic = useStaticReducedMotion(shouldReduceMotion);
     // An error demands the reader's acknowledgement or a fix — letting it be
     // dismissed away loses that signal, so the variant wins over the prop.
     const canDismiss = dismissible && variant !== "error";
@@ -121,6 +122,47 @@ export const Alert = forwardRef<HTMLDivElement, AlertProps>(
     }
 
     const role = variant === "error" || variant === "warning" ? "alert" : "status";
+    const alertContent = (
+      <>
+        <div className={styles.icon}>{icons[variant]}</div>
+
+        <div className={styles.body}>
+          {title && <p className={styles.title}>{title}</p>}
+          <div className={styles.description}>{children}</div>
+          {actions && <div className={styles.actions}>{actions}</div>}
+        </div>
+
+        {canDismiss && (
+          <button
+            type="button"
+            className={styles.close}
+            onClick={handleDismiss}
+            aria-label={messages.dismiss}
+          >
+            <svg
+              width="10"
+              height="10"
+              viewBox="0 0 10 10"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+              aria-hidden="true"
+            >
+              <path d="M1 1l8 8M9 1l-8 8" />
+            </svg>
+          </button>
+        )}
+      </>
+    );
+
+    if (useStatic) {
+      return visible ? (
+        <div ref={ref} className={cn(styles.alert, styles[variant], className)} role={role}>
+          {alertContent}
+        </div>
+      ) : null;
+    }
 
     return (
       <AnimatePresence>
@@ -134,35 +176,7 @@ export const Alert = forwardRef<HTMLDivElement, AlertProps>(
             exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -8 }}
             transition={precision}
           >
-            <div className={styles.icon}>{icons[variant]}</div>
-
-            <div className={styles.body}>
-              {title && <p className={styles.title}>{title}</p>}
-              <div className={styles.description}>{children}</div>
-              {actions && <div className={styles.actions}>{actions}</div>}
-            </div>
-
-            {canDismiss && (
-              <button
-                type="button"
-                className={styles.close}
-                onClick={handleDismiss}
-                aria-label={messages.dismiss}
-              >
-                <svg
-                  width="10"
-                  height="10"
-                  viewBox="0 0 10 10"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                  strokeLinecap="round"
-                  aria-hidden="true"
-                >
-                  <path d="M1 1l8 8M9 1l-8 8" />
-                </svg>
-              </button>
-            )}
+            {alertContent}
           </motion.div>
         )}
       </AnimatePresence>
