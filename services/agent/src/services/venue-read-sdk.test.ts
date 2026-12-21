@@ -223,8 +223,9 @@ describe("venue-read-sdk", () => {
     expect(waitlist[0]).toMatchObject({ guestName: "Bob Walkin", partySize: 2 });
   });
 
-  it("rejects cross-venue guest/reservation reads with RFC 7807 404 Problem Details", async () => {
-    const sdk = createVenueReadSdk({ api: mockApi(), venueId: "venue_1" });
+  it("rejects cross-venue guest/reservation/deposit reads with RFC 7807 404 Problem Details", async () => {
+    const api = mockApi();
+    const sdk = createVenueReadSdk({ api, venueId: "venue_1" });
 
     await expect(sdk.venue.guests.get("other_venue_guest")).rejects.toMatchObject({
       name: "VenueReadSdkError",
@@ -234,6 +235,15 @@ describe("venue-read-sdk", () => {
       name: "VenueReadSdkError",
       problemDetails: expect.objectContaining({ status: 404 }),
     });
+    await expect(sdk.venue.deposits.getStatus("other_venue_res")).rejects.toMatchObject({
+      name: "VenueReadSdkError",
+      problemDetails: expect.objectContaining({ status: 404 }),
+    });
+    expect(api.deposits.getStatusByReservation).not.toHaveBeenCalled();
+
+    const deposit = await sdk.venue.deposits.getStatus("res_1");
+    expect(deposit).toEqual({ status: "held", amountCents: 5000, currency: "USD" });
+    expect(api.deposits.getStatusByReservation).toHaveBeenCalledWith("res_1");
   });
 
   it("enforces the max 6 subrequests limit with an RFC 7807 error", async () => {

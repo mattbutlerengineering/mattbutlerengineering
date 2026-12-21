@@ -14,7 +14,7 @@
  */
 import { createProblemDetails, type ProblemDetails } from "@mbe/types";
 import { UNTRUSTED_NOTICE, mcpResult } from "../lib/mcp-result.js";
-import { todayIn, type ApiClient } from "../routes/gen-tool-support.js";
+import { todayIn, type ApiClient } from "../lib/gen-tool-helpers.js";
 
 export const DEFAULT_MAX_SUBREQUESTS = 6;
 export const MAX_CODE_MODE_OUTPUT_BYTES = 16 * 1024;
@@ -360,6 +360,8 @@ export function createVenueReadSdk(options: VenueReadSdkOptions): CreatedVenueRe
             createProblemDetails(400, "Bad Request", "reservationId is required.")
           );
         }
+        const reservation = await callUpstream(() => api.reservations.get(id));
+        if (reservation.venueId !== venueId) throw notFound("Reservation");
         return callUpstream(() => api.deposits.getStatusByReservation(id));
       },
     },

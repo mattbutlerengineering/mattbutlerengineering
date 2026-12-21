@@ -224,4 +224,45 @@ describe("QuickJsSandboxRunner", () => {
     const ok = await runner.run("return 'alive';");
     expect(ok).toEqual(expect.objectContaining({ ok: true, value: "alive" }));
   });
+
+  it("discards a poisoned WASM module after an unexpected trap and recovers cleanly", async () => {
+    let calls = 0;
+    const trapRunner = new QuickJsSandboxRunner({
+      maxConcurrent: 1,
+      poolInjectedModules: true,
+      loadModule: async () => {
+        calls += 1;
+        const attempt = calls;
+        if (attempt === 1) {
+          return {
+            newRuntime: () => {
+              const RuntimeError = (
+                globalThis as { WebAssembly?: { RuntimeError?: ErrorConstructor } }
+              ).WebAssembly?.RuntimeError;
+              throw RuntimeError
+                ? new RuntimeError("memory access out of bounds")
+                : new Error("RuntimeError: memory access out of bounds");
+            },
+          } as never;
+        }
+        const { getQuickJS } = await import("quickjs-emscripten");
+        return getQuickJS();
+      },
+    });
+
+    const first = await trapRunner.run("return 1;");
+    expect(first.ok).toBe(false);
+    expect(first.error?.code).toBe("runtime_error");
+
+    const second = await trapRunner.run("return 42;");
+    expect(second.ok).toBe(true);
+    expect(second.value).toBe(42);
+    expect(calls).toBe(2);
+
+    // Healthy pooled module is reused on subsequent calls.
+    const third = await trapRunner.run("return 99;");
+    expect(third.ok).toBe(true);
+    expect(third.value).toBe(99);
+    expect(calls).toBe(2);
+  });
 });

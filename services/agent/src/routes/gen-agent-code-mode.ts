@@ -26,7 +26,7 @@ export function isCodeModeEnabled(env: NodeJS.ProcessEnv = process.env): boolean
   return env.BOT_CODE_MODE_ENABLED === "true";
 }
 
-export const CODE_MODE_TOOL_DESCRIPTION = [
+const CODE_MODE_TOOL_DESCRIPTION = [
   "Run a read-only JavaScript query inside an isolated QuickJS WASM sandbox to join/filter venue data in a single turn (bookings, tables, waitlist, guests, briefing, deposits, menus, availability, insights).",
   "Write an async function body ending with `return <json-value>;`. Use Promise.all for parallel calls. Zero writes, network, or Node globals exist.",
   "",
@@ -101,7 +101,6 @@ export function createCodeModeTool(options: CreateCodeModeToolOptions): ToolSet 
           );
           return {
             ok: false,
-            error: result.error?.message ?? "Query failed.",
             errorCode: result.error?.code ?? "runtime_error",
             subrequests: sdk.subrequestCount(),
             durationMs: result.durationMs,

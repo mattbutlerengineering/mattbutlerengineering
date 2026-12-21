@@ -23,7 +23,7 @@ import {
 } from "quickjs-emscripten";
 
 export const DEFAULT_SANDBOX_MEMORY_LIMIT_BYTES = 16 * 1024 * 1024;
-export const DEFAULT_SANDBOX_STACK_LIMIT_BYTES = 1024 * 1024;
+const DEFAULT_SANDBOX_STACK_LIMIT_BYTES = 1024 * 1024;
 export const DEFAULT_SANDBOX_TIMEOUT_MS = 1_000;
 export const DEFAULT_MAX_CONCURRENT_SANDBOXES = 3;
 const WASM_PAGE_BYTES = 64 * 1024;
@@ -68,6 +68,8 @@ export interface QuickJsSandboxRunnerOptions {
   readonly memoryLimitBytes?: number | undefined;
   readonly timeoutMs?: number | undefined;
   readonly loadModule?: (() => Promise<QuickJSWASMModule>) | undefined;
+  /** Test seam: pool modules returned by `loadModule` to verify poison eviction. */
+  readonly poolInjectedModules?: boolean | undefined;
 }
 
 class Semaphore {
@@ -110,6 +112,19 @@ function formatThrownError(value: unknown): string {
     }
   }
   return String(value);
+}
+
+function isPoisonedTrapError(err: unknown): boolean {
+  if (typeof err === "object" && err !== null) {
+    const wasmRuntimeError = (
+      globalThis as { WebAssembly?: { RuntimeError?: abstract new (...args: never[]) => object } }
+    ).WebAssembly?.RuntimeError;
+    if (typeof wasmRuntimeError === "function" && err instanceof wasmRuntimeError) {
+      return true;
+    }
+  }
+  const message = formatThrownError(err);
+  return /Aborted\(|memory access out of bounds|\bunreachable\b|RuntimeError/i.test(message);
 }
 
 function classifySandboxError(
@@ -413,6 +428,7 @@ export class QuickJsSandboxRunner implements CodeSandboxRunner {
   private readonly defaultTimeoutMs: number;
   private readonly loadModule:
     ((memoryLimitBytes: number) => Promise<QuickJSWASMModule>) | undefined;
+  private readonly poolInjectedModules: boolean;
   private readonly idleModules = new Map<number, QuickJSWASMModule[]>();
 
   constructor(options: QuickJsSandboxRunnerOptions = {}) {
@@ -420,20 +436,24 @@ export class QuickJsSandboxRunner implements CodeSandboxRunner {
     this.defaultMemoryLimitBytes = options.memoryLimitBytes ?? DEFAULT_SANDBOX_MEMORY_LIMIT_BYTES;
     this.defaultTimeoutMs = options.timeoutMs ?? DEFAULT_SANDBOX_TIMEOUT_MS;
     this.loadModule = options.loadModule ? () => options.loadModule!() : undefined;
+    this.poolInjectedModules = options.poolInjectedModules === true;
   }
 
   private async acquireModule(memoryLimitBytes: number): Promise<{
     readonly module: QuickJSWASMModule;
     readonly poolKey: number | null;
   }> {
-    if (this.loadModule) {
+    if (this.loadModule && !this.poolInjectedModules) {
       return { module: await this.loadModule(memoryLimitBytes), poolKey: null };
     }
     const maxPages = Math.max(MIN_WASM_PAGES, Math.ceil(memoryLimitBytes / WASM_PAGE_BYTES));
     const bucket = this.idleModules.get(maxPages);
     const existing = bucket?.pop();
     if (existing) return { module: existing, poolKey: maxPages };
-    return { module: await createBoundedQuickJsModule(memoryLimitBytes), poolKey: maxPages };
+    const module = this.loadModule
+      ? await this.loadModule(memoryLimitBytes)
+      : await createBoundedQuickJsModule(memoryLimitBytes);
+    return { module, poolKey: maxPages };
   }
 
   private releaseModule(module: QuickJSWASMModule, poolKey: number | null): void {
@@ -463,6 +483,7 @@ export class QuickJsSandboxRunner implements CodeSandboxRunner {
     await this.semaphore.acquire();
     let quickJs: QuickJSWASMModule | undefined;
     let poolKey: number | null = null;
+    let poisoned = false;
     let runtime: QuickJSRuntime | undefined;
     let ctx: QuickJSContext | undefined;
     let jsonParseFn: QuickJSHandle | undefined;
@@ -605,6 +626,7 @@ export class QuickJsSandboxRunner implements CodeSandboxRunner {
         await waitForPumpEvent(pump, remainingMs, signal);
       }
     } catch (err) {
+      if (isPoisonedTrapError(err)) poisoned = true;
       return {
         ok: false,
         error: classifySandboxError(err, false, Boolean(signal?.aborted), false),
@@ -614,15 +636,23 @@ export class QuickJsSandboxRunner implements CodeSandboxRunner {
       pump.disposed = true;
       pump.wake = null;
       pump.settled.length = 0;
-      for (const deferred of pump.activeDeferreds) {
-        if (deferred.alive) deferred.dispose();
+      try {
+        for (const deferred of pump.activeDeferreds) {
+          if (deferred.alive) deferred.dispose();
+        }
+        pump.activeDeferreds.clear();
+        safeDispose(promiseHandle);
+        safeDispose(jsonParseFn);
+        if (ctx && ctx.alive) ctx.dispose();
+        if (runtime && runtime.alive) runtime.dispose();
+      } catch (disposeErr) {
+        // Any trap/assertion failure during teardown means this WASM module must not be reused.
+        poisoned = true;
+        if (isPoisonedTrapError(disposeErr)) {
+          pump.activeDeferreds.clear();
+        }
       }
-      pump.activeDeferreds.clear();
-      safeDispose(promiseHandle);
-      safeDispose(jsonParseFn);
-      if (ctx && ctx.alive) ctx.dispose();
-      if (runtime && runtime.alive) runtime.dispose();
-      if (quickJs) this.releaseModule(quickJs, poolKey);
+      if (quickJs && !poisoned) this.releaseModule(quickJs, poolKey);
       this.semaphore.release();
     }
   }
