@@ -392,6 +392,8 @@ jobs:
               echo "Deployment succeeded on attempt $attempt"
               exit 0
             fi
+            printf '%s\n' "$DEPLOY_OUTPUT" > /tmp/do-deploy-output.txt
+            node scripts/diagnose-do-deployment.mjs --app-id "$APP_ID" --output-file /tmp/do-deploy-output.txt || true
             if [ "$attempt" -lt "$MAX_ATTEMPTS" ]; then
               echo "::warning::Deployment attempt $attempt failed; retrying after backoff. doctl output: $(echo "$DEPLOY_OUTPUT" | tail -5 | tr '\n' ' ')"
               sleep $((attempt * 60 < 240 ? attempt * 60 : 240))

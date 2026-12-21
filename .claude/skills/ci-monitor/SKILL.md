@@ -50,8 +50,10 @@ gh run view <databaseId> --log-failed 2>&1 | head -200
 #### 2a: Check for Existing Fix
 
 ```bash
-gh issue list --label "ci-fix" --state open --search "<error keyword>" --json number,title
-gh pr list --state open --label "ci-fix" --json number,title,headRefName
+gh api "search/issues?q=repo:mattbutlerengineering/mattbutlerengineering+is:issue+is:open+label:ci-fix+<error+keyword>&per_page=100" \
+  --jq '[.items[] | {number, title}]'
+gh api "repos/mattbutlerengineering/mattbutlerengineering/pulls?state=open&per_page=100" \
+  --jq '[.[] | select(any(.labels[]; .name == "ci-fix")) | {number, title, headRefName: .head.ref}]'
 ```
 
 If an open `ci-fix` issue **or** an open fix PR already exists for this failure, **skip it** — it is already being tracked.
@@ -164,7 +166,7 @@ If `CONSECUTIVE_FAILURES >= MAX_CONSECUTIVE_FAILURES`: stop and report the circu
 # Gather review inputs
 DIFF=$(gh pr diff <PR_NUMBER>)
 CHANGED_FILES=$(gh pr diff <PR_NUMBER> --name-only)
-PR_TITLE=$(gh pr view <PR_NUMBER> --json title --jq .title)
+PR_TITLE=$(gh api repos/mattbutlerengineering/mattbutlerengineering/pulls/<PR_NUMBER> --jq .title)
 ```
 
 Dispatch the Reviewer (per the [Reviewer Contract](../../../docs/agents/reviewer-contract.md)):
@@ -175,7 +177,7 @@ Dispatch the Reviewer (per the [Reviewer Contract](../../../docs/agents/reviewer
 
 **On Reviewer `"pass"` (score ≥ 7):**
 
-Record the reviewed head SHA (`HEAD_SHA=$(gh pr view <PR_NUMBER> --json headRefOid --jq .headRefOid)`). First post the verdict on the PR, since the guard refuses an unreviewed fix PR (#11232):
+Record the reviewed head SHA (`HEAD_SHA=$(gh api repos/mattbutlerengineering/mattbutlerengineering/pulls/<PR_NUMBER> --jq .head.sha)`). First post the verdict on the PR, since the guard refuses an unreviewed fix PR (#11232):
 
 ```bash
 gh pr comment <PR_NUMBER> --body "reviewer-verdict: pass (score <N>, threshold 7) at <head SHA>"
@@ -240,7 +242,8 @@ gh issue create \
 ### Step 3: Check Open PR Health
 
 ```bash
-gh pr list --state open --json number,title,headRefName --limit 10
+gh api "repos/mattbutlerengineering/mattbutlerengineering/pulls?state=open&per_page=10" \
+  --jq '[.[] | {number, title, headRefName: .head.ref}]'
 ```
 
 For each open PR:

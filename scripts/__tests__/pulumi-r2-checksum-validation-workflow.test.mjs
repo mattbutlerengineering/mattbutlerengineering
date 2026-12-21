@@ -124,3 +124,26 @@ describe("pulumi-r2-checksum-validation.yml Pulumi CLI version assertion", () =>
     }
   });
 });
+
+describe("pulumi-r2-checksum-validation.yml default version and verdict (#24219)", () => {
+  it("defaults inputs.pulumi_version to 3.257.0 (fixing pulumi/pulumi#24219)", () => {
+    const start = WORKFLOW.indexOf("      pulumi_version:");
+    expect(start).toBeGreaterThan(-1);
+    const block = WORKFLOW.slice(start, WORKFLOW.indexOf("      scratch_bucket:"));
+    expect(block.match(/^\s*default:\s*"([^"]+)"\s*$/m)?.[1]).toBe("3.257.0");
+  });
+
+  it("treats both arms passing as a confirmed upstream fix and passes pulumi_version via env", () => {
+    const reportBlock = WORKFLOW.slice(WORKFLOW.indexOf("  report:"));
+    const runIdx = reportBlock.indexOf("run: |");
+    expect(runIdx).toBeGreaterThan(-1);
+    expect(reportBlock.slice(0, runIdx)).toContain(
+      "PULUMI_VERSION_INPUT: ${{ inputs.pulumi_version }}"
+    );
+    const runBlock = reportBlock.slice(runIdx);
+    expect(runBlock).not.toContain("${{");
+    expect(runBlock).toContain('"$WITH_OUTCOME" = "pass" ] && [ "$WITHOUT_OUTCOME" = "pass"');
+    expect(runBlock).toContain("pulumi/pulumi#24292");
+    expect(runBlock).not.toMatch(/inconclusive/i);
+  });
+});
