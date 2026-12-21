@@ -1219,8 +1219,9 @@ describe("Venue Routes", () => {
     });
 
     describe("POST /v1/venues — first-venue bootstrap (ADR-020 third case)", () => {
-      const bootstrapEnv = (originalEnv: NodeJS.ProcessEnv) => ({
-        ...originalEnv,
+      const originalEnv = process.env;
+      const bootstrapEnv = (base: NodeJS.ProcessEnv) => ({
+        ...base,
         AUTH_AUTHORITY: "https://test.auth0.com",
         AUTH_AUDIENCE: "https://api.example.com",
       });
@@ -1232,14 +1233,37 @@ describe("Venue Routes", () => {
         ianaTimezone: "America/Los_Angeles",
       };
 
-      it("lets a NON-ADMIN holding no venue membership create their first venue", async () => {
-        const originalEnv = process.env;
+      let scopedApp: FastifyInstance;
+      let activeHasAny: HasAnyVenueMembership = async () => false;
+      let activeHasManaging: HasAnyVenueMembership = async () => false;
+      let activeVenueLookup: VenueMembershipLookup = async () => false;
+
+      beforeAll(async () => {
         process.env = bootstrapEnv(originalEnv);
-        // 14 earlier tests queue mockResolvedValueOnce values; clearAllMocks does
-        // not drain that queue, so an unconsumed one would authenticate this
-        // request as somebody else. The jose factory is a bare vi.fn(), so
-        // resetting loses no default implementation.
+        scopedApp = await buildApp({
+          logger: false,
+          hasAnyVenueMembership: (sub) => activeHasAny(sub),
+          hasManagingVenueMembership: (sub) => activeHasManaging(sub),
+          venueMembershipLookup: (sub, venueId) => activeVenueLookup(sub, venueId),
+          venueRoleLookup: vi.fn<VenueRoleLookup>().mockResolvedValue(null),
+        });
+        await scopedApp.ready();
+      });
+
+      afterAll(async () => {
+        await scopedApp?.close();
+        process.env = originalEnv;
+      });
+
+      beforeEach(() => {
+        activeHasAny = async () => false;
+        activeHasManaging = async () => false;
+        activeVenueLookup = async () => false;
         vi.mocked(jwtVerify).mockReset();
+        vi.mocked(venueService.create).mockReset();
+      });
+
+      it("lets a NON-ADMIN holding no venue membership create their first venue", async () => {
         vi.mocked(jwtVerify).mockResolvedValueOnce({
           payload: newUserPayload,
           protectedHeader: { alg: "RS256" },
@@ -1247,8 +1271,7 @@ describe("Venue Routes", () => {
         vi.mocked(venueService.create).mockResolvedValueOnce(mockVenue);
 
         const hasAnyVenueMembership = vi.fn<HasAnyVenueMembership>().mockResolvedValue(false);
-        const scopedApp = await buildApp({ logger: false, hasAnyVenueMembership });
-        await scopedApp.ready();
+        activeHasAny = hasAnyVenueMembership;
 
         const response = await scopedApp.inject({
           method: "POST",
@@ -1259,40 +1282,27 @@ describe("Venue Routes", () => {
 
         expect(response.statusCode).toBe(201);
         expect(hasAnyVenueMembership).toHaveBeenCalledWith("auth0|brand-new");
-
-        await scopedApp.close();
-        process.env = originalEnv;
       });
 
-      async function createWithGroup(permissions: string[]) {
-        const originalEnv = process.env;
-        process.env = bootstrapEnv(originalEnv);
-        vi.mocked(jwtVerify).mockReset();
+      async function createWithGroup(permissions: string[], sub: string) {
         vi.mocked(jwtVerify).mockResolvedValueOnce({
-          payload: { ...newUserPayload, permissions },
+          payload: { ...newUserPayload, sub, permissions },
           protectedHeader: { alg: "RS256" },
         } as never);
-        // Queued only where create is reached: an unconsumed Once value leaks
-        // into the next test.
         if (permissions.includes("admin")) {
           vi.mocked(venueService.create).mockResolvedValueOnce(mockVenue);
         }
-        const hasAnyVenueMembership = vi.fn<HasAnyVenueMembership>().mockResolvedValue(false);
-        const scopedApp = await buildApp({ logger: false, hasAnyVenueMembership });
-        await scopedApp.ready();
-        const response = await scopedApp.inject({
+        activeHasAny = vi.fn<HasAnyVenueMembership>().mockResolvedValue(false);
+        return scopedApp.inject({
           method: "POST",
           url: "/api/v1/venues",
           headers: { authorization: "Bearer new-user-token" },
           payload: { ...validBody, venueGroupId: "group-someone-else" },
         });
-        await scopedApp.close();
-        process.env = originalEnv;
-        return response;
       }
 
       it("refuses a NON-ADMIN who names a venueGroupId on their first venue", async () => {
-        const response = await createWithGroup([]);
+        const response = await createWithGroup([], "auth0|brand-new-group-denied");
 
         expect(response.statusCode).toBe(403);
         expect(JSON.parse(response.body).title).toBe("Forbidden");
@@ -1300,7 +1310,7 @@ describe("Venue Routes", () => {
       });
 
       it("lets an admin name a venueGroupId on a new venue", async () => {
-        const response = await createWithGroup(["admin"]);
+        const response = await createWithGroup(["admin"], "auth0|brand-new");
 
         expect(response.statusCode).toBe(201);
         expect(venueService.create).toHaveBeenCalledWith(
@@ -1311,26 +1321,13 @@ describe("Venue Routes", () => {
       });
 
       it("refuses a NON-ADMIN who already holds a venue membership", async () => {
-        const originalEnv = process.env;
-        process.env = bootstrapEnv(originalEnv);
-        // 14 earlier tests queue mockResolvedValueOnce values; clearAllMocks does
-        // not drain that queue, so an unconsumed one would authenticate this
-        // request as somebody else. The jose factory is a bare vi.fn(), so
-        // resetting loses no default implementation.
-        vi.mocked(jwtVerify).mockReset();
         vi.mocked(jwtVerify).mockResolvedValueOnce({
           payload: { ...mockJWTPayload, sub: "auth0|established", permissions: [] },
           protectedHeader: { alg: "RS256" },
         } as never);
 
-        const hasAnyVenueMembership = vi.fn<HasAnyVenueMembership>().mockResolvedValue(true);
-        const hasManagingVenueMembership = vi.fn<HasAnyVenueMembership>().mockResolvedValue(false);
-        const scopedApp = await buildApp({
-          logger: false,
-          hasAnyVenueMembership,
-          hasManagingVenueMembership,
-        });
-        await scopedApp.ready();
+        activeHasAny = vi.fn<HasAnyVenueMembership>().mockResolvedValue(true);
+        activeHasManaging = vi.fn<HasAnyVenueMembership>().mockResolvedValue(false);
 
         const response = await scopedApp.inject({
           method: "POST",
@@ -1342,32 +1339,17 @@ describe("Venue Routes", () => {
         expect(response.statusCode).toBe(403);
         expect(response.json().detail).toMatch(/owner or manager/i);
         expect(venueService.create).not.toHaveBeenCalled();
-
-        await scopedApp.close();
-        process.env = originalEnv;
       });
 
       it("admits an owner or manager of an existing venue to create another (#10445)", async () => {
-        const originalEnv = process.env;
-        process.env = bootstrapEnv(originalEnv);
-        // 14 earlier tests queue mockResolvedValueOnce values; clearAllMocks does
-        // not drain that queue, so an unconsumed one would authenticate this
-        // request as somebody else. The jose factory is a bare vi.fn(), so
-        // resetting loses no default implementation.
-        vi.mocked(jwtVerify).mockReset();
         vi.mocked(jwtVerify).mockResolvedValueOnce({
           payload: { ...mockJWTPayload, sub: "auth0|established", permissions: [] },
           protectedHeader: { alg: "RS256" },
         } as never);
+        vi.mocked(venueService.create).mockResolvedValueOnce(mockVenue);
 
-        const hasAnyVenueMembership = vi.fn<HasAnyVenueMembership>().mockResolvedValue(true);
-        const hasManagingVenueMembership = vi.fn<HasAnyVenueMembership>().mockResolvedValue(true);
-        const scopedApp = await buildApp({
-          logger: false,
-          hasAnyVenueMembership,
-          hasManagingVenueMembership,
-        });
-        await scopedApp.ready();
+        activeHasAny = vi.fn<HasAnyVenueMembership>().mockResolvedValue(true);
+        activeHasManaging = vi.fn<HasAnyVenueMembership>().mockResolvedValue(true);
 
         const response = await scopedApp.inject({
           method: "POST",
@@ -1380,35 +1362,18 @@ describe("Venue Routes", () => {
         expect(venueService.create).toHaveBeenCalledWith(expect.anything(), "auth0|established", {
           isAdmin: false,
         });
-
-        await scopedApp.close();
-        process.env = originalEnv;
       });
 
       it("does NOT weaken PATCH — a non-admin with no memberships still cannot update a venue", async () => {
         // The relaxation is scoped to creation alone. If it leaked into the
         // venue-scoped guard, a brand-new account could edit any venue.
-        const originalEnv = process.env;
-        process.env = bootstrapEnv(originalEnv);
-        // 14 earlier tests queue mockResolvedValueOnce values; clearAllMocks does
-        // not drain that queue, so an unconsumed one would authenticate this
-        // request as somebody else. The jose factory is a bare vi.fn(), so
-        // resetting loses no default implementation.
-        vi.mocked(jwtVerify).mockReset();
         vi.mocked(jwtVerify).mockResolvedValueOnce({
           payload: newUserPayload,
           protectedHeader: { alg: "RS256" },
         } as never);
 
-        const hasAnyVenueMembership = vi.fn<HasAnyVenueMembership>().mockResolvedValue(false);
-        const lookup = vi.fn<VenueMembershipLookup>().mockResolvedValue(false);
-        const scopedApp = await buildApp({
-          logger: false,
-          hasAnyVenueMembership,
-          venueMembershipLookup: lookup,
-          venueRoleLookup: vi.fn<VenueRoleLookup>().mockResolvedValue(null),
-        });
-        await scopedApp.ready();
+        activeHasAny = vi.fn<HasAnyVenueMembership>().mockResolvedValue(false);
+        activeVenueLookup = vi.fn<VenueMembershipLookup>().mockResolvedValue(false);
 
         const response = await scopedApp.inject({
           method: "PATCH",
@@ -1419,26 +1384,18 @@ describe("Venue Routes", () => {
 
         expect(response.statusCode).toBe(403);
         expect(venueService.update).not.toHaveBeenCalled();
-
-        await scopedApp.close();
-        process.env = originalEnv;
       });
 
       it("tells the service the caller is NOT an admin so the in-transaction invariant runs", async () => {
         // The preHandler decides admission; the transaction is the authority.
         // It can only skip the re-check for admins if the route says who this is.
-        const originalEnv = process.env;
-        process.env = bootstrapEnv(originalEnv);
-        vi.mocked(jwtVerify).mockReset();
         vi.mocked(jwtVerify).mockResolvedValueOnce({
           payload: newUserPayload,
           protectedHeader: { alg: "RS256" },
         } as never);
         vi.mocked(venueService.create).mockResolvedValueOnce(mockVenue);
 
-        const hasAnyVenueMembership = vi.fn<HasAnyVenueMembership>().mockResolvedValue(false);
-        const scopedApp = await buildApp({ logger: false, hasAnyVenueMembership });
-        await scopedApp.ready();
+        activeHasAny = vi.fn<HasAnyVenueMembership>().mockResolvedValue(false);
 
         const response = await scopedApp.inject({
           method: "POST",
@@ -1453,24 +1410,16 @@ describe("Venue Routes", () => {
           "auth0|brand-new",
           { isAdmin: false }
         );
-
-        await scopedApp.close();
-        process.env = originalEnv;
       });
 
       it("tells the service the caller IS an admin so a second venue is not blocked", async () => {
-        const originalEnv = process.env;
-        process.env = bootstrapEnv(originalEnv);
-        vi.mocked(jwtVerify).mockReset();
         vi.mocked(jwtVerify).mockResolvedValueOnce({
           payload: { ...mockJWTPayload, sub: "auth0|admin-1", permissions: ["admin"] },
           protectedHeader: { alg: "RS256" },
         } as never);
         vi.mocked(venueService.create).mockResolvedValueOnce(mockVenue);
 
-        const hasAnyVenueMembership = vi.fn<HasAnyVenueMembership>().mockResolvedValue(true);
-        const scopedApp = await buildApp({ logger: false, hasAnyVenueMembership });
-        await scopedApp.ready();
+        activeHasAny = vi.fn<HasAnyVenueMembership>().mockResolvedValue(true);
 
         const response = await scopedApp.inject({
           method: "POST",
@@ -1485,26 +1434,18 @@ describe("Venue Routes", () => {
           "auth0|admin-1",
           { isAdmin: true }
         );
-
-        await scopedApp.close();
-        process.env = originalEnv;
       });
 
       it("maps the per-account venue cap to a 403 problem naming the cap (#10445)", async () => {
-        const originalEnv = process.env;
-        process.env = bootstrapEnv(originalEnv);
-        vi.mocked(jwtVerify).mockReset();
         vi.mocked(jwtVerify).mockResolvedValueOnce({
-          payload: newUserPayload,
+          payload: { ...newUserPayload, sub: "auth0|brand-new-cap" },
           protectedHeader: { alg: "RS256" },
         } as never);
         vi.mocked(venueService.create).mockRejectedValueOnce(
-          new VenueCapReachedError("auth0|brand-new")
+          new VenueCapReachedError("auth0|brand-new-cap")
         );
 
-        const hasAnyVenueMembership = vi.fn<HasAnyVenueMembership>().mockResolvedValue(false);
-        const scopedApp = await buildApp({ logger: false, hasAnyVenueMembership });
-        await scopedApp.ready();
+        activeHasAny = vi.fn<HasAnyVenueMembership>().mockResolvedValue(false);
 
         const response = await scopedApp.inject({
           method: "POST",
@@ -1516,26 +1457,18 @@ describe("Venue Routes", () => {
         expect(response.statusCode).toBe(403);
         expect(response.json().type).toBe("urn:mbe:problem:venue-cap-reached");
         expect(response.json().detail).toContain("10");
-
-        await scopedApp.close();
-        process.env = originalEnv;
       });
 
       it("maps a lost bootstrap race to 403, not 500", async () => {
-        const originalEnv = process.env;
-        process.env = bootstrapEnv(originalEnv);
-        vi.mocked(jwtVerify).mockReset();
         vi.mocked(jwtVerify).mockResolvedValueOnce({
-          payload: newUserPayload,
+          payload: { ...newUserPayload, sub: "auth0|brand-new-race" },
           protectedHeader: { alg: "RS256" },
         } as never);
         vi.mocked(venueService.create).mockRejectedValueOnce(
-          new VenueBootstrapForbiddenError("auth0|brand-new")
+          new VenueBootstrapForbiddenError("auth0|brand-new-race")
         );
 
-        const hasAnyVenueMembership = vi.fn<HasAnyVenueMembership>().mockResolvedValue(false);
-        const scopedApp = await buildApp({ logger: false, hasAnyVenueMembership });
-        await scopedApp.ready();
+        activeHasAny = vi.fn<HasAnyVenueMembership>().mockResolvedValue(false);
 
         const response = await scopedApp.inject({
           method: "POST",
@@ -1545,24 +1478,16 @@ describe("Venue Routes", () => {
         });
 
         expect(response.statusCode).toBe(403);
-
-        await scopedApp.close();
-        process.env = originalEnv;
       });
 
       it("caps repeated venue creation from one caller with a 429", async () => {
-        const originalEnv = process.env;
-        process.env = bootstrapEnv(originalEnv);
-        vi.mocked(jwtVerify).mockReset();
         vi.mocked(jwtVerify).mockResolvedValue({
-          payload: newUserPayload,
+          payload: { ...newUserPayload, sub: "auth0|rate-limited-user" },
           protectedHeader: { alg: "RS256" },
         } as never);
         vi.mocked(venueService.create).mockResolvedValue(mockVenue);
 
-        const hasAnyVenueMembership = vi.fn<HasAnyVenueMembership>().mockResolvedValue(false);
-        const scopedApp = await buildApp({ logger: false, hasAnyVenueMembership });
-        await scopedApp.ready();
+        activeHasAny = vi.fn<HasAnyVenueMembership>().mockResolvedValue(false);
 
         const post = () =>
           scopedApp.inject({
@@ -1579,25 +1504,14 @@ describe("Venue Routes", () => {
 
         expect(codes.slice(0, VENUE_CREATE_RATE_LIMIT.max)).not.toContain(429);
         expect(codes.at(-1)).toBe(429);
-
-        await scopedApp.close();
-        vi.mocked(jwtVerify).mockReset();
-        vi.mocked(venueService.create).mockReset();
-        process.env = originalEnv;
       });
 
       it("meters each identity separately, so one abuser cannot lock out a co-located caller", async () => {
         // Discriminating test: it can only pass if the rate-limit key is
         // derived from the verified `sub`. inject() gives every request the
         // same IP, so an IP-keyed bucket would 429 the second identity too.
-        const originalEnv = process.env;
-        process.env = bootstrapEnv(originalEnv);
-        vi.mocked(jwtVerify).mockReset();
         vi.mocked(venueService.create).mockResolvedValue(mockVenue);
-
-        const hasAnyVenueMembership = vi.fn<HasAnyVenueMembership>().mockResolvedValue(false);
-        const scopedApp = await buildApp({ logger: false, hasAnyVenueMembership });
-        await scopedApp.ready();
+        activeHasAny = vi.fn<HasAnyVenueMembership>().mockResolvedValue(false);
 
         const postAs = async (sub: string) => {
           vi.mocked(jwtVerify).mockResolvedValueOnce({
@@ -1618,21 +1532,13 @@ describe("Venue Routes", () => {
         const neighbour = await postAs("auth0|quiet");
 
         expect(neighbour.statusCode).not.toBe(429);
-
-        await scopedApp.close();
-        vi.mocked(jwtVerify).mockReset();
-        vi.mocked(venueService.create).mockReset();
-        process.env = originalEnv;
       });
 
       it("maps a Serializable write conflict to a retryable 409, not 500", async () => {
         // Serializable isolation trades 500-shaped surprise for an honest
         // "try again" — but only if the route translates Prisma's P2034.
-        const originalEnv = process.env;
-        process.env = bootstrapEnv(originalEnv);
-        vi.mocked(jwtVerify).mockReset();
         vi.mocked(jwtVerify).mockResolvedValueOnce({
-          payload: newUserPayload,
+          payload: { ...newUserPayload, sub: "auth0|brand-new-conflict" },
           protectedHeader: { alg: "RS256" },
         } as never);
         const conflict = Object.assign(
@@ -1641,9 +1547,7 @@ describe("Venue Routes", () => {
         );
         vi.mocked(venueService.create).mockRejectedValueOnce(conflict);
 
-        const hasAnyVenueMembership = vi.fn<HasAnyVenueMembership>().mockResolvedValue(false);
-        const scopedApp = await buildApp({ logger: false, hasAnyVenueMembership });
-        await scopedApp.ready();
+        activeHasAny = vi.fn<HasAnyVenueMembership>().mockResolvedValue(false);
 
         const response = await scopedApp.inject({
           method: "POST",
@@ -1653,9 +1557,6 @@ describe("Venue Routes", () => {
         });
 
         expect(response.statusCode).toBe(409);
-
-        await scopedApp.close();
-        process.env = originalEnv;
       });
     });
 

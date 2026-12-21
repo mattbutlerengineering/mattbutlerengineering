@@ -1637,32 +1637,45 @@ describe("Floor Plan Routes — venue authorization pins (ADR-020)", () => {
   });
   const SHAPE = { x: 1, y: 2, width: 80, height: 80, shape: "rectangle" };
 
-  async function buildAs(permissions: string[], lookup: VenueMembershipLookup) {
+  let activeLookup: VenueMembershipLookup = async () => false;
+
+  beforeAll(async () => {
     process.env = {
       ...originalEnv,
       AUTH_AUTHORITY: "https://test.auth0.com",
       AUTH_AUDIENCE: "https://api.example.com",
     };
+    app = await buildApp({
+      logger: false,
+      venueMembershipLookup: (sub, venueId) => activeLookup(sub, venueId),
+    });
+    await app.ready();
+  });
+
+  afterAll(async () => {
+    await app?.close();
+    process.env = originalEnv;
+  });
+
+  function buildAs(permissions: string[], lookup: VenueMembershipLookup) {
+    activeLookup = lookup;
     vi.mocked(jwtVerify).mockResolvedValue({
       payload: { ...mockJWTPayload, sub: "auth0|operator", permissions },
       protectedHeader: { alg: "RS256" },
     } as never);
-    app = await buildApp({ logger: false, venueMembershipLookup: lookup });
-    await app.ready();
   }
 
   const memberOf = (venue: string) =>
     vi.fn<VenueMembershipLookup>().mockImplementation(async (_sub, venueId) => venueId === venue);
 
   beforeEach(() => {
+    activeLookup = async () => false;
     vi.mocked(jwtVerify).mockReset();
     resetServiceMocks();
   });
 
-  afterEach(async () => {
-    await app?.close();
+  afterEach(() => {
     vi.clearAllMocks();
-    process.env = originalEnv;
   });
 
   const ENTITY_ROUTES = [
@@ -1832,9 +1845,8 @@ describe("Floor Plan Routes — venue authorization pins (ADR-020)", () => {
     expect(denied.statusCode).toBe(403);
     expect(JSON.parse(denied.body)).toEqual(FORBIDDEN);
     expect(floorPlanService.getActiveByVenueId).not.toHaveBeenCalled();
-    await app.close();
 
-    await buildAs(["staff"], memberOf("venue-1"));
+    buildAs(["staff"], memberOf("venue-1"));
     vi.mocked(floorPlanService.getActiveByVenueId).mockResolvedValue(mockFloorPlan);
     const allowed = await app.inject({
       method: "GET",

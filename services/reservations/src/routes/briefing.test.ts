@@ -349,31 +349,40 @@ describe("GET /api/v1/briefing — wire contract (#9657 pins)", () => {
  */
 describe("GET /api/v1/briefing — venue authorization (ADR-020)", () => {
   let app: FastifyInstance;
+  let activeLookup: VenueMembershipLookup = async () => false;
   const originalEnv = process.env;
   const URL = `${BRIEFING_URL}?date=2026-06-19&venueId=venue-abc`;
 
-  async function buildAs(permissions: string[], lookup: VenueMembershipLookup) {
+  beforeAll(async () => {
     process.env = {
       ...originalEnv,
       AUTH_AUTHORITY: "https://test.auth0.com",
       AUTH_AUDIENCE: "https://api.example.com",
     };
+    app = await buildApp({
+      logger: false,
+      venueMembershipLookup: (sub, venueId) => activeLookup(sub, venueId),
+      services: { briefingService },
+    });
+    await app.ready();
+  });
+
+  afterAll(async () => {
+    await app?.close();
+    process.env = originalEnv;
+  });
+
+  function buildAs(permissions: string[], lookup: VenueMembershipLookup) {
+    activeLookup = lookup;
     vi.mocked(jwtVerify).mockResolvedValue({
       payload: createMockJWTPayload({ sub: "auth0|operator", permissions }),
       protectedHeader: { alg: "RS256" },
     } as never);
-    app = await buildApp({
-      logger: false,
-      venueMembershipLookup: lookup,
-      services: { briefingService },
-    });
-    await app.ready();
   }
 
-  afterEach(async () => {
-    await app?.close();
+  afterEach(() => {
+    activeLookup = async () => false;
     vi.clearAllMocks();
-    process.env = originalEnv;
   });
 
   it("returns 403 with requireVenueAccess's body for a non-member", async () => {

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeAll, beforeEach, afterAll, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeAll, beforeEach, afterAll } from "vitest";
 import { buildApp } from "../app.js";
 import { perTestClientIp } from "../test/per-test-client-ip.js";
 import type { DomainServices } from "../services/domain-services.js";
@@ -905,32 +905,39 @@ describe("Waitlist Routes — venue authorization (ADR-020)", () => {
     detail: "You do not have access to this venue",
   };
 
-  async function buildAs(permissions: string[], lookup: VenueMembershipLookup) {
+  let activeLookup: VenueMembershipLookup = async () => false;
+
+  beforeAll(async () => {
     process.env = {
       ...originalEnv,
       AUTH_AUTHORITY: "https://test.auth0.com",
       AUTH_AUDIENCE: "https://api.example.com",
     };
+    app = await buildApp({
+      logger: false,
+      venueMembershipLookup: (sub, venueId) => activeLookup(sub, venueId),
+      services: { waitlistService },
+    });
+    await app.ready();
+  });
+
+  afterAll(async () => {
+    await app?.close();
+    process.env = originalEnv;
+  });
+
+  function buildAs(permissions: string[], lookup: VenueMembershipLookup) {
+    activeLookup = lookup;
     vi.mocked(jwtVerify).mockResolvedValue({
       payload: createMockJWTPayload({ sub: "auth0|operator", permissions }),
       protectedHeader: { alg: "RS256" },
     } as never);
-    app = await buildApp({
-      logger: false,
-      venueMembershipLookup: lookup,
-      services: { waitlistService },
-    });
-    await app.ready();
   }
 
   beforeEach(() => {
+    activeLookup = async () => false;
     vi.clearAllMocks();
     vi.mocked(holdService.maybeCleanup).mockResolvedValue(false);
-  });
-
-  afterEach(async () => {
-    await app?.close();
-    process.env = originalEnv;
   });
 
   it("returns 403 with requireVenueAccess's body when a non-member lists a venue's waitlist", async () => {
