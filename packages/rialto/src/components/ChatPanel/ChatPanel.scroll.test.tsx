@@ -40,6 +40,16 @@ function fakeLayout(log: HTMLElement) {
   return { box, userScrollsTo };
 }
 
+async function sendText(
+  user: ReturnType<typeof userEvent.setup>,
+  input: HTMLElement,
+  value: string
+) {
+  await user.click(input);
+  await user.paste(value);
+  await user.keyboard("{Enter}");
+}
+
 async function startReply() {
   const user = userEvent.setup();
   const { stream, text } = manualStream();
@@ -55,7 +65,7 @@ async function startReply() {
   );
   const layout = fakeLayout(screen.getByRole("group", { name: "Chat" }));
   const input = screen.getByRole("textbox", { name: /chat input/i });
-  await user.type(input, "Who is in tonight?{Enter}");
+  await sendText(user, input, "Who is in tonight?");
   await text("Tonight: ");
   return { user, input, text, ...layout };
 }
@@ -109,7 +119,7 @@ describe("ChatPanel log scrolling (#11440)", () => {
   it("follows again when staff send another message", async () => {
     const { user, input, box, userScrollsTo } = await startReply();
     userScrollsTo(0);
-    await user.type(input, "And tomorrow?{Enter}");
+    await sendText(user, input, "And tomorrow?");
     expect(box.scrollTop).toBe(800);
   });
 });
@@ -177,7 +187,7 @@ describe("ChatPanel log scrolling follow-ups (#11468)", () => {
       />
     );
     const { box, userScrollsTo } = fakeLayout(screen.getByRole("group", { name: "Chat" }));
-    await user.type(screen.getByRole("textbox", { name: /chat input/i }), "seat them{Enter}");
+    await sendText(user, screen.getByRole("textbox", { name: /chat input/i }), "seat them");
     userScrollsTo(0);
     box.scrollHeight = 1400;
 
