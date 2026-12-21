@@ -323,8 +323,12 @@ function isDependencyManifestChange(path) {
  * @param {Array<{id: string, label: string, changedBy?: (path: string) => {command: string, outputs: string[]} | null}>} [families]
  * @returns {Array<{id: string, label: string, command: string, outputs: string[]}>}
  */
+/** Editing the regen machinery itself invalidates every family. */
+const REGEN_META_FILES = new Set(["scripts/regen.mjs", "scripts/regen-manifest.mjs"]);
+
 /**
- * Returns the subset of manifest families whose inputs intersect `changedFiles`,
+ * Returns the subset of manifest families whose inputs (or committed outputs,
+ * so hand-edited generated files are caught) intersect `changedFiles`,
  * preserving manifest order and deduplicating by family id.
  *
  * @param {readonly string[]} changedFiles
@@ -332,16 +336,19 @@ function isDependencyManifestChange(path) {
  */
 export function affectedFamilies(changedFiles, families = FAMILIES) {
   if (!changedFiles || changedFiles.length === 0) return [];
+  if (changedFiles.some((file) => REGEN_META_FILES.has(file))) {
+    return [...families];
+  }
   const matched = [];
   for (const family of families) {
+    const outputSet = new Set(family.outputs ?? []);
     const predicate =
       typeof family.affects === "function"
         ? (p) => family.affects(p)
         : typeof family.changedBy === "function"
           ? (p) => Boolean(family.changedBy(p))
           : null;
-    if (!predicate) continue;
-    if (changedFiles.some((file) => predicate(file))) {
+    if (changedFiles.some((file) => outputSet.has(file) || (predicate ? predicate(file) : false))) {
       matched.push(family);
     }
   }

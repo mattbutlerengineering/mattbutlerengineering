@@ -2,7 +2,12 @@ import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { FAMILIES, familiesForChangedFile, artifactPaths } from "../regen-manifest.mjs";
+import {
+  FAMILIES,
+  affectedFamilies,
+  familiesForChangedFile,
+  artifactPaths,
+} from "../regen-manifest.mjs";
 import { needsFullRegen } from "../check-regen-needed.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -262,5 +267,23 @@ describe("cursorrules family", () => {
 
   it("treats a root AGENTS.md change as a regen source", () => {
     expect(needsFullRegen(["AGENTS.md"])).toBe(true);
+  });
+});
+
+describe("affectedFamilies tamper and meta-file coverage", () => {
+  it("regenerates a family when one of its committed outputs is edited directly", () => {
+    expect(affectedFamilies(["packages/rialto/registry.json"]).map((f) => f.id)).toContain(
+      "rialto-registry"
+    );
+    expect(affectedFamilies([".cursorrules"]).map((f) => f.id)).toEqual(["cursorrules"]);
+    expect(affectedFamilies(["docs/architecture/dependency-graph.md"]).map((f) => f.id)).toEqual([
+      "dep-graph-md",
+    ]);
+  });
+
+  it("regenerates all families when scripts/regen.mjs or scripts/regen-manifest.mjs changes", () => {
+    const allIds = FAMILIES.map((f) => f.id);
+    expect(affectedFamilies(["scripts/regen.mjs"]).map((f) => f.id)).toEqual(allIds);
+    expect(affectedFamilies(["scripts/regen-manifest.mjs"]).map((f) => f.id)).toEqual(allIds);
   });
 });

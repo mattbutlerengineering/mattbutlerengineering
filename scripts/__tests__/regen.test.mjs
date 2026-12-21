@@ -145,3 +145,55 @@ describe("regen", () => {
     await expect(runRegen(["does-not-exist"])).rejects.toThrow(/unknown regen family/i);
   });
 });
+
+describe("regen --changed-since", () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    vi.resetModules();
+    mockSpawnSync.mockReset();
+    mockExecFile.mockReset();
+  });
+
+  it("parses --changed-since in both space and equals forms", async () => {
+    const { parseChangedSinceFlag } = await import("../regen.mjs");
+    expect(parseChangedSinceFlag(["--changed-since", "origin/main"])).toBe("origin/main");
+    expect(parseChangedSinceFlag(["--changed-since=origin/main"])).toBe("origin/main");
+    expect(parseChangedSinceFlag(["--families=cursorrules"])).toBeNull();
+  });
+
+  it("returns only affected family ids from a blob-free git diff", async () => {
+    mockSpawnSync.mockReturnValue({
+      status: 0,
+      stdout: "AGENTS.md\napps/hospitality/src/pages/HomePage.tsx\n",
+    });
+    const { resolveChangedSinceFamilies } = await import("../regen.mjs");
+
+    const ids = resolveChangedSinceFamilies("origin/main");
+
+    expect(ids).toEqual(["cursorrules"]);
+    expect(mockSpawnSync).toHaveBeenCalledWith(
+      "git",
+      ["diff", "--name-only", "--no-renames", "origin/main...HEAD"],
+      expect.objectContaining({ encoding: "utf8" })
+    );
+  });
+
+  it("returns an empty list when no regen-relevant files changed", async () => {
+    mockSpawnSync.mockReturnValue({
+      status: 0,
+      stdout: "apps/hospitality/src/pages/HomePage.tsx\nscripts/run-repo-audit.mjs\n",
+    });
+    const { resolveChangedSinceFamilies } = await import("../regen.mjs");
+
+    expect(resolveChangedSinceFamilies("origin/main")).toEqual([]);
+  });
+
+  it("fails closed (returns null -> run all families) when git diff exits non-zero", async () => {
+    const stderrSpy = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+    mockSpawnSync.mockReturnValue({ status: 128, stdout: "", stderr: "unknown revision" });
+    const { resolveChangedSinceFamilies } = await import("../regen.mjs");
+
+    expect(resolveChangedSinceFamilies("origin/main")).toBeNull();
+    expect(stderrSpy).toHaveBeenCalled();
+  });
+});
