@@ -45,6 +45,22 @@ export function tscProjectsOf(script) {
   const parts = script.split(/(&&|\|\||;)/);
   for (let i = 0; i < parts.length; i += 2) {
     const tokens = parts[i].trim().split(/\s+/).filter(Boolean);
+    const runnerAt = tokens.findIndex(
+      (t) => t === "run-typecheck.mjs" || t.endsWith("/run-typecheck.mjs")
+    );
+    if (runnerAt !== -1) {
+      const next = parts[i + 1];
+      const hasMore = parts.slice(i + 2).some((part) => part.trim() !== "");
+      if (next === "||" || (next === ";" && hasMore)) {
+        throw new Error(`tsc failure can be swallowed by "${next}": ${script}`);
+      }
+      const runnerProjects = tokens.slice(runnerAt + 1).filter((t) => !t.startsWith("-"));
+      if (runnerProjects.length === 0) {
+        throw new Error(`run-typecheck.mjs without projects: ${script}`);
+      }
+      projects.push(...runnerProjects);
+      continue;
+    }
     const tscAt = tokens.findIndex((t) => t === "tsc" || t.endsWith("/tsc"));
     if (tscAt === -1) continue;
     const next = parts[i + 1];
@@ -158,6 +174,20 @@ describe("tscProjectsOf", () => {
   it("refuses scripts it cannot resolve rather than passing them", () => {
     expect(() => tscProjectsOf("vitest --typecheck")).toThrow(/no tsc invocation/);
     expect(() => tscProjectsOf("tsc -b")).toThrow(/--build is not supported/);
+    expect(() => tscProjectsOf("node ../../scripts/run-typecheck.mjs")).toThrow(
+      /run-typecheck\.mjs without projects/
+    );
+  });
+
+  it("collects every project passed to run-typecheck.mjs and rejects swallowed failures", () => {
+    expect(
+      tscProjectsOf(
+        "NODE_OPTIONS=--max-old-space-size=8192 node ../../scripts/run-typecheck.mjs tsconfig.json tsconfig.e2e.json"
+      )
+    ).toEqual(["tsconfig.json", "tsconfig.e2e.json"]);
+    expect(() =>
+      tscProjectsOf("node ../../scripts/run-typecheck.mjs tsconfig.json || true")
+    ).toThrow(/swallowed/);
   });
 });
 
