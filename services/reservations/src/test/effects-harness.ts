@@ -34,7 +34,7 @@
  *               cancellation / no-show / modification services use. Reads are
  *               not recorded.
  */
-import { JOB_TYPES } from "../jobs/index.js";
+import { JOB_TYPES } from "../jobs/job-types.js";
 import type { NotificationDispatcher } from "../notifications/index.js";
 import type { ReminderPayload } from "../jobs/index.js";
 import { ReservationEventEmitter, type ReservationEvent } from "../services/events.js";

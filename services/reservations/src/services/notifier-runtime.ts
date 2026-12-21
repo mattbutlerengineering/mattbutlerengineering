@@ -1,7 +1,6 @@
 import { serviceLog } from "./service-log.js";
 
-import { JobScheduler } from "../jobs/index.js";
-import type { JobType, JobPayloadMap } from "../jobs/index.js";
+import type { JobScheduler, JobType, JobPayloadMap } from "../jobs/index.js";
 import { TwilioSmsAdapter } from "../notifications/index.js";
 import type { SmsPort } from "../notifications/index.js";
 
@@ -95,21 +94,28 @@ export function createNotifierRuntime(): NotifierRuntime {
         })
       : null;
 
-  // The JobScheduler constructor opens a Redis connection, so defer it to the
-  // first schedule/cancel. This is the ONE place the notifier scheduler is
-  // lazily connected — the wrappers that each did this are gone.
-  let scheduler: JobScheduler | null = null;
-  function connect(): JobScheduler {
+  // The JobScheduler constructor opens a Redis connection (and imports bullmq/ioredis),
+  // so defer both module load and construction to the first schedule/cancel. This is the
+  // ONE place the notifier scheduler is lazily connected — the wrappers that each did this are gone.
+  let schedulerPromise: Promise<JobScheduler> | null = null;
+  function connect(): Promise<JobScheduler> {
     if (!redisUrl) {
       // Never connect to redis://localhost:6379 as a blind guess (#4172).
-      throw new JobQueueUnavailableError();
+      return Promise.reject(new JobQueueUnavailableError());
     }
-    if (!scheduler) scheduler = new JobScheduler({ redisUrl });
-    return scheduler;
+    if (!schedulerPromise) {
+      schedulerPromise = import("../jobs/index.js")
+        .then(({ JobScheduler: JobSchedulerCtor }) => new JobSchedulerCtor({ redisUrl }))
+        .catch((err) => {
+          schedulerPromise = null;
+          throw err;
+        });
+    }
+    return schedulerPromise;
   }
 
   const lazyScheduler: NotifierScheduler = {
-    // async so a synchronous throw from connect() (unconfigured REDIS_URL)
+    // async so a throw from connect() (unconfigured REDIS_URL)
     // surfaces as a rejected promise, not an uncaught exception — callers
     // already await schedule()/cancel().
     async schedule<T extends JobType>(
@@ -118,13 +124,13 @@ export function createNotifierRuntime(): NotifierRuntime {
       delayMs: number,
       jobId?: string
     ): Promise<string> {
-      return connect().schedule(jobType, payload, delayMs, jobId);
+      return (await connect()).schedule(jobType, payload, delayMs, jobId);
     },
     async cancel(jobId: string): Promise<boolean> {
-      return connect().cancel(jobId);
+      return (await connect()).cancel(jobId);
     },
     async requeue<T extends JobType>(jobType: T, payload: JobPayloadMap[T], jobId: string) {
-      return connect().requeue(jobType, payload, jobId);
+      return (await connect()).requeue(jobType, payload, jobId);
     },
   };
 

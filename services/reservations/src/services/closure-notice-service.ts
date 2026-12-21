@@ -1,5 +1,5 @@
 import { firstOccurrenceOnOrAfter, localDateTimeOf, serviceDayInstant } from "@mbe/availability";
-import { JOB_TYPES } from "../jobs/index.js";
+import { JOB_TYPES } from "../jobs/job-types.js";
 import type { JobsPort } from "../transitions/ports.js";
 import * as defaultStore from "./closure-notice-store.js";
 import type { ClosureWindow, NoticeVariant } from "./closure-notice-store.js";

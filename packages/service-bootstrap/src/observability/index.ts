@@ -1,9 +1,13 @@
 /**
- * Internal barrel for the telemetry / health / readiness modules folded in from
- * the former observability package. Not part of the package's public
- * API (see ../index.ts) — only what sibling modules actually import.
+ * Internal barrel for the lightweight health / readiness / request-ID modules
+ * folded in from the former observability package. Not part of the package's
+ * public API (see ../index.ts) — only what sibling modules actually import.
+ *
+ * `initTelemetry` (`./sdk.js`) is deliberately NOT re-exported here: it pulls in
+ * the OpenTelemetry SDK and Langfuse exporter (~150ms per cold module load),
+ * while `start-service-server.ts` already lazy-imports `./sdk.js` dynamically
+ * so `createServiceApp` callers never pay for OTel at import time.
  */
-export { initTelemetry } from "./sdk.js";
 export { createRequestIdMiddleware } from "./request-id.js";
 export { createReadinessTracker, registerStandardChecks } from "./readiness.js";
 export type { StandardChecksOptions } from "./readiness.js";

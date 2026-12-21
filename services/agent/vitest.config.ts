@@ -9,6 +9,8 @@ const { shared: sharedFiles, isolated: isolatedFiles } = partitionPureVitestFile
   "evals",
 ]);
 
+const EXTERNAL_WORKSPACE_DEPS = [/^@mbe\/types($|\/)/, /\/packages\/types\/dist\//];
+
 const base = defineVitestConfig({
   coverage: {
     include: ["src/**/*.ts"],
@@ -32,6 +34,7 @@ const base = defineVitestConfig({
       // Workers spend ~70% of wall time in module import/transform under default 3
       // workers on 4-vCPU runners; oversubscribing to 6 matches hospitality/rialto (#10009).
       maxWorkers: 6,
+      server: { deps: { external: EXTERNAL_WORKSPACE_DEPS } },
       env: {
         AUTH_AUTHORITY: "https://test.auth0.com/",
         AUTH_AUDIENCE: "https://api.test.com",
