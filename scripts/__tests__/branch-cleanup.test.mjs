@@ -34,6 +34,17 @@ describe("isProtectedBranch", () => {
   it("does not protect a branch that merely contains 'release' as a substring", () => {
     expect(isProtectedBranch("prerelease/foo")).toBe(false);
   });
+
+  it("protects long-lived state and release branches", () => {
+    for (const branch of [
+      "metrics-data",
+      "ui-quality/ledger",
+      "circuit-breaker-state",
+      "changeset-release/main",
+    ]) {
+      expect(isProtectedBranch(branch)).toBe(true);
+    }
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -53,6 +64,42 @@ describe("matchesCleanupPattern", () => {
     expect(matchesCleanupPattern("fix/issue-123")).toBe(true);
     expect(matchesCleanupPattern("feat/issue-456")).toBe(true);
     expect(matchesCleanupPattern("chore/issue-789")).toBe(true);
+  });
+
+  it("matches conventional and automation disposable branch prefixes", () => {
+    for (const branch of [
+      "fix/foo",
+      "feat/bar",
+      "chore/baz",
+      "docs/qux",
+      "refactor/x",
+      "perf/y",
+      "test/z",
+      "ci/w",
+      "chaos/abc",
+      "automation/drift",
+      "ui-quality/fix-123",
+      "pr/123",
+      "review/123",
+    ]) {
+      expect(matchesCleanupPattern(branch)).toBe(true);
+    }
+  });
+
+  it("does not match protected state branches even if a prefix matches", () => {
+    expect(isProtectedBranch("ui-quality/ledger")).toBe(true);
+    expect(matchesCleanupPattern("ui-quality/ledger")).toBe(false);
+    expect(
+      decideBranch(
+        {
+          name: "ui-quality/ledger",
+          mergedIntoMain: true,
+          lastCommitDate: "2026-07-01T00:00:00Z",
+          hasOpenPr: false,
+        },
+        { now: new Date("2026-08-02T00:00:00Z") }
+      )
+    ).toEqual({ eligible: false, reason: "protected" });
   });
 
   it("does not match an unrelated feature branch", () => {
