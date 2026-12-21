@@ -12,7 +12,8 @@
  */
 
 import { spawn, spawnSync } from "node:child_process";
-import { writeFileSync } from "node:fs";
+import { rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
@@ -107,12 +108,39 @@ function runLane({ name, cmd }) {
 }
 
 /**
- * Records `<HEAD>|<origin/main>` in `<git-dir>/precheck-pass-sha` when a
- * precheck run passed all lanes that `.claude/hooks/pre-push-typecheck.sh`
- * checks (`lint+typecheck`, `repo-audit`, and `tests` or `targeted-tests`) on
- * a clean working tree, so the subsequent `git push` skips duplicating them.
+ * Computes the git tree SHA of the current working tree (including unstaged and
+ * untracked non-ignored files) using a temporary index file so the repository's
+ * real index is never touched. Returns null if git fails.
  */
-function recordPrecheckPassStamp(lanes) {
+export function computeWorkingTreeHash(cwd = ROOT) {
+  const tmpIndex = join(tmpdir(), `mbe-precheck-idx-${process.pid}-${Date.now()}`);
+  const env = { ...process.env, GIT_INDEX_FILE: tmpIndex };
+  const git = (...args) =>
+    spawnSync("git", args, { cwd, env, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+  try {
+    const read = git("read-tree", "HEAD");
+    if (read.status !== 0) return null;
+    const add = git("add", "-A");
+    if (add.status !== 0) return null;
+    const tree = git("write-tree");
+    if (tree.status !== 0) return null;
+    const hash = tree.stdout.trim();
+    return /^[0-9a-f]{40}$/.test(hash) ? hash : null;
+  } finally {
+    rmSync(tmpIndex, { force: true });
+  }
+}
+
+/**
+ * Records pass stamps in `<git-dir>/precheck-pass-sha` when a precheck run
+ * passed all lanes that `.claude/hooks/pre-push-typecheck.sh` checks
+ * (`lint+typecheck`, `repo-audit`, and `tests` or `targeted-tests`):
+ *   - `tree:<working-tree-hash>|<origin/main>` — survives a clean `git commit`
+ *     of the exact verified working tree so workers running precheck before
+ *     commit still hit the cache on `git push` (and fail closed on any edit).
+ *   - `<HEAD>|<origin/main>` — written too when the working tree is clean.
+ */
+export function recordPrecheckPassStamp(lanes, cwd = ROOT) {
   const names = new Set(lanes.map((l) => l.name));
   const coversPushHook =
     names.has("lint+typecheck") &&
@@ -121,20 +149,25 @@ function recordPrecheckPassStamp(lanes) {
   if (!coversPushHook) return;
 
   const git = (...args) =>
-    spawnSync("git", args, { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
-  const dirty = git("status", "--porcelain");
-  if (dirty.status !== 0 || dirty.stdout.trim() !== "") return;
-
+    spawnSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
   const gitDir = git("rev-parse", "--path-format=absolute", "--git-dir");
   const head = git("rev-parse", "HEAD");
   const base = git("rev-parse", "--verify", "origin/main");
   if (gitDir.status !== 0 || head.status !== 0 || base.status !== 0) return;
 
+  const baseSha = base.stdout.trim();
+  const lines = [];
+  const treeHash = computeWorkingTreeHash(cwd);
+  if (treeHash) lines.push(`tree:${treeHash}|${baseSha}`);
+
+  const dirty = git("status", "--porcelain");
+  if (dirty.status === 0 && dirty.stdout.trim() === "") {
+    lines.push(`${head.stdout.trim()}|${baseSha}`);
+  }
+  if (lines.length === 0) return;
+
   try {
-    writeFileSync(
-      join(gitDir.stdout.trim(), "precheck-pass-sha"),
-      `${head.stdout.trim()}|${base.stdout.trim()}\n`
-    );
+    writeFileSync(join(gitDir.stdout.trim(), "precheck-pass-sha"), `${lines.join("\n")}\n`);
   } catch (err) {
     process.stderr.write(`[precheck] warning: could not write pass stamp: ${err.message}\n`);
   }
