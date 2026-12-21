@@ -6,6 +6,7 @@ import {
   ESTIMATED_COST_PER_REQUEST_USD,
   F36_COST_CEILING_USD,
   F36_PROMPTS,
+  ISSUE_TITLE_PREFIX,
   PROBE_PROMPTS,
   PROMPT_DELAY_MS,
   buildIssue,
@@ -356,8 +357,10 @@ describe("buildIssue", () => {
     expect(buildIssue([{ id: "a", failures: [] }], { runUrl: "u" })).toBeNull();
   });
 
-  it("builds a title carrying the dedupe key and a body naming each failure", () => {
+  it("builds a title carrying the stable prefix and dedupe key and a body naming each failure", () => {
     const issue = buildIssue(results, { runUrl: "https://example.test/run/1" });
+    expect(ISSUE_TITLE_PREFIX).toBe("Chat probe: live chat regression");
+    expect(issue.title.startsWith(ISSUE_TITLE_PREFIX)).toBe(true);
     expect(issue.title).toContain(dedupeKey(results));
     expect(issue.body).toContain("table-status");
     expect(issue.body).toContain("raw-element-call");

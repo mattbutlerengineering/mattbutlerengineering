@@ -41,6 +41,13 @@ describe("chat-path-deploy-probe.yml (#11917)", () => {
     expect(workflow).not.toMatch(/gh issue create/);
   });
 
+  it("dedupes on the stable title prefix and comments repeat failures onto the open issue", () => {
+    expect(workflow).toContain('--dedupe-key "Chat probe: live chat regression"');
+    expect(workflow).toContain('--contains "Chat probe: live chat regression"');
+    expect(workflow).toContain('--comment-body-file "$RUNNER_TEMP/chat-path-probe/issue-body.md"');
+    expect(workflow).not.toContain('--contains "$title"');
+  });
+
   it("has least-privilege permissions and pipefail in piped run blocks", () => {
     expect(parsed.permissions).toEqual({ contents: "read", issues: "write" });
     expect(workflow).toContain("set -o pipefail");

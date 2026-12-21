@@ -31,6 +31,13 @@ describe("chat-probe workflow", () => {
     expect(workflow).not.toMatch(/gh issue create/);
   });
 
+  it("dedupes on the stable title prefix and comments repeat failures onto the open issue", () => {
+    expect(workflow).toContain('--dedupe-key "Chat probe: live chat regression"');
+    expect(workflow).toContain('--contains "Chat probe: live chat regression"');
+    expect(workflow).toContain('--comment-body-file "$RUNNER_TEMP/chat-probe/issue-body.md"');
+    expect(workflow).not.toContain('--contains "$title"');
+  });
+
   it("pins every action by sha", () => {
     for (const line of workflow.split("\n").filter((l) => l.includes("uses:"))) {
       expect(line).toMatch(/@[0-9a-f]{40}/);

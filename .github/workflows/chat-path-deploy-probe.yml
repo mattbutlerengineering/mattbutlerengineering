@@ -144,10 +144,11 @@ jobs:
           node scripts/lib/file-issue-cli.mjs \
             --title "$title" \
             --body-file "$RUNNER_TEMP/chat-path-probe/issue-body.md" \
-            --dedupe-key "$title" \
+            --dedupe-key "Chat probe: live chat regression" \
             --label audit \
             --search-label audit \
-            --contains "$title"
+            --contains "Chat probe: live chat regression" \
+            --comment-body-file "$RUNNER_TEMP/chat-path-probe/issue-body.md"
 
       - name: Fail deploy check on a bad probe result
         if: steps.probe.outcome == 'failure'
