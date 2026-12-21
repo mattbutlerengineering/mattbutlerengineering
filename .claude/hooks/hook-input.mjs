@@ -26,7 +26,9 @@ import { extractHookField, parseHookPayload } from "../../scripts/hook-input.mjs
 const STDIN_TIMEOUT_MS = 2000;
 const args = process.argv.slice(2);
 const strict = args.includes("--strict");
-const field = args.find((a) => a !== "--strict") || "file_path";
+const nulMode = args.includes("--nul");
+const fields = args.filter((a) => a !== "--strict" && a !== "--nul");
+const field = fields[0] || "file_path";
 
 function bail(reason) {
   if (!strict) process.exit(0);
@@ -43,6 +45,12 @@ process.stdin.on("error", () => bail("stdin error"));
 process.stdin.on("end", () => {
   clearTimeout(timeout);
   if (strict && parseHookPayload(input) === null) bail("unparseable or empty payload");
+  if (nulMode) {
+    const requested = fields.length > 0 ? fields : [field];
+    const out = requested.map((name) => extractHookField(input, name)).join("\0") + "\0";
+    process.stdout.write(out);
+    process.exit(0);
+  }
   const value = extractHookField(input, field);
   if (value) process.stdout.write(value);
   process.exit(0);

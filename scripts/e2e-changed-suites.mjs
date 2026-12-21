@@ -71,15 +71,18 @@ const SUITES = Object.keys(E2E_SUITE_FILTERS);
  *   `tsconfig.build.json`, which excludes `src/**\/*.test.ts`, and the apps
  *   compile through vite, which never bundles one. `ci.yml`'s Test jobs still
  *   run them on every push, so the protection they are is untouched.
- * - a `vitest.config.*` is read by vitest alone too: nothing in the repo
- *   imports one except `services/reservations/vitest.stryker.config.ts`, which
- *   is itself a vitest config. No `vite.config.*` reads one, so the build the
- *   suites drive cannot change; `playwright.config.*`, which DOES decide what
- *   the suites execute, is deliberately not carved out.
+ * - a `vitest.*` file (`vitest.config.*`, `vitest.setup.*`, `vitest.global-setup.*`,
+ *   `vitest.shard-sequencer.*`, `vitest.stryker.config.*`) is read by vitest alone:
+ *   no `vite.config.*` or shipped app/service module imports one, so the build the
+ *   suites drive cannot change; `playwright.config.*`, which DOES decide what the
+ *   suites execute, is deliberately not carved out.
+ * - a `*.stories.*` file is read by Storybook alone (guarded by dedicated Storybook
+ *   browser and visual-regression workflows), never bundled into production apps.
  * - a `*-test-helpers.*` / `*-test-fixtures.*` module is imported by test files
  *   alone, so vite never bundles it either. That is the precondition, and it is
  *   a GUARD not a claim: `__tests__/e2e-irrelevant-modules-are-test-only.test.mjs`
- *   fails if any shipped module imports one, or imports a vitest config.
+ *   fails if any shipped module imports a test helper, a `vitest.*` file, or a
+ *   `*.stories.*` module.
  * - markdown is never served, imported or executed.
  *
  * Measured 2026-12-09: 6 of the 166 hospitality-selecting pull requests among
@@ -92,10 +95,11 @@ const SUITES = Object.keys(E2E_SUITE_FILTERS);
  * all live there, so a path under it keeps its suite whatever it is named.
  */
 export const E2E_IRRELEVANT_PATTERNS = Object.freeze([
-  /(^|\/)[^/]+\.test\.(ts|tsx|mts)$/,
+  /(^|\/)[^/]+\.test\.[cm]?[jt]sx?$/,
   /(^|\/)__tests__\//,
-  /(^|\/)vitest\.config\.[cm]?[jt]s$/,
+  /(^|\/)vitest\.[^/]+\.[cm]?[jt]s$/,
   /(^|\/)[^/]*-test-(helpers|fixtures)\.[cm]?[jt]sx?$/,
+  /(^|\/)[^/]+\.stories\.[cm]?[jt]sx?$/,
   /\.md$/,
 ]);
 

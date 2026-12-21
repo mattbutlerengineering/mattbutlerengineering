@@ -91,6 +91,47 @@ function makeFixture({ worktreeFails = false } = {}) {
   return fixture;
 }
 
+let mutatingCounter = 0;
+
+/**
+ * Fast per-test fixture for mutating tests: attaches a fresh linked worktree
+ * to `base.main` instead of creating a brand-new bare origin + clone + push.
+ */
+function makeMutatingFixture(base, { worktreeFails = false } = {}) {
+  const idx = ++mutatingCounter;
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "pre-push-tc-mut-")));
+  const worktree = join(root, "wt");
+  const branch = `feat-mut-${idx}`;
+
+  git(base.main, "worktree", "add", "-b", branch, worktree, "origin/main");
+  mkdirSync(join(worktree, "src"));
+  writeFileSync(join(worktree, "src", "a.ts"), "export const a = 1;");
+  git(worktree, "add", "src/a.ts");
+  git(worktree, "commit", "-m", "add ts");
+  mkdirSync(join(worktree, "node_modules"));
+
+  const bin = join(root, "bin");
+  mkdirSync(bin);
+  const cwdLog = join(root, "pnpm-cwd.log");
+  const fixture = { root, main: base.main, worktree, bin, cwdLog, branch };
+  writeFakePnpm(fixture, { worktreeFails });
+  return fixture;
+}
+
+function tryGit(cwd, ...args) {
+  spawnSync(
+    "git",
+    ["-C", cwd, "-c", "core.hooksPath=/dev/null", "-c", "commit.gpgsign=false", ...args],
+    { encoding: "utf8", env: { ...process.env, ...GIT_ENV } }
+  );
+}
+
+function cleanupMutatingFixture(base, fixture) {
+  tryGit(base.main, "worktree", "remove", "--force", fixture.worktree);
+  rmSync(fixture.root, { recursive: true, force: true });
+  tryGit(base.main, "worktree", "prune");
+  tryGit(base.main, "branch", "-D", fixture.branch);
+}
 function runHook(fixture, command, { cwd = fixture.main, env = {} } = {}) {
   const payload = JSON.stringify({ tool_name: "Bash", tool_input: { command }, cwd });
   return spawnSync("bash", [HOOK], {
@@ -129,7 +170,7 @@ describe("pre-push-typecheck.sh target tree (#12008)", () => {
   });
 
   afterEach(() => {
-    if (fixture) rmSync(fixture.root, { recursive: true, force: true });
+    if (fixture) cleanupMutatingFixture(shared, fixture);
     fixture = undefined;
   });
 
@@ -218,7 +259,7 @@ describe("pre-push-typecheck.sh target tree (#12008)", () => {
   });
 
   it("runs scripts/run-repo-audit.mjs and scripts/select-targeted-pin-tests.mjs in parallel when present, blocking on failure", () => {
-    fixture = makeFixture();
+    fixture = makeMutatingFixture(shared);
     const wt = fixture.worktree;
     mkdirSync(join(wt, "scripts"), { recursive: true });
     writeFileSync(
@@ -238,7 +279,7 @@ describe("pre-push-typecheck.sh target tree (#12008)", () => {
   });
 
   it("runs repo-audit even on non-TS diffs (e.g., workflow or markdown changes)", () => {
-    fixture = makeFixture();
+    fixture = makeMutatingFixture(shared);
     const wt = fixture.worktree;
     // Reset worktree to origin/main and commit only a markdown + stub repo-audit change
     git(wt, "reset", "--hard", "origin/main");
@@ -257,7 +298,7 @@ describe("pre-push-typecheck.sh target tree (#12008)", () => {
   });
 
   it("skips duplicate checks when a matching pre-commit tree-hash pass stamp matches HEAD^{tree}+base", () => {
-    fixture = makeFixture({ worktreeFails: true });
+    fixture = makeMutatingFixture(shared, { worktreeFails: true });
     const wt = fixture.worktree;
     const gitDir = git(wt, "rev-parse", "--path-format=absolute", "--git-dir");
     const headTree = git(wt, "rev-parse", "HEAD^{tree}");
@@ -278,7 +319,7 @@ describe("pre-push-typecheck.sh target tree (#12008)", () => {
   });
 
   it("skips duplicate checks when a matching clean-tree precheck pass stamp exists for HEAD+base", () => {
-    fixture = makeFixture({ worktreeFails: true });
+    fixture = makeMutatingFixture(shared, { worktreeFails: true });
     const wt = fixture.worktree;
     const gitDir = git(wt, "rev-parse", "--path-format=absolute", "--git-dir");
     const headSha = git(wt, "rev-parse", "HEAD");

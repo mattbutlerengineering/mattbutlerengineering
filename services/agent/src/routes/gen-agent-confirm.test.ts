@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeAll, afterAll, beforeEach } from "vitest";
 import Fastify, { type FastifyInstance } from "fastify";
 import rateLimit from "@fastify/rate-limit";
 
@@ -106,29 +106,53 @@ describe("POST /api/gen/agent/confirm (#12940)", () => {
   let autonomy: AutonomySettingsMap;
   const createApi = vi.fn();
 
-  async function build(opts: { autonomy?: AutonomySettingsMap } = {}) {
-    autonomy = opts.autonomy ?? {
-      reservations: "confirm",
-      availability: "confirm",
-      menus: "confirm",
-      guests: "confirm",
-      settings: "confirm",
-    };
-    createApi.mockReturnValue(api);
+  const DEFAULT_AUTONOMY: AutonomySettingsMap = {
+    reservations: "confirm",
+    availability: "confirm",
+    menus: "confirm",
+    guests: "confirm",
+    settings: "confirm",
+  };
+
+  const delegate = <T extends object>(get: () => T): T =>
+    new Proxy({} as T, {
+      get: (_target, prop) => {
+        const current = get() as Record<PropertyKey, unknown>;
+        const value = current[prop];
+        return typeof value === "function" ? value.bind(current) : value;
+      },
+    });
+
+  beforeAll(async () => {
+    api = createMockApi();
+    undoStore = createMemoryUndoTokenStore();
+    confirmedRunStore = createMemoryConfirmedRunStore();
+    conversations = createMemoryChatConversationRepository();
+    autonomy = DEFAULT_AUTONOMY;
+
     app = Fastify({ logger: false });
     await app.register(rateLimit, { global: true, max: 1000, timeWindow: "1 minute" });
     await app.register(genAgentConfirmRoutes, {
       createApi,
-      confirmedRunStore,
+      confirmedRunStore: delegate(() => confirmedRunStore),
       autonomyRepository: { get: vi.fn(async () => autonomy) },
-      conversationRepository: conversations,
-      undoStore,
+      conversationRepository: delegate(() => conversations),
+      undoStore: delegate(() => undoStore),
     });
     await app.register(genAgentUndoRoutes, {
       createApi,
-      undoStore,
+      undoStore: delegate(() => undoStore),
     });
     await app.ready();
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  async function build(opts: { autonomy?: AutonomySettingsMap } = {}) {
+    autonomy = opts.autonomy ?? DEFAULT_AUTONOMY;
+    createApi.mockReturnValue(api);
   }
 
   const post = (body: unknown, headers: Record<string, string> = AUTH) =>
@@ -142,10 +166,7 @@ describe("POST /api/gen/agent/confirm (#12940)", () => {
     undoStore = createMemoryUndoTokenStore();
     confirmedRunStore = createMemoryConfirmedRunStore();
     conversations = createMemoryChatConversationRepository();
-  });
-
-  afterEach(async () => {
-    if (app) await app.close();
+    autonomy = DEFAULT_AUTONOMY;
   });
 
   it("executes update_table_status directly with 0 LLM calls and returns undoToken", async () => {
@@ -431,6 +452,7 @@ describe("POST /api/gen/agent/confirm (#12940)", () => {
   });
 
   it("enforces per-user rate limit", async () => {
+    currentUserId = "rate-limit-user";
     await build();
     for (let i = 0; i < CONFIRM_RATE_LIMIT.max; i++) {
       const r = await post({

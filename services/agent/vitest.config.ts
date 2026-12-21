@@ -1,7 +1,15 @@
-import { defineVitestConfig } from "@mbe/config/vitest/node";
+import { dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+import { defineVitestConfig, partitionPureVitestFiles } from "@mbe/config/vitest/node";
 
-export default defineVitestConfig({
-  include: ["src/**/*.test.ts", "evals/**/*.test.ts"],
+const ROOT_DIR = dirname(fileURLToPath(import.meta.url));
+const SETUP_FILE = fileURLToPath(new URL("./vitest.setup.ts", import.meta.url));
+const { shared: sharedFiles, isolated: isolatedFiles } = partitionPureVitestFiles(ROOT_DIR, [
+  "src",
+  "evals",
+]);
+
+const base = defineVitestConfig({
   coverage: {
     include: ["src/**/*.ts"],
     exclude: ["src/**/*.test.ts", "src/index.ts"],
@@ -32,3 +40,39 @@ export default defineVitestConfig({
     },
   },
 });
+
+const { test: baseTest, ...vite } = base;
+const { coverage, reporters, outputFile, ...projectBase } = baseTest ?? {};
+
+export default {
+  ...vite,
+  test: {
+    coverage,
+    reporters,
+    outputFile,
+    maxWorkers: 6,
+    projects: [
+      {
+        ...vite,
+        extends: false,
+        test: {
+          ...projectBase,
+          name: "isolated",
+          isolate: true,
+          setupFiles: [SETUP_FILE],
+          include: isolatedFiles,
+        },
+      },
+      {
+        ...vite,
+        extends: false,
+        test: {
+          ...projectBase,
+          name: "shared",
+          isolate: false,
+          include: sharedFiles,
+        },
+      },
+    ],
+  },
+};

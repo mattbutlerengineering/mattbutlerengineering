@@ -20,8 +20,7 @@ import {
 import type { Layer, ResolvedDay, ResolvedDaySummary } from "./resolve-day.js";
 import {
   createPipelineV2,
-  freeCombinationsV2,
-  freeTablesV2,
+  createSlotPipelineV2,
   resolveDaySummaryV2,
   resolveDayV2,
   type AvailabilityConfigV2WithExpandedBlocks,
@@ -149,17 +148,17 @@ export function listSlotsV2(
   sectionId?: string | null,
   facts?: PipelineFacts
 ): Slot[] {
-  const day = resolveDaySummaryV2(snapshot, serviceDate);
-  const evaluate = createPipelineV2(snapshot);
+  const { resolveDay, evaluate } = createSlotPipelineV2(snapshot);
+  const day = resolveDay(serviceDate);
   return day.services.flatMap((service) =>
     seatingMinutes(service).flatMap((minute): Slot[] => {
       const start = serviceDayInstant(serviceDate, minute, snapshot.timezone);
       if (!start) return [];
-      const result = evaluate(
-        { start, partySize, channel, ...(sectionId ? { sectionId } : {}) },
-        now,
-        facts
-      );
+      const {
+        result,
+        tables,
+        combinations: combos,
+      } = evaluate({ start, partySize, channel, ...(sectionId ? { sectionId } : {}) }, now, facts);
       if (
         result.outcome === "unavailable" &&
         result.stoppedAt !== undefined &&
@@ -185,31 +184,6 @@ export function listSlotsV2(
           },
         ];
       }
-      const tables = freeTablesV2(
-        snapshot,
-        day,
-        minute,
-        partySize,
-        start,
-        now,
-        undefined,
-        false,
-        sectionId
-      );
-      const combos =
-        tables.length === 0
-          ? freeCombinationsV2(
-              snapshot,
-              day,
-              minute,
-              partySize,
-              start,
-              now,
-              undefined,
-              false,
-              sectionId
-            )
-          : [];
       const paced = !result.softLimits.includes("pacing");
       return [
         {

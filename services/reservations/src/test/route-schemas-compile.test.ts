@@ -12,7 +12,7 @@ vi.mock("jose", () => ({
 }));
 
 import { buildApp } from "../app.js";
-import { compileDeferredSchemas } from "./shared-schema-compilers.js";
+import { compileDeferredSchemas } from "@mbe/service-bootstrap/testing";
 
 /**
  * The one place every route schema is compiled (#10190).

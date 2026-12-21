@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { compileDeferredSchemas, withSharedSchemaCompilers } from "./shared-schema-compilers.js";
+import { createServiceApp } from "../create-service-app.js";
+import { compileDeferredSchemas, withSharedSchemaCompilers } from "../testing.js";
 
 type RouteSchemaDef = {
   schema: unknown;
@@ -215,6 +216,28 @@ describe("withSharedSchemaCompilers", () => {
 
     // fast-json-stringify drops keys the schema does not declare.
     expect(serialize({ partySize: 2, secret: "x" })).toBe('{"partySize":2}');
+  });
+
+  it("threads schemaController through createServiceApp without losing validation", async () => {
+    const app = await createServiceApp(
+      {
+        swagger: {
+          title: "Test",
+          description: "Test",
+          serverUrl: "http://localhost:3000",
+        },
+      },
+      withSharedSchemaCompilers({ logger: false })
+    );
+    app.post("/items", { schema: { body: structuredClone(BODY_SCHEMA) } }, async (req) => req.body);
+    await app.ready();
+
+    const valid = await app.inject({ method: "POST", url: "/items", payload: { partySize: 2 } });
+    const invalid = await app.inject({ method: "POST", url: "/items", payload: { partySize: 0 } });
+    await app.close();
+
+    expect(valid.statusCode).toBe(200);
+    expect(invalid.statusCode).toBe(400);
   });
 
   // Declared last: it leaves a broken schema in this worker's deferred list.
