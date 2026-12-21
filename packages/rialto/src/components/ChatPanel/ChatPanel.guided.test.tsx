@@ -26,8 +26,11 @@ function setup(turns: unknown[][], props: Partial<ChatPanelProps> = {}) {
     />
   );
   const user = userEvent.setup();
-  const say = (text: string) =>
-    user.type(screen.getByRole("textbox", { name: /chat input/i }), `${text}{Enter}`);
+  const say = async (text: string) => {
+    await user.click(screen.getByRole("textbox", { name: /chat input/i }));
+    await user.paste(text);
+    await user.keyboard("{Enter}");
+  };
   const lastUserTurn = () => {
     const body = stream.mock.calls.at(-1)![0].body as {
       messages: { role: string; content: string }[];
@@ -135,7 +138,8 @@ describe("ChatPanel choice questions (#12014)", () => {
     const { say, user, lastUserTurn } = setup([[question], [{ type: "text", content: "ok" }]]);
     await say("book");
     await user.click(await screen.findByRole("radio", { name: "Other" }));
-    await user.type(screen.getByRole("textbox", { name: "Your answer" }), "Brunch");
+    await user.click(screen.getByRole("textbox", { name: "Your answer" }));
+    await user.paste("Brunch");
     await user.click(screen.getByRole("button", { name: "Send answer" }));
     await waitFor(() => expect(lastUserTurn().content).toBe("Brunch"));
   });

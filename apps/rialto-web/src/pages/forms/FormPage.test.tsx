@@ -27,6 +27,15 @@ async function submit(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole("button", { name: "Submit" }));
 }
 
+async function pasteInto(
+  user: ReturnType<typeof userEvent.setup>,
+  element: HTMLElement,
+  value: string
+) {
+  await user.click(element);
+  await user.paste(value);
+}
+
 function summary(): HTMLElement {
   return screen.getByRole("alert");
 }
@@ -72,8 +81,8 @@ describe("FormPage registration demo required fields", () => {
     const email = screen.getByLabelText("Email");
     const bio = screen.getByLabelText("Bio");
 
-    await user.type(email, "   ");
-    await user.type(bio, "   ");
+    await pasteInto(user, email, "   ");
+    await pasteInto(user, bio, "   ");
     setSeats(2);
     await submit(user);
 
@@ -116,17 +125,17 @@ describe("FormPage registration demo required fields", () => {
     const email = screen.getByLabelText("Email");
     const bio = screen.getByLabelText("Bio");
 
-    await user.type(email, "   ");
-    await user.type(bio, "   ");
+    await pasteInto(user, email, "   ");
+    await pasteInto(user, bio, "   ");
     setSeats(2);
     await submit(user);
     expect(summary()).toHaveTextContent("Email is required");
     expect(summary()).toHaveTextContent("Bio is required");
 
     await user.clear(email);
-    await user.type(email, "person@example.com");
+    await pasteInto(user, email, "person@example.com");
     await user.clear(bio);
-    await user.type(bio, "Builds cars");
+    await pasteInto(user, bio, "Builds cars");
     await submit(user);
 
     const alert = summary();
@@ -147,8 +156,8 @@ describe("FormPage registration demo required fields", () => {
     const email = screen.getByLabelText("Email");
     const bio = screen.getByLabelText("Bio");
 
-    await user.type(email, "  a@b.com  ");
-    await user.type(bio, "  hello  ");
+    await pasteInto(user, email, "  a@b.com  ");
+    await pasteInto(user, bio, "  hello  ");
     setSeats(2);
     await user.click(screen.getByRole("combobox", { name: "Team" }));
     await user.click(screen.getByRole("option", { name: "Ferrari" }));

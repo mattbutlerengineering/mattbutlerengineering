@@ -390,7 +390,47 @@ export async function runGateMissingPass({
 export const TIER_LABEL_PREFIX = "tier:";
 
 /** `gh pr list --json` field set `runTierLabelPass` needs. */
-export const TIER_PR_JSON_FIELDS = "number,isDraft,labels";
+export const TIER_PR_JSON_FIELDS = "number,isDraft,labels,statusCheckRollup,createdAt";
+
+const IN_FLIGHT_CHECK_STATUSES = new Set([
+  "QUEUED",
+  "IN_PROGRESS",
+  "PENDING",
+  "WAITING",
+  "REQUESTED",
+]);
+
+function isTierClassifierCheck(run) {
+  return Boolean(run && (run.workflowName === "tier-classifier" || run.name === "classify"));
+}
+
+/**
+ * True when the PR already has an in-flight `tier-classifier` / `classify`
+ * check run on its head SHA (e.g. the automatic `pull_request_target` run
+ * triggered on PR open). Dispatching `workflow_dispatch` while that run is
+ * active cancels it via `tier-classifier.yml`'s `cancel-in-progress: true`
+ * concurrency group, leaving the PR's `classify` check permanently `CANCELLED`
+ * (`mergeStateStatus: UNSTABLE`) and wasting a duplicate runner.
+ *
+ * Completed failures (`STARTUP_FAILURE`, `FAILURE`, `CANCELLED`, `TIMED_OUT`)
+ * return false so the #10950 outage fallback still dispatches immediately.
+ *
+ * @param {{ statusCheckRollup?: Array<{ name?: string, workflowName?: string, status?: string }> }} pr
+ * @returns {boolean}
+ */
+export function hasInFlightTierClassifier(pr) {
+  return (pr?.statusCheckRollup ?? []).some(
+    (run) =>
+      isTierClassifierCheck(run) &&
+      IN_FLIGHT_CHECK_STATUSES.has(String(run.status ?? "").toUpperCase())
+  );
+}
+
+function hasCompletedTierClassifier(pr) {
+  return (pr?.statusCheckRollup ?? []).some(
+    (run) => isTierClassifierCheck(run) && String(run.status ?? "").toUpperCase() === "COMPLETED"
+  );
+}
 
 /**
  * Per-pass dispatch cap.
@@ -410,7 +450,17 @@ export const TIER_PR_JSON_FIELDS = "number,isDraft,labels";
 export const MAX_TIER_LABEL_DISPATCHES = 10;
 
 /**
- * Pure: open, non-draft PRs carrying no `tier:*` label.
+ * Minimum PR age before the fallback dispatches `tier-classifier.yml`.
+ * Gives native `pull_request_target` (~30-45s) time to finish and apply the
+ * `tier:*` label so a scheduled cron tick or fast CI completion does not
+ * enter `tier-classifier-<PR>`'s `cancel-in-progress: true` group and cancel
+ * it mid-run.
+ */
+export const TIER_LABEL_GRACE_MS = 3 * 60 * 1000;
+
+/**
+ * Pure: open, non-draft PRs carrying no `tier:*` label older than
+ * {@link TIER_LABEL_GRACE_MS}.
  *
  * `tier-classifier.yml`'s only automatic producer is `pull_request_target`,
  * and that event has a 100% startup-failure rate since 2026-12-02 (#10950),
@@ -422,15 +472,29 @@ export const MAX_TIER_LABEL_DISPATCHES = 10;
  * Drafts are skipped: a draft cannot merge, so it is picked up by the next
  * pass once it is marked ready.
  *
- * @param {Array<{number:number, isDraft?:boolean, labels?:Array<{name:string}>}>} prs
+ * @param {Array<{number:number, isDraft?:boolean, labels?:Array<{name:string}>, createdAt?:string}>} prs
+ * @param {number} [nowMs]
  * @returns {Array}
  */
-export function selectPrsNeedingTierLabel(prs) {
-  return (prs ?? []).filter(
-    (pr) =>
-      pr?.isDraft !== true &&
-      !(pr?.labels ?? []).some((label) => String(label?.name ?? "").startsWith(TIER_LABEL_PREFIX))
-  );
+export function selectPrsNeedingTierLabel(prs, nowMs = Date.now()) {
+  return (prs ?? []).filter((pr) => {
+    if (pr?.isDraft === true) return false;
+    if (
+      (pr?.labels ?? []).some((label) => String(label?.name ?? "").startsWith(TIER_LABEL_PREFIX))
+    ) {
+      return false;
+    }
+    if (hasInFlightTierClassifier(pr)) return false;
+    const createdMs = Date.parse(pr?.createdAt ?? "");
+    if (
+      Number.isFinite(createdMs) &&
+      nowMs - createdMs < TIER_LABEL_GRACE_MS &&
+      !hasCompletedTierClassifier(pr)
+    ) {
+      return false;
+    }
+    return true;
+  });
 }
 
 /**
@@ -446,6 +510,7 @@ export function selectPrsNeedingTierLabel(prs) {
  * @param {{
  *   listPrs: () => Promise<Array>,
  *   dispatchTierClassifier: (number:number) => Promise<void>,
+ *   nowMs?: number,
  *   dryRun?: boolean,
  *   log?: (msg:string) => void,
  * }} deps
@@ -454,10 +519,14 @@ export function selectPrsNeedingTierLabel(prs) {
 export async function runTierLabelPass({
   listPrs,
   dispatchTierClassifier,
+  nowMs = Date.now(),
   dryRun = false,
   log = () => {},
 }) {
-  const candidates = selectPrsNeedingTierLabel(await listPrs()).slice(0, MAX_TIER_LABEL_DISPATCHES);
+  const candidates = selectPrsNeedingTierLabel(await listPrs(), nowMs).slice(
+    0,
+    MAX_TIER_LABEL_DISPATCHES
+  );
 
   const dispatched = [];
   for (const pr of candidates) {

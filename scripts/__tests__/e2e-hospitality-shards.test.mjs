@@ -1,10 +1,15 @@
 import { execFile } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { promisify } from "node:util";
 import { describe, it, expect, beforeAll } from "vitest";
 import { FULL_HOSPITALITY_SHARDS, FULL_HOSPITALITY_SHARD_WEIGHTS } from "../e2e-select-specs.mjs";
 import { ensureWorkspaceBuild } from "../lib/ensure-workspace-build.mjs";
-import { listAllShards, shardListKey } from "../lib/playwright-shard-list.mjs";
+import {
+  listAllShards,
+  partitionWeightedShards,
+  shardListKey,
+} from "../lib/playwright-shard-list.mjs";
 import { getJob, getStep, loadWorkflow } from "../lib/workflow.mjs";
 import { resolveWorkspaceBin } from "../lib/workspace-bin.mjs";
 
@@ -55,32 +60,33 @@ describe("e2e.yml always reports Hospitality E2E", () => {
 /**
  * Balance by duration, not test count (#10014, #12752). Playwright slices the
  * file-ordered tests into contiguous shards by test count, weighted by
- * PWTEST_SHARD_WEIGHTS. Run 50369791369 spent 896 / 836 / 950 s across three
- * shards at 27:40:33; splitting into four isolated shards at 20:29:28:23
- * shortens the critical path while keeping one worker per backend. Each test is
- * costed from its measured 3-shard baseline seconds per test, then the real
- * `playwright test --list --shard` split under the workflow's weights is summed
- * per shard and checked against the real unsharded Playwright `--list` output.
+ * PWTEST_SHARD_WEIGHTS. Measured across two full 8-shard runs (50769461736 and
+ * 50751284410) at 10:10:14:15:15:13:12:11, `Run E2E tests` averaged
+ * 387 / 253 / 396 / 367 / 220 / 253 / 274 / 289 s (1.80x max/min skew).
+ * Recalibrating via contiguous cumulative-duration inversion to
+ * 8:10:11:12:16:17:14:12 cuts the critical-path shard from ~396s to ~327s
+ * (~1.25x max/min, bounded by whole-file sharding) while keeping one worker
+ * per backend. Each test is costed from its measured 8-shard baseline seconds
+ * per test, then the real `playwright test --list --shard` split under the
+ * workflow's weights is summed per shard and checked against the real
+ * unsharded Playwright `--list` output.
  */
 describe("e2e.yml hospitality shard weights", () => {
-  const BASELINE_WEIGHTS = "27:40:33";
-  const BASELINE_SECONDS = [896, 836, 950];
-  const MAX_TO_MIN = 1.5;
+  const BASELINE_WEIGHTS = "10:10:14:15:15:13:12:11";
+  const BASELINE_SECONDS = [387, 253, 396, 367, 220, 253, 274, 289];
+  const MAX_TO_MIN = 1.3;
   const total = FULL_HOSPITALITY_SHARDS.length;
   const weights = FULL_HOSPITALITY_SHARD_WEIGHTS;
 
   const shardNumbers = Array.from({ length: total }, (_, i) => i + 1);
-  const baselineShards = BASELINE_SECONDS.map((_, i) => i + 1);
-  // Every listing the tests below read: the workflow's weighted shards, the
-  // unsharded inventory (total: 1), and the measured 3-shard baseline.
+  // Every real Playwright CLI listing needed: the workflow's 8 weighted shards plus
+  // the unsharded inventory (total: 1). The historical baseline shard split is derived
+  // from the unsharded inventory via `partitionWeightedShards`, which is cross-checked
+  // below against the 8 real weighted Playwright shard listings so any sharding drift
+  // fails loudly without spawning 8 extra Playwright processes.
   const listings = [
-    ...shardNumbers.map((shard) => ({ shard, total, weights })),
     { shard: 1, total: 1, weights: undefined },
-    ...baselineShards.map((shard) => ({
-      shard,
-      total: baselineShards.length,
-      weights: BASELINE_WEIGHTS,
-    })),
+    ...shardNumbers.map((shard) => ({ shard, total, weights })),
   ];
 
   const listOne = async ({ shard: current, total: shardTotal, weights: shardWeights }) => {
@@ -114,19 +120,25 @@ describe("e2e.yml hospitality shard weights", () => {
     }
     const json = JSON.parse(stdout.slice(stdout.indexOf("{")));
     expect(json.errors).toEqual([]);
-    const ids = [];
+    const entries = [];
     const walk = (suite) => {
       for (const spec of suite.specs ?? []) {
-        for (const t of spec.tests)
-          ids.push(`${spec.file}:${spec.line}:${spec.title}:${t.projectName}`);
+        for (const t of spec.tests) {
+          entries.push({
+            id: `${spec.file}:${spec.line}:${spec.title}:${t.projectName}`,
+            file: spec.file,
+            projectName: t.projectName,
+            skipped: t.expectedStatus === "skipped",
+          });
+        }
       }
       (suite.suites ?? []).forEach(walk);
     };
     json.suites.forEach(walk);
-    return ids;
+    return entries;
   };
 
-  /** @type {Map<string, string[]>} */
+  /** @type {Map<string, Array<{ id: string, file: string, projectName: string, skipped: boolean }>>} */
   let lists = new Map();
 
   // The specs import rialto's dist/, absent in a fresh cloud session (#10179).
@@ -139,7 +151,7 @@ describe("e2e.yml hospitality shard weights", () => {
     lists = await listAllShards(listings, listOne);
   }, 300_000);
 
-  const listShard = (current, shardTotal, shardWeights) => {
+  const listShardEntries = (current, shardTotal, shardWeights) => {
     const list = lists.get(
       shardListKey({ shard: current, total: shardTotal, weights: shardWeights })
     );
@@ -151,12 +163,29 @@ describe("e2e.yml hospitality shard weights", () => {
     return list;
   };
 
-  // Measured durations (#12752): run 50369791369 spent 896 / 836 / 950 s across
-  // 3 shards at 27:40:33, and 4 shards still took 13-15 min wall time. Moving
-  // to 8 balanced isolated shards at 10:10:14:15:15:13:12:11 cuts the longest
-  // shard to ~357s (~6 min) with max/min 1.15 while keeping 1 worker per backend.
+  const listShard = (current, shardTotal, shardWeights) =>
+    listShardEntries(current, shardTotal, shardWeights).map((entry) => entry.id);
+
+  const parallelSpecFiles = (entries) => {
+    const seen = new Set();
+    const parallel = new Set();
+    for (const entry of entries) {
+      if (seen.has(entry.file)) continue;
+      seen.add(entry.file);
+      const source = readFileSync(join(HOSPITALITY, "e2e", entry.file), "utf8");
+      if (/^test\.describe\.configure\(\{\s*mode:\s*["']parallel["']\s*\}\);?$/m.test(source)) {
+        parallel.add(entry.file);
+      }
+    }
+    return parallel;
+  };
+
+  // Measured durations across full 8-shard runs 50769461736 and 50751284410:
+  // 10:10:14:15:15:13:12:11 averaged 387 / 253 / 396 / 367 / 220 / 253 / 274 / 289 s
+  // (1.80x skew). Recalibrating to 8:10:11:12:16:17:14:12 balances 7 of 8 shards
+  // into 302-327s (max 327s vs 396s, 1.25x max/min) while keeping 1 worker per backend.
   it("uses the 8-shard weights rebalanced from measured shard durations", () => {
-    expect(weights).toBe("10:10:14:15:15:13:12:11");
+    expect(weights).toBe("8:10:11:12:16:17:14:12");
   });
 
   it("gives one integer weight per shard summing to 100", () => {
@@ -189,13 +218,35 @@ describe("e2e.yml hospitality shard weights", () => {
     expect(shardedTests.toSorted()).toEqual(unshardedTests.toSorted());
   }, 240_000);
 
-  it("estimates the longest shard within 1.5x of the shortest and faster than 3 shards", () => {
+  it("estimates the longest shard within 1.3x of the shortest and faster than the old 8-shard baseline", () => {
+    const unshardedEntries = listShardEntries(1, 1, undefined);
+    const setupIds = unshardedEntries
+      .filter((entry) => entry.projectName === "setup")
+      .map((entry) => entry.id);
+    const chromiumEntries = unshardedEntries.filter((entry) => entry.projectName !== "setup");
+    const parallelFiles = parallelSpecFiles(chromiumEntries);
+
+    // Cross-check the pure partitioner against Playwright's real weighted shard output
+    // before using it to reconstruct the historical baseline shards.
+    const predictedWeighted = partitionWeightedShards(chromiumEntries, parallelFiles, weights);
+    const realWeighted = shardNumbers.map((n) =>
+      listShardEntries(n, total, weights)
+        .filter((entry) => entry.projectName !== "setup")
+        .map((entry) => entry.id)
+    );
+    expect(predictedWeighted).toEqual(realWeighted);
+
+    const baselinePartitions = partitionWeightedShards(
+      chromiumEntries,
+      parallelFiles,
+      BASELINE_WEIGHTS
+    ).map((ids) => [...setupIds, ...ids]);
+
     const cost = new Map();
     const count = new Map();
-    baselineShards.forEach((n) => {
-      const ids = listShard(n, baselineShards.length, BASELINE_WEIGHTS);
+    baselinePartitions.forEach((ids, index) => {
       ids.forEach((id) => {
-        cost.set(id, (cost.get(id) ?? 0) + BASELINE_SECONDS[n - 1] / ids.length);
+        cost.set(id, (cost.get(id) ?? 0) + BASELINE_SECONDS[index] / ids.length);
         count.set(id, (count.get(id) ?? 0) + 1);
       });
     });

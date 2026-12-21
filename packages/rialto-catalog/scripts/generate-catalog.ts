@@ -390,9 +390,9 @@ async function main() {
 
   // 1. Discover + load the co-located metadata — the single source of truth.
   const metaFiles = findCatalogMetaFiles(rialtoComponentsDir);
+  const loadedMetas = await Promise.all(metaFiles.map((file) => loadCatalogMeta(file)));
   const metas = new Map<string, CatalogMeta>();
-  for (const file of metaFiles) {
-    const meta = await loadCatalogMeta(file);
+  for (const meta of loadedMetas) {
     metas.set(meta.name, meta);
   }
 

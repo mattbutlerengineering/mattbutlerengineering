@@ -1,9 +1,9 @@
 // commitAndPush against real repositories and a bare remote. The feedback-loop
 // agent may commit but not push, so the tree is often already clean here.
 
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeAll, afterAll, beforeEach, afterEach } from "vitest";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { commitAndPush } from "../worktree-manager.js";
@@ -11,14 +11,55 @@ import { commitAndPush } from "../worktree-manager.js";
 const BRANCH = "agent/fix";
 
 describe("commitAndPush with real git", () => {
+  let templateRoot: string;
+  let templateRemote: string;
+  let templateWork: string;
   let root: string;
   let remote: string;
   let work: string;
 
+  const gitEnv = (): NodeJS.ProcessEnv => {
+    const env = { ...process.env };
+    for (const name of ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR"]) {
+      delete env[name];
+    }
+    env.GIT_CONFIG_GLOBAL = "/dev/null";
+    env.GIT_CONFIG_NOSYSTEM = "1";
+    for (const role of ["AUTHOR", "COMMITTER"]) {
+      env[`GIT_${role}_NAME`] = "Test";
+      env[`GIT_${role}_EMAIL`] = "test@example.com";
+    }
+    return env;
+  };
+
   const git = (cwd: string, ...args: string[]): string =>
-    execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+    execFileSync("git", args, {
+      cwd,
+      env: gitEnv(),
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+    }).trim();
   const remoteHead = (): string => git(remote, "rev-parse", BRANCH);
   const edit = (name: string): void => writeFileSync(join(work, name), name);
+
+  // Seed one bare remote + pushed branch once, then copy per test (6 git spawns
+  // instead of 36) while keeping every test on its own isolated temp directory.
+  beforeAll(() => {
+    templateRoot = mkdtempSync(join(tmpdir(), "commit-and-push-tpl-"));
+    templateRemote = join(templateRoot, "remote.git");
+    templateWork = join(templateRoot, "work");
+    git(templateRoot, "init", "--bare", templateRemote);
+    git(templateRoot, "clone", templateRemote, templateWork);
+    git(templateWork, "checkout", "-b", BRANCH);
+    writeFileSync(join(templateWork, "first"), "first");
+    git(templateWork, "add", "-A");
+    git(templateWork, "commit", "-m", "first");
+    git(templateWork, "push", "-u", "origin", BRANCH);
+  });
+
+  afterAll(() => {
+    rmSync(templateRoot, { recursive: true, force: true });
+  });
 
   beforeEach(() => {
     // A git hook exports these; they would point every command at the real repo.
@@ -35,13 +76,10 @@ describe("commitAndPush with real git", () => {
     root = mkdtempSync(join(tmpdir(), "commit-and-push-"));
     remote = join(root, "remote.git");
     work = join(root, "work");
-    git(root, "init", "--bare", remote);
-    git(root, "clone", remote, work);
-    git(work, "checkout", "-b", BRANCH);
-    edit("first");
-    git(work, "add", "-A");
-    git(work, "commit", "-m", "first");
-    git(work, "push", "-u", "origin", BRANCH);
+    cpSync(templateRemote, remote, { recursive: true });
+    cpSync(templateWork, work, { recursive: true });
+    const cfgPath = join(work, ".git", "config");
+    writeFileSync(cfgPath, readFileSync(cfgPath, "utf8").replaceAll(templateRemote, remote));
   });
 
   afterEach(() => {

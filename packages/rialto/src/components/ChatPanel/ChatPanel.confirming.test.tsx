@@ -37,6 +37,16 @@ function panel() {
 const composer = (surface: ReturnType<typeof panel>) =>
   surface.getByRole("textbox", { name: /chat input/i });
 
+async function sendText(
+  user: ReturnType<typeof userEvent.setup>,
+  input: HTMLElement,
+  value: string
+) {
+  await user.click(input);
+  await user.paste(value);
+  await user.keyboard("{Enter}");
+}
+
 const CARD = { ...BAR, fields: [{ field: "table", kind: "text", label: "Table", value: "4" }] };
 
 /** A reply that waits for `end()`, then yields `items` or throws `failure`. */
@@ -67,8 +77,8 @@ async function heldPage(items: unknown[], failure?: Error) {
   const user = userEvent.setup();
   const drawer = panel();
   const page = panel();
-  await user.type(composer(drawer), "seat them{Enter}");
-  await user.type(composer(page), "and move Ines{Enter}");
+  await sendText(user, composer(drawer), "seat them");
+  await sendText(user, composer(page), "and move Ines");
   await user.click(drawer.getByRole("button", { name: /confirm action/i }));
   await reply.end();
   return { user, page };
@@ -86,7 +96,7 @@ describe("ChatPanel while a confirmed write is in flight", () => {
     const user = userEvent.setup();
     const drawer = panel();
     const page = panel();
-    await user.type(composer(drawer), "seat them{Enter}");
+    await sendText(user, composer(drawer), "seat them");
     expect(screen.queryByText(/saving a change/i)).not.toBeInTheDocument();
 
     await user.click(drawer.getByRole("button", { name: /confirm action/i }));
@@ -104,10 +114,10 @@ describe("ChatPanel while a confirmed write is in flight", () => {
     const user = userEvent.setup();
     const drawer = panel();
     const page = panel();
-    await user.type(composer(drawer), "seat them{Enter}");
+    await sendText(user, composer(drawer), "seat them");
     await user.click(drawer.getByRole("button", { name: /confirm action/i }));
 
-    await user.type(composer(page), "how many tables?{Enter}");
+    await sendText(user, composer(page), "how many tables?");
 
     expect(stream).toHaveBeenCalledTimes(2);
     expect(composer(page)).toHaveValue("how many tables?");
@@ -157,7 +167,7 @@ describe("ChatPanel while a confirmed write is in flight", () => {
     const user = userEvent.setup();
     const page = panel();
 
-    await user.type(composer(page), "seat them{Enter}");
+    await sendText(user, composer(page), "seat them");
 
     const confirm = page.getByRole("button", { name: /confirm action/i });
     expect(confirm).toBeDisabled();
