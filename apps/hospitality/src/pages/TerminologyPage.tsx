@@ -30,7 +30,10 @@ export function TerminologyPage() {
       {TERM_GROUPS.map((group) => (
         <TermSection key={group.id} group={group} />
       ))}
-      <section aria-labelledby="terminology-diagram" className={styles.section}>
+      <section
+        aria-labelledby="terminology-diagram"
+        className={`${styles.section} ${styles.diagramSection}`}
+      >
         <Heading level={2} id="terminology-diagram">
           {t("terminology.diagram.title")}
         </Heading>

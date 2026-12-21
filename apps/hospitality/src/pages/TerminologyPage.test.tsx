@@ -1,9 +1,12 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, it, expect } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { axe } from "vitest-axe";
 import { TerminologyPage } from "./TerminologyPage.js";
-import { TERM_GROUPS, TERM_RELATIONS } from "../i18n/terminology.js";
+import { TERM_GROUPS, TERM_POSITIONS, TERM_RELATIONS } from "../i18n/terminology.js";
+import { diagramSize } from "../components/terminology/diagram-geometry.js";
 import enUS from "../i18n/catalogs/en-US.json";
 import { RESOURCE_IDS, identityForTerm } from "../resource-identity/registry.js";
 
@@ -91,6 +94,48 @@ describe("TerminologyPage", () => {
       expect(within(list!).getAllByRole("listitem")).toHaveLength(TERM_RELATIONS.length);
       expect(list).toHaveTextContent("Venue group has many Venue");
       expect(list).toHaveTextContent("Reservation may require a Deposit (only sometimes)");
+    });
+
+    it("gives the full SVG diagram room beside the aside panel without clipping", () => {
+      renderPage();
+      const pageCss = readFileSync(
+        resolve(process.cwd(), "src/pages/TerminologyPage.module.css"),
+        "utf8"
+      );
+      const diagramCss = readFileSync(
+        resolve(process.cwd(), "src/components/terminology/TerminologyDiagram.module.css"),
+        "utf8"
+      );
+      const pageRule = pageCss.match(/\.page\s*\{([^}]*)\}/)?.[1] ?? "";
+      expect(pageRule).not.toMatch(/max-inline-size:\s*48rem/);
+      expect(pageCss).toMatch(
+        /\.page\s*>\s*:not\(\.diagramSection\)\s*\{[^}]*max-inline-size:\s*48rem/
+      );
+
+      const asideRemMatch = diagramCss.match(/\.aside\s*\{[^}]*flex:\s*0\s+0\s+([\d.]+)rem/);
+      expect(asideRemMatch).not.toBeNull();
+      const asidePx = Number(asideRemMatch![1]) * 16;
+      const svgWidth = diagramSize(Object.values(TERM_POSITIONS)).width;
+      const gapPx = 16;
+
+      const sectionRemMatch = pageCss.match(
+        /\.diagramSection\s*\{[^}]*max-inline-size:\s*([\d.]+)rem/
+      );
+      expect(sectionRemMatch).not.toBeNull();
+      const sectionMaxPx = Number(sectionRemMatch![1]) * 16;
+      expect(sectionMaxPx - asidePx - gapPx).toBeGreaterThanOrEqual(svgWidth);
+
+      const diagramRule = diagramCss.match(/\.diagram\s*\{([^}]*)\}/)?.[1] ?? "";
+      expect(diagramRule).toMatch(/container-type:\s*inline-size/);
+
+      const containerMatch = diagramCss.match(/@container\s*\(\s*min-width:\s*([\d.]+)rem\s*\)/);
+      expect(containerMatch).not.toBeNull();
+      expect(Number(containerMatch![1]) * 16).toBeGreaterThanOrEqual(svgWidth + asidePx + gapPx);
+
+      const section = screen
+        .getByRole("heading", { level: 2, name: "How the terms fit together" })
+        .closest("section");
+      expect(section?.className).toContain("diagramSection");
     });
   });
 
