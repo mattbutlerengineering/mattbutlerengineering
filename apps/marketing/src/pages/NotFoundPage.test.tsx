@@ -6,7 +6,8 @@ import { NotFoundPage } from "./NotFoundPage.js";
 import { notFoundCopy } from "./not-found-copy.js";
 import { useRouteMeta } from "../utils/route-meta.js";
 
-vi.mock("@mattbutlerengineering/rialto", () => ({
+vi.mock("@mattbutlerengineering/rialto", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
   Heading: ({ children, level, ...props }: any) => {
     const Tag = `h${level}` as any;
     return <Tag {...props}>{children}</Tag>;

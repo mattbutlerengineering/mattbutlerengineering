@@ -39,7 +39,8 @@ vi.mock("framer-motion", () => ({
   ),
 }));
 
-vi.mock("@mattbutlerengineering/rialto", () => ({
+vi.mock("@mattbutlerengineering/rialto", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
   Footer: ({ children }: MockProps) => <footer>{children}</footer>,
   Heading: ({ children }: MockProps) => <h2>{children}</h2>,
   Text: ({ children }: MockProps) => <p>{children}</p>,

@@ -5,7 +5,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import React from "react";
 import { AiHealthPage } from "./AiHealthPage.js";
 
-vi.mock("@mattbutlerengineering/rialto", () => ({
+vi.mock("@mattbutlerengineering/rialto", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
   Card: ({ children, className }: any) => <div className={className}>{children}</div>,
   Badge: ({ children, variant }: any) => <span data-variant={variant}>{children}</span>,
   // Same markup as rialto's Table: column headers, then one row of cells per

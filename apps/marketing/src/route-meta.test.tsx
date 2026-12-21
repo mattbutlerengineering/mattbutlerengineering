@@ -6,7 +6,8 @@ import { MemoryRouter, useNavigate } from "react-router";
 import type { ReactNode } from "react";
 import { App } from "./App.js";
 
-vi.mock("@mattbutlerengineering/rialto", () => ({
+vi.mock("@mattbutlerengineering/rialto", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
   GlobalNav: () => <nav />,
   Footer: () => <footer />,
   Text: ({ children }: { children?: ReactNode }) => <span>{children}</span>,
@@ -14,6 +15,7 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
 }));
 
 // Page bodies are out of scope here: only the head tags are under test.
+vi.mock("./pages/HomePage", () => ({ HomePage: () => null }));
 vi.mock("./pages/NotFoundPage", () => ({ NotFoundPage: () => null }));
 vi.mock("./pages/StatusPage", () => ({ StatusPage: () => null }));
 vi.mock("./pages/MetricsPage", () => ({ MetricsPage: () => null }));
@@ -21,6 +23,8 @@ vi.mock("./pages/AcmmPage", () => ({ AcmmPage: () => null }));
 vi.mock("./pages/AiHealthPage", () => ({ AiHealthPage: () => null }));
 vi.mock("./pages/ObservabilityPage", () => ({ ObservabilityPage: () => null }));
 vi.mock("./pages/ShippedIndexPage", () => ({ ShippedIndexPage: () => null }));
+vi.mock("./pages/ShippedStoryPage", () => ({ ShippedStoryPage: () => null }));
+vi.mock("./pages/WorkChatFillsFormsPage", () => ({ WorkChatFillsFormsPage: () => null }));
 
 const DEFAULT_TITLE = "Matt Butler Engineering";
 const ORIGIN = "https://mattbutlerengineering.com";
@@ -84,7 +88,7 @@ describe("marketing route metadata", () => {
     installIndexHead();
   });
 
-  it("restores the index.html defaults when navigating from a mapped route to /", () => {
+  it("restores the index.html defaults when navigating from a mapped route to /", async () => {
     let go: (to: string) => void = () => undefined;
     function Nav() {
       go = useNavigate();
@@ -99,7 +103,7 @@ describe("marketing route metadata", () => {
     expect(document.title).not.toBe(DEFAULT_TITLE);
     expect(canonicalHref()).toBe(`${ORIGIN}/metrics`);
     act(() => go("/"));
-    expect(document.title).toBe(DEFAULT_TITLE);
+    await waitFor(() => expect(document.title).toBe(DEFAULT_TITLE));
     expect(metaDescription()).toBe(DEFAULT_DESCRIPTION);
     expect(canonicalHref()).toBe(`${ORIGIN}/`);
     expect(metaContent('meta[property="og:url"]')).toBe(ORIGIN);
@@ -110,7 +114,7 @@ describe("marketing route metadata", () => {
     expect(metaContent('meta[name="robots"]')).toBe("index, follow");
   });
 
-  it("updates canonical and social tags when navigating between mapped routes", () => {
+  it("updates canonical and social tags when navigating between mapped routes", async () => {
     let go: (to: string) => void = () => undefined;
     function Nav() {
       go = useNavigate();
@@ -127,7 +131,7 @@ describe("marketing route metadata", () => {
       "System Status — Matt Butler Engineering"
     );
     act(() => go("/metrics"));
-    expect(document.title).toBe("Quality Metrics — Matt Butler Engineering");
+    await waitFor(() => expect(document.title).toBe("Quality Metrics — Matt Butler Engineering"));
     expect(canonicalHref()).toBe(`${ORIGIN}/metrics`);
     expect(metaContent('meta[property="og:url"]')).toBe(`${ORIGIN}/metrics`);
     expect(metaContent('meta[property="og:title"]')).toBe(document.title);
@@ -222,7 +226,7 @@ describe("marketing route metadata", () => {
     }
   );
 
-  it("restores an indexable canonical after leaving the 404", () => {
+  it("restores an indexable canonical after leaving the 404", async () => {
     let go: (to: string) => void = () => undefined;
     function Nav() {
       go = useNavigate();
@@ -237,7 +241,7 @@ describe("marketing route metadata", () => {
     expect(canonicalHref()).toBeNull();
     expect(metaContent('meta[name="robots"]')).toBe("noindex");
     act(() => go("/status"));
-    expect(document.title).toBe("System Status — Matt Butler Engineering");
+    await waitFor(() => expect(document.title).toBe("System Status — Matt Butler Engineering"));
     expect(canonicalHref()).toBe(`${ORIGIN}/status`);
     expect(metaContent('meta[property="og:url"]')).toBe(`${ORIGIN}/status`);
     expect(metaContent('meta[name="robots"]')).toBe("index, follow");

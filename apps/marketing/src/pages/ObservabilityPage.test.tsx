@@ -5,7 +5,8 @@ import { describe, it, expect, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 
-vi.mock("@mattbutlerengineering/rialto", () => ({
+vi.mock("@mattbutlerengineering/rialto", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
   Heading: ({ level, size, children }: { level: number; size?: number; children: ReactNode }) => {
     const Tag = `h${level}` as "h1";
     return <Tag data-size={size}>{children}</Tag>;

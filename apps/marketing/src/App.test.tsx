@@ -4,7 +4,8 @@ import { MemoryRouter } from "react-router";
 import type { ReactNode } from "react";
 import { App } from "./App.js";
 
-vi.mock("@mattbutlerengineering/rialto", () => ({
+vi.mock("@mattbutlerengineering/rialto", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
   RialtoProvider: ({ children }: { children?: ReactNode }) => (
     <div data-testid="rialto-provider">{children}</div>
   ),
