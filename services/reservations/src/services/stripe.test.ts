@@ -1,25 +1,27 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 // Use vi.hoisted so these refs are available inside the vi.mock factory
-const { mockPaymentIntents, mockSetupIntents, mockCustomers, mockRefunds } = vi.hoisted(() => ({
-  mockPaymentIntents: {
-    create: vi.fn(),
-    capture: vi.fn(),
-    cancel: vi.fn(),
-    retrieve: vi.fn(),
-  },
-  mockSetupIntents: {
-    create: vi.fn(),
-    cancel: vi.fn(),
-  },
-  mockCustomers: {
-    create: vi.fn(),
-  },
-  mockRefunds: {
-    create: vi.fn(),
-    list: vi.fn(),
-  },
-}));
+const { mockStripeCtor, mockPaymentIntents, mockSetupIntents, mockCustomers, mockRefunds } =
+  vi.hoisted(() => ({
+    mockStripeCtor: vi.fn(),
+    mockPaymentIntents: {
+      create: vi.fn(),
+      capture: vi.fn(),
+      cancel: vi.fn(),
+      retrieve: vi.fn(),
+    },
+    mockSetupIntents: {
+      create: vi.fn(),
+      cancel: vi.fn(),
+    },
+    mockCustomers: {
+      create: vi.fn(),
+    },
+    mockRefunds: {
+      create: vi.fn(),
+      list: vi.fn(),
+    },
+  }));
 
 vi.mock("stripe", () => {
   class MockStripe {
@@ -27,7 +29,9 @@ vi.mock("stripe", () => {
     setupIntents = mockSetupIntents;
     customers = mockCustomers;
     refunds = mockRefunds;
-    constructor(_key: string) {}
+    constructor(_key: string) {
+      mockStripeCtor(_key);
+    }
   }
   return { default: MockStripe };
 });
@@ -664,6 +668,26 @@ describe("StripeService", () => {
         stripeType: "StripeCardError",
         code: "authentication_required",
       });
+    });
+  });
+
+  describe("lazy client initialization", () => {
+    it("clears the cached client promise on rejection so a subsequent call retries", async () => {
+      mockStripeCtor.mockImplementationOnce(() => {
+        throw new Error("transient stripe init failure");
+      });
+      mockPaymentIntents.retrieve.mockResolvedValueOnce({
+        id: "pi_retry_1",
+        status: "requires_capture",
+      });
+
+      await expect(stripeService.retrievePaymentIntent("pi_retry_1")).rejects.toThrow(
+        "transient stripe init failure"
+      );
+
+      const result = await stripeService.retrievePaymentIntent("pi_retry_1");
+      expect(result).toEqual({ id: "pi_retry_1", status: "requires_capture" });
+      expect(mockStripeCtor).toHaveBeenCalledTimes(2);
     });
   });
 });

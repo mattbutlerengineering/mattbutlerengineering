@@ -145,9 +145,12 @@ export class StripeService {
    */
   private getClient(): Promise<Stripe> {
     if (!this.stripePromise) {
-      this.stripePromise = import("stripe").then(({ default: StripeCtor }) => {
-        return new StripeCtor(this.apiKey);
-      });
+      this.stripePromise = import("stripe")
+        .then(({ default: StripeCtor }) => new StripeCtor(this.apiKey))
+        .catch((err) => {
+          this.stripePromise = null;
+          throw err;
+        });
     }
     return this.stripePromise;
   }

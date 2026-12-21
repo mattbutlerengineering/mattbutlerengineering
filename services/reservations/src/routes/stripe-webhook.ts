@@ -490,10 +490,11 @@ export const stripeWebhookRoutes: FastifyPluginAsync = async (fastify) => {
         .send(createProblemDetails(500, "Internal Server Error", "Unable to verify webhook"));
     }
 
+    const { verifyStripeWebhookSignature } =
+      await import("../services/stripe-webhook-signature.js");
+
     let event: Stripe.Event;
     try {
-      const { verifyStripeWebhookSignature } =
-        await import("../services/stripe-webhook-signature.js");
       event = verifyStripeWebhookSignature(rawBody, signature, webhookSecret);
     } catch (err) {
       const message = err instanceof Error ? err.message : "Invalid webhook signature";

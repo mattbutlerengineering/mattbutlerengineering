@@ -97,17 +97,21 @@ export function createNotifierRuntime(): NotifierRuntime {
   // The JobScheduler constructor opens a Redis connection (and imports bullmq/ioredis),
   // so defer both module load and construction to the first schedule/cancel. This is the
   // ONE place the notifier scheduler is lazily connected — the wrappers that each did this are gone.
-  let scheduler: JobScheduler | null = null;
-  async function connect(): Promise<JobScheduler> {
+  let schedulerPromise: Promise<JobScheduler> | null = null;
+  function connect(): Promise<JobScheduler> {
     if (!redisUrl) {
       // Never connect to redis://localhost:6379 as a blind guess (#4172).
-      throw new JobQueueUnavailableError();
+      return Promise.reject(new JobQueueUnavailableError());
     }
-    if (!scheduler) {
-      const { JobScheduler: JobSchedulerCtor } = await import("../jobs/index.js");
-      scheduler = new JobSchedulerCtor({ redisUrl });
+    if (!schedulerPromise) {
+      schedulerPromise = import("../jobs/index.js")
+        .then(({ JobScheduler: JobSchedulerCtor }) => new JobSchedulerCtor({ redisUrl }))
+        .catch((err) => {
+          schedulerPromise = null;
+          throw err;
+        });
     }
-    return scheduler;
+    return schedulerPromise;
   }
 
   const lazyScheduler: NotifierScheduler = {
