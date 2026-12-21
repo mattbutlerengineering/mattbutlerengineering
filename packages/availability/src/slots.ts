@@ -313,7 +313,7 @@ export const containing = (minute: number) => (s: ResolvedService) =>
   s.opensAt <= minute && minute < s.closesAt;
 
 /** The day as planned, before closures and Tonight changes. */
-export function plannedDay(snapshot: AvailabilitySnapshot, serviceDate: ServiceDate) {
+function plannedDay(snapshot: AvailabilitySnapshot, serviceDate: ServiceDate) {
   const dateRules = snapshot.config.dateRules.filter(
     (r) => r.kind !== "closure" && r.kind !== "tonight"
   );
@@ -322,8 +322,13 @@ export function plannedDay(snapshot: AvailabilitySnapshot, serviceDate: ServiceD
 
 export type DayResolver = (serviceDate: ServiceDate) => ResolvedDaySummary;
 
-export function owningServiceDayWith(timezone: string, start: Date, resolvePlanned: DayResolver) {
-  const local = localDateTimeOf(start, timezone);
+export function owningServiceDayWith(
+  timezone: string,
+  start: Date,
+  resolvePlanned: DayResolver,
+  precomputedLocal?: { date: ServiceDate; minute: number }
+) {
+  const local = precomputedLocal ?? localDateTimeOf(start, timezone);
   const todayPlanned = resolvePlanned(local.date).services.find(containing(local.minute));
   if (todayPlanned) {
     return { serviceDate: local.date, minute: local.minute, planned: todayPlanned };

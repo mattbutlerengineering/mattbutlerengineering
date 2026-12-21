@@ -3,7 +3,7 @@ import { WHOLE_DAY } from "./date-rules.js";
 import { expandSectionBlocks } from "./expand-section-blocks.js";
 import { expandSectionRules } from "./expand-section-rules.js";
 import { serviceDayInstant } from "./instant.js";
-import { runPipeline } from "./pipeline/run-pipeline.js";
+import { createPipeline, type PipelineResult } from "./pipeline/run-pipeline.js";
 import {
   createDayResolver,
   type AvailabilitySnapshot,
@@ -12,7 +12,7 @@ import {
 } from "./resolve-day.js";
 import {
   createDayResolverV2,
-  runPipelineV2,
+  createPipelineV2,
   type AvailabilitySnapshotV2,
   type BookingSnapshotV2,
 } from "./resolve-day-v2.js";
@@ -99,6 +99,38 @@ function bandsEqual(a: readonly MinuteBand[], b: readonly MinuteBand[]): boolean
   return true;
 }
 
+function stringArraysEqualOrderInsensitive(a: readonly string[], b: readonly string[]): boolean {
+  const len = a.length;
+  if (len !== b.length) return false;
+  let sameOrder = true;
+  for (let i = 0; i < len; i++) {
+    if (a[i] !== b[i]) {
+      sameOrder = false;
+      break;
+    }
+  }
+  if (sameOrder) return true;
+  const s1 = [...a].sort();
+  const s2 = [...b].sort();
+  for (let i = 0; i < len; i++) {
+    if (s1[i] !== s2[i]) return false;
+  }
+  return true;
+}
+
+function pipelineResultsEqual(r1: PipelineResult, r2: PipelineResult): boolean {
+  if (r1.outcome !== r2.outcome || r1.code !== r2.code || r1.stoppedAt !== r2.stoppedAt) {
+    return false;
+  }
+  const s1 = r1.softLimits;
+  const s2 = r2.softLimits;
+  if (s1.length !== s2.length) return false;
+  for (let i = 0; i < s1.length; i++) {
+    if (s1[i] !== s2[i]) return false;
+  }
+  return true;
+}
+
 function servicesEqual(a: readonly ResolvedService[], b: readonly ResolvedService[]): boolean {
   if (a.length !== b.length) return false;
   for (let i = 0; i < a.length; i++) {
@@ -125,10 +157,7 @@ function servicesEqual(a: readonly ResolvedService[], b: readonly ResolvedServic
       const f2 = [...new Set(s2.seating.fixed)].sort((x, y) => x - y);
       if (f1.length !== f2.length || f1.some((v, idx) => v !== f2[idx])) return false;
     }
-    if (s1.bookingTypes.length !== s2.bookingTypes.length) return false;
-    const bt1 = [...s1.bookingTypes].sort();
-    const bt2 = [...s2.bookingTypes].sort();
-    if (bt1.some((v, idx) => v !== bt2[idx])) return false;
+    if (!stringArraysEqualOrderInsensitive(s1.bookingTypes, s2.bookingTypes)) return false;
   }
   return true;
 }
@@ -218,24 +247,32 @@ function closeEarlyService(service: ResolvedService, closeAt: number): ResolvedS
   ];
 }
 
-function activeCloseEarlyRules(
-  snapshot: AvailabilitySnapshot,
-  date: ServiceDate
-): { targetKind: "venue" | "service"; venueServiceId?: string; closeAt: number }[] {
-  const out: { targetKind: "venue" | "service"; venueServiceId?: string; closeAt: number }[] = [];
+interface CloseEarlyRule {
+  targetKind: "venue" | "service";
+  venueServiceId?: string;
+  closeAt: number;
+}
+
+const EMPTY_CLOSE_EARLYS: readonly CloseEarlyRule[] = [];
+
+function indexCloseEarlyRules(snapshot: AvailabilitySnapshot): Map<ServiceDate, CloseEarlyRule[]> {
+  const byDate = new Map<ServiceDate, CloseEarlyRule[]>();
   for (const r of snapshot.config.dateRules) {
-    if (r.kind !== "tonight" || r.startsOn !== date || !("closeAt" in r.payload)) continue;
+    if (r.kind !== "tonight" || !("closeAt" in r.payload)) continue;
     if (r.targetKind !== "venue" && r.targetKind !== "service") continue;
     if (r.payload.closeAt >= WHOLE_DAY.to) continue;
-    out.push({
+    const list = byDate.get(r.startsOn);
+    const entry: CloseEarlyRule = {
       targetKind: r.targetKind,
       ...(r.targetKind === "service" && r.venueServiceId
         ? { venueServiceId: r.venueServiceId }
         : {}),
       closeAt: r.payload.closeAt,
-    });
+    };
+    if (list) list.push(entry);
+    else byDate.set(r.startsOn, [entry]);
   }
-  return out;
+  return byDate;
 }
 
 function sampleMinutesForDay(
@@ -388,11 +425,14 @@ export function compareResolvedDays(
 
   const resolveV1 = createDayResolver(v1Snap);
   const resolveV2 = createDayResolverV2(v2Snap);
+  const closeEarlyByDate = indexCloseEarlyRules(v1Snap);
+  const runV1 = pipelineDates.size > 0 ? createPipeline(v1Booking) : null;
+  const runV2 = pipelineDates.size > 0 ? createPipelineV2(v2Booking) : null;
 
   for (const d of dateList) {
     const v1Day = resolveV1(d);
     const v2Day = resolveV2(d);
-    const closeEarlys = activeCloseEarlyRules(v1Snap, d);
+    const closeEarlys = closeEarlyByDate.get(d) ?? EMPTY_CLOSE_EARLYS;
 
     // 2. bookingOpen
     if (
@@ -483,31 +523,31 @@ export function compareResolvedDays(
     }
 
     // 6. Pipeline agreement (runPipeline vs runPipelineV2)
-    if (pipelineDates.has(d)) {
+    if (runV1 && runV2 && pipelineDates.has(d)) {
       const minutes = sampleMinutesForDay(v1Day, v2Day, closeEarlys, denseSampling);
       for (const minute of minutes) {
         const start = serviceDayInstant(d, minute, v1Snap.timezone);
         if (!start) continue;
         for (const channel of CHANNELS) {
           const req = { start, partySize: 2, channel };
-          const r1 = runPipeline(v1Booking, req, now);
-          const r2 = runPipelineV2(v2Booking, req, now);
+          const r1 = runV1(req, now);
+          const r2 = runV2(req, now);
 
           const inCloseEarlyZone = closeEarlys.some((ce) => minute >= ce.closeAt);
           if (!inCloseEarlyZone) {
-            const p1 = {
-              outcome: r1.outcome,
-              code: r1.code,
-              stoppedAt: r1.stoppedAt,
-              softLimits: r1.softLimits,
-            };
-            const p2 = {
-              outcome: r2.outcome,
-              code: r2.code,
-              stoppedAt: r2.stoppedAt,
-              softLimits: r2.softLimits,
-            };
-            if (JSON.stringify(p1) !== JSON.stringify(p2)) {
+            if (!pipelineResultsEqual(r1, r2)) {
+              const p1 = {
+                outcome: r1.outcome,
+                code: r1.code,
+                stoppedAt: r1.stoppedAt,
+                softLimits: r1.softLimits,
+              };
+              const p2 = {
+                outcome: r2.outcome,
+                code: r2.code,
+                stoppedAt: r2.stoppedAt,
+                softLimits: r2.softLimits,
+              };
               mismatches.push({
                 serviceDate: d,
                 field: "pipeline",

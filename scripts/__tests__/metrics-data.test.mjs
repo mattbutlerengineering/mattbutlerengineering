@@ -4,9 +4,17 @@
  * drive real git against a throwaway bare remote, because the behavior that
  * matters (two writers racing to push) only exists in real git.
  */
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach } from "vitest";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync, readFileSync, appendFileSync } from "node:fs";
+import {
+  mkdtempSync,
+  mkdirSync,
+  cpSync,
+  rmSync,
+  writeFileSync,
+  readFileSync,
+  appendFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -40,20 +48,37 @@ function makeRepo(base, name) {
   return clone;
 }
 
+let templateDir;
+let templateRemote;
 let base;
 let first;
 
+beforeAll(() => {
+  templateDir = mkdtempSync(join(tmpdir(), "metrics-data-tpl-"));
+  templateRemote = join(templateDir, "remote.git");
+  git(templateDir, ["init", "-q", "--bare", "-b", "main", "remote.git"]);
+  const seed = makeRepo(templateDir, "first");
+  mkdirSync(join(seed, "metrics", "production-health"), { recursive: true });
+  writeFileSync(join(seed, "metrics", "queue-telemetry.jsonl"), '{"n":1}\n');
+  writeFileSync(join(seed, "metrics", "production-health", "2026-11-24.jsonl"), '{"h":1}\n');
+  writeFileSync(join(seed, "metrics", "ai-antipattern-baselines.json"), "{}\n");
+  git(seed, ["add", "-A"]);
+  git(seed, ["commit", "-q", "-m", "init"]);
+  git(seed, ["push", "-q", "origin", "main"]);
+});
+
+afterAll(() => {
+  if (templateDir) rmSync(templateDir, { recursive: true, force: true });
+});
+
 beforeEach(() => {
   base = mkdtempSync(join(tmpdir(), "metrics-data-"));
-  git(base, ["init", "-q", "--bare", "-b", "main", "remote.git"]);
-  first = makeRepo(base, "first");
-  execFileSync("mkdir", ["-p", join(first, "metrics", "production-health")]);
-  writeFileSync(join(first, "metrics", "queue-telemetry.jsonl"), '{"n":1}\n');
-  writeFileSync(join(first, "metrics", "production-health", "2026-11-24.jsonl"), '{"h":1}\n');
-  writeFileSync(join(first, "metrics", "ai-antipattern-baselines.json"), "{}\n");
-  git(first, ["add", "-A"]);
-  git(first, ["commit", "-q", "-m", "init"]);
-  git(first, ["push", "-q", "origin", "main"]);
+  cpSync(templateDir, base, { recursive: true });
+  first = join(base, "first");
+  // Point the copied clone's origin URL at this test's isolated bare remote.
+  const cfgPath = join(first, ".git", "config");
+  const cfg = readFileSync(cfgPath, "utf-8").replaceAll(templateRemote, join(base, "remote.git"));
+  writeFileSync(cfgPath, cfg);
 });
 
 afterEach(() => {

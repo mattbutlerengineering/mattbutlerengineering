@@ -264,10 +264,12 @@ describe("engine correctness (property)", () => {
   it("never lists an available slot that runPipeline rejects", () => {
     fc.assert(
       fc.property(scenarioArb, ({ date, snapshot }) => {
+        // Equivalence between createPipeline and runPipeline is pinned below.
+        const evaluate = createPipeline(snapshot);
         for (const channel of CHANNELS) {
           for (const slot of listSlots(snapshot, date, 2, channel, NOW)) {
             if (!slot.available) continue;
-            const result = runPipeline(snapshot, { start: slot.start, partySize: 2, channel }, NOW);
+            const result = evaluate({ start: slot.start, partySize: 2, channel }, NOW);
             expect(result.outcome, `${slot.start.toISOString()} ${channel}`).not.toBe(
               "unavailable"
             );
@@ -281,6 +283,7 @@ describe("engine correctness (property)", () => {
   it("never accepts an online start the listing does not offer", () => {
     fc.assert(
       fc.property(scenarioArb, ({ date, snapshot }) => {
+        const evaluate = createPipeline(snapshot);
         // Instants before this date's midnight+24h belong to this date's services
         // or to the previous date's past-midnight service.
         const listed = new Set(
@@ -295,7 +298,7 @@ describe("engine correctness (property)", () => {
         for (let step = 0; step < 288; step++) {
           for (const nudge of [0, 1, 30_000]) {
             const start = new Date(base + step * 300_000 + nudge);
-            const result = runPipeline(snapshot, { start, partySize: 2, channel: "online" }, NOW);
+            const result = evaluate({ start, partySize: 2, channel: "online" }, NOW);
             if (result.outcome === "available") {
               expect(listed.has(start.getTime()), `${start.toISOString()}`).toBe(true);
             }
@@ -309,6 +312,7 @@ describe("engine correctness (property)", () => {
   it("refuses every instant inside a closure as unavailable", () => {
     fc.assert(
       fc.property(scenarioArb, ({ date, snapshot }) => {
+        const evaluate = createPipeline(snapshot);
         const planned = snapshot.config.scheduleServices;
         for (const band of resolveDay(snapshot, date).closures) {
           if (band.targetKind === "tables") continue;
@@ -325,7 +329,7 @@ describe("engine correctness (property)", () => {
               const start = serviceDayInstant(date, minute, snapshot.timezone);
               if (!start) continue;
               for (const channel of channels) {
-                const result = runPipeline(snapshot, { start, partySize: 2, channel }, NOW);
+                const result = evaluate({ start, partySize: 2, channel }, NOW);
                 expect(result.outcome).toBe("unavailable");
               }
             }
