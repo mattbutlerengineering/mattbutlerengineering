@@ -1,8 +1,10 @@
 import { describe, it, expect, vi } from "vitest";
 import { renderHook, waitFor } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { useQuery, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createElement, type ReactNode } from "react";
-import { createQueryHook } from "./create-query-hook.js";
+import { createQueryHook, endpointQueryKey, endpointQueryOptions } from "./create-query-hook.js";
+import { defineEndpoint, problem } from "@mbe/types";
+import { z } from "zod";
 
 /* ── Mocks ───────────────────────────────────────────── */
 
@@ -158,5 +160,63 @@ describe("createQueryHook — return shape", () => {
     await waitFor(() => expect(result.current.isLoading).toBe(false));
 
     expect(typeof result.current.refetch).toBe("function");
+  });
+});
+
+/* ── Tests: endpointQueryOptions ─────────────────────── */
+
+describe("endpointQueryOptions", () => {
+  const listItemsEndpoint = defineEndpoint({
+    method: "GET",
+    path: "/api/v1/items",
+    query: z.object({ venueId: z.string(), date: z.string() }),
+    responses: {
+      200: { body: z.object({ data: z.array(z.object({ id: z.string() })) }) },
+      401: problem(),
+    },
+  });
+
+  const getHealthEndpoint = defineEndpoint({
+    method: "GET",
+    path: "/api/v1/items/summary",
+    responses: {
+      200: { body: z.object({ total: z.number() }) },
+    },
+  });
+
+  it("derives deterministic query key [method, path, input] and omits input when undefined", () => {
+    const input = { query: { venueId: "v1", date: "2026-12-21" } };
+    expect(endpointQueryKey(listItemsEndpoint, input)).toEqual(["GET", "/api/v1/items", input]);
+    expect(endpointQueryKey(getHealthEndpoint)).toEqual(["GET", "/api/v1/items/summary"]);
+  });
+
+  it("calls api.call(def, input) and infers EndpointSuccess<D>", async () => {
+    const payload = { data: [{ id: "item-1" }] };
+    const call = vi.fn().mockResolvedValue(payload);
+    const input = { query: { venueId: "v1", date: "2026-12-21" } };
+
+    const options = endpointQueryOptions({ call }, listItemsEndpoint, input);
+    expect(options.queryKey).toEqual(["GET", "/api/v1/items", input]);
+
+    const result = await options.queryFn();
+    expect(call).toHaveBeenCalledWith(listItemsEndpoint, input);
+    expect(result).toEqual(payload);
+    expect(result.data[0]?.id).toBe("item-1");
+  });
+
+  it("works directly with TanStack useQuery", async () => {
+    const payload = { data: [{ id: "item-2" }] };
+    const call = vi.fn().mockResolvedValue(payload);
+    const input = { query: { venueId: "v2", date: "2026-12-22" } };
+
+    const { result } = renderHook(
+      () => useQuery(endpointQueryOptions({ call }, listItemsEndpoint, input)),
+      { wrapper: createWrapper() }
+    );
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+
+    expect(call).toHaveBeenCalledWith(listItemsEndpoint, input);
+    expect(result.current.data).toEqual(payload);
+    expect(result.current.data?.data[0]?.id).toBe("item-2");
   });
 });
