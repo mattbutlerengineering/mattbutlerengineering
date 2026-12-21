@@ -26,7 +26,8 @@ describe("isGateCommand", () => {
     "cd /x && pnpm typecheck",
     "pnpm exec turbo run size:check --filter=...[origin/main]",
     "npx tsc --noEmit",
-    "pnpm exec vitest run src/foo.test.ts",
+    "pnpm exec vitest run",
+    "pnpm exec vitest run --coverage src/foo.test.ts",
     "pnpm --dir /x exec eslint src/",
     "VITEST_MAX_WORKERS=2 pnpm test",
     "./node_modules/.bin/vitest run --config x.mjs",
@@ -52,6 +53,10 @@ describe("isGateCommand", () => {
     "grep -rn tsc .",
     'git commit -m "fix eslint warning"',
     "gh pr view 12",
+    // Single-file TDD inner-loop vitest runs are exempt from full-gate slot blocking.
+    "pnpm exec vitest run src/foo.test.ts",
+    "pnpm exec vitest run src/foo.test.ts --reporter=dot",
+    "pnpm --dir /x/apps/hospitality exec vitest run src/pages/Foo.test.tsx",
     "",
   ])("does not treat %j as a gate", (cmd) => {
     expect(isGateCommand(cmd)).toBe(false);

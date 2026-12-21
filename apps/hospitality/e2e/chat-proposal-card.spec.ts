@@ -10,6 +10,7 @@ import { test, expect } from "./fixtures.js";
  */
 
 const AGENT = "**/api/gen/agent";
+const AGENT_CONFIRM = "**/api/gen/agent/confirm";
 const ACTION_ID = "act-create-1";
 const PROPOSAL_TITLE = "Book a reservation";
 
@@ -35,7 +36,7 @@ function ndjson(...lines: unknown[]): string {
   return lines.map((line) => JSON.stringify(line)).join("\n") + "\n";
 }
 
-/** Stateful: a plain turn proposes; a confirm saves or fails; every confirm body is recorded. */
+/** Stateful: a plain turn proposes; a direct confirm saves or fails; every confirm body is recorded. */
 async function mockAgent(page: Page, outcome: "saved" | "failed"): Promise<AgentBody[]> {
   const confirms: AgentBody[] = [];
   await page.route(AGENT, async (route) => {
@@ -70,6 +71,19 @@ async function mockAgent(page: Page, outcome: "saved" | "failed"): Promise<Agent
         },
         { type: "text", content: outcome === "saved" ? "Booked." : "That did not go through." }
       ),
+    });
+  });
+  // Direct confirm endpoint (#12940): ProposalCard confirm posts directly to `/api/gen/agent/confirm`.
+  await page.route(AGENT_CONFIRM, async (route) => {
+    const body = route.request().postDataJSON() as AgentBody;
+    confirms.push(body);
+    return route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        summary: outcome === "saved" ? "Booked." : "That did not go through.",
+        ...(outcome === "failed" ? { failed: true } : {}),
+      }),
     });
   });
   return confirms;

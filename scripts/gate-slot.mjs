@@ -71,9 +71,26 @@ const segments = (command) =>
     .map((s) => stripPrefixes(s.trim()))
     .filter(Boolean);
 
+// Explicit single/few-file TDD vitest invocation (e.g. `pnpm exec vitest run src/foo.test.ts
+// --reporter=dot`). Runs 1 worker for ~0.3-1s; holding it behind full-suite turbo/precheck
+// workers stalls the red-green TDD inner loop without meaningfully saving CPU. Full suites,
+// `--coverage`, and `--shard` runs remain gated.
+const VITEST_CMD_RE =
+  /^(?:(?:(?:pnpm|yarn)(?:\s+--?\w[\w-]*(?:=[^\s;&|]+|\s+(?!-)[^\s;&|]+)?)*\s+(?:exec|dlx)|npx)\s+|(?:\S*\/)?)vitest(?=\s|$)/;
+const TEST_FILE_TOKEN_RE = /(?:^|\/)[^\s'"]+\.(?:test|spec)\.[cm]?[jt]sx?['"]?$/;
+const HEAVY_VITEST_FLAG_RE = /(?:^|\s)--(?:coverage|shard)(?:=|\s|$)/;
+
+function isTargetedVitestRun(seg) {
+  if (!VITEST_CMD_RE.test(seg)) return false;
+  if (HEAVY_VITEST_FLAG_RE.test(seg)) return false;
+  return seg.split(/\s+/).some((token) => !token.startsWith("-") && TEST_FILE_TOKEN_RE.test(token));
+}
+
 /** @param {string} command */
 export function isGateCommand(command) {
-  return segments(command).some((seg) => GATE_SEGMENT_RES.some((re) => re.test(seg)));
+  return segments(command).some(
+    (seg) => !isTargetedVitestRun(seg) && GATE_SEGMENT_RES.some((re) => re.test(seg))
+  );
 }
 
 /**

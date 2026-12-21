@@ -63,6 +63,14 @@ async function mockAgent(page: Page) {
           ),
     });
   });
+  // Direct confirm endpoint (#12940): ProposalCard confirm posts directly to `/api/gen/agent/confirm`.
+  await page.route("**/api/gen/agent/confirm", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ summary: "Booked." }),
+    })
+  );
 }
 
 const SURFACES = {

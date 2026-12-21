@@ -1,5 +1,15 @@
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, it, expect } from "vitest";
-import { buildLanes, needsCliBuild, parseArgs } from "../precheck.mjs";
+import {
+  buildLanes,
+  computeWorkingTreeHash,
+  needsCliBuild,
+  parseArgs,
+  recordPrecheckPassStamp,
+} from "../precheck.mjs";
 
 const names = (argv) => buildLanes(parseArgs(argv)).map((l) => l.name);
 const BUILD_CLI_CMD = "pnpm build --filter '@mbe/cli...'";
@@ -83,5 +93,46 @@ describe("precheck lanes", () => {
     expect(lane.cmd).toContain("node scripts/select-targeted-pin-tests.mjs --run");
     expect(lane.cmd).toContain("--filter='...[origin/main]'");
     expect(lane.cmd).not.toContain("pnpm --dir scripts test");
+  });
+
+  it("recordPrecheckPassStamp writes a working-tree hash stamp even before git commit that matches HEAD^{tree} after commit", () => {
+    const dir = mkdtempSync(join(tmpdir(), "precheck-stamp-"));
+    const env = {
+      ...process.env,
+      GIT_AUTHOR_NAME: "t",
+      GIT_AUTHOR_EMAIL: "t@example.com",
+      GIT_COMMITTER_NAME: "t",
+      GIT_COMMITTER_EMAIL: "t@example.com",
+    };
+    const git = (...args) => {
+      const r = spawnSync("git", ["-C", dir, ...args], { encoding: "utf8", env });
+      if (r.status !== 0) throw new Error(`git ${args.join(" ")}: ${r.stderr}`);
+      return r.stdout.trim();
+    };
+    try {
+      git("init", "--initial-branch=main");
+      writeFileSync(join(dir, "a.ts"), "export const a = 1;\n");
+      git("add", "a.ts");
+      git("commit", "-m", "init");
+      git("update-ref", "refs/remotes/origin/main", "HEAD");
+
+      // Dirty working tree before commit (the worker Step 4 workflow)
+      writeFileSync(join(dir, "a.ts"), "export const a = 2;\n");
+      const preCommitTree = computeWorkingTreeHash(dir);
+      expect(preCommitTree).toMatch(/^[0-9a-f]{40}$/);
+
+      recordPrecheckPassStamp(buildLanes(parseArgs(["--affected", "--targeted-tests"])), dir);
+      const gitDir = git("rev-parse", "--path-format=absolute", "--git-dir");
+      const stamp = readFileSync(join(gitDir, "precheck-pass-sha"), "utf8");
+      const baseSha = git("rev-parse", "origin/main");
+      expect(stamp).toContain(`tree:${preCommitTree}|${baseSha}`);
+
+      // Committing the exact verified working tree yields the exact same HEAD^{tree}
+      git("add", "a.ts");
+      git("commit", "-m", "feat: change a");
+      expect(git("rev-parse", "HEAD^{tree}")).toBe(preCommitTree);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
