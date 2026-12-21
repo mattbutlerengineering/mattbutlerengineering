@@ -50,6 +50,11 @@ import {
   type RecentEntity,
 } from "../services/chat-recent-entities.js";
 import { agentApiOrigin, readsVenue } from "./venue-access.js";
+import {
+  createCodeModeTool,
+  isCodeModeEnabled,
+  type CreateCodeModeToolOptions,
+} from "./gen-agent-code-mode.js";
 
 const API_PREFIX = "/api";
 export const CONFIRM_PATH = `${API_PREFIX}/gen/agent/confirm`;
@@ -264,9 +269,13 @@ export function genAgentSystemPrompt(parsed: GenAgentPromptInput, catalogPrompt:
   return buildAgentSystemPrompt(agentPromptContext(parsed, catalogPrompt));
 }
 
-/** The chat's tool set: every domain tool plus load_tools (chat only, not MCP). */
-export function genAgentTools(tools: ToolSet): ToolSet {
-  return { ...tools, [LOAD_TOOLS]: createLoadToolsTool() };
+/** The chat's tool set: every domain tool plus load_tools (and run_venue_query when BOT_CODE_MODE_ENABLED=true). */
+export function genAgentTools(tools: ToolSet, codeMode?: CreateCodeModeToolOptions): ToolSet {
+  return {
+    ...tools,
+    ...(codeMode && isCodeModeEnabled() ? createCodeModeTool(codeMode) : {}),
+    [LOAD_TOOLS]: createLoadToolsTool(),
+  };
 }
 
 /** Wraps tool execute handlers to persist extracted entities onto the conversation ledger (#12945). */
@@ -703,6 +712,7 @@ export const genAgentRoutes = createGenRoute({
           confirmedTool: parsed.actionConfirm?.toolName,
           incognito: parsed.incognito,
           autonomy,
+          codeModeEnabled: isCodeModeEnabled(),
         },
         steps
       );
@@ -768,6 +778,16 @@ export const genAgentRoutes = createGenRoute({
           }
         })
       : tools;
-    return genAgentTools(scopedTools);
+    return genAgentTools(
+      scopedTools,
+      isCodeModeEnabled()
+        ? {
+            api,
+            venueId: parsed.venueId,
+            timeZone: parsed.timeZone,
+            log: request.log,
+          }
+        : undefined
+    );
   },
 });
