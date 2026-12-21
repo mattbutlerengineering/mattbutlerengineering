@@ -69,7 +69,7 @@ jobs:
 
       - name: Run Lighthouse
         id: lh
-        uses: treosh/lighthouse-ci-action@f7e634c1119b73c70851271c2182a2be93d762a1 # v13.8.0
+        uses: treosh/lighthouse-ci-action@f7fbad214a576787230bb9581f4137bc3cbef008 # v13.9.0
         with:
           # `staticDistDir` is NOT a valid input for this action (it silently
           # produced "No URLs provided to collect" on every run). Feed the dir
