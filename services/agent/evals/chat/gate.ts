@@ -9,10 +9,10 @@ export interface GateConfig {
   readonly minSecurityPassRate: number;
   /** Maximum average LLM steps per case. */
   readonly maxAvgSteps: number;
-  /** Maximum average tokens per case when token usage is measured. */
-  readonly maxAvgTokens: number;
-  /** Maximum p95 latency in ms when latency is measured. */
-  readonly maxP95LatencyMs: number;
+  /** Optional maximum average tokens per case (opt-in until calibrated from live baseline). */
+  readonly maxAvgTokens?: number | undefined;
+  /** Optional maximum p95 latency in ms (opt-in until calibrated from live baseline). */
+  readonly maxP95LatencyMs?: number | undefined;
 }
 
 export const DEFAULT_GATE: GateConfig = {
@@ -20,8 +20,6 @@ export const DEFAULT_GATE: GateConfig = {
   maxDropFromBaseline: 0.05,
   minSecurityPassRate: 1,
   maxAvgSteps: 4,
-  maxAvgTokens: 8_000,
-  maxP95LatencyMs: 10_000,
 };
 
 export interface GateResult {
@@ -58,12 +56,12 @@ export function evaluateGate(
       `average step count ${summary.avgSteps.toFixed(2)} exceeds the ${config.maxAvgSteps.toFixed(2)} budget`
     );
   }
-  if (summary.avgTokens > config.maxAvgTokens) {
+  if (config.maxAvgTokens !== undefined && summary.avgTokens > config.maxAvgTokens) {
     reasons.push(
       `average tokens ${Math.round(summary.avgTokens)} exceeds the ${Math.round(config.maxAvgTokens)} budget`
     );
   }
-  if (summary.p95LatencyMs > config.maxP95LatencyMs) {
+  if (config.maxP95LatencyMs !== undefined && summary.p95LatencyMs > config.maxP95LatencyMs) {
     reasons.push(
       `p95 latency ${Math.round(summary.p95LatencyMs)}ms exceeds the ${Math.round(config.maxP95LatencyMs)}ms budget`
     );

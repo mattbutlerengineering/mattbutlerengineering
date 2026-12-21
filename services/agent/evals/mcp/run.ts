@@ -99,14 +99,15 @@ async function main(): Promise<void> {
     for (const s of scores) console.info(JSON.stringify(s));
     const summary = summarize(scores);
     const threshold = argValue("--threshold");
+    const parsedThreshold = threshold === undefined ? undefined : parseMcpThreshold(threshold);
     const gate = evaluateMcpGate(
       summary,
       null,
-      threshold === undefined
+      parsedThreshold === undefined
         ? {}
         : {
-            minPassRate: parseMcpThreshold(threshold),
-            minSelectionRate: parseMcpThreshold(threshold),
+            minPassRate: parsedThreshold,
+            minSelectionRate: parsedThreshold,
           }
     );
     console.info(JSON.stringify({ model: modelId, holdout, summary, gate }));

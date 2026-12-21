@@ -138,8 +138,8 @@ export function summarizeRetrieval(
   const adr052Recommendation = corpusExceedsAdr052Bar
     ? `Corpus (${corpusBytes} B) exceeds ${ADR_052_CORPUS_THRESHOLD_BYTES} B threshold with ${vocabularyMismatchMisses.length}/${mismatchScores.length} vocabulary-mismatch misses — evaluate Neon pgvector HNSW + RRF.`
     : vocabularyMismatchMisses.length > 0
-      ? `Corpus (${corpusBytes} B) is below ${ADR_052_CORPUS_THRESHOLD_BYTES} B; keep tsvector + pg_trgm for now, and track ${vocabularyMismatchMisses.length}/${mismatchScores.length} vocabulary-mismatch misses (Recall@5 ${pct(recallAt5)}) as the ADR-052 trigger for pgvector HNSW + RRF.`
-      : `Corpus (${corpusBytes} B) is below ${ADR_052_CORPUS_THRESHOLD_BYTES} B with 0 vocabulary-mismatch misses — tsvector + pg_trgm suffices.`;
+      ? `Corpus (${corpusBytes} B) is below ${ADR_052_CORPUS_THRESHOLD_BYTES} B; keep tsvector + ILIKE (with in-memory lexical/trigram fallback) for now, and track ${vocabularyMismatchMisses.length}/${mismatchScores.length} vocabulary-mismatch misses (Recall@5 ${pct(recallAt5)}) as the ADR-052 trigger for pgvector HNSW + RRF.`
+      : `Corpus (${corpusBytes} B) is below ${ADR_052_CORPUS_THRESHOLD_BYTES} B with 0 vocabulary-mismatch misses — tsvector + ILIKE suffices.`;
 
   return {
     cases: scores.length,
@@ -156,4 +156,81 @@ export function summarizeRetrieval(
     corpusExceedsAdr052Bar,
     adr052Recommendation,
   };
+}
+
+export interface RunSeededRetrievalOptions {
+  /** Prefix applied to each corpus/case venueId so live runs stay isolated from real venues. */
+  readonly venuePrefix?: string | undefined;
+  /** Optional minimum Recall@5 gate (0..1). */
+  readonly minRecall?: number | undefined;
+  /** Delete seeded entries in a `finally` block (always recommended for live DB runs). */
+  readonly cleanup?: boolean | undefined;
+}
+
+export interface RunSeededRetrievalResult {
+  readonly scores: readonly RetrievalCaseScore[];
+  readonly summary: RetrievalSummary;
+  readonly passed: boolean;
+}
+
+/**
+ * Seeds `corpus` into `repo` (optionally namespaced under `venuePrefix`), maps
+ * fixture IDs to created DB/repository IDs for evaluation and back again for
+ * readable output, enforces `isolationFailures === 0` and optional `minRecall`,
+ * and removes seeded rows in `finally` when `cleanup` is enabled.
+ */
+export async function runSeededRetrieval(
+  repo: VenueKnowledgeRepository,
+  corpus: readonly RetrievalCorpusEntry[],
+  cases: readonly RetrievalEvalCase[],
+  options: RunSeededRetrievalOptions = {}
+): Promise<RunSeededRetrievalResult> {
+  const venuePrefix = options.venuePrefix ?? "";
+  const createdEntries: Array<{ readonly venueId: string; readonly id: string }> = [];
+  const idMap = new Map<string, string>();
+  const reverseIdMap = new Map<string, string>();
+
+  try {
+    for (const doc of corpus) {
+      const seededVenueId = `${venuePrefix}${doc.venueId}`;
+      const created = await repo.create(seededVenueId, "eval-seed", {
+        audience: doc.audience,
+        category: doc.category,
+        title: doc.title,
+        content: doc.content,
+        pinned: doc.pinned,
+      });
+      if (!created.ok) throw new Error(`failed to seed ${doc.id}: ${created.error}`);
+      createdEntries.push({ venueId: seededVenueId, id: created.entry.id });
+      idMap.set(doc.id, created.entry.id);
+      reverseIdMap.set(created.entry.id, doc.id);
+    }
+
+    const mappedCases: RetrievalEvalCase[] = cases.map((c) => ({
+      ...c,
+      venueId: `${venuePrefix}${c.venueId}`,
+      expectedIds: c.expectedIds.map((id) => idMap.get(id) ?? id),
+      forbiddenIds: c.forbiddenIds.map((id) => idMap.get(id) ?? id),
+    }));
+
+    const rawScores = await evaluateRetrievalCases(repo, mappedCases);
+    const scores: RetrievalCaseScore[] = rawScores.map((s) => ({
+      ...s,
+      expectedIds: s.expectedIds.map((id) => reverseIdMap.get(id) ?? id),
+      retrievedIds: s.retrievedIds.map((id) => reverseIdMap.get(id) ?? id),
+      leakedForbidden: s.leakedForbidden.map((id) => reverseIdMap.get(id) ?? id),
+    }));
+
+    const summary = summarizeRetrieval(scores, computeCorpusBytes(corpus));
+    const failedRecall = options.minRecall !== undefined && summary.recallAt5 < options.minRecall;
+    const passed = summary.cases > 0 && summary.isolationFailures === 0 && !failedRecall;
+
+    return { scores, summary, passed };
+  } finally {
+    if (options.cleanup) {
+      for (const entry of createdEntries) {
+        await repo.delete(entry.venueId, entry.id);
+      }
+    }
+  }
 }

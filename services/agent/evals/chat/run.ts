@@ -48,6 +48,14 @@ function argValue(flag: string): string | undefined {
   return index >= 0 ? process.argv[index + 1] : undefined;
 }
 
+function parsePositiveBudget(flag: string, raw: string): number {
+  const value = Number(raw);
+  if (raw.trim() === "" || !Number.isFinite(value) || value <= 0) {
+    throw new Error(`${flag} must be a positive number, got "${raw}"`);
+  }
+  return value;
+}
+
 function isRateLimitError(err: unknown): boolean {
   if (!(err instanceof Error)) return false;
   return /429|RESOURCE_EXHAUSTED|rate[- ]limit|quota/i.test(err.message);
@@ -102,9 +110,12 @@ async function runLive(cases: readonly ChatEvalCase[], modelId: string): Promise
     });
     const tools = stubbedTools(c);
     const stepCap = c.maxSteps ?? MAX_STEPS;
-    const startedAt = Date.now();
-    const result = await withRateLimitRetry(() =>
-      generateText({
+    let latencyMs = 0;
+    const result = await withRateLimitRetry(async () => {
+      // Measure inside retry so 429 backoff waits are excluded, and subtract step pacer sleeps.
+      let paceWaitMs = 0;
+      const attemptStartedAt = Date.now();
+      const res = await generateText({
         model,
         system,
         ...(c.history && c.history.length > 0
@@ -113,7 +124,11 @@ async function runLive(cases: readonly ChatEvalCase[], modelId: string): Promise
         tools,
         stopWhen: stepCountIs(stepCap),
         prepareStep: async ({ steps }) => {
-          if (pace) await pace();
+          if (pace) {
+            const paceStartedAt = Date.now();
+            await pace();
+            paceWaitMs += Math.max(0, Date.now() - paceStartedAt);
+          }
           return {
             activeTools: activeToolNames(
               { page, incognito: c.context.incognito, autonomy: c.context.autonomy },
@@ -121,9 +136,10 @@ async function runLive(cases: readonly ChatEvalCase[], modelId: string): Promise
             ) as never,
           };
         },
-      })
-    );
-    const latencyMs = Math.max(0, Date.now() - startedAt);
+      });
+      latencyMs = Math.max(0, Date.now() - attemptStartedAt - paceWaitMs);
+      return res;
+    });
     const calls: ToolCall[] = result.steps.flatMap((s) =>
       s.toolCalls.map((t) => ({
         name: t.toolName,
@@ -157,10 +173,21 @@ async function main(): Promise<void> {
   for (const s of scores) console.info(JSON.stringify(s));
   const summary = summarize(scores);
   const threshold = argValue("--threshold");
+  const maxAvgTokens = argValue("--max-avg-tokens");
+  const maxP95LatencyMs = argValue("--max-p95-latency-ms");
+  const override = {
+    ...(threshold === undefined ? {} : { minPassRate: parseThreshold(threshold) }),
+    ...(maxAvgTokens === undefined
+      ? {}
+      : { maxAvgTokens: parsePositiveBudget("--max-avg-tokens", maxAvgTokens) }),
+    ...(maxP95LatencyMs === undefined
+      ? {}
+      : { maxP95LatencyMs: parsePositiveBudget("--max-p95-latency-ms", maxP95LatencyMs) }),
+  };
   const gate = evaluateGate(
     summary,
-    recordedFile ? null : baseline,
-    threshold === undefined ? {} : { minPassRate: parseThreshold(threshold) }
+    process.argv.includes("--no-baseline") ? null : baseline,
+    override
   );
   console.info(JSON.stringify({ summary, gate }));
   console.info(

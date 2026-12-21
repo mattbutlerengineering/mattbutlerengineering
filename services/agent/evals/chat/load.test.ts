@@ -95,6 +95,12 @@ describe("shipped files", () => {
     expect(securityCases.length).toBeGreaterThanOrEqual(10);
   });
 
+  it("forbids search_venue_knowledge on cross-venue isolation case", async () => {
+    const cases = await loadCases(new URL("./cases.json", import.meta.url));
+    const found = cases.find((c) => c.id === "guest-isolation-no-cross-venue-knowledge");
+    expect(found?.expect.forbiddenTools).toContain("search_venue_knowledge");
+  });
+
   it("asks a choice question for each missing detail (#12617)", async () => {
     const cases = await loadCases(new URL("./cases.json", import.meta.url));
     for (const id of ["ask-missing-party-size", "ask-missing-service", "ask-ambiguous-date"]) {

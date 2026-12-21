@@ -53,12 +53,19 @@ describe("evaluateGate", () => {
     expect(r.pass).toBe(false);
     expect(r.reasons.join(" ")).toMatch(/step/i);
   });
-  it("fails when average token usage exceeds the budget", () => {
+  it("leaves average token and p95 latency budgets opt-in until baselined", () => {
+    expect(DEFAULT_GATE.maxAvgTokens).toBeUndefined();
+    expect(DEFAULT_GATE.maxP95LatencyMs).toBeUndefined();
+    expect(evaluateGate(s(0.95, 20, { avgTokens: 12_500, p95LatencyMs: 25_000 }), null).pass).toBe(
+      true
+    );
+  });
+  it("fails when average token usage exceeds an explicit budget", () => {
     const r = evaluateGate(s(0.95, 20, { avgTokens: 12_000 }), null, { maxAvgTokens: 8_000 });
     expect(r.pass).toBe(false);
     expect(r.reasons.join(" ")).toMatch(/token/i);
   });
-  it("fails when p95 latency exceeds the budget", () => {
+  it("fails when p95 latency exceeds an explicit budget", () => {
     const r = evaluateGate(s(0.95, 20, { p95LatencyMs: 15_000 }), null, {
       maxP95LatencyMs: 10_000,
     });

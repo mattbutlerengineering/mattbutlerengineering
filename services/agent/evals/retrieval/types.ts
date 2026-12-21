@@ -1,8 +1,8 @@
 /**
  * Shapes for the venue knowledge retrieval benchmark (#12947, ADR-052).
- * Evaluates Recall@5 and MRR against the production `tsvector` / lexical + trigram
- * scorer (`venue-knowledge.ts`) and tracks vocabulary-mismatch misses to inform
- * whether Neon `pgvector` HNSW + RRF is justified (>50 KB corpus / semantic misses).
+ * Evaluates Recall@5 and MRR against `venue-knowledge.ts` (Postgres `tsvector` + `ILIKE`
+ * in live mode, lexical + trigram overlap in offline fixture mode) and tracks
+ * vocabulary-mismatch misses to inform whether Neon `pgvector` HNSW + RRF is justified.
  */
 import { z } from "zod";
 import {

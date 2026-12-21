@@ -5,6 +5,7 @@ import {
   evaluateRetrievalCases,
   loadRetrievalCases,
   loadRetrievalCorpus,
+  runSeededRetrieval,
   summarizeRetrieval,
 } from "./score.js";
 import { createMemoryVenueKnowledgeRepository } from "../../src/services/venue-knowledge.js";
@@ -132,5 +133,34 @@ describe("retrieval benchmark scoring (#12947)", () => {
     expect(summary.corpusThresholdBytes).toBe(ADR_052_CORPUS_THRESHOLD_BYTES);
     expect(summary.vocabularyMismatchMisses.length).toBeGreaterThan(0);
     expect(summary.adr052Recommendation.length).toBeGreaterThan(0);
+  });
+
+  it("runSeededRetrieval namespaces venues, maps IDs back, enforces minRecall, and cleans up in finally", async () => {
+    const corpus = await loadRetrievalCorpus(new URL("./corpus.json", import.meta.url));
+    const cases = await loadRetrievalCases(new URL("./cases.json", import.meta.url));
+    const repo = createMemoryVenueKnowledgeRepository();
+
+    const okRun = await runSeededRetrieval(repo, corpus, cases, {
+      venuePrefix: "eval-live-test-",
+      minRecall: 0.5,
+      cleanup: true,
+    });
+    expect(okRun.passed).toBe(true);
+    expect(okRun.summary.isolationFailures).toBe(0);
+    expect(
+      okRun.summary.vocabularyMismatchMisses.every((m) => m.expectedIds[0]?.startsWith("doc-"))
+    ).toBe(true);
+    // Cleanup removed every seeded record from both namespaced venues.
+    expect(await repo.list("eval-live-test-venue-a")).toEqual([]);
+    expect(await repo.list("eval-live-test-venue-b")).toEqual([]);
+
+    const failRun = await runSeededRetrieval(repo, corpus, cases, {
+      venuePrefix: "eval-live-fail-",
+      minRecall: 0.99,
+      cleanup: true,
+    });
+    expect(failRun.passed).toBe(false);
+    expect(await repo.list("eval-live-fail-venue-a")).toEqual([]);
+    expect(await repo.list("eval-live-fail-venue-b")).toEqual([]);
   });
 });
