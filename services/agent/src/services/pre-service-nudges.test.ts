@@ -75,7 +75,14 @@ describe("computePreServiceNudges", () => {
         booking({ startTime: "2026-12-19T18:30:00.000Z", partySize: 12 }),
       ],
     });
-    expect(result.nudges).toEqual([{ signal: "overbooking", serviceKey: KEY, count: 4 }]);
+    expect(result.nudges).toEqual([
+      {
+        signal: "overbooking",
+        serviceKey: KEY,
+        count: 4,
+        action: { kind: "pause_online_booking", path: "/availability?pause=1" },
+      },
+    ]);
   });
 
   it("does not count cancelled or no-show bookings toward overbooking", () => {
@@ -103,12 +110,26 @@ describe("computePreServiceNudges", () => {
         booking({ guest: { tags: null } }),
       ],
     });
-    expect(result.nudges).toEqual([{ signal: "vip_arrivals", serviceKey: KEY, count: 2 }]);
+    expect(result.nudges).toEqual([
+      {
+        signal: "vip_arrivals",
+        serviceKey: KEY,
+        count: 2,
+        action: { kind: "view_vip_arrivals", path: "/briefing" },
+      },
+    ]);
   });
 
   it("flags 86'd items", () => {
     const result = computePreServiceNudges({ ...quiet, now: BEFORE_SERVICE, soldOutItemCount: 3 });
-    expect(result.nudges).toEqual([{ signal: "eighty_sixed_items", serviceKey: KEY, count: 3 }]);
+    expect(result.nudges).toEqual([
+      {
+        signal: "eighty_sixed_items",
+        serviceKey: KEY,
+        count: 3,
+        action: { kind: "open_menu_items", path: "/menus" },
+      },
+    ]);
   });
 
   it("orders by priority: overbooking, then VIP arrivals, then 86'd items", () => {
@@ -135,6 +156,30 @@ describe("computePreServiceNudges", () => {
       suppressed: new Set(["eighty_sixed_items"] as const),
     });
     expect(result.nudges.map((n) => n.signal)).toEqual(["vip_arrivals"]);
+  });
+
+  it("links vip_arrivals and eighty_sixed_items directly to the target record when ids are known", () => {
+    const result = computePreServiceNudges({
+      ...quiet,
+      now: BEFORE_SERVICE,
+      reservations: [booking({ id: "res-vip-1", guest: { tags: ["VIP"] } })],
+      soldOutItemCount: 2,
+      soldOutMenuId: "menu-dinner",
+    });
+    expect(result.nudges).toEqual([
+      {
+        signal: "vip_arrivals",
+        serviceKey: KEY,
+        count: 1,
+        action: { kind: "view_vip_arrivals", path: "/timeline?selected=res-vip-1" },
+      },
+      {
+        signal: "eighty_sixed_items",
+        serviceKey: KEY,
+        count: 2,
+        action: { kind: "open_menu_items", path: "/menus/menu-dinner" },
+      },
+    ]);
   });
 
   it("has no service key when the venue has no service left today", () => {

@@ -46,6 +46,7 @@ async function stepOneSize(page: ChatPage | undefined, focus?: ChatFocus): Promi
 // Ceilings set to measured + ~2% headroom (~600 chars, covering weekday length variance).
 const CEILINGS: Record<ChatPage | "none", number> = {
   none: 32_600,
+  host: 35_700,
   timeline: 34_250,
   dashboard: 45_650,
   reservations: 34_200,

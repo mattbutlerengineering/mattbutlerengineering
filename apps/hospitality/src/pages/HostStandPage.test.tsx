@@ -5,6 +5,7 @@ import { MemoryRouter } from "react-router";
 import { ApiClientError } from "@mbe/api-client";
 import type { FloorPlan, Table } from "@mbe/types";
 import { HostStandPage } from "./HostStandPage.js";
+import { useChatFocus } from "../hooks/useChatFocus.js";
 
 const h = vi.hoisted(() => ({
   floorPlans: vi.fn(),
@@ -858,6 +859,33 @@ describe("HostStandPage", () => {
         </MemoryRouter>
       );
       expect(screen.getByTestId("canvas").dataset.t1Status).toBe("needs-bussing");
+    });
+  });
+
+  describe("chat focus publishing (#12944)", () => {
+    function ChatFocusProbe() {
+      const focus = useChatFocus();
+      return <div data-testid="chat-focus">{focus ? JSON.stringify(focus) : "none"}</div>;
+    }
+
+    it("publishes the selected table and selected waitlist entry to chat focus", async () => {
+      h.waitlist.mockReturnValue(ok([maya]));
+      render(
+        <MemoryRouter>
+          <ChatFocusProbe />
+          <HostStandPage />
+        </MemoryRouter>
+      );
+
+      await userEvent.click(screen.getByTestId("waitlist-row-w1"));
+      expect(screen.getByTestId("chat-focus").textContent).toBe(
+        JSON.stringify({ kind: "waitlistEntry", id: "w1", label: "Maya" })
+      );
+
+      await userEvent.click(screen.getByRole("button", { name: "select-t1" }));
+      expect(screen.getByTestId("chat-focus").textContent).toBe(
+        JSON.stringify({ kind: "table", id: "t1", label: "Table T12" })
+      );
     });
   });
 });

@@ -2314,7 +2314,35 @@
       "availability": "Do we have a table for 4 at 7 tonight?",
       "walkIn": "Party of 2 just walked in. Where can I seat them?",
       "tonightChanges": "What have we changed for tonight?",
-      "stopOnline": "Stop online bookings for the rest of tonight"
+      "stopOnline": "Stop online bookings for the rest of tonight",
+      "waitlistNext": "Who is next on the waitlist?",
+      "hostMoves": "Anything I should move on the floor tonight?",
+      "timelineGaps": "Where are the tightest gaps on tonight's timeline?",
+      "reservationsUpcoming": "Which reservations arrive in the next hour?",
+      "reservationsDeposits": "Any upcoming bookings missing a deposit?",
+      "guestsVips": "Which VIP guests are coming in tonight?",
+      "guestsLapsing": "Which regular guests haven't visited lately?",
+      "guestsNotes": "Show recent dietary and seating notes for tonight",
+      "menusSoldOut": "Which menu items are 86'd right now?",
+      "menusMarkSoldOut": "Mark an item sold out on tonight's menu",
+      "menusList": "Show our active menus and sections",
+      "menusUpdatePrice": "Update a menu item's price or description",
+      "floorPlansActive": "Which floor plan is active right now?",
+      "floorPlansCapacity": "How many total seats are on this floor plan?",
+      "briefingOverview": "Give me tonight's pre-shift briefing summary"
+    },
+    "context": {
+      "pages": {
+        "host": "Host Stand"
+      },
+      "tableLabel": "Table {{name}}",
+      "focus": {
+        "reservation": "Reservation {{id}}",
+        "floorPlan": "Floor plan {{id}}",
+        "menu": "Menu {{id}}",
+        "table": "Table {{id}}",
+        "waitlistEntry": "Waitlist {{id}}"
+      }
     },
     "actions": {
       "create_reservation": "Book a reservation",
@@ -4762,7 +4790,15 @@
         "vip_arrivals_other": "{{count}} VIP guests arriving",
         "eighty_sixed_items_one": "{{count}} menu item is 86'd",
         "eighty_sixed_items_other": "{{count}} menu items are 86'd"
-      }
+      },
+      "action": {
+        "pause_online_booking": "Pause online booking",
+        "view_vip_arrivals": "View VIP arrivals",
+        "open_menu_items": "Review 86'd items"
+      },
+      "indicatorRegion": "Pre-service heads-up",
+      "indicatorBadge_one": "Before service · {{count}}",
+      "indicatorBadge_other": "Before service · {{count}}"
     },
     "guest": "Guest",
     "covers_one": "{{count}} cover",

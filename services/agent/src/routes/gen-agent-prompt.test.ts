@@ -825,3 +825,24 @@ describe("recentEntities in dynamic prompt suffix (#12945)", () => {
     expect(dynamic).not.toContain("Maria Garcia");
   });
 });
+
+describe("Host Stand page and table/waitlist focus (#12944)", () => {
+  it("describes the host page and table or waitlistEntry focus in the dynamic prompt", () => {
+    const withTable = buildDynamicAgentContext({
+      venueId: "v1",
+      now: NOW,
+      page: "host",
+      focus: { kind: "table", id: "t-4" },
+    });
+    expect(withTable).toContain("Host stand page");
+    expect(withTable).toContain("table t-4");
+
+    const withWaitlist = buildDynamicAgentContext({
+      venueId: "v1",
+      now: NOW,
+      page: "host",
+      focus: { kind: "waitlistEntry", id: "w-2" },
+    });
+    expect(withWaitlist).toContain("waitlist entry w-2");
+  });
+});

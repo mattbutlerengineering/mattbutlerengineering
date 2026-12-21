@@ -11,6 +11,20 @@ export const NUDGE_SUPPRESS_AFTER = 3;
 
 export const NudgeSignalSchema = z.enum(NUDGE_SIGNALS);
 
+/** 1-tap primary CTA kinds attached to each pre-service nudge (#12944). */
+export const NUDGE_ACTION_KINDS = [
+  "pause_online_booking",
+  "view_vip_arrivals",
+  "open_menu_items",
+] as const;
+
+export const NudgeActionKindSchema = z.enum(NUDGE_ACTION_KINDS);
+
+export const PreServiceNudgeActionSchema = z.object({
+  kind: NudgeActionKindSchema,
+  path: z.string().min(1).max(200),
+});
+
 const VenueIdSchema = z.string().min(1).max(64);
 /** `<service date>:<venue service id>`: names one service on one night. */
 const ServiceKeySchema = z.string().min(1).max(128);
@@ -20,6 +34,7 @@ export const PreServiceNudgeSchema = z.object({
   signal: NudgeSignalSchema,
   serviceKey: ServiceKeySchema,
   count: z.number().int().min(1),
+  action: PreServiceNudgeActionSchema.optional(),
 });
 
 /** `serviceKey` is null when no service is upcoming (closed, or already in service). */
@@ -41,6 +56,8 @@ export const PreServiceNudgeReenableRequestSchema = z.object({
 });
 
 export type NudgeSignal = z.infer<typeof NudgeSignalSchema>;
+export type NudgeActionKind = z.infer<typeof NudgeActionKindSchema>;
+export type PreServiceNudgeAction = z.infer<typeof PreServiceNudgeActionSchema>;
 export type PreServiceNudge = z.infer<typeof PreServiceNudgeSchema>;
 export type PreServiceNudgesResponse = z.infer<typeof PreServiceNudgesResponseSchema>;
 export type PreServiceNudgeDismissRequest = z.infer<typeof PreServiceNudgeDismissRequestSchema>;

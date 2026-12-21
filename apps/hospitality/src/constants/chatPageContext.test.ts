@@ -5,6 +5,8 @@ describe("chatPageContext", () => {
   it("names the dashboard page the chat is open on", () => {
     expect(chatPageContext("/availability", "")).toEqual({ page: "availability" });
     expect(chatPageContext("/hospitality/guests", "")).toEqual({ page: "guests" });
+    expect(chatPageContext("/host", "")).toEqual({ page: "host" });
+    expect(chatPageContext("/hospitality/host", "")).toEqual({ page: "host" });
   });
 
   it("treats the dashboard root as the timeline", () => {
@@ -57,6 +59,16 @@ describe("chatSuggestionKeys", () => {
   it("offers Tonight changes on the Availability page", () => {
     expect(chatSuggestionKeys("availability")).toContain("chat.suggestions.stopOnline");
   });
+
+  it.each(["host", "timeline", "reservations", "guests", "menus", "floor-plans", "briefing"])(
+    "offers 3-4 contextually relevant quick-action chips on %s instead of generic starters",
+    (page) => {
+      const keys = chatSuggestionKeys(page);
+      expect(keys.length).toBeGreaterThanOrEqual(3);
+      expect(keys.length).toBeLessThanOrEqual(4);
+      expect(keys).not.toEqual(chatSuggestionKeys(undefined));
+    }
+  );
 
   it("offers the general questions elsewhere", () => {
     expect(chatSuggestionKeys(undefined)).toEqual([

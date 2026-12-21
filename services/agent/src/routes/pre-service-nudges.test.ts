@@ -3,13 +3,48 @@ import Fastify from "fastify";
 import rateLimit from "@fastify/rate-limit";
 import type { AvailabilityConfig, NudgeSignal } from "@mbe/types";
 
+const apiMocks = vi.hoisted(() => ({
+  venuesGet: vi.fn(),
+  availabilityGetConfig: vi.fn(),
+  briefingList: vi.fn(),
+  menusList: vi.fn(),
+  menusGetById: vi.fn(),
+  createApiClient: vi.fn(),
+}));
+
 vi.mock("@mbe/auth/fastify", () => ({
   requireAuth: vi.fn(async (req: { user?: { id: string } }) => {
     req.user = { id: "user-1" };
   }),
 }));
 
-import { preServiceNudgeRoutes, type NudgeSource } from "./pre-service-nudges.js";
+import type { agentApiOrigin as AgentApiOriginFn } from "./venue-access.js";
+
+vi.mock("./gen-agent.js", async () => {
+  const { agentApiOrigin } = await vi.importActual<{ agentApiOrigin: typeof AgentApiOriginFn }>(
+    "./venue-access.js"
+  );
+  return { agentApiOrigin };
+});
+
+vi.mock("@mbe/api-client", () => ({
+  createApiClient: (opts: unknown) => {
+    apiMocks.createApiClient(opts);
+    return {
+      venues: { get: apiMocks.venuesGet },
+      availability: { getConfig: apiMocks.availabilityGetConfig },
+      briefing: { list: apiMocks.briefingList },
+      menus: { list: apiMocks.menusList, getById: apiMocks.menusGetById },
+    };
+  },
+}));
+
+import {
+  loadSourceAsCaller,
+  preServiceNudgeRoutes,
+  type NudgeSource,
+} from "./pre-service-nudges.js";
+import { computePreServiceNudges } from "../services/pre-service-nudges.js";
 import type { PreServiceNudgeRepository } from "../services/pre-service-nudge-repository.js";
 
 const BASE = "/api/gen/pre-service-nudges";
@@ -111,7 +146,14 @@ describe("pre-service nudge routes", () => {
       expect(res.statusCode).toBe(200);
       expect(res.json().data).toEqual({
         serviceKey: "2026-12-19:v1",
-        nudges: [{ signal: "eighty_sixed_items", serviceKey: "2026-12-19:v1", count: 2 }],
+        nudges: [
+          {
+            signal: "eighty_sixed_items",
+            serviceKey: "2026-12-19:v1",
+            count: 2,
+            action: { kind: "open_menu_items", path: "/menus" },
+          },
+        ],
         suppressedSignals: [],
       });
       expect(ctx.repo.recordShown).toHaveBeenCalledWith("venue-1", "2026-12-19:v1", [
@@ -214,5 +256,95 @@ describe("pre-service nudge routes", () => {
     });
     expect(res.json().data).toEqual({ serviceKey: null, nudges: [], suppressedSignals: [] });
     expect(ctx.repo.recordShown).not.toHaveBeenCalled();
+  });
+});
+
+describe("loadSourceAsCaller", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    apiMocks.venuesGet.mockResolvedValue({ ianaTimezone: "UTC" });
+    apiMocks.availabilityGetConfig.mockResolvedValue({ config });
+    apiMocks.briefingList.mockResolvedValue([]);
+    apiMocks.menusList.mockResolvedValue([]);
+  });
+
+  it("ignores inactive menus with sold-out items and emits only the active menu id", async () => {
+    apiMocks.menusList.mockResolvedValue([
+      { id: "menu-inactive", status: "DRAFT" },
+      { id: "menu-active-clean", status: "ACTIVE" },
+      { id: "menu-active-86", status: "ACTIVE" },
+    ]);
+    apiMocks.menusGetById.mockImplementation(async (_venueId: string, menuId: string) => {
+      if (menuId === "menu-inactive") {
+        return {
+          id: "menu-inactive",
+          sections: [{ items: [{ status: "SOLD_OUT" }, { status: "SOLD_OUT" }] }],
+        };
+      }
+      if (menuId === "menu-active-clean") {
+        return {
+          id: "menu-active-clean",
+          sections: [{ items: [{ status: "AVAILABLE" }] }],
+        };
+      }
+      return {
+        id: "menu-active-86",
+        sections: [{ items: [{ status: "SOLD_OUT" }, { status: "AVAILABLE" }] }],
+      };
+    });
+
+    const loaded = await loadSourceAsCaller("tok", "venue-1", BEFORE);
+
+    expect(apiMocks.menusGetById).toHaveBeenCalledTimes(2);
+    expect(apiMocks.menusGetById).not.toHaveBeenCalledWith("venue-1", "menu-inactive");
+    expect(loaded.soldOutItemCount).toBe(1);
+    expect(loaded.soldOutMenuId).toBe("menu-active-86");
+  });
+
+  it("preserves briefing entry id and VIP tags so nudges link to /timeline?selected=<id>", async () => {
+    apiMocks.briefingList.mockResolvedValue([
+      {
+        id: "res-vip-42",
+        startTime: "2026-12-19T18:00:00.000Z",
+        partySize: 2,
+        status: "CONFIRMED",
+        guest: { tags: ["VIP", "window"] },
+      },
+      {
+        id: "res-regular-1",
+        startTime: "2026-12-19T19:00:00.000Z",
+        partySize: 4,
+        status: "CONFIRMED",
+        guest: null,
+      },
+    ]);
+
+    const loaded = await loadSourceAsCaller("tok", "venue-1", BEFORE);
+    const result = computePreServiceNudges({
+      ...loaded,
+      now: BEFORE,
+      suppressed: new Set(),
+      dismissed: new Set(),
+    });
+
+    expect(result.nudges).toContainEqual({
+      signal: "vip_arrivals",
+      serviceKey: "2026-12-19:v1",
+      count: 1,
+      action: { kind: "view_vip_arrivals", path: "/timeline?selected=res-vip-42" },
+    });
+  });
+
+  it("emits soldOutMenuId: null when active menus have zero SOLD_OUT items", async () => {
+    apiMocks.menusList.mockResolvedValue([{ id: "menu-active-clean", status: "ACTIVE" }]);
+    apiMocks.menusGetById.mockResolvedValue({
+      id: "menu-active-clean",
+      sections: [{ items: [{ status: "AVAILABLE" }] }],
+    });
+
+    const loaded = await loadSourceAsCaller("tok", "venue-1", BEFORE);
+
+    expect(loaded.soldOutItemCount).toBe(0);
+    expect(loaded.soldOutMenuId).toBeNull();
   });
 });
