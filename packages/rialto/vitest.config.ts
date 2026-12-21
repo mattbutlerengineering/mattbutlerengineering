@@ -26,6 +26,8 @@ export default defineVitestConfig({
   // `[LegacyUnforgeable]`), so `defineProperty`, assignment and `vi.spyOn` all throw.
   // It keeps the default pool and its assertion unchanged; everything else is pooled.
   domPoolExclude: ["src/components/ErrorBoundary/ErrorBoundary.test.tsx"],
+  // Reuse workers across node-only files instead of spawning one per file.
+  nodeIsolate: false,
   coverage: {
     include: ["src/**/*.{ts,tsx}"],
     exclude: [
@@ -49,6 +51,7 @@ export default defineVitestConfig({
       },
     },
     test: {
+      globalSetup: ["./vitest.global-setup.ts"],
       setupFiles: ["./src/test/setup.ts"],
       // Vitest's default worker budget is `availableParallelism() - 1` = 3 on the 4-vCPU
       // runner, and at 3 this suite's pool waits rather than computes: its own CI log reads
