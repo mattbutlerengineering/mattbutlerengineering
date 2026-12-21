@@ -170,6 +170,7 @@ export const Popover = forwardRef<HTMLDivElement, PopoverProps>(function Popover
   const [host, setHost] = useState<HTMLElement | null>(null);
   const [dir, setDir] = useState<"ltr" | "rtl" | undefined>(undefined);
   useLayoutEffect(() => {
+    if (!open) return;
     const el = wrapperRef.current;
     if (!el) return;
     const provider = el.parentElement?.closest<HTMLElement>("[data-theme]") ?? null;

@@ -54,18 +54,29 @@ export const Toggle = forwardRef<HTMLInputElement, ToggleProps>(
             {...inputProps}
             {...props}
           />
-          {/* eslint-disable-next-line jsx-a11y/label-has-associated-control -- visual track label, hidden from AT */}
+          {}
           <label
             htmlFor={id}
             className={styles.track}
             data-checked={checked ?? false}
             aria-hidden="true"
           >
-            <motion.div
-              className={styles.knob}
-              animate={{ x: (checked ?? false) ? (dir === "rtl" ? -20 : 20) : 0 }}
-              transition={motionPreset.spring}
-            />
+            {motionPreset.reduced ? (
+              <div
+                className={styles.knob}
+                style={
+                  (checked ?? false)
+                    ? { transform: `translateX(${dir === "rtl" ? -20 : 20}px)` }
+                    : undefined
+                }
+              />
+            ) : (
+              <motion.div
+                className={styles.knob}
+                animate={{ x: (checked ?? false) ? (dir === "rtl" ? -20 : 20) : 0 }}
+                transition={motionPreset.spring}
+              />
+            )}
           </label>
           {label && (
             <label htmlFor={id} className={styles.label}>

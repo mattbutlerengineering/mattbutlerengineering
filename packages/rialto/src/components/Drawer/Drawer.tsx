@@ -188,107 +188,135 @@ export const Drawer = forwardRef<HTMLDivElement, DrawerProps>(function Drawer(
 
   const panelClasses = cn(styles.panel, styles[side], variantClass(styles, size, "default"));
 
+  const attachPanelRef = (node: HTMLDivElement | null) => {
+    (panelRef as React.MutableRefObject<HTMLDivElement | null>).current = node;
+    if (typeof ref === "function") ref(node);
+    else if (ref) ref.current = node;
+  };
+  const panelStyle = widthOverride
+    ? ({ [RESIZED_WIDTH]: widthOverride } as CSSProperties)
+    : undefined;
+  const dismissDrawer = resizeKey ? closeDrawer : onClose;
+
+  const panelBody = (
+    <>
+      {canResize && resize && (
+        <DrawerResizeHandle
+          label={resize.label}
+          panelId={panelId}
+          width={width}
+          maxWidth={maxDrawerWidth(viewport)}
+          direction={dir === "rtl" ? 1 : -1}
+          onPreview={setPreview}
+          onCommit={commitWidth}
+        />
+      )}
+      {/* Header */}
+      {(title || description) && (
+        <div className={styles.header}>
+          <div className={styles.headerContent}>
+            {title && (
+              <Heading level={2} size={5} id={titleId} className={styles.title}>
+                {title}
+              </Heading>
+            )}
+            {description && (
+              <p id={descriptionId} className={styles.description}>
+                {description}
+              </p>
+            )}
+          </div>
+          <button
+            type="button"
+            className={styles.close}
+            onClick={dismissDrawer}
+            aria-label={messages.close}
+            data-focus-trap-skip-initial="true"
+          >
+            <svg className={styles.closeIcon} viewBox="0 0 14 14" aria-hidden="true">
+              <line x1="3" y1="3" x2="11" y2="11" />
+              <line x1="11" y1="3" x2="3" y2="11" />
+            </svg>
+          </button>
+        </div>
+      )}
+
+      {/* Body */}
+      <div className={styles.body}>{children}</div>
+
+      {/* Footer */}
+      {footer && (
+        <div ref={footerRef} className={styles.footer}>
+          {footer}
+        </div>
+      )}
+    </>
+  );
+
   const slideHidden = getSlideVariants(side, dir === "rtl");
-  const panelInitial = shouldReduceMotion ? {} : slideHidden;
-  const panelAnimate = shouldReduceMotion ? {} : slideOpen[side];
-  const panelExit = shouldReduceMotion ? {} : slideHidden;
-  const panelTransition = motionPreset.spring;
 
   return (
     <>
       {/* Hidden anchor for direction detection (always in DOM) */}
       <div ref={anchorRef} style={{ display: "none" }} />
-      <AnimatePresence>
-        {open && (
+      {shouldReduceMotion ? (
+        open ? (
           <>
-            {/* Backdrop */}
-            <motion.div
-              className={styles.overlay}
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={motionPreset.spring}
-              onClick={resizeKey ? closeDrawer : onClose}
-            />
-
-            {/* Panel */}
-            <motion.div
-              ref={(node) => {
-                (panelRef as React.MutableRefObject<HTMLDivElement | null>).current = node;
-                if (typeof ref === "function") ref(node);
-                else if (ref) ref.current = node;
-              }}
+            <div role="presentation" className={styles.overlay} onClick={dismissDrawer} />
+            <div
+              ref={attachPanelRef}
               id={resizeKey ? panelId : undefined}
               className={panelClasses}
-              style={
-                widthOverride ? ({ [RESIZED_WIDTH]: widthOverride } as CSSProperties) : undefined
-              }
-              // Read by Toast.module.css, which moves toasts beside an open end-side drawer.
+              style={panelStyle}
               data-rialto-drawer={`${side}-${size}`}
               role="dialog"
               aria-modal="true"
               aria-labelledby={title ? titleId : undefined}
               aria-label={title ? undefined : messages.drawer}
               aria-describedby={description ? descriptionId : undefined}
-              initial={panelInitial}
-              animate={panelAnimate}
-              exit={panelExit}
-              transition={panelTransition}
             >
-              {canResize && resize && (
-                <DrawerResizeHandle
-                  label={resize.label}
-                  panelId={panelId}
-                  width={width}
-                  maxWidth={maxDrawerWidth(viewport)}
-                  direction={dir === "rtl" ? 1 : -1}
-                  onPreview={setPreview}
-                  onCommit={commitWidth}
-                />
-              )}
-              {/* Header */}
-              {(title || description) && (
-                <div className={styles.header}>
-                  <div className={styles.headerContent}>
-                    {title && (
-                      <Heading level={2} size={5} id={titleId} className={styles.title}>
-                        {title}
-                      </Heading>
-                    )}
-                    {description && (
-                      <p id={descriptionId} className={styles.description}>
-                        {description}
-                      </p>
-                    )}
-                  </div>
-                  <button
-                    type="button"
-                    className={styles.close}
-                    onClick={resizeKey ? closeDrawer : onClose}
-                    aria-label={messages.close}
-                    data-focus-trap-skip-initial="true"
-                  >
-                    <svg className={styles.closeIcon} viewBox="0 0 14 14" aria-hidden="true">
-                      <line x1="3" y1="3" x2="11" y2="11" />
-                      <line x1="11" y1="3" x2="3" y2="11" />
-                    </svg>
-                  </button>
-                </div>
-              )}
-
-              {/* Body */}
-              <div className={styles.body}>{children}</div>
-
-              {/* Footer */}
-              {footer && (
-                <div ref={footerRef} className={styles.footer}>
-                  {footer}
-                </div>
-              )}
-            </motion.div>
+              {panelBody}
+            </div>
           </>
-        )}
-      </AnimatePresence>
+        ) : null
+      ) : (
+        <AnimatePresence>
+          {open && (
+            <>
+              {/* Backdrop */}
+              <motion.div
+                className={styles.overlay}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={motionPreset.spring}
+                onClick={dismissDrawer}
+              />
+
+              {/* Panel */}
+              <motion.div
+                ref={attachPanelRef}
+                id={resizeKey ? panelId : undefined}
+                className={panelClasses}
+                style={panelStyle}
+                // Read by Toast.module.css, which moves toasts beside an open end-side drawer.
+                data-rialto-drawer={`${side}-${size}`}
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby={title ? titleId : undefined}
+                aria-label={title ? undefined : messages.drawer}
+                aria-describedby={description ? descriptionId : undefined}
+                initial={slideHidden}
+                animate={slideOpen[side]}
+                exit={slideHidden}
+                transition={motionPreset.spring}
+              >
+                {panelBody}
+              </motion.div>
+            </>
+          )}
+        </AnimatePresence>
+      )}
     </>
   );
 });

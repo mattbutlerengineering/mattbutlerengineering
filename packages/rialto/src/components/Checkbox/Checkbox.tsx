@@ -100,44 +100,84 @@ export const Checkbox = forwardRef<HTMLDivElement, CheckboxProps>(
                 onCheckedChange?.(next);
               }}
             />
-            <motion.span className={styles.box}>
-              <motion.span
-                className={styles.check}
-                animate={
-                  checked || indeterminate ? { scale: 1, opacity: 1 } : { scale: 0.9, opacity: 0 }
-                }
-                transition={motionPreset.spring}
-              >
-                {indeterminate ? (
-                  <svg
-                    width="10"
-                    height="10"
-                    viewBox="0 0 10 10"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    aria-hidden="true"
-                  >
-                    <path d="M2 5h6" />
-                  </svg>
-                ) : (
-                  <svg
-                    width="10"
-                    height="10"
-                    viewBox="0 0 10 10"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden="true"
-                  >
-                    <path d="M2 5.5L4 7.5L8 3" />
-                  </svg>
-                )}
-              </motion.span>
-            </motion.span>
+            <span className={styles.box}>
+              {motionPreset.reduced ? (
+                <span
+                  className={styles.check}
+                  style={
+                    checked || indeterminate
+                      ? { opacity: 1 }
+                      : { opacity: 0, transform: "scale(0.9)" }
+                  }
+                >
+                  {indeterminate ? (
+                    <svg
+                      width="10"
+                      height="10"
+                      viewBox="0 0 10 10"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M2 5h6" />
+                    </svg>
+                  ) : (
+                    <svg
+                      width="10"
+                      height="10"
+                      viewBox="0 0 10 10"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M2 5.5L4 7.5L8 3" />
+                    </svg>
+                  )}
+                </span>
+              ) : (
+                <motion.span
+                  className={styles.check}
+                  animate={
+                    checked || indeterminate ? { scale: 1, opacity: 1 } : { scale: 0.9, opacity: 0 }
+                  }
+                  transition={motionPreset.spring}
+                >
+                  {indeterminate ? (
+                    <svg
+                      width="10"
+                      height="10"
+                      viewBox="0 0 10 10"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M2 5h6" />
+                    </svg>
+                  ) : (
+                    <svg
+                      width="10"
+                      height="10"
+                      viewBox="0 0 10 10"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M2 5.5L4 7.5L8 3" />
+                    </svg>
+                  )}
+                </motion.span>
+              )}
+            </span>
             <span className={styles.checkboxText}>
               {label}
               {description && (
@@ -232,16 +272,25 @@ export const Radio = forwardRef<HTMLDivElement, RadioProps>(
               aria-describedby={description ? descId : undefined}
               onChange={() => onCheckedChange?.(value)}
             />
-            <motion.span
-              className={styles.circle}
-              whileHover={disabled ? undefined : motionPreset.boop}
-            >
+            {motionPreset.reduced ? (
+              <span className={styles.circle}>
+                <span
+                  className={styles.dot}
+                  style={checked ? { opacity: 1 } : { opacity: 0, transform: "scale(0.9)" }}
+                />
+              </span>
+            ) : (
               <motion.span
-                className={styles.dot}
-                animate={checked ? { scale: 1, opacity: 1 } : { scale: 0.9, opacity: 0 }}
-                transition={motionPreset.spring}
-              />
-            </motion.span>
+                className={styles.circle}
+                whileHover={disabled ? undefined : motionPreset.boop}
+              >
+                <motion.span
+                  className={styles.dot}
+                  animate={checked ? { scale: 1, opacity: 1 } : { scale: 0.9, opacity: 0 }}
+                  transition={motionPreset.spring}
+                />
+              </motion.span>
+            )}
             <span className={styles.radioText}>
               {label}
               {description && (

@@ -151,23 +151,37 @@ export const Tooltip = forwardRef<HTMLDivElement, TooltipProps>(
         onBlur={showOnFocus ? hide : undefined}
       >
         {trigger}
-        <AnimatePresence>
-          {open && (
-            <motion.div
+        {shouldReduceMotion ? (
+          open ? (
+            <div
               ref={bubbleRef}
               id={tooltipId}
               className={cn(styles.tooltip, styles[placement])}
               role="tooltip"
               style={{ translate: translateMap[placement] }}
-              initial={shouldReduceMotion ? { opacity: 0 } : initial}
-              animate={shouldReduceMotion ? { opacity: 1 } : animate}
-              exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.95 }}
-              transition={precision}
             >
               {content}
-            </motion.div>
-          )}
-        </AnimatePresence>
+            </div>
+          ) : null
+        ) : (
+          <AnimatePresence>
+            {open && (
+              <motion.div
+                ref={bubbleRef}
+                id={tooltipId}
+                className={cn(styles.tooltip, styles[placement])}
+                role="tooltip"
+                style={{ translate: translateMap[placement] }}
+                initial={initial}
+                animate={animate}
+                exit={{ opacity: 0, scale: 0.95 }}
+                transition={precision}
+              >
+                {content}
+              </motion.div>
+            )}
+          </AnimatePresence>
+        )}
       </div>
     );
   }

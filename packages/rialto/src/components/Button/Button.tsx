@@ -67,24 +67,8 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
     const isDisabled = disabled || isLoading;
     const isAriaDisabled = props["aria-disabled"] === true || props["aria-disabled"] === "true";
 
-    return (
-      <motion.button
-        ref={ref}
-        type={type}
-        className={classes}
-        disabled={isDisabled}
-        aria-busy={isLoading || undefined}
-        onClick={onClick}
-        whileTap={isDisabled || isAriaDisabled || shouldReduceMotion ? undefined : "pressed"}
-        variants={{
-          pressed: {
-            scale: 0.975,
-            y: 1,
-          },
-        }}
-        transition={motionPreset.precision}
-        {...(props as MotionButtonProps)}
-      >
+    const content = (
+      <>
         {isLoading && (
           <Loader2 className={styles.spinner} size={size === "sm" ? 14 : 18} aria-hidden />
         )}
@@ -95,6 +79,44 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         >
           {isLoading && loadingText ? loadingText : children}
         </span>
+      </>
+    );
+
+    if (shouldReduceMotion) {
+      return (
+        <button
+          ref={ref}
+          type={type}
+          className={classes}
+          disabled={isDisabled}
+          aria-busy={isLoading || undefined}
+          onClick={onClick}
+          {...props}
+        >
+          {content}
+        </button>
+      );
+    }
+
+    return (
+      <motion.button
+        ref={ref}
+        type={type}
+        className={classes}
+        disabled={isDisabled}
+        aria-busy={isLoading || undefined}
+        onClick={onClick}
+        whileTap={isDisabled || isAriaDisabled ? undefined : "pressed"}
+        variants={{
+          pressed: {
+            scale: 0.975,
+            y: 1,
+          },
+        }}
+        transition={motionPreset.precision}
+        {...(props as MotionButtonProps)}
+      >
+        {content}
       </motion.button>
     );
   }

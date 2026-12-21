@@ -121,6 +121,47 @@ export const Alert = forwardRef<HTMLDivElement, AlertProps>(
     }
 
     const role = variant === "error" || variant === "warning" ? "alert" : "status";
+    const alertContent = (
+      <>
+        <div className={styles.icon}>{icons[variant]}</div>
+
+        <div className={styles.body}>
+          {title && <p className={styles.title}>{title}</p>}
+          <div className={styles.description}>{children}</div>
+          {actions && <div className={styles.actions}>{actions}</div>}
+        </div>
+
+        {canDismiss && (
+          <button
+            type="button"
+            className={styles.close}
+            onClick={handleDismiss}
+            aria-label={messages.dismiss}
+          >
+            <svg
+              width="10"
+              height="10"
+              viewBox="0 0 10 10"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+              aria-hidden="true"
+            >
+              <path d="M1 1l8 8M9 1l-8 8" />
+            </svg>
+          </button>
+        )}
+      </>
+    );
+
+    if (shouldReduceMotion) {
+      return visible ? (
+        <div ref={ref} className={cn(styles.alert, styles[variant], className)} role={role}>
+          {alertContent}
+        </div>
+      ) : null;
+    }
 
     return (
       <AnimatePresence>
@@ -129,40 +170,12 @@ export const Alert = forwardRef<HTMLDivElement, AlertProps>(
             ref={ref}
             className={cn(styles.alert, styles[variant], className)}
             role={role}
-            initial={shouldReduceMotion ? undefined : { opacity: 0, y: -8 }}
+            initial={{ opacity: 0, y: -8 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -8 }}
+            exit={{ opacity: 0, y: -8 }}
             transition={precision}
           >
-            <div className={styles.icon}>{icons[variant]}</div>
-
-            <div className={styles.body}>
-              {title && <p className={styles.title}>{title}</p>}
-              <div className={styles.description}>{children}</div>
-              {actions && <div className={styles.actions}>{actions}</div>}
-            </div>
-
-            {canDismiss && (
-              <button
-                type="button"
-                className={styles.close}
-                onClick={handleDismiss}
-                aria-label={messages.dismiss}
-              >
-                <svg
-                  width="10"
-                  height="10"
-                  viewBox="0 0 10 10"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                  strokeLinecap="round"
-                  aria-hidden="true"
-                >
-                  <path d="M1 1l8 8M9 1l-8 8" />
-                </svg>
-              </button>
-            )}
+            {alertContent}
           </motion.div>
         )}
       </AnimatePresence>
