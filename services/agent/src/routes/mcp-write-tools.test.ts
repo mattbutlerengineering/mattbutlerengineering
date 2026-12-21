@@ -29,10 +29,10 @@ function createMockLogger(): FastifyBaseLogger {
 function createMockApiClient() {
   return {
     availability: {
-      getConfig: vi.fn(),
-      getClosureImpact: vi.fn(),
-      createClosure: vi.fn(),
-      reopenClosure: vi.fn(),
+      getConfigV2: vi.fn(),
+      getClosureImpactV2: vi.fn(),
+      createClosureV2: vi.fn(),
+      reopenClosureV2: vi.fn(),
     },
     tables: { list: vi.fn() },
     venues: { get: vi.fn() },
@@ -256,14 +256,14 @@ describe("mcp write tools", () => {
     expect(result.isError).toBe(true);
     expect(parsed["error"]).toMatch(/isn't valid/);
     expect(api.tables.list).not.toHaveBeenCalled();
-    expect(api.availability.reopenClosure).not.toHaveBeenCalled();
+    expect(api.availability.reopenClosureV2).not.toHaveBeenCalled();
   });
 
   it("refuses to preview a table pause that would affect existing bookings", async () => {
     const api = createMockApiClient();
     api.venues.get.mockResolvedValue({ ianaTimezone: "UTC" });
     api.tables.list.mockResolvedValue({ data: [{ id: "t-1", name: "Patio 2" }] });
-    api.availability.getClosureImpact.mockResolvedValue({
+    api.availability.getClosureImpactV2.mockResolvedValue({
       reservations: 2,
       covers: 5,
       groups: [{ date: "2026-12-05" }],
@@ -281,17 +281,31 @@ describe("mcp write tools", () => {
     expect(parsed["needsDecisions"]).toBe(true);
     expect(parsed["nothingChanged"]).toBe(true);
     expect(parsed["confirmToken"]).toBeUndefined();
-    expect(api.availability.createClosure).not.toHaveBeenCalled();
+    expect(api.availability.createClosureV2).not.toHaveBeenCalled();
   });
 
-  it("executes exactly the previewed table pause once confirmed, ignoring re-sent arguments", async () => {
+  it("executes exactly the previewed V2 table pause block once confirmed, ignoring re-sent arguments", async () => {
     const api = createMockApiClient();
     api.venues.get.mockResolvedValue({ ianaTimezone: "UTC" });
     api.tables.list.mockResolvedValue({ data: [{ id: "t-1", name: "Patio 2" }] });
-    api.availability.getClosureImpact.mockResolvedValue({ reservations: 0, covers: 0, groups: [] });
-    api.availability.getConfig.mockResolvedValue({ version: 3, config: { dateRules: [] } });
-    api.availability.createClosure.mockResolvedValue({
-      ruleId: "rule-1",
+    api.availability.getClosureImpactV2.mockResolvedValue({
+      reservations: 0,
+      covers: 0,
+      groups: [],
+    });
+    api.availability.getConfigV2.mockResolvedValue({
+      version: 3,
+      config: {
+        venueServices: [],
+        weeklySchedules: [],
+        weeklyScheduleServices: [],
+        dateExceptions: [],
+        availabilityBlocks: [],
+        availabilityBlockTables: [],
+      },
+    });
+    api.availability.createClosureV2.mockResolvedValue({
+      ruleId: "block-1",
       version: 4,
       changeId: "change-1",
       outcomes: { cancel: 0, move: 0, keep_notify: 0, keep_silent: 0 },
@@ -309,8 +323,6 @@ describe("mcp write tools", () => {
 
     const confirmed = await handlers["pause_tables"]!({
       venueId: "venue-1",
-      // A model resending the confirm call could restate different arguments;
-      // what runs must still be exactly what was previewed and signed.
       tables: ["A different table"],
       until: "2026-01-01",
       confirmToken: preview["confirmToken"],
@@ -319,9 +331,23 @@ describe("mcp write tools", () => {
 
     expect(confirmed.isError).toBeUndefined();
     expect(parsed["saved"]).toBe(true);
-    expect(api.availability.createClosure).toHaveBeenCalledTimes(1);
-    const [, closurePayload] = api.availability.createClosure.mock.calls[0]!;
-    expect((closurePayload as { rule: { tableIds: string[] } }).rule.tableIds).toEqual(["t-1"]);
+    expect(api.availability.createClosureV2).toHaveBeenCalledTimes(1);
+    const [, closurePayload] = api.availability.createClosureV2.mock.calls[0]!;
+    expect(
+      (
+        closurePayload as {
+          target: { kind: string; block: { targetKind: string; tableIds: string[] } };
+        }
+      ).target
+    ).toMatchObject({
+      kind: "block",
+      block: {
+        targetKind: "table",
+        tableIds: ["t-1"],
+        window: null,
+        repeatWeekdays: [],
+      },
+    });
   });
 
   describe("Sentry capture (#11146)", () => {

@@ -108,6 +108,16 @@ describe("withUndoReport for an undoable tool", () => {
     expect(result).toMatchObject({ undo: { undoable: false, reason: GUESTS_TOLD_REASON } });
   });
 
+  it("is not undoable when the server marks the row revertible: false (e.g. pre-fold version 1)", async () => {
+    const result = await withUndoReport(
+      "close_dates",
+      saved,
+      source([change({ revertible: false })]),
+      NOW
+    );
+    expect(result).toMatchObject({ undo: { undoable: false } });
+  });
+
   it("is not undoable when the newest change predates this write (nothing was recorded)", async () => {
     const old = change({ at: new Date(NOW - 60 * 60 * 1000).toISOString() });
     const result = await withUndoReport("pause_tables", saved, source([old]), NOW);

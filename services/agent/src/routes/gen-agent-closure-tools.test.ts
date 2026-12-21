@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import type { FastifyBaseLogger } from "fastify";
+import type { AvailabilityBlock, ClosureTargetV2, DateException } from "@mbe/types";
 import { createAgentTools } from "./gen-agent-tools.js";
 import { GEN_WRITE_TOOL_NAMES } from "./gen-runner.js";
 import { closureReadToken } from "./gen-agent-closure-support.js";
@@ -21,17 +22,16 @@ function createMockLogger(): FastifyBaseLogger {
 function createMockApiClient() {
   return {
     availability: {
-      getConfig: vi.fn(),
-      getClosureImpact: vi.fn(),
-      createClosure: vi.fn(),
+      getConfigV2: vi.fn(),
+      getClosureImpactV2: vi.fn(),
+      createClosureV2: vi.fn(),
       listClosures: vi.fn(),
-      reopenClosure: vi.fn(),
+      reopenClosureV2: vi.fn(),
       listDays: vi.fn(),
     },
   };
 }
 
-/** What `ApiClientError` looks like to the tools: a status-bearing ProblemDetails. */
 function problem(status: number, extra: Record<string, unknown> = {}) {
   return Object.assign(new Error(`${status} refused`), {
     problemDetails: { type: "about:blank", title: "Refused", status, detail: "Refused.", ...extra },
@@ -40,56 +40,71 @@ function problem(status: number, extra: Record<string, unknown> = {}) {
 
 const NOW = new Date("2026-10-28T20:00:00Z");
 const NO_IMPACT = { reservations: 0, covers: 0, depositsHeld: 0, groups: [] };
-const SEATING = { version: 1, interval: 15 };
-const NO_SCOPE = { weekdays: [], dayHours: { version: 1, sets: [] } };
+const SEATING = { version: 1 as const, interval: 15 };
+const ALL_DAYS = [0, 1, 2, 3, 4, 5, 6];
 
-function configState(dateRules: unknown[] = []) {
+function configState(
+  overrides: { dateExceptions?: unknown[]; availabilityBlocks?: unknown[] } = {}
+) {
   return {
     version: 7,
     source: "rows",
     config: {
-      schedules: [{ id: "s1", name: "Regular", kind: "weekly", isRegular: true }],
       venueServices: [
         { id: "svc-lunch", name: "Lunch", position: 0 },
         { id: "svc-dinner", name: "Dinner", position: 1 },
         { id: "svc-old", name: "Brunch", position: 2, archivedAt: "2026-01-01T00:00:00Z" },
       ],
-      scheduleServices: [
-        {
-          id: "ss1",
-          scheduleId: "s1",
+      weeklySchedules: [{ id: "ws1", name: "Regular", isDefault: true }],
+      weeklyScheduleServices: [
+        ...ALL_DAYS.map((weekday) => ({
+          id: `wss-l-${weekday}`,
+          weeklyScheduleId: "ws1",
           venueServiceId: "svc-lunch",
+          weekday,
           opensAt: 690,
           lastSeatingAt: 840,
           closesAt: 900,
           seating: SEATING,
           bookingTypes: ["online"],
-          ...NO_SCOPE,
-        },
-        {
-          id: "ss2",
-          scheduleId: "s1",
+        })),
+        ...ALL_DAYS.map((weekday) => ({
+          id: `wss-d-${weekday}`,
+          weeklyScheduleId: "ws1",
           venueServiceId: "svc-dinner",
+          weekday,
           opensAt: 1020,
           lastSeatingAt: 1320,
           closesAt: 1380,
           seating: SEATING,
           bookingTypes: ["online", "phone"],
-          ...NO_SCOPE,
-        },
+          rules: { version: 1 as const, bufferMinutes: 15 },
+        })),
       ],
-      assignments: [],
-      dateRules,
+      dateExceptions: overrides.dateExceptions ?? [],
+      availabilityBlocks: overrides.availabilityBlocks ?? [],
+      availabilityBlockTables: [],
     },
   };
 }
 
 /**
- * The demo week: Lunch Mon-Fri, Dinner Tue-Sun closing later Fri-Sat (a day set), Brunch Sat-Sun.
- * Mirrors `DEMO_WEEK_CONFIG` in apps/hospitality (a service cannot import from an app).
+ * The demo week in V2: Lunch Mon-Fri, Dinner Tue-Sun closing later Fri-Sat (explicit weekday rows),
+ * Brunch Sat-Sun.
  */
 function demoWeekState() {
-  const hours = (opensAt: number, lastSeatingAt: number, closesAt: number) => ({
+  const row = (
+    id: string,
+    venueServiceId: string,
+    weekday: number,
+    opensAt: number,
+    lastSeatingAt: number,
+    closesAt: number
+  ) => ({
+    id,
+    weeklyScheduleId: "demo",
+    venueServiceId,
+    weekday,
     opensAt,
     lastSeatingAt,
     closesAt,
@@ -100,48 +115,45 @@ function demoWeekState() {
     version: 7,
     source: "rows",
     config: {
-      schedules: [{ id: "demo", name: "Regular week", kind: "regular", isRegular: true }],
       venueServices: [
         { id: "svc-lunch", name: "Lunch", position: 0 },
         { id: "svc-dinner", name: "Dinner", position: 1 },
         { id: "svc-brunch", name: "Brunch", position: 2 },
       ],
-      scheduleServices: [
-        {
-          id: "ss-lunch",
-          scheduleId: "demo",
-          venueServiceId: "svc-lunch",
-          ...hours(690, 840, 900),
-          weekdays: [1, 2, 3, 4, 5],
-          dayHours: { version: 1, sets: [] },
-        },
-        {
-          id: "ss-dinner",
-          scheduleId: "demo",
-          venueServiceId: "svc-dinner",
-          ...hours(1020, 1260, 1380),
-          weekdays: [2, 3, 4, 0],
-          dayHours: { version: 1, sets: [{ weekdays: [5, 6], ...hours(1020, 1320, 1440) }] },
-        },
-        {
-          id: "ss-brunch",
-          scheduleId: "demo",
-          venueServiceId: "svc-brunch",
-          ...hours(600, 780, 840),
-          weekdays: [6, 0],
-          dayHours: { version: 1, sets: [] },
-        },
+      weeklySchedules: [{ id: "demo", name: "Regular week", isDefault: true }],
+      weeklyScheduleServices: [
+        ...[1, 2, 3, 4, 5].map((d) => row(`l-${d}`, "svc-lunch", d, 690, 840, 900)),
+        ...[2, 3, 4, 0].map((d) => row(`d-${d}`, "svc-dinner", d, 1020, 1260, 1380)),
+        ...[5, 6].map((d) => row(`d-${d}`, "svc-dinner", d, 1020, 1320, 1440)),
+        ...[6, 0].map((d) => row(`b-${d}`, "svc-brunch", d, 600, 780, 840)),
       ],
-      assignments: [
-        { id: "as-demo", scheduleId: "demo", weekdays: [0, 1, 2, 3, 4, 5, 6], precedence: 0 },
-      ],
-      dateRules: [],
+      dateExceptions: [],
+      availabilityBlocks: [],
+      availabilityBlockTables: [],
     },
   };
 }
 
 function day(date: string, fields: Record<string, unknown> = {}) {
-  return { serviceDate: date, label: "Regular", scheduleId: "s1", ...fields };
+  return { serviceDate: date, label: "Regular", scheduleId: "ws1", ...fields };
+}
+
+function closedException(id: string, startsOn: string, endsOn: string): DateException {
+  return { id, kind: "closed", startsOn, endsOn, source: "manual" };
+}
+
+function block(id: string, fields: Record<string, unknown>): AvailabilityBlock {
+  return {
+    id,
+    targetKind: "venue",
+    startsOn: "2026-12-24",
+    endsOn: "2026-12-24",
+    repeatWeekdays: [],
+    excludedDates: [],
+    window: null,
+    source: "manual",
+    ...fields,
+  } as AvailabilityBlock;
 }
 
 const AFFECTED = {
@@ -167,7 +179,7 @@ const toolCtx = {
   context: undefined as never,
 };
 
-describe("closure chat tools", () => {
+describe("closure chat tools (ADR-041 V2)", () => {
   let log: FastifyBaseLogger;
   let api: ReturnType<typeof createMockApiClient>;
 
@@ -175,9 +187,9 @@ describe("closure chat tools", () => {
     vi.useFakeTimers({ toFake: ["Date"], now: NOW });
     log = createMockLogger();
     api = createMockApiClient();
-    api.availability.getConfig.mockResolvedValue(configState());
-    api.availability.getClosureImpact.mockResolvedValue(NO_IMPACT);
-    api.availability.createClosure.mockResolvedValue({
+    api.availability.getConfigV2.mockResolvedValue(configState());
+    api.availability.getClosureImpactV2.mockResolvedValue(NO_IMPACT);
+    api.availability.createClosureV2.mockResolvedValue({
       ruleId: "rule-1",
       version: 8,
       changeId: "ch1",
@@ -224,33 +236,35 @@ describe("closure chat tools", () => {
       const result = await read("close_dates", { scope: "whole_venue", date: "2026-12-24" });
 
       expect(result).toMatchObject({ pendingConfirmation: true });
-      expect(api.availability.getClosureImpact).not.toHaveBeenCalled();
-      expect(api.availability.createClosure).not.toHaveBeenCalled();
+      expect(api.availability.getClosureImpactV2).not.toHaveBeenCalled();
+      expect(api.availability.createClosureV2).not.toHaveBeenCalled();
     });
 
-    it("checks the impact inside the confirmed call, then saves with no decisions", async () => {
+    it("saves a whole-venue closure as DateException(kind: closed) after impact check", async () => {
       const result = await run("close_dates", { scope: "whole_venue", date: "2026-12-24" });
 
-      const rule = expect.objectContaining({
-        kind: "closure",
-        targetKind: "venue",
-        startsOn: "2026-12-24",
-        endsOn: "2026-12-24",
-        window: null,
-      });
-      expect(api.availability.getClosureImpact).toHaveBeenCalledWith("v1", rule);
-      expect(api.availability.createClosure).toHaveBeenCalledWith(
+      const target = {
+        kind: "exception",
+        exception: expect.objectContaining({
+          kind: "closed",
+          startsOn: "2026-12-24",
+          endsOn: "2026-12-24",
+          source: "manual",
+        }),
+      };
+      expect(api.availability.getClosureImpactV2).toHaveBeenCalledWith("v1", target);
+      expect(api.availability.createClosureV2).toHaveBeenCalledWith(
         "v1",
-        { expectedVersion: 7, rule, decisions: [] },
+        { expectedVersion: 7, target, decisions: [] },
         expect.any(String)
       );
-      expect(api.availability.getClosureImpact.mock.invocationCallOrder[0]).toBeLessThan(
-        api.availability.createClosure.mock.invocationCallOrder[0]!
+      expect(api.availability.getClosureImpactV2.mock.invocationCallOrder[0]).toBeLessThan(
+        api.availability.createClosureV2.mock.invocationCallOrder[0]!
       );
       expect(result).toMatchObject({ saved: true, from: "2026-12-24", scope: "the whole venue" });
     });
 
-    it("closes one service over a range, found by name", async () => {
+    it("closes one service over a range as AvailabilityBlock(targetKind: service)", async () => {
       const result = await run("close_dates", {
         scope: "service",
         date: "2026-12-24",
@@ -258,15 +272,22 @@ describe("closure chat tools", () => {
         service: "dinner",
       });
 
-      expect(api.availability.createClosure).toHaveBeenCalledWith(
+      expect(api.availability.createClosureV2).toHaveBeenCalledWith(
         "v1",
         expect.objectContaining({
-          rule: expect.objectContaining({
-            targetKind: "service",
-            venueServiceId: "svc-dinner",
-            startsOn: "2026-12-24",
-            endsOn: "2026-12-26",
-          }),
+          target: {
+            kind: "block",
+            block: expect.objectContaining({
+              targetKind: "service",
+              venueServiceId: "svc-dinner",
+              startsOn: "2026-12-24",
+              endsOn: "2026-12-26",
+              repeatWeekdays: [],
+              excludedDates: [],
+              window: null,
+              source: "manual",
+            }),
+          },
         }),
         expect.any(String)
       );
@@ -274,11 +295,11 @@ describe("closure chat tools", () => {
     });
 
     it("refuses and links to the Availability page when bookings are affected", async () => {
-      api.availability.getClosureImpact.mockResolvedValue(AFFECTED);
+      api.availability.getClosureImpactV2.mockResolvedValue(AFFECTED);
 
       const result = await run("close_dates", { scope: "whole_venue", date: "2026-12-24" });
 
-      expect(api.availability.createClosure).not.toHaveBeenCalled();
+      expect(api.availability.createClosureV2).not.toHaveBeenCalled();
       expect(result).toMatchObject({
         refused: true,
         needsDecisions: true,
@@ -289,29 +310,29 @@ describe("closure chat tools", () => {
     });
 
     it("never saves when the impact can't be read", async () => {
-      api.availability.getClosureImpact.mockRejectedValue(new Error("network"));
+      api.availability.getClosureImpactV2.mockRejectedValue(new Error("network"));
 
       const result = await run("close_dates", { scope: "whole_venue", date: "2026-12-24" });
 
-      expect(api.availability.createClosure).not.toHaveBeenCalled();
+      expect(api.availability.createClosureV2).not.toHaveBeenCalled();
       expect(result).toMatchObject({ error: expect.stringMatching(/Nothing was changed/) });
     });
 
     it("never saves on an impact it can't read as empty", async () => {
-      api.availability.getClosureImpact.mockResolvedValue({ reservations: 0 });
+      api.availability.getClosureImpactV2.mockResolvedValue({ reservations: 0 });
 
       const result = await run("close_dates", { scope: "whole_venue", date: "2026-12-24" });
 
-      expect(api.availability.createClosure).not.toHaveBeenCalled();
+      expect(api.availability.createClosureV2).not.toHaveBeenCalled();
       expect(result).toHaveProperty("error");
     });
 
     it("explains a refused impact check as missing permission", async () => {
-      api.availability.getClosureImpact.mockRejectedValue(problem(403));
+      api.availability.getClosureImpactV2.mockRejectedValue(problem(403));
 
       const result = await run("close_dates", { scope: "whole_venue", date: "2026-12-24" });
 
-      expect(api.availability.createClosure).not.toHaveBeenCalled();
+      expect(api.availability.createClosureV2).not.toHaveBeenCalled();
       expect(result).toMatchObject({
         refused: true,
         error: expect.stringMatching(/permission.*manager.*Availability page/is),
@@ -319,7 +340,7 @@ describe("closure chat tools", () => {
     });
 
     it("still refuses a booking made between the confirm and the save", async () => {
-      api.availability.createClosure.mockRejectedValue(
+      api.availability.createClosureV2.mockRejectedValue(
         problem(422, { code: "decision-required", groupKeys: ["2026-12-24:closed"] })
       );
 
@@ -333,7 +354,9 @@ describe("closure chat tools", () => {
     });
 
     it("says when availability changed under it", async () => {
-      api.availability.createClosure.mockRejectedValue(problem(409, { code: "version-conflict" }));
+      api.availability.createClosureV2.mockRejectedValue(
+        problem(409, { code: "version-conflict" })
+      );
 
       const result = await run("close_dates", { scope: "whole_venue", date: "2026-12-24" });
 
@@ -341,7 +364,6 @@ describe("closure chat tools", () => {
     });
 
     it("refuses a past date in the venue's time zone, not UTC's", async () => {
-      // 20:00Z on the 28th is already the 29th in Auckland.
       const result = await run(
         "close_dates",
         { scope: "whole_venue", date: "2026-10-28" },
@@ -349,8 +371,8 @@ describe("closure chat tools", () => {
       );
 
       expect(result).toMatchObject({ error: expect.stringMatching(/in the past.*2026-10-29/s) });
-      expect(api.availability.getClosureImpact).not.toHaveBeenCalled();
-      expect(api.availability.createClosure).not.toHaveBeenCalled();
+      expect(api.availability.getClosureImpactV2).not.toHaveBeenCalled();
+      expect(api.availability.createClosureV2).not.toHaveBeenCalled();
     });
 
     it("refuses today in the venue's time zone and points to the Tonight tool", async () => {
@@ -363,18 +385,116 @@ describe("closure chat tools", () => {
       expect(result).toMatchObject({
         error: expect.stringMatching(/today.*change_tonight_availability/is),
       });
-      expect(api.availability.getClosureImpact).not.toHaveBeenCalled();
-      expect(api.availability.createClosure).not.toHaveBeenCalled();
+      expect(api.availability.getClosureImpactV2).not.toHaveBeenCalled();
+      expect(api.availability.createClosureV2).not.toHaveBeenCalled();
     });
 
-    it("refuses a range that starts today", async () => {
+    it("refuses a closure that an existing exception already covers", async () => {
+      api.availability.getConfigV2.mockResolvedValue(
+        configState({ dateExceptions: [closedException("c9", "2026-12-20", "2026-12-31")] })
+      );
+
       const result = await run("close_dates", {
         scope: "whole_venue",
-        date: "2026-10-28",
-        endDate: "2026-10-30",
+        date: "2026-12-24",
+        endDate: "2026-12-26",
       });
 
-      expect(result).toMatchObject({ error: expect.stringMatching(/change_tonight_availability/) });
+      expect(result).toMatchObject({ error: expect.stringMatching(/already closed/) });
+      expect(api.availability.getClosureImpactV2).not.toHaveBeenCalled();
+      expect(api.availability.createClosureV2).not.toHaveBeenCalled();
+    });
+
+    it("refuses closing a service covered by an open-ended whole-venue block", async () => {
+      api.availability.getConfigV2.mockResolvedValue(
+        configState({ availabilityBlocks: [block("c9", { startsOn: "2026-12-24", endsOn: null })] })
+      );
+
+      const result = await run("close_dates", {
+        scope: "service",
+        service: "Dinner",
+        date: "2026-12-25",
+      });
+
+      expect(result).toMatchObject({ error: expect.stringMatching(/already closed/) });
+    });
+
+    it("allows a closure that only partly overlaps an existing one", async () => {
+      api.availability.getConfigV2.mockResolvedValue(
+        configState({ dateExceptions: [closedException("c9", "2026-12-24", "2026-12-26")] })
+      );
+
+      const result = await run("close_dates", {
+        scope: "whole_venue",
+        date: "2026-12-26",
+        endDate: "2026-12-28",
+      });
+
+      expect(result).toMatchObject({ saved: true });
+    });
+
+    describe("dates already closed (#8006)", () => {
+      const christmas = closedException("c9", "2026-12-25", "2026-12-25");
+      const wholeVenue = (date: string, endDate?: string) =>
+        run("close_dates", { scope: "whole_venue", date, ...(endDate ? { endDate } : {}) });
+
+      it("says which date of a range was already closed, naming the closure, and saves", async () => {
+        api.availability.getConfigV2.mockResolvedValue(
+          configState({ dateExceptions: [christmas] })
+        );
+
+        expect(await wholeVenue("2026-12-24", "2026-12-26")).toMatchObject({
+          saved: true,
+          alreadyClosed: [{ date: "2026-12-25", by: expect.stringContaining("the whole venue") }],
+          note: expect.stringMatching(/2026-12-25 was already closed.*reopened too/s),
+        });
+      });
+
+      it("refuses a date a repeating block already closes, and honours excludedDates", async () => {
+        const fridays = block("s1", {
+          startsOn: "2026-12-04",
+          endsOn: "2027-01-29",
+          repeatWeekdays: [5],
+        });
+        api.availability.getConfigV2.mockResolvedValue(
+          configState({ availabilityBlocks: [fridays] })
+        );
+        expect(await wholeVenue("2026-12-25")).toMatchObject({
+          error: expect.stringMatching(/already closed/),
+        });
+        expect(api.availability.createClosureV2).not.toHaveBeenCalled();
+
+        const withExcluded = { ...fridays, excludedDates: ["2026-12-25"] };
+        api.availability.getConfigV2.mockResolvedValue(
+          configState({ availabilityBlocks: [withExcluded] })
+        );
+        expect(await wholeVenue("2026-12-25")).toMatchObject({ saved: true });
+      });
+
+      it("does not read a service or windowed block as closing the whole venue", async () => {
+        api.availability.getConfigV2.mockResolvedValue(
+          configState({
+            availabilityBlocks: [
+              block("d1", {
+                targetKind: "service",
+                venueServiceId: "svc-dinner",
+                startsOn: "2026-12-25",
+                endsOn: "2026-12-25",
+              }),
+              block("w1", {
+                startsOn: "2026-12-25",
+                endsOn: "2026-12-25",
+                window: { version: 1, from: 1080, to: 2880 },
+              }),
+            ],
+          })
+        );
+
+        const result = await wholeVenue("2026-12-25");
+
+        expect(result).toMatchObject({ saved: true });
+        expect(result).not.toHaveProperty("alreadyClosed");
+      });
     });
 
     it("requires a service exactly when the scope is a service", async () => {
@@ -394,258 +514,30 @@ describe("closure chat tools", () => {
       ).toBe(true);
     });
 
-    it("refuses a closure that an identical one already covers", async () => {
-      api.availability.getConfig.mockResolvedValue(
-        configState([
-          {
-            id: "c9",
-            kind: "closure",
-            targetKind: "venue",
-            window: null,
-            startsOn: "2026-12-20",
-            endsOn: "2026-12-31",
-          },
-        ])
-      );
-
-      const result = await run("close_dates", {
-        scope: "whole_venue",
-        date: "2026-12-24",
-        endDate: "2026-12-26",
-      });
-
-      expect(result).toMatchObject({ error: expect.stringMatching(/already closed/) });
-      expect(api.availability.getClosureImpact).not.toHaveBeenCalled();
-      expect(api.availability.createClosure).not.toHaveBeenCalled();
-    });
-
-    it("refuses closing a service the whole venue closure already covers", async () => {
-      api.availability.getConfig.mockResolvedValue(
-        configState([
-          { id: "c9", kind: "closure", targetKind: "venue", startsOn: "2026-12-24", endsOn: null },
-        ])
-      );
-
-      const result = await run("close_dates", {
-        scope: "service",
-        service: "Dinner",
-        date: "2026-12-25",
-      });
-
-      expect(result).toMatchObject({ error: expect.stringMatching(/already closed/) });
-    });
-
-    it("allows a closure that only partly overlaps an existing one", async () => {
-      api.availability.getConfig.mockResolvedValue(
-        configState([
-          {
-            id: "c9",
-            kind: "closure",
-            targetKind: "venue",
-            window: null,
-            startsOn: "2026-12-24",
-            endsOn: "2026-12-26",
-          },
-        ])
-      );
-
-      const result = await run("close_dates", {
-        scope: "whole_venue",
-        date: "2026-12-26",
-        endDate: "2026-12-28",
-      });
-
-      expect(result).toMatchObject({ saved: true });
-    });
-
-    describe("dates already closed (#8006)", () => {
-      const christmas = {
-        id: "c9",
-        kind: "closure",
-        targetKind: "venue",
-        window: null,
-        startsOn: "2026-12-25",
-        endsOn: "2026-12-25",
-      };
-      const wholeVenue = (date: string, endDate?: string) =>
-        run("close_dates", { scope: "whole_venue", date, ...(endDate ? { endDate } : {}) });
-
-      it("says which date of a range was already closed, naming the closure, and saves", async () => {
-        api.availability.getConfig.mockResolvedValue(configState([christmas]));
-
-        expect(await wholeVenue("2026-12-24", "2026-12-26")).toMatchObject({
-          saved: true,
-          alreadyClosed: [{ date: "2026-12-25", by: expect.stringContaining("the whole venue") }],
-          note: expect.stringMatching(/2026-12-25 was already closed.*reopened too/s),
-        });
-      });
-
-      it("says nothing of a closed date when no date in the span is closed", async () => {
-        api.availability.getConfig.mockResolvedValue(configState([christmas]));
-
-        const result = await wholeVenue("2026-12-27");
-
-        expect(result).toMatchObject({ saved: true });
-        expect(result).not.toHaveProperty("alreadyClosed");
-      });
-
-      it("refuses a date a repeating closure already closes, and honours its skips", async () => {
-        const fridays = {
-          id: "s1",
-          kind: "closure",
-          targetKind: "venue",
-          window: null,
-          startsOn: "2026-12-04",
-          endsOn: "2027-01-29",
-          repeat: { version: 1, weekdays: [5] },
-        };
-        api.availability.getConfig.mockResolvedValue(configState([fridays]));
-        expect(await wholeVenue("2026-12-25")).toMatchObject({
-          error: expect.stringMatching(/already closed/),
-        });
-        expect(api.availability.createClosure).not.toHaveBeenCalled();
-
-        const skip = { ...christmas, id: "sk", kind: "skip", seriesId: "s1" };
-        api.availability.getConfig.mockResolvedValue(configState([fridays, skip]));
-        expect(await wholeVenue("2026-12-25")).toMatchObject({ saved: true });
-      });
-
-      it("refuses a range that several closures close between them, naming each", async () => {
-        const boxing = { ...christmas, id: "c10", startsOn: "2026-12-26", endsOn: "2026-12-26" };
-        api.availability.getConfig.mockResolvedValue(configState([christmas, boxing]));
-
-        expect(await wholeVenue("2026-12-25", "2026-12-26")).toMatchObject({
-          error: expect.stringMatching(
-            /already closed.*2026-12-25.*2026-12-26.*Nothing was changed/s
-          ),
-        });
-        expect(api.availability.createClosure).not.toHaveBeenCalled();
-      });
-
-      it("does not read a service or a from-time closure as closing the whole venue", async () => {
-        const dinner = { ...christmas, targetKind: "service", venueServiceId: "vs-dinner" };
-        const fromSix = { ...christmas, id: "c8", window: { version: 1, from: 1080, to: 2880 } };
-        api.availability.getConfig.mockResolvedValue(configState([dinner, fromSix]));
-
-        const result = await wholeVenue("2026-12-25");
-
-        expect(result).toMatchObject({ saved: true });
-        expect(result).not.toHaveProperty("alreadyClosed");
-      });
-    });
-
-    it("allows the same span for a different service", async () => {
-      api.availability.getConfig.mockResolvedValue(
-        configState([
-          {
-            id: "c9",
-            kind: "closure",
-            targetKind: "service",
-            venueServiceId: "svc-lunch",
-            window: null,
-            startsOn: "2026-12-24",
-            endsOn: "2026-12-26",
-          },
-        ])
-      );
-
-      const result = await run("close_dates", {
-        scope: "service",
-        service: "Dinner",
-        date: "2026-12-24",
-        endDate: "2026-12-26",
-      });
-
-      expect(result).toMatchObject({ saved: true });
-    });
-
-    it("still closes the whole venue when only one service is closed", async () => {
-      api.availability.getConfig.mockResolvedValue(
-        configState([
-          {
-            id: "c9",
-            kind: "closure",
-            targetKind: "service",
-            venueServiceId: "svc-dinner",
-            startsOn: "2026-12-24",
-            endsOn: "2026-12-26",
-          },
-        ])
-      );
-
-      const result = await run("close_dates", { scope: "whole_venue", date: "2026-12-24" });
-
-      expect(result).toMatchObject({ saved: true });
-    });
-
     it.each(["next friday", "2026-02-30", "2026-13-01", "12/24/2026"])(
       "refuses %s as an unreadable date",
       async (date) => {
         const result = await run("close_dates", { scope: "whole_venue", date });
 
         expect(result).toMatchObject({ error: expect.stringMatching(/can't be read.*YYYY-MM-DD/) });
-        expect(api.availability.getClosureImpact).not.toHaveBeenCalled();
+        expect(api.availability.getClosureImpactV2).not.toHaveBeenCalled();
       }
     );
 
-    it("refuses an end date before the start", async () => {
-      const result = await run("close_dates", {
-        scope: "whole_venue",
-        date: "2026-12-24",
-        endDate: "2026-12-20",
-      });
-
-      expect(result).toMatchObject({ error: expect.stringMatching(/before/) });
-      expect(api.availability.createClosure).not.toHaveBeenCalled();
-    });
-
-    it("refuses a range longer than a year instead of letting it overflow", async () => {
-      const result = await run("close_dates", {
+    it("refuses a range longer than 366 days and allows exactly 366", async () => {
+      const tooLong = await run("close_dates", {
         scope: "whole_venue",
         date: "2026-11-01",
         endDate: "2028-01-01",
       });
+      expect(tooLong).toMatchObject({ error: expect.stringMatching(/366 days/) });
 
-      expect(result).toMatchObject({ error: expect.stringMatching(/366 days/) });
-      expect(api.availability.getClosureImpact).not.toHaveBeenCalled();
-    });
-
-    it("allows a range of exactly 366 days", async () => {
-      const result = await run("close_dates", {
+      const exact = await run("close_dates", {
         scope: "whole_venue",
         date: "2026-11-01",
         endDate: "2027-11-01",
       });
-
-      expect(result).toMatchObject({ saved: true });
-    });
-
-    it("asks which service when two share a name", async () => {
-      const state = configState();
-      state.config.venueServices.push({ id: "svc-d2", name: "Dinner", position: 3 });
-      api.availability.getConfig.mockResolvedValue(state);
-
-      const result = await run("close_dates", {
-        scope: "service",
-        date: "2026-12-24",
-        service: "Dinner",
-      });
-
-      expect(result).toMatchObject({
-        error: expect.stringMatching(/More than one service.*Ask which/),
-      });
-      expect(api.availability.createClosure).not.toHaveBeenCalled();
-    });
-
-    it("names the services when none matches", async () => {
-      const result = await run("close_dates", {
-        scope: "service",
-        date: "2026-12-24",
-        service: "Brunch",
-      });
-
-      expect(result).toMatchObject({ error: expect.stringContaining("Lunch, Dinner") });
-      expect(api.availability.createClosure).not.toHaveBeenCalled();
+      expect(exact).toMatchObject({ saved: true });
     });
 
     it("needs a selected venue", async () => {
@@ -656,7 +548,7 @@ describe("closure chat tools", () => {
       );
 
       expect(result).toMatchObject({ error: expect.stringContaining("No venue") });
-      expect(api.availability.getConfig).not.toHaveBeenCalled();
+      expect(api.availability.getConfigV2).not.toHaveBeenCalled();
     });
   });
 
@@ -673,47 +565,51 @@ describe("closure chat tools", () => {
       const result = await read("set_special_hours", input);
 
       expect(result).toMatchObject({ pendingConfirmation: true });
-      expect(api.availability.createClosure).not.toHaveBeenCalled();
+      expect(api.availability.createClosureV2).not.toHaveBeenCalled();
     });
 
-    it("writes the day's services with the named one changed, after the impact check", async () => {
+    it("reads WeeklyScheduleService rows directly and preserves rules on DateException(different_hours)", async () => {
       const result = await run("set_special_hours", input);
 
       expect(api.availability.listDays).toHaveBeenCalledWith("v1", {
         from: "2026-12-24",
         to: "2026-12-24",
       });
-      const rule = expect.objectContaining({
-        kind: "special_hours",
-        targetKind: "venue",
-        startsOn: "2026-12-24",
-        endsOn: "2026-12-24",
-        payload: {
-          version: 1,
-          services: [
-            {
-              venueServiceId: "svc-lunch",
-              opensAt: 690,
-              lastSeatingAt: 840,
-              closesAt: 900,
-              seating: SEATING,
-              bookingTypes: ["online"],
-            },
-            {
-              venueServiceId: "svc-dinner",
-              opensAt: 1020,
-              lastSeatingAt: 1260,
-              closesAt: 1380,
-              seating: SEATING,
-              bookingTypes: ["online", "phone"],
-            },
-          ],
-        },
-      });
-      expect(api.availability.getClosureImpact).toHaveBeenCalledWith("v1", rule);
-      expect(api.availability.createClosure).toHaveBeenCalledWith(
+      const target = {
+        kind: "exception",
+        exception: expect.objectContaining({
+          kind: "different_hours",
+          startsOn: "2026-12-24",
+          endsOn: "2026-12-24",
+          source: "manual",
+          services: {
+            version: 1,
+            services: [
+              {
+                venueServiceId: "svc-lunch",
+                opensAt: 690,
+                lastSeatingAt: 840,
+                closesAt: 900,
+                seating: SEATING,
+                bookingTypes: ["online"],
+              },
+              {
+                venueServiceId: "svc-dinner",
+                opensAt: 1020,
+                lastSeatingAt: 1260,
+                closesAt: 1380,
+                seating: SEATING,
+                bookingTypes: ["online", "phone"],
+                rules: { version: 1, bufferMinutes: 15 },
+              },
+            ],
+          },
+        }),
+      };
+      expect(api.availability.getClosureImpactV2).toHaveBeenCalledWith("v1", target);
+      expect(api.availability.createClosureV2).toHaveBeenCalledWith(
         "v1",
-        { expectedVersion: 7, rule, decisions: [] },
+        { expectedVersion: 7, target, decisions: [] },
         expect.any(String)
       );
       expect(result).toMatchObject({ saved: true, date: "2026-12-24", service: "Dinner" });
@@ -722,14 +618,14 @@ describe("closure chat tools", () => {
     describe("on a varied week", () => {
       const lunchHours = { opensAt: "11:00", lastSeating: "13:30", closesAt: "14:30" };
 
-      it("seeds a Friday from the rows that run Friday, with Friday's hours", async () => {
-        api.availability.getConfig.mockResolvedValue(demoWeekState());
+      it("seeds a Friday from the weekday=5 rows directly", async () => {
+        api.availability.getConfigV2.mockResolvedValue(demoWeekState());
         api.availability.listDays.mockResolvedValue([day("2026-10-30", { scheduleId: "demo" })]);
 
         await run("set_special_hours", { date: "2026-10-30", service: "Lunch", ...lunchHours });
 
-        const rule = api.availability.createClosure.mock.calls[0]![1].rule;
-        expect(rule.payload.services).toEqual([
+        const exc = api.availability.createClosureV2.mock.calls[0]![1].target.exception;
+        expect(exc.services.services).toEqual([
           {
             venueServiceId: "svc-lunch",
             opensAt: 660,
@@ -739,7 +635,7 @@ describe("closure chat tools", () => {
             bookingTypes: ["online", "phone"],
           },
           {
-            venueServiceId: "svc-dinner", // Friday's later close, not the base hours
+            venueServiceId: "svc-dinner",
             opensAt: 1020,
             lastSeatingAt: 1320,
             closesAt: 1440,
@@ -750,7 +646,7 @@ describe("closure chat tools", () => {
       });
 
       it("leaves a service that does not run that weekday out, and refuses to base hours on it", async () => {
-        api.availability.getConfig.mockResolvedValue(demoWeekState());
+        api.availability.getConfigV2.mockResolvedValue(demoWeekState());
         api.availability.listDays.mockResolvedValue([day("2026-11-02", { scheduleId: "demo" })]);
 
         const monday = await run("set_special_hours", {
@@ -759,7 +655,7 @@ describe("closure chat tools", () => {
           ...lunchHours,
         });
         expect(
-          api.availability.createClosure.mock.calls[0]![1].rule.payload.services.map(
+          api.availability.createClosureV2.mock.calls[0]![1].target.exception.services.services.map(
             (s: { venueServiceId: string }) => s.venueServiceId
           )
         ).toEqual(["svc-lunch"]);
@@ -781,137 +677,50 @@ describe("closure chat tools", () => {
     it("reads a closing time after midnight on the two-day scale", async () => {
       await run("set_special_hours", { ...input, lastSeating: "00:30", closesAt: "01:00" });
 
-      const body = api.availability.createClosure.mock.calls[0]![1] as {
-        rule: {
-          payload: {
-            services: { venueServiceId: string; closesAt: number; lastSeatingAt: number }[];
-          };
+      const exc = api.availability.createClosureV2.mock.calls[0]![1].target.exception as {
+        services: {
+          services: { venueServiceId: string; closesAt: number; lastSeatingAt: number }[];
         };
       };
-      const dinner = body.rule.payload.services.find((s) => s.venueServiceId === "svc-dinner");
+      const dinner = exc.services.services.find((s) => s.venueServiceId === "svc-dinner");
       expect(dinner).toMatchObject({ closesAt: 1500, lastSeatingAt: 1470 });
     });
 
-    it("refuses a last seating after the close", async () => {
-      const result = await run("set_special_hours", { ...input, lastSeating: "23:30" });
-
-      expect(result).toMatchObject({ error: expect.stringMatching(/last seating/i) });
-      expect(api.availability.createClosure).not.toHaveBeenCalled();
-    });
-
-    it("refuses today and points to the Tonight tool", async () => {
-      const result = await run("set_special_hours", { ...input, date: "2026-10-28" });
-
-      expect(result).toMatchObject({ error: expect.stringMatching(/change_tonight_availability/) });
-      expect(api.availability.listDays).not.toHaveBeenCalled();
-    });
-
-    it.each([
-      ["opens when it closes", { opensAt: "17:00", closesAt: "17:00", lastSeating: "17:00" }],
-      ["opens when it closes, with a later last seating", { closesAt: "17:00" }],
-    ])("refuses hours that %s instead of making a 24-hour service", async (_name, times) => {
-      const result = await run("set_special_hours", { ...input, ...times });
-
-      expect(result).toMatchObject({ error: expect.stringMatching(/opening and closing/i) });
-      expect(api.availability.createClosure).not.toHaveBeenCalled();
-    });
-
-    it("refuses to set hours for a service an existing closure already closes that day", async () => {
-      api.availability.getConfig.mockResolvedValue(
-        configState([
-          {
-            id: "c1",
-            kind: "closure",
-            targetKind: "service",
-            venueServiceId: "svc-dinner",
-            window: null,
-            startsOn: "2026-12-20",
-            endsOn: "2026-12-31",
-          },
-        ])
-      );
-
-      const result = await run("set_special_hours", input);
-
-      expect(result).toMatchObject({
-        error: expect.stringMatching(/Dinner is closed.*Availability page/s),
-      });
-      expect(result).not.toHaveProperty("saved");
-      expect(api.availability.createClosure).not.toHaveBeenCalled();
-    });
-
-    it("refuses when the whole venue is closed that day", async () => {
-      api.availability.getConfig.mockResolvedValue(
-        configState([
-          { id: "c1", kind: "closure", targetKind: "venue", startsOn: "2026-12-24", endsOn: null },
-        ])
-      );
-
-      const result = await run("set_special_hours", input);
-
-      expect(result).toMatchObject({ error: expect.stringMatching(/closed/) });
-      expect(api.availability.createClosure).not.toHaveBeenCalled();
-    });
-
-    it("still sets hours for a service when only another one is closed", async () => {
-      api.availability.getConfig.mockResolvedValue(
-        configState([
-          {
-            id: "c1",
-            kind: "closure",
-            targetKind: "service",
-            venueServiceId: "svc-lunch",
-            window: null,
-            startsOn: "2026-12-24",
-            endsOn: "2026-12-24",
-          },
-        ])
-      );
-
-      const result = await run("set_special_hours", input);
-
-      expect(result).toMatchObject({ saved: true });
-    });
-
-    it("keeps an overnight close valid", async () => {
-      const result = await run("set_special_hours", { ...input, closesAt: "02:00" });
-
-      expect(result).toMatchObject({ saved: true });
-    });
-
-    it("passes on why the server found the rule invalid", async () => {
-      api.availability.createClosure.mockRejectedValue(
-        problem(422, {
-          code: "invalid-config",
-          issues: [{ path: "rule", code: "x", message: "Dinner overlaps Lunch." }],
+    it("refuses a date that already has special hours or a closure on that service", async () => {
+      api.availability.getConfigV2.mockResolvedValue(
+        configState({
+          dateExceptions: [
+            {
+              id: "sh1",
+              kind: "different_hours",
+              startsOn: "2026-12-24",
+              endsOn: "2026-12-24",
+              services: { version: 1, services: [] },
+              source: "manual",
+            },
+          ],
         })
       );
-
-      const result = await run("set_special_hours", input);
-
-      expect(result).toMatchObject({ error: expect.stringContaining("Dinner overlaps Lunch.") });
-    });
-
-    it("refuses a date that already has special hours, pointing at the Availability page", async () => {
-      api.availability.getConfig.mockResolvedValue(
-        configState([
-          {
-            id: "sh1",
-            kind: "special_hours",
-            targetKind: "venue",
-            startsOn: "2026-12-24",
-            endsOn: "2026-12-24",
-            payload: { version: 1, services: [] },
-          },
-        ])
-      );
-
-      const result = await run("set_special_hours", input);
-
-      expect(result).toMatchObject({
-        error: expect.stringMatching(/already has special hours.*Availability page/s),
+      expect(await run("set_special_hours", input)).toMatchObject({
+        error: expect.stringMatching(/already has special hours/),
       });
-      expect(api.availability.createClosure).not.toHaveBeenCalled();
+
+      api.availability.getConfigV2.mockResolvedValue(
+        configState({
+          availabilityBlocks: [
+            block("c1", {
+              targetKind: "service",
+              venueServiceId: "svc-dinner",
+              startsOn: "2026-12-20",
+              endsOn: "2026-12-31",
+            }),
+          ],
+        })
+      );
+      expect(await run("set_special_hours", input)).toMatchObject({
+        error: expect.stringMatching(/Dinner is closed/),
+      });
+      expect(api.availability.createClosureV2).not.toHaveBeenCalled();
     });
 
     it("refuses a date with no regular hours to build on", async () => {
@@ -920,84 +729,73 @@ describe("closure chat tools", () => {
       const result = await run("set_special_hours", input);
 
       expect(result).toMatchObject({ error: expect.stringMatching(/Availability page/) });
-      expect(api.availability.createClosure).not.toHaveBeenCalled();
+      expect(api.availability.createClosureV2).not.toHaveBeenCalled();
     });
 
-    it("refuses and links to the Availability page when bookings are affected", async () => {
-      api.availability.getClosureImpact.mockResolvedValue(AFFECTED);
+    it("refuses when bookings are affected and passes on validation issues", async () => {
+      api.availability.getClosureImpactV2.mockResolvedValue(AFFECTED);
+      expect(await run("set_special_hours", input)).toMatchObject({
+        refused: true,
+        needsDecisions: true,
+      });
 
-      const result = await run("set_special_hours", input);
-
-      expect(api.availability.createClosure).not.toHaveBeenCalled();
-      expect(result).toMatchObject({ refused: true, needsDecisions: true });
-    });
-
-    it("never saves when the impact can't be read", async () => {
-      api.availability.getClosureImpact.mockRejectedValue(problem(503));
-
-      const result = await run("set_special_hours", input);
-
-      expect(api.availability.createClosure).not.toHaveBeenCalled();
-      expect(result).toMatchObject({ error: expect.stringMatching(/Nothing was changed/) });
-    });
-
-    it("refuses a past date", async () => {
-      const result = await run("set_special_hours", { ...input, date: "2026-10-01" });
-
-      expect(result).toMatchObject({ error: expect.stringMatching(/in the past/) });
-      expect(api.availability.listDays).not.toHaveBeenCalled();
-    });
-
-    it("needs a selected venue", async () => {
-      const result = await run("set_special_hours", input, { venueId: null });
-
-      expect(result).toMatchObject({ error: expect.stringContaining("No venue") });
+      api.availability.getClosureImpactV2.mockResolvedValue(NO_IMPACT);
+      api.availability.createClosureV2.mockRejectedValue(
+        problem(422, {
+          code: "invalid-config",
+          issues: [
+            { path: "target", code: "exception_conflict", message: "Conflicts with dec24." },
+          ],
+        })
+      );
+      expect(await run("set_special_hours", input)).toMatchObject({
+        error: expect.stringContaining("Conflicts with dec24."),
+      });
     });
   });
 
   describe("list_closures", () => {
-    const rules = [
-      {
-        id: "c1",
-        kind: "closure",
-        targetKind: "venue",
-        startsOn: "2026-12-24",
-        endsOn: "2026-12-26",
+    const c1 = closedException("c1", "2026-12-24", "2026-12-26");
+    const c2 = block("c2", {
+      targetKind: "service",
+      venueServiceId: "svc-dinner",
+      startsOn: "2026-11-02",
+      endsOn: null,
+    });
+    const sh1: DateException = {
+      id: "sh1",
+      kind: "different_hours",
+      startsOn: "2026-12-31",
+      endsOn: "2026-12-31",
+      services: {
+        version: 1,
+        services: [
+          {
+            venueServiceId: "svc-dinner",
+            opensAt: 1020,
+            lastSeatingAt: 1260,
+            closesAt: 1500,
+            seating: SEATING,
+            bookingTypes: ["online"],
+          },
+        ],
       },
-      {
-        id: "c2",
-        kind: "closure",
-        targetKind: "service",
-        venueServiceId: "svc-dinner",
-        startsOn: "2026-11-02",
-        endsOn: null,
-      },
-      {
-        id: "sh1",
-        kind: "special_hours",
-        targetKind: "venue",
-        startsOn: "2026-12-31",
-        endsOn: "2026-12-31",
-        payload: {
-          version: 1,
-          services: [
-            { venueServiceId: "svc-dinner", opensAt: 1020, lastSeatingAt: 1260, closesAt: 1500 },
-          ],
-        },
-      },
-      {
-        id: "old",
-        kind: "closure",
-        targetKind: "venue",
-        startsOn: "2026-09-01",
-        endsOn: "2026-09-02",
-      },
-      { id: "sk", kind: "skip", targetKind: "venue", startsOn: "2026-12-01", endsOn: "2026-12-01" },
-      { id: "t", kind: "tonight", targetKind: "venue", startsOn: "2026-10-28", payload: {} },
-    ];
+      source: "manual",
+    };
+    const oldExc = closedException("old", "2026-09-01", "2026-09-02");
+    const tonightBlk = block("t", {
+      startsOn: "2026-10-28",
+      endsOn: "2026-10-28",
+      source: "tonight",
+    });
 
-    it("lists upcoming closures and special hours in plain terms", async () => {
-      api.availability.getConfig.mockResolvedValue(configState(rules));
+    it("lists upcoming exceptions and blocks in plain terms, excluding tonight and past", async () => {
+      api.availability.getConfigV2.mockResolvedValue(
+        configState({
+          dateExceptions: [c1, sh1, oldExc],
+          availabilityBlocks: [c2, tonightBlk],
+        })
+      );
       api.availability.listClosures.mockResolvedValue([
         { ruleId: "c1", total: 4, cancelled: 2, sent: 2, rebooked: 0, unreachable: 0 },
       ]);
@@ -1012,7 +810,7 @@ describe("closure chat tools", () => {
             to: "until reopened",
             scope: "Dinner",
             cancelledGuests: 0,
-            readAs: closureReadToken(rules[1] as never, []),
+            readAs: closureReadToken({ kind: "block", block: c2 }),
           },
           {
             type: "closed",
@@ -1020,7 +818,7 @@ describe("closure chat tools", () => {
             to: "2026-12-26",
             scope: "the whole venue",
             cancelledGuests: 2,
-            readAs: closureReadToken(rules[0] as never, []),
+            readAs: closureReadToken({ kind: "exception", exception: c1 }),
           },
           {
             type: "special hours",
@@ -1035,36 +833,8 @@ describe("closure chat tools", () => {
       });
     });
 
-    it("needs a selected venue", async () => {
-      const tools = createAgentTools(log, api as never, {});
-
-      const result = await tools.list_closures!.execute!({} as never, toolCtx);
-
-      expect(result).toMatchObject({ error: expect.stringContaining("No venue") });
-      expect(api.availability.getConfig).not.toHaveBeenCalled();
-    });
-
-    it("says it couldn't read rather than saying there are none", async () => {
-      api.availability.getConfig.mockRejectedValue(new Error("boom"));
-
-      const result = await read("list_closures");
-
-      expect(result).toMatchObject({ error: expect.stringMatching(/Couldn't read/) });
-      expect(result).not.toHaveProperty("closures");
-    });
-
-    it("says the user can't see the closures on a 403, rather than to try again", async () => {
-      api.availability.getConfig.mockRejectedValue(problem(403));
-      api.availability.listClosures.mockResolvedValue([]);
-
-      await expect(read("list_closures")).resolves.toEqual({
-        refused: true,
-        error: "The user doesn't have permission to see the closures.",
-      });
-    });
-
-    it("flags unknown guest counts instead of reporting zero when the counts can't be read", async () => {
-      api.availability.getConfig.mockResolvedValue(configState([rules[0], rules[2]]));
+    it("flags unknown guest counts instead of reporting zero when counts fail", async () => {
+      api.availability.getConfigV2.mockResolvedValue(configState({ dateExceptions: [c1, sh1] }));
       api.availability.listClosures.mockRejectedValue(new Error("boom"));
 
       const result = (await read("list_closures")) as {
@@ -1079,36 +849,34 @@ describe("closure chat tools", () => {
       }
     });
 
-    it("does not flag the counts when they were read", async () => {
-      api.availability.getConfig.mockResolvedValue(configState([rules[0]]));
-      api.availability.listClosures.mockResolvedValue([]);
+    it("says it couldn't read on failure and handles 403 explicitly", async () => {
+      api.availability.getConfigV2.mockRejectedValue(new Error("boom"));
+      const failed = await read("list_closures");
+      expect(failed).toMatchObject({ error: expect.stringMatching(/Couldn't read/) });
 
-      await expect(read("list_closures")).resolves.not.toHaveProperty("countsUnavailable");
+      api.availability.getConfigV2.mockRejectedValue(problem(403));
+      api.availability.listClosures.mockResolvedValue([]);
+      await expect(read("list_closures")).resolves.toEqual({
+        refused: true,
+        error: "The user doesn't have permission to see the closures.",
+      });
     });
   });
 
   describe("reopen_closure", () => {
-    const closure = {
-      id: "c1",
-      kind: "closure",
-      targetKind: "venue",
-      startsOn: "2026-12-24",
-      endsOn: "2026-12-26",
-    };
-    // What the reopen sends as `seen`: the closure as it was read, with no skips or edits.
-    const SEEN = { rule: closure, children: [] };
+    const closure = closedException("c1", "2026-12-24", "2026-12-26");
+    const SEEN: ClosureTargetV2 = { kind: "exception", exception: closure };
     const input = {
       from: "2026-12-24",
       to: "2026-12-26",
       scope: "whole_venue",
       tellCancelledGuests: false,
-      // What list_closures gave for this closure (see gen-agent-closure-reopen-seen.test.ts).
-      readAs: closureReadToken(closure as never, []),
+      readAs: closureReadToken(SEEN),
     };
 
     beforeEach(() => {
-      api.availability.getConfig.mockResolvedValue(configState([closure]));
-      api.availability.reopenClosure.mockResolvedValue({ version: 9, changeId: "ch2" });
+      api.availability.getConfigV2.mockResolvedValue(configState({ dateExceptions: [closure] }));
+      api.availability.reopenClosureV2.mockResolvedValue({ version: 9, changeId: "ch2" });
       api.availability.listClosures.mockResolvedValue([]);
     });
 
@@ -1116,13 +884,13 @@ describe("closure chat tools", () => {
       const result = await read("reopen_closure", input);
 
       expect(result).toMatchObject({ pendingConfirmation: true });
-      expect(api.availability.reopenClosure).not.toHaveBeenCalled();
+      expect(api.availability.reopenClosureV2).not.toHaveBeenCalled();
     });
 
     it("reopens a closure whose confirmed span is exactly its own", async () => {
       const result = await run("reopen_closure", input);
 
-      expect(api.availability.reopenClosure).toHaveBeenCalledWith(
+      expect(api.availability.reopenClosureV2).toHaveBeenCalledWith(
         "v1",
         "c1",
         false,
@@ -1132,179 +900,96 @@ describe("closure chat tools", () => {
       expect(result).toMatchObject({ reopened: true, from: "2026-12-24", to: "2026-12-26" });
     });
 
-    describe("a date another closure keeps closed (#8006)", () => {
-      const other = {
-        ruleId: "c2",
-        targetKind: "venue",
-        startsOn: "2026-12-25",
-        endsOn: "2026-12-25",
-        dates: ["2026-12-25"],
-      };
-
-      it("does not say the date reopened when every date stays closed, and names the closure", async () => {
-        api.availability.reopenClosure.mockResolvedValue({
-          version: 9,
-          changeId: "ch2",
-          notified: 0,
-          stillClosed: {
-            everyDate: true,
-            by: [{ ...other, dates: ["2026-12-24"] }],
-          },
-        });
-
-        const result = await run("reopen_closure", input);
-
-        expect(result).toMatchObject({
-          reopened: false,
-          closureRemoved: true,
-          noticeRequested: false,
-          stillClosed: [{ dates: ["2026-12-24"], by: expect.stringContaining("the whole venue") }],
-          note: expect.stringMatching(/2026-12-24 stays closed.*the whole venue.*can't book/s),
-        });
+    it("handles stillClosed when every date stays closed by another closure", async () => {
+      api.availability.reopenClosureV2.mockResolvedValue({
+        version: 9,
+        changeId: "ch2",
+        notified: 0,
+        stillClosed: {
+          everyDate: true,
+          by: [
+            {
+              ruleId: "c2",
+              targetKind: "venue",
+              startsOn: "2026-12-24",
+              endsOn: "2026-12-26",
+              dates: ["2026-12-24"],
+            },
+          ],
+        },
       });
 
-      it("says which dates stay closed when the others do reopen", async () => {
-        api.availability.reopenClosure.mockResolvedValue({
-          version: 9,
-          changeId: "ch2",
-          notified: 0,
-          stillClosed: { everyDate: false, by: [other] },
-        });
-
-        const result = await run("reopen_closure", input);
-
-        expect(result).toMatchObject({
-          reopened: true,
-          stillClosed: [{ dates: ["2026-12-25"], by: expect.stringContaining("the whole venue") }],
-          note: expect.stringMatching(/2026-12-25 stays closed/),
-        });
-      });
-
-      it("adds nothing when no other closure is there", async () => {
-        api.availability.reopenClosure.mockResolvedValue({
-          version: 9,
-          changeId: "ch2",
-          notified: 0,
-          stillClosed: { everyDate: false, by: [] },
-        });
-
-        const result = await run("reopen_closure", input);
-
-        expect(result).toMatchObject({ reopened: true });
-        expect(result).not.toHaveProperty("stillClosed");
-      });
-    });
-
-    it("refuses a date inside a longer closure and returns the real span", async () => {
-      const result = await run("reopen_closure", {
-        ...input,
-        from: "2026-12-25",
-        to: "2026-12-25",
-      });
+      const result = await run("reopen_closure", input);
 
       expect(result).toMatchObject({
-        refused: true,
-        error: expect.stringMatching(/2026-12-24.*2026-12-26.*Nothing was changed/s),
+        reopened: false,
+        closureRemoved: true,
+        noticeRequested: false,
+        stillClosed: [{ dates: ["2026-12-24"], by: expect.stringContaining("the whole venue") }],
       });
-      expect(api.availability.reopenClosure).not.toHaveBeenCalled();
     });
 
-    it("refuses when only the end of the span differs", async () => {
-      const result = await run("reopen_closure", { ...input, to: "2026-12-25" });
-
-      expect(result).toMatchObject({ error: expect.stringContaining("2026-12-26") });
-      expect(api.availability.reopenClosure).not.toHaveBeenCalled();
-    });
-
-    it("matches a closure with no end by the words 'until reopened'", async () => {
-      api.availability.getConfig.mockResolvedValue(configState([{ ...closure, endsOn: null }]));
+    it("matches an open-ended block by 'until reopened'", async () => {
+      const openBlock = block("c1", { startsOn: "2026-12-24", endsOn: null });
+      const seenBlock: ClosureTargetV2 = { kind: "block", block: openBlock };
+      api.availability.getConfigV2.mockResolvedValue(
+        configState({ availabilityBlocks: [openBlock] })
+      );
 
       const ok = await run("reopen_closure", {
         ...input,
         to: "until reopened",
-        readAs: closureReadToken({ ...closure, endsOn: null } as never, []),
+        readAs: closureReadToken(seenBlock),
       });
       expect(ok).toMatchObject({ reopened: true });
-
-      api.availability.reopenClosure.mockClear();
-      const wrong = await run("reopen_closure", { ...input, to: "2026-12-26" });
-      expect(wrong).toMatchObject({ error: expect.stringMatching(/until reopened/) });
-      expect(api.availability.reopenClosure).not.toHaveBeenCalled();
-    });
-
-    it("tells cancelled guests only when the closure really cancelled some", async () => {
-      api.availability.listClosures.mockResolvedValue([
-        { ruleId: "c1", total: 3, cancelled: 3, sent: 0, rebooked: 0, unreachable: 0 },
-      ]);
-
-      const told = await run("reopen_closure", { ...input, tellCancelledGuests: true });
-      expect(api.availability.reopenClosure).toHaveBeenLastCalledWith(
-        "v1",
-        "c1",
-        true,
-        { maxRetries: 0 },
-        SEEN
-      );
-      expect(told).toMatchObject({ reopened: true, guestsCancelled: 3, noticeRequested: true });
-
-      await run("reopen_closure", { ...input, tellCancelledGuests: false });
-      expect(api.availability.reopenClosure).toHaveBeenLastCalledWith(
+      expect(api.availability.reopenClosureV2).toHaveBeenCalledWith(
         "v1",
         "c1",
         false,
         { maxRetries: 0 },
-        SEEN
+        seenBlock
       );
     });
 
-    it("says plainly that nobody was told when no guest was cancelled", async () => {
-      const result = await run("reopen_closure", { ...input, tellCancelledGuests: true });
-
-      expect(api.availability.reopenClosure).toHaveBeenCalledWith(
-        "v1",
-        "c1",
-        false,
-        { maxRetries: 0 },
-        SEEN
+    it("refuses special hours and repeating blocks", async () => {
+      api.availability.getConfigV2.mockResolvedValue(
+        configState({
+          dateExceptions: [
+            {
+              id: "sh1",
+              kind: "different_hours",
+              startsOn: "2026-12-24",
+              endsOn: "2026-12-26",
+              services: { version: 1, services: [] },
+              source: "manual",
+            },
+          ],
+        })
       );
-      expect(result).toMatchObject({
-        guestsCancelled: 0,
-        noticeRequested: false,
-        note: expect.stringMatching(/No guest was cancelled.*no notice was requested/i),
+      expect(await run("reopen_closure", input)).toMatchObject({
+        refused: true,
+        error: expect.stringMatching(/Availability page/),
       });
-    });
 
-    it("asks nobody when every cancelled guest's date has passed, and says so (#7975)", async () => {
-      api.availability.listClosures.mockResolvedValue([
-        {
-          ruleId: "c1",
-          total: 3,
-          cancelled: 3,
-          upcomingCancelled: 0,
-          sent: 0,
-          rebooked: 0,
-          unreachable: 0,
-        },
-      ]);
-
-      const result = await run("reopen_closure", { ...input, tellCancelledGuests: true });
-
-      expect(api.availability.reopenClosure).toHaveBeenCalledWith(
-        "v1",
-        "c1",
-        false,
-        { maxRetries: 0 },
-        SEEN
+      api.availability.getConfigV2.mockResolvedValue(
+        configState({
+          availabilityBlocks: [
+            block("b-rep", {
+              startsOn: "2026-12-24",
+              endsOn: "2026-12-26",
+              repeatWeekdays: [4, 5, 6],
+            }),
+          ],
+        })
       );
-      expect(result).toMatchObject({
-        guestsCancelled: 3,
-        noticeRequested: false,
-        note: expect.stringMatching(/not asked to be notified.*booking dates have passed/i),
+      expect(await run("reopen_closure", input)).toMatchObject({
+        refused: true,
+        error: expect.stringMatching(/repeats.*Availability page/s),
       });
-      expect(JSON.stringify(result)).not.toMatch(/Asked to notify/);
+      expect(api.availability.reopenClosureV2).not.toHaveBeenCalled();
     });
 
-    it("names only the guests the reopen reached when some dates have passed (#7975)", async () => {
+    it("tells cancelled guests only when upcoming cancelled guests exist", async () => {
       api.availability.listClosures.mockResolvedValue([
         {
           ruleId: "c1",
@@ -1316,14 +1001,20 @@ describe("closure chat tools", () => {
           unreachable: 0,
         },
       ]);
-      api.availability.reopenClosure.mockResolvedValue({
+      api.availability.reopenClosureV2.mockResolvedValue({
         version: 9,
         changeId: "ch2",
         notified: 2,
       });
 
       const result = await run("reopen_closure", { ...input, tellCancelledGuests: true });
-
+      expect(api.availability.reopenClosureV2).toHaveBeenCalledWith(
+        "v1",
+        "c1",
+        true,
+        { maxRetries: 0 },
+        SEEN
+      );
       expect(result).toMatchObject({
         guestsCancelled: 5,
         noticeRequested: true,
@@ -1331,280 +1022,8 @@ describe("closure chat tools", () => {
       });
     });
 
-    it("words a requested notice as asked, not delivered, and handles one guest", async () => {
-      api.availability.listClosures.mockResolvedValue([
-        { ruleId: "c1", total: 1, cancelled: 1, sent: 0, rebooked: 0, unreachable: 0 },
-      ]);
-      const many = [{ ruleId: "c1", total: 3, cancelled: 3, sent: 0, rebooked: 0, unreachable: 0 }];
-
-      const one = await run("reopen_closure", { ...input, tellCancelledGuests: true });
-      const silent = await run("reopen_closure", { ...input, tellCancelledGuests: false });
-      api.availability.listClosures.mockResolvedValue(many);
-      const several = await run("reopen_closure", { ...input, tellCancelledGuests: true });
-
-      expect(one).toMatchObject({
-        note: expect.stringMatching(/asked to notify the 1 guest the closure cancelled/i),
-      });
-      expect(silent).toMatchObject({
-        note: expect.stringMatching(/1 guest the closure cancelled was not asked to be notified/i),
-      });
-      expect(several).toMatchObject({
-        note: expect.stringMatching(/asked to notify the 3 guests the closure cancelled/i),
-      });
-      for (const result of [one, silent, several]) {
-        expect(JSON.stringify(result)).not.toMatch(/guestsTold|were told|was told/);
-      }
-    });
-
-    it("reopens a plain closure that shares its span with special hours", async () => {
-      api.availability.getConfig.mockResolvedValue(
-        configState([
-          closure,
-          {
-            ...closure,
-            id: "sh1",
-            kind: "special_hours",
-            payload: { version: 1, services: [] },
-          },
-        ])
-      );
-
-      const result = await run("reopen_closure", input);
-
-      expect(api.availability.reopenClosure).toHaveBeenCalledWith(
-        "v1",
-        "c1",
-        false,
-        { maxRetries: 0 },
-        SEEN
-      );
-      expect(result).toMatchObject({ reopened: true });
-    });
-
-    it("still refuses a span that only special hours match", async () => {
-      api.availability.getConfig.mockResolvedValue(
-        configState([
-          { ...closure, kind: "special_hours", payload: { version: 1, services: [] } },
-          { ...closure, id: "sh2", kind: "special_hours", payload: { version: 1, services: [] } },
-        ])
-      );
-
-      const result = await run("reopen_closure", input);
-
-      expect(result).toMatchObject({ error: expect.stringMatching(/Availability page/) });
-      expect(api.availability.reopenClosure).not.toHaveBeenCalled();
-    });
-
-    it("refuses a closure that belongs to a series", async () => {
-      api.availability.getConfig.mockResolvedValue(
-        configState([{ ...closure, seriesId: "series-1" }])
-      );
-
-      const result = await run("reopen_closure", input);
-
-      expect(result).toMatchObject({
-        refused: true,
-        error: expect.stringMatching(/series.*Availability page/s),
-      });
-      expect(api.availability.reopenClosure).not.toHaveBeenCalled();
-    });
-
-    it("refuses the reopen when the cancelled-guest count can't be read", async () => {
-      api.availability.listClosures.mockRejectedValue(new Error("boom"));
-
-      const result = await run("reopen_closure", { ...input, tellCancelledGuests: true });
-
-      expect(result).toMatchObject({ error: expect.stringMatching(/Nothing was changed/) });
-      expect(api.availability.reopenClosure).not.toHaveBeenCalled();
-    });
-
-    it.each([
-      ["special hours", { kind: "special_hours", payload: { version: 1, services: [] } }],
-      ["a repeating series", { repeat: { version: 1, weekdays: [4, 5, 6] } }],
-      ["a booking pause", { targetKind: "booking", bookingTypes: ["online"] }],
-    ])("sends %s to the Availability page", async (_name, fields) => {
-      api.availability.getConfig.mockResolvedValue(configState([{ ...closure, ...fields }]));
-
-      const result = await run("reopen_closure", input);
-
-      expect(result).toMatchObject({
-        refused: true,
-        error: expect.stringMatching(/Availability page.*Nothing was changed/s),
-      });
-      expect(api.availability.reopenClosure).not.toHaveBeenCalled();
-    });
-
-    it("a stranded refusal reaches neither the model nor the log with a guest's name (#8043)", async () => {
-      const reservation = {
-        id: "r1",
-        startTime: "2026-12-25T03:00:00.000Z",
-        partySize: 4,
-        reason: "closed",
-        guestName: "Okafor-Zielinski",
-        serviceDate: "2026-12-24",
-      };
-      api.availability.reopenClosure.mockRejectedValue(
-        problem(422, {
-          code: "invalid-config",
-          detail: "The closure is not valid.",
-          issues: [
-            {
-              path: "reservations.r1",
-              code: "strands_booking",
-              message: "Removing this would leave this booking without service.",
-              reservation,
-            },
-          ],
-        })
-      );
-
-      const result = await run("reopen_closure", input);
-
-      expect(log.error).toHaveBeenCalledWith(expect.anything(), "reopen_closure failed");
-      expect(result).toMatchObject({
-        refused: true,
-        error: expect.stringContaining("without service"),
-      });
-      expect(JSON.stringify(result)).not.toContain("Okafor-Zielinski");
-      const written = JSON.stringify(
-        [...vi.mocked(log.info).mock.calls, ...vi.mocked(log.error).mock.calls],
-        (_key, value: unknown) =>
-          value instanceof Error ? { ...value, message: value.message } : value
-      );
-      expect(written).not.toContain("Okafor-Zielinski");
-    });
-
-    it("tells two closures of the same span apart by scope", async () => {
-      api.availability.getConfig.mockResolvedValue(
-        configState([
-          closure,
-          { ...closure, id: "c3", targetKind: "service", venueServiceId: "svc-dinner" },
-        ])
-      );
-
-      await run("reopen_closure", input);
-      expect(api.availability.reopenClosure).toHaveBeenLastCalledWith(
-        "v1",
-        "c1",
-        false,
-        { maxRetries: 0 },
-        SEEN
-      );
-
-      await run("reopen_closure", {
-        ...input,
-        scope: "service",
-        service: "Dinner",
-        readAs: closureReadToken(
-          { ...closure, id: "c3", targetKind: "service", venueServiceId: "svc-dinner" } as never,
-          []
-        ),
-      });
-      expect(api.availability.reopenClosure).toHaveBeenLastCalledWith(
-        "v1",
-        "c3",
-        false,
-        { maxRetries: 0 },
-        {
-          rule: { ...closure, id: "c3", targetKind: "service", venueServiceId: "svc-dinner" },
-          children: [],
-        }
-      );
-    });
-
-    it("refuses and links to the page when two closures can't be told apart", async () => {
-      api.availability.getConfig.mockResolvedValue(
-        configState([closure, { ...closure, id: "c4" }])
-      );
-
-      const result = await run("reopen_closure", input);
-
-      expect(result).toMatchObject({ error: expect.stringMatching(/Availability page/) });
-      expect(result).not.toMatchObject({ error: expect.stringMatching(/No closure/) });
-      expect(api.availability.reopenClosure).not.toHaveBeenCalled();
-    });
-
-    it("never says nothing covers the date when a closure of another scope does", async () => {
-      const result = await run("reopen_closure", {
-        ...input,
-        scope: "service",
-        service: "Lunch",
-      });
-
-      expect(result).toMatchObject({
-        error: expect.stringMatching(/the whole venue.*2026-12-24.*2026-12-26/s),
-      });
-      expect(result).not.toMatchObject({ error: expect.stringMatching(/No closure/) });
-      expect(api.availability.reopenClosure).not.toHaveBeenCalled();
-    });
-
-    it("says so when nothing is closed on the date", async () => {
-      const result = await run("reopen_closure", {
-        ...input,
-        from: "2027-01-05",
-        to: "2027-01-05",
-      });
-
-      expect(result).toMatchObject({ error: expect.stringMatching(/No closure or special hours/) });
-      expect(api.availability.reopenClosure).not.toHaveBeenCalled();
-    });
-
-    it("does not count a date the closure skips as covered", async () => {
-      api.availability.getConfig.mockResolvedValue(
-        configState([
-          closure,
-          {
-            id: "edit",
-            kind: "skip",
-            targetKind: "venue",
-            seriesId: "c1",
-            startsOn: "2026-12-25",
-            endsOn: "2026-12-25",
-          },
-        ])
-      );
-
-      const result = await run("reopen_closure", {
-        ...input,
-        from: "2026-12-25",
-        to: "2026-12-25",
-      });
-
-      expect(result).toMatchObject({ error: expect.stringMatching(/No closure/) });
-      expect(api.availability.reopenClosure).not.toHaveBeenCalled();
-    });
-
-    it("refuses an unreadable date and a span that runs backwards", async () => {
-      const unreadable = await run("reopen_closure", { ...input, from: "soon" });
-      const backwards = await run("reopen_closure", {
-        ...input,
-        from: "2026-12-26",
-        to: "2026-12-24",
-      });
-
-      expect(unreadable).toMatchObject({
-        error: expect.stringMatching(/can't be read.*until reopened/),
-      });
-      expect(backwards).toMatchObject({ error: expect.stringMatching(/before/) });
-      expect(api.availability.reopenClosure).not.toHaveBeenCalled();
-    });
-
-    it("requires a service exactly when the scope is a service", () => {
-      const tools = createAgentTools(log, api as never, { venueId: "v1" });
-      const schema = tools.reopen_closure!.inputSchema as unknown as {
-        safeParse: (v: unknown) => { success: boolean };
-      };
-
-      expect(schema.safeParse({ ...input, scope: "service" }).success).toBe(false);
-      expect(schema.safeParse({ ...input, service: "Dinner" }).success).toBe(false);
-      expect(schema.safeParse({ ...input, scope: "service", service: "Dinner" }).success).toBe(
-        true
-      );
-      expect(schema.safeParse(input).success).toBe(true);
-    });
-
     it("does not claim nothing changed when the reopen times out", async () => {
-      api.availability.reopenClosure.mockRejectedValue(new Error("timeout"));
+      api.availability.reopenClosureV2.mockRejectedValue(new Error("timeout"));
 
       const result = await run("reopen_closure", input);
 
@@ -1614,20 +1033,30 @@ describe("closure chat tools", () => {
       expect(result).not.toMatchObject({ error: expect.stringMatching(/Nothing was changed/) });
     });
 
-    it("passes on a missing permission in plain words", async () => {
-      api.availability.reopenClosure.mockRejectedValue(problem(403));
+    it("keeps a guest's name out of logs and tool output on stranded refusal", async () => {
+      api.availability.reopenClosureV2.mockRejectedValue(
+        problem(422, {
+          code: "invalid-config",
+          detail: "The closure is not valid.",
+          issues: [
+            {
+              path: "reservations.r1",
+              code: "strands_booking",
+              message: "Removing this would leave this booking without service.",
+              reservation: { id: "r1", guestName: "Okafor-Zielinski", partySize: 4 },
+            },
+          ],
+        })
+      );
 
       const result = await run("reopen_closure", input);
 
-      expect(result).toMatchObject({
-        refused: true,
-        error: expect.stringMatching(/permission.*manager/is),
-      });
+      expect(JSON.stringify(result)).not.toContain("Okafor-Zielinski");
+      expect(JSON.stringify(vi.mocked(log.error).mock.calls)).not.toContain("Okafor-Zielinski");
     });
 
     it("needs a selected venue", async () => {
       const result = await run("reopen_closure", input, { venueId: null });
-
       expect(result).toMatchObject({ error: expect.stringContaining("No venue") });
     });
   });

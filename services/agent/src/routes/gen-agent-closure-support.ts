@@ -1,22 +1,29 @@
 import { createHash } from "node:crypto";
 import type { z } from "zod";
-import type { AvailabilityConfig, DateRule } from "@mbe/types";
+import { blockCoversDate } from "@mbe/availability";
+import type {
+  AvailabilityBlock,
+  AvailabilityConfigV2,
+  ClosureTargetV2,
+  DateException,
+} from "@mbe/types";
 import { AVAILABILITY_PAGE, clockToMinute } from "./gen-agent-availability-tools.js";
 import { refusalOf, saveUnsure, unsureFailure, type ApiClient } from "./gen-tool-support.js";
 
 /**
- * The closure tools' pure helpers (#7929): dates read in the venue's calendar,
- * which rule a request names, and the words a refusal is passed on in.
+ * The closure tools' pure ADR-041 V2 helpers: dates read in the venue's calendar,
+ * which `DateException` or `AvailabilityBlock` a request names, and the words a
+ * refusal is passed on in.
  */
 
-export type SpecialHoursRule = Extract<DateRule, { kind: "special_hours" }>;
-export type ClosureRule = Extract<DateRule, { kind: "closure" }>;
-export type DatedRule = ClosureRule | SpecialHoursRule;
-export type Impact = Awaited<ReturnType<ApiClient["availability"]["getClosureImpact"]>>;
+export type ClosedException = Extract<DateException, { kind: "closed" }>;
+export type DifferentHoursException = Extract<DateException, { kind: "different_hours" }>;
+export type DatedException = ClosedException | DifferentHoursException;
+export type Impact = Awaited<ReturnType<ApiClient["availability"]["getClosureImpactV2"]>>;
 
 const MS_PER_DAY = 86_400_000;
 const MINUTES_IN_DAY = 1440;
-/** The reservations API's cap on a closure's dated span (`SCOPE_CONFLICT_HORIZON_DAYS`). */
+/** The reservations API's cap on a closure's dated span (`SCOPE_HORIZON_DAYS`). */
 const MAX_CLOSURE_DAYS = 366;
 export const WEEKDAYS = [
   "Sunday",
@@ -28,7 +35,7 @@ export const WEEKDAYS = [
   "Saturday",
 ];
 
-/** What `reopen_closure` is given as `to` for a closure with no end date. */
+/** What `reopen_closure` is given as `to` for a block with no end date. */
 export const UNTIL_REOPENED = "until reopened";
 
 const UNREADABLE_DATE = "The date can't be read. Use a real date as YYYY-MM-DD.";
@@ -54,10 +61,6 @@ export function dayNumber(date: string): number | undefined {
     instant.getUTCMonth() === month - 1 &&
     instant.getUTCDate() === day;
   return reads ? instant.getTime() / MS_PER_DAY : undefined;
-}
-
-function weekdayOf(date: string): number {
-  return new Date(dayNumber(date)! * MS_PER_DAY).getUTCDay();
 }
 
 /**
@@ -92,52 +95,84 @@ export function checkSpan(
   return { from: date.trim(), to: (endDate ?? date).trim() };
 }
 
-/** Whether `rule` is in force on `date`: in its range, on its weekdays, and not taken out by a skip or edit of it. */
-function coversDate(rule: DatedRule, date: string, config: AvailabilityConfig): boolean {
-  const skipped = config.dateRules.some(
-    (other) =>
-      other.seriesId === rule.id &&
-      other.startsOn <= date &&
-      (other.endsOn ?? other.startsOn) >= date
-  );
-  return (
-    !skipped &&
-    rule.startsOn <= date &&
-    (rule.endsOn == null || rule.endsOn >= date) &&
-    (!rule.repeat || rule.repeat.weekdays.includes(weekdayOf(date)))
-  );
+/** Whether a V2 closure target (exception or block) covers `date`. */
+function targetCoversDate(target: ClosureTargetV2, date: string): boolean {
+  if (target.kind === "exception") {
+    const { exception } = target;
+    return (
+      exception.deletedAt == null &&
+      exception.startsOn <= date &&
+      (exception.endsOn == null || date <= exception.endsOn)
+    );
+  }
+  return blockCoversDate(target.block, date);
 }
+
+const spanRecordOf = (item: { readonly startsOn: string; readonly endsOn?: string | null }) => ({
+  startsOn: item.startsOn,
+  endsOn: item.endsOn ?? null,
+});
 
 /** A rule's dates as the tools state them; `to` is `until reopened` when it has no end, as `reopen_closure` takes it. */
-export function spanOf(rule: DatedRule) {
-  return { from: rule.startsOn, to: rule.endsOn ?? UNTIL_REOPENED };
+export function spanOf(item: { readonly startsOn: string; readonly endsOn?: string | null }) {
+  return { from: item.startsOn, to: item.endsOn ?? UNTIL_REOPENED };
 }
 
-export function spanText(rule: Pick<DatedRule, "startsOn" | "endsOn">): string {
-  return rule.endsOn == null
-    ? `from ${rule.startsOn} until reopened`
-    : `from ${rule.startsOn} to ${rule.endsOn}`;
+export function spanText(item: {
+  readonly startsOn: string;
+  readonly endsOn?: string | null;
+}): string {
+  const { startsOn, endsOn } = spanRecordOf(item);
+  return endsOn == null ? `from ${startsOn} until reopened` : `from ${startsOn} to ${endsOn}`;
 }
 
-export const isDated = (rule: DateRule): rule is DatedRule =>
-  rule.kind === "closure" || rule.kind === "special_hours";
+export const isLiveDatedException = (exc: DateException): exc is DatedException =>
+  exc.deletedAt == null &&
+  exc.source !== "tonight" &&
+  (exc.kind === "closed" || exc.kind === "different_hours");
+
+export const isLiveManualBlock = (block: AvailabilityBlock): boolean =>
+  block.deletedAt == null && block.source !== "tonight";
 
 // ── Words ───────────────────────────────────────────────────
 
-export function serviceName(config: AvailabilityConfig, id: string): string {
+export function serviceName(config: AvailabilityConfigV2, id: string): string {
   return config.venueServices.find((s) => s.id === id)?.name ?? "a service";
 }
 
-export function scopeOf(
-  rule: Pick<DatedRule, "targetKind" | "venueServiceId" | "bookingTypes">,
-  config: AvailabilityConfig
+export function scopeOfTarget(target: ClosureTargetV2, config: AvailabilityConfigV2): string {
+  if (target.kind === "exception") return "the whole venue";
+  const { block } = target;
+  switch (block.targetKind) {
+    case "service":
+      return serviceName(config, block.venueServiceId);
+    case "channel":
+      return `${block.channels.join(" and ")} booking`;
+    case "section":
+    case "table":
+      return "some tables";
+    default:
+      return "the whole venue";
+  }
+}
+
+export function scopeOfClosedBy(
+  rule: {
+    readonly targetKind: string;
+    readonly venueServiceId?: string | null;
+    readonly bookingTypes?: readonly string[] | null;
+  },
+  config: AvailabilityConfigV2
 ): string {
   switch (rule.targetKind) {
     case "service":
       return rule.venueServiceId ? serviceName(config, rule.venueServiceId) : "a service";
     case "booking":
+    case "channel":
       return `${(rule.bookingTypes ?? []).join(" and ")} booking`;
     case "tables":
+    case "section":
+    case "table":
       return "some tables";
     default:
       return "the whole venue";
@@ -229,52 +264,76 @@ export function scopeNeedsService(
   }
 }
 
+/** A whole-day closure target (`DateException(closed)` or whole-day `AvailabilityBlock`) covering `serviceId` (or the whole venue) on `date`. */
+export function closureOnDay(
+  config: AvailabilityConfigV2,
+  serviceId: string | undefined,
+  date: string
+): ClosureTargetV2 | undefined {
+  const exc = config.dateExceptions.find(
+    (e): e is ClosedException =>
+      e.deletedAt == null && e.kind === "closed" && e.startsOn <= date && date <= e.endsOn
+  );
+  if (exc) return { kind: "exception", exception: exc };
+
+  const block = config.availabilityBlocks.find(
+    (b) =>
+      b.deletedAt == null &&
+      b.window == null &&
+      (b.targetKind === "venue" ||
+        (b.targetKind === "service" && b.venueServiceId === serviceId)) &&
+      blockCoversDate(b, date)
+  );
+  return block ? { kind: "block", block } : undefined;
+}
+
 /**
  * The dates from `from` to `to` that a whole-day closure already shuts `serviceId` on (the whole
- * venue when `serviceId` is undefined), each with the closure that does. A repeat and a skip of it
- * count as they do on the calendar; a service or a from-time closure does not shut a whole venue.
+ * venue when `serviceId` is undefined), each with the target that does.
  */
 export function closedDays(
-  config: AvailabilityConfig,
+  config: AvailabilityConfigV2,
   serviceId: string | undefined,
   from: string,
   to: string
-): { date: string; rule: ClosureRule }[] {
+): { date: string; target: ClosureTargetV2 }[] {
   const [first, last] = [dayNumber(from)!, dayNumber(to)!]; // `checkSpan` read both
   return Array.from({ length: last - first + 1 }, (_, i) =>
     new Date((first + i) * MS_PER_DAY).toISOString().slice(0, 10)
   ).flatMap((date) => {
-    const rule = closureOnDay(config, serviceId, date);
-    return rule ? [{ date, rule }] : [];
+    const target = closureOnDay(config, serviceId, date);
+    return target ? [{ date, target }] : [];
   });
 }
 
-/** A whole-day closure that already shuts `serviceId` (or, undefined, the whole venue) on `date`. */
-export function closureOnDay(
-  config: AvailabilityConfig,
-  serviceId: string | undefined,
-  date: string
-): ClosureRule | undefined {
-  return config.dateRules.find(
-    (r): r is ClosureRule =>
-      r.kind === "closure" &&
-      !r.window &&
-      (r.targetKind === "venue" ||
-        (r.targetKind === "service" && r.venueServiceId === serviceId)) &&
-      coversDate(r, date, config)
+export function hasSpecialHours(config: AvailabilityConfigV2, date: string): boolean {
+  return config.dateExceptions.some(
+    (e) =>
+      e.deletedAt == null &&
+      e.kind === "different_hours" &&
+      e.services != null &&
+      e.startsOn <= date &&
+      date <= e.endsOn
   );
 }
 
-export function hasSpecialHours(config: AvailabilityConfig, date: string): boolean {
-  return config.dateRules.some(
-    (r) => r.kind === "special_hours" && r.seriesId == null && coversDate(r, date, config)
-  );
-}
+const targetMatchesScope = (
+  target: ClosureTargetV2,
+  scope: (typeof SCOPES)[number],
+  serviceId?: string
+): boolean => {
+  if (target.kind === "exception") return scope === "whole_venue";
+  const { block } = target;
+  return scope === "whole_venue"
+    ? block.targetKind === "venue"
+    : block.targetKind === "service" && block.venueServiceId === serviceId;
+};
 
-const matchesScope = (rule: DatedRule, scope: (typeof SCOPES)[number], serviceId?: string) =>
-  scope === "whole_venue"
-    ? rule.targetKind === "venue"
-    : rule.targetKind === "service" && rule.venueServiceId === serviceId;
+const targetSpan = (target: ClosureTargetV2) =>
+  target.kind === "exception" ? spanRecordOf(target.exception) : spanRecordOf(target.block);
+
+const targetId = (target: ClosureTargetV2) =>
+  target.kind === "exception" ? target.exception.id : target.block.id;
 
 const ONLY_THESE_HERE = "Closures of the whole venue or one service can be reopened here.";
 
@@ -284,43 +343,56 @@ const ONLY_THESE_HERE = "Closures of the whole venue or one service can be reope
  * longer closure is re-proposed instead of removing days the user never saw.
  */
 export function findReopenable(
-  config: AvailabilityConfig,
+  config: AvailabilityConfigV2,
   want: {
     readonly from: string;
     readonly to: string | null;
     readonly scope: (typeof SCOPES)[number];
     readonly serviceId?: string | undefined;
   }
-): { rule: ClosureRule } | { error: string } {
-  const near = config.dateRules
-    .filter(isDated)
-    .filter(
-      (r) =>
-        r.startsOn === want.from ||
-        coversDate(r, want.from, config) ||
-        (want.to !== null && coversDate(r, want.to, config))
+): { target: ClosureTargetV2; id: string } | { error: string } {
+  const candidates: ClosureTargetV2[] = [
+    ...config.dateExceptions
+      .filter(isLiveDatedException)
+      .map((exception): ClosureTargetV2 => ({ kind: "exception", exception })),
+    ...config.availabilityBlocks
+      .filter(isLiveManualBlock)
+      .map((block): ClosureTargetV2 => ({ kind: "block", block })),
+  ];
+  const near = candidates.filter((t) => {
+    const span = targetSpan(t);
+    return (
+      span.startsOn === want.from ||
+      targetCoversDate(t, want.from) ||
+      (want.to !== null && targetCoversDate(t, want.to))
     );
+  });
   if (near.length === 0) {
     return { error: `No closure or special hours cover ${want.from}. Check list_closures.` };
   }
-  const inScope = near.filter((r) => matchesScope(r, want.scope, want.serviceId));
+  const inScope = near.filter((t) => targetMatchesScope(t, want.scope, want.serviceId));
   if (inScope.length === 0) {
-    const have = near.map((r) => `${scopeOf(r, config)} ${spanText(r)}`).join("; ");
+    const have = near
+      .map((t) => `${scopeOfTarget(t, config)} ${spanText(targetSpan(t))}`)
+      .join("; ");
     return {
       error: `A closure covers those dates, but not for that scope: ${have}. ${ONLY_THESE_HERE} Propose again with its scope and full span, or ${AVAILABILITY_PAGE} Nothing was changed.`,
     };
   }
-  const exact = inScope.filter(
-    (r) => r.startsOn === want.from && (want.to === null ? r.endsOn == null : r.endsOn === want.to)
-  );
+  const exact = inScope.filter((t) => {
+    const span = targetSpan(t);
+    return (
+      span.startsOn === want.from &&
+      (want.to === null ? span.endsOn == null : span.endsOn === want.to)
+    );
+  });
   if (exact.length === 0) {
-    const real = inScope.map(spanText).join("; ");
+    const real = inScope.map((t) => spanText(targetSpan(t))).join("; ");
     return {
       error: `That closure runs ${real}, not ${want.from} to ${want.to ?? UNTIL_REOPENED}. Reopening removes all of it, so propose again with its full span. Nothing was changed.`,
     };
   }
-  // A plain closure may share its span with special hours; only closures compete for the reopen.
-  const closures = exact.filter((r) => r.kind === "closure");
+  const closures = exact.filter((t) => t.kind === "block" || t.exception.kind === "closed");
   const named = closures.length > 0 ? closures : exact;
   if (named.length > 1) {
     return {
@@ -330,7 +402,7 @@ export function findReopenable(
   return reopenableOnly(named[0]!);
 }
 
-/** JSON with object keys in sorted order, so equal rules always make the same text. */
+/** JSON with object keys in sorted order, so equal targets always make the same text. */
 function stableJson(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(stableJson).join(",")}]`;
   if (value !== null && typeof value === "object") {
@@ -342,32 +414,30 @@ function stableJson(value: unknown): string {
   return JSON.stringify(value);
 }
 
-/** The rows that go with a rule: its skips and one-date edits, which a reopen deletes too. */
-export const childrenOf = (config: AvailabilityConfig, ruleId: string): DateRule[] =>
-  config.dateRules.filter((r) => r.seriesId === ruleId);
-
 /**
- * A short fingerprint of a closure and its children as `list_closures` showed them. The model
- * copies it into `reopen_closure`, so the confirmed call names the closure the Host's conversation
- * read, not whatever the tool reads moments before it writes.
+ * A short fingerprint of a V2 closure target as `list_closures` showed it. The model
+ * copies it into `reopen_closure`, so the confirmed call names the exact exception or
+ * block the Host's conversation read.
  */
-export function closureReadToken(rule: DateRule, children: readonly DateRule[]): string {
-  return createHash("sha256").update(stableJson({ rule, children })).digest("hex").slice(0, 16);
+export function closureReadToken(target: ClosureTargetV2): string {
+  return createHash("sha256").update(stableJson(target)).digest("hex").slice(0, 16);
 }
 
-/** What the chat won't reopen: removing these skips checks the Availability page makes. */
-function reopenableOnly(rule: DatedRule): { rule: ClosureRule } | { error: string } {
-  if (rule.kind === "special_hours") {
+/** What the chat won't reopen: special hours and repeating blocks stay on the Availability page. */
+function reopenableOnly(
+  target: ClosureTargetV2
+): { target: ClosureTargetV2; id: string } | { error: string } {
+  if (target.kind === "exception" && target.exception.kind === "different_hours") {
     return {
       error: `Special hours can't be removed from the chat, because removing them can leave bookings without a service and only the page checks for that. ${AVAILABILITY_PAGE} Nothing was changed.`,
     };
   }
-  if (rule.repeat || rule.seriesId) {
+  if (target.kind === "block" && target.block.repeatWeekdays.length > 0) {
     return {
-      error: `That closure repeats or belongs to a repeating series, and reopening it would also remove that series' skipped dates and edits. ${AVAILABILITY_PAGE} Nothing was changed.`,
+      error: `That closure repeats, and reopening it would also remove its skipped dates. ${AVAILABILITY_PAGE} Nothing was changed.`,
     };
   }
-  return { rule };
+  return { target, id: targetId(target) };
 }
 
 // ── Hours ───────────────────────────────────────────────────
