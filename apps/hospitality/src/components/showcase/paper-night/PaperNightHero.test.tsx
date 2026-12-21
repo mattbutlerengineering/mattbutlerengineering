@@ -37,11 +37,44 @@ function stubObserver() {
     );
 }
 
-/** Advance fake time in frame-sized steps so the rAF loop runs, as a browser would. */
-const run = (seconds: number) =>
-  act(() => {
-    for (let t = 0; t < seconds * 1000; t += 16) vi.advanceTimersByTime(16);
+/**
+ * Deterministic rAF clock stepped at 100ms (matching `usePaperNightClock`'s MAX_FRAME_MS).
+ * Exercises the real rAF loop, timeline transitions, and paint path while avoiding ~12,600
+ * redundant 16ms jsdom frames (and short-circuiting immediately when the loop is paused/idle).
+ */
+function installFrameClock() {
+  const STEP_MS = 100;
+  let now = 0;
+  let nextId = 1;
+  const queued = new Map<number, FrameRequestCallback>();
+
+  vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback) => {
+    const id = nextId++;
+    queued.set(id, cb);
+    return id;
   });
+  vi.stubGlobal("cancelAnimationFrame", (id: number) => {
+    queued.delete(id);
+  });
+  const perfSpy = vi.spyOn(performance, "now").mockImplementation(() => now);
+
+  const run = (seconds: number) =>
+    act(() => {
+      const target = now + seconds * 1000;
+      while (now < target) {
+        if (queued.size === 0) {
+          now = target;
+          break;
+        }
+        now = Math.min(target, now + STEP_MS);
+        const batch = [...queued.values()];
+        queued.clear();
+        for (const cb of batch) cb(now);
+      }
+    });
+
+  return { run, restore: () => perfSpy.mockRestore() };
+}
 
 const hero = () => screen.getByTestId("paper-night");
 // An hour button is named "<time>, <scene>" so its visible time is in its name (WCAG 2.5.3).
@@ -51,16 +84,18 @@ const stage = (name: string) => hourButton(name).getAttribute("aria-current");
 
 describe("PaperNightHero", () => {
   let setOnScreen: ReturnType<typeof stubObserver>;
+  let clock: ReturnType<typeof installFrameClock>;
+  const run = (seconds: number) => clock.run(seconds);
 
   beforeEach(() => {
-    vi.useFakeTimers({ toFake: ["requestAnimationFrame", "cancelAnimationFrame", "performance"] });
+    clock = installFrameClock();
     motion.reduced = false;
     signIn.mockReset();
     setOnScreen = stubObserver();
   });
 
   afterEach(() => {
-    vi.useRealTimers();
+    clock.restore();
     vi.unstubAllGlobals();
   });
 
