@@ -1,7 +1,8 @@
+import { useQuery } from "@tanstack/react-query";
 import type { ApiBriefingEntry } from "@mbe/api-client";
-import { createQueryHook } from "./create-query-hook.js";
-
-const BRIEFING_QUERY_KEY = "briefing" as const;
+import { briefingEndpoints } from "@mbe/types";
+import { endpointQueryOptions, type QueryHookResult } from "./create-query-hook.js";
+import { useApiClient } from "./useApiClient.js";
 
 // Re-export api-client types under the names consumers already import
 export type BriefingEntry = ApiBriefingEntry;
@@ -12,11 +13,23 @@ export interface UseBriefingParams {
   enabled?: boolean;
 }
 
-export const useBriefing = createQueryHook<BriefingEntry[], UseBriefingParams>({
-  key: BRIEFING_QUERY_KEY,
-  fetcher: async (params, api) => {
-    if (!params) return [];
-    return api.briefing.list({ date: params.date, venueId: params.venueId });
-  },
-  getEnabled: (params) => Boolean(params?.date && params?.venueId),
-});
+export function useBriefing(params?: UseBriefingParams): QueryHookResult<BriefingEntry[]> {
+  const api = useApiClient();
+  const date = params?.date ?? "";
+  const venueId = params?.venueId ?? "";
+  const enabled = Boolean(date && venueId) && params?.enabled !== false;
+
+  const query = useQuery({
+    ...endpointQueryOptions(api.client, briefingEndpoints.list, { query: { date, venueId } }),
+    enabled,
+    select: (res) => res.data,
+  });
+
+  return {
+    data: query.data,
+    isLoading: query.isLoading,
+    error: query.error ?? null,
+    isPlaceholderData: query.isPlaceholderData,
+    refetch: query.refetch,
+  };
+}
