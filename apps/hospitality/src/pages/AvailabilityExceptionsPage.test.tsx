@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
@@ -59,7 +60,7 @@ const upcomingHolidaysMock = vi.fn(
       request: { afterSaved?: () => Promise<void>; onSettled: () => void }
     ) => void;
     onReopen: (ruleId: string, then: () => void) => void;
-  }) => null
+  }) => null as ReactNode
 );
 
 vi.mock("../components/availability/UpcomingHolidays.js", () => ({

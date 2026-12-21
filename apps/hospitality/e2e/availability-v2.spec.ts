@@ -16,7 +16,7 @@ import { localDay } from "./local-day.js";
 const V2_CONFIG = /\/api\/v1\/venues\/[^/?]+\/availability\/v2\/config$/;
 const V2_IMPACT = /\/api\/v1\/venues\/[^/?]+\/availability\/v2\/closures\/impact$/;
 const V2_CLOSURES = /\/api\/v1\/venues\/[^/?]+\/availability\/v2\/closures$/;
-const V2_REOPEN = /\/api\/v1\/venues\/[^/?]+\/availability\/v2\/closures\/[^/?]+$/;
+const V2_REOPEN = /\/api\/v1\/venues\/[^/?]+\/availability\/v2\/closures\/(?!impact$)[^/?]+$/;
 
 type V2State = ReturnType<typeof buildAvailabilityConfigV2Fixture>;
 
@@ -122,16 +122,23 @@ async function mockStatefulV2(
       json: {
         data: {
           ruleId: target.exception?.id ?? target.block?.id ?? "v2-rule",
-          outcomes: [],
+          version: state.version,
+          changeId: `chg-${state.version}`,
+          outcomes: { cancel: 0, move: 0, keep_notify: 0, keep_silent: 0 },
         },
       },
     });
   });
 
   await page.route(V2_REOPEN, (route) => {
+    if (route.request().method() !== "DELETE") return route.fallback();
     const id = new URL(route.request().url()).pathname.split("/").pop() ?? "";
     reopenedIds.push(id);
-    return route.fulfill({ status: 200, json: { data: { ruleId: id, cancelled: 0 } } });
+    state.version += 1;
+    return route.fulfill({
+      status: 200,
+      json: { data: { version: state.version, changeId: `chg-${state.version}`, notified: 0 } },
+    });
   });
 
   return { state, postedClosures, reopenedIds };
@@ -294,7 +301,7 @@ test.describe("Availability V2 (ADR-041)", () => {
   test("manages blocks: channel pause/resume, repeating excludedDates skip/restore, and lift", async ({
     mockedPage: page,
   }) => {
-    const start = localDay(1);
+    const start = localDay(0);
     const skip = localDay(8);
     const { reopenedIds } = await mockStatefulV2(page, (s) => {
       s.config.availabilityBlocks.push(

@@ -47,5 +47,5 @@ useDefault = true
     # i18n catalog keys in availability-rail.ts (#12840) — generic-api-key FP on historical commits
     # (regexTarget = "match" sees `key: "..."`, not the surrounding `label: { ... }`)
     '''^key:\s*"availabilityV2\.routes\.(?:schedules|exceptions|blocks)"$''',
-    '''^key:\s*V2_ROUTE_LABELS\.(?:schedules|exceptions|blocks)$''',
+    '''\bkey:\s*V2_ROUTE_LABELS\.(?:schedules|exceptions|blocks)(?:$|[\s,}])''',
   ]

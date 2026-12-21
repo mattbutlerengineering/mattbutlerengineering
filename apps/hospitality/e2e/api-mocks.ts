@@ -959,7 +959,7 @@ export async function mockApi(page: Page): Promise<SseMock> {
   route(/\/api\/v1\/venues\/[^/?]+\/availability\/v2\/preview$/, (route) =>
     route.request().method() === "POST"
       ? jsonOk(route, {
-          focusDate: new Date().toISOString().slice(0, 10),
+          focusDate: localDay(),
           days: [],
           stranded: [],
           strandedTotal: 0,
@@ -973,12 +973,17 @@ export async function mockApi(page: Page): Promise<SseMock> {
   );
   route(/\/api\/v1\/venues\/[^/?]+\/availability\/v2\/closures$/, (route) =>
     route.request().method() === "POST"
-      ? jsonOk(route, { ruleId: "v2-e2e-rule", outcomes: [] })
+      ? jsonOk(route, {
+          ruleId: "v2-e2e-rule",
+          version: 2,
+          changeId: "chg-v2-e2e",
+          outcomes: { cancel: 0, move: 0, keep_notify: 0, keep_silent: 0 },
+        })
       : route.fallback()
   );
   route(/\/api\/v1\/venues\/[^/?]+\/availability\/v2\/closures\/[^/?]+$/, (route) =>
     route.request().method() === "DELETE"
-      ? jsonOk(route, { ruleId: "v2-e2e-rule", cancelled: 0 })
+      ? jsonOk(route, { version: 2, changeId: "chg-v2-e2e", notified: 0 })
       : route.fallback()
   );
 
