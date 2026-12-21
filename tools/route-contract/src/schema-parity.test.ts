@@ -99,6 +99,27 @@ describe("normalize", () => {
       normalize({ anyOf: [{ type: "null" }, { type: "string", format: "email" }] }, "body", refs)
     ).toEqual({ type: "string", format: "email", nullable: true });
   });
+
+  it("unifies JSON Schema `const` with OpenAPI 3.0 single-element `enum`", () => {
+    expect(normalize({ type: "string", const: "phone" }, "body", refs)).toEqual(
+      normalize({ type: "string", enum: ["phone"] }, "body", refs)
+    );
+    expect(
+      compareFacet(
+        "body",
+        { type: "string", const: "phone" },
+        { type: "string", enum: ["online"] },
+        refs
+      )
+    ).toEqual({
+      facet: "body",
+      detail: "differs at /enum/0",
+    });
+    // A property literally named `const` is data, not a schema keyword.
+    expect(
+      normalize({ type: "object", properties: { const: { type: "string" } } }, "body", refs)
+    ).toEqual({ type: "object", properties: { const: { type: "string" } } });
+  });
 });
 
 describe("firstDifference", () => {
