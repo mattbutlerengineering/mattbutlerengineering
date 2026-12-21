@@ -38,6 +38,8 @@ export default defineVitestConfig({
   // zero-initialised ref cannot use this — each VM context restarts that clock near
   // zero (apps/gen's PromptBar double-click guard; see #10566).
   domPool: "vmThreads",
+  // Reuse workers across the 47 node-only files instead of spawning one per file.
+  nodeIsolate: false,
   coverage: {
     include: ["src/**/*.ts", "src/**/*.tsx"],
     exclude: [
@@ -73,6 +75,9 @@ export default defineVitestConfig({
     test: {
       setupFiles: ["./src/setupTests.ts"],
       exclude: [...defaultExclude, "**/*.spec.ts"],
+      // Workers spend 18% of CI wall time waiting on main-thread transforms at
+      // the 4-vCPU default (3 workers); oversubscribing to 6 matches rialto/hospitality (#10009).
+      maxWorkers: 6,
       // 15s, not the 5s vitest default: src/data/page-registry.test.ts's
       // "non-comingSoon entries resolve to an object with a default export"
       // (and its siblings) dynamically import every showcase page in one

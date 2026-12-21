@@ -21,6 +21,9 @@ export default defineVitestConfig({
       // buildApp(). Same class as services/reservations and tools/cli.
       testTimeout: 15000,
       hookTimeout: 15000,
+      // Workers spend 62% of CI wall time in module import/transform under default 3
+      // workers on 4-vCPU runners; oversubscribing to 6 matches agent/reservations (#10009).
+      maxWorkers: 6,
     },
   },
 });

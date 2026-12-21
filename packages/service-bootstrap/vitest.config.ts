@@ -26,4 +26,11 @@ export default defineVitestConfig({
       testTimeout: 15000,
     },
   },
+  extend: {
+    test: {
+      // Workers spend 58% of CI wall time in module import/transform under default 3
+      // workers on 4-vCPU runners; oversubscribing to 6 matches agent/reservations (#10009).
+      maxWorkers: 6,
+    },
+  },
 });
