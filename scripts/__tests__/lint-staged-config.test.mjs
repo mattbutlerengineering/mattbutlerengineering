@@ -1,8 +1,12 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, beforeAll } from "vitest";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { execFileSync } from "node:child_process";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 import config from "../../lint-staged.config.js";
+import { resolveWorkspaceBin } from "../lib/workspace-bin.mjs";
+
+const execFileAsync = promisify(execFile);
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, "../..");
@@ -45,28 +49,64 @@ describe("lint-staged formats every staged file it claims to handle", () => {
     expect(commandsFor(TS_GLOB, ["services/users/src/generated/client.ts"])).toEqual([]);
   });
 
-  it("lets a package's own file-scoped rules apply at commit time", () => {
-    // lint-staged runs from the repo root. With `--config <pkg>/eslint.config.js`
-    // ESLint resolves that config's `files` globs against the cwd, so a
-    // package-relative glob like `src/**` matched nothing, the rule was off,
-    // and `eslint --fix` deleted its disable comments as unused (PR #6724).
-    const file = "apps/hospitality/src/i18n/runtime.tsx";
-    const eslintCmd = commandsFor(TS_GLOB, [file]).find((c) => c.includes("eslint"));
-    const args = eslintCmd
+  // Both real ESLint checks run concurrently in beforeAll and invoke the package's
+  // resolved eslint binary directly (skipping bash/pnpm/Corepack wrapper startup)
+  // while asserting the exact `pnpm --dir <pkg> exec eslint --fix ...` command
+  // lint-staged emits.
+  let printedRuleConfig;
+  let suppressionsLintError = null;
+  const scopedRuleFile = "apps/hospitality/src/i18n/runtime.tsx";
+  const suppressionsFile = "apps/hospitality/e2e/timeline-phone-dialogs.spec.ts";
+
+  beforeAll(async () => {
+    const scopedCmd = commandsFor(TS_GLOB, [scopedRuleFile]).find((c) => c.includes("eslint"));
+    const scopedArgs = scopedCmd
       .replace(/^pnpm --dir \S+ exec eslint --fix\s*/, "")
       .replace(/"[^"]*\.tsx?"/g, "")
       .trim()
       .split(/\s+/)
       .filter(Boolean)
       .map((a) => a.replace(/^"|"$/g, ""));
-    const printed = execFileSync(
-      resolve(ROOT, "node_modules/.bin/eslint"),
-      [...args, "--print-config", abs(file)],
-      { cwd: ROOT, encoding: "utf8" }
+
+    const suppressionsCmd = commandsFor(TS_GLOB, [suppressionsFile]).find((c) =>
+      c.includes("eslint")
     );
-    const rule = JSON.parse(printed).rules["mbe-local/no-literal-ui-strings"];
-    expect(rule?.[0] ?? rule).toBe(2);
+    const suppressionsMatch = suppressionsCmd?.match(/^pnpm --dir (\S+) exec eslint (.+)$/);
+    if (!suppressionsMatch) {
+      suppressionsLintError = new Error(`unexpected eslint command: ${suppressionsCmd}`);
+      return;
+    }
+    const pkgDir = resolve(ROOT, suppressionsMatch[1]);
+    const suppressionsArgs = (suppressionsMatch[2].match(/"[^"]*"|\S+/g) ?? []).map((token) =>
+      token.replace(/^"|"$/g, "")
+    );
+
+    const [printedResult, suppressionsResult] = await Promise.all([
+      execFileAsync(
+        resolve(ROOT, "node_modules/.bin/eslint"),
+        [...scopedArgs, "--print-config", abs(scopedRuleFile)],
+        { cwd: ROOT, encoding: "utf8" }
+      ),
+      execFileAsync(resolveWorkspaceBin("eslint", pkgDir), suppressionsArgs, {
+        cwd: pkgDir,
+        encoding: "utf8",
+      }).then(
+        () => null,
+        (err) => err
+      ),
+    ]);
+    printedRuleConfig = JSON.parse(printedResult.stdout);
+    suppressionsLintError = suppressionsResult;
   }, 60_000);
+
+  it("lets a package's own file-scoped rules apply at commit time", () => {
+    // lint-staged runs from the repo root. With `--config <pkg>/eslint.config.js`
+    // ESLint resolves that config's `files` globs against the cwd, so a
+    // package-relative glob like `src/**` matched nothing, the rule was off,
+    // and `eslint --fix` deleted its disable comments as unused (PR #6724).
+    const rule = printedRuleConfig.rules["mbe-local/no-literal-ui-strings"];
+    expect(rule?.[0] ?? rule).toBe(2);
+  });
 
   it("respects a package's own eslint-suppressions.json baseline at commit time", () => {
     // Regression: lint-staged always runs from the repo root, but ESLint 10's
@@ -78,12 +118,12 @@ describe("lint-staged formats every staged file it claims to handle", () => {
     // playwright/* violations surface as fresh errors on every commit that
     // touches the file — even one that never goes near those lines, exactly
     // as CI's own `pnpm turbo run lint` (cwd = the package dir) does not.
-    const file = "apps/hospitality/e2e/timeline-phone-dialogs.spec.ts";
-    const eslintCmd = commandsFor(TS_GLOB, [file]).find((c) => c.includes("eslint"));
-    expect(() =>
-      execFileSync("bash", ["-c", eslintCmd], { cwd: ROOT, stdio: "pipe" })
-    ).not.toThrow();
-  }, 60_000);
+    const eslintCmd = commandsFor(TS_GLOB, [suppressionsFile]).find((c) => c.includes("eslint"));
+    expect(eslintCmd).toBe(
+      'pnpm --dir apps/hospitality exec eslint --fix "e2e/timeline-phone-dialogs.spec.ts"'
+    );
+    expect(suppressionsLintError).toBeNull();
+  });
 
   it("covers the non-ts file types ESLint never sees", () => {
     for (const file of ["docs/readme.md", ".github/workflows/ci.yml"]) {
