@@ -195,17 +195,30 @@ async function checkCommitted(cwd, prettier, p) {
   }
 }
 
-async function main() {
-  const cwd = process.cwd();
+function defaultPrettierBin() {
   // The `.bin` shim, resolved from this script rather than from cwd, exactly as
   // check-prettier.mjs resolves it: the gate runs with cwd set to the repo being
   // checked, which in the test is a throwaway repo with no node_modules of its
   // own. Spelling it `node_modules/prettier/...` instead would read to knip as
   // an unlisted dependency of the `scripts` workspace.
-  const prettierBin = path.join(
+  return path.join(
     path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."),
     "node_modules/.bin/prettier"
   );
+}
+
+/**
+ * Run the union-merge prettier gate for `cwd`. Exported so unit tests can
+ * exercise the in-process prettier flow with coverage while CLI seam tests
+ * verify subprocess invocation.
+ *
+ * @param {{ cwd?: string, prettierBin?: string, logError?: (line: string) => void }} [options]
+ * @returns {Promise<number>} exit code (0 clean, 1 refused)
+ */
+export async function runUnionMergeCheck(options = {}) {
+  const cwd = options.cwd ?? process.cwd();
+  const prettierBin = options.prettierBin ?? defaultPrettierBin();
+  const logError = options.logError ?? ((line) => console.error(line));
 
   // A gate that cannot run its checker must say so, never pass. Without this,
   // every `--file-info` call fails, `infos` comes back empty and the gate exits
@@ -213,11 +226,11 @@ async function main() {
   // `pnpm bootstrap:worktree` (gotchas.md § Build: `isolation: "worktree"` has
   // no node_modules).
   if (!existsSync(prettierBin)) {
-    console.error("");
-    console.error("ERROR: cannot check merge=union files — prettier is not installed.");
-    console.error(`  Looked for: ${prettierBin}`);
-    console.error("  Fix: pnpm install (in a worktree: pnpm bootstrap:worktree)");
-    console.error("");
+    logError("");
+    logError("ERROR: cannot check merge=union files — prettier is not installed.");
+    logError(`  Looked for: ${prettierBin}`);
+    logError("  Fix: pnpm install (in a worktree: pnpm bootstrap:worktree)");
+    logError("");
     return 1;
   }
 
@@ -232,13 +245,13 @@ async function main() {
 
   const { infos, unjudgeable } = await fileInfos(cwd, prettier, unionPaths);
   if (unjudgeable.length > 0) {
-    console.error("");
-    console.error("ERROR: cannot judge a merge=union file — prettier gave no answer.");
-    for (const line of unjudgeable) console.error(`  ${line}`);
-    console.error("");
-    console.error("  Fix whatever stops prettier running (often a malformed .prettierrc),");
-    console.error("  or push with --no-verify if you accept CI catching it instead.");
-    console.error("");
+    logError("");
+    logError("ERROR: cannot judge a merge=union file — prettier gave no answer.");
+    for (const line of unjudgeable) logError(`  ${line}`);
+    logError("");
+    logError("  Fix whatever stops prettier running (often a malformed .prettierrc),");
+    logError("  or push with --no-verify if you accept CI catching it instead.");
+    logError("");
     return 1;
   }
 
@@ -251,28 +264,28 @@ async function main() {
     const verdict = await checkCommitted(cwd, prettier, p);
     if (verdict === "unformatted") unformatted.push(p);
     else if (typeof verdict === "object") {
-      console.error("");
-      console.error(`ERROR: cannot judge ${p} — ${verdict.error}`);
-      console.error("");
+      logError("");
+      logError(`ERROR: cannot judge ${p} — ${verdict.error}`);
+      logError("");
       return 1;
     }
   }
   if (unformatted.length === 0) return 0;
 
-  console.error("");
-  console.error("ERROR: a merge=union file is not prettier-clean in the commit being pushed:");
-  for (const p of unformatted) console.error(`  ${p}`);
-  console.error("");
-  console.error("  git merge does not run pre-commit, so a union merge's output is the one");
-  console.error("  thing lint-staged never formats. CI's repo-audit prettier step fails on it");
-  console.error("  a full round-trip later.");
-  console.error("");
-  console.error(`  Fix: pnpm exec prettier --write ${unformatted.join(" ")}`);
-  console.error("  then stage it and amend or add a commit — this checks the committed");
-  console.error("  bytes, so formatting the worktree alone will not clear it.");
-  console.error("");
-  console.error("Emergency bypass: git push --no-verify");
-  console.error("");
+  logError("");
+  logError("ERROR: a merge=union file is not prettier-clean in the commit being pushed:");
+  for (const p of unformatted) logError(`  ${p}`);
+  logError("");
+  logError("  git merge does not run pre-commit, so a union merge's output is the one");
+  logError("  thing lint-staged never formats. CI's repo-audit prettier step fails on it");
+  logError("  a full round-trip later.");
+  logError("");
+  logError(`  Fix: pnpm exec prettier --write ${unformatted.join(" ")}`);
+  logError("  then stage it and amend or add a commit — this checks the committed");
+  logError("  bytes, so formatting the worktree alone will not clear it.");
+  logError("");
+  logError("Emergency bypass: git push --no-verify");
+  logError("");
   return 1;
 }
 
@@ -284,5 +297,5 @@ if (
   process.argv[1] &&
   realpathSync(path.resolve(process.argv[1])) === realpathSync(fileURLToPath(import.meta.url))
 ) {
-  process.exit(await main());
+  process.exit(await runUnionMergeCheck());
 }
