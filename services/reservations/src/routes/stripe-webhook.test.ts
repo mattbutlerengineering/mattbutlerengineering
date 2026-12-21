@@ -1210,4 +1210,35 @@ describe("POST /api/v1/stripe/webhook", () => {
       expect((await post(ours)).statusCode).toBe(200);
     });
   });
+
+  it("returns 500 without leaking error text when loading the signature verifier fails", async () => {
+    vi.resetModules();
+    vi.doMock("../services/stripe-webhook-signature.js", () => {
+      throw new Error("Cannot resolve /internal/path/stripe-webhook-signature");
+    });
+
+    let failingApp: FastifyInstance | undefined;
+    try {
+      const { buildApp: buildFreshApp } = await import("../app.js");
+      failingApp = await buildFreshApp({ logger: false, payments });
+      await failingApp.ready();
+
+      const response = await failingApp.inject({
+        method: "POST",
+        url: "/api/v1/stripe/webhook",
+        payload: Buffer.from("{}"),
+        headers: {
+          "content-type": "application/json",
+          "stripe-signature": "t=1,v1=abc",
+        },
+      });
+
+      expect(response.statusCode).toBe(500);
+      expect(response.body).not.toContain("/internal/path/stripe-webhook-signature");
+    } finally {
+      await failingApp?.close();
+      vi.doUnmock("../services/stripe-webhook-signature.js");
+      vi.resetModules();
+    }
+  });
 });

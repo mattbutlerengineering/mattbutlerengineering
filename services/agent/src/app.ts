@@ -21,6 +21,7 @@ import { venueKnowledgeRoutes } from "./routes/venue-knowledge.js";
 import { agentAutonomyRoutes } from "./routes/agent-autonomy.js";
 import { preServiceNudgeRoutes } from "./routes/pre-service-nudges.js";
 import { MCP_PATH, mcpRoutes } from "./routes/mcp.js";
+import { PUBLIC_GUEST_BOT_AUTH_EXCLUDE, publicGuestBotRoutes } from "./routes/public-guest-bot.js";
 import { db } from "./services/database.js";
 
 /**
@@ -36,7 +37,8 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
       },
       registerSchemas,
       // /api/gen/mcp authenticates a personal access token itself (a PAT is not a JWT).
-      authExcludePaths: [MCP_PATH],
+      // /public/venues/:slug/bot is the unauthenticated read-only Guest Concierge Bot (#12949).
+      authExcludePaths: [MCP_PATH, PUBLIC_GUEST_BOT_AUTH_EXCLUDE],
       database: {
         db,
         healthRoutes: [
@@ -70,6 +72,14 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
   await fastify.register(agentAutonomyRoutes);
   await fastify.register(preServiceNudgeRoutes);
   await fastify.register(mcpRoutes);
+  await fastify.register(publicGuestBotRoutes);
 
   return fastify;
+}
+
+declare module "fastify" {
+  interface FastifyContextConfig {
+    /** Explicit marker for intentionally unauthenticated routes (ADR-068). */
+    public?: boolean;
+  }
 }

@@ -1,0 +1,8 @@
+.pill {
+  position: fixed;
+  inset-block-end: var(--rialto-space-lg);
+  inset-inline-end: var(--rialto-space-lg);
+  z-index: var(--rialto-z-popover);
+  border-radius: var(--rialto-radius-round);
+  box-shadow: var(--rialto-shadow-lg);
+}

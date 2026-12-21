@@ -10,6 +10,10 @@ import {
   VenueThemeScope,
   hasOperatingHours,
 } from "../components/booking-widget/index.js";
+import {
+  GuestConciergeTrigger,
+  useBookingPrefill,
+} from "../components/booking-widget/GuestConciergeTrigger.js";
 import { usePublicApiClient } from "../hooks/usePublicApiClient.js";
 import { useDocumentTitle } from "../hooks/useDocumentTitle.js";
 import styles from "./PublicBookingPage.module.css";
@@ -73,6 +77,7 @@ function PublicBookingPageContent() {
   // Tracks the widget's currently-held (not yet confirmed) reservation slot,
   // updated via BookingWidget's onHoldChange — see the pagehide handler below.
   const activeHoldRef = useRef<{ holdId: string; sessionId: string | null } | null>(null);
+  const { prefill, applySlotChip } = useBookingPrefill(searchParams);
 
   const {
     data: venue,
@@ -244,6 +249,7 @@ function PublicBookingPageContent() {
             waitlistClaimToken={waitlistClaimToken}
             bookingSource={bookingSource}
             slotAlertClaimToken={slotAlertClaimToken}
+            prefill={prefill}
             onHoldChange={(info) => {
               activeHoldRef.current = info;
             }}
@@ -261,6 +267,16 @@ function PublicBookingPageContent() {
             {t("publicBooking.poweredBy")}
           </Text>
         </footer>
+
+        <GuestConciergeTrigger
+          enabled={venueConfig?.settings?.guestBotEnabled === true}
+          venueSlug={venue.slug}
+          venueName={venue.name}
+          apiBaseUrl={BASE_URL}
+          onSelectSlotChip={applySlotChip}
+          defaultDate={prefill?.date}
+          defaultPartySize={prefill?.partySize}
+        />
       </main>
     </VenueThemeScope>
   );

@@ -159,8 +159,7 @@ fi
 if [[ ! -d "$repo_root/node_modules" ]]; then
   cat >&2 <<EOF
 BLOCK: node_modules missing at $repo_root — cannot run pre-push checks on this tree.
-Run 'pnpm install --frozen-lockfile' and 'pnpm typecheck' first (gotchas.md #1
-recurring CI failure), or set SKIP_PUSH_TYPECHECK=1 to bypass.
+Run 'pnpm bootstrap:worktree' first (installs deps + builds missing workspace dist; gotchas.md #1 recurring CI failure), or set SKIP_PUSH_TYPECHECK=1 to bypass.
 EOF
   exit 2
 fi

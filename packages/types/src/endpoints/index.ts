@@ -28,6 +28,7 @@ export { venueThemeEndpoints } from "./venue-theme.js";
 export { menuEndpoints, MENUS_PREFIX } from "./menus.js";
 export { publicMenuEndpoints, PUBLIC_MENUS_PATH } from "./public-menus.js";
 export { publicAvailabilityEndpoints, PUBLIC_AVAILABILITY_PATH } from "./public-availability.js";
+export { publicGuestBotEndpoints } from "./public-guest-bot.js";
 export { briefingEndpoints, BRIEFING_PATH } from "./briefing.js";
 export {
   reservationEventEndpoints,

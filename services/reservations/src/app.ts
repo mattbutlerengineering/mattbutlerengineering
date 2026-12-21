@@ -70,7 +70,7 @@ import {
 import { createDefaultTimeWaitlistService } from "./services/time-waitlist.js";
 import { createDefaultSlotAlertService } from "./services/slot-alert-backfill.js";
 import { runWithVenueContext } from "./services/venue-context-store.js";
-import { JOB_TYPES } from "./jobs/index.js";
+import { JOB_TYPES } from "./jobs/job-types.js";
 import { JobQueueUnavailableError } from "./services/notifier-runtime.js";
 import { createDefaultPostVisitNotifier } from "./services/post-visit-notifier.js";
 import { createNotifierRuntime } from "./services/notifier-runtime.js";
@@ -84,7 +84,6 @@ import {
   createTonightCommandService,
 } from "./services/closure-verbs.js";
 import { createClosureNoticeDeps } from "./services/closure-notice-runtime.js";
-import { createReservationJobHandlers, createReservationJobWorker } from "./services/job-worker.js";
 import {
   createClosureRefunds,
   runClosureRefundJob,
@@ -603,6 +602,8 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
     // is unset (#4172) — starting the worker against a bogus URL would
     // silently fail to consume anything, so skip it entirely instead.
     if (notifierRuntime.redisUrl) {
+      const { createReservationJobHandlers, createReservationJobWorker } =
+        await import("./services/job-worker.js");
       const jobWorker = createReservationJobWorker({
         redisUrl: notifierRuntime.redisUrl,
         handlers: createReservationJobHandlers({

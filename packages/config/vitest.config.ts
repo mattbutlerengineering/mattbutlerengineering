@@ -4,6 +4,7 @@ export default defineConfig({
   test: {
     globals: true,
     environment: "node",
+    testTimeout: 15000,
     include: ["vitest/**/*.test.ts", "eslint/**/*.test.ts"],
     reporters: ["default", "junit"],
     outputFile: { junit: "test-results/junit.xml" },

@@ -31,6 +31,8 @@ export const PaginationSchema = {
 // Uses a distinct $id to avoid collisions when this service's OpenAPI doc
 // is composed alongside other services that also register ProblemDetails.
 export const ErrorSchema = { ...problemDetailsJsonSchema, $id: "AgentProblemDetails" } as const;
+// `registerEndpoint` (`@mbe/service-bootstrap`) references `Error#` for `problem()` responses.
+const EndpointErrorSchema = { ...problemDetailsJsonSchema, $id: "Error" } as const;
 
 export function registerSchemas(fastify: FastifyInstance) {
   fastify.addSchema(SessionSchema);
@@ -38,4 +40,5 @@ export function registerSchemas(fastify: FastifyInstance) {
   fastify.addSchema(CreateSessionBodySchema);
   fastify.addSchema(PaginationSchema);
   fastify.addSchema(ErrorSchema);
+  fastify.addSchema(EndpointErrorSchema);
 }

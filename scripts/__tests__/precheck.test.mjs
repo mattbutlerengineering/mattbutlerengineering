@@ -6,9 +6,11 @@ import { describe, it, expect } from "vitest";
 import {
   buildLanes,
   computeWorkingTreeHash,
+  envForLane,
   needsCliBuild,
   parseArgs,
   recordPrecheckPassStamp,
+  runLanes,
 } from "../precheck.mjs";
 
 const names = (argv) => buildLanes(parseArgs(argv)).map((l) => l.name);
@@ -134,5 +136,82 @@ describe("precheck lanes", () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe("envForLane", () => {
+  it("sets --max-old-space-size=4096 for knip when NODE_OPTIONS is unset or lacks it", () => {
+    expect(envForLane({ name: "knip" }, {}).NODE_OPTIONS).toBe("--max-old-space-size=4096");
+    expect(
+      envForLane({ name: "knip" }, { NODE_OPTIONS: "--enable-source-maps" }).NODE_OPTIONS
+    ).toBe("--enable-source-maps --max-old-space-size=4096");
+  });
+
+  it("preserves an existing --max-old-space-size flag for knip", () => {
+    const base = { NODE_OPTIONS: "--max-old-space-size=8192" };
+    expect(envForLane({ name: "knip" }, base).NODE_OPTIONS).toBe("--max-old-space-size=8192");
+  });
+
+  it("returns baseEnv unchanged for non-knip lanes", () => {
+    const base = { FOO: "bar" };
+    expect(envForLane({ name: "lint+typecheck" }, base)).toBe(base);
+    expect(envForLane({ name: "repo-audit" }, base)).toBe(base);
+  });
+});
+
+describe("runLanes", () => {
+  it("waits for lint+typecheck to settle before starting size while running other lanes in parallel", async () => {
+    const started = [];
+    let releaseLint;
+    const lintDone = new Promise((resolve) => {
+      releaseLint = resolve;
+    });
+    const lanes = [
+      { name: "lint+typecheck", cmd: "lint" },
+      { name: "knip", cmd: "knip" },
+      { name: "size", cmd: "size" },
+      { name: "repo-audit", cmd: "audit" },
+    ];
+
+    const promise = runLanes(lanes, async (lane) => {
+      started.push(lane.name);
+      if (lane.name === "lint+typecheck") {
+        await lintDone;
+        return { name: lane.name, ok: false };
+      }
+      return { name: lane.name, ok: true };
+    });
+
+    await Promise.resolve();
+    expect(started).toContain("lint+typecheck");
+    expect(started).toContain("knip");
+    expect(started).toContain("repo-audit");
+    expect(started).not.toContain("size");
+
+    releaseLint();
+    const results = await promise;
+    expect(started).toContain("size");
+    expect(results.map((r) => [r.name, r.ok])).toEqual([
+      ["lint+typecheck", false],
+      ["knip", true],
+      ["size", true],
+      ["repo-audit", true],
+    ]);
+  });
+
+  it("starts size immediately when lint+typecheck is not present", async () => {
+    const started = [];
+    const results = await runLanes(
+      [
+        { name: "size", cmd: "size" },
+        { name: "repo-audit", cmd: "audit" },
+      ],
+      async (lane) => {
+        started.push(lane.name);
+        return { name: lane.name, ok: true };
+      }
+    );
+    expect(started).toEqual(["size", "repo-audit"]);
+    expect(results).toHaveLength(2);
   });
 });

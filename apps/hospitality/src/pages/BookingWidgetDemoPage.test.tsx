@@ -207,7 +207,7 @@ describe("BookingWidgetDemoPage (Direct Booking & Share Kit #12873)", () => {
         expect.stringContaining("/v/downtown-grill")
       );
     });
-    expect(screen.getByText(/link copied/i)).toBeDefined();
+    expect(await screen.findByText(/link copied/i)).toBeDefined();
   });
 
   it("renders a real SVG QR code preview and downloads it as an SVG file", async () => {

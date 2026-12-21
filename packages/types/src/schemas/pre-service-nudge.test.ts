@@ -14,13 +14,36 @@ describe("pre-service nudge schemas", () => {
     expect(MAX_NUDGES_PER_SERVICE).toBe(3);
   });
 
-  it("accepts a typed nudge and rejects an unknown signal", () => {
+  it("accepts a typed nudge with or without a structured action and rejects unknown kinds", () => {
     const nudge = {
       signal: "vip_arrivals",
       serviceKey: "2026-12-19:svc-1",
       count: 2,
     };
     expect(PreServiceNudgeSchema.parse(nudge)).toEqual(nudge);
+    const withAction = {
+      ...nudge,
+      action: { kind: "view_vip_arrivals", path: "/briefing" },
+    };
+    expect(PreServiceNudgeSchema.parse(withAction)).toEqual(withAction);
+    expect(
+      PreServiceNudgeSchema.safeParse({
+        ...nudge,
+        action: { kind: "unknown_action", path: "/briefing" },
+      }).success
+    ).toBe(false);
+    expect(
+      PreServiceNudgeSchema.safeParse({
+        ...nudge,
+        action: { kind: "view_vip_arrivals", path: "" },
+      }).success
+    ).toBe(false);
+    expect(
+      PreServiceNudgeSchema.safeParse({
+        ...nudge,
+        action: { kind: "view_vip_arrivals", path: "/" + "a".repeat(200) },
+      }).success
+    ).toBe(false);
     expect(PreServiceNudgeSchema.safeParse({ ...nudge, signal: "weather" }).success).toBe(false);
   });
 

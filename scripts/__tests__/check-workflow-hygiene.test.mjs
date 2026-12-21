@@ -124,6 +124,16 @@ describe("checkWorkflow", () => {
     ]);
   });
 
+  it("flags a pull_request_target workflow without concurrency and passes once set", () => {
+    const prTargetNoConc = NO_CONCURRENCY.replace("on: [push]", "on: [pull_request_target]");
+    expect(checkWorkflow("a.yml", prTargetNoConc)).toEqual([
+      expect.objectContaining({ rule: "concurrency-missing", identifier: "workflow" }),
+    ]);
+
+    const prTargetWithConc = CLEAN.replace("on: [push]", "on: [pull_request_target]");
+    expect(checkWorkflow("a.yml", prTargetWithConc)).toEqual([]);
+  });
+
   it("does not require concurrency on schedule-only workflows", () => {
     expect(checkWorkflow("a.yml", SCHEDULE_ONLY)).toEqual([]);
   });

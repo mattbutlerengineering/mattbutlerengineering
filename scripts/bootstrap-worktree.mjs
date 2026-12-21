@@ -48,6 +48,31 @@ function resolvesUnderDist(value) {
 }
 
 /**
+ * Collects concrete relative `dist/...` entrypoint paths declared by a
+ * package.json's `main`, `module`, `types`, and nested `exports` fields.
+ * Wildcard patterns (containing `*`) and non-`dist/` paths are skipped;
+ * leading `./` is stripped and results are deduplicated in declaration order.
+ */
+export function distEntrypointPaths(json) {
+  if (!json || typeof json !== "object") return [];
+  const seen = new Set();
+  const collect = (value) => {
+    if (typeof value === "string") {
+      const normalized = value.replace(/^\.\//, "");
+      if (normalized.startsWith("dist/") && !normalized.includes("*")) {
+        seen.add(normalized);
+      }
+      return;
+    }
+    if (value && typeof value === "object") {
+      for (const child of Object.values(value)) collect(child);
+    }
+  };
+  for (const key of DIST_ENTRYPOINT_KEYS) collect(json[key]);
+  return [...seen];
+}
+
+/**
  * Pure filter over parsed workspace package.json descriptors
  * (`{ name, dir, json }`) → the subset that consume their own `dist/`
  * build output via main/module/types/exports. Returns `{ name, dir }`.
@@ -207,9 +232,15 @@ export function listWorkspacePackagesProbe(repoRoot = REPO_ROOT) {
  * dependencies of those target package names (failing closed if unknown).
  */
 export function missingDistsProbe(repoRoot = REPO_ROOT, filters = []) {
-  const consumers = filterDistPackagesForTargets(listWorkspacePackagesProbe(repoRoot), filters);
+  const workspacePkgs = listWorkspacePackagesProbe(repoRoot);
+  const jsonByName = new Map(workspacePkgs.map((pkg) => [pkg.name, pkg.json]));
+  const consumers = filterDistPackagesForTargets(workspacePkgs, filters);
   return consumers
-    .filter(({ dir }) => !existsSync(join(repoRoot, dir, "dist")))
+    .filter(({ name, dir }) => {
+      if (!existsSync(join(repoRoot, dir, "dist"))) return true;
+      const entrypoints = distEntrypointPaths(jsonByName.get(name));
+      return entrypoints.some((entry) => !existsSync(join(repoRoot, dir, entry)));
+    })
     .map(({ name }) => name);
 }
 

@@ -16,7 +16,7 @@ import {
   type GenSystemPromptInput,
 } from "./gen-stream.js";
 import { genFallbackProvider, type GenProviderId } from "./gen-provider.js";
-import { createSanitizedStream } from "@mbe/agent-core";
+import { createSanitizedStream } from "@mbe/agent-core/sanitize-output";
 import { logGenRequestSize } from "./gen-request-size.js";
 import { createGenRunner, genRunnerSystemPrompt, GEN_WRITE_TOOLS } from "./gen-runner.js";
 import { conversationIdFromBody, venueIdOf, withGenRunSpan } from "./gen-telemetry.js";

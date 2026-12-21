@@ -1,5 +1,13 @@
 # @mattbutlerengineering/rialto
 
+## 3.10.1
+
+### Patch Changes
+
+- [#13002](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/13002) [`506da70`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/506da70ff7fd6782f462571f9489a0159670d2e7) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Render plain static dot elements instead of Framer Motion `motion.div` nodes in `FlipDot` when `prefers-reduced-motion` is active, avoiding per-dot animation overhead on large boards.
+
+- [#12982](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/12982) [`3d96ab3`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/3d96ab3ecce3991e51b714e5d36227b6fcf87e76) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Cache `Intl.DateTimeFormat` instances in Calendar, DatePicker, and TimePicker date/time helpers to avoid repeated formatter construction.
+
 ## 3.10.0
 
 ### Minor Changes

@@ -2004,4 +2004,194 @@ describe("useBookingFlow", () => {
       expect(result.current.data.paymentIntentSecret).toBeNull();
     });
   });
+
+  describe("prefill effect (#12949)", () => {
+    it("releases an existing non-claimed hold, loads availability, and selects the matching timeSlot", async () => {
+      const fakeApi = makeFakeApi();
+      const targetSlot: TimeSlot = { time: "2026-12-25T19:00:00", available: true };
+      const otherSlot: TimeSlot = { time: "2026-12-25T18:30:00", available: true };
+      fakeApi.availability.getPublicAvailability.mockResolvedValue({
+        data: [otherSlot, targetSlot],
+      });
+
+      const { result, rerender } = renderHook(
+        ({
+          prefill,
+        }: {
+          prefill: {
+            key: string;
+            date: string;
+            partySize: number;
+            timeSlot?: string;
+            sectionId?: string | null;
+          } | null;
+        }) =>
+          useBookingFlow({
+            api: fakeApi as unknown as BookingWidgetApiClient,
+            venueSlug: DEFAULT_SLUG,
+            prefill,
+          }),
+        {
+          initialProps: {
+            prefill: null as {
+              key: string;
+              date: string;
+              partySize: number;
+              timeSlot?: string;
+              sectionId?: string | null;
+            } | null,
+          },
+        }
+      );
+
+      act(() => result.current.actions.setSelectedDate("2026-12-20"));
+      act(() => result.current.actions.goToTimeSlot());
+      await waitFor(() => expect(result.current.data.slotsLoading).toBe(false));
+      await act(() => result.current.actions.selectSlotAndHold(mockSlot));
+      expect(result.current.data.hold?.id).toBe(mockHold.id);
+
+      rerender({
+        prefill: {
+          key: "2026-12-25:4",
+          date: "2026-12-25",
+          partySize: 4,
+          timeSlot: "2026-12-25T19:00:00",
+          sectionId: "sec-patio",
+        },
+      });
+
+      await waitFor(() => expect(result.current.data.slotsLoading).toBe(false));
+      expect(fakeApi.holds.releaseForVenue).toHaveBeenCalledWith(DEFAULT_SLUG, mockHold.id);
+      expect(result.current.state).toBe("time-slot");
+      expect(result.current.data.selectedDate).toBe("2026-12-25");
+      expect(result.current.data.partySize).toBe(4);
+      expect(result.current.data.selectedSectionId).toBe("sec-patio");
+      expect(result.current.data.selectedSlot).toEqual(targetSlot);
+    });
+
+    it("does not overwrite a claimed backfill hold", async () => {
+      const fakeApi = makeFakeApi();
+      const claimHold: ReservationHold = {
+        ...mockHold,
+        id: "claim-hold-1",
+      };
+      const extendedApi = {
+        ...fakeApi,
+        holds: { ...fakeApi.holds, setSessionId: vi.fn() },
+        publicVenue: {
+          claimSlotAlert: vi.fn().mockResolvedValue({
+            hold: claimHold,
+            sessionId: "claim-s1",
+            expiresAt: claimHold.expiresAt,
+          }),
+        },
+      };
+
+      const { result, rerender } = renderHook(
+        ({
+          prefill,
+        }: {
+          prefill: { key: string; date: string; partySize: number; timeSlot?: string } | null;
+        }) =>
+          useBookingFlow({
+            api: extendedApi as unknown as BookingWidgetApiClient,
+            venueSlug: DEFAULT_SLUG,
+            slotAlertClaimToken: "tok-claim",
+            prefill,
+          }),
+        {
+          initialProps: {
+            prefill: null as {
+              key: string;
+              date: string;
+              partySize: number;
+              timeSlot?: string;
+            } | null,
+          },
+        }
+      );
+
+      await waitFor(() => expect(result.current.data.isClaimedBackfillHold).toBe(true));
+      expect(result.current.state).toBe("guest-details");
+
+      rerender({
+        prefill: {
+          key: "2026-12-25:4",
+          date: "2026-12-25",
+          partySize: 4,
+          timeSlot: "2026-12-25T19:00:00",
+        },
+      });
+
+      expect(result.current.state).toBe("guest-details");
+      expect(result.current.data.hold?.id).toBe("claim-hold-1");
+      expect(fakeApi.holds.releaseForVenue).not.toHaveBeenCalled();
+    });
+
+    it("discards stale prefill availability responses and surfaces rejection errors", async () => {
+      const fakeApi = makeFakeApi();
+      let resolveFirst!: (val: { data: TimeSlot[] }) => void;
+      const firstPromise = new Promise<{ data: TimeSlot[] }>((resolve) => {
+        resolveFirst = resolve;
+      });
+      const secondSlot: TimeSlot = { time: "2026-12-26T20:00:00", available: true };
+      fakeApi.availability.getPublicAvailability
+        .mockReturnValueOnce(firstPromise)
+        .mockResolvedValueOnce({ data: [secondSlot] });
+
+      const { result, rerender } = renderHook(
+        ({
+          prefill,
+        }: {
+          prefill: { key: string; date: string; partySize: number; timeSlot?: string } | null;
+        }) =>
+          useBookingFlow({
+            api: fakeApi as unknown as BookingWidgetApiClient,
+            venueSlug: DEFAULT_SLUG,
+            prefill,
+          }),
+        {
+          initialProps: {
+            prefill: {
+              key: "first",
+              date: "2026-12-25",
+              partySize: 2,
+              timeSlot: "2026-12-25T19:00:00",
+            } as { key: string; date: string; partySize: number; timeSlot?: string } | null,
+          },
+        }
+      );
+
+      rerender({
+        prefill: {
+          key: "second",
+          date: "2026-12-26",
+          partySize: 3,
+          timeSlot: "20:00",
+        },
+      });
+
+      await waitFor(() => expect(result.current.data.slots).toEqual([secondSlot]));
+      expect(result.current.data.selectedSlot).toEqual(secondSlot);
+
+      await act(async () => {
+        resolveFirst({ data: [{ time: "2026-12-25T19:00:00", available: true }] });
+      });
+      // Stale response must not overwrite second prefill's slots.
+      expect(result.current.data.slots).toEqual([secondSlot]);
+
+      fakeApi.availability.getPublicAvailability.mockRejectedValueOnce(
+        serverError("GET", "/public/v1/venues/the-oak-table/availability")
+      );
+      rerender({
+        prefill: {
+          key: "third",
+          date: "2026-12-27",
+          partySize: 2,
+        },
+      });
+      await waitFor(() => expect(result.current.data.slotsError).toBeTruthy());
+      expect(result.current.data.slotsLoading).toBe(false);
+    });
+  });
 });

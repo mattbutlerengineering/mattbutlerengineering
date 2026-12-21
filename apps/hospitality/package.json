@@ -32,9 +32,9 @@
       "limit": "500 kB"
     },
     {
-      "name": "Hospitality Startup Runtime (host brand, locales, i18n runtime and the en-US catalog; split out of index-*.js at #12469, preloaded with it; the old query-* chunk folded into index-* in the same reshuffle; 51.2 kB measured locally, limit 53 kB; raised to 54 kB with deposit policy copy, #12877 slot-alert notify & claim i18n keys, and #12879 NightSummary attribution and LapsingGuests auto win-back i18n keys; raised to 54.5 kB with #12870 SetupIntent card-on-file & PaymentElement i18n keys; raised to 55.5 kB after merging Big Table v2 event/proposal lifecycle copy at #12878; raised to 56 kB with #10483 floorPlan.combinations.* i18n keys; raised to 56.5 kB after #12940 and #12946 i18n keys pushed CI to 56.02 kB, +21 B over 56 kB, #12960); raised to 57.6 kB for ADR-041 #12840 availabilityV2.* and preFoldReadOnly i18n keys (57.21 kB measured)",
+      "name": "Hospitality Startup Runtime (host brand, locales, i18n runtime and the en-US catalog; split out of index-*.js at #12469, preloaded with it; the old query-* chunk folded into index-* in the same reshuffle; 51.2 kB measured locally, limit 53 kB; raised to 54 kB with deposit policy copy, #12877 slot-alert notify & claim i18n keys, and #12879 NightSummary attribution and LapsingGuests auto win-back i18n keys; raised to 54.5 kB with #12870 SetupIntent card-on-file & PaymentElement i18n keys; raised to 55.5 kB after merging Big Table v2 event/proposal lifecycle copy at #12878; raised to 56 kB with #10483 floorPlan.combinations.* i18n keys; raised to 56.5 kB after #12940 and #12946 i18n keys pushed CI to 56.02 kB, +21 B over 56 kB, #12960; raised to 57.2 kB for #12944 page-specific chat suggestions, ContextChip labels, and PreServiceNudges actions/indicator i18n keys, 56.77 kB brotlied measured locally; raised to 57.7 kB after merging #12944 and #12949 guest concierge i18n keys; raised to 58.6 kB after merging ADR-041 #12840 availabilityV2.* and preFoldReadOnly i18n keys)",
       "path": "dist/assets/runtime-*.js",
-      "limit": "57.6 kB"
+      "limit": "58.6 kB"
     },
     {
       "name": "Hospitality App (CSS)",
@@ -62,9 +62,9 @@
       "limit": "8.2 kB"
     },
     {
-      "name": "Public booking page (lazy chunk: the page plus the opt-in floor-plan peek; crossed the 5 kB coverage floor with the peek, #12538; raised from 3 kB for the venue hero, #12536; 3.57 kB brotlied measured in CI)",
+      "name": "Public booking page (lazy chunk: the page plus the opt-in floor-plan peek; crossed the 5 kB coverage floor with the peek, #12538; raised from 3 kB for the venue hero, #12536; 3.57 kB brotlied measured in CI; raised to 4.5 kB at #12949 for lazy GuestConciergeTrigger pill + BookingWidget prefill hook, 4.24 kB measured locally)",
       "path": "dist/assets/PublicBookingPage-*.js",
-      "limit": "4.2 kB"
+      "limit": "4.5 kB"
     },
     {
       "name": "Floor Plan Editor (lazy chunk; raised from 6.8 kB for the chat proposal panel, Apply and Blocked list, #10620; 8.3 kB brotlied measured; raised to 8.7 kB for the seat-tag picker, #12501, 8.5 kB measured; raised to 9.1 kB for the table upgrade fee and minimum-spend fields, #12876, 9.01 kB measured; raised to 10.3 kB for TableCombinationsPanel and useTableCombinations, #10483)",
@@ -107,9 +107,9 @@
       "limit": "3.4 kB"
     },
     {
-      "name": "Host stand page (read-only live floor plan, waitlist and arrivals panel, minute clock, presence rings; 2.82 kB measured in #12381; 3.97 kB once the seat drag, confirm dialog and optimistic rollback joined it, #12382; 5.69 kB once the Seat at control, keyboard pick-up and arrival Seat joined it, #12383; 6.68 kB once the text-first action, its confirm step, the claim countdown badge and the notify hook joined it, #12384; 7.14 kB once the suggested-table top-pick/runner-up highlight and party selection joined it, #12760)",
+      "name": "Host stand page (read-only live floor plan, waitlist and arrivals panel, minute clock, presence rings; 2.82 kB measured in #12381; 3.97 kB once the seat drag, confirm dialog and optimistic rollback joined it, #12382; 5.69 kB once the Seat at control, keyboard pick-up and arrival Seat joined it, #12383; 6.68 kB once the text-first action, its confirm step, the claim countdown badge and the notify hook joined it, #12384; 7.14 kB once the suggested-table top-pick/runner-up highlight and party selection joined it, #12760; raised to 9 kB at #12944 for usePublishChatFocus table/waitlist/arrival focus publishing, 8.63 kB brotlied measured locally)",
       "path": "dist/assets/HostStandPage-*.js",
-      "limit": "8.6 kB"
+      "limit": "9 kB"
     },
     {
       "name": "Close Dialog + Call list (shared by the availability page and the timeline's Tonight panel; rollup named the chunk for CallListDialog until #8538 and now names it for tonight-state; +0.7 kB for the holiday calendar behind 'Closed for Thanksgiving'; +2.5 kB for Close on several dates: a closure per date, the per-date impact and the date list; +1 kB at #8528 for the Tonight/Tomorrow/holiday chips and the opening-to-close Starting-at list, 14.19 kB measured; +0.5 kB at #8538 for tonight-state, which the header Today line now shares with this chunk, 14.73 kB measured; +0.4 kB at #8689 for the date-first Close dialog: the incomplete-label text, the What summary line, the end-date and holiday fields, the note disclosure and the post-save focus, 15.1 kB measured; 15.2 kB (15,196 B) measured once availability-hub C2.3, #8803, and E4.1, #8806, moved the chunk's imports, the conflict-problem parser splitting into its own chunk, without adding Close dialog code: the brotlied size moves by tens of bytes with chunk hashes, so the limit has 0.2 kB of room; the hub (H1.6, PR 8810) moved the Today line and holiday decisions into their own budgeted chunk, so rollup names this one for CallListDialog again, 13.83 kB measured; 13.86 kB (13,859 B) at availability-hub C2.5; at C2.4 the Availability layout loads the Close dialog with its own lazy import, so rollup names the chunk for CloseDialog and the Call list (1,000 B) goes to a chunk of its own below the coverage floor: 13.45 kB (13,447 B) measured, then 13.43 kB re-measured at #8761, limit unchanged)",
@@ -267,9 +267,9 @@
       "limit": "8 kB"
     },
     {
-      "name": "Copilot context + catalog registry (shared by dashboard drawer and chat page; raised to 23 kB at #12940 for directConfirmStream + useChatUndo hook on top of #12942, 22.57 kB brotlied measured locally; raised to 22 kB at #12942 for OpenHandoffsIndicator + staff name/email resolution and 4-turn thread summary derivation in useChatHandoff, 21.65 kB brotlied measured in CI; 19.9 kB at #12472 (19.81 kB measured, over the old 19.8 kB); 19.80 kB (19,803 B) at #12558, 3 B over 19.8 kB, so the limit stays; raised to 20.5 kB at #12606 for teammate handoff hook + updated ChatPanel catalog schema, 20.31 kB measured locally; the sticker registry is bundled in the ResourceChip chunk, not this one; 17.5 kB since #9521 added MasterOverride, ImageUpload and Tree adapters (over 16.5 kB by 204 B in CI), 16.5 kB since #9519 widened it by 5 more, 15.5 kB since #9518 widened it by 4 more, 14.5 kB since #9516 widened the catalog by 5 more components, 13.5 kB after #8455 widened it by 8, 11.24 kB before)",
+      "name": "Copilot context + catalog registry (shared by dashboard drawer and chat page; raised to 23.5 kB at #12944 for useChatScreenContext ContextChip label/screenContext, page-specific chat suggestions, and PreServiceNudgesIndicator, 23.02 kB brotlied measured locally; raised to 23 kB at #12940 for directConfirmStream + useChatUndo hook on top of #12942, 22.57 kB brotlied measured locally; raised to 22 kB at #12942 for OpenHandoffsIndicator + staff name/email resolution and 4-turn thread summary derivation in useChatHandoff, 21.65 kB brotlied measured in CI; 19.9 kB at #12472 (19.81 kB measured, over the old 19.8 kB); 19.80 kB (19,803 B) at #12558, 3 B over 19.8 kB, so the limit stays; raised to 20.5 kB at #12606 for teammate handoff hook + updated ChatPanel catalog schema, 20.31 kB measured locally; the sticker registry is bundled in the ResourceChip chunk, not this one; 17.5 kB since #9521 added MasterOverride, ImageUpload and Tree adapters (over 16.5 kB by 204 B in CI), 16.5 kB since #9519 widened it by 5 more, 15.5 kB since #9518 widened it by 4 more, 14.5 kB since #9516 widened the catalog by 5 more components, 13.5 kB after #8455 widened it by 8, 11.24 kB before)",
       "path": "dist/assets/chat-resource-icon-*.js",
-      "limit": "23 kB"
+      "limit": "23.5 kB"
     },
     {
       "name": "Availability refresh + problem parser (shared by the availability page and its closure dialogs, hoisted since #8508)",
