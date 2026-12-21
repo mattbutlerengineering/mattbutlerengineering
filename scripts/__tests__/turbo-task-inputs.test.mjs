@@ -184,25 +184,6 @@ export function probeAgainstBaseline(target, fn) {
 }
 
 /**
- * Same, plus the A/B/A read taken after the byte-checked restore — still one
- * lock, and the same three dry-runs the callers below already paid for.
- *
- * The build probes that use it need the restore read for a reason the hash
- * probes above do not: `turbo-lockfile-global-dependency.test.mjs` mutates
- * `pnpm-lock.yaml` from a parallel worker, and its resolved dependencies are a
- * GLOBAL hash input, so that window moves a `#build` hash too. Reading the
- * restore under the SAME lock as the baseline is what makes "the hash came
- * back" evidence about this probe rather than about whatever else ran.
- */
-function probeWithRestore(target, fn) {
-  return withTurboProbeLock(() => ({
-    baseline: fn(),
-    mutated: appendProbe(target, fn),
-    restored: fn(),
-  }));
-}
-
-/**
  * Append an inert comment to EVERY `target`, run `fn`, restore all of them
  * byte-identically. The single-target `appendProbe` above spawns one dry-run
  * per file; batching lets one dry-run answer for a whole set.
@@ -790,20 +771,52 @@ describe("app typecheck hashes see e2e/, root-level tests, and allowJs imports",
   });
 });
 
-/** `<pkg>#build`'s dry-run hash (nothing executes, nothing caches). */
-function buildHash(pkg) {
+/** `<pkg>#build` dry-run hashes for one or more packages (nothing executes, nothing caches). */
+function buildHashes(pkgs) {
   const env = { ...process.env, TURBO_TELEMETRY_DISABLED: "1" };
   delete env.TURBO_TOKEN;
   delete env.TURBO_TEAM;
-  const stdout = execFileSync(TURBO_BIN, ["run", "build", `--filter=${pkg}`, "--dry-run=json"], {
-    cwd: ROOT,
-    encoding: "utf8",
-    env,
-    maxBuffer: 64 * 1024 * 1024,
+  const stdout = execFileSync(
+    TURBO_BIN,
+    ["run", "build", ...pkgs.map((pkg) => `--filter=${pkg}`), "--dry-run=json"],
+    {
+      cwd: ROOT,
+      encoding: "utf8",
+      env,
+      maxBuffer: 64 * 1024 * 1024,
+    }
+  );
+  const { tasks } = JSON.parse(stdout);
+  return Object.fromEntries(
+    pkgs.map((pkg) => {
+      const task = tasks.find((t) => t.taskId === `${pkg}#build`);
+      if (!task) throw new Error(`dry-run has no task ${pkg}#build`);
+      return [pkg, task.hash];
+    })
+  );
+}
+
+const BUILD_PROBE_PACKAGES = ["@mattbutlerengineering/rialto", "@mbe/rialto-plugin"];
+const RIALTO_GENERATOR = join(ROOT, "packages/rialto/scripts/generate-all.ts");
+const RIALTO_PLUGIN_GENERATOR = join(ROOT, "packages/rialto-plugin/scripts/generate-reference.ts");
+
+/**
+ * Single-lock snapshot covering both build-generator probes against one shared
+ * baseline and one A/B/A restore read (4 filtered dry-runs under 1 lock instead
+ * of 6 under 2 locks). The two files are probed separately because
+ * `@mbe/rialto-plugin` depends on `@mattbutlerengineering/rialto`.
+ */
+let buildProbeSnapshot;
+function buildProbes() {
+  buildProbeSnapshot ??= withTurboProbeLock(() => {
+    const read = () => buildHashes(BUILD_PROBE_PACKAGES);
+    const baseline = read();
+    const rialtoMutated = appendProbe(RIALTO_GENERATOR, read);
+    const pluginMutated = appendProbe(RIALTO_PLUGIN_GENERATOR, read);
+    const restored = read();
+    return { baseline, rialtoMutated, pluginMutated, restored };
   });
-  const task = JSON.parse(stdout).tasks.find((t) => t.taskId === `${pkg}#build`);
-  if (!task) throw new Error(`dry-run has no task ${pkg}#build`);
-  return task.hash;
+  return buildProbeSnapshot;
 }
 
 /**
@@ -817,12 +830,10 @@ describe("rialto build hash sees its generator scripts", () => {
     "@mattbutlerengineering/rialto#build responds to scripts/generate-all.ts",
     { timeout: 120_000 },
     () => {
-      const file = join(ROOT, "packages/rialto/scripts/generate-all.ts");
-      const { baseline, mutated, restored } = probeWithRestore(file, () =>
-        buildHash("@mattbutlerengineering/rialto")
-      );
-      expect(mutated).not.toBe(baseline);
-      expect(restored).toBe(baseline);
+      const { baseline, rialtoMutated, restored } = buildProbes();
+      const pkg = "@mattbutlerengineering/rialto";
+      expect(rialtoMutated[pkg]).not.toBe(baseline[pkg]);
+      expect(restored[pkg]).toBe(baseline[pkg]);
     }
   );
 });
@@ -840,12 +851,10 @@ describe("rialto-plugin build hash sees its generator script", () => {
     "@mbe/rialto-plugin#build responds to scripts/generate-reference.ts",
     { timeout: 120_000 },
     () => {
-      const file = join(ROOT, "packages/rialto-plugin/scripts/generate-reference.ts");
-      const { baseline, mutated, restored } = probeWithRestore(file, () =>
-        buildHash("@mbe/rialto-plugin")
-      );
-      expect(mutated).not.toBe(baseline);
-      expect(restored).toBe(baseline);
+      const { baseline, pluginMutated, restored } = buildProbes();
+      const pkg = "@mbe/rialto-plugin";
+      expect(pluginMutated[pkg]).not.toBe(baseline[pkg]);
+      expect(restored[pkg]).toBe(baseline[pkg]);
     }
   );
 });

@@ -1,10 +1,13 @@
-import { describe, it, expect } from "vitest";
-import { execFileSync } from "node:child_process";
+import { describe, it, expect, beforeAll } from "vitest";
+import { execFile } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 
 import { resolveWorkspaceBin } from "../lib/workspace-bin.mjs";
+
+const execFileAsync = promisify(execFile);
 
 /**
  * The ui-quality capture configs (docs/features/ui-quality-loop/architecture.md
@@ -16,6 +19,7 @@ import { resolveWorkspaceBin } from "../lib/workspace-bin.mjs";
  */
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const APPS = ["marketing", "rialto-web", "hospitality"];
+const CONFIGS = ["playwright.ui-quality.config.ts", "playwright.config.ts"];
 
 const PLACEHOLDER_E2E_ENV = Object.fromEntries(
   [
@@ -34,17 +38,39 @@ const read = (app, file) => readFileSync(join(REPO, "apps", app, file), "utf8");
  * the capture spec's path (an unfiltered `--list` of rialto-web's base config
  * also loads its vitest `*.test.ts` files and throws — unrelated to this).
  */
-function listed(app, config) {
+async function listPlaywright(app, config) {
   const args = ["test", "--config", config, "--list", "--pass-with-no-tests", "ui-quality.capture"];
   const cwd = join(REPO, "apps", app);
-  const out = execFileSync(resolveWorkspaceBin("playwright", cwd), args, {
+  const { stdout } = await execFileAsync(resolveWorkspaceBin("playwright", cwd), args, {
     cwd,
     encoding: "utf8",
     // Placeholders: hospitality's base config always loads its `setup`
     // project's auth.setup.ts, which throws at import without these.
     env: { ...process.env, ...PLACEHOLDER_E2E_ENV, UI_QUALITY_PLAN: "", CI: "" },
-    stdio: ["ignore", "pipe", "pipe"],
+    maxBuffer: 1 << 26,
   });
+  return stdout;
+}
+
+/** @type {Map<string, string>} */
+const listings = new Map();
+
+// Run all three apps concurrently (different config/cache trees), while keeping
+// the two configs per app sequential to avoid any Playwright transpile-cache
+// race within an app (#12337).
+beforeAll(async () => {
+  await Promise.all(
+    APPS.map(async (app) => {
+      for (const config of CONFIGS) {
+        listings.set(`${app}:${config}`, await listPlaywright(app, config));
+      }
+    })
+  );
+}, 120_000);
+
+function listed(app, config) {
+  const out = listings.get(`${app}:${config}`);
+  if (out === undefined) throw new Error(`missing primed listing for ${app}:${config}`);
   return out;
 }
 

@@ -31,9 +31,9 @@
  */
 
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 /**
  * Union-merged paths prettier can actually parse.
@@ -110,24 +110,48 @@ export function parseFileInfo(text) {
 }
 
 /**
- * `prettier --file-info` answers one path per call, so this only ever runs for
- * the handful of paths that already carry `merge=union`.
+ * Resolve prettier's Node API relative to the `.bin/prettier` shim so we load
+ * prettier once in-process instead of spawning a cold Node+Prettier subprocess
+ * per union path and per check.
  *
- * @param {string} cwd @param {string} prettierBin @param {string[]} paths
+ * @param {string} prettierBin
+ * @returns {Promise<{
+ *   getFileInfo: (filePath: string, options?: Record<string, unknown>) => Promise<{ ignored: boolean, inferredParser: string | null }>,
+ *   resolveConfig: (filePath: string) => Promise<Record<string, unknown> | null>,
+ *   check: (source: string, options?: Record<string, unknown>) => Promise<boolean>,
+ * }>}
  */
-function fileInfos(cwd, prettierBin, paths) {
+async function loadPrettier(prettierBin) {
+  const entry = path.join(path.dirname(prettierBin), "..", "prettier", "index.mjs");
+  return import(pathToFileURL(entry).href);
+}
+
+/**
+ * Inspect each union path in-process with prettier's Node API.
+ *
+ * @param {string} cwd
+ * @param {Awaited<ReturnType<typeof loadPrettier>>} prettier
+ * @param {string[]} paths
+ */
+async function fileInfos(cwd, prettier, paths) {
   /** @type {Record<string, { ignored: boolean, inferredParser: string|null }>} */
   const infos = {};
   /** @type {string[]} */
   const unjudgeable = [];
+  const ignoreFile = path.join(cwd, ".prettierignore");
+  const ignoreOpts = existsSync(ignoreFile) ? { ignorePath: ignoreFile } : {};
   for (const p of paths) {
-    const r = spawnSync(prettierBin, ["--file-info", p], { cwd, encoding: "utf-8" });
-    // prettier that runs but cannot answer (a malformed .prettierrc, say) is
-    // "cannot judge", not "clean". Dropping the path here is how this gate
-    // used to pass in silence on exactly the file it exists to protect.
-    const parsed = r.status === 0 ? parseFileInfo(r.stdout) : null;
-    if (parsed) infos[p] = parsed;
-    else unjudgeable.push(`${p}: ${(r.stderr || r.error?.message || "no answer").trim()}`);
+    const absPath = path.join(cwd, p);
+    try {
+      // Resolve config alongside file info so a malformed `.prettierrc` fails
+      // closed here ("cannot judge"), matching `prettier --file-info` CLI.
+      await prettier.resolveConfig(absPath);
+      const info = await prettier.getFileInfo(absPath, { ...ignoreOpts, resolveConfig: true });
+      infos[p] = { ignored: Boolean(info.ignored), inferredParser: info.inferredParser ?? null };
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      unjudgeable.push(`${p}: ${reason.trim() || "no answer"}`);
+    }
   }
   return { infos, unjudgeable };
 }
@@ -136,10 +160,12 @@ function fileInfos(cwd, prettierBin, paths) {
  * Prettier's verdict on the bytes at `HEAD:<p>` — what the push actually sends,
  * which is not necessarily what the worktree holds.
  *
- * @param {string} cwd @param {string} prettierBin @param {string} p
- * @returns {"clean"|"unformatted"|"absent"|{ error: string }}
+ * @param {string} cwd
+ * @param {Awaited<ReturnType<typeof loadPrettier>>} prettier
+ * @param {string} p
+ * @returns {Promise<"clean"|"unformatted"|"absent"|{ error: string }>}
  */
-function checkCommitted(cwd, prettierBin, p) {
+async function checkCommitted(cwd, prettier, p) {
   const show = spawnSync("git", ["show", `HEAD:${p}`], {
     cwd,
     maxBuffer: 64 * 1024 * 1024,
@@ -155,17 +181,21 @@ function checkCommitted(cwd, prettierBin, p) {
   // prettier step stays the backstop for that case.
   if (show.status !== 0) return "absent";
 
-  const r = spawnSync(prettierBin, ["--check", "--stdin-filepath", p], {
-    cwd,
-    input: show.stdout,
-    encoding: "utf-8",
-  });
-  if (r.status === 0) return "clean";
-  if (r.status === 1) return "unformatted";
-  return { error: (r.stderr || r.error?.message || "prettier failed").trim() };
+  const absPath = path.join(cwd, p);
+  try {
+    const config = (await prettier.resolveConfig(absPath)) ?? {};
+    const clean = await prettier.check(show.stdout.toString("utf-8"), {
+      ...config,
+      filepath: absPath,
+    });
+    return clean ? "clean" : "unformatted";
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    return { error: reason.trim() || "prettier failed" };
+  }
 }
 
-function main() {
+async function main() {
   const cwd = process.cwd();
   // The `.bin` shim, resolved from this script rather than from cwd, exactly as
   // check-prettier.mjs resolves it: the gate runs with cwd set to the repo being
@@ -198,7 +228,9 @@ function main() {
   const unionPaths = tracked.filter((p) => attrs[p] === "union");
   if (unionPaths.length === 0) return 0;
 
-  const { infos, unjudgeable } = fileInfos(cwd, prettierBin, unionPaths);
+  const prettier = await loadPrettier(prettierBin);
+
+  const { infos, unjudgeable } = await fileInfos(cwd, prettier, unionPaths);
   if (unjudgeable.length > 0) {
     console.error("");
     console.error("ERROR: cannot judge a merge=union file — prettier gave no answer.");
@@ -216,7 +248,7 @@ function main() {
   /** @type {string[]} */
   const unformatted = [];
   for (const p of targets) {
-    const verdict = checkCommitted(cwd, prettierBin, p);
+    const verdict = await checkCommitted(cwd, prettier, p);
     if (verdict === "unformatted") unformatted.push(p);
     else if (typeof verdict === "object") {
       console.error("");
@@ -248,6 +280,9 @@ function main() {
 // compares a percent-encoded URL against a decoded path, so any checkout path
 // holding a space or non-ASCII character makes main() silently never run. A
 // gate must not fail open, so this one resolves both sides to real paths.
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  process.exit(main());
+if (
+  process.argv[1] &&
+  realpathSync(path.resolve(process.argv[1])) === realpathSync(fileURLToPath(import.meta.url))
+) {
+  process.exit(await main());
 }

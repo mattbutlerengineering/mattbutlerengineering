@@ -19,12 +19,12 @@
  * so the gate has to refuse at push time instead.
  */
 
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach } from "vitest";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, writeFileSync, rmSync, readFileSync, cpSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 import {
   unionFormattablePaths,
@@ -126,18 +126,53 @@ describe("unionFormattablePaths", () => {
 });
 
 describe("check-union-merge-format (real union merge)", () => {
+  let templateRoot;
+  let baseTemplate;
+  let mergedTemplate;
+  let prettierApi;
   let dir;
+
+  beforeAll(async () => {
+    templateRoot = mkdtempSync(join(tmpdir(), "union-merge-format-tpl-"));
+    baseTemplate = join(templateRoot, "base");
+    mergedTemplate = join(templateRoot, "merged");
+
+    git(templateRoot, ["init", "-q", "-b", "main", baseTemplate]);
+    git(baseTemplate, ["config", "user.email", "guard@test.invalid"]);
+    git(baseTemplate, ["config", "user.name", "guard"]);
+    // Mirror the repo's own attribute for .claude/improvement-loop/log.md.
+    writeFileSync(join(baseTemplate, ".gitattributes"), "log.md merge=union\n");
+    writeFileSync(join(baseTemplate, "log.md"), "# Loop log\n");
+    git(baseTemplate, ["add", "-A"]);
+    git(baseTemplate, ["commit", "-qm", "base"]);
+
+    // Prebuild the union-merged fixture once and clone it per test via cpSync.
+    cpSync(baseTemplate, mergedTemplate, { recursive: true });
+    git(mergedTemplate, ["checkout", "-qb", "side"]);
+    writeFileSync(
+      join(mergedTemplate, "log.md"),
+      "# Loop log\n\n## 2026-12-18 — routine B\n\n- row B\n"
+    );
+    git(mergedTemplate, ["commit", "-qam", "side append"]);
+    git(mergedTemplate, ["checkout", "-q", "main"]);
+    writeFileSync(
+      join(mergedTemplate, "log.md"),
+      "# Loop log\n\n## 2026-12-18 — routine A\n\n- row A\n"
+    );
+    git(mergedTemplate, ["commit", "-qam", "main append"]);
+    git(mergedTemplate, ["merge", "--no-edit", "side"]);
+
+    const prettierEntry = join(REPO_ROOT, "node_modules", ".bin", "..", "prettier", "index.mjs");
+    prettierApi = await import(pathToFileURL(prettierEntry).href);
+  });
+
+  afterAll(() => {
+    rmSync(templateRoot, { recursive: true, force: true });
+  });
 
   beforeEach(() => {
     dir = mkdtempSync(join(tmpdir(), "union-merge-format-"));
-    git(dir, ["init", "-q", "-b", "main"]);
-    git(dir, ["config", "user.email", "guard@test.invalid"]);
-    git(dir, ["config", "user.name", "guard"]);
-    // Mirror the repo's own attribute for .claude/improvement-loop/log.md.
-    writeFileSync(join(dir, ".gitattributes"), "log.md merge=union\n");
-    writeFileSync(join(dir, "log.md"), "# Loop log\n");
-    git(dir, ["add", "-A"]);
-    git(dir, ["commit", "-qm", "base"]);
+    cpSync(baseTemplate, dir, { recursive: true });
   });
 
   afterEach(() => rmSync(dir, { recursive: true, force: true }));
@@ -148,13 +183,8 @@ describe("check-union-merge-format (real union merge)", () => {
    * last paragraph line with no blank line between them.
    */
   function mergeTwoAppends() {
-    git(dir, ["checkout", "-qb", "side"]);
-    writeFileSync(join(dir, "log.md"), "# Loop log\n\n## 2026-12-18 — routine B\n\n- row B\n");
-    git(dir, ["commit", "-qam", "side append"]);
-    git(dir, ["checkout", "-q", "main"]);
-    writeFileSync(join(dir, "log.md"), "# Loop log\n\n## 2026-12-18 — routine A\n\n- row A\n");
-    git(dir, ["commit", "-qam", "main append"]);
-    git(dir, ["merge", "--no-edit", "side"]);
+    rmSync(dir, { recursive: true, force: true });
+    cpSync(mergedTemplate, dir, { recursive: true });
   }
 
   function runCheck() {
@@ -174,28 +204,27 @@ describe("check-union-merge-format (real union merge)", () => {
     expect(r.stdout + r.stderr).toContain("log.md");
   });
 
-  function prettierWriteLog() {
-    const write = spawnSync(join(REPO_ROOT, "node_modules/.bin/prettier"), ["--write", "log.md"], {
-      cwd: dir,
-      encoding: "utf-8",
-    });
-    expect(write.status).toBe(0);
+  async function prettierWriteLog() {
+    const filePath = join(dir, "log.md");
+    const raw = readFileSync(filePath, "utf-8");
+    const formatted = await prettierApi.format(raw, { filepath: filePath });
+    writeFileSync(filePath, formatted);
   }
 
-  it("passes once the formatted merge result is committed", () => {
+  it("passes once the formatted merge result is committed", async () => {
     mergeTwoAppends();
-    prettierWriteLog();
+    await prettierWriteLog();
     git(dir, ["commit", "-qam", "format the merge result"]);
 
     expect(runCheck().status).toBe(0);
   });
 
-  it("still refuses when only the worktree was formatted and the commit was not", () => {
+  it("still refuses when only the worktree was formatted and the commit was not", async () => {
     // The gate prints `prettier --write <path>`; running just that and pushing
     // would send the unformatted merge commit regardless, so reading the
     // worktree instead of HEAD would let the same CI failure through.
     mergeTwoAppends();
-    prettierWriteLog();
+    await prettierWriteLog();
 
     const r = runCheck();
     expect(r.status).toBe(1);
