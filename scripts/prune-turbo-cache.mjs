@@ -70,26 +70,35 @@ function parsePositiveNumber(raw) {
   return n;
 }
 
+const LOCAL_TURBO_BIN = "node_modules/.bin/turbo";
+
 /**
- * Resolve the local `turbo` binary (fast, skips pnpm wrapper overhead), falling
- * back to `pnpm turbo` if absent.
+ * Run `turbo run <tasks> --dry-run=json` using explicit command literals so
+ * blobless-checkout spawn guards can statically verify no `git` call is hidden.
  *
+ * @param {string[]} tasks
  * @param {string} cwd
- * @returns {{ cmd: string, prefixArgs: string[] }}
+ * @returns {string}
  */
-function resolveTurboCommand(cwd) {
-  const localBin = resolve(cwd, "node_modules/.bin/turbo");
-  if (existsSync(localBin)) {
-    return { cmd: localBin, prefixArgs: [] };
+function runTurboDryRun(tasks, cwd) {
+  const turboArgs = ["run", ...tasks, "--dry-run=json"];
+  const execOpts = {
+    cwd,
+    encoding: "utf8",
+    maxBuffer: 64 * 1024 * 1024,
+    stdio: ["ignore", "pipe", "pipe"],
+  };
+  if (existsSync(resolve(cwd, LOCAL_TURBO_BIN))) {
+    return execFileSync(LOCAL_TURBO_BIN, turboArgs, execOpts);
   }
-  return { cmd: "pnpm", prefixArgs: ["turbo"] };
+  return execFileSync("pnpm", ["turbo", ...turboArgs], execOpts);
 }
 
 /**
  * @param {{
  *   cwd?: string,
  *   tasks?: string[],
- *   runner?: (cmd: string, args: string[], cwd: string) => string,
+ *   runner?: (tasks: string[], cwd: string) => string,
  *   warn?: (msg: string) => void,
  * }} [options]
  * @returns {Set<string>}
@@ -98,21 +107,10 @@ export function collectLiveHashes(options = {}) {
   const cwd = options.cwd ?? process.cwd();
   const tasks = options.tasks ?? DEFAULT_TASKS;
   const warn = options.warn ?? ((msg) => process.stderr.write(`${msg}\n`));
-  const runner =
-    options.runner ??
-    ((cmd, args, runCwd) =>
-      execFileSync(cmd, args, {
-        cwd: runCwd,
-        encoding: "utf8",
-        maxBuffer: 64 * 1024 * 1024,
-        stdio: ["ignore", "pipe", "pipe"],
-      }));
-
-  const { cmd, prefixArgs } = resolveTurboCommand(cwd);
-  const args = [...prefixArgs, "run", ...tasks, "--dry-run=json"];
+  const runner = options.runner ?? runTurboDryRun;
 
   try {
-    const stdout = runner(cmd, args, cwd);
+    const stdout = runner(tasks, cwd);
     const jsonStart = stdout.indexOf("{");
     if (jsonStart === -1) {
       throw new Error("turbo --dry-run=json produced no JSON payload");
