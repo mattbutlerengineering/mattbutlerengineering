@@ -22,6 +22,7 @@ import { scoreCase, summarize } from "./score.js";
 import type { CaseScore, ChatEvalCase, ToolCall } from "./types.js";
 import { GEN_MODEL_ID } from "../../src/routes/gen-stream.js";
 import { genLanguageModel, resolveGenProvider } from "../../src/routes/gen-provider.js";
+import { createPacer } from "../../src/routes/gen-onboarding-kill-test.js";
 import {
   buildAgentSystemPrompt,
   chatComponentReference,
@@ -35,12 +36,32 @@ import {
 } from "../../src/routes/gen-agent-tool-groups.js";
 
 const MAX_STEPS = 4;
+/** Free Gemini tier is 15 RPM; 4.5 s between LLM steps keeps multi-step cases under the cap. */
+const GOOGLE_STEP_INTERVAL_MS = 4500;
+const RATE_LIMIT_WAIT_MS = 35_000;
+const RATE_LIMIT_RETRIES = 3;
 const CANNED_RESULT = JSON.stringify({ ok: true, note: "eval stub: no real data" });
 const silentLog = { info() {}, warn() {}, error() {}, debug() {} } as never;
 
 function argValue(flag: string): string | undefined {
   const index = process.argv.indexOf(flag);
   return index >= 0 ? process.argv[index + 1] : undefined;
+}
+
+function isRateLimitError(err: unknown): boolean {
+  if (!(err instanceof Error)) return false;
+  return /429|RESOURCE_EXHAUSTED|rate[- ]limit|quota/i.test(err.message);
+}
+
+async function withRateLimitRetry<T>(fn: () => Promise<T>): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await fn();
+    } catch (err) {
+      if (attempt >= RATE_LIMIT_RETRIES || !isRateLimitError(err)) throw err;
+      await new Promise((resolve) => setTimeout(resolve, RATE_LIMIT_WAIT_MS));
+    }
+  }
 }
 
 function stubbedTools(c: ChatEvalCase): ToolSet {
@@ -58,27 +79,34 @@ function stubbedTools(c: ChatEvalCase): ToolSet {
 }
 
 async function runLive(cases: readonly ChatEvalCase[], modelId: string): Promise<CaseScore[]> {
-  const model = genLanguageModel(resolveGenProvider(process.env.GEN_PROVIDER), modelId);
+  const provider = resolveGenProvider(process.env.GEN_PROVIDER);
+  const model = genLanguageModel(provider, modelId);
+  const pace = provider === "google" ? createPacer(GOOGLE_STEP_INTERVAL_MS) : undefined;
   const scores: CaseScore[] = [];
   for (const c of cases) {
     const page = c.context.page as ChatPage | undefined;
-    const result = await generateText({
-      model,
-      system: buildAgentSystemPrompt({
-        venueId: c.context.venueId,
-        timeZone: c.context.timeZone,
-        page,
-        focusDate: c.context.focusDate,
-        now: new Date(c.context.now),
-        catalogPrompt: chatComponentReference(catalog.prompt()),
-      }),
-      prompt: c.request,
-      tools: stubbedTools(c),
-      stopWhen: stepCountIs(MAX_STEPS),
-      prepareStep: ({ steps }) => ({
-        activeTools: activeToolNames({ page }, steps) as never,
-      }),
-    });
+    const result = await withRateLimitRetry(() =>
+      generateText({
+        model,
+        system: buildAgentSystemPrompt({
+          venueId: c.context.venueId,
+          timeZone: c.context.timeZone,
+          page,
+          focusDate: c.context.focusDate,
+          now: new Date(c.context.now),
+          catalogPrompt: chatComponentReference(catalog.prompt()),
+        }),
+        prompt: c.request,
+        tools: stubbedTools(c),
+        stopWhen: stepCountIs(MAX_STEPS),
+        prepareStep: async ({ steps }) => {
+          if (pace) await pace();
+          return {
+            activeTools: activeToolNames({ page }, steps) as never,
+          };
+        },
+      })
+    );
     const calls: ToolCall[] = result.steps.flatMap((s) =>
       s.toolCalls.map((t) => ({
         name: t.toolName,
