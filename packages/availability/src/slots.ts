@@ -224,7 +224,7 @@ export function conflictBufferAt(
   return conflictBufferFor(snapshot, owningServiceDay(snapshot, start)?.planned);
 }
 
-export function freeTables(
+function freeTables(
   snapshot: BookingSnapshot,
   day: ResolvedDaySummary,
   minute: number,
@@ -475,16 +475,6 @@ export function evaluateSlotTables(
     tables: free,
     combinations: [],
   };
-}
-
-export function tableVerdict(
-  snapshot: BookingSnapshot,
-  day: ResolvedDaySummary,
-  minute: number,
-  request: BookingRequest,
-  now: Date
-): TableIssue | null {
-  return evaluateSlotTables(snapshot, day, minute, request, now).issue;
 }
 
 export function keptThroughClosureWith(
