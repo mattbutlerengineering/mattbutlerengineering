@@ -14,7 +14,7 @@
  * assertions rather than dirty the repo.
  */
 
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach } from "vitest";
 import { spawnSync } from "node:child_process";
 import {
   mkdtempSync,
@@ -27,6 +27,7 @@ import {
   chmodSync,
   symlinkSync,
   realpathSync,
+  cpSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -398,6 +399,10 @@ const bashPayloadFor = (command, cwd) =>
   });
 
 describe("hook seam: Bash hooks read the command from the stdin payload", () => {
+  let templateRoot;
+  let aheadTpl;
+  let pushedWtTpl;
+  let unpushedWtTpl;
   let sandbox;
   let env;
   let pnpmLog;
@@ -417,8 +422,75 @@ describe("hook seam: Bash hooks read the command from the stdin payload", () => 
       { cwd, encoding: "utf8" }
     );
 
+  const rewritePathInFile = (filePath, fromPrefix, toPrefix) => {
+    const content = readFileSync(filePath, "utf8");
+    writeFileSync(filePath, content.replaceAll(fromPrefix, toPrefix));
+  };
+
+  beforeAll(() => {
+    templateRoot = realpathSync(mkdtempSync(join(tmpdir(), "hook-bash-tpl-")));
+
+    // 1) Ahead-of-origin template
+    aheadTpl = join(templateRoot, "ahead");
+    mkdirSync(aheadTpl);
+    const aheadOrigin = join(aheadTpl, "origin.git");
+    const aheadWork = join(aheadTpl, "work");
+    git(aheadTpl, "init", "-q", "--bare", "-b", "main", aheadOrigin);
+    git(aheadTpl, "init", "-q", "-b", "main", aheadWork);
+    writeFileSync(join(aheadWork, "a.ts"), "export const a = 1;\n");
+    git(aheadWork, "add", "a.ts");
+    git(aheadWork, "commit", "-qm", "init");
+    git(aheadWork, "remote", "add", "origin", aheadOrigin);
+    git(aheadWork, "push", "-qu", "origin", "main");
+    writeFileSync(join(aheadWork, "a.ts"), "export const a = 2;\n");
+    git(aheadWork, "add", "a.ts");
+    git(aheadWork, "commit", "-qm", "unpushed ts change");
+    mkdirSync(join(aheadWork, "node_modules"));
+
+    // 2) Pushed linked-worktree template
+    pushedWtTpl = join(templateRoot, "pushed-wt");
+    mkdirSync(pushedWtTpl);
+    const pushedOrigin = join(pushedWtTpl, "origin.git");
+    const pushedWork = join(pushedWtTpl, "work");
+    const pushedTree = join(pushedWtTpl, "linked");
+    git(pushedWtTpl, "init", "-q", "--bare", "-b", "main", pushedOrigin);
+    git(pushedWtTpl, "init", "-q", "-b", "main", pushedWork);
+    writeFileSync(join(pushedWork, "a.ts"), "export const a = 1;\n");
+    git(pushedWork, "add", "a.ts");
+    git(pushedWork, "commit", "-qm", "init");
+    git(pushedWork, "remote", "add", "origin", pushedOrigin);
+    git(pushedWork, "push", "-qu", "origin", "main");
+    git(pushedWork, "checkout", "-qb", "local-only-branch");
+    git(pushedWork, "worktree", "add", "-q", "-b", "feature", pushedTree, "main");
+    writeFileSync(join(pushedTree, "b.ts"), "export const b = 1;\n");
+    git(pushedTree, "add", "b.ts");
+    git(pushedTree, "commit", "-qm", "worktree change");
+    git(pushedTree, "push", "-q", "origin", "feature");
+
+    // 3) Unpushed linked-worktree template (derived from #2)
+    unpushedWtTpl = join(templateRoot, "unpushed-wt");
+    cpSync(pushedWtTpl, unpushedWtTpl, { recursive: true });
+    const unpushedWork = join(unpushedWtTpl, "work");
+    const unpushedTree = join(unpushedWtTpl, "linked");
+    rewritePathInFile(join(unpushedWork, ".git", "config"), pushedWtTpl, unpushedWtTpl);
+    rewritePathInFile(join(unpushedTree, ".git"), pushedWtTpl, unpushedWtTpl);
+    rewritePathInFile(
+      join(unpushedWork, ".git", "worktrees", "linked", "gitdir"),
+      pushedWtTpl,
+      unpushedWtTpl
+    );
+    writeFileSync(join(unpushedTree, "b.ts"), "export const b = 2;\n");
+    git(unpushedTree, "add", "b.ts");
+    git(unpushedTree, "commit", "-qm", "unpushed worktree ts change");
+    git(unpushedTree, "branch", "--set-upstream-to=origin/feature");
+  });
+
+  afterAll(() => {
+    rmSync(templateRoot, { recursive: true, force: true });
+  });
+
   beforeEach(() => {
-    sandbox = mkdtempSync(join(tmpdir(), "hook-bash-cmd-"));
+    sandbox = realpathSync(mkdtempSync(join(tmpdir(), "hook-bash-cmd-")));
     pnpmLog = join(sandbox, "pnpm-calls.log");
 
     // The hooks resolve their input adapter via $CLAUDE_PROJECT_DIR, and
@@ -463,22 +535,10 @@ describe("hook seam: Bash hooks read the command from the stdin payload", () => 
 
   /** A work repo one unpushed .ts commit ahead of its bare origin. */
   function gitFixtureAheadOfOrigin() {
-    const origin = join(sandbox, "origin.git");
+    cpSync(join(aheadTpl, "origin.git"), join(sandbox, "origin.git"), { recursive: true });
+    cpSync(join(aheadTpl, "work"), join(sandbox, "work"), { recursive: true });
     const work = join(sandbox, "work");
-    git(sandbox, "init", "-q", "--bare", "-b", "main", origin);
-    git(sandbox, "init", "-q", "-b", "main", work);
-    writeFileSync(join(work, "a.ts"), "export const a = 1;\n");
-    git(work, "add", "a.ts");
-    git(work, "commit", "-qm", "init");
-    git(work, "remote", "add", "origin", origin);
-    git(work, "push", "-qu", "origin", "main");
-    writeFileSync(join(work, "a.ts"), "export const a = 2;\n");
-    git(work, "add", "a.ts");
-    git(work, "commit", "-qm", "unpushed ts change");
-    // An installed tree: pre-push-typecheck now refuses to typecheck a tree
-    // with no node_modules (see the install-hint test below), and this
-    // fixture is the one whose typecheck must actually reach `pnpm`.
-    mkdirSync(join(work, "node_modules"));
+    rewritePathInFile(join(work, ".git", "config"), aheadTpl, sandbox);
     return work;
   }
 
@@ -595,26 +655,20 @@ describe("hook seam: Bash hooks read the command from the stdin payload", () => 
    * cwd = $CLAUDE_PROJECT_DIR (the main checkout, sitting on some unrelated
    * branch) while the push it is verifying came from the worktree.
    */
-  function gitFixtureWithPushedWorktree() {
-    const origin = join(sandbox, "origin.git");
+  function copyWorktreeTemplate(tplDir) {
+    for (const sub of ["origin.git", "work", "linked"]) {
+      cpSync(join(tplDir, sub), join(sandbox, sub), { recursive: true });
+    }
     const work = join(sandbox, "work");
     const tree = join(sandbox, "linked");
-    git(sandbox, "init", "-q", "--bare", "-b", "main", origin);
-    git(sandbox, "init", "-q", "-b", "main", work);
-    writeFileSync(join(work, "a.ts"), "export const a = 1;\n");
-    git(work, "add", "a.ts");
-    git(work, "commit", "-qm", "init");
-    git(work, "remote", "add", "origin", origin);
-    git(work, "push", "-qu", "origin", "main");
-    // The main checkout moves to a branch that exists ONLY locally.
-    git(work, "checkout", "-qb", "local-only-branch");
-    // A linked worktree on its own branch, pushed and in sync.
-    git(work, "worktree", "add", "-q", "-b", "feature", tree, "main");
-    writeFileSync(join(tree, "b.ts"), "export const b = 1;\n");
-    git(tree, "add", "b.ts");
-    git(tree, "commit", "-qm", "worktree change");
-    git(tree, "push", "-q", "origin", "feature");
+    rewritePathInFile(join(work, ".git", "config"), tplDir, sandbox);
+    rewritePathInFile(join(tree, ".git"), tplDir, sandbox);
+    rewritePathInFile(join(work, ".git", "worktrees", "linked", "gitdir"), tplDir, sandbox);
     return { work, tree };
+  }
+
+  function gitFixtureWithPushedWorktree() {
+    return copyWorktreeTemplate(pushedWtTpl);
   }
 
   it(
@@ -766,12 +820,7 @@ describe("hook seam: Bash hooks read the command from the stdin payload", () => 
    * bare linked worktree. Only the payload's top-level `cwd` names that tree.
    */
   function gitFixtureWithUnpushedWorktreeChange() {
-    const { work, tree } = gitFixtureWithPushedWorktree();
-    writeFileSync(join(tree, "b.ts"), "export const b = 2;\n");
-    git(tree, "add", "b.ts");
-    git(tree, "commit", "-qm", "unpushed worktree ts change");
-    git(tree, "branch", "--set-upstream-to=origin/feature");
-    return { work, tree };
+    return copyWorktreeTemplate(unpushedWtTpl);
   }
 
   it(
@@ -1099,6 +1148,7 @@ describe("no hook reads the fictional Bash-tool env vars", () => {
  * own unit tests.
  */
 describe("hook seam: path hooks act on the tree the edited file lives in", () => {
+  let pathTpl;
   let sandbox;
   let env;
   let pnpmLog;
@@ -1118,15 +1168,11 @@ describe("hook seam: path hooks act on the tree the edited file lives in", () =>
       { cwd, encoding: "utf8" }
     );
 
-  /**
-   * A main checkout plus a LINKED WORKTREE on its own branch — the shape every
-   * `isolation: "worktree"` subagent runs in. Both trees carry their own
-   * stubbed `scripts/`, so which tree a hook used is directly observable.
-   */
-  function fixtureWithWorktree() {
-    const work = join(sandbox, "work");
-    const tree = join(sandbox, "linked");
-    git(sandbox, "init", "-q", "-b", "main", work);
+  beforeAll(() => {
+    pathTpl = realpathSync(mkdtempSync(join(tmpdir(), "hook-tree-tpl-")));
+    const work = join(pathTpl, "work");
+    const tree = join(pathTpl, "linked");
+    git(pathTpl, "init", "-q", "-b", "main", work);
     mkdirSync(join(work, "packages", "rialto", "src"), { recursive: true });
     writeFileSync(join(work, "packages", "rialto", "package.json"), "{}\n");
     // Tracked, so the directory actually exists in the linked worktree — git
@@ -1152,6 +1198,25 @@ describe("hook seam: path hooks act on the tree the edited file lives in", () =>
         join(dir, "scripts", "changeset-hook.mjs"),
         `console.log("advisory-from-${label} " + process.argv[2]);\n`
       );
+    }
+  });
+
+  afterAll(() => {
+    rmSync(pathTpl, { recursive: true, force: true });
+  });
+
+  /**
+   * A main checkout plus a LINKED WORKTREE on its own branch — the shape every
+   * `isolation: "worktree"` subagent runs in. Both trees carry their own
+   * stubbed `scripts/`, so which tree a hook used is directly observable.
+   */
+  function fixtureWithWorktree() {
+    cpSync(join(pathTpl, "work"), join(sandbox, "work"), { recursive: true });
+    cpSync(join(pathTpl, "linked"), join(sandbox, "linked"), { recursive: true });
+    const work = join(sandbox, "work");
+    const tree = join(sandbox, "linked");
+    for (const ptr of [join(tree, ".git"), join(work, ".git", "worktrees", "linked", "gitdir")]) {
+      writeFileSync(ptr, readFileSync(ptr, "utf8").replaceAll(pathTpl, sandbox));
     }
     return { work, tree };
   }
