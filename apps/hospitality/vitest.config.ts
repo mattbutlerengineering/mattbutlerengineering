@@ -1,12 +1,14 @@
 import { resolve } from "path";
 import { defineVitestConfig } from "@mbe/config/vitest/react";
 import thresholds from "./.coverage-thresholds.json" with { type: "json" };
+import { BalancedShardSequencer } from "./vitest.shard-sequencer.js";
 
-export default defineVitestConfig({
+const config = defineVitestConfig({
   include: [
     "src/**/*.test.{ts,tsx}",
     "scripts/**/*.test.mjs",
     "vite.manualChunks.test.ts",
+    "vitest.shard-sequencer.test.ts",
     "playwright-workers.test.ts",
     "playwright-webserver.test.ts",
     "playwright-rules.test.ts",
@@ -105,3 +107,13 @@ export default defineVitestConfig({
     },
   },
 });
+
+config.test = {
+  ...config.test,
+  sequence: {
+    ...config.test?.sequence,
+    sequencer: BalancedShardSequencer,
+  },
+};
+
+export default config;
