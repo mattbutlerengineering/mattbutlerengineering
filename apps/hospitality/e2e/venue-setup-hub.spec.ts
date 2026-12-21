@@ -40,7 +40,7 @@ test.describe("Venue Setup after the Availability map (#10032)", () => {
     await expect(
       sidebar(page)
         .getByRole("navigation", { name: "Availability sections" })
-        .getByRole("link", { name: "Regular hours" })
+        .getByRole("link", { name: "Weekly schedules" })
     ).toBeVisible();
     await expect(sidebar(page).getByRole("button", { name: /Availability map/ })).toHaveCount(0);
 
@@ -73,8 +73,8 @@ test.describe("Venue Setup after the Availability map (#10032)", () => {
   test("an unready venue is sent from /timeline to Availability", async ({ mockedPage: page }) => {
     await mockEmptyVenue(page);
     await page.goto("timeline");
-    // The hub sends a Manager of an empty venue on to first setup at Regular hours.
-    await expect(page).toHaveURL(/\/availability(\/hours)?$/);
+    // The hub sends a Manager of an empty venue on to first setup (redirects to Weekly schedules).
+    await expect(page).toHaveURL(/\/availability(\/(hours|schedules))?$/);
   });
 
   for (const old of ["setup", "availability/map"]) {

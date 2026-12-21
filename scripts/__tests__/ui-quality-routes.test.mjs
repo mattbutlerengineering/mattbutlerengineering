@@ -47,9 +47,9 @@ describe("hospitality adapter", () => {
   const rows = extractApp("hospitality", io);
   const byRoute = Object.fromEntries(rows.map((r) => [r.route, r]));
 
-  it("yields 50 route templates (48 leaf paths + 3 index routes, one of which shares `onboarding`)", () => {
-    expect(rows).toHaveLength(50);
-    expect(new Set(rows.map((r) => r.route)).size).toBe(50);
+  it("yields 53 route templates (50 leaf paths + 3 index routes, plus 3 ADR-041 routes)", () => {
+    expect(rows).toHaveLength(53);
+    expect(new Set(rows.map((r) => r.route)).size).toBe(53);
   });
 
   it("reads the closing summary at `night` (#9483)", () => {
@@ -80,28 +80,33 @@ describe("hospitality adapter", () => {
       "apps/hospitality/src/pages/AvailabilityPage.tsx",
       "apps/hospitality/src/main.tsx",
     ]);
-    // Regular hours is an editor of its own, behind the Manager guard (availability-hub E4.4).
-    expect(byRoute["availability/hours"].kind).toBe("page");
-    expect(byRoute["availability/hours"].source_files).toEqual([
+    // ADR-041 (#12840): Weekly schedules, Date exceptions, and Blocks replace the legacy editors.
+    expect(byRoute["availability/schedules"].kind).toBe("page");
+    expect(byRoute["availability/schedules"].source_files).toEqual([
       "apps/hospitality/src/components/RequireManager.tsx",
-      "apps/hospitality/src/pages/AvailabilityHoursPage.tsx",
+      "apps/hospitality/src/pages/AvailabilitySchedulesPage.tsx",
       "apps/hospitality/src/main.tsx",
     ]);
-    // The Seasonal hours list, behind the same guard (availability-hub E4.5).
-    expect(byRoute["availability/seasonal"].kind).toBe("page");
-    expect(byRoute["availability/seasonal"].source_files).toEqual([
-      "apps/hospitality/src/components/RequireManager.tsx",
-      "apps/hospitality/src/pages/AvailabilitySeasonalListPage.tsx",
+    expect(byRoute["availability/exceptions"].kind).toBe("page");
+    expect(byRoute["availability/exceptions"].source_files).toEqual([
+      "apps/hospitality/src/pages/AvailabilityExceptionsPage.tsx",
       "apps/hospitality/src/main.tsx",
     ]);
-    // The Seasonal hours editor, `new` (with `?copy=`) and `:scheduleId`, behind the same guard (E4.6).
-    for (const route of ["availability/seasonal/new", "availability/seasonal/:scheduleId"]) {
-      expect(byRoute[route].kind).toBe("page");
-      expect(byRoute[route].source_files).toEqual([
-        "apps/hospitality/src/components/RequireManager.tsx",
-        "apps/hospitality/src/pages/AvailabilitySeasonalEditorPage.tsx",
-        "apps/hospitality/src/main.tsx",
-      ]);
+    expect(byRoute["availability/blocks"].kind).toBe("page");
+    expect(byRoute["availability/blocks"].source_files).toEqual([
+      "apps/hospitality/src/pages/AvailabilityBlocksPage.tsx",
+      "apps/hospitality/src/main.tsx",
+    ]);
+    // Legacy URLs stay as redirects to the three ADR-041 pages.
+    for (const route of [
+      "availability/hours",
+      "availability/seasonal",
+      "availability/seasonal/new",
+      "availability/seasonal/:scheduleId",
+      "availability/special-dates",
+      "availability/closures",
+    ]) {
+      expect(byRoute[route].kind, route).toBe("redirect");
     }
     // The Availability map is retired (#10032); the old path redirects to the hub.
     expect(byRoute["availability/map"].kind).toBe("redirect");
@@ -112,15 +117,15 @@ describe("hospitality adapter", () => {
     expect(byRoute["reservations/manage"].auth).toBe("public");
     expect(byRoute["timeline"].auth).toBe("auth0");
     expect(byRoute["/"].auth).toBe("auth0");
-    expect(rows.filter((r) => r.auth === "auth0")).toHaveLength(43);
+    expect(rows.filter((r) => r.auth === "auth0")).toHaveLength(46);
   });
 
   it("classifies callback as a redirect and * as not-found", () => {
     expect(byRoute["callback"].kind).toBe("redirect");
     expect(byRoute["*"].kind).toBe("not-found");
     expect(byRoute["timeline"].kind).toBe("page");
-    // 33 since the Availability map became a redirect (#10032); 34 with Explain this day (#10047), 35 with Terminology (#10031); the floor-plan routes moved under Availability and the old two became redirects, still 35 (#9944 S3); 36 with Special dates (#9944 S2c); 37 with Compare services (#9944 S2b); 38 with the gate walkthrough (#10474). 41 with the public proposal page (#11813), 42 with Host stand (#12380), 43 with the /v/:venueSlug share alias (#12537).
-    expect(rows.filter((r) => r.kind === "page")).toHaveLength(43);
+    // 39 after ADR-041 (#12840) replaced 7 legacy Availability pages with schedules, exceptions, and blocks.
+    expect(rows.filter((r) => r.kind === "page")).toHaveLength(39);
     // /setup/hours moved to the Availability page (#7513); the old path stays as a <Navigate>.
     expect(byRoute["setup/hours"].kind).toBe("redirect");
     // /setup moved to the Availability map (#8864), then the hub (#10032); it stays a redirect.
@@ -295,7 +300,7 @@ describe("routes.mjs all", () => {
       .trimEnd()
       .split("\n")
       .map((l) => JSON.parse(l));
-    expect(rows).toHaveLength(50 + 14 + 160);
+    expect(rows).toHaveLength(53 + 14 + 160);
     const keys = rows.map((r) => `${r.app}\u0000${r.route}`);
     expect(keys).toEqual([...keys].sort());
     expect([...new Set(rows.map((r) => r.app))]).toEqual([

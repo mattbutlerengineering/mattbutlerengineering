@@ -1,9 +1,6 @@
 import type { Locator, Page, Request } from "@playwright/test";
-import type { AvailabilityConfig } from "@mbe/types";
 import { expect } from "./fixtures.js";
 import { mockClosures } from "./helpers/close-mock.js";
-import { createSharedConfig, serveSharedConfig } from "./helpers/shared-config-mock.js";
-import { buildAvailabilityConfigFixture } from "./api-mocks.js";
 
 /**
  * The staff forms that carry the Fill with chat button (chat-fills-forms, then the availability
@@ -13,16 +10,7 @@ import { buildAvailabilityConfigFixture } from "./api-mocks.js";
 export interface FormUnderTest {
   name: string;
   /** The `form` id the form-fill route and its patches use. */
-  id:
-    | "newReservation"
-    | "walkIn"
-    | "editReservation"
-    | "guest"
-    | "bookingRules"
-    | "regularHours"
-    | "seasonalHours"
-    | "specialDates"
-    | "closeVenue";
+  id: "newReservation" | "walkIn" | "editReservation" | "guest" | "bookingRules" | "closeVenue";
   /**
    * Where the chat sits on a wide screen: in a column beside the fields, or above them. The hours
    * editors already give their second column to the guest preview, and the Close dialog has no
@@ -102,31 +90,6 @@ async function openBookingRules(page: Page): Promise<Locator> {
   return surface;
 }
 
-async function openRegularHours(page: Page): Promise<Locator> {
-  await page.goto("availability/hours");
-  const surface = page.getByTestId("week-panel");
-  await expect(surface).toBeVisible();
-  return surface;
-}
-
-async function openNewSeason(page: Page): Promise<Locator> {
-  await page.goto("availability/seasonal/new");
-  const surface = page.getByTestId("seasonal-editor");
-  await expect(surface).toBeVisible();
-  return surface;
-}
-
-async function openAddSpecialDates(page: Page): Promise<Locator> {
-  // The sheet saves through `closures/batch`, which this stateful venue answers.
-  const config = buildAvailabilityConfigFixture().config as AvailabilityConfig;
-  await serveSharedConfig(page, createSharedConfig(config));
-  await page.goto("availability/special-dates");
-  await page.getByRole("button", { name: "Add special dates" }).first().click();
-  const sheet = page.getByRole("dialog", { name: "Add special dates" });
-  await expect(sheet).toBeVisible();
-  return sheet;
-}
-
 async function openCloseDialog(page: Page): Promise<Locator> {
   await mockClosures(page);
   await page.goto("availability?tab=calendar");
@@ -136,12 +99,7 @@ async function openCloseDialog(page: Page): Promise<Locator> {
   return dialog;
 }
 
-const saveBarButton = (form: Locator) =>
-  form.getByTestId("editor-save-bar").getByRole("button").last();
-
-const writesConfig = isWrite("PUT", /\/api\/v1\/venues\/[^/]+\/availability\/config$/);
 const writesClosure = isWrite("POST", /\/api\/v1\/venues\/[^/]+\/closures$/);
-const writesClosureBatch = isWrite("POST", /\/api\/v1\/venues\/[^/]+\/closures\/batch$/);
 
 export const FORMS: FormUnderTest[] = [
   {
@@ -220,52 +178,6 @@ export const FORMS: FormUnderTest[] = [
       locator: form.getByRole("spinbutton", { name: /How far ahead guests can book/ }),
       // 900 is past the 730-day limit: the page would flag it, so the chat must not write it.
       check: (locator) => expect(locator).not.toHaveValue("900"),
-    }),
-  },
-  {
-    name: "regular hours",
-    id: "regularHours",
-    chat: "above",
-    open: openRegularHours,
-    firstField: (form) => form.getByRole("combobox", { name: "Starting" }),
-    actions: (form) => [saveBarButton(form)],
-    save: saveBarButton,
-    saveRequest: writesConfig,
-    // Save stays off while the form holds the saved hours, so off means nothing moved.
-    guarded: (form) => ({
-      locator: saveBarButton(form),
-      check: (locator) => expect(locator).toBeDisabled(),
-    }),
-  },
-  {
-    name: "seasonal editor",
-    id: "seasonalHours",
-    chat: "above",
-    open: openNewSeason,
-    firstField: (form) => form.getByRole("textbox", { name: "Seasonal hours name" }),
-    actions: (form) => [saveBarButton(form)],
-    save: saveBarButton,
-    saveRequest: writesConfig,
-    guarded: (form) => ({
-      locator: form.getByRole("textbox", { name: "Seasonal hours name" }),
-      check: (locator) => expect(locator).toHaveValue(""),
-    }),
-  },
-  {
-    name: "add special dates",
-    id: "specialDates",
-    chat: "beside",
-    open: openAddSpecialDates,
-    firstField: (form) => form.getByTestId("add-date-row").first(),
-    actions: (form) => [
-      form.getByRole("button", { name: "Cancel" }),
-      form.getByTestId("add-dates-primary"),
-    ],
-    save: (form) => form.getByTestId("add-dates-primary"),
-    saveRequest: writesClosureBatch,
-    guarded: (form) => ({
-      locator: form.getByRole("combobox", { name: "Date" }),
-      check: (locator) => expect(locator).toHaveValue(""),
     }),
   },
   {

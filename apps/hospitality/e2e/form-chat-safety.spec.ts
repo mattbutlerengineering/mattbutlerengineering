@@ -35,27 +35,6 @@ const patches = (): Record<
   editReservation: { good: { notes: "Nut allergy" }, bad: { partySize: "0" } },
   guest: { good: { phone: "555 0142" }, bad: { email: "not-an-email" } },
   bookingRules: { good: { noticeHours: "2" }, bad: { daysAhead: "900" } },
-  regularHours: {
-    good: { service: "Lunch", closes: "15:30" },
-    bad: { service: "Lunch", lastSeating: "09:00" },
-  },
-  seasonalHours: {
-    good: {
-      name: "Summer patio",
-      startsOn: localDay(30),
-      endsOn: localDay(60),
-      service: "Dinner",
-      opens: "17:00",
-      lastSeating: "21:00",
-      closes: "23:00",
-      days: "fri,sat",
-    },
-    bad: { name: "Summer patio", startsOn: localDay(60), endsOn: localDay(30) },
-  },
-  specialDates: {
-    good: { dates: localDay(30), message: "Closed for a private event" },
-    bad: { dates: PAST_DAY },
-  },
   closeVenue: {
     good: { what: "venue", when: "date", date: localDay(30) },
     bad: { when: "date", date: PAST_DAY },

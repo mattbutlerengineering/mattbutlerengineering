@@ -45,7 +45,7 @@ import { isE2eIrrelevant, suitesForPaths } from "./e2e-changed-suites.mjs";
 const DEFAULT_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 export const FULL_HOSPITALITY_SHARDS = Object.freeze([1, 2, 3, 4, 5, 6, 7, 8]);
-export const FULL_HOSPITALITY_SHARD_WEIGHTS = "8:10:11:12:16:17:14:12";
+export const FULL_HOSPITALITY_SHARD_WEIGHTS = "8:13:10:14:14:15:14:12";
 
 /** Thresholds for Hospitality dynamic shard sizing (1 / 2 / 4 / 8 shards). */
 const HOSPITALITY_ONE_SHARD_MAX_TESTS = 110;
@@ -84,34 +84,15 @@ const EXCLUDED_E2E_FILES = Object.freeze({
 export const HOSPITALITY_SPEC_REGISTRY = Object.freeze({
   "a11y.test.ts": { domains: ["core"], tests: 1 },
   "auth.spec.ts": { domains: ["core", "auth"], tests: 3 },
-  "availability-calm-week.spec.ts": { domains: ["availability"], tests: 3 },
   "availability-close-section.spec.ts": { domains: ["availability"], tests: 2 },
   "availability-close.spec.ts": { domains: ["availability"], tests: 13 },
-  "availability-closures.spec.ts": { domains: ["availability"], tests: 5 },
-  "availability-dead-ends.spec.ts": { domains: ["availability"], tests: 20 },
   "availability-demo-week.spec.ts": { domains: ["availability"], tests: 1 },
-  "availability-draft.spec.ts": { domains: ["availability"], tests: 36 },
-  "availability-entry.spec.ts": { domains: ["availability"], tests: 5 },
-  "availability-everyday.spec.ts": { domains: ["availability"], tests: 15 },
   "availability-explain-day.spec.ts": { domains: ["availability"], tests: 4 },
-  "availability-holidays-copy.spec.ts": { domains: ["availability", "i18n"], tests: 11 },
-  "availability-hub.spec.ts": { domains: ["availability"], tests: 19 },
-  "availability-interaction-baselines.spec.ts": { domains: ["availability"], tests: 2 },
   "availability-interaction-guards.spec.ts": { domains: ["availability"], tests: 3 },
   "availability-locale.spec.ts": { domains: ["availability", "i18n"], tests: 2 },
-  "availability-migrated-venue.spec.ts": { domains: ["availability"], tests: 2 },
-  "availability-one-weekday.spec.ts": { domains: ["availability"], tests: 1 },
-  "availability-phone-tonight.spec.ts": { domains: ["availability"], tests: 22 },
-  "availability-phone.spec.ts": { domains: ["availability"], tests: 37 },
-  "availability-quick-setup.spec.ts": { domains: ["availability"], tests: 3 },
   "availability-rail.spec.ts": { domains: ["availability"], tests: 4 },
-  "availability-regular-week.spec.ts": { domains: ["availability"], tests: 32 },
-  "availability-scenarios.spec.ts": { domains: ["availability"], tests: 15 },
-  "availability-seasonal-editor.spec.ts": { domains: ["availability"], tests: 5 },
-  "availability-setup-hierarchy.spec.ts": { domains: ["availability"], tests: 13 },
-  "availability-step-two-refusals.spec.ts": { domains: ["availability", "i18n"], tests: 11 },
   "availability-tonight-decisions.spec.ts": { domains: ["availability", "timeline"], tests: 3 },
-  "availability-two-click.spec.ts": { domains: ["availability"], tests: 19 },
+  "availability-v2.spec.ts": { domains: ["availability"], tests: 6 },
   "availability-walk.spec.ts": { domains: ["availability"], tests: 7 },
   "availability-week-changes.spec.ts": { domains: ["availability"], tests: 1 },
   "big-table.spec.ts": { domains: ["booking-widget", "events"], tests: 3 },
