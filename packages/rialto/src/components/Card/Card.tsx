@@ -1,7 +1,6 @@
 import { forwardRef, useCallback, type HTMLAttributes, type ReactNode } from "react";
 import { motion, type HTMLMotionProps } from "framer-motion";
 import { Heading, type HeadingLevel } from "../Heading/Heading";
-import { useMotionPreset } from "../../providers/useMotionPreset";
 import { useTilt } from "../../hooks/useTilt";
 import { cn } from "../../utils/class-composer";
 import styles from "./Card.module.css";
@@ -44,47 +43,6 @@ export interface CardProps extends HTMLAttributes<HTMLDivElement> {
   identity?: CardIdentity;
 }
 
-const TiltCard = forwardRef<
-  HTMLDivElement,
-  {
-    classes: string;
-    identity?: CardIdentity;
-    body: ReactNode;
-    rest: HTMLAttributes<HTMLDivElement>;
-  }
->(({ classes, identity, body, rest }, forwardedRef) => {
-  const { ref: tiltRef, style, onMouseMove, onMouseLeave } = useTilt(true);
-
-  const mergedRef = useCallback(
-    (el: HTMLDivElement | null) => {
-      tiltRef(el);
-      if (typeof forwardedRef === "function") {
-        forwardedRef(el);
-      } else if (forwardedRef) {
-        forwardedRef.current = el;
-      }
-    },
-    [forwardedRef, tiltRef]
-  );
-
-  return (
-    <motion.div
-      ref={mergedRef}
-      className={classes}
-      style={style}
-      onMouseMove={onMouseMove}
-      onMouseLeave={onMouseLeave}
-      data-tilt={true}
-      data-identity={identity}
-      {...(rest as HTMLMotionProps<"div">)}
-    >
-      {body}
-    </motion.div>
-  );
-});
-
-TiltCard.displayName = "TiltCard";
-
 export const Card = forwardRef<HTMLDivElement, CardProps>(
   (
     {
@@ -101,15 +59,37 @@ export const Card = forwardRef<HTMLDivElement, CardProps>(
     forwardedRef
   ) => {
     const tiltEnabled = tilt && variant !== "glass";
-    const { reduced: shouldReduceMotion } = useMotionPreset();
+    const { ref: tiltRef, style, onMouseMove, onMouseLeave } = useTilt(tiltEnabled);
+
+    // Merge forwarded ref and tilt callback ref
+    const mergedRef = useCallback(
+      (el: HTMLDivElement | null) => {
+        tiltRef(el);
+        if (typeof forwardedRef === "function") {
+          forwardedRef(el);
+        } else if (forwardedRef) {
+          forwardedRef.current = el;
+        }
+      },
+      [forwardedRef, tiltRef]
+    );
 
     const variantStyle =
       variant === "glass" ? styles.glass : variant === "flat" ? styles.flat : styles.card;
 
     const classes = cn(variantStyle, className);
 
-    const body = (
-      <>
+    return (
+      <motion.div
+        ref={mergedRef}
+        className={classes}
+        style={style}
+        onMouseMove={onMouseMove}
+        onMouseLeave={onMouseLeave}
+        data-tilt={tiltEnabled || undefined}
+        data-identity={identity}
+        {...(props as HTMLMotionProps<"div">)}
+      >
         {(title || subtitle) && (
           <div className={styles.header}>
             {title && (
@@ -121,31 +101,7 @@ export const Card = forwardRef<HTMLDivElement, CardProps>(
           </div>
         )}
         {children}
-      </>
-    );
-
-    if (tiltEnabled && !shouldReduceMotion) {
-      return (
-        <TiltCard
-          ref={forwardedRef}
-          classes={classes}
-          identity={identity}
-          body={body}
-          rest={props}
-        />
-      );
-    }
-
-    return (
-      <div
-        ref={forwardedRef}
-        className={classes}
-        data-tilt={tiltEnabled || undefined}
-        data-identity={identity}
-        {...props}
-      >
-        {body}
-      </div>
+      </motion.div>
     );
   }
 );

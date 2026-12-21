@@ -1,7 +1,7 @@
 import { forwardRef, useMemo, useRef, useEffect, useLayoutEffect, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { useMotionPreset } from "../../providers/useMotionPreset";
+import { useMotionPreset, useStaticReducedMotion } from "../../providers/useMotionPreset";
 import { Lock } from "lucide-react";
 import { cn } from "../../utils/class-composer";
 import { DisabledTooltip } from "../DisabledTooltip/DisabledTooltip";
@@ -119,6 +119,7 @@ export const Select = forwardRef<HTMLDivElement, SelectProps>(
     const listRef = useRef<HTMLDivElement>(null);
     const motionPreset = useMotionPreset();
     const shouldReduceMotion = motionPreset.reduced;
+    const useStatic = useStaticReducedMotion(shouldReduceMotion);
 
     const comboboxItems = useMemo(
       () =>
@@ -229,7 +230,7 @@ export const Select = forwardRef<HTMLDivElement, SelectProps>(
       </div>
     ));
 
-    const listboxPortal = shouldReduceMotion ? (
+    const listboxPortal = useStatic ? (
       open ? (
         <div
           ref={listRef}
@@ -252,9 +253,9 @@ export const Select = forwardRef<HTMLDivElement, SelectProps>(
             role="listbox"
             aria-label={label ?? ariaLabel}
             aria-labelledby={label ? undefined : ariaLabelledBy}
-            initial={{ opacity: 0, scaleY: 0.95, y: -4 }}
+            initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scaleY: 0.95, y: -4 }}
             animate={{ opacity: 1, scaleY: 1, y: 0 }}
-            exit={{ opacity: 0, scaleY: 0.95, y: -4 }}
+            exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scaleY: 0.95, y: -4 }}
             transition={motionPreset.springGentle}
           >
             {optionNodes}
@@ -299,7 +300,7 @@ export const Select = forwardRef<HTMLDivElement, SelectProps>(
             {disabled && disabledReason && (
               <Lock size={12} aria-hidden className={styles.lockIcon} />
             )}
-            {shouldReduceMotion ? (
+            {useStatic ? (
               <svg
                 className={styles.chevron}
                 width="12"

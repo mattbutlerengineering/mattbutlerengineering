@@ -1,6 +1,6 @@
 import { forwardRef, useId, useRef, type InputHTMLAttributes } from "react";
 import { motion } from "framer-motion";
-import { useMotionPreset } from "../../providers/useMotionPreset";
+import { useMotionPreset, useStaticReducedMotion } from "../../providers/useMotionPreset";
 import { Lock } from "lucide-react";
 import { cn } from "../../utils/class-composer";
 import { useDirection } from "../../hooks/useDirection";
@@ -31,6 +31,7 @@ export const Toggle = forwardRef<HTMLInputElement, ToggleProps>(
     const autoId = useId();
     const id = props.id ?? autoId;
     const motionPreset = useMotionPreset();
+    const useStatic = useStaticReducedMotion(motionPreset.reduced);
     const wrapperRef = useRef<HTMLDivElement>(null);
     const dir = useDirection(wrapperRef);
 
@@ -61,7 +62,7 @@ export const Toggle = forwardRef<HTMLInputElement, ToggleProps>(
             data-checked={checked ?? false}
             aria-hidden="true"
           >
-            {motionPreset.reduced ? (
+            {useStatic ? (
               <div
                 className={styles.knob}
                 style={

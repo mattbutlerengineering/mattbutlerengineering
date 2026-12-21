@@ -10,7 +10,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { useMotionPreset } from "../../providers/useMotionPreset";
+import { useMotionPreset, useStaticReducedMotion } from "../../providers/useMotionPreset";
 import { useReturnFocus } from "../../hooks/useReturnFocus";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
 import { useEscapeKey } from "../../hooks/useEscapeKey";
@@ -84,6 +84,7 @@ export const Dialog = forwardRef<HTMLDivElement, DialogProps>(
     const { messages } = useRialtoLocale();
     const motionPreset = useMotionPreset();
     const shouldReduceMotion = motionPreset.reduced;
+    const useStatic = useStaticReducedMotion(shouldReduceMotion);
     const panelRef = useRef<HTMLDivElement>(null);
     const bodyRef = useRef<HTMLDivElement>(null);
     const titleId = useId();
@@ -176,7 +177,7 @@ export const Dialog = forwardRef<HTMLDivElement, DialogProps>(
       </>
     );
 
-    const dialog = shouldReduceMotion ? (
+    const dialog = useStatic ? (
       open ? (
         <div
           ref={attachLayer}
@@ -228,9 +229,9 @@ export const Dialog = forwardRef<HTMLDivElement, DialogProps>(
               aria-label={title ? undefined : messages.dialog}
               aria-describedby={description ? descriptionId : undefined}
               transition={motionPreset.springGentle}
-              initial={{ opacity: 0, y: 12, scale: 0.97 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 8, scale: 0.98 }}
+              initial={shouldReduceMotion ? undefined : { opacity: 0, y: 12, scale: 0.97 }}
+              animate={shouldReduceMotion ? undefined : { opacity: 1, y: 0, scale: 1 }}
+              exit={shouldReduceMotion ? undefined : { opacity: 0, y: 8, scale: 0.98 }}
             >
               {panelContent}
             </motion.div>

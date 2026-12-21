@@ -24,7 +24,7 @@
  * consumers, dressed as a feature.
  */
 
-import { useContext, useMemo } from "react";
+import { useContext, useMemo, useState } from "react";
 import { useDeviceContext } from "./useDeviceContext";
 import { UIEnvironmentContext } from "./useUIEnvironment";
 import { boop, precision, spring, springGentle, springTilt } from "../tokens/motion";
@@ -149,4 +149,17 @@ export function useMotionPreset(): MotionPreset {
     if (device.reducedMotion) return REDUCED_PRESET;
     return vibe === "game" ? GAME_PRESET : STANDARD_PRESET;
   }, [device.reducedMotion, vibe]);
+}
+
+/**
+ * True only when reduced motion was already active on initial mount AND is
+ * still active now. Components using a plain-element fast path gate on this
+ * instead of `motionPreset.reduced` directly so toggling `prefers-reduced-motion`
+ * mid-mount (e.g. Playwright's `page.emulateMedia` after navigation) never
+ * swaps a live `<motion.*>` element for a plain DOM element and unmounts its
+ * subtree. The `<motion.*>` path still receives `INSTANT` (`{ duration: 0 }`).
+ */
+export function useStaticReducedMotion(reduced: boolean): boolean {
+  const [mountedReduced] = useState(reduced);
+  return mountedReduced && reduced;
 }

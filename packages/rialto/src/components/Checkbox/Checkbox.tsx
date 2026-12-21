@@ -1,6 +1,6 @@
 import { Children, forwardRef, isValidElement, useId, useState, type ReactNode } from "react";
 import { motion } from "framer-motion";
-import { useMotionPreset } from "../../providers/useMotionPreset";
+import { useMotionPreset, useStaticReducedMotion } from "../../providers/useMotionPreset";
 import { CircleAlert, Lock } from "lucide-react";
 import { cn } from "../../utils/class-composer";
 import { DisabledTooltip } from "../DisabledTooltip/DisabledTooltip";
@@ -68,6 +68,7 @@ export const Checkbox = forwardRef<HTMLDivElement, CheckboxProps>(
       .filter(Boolean)
       .join(" ");
     const motionPreset = useMotionPreset();
+    const useStatic = useStaticReducedMotion(motionPreset.reduced);
     const [uncontrolledChecked, setUncontrolledChecked] = useState(defaultChecked);
     const isControlled = checkedProp !== undefined;
     const checked = isControlled ? checkedProp : uncontrolledChecked;
@@ -101,7 +102,7 @@ export const Checkbox = forwardRef<HTMLDivElement, CheckboxProps>(
               }}
             />
             <span className={styles.box}>
-              {motionPreset.reduced ? (
+              {useStatic ? (
                 <span
                   className={styles.check}
                   style={
@@ -251,6 +252,7 @@ export const Radio = forwardRef<HTMLDivElement, RadioProps>(
     const id = useId();
     const descId = useId();
     const motionPreset = useMotionPreset();
+    const useStatic = useStaticReducedMotion(motionPreset.reduced);
 
     return (
       <DisabledTooltip disabled={disabled} disabledReason={disabledReason}>
@@ -272,7 +274,7 @@ export const Radio = forwardRef<HTMLDivElement, RadioProps>(
               aria-describedby={description ? descId : undefined}
               onChange={() => onCheckedChange?.(value)}
             />
-            {motionPreset.reduced ? (
+            {useStatic ? (
               <span className={styles.circle}>
                 <span
                   className={styles.dot}

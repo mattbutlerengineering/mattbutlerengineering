@@ -1,6 +1,6 @@
 import { forwardRef, useState, type MouseEvent, type ReactNode } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { useMotionPreset } from "../../providers/useMotionPreset";
+import { useMotionPreset, useStaticReducedMotion } from "../../providers/useMotionPreset";
 import { cn } from "../../utils/class-composer";
 import { focusAfterRemoval } from "../../utils/focus-after-removal";
 import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
@@ -109,6 +109,7 @@ export const Alert = forwardRef<HTMLDivElement, AlertProps>(
     const { messages } = useRialtoLocale();
     const [visible, setVisible] = useState(true);
     const { precision, reduced: shouldReduceMotion } = useMotionPreset();
+    const useStatic = useStaticReducedMotion(shouldReduceMotion);
     // An error demands the reader's acknowledgement or a fix — letting it be
     // dismissed away loses that signal, so the variant wins over the prop.
     const canDismiss = dismissible && variant !== "error";
@@ -155,7 +156,7 @@ export const Alert = forwardRef<HTMLDivElement, AlertProps>(
       </>
     );
 
-    if (shouldReduceMotion) {
+    if (useStatic) {
       return visible ? (
         <div ref={ref} className={cn(styles.alert, styles[variant], className)} role={role}>
           {alertContent}
@@ -170,9 +171,9 @@ export const Alert = forwardRef<HTMLDivElement, AlertProps>(
             ref={ref}
             className={cn(styles.alert, styles[variant], className)}
             role={role}
-            initial={{ opacity: 0, y: -8 }}
+            initial={shouldReduceMotion ? undefined : { opacity: 0, y: -8 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
+            exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -8 }}
             transition={precision}
           >
             {alertContent}

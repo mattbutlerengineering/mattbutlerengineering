@@ -9,7 +9,7 @@ import React, {
   type ReactNode,
 } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { useMotionPreset } from "../../providers/useMotionPreset";
+import { useMotionPreset, useStaticReducedMotion } from "../../providers/useMotionPreset";
 import { useDirection } from "../../hooks/useDirection";
 import { useReturnFocus } from "../../hooks/useReturnFocus";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
@@ -102,6 +102,7 @@ export const Drawer = forwardRef<HTMLDivElement, DrawerProps>(function Drawer(
   const { messages } = useRialtoLocale();
   const motionPreset = useMotionPreset();
   const shouldReduceMotion = motionPreset.reduced;
+  const useStatic = useStaticReducedMotion(shouldReduceMotion);
   const anchorRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const dir = useDirection(anchorRef);
@@ -259,7 +260,7 @@ export const Drawer = forwardRef<HTMLDivElement, DrawerProps>(function Drawer(
     <>
       {/* Hidden anchor for direction detection (always in DOM) */}
       <div ref={anchorRef} style={{ display: "none" }} />
-      {shouldReduceMotion ? (
+      {useStatic ? (
         open ? (
           <>
             <div role="presentation" className={styles.overlay} onClick={dismissDrawer} />
@@ -306,9 +307,9 @@ export const Drawer = forwardRef<HTMLDivElement, DrawerProps>(function Drawer(
                 aria-labelledby={title ? titleId : undefined}
                 aria-label={title ? undefined : messages.drawer}
                 aria-describedby={description ? descriptionId : undefined}
-                initial={slideHidden}
-                animate={slideOpen[side]}
-                exit={slideHidden}
+                initial={shouldReduceMotion ? {} : slideHidden}
+                animate={shouldReduceMotion ? {} : slideOpen[side]}
+                exit={shouldReduceMotion ? {} : slideHidden}
                 transition={motionPreset.spring}
               >
                 {panelBody}

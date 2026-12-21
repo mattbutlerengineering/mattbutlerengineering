@@ -1,6 +1,6 @@
 import { forwardRef, type ButtonHTMLAttributes } from "react";
 import { motion, type HTMLMotionProps } from "framer-motion";
-import { useMotionPreset } from "../../providers/useMotionPreset";
+import { useMotionPreset, useStaticReducedMotion } from "../../providers/useMotionPreset";
 import { Loader2 } from "lucide-react";
 import { cn, variantClass } from "../../utils/class-composer";
 import styles from "./Button.module.css";
@@ -55,6 +55,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
   ) => {
     const motionPreset = useMotionPreset();
     const shouldReduceMotion = motionPreset.reduced;
+    const useStatic = useStaticReducedMotion(shouldReduceMotion);
 
     const classes = cn(
       styles.button,
@@ -82,7 +83,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
       </>
     );
 
-    if (shouldReduceMotion) {
+    if (useStatic) {
       return (
         <button
           ref={ref}
@@ -106,7 +107,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         disabled={isDisabled}
         aria-busy={isLoading || undefined}
         onClick={onClick}
-        whileTap={isDisabled || isAriaDisabled ? undefined : "pressed"}
+        whileTap={isDisabled || isAriaDisabled || shouldReduceMotion ? undefined : "pressed"}
         variants={{
           pressed: {
             scale: 0.975,
