@@ -115,6 +115,9 @@ export const FAMILIES = [
         ? { command: this.command, outputs: this.outputs }
         : null;
     },
+    affects(path) {
+      return Boolean(this.changedBy(path)) || RIALTO_FIGMA_TOKEN_INPUTS.has(path);
+    },
   },
   {
     id: "dep-graph-md",
@@ -127,11 +130,7 @@ export const FAMILIES = [
         : null;
     },
     affects(path) {
-      return (
-        isDependencyManifestChange(path) ||
-        path === "scripts/generate-dep-graph.js" ||
-        path === "scripts/dep-graph-discovery.mjs"
-      );
+      return isDependencyManifestChange(path) || isDepGraphScriptInput(path);
     },
   },
   {
@@ -145,11 +144,7 @@ export const FAMILIES = [
         : null;
     },
     affects(path) {
-      return (
-        isDependencyManifestChange(path) ||
-        path === "scripts/generate-dep-graph.mjs" ||
-        path === "scripts/dep-graph-discovery.mjs"
-      );
+      return isDependencyManifestChange(path) || isDepGraphScriptInput(path);
     },
   },
   {
@@ -297,6 +292,16 @@ export function artifactPaths() {
 // ---------------------------------------------------------------------------
 
 const DEP_MANIFEST_RE = /(^|\/)(package\.json|pnpm-workspace\.yaml|pnpm-lock\.yaml)$/;
+const DEP_GRAPH_EXCLUDED_DIRS = new Set(["node_modules", "__tests__", "generated"]);
+/** Non-color token sources read directly by packages/rialto/scripts/generate-figma-tokens.ts. */
+const RIALTO_FIGMA_TOKEN_INPUTS = new Set([
+  "packages/rialto/src/tokens/typography.json",
+  "packages/rialto/src/tokens/spacing.json",
+  "packages/rialto/src/tokens/radius.css",
+  "packages/rialto/src/tokens/shadows.css",
+  "packages/rialto/src/providers/vibes.ts",
+]);
+
 /** True when `path` matches a REGEN_SOURCE_EXCLUDES pattern (test/dist/generated/etc). */
 function isRegenExcluded(path) {
   return REGEN_SOURCE_EXCLUDES.some((re) => re.test(path));
@@ -305,6 +310,16 @@ function isRegenExcluded(path) {
 /** True when `path` is a dependency manifest that can change the dep graph. */
 function isDependencyManifestChange(path) {
   return DEP_MANIFEST_RE.test(path) && !isRegenExcluded(path);
+}
+
+/** Matches .js and .mjs files anywhere under scripts/ (plus zone-vocabulary.mjs), excluding node_modules, __tests__, and generated dirs. */
+function isDepGraphScriptInput(path) {
+  if (path === "scripts/zone-vocabulary.mjs") return true;
+  if (!path.startsWith("scripts/") || !/\.(?:js|mjs)$/.test(path)) return false;
+  return !path
+    .split("/")
+    .slice(1, -1)
+    .some((dir) => DEP_GRAPH_EXCLUDED_DIRS.has(dir));
 }
 
 /**
@@ -323,8 +338,12 @@ function isDependencyManifestChange(path) {
  * @param {Array<{id: string, label: string, changedBy?: (path: string) => {command: string, outputs: string[]} | null}>} [families]
  * @returns {Array<{id: string, label: string, command: string, outputs: string[]}>}
  */
+/** Editing the regen machinery itself invalidates every family. */
+const REGEN_META_FILES = new Set(["scripts/regen.mjs", "scripts/regen-manifest.mjs"]);
+
 /**
- * Returns the subset of manifest families whose inputs intersect `changedFiles`,
+ * Returns the subset of manifest families whose inputs (or committed outputs,
+ * so hand-edited generated files are caught) intersect `changedFiles`,
  * preserving manifest order and deduplicating by family id.
  *
  * @param {readonly string[]} changedFiles
@@ -332,16 +351,19 @@ function isDependencyManifestChange(path) {
  */
 export function affectedFamilies(changedFiles, families = FAMILIES) {
   if (!changedFiles || changedFiles.length === 0) return [];
+  if (changedFiles.some((file) => REGEN_META_FILES.has(file))) {
+    return [...families];
+  }
   const matched = [];
   for (const family of families) {
+    const outputSet = new Set(family.outputs ?? []);
     const predicate =
       typeof family.affects === "function"
         ? (p) => family.affects(p)
         : typeof family.changedBy === "function"
           ? (p) => Boolean(family.changedBy(p))
           : null;
-    if (!predicate) continue;
-    if (changedFiles.some((file) => predicate(file))) {
+    if (changedFiles.some((file) => outputSet.has(file) || (predicate ? predicate(file) : false))) {
       matched.push(family);
     }
   }
