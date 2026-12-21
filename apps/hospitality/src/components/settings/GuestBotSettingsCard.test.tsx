@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({
   selectedVenue: {
     id: "v-1",
     name: "The Oak Table",
-    settings: { maxPartySize: 8, guestBotEnabled: false },
+    settings: { maxPartySize: 8, guestBotEnabled: false } as Record<string, unknown> | undefined,
   },
 }));
 
@@ -56,7 +56,7 @@ describe("GuestBotSettingsCard (#12949)", () => {
     expect(container.firstChild).toBeNull();
   });
 
-  it("toggles guestBotEnabled while preserving sibling venue settings", async () => {
+  it("sends top-level guestBotEnabled without spreading full settings (#12949)", async () => {
     const user = userEvent.setup();
     render(<GuestBotSettingsCard />);
 
@@ -68,14 +68,64 @@ describe("GuestBotSettingsCard (#12949)", () => {
     await waitFor(() => {
       expect(mocks.mutateAsync).toHaveBeenCalledWith({
         venueId: "v-1",
-        data: {
-          settings: {
-            maxPartySize: 8,
-            guestBotEnabled: true,
-          },
-        },
+        data: { guestBotEnabled: true },
       });
     });
     expect(mocks.toast).toHaveBeenCalled();
+  });
+
+  it("can disable guestBotEnabled when already enabled", async () => {
+    const user = userEvent.setup();
+    mocks.selectedVenue = {
+      id: "v-1",
+      name: "The Oak Table",
+      settings: { maxPartySize: 8, guestBotEnabled: true },
+    };
+    render(<GuestBotSettingsCard />);
+
+    const toggle = screen.getByRole("switch", { name: "Enable Guest Concierge" });
+    expect(toggle).toBeChecked();
+    await user.click(toggle);
+
+    await waitFor(() => {
+      expect(mocks.mutateAsync).toHaveBeenCalledWith({
+        venueId: "v-1",
+        data: { guestBotEnabled: false },
+      });
+    });
+  });
+
+  it("handles legacy venues with settings: undefined", async () => {
+    const user = userEvent.setup();
+    mocks.selectedVenue = {
+      id: "v-1",
+      name: "The Oak Table",
+      settings: undefined,
+    };
+    render(<GuestBotSettingsCard />);
+
+    const toggle = screen.getByRole("switch", { name: "Enable Guest Concierge" });
+    expect(toggle).not.toBeChecked();
+    await user.click(toggle);
+
+    await waitFor(() => {
+      expect(mocks.mutateAsync).toHaveBeenCalledWith({
+        venueId: "v-1",
+        data: { guestBotEnabled: true },
+      });
+    });
+  });
+
+  it("shows an error alert when saving fails", async () => {
+    const user = userEvent.setup();
+    mocks.mutateAsync.mockRejectedValueOnce(new Error("network failure"));
+    render(<GuestBotSettingsCard />);
+
+    await user.click(screen.getByRole("switch", { name: "Enable Guest Concierge" }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("alert")).toBeInTheDocument();
+    });
+    expect(mocks.toast).not.toHaveBeenCalled();
   });
 });

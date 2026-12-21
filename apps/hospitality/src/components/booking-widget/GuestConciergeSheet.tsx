@@ -111,6 +111,7 @@ export function GuestConciergeSheet({
               aria-label={t("guestBot.placeholder")}
               placeholder={t("guestBot.placeholder")}
               value={input}
+              maxLength={500}
               onChange={(event) => setInput(event.target.value)}
               disabled={loading}
             />

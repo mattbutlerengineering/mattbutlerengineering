@@ -17,16 +17,17 @@ export interface BookingPrefill {
   readonly tableId?: string | null;
 }
 
-function readBookingPrefill(searchParams: URLSearchParams): BookingPrefill | null {
+export function readBookingPrefill(searchParams: URLSearchParams): BookingPrefill | null {
   const date = searchParams.get("date");
   if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
   const party = Number(searchParams.get("partySize"));
+  const sectionId = searchParams.get("sectionId");
   return {
     key: `${date}:${party || 2}`,
     date,
     partySize: Number.isInteger(party) && party >= 1 ? party : 2,
     timeSlot: searchParams.get("timeSlot") ?? undefined,
-    sectionId: searchParams.get("sectionId"),
+    ...(sectionId !== null ? { sectionId } : {}),
   };
 }
 

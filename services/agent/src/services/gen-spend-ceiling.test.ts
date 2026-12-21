@@ -185,7 +185,7 @@ describe("guest venue spend cap (#12949)", () => {
     expect(eStrings.join("?")).toContain("guest_venue");
   });
 
-  it("latches isSpendTrackingDegraded after repeated guest spend write failures and heals on success", async () => {
+  it("records guest bot spend into both global and guest_venue windows, latches degraded on failures, and heals on success", async () => {
     const log = { error: vi.fn() };
     prismaMock.$executeRaw.mockRejectedValue(new Error("db down"));
     for (let i = 0; i < GEN_WRITE_FAILURE_LIMIT; i++) {
@@ -193,9 +193,16 @@ describe("guest venue spend cap (#12949)", () => {
     }
     expect(isSpendTrackingDegraded(1_000_000)).toBe(true);
 
-    prismaMock.$executeRaw.mockResolvedValueOnce(1);
+    prismaMock.$executeRaw.mockClear();
+    prismaMock.$executeRaw.mockResolvedValue(1);
     await trackGenGuestVenueSpend("venue-1", 1_000, log);
     expect(isSpendTrackingDegraded(1_000_001)).toBe(false);
+    expect(prismaMock.$executeRaw).toHaveBeenCalledTimes(2);
+    const sqls = prismaMock.$executeRaw.mock.calls.map((c) =>
+      (c[0] as TemplateStringsArray).join("?")
+    );
+    expect(sqls.some((s) => s.includes("gen_spend_windows"))).toBe(true);
+    expect(sqls.some((s) => s.includes("guest_venue"))).toBe(true);
   });
 });
 

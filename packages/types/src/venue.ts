@@ -184,6 +184,8 @@ export interface UpdateVenueRequest {
   guestTableChoice?: boolean;
   /** Safe top-level toggle merged into `settings.autoWinBackEnabled` without clobbering sibling settings (#12879). */
   autoWinBackEnabled?: boolean;
+  /** Safe top-level toggle merged into `settings.guestBotEnabled` without clobbering sibling settings (#12949). */
+  guestBotEnabled?: boolean;
   depositEnabled?: boolean;
   depositType?: DepositType | null;
   depositAmountCents?: number | null;

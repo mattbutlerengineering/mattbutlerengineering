@@ -193,6 +193,7 @@ export async function trackGenGuestVenueSpend(
   log: Pick<FastifyBaseLogger, "error">
 ): Promise<void> {
   try {
+    await recordGenSpend(costMicroUsd);
     await recordGenGuestVenueSpend(venueId, costMicroUsd);
     consecutiveWriteFailures = 0;
     lastProbeAt = 0;

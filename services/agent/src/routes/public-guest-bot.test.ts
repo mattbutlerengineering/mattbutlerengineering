@@ -7,6 +7,8 @@ import { createMemoryVenueKnowledgeRepository } from "../services/venue-knowledg
 import { registerSchemas } from "../schemas/index.js";
 
 const spendMocks = vi.hoisted(() => ({
+  getGenSpendToday: vi.fn(),
+  getGenDailyCeilingUsd: vi.fn(),
   getGenGuestVenueSpendToday: vi.fn(),
   getGenGuestVenueDailyCeilingUsd: vi.fn(),
   trackGenGuestVenueSpend: vi.fn(),
@@ -17,6 +19,8 @@ vi.mock("../services/gen-spend-ceiling.js", async (importOriginal) => {
   const actual = await importOriginal<typeof SpendCeiling>();
   return {
     ...actual,
+    getGenSpendToday: spendMocks.getGenSpendToday,
+    getGenDailyCeilingUsd: spendMocks.getGenDailyCeilingUsd,
     getGenGuestVenueSpendToday: spendMocks.getGenGuestVenueSpendToday,
     getGenGuestVenueDailyCeilingUsd: spendMocks.getGenGuestVenueDailyCeilingUsd,
     trackGenGuestVenueSpend: spendMocks.trackGenGuestVenueSpend,
@@ -26,6 +30,7 @@ vi.mock("../services/gen-spend-ceiling.js", async (importOriginal) => {
 
 import {
   publicGuestBotRoutes,
+  clearPublicGuestBotCacheForTests,
   PUBLIC_GUEST_BOT_MAX_OUTPUT_TOKENS,
   PUBLIC_GUEST_BOT_MAX_STEPS,
   PUBLIC_GUEST_BOT_RATE_LIMIT,
@@ -151,6 +156,9 @@ describe("POST /api/gen/public/venues/:slug/bot (#12949)", () => {
 
   beforeEach(async () => {
     vi.clearAllMocks();
+    clearPublicGuestBotCacheForTests();
+    spendMocks.getGenDailyCeilingUsd.mockReturnValue(0.5);
+    spendMocks.getGenSpendToday.mockResolvedValue({ generations: 0, costMicroUsd: 0 });
     spendMocks.getGenGuestVenueDailyCeilingUsd.mockReturnValue(0.15);
     spendMocks.getGenGuestVenueSpendToday.mockResolvedValue({ generations: 0, costMicroUsd: 0 });
     spendMocks.trackGenGuestVenueSpend.mockResolvedValue(undefined);
@@ -259,20 +267,33 @@ describe("POST /api/gen/public/venues/:slug/bot (#12949)", () => {
     expect(blocked.headers["retry-after"]).toBeDefined();
   });
 
-  it("accepts multi-turn assistant replies over 500 chars while capping user messages at 500", async () => {
-    const longAssistantReply = "a".repeat(1200);
+  it("accepts multi-turn assistant replies up to 1000 chars while capping user messages at 500", async () => {
+    const okAssistantReply = "a".repeat(1000);
     const ok = await app.inject({
       method: "POST",
       url: BOT_URL("the-oak"),
       payload: {
         messages: [
           { role: "user", content: "Tell me about dinner." },
-          { role: "assistant", content: longAssistantReply },
+          { role: "assistant", content: okAssistantReply },
           { role: "user", content: "Any patio openings?" },
         ],
       },
     });
     expect(ok.statusCode).toBe(200);
+
+    const tooLongAssistant = await app.inject({
+      method: "POST",
+      url: BOT_URL("the-oak"),
+      payload: {
+        messages: [
+          { role: "user", content: "Tell me about dinner." },
+          { role: "assistant", content: "a".repeat(1001) },
+          { role: "user", content: "Any patio openings?" },
+        ],
+      },
+    });
+    expect(tooLongAssistant.statusCode).toBe(400);
 
     const tooLongUser = await app.inject({
       method: "POST",
@@ -322,6 +343,8 @@ describe("POST /api/gen/public/venues/:slug/bot (#12949)", () => {
       expect(kText).not.toContain("SECRET-STAFF-NOTE-DO-NOT-LEAK");
       expect(kText).not.toContain("john.doe@example.com");
       expect(kText).not.toContain("555-0199");
+      expect(kText).not.toContain("venueId");
+      expect(kText).not.toContain("venue-1");
       expect(kText).toContain("mbe-data-");
 
       const availRes = await tools.check_public_availability!.execute({
@@ -407,11 +430,369 @@ describe("POST /api/gen/public/venues/:slug/bot (#12949)", () => {
   });
 
   it("rejects malformed slugs with 400", async () => {
+    for (const bad of ["bad_slug!", "-leading", "trailing-", "double--dash"]) {
+      const res = await app.inject({
+        method: "POST",
+        url: BOT_URL(bad),
+        payload: { messages: [{ role: "user", content: "Hi" }] },
+      });
+      expect(res.statusCode).toBe(400);
+    }
+  });
+
+  it("enforces the global GEN_DAILY_CEILING_USD before invoking the model", async () => {
+    spendMocks.getGenDailyCeilingUsd.mockReturnValueOnce(0.5);
+    spendMocks.getGenSpendToday.mockResolvedValueOnce({
+      generations: 200,
+      costMicroUsd: 500_000,
+    });
+
     const res = await app.inject({
       method: "POST",
-      url: BOT_URL("bad_slug!"),
-      payload: { messages: [{ role: "user", content: "Hi" }] },
+      url: BOT_URL("the-oak"),
+      payload: { messages: [{ role: "user", content: "Open tonight?" }] },
     });
-    expect(res.statusCode).toBe(400);
+
+    expect(res.statusCode).toBe(429);
+    expect(res.json().type).toBe("urn:mbe:problem:gen-spend-ceiling-reached");
+    expect(res.headers["retry-after"]).toBeDefined();
+    expect(generateTextFn).not.toHaveBeenCalled();
+  });
+
+  it("fails closed with 503 when the spend lookup throws", async () => {
+    spendMocks.getGenGuestVenueSpendToday.mockRejectedValueOnce(new Error("db unavailable"));
+
+    const res = await app.inject({
+      method: "POST",
+      url: BOT_URL("the-oak"),
+      payload: { messages: [{ role: "user", content: "Open tonight?" }] },
+    });
+
+    expect(res.statusCode).toBe(503);
+    expect(res.json().type).toBe("urn:mbe:problem:gen-spend-ceiling-unavailable");
+    expect(generateTextFn).not.toHaveBeenCalled();
+  });
+
+  it("returns RFC 7807 502 and tracks failed cost when LLM generation throws", async () => {
+    generateTextFn.mockRejectedValueOnce(new Error("provider timeout"));
+
+    const res = await app.inject({
+      method: "POST",
+      url: BOT_URL("the-oak"),
+      payload: { messages: [{ role: "user", content: "Open tonight?" }] },
+    });
+
+    expect(res.statusCode).toBe(502);
+    expect(res.json().status).toBe(502);
+    expect(spendMocks.trackGenGuestVenueSpend).toHaveBeenCalledWith(
+      "venue-1",
+      expect.any(Number),
+      expect.anything()
+    );
+  });
+
+  it("returns a structured tool error for invalid calendar dates like 2026-02-31", async () => {
+    const availSpy = vi.mocked(deps.fetchPublicAvailability!);
+    generateTextFn.mockImplementationOnce(async (args: Record<string, unknown>) => {
+      const tools = args.tools as Record<
+        string,
+        { execute: (input: Record<string, unknown>) => Promise<unknown> }
+      >;
+      const res = await tools.check_public_availability!.execute({
+        date: "2026-02-31",
+        partySize: 2,
+      });
+      expect(String(res)).toContain("Invalid calendar date");
+      return {
+        text: "Please pick a valid calendar date.",
+        usage: { inputTokens: 100, outputTokens: 20 },
+        providerMetadata: {},
+      };
+    });
+
+    const res = await app.inject({
+      method: "POST",
+      url: BOT_URL("the-oak"),
+      payload: { messages: [{ role: "user", content: "Tables on Feb 31?" }] },
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(availSpy).not.toHaveBeenCalled();
+  });
+
+  it("adds allergen disclaimer for multilingual and expanded dietary keywords and filters unavailable slots", async () => {
+    const queries = [
+      "Tienen pasta sin gluten?",
+      "Avez-vous des plats sans gluten?",
+      "Does the sauce have peanut?",
+      "Any wheat or milk in this?",
+    ];
+    for (const q of queries) {
+      const res = await app.inject({
+        method: "POST",
+        url: BOT_URL("the-oak"),
+        payload: { messages: [{ role: "user", content: q }] },
+      });
+      expect(res.statusCode).toBe(200);
+      expect(res.json().allergenDisclaimer).toBe(PUBLIC_GUEST_BOT_ALLERGEN_DISCLAIMER);
+    }
+
+    vi.mocked(deps.fetchPublicAvailability!).mockResolvedValueOnce({
+      slots: [
+        { time: "2026-12-25T18:00:00", available: false },
+        { time: "2026-12-25T20:00:00", available: true },
+      ],
+    });
+    generateTextFn.mockImplementationOnce(async (args: Record<string, unknown>) => {
+      const tools = args.tools as Record<
+        string,
+        { execute: (input: Record<string, unknown>) => Promise<unknown> }
+      >;
+      const availText = String(
+        await tools.check_public_availability!.execute({ date: "2026-12-25", partySize: 2 })
+      );
+      expect(availText).not.toContain("18:00:00");
+      expect(availText).toContain("20:00:00");
+      expect(String(args.system)).toContain("prior assistant messages");
+      return {
+        text: "We have an opening at 8:00 PM.",
+        usage: { inputTokens: 100, outputTokens: 20 },
+        providerMetadata: {},
+      };
+    });
+
+    const filteredRes = await app.inject({
+      method: "POST",
+      url: BOT_URL("the-oak"),
+      payload: { messages: [{ role: "user", content: "Open on Dec 25?" }] },
+    });
+    expect(filteredRes.statusCode).toBe(200);
+    expect(filteredRes.json().slotChips).toHaveLength(1);
+    expect(filteredRes.json().slotChips[0].timeSlot).toBe("2026-12-25T20:00:00");
+  });
+
+  it("caps serialized menu payload size in list_public_menus", async () => {
+    const hugeItems = Array.from({ length: 40 }, (_, i) => ({
+      id: `i-${i}`,
+      name: `Dish ${i}`,
+      description: "d".repeat(400),
+      priceCents: 1000 + i,
+      status: "AVAILABLE" as const,
+      displayOrder: i,
+    }));
+    vi.mocked(deps.fetchPublicMenus!).mockResolvedValueOnce([
+      {
+        id: "menu-big",
+        name: "Big Menu",
+        slug: "big",
+        description: null,
+        displayOrder: 0,
+        currencyCode: "USD",
+        sections: [{ id: "s-big", name: "All", displayOrder: 0, items: hugeItems }],
+      },
+    ]);
+
+    generateTextFn.mockImplementationOnce(async (args: Record<string, unknown>) => {
+      const tools = args.tools as Record<
+        string,
+        { execute: (input: Record<string, unknown>) => Promise<unknown> }
+      >;
+      const menuText = String(await tools.list_public_menus!.execute({}));
+      expect(menuText).not.toContain("d".repeat(250));
+      expect(menuText).not.toContain("Dish 35");
+      return {
+        text: "We have a large menu.",
+        usage: { inputTokens: 100, outputTokens: 20 },
+        providerMetadata: {},
+      };
+    });
+
+    const res = await app.inject({
+      method: "POST",
+      url: BOT_URL("the-oak"),
+      payload: { messages: [{ role: "user", content: "What's on the menu?" }] },
+    });
+    expect(res.statusCode).toBe(200);
+  });
+});
+
+describe("default upstream fetchers for publicGuestBotRoutes (#12949)", () => {
+  let app: FastifyInstance;
+  let fetchMock: ReturnType<typeof vi.fn<typeof fetch>>;
+  let generateTextFn: ReturnType<typeof vi.fn<PublicGuestBotGenerateFn>>;
+
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    clearPublicGuestBotCacheForTests();
+    spendMocks.getGenDailyCeilingUsd.mockReturnValue(0.5);
+    spendMocks.getGenSpendToday.mockResolvedValue({ generations: 0, costMicroUsd: 0 });
+    spendMocks.getGenGuestVenueDailyCeilingUsd.mockReturnValue(0.15);
+    spendMocks.getGenGuestVenueSpendToday.mockResolvedValue({ generations: 0, costMicroUsd: 0 });
+    spendMocks.trackGenGuestVenueSpend.mockResolvedValue(undefined);
+    spendMocks.isSpendTrackingDegraded.mockReturnValue(false);
+
+    fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+
+    generateTextFn = vi.fn<PublicGuestBotGenerateFn>(async () => ({
+      text: "Hello!",
+      usage: { inputTokens: 50, outputTokens: 10 },
+      providerMetadata: {},
+    }));
+
+    app = Fastify({ logger: false });
+    registerSchemas(app);
+    await app.register(rateLimit, { global: false });
+    await app.register(publicGuestBotRoutes, {
+      knowledgeRepository: createMemoryVenueKnowledgeRepository(),
+      generateTextFn,
+    });
+    await app.ready();
+  });
+
+  afterEach(async () => {
+    vi.unstubAllGlobals();
+    await app.close();
+  });
+
+  it("uses default fetchers, preserves closure/bookingPaused/offers/waitlistTimes, and caps menus at 3", async () => {
+    fetchMock.mockImplementation((input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes("/api/v1/venues/by-slug/")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              data: { id: "v-1", name: "Oak", slug: "oak", ianaTimezone: "America/New_York" },
+            }),
+            { status: 200 }
+          )
+        );
+      }
+      if (url.endsWith("/public/v1/venues/oak")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              data: {
+                name: "Oak",
+                slug: "oak",
+                ianaTimezone: "America/New_York",
+                currencyCode: "USD",
+                operatingHours: null,
+                settings: { guestBotEnabled: true },
+                deposit: {
+                  enabled: false,
+                  depositType: null,
+                  amountCents: null,
+                  freeCancellationHours: null,
+                  lateCancellationFeePercent: null,
+                  noShowFeePercent: null,
+                },
+              },
+            }),
+            { status: 200 }
+          )
+        );
+      }
+      if (url.includes("/availability?")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              data: [{ time: "2026-12-25T19:00:00", available: true }],
+              offers: [{ time: "2026-12-25T20:00:00", available: true }],
+              closure: { message: "Closed for holiday" },
+              bookingPaused: { reason: "Private event" },
+              waitlistTimes: [{ time: "2026-12-25T19:30:00" }],
+            }),
+            { status: 200 }
+          )
+        );
+      }
+      if (url.endsWith("/menus")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              data: [
+                { slug: "m1", name: "M1" },
+                { slug: "m2", name: "M2" },
+                { slug: "m3", name: "M3" },
+                { slug: "m4", name: "M4" },
+              ],
+            }),
+            { status: 200 }
+          )
+        );
+      }
+      if (url.includes("/menus/")) {
+        const slug = url.split("/menus/")[1];
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              data: {
+                id: slug,
+                name: slug?.toUpperCase(),
+                slug,
+                currencyCode: "USD",
+                sections: [],
+              },
+            }),
+            { status: 200 }
+          )
+        );
+      }
+      return Promise.resolve(new Response("not found", { status: 404 }));
+    });
+
+    generateTextFn.mockImplementationOnce(async (args: Record<string, unknown>) => {
+      const tools = args.tools as Record<
+        string,
+        { execute: (input: Record<string, unknown>) => Promise<unknown> }
+      >;
+      const availText = String(
+        await tools.check_public_availability!.execute({ date: "2026-12-25", partySize: 2 })
+      );
+      expect(availText).toContain("Closed for holiday");
+      expect(availText).toContain("Private event");
+      expect(availText).toContain("2026-12-25T20:00:00");
+      expect(availText).toContain("waitlistTimes");
+
+      const menusText = String(await tools.list_public_menus!.execute({}));
+      expect(menusText).toContain("M1");
+      expect(menusText).toContain("M3");
+      expect(menusText).not.toContain("M4");
+
+      return {
+        text: "We are closed for the holiday.",
+        usage: { inputTokens: 100, outputTokens: 20 },
+        providerMetadata: {},
+      };
+    });
+
+    const res = await app.inject({
+      method: "POST",
+      url: BOT_URL("oak"),
+      payload: { messages: [{ role: "user", content: "Availability and menus?" }] },
+    });
+    expect(res.statusCode).toBe(200);
+    // Repeated request within TTL hits in-memory cache rather than upstream fetch.
+    const callsAfterFirst = fetchMock.mock.calls.length;
+    const res2 = await app.inject({
+      method: "POST",
+      url: BOT_URL("oak"),
+      payload: { messages: [{ role: "user", content: "Hi again" }] },
+    });
+    expect(res2.statusCode).toBe(200);
+    expect(fetchMock.mock.calls.length).toBe(callsAfterFirst);
+  });
+
+  it("maps upstream 500 on venue/config lookup to RFC 7807 502", async () => {
+    fetchMock.mockResolvedValue(new Response("boom", { status: 500 }));
+
+    const res = await app.inject({
+      method: "POST",
+      url: BOT_URL("broken"),
+      payload: { messages: [{ role: "user", content: "Open?" }] },
+    });
+    expect(res.statusCode).toBe(502);
+    expect(res.json().status).toBe(502);
   });
 });

@@ -186,6 +186,7 @@ type BookingFlowAction =
   | { type: "GO_TO_TIME_SLOT"; depositRequired: boolean }
   | { type: "GO_TO_DATE_PARTY"; depositRequired: boolean }
   | { type: "SET_SLOTS"; listing: SlotListing }
+  | { type: "SELECT_SLOT"; slot: TimeSlot }
   | { type: "CLOSED_MID_BOOKING"; message: string }
   | { type: "CLOSED_DATES_REQUESTED" }
   | { type: "SET_CLOSED_DATES"; closures: Record<string, string>; through: string }
@@ -464,6 +465,9 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
         },
       };
     }
+
+    case "SELECT_SLOT":
+      return { ...state, data: { ...state.data, selectedSlot: action.slot } };
 
     case "CLOSED_DATES_REQUESTED":
       // A new (wider) window is loading: the weekly fallback covers it until it lands.
@@ -1210,7 +1214,12 @@ export function useBookingFlow({
   const appliedPrefillRef = useRef<string | null>(null);
   useEffect(() => {
     if (!prefill || appliedPrefillRef.current === prefill.key) return;
+    if (flowRef.current.data.isClaimedBackfillHold) return;
     appliedPrefillRef.current = prefill.key;
+    const holdId = flowRef.current.data.hold?.id;
+    if (holdId && !flowRef.current.data.isClaimedBackfillHold) {
+      void releaseHold(holdId);
+    }
     dispatch({ type: "SET_DATE", date: prefill.date });
     dispatch({ type: "SET_PARTY_SIZE", size: prefill.partySize });
     if (prefill.sectionId !== undefined) {
@@ -1246,12 +1255,26 @@ export function useBookingFlow({
             waitlistTimes: response.waitlistTimes,
           },
         });
+        if (prefill.timeSlot) {
+          const target = prefill.timeSlot;
+          const targetTime =
+            /T(\d{2}:\d{2})/.exec(target)?.[1] ?? (/^\d{2}:\d{2}$/.test(target) ? target : null);
+          const matched =
+            slots.find((slot) => slot.time === target) ??
+            (targetTime
+              ? slots.find((slot) => {
+                  const slotTime = /T(\d{2}:\d{2})/.exec(slot.time)?.[1] ?? slot.time.slice(0, 5);
+                  return slotTime === targetTime;
+                })
+              : undefined);
+          if (matched) dispatch({ type: "SELECT_SLOT", slot: matched });
+        }
       })
       .catch((err: unknown) => {
         if (slotsGenerationRef.current !== generation) return;
         dispatch({ type: "SET_SLOTS_ERROR", error: describeApiError(err, i18n.t).detail });
       });
-  }, [prefill, api, venueSlug, stripePublishableKey, i18n]);
+  }, [prefill, api, venueSlug, stripePublishableKey, releaseHold, i18n]);
 
   const goToDateParty = useCallback(() => {
     const holdId = flowState.data.hold?.id;

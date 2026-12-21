@@ -121,4 +121,83 @@ describe("GuestConciergeSheet (#12949)", () => {
     );
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
+
+  it("shows an error alert on network failure", async () => {
+    const user = userEvent.setup();
+    vi.mocked(globalThis.fetch).mockRejectedValueOnce(new TypeError("Failed to fetch"));
+
+    render(
+      <GuestConciergeSheet
+        venueSlug="the-oak"
+        venueName="The Oak Table"
+        apiBaseUrl=""
+        open
+        onClose={vi.fn()}
+      />
+    );
+
+    await user.type(screen.getByPlaceholderText("Ask about tables or menu…"), "Parking?");
+    await user.click(screen.getByRole("button", { name: "Ask" }));
+
+    await waitFor(() => {
+      expect(screen.getByText("Couldn't answer now.")).toBeInTheDocument();
+    });
+  });
+
+  it("guards blank submissions, sends expected body fields with maxLength=500, and caps history at 8 turns", async () => {
+    const user = userEvent.setup();
+    vi.mocked(globalThis.fetch).mockImplementation(
+      async () =>
+        new Response(
+          JSON.stringify({
+            reply: "Reply",
+            slotChips: [],
+            citations: [],
+            allergenDisclaimer: null,
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        )
+    );
+
+    render(
+      <GuestConciergeSheet
+        venueSlug="the-oak"
+        venueName="The Oak Table"
+        apiBaseUrl="https://api.example.com"
+        open
+        onClose={vi.fn()}
+        defaultDate="2026-12-25"
+        defaultPartySize={4}
+      />
+    );
+
+    const input = screen.getByPlaceholderText("Ask about tables or menu…");
+    expect(input).toHaveAttribute("maxlength", "500");
+
+    await user.type(input, "   ");
+    expect(screen.getByRole("button", { name: "Ask" })).toBeDisabled();
+    expect(globalThis.fetch).not.toHaveBeenCalled();
+
+    await user.clear(input);
+    for (let i = 1; i <= 5; i++) {
+      await user.type(input, `Q${i}`);
+      await user.click(screen.getByRole("button", { name: "Ask" }));
+      await waitFor(() => {
+        expect(globalThis.fetch).toHaveBeenCalledTimes(i);
+      });
+    }
+
+    const lastCall = vi.mocked(globalThis.fetch).mock.calls[4]!;
+    const body = JSON.parse(String((lastCall[1] as RequestInit).body)) as {
+      messages: Array<{ role: string; content: string }>;
+      locale: string;
+      date: string;
+      partySize: number;
+    };
+    expect(body.date).toBe("2026-12-25");
+    expect(body.partySize).toBe(4);
+    expect(typeof body.locale).toBe("string");
+    expect(body.messages).toHaveLength(8);
+    expect(body.messages[body.messages.length - 1]).toEqual({ role: "user", content: "Q5" });
+  });
 });

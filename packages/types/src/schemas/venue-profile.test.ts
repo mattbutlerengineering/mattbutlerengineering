@@ -255,6 +255,7 @@ describe("UpdateVenueBodySchema.settings.profile — the PATCH boundary", () => 
       "profile",
       "theme",
       "autoWinBackEnabled",
+      "guestBotEnabled",
       "experiences",
       "tonightNote",
     ]);

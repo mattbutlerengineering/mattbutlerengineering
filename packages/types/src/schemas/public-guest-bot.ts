@@ -27,7 +27,7 @@ export const PublicGuestBotMessageSchema = z.discriminatedUnion("role", [
   }),
   z.object({
     role: z.literal("assistant"),
-    content: z.string().trim().min(1).max(2500),
+    content: z.string().trim().min(1).max(1000),
   }),
 ]);
 

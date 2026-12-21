@@ -29,12 +29,7 @@ export function GuestBotSettingsCard() {
     try {
       await updateVenueMutation.mutateAsync({
         venueId: selectedVenueId,
-        data: {
-          settings: {
-            ...(selectedVenue?.settings ?? {}),
-            guestBotEnabled: next,
-          },
-        },
+        data: { guestBotEnabled: next },
       });
       toast({ title: t("settings.guestBot.saved"), variant: "success" });
     } catch (err) {
