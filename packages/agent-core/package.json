@@ -4,6 +4,16 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./gen-permissions": {
+      "types": "./src/gen-permissions.ts",
+      "production": "./dist/gen-permissions.js",
+      "default": "./dist/gen-permissions.js"
+    },
+    "./sanitize-output": {
+      "types": "./src/sanitize-output.ts",
+      "production": "./dist/sanitize-output.js",
+      "default": "./dist/sanitize-output.js"
+    },
     "./testing": {
       "types": "./src/testing/index.ts",
       "production": "./dist/testing/index.js",

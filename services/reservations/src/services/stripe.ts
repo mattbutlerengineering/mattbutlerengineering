@@ -1,4 +1,4 @@
-import Stripe from "stripe";
+import type Stripe from "stripe";
 
 /**
  * Typed wrapper for Stripe errors, enriched with `isRetriable` so callers can
@@ -119,19 +119,6 @@ export interface CustomerResult {
 }
 
 /**
- * Verifies a Stripe webhook's signature and returns the parsed event. Pure
- * local HMAC over the raw body — needs no API key or client, so it is not on
- * `PaymentsPort`. Throws on a missing or invalid signature.
- */
-export function verifyStripeWebhookSignature(
-  rawBody: Buffer,
-  signature: string,
-  webhookSecret: string
-): Stripe.Event {
-  return Stripe.webhooks.constructEvent(rawBody, signature, webhookSecret);
-}
-
-/**
  * Adapter around the Stripe SDK.
  * All Stripe API calls go through this class so tests can mock it cleanly.
  */
@@ -144,10 +131,25 @@ export function verifyStripeWebhookSignature(
 export type DepositRefundLeg = "refundPartial" | "closureRefund";
 
 export class StripeService {
-  private readonly stripe: Stripe;
+  private readonly apiKey: string;
+  private stripePromise: Promise<Stripe> | null = null;
 
   constructor(apiKey: string) {
-    this.stripe = new Stripe(apiKey);
+    this.apiKey = apiKey;
+  }
+
+  /**
+   * Lazily imports and constructs the Stripe SDK client on first payment call
+   * so building the Fastify app (or importing `StripeOperationError`) never
+   * loads the Stripe SDK eagerly.
+   */
+  private getClient(): Promise<Stripe> {
+    if (!this.stripePromise) {
+      this.stripePromise = import("stripe").then(({ default: StripeCtor }) => {
+        return new StripeCtor(this.apiKey);
+      });
+    }
+    return this.stripePromise;
   }
 
   /**
@@ -172,7 +174,8 @@ export class StripeService {
       params.customer = options.customerId;
     }
 
-    const intent = await this.stripe.paymentIntents.create(
+    const stripe = await this.getClient();
+    const intent = await stripe.paymentIntents.create(
       params,
       options.idempotencyKey ? { idempotencyKey: options.idempotencyKey } : undefined
     );
@@ -201,7 +204,8 @@ export class StripeService {
     };
 
     try {
-      const intent = await this.stripe.setupIntents.create(
+      const stripe = await this.getClient();
+      const intent = await stripe.setupIntents.create(
         params,
         options.idempotencyKey ? { idempotencyKey: options.idempotencyKey } : undefined
       );
@@ -230,7 +234,8 @@ export class StripeService {
     idempotencyKey?: string
   ): Promise<{ id: string; status: string }> {
     try {
-      const intent = await this.stripe.setupIntents.cancel(
+      const stripe = await this.getClient();
+      const intent = await stripe.setupIntents.cancel(
         setupIntentId,
         undefined,
         idempotencyKey ? { idempotencyKey } : undefined
@@ -262,7 +267,8 @@ export class StripeService {
     };
 
     try {
-      const intent = await this.stripe.paymentIntents.create(
+      const stripe = await this.getClient();
+      const intent = await stripe.paymentIntents.create(
         params,
         options.idempotencyKey ? { idempotencyKey: options.idempotencyKey } : undefined
       );
@@ -287,7 +293,8 @@ export class StripeService {
     idempotencyKey?: string
   ): Promise<{ id: string; status: string }> {
     try {
-      const intent = await this.stripe.paymentIntents.capture(
+      const stripe = await this.getClient();
+      const intent = await stripe.paymentIntents.capture(
         paymentIntentId,
         undefined,
         idempotencyKey ? { idempotencyKey } : undefined
@@ -308,7 +315,8 @@ export class StripeService {
     idempotencyKey?: string
   ): Promise<{ id: string; status: string }> {
     try {
-      const intent = await this.stripe.paymentIntents.cancel(
+      const stripe = await this.getClient();
+      const intent = await stripe.paymentIntents.cancel(
         paymentIntentId,
         undefined,
         idempotencyKey ? { idempotencyKey } : undefined
@@ -333,7 +341,8 @@ export class StripeService {
     leg: DepositRefundLeg = "refundPartial"
   ): Promise<{ id: string; status: string; amount: number }> {
     try {
-      const intent = await this.stripe.paymentIntents.retrieve(paymentIntentId);
+      const stripe = await this.getClient();
+      const intent = await stripe.paymentIntents.retrieve(paymentIntentId);
       const chargeId =
         typeof intent.latest_charge === "string"
           ? intent.latest_charge
@@ -345,7 +354,7 @@ export class StripeService {
         );
       }
 
-      const refund = await this.stripe.refunds.create(
+      const refund = await stripe.refunds.create(
         {
           charge: chargeId,
           amount: refundAmountCents,
@@ -372,7 +381,8 @@ export class StripeService {
    */
   async retrievePaymentIntent(paymentIntentId: string): Promise<{ id: string; status: string }> {
     try {
-      const intent = await this.stripe.paymentIntents.retrieve(paymentIntentId);
+      const stripe = await this.getClient();
+      const intent = await stripe.paymentIntents.retrieve(paymentIntentId);
       return { id: intent.id, status: intent.status };
     } catch (err) {
       wrapStripeError(err);
@@ -391,7 +401,8 @@ export class StripeService {
     paymentIntentId: string
   ): Promise<{ capturedCents: number; refundedCents: number }> {
     try {
-      const intent = await this.stripe.paymentIntents.retrieve(paymentIntentId, {
+      const stripe = await this.getClient();
+      const intent = await stripe.paymentIntents.retrieve(paymentIntentId, {
         expand: ["latest_charge"],
       });
       const charge = intent.latest_charge;
@@ -415,7 +426,8 @@ export class StripeService {
     leg: DepositRefundLeg
   ): Promise<number> {
     try {
-      const refunds = await this.stripe.refunds.list({
+      const stripe = await this.getClient();
+      const refunds = await stripe.refunds.list({
         payment_intent: paymentIntentId,
         limit: 100,
       });
@@ -456,7 +468,8 @@ export class StripeService {
     leg: DepositRefundLeg = "refundPartial"
   ): Promise<{ id: string; amount: number } | null> {
     try {
-      const refunds = await this.stripe.refunds.list({
+      const stripe = await this.getClient();
+      const refunds = await stripe.refunds.list({
         payment_intent: paymentIntentId,
         limit: 100,
       });
@@ -490,7 +503,8 @@ export class StripeService {
     }
 
     try {
-      const customer = await this.stripe.customers.create(
+      const stripe = await this.getClient();
+      const customer = await stripe.customers.create(
         params,
         options.idempotencyKey ? { idempotencyKey: options.idempotencyKey } : undefined
       );

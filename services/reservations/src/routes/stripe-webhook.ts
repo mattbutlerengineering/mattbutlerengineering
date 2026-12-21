@@ -1,7 +1,6 @@
 import type { FastifyPluginAsync } from "fastify";
 import type Stripe from "stripe";
 import { createProblemDetails } from "@mbe/types";
-import { verifyStripeWebhookSignature } from "../services/stripe.js";
 import type { DepositService } from "../services/deposit.js";
 import type { PaymentsPort } from "../transitions/ports.js";
 import type { DomainServices } from "../services/domain-services.js";
@@ -493,6 +492,8 @@ export const stripeWebhookRoutes: FastifyPluginAsync = async (fastify) => {
 
     let event: Stripe.Event;
     try {
+      const { verifyStripeWebhookSignature } =
+        await import("../services/stripe-webhook-signature.js");
       event = verifyStripeWebhookSignature(rawBody, signature, webhookSecret);
     } catch (err) {
       const message = err instanceof Error ? err.message : "Invalid webhook signature";

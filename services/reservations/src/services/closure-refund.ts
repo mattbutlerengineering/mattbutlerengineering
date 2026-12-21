@@ -1,5 +1,5 @@
 import type { ClosureRefundPayload, JobScheduler } from "../jobs/index.js";
-import { JOB_TYPES } from "../jobs/index.js";
+import { JOB_TYPES } from "../jobs/job-types.js";
 import type { PaymentsPort } from "../transitions/ports.js";
 import type { ClosureRefundStatus, Deposit } from "../generated/prisma/index.js";
 import {

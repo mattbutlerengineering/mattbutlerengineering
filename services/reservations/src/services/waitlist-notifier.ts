@@ -1,5 +1,5 @@
 import { isValidGuestPhone } from "@mbe/types";
-import { JOB_TYPES } from "../jobs/index.js";
+import { JOB_TYPES } from "../jobs/job-types.js";
 import type { SmsPort } from "../notifications/index.js";
 import { buildTimeWaitlistClaimUrl } from "../notifications/manage-url.js";
 import { waitlistService } from "./waitlist.js";
