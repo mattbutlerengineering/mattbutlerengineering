@@ -21,6 +21,8 @@ import {
   AGENT_PR_JSON_FIELDS,
   GATE_MISSING_COMMENT_MARKER,
   selectPrsNeedingTierLabel,
+  hasInFlightTierClassifier,
+  TIER_PR_JSON_FIELDS,
   runTierLabelPass,
   MAX_TIER_LABEL_DISPATCHES,
   selectedPasses,
@@ -758,6 +760,66 @@ describe("selectPrsNeedingTierLabel", () => {
 
   it("does not mutate the input array", () => {
     expect(() => selectPrsNeedingTierLabel(Object.freeze([untieredPr()]))).not.toThrow();
+  });
+
+  it("skips a PR whose automatic tier-classifier check run is already queued or in progress", () => {
+    expect(
+      selectPrsNeedingTierLabel([
+        untieredPr({
+          number: 12995,
+          statusCheckRollup: [
+            { name: "classify", workflowName: "tier-classifier", status: "IN_PROGRESS" },
+          ],
+        }),
+        untieredPr({
+          number: 12996,
+          statusCheckRollup: [{ name: "classify", status: "QUEUED" }],
+        }),
+      ])
+    ).toEqual([]);
+    expect(
+      hasInFlightTierClassifier({
+        statusCheckRollup: [{ workflowName: "tier-classifier", status: "in_progress" }],
+      })
+    ).toBe(true);
+  });
+
+  it("still selects a PR when classify failed, timed out, or was cancelled (#10950 outage fallback)", () => {
+    const failed = [
+      untieredPr({
+        number: 12997,
+        statusCheckRollup: [
+          {
+            name: "classify",
+            workflowName: "tier-classifier",
+            status: "COMPLETED",
+            conclusion: "STARTUP_FAILURE",
+          },
+        ],
+      }),
+      untieredPr({
+        number: 12998,
+        statusCheckRollup: [
+          {
+            name: "classify",
+            workflowName: "tier-classifier",
+            status: "COMPLETED",
+            conclusion: "CANCELLED",
+          },
+        ],
+      }),
+      untieredPr({
+        number: 12999,
+        statusCheckRollup: [{ name: "Prepare", workflowName: "CI", status: "IN_PROGRESS" }],
+      }),
+    ];
+    expect(selectPrsNeedingTierLabel(failed).map((pr) => pr.number)).toEqual([12997, 12998, 12999]);
+  });
+
+  it("requests statusCheckRollup in TIER_PR_JSON_FIELDS so in-flight classifier runs are visible", () => {
+    for (const field of ["number", "isDraft", "labels", "statusCheckRollup"]) {
+      expect(TIER_PR_JSON_FIELDS.split(",")).toContain(field);
+    }
   });
 });
 
