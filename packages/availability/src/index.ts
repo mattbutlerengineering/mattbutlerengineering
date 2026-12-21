@@ -102,11 +102,8 @@ export {
 export {
   blockedTableIdsAt,
   conflictBufferAt,
-  createJudge,
   filterSuitableCombinations,
   freeCombinations,
-  judge,
-  listSlots,
   owningServiceDate,
   selectBestCombination,
   type BookingChannel,
@@ -118,7 +115,6 @@ export {
   type ResolvedCombinationMatch,
   type Slot,
   type SoftLimit,
-  type Verdict,
 } from "./slots.js";
 export {
   GATES,
@@ -129,6 +125,7 @@ export {
   type SoftCode,
 } from "./pipeline/reason-codes.js";
 export {
+  createPipeline,
   runPipeline,
   type GateFacts,
   type GateStep,
@@ -136,17 +133,7 @@ export {
   type PipelineResult,
   type StepStatus,
 } from "./pipeline/run-pipeline.js";
-export {
-  pipelineDisagreement,
-  shadowJudge,
-  shadowListSlots,
-  shadowTraceDay,
-  slotDisagreement,
-  traceDisagreement,
-  type ShadowMismatch,
-  type SlotShadowMismatch,
-  type TraceShadowMismatch,
-} from "./pipeline/shadow.js";
+export { listSlots } from "./pipeline/list-slots.js";
 export { WEEK_CHANGES_DAYS, weekChanges, type WeekChange } from "./week-changes.js";
 export {
   MAX_REBOOK_OFFERS,
@@ -175,6 +162,7 @@ export {
   blockedTableIdsAtV2,
   conflictBufferAtV2,
   createDayResolverV2,
+  createPipelineV2,
   owningServiceDateV2,
   owningServiceDayV2,
   plannedDayV2,
@@ -219,10 +207,8 @@ export {
 export {
   ARCHIVED_ON_REMOVE_V2,
   applyChangesV2,
-  createJudgeV2,
   currentServiceDateV2,
   diffDaysV2,
-  judgeV2,
   listSlotsV2,
   rebookOffersV2,
   stillClosedAfterReopenV2,

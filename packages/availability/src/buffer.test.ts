@@ -1,7 +1,9 @@
 import type { AvailabilityConfig } from "@mbe/types";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { judge, listSlots, type BookingSnapshot, type EngineTable } from "./slots.js";
+import { listSlots } from "./pipeline/list-slots.js";
+import { runPipeline } from "./pipeline/run-pipeline.js";
+import type { BookingSnapshot, EngineTable } from "./slots.js";
 
 const TZ = "America/Los_Angeles";
 const DATE = "2026-11-06"; // Friday, PST (UTC-8)
@@ -84,9 +86,15 @@ const phone = (start: Date) => ({ start, partySize: 4, channel: "phone" as const
 describe("buffer between seatings", () => {
   it("refuses 19:30 and 19:44 and accepts 19:45 after a 4-top booked 18:00-19:30", () => {
     const s = snap({ dinner: 15 }, { reservations: [booked] });
-    expect(judge(s, phone(at("19:30")), NOW)).toMatchObject({ kind: "hard", reason: "conflict" });
-    expect(judge(s, phone(at("19:44")), NOW)).toMatchObject({ kind: "hard", reason: "conflict" });
-    expect(judge(s, phone(at("19:45")), NOW)).toEqual({ kind: "ok" });
+    expect(runPipeline(s, phone(at("19:30")), NOW)).toMatchObject({
+      outcome: "unavailable",
+      code: "no_table",
+    });
+    expect(runPipeline(s, phone(at("19:44")), NOW)).toMatchObject({
+      outcome: "unavailable",
+      code: "no_table",
+    });
+    expect(runPipeline(s, phone(at("19:45")), NOW).outcome).toBe("available");
   });
 
   it("refuses a new booking whose turn ends inside the buffer before an existing one", () => {
@@ -94,11 +102,14 @@ describe("buffer between seatings", () => {
     const later = { ...booked, startTime: at("19:45"), endTime: at("21:15") };
     const s = snap({ dinner: 15 }, { reservations: [later] });
     // 17:00 + 90 min = 18:30; gap to 19:45 is 75 min: fine.
-    expect(judge(s, phone(at("17:00")), NOW)).toEqual({ kind: "ok" });
+    expect(runPipeline(s, phone(at("17:00")), NOW).outcome).toBe("available");
     // 18:15 + 90 = 19:45: touching, gap 0 < 15: refused. 18:30 ends 20:00: overlap.
-    expect(judge(s, phone(at("18:15")), NOW)).toMatchObject({ kind: "hard", reason: "conflict" });
+    expect(runPipeline(s, phone(at("18:15")), NOW)).toMatchObject({
+      outcome: "unavailable",
+      code: "no_table",
+    });
     // 18:00 + 90 = 19:30: gap 15: accepted.
-    expect(judge(s, phone(at("18:00")), NOW)).toEqual({ kind: "ok" });
+    expect(runPipeline(s, phone(at("18:00")), NOW).outcome).toBe("available");
   });
 
   it("buffers an active hold like a reservation, but not an expired one", () => {
@@ -111,13 +122,13 @@ describe("buffer between seatings", () => {
       expiresAt: new Date(NOW.getTime() + 60_000),
     };
     const active = snap({ dinner: 15 }, { holds: [hold] });
-    expect(judge(active, phone(at("19:30")), NOW)).toMatchObject({ kind: "hard" });
-    expect(judge(active, phone(at("19:45")), NOW)).toEqual({ kind: "ok" });
+    expect(runPipeline(active, phone(at("19:30")), NOW).outcome).toBe("unavailable");
+    expect(runPipeline(active, phone(at("19:45")), NOW).outcome).toBe("available");
     const expired = snap(
       { dinner: 15 },
       { holds: [{ ...hold, expiresAt: new Date(NOW.getTime() - 1) }] }
     );
-    expect(judge(expired, phone(at("19:30")), NOW)).toEqual({ kind: "ok" });
+    expect(runPipeline(expired, phone(at("19:30")), NOW).outcome).toBe("available");
   });
 
   it("lists the slot as no_table inside the buffer and free after it", () => {
@@ -131,8 +142,8 @@ describe("buffer between seatings", () => {
   it("uses the earlier booking's service buffer, derived from its start time", () => {
     // Existing booking sits in dinner (buffer 30); the new one is in dinner too but dinner is 30.
     const s = snap({ dinner: 30 }, { reservations: [booked] });
-    expect(judge(s, phone(at("19:45")), NOW)).toMatchObject({ kind: "hard" });
-    expect(judge(s, phone(at("20:00")), NOW)).toEqual({ kind: "ok" });
+    expect(runPipeline(s, phone(at("19:45")), NOW).outcome).toBe("unavailable");
+    expect(runPipeline(s, phone(at("20:00")), NOW).outcome).toBe("available");
   });
 
   it("uses the new booking's buffer when it is the earlier one", () => {
@@ -142,15 +153,15 @@ describe("buffer between seatings", () => {
     const later = { ...booked, startTime: at("20:30"), endTime: at("22:00") };
     const s = snap({ dinner: 30 }, { reservations: [later] });
     // New 18:30 ends 20:00, gap 30: accepted. New 18:45 ends 20:15: gap 15 < 30: refused.
-    expect(judge(s, phone(at("18:30")), NOW)).toEqual({ kind: "ok" });
-    expect(judge(s, phone(at("18:45")), NOW)).toMatchObject({ kind: "hard" });
+    expect(runPipeline(s, phone(at("18:30")), NOW).outcome).toBe("available");
+    expect(runPipeline(s, phone(at("18:45")), NOW).outcome).toBe("unavailable");
   });
 
   it("treats an earlier booking outside every service as buffer 0", () => {
     const edge = { ...booked, startTime: at("15:30"), endTime: at("17:00") };
-    expect(judge(snap({ dinner: 60 }, { reservations: [edge] }), phone(at("17:00")), NOW)).toEqual({
-      kind: "ok",
-    });
+    expect(
+      runPipeline(snap({ dinner: 60 }, { reservations: [edge] }), phone(at("17:00")), NOW).outcome
+    ).toBe("available");
   });
 
   it("applies across the date boundary for a past-midnight service", () => {
@@ -162,15 +173,15 @@ describe("buffer between seatings", () => {
     const s = snap({ late: 30 }, { reservations: [lateBooking] });
     const nextDay = "2026-11-07";
     // Ends 23:45; the buffer runs to 00:15 on the next calendar date.
-    expect(judge(s, phone(at("00:00", nextDay)), NOW)).toMatchObject({
-      kind: "hard",
-      reason: "conflict",
+    expect(runPipeline(s, phone(at("00:00", nextDay)), NOW)).toMatchObject({
+      outcome: "unavailable",
+      code: "no_table",
     });
-    expect(judge(s, phone(at("00:14", nextDay)), NOW)).toMatchObject({
-      kind: "hard",
-      reason: "conflict",
+    expect(runPipeline(s, phone(at("00:14", nextDay)), NOW)).toMatchObject({
+      outcome: "unavailable",
+      code: "no_table",
     });
-    expect(judge(s, phone(at("00:15", nextDay)), NOW)).toEqual({ kind: "ok" });
+    expect(runPipeline(s, phone(at("00:15", nextDay)), NOW).outcome).toBe("available");
   });
 
   it("gives identical results with buffer 0 and with no buffer", () => {

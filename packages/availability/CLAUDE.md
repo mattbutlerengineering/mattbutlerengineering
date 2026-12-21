@@ -19,9 +19,9 @@ src/
 ├── apply-draft.ts      # applyDraft / applyChanges — a config save's row operations applied purely, for the preview and the save
 ├── diff-days.ts        # diffDays — per-date seating minutes added/removed between two snapshots (preview)
 ├── slot-rules.ts       # duration, table fit, conflict, pacing — moved from the reservations service
-├── slots.ts            # listSlots and judge (ok / soft / hard) over a BookingSnapshot
-├── trace-day.ts        # traceDay — every candidate time of a day with the first rule that removed it (reasons as data)
-├── pipeline/           # runPipeline — one request through the eight gates of ADR-037, one reason code, a step record per gate
+├── slots.ts            # Capacity, service-day ownership, and booking-request primitives shared by the pipeline
+├── trace-day.ts        # traceDay — thin adapter over createPipeline: every candidate time of a day with structured reasons
+├── pipeline/           # runPipeline / createPipeline / listSlots — eight-gate pipeline (ADR-037), one reason code, a step record per gate
 ├── rebook.ts           # rebookOffers — ≤3 open slots in 14 days nearest the original time, else picker
 ├── legacy-hours.ts     # normalizeLegacyHours — reads the legacy operatingHours shapes; unknown shape/version is a typed failure
 ├── legacy-migration.ts # buildLegacyConfig — legacy hours + interval + buffer → validated config rows (pure)
@@ -46,7 +46,7 @@ src/
   requested service date. A skip or an edited date (any row with `seriesId`)
   takes its series out on its own dates. Each `explanation[].removalResult` is
   `resolveDay` with that row removed, so keep `resolveLayers` side-effect free.
-- `judge` finds the owning service day from the _planned_ day (closures and
+- `runPipeline` finds the owning service day from the _planned_ day (closures and
   Tonight stripped), then applies the real one. Otherwise a whole-day closure
   on D−1 (band 0–2880) would swallow D's early-morning seatings.
 - `slots.property.test.ts` is the SC Correctness guard (fast-check). If you

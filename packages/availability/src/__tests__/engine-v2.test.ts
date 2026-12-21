@@ -2,13 +2,13 @@ import { describe, expect, it } from "vitest";
 import type { AvailabilityConfigV2, DateException, AvailabilityBlock } from "@mbe/types";
 import {
   applyChangesV2,
-  createJudgeV2,
+  createPipelineV2,
   currentServiceDateV2,
   diffDaysV2,
   expandSectionBlocks,
-  judgeV2,
   listSlotsV2,
   rebookOffersV2,
+  runPipelineV2,
   stillClosedAfterReopenV2,
   traceDayV2,
   type BookingSnapshotV2,
@@ -89,7 +89,7 @@ describe("engine-v2", () => {
     expect(slots.every((s) => s.available)).toBe(true);
   });
 
-  it("judgeV2 and createJudgeV2 enforce closed days, table blocks, and pacing caps", () => {
+  it("runPipelineV2 and createPipelineV2 enforce closed days, table blocks, and pacing caps", () => {
     const snap = makeSnapshot(
       baseConfig({
         dateExceptions: [
@@ -118,25 +118,28 @@ describe("engine-v2", () => {
         ],
       })
     );
-    const cached = createJudgeV2(snap);
+    const cached = createPipelineV2(snap);
     // Party of 4 exceeds Tonight pacingCap=2
-    const paced = judgeV2(
+    const paced = runPipelineV2(
       snap,
       { start: new Date("2026-11-02T17:00:00.000Z"), partySize: 4, channel: "phone" },
       now
     );
-    expect(paced).toEqual({ kind: "soft", limits: ["pacing"] });
-    expect(
-      cached(
-        {
-          start: new Date("2026-11-03T17:00:00.000Z"),
-          partySize: 2,
-          channel: "phone",
-          tableId: "t1",
-        },
-        now
-      )
-    ).toEqual({ kind: "hard", reason: "table_blocked" });
+    expect(paced.outcome).toBe("needs_override");
+    expect(paced.softLimits).toEqual(["pacing"]);
+
+    const blocked = cached(
+      {
+        start: new Date("2026-11-03T17:00:00.000Z"),
+        partySize: 2,
+        channel: "phone",
+        tableId: "t1",
+      },
+      now
+    );
+    expect(blocked.outcome).toBe("unavailable");
+    expect(blocked.code).toBe("no_table");
+    expect(blocked.steps.find((s) => s.status === "stop")?.facts.tableIssue).toBe("table_blocked");
   });
 
   it("traceDayV2 explains removed times and maps V2 layers to wire layers", () => {

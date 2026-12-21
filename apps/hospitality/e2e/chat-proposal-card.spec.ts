@@ -5,8 +5,7 @@ import { test, expect } from "./fixtures.js";
  * Chat generative UI (#11016): propose, edit, confirm, card, on the full-page chat. The write tool
  * is `create_reservation` (its field descriptors are on main). `POST /api/gen/agent` is mocked
  * with the server's NDJSON contract: a turn answers with an `action_request` carrying field
- * descriptors; the confirm request (the body carries `actionConfirm`) answers with the tool's
- * `tool_status`, which is what the chat treats as the save. No model is called.
+ * descriptors. POST /api/gen/agent/confirm returns a JSON write result. No model is called.
  */
 
 const AGENT = "**/api/gen/agent";
@@ -39,38 +38,30 @@ function ndjson(...lines: unknown[]): string {
 /** Stateful: a plain turn proposes; a direct confirm saves or fails; every confirm body is recorded. */
 async function mockAgent(page: Page, outcome: "saved" | "failed"): Promise<AgentBody[]> {
   const confirms: AgentBody[] = [];
-  await page.route(AGENT, async (route) => {
-    const body = route.request().postDataJSON() as AgentBody;
-    if (!body.actionConfirm) {
-      return route.fulfill({
-        status: 200,
-        contentType: "application/x-ndjson",
-        body: ndjson(
-          { type: "text", content: "Here is the booking I would make." },
-          {
-            type: "action_request",
-            actionId: ACTION_ID,
-            toolName: "create_reservation",
-            toolInput: PROPOSED_INPUT,
-            fields: PROPOSED_FIELDS,
-          }
-        ),
-      });
-    }
-    confirms.push(body);
-    return route.fulfill({
+  await page.route(AGENT, (route) =>
+    route.fulfill({
       status: 200,
       contentType: "application/x-ndjson",
       body: ndjson(
-        { type: "tool_status", tool: "create_reservation", status: "running" },
+        { type: "text", content: "Here is the booking I would make." },
         {
-          type: "tool_status",
-          tool: "create_reservation",
-          status: "complete",
-          ...(outcome === "failed" ? { failed: true } : {}),
-        },
-        { type: "text", content: outcome === "saved" ? "Booked." : "That did not go through." }
+          type: "action_request",
+          actionId: ACTION_ID,
+          toolName: "create_reservation",
+          toolInput: PROPOSED_INPUT,
+          fields: PROPOSED_FIELDS,
+        }
       ),
+    })
+  );
+  await page.route(`${AGENT}/confirm`, (route) => {
+    const body = route.request().postDataJSON() as AgentBody;
+    confirms.push(body);
+    return route.fulfill({
+      json: {
+        failed: outcome === "failed",
+        summary: outcome === "saved" ? "Booked." : "That did not go through.",
+      },
     });
   });
   // Direct confirm endpoint (#12940): ProposalCard confirm posts directly to `/api/gen/agent/confirm`.

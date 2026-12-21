@@ -1,12 +1,12 @@
-import { createJudge, createJudgeV2, judge, judgeV2 } from "@mbe/availability";
+import { createPipeline, createPipelineV2, runPipeline, runPipelineV2 } from "@mbe/availability";
 import type {
   AvailabilitySnapshot,
   AvailabilitySnapshotV2,
   BookingSnapshot,
   BookingSnapshotV2,
+  PipelineResult,
   ResolvedDay,
   ResolvedDayV2,
-  Verdict,
 } from "@mbe/availability";
 import type {
   AvailabilityConfig,
@@ -33,11 +33,6 @@ export interface BookedReservation {
 }
 
 type StrandReason = StrandedReservation["reason"];
-const STRANDING: ReadonlySet<string> = new Set<StrandReason>([
-  "closed",
-  "outside_service",
-  "table_blocked",
-]);
 
 const toBareSnapshot = (snapshot: AvailabilitySnapshot): BookingSnapshot => ({
   ...snapshot,
@@ -55,11 +50,28 @@ const toBareSnapshotV2 = (snapshot: AvailabilitySnapshotV2): BookingSnapshotV2 =
   settings: null,
 });
 
+function strandReasonOf(result: PipelineResult): StrandReason | null {
+  const hardStop = result.steps.find((s) => s.status === "stop");
+  if (!hardStop) return null;
+  switch (hardStop.code) {
+    case "closed":
+      return "closed";
+    case "outside_service":
+      return "outside_service";
+    case "blocked":
+      return hardStop.facts.targetKind === "booking" ? null : "closed";
+    case "no_table":
+      return hardStop.facts.tableIssue === "table_blocked" ? "table_blocked" : null;
+    default:
+      return null;
+  }
+}
+
 function strandReasonWith(
-  judgeFn: (request: Parameters<typeof judge>[1], now: Date) => Verdict,
+  evaluate: (request: Parameters<typeof runPipeline>[1], now: Date) => PipelineResult,
   booking: BookedReservation
 ): StrandReason | null {
-  const verdict: Verdict = judgeFn(
+  const result = evaluate(
     {
       start: booking.startTime,
       partySize: booking.partySize,
@@ -68,9 +80,7 @@ function strandReasonWith(
     },
     booking.startTime
   );
-  return verdict.kind === "hard" && STRANDING.has(verdict.reason)
-    ? (verdict.reason as StrandReason)
-    : null;
+  return strandReasonOf(result);
 }
 
 /** The reason the booking's time is no longer served, or null. Table fit is not re-judged. */
@@ -81,7 +91,7 @@ export function strandReason(
   // No inventory or other bookings: this asks only "is this time still served?",
   // so a conflict (no free table) is never mistaken for a stranding.
   const bare = toBareSnapshot(snapshot);
-  return strandReasonWith((req, now) => judge(bare, req, now), booking);
+  return strandReasonWith((req, now) => runPipeline(bare, req, now), booking);
 }
 
 /** Bookings served before the change and not after it. */
@@ -90,11 +100,11 @@ export function findStrandedReservations(
   after: AvailabilitySnapshot,
   bookings: readonly BookedReservation[]
 ): StrandedReservation[] {
-  const judgeBefore = createJudge(toBareSnapshot(before));
-  const judgeAfter = createJudge(toBareSnapshot(after));
+  const pipelineBefore = createPipeline(toBareSnapshot(before));
+  const pipelineAfter = createPipeline(toBareSnapshot(after));
   return bookings.flatMap((booking) => {
-    const reason = strandReasonWith(judgeAfter, booking);
-    if (reason === null || strandReasonWith(judgeBefore, booking) !== null) return [];
+    const reason = strandReasonWith(pipelineAfter, booking);
+    if (reason === null || strandReasonWith(pipelineBefore, booking) !== null) return [];
     return [
       {
         id: booking.id,
@@ -114,7 +124,7 @@ export function strandReasonV2(
   booking: BookedReservation
 ): StrandReason | null {
   const bare = toBareSnapshotV2(snapshot);
-  return strandReasonWith((req, now) => judgeV2(bare, req, now), booking);
+  return strandReasonWith((req, now) => runPipelineV2(bare, req, now), booking);
 }
 
 /** V2 counterpart of {@link findStrandedReservations}. */
@@ -123,11 +133,11 @@ export function findStrandedReservationsV2(
   after: AvailabilitySnapshotV2,
   bookings: readonly BookedReservation[]
 ): StrandedReservation[] {
-  const judgeBefore = createJudgeV2(toBareSnapshotV2(before));
-  const judgeAfter = createJudgeV2(toBareSnapshotV2(after));
+  const pipelineBefore = createPipelineV2(toBareSnapshotV2(before));
+  const pipelineAfter = createPipelineV2(toBareSnapshotV2(after));
   return bookings.flatMap((booking) => {
-    const reason = strandReasonWith(judgeAfter, booking);
-    if (reason === null || strandReasonWith(judgeBefore, booking) !== null) return [];
+    const reason = strandReasonWith(pipelineAfter, booking);
+    if (reason === null || strandReasonWith(pipelineBefore, booking) !== null) return [];
     return [
       {
         id: booking.id,

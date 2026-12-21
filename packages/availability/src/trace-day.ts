@@ -1,33 +1,28 @@
-import { localDateTimeOf, serviceDayInstant } from "./instant.js";
 import { formatMinute } from "./format-minute.js";
-import { resolveDay, type ResolvedClosure, type ResolvedDay } from "./resolve-day.js";
-import { filterSuitableTables, pacingRefusal } from "./slot-rules.js";
+import { serviceDayInstant } from "./instant.js";
 import {
-  closesSeating,
+  createPipeline,
+  type GateStep,
+  type PipelineResult,
+  type TraceWindow,
+} from "./pipeline/run-pipeline.js";
+import { resolveDay, type ResolvedClosure, type ResolvedDay } from "./resolve-day.js";
+import { filterSuitableTables } from "./slot-rules.js";
+import {
   filterSuitableCombinations,
-  freeCombinations,
-  freeTables,
-  overGuestPartyLimit,
   seatingMinutes,
   type BookingChannel,
   type BookingSnapshot,
 } from "./slots.js";
 import type { ServiceDate } from "./types.js";
 
-/**
- * The slot trace: every candidate time the day's services produce, with the first
- * rule that removed it (or `bookable`). It answers the listing path's question
- * (`listSlots` plus the booking window) and agrees with it by construction: the
- * same helpers decide each step, in the same order. Reasons are data, never prose.
- */
+export type { TraceWindow };
 
-/** The booking window a guest is held to, supplied by the caller (it is a venue setting). */
-export interface TraceWindow {
-  /** Earliest bookable instant (inclusive). */
-  earliest: Date;
-  /** Last bookable venue-local date, inclusive; null = unbounded. */
-  latestLocalDate: string | null;
-}
+/**
+ * The slot trace: every candidate time the day's services produce, evaluated
+ * strictly through the eight-gate pipeline (ADR-037) and mapped to the
+ * structured trace reasons. Reasons are data, never prose.
+ */
 
 export interface TraceOptions {
   partySize: number;
@@ -76,6 +71,83 @@ export interface DayTrace {
   times: TracedTime[];
 }
 
+function pacingReason(step: GateStep | undefined, partySize: number): TraceReason {
+  const facts = step?.facts ?? {};
+  return {
+    code: "pacing",
+    scope: facts.pacingScope === "service" ? "service" : "venue",
+    limit: Number(facts.pacingLimit ?? 0),
+    windowMinutes: Number(facts.pacingWindowMinutes ?? 15),
+    covers: Number(facts.pacingCovers ?? 0),
+    partySize,
+  };
+}
+
+export function reasonFromPipeline(
+  result: PipelineResult,
+  day: ResolvedDay,
+  channel: BookingChannel,
+  partySize: number,
+  suitable: number
+): TraceReason | undefined {
+  if (result.outcome === "available") return undefined;
+  // On the phone channel, party_size is a staff-overridable soft limit (the phone
+  // listing stays open); only pacing removes a phone seating from the trace.
+  if (result.outcome === "needs_override") {
+    return result.softLimits.includes("pacing")
+      ? pacingReason(result.steps[7], partySize)
+      : undefined;
+  }
+
+  const step = result.stoppedAt !== undefined ? result.steps[result.stoppedAt - 1] : undefined;
+  const facts = step?.facts ?? {};
+  switch (result.code) {
+    case "booking_off":
+      return { code: "booking_paused", channel };
+    case "too_soon":
+      return { code: "before_earliest", earliest: String(facts.earliest ?? "") };
+    case "too_far":
+      return { code: "after_latest_date", latestLocalDate: String(facts.latestLocalDate ?? "") };
+    case "closed": {
+      const ruleId = typeof facts.ruleId === "string" ? facts.ruleId : undefined;
+      const band = day.closures.find((b) =>
+        ruleId ? b.ruleId === ruleId : b.targetKind === "venue"
+      );
+      return {
+        code: "closure",
+        ruleId: band?.ruleId ?? ruleId ?? "",
+        targetKind: band?.targetKind ?? "venue",
+        from: band?.from ?? 0,
+        to: band?.to ?? 2880,
+      };
+    }
+    case "channel_not_offered":
+      return { code: "channel_not_offered", channel };
+    case "party_size":
+      return {
+        code: "party_size",
+        partySize,
+        maxPartySize: Number(facts.maxPartySize ?? 0),
+      };
+    case "blocked":
+      return {
+        code: "closure",
+        ruleId: String(facts.ruleId ?? ""),
+        targetKind: facts.targetKind as ResolvedClosure["targetKind"],
+        from: Number(facts.from ?? 0),
+        to: Number(facts.to ?? 0),
+      };
+    case "no_table":
+      return suitable === 0
+        ? { code: "no_suitable_table", partySize }
+        : { code: "no_free_table", suitableTables: suitable };
+    case "pacing":
+      return pacingReason(result.steps[7], partySize);
+    default:
+      return undefined;
+  }
+}
+
 export function traceDay(
   snapshot: BookingSnapshot,
   serviceDate: ServiceDate,
@@ -84,71 +156,27 @@ export function traceDay(
   const { partySize, now, window, sectionId } = options;
   const channel = options.channel ?? "online";
   const day = resolveDay(snapshot, serviceDate);
+  const evaluate = createPipeline(snapshot);
   const suitable =
     filterSuitableTables(snapshot.tables, partySize, sectionId).length +
     filterSuitableCombinations(snapshot.combinations, snapshot.tables, partySize, sectionId).length;
-  const maxPartySize = snapshot.settings?.maxPartySize;
-  const overLimit = overGuestPartyLimit(snapshot.settings, partySize, channel);
 
   const times = day.services.flatMap((service) =>
     seatingMinutes(service).map((minute): TracedTime => {
       const start = serviceDayInstant(serviceDate, minute, snapshot.timezone);
-      const reason = ((): TraceReason | undefined => {
-        if (!day.bookingOpen[channel]) return { code: "booking_paused", channel };
-        if (!service.bookingTypes.includes(channel)) {
-          return { code: "channel_not_offered", channel };
-        }
-        const band = day.closures.find((b) =>
-          closesSeating(b, minute, service.venueServiceId, channel)
-        );
-        if (band) {
-          const { ruleId, targetKind, from, to } = band;
-          return { code: "closure", ruleId, targetKind, from, to };
-        }
-        if (!start) return { code: "nonexistent_local_time" };
-        if (suitable === 0) return { code: "no_suitable_table", partySize };
-        if (window && start < window.earliest) {
-          return { code: "before_earliest", earliest: window.earliest.toISOString() };
-        }
-        if (
-          window?.latestLocalDate != null &&
-          localDateTimeOf(start, snapshot.timezone).date > window.latestLocalDate
-        ) {
-          return { code: "after_latest_date", latestLocalDate: window.latestLocalDate };
-        }
-        if (
-          freeTables(snapshot, day, minute, partySize, start, now, undefined, false, sectionId)
-            .length === 0 &&
-          freeCombinations(
-            snapshot,
+      const reason: TraceReason | undefined = !start
+        ? { code: "nonexistent_local_time" }
+        : reasonFromPipeline(
+            evaluate(
+              { start, partySize, channel, ...(sectionId ? { sectionId } : {}) },
+              now,
+              window ? { window } : {}
+            ),
             day,
-            minute,
+            channel,
             partySize,
-            start,
-            now,
-            undefined,
-            false,
-            sectionId
-          ).length === 0
-        ) {
-          return { code: "no_free_table", suitableTables: suitable };
-        }
-        // After the tables, as the pipeline answers: no table is a hard stop, the limit a soft one.
-        if (overLimit && maxPartySize !== undefined) {
-          return { code: "party_size", partySize, maxPartySize };
-        }
-        const refusal = pacingRefusal(
-          start,
-          partySize,
-          snapshot.settings,
-          snapshot.reservations,
-          snapshot.holds,
-          now,
-          day.pacingCovers,
-          service.pacing
-        );
-        return refusal ? { code: "pacing", ...refusal, partySize } : undefined;
-      })();
+            suitable
+          );
       return {
         serviceId: service.venueServiceId,
         serviceName: service.name,

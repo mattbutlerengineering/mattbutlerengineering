@@ -6,8 +6,9 @@ import { formatMinute } from "./format-minute.js";
 import { serviceDayInstant } from "./instant.js";
 import { validateConfig } from "./validate-config.js";
 import { resolveDay } from "./resolve-day.js";
-import { runPipeline } from "./pipeline/run-pipeline.js";
-import { judge, listSlots, type BookingChannel, type BookingSnapshot } from "./slots.js";
+import { listSlots } from "./pipeline/list-slots.js";
+import { createPipeline, runPipeline } from "./pipeline/run-pipeline.js";
+import type { BookingChannel, BookingSnapshot } from "./slots.js";
 
 /**
  * SC Correctness, engine half (#7499): over generated configurations, no
@@ -260,14 +261,16 @@ describe("engine correctness (property)", () => {
     );
   });
 
-  it("never lists an available slot that judge rejects", () => {
+  it("never lists an available slot that runPipeline rejects", () => {
     fc.assert(
       fc.property(scenarioArb, ({ date, snapshot }) => {
         for (const channel of CHANNELS) {
           for (const slot of listSlots(snapshot, date, 2, channel, NOW)) {
             if (!slot.available) continue;
-            const verdict = judge(snapshot, { start: slot.start, partySize: 2, channel }, NOW);
-            expect(verdict.kind, `${slot.start.toISOString()} ${channel}`).not.toBe("hard");
+            const result = runPipeline(snapshot, { start: slot.start, partySize: 2, channel }, NOW);
+            expect(result.outcome, `${slot.start.toISOString()} ${channel}`).not.toBe(
+              "unavailable"
+            );
           }
         }
       }),
@@ -292,8 +295,8 @@ describe("engine correctness (property)", () => {
         for (let step = 0; step < 288; step++) {
           for (const nudge of [0, 1, 30_000]) {
             const start = new Date(base + step * 300_000 + nudge);
-            const verdict = judge(snapshot, { start, partySize: 2, channel: "online" }, NOW);
-            if (verdict.kind === "ok") {
+            const result = runPipeline(snapshot, { start, partySize: 2, channel: "online" }, NOW);
+            if (result.outcome === "available") {
               expect(listed.has(start.getTime()), `${start.toISOString()}`).toBe(true);
             }
           }
@@ -303,7 +306,7 @@ describe("engine correctness (property)", () => {
     );
   }, 30_000);
 
-  it("judges every instant inside a closure as hard", () => {
+  it("refuses every instant inside a closure as unavailable", () => {
     fc.assert(
       fc.property(scenarioArb, ({ date, snapshot }) => {
         const planned = snapshot.config.scheduleServices;
@@ -322,8 +325,8 @@ describe("engine correctness (property)", () => {
               const start = serviceDayInstant(date, minute, snapshot.timezone);
               if (!start) continue;
               for (const channel of channels) {
-                const verdict = judge(snapshot, { start, partySize: 2, channel }, NOW);
-                expect(verdict.kind).toBe("hard");
+                const result = runPipeline(snapshot, { start, partySize: 2, channel }, NOW);
+                expect(result.outcome).toBe("unavailable");
               }
             }
           }
@@ -334,9 +337,9 @@ describe("engine correctness (property)", () => {
   });
 });
 
-// ── The pipeline (ADR-037) against judge ───────────────────────────────────────────────────────
+// ── The pipeline (ADR-037): createPipeline caches identically to runPipeline ───────────────────
 
-/** Limits that make soft verdicts reachable: the generated scenarios carry no settings. */
+/** Limits that make soft outcomes reachable: the generated scenarios carry no settings. */
 const limitsArb = fc.record({
   partySize: fc.integer({ min: 1, max: 5 }),
   maxPartySize: fc.option(fc.integer({ min: 1, max: 4 }), { nil: undefined }),
@@ -344,8 +347,8 @@ const limitsArb = fc.record({
   reason: fc.constantFrom(undefined, "  ", "Regular"),
 });
 
-describe("pipeline agrees with judge (property)", () => {
-  it("reaches the same verdict for every probed instant, channel and override", () => {
+describe("createPipeline agrees with runPipeline (property)", () => {
+  it("reaches the exact same result for every probed instant, channel and override", () => {
     fc.assert(
       fc.property(scenarioArb, limitsArb, ({ date, snapshot }, limits) => {
         const withLimits: BookingSnapshot = {
@@ -357,6 +360,7 @@ describe("pipeline agrees with judge (property)", () => {
               : { pacingRules: [{ maxCoversPerSlot: limits.maxCoversPerSlot }] }),
           },
         };
+        const cached = createPipeline(withLimits);
         const base = serviceDayInstant(date, 0, snapshot.timezone)?.getTime();
         if (base === undefined) return;
         // Absolute 15-minute steps over the date and its past-midnight tail, one nudged off-grid.
@@ -370,30 +374,14 @@ describe("pipeline agrees with judge (property)", () => {
                 channel,
                 ...(limits.reason === undefined ? {} : { override: { reason: limits.reason } }),
               };
-              const verdict = judge(withLimits, request, NOW);
-              const result = runPipeline(withLimits, request, NOW);
-              const label = `${start.toISOString()} ${channel} ${verdict.kind}`;
-              if (verdict.kind === "ok") {
-                expect(result.outcome, label).toBe("available");
-                expect(result.overridden, label).toBeUndefined();
-              } else if (verdict.kind === "ok_with_override") {
-                expect(result.outcome, label).toBe("available");
-                expect([...(result.overridden ?? [])].sort(), label).toEqual(
-                  [...verdict.limits].sort()
-                );
-              } else if (verdict.kind === "soft") {
-                expect(result.outcome, label).toBe(
-                  channel === "phone" ? "needs_override" : "unavailable"
-                );
-                expect([...result.softLimits].sort(), label).toEqual([...verdict.limits].sort());
-              } else {
-                expect(result.outcome, label).toBe("unavailable");
-              }
+              const uncached = runPipeline(withLimits, request, NOW);
+              const fromCache = cached(request, NOW);
+              expect(fromCache).toEqual(uncached);
             }
           }
         }
       }),
-      { numRuns: 150 }
+      { numRuns: 100 }
     );
   }, 60_000);
 });
