@@ -434,13 +434,15 @@ interface IndexedSnapshotV2 {
   liveVenueServices: ReadonlyMap<string, VenueService>;
   liveSchedules: ReadonlyMap<string, WeeklySchedule>;
   defaultSchedule: WeeklySchedule | null;
-  servicesByScheduleAndWeekday: ReadonlyMap<string, ResolvedService[]>;
+  servicesByScheduleAndWeekday: ReadonlyMap<string, (ResolvedService[] | undefined)[]>;
   liveExceptions: readonly DateException[];
   nonTonightBlocks: readonly ExpandedAvailabilityBlock[];
   tonightBlocks: readonly ExpandedAvailabilityBlock[];
   joinMap: ReadonlyMap<string, readonly string[]>;
   sectionMembership?: ReadonlyMap<string, readonly string[]>;
 }
+
+const EMPTY_SERVICES: ResolvedService[] = [];
 
 function indexSnapshotV2(snapshot: AvailabilitySnapshotV2): IndexedSnapshotV2 {
   const { config, sectionMembership } = snapshot;
@@ -452,19 +454,28 @@ function indexSnapshotV2(snapshot: AvailabilitySnapshotV2): IndexedSnapshotV2 {
   );
   const defaultSchedule = [...liveSchedules.values()].find((s) => s.isDefault) ?? null;
 
-  const grouped = new Map<string, WeeklyScheduleService[]>();
+  const grouped = new Map<string, (WeeklyScheduleService[] | undefined)[]>();
   for (const row of config.weeklyScheduleServices) {
     if (!liveSchedules.has(row.weeklyScheduleId) || !liveVenueServices.has(row.venueServiceId)) {
       continue;
     }
-    const key = `${row.weeklyScheduleId}:${row.weekday}`;
-    const list = grouped.get(key);
+    let byDay = grouped.get(row.weeklyScheduleId);
+    if (!byDay) {
+      byDay = new Array<WeeklyScheduleService[] | undefined>(7);
+      grouped.set(row.weeklyScheduleId, byDay);
+    }
+    const list = byDay[row.weekday];
     if (list) list.push(row);
-    else grouped.set(key, [row]);
+    else byDay[row.weekday] = [row];
   }
-  const servicesByScheduleAndWeekday = new Map<string, ResolvedService[]>();
-  for (const [key, rows] of grouped.entries()) {
-    servicesByScheduleAndWeekday.set(key, liveServicesV2(rows, liveVenueServices));
+  const servicesByScheduleAndWeekday = new Map<string, (ResolvedService[] | undefined)[]>();
+  for (const [scheduleId, byDay] of grouped.entries()) {
+    const resolved = new Array<ResolvedService[] | undefined>(7);
+    for (let wd = 0; wd < 7; wd += 1) {
+      const rows = byDay[wd];
+      if (rows) resolved[wd] = liveServicesV2(rows, liveVenueServices);
+    }
+    servicesByScheduleAndWeekday.set(scheduleId, resolved);
   }
 
   const liveExceptions = config.dateExceptions.filter((e) => e.deletedAt == null);
@@ -497,15 +508,24 @@ function resolveIndexedV2(
 ): InternalResolutionV2 {
   const weekday = weekdayIndexOf(serviceDate);
   const servicesOf = (scheduleId: string | null): ResolvedService[] => {
-    if (scheduleId == null) return [];
-    return indexed.servicesByScheduleAndWeekday.get(`${scheduleId}:${weekday}`) ?? [];
+    if (scheduleId == null) return EMPTY_SERVICES;
+    return indexed.servicesByScheduleAndWeekday.get(scheduleId)?.[weekday] ?? EMPTY_SERVICES;
   };
 
-  const covering: DateException[] = [];
-  for (const e of indexed.liveExceptions) {
-    if (exceptionCoversDate(e, serviceDate)) covering.push(e);
+  let covering: DateException[] | undefined;
+  const liveExceptions = indexed.liveExceptions;
+  for (let i = 0; i < liveExceptions.length; i += 1) {
+    const e = liveExceptions[i]!;
+    if (exceptionCoversDate(e, serviceDate)) {
+      if (!covering) covering = [e];
+      else covering.push(e);
+    }
   }
-  const coveringExceptions = covering.length > 1 ? sortNarrowestFirst(covering) : covering;
+  const coveringExceptions = covering
+    ? covering.length > 1
+      ? sortNarrowestFirst(covering)
+      : covering
+    : [];
   const excRes = resolveExceptionChain(
     coveringExceptions,
     indexed.defaultSchedule,
@@ -513,15 +533,6 @@ function resolveIndexedV2(
     servicesOf,
     indexed.liveVenueServices
   );
-
-  const activeNonTonight: ExpandedAvailabilityBlock[] = [];
-  for (const b of indexed.nonTonightBlocks) {
-    if (blockCoversDate(b, serviceDate)) activeNonTonight.push(b);
-  }
-  const activeTonight: ExpandedAvailabilityBlock[] = [];
-  for (const b of indexed.tonightBlocks) {
-    if (blockCoversDate(b, serviceDate)) activeTonight.push(b);
-  }
 
   let day: ResolvedDaySummaryV2 = {
     serviceDate,
@@ -537,6 +548,36 @@ function resolveIndexedV2(
       : {}),
   };
 
+  if (!buildLayers) {
+    const nonTonightBlocks = indexed.nonTonightBlocks;
+    for (let i = 0; i < nonTonightBlocks.length; i += 1) {
+      const b = nonTonightBlocks[i]!;
+      if (blockCoversDate(b, serviceDate)) {
+        day = applyBlock(day, b, indexed.joinMap, indexed.sectionMembership);
+      }
+    }
+    if (excRes.tonightGuestMessage !== undefined) {
+      day = { ...day, guestMessage: excRes.tonightGuestMessage };
+    }
+    const tonightBlocks = indexed.tonightBlocks;
+    for (let i = 0; i < tonightBlocks.length; i += 1) {
+      const b = tonightBlocks[i]!;
+      if (blockCoversDate(b, serviceDate)) {
+        day = applyBlock(day, b, indexed.joinMap, indexed.sectionMembership);
+      }
+    }
+    return { day, layers: [] };
+  }
+
+  const activeNonTonight: ExpandedAvailabilityBlock[] = [];
+  for (const b of indexed.nonTonightBlocks) {
+    if (blockCoversDate(b, serviceDate)) activeNonTonight.push(b);
+  }
+  const activeTonight: ExpandedAvailabilityBlock[] = [];
+  for (const b of indexed.tonightBlocks) {
+    if (blockCoversDate(b, serviceDate)) activeTonight.push(b);
+  }
+
   for (const block of activeNonTonight) {
     day = applyBlock(day, block, indexed.joinMap, indexed.sectionMembership);
   }
@@ -546,8 +587,6 @@ function resolveIndexedV2(
   for (const block of activeTonight) {
     day = applyBlock(day, block, indexed.joinMap, indexed.sectionMembership);
   }
-
-  if (!buildLayers) return { day, layers: [] };
 
   const layers: Omit<LayerV2, "removalResult">[] = [];
   if (indexed.defaultSchedule) {
@@ -1015,8 +1054,6 @@ const RUN_V2: Record<GateId, (context: PipelineContextV2) => GateOutcome> = {
   },
 };
 
-const isSoft = (step: GateStep): step is GateStep & { code: SoftCode } => step.status === "soft";
-
 type DayResolverV2 = (serviceDate: ServiceDate) => ResolvedDaySummaryV2;
 
 function evaluatePipelineV2(
@@ -1027,8 +1064,8 @@ function evaluatePipelineV2(
   resolveResolved: DayResolverV2,
   resolvePlanned: DayResolverV2
 ): PipelineResult {
-  const owner = owningServiceDayWith(snapshot.timezone, request.start, resolvePlanned);
   const local = localDateTimeOf(request.start, snapshot.timezone);
+  const owner = owningServiceDayWith(snapshot.timezone, request.start, resolvePlanned, local);
   const serviceDate = owner?.serviceDate ?? local.date;
   const minute = owner?.minute ?? local.minute;
   const resolved = resolveResolved(serviceDate);
@@ -1046,9 +1083,14 @@ function evaluatePipelineV2(
     ? { ...resolved, services: planned.services, bookingOpen: planned.bookingOpen }
     : resolved;
   const plannedServiceId = owner?.planned.venueServiceId;
-  const service = day.services
-    .filter((s) => s.venueServiceId === plannedServiceId)
-    .find(containing(minute));
+  let service: ResolvedService | undefined;
+  for (let i = 0; i < day.services.length; i += 1) {
+    const s = day.services[i]!;
+    if (s.venueServiceId === plannedServiceId && s.opensAt <= minute && minute < s.closesAt) {
+      service = s;
+      break;
+    }
+  }
 
   const context: PipelineContextV2 = {
     snapshot,
@@ -1063,13 +1105,26 @@ function evaluatePipelineV2(
     service,
   };
 
-  const steps = GATES.reduce<GateStep[]>((done, gate, i) => {
-    const stopped = done.some((s) => s.status === "stop");
-    const outcome: GateOutcome = stopped
+  const steps: GateStep[] = new Array(GATES.length);
+  const softLimits: SoftCode[] = [];
+  let hardStop: GateStep | undefined;
+  let firstSoft: (GateStep & { code: SoftCode }) | undefined;
+
+  for (let i = 0; i < GATES.length; i += 1) {
+    const gate = GATES[i]!;
+    const outcome: GateOutcome = hardStop
       ? { status: "not_reached", facts: {} }
       : RUN_V2[gate](context);
-    return [...done, { gate, index: i + 1, ...outcome }];
-  }, []);
+    const step: GateStep = { gate, index: i + 1, ...outcome };
+    steps[i] = step;
+    if (outcome.status === "stop") {
+      hardStop = step;
+    } else if (outcome.status === "soft") {
+      const softStep = step as GateStep & { code: SoftCode };
+      softLimits.push(softStep.code);
+      if (!firstSoft) firstSoft = softStep;
+    }
+  }
 
   const base = {
     serviceDate: context.serviceDate,
@@ -1078,9 +1133,6 @@ function evaluatePipelineV2(
     ...(context.day.guestMessage ? { guestMessage: context.day.guestMessage } : {}),
     steps,
   };
-  const softSteps = steps.filter(isSoft);
-  const softLimits = softSteps.map((s) => s.code);
-  const hardStop = steps.find((s) => s.status === "stop");
   if (hardStop) {
     return {
       ...base,
@@ -1090,7 +1142,6 @@ function evaluatePipelineV2(
       stoppedAt: hardStop.index,
     };
   }
-  const firstSoft = softSteps[0];
   if (!firstSoft) return { ...base, outcome: "available", softLimits };
   const staffReason = request.channel === "phone" && (request.override?.reason.trim() ?? "") !== "";
   if (staffReason) return { ...base, outcome: "available", softLimits, overridden: softLimits };
@@ -1142,12 +1193,27 @@ export function runPipelineV2(
   now: Date,
   facts: PipelineFacts = {}
 ): PipelineResult {
-  return evaluatePipelineV2(
-    snapshot,
-    request,
-    now,
-    facts,
-    (d) => resolveDaySummaryV2(snapshot, d),
-    (d) => plannedDayV2(snapshot, d)
-  );
+  let resolveRaw: DayResolverV2 | undefined;
+  let plannedRaw: DayResolverV2 | undefined;
+  let lastResolvedDate: ServiceDate | undefined;
+  let lastResolvedDay: ResolvedDaySummaryV2 | undefined;
+  let lastPlannedDate: ServiceDate | undefined;
+  let lastPlannedDay: ResolvedDaySummaryV2 | undefined;
+  const resolveResolved: DayResolverV2 = (d) => {
+    if (d === lastResolvedDate && lastResolvedDay) return lastResolvedDay;
+    resolveRaw ??= createDayResolverV2(snapshot);
+    const day = resolveRaw(d);
+    lastResolvedDate = d;
+    lastResolvedDay = day;
+    return day;
+  };
+  const resolvePlanned: DayResolverV2 = (d) => {
+    if (d === lastPlannedDate && lastPlannedDay) return lastPlannedDay;
+    plannedRaw ??= createDayResolverV2(plannedSnapshotV2(snapshot));
+    const day = plannedRaw(d);
+    lastPlannedDate = d;
+    lastPlannedDay = day;
+    return day;
+  };
+  return evaluatePipelineV2(snapshot, request, now, facts, resolveResolved, resolvePlanned);
 }
