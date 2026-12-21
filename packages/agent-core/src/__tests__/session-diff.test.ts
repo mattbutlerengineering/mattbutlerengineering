@@ -1,24 +1,35 @@
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach } from "vitest";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, writeFileSync, rmSync, mkdirSync } from "node:fs";
+import { cpSync, mkdtempSync, writeFileSync, rmSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { getSessionDiff } from "../session-diff.js";
 
+let templateDir: string;
 let dir: string;
-const sh = (...args: string[]): string => execFileSync("git", args, { cwd: dir, encoding: "utf8" });
+const shIn = (cwd: string, ...args: string[]): string =>
+  execFileSync("git", args, { cwd, encoding: "utf8" });
+const sh = (...args: string[]): string => shIn(dir, ...args);
+
+// Seed one base repo once in beforeAll and copy per test (7 git spawns instead of 35).
+beforeAll(() => {
+  templateDir = mkdtempSync(join(tmpdir(), "session-diff-tpl-"));
+  shIn(templateDir, "init", "-q", "-b", "main");
+  shIn(templateDir, "config", "user.email", "t@t.t");
+  shIn(templateDir, "config", "user.name", "t");
+  shIn(templateDir, "config", "commit.gpgsign", "false");
+  mkdirSync(join(templateDir, "src"));
+  writeFileSync(join(templateDir, "src/a.ts"), "export const a = 1;\n");
+  shIn(templateDir, "add", ".");
+  shIn(templateDir, "commit", "-q", "-m", "base");
+  shIn(templateDir, "checkout", "-q", "-b", "agent/x");
+});
+
+afterAll(() => rmSync(templateDir, { recursive: true, force: true }));
 
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), "session-diff-"));
-  sh("init", "-q", "-b", "main");
-  sh("config", "user.email", "t@t.t");
-  sh("config", "user.name", "t");
-  sh("config", "commit.gpgsign", "false");
-  mkdirSync(join(dir, "src"));
-  writeFileSync(join(dir, "src/a.ts"), "export const a = 1;\n");
-  sh("add", ".");
-  sh("commit", "-q", "-m", "base");
-  sh("checkout", "-q", "-b", "agent/x");
+  cpSync(templateDir, dir, { recursive: true });
 });
 
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
