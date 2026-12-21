@@ -81,11 +81,18 @@ describe("all-artifacts drift: single introspectComponents() parse, all four art
     const schemasFile = path.join(RIALTO_CATALOG_ROOT, "src/generated-schemas.ts");
     const committed = fs.readFileSync(schemasFile, "utf-8");
     const schemasTmp = `${schemasFile}.drift-test-tmp`;
+    const catalogTmp = path.join(RIALTO_CATALOG_ROOT, "src/generated-catalog.ts.drift-test-tmp");
+    const tsxBin = path.resolve(
+      RIALTO_ROOT,
+      process.platform === "win32"
+        ? "../../node_modules/.bin/tsx.cmd"
+        : "../../node_modules/.bin/tsx"
+    );
 
     try {
-      execFileSync("npx", ["tsx", "./scripts/generate-catalog.ts"], {
+      execFileSync(tsxBin, ["./scripts/generate-catalog.ts"], {
         cwd: RIALTO_CATALOG_ROOT,
-        env: { ...process.env, OUTPUT_FILE: schemasTmp },
+        env: { ...process.env, OUTPUT_FILE: schemasTmp, CATALOG_OUTPUT_FILE: catalogTmp },
         stdio: "pipe",
       });
 
@@ -94,6 +101,9 @@ describe("all-artifacts drift: single introspectComponents() parse, all four art
     } finally {
       if (fs.existsSync(schemasTmp)) {
         fs.unlinkSync(schemasTmp);
+      }
+      if (fs.existsSync(catalogTmp)) {
+        fs.unlinkSync(catalogTmp);
       }
     }
   });
