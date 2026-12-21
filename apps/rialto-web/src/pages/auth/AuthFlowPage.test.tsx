@@ -5,21 +5,6 @@ import { RialtoProvider } from "@mattbutlerengineering/rialto";
 import { AuthFlowPage } from "./AuthFlowPage.js";
 import { ERROR_STEP, HAPPY_PATH } from "./authFlowMachine.js";
 
-// jsdom has no matchMedia; rialto's device context and framer-motion both read it.
-Object.defineProperty(window, "matchMedia", {
-  writable: true,
-  value: vi.fn().mockImplementation((query: string) => ({
-    matches: false,
-    media: query,
-    onchange: null,
-    addListener: vi.fn(),
-    removeListener: vi.fn(),
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
-    dispatchEvent: vi.fn(),
-  })),
-});
-
 function renderPage() {
   return render(
     <RialtoProvider theme="dark">
