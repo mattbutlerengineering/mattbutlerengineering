@@ -2,7 +2,7 @@
  * Unit tests for the pure time-grid helpers: parsing, formatting, slot
  * generation, and the disabled predicate (predicate wins over bounds).
  */
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
 import {
   buildTimeSlots,
   formatTimeDisplay,
@@ -54,10 +54,20 @@ describe("buildTimeSlots", () => {
 });
 
 describe("formatTimeDisplay", () => {
+  afterEach(() => vi.restoreAllMocks());
+
   it("formats an HH:mm string locale-aware via Intl", () => {
     const display = formatTimeDisplay("09:30", "en-US");
     expect(display).toContain("9:30");
     expect(display).toMatch(/AM/i);
+  });
+
+  it("reuses cached Intl.DateTimeFormat for repeated calls in the same locale", () => {
+    formatTimeDisplay("09:30", "en-US");
+    const spy = vi.spyOn(Intl, "DateTimeFormat");
+    expect(formatTimeDisplay("14:15", "en-US")).toContain("2:15");
+    expect(formatTimeDisplay("18:00", "en-US")).toContain("6:00");
+    expect(spy).not.toHaveBeenCalled();
   });
 
   it("returns an empty string for an invalid value", () => {

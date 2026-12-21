@@ -196,4 +196,13 @@ describe("monthLabel", () => {
   it("formats a locale-aware month and year", () => {
     expect(monthLabel({ year: 2024, month: 1 }, "en-US")).toBe("February 2024");
   });
+
+  it("reuses cached formatters and returns fresh weekday label arrays", () => {
+    const first = weekdayLabels("en-US", 0);
+    const second = weekdayLabels("en-US", 0);
+    expect(second).toEqual(first);
+    expect(second).not.toBe(first);
+    expect(monthLabel({ year: 2025, month: 6 }, "en-US")).toBe("July 2025");
+    expect(resolveWeekStart("en-US", undefined)).toBe(resolveWeekStart("en-US", undefined));
+  });
 });

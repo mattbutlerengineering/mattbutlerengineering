@@ -13,6 +13,40 @@ const LOCALE = "en-US";
 const warnedZones = new Set<string>();
 const validZones = new Set<string>();
 const formatters = new Map<string, Intl.DateTimeFormat>();
+const fixedDateFormatters = new Map<string, Intl.DateTimeFormat>();
+const numberFormatters = new Map<string, Intl.NumberFormat>();
+const displayNamesCache = new Map<string, Intl.DisplayNames>();
+const listFormatters = new Map<string, Intl.ListFormat>();
+const minorUnitsCache = new Map<string, number>();
+const currencySymbolCache = new Map<string, string>();
+const canonicalZoneCache = new Map<string, string>();
+
+function cachedDateTimeFormat(
+  key: string,
+  locale: string,
+  options: Intl.DateTimeFormatOptions
+): Intl.DateTimeFormat {
+  let formatter = fixedDateFormatters.get(key);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat(locale, options);
+    fixedDateFormatters.set(key, formatter);
+  }
+  return formatter;
+}
+
+function formatUtcCalendarDate(
+  dateStr: string,
+  locale: string,
+  kind: string,
+  options: Intl.DateTimeFormatOptions
+): string {
+  const date = new Date(`${dateStr.slice(0, 10)}T00:00:00Z`);
+  if (Number.isNaN(date.getTime())) return "Invalid Date";
+  return cachedDateTimeFormat(`${kind}\0${locale}`, locale, {
+    ...options,
+    timeZone: "UTC",
+  }).format(date);
+}
 
 function defaultReport(timeZone: string): void {
   console.warn(`Invalid IANA time zone "${timeZone}"; falling back to the device zone.`);
@@ -53,7 +87,7 @@ export function resetTimeZoneReports(): void {
  * Used by: TimeSlotPicker, GuestDetailsForm
  */
 export function formatLongDate(dateStr: string, locale: string = LOCALE): string {
-  return new Date(dateStr + "T00:00:00").toLocaleDateString(locale, {
+  return formatUtcCalendarDate(dateStr, locale, "longDate", {
     weekday: "long",
     month: "long",
     day: "numeric",
@@ -67,7 +101,7 @@ export function formatLongDate(dateStr: string, locale: string = LOCALE): string
  * Used by: ConfirmationView
  */
 export function formatLongDateWithYear(dateStr: string, locale: string = LOCALE): string {
-  return new Date(dateStr + "T00:00:00").toLocaleDateString(locale, {
+  return formatUtcCalendarDate(dateStr, locale, "longDateWithYear", {
     weekday: "long",
     month: "long",
     day: "numeric",
@@ -83,7 +117,7 @@ export function formatLongDateWithYear(dateStr: string, locale: string = LOCALE)
  * Used by: BriefingPage, ReservationsPage
  */
 export function formatServiceDate(dateStr: string, locale: string = LOCALE): string {
-  return new Date(dateStr + "T00:00:00").toLocaleDateString(locale, {
+  return formatUtcCalendarDate(dateStr, locale, "serviceDate", {
     weekday: "long",
     month: "short",
     day: "numeric",
@@ -153,11 +187,20 @@ export function formatTime(isoString: string, locale: string = LOCALE): string {
  * Used by: TimeSlotPicker, TimeSlotListbox, GuestDetailsForm, ConfirmationView
  */
 export function formatTimeIn(isoString: string, timeZone: string, locale: string = LOCALE): string {
-  return new Date(isoString).toLocaleTimeString(locale, {
+  const date = new Date(isoString);
+  if (Number.isNaN(date.getTime())) return "Invalid Date";
+  const zone = resolveTimeZone(timeZone);
+  if (!zone) {
+    return date.toLocaleTimeString(locale, {
+      hour: "numeric",
+      minute: "2-digit",
+    });
+  }
+  return cachedDateTimeFormat(`timeIn\0${locale}\0${zone}`, locale, {
     hour: "numeric",
     minute: "2-digit",
-    timeZone: resolveTimeZone(timeZone),
-  });
+    timeZone: zone,
+  }).format(date);
 }
 
 /**
@@ -169,9 +212,18 @@ export function formatTimeIn(isoString: string, timeZone: string, locale: string
  */
 export function formatLocalTime(hhmm: string, locale: string = LOCALE): string {
   const [hours = 0, minutes = 0] = hhmm.split(":").map(Number);
-  return new Date(Date.UTC(1970, 0, 1, hours, minutes)).toLocaleTimeString(locale, {
+  const date = new Date(Date.UTC(1970, 0, 1, hours, minutes));
+  if (Number.isNaN(date.getTime())) return "Invalid Date";
+  return cachedDateTimeFormat(`localTime\0${locale}`, locale, {
     hour: "numeric",
     minute: "2-digit",
+    timeZone: "UTC",
+  }).format(date);
+}
+
+function wallHourFormatter(locale: string): Intl.DateTimeFormat {
+  return cachedDateTimeFormat(`wallHour\0${locale}`, locale, {
+    hour: "numeric",
     timeZone: "UTC",
   });
 }
@@ -183,9 +235,7 @@ export function formatLocalTime(hhmm: string, locale: string = LOCALE): string {
  * Used by: BriefingPage time-segment filter labels
  */
 export function formatWallHour(hour24: number, locale: string = LOCALE): string {
-  return new Intl.DateTimeFormat(locale, { hour: "numeric", timeZone: "UTC" }).format(
-    new Date(Date.UTC(1970, 0, 1, hour24))
-  );
+  return wallHourFormatter(locale).format(new Date(Date.UTC(1970, 0, 1, hour24)));
 }
 
 /** Two whole wall-clock hours as one range, collapsing a shared day period (18, 21 → "6–9 PM"). */
@@ -194,7 +244,7 @@ export function formatWallHourRange(
   toHour24: number,
   locale: string = LOCALE
 ): string {
-  return new Intl.DateTimeFormat(locale, { hour: "numeric", timeZone: "UTC" }).formatRange(
+  return wallHourFormatter(locale).formatRange(
     new Date(Date.UTC(1970, 0, 1, fromHour24)),
     new Date(Date.UTC(1970, 0, 1, toHour24))
   );
@@ -205,20 +255,31 @@ export function formatWallHourRange(
  * KWD 3), from the runtime's ISO 4217 data. Stripe amounts are in this minor unit.
  */
 export function currencyMinorUnits(currency: string): number {
-  return new Intl.NumberFormat(LOCALE, {
+  const code = currency.toUpperCase();
+  const cached = minorUnitsCache.get(code);
+  if (cached !== undefined) return cached;
+  const digits = new Intl.NumberFormat(LOCALE, {
     style: "currency",
-    currency: currency.toUpperCase(),
+    currency: code,
   }).resolvedOptions().maximumFractionDigits as number;
+  minorUnitsCache.set(code, digits);
+  return digits;
 }
 
 /** The currency's narrow symbol in `locale` ("$", "¥"). */
 export function currencySymbol(currency: string, locale: string = LOCALE): string {
+  const code = currency.toUpperCase();
+  const key = `${locale}\0${code}`;
+  const cached = currencySymbolCache.get(key);
+  if (cached !== undefined) return cached;
   const parts = new Intl.NumberFormat(locale, {
     style: "currency",
-    currency: currency.toUpperCase(),
+    currency: code,
     currencyDisplay: "narrowSymbol",
   }).formatToParts(0);
-  return parts.find((part) => part.type === "currency")?.value ?? currency.toUpperCase();
+  const symbol = parts.find((part) => part.type === "currency")?.value ?? code;
+  currencySymbolCache.set(key, symbol);
+  return symbol;
 }
 
 /** A major-unit amount typed by staff ("25", "2500") as the currency's integer minor units. */
@@ -238,10 +299,17 @@ export function formatCurrencyFromCents(
   currency: string,
   locale: string = LOCALE
 ): string {
-  return new Intl.NumberFormat(locale, {
-    style: "currency",
-    currency: currency.toUpperCase(),
-  }).format(amountMinor / 10 ** currencyMinorUnits(currency));
+  const code = currency.toUpperCase();
+  const key = `cur\0${locale}\0${code}`;
+  let formatter = numberFormatters.get(key);
+  if (!formatter) {
+    formatter = new Intl.NumberFormat(locale, {
+      style: "currency",
+      currency: code,
+    });
+    numberFormatters.set(key, formatter);
+  }
+  return formatter.format(amountMinor / 10 ** currencyMinorUnits(code));
 }
 
 /**
@@ -250,12 +318,23 @@ export function formatCurrencyFromCents(
  */
 export function formatCurrencyName(currency: string, locale: string = LOCALE): string {
   const code = currency.toUpperCase();
-  return new Intl.DisplayNames(locale, { type: "currency" }).of(code) ?? code;
+  let names = displayNamesCache.get(locale);
+  if (!names) {
+    names = new Intl.DisplayNames(locale, { type: "currency" });
+    displayNamesCache.set(locale, names);
+  }
+  return names.of(code) ?? code;
 }
 
 /** A whole count in the locale's digits and grouping (1,284 / 1 284). */
 export function formatCount(count: number, locale: string = LOCALE): string {
-  return new Intl.NumberFormat(locale).format(count);
+  const key = `num\0${locale}`;
+  let formatter = numberFormatters.get(key);
+  if (!formatter) {
+    formatter = new Intl.NumberFormat(locale);
+    numberFormatters.set(key, formatter);
+  }
+  return formatter.format(count);
 }
 
 /**
@@ -263,7 +342,7 @@ export function formatCount(count: number, locale: string = LOCALE): string {
  * (en-US "03/15/2024", en-GB "15/03/2024").
  */
 export function formatShortDate(dateStr: string, locale: string = LOCALE): string {
-  return new Date(dateStr + "T00:00:00").toLocaleDateString(locale, {
+  return formatUtcCalendarDate(dateStr, locale, "shortDate", {
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
@@ -276,7 +355,7 @@ export function formatShortDate(dateStr: string, locale: string = LOCALE): strin
  * fixed UTC instant — never shifted by the viewer's or the venue's offset.
  */
 export function formatHourLabel(hour: number, locale: string, compact: boolean): string {
-  const formatter = new Intl.DateTimeFormat(locale, { hour: "numeric", timeZone: "UTC" });
+  const formatter = wallHourFormatter(locale);
   const instant = new Date(Date.UTC(1970, 0, 1, hour));
   if (!compact) return formatter.format(instant);
   return formatter.formatToParts(instant).find((part) => part.type === "hour")?.value ?? "";
@@ -289,7 +368,7 @@ export function deviceTimeZone(): string {
 
 /** A zone's generic name in the viewer's language ("Pacific Time"). */
 export function formatTimeZoneName(at: Date, timeZone: string, locale: string): string {
-  const parts = new Intl.DateTimeFormat(locale, {
+  const parts = cachedDateTimeFormat(`tzName\0${locale}\0${timeZone}`, locale, {
     timeZone,
     timeZoneName: "longGeneric",
   }).formatToParts(at);
@@ -298,11 +377,16 @@ export function formatTimeZoneName(at: Date, timeZone: string, locale: string): 
 
 /** The zone's canonical IANA name, so aliases ("US/Eastern") match; unknown zones stay as given. */
 function canonicalTimeZone(timeZone: string): string {
+  const cached = canonicalZoneCache.get(timeZone);
+  if (cached !== undefined) return cached;
+  let canonical: string;
   try {
-    return new Intl.DateTimeFormat("en", { timeZone }).resolvedOptions().timeZone;
+    canonical = new Intl.DateTimeFormat("en", { timeZone }).resolvedOptions().timeZone;
   } catch {
-    return timeZone;
+    canonical = timeZone;
   }
+  canonicalZoneCache.set(timeZone, canonical);
+  return canonical;
 }
 
 /** Whether two IANA zone names are the same zone, aliases included. */
@@ -320,13 +404,27 @@ export function formatDurationLabel(ms: number, locale: string): string {
   const totalMinutes = Math.floor(Math.abs(ms) / MINUTE_MS);
   const hours = Math.floor(totalMinutes / 60);
   const minutes = totalMinutes % 60;
-  const unit = (value: number, name: "hour" | "minute"): string =>
-    new Intl.NumberFormat(locale, { style: "unit", unit: name, unitDisplay: "short" }).format(
-      value
-    );
+  const unit = (value: number, name: "hour" | "minute"): string => {
+    const key = `unit\0${locale}\0${name}`;
+    let formatter = numberFormatters.get(key);
+    if (!formatter) {
+      formatter = new Intl.NumberFormat(locale, {
+        style: "unit",
+        unit: name,
+        unitDisplay: "short",
+      });
+      numberFormatters.set(key, formatter);
+    }
+    return formatter.format(value);
+  };
   const parts = [
     ...(hours > 0 ? [unit(hours, "hour")] : []),
     ...(minutes > 0 || hours === 0 ? [unit(minutes, "minute")] : []),
   ];
-  return new Intl.ListFormat(locale, { type: "unit", style: "narrow" }).format(parts);
+  let listFormatter = listFormatters.get(locale);
+  if (!listFormatter) {
+    listFormatter = new Intl.ListFormat(locale, { type: "unit", style: "narrow" });
+    listFormatters.set(locale, listFormatter);
+  }
+  return listFormatter.format(parts);
 }
