@@ -274,6 +274,64 @@ describe("HostStandPage", () => {
     expect(h.setFocus).toHaveBeenLastCalledWith(null, "viewing");
   });
 
+  describe("seating presence", () => {
+    const arrival = {
+      id: "r1",
+      date: "2026-12-15",
+      startTime: new Date(Date.now() + 10 * 60_000).toISOString(),
+      endTime: new Date(Date.now() + 90 * 60_000).toISOString(),
+      partySize: 2,
+      status: "PENDING",
+      guestName: "Grace",
+      tableId: "t1",
+    };
+
+    it("sends seating presence while waitlist SeatDialog is open, ignores blur, and clears on cancel", async () => {
+      h.waitlist.mockReturnValue(ok([maya]));
+      renderPage();
+      await userEvent.click(screen.getByRole("combobox", { name: /seat maya/i }));
+      await userEvent.click(screen.getByRole("option", { name: "T12 (seats 4)" }));
+      expect(h.setFocus).toHaveBeenLastCalledWith({ kind: "table", id: "t1" }, "seating");
+
+      const callsBeforeBlur = h.setFocus.mock.calls.length;
+      act(() => screen.getByRole("button", { name: "blur" }).click());
+      expect(h.setFocus).toHaveBeenCalledTimes(callsBeforeBlur);
+
+      await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+      expect(h.setFocus).toHaveBeenLastCalledWith(null, "viewing");
+    });
+
+    it("clears seating presence when waitlist seating completes", async () => {
+      h.seat.mockResolvedValue({ kind: "seated", reservation: { id: "r1" } });
+      h.waitlist.mockReturnValue(ok([maya]));
+      renderPage();
+      await userEvent.click(screen.getByRole("combobox", { name: /seat maya/i }));
+      await userEvent.click(screen.getByRole("option", { name: "T12 (seats 4)" }));
+      expect(h.setFocus).toHaveBeenLastCalledWith({ kind: "table", id: "t1" }, "seating");
+
+      await userEvent.click(screen.getByRole("button", { name: "Seat now" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      expect(h.setFocus).toHaveBeenLastCalledWith(null, "viewing");
+    });
+
+    it("sends seating presence while arrival SeatDialog is open and reverts on close", async () => {
+      h.reservations.mockReturnValue({
+        ...ok([arrival]),
+        isFromCache: false,
+        lastSyncedAt: undefined,
+      });
+      renderPage();
+      act(() => screen.getByRole("button", { name: "focus-t1" }).click());
+      expect(h.setFocus).toHaveBeenLastCalledWith({ kind: "table", id: "t1" }, "viewing");
+
+      await userEvent.click(screen.getByRole("button", { name: "Seat Grace, party of 2" }));
+      expect(h.setFocus).toHaveBeenLastCalledWith({ kind: "table", id: "t1" }, "seating");
+
+      await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+      expect(h.setFocus).toHaveBeenLastCalledWith({ kind: "table", id: "t1" }, "viewing");
+    });
+  });
+
   describe("seating notices", () => {
     const maya = { userId: "u1", name: "Maya", colorIndex: 0, focus: null, action: "seating" };
 

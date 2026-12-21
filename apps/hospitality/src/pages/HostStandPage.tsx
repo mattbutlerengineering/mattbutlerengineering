@@ -145,11 +145,6 @@ export function HostStandPage() {
     [t, announce, toast]
   );
   const { presence, setFocus } = usePresence({ venueId: selectedVenueId, onSeating });
-  const handleTableFocus = useCallback(
-    (tableId: string | null) =>
-      setFocus(tableId ? { kind: "table", id: tableId } : null, "viewing"),
-    [setFocus]
-  );
 
   // ── Seat by drag ───────────────────────────────────────────────────────────
   const plan = plans.data?.find((p) => p.isActive);
@@ -200,6 +195,27 @@ export function HostStandPage() {
     reservation: Reservation;
     table: Table;
   } | null>(null);
+  const seatingTableId = pending?.table.id ?? pendingArrival?.table.id ?? null;
+  const hoveredTableIdRef = useRef<string | null>(null);
+  const wasSeatingRef = useRef(false);
+  const handleTableFocus = useCallback(
+    (tableId: string | null) => {
+      hoveredTableIdRef.current = tableId;
+      if (seatingTableId !== null) return;
+      setFocus(tableId ? { kind: "table", id: tableId } : null, "viewing");
+    },
+    [seatingTableId, setFocus]
+  );
+  useEffect(() => {
+    if (seatingTableId !== null) {
+      wasSeatingRef.current = true;
+      setFocus({ kind: "table", id: seatingTableId }, "seating");
+    } else if (wasSeatingRef.current) {
+      wasSeatingRef.current = false;
+      const hovered = hoveredTableIdRef.current;
+      setFocus(hovered ? { kind: "table", id: hovered } : null, "viewing");
+    }
+  }, [seatingTableId, setFocus]);
   const [isSeating, setIsSeating] = useState(false);
   const [optimistic, setOptimistic] = useState<ReadonlySet<string>>(new Set());
   const [selectedParty, setSelectedParty] = useState<{
