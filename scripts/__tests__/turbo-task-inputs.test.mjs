@@ -89,9 +89,11 @@ function readAllTaskInputsSnapshot() {
   const byTaskId = Object.fromEntries(
     parsed.tasks.map((t) => [t.taskId, Object.keys(t.inputs ?? {})])
   );
+  const hashesByTaskId = Object.fromEntries(parsed.tasks.map((t) => [t.taskId, t.hash]));
   allTaskInputsCache = {
     tasks: parsed.tasks.map((t) => ({ taskId: t.taskId, inputs: Object.keys(t.inputs ?? {}) })),
     byTaskId,
+    hashesByTaskId,
     globalFiles: Object.keys(parsed.globalCacheInputs?.files ?? {}),
   };
   return allTaskInputsCache;
@@ -267,6 +269,25 @@ const UNREAD_DOCS = {
  * dry-run report identical hashes (0 missing ids, 0 input-set mismatches), so
  * one unfiltered read replaces the per-package filtered reads it supersedes.
  */
+function allBuildAndTestTaskHashes() {
+  const env = { ...process.env, TURBO_TELEMETRY_DISABLED: "1" };
+  delete env.TURBO_TOKEN;
+  delete env.TURBO_TEAM;
+  const stdout = execFileSync(
+    TURBO_BIN,
+    ["run", "build", "test", "test:coverage", "--dry-run=json"],
+    {
+      cwd: ROOT,
+      encoding: "utf8",
+      env,
+      maxBuffer: 64 * 1024 * 1024,
+    }
+  );
+  const { tasks } = JSON.parse(stdout);
+  if (tasks.length === 0) throw new Error("dry-run resolved no tasks");
+  return Object.fromEntries(tasks.map((task) => [task.taskId, task.hash]));
+}
+
 function allTestTaskHashes() {
   const env = { ...process.env, TURBO_TELEMETRY_DISABLED: "1" };
   delete env.TURBO_TOKEN;
@@ -341,19 +362,30 @@ const HOSPITALITY_E2E_CHECK = "scripts/check-hospitality-e2e-specs.mjs";
 
 /**
  * Single-lock snapshot covering unread-doc exclusions, the hospitality
- * Playwright spec exclusion, all 12 real-source probes, and all 3 read-doc
- * probes, plus a final A/B/A restore read.
+ * Playwright spec exclusion, all 12 real-source probes, all 3 read-doc probes,
+ * and the 4 `@mbe/scripts` probes, plus one shared baseline (also seeding
+ * `allTaskInputsCache`) and one final A/B/A restore read.
  */
 function readPackageTestProbeSnapshot() {
-  const unreadDocTargets = Object.values(UNREAD_DOCS)
-    .flat()
-    .map((relative) => join(ROOT, relative));
+  const unreadDocTargets = [
+    ...Object.values(UNREAD_DOCS)
+      .flat()
+      .map((relative) => join(ROOT, relative)),
+    UNREAD_SPEC,
+  ];
   const batchTargets = (entries) => entries.map(([, relative]) => join(ROOT, relative));
 
   return withTurboProbeLock(() => {
-    const baseline = allTestTaskHashes();
+    // Capture a fresh baseline inside the lock (so no concurrent probe can
+    // interleave — #12229) and populate `allTaskInputsCache` in the same call.
+    allTaskInputsCache = undefined;
+    const fullBaseline = readAllTaskInputsSnapshot().hashesByTaskId;
+    const baseline = Object.fromEntries(
+      Object.entries(fullBaseline).filter(
+        ([id]) => id.endsWith("#test") || id.endsWith("#test:coverage")
+      )
+    );
     const unreadDocs = appendProbes(unreadDocTargets, allTestTaskHashes);
-    const unreadHospitalitySpec = appendProbe(UNREAD_SPEC, allTestTaskHashes);
     const leafSources = appendProbes(
       batchTargets(PACKAGE_SOURCE_BATCHES.leafSources),
       allTestTaskHashes
@@ -370,12 +402,49 @@ function readPackageTestProbeSnapshot() {
       batchTargets(PACKAGE_SOURCE_BATCHES.baseSources),
       allTestTaskHashes
     );
-    const restored = allTestTaskHashes();
+    const scripts = {
+      baseline: {
+        test: baseline["@mbe/scripts#test"],
+        coverage: baseline["@mbe/scripts#test:coverage"],
+      },
+      playwrightConfig: appendProbe(PLAYWRIGHT_CONFIG, taskHashes),
+      packageTsconfig: appendProbe(PACKAGE_TSCONFIG, taskHashes),
+      ownSource: appendProbe(OWN_SOURCE, taskHashes),
+      ownReadme: appendProbe(OWN_README, taskHashes),
+    };
+    const buildBaseline = {
+      "@mattbutlerengineering/rialto": fullBaseline["@mattbutlerengineering/rialto#build"],
+      "@mbe/rialto-plugin": fullBaseline["@mbe/rialto-plugin#build"],
+    };
+    const readBuilds = () => buildHashes(BUILD_PROBE_PACKAGES);
+    const rialtoMutated = appendProbe(RIALTO_GENERATOR, readBuilds);
+    const pluginMutated = appendProbe(RIALTO_PLUGIN_GENERATOR, readBuilds);
+    const restoredFull = allBuildAndTestTaskHashes();
+    const restored = Object.fromEntries(
+      Object.entries(restoredFull).filter(
+        ([id]) => id.endsWith("#test") || id.endsWith("#test:coverage")
+      )
+    );
+    scripts.restored = {
+      test: restored["@mbe/scripts#test"],
+      coverage: restored["@mbe/scripts#test:coverage"],
+    };
+    const builds = {
+      baseline: buildBaseline,
+      rialtoMutated,
+      pluginMutated,
+      restored: {
+        "@mattbutlerengineering/rialto": restoredFull["@mattbutlerengineering/rialto#build"],
+        "@mbe/rialto-plugin": restoredFull["@mbe/rialto-plugin#build"],
+      },
+    };
     return {
       baseline,
       unreadDocs,
-      unreadHospitalitySpec,
+      unreadHospitalitySpec: unreadDocs,
       batches: { leafSources, leafReadDocs, midSources, baseSources },
+      scripts,
+      builds,
       restored,
     };
   });
@@ -514,18 +583,8 @@ function expectedPrismaClientInputTasks() {
     .flatMap(({ pkg }) => [`${pkg}#build`, `${pkg}#lint`, `${pkg}#typecheck`]);
 }
 
-let scriptsProbeSnapshot;
 function scriptsProbes() {
-  scriptsProbeSnapshot ??= withTurboProbeLock(() => {
-    const baseline = taskHashes();
-    const playwrightConfig = appendProbe(PLAYWRIGHT_CONFIG, taskHashes);
-    const packageTsconfig = appendProbe(PACKAGE_TSCONFIG, taskHashes);
-    const ownSource = appendProbe(OWN_SOURCE, taskHashes);
-    const ownReadme = appendProbe(OWN_README, taskHashes);
-    const restored = taskHashes();
-    return { baseline, playwrightConfig, packageTsconfig, ownSource, ownReadme, restored };
-  });
-  return scriptsProbeSnapshot;
+  return packageTestProbes().scripts;
 }
 
 describe("@mbe/scripts turbo task hashes see the suite's real inputs", () => {
@@ -687,12 +746,23 @@ function allTypecheckHashes() {
   // Never let the probe talk to a remote cache, even if CI has one configured.
   delete env.TURBO_TOKEN;
   delete env.TURBO_TEAM;
-  const stdout = execFileSync(TURBO_BIN, ["run", "typecheck", "--dry-run=json"], {
-    cwd: ROOT,
-    encoding: "utf8",
-    env,
-    maxBuffer: 256 * 1024 * 1024,
-  });
+  const stdout = execFileSync(
+    TURBO_BIN,
+    [
+      "run",
+      "typecheck",
+      "--filter=@mbe/gen",
+      "--filter=@mbe/hospitality",
+      "--filter=@mbe/rialto-web",
+      "--dry-run=json",
+    ],
+    {
+      cwd: ROOT,
+      encoding: "utf8",
+      env,
+      maxBuffer: 64 * 1024 * 1024,
+    }
+  );
   const { tasks } = JSON.parse(stdout);
   if (tasks.length === 0) throw new Error("dry-run resolved no tasks");
   return Object.fromEntries(tasks.map((task) => [task.taskId, task.hash]));
@@ -806,17 +876,8 @@ const RIALTO_PLUGIN_GENERATOR = join(ROOT, "packages/rialto-plugin/scripts/gener
  * of 6 under 2 locks). The two files are probed separately because
  * `@mbe/rialto-plugin` depends on `@mattbutlerengineering/rialto`.
  */
-let buildProbeSnapshot;
 function buildProbes() {
-  buildProbeSnapshot ??= withTurboProbeLock(() => {
-    const read = () => buildHashes(BUILD_PROBE_PACKAGES);
-    const baseline = read();
-    const rialtoMutated = appendProbe(RIALTO_GENERATOR, read);
-    const pluginMutated = appendProbe(RIALTO_PLUGIN_GENERATOR, read);
-    const restored = read();
-    return { baseline, rialtoMutated, pluginMutated, restored };
-  });
-  return buildProbeSnapshot;
+  return packageTestProbes().builds;
 }
 
 /**
