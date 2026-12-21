@@ -2,6 +2,10 @@ import { defineVitestConfig } from "@mbe/config/vitest/node";
 
 export default defineVitestConfig({
   include: ["src/**/*.test.ts", "evals/**/*.test.ts"],
+  // Pure unit tests (no vi.mock/process.env/global/unrestored timers or spies)
+  // share workers (`isolate: false`), cutting repeated module-graph imports
+  // across ~83 files while keeping every mocked/stateful suite isolated.
+  splitPureIsolationDir: import.meta.dirname,
   coverage: {
     include: ["src/**/*.ts"],
     exclude: ["src/**/*.test.ts", "src/index.ts"],

@@ -13,6 +13,7 @@ export default defineConfig({
   ...baseConfig,
   test: {
     ...baseConfig.test,
+    projects: undefined,
     include: [
       "src/routes/gen-form-fill-tools.test.ts",
       "src/routes/gen-form-fill-read-tools.test.ts",

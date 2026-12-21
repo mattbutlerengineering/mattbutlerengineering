@@ -13,6 +13,7 @@ export default defineConfig({
   ...baseConfig,
   test: {
     ...baseConfig.test,
+    projects: undefined,
     include: [
       "src/transitions/**/*.test.ts",
       "src/services/deposit.test.ts",

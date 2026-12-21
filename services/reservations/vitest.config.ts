@@ -7,6 +7,10 @@ const integrationRun = process.argv.some((arg) => arg.endsWith(".integration.tes
 
 export default defineVitestConfig({
   include: ["src/**/*.test.ts"],
+  // Pure unit tests (no vi.mock/process.env/global/unrestored timers or spies)
+  // share workers (`isolate: false`), cutting repeated module-graph imports
+  // across ~144 files while keeping every mocked/stateful suite isolated.
+  ...(integrationRun ? {} : { splitPureIsolationDir: import.meta.dirname }),
   coverage: {
     include: ["src/**/*.ts"],
     exclude: ["src/**/*.test.ts", "src/index.ts"],
