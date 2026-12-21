@@ -9,8 +9,10 @@ import { MINUTES_PER_DAY, type ServiceDate } from "./types.js";
 
 const MS_PER_MINUTE = 60_000;
 const PROBE_MS = 12 * 60 * MS_PER_MINUTE;
+const MAX_OFFSET_CACHE_PER_TZ = 8_192;
 
 const formatters = new Map<string, Intl.DateTimeFormat>();
+const offsetCaches = new Map<string, Map<number, number>>();
 
 function formatterFor(tz: string): Intl.DateTimeFormat {
   const cached = formatters.get(tz);
@@ -38,23 +40,53 @@ interface WallFields {
 
 function wallFieldsOf(instantMs: number, tz: string): WallFields {
   const parts = formatterFor(tz).formatToParts(new Date(instantMs));
-  const read = (type: Intl.DateTimeFormatPartTypes) =>
-    Number(parts.find((p) => p.type === type)?.value);
-  return {
-    year: read("year"),
-    month: read("month"),
-    day: read("day"),
-    hour: read("hour"),
-    minute: read("minute"),
-  };
+  let year = 0;
+  let month = 0;
+  let day = 0;
+  let hour = 0;
+  let minute = 0;
+  for (let i = 0; i < parts.length; i += 1) {
+    const p = parts[i]!;
+    switch (p.type) {
+      case "year":
+        year = Number(p.value);
+        break;
+      case "month":
+        month = Number(p.value);
+        break;
+      case "day":
+        day = Number(p.value);
+        break;
+      case "hour":
+        hour = Number(p.value);
+        break;
+      case "minute":
+        minute = Number(p.value);
+        break;
+    }
+  }
+  return { year, month, day, hour, minute };
 }
 
 /** Offset (wall − UTC) in ms at an instant, at minute precision. */
 function offsetAt(instantMs: number, tz: string): number {
-  const w = wallFieldsOf(instantMs, tz);
+  if (tz === "UTC" || tz === "Etc/UTC") return 0;
+  const flooredMinute = Math.floor(instantMs / MS_PER_MINUTE);
+  let tzCache = offsetCaches.get(tz);
+  if (tzCache) {
+    const cached = tzCache.get(flooredMinute);
+    if (cached !== undefined) return cached;
+    if (tzCache.size >= MAX_OFFSET_CACHE_PER_TZ) tzCache.clear();
+  } else {
+    tzCache = new Map();
+    offsetCaches.set(tz, tzCache);
+  }
+  const flooredInstant = flooredMinute * MS_PER_MINUTE;
+  const w = wallFieldsOf(flooredInstant, tz);
   const wallMs = Date.UTC(w.year, w.month - 1, w.day, w.hour, w.minute);
-  const flooredInstant = Math.floor(instantMs / MS_PER_MINUTE) * MS_PER_MINUTE;
-  return wallMs - flooredInstant;
+  const offset = wallMs - flooredInstant;
+  tzCache.set(flooredMinute, offset);
+  return offset;
 }
 
 /**
@@ -67,25 +99,45 @@ export function serviceDayInstant(
   minute: number,
   tz: string
 ): Date | null {
-  const civil = addDays(serviceDate, Math.floor(minute / MINUTES_PER_DAY));
-  const wallMs =
-    Date.UTC(Number(civil.slice(0, 4)), Number(civil.slice(5, 7)) - 1, Number(civil.slice(8, 10))) +
-    (minute % MINUTES_PER_DAY) * MS_PER_MINUTE;
+  const dayShift = Math.floor(minute / MINUTES_PER_DAY);
+  const civil = dayShift === 0 ? serviceDate : addDays(serviceDate, dayShift);
+  const y =
+    (civil.charCodeAt(0) - 48) * 1000 +
+    (civil.charCodeAt(1) - 48) * 100 +
+    (civil.charCodeAt(2) - 48) * 10 +
+    (civil.charCodeAt(3) - 48);
+  const mo = (civil.charCodeAt(5) - 48) * 10 + (civil.charCodeAt(6) - 48);
+  const d = (civil.charCodeAt(8) - 48) * 10 + (civil.charCodeAt(9) - 48);
+  const wallMs = Date.UTC(y, mo - 1, d) + (minute - dayShift * MINUTES_PER_DAY) * MS_PER_MINUTE;
+  if (tz === "UTC" || tz === "Etc/UTC") return new Date(wallMs);
+
   // Candidate offsets from either side of the wall time; a candidate is real
   // only if the zone actually uses that offset at the resulting instant.
-  const offsets = new Set([offsetAt(wallMs - PROBE_MS, tz), offsetAt(wallMs + PROBE_MS, tz)]);
-  const valid = [...offsets]
-    .map((offset) => wallMs - offset)
-    .filter((instantMs) => offsetAt(instantMs, tz) === wallMs - instantMs);
-  return valid.length === 0 ? null : new Date(Math.min(...valid));
+  const o1 = offsetAt(wallMs - PROBE_MS, tz);
+  const o2 = offsetAt(wallMs + PROBE_MS, tz);
+  const c1 = wallMs - o1;
+  const v1 = offsetAt(c1, tz) === o1;
+  if (o1 === o2) {
+    return v1 ? new Date(c1) : null;
+  }
+  const c2 = wallMs - o2;
+  const v2 = offsetAt(c2, tz) === o2;
+  if (v1 && v2) return new Date(c1 < c2 ? c1 : c2);
+  if (v1) return new Date(c1);
+  if (v2) return new Date(c2);
+  return null;
 }
+
+const pad2 = (n: number) => (n < 10 ? `0${n}` : `${n}`);
 
 /** The venue-local civil date and minute-of-day of an instant. */
 export function localDateTimeOf(instant: Date, tz: string): { date: ServiceDate; minute: number } {
-  const w = wallFieldsOf(instant.getTime(), tz);
-  const pad = (n: number) => String(n).padStart(2, "0");
+  const flooredMs = Math.floor(instant.getTime() / MS_PER_MINUTE) * MS_PER_MINUTE;
+  const wall = new Date(flooredMs + offsetAt(flooredMs, tz));
+  const y = wall.getUTCFullYear();
+  const yearStr = y >= 1000 ? `${y}` : String(y).padStart(4, "0");
   return {
-    date: `${String(w.year).padStart(4, "0")}-${pad(w.month)}-${pad(w.day)}`,
-    minute: w.hour * 60 + w.minute,
+    date: `${yearStr}-${pad2(wall.getUTCMonth() + 1)}-${pad2(wall.getUTCDate())}`,
+    minute: wall.getUTCHours() * 60 + wall.getUTCMinutes(),
   };
 }
