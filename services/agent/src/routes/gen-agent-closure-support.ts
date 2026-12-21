@@ -96,7 +96,7 @@ export function checkSpan(
 }
 
 /** Whether a V2 closure target (exception or block) covers `date`. */
-export function targetCoversDate(target: ClosureTargetV2, date: string): boolean {
+function targetCoversDate(target: ClosureTargetV2, date: string): boolean {
   if (target.kind === "exception") {
     const { exception } = target;
     return (
