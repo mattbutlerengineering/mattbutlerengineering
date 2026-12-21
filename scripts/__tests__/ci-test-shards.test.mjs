@@ -27,21 +27,24 @@ const gateJob = getJob(workflow, "ci-gate") ?? {
 };
 
 const NAMED_LEGS = {
-  hospitality: "@mbe/hospitality",
+  "hospitality-1": { pkg: "@mbe/hospitality", task: "test:coverage:shard1" },
+  "hospitality-2": { pkg: "@mbe/hospitality", task: "test:coverage:shard2" },
 };
+
+const NAMED_PACKAGES = [...new Set(Object.values(NAMED_LEGS).map((l) => l.pkg))].sort();
 
 function legFilters() {
   const matrix = testJob.strategy?.matrix ?? {};
-  const byLeg = Object.fromEntries(
-    (matrix.include ?? []).map((entry) => [entry.leg, entry.filter])
-  );
+  const byLeg = Object.fromEntries((matrix.include ?? []).map((entry) => [entry.leg, entry]));
   return (matrix.leg ?? []).map((leg) => {
-    const tokens = String(byLeg[leg] ?? "")
+    const entry = byLeg[leg] ?? {};
+    const tokens = String(entry.filter ?? "")
       .split(/\s+/)
       .filter(Boolean)
       .map((t) => t.replace(/^--filter=/, ""));
     return {
       leg,
+      task: entry.task ?? "test:coverage",
       includes: tokens.filter((t) => !t.startsWith("!")),
       excludes: tokens.filter((t) => t.startsWith("!")).map((t) => t.slice(1)),
     };
@@ -80,12 +83,16 @@ describe("ci.yml test legs", () => {
 
   it("declares the named legs plus an exclusion-derived rest leg", () => {
     expect(legs.map((l) => l.leg).sort()).toEqual([...Object.keys(NAMED_LEGS), "rest"].sort());
-    for (const [leg, pkg] of Object.entries(NAMED_LEGS)) {
-      expect(legs.find((l) => l.leg === leg)).toMatchObject({ includes: [pkg], excludes: [] });
+    for (const [leg, spec] of Object.entries(NAMED_LEGS)) {
+      expect(legs.find((l) => l.leg === leg)).toMatchObject({
+        includes: [spec.pkg],
+        excludes: [],
+        task: spec.task,
+      });
     }
     const rest = legs.find((l) => l.leg === "rest");
     expect(rest.includes).toEqual([]);
-    expect([...rest.excludes].sort()).toEqual(Object.values(NAMED_LEGS).sort());
+    expect([...rest.excludes].sort()).toEqual(NAMED_PACKAGES);
   });
 
   // #10009: the rialto leg ran ~0.5 min of work but paid a full dispatch wait
@@ -113,15 +120,26 @@ describe("ci.yml test legs", () => {
 
   it("every named package exists and defines test:coverage", () => {
     const known = coveragePackages();
-    for (const pkg of Object.values(NAMED_LEGS)) expect(known).toContain(pkg);
+    for (const pkg of NAMED_PACKAGES) expect(known).toContain(pkg);
   });
 
-  it("selects every test:coverage package in exactly one leg", () => {
+  it("selects every test:coverage package in exactly one leg or one complete shard set", () => {
     const packages = coveragePackages();
     expect(packages.length).toBeGreaterThan(10);
     for (const pkg of packages) {
-      const hits = legs.filter((leg) => selects(leg, pkg)).map((l) => l.leg);
-      expect(hits, `${pkg} is selected by legs: [${hits.join(", ")}]`).toHaveLength(1);
+      const hits = legs.filter((leg) => selects(leg, pkg));
+      if (pkg === "@mbe/hospitality") {
+        expect(hits.map((l) => l.leg).sort()).toEqual(["hospitality-1", "hospitality-2"]);
+        expect(hits.map((l) => l.task).sort()).toEqual([
+          "test:coverage:shard1",
+          "test:coverage:shard2",
+        ]);
+      } else {
+        expect(
+          hits,
+          `${pkg} is selected by legs: [${hits.map((l) => l.leg).join(", ")}]`
+        ).toHaveLength(1);
+      }
     }
   });
 
@@ -139,6 +157,7 @@ describe("ci.yml test legs", () => {
     expect(coverage.with.path.split("\n").filter(Boolean)).toEqual([
       "*/coverage/coverage-final.json",
       "*/*/coverage/coverage-final.json",
+      "*/*/coverage/shard-*/coverage-final.json",
     ]);
     expect(coverage.with.path).not.toContain("**");
     const results = getStep(testJob, "Upload test results");
@@ -159,11 +178,23 @@ describe("ci.yml CI Gate coverage steps (#10010)", () => {
     expect(gateJob.needs).toContain("test");
     for (const name of [
       "Download coverage artifacts",
+      "Merge sharded hospitality coverage and enforce package thresholds",
       "Enforce repo-wide coverage threshold",
       "Enforce agent-core coverage threshold",
     ]) {
       expect((getStep(gateJob, name) ?? {}).if).toBe("needs.test.result == 'success'");
     }
+  });
+
+  it("merges sharded hospitality coverage and enforces apps/hospitality/.coverage-thresholds.json", () => {
+    const merge = getStep(
+      gateJob,
+      "Merge sharded hospitality coverage and enforce package thresholds"
+    );
+    expect(merge?.run ?? "").toContain("scripts/merge-istanbul-coverage.mjs");
+    expect(merge?.run ?? "").toContain("--out apps/hospitality/coverage/coverage-final.json");
+    expect(merge?.run ?? "").toContain("--thresholds apps/hospitality/.coverage-thresholds.json");
+    expect(merge?.run ?? "").toContain("--remove-inputs");
   });
 
   it("downloads every leg's coverage into the workspace root", () => {

@@ -1413,12 +1413,22 @@ jobs:
         # non-PR events, which let a Node-20-only failure land on main before
         # anyone saw it (#3558) — see #3570 and .claude/rules/gotchas.md.
         node-version: [22]
-        leg: [hospitality, rest]
+        # Shard `@mbe/hospitality` (the CI critical path at p90 545s) across
+        # two Turbo-cached Vitest shards (`test:coverage:shard1` / `shard2`).
+        # Total unconditional jobs stay at 7 (<= #10012's budget), unchanged
+        # PRs stay 2s Turbo cache hits, and `ci-gate` merges both shards'
+        # coverage and enforces `apps/hospitality/.coverage-thresholds.json`.
+        leg: [hospitality-1, hospitality-2, rest]
         include:
-          - leg: hospitality
+          - leg: hospitality-1
             filter: "--filter=@mbe/hospitality"
+            task: "test:coverage:shard1"
+          - leg: hospitality-2
+            filter: "--filter=@mbe/hospitality"
+            task: "test:coverage:shard2"
           - leg: rest
             filter: "--filter=!@mbe/hospitality"
+            task: "test:coverage"
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
@@ -1504,7 +1514,12 @@ jobs:
         # this line still declares a cap and fails if the nightly runs the
         # suite more parallel than this job — the mismatch behind ten red
         # nights (#5203 … #5517).
-        run: pnpm turbo test:coverage --concurrency=2 ${{ matrix.filter }}
+        run: |
+          if [ "${{ matrix.task }}" = "test:coverage" ]; then
+            pnpm turbo test:coverage --concurrency=2 ${{ matrix.filter }}
+          else
+            pnpm turbo ${{ matrix.task }} --concurrency=2 ${{ matrix.filter }}
+          fi
 
       - name: Upload test results
         if: always()
@@ -1532,6 +1547,7 @@ jobs:
           path: |
             */coverage/coverage-final.json
             */*/coverage/coverage-final.json
+            */*/coverage/shard-*/coverage-final.json
           retention-days: 14
           if-no-files-found: error
 
@@ -1737,6 +1753,20 @@ jobs:
           pattern: coverage-*
           merge-multiple: true
           path: .
+
+      - name: Merge sharded hospitality coverage and enforce package thresholds
+        if: needs.test.result == 'success'
+        # Recombines `hospitality-1` and `hospitality-2` shard coverage into
+        # `apps/hospitality/coverage/coverage-final.json`, enforces the package's
+        # `.coverage-thresholds.json`, and deletes the shard files before the
+        # repo-wide scan and Codecov upload run.
+        run: >-
+          node scripts/merge-istanbul-coverage.mjs
+          --out apps/hospitality/coverage/coverage-final.json
+          --thresholds apps/hospitality/.coverage-thresholds.json
+          --remove-inputs
+          apps/hospitality/coverage/shard-1/coverage-final.json
+          apps/hospitality/coverage/shard-2/coverage-final.json
 
       - name: Upload coverage reports
         if: needs.test.result == 'success'

@@ -43,6 +43,44 @@
         "!.claude/memory/**/*.md",
         "!e2e/**/*.spec.ts"
       ]
+    },
+    "test:coverage:shard1": {
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "!README.md",
+        "!CLAUDE.md",
+        "!AGENTS.md",
+        "!docs/reference.md",
+        "!docs/CONVENTIONS.md",
+        "!docs/E2E-TEST-PLAN.md",
+        "!docs/IMPROVEMENT-BACKLOG.md",
+        "!docs/PROGRESS.md",
+        "!docs/ROLLBACK.md",
+        "!docs/RUNBOOK.md",
+        "!docs/USER-FLOWS.md",
+        "!.claude/skills/**/*.md",
+        "!.claude/memory/**/*.md",
+        "!e2e/**/*.spec.ts"
+      ]
+    },
+    "test:coverage:shard2": {
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "!README.md",
+        "!CLAUDE.md",
+        "!AGENTS.md",
+        "!docs/reference.md",
+        "!docs/CONVENTIONS.md",
+        "!docs/E2E-TEST-PLAN.md",
+        "!docs/IMPROVEMENT-BACKLOG.md",
+        "!docs/PROGRESS.md",
+        "!docs/ROLLBACK.md",
+        "!docs/RUNBOOK.md",
+        "!docs/USER-FLOWS.md",
+        "!.claude/skills/**/*.md",
+        "!.claude/memory/**/*.md",
+        "!e2e/**/*.spec.ts"
+      ]
     }
   }
 }

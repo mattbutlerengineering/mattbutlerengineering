@@ -84,6 +84,18 @@
       "outputs": ["coverage/**"],
       "passThroughEnv": ["DATABASE_URL"]
     },
+    "test:coverage:shard1": {
+      "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", "!e2e/screenshots/**"],
+      "outputs": ["coverage/**"],
+      "passThroughEnv": ["DATABASE_URL"]
+    },
+    "test:coverage:shard2": {
+      "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", "!e2e/screenshots/**"],
+      "outputs": ["coverage/**"],
+      "passThroughEnv": ["DATABASE_URL"]
+    },
     "size": {
       "dependsOn": ["build"],
       "inputs": ["dist/**"],
@@ -91,8 +103,8 @@
     },
     "size:check": {
       "dependsOn": ["build"],
-      "inputs": ["dist/**"],
-      "cache": false
+      "inputs": ["dist/**", "package.json", "scripts/**"],
+      "outputs": []
     },
     "clean": {
       "cache": false
