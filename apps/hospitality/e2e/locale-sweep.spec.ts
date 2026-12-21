@@ -38,7 +38,12 @@ import { enGB as rialtoEnGB } from "@mattbutlerengineering/rialto/locales/en-GB"
 import { esMX as rialtoEsMX } from "@mattbutlerengineering/rialto/locales/es-MX";
 import { frCA as rialtoFrCA } from "@mattbutlerengineering/rialto/locales/fr-CA";
 import { atLocal, localDay } from "./local-day.js";
-import { buildBriefingTableFixture, mockWalk, buildPublicVenueConfigFixture } from "./api-mocks.js";
+import {
+  buildAvailabilityConfigV2Fixture,
+  buildBriefingTableFixture,
+  mockWalk,
+  buildPublicVenueConfigFixture,
+} from "./api-mocks.js";
 import { test, expect } from "./fixtures.js";
 import { pickBookingDate } from "./booking-date.js";
 import { memoizeBy, typedValueMasker } from "./fixtures/locale-sweep-cache.js";
@@ -683,6 +688,8 @@ async function mockGatedRoutes(page: Page, route: string): Promise<void> {
       /\/api\/v1\/venues\/[^/?]+\/availability\/changes(\?.*)?$/,
       { items: [], total: 0, offset: 0 },
     ],
+    // ADR-041 V2 routes (`availability/schedules`, `availability/exceptions`, `availability/blocks`).
+    [/\/api\/v1\/venues\/[^/?]+\/availability\/v2\/config$/, buildAvailabilityConfigV2Fixture()],
     // `night` (#9483): the end-of-service summary, so the figures and their labels are swept.
     [
       /\/api\/v1\/reservations\/metrics\/end-of-service\?/,

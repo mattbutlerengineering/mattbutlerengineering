@@ -1,6 +1,5 @@
 import type { AvailabilityConfig } from "@mbe/types";
 import { availabilityPath, isTodaysPage, parseAvailabilityEntry } from "../availability-address.js";
-import { visibleSchedules } from "../superseded-schedules.js";
 import type { ResourceId } from "../../../resource-identity/registry.js";
 import { resourceForAddress } from "../../../resource-identity/resource-for-path.js";
 
@@ -17,6 +16,9 @@ export type RailKey =
   | "availabilityHub.rail.groups.open"
   | "availabilityHub.rail.groups.sit"
   | "availabilityHub.rail.groups.views"
+  | "availabilityV2.routes.schedules"
+  | "availabilityV2.routes.exceptions"
+  | "availabilityV2.routes.blocks"
   | "availabilityHub.routes.regularHours"
   | "availabilityHub.routes.seasonalHours"
   | "availabilityHub.routes.specialDates"
@@ -59,22 +61,11 @@ export interface RailInput {
 /** The "How availability works" guide (#10034); not an Availability address, so no address builder. */
 const GUIDE_PATH = "/help/availability";
 
-function regularServices(config: AvailabilityConfig, serviceDate: string): RailNode[] {
-  const regular = visibleSchedules(config, serviceDate).find((s) => s.isRegular);
-  if (!regular) return [];
-  const names = new Map(
-    config.venueServices.filter((v) => !v.archivedAt).map((v) => [v.id, v] as const)
-  );
-  return config.scheduleServices
-    .filter((s) => s.scheduleId === regular.id && names.has(s.venueServiceId))
-    .map((s) => names.get(s.venueServiceId)!)
-    .sort((a, b) => a.position - b.position)
-    .map((v) => ({
-      id: `service:${v.id}`,
-      label: { text: v.name },
-      to: availabilityPath({ view: "hours", service: v.id }),
-    }));
-}
+const V2_ROUTE_LABELS = {
+  schedules: "availabilityV2.routes.schedules",
+  exceptions: "availabilityV2.routes.exceptions",
+  blocks: "availabilityV2.routes.blocks",
+} as const;
 
 const withResource = (node: RailNode): RailNode => {
   const resource = resourceForAddress(node.to);
@@ -91,19 +82,13 @@ export function buildAvailabilityRail(input: RailInput): RailGroup[] {
 }
 
 function railGroups(input: RailInput): RailGroup[] {
-  const { config, serviceDate, floorPlans, isManager } = input;
+  const { floorPlans, isManager } = input;
   const managerOnly: RailNode[] = isManager
     ? [
         {
-          id: "hours",
-          label: { key: "availabilityHub.routes.regularHours" },
-          to: availabilityPath({ view: "hours" }),
-          children: config ? regularServices(config, serviceDate) : [],
-        },
-        {
-          id: "seasonal",
-          label: { key: "availabilityHub.routes.seasonalHours" },
-          to: availabilityPath({ view: "seasonal" }),
+          id: "schedules",
+          label: { key: V2_ROUTE_LABELS.schedules },
+          to: availabilityPath({ view: "schedules" }),
         },
       ]
     : [];
@@ -124,14 +109,14 @@ function railGroups(input: RailInput): RailGroup[] {
       nodes: [
         ...managerOnly,
         {
-          id: "specialDates",
-          label: { key: "availabilityHub.routes.specialDates" },
-          to: availabilityPath({ view: "specialDates" }),
+          id: "exceptions",
+          label: { key: V2_ROUTE_LABELS.exceptions },
+          to: availabilityPath({ view: "exceptions" }),
         },
         {
-          id: "closures",
-          label: { key: "availabilityHub.hub.closures.title" },
-          to: availabilityPath({ view: "closures" }),
+          id: "blocks",
+          label: { key: V2_ROUTE_LABELS.blocks },
+          to: availabilityPath({ view: "blocks" }),
         },
         {
           id: "bookingRules",

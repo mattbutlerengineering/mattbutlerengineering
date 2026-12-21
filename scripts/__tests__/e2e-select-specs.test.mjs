@@ -44,7 +44,8 @@ describe("e2e-select-specs bidirectional spec registry coverage (#3955 guard)", 
     const onDisk = discoverSuiteSpecs("hospitality", ROOT);
     const registered = Object.keys(HOSPITALITY_SPEC_REGISTRY).sort();
     expect(registered).toEqual(onDisk);
-    expect(onDisk.length).toBeGreaterThanOrEqual(85);
+    // 71 after ADR-041 (#12840) retired 20 legacy V1 availability specs and added availability-v2.spec.ts.
+    expect(onDisk.length).toBeGreaterThanOrEqual(70);
   });
 
   it("registers every Playwright spec on disk in apps/marketing/e2e/ and no phantom specs", () => {
@@ -86,20 +87,18 @@ describe("hospitality PR spec selection", () => {
     expect(plan.hospitality.specs).toContain("e2e/booking-choose-table.spec.ts");
     expect(plan.hospitality.specs).toContain("e2e/a11y.test.ts");
     expect(plan.hospitality.specs).not.toContain("e2e/locale-sweep.spec.ts");
-    expect(plan.hospitality.specs).not.toContain("e2e/availability-draft.spec.ts");
+    expect(plan.hospitality.specs).not.toContain("e2e/availability-v2.spec.ts");
     expect(plan.hospitality.specs).not.toContain("e2e/timeline-phone-dialogs.spec.ts");
     expect(plan.hospitality.specs.length).toBeLessThan(20);
   });
 
-  it("selects a 4-shard subset for an availability component PR", () => {
+  it("selects availability specs for an availability component PR", () => {
     const plan = selectSpecsForPaths([
       "apps/hospitality/src/components/availability/AvailabilityCalendar.tsx",
     ]);
     expect(plan.hospitality.mode).toBe("subset");
-    expect(plan.hospitality.shards).toEqual([1, 2, 3, 4]);
-    expect(plan.hospitality.shardWeights).toBe("");
-    expect(plan.hospitality.specs).toContain("e2e/availability-draft.spec.ts");
-    expect(plan.hospitality.specs).toContain("e2e/availability-hub.spec.ts");
+    expect(plan.hospitality.specs).toContain("e2e/availability-v2.spec.ts");
+    expect(plan.hospitality.specs).toContain("e2e/availability-rail.spec.ts");
     expect(plan.hospitality.specs).toContain("e2e/a11y.test.ts");
     expect(plan.hospitality.specs).not.toContain("e2e/timeline-phone-dialogs.spec.ts");
     expect(plan.hospitality.specs).not.toContain("e2e/locale-sweep.spec.ts");
@@ -111,7 +110,7 @@ describe("hospitality PR spec selection", () => {
     expect(plan.hospitality.shards).toEqual([1, 2]);
     expect(plan.hospitality.specs).toContain("e2e/timeline.spec.ts");
     expect(plan.hospitality.specs).toContain("e2e/timeline-phone-dialogs.spec.ts");
-    expect(plan.hospitality.specs).not.toContain("e2e/availability-draft.spec.ts");
+    expect(plan.hospitality.specs).not.toContain("e2e/availability-v2.spec.ts");
   });
 
   it("selects a 1-shard subset for a floor-plan, chat, guests, menus, or settings PR", () => {

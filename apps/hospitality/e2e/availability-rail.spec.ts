@@ -25,10 +25,9 @@ test.describe("Availability rail", () => {
       "page"
     );
     for (const name of [
-      "Regular hours",
-      "Seasonal hours",
-      "Special dates",
-      "Closures and pauses",
+      "Weekly schedules",
+      "Date exceptions",
+      "Blocks",
       "Booking rules",
       "Calendar",
       "History",
@@ -37,12 +36,9 @@ test.describe("Availability rail", () => {
     }
     await expect(nav.getByText("Where guests sit")).toBeVisible();
 
-    await nav.getByRole("link", { name: "Closures and pauses" }).click();
-    await expect(page).toHaveURL(/\/availability\/closures$/);
-    await expect(nav.getByRole("link", { name: "Closures and pauses" })).toHaveAttribute(
-      "aria-current",
-      "page"
-    );
+    await nav.getByRole("link", { name: "Blocks" }).click();
+    await expect(page).toHaveURL(/\/availability\/blocks$/);
+    await expect(nav.getByRole("link", { name: "Blocks" })).toHaveAttribute("aria-current", "page");
     await page.screenshot({ path: "test-results/availability-rail-desktop.png", fullPage: false });
     expect(
       (await new AxeBuilder({ page }).include("nav[aria-label='Availability sections']").analyze())

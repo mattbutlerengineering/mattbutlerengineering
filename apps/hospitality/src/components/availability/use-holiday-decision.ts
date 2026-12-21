@@ -147,6 +147,17 @@ export function useHolidayDecision(options: UseHolidayDecisionOptions) {
     if (from.kind === "closed") flow.onReopen(from.ruleId, () => undefined);
     if (from.kind === "specialHours") {
       try {
+        const freshV2 =
+          typeof api.availability.getConfigV2 === "function"
+            ? await api.availability.getConfigV2(venueId).catch(() => null)
+            : null;
+        if (freshV2?.config.dateExceptions.some((e) => e.id === from.ruleId && !e.deletedAt)) {
+          await api.availability.saveConfigV2(venueId, {
+            expectedVersion: freshV2.version,
+            changes: { upsert: {}, remove: { dateExceptions: [from.ruleId] } },
+          });
+          return;
+        }
         const fresh = await api.availability.getConfig(venueId);
         await removeRule(from.ruleId, fresh.version);
       } catch {

@@ -949,6 +949,43 @@ export async function mockApi(page: Page): Promise<SseMock> {
     if (route.request().method() !== "GET") return route.fallback();
     return jsonOk(route, buildAvailabilityConfigFixture());
   });
+  // ADR-041 V2 availability mocks (#12840)
+  route(/\/api\/v1\/venues\/[^/?]+\/availability\/v2\/config$/, (route) => {
+    const method = route.request().method();
+    if (method === "GET") return jsonOk(route, buildAvailabilityConfigV2Fixture());
+    if (method === "PUT") return jsonOk(route, { version: 2, changeId: "chg-v2-e2e" });
+    return route.fallback();
+  });
+  route(/\/api\/v1\/venues\/[^/?]+\/availability\/v2\/preview$/, (route) =>
+    route.request().method() === "POST"
+      ? jsonOk(route, {
+          focusDate: localDay(),
+          days: [],
+          stranded: [],
+          strandedTotal: 0,
+        })
+      : route.fallback()
+  );
+  route(/\/api\/v1\/venues\/[^/?]+\/availability\/v2\/closures\/impact$/, (route) =>
+    route.request().method() === "POST"
+      ? jsonOk(route, { reservations: 0, covers: 0, depositsHeld: 0, groups: [] })
+      : route.fallback()
+  );
+  route(/\/api\/v1\/venues\/[^/?]+\/availability\/v2\/closures$/, (route) =>
+    route.request().method() === "POST"
+      ? jsonOk(route, {
+          ruleId: "v2-e2e-rule",
+          version: 2,
+          changeId: "chg-v2-e2e",
+          outcomes: { cancel: 0, move: 0, keep_notify: 0, keep_silent: 0 },
+        })
+      : route.fallback()
+  );
+  route(/\/api\/v1\/venues\/[^/?]+\/availability\/v2\/closures\/[^/?]+$/, (route) =>
+    route.request().method() === "DELETE"
+      ? jsonOk(route, { version: 2, changeId: "chg-v2-e2e", notified: 0 })
+      : route.fallback()
+  );
 
   // Special dates tab (#7527): no closures have outcomes yet. Only GET; the Close dialog's POST
   // (and each spec's own stateful mock) falls through.
@@ -1835,6 +1872,65 @@ export function buildAvailabilityConfigFixture() {
         },
       ],
       dateRules: [],
+    },
+    version: 1,
+    source: "rows",
+  };
+}
+
+/** One default 7-day weekly schedule (Lunch & Dinner every weekday), as `GET …/availability/v2/config` returns it. */
+export function buildAvailabilityConfigV2Fixture() {
+  const services: Array<{
+    id: string;
+    weeklyScheduleId: string;
+    venueServiceId: string;
+    weekday: number;
+    opensAt: number;
+    lastSeatingAt: number;
+    closesAt: number;
+    seating: { version: 1; interval: number };
+    bookingTypes: ("online" | "phone")[];
+    rules?: {
+      version: 1;
+      pacing?: { covers: number; windowMinutes: number };
+      bufferMinutes?: number;
+    };
+  }> = [];
+  for (let weekday = 0; weekday <= 6; weekday++) {
+    services.push({
+      id: `wss-lunch-${weekday}`,
+      weeklyScheduleId: "ws-default",
+      venueServiceId: "vs-lunch",
+      weekday,
+      opensAt: 690,
+      lastSeatingAt: 840,
+      closesAt: 900,
+      seating: { version: 1, interval: 15 },
+      bookingTypes: ["online", "phone"],
+    });
+    services.push({
+      id: `wss-dinner-${weekday}`,
+      weeklyScheduleId: "ws-default",
+      venueServiceId: "vs-dinner",
+      weekday,
+      opensAt: 1020,
+      lastSeatingAt: 1290,
+      closesAt: 1380,
+      seating: { version: 1, interval: 15 },
+      bookingTypes: ["online", "phone"],
+    });
+  }
+  return {
+    config: {
+      venueServices: [
+        { id: "vs-lunch", name: "Lunch", position: 0 },
+        { id: "vs-dinner", name: "Dinner", position: 1 },
+      ],
+      weeklySchedules: [{ id: "ws-default", name: "Regular", isDefault: true }],
+      weeklyScheduleServices: services,
+      dateExceptions: [],
+      availabilityBlocks: [],
+      availabilityBlockTables: [],
     },
     version: 1,
     source: "rows",

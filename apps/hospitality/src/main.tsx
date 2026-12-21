@@ -110,36 +110,23 @@ const AvailabilityHistoryRoute = lazy(() =>
     default: m.AvailabilityHistoryRoute,
   }))
 );
+const AvailabilitySchedulesPage = lazy(() =>
+  import("./pages/AvailabilitySchedulesPage.js").then((m) => ({
+    default: m.AvailabilitySchedulesPage,
+  }))
+);
+const AvailabilityExceptionsPage = lazy(() =>
+  import("./pages/AvailabilityExceptionsPage.js").then((m) => ({
+    default: m.AvailabilityExceptionsPage,
+  }))
+);
+const AvailabilityBlocksPage = lazy(() =>
+  import("./pages/AvailabilityBlocksPage.js").then((m) => ({
+    default: m.AvailabilityBlocksPage,
+  }))
+);
 const AvailabilityPage = lazy(() =>
   import("./pages/AvailabilityPage.js").then((m) => ({ default: m.AvailabilityPage }))
-);
-const AvailabilityClosuresPage = lazy(() =>
-  import("./pages/AvailabilityClosuresPage.js").then((m) => ({
-    default: m.AvailabilityClosuresPage,
-  }))
-);
-const AvailabilitySpecialDatesPage = lazy(() =>
-  import("./pages/AvailabilitySpecialDatesPage.js").then((m) => ({
-    default: m.AvailabilitySpecialDatesPage,
-  }))
-);
-const AvailabilitySeasonalListPage = lazy(() =>
-  import("./pages/AvailabilitySeasonalListPage.js").then((m) => ({
-    default: m.AvailabilitySeasonalListPage,
-  }))
-);
-const AvailabilitySeasonalComparePage = lazy(() =>
-  import("./pages/AvailabilitySeasonalComparePage.js").then((m) => ({
-    default: m.AvailabilitySeasonalComparePage,
-  }))
-);
-const AvailabilitySeasonalEditorPage = lazy(() =>
-  import("./pages/AvailabilitySeasonalEditorPage.js").then((m) => ({
-    default: m.AvailabilitySeasonalEditorPage,
-  }))
-);
-const AvailabilityHoursPage = lazy(() =>
-  import("./pages/AvailabilityHoursPage.js").then((m) => ({ default: m.AvailabilityHoursPage }))
 );
 const AvailabilityExplainPage = lazy(() =>
   import("./pages/AvailabilityExplainPage.js").then((m) => ({
@@ -496,58 +483,60 @@ const router = createBrowserRouter(
                   ),
                 },
                 {
-                  // An editor: a Host who loads it lands on the hub.
+                  // Concept 1 (ADR-041): default 7-day weekly schedule + alternates + Compare services.
+                  path: "schedules",
+                  element: (
+                    <RequireManager redirectTo={availabilityPath({ view: "hub" })}>
+                      <Suspense fallback={<LoadingPage />}>
+                        <AvailabilitySchedulesPage />
+                      </Suspense>
+                    </RequireManager>
+                  ),
+                },
+                {
+                  // Concept 2 (ADR-041): closed, different_hours, use_schedule + holidays.
+                  path: "exceptions",
+                  element: (
+                    <Suspense fallback={<LoadingPage />}>
+                      <AvailabilityExceptionsPage />
+                    </Suspense>
+                  ),
+                },
+                {
+                  // Concept 3 (ADR-041): venue, service, channel, section & table blocks.
+                  path: "blocks",
+                  element: (
+                    <Suspense fallback={<LoadingPage />}>
+                      <AvailabilityBlocksPage />
+                    </Suspense>
+                  ),
+                },
+                {
+                  // Legacy redirect (ADR-041 §7 Stage 6)
                   path: "hours",
-                  element: (
-                    <RequireManager redirectTo={availabilityPath({ view: "hub" })}>
-                      <Suspense fallback={<LoadingPage />}>
-                        <AvailabilityHoursPage />
-                      </Suspense>
-                    </RequireManager>
-                  ),
+                  element: <Navigate to={availabilityPath({ view: "schedules" })} replace />,
                 },
                 {
-                  // An editor's list: a Host who loads it lands on the hub.
+                  // Legacy redirect (ADR-041 §7 Stage 6)
                   path: "seasonal",
-                  element: (
-                    <RequireManager redirectTo={availabilityPath({ view: "hub" })}>
-                      <Suspense fallback={<LoadingPage />}>
-                        <AvailabilitySeasonalListPage />
-                      </Suspense>
-                    </RequireManager>
-                  ),
+                  element: <Navigate to={availabilityPath({ view: "schedules" })} replace />,
                 },
                 {
-                  // The editor: `new` (with `?copy=`) and `:scheduleId`. A Host lands on the hub.
                   path: "seasonal/new",
-                  element: (
-                    <RequireManager redirectTo={availabilityPath({ view: "hub" })}>
-                      <Suspense fallback={<LoadingPage />}>
-                        <AvailabilitySeasonalEditorPage />
-                      </Suspense>
-                    </RequireManager>
-                  ),
+                  element: <Navigate to={availabilityPath({ view: "schedules" })} replace />,
                 },
                 {
-                  // One service across all hours. A Host lands on the hub.
                   path: "seasonal/compare",
                   element: (
-                    <RequireManager redirectTo={availabilityPath({ view: "hub" })}>
-                      <Suspense fallback={<LoadingPage />}>
-                        <AvailabilitySeasonalComparePage />
-                      </Suspense>
-                    </RequireManager>
+                    <Navigate
+                      to={`${availabilityPath({ view: "schedules" })}?view=compare`}
+                      replace
+                    />
                   ),
                 },
                 {
                   path: "seasonal/:scheduleId",
-                  element: (
-                    <RequireManager redirectTo={availabilityPath({ view: "hub" })}>
-                      <Suspense fallback={<LoadingPage />}>
-                        <AvailabilitySeasonalEditorPage />
-                      </Suspense>
-                    </RequireManager>
-                  ),
+                  element: <Navigate to={availabilityPath({ view: "schedules" })} replace />,
                 },
                 {
                   // An editor's list: a Host who loads it lands on the hub.
@@ -571,22 +560,14 @@ const router = createBrowserRouter(
                   ),
                 },
                 {
-                  // Read by a Host too: the edit controls are a Manager's.
+                  // Legacy redirect (ADR-041 §7 Stage 6)
                   path: "special-dates",
-                  element: (
-                    <Suspense fallback={<LoadingPage />}>
-                      <AvailabilitySpecialDatesPage />
-                    </Suspense>
-                  ),
+                  element: <Navigate to={availabilityPath({ view: "exceptions" })} replace />,
                 },
                 {
-                  // Read by a Host too: the edit controls are a Manager's.
+                  // Legacy redirect (ADR-041 §7 Stage 6)
                   path: "closures",
-                  element: (
-                    <Suspense fallback={<LoadingPage />}>
-                      <AvailabilityClosuresPage />
-                    </Suspense>
-                  ),
+                  element: <Navigate to={availabilityPath({ view: "blocks" })} replace />,
                 },
                 {
                   // Read by a Host too: the trace is read-only.

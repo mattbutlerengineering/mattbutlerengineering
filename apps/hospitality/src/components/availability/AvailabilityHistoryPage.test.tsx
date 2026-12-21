@@ -292,11 +292,14 @@ describe("AvailabilityHistoryPage", () => {
     loaded([
       entry({ id: "a", notifiedGuests: true, revertible: false }),
       entry({ id: "b", revertedById: "z", revertible: false }),
+      entry({ id: "c", inverseVersion: 1, revertible: false }),
     ]);
     renderPage();
     const rows = screen.getAllByRole("listitem");
     expect(rows[0]).toHaveTextContent("Guests were told");
     expect(rows[1]).toHaveTextContent("Undone");
+    expect(rows[2]).toHaveTextContent("Before hours fold — read-only");
+    expect(within(rows[2]!).queryByRole("button", { name: "Undo" })).not.toBeInTheDocument();
   });
 
   it("links an entry to its day", () => {

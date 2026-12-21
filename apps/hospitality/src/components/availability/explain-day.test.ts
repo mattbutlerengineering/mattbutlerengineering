@@ -171,10 +171,8 @@ describe("destinations", () => {
   it("builds the address through the Availability address module", () => {
     const time = { serviceId: "svc-dinner" };
     expect(destinationPath("bookingRules", time, "2026-12-04")).toBe("/availability/booking-rules");
-    expect(destinationPath("closures", time, "2026-12-04")).toBe("/availability/closures");
-    expect(destinationPath("regularHours", time, "2026-12-04")).toBe(
-      "/availability/hours?service=svc-dinner"
-    );
+    expect(destinationPath("closures", time, "2026-12-04")).toBe("/availability/blocks");
+    expect(destinationPath("regularHours", time, "2026-12-04")).toBe("/availability/schedules");
     expect(destinationPath("calendar", time, "2026-12-04")).toBe(
       "/availability/calendar?date=2026-12-04"
     );

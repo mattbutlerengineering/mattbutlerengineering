@@ -155,7 +155,7 @@ describe("AvailabilityWalkPage", () => {
     expect(within(panel()).getByText("Tables")).toBeVisible();
     expect(within(panel()).getByRole("link", { name: "Edit closures" })).toHaveAttribute(
       "href",
-      "/availability/closures"
+      "/availability/blocks"
     );
   });
 
