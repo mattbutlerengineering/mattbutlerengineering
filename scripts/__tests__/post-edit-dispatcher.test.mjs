@@ -138,7 +138,7 @@ describe("post-edit dispatcher behaviour", () => {
       expect(result.status).toBe(0);
       const out = calls();
       expect(out).toContain(`npx prettier --write --ignore-unknown ${file}`);
-      expect(out).toContain(`npx eslint --fix ${file}`);
+      expect(out).toContain(`npx eslint --fix --cache --cache-strategy content ${file}`);
       for (const name of PATH_HOOKS)
         expect(out, `${name} not reached`).toContain(`${name} ${file}`);
       expect(out).not.toContain("migrations");
@@ -279,8 +279,25 @@ describe("post-edit dispatcher behaviour", () => {
       expect(result.status).toBe(0);
       const out = calls();
       expect(out).toContain(`local-prettier --write --ignore-unknown ${file}`);
-      expect(out).toContain(`local-eslint --fix ${file}`);
+      expect(out).toContain(`local-eslint --fix --cache --cache-strategy content ${file}`);
       expect(out).not.toContain("npx");
+    },
+    SEAM_TIMEOUT_MS
+  );
+
+  it(
+    "skips synchronous eslint inside worker worktrees while still formatting with prettier",
+    () => {
+      const wtDir = join(sandbox, ".claude", "worktrees", "issue-123");
+      mkdirSync(wtDir, { recursive: true });
+      const file = join(wtDir, "worker.ts");
+      writeFileSync(file, "export const y = 1;\n");
+
+      const result = dispatch(payloadFor(file));
+      expect(result.status).toBe(0);
+      const out = calls();
+      expect(out).toContain(`npx prettier --write --ignore-unknown ${file}`);
+      expect(out).not.toContain("eslint");
     },
     SEAM_TIMEOUT_MS
   );

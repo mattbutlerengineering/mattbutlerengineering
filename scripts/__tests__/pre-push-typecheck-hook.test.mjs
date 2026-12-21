@@ -237,6 +237,27 @@ describe("pre-push-typecheck.sh target tree (#12008)", () => {
     expect(result.stderr).toContain("repo-audit");
   });
 
+  it("skips duplicate checks when a matching pre-commit tree-hash pass stamp matches HEAD^{tree}+base", () => {
+    fixture = makeFixture({ worktreeFails: true });
+    const wt = fixture.worktree;
+    const gitDir = git(wt, "rev-parse", "--path-format=absolute", "--git-dir");
+    const headTree = git(wt, "rev-parse", "HEAD^{tree}");
+    const baseSha = git(wt, "rev-parse", "origin/main");
+    writeFileSync(join(gitDir, "precheck-pass-sha"), `tree:${headTree}|${baseSha}\n`);
+
+    const skipped = runHook(fixture, `cd ${wt} && git push origin HEAD`);
+    expect(skipped.status).toBe(0);
+    expect(ranIn(fixture)).toEqual([]);
+
+    // Any additional committed edit changes HEAD^{tree}, failing closed and running the hook
+    writeFileSync(join(wt, "src", "a.ts"), "export const a = 2;\n");
+    git(wt, "add", "src/a.ts");
+    git(wt, "commit", "-m", "post-precheck edit");
+    const changed = runHook(fixture, `cd ${wt} && git push origin HEAD`);
+    expect(changed.status).toBe(2);
+    expect(ranIn(fixture)).toEqual([wt]);
+  });
+
   it("skips duplicate checks when a matching clean-tree precheck pass stamp exists for HEAD+base", () => {
     fixture = makeFixture({ worktreeFails: true });
     const wt = fixture.worktree;
