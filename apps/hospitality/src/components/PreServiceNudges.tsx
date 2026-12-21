@@ -7,6 +7,7 @@ import {
   usePreServiceNudges,
   useReenablePreServiceNudge,
 } from "../hooks/usePreServiceNudges.js";
+import { availabilityPath } from "./availability/availability-address.js";
 import styles from "./PreServiceNudges.module.css";
 
 const ACTION_LABEL_KEYS = {
@@ -19,7 +20,7 @@ function resolveAction(nudge: PreServiceNudge): PreServiceNudgeAction {
   if (nudge.action) return nudge.action;
   switch (nudge.signal) {
     case "overbooking":
-      return { kind: "pause_online_booking", path: "/availability?pause=1" };
+      return { kind: "pause_online_booking", path: availabilityPath({ view: "hub", pause: true }) };
     case "vip_arrivals":
       return { kind: "view_vip_arrivals", path: "/briefing" };
     case "eighty_sixed_items":
