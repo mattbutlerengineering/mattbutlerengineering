@@ -1,9 +1,18 @@
-/* Terminology: a reading page, one column, comfortable measure, fine at 375px. */
+/* Terminology: a reading page, one column, comfortable measure, fine at 375px.
+   The relationship diagram widens past the reading column so all four node columns sit
+   beside the term panel without clipping on wide screens. */
 .page {
   display: flex;
   flex-direction: column;
   gap: var(--rialto-space-xl);
+}
+
+.page > :not(.diagramSection) {
   max-inline-size: 48rem;
+}
+
+.diagramSection {
+  max-inline-size: 64rem;
 }
 
 .section {
