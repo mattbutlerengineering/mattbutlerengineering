@@ -336,4 +336,15 @@ describe("pre-push-typecheck.sh target tree (#12008)", () => {
     expect(dirty.status).toBe(2);
     expect(ranIn(fixture)).toEqual([wt]);
   });
+
+  it("tells the user to run pnpm bootstrap:worktree when node_modules is missing", () => {
+    fixture = makeMutatingFixture(shared);
+    const wt = fixture.worktree;
+    rmSync(join(wt, "node_modules"), { recursive: true, force: true });
+
+    const result = runHook(fixture, `cd ${wt} && git push origin HEAD`);
+    expect(result.status).toBe(2);
+    expect(result.stderr).toContain("pnpm bootstrap:worktree");
+    expect(result.stderr).not.toContain("pnpm install --frozen-lockfile");
+  });
 });

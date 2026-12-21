@@ -29,6 +29,7 @@ export function buildVitestPreset(options, presetConfig = {}) {
   const testConfig = {
     globals: options.globals ?? true,
     environment: options.environment ?? "node",
+    testTimeout: 15000,
     ...(options.include ? { include: options.include } : {}),
     reporters: ["default", "junit"],
     outputFile: { junit: "test-results/junit.xml" },

@@ -36,6 +36,19 @@ describe("defineVitestConfig (node preset)", () => {
     expect(config.test?.globals).toBe(true);
   });
 
+  it("defaults testTimeout to 15000 and allows overriding via extend", () => {
+    const defaulted = defineVitestConfig({
+      coverage: { include: ["src/**/*.ts"], exclude: [], thresholds: { lines: 80 } },
+    });
+    expect(defaulted.test?.testTimeout).toBe(15000);
+
+    const overridden = defineVitestConfig({
+      coverage: { include: ["src/**/*.ts"], exclude: [], thresholds: { lines: 80 } },
+      extend: { test: { testTimeout: 30000 } },
+    });
+    expect(overridden.test?.testTimeout).toBe(30000);
+  });
+
   it("allows overriding globals to false", () => {
     const config = defineVitestConfig({
       globals: false,

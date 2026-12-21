@@ -2,6 +2,7 @@ import { describe, test, expect, beforeEach, afterEach } from "vitest";
 import {
   decideBootstrapSteps,
   distConsumedPackages,
+  distEntrypointPaths,
   hasNodeModulesProbe,
   isLockNewerProbe,
   listWorkspacePackagesProbe,
@@ -137,6 +138,56 @@ describe("distConsumedPackages", () => {
   test("a package with no main/module/types/exports does not qualify", () => {
     const pkgs = [{ name: "@mbe/scratch", dir: "tools/scratch", json: {} }];
     expect(distConsumedPackages(pkgs)).toEqual([]);
+  });
+});
+
+describe("distEntrypointPaths", () => {
+  test("collects concrete deduplicated dist/ paths across main/module/types/exports and skips wildcards", () => {
+    expect(
+      distEntrypointPaths({
+        main: "./dist/index.js",
+        module: "dist/index.mjs",
+        types: "./dist/index.d.ts",
+        exports: {
+          ".": {
+            import: "./dist/index.mjs",
+            types: "./dist/index.d.ts",
+          },
+          "./*": "./dist/*.js",
+          "./src": "./src/raw.ts",
+          "./styles.css": "dist/styles.css",
+        },
+      })
+    ).toEqual(["dist/index.js", "dist/index.mjs", "dist/index.d.ts", "dist/styles.css"]);
+  });
+
+  test("returns [] when no concrete dist/ entrypoints exist", () => {
+    expect(distEntrypointPaths({ main: "src/index.ts" })).toEqual([]);
+    expect(distEntrypointPaths(null)).toEqual([]);
+  });
+});
+
+describe("missingDistsProbe partial dist detection", () => {
+  let sandbox;
+
+  beforeEach(() => {
+    sandbox = mkdtempSync(join(tmpdir(), "wt-partial-dist-"));
+  });
+  afterEach(() => rmSync(sandbox, { recursive: true, force: true }));
+
+  test("flags a package whose dist/ directory exists but declared entrypoint file is missing", () => {
+    writeFileSync(join(sandbox, "pnpm-workspace.yaml"), 'packages:\n  - "packages/*"\n');
+    const pkgDir = join(sandbox, "packages", "foo");
+    mkdirSync(join(pkgDir, "dist"), { recursive: true });
+    writeFileSync(
+      join(pkgDir, "package.json"),
+      JSON.stringify({ name: "@mbe/foo", main: "dist/index.js" })
+    );
+
+    expect(missingDistsProbe(sandbox)).toEqual(["@mbe/foo"]);
+
+    writeFileSync(join(pkgDir, "dist", "index.js"), "export {};\n");
+    expect(missingDistsProbe(sandbox)).toEqual([]);
   });
 });
 
