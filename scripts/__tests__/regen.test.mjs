@@ -140,6 +140,18 @@ describe("regen", () => {
     expect(cmds).toContain("pnpm --filter @mbe/cli start sync-rules");
   });
 
+  it("runs no generator when given an empty family list", async () => {
+    const stdoutSpy = vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+    const { runRegen } = await import("../regen.mjs");
+
+    await runRegen([]);
+
+    expect(mockExecFile).not.toHaveBeenCalled();
+    expect(stdoutSpy).toHaveBeenCalledWith(
+      expect.stringMatching(/no affected generated artifacts/i)
+    );
+  });
+
   it("throws on an unknown family id", async () => {
     const { runRegen } = await import("../regen.mjs");
     await expect(runRegen(["does-not-exist"])).rejects.toThrow(/unknown regen family/i);
@@ -161,6 +173,30 @@ describe("regen --changed-since", () => {
     expect(parseChangedSinceFlag(["--families=cursorrules"])).toBeNull();
   });
 
+  it("gives --families precedence over --changed-since without running git diff", async () => {
+    const { resolveRequestedFamilies } = await import("../regen.mjs");
+
+    expect(
+      resolveRequestedFamilies(["--families=cursorrules", "--changed-since=origin/main"])
+    ).toEqual(["cursorrules"]);
+    expect(
+      resolveRequestedFamilies([
+        "--changed-since",
+        "origin/main",
+        "--families",
+        "dep-graph-md,cursorrules",
+      ])
+    ).toEqual(["dep-graph-md", "cursorrules"]);
+    expect(resolveRequestedFamilies(["--families="])).toEqual([]);
+    expect(mockSpawnSync).not.toHaveBeenCalled();
+  });
+
+  it("returns null when neither --families nor --changed-since is passed", async () => {
+    const { resolveRequestedFamilies } = await import("../regen.mjs");
+    expect(resolveRequestedFamilies([])).toBeNull();
+    expect(mockSpawnSync).not.toHaveBeenCalled();
+  });
+
   it("returns only affected family ids from a blob-free git diff", async () => {
     mockSpawnSync.mockReturnValue({
       status: 0,
@@ -173,15 +209,26 @@ describe("regen --changed-since", () => {
     expect(ids).toEqual(["cursorrules"]);
     expect(mockSpawnSync).toHaveBeenCalledWith(
       "git",
-      ["diff", "--name-only", "--no-renames", "origin/main...HEAD"],
+      ["diff", "--name-only", "--no-renames", "--end-of-options", "origin/main...HEAD"],
       expect.objectContaining({ encoding: "utf8" })
     );
+  });
+
+  it("rejects baseRef values starting with '-' or empty strings without running git", async () => {
+    const { resolveChangedSinceFamilies } = await import("../regen.mjs");
+
+    for (const badRef of ["--output=/tmp/evil", "-U0", "-"]) {
+      expect(() => resolveChangedSinceFamilies(badRef), badRef).toThrow(/invalid/i);
+    }
+    expect(() => resolveChangedSinceFamilies("")).toThrow(/invalid/i);
+    expect(mockSpawnSync).not.toHaveBeenCalled();
   });
 
   it("returns an empty list when no regen-relevant files changed", async () => {
     mockSpawnSync.mockReturnValue({
       status: 0,
-      stdout: "apps/hospitality/src/pages/HomePage.tsx\nscripts/run-repo-audit.mjs\n",
+      stdout:
+        "apps/hospitality/src/pages/HomePage.tsx\nscripts/__tests__/run-repo-audit.test.mjs\n",
     });
     const { resolveChangedSinceFamilies } = await import("../regen.mjs");
 

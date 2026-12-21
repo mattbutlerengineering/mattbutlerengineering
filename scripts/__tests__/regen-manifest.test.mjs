@@ -270,6 +270,72 @@ describe("cursorrules family", () => {
   });
 });
 
+describe("dep-graph affects()", () => {
+  const md = FAMILIES.find((f) => f.id === "dep-graph-md");
+  const json = FAMILIES.find((f) => f.id === "dep-graph-json");
+
+  it("matches scripts/**/*.{js,mjs} and scripts/zone-vocabulary.mjs for both families", () => {
+    for (const path of [
+      "scripts/zone-vocabulary.mjs",
+      "scripts/generate-dep-graph.js",
+      "scripts/generate-dep-graph.mjs",
+      "scripts/dep-graph-discovery.mjs",
+      "scripts/run-repo-audit.mjs",
+      "scripts/nested/helper.js",
+      "scripts/nested/deep/helper.mjs",
+    ]) {
+      expect(md.affects(path), `dep-graph-md: ${path}`).toBe(true);
+      expect(json.affects(path), `dep-graph-json: ${path}`).toBe(true);
+    }
+  });
+
+  it("excludes scripts under node_modules, __tests__, generated, and non-js/mjs files", () => {
+    for (const path of [
+      "scripts/__tests__/regen.test.mjs",
+      "scripts/nested/__tests__/helper.js",
+      "scripts/node_modules/pkg/index.js",
+      "scripts/nested/node_modules/pkg/index.mjs",
+      "scripts/generated/out.js",
+      "scripts/nested/generated/out.mjs",
+      "scripts/helper.ts",
+      "scripts/README.md",
+      "apps/hospitality/src/index.js",
+    ]) {
+      expect(md.affects(path), `dep-graph-md: ${path}`).toBe(false);
+      expect(json.affects(path), `dep-graph-json: ${path}`).toBe(false);
+    }
+  });
+});
+
+describe("rialto-color-tokens affects()", () => {
+  const family = FAMILIES.find((f) => f.id === "rialto-color-tokens");
+
+  it("matches every color and figma token source read by both generators", () => {
+    for (const path of [
+      "packages/rialto/src/tokens/colors.json",
+      "packages/rialto/src/tokens/colors.dark.json",
+      "packages/rialto/src/tokens/colors.surfaces.json",
+      "packages/rialto/src/tokens/colors.identity.json",
+      "packages/rialto/src/tokens/typography.json",
+      "packages/rialto/src/tokens/spacing.json",
+      "packages/rialto/src/tokens/radius.css",
+      "packages/rialto/src/tokens/shadows.css",
+      "packages/rialto/src/providers/vibes.ts",
+      "packages/rialto/scripts/generate-colors-css.ts",
+      "packages/rialto/scripts/generate-figma-tokens.ts",
+      "packages/rialto/scripts/lib/color-tokens.ts",
+    ]) {
+      expect(family.affects(path), path).toBe(true);
+    }
+  });
+
+  it("ignores unread token files and generated outputs in affects()", () => {
+    expect(family.affects("packages/rialto/src/tokens/spacing.css")).toBe(false);
+    expect(family.affects("packages/rialto/src/tokens/colors.css")).toBe(false);
+    expect(family.affects("packages/rialto/figma-tokens.json")).toBe(false);
+  });
+});
+
 describe("affectedFamilies tamper and meta-file coverage", () => {
   it("regenerates a family when one of its committed outputs is edited directly", () => {
     expect(affectedFamilies(["packages/rialto/registry.json"]).map((f) => f.id)).toContain(

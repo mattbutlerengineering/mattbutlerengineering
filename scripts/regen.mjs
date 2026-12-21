@@ -148,20 +148,43 @@ function parseChangedSinceFlag(argv) {
 }
 
 /**
+ * Resolves the manifest family ids requested by CLI flags.
+ * `--families` takes precedence over `--changed-since`; omitting both returns
+ * `null` (regenerate all families).
+ *
+ * @param {string[]} argv
+ * @returns {string[] | null}
+ */
+function resolveRequestedFamilies(argv) {
+  const explicit = parseFamiliesFlag(argv);
+  if (explicit !== null) return explicit;
+  const changedSince = parseChangedSinceFlag(argv);
+  return changedSince !== null ? resolveChangedSinceFamilies(changedSince) : null;
+}
+
+/**
  * Resolves the manifest family ids affected since `baseRef` using a blob-free
- * `--name-only --no-renames` diff. Fails closed (returns `null` -> regenerate
+ * `--name-only --no-renames` diff. Rejects empty or leading-`-` refs to prevent
+ * option injection into `git diff`. Fails closed (returns `null` -> regenerate
  * all families) if `git diff` cannot resolve `baseRef`.
  *
  * @param {string} baseRef
  * @returns {string[] | null}
  */
 function resolveChangedSinceFamilies(baseRef) {
-  const result = spawnSync("git", ["diff", "--name-only", "--no-renames", `${baseRef}...HEAD`], {
-    cwd: ROOT,
-    encoding: "utf8",
-    stdio: "pipe",
-    shell: false,
-  });
+  if (typeof baseRef !== "string" || baseRef.length === 0 || baseRef.startsWith("-")) {
+    throw new Error(`Invalid --changed-since base ref: ${String(baseRef)}`);
+  }
+  const result = spawnSync(
+    "git",
+    ["diff", "--name-only", "--no-renames", "--end-of-options", `${baseRef}...HEAD`],
+    {
+      cwd: ROOT,
+      encoding: "utf8",
+      stdio: "pipe",
+      shell: false,
+    }
+  );
   if (result.status !== 0) {
     process.stderr.write(
       `Warning: git diff against ${baseRef} failed (status ${result.status}); regenerating all families.\n`
@@ -180,15 +203,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     runCheck();
   } else {
     try {
-      const argv = process.argv.slice(2);
-      const explicit = parseFamiliesFlag(argv);
-      const changedSince = explicit === null ? parseChangedSinceFlag(argv) : null;
-      const requested =
-        explicit !== null
-          ? explicit
-          : changedSince !== null
-            ? resolveChangedSinceFamilies(changedSince)
-            : null;
+      const requested = resolveRequestedFamilies(process.argv.slice(2));
       await runRegen(requested);
     } catch (err) {
       console.error(err.message);
@@ -197,4 +212,12 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   }
 }
 
-export { runCheck, runRegen, isClean, parseChangedSinceFlag, resolveChangedSinceFamilies };
+export {
+  runCheck,
+  runRegen,
+  isClean,
+  parseFamiliesFlag,
+  parseChangedSinceFlag,
+  resolveRequestedFamilies,
+  resolveChangedSinceFamilies,
+};
