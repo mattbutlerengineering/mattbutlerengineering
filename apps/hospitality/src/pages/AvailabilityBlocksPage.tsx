@@ -796,10 +796,10 @@ export function AvailabilityBlocksPage() {
 
                 <div className={styles.weekdayChips}>
                   {WEEKDAY_ORDER.map((d) => {
-                    const label = new Intl.DateTimeFormat(format.locale, {
+                    // 2027-01-03 is a Sunday (weekday 0) through 2027-01-09 Saturday (weekday 6).
+                    const label = format.formatCalendarDate(`2027-01-0${3 + d}`, {
                       weekday: "short",
-                      timeZone: "UTC",
-                    }).format(new Date(Date.UTC(2027, 0, 3 + d)));
+                    });
                     return (
                       <Checkbox
                         key={d}

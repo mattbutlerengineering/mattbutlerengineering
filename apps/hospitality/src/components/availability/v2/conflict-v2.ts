@@ -1,4 +1,5 @@
 import type { SharedBlockTarget } from "@mbe/availability";
+import { describeApiError } from "../../../lib/describe-api-error.js";
 
 /** Parsed ADR-044 conflict details returned by V2 endpoints on `422 invalid-config`. */
 export type V2Conflict =
@@ -78,5 +79,5 @@ export function describeV2Refusal(error: unknown, fallback: string): string {
   const issueMessage = details?.issues?.[0]?.message;
   if (issueMessage) return issueMessage;
   if (details?.detail) return details.detail;
-  return error instanceof Error ? error.message : fallback;
+  return describeApiError(error).detail || fallback;
 }

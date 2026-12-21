@@ -72,12 +72,14 @@ describe("rail nodes carry the resource their address names", () => {
       isManager: true,
     });
     const nodes = groups.flatMap((g) => flatten(g.nodes));
-    expect(nodes.length).toBeGreaterThan(10);
+    // ADR-041 folded legacy availability nav entries down to 10 nodes.
+    expect(nodes.length).toBeGreaterThanOrEqual(10);
     for (const node of nodes) {
       expect(node.resource ?? null, node.id).toBe(resourceOfAddress(node.to));
     }
-    expect(nodes.find((n) => n.id.startsWith("service:"))?.resource).toBe("service");
     expect(nodes.find((n) => n.id === "floorPlan:fp-1")?.resource).toBe("floorPlan");
-    expect(nodes.find((n) => n.id === "hours")?.resource).toBe("regularHours");
+    expect(nodes.find((n) => n.id === "schedules")?.resource).toBe("regularHours");
+    expect(nodes.find((n) => n.id === "exceptions")?.resource).toBe("specialDate");
+    expect(nodes.find((n) => n.id === "blocks")?.resource).toBe("closure");
   });
 });

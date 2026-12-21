@@ -75,10 +75,9 @@ function parseHHMM(value: string, fallback: number): number {
   return h * 60 + m;
 }
 
-function weekdayLabel(weekday: number, locale: string): string {
-  // 2027-01-03 is a Sunday (weekday 0).
-  const d = new Date(Date.UTC(2027, 0, 3 + weekday));
-  return new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "UTC" }).format(d);
+function weekdayDate(weekday: number): string {
+  // 2027-01-03 is a Sunday (weekday 0) through 2027-01-09 Saturday (weekday 6).
+  return `2027-01-0${3 + weekday}`;
 }
 
 /**
@@ -456,7 +455,7 @@ export function AvailabilitySchedulesPage() {
                     <th scope="col">{t("availabilityV2.schedules.schedule")}</th>
                     {WEEKDAY_ORDER.map((d) => (
                       <th key={d} scope="col">
-                        {weekdayLabel(d, format.locale)}
+                        {format.formatCalendarDate(weekdayDate(d), { weekday: "short" })}
                       </th>
                     ))}
                   </tr>
@@ -528,7 +527,7 @@ export function AvailabilitySchedulesPage() {
                       <th scope="col">{t("availabilityV2.schedules.service")}</th>
                       {WEEKDAY_ORDER.map((d) => (
                         <th key={d} scope="col">
-                          {weekdayLabel(d, format.locale)}
+                          {format.formatCalendarDate(weekdayDate(d), { weekday: "short" })}
                         </th>
                       ))}
                     </tr>
@@ -685,7 +684,7 @@ export function AvailabilitySchedulesPage() {
         <Drawer
           open
           onClose={() => setEditingCell(null)}
-          title={`${editingCell.serviceName} · ${weekdayLabel(editingCell.weekday, format.locale)}`}
+          title={`${editingCell.serviceName} · ${format.formatCalendarDate(weekdayDate(editingCell.weekday), { weekday: "short" })}`}
           footer={
             <div className={styles.drawerFooter}>
               <Button variant="secondary" onClick={() => setEditingCell(null)}>
