@@ -380,6 +380,9 @@ export async function runProbe({
   return { results, skipped, spentUsd: guard.spentUsd() };
 }
 
+/** Stable prefix shared by all chat-probe issue titles so repeat failures dedupe into one open issue. */
+export const ISSUE_TITLE_PREFIX = "Chat probe: live chat regression";
+
 /**
  * @param {Array<{ id: string, prompt?: string, failures: Array<{ code: string, detail?: string }> }>} results
  * @param {{ runUrl: string }} context
@@ -395,7 +398,7 @@ export function buildIssue(results, { runUrl }) {
       r.failures.map((f) => `\`${f.code}\`${f.detail ? ` — ${f.detail}` : ""}`).join("; ")
   );
   return {
-    title: `Chat probe: live chat regression [${key}]`,
+    title: `${ISSUE_TITLE_PREFIX} [${key}]`,
     dedupeKey: key,
     body: [
       "The daily live chat probe (#9481) found failing replies in production.",

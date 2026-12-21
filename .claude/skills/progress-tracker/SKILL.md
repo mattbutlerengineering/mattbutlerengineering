@@ -31,21 +31,21 @@ Per-issue attribution: `.claude/agent-spend/sessions.jsonl` = `{date,timestamp,c
 
 ## Metrics
 
-| Metric        | Formula                      | Target |
-| ------------- | ---------------------------- | ------ |
-| Created (7d)  | audit+ci-fix                 | -      |
-| Closed (7d)   | audit+ci-fix                 | -      |
-| Closure Rate  | Closed/Created               | >80%   |
-| Time-to-Close | mean(closedAt-createdAt)     | <24h   |
-| Agent Success | has-pr/(has-pr+failed)       | >70%   |
-| CI Pass       | success/(total-skipped) main | >95%   |
-| Queue         | count ready                  | <5     |
-| Stale         | ready>7d                     | 0      |
-| Blocked       | agent-failed                 | 0      |
-| Skipped       | agent-skip                   | 0      |
-| Daily Spend   | Σ costUsd (attributed)       | <$10   |
-| 7d Spend      | Σ costUsd (attributed)       | <$50   |
-| Cost/Issue    | 7d/closed (attributed)       | <$2    |
+| Metric        | Formula                                                | Target |
+| ------------- | ------------------------------------------------------ | ------ |
+| Created (7d)  | audit+ci-fix                                           | -      |
+| Closed (7d)   | audit+ci-fix                                           | -      |
+| Closure Rate  | Closed/Created                                         | >80%   |
+| Time-to-Close | median(closedAt-createdAt) (also report mean for tail) | <24h   |
+| Agent Success | has-pr/(has-pr+failed)                                 | >70%   |
+| CI Pass       | success/(total-skipped) main                           | >95%   |
+| Queue         | count ready                                            | <5     |
+| Stale         | ready>7d                                               | 0      |
+| Blocked       | agent-failed                                           | 0      |
+| Skipped       | agent-skip                                             | 0      |
+| Daily Spend   | Σ costUsd (attributed)                                 | <$10   |
+| 7d Spend      | Σ costUsd (attributed)                                 | <$50   |
+| Cost/Issue    | 7d/closed (attributed)                                 | <$2    |
 
 ## Analysis
 

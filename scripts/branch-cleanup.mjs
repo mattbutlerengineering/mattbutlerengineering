@@ -30,15 +30,32 @@ import { createGhClient } from "@mbe/gh-client";
 
 export const AGE_FLOOR_DAYS = 7;
 
-const PROTECTED_BRANCHES = new Set(["main", "production"]);
+const PROTECTED_BRANCHES = new Set([
+  "main",
+  "production",
+  "metrics-data",
+  "ui-quality/ledger",
+  "circuit-breaker-state",
+  "changeset-release/main",
+]);
 const PROTECTED_PATTERNS = [/^release\//];
 
 const CLEANUP_PATTERNS = [
   /^agent\//,
-  /^fix\/issue-/,
-  /^feat\/issue-/,
-  /^chore\/issue-/,
   /^worktree-agent-/,
+  /^fix\//,
+  /^feat\//,
+  /^chore\//,
+  /^docs\//,
+  /^refactor\//,
+  /^perf\//,
+  /^test\//,
+  /^ci\//,
+  /^chaos\//,
+  /^automation\//,
+  /^ui-quality\/fix-/,
+  /^pr\//,
+  /^review\//,
 ];
 
 /** Pure: true if `name` must never be deleted, regardless of any other signal. */
