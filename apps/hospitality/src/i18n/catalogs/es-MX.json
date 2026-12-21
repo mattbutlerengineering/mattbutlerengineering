@@ -1,4 +1,14 @@
 {
+  "guestBot": {
+    "ask": "Preguntar al local",
+    "title": "Conserje",
+    "close": "Cerrar",
+    "placeholder": "Pregunta por mesas o menú…",
+    "send": "Preguntar",
+    "thinking": "Consultando…",
+    "error": "No se pudo responder.",
+    "empty": "Pregunta por mesas, menú o políticas."
+  },
   "goldenHour": {
     "title": "Experiencias gastronómicas",
     "by": "Necesito salir antes de (opcional, hora local)",
@@ -5077,6 +5087,12 @@
       "label": "Permitir que los invitados elijan su mesa",
       "hint": "Desactivado por defecto. Si lo activas, los invitados que reservan en línea pueden elegir una mesa en tu plano, o dejarlo en tus manos. Etiqueta las mesas con sus características en el editor del plano.",
       "saved": "Elección de mesa guardada."
+    },
+    "guestBot": {
+      "title": "Conserje",
+      "label": "Activar conserje",
+      "hint": "Horarios, menú e info pública de solo lectura.",
+      "saved": "Guardado."
     },
     "tonightNote": {
       "title": "Nota de esta noche",

@@ -32,6 +32,7 @@ import { AccessTokensCard } from "../components/access-tokens/AccessTokensCard.j
 import { AgentMemoryCard } from "../components/agent-memory/AgentMemoryCard.js";
 import { AgentAutonomyCard } from "../components/agent-autonomy/AgentAutonomyCard.js";
 import { VenueKnowledgeCard } from "../components/settings/VenueKnowledgeCard.js";
+import { GuestBotSettingsCard } from "../components/settings/GuestBotSettingsCard.js";
 import { describeApiError } from "../lib/describe-api-error.js";
 import { availabilityPath } from "../components/availability/availability-address.js";
 import styles from "./SettingsPage.module.css";
@@ -249,6 +250,7 @@ export function SettingsPage() {
 
                 <ExperienceSettings />
                 <GuestTableChoiceCard />
+                <GuestBotSettingsCard />
 
                 {/* Team — Manager / Host roles and the Host emergency-close grant */}
                 <TeamRolesCard />

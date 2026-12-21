@@ -9,14 +9,18 @@ vi.mock("./database.js", () => ({ prisma: prismaMock }));
 import {
   GEN_DAILY_CEILING_DEFAULT_USD,
   GEN_VENUE_DAILY_CEILING_DEFAULT_USD,
+  GEN_GUEST_VENUE_DAILY_CEILING_DEFAULT_USD,
   resolveGenDailyCeilingUsd,
   resolveGenVenueDailyCeilingUsd,
+  resolveGenGuestVenueDailyCeilingUsd,
   genCostMicroUsd,
   secondsUntilNextWindow,
   getGenSpendToday,
   getGenVenueSpendToday,
+  getGenGuestVenueSpendToday,
   recordGenSpend,
   recordGenVenueSpend,
+  recordGenGuestVenueSpend,
   trackGenSpend,
   isSpendTrackingDegraded,
   resetSpendTrackingForTests,
@@ -157,7 +161,31 @@ describe("per-venue daily spend ceiling (#12946)", () => {
     expect(resolveGenVenueDailyCeilingUsd("0.75")).toBe(0.75);
     expect(resolveGenVenueDailyCeilingUsd("0")).toBe(0);
   });
+});
 
+describe("guest venue spend cap (#12949)", () => {
+  it("defaults to $0.15/day and rejects invalid overrides", () => {
+    expect(GEN_GUEST_VENUE_DAILY_CEILING_DEFAULT_USD).toBe(0.15);
+    expect(resolveGenGuestVenueDailyCeilingUsd(undefined)).toBe(0.15);
+    expect(resolveGenGuestVenueDailyCeilingUsd("bad")).toBe(0.15);
+    expect(resolveGenGuestVenueDailyCeilingUsd("0.5")).toBe(0.5);
+  });
+
+  it("reads and upserts guest_venue scope in gen_scoped_spend_windows", async () => {
+    prismaMock.$queryRaw.mockResolvedValueOnce([{ generations: 3, cost_micro_usd: 12_000n }]);
+    const spend = await getGenGuestVenueSpendToday("venue-1", new Date("2026-12-21T12:00:00Z"));
+    expect(spend).toEqual({ generations: 3, costMicroUsd: 12_000 });
+    const [qStrings] = prismaMock.$queryRaw.mock.calls[0] as [TemplateStringsArray];
+    expect(qStrings.join("?")).toContain("guest_venue");
+
+    prismaMock.$executeRaw.mockResolvedValueOnce(1);
+    await recordGenGuestVenueSpend("venue-1", 4_000, new Date("2026-12-21T12:00:00Z"));
+    const [eStrings] = prismaMock.$executeRaw.mock.calls[0] as [TemplateStringsArray];
+    expect(eStrings.join("?")).toContain("guest_venue");
+  });
+});
+
+describe("per-venue spend cap", () => {
   it("reads and upserts per-venue spend in gen_scoped_spend_windows", async () => {
     prismaMock.$queryRaw.mockResolvedValueOnce([{ generations: 4, cost_micro_usd: 250_000n }]);
     await expect(

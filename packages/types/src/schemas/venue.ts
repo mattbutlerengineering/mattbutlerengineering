@@ -262,6 +262,7 @@ export const PublicVenueConfigSchema = z.object({
     maxPartySize: z.number().optional(),
     maxAdvanceBooking: z.number().optional(),
     slotIntervalMinutes: z.number().optional(),
+    guestBotEnabled: z.boolean().optional(),
   }),
   deposit: PublicVenueDepositSchema,
   /**

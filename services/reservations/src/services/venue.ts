@@ -559,6 +559,7 @@ export const venueService = {
         maxPartySize: settings?.maxPartySize,
         maxAdvanceBooking: settings?.maxAdvanceBooking,
         slotIntervalMinutes: settings?.slotIntervalMinutes,
+        ...(settings?.guestBotEnabled === true ? { guestBotEnabled: true } : {}),
       },
       deposit: {
         enabled: venue.depositEnabled,

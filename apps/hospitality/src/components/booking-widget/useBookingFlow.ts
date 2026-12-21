@@ -933,6 +933,15 @@ export interface UseBookingFlowDeps {
   memberLeadDays?: number;
   /** The date and party size to start from, e.g. those of a booking being changed. Read once. */
   initialDraft?: { date: string; partySize: number };
+  /** Optional prefill handed off from the read-only Guest Concierge Bot (#12949). */
+  prefill?: {
+    key: string;
+    date: string;
+    partySize: number;
+    timeSlot?: string;
+    sectionId?: string | null;
+    tableId?: string | null;
+  } | null;
   /** One-shot claim token from a time-based waitlist SMS offer link (`?waitlistClaim=...`, ADR-042). */
   waitlistClaimToken?: string;
   /** Booking channel attribution resolved from `?src=` / `?source=` (#12879). */
@@ -951,6 +960,7 @@ export function useBookingFlow({
   maxDate,
   memberLeadDays = 0,
   initialDraft,
+  prefill,
   waitlistClaimToken,
   bookingSource,
   slotAlertClaimToken,
@@ -1196,6 +1206,52 @@ export function useBookingFlow({
     stripePublishableKey,
     i18n,
   ]);
+
+  const appliedPrefillRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!prefill || appliedPrefillRef.current === prefill.key) return;
+    appliedPrefillRef.current = prefill.key;
+    dispatch({ type: "SET_DATE", date: prefill.date });
+    dispatch({ type: "SET_PARTY_SIZE", size: prefill.partySize });
+    if (prefill.sectionId !== undefined) {
+      dispatch({ type: "SET_SECTION", sectionId: prefill.sectionId, reloadSlots: false });
+    }
+    dispatch({
+      type: "GO_TO_TIME_SLOT",
+      depositRequired: provisionalDepositRequired(
+        flowRef.current.data.depositConfig,
+        venueSlug,
+        stripePublishableKey
+      ),
+    });
+    if (!venueSlug) return;
+    const generation = ++slotsGenerationRef.current;
+    api.availability
+      .getPublicAvailability(venueSlug, {
+        date: prefill.date,
+        partySize: prefill.partySize,
+        ...(prefill.sectionId ? { sectionId: prefill.sectionId } : {}),
+      })
+      .then((response) => {
+        if (slotsGenerationRef.current !== generation) return;
+        const slots = [...response.data, ...(response.offers ?? [])].filter(
+          (slot) => slot.available
+        );
+        dispatch({
+          type: "SET_SLOTS",
+          listing: {
+            slots,
+            closure: response.closure,
+            bookingPaused: response.bookingPaused,
+            waitlistTimes: response.waitlistTimes,
+          },
+        });
+      })
+      .catch((err: unknown) => {
+        if (slotsGenerationRef.current !== generation) return;
+        dispatch({ type: "SET_SLOTS_ERROR", error: describeApiError(err, i18n.t).detail });
+      });
+  }, [prefill, api, venueSlug, stripePublishableKey, i18n]);
 
   const goToDateParty = useCallback(() => {
     const holdId = flowState.data.hold?.id;

@@ -32,6 +32,12 @@ export const GEN_DAILY_CEILING_DEFAULT_USD = 0.5;
  */
 export const GEN_VENUE_DAILY_CEILING_DEFAULT_USD = 0.25;
 
+/**
+ * Per-venue daily cap default for unauthenticated public Guest Concierge traffic
+ * when `GEN_GUEST_VENUE_DAILY_CEILING_USD` is unset ($0.15/venue/day, #12949).
+ */
+export const GEN_GUEST_VENUE_DAILY_CEILING_DEFAULT_USD = 0.15;
+
 /** Parses an env ceiling value; anything but a finite number >= 0 yields `fallback`. */
 function resolveCeilingUsd(raw: string | undefined, fallback: number): number {
   if (raw === undefined || raw.trim() === "") return fallback;
@@ -55,6 +61,15 @@ export function resolveGenVenueDailyCeilingUsd(raw: string | undefined): number 
 
 export function getGenVenueDailyCeilingUsd(): number {
   return resolveGenVenueDailyCeilingUsd(process.env.GEN_VENUE_DAILY_CEILING_USD);
+}
+
+/** Parses the per-venue guest daily ceiling env value; invalid/unset yields the default ($0.15). */
+export function resolveGenGuestVenueDailyCeilingUsd(raw: string | undefined): number {
+  return resolveCeilingUsd(raw, GEN_GUEST_VENUE_DAILY_CEILING_DEFAULT_USD);
+}
+
+export function getGenGuestVenueDailyCeilingUsd(): number {
+  return resolveGenGuestVenueDailyCeilingUsd(process.env.GEN_GUEST_VENUE_DAILY_CEILING_USD);
 }
 
 /**
@@ -138,6 +153,47 @@ export async function recordGenVenueSpend(
     SET generations = gen_scoped_spend_windows.generations + 1,
         cost_micro_usd = gen_scoped_spend_windows.cost_micro_usd + EXCLUDED.cost_micro_usd,
         updated_at = NOW()`;
+}
+
+/** Reads today's accumulated public guest concierge spend for a single venue (#12949). */
+export async function getGenGuestVenueSpendToday(
+  venueId: string,
+  now: Date = new Date()
+): Promise<GenSpend> {
+  const rows = await prisma.$queryRaw<
+    Array<{ generations: number; cost_micro_usd: bigint | number }>
+  >`SELECT generations, cost_micro_usd FROM gen_scoped_spend_windows WHERE scope = 'guest_venue' AND scope_key = ${venueId} AND window_date = ${windowDate(now)}::date`;
+  const row = rows?.[0];
+  if (!row) return { generations: 0, costMicroUsd: 0 };
+  return { generations: Number(row.generations), costMicroUsd: Number(row.cost_micro_usd) };
+}
+
+/** Adds one guest bot turn's cost to today's per-venue guest window in a single atomic upsert. */
+export async function recordGenGuestVenueSpend(
+  venueId: string,
+  costMicroUsd: number,
+  now: Date = new Date()
+): Promise<void> {
+  await prisma.$executeRaw`
+    INSERT INTO gen_scoped_spend_windows (scope, scope_key, window_date, generations, cost_micro_usd, updated_at)
+    VALUES ('guest_venue', ${venueId}, ${windowDate(now)}::date, 1, ${costMicroUsd}, NOW())
+    ON CONFLICT (scope, scope_key, window_date) DO UPDATE
+    SET generations = gen_scoped_spend_windows.generations + 1,
+        cost_micro_usd = gen_scoped_spend_windows.cost_micro_usd + EXCLUDED.cost_micro_usd,
+        updated_at = NOW()`;
+}
+
+/** Records public guest bot spend without letting a logging failure break the response. */
+export async function trackGenGuestVenueSpend(
+  venueId: string,
+  costMicroUsd: number,
+  log: Pick<FastifyBaseLogger, "error">
+): Promise<void> {
+  try {
+    await recordGenGuestVenueSpend(venueId, costMicroUsd);
+  } catch (err) {
+    log.error({ err, venueId }, "guest bot spend ceiling: failed to record usage");
+  }
 }
 
 /**

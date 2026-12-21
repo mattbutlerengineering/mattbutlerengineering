@@ -1,4 +1,14 @@
 {
+  "guestBot": {
+    "ask": "Poser une question",
+    "title": "Concierge",
+    "close": "Fermer",
+    "placeholder": "Tables ou menu…",
+    "send": "Envoyer",
+    "thinking": "Vérification…",
+    "error": "Impossible de répondre.",
+    "empty": "Disponibilités, menu ou politiques."
+  },
   "goldenHour": {
     "title": "Expériences gourmandes",
     "by": "Je dois partir avant (facultatif, heure locale)",
@@ -5077,6 +5087,12 @@
       "label": "Laisser les clients choisir leur table",
       "hint": "Désactivé par défaut. Lorsqu'activé, les clients qui réservent en ligne peuvent choisir une table sur votre plan de salle, ou vous laisser décider. Ajoutez des caractéristiques aux tables dans l'éditeur du plan de salle.",
       "saved": "Choix de table enregistré."
+    },
+    "guestBot": {
+      "title": "Concierge",
+      "label": "Activer le concierge",
+      "hint": "Créneaux, menu et infos publiques en lecture seule.",
+      "saved": "Enregistré."
     },
     "tonightNote": {
       "title": "Note du soir",

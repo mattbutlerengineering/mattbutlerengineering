@@ -235,4 +235,48 @@ describe("PublicMenuPage", () => {
       );
     });
   });
+
+  it("shows Ask the venue pill only when guestBotEnabled is true (#12949)", async () => {
+    mockGetPublic.mockResolvedValue(menu("USD"));
+    mockGetPublicConfig.mockResolvedValue({
+      name: venue.name,
+      slug: venue.slug,
+      ianaTimezone: "America/New_York",
+      currencyCode: "USD",
+      operatingHours: null,
+      settings: { guestBotEnabled: false },
+      deposit: {
+        enabled: false,
+        depositType: null,
+        amountCents: null,
+        freeCancellationHours: null,
+        lateCancellationFeePercent: null,
+        noShowFeePercent: null,
+      },
+    });
+    const { unmount } = renderPage();
+    await screen.findByRole("heading", { level: 1, name: "Dinner" });
+    expect(screen.queryByRole("button", { name: "Ask the venue" })).not.toBeInTheDocument();
+    unmount();
+
+    mockGetPublicConfig.mockResolvedValue({
+      name: venue.name,
+      slug: venue.slug,
+      ianaTimezone: "America/New_York",
+      currencyCode: "USD",
+      operatingHours: null,
+      settings: { guestBotEnabled: true },
+      deposit: {
+        enabled: false,
+        depositType: null,
+        amountCents: null,
+        freeCancellationHours: null,
+        lateCancellationFeePercent: null,
+        noShowFeePercent: null,
+      },
+    });
+    renderPage();
+    await screen.findByRole("heading", { level: 1, name: "Dinner" });
+    expect(await screen.findByRole("button", { name: "Ask the venue" })).toBeInTheDocument();
+  });
 });

@@ -1,0 +1,98 @@
+import { lazy, Suspense, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { Button } from "@mattbutlerengineering/rialto";
+import type { PublicGuestBotSlotChip } from "@mbe/types";
+import styles from "./GuestConciergeTrigger.module.css";
+
+const LazyGuestConciergeSheet = lazy(() =>
+  import("./GuestConciergeSheet.js").then((mod) => ({ default: mod.GuestConciergeSheet }))
+);
+
+export interface BookingPrefill {
+  readonly key: string;
+  readonly date: string;
+  readonly partySize: number;
+  readonly timeSlot?: string;
+  readonly sectionId?: string | null;
+  readonly tableId?: string | null;
+}
+
+export function readBookingPrefill(searchParams: URLSearchParams): BookingPrefill | null {
+  const date = searchParams.get("date");
+  if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+  const party = Number(searchParams.get("partySize"));
+  return {
+    key: `${date}:${party || 2}`,
+    date,
+    partySize: Number.isInteger(party) && party >= 1 ? party : 2,
+    timeSlot: searchParams.get("timeSlot") ?? undefined,
+    sectionId: searchParams.get("sectionId"),
+  };
+}
+
+export function slotChipToPrefill(chip: PublicGuestBotSlotChip): BookingPrefill {
+  return { ...chip, key: `${chip.date}:${chip.timeSlot}:${Date.now()}` };
+}
+
+export function useBookingPrefill(searchParams: URLSearchParams) {
+  const [prefill, setPrefill] = useState<BookingPrefill | null>(() =>
+    readBookingPrefill(searchParams)
+  );
+  return {
+    prefill,
+    applySlotChip: (chip: PublicGuestBotSlotChip) => setPrefill(slotChipToPrefill(chip)),
+  };
+}
+
+export interface GuestConciergeTriggerProps {
+  readonly enabled: boolean;
+  readonly venueSlug: string;
+  readonly venueName: string;
+  readonly apiBaseUrl: string;
+  readonly onSelectSlotChip?: (chip: PublicGuestBotSlotChip) => void;
+  readonly defaultDate?: string;
+  readonly defaultPartySize?: number;
+}
+
+/**
+ * Lightweight trigger pill that lazy-loads `GuestConciergeSheet` only on click (#12949).
+ */
+export function GuestConciergeTrigger({
+  enabled,
+  venueSlug,
+  venueName,
+  apiBaseUrl,
+  onSelectSlotChip,
+  defaultDate,
+  defaultPartySize,
+}: GuestConciergeTriggerProps) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+
+  if (!enabled) return null;
+
+  return (
+    <>
+      <Button variant="primary" className={styles.pill} onClick={() => setOpen(true)}>
+        {t("guestBot.ask")}
+      </Button>
+      {open ? (
+        <Suspense fallback={null}>
+          <LazyGuestConciergeSheet
+            venueSlug={venueSlug}
+            venueName={venueName}
+            apiBaseUrl={apiBaseUrl}
+            open={open}
+            onClose={() => setOpen(false)}
+            onSelectSlotChip={(chip) => {
+              onSelectSlotChip?.(chip);
+              setOpen(false);
+            }}
+            defaultDate={defaultDate}
+            defaultPartySize={defaultPartySize}
+          />
+        </Suspense>
+      ) : null}
+    </>
+  );
+}

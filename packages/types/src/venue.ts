@@ -133,6 +133,8 @@ export interface VenueSettings {
   theme?: VenueTheme;
   /** Opt-in automatic win-back dispatch for lapsing guests (#12879). Off unless explicitly true. */
   autoWinBackEnabled?: boolean;
+  /** Opt-in public Guest Concierge Bot on booking widget and public menus (#12949). Off unless true. */
+  guestBotEnabled?: boolean;
   /** Optional bookable experiences (tasting menus, chef's counter, etc.) with optional prepayCents (#12879). */
   experiences?: BookingExperience[];
 }
@@ -210,6 +212,7 @@ export interface PublicVenueSettings {
   maxPartySize?: number;
   maxAdvanceBooking?: number;
   slotIntervalMinutes?: number;
+  guestBotEnabled?: boolean;
 }
 
 /** Response shape for `GET /public/v1/venues/:slug` (unauthenticated booking widget). */

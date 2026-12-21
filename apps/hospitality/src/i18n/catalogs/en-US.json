@@ -1,4 +1,14 @@
 {
+  "guestBot": {
+    "ask": "Ask the venue",
+    "title": "Concierge",
+    "close": "Close",
+    "placeholder": "Ask about tables or menu…",
+    "send": "Ask",
+    "thinking": "Checking…",
+    "error": "Couldn't answer now.",
+    "empty": "Ask about tables, menu, or policies."
+  },
   "goldenHour": {
     "title": "Dining experiences",
     "by": "I need to leave by (optional, venue time)",
@@ -4950,6 +4960,12 @@
       "label": "Let guests choose their table",
       "hint": "Off by default. When on, guests booking online can pick a table on your floor plan, or leave it to you. Tag tables with seat features in the floor plan editor.",
       "saved": "Guest table choice saved."
+    },
+    "guestBot": {
+      "title": "Guest Concierge",
+      "label": "Enable Guest Concierge",
+      "hint": "Read-only slots, menu, and public FAQs.",
+      "saved": "Saved."
     },
     "tonightNote": {
       "title": "Tonight Note",

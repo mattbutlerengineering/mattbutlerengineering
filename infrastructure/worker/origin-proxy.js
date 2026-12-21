@@ -16,20 +16,25 @@ import {
   recordFailure,
 } from "./circuit-breaker.js";
 import { addHeaders } from "./response-formatter.js";
+import topologyConfig from "./routes-config.json";
 
 const PROBLEM_JSON = "application/problem+json";
 
-// Mirrors the DO ingress order in infrastructure/pulumi/index.ts: the more
-// specific prefixes win, everything else (/api, /public) is reservations.
-const SERVICE_PREFIXES = [
-  { prefix: "/api/v1/users", service: "users" },
-  { prefix: "/api/gen", service: "agent" },
-];
+// Mirrors the DO ingress order in infrastructure/pulumi/index.ts and
+// routes-config.json: more specific routes win, everything else (/api, /public)
+// falls through to reservations.
 const DEFAULT_SERVICE = "reservations";
+const SERVICE_ROUTES = (topologyConfig.serviceRoutes ?? []).map((entry) =>
+  entry.pattern
+    ? { matcher: new RegExp(entry.pattern), service: entry.service }
+    : { prefix: entry.prefix, service: entry.service }
+);
 
 function serviceFor(pathname) {
-  const match = SERVICE_PREFIXES.find(
-    ({ prefix }) => pathname === prefix || pathname.startsWith(`${prefix}/`)
+  const match = SERVICE_ROUTES.find((route) =>
+    route.matcher
+      ? route.matcher.test(pathname)
+      : pathname === route.prefix || pathname.startsWith(`${route.prefix}/`)
   );
   return match ? match.service : DEFAULT_SERVICE;
 }
@@ -57,6 +62,7 @@ function buildForwardRequest(request, url, env, requestId) {
     headers,
     body: request.body,
     redirect: "manual",
+    ...(request.body ? { duplex: "half" } : {}),
   });
 }
 
