@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
-    "lint": "eslint src/ e2e/ --cache --cache-strategy content",
+    "lint": "eslint src/ e2e/ --cache --cache-strategy content --concurrency 2",
     "typecheck": "node ../../scripts/run-typecheck.mjs tsconfig.test.json tsconfig.e2e.json",
     "typecheck:build": "tsc -b",
     "test": "vitest run",
