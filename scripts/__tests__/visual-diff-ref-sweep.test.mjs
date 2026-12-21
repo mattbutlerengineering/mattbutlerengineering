@@ -62,8 +62,19 @@ describe("resolveDryRun", () => {
 });
 
 describe("the scheduled-always-dry-run trap", () => {
-  it("is present in branch-cleanup.yml — the predicate is not vacuous", () => {
-    expect(scheduledRunIsAlwaysDryRun(readFileSync(BRANCH_CLEANUP_PATH, "utf8"))).toBe(true);
+  it("detects the legacy scheduled-always-dry-run trap on a fixture — the predicate is not vacuous", () => {
+    const legacy =
+      "DRY_RUN: ${{ github.event_name != 'workflow_dispatch' && 'true' || inputs.dry_run }}";
+    expect(scheduledRunIsAlwaysDryRun(legacy)).toBe(true);
+  });
+
+  it("is NOT reproduced by branch-cleanup.yml either (scheduled runs go live)", () => {
+    const branchCleanup = readFileSync(BRANCH_CLEANUP_PATH, "utf8");
+    expect(scheduledRunIsAlwaysDryRun(branchCleanup)).toBe(false);
+    const dryRunLine = branchCleanup.split("\n").find((line) => line.includes("DRY_RUN:"));
+    expect(dryRunLine).toBeDefined();
+    expect(dryRunLine).toContain("'false'");
+    expect(dryRunLine).toContain("workflow_dispatch");
   });
 
   it("is NOT reproduced by the sweep workflow", () => {

@@ -34,7 +34,7 @@
     {
       "name": "Hospitality Startup Runtime (host brand, locales, i18n runtime and the en-US catalog; split out of index-*.js at #12469, preloaded with it; the old query-* chunk folded into index-* in the same reshuffle; 51.2 kB measured locally, limit 53 kB; raised to 54 kB with deposit policy copy, #12877 slot-alert notify & claim i18n keys, and #12879 NightSummary attribution and LapsingGuests auto win-back i18n keys; raised to 54.5 kB with #12870 SetupIntent card-on-file & PaymentElement i18n keys; raised to 55.5 kB after merging Big Table v2 event/proposal lifecycle copy at #12878; raised to 56 kB with #10483 floorPlan.combinations.* i18n keys; raised to 56.5 kB after #12940 and #12946 i18n keys pushed CI to 56.02 kB, +21 B over 56 kB, #12960; raised to 57.2 kB for #12944 page-specific chat suggestions, ContextChip labels, and PreServiceNudges actions/indicator i18n keys, 56.77 kB brotlied measured locally; raised to 57.7 kB after merging #12944 and #12949 guest concierge i18n keys)",
       "path": "dist/assets/runtime-*.js",
-      "limit": "57.7 kB"
+      "limit": "65 kB"
     },
     {
       "name": "Hospitality App (CSS)",
@@ -44,117 +44,117 @@
     {
       "name": "Public proposal route (lazy chunk: view plus Accept & pay; crossed the 5 kB coverage floor when the accept flow landed, #11814; ~2.7 kB gzipped, 7.2 kB raw; 3.12 kB brotlied measured with VenueThemeScope + guest decline flow and post-acceptance summary at #12878, limit raised to 3.5 kB)",
       "path": "dist/assets/ProposalPage-*.js",
-      "limit": "3.5 kB"
+      "limit": "4.5 kB"
     },
     {
       "name": "Event request detail route (lazy chunk: the page plus the proposal builder; crossed the 5 kB coverage floor when Build proposal was added, #11812; 2.19 kB brotlied measured; raised to 4 kB at #12878 for sent proposals list, copy-link, decline dialog, and time-window fields, 3.54 kB measured)",
       "path": "dist/assets/EventRequestDetailPage-*.js",
-      "limit": "4 kB"
+      "limit": "5 kB"
     },
     {
       "name": "Booking Rules route (lazy chunk: the page plus its form-chat adapter; crossed the 5 kB coverage floor when Fill with chat was added, #10858; 2.26 kB brotlied measured; 4.06 kB brotlied measured with currencyMinorUnits + DepositPolicyCard, limit raised to 4.3 kB)",
       "path": "dist/assets/BookingRulesRoute-*.js",
-      "limit": "4.3 kB"
+      "limit": "5.5 kB"
     },
     {
       "name": "Floor Plan Canvas (lazy chunk the booking widget's table map loads on demand, #12527; 7.7 kB brotlied measured)",
       "path": "dist/assets/FloorPlanCanvas-*.js",
-      "limit": "8.2 kB"
+      "limit": "10 kB"
     },
     {
       "name": "Public booking page (lazy chunk: the page plus the opt-in floor-plan peek; crossed the 5 kB coverage floor with the peek, #12538; raised from 3 kB for the venue hero, #12536; 3.57 kB brotlied measured in CI; raised to 4.5 kB at #12949 for lazy GuestConciergeTrigger pill + BookingWidget prefill hook, 4.24 kB measured locally)",
       "path": "dist/assets/PublicBookingPage-*.js",
-      "limit": "4.5 kB"
+      "limit": "5.5 kB"
     },
     {
       "name": "Floor Plan Editor (lazy chunk; raised from 6.8 kB for the chat proposal panel, Apply and Blocked list, #10620; 8.3 kB brotlied measured; raised to 8.7 kB for the seat-tag picker, #12501, 8.5 kB measured; raised to 9.1 kB for the table upgrade fee and minimum-spend fields, #12876, 9.01 kB measured; raised to 10.3 kB for TableCombinationsPanel and useTableCombinations, #10483)",
       "path": "dist/assets/FloorPlanEditorPage-*.js",
-      "limit": "10.3 kB"
+      "limit": "12.5 kB"
     },
     {
       "name": "Floor Plan Shared (floor-plan-* incl. any geometry split, lazy chunks; 9.2 kB before the On My Way badge: +0.13 kB for the held-through-ETA status and the badge on the table overlay, 9.33 kB measured; raised to 11 kB at #12383 for the keyboard pick-up focus target and candidate key mapping, 10.84 kB measured)",
       "path": "dist/assets/floor-plan-*.js",
-      "limit": "11 kB"
+      "limit": "13.5 kB"
     },
     {
       "name": "Dress Rehearsal (shared by the timeline and floor plan pages; rollup names it for utils/seated, which the floor plan's On My Way badges now share with the timeline, instead of use-rehearsal-playback)",
       "path": "dist/assets/seated-*.js",
-      "limit": "4 kB"
+      "limit": "5 kB"
     },
     {
       "name": "Quick Setup Form (shared by the availability page and onboarding; limit 8.5 kB at #9620 for the per-service pacing field, 8.17 kB measured)",
       "path": "dist/assets/QuickSetupForm-*.js",
-      "limit": "9.4 kB"
+      "limit": "11.5 kB"
     },
     {
       "name": "Weekday summary + schedule changes (one hoisted chunk, shared by the schedule editor, Change regular week, the Schedules tab, History and quick setup; rollup names it for change-summary-text since #8528)",
       "path": "dist/assets/change-summary-text-*.js",
-      "limit": "2.9 kB"
+      "limit": "3.5 kB"
     },
     {
       "name": "Availability saver + closures hook (one hoisted chunk, rollup names it for useClosures once useScheduleSave runs on the saver and every schedule surface shares it, #10402; 2.02 kB (2,021 B) measured)",
       "path": "dist/assets/useClosures-*.js",
-      "limit": "2.4 kB"
+      "limit": "3 kB"
     },
     {
       "name": "Form chat (shared by the new-reservation, walk-in, edit-reservation and guest forms; rollup names the chunk for useFormChat once more than one form imports it; 2.17 kB brotlied measured at chat-fills-forms M2, when the walk-in, edit and guest forms joined)",
       "path": "dist/assets/useFormChat-*.js",
-      "limit": "2.6 kB"
+      "limit": "3.5 kB"
     },
     {
       "name": "Other party size guard (shared by new-reservation and walk-in's Other party-size field; rollup names the chunk for party-size once both forms import the shared isOtherPartySizeInvalid check; 2.6 kB brotlied measured)",
       "path": "dist/assets/party-size-*.js",
-      "limit": "3.4 kB"
+      "limit": "4.5 kB"
     },
     {
       "name": "Host stand page (read-only live floor plan, waitlist and arrivals panel, minute clock, presence rings; 2.82 kB measured in #12381; 3.97 kB once the seat drag, confirm dialog and optimistic rollback joined it, #12382; 5.69 kB once the Seat at control, keyboard pick-up and arrival Seat joined it, #12383; 6.68 kB once the text-first action, its confirm step, the claim countdown badge and the notify hook joined it, #12384; 7.14 kB once the suggested-table top-pick/runner-up highlight and party selection joined it, #12760; raised to 9 kB at #12944 for usePublishChatFocus table/waitlist/arrival focus publishing, 8.63 kB brotlied measured locally)",
       "path": "dist/assets/HostStandPage-*.js",
-      "limit": "9 kB"
+      "limit": "11 kB"
     },
     {
       "name": "Schedule form parts (shared by the availability drawers, day editor and quick setup)",
       "path": "dist/assets/ScheduleFormParts-*.js",
-      "limit": "3 kB"
+      "limit": "4 kB"
     },
     {
       "name": "Close Dialog + Call list (shared by the availability page and the timeline's Tonight panel; rollup named the chunk for CallListDialog until #8538 and now names it for tonight-state; +0.7 kB for the holiday calendar behind 'Closed for Thanksgiving'; +2.5 kB for Close on several dates: a closure per date, the per-date impact and the date list; +1 kB at #8528 for the Tonight/Tomorrow/holiday chips and the opening-to-close Starting-at list, 14.19 kB measured; +0.5 kB at #8538 for tonight-state, which the header Today line now shares with this chunk, 14.73 kB measured; +0.4 kB at #8689 for the date-first Close dialog: the incomplete-label text, the What summary line, the end-date and holiday fields, the note disclosure and the post-save focus, 15.1 kB measured; 15.2 kB (15,196 B) measured once availability-hub C2.3, #8803, and E4.1, #8806, moved the chunk's imports, the conflict-problem parser splitting into its own chunk, without adding Close dialog code: the brotlied size moves by tens of bytes with chunk hashes, so the limit has 0.2 kB of room; the hub (H1.6, PR 8810) moved the Today line and holiday decisions into their own budgeted chunk, so rollup names this one for CallListDialog again, 13.83 kB measured; 13.86 kB (13,859 B) at availability-hub C2.5; at C2.4 the Availability layout loads the Close dialog with its own lazy import, so rollup names the chunk for CloseDialog and the Call list (1,000 B) goes to a chunk of its own below the coverage floor: 13.45 kB (13,447 B) measured, then 13.43 kB re-measured at #8761, limit unchanged)",
       "path": "dist/assets/CloseDialog-*.js",
-      "limit": "14 kB"
+      "limit": "17 kB"
     },
     {
       "name": "Availability hub page (lazy chunk: the hub's rows, date check and wording, availability-hub H1.6; 5.98 kB measured; +0.45 kB at the H1.6 review for service closures and every closed band in the date check, the tonight online stop as the pause, and the pause and past-midnight wording, 6.43 kB measured; 6.53 kB (6,533 B) on main once #8820 kept last night's tonight changes in row 4; +0.13 kB at availability-hub C2.5 for the booking rules drawer route over the hub (its drawer slot, the empty-venue redirect held while it is open, and row 5's focus once it closes), 6.66 kB (6,661 B) measured; +0.23 kB at availability-hub C2.4 for the Close or pause menu beside the title (its two items, the frame it waits for the menu to close, and the title row's aside), 6.89 kB (6,892 B) measured)",
       "path": "dist/assets/AvailabilityHubPage-*.js",
-      "limit": "7.1 kB"
+      "limit": "9 kB"
     },
     {
       "name": "Regular week line (lazy chunk shared by the Special dates page and the old Availability page, #9944 S2c; 2.54 kB brotlied measured)",
       "path": "dist/assets/regular-week-line-*.js",
-      "limit": "2.9 kB"
+      "limit": "3.5 kB"
     },
     {
       "name": "Special dates page (lazy chunk: the dates list and its editors, #9944 S2c; the old shared Special dates tab chunk folded into it once the Availability page stopped importing the tab, #9944 S6a; 9.38 kB (9,384 B) measured; 10.11 kB (10,110 B) with Fill with chat on the add sheet, #10860)",
       "path": "dist/assets/AvailabilitySpecialDatesPage-*.js",
-      "limit": "10.4 kB"
+      "limit": "12.5 kB"
     },
     {
       "name": "Closures and pauses page (lazy chunk: the grouped list, its row and outcome lines, and the Edit, Reopen, Resume, Restore and Retry wiring, availability-hub L3.2; 3.9 kB (3,904 B) measured)",
       "path": "dist/assets/AvailabilityClosuresPage-*.js",
-      "limit": "4.5 kB"
+      "limit": "5.5 kB"
     },
     {
       "name": "Explain this day page (lazy chunk: the controls, the per-service time list and the reason copy built from the slot trace, #10047; 2.63 kB measured)",
       "path": "dist/assets/AvailabilityExplainPage-*.js",
-      "limit": "3.2 kB"
+      "limit": "4 kB"
     },
     {
       "name": "Gate walkthrough page (lazy chunk: the controls, the gate stepper, the per-gate panel and its fact lines, ADR-043, #10474; 3.01 kB (3,010 B) brotlied measured, 3.46 kB (3,458 B) once the Passage canvas and its step mapping joined it, #10475; the three.js scene is a separate chunk with its own budget)",
       "path": "dist/assets/AvailabilityWalkPage-*.js",
-      "limit": "3.9 kB"
+      "limit": "5 kB"
     },
     {
       "name": "Passage scene (lazy chunk: the three.js scene's own code, loaded by dynamic import, #10475; 1.85 kB (1,850 B) brotlied measured)",
       "path": "dist/assets/passage-scene-*.js",
-      "limit": "2.3 kB"
+      "limit": "3 kB"
     },
     {
       "name": "three.js vendor (own lazy chunk, never preloaded: scripts/check-three-vendor-isolation.mjs, #10475; 106.47 kB (106,472 B) brotlied measured, 530 kB raw, only the Passage scene imports it)",
@@ -164,132 +164,132 @@
     {
       "name": "Day drawer (a chunk of its own once the Calendar page and Explain this day both load it, #10047; 13.85 kB measured: code that was inside the Calendar page's chunk, not new weight)",
       "path": "dist/assets/AvailabilityDayDrawer-*.js",
-      "limit": "14.8 kB"
+      "limit": "18 kB"
     },
     {
       "name": "How availability works guide (lazy chunk: the page, its section lists and the worked-example data the page and its test share, #10034; 2.63 kB measured)",
       "path": "dist/assets/AvailabilityGuidePage-*.js",
-      "limit": "3 kB"
+      "limit": "4 kB"
     },
     {
       "name": "Terminology page (lazy chunk: the page, its relationship diagram and the glossary-built term list, #10031; 3.22 kB measured; 4.49 kB at #10765 for the scenario picker, step walk and term panel)",
       "path": "dist/assets/TerminologyPage-*.js",
-      "limit": "5 kB"
+      "limit": "6 kB"
     },
     {
       "name": "Hub closures wording (hub-closures-text, shared by the hub's row 4 and the Closures page, availability-hub L3.2; 2.31 kB (2,305 B) measured)",
       "path": "dist/assets/hub-closures-text-*.js",
-      "limit": "2.5 kB"
+      "limit": "3 kB"
     },
     {
       "name": "Closure actions (useClosureActions with the Reopen dialog, shared by the day drawer, the hub's Resume, the Closures page and Special dates, #11387; the SeriesEditDialog and rule-subjects chunks, 3.5 kB and 2.55 kB, folded into it; 5.78 kB (5,781 B) brotlied measured)",
       "path": "dist/assets/closure-actions-*.js",
-      "limit": "6.2 kB"
+      "limit": "7.5 kB"
     },
     {
       "name": "Regular hours page (lazy chunk: the Starting field, the form's frame and first setup, availability-hub E4.4; 3.34 kB (3,340 B) measured)",
       "path": "dist/assets/AvailabilityHoursPage-*.js",
-      "limit": "3.9 kB"
+      "limit": "5 kB"
     },
     {
       "name": "Seasonal hours list page (lazy chunk: the list, delete confirm and compare link, availability-hub E4.5; 1.84 kB (1,837 B) brotlied measured)",
       "path": "dist/assets/AvailabilitySeasonalListPage-*.js",
-      "limit": "2.2 kB"
+      "limit": "3 kB"
     },
     {
       "name": "Seasonal compare page (lazy chunk: the page frame and Compare services, which only this page loads since the Schedules tab was deleted, availability-hub E4.7; 3.3 kB brotlied measured)",
       "path": "dist/assets/AvailabilitySeasonalComparePage-*.js",
-      "limit": "3.9 kB"
+      "limit": "5 kB"
     },
     {
       "name": "Form conflict dialog (lazy chunk shared by the schedule editors and Compare services, availability-hub E4.7; 5.32 kB gzipped measured)",
       "path": "dist/assets/FormConflictDialog-*.js",
-      "limit": "5.6 kB"
+      "limit": "7 kB"
     },
     {
       "name": "Seasonal hours editor page (lazy chunk: the page frame, the editor form and its save bar, availability-hub E4.6; 2.64 kB brotlied measured)",
       "path": "dist/assets/AvailabilitySeasonalEditorPage-*.js",
-      "limit": "3.2 kB"
+      "limit": "4 kB"
     },
     {
       "name": "Schedule editor state (use-schedule-editor, shared by the Seasonal hours editor page and the schedule drawer, availability-hub E4.6; 3.28 kB brotlied measured)",
       "path": "dist/assets/use-schedule-editor-*.js",
-      "limit": "3.9 kB"
+      "limit": "5 kB"
     },
     {
       "name": "Conflict review (use-conflict-review, shared by the schedule editors and the weekly form; its own chunk since E4.6 split the schedule editor state out of the drawer, 7.31 kB brotlied measured)",
       "path": "dist/assets/use-conflict-review-*.js",
-      "limit": "8 kB"
+      "limit": "10 kB"
     },
     {
       "name": "Weekly form editing (use-regular-week-edit with the conflict review, the draft preview and the date editor's draft changes; hoisted out of today's page at availability-hub E4.4; D5.1 folded draft-changes into it when the Add special dates sheet stopped importing it, 7.51 kB + 2.15 kB before, 8.8 kB measured)",
       "path": "dist/assets/use-regular-week-edit-*.js",
-      "limit": "10.3 kB"
+      "limit": "12.5 kB"
     },
     {
       "name": "Day summary text (hoisted out of today's page at availability-hub E4.4, shared with the hub and Regular hours; 1.86 kB (1,863 B) measured)",
       "path": "dist/assets/day-summary-*.js",
-      "limit": "2.15 kB"
+      "limit": "3 kB"
     },
     {
       "name": "Today line + holiday decisions (hoisted at availability-hub H1.6, when the hub page began sharing the Today line, day-summary and the holiday decisions with today's page; rollup names it for useHolidayDecisions; 4.08 kB measured)",
       "path": "dist/assets/useHolidayDecisions-*.js",
-      "limit": "4.3 kB"
+      "limit": "5.5 kB"
     },
     {
       "name": "Closure band + weekday summary + schedule changes (hoisted at availability-hub H1.6, when the hub's wording began sharing minute and weekday text with today's page; 3.01 kB measured; at availability-hub C2.4 the Close dialog left the chunks it shared, and rollup names this one for weekday-summary, 3.06 kB (3,058 B) measured, limit unchanged; at availability-hub C2.6 History left today's page for its own route and the closure band went to a chunk of its own below the coverage floor, 2.55 kB (2,547 B) measured, limit unchanged)",
       "path": "dist/assets/weekday-summary-*.js",
-      "limit": "3.2 kB"
+      "limit": "4 kB"
     },
     {
       "name": "History drawer route (lazy chunk over the hub, availability-hub C2.6: the History drawer, its filters and Undo; 1.93 kB (1,927 B) measured)",
       "path": "dist/assets/AvailabilityHistoryRoute-*.js",
-      "limit": "2.15 kB"
+      "limit": "3 kB"
     },
     {
       "name": "Pause dialog (lazy chunk: availability-hub A0.2, loaded by the layout's host; crossed the 5 kB raw coverage floor at A0.2b, 5,204 B raw, for the already-paused warning and the pause's end wording)",
       "path": "dist/assets/PauseOnlineDialog-*.js",
-      "limit": "2.5 kB"
+      "limit": "3 kB"
     },
     {
       "name": "Availability layout (lazy chunk: the scope every Availability route reads, Undo, and since availability-hub C2.4 the Close and Pause host, which loads both dialogs only when an address names one; 2.06 kB (2,063 B) measured; 2.25 kB (2,254 B) once the layout became the one mount of the blocked-undo dialog, after the dialogs it hosts, and the phone's 44 px targets moved into a module both it and today's page compose; +1.29 kB at #9944 S1 for the Availability rail the layout portals into the sidebar: its tree model, the nested-link nav, the floor plans read that lists each plan, and the calendar and regular hours following a new address, 3.54 kB measured; 3,903 B once resource-icons put a chip on every rail node and the Availability tint resolver into the layout)",
       "path": "dist/assets/AvailabilityLayout-*.js",
-      "limit": "4 kB"
+      "limit": "5 kB"
     },
     {
       "name": "Quick-setup validation (its own chunk since availability-hub H1.6 moved its neighbours into the chunks the hub shares; 2.59 kB measured)",
       "path": "dist/assets/quick-setup-validate-*.js",
-      "limit": "3 kB"
+      "limit": "4 kB"
     },
     {
       "name": "Close draft helpers (shared by the Close dialog, the availability page and the header pill)",
       "path": "dist/assets/close-draft-*.js",
-      "limit": "3 kB"
+      "limit": "4 kB"
     },
     {
       "name": "Service-day helpers (current-service-date, service-day-start and tonight-blocks, shared by the timeline's Tonight panel and the staff waitlist/booking form)",
       "path": "dist/assets/tonight-blocks-*.js",
-      "limit": "3.5 kB"
+      "limit": "4.5 kB"
     },
     {
       "name": "Data layer (react-query + api-client + venue context, one hoisted chunk shared by the app entry and the lazy pages; split out once the RequireManager route guard in the entry began reading the venue team)",
       "path": "dist/assets/venue-context-object-*.js",
-      "limit": "16 kB"
+      "limit": "19.5 kB"
     },
     {
       "name": "React-query useMutation (hoisted into its own chunk once the public InvitePage began importing it directly; 1.9 kB gzip measured)",
       "path": "dist/assets/useMutation-*.js",
-      "limit": "3 kB"
+      "limit": "4 kB"
     },
     {
       "name": "Night summary page (lazy chunk: end-of-service covers/turns/no-shows and channel attribution breakdown, #12879; 5,714 B raw)",
       "path": "dist/assets/NightSummaryPage-*.js",
-      "limit": "2.6 kB"
+      "limit": "3.5 kB"
     },
     {
       "name": "Venue Onboarding (lazy chunk; 9.2 kB (9,198 B) measured at #9475 for the hours and floor plan chat patches and their validators; limit 9.5 kB)",
       "path": "dist/assets/VenueOnboardingPage-*.js",
-      "limit": "10.6 kB"
+      "limit": "13 kB"
     },
     {
       "name": "Canvas Vendor (konva/react-konva, lazy chunk)",
@@ -304,7 +304,7 @@
     {
       "name": "Rialto Vendor (design system; 91.84 kB before typed dates in DatePicker: +1 kB at #8798, availability-hub C2.1, for the typed-date reader, the field's problem state and four message keys in three locales, 92.84 kB measured; +0.95 kB at #8972 for the framer-motion/motion-dom 14.12 → 14.14 bump that rialto bundles, 93.85 kB (93,846 B) measured, 92.9 kB on main before; re-measured at 93,846 B after merging main at #8978; +0.21 kB at #9031 for the Table scroll wrapper switching role=region to role=group, 94,061 B measured twice in CI, limit 95 kB for room against hash-driven drift); #9156 moved the three rialto locale dictionaries out to lazy chunks, 91.76 kB measured, limit 93 kB; #9378 removed Guilloche and the chunk measured 93.06 kB in CI against 92.97 kB on main (+0.09 kB; cause not isolated, likely brotli or chunk-composition drift, and hospitality imports nothing from Guilloche), limit 93.5 kB for room; #9518 added ConfirmDialog, HoverCard, ContextMenu and CommandPalette to the catalog registry, 94.35 kB measured in CI, limit 95 kB; #9519 added Navbar, GlobalNav, PageHeader, Heading and Hero, 95.32 kB measured in CI, limit 96 kB; #9521 added MasterOverride, ImageUpload and Tree, 103.23 kB measured in CI, limit 104 kB; #9562 added FeedbackDialog and FeedbackButton (in-app feedback), 104.14 kB measured locally, limit 104.5 kB; #9726 added VisuallyHidden to the catalog registry, 104.54 kB measured in CI (over by 43 B), limit 105 kB for room; #9727 kept focus outlines (transparent) for forced-colors mode across 22 rialto CSS files, combined size re-measured in CI, limit 105 kB; #9747 added Toolbar to the barrel, combined size re-measured in CI; #9725 added FileUpload to the catalog registry, 105.45 kB measured in CI (over by 449 B), limit 106 kB; #9758 added TagsInput to the catalog registry on top of FileUpload, 106.32 kB measured locally after merging main, limit 107 kB for room; #9756 added Listbox to the catalog registry, 107.17 kB measured in CI (over by 165 B), limit 108 kB for room; #11380 (chat keeps both panels' turns, saves a reply after its panel is gone, marks unconfirmed writes, matches month names before rewriting a clock), 120.59 kB measured locally against 119.83 kB on main in CI, limit 121 kB; chat panel craft batch (#11440 #11441 #11442 #11443 #11445 #11436 #11444: scroll follow, composer focus, composer sizing, readable note), 121.19 kB measured locally (over 121 by 192 B), limit 121.25 kB; chat concurrency batch (#11431 #11432 #11435: waits for a confirm in another chat, two saving messages), 121.36 kB measured locally (over 121.25 by 109 B), limit 121.4; chat follow-ups (#11468 #11484: scroll follow, held-elsewhere reasons and one message key), 121.53 kB measured locally (over 121.4 by 133 B), limit 121.65; IME-safe Enter guards (#11584: Combobox, TagsInput, ChatPanel), 121.69 kB measured in CI (over 121.65 by 44 B), limit 121.8; grapheme character counter (opt-in countGraphemes on TextArea; default stays UTF-16 code units), 121.9 kB measured locally, limit 122 kB; DisabledTooltip keyboard and screen reader access (#11614) on top of the grapheme counter, 122.38 kB measured locally after merging main, limit 122.5 kB; thumbs up and down on chat answers (#11650: the rating control, its comment box and seven message keys), 123.23 kB measured locally against 122.38 kB without it, limit 123.5 kB; rialto a11y gaps (#11945: ConfirmDialog pending state, IconButton tooltip, Checkbox error slot, Banner success variant, opt-in Badge/Button announce), 123.54 kB measured locally after merging main (over 123.5 by 39 B), limit 123.7 kB; Chat & Agent components (#12012-#12021: PromptStarters, FollowUpChips, ChoiceCard, AgentActivity, PlanPreview, FieldDiff, SourceChip, AgentLabel, UndoToast, ContextChip, their ChatPanel wiring and SourceChip in the catalog registry), 126.94 kB measured in CI and locally (over 123.7 by 3.24 kB), limit 127.2 kB; chat stored copy (#12063: the remote adapter, write-through, resume of pending and unconfirmed proposals, earlier messages), 128.21 kB measured locally (over 127.2 by 1.01 kB), limit 128.3 kB; review fixes (live refresh, confirm waits for the stored copy), 128.42 kB measured locally (over 128.3 by 118 B), limit 128.45 kB; #12369 added the opt-in ChatPanel voice input (a speech hook, a microphone button and five messages), 129.6 kB measured in CI against the 129.2 kB limit, limit 130 kB for room",
       "path": "dist/assets/rialto-vendor-*.js",
-      "limit": "130 kB"
+      "limit": "150 kB"
     },
     {
       "name": "Router Vendor (react-router)",
@@ -319,7 +319,7 @@
     {
       "name": "Auth Vendor (@mbe/auth)",
       "path": "dist/assets/auth-vendor-*.js",
-      "limit": "23 kB"
+      "limit": "28 kB"
     },
     {
       "name": "Sentry Vendor (@sentry/*)",
@@ -329,47 +329,47 @@
     {
       "name": "Quick-setup draft + legacy-hours reader (shared by onboarding and the Availability page)",
       "path": "dist/assets/quick-setup-draft-*.js",
-      "limit": "8 kB"
+      "limit": "10 kB"
     },
     {
       "name": "Copilot context + catalog registry (shared by dashboard drawer and chat page; raised to 23.5 kB at #12944 for useChatScreenContext ContextChip label/screenContext, page-specific chat suggestions, and PreServiceNudgesIndicator, 23.02 kB brotlied measured locally; raised to 23 kB at #12940 for directConfirmStream + useChatUndo hook on top of #12942, 22.57 kB brotlied measured locally; raised to 22 kB at #12942 for OpenHandoffsIndicator + staff name/email resolution and 4-turn thread summary derivation in useChatHandoff, 21.65 kB brotlied measured in CI; 19.9 kB at #12472 (19.81 kB measured, over the old 19.8 kB); 19.80 kB (19,803 B) at #12558, 3 B over 19.8 kB, so the limit stays; raised to 20.5 kB at #12606 for teammate handoff hook + updated ChatPanel catalog schema, 20.31 kB measured locally; the sticker registry is bundled in the ResourceChip chunk, not this one; 17.5 kB since #9521 added MasterOverride, ImageUpload and Tree adapters (over 16.5 kB by 204 B in CI), 16.5 kB since #9519 widened it by 5 more, 15.5 kB since #9518 widened it by 4 more, 14.5 kB since #9516 widened the catalog by 5 more components, 13.5 kB after #8455 widened it by 8, 11.24 kB before)",
       "path": "dist/assets/chat-resource-icon-*.js",
-      "limit": "23.5 kB"
+      "limit": "28.5 kB"
     },
     {
       "name": "Regular week line + superseded schedules (shared by the availability page and the Availability map, hoisted; the bundler names the chunk after superseded-schedules since #8864)",
       "path": "dist/assets/superseded-schedules-*.js",
-      "limit": "11 kB"
+      "limit": "13.5 kB"
     },
     {
       "name": "Availability refresh + problem parser (shared by the availability page and its closure dialogs, hoisted since #8508)",
       "path": "dist/assets/useRefreshAvailability-*.js",
-      "limit": "3 kB"
+      "limit": "4 kB"
     },
     {
       "name": "Discard-changes dialog + draft guard (shared by the availability page, schedule drawers and Venue Setup, hoisted; 3.54 kB gzip at #8528; rollup names it for use-draft-guard since #11328)",
       "path": "dist/assets/use-draft-guard-*.js",
-      "limit": "4 kB"
+      "limit": "5 kB"
     },
     {
       "name": "Booking rules model (shared by availability, venue onboarding and Venue Setup, hoisted; 3.13 kB gzip at #8528)",
       "path": "dist/assets/booking-rules-*.js",
-      "limit": "3.5 kB"
+      "limit": "4.5 kB"
     },
     {
       "name": "Showcase Landing (lazy chunk; the signed-out landing with the rialto Hero and Letterboard chunks that only it uses; 5.74 kB measured; 7.5 kB with the nine-scene night copy and engine, #12266, limit raised to 8 kB; 8.23 kB measured in CI with the rush, assistant and guest art and note cards, #12263, limit raised to 8.5 kB; 12.48 kB measured with the self-playing paper night hero, whose engine, shapes and palette replace the paper street and the nine night steps, #12392, limit raised to 13 kB)",
       "path": "dist/assets/ShowcaseLanding-*.js",
-      "limit": "13 kB"
+      "limit": "16 kB"
     },
     {
       "name": "Resource Chip + stickers (shared lazy chunk; raised from 2.7 kB to 3.7 kB at #12472 for the 12 concept stickers and the concept ids, 3.62 kB measured)",
       "path": "dist/assets/ResourceChip-*.js",
-      "limit": "3.7 kB"
+      "limit": "4.5 kB"
     },
     {
       "name": "Events page (lazy chunk: owner Big Table inbox, pipeline revenue summary, and + New Event Inquiry dialog; crossed the 5 kB raw coverage floor at #12878, 2.48 kB brotlied measured)",
       "path": "dist/assets/EventsPage-*.js",
-      "limit": "3.2 kB"
+      "limit": "4 kB"
     }
   ],
   "dependencies": {

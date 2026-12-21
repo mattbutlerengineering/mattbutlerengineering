@@ -11,12 +11,10 @@ name: Visual Diff Ref Sweep
 #     retired them until #9703 wired planBaselineSweep, which keeps the newest
 #     DEFAULT_DEPTH refs per suite by commit date.
 #
-# Deliberately NOT folded into branch-cleanup.yml. That workflow hard-wires
-# DRY_RUN to 'true' for every event except workflow_dispatch, so its scheduled
-# runs — the only unattended ones — can never delete anything. A sweep added
-# there would be decorative. scripts/__tests__/visual-diff-ref-sweep.test.mjs
-# asserts this file does not reproduce that wiring, and that the trap really is
-# present in branch-cleanup.yml so the assertion is not vacuous.
+# Deliberately separate from branch-cleanup.yml because it manages its own
+# ref namespaces and retention rules (visual-diffs/**, visual-baselines/**).
+# scripts/__tests__/visual-diff-ref-sweep.test.mjs asserts neither workflow
+# falls back into the scheduled-always-dry-run trap.
 #
 # There is no `push:` trigger here, and there must never be one: a ref under
 # visual-diffs/ starting a CI run would turn every failing visual job into a
