@@ -22,7 +22,11 @@
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
-const SELF_WORKFLOWS = [".github/workflows/e2e.yml", ".github/workflows/e2e-after-ci.yml"];
+const SELF_WORKFLOWS = [
+  ".github/workflows/e2e.yml",
+  ".github/workflows/e2e-after-ci.yml",
+  "scripts/e2e-select-specs.mjs",
+];
 
 /**
  * Per-suite path sets. Helper scripts run inside the hospitality job, so a

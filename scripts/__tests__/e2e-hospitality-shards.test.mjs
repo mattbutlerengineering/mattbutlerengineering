@@ -2,6 +2,7 @@ import { execFile } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { promisify } from "node:util";
 import { describe, it, expect, beforeAll } from "vitest";
+import { FULL_HOSPITALITY_SHARDS, FULL_HOSPITALITY_SHARD_WEIGHTS } from "../e2e-select-specs.mjs";
 import { ensureWorkspaceBuild } from "../lib/ensure-workspace-build.mjs";
 import { listAllShards, shardListKey } from "../lib/playwright-shard-list.mjs";
 import { getJob, getStep, loadWorkflow } from "../lib/workflow.mjs";
@@ -65,9 +66,8 @@ describe("e2e.yml hospitality shard weights", () => {
   const BASELINE_WEIGHTS = "27:40:33";
   const BASELINE_SECONDS = [896, 836, 950];
   const MAX_TO_MIN = 1.5;
-  const total = getJob(WORKFLOW, "hospitality-e2e").strategy.matrix.shard.length;
-  const weights = getStep(getJob(WORKFLOW, "hospitality-e2e"), "Run E2E tests").env
-    .PWTEST_SHARD_WEIGHTS;
+  const total = FULL_HOSPITALITY_SHARDS.length;
+  const weights = FULL_HOSPITALITY_SHARD_WEIGHTS;
 
   const shardNumbers = Array.from({ length: total }, (_, i) => i + 1);
   const baselineShards = BASELINE_SECONDS.map((_, i) => i + 1);
@@ -211,17 +211,25 @@ describe("e2e.yml hospitality shards", () => {
   const shard = getJob(WORKFLOW, "hospitality-e2e");
   const result = getJob(WORKFLOW, "hospitality-e2e-result");
 
-  it("runs eight shards and lets all finish when one fails", () => {
-    expect(shard.strategy.matrix.shard).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+  it("scales shards dynamically from changes (8 shards on full runs) and lets all finish when one fails (#12958)", () => {
+    expect(shard.strategy.matrix.shard).toBe(
+      "${{ fromJson(needs.changes.outputs.hospitality_shards || '[1]') }}"
+    );
+    expect(FULL_HOSPITALITY_SHARDS).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
     expect(shard.strategy["fail-fast"]).toBe(false);
   });
 
   it("takes the shard total from the matrix, so no shard can be left out", () => {
     const run = getStep(shard, "Run E2E tests");
-    expect(run.run).toBe('pnpm --dir apps/hospitality test:e2e --shard="${SHARD}/${SHARD_TOTAL}"');
+    expect(run.run).toContain(
+      'pnpm --dir apps/hospitality test:e2e --shard="${SHARD}/${SHARD_TOTAL}"'
+    );
     expect(run.env).toMatchObject({
       SHARD: "${{ matrix.shard }}",
       SHARD_TOTAL: "${{ strategy.job-total }}",
+      PWTEST_SHARD_WEIGHTS: "${{ needs.changes.outputs.hospitality_shard_weights }}",
+      SPEC_MODE: "${{ needs.changes.outputs.hospitality_mode }}",
+      SPEC_FILES: "${{ needs.changes.outputs.hospitality_specs }}",
     });
   });
 
@@ -246,7 +254,7 @@ describe("e2e.yml hospitality shards", () => {
 
   it("reports one combined result under the original check name", () => {
     expect(result.name).toBe("Hospitality E2E");
-    expect(result.needs).toEqual(["hospitality-e2e"]);
+    expect(result.needs).toEqual(["changes", "hospitality-e2e"]);
     // always(), so a cancelled run still publishes an `error` status (#10025).
     expect(result.if).toContain("always()");
     expect(result.if).toContain("needs.hospitality-e2e.result != 'skipped'");

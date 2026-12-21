@@ -38,13 +38,22 @@ export function mapResultToState(result) {
   return (MAP[result] ?? FALLBACK).state;
 }
 
+const MAX_DESCRIPTION_LENGTH = 140;
+
 /**
  * @param {string} suite e.g. "Hospitality".
  * @param {string} result as for {@link mapResultToState}.
+ * @param {string} [detail] optional scope detail (e.g. "subset: 14/90 specs").
  * @returns {string} Commit-status description (the API caps it at 140 chars).
  */
-export function describeResult(suite, result) {
-  return `${suite} E2E ${(MAP[result] ?? FALLBACK).text}`;
+export function describeResult(suite, result, detail = "") {
+  const base = `${suite} E2E ${(MAP[result] ?? FALLBACK).text}`;
+  const trimmed = String(detail ?? "").trim();
+  if (!trimmed || result === "skipped") return base;
+  const full = `${base} (${trimmed})`;
+  return full.length <= MAX_DESCRIPTION_LENGTH
+    ? full
+    : `${full.slice(0, MAX_DESCRIPTION_LENGTH - 1)}…`;
 }
 
 function readFlag(args, name) {
@@ -60,7 +69,9 @@ function main() {
     return;
   }
   if (subcommand === "description") {
-    process.stdout.write(`${describeResult(readFlag(rest, "--suite"), result)}\n`);
+    process.stdout.write(
+      `${describeResult(readFlag(rest, "--suite"), result, readFlag(rest, "--detail"))}\n`
+    );
     return;
   }
   console.error(

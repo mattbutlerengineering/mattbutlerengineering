@@ -5,7 +5,12 @@ import { defineVitestConfig } from "@mbe/config/vitest/react";
 export default defineVitestConfig({
   // e2e/workflow-coverage.test.ts is a vitest guard over the CI wiring that
   // happens to live beside the Playwright specs (the hospitality pattern).
-  include: ["src/**/*.test.{ts,tsx}", "e2e/workflow-coverage.test.ts", "pwa/**/*.test.ts"],
+  include: [
+    "src/**/*.test.{ts,tsx}",
+    "playwright-workers.test.ts",
+    "e2e/workflow-coverage.test.ts",
+    "pwa/**/*.test.ts",
+  ],
   // Everything not named here runs under node with no setup file (#10158). A `.test.ts`
   // that needs the DOM fails there at once with "document is not defined": name it here.
   domInclude: [
