@@ -1,6 +1,13 @@
-import { defineVitestConfig } from "@mbe/config/vitest/node";
+import { dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+import { defineVitestConfig, partitionPureVitestFiles } from "@mbe/config/vitest/node";
 
-export default defineVitestConfig({
+const ROOT_DIR = dirname(fileURLToPath(import.meta.url));
+const { shared: sharedFiles, isolated: isolatedFiles } = partitionPureVitestFiles(ROOT_DIR, [
+  "src",
+]);
+
+const base = defineVitestConfig({
   include: ["src/**/*.test.ts"],
   coverage: {
     include: ["src/**/*.ts"],
@@ -19,6 +26,43 @@ export default defineVitestConfig({
       // run 30716101816, ec35b2cf — same class as reservations' buildApp()
       // cold-start timeout, see services/reservations/vitest.config.ts).
       testTimeout: 15000,
+      maxWorkers: 6,
     },
   },
 });
+
+const { test: baseTest, ...vite } = base;
+const { coverage, reporters, outputFile, include: _include, ...projectBase } = baseTest ?? {};
+
+export default {
+  ...vite,
+  test: {
+    ...projectBase,
+    coverage,
+    reporters,
+    outputFile,
+    maxWorkers: 6,
+    projects: [
+      {
+        ...vite,
+        extends: false,
+        test: {
+          ...projectBase,
+          name: "isolated",
+          isolate: true,
+          include: isolatedFiles,
+        },
+      },
+      {
+        ...vite,
+        extends: false,
+        test: {
+          ...projectBase,
+          name: "shared",
+          isolate: false,
+          include: sharedFiles,
+        },
+      },
+    ],
+  },
+};

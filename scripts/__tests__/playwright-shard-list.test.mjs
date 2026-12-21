@@ -2,7 +2,11 @@ import { setImmediate } from "node:timers";
 
 import { describe, it, expect } from "vitest";
 
-import { listAllShards, shardListKey } from "../lib/playwright-shard-list.mjs";
+import {
+  listAllShards,
+  partitionWeightedShards,
+  shardListKey,
+} from "../lib/playwright-shard-list.mjs";
 
 /**
  * `playwright test --list` loads and transpiles the whole spec tree before it can
@@ -98,5 +102,67 @@ describe("listAllShards", () => {
     expect(shardListKey({ shard: 1, total: 1, weights: undefined })).not.toBe(
       shardListKey({ shard: 1, total: 4, weights: undefined })
     );
+  });
+
+  it("caps concurrent listings to the requested concurrency after warming", async () => {
+    const many = Array.from({ length: 7 }, (_, i) => ({ shard: i + 1, total: 7 }));
+    let inFlight = 0;
+    let peak = 0;
+
+    const lists = await listAllShards(
+      many,
+      async ({ shard }) => {
+        inFlight += 1;
+        peak = Math.max(peak, inFlight);
+        await yieldTurns(3);
+        inFlight -= 1;
+        return [`test-${shard}`];
+      },
+      { concurrency: 2 }
+    );
+
+    expect(peak).toBe(2);
+    expect(lists.size).toBe(7);
+    expect(lists.get(shardListKey({ shard: 7, total: 7 }))).toEqual(["test-7"]);
+  });
+});
+
+describe("partitionWeightedShards", () => {
+  it("keeps sequential files whole while splitting parallel files across weighted shards", () => {
+    const entries = [
+      { id: "a:1", file: "a.spec.ts" },
+      { id: "a:2", file: "a.spec.ts" },
+      { id: "p:1", file: "p.spec.ts" },
+      { id: "p:2", file: "p.spec.ts" },
+      { id: "p:3", file: "p.spec.ts" },
+      { id: "b:1", file: "b.spec.ts" },
+    ];
+    const shards = partitionWeightedShards(entries, new Set(["p.spec.ts"]), "1:2");
+    // 6 tests with 1:2 weights -> shard sizes 2 and 4.
+    expect(shards).toEqual([
+      ["a:1", "a:2"],
+      ["p:1", "p:2", "p:3", "b:1"],
+    ]);
+  });
+
+  it("distributes remainders to earlier shards and attaches all-skipped groups to the preceding position", () => {
+    const entries = [
+      { id: "a:1", file: "a.spec.ts" },
+      { id: "s:1", file: "skip.spec.ts", skipped: true },
+      { id: "b:1", file: "b.spec.ts" },
+      { id: "c:1", file: "c.spec.ts" },
+    ];
+    // 3 active tests across 2 equal shards -> shard sizes [2, 1].
+    // skip.spec.ts has 0 active tests at current=1 -> position=0 -> shard 0.
+    const shards = partitionWeightedShards(entries, new Set(), "1:1");
+    expect(shards).toEqual([["a:1", "s:1", "b:1"], ["c:1"]]);
+  });
+
+  it("falls back to total test count when every test is skipped", () => {
+    const entries = [
+      { id: "s:1", file: "s1.spec.ts", skipped: true },
+      { id: "s:2", file: "s2.spec.ts", skipped: true },
+    ];
+    expect(partitionWeightedShards(entries, new Set(), "1:1")).toEqual([["s:1"], ["s:2"]]);
   });
 });
