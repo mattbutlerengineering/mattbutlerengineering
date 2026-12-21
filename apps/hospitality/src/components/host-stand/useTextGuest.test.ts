@@ -89,6 +89,51 @@ describe("useTextGuest", () => {
     expect(JSON.stringify(outcome)).not.toContain("5551234567");
   });
 
+  it("reports sms-not-configured with an honest message on 503 (#12989)", async () => {
+    h.mutateAsync.mockRejectedValue(
+      new ApiClientError(
+        {
+          type: "about:blank",
+          title: "Service Unavailable",
+          status: 503,
+          detail:
+            "SMS notifications are not configured for this environment; the guest was not texted.",
+          code: "sms-not-configured",
+        },
+        "PUT",
+        "/api/v1/waitlist/w1/notify"
+      )
+    );
+    const { result } = renderHook(() => useTextGuest());
+    expect(await result.current.text(entry())).toEqual({
+      kind: "failed",
+      reason: "sms-not-configured",
+      detail: "Text messaging is not set up right now. Let them know in person.",
+    });
+  });
+
+  it("reports sms-delivery-failed with an honest message on 502 (#12989)", async () => {
+    h.mutateAsync.mockRejectedValue(
+      new ApiClientError(
+        {
+          type: "about:blank",
+          title: "Bad Gateway",
+          status: 502,
+          detail: "Could not deliver the table-ready SMS; the guest was not texted.",
+          code: "sms-delivery-failed",
+        },
+        "PUT",
+        "/api/v1/waitlist/w1/notify"
+      )
+    );
+    const { result } = renderHook(() => useTextGuest());
+    expect(await result.current.text(entry())).toEqual({
+      kind: "failed",
+      reason: "sms-delivery-failed",
+      detail: "The text message could not be sent.",
+    });
+  });
+
   it("ignores a second request while one is in flight", async () => {
     let resolve: (value: WaitlistEntry) => void = () => {};
     h.mutateAsync.mockImplementation(
