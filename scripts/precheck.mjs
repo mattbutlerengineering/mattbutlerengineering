@@ -95,10 +95,54 @@ const ROOT = fileURLToPath(new URL("..", import.meta.url));
 
 const out = (line) => process.stdout.write(`${line}\n`);
 
-function runLane({ name, cmd }) {
+const KNIP_MAX_OLD_SPACE_FLAG = "--max-old-space-size=4096";
+
+/**
+ * Returns the environment for a precheck lane. `knip` runs across the full
+ * monorepo and can OOM (exit 137) under Node's default heap limit, so bump its
+ * heap unless the caller already supplied `--max-old-space-size`.
+ */
+export function envForLane(lane, baseEnv = process.env) {
+  if (lane.name !== "knip") return baseEnv;
+  const existing = baseEnv.NODE_OPTIONS ?? "";
+  if (existing.includes("--max-old-space-size")) return baseEnv;
+  const nodeOptions = existing.trim()
+    ? `${existing.trim()} ${KNIP_MAX_OLD_SPACE_FLAG}`
+    : KNIP_MAX_OLD_SPACE_FLAG;
+  return { ...baseEnv, NODE_OPTIONS: nodeOptions };
+}
+
+/**
+ * Runs lanes in parallel, except when both `lint+typecheck` and `size` are
+ * present: `size` waits until `lint+typecheck` settles so concurrent Turbo
+ * tasks do not race on workspace `dist/*.d.ts` files. Results preserve the
+ * input `lanes` order.
+ */
+export async function runLanes(lanes, runner = runLane) {
+  const lintIdx = lanes.findIndex((l) => l.name === "lint+typecheck");
+  const sizeIdx = lanes.findIndex((l) => l.name === "size");
+  if (lintIdx === -1 || sizeIdx === -1) {
+    return Promise.all(lanes.map(runner));
+  }
+
+  const promises = new Array(lanes.length);
+  for (let i = 0; i < lanes.length; i += 1) {
+    if (i === sizeIdx) continue;
+    promises[i] = runner(lanes[i]);
+  }
+  promises[sizeIdx] = promises[lintIdx].then(
+    () => runner(lanes[sizeIdx]),
+    () => runner(lanes[sizeIdx])
+  );
+  return Promise.all(promises);
+}
+
+function runLane(lane) {
+  const { name, cmd } = lane;
   return new Promise((resolve) => {
     const child = spawn("bash", ["-c", cmd], {
       cwd: ROOT,
+      env: envForLane(lane),
       stdio: ["ignore", "pipe", "pipe"],
     });
     for (const stream of [child.stdout, child.stderr])
@@ -188,7 +232,7 @@ async function main() {
     if (r.status !== 0) process.exit(1);
   }
   const lanes = buildLanes(flags);
-  const results = await Promise.all(lanes.map(runLane));
+  const results = await runLanes(lanes, runLane);
   const failed = results.filter((r) => !r.ok).map((r) => r.name);
   if (failed.length > 0) {
     out(`\n✗ precheck: failed lanes: ${failed.join(", ")}. CI would block this.`);

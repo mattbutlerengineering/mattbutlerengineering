@@ -24,6 +24,10 @@ on:
         required: true
         type: string
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || inputs.pr_number || github.event.workflow_run.head_sha || github.ref }}
+  cancel-in-progress: false
+
 permissions:
   contents: write
   pull-requests: write

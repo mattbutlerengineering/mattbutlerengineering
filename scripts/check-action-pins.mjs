@@ -50,15 +50,34 @@ export function checkWorkflow(name, content) {
   return { name, errors };
 }
 
-/** Scans every workflow in `<root>/.github/workflows`. */
+/** Scans every workflow in `<root>/.github/workflows` and composite action in `<root>/.github/actions`. */
 export function findUnpinnedActions(root = DEFAULT_ROOT) {
-  const workflowsDir = join(root, ".github", "workflows");
-  if (!existsSync(workflowsDir)) return { results: [], findings: [] };
+  const results = [];
 
-  const results = readdirSync(workflowsDir)
-    .filter((file) => file.endsWith(".yml") || file.endsWith(".yaml"))
-    .sort()
-    .map((file) => checkWorkflow(file, readFileSync(join(workflowsDir, file), "utf-8")));
+  const workflowsDir = join(root, ".github", "workflows");
+  if (existsSync(workflowsDir)) {
+    for (const file of readdirSync(workflowsDir)
+      .filter((f) => f.endsWith(".yml") || f.endsWith(".yaml"))
+      .sort()) {
+      results.push(checkWorkflow(file, readFileSync(join(workflowsDir, file), "utf-8")));
+    }
+  }
+
+  const actionsDir = join(root, ".github", "actions");
+  if (existsSync(actionsDir)) {
+    for (const entry of readdirSync(actionsDir, { withFileTypes: true })
+      .filter((d) => d.isDirectory())
+      .map((d) => d.name)
+      .sort()) {
+      for (const file of ["action.yml", "action.yaml"]) {
+        const fullPath = join(actionsDir, entry, file);
+        if (!existsSync(fullPath)) continue;
+        results.push(
+          checkWorkflow(`.github/actions/${entry}/${file}`, readFileSync(fullPath, "utf-8"))
+        );
+      }
+    }
+  }
 
   const findings = results.flatMap((result) =>
     result.errors.map((error) => ({ workflow: result.name, ...error }))
@@ -75,9 +94,10 @@ if (isMain) {
       name: "external actions are SHA-pinned",
       findings,
       formatFinding: (finding) => `${finding.workflow}:${finding.line}: ${finding.message}`,
-      passMessage: "PASS: Every external action in .github/workflows is pinned to a commit SHA.",
+      passMessage:
+        "PASS: Every external action in .github/workflows and .github/actions is pinned to a commit SHA.",
       failMessage:
-        "FAIL: Some workflows use an action by a mutable tag or branch.\n" +
+        "FAIL: Some workflows or composite actions use an action by a mutable tag or branch.\n" +
         "Pin each to the commit SHA of its tag and keep the version as a comment:\n" +
         "  uses: owner/action@<40-char sha> # vX.Y.Z",
     })

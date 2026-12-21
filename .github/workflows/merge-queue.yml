@@ -16,6 +16,10 @@ on:
     - cron: "*/30 * * * *" # Every 30 minutes fallback
   workflow_dispatch: {}
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.event_name }}
+  cancel-in-progress: false
+
 permissions:
   contents: write
   pull-requests: write

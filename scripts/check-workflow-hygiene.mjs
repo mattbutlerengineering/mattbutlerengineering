@@ -35,7 +35,7 @@ export { applyAllowlist };
 const DEFAULT_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const ALLOWLIST_PATH = "scripts/workflow-hygiene-allowlist.json";
 const WORKFLOWS_PATH = join(".github", "workflows");
-const GATED_EVENTS = ["pull_request", "push"];
+const GATED_EVENTS = ["pull_request", "pull_request_target", "push"];
 
 const isWriteAll = (permissions) => permissions === "write-all";
 
@@ -55,7 +55,7 @@ export function checkWorkflow(file, text) {
     add(
       "concurrency-missing",
       "workflow",
-      "triggers on pull_request/push but has no `concurrency:`"
+      "triggers on pull_request/pull_request_target/push but has no `concurrency:`"
     );
   }
 
