@@ -656,7 +656,7 @@ describe("default upstream fetchers for publicGuestBotRoutes (#12949)", () => {
   });
 
   it("uses default fetchers, preserves closure/bookingPaused/offers/waitlistTimes, and caps menus at 3", async () => {
-    fetchMock.mockImplementation((input: RequestInfo | URL) => {
+    fetchMock.mockImplementation((input: string | URL | Request) => {
       const url = String(input);
       if (url.includes("/api/v1/venues/by-slug/")) {
         return Promise.resolve(
