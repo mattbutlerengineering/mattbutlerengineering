@@ -12,7 +12,9 @@ let current: ChatFocus | undefined;
 const listeners = new Set<() => void>();
 
 function publish(next: ChatFocus | undefined): void {
-  if (current?.kind === next?.kind && current?.id === next?.id) return;
+  if (current?.kind === next?.kind && current?.id === next?.id && current?.label === next?.label) {
+    return;
+  }
   current = next;
   for (const listener of listeners) listener();
 }
@@ -33,8 +35,9 @@ export function useChatFocus(): ChatFocus | undefined {
 export function usePublishChatFocus(focus: ChatFocus | undefined): void {
   const kind = focus?.kind;
   const id = focus?.id;
+  const label = focus?.label;
   useEffect(() => {
-    publish(kind && id ? { kind, id } : undefined);
+    publish(kind && id ? (label ? { kind, id, label } : { kind, id }) : undefined);
     return () => publish(undefined);
-  }, [kind, id]);
+  }, [kind, id, label]);
 }

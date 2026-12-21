@@ -36,6 +36,7 @@ export interface NudgeSource {
   readonly config: AvailabilityConfig;
   readonly reservations: readonly NudgeReservation[];
   readonly soldOutItemCount: number;
+  readonly soldOutMenuId?: string | null;
 }
 
 export interface PreServiceNudgeRouteOptions {
@@ -91,6 +92,9 @@ async function loadSourceAsCaller(
   ]);
   const active = menus.filter((m) => m.status === "ACTIVE");
   const detailed = await Promise.all(active.map((m) => api.menus.getById(venueId, m.id)));
+  const soldOutMenu = detailed.find((m) =>
+    m.sections.some((s) => s.items.some((item) => item.status === "SOLD_OUT"))
+  );
   const soldOutItemCount = detailed
     .flatMap((m) => m.sections.flatMap((s) => s.items))
     .filter((item) => item.status === "SOLD_OUT").length;
@@ -98,12 +102,14 @@ async function loadSourceAsCaller(
     timezone: ianaTimezone,
     config,
     reservations: briefing.map((e) => ({
+      id: e.id,
       startTime: e.startTime,
       partySize: e.partySize,
       status: e.status,
       guest: e.guest ? { tags: e.guest.tags } : null,
     })),
     soldOutItemCount,
+    soldOutMenuId: soldOutMenu?.id ?? null,
   };
 }
 

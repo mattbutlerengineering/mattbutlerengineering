@@ -204,6 +204,7 @@ export const TOOL_GROUPS: readonly ToolGroup[] = [
 
 /** The groups each page preloads: what staff are most likely to ask about there. */
 const PAGE_GROUPS: Record<ChatPage, readonly ToolGroupId[]> = {
+  host: ["waitlist"],
   timeline: ["deposits"],
   dashboard: ["insights", "waitlist", "guests"],
   reservations: ["deposits"],

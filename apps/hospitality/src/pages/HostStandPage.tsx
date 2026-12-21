@@ -19,6 +19,8 @@ import { useWaitlist } from "../hooks/useWaitlist.js";
 import { useReservations } from "../hooks/useReservations.js";
 import { useSSEStatus, useTableStatuses } from "../hooks/useSSESync.js";
 import { usePresence } from "../hooks/usePresence.js";
+import { usePublishChatFocus } from "../hooks/useChatFocus.js";
+import type { ChatFocus } from "../constants/chatPageContext.js";
 import { useStatusMessage } from "../hooks/useStatusMessage.js";
 import { useSeatWaitlistEntry, type SeatOutcome } from "../hooks/useSeatWaitlistEntry.js";
 import { useSeatReservation } from "../hooks/useSeatReservation.js";
@@ -469,6 +471,42 @@ export function HostStandPage() {
       ? activeParty.entry.id
       : activeParty.reservation.id
     : undefined;
+
+  // Publish active Host Stand table / waitlist entry / arrival focus for the chat ContextChip (#12944).
+  const chatFocus = useMemo((): ChatFocus | undefined => {
+    const focusedTable = pending?.table ?? pendingArrival?.table ?? selectedTable;
+    if (focusedTable) {
+      return {
+        kind: "table",
+        id: focusedTable.id,
+        label: t("chat.context.tableLabel", { name: tableLabel(focusedTable) }),
+      };
+    }
+    if (selectedParty?.kind === "waitlist") {
+      const entry = waiting.find((e) => e.id === selectedParty.id);
+      if (entry) return { kind: "waitlistEntry", id: entry.id, label: entry.guestName };
+    }
+    if (selectedParty?.kind === "arrival") {
+      const res = (reservations.data ?? []).find((r) => r.id === selectedParty.id);
+      if (res) {
+        return {
+          kind: "reservation",
+          id: res.id,
+          label: res.guestName ?? undefined,
+        };
+      }
+    }
+    return undefined;
+  }, [
+    pending?.table,
+    pendingArrival?.table,
+    selectedTable,
+    selectedParty,
+    waiting,
+    reservations.data,
+    t,
+  ]);
+  usePublishChatFocus(chatFocus);
 
   const suggestions = useMemo(() => {
     if (!activeParty || planTables.length === 0) return [];

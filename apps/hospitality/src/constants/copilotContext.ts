@@ -8,7 +8,7 @@ import type {
 import { useLocation } from "react-router";
 import { useVenue } from "../contexts/VenueContext.js";
 import { useChatFocus } from "../hooks/useChatFocus.js";
-import { chatPageContext, chatSuggestionKeys } from "./chatPageContext.js";
+import { chatPageContext, chatSuggestionKeys, type ChatFocus } from "./chatPageContext.js";
 import { useTables } from "../hooks/useTables.js";
 import { formatCalendarDate, formatLocalTime, resolveTimeZone } from "../utils/format.js";
 
@@ -63,20 +63,90 @@ export function chatRequestContext(
     : { venueId: venue.id, ...withLocale };
 }
 
+const FOCUS_LABEL_KEYS = {
+  reservation: "chat.context.focus.reservation",
+  floorPlan: "chat.context.focus.floorPlan",
+  menu: "chat.context.focus.menu",
+  table: "chat.context.focus.table",
+  waitlistEntry: "chat.context.focus.waitlistEntry",
+} as const satisfies Record<ChatFocus["kind"], string>;
+
+const PAGE_CONTEXT_LABEL_KEYS = {
+  host: "chat.context.pages.host",
+  timeline: "layout.routes.timeline",
+  dashboard: "layout.routes.dashboard",
+  reservations: "layout.routes.reservations",
+  guests: "layout.routes.guests",
+  waitlist: "layout.routes.waitlist",
+  briefing: "layout.routes.briefing",
+  night: "layout.routes.night",
+  "floor-plans": "layout.routes.floorPlan",
+  availability: "layout.routes.availability",
+  menus: "layout.routes.menus",
+  "booking-widget": "layout.routes.bookingWidget",
+  settings: "layout.routes.settings",
+} as const;
+
+type PageContextKey = keyof typeof PAGE_CONTEXT_LABEL_KEYS;
+
+function isPageContextKey(value: string): value is PageContextKey {
+  return Object.hasOwn(PAGE_CONTEXT_LABEL_KEYS, value);
+}
+
+function wireFocus(
+  focus: ChatFocus | undefined
+): { kind: ChatFocus["kind"]; id: string } | undefined {
+  return focus ? { kind: focus.kind, id: focus.id } : undefined;
+}
+
+export interface ChatScreenContextResult {
+  readonly baseContext: Readonly<Record<string, string>>;
+  readonly contextLabel: string | undefined;
+  readonly screenContext: Readonly<Record<string, unknown>> | undefined;
+}
+
+/** Splits always-sent venue context from toggleable screen context + ContextChip label (#12944). */
+export function useChatScreenContext(): ChatScreenContextResult {
+  const { selectedVenue } = useVenue();
+  const { t, i18n } = useTranslation();
+  const { pathname, search } = useLocation();
+  const published = useChatFocus();
+
+  return useMemo(() => {
+    const baseContext = chatRequestContext(selectedVenue, i18n.language);
+    const pageCtx = chatPageContext(pathname, search);
+    const effectiveFocus = published ?? pageCtx.focus;
+    const wire = wireFocus(effectiveFocus);
+    const screenContext = pageCtx.page
+      ? {
+          page: pageCtx.page,
+          ...(wire ? { focus: wire } : {}),
+          ...(pageCtx.focusDate ? { focusDate: pageCtx.focusDate } : {}),
+        }
+      : undefined;
+
+    if (!pageCtx.page) {
+      return { baseContext, contextLabel: undefined, screenContext: undefined };
+    }
+
+    const pageTitle = isPageContextKey(pageCtx.page)
+      ? t(PAGE_CONTEXT_LABEL_KEYS[pageCtx.page])
+      : pageCtx.page;
+    const detail = effectiveFocus
+      ? (effectiveFocus.label ??
+        t(FOCUS_LABEL_KEYS[effectiveFocus.kind], { id: effectiveFocus.id }))
+      : pageCtx.focusDate;
+    const contextLabel = detail ? `${pageTitle} · ${detail}` : pageTitle;
+    return { baseContext, contextLabel, screenContext };
+  }, [selectedVenue, t, i18n.language, pathname, search, published]);
+}
+
 /** The venue fields plus the page the chat is open on and the record it shows (#7924). */
 export function useChatRequestContext(): Readonly<Record<string, unknown>> {
-  const { selectedVenue } = useVenue();
-  const { i18n } = useTranslation();
-  const { pathname, search } = useLocation();
-  // A record the page publishes (its live selection) wins over one named in the URL.
-  const published = useChatFocus();
+  const { baseContext, screenContext } = useChatScreenContext();
   return useMemo(
-    () => ({
-      ...chatRequestContext(selectedVenue, i18n.language),
-      ...chatPageContext(pathname, search),
-      ...(published ? { focus: published } : {}),
-    }),
-    [selectedVenue, i18n.language, pathname, search, published]
+    () => (screenContext ? { ...baseContext, ...screenContext } : baseContext),
+    [baseContext, screenContext]
   );
 }
 

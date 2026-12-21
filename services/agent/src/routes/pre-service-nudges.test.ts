@@ -111,7 +111,14 @@ describe("pre-service nudge routes", () => {
       expect(res.statusCode).toBe(200);
       expect(res.json().data).toEqual({
         serviceKey: "2026-12-19:v1",
-        nudges: [{ signal: "eighty_sixed_items", serviceKey: "2026-12-19:v1", count: 2 }],
+        nudges: [
+          {
+            signal: "eighty_sixed_items",
+            serviceKey: "2026-12-19:v1",
+            count: 2,
+            action: { kind: "open_menu_items", path: "/menus" },
+          },
+        ],
         suppressedSignals: [],
       });
       expect(ctx.repo.recordShown).toHaveBeenCalledWith("venue-1", "2026-12-19:v1", [
