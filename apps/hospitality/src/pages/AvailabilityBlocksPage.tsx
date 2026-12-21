@@ -154,6 +154,12 @@ export function AvailabilityBlocksPage() {
   const [skipDateInputs, setSkipDateInputs] = useState<Record<string, string>>({});
   const [callListRuleId, setCallListRuleId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [errorKind, setErrorKind] = useState<"conflict" | "refresh" | "save" | null>(null);
+
+  const clearError = () => {
+    setError(null);
+    setErrorKind(null);
+  };
 
   const v2 = configQuery.data ?? null;
   const sections = sectionsQuery.data ?? [];
@@ -172,7 +178,7 @@ export function AvailabilityBlocksPage() {
   const activePause = findActiveOnlinePauseBlock(liveBlocks, scope.today);
 
   const openNew = (preset?: Partial<BlockDraft>) => {
-    setError(null);
+    clearError();
     setConflictBlock(null);
     setImpact(null);
     setChoices({});
@@ -199,7 +205,7 @@ export function AvailabilityBlocksPage() {
   };
 
   const openEdit = (block: AvailabilityBlock) => {
-    setError(null);
+    clearError();
     setConflictBlock(null);
     setImpact(null);
     setChoices({});
@@ -231,7 +237,7 @@ export function AvailabilityBlocksPage() {
 
   const commitBlock = async (block: AvailabilityBlock, decisions: ClosureDecision[]) => {
     if (!scope.venueId || !v2) return;
-    setError(null);
+    clearError();
     try {
       await createClosure.mutateAsync({
         venueId: scope.venueId,
@@ -253,14 +259,16 @@ export function AvailabilityBlocksPage() {
         const otherId = conflict.blockIds.find((id) => id !== block.id);
         const found = liveBlocks.find((b) => b.id === otherId) ?? null;
         setConflictBlock(found);
+        setErrorKind(found ? "conflict" : "refresh");
         setError(
           found
-            ? describeV2Refusal(err, t("availabilityV2.common.loadError"))
+            ? describeV2Refusal(err, t("alertTitle.saveFailed"))
             : t("availabilityV2.common.conflictRefresh")
         );
         return;
       }
-      setError(describeV2Refusal(err, t("availabilityV2.common.loadError")));
+      setErrorKind("save");
+      setError(describeV2Refusal(err, t("alertTitle.saveFailed")));
     }
   };
 
@@ -274,11 +282,12 @@ export function AvailabilityBlocksPage() {
         localConflict.endsOn && localConflict.endsOn !== localConflict.startsOn
           ? `${localConflict.startsOn} – ${localConflict.endsOn}`
           : localConflict.startsOn;
+      setErrorKind("conflict");
       setError(t("availabilityV2.common.overlaps", { span }));
       return;
     }
     setConflictBlock(null);
-    setError(null);
+    clearError();
     if (!blocksAffectingReservations(candidate)) {
       await commitBlock(candidate, []);
       return;
@@ -300,14 +309,16 @@ export function AvailabilityBlocksPage() {
         const otherId = conflict.blockIds.find((id) => id !== candidate.id);
         const found = liveBlocks.find((b) => b.id === otherId) ?? null;
         setConflictBlock(found);
+        setErrorKind(found ? "conflict" : "refresh");
         setError(
           found
-            ? describeV2Refusal(err, t("availabilityV2.common.loadError"))
+            ? describeV2Refusal(err, t("alertTitle.saveFailed"))
             : t("availabilityV2.common.conflictRefresh")
         );
         return;
       }
-      setError(describeV2Refusal(err, t("availabilityV2.common.loadError")));
+      setErrorKind("save");
+      setError(describeV2Refusal(err, t("alertTitle.saveFailed")));
     }
   };
 
@@ -320,6 +331,7 @@ export function AvailabilityBlocksPage() {
   const handleToggleExcludedDate = async (block: AvailabilityBlock, date: string) => {
     if (!scope.venueId || !v2 || !date) return;
     const updated = toggleExcludedDate(block, date);
+    clearError();
     try {
       await saveConfig.mutateAsync({
         venueId: scope.venueId,
@@ -331,12 +343,25 @@ export function AvailabilityBlocksPage() {
       setSkipDateInputs((prev) => ({ ...prev, [block.id]: "" }));
       toast({ title: t("availabilityV2.blocks.saved"), variant: "success" });
     } catch (err) {
-      setError(describeV2Refusal(err, t("availabilityV2.common.loadError")));
+      setErrorKind("save");
+      setError(describeV2Refusal(err, t("alertTitle.saveFailed")));
+    }
+  };
+
+  const handleRetryRefunds = async (ruleId: string) => {
+    if (!scope.venueId) return;
+    clearError();
+    try {
+      await retryRefunds.mutateAsync({ venueId: scope.venueId, ruleId });
+    } catch (err) {
+      setErrorKind("save");
+      setError(describeV2Refusal(err, t("alertTitle.saveFailed")));
     }
   };
 
   const handleLiftBlock = async (block: AvailabilityBlock) => {
     if (!scope.venueId) return;
+    clearError();
     try {
       await reopenClosure.mutateAsync({
         venueId: scope.venueId,
@@ -346,7 +371,8 @@ export function AvailabilityBlocksPage() {
       });
       toast({ title: t("availabilityV2.blocks.saved"), variant: "success" });
     } catch (err) {
-      setError(describeV2Refusal(err, t("availabilityV2.common.loadError")));
+      setErrorKind("save");
+      setError(describeV2Refusal(err, t("alertTitle.saveFailed")));
     }
   };
 
@@ -455,7 +481,7 @@ export function AvailabilityBlocksPage() {
       )}
 
       {error && !draft && (
-        <Alert variant="error" title={t("availabilityV2.common.loadError")}>
+        <Alert variant="error" title={t("alertTitle.saveFailed")}>
           {error}
         </Alert>
       )}
@@ -548,12 +574,7 @@ export function AvailabilityBlocksPage() {
                       <Button
                         variant="secondary"
                         size="sm"
-                        onClick={() =>
-                          void retryRefunds.mutateAsync({
-                            venueId: scope.venueId!,
-                            ruleId: block.id,
-                          })
-                        }
+                        onClick={() => void handleRetryRefunds(block.id)}
                       >
                         {t("availabilityV2.common.retryRefunds")}
                       </Button>
@@ -617,9 +638,27 @@ export function AvailabilityBlocksPage() {
         >
           <Stack gap="md">
             {error && (
-              <Alert variant="error" title={t("availabilityV2.blocks.conflictTitle")}>
+              <Alert
+                variant="error"
+                title={
+                  errorKind === "conflict" || errorKind === "refresh"
+                    ? t("availabilityV2.blocks.conflictTitle")
+                    : t("alertTitle.saveFailed")
+                }
+              >
                 <Stack gap="sm">
                   <Text>{error}</Text>
+                  {errorKind === "refresh" && (
+                    <div className={styles.rowActions}>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => void configQuery.refetch()}
+                      >
+                        {t("errorPage.broken.action")}
+                      </Button>
+                    </div>
+                  )}
                   {conflictBlock && (
                     <div className={styles.rowActions}>
                       <Button variant="secondary" size="sm" onClick={() => openEdit(conflictBlock)}>
@@ -630,7 +669,7 @@ export function AvailabilityBlocksPage() {
                         size="sm"
                         onClick={() => {
                           setConflictBlock(null);
-                          setError(null);
+                          clearError();
                         }}
                       >
                         {t("availabilityV2.blocks.adjustWindow")}
