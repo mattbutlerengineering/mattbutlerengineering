@@ -138,6 +138,14 @@ describe("DatePicker typed dates (editable)", () => {
   }
 
   const field = () => screen.getByLabelText("Date") as HTMLInputElement;
+  const fillField = async (value: string) => {
+    await user.click(field());
+    await user.paste(value);
+  };
+  const submitField = async (value: string) => {
+    await fillField(value);
+    await user.keyboard("{Enter}");
+  };
   const problem = () => {
     const id = field().getAttribute("aria-describedby");
     return id ? document.getElementById(id) : null;
@@ -151,13 +159,13 @@ describe("DatePicker typed dates (editable)", () => {
   it("takes a typed date and reads it back formatted", async () => {
     const onChange = vi.fn();
     render(<DatePicker label="Date" locale="en-US" editable value={null} onChange={onChange} />);
-    await user.type(field(), "6/20/2024{Enter}");
+    await submitField("6/20/2024");
     expect(onChange).toHaveBeenCalledWith("2024-06-20");
   });
 
   it("shows the typed date in the field's own format once committed", async () => {
     render(<Controlled />);
-    await user.type(field(), "6/20/2024");
+    await fillField("6/20/2024");
     await user.tab();
     expect(field().value).toBe("Jun 20, 2024");
     expect(field()).not.toHaveAttribute("aria-invalid", "true");
@@ -176,7 +184,7 @@ describe("DatePicker typed dates (editable)", () => {
         max="2024-06-30"
       />
     );
-    await user.type(field(), "Jul 4, 2024{Enter}");
+    await submitField("Jul 4, 2024");
 
     expect(onChange).not.toHaveBeenCalledWith("2024-07-04");
     expect(field()).toHaveAttribute("aria-invalid", "true");
@@ -186,20 +194,20 @@ describe("DatePicker typed dates (editable)", () => {
 
   it("rejects a date before min with a problem", async () => {
     render(<Controlled min="2024-06-01" />);
-    await user.type(field(), "5/31/2024{Enter}");
+    await submitField("5/31/2024");
     expect(field()).toHaveAttribute("aria-invalid", "true");
     expect(problem()).toHaveTextContent("Enter a date on or after Jun 1, 2024");
   });
 
   it("rejects a date the isDateDisabled predicate refuses", async () => {
     render(<Controlled isDateDisabled={(iso) => iso === "2024-06-20"} />);
-    await user.type(field(), "6/20/2024{Enter}");
+    await submitField("6/20/2024");
     expect(problem()).toHaveTextContent("That date is not available");
   });
 
   it("rejects text that is not a date, without throwing", async () => {
     render(<Controlled />);
-    await user.type(field(), "<script>{Enter}");
+    await submitField("<script>");
     expect(field()).toHaveAttribute("aria-invalid", "true");
     expect(problem()).toHaveTextContent("Enter a date");
   });
@@ -210,13 +218,13 @@ describe("DatePicker typed dates (editable)", () => {
       <DatePicker label="Date" locale="en-US" editable value="2024-06-10" onChange={onChange} />
     );
     await user.clear(field());
-    await user.type(field(), "nope{Enter}");
+    await submitField("nope");
     expect(onChange).toHaveBeenLastCalledWith(null);
   });
 
   it("clears the problem as soon as the text is edited", async () => {
     render(<Controlled />);
-    await user.type(field(), "nope{Enter}");
+    await submitField("nope");
     expect(field()).toHaveAttribute("aria-invalid", "true");
     await user.type(field(), "x");
     expect(field()).not.toHaveAttribute("aria-invalid", "true");
@@ -256,7 +264,7 @@ describe("DatePicker typed dates (editable)", () => {
   it("a day picked in the calendar replaces rejected text and its problem", async () => {
     render(<Controlled value="2024-06-10" />);
     await user.clear(field());
-    await user.type(field(), "nope{Enter}");
+    await submitField("nope");
     await user.keyboard("{ArrowDown}");
     const today = document.body.querySelector<HTMLElement>('[aria-current="date"]');
     if (!today) throw new Error("No current day");
@@ -269,7 +277,7 @@ describe("DatePicker typed dates (editable)", () => {
   it("ArrowDown reads the typed text first, so the calendar opens on the typed date", async () => {
     render(<Controlled value="2024-06-10" />);
     await user.clear(field());
-    await user.type(field(), "Dec 26, 2031");
+    await fillField("Dec 26, 2031");
     await user.keyboard("{ArrowDown}");
 
     expect(screen.getByRole("grid")).toHaveAccessibleName("December 2031");
@@ -280,7 +288,7 @@ describe("DatePicker typed dates (editable)", () => {
   it("ArrowDown on refused text opens the calendar and shows the problem", async () => {
     render(<Controlled value="2024-06-10" />);
     await user.clear(field());
-    await user.type(field(), "nope");
+    await fillField("nope");
     await user.keyboard("{ArrowDown}");
 
     expect(screen.getByRole("grid")).toBeInTheDocument();

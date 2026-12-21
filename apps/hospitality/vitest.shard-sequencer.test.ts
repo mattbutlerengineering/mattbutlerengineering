@@ -2,14 +2,50 @@ import { describe, expect, it } from "vitest";
 import type { TestSpecification } from "vitest/node";
 import {
   BalancedShardSequencer,
+  estimateTestWeight,
   selectBalancedShard,
-  shardWeight,
   type WeightedShardItem,
 } from "./vitest.shard-sequencer.js";
 
-function item(id: string, project: string, bytes: number): WeightedShardItem<string> {
-  return { item: `${project}:${id}`, id, project, bytes };
+function item(id: string, project: string, weight: number): WeightedShardItem<string> {
+  return { item: `${project}:${id}`, id, project, weight };
 }
+
+describe("estimateTestWeight", () => {
+  it("weights DOM projects above node projects for equal source", () => {
+    const src = `it("renders", () => { render(<App />); });`;
+    expect(estimateTestWeight("dom", src)).toBeGreaterThan(estimateTestWeight("node", src));
+    expect(estimateTestWeight("dom-default-pool", src)).toBeGreaterThan(
+      estimateTestWeight("node", src)
+    );
+    expect(estimateTestWeight("node", "")).toBeGreaterThanOrEqual(1);
+  });
+
+  it("ranks compact ESLint and axe suites above large fixture-only files", () => {
+    const largeFixtureOnly = `const data = "${"x".repeat(50_000)}";\nit("checks", () => {});`;
+    const eslintSuite = `const eslint = new ESLint({});\nit("lints", async () => {});`;
+    const axeSuite = `it("a11y", async () => { render(<Page />); expect(await axe(el)).toHaveNoViolations(); });`;
+
+    expect(estimateTestWeight("node", eslintSuite)).toBeGreaterThan(
+      estimateTestWeight("dom", largeFixtureOnly)
+    );
+    expect(estimateTestWeight("dom", axeSuite)).toBeGreaterThan(
+      estimateTestWeight("dom", largeFixtureOnly)
+    );
+  });
+
+  it("scales with test cases, renders, and user interactions", () => {
+    const simple = `it("a", () => { render(<A />); });`;
+    const interactive = [
+      `it("a", async () => { render(<A />); await user.click(btn); await waitFor(() => {}); });`,
+      `it("b", async () => { render(<A />); fireEvent.click(btn); await findByText("ok"); });`,
+    ].join("\n");
+
+    expect(estimateTestWeight("dom", interactive)).toBeGreaterThan(
+      estimateTestWeight("dom", simple)
+    );
+  });
+});
 
 describe("selectBalancedShard", () => {
   it("forms an exact pairwise-disjoint partition across all shards", () => {
@@ -55,10 +91,10 @@ describe("selectBalancedShard", () => {
     const weightOf = (shard: string[]) =>
       shard.reduce((acc, key) => {
         const found = items.find((entry) => entry.item === key)!;
-        return acc + shardWeight(found.project, found.bytes);
+        return acc + found.weight;
       }, 0);
 
-    expect(Math.abs(weightOf(shard1) - weightOf(shard2))).toBeLessThanOrEqual(40_000);
+    expect(Math.abs(weightOf(shard1) - weightOf(shard2))).toBeLessThanOrEqual(10_000);
   });
 
   it("is deterministic regardless of input discovery order", () => {
@@ -66,7 +102,7 @@ describe("selectBalancedShard", () => {
       item("c.test.tsx", "dom", 10_000),
       item("a.test.tsx", "dom", 10_000),
       item("b.test.tsx", "dom", 10_000),
-      item("d.test.ts", "node", 40_000),
+      item("d.test.ts", "node", 10_000),
     ];
 
     const forward = selectBalancedShard(items, 1, 2);
@@ -75,10 +111,10 @@ describe("selectBalancedShard", () => {
     expect(forward).toEqual(reversed);
   });
 
-  it("weights DOM projects above node projects for equal file size", () => {
-    expect(shardWeight("dom", 1000)).toBeGreaterThan(shardWeight("node", 1000));
-    expect(shardWeight("dom-default-pool", 1000)).toBeGreaterThan(shardWeight("node", 1000));
-    expect(shardWeight("node", 0)).toBeGreaterThanOrEqual(1);
+  it("breaks ties by project name when weight and id match", () => {
+    const items = [item("same.test.ts", "node", 100), item("same.test.ts", "dom", 100)];
+    expect(selectBalancedShard(items, 1, 2)).toEqual(["dom:same.test.ts"]);
+    expect(selectBalancedShard(items, 2, 2)).toEqual(["node:same.test.ts"]);
   });
 });
 
@@ -101,8 +137,8 @@ describe("BalancedShardSequencer", () => {
   it("partitions real and missing file paths cleanly across shards", async () => {
     const root = import.meta.dirname;
     const specs = [
-      makeSpec(`${root}/vitest.shard-sequencer.ts`, "node"),
-      makeSpec(`${root}/vitest.config.ts`, "dom"),
+      makeSpec(`${root}/playwright-rules.test.ts`, "node"),
+      makeSpec(`${root}/vitest.shard-sequencer.test.ts`, "node"),
       makeSpec(`${root}/nonexistent-a.test.tsx`, "dom"),
       makeSpec(`${root}/nonexistent-b.test.ts`, "node"),
     ];

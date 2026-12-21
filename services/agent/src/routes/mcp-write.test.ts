@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeAll, afterAll, beforeEach, afterEach } from "vitest";
 import Fastify, { type FastifyInstance } from "fastify";
 import rateLimit from "@fastify/rate-limit";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -73,9 +73,7 @@ describe("MCP write tools (#9781)", () => {
   let built: { token: string; headers: Record<string, string> | undefined }[];
   let url: string;
 
-  beforeEach(async () => {
-    api = createMockApi();
-    built = [];
+  beforeAll(async () => {
     const factory: McpApiFactory = (token, headers) => {
       built.push({ token, headers });
       if (new Set([READER]).has(token)) {
@@ -97,9 +95,17 @@ describe("MCP write tools (#9781)", () => {
     url = `http://127.0.0.1:${typeof address === "object" && address ? address.port : 0}/api/gen/mcp`;
   });
 
-  afterEach(async () => {
-    vi.useRealTimers();
+  afterAll(async () => {
     await app.close();
+  });
+
+  beforeEach(() => {
+    api = createMockApi();
+    built = [];
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   async function connect(token: string): Promise<Client> {

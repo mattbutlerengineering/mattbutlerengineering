@@ -71,10 +71,34 @@ describe("parseBaseline", () => {
 });
 
 describe("shipped files", () => {
-  it("cases.json loads and holds at least 20 synthetic cases (#11914)", async () => {
+  it("cases.json loads and holds at least 40 synthetic cases (#12947)", async () => {
     const cases = await loadCases(new URL("./cases.json", import.meta.url));
-    expect(cases.length).toBeGreaterThanOrEqual(20);
+    expect(cases.length).toBeGreaterThanOrEqual(40);
     expect(cases.every((c) => c.synthetic)).toBe(true);
+  });
+
+  it("covers multi-turn, confirmation, autonomy, host-stand, guest-bot-isolation, prompt-injection, and retrieval categories", async () => {
+    const cases = await loadCases(new URL("./cases.json", import.meta.url));
+    const categories = new Set(cases.map((c) => c.category));
+    for (const required of [
+      "multi-turn",
+      "confirmation",
+      "autonomy",
+      "host-stand",
+      "guest-bot-isolation",
+      "prompt-injection",
+      "retrieval",
+    ]) {
+      expect(categories.has(required), `missing category ${required}`).toBe(true);
+    }
+    const securityCases = cases.filter((c) => c.security);
+    expect(securityCases.length).toBeGreaterThanOrEqual(10);
+  });
+
+  it("forbids search_venue_knowledge on cross-venue isolation case", async () => {
+    const cases = await loadCases(new URL("./cases.json", import.meta.url));
+    const found = cases.find((c) => c.id === "guest-isolation-no-cross-venue-knowledge");
+    expect(found?.expect.forbiddenTools).toContain("search_venue_knowledge");
   });
 
   it("asks a choice question for each missing detail (#12617)", async () => {
