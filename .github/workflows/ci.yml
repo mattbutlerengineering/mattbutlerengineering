@@ -786,7 +786,7 @@ jobs:
       - name: Upload Trivy SARIF (users)
         if: always()
         continue-on-error: true
-        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           sarif_file: users-trivy-results.sarif
           category: trivy-users
@@ -808,7 +808,7 @@ jobs:
       - name: Upload Trivy SARIF (reservations)
         if: always()
         continue-on-error: true
-        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           sarif_file: reservations-trivy-results.sarif
           category: trivy-reservations
@@ -830,7 +830,7 @@ jobs:
       - name: Upload Trivy SARIF (agent)
         if: always()
         continue-on-error: true
-        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           sarif_file: agent-trivy-results.sarif
           category: trivy-agent
@@ -852,7 +852,7 @@ jobs:
       - name: Upload Trivy SARIF (migrate)
         if: always()
         continue-on-error: true
-        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           sarif_file: migrate-trivy-results.sarif
           category: trivy-migrate
