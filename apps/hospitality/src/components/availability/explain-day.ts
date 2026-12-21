@@ -48,14 +48,14 @@ export const destinationOf = (reason: TraceReason): ExplainDestination => DESTIN
 /** Where the deciding rule is edited; `service` and `date` aim the screen at this time. */
 export function destinationPath(
   destination: ExplainDestination,
-  time: Pick<TracedTime, "serviceId">,
+  _time: Pick<TracedTime, "serviceId">,
   date: string
 ): string {
   switch (destination) {
     case "closures":
-      return availabilityPath({ view: "closures" });
+      return availabilityPath({ view: "blocks" });
     case "regularHours":
-      return availabilityPath({ view: "hours", service: time.serviceId });
+      return availabilityPath({ view: "schedules" });
     case "bookingRules":
       return availabilityPath({ view: "bookingRules" });
     case "calendar":

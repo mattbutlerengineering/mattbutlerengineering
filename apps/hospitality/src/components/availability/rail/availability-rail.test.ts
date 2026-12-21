@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import type { AvailabilityConfig } from "@mbe/types";
 import { fixtureConfig } from "../resolved-day-fixtures.js";
 import { availabilityPath } from "../availability-address.js";
 import { buildAvailabilityRail, selectedRailId, type RailNode } from "./availability-rail.js";
@@ -39,47 +38,14 @@ describe("buildAvailabilityRail", () => {
     expect(rail().map((g) => g.id)).toEqual(["top", "open", "sit", "views"]);
   });
 
-  it("lists every rule in the order it wins, each at its own address", () => {
+  it("lists the three ADR-041 concepts plus booking rules at their canonical addresses", () => {
     const open = rail().find((g) => g.id === "open")!;
     expect(open.nodes.map((n) => [n.id, n.to])).toEqual([
-      ["hours", availabilityPath({ view: "hours" })],
-      ["seasonal", availabilityPath({ view: "seasonal" })],
-      ["specialDates", availabilityPath({ view: "specialDates" })],
-      ["closures", availabilityPath({ view: "closures" })],
+      ["schedules", availabilityPath({ view: "schedules" })],
+      ["exceptions", availabilityPath({ view: "exceptions" })],
+      ["blocks", availabilityPath({ view: "blocks" })],
       ["bookingRules", availabilityPath({ view: "bookingRules" })],
     ]);
-  });
-
-  it("puts each regular-week service under Regular hours, linked to that service", () => {
-    const config = fixtureConfig();
-    const hours = find(all(rail({ config })), "hours")!;
-    const regular = config.schedules.find((s) => s.isRegular && !s.archivedAt)!;
-    const serviceIds = config.scheduleServices
-      .filter((s) => s.scheduleId === regular.id)
-      .map((s) => s.venueServiceId);
-    expect(hours.children?.map((c) => c.to)).toEqual(
-      serviceIds.map((service) => availabilityPath({ view: "hours", service }))
-    );
-    expect(hours.children?.every((c) => "text" in c.label && c.label.text.length > 0)).toBe(true);
-  });
-
-  it("lists no per-entry children under Seasonal hours (each opened the same list)", () => {
-    const base = fixtureConfig();
-    const config: AvailabilityConfig = {
-      ...base,
-      schedules: [
-        ...base.schedules,
-        {
-          ...base.schedules[0]!,
-          id: "s-summer",
-          name: "Summer",
-          isRegular: false,
-          kind: "alternate",
-        },
-      ],
-    };
-    const seasonal = find(all(rail({ config })), "seasonal")!;
-    expect(seasonal.children ?? []).toEqual([]);
   });
 
   it("lists each floor plan under Where guests sit", () => {
@@ -90,20 +56,18 @@ describe("buildAvailabilityRail", () => {
     ]);
   });
 
-  it("still shows the rules while the config or floor plans load, with no children yet", () => {
+  it("still shows the rules while the config or floor plans load", () => {
     const groups = rail({ config: null, floorPlans: null });
-    expect(find(all(groups), "hours")?.children ?? []).toEqual([]);
+    expect(find(all(groups), "schedules")).toBeDefined();
     expect(groups.find((g) => g.id === "sit")?.nodes).toEqual([]);
   });
 
   it("leaves out for a Host the editors a Host is sent away from", () => {
     const hostIds = ids(all(rail({ isManager: false })));
-    expect(hostIds).not.toContain("hours");
-    expect(hostIds).not.toContain("seasonal");
-    // The floor plan editor is Manager-only too (until S3 gives a Host a plan to view).
+    expect(hostIds).not.toContain("schedules");
     expect(hostIds.some((id) => id.startsWith("floorPlan:"))).toBe(false);
     expect(hostIds).toEqual(
-      expect.arrayContaining(["overview", "closures", "calendar", "history", "help"])
+      expect.arrayContaining(["overview", "exceptions", "blocks", "calendar", "history", "help"])
     );
   });
 
@@ -143,19 +107,16 @@ describe("selectedRailId", () => {
     expect(selectedRailId(groups, { pathname: "/availability", search: "" })).toBe("overview");
   });
 
-  it("selects a rule on its own path, ignoring a dialog in the query", () => {
-    expect(
-      selectedRailId(groups, { pathname: "/availability/closures", search: "?close=tonight" })
-    ).toBe("closures");
-  });
-
-  it("selects the service a regular-hours address names over Regular hours itself", () => {
-    const service = fixtureConfig().scheduleServices[0]!.venueServiceId;
-    const [pathname, query] = availabilityPath({ view: "hours", service }).split("?");
-    expect(selectedRailId(groups, { pathname: pathname!, search: `?${query}` })).toBe(
-      `service:${service}`
+  it("selects each ADR-041 concept on its own path", () => {
+    expect(selectedRailId(groups, { pathname: "/availability/schedules", search: "" })).toBe(
+      "schedules"
     );
-    expect(selectedRailId(groups, { pathname: "/availability/hours", search: "" })).toBe("hours");
+    expect(selectedRailId(groups, { pathname: "/availability/exceptions", search: "" })).toBe(
+      "exceptions"
+    );
+    expect(
+      selectedRailId(groups, { pathname: "/availability/blocks", search: "?close=tonight" })
+    ).toBe("blocks");
   });
 
   it("matches a trailing slash and any case, as the router does", () => {
@@ -166,32 +127,5 @@ describe("selectedRailId", () => {
 
   it("selects nothing on an address the rail does not list", () => {
     expect(selectedRailId(groups, { pathname: "/availability/nope", search: "" })).toBeNull();
-  });
-
-  describe("on today's tabbed page", () => {
-    const at = (search: string) =>
-      selectedRailId(groups, { pathname: "/availability/calendar", search });
-
-    it("selects the node whose job the open layer does", () => {
-      expect(at("?tab=calendar")).toBe("calendar");
-      expect(at("?tab=special")).toBe("specialDates");
-      // The Schedules layer edits the weekly hours, regular and seasonal alike.
-      expect(at("?tab=schedules")).toBe("hours");
-    });
-
-    it("never selects a seasonal schedule, which has no address of its own yet", () => {
-      const base = fixtureConfig();
-      const config: AvailabilityConfig = {
-        ...base,
-        schedules: [
-          ...base.schedules,
-          { ...base.schedules[0]!, id: "s-a", name: "A", isRegular: false, kind: "alternate" },
-        ],
-      };
-      const withSeasonal = rail({ config });
-      expect(selectedRailId(withSeasonal, { pathname: "/availability/seasonal", search: "" })).toBe(
-        "seasonal"
-      );
-    });
   });
 });

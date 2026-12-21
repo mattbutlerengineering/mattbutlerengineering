@@ -7,6 +7,7 @@ import {
 } from "./useAvailability.js";
 
 const INVALIDATE = [
+  "availabilityConfigV2",
   AVAILABILITY_CONFIG_QUERY_KEY,
   AVAILABILITY_DAYS_QUERY_KEY,
   AVAILABILITY_DAY_TRACE_QUERY_KEY,

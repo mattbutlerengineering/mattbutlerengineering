@@ -94,6 +94,9 @@ export const ROUTE_LABEL_KEYS = {
   // The children of `availability`. A key with a slash names a segment under that parent, where
   // the segment alone does not say what the page is; `*` stands for an id.
   "availability/hours": "availabilityHub.routes.regularHours",
+  "availability/schedules": "availabilityV2.routes.schedules",
+  "availability/exceptions": "availabilityV2.routes.exceptions",
+  "availability/blocks": "availabilityV2.routes.blocks",
   seasonal: "availabilityHub.routes.seasonalHours",
   "seasonal/new": "availabilityHub.routes.seasonalNew",
   "seasonal/compare": "availabilityHub.routes.seasonalCompare",

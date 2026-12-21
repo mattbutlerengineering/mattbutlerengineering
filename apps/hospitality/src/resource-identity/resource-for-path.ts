@@ -37,6 +37,9 @@ const ROUTES: readonly (readonly [string, Resolver])[] = [
   ["/booking-widget", "bookingWidget"],
   ["/floor-plans", "floorPlan"],
   [viewPath({ view: "hub" }), "availability"],
+  [viewPath({ view: "schedules" }), "regularHours"],
+  [viewPath({ view: "exceptions" }), "specialDate"],
+  [viewPath({ view: "blocks" }), "closure"],
   [viewPath({ view: "hours" }), hoursResource],
   [viewPath({ view: "seasonal" }), "seasonalHours"],
   [viewPath({ view: "specialDates" }), "specialDate"],
@@ -84,7 +87,7 @@ export const NEUTRAL_ROUTES: readonly string[] = [
  */
 const AVAILABILITY_PAGES: readonly RegExp[] = [
   /^$/,
-  /^(booking-rules|history|calendar|hours|seasonal|floor-plans|special-dates|closures|explain|map)$/,
+  /^(booking-rules|history|calendar|schedules|exceptions|blocks|hours|seasonal|floor-plans|special-dates|closures|explain|map)$/,
   /^(seasonal|floor-plans)\/[^/]+$/,
   /^explain\/walk$/,
 ];

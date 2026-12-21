@@ -20,13 +20,16 @@ import {
 const MOUNTED: readonly string[] = [
   "/availability",
   "/availability/booking-rules",
+  "/availability/blocks",
   "/availability/calendar",
   "/availability/closures",
+  "/availability/exceptions",
   "/availability/floor-plans",
   "/availability/floor-plans/fp-1",
   "/availability/floor-plans/a%20b%2Fc",
   "/availability/history",
   "/availability/hours",
+  "/availability/schedules",
   "/availability/seasonal",
   "/availability/seasonal/compare",
   "/availability/seasonal/new",
@@ -40,6 +43,9 @@ describe("availabilityPath", () => {
   // is not built yet and resolves to today's page.
   const cases: readonly (readonly [AvailabilityTarget, string])[] = [
     [{ view: "hub" }, "/availability"],
+    [{ view: "schedules" }, "/availability/schedules"],
+    [{ view: "exceptions" }, "/availability/exceptions"],
+    [{ view: "blocks" }, "/availability/blocks"],
     [{ view: "hours" }, "/availability/hours"],
     [{ view: "hours", service: "svc-dinner" }, "/availability/hours?service=svc-dinner"],
     [{ view: "seasonal" }, "/availability/seasonal"],
@@ -77,14 +83,17 @@ describe("availabilityPath", () => {
     const views = new Set(cases.map(([target]) => target.view));
     expect([...views].sort()).toEqual(
       [
+        "blocks",
         "bookingRules",
         "calendar",
         "closures",
+        "exceptions",
         "floorPlans",
         "history",
         "hours",
         "hub",
         "map",
+        "schedules",
         "seasonal",
         "specialDates",
       ].sort()

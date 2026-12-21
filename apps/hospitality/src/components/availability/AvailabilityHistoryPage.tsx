@@ -74,8 +74,9 @@ function EntryRow({ entry, mine, canRevert, reverting, onRevert, onOpenDay }: En
           when,
         })}
       </Text>
-      {(entry.notifiedGuests || entry.revertedById) && (
+      {(entry.notifiedGuests || entry.revertedById || entry.inverseVersion === 1) && (
         <div className={styles.tags}>
+          {entry.inverseVersion === 1 && <Tag>{t("availability.history.preFoldReadOnly")}</Tag>}
           {entry.notifiedGuests && <Tag>{t("availability.history.guestsTold")}</Tag>}
           {entry.revertedById && <Tag>{t("availability.history.undone")}</Tag>}
         </div>
@@ -90,7 +91,7 @@ function EntryRow({ entry, mine, canRevert, reverting, onRevert, onOpenDay }: En
             {t("availability.history.viewDay")}
           </Button>
         )}
-        {canRevert && entry.revertible && (
+        {canRevert && entry.revertible && entry.inverseVersion !== 1 && (
           <Button
             variant="secondary"
             size="sm"

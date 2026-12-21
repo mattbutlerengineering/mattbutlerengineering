@@ -1,0 +1,119 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rialto-space-lg);
+  padding: var(--rialto-space-lg);
+  max-width: 72rem;
+}
+
+.headerActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--rialto-space-sm);
+  align-items: center;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rialto-space-md);
+}
+
+.matrixScroll {
+  overflow-x: auto;
+  border: 1px solid var(--rialto-border);
+  border-radius: var(--rialto-radius-md);
+  background: var(--rialto-surface);
+}
+
+.matrix {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 44rem;
+}
+
+.matrix th,
+.matrix td {
+  padding: var(--rialto-space-sm);
+  border-bottom: 1px solid var(--rialto-border);
+  border-right: 1px solid var(--rialto-border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.matrix th {
+  font-weight: var(--rialto-font-semibold);
+  color: var(--rialto-text-secondary);
+  background: var(--rialto-surface-subtle);
+}
+
+.dayCell {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rialto-space-xs);
+}
+
+.cardList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rialto-space-sm);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.card {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--rialto-space-md);
+  padding: var(--rialto-space-md);
+  border: 1px solid var(--rialto-border);
+  border-radius: var(--rialto-radius-md);
+  background: var(--rialto-surface);
+}
+
+.cardMeta {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rialto-space-xs);
+}
+
+.rowActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--rialto-space-xs);
+  align-items: center;
+}
+
+.formGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: var(--rialto-space-sm);
+}
+
+.weekdayChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--rialto-space-xs);
+}
+
+.tableGrid {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rialto-space-sm);
+}
+
+.drawerFooter {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--rialto-space-sm);
+}
+
+.tagRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--rialto-space-xs);
+  align-items: center;
+}

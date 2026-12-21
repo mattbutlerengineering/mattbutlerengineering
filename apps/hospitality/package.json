@@ -32,9 +32,9 @@
       "limit": "500 kB"
     },
     {
-      "name": "Hospitality Startup Runtime (host brand, locales, i18n runtime and the en-US catalog; split out of index-*.js at #12469, preloaded with it; the old query-* chunk folded into index-* in the same reshuffle; 51.2 kB measured locally, limit 53 kB; raised to 54 kB with deposit policy copy, #12877 slot-alert notify & claim i18n keys, and #12879 NightSummary attribution and LapsingGuests auto win-back i18n keys; raised to 54.5 kB with #12870 SetupIntent card-on-file & PaymentElement i18n keys; raised to 55.5 kB after merging Big Table v2 event/proposal lifecycle copy at #12878; raised to 56 kB with #10483 floorPlan.combinations.* i18n keys; raised to 56.5 kB after #12940 and #12946 i18n keys pushed CI to 56.02 kB, +21 B over 56 kB, #12960)",
+      "name": "Hospitality Startup Runtime (host brand, locales, i18n runtime and the en-US catalog; split out of index-*.js at #12469, preloaded with it; the old query-* chunk folded into index-* in the same reshuffle; 51.2 kB measured locally, limit 53 kB; raised to 54 kB with deposit policy copy, #12877 slot-alert notify & claim i18n keys, and #12879 NightSummary attribution and LapsingGuests auto win-back i18n keys; raised to 54.5 kB with #12870 SetupIntent card-on-file & PaymentElement i18n keys; raised to 55.5 kB after merging Big Table v2 event/proposal lifecycle copy at #12878; raised to 56 kB with #10483 floorPlan.combinations.* i18n keys; raised to 56.5 kB after #12940 and #12946 i18n keys pushed CI to 56.02 kB, +21 B over 56 kB, #12960); raised to 57.6 kB for ADR-041 #12840 availabilityV2.* and preFoldReadOnly i18n keys (57.21 kB measured)",
       "path": "dist/assets/runtime-*.js",
-      "limit": "56.5 kB"
+      "limit": "57.6 kB"
     },
     {
       "name": "Hospitality App (CSS)",
@@ -112,34 +112,19 @@
       "limit": "8.6 kB"
     },
     {
-      "name": "Schedule form parts (shared by the availability drawers, day editor and quick setup)",
-      "path": "dist/assets/ScheduleFormParts-*.js",
-      "limit": "3 kB"
-    },
-    {
       "name": "Close Dialog + Call list (shared by the availability page and the timeline's Tonight panel; rollup named the chunk for CallListDialog until #8538 and now names it for tonight-state; +0.7 kB for the holiday calendar behind 'Closed for Thanksgiving'; +2.5 kB for Close on several dates: a closure per date, the per-date impact and the date list; +1 kB at #8528 for the Tonight/Tomorrow/holiday chips and the opening-to-close Starting-at list, 14.19 kB measured; +0.5 kB at #8538 for tonight-state, which the header Today line now shares with this chunk, 14.73 kB measured; +0.4 kB at #8689 for the date-first Close dialog: the incomplete-label text, the What summary line, the end-date and holiday fields, the note disclosure and the post-save focus, 15.1 kB measured; 15.2 kB (15,196 B) measured once availability-hub C2.3, #8803, and E4.1, #8806, moved the chunk's imports, the conflict-problem parser splitting into its own chunk, without adding Close dialog code: the brotlied size moves by tens of bytes with chunk hashes, so the limit has 0.2 kB of room; the hub (H1.6, PR 8810) moved the Today line and holiday decisions into their own budgeted chunk, so rollup names this one for CallListDialog again, 13.83 kB measured; 13.86 kB (13,859 B) at availability-hub C2.5; at C2.4 the Availability layout loads the Close dialog with its own lazy import, so rollup names the chunk for CloseDialog and the Call list (1,000 B) goes to a chunk of its own below the coverage floor: 13.45 kB (13,447 B) measured, then 13.43 kB re-measured at #8761, limit unchanged)",
       "path": "dist/assets/CloseDialog-*.js",
       "limit": "14 kB"
     },
     {
-      "name": "Availability hub page (lazy chunk: the hub's rows, date check and wording, availability-hub H1.6; 5.98 kB measured; +0.45 kB at the H1.6 review for service closures and every closed band in the date check, the tonight online stop as the pause, and the pause and past-midnight wording, 6.43 kB measured; 6.53 kB (6,533 B) on main once #8820 kept last night's tonight changes in row 4; +0.13 kB at availability-hub C2.5 for the booking rules drawer route over the hub (its drawer slot, the empty-venue redirect held while it is open, and row 5's focus once it closes), 6.66 kB (6,661 B) measured; +0.23 kB at availability-hub C2.4 for the Close or pause menu beside the title (its two items, the frame it waits for the menu to close, and the title row's aside), 6.89 kB (6,892 B) measured)",
+      "name": "Availability hub page (lazy chunk: the hub's rows, date check and wording, availability-hub H1.6; 5.98 kB measured; +0.45 kB at the H1.6 review for service closures and every closed band in the date check, the tonight online stop as the pause, and the pause and past-midnight wording, 6.43 kB measured; 6.53 kB (6,533 B) on main once #8820 kept last night's tonight changes in row 4; +0.13 kB at availability-hub C2.5 for the booking rules drawer route over the hub (its drawer slot, the empty-venue redirect held while it is open, and row 5's focus once it closes), 6.66 kB (6,661 B) measured; +0.23 kB at availability-hub C2.4 for the Close or pause menu beside the title (its two items, the frame it waits for the menu to close, and the title row's aside), 6.89 kB (6,892 B) measured); raised to 9 kB at #12840 after absorbing hub-closures-text once legacy routes were replaced (8.51 kB measured)",
       "path": "dist/assets/AvailabilityHubPage-*.js",
-      "limit": "7.1 kB"
+      "limit": "9 kB"
     },
     {
       "name": "Regular week line (lazy chunk shared by the Special dates page and the old Availability page, #9944 S2c; 2.54 kB brotlied measured)",
       "path": "dist/assets/regular-week-line-*.js",
       "limit": "2.9 kB"
-    },
-    {
-      "name": "Special dates page (lazy chunk: the dates list and its editors, #9944 S2c; the old shared Special dates tab chunk folded into it once the Availability page stopped importing the tab, #9944 S6a; 9.38 kB (9,384 B) measured; 10.11 kB (10,110 B) with Fill with chat on the add sheet, #10860)",
-      "path": "dist/assets/AvailabilitySpecialDatesPage-*.js",
-      "limit": "10.4 kB"
-    },
-    {
-      "name": "Closures and pauses page (lazy chunk: the grouped list, its row and outcome lines, and the Edit, Reopen, Resume, Restore and Retry wiring, availability-hub L3.2; 3.9 kB (3,904 B) measured)",
-      "path": "dist/assets/AvailabilityClosuresPage-*.js",
-      "limit": "4.5 kB"
     },
     {
       "name": "Explain this day page (lazy chunk: the controls, the per-service time list and the reason copy built from the slot trace, #10047; 2.63 kB measured)",
@@ -162,9 +147,9 @@
       "limit": "110 kB"
     },
     {
-      "name": "Day drawer (a chunk of its own once the Calendar page and Explain this day both load it, #10047; 13.85 kB measured: code that was inside the Calendar page's chunk, not new weight)",
+      "name": "Day drawer (a chunk of its own once the Calendar page and Explain this day both load it, #10047; 13.85 kB measured: code that was inside the Calendar page's chunk, not new weight); raised to 21 kB at #12840 after absorbing shared legacy schedule/holiday helpers (20.38 kB measured)",
       "path": "dist/assets/AvailabilityDayDrawer-*.js",
-      "limit": "14.8 kB"
+      "limit": "21 kB"
     },
     {
       "name": "How availability works guide (lazy chunk: the page, its section lists and the worked-example data the page and its test share, #10034; 2.63 kB measured)",
@@ -177,64 +162,14 @@
       "limit": "5 kB"
     },
     {
-      "name": "Hub closures wording (hub-closures-text, shared by the hub's row 4 and the Closures page, availability-hub L3.2; 2.31 kB (2,305 B) measured)",
-      "path": "dist/assets/hub-closures-text-*.js",
-      "limit": "2.5 kB"
-    },
-    {
       "name": "Closure actions (useClosureActions with the Reopen dialog, shared by the day drawer, the hub's Resume, the Closures page and Special dates, #11387; the SeriesEditDialog and rule-subjects chunks, 3.5 kB and 2.55 kB, folded into it; 5.78 kB (5,781 B) brotlied measured)",
       "path": "dist/assets/closure-actions-*.js",
       "limit": "6.2 kB"
     },
     {
-      "name": "Regular hours page (lazy chunk: the Starting field, the form's frame and first setup, availability-hub E4.4; 3.34 kB (3,340 B) measured)",
-      "path": "dist/assets/AvailabilityHoursPage-*.js",
-      "limit": "3.9 kB"
-    },
-    {
-      "name": "Seasonal hours list page (lazy chunk: the list, delete confirm and compare link, availability-hub E4.5; 1.84 kB (1,837 B) brotlied measured)",
-      "path": "dist/assets/AvailabilitySeasonalListPage-*.js",
-      "limit": "2.2 kB"
-    },
-    {
-      "name": "Seasonal compare page (lazy chunk: the page frame and Compare services, which only this page loads since the Schedules tab was deleted, availability-hub E4.7; 3.3 kB brotlied measured)",
-      "path": "dist/assets/AvailabilitySeasonalComparePage-*.js",
-      "limit": "3.9 kB"
-    },
-    {
-      "name": "Form conflict dialog (lazy chunk shared by the schedule editors and Compare services, availability-hub E4.7; 5.32 kB gzipped measured)",
-      "path": "dist/assets/FormConflictDialog-*.js",
-      "limit": "5.6 kB"
-    },
-    {
-      "name": "Seasonal hours editor page (lazy chunk: the page frame, the editor form and its save bar, availability-hub E4.6; 2.64 kB brotlied measured)",
-      "path": "dist/assets/AvailabilitySeasonalEditorPage-*.js",
-      "limit": "3.2 kB"
-    },
-    {
-      "name": "Schedule editor state (use-schedule-editor, shared by the Seasonal hours editor page and the schedule drawer, availability-hub E4.6; 3.28 kB brotlied measured)",
-      "path": "dist/assets/use-schedule-editor-*.js",
-      "limit": "3.9 kB"
-    },
-    {
-      "name": "Conflict review (use-conflict-review, shared by the schedule editors and the weekly form; its own chunk since E4.6 split the schedule editor state out of the drawer, 7.31 kB brotlied measured)",
-      "path": "dist/assets/use-conflict-review-*.js",
-      "limit": "8 kB"
-    },
-    {
-      "name": "Weekly form editing (use-regular-week-edit with the conflict review, the draft preview and the date editor's draft changes; hoisted out of today's page at availability-hub E4.4; D5.1 folded draft-changes into it when the Add special dates sheet stopped importing it, 7.51 kB + 2.15 kB before, 8.8 kB measured)",
-      "path": "dist/assets/use-regular-week-edit-*.js",
-      "limit": "10.3 kB"
-    },
-    {
       "name": "Day summary text (hoisted out of today's page at availability-hub E4.4, shared with the hub and Regular hours; 1.86 kB (1,863 B) measured)",
       "path": "dist/assets/day-summary-*.js",
       "limit": "2.15 kB"
-    },
-    {
-      "name": "Today line + holiday decisions (hoisted at availability-hub H1.6, when the hub page began sharing the Today line, day-summary and the holiday decisions with today's page; rollup names it for useHolidayDecisions; 4.08 kB measured)",
-      "path": "dist/assets/useHolidayDecisions-*.js",
-      "limit": "4.3 kB"
     },
     {
       "name": "Closure band + weekday summary + schedule changes (hoisted at availability-hub H1.6, when the hub's wording began sharing minute and weekday text with today's page; 3.01 kB measured; at availability-hub C2.4 the Close dialog left the chunks it shared, and rollup names this one for weekday-summary, 3.06 kB (3,058 B) measured, limit unchanged; at availability-hub C2.6 History left today's page for its own route and the closure band went to a chunk of its own below the coverage floor, 2.55 kB (2,547 B) measured, limit unchanged)",
@@ -337,11 +272,6 @@
       "limit": "23 kB"
     },
     {
-      "name": "Regular week line + superseded schedules (shared by the availability page and the Availability map, hoisted; the bundler names the chunk after superseded-schedules since #8864)",
-      "path": "dist/assets/superseded-schedules-*.js",
-      "limit": "11 kB"
-    },
-    {
       "name": "Availability refresh + problem parser (shared by the availability page and its closure dialogs, hoisted since #8508)",
       "path": "dist/assets/useRefreshAvailability-*.js",
       "limit": "3 kB"
@@ -370,6 +300,26 @@
       "name": "Events page (lazy chunk: owner Big Table inbox, pipeline revenue summary, and + New Event Inquiry dialog; crossed the 5 kB raw coverage floor at #12878, 2.48 kB brotlied measured)",
       "path": "dist/assets/EventsPage-*.js",
       "limit": "3.2 kB"
+    },
+    {
+      "name": "Weekly schedules page (ADR-041 Concept 1, #12840; 3.48 kB brotlied measured)",
+      "path": "dist/assets/AvailabilitySchedulesPage-*.js",
+      "limit": "4.2 kB"
+    },
+    {
+      "name": "Date exceptions page (ADR-041 Concept 2, #12840; 6.20 kB brotlied measured)",
+      "path": "dist/assets/AvailabilityExceptionsPage-*.js",
+      "limit": "7 kB"
+    },
+    {
+      "name": "Blocks page (ADR-041 Concept 3, #12840; 4.10 kB brotlied measured)",
+      "path": "dist/assets/AvailabilityBlocksPage-*.js",
+      "limit": "4.8 kB"
+    },
+    {
+      "name": "CloseStepTwo shared closure outcomes chunk (#12840; 1.88 kB brotlied measured)",
+      "path": "dist/assets/CloseStepTwo-*.js",
+      "limit": "2.4 kB"
     }
   ],
   "dependencies": {

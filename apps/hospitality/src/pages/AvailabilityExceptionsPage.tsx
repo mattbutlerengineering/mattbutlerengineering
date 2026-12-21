@@ -1,0 +1,713 @@
+import { useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { useNavigate, useSearchParams } from "react-router";
+import {
+  Alert,
+  Button,
+  Checkbox,
+  Dialog,
+  Drawer,
+  EmptyState,
+  Input,
+  Select,
+  Skeleton,
+  SkeletonGroup,
+  Stack,
+  Tag,
+  Text,
+  useToast,
+} from "@mattbutlerengineering/rialto";
+import type {
+  ClosureAlongsideV2,
+  ClosureDecision,
+  ClosureImpact,
+  DateException,
+  DateExceptionKind,
+} from "@mbe/types";
+import {
+  useAvailabilityConfigV2,
+  useCreateClosureV2,
+  usePreviewClosureImpactV2,
+  useReopenClosureV2,
+} from "../hooks/useAvailabilityV2.js";
+import { useClosureSummaries, useRetryClosureRefunds } from "../hooks/useClosures.js";
+import { useAvailabilityScope } from "../hooks/useAvailabilityScope.js";
+import { useFocusAfter } from "../hooks/useFocusAfter.js";
+import { ErrorRetryBanner } from "../components/ErrorRetryBanner.js";
+import { PageHeader } from "../components/PageHeader.js";
+import { CallListDialog } from "../components/availability/CallListDialog.js";
+import { CloseStepTwo } from "../components/availability/CloseStepTwo.js";
+import { GivenBackChoice } from "../components/availability/GivenBackChoice.js";
+import { UpcomingHolidays } from "../components/availability/UpcomingHolidays.js";
+import { availabilityPath } from "../components/availability/availability-address.js";
+import { decisionsReady, type ChoiceMap } from "../components/availability/close-draft.js";
+import {
+  buildReplaceExceptionAlongside,
+  buildTrimExceptionAlongside,
+  findConflictingException,
+  isMetadataOnlyException,
+} from "../components/availability/v2/exceptions-v2.js";
+import { describeV2Refusal, parseV2Conflict } from "../components/availability/v2/conflict-v2.js";
+import { getAlternateSchedules } from "../components/availability/v2/schedule-v2.js";
+import styles from "./AvailabilityV2Pages.module.css";
+
+interface ExceptionDraft {
+  id: string;
+  kind: DateExceptionKind;
+  startsOn: string;
+  endsOn: string;
+  openEnded: boolean;
+  scheduleId: string;
+  pacingCap: string;
+  guestMessage: string;
+  staffNote: string;
+  original?: DateException;
+}
+
+function toException(draft: ExceptionDraft): DateException {
+  if (draft.kind === "closed") {
+    return {
+      id: draft.id,
+      kind: "closed",
+      startsOn: draft.startsOn,
+      endsOn: draft.endsOn || draft.startsOn,
+      source: draft.original?.source ?? "manual",
+      ...(draft.guestMessage.trim() ? { guestMessage: draft.guestMessage.trim() } : {}),
+      ...(draft.staffNote.trim() ? { staffNote: draft.staffNote.trim() } : {}),
+    };
+  }
+  if (draft.kind === "use_schedule") {
+    return {
+      id: draft.id,
+      kind: "use_schedule",
+      startsOn: draft.startsOn,
+      endsOn: draft.openEnded ? null : draft.endsOn || draft.startsOn,
+      scheduleId: draft.scheduleId,
+      source: draft.original?.source ?? "manual",
+      ...(draft.guestMessage.trim() ? { guestMessage: draft.guestMessage.trim() } : {}),
+      ...(draft.staffNote.trim() ? { staffNote: draft.staffNote.trim() } : {}),
+    };
+  }
+  const pacingNum = Number(draft.pacingCap);
+  const existingServices =
+    draft.original?.kind === "different_hours" ? draft.original.services : null;
+  return {
+    id: draft.id,
+    kind: "different_hours",
+    startsOn: draft.startsOn,
+    endsOn: draft.endsOn || draft.startsOn,
+    services: existingServices ?? null,
+    ...(pacingNum > 0 && (draft.endsOn || draft.startsOn) === draft.startsOn
+      ? { pacingCap: pacingNum }
+      : {}),
+    source: draft.original?.source ?? "manual",
+    ...(draft.guestMessage.trim() ? { guestMessage: draft.guestMessage.trim() } : {}),
+    ...(draft.staffNote.trim() ? { staffNote: draft.staffNote.trim() } : {}),
+  };
+}
+
+/**
+ * ADR-041 Concept 2 (Date exceptions): DateException CRUD (`closed`,
+ * `different_hours`, `use_schedule`), UpcomingHolidays, ADR-044 `exception_conflict`
+ * recovery (replace / trim / adjust dates), Step 2 closure outcomes (`CloseStepTwo`),
+ * Call List, Retry Refunds, and single-date range reopen.
+ */
+export function AvailabilityExceptionsPage() {
+  const { t } = useTranslation();
+  const scope = useAvailabilityScope();
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const { toast } = useToast();
+  const { focusAfter } = useFocusAfter();
+  useEffect(() => focusAfter({ kind: "pageHeading" }), [focusAfter]);
+
+  const configQuery = useAvailabilityConfigV2({ venueId: scope.venueId });
+  const summaries = useClosureSummaries({ venueId: scope.venueId });
+  const previewImpact = usePreviewClosureImpactV2();
+  const createClosure = useCreateClosureV2();
+  const reopenClosure = useReopenClosureV2();
+  const retryRefunds = useRetryClosureRefunds();
+
+  // Pre-open drawer when navigated from Weekly Schedules "Apply to dates…"
+  const requestedSchedule = params.get("useSchedule");
+  const [draft, setDraft] = useState<ExceptionDraft | null>(() =>
+    requestedSchedule && scope.isManager
+      ? {
+          id: crypto.randomUUID(),
+          kind: "use_schedule",
+          startsOn: scope.today,
+          endsOn: scope.today,
+          openEnded: false,
+          scheduleId: requestedSchedule,
+          pacingCap: "",
+          guestMessage: "",
+          staffNote: "",
+        }
+      : null
+  );
+  const [alongside, setAlongside] = useState<ClosureAlongsideV2 | undefined>(undefined);
+  const [conflictWith, setConflictWith] = useState<DateException | null>(null);
+  const [impact, setImpact] = useState<ClosureImpact | null>(null);
+  const [choices, setChoices] = useState<ChoiceMap>({});
+  const [tellGivenBack, setTellGivenBack] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [reopening, setReopening] = useState<{
+    exception: DateException;
+    singleDate: string;
+    tellCancelled: boolean;
+  } | null>(null);
+  const [callListRuleId, setCallListRuleId] = useState<string | null>(null);
+
+  const v2 = configQuery.data ?? null;
+  const alternates = useMemo(() => (v2 ? getAlternateSchedules(v2.config) : []), [v2]);
+  const liveExceptions = useMemo(
+    () =>
+      (v2?.config.dateExceptions ?? [])
+        .filter((e) => !e.deletedAt)
+        .sort((a, b) => a.startsOn.localeCompare(b.startsOn)),
+    [v2]
+  );
+
+  const openNew = (preset?: Partial<ExceptionDraft>) => {
+    setError(null);
+    setConflictWith(null);
+    setAlongside(undefined);
+    setImpact(null);
+    setChoices({});
+    setDraft({
+      id: crypto.randomUUID(),
+      kind: "closed",
+      startsOn: scope.today,
+      endsOn: scope.today,
+      openEnded: false,
+      scheduleId: alternates[0]?.id ?? "",
+      pacingCap: "",
+      guestMessage: "",
+      staffNote: "",
+      ...preset,
+    });
+  };
+
+  const openEdit = (ex: DateException) => {
+    setError(null);
+    setConflictWith(null);
+    setAlongside(undefined);
+    setImpact(null);
+    setChoices({});
+    setDraft({
+      id: ex.id,
+      kind: ex.kind,
+      startsOn: ex.startsOn,
+      endsOn: ex.endsOn ?? ex.startsOn,
+      openEnded: ex.kind === "use_schedule" && !ex.endsOn,
+      scheduleId: ex.kind === "use_schedule" ? ex.scheduleId : (alternates[0]?.id ?? ""),
+      pacingCap: ex.kind === "different_hours" && ex.pacingCap ? String(ex.pacingCap) : "",
+      guestMessage: ex.guestMessage ?? "",
+      staffNote: ex.staffNote ?? "",
+      original: ex,
+    });
+  };
+
+  const commitException = async (
+    exception: DateException,
+    nextAlongside: ClosureAlongsideV2 | undefined,
+    decisions: ClosureDecision[]
+  ) => {
+    if (!scope.venueId || !v2) return;
+    setError(null);
+    try {
+      await createClosure.mutateAsync({
+        venueId: scope.venueId,
+        idempotencyKey: crypto.randomUUID(),
+        body: {
+          expectedVersion: v2.version,
+          target: { kind: "exception", exception },
+          ...(nextAlongside ? { alongside: nextAlongside } : {}),
+          decisions,
+          ...(tellGivenBack ? { tellGivenBackGuests: true } : {}),
+        },
+      });
+      setDraft(null);
+      setImpact(null);
+      setAlongside(undefined);
+      setConflictWith(null);
+      setChoices({});
+      toast({ title: t("availabilityV2.exceptions.saved"), variant: "success" });
+    } catch (err) {
+      const conflict = parseV2Conflict(err);
+      if (conflict?.kind === "exception_conflict") {
+        const otherId = conflict.exceptionIds.find((id) => id !== exception.id);
+        const found = liveExceptions.find((e) => e.id === otherId) ?? null;
+        setConflictWith(found);
+      }
+      setError(describeV2Refusal(err, t("availabilityV2.common.loadError")));
+    }
+  };
+
+  const handleReviewOrSave = async (overrideAlongside?: ClosureAlongsideV2) => {
+    if (!scope.venueId || !draft) return;
+    const candidate = toException(draft);
+    const activeAlongside = overrideAlongside ?? alongside;
+    if (!activeAlongside) {
+      const localConflict = findConflictingException(liveExceptions, candidate);
+      if (localConflict) {
+        setConflictWith(localConflict);
+        const span =
+          localConflict.endsOn && localConflict.endsOn !== localConflict.startsOn
+            ? `${localConflict.startsOn} – ${localConflict.endsOn}`
+            : localConflict.startsOn;
+        setError(`Overlaps ${span}.`);
+        return;
+      }
+    }
+    setConflictWith(null);
+    setError(null);
+    try {
+      const preview = await previewImpact.mutateAsync({
+        venueId: scope.venueId,
+        target: { kind: "exception", exception: candidate },
+        ...(activeAlongside ? { alongside: activeAlongside } : {}),
+      });
+      if (preview.groups.length > 0) {
+        setAlongside(activeAlongside);
+        setImpact(preview);
+        setChoices({});
+        return;
+      }
+      await commitException(candidate, activeAlongside, []);
+    } catch (err) {
+      const conflict = parseV2Conflict(err);
+      if (conflict?.kind === "exception_conflict") {
+        const otherId = conflict.exceptionIds.find((id) => id !== candidate.id);
+        setConflictWith(liveExceptions.find((e) => e.id === otherId) ?? null);
+      }
+      setError(describeV2Refusal(err, t("availabilityV2.common.loadError")));
+    }
+  };
+
+  const handleConfirmStepTwo = async () => {
+    if (!draft || !impact) return;
+    const candidate = toException(draft);
+    const decisions: ClosureDecision[] = impact.groups.map((group) => ({
+      groupKey: group.groupKey,
+      action: choices[group.groupKey]?.action ?? "keep_notify",
+      reservationIds: group.reservations.map((r) => r.id),
+    }));
+    await commitException(candidate, alongside, decisions);
+  };
+
+  const handleReopenConfirm = async () => {
+    if (!scope.venueId || !reopening) return;
+    try {
+      await reopenClosure.mutateAsync({
+        venueId: scope.venueId,
+        ruleId: reopening.exception.id,
+        tellCancelledGuests: reopening.tellCancelled,
+        seen: { kind: "exception", exception: reopening.exception },
+        ...(reopening.singleDate ? { date: reopening.singleDate } : {}),
+      });
+      setReopening(null);
+      toast({ title: t("availabilityV2.exceptions.saved"), variant: "success" });
+    } catch (err) {
+      setError(describeV2Refusal(err, t("availabilityV2.common.loadError")));
+    }
+  };
+
+  if (!scope.venueId) {
+    return (
+      <div className={styles.page}>
+        <PageHeader title={t("availabilityV2.routes.exceptions")} />
+        <Text color="secondary">{t("availabilityV2.common.noVenue")}</Text>
+      </div>
+    );
+  }
+
+  if (configQuery.error) {
+    return (
+      <div className={styles.page}>
+        <PageHeader title={t("availabilityV2.routes.exceptions")} />
+        <ErrorRetryBanner
+          title={t("availabilityV2.common.loadError")}
+          error={describeV2Refusal(configQuery.error, t("availabilityV2.common.loadError"))}
+          onRetry={() => void configQuery.refetch()}
+        />
+      </div>
+    );
+  }
+
+  if (configQuery.isLoading || !v2) {
+    return (
+      <div className={styles.page} role="status" aria-label={t("availabilityV2.common.loading")}>
+        <PageHeader title={t("availabilityV2.routes.exceptions")} />
+        <SkeletonGroup>
+          <Skeleton variant="text" lines={5} />
+        </SkeletonGroup>
+      </div>
+    );
+  }
+
+  const summaryByRule = new Map((summaries.data ?? []).map((s) => [s.ruleId, s] as const));
+  const candidate = draft ? toException(draft) : null;
+  const trimAlongside =
+    conflictWith && candidate ? buildTrimExceptionAlongside(conflictWith, candidate) : null;
+  const canConfirmStepTwo = impact ? decisionsReady(impact.groups, choices) : false;
+
+  return (
+    <div className={styles.page} data-testid="exceptions-v2-page">
+      <PageHeader
+        title={t("availabilityV2.routes.exceptions")}
+        aside={
+          scope.isManager ? (
+            <Button variant="primary" onClick={() => openNew()}>
+              {t("availabilityV2.exceptions.add")}
+            </Button>
+          ) : undefined
+        }
+        asideBesideTitle
+      />
+
+      {error && !draft && (
+        <Alert variant="error" title={t("availabilityV2.common.loadError")}>
+          {error}
+        </Alert>
+      )}
+
+      {liveExceptions.length === 0 ? (
+        <EmptyState heading={t("availabilityV2.exceptions.empty")} headingLevel={3} />
+      ) : (
+        <ul className={styles.cardList}>
+          {liveExceptions.map((ex) => {
+            const summary = summaryByRule.get(ex.id);
+            const isRange = ex.kind === "closed" && ex.endsOn > ex.startsOn;
+            const kindLabel =
+              ex.kind === "closed"
+                ? t("availabilityV2.exceptions.kindClosed")
+                : ex.kind === "different_hours"
+                  ? t("availabilityV2.exceptions.kindDifferentHours")
+                  : t("availabilityV2.exceptions.kindUseSchedule");
+            return (
+              <li key={ex.id} className={styles.card}>
+                <div className={styles.cardMeta}>
+                  <div className={styles.tagRow}>
+                    <Text variant="body">
+                      {ex.startsOn}
+                      {ex.endsOn && ex.endsOn !== ex.startsOn ? ` – ${ex.endsOn}` : ""}
+                      {ex.kind === "use_schedule" && !ex.endsOn ? " → ∞" : ""}
+                    </Text>
+                    <Tag>{kindLabel}</Tag>
+                    {ex.kind === "different_hours" && isMetadataOnlyException(ex) && (
+                      <Tag>{t("availabilityV2.exceptions.inheritsHours")}</Tag>
+                    )}
+                    {ex.source === "tonight" && <Tag>{t("availabilityV2.blocks.tonightTag")}</Tag>}
+                  </div>
+                  {ex.guestMessage && (
+                    <Text variant="caption" color="secondary">
+                      {ex.guestMessage}
+                    </Text>
+                  )}
+                </div>
+                <div className={styles.rowActions}>
+                  {summary && summary.unreachable > 0 && (
+                    <Button variant="secondary" size="sm" onClick={() => setCallListRuleId(ex.id)}>
+                      {t("availabilityV2.common.callList")}
+                    </Button>
+                  )}
+                  {scope.isManager &&
+                    summary &&
+                    summary.refundPending + summary.refundFailed > 0 && (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() =>
+                          void retryRefunds.mutateAsync({ venueId: scope.venueId!, ruleId: ex.id })
+                        }
+                      >
+                        {t("availabilityV2.common.retryRefunds")}
+                      </Button>
+                    )}
+                  {scope.isManager && (
+                    <>
+                      <Button variant="secondary" size="sm" onClick={() => openEdit(ex)}>
+                        {t("availabilityV2.exceptions.edit")}
+                      </Button>
+                      {isRange && (
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          onClick={() =>
+                            setReopening({
+                              exception: ex,
+                              singleDate: ex.startsOn,
+                              tellCancelled: false,
+                            })
+                          }
+                        >
+                          {t("availabilityV2.exceptions.reopenOneDate")}
+                        </Button>
+                      )}
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() =>
+                          setReopening({ exception: ex, singleDate: "", tellCancelled: false })
+                        }
+                      >
+                        {t("availabilityV2.exceptions.reopen")}
+                      </Button>
+                    </>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      {scope.state && (
+        <UpcomingHolidays
+          venueId={scope.venueId}
+          state={scope.state}
+          today={scope.today}
+          isManager={scope.isManager}
+          onOpenDay={(date) => void navigate(availabilityPath({ view: "calendar", date }))}
+          onClose={(rows, _title, request) => {
+            const first = rows[0]?.date ?? scope.today;
+            openNew({ kind: "closed", startsOn: first, endsOn: first });
+            request.onSettled();
+          }}
+          onSpecialHours={(row, request) => {
+            openNew({ kind: "different_hours", startsOn: row.date, endsOn: row.date });
+            request.onSettled();
+          }}
+          onReopen={(ruleId, then) => {
+            const match = liveExceptions.find((e) => e.id === ruleId);
+            if (match) setReopening({ exception: match, singleDate: "", tellCancelled: false });
+            then();
+          }}
+          onEditHours={(date) => {
+            const match = liveExceptions.find((e) => e.startsOn === date);
+            if (match) openEdit(match);
+          }}
+        />
+      )}
+
+      {draft && (
+        <Drawer
+          open
+          onClose={() => {
+            setDraft(null);
+            setImpact(null);
+            setConflictWith(null);
+          }}
+          title={t("availabilityV2.exceptions.add")}
+          footer={
+            <div className={styles.drawerFooter}>
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  if (impact) setImpact(null);
+                  else setDraft(null);
+                }}
+              >
+                {t("availabilityV2.common.cancel")}
+              </Button>
+              {impact ? (
+                <Button
+                  variant="primary"
+                  disabled={!canConfirmStepTwo}
+                  onClick={() => void handleConfirmStepTwo()}
+                >
+                  {t("availabilityV2.common.confirm")}
+                </Button>
+              ) : (
+                <Button variant="primary" onClick={() => void handleReviewOrSave()}>
+                  {t("availabilityV2.exceptions.save")}
+                </Button>
+              )}
+            </div>
+          }
+        >
+          <Stack gap="md">
+            {error && (
+              <Alert variant="error" title={t("availabilityV2.exceptions.conflictTitle")}>
+                <Stack gap="sm">
+                  <Text>{error}</Text>
+                  {conflictWith && (
+                    <div className={styles.rowActions}>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() =>
+                          void handleReviewOrSave(buildReplaceExceptionAlongside(conflictWith))
+                        }
+                      >
+                        {t("availabilityV2.exceptions.replaceExisting")}
+                      </Button>
+                      {trimAlongside && (
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => void handleReviewOrSave(trimAlongside)}
+                        >
+                          {t("availabilityV2.exceptions.trimExisting")}
+                        </Button>
+                      )}
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => {
+                          setConflictWith(null);
+                          setError(null);
+                        }}
+                      >
+                        {t("availabilityV2.exceptions.adjustDates")}
+                      </Button>
+                    </div>
+                  )}
+                </Stack>
+              </Alert>
+            )}
+
+            {impact ? (
+              <Stack gap="md">
+                {draft.original?.kind === "closed" &&
+                  draft.kind === "closed" &&
+                  draft.endsOn < draft.original.endsOn && (
+                    <GivenBackChoice
+                      guests={impact.reservations}
+                      tell={tellGivenBack}
+                      onChange={setTellGivenBack}
+                    />
+                  )}
+                <CloseStepTwo
+                  venueId={scope.venueId}
+                  impact={impact}
+                  choices={choices}
+                  onChoose={(key, choice) => setChoices((prev) => ({ ...prev, [key]: choice }))}
+                  urgent={false}
+                  guestMessage={draft.guestMessage}
+                />
+              </Stack>
+            ) : (
+              <>
+                <Select
+                  label={t("availabilityV2.exceptions.kindLabel")}
+                  value={draft.kind}
+                  options={[
+                    { value: "closed", label: t("availabilityV2.exceptions.kindClosed") },
+                    {
+                      value: "different_hours",
+                      label: t("availabilityV2.exceptions.kindDifferentHours"),
+                    },
+                    {
+                      value: "use_schedule",
+                      label: t("availabilityV2.exceptions.kindUseSchedule"),
+                    },
+                  ]}
+                  onChange={(value) => setDraft({ ...draft, kind: value as DateExceptionKind })}
+                />
+                <div className={styles.formGrid}>
+                  <Input
+                    label={t("availabilityV2.exceptions.startsOn")}
+                    type="date"
+                    value={draft.startsOn}
+                    onChange={(e) => setDraft({ ...draft, startsOn: e.target.value })}
+                  />
+                  {!draft.openEnded && (
+                    <Input
+                      label={t("availabilityV2.exceptions.endsOn")}
+                      type="date"
+                      value={draft.endsOn}
+                      onChange={(e) => setDraft({ ...draft, endsOn: e.target.value })}
+                    />
+                  )}
+                </div>
+                {draft.kind === "use_schedule" && (
+                  <>
+                    <Checkbox
+                      label={t("availabilityV2.exceptions.openEnded")}
+                      checked={draft.openEnded}
+                      onCheckedChange={(openEnded) => setDraft({ ...draft, openEnded })}
+                    />
+                    <Select
+                      label={t("availabilityV2.exceptions.scheduleLabel")}
+                      value={draft.scheduleId}
+                      options={alternates.map((s) => ({ value: s.id, label: s.name }))}
+                      onChange={(scheduleId) => setDraft({ ...draft, scheduleId })}
+                    />
+                  </>
+                )}
+                {draft.kind === "different_hours" && draft.endsOn === draft.startsOn && (
+                  <Input
+                    label={t("availabilityV2.exceptions.pacingCap")}
+                    inputMode="numeric"
+                    value={draft.pacingCap}
+                    onChange={(e) => setDraft({ ...draft, pacingCap: e.target.value })}
+                  />
+                )}
+                <Input
+                  label={t("availabilityV2.exceptions.guestMessage")}
+                  value={draft.guestMessage}
+                  onChange={(e) => setDraft({ ...draft, guestMessage: e.target.value })}
+                />
+                <Input
+                  label={t("availabilityV2.exceptions.staffNote")}
+                  value={draft.staffNote}
+                  onChange={(e) => setDraft({ ...draft, staffNote: e.target.value })}
+                />
+              </>
+            )}
+          </Stack>
+        </Drawer>
+      )}
+
+      {reopening && (
+        <Dialog
+          open
+          onClose={() => setReopening(null)}
+          title={
+            reopening.singleDate
+              ? t("availabilityV2.exceptions.reopenOneDate")
+              : t("availabilityV2.exceptions.reopen")
+          }
+          footer={
+            <div className={styles.drawerFooter}>
+              <Button variant="secondary" onClick={() => setReopening(null)}>
+                {t("availabilityV2.common.cancel")}
+              </Button>
+              <Button variant="primary" onClick={() => void handleReopenConfirm()}>
+                {t("availabilityV2.common.confirm")}
+              </Button>
+            </div>
+          }
+        >
+          <Stack gap="md">
+            {reopening.singleDate && (
+              <Input
+                label={t("availabilityV2.exceptions.reopenDateLabel")}
+                type="date"
+                value={reopening.singleDate}
+                onChange={(e) => setReopening({ ...reopening, singleDate: e.target.value })}
+              />
+            )}
+            <Checkbox
+              label={t("availabilityV2.exceptions.tellCancelled")}
+              checked={reopening.tellCancelled}
+              onCheckedChange={(tellCancelled) => setReopening({ ...reopening, tellCancelled })}
+            />
+          </Stack>
+        </Dialog>
+      )}
+
+      {callListRuleId && (
+        <CallListDialog
+          venueId={scope.venueId}
+          ruleId={callListRuleId}
+          onClose={() => setCallListRuleId(null)}
+        />
+      )}
+    </div>
+  );
+}
+
+AvailabilityExceptionsPage.displayName = "AvailabilityExceptionsPage";

@@ -217,6 +217,11 @@ export const AvailabilityChangeEntrySchema = AvailabilityChangeSummarySchema.ext
    * older API still works.
    */
   actedVia: z.literal("agent").nullish(),
+  /**
+   * ADR-041 inverse schema version (`1` = pre-fold read-only, `2` = post-fold).
+   * Optional so a client talking to an older API still works.
+   */
+  inverseVersion: z.number().int().nullish(),
 });
 
 /** Most entries one `GET …/availability/changes` page returns. */

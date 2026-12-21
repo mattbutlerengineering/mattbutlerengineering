@@ -1,0 +1,158 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter } from "react-router";
+import { RialtoProvider, ToastProvider } from "@mattbutlerengineering/rialto";
+import type { AvailabilityConfigV2State } from "@mbe/types";
+
+const saveMutate = vi.fn();
+const previewMutate = vi.fn();
+const useConfigV2 = vi.fn();
+
+vi.mock("../hooks/useAvailabilityV2.js", () => ({
+  useAvailabilityConfigV2: () => useConfigV2(),
+  useSaveAvailabilityConfigV2: () => ({ mutateAsync: saveMutate, isPending: false }),
+  usePreviewAvailabilityV2: () => ({ mutateAsync: previewMutate, isPending: false }),
+}));
+
+vi.mock("../hooks/useAvailabilityScope.js", () => ({
+  useAvailabilityScope: () => ({
+    venueId: "venue-1",
+    timezone: "America/New_York",
+    today: "2027-05-01",
+    isManager: true,
+    rolePending: false,
+    load: "ready",
+    state: null,
+    serviceDate: "2027-05-01",
+    loadError: null,
+    refreshError: null,
+    refresh: vi.fn(),
+    offerUndo: vi.fn(),
+    openClose: vi.fn(),
+    openPause: vi.fn(),
+  }),
+}));
+
+vi.mock("../hooks/useVenueFormat.js", () => ({
+  useVenueFormat: () => ({
+    locale: "en-US",
+    formatCalendarDate: (d: string) => d,
+    formatInstant: (d: string) => d,
+    formatTime: (d: string) => d,
+    formatMoney: (c: number) => `$${(c / 100).toFixed(2)}`,
+  }),
+}));
+
+vi.mock("../hooks/useFocusAfter.js", () => ({
+  useFocusAfter: () => ({ focusAfter: vi.fn() }),
+}));
+
+import { AvailabilitySchedulesPage } from "./AvailabilitySchedulesPage.js";
+
+const BASE_V2: AvailabilityConfigV2State = {
+  version: 3,
+  source: "rows",
+  config: {
+    venueServices: [{ id: "svc-dinner", name: "Dinner", position: 0 }],
+    weeklySchedules: [
+      { id: "ws-default", name: "Regular week", isDefault: true },
+      { id: "ws-summer", name: "Summer hours", isDefault: false },
+    ],
+    weeklyScheduleServices: [
+      {
+        id: "wss-1",
+        weeklyScheduleId: "ws-default",
+        venueServiceId: "svc-dinner",
+        weekday: 1,
+        opensAt: 1020,
+        lastSeatingAt: 1290,
+        closesAt: 1380,
+        seating: { version: 1, interval: 15 },
+        bookingTypes: ["online", "phone"],
+        rules: { version: 1, pacing: { covers: 20, windowMinutes: 30 }, bufferMinutes: 15 },
+      },
+      {
+        id: "wss-2",
+        weeklyScheduleId: "ws-summer",
+        venueServiceId: "svc-dinner",
+        weekday: 1,
+        opensAt: 960,
+        lastSeatingAt: 1320,
+        closesAt: 1410,
+        seating: { version: 1, interval: 15 },
+        bookingTypes: ["online"],
+      },
+    ],
+    dateExceptions: [
+      {
+        id: "ex-summer",
+        kind: "use_schedule",
+        startsOn: "2027-06-01",
+        endsOn: "2027-08-31",
+        scheduleId: "ws-summer",
+        source: "manual",
+      },
+    ],
+    availabilityBlocks: [],
+    availabilityBlockTables: [],
+  },
+};
+
+function renderPage(initialEntry = "/availability/schedules") {
+  return render(
+    <RialtoProvider>
+      <ToastProvider>
+        <MemoryRouter initialEntries={[initialEntry]}>
+          <AvailabilitySchedulesPage />
+        </MemoryRouter>
+      </ToastProvider>
+    </RialtoProvider>
+  );
+}
+
+describe("AvailabilitySchedulesPage", () => {
+  beforeEach(() => {
+    saveMutate.mockReset().mockResolvedValue({ version: 4, changeId: "chg-1" });
+    previewMutate.mockReset().mockResolvedValue({
+      focusDate: "2027-05-01",
+      days: [],
+      stranded: [],
+      strandedTotal: 0,
+    });
+    useConfigV2.mockReturnValue({ data: BASE_V2, isLoading: false, error: null, refetch: vi.fn() });
+  });
+
+  it("renders the default 7-day matrix with bufferMinutes and zero precedence/dayHours controls", () => {
+    renderPage();
+    expect(screen.getByText("Dinner")).toBeInTheDocument();
+    expect(screen.getByText("15 min")).toBeInTheDocument();
+    expect(screen.queryByText(/precedence/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/dayHours/i)).not.toBeInTheDocument();
+  });
+
+  it("disables Delete for alternate schedules referenced by a live DateException", () => {
+    renderPage();
+    expect(screen.getByText("In use by 1 date exception(s)")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Delete" })).toBeDisabled();
+  });
+
+  it("switches to Compare services view across schedules", () => {
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "Compare services" }));
+    expect(screen.getByTestId("compare-services-section")).toBeInTheDocument();
+    expect(screen.getByText("Summer hours")).toBeInTheDocument();
+  });
+
+  it("schedules a future regular-hours transition via saveConfigV2", async () => {
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "Apply starting on a date…" }));
+    fireEvent.change(screen.getByLabelText("Schedule name"), { target: { value: "Fall week" } });
+    fireEvent.click(screen.getByRole("button", { name: "Schedule change" }));
+    await waitFor(() => expect(saveMutate).toHaveBeenCalledTimes(1));
+    expect(saveMutate.mock.calls[0]?.[0]?.body.changes.upsert.dateExceptions).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ kind: "use_schedule", endsOn: null, startsOn: "2027-05-01" }),
+      ])
+    );
+  });
+});

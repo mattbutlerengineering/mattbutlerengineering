@@ -35,6 +35,9 @@ export type CloseTarget =
 
 type AvailabilityView =
   | { readonly view: "hub" }
+  | { readonly view: "schedules"; readonly schedule?: string; readonly compare?: boolean }
+  | { readonly view: "exceptions"; readonly editDate?: string; readonly useSchedule?: string }
+  | { readonly view: "blocks" }
   | { readonly view: "hours"; readonly service?: string }
   | { readonly view: "seasonal"; readonly screen?: "compare" }
   /** `copy` is the set a new one starts as a copy of (`?copy=`); `?from=` is only ever `setup`. */
@@ -129,6 +132,9 @@ export function parseAvailabilityEntry(search: string | URLSearchParams): Availa
  */
 const PAGE_TAB: Readonly<Record<AvailabilityView["view"], AvailabilityTab | undefined>> = {
   hub: undefined,
+  schedules: undefined,
+  exceptions: undefined,
+  blocks: undefined,
   hours: undefined,
   seasonal: "schedules",
   specialDates: undefined,
@@ -262,6 +268,9 @@ export function readWalkAddress(location: { readonly search: string }): {
  */
 const OWN_PATHS: Readonly<Partial<Record<AvailabilityView["view"], string>>> = {
   hub: ROUTE,
+  schedules: `${ROUTE}/schedules`,
+  exceptions: `${ROUTE}/exceptions`,
+  blocks: `${ROUTE}/blocks`,
   hours: HOURS,
   bookingRules: BOOKING_RULES,
   history: HISTORY,

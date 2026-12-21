@@ -167,6 +167,10 @@ export async function listAvailabilityChanges(
       notifiedGuests: r.notifiedGuests,
       revertedById: r.revertedById,
       outcome: outcomeOf(r.kind, r.inverse),
+      inverseVersion:
+        typeof (r.inverse as { version?: unknown } | null | undefined)?.version === "number"
+          ? (r.inverse as { version: number }).version
+          : null,
       revertible:
         r.id === newest?.id &&
         !r.notifiedGuests &&

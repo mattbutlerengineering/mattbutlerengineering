@@ -132,10 +132,10 @@ describe("the setting behind a gate", () => {
     expect(walkDestination(walkSteps({ guest_access: { code: "guest_cap" } })[6]!)).toBeNull();
   });
 
-  it("aims Regular hours at the service the walk used", () => {
+  it("routes Regular hours and date exceptions to the ADR-041 destinations", () => {
     const step = BLOCKED_WALK.steps[3]!;
-    expect(walkDestinationPath("regularHours", BLOCKED_WALK, step)).toBe(
-      "/availability/hours?service=svc-dinner"
-    );
+    expect(walkDestinationPath("regularHours", BLOCKED_WALK, step)).toBe("/availability/schedules");
+    expect(walkDestinationPath("closures", BLOCKED_WALK, step)).toBe("/availability/blocks");
+    expect(walkDestinationPath("calendar", BLOCKED_WALK, step)).toBe("/availability/exceptions");
   });
 });

@@ -1,0 +1,816 @@
+import { useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
+import {
+  Alert,
+  Button,
+  Checkbox,
+  Drawer,
+  EmptyState,
+  Input,
+  Select,
+  Skeleton,
+  SkeletonGroup,
+  Stack,
+  Tag,
+  Text,
+  useToast,
+} from "@mattbutlerengineering/rialto";
+import type {
+  AvailabilityBlock,
+  AvailabilityBlockTarget,
+  ClosureDecision,
+  ClosureImpact,
+} from "@mbe/types";
+import {
+  useAvailabilityConfigV2,
+  useCreateClosureV2,
+  usePreviewClosureImpactV2,
+  useReopenClosureV2,
+  useSaveAvailabilityConfigV2,
+} from "../hooks/useAvailabilityV2.js";
+import { useClosureSummaries, useRetryClosureRefunds } from "../hooks/useClosures.js";
+import { useVenueFloorPlanSections } from "../hooks/useFloorPlans.js";
+import { useTables } from "../hooks/useTables.js";
+import { useAvailabilityScope } from "../hooks/useAvailabilityScope.js";
+import { useFocusAfter } from "../hooks/useFocusAfter.js";
+import { ErrorRetryBanner } from "../components/ErrorRetryBanner.js";
+import { PageHeader } from "../components/PageHeader.js";
+import { CallListDialog } from "../components/availability/CallListDialog.js";
+import { CloseStepTwo } from "../components/availability/CloseStepTwo.js";
+import { decisionsReady, type ChoiceMap } from "../components/availability/close-draft.js";
+import {
+  blocksAffectingReservations,
+  countSectionTables,
+  findActiveOnlinePauseBlock,
+  findConflictingBlock,
+  hasBroaderClosure,
+  toggleExcludedDate,
+} from "../components/availability/v2/blocks-v2.js";
+import { describeV2Refusal, parseV2Conflict } from "../components/availability/v2/conflict-v2.js";
+import { WEEKDAY_ORDER } from "../components/availability/v2/schedule-v2.js";
+import styles from "./AvailabilityV2Pages.module.css";
+
+type Channel = "online" | "phone" | "waitlist";
+
+interface BlockDraft {
+  id: string;
+  targetKind: AvailabilityBlockTarget;
+  venueServiceId: string;
+  channels: Channel[];
+  sectionId: string;
+  tableIds: string[];
+  startsOn: string;
+  endsOn: string;
+  untilReopen: boolean;
+  repeatWeekdays: number[];
+  excludedDates: string[];
+  allDay: boolean;
+  fromTime: string;
+  toTime: string;
+  guestMessage: string;
+  staffNote: string;
+  source: "manual" | "holiday" | "tonight" | "pause";
+}
+
+function parseTimeMinutes(value: string, fallback: number): number {
+  const match = /^(\d{1,2}):(\d{2})$/.exec(value.trim());
+  if (!match) return fallback;
+  return Number(match[1]) * 60 + Number(match[2]);
+}
+
+function toBlock(draft: BlockDraft): AvailabilityBlock {
+  const base = {
+    id: draft.id,
+    startsOn: draft.startsOn,
+    endsOn: draft.untilReopen ? null : draft.endsOn || draft.startsOn,
+    repeatWeekdays: draft.repeatWeekdays,
+    excludedDates: draft.excludedDates,
+    window: draft.allDay
+      ? null
+      : {
+          version: 1 as const,
+          from: parseTimeMinutes(draft.fromTime, 1020),
+          to: parseTimeMinutes(draft.toTime, 1320),
+        },
+    source: draft.source,
+    ...(draft.guestMessage.trim() ? { guestMessage: draft.guestMessage.trim() } : {}),
+    ...(draft.staffNote.trim() ? { staffNote: draft.staffNote.trim() } : {}),
+  };
+  switch (draft.targetKind) {
+    case "venue":
+      return { ...base, targetKind: "venue" };
+    case "service":
+      return { ...base, targetKind: "service", venueServiceId: draft.venueServiceId };
+    case "channel":
+      return {
+        ...base,
+        targetKind: "channel",
+        channels: draft.channels.length > 0 ? draft.channels : ["online"],
+      };
+    case "section":
+      return { ...base, targetKind: "section", sectionId: draft.sectionId };
+    case "table":
+      return { ...base, targetKind: "table", tableIds: draft.tableIds };
+  }
+}
+
+/**
+ * ADR-041 Concept 3 (Blocks): venue, service, channel (Pause Online),
+ * section (with live table count), and table blocks. Inline `excludedDates` skip/restore
+ * on repeating blocks, ADR-044 `block_conflict` recovery, non-blocking broader-closure
+ * warning, and shared Step 2 closure outcomes (`CloseStepTwo`).
+ */
+export function AvailabilityBlocksPage() {
+  const { t } = useTranslation();
+  const scope = useAvailabilityScope();
+  const { toast } = useToast();
+  const { focusAfter } = useFocusAfter();
+  useEffect(() => focusAfter({ kind: "pageHeading" }), [focusAfter]);
+
+  const configQuery = useAvailabilityConfigV2({ venueId: scope.venueId });
+  const sectionsQuery = useVenueFloorPlanSections({ venueId: scope.venueId });
+  const tablesQuery = useTables({ venueId: scope.venueId ?? undefined, activeOnly: true });
+  const summaries = useClosureSummaries({ venueId: scope.venueId });
+  const saveConfig = useSaveAvailabilityConfigV2();
+  const previewImpact = usePreviewClosureImpactV2();
+  const createClosure = useCreateClosureV2();
+  const reopenClosure = useReopenClosureV2();
+  const retryRefunds = useRetryClosureRefunds();
+
+  const [draft, setDraft] = useState<BlockDraft | null>(null);
+  const [conflictBlock, setConflictBlock] = useState<AvailabilityBlock | null>(null);
+  const [impact, setImpact] = useState<ClosureImpact | null>(null);
+  const [choices, setChoices] = useState<ChoiceMap>({});
+  const [skipDateInputs, setSkipDateInputs] = useState<Record<string, string>>({});
+  const [callListRuleId, setCallListRuleId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const v2 = configQuery.data ?? null;
+  const sections = sectionsQuery.data ?? [];
+  const tables = tablesQuery.data ?? [];
+  const services = useMemo(
+    () => (v2?.config.venueServices ?? []).filter((s) => !s.archivedAt),
+    [v2]
+  );
+  const liveBlocks = useMemo(
+    () =>
+      (v2?.config.availabilityBlocks ?? [])
+        .filter((b) => !b.deletedAt)
+        .sort((a, b) => a.startsOn.localeCompare(b.startsOn)),
+    [v2]
+  );
+  const activePause = findActiveOnlinePauseBlock(liveBlocks, scope.today);
+
+  const openNew = (preset?: Partial<BlockDraft>) => {
+    setError(null);
+    setConflictBlock(null);
+    setImpact(null);
+    setChoices({});
+    setDraft({
+      id: crypto.randomUUID(),
+      targetKind: "venue",
+      venueServiceId: services[0]?.id ?? "",
+      channels: ["online"],
+      sectionId: sections[0]?.id ?? "",
+      tableIds: [],
+      startsOn: scope.today,
+      endsOn: scope.today,
+      untilReopen: false,
+      repeatWeekdays: [],
+      excludedDates: [],
+      allDay: true,
+      fromTime: "17:00",
+      toTime: "21:00",
+      guestMessage: "",
+      staffNote: "",
+      source: "manual",
+      ...preset,
+    });
+  };
+
+  const openEdit = (block: AvailabilityBlock) => {
+    setError(null);
+    setConflictBlock(null);
+    setImpact(null);
+    setChoices({});
+    setDraft({
+      id: block.id,
+      targetKind: block.targetKind,
+      venueServiceId:
+        block.targetKind === "service" ? block.venueServiceId : (services[0]?.id ?? ""),
+      channels: block.targetKind === "channel" ? [...block.channels] : ["online"],
+      sectionId: block.targetKind === "section" ? block.sectionId : (sections[0]?.id ?? ""),
+      tableIds: block.targetKind === "table" ? [...block.tableIds] : [],
+      startsOn: block.startsOn,
+      endsOn: block.endsOn ?? block.startsOn,
+      untilReopen: !block.endsOn,
+      repeatWeekdays: [...(block.repeatWeekdays ?? [])],
+      excludedDates: [...(block.excludedDates ?? [])],
+      allDay: !block.window,
+      fromTime: block.window
+        ? `${String(Math.floor(block.window.from / 60)).padStart(2, "0")}:${String(block.window.from % 60).padStart(2, "0")}`
+        : "17:00",
+      toTime: block.window
+        ? `${String(Math.floor(block.window.to / 60)).padStart(2, "0")}:${String(block.window.to % 60).padStart(2, "0")}`
+        : "21:00",
+      guestMessage: block.guestMessage ?? "",
+      staffNote: block.staffNote ?? "",
+      source: block.source,
+    });
+  };
+
+  const commitBlock = async (block: AvailabilityBlock, decisions: ClosureDecision[]) => {
+    if (!scope.venueId || !v2) return;
+    setError(null);
+    try {
+      await createClosure.mutateAsync({
+        venueId: scope.venueId,
+        idempotencyKey: crypto.randomUUID(),
+        body: {
+          expectedVersion: v2.version,
+          target: { kind: "block", block },
+          decisions,
+        },
+      });
+      setDraft(null);
+      setImpact(null);
+      setConflictBlock(null);
+      setChoices({});
+      toast({ title: t("availabilityV2.blocks.saved"), variant: "success" });
+    } catch (err) {
+      const conflict = parseV2Conflict(err);
+      if (conflict?.kind === "block_conflict") {
+        const otherId = conflict.blockIds.find((id) => id !== block.id);
+        setConflictBlock(liveBlocks.find((b) => b.id === otherId) ?? null);
+      }
+      setError(describeV2Refusal(err, t("availabilityV2.common.loadError")));
+    }
+  };
+
+  const handleReviewOrSave = async () => {
+    if (!scope.venueId || !draft) return;
+    const candidate = toBlock(draft);
+    const localConflict = findConflictingBlock(liveBlocks, candidate);
+    if (localConflict) {
+      setConflictBlock(localConflict);
+      const span =
+        localConflict.endsOn && localConflict.endsOn !== localConflict.startsOn
+          ? `${localConflict.startsOn} – ${localConflict.endsOn}`
+          : localConflict.startsOn;
+      setError(`Overlaps ${span}.`);
+      return;
+    }
+    setConflictBlock(null);
+    setError(null);
+    if (!blocksAffectingReservations(candidate)) {
+      await commitBlock(candidate, []);
+      return;
+    }
+    try {
+      const preview = await previewImpact.mutateAsync({
+        venueId: scope.venueId,
+        target: { kind: "block", block: candidate },
+      });
+      if (preview.groups.length > 0) {
+        setImpact(preview);
+        setChoices({});
+        return;
+      }
+      await commitBlock(candidate, []);
+    } catch (err) {
+      const conflict = parseV2Conflict(err);
+      if (conflict?.kind === "block_conflict") {
+        const otherId = conflict.blockIds.find((id) => id !== candidate.id);
+        setConflictBlock(liveBlocks.find((b) => b.id === otherId) ?? null);
+      }
+      setError(describeV2Refusal(err, t("availabilityV2.common.loadError")));
+    }
+  };
+
+  const handleConfirmStepTwo = async () => {
+    if (!draft || !impact) return;
+    const candidate = toBlock(draft);
+    const decisions: ClosureDecision[] = impact.groups.map((group) => ({
+      groupKey: group.groupKey,
+      action: choices[group.groupKey]?.action ?? "keep_notify",
+      reservationIds: group.reservations.map((r) => r.id),
+    }));
+    await commitBlock(candidate, decisions);
+  };
+
+  const handleToggleExcludedDate = async (block: AvailabilityBlock, date: string) => {
+    if (!scope.venueId || !v2 || !date) return;
+    const updated = toggleExcludedDate(block, date);
+    try {
+      await saveConfig.mutateAsync({
+        venueId: scope.venueId,
+        body: {
+          expectedVersion: v2.version,
+          changes: { upsert: { availabilityBlocks: [updated] }, remove: {} },
+        },
+      });
+      setSkipDateInputs((prev) => ({ ...prev, [block.id]: "" }));
+      toast({ title: t("availabilityV2.blocks.saved"), variant: "success" });
+    } catch (err) {
+      setError(describeV2Refusal(err, t("availabilityV2.common.loadError")));
+    }
+  };
+
+  const handleLiftBlock = async (block: AvailabilityBlock) => {
+    if (!scope.venueId) return;
+    try {
+      await reopenClosure.mutateAsync({
+        venueId: scope.venueId,
+        ruleId: block.id,
+        tellCancelledGuests: false,
+        seen: { kind: "block", block },
+      });
+      toast({ title: t("availabilityV2.blocks.saved"), variant: "success" });
+    } catch (err) {
+      setError(describeV2Refusal(err, t("availabilityV2.common.loadError")));
+    }
+  };
+
+  if (!scope.venueId) {
+    return (
+      <div className={styles.page}>
+        <PageHeader title={t("availabilityV2.routes.blocks")} />
+        <Text color="secondary">{t("availabilityV2.common.noVenue")}</Text>
+      </div>
+    );
+  }
+
+  if (configQuery.error) {
+    return (
+      <div className={styles.page}>
+        <PageHeader title={t("availabilityV2.routes.blocks")} />
+        <ErrorRetryBanner
+          title={t("availabilityV2.common.loadError")}
+          error={describeV2Refusal(configQuery.error, t("availabilityV2.common.loadError"))}
+          onRetry={() => void configQuery.refetch()}
+        />
+      </div>
+    );
+  }
+
+  if (configQuery.isLoading || !v2) {
+    return (
+      <div className={styles.page} role="status" aria-label={t("availabilityV2.common.loading")}>
+        <PageHeader title={t("availabilityV2.routes.blocks")} />
+        <SkeletonGroup>
+          <Skeleton variant="text" lines={5} />
+        </SkeletonGroup>
+      </div>
+    );
+  }
+
+  const summaryByRule = new Map((summaries.data ?? []).map((s) => [s.ruleId, s] as const));
+  const candidate = draft ? toBlock(draft) : null;
+  const broaderClosed =
+    candidate && hasBroaderClosure(v2.config.dateExceptions, liveBlocks, candidate);
+  const canConfirmStepTwo = impact ? decisionsReady(impact.groups, choices) : false;
+
+  const targetSummary = (block: AvailabilityBlock): string => {
+    switch (block.targetKind) {
+      case "venue":
+        return t("availabilityV2.blocks.targetVenue");
+      case "service":
+        return (
+          services.find((s) => s.id === block.venueServiceId)?.name ??
+          t("availabilityV2.blocks.targetService")
+        );
+      case "channel":
+        return block.channels.join(", ");
+      case "section": {
+        const name =
+          sections.find((s) => s.id === block.sectionId)?.name ??
+          t("availabilityV2.blocks.targetSection");
+        const count = countSectionTables(tables, block.sectionId);
+        return `${name} · ${t("availabilityV2.blocks.sectionCount", { count })}`;
+      }
+      case "table":
+        return `${t("availabilityV2.blocks.targetTable")} (${block.tableIds.length})`;
+    }
+  };
+
+  return (
+    <div className={styles.page} data-testid="blocks-v2-page">
+      <PageHeader
+        title={t("availabilityV2.routes.blocks")}
+        aside={
+          scope.isManager ? (
+            <div className={styles.headerActions}>
+              {!activePause && (
+                <Button
+                  variant="secondary"
+                  onClick={() =>
+                    openNew({
+                      targetKind: "channel",
+                      channels: ["online"],
+                      untilReopen: true,
+                      allDay: true,
+                      source: "pause",
+                    })
+                  }
+                >
+                  {t("availabilityV2.blocks.pauseOnline")}
+                </Button>
+              )}
+              <Button variant="primary" onClick={() => openNew()}>
+                {t("availabilityV2.blocks.add")}
+              </Button>
+            </div>
+          ) : undefined
+        }
+        asideBesideTitle
+      />
+
+      {activePause && (
+        <Alert variant="warning" title={t("availabilityV2.blocks.pauseActive")}>
+          {scope.isManager && (
+            <Button variant="secondary" size="sm" onClick={() => void handleLiftBlock(activePause)}>
+              {t("availabilityV2.blocks.resumePause")}
+            </Button>
+          )}
+        </Alert>
+      )}
+
+      {error && !draft && (
+        <Alert variant="error" title={t("availabilityV2.common.loadError")}>
+          {error}
+        </Alert>
+      )}
+
+      {liveBlocks.length === 0 ? (
+        <EmptyState heading={t("availabilityV2.blocks.empty")} headingLevel={3} />
+      ) : (
+        <ul className={styles.cardList}>
+          {liveBlocks.map((block) => {
+            const summary = summaryByRule.get(block.id);
+            const isRepeating = (block.repeatWeekdays?.length ?? 0) > 0;
+            const excluded = block.excludedDates ?? [];
+            return (
+              <li key={block.id} className={styles.card}>
+                <div className={styles.cardMeta}>
+                  <div className={styles.tagRow}>
+                    <Text variant="body">{targetSummary(block)}</Text>
+                    <Tag>
+                      {block.window
+                        ? `${Math.floor(block.window.from / 60)}:${String(block.window.from % 60).padStart(2, "0")}–${Math.floor(block.window.to / 60)}:${String(block.window.to % 60).padStart(2, "0")}`
+                        : t("availabilityV2.blocks.windowAllDay")}
+                    </Tag>
+                    {block.source === "tonight" && (
+                      <Tag>{t("availabilityV2.blocks.tonightTag")}</Tag>
+                    )}
+                  </div>
+                  <Text variant="caption" color="secondary">
+                    {block.startsOn}
+                    {block.endsOn
+                      ? block.endsOn !== block.startsOn
+                        ? ` – ${block.endsOn}`
+                        : ""
+                      : ` · ${t("availabilityV2.blocks.untilReopen")}`}
+                  </Text>
+                  {isRepeating && scope.isManager && (
+                    <Stack gap="xs">
+                      <div className={styles.rowActions}>
+                        <Input
+                          type="date"
+                          aria-label={t("availabilityV2.blocks.skipDate")}
+                          value={skipDateInputs[block.id] ?? ""}
+                          onChange={(e) =>
+                            setSkipDateInputs((prev) => ({ ...prev, [block.id]: e.target.value }))
+                          }
+                        />
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          disabled={!skipDateInputs[block.id]}
+                          onClick={() =>
+                            void handleToggleExcludedDate(block, skipDateInputs[block.id] ?? "")
+                          }
+                        >
+                          {t("availabilityV2.blocks.skipDate")}
+                        </Button>
+                      </div>
+                      {excluded.length > 0 && (
+                        <div className={styles.tagRow}>
+                          <Text variant="caption" color="secondary">
+                            {t("availabilityV2.blocks.skippedDates")}:
+                          </Text>
+                          {excluded.map((d) => (
+                            <Button
+                              key={d}
+                              variant="secondary"
+                              size="sm"
+                              onClick={() => void handleToggleExcludedDate(block, d)}
+                            >
+                              {t("availabilityV2.blocks.restoreDate")} {d}
+                            </Button>
+                          ))}
+                        </div>
+                      )}
+                    </Stack>
+                  )}
+                </div>
+                <div className={styles.rowActions}>
+                  {summary && summary.unreachable > 0 && (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => setCallListRuleId(block.id)}
+                    >
+                      {t("availabilityV2.common.callList")}
+                    </Button>
+                  )}
+                  {scope.isManager &&
+                    summary &&
+                    summary.refundPending + summary.refundFailed > 0 && (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() =>
+                          void retryRefunds.mutateAsync({
+                            venueId: scope.venueId!,
+                            ruleId: block.id,
+                          })
+                        }
+                      >
+                        {t("availabilityV2.common.retryRefunds")}
+                      </Button>
+                    )}
+                  {scope.isManager && (
+                    <>
+                      <Button variant="secondary" size="sm" onClick={() => openEdit(block)}>
+                        {t("availabilityV2.blocks.edit")}
+                      </Button>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => void handleLiftBlock(block)}
+                      >
+                        {t("availabilityV2.blocks.reopen")}
+                      </Button>
+                    </>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      {draft && (
+        <Drawer
+          open
+          onClose={() => {
+            setDraft(null);
+            setImpact(null);
+            setConflictBlock(null);
+          }}
+          title={t("availabilityV2.blocks.add")}
+          footer={
+            <div className={styles.drawerFooter}>
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  if (impact) setImpact(null);
+                  else setDraft(null);
+                }}
+              >
+                {t("availabilityV2.common.cancel")}
+              </Button>
+              {impact ? (
+                <Button
+                  variant="primary"
+                  disabled={!canConfirmStepTwo}
+                  onClick={() => void handleConfirmStepTwo()}
+                >
+                  {t("availabilityV2.common.confirm")}
+                </Button>
+              ) : (
+                <Button variant="primary" onClick={() => void handleReviewOrSave()}>
+                  {t("availabilityV2.blocks.save")}
+                </Button>
+              )}
+            </div>
+          }
+        >
+          <Stack gap="md">
+            {error && (
+              <Alert variant="error" title={t("availabilityV2.blocks.conflictTitle")}>
+                <Stack gap="sm">
+                  <Text>{error}</Text>
+                  {conflictBlock && (
+                    <div className={styles.rowActions}>
+                      <Button variant="secondary" size="sm" onClick={() => openEdit(conflictBlock)}>
+                        {t("availabilityV2.blocks.editExisting")}
+                      </Button>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => {
+                          setConflictBlock(null);
+                          setError(null);
+                        }}
+                      >
+                        {t("availabilityV2.blocks.adjustWindow")}
+                      </Button>
+                    </div>
+                  )}
+                </Stack>
+              </Alert>
+            )}
+
+            {broaderClosed && !impact && (
+              <Alert variant="warning" title={t("availability.closureOverlap.alreadyTitle")}>
+                <Text>{t("availability.closureOverlap.alreadyHint")}</Text>
+              </Alert>
+            )}
+
+            {impact ? (
+              <CloseStepTwo
+                venueId={scope.venueId}
+                impact={impact}
+                choices={choices}
+                onChoose={(key, choice) => setChoices((prev) => ({ ...prev, [key]: choice }))}
+                urgent={false}
+                guestMessage={draft.guestMessage}
+              />
+            ) : (
+              <>
+                <Select
+                  label={t("availabilityV2.blocks.targetLabel")}
+                  value={draft.targetKind}
+                  options={[
+                    { value: "venue", label: t("availabilityV2.blocks.targetVenue") },
+                    { value: "service", label: t("availabilityV2.blocks.targetService") },
+                    { value: "channel", label: t("availabilityV2.blocks.targetChannel") },
+                    { value: "section", label: t("availabilityV2.blocks.targetSection") },
+                    { value: "table", label: t("availabilityV2.blocks.targetTable") },
+                  ]}
+                  onChange={(value) =>
+                    setDraft({ ...draft, targetKind: value as AvailabilityBlockTarget })
+                  }
+                />
+
+                {draft.targetKind === "service" && (
+                  <Select
+                    label={t("availabilityV2.blocks.targetService")}
+                    value={draft.venueServiceId}
+                    options={services.map((s) => ({ value: s.id, label: s.name }))}
+                    onChange={(venueServiceId) => setDraft({ ...draft, venueServiceId })}
+                  />
+                )}
+
+                {draft.targetKind === "channel" && (
+                  <div className={styles.rowActions}>
+                    {(["online", "phone", "waitlist"] as const).map((ch) => (
+                      <Checkbox
+                        key={ch}
+                        label={ch}
+                        checked={draft.channels.includes(ch)}
+                        onCheckedChange={(checked) =>
+                          setDraft({
+                            ...draft,
+                            channels: checked
+                              ? [...new Set([...draft.channels, ch])]
+                              : draft.channels.filter((c) => c !== ch),
+                          })
+                        }
+                      />
+                    ))}
+                  </div>
+                )}
+
+                {draft.targetKind === "section" &&
+                  (sections.length === 0 ? (
+                    <Text color="secondary">{t("availabilityV2.blocks.noSections")}</Text>
+                  ) : (
+                    <Select
+                      label={t("availabilityV2.blocks.targetSection")}
+                      value={draft.sectionId}
+                      options={sections.map((s) => ({
+                        value: s.id,
+                        label: `${s.name} (${t("availabilityV2.blocks.sectionCount", { count: countSectionTables(tables, s.id) })})`,
+                      }))}
+                      onChange={(sectionId) => setDraft({ ...draft, sectionId })}
+                    />
+                  ))}
+
+                {draft.targetKind === "table" &&
+                  (tables.length === 0 ? (
+                    <Text color="secondary">{t("availabilityV2.blocks.noTables")}</Text>
+                  ) : (
+                    <div className={styles.tableGrid}>
+                      {tables.map((tbl) => (
+                        <Checkbox
+                          key={tbl.id}
+                          label={tbl.name}
+                          checked={draft.tableIds.includes(tbl.id)}
+                          onCheckedChange={(checked) =>
+                            setDraft({
+                              ...draft,
+                              tableIds: checked
+                                ? [...new Set([...draft.tableIds, tbl.id])]
+                                : draft.tableIds.filter((id) => id !== tbl.id),
+                            })
+                          }
+                        />
+                      ))}
+                    </div>
+                  ))}
+
+                <div className={styles.formGrid}>
+                  <Input
+                    label={t("availabilityV2.blocks.startsOn")}
+                    type="date"
+                    value={draft.startsOn}
+                    onChange={(e) => setDraft({ ...draft, startsOn: e.target.value })}
+                  />
+                  {!draft.untilReopen && (
+                    <Input
+                      label={t("availabilityV2.blocks.endsOn")}
+                      type="date"
+                      value={draft.endsOn}
+                      onChange={(e) => setDraft({ ...draft, endsOn: e.target.value })}
+                    />
+                  )}
+                </div>
+
+                <Checkbox
+                  label={t("availabilityV2.blocks.untilReopen")}
+                  checked={draft.untilReopen}
+                  onCheckedChange={(untilReopen) => setDraft({ ...draft, untilReopen })}
+                />
+
+                <Checkbox
+                  label={t("availabilityV2.blocks.windowAllDay")}
+                  checked={draft.allDay}
+                  onCheckedChange={(allDay) => setDraft({ ...draft, allDay })}
+                />
+
+                {!draft.allDay && (
+                  <div className={styles.formGrid}>
+                    <Input
+                      label={t("availabilityV2.blocks.windowFrom")}
+                      value={draft.fromTime}
+                      onChange={(e) => setDraft({ ...draft, fromTime: e.target.value })}
+                    />
+                    <Input
+                      label={t("availabilityV2.blocks.windowTo")}
+                      value={draft.toTime}
+                      onChange={(e) => setDraft({ ...draft, toTime: e.target.value })}
+                    />
+                  </div>
+                )}
+
+                <div className={styles.weekdayChips}>
+                  {WEEKDAY_ORDER.map((d) => {
+                    const labels = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+                    return (
+                      <Checkbox
+                        key={d}
+                        label={labels[d] ?? String(d)}
+                        checked={draft.repeatWeekdays.includes(d)}
+                        onCheckedChange={(checked) =>
+                          setDraft({
+                            ...draft,
+                            repeatWeekdays: checked
+                              ? [...new Set([...draft.repeatWeekdays, d])].sort()
+                              : draft.repeatWeekdays.filter((x) => x !== d),
+                          })
+                        }
+                      />
+                    );
+                  })}
+                </div>
+
+                <Input
+                  label={t("availabilityV2.blocks.guestMessage")}
+                  value={draft.guestMessage}
+                  onChange={(e) => setDraft({ ...draft, guestMessage: e.target.value })}
+                />
+                <Input
+                  label={t("availabilityV2.blocks.staffNote")}
+                  value={draft.staffNote}
+                  onChange={(e) => setDraft({ ...draft, staffNote: e.target.value })}
+                />
+              </>
+            )}
+          </Stack>
+        </Drawer>
+      )}
+
+      {callListRuleId && (
+        <CallListDialog
+          venueId={scope.venueId}
+          ruleId={callListRuleId}
+          onClose={() => setCallListRuleId(null)}
+        />
+      )}
+    </div>
+  );
+}
+
+AvailabilityBlocksPage.displayName = "AvailabilityBlocksPage";

@@ -1,0 +1,203 @@
+import { addDays } from "@mbe/availability";
+import type {
+  AvailabilityConfigV2,
+  DateException,
+  ServiceRulesV2,
+  WeeklySchedule,
+  WeeklyScheduleService,
+} from "@mbe/types";
+
+/** Display order: Monday (1) through Sunday (0). */
+export const WEEKDAY_ORDER = [1, 2, 3, 4, 5, 6, 0] as const;
+
+export interface ScheduleMatrixRow {
+  readonly venueServiceId: string;
+  readonly name: string;
+  readonly position: number;
+  /** Indexed by weekday `0` (Sun) .. `6` (Sat). */
+  readonly days: Record<number, WeeklyScheduleService | null>;
+}
+
+export type WeekdayServicePatch = Omit<
+  WeeklyScheduleService,
+  "id" | "weeklyScheduleId" | "venueServiceId" | "weekday"
+>;
+
+export function getDefaultSchedule(config: AvailabilityConfigV2): WeeklySchedule | null {
+  return config.weeklySchedules.find((s) => s.isDefault && !s.archivedAt) ?? null;
+}
+
+export function getAlternateSchedules(config: AvailabilityConfigV2): WeeklySchedule[] {
+  return config.weeklySchedules.filter((s) => !s.isDefault && !s.archivedAt);
+}
+
+/** Builds a 7-day service matrix directly from `WeeklyScheduleService` rows. */
+export function buildDefaultMatrix(
+  config: AvailabilityConfigV2,
+  weeklyScheduleId: string
+): ScheduleMatrixRow[] {
+  const activeServices = config.venueServices
+    .filter((s) => !s.archivedAt)
+    .sort((a, b) => a.position - b.position);
+
+  const byKey = new Map<string, WeeklyScheduleService>();
+  for (const row of config.weeklyScheduleServices) {
+    if (row.weeklyScheduleId === weeklyScheduleId) {
+      byKey.set(`${row.venueServiceId}:${row.weekday}`, row);
+    }
+  }
+
+  return activeServices.map((svc) => {
+    const days: Record<number, WeeklyScheduleService | null> = {};
+    for (let d = 0; d <= 6; d++) {
+      days[d] = byKey.get(`${svc.id}:${d}`) ?? null;
+    }
+    return { venueServiceId: svc.id, name: svc.name, position: svc.position, days };
+  });
+}
+
+/** Returns a new service-row array with the target `(schedule, service, weekday)` updated or removed. */
+export function upsertWeekdayService(
+  rows: readonly WeeklyScheduleService[],
+  weeklyScheduleId: string,
+  venueServiceId: string,
+  weekday: number,
+  patch: WeekdayServicePatch | null,
+  newId: () => string
+): WeeklyScheduleService[] {
+  const existing = rows.find(
+    (r) =>
+      r.weeklyScheduleId === weeklyScheduleId &&
+      r.venueServiceId === venueServiceId &&
+      r.weekday === weekday
+  );
+  if (patch === null) {
+    return rows.filter((r) => r !== existing);
+  }
+  const nextRow: WeeklyScheduleService = {
+    id: existing?.id ?? newId(),
+    weeklyScheduleId,
+    venueServiceId,
+    weekday,
+    opensAt: patch.opensAt,
+    lastSeatingAt: patch.lastSeatingAt,
+    closesAt: patch.closesAt,
+    seating: patch.seating,
+    bookingTypes: patch.bookingTypes,
+    ...(patch.rules !== undefined ? { rules: patch.rules } : {}),
+  };
+  if (!existing) return [...rows, nextRow];
+  return rows.map((r) => (r === existing ? nextRow : r));
+}
+
+export interface FutureRegularTransitionInput {
+  readonly config: AvailabilityConfigV2;
+  readonly name: string;
+  readonly startsOn: string;
+  readonly servicesFrom: string;
+  readonly newScheduleId: string;
+  readonly newExceptionId: string;
+  readonly newServiceRowId: () => string;
+}
+
+/**
+ * Builds the atomic upsert payload for "Apply starting on a date…":
+ * creates a new named `WeeklySchedule`, clones services from `servicesFrom`,
+ * creates an open-ended `use_schedule` `DateException`, and end-dates any
+ * existing live open-ended `use_schedule` on `startsOn - 1` (Invariant E2).
+ */
+export function buildFutureRegularTransition(input: FutureRegularTransitionInput): {
+  weeklySchedules: WeeklySchedule[];
+  weeklyScheduleServices: WeeklyScheduleService[];
+  dateExceptions: DateException[];
+} {
+  const { config, name, startsOn, servicesFrom, newScheduleId, newExceptionId, newServiceRowId } =
+    input;
+  const newSchedule: WeeklySchedule = { id: newScheduleId, name: name.trim(), isDefault: false };
+  const clonedServices: WeeklyScheduleService[] = config.weeklyScheduleServices
+    .filter((r) => r.weeklyScheduleId === servicesFrom)
+    .map((r) => ({ ...r, id: newServiceRowId(), weeklyScheduleId: newScheduleId }));
+
+  const dateExceptions: DateException[] = [];
+  const endDate = addDays(startsOn, -1);
+  for (const ex of config.dateExceptions) {
+    if (
+      !ex.deletedAt &&
+      ex.kind === "use_schedule" &&
+      (ex.endsOn === null || ex.endsOn === undefined) &&
+      ex.startsOn < startsOn
+    ) {
+      dateExceptions.push({ ...ex, endsOn: endDate });
+    }
+  }
+  dateExceptions.push({
+    id: newExceptionId,
+    kind: "use_schedule",
+    startsOn,
+    endsOn: null,
+    scheduleId: newScheduleId,
+    source: "manual",
+  });
+
+  return {
+    weeklySchedules: [newSchedule],
+    weeklyScheduleServices: clonedServices,
+    dateExceptions,
+  };
+}
+
+/** Duplicates an alternate or default schedule with all of its weekday services and rules. */
+export function duplicateWeeklySchedule(
+  config: AvailabilityConfigV2,
+  sourceScheduleId: string,
+  newName: string,
+  newScheduleId: string,
+  newServiceRowId: () => string
+): { schedule: WeeklySchedule; services: WeeklyScheduleService[] } {
+  const schedule: WeeklySchedule = { id: newScheduleId, name: newName.trim(), isDefault: false };
+  const services = config.weeklyScheduleServices
+    .filter((r) => r.weeklyScheduleId === sourceScheduleId)
+    .map((r) => ({
+      ...r,
+      id: newServiceRowId(),
+      weeklyScheduleId: newScheduleId,
+      ...(r.rules ? { rules: { ...r.rules } satisfies ServiceRulesV2 } : {}),
+    }));
+  return { schedule, services };
+}
+
+/** Live `DateException`s referencing a given schedule (used to guard schedule deletion). */
+export function scheduleReferences(
+  exceptions: readonly DateException[],
+  scheduleId: string
+): DateException[] {
+  return exceptions.filter(
+    (ex) => !ex.deletedAt && ex.kind === "use_schedule" && ex.scheduleId === scheduleId
+  );
+}
+
+export interface CompareDayRow {
+  readonly weekday: number;
+  readonly bySchedule: Record<string, WeeklyScheduleService | null>;
+}
+
+/** Builds a 7-day comparison grid for one `VenueService` across selected schedules. */
+export function compareSchedules(
+  config: AvailabilityConfigV2,
+  venueServiceId: string,
+  schedules: readonly WeeklySchedule[]
+): CompareDayRow[] {
+  return WEEKDAY_ORDER.map((weekday) => {
+    const bySchedule: Record<string, WeeklyScheduleService | null> = {};
+    for (const schedule of schedules) {
+      bySchedule[schedule.id] =
+        config.weeklyScheduleServices.find(
+          (r) =>
+            r.weeklyScheduleId === schedule.id &&
+            r.venueServiceId === venueServiceId &&
+            r.weekday === weekday
+        ) ?? null;
+    }
+    return { weekday, bySchedule };
+  });
+}

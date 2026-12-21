@@ -206,9 +206,9 @@ describe("AvailabilityLayout", () => {
     it("shows every Availability screen beside the child, with the open one current", () => {
       renderLayout("/availability/calendar?tab=calendar");
       expect(read("venue")).toBe("venue-1");
-      expect(within(rail()).getByRole("link", { name: "Closures and pauses" })).toHaveAttribute(
+      expect(within(rail()).getByRole("link", { name: "Blocks" })).toHaveAttribute(
         "href",
-        "/availability/closures"
+        "/availability/blocks"
       );
       expect(within(rail()).getByRole("link", { name: "Calendar" })).toHaveAttribute(
         "aria-current",

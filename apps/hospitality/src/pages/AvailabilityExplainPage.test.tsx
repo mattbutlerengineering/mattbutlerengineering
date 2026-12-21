@@ -200,7 +200,7 @@ describe("AvailabilityExplainPage", () => {
     expect(within(rows[2]!).queryByRole("link", { name: rule })).toBeNull();
     expect(within(rows[3]!).getByRole("link", { name: rule })).toHaveAttribute(
       "href",
-      "/availability/closures"
+      "/availability/blocks"
     );
     expect(within(rows[4]!).getByRole("link", { name: rule })).toHaveAttribute(
       "href",

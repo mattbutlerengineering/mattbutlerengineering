@@ -45,22 +45,18 @@ export function walkDestination(step: WalkStep): ExplainDestination | null {
 /** Where the destination screen is aimed at this request. */
 export function walkDestinationPath(
   destination: ExplainDestination,
-  result: WalkResult,
-  step: WalkStep
+  _result: WalkResult,
+  _step: WalkStep
 ): string {
-  const service = step.facts.venueServiceId ?? result.venueServiceId;
   switch (destination) {
     case "closures":
-      return availabilityPath({ view: "closures" });
+      return availabilityPath({ view: "blocks" });
     case "regularHours":
-      return availabilityPath({
-        view: "hours",
-        ...(typeof service === "string" && { service }),
-      });
+      return availabilityPath({ view: "schedules" });
     case "bookingRules":
       return availabilityPath({ view: "bookingRules" });
     case "calendar":
-      return availabilityPath({ view: "calendar", date: result.serviceDate });
+      return availabilityPath({ view: "exceptions" });
     case "floorPlan":
       return availabilityPath({ view: "floorPlans" });
   }
