@@ -54,11 +54,11 @@ const PACKAGE_TSCONFIG = join(ROOT, "packages/cancellation-policy/tsconfig.test.
  * Paths that build/test tooling writes into while a concurrent `turbo run` is
  * executing (all gitignored, all hashed anyway when an explicit glob matches
  * them): turbo's own per-task logs, package installs, coverage/junit output,
- * build dist, Storybook builds, Prisma client generation, Playwright
- * artifacts.
+ * build dist, Storybook builds, Prisma client generation, marketing prebuild
+ * count output (`src/data/generated/`), Playwright artifacts.
  */
 const RUNTIME_WRITTEN_PATH =
-  /(^|\/)(\.turbo|node_modules|coverage|test-results|dist|playwright-report|storybook-static)\/|src\/generated\//;
+  /(^|\/)(\.turbo|node_modules|coverage|test-results|dist|playwright-report|storybook-static)\/|src\/(?:data\/)?generated\//;
 
 /**
  * Every task in the workspace, with its resolved input paths.
@@ -1177,4 +1177,86 @@ describe.each(MD_INPUT_PACKAGES)("%s test/test:coverage inputs ignore markdown",
     expect(mdInputPaths(`${pkg}#test`).filter((p) => p.endsWith(".md"))).toEqual([]);
     expect(mdInputPaths(`${pkg}#test:coverage`).filter((p) => p.endsWith(".md"))).toEqual([]);
   });
+});
+
+/**
+ * `apps/marketing`'s `build` script runs `write-rialto-component-count.mjs`,
+ * writing the gitignored `apps/marketing/src/data/generated/rialto-component-count.json`.
+ * Because root `turbo.json`'s `build`/`lint`/`typecheck` and `scripts/turbo.json`'s
+ * `test`/`test:coverage` use explicit globs (`src/**`, `$TURBO_ROOT$/apps/**`)
+ * that do not respect `.gitignore`, creating that file during `pnpm build`
+ * rotated `@mbe/marketing#build` (causing `pnpm size:check` 60s later in CI's
+ * Build job to cache-miss and rebuild marketing from scratch for ~18s while all
+ * 26 sibling builds hit), plus `@mbe/marketing#{lint,typecheck,size:check}` and
+ * `@mbe/scripts#{test,test:coverage}`.
+ */
+describe("@mbe/marketing build-generated src/data/generated files do not poison task hashes", () => {
+  const PROBE_FILE = join(
+    ROOT,
+    `apps/marketing/src/data/generated/turbo-input-probe-${process.pid}.json`
+  );
+  const WATCHED_TASKS = [
+    "@mbe/marketing#build",
+    "@mbe/marketing#size:check",
+    "@mbe/marketing#lint",
+    "@mbe/marketing#typecheck",
+    "@mbe/scripts#test",
+    "@mbe/scripts#test:coverage",
+  ];
+
+  function marketingAndScriptsDryRun() {
+    const env = { ...process.env, TURBO_TELEMETRY_DISABLED: "1" };
+    delete env.TURBO_TOKEN;
+    delete env.TURBO_TEAM;
+    const stdout = execFileSync(
+      TURBO_BIN,
+      [
+        "run",
+        "build",
+        "size:check",
+        "lint",
+        "typecheck",
+        "test",
+        "test:coverage",
+        "--filter=@mbe/marketing",
+        "--filter=@mbe/scripts",
+        "--dry-run=json",
+      ],
+      { cwd: ROOT, encoding: "utf8", env, maxBuffer: 128 * 1024 * 1024 }
+    );
+    const { tasks } = JSON.parse(stdout);
+    return Object.fromEntries(
+      tasks
+        .filter((t) => WATCHED_TASKS.includes(t.taskId))
+        .map((t) => [t.taskId, { hash: t.hash, inputs: Object.keys(t.inputs ?? {}) }])
+    );
+  }
+
+  it(
+    "keeps marketing and scripts task hashes identical when src/data/generated/* is created",
+    { timeout: 120_000 },
+    () => {
+      const { before, after } = withTurboProbeLock(() => {
+        const beforeSnap = marketingAndScriptsDryRun();
+        mkdirSync(dirname(PROBE_FILE), { recursive: true });
+        writeFileSync(PROBE_FILE, '{"rialtoComponents":238}\n');
+        try {
+          const afterSnap = marketingAndScriptsDryRun();
+          return { before: beforeSnap, after: afterSnap };
+        } finally {
+          rmSync(PROBE_FILE, { force: true });
+        }
+      });
+
+      for (const taskId of WATCHED_TASKS) {
+        expect(after[taskId]?.hash, `${taskId} hash rotated on src/data/generated write`).toBe(
+          before[taskId]?.hash
+        );
+        const offenders = (after[taskId]?.inputs ?? []).filter((p) =>
+          p.includes("src/data/generated/")
+        );
+        expect(offenders, `${taskId} hashed src/data/generated/*`).toEqual([]);
+      }
+    }
+  );
 });
